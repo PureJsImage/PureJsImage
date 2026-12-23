@@ -1,0 +1,41 @@
+CHANGELOG.md
+  s_2e5ebeda0985de::t_b7dfdfc7a60f0d 30-31
+docs/find-copies.md
+  s_2e5ebeda0985de::t_d5b2ac9a9acb6b 64-65,67
+docs/locate.md
+  s_2e5ebeda0985de::t_7f06dc5d1dde23 16,46,53,57-60
+src/copies/catalog.ts
+  s_2e5ebeda0985de::t_25bf3c7ee5dba1 17-18,21-23,85,87-92,129-130,142-149,292,299
+src/copies/question.ts
+  s_2e5ebeda0985de::t_dc2d3b42c430e7 6,96-102
+src/inspect/preview.ts
+  s_2e5ebeda0985de::t_013a6a351b70fd 159,162-164,265,508
+src/locate/fit.ts
+  s_2e5ebeda0985de::t_f7c40d75335724 32-49
+src/locate/input.ts
+  s_2e5ebeda0985de::t_5a6b8c724084d6 13-16,77,152,170-176,180-184,188,196,200,204
+src/locate/large.ts
+  s_2e5ebeda0985de::t_e867879f190154 1-196
+src/locate/match.ts
+  s_2e5ebeda0985de::t_544bc5c3615cbb 1,47,53,152-159,185,201,223
+tests/copies.test.ts
+  s_2e5ebeda0985de::t_6c9b6c895ed6df 368-384
+tests/locate-large.test.ts
+  s_2e5ebeda0985de::t_daf0f537b6ed71 1-112
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8fd835d3742f427fcbd859a8985711581abe64bd",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
