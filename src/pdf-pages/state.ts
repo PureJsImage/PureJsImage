@@ -76,6 +76,7 @@ interface Ink {
 }
 export interface State extends Pen {
   clip: Clip | undefined
+  negativeOddDash?: boolean
   flat: number
   fill: Ink
   stroke: Ink
@@ -197,6 +198,7 @@ export function lineStyle(state: State, op: string, v: Value | undefined, file: 
       if (dash.some((x) => x < 0) || (dash.length && !dash.some((x) => x > 0))) bad()
       state.dash = Float64Array.from(dash.length % 2 ? dash.concat(dash) : dash)
       state.offset = numeric(file.get(phase))
+      state.negativeOddDash = state.offset < 0 && dash.length % 2 === 1
       break
     }
     default:

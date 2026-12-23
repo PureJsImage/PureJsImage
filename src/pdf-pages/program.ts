@@ -16,7 +16,7 @@ import {
 } from '../readers/pdf/syntax.ts'
 import type { PageFont, PageFontOptions } from './font.ts'
 import { openPageFont } from './fonts/index.ts'
-import { Glyphs, glyphPath } from './glyph.ts'
+import { Glyphs, glyphPath, strokeBounds } from './glyph.ts'
 import { type Edges, identity, inverse, Path, point, type Room, rectangle } from './path.ts'
 import { loadPicture, type Picture, place, prepare } from './pictures.ts'
 import type { Mark } from './scan.ts'
@@ -73,7 +73,7 @@ export async function program(
   const images = new Map<Stream, Map<Dict, Map<string, Picture>>>()
   const active = new Set<Stream>()
   const { budget } = file
-  function note(kind: string, edges?: Edges) {
+  function note(kind: string, edges?: Pick<Edges, 'left' | 'top' | 'right' | 'bottom'>) {
     const left = Math.max(region.x, Math.floor(edges?.left ?? region.x)),
       top = Math.max(region.y, Math.floor(edges?.top ?? region.y))
     const right = Math.min(region.x + region.width, Math.ceil(edges?.right ?? Infinity)),
@@ -112,6 +112,8 @@ export async function program(
       shape.top >= region.y + region.height
     )
       return
+    if (stroke && s.negativeOddDash)
+      note('Viewers can reverse dashes with a negative phase and an odd pattern length.', shape)
     const ink = stroke ? s.stroke : s.fill
     if (ink.issue && (!picture || picture.stencil)) note(ink.issue, shape)
     // A whole-page clip around each text run would repaint the band for every run.
@@ -267,12 +269,16 @@ export async function program(
             const at = x || y ? translate(m, -x, -y) : m
             const drawn = s.mode ? glyphPath(outline, at, s.flat, room) : undefined
             const shape = drawn ? drawn.fill(room) : glyphs.fill(outline, at, s.flat, room)
-            if (glyph.issue) note(glyph.issue, shape)
+            const stroke =
+              drawn && (s.mode % 4 === 1 || s.mode % 4 === 2)
+                ? drawn.stroke(room, s, true)
+                : undefined
+            if (glyph.issue)
+              note(glyph.issue, stroke ? strokeBounds(shape, stroke, at, glyph.width) : shape)
             if (glyph.unknown) missing = true
             else readable = true
             if (s.mode % 4 === 0 || s.mode % 4 === 2) add(s, shape)
-            if (drawn && (s.mode % 4 === 1 || s.mode % 4 === 2))
-              add(s, drawn.stroke(room, s, true), true)
+            if (stroke) add(s, stroke, true)
             if (drawn && s.mode >= 4) {
               textClip ??= new Path()
               textClip.parts.push(...drawn.parts)
@@ -535,6 +541,8 @@ export async function program(
       0,
     )
   const annots = file.get(node.get('Annots'))
+  const fields = annots && file.get(root.get('AcroForm'))
+  const refresh = fields instanceof Map && file.get(fields.get('NeedAppearances')) === true
   if (annots)
     for (const item of list(annots)) {
       bound(--budget.tokens >= 0)
@@ -566,7 +574,7 @@ export async function program(
       if (name(file.get(d.get('Subtype'))) === 'Widget') {
         const parent = file.get(d.get('Parent'))
         const value = file.get(d.get('V') ?? (parent instanceof Map ? parent.get('V') : undefined))
-        if (value instanceof Uint8Array && value.length)
+        if (refresh || (value instanceof Uint8Array && value.length))
           note(
             'Check the form value in a PDF viewer. The saved appearance may be out of date.',
             box,

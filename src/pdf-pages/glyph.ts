@@ -105,3 +105,14 @@ export class Glyphs {
     return copy
   }
 }
+
+// A substitute can have different side bearings. Include the advance and
+// the outside of the stroke in the same warning as the filled outline.
+export function strokeBounds(fill: Edges, stroke: Edges, [a, b, , , x, y]: Matrix, width: number) {
+  return {
+    left: Math.min(fill.left, stroke.left, x, x + a * width),
+    right: Math.max(fill.right, stroke.right, x, x + a * width),
+    top: Math.min(fill.top, stroke.top, y, y + b * width),
+    bottom: Math.max(fill.bottom, stroke.bottom, y, y + b * width),
+  }
+}

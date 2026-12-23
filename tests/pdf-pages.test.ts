@@ -653,3 +653,33 @@ it('bounds 500 damaged four component JPEGs on a page', async () => {
     }
   }
 }, 1500)
+it('includes the outside of a stroked substitute in one font note', async () => {
+  const p = await read(
+    pageFile('8 w BT /A 24 Tf 2 Tr 20 20 Td (O) Tj ET', '/Font<</A<</BaseFont/Helvetica>>>>'),
+  )
+  expect(p.notes[0]?.count).toBe(1)
+  const box = p.notes[0]?.box
+  if (!box) throw Error('Expected a font box')
+  expect(box.x).toBeLessThan(20)
+  expect(box.y + box.height).toBeGreaterThan(80)
+})
+it('warns when the viewer may rebuild a saved button appearance', async () => {
+  const p = await read(
+    pageFile(
+      '',
+      '',
+      [
+        streamObject('/Subtype/Form/BBox[0 0 20 20]', '0 0 20 20 re S'),
+        '<</Subtype/Widget/FT/Btn/Rect[10 10 30 30]/AP<</N 5 0 R>>>>',
+      ],
+      '/Annots[6 0 R]',
+      '/AcroForm<</NeedAppearances true>>',
+    ),
+  )
+  expect(p.notes[0]?.kind).toMatch(/form value/)
+})
+it('uses the full dash cycle for a negative phase and warns about viewer differences', async () => {
+  const p = await read(pageFile('2 w [20 0 0 10 10] -1 d 0 50 m 100 50 l S'))
+  expect([p.at(0, 50), p.at(10, 50), p.at(25, 50)]).toEqual([white, 0, white])
+  expect(p.notes[0]?.kind).toMatch(/negative phase/)
+})
