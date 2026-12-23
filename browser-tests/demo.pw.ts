@@ -662,3 +662,30 @@ test('lets a reader step through a JPEG strip at a time with reduced motion', as
   await scan.getByRole('button', { name: 'Pause scan' }).click()
   await expect(scan.getByRole('button', { name: 'Play scan' })).toBeVisible()
 })
+
+test('plays the JPEG scan when a busy page reports it off and on screen at once', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.addInitScript(() => {
+    const Observer = window.IntersectionObserver
+    window.IntersectionObserver = class extends Observer {
+      constructor(callback: IntersectionObserverCallback) {
+        // Put the opposite state before each entry, as if the page changed twice.
+        const twice = (entry: IntersectionObserverEntry) => {
+          const before: IntersectionObserverEntry = Object.create(entry, {
+            isIntersecting: { value: !entry.isIntersecting },
+          })
+          return [before, entry]
+        }
+        super((entries, observer) => callback(entries.flatMap(twice), observer))
+      }
+    }
+  })
+  await page.goto('/homepage.html')
+  const scan = page.locator('[data-jpeg-scan]')
+  const slider = scan.getByRole('slider', { name: 'JPEG row group' })
+  await slider.press('Home')
+  await scan.getByRole('button', { name: 'Play scan' }).click()
+  await expect(slider).not.toHaveValue('1')
+})

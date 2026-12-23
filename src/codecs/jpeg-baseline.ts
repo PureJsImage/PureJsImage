@@ -203,7 +203,16 @@ interface RenderPlan {
   readonly haloRows: number
 }
 
+export type ThumbnailDecoder = (
+  jpeg: BaselineJpeg,
+  reader: JpegEntropyReader,
+  renderer: ReturnType<typeof createBandRenderer>,
+  predictors: Int32Array,
+  counter?: DecodeCounter,
+) => AsyncGenerator<PixelBlock, number>
+
 export interface BaselineJpeg {
+  readonly thumbnail?: ThumbnailDecoder
   readonly data?: Uint8Array
   readonly memoryReader?: (tolerant: boolean) => EntropyReader
   readonly source?: ImageSource
@@ -2598,8 +2607,19 @@ export const decodeBaselineJpeg = async function* (
     metrics.entropyMcusDecoded = 0
     metrics.blocksReconstructed = 0
   }
+  // Hand off the last short window to the regular reader at an MCU boundary
+  let first = initialMcu
+  if (
+    jpeg.thumbnail &&
+    scaleDenominator === 8 &&
+    !cropped &&
+    !metrics &&
+    reader instanceof JpegEntropyReader
+  ) {
+    first = yield* jpeg.thumbnail(jpeg, reader, renderer, predictors, counter)
+  }
   let entropyEnded = false
-  for (let mcu = initialMcu; mcu < totalMcus; mcu += 1) {
+  for (let mcu = first; mcu < totalMcus; mcu += 1) {
     if (metrics) metrics.entropyMcusDecoded += 1
     const mcuRow = Math.floor(mcu / jpeg.mcusPerLine)
     const mcuColumn = mcu % jpeg.mcusPerLine

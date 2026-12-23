@@ -68,12 +68,12 @@ Generated from the repository manifests and recorded package metrics (package ve
 | Bundle | Minified JS | gzip | Brotli |
 | --- | ---: | ---: | ---: |
 | Core API | 67.1 KiB | 23.9 KiB | 21.5 KiB |
-| Common web codecs | 941.9 KiB | 359.2 KiB | 296.4 KiB |
-| All stable codecs | 1779.8 KiB | 641.6 KiB | 515.2 KiB |
+| Common web codecs | 944.8 KiB | 360.6 KiB | 297.3 KiB |
+| All stable codecs | 1782.7 KiB | 643.1 KiB | 516.5 KiB |
 | Scientific platform | 279.6 KiB | 93.4 KiB | 79.2 KiB |
-| All scientific readers | 1951.4 KiB | 625.2 KiB | 491.2 KiB |
+| All scientific readers | 1951.5 KiB | 625.3 KiB | 491.5 KiB |
 | Geo raster platform | 157.0 KiB | 44.9 KiB | 38.5 KiB |
-| All Geo readers | 990.1 KiB | 310.9 KiB | 251.1 KiB |
+| All Geo readers | 990.2 KiB | 311.0 KiB | 251.4 KiB |
 
 The extracted npm package is 19.8 MiB with 1 production package, including PureJsImage itself. This is unpacked size, not the compressed npm tarball.
 <!-- documentation:summary:end -->
@@ -87,10 +87,10 @@ Generated for purejsimage 0.29.0. Use these imports to select an entry point; th
 | Bundle | Import | Minified JS | gzip | Brotli |
 | --- | --- | ---: | ---: | ---: |
 | Core API initial chunk | `purejsimage` | 67.1 KiB | 23.9 KiB | 21.5 KiB |
-| Core + common web codecs | `purejsimage/codecs/web` | 941.9 KiB | 359.2 KiB | 296.4 KiB |
-| Core + all stable codecs | `purejsimage/codecs/all` | 1779.8 KiB | 641.6 KiB | 515.2 KiB |
+| Core + common web codecs | `purejsimage/codecs/web` | 944.8 KiB | 360.6 KiB | 297.3 KiB |
+| Core + all stable codecs | `purejsimage/codecs/all` | 1782.7 KiB | 643.1 KiB | 516.5 KiB |
 | Core + scientific platform | `purejsimage/scientific` | 279.6 KiB | 93.4 KiB | 79.2 KiB |
-| Scientific readers: all | `purejsimage/scientific/readers/all` | 1951.4 KiB | 625.2 KiB | 491.2 KiB |
+| Scientific readers: all | `purejsimage/scientific/readers/all` | 1951.5 KiB | 625.3 KiB | 491.5 KiB |
 
 The 12 optional AVIF, JPEG, PNG, WebP, and resize accelerator assets total 1032.7 KiB raw WASM and are loaded only through explicit accelerator imports. See the unpacked package total above; these assets are separate from the JavaScript transfer sizes.
 

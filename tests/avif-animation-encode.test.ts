@@ -156,6 +156,25 @@ it.each([0, 1, 65535])(
   },
 )
 
+it.each([
+  [1, 0],
+  [2, 1],
+  [0, 1],
+])('writes loop %i to the edit list of color and alpha', async (loop, repeats) => {
+  const sink = new Uint8ArraySink()
+  const encoder = await animationEncoder(sink, { frameCount: 2, options: { loop } })
+  await append(encoder, 0, 100)
+  await append(encoder, 1, 100)
+  await encoder.finish()
+  const output = Buffer.from(sink.toUint8Array())
+  const flags: number[] = []
+  for (let at = output.indexOf('elst'); at !== -1; at = output.indexOf('elst', at + 4))
+    flags.push(output.readUIntBE(at + 5, 3))
+  // Browsers repeat a file with no edit list forever.
+  expect(flags).toEqual([repeats, repeats])
+  expect(await animation(output)).toMatchObject({ frameCount: 2, loop })
+})
+
 it('checks animation limits ahead of known frames and as unknown frames arrive', async () => {
   const limits = { ...defaultImageLimits, maxAnimationPixels: width * height }
   await expect(
