@@ -273,9 +273,14 @@ export async function readPdf(context: ScientificOpenContext, limits: Required<I
 export type PdfSelection = Awaited<ReturnType<typeof readPdf>>['pdf']
 /** Read from bytes, a Blob, or an ImageSource. Page numbers start at one. */
 export async function openPdf(input: ImageInput, limits?: InspectionLimits) {
+  const resolved = inspectionLimits(limits)
   const source = await createImageSource(input, resolveLimits())
-  const opened = await withSourceSession(source, () =>
-    readPdf({ primary: { id: 'primary', source } }, inspectionLimits(limits)),
-  )
+  const opened = await withSourceSession(source, () => {
+    if (limits?.maxMetadataBytes !== undefined && source.size > resolved.maxMetadataBytes)
+      throw limitExceeded(
+        'The PDF reader needs the entire file. Raise maxMetadataBytes or split the PDF.',
+      )
+    return readPdf({ primary: { id: 'primary', source } }, resolved)
+  })
   return opened.pdf
 }

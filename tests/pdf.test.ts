@@ -521,3 +521,20 @@ it('refuses a tilted clip even if the image itself is upright', async () => {
     /PDF program/,
   )
 })
+
+it('checks a direct PDF metadata budget before reading the file', async () => {
+  const bytes = pdf()
+  let reads = 0
+  const source = {
+    size: bytes.length,
+    async read(offset: number, length: number) {
+      reads++
+      return bytes.subarray(offset, offset + length)
+    },
+  }
+  await expect(openPdf(source, { maxMetadataBytes: bytes.length - 1 })).rejects.toMatchObject({
+    code: 'LIMIT_EXCEEDED',
+  })
+  expect(reads).toBe(0)
+  expect((await openPdf(source, { maxMetadataBytes: bytes.length })).report.pageCount).toBe(1)
+})
