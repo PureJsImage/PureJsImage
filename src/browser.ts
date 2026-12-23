@@ -133,7 +133,7 @@ export const createImageLibrary = (registration: ImageLibraryRegistration): Imag
 }
 
 export { openImage, run, runMany } from './blocks/open-browser.ts'
-export { convert, convertMany, explainConvert, inspect } from './browser-functions.ts'
+export { convert, convertMany, explainConvert, inspect, openView } from './browser-functions.ts'
 export type {
   CreateImageOptions,
   ImageChannel,
@@ -146,3 +146,11 @@ export type {
 } from './image-core.ts'
 export type { RawData, RawInputOptions } from './raw-input.ts'
 export type { RawPixels } from './raw-output.ts'
+export type {
+  OpenView,
+  OpenViewOptions,
+  TilesOptions,
+  ViewPicture,
+  ViewTiles,
+} from './view/open-view.ts'
+export type { FilePosition, PositionFormula } from './view/positions.ts'

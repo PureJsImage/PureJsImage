@@ -15,8 +15,8 @@ import {
 import { fileInfo } from '../inspect/node-input.ts'
 import { replaceManaged, writeNewFiles } from '../inspect/output.ts'
 import type { SelectionOptions } from '../inspect/selection.ts'
+import { nodeInput } from './node.ts'
 import { type OpenViewOptions, Viewer, type ViewPicture } from './open-view.ts'
-import { nodeInput } from './open-view-node.ts'
 
 const string = { type: 'string' } as const
 /** Flags that say which image of the file to read. They belong to the next command too. */

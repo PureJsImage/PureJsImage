@@ -10,6 +10,10 @@ type Convert = typeof import('./convert/node.ts')
 export const inspect: typeof import('./inspect/node.ts').inspect = async (input, options) =>
   (await import('./inspect/node.ts')).inspect(input, options)
 
+/** Open an image for a model that looks at pictures: an overview, sharp parts, and positions. */
+export const openView: typeof import('./view/node.ts').openView = async (input, options) =>
+  (await import('./view/node.ts')).openView(input, options)
+
 /** Convert an image to the format, size and byte limit in the recipe. */
 export const convert: Convert['convert'] = async (
   input: ConvertInput<ImageInput>,
