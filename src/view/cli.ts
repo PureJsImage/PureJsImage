@@ -231,7 +231,11 @@ export async function viewCommand(args: string[], signal: AbortSignal) {
       if (!page) return facts
       facts.zoomHelp =
         'Use x,y,width,height from text --json or the page grid in fileSize. Small parts are drawn again at a larger scale.'
-      if (!page.detail) return facts
+      if (!page.detail) {
+        facts.hidden =
+          'Letters smaller than about 7 pixels are not readable at this size. Zoom draws a part again at a larger scale.'
+        return facts
+      }
       const { grid, area, times } = page.detail
       const position = {
         x: `${area.x} + floor((px + 0.5) / ${times})`,
