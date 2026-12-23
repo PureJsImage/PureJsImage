@@ -482,7 +482,7 @@ if (found.answer === 'yes') {
         name: 'places',
         type: '{ picture, box, ... }[]',
         description:
-          'Where `of` occurs, the closest agreement first. `box` is `{ x, y, width, height }` in pixels of `picture`, cut at its edges. The other names are those of a link. When `of` is in the input, it finds itself as `identical`.',
+          'Where `of` occurs, the closest agreement first. `box` is `{ x, y, width, height }` in pixels of `picture`, cut at its edges. `page` is the page of a PDF. The other names are those of a link. When `of` is in the input, it finds itself as `identical`.',
       },
       {
         name: 'links',
@@ -515,7 +515,7 @@ if (found.answer === 'yes') {
         name: 'files',
         type: '{ name, picture, width, height, format, byteLength, ... }[]',
         description:
-          'Each picture that was read. When known, it also has `jpegQuality`, `exifDate`, `originalDate`, `imageNumber` of the camera, a `note`, and `reduced` for a large JPEG that was read at a smaller size.',
+          'Each picture that was read. When known, it also has the `page` of a PDF, `jpegQuality`, `exifDate`, `originalDate`, `imageNumber` of the camera, a `note`, and `reduced` for a large JPEG that was read at a smaller size.',
       },
       {
         name: 'failed',

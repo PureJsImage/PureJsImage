@@ -17,6 +17,7 @@ import { readPixels } from '../pipeline.ts'
 import { orderedPixelBlocks, pixelStorage } from '../pixel.ts'
 import { rasterSampleBytes } from '../raster.ts'
 import { searchView } from '../readers/pdf/search.ts'
+import type { PdfPage } from '../readers/pdf.ts'
 import { copyNativePlane } from '../scientific/native-plane.ts'
 import type { ImageSource } from '../source.ts'
 import { IncrementalSha256 } from '../source-identity.ts'
@@ -308,6 +309,11 @@ function* selections({ inspection, opened }: Session): Generator<Omit<Address, '
   } else yield {}
 }
 
+function pageOf(pages: readonly PdfPage[], { page, dataset }: Omit<Address, 'file'>) {
+  if (dataset === undefined) return page
+  return pages.find((p) => dataset >= p.firstDataset && dataset < p.firstDataset + p.count)?.page
+}
+
 type Described = Pick<Entry, 'facts' | 'gray' | 'pixels' | 'hash'>
 /** Take each picture as soon as it is read, instead of all at the end. */
 export interface Stream {
@@ -399,9 +405,12 @@ export async function describe(
               : !pixels && !reduced
                 ? 'Only a preview fits. Extract a smaller plane to compare exact samples.'
                 : ''
+          const page =
+            opened.kind === 'native' && opened.pdf ? pageOf(opened.pdf.report.pages, choice) : 0
           const facts = {
             name,
             picture,
+            ...(page ? { page } : {}),
             width,
             height,
             byteLength: source.size,

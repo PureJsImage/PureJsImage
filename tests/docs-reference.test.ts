@@ -101,11 +101,12 @@ const documented: Record<string, { parameters: string[]; fields?: string[] }> = 
         reused: true,
         index: true,
       }),
-      ...keys<Place>({ ...link, picture: true, box: true }),
+      ...keys<Place>({ ...link, picture: true, page: true, box: true }),
       ...keys<CopyLink>({ ...link, from: true, to: true }),
       ...keys<CopyFile>({
         name: true,
         picture: true,
+        page: true,
         width: true,
         height: true,
         format: true,

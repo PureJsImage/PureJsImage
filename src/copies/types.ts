@@ -24,6 +24,8 @@ export interface CopyFile<T = string> {
   reduced?: boolean
   /** Name of the entry in `links` and `groups`, such as `paper.pdf#dataset=0`. Not a path to open. */
   name: string
+  /** The page of a PDF that shows this picture, from 1. */
+  page?: number
   /** Pixels of the displayed picture. */
   width: number
   height: number
@@ -82,6 +84,8 @@ export interface Place<T = string> extends Omit<CopyLink, 'from' | 'to' | 'kind'
   /** As in a link, or `contains` when `picture` is a part of the picture in `of`. */
   kind: CopyLink['kind'] | 'contains'
   picture: PictureAddress<T>
+  /** The page of a PDF that shows `picture`, from 1. */
+  page?: number
   /** Whole pixels of `picture` around the corners, cut at its edges. */
   box: { x: number; y: number; width: number; height: number }
 }

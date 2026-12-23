@@ -97,7 +97,8 @@ export function place(a: Entry, b: Entry, found: CopyLink): Place {
   const width = Math.min(b.facts.width, Math.ceil(Math.max(...xs))) - x
   const height = Math.min(b.facts.height, Math.ceil(Math.max(...ys))) - y
   const kind = kindOf(a, b, found)
-  return { ...link, kind, picture: b.facts.picture, box: { x, y, width, height } }
+  const { picture, page } = b.facts
+  return { ...link, kind, picture, ...(page ? { page } : {}), box: { x, y, width, height } }
 }
 
 export async function shortlist(

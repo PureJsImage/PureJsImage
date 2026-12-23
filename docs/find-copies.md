@@ -53,7 +53,7 @@ Add `--max-checks 200` when a note says that candidates were not checked.
 
 `places` starts with the closest agreement. Each `picture` is a [picture address](https://github.com/PureJsImage/PureJsImage/blob/main/docs/picture-addresses.md).
 A folder gives absolute paths. A list gives back the paths, bytes or files you passed.
-Use absolute paths if you will change the working directory.
+Use absolute paths if you will change the working directory. In a PDF, `page` says which page shows the picture.
 The four `corners` trace the query in that picture's pixels. The integer
 `box` bounds them and stops at the picture edges. The origin is the top left.
 Check [`kind`](#read-the-links) before acting.

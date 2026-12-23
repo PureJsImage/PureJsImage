@@ -79,6 +79,7 @@ function bad(): never {
 function facts(value: unknown): CopyFile {
   const {
     name,
+    page,
     width,
     height,
     byteLength,
@@ -98,6 +99,7 @@ function facts(value: unknown): CopyFile {
     picture,
     ...(details.reduced === true ? { reduced: true } : {}),
     name: requiredString(name, 'name'),
+    ...(page !== undefined ? { page: positiveInteger(page, 'page') } : {}),
     width: positiveInteger(width, 'width'),
     height: positiveInteger(height, 'height'),
     byteLength: positiveInteger(byteLength, 'size'),

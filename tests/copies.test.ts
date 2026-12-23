@@ -730,6 +730,8 @@ it('reuses two listed addresses from one browser file', async () => {
   const next = await browserCopies(list, { of: { file, dataset: 1 }, index: first.index })
   expect(next.reused).toBe(1)
   expect(next.places.map((p) => p.picture)).toEqual([{ file, dataset: 1 }])
+  // The figure is on the only page, also when the facts come from the index.
+  expect([first.files[1]?.page, next.places[0]?.page]).toEqual([1, 1])
 })
 
 it('checks a crop against all the linked versions in an updated index', async () => {
