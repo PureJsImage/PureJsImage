@@ -13,7 +13,7 @@ import { bounds, compressedColorKey, type Figure, info, type Page, pageSize } fr
 import { placeRgb } from './place.ts'
 import { bad, bound, integer, type Stream, stream } from './syntax.ts'
 
-type Scale = 1 | 2 | 4 | 8
+export type Scale = 1 | 2 | 4 | 8
 export interface Area {
   x: number
   y: number
@@ -139,33 +139,15 @@ async function jbig2(file: File, s: Stream, width: number, height: number) {
     .data
 }
 
-export async function decode(
-  file: File,
-  fig: Figure,
-  layer = false,
-  scale: Scale = 1,
-  region?: Area,
-) {
-  const { source: s, resources, bits, encoding, stencil } = fig,
+/** The samples of a figure that is no JPEG and no JPEG 2000. Rows start at a whole byte. */
+async function stored(file: File, fig: Figure) {
+  const { source: s, resources, bits, encoding, width, height } = fig,
     d = s.dict
-  const width = fig.width,
-    height = fig.height,
-    n = width * height
-  bound(n <= 24000000)
-  const mask = layer && !stream(file.get(d.get('SMask'))) ? file.get(d.get('Mask')) : null
-  if (encoding === 'DCTDecode' || encoding === 'JPXDecode') {
-    if (Array.isArray(mask)) throw unsupportedOperation(compressedColorKey)
-    for await (const pixels of compressedRgb(file, fig, scale, region))
-      return { pixels, alpha: undefined }
-    bad()
-  }
   const space = await spaceOf(file, d, resources)
   const { channels } = space
   const row = Math.ceil((width * bits * channels) / 8)
   const expected = row * height
   const decode = d.has('Decode') ? file.nums(d.get('Decode'), channels * 2) : undefined
-  const key = Array.isArray(mask) ? file.nums(mask, channels * 2) : undefined
-  const alpha = key ? new Uint8Array(n).fill(255) : undefined
   let data: Uint8Array
   if (encoding === 'JBIG2Decode') {
     if (bits !== 1 || channels !== 1)
@@ -186,6 +168,44 @@ export async function decode(
           : decodeCcittGroup3(data, width, height, row, 1, k > 0)
     if (!p.get('BlackIs1')) for (let i = 0; i < data.length; i++) data[i] = 255 - (data[i] ?? 0)
   }
+  return { data, row, space, decode }
+}
+
+/** The samples of a figure with one bit for each pixel, eight in a byte. */
+export async function packedBits(file: File, fig: Figure) {
+  if (fig.bits !== 1 || fig.encoding === 'DCTDecode' || fig.encoding === 'JPXDecode') return
+  bound(fig.width * fig.height <= 24000000)
+  const bits = await stored(file, fig)
+  if (bits.space.channels !== 1) return
+  if (bits.data.length < bits.row * fig.height) bad()
+  return bits
+}
+
+export async function decode(
+  file: File,
+  fig: Figure,
+  layer = false,
+  scale: Scale = 1,
+  region?: Area,
+) {
+  const { source: s, bits, encoding, stencil } = fig,
+    d = s.dict
+  const width = fig.width,
+    height = fig.height,
+    n = width * height
+  bound(n <= 24000000)
+  const mask = layer && !stream(file.get(d.get('SMask'))) ? file.get(d.get('Mask')) : null
+  if (encoding === 'DCTDecode' || encoding === 'JPXDecode') {
+    if (Array.isArray(mask)) throw unsupportedOperation(compressedColorKey)
+    for await (const pixels of compressedRgb(file, fig, scale, region))
+      return { pixels, alpha: undefined }
+    bad()
+  }
+  const { data, row, space, decode } = await stored(file, fig)
+  const { channels } = space
+  const key = Array.isArray(mask) ? file.nums(mask, channels * 2) : undefined
+  const alpha = key ? new Uint8Array(n).fill(255) : undefined
+  const expected = row * height
   bound(expected + n * 3 <= 96 << 20)
   if (
     bits === 1 &&
@@ -195,22 +215,36 @@ export async function decode(
     !key &&
     !decode &&
     data.length >= expected
-  ) {
-    const pixels = new Uint8Array(n * 3)
-    let at = 0
-    const invert = stencil && !layer ? 255 : 0
-    for (let y = 0; y < height; y++)
-      for (let x = 0; x < width; x++) {
-        const g = ((((data[y * row + (x >> 3)] ?? 0) >> (7 - (x & 7))) & 1) * 255) ^ invert
-        pixels[at++] = g
-        pixels[at++] = g
-        pixels[at++] = g
-      }
-    return { pixels, alpha }
-  }
+  )
+    return { pixels: spreadBits(data, row, width, height, stencil && !layer ? 255 : 0), alpha }
   const pixels = rgb(data, width, height, bits, space, decode, key, alpha)
   if (stencil && !layer) for (let i = 0; i < pixels.length; i++) pixels[i] = 255 - (pixels[i] ?? 0)
   return { pixels, alpha }
+}
+
+/** Black for 0 and white for 1. Most bytes of a scan are all black or all white. */
+function spreadBits(data: Uint8Array, row: number, width: number, height: number, invert: 0 | 255) {
+  const pixels = new Uint8Array(width * height * 3)
+  for (let y = 0; y < height; y++) {
+    const start = y * row,
+      line = y * width * 3
+    let white = -1
+    for (let i = 0; i < row; i++) {
+      const byte = Number(data[start + i]) ^ invert
+      if (byte === 255) {
+        if (white < 0) white = i
+        continue
+      }
+      if (white >= 0) pixels.fill(255, line + white * 24, line + i * 24)
+      white = -1
+      if (!byte) continue
+      const end = Math.min(8, width - 8 * i)
+      for (let x = 0, p = line + i * 24; x < end; x++, p += 3)
+        if (byte & (128 >> x)) pixels[p] = pixels[p + 1] = pixels[p + 2] = 255
+    }
+    if (white >= 0) pixels.fill(255, line + white * 24, line + width * 3)
+  }
+  return pixels
 }
 export const masked = (fig: Figure) =>
   !fig.stencil && (fig.source.dict.has('SMask') || fig.source.dict.has('Mask'))

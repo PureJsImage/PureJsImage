@@ -167,6 +167,10 @@ async function plane(session: Session, platform: FormatPlatform, options: Select
         ),
     )
   const channels = packed || components.length
+  // A page or a large figure with smaller copies is not decoded at full size, as a large JPEG is not.
+  const reduced =
+    capabilities.resolutionLevels &&
+    width * height > (options.page === undefined ? 4_000_000 : 1_000_000)
   const size = rasterSampleBytes(sampleType)
   const row = width * channels * size
   const budget = 64 * 1024 * 1024
@@ -174,6 +178,7 @@ async function plane(session: Session, platform: FormatPlatform, options: Select
   // Rows arrive in canonical big-endian order, independent of file storage.
   // A NumPy export has shape [height,width,components]. Keep every component.
   if (
+    !reduced &&
     !multi &&
     options.component === undefined &&
     row <= budget &&
@@ -222,6 +227,7 @@ async function plane(session: Session, platform: FormatPlatform, options: Select
       pixels,
       gray: { width: raw.width, height: raw.height, data: normalize(values) },
       multi,
+      reduced,
       note: packed
         ? 'Interpreted the last array axis as components. The preview shows component zero.'
         : '',

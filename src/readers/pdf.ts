@@ -15,6 +15,7 @@ import { createImageSource, type ImageInput, readExactly, withSourceSession } fr
 import { File } from './pdf/file.ts'
 import { bounds, type Figure, type Page, type Picture, pageSize, readPages } from './pdf/pages.ts'
 import { compose, compressedRgb, decode, masked, plain, withOpacity } from './pdf/pixels.ts'
+import { composeReduced } from './pdf/reduced.ts'
 import { bad, bound, name } from './pdf/syntax.ts'
 
 export type { Page as PdfPage, Picture as PdfPicture }
@@ -106,7 +107,7 @@ function dataset(
       { id: 'b', name: 'Blue', kind: 'blue' },
       ...(mask ? [{ id: 'a', name: 'Alpha', kind: 'alpha' } as const] : []),
     ],
-    ...(jpeg
+    ...(jpeg || page
       ? {
           levels: [1, 2, 4, 8]
             .filter((n) => n === 1 || Math.max(width, height) >= n)
@@ -118,7 +119,7 @@ function dataset(
       : {}),
     capabilities: {
       regionReads: true,
-      resolutionLevels: jpeg,
+      resolutionLevels: jpeg || !!page,
       planeReads: { kind: 'ordered-axis-pairs', pairs: [['x', 'y']] },
     },
   })
@@ -178,9 +179,12 @@ function dataset(
             data = pixels
             cache.alpha = alpha
           } else
-            data = direct
-              ? (await decode(file, first, false, scale, region)).pixels
-              : await compose(file, page, layers)
+            data =
+              direct && (jpeg || scale === 1)
+                ? (await decode(file, first, false, scale, region)).pixels
+                : scale === 1
+                  ? await compose(file, page ?? bad(), layers)
+                  : await composeReduced(file, page ?? bad(), layers, scale)
         } catch (e) {
           if (e instanceof ImageError) throw e
           bad()
