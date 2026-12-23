@@ -162,3 +162,11 @@ test('the view guide distinguishes disk storage from command flags', async ({ re
   expect(text).toContain("store: 'disk'")
   expect(text).toContain('code only')
 })
+
+test('the comparison guide distinguishes differing pixels from local edits', async ({
+  request,
+}) => {
+  const text = await (await request.get('/docs/find-and-compare.md')).text()
+  expect(text).toContain('different')
+  expect(text).not.toContain('do not count as changes')
+})

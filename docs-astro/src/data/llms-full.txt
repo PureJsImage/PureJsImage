@@ -96,7 +96,7 @@ console.log(table.rowCount - 1) // 0
 console.log(table.report)
 ```
 
-`findCopies` also takes a folder, and without `of` it groups all copies in it. `compare` lists changed places and ignores compression noise. `openView` says what is too small to read, and `toFile()` turns positions in its pictures into pixels of the file.
+`findCopies` also takes a folder, and without `of` it groups all copies in it. `compare` counts differing pixels in the overlap. It can filter compression noise from the list of changed places. `openView` says what is too small to read, and `toFile()` turns positions in its pictures into pixels of the file.
 
 - [Four tasks with files to try](https://purejsimage.com/docs/find-and-compare.md)
 - [findCopies()](https://purejsimage.com/docs/api/find-copies.md), [locate()](https://purejsimage.com/docs/api/locate.md) and [openView()](https://purejsimage.com/docs/api/open-view.md)
