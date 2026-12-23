@@ -96,6 +96,7 @@ export async function* compressedRgb(
   scale: Scale,
   region?: Area,
   stripHeight?: number,
+  colorKey?: { ranges: number[]; alpha: Uint8Array },
 ) {
   const { source: s, resources, encoding, width, height } = fig
   const d = s.dict
@@ -104,7 +105,16 @@ export async function* compressedRgb(
     unsupported('JPEG 2000 with embedded mask')
   let space = await spaceOf(file, d, resources)
   if (encoding === 'DCTDecode') {
-    yield* (await import('./jpeg.ts')).jpegRgb(file, fig, space, scale, region, stripHeight)
+    yield* (await import('./jpeg.ts')).jpegRgb(
+      file,
+      fig,
+      space,
+      scale,
+      region,
+      stripHeight,
+      undefined,
+      colorKey,
+    )
     return
   }
   const data = await file.data(s, true)
@@ -120,7 +130,17 @@ export async function* compressedRgb(
       resolveLimits({ maxPixels: file.maxPixels, maxDecodedBytes: file.workingBytes }),
       file.budget.turns,
     )
-    yield rgb(image.result, width, height, image.bits, space)
+    if (colorKey && colorKey.ranges.length !== image.count * 2) bad()
+    yield rgb(
+      image.result,
+      width,
+      height,
+      image.bits,
+      space,
+      undefined,
+      colorKey?.ranges,
+      colorKey?.alpha,
+    )
     return
   }
   const images = compressed(file, data, fig, scale, region, stripHeight)
@@ -136,7 +156,19 @@ export async function* compressedRgb(
     if (image.count !== space.channels)
       unsupported(`${label} with ${image.count} compressed components`)
     const decode = hasDecode ? file.nums(d.get('Decode'), space.channels * 2) : undefined
-    if (image.count === 3 && space.kind === 'rgb' && !decode) {
+    if (colorKey) {
+      if (colorKey.ranges.length !== image.count * 2 || stripHeight || scale !== 1) bad()
+      yield rgb(
+        image.result,
+        image.width,
+        image.height,
+        8,
+        space,
+        decode,
+        colorKey.ranges,
+        colorKey.alpha,
+      )
+    } else if (image.count === 3 && space.kind === 'rgb' && !decode) {
       if (profile) applyRgbIcc(image.result, profile)
       yield image.result
     } else yield rgb(image.result, image.width, image.height, 8, space, decode)

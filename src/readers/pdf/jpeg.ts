@@ -38,6 +38,7 @@ export async function* jpegRgb(
   region?: Area,
   stripHeight?: number,
   room = { bytes: file.workingBytes },
+  colorKey?: { ranges: number[]; alpha: Uint8Array },
 ) {
   const d = fig.source.dict
   const transform =
@@ -116,9 +117,11 @@ export async function* jpegRgb(
         )
       : bad()
   const decode = d.has('Decode') ? file.nums(d.get('Decode'), 2 * channels) : undefined
-  const direct = kind === 'rgb' && !decode
+  if (colorKey && (colorKey.ranges.length !== 2 * channels || stripHeight || region || scale !== 1))
+    bad()
+  const direct = kind === 'rgb' && !decode && !colorKey
   const profile = direct && space.profile ? parseRgbIccTransform(space.profile) : undefined
-  const convert = direct ? undefined : rowColors(width, 8, space, decode)
+  const convert = direct ? undefined : rowColors(width, 8, space, decode, colorKey?.ranges)
   let pixels = new Uint8Array(width * step * 3)
   let y = 0
   for await (const block of blocks) {
@@ -145,7 +148,7 @@ export async function* jpegRgb(
             lines,
             0,
             width,
-            undefined,
+            colorKey?.alpha.subarray(y * width, (y + lines) * width),
             pixels.subarray(offset, offset + lines * width * 3),
           )
         else pixels.set(samples, offset)

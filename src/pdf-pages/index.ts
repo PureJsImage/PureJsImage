@@ -1,0 +1,166 @@
+import { combineAbortSignals, throwIfAborted } from '../abort.ts'
+import { ImageError, invalidInput, limitExceeded } from '../errors.ts'
+import { inspectionLimits } from '../inspect/limits.ts'
+import type { InspectionLimits } from '../inspect/types.ts'
+import { resolveLimits } from '../limits.ts'
+import { File } from '../readers/pdf/file.ts'
+import { multiply, visitPages } from '../readers/pdf/pages.ts'
+import type { Area } from '../readers/pdf/pixels.ts'
+import { bad, bound, type Dict, dict } from '../readers/pdf/syntax.ts'
+import { createImageSource, type ImageInput, readExactly, withSourceSession } from '../source.ts'
+import { bands } from './bands.ts'
+import type { PageFontOptions } from './font.ts'
+import { Room } from './path.ts'
+import { type Leaf, program } from './program.ts'
+import { numeric } from './state.ts'
+
+interface OpenOptions extends PageFontOptions {
+  limits?: InspectionLimits
+}
+interface DrawOptions {
+  width?: number
+  height?: number
+  scale?: number
+  background?: readonly [number, number, number]
+  region?: Area
+  signal?: AbortSignal
+  limits?: InspectionLimits
+}
+
+function recover(error: unknown, signal?: AbortSignal): never {
+  throwIfAborted(signal)
+  if (error instanceof ImageError) throw error
+  return bad()
+}
+export async function openPdfPages(input: ImageInput, options: OpenOptions = {}) {
+  const limits = inspectionLimits(options.limits)
+  const source = await createImageSource(
+    input,
+    resolveLimits({ maxInputBytes: limits.maxInputBytes }),
+    options,
+  )
+  const pages: { page: number; width: number; height: number; rotation: number }[] = []
+  const leaves: Leaf[] = []
+  let file: File | undefined, root: Dict | undefined
+  try {
+    if (
+      source.size >
+      Math.min(256 << 20, limits.maxInputBytes, options.limits?.maxMetadataBytes ?? Infinity)
+    )
+      throw limitExceeded('Split the PDF or raise the PDF input byte limit.')
+    file = new File(
+      await withSourceSession(source, () => readExactly(source, 0, source.size, options)),
+      options.signal,
+    )
+    const pdf = file
+    root = await pdf.open()
+    await visitPages(pdf, root, async (node, attrs, matrix, w, h, rotation) => {
+      throwIfAborted(options.signal)
+      const unit = numeric(pdf.get(node.get('UserUnit')) ?? 1)
+      bound(unit > 0 && unit <= 75000)
+      pages.push({ page: pages.length + 1, width: w * unit, height: h * unit, rotation })
+      leaves.push({
+        node,
+        res: dict(attrs.get('Resources') ?? new Map()),
+        matrix: multiply([unit, 0, 0, unit, 0, 0], matrix),
+      })
+    })
+  } catch (e) {
+    recover(e, options.signal)
+  }
+  function viewport(number: number, draw: DrawOptions) {
+    if (!file || !root) throw invalidInput('Open the PDF again before reading another page.')
+    const page = pages[number - 1],
+      leaf = leaves[number - 1]
+    if (!Number.isSafeInteger(number) || !page || !leaf)
+      throw invalidInput(`Choose a PDF page from 1 through ${pages.length}.`)
+    const signal = combineAbortSignals(options.signal, draw.signal)
+    throwIfAborted(signal)
+    const { width: w, height: h, background = [255, 255, 255] } = draw
+    if (
+      [w, h, draw.scale].filter((x) => x !== undefined).length > 1 ||
+      [w, h].some((x) => x !== undefined && (!Number.isSafeInteger(x) || x <= 0))
+    )
+      throw invalidInput('Choose one positive width, height or scale. Use whole pixels.')
+    const scale =
+      w !== undefined ? w / page.width : h !== undefined ? h / page.height : (draw.scale ?? 1)
+    if (!Number.isFinite(scale) || scale <= 0) throw invalidInput('Choose a positive PDF scale.')
+    const width = w ?? Math.ceil(page.width * scale - 1e-9),
+      height = h ?? Math.ceil(page.height * scale - 1e-9)
+    const max = inspectionLimits({ ...options.limits, ...draw.limits })
+    const region = draw.region ?? { x: 0, y: 0, width, height }
+    if (
+      ![region.x, region.y, region.width, region.height].every(Number.isSafeInteger) ||
+      region.x < 0 ||
+      region.y < 0 ||
+      region.width < 1 ||
+      region.height < 1 ||
+      region.x + region.width > width ||
+      region.y + region.height > height
+    )
+      throw invalidInput('Choose a region in whole pixels inside the drawn PDF page.')
+    if (
+      width > 1e7 ||
+      height > 1e7 ||
+      region.width > 100000 ||
+      region.height > 100000 ||
+      region.width * region.height > Math.min(max.maxPixels, max.maxDecodedBytes / 3)
+    )
+      throw limitExceeded('Use a smaller PDF scale or draw a smaller region.')
+    if (
+      !Array.isArray(background) ||
+      background.length !== 3 ||
+      background.some((x) => !Number.isInteger(x) || x < 0 || x > 255)
+    )
+      throw invalidInput('Give the background as three RGB bytes.')
+    const room = new Room()
+    room.left = Math.min(room.left, max.maxWorkingBytes)
+    const matrix = multiply([scale, 0, 0, scale, 0, 0], leaf.matrix)
+    return {
+      file: file.forRead(signal),
+      root,
+      leaf: { ...leaf, matrix },
+      region: { ...region },
+      room,
+      settings: { ...options, ...(signal && { signal }) },
+      signal,
+      background,
+    }
+  }
+  return {
+    pages: pages.map((p) => ({ ...p })),
+    close() {
+      file = undefined
+      root = undefined
+      leaves.length = 0
+    },
+    async text(number: number, options: Omit<DrawOptions, 'background'> = {}) {
+      const view = viewport(number, options)
+      const { readText } = await import('./text.ts')
+      try {
+        return await readText(view)
+      } catch (e) {
+        return recover(e, view.signal)
+      }
+    },
+    async draw(number: number, draw: DrawOptions = {}) {
+      const { file, root, leaf, region, room, settings, signal, background } = viewport(
+        number,
+        draw,
+      )
+      try {
+        const { marks, notes } = await program(file, root, leaf, region, room, settings)
+        throwIfAborted(signal)
+        const color = (background[0] << 16) | (background[1] << 8) | background[2]
+        return {
+          width: region.width,
+          height: region.height,
+          dataset: await bands(marks, { ...region }, color, room.left, signal),
+          notes,
+        }
+      } catch (e) {
+        return recover(e, signal)
+      }
+    },
+  }
+}
