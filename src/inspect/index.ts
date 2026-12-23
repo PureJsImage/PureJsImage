@@ -94,6 +94,6 @@ export async function openInspection(
   return interactive(
     await acquire(input, options, discover),
     async () => (await import('../browser-platform.ts')).browserPlatform,
-    options.signal,
+    options,
   )
 }

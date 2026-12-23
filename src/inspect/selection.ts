@@ -44,6 +44,7 @@ export interface SelectedIndex {
 export interface Selection {
   readonly component?: number
   readonly page?: number
+  /** For a PDF scan, the first figure on the page. Use "page" to reopen the whole scan. */
   readonly dataset: number
   readonly level: number
   readonly axes: readonly [string, string]

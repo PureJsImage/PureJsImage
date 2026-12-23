@@ -1,9 +1,8 @@
-import { checkProgram, type ProgramStep } from '../blocks/check.ts'
 import { connector } from '../blocks/connect.ts'
 import { checkKeys } from '../blocks/definitions.ts'
 import { checkedOpen, inputOf, type OpenOptions } from '../blocks/entry.ts'
 import { northFirst } from '../blocks/shared/turn.ts'
-import { count, short } from '../blocks/shared/words.ts'
+import { count } from '../blocks/shared/words.ts'
 import { planeChoice, usesCodec } from '../blocks/source.ts'
 import type { Range, Step } from '../blocks/step.ts'
 import type { Area, ImageKind } from '../engine/types.ts'
@@ -143,7 +142,7 @@ const readable = 6
 const exact = 10
 
 const sizeOptions = ['for', 'maxEdge', 'maxTokens'] as const
-const ownOptions = [...sizeOptions, 'range', 'component', 'background', 'store'] as const
+const ownOptions = [...sizeOptions, 'range', 'background', 'store'] as const
 const openFields = ['reader', ...choices] as const
 const inputFields = ['name', 'companions', 'limits', 'signal'] as const
 
@@ -212,30 +211,45 @@ function widened({ x, y, width, height }: Area, step: number, grid: Grid): Area 
   }
 }
 
-/** Starts of parts that cover a side and share a few pixels. */
-function starts(length: number, part: number) {
-  if (part >= length) return [0]
+/** Parts along one side share a few pixels. */
+function partsAlong(length: number, part: number) {
+  if (part >= length) return 1
   const shared = Math.min(overlap, part >> 2)
-  const count = Math.ceil((length - shared) / (part - shared))
+  return Math.ceil((length - shared) / (part - shared))
+}
+
+function starts(length: number, part: number, count: number) {
+  if (count === 1) return [0]
   return Array.from({ length: count }, (_, i) => Math.round((i * (length - part)) / (count - 1)))
 }
 
-/** The rectangles that cover an image with the fewest parts at full size. */
-function fullSizeParts({ width, height }: Grid, size: ModelSize) {
-  let best: { across: number[]; down: number[]; width: number; height: number } | undefined
+/** Count parts before allocating their rectangles. A large slide can have millions. */
+function fullSizeParts({ width, height }: Grid, size: ModelSize, most: number) {
+  let best: { across: number; down: number; width: number; height: number } | undefined
   for (let side = size.square; side < size.maxEdge + size.square; side += size.square) {
-    const part = { width: Math.min(width, side, size.maxEdge), height: 0 }
-    const rows = Math.floor(size.maxTokens / size.each / Math.ceil(part.width / size.square))
-    part.height = Math.min(height, rows * size.square, size.maxEdge)
-    if (!part.height || !fits(part.width, part.height, size)) continue
-    const next = { ...part, across: starts(width, part.width), down: starts(height, part.height) }
-    const fewer =
-      best && next.across.length * next.down.length < best.across.length * best.down.length
-    if (!best || fewer) best = next
+    const w = Math.min(width, side, size.maxEdge)
+    const rows = Math.floor(size.maxTokens / size.each / Math.ceil(w / size.square))
+    const h = Math.min(height, rows * size.square, size.maxEdge)
+    if (!h || !fits(w, h, size)) continue
+    const across = partsAlong(width, w)
+    const down = partsAlong(height, h)
+    if (!best || across * down < best.across * best.down)
+      best = { width: w, height: h, across, down }
   }
   if (!best) throw invalidInput('Raise "maxTokens". No part fits into it.')
   const { across, down, width: w, height: h } = best
-  return down.flatMap((y) => across.map((x) => ({ x, y, width: w, height: h })))
+  const total = across * down
+  const picture = arrange({ x: 0, y: 0, width: w, height: h }, size)
+  const tokens = total * tokensOf(picture.width, picture.height, size)
+  if (total > most)
+    throw limitExceeded(
+      `All of this image at full size is ${count(total)} parts, about ${count(tokens)} tokens. The limit is ${most}. Use "zoom" for the parts that matter, or raise "most".`,
+    )
+  const columns = starts(width, w, across)
+  const regions = starts(height, h, down).flatMap((y) =>
+    columns.map((x) => ({ x, y, width: w, height: h })),
+  )
+  return { regions, tokens }
 }
 
 function rangeOption(range: Range | undefined) {
@@ -255,8 +269,6 @@ export class Viewer {
   readonly size: ModelSize
   readonly notes: readonly string[]
   readonly #file: OpenFile
-  /** Takes one value of each pixel, when that was asked for. */
-  readonly #program: readonly ProgramStep[]
   readonly #platform: FormatPlatform
   readonly #name: string
   readonly #store: ViewSettings['store']
@@ -277,7 +289,6 @@ export class Viewer {
 
   private constructor(
     file: OpenFile,
-    program: readonly ProgramStep[],
     platform: FormatPlatform,
     step: Step,
     grid: Grid,
@@ -287,7 +298,6 @@ export class Viewer {
   ) {
     const { name = 'the file', store, background } = options
     this.#file = file
-    this.#program = program
     this.#platform = platform
     this.grid = grid
     this.size = modelSize(options)
@@ -312,7 +322,7 @@ export class Viewer {
   ): Promise<Viewer> {
     if (!isObject(options)) throw invalidInput('Pass the options as an object.')
     checkKeys(options, [...new Set([...ownOptions, ...openFields, ...inputFields])], 'view option')
-    const { store, background, component } = options
+    const { store, background } = options
     // Wrong options fail before the file is read.
     modelSize(options)
     const range = rangeOption(options.range)
@@ -320,17 +330,13 @@ export class Viewer {
       throw invalidInput('Set "background" to a color such as "#ffffff".')
     if (store !== undefined && store !== 'memory' && store !== 'disk')
       throw invalidInput('Set "store" to "memory" or "disk".')
-    if (component !== undefined && (!Number.isSafeInteger(component) || component < 0))
-      throw invalidInput('Set "component" to a whole number from 0.')
-    const program =
-      component === undefined ? [] : checkProgram([{ component: { index: component } }])
     const own = new Set<string>([...ownOptions, ...inputFields])
     const open = Object.fromEntries(Object.entries(options).filter(([key]) => !own.has(key)))
     const { file: named, run } = inputOf(options)
     const select = { ...checkedOpen(open), ...named, ...run }
     const file = await OpenFile.open({ ...input, select })
     try {
-      const step = await connector(file.sources, file.main)({ steps: program })
+      const step = await connector(file.sources, file.main)({ steps: [] })
       const session = await file.sources.session(file.main)
       const photo = usesCodec(session, planeChoice(file.main.select).select)
       const { orientation = 1 } = photo?.metadata ?? {}
@@ -350,14 +356,14 @@ export class Viewer {
         range: range ?? naturalRange(step),
       }
       if (keep)
-        whole = await viewOf(file, { steps: program }, settings).catch((error) => {
+        whole = await viewOf(file, { steps: [] }, settings).catch((error) => {
           if (!isLimit(error) || store === 'disk') throw error
           notes.push(
             'Smaller copies of this image do not fit in memory, so every picture reads the file again. Set "store" to "disk" to keep them in a temporary file.',
           )
           return undefined
         })
-      return new Viewer(file, program, await input.platform(), step, grid, whole, notes, options)
+      return new Viewer(file, await input.platform(), step, grid, whole, notes, options)
     } catch (error) {
       await file.close()
       throw error
@@ -367,7 +373,7 @@ export class Viewer {
   /** The range of a measured image, from the same smaller copy that a view of all of it uses. */
   async #findRange() {
     const settings = { tileSize, scale: Number.POSITIVE_INFINITY, range: 'auto' as const }
-    const view = await viewOf(this.#file, { steps: this.#program }, settings)
+    const view = await viewOf(this.#file, { steps: [] }, settings)
     try {
       this.#learn(await view.tile({ level: view.levels.length - 1, x: 0, y: 0 }))
     } finally {
@@ -393,7 +399,7 @@ export class Viewer {
     const measured = !this.#usual && !this.#range
     if (this.#photo && !measured && piece && !more.length) {
       const { width, height } = plan.scale < 1 ? area : plan
-      const steps = [photoPart({ width, height }), ...this.#program]
+      const steps = [photoPart({ width, height })]
       const settings = { tileSize, range: this.#range ?? this.#natural, scale: 1 }
       const view = await viewOf(this.#file, { steps, ...open }, settings)
       const pieces = [{ area: { x: 0, y: 0, width, height }, at: piece.at }]
@@ -403,7 +409,7 @@ export class Viewer {
     if (!all && measured) await this.#findRange()
     const range = this.#range ?? this.#natural
     const settings = { tileSize, store: this.#store, range, scale: plan.scale }
-    const view = await viewOf(this.#file, { steps: this.#program, ...open }, settings)
+    const view = await viewOf(this.#file, { steps: [], ...open }, settings)
     return { view, origin: area, plan, close: () => view.close() }
   }
 
@@ -441,16 +447,17 @@ export class Viewer {
     if (!this.#range || !old) return !!this.#range
     const settings = { tileSize, store: this.#store, range: this.#range }
     // The new view takes the copies of the old one, which must still be there.
-    this.#whole = await viewOf(this.#file, { steps: this.#program }, settings)
+    this.#whole = await viewOf(this.#file, { steps: [] }, settings)
     await old.close()
     return true
   }
 
   /** A picture of a part, or of all of the image. The format depends on the pixels without `format`. */
   async picture(region?: Readonly<CropOptions>, format?: 'png' | 'jpeg'): Promise<ViewPicture> {
+    this.#file.main.select.signal?.throwIfAborted()
     const { grid, size } = this
     const { width, height } = grid
-    const wanted = region ? partOf(region, grid) : { x: 0, y: 0, width, height }
+    const wanted = region !== undefined ? partOf(region, grid) : { x: 0, y: 0, width, height }
     let area = mirrored(grid, wanted)
     let plan = arrange(area, size)
     if (plan.scale > 1) {
@@ -468,6 +475,7 @@ export class Viewer {
     if (!region || this.#range) this.#unsure = false
     const { tile, holes, flat, background } = drawn
     const { bytes, mimeType } = await encodeShown(flat, plan, this.#platform, format)
+    this.#file.main.select.signal?.throwIfAborted()
     const [black, white] = (this.#range && tile?.range) ?? []
     const unit = tile?.range && tile.pixels().components[0]?.unit
     const range =
@@ -544,7 +552,7 @@ export class Viewer {
           ? 'Nothing. Every pixel of the file is shown.'
           : 'Nothing in this part. Every pixel of it is shown.'
     const { black = 0, white = 0, unit } = range ?? {}
-    const value = (number: number) => `${short(number)}${unit ? ` ${unit}` : ''}`
+    const value = (number: number) => `${number}${unit ? ` ${unit}` : ''}`
     const [below, above] = black < white ? ['black', 'white'] : ['white', 'black']
     const cut = range
       ? ` All values up to ${value(Math.min(black, white))} are ${below}, and all from ${value(Math.max(black, white))} are ${above}.`
@@ -555,15 +563,11 @@ export class Viewer {
 
   /** All parts at full size. */
   tiles({ most = mostTiles }: TilesOptions = {}): ViewTiles {
+    this.#file.main.select.signal?.throwIfAborted()
     const { grid, size } = this
     if (!Number.isSafeInteger(most) || most < 1)
       throw invalidInput('Set "most" to a whole number above 0.')
-    const regions = fullSizeParts(grid, size)
-    const tokens = regions.reduce((sum, part) => sum + tokensOf(part.width, part.height, size), 0)
-    if (regions.length > most)
-      throw limitExceeded(
-        `All of this image at full size is ${count(regions.length)} parts, about ${count(tokens)} tokens. The limit is ${most}. Use "zoom" for the parts that matter, or raise "most".`,
-      )
+    const { regions, tokens } = fullSizeParts(grid, size, most)
     const pictures = async function* (viewer: Viewer) {
       for (const region of regions) yield await viewer.picture(region)
     }
@@ -590,8 +594,11 @@ export class Viewer {
   }
 
   async close() {
-    await this.#whole?.close()
-    await this.#file.close()
+    try {
+      await this.#whole?.close()
+    } finally {
+      await this.#file.close()
+    }
   }
 }
 
@@ -604,6 +611,10 @@ export async function openViewOf(
   try {
     const overview = await viewer.picture()
     const { grid, fullSize, notes } = viewer
+    const signal = options?.signal
+    signal?.throwIfAborted()
+    const cancel = () => void viewer.close().catch(() => {})
+    signal?.addEventListener('abort', cancel, { once: true })
     return Object.freeze({
       width: grid.width,
       height: grid.height,
@@ -619,7 +630,10 @@ export async function openViewOf(
       tiles: (options?: TilesOptions) => viewer.tiles(options),
       toFile: overview.toFile,
       fromFile: overview.fromFile,
-      close: () => viewer.close(),
+      close() {
+        signal?.removeEventListener('abort', cancel)
+        return viewer.close()
+      },
     })
   } catch (error) {
     await viewer.close()

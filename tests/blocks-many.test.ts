@@ -76,6 +76,12 @@ describe('runMany', () => {
     await rm(path)
   })
 
+  it('keeps file names distinct when a name includes a number', async () => {
+    const images = ['scan', 'scan', 'scan (2)'].map((name, i) => ({ name, input: squares(i) }))
+    const table = await runMany(images, program)
+    expect(table.results.map(({ file }) => file)).toEqual(['scan', 'scan (3)', 'scan (2)'])
+  })
+
   it('makes one table of a folder with 200 files and goes on after a bad one', async () => {
     const table = await runMany(folder, program)
     expect(table.columns.slice(0, 2).map(({ name }) => name)).toEqual(['file', 'label'])

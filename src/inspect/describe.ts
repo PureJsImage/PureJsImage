@@ -110,11 +110,12 @@ export function nextStep(
   limits: Inspection['limits'],
   explicitReader?: string,
   isDefault = false,
+  explicitDataset = false,
 ): Pick<Inspection, 'next' | 'message'> {
   if (dataset.operations.includes('preview')) {
     const maxBytes = limits.maxWorkingBytes
     const args = explicitReader ? ['--reader', explicitReader] : []
-    if (count > 1) args.push('--dataset', String(dataset.index))
+    if (count > 1 || explicitDataset) args.push('--dataset', String(dataset.index))
     const choices = dataset.axes.filter(
       (axis) => axis.length > 1 && !dataset.plane?.includes(axis.id),
     )

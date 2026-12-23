@@ -51,6 +51,7 @@ All notable changes to PureJsImage are documented in this file.
 - `compare` measures structural similarity even when every difference falls within tolerance. It reports an error if there are no pixels to compare.
 - The Node.js copies index checks the file status change time. It can detect edits that keep the same size and modification time.
 - Find copies clears the previous collection when you choose new files, even if the new selection fails.
+- Views keep the selected component, count tokens after enlargement and print the same pixel positions as `toFile`. Inspection reads keep the chosen page or dataset.
 
 - MAR345 files from scanners: values above 65,535 were one pixel too early, and the pixel next to them
   stayed at 65,535. The table of these values counts from zero in the three scanner files we have.

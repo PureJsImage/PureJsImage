@@ -162,7 +162,8 @@ heights = numpy.load("heights.npy")  # float32, shape (2, 3)
 ## Many reads of one file
 
 `openInspection` keeps the header in memory between calls. It has `preview`, `readPoint` and
-`extract`, with the options above.
+`extract`, with the options above. A `page` or `dataset` passed to `openInspection` applies to each
+read. Pass either option to a read to choose a different picture for that call.
 
 ```js
 import { openInspection } from 'purejsimage/inspect'
@@ -189,8 +190,9 @@ for (const { primary, format } of entries) console.log(primary, format)
 
 ## Command line
 
-Each command prints one JSON object. Exit code 0 means success, 1 an error and 2 a file that needs a
-choice or a second file.
+Each command prints one JSON object. Exit code 0 means success. Code 1 means the command
+failed. Code 2 means you need to read the report. Check `status` and `message` for a choice,
+a missing companion or a problem with the file.
 
 ```sh
 npx purejsimage inspect hela-z.gsf

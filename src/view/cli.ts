@@ -11,6 +11,7 @@ import {
   indexArgument,
   isHttpInput,
   pair,
+  readerChoice,
   selectionOptions,
 } from '../inspect/cli.ts'
 import { fileInfo } from '../inspect/node-input.ts'
@@ -54,9 +55,10 @@ const argumentsOf = (args: string[]) => commandArguments('view', args, options)
 
 /** A model writes 812.5 or a part that reaches over the edge, so any numbers are taken. */
 function zoomOf(text: string) {
-  const [x = Number.NaN, y = 0, width = 0, height = 0, ...rest] = text.split(',').map(Number)
+  const values = text.split(',')
+  const [x = Number.NaN, y = 0, width = 0, height = 0, ...rest] = values.map(Number)
   const whole = [x, y, width, height].every(Number.isFinite) && !rest.length
-  if (!whole || !text.trim() || width <= 0 || height <= 0)
+  if (!whole || values.some((value) => !value.trim()) || width <= 0 || height <= 0)
     throw invalidInput(
       'Use --zoom X,Y,WIDTH,HEIGHT in pixels of the file, such as --zoom 2100,900,800,600.',
     )
@@ -177,6 +179,8 @@ function choiceOf(error: unknown, file: string, values: Values) {
       suggested: commandFor(file, chosen, flags),
     }
   }
+  const choice = readerChoice(error)
+  if (choice) return { ...choice, suggested: `npx purejsimage inspect ${quoted(file)}` }
   if (
     error instanceof StepError ||
     (error instanceof ImageError && error.constructor === ImageError)
@@ -222,9 +226,6 @@ export async function viewCommand(args: string[], signal: AbortSignal) {
   }
 }
 
-/** More digits would not change one shade of gray. */
-const digits = (value: number) => Number(value.toPrecision(7))
-
 /** Everything that somebody needs who has never seen this command. */
 function report(
   file: string,
@@ -238,7 +239,7 @@ function report(
   const [first] = position
   const name = nameOf(file)
   const kept = {
-    ...(viewer.range ? { range: viewer.range.map(digits).join(',') } : {}),
+    ...(viewer.range ? { range: viewer.range.join(',') } : {}),
     ...(background ? { background } : {}),
   }
   const strips = position.length > 1
@@ -258,9 +259,7 @@ function report(
       : {}),
     fileSize: { width: grid.width, height: grid.height },
     region,
-    ...(range
-      ? { range: { ...range, black: digits(range.black), white: digits(range.white) } }
-      : {}),
+    ...(range ? { range } : {}),
     ...(background ? { background } : {}),
     zoom: `${commandFor(file, values, kept)} --zoom X,Y,WIDTH,HEIGHT`,
     zoomHelp: `Shows a part. X,Y is its top left corner. All four numbers are pixels of ${name}. A part of up to ${fullSize} x ${fullSize} pixels comes at full size.`,

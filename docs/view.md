@@ -15,7 +15,7 @@ npx purejsimage view galaxy.jpg --zoom 280,130,160,140
 1. The first command writes `galaxy-view.jpg` and prints one JSON object. Look at the picture and
    read `hidden`.
 2. Zoom to the part that matters, in pixels of the file. That is a new picture with its own JSON.
-3. Put the pixel that you found into `position`. The result is a pixel of the file.
+3. Put the pixel that you found into `position`. Count from zero. `floor` rounds down to a whole pixel of the file.
 
 This is the output for a map of 8,000 x 6,000 pixels, without the size of the file, the help texts
 and the token estimate:
@@ -26,7 +26,7 @@ and the token estimate:
   "pictureSize": { "width": 1269, "height": 952 },
   "shows": "All of map.png, 8,000 x 6,000 pixels, made 6.3 times smaller.",
   "hidden": "Letters smaller than about 38 pixels of the file are not readable here, and other small marks can be missing. Codes and numbers below about 63 pixels are easily misread. Zoom to see them.",
-  "position": { "x": "px * 6.304177", "y": "py * 6.302521" },
+  "position": { "x": "floor((px + 0.5) * 8000 / 1269)", "y": "floor((py + 0.5) * 6000 / 952)" },
   "zoom": "npx purejsimage view map.png --zoom X,Y,WIDTH,HEIGHT"
 }
 ```
@@ -60,6 +60,8 @@ await view.close()
 - `view.tiles()` makes every part at full size, for a program that cannot ask twice. `count` and
   `tokens` are known before the first part is made. More than 40 parts need `{ most: 80 }`. Zoom
   costs less in most cases.
+- Call `view.close()` when you finish. Passing a signal to `openView` and cancelling it also
+  closes the view. You can still read the pictures you already have.
 
 ## Size of the pictures
 

@@ -110,10 +110,12 @@ function nameOf(value: unknown, index: number): string {
 
 /** Two files can have the same name in different folders. */
 function apart(files: readonly ManyFile[]): readonly ManyFile[] {
+  const reserved = new Set(files.map(({ file }) => file))
   const seen = new Map<string, number>()
   return files.map((item) => {
     const { file } = item
-    const times = (seen.get(file) ?? 0) + 1
+    let times = (seen.get(file) ?? 0) + 1
+    while (times > 1 && reserved.has(`${file} (${times})`)) times++
     seen.set(file, times)
     return times > 1 ? { ...item, file: `${file} (${times})` } : item
   })

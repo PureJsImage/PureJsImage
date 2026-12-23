@@ -46,15 +46,16 @@ async function middleOf({ bytes }: Pick<ViewPicture, 'bytes'>, color: Rgb) {
   return { x: sum.x / sum.count, y: sum.y / sum.count, count: sum.count }
 }
 
-/** Do what a reader of the formula does: `2100 + (px - 496) * 1.25`, or `719 - py / 2`. */
+/** Follow the printed formula at a pixel of a strip. */
 function solve(formula: string, pixel: number) {
   const parts =
-    /^(?:(?<first>\d+) (?<sign>[+-]) )?(?:p[xy]|\(p[xy] - (?<start>\d+)\))(?: (?<by>[*/]) (?<scale>[\d.]+))?$/u.exec(
+    /^(?:(?<first>\d+) (?<sign>[+-]) )?(?:floor\(\(|\()?p[xy](?: - (?<start>\d+))?(?: \+ 0\.5\) \* (?<length>\d+) \/ (?<size>\d+))?\)?$/u.exec(
       formula,
     )?.groups
   if (!parts) throw Error(`This is no formula: ${formula}`)
-  const { first = 0, sign, start = 0, by, scale = 1 } = parts
-  const step = (pixel - Number(start)) * (by === '/' ? 1 / Number(scale) : Number(scale))
+  const { first = 0, sign, start = 0, length, size } = parts
+  const local = pixel - Number(start)
+  const step = length ? Math.floor(((local + 0.5) * Number(length)) / Number(size)) : local
   return Number(first) + (sign === '-' ? -step : step)
 }
 function place(position: readonly PositionFormula[], { x, y }: { x: number; y: number }) {
@@ -92,6 +93,20 @@ describe('openView', () => {
     const small = await openView(await blank(900, 600), { maxEdge: 640, maxTokens: 300 })
     expect(small.overview).toMatchObject({ width: 588, height: 392, tokens: 294 })
     await small.close()
+  })
+
+  it('gives the same file pixel in the formula and toFile at both edges', async () => {
+    const view = await openView(await paper(257, 171).png().toBuffer(), { maxEdge: 64 })
+    try {
+      const tiny = await view.zoom({ x: 251, y: 167, width: 6, height: 4 })
+      for (const picture of [view.overview, tiny]) {
+        for (const x of [0, picture.width - 1])
+          for (const y of [0, picture.height - 1])
+            expect(picture.toFile(x, y)).toMatchObject(place(picture.position, { x, y }))
+      }
+    } finally {
+      await view.close()
+    }
   })
 
   it('leads from a picture back to pixels of the file, also through its formula', async () => {
@@ -435,6 +450,7 @@ describe('openView', () => {
     // @ts-expect-error This is a method and no option.
     await expect(openView(data, { zoom: 3 })).rejects.toThrow(/zoom/u)
     const view = await openView(data)
+    await expect(Reflect.apply(view.zoom, view, [null])).rejects.toThrow(/Zoom needs/u)
     // @ts-expect-error A part is needed.
     await expect(view.zoom()).rejects.toThrow(/Zoom needs \{ x, y, width, height \}/u)
     await view.close()
@@ -519,6 +535,27 @@ describe('purejsimage view', () => {
     expect((await readdir(folder)).filter((name) => name.startsWith('kept'))).toEqual(['kept.jpg'])
   })
 
+  it('rejects missing coordinates in a zoom', async () => {
+    await expect(
+      view(at('site plan.jpg'), '--zoom', ',,4,3', '--output', at('missing.png')),
+    ).rejects.toThrow(/--zoom/u)
+  })
+
+  it('keeps close range endpoints distinct in the next zoom command', async () => {
+    const input = 'tests/fixtures/dng/sensor.dng'
+    const first = await view(
+      input,
+      '--dataset',
+      '0',
+      '--range',
+      '10000001,10000002',
+      '--output',
+      at('close.png'),
+    )
+    expect(first.range).toMatchObject({ black: 10000001, white: 10000002 })
+    expect(first.zoom).toContain('--range 10000001,10000002')
+  })
+
   it('keeps the plane and the range in the next command', async () => {
     const stack = at('stack.npy')
     const planes = ['--axes', 'axis2,axis1']
@@ -567,9 +604,15 @@ describe('purejsimage view', () => {
     const page = await view(scan, '--page', '2', '--output', at('page.png'))
     expect(page).toMatchObject({ fileSize: { width: 2, height: 1 } })
     expect(page.zoom).toBe(`npx purejsimage view ${scan} --page 2 --zoom X,Y,WIDTH,HEIGHT`)
-    await expect(view(scan, '--output', at('none.png'))).rejects.toThrow(
-      /Choose a scan with --page starting at 1 or a figure with --dataset starting at 0\.$/u,
-    )
+    const choice = await viewCommand([scan, '--output', at('none.png')], signal)
+    expect(choice).toMatchObject({
+      status: 'choice-needed',
+      code: 'CHOOSE_DATASET',
+      message: expect.stringMatching(
+        /Choose a scan with --page starting at 1 or a figure with --dataset starting at 0\.$/u,
+      ),
+      suggested: `npx purejsimage inspect ${scan}`,
+    })
     const file = new URL('fixtures/exr/rgb.exr', import.meta.url).pathname
     const red = await view(file, '--channel', 'R', '--output', at('red.png'))
     expect(red.zoom).toContain(' --channel R ')

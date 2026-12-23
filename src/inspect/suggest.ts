@@ -33,7 +33,15 @@ export function suggest(
     reports.datasets.find(({ operations }) => operations.includes('preview')) ??
     reports.datasets[0]
   const step: { next?: readonly string[]; message?: string } = first
-    ? nextStep(first, reports.datasetCount, id, limits, reader, first.index === main)
+    ? nextStep(
+        first,
+        reports.datasetCount,
+        id,
+        limits,
+        reader,
+        first.index === main,
+        dataset !== undefined,
+      )
     : {}
   if (opened.kind === 'native' && opened.pdf) {
     const { pageCount, pages } = opened.pdf.report

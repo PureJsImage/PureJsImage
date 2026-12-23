@@ -3,11 +3,13 @@ import { endingOf, endings, formatsOf } from '../cli/files.ts'
 import { ImageError, invalidInput } from '../errors.ts'
 import {
   atArgument,
+  channelArgument,
   cliMessage,
   commandInput,
   indexArgument,
   inspectionOptions,
   pair,
+  readerChoice,
   regionArgument,
 } from '../inspect/cli.ts'
 import { fileInfo } from '../inspect/node-input.ts'
@@ -56,7 +58,6 @@ const options = {
 const numbers = {
   page: 'page',
   dataset: 'dataset',
-  channel: 'channel',
   component: 'component',
   frame: 'frame',
   width: 'width',
@@ -87,7 +88,8 @@ function readRecipe(
     const value = values[flag as keyof typeof numbers]
     if (value !== undefined) fields[field] = indexArgument(value, `--${flag}`)
   }
-  const { axes, at, region, range, accept } = values
+  const { axes, at, region, range, accept, channel } = values
+  if (channel !== undefined) fields.channel = channelArgument(channel)
   for (const field of [
     'kind',
     'stored',
@@ -99,14 +101,7 @@ function readRecipe(
   ] as const)
     fields[field] = values[field]
   if (axes !== undefined) fields.axes = pair(axes, 'axes')
-  if (at) {
-    const whole = (value: string) => value.endsWith('=all')
-    const colors = at.filter(whole).map((value) => [value.slice(0, -'=all'.length), 'all'])
-    fields.at = {
-      ...atArgument(at.filter((value) => !whole(value))),
-      ...Object.fromEntries(colors),
-    }
-  }
+  if (at) fields.at = atArgument(at, true)
   if (region !== undefined) fields.region = regionArgument(region)
   if (range !== undefined)
     fields.range = range === 'auto' ? range : pair(range, 'range').map(Number)
@@ -180,6 +175,8 @@ export async function convertCommand(args: string[], signal: AbortSignal) {
         ...(suggested ? { suggested } : {}),
       }
     }
+    const choice = readerChoice(error)
+    if (choice) return choice
     if (error instanceof ImageError) throw new ImageError(error.code, flagMessage(error.message))
     throw error
   }
