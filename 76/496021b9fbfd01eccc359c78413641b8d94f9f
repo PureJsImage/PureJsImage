@@ -1,0 +1,35 @@
+src/locate/isolated.ts
+  s_ef6011e80e73e9::t_50b10cc58ca436 16-17
+  s_ef6011e80e73e9::t_86be97a57267ea 23,66-70,73
+  s_ef6011e80e73e9::t_1f66c6a7b74a59 3-4,24,55-56,74,76,105-107,109
+  s_ef6011e80e73e9::t_6ed2216ff3cc37 2,11,26,80
+  s_ef6011e80e73e9::t_2042d8b37f8dfd 10,58-62
+  s_ef6011e80e73e9::t_ac3a1498c9eaac 1,5-9,12-15,18-22,25,27-54,57,63-65,71-72,75,77-79,81-104,108
+tests/helpers/cutout.ts
+  s_ef6011e80e73e9::t_1bbf2680d44b6f 1-12,14,20-31,33-39,41-48
+  s_ef6011e80e73e9::t_50b10cc58ca436 15-16,32
+  s_ef6011e80e73e9::t_0f4328c1570243 13,17-19,40
+src/locate/input.ts
+  s_ef6011e80e73e9::t_6ed2216ff3cc37 13,88-90,95,97-103,105-108
+  s_ef6011e80e73e9::t_42d342a1efc918 12,28,45,52,56,82-87,91-94,96,104,111-112,117,122
+src/locate/match.ts
+  s_ef6011e80e73e9::t_069f970fcb10b2 144,209,264
+tests/locate.test.ts
+  s_ef6011e80e73e9::t_e839e7d9b46e29 6,141-162
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "76496021b9fbfd01eccc359c78413641b8d94f9f",
+  "prompts": {},
+  "sessions": {
+    "s_ef6011e80e73e9": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a312-55b0-75d2-a456-f1b5f50efc5f",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
