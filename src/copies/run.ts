@@ -313,7 +313,7 @@ async function scanInputs(
             platform,
             limit,
             messages,
-            only,
+            only?.slice(unfinished.get(file) ?? 0, limit),
             false,
             only
               ? undefined
@@ -336,6 +336,7 @@ async function scanInputs(
                 },
           )
           for (const result of results) await add(complete(result))
+          if (only && only.length > limit) catalog.notes.push(cut(file, limit))
         }
       } catch (error) {
         throwIfAborted(options.signal)

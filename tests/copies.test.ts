@@ -1291,3 +1291,12 @@ it('finishes verification progress when one chain connects all frames', async ()
   expect(report.links).toHaveLength(3)
   expect(last).toBe(6)
 })
+
+it('reports a limit on selected pages and reads the rest when it goes up', async () => {
+  const file = new File([stackTiff(5, 16, (i, data) => data.fill(i))], 'pages.tif')
+  const pages = [1, 3, 4].map((frame) => ({ file, frame }))
+  const first = await browserCopies(pages, { maxEntriesPerFile: 1 })
+  expect(first.notes[0]).toContain('maxEntriesPerFile')
+  const next = await browserCopies(pages, { index: first.index, maxEntriesPerFile: 3 })
+  expect(next.files.map((e) => e.picture.frame)).toEqual([1, 3, 4])
+})
