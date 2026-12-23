@@ -23,7 +23,11 @@ export interface Input extends CollectionSource {
   listed?: Listed
   only?: Address[]
 }
-export function checkOptions(options: CopyOptions) {
+export function checkInput(files: unknown, options: CopyOptions) {
+  if (typeof files !== 'string' && !Object(files)[Symbol.iterator])
+    throw invalidInput(
+      'Pass a list of files, or in Node.js the path of a folder. Put one file in an array.',
+    )
   if (!options || typeof options !== 'object')
     throw invalidInput('Pass an options object to findCopies.')
   checkKeys(

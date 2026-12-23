@@ -7,7 +7,7 @@ import { type Question, reopen, split } from './address.ts'
 import type { Store } from './lists.ts'
 import { MemoryStore } from './memory.ts'
 import { finishQuestion, question } from './question.ts'
-import { browserInput, checkOptions, type Input, type Listed, run, select } from './run.ts'
+import { browserInput, checkInput, type Input, type Listed, run, select } from './run.ts'
 import { ask, type Snapshot } from './snapshot.ts'
 import type { CopyOptions } from './types.ts'
 
@@ -45,7 +45,7 @@ async function handleStore(handle: FileSystemFileHandle) {
 }
 
 export async function findCopies(files: Iterable<Question<Listed>>, options: Options = {}) {
-  checkOptions(options)
+  checkInput(files, options)
   if (typeof files === 'string')
     throw invalidInput('Select files in the browser and pass the File objects.')
 

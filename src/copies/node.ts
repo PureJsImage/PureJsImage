@@ -13,7 +13,7 @@ import { capacity, type Store } from './lists.ts'
 import { MemoryStore } from './memory.ts'
 import { nodeStore } from './node-store.ts'
 import { finishQuestion, question } from './question.ts'
-import { browserInput, checkOptions, type Input, type Listed, run, select } from './run.ts'
+import { browserInput, checkInput, type Input, type Listed, run, select } from './run.ts'
 import { ask } from './snapshot.ts'
 import type { CopyOptions } from './types.ts'
 
@@ -29,7 +29,7 @@ function local(file: string, source: FileSource) {
 export type Files = string | Iterable<Question<string | Listed>>
 type Options = CopyOptions & { index?: string; of?: Question<ImageInput> }
 export async function scan(files: Files, options: Options) {
-  checkOptions(options)
+  checkInput(files, options)
   const { index, signal } = options
   throwIfAborted(signal)
   if (index !== undefined && (!index || typeof index !== 'string'))

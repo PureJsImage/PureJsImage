@@ -187,6 +187,16 @@ it('gives addresses that open from any directory, for every picture in a report'
     await rm(root, { recursive: true, force: true })
   }
 })
+it('says what to pass for a single file or a URL', async () => {
+  const wrong: unknown[] = [new URL('file:///photos/'), new File([], 'photo.jpg'), undefined]
+  for (const input of wrong)
+    for (const find of [findCopies, browserCopies])
+      await expect(Reflect.apply(find, undefined, [input])).rejects.toMatchObject({
+        code: 'INVALID_INPUT',
+        message: expect.stringContaining('Pass a list of files'),
+      })
+})
+
 it('stops when the progress callback cancels the run', async () => {
   const controller = new AbortController()
   await expect(
