@@ -7,6 +7,7 @@ import {
   writeYcbcrPixel,
 } from '../../codecs/jpeg-baseline.ts'
 import { integerIdct } from '../../codecs/jpeg-integer-idct.ts'
+import { decodeThumbnail } from '../../codecs/jpeg-thumbnail.ts'
 import { unsupportedOperation } from '../../errors.ts'
 import { MemorySource } from '../../source.ts'
 import { rowColors, type Space, spaceOf, unsupported } from './colors.ts'
@@ -96,6 +97,7 @@ export async function* jpegRgb(
         {
           ...baseline,
           chromaBounds: baseline,
+          thumbnail: decodeThumbnail,
           ...(kind === 'Lab' && { fullSizeTransform: integerIdct }),
         },
         area,
