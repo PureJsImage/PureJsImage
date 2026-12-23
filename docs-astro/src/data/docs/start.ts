@@ -302,6 +302,174 @@ console.log(all.rowCount, all.failed.length)`,
     guide: { href: packageGuide('blocks'), label: 'Measure many files' },
   },
   {
+    id: 'locate',
+    name: 'locate',
+    runtime: 'Node.js',
+    unreleased: true,
+    signature: 'locate(part: ImageInput | URL, options: LocateOptions): Promise<LocateResult>',
+    summary:
+      'Find a picture inside another one, also when it was resized, turned, mirrored or saved again.',
+    parameters: [
+      {
+        name: 'part',
+        type: 'string | Uint8Array | Blob | URL | ImageSource',
+        description: 'The crop or copy to look for.',
+      },
+      {
+        name: 'options.in',
+        type: 'string | Uint8Array | Blob | URL | ImageSource',
+        description: 'The picture to search.',
+      },
+      {
+        name: 'options.part, options.whole',
+        type: 'SelectionOptions',
+        default: 'the only image of each file',
+        description:
+          'Choose a page, figure, plane, channel or region on each side, such as `{ page: 2 }`.',
+      },
+    ],
+    returns:
+      'A promise for an object with `answer` (`yes`, `no` or `unclear`), `reason`, `kind`, `corners`, `scale`, `turn` and `share`. `toWhole(x, y)` and `toPart(x, y)` convert positions.',
+    example: `import { writeFile } from 'node:fs/promises'
+import { locate, openImage } from 'purejsimage'
+
+const region = { x: 200, y: 100, width: 240, height: 200 }
+const crop = await openImage('galaxy.jpg', { region }).file({ format: 'png' })
+await writeFile('crop.png', crop.bytes)
+
+const found = await locate('crop.png', { in: 'galaxy.jpg' })
+const { x, y } = found.toWhole(0, 0)
+console.log(found.answer, found.kind, Math.round(x), Math.round(y))`,
+    expected: `${galaxy} The code prints \`yes copy 200 100\`, the top left corner of the crop.`,
+    pitfall:
+      'Read `kind` on a `yes`. A `shared` region or a `variant` is not a copy. Very small crops, repeated patterns and smooth pictures can give `unclear`.',
+    memory: 'Compares views of up to 800 pixels a side.',
+    related: ['find-copies', 'open-view', 'open-image'],
+    source: 'src/locate/index.ts',
+    guide: { href: packageGuide('locate'), label: 'Read the position and compare after alignment' },
+  },
+  {
+    id: 'find-copies',
+    name: 'findCopies',
+    runtime: 'Node.js',
+    unreleased: true,
+    signature:
+      'findCopies(input: string | Iterable<ImageInput>, options?: CopyOptions): Promise<CopyReport>',
+    summary:
+      'Group the copies in a folder, or find where one picture is used. Looks inside PDF, PSD and TIFF files too.',
+    parameters: [
+      {
+        name: 'input',
+        type: 'string | Iterable<ImageInput>',
+        description: 'A folder, or a list of paths, bytes, `File` objects or picture addresses.',
+      },
+      {
+        name: 'options.of',
+        type: 'ImageInput',
+        default: 'undefined',
+        description: 'Look for this picture only. The answer is in `places`.',
+      },
+      {
+        name: 'options.index',
+        type: 'string',
+        default: 'undefined',
+        description: 'Keep the results in this file, so the next run reads only new files.',
+      },
+      {
+        name: 'options.maxChecks',
+        type: 'number',
+        default: 'stops after several misses',
+        description: 'Check up to this many candidates of `of`, from 1 to 1024.',
+      },
+      {
+        name: 'options.maxEntriesPerFile',
+        type: 'number',
+        default: '64',
+        description: 'How many pictures to read from one file, from 1 to 256.',
+      },
+      signal,
+    ],
+    returns:
+      'A promise for an object with `groups`, `links`, `places`, `files`, `failed` and `notes`. Each place has the `picture`, its `kind` and the `box` in pixels.',
+    example: `import { writeFile } from 'node:fs/promises'
+import { convert, findCopies } from 'purejsimage'
+
+const small = await convert('galaxy.jpg', { format: 'webp', width: 400 })
+await writeFile('small.webp', small.bytes)
+
+const { groups, notes } = await findCopies(['galaxy.jpg', 'photo.jpg', 'small.webp'])
+console.log(groups[0].files, notes)
+
+const { places } = await findCopies(['galaxy.jpg', 'photo.jpg'], { of: 'small.webp' })
+console.log(places[0].picture, places[0].box)`,
+    expected: `${galaxy} Use any other picture as \`photo.jpg\`. The code prints the names of the two copies, then \`galaxy.jpg\` with a box that covers all of it.`,
+    pitfall:
+      'Read `notes` and `failed` before you treat the list as complete. They name the candidates that were not checked and the files that could not be read.',
+    memory:
+      'Keeps a small description of each picture, not its pixels. A folder of 1,000 photos took 644 MiB in our test.',
+    related: ['locate', 'open-view', 'scan-directory'],
+    source: 'src/copies/node.ts',
+    guide: {
+      href: packageGuide('find-copies'),
+      label: 'Search PDFs, zoom into a figure, read the links',
+    },
+  },
+  {
+    id: 'open-view',
+    name: 'openView',
+    runtime: 'Node.js',
+    unreleased: true,
+    signature: 'openView(input: ImageInput | URL, options?: OpenViewOptions): Promise<View>',
+    summary:
+      'Show a large image to a vision model. Gives an overview, says what is too small to read in it, and zooms.',
+    parameters: [
+      input,
+      {
+        name: 'options.for',
+        type: 'string',
+        default: 'claude',
+        description: 'The model that gets the pictures. It decides their size.',
+      },
+      {
+        name: 'options.maxEdge, options.maxTokens',
+        type: 'number',
+        default: 'the limits of the model',
+        description: 'Your own limits for each picture.',
+      },
+      {
+        name: 'options.dataset, options.page, options.at, options.channel',
+        type: 'number | object',
+        default: 'the only image of the file',
+        description: 'Choose an image, a page of a PDF, a plane or a channel.',
+      },
+      signal,
+    ],
+    returns:
+      'A promise for a view with `overview`, `zoom(region)`, `tiles()` and `close()`. Each picture has `bytes`, `mimeType`, `tokens`, `shows`, `hidden` and `toFile(x, y)`.',
+    example: `import { writeFile } from 'node:fs/promises'
+import { openView } from 'purejsimage'
+
+const view = await openView('galaxy.jpg', { maxEdge: 480 })
+await writeFile('overview.jpg', view.overview.bytes)
+
+const part = await view.zoom({ x: 280, y: 130, width: 160, height: 140 })
+await writeFile('part.jpg', part.bytes)
+const { x, y } = part.toFile(100, 50)
+console.log(x, y)
+await view.close()`,
+    expected: `${galaxy} The code writes two pictures and prints \`313 146\`, the pixel of the file under (100, 50) of the second one.`,
+    pitfall:
+      'A position that a model reads from a picture counts pixels of that picture. Convert it with `toFile()`.',
+    memory:
+      'Keeps smaller copies of the image, so more calls of `zoom` do not read the whole file again.',
+    related: ['find-copies', 'preview', 'open-image'],
+    source: 'src/view/open-view.ts',
+    guide: {
+      href: packageGuide('view'),
+      label: 'Sizes for each model, tiles and the shell command',
+    },
+  },
+  {
     id: 'preview',
     name: 'preview',
     runtime: 'Node.js',
