@@ -311,6 +311,7 @@ it('selects a later page without renumbering its figures', async () => {
   const report = await inspect(file, { page: 2 })
   expect(report.pdf?.pages).toMatchObject([{ page: 2, count: 1, firstDataset: 1 }])
   expect(report.datasets.map((d) => d.index)).toEqual([1])
+  expect((await preview(file, { page: 2 })).selection).toMatchObject({ page: 2, dataset: 1 })
   expect(await samples(file, { page: 2 })).toEqual([255, 255, 255, 0, 0, 0])
   await expect(convert(file, { format: 'png' })).rejects.toThrow(/Choose a scan/)
   await expect(openImage(file).pixels()).rejects.toThrow(/"dataset" starting at 0\.$/u)
