@@ -4,6 +4,7 @@
  *
  *   node scripts/fuzz-formats.ts [--cases 512] [--seed 7] [--jobs 4] [--minutes 60] [--filter psd]
  *     [--files folder] [--save artifacts/fuzz-crashes]
+ *   node scripts/fuzz-formats.ts --check      open the undamaged files
  *   node scripts/fuzz-formats.ts --repeat artifacts/fuzz-crashes/psd-123.bin
  *
  * --cases counts damaged files for each format. Files run in child processes, so that an endless
@@ -30,6 +31,7 @@ const { values: options } = parseArgs({
     files: { type: 'string' },
     save: { type: 'string', default: 'artifacts/fuzz-crashes' },
     repeat: { type: 'string' },
+    check: { type: 'boolean', default: false },
     child: { type: 'boolean', default: false },
   },
 })
@@ -125,7 +127,7 @@ function damage(input: Uint8Array, other: Uint8Array, random: Random): Uint8Arra
   const at = (length: number) => Math.floor(random() * Math.max(1, length))
   // Most of what decides the size of a picture stands at the start of a file.
   const place = () => at(random() < 0.4 ? Math.min(data.length, 512) : data.length)
-  for (let step = 1 + at(4); step > 0; step--) {
+  for (let step = 1 + at(1 + at(4)); step > 0; step--) {
     const start = place()
     const kind = at(9)
     if (kind < 3) data[start] = (data[start] ?? 0) ^ (1 << at(8))
@@ -159,18 +161,30 @@ async function open(format: Format, data: Uint8Array, random: Random): Promise<v
   }
   const { datasetCount = 1, datasets, image } = await inspect(data, { limits })
   const dataset = Math.floor(random() * Math.max(1, Math.min(datasetCount, 40)))
-  if (random() < 0.5) {
-    await convert(data, { format: 'png', dataset }, { limits })
-    return
+  // Without a number a file opens the way most callers open it.
+  const choice = dataset || random() < 0.5 ? { dataset } : {}
+  const picture = random() < 0.5
+  try {
+    await read(choice, picture)
+  } catch (error) {
+    if (!(error instanceof ImageError) || error.code !== 'CHOOSE_PLANE') throw error
+    await read({ ...choice, at: { channel: 0 } }, picture)
   }
-  const [wide, high] = datasets?.[dataset]?.axes ?? []
-  const width = wide?.length ?? image?.width ?? 1
-  const height = high?.length ?? image?.height ?? 1
-  const x = Math.floor(random() * width)
-  const y = Math.floor(random() * height)
-  await openImage(data, { dataset, limits })
-    .region({ x, y, width: Math.min(64, width - x), height: Math.min(64, height - y) })
-    .pixels()
+
+  async function read(from: { dataset?: number; at?: { channel: number } }, whole: boolean) {
+    if (whole) {
+      await convert(data, { format: 'png', ...from }, { limits })
+      return
+    }
+    const [wide, high] = datasets?.[dataset]?.axes ?? []
+    const width = wide?.length ?? image?.width ?? 1
+    const height = high?.length ?? image?.height ?? 1
+    const x = Math.floor(random() * width)
+    const y = Math.floor(random() * height)
+    await openImage(data, { ...from, limits })
+      .region({ x, y, width: Math.min(64, width - x), height: Math.min(64, height - y) })
+      .pixels()
+  }
 }
 
 /** The same number always makes the same damaged file. */
@@ -236,7 +250,20 @@ if (options.child) {
     (error: unknown) => console.log(error),
   )
   console.log(`${Math.round(performance.now() - start)} ms`)
-} else await campaign()
+} else if (options.check) await checkOriginals()
+else await campaign()
+
+/** Undamaged files have to open, or a run would only test the first check of a reader. */
+async function checkOriginals(): Promise<void> {
+  for (const format of formats) {
+    if (!format.includes(options.filter)) continue
+    for (const [name, data] of originals(format))
+      for (const half of [0, 0.75])
+        await open(format, data, () => half).catch((error: unknown) =>
+          console.log(format, name, half ? 'region' : 'convert', String(error).slice(0, 200)),
+        )
+  }
+}
 
 async function campaign(): Promise<void> {
   const cases = Number(options.cases)
