@@ -44,6 +44,10 @@ pixels to 0. Use `kind: 'mask'` to read a mask with gaps directly.
 | `text` | Label one corner. Missing pixels are black. | `text`, `position` = top-left, `size`, `color` = #ffffff |
 | `scaleBar` | Draw a horizontal scale bar with a length label. Missing pixels are black. | `length`, `position` = bottom-right, `size`, `color` = #ffffff |
 | `compare` | Show how two images of the same place differ. The first row describes the whole image: the share of pixels that differ, the mean and largest difference, and the structural similarity, 1 for equal images. It is undefined if no 7 by 7 window has finite values. For RGB, ciede2000 is the mean color difference in sRGB. Up to five more rows give the largest changed rectangles, without a similarity. Numbered objects are matched instead: matched, missed and extra objects, and F1. The picture shows "with", this image and the difference: red is higher than in "with", blue is lower. A pixel that is missing in only one image differs. | `with`, `align`, `tolerance`, `ignore`, `size` = 1568 |
+| `despeckle` | Replace isolated dark or light pixels with the surrounding color. Use an 8 or 16 bit scan or a mask. |  |
+| `removeBorders` | Paint solid black scan borders white. Each strip must touch an edge and cover at most 15% of the page. |  |
+| `evenLight` | Lighten shadows on paper while keeping the colors of photos. Use an 8 or 16 bit scan. |  |
+| `pageFacts` | Estimate whether a page is empty or shows a spread. Read empty, twoPages and splitX from the table. Check the split before cropping. |  |
 | `expect` | Fail when a result is not as expected, so that a saved program can check new files. It runs for every kind of result. The image and the table go on unchanged. A missing pixel is not marked. When it fails, a file that goes to a sink is aborted and not closed. | `rows`, `marked` |
 
 With no valid samples, `statistics` gives `finiteCount` 0 and `NaN` for all four measures.

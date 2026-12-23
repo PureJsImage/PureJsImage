@@ -1211,7 +1211,18 @@ describe('descriptions', () => {
     for (const { name, purpose, table, example, parameters } of blocks) {
       expect(purpose).not.toContain('\n')
       const [file, open] =
-        name === 'project' ? [stack, { at: { z: 'all', channel: 0 } }] : [gsf(80, 70)]
+        name === 'project'
+          ? [stack, { at: { z: 'all', channel: 0 } }]
+          : [
+                'despeckle',
+                'evenLight',
+                'pageFacts',
+                'removeBorders',
+                'flatten',
+                'straighten',
+              ].includes(name)
+            ? [new Uint8Array(PNG.sync.write(new PNG({ width: 80, height: 70 })))]
+            : [gsf(80, 70)]
       const text = JSON.stringify({ version: 1, ...(open ? { open } : {}), steps: example })
       const chain = run(file, JSON.parse(text), { blocks: [block] })
       if (table) expect((await chain.table()).columns.length).toBeGreaterThan(0)

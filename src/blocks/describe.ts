@@ -8,6 +8,8 @@ import { text as compare } from './compare/block.ts'
 import { text as component } from './component/block.ts'
 import { customDefinition, customText } from './custom/block.ts'
 import type { Block } from './definitions.ts'
+import { text as despeckle } from './despeckle/block.ts'
+import { text as evenLight } from './evenLight/block.ts'
 import { text as expect } from './expect/block.ts'
 import { text as fillHoles } from './fillHoles/block.ts'
 import { text as flip } from './flip/block.ts'
@@ -23,8 +25,10 @@ import { text as morphology } from './morphology/block.ts'
 import { text as objects } from './objects/block.ts'
 import { text as outline } from './outline/block.ts'
 import { text as overlay } from './overlay/block.ts'
+import { text as pageFacts } from './pageFacts/block.ts'
 import { text as project } from './project/block.ts'
 import { text as region } from './region/block.ts'
+import { text as removeBorders } from './removeBorders/block.ts'
 import { text as resize } from './resize/block.ts'
 import { text as rotate } from './rotate/block.ts'
 import { text as scaleBar } from './scaleBar/block.ts'
@@ -65,6 +69,10 @@ const texts = {
   text,
   scaleBar,
   compare,
+  despeckle,
+  removeBorders,
+  evenLight,
+  pageFacts,
   expect,
 } satisfies { readonly [Name in keyof typeof builtIn]: BlockText<(typeof builtIn)[Name]> }
 

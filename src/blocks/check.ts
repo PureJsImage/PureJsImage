@@ -18,6 +18,8 @@ import { calculate } from './calculate/block.ts'
 import { compare } from './compare/block.ts'
 import { component } from './component/block.ts'
 import { accepts, checkKeys, expected, kindNames, StepError } from './definitions.ts'
+import { despeckle } from './despeckle/block.ts'
+import { evenLight } from './evenLight/block.ts'
 import { expect } from './expect/block.ts'
 import { fillHoles } from './fillHoles/block.ts'
 import { flip } from './flip/block.ts'
@@ -35,8 +37,10 @@ import { objects } from './objects/block.ts'
 import { checkOther, isObject, type Other, type OtherProgram } from './other.ts'
 import { outline } from './outline/block.ts'
 import { overlay } from './overlay/block.ts'
+import { pageFacts } from './pageFacts/block.ts'
 import { project } from './project/block.ts'
 import { region } from './region/block.ts'
+import { removeBorders } from './removeBorders/block.ts'
 import { resize } from './resize/block.ts'
 import { rotate } from './rotate/block.ts'
 import { scaleBar } from './scaleBar/block.ts'
@@ -78,6 +82,10 @@ export const builtIn = {
   text,
   scaleBar,
   compare,
+  despeckle,
+  removeBorders,
+  evenLight,
+  pageFacts,
   expect,
 } as const satisfies Record<string, BlockDefinition>
 export const blocks: ReadonlyMap<string, BlockDefinition> = new Map(Object.entries(builtIn))
