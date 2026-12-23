@@ -18,7 +18,8 @@ async function answer<K extends Name>(
   after: Promise<unknown>,
 ) {
   const controller = new AbortController()
-  running.set(id, controller)
+  // A new file stops the calls about the one before. The page needs its blocks with every file.
+  if (name !== 'describe') running.set(id, controller)
   const { signal } = controller
   try {
     await after

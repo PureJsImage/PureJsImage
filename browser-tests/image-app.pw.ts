@@ -109,6 +109,28 @@ test('a click before the script is ready is kept', async ({ page }) => {
   await expect(page.locator('#open')).toBeEnabled()
 })
 
+test('a file that comes before the worker has loaded turns the page on', async ({ page }) => {
+  let start = () => {}
+  const held = new Promise<void>((resolve) => {
+    start = resolve
+  })
+  // Both messages wait for this file, so the worker gets them at the same moment.
+  let asked = false
+  await page.route(/\/runtime[^/]*\.(?:js|ts)(?:\?|$)/u, async (route) => {
+    asked = true
+    await held
+    await route.continue()
+  })
+  await page.goto('/convert/')
+  await expect.poll(() => asked).toBe(true)
+  await page.locator('#pick-files').setInputFiles(galaxy)
+  await expect(page.locator('#wait')).toBeVisible()
+  start()
+  await settled(page)
+  await expect(page.locator('#output-size')).toContainText('WEBP, 696 × 472')
+  await expect(page.locator('#open')).toBeEnabled()
+})
+
 test('every kind of link loads back, and a hostile link does nothing', async ({ page }) => {
   const seen = watch(page)
   await page.goto('/playground/')
