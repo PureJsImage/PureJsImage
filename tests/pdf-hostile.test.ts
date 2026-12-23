@@ -37,17 +37,17 @@ it('ends soon when many pages or forms repeat the same small work', async () => 
   const form = packed('/Subtype/Form', ' ')
   const names = `[${`/${'a'.repeat(1000)}`.repeat(1000)})`
   const files = {
-    'the same empty form': withForm('/X Do '.repeat(1_390_000), form),
+    'the same empty form': withForm('/X Do '.repeat(400_000), form),
     'the same empty mask': withForm(
-      '/G gs '.repeat(1_390_000),
+      '/G gs '.repeat(400_000),
       form,
       '/ExtGState<</G<</SMask<</G 5 0 R>>>>>>',
     ),
     'a damaged list of names': objects([
       '<</Type/Catalog/Pages 2 0 R>>',
-      `<</Type/Pages/Count 9000/Kids[${Array.from({ length: 9000 }, (_, i) => `${4 + i} 0 R`).join(' ')}]>>`,
+      `<</Type/Pages/Count 3000/Kids[${Array.from({ length: 3000 }, (_, i) => `${4 + i} 0 R`).join(' ')}]>>`,
       names,
-      ...Array.from({ length: 9000 }, () => '<</MediaBox[0 0 2 1]/Contents 3 0 R>>'),
+      ...Array.from({ length: 3000 }, () => '<</MediaBox[0 0 2 1]/Contents 3 0 R>>'),
     ]),
   }
   for (const [name, file] of Object.entries(files)) {

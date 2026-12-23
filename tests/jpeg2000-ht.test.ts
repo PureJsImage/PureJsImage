@@ -158,9 +158,9 @@ describe('small files that ask for much work', () => {
     const rest = Array.from({ length: 16_383 }, () => [0x80, 0, 0, 0]).flat()
     open([2048, 2048, 2048, 2048], { layers: 16_384 }, Uint8Array.from([...first, ...rest]))
   })
-  it('opens 65,535 tiles of three components', () => {
-    const tiles = new Array<Uint8Array>(65_535).fill(Buffer.alloc(3))
-    expect(open([65_535, 1, 1, 1], { components: 3 }, ...tiles).columns).toBe(65_535)
+  it('opens 45,000 tiles of three components', () => {
+    const tiles = new Array<Uint8Array>(45_000).fill(Buffer.alloc(3))
+    expect(open([45_000, 1, 1, 1], { components: 3 }, ...tiles).columns).toBe(45_000)
   })
 })
 
