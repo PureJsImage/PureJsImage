@@ -1,0 +1,23 @@
+tests/pdf-tints.test.ts
+  s_8fd753ee8980e5::t_ec21003cae9883 1,224-272
+src/readers/pdf/jpx.ts
+  s_8fd753ee8980e5::t_bf455ad12eff8c 41,45-46,57-69,82,106-116,120
+src/readers/pdf/pixels.ts
+  s_8fd753ee8980e5::t_9959084b1bb33d 40,68,93,98,122-123,133-160,162,168-170
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5f163959fa640413a5e2840250a188a17f7b454a",
+  "prompts": {},
+  "sessions": {
+    "s_8fd753ee8980e5": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a367-afe2-7af1-806d-35f7898d7dd9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
