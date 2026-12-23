@@ -1,4 +1,6 @@
 import { middle } from './light.ts'
+import { smallestMark, spot } from './marks.ts'
+import { Near } from './near.ts'
 import { type Small, side } from './small.ts'
 import { colorCell } from './tints.ts'
 import { curveOf } from './tones.ts'
@@ -150,6 +152,59 @@ function expected(still: number, edge: number, contrast: number) {
   return contrast > 15 ? Math.sqrt(still * still + detail * detail) : still + detail
 }
 
+/** Try solid marks in the second picture, and look at the windows on them again. */
+function markOf(
+  a: Uint8Array,
+  b: Uint8Array,
+  { width, height, factor }: Small,
+  { left, contrast, across }: ReturnType<typeof windowsOf>,
+  { still, edge }: Usual,
+  spare: number,
+) {
+  const border = 16
+  const mark = smallestMark(
+    [8, 12, 16, 24, 32, 48, 64].map((side) => side * factor),
+    (place, side, levels) => {
+      const i = spot(place, left.length)
+      if (!left[i] && !contrast[i]) return
+      const small = side / factor
+      const x = (i % across) * part + ((place * 3) % part)
+      const y = Math.floor(i / across) * part + ((place * 5) % part)
+      const x0 = part * Math.floor(x / part) - border
+      const y0 = part * Math.floor(y / part) - border
+      const size = small + 2 * border + part
+      if (x0 < 0 || y0 < 0 || x0 + size > width || y0 + size > height) return
+      const p = new Uint8Array(size * size)
+      const q = new Uint8Array(size * size)
+      for (let v = 0; v < size; v++) {
+        const from = (y0 + v) * width + x0
+        p.set(a.subarray(from, from + size), v * size)
+        q.set(b.subarray(from, from + size), v * size)
+      }
+      if (p.includes(0) || q.includes(0)) return
+      let sum = 0
+      for (let v = y - y0; v < y - y0 + small; v++)
+        for (let u = x - x0; u < x - x0 + small; u++) sum += Number(q[v * size + u])
+      const mean = sum / (small * small)
+      const value = Math.max(1, Math.min(255, mean + (mean > 128 ? -levels : levels)))
+      for (let v = y - y0; v < y - y0 + small; v++)
+        q.fill(value, v * size + x - x0, v * size + x - x0 + small)
+      const seen = windowsOf(p, q, size, size)
+      let count = 0
+      let peak = 0
+      for (let k = 0; k < seen.left.length; k++) {
+        const strength = Number(seen.left[k]) / expected(still, edge, Number(seen.contrast[k]))
+        if (strength >= limit) count++
+        if (strength > peak) peak = strength
+      }
+      return peak >= limit && (count > 2 || peak >= 2.5)
+    },
+    spare,
+  )
+  // Windows next to a missing pixel are left out, so a mark at the edge can stay unseen.
+  return mark && { ...mark, edge: 4 * part * factor }
+}
+
 /**
  * Windows that differ more than the others with the same contrast. `mark` gets every pixel of the
  * small copies that belongs to a change, and the number of its place.
@@ -162,7 +217,8 @@ export function findPlaces(
   mark: (place: number, x: number, y: number) => void,
 ) {
   const { width, height } = original
-  const { left, contrast, across, down } = windowsOf(a, b, width, height)
+  const windows = windowsOf(a, b, width, height)
+  const { left, contrast, across, down } = windows
   const flat: number[] = []
   const busy: number[] = []
   const all: number[] = []
@@ -208,17 +264,24 @@ export function findPlaces(
     const allowed = limit * expected(still, usual.edge, Number(contrast[i]))
     return Math.max(first, second) < (3 * part * allowed) ** 2
   }
+  const rejected = new Near()
   let found = 0
   for (let from = 0; from < left.length; from++) {
-    if (seen[from] || (strength(from) < limit && tint(from) < tintLimit)) continue
+    if (seen[from]) continue
+    const own = strength(from)
+    if (own < limit && tint(from) < tintLimit) {
+      const x = (from % across) * part
+      if (left[from]) rejected.add(own, x - part, (Math.floor(from / across) - 1) * part, 12, 12)
+      continue
+    }
     seen[from] = 1
-    const windows = [from]
+    const near = [from]
     const place = { left: width, top: height, right: 0, bottom: 0 }
     let peak = 0
     let most = 0
     let tinted = 0
     // Windows that are added here are visited too.
-    for (const i of windows) {
+    for (const i of near) {
       const x = i % across
       const y = Math.floor(i / across)
       place.left = Math.min(place.left, x * part)
@@ -233,17 +296,24 @@ export function findPlaces(
           const j = v * across + u
           if (seen[j] || (strength(j) < limit && tint(j) < tintLimit)) continue
           seen[j] = 1
-          windows.push(j)
+          near.push(j)
         }
     }
     const recolored = tinted >= 8 && most >= 2
     if (!recolored) {
-      if (peak < limit || (windows.length < 3 && peak < 2.5)) continue
-      if (windows.every(followsCurve)) continue
-      // A word that lies half a pixel off differs at every edge.
-      if (nudged(a, b, width, height, place, usual) < limit) continue
+      if (
+        peak < limit ||
+        (near.length < 3 && peak < 2.5) ||
+        near.every(followsCurve) ||
+        // A word that lies half a pixel off differs at every edge.
+        nudged(a, b, width, height, place, usual) < limit
+      ) {
+        const { left, top, right, bottom } = place
+        rejected.add(peak, left, top, right - left, bottom - top)
+        continue
+      }
     }
-    for (const i of windows) {
+    for (const i of near) {
       const x = (i % across) * part
       const y = Math.floor(i / across) * part
       if (recolored && tint(i) >= tintLimit) {
@@ -261,5 +331,10 @@ export function findPlaces(
     found++
   }
   // Without the changes this is what the two pictures still differ by.
-  return { level: middle(all, 0.8), match: middle(busy, 0.75) }
+  return {
+    level: middle(all, 0.8),
+    match: middle(busy, 0.75),
+    rejected,
+    mark: (spare: number) => markOf(a, b, original, windows, usual, spare),
+  }
 }
