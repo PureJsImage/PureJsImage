@@ -143,6 +143,11 @@ export function connect(whole: Step, values: OperationJsonObject, context: Conte
     notes.push(
       'Automatic alignment maps this image to "with". See turn, scale, mirrored, same and the other coordinates in the table.',
     )
+  const clear = [a, b].map(({ components }) => components.at(-1)?.kind === 'alpha')
+  if (clear[0] !== clear[1])
+    notes.push(
+      `Only ${clear[0] ? 'this image' : 'the image "with"'} has transparency. A pixel that is not opaque there counts as different, also when the colors are equal.`,
+    )
   if (panels.factor > 1)
     notes.push(
       `Step ${context.step} (${context.block}) shows the images at 1/${panels.factor} of their size. The numbers count every pixel.`,

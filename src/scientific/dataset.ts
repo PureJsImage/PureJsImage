@@ -1517,7 +1517,9 @@ export const normalizeScientificPlaneReadRequest = (
       `Scientific fixed index for ${axisId}`,
     )
     if (selectedIndex >= axisLength) {
-      throw invalidInput(`Scientific fixed index for ${axisId} is outside the selected level`)
+      throw invalidInput(
+        `Scientific fixed index ${selectedIndex} for ${axisId} is outside the selected level. Use 0 through ${axisLength - 1}.`,
+      )
     }
     selections.set(axisId, selectedIndex)
   }
@@ -1549,7 +1551,9 @@ export const normalizeScientificPlaneReadRequest = (
     y > verticalLength ||
     height > verticalLength - y
   ) {
-    throw invalidInput('Scientific plane region is outside the selected resolution level')
+    throw invalidInput(
+      `Scientific plane region ${x},${y},${width},${height} is outside the selected resolution level of ${horizontalLength} x ${verticalLength} pixels`,
+    )
   }
   if (
     !descriptor.capabilities.regionReads &&

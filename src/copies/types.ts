@@ -63,6 +63,7 @@ export interface CopyReport<T = string> {
   links: CopyLink[]
   failed: { file: string; message: string }[]
   notes: string[]
+  /** Files whose facts came from the index, with those that could not be read the last time either. */
   reused: number
 }
 export interface Entry {
