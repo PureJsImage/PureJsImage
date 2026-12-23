@@ -1,0 +1,91 @@
+import { readFileSync } from 'node:fs'
+import { expect, it } from 'vitest'
+import { formats } from '../scripts/format-check/formats.ts'
+import { distance, Oracle } from '../scripts/format-check/oracle.ts'
+import { checkRegions, regions, scan } from '../scripts/format-check/pixels.ts'
+import { damaged, fingerprint, passedTests } from '../scripts/format-check/report.ts'
+import { ImageError } from '../src/errors.ts'
+
+it('requires the final summary for the right family and no findings', () => {
+  const summary = 'Seed 7: {\n  exr: { files: 200000, opened: 7156, findings: 0 }\n}\n'
+  expect(damaged(summary, 'exr').pass).toBe(true)
+  for (const log of [
+    '',
+    summary.slice(0, -2),
+    summary.replace('200000', '199999'),
+    summary.replace('findings: 0', 'findings: 1'),
+    summary.replace('exr', 'psd'),
+  ])
+    expect(damaged(log, 'exr').pass).toBe(false)
+})
+it('uses the exact test title and ignores skipped tests', () => {
+  expect([
+    ...passedTests({
+      testResults: [
+        {
+          name: '/tests/pdf.test.ts',
+          assertionResults: [
+            { title: 'a', status: 'skipped' },
+            { title: 'b', status: 'passed' },
+          ],
+        },
+      ],
+    }),
+  ]).toEqual(['pdf.test.ts b'])
+  expect([...passedTests({ testResults: [null] })]).toEqual([])
+})
+it('checks the guide and the corresponding manifest entries', () => {
+  for (const f of Object.values(formats)) expect(fingerprint(f), f.guide).toBe(f.claims)
+})
+it('counts five repeatable crops on every level and notices one wrong sample', async () => {
+  const read = formats.openexr?.read
+  if (!read) throw Error('Missing EXR description')
+  const bytes = readFileSync('tests/fixtures/exr/rgb.exr')
+  const result = await scan(bytes, read, async (p, data) => {
+    await checkRegions(p, data)
+    data[0] = (data[0] ?? 0) ^ 1
+    await expect(checkRegions(p, data)).rejects.toThrow('differs')
+  })
+  expect(result.error).toBe('')
+  expect(result.hashes).toHaveLength(3)
+  expect(regions(1, 1)).toHaveLength(5)
+  expect(regions(99, 111)).toEqual(regions(99, 111))
+  expect(distance(Uint8Array.of(0, 1), Uint8Array.of(2, 1))).toEqual({ max: 2, mean: 1 })
+  expect(() => distance(Uint8Array.of(1), new Uint8Array())).toThrow()
+})
+it('refuses a huge header in every reader', async () => {
+  for (const f of Object.values(formats)) {
+    async function first() {
+      for await (const p of f.read(await f.huge())) return p.read()[Symbol.asyncIterator]().next()
+      return undefined
+    }
+    await expect(first(), f.guide).rejects.toMatchObject({ code: 'LIMIT_EXCEEDED' })
+  }
+})
+it('reads writers from bytes and bounds 512 damaged headers per parser', async () => {
+  let seed = 4321
+  const pick = (n: number) => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    return Math.floor((seed / 4294967296) * n)
+  }
+  for (const [name, path] of Object.entries({
+    htj2k: 'htj2k/tiny.jhc',
+    openexr: 'exr/rgb.exr',
+    psd: 'psd/32bit5x5.psb',
+  })) {
+    const f = formats[name]
+    if (!f) throw Error(name)
+    const original = readFileSync(`tests/fixtures/${path}`)
+    for (let i = 0; i < 512; i++) {
+      const bytes = Buffer.from(
+        original.subarray(0, i % 2 ? pick(original.length) : original.length),
+      )
+      if (bytes.length) bytes[pick(bytes.length)] = pick(256)
+      try {
+        expect(typeof (await f.writer(new Oracle('Adobe Photoshop', bytes)))).toBe('string')
+      } catch (e) {
+        expect(e).toBeInstanceOf(ImageError)
+      }
+    }
+  }
+}, 2500)

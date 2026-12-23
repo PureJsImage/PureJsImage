@@ -1,0 +1,292 @@
+import { execFileSync } from 'node:child_process'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import sharp from 'sharp'
+import { invalidInput } from '../../src/errors.ts'
+import { openPdf } from '../../src/readers/pdf.ts'
+import { dngDisplay } from '../../src/scientific/formats/dng/display.ts'
+import { type Plane, picture, rows } from './pixels.ts'
+
+const python =
+  process.env.PY ?? '/media/ard/samsung-2tb/projects/PureJsImage-corpus/.cache/oracles/bin/python'
+function run(tool: string, args: string[]) {
+  return execFileSync(tool, args, {
+    maxBuffer: 192 << 20,
+    timeout: 60000,
+    killSignal: 'SIGKILL',
+    stdio: ['ignore', 'pipe', 'pipe'],
+    env: {
+      ...process.env,
+      OPENBLAS_NUM_THREADS: '1',
+      OMP_NUM_THREADS: '1',
+      MAGICK_THREAD_LIMIT: '1',
+      MAGICK_DISK_LIMIT: '256MiB',
+      MAGICK_MEMORY_LIMIT: '192MiB',
+    },
+  })
+}
+export function distance(a: Uint8Array, b: Uint8Array) {
+  if (!a.length || a.length !== b.length) throw Error(`Different sizes ${a.length} and ${b.length}`)
+  let max = 0,
+    sum = 0
+  for (let i = 0; i < a.length; i++) {
+    const d = Math.abs((a[i] ?? 0) - (b[i] ?? 0))
+    max = Math.max(max, d)
+    sum += d
+  }
+  return { max, mean: sum / a.length }
+}
+export interface Comparison {
+  name: string
+  max: number
+  mean: number
+  pass: boolean
+}
+
+export class Oracle {
+  path: string
+  bytes: Buffer
+  results: Comparison[] = []
+  compare?: (p: Plane, data: Uint8Array) => Promise<void>
+  constructor(path: string, bytes: Buffer) {
+    this.path = path
+    this.bytes = bytes
+  }
+  python(code: string, ...args: string[]) {
+    return run(python, ['-I', '-c', `import sys; path=sys.argv[1]\n${code}`, this.path, ...args])
+  }
+  record(name: string, data: Uint8Array, reference: Uint8Array, max = 0, mean = max) {
+    const d = distance(data, reference)
+    this.results.push({ name, ...d, pass: d.max <= max && d.mean <= mean })
+  }
+  async dng() {
+    this.compare = async (p, data) => {
+      const channel = ['R', 'G', 'B'].indexOf(p.name)
+      const raw = this.python(
+        `import tifffile as t
+f=t.TiffFile(path)
+pages=[p for root in f.pages for p in [root, *list(root.pages or [])] if p.photometric in (32803,34892) and not p.is_reduced]
+p,=pages
+a=p.asarray(maxworkers=1)
+if a.ndim==3: a=a[:,:,int(sys.argv[2])]
+assert a.shape==(int(sys.argv[3]),int(sys.argv[4]))
+sys.stdout.buffer.write(a.astype(">f4" if a.dtype.kind=="f" else ">u2").tobytes())`,
+        String(channel),
+        String(p.height),
+        String(p.width),
+      )
+      this.record(`sensor ${p.name}`, data, raw)
+      if (channel <= 0) {
+        for await (const view of picture(dngDisplay('raw'), this.bytes)) {
+          const developed = await rows(view)
+          const small = await sharp(developed, {
+            raw: { width: view.width, height: view.height, channels: 3 },
+          })
+            .resize(128, 128, { fit: 'fill' })
+            .raw()
+            .toBuffer()
+          const ref = run('magick', [
+            '-define',
+            'dng:no-auto-bright=true',
+            '-define',
+            'dng:user-flip=0',
+            this.path,
+            '-resize',
+            '128x128!',
+            '-depth',
+            '8',
+            'rgb:-',
+          ])
+          this.record('LibRaw', small, ref, 255, 24)
+        }
+      }
+    }
+  }
+  htWriter() {
+    const start = this.bytes.indexOf(Buffer.from([255, 79, 255, 81]))
+    if (start < 0 || !((this.bytes[start + 6] ?? 0) & 64))
+      throw invalidInput('Expected an HTJ2K stream')
+    const com = this.bytes.indexOf(Buffer.from([255, 100]), start)
+    if (
+      com < 0 ||
+      com > this.bytes.indexOf(Buffer.from([255, 144]), start) ||
+      com + 6 > this.bytes.length
+    )
+      return ''
+    const length = this.bytes.readUInt16BE(com + 2)
+    return (
+      this.bytes
+        .toString('latin1', com + 6, com + 2 + length)
+        .match(/(?:OpenJPH|OpenHTJ2K|Grok|Kakadu)/iu)?.[0] ?? ''
+    )
+  }
+  async ht() {
+    this.compare = async (p, data) => {
+      const out = this.python(
+        `import imagecodecs as ic
+d=open(path,'rb').read()
+a=ic.jpeg2k_decode(d)
+assert a.shape[:2]==(int(sys.argv[2]),int(sys.argv[3]))
+sys.stdout.buffer.write(bytes([ic.jpeg2k_info(d)['reversible']])+a.astype(a.dtype.newbyteorder('>')).tobytes())`,
+        String(p.height),
+        String(p.width),
+      )
+      this.record(
+        out[0] ? 'OpenJPEG reversible' : 'OpenJPEG irreversible',
+        data,
+        out.subarray(1),
+        out[0] || p.type !== 'uint8' ? 0 : 1,
+      )
+    }
+  }
+  exrWriter() {
+    const header = this.bytes.subarray(0, 4 << 20)
+    for (let i = 8; i < header.length && header[i]; ) {
+      const end = header.indexOf(0, i)
+      if (end < 0) break
+      const type = header.indexOf(0, end + 1)
+      if (type < 0 || type + 5 > header.length) break
+      const next = type + 5 + header.readUInt32LE(type + 1)
+      if (next > header.length) break
+      if (
+        /^(software|writer|writingApplication)$/iu.test(header.toString('latin1', i, end)) &&
+        header.toString('latin1', end + 1, type) === 'string'
+      )
+        return header.toString('utf8', type + 5, next)
+      i = next
+    }
+    return ''
+  }
+  async exr() {
+    this.compare = async (p, data) => {
+      const ref = this.python(
+        `import imagecodecs as ic
+d=open(path,'rb').read()
+info=ic.exr_info(d)
+names=list(info["channels"])
+a=ic.exr_decode(d)
+assert a.shape[:2]==(int(sys.argv[3]),int(sys.argv[4]))
+if a.ndim==3:
+ if set("RGB")<=set(names): names=list("RGB")+[x for x in names if x not in "RGB"]
+ a=a[:,:,names.index(sys.argv[2])]
+sys.stdout.buffer.write(a.astype(">f4" if a.dtype.kind=="f" else ">u4").tobytes())`,
+        p.name,
+        String(p.height),
+        String(p.width),
+      )
+      this.record(`OpenEXR ${p.type} ${p.name}`, data, ref)
+    }
+  }
+  async psd() {
+    this.compare = async (p, data) => {
+      const mode = p.type.startsWith('gray') ? 'gray' : p.type.startsWith('rgba') ? 'rgba' : 'rgb'
+      const depth = p.type.endsWith('16') ? '16' : '8'
+      const ref = run('magick', [
+        `${this.path}[${p.name === 'layer' ? 1 : 0}]`,
+        '-colorspace',
+        'sRGB',
+        '-depth',
+        depth,
+        '-endian',
+        'MSB',
+        `${mode}:-`,
+      ])
+      this.record(`ImageMagick ${p.name}`, data, ref)
+    }
+  }
+  pdfInfo() {
+    return run('pdfinfo', [this.path]).toString()
+  }
+  async pdf() {
+    const pdf = await openPdf(this.bytes)
+    const lines = run('pdfimages', ['-list', this.path])
+      .toString()
+      .trim()
+      .split('\n')
+      .slice(2)
+      .map((s) => s.trim().split(/\s+/u))
+    const images = lines.filter((r) => r[2] === 'image' || r[2] === 'stencil')
+    const pages = Number(this.pdfInfo().match(/^Pages:\s+(\d+)/mu)?.[1])
+    this.results.push({
+      name: 'Poppler inventory',
+      max: Math.abs(pages - pdf.report.pageCount),
+      mean: 0,
+      pass:
+        pages === pdf.report.pageCount &&
+        images.length === pdf.pictures.length &&
+        images.every(
+          (r, i) =>
+            Number(r[0]) === pdf.pictures[i]?.page &&
+            Number(r[3]) === pdf.pictures[i]?.width &&
+            Number(r[4]) === pdf.pictures[i]?.height,
+        ),
+    })
+    this.compare = async (p, data) => {
+      if (p.name === 'scan') {
+        const page = pdf.report.pages.find((x) => x.scan)
+        if (!page) throw Error('Missing scan')
+        const ppm = run('pdftoppm', [
+          '-f',
+          String(page.page),
+          '-l',
+          String(page.page),
+          '-cropbox',
+          '-singlefile',
+          page.rotation % 180 ? '-ry' : '-rx',
+          String(((p.width - 0.0001) * 72) / page.width),
+          page.rotation % 180 ? '-rx' : '-ry',
+          String(((p.height - 0.0001) * 72) / page.height),
+          this.path,
+        ])
+        const header = `P6\n${p.width} ${p.height}\n255\n`
+        if (!ppm.toString('ascii', 0, header.length).startsWith(header))
+          throw Error('Scan dimensions differ')
+        this.record('pdftoppm', data, ppm.subarray(header.length), 255, 5)
+        return
+      }
+      const first = images[0]
+      if (!first) throw Error('No Poppler figure')
+      const dir = mkdtempSync(join(tmpdir(), 'figure-'))
+      try {
+        const base = join(dir, 'p')
+        run('pdfimages', ['-f', String(first[0]), '-l', String(first[0]), '-png', this.path, base])
+        const ref = await sharp(`${base}-000.png`)
+          .removeAlpha()
+          .toColourspace('srgb')
+          .raw()
+          .toBuffer()
+        const mask = lines[lines.indexOf(first) + 1]?.[2]
+        if (mask === 'mask' || mask === 'smask') {
+          if (p.depth !== 4) throw Error('Missing alpha')
+          const alpha = await sharp(`${base}-001.png`)
+            .resize(p.width, p.height, {
+              fit: 'fill',
+              kernel: mask === 'mask' ? 'nearest' : 'lanczos3',
+            })
+            .greyscale()
+            .raw()
+            .toBuffer()
+          const rgb = new Uint8Array(ref.length)
+          const opacity = new Uint8Array(alpha.length)
+          for (let i = 0; i < alpha.length; i++) {
+            for (let j = 0; j < 3; j++) rgb[3 * i + j] = data[4 * i + j] ?? 0
+            opacity[i] = data[4 * i + 3] ?? 0
+          }
+          this.record('alpha', opacity, alpha)
+          data = rgb
+        }
+        const encoding = first[8]
+        const lossy = encoding === 'jpeg' || encoding === 'jpx'
+        this.record(
+          lossy ? `pdfimages ${encoding}` : 'pdfimages lossless',
+          data,
+          ref,
+          lossy ? 3 : 0,
+        )
+      } finally {
+        rmSync(dir, { recursive: true, force: true })
+      }
+    }
+  }
+}
