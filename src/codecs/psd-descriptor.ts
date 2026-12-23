@@ -1,5 +1,5 @@
 import { type ImageSource, readExactly } from '../source.ts'
-import { ascii, int32, type Span, uint32, unicodeString } from './psd-file.ts'
+import { ascii, int32, type Span, uint16, uint32, unicodeString } from './psd-file.ts'
 
 /** The settings of a text or an effect: names with values, which can hold more settings. */
 export type Settings = Map<string, SettingsValue>
@@ -136,9 +136,36 @@ const effectNames: Readonly<Record<string, string>> = {
 const isOn = (value: SettingsValue): boolean =>
   value instanceof Map ? value.get('enab') === true : Array.isArray(value) && value.some(isOn)
 
+/** Effects of files from Photoshop 5, each with the place of its switch. */
+const oldEffects: Readonly<Record<string, readonly [name: string, enabled: number]>> = {
+  dsdw: ['drop-shadow', 38],
+  isdw: ['inner-shadow', 38],
+  oglw: ['outer-glow', 30],
+  iglw: ['inner-glow', 30],
+  bevl: ['bevel-emboss', 55],
+  sofi: ['color-overlay', 23],
+}
+
+function oldLayerEffects(data: Uint8Array): readonly string[] {
+  const names: string[] = []
+  let at = 4
+  for (let left = uint16(data, 2); left > 0 && at + 12 <= data.length; left--) {
+    const key = ascii(data, at + 4, 4)
+    const known = Object.hasOwn(oldEffects, key) ? oldEffects[key] : undefined
+    at += 12
+    // The first entry switches all of them.
+    if (key === 'cmnS' && data[at + 4] === 0) return []
+    if (known && data[at + known[1]] === 1) names.push(known[0])
+    at += uint32(data, at - 4)
+  }
+  return names
+}
+
 /** The effects that are switched on. */
 export async function layerEffects(source: ImageSource, block: Span): Promise<readonly string[]> {
-  const settings = readSettings(await start(source, block), 8)
+  const data = await start(source, block)
+  if (data.length >= 8 && ascii(data, 4, 4) === '8BIM') return oldLayerEffects(data)
+  const settings = readSettings(data, 8)
   if (settings.get('masterFXSwitch') === false) return []
   const names = new Set<string>()
   for (const [key, value] of settings) {

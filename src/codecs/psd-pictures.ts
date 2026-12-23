@@ -258,10 +258,16 @@ async function thumbnail(
   const { jpegCodec } = await import('../codec-entries/jpeg.ts')
   const jpeg = part(source, span.offset + 28, span.length - 28)
   try {
+    const metadata = await jpegCodec.metadata(jpeg, limits, options)
+    const size = `${file.width} x ${file.height}`
     return {
       source: jpeg,
       codec: jpegCodec,
-      metadata: await jpegCodec.metadata(jpeg, limits, options),
+      metadata: {
+        ...metadata,
+        notDrawn: async () =>
+          `This is a small preview from the PSD. The drawing has ${size} pixels.`,
+      },
       role: 'thumbnail',
     }
   } catch {

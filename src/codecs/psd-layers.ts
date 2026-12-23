@@ -333,6 +333,7 @@ export async function readLayers(
     let filled = false
     let path = false
     let section = 0
+    let groupBlend: string | undefined
     let fill = 255
     let text: Span | undefined
     let effects: Span | undefined
@@ -340,9 +341,12 @@ export async function readLayers(
       const { length } = block
       if (key === 'luni' && length >= 4)
         name = unicodeString(await reader.read(Math.min(length, 4 + 2 * maximumName)))
-      else if ((key === 'lsct' || key === 'lsdk') && length >= 4)
-        section = uint32(await reader.read(4), 0)
-      else if (key === 'iOpa' && length >= 1) fill = await reader.readByte()
+      else if ((key === 'lsct' || key === 'lsdk') && length >= 4) {
+        const divider = await reader.read(Math.min(length, 12))
+        section = uint32(divider, 0)
+        // A group that lets its layers blend with those below says so only here.
+        if (length >= 12) groupBlend = ascii(divider, 8, 4)
+      } else if (key === 'iOpa' && length >= 1) fill = await reader.readByte()
       else if (key === 'TySh' || key === 'tySh') {
         kind = 'text'
         if (key === 'TySh') text = block
@@ -374,7 +378,7 @@ export async function readLayers(
       kind,
       ...(kind === 'adjustment' && adjustment ? { adjustment } : {}),
       channels,
-      blend: ascii(settings, 4, 4),
+      blend: groupBlend ?? ascii(settings, 4, 4),
       opacity: settings[8] ?? 255,
       fill,
       visible: !(flags & 2),
