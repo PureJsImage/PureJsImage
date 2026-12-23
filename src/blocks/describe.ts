@@ -1,4 +1,5 @@
 import type { ImageKind } from '../engine/types.ts'
+import { invalidInput } from '../errors.ts'
 import { normalizeOperationJsonObject, type OperationJsonObject } from '../json-value.ts'
 import type { BlockDefinition, BlockText, Parameter } from './block.ts'
 import { text as blur } from './blur/block.ts'
@@ -200,6 +201,10 @@ export function describeBlocks(blocks: readonly Block[] = []): readonly BlockDes
     const text = known[name]
     return text ? [describe(name, definition, text)] : []
   })
+  if (!Array.isArray(blocks))
+    throw invalidInput(
+      'describeBlocks takes a list of your own blocks. For one step use describeBlocks().find(({ name }) => name === "blur").',
+    )
   const custom = blocks.map((block) =>
     describe(block.name, customDefinition(block), customText(block)),
   )

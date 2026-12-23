@@ -431,6 +431,8 @@ describe('changes to objects outside a chain', () => {
 
   it('checks steps by its own rules after a description or definition is changed', async () => {
     const image = await openImage(data())
+    // @ts-expect-error The command takes a name, so people try it here too.
+    expect(() => describeBlocks('blur')).toThrow('describeBlocks takes a list of your own blocks.')
     const [first] = describeBlocks()
     const text = JSON.stringify(describeBlocks())
     for (const { parameters, example } of describeBlocks()) {

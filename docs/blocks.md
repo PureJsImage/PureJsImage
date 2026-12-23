@@ -169,7 +169,8 @@ await writeFile('spots.json', text)
 console.log((await run('galaxy.jpg', JSON.parse(text)).table()).rowCount) // 2
 ```
 
-The program holds the choices from `openImage`, the steps and the library version:
+Later versions run it too, with the same defaults. It holds the choices from `openImage`, the steps
+and the library version:
 
 ```json
 {
@@ -186,8 +187,8 @@ The program holds the choices from `openImage`, the steps and the library versio
 
 `outputs` in a program are what `results()` takes. `run(file, program).results()` makes them.
 
-`run` checks the whole program before it opens the file. File names, companions and limits are not
-saved. Pass them to `run`.
+`run` checks the whole program first. Pass file names, companions and limits to `run`. They are not
+saved.
 
 Name a step with `.as('smooth')` to use its image later. `outline({ on: 'smooth' })` draws on it.
 

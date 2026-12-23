@@ -110,6 +110,9 @@ edit('examples/jpeg-upload/package.json', [
 ])
 
 // These name the version or contain the changed files.
+// Later versions must run the programs of this one.
+run('node', 'scripts/saved-programs.ts')
+run('npx', 'biome', 'format', '--write', 'tests/fixtures/saved-programs')
 run('npm', 'run', 'measurement:build-id')
 run('npm', 'run', 'capabilities:generate')
 run('npm', 'run', 'comparison:generate')

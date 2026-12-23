@@ -36,8 +36,9 @@ report exactly which gate has passed.
 
    It dates the changelog, sets the version in `package.json`, the lockfile, `CITATION.cff` and
    `codemeta.json`, saves the reference of the previous release with its checksums, removes the
-   `unreleased` labels, turns "a version after <old>" into "version <new> or newer", and regenerates
-   the measurement build identity, package sizes and documentation. It does not commit or tag.
+   `unreleased` labels, turns "a version after <old>" into "version <new> or newer", freezes the steps
+   for saved programs in `tests/fixtures/saved-programs`, and regenerates the measurement build
+   identity, package sizes and documentation. It does not commit or tag.
 5. Follow what it prints at the end. It lists text about unreleased work, and tells you when the
    codecs changed since the TIFF comparison was measured.
 6. Update documentation when the release changes public APIs, supported formats, limitations,

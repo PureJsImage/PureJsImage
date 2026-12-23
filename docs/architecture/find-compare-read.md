@@ -529,7 +529,9 @@ Their tests pass in the three engines. "What changed" uses the automatic noise l
   agent installs packages from the internet. A run of 120 attempts cost about $30 in December 2026.
 - The deterministic checks of milestones 2 to 5 become scripts with pinned inputs. The long ones run
   by hand or once a week, and never in the normal checks of a pull request.
-- Milestone M7 of image programs, the promise that a saved program keeps working, is finished here.
+- Milestone M7 of image programs, the promise that a saved program keeps working, is finished here. `scripts/saved-programs.ts`
+  freezes the steps of a version with their values and defaults, and what 114 programs give. `tests/saved-programs.test.ts` runs them
+  on every later version. All programs of 0.29.0 give the same numbers on 22 December 2026.
 
 Done when: the published page has the numbers of this package, with every miss.
 

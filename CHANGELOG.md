@@ -6,6 +6,7 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Added
 
+- Programs saved by 0.29.0 or later keep working in later versions, with the same steps, values and defaults. A test runs 114 of them. See [saved chains](docs/blocks.md#save-a-chain-and-run-it-again).
 - Build an app as one file with one short function and only the formats it needs. `purejsimage/tools` has [`createInspect`, `createConvert`, `createLocate`, `createFindCopies` and `createOpenView`](docs/browser-support.md#choose-one-function). `inspect` with JPEG takes 230 KB in place of 4 MB. Pass `pdfReader` from `purejsimage/readers/pdf` to read PDF.
 - [Find copies in your browser](docs/copies-tool.md). Search a folder for a picture, zoom into a match and save the list as CSV or JSON.
 - See [what a model sees](docs/view-tool.md) and [what changed](docs/compare-tool.md) in your browser. Find edits through JPEG noise by default or set a fixed tolerance. Save the pictures and comparison table locally.
