@@ -69,12 +69,13 @@ export async function program(
 ) {
   let marks: Mark[] = []
   const pageRegion = region
-  const notes = new Map<string, Note>()
+  type Entry = Note & { sources?: readonly string[] }
+  const notes = new Map<string, Entry>()
   file.budget.tokens = 4_000_000
   const visible = layers(file, root)
   const procedures = new Procedures()
   const glyphs = new Glyphs()
-  let capture: { value: string; previous: Map<string, Note | undefined> } | undefined
+  let capture: { value: string; previous: Map<string, Entry | undefined> } | undefined
   let readable = false,
     missing = false
   const fonts = new Map<Dict, PageFont>()
@@ -82,7 +83,12 @@ export async function program(
   let mapLines = 6_000_000
   const active = new Set<Stream>()
   const { budget } = file
-  function note(kind: string, edges?: Pick<Edges, 'left' | 'top' | 'right' | 'bottom'>) {
+  function note(
+    kind: string,
+    edges?: Pick<Edges, 'left' | 'top' | 'right' | 'bottom'>,
+    source?: string,
+    label?: string,
+  ) {
     // A pattern cell can repeat anywhere in the requested area.
     if (region !== pageRegion) edges = undefined
     const left = Math.max(pageRegion.x, Math.floor(edges?.left ?? pageRegion.x)),
@@ -95,8 +101,15 @@ export async function program(
     if (!old) bound(notes.size < 1024)
     const x = Math.min(left, old?.box.x ?? Infinity),
       y = Math.min(top, old?.box.y ?? Infinity)
+    let sources = old?.sources
+    if (source || sources) {
+      const next = source ?? 'built-in letters'
+      sources ??= old ? ['built-in letters'] : []
+      if (!sources.includes(next)) sources = [...sources, next]
+    }
     notes.set(kind, {
-      kind,
+      ...(sources && { sources }),
+      kind: sources ? `${label} drawn with ${sources.join(', ')}` : kind,
       count: (old?.count ?? 0) + 1,
       box: {
         x,
@@ -447,13 +460,18 @@ export async function program(
             const drawn = s.mode ? glyphPath(outline, at, s.flat, room) : undefined
             const shape = drawn
               ? drawn.fill(room)
-              : glyphs.fill(outline, at, s.flat, room, face.height)
+              : glyphs.fill(outline, at, s.flat, room, glyph.fontHeight ?? face.height)
             const stroke =
               drawn && (s.mode % 4 === 1 || s.mode % 4 === 2)
                 ? drawn.stroke(room, s, true)
                 : undefined
             if (glyph.issue)
-              note(glyph.issue, stroke ? strokeBounds(shape, stroke, at, glyph.width) : shape)
+              note(
+                glyph.issue,
+                stroke ? strokeBounds(shape, stroke, at, glyph.width) : shape,
+                glyph.drawnWith,
+                face.label,
+              )
             if (glyph.unknown) missing = true
             else readable = true
             if (s.mode % 4 === 0 || s.mode % 4 === 2) add(s, shape)
@@ -959,5 +977,11 @@ export async function program(
     )
   }
   if (file.rebuilt || file.repaired) note('Repaired PDF. Check the page number and contents.')
-  return { marks, notes: [...notes.values()] }
+  const result: Note[] = []
+  for (const { kind, count, box } of notes.values()) {
+    box.x -= pageRegion.x
+    box.y -= pageRegion.y
+    result.push({ kind, count, box })
+  }
+  return { marks, notes: result }
 }

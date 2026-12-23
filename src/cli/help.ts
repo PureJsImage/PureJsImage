@@ -43,7 +43,7 @@ const usage = {
   view: {
     line: 'view FILE: a picture to look at, what it hides, and the way back to pixels of the file',
     commands: [
-      'view FILE|URL [--fonts DIR] [--zoom X,Y,W,H] [--for MODEL | --max-edge N --max-tokens N] [--range MIN,MAX] [--background #RRGGBB] [--output NEW.png|NEW.jpg] [--overwrite] [--dataset N | --page N] [--at AXIS=N] [--channel N|NAME] [--frame N] [--component N] [--axes X,Y] [--kind mask|labels] [--stored] [--reader ID] [--limits FILE]',
+      'view FILE|URL [--fonts DIR|none] [--zoom X,Y,W,H] [--for MODEL | --max-edge N --max-tokens N] [--range MIN,MAX] [--background #RRGGBB] [--output NEW.png|NEW.jpg] [--overwrite] [--dataset N | --page N] [--at AXIS=N] [--channel N|NAME] [--frame N] [--component N] [--axes X,Y] [--kind mask|labels] [--stored] [--reader ID] [--limits FILE]',
     ],
     examples: [
       'purejsimage view plan.tif',
@@ -57,10 +57,10 @@ const usage = {
   },
   text: {
     line: 'text FILE: read a PDF page as lines of text or words with pixel positions',
-    commands: ['text FILE|URL [--page N] [--json] [--fonts DIR] [--limits FILE]'],
+    commands: ['text FILE|URL [--page N] [--json] [--fonts DIR|none] [--limits FILE]'],
     examples: ['purejsimage text paper.pdf --page 3 --json'],
     result:
-      'Print lines from the text layer of page 1 or the chosen page. With --json each word is [text,x,y,width,height] in the page pixels of view. A scan without text needs OCR. Use --fonts for a folder of missing fonts named like Helvetica.ttf.',
+      'Print lines from the text layer of page 1 or the chosen page. With --json each word is [text,x,y,width,height] in the page pixels of view. A scan without text needs OCR.',
   },
   look: {
     line: 'look PROGRAM.json FILE NEW.png: one picture of what each step of a program made',
@@ -78,7 +78,7 @@ const usage = {
   convert: {
     line: 'convert INPUT OUTPUT: another format, size or byte limit',
     commands: [
-      'convert INPUT OUTPUT [--fonts DIR] [--format NAME | --accept NAME,NAME] [--width W] [--height H] [--max-pixels N] [--fit inside|cover|contain|fill] [--region X,Y,W,H] [--background #RRGGBB] [--quality Q | --lossless] [--max-bytes N] [--max-base64-bytes N] [--dataset N | --page N] [--axes X,Y] [--at AXIS=N] [--kind color] [--stored] [--channel N|NAME] [--component N] [--frame N] [--range auto|MIN,MAX] [--palette NAME] [--choose suggested] [--reader ID] [--limits FILE]',
+      'convert INPUT OUTPUT [--fonts DIR|none] [--format NAME | --accept NAME,NAME] [--width W] [--height H] [--max-pixels N] [--fit inside|cover|contain|fill] [--region X,Y,W,H] [--background #RRGGBB] [--quality Q | --lossless] [--max-bytes N] [--max-base64-bytes N] [--dataset N | --page N] [--axes X,Y] [--at AXIS=N] [--kind color] [--stored] [--channel N|NAME] [--component N] [--frame N] [--range auto|MIN,MAX] [--palette NAME] [--choose suggested] [--reader ID] [--limits FILE]',
     ],
     examples: [
       'purejsimage convert photo.jpg photo.webp --width 1024 --max-bytes 100000',
@@ -131,7 +131,7 @@ const usage = {
   compare: {
     line: 'compare BEFORE AFTER: how much of an image changed, and where',
     commands: [
-      `compare BEFORE AFTER [--fonts DIR] [--output NEW.png] [--sheet NEW.png] [--align auto] [--tolerance N] ${selectionFlags} [--region X,Y,W,H]`,
+      `compare BEFORE AFTER [--fonts DIR|none] [--output NEW.png] [--sheet NEW.png] [--align auto] [--tolerance N] ${selectionFlags} [--region X,Y,W,H]`,
     ],
     examples: [
       'purejsimage compare before.png after.png --output difference.png',
@@ -150,7 +150,7 @@ const usage = {
   preview: {
     line: 'preview FILE --output NEW.png: a small picture of any image or plane',
     commands: [
-      `preview FILE|URL [--fonts DIR] --output NEW.png|NEW.jpg ${selectionFlags} [--region X,Y,W,H] [--width W] [--height H] [--palette NAME] [--range MIN,MAX] [--quality Q] [--contact-sheet [--axis ID] [--count N]]`,
+      `preview FILE|URL [--fonts DIR|none] --output NEW.png|NEW.jpg ${selectionFlags} [--region X,Y,W,H] [--width W] [--height H] [--palette NAME] [--range MIN,MAX] [--quality Q] [--contact-sheet [--axis ID] [--count N]]`,
     ],
     examples: [
       'purejsimage preview hela-z.gsf --output surface.png',

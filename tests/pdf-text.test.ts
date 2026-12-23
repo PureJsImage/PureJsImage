@@ -50,6 +50,18 @@ it('maps a phrase to the scaled drawing, including a crop across two lines', asy
   await expect(paper.text(1)).rejects.toBeInstanceOf(ImageError)
 })
 
+it('clips the word and its font note to the same cropped picture', async () => {
+  const paper = await openPdfPages(pageFile(show('ABC'), font))
+  const region = { x: 12, y: 15, width: 7, height: 4 }
+  const { lines } = await paper.text(1, { region })
+  expect(lines.flat()).toEqual([['AB', 0, 0, 7, 4]])
+  const { notes } = await paper.draw(1, { region })
+  expect(notes).toEqual([
+    { kind: 'Font Courier replaced', count: 2, box: { x: 0, y: 0, width: 7, height: 4 } },
+  ])
+  paper.close()
+})
+
 it('keeps a scan text layer, visible forms and Type 3 text without running paint programs', async () => {
   const form = streamObject(
     '/Subtype/Form/Group<</S/Transparency>>/BBox[0 0 90 95]/Matrix[1 0 0 1 20 0]',

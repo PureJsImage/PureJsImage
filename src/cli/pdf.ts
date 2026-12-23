@@ -1,7 +1,6 @@
-import { open, opendir } from 'node:fs/promises'
-import { join, parse } from 'node:path'
+import { stat } from 'node:fs/promises'
 import type { Area } from '../engine/types.ts'
-import { invalidInput, limitExceeded } from '../errors.ts'
+import { invalidInput } from '../errors.ts'
 import { commandInput, inspectionOptions } from '../inspect/cli.ts'
 import { inspect } from '../inspect/node.ts'
 import { inspectionInput } from '../inspect/source.ts'
@@ -9,39 +8,13 @@ import type { InspectionOptions } from '../inspect/types.ts'
 import type { SizeOptions } from '../view/model-sizes.ts'
 import { commandArguments, onceEach } from './arguments.ts'
 
-// Only names in the chosen directory can select files. PDF names never become paths.
-async function fontsIn(directory: string, signal?: AbortSignal) {
-  const fonts = new Map<string, Uint8Array>()
-  let left = 64 << 20
-  let entries = 0
-  const folder = await opendir(directory).catch(() => {
-    throw invalidInput('Give --fonts a readable directory containing font files.')
-  })
-  for await (const item of folder) {
-    signal?.throwIfAborted()
-    if (++entries > 4096) throw limitExceeded('Choose a font folder with at most 4096 entries.')
-    if (!item.isFile() || !/\.(?:ttf|otf|pfa|pfb|cff)$/iu.test(item.name)) continue
-    const { name } = parse(item.name)
-    if (fonts.has(name)) throw invalidInput(`Keep only one font named ${name} in --fonts.`)
-    const handle = await open(join(directory, item.name))
-    try {
-      const { size } = await handle.stat()
-      if (size > left || fonts.size >= 128)
-        throw limitExceeded('Choose up to 128 fonts totaling at most 64 MiB.')
-      left -= size
-      const data = new Uint8Array(size)
-      for (let offset = 0; offset < size; ) {
-        const { bytesRead } = await handle.read(data, offset, size - offset)
-        if (!bytesRead) throw invalidInput('A font file changed. Try again.')
-        offset += bytesRead
-      }
-      fonts.set(name, data)
-    } finally {
-      await handle.close()
-    }
-  }
-  if (!fonts.size) throw invalidInput('Put font files such as Helvetica.ttf in the --fonts folder.')
-  return Object.fromEntries(fonts)
+/** The fonts of the computer stand in for those that a PDF omits, after the folder of the caller. */
+async function fontsFor(choice?: string) {
+  if (choice === 'none') return {}
+  if (choice !== undefined && !(await stat(choice).catch(() => undefined))?.isDirectory())
+    throw invalidInput('Give --fonts a folder with font files, or "none".')
+  const { systemFonts } = await import('../pdf-pages/system-fonts.ts')
+  return { fonts: systemFonts(choice) }
 }
 
 async function document(
@@ -57,7 +30,7 @@ async function document(
   return openPdfPages(file, {
     ...(limits && { limits }),
     ...(signal && { signal }),
-    ...(fonts !== undefined && { fonts: await fontsIn(fonts, signal) }),
+    ...(await fontsFor(fonts)),
   })
 }
 

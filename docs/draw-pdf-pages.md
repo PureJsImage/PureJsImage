@@ -18,7 +18,7 @@ Use a word box from the second reply to choose your own detail.
 For a page with text or drawings the commands choose the largest size that the default model
 gets without a resize: 952 pixels wide for US Letter, 924 for A4 and 1,456 for a 16:9 slide.
 Boxes and `--zoom` use this size, and `fileSize` states it. A small zoom draws the page
-again at a larger scale. Note boxes on that drawing use the larger scale.
+again at a larger scale. Note boxes are pixels of the picture you get.
 A [scan or figure](pdf.md) keeps its original pixels. Choose a figure with `--dataset`.
 
 ## Write a page to a file
@@ -74,7 +74,10 @@ The PDF object cache, decoder scratch space and buffers kept by the caller cost 
 
 ## Check what changed
 
-Each drawing note gives a kind, a count and a box in scaled page pixels. The box covers all occurrences.
+Each drawing note gives a kind, a count and a box in pixels. The box covers all
+occurrences in the returned picture. Both note boxes and word boxes start at the
+upper left of that picture and stop at its edges. For a region, add its x and y
+to get full page coordinates.
 For an unknown operator it can cover the entire clip or page.
 A note inside a repeating pattern covers the requested region. Its count applies
 to one cell, even when the drawing repeats that cell many times.
@@ -85,12 +88,12 @@ when available. A box in a word marks a shape it could not find. Check the origi
 quoting that word. If the reader cannot identify any visible letters, the draw can fail.
 Try saving the PDF with embedded fonts and character maps.
 
-To supply a missing font, pass its bytes when opening the document, as in
-`openPdfPages(bytes, { fonts: { Helvetica: fontBytes } })`. See [PDF page fonts](pdf-page-fonts.md)
-for the formats and limits. In the command use `--fonts DIR`. For example, put
-`Helvetica.ttf` in that directory for Helvetica. The command reads up to 128 font files
-totaling 64 MiB from that directory only. It skips subdirectories and symbolic links.
-Without this option it never searches your computer for fonts.
+The commands use the [fonts of your computer](pdf-page-fonts.md#use-installed-fonts-in-nodejs) for a PDF
+without its own. `--fonts DIR` looks in that folder first, and `--fonts none` turns this off.
+In Node.js code, ask for it with `openPdfPages('paper.pdf', { fonts: 'system' })`. Without it the
+library draws the same picture on every computer, with built-in letters. In a browser,
+supply the bytes with `openPdfPages(bytes, { fonts: { Helvetica: fontBytes } })`.
+A note such as `Helvetica drawn with Liberation Sans` names the font that was used.
 
 If a form, annotation, shading, pattern or font is damaged, the renderer can skip it and
 draw the rest. Check the box in a PDF viewer before using the result. A note can cover

@@ -46,7 +46,7 @@ test('reads just the selected amount in an ActualText span', async ({ page }) =>
     'BT /F 10 Tf 10 50 Td /Span <</ActualText(100 200)>> BDC (100 200) Tj EMC ET',
     '/Font<</F<</Subtype/Type1/BaseFont/Courier>>>>',
   )
-  const lines = await page.evaluate(
+  const result = await page.evaluate(
     async (bytes) => {
       const doc = await pageReader.openPdfPages(new File([Uint8Array.from(bytes)], 'prices.pdf'))
       const region = { x: 34, y: 40, width: 18, height: 20 }
@@ -59,9 +59,12 @@ test('reads just the selected amount in an ActualText span', async ({ page }) =>
         if (!band.data.some((value) => value < 128)) throw Error('Missing amount')
         band.release?.()
       }
-      return text.lines
+      return { lines: text.lines, notes: drawing.notes }
     },
     [...input],
   )
-  expect(lines).toEqual([[['200', 0, 2, 18, 10]]])
+  expect(result.lines).toEqual([[['200', 0, 2, 18, 10]]])
+  expect(result.notes).toHaveLength(1)
+  expect(result.notes[0]?.box.x).toBeLessThan(2)
+  expect(result.notes[0]?.box.y).toBeLessThan(5)
 })

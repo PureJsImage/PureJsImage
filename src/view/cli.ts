@@ -247,7 +247,7 @@ export async function viewCommand(args: string[], signal: AbortSignal) {
         region: area,
         position,
         hidden: 'Only the requested area is shown. Check notes for drawing differences.',
-        shows: `Page ${page.number} of ${name} at ${area.x},${area.y}, drawn at ${times} times the page scale. Note boxes use this larger scale.`,
+        shows: `Page ${page.number} of ${name} at ${area.x},${area.y}, drawn at ${times} times the page scale. Note boxes are pixels of this picture.`,
       }
     } finally {
       await viewer.close()

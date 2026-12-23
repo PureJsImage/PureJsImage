@@ -31,6 +31,44 @@ the built-in stroke alphabet. To supply your own font, pass a third argument suc
 `{ fonts: { Helvetica: bytes } }` with the font file in a `Uint8Array`. Keep those bytes
 unchanged while using the font.
 
+## Use installed fonts in Node.js
+
+The command `purejsimage` does this by itself. `--fonts DIR` searches that folder first, and
+`--fonts none` keeps the built-in letters. In code, ask for it when you open the PDF.
+The default of the library is the same picture on every computer.
+
+```js
+import { openPdfPages } from 'purejsimage/pdf-pages'
+
+const paper = await openPdfPages('paper.pdf', { fonts: 'system' })
+try {
+  console.log((await paper.draw(1)).notes)
+} finally {
+  paper.close()
+}
+```
+
+The search
+includes user and system font folders on Linux, macOS and Windows. It reads
+TrueType and OpenType files and collections. The first request for a missing
+font builds a list of installed faces. Restart Node after installing fonts.
+
+The reader checks names inside each file, then style, weight and width.
+For Helvetica, Times and Courier it tries the named font, the matching Microsoft
+family, Nimbus, Liberation, Arimo, Tinos or Cousine, TeX Gyre and DejaVu.
+For Arial, Times New Roman and Courier New it tries Liberation before Nimbus.
+Symbol and ZapfDingbats have their own encodings. The text keeps its PDF advances.
+
+One note lists the faces used for each missing font. If a letter is missing,
+the reader tries another face. If none works, it uses the built-in letters.
+`Font Helvetica replaced` means the whole substitution used those letters.
+A box can stand for an unknown character. Check the original before quoting it.
+
+Each search checks up to 256 folders, 16,384 directory entries and 2,048 faces.
+A collection contributes at most 32 faces. The outline reader takes up to
+8 MiB of tables per face and tries up to 32 faces per page. Damaged or larger
+fonts can be skipped. Browsers can use the font bytes you provide.
+
 ## Use a font from a page
 
 Pass the open PDF file and a resolved font dictionary from the page resources. Pass the

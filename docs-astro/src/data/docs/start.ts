@@ -627,8 +627,9 @@ for (const place of places) console.log(place.picture, place.box)`,
       },
       {
         name: 'options.fonts',
-        type: 'Record<string, Uint8Array>',
-        description: 'Font bytes by PDF name for missing fonts.',
+        type: "Record<string, Uint8Array> | 'system'",
+        description:
+          'Fonts for a PDF without its own: font bytes by name, or `system` in Node.js for the fonts of the computer.',
       },
       {
         name: 'options.limits',
