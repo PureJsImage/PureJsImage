@@ -180,6 +180,7 @@ async function inkRows(
   page: Page,
   scale: Scale,
   maxWorkingBytes: number,
+  search: boolean,
 ) {
   const { width, height } = pageSize(page)
   const across = Math.ceil(width / scale)
@@ -206,6 +207,19 @@ async function inkRows(
   const [a, , , e, tx, ty] = fig.matrix
   const det = a * e
   if (!Number.isFinite(det) || !det) bad()
+  // For search only, sample the ink color at a smaller wavelet level.
+  // Each original mask bit still counts, including repeats on a stretched page.
+  const by =
+    search && fig.encoding === 'JPXDecode'
+      ? await decodedScale(
+          file,
+          fig,
+          Math.max(1, fig.width / scale),
+          Math.max(1, fig.height / scale),
+        )
+      : 1
+  const inkWidth = Math.ceil(fig.width / by)
+  const shift = Math.log2(by)
   const columns = new Uint32Array(width)
   for (let x = 0; x < width; x++) {
     const u = (((x + 0.5) / sx - tx) * e) / det
@@ -216,15 +230,16 @@ async function inkRows(
   let top = 0,
     y = 0,
     at = 0
-  for await (const pixels of compressedRgb(file, fig, 1, undefined, rows)) {
-    const end = top + pixels.length / (3 * fig.width)
+  for await (const pixels of compressedRgb(file, fig, by, undefined, rows)) {
+    const end = top + pixels.length / (3 * inkWidth)
     while (y < height) {
       if (turns.due) await turns.next()
       const v = 1 - (((y + 0.5) / sy - ty) * a) / det
       if (!(v >= 0 && v < 1)) bad()
       const source = Math.floor(v * fig.height)
-      if (source >= end) break
-      const row = (source - top) * fig.width * 3
+      const ink = source >> shift
+      if (ink >= end) break
+      const row = (ink - top) * inkWidth * 3
       background?.(y, line, 0)
       for (let x = 0, p = 0; x < width; p += 3) {
         const stop = Math.min(width, x + scale)
@@ -235,7 +250,7 @@ async function inkRows(
           const i = Number(columns[x])
           const hidden = Number(bits.data[source * bits.row + (i >> 3)]) & (128 >> (i & 7))
           const data = hidden ? line : pixels
-          const pos = hidden ? x * 3 : row + i * 3
+          const pos = hidden ? x * 3 : row + (i >> shift) * 3
           r += Number(data[pos])
           g += Number(data[pos + 1])
           b += Number(data[pos + 2])
@@ -255,7 +270,7 @@ async function inkRows(
     }
     top = end
   }
-  if (top !== fig.height || y !== height) bad()
+  if (top !== Math.ceil(fig.height / by) || y !== height) bad()
   return out
 }
 
@@ -266,6 +281,7 @@ export async function composeReduced(
   layers: Figure[],
   scale: Scale,
   maxWorkingBytes: number,
+  search: boolean,
 ) {
   const { width, height } = pageSize(page)
   const across = Math.ceil(width / scale),
@@ -304,6 +320,7 @@ export async function composeReduced(
       page,
       scale,
       maxWorkingBytes,
+      search,
     )
   const out = new Uint8Array(across * down * 3).fill(255)
   const sx = width / page.width,

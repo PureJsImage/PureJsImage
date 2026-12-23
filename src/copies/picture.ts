@@ -16,6 +16,7 @@ import { label } from '../picture-label.ts'
 import { readPixels } from '../pipeline.ts'
 import { orderedPixelBlocks, pixelStorage } from '../pixel.ts'
 import { rasterSampleBytes } from '../raster.ts'
+import { searchView } from '../readers/pdf/search.ts'
 import { copyNativePlane } from '../scientific/native-plane.ts'
 import type { ImageSource } from '../source.ts'
 import { IncrementalSha256 } from '../source-identity.ts'
@@ -244,7 +245,8 @@ async function plane(
       typeof verify === 'boolean' &&
       session.opened.kind === 'native' &&
       session.opened.pdf
-    const { image } = await previewImage(session, selection, platform, {
+    const view = scan ? { ...selection, [searchView]: true } : selection
+    const { image } = await previewImage(session, view, platform, {
       width: edge,
       height: edge,
     })

@@ -5,6 +5,7 @@ import { build } from 'esbuild'
 import sharp from 'sharp'
 import { encodeGsf } from '../src/scientific/formats/gsf.ts'
 import { figureCrop } from '../tests/helpers/copy-figure.ts'
+import { maskedScan } from '../tests/helpers/pdf-ink.ts'
 
 async function load(page: Page) {
   const { outputFiles } = await build({
@@ -105,4 +106,21 @@ test('rejects invalid file selections even when reusing an index', async ({ page
     return errors
   }, Array.from(image))
   expect(result).toEqual(['INVALID_INPUT', 'INVALID_INPUT'])
+})
+
+test('checks a page with a JPEG 2000 ink layer from a saved index', async ({ page }) => {
+  const { file, of } = maskedScan()
+  const result = await page.evaluate(
+    async ({ bytes, clip }) => {
+      const scan = new File([Uint8Array.from(bytes)], 'scan.pdf')
+      const { index } = await library.findCopies([scan])
+      const { places, reused } = await library.findCopies([scan], {
+        index,
+        of: Uint8Array.from(clip),
+      })
+      return { page: places[0]?.picture.page, same: places[0]?.same, reused }
+    },
+    { bytes: Array.from(new Uint8Array(await file.arrayBuffer())), clip: Array.from(of) },
+  )
+  expect(result).toEqual({ page: 1, same: 1, reused: 1 })
 })
