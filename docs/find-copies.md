@@ -47,7 +47,7 @@ for (const { picture, box, kind, share } of places) {
 console.log(failed, notes)
 ```
 
-The shell command prints the same report as JSON:
+For JSON, run
 `purejsimage copies photos --of detail.jpg --index photos.index`.
 Add `--max-checks 200` when a note says that candidates were not checked.
 
@@ -97,8 +97,7 @@ if (first) {
 }
 ```
 
-In a browser pass the PDF files and a crop File. The same `openView` and
-`zoom` calls work there. A visual match estimates the edges. In a test with
+In a browser pass PDFs and a crop as Files. A visual match estimates the edges. In a test with
 a 1024 by 768 crop of a PDF figure, the box was one pixel off on each axis.
 
 ## Pictures in a file
@@ -191,17 +190,19 @@ If the reader needs a choice, extract the desired plane first.
 
 ## Reuse an index
 
-Use a dedicated index path. Allow one writer at a time. Keep the sheet
-outside the folder and choose a new sheet name each time. The index holds
-names, facts, hashes, corner lists, links and small gray thumbnails. Keep it
-private and reuse only your own index for the same collection.
+Give each collection its own private index. Open only indexes you made.
+Use one writer at a time. Give each sheet a new name outside the folder. The index holds names, facts, hashes,
+links, corner lists and thumbnails.
 
-New entries add a part. Eight parts of the same level join into a larger
-one. Each update saves the new data before publishing the new contents.
-An interrupted update can fall back to the previous contents. The reader
-checks lists as it uses them. If it finds damage or an old version it can
-rebuild the index and tell you in `notes`. Choose a new path if the file
-has lost its index signature.
+For a large PDF scan or figure, it can also hold a compressed gray view
+with a long side of 512 pixels. Photos outside PDFs add no such data.
+[Search](pdf.md#limits) can use fewer shades and a smaller JPEG 2000
+ink layer. It opens the PDF for larger checks or if the view exceeds
+100 KiB. Check fine marks with `openView`.
+
+Updates append new parts. Eight parts of one level merge. An interrupted
+write can leave the previous version readable. For damage or an older
+format, check `notes` for a rebuild. If the signature is gone, use a new path.
 
 In a browser import `findCopies` from `purejsimage/browser`. Pass the selected
 `File` objects. Save `report.index` and pass that `Uint8Array` as `index` next
@@ -220,9 +221,8 @@ reads the query and can reopen candidates to check the pixels.
 
 ## Space
 
-A test index with 100,000 entries used 1.62 GB after merging. It held 1,000
-real pictures and 99,000 copies of their descriptions with some points dropped
-and some comparisons changed. The number of corners affects the size. Old parts
+A test index used 1.62 GB for 1,000 photos and 99,000 modified copies of
+their descriptions. Size depends on the corner count. Old parts
 can remain in the file after updates. A fresh index reclaims that space.
 
 A lookup uses a 4 MiB score table, a 1 MiB directory per active part read in

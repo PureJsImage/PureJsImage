@@ -137,7 +137,7 @@ The reader limits input to 256 MiB, pages to 10,000, figures to 20,000 and a
 decoded image to 24 million pixels. It can read smaller JPEG and JPEG 2000
 levels and small regions of single pictures.
 
-`preview` and `findCopies` can read a scanned page 2, 4 or 8 times smaller. Each
+`preview` can read a scanned page 2, 4 or 8 times smaller. Each
 pixel averages the visible samples under it. The last row and column can
 cover fewer samples. With strips, clips or masks of different sizes the reader
 can need the full page to do this.
@@ -146,6 +146,13 @@ For a scan with a JBIG2 mask, the reader applies the mask before averaging.
 For upright scans with one ink layer over a background, it can read the ink
 in bands and keep the background at its original size.
 Even a small preview can need the memory of a full JPEG 2000 tile.
+
+For its 512 pixel search view, [`findCopies`](find-copies.md) can read a
+smaller JPEG 2000 ink layer while counting the original mask pixels.
+If a reduced PDF view exceeds 100 KiB compressed, search tries 128 then
+64 shades of gray. If neither fits, it keeps the original shades and
+reopens the PDF for checks. Fine strokes and small color changes can be
+harder to find. Use a larger clipping with distinctive detail.
 
 Without a mask, the reader can decode a smaller JPEG or JPEG 2000 picture.
 This is an approximation. Differences can be large near sharp edges.
