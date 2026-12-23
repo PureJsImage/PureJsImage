@@ -13,8 +13,7 @@ On `yes`, read `kind` before treating the files as copies.
 | `shared` | The pictures have a region in common. For example, two different pages may contain the same photo. |
 
 This needs a version after 0.29.0. Put a photo `galaxy.jpg` and a part of it, `crop.jpg`, in a
-folder. Save this there as `find.mjs` and run `node find.mjs`. You can try the same detailed photo
-twice first. Its top left should map to (0, 0).
+folder. Save this there as `find.mjs` and run `node find.mjs`.
 
 ```js
 import { locate } from 'purejsimage'
@@ -44,21 +43,21 @@ The first pixel has its center at (0.5, 0.5). An explicit crop or level has its 
 
 - `corners` gives the four corners of the part in the whole, starting at the part's top left
   and going clockwise before the transform. They can lie outside the whole.
-- `mirrored` means a horizontal reflection before rotation. `turn` is clockwise in degrees.
+- `mirrored` means reflected before the turn. `turn` is clockwise in degrees.
   `scale` is the length of the transformed horizontal unit vector before perspective division.
   For stretch or perspective use the point methods. `inverted` records reversed brightness.
 - `inside` estimates the fraction of the part inside the whole. `same` is the fraction of blocks
   with detail in the overlap that agree. `share` estimates the fraction of the whole area of
   the part with matching detail. Blank areas contribute nothing to this last number.
 - `regions` gives runs of matching blocks in part pixels. Map their corners with `toWhole`.
-  They are approximate and can include margins. A variant can have few or no matching blocks.
+  They are approximate. A variant can have few or none.
 - `matrix` survives JSON. For a point (x, y), divide both `a*x + b*y + tx` and
   `c*x + d*y + ty` by `1 + g*x + h*y`. The point methods are available on the live result.
 
-The search uses views up to 800 pixels per side and can read the area of the whole again.
-With few matching corners it needs a connected patch of matching blocks.
-A repeated pattern can fit in several places. On `unclear`, include more
-of the surroundings or a distinctive mark. Tiny crops, smooth pictures and
+The search starts with views of up to 800 pixels per side. If nothing fits in a larger picture, it
+reads `in` again with up to 20 megapixels. This takes some seconds and finds copies down to about
+1/40 of the long side, but no small negatives. `reason` names the limit. Below it, search a part
+with `whole: { region }`. On `unclear`, include more of the surroundings. Tiny crops, smooth pictures and
 large changes of perspective can give wrong positions even when `same` is high.
 
 In another photo of a subject, near and far things move by different amounts. `locate` measures

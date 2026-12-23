@@ -57,12 +57,12 @@ With `of`, the search follows links and lists matches in `files`.
 `groups` and `links` stay empty.
 
 **An empty list can mean the search stopped early.** Check `unchecked` and
-`notes`. It can stop after several mismatches or at 128 candidates. Set `maxChecks` to 1 through 1024 to keep checking up
-to that limit. A tiny crop or a repeated pattern can still escape the search.
-Try a larger crop.
+`notes`. It can stop after several mismatches or 128 checks. Set `maxChecks` to 1 through
+1024 to check more. It can miss a tiny crop, a repeated pattern or a small part of a very
+large picture. Try a larger crop or [`locate`](locate.md).
 
-Use [`locate`](locate.md) for a cutout on plain paper. On `unclear`, crop one object
-from the page. Search for that crop in the original with `of`.
+Use `locate` for a cutout on plain paper. On `unclear`, crop one object
+from the page. Search for it in the original with `of`.
 
 ## Zoom into a figure in a PDF
 
