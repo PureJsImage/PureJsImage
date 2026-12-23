@@ -67,7 +67,7 @@ Generated from the repository manifests and recorded package metrics (package ve
 
 | Bundle | Minified JS | gzip | Brotli |
 | --- | ---: | ---: | ---: |
-| Core API | 69.9 KiB | 25.1 KiB | 22.6 KiB |
+| Core API | 70.1 KiB | 25.1 KiB | 22.6 KiB |
 | Common web codecs | 947.6 KiB | 361.8 KiB | 298.4 KiB |
 | All stable codecs | 1845.3 KiB | 669.1 KiB | 538.4 KiB |
 | Scientific platform | 280.3 KiB | 94.1 KiB | 79.9 KiB |
@@ -86,7 +86,7 @@ Generated for purejsimage 0.29.0. Use these imports to select an entry point; th
 
 | Bundle | Import | Minified JS | gzip | Brotli |
 | --- | --- | ---: | ---: | ---: |
-| Core API initial chunk | `purejsimage` | 69.9 KiB | 25.1 KiB | 22.6 KiB |
+| Core API initial chunk | `purejsimage` | 70.1 KiB | 25.1 KiB | 22.6 KiB |
 | Core + common web codecs | `purejsimage/codecs/web` | 947.6 KiB | 361.8 KiB | 298.4 KiB |
 | Core + all stable codecs | `purejsimage/codecs/all` | 1845.3 KiB | 669.1 KiB | 538.4 KiB |
 | Core + scientific platform | `purejsimage/scientific` | 280.3 KiB | 94.1 KiB | 79.9 KiB |

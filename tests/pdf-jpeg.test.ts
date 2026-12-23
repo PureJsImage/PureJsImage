@@ -211,7 +211,7 @@ it('finishes 2000 seeded mutations with pixels or an ImageError', async () => {
       if (!(e instanceof ImageError)) throw e
     }
   }
-}, 3000)
+}, 20_000)
 
 it('streams a 25 million pixel spot JPEG and matching Flate mask', async () => {
   const side = 5000

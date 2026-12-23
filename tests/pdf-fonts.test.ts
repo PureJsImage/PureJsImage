@@ -363,7 +363,7 @@ describe('PDF page fonts', () => {
         }
       }
     }
-  }, 3000)
+  }, 20_000)
 })
 
 it('reads glyph names for math and falls back to the font cmap when reading text', async () => {

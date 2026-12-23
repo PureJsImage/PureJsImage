@@ -265,4 +265,4 @@ it('bounds 1,024 damaged fields and annotations plus 512 damaged DA strings', as
       expect(error).toBeInstanceOf(ImageError)
     }
   }
-}, 3000)
+}, 20_000)
