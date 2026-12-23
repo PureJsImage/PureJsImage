@@ -6,7 +6,7 @@ import { IncrementalSha256 } from '../source-identity.ts'
 import { type Question, reopen, split } from './address.ts'
 import type { Store } from './lists.ts'
 import { MemoryStore } from './memory.ts'
-import { includeSelf, question } from './question.ts'
+import { finishQuestion, question } from './question.ts'
 import { browserInput, checkOptions, type Input, type Listed, run, select } from './run.ts'
 import { ask, type Snapshot } from './snapshot.ts'
 import type { CopyOptions } from './types.ts'
@@ -57,7 +57,7 @@ export async function findCopies(files: Iterable<Question<Listed>>, options: Opt
   const originals = new Map<string, ImageInput>()
   let self: string | undefined
   function opened({ report }: Awaited<ReturnType<typeof run>>) {
-    if (query && self) includeSelf(report, query, self)
+    if (query) finishQuestion(report, query, self)
     return reopen(report, (name) => {
       const input = originals.get(name)
       if (!input) throw invalidInput('A selected file is missing. Choose the files again.')

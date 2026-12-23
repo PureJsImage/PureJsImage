@@ -273,6 +273,7 @@ it('places a cutout in the pixels of the source and skips unrelated files', asyn
   expect(result.places[0]?.corners[0]?.x).toBeCloseTo(117, 0)
   const missing = await browserCopies([], { index: result.index, of: small })
   expect(missing.places).toEqual([])
+  expect(missing.notes.join(' ')).toContain('No place was confirmed')
 })
 
 it('joins eight parts and recovers when the newest root is cut short', async () => {
@@ -475,7 +476,7 @@ it('keeps different camera frames apart across reencoding', async () => {
       `${n}.jpg`,
     )
   }
-  const shots = [await shot(1, 90), await shot(2, 95)]
+  const shots = [await shot(0, 90), await shot(2, 95)]
   const first = await browserCopies(shots)
   const next = await browserCopies(shots, { index: first.index })
   for (const result of [first, next]) {
@@ -526,4 +527,28 @@ it('reuses two listed addresses from one browser file', async () => {
   const next = await browserCopies(list, { of: { file, dataset: 1 }, index: first.index })
   expect(next.reused).toBe(1)
   expect(next.places.map((p) => p.picture)).toEqual([{ file, dataset: 1 }])
+})
+
+it('checks a crop against all the linked versions in an updated index', async () => {
+  const source = texture(27)
+  const of = await sharp(source, { raw: { width: 144, height: 128, channels: 1 } })
+    .extract({ left: 14, top: 21, width: 106, height: 92 })
+    .png()
+    .toBuffer()
+  const versions = await Promise.all(
+    [80, 84, 88, 91, 94, 98].map(async (quality) => {
+      const bytes = await photo(source).jpeg({ quality }).toBuffer({})
+      return new File([bytes.slice()], `v${quality}.jpg`)
+    }),
+  )
+  const initial = await browserCopies(versions.slice(0, 3))
+  const grouped = await browserCopies(versions, { index: initial.index })
+  expect(grouped.groups[0]?.files).toHaveLength(6)
+  const result = await browserCopies(versions, { index: grouped.index, of })
+  expect(result.reused).toBe(6)
+  expect(result.places).toHaveLength(6)
+  for (const place of result.places) {
+    expect(place.box.x).toBeCloseTo(14, 0)
+    expect(place.box.y).toBeCloseTo(21, 0)
+  }
 })

@@ -11,7 +11,7 @@ import { label, type Question, split } from './address.ts'
 import { type Catalog, selected } from './catalog.ts'
 import { candidates, type Store, signatures } from './lists.ts'
 import { describe } from './picture.ts'
-import { checkDetail, equal, verify } from './search.ts'
+import { checkDetail, equal, joins, verify } from './search.ts'
 import type { CopyLink, CopyOptions, CopyReport, Entry, Place } from './types.ts'
 
 export async function question<T extends ImageInput | string>(
@@ -81,7 +81,7 @@ export async function shortlist(
     options.signal,
     signatures(a),
     new Set(catalog.removed),
-    asking ? (options.maxChecks ?? 64) : 20,
+    asking ? (options.maxChecks ?? 128) : 20,
   )
   const entries = await selected(
     store,
@@ -100,21 +100,23 @@ export async function lookup(
 ) {
   const places: Place[] = []
   const files = []
+  const fits: { hash: string; width: number; height: number; corners: CopyLink['corners'] }[] = []
   const verified = new Map<string, CopyLink | undefined>()
-  const limit = options.maxChecks ?? 64
+  const limit = options.maxChecks ?? 128
   const queue = ranked.map((r) => r.id)
   const queued = new Set(queue)
   const done = new Set<number>()
   const removed = new Set(catalog.removed)
   const ids = new Map(catalog.linked)
-  const neighbors = new Map<string, string[]>()
-  for (const { from, to } of catalog.links) {
+  const visited = new Set<string>()
+  const neighbors = new Map<string, { other: string; copy: boolean }[]>()
+  for (const { from, to, kind } of catalog.links) {
     for (const [name, other] of [
       [from, to],
       [to, from],
     ] as const) {
       const list = neighbors.get(name) ?? []
-      list.push(other)
+      list.push({ other, copy: joins(kind) })
       neighbors.set(name, list)
     }
   }
@@ -128,8 +130,9 @@ export async function lookup(
     priority.add(id)
   }
   let checked = 0,
-    misses = 0,
-    expanded = false
+    misses = 0
+  const expanded: string[] = []
+  let uncertain = 0
   while (done.size < limit) {
     throwIfAborted(options.signal)
     const preferred = priority.values().next().value
@@ -173,23 +176,53 @@ export async function lookup(
       })
       throwIfAborted(options.signal)
       full = await load(b)
-      found = verify(a, full, { hash, ...(hash ? { mode: 0 } : {}) }, true)
+      let prior: (typeof fits)[number] | undefined
+      let distance = 15
+      for (const fit of fits) {
+        const d = hammingDistance(fit.hash, b.hash)
+        if (d < distance) {
+          distance = d
+          prior = fit
+        }
+      }
+      found = verify(
+        a,
+        full,
+        { hash, ...(prior ? { prior } : {}), ...(hash ? { mode: 0 } : {}) },
+        true,
+      )
       if (found) found = await checkDetail(a, b, found, a.detail, () => load(b, true))
       verified.set(b.digest, found)
     }
     if (!found) {
+      if (preferred !== undefined || Number(scores[id]) >= 1000) uncertain++
       misses++
       continue
     }
     misses = 0
-    for (const name of neighbors.get(b.facts.file) ?? []) {
-      const next = ids.get(name)
-      if (next !== undefined) promote(next)
+    // A group may be a chain. A weak middle link must not hide
+    // the far end. Follow other kinds of links just one step.
+    const pending = [b.facts.file]
+    for (const name of pending) {
+      if (visited.has(name)) continue
+      visited.add(name)
+      for (const { other, copy } of neighbors.get(name) ?? []) {
+        const next = ids.get(other)
+        if (next !== undefined) promote(next)
+        if (copy) pending.push(other)
+      }
     }
-    // The first verified picture may have far more detail than the
-    // question. Its strong matches are leads, never proof of a place.
-    if (!expanded && full !== b && done.size < limit && found.kind !== 'variant') {
-      expanded = true
+    // The whole photo can have far more detail than a cutout.
+    // Try different views, then verify every lead against the question.
+    if (
+      expanded.length < 8 &&
+      full !== b &&
+      done.size < limit &&
+      found.kind !== 'variant' &&
+      found.kind !== 'separate-shot' &&
+      !expanded.some((hash) => hammingDistance(hash, b.hash) <= 6)
+    ) {
+      expanded.push(b.hash)
       const related = await candidates(
         store,
         catalog.parts,
@@ -201,13 +234,30 @@ export async function lookup(
       )
       for (const r of related.ranked) if (r.score >= 1000) promote(r.id)
     }
+    if (
+      fits.length < 16 &&
+      !fits.some((f) => hammingDistance(f.hash, b.hash) <= 5) &&
+      !found.inverted &&
+      found.same > 0.8 &&
+      (found.kind === 'inside' || found.kind === 'mirrored' || found.kind === 'turned')
+    )
+      fits.push({
+        hash: b.hash,
+        width: b.facts.width,
+        height: b.facts.height,
+        corners: found.corners,
+      })
     files.push(b.facts)
     places.push(place(b, found))
   }
+  if (uncertain)
+    notes.push(
+      `The pixel check left ${uncertain} likely ${uncertain === 1 ? 'match' : 'matches'} unconfirmed. Try a larger crop with more detail.`,
+    )
   const skipped = count - done.size
   if (skipped > 0)
     notes.push(
-      `${skipped} candidates were not checked. ${limit < 1024 ? `Set maxChecks to ${Math.min(1024, Math.max(limit + 1, count))} to check more.` : 'Search a smaller collection.'}`,
+      `${skipped} ${skipped === 1 ? 'candidate was' : 'candidates were'} not checked. ${limit < 1024 ? `Set maxChecks to ${Math.min(1024, count)} to check more.` : 'Search a smaller collection.'}`,
     )
   places.sort(
     (a, b) => b.same - a.same || b.share - a.share || compareNames(a.picture.file, b.picture.file),
@@ -217,7 +267,15 @@ export async function lookup(
 
 // A channel or a sensor plane is not necessarily a default entry. When
 // its own file was supplied, we already opened and verified this choice.
-export function includeSelf(report: CopyReport, query: Entry, name: string) {
+export function finishQuestion(report: CopyReport, query: Entry, name: string | undefined) {
+  if (!name) {
+    if (!report.places.length)
+      report.notes.push(
+        'No place was confirmed. Check the selected files or try a larger crop with more detail.',
+      )
+    return
+  }
+
   const picture = { ...query.facts.picture, file: name }
   const file = label(picture)
   if (report.places.some((p) => label(p.picture) === file)) return

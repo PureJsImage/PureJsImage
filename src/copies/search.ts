@@ -5,7 +5,7 @@ import { PictureIndex } from '../locate/index.ts'
 import { type Location, match } from '../locate/match.ts'
 import { hammingDistance } from '../similarity.ts'
 import { separate } from './detail.ts'
-import { crop, cropScore, frame, wholeScore } from './patch.ts'
+import { crop, cropScore, frame, repeat, wholeScore } from './patch.ts'
 import type { CopyLink, CopyOptions, Entry } from './types.ts'
 
 export function equal(a: Entry, b: Entry, step: 'bytes' | 'pixels'): CopyLink {
@@ -99,8 +99,14 @@ interface Candidate {
   hash: boolean
   mode?: number
   ratio?: number
+  prior?: Pick<CopyLink, 'corners'> & { width: number; height: number }
 }
-export function verify(a: Entry, b: Entry, { hash, mode, ratio }: Candidate, directed = false) {
+export function verify(
+  a: Entry,
+  b: Entry,
+  { hash, mode, ratio, prior }: Candidate,
+  directed = false,
+) {
   if (!directed && a.facts.width * a.facts.height > b.facts.width * b.facts.height) [a, b] = [b, a]
   const picture = (e: Entry) => ({
     ...e.gray,
@@ -109,6 +115,8 @@ export function verify(a: Entry, b: Entry, { hash, mode, ratio }: Candidate, dir
   })
   const p = picture(a),
     w = picture(b)
+  const repeated = prior ? repeat(p, w, prior) : undefined
+  if (repeated) return link(a, b, repeated, false)
   const found = match(p, w)
   if (found.answer === 'yes' && found.kind === 'copy') return link(a, b, found, hash)
   // A large scan of a small cutout can have more pixels than the complete image.
@@ -295,6 +303,10 @@ export async function search(
   return links.sort((a, b) => compareNames(a.from, b.from) || compareNames(a.to, b.to))
 }
 
+export function joins(kind: CopyLink['kind']) {
+  return kind !== 'shared' && kind !== 'variant' && kind !== 'separate-shot'
+}
+
 export function groups(entries: Entry[], links: CopyLink[]) {
   const parent = new Map<string, string>()
   function root(file: string) {
@@ -304,9 +316,7 @@ export function groups(entries: Entry[], links: CopyLink[]) {
     return name
   }
   const apart = links.filter((l) => l.kind === 'separate-shot')
-  const copies = links.filter(
-    (l) => l.kind !== 'shared' && l.kind !== 'variant' && l.kind !== 'separate-shot',
-  )
+  const copies = links.filter((l) => joins(l.kind))
   for (const l of copies) {
     const a = root(l.from),
       b = root(l.to)

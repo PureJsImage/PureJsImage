@@ -12,7 +12,7 @@ import { folderSnapshot } from './folder.ts'
 import { capacity, type Store } from './lists.ts'
 import { MemoryStore } from './memory.ts'
 import { nodeStore } from './node-store.ts'
-import { includeSelf, question } from './question.ts'
+import { finishQuestion, question } from './question.ts'
 import { browserInput, checkOptions, type Input, type Listed, run, select } from './run.ts'
 import { ask } from './snapshot.ts'
 import type { CopyOptions } from './types.ts'
@@ -70,7 +70,7 @@ async function collect(files: Files, options: Options, store: Store) {
   const originals = new Map<string, ImageInput>()
   let self: string | undefined
   function resultOf(result: Awaited<ReturnType<typeof run>>) {
-    if (query && self) includeSelf(result.report, query, self)
+    if (query) finishQuestion(result.report, query, self)
     return {
       ...result,
       report: reopen(result.report, (name) =>

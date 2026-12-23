@@ -11,28 +11,34 @@ function position(p: Gray, w: Gray, x: number, y: number, radius: number) {
   const step = Math.ceil(Math.max(p.width, p.height) / (radius === 48 ? 16 : 32))
   const right = Math.min(w.width - p.width, x + radius)
   const bottom = Math.min(w.height - p.height, y + radius)
+  // The template and its variance stay the same at every offset.
+  let a = 0,
+    aa = 0,
+    n = 0
+  for (let j = 0; j < p.height; j += step)
+    for (let i = 0; i < p.width; i += step) {
+      const u = Number(p.data[j * p.width + i])
+      a += u
+      aa += u * u
+      n++
+    }
+  const variance = n * aa - a * a
   for (let top = Math.max(0, y - radius); top <= bottom; top++)
     for (let left = Math.max(0, x - radius); left <= right; left++) {
-      let a = 0,
-        b = 0,
-        aa = 0,
+      let b = 0,
         bb = 0,
-        ab = 0,
-        n = 0
+        ab = 0
       for (let j = 0; j < p.height; j += step) {
         let k = (j + top) * w.width + left
         for (let i = 0; i < p.width; i += step, k += step) {
           const u = Number(p.data[j * p.width + i]),
             v = Number(w.data[k])
-          a += u
           b += v
-          aa += u * u
           bb += v * v
           ab += u * v
-          n++
         }
       }
-      const s = (n * ab - a * b) / Math.sqrt((n * aa - a * a) * (n * bb - b * b))
+      const s = (n * ab - a * b) / Math.sqrt(variance * (n * bb - b * b))
       if (s > score) {
         score = s
         bx = left
@@ -156,4 +162,39 @@ export function frame(part: Picture, whole: Picture, mode: number) {
   const fit = verify(p, w, m, false)
   if (fit.same > 0.72 && fit.connected >= 10 && fit.strong > fit.matched * 0.35)
     return result({ ...part, ...p }, { ...whole, ...w }, fit, false)
+}
+
+// A crop that fits one edition can tell us where to check another.
+// Accept the proposed position only after checking the pixels there.
+export function repeat(
+  part: Picture,
+  whole: Picture,
+  prior: { width: number; height: number; corners: { x: number; y: number }[] },
+) {
+  const [start, right, , bottom] = prior.corners
+  if (!start || !right || !bottom) return
+  const x = whole.width / prior.width,
+    y = whole.height / prior.height
+  if (Math.abs(x / y - 1) > 0.02) return
+  const m = {
+    a: ((right.x - start.x) * x) / part.width,
+    b: ((bottom.x - start.x) * x) / part.height,
+    c: ((right.y - start.y) * y) / part.width,
+    d: ((bottom.y - start.y) * y) / part.height,
+    tx: start.x * x,
+    ty: start.y * y,
+  }
+  if (Math.abs(m.a * m.d - m.b * m.c) < 0.001) return
+  // Refinement can move an exact crop when the brightness changed.
+  // Keep the known position if it already fits.
+  for (const adjust of [false, true]) {
+    const fit = verify(part, whole, m, adjust)
+    if (
+      fit.same >= 0.8 &&
+      fit.connected >= 20 &&
+      fit.strong > fit.matched * 0.3 &&
+      fit.inside > 0.95
+    )
+      return result(part, whole, fit, false)
+  }
 }

@@ -32,7 +32,7 @@ export function checkOptions(options: CopyOptions) {
     'copies option',
   )
   const limit = options.maxEntriesPerFile ?? 64
-  const checks = options.maxChecks ?? 64
+  const checks = options.maxChecks ?? 128
   if (!Number.isSafeInteger(checks) || checks < 1 || checks > 1024)
     throw invalidInput('Set maxChecks to an integer from 1 to 1024.')
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > 256)

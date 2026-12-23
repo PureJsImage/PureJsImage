@@ -234,17 +234,26 @@ export async function candidates(
   for (const k of special) if (!probes.has(k)) probes.set(k, [])
   const keysToRead = [...probes.keys()].sort((a, b) => a - b)
   const buffers = Array.from({ length: 32 }, () => new Uint8Array(maximum * stride))
+  // A frequent corner must carry the same weight in a small new
+  // part as in the rest of the index. Count its votes across all parts.
+  const totals = new Float64Array(buckets)
+  let bytes = 0
+  for (const part of parts) {
+    bytes += part.end - part.start
+    if (parts.length === 1) break
+    throwIfAborted(signal)
+    const table = await directory(store, part)
+    for (const k of keysToRead)
+      totals[k] = Number(totals[k]) + Number(table[k + 1]) - Number(table[k])
+  }
+  const common = Math.max(12, bytes / 360000)
   for (const part of parts) {
     const table = await directory(store, part)
     async function vote(k: number, lane: number) {
       const start = Number(table[k])
       const count = Number(table[k + 1]) - start
-      if (
-        !count ||
-        count > maximum ||
-        (!special.has(k) && count > Math.max(12, (part.end - part.start) / 360000))
-      )
-        return
+      const frequency = parts.length === 1 ? count : Number(totals[k])
+      if (!count || count > maximum || (!special.has(k) && frequency > common)) return
       const data = await store.read(part.start + start * stride, count * stride, buffers[lane])
       check(table, k, data)
       const records = words(data)
@@ -262,7 +271,7 @@ export async function candidates(
           }
         }
       }
-      const weight = 1 / Math.sqrt(1 + count / 8)
+      const weight = 1 / Math.sqrt(1 + frequency / 8)
       for (const q of probes.get(k) ?? []) {
         const i = (q < 0 ? ~q : q) * 4
         const src = q < 0 ? f.flipped : f.bits
