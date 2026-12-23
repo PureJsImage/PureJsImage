@@ -1,10 +1,22 @@
 declare const library: typeof import('../src/browser.ts')
 
-import { expect, test } from '@playwright/test'
+import { expect, type Page, test } from '@playwright/test'
 import { build } from 'esbuild'
 import { locate } from '../src/index.ts'
 import { encodeGsf } from '../src/scientific/formats/gsf.ts'
 import { editedPair } from '../tests/helpers/locate.ts'
+
+async function load(page: Page) {
+  const { outputFiles } = await build({
+    entryPoints: ['src/browser.ts'],
+    format: 'iife',
+    globalName: 'library',
+    bundle: true,
+    write: false,
+    platform: 'browser',
+  })
+  await page.addScriptTag({ content: outputFiles[0]?.text ?? '' })
+}
 
 test('locates a mirrored measured plane in the browser as in Node', async ({ page }) => {
   const width = 180,
@@ -21,15 +33,7 @@ test('locates a mirrored measured plane in the browser as in Node', async ({ pag
   })
   const expected = await locate(part, { in: whole })
   expect(expected).toMatchObject({ answer: 'yes', mirrored: true })
-  const { outputFiles } = await build({
-    entryPoints: ['src/browser.ts'],
-    format: 'iife',
-    globalName: 'library',
-    bundle: true,
-    write: false,
-    platform: 'browser',
-  })
-  await page.addScriptTag({ content: outputFiles[0]?.text ?? '' })
+  await load(page)
   const actual = await page.evaluate(
     async ([p, w]) => {
       const result = await library.locate(new File([Uint8Array.from(p ?? [])], 'part.gsf'), {
@@ -64,4 +68,24 @@ test('locates a mirrored measured plane in the browser as in Node', async ({ pag
   )
   expect(variant).toMatchObject({ kind: 'variant', flag: 1 })
   expect(variant.report).toContain('different versions')
+})
+
+test('recognizes repeating tiles after the browser resizes a preview', async ({ page }) => {
+  await load(page)
+  const result = await page.evaluate(async () => {
+    async function tiles(step: number) {
+      const canvas = new OffscreenCanvas(960, 144)
+      const ctx = canvas.getContext('2d')
+      if (!ctx) throw new Error('Cannot draw tiles')
+      ctx.fillStyle = 'white'
+      ctx.fillRect(0, 0, 960, 144)
+      ctx.fillStyle = 'black'
+      for (let row = 0; row * step < 144; row++)
+        for (let x = (row % 2) * step; x < 960; x += step * 2)
+          ctx.fillRect(x, row * step, step, step)
+      return canvas.convertToBlob()
+    }
+    return library.locate(await tiles(12), { in: await tiles(13) })
+  })
+  expect(result).toMatchObject({ answer: 'unclear', reason: expect.stringContaining('repeat') })
 })

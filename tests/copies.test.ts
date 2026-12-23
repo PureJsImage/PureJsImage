@@ -989,18 +989,21 @@ it('counts identical misses once before trying the next picture', async () => {
   const a = await tiny(150),
     b = await tiny(220)
   const checked: string[] = []
-  const result = await findCopies(
-    Array.from({ length: 36 }, (_, i) => ({
-      name: `${String(i).padStart(2, '0')}.png`,
-      input: i < 30 ? a : b,
-    })),
-    {
-      of: await tiny(180),
-      onProgress(e) {
-        if (e.phase === 'verify') checked.push(e.file)
-      },
+  const files = Array.from({ length: 36 }, (_, i) => ({
+    name: `${String(i).padStart(2, '0')}.png`,
+    input: i < 30 ? a : b,
+  }))
+  const of = await tiny(180)
+  const partial = await findCopies(files, { of, maxChecks: 1 })
+  expect(partial.unchecked).toBe(35)
+  expect(partial.notes.join(' ')).toContain('35 candidates were not checked')
+  expect(partial.notes.join(' ')).not.toContain('No place was confirmed')
+  const result = await findCopies(files, {
+    of,
+    onProgress(e) {
+      if (e.phase === 'verify') checked.push(e.file)
     },
-  )
+  })
   expect(checked).toEqual(['00.png', '30.png'])
   expect(result.unchecked).toBe(0)
   expect(result.places).toEqual([])

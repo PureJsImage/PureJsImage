@@ -172,7 +172,8 @@ export function match(part: Picture, whole: Picture): Result {
   if (periodic(p) || periodic(w))
     return {
       answer: 'unclear',
-      reason: 'The pattern repeats or the picture is plain. Several places fit. Include a distinctive area.',
+      reason:
+        'The pattern repeats or the picture is plain. Several places fit. Include a distinctive area.',
     }
   // Test full frame changes exactly before estimating a continuous map.
   const normal = { a: w.width / p.width, d: w.height / p.height, b: 0, c: 0, tx: 0, ty: 0 }
