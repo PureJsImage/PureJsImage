@@ -35,6 +35,8 @@ export function columns(rows: Letter[][], depth = 0): Letter[][] {
     let count = 0
     for (const word of row) if (value.test(word.text)) count++
     const header = rows[i - 1]
+    const amount = row.at(-1),
+      before = row.at(-2)
     const aligned =
       header &&
       table.has(header) &&
@@ -43,11 +45,11 @@ export function columns(rows: Letter[][], depth = 0): Letter[][] {
       Math.abs(row[0].start - header[0].start) < row[0].size
     if (
       (count === 1 &&
-        row.length === 2 &&
-        row[0] &&
-        row[1] &&
-        row[1].start - row[0].end > gutter * row[1].size &&
-        /^[+−-]?\d[\d,.]*%?$/u.test(row[1].text)) ||
+        amount &&
+        before &&
+        amount.start - before.end > gutter * amount.size &&
+        /^[+−-]?\d[\d,.]*%?$/u.test(amount.text) &&
+        cells(row) === 2) ||
       // Two columns of prose can hold four numbers on one line, but only two cells.
       (count >= 2 &&
         (aligned ||

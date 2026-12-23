@@ -592,3 +592,10 @@ it('keeps repeated digits when a line is much narrower than its font size', asyn
   const page = await read('BT /F 10 Tf 10 Tz 10 80 Td (11000.00) Tj ET')
   expect(strings(page)).toEqual(['11000.00'])
 })
+
+it('keeps two-word labels with a single amount on the same row', async () => {
+  const page = await read(
+    'BT /F 10 Tf 10 80 Td (New York) Tj 60 0 Td (123) Tj -60 -15 Td (New Town) Tj 60 0 Td (456) Tj ET',
+  )
+  expect(strings(page)).toEqual(['New York 123', 'New Town 456'])
+})
