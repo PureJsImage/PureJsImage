@@ -1,0 +1,21 @@
+src/locate/large.ts
+  s_8466af6f61825d::t_08422fc4f7df94 69-76
+tests/locate-large.test.ts
+  s_8466af6f61825d::t_f568785b4daa04 58-59
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "79d344fa5d4c5198fe6871c647f90948bc61e2e1",
+  "prompts": {},
+  "sessions": {
+    "s_8466af6f61825d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a46c-8fd3-7c03-9f32-37aea747337c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
