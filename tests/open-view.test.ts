@@ -76,12 +76,13 @@ describe('openView', () => {
       sharp({ create: { width, height, channels: 3, background: '#c8c8c8' } })
         .png()
         .toBuffer()
+    // The shapes are theirs (16:9 and 4:3). The files are smaller, but above each limit.
     for (const [model, width, height, expected] of [
-      ['claude', 1920, 1080, { width: 1456, height: 819, tokens: 1560 }],
-      ['claude-sonnet-4-5-20250929', 2000, 1500, { width: 1269, height: 952, tokens: 1564 }],
-      ['claude-opus-5-6', 3840, 2160, { width: 2576, height: 1449, tokens: 4784 }],
+      ['claude', 1600, 900, { width: 1456, height: 819, tokens: 1560 }],
+      ['claude-sonnet-4-5-20250929', 1400, 1050, { width: 1269, height: 952, tokens: 1564 }],
+      ['claude-opus-5-6', 2688, 1512, { width: 2576, height: 1449, tokens: 4784 }],
       // 2,048 pixels, and 2,500 squares of 32 pixels that cost 1.2 tokens each.
-      ['gpt-5.6-sol', 4096, 2048, { width: 2048, height: 1024, tokens: 2458 }],
+      ['gpt-5.6-sol', 2200, 1100, { width: 2048, height: 1024, tokens: 2458 }],
     ] as const) {
       const view = await openView(await blank(width, height), { for: model })
       expect(view.overview).toMatchObject(expected)
@@ -129,16 +130,16 @@ describe('openView', () => {
   it('shows a photo upright and says where its pixels are stored', async () => {
     const dot = { x: 300, y: 50, color: red }
     for (const orientation of [2, 3, 5, 6, 8]) {
-      const data = await paper(600, 420, [dot]).withMetadata({ orientation }).jpeg().toBuffer()
+      const data = await paper(360, 252, [dot]).withMetadata({ orientation }).jpeg().toBuffer()
       const upright = await sharp(data).autoOrient().toBuffer({ resolveWithObject: true })
       const expected = await middleOf({ bytes: upright.data }, red)
-      const view = await openView(data, { maxEdge: 480 })
+      const view = await openView(data, { maxEdge: 300 })
       expect([view.width, view.height]).toEqual([upright.info.width, upright.info.height])
       const part = await view.zoom({
         x: expected.x - 45,
         y: expected.y - 45,
-        width: 300,
-        height: 250,
+        width: 200,
+        height: 150,
       })
       for (const picture of [view.overview, part]) {
         const pixel = await middleOf(picture, red)
@@ -152,14 +153,14 @@ describe('openView', () => {
   })
 
   it('keeps the range of the overview in every part, with its unit', async () => {
-    // A slope from 1,000 to 2,599 with one hot corner, in a type that goes to 65,535.
-    const size = { width: 1600, height: 300, channels: 1 }
-    const sample = (x: number, y: number) => (x < 10 && y < 10 ? 60_000 : 1000 + x)
+    // A slope from 1,000 to 2,598 with one hot corner, in a type that goes to 65,535.
+    const size = { width: 800, height: 150, channels: 1 }
+    const sample = (x: number, y: number) => (x < 5 && y < 5 ? 60_000 : 1000 + 2 * x)
     const view = await openView(tiff({ ...size, type: 'uint16', sample }))
     const { range } = view.overview
     expect(range?.black).toBeCloseTo(1015, -1)
     expect(range?.white).toBeCloseTo(2583, -1)
-    const part = await view.zoom({ x: 800, y: 100, width: 200, height: 100 })
+    const part = await view.zoom({ x: 400, y: 50, width: 100, height: 50 })
     expect(part.range).toEqual(range)
     const { data } = await sharp(part.bytes).raw().toBuffer({ resolveWithObject: true })
     expect(Math.abs((data[0] ?? 0) - (255 * (1800 - 1015)) / (2583 - 1015))).toBeLessThan(3)
@@ -174,22 +175,22 @@ describe('openView', () => {
 
   it('says what else the file holds, and that missing samples look black', async () => {
     const values = tiff({
-      width: 700,
-      height: 500,
+      width: 350,
+      height: 250,
       channels: 5,
       type: 'float32',
-      sample: (x, y, channel) => (channel ? 1000 + y : x < 100 && y < 100 ? Number.NaN : x),
+      sample: (x, y, channel) => (channel ? 1000 + y : x < 50 && y < 50 ? Number.NaN : x),
     })
     const view = await openView(values)
-    expect(view.overview.range?.white).toBeCloseTo(693, -1)
+    expect(view.overview.range?.white).toBeCloseTo(346, -1)
     expect(view.hidden).toMatch(
       /Samples that are missing in the file are black too. Each pixel has 5 values.*This is number 0/u,
     )
-    const whole = await view.zoom({ x: 100, y: 100, width: 300, height: 300 })
+    const whole = await view.zoom({ x: 50, y: 50, width: 150, height: 150 })
     expect(whole.hidden).not.toContain('missing')
     await view.close()
     const second = await openView(values, { component: 1 })
-    expect(second.overview.range?.black).toBeCloseTo(1005, -1)
+    expect(second.overview.range?.black).toBeCloseTo(1002, -1)
     expect(second.hidden).not.toMatch(/missing|none was chosen/u)
     await second.close()
 
@@ -215,15 +216,15 @@ describe('openView', () => {
 
   it('shows small numbers in bytes that would all look black', async () => {
     const classes = tiff({
-      width: 900,
-      height: 700,
+      width: 450,
+      height: 350,
       channels: 1,
       type: 'uint8',
-      sample: (x, y) => (x < 300 ? 0 : y < 350 ? 3 : 7),
+      sample: (x, y) => (x < 150 ? 0 : y < 175 ? 3 : 7),
     })
     const view = await openView(classes)
     expect(view.overview.range).toEqual({ black: 0, white: 7 })
-    const part = await view.zoom({ x: 0, y: 0, width: 300, height: 300 })
+    const part = await view.zoom({ x: 0, y: 0, width: 150, height: 150 })
     expect(part.range).toEqual({ black: 0, white: 7 })
     expect(part.hidden).toContain('All of it has one color.')
     await view.close()
@@ -385,15 +386,15 @@ describe('openView', () => {
     await once.close()
 
     const sample = (x: number, y: number) => (x + y) & 255
-    const size = { width: 4096, height: 1024, channels: 1 }
+    const size = { width: 2048, height: 1024, channels: 1 }
     const cog = tiff({ ...size, type: 'uint8', sample }, { tile: 256, half: true })
     const file = counted(cog)
-    const view = await openView(file)
+    const view = await openView(file, { maxEdge: 900 })
     // The stored level has a quarter of the pixels, and the larger one is not touched.
-    expect(file.bytes).toBeLessThan(2048 * 512 * 1.1)
+    expect(file.bytes).toBeLessThan(1024 * 512 * 1.1)
     const before = file.bytes
-    await view.zoom({ x: 1000, y: 300, width: 600, height: 400 })
-    expect(file.bytes - before).toBeLessThan(24 * 256 * 256 * 1.1)
+    await view.zoom({ x: 100, y: 120, width: 300, height: 300 })
+    expect(file.bytes - before).toBeLessThan(4 * 256 * 256 * 1.1)
     await view.close()
   })
 
@@ -501,9 +502,10 @@ describe('purejsimage view', () => {
   it('replaces another picture only when told', async () => {
     const output = at('kept.jpg')
     const file = at('site plan.jpg')
-    await view(file, '--output', output)
+    const first = [file, '--zoom', '0,0,300,300', '--output', output]
+    await view(...first)
     // The same picture again is no problem.
-    await view(file, '--output', output)
+    await view(...first)
     const other = [file, '--zoom', '0,0,200,200', '--output', output]
     await expect(view(...other)).rejects.toThrow(
       /exists already and holds something else.*--overwrite/u,
