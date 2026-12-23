@@ -73,11 +73,12 @@ const manifest = parseCapabilityManifest(manifestJson)
 const codecs = manifest.codecs.flatMap(({ id, name, experimental, packageFormat, write }) => {
   if (packageFormat === undefined) return []
   const uses = write.status === 'unsupported' ? 'read' : 'read write'
-  return experimental
-    ? [
-        `- experimental/heic: ${uses}. ${name}. Opt-in only. The MIT license grants no patent rights for HEVC.`,
-      ]
-    : [`- ${id}: ${uses}${name.toLowerCase() === id ? '' : `. ${name}`}`]
+  if (id === 'heif')
+    return [
+      `- experimental/heic: ${uses}. ${name}. Opt-in only. The MIT license grants no patent rights for HEVC.`,
+    ]
+  const separate = experimental ? '. Not in `allCodecs`' : ''
+  return [`- ${id}: ${uses}${name.toLowerCase() === id ? '' : `. ${name}`}${separate}`]
 })
 
 const codecIds = new Set(

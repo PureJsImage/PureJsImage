@@ -57,7 +57,7 @@ describe('generated package metrics contract', () => {
     expect(table).toContain(
       '| [Web images](#image-codecs) | 6 | JPEG, PNG, WebP, AVIF, JPEG XL, GIF |',
     )
-    expect(table).toContain('| [Experimental](#image-codecs) | 1 | HEIF / HEIC |')
+    expect(table).toContain('| [Experimental](#image-codecs) | 2 | HEIF / HEIC, PSD / PSB |')
     // COG is a profile of the GeoTIFF reader.
     const geoFormats = geoManifestJson.formats.filter(({ id }) => id !== 'cog')
     expect(counts).toContain(
@@ -79,7 +79,7 @@ describe('generated package metrics contract', () => {
       const page = codec.supportFile.replace('docs/', '')
       let availability = `${codec.read.label} | ${codec.write.label}`
       if (codec.id === 'avif' || codec.id === 'jpegxl') availability = 'Yes | Yes'
-      if (codec.id === 'heif') availability = 'Yes | No'
+      if (codec.experimental) availability = 'Yes | No'
       const support = `| ${availability} | ${codec.readmeAnimation ?? 'No'} |`
       expect(table).toContain(`| [${codec.name}](${page}) ${support}`)
       expect(readme).toContain(`| [${codec.name}](${repository}/${codec.supportFile}) ${support}`)

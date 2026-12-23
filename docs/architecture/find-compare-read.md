@@ -327,6 +327,8 @@ page needs at most 128 MiB. Straightening is within 0.2 degrees on pages turned 
   fills to 127 bytes, page programs split inside a list, one wrong place in the table, and a wrong stream
   length. All 14 open now, and the pages compared with Poppler are within the tolerance.
 - Colors of printing inks with complex tint functions are refused with a message: 4 of the 62 files.
+- JBIG2 scans are read since the same day: 242 of 242 pages are within the tolerance, and 115 of the 117 JBIG2 test
+  files of SerenityOS that can be compared give their known picture. The other two hold more than 65,536 symbols.
 - Points 3 and 4 are still to do.
 
 ### 6. PSD, HTJ2K, OpenEXR and DNG
@@ -357,6 +359,11 @@ Block decoding is 7.3 times as fast as our classic decoder on a 12 megapixel pic
 bit in eight compression modes and all three sample types, and so do 14 published sample files. Deep data, DWAA
 and DWAB are refused. A picture is clipped at white, and the report says so. Files with separate brightness
 and color channels give a gray picture so far. We still need files from several programs.
+
+**State of PSD and PSB on 22 December 2026:** merged as experimental, with both steps of the table. Of 150 random files
+from ImageMagick 149 give the right samples. The other is one half-transparent pixel, where the file does not
+say whether white was mixed in. 24 of the 29 real files give their merged picture, and the other 5 have none.
+Blending, layer effects and writing are left out. Spot colors have no real test file yet.
 
 DDS, KTX2, XCF, ORA, SVG and other camera raw formats wait for someone who needs them.
 

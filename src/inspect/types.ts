@@ -139,6 +139,48 @@ export interface InspectedDataset {
   readonly operations: readonly ('preview' | 'point' | 'extract')[]
 }
 
+/** One layer of a drawing. */
+export interface InspectedLayer {
+  /** 0 is the bottom of the stack. */
+  readonly index: number
+  /** Opens the pixels of this layer alone. Left out when the file holds none for it. */
+  readonly dataset?: number
+  readonly name: string
+  readonly kind: 'pixels' | 'group' | 'text' | 'shape' | 'fill' | 'adjustment' | 'smart-object'
+  /** Such as "curves", for an adjustment. */
+  readonly adjustment?: string
+  /** The words of a text layer, up to 500 characters. */
+  readonly text?: string
+  /** The groups around this layer, the outermost first. */
+  readonly groups?: readonly string[]
+  /** False when the layer or a group around it is switched off. */
+  readonly visible: boolean
+  /** The place of the pixels on the canvas. It can reach over the edge. */
+  readonly x?: number
+  readonly y?: number
+  readonly width?: number
+  readonly height?: number
+  /** 0 to 1. */
+  readonly opacity: number
+  /** The opacity of the pixels without the effects, when it is not 1. */
+  readonly fillOpacity?: number
+  /** Such as "normal" or "multiply". */
+  readonly blend: string
+  /** Shown only where the layer below has pixels. */
+  readonly clipped?: true
+  readonly mask?: 'on' | 'off'
+  /** Such as "drop-shadow". */
+  readonly effects?: readonly string[]
+}
+
+/** A page of the layers, from the bottom of the stack up. */
+export interface InspectedLayers {
+  readonly count: number
+  readonly items: readonly InspectedLayer[]
+  /** Inspect again with this "dataset" for the layers that follow. */
+  readonly nextDataset?: number
+}
+
 export interface Inspection {
   readonly pdf?: import('../readers/pdf.ts').PdfReport
   readonly schemaVersion: 1
@@ -169,6 +211,8 @@ export interface Inspection {
   readonly datasetCount: number
   readonly datasets: readonly InspectedDataset[]
   readonly nextDataset?: number
+  /** The layers of a drawing, such as a PSD. */
+  readonly layers?: InspectedLayers
   readonly message?: string
   readonly required?: readonly string[]
   /** Arguments for the installed CLI. Replace INPUT with the selected path. */

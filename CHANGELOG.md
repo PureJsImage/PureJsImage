@@ -12,6 +12,11 @@ All notable changes to PureJsImage are documented in this file.
   This decoder is experimental.
 - [OpenEXR](docs/openexr.md) reads named channels, parts and levels by region. PNG previews report clipping above white.
 - [Locate](docs/locate.md) finds copies, variants and shared regions. Compare can line up different versions, skip regions, allow small differences and report CIEDE2000 for RGB.
+- Read PSD and PSB files with `inspect`, `convert`, `preview` and `openImage`. Without a `dataset` they
+  use the finished picture that Photoshop stores. `inspect` lists the layers with name, kind, place,
+  opacity and blend mode, and `dataset` opens one layer with its transparency and mask. A file saved
+  without "Maximize Compatibility" holds a blank picture. The library says so and names the small
+  preview and the layers instead. Experimental and read only. See the [PSD guide](docs/psd.md).
 
 ### Changed
 

@@ -3,6 +3,7 @@ import { invalidInput } from '../errors.ts'
 import { halfFloat } from '../float16.ts'
 import { fixedPhotoAxes } from '../inspect/geometry.ts'
 import type { Session } from '../inspect/inspect.ts'
+import { pictureAt } from '../inspect/pictures.ts'
 import type { PreviewPlatform } from '../inspect/preview.ts'
 import type { SelectionOptions } from '../inspect/selection.ts'
 import type { RasterSampleType } from '../raster.ts'
@@ -198,10 +199,13 @@ function missingNumbers(components: readonly Component[]) {
 }
 
 /** Ordinary pictures of a TIFF or JP2 also open as stored samples when a plane is requested. */
-export function usesCodec({ opened }: Session, { at, axes, channel, level }: SelectionOptions) {
+export function usesCodec(
+  { opened }: Session,
+  { dataset, at, axes, channel, level }: SelectionOptions,
+) {
   if (opened.kind !== 'image') return
   const plane = at || axes || channel !== undefined || level !== undefined
-  if (!plane) return opened
+  if (!plane) return pictureAt(opened, dataset)
   if (opened.native) return
   if (axes) throw fixedPhotoAxes()
   throw invalidInput('Use a frame and an optional crop for an ordinary image')

@@ -16,6 +16,7 @@ import { jpeg2000Codec } from '../src/codecs/jpeg2000.ts'
 import { jpegxlCodec } from '../src/codecs/jpegxl.ts'
 import { netpbmCodec } from '../src/codecs/netpbm.ts'
 import { pngCodec } from '../src/codecs/png.ts'
+import { psdCodec } from '../src/codecs/psd.ts'
 import { qoiCodec } from '../src/codecs/qoi.ts'
 import { tgaCodec } from '../src/codecs/tga.ts'
 import { tiffCodec } from '../src/codecs/tiff.ts'
@@ -180,6 +181,7 @@ const runtimeCodecs: readonly ImageCodec[] = [
   qoiCodec,
   tgaCodec,
   heifCodec,
+  psdCodec,
 ]
 
 const runtimeScientificReaders: readonly ScientificReaderDescriptor[] = [

@@ -426,6 +426,23 @@
       }
     },
     {
+      "id": "psd",
+      "format": "psd",
+      "experimental": true,
+      "decoder": true,
+      "encoder": false,
+      "evidence": [
+        "tests/psd.test.ts",
+        "tests/psd-layers.test.ts",
+        "tests/psd-damaged.test.ts",
+        "browser-tests/psd.pw.ts"
+      ],
+      "lossyPixelValidation": {
+        "status": "not-applicable",
+        "rationale": "Every compression of PSD is lossless"
+      }
+    },
+    {
       "id": "jpegxl",
       "format": "jpegxl",
       "experimental": false,

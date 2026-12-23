@@ -8,13 +8,14 @@ import {
   type ImageSource,
   withSourceSession,
 } from '../source.ts'
-import { describeImage, nextStep } from './describe.ts'
+import { nextStep } from './describe.ts'
 import type { Discovery, Opened } from './discover.ts'
 import { InspectionError } from './error.ts'
 import { exrChannels } from './exr-channels.ts'
 import { failure } from './failure.ts'
 import type { Discover } from './formats.ts'
-import { imageConstraint, inspectionLimits } from './limits.ts'
+import { inspectionLimits } from './limits.ts'
+import { describePictures, pictureAt, pictureIssue } from './pictures.ts'
 import {
   companionSet,
   discoverySource,
@@ -31,7 +32,7 @@ export { InspectionError }
 
 const pageSize = 8
 
-async function describe(opened: Opened, options: InspectionOptions, available: boolean) {
+async function describe(opened: Opened, options: InspectionOptions, limits: Inspection['limits']) {
   const pdf = opened.kind === 'native' ? opened.pdf : undefined
   const selected = options.page !== undefined ? pdf?.report.pages[options.page - 1] : undefined
   if (options.page !== undefined) {
@@ -41,15 +42,11 @@ async function describe(opened: Opened, options: InspectionOptions, available: b
       throw invalidInput(`Set "page" to a number from 1 through ${pdf.report.pageCount}.`)
   }
   const start = selected?.firstDataset ?? options.dataset ?? 0
-  const count = opened.kind === 'native' ? opened.document.datasets.length : 1
+  if (opened.kind === 'image') return describePictures(opened, start, pageSize, limits)
+  const count = opened.document.datasets.length
   const end = selected ? start + selected.count : count
   if (!selected && start >= count && count > 0)
     throw invalidInput('Dataset index is outside the document')
-  if (opened.kind === 'image')
-    return {
-      datasetCount: 1,
-      ...describeImage(opened.metadata, available, opened.native?.components),
-    }
   const { document } = opened
   const { describeDataset, orientedDescriptor } = await import('./describe-dataset.ts')
   const datasets: InspectedDataset[] = []
@@ -175,7 +172,10 @@ async function prepare(
         },
       }
       opened = await discover(context, header, names, state)
-      const count = opened.kind === 'image' ? 1 : opened.document.datasets.length
+      const count =
+        opened.kind === 'image'
+          ? (opened.metadata.pictures?.count ?? 1)
+          : opened.document.datasets.length
       if (
         (dataset ?? 0) >= count &&
         !(count === 0 && dataset === undefined && opened.kind === 'native' && opened.pdf)
@@ -194,19 +194,21 @@ async function prepare(
         })
       }
       const issue =
-        opened.kind === 'image'
-          ? (opened.metadata.unsupportedPreview ?? imageConstraint(opened.metadata, limits))
-          : undefined
-      const reports = await describe(opened, options, !issue)
+        opened.kind === 'image' ? pictureIssue(pictureAt(opened, dataset), limits) : undefined
+      const reports = await describe(opened, options, limits)
       const skipped = opened.kind === 'native' && opened.document.metadata.skippedSpectrumStreams
       const main =
-        opened.kind === 'native' && dataset === undefined
-          ? mainDatasetIndex(opened.document.datasets)
-          : undefined
+        dataset !== undefined
+          ? undefined
+          : opened.kind === 'native'
+            ? mainDatasetIndex(opened.document.datasets)
+            : opened.metadata.pictures && !issue
+              ? 0
+              : undefined
       // Several main pictures leave the choice open. The example still skips a thumbnail.
       const first =
         reports.datasets.find(({ index, role }) =>
-          main === undefined ? dataset === undefined && role === 'main' : index === main,
+          main === undefined ? dataset === undefined && role === 'main' && !issue : index === main,
         ) ??
         reports.datasets.find(({ operations }) => operations.includes('preview')) ??
         reports.datasets[0]
@@ -251,6 +253,9 @@ async function prepare(
         ...(opened.kind === 'native' && opened.document.reader.id === 'purejsimage/exr'
           ? [exrChannels(opened.document.datasets)]
           : []),
+        ...(opened.kind === 'image' && opened.metadata.note && dataset === undefined
+          ? [opened.metadata.note]
+          : []),
       ]
       inspection = {
         ...common(),
@@ -260,7 +265,7 @@ async function prepare(
         verified: 'metadata',
         reads: meter.snapshot(),
         ...(issue
-          ? { message: issue }
+          ? { message: issue, ...(step.next ? { next: step.next } : {}) }
           : { ...step, ...(notes.length ? { message: notes.join(' ') } : {}) }),
         ...(Array.isArray(skipped) && skipped.length
           ? {
