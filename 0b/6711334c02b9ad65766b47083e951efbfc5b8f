@@ -1,0 +1,32 @@
+src/readers/pdf/reduced.ts
+  s_af5bb89927157f::t_a5e9196768e67d 7,174-175,179-182,184-191,193-196,198-214,217-218,221,223-241,243-245,247-252,258-259,285,288-289,300-301,303-307
+  s_af5bb89927157f::t_b837eac9079106 192,276,284,287,299,302
+src/readers/pdf/place.ts
+  s_af5bb89927157f::t_a5e9196768e67d 17-27,61
+  s_af5bb89927157f::t_a327ea162055cb 16
+tests/pdf-levels.test.ts
+  s_af5bb89927157f::t_c753b62e4225ec 343-344,347-351,359
+  s_af5bb89927157f::t_a5e9196768e67d 345-346
+  s_af5bb89927157f::t_684134aff7e9aa 352-358
+tests/helpers/pdf-ink.ts
+  s_af5bb89927157f::t_c753b62e4225ec 6,32
+  s_af5bb89927157f::t_a5e9196768e67d 27-31,33-38
+docs/pdf.md
+  s_af5bb89927157f::t_f6c186432400de 145-152
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0b6711334c02b9ad65766b47083e951efbfc5b8f",
+  "prompts": {},
+  "sessions": {
+    "s_af5bb89927157f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a237-a141-7ea1-9274-7e7b4b34ddb2",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
