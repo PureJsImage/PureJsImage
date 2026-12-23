@@ -1,0 +1,21 @@
+src/pdf-pages/fonts/index.ts
+  s_2e5ebeda0985de::t_7339e1928038d0 327-329
+tests/pdf-cjk.test.ts
+  s_2e5ebeda0985de::t_01dc49efe304d0 280,282,313-315
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4f866b34a3e29a39bad6b8c6bc2170766d757e65",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
