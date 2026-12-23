@@ -1,0 +1,59 @@
+CHANGELOG.md
+  s_2e5ebeda0985de::t_683cf6c795a6ab 42
+browser-tests/pdf-fonts.pw.ts
+  s_2e5ebeda0985de::t_0b50ca5e09ee14 1-54
+docs/architecture/pdf-pages.md
+  s_2e5ebeda0985de::t_68805eb910e3bb 162-163
+docs/pdf-page-fonts.md
+  s_2e5ebeda0985de::t_80a1dc5b90f41b 1-56
+src/pdf-pages/fonts/alphabet.ts
+  s_2e5ebeda0985de::t_e9187168162a7a 1-244
+src/pdf-pages/fonts/cff.ts
+  s_2e5ebeda0985de::t_dd680a9187c34f 1-7,9-61,63-78
+src/pdf-pages/fonts/cmap.ts
+  s_2e5ebeda0985de::t_23672350865863 1-124
+src/pdf-pages/fonts/index.ts
+  s_2e5ebeda0985de::t_31254582d2dbc6 1-288
+src/pdf-pages/fonts/metrics.ts
+  s_2e5ebeda0985de::t_34f083157c49c1 1-69
+src/pdf-pages/fonts/names.ts
+  s_2e5ebeda0985de::t_cacad0d591994d 1-257
+src/pdf-pages/fonts/program.ts
+  s_2e5ebeda0985de::t_7ae3ae381d66de 1-10
+src/pdf-pages/fonts/sfnt.ts
+  s_2e5ebeda0985de::t_e789b32e6bfd13 1-186
+src/pdf-pages/fonts/type1.ts
+  s_2e5ebeda0985de::t_04041c14ab464d 1-287
+src/pdf-pages/fonts/widths.ts
+  s_2e5ebeda0985de::t_f20b7ce5fb8edb 1-34
+src/pdf-pages/glyph.ts
+  s_2e5ebeda0985de::t_4b30703bda6349 1-58
+src/pdf-pages/program.ts
+  s_2e5ebeda0985de::t_5e01e8da8d9dff 18-19,52-53,202,224-240,245-246,258-263,438,442,448,453,472,474
+src/text/cff-data.ts
+  s_2e5ebeda0985de::t_66a12e95032acc 3,136-140,142,147-153,200,213,230-236,249,253,262,280-282
+src/text/outlines.ts
+  s_2e5ebeda0985de::t_460887e93c8fea 3,25-33,101,111,228,252-266,291,330,343-347,381
+src/text/tables.ts
+  s_2e5ebeda0985de::t_f9339ec4ceef5d 118-123,157
+src/text/type2.ts
+  s_2e5ebeda0985de::t_5ac26ac03ec4a8 4,135,318-319,357
+tests/pdf-fonts.test.ts
+  s_2e5ebeda0985de::t_113d5b5676cbfd 1-367
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2cbca466c7841764918081643d1582e25c9f7a91",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
