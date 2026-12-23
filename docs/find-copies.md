@@ -6,11 +6,10 @@
 a small part of another one. It reads photos, PDF scans and figures, PSD layers and TIFF pages.
 [Try it in your browser](https://purejsimage.com/copies/), or run
 `purejsimage copies photos --index photos.index --sheet groups.png`.
-The command prints JSON. Each group starts on a new row of the gray contact sheet.
-Files appear in name order. The report does not pick one to keep.
+The command prints JSON. Each group starts a new row.
 
-This needs a version after 0.29.0. In Node.js, put two copies of one image in a
-folder called `photos`. Save this as `copies.mjs` and run `node copies.mjs`.
+This needs a version after 0.29.0. In Node.js, put two copies of a photo in
+`photos`. Save this as `copies.mjs` and run `node copies.mjs`.
 
 ```js
 import { findCopies } from 'purejsimage'
@@ -32,8 +31,8 @@ Pass an `AbortSignal` as `signal` to cancel.
 
 ## Find one picture
 
-For example, look for a crop called `detail.jpg` among photos and PDFs in
-`photos`. Keep the crop outside the folder if you want to skip its own file.
+Groups can miss small pictures on a page. Save a crop as `detail.jpg`
+outside `photos` and search the originals in that folder.
 
 ```js
 import { findCopies } from 'purejsimage'
@@ -54,20 +53,29 @@ Add `--max-checks 200` when a note says that candidates were not checked.
 
 `places` starts with the closest agreement. Each `picture` is a [picture address](https://github.com/PureJsImage/PureJsImage/blob/main/docs/picture-addresses.md).
 A folder gives absolute paths. A list gives back the paths, bytes or files you passed.
-Use absolute paths if you will change the working directory. In a PDF, `page` says which page shows the picture.
-The four `corners` trace the query in that picture's pixels. The integer
-`box` bounds them and stops at the picture edges. The origin is the top left.
+For PDFs, `page` gives the page number.
+The `corners` trace the query in pixels from the top left. The integer `box`
+stops at the picture edges.
 Check [`kind`](#read-the-links) before acting.
 
-A question returns matches in `files` and leaves `groups` and `links` empty.
-It follows links to other versions. If a page shows several objects, cut out
-each one and ask for each.
+With `of`, the search follows links and lists matches in `files`.
+`groups` and `links` stay empty.
 
 **An empty list can mean the search stopped early.** Check `unchecked` and
 `notes`. The search can stop after several different pictures fail to match
 or at 128 candidates. Set `maxChecks` to 1 through 1024 to keep checking up
 to that limit. A tiny crop or a repeated pattern can still escape the search.
 Try a larger crop with distinctive details.
+
+For a cutout on a page, try `locate` in Node.js. Use a transparent PNG and
+a white or black page. On `unclear`, crop the page and retry.
+
+```js
+import { locate } from 'purejsimage'
+
+const found = await locate('cutout.png', { in: 'page.jpg' })
+console.log(found.answer === 'yes' ? found.corners : found.reason)
+```
 
 ## Zoom into a figure in a PDF
 
