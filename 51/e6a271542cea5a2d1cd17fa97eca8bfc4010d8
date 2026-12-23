@@ -1,0 +1,26 @@
+CHANGELOG.md
+  s_50a79e91bc931c::t_c679a7205a6d12 15-16
+docs/pdf-page-fonts.md
+  s_50a79e91bc931c::t_c679a7205a6d12 55-58
+docs/architecture/pdf-pages.md
+  s_50a79e91bc931c::t_f25a27e15d2bc0 198,201,209-210,212,215-225
+  s_50a79e91bc931c::t_9679c3f3773d35 226-229
+docs/draw-pdf-pages.md
+  s_50a79e91bc931c::t_c679a7205a6d12 70-74,99-110,112-113
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "51e6a271542cea5a2d1cd17fa97eca8bfc4010d8",
+  "prompts": {},
+  "sessions": {
+    "s_50a79e91bc931c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a3a3-fc1c-7360-8ae1-b613ddaa83a5",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
