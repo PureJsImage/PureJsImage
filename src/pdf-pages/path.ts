@@ -160,6 +160,41 @@ export class Path {
         width = Math.max(1, Math.round(center + width / 2) - Math.round(center - width / 2))
       }
     } else if (adjust) width = Math.max(1, Math.round(width))
+    // Opposite sides of a thin frame can cover different numbers of pixels.
+    if (
+      !text &&
+      device &&
+      width < 2 &&
+      !pen.dash.length &&
+      pen.join === 'miter' &&
+      pen.miterLimit >= Math.SQRT2 &&
+      segment &&
+      this.closed.has(0) &&
+      isRectangle(segment)
+    ) {
+      const p = segment[0] ?? bad(),
+        q = segment[2] ?? bad()
+      const x = Math.min(p.x, q.x),
+        y = Math.min(p.y, q.y)
+      const r = Math.max(p.x, q.x),
+        t = Math.max(p.y, q.y)
+      if (r - x > 2 && t - y > 2) {
+        const side = (inset: number) => {
+          const left = Math.round(x + inset)
+          const top = Math.round(y + inset)
+          return rectangle(
+            identity,
+            left,
+            top,
+            Math.round(r - inset) - left,
+            Math.round(t - inset) - top,
+          )
+        }
+        const frame = side(-width / 2)
+        frame.parts.push(...side(width / 2).parts)
+        return frame.fill(room, true)
+      }
+    }
     const paths = device
       ? this.parts
       : this.parts.map((part) => part.map((p) => point(back, p.x, p.y)))
@@ -201,4 +236,14 @@ export function rectangle(matrix: Matrix, x: number, y: number, w: number, h: nu
   path.line(point(matrix, x, y + h))
   path.close()
   return path
+}
+
+function isRectangle(points: PathPoint[]) {
+  if (points.length < 5 || points.length > 6) return false
+  const [a, b, c, d, e] = points
+  if (!a || !b || !c || !d || !e || e.x !== a.x || e.y !== a.y) return false
+  return (
+    (a.x === b.x && b.y === c.y && c.x === d.x && d.y === a.y) ||
+    (a.y === b.y && b.x === c.x && c.y === d.y && d.x === a.x)
+  )
 }

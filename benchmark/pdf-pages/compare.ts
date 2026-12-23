@@ -68,7 +68,8 @@ for (const path of files) {
       const id = `${label}#${page.page}`
       tested++
       try {
-        const dpi = (72 * width) / page.width
+        // Keep a boundary at an integer on that pixel even when PDF decimal parsing rounds down.
+        const dpi = ((72 * width) / page.width) * (1 + 1e-10)
         const range = ['-f', String(page.page), '-l', String(page.page)]
         if ((page.height * width) / page.width > 6000) throw Error('Too tall for comparison')
         const ppm = gs

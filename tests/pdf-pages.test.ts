@@ -529,3 +529,23 @@ it('finishes 500 seeded changes to a cached Type 3 program', async () => {
     }
   }
 }, 1500)
+it('rounds each side of a thin frame independently', async () => {
+  const p = await read(pageFile('1.1 w 10.5 10 40 50 re S'))
+  expect([p.at(10, 60), p.at(11, 60), p.at(30, 39), p.at(30, 40), p.at(30, 41)]).toEqual([
+    0,
+    white,
+    0,
+    0,
+    white,
+  ])
+})
+it('keeps a baseline on its pixel through a decimal transform', async () => {
+  const p = await read(pageFile('BT /A 16 Tf 10 40.0000000000001 Td (A) Tj ET', fonts, boxes))
+  expect(p.at(11, 59)).toBe(0)
+})
+it('includes the right edge in a scan reduction and retains the last source cell', async () => {
+  const p = await read(
+    pageFile('3 0 0 1 0 0 cm BI /W 5 /H 1 /CS /G /BPC 8 ID \0\x0a\x14\x1e\x28 EI'),
+  )
+  expect([p.at(0, 99), p.at(1, 99), p.at(2, 99)]).toEqual([0, 0x0a0a0a, 0x1e1e1e])
+})

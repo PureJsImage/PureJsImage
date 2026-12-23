@@ -162,11 +162,13 @@ export async function program(
       return
     const entries = images.get(obj) ?? new Map<Dict, Map<string, Picture>>()
     const cache = entries.get(resources) ?? new Map<string, Picture>()
-    const key = [Math.hypot(m[0], m[1]), Math.hypot(m[2], m[3])].join(',')
+    // A reduction that ends on a pixel boundary includes that endpoint.
+    const right = !b && !c && a > 0 && Math.abs(e + a - Math.round(e + a)) < 1e-8
+    const key = [Math.hypot(m[0], m[1]), Math.hypot(m[2], m[3]), right].join(',')
     let pic = cache.get(key)
     if (!pic) {
       try {
-        pic = await loadPicture(file, obj, resources, m, room)
+        pic = await loadPicture(file, obj, resources, m, room, right)
       } catch (e) {
         if (!(e instanceof ImageError) || e.code !== 'UNSUPPORTED_OPERATION') throw e
         note(`Picture skipped. ${e.message}`, shape)

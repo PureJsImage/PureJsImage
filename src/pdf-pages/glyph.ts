@@ -66,9 +66,10 @@ export class Glyphs {
   private left = 4 << 20
 
   fill(outline: Outline, [a, b, c, d, x, y]: Matrix, error: number, room: Room) {
-    const px = Math.floor(x),
-      py = Math.floor(y)
-    const fraction = Math.hypot(c, d) > 32 ? 0 : Math.floor((x - px) * 4) / 4
+    // Matrix products can put an integral baseline just below the pixel.
+    const px = Math.floor(x + 1e-8),
+      py = Math.floor(y + 1e-8)
+    const fraction = Math.hypot(c, d) > 32 ? 0 : Math.floor((x - px + 1e-8) * 4) / 4
     const key = [a, b, c, d, fraction, error].join(',')
     let sizes = this.masks.get(outline)
     let shape = sizes?.get(key)
