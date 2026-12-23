@@ -243,7 +243,21 @@ const named: Readonly<Record<string, string>> = {
 /** The first row of a table that describes the whole image, such as the one of statistics. */
 export const rowNumbers = (context: Context, table: EngineValue<Table>): EngineValue<Finding> =>
   derived(context, `${table.key}:numbers`, [table], ([made]) => {
-    const text = given(made, Table).columns.flatMap(({ name, values, unit }) => {
+    const result = given(made, Table)
+    if (context.block === 'compare' && result.columns.some(({ name }) => name === 'noise')) {
+      const boxes = result
+        .rows()
+        .slice(1)
+        .map(({ x, y, width, height }) => `${width} x ${height} at (${x}, ${y})`)
+      const places = boxes.length
+      const summary = places
+        ? `Likely changes in ${places === 5 ? 'at least ' : ''}${places} ${places === 1 ? 'place' : 'places'}. Check ${boxes.join(', ')}`
+        : 'No local change stands out from compression, resizing or a small brightness shift'
+      return new Finding(
+        `${summary}. Estimated noise level ${result.row(0).noise} out of 255. Small edits can be lost. Set tolerance to 0 to see weaker differences`,
+      )
+    }
+    const text = result.columns.flatMap(({ name, values, unit }) => {
       const value = values[0] ?? Number.NaN
       if (name === 'different') return [`${percent(value)} of the pixels differ`]
       return named[name] ? [`${named[name]} ${short(value)}${unit ? ` ${unit}` : ''}`] : []

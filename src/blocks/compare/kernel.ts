@@ -120,6 +120,14 @@ export function connect(whole: Step, values: OperationJsonObject, context: Conte
     colors(a).length === 3 &&
     colors(b).length === 3
 
+  const automatic =
+    values.tolerance === undefined &&
+    [whole, other].every(
+      ({ image, components }) =>
+        image.type === 'uint8' &&
+        (image.kind === 'color' ||
+          (image.kind === 'values' && image.channels === 1 && components[0]?.kind === 'intensity')),
+    )
   const kinds = [a.image.kind, b.image.kind]
   const numbered = kinds.filter((kind) => kind === 'labels').length
   if (numbered && (fit || values.ignore || values.tolerance !== undefined))
@@ -153,14 +161,16 @@ export function connect(whole: Step, values: OperationJsonObject, context: Conte
     color,
     fit,
     other.image,
+    automatic,
   )
   const changes = ownValue(context, {
     key: `${key}:changes`,
-    needs: [],
+    needs: fit ? [fit] : [],
     image: apart,
     block: 256,
     bytes: changeBytes(apart),
-    begin: (_needs, grow) => countChanges(apart, grow),
+    begin: ([aligned], grow) =>
+      countChanges(apart, grow, fit ? given(aligned, Alignment).found.scale : undefined),
   })
   const table = numbered
     ? matched(context, key, a, b)
@@ -178,10 +188,11 @@ export function connect(whole: Step, values: OperationJsonObject, context: Conte
     ? derived(context, `${key}:scale`, [], () => new Scale(range, 1))
     : derived(context, `${key}:scale`, [rangeOf(context, a), changes], ([shown, made]) => {
         const [low = 0, high = 1] = given(shown, Float64Array)
-        const { largest, sum, different } = given(made, Changes).whole
+        const { whole, noise } = given(made, Changes)
+        const { largest, sum, different } = whole
         // One extreme pixel must not hide all others.
         const usual = (3 * sum) / Math.max(1, different)
-        return new Scale([low, high], Math.min(largest, usual) || 1)
+        return new Scale([low, high], Math.min(largest, usual) || 1, noise)
       })
   const drawn = ({ image, ...step }: Step) => ({
     image,

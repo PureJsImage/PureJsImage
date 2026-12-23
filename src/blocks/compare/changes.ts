@@ -4,6 +4,7 @@ import type { Layout, Step } from '../step.ts'
 import { sourceArea } from '../step.ts'
 import { Table, type TableColumn } from '../table.ts'
 import { mapped } from './align.ts'
+import { Evidence, type Noise } from './noise.ts'
 
 /** Changed pixels that lie close together, and the smallest rectangle around them. */
 interface Change {
@@ -27,9 +28,11 @@ interface Present {
 export class Changes {
   readonly whole: Readonly<Change & Present>
   readonly similarity: number
+  readonly noise: Noise | undefined
   /** The five largest changed rectangles. They do not overlap. */
   readonly rectangles: readonly Readonly<Change & Present>[]
   constructor(values: Changes) {
+    this.noise = values.noise
     this.whole = values.whole
     this.similarity = values.similarity
     this.rectangles = values.rectangles
@@ -53,13 +56,18 @@ const bitsOf = ({ width, height }: Pick<Area, 'width' | 'height'>) =>
 /** Memory for the cells of an image. */
 export function changeBytes(image: EngineImage) {
   const { across, down } = cellsOf(image)
-  return across * down * (5 * 4 + 3 * 8)
+  return across * down * (5 * 4 + 3 * 8) + (image.channels > 4 ? Evidence.bytes(across * down) : 0)
 }
 
 /** Count the differences of all pixels in one pass. */
-export function countChanges(image: EngineImage, grow: (bytes: number) => void): Scan<Changes> {
+export function countChanges(
+  image: EngineImage,
+  grow: (bytes: number) => void,
+  scale: number | undefined,
+): Scan<Changes> {
   const { size, across, down } = cellsOf(image)
   const cells = across * down
+  const evidence = image.channels > 4 ? new Evidence(size, across, cells) : undefined
   const count = new Uint32Array(cells)
   const left = new Uint32Array(cells).fill(0xffffffff)
   const top = new Uint32Array(cells).fill(0xffffffff)
@@ -111,9 +119,22 @@ export function countChanges(image: EngineImage, grow: (bytes: number) => void):
             }
           } else measured++
           pixels++
+          const cell = line + Math.floor(x / size)
+          if (evidence) {
+            const r = Number(data[i + 5])
+            evidence.add(
+              cell,
+              x,
+              y,
+              Number(data[i + 4]),
+              apart,
+              r,
+              channels === 6 ? r : Number(data[i + 6]),
+              channels === 6 ? r : Number(data[i + 7]),
+            )
+          }
           if (apart === 0) continue
           different++
-          const cell = line + Math.floor(x / size)
           count[cell] = (count[cell] ?? 0) + 1
           left[cell] = Math.min(left[cell] ?? 0, x)
           top[cell] = Math.min(top[cell] ?? 0, y)
@@ -140,7 +161,9 @@ export function countChanges(image: EngineImage, grow: (bytes: number) => void):
     finish: () => {
       const without = (bits: Uint8Array | undefined, change: Change) =>
         areaOf(change) - (bits ? marked(bits, image.width, change) : 0)
+      const noise = evidence?.select(count, scale)
       return new Changes({
+        noise,
         whole: {
           ...{ left: 0, top: 0, right: image.width, bottom: image.height },
           ...{ pixels, measured, different, sum, largest, delta },
@@ -273,6 +296,7 @@ export function changeTable(
       inside: fit?.inside ?? 0,
       shiftX: fit?.matrix.tx ?? 0,
       shiftY: fit?.matrix.ty ?? 0,
+      noise: changes.noise?.level ?? 0,
       ciede2000: share(change.delta, measured),
       ...sourceArea(layout, { x, y, width: right - x, height: bottom - y }),
       different: share(different, pixels),
@@ -310,6 +334,7 @@ export function changeTable(
             column('inside'),
           ]
         : []),
+      ...(changes.noise ? [column('noise')] : []),
     ],
     [layout.axes[0].id, layout.axes[1].id],
   )

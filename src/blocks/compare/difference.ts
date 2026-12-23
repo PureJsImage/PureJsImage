@@ -134,10 +134,8 @@ function similarity(
  * similarity of its colors. The first is infinite when only one image has a sample, and NaN when
  * both miss the whole pixel. The mean is over the components that both images have, and NaN when
  * there is none. The similarity is NaN at the edge and near missing samples.
+ * The automatic filter also reads mean brightness and signed differences.
  */
-const channels = 4
-
-/** How each pixel differs, before anything is counted. */
 export function differenceImage(
   context: Context,
   key: string,
@@ -149,8 +147,11 @@ export function differenceImage(
   color: boolean,
   fit: EngineValue<Alignment> | undefined,
   source: EngineImage,
+  automatic: boolean,
 ): EngineImage {
   const { width, height, place } = a
+  // Keep signed color differences only for the current tile.
+  const channels = automatic ? 5 + pair.colors : 4
   const [first, second, sums, likeness] = [scratch(), scratch(), scratch(), scratch()]
   const both = scratch()
   const wide = isWide(a.type) || isWide(b.type)
@@ -227,7 +228,7 @@ export function differenceImage(
             p.start,
             p.stride,
           )
-        subtract(p, q, data, counts, c === 0)
+        subtract(p, q, data, counts, channels, c)
       }
       for (let y = 0, i = 0; y < rows; y++) {
         const inside = top + y >= reach && top + y < height - reach
@@ -305,15 +306,21 @@ function subtract(
   b: Window,
   output: Float64Array,
   counts: Float64Array,
-  first: boolean,
+  channels: number,
+  component: number,
 ) {
   const { width, height, stride, start } = a
+  const weight = channels === 6 ? 1 : component === 0 ? 0.299 : component === 1 ? 0.587 : 0.114
   for (let y = 0, pixel = 0, to = 0; y < height; y++)
     for (let x = 0, i = start + y * stride; x < width; x++, i++, pixel++, to += channels) {
       const p = a.samples[i] ?? 0
       const q = b.samples[i] ?? 0
+      if (component + 5 < channels) {
+        output[to + 5 + component] = p - q
+        output[to + 4] = Number(output[to + 4]) + weight * (p + q) * 0.5
+      }
       const apart = Math.abs(p - q)
-      if (first) output[to] = Number.NaN
+      if (component === 0) output[to] = Number.NaN
       if (Number.isNaN(apart)) {
         if (!(Number.isNaN(p) && Number.isNaN(q))) output[to] = Number.POSITIVE_INFINITY
         continue
