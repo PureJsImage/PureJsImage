@@ -5,7 +5,7 @@ import { expect, it } from 'vitest'
 import { convertCommand } from '../src/convert/cli.ts'
 import { inspect, openView } from '../src/index.ts'
 import { selectionCommand } from '../src/inspect/action-cli.ts'
-import { openInspection } from '../src/inspect/node.ts'
+import { openInspection, preview } from '../src/inspect/node.ts'
 import { viewCommand } from '../src/view/cli.ts'
 import { twoPages } from './helpers/pdf.ts'
 
@@ -116,4 +116,9 @@ it('keeps a page or dataset for later reads unless the call picks another', asyn
   } finally {
     await sensor.close()
   }
+})
+
+it('reports the first figure on the selected page in the file numbering', async () => {
+  const address = { file: twoPages(), page: 2 }
+  expect((await preview(address)).selection).toMatchObject({ page: 2, dataset: 1 })
 })

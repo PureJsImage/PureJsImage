@@ -44,6 +44,7 @@ export interface SelectedIndex {
 export interface Selection {
   readonly component?: number
   readonly page?: number
+  /** For a PDF scan, the first figure on the page. Use "page" to reopen the whole scan. */
   readonly dataset: number
   readonly level: number
   readonly axes: readonly [string, string]
@@ -412,16 +413,22 @@ export function selectPlane(
       : undefined
   const request = reduced?.request ?? source
   const { x, y, width, height, resolutionLevel: level } = request
+  const page =
+    session.opened.kind === 'native' && options.dataset === undefined
+      ? session.opened.pdf?.report.pages[(options.page ?? 1) - 1]
+      : undefined
   return {
     dataset,
     request,
     ...(reduced && region ? { previewSize: reduced.target } : {}),
     selection: {
       ...(options.component === undefined ? {} : { component: options.component }),
-      ...(session.inspection.pdf && options.dataset === undefined
-        ? { page: options.page ?? 1 }
-        : {}),
-      dataset: options.dataset ?? namedDataset(session, options) ?? defaultDataset(session),
+      ...(page ? { page: page.page } : {}),
+      dataset:
+        page?.firstDataset ??
+        options.dataset ??
+        namedDataset(session, options) ??
+        defaultDataset(session),
       level,
       axes: [publicKey(descriptor, displayAxes[0]), publicKey(descriptor, displayAxes[1])],
       fixed: request.fixedIndices.map(({ axisId, index }) =>
