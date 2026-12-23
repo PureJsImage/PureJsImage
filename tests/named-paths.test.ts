@@ -56,15 +56,15 @@ it('scans a linked folder and writes to one', async () => {
   )
 })
 
-it('gives a new file the usual access rights and keeps those of a file it replaces', async () => {
+it.each([0o600, 0o666])('keeps permissions %i when replacing a file', async (mode) => {
   const rights = async (name: string) => (await stat(join(folder, 'real', name))).mode & 0o777
-  const path = join(folder, 'real', 'made.png')
+  const path = join(folder, 'real', `made-${mode}.png`)
   await writeNewFiles([{ path, data: pixel }])
-  expect(await rights('made.png')).toBe(await rights('a.png'))
-  await chmod(path, 0o600)
-  const before = await rights('made.png')
+  expect(await rights(`made-${mode}.png`)).toBe(await rights('a.png'))
+  await chmod(path, mode)
+  const before = await rights(`made-${mode}.png`)
   await replaceManaged(path, pixel)
-  expect(await rights('made.png')).toBe(before)
+  expect(await rights(`made-${mode}.png`)).toBe(before)
 })
 
 it('says which file does not exist', async () => {
