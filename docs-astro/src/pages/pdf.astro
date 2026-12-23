@@ -39,7 +39,7 @@ const drawn = [
   ],
   [
     'Chinese, Japanese and Korean',
-    'Drawn when the PDF carries the font and its character map. Other pages lose letters or words, with a note.',
+    'Yes when the PDF carries the font, also in vertical columns and without a character map. In a browser, supply the font if it is missing. In Node.js, the fonts of the computer can replace it. A rare character that the reader does not know gives a note.',
   ],
   ['A PDF that needs a password', 'No. Save a copy without a password first.'],
   [
@@ -220,10 +220,10 @@ const others = [
       <p>Most PDFs carry their fonts. A browser does not let a page read the fonts of the computer, so a PDF without its fonts gets the plain built-in letters here. In your app you can supply the font file: <code>{'openPdfPages(file, { fonts: { Helvetica: bytes } })'}</code>. In Node.js, <code>{"{ fonts: 'system' }"}</code> uses the fonts of the computer. <a href={guide('pdf-page-fonts.md')}>More about fonts</a>.</p>
 
       <h2 id="accuracy">How close it is to other programs</h2>
-      <p>We compared 187 pages from 49 documents with Poppler, a widely used PDF program. These pages were kept apart while the code was written. At 1,200 pixels wide, 160 of the 166 pages that carry their fonts matched within our limits, and 162 after we fixed three defects that the test found. No word was missing on them. Of the 21 pages with a replaced font, only 2 matched with the built-in letters. For text, 95.7% of 93,040 words had the same letters at the same place. Korean and Japanese files without a character map cause the largest part of the rest. <a href={guide('architecture/pdf-pages.md#milestones')}>Limits and method</a>.</p>
+      <p>We compared 187 pages from 49 documents with Poppler, a widely used PDF program. These pages were kept apart while the code was written. At 1,200 pixels wide, 160 of the 166 pages that carry their fonts matched within our limits, and 162 after we fixed three defects that the test found. No word was missing on them. Of the 21 pages with a replaced font, 2 matched with the built-in letters and 8 with the fonts of a Linux computer. For text, 96.9% of 93,040 words had the same letters at the same place. Poppler splits small capitals and Hebrew or Arabic words that PureJsImage keeps whole, and this causes a large part of the rest. <a href={guide('architecture/pdf-pages.md#milestones')}>Limits and method</a>.</p>
 
       <h2 id="alternatives">When to use something else</h2>
-      <p>PDF.js, PDFium and MuPDF are much older projects and read more unusual files than PureJsImage does. All three also open a file with its password.</p>
+      <p>PDF.js, PDFium and MuPDF are much older projects tested on far more files than PureJsImage. All three also open a file with its password.</p>
       <TableWrap>
         <table class="others">
           <thead><tr><th scope="col">Library</th><th scope="col">Good for</th><th scope="col">License</th><th scope="col">Files to load</th></tr></thead>

@@ -121,7 +121,7 @@ The lower result on scientific files comes from a bug that is fixed in the next 
 | Make a thumbnail in Node.js | [Resize and crop photos](https://purejsimage.com/resize-image-nodejs/) | [Converter](https://purejsimage.com/convert/) |
 | Resize or convert | [Convert](docs/convert.md) | [Converter](https://purejsimage.com/convert/) |
 | Identify a file and read values | [Inspect](docs/inspect.md) | [Inspector](https://purejsimage.com/tools/image-inspector/) |
-| Draw PDF pages and read words | [PDF](https://github.com/PureJsImage/PureJsImage/blob/main/docs/draw-pdf-pages.md) | [View](https://purejsimage.com/view/) |
+| Draw PDF pages and read words | [PDF](https://github.com/PureJsImage/PureJsImage/blob/main/docs/draw-pdf-pages.md) | [PDF](https://purejsimage.com/pdf/) |
 | Find copies or crops | [Copies](docs/find-copies.md) · [Locate](docs/locate.md) | [Find copies](https://purejsimage.com/copies/) |
 | Compare two pictures | [Compare](docs/locate.md#compare-after-alignment) | [What changed](https://purejsimage.com/compare/) |
 | Show a picture to a model | [View](docs/view.md) | [What a model sees](https://purejsimage.com/view/) |

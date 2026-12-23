@@ -134,11 +134,13 @@ export async function openPageFont(
     (!!(flags & 2) &&
       !(
         language &&
-        (/gothic|sans|kakugo|shingo|yahei|pingfang|jhenghei/u.test(style) ||
+        (/gothic|sans|kakugo|shingo|yahei|pingfang|jhenghei|simhei|heiti|dotum|gulim/u.test(
+          style,
+        ) ||
           /ゴシック|고딕|돋움|굴림|黑[体體]|雅黑/u.test(label))
       )) ||
     (!!language &&
-      (/mincho|heiseimin|ryumin|song|sung|ming|myeong|batang/u.test(style) ||
+      (/mincho|heiseimin|ryumin|song|simsun|sung|ming|myeong|batang/u.test(style) ||
         /明朝|바탕|명조|宋|明[体體]/u.test(label))) ||
     (!style.includes('sans') &&
       /times|serif|georgia|garamond|baskerville|cambria|palatino|bookman|nimbusroman/u.test(style))

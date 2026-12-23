@@ -232,3 +232,20 @@ it('reads the name of a font in the encoding of its language', async () => {
     doc.close()
   }
 })
+
+it.each([
+  ['SimSun', 'GB1', 'Serif', 'SC'],
+  ['SimHei', 'GB1', 'Sans', 'SC'],
+  ['Batang', 'Korea1', 'Serif', 'KR'],
+  ['Dotum', 'Korea1', 'Sans', 'KR'],
+])('asks for the right kind of replacement for %s', async (label, ordering, style, language) => {
+  const doc = await openPdfPages(
+    page('/Identity-H', '0753', ordering, '', [], '', '/FontDescriptor<</Flags 6>>', label),
+  )
+  try {
+    const kinds = (await doc.draw(1)).notes.map((note) => note.kind)
+    expect(kinds).toContain(`Supply Noto ${style} CJK ${language} for ${label} through fonts.`)
+  } finally {
+    doc.close()
+  }
+})

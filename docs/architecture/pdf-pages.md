@@ -251,7 +251,8 @@ content follows the default state of the file.
   browser know (`TextDecoder`) follow the order of the Adobe character collections, so a few ranges replace the large
   tables. Against Poppler 7,256 characters of Japan1, 16,989 of Korea1, 8,880 of GB1 and 13,772 of CNS1 are right and none
   is wrong. Rare Chinese characters, Japanese variants and most of the newer KR collection are missing and give a note.
-  The code adds about 5 kB gzip and loads only for such fonts. On 13 files that the writer never saw, 43 of 55 pages pass.
+  The code adds about 5 kB gzip and loads only for such fonts. On 16 files that the writer never saw, up to 14 pages
+  each, 115 of 136 pages pass. Twelve of them pass since SimSun gets a serif face, which one of these files showed.
   The others use another replacement typeface than Poppler (we choose a serif face for Mincho), and one Taiwanese font
   needs TrueType instructions. 83.5% of the words are the same: Poppler returns vertical text letter by letter, and we
   return the lines in reading order.
