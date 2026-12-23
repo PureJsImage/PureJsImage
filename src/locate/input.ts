@@ -63,10 +63,10 @@ export async function locateWith<Input>(
 ) {
   if (!options || options.in === undefined) throw invalidInput('Set "in" to the picture to search.')
   checkKeys(options, ['in', 'part', 'whole'], 'locate option')
-  checkOptions('extract', options.part ?? {})
-  checkOptions('extract', options.whole ?? {})
   const first = splitPicture<Input, SelectionOptions>(part, options.part ?? {})
   const second = splitPicture<Input, SelectionOptions>(options.in, options.whole ?? {})
+  checkOptions('extract', first.options)
+  checkOptions('extract', second.options)
   const p = await picture(await open(first.file, first.options), platform)
   const source = await open(second.file, second.options)
   const w = await picture(source, platform)

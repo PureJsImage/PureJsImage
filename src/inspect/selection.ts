@@ -106,17 +106,6 @@ export function namedDataset(
 const defaultDataset = ({ opened, main }: Session) =>
   main ?? (opened.kind === 'native' ? (mainDatasetIndex(opened.document.datasets) ?? 0) : 0)
 
-/** Native inspection reads keep one component here. Programs use the component block. */
-export async function selectedSamples(session: Session, options: SelectionOptions) {
-  const dataset = await selectedDataset(session, options)
-  if (options.component === undefined) return dataset
-  return (await import('./component.ts')).oneComponent(
-    dataset,
-    options.component,
-    session.inspection.limits.maxWorkingBytes,
-  )
-}
-
 export async function selectedDataset(session: Session, options: SelectionOptions) {
   const { opened } = session
   if (opened.kind === 'native' && opened.pdf) return opened.pdf.select(options)

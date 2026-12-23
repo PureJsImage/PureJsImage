@@ -18,7 +18,10 @@ type Choice = Pick<OpenSelection, (typeof choices)[number]>
 /** One picture of a file. A path and its selection can travel together as JSON. */
 export type PictureAddress<
   Input = string | URL | import('./source.ts').ImageInput,
-  Options = Choice,
+  Options = Omit<Choice, 'at' | 'kind'> & {
+    readonly at?: Readonly<Record<string, number>>
+    readonly kind?: 'color'
+  },
 > = { readonly file: Input } & Pick<Options, Extract<keyof Options, keyof Choice>>
 export type PictureInput<Input, Options = Choice> = Input | PictureAddress<Input, Options>
 

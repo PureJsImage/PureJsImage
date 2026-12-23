@@ -1,7 +1,8 @@
 import type { ImageInput } from '../node-source.ts'
 import { type PictureInput, splitPicture } from '../picture.ts'
+import { inspect as inspectSource } from './address.ts'
 import { discover } from './discover.ts'
-import { acquire, inspect as inspectSource } from './inspect.ts'
+import { acquire } from './inspect.ts'
 import type { PointOptions } from './native.ts'
 import { localInput } from './node-input.ts'
 import { checkOptions } from './options.ts'
@@ -26,13 +27,10 @@ export type {
 /** Inspect an HTTP(S) URL or a local file or Zarr root. Only local paths resolve siblings. */
 export async function inspect(
   input: PictureInput<ImageInput | URL, SelectionOptions>,
-  options: InspectionOptions = {},
+  options: Omit<SelectionOptions, 'region'> = {},
 ) {
-  checkOptions('inspect', options)
-  const address = splitPicture<ImageInput | URL, InspectionOptions & SelectionOptions>(
-    input,
-    options,
-  )
+  const address = splitPicture<ImageInput | URL, SelectionOptions>(input, options)
+  checkOptions('inspect', address.options)
   const local = await localInput(address.file, address.options)
   return inspectSource(local.input, local.options, discover)
 }
@@ -44,8 +42,8 @@ export async function readPoint(
   input: PictureInput<ImageInput | URL, SelectionOptions>,
   options: PointOptions,
 ) {
-  checkOptions('readPoint', options)
   const address = splitPicture<ImageInput | URL, PointOptions & SelectionOptions>(input, options)
+  checkOptions('readPoint', address.options)
   const local = await localInput(address.file, address.options)
   const native = await import('./native.ts')
   return native.readPoint(local.input, local.options)
@@ -55,8 +53,8 @@ export async function extract(
   input: PictureInput<ImageInput | URL, SelectionOptions>,
   options: SelectionOptions = {},
 ) {
-  checkOptions('extract', options)
   const address = splitPicture<ImageInput | URL, SelectionOptions>(input, options)
+  checkOptions('extract', address.options)
   const local = await localInput(address.file, address.options)
   const native = await import('./native.ts')
   return native.extract(local.input, local.options)
@@ -67,8 +65,8 @@ export async function preview(
   input: PictureInput<ImageInput | URL, SelectionOptions>,
   options: PreviewOptions = {},
 ) {
-  checkOptions('preview', options)
   const address = splitPicture<ImageInput | URL, PreviewOptions & SelectionOptions>(input, options)
+  checkOptions('preview', address.options)
   const local = await localInput(address.file, address.options)
   const { previewWithPlatform } = await import('./preview.ts')
   const { nodePlatform } = await import('../node-platform.ts')

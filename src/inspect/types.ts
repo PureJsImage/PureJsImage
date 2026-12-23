@@ -182,6 +182,8 @@ export interface InspectedLayers {
 }
 
 export interface Inspection {
+  /** The plane chosen by an address with a channel or other position. */
+  readonly selection?: import('./selection.ts').Selection
   readonly dng?: import('../scientific/formats/dng/header.ts').Dng['info']
   readonly pdf?: import('../readers/pdf.ts').PdfReport
   readonly schemaVersion: 1

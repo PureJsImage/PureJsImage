@@ -2,13 +2,11 @@ import { invalidInput, limitExceeded } from '../errors.ts'
 import { rasterSampleBytes } from '../raster.ts'
 import type { ScientificDataset, ScientificSpatialReference } from '../scientific/dataset.ts'
 import { validateRasterBlock } from '../scientific/samples.ts'
+import type { Session } from './inspect.ts'
+import { type SelectionOptions, selectedDataset } from './selection.ts'
 
 /** Keep one component, including its exact bit pattern and its own missing value. */
-export function oneComponent(
-  dataset: ScientificDataset,
-  index: number,
-  limit: number,
-): ScientificDataset {
+function oneComponent(dataset: ScientificDataset, index: number, limit: number): ScientificDataset {
   const { descriptor } = dataset
   const component = descriptor.components[index]
   if (!Number.isSafeInteger(index) || !component)
@@ -60,4 +58,11 @@ export function oneComponent(
       }
     },
   }
+}
+
+/** Native inspection reads keep one component here. Programs use the component block. */
+export async function selectedSamples(session: Session, options: SelectionOptions) {
+  const dataset = await selectedDataset(session, options)
+  if (options.component === undefined) return dataset
+  return oneComponent(dataset, options.component, session.inspection.limits.maxWorkingBytes)
 }

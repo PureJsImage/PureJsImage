@@ -19,6 +19,7 @@ import { imageCodec } from './image-codec.ts'
 import { bestReader, image, openedArrays, openGeo, tiffPicture } from './open-with.ts'
 import type { Pictures } from './pictures.ts'
 import { strayFile } from './stray.ts'
+import { suggest } from './suggest.ts'
 import type { InspectedDataset, Inspection, InspectionLimits } from './types.ts'
 
 export interface PhotoMetadata extends ImageMetadata {
@@ -55,6 +56,7 @@ export type Opened =
     }
 
 export interface Discovery {
+  suggest?: typeof suggest
   limits: Required<InspectionLimits>
   recognized?: RecognizedInputFormat
   candidates: string[]
@@ -180,6 +182,7 @@ export async function discover(
   companionNames: string[],
   state: Discovery,
 ): Promise<Opened> {
+  state.suggest = suggest
   const { name } = context.primary
   const { readerId } = context
   const extension = name?.match(/\.([^./]+)$/u)?.[1]?.toLowerCase() ?? ''
@@ -199,7 +202,7 @@ export async function discover(
       state.candidates = [dngReaderDescriptor.id]
       const result = await openDng(context)
       state.note =
-        'The dataset holds stored sensor samples. Use convert for the camera preview or a developed picture.'
+        'Use openImage(file) for the camera preview or a developed picture. Use openImage({ file, dataset: 0 }) for sensor values.'
       return { kind: 'native', ...result }
     }
     const cr2 = isTiff(header) && header[8] === 67 && header[9] === 82 && header[10] === 2

@@ -16,6 +16,7 @@ import {
 } from '../scientific/scalar-no-data.ts'
 import { readScientificValue } from '../scientific/value.ts'
 import type { ImageInput } from '../source.ts'
+import { selectedSamples } from './component.ts'
 import { componentUnit, nativeNumber } from './describe.ts'
 import { discover } from './discover.ts'
 import { type Session, withInput } from './inspect.ts'
@@ -25,7 +26,6 @@ import {
   type Selection,
   type SelectionOptions,
   selectedIndex,
-  selectedSamples,
   selectPlane,
 } from './selection.ts'
 
