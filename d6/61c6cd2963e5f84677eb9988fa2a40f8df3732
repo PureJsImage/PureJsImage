@@ -1,0 +1,27 @@
+src/cli/help.ts
+  s_6ea27db8b7b70d::t_e411e20ac89080 81
+docs/view.md
+  s_6ea27db8b7b70d::t_e411e20ac89080 63-64
+docs/convert.md
+  s_6ea27db8b7b70d::t_e411e20ac89080 163-166
+docs/inspect.md
+  s_6ea27db8b7b70d::t_e411e20ac89080 193-195
+CHANGELOG.md
+  s_6ea27db8b7b70d::t_e411e20ac89080 42-43
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d661c6cd2963e5f84677eb9988fa2a40f8df3732",
+  "prompts": {},
+  "sessions": {
+    "s_6ea27db8b7b70d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a10e-8bf6-7970-aa61-03e7369beeef",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
