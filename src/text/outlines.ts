@@ -1,7 +1,6 @@
 import { limitExceeded, unsupportedFormat } from '../errors.ts'
-import { badFont, required, type Table } from './tables.ts'
-
 import { cffData } from './cff-data.ts'
+import { badFont, required, type Table } from './tables.ts'
 import { type2Glyph } from './type2.ts'
 
 const maxPoints = 65536
@@ -21,6 +20,15 @@ export interface Outline {
   /** Bit 0 marks an on-curve point, bit 1 the end of a contour, bit 2 a cubic control. */
   readonly flags: Uint8Array
   readonly length: number
+}
+
+export function emptyOutline(length: number): Outline {
+  return {
+    length,
+    x: new Float64Array(length),
+    y: new Float64Array(length),
+    flags: new Uint8Array(length),
+  }
 }
 
 const flagsOffset = (t: Table, contours: number) => 12 + 2 * contours + t.u16(10 + 2 * contours)
@@ -217,12 +225,7 @@ export function readFace(tables: ReadonlyMap<string, Table>) {
       outline(id: number, budget: WorkBudget): Outline {
         const length = counts[id] ?? 0
         budget.spend(length)
-        const out: Outline = {
-          length,
-          x: new Float64Array(length),
-          y: new Float64Array(length),
-          flags: new Uint8Array(length),
-        }
+        const out = emptyOutline(length)
         type2Glyph(data, id, budget, out)
         return out
       },
@@ -246,6 +249,20 @@ export function readFace(tables: ReadonlyMap<string, Table>) {
     const start = offset(id)
     return glyf.slice(start, offset(id + 1) - start)
   }
+  return glyfFace(glyph, glyphs, maxp, hmtx, metrics, units, ascent, descent, gap)
+}
+
+export function glyfFace(
+  glyph: (id: number) => Table,
+  glyphs: number,
+  maxp: Table,
+  hmtx: Table,
+  metrics: number,
+  units: number,
+  ascent: number,
+  descent: number,
+  gap: number,
+) {
   const pointCounts = new Uint32Array(glyphs)
   const metricIds = new Uint16Array(glyphs)
   // A zero reference count means unvisited. Depth 255 marks the current DFS path.
@@ -309,12 +326,7 @@ export function readFace(tables: ReadonlyMap<string, Table>) {
   const outline = (id: number, budget: WorkBudget): Outline => {
     const length = pointCounts[id] ?? 0
     budget.spend(length)
-    const out: Outline = {
-      length,
-      x: new Float64Array(length),
-      y: new Float64Array(length),
-      flags: new Uint8Array(length),
-    }
+    const out = emptyOutline(length)
     let written = 0
     const append = (index: number) => {
       const t = glyph(index)

@@ -115,7 +115,7 @@ export function lowerBound(count: number, key: (index: number) => number, value:
   return lo
 }
 
-function cmap4(source: Table, glyphs: number): (cp: number) => number {
+export function cmap4(source: Table, glyphs: number): (cp: number) => number {
   const t = source.slice(0, source.u16(2))
   const count = t.u16(6) / 2
   if (!Number.isInteger(count) || !count) throw badFont('invalid cmap segment count')
@@ -150,7 +150,7 @@ function cmap4(source: Table, glyphs: number): (cp: number) => number {
   }
 }
 
-function cmap12(source: Table, glyphs: number): (cp: number) => number {
+export function cmap12(source: Table, glyphs: number): (cp: number) => number {
   const t = source.slice(0, source.u32(4))
   const count = t.u32(12)
   t.check(16, count * 12)

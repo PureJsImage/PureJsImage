@@ -1,6 +1,6 @@
 import { limitExceeded, unsupportedFormat } from '../errors.ts'
-import { badFont, type Table } from './tables.ts'
 import type { WorkBudget } from './outlines.ts'
+import { badFont, type Table } from './tables.ts'
 
 /** CFF 1 INDEX offsets are one-based and relative to the object data. */
 export interface CffIndex {
@@ -133,17 +133,18 @@ function concatenate([a, b, c, d, e, f]: Matrix, [g, h, i, j, k, l]: Matrix): Ma
   ]
 }
 
-function localSubrs(t: Table, dict: Dict, budget: WorkBudget): CffIndex | undefined {
+function privateData(t: Table, dict: Dict, budget: WorkBudget) {
   const pair = dict.get(18)
   if (!pair) return undefined
   const [size, offset] = pair
   if (pair.length !== 2 || size === undefined || offset === undefined)
     throw badFont('invalid CFF Private DICT')
   const priv = dictionary(t.slice(offset, size), budget)
-  if (!priv.has(19)) return undefined
+  const widths = { defaultWidth: priv.get(20)?.[0], nominal: priv.get(21)?.[0] }
+  if (!priv.has(19)) return { ...widths, local: undefined }
   const rel = integer(priv, 19)
   if (rel < size) throw badFont('CFF local subroutines overlap Private DICT')
-  return index(t, offset + rel, budget)
+  return { ...widths, local: index(t, offset + rel, budget) }
 }
 
 function fdSelect(t: Table, glyphs: number, count: number): Uint8Array {
@@ -190,7 +191,7 @@ for (const [first, last] of [
 ] as const)
   for (let i = first; i <= last; i++) standardCodes[i] = ++sid
 
-function accentLookup(t: Table, pos: number, glyphs: number, cid: boolean) {
+function accentLookup(t: Table, pos: number, glyphs: number, cid: boolean, ids?: Uint16Array) {
   const bySid = new Uint16Array(150)
   if (pos === 0 && !cid) {
     for (let id = 1; id < Math.min(glyphs, bySid.length); id++) bySid[id] = id
@@ -203,6 +204,7 @@ function accentLookup(t: Table, pos: number, glyphs: number, cid: boolean) {
       const extra = format === 1 ? t.u8(pos++) : format === 2 ? t.u16(pos) : 0
       if (format === 2) pos += 2
       if (id + extra >= glyphs || first + extra > 65535) throw badFont('invalid CFF charset range')
+      if (ids) for (let n = 0; n <= extra; n++) ids[id + n] = first + n
       if (!cid)
         for (let n = 0; n <= extra && first + n < bySid.length; n++) bySid[first + n] = id + n
       id += extra + 1
@@ -219,7 +221,13 @@ function accentLookup(t: Table, pos: number, glyphs: number, cid: boolean) {
   }
 }
 
-export function cffData(t: Table, glyphs: number, units: number, budget: WorkBudget) {
+export function cffData(
+  t: Table,
+  glyphs: number | undefined,
+  units: number,
+  budget: WorkBudget,
+  ids?: Uint16Array,
+) {
   if (t.u8(0) !== 1) throw unsupportedFormat('Only CFF version 1 is supported')
   const header = t.u8(2)
   if (header < 4 || t.u8(3) < 1 || t.u8(3) > 4) throw badFont('invalid CFF header')
@@ -232,10 +240,11 @@ export function cffData(t: Table, glyphs: number, units: number, budget: WorkBud
   const strings = index(t, tops.end, budget)
   const global = index(t, strings.end, budget)
   const programs = index(t, integer(top, 17), budget)
+  glyphs ??= programs.count
   if (programs.count !== glyphs) throw badFont('CFF CharStrings count differs from maxp')
   const topMatrix = matrix(top)
   const cid = top.has(1230)
-  const accent = accentLookup(t, integer(top, 15, 0), glyphs, cid)
+  const accent = accentLookup(t, integer(top, 15, 0), glyphs, cid, ids)
   const fontDict = (dict: Dict) => {
     const fdMatrix = cid ? matrix(dict) : undefined
     const m =
@@ -244,7 +253,7 @@ export function cffData(t: Table, glyphs: number, units: number, budget: WorkBud
         : (fdMatrix ?? topMatrix ?? defaultMatrix)
     const [a, b, c, d, e, f] = m
     return {
-      local: localSubrs(t, dict, budget),
+      ...privateData(t, dict, budget),
       a: a * units,
       b: b * units,
       c: c * units,
@@ -262,6 +271,9 @@ export function cffData(t: Table, glyphs: number, units: number, budget: WorkBud
     for (let i = 0; i < fdArray.count; i++) fds.push(fontDict(dictionary(fdArray.get(i), budget)))
   } else fds.push(fontDict(top))
   return {
+    top,
+    strings,
+    cid,
     global,
     programs,
     accent,

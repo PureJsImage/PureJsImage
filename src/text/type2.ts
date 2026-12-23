@@ -1,7 +1,7 @@
 import { limitExceeded } from '../errors.ts'
-import { badFont, type Table } from './tables.ts'
 import type { cffData } from './cff-data.ts'
 import type { Outline, WorkBudget } from './outlines.ts'
+import { badFont, type Table } from './tables.ts'
 
 type Program = ReturnType<typeof cffData>
 
@@ -132,6 +132,7 @@ function calculate(
 
 /** Execute once for bounds/count and again into exactly sized arrays on a glyph-mask miss. */
 export function type2Glyph(data: Program, id: number, budget: WorkBudget, out?: Outline) {
+  let delta: number | undefined
   let length = 0,
     work = 0
   let xMin = Infinity,
@@ -314,7 +315,8 @@ export function type2Glyph(data: Program, id: number, budget: WorkBudget, out?: 
           // The first stack-clearing operator may carry a width. OpenType uses hmtx.
           const width = stem || mask || op === 14 ? n % 2 : n === (op === 21 ? 3 : 2)
           if (width) {
-            stack.shift()
+            const operand = stack.shift()
+            if (!component) delta = operand
             n--
           }
           widthSeen = true
@@ -352,5 +354,5 @@ export function type2Glyph(data: Program, id: number, budget: WorkBudget, out?: 
     run(data.programs.get(glyph), 0)
   }
   draw(id, 0, 0, false)
-  return { length, xMin, yMin, xMax, yMax }
+  return { delta, length, xMin, yMin, xMax, yMax }
 }
