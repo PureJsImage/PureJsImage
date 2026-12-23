@@ -3,6 +3,7 @@ import { endingOf, endings, formatsOf } from '../cli/files.ts'
 import { ImageError, invalidInput } from '../errors.ts'
 import {
   atArgument,
+  channelArgument,
   cliMessage,
   commandInput,
   indexArgument,
@@ -56,7 +57,6 @@ const options = {
 const numbers = {
   page: 'page',
   dataset: 'dataset',
-  channel: 'channel',
   component: 'component',
   frame: 'frame',
   width: 'width',
@@ -87,7 +87,8 @@ function readRecipe(
     const value = values[flag as keyof typeof numbers]
     if (value !== undefined) fields[field] = indexArgument(value, `--${flag}`)
   }
-  const { axes, at, region, range, accept } = values
+  const { axes, at, region, range, accept, channel } = values
+  if (channel !== undefined) fields.channel = channelArgument(channel)
   for (const field of [
     'kind',
     'stored',

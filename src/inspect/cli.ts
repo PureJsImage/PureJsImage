@@ -9,6 +9,11 @@ export function indexArgument(value: string, label: string): number {
   return Number(value)
 }
 
+/** OpenEXR channels have names, such as R or diffuse.R. */
+export function channelArgument(value: string) {
+  return /^\d+$/u.test(value) ? indexArgument(value, '--channel') : value
+}
+
 export function pair(value: string, label: string) {
   const [a, b, ...extra] = value.split(',')
   if (!a?.trim() || !b?.trim() || extra.length)
@@ -119,14 +124,7 @@ export async function selectionOptions(
     ...(values.at ? { at: atArgument(values.at) } : {}),
     ...(values.level !== undefined ? { level: indexArgument(values.level, '--level') } : {}),
     ...(values.frame !== undefined ? { frame: indexArgument(values.frame, '--frame') } : {}),
-    ...(values.channel !== undefined
-      ? {
-          // OpenEXR channels have names, such as R or diffuse.R.
-          channel: /^\d+$/u.test(values.channel)
-            ? indexArgument(values.channel, '--channel')
-            : values.channel,
-        }
-      : {}),
+    ...(values.channel !== undefined ? { channel: channelArgument(values.channel) } : {}),
     ...(values.region !== undefined ? { region: regionArgument(values.region) } : {}),
   }
 }

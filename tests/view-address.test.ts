@@ -1,4 +1,8 @@
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { expect, it } from 'vitest'
+import { convertCommand } from '../src/convert/cli.ts'
 import { inspect, openView } from '../src/index.ts'
 import { twoPages } from './helpers/pdf.ts'
 
@@ -54,4 +58,19 @@ it('checks the requested level before recommending a plane', async () => {
   const pyramid = 'tests/fixtures/program-checks/levels.tif'
   await expect(inspect(pyramid, { level: 99 })).rejects.toThrow(/level/iu)
   expect((await inspect(pyramid, { level: 1 })).selection?.level).toBe(1)
+})
+
+it('accepts a named OpenEXR channel in the convert command', async () => {
+  const folder = await mkdtemp(join(tmpdir(), 'view-channel-'))
+  try {
+    const input = 'tests/fixtures/exr/rgb.exr'
+    const output = join(folder, 'red.npy')
+    const result = await convertCommand(
+      [input, output, '--channel', 'R'],
+      new AbortController().signal,
+    )
+    expect(result).toMatchObject({ recipe: { channel: 'R' } })
+  } finally {
+    await rm(folder, { recursive: true, force: true })
+  }
 })
