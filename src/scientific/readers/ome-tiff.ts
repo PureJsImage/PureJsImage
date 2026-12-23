@@ -191,6 +191,7 @@ const firstIfdOmeXml = async (
 
 export const omeTiffReader: ScientificReader = Object.freeze({
   descriptor: omeTiffReaderDescriptor,
+  guide: { pyramidRows: 1024 },
   matchesHeader: isTiff,
   async probe(context: Readonly<ScientificOpenContext>) {
     throwIfAborted(context.signal)

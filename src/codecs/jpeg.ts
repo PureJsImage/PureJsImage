@@ -167,7 +167,7 @@ const referenceEncoder = guardPixelEncoder(async (sink, request) => {
 })
 
 export const jpegCodec: ImageCodec = {
-  [sourceFacts]: { cameraMetadata: true, streamsRows: true },
+  [sourceFacts]: { cameraMetadata: true, streamsRows: true, decodesEighth: true },
   ...jpegRasterInput,
   preservedMetadata: jpegPreservedMetadata,
   async jpegCoefficients(...args) {

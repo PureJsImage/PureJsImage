@@ -15,7 +15,7 @@ import type {
 import { photoCandidates, signatureMatches } from '../scientific/reader-signatures.ts'
 import type { ImageSource } from '../source.ts'
 import { geoExtensions } from './geo-extensions.generated.ts'
-import { entryOf, imageCodec, openers } from './image-codec.ts'
+import { arrayExtension, entryOf, imageCodec, openers } from './image-codec.ts'
 import { bestReader, image, openFile, openGeo, openSamples } from './open-with.ts'
 import type { Pictures } from './pictures.ts'
 import type { suggest } from './suggest.ts'
@@ -63,6 +63,8 @@ export type Opened =
 export interface ReaderGuide {
   readonly uncompressedRows?: boolean
   readonly verboseAxes?: boolean
+  readonly tileRows?: number
+  readonly pyramidRows?: number
 }
 
 export interface Discovery {
@@ -199,7 +201,15 @@ export async function discover(
   const recognized = recognizeInputFormat(header)
   if (recognized) state.recognized = recognized
   else state.stray = (await import('./stray.ts')).strayFile(header)
-  for (const [key, entry] of openers) {
+  const tiff = isTiff(header)
+  const cr2 = tiff && header[8] === 67 && header[9] === 82 && header[10] === 2
+  const camera =
+    !readerId &&
+    (cr2 ||
+      (/^(cr2|cr3|nef|nrw|arw|raf|rw2|orf|pef|srw)$/u.test(extension) &&
+        (!recognized || tiff || extension === 'cr3')))
+  // A TIFF tag can confirm a supported camera file even under another extension.
+  for (const [key, entry] of camera && !tiff ? [] : openers) {
     if (readerId && readerId !== `purejsimage/${key}`) continue
     if (!entry.matches?.(header, state, !!readerId)) continue
     const opener = await entry.opener?.(readerId ? undefined : context)
@@ -209,16 +219,9 @@ export async function discover(
       return openFile(opener, context, state)
     }
   }
-  if (!readerId) {
-    const cr2 = isTiff(header) && header[8] === 67 && header[9] === 82 && header[10] === 2
-    if (
-      cr2 ||
-      (/^(cr2|cr3|nef|nrw|arw|raf|rw2|orf|pef|srw)$/u.test(extension) &&
-        (!recognized || isTiff(header) || extension === 'cr3'))
-    ) {
-      state.missing = `${cr2 ? 'CR2' : extension.toUpperCase()} camera raw files need a camera converter. Export DNG or JPEG first.`
-      throw unsupportedFormat(state.missing)
-    }
+  if (camera) {
+    state.missing = `${cr2 ? 'CR2' : extension.toUpperCase()} camera raw files need a camera converter. Export DNG or JPEG first.`
+    throw unsupportedFormat(state.missing)
   }
   state.headerOnly = async (context) => (await import('./envi-header.ts')).enviHeader(context)
   const format = recognized?.registeredFormat
@@ -256,10 +259,7 @@ export async function discover(
       ? photoCandidates(header, format, extension)
       : undefined
   const array =
-    !readerId &&
-    !recognized &&
-    !companionNames.length &&
-    (!name || ['gsf', 'nrrd', 'nhdr', 'npy'].includes(extension))
+    !readerId && !recognized && !companionNames.length && (!name || arrayExtension(extension))
       ? await arrayReader(header)
       : undefined
   const candidates = array

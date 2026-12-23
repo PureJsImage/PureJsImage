@@ -52,7 +52,9 @@ async function photograph(
   const photo = pictureAt(session.opened, options.dataset)
   const size = photoGeometry(photo.metadata)
   const reduced =
-    verify !== 'detail' && photo.codec.format === 'jpeg' && size.width * size.height > 4000000
+    verify !== 'detail' &&
+    !!photo.codec[sourceFacts]?.decodesEighth &&
+    size.width * size.height > 4000000
   const { image, selection } = await previewImage(
     session,
     options,

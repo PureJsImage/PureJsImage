@@ -338,6 +338,7 @@ const sceneDataset = (
 
 export const cziReader: ScientificReader = Object.freeze({
   descriptor: cziReaderDescriptor,
+  guide: { pyramidRows: 1024 },
   matchesHeader: (bytes: Uint8Array) => label(bytes.subarray(0, 16)) === 'ZISRAWFILE',
   async probe(context: Readonly<ScientificOpenContext>) {
     return {

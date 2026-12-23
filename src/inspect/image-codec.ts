@@ -80,6 +80,8 @@ const entries: Readonly<Record<string, Entry>> = {
 }
 export const entryOf = (format: string) =>
   Object.hasOwn(entries, format) ? entries[format] : undefined
+export const arrayExtension = (extension: string) =>
+  extension === 'nhdr' || !!entryOf(extension)?.array
 export const openers = Object.entries(entries).filter(([, entry]) => entry.opener)
 export const imageCodec: Formats['codec'] = async (format, route) => {
   const entry = entryOf(format)

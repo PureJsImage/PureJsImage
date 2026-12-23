@@ -31,7 +31,8 @@ export const worldFileNames = (name: string): readonly string[] => {
 }
 
 // Give these common image names priority over their companions in a folder.
-export const commonMapImage = (name: string) => /\.(?:png|jpe?g|tiff?)$/iu.test(name)
+export const commonMapImage = (name: string) => photoMapImage(name) || /\.tiff?$/iu.test(name)
+export const photoMapImage = (name: string) => /\.(?:png|jpe?g)$/iu.test(name)
 
 /** Discovery also accepts the short JPEG suffixes on a named file. */
 export const hasWorldFileName = (name: string) =>

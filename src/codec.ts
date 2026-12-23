@@ -274,6 +274,7 @@ export interface SourceFacts {
   readonly limitMessage?: (message: string) => string | undefined
   readonly decodedBytes?: (metadata: ImageMetadata, header: Uint8Array) => number
   readonly streamsRows?: boolean
+  readonly decodesEighth?: boolean
   readonly separateDecoderBudget?: boolean
   readonly deepSamples?: boolean
   readonly deepColor?: boolean

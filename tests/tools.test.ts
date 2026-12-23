@@ -270,6 +270,16 @@ it('opens packed gray TIFF with both the reader and the codec', async () => {
   })
 })
 
+it('recognizes PDF from the header alone', () => {
+  const pdf: boolean = pdfReader.recognizes(new TextEncoder().encode('%PDF-1.7\n'))
+  expect(pdf).toBe(true)
+})
+
+it('keeps the camera warning for a file named as a camera raw file', async () => {
+  const file = new File([await readFile('tests/fixtures/pdf/rotated.pdf')], 'picture.cr3')
+  expect((await inspect(file)).message).toContain('CR3 camera raw files need a camera converter.')
+})
+
 const cases = [
   { paths: ['pdf/rotated.pdf', 'pdf/mirror.pdf'], codecs: [], readers: [pdfReader] },
   { paths: ['dng/sensor.dng', 'dng/preview.dng'], codecs: [], readers: [dngReader] },
@@ -308,6 +318,7 @@ for (const { paths, codecs, readers } of cases) {
     const { message: note, ...local } = await createInspect(formats)(input)
     expect(local).toEqual(facts)
     expect(local.status).toBe('open')
+    if (facts.dng) expect(note).toContain('camera preview')
     if (note) expect(message).toContain(note)
     const recipe = { format: 'png', ...choice } as const
     expect(await createConvert(formats)(file, recipe)).toEqual(await convert(file, recipe))

@@ -2,7 +2,7 @@ import { type AbortOptions, throwIfAborted } from '../abort.ts'
 import type { Chain } from '../blocks/chain.ts'
 import { asPicture, type ImageCodec, sourceFacts } from '../codec.ts'
 import { ImageError, invalidInput, unsupportedFormat } from '../errors.ts'
-import { worldFileNames } from '../geo/readers/world-file-names.ts'
+import { photoMapImage, worldFileNames } from '../geo/readers/world-file-names.ts'
 import { ftypProbeLength, recognizeInputFormat, requiresOptIn } from '../input-format.ts'
 import { checkKeys } from '../input-keys.ts'
 import type { PhotoMetadata } from '../inspect/discover.ts'
@@ -168,8 +168,7 @@ async function quickPhoto(
   validateInputSize(source.size, imageLimits(limits, codec))
   const metadata = await pictureMetadata(codec, source, limits, signal)
   if (holdsValues(metadata, codec)) return
-  const placed =
-    /\.(?:jpe?g|png)$/iu.test(name) && (await hasBeside(worldFileNames(name), options, file))
+  const placed = photoMapImage(name) && (await hasBeside(worldFileNames(name), options, file))
   return { codec, source, metadata, limits, placed }
 }
 

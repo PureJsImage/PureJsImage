@@ -278,7 +278,7 @@ export async function readPdf(context: ScientificOpenContext, limits: Required<I
 }
 
 /** For the `readers` of the functions in `purejsimage/tools`. */
-export const pdfReader: FileOpener = Object.freeze({
+export const pdfReader = Object.freeze({
   descriptor: pdfReaderDescriptor,
   recognizes: (header: Uint8Array) =>
     recognizeInputFormat(header)?.name === 'PDF' || pdfStart(header) > 0,

@@ -131,6 +131,7 @@ const bigTiff = (header: Uint8Array) => isTiff(header) && (header[2] === 43 || h
 
 export const ventanaReader: ScientificReader = Object.freeze({
   descriptor: ventanaReaderDescriptor,
+  guide: { tileRows: 1024 },
   matchesHeader: bigTiff,
   async probe(context: Readonly<ScientificOpenContext>) {
     throwIfAborted(context.signal)
