@@ -1,0 +1,288 @@
+import { throwIfAborted } from '../../abort.ts'
+import type { File } from '../../readers/pdf/file.ts'
+import {
+  bad,
+  bound,
+  type Dict,
+  dict,
+  Lexer,
+  name,
+  stream,
+  type Value,
+} from '../../readers/pdf/syntax.ts'
+import type { PageFont, PageFontOptions, PageGlyph, Type3Procedure } from '../font.ts'
+import { strokes } from './alphabet.ts'
+import { type CodeMap, readMap } from './cmap.ts'
+import { family, metric } from './metrics.ts'
+import { encoding, gid, glyphName, standard, symbolText, unicode } from './names.ts'
+import type { Program } from './program.ts'
+import { program } from './sfnt.ts'
+import { number, widths } from './widths.ts'
+
+const regular: Type3Procedure['matrix'] = [0.001, 0, 0, 0.001, 0, 0]
+function matrix(file: File, d: Dict): Type3Procedure['matrix'] {
+  if (!d.has('FontMatrix')) return regular
+  const values = file.nums(d.get('FontMatrix'), 6)
+  bound(values.every((x) => Math.abs(x) <= 100))
+  const [a = 0, b = 0, c = 0, e = 0, f = 0, g = 0] = values
+  return [a, b, c, e, f, g]
+}
+function differences(file: File, enc: Value) {
+  const list = enc instanceof Map ? file.get(enc.get('Differences')) : null
+  const result: string[] = []
+  if (Array.isArray(list)) {
+    let code = 0
+    for (const item of list) {
+      const v = file.get(item)
+      if (typeof v === 'number') code = v
+      else if (Number.isInteger(code) && code >= 0 && code < 256) result[code++] = name(v) ?? bad()
+    }
+  }
+  return result
+}
+function supplied(options: PageFontOptions, label: string) {
+  const fonts = options.fonts
+  if (!fonts) return
+  const clean = label.replace(/^[A-Z]{6}\+/u, '')
+  if (Object.hasOwn(fonts, label)) return fonts[label]
+  if (Object.hasOwn(fonts, clean)) return fonts[clean]
+  const match = family(clean)
+  for (const key of Object.keys(fonts)) if (family(key) === match) return fonts[key]
+}
+type Shape = ReturnType<Program['draw']>
+
+export async function openPageFont(
+  file: File,
+  d: Dict,
+  options: PageFontOptions = {},
+): Promise<PageFont> {
+  throwIfAborted(options.signal)
+  const get = (key: string, obj = d) => file.get(obj.get(key))
+  const children = get('DescendantFonts')
+  const composite = Array.isArray(children)
+  const font = composite ? dict(file.get(children[0])) : d
+  const type3 = name(get('Subtype')) === 'Type3'
+  const descriptor = get('FontDescriptor', font)
+  const desc = descriptor instanceof Map ? descriptor : new Map<string, Value>()
+  const label =
+    name(get('BaseFont')) ??
+    name(get('BaseFont', font)) ??
+    name(get('FontName', desc)) ??
+    name(get('Name')) ??
+    'Unknown font'
+  const style = family(label)
+  const enc = get('Encoding')
+  let damaged = false
+  async function map(value: Value): Promise<CodeMap> {
+    try {
+      const result = await readMap(file, value)
+      if (result.missing) damaged = true
+      return result
+    } catch {
+      damaged = true
+      return readMap(file, { name: 'Identity-H' })
+    }
+  }
+  const cmap = composite ? await map(enc) : undefined
+  const toUnicode = get('ToUnicode') ? await map(get('ToUnicode')) : undefined
+  const vertical = !!cmap?.vertical
+  const charProcs = get('CharProcs')
+  const resources = get('Resources')
+  const transform = type3 ? matrix(file, d) : regular
+  const changes = composite ? [] : differences(file, enc)
+  const base = name(enc) ?? (enc instanceof Map ? name(get('BaseEncoding', enc)) : undefined)
+  const flags = number(get('Flags', desc), 0)
+  const symbolic = !!(flags & 4) || (!base && !(flags & 32))
+  const pdfWidths = get('Widths')
+  const first = number(get('FirstChar'), 0)
+  const w = composite ? widths(file, font, 'W') : undefined
+  const w2 = vertical ? widths(file, font, 'W2') : undefined
+  const defaults = get('DW2', font)
+  const [vy = 880, dy = -1000] = vertical && defaults ? file.nums(defaults, 2) : []
+  const dw = get('DW', font)
+  const missingWidth = get('MissingWidth', desc)
+  const embedded =
+    stream(get('FontFile', desc)) ??
+    stream(get('FontFile2', desc)) ??
+    stream(get('FontFile3', desc))
+  let face: Program | undefined, mapping: Uint8Array | undefined
+  if (!type3) {
+    try {
+      const bytes = embedded ? await file.data(embedded) : supplied(options, label)
+      if (bytes) face = program(bytes)
+      const ids = stream(get('CIDToGIDMap', font))
+      if (ids) mapping = await file.data(ids, false, undefined, 131072)
+    } catch {
+      damaged = true
+      face = undefined
+    }
+    if (!face) damaged = true
+  }
+  throwIfAborted(options.signal)
+  const vector = encoding(base) ?? face?.encoding ?? standard
+  if (!composite && base && !encoding(base)) damaged = true
+  const type3Widths = new Map<string, number>()
+  if (type3 && !pdfWidths && charProcs instanceof Map) {
+    // A Type 3 procedure starts with wx wy d0 or wx wy llx lly urx ury d1.
+    for (let i = 0; i < 256; i++) {
+      const key = changes[i] ?? vector[i]
+      if (!key || type3Widths.has(key)) continue
+      const proc = stream(get(key, charProcs))
+      if (!proc) continue
+      try {
+        const l = new Lexer(await file.data(proc, false, undefined, 256 << 10), file.budget)
+        const advance = l.value()
+        if (typeof advance !== 'number' || typeof l.value() !== 'number') bad()
+        let op = l.value()
+        if (typeof op === 'number') {
+          for (let j = 0; j < 3; j++) if (typeof l.value() !== 'number') bad()
+          op = l.value()
+          if (!op || typeof op !== 'object' || !('op' in op) || op.op !== 'd1') bad()
+        } else if (!op || typeof op !== 'object' || !('op' in op) || op.op !== 'd0') bad()
+        type3Widths.set(key, number(advance, 0) * transform[0])
+      } catch {
+        damaged = true
+      }
+    }
+    throwIfAborted(options.signal)
+  }
+  const glyphs = new Map<number, PageGlyph>(),
+    shapes = new Map<number, Shape>()
+  let points = 0
+  function resolve(code: number, bytes: number): PageGlyph {
+    const mapped = cmap?.get(code, bytes) ?? (composite ? undefined : code)
+    if (typeof mapped !== 'number' || mapped > 65535) damaged = true
+    const cid = typeof mapped === 'number' && mapped <= 65535 ? mapped : 0
+    const decoded = toUnicode?.get(code, bytes)
+    const n = composite ? '' : (changes[code] ?? vector[code] ?? '')
+    const symbols =
+      !composite && !base && !changes[code] && (style === 'symbol' || style === 'zapfdingbats')
+    const character = symbols ? symbolText(style, code) : unicode(n)
+    let text = typeof decoded === 'string' ? decoded : character
+    if (
+      !text?.length &&
+      composite &&
+      typeof decoded === 'number' &&
+      !toUnicode?.missing &&
+      decoded <= 65535
+    )
+      text = String.fromCharCode(decoded)
+    let shape: Shape | undefined, procedure: Type3Procedure | undefined
+    if (type3 && charProcs instanceof Map) {
+      const requested = stream(get(n, charProcs))
+      if (!requested) damaged = true
+      const content = requested ?? stream(get('.notdef', charProcs))
+      if (content)
+        procedure = {
+          content,
+          resources: resources instanceof Map ? resources : undefined,
+          matrix: transform,
+        }
+    } else if (face) {
+      let id: number | undefined
+      if (composite) {
+        if (!embedded && face.lookup && text) id = face.lookup(code, '', text, false)
+        else if (mapping) id = (mapping[cid * 2] ?? 0) * 256 + (mapping[cid * 2 + 1] ?? 0)
+        else id = face.cids ? face.cids[cid] : cid
+      } else {
+        const lookupChar = character ?? text ?? ''
+        id =
+          face.names?.get(n) ??
+          gid(n) ??
+          face.names?.get(glyphName(lookupChar)) ??
+          face.lookup?.(code, n, lookupChar, symbolic && !changes[code])
+      }
+      if (
+        id !== undefined &&
+        id >= 0 &&
+        id < face.count &&
+        (id !== 0 || face.names?.get(n) === 0 || cid === 0)
+      ) {
+        shape = shapes.get(id)
+        if (!shape) {
+          try {
+            const result = face.draw(id)
+            if (!(Math.abs(result.width) <= 100)) bad()
+            shape = result
+            shapes.set(id, shape)
+            points += shape.outline.length
+          } catch {
+            damaged = true
+          }
+        }
+      }
+    }
+    const stated = Array.isArray(pdfWidths) ? file.get(pdfWidths[code - first]) : null
+    const horizontal = w?.[cid]
+    const width = composite
+      ? horizontal !== undefined && Number.isFinite(horizontal)
+        ? horizontal
+        : dw !== null || w
+          ? number(dw, 1000) / 1000
+          : (shape?.width ?? 1)
+      : typeof stated === 'number'
+        ? number(stated, 0) * transform[0]
+        : Array.isArray(pdfWidths) && missingWidth !== null
+          ? number(missingWidth, 0) / 1000
+          : (shape?.width ??
+            type3Widths.get(n) ??
+            metric(style, character ? glyphName(character) : n, code))
+    if (!shape && !procedure) {
+      damaged = true
+      const outline = strokes(text ?? '□', width, style)
+      points += outline.length
+      shape = { outline, width }
+    }
+    bound(points <= 450000)
+    bound(Math.abs(width) <= 100)
+    const pos = cid * 3
+    const explicit = Number.isFinite(w2?.[pos])
+    const origin: readonly [number, number] = [
+      explicit ? (w2?.[pos + 1] ?? 0) : width / 2,
+      explicit ? (w2?.[pos + 2] ?? 0) : vy / 1000,
+    ]
+    return {
+      code,
+      bytes,
+      width: vertical ? (explicit ? (w2?.[pos] ?? 0) : dy / 1000) : width,
+      ...(vertical ? { origin } : {}),
+      ...(text ? { text } : {}),
+      ...(shape ? { outline: shape.outline } : {}),
+      ...(procedure ? { procedure } : {}),
+    }
+  }
+  const resultFont: PageFont & { substitute?: string } = {
+    vertical,
+    ...(damaged ? { substitute: label } : {}),
+    glyphs(input) {
+      throwIfAborted(options.signal)
+      bound(input.length <= 262144)
+      const result: PageGlyph[] = []
+      for (let p = 0; p < input.length; ) {
+        let bytes = 1,
+          code = input[p++] ?? 0
+        if (cmap) {
+          while (!cmap.accepts(code, bytes)) {
+            if (bytes === 4 || p >= input.length) {
+              damaged = true
+              break
+            }
+            code = code * 256 + (input[p++] ?? 0)
+            bytes++
+          }
+        }
+        const key = bytes * 2 ** 32 + code
+        let glyph = glyphs.get(key)
+        if (!glyph) {
+          bound(glyphs.size < 8192)
+          glyph = resolve(code, bytes)
+          glyphs.set(key, glyph)
+        }
+        result.push(glyph)
+      }
+      if (damaged) resultFont.substitute = label
+      return result
+    },
+  }
+  return resultFont
+}

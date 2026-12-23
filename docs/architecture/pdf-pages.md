@@ -159,7 +159,8 @@ content follows the default state of the file.
   where available from each of 27 files. The other 35 pages had visible text. All 35 failed
   with the temporary boxes. The 2,000 damaged content streams completed within the test limit.
 - [ ] 1a Check the additional open pages when available. The open folder was empty on 23 December.
-- [ ] 1b Fonts
+- [x] 1b [Fonts](../pdf-page-fonts.md). Compared 395 distinct programs with unhinted FreeType. All 314,285 glyph slots
+  agreed within 0.001 em per coordinate. Advances agreed to floating-point precision. Page drawing is part 2.
 - [ ] 2 Complete pages
 - [ ] 3 Shadings, patterns, transparency
 - [ ] 4 Text with places

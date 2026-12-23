@@ -14,8 +14,9 @@ import {
   stream,
   type Value,
 } from '../readers/pdf/syntax.ts'
-import { openPageFont } from './boxes.ts'
 import type { PageFont, PageFontOptions } from './font.ts'
+import { openPageFont } from './fonts/index.ts'
+import { glyphPath } from './glyph.ts'
 import { type Edges, identity, inverse, Path, point, type Room, rectangle } from './path.ts'
 import { loadPicture, type Picture, place, prepare } from './pictures.ts'
 import type { Mark } from './scan.ts'
@@ -48,6 +49,8 @@ function boxPath(file: File, matrix: Matrix, box: Value | undefined) {
   return rectangle(matrix, x, y, r - x, t - y)
 }
 const translate = (m: Matrix, x: number, y: number) => multiply(m, [1, 0, 0, 1, x, y])
+const colors = new Set('g G rg RG k K cs CS sc SC scn SCN ri'.split(' '))
+
 export async function program(
   file: File,
   root: Dict,
@@ -196,7 +199,7 @@ export async function program(
     function advance(by: number) {
       tm = s.font?.vertical ? translate(tm, 0, by) : translate(tm, by * s.horizontal, 0)
     }
-    function show(v: Value | undefined) {
+    async function show(v: Value | undefined) {
       if (!(v instanceof Uint8Array)) bad()
       if (!v.length) return
       if (!s.font) {
@@ -218,19 +221,29 @@ export async function program(
             0,
             s.rise,
           ])
-          const box = rectangle(m, -x, -y, Math.abs(glyph.width), 0.75)
-          const shape = box.fill(room)
-          note(`Boxes replace ${s.font.substitute}`, shape)
-          if (s.mode % 4 === 0 || s.mode % 4 === 2) add(s, shape)
-          if (s.mode % 4 === 1 || s.mode % 4 === 2) add(s, box.stroke(room, s), true)
-          if (s.mode >= 4) {
-            textClip ??= new Path()
-            textClip.parts.push(...box.parts)
-          }
+          const { outline, procedure } = glyph
+          if (procedure) {
+            // A glyph of a Type 3 font paints with its own small program. Text modes do not apply.
+            const matrix = multiply(m, procedure.matrix)
+            const own = procedure.resources ?? resources
+            await run([procedure.content], own, { ...s, matrix }, depth + 1)
+          } else if (outline?.length) {
+            const drawn = glyphPath(outline, x || y ? translate(m, -x, -y) : m, s.flat, room)
+            const shape = drawn.fill(room)
+            if (s.font.substitute) note(`Font ${s.font.substitute} replaced`, shape)
+            if (s.mode % 4 === 0 || s.mode % 4 === 2) add(s, shape)
+            if (s.mode % 4 === 1 || s.mode % 4 === 2) add(s, drawn.stroke(room, s), true)
+            if (s.mode >= 4) {
+              textClip ??= new Path()
+              textClip.parts.push(...drawn.parts)
+            }
+          } else if (s.mode >= 4) textClip ??= new Path()
         } else if (shown && s.mode >= 4) textClip ??= new Path()
         advance(s.size * glyph.width + s.char + (space ? s.word : 0))
       }
     }
+    // After d1 a Type 3 glyph has the color of the text.
+    let stencil = false
     let steps = 0
     for (;;) {
       if (++steps % 256 === 1 && budget.turns.due) await budget.turns.next()
@@ -242,8 +255,12 @@ export async function program(
         args.push(v)
         continue
       }
-      const op = v.op,
-        a = args[0],
+      const op = v.op
+      if (stencil && colors.has(op)) {
+        args.length = 0
+        continue
+      }
+      const a = args[0],
         b = args[1],
         m = s.matrix
       const at = (i: number) => point(m, numeric(args[i]), numeric(args[i + 1]))
@@ -418,22 +435,22 @@ export async function program(
           next(0, -s.leading)
           break
         case 'Tj':
-          show(a)
+          await show(a)
           break
         case "'":
           next(0, -s.leading)
-          show(a)
+          await show(a)
           break
         case '"':
           s.word = numeric(a)
           s.char = numeric(b)
           next(0, -s.leading)
-          show(args[2])
+          await show(args[2])
           break
         case 'TJ':
           for (const item of list(a)) {
             if (typeof item === 'number') advance((-item * s.size) / 1000)
-            else show(item)
+            else await show(item)
           }
           break
         case 'BMC':
@@ -452,7 +469,9 @@ export async function program(
         case 'DP':
         case 'MP':
         case 'd0':
+          break
         case 'd1':
+          stencil = true
           break
         default:
           if (shown) warn(`Unknown PDF operator ${op} skipped`)
