@@ -1,9 +1,11 @@
 import type { AbortOptions } from '../../../abort.ts'
+import type { ImageDecoder } from '../../../codec.ts'
 import { linearToSrgb } from '../../../codecs/icc.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../../errors.ts'
+import { exposure } from './brightness.ts'
 import { camera } from './color.ts'
 import { type Dng, numbers, one } from './header.ts'
-import { correct, type Opcodes, opcodes } from './opcodes.ts'
+import { correct, correctShading, type Opcodes, opcodes } from './opcodes.ts'
 import { bands } from './rows.ts'
 
 function reflect(i: number, n: number) {
@@ -158,7 +160,7 @@ async function* calibrated(s: Settings, options: AbortOptions) {
           line[i++] =
             bad || sample === ops.bad
               ? NaN
-              : Math.max(0, (v - level - (black[pos + c] ?? 0)) * (maxima[c] ?? 1))
+              : Math.min(1, Math.max(0, (v - level - (black[pos + c] ?? 0)) * (maxima[c] ?? 1)))
         }
       }
       if (fix && y >= step) repair(ring, y - step, height, C, step)
@@ -230,9 +232,9 @@ function resample(
     }
   }
 }
-async function* rgb(s: Settings, options: AbortOptions) {
+async function* rgb(s: Settings, options: AbortOptions, step: number) {
   const { width, height, mosaic, d } = s
-  const lens = geometry(s.ops.warp, width, height)
+  const lens = step === 1 ? geometry(s.ops.warp, width, height) : undefined
   const lag = lens?.lag ?? 0
   const rows = Array.from({ length: 2 * lag + 1 }, () => new Float32Array(width * 3))
   const warped = new Float32Array(width * 3)
@@ -245,7 +247,7 @@ async function* rgb(s: Settings, options: AbortOptions) {
       if (r.done) throw invalidInput('Missing DNG samples.')
       ring = r.value
     }
-    if (y < 0) continue
+    if (y < 0 || (step > 1 && (y + d.top - d.info.crop.y) % step)) continue
     if (y < height) {
       const out = at(rows, y)
       if (mosaic) demosaic(ring, y, height, d.info.cfa, out)
@@ -254,10 +256,13 @@ async function* rgb(s: Settings, options: AbortOptions) {
         const mono = at(ring, y)
         for (let x = 0; x < width; x++) out[x * 3] = out[x * 3 + 1] = out[x * 3 + 2] = mono[x] ?? 0
       }
+      if (s.ops.shading?.beforeWarp) correctShading(out, y, s.ops.shading)
     }
     if (y >= lag) {
       if (lens) resample(rows, warped, y - lag, s, lens)
-      yield lens ? warped : at(rows, y)
+      const line = lens ? warped : at(rows, y)
+      if (s.ops.shading && !s.ops.shading.beforeWarp) correctShading(line, y - lag, s.ops.shading)
+      yield line
     }
   }
   await input.return()
@@ -270,15 +275,25 @@ function tone(v: number) {
   return v >= 1 ? 255 : v > 0 ? (curve[Math.round(v * 65535)] ?? 0) : 0
 }
 
-export async function* develop(d: Dng, options: AbortOptions) {
+export async function* develop(d: Dng, options: AbortOptions, guide?: () => Promise<ImageDecoder>) {
   const s = await setup(d, [])
+  if (guide) {
+    const { width, height } = d.info.crop
+    const meterStep = Math.max(1, Math.floor(height / 128))
+    const gain = await exposure(guide, width, height, render(s, options, meterStep), options)
+    for (let i = 0; i < s.matrix.length; i++) s.matrix[i] = (s.matrix[i] ?? 0) * gain
+  }
+  yield* render(s, options, 1)
+}
+async function* render(s: Settings, options: AbortOptions, step: number) {
+  const { d } = s
   const { crop } = d.info
   const { width, height } = crop
   const [a = 0, b = 0, c = 0, e = 0, f = 0, g = 0, h = 0, i = 0, j = 0] = s.matrix
   // Clip at camera white before mixing channels. Otherwise saturated lights turn magenta.
   const [red = 1, green = 1, blue = 1] = s.neutral
-  let y = d.top - crop.y
-  for await (const line of rgb(s, options)) {
+  let y = Math.ceil((d.top - crop.y) / step) * step
+  for await (const line of rgb(s, options, step)) {
     if (y >= 0 && y < height) {
       const data = new Uint8Array(width * 3)
       for (let x = (crop.x - d.left) * 3, k = 0; k < data.length; x += 3, k += 3) {
@@ -291,12 +306,16 @@ export async function* develop(d: Dng, options: AbortOptions) {
       }
       yield { x: 0, y, width, height: 1, stride: data.length, format: 'rgb8' as const, data }
     }
-    y++
+    y += step
   }
 }
 export async function developmentNote(d: Dng) {
   const warnings: string[] = []
   await setup(d, warnings)
+  if (d.root.getTagInfo?.(50940)) warnings.push('Skipped the profile tone curve.')
+  if (d.root.getTagInfo?.(50982)) warnings.push('Skipped the profile look table.')
+  if (d.root.getTagInfo?.(50938)) warnings.push('Skipped the profile hue and saturation map.')
+  if (d.root.getTagInfo?.(52525)) warnings.push('Skipped the profile gain table.')
   return [
     'Developed DNG raw samples with baseline exposure. Clipped to sRGB. Camera tone and local edits can differ.',
     ...warnings,

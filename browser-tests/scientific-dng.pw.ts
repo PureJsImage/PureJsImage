@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import sharp from 'sharp'
-import { makeDng } from '../tests/support/dng.ts'
+import { makeDng, opcode } from '../tests/support/dng.ts'
 import { loadBundles } from './load-bundles.ts'
 
 declare const inspectDng: typeof import('../src/inspect/index.ts')
@@ -41,4 +41,28 @@ test('uses the DNG crop for regions even with a larger preview', async ({ page }
     [...dng],
   )
   expect(reader).toBe('purejsimage/codecs/dng-raw')
+})
+
+test('corrects dark corners in a DNG', async ({ page }) => {
+  await loadBundles(page, { convertDng: 'src/convert/index.ts' })
+  const lens = new Uint8Array(56)
+  const view = new DataView(lens.buffer)
+  view.setFloat64(0, 1)
+  view.setFloat64(40, 0.5)
+  view.setFloat64(48, 0.5)
+  const input = makeDng({
+    linear: 1,
+    width: 5,
+    height: 5,
+    bits: 8,
+    pixels: new Uint8Array(25).fill(64),
+    extra: [[51022, 7, opcode(3, lens)]],
+  })
+  const result = await page.evaluate(
+    async (bytes) =>
+      Array.from((await convertDng.convert(Uint8Array.from(bytes), { format: 'png' })).bytes),
+    [...input],
+  )
+  const rgb = await sharp(Buffer.from(result)).raw().toBuffer()
+  expect([rgb[0], rgb[36]]).toEqual([171, 137])
 })
