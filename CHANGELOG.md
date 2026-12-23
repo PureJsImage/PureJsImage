@@ -8,6 +8,7 @@ All notable changes to PureJsImage are documented in this file.
 
 Find, compare and look:
 
+- [Find PDF words and their boxes](docs/draw-pdf-pages.md#find-a-word-and-draw-its-surroundings) with `paper.text()` in the source preview.
 - The [PDF page preview](docs/draw-pdf-pages.md#colors-patterns-and-transparency) draws gradients,
   meshes, tiling patterns, printing inks and transparency in RGB bands.
 - [Draw PDF scans and graphics](docs/draw-pdf-pages.md) in RGB bands from the source checkout. This preview shows boxes for text.
