@@ -14,20 +14,14 @@ This needs a version after 0.29.0. In Node.js, put two copies of a photo in
 ```js
 import { findCopies } from 'purejsimage'
 
-const report = await findCopies('photos', {
-  index: 'photos.index',
-  onProgress({ phase, completed, total }) {
-    if (completed === total) console.error(phase, completed)
-  },
-})
+const report = await findCopies('photos', { index: 'photos.index' })
 console.log(report.groups, report.failed, report.notes)
 console.log('Reused', report.reused)
 ```
 
-The two names should appear in one group with a `bytes` link. Run it again.
-Expect two reused files. A list can contain paths or named paths such as
+The two names should appear in one group with a `bytes` link. A second run reuses both files. A list can contain paths or named paths such as
 `{ name: 'a.jpg', input: '/photos/a.jpg' }`.
-Pass an `AbortSignal` as `signal` to cancel.
+Pass an `AbortSignal` as `signal` to stop.
 
 ## Find one picture
 
@@ -63,10 +57,9 @@ With `of`, the search follows links and lists matches in `files`.
 `groups` and `links` stay empty.
 
 **An empty list can mean the search stopped early.** Check `unchecked` and
-`notes`. The search can stop after several different pictures fail to match
-or at 128 candidates. Set `maxChecks` to 1 through 1024 to keep checking up
+`notes`. It can stop after several mismatches or at 128 candidates. Set `maxChecks` to 1 through 1024 to keep checking up
 to that limit. A tiny crop or a repeated pattern can still escape the search.
-Try a larger crop with distinctive details.
+Try a larger crop.
 
 Use [`locate`](locate.md) for a cutout on plain paper. On `unclear`, crop one object
 from the page. Search for that crop in the original with `of`.
@@ -99,8 +92,8 @@ if (first) {
 }
 ```
 
-In a browser pass PDFs and a crop as Files. A visual match estimates the edges. In a test with
-a 1024 by 768 crop of a PDF figure, the box was one pixel off on each axis.
+In a browser pass PDFs and a crop as Files. A visual match estimates the edges,
+so the box can be a pixel off.
 
 ## Pictures in a file
 
@@ -120,7 +113,6 @@ Links use the names. A group has `names` and the addresses in `pictures`.
 Use an address in `of` or in the input list to select a particular picture.
 For example, `findCopies([{ file, dataset: 2 }], { of: crop })` checks just
 that figure. A bare PDF includes its scanned pages and the figures on other pages.
-Group and link names stay relative to the folder.
 
 The search reads up to 4096 entries per file and notes any it skips. Raise
 `maxEntriesPerFile` or `--max-entries` up to 65536. A lower limit keeps the entries of an index.
@@ -196,17 +188,22 @@ If the reader needs a choice, extract the desired plane first.
 ## Reuse an index
 
 Give each collection its own private index. Open only indexes you made.
-Use one writer at a time. Give each sheet a new name outside the folder. The index holds names, facts, hashes,
+Give each sheet a new name outside the folder. The index holds names, facts, hashes,
 links, corner lists and thumbnails.
 
-For a large PDF scan or figure, it can also hold a compressed gray view
-with a long side of 512 pixels. Photos outside PDFs add no such data.
-[Search](https://github.com/PureJsImage/PureJsImage/blob/main/docs/pdf.md#limits) can use fewer shades and a smaller JPEG 2000
-ink layer. It opens the PDF for larger checks or if the view exceeds
-100 KiB. Check fine marks with `openView`.
+The first search reads every picture. Later questions take seconds. To follow a long
+search, pass `onProgress({ phase, completed, total, file, page })`. It runs per picture.
+The command reports to stderr every ten seconds, or every second in a terminal.
+If you stop it, run the same command again. It continues from the last save, about
+ten seconds back.
 
-Updates append new parts. Eight parts of one level merge. An interrupted
-write can leave the previous version readable. For damage or an older
+Node waits while another search writes the same index. It makes a hidden lock folder beside
+the index, so keep the index on a local disk. Use one writer at a time in the browser.
+
+For a large PDF scan or figure, the index also keeps a gray view with a long side of up to 512 pixels.
+[Search uses fewer shades](https://github.com/PureJsImage/PureJsImage/blob/main/docs/pdf.md#limits) for scans. Check fine marks with `openView`.
+
+An interrupted write can leave the previous version readable. For damage or an older
 format, check `notes` for a rebuild. If the signature is gone, use a new path.
 
 In a browser import `findCopies` from `purejsimage/browser`. Pass the selected
@@ -227,14 +224,14 @@ reads the query and can reopen candidates to check the pixels.
 ## Space
 
 A test index used 1.62 GB for 1,000 photos and 99,000 modified copies of
-their descriptions. Size depends on the corner count. Old parts
-can remain in the file after updates. A fresh index reclaims that space.
+their descriptions. Old parts can remain in the file after updates. A fresh index
+reclaims that space.
 
 A lookup uses a 4 MiB score table, a 1 MiB directory per active part read in
 turn, and up to 32 read buffers of 48 KiB each. Allow extra memory for decoding,
 the catalog and results. Building or updating the index and listing all groups
 also need the file inventory. For 1,000 photos and 200 copies the first group
-search used about 644 MiB of process memory. Browser byte indexes have a
+search used about 500 MiB of process memory. Browser byte indexes have a
 384 MiB limit and an update can hold both versions. Use a file handle for
 large collections. Split the collection before the index reaches 1,048,576
 entries including removed entries, or 16 MiB of catalog data.

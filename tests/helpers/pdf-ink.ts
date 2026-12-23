@@ -40,10 +40,15 @@ export async function thinInk(mode: 'plain' | 'stretch' | 'paper' = 'plain') {
   return objects(items)
 }
 
-export function maskedScan() {
+export function maskedScan(paper = false) {
   // A solid black layer made with imagecodecs.jpeg2k_encode(numpy.zeros((1024,1024),numpy.uint8),codecformat='J2K').
   const black = Buffer.from(
     '/0//UQApAAAAAAQAAAAEAAAAAAAAAAAAAAAEAAAABAAAAAAAAAAAAAABBwEB/1IADAAAAAEABQQEAAH/XAATQEBISFBISFBISFBISFBISFD/ZAAlAAFDcmVhdGVkIGJ5IE9wZW5KUEVHIHZlcnNpb24gMi41LjT/kAAKAAAAAAAeAAH/k9+AQBFQVK//b4+NgICAgID/2Q==',
+    'base64',
+  )
+  // The same call with numpy.full((1024,1024),255,numpy.uint8). Decode has no effect on JPEG 2000.
+  const white = Buffer.from(
+    '/0//UQApAAAAAAQAAAAEAAAAAAAAAAAAAAAEAAAABAAAAAAAAAAAAAABBwEB/1IADAAAAAEABQQEAAH/XAATQEBISFBISFBISFBISFBISFD/ZAAlAAFDcmVhdGVkIGJ5IE9wZW5KUEVHIHZlcnNpb24gMi41LjT/kAAKAAAAAAAeAAH/k8+0IBQAXK//f+zngICAgID/2Q==',
     'base64',
   )
   const cover = page(1024, 1024)
@@ -56,15 +61,19 @@ export function maskedScan() {
     for (let j = y; j < y + 16; j++) samples.fill(0, 512 * j + x, 512 * j + x + 28)
   }
   const size = '/Subtype/Image/Width 1024/Height 1024'
-  const image = streamObject(
-    `${size}/Filter/JPXDecode/ColorSpace/DeviceGray/Mask 6 0 R`,
-    black.toString('latin1'),
-  )
+  const layer = (data: Buffer, extra = '') =>
+    streamObject(`${size}/Filter/JPXDecode/ColorSpace/DeviceGray${extra}`, data.toString('latin1'))
   const mask = streamObject(
     `${size}/Filter/JBIG2Decode/ImageMask true`,
     Buffer.from(cover).toString('latin1'),
   )
-  const items = parts('1024 0 0 1024 0 0 cm /X Do', image, '', [mask])
+  const draw = '1024 0 0 1024 0 0 cm'
+  const items = paper
+    ? parts(`q ${draw} /X Do Q ${draw} /Y Do`, layer(white), '', [
+        layer(black, '/Mask 7 0 R'),
+        mask,
+      ])
+    : parts(`${draw} /X Do`, layer(black, '/Mask 6 0 R'), '', [mask])
   items[1] = items[1]?.replace('[0 0 2 1]', '[0 0 1024 1024]') ?? ''
   const file = new File([Uint8Array.from(objects(items))], 'scan.pdf')
   const of = Buffer.concat([Buffer.from('P5\n512 512\n255\n'), samples])

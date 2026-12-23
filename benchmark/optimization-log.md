@@ -20387,3 +20387,20 @@ and `inprogress-30` at `90e497d34` for the 400 photos.
   fewer than 6 matching blocks. One true pair with 31 agreeing corners starts
   with 3 blocks. Skip pairs by the corners in the index alone. Small true crops
   looked like pairs without a common part.
+- **COPY-11**, retained. A first question over 27 reports with 1,999
+  pictures went from 199.89 to 98.57 CPU seconds. Peak RSS went from
+  372 to 312 MiB. Node 26.15.1 ran on one CPU core with a new index
+  in each process. Count packed mask bits before placing the ink.
+  Read fewer paper samples and reduce the brightness of the page
+  directly. Make the gray view of each Flate figure while hashing it.
+  Keep large figure views that fit in 100 KiB without losing precision.
+  Saved views and checkpoints grew the index from 64 to 72 MiB.
+- **COPY-12**, rejected. Accept one fewer JPEG sample per axis when
+  picking a decoder level. A NASA page crop still matched, but the
+  agreement fell from 1.00 to 0.72. Keep the finer level.
+- **COPY-13**, retained. In large collections with saved PDF views,
+  check strong candidates through the first 32 before stopping early.
+  Two USGS pages fell near the cutoff after the change to the gray
+  views. In eight tests with crops from Poppler, the original index
+  found three source pages. The new one found four, including all three.
+  Both found all eight with the source page selected.

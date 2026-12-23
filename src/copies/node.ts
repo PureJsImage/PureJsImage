@@ -10,6 +10,7 @@ import { FileSource, type ImageInput } from '../node-source.ts'
 import { type Question, refuseUrl, reopen, split } from './address.ts'
 import { fileStamp, folderSnapshot } from './folder.ts'
 import { capacity, type Store } from './lists.ts'
+import { lock } from './lock.ts'
 import { MemoryStore } from './memory.ts'
 import { nodeStore } from './node-store.ts'
 import { finishQuestion, question } from './question.ts'
@@ -41,9 +42,57 @@ export async function scan(files: Files, options: Options) {
   throwIfAborted(signal)
   if (index !== undefined && (!index || typeof index !== 'string'))
     throw invalidInput('Choose a path for the copies index.')
-  const before = index ? await fileInfo(index) : undefined
-  if (before && !before.isFile()) throw invalidInput('Choose a regular index file.')
+  const { onProgress } = options
+  if (!onProgress) return withIndex(files, options)
+  // A large page can take longer than a second. Its decoder yields to
+  // the event loop when there is a signal to check.
+  const controller = new AbortController()
+  const stop = signal ? AbortSignal.any([signal, controller.signal]) : controller.signal
+  let latest: Parameters<typeof onProgress>[0] = {
+    phase: 'index',
+    file: index ?? '',
+    completed: 0,
+    total: 0,
+  }
+  let last = performance.now()
+  const timer = setInterval(() => {
+    if (stop.aborted || performance.now() - last < 950) return
+    last = performance.now()
+    try {
+      onProgress({ ...latest })
+    } catch (error) {
+      controller.abort(error)
+    }
+  }, 500)
+  try {
+    return await withIndex(files, {
+      ...options,
+      signal: stop,
+      onProgress(event) {
+        last = performance.now()
+        latest = event
+        onProgress(event)
+      },
+    })
+  } finally {
+    clearInterval(timer)
+  }
+}
+
+async function withIndex(files: Files, options: Options) {
+  const { index } = options
   if (!index) return collect(files, options, new MemoryStore())
+  const unlock = await lock(index, options)
+  try {
+    throwIfAborted(options.signal)
+    return await onDisk(files, options, index)
+  } finally {
+    await unlock()
+  }
+}
+async function onDisk(files: Files, options: Options, index: string) {
+  const before = await fileInfo(index)
+  if (before && !before.isFile()) throw invalidInput('Choose a regular index file.')
   const handle = await open(index, before ? 'r+' : 'wx+', 0o600)
   try {
     const stat = await handle.stat({ bigint: true })
