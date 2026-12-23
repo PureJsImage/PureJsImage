@@ -112,7 +112,7 @@ it('accounts for every registered reader and public operation', () => {
   expect([scientificBrowserReaderCatalog.length, geoCandidates.length, codecs.length]).toEqual([
     140, 36, 16,
   ])
-  expect([...registered, ...codecs].sort()).toEqual([...new Set([...names, 'dng'])].sort())
+  expect([...registered, ...codecs].sort()).toEqual(names.sort())
   expect(readdirSync('src/readers').filter((f) => f.endsWith('.ts'))).toEqual(['pdf.ts'])
   // Program runners and inventory helpers do not take an individual picture selection.
   expect(
