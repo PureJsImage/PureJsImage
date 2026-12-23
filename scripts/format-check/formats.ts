@@ -116,7 +116,7 @@ export const formats: Record<string, Format> = {
     required: ['sensor', 'DNG development'],
     guide: 'docs/dng.md',
     manifest: ['purejsimage/dng'],
-    claims: '030db7ba3db776c9b1440442840da970c0e39d3cda7c0b858697c4bcd13189fe',
+    claims: '34ec19a50fbd676548970051bdf0ba0d5f3adec44e73fe199f28fc634e7aa17d',
     review: pending,
     read: (file) => scientific(dngReader, file),
     missing: /DNG.*(?:compression|opcode|pattern).*unsupported/i,
