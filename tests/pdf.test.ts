@@ -63,6 +63,9 @@ it('lists eight at a time and refuses visible marks without losing the figures',
     datasetCount: 12,
     nextDataset: 8,
     pdf: { omittedDatasets: 4, pages: [{ scan: false, text: true, drawings: true }] },
+    message: expect.stringContaining(
+      'The list stops at figure 7. For the next ones, inspect again with dataset: 8.',
+    ),
   })
   expect((await inspect(file, { dataset: 8 })).datasets).toHaveLength(4)
   expect(await samples(file, { dataset: 11 })).toEqual(blackWhite)

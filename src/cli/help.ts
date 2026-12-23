@@ -205,7 +205,7 @@ const usage = {
       `purejsimage verify --bundle result --mode original ${exampleInput}`,
     ],
     result:
-      'Check saved files, recompute embedded samples or compare with the original acquisition.',
+      'Check saved files, recompute embedded samples or compare with the original acquisition. The result says verified: true or false. False exits 1.',
     about: ['readers', 'measurement'],
   },
 } as const satisfies Record<string, Usage>
@@ -244,8 +244,7 @@ export const flagsOf = (command: Command) => [
   ),
 ]
 
-const output =
-  'Read one JSON result on stdout. Errors use JSON on stderr. A comparison that differs returns verified=false on stdout.'
+const output = 'Read one JSON result on stdout. Errors use JSON on stderr.'
 const exitCodes = {
   success: 0,
   errorOrMismatch: 1,

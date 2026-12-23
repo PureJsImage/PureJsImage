@@ -8,7 +8,7 @@ import type { Inspection, InspectionOptions } from './types.ts'
 export function suggest(
   opened: Opened,
   options: InspectionOptions,
-  reports: Pick<Inspection, 'datasets' | 'datasetCount' | 'layers' | 'limits'>,
+  reports: Pick<Inspection, 'datasets' | 'datasetCount' | 'nextDataset' | 'layers' | 'limits'>,
   issue?: string,
 ): Pick<Inspection, 'next' | 'message'> {
   const { dataset, reader } = options
@@ -63,6 +63,11 @@ export function suggest(
       )
     if (first)
       hint.push(`For the first listed figure, use openImage({ file, dataset: ${first.index} }).`)
+    const more = reports.nextDataset
+    if (more !== undefined)
+      hint.push(
+        `The list stops at figure ${more - 1}. For the next ones, inspect again with dataset: ${more}.`,
+      )
     step.message = hint.join(' ')
   }
   if (

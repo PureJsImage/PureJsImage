@@ -42,7 +42,8 @@ import { writeFile } from 'node:fs/promises'
 import { openView } from 'purejsimage'
 
 const view = await openView('galaxy.jpg', { maxEdge: 480 })
-await writeFile('overview.jpg', view.overview.bytes)
+const { overview } = view
+await writeFile(overview.mimeType === 'image/png' ? 'overview.png' : 'overview.jpg', overview.bytes)
 console.log(view.hidden.split('.')[0]) // Letters smaller than about 9 pixels of the file are not readable here, and other small marks can be missing
 
 const part = await view.zoom({ x: 280, y: 130, width: 160, height: 140 })

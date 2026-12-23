@@ -16,8 +16,7 @@ console.log(result.mimeType, result.width, result.height) // image/webp 480 326
 npx purejsimage convert galaxy.jpg small.webp --width 480 --max-bytes 12000
 ```
 
-A photo is turned upright and changed to sRGB. Nothing is enlarged. EXIF, XMP and the color profile
-are not copied, so the place where a photo was taken stays private.
+Photos come out upright in sRGB without enlargement. Conversion drops EXIF, XMP and color profiles.
 
 It reads these [image formats](index.md#image-formats), and the FITS, GeoTIFF, NetCDF, microscope and
 other files that [`inspect`](inspect.md) opens. A chain of [blocks](blocks.md) can also be the input.
@@ -160,6 +159,8 @@ console.log(small.height, square.height) // 271 200
 ## When a file holds several images
 
 For a PDF, use `page` for a scan or `dataset` for a figure. `inspect` lists them.
+A PDF logo keeps its transparency in PNG and WebP. JPEG puts it on white and `changes` says so.
+
 A slide gives its scan. For other files `convert` asks. The error has a `code` that starts with
 `CHOOSE_`, `choices` and `suggested`, a full recipe. `choose: 'suggested'` runs it.
 For NumPy arrays, see [axes](block-reference.md#arrays-without-axis-names).
@@ -171,8 +172,7 @@ const error = await convert('raman.wdf', { format: 'png' }).catch((error) => err
 console.log(error.code, error.choices[0].axis, error.choices[0].length) // CHOOSE_PLANE shift 4
 ```
 
-The command prints the same facts. Its exit code is 2, or 1 for a failure. The class
-`ChoiceError` and all types come from `purejsimage/convert`.
+The CLI exits 2 for a choice or 1 for failure. Import `ChoiceError` and types from `purejsimage/convert`.
 
 ## Third argument
 

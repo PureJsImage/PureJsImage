@@ -52,8 +52,7 @@ These calls need version 0.29.0 or newer.
 
 ## The report from inspect
 
-If a path does not exist, `inspect` throws an `ImageError` before it can return a report.
-Once the file opens, check `status` for problems reading its contents.
+If a path does not exist, `inspect` throws an `ImageError`. Otherwise check `status`.
 
 | `status` | Meaning |
 | --- | --- |
@@ -77,13 +76,19 @@ An `open` status covers the header only. Damaged pixel data shows up when it is 
 The report leaves out names that the file gives to its channels, because they can identify people.
 `extract` returns them in `sidecar`, as `source.datasetId` and `components[].name`.
 
+## List every figure in a PDF
+
+Use each entry's `index` and `pdf.page`. Pages start at 1.
+If `nextDataset` is 8, run `npx purejsimage inspect paper.pdf --dataset 8`.
+Repeat until there is no `nextDataset`.
+
 ## Choose a plane
 
 Every call after `inspect` works on one plane of one dataset.
 
 | Option | Meaning |
 | --- | --- |
-| `dataset` | Zero-based index in `datasets` |
+| `dataset` | The zero-based `index` of the dataset in the file |
 | `channel` | A color channel or spectral band |
 | `at` | Index on any other axis, such as `{ z: 3 }` |
 | `frame` | Frame of an animation or time series |
