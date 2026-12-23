@@ -1,10 +1,17 @@
 import { rgb, spaceOf } from '../readers/pdf/colors.ts'
 import type { File } from '../readers/pdf/file.ts'
 import { type Figure, info, type Matrix } from '../readers/pdf/pages.ts'
-import { decode, masked, packedBits, type Scale, withOpacity } from '../readers/pdf/pixels.ts'
+import {
+  compressedRgb,
+  decode,
+  masked,
+  packedBits,
+  type Scale,
+  withOpacity,
+} from '../readers/pdf/pixels.ts'
 import { reduceRows } from '../readers/pdf/reduced.ts'
 import { canReadRows, openRows } from '../readers/pdf/rows.ts'
-import { bad, bound, type Dict, type Stream } from '../readers/pdf/syntax.ts'
+import { bad, bound, type Dict, type Stream, stream } from '../readers/pdf/syntax.ts'
 import { inverse, type Room } from './path.ts'
 
 interface Samples {
@@ -17,6 +24,7 @@ export interface Picture extends Samples {
   back: Matrix
   smooth: boolean
   stencil: boolean
+  mask?: Picture
 }
 
 // Average source cells before transforming them. A packed scan needs no
@@ -114,8 +122,48 @@ export async function loadPicture(
       return { ...small, stencil, back, smooth }
     }
   }
+  const soft = stream(file.get(source.dict.get('SMask')))
+  const value = soft ?? file.get(source.dict.get('Mask'))
+  const mask = stream(value)
+  if (
+    mask &&
+    !mask.dict.has('Matte') &&
+    (reducing ||
+      file.get(mask.dict.get('Width')) !== width ||
+      file.get(mask.dict.get('Height')) !== height ||
+      (file.get(mask.dict.get('Interpolate')) === true) !==
+        (file.get(source.dict.get('Interpolate')) === true))
+  ) {
+    // The mask has its own sample grid. Reducing it to the picture's grid
+    // first would lose the silhouette of a high resolution stencil.
+    if (mask.dict.has('SMask') || mask.dict.has('Mask')) bad()
+    const dict = new Map(source.dict)
+    dict.delete('SMask')
+    dict.delete('Mask')
+    room.left += w * h * 4
+    const base = await loadPicture(file, { ...source, dict }, resources, matrix, room)
+    const opacity = await loadPicture(file, mask, resources, matrix, room)
+    if (!soft && !opacity.stencil)
+      for (let i = 0; i < opacity.pixels.length; i++)
+        opacity.pixels[i] = 255 - Number(opacity.pixels[i])
+    opacity.stencil = true
+    base.mask = opacity
+    return base
+  }
   const rows = !masked(fig) && canReadRows(file, fig)
   const compressed = encoding === 'DCTDecode' || encoding === 'JPXDecode'
+  if (compressed && Array.isArray(value)) {
+    bound(width * height * 8 <= room.left + 4 * w * h)
+    const alpha = new Uint8Array(width * height).fill(255)
+    for await (const pixels of compressedRgb(file, fig, 1, undefined, undefined, {
+      ranges: file.nums(value),
+      alpha,
+    })) {
+      const src = { width, height, pixels, alpha }
+      return { ...(reducing ? await shrink(file, src, w, h) : src), stencil, back, smooth }
+    }
+    bad()
+  }
   const ratio = Math.min(width / w, height / h)
   let scale: Scale = ratio >= 8 ? 8 : ratio >= 4 ? 4 : ratio >= 2 ? 2 : 1
   if (
@@ -159,7 +207,12 @@ export function prepare(pic: Picture) {
     pixels[i] = Math.round((Number(pixels[i]) * Number(alpha[Math.floor(i / 3)])) / 255)
 }
 export function sample(pic: Picture, x: number, y: number, paint: number) {
-  const { back, width, height, pixels, alpha, stencil, smooth } = pic
+  const base = sampleAt(pic, pic.back, x, y, paint)
+  if (!pic.mask) return base
+  return (base & 0xffffff) | (sampleAt(pic.mask, pic.back, x, y, 0) & 0xff000000)
+}
+function sampleAt(pic: Picture, back: Matrix, x: number, y: number, paint: number) {
+  const { width, height, pixels, alpha, stencil, smooth } = pic
   const u = Math.max(0, Math.min(width - 1, (x * back[0] + y * back[2] + back[4]) * width))
   const v = Math.max(0, Math.min(height - 1, (1 - x * back[1] - y * back[3] - back[5]) * height))
   const i = Math.floor(u),

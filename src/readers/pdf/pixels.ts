@@ -115,6 +115,7 @@ export async function* compressedRgb(
   scale: Scale,
   region?: Area,
   stripHeight?: number,
+  colorKey?: { ranges: number[]; alpha: Uint8Array },
 ) {
   const { source: s, resources, encoding, width, height } = fig
   const d = s.dict
@@ -150,7 +151,19 @@ export async function* compressedRgb(
       space = { channels: image.count, kind: image.count === 1 ? 'gray' : 'rgb' }
     if (image.count !== space.channels) unsupported()
     const decode = d.has('Decode') ? file.nums(d.get('Decode'), space.channels * 2) : undefined
-    if (image.count === 3 && space.kind === 'rgb' && !decode) {
+    if (colorKey) {
+      if (colorKey.ranges.length !== image.count * 2 || stripHeight || scale !== 1) bad()
+      yield rgb(
+        image.result,
+        image.width,
+        image.height,
+        8,
+        space,
+        decode,
+        colorKey.ranges,
+        colorKey.alpha,
+      )
+    } else if (image.count === 3 && space.kind === 'rgb' && !decode) {
       if (profile) applyRgbIcc(image.result, profile)
       yield image.result
     } else yield rgb(image.result, image.width, image.height, 8, space, decode)

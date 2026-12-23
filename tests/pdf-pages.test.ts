@@ -1,3 +1,4 @@
+import sharp from 'sharp'
 import { expect, it } from 'vitest'
 import { ImageError } from '../src/errors.ts'
 import { openPdfPages } from '../src/pdf-pages/index.ts'
@@ -260,3 +261,24 @@ it('finishes 2000 seeded damaged content streams within a bounded draw', async (
   expect(ok).toBeGreaterThan(0)
   expect(ok).toBeLessThan(2000)
 }, 2500)
+it('uses the mask grid even on a one-pixel picture and when scaling a scan down', async () => {
+  const img = streamObject(
+    '/Subtype/Image/Width 1/Height 1/BitsPerComponent 8/ColorSpace/DeviceGray/Mask 6 0 R',
+    '\0',
+  )
+  const mask = streamObject('/Subtype/Image/Width 4/Height 1/ImageMask true', '0')
+  const p = await read(pdf('2 0 0 1 0 0 cm /X Do', img, '', [mask]))
+  expect([...p.data]).toEqual([0, 0, 0, 255, 255, 255])
+})
+it('checks a JPEG color key before mapping the decoded colors', async () => {
+  const jpeg = await sharp({ create: { width: 8, height: 8, channels: 3, background: 'black' } })
+    .jpeg()
+    .toBuffer()
+  const img = streamObject(
+    '/Subtype/Image/Width 8/Height 8/BitsPerComponent 8/ColorSpace/DeviceRGB/Mask[0 5 0 5 0 5]/Filter/DCTDecode',
+    jpeg.toString('latin1'),
+  )
+  const p = await read(pdf('2 0 0 1 0 0 cm /X Do', img), { background: [20, 30, 40] })
+  expect(p.notes).toEqual([])
+  expect(p.at(0, 0)).toBe(0x141e28)
+})
