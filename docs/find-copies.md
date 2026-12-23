@@ -6,7 +6,7 @@
 a small part of another one. It reads photos, PDF scans and figures, PSD layers and TIFF pages.
 [Try it in your browser](https://purejsimage.com/copies/), or run
 `purejsimage copies photos --index photos.index --sheet groups.png`.
-The command prints JSON. Each group starts a new row.
+The command prints JSON and draws each group as rows of `groups.png`.
 
 This needs a version after 0.29.0. In Node.js, put two copies of a photo in
 `photos`. Save this as `copies.mjs` and run `node copies.mjs`.
@@ -49,7 +49,8 @@ console.log(failed, notes)
 
 For JSON, run
 `purejsimage copies photos --of detail.jpg --index photos.index`.
-Add `--max-checks 200` when a note says that candidates were not checked.
+Add `--max-checks 200` when a note says that candidates were not checked. Add `--sheet NEW.png`,
+or `sheet: true` in code for `report.sheet.bytes`, to see up to 20 places next to your picture.
 
 `places` starts with the closest agreement. Each `picture` is a [picture address](https://github.com/PureJsImage/PureJsImage/blob/main/docs/picture-addresses.md).
 A folder gives absolute paths. A list gives back the paths, bytes or files you passed.
@@ -67,15 +68,8 @@ or at 128 candidates. Set `maxChecks` to 1 through 1024 to keep checking up
 to that limit. A tiny crop or a repeated pattern can still escape the search.
 Try a larger crop with distinctive details.
 
-Use `locate` for a cutout on plain paper. On `unclear`, crop one object
+Use [`locate`](locate.md) for a cutout on plain paper. On `unclear`, crop one object
 from the page. Search for that crop in the original with `of`.
-
-```js
-import { locate } from 'purejsimage'
-
-const found = await locate('cutout.png', { in: 'page.jpg' })
-console.log(found.answer === 'yes' ? found.corners : found.reason)
-```
 
 ## Zoom into a figure in a PDF
 

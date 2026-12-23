@@ -15,6 +15,12 @@ export interface LookOptions {
   readonly step?: number | string
   /** The part to show, in full-resolution pixels. At most 1,568 pixels a side. */
   readonly region?: Readonly<CropOptions>
+  /**
+   * After `compare`, one row for each place: the picture "with", this one turned and scaled to
+   * match, and the difference. When no place is listed, it shows the strongest ones that were
+   * rejected.
+   */
+  readonly sheet?: boolean
 }
 
 export interface LookPanel {
@@ -27,7 +33,11 @@ export interface LookPanel {
   readonly area: Readonly<CropOptions>
 }
 
-export function checkLook({ panelSize = 320, region }: LookOptions) {
+export function checkLook({ panelSize = 320, region, sheet, step }: LookOptions) {
+  if (sheet !== undefined && typeof sheet !== 'boolean')
+    throw invalidInput('Set "sheet" to true or false.')
+  if (sheet && (region !== undefined || step !== undefined))
+    throw invalidInput('Use "sheet" without "step" and "region".')
   if (!Number.isSafeInteger(panelSize) || panelSize < 64 || panelSize > 1024)
     throw invalidInput('Set panelSize to a whole number from 64 to 1024.')
   if (region === undefined) return

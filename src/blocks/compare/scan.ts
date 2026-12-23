@@ -41,7 +41,7 @@ export function compareScans(
   const { a, b, softened } = evenSharpness(followed, small.b.slice(), width, height)
   evenTones(small, a, b, tints.strong)
   evenRest(small, a, b, tints.group)
-  const { level, match } = findPlaces(a, b, small, tints.strength, mark)
+  const { level, match, mark: markFor, rejected } = findPlaces(a, b, small, tints.strength, mark)
   // On sparse pages the few busy windows can all lie on the edge of the paper.
   // Alignment already checked scattered marks across the page.
   if (!sparse && match > 0.7) return
@@ -51,6 +51,9 @@ export function compareScans(
   const lit = present.map((i) => Number(light.gain[i - 1]) * usual + Number(light.offset[i - 1]))
   return {
     level,
+    rejected,
+    // A mark in the picture with more contrast is weaker in the other one, and more so in shadows.
+    mark: markFor(1.4 / Math.min(1, contrast)),
     light: {
       ...light,
       side: side * small.factor,

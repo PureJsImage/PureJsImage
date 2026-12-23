@@ -1,3 +1,4 @@
+import type { SheetPicture } from '../sheet/pairs.ts'
 import { blur, features, featuresOf, type Gray, negativeOf, reduce } from './features.ts'
 import { inverse, type Matrix, placements, point } from './fit.ts'
 import { type Region, rescale, verify } from './verify.ts'
@@ -32,7 +33,12 @@ export interface Location {
   toWhole: (x: number, y: number) => { x: number; y: number }
   toPart: (x: number, y: number) => { x: number; y: number }
 }
-export type Result = Location | { answer: 'no' | 'unclear'; reason: string }
+/** What the picture in `sheet` needs. */
+interface WithSheet {
+  /** With `sheet: true`: the part, its place in the whole, and the difference. */
+  sheet?: SheetPicture
+}
+export type Result = (Location | { answer: 'no' | 'unclear'; reason: string }) & WithSheet
 export interface Picture extends Gray {
   originalWidth?: number
   originalHeight?: number
@@ -141,7 +147,12 @@ function checkPosition(
   return found
 }
 
-export function match(part: Picture, whole: Picture): Result {
+/** `tried` gets the places that some details fit, when the answer is not yes. */
+export function match(
+  part: Picture,
+  whole: Picture,
+  tried?: (place: Location, quality: number) => void,
+): Result {
   const p = reduce(part),
     w = reduce(whole)
   const uncertain = {
@@ -224,6 +235,7 @@ export function match(part: Picture, whole: Picture): Result {
       if (first.count >= (found.matched ? possibleSupport : 10)) possible = true
       const det = found.m.a * found.m.d - found.m.b * found.m.c
       if (!Number.isFinite(det) || Math.abs(det) < 0.0001) continue
+      tried?.(done(found, inverted), found.quality)
       const patch =
         found.connected >= 6 &&
         (first.count >= possibleSupport || found.same >= 0.62) &&
@@ -249,6 +261,7 @@ export function match(part: Picture, whole: Picture): Result {
         const unusual = (mirror || found.m.a < 0) && found.same < 0.55
         if ((many || unusual) && second.count >= first.count * 0.8) return ambiguous
         const alt = verify(input, w, second.m)
+        tried?.(done(alt, inverted), alt.quality)
         if (
           alt.connected >= 6 &&
           alt.matched >= found.matched * 0.76 &&

@@ -1,5 +1,8 @@
+import type { Area } from '../../engine/types.ts'
 import { lessDetail } from './align.ts'
 import { cellMeans, contrastOf, type LightMap, middle } from './light.ts'
+import { type Mark, smallestMark, spot } from './marks.ts'
+import { Near } from './near.ts'
 import { compareScans, type Everywhere } from './scan.ts'
 import { type Small, scanBytes } from './small.ts'
 
@@ -9,6 +12,10 @@ export interface Noise {
   readonly across: number
   readonly keep: Uint8Array
   readonly level: number
+  /** The smallest solid mark that shows nearly everywhere. Nothing when none can be named. */
+  readonly mark: Mark | undefined
+  /** The strongest differences that were taken for noise, strongest first. */
+  readonly near: readonly Area[]
   /** Set when paper, light or contrast differ in the whole picture. */
   readonly scans?: Scans
 }
@@ -45,6 +52,28 @@ const quarters = 11
 /** Fewer cells do not show what the light does. */
 const fewest = 200
 const fields = quarters + 4
+
+/** What the brightness of a cell has to exceed, for one pair of pictures. */
+interface Rule {
+  readonly smaller: boolean
+  readonly scale: number
+  readonly limit: number
+  /** Usual brightness of the first picture minus the second one. */
+  readonly shift: number
+}
+
+/** True when the brightness of a cell differs more than compression and resizing explain. */
+const stands = (
+  { smaller, scale, limit }: Rule,
+  light: number,
+  peak: number,
+  spread: number,
+  contrast: number,
+  edge: number,
+) =>
+  light > limit + contrast * (smaller ? 0.4 : 0.08) + 0.35 * spread ||
+  peak > (smaller ? 30 : 20) + 0.22 * contrast ||
+  spread * edge > (scale > 1.05 ? 58 : 42)
 
 /** Compression changes individual pixels around edges. Over a small area
  * those errors tend to cancel. An edit often moves the whole area together. */
@@ -202,14 +231,19 @@ export class Evidence {
     })
     grow(-bytes)
     if (!found) return
-    const { level, everywhere, light } = found
+    const { level, everywhere, light, mark, rejected } = found
     const keep = new Uint8Array(count.length)
     for (let cell = 0; cell < count.length; cell++) {
       if (!count[cell]) continue
       if (place[cell] || a[cell * fields + missing]) keep[cell] = 1
       else count[cell] = 0
     }
-    return { size, across, keep, level: Math.round(level), scans: { everywhere, light, place } }
+    return {
+      ...{ size, across, keep, mark },
+      near: rejected.list(small.factor),
+      level: Math.round(level),
+      scans: { everywhere, light, place },
+    }
   }
 
   /** Only suppress differences when small errors occur across the picture.
@@ -251,8 +285,10 @@ export class Evidence {
     if (Math.abs(shift) > 14 || level > 30) return
 
     const keep = new Uint8Array(count.length)
+    const near = new Near()
     const smaller = (scale ?? 1) < lessDetail
     const limit = (smaller ? 8 : 5) + Math.min(5, level * 0.4)
+    const rule = { smaller, scale: scale ?? 1, limit, shift }
     for (let cell = 0, i = 0; cell < count.length; cell++, i += fields) {
       if (!count[cell]) continue
       if (a[i + missing]) {
@@ -279,9 +315,7 @@ export class Evidence {
       for (let k = i + quarters; k < i + fields; k++)
         peak = Math.max(peak, Math.abs((Number(a[k]) * 4) / (size * size) - shift))
       const strong =
-        light > limit + detail + 0.35 * spread ||
-        peak > (smaller ? 30 : 20) + 0.22 * contrast ||
-        spread * edge > ((scale ?? 1) > 1.05 ? 58 : 42) ||
+        stands(rule, light, peak, spread, contrast, edge) ||
         tint > (smaller ? 32 : 19) + 0.55 * color
       // A small color shift can move both luma and chroma. Recover the
       // largest mean RGB difference after removing the brightness shift.
@@ -297,8 +331,120 @@ export class Evidence {
         (!smaller || color < 9) &&
         channel > 11 + detail + 0.2 * spread + 0.4 * color
       if (strong || weak) keep[cell] = 1
-      else count[cell] = 0
+      else {
+        count[cell] = 0
+        near.add(
+          Math.max(
+            light / (limit + detail + 0.35 * spread),
+            peak / ((smaller ? 30 : 20) + 0.22 * contrast),
+            (spread * edge) / (rule.scale > 1.05 ? 58 : 42),
+            tint / ((smaller ? 32 : 19) + 0.55 * color),
+          ),
+          (cell % across) * size,
+          Math.floor(cell / across) * size,
+          size,
+          size,
+        )
+      }
     }
-    return { size, across, keep, level }
+    return { size, across, keep, level, mark: this.#mark(rule), near: near.list(1) }
   }
+
+  /** Try solid marks on the sums of the cells, without going back to the pixels. */
+  #mark(rule: Rule): Mark | undefined {
+    const { sums: a, size, across } = this
+    const { scale, shift } = rule
+    const cells = a.length / fields
+    const half = size / 2
+    // The smaller picture spreads a mark over the pixels next to it.
+    const blur = scale < 1 ? 1 / scale : 1
+    const profiles = new Map<string, Profile>()
+    const profile = (side: number, start: number) => {
+      const key = `${side} ${start}`
+      const known = profiles.get(key) ?? profileOf(side, start, blur, half)
+      profiles.set(key, known)
+      return known
+    }
+    const sides = [1, 1.5, 2, 3, 4, 6, 8].map((n) => n * size)
+    return smallestMark(
+      sides,
+      (place, side, levels) => {
+        const cell = spot(place, cells)
+        const over = profile(side, (place * 3) % size)
+        const down = profile(side, (place * 5) % size)
+        const left = cell % across
+        const top = Math.floor(cell / across)
+        if (left + over.cells > across || (top + down.cells) * across > cells) return
+        let shown = false
+        for (let y = 0; y < down.cells; y++)
+          for (let x = 0; x < over.cells; x++) {
+            const i = (cell + y * across + x) * fields
+            const n = Number(a[i + pixels])
+            // The edge of the picture has cells of its own size.
+            if (n < size * size || a[i + missing]) return
+            if (shown) continue
+            const light = Number(a[i + brightness]) / n
+            const texture = Math.max(0, Number(a[i + squares]) / n - light * light)
+            const covered = Number(over.sums[2 * x]) + Number(over.sums[2 * x + 1])
+            const all = covered * (Number(down.sums[2 * y]) + Number(down.sums[2 * y + 1]))
+            const power2 = Number(over.squares[x]) * Number(down.squares[y])
+            const apart = Number(a[i + luma]) / n
+            // Darker on light paper, and lighter on a dark place.
+            const change = light > 128 ? levels : -levels
+            const mean = apart + (change * all) / n
+            const spread = Math.sqrt(
+              Math.max(
+                0,
+                (Number(a[i + power]) +
+                  2 * change * apart * all +
+                  change * change * power2 +
+                  texture * all) /
+                  n -
+                  mean * mean,
+              ),
+            )
+            const add = change / 2
+            const contrast = Math.sqrt(
+              Math.max(0, texture + (add * add * power2) / n - ((add * all) / n) ** 2),
+            )
+            let peak = 0
+            for (let q = 0; q < 4; q++) {
+              const part = Number(over.sums[2 * x + (q & 1)]) * Number(down.sums[2 * y + (q >> 1)])
+              const sum = Number(a[i + quarters + q]) + change * part
+              peak = Math.max(peak, Math.abs((sum * 4) / (size * size) - shift))
+            }
+            shown = stands(rule, Math.abs(mean - shift), peak, spread, contrast, 1)
+          }
+        return shown
+      },
+      spareFor(scale),
+    )
+  }
+}
+
+/** One side of a mark: how much of it lies in each cell, and in each half of a cell. */
+interface Profile {
+  readonly cells: number
+  readonly sums: Float64Array
+  readonly squares: Float64Array
+}
+
+/** Compression and resizing take more from a mark than the sums can tell. Tuned on 34 pictures. */
+const spareFor = (scale: number) => (scale < 0.6 ? 1.4 : 1.15)
+
+function profileOf(side: number, start: number, blur: number, half: number): Profile {
+  const reach = Math.ceil(blur)
+  const cells = Math.ceil((start + side + 2 * reach) / (2 * half))
+  const sums = new Float64Array(2 * cells)
+  const squares = new Float64Array(cells)
+  for (let x = 0; x < 2 * half * cells; x++) {
+    // The share of a mark that a box of `blur` pixels around this pixel sees.
+    const from = Math.max(start + reach, x + 0.5 - blur / 2)
+    const to = Math.min(start + reach + side, x + 0.5 + blur / 2)
+    const value = Math.max(0, to - from) / blur
+    const at = Math.floor(x / half)
+    sums[at] = Number(sums[at]) + value
+    squares[at >> 1] = Number(squares[at >> 1]) + value * value
+  }
+  return { cells, sums, squares }
 }

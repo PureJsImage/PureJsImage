@@ -22,6 +22,10 @@ Find, compare and look:
 - `compare` lists what changed between [two scans of one page](docs/locate.md#compare-two-scans-or-photos), or between two
   versions of a photo. The report says when paper, light, contrast, color or sharpness differ in the whole picture, and the
   places leave that out. The table has up to 20 places instead of five.
+- See the evidence in one picture. `purejsimage compare`, `locate` and `copies --of` take `--sheet NEW.png`, and in code use
+  `look({ sheet: true })`, `locate(part, { in, sheet: true })` and `findCopies(files, { of, sheet: true })`. Each row shows a
+  place in the first picture, the same place in the second one, turned and scaled to match, and the difference.
+- The report of `compare` names the smallest solid mark that would be listed in these two pictures.
 - [View a large picture](docs/view.md) as a model sees it with `openView` or `purejsimage view FILE`. It writes an overview that the
   model gets without further shrinking, says what is too small to see, and names the command that shows a part at full size.
 - [Clean scanned pages](docs/pages.md) with `openImage`. Correct tilt, perspective and shadows, mark ink, remove specks and

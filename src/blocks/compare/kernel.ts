@@ -240,6 +240,17 @@ export function connect(whole: Step, values: OperationJsonObject, context: Conte
       scaleY: a.layout.scaleY,
     },
     table,
+    ...(numbered
+      ? {}
+      : {
+          sheet: async (platform) =>
+            (await import('./sheet.ts')).sheetOf(
+              context,
+              key,
+              { after: a, before: fit ? other : b, changes, fit },
+              platform,
+            ),
+        }),
     ...(fit || automatic
       ? {
           found: derived(

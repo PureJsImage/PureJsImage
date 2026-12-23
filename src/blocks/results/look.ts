@@ -31,6 +31,8 @@ export interface LookRequest {
   /** Only the last step, one image pixel for each picture pixel. */
   readonly single?: boolean
   readonly region?: Readonly<CropOptions>
+  /** The places of a comparison in place of the steps. */
+  readonly sheet?: boolean
 }
 
 export interface LookPicture {

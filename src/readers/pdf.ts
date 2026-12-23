@@ -12,6 +12,7 @@ import {
 } from '../scientific/dataset.ts'
 import { oneTileShape } from '../scientific/plane-storage.ts'
 import { arrayDocument, type ScientificOpenContext } from '../scientific/reader.ts'
+import { searchView } from '../search-view.ts'
 import { createImageSource, type ImageInput, readExactly, withSourceSession } from '../source.ts'
 import { Turns } from '../turns.ts'
 import { sameOnEachPage } from './pdf/colors.ts'
@@ -20,7 +21,6 @@ import { bounds, type Figure, type Page, type Picture, pageSize, readPages } fro
 import { compose, compressedRgb, decode, masked, plain, withOpacity } from './pdf/pixels.ts'
 import { composeReduced, reduceRows } from './pdf/reduced.ts'
 import { canReadRows, openRows } from './pdf/rows.ts'
-import { searchView } from './pdf/search.ts'
 import { bad, bound, name } from './pdf/syntax.ts'
 
 export type { Page as PdfPage, Picture as PdfPicture }

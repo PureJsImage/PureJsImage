@@ -328,10 +328,17 @@ console.log(all.rowCount, all.failed.length)`,
         description:
           'What to read on each side. Choose an image with `dataset`, `page` or `frame`, a plane with `at`, `channel`, `component` or `axes`, and an area with `region` or a stored `level`. `kind` says what the samples mean, and `stored` takes the numbers as they are in the file. `name`, `companions`, `reader` and `limits` work as in `inspect()`. A `signal` here stops the reading of that side only.',
       },
+      {
+        name: 'options.sheet',
+        type: 'boolean',
+        default: 'false',
+        description:
+          'Also draw a PNG to check the answer by eye: the part, the same place in the whole, turned and scaled to match, and the difference.',
+      },
       signal,
     ],
     returns:
-      'A promise for an object. `no` and `unclear` have only `answer` and `reason`. Positions count pixel edges from the top left, so the first pixel has its center at (0.5, 0.5).',
+      'A promise for an object. `no` and `unclear` have only `answer`, `reason` and the `sheet` you asked for. Positions count pixel edges from the top left, so the first pixel has its center at (0.5, 0.5).',
     fields: [
       {
         name: 'answer',
@@ -394,6 +401,12 @@ console.log(all.rowCount, all.failed.length)`,
         name: 'toWhole(x, y), toPart(x, y)',
         type: '{ x, y }',
         description: 'Turn a point of one picture into a point of the other one.',
+      },
+      {
+        name: 'sheet',
+        type: '{ bytes, mimeType, width, height }',
+        description:
+          'Only with `sheet: true`. On `unclear` it shows the positions that came closest, marked as rejected.',
       },
     ],
     example: `import { writeFile } from 'node:fs/promises'
@@ -460,6 +473,13 @@ if (found.answer === 'yes') {
         type: 'number',
         default: '256',
         description: 'How many pictures to read from one file, from 1 to 65536.',
+      },
+      {
+        name: 'options.sheet',
+        type: 'boolean',
+        default: 'false',
+        description:
+          'Only with `of`. Also draw a PNG with your picture, each place where it occurs, turned and scaled to match, and the difference. It shows the first 20 places.',
       },
       {
         name: 'options.onProgress',
@@ -542,6 +562,11 @@ if (found.answer === 'yes') {
         name: 'index',
         type: 'Uint8Array | File | FileSystemFileHandle',
         description: 'Only in a browser. Pass it to the next call.',
+      },
+      {
+        name: 'sheet',
+        type: '{ bytes, mimeType, width, height }',
+        description: 'Only with `sheet: true`, when a place was found.',
       },
     ],
     example: `import { writeFile } from 'node:fs/promises'
@@ -857,7 +882,7 @@ await writeFile('changes.png', picture.bytes)`,
     expected:
       'Save https://purejsimage.com/demo-data/app/before.png and https://purejsimage.com/demo-data/app/after.png beside the script. It prints `0.0171 3`, then the places `100 308 84 33`, `532 215 40 44` and `305 43 30 30`, and writes changes.png.',
     pitfall:
-      'The first row is the whole picture, so skip it when you list the changes. With an estimate of the noise, small edits can be missing from the list. Set `tolerance: 0` to check. Numbered objects take no `align`, `ignore` or `tolerance`.',
+      'The first row is the whole picture, so skip it when you list the changes. With an estimate of the noise, weak edits can be missing from the list. `table.report` names the smallest solid mark that would be listed. Add `changes.look({ sheet: true })` to see each place large, and set `tolerance: 0` to count every difference. Numbered objects take no `align`, `ignore` or `tolerance`.',
     memory:
       'Works in tiles, up to `limits.maxWorkingBytes`. Lining up uses views of up to 800 pixels a side.',
     related: ['locate', 'find-copies', 'open-image'],

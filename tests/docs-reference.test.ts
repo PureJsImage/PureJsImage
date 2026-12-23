@@ -59,7 +59,13 @@ const link = {
 const documented: Record<string, { parameters: string[]; fields?: string[] }> = {
   locate: {
     parameters: [
-      ...keys<LocateOptions<unknown>>({ in: true, part: true, whole: true, signal: true }),
+      ...keys<LocateOptions<unknown>>({
+        in: true,
+        part: true,
+        whole: true,
+        sheet: true,
+        signal: true,
+      }),
       ...selection,
     ],
     fields: keys<Location>({
@@ -87,6 +93,7 @@ const documented: Record<string, { parameters: string[]; fields?: string[] }> = 
       maxChecks: true,
       maxEntriesPerFile: true,
       onProgress: true,
+      sheet: true,
       signal: true,
     }),
     fields: [
@@ -100,6 +107,7 @@ const documented: Record<string, { parameters: string[]; fields?: string[] }> = 
         notes: true,
         reused: true,
         index: true,
+        sheet: true,
       }),
       ...keys<Place>({ ...link, picture: true, page: true, box: true }),
       ...keys<CopyLink>({ ...link, from: true, to: true }),

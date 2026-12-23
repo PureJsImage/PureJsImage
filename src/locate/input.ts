@@ -10,7 +10,7 @@ import { type PictureInput, splitPicture } from '../picture.ts'
 import type { ImageInput } from '../source.ts'
 import { negativeOf, normalize } from './features.ts'
 import { isolated, uncertain } from './isolated.ts'
-import { type Location, match, result } from './match.ts'
+import { type Location, match, type Result, result } from './match.ts'
 import { judge, type Shift, shift, unsettled } from './shift.ts'
 import { rescale, verify } from './verify.ts'
 
@@ -22,6 +22,11 @@ export interface LocateOptions<Input> extends AbortOptions {
   part?: SelectionOptions
   /** Choices for the picture in `in`. */
   whole?: SelectionOptions
+  /**
+   * Also draw a PNG with the part, its place in the whole, turned and scaled to match, and the
+   * difference.
+   */
+  sheet?: boolean
 }
 
 type Source = { input: ImageInput; options: SelectionOptions }
@@ -69,6 +74,8 @@ async function picture({ input, options }: Source, platform: FormatPlatform, nat
   )
 }
 
+type View = Awaited<ReturnType<typeof picture>>
+
 export async function locateWith<Input>(
   part: LocateInput<Input>,
   options: LocateOptions<Input>,
@@ -76,15 +83,44 @@ export async function locateWith<Input>(
   platform: FormatPlatform,
 ) {
   if (!options || options.in === undefined) throw invalidInput('Set "in" to the picture to search.')
-  checkKeys(options, ['in', 'part', 'whole', 'signal'], 'locate option')
+  checkKeys(options, ['in', 'part', 'whole', 'sheet', 'signal'], 'locate option')
+  if (options.sheet !== undefined && typeof options.sheet !== 'boolean')
+    throw invalidInput('Set "sheet" to true or false.')
   const both = options.signal ? { signal: options.signal } : {}
   const first = splitPicture<Input, SelectionOptions>(part, { ...both, ...options.part })
   const second = splitPicture<Input, SelectionOptions>(options.in, { ...both, ...options.whole })
   checkOptions('extract', first.options)
   checkOptions('extract', second.options)
-  const p = await picture(await open(first.file, first.options), platform)
+  const own = await open(first.file, first.options)
+  const p = await picture(own, platform)
   const source = await open(second.file, second.options)
   const w = await picture(source, platform)
+  if (!options.sheet) return placeOf(p, w, source, platform)
+  const tried: { place: Location; quality: number }[] = []
+  const found = await placeOf(p, w, source, platform, (place, quality) =>
+    tried.push({ place, quality }),
+  )
+  const best = tried.sort((a, b) => b.quality - a.quality).slice(0, 2)
+  const { locateSheet } = await import('./sheet.ts')
+  const sheet = await locateSheet(
+    own,
+    source,
+    [p, w],
+    found,
+    found.answer === 'unclear' ? best.map(({ place }) => place) : [],
+    platform,
+  )
+  return { ...found, sheet }
+}
+
+/** Find the place, and measure it again with more pixels if that can help. */
+async function placeOf(
+  p: View,
+  w: View,
+  source: Source,
+  platform: FormatPlatform,
+  tried?: Parameters<typeof match>[2],
+): Promise<Result> {
   let raw = false
   function crop(x: number, y: number, width: number, height: number) {
     return picture(
@@ -96,7 +132,7 @@ export async function locateWith<Input>(
   const { originalWidth: pageWidth, originalHeight: pageHeight } = w
   const sx = p.width / p.originalWidth,
     sy = p.height / p.originalHeight
-  let found = match(p, w)
+  let found = match(p, w, tried)
   const ratio = (pageWidth * pageHeight) / (p.originalWidth * p.originalHeight)
   if ((found.answer !== 'yes' || found.same < 0.3) && ratio > 2) {
     // Accept scan noise and a slow gradient around the median gray.

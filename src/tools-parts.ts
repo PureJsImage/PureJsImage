@@ -2,6 +2,7 @@ import * as blurBlock from './blocks/blur/kernel.ts'
 import * as calculateBlock from './blocks/calculate/kernel.ts'
 import * as colorPlanes from './blocks/color-planes.ts'
 import * as compareBlock from './blocks/compare/kernel.ts'
+import * as compareSheet from './blocks/compare/sheet.ts'
 import * as componentBlock from './blocks/component/kernel.ts'
 import * as customBlock from './blocks/custom/kernel.ts'
 import * as described from './blocks/described.ts'
@@ -101,6 +102,7 @@ export const parts: readonly object[] = [
   calculateBlock,
   colorPlanes,
   compareBlock,
+  compareSheet,
   componentBlock,
   customBlock,
   described,
