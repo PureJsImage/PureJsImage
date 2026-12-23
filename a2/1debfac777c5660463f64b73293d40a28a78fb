@@ -1,0 +1,26 @@
+CHANGELOG.md
+  s_a23309d8c45670::t_249bb35afda615 9
+docs/architecture/find-compare-read.md
+  s_a23309d8c45670::t_300b9ea79f7fdb 680-714,716-717,719-721,725-777
+  s_a23309d8c45670::t_22d94d9f6fa4e3 715,718,722-724
+docs/architecture/format-check.md
+  s_a23309d8c45670::t_22d94d9f6fa4e3 28-30
+  s_a23309d8c45670::t_249bb35afda615 1-13,15-26,31-34,37-46
+  s_a23309d8c45670::t_44214e85cad7ae 14,27,35-36
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a21debfac777c5660463f64b73293d40a28a78fb",
+  "prompts": {},
+  "sessions": {
+    "s_a23309d8c45670": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a13f-c19e-7d20-953b-5cfb0fa7030e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
