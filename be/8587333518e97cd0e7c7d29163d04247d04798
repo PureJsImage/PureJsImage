@@ -1,0 +1,37 @@
+README.md
+  s_0975650e50d76a::t_3b8de5e857c097 335,349,352,354
+src/analysis/measurements/build-id.generated.ts
+  s_8466af6f61825d::t_93c142ff9d4070 5
+benchmark/generated/package-metrics.json
+  s_8466af6f61825d::t_43e8a527f78602 190,1514,1520,1694,1697,1700,1745,1754,1757,1760,1769,1775,1784,1787,1790,1799,1805,2159,2162,2165,2174,2177,2180,2189,2192,2195,2219,2222,2225,2384,2387,2390,2669,2672,2675,2804,2807,2810,3359,3362,3365,3374,3377,3380,3989,3992,3995,4064,4067,4070,4109,4112,4115,4277,4280,4283,4323,4326,4329
+docs-astro/src/data/documentation-data.json
+  s_0975650e50d76a::t_7ed40d0d000ee8 221-223,226-228,231-233,241-242,251
+docs-astro/src/data/package-metrics.json
+  s_8466af6f61825d::t_91df8ccb3e37c8 190,1514,1520,1694,1697,1700,1745,1754,1757,1760,1769,1775,1784,1787,1790,1799,1805,2159,2162,2165,2174,2177,2180,2189,2192,2195,2219,2222,2225,2384,2387,2390,2669,2672,2675,2804,2807,2810,3359,3362,3365,3374,3377,3380,3989,3992,3995,4064,4067,4070,4109,4112,4115,4277,4280,4283,4323,4326,4329
+docs/performance-and-size.md
+  s_0975650e50d76a::t_61914f032de668 72,74,76,91,93
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "be8587333518e97cd0e7c7d29163d04247d04798",
+  "prompts": {},
+  "sessions": {
+    "s_0975650e50d76a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a46c-8fd3-7603-afb7-237eb49c30d9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    },
+    "s_8466af6f61825d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a46c-8fd3-7c03-9f32-37aea747337c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
