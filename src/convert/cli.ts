@@ -27,6 +27,7 @@ const string = { type: 'string' } as const
 const options = {
   reader: string,
   limits: string,
+  page: string,
   dataset: string,
   axes: string,
   at: { type: 'string', multiple: true },
@@ -53,6 +54,7 @@ const options = {
 } as const
 
 const numbers = {
+  page: 'page',
   dataset: 'dataset',
   channel: 'channel',
   component: 'component',
@@ -155,7 +157,7 @@ export async function convertCommand(args: string[], signal: AbortSignal) {
     if (await fileInfo(output))
       throw invalidInput('The output file exists already. Choose a new name.')
     // The recipe names the dataset.
-    const { dataset: _dataset, ...flags } = values
+    const { dataset: _dataset, page: _page, ...flags } = values
     const options = await inspectionOptions(flags, signal)
     if (recipe.format && !isPictureFormat(recipe.format)) {
       const file = commandInput(input)

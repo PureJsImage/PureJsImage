@@ -558,6 +558,8 @@ export async function previewIn(
   bounds = outputBounds(options),
 ): Promise<PreviewResult> {
   const { inspection, opened } = session
+  if (options.page !== undefined && !inspection.pdf)
+    throw invalidInput('Use "page" only for PDF scans.')
   const library = await previewLibrary(
     platform,
     options.format ?? 'png',

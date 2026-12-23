@@ -26,8 +26,8 @@ const usage = {
   inspect: {
     line: 'inspect FILE: what is in the file, such as its size, planes and units',
     commands: [
-      'inspect FILE|URL [--reader ID] [--dataset INDEX] [--limits LIMITS.json]',
-      'inspect --input FILE|URL [--reader ID] [--dataset INDEX] [--limits LIMITS.json]',
+      'inspect FILE|URL [--reader ID] [--dataset INDEX | --page N] [--limits LIMITS.json]',
+      'inspect --input FILE|URL [--reader ID] [--dataset INDEX | --page N] [--limits LIMITS.json]',
       `inspect ${sourceFlags} [--verbose]`,
       `inspect ${registeredFlags}`,
       'inspect --reader mla-xpoints --input FILE [--jkf FILE]',
@@ -56,7 +56,7 @@ const usage = {
   convert: {
     line: 'convert INPUT OUTPUT: another format, size or byte limit',
     commands: [
-      'convert INPUT OUTPUT [--format NAME | --accept NAME,NAME] [--width W] [--height H] [--max-pixels N] [--fit inside|cover|contain|fill] [--region X,Y,W,H] [--background #RRGGBB] [--quality Q | --lossless] [--max-bytes N] [--max-base64-bytes N] [--dataset N] [--axes X,Y] [--at AXIS=N] [--kind color] [--stored] [--channel N] [--component N] [--frame N] [--range auto|MIN,MAX] [--palette NAME] [--choose suggested] [--reader ID] [--limits FILE]',
+      'convert INPUT OUTPUT [--format NAME | --accept NAME,NAME] [--width W] [--height H] [--max-pixels N] [--fit inside|cover|contain|fill] [--region X,Y,W,H] [--background #RRGGBB] [--quality Q | --lossless] [--max-bytes N] [--max-base64-bytes N] [--dataset N | --page N] [--axes X,Y] [--at AXIS=N] [--kind color] [--stored] [--channel N] [--component N] [--frame N] [--range auto|MIN,MAX] [--palette NAME] [--choose suggested] [--reader ID] [--limits FILE]',
     ],
     examples: [
       'purejsimage convert photo.jpg photo.webp --width 1024 --max-bytes 100000',
@@ -100,7 +100,7 @@ const usage = {
   preview: {
     line: 'preview FILE --output NEW.png: a small picture of any image or plane',
     commands: [
-      `preview FILE|URL --output NEW.png|NEW.jpg ${selectionFlags} [--region X,Y,W,H] [--width W] [--height H] [--palette NAME] [--range MIN,MAX] [--quality Q] [--contact-sheet [--axis ID] [--count N]]`,
+      `preview FILE|URL --output NEW.png|NEW.jpg [--page N] ${selectionFlags} [--region X,Y,W,H] [--width W] [--height H] [--palette NAME] [--range MIN,MAX] [--quality Q] [--contact-sheet [--axis ID] [--count N]]`,
     ],
     examples: [
       'purejsimage preview hela-z.gsf --output surface.png',

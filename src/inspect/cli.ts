@@ -65,7 +65,7 @@ export function cliMessage(message: string) {
     .replaceAll('"contactSheet.axis"', '--axis')
     .replaceAll('"point.reference"', '--like')
     .replace(/"at\.([a-z][a-z0-9-]*)"/giu, '--at $1=INDEX')
-    .replace(/"(dataset|reader|limits|axes|at|region|level|height|point|resume)"/gu, '--$1')
+    .replace(/"(page|dataset|reader|limits|axes|at|region|level|height|point|resume)"/gu, '--$1')
 }
 
 export function cliReport<T extends { readonly message?: string }>(report: T) {
@@ -73,6 +73,7 @@ export function cliReport<T extends { readonly message?: string }>(report: T) {
 }
 
 interface SourceFlags {
+  page?: string | undefined
   reader?: string | undefined
   dataset?: string | undefined
   limits?: string | undefined
@@ -90,6 +91,7 @@ export async function inspectionOptions(
         })
   return {
     signal,
+    ...(values.page !== undefined ? { page: indexArgument(values.page, '--page') } : {}),
     ...(values.reader !== undefined ? { reader: values.reader } : {}),
     ...(values.dataset !== undefined
       ? { dataset: indexArgument(values.dataset, '--dataset') }

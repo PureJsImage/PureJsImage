@@ -183,6 +183,7 @@
       "types": "./dist/accelerator-entries/wasm-*-node.d.ts",
       "default": "./dist/accelerator-entries/wasm-*-node.js"
     },
+    "./readers/pdf": "./dist/readers/pdf.js",
     "./scientific/readers/*": "./dist/scientific/readers/*.js",
     "./scientific/writers/*": "./dist/scientific/writers/*.js",
     "./geo/readers/*": "./dist/geo/readers/*.js",

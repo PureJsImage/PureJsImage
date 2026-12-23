@@ -1,0 +1,222 @@
+import { inflateWebPng } from '../../codecs/png-inflate.ts'
+import { ImageError, invalidInput, unsupportedOperation } from '../../errors.ts'
+import { bad, bound, type Dict, hex, integer, space } from './syntax.ts'
+
+const aliases = new Map(
+  Object.entries({
+    Fl: 'FlateDecode',
+    AHx: 'ASCIIHexDecode',
+    A85: 'ASCII85Decode',
+    RL: 'RunLengthDecode',
+    LZW: 'LZWDecode',
+    CCF: 'CCITTFaxDecode',
+    DCT: 'DCTDecode',
+  }),
+)
+export const filterName = (s: string) => aliases.get(s) ?? s
+
+class Output {
+  data = new Uint8Array(4096)
+  n = 0
+  max: number
+  constructor(max: number) {
+    this.max = max
+  }
+  reserve(count: number) {
+    const size = this.n + count
+    bound(size <= this.max)
+    if (size > this.data.length) {
+      const bigger = new Uint8Array(Math.min(this.max, Math.max(size, this.data.length * 2)))
+      bigger.set(this.data)
+      this.data = bigger
+    }
+  }
+  bytes() {
+    return this.data.subarray(0, this.n)
+  }
+}
+function ascii85(b: Uint8Array, out: Output) {
+  let n = 0,
+    x = 0
+  for (let i = 0; i <= b.length; i++) {
+    const c = b[i] ?? 126
+    if (space(c)) continue
+    if (c === 126) {
+      if (n === 1) bad()
+      if (!n) break
+      for (let k = n; k < 5; k++) x = x * 85 + 84
+    } else if (c === 122 && !n) n = 5
+    else {
+      if (c < 33 || c > 117) bad()
+      x = x * 85 + c - 33
+      if (++n < 5) continue
+    }
+    if (x > 0xffffffff) bad()
+    out.reserve(n - 1)
+    for (let k = 0; k < n - 1; k++) out.data[out.n++] = x >>> (24 - k * 8)
+    if (c === 126) break
+    n = x = 0
+  }
+}
+function runs(b: Uint8Array, out: Output) {
+  for (let i = 0; i < b.length; ) {
+    const code = b[i++] ?? 0
+    if (code === 128) return
+    const count = code < 128 ? code + 1 : 257 - code
+    out.reserve(count)
+    if (code < 128) {
+      if (i + count > b.length) bad()
+      out.data.set(b.subarray(i, i + count), out.n)
+      i += count
+    } else {
+      if (i >= b.length) bad()
+      out.data.fill(b[i++] ?? 0, out.n, out.n + count)
+    }
+    out.n += count
+  }
+}
+// PDF streams can have unknown length and either code width convention.
+function lzw(b: Uint8Array, out: Output, early: number) {
+  const offset = new Uint32Array(4096),
+    length = new Uint16Array(4096)
+  let bits = 9,
+    next = 258,
+    p = 0,
+    last = -1
+  while (p + bits <= b.length * 8) {
+    const i = p >> 3
+    const code =
+      ((((b[i] ?? 0) << 16) | ((b[i + 1] ?? 0) << 8) | (b[i + 2] ?? 0)) >>> (24 - bits - (p & 7))) &
+      ((1 << bits) - 1)
+    p += bits
+    if (code === 257) return
+    if (code === 256) {
+      bits = 9
+      next = 258
+      last = -1
+      continue
+    }
+    const start = out.n
+    if (code < 256) {
+      out.reserve(1)
+      out.data[out.n++] = code
+    } else {
+      if (code > next || last < 0) bad()
+      const at = code === next ? last : (offset[code] ?? 0)
+      const size = code === next ? start - last + 1 : (length[code] ?? 0)
+      out.reserve(size)
+      for (let j = 0; j < size; j++) out.data[out.n++] = out.data[at + j] ?? 0
+    }
+    if (last >= 0 && next < 4096) {
+      offset[next] = last
+      length[next++] = start - last + 1
+      if (bits < 12 && next + early === 1 << bits) bits++
+    }
+    last = start
+  }
+  bad()
+}
+export function sample(b: Uint8Array, bit: number, bits: number) {
+  const i = bit >>> 3
+  if (bits === 16) return ((b[i] ?? 0) << 8) | (b[i + 1] ?? 0)
+  return ((b[i] ?? 0) >>> (8 - bits - (bit & 7))) & ((1 << bits) - 1)
+}
+function predict(b: Uint8Array, d: Dict) {
+  const mode = integer(d.get('Predictor') ?? 1)
+  if (mode === 1) return b
+  const colors = integer(d.get('Colors') ?? 1, 1),
+    bits = integer(d.get('BitsPerComponent') ?? 8, 1)
+  const samples = colors * integer(d.get('Columns') ?? 1, 1)
+  const row = Math.ceil((samples * bits) / 8),
+    step = Math.ceil((colors * bits) / 8)
+  if (![1, 2, 4, 8, 16].includes(bits)) bad()
+  if (mode === 2) {
+    if (b.length % row) bad()
+    for (let y = 0; y < b.length; y += row)
+      for (let i = colors; i < samples; i++) {
+        const bit = y * 8 + i * bits,
+          at = bit >> 3
+        const v = sample(b, bit, bits) + sample(b, bit - colors * bits, bits)
+        if (bits === 16) {
+          b[at] = v >> 8
+          b[at + 1] = v
+        } else {
+          const shift = 8 - bits - (bit & 7),
+            mask = ((1 << bits) - 1) << shift
+          b[at] = ((b[at] ?? 0) & ~mask) | ((v << shift) & mask)
+        }
+      }
+    return b
+  }
+  if (mode < 10 || mode > 15 || b.length % (row + 1)) bad()
+  let p = 0
+  for (let i = 0; i < b.length; ) {
+    const f = b[i++] ?? 0
+    if (f > 4) bad()
+    for (let x = 0; x < row; x++) {
+      const a = x >= step ? (b[p - step] ?? 0) : 0,
+        u = p >= row ? (b[p - row] ?? 0) : 0,
+        c = x >= step && p >= row ? (b[p - row - step] ?? 0) : 0
+      let v = 0
+      if (f === 4) {
+        const da = Math.abs(u - c),
+          du = Math.abs(a - c),
+          dc = Math.abs(a + u - 2 * c)
+        v = da <= du && da <= dc ? a : du <= dc ? u : c
+      } else if (f) v = f === 1 ? a : f === 2 ? u : (a + u) >> 1
+      b[p++] = (b[i++] ?? 0) + v
+    }
+  }
+  return b.subarray(0, p)
+}
+
+async function* pieces(b: Uint8Array, end: number) {
+  for (let i = 0; i < end; i += 8192) yield Uint8Array.from(b.subarray(i, Math.min(end, i + 8192)))
+}
+
+export async function decodeFilter(
+  b: Uint8Array,
+  filter: string,
+  d: Dict,
+  max: number,
+  expected?: number,
+): Promise<Uint8Array> {
+  const out = new Output(max)
+  if (filter === 'ASCIIHexDecode') {
+    bound(b.length <= 2 * max)
+    return hex(b)
+  }
+  if (filter === 'ASCII85Decode') ascii85(b, out)
+  else if (filter === 'RunLengthDecode') runs(b, out)
+  else if (filter === 'LZWDecode') lzw(b, out, integer(d.get('EarlyChange') ?? 1))
+  else if (filter === 'FlateDecode') {
+    if (typeof DecompressionStream !== 'function')
+      throw unsupportedOperation('Use a runtime with DecompressionStream for Flate PDF streams.')
+    if (expected && expected <= max) out.data = new Uint8Array(expected)
+    // Many writers count the line end after the data in Length. The runtime refuses any
+    // byte after the end, and the last byte of the data itself can look like a line end.
+    for (let end = b.length; ; end--) {
+      out.n = 0
+      try {
+        for await (const chunk of inflateWebPng(pieces(b, end), max)) {
+          out.reserve(chunk.length)
+          out.data.set(chunk, out.n)
+          out.n += chunk.length
+        }
+        break
+      } catch (error) {
+        if (error instanceof ImageError && error.code === 'LIMIT_EXCEEDED') throw error
+        if (b.length - end === 2 || !space(b[end - 1] ?? 1))
+          throw invalidInput(
+            'A compressed part of the PDF is damaged. Save a new copy with a PDF program.',
+          )
+      }
+    }
+  } else if (filter === 'JBIG2Decode')
+    throw unsupportedOperation('JBIG2 pictures need a PDF program.')
+  else
+    throw unsupportedOperation(
+      'Unsupported PDF stream filter. Export this picture with a PDF program.',
+    )
+  return filter === 'FlateDecode' || filter === 'LZWDecode' ? predict(out.bytes(), d) : out.bytes()
+}

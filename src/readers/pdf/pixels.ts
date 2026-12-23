@@ -1,0 +1,297 @@
+import { applyRgbIcc, parseRgbIccTransform } from '../../codecs/icc.ts'
+import {
+  decodeCcittGroup3,
+  decodeCcittGroup4,
+  decodeCcittModifiedHuffman,
+} from '../../compression/ccitt.ts'
+import { unsupportedOperation } from '../../errors.ts'
+import { resolveLimits } from '../../limits.ts'
+import { MemorySource } from '../../source.ts'
+import { paint, rgb, spaceOf, unsupported } from './colors.ts'
+import type { File } from './file.ts'
+import { bounds, type Figure, info, type Page } from './pages.ts'
+import { placeRgb } from './place.ts'
+import { bad, bound, integer, stream } from './syntax.ts'
+
+type Scale = 1 | 2 | 4 | 8
+export interface Area {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+async function* compressed(
+  data: Uint8Array,
+  fig: Figure,
+  scale: Scale,
+  region?: Area,
+  stripHeight?: number,
+) {
+  const limits = resolveLimits({ maxPixels: 24000000, maxDecodedBytes: 96 << 20 })
+  if (
+    fig.encoding === 'JPXDecode' &&
+    data[20] === 106 &&
+    data[21] === 112 &&
+    data[22] === 120 &&
+    fig.source.dict.has('ColorSpace')
+  )
+    data = (await import('./jpx.ts')).codestream(data)
+  const source = new MemorySource(data)
+  const decoder =
+    fig.encoding === 'DCTDecode'
+      ? await (await import('../../codecs/jpeg-decoder-entry.ts')).decodeJpeg(source, limits)
+      : data[0] === 255 && data[1] === 79
+        ? (await import('../../codecs/jpeg2000-codestream.ts')).createJpeg2000CodestreamDecoder(
+            data,
+            limits,
+          )
+        : await (await import('../../codecs/jpeg2000-file.ts')).createJpeg2000Decoder(
+            source,
+            limits,
+          )
+  if (decoder.width !== fig.width || decoder.height !== fig.height) bad()
+  const width = region?.width ?? Math.ceil(fig.width / scale),
+    height = region?.height ?? Math.ceil(fig.height / scale)
+  const channels =
+    decoder.pixelFormat === 'gray8'
+      ? 1
+      : decoder.pixelFormat === 'rgb8'
+        ? 3
+        : decoder.pixelFormat === 'rgba8'
+          ? 4
+          : unsupported()
+  const count = channels === 4 ? 3 : channels
+  const step = stripHeight ?? height
+  let result = new Uint8Array(width * Math.min(step, height) * count)
+  let rows = 0
+  for await (const block of decoder.decode({
+    ...region,
+    ...(scale > 1 ? { scaleDenominator: scale } : {}),
+  })) {
+    try {
+      if (block.width !== width || rows + block.height > height) bad()
+      for (let j = 0; j < block.height; j++) {
+        const from = j * block.stride
+        if (rows && rows % step === 0) {
+          yield { result, count, width, height: step }
+          result = new Uint8Array(width * Math.min(step, height - rows) * count)
+        }
+        let to = (rows++ % step) * width * count
+        if (channels === 4) {
+          for (let p = from; p < from + 4 * width; p += 4) {
+            if (block.data[p + 3] !== 255) unsupported()
+            result[to++] = block.data[p] ?? 0
+            result[to++] = block.data[p + 1] ?? 0
+            result[to++] = block.data[p + 2] ?? 0
+          }
+        } else result.set(block.data.subarray(from, from + width * count), to)
+      }
+    } finally {
+      block.release?.()
+    }
+  }
+  if (rows !== height) bad()
+  yield { result, count, width, height: result.length / (count * width) }
+}
+export async function* compressedRgb(
+  file: File,
+  fig: Figure,
+  scale: Scale,
+  region?: Area,
+  stripHeight?: number,
+) {
+  const { source: s, resources, encoding, width, height } = fig
+  const d = s.dict
+  bound(width * height <= 24000000)
+  if (d.has('SMaskInData') && d.get('SMaskInData') !== 0) unsupported()
+  let space = await spaceOf(file, d, resources)
+  const data = await file.data(s, true)
+  const images =
+    encoding === 'JPXDecode' && space.channels === 4
+      ? [
+          await (await import('./jpx.ts')).cmykJpx(
+            data,
+            width,
+            height,
+            resolveLimits({ maxDecodedBytes: 96 << 20 }),
+          ),
+        ]
+      : compressed(data, fig, scale, region, stripHeight)
+  const profile =
+    space.kind === 'rgb' && space.profile && !d.has('Decode')
+      ? parseRgbIccTransform(space.profile)
+      : undefined
+  for await (const image of images) {
+    if (space.kind === 'embedded')
+      space = { channels: image.count, kind: image.count === 1 ? 'gray' : 'rgb' }
+    if (image.count !== space.channels) unsupported()
+    const decode = d.has('Decode') ? file.nums(d.get('Decode'), space.channels * 2) : undefined
+    if (image.count === 3 && space.kind === 'rgb' && !decode) {
+      if (profile) applyRgbIcc(image.result, profile)
+      yield image.result
+    } else yield rgb(image.result, image.width, image.height, 8, space, decode)
+  }
+}
+export async function decode(
+  file: File,
+  fig: Figure,
+  layer = false,
+  scale: Scale = 1,
+  region?: Area,
+) {
+  const { source: s, resources, bits, encoding, stencil } = fig,
+    d = s.dict
+  const width = fig.width,
+    height = fig.height,
+    n = width * height
+  bound(n <= 24000000)
+  if (encoding === 'JBIG2Decode') throw unsupportedOperation('JBIG2 pictures need a PDF program.')
+  if (encoding === 'DCTDecode' || encoding === 'JPXDecode') {
+    if (layer && Array.isArray(file.get(d.get('Mask')))) unsupported()
+    for await (const pixels of compressedRgb(file, fig, scale, region))
+      return { pixels, alpha: undefined }
+    bad()
+  }
+  const space = await spaceOf(file, d, resources)
+  const { channels } = space
+  const row = Math.ceil((width * bits * channels) / 8)
+  const expected = row * height
+  const decode = d.has('Decode') ? file.nums(d.get('Decode'), channels * 2) : undefined
+  const mask = layer ? file.get(d.get('Mask')) : null
+  const key = Array.isArray(mask) ? file.nums(mask, channels * 2) : undefined
+  const alpha = key ? new Uint8Array(n).fill(255) : undefined
+  let data = await file.data(s, true, expected)
+  if (encoding === 'CCITTFaxDecode') {
+    const p = file.params(d, file.filters(d).length - 1)
+    if (bits !== 1 || channels !== 1 || integer(p.get('Columns') ?? 1728) !== width) bad()
+    const k = integer(p.get('K') ?? 0, -2147483648)
+    data =
+      k < 0
+        ? decodeCcittGroup4(data, width, height, row, 1, p.get('EncodedByteAlign') === true)
+        : !k && p.get('EncodedByteAlign') && !p.get('EndOfLine')
+          ? decodeCcittModifiedHuffman(data, width, height, row, 1)
+          : decodeCcittGroup3(data, width, height, row, 1, k > 0)
+    if (!p.get('BlackIs1')) for (let i = 0; i < data.length; i++) data[i] = 255 - (data[i] ?? 0)
+  }
+  bound(expected + n * 3 <= 96 << 20)
+  if (
+    bits === 1 &&
+    channels === 1 &&
+    !space.profile &&
+    !space.palette &&
+    !key &&
+    !decode &&
+    data.length >= expected
+  ) {
+    const pixels = new Uint8Array(n * 3)
+    let at = 0
+    const invert = stencil && !layer ? 255 : 0
+    for (let y = 0; y < height; y++)
+      for (let x = 0; x < width; x++) {
+        const g = ((((data[y * row + (x >> 3)] ?? 0) >> (7 - (x & 7))) & 1) * 255) ^ invert
+        pixels[at++] = g
+        pixels[at++] = g
+        pixels[at++] = g
+      }
+    return { pixels, alpha }
+  }
+  const pixels = rgb(data, width, height, bits, space, decode, key, alpha)
+  if (stencil && !layer) for (let i = 0; i < pixels.length; i++) pixels[i] = 255 - (pixels[i] ?? 0)
+  return { pixels, alpha }
+}
+export function pageSize(page: Page) {
+  const width = Math.max(1, Math.round(page.width * page.scale)),
+    height = Math.max(1, Math.round(page.height * page.scale))
+  bound(width <= 100000 && height <= 100000 && width * height <= 24000000)
+  return { width, height }
+}
+export function plain(page: Page, fig: Figure) {
+  const { width, height } = pageSize(page)
+  const { dict: d } = fig.source
+  const [a, b, c, e, x, y] = fig.matrix
+  const box = bounds(fig)
+  const close = (a: number, b: number) => Math.abs(a - b) * page.scale < 1e-8
+  return (
+    !fig.stencil &&
+    !d.has('SMask') &&
+    !d.has('Mask') &&
+    fig.width === width &&
+    fig.height === height &&
+    !b &&
+    !c &&
+    close(a, page.width) &&
+    close(e, -page.height) &&
+    close(x, 0) &&
+    close(y, page.height) &&
+    close(box[0], 0) &&
+    close(box[1], 0) &&
+    close(box[2], page.width) &&
+    close(box[3], page.height)
+  )
+}
+export async function compose(file: File, page: Page, layers: Figure[]) {
+  const { width, height } = pageSize(page)
+  const out = new Uint8Array(width * height * 3).fill(255)
+  const sx = width / page.width,
+    sy = height / page.height
+  let work = 0
+  for (const fig of layers) {
+    const [left, top, right, bottom] = bounds(fig)
+    if (left >= right || top >= bottom) continue
+    const {
+      width: w,
+      height: h,
+      source: { dict: d },
+    } = fig
+    const [a, b, c, e, tx, ty] = fig.matrix
+    const det = a * e - b * c
+    const x0 = Math.round(left * sx),
+      x1 = Math.round(right * sx),
+      y0 = Math.round(top * sy),
+      y1 = Math.round(bottom * sy)
+    const soft = stream(file.get(d.get('SMask')))
+    const mask = soft ?? stream(file.get(d.get('Mask')))
+    const spec = mask ? info(file, mask) : undefined
+    const mw = spec?.width ?? 0,
+      mh = spec?.height ?? 0
+    work += w * h + mw * mh + (x1 - x0) * (y1 - y0)
+    bound(work <= 120000000 && out.length + 4 * w * h + 4 * mw * mh <= 110 << 20)
+    if (mask?.dict.has('Matte'))
+      throw unsupportedOperation('Use a PDF program for preblended masks.')
+    const { pixels, alpha } = await decode(file, fig, true)
+    const opacity =
+      mask && spec
+        ? (await decode(file, { ...fig, ...spec, source: mask }, true)).pixels
+        : undefined
+    if (!opacity && !alpha && !fig.stencil && a > 0 && e < 0 && !b && !c) {
+      placeRgb(out, width, pixels, fig, sx, sy, x0, y0, x1, y1)
+      continue
+    }
+    const color = fig.stencil ? paint(fig.color) : 0
+    for (let y = y0; y < y1; y++) {
+      const dy = (y + 0.5) / sy - ty
+      let p = (y * width + x0) * 3
+      for (let x = x0; x < x1; x++, p += 3) {
+        const dx = (x + 0.5) / sx - tx
+        const u = (dx * e - dy * c) / det,
+          v = 1 - (dy * a - dx * b) / det
+        if (u < 0 || u >= 1 || v < 0 || v >= 1) continue
+        const index = Math.floor(v * h) * w + Math.floor(u * w)
+        let opacityByte = alpha?.[index] ?? 255
+        if (opacity) {
+          const m = opacity[(Math.floor(v * mh) * mw + Math.floor(u * mw)) * 3] ?? 0
+          opacityByte = soft ? m : 255 - m
+        }
+        const q = index * 3
+        if (fig.stencil) opacityByte = 255 - (pixels[q] ?? 0)
+        for (let k = 0; k < 3; k++) {
+          const value = fig.stencil ? (color >>> (16 - 8 * k)) & 255 : (pixels[q + k] ?? 0)
+          out[p + k] = Math.round(
+            (opacityByte * value + (255 - opacityByte) * (out[p + k] ?? 0)) / 255,
+          )
+        }
+      }
+    }
+  }
+  return out
+}

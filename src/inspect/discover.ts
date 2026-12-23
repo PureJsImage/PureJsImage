@@ -39,6 +39,7 @@ export type Opened =
   | Photo
   | {
       kind: 'native'
+      pdf?: import('../readers/pdf.ts').PdfSelection
       document: ScientificDocument | GeoRasterDocument
       /** TIFF Orientation tags other than 1, by dataset ID. */
       orientations?: ReadonlyMap<string, number>
@@ -176,6 +177,14 @@ export async function discover(
   const recognized = recognizeInputFormat(header)
   if (recognized) state.recognized = recognized
   else state.stray = strayFile(header)
+  if (recognized?.name === 'PDF' && (!readerId || readerId === 'purejsimage/pdf')) {
+    const { readPdf, pdfReaderDescriptor } = await import('../readers/pdf.ts')
+    state.selected = pdfReaderDescriptor
+    const opened = await readPdf(context, state.limits)
+    if (opened.pdf.report.rebuilt)
+      state.note = 'The reader rebuilt damaged PDF tables. Check the page and figure numbers.'
+    return opened
+  }
   state.headerOnly = async (context) => (await import('./envi-header.ts')).enviHeader(context)
   const format = recognized?.registeredFormat
   if (format === 'heif') throw unsupportedFormat('HEIF needs explicit opt-in outside inspection')

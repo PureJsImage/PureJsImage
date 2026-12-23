@@ -35,7 +35,7 @@ const blocks = describeBlocks().map(({ name, purpose, parameters }) => {
 })
 
 const inspectCalls = [
-  `- inspect(${options<InspectionOptions>('reader', 'dataset', 'companions', 'name', 'limits', 'signal')}): Say what a file is.`,
+  `- inspect(${options<InspectionOptions>('reader', 'dataset', 'page', 'companions', 'name', 'limits', 'signal')}): Say what a file is.`,
   `- preview(${options<PreviewOptions>('width', 'height', 'format', 'quality', 'region', 'range', 'palette', 'contactSheet')}): PNG or JPEG for viewing.`,
   `- readPoint(${options<PointOptions>('x', 'y')}): One original value with its unit.`,
   `- extract(${options<SelectionOptions>('region')}): Original values as a NumPy file.`,
@@ -44,7 +44,7 @@ const inspectCalls = [
 ]
 
 const convertCalls = [
-  `- convert(file, recipe): New size, format or byte limit. Recipe: ${options<ConvertRecipe>('version', 'format', 'accept', 'width', 'height', 'fit', 'maxPixels', 'region', 'dataset', 'axes', 'at', 'kind', 'stored', 'channel', 'frame', 'component', 'range', 'palette', 'background', 'quality', 'lossless', 'maxBytes', 'maxBase64Bytes', 'choose')}. Third argument: ${options<ConvertOptions>('limits', 'signal', 'codecs')} sink.`,
+  `- convert(file, recipe): New size, format or byte limit. Recipe: ${options<ConvertRecipe>('version', 'format', 'accept', 'width', 'height', 'fit', 'maxPixels', 'region', 'dataset', 'page', 'axes', 'at', 'kind', 'stored', 'channel', 'frame', 'component', 'range', 'palette', 'background', 'quality', 'lossless', 'maxBytes', 'maxBase64Bytes', 'choose')}. Third argument: ${options<ConvertOptions>('limits', 'signal', 'codecs')} sink.`,
   '- convertMany(file, recipes): Several files from one decode.',
   '- explainConvert(file, recipe): Size, losses and memory without decoding.',
 ]

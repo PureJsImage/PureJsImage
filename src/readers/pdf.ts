@@ -1,0 +1,282 @@
+import { throwIfAborted } from '../abort.ts'
+import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
+import { inspectionLimits } from '../inspect/limits.ts'
+import type { InspectionLimits } from '../inspect/types.ts'
+import { resolveLimits } from '../limits.ts'
+import {
+  normalizeScientificDatasetDescriptor,
+  normalizeScientificPlaneReadRequest,
+  type ScientificDataset,
+} from '../scientific/dataset.ts'
+import { arrayDocument, type ScientificOpenContext } from '../scientific/reader.ts'
+import { createImageSource, type ImageInput, readExactly, withSourceSession } from '../source.ts'
+import { File } from './pdf/file.ts'
+import { bounds, type Figure, type Page, type Picture, readPages } from './pdf/pages.ts'
+import { compose, compressedRgb, decode, pageSize, plain } from './pdf/pixels.ts'
+import { bad, bound, name } from './pdf/syntax.ts'
+
+export type { Page as PdfPage, Picture as PdfPicture }
+export const pdfReaderDescriptor = {
+  id: 'purejsimage/pdf',
+  version: '1',
+  format: 'PDF',
+  extensions: ['pdf'],
+  mediaTypes: ['application/pdf'],
+  capabilities: { datasets: 'multiple' },
+}
+export interface PdfReport {
+  pageCount: number
+  pages: readonly Page[]
+  permissions?: number
+  rebuilt: boolean
+  omittedDatasets: number
+}
+function picture(fig: Figure): Picture {
+  const { page, width, height, bits, encoding, matrix, stencil } = fig
+  return {
+    page,
+    width,
+    height,
+    bits,
+    encoding,
+    matrix,
+    stencil,
+    ...(fig.mask ? { mask: fig.mask } : {}),
+  }
+}
+function refuse(page: Page): never {
+  const { firstDataset: first, count } = page
+  const choice = count
+    ? `For a figure, set "dataset" to ${first}${count > 1 ? ` through ${first + count - 1}` : ''}.`
+    : 'There are no figures on this page.'
+  const reason =
+    page.text && page.drawings
+      ? 'has text and drawings'
+      : page.text
+        ? 'has text'
+        : page.drawings
+          ? 'has drawings'
+          : 'is not a supported scan'
+  throw unsupportedOperation(
+    `Page ${page.page} ${reason}. ${choice} Rendering this page needs a PDF program.`,
+  )
+}
+interface Cache {
+  owner?: ScientificDataset
+  level?: number
+  top?: number
+  strips?: { nextRow: number; height: number; rows: ReturnType<typeof compressedRgb> }
+  data?: Uint8Array
+}
+function dataset(
+  cache: Cache,
+  file: File,
+  limits: Required<InspectionLimits>,
+  layers: Figure[],
+  page?: Page,
+): ScientificDataset {
+  const first = layers[0] ?? bad()
+  const direct = !page || (layers.length === 1 && plain(page, first))
+  const { width, height } = page ? pageSize(page) : first
+  const color = file.get(first.source.dict.get('ColorSpace'))
+  const jpeg =
+    direct &&
+    (first.encoding === 'DCTDecode' ||
+      (first.encoding === 'JPXDecode' &&
+        (!color || name(color) === 'DeviceGray' || name(color) === 'DeviceRGB')))
+  const axes = [
+    { id: 'x', name: 'X', kind: 'space', length: width, coordinates: { type: 'index' } },
+    { id: 'y', name: 'Y', kind: 'space', length: height, coordinates: { type: 'index' } },
+  ] as const
+  const descriptor = normalizeScientificDatasetDescriptor({
+    schemaVersion: 1,
+    axes,
+    sampleType: 'uint8',
+    components: [
+      { id: 'r', name: 'Red', kind: 'red' },
+      { id: 'g', name: 'Green', kind: 'green' },
+      { id: 'b', name: 'Blue', kind: 'blue' },
+    ],
+    ...(jpeg
+      ? {
+          levels: [1, 2, 4, 8]
+            .filter((n) => n === 1 || Math.max(width, height) >= n)
+            .map((n, level) => ({
+              level,
+              axisLengths: axes.map((a) => ({ axisId: a.id, length: Math.ceil(a.length / n) })),
+            })),
+        }
+      : {}),
+    capabilities: {
+      regionReads: true,
+      resolutionLevels: jpeg,
+      planeReads: { kind: 'ordered-axis-pairs', pairs: [['x', 'y']] },
+    },
+  })
+
+  return {
+    descriptor,
+    async *readPlane(request) {
+      const area = normalizeScientificPlaneReadRequest(descriptor, request)
+      const { x, y, width: w, height: h, resolutionLevel: level, signal } = area
+      throwIfAborted(signal)
+      const scale = level === 0 ? 1 : level === 1 ? 2 : level === 2 ? 4 : 8
+      const across = Math.ceil(width / scale),
+        down = Math.ceil(height / scale)
+      const crop = jpeg && scale === 1 && w * h < (across * down) / 8
+      const max = Math.min(limits.maxPixels, limits.maxWorkingBytes / 3, limits.maxDecodedBytes / 3)
+      bound((crop ? w * h : across * down) <= max)
+      const top = cache.top ?? 0
+      let data =
+        cache.owner === this &&
+        cache.level === level &&
+        y >= top &&
+        cache.data &&
+        (y + h - top) * across * 3 <= cache.data.length
+          ? cache.data
+          : undefined
+      let offset = (y - top) * across + x,
+        stride = across * 3
+      if (!data) {
+        delete cache.data
+        // Image programs visit adjacent tiles from left to right. Read one
+        // strip at a time and continue the JPEG while requests stay in order.
+        const strip = crop && x === 0 && w >= 128 && across * h <= Math.min(max, (4 << 20) / 3)
+        const region = strip ? { x, y, width: across, height: h } : crop ? area : undefined
+        const previous = cache.strips
+        let next: Cache['strips']
+        delete cache.strips
+        file.budget.bytes = 512 << 20
+        try {
+          const resume =
+            strip &&
+            cache.owner === this &&
+            previous?.nextRow === y &&
+            h === Math.min(previous.height, down - y)
+          if (previous && !resume) await previous.rows.return()
+          if (resume || (strip && y === 0 && first.encoding === 'DCTDecode')) {
+            const rows = resume ? previous.rows : compressedRgb(file, first, 1, undefined, h)
+            const part = await rows.next()
+            if (part.done || part.value.length !== across * h * 3) bad()
+            data = part.value
+            if (y + h < down) next = { nextRow: y + h, height: h, rows }
+            else await rows.return()
+          } else
+            data = direct
+              ? (await decode(file, first, false, scale, region)).pixels
+              : await compose(file, page, layers)
+        } catch (e) {
+          if (e instanceof ImageError) throw e
+          bad()
+        }
+        offset = crop ? 0 : y * across + x
+        if (crop && !strip) {
+          stride = w * 3
+        } else {
+          if (next) cache.strips = next
+          else delete cache.strips
+          cache.top = crop ? y : 0
+          cache.owner = this
+          cache.level = level
+          cache.data = data
+        }
+      }
+      throwIfAborted(signal)
+      yield {
+        x,
+        y,
+        width: w,
+        height: h,
+        stride,
+        format: { sampleType: 'uint8', channels: 3, planar: false },
+        data: data.subarray(offset * 3, offset * 3 + stride * (h - 1) + w * 3),
+      }
+    },
+  }
+}
+
+export async function readPdf(context: ScientificOpenContext, limits: Required<InspectionLimits>) {
+  const source = context.primary.source
+  if (source.size > limits.maxInputBytes || source.size > 256 << 20)
+    throw limitExceeded('Split the PDF into smaller files.')
+  const file = new File(await readExactly(source, 0, source.size, context))
+  try {
+    const { pages, figures } = await readPages(file, await file.open())
+    for (const fig of figures) {
+      if (fig.encoding === 'JBIG2Decode' || fig.mask === 'JBIG2Decode') {
+        const page = pages[fig.page - 1]
+        if (page) page.unsupported ??= 'JBIG2'
+      }
+    }
+    const cache: Cache = {}
+    const document = await arrayDocument(
+      context,
+      pdfReaderDescriptor,
+      figures.map((fig) => ({
+        id: String(fig.index),
+        name: `Figure ${fig.index}`,
+        dataset: dataset(cache, file, limits, [fig]),
+      })),
+    )
+    const report: PdfReport = {
+      pageCount: pages.length,
+      pages: pages.map((p) => ({ ...p })),
+      rebuilt: file.rebuilt,
+      omittedDatasets: 0,
+      ...(file.security ? { permissions: file.security.permissions } : {}),
+    }
+    const pdf = {
+      report,
+      pictures: figures.map(picture),
+      select({ page, dataset: index }: { page?: number; dataset?: number }) {
+        if (index !== undefined) {
+          if (page !== undefined) throw invalidInput('Choose either "page" or "dataset".')
+          if (!Number.isSafeInteger(index) || !figures[index])
+            throw invalidInput(
+              `This PDF has ${figures.length} figures. Use an index listed by inspect.`,
+            )
+          return document.openDataset(String(index))
+        }
+        const number = page ?? (pages.length === 1 ? 1 : undefined)
+        if (number === undefined)
+          throw new ImageError(
+            'CHOOSE_DATASET',
+            `This PDF has ${pages.length} pages and ${figures.length} figures. Choose a scan with "page" starting at 1 or a figure with "dataset" starting at 0.`,
+          )
+        const selected = pages[number - 1]
+        if (!Number.isSafeInteger(number) || !selected)
+          throw invalidInput(`Set "page" to a number from 1 through ${pages.length}.`)
+        if (selected.unsupported === 'complex')
+          throw limitExceeded(
+            `Page ${number} is too large or has too many drawings. Use a PDF program to render it.`,
+          )
+        if (selected.unsupported === 'damaged')
+          throw invalidInput(`Page ${number} is damaged. Try a PDF program to render it.`)
+        if (selected.text || selected.drawings) refuse(selected)
+        if (selected.unsupported)
+          throw unsupportedOperation('This page uses JBIG2. Use a PDF program to render it.')
+        if (!selected.scan) refuse(selected)
+        const layers = figures
+          .slice(selected.firstDataset, selected.firstDataset + selected.count)
+          .filter((f) => {
+            const [x, y, r, b] = bounds(f)
+            return x < r && y < b
+          })
+        return Promise.resolve(dataset(cache, file, limits, layers, selected))
+      },
+    }
+    return { kind: 'native' as const, document, pdf }
+  } catch (e) {
+    if (e instanceof ImageError) throw e
+    bad()
+  }
+}
+export type PdfSelection = Awaited<ReturnType<typeof readPdf>>['pdf']
+/** Read from bytes, a Blob, or an ImageSource. Page numbers start at one. */
+export async function openPdf(input: ImageInput, limits?: InspectionLimits) {
+  const source = await createImageSource(input, resolveLimits())
+  const opened = await withSourceSession(source, () =>
+    readPdf({ primary: { id: 'primary', source } }, inspectionLimits(limits)),
+  )
+  return opened.pdf
+}

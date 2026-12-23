@@ -10,6 +10,7 @@ export interface OtherOpen
   extends Pick<
     SourceOptions,
     | 'reader'
+    | 'page'
     | 'dataset'
     | 'axes'
     | 'at'
@@ -54,6 +55,7 @@ const isKind = (value: OperationJsonValue | undefined): value is ImageKind =>
 
 export const selection = [
   'reader',
+  'page',
   'dataset',
   'axes',
   'at',
@@ -93,7 +95,7 @@ export function checkOpen(value: OperationJsonValue): OtherOpen {
   if (!isObject(value)) throw invalidInput('Set "open" to an object.')
   checkKeys(value, fields, 'open field')
   const open: { -readonly [K in keyof OtherOpen]: OtherOpen[K] } = {}
-  for (const field of ['dataset', 'channel', 'frame', 'level'] as const) {
+  for (const field of ['page', 'dataset', 'channel', 'frame', 'level'] as const) {
     const index = value[field]
     if (index === undefined) continue
     if (!isIndex(index)) return wrong(field, 'a zero-based index')

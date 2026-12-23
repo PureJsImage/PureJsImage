@@ -352,7 +352,7 @@ export async function nativeSource(
       {
         key: keyOf(
           JSON.stringify([
-            selection.dataset,
+            selection.page === undefined ? selection.dataset : `page-${selection.page}`,
             displayAxes,
             fixedIndices,
             resolutionLevel,
