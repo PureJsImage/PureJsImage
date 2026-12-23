@@ -31,9 +31,10 @@ export class HtDecoder {
   }
 
   readonly joined = new Uint8Array(2048)
-  // Each cleanup replaces earlier sets. Placeholder passes still count
-  // when locating the coded bit plane. A refinement segment may be
-  // split between two packets, one for each pass.
+  // The packet reader gives one cleanup and up to two refinement segments.
+  // Placeholder passes before the cleanup still count when locating the
+  // coded bit plane. A refinement may be split between two packets, one
+  // for each pass.
   decode(
     chunks: readonly CodeBlockChunk[],
     width: number,
@@ -42,29 +43,13 @@ export class HtDecoder {
     zeroPlanes: number,
     causal: boolean,
   ): number {
-    let latest = -1
-    let passes = 0
-    let plane = 0
-    for (let i = 0; i < chunks.length; i++) {
-      const part = chunks[i]
-      if (!part) throw invalidInput('Missing HTJ2K segment')
-      if (passes % 3 === 0 && part.end > part.start) {
-        latest = i
-        plane = magnitudeBits - zeroPlanes - 1 - Math.floor((passes + part.codingPasses - 1) / 3)
-      }
-      passes += part.codingPasses
-    }
-    const chunk = chunks[latest]
-    if (!chunk) {
-      for (const part of chunks)
-        if (part.start !== part.end) throw invalidInput('HTJ2K refinement has no cleanup')
-      return -1
-    }
+    const [chunk, ref, second] = chunks
+    if (!chunk) throw invalidInput('Missing HTJ2K segment')
+    const plane = magnitudeBits - zeroPlanes - 1 - Math.floor((chunk.codingPasses - 1) / 3)
     if (plane < 0) throw invalidInput('Invalid HTJ2K bit plane')
     this.cleanup(chunk.start, chunk.end, width, height, magnitudeBits - plane)
-    const ref = chunks[latest + 1]
     if (!ref) return plane
-    const tail = ref.codingPasses === 1 ? chunks[latest + 2] : undefined
+    const tail = ref.codingPasses === 1 ? second : undefined
     const size = ref.end - ref.start
     const extra = tail ? tail.end - tail.start : 0
     if (!size && !extra) return plane

@@ -5,6 +5,7 @@ import {
   validateContainerSize,
 } from '../../codecs/jpeg2000-metadata.ts'
 import { isJpeg2000 } from '../../codecs/jpeg2000-signature.ts'
+import { inTurns, Turns } from '../../engine/turn.ts'
 import { image } from '../../inspect/open-with.ts'
 import { defaultImageLimits, validateImageDimensions, validateInputSize } from '../../limits.ts'
 import { type RasterBlock, rasterSampleBytes } from '../../raster.ts'
@@ -180,7 +181,7 @@ export const jp2Reader: ScientificReader = {
         const down = Math.ceil(size.ySize / scale) - Math.ceil(size.yOrigin / scale)
         async function* read(top: number, bottom: number, signal?: AbortSignal) {
           throwIfAborted(signal)
-          const { parseCodestream } = await import('../../codecs/jpeg2000-packets.ts')
+          const { codestreamSteps } = await import('../../codecs/jpeg2000-packets.ts')
           const { HtDecoder } = await import('../../codecs/jpeg2000-ht.ts')
           const { jp2Rows } = await import('../formats/jp2-rows.ts')
           const bytes = await readExactly(
@@ -188,10 +189,12 @@ export const jp2Reader: ScientificReader = {
             container.codestreamOffset,
             container.codestreamLength,
           )
-          const parsed = parseCodestream(bytes, limits, { Ht: HtDecoder })
+          const steps = codestreamSteps(bytes, limits, { Ht: HtDecoder })
+          const parsed = await inTurns(steps, new Turns(signal))
           validateContainerSize(container, parsed.size)
           counts.starts++
-          for (const block of jp2Rows(bytes, parsed, sampleType, scale, x, width, top, bottom)) {
+          const area = [scale, x, width, top, bottom] as const
+          for await (const block of jp2Rows(bytes, parsed, sampleType, ...area, signal)) {
             throwIfAborted(signal)
             counts.tiles++
             yield block

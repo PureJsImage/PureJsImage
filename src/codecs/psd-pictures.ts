@@ -51,7 +51,7 @@ export async function createMergedDecoder(
       for (const id of [channel, -1]) {
         const span = layer.channels.find((entry) => entry.id === id)
         if (!span) return false
-        const plane = await layerPlane(source, span, file, file.big)
+        const plane = await layerPlane(source, span, file, file.big, options)
         try {
           await plane.read(row, 1, samples)
         } finally {
@@ -107,7 +107,7 @@ async function createLayerDecoder(
   validateImageDimensions(width, height, 1, limits)
   const open = async (id: number, size: { width: number; height: number }) => {
     const channel = channels.find((item) => item.id === id)
-    return channel ? layerPlane(source, channel, { ...size, depth }, big) : undefined
+    return channel ? layerPlane(source, channel, { ...size, depth }, big, options) : undefined
   }
   const color: Plane[] = []
   for (let id = 0; id < colorChannels[mode]; id++) {

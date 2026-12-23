@@ -124,11 +124,13 @@ class ZipError extends ImageError {}
 /** Bytes out of a zlib stream, in order. */
 class Inflater {
   readonly #reader: ReadableStreamDefaultReader<Uint8Array>
+  readonly #signal: AbortSignal | undefined
   #sourceError: unknown
   #chunk: Uint8Array = new Uint8Array()
   #at = 0
 
-  constructor(source: ImageSource, { offset, length }: Span) {
+  constructor(source: ImageSource, { offset, length }: Span, signal: AbortSignal | undefined) {
+    this.#signal = signal
     let stream: DecompressionStream
     try {
       stream = new DecompressionStream('deflate')
@@ -179,8 +181,10 @@ class Inflater {
   async #next(atEnd = false): Promise<void> {
     let next: ReadableStreamReadResult<Uint8Array>
     try {
+      throwIfAborted(this.#signal)
       next = await this.#reader.read()
     } catch (error) {
+      throwIfAborted(this.#signal)
       if (this.#sourceError) throw this.#sourceError
       if (error instanceof ImageError) throw error
       throw new ZipError(
@@ -237,10 +241,11 @@ class ZipPlane implements Plane {
     before: number,
     shape: PlaneShape,
     predicted: boolean,
+    signal: AbortSignal | undefined,
     last = false,
   ) {
     this.#last = last
-    this.#open = () => new Inflater(source, span)
+    this.#open = () => new Inflater(source, span, signal)
     this.#before = before
     this.#shape = shape
     this.#rowBytes = planeRowBytes(shape)
@@ -348,7 +353,7 @@ export async function mergedPlanes(
   if (compression !== 2 && compression !== 3) throw unknownCompression(compression)
   const span = { offset: start, length: source.size - start }
   const predicted = compression === 3
-  if (channels === 1) return [new ZipPlane(source, span, 0, file, predicted, true)]
+  if (channels === 1) return [new ZipPlane(source, span, 0, file, predicted, signal, true)]
 
   // Try a shared stream first. A separate stream ends after the first channel.
   // Only then walk the Deflate codes. Reuse the boundaries for later channels.
@@ -360,6 +365,7 @@ export async function mergedPlanes(
       channel * planeBytes,
       file,
       predicted,
+      signal,
       channel === channels - 1,
     )
     let separate = false
@@ -379,7 +385,7 @@ export async function mergedPlanes(
           const part = spans[channel]
           if (!part) throw invalidInput('Missing PSD channel')
           await plane.close()
-          plane = new ZipPlane(source, part, 0, file, predicted, true)
+          plane = new ZipPlane(source, part, 0, file, predicted, signal, true)
           separate = true
         }
         return plane.read(row, count, output)
@@ -395,6 +401,7 @@ export async function layerPlane(
   span: Span,
   shape: PlaneShape,
   big: boolean,
+  { signal }: Readonly<AbortOptions> = {},
 ): Promise<Plane> {
   const { height } = shape
   const rowBytes = planeRowBytes(shape)
@@ -416,5 +423,6 @@ export async function layerPlane(
     return new PackedPlane(source, start + table, lengths, rowBytes)
   }
   if (compression !== 2 && compression !== 3) throw unknownCompression(compression)
-  return new ZipPlane(source, { offset: start, length: length - 2 }, 0, shape, compression === 3)
+  const packed = { offset: start, length: length - 2 }
+  return new ZipPlane(source, packed, 0, shape, compression === 3, signal)
 }

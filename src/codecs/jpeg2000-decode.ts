@@ -1,3 +1,4 @@
+import { atOnce, inTurns, Turns } from '../engine/turn.ts'
 import { invalidInput, unsupportedOperation } from '../errors.ts'
 import type { PixelBlock } from '../pixel.ts'
 import type { HtDecoder } from './jpeg2000-ht.ts'
@@ -44,7 +45,8 @@ export const quantStep = (
   return step
 }
 
-const decodeBand = (
+/** One step for each code block. */
+function* decodeBand(
   codestream: Uint8Array,
   target: Float32Array,
   levelWidth: number,
@@ -59,13 +61,14 @@ const decodeBand = (
   segmentationSymbols: boolean,
   verticalCausal: boolean,
   ht: HtDecoder | undefined,
-): void => {
+): Generator<undefined, void> {
   const bandWidth = band.x1 - band.x0
   const horizontalHigh = band.type === 'HL' || band.type === 'HH' ? 1 - (levelX0 & 1) : levelX0 & 1
   const verticalHigh =
     (band.type === 'LH' || band.type === 'HH' ? 1 - (levelY0 & 1) : levelY0 & 1) * levelWidth
-  for (const block of band.blocks) {
+  for (const block of band.blocks ?? []) {
     if (block.chunks.length === 0) continue
+    yield
     if (ht) {
       const width = block.clippedX1 - block.clippedX0
       const height = block.clippedY1 - block.clippedY0
@@ -78,7 +81,6 @@ const decodeBand = (
         block.zeroBitPlanes,
         verticalCausal,
       )
-      if (plane < 0) continue
       const scale = 2 ** plane
       const roiScale = 2 ** roiShift
       const bias = reversible && !plane ? 0 : 0.5
@@ -119,7 +121,7 @@ const decodeBand = (
       data: encoded,
       width: blockWidth,
       height: blockHeight,
-      band: block.band,
+      band: band.type,
       zeroBitPlanes: block.zeroBitPlanes,
       codingPasses,
       resetContexts,
@@ -162,14 +164,14 @@ const decodeBand = (
   }
 }
 
-const reconstructComponent = (
+function* reconstructComponent(
   codestream: Uint8Array,
   tile: Tile,
   componentIndex: number,
   specification: ComponentSpec,
   scaleDenominator: number,
   Ht: ParsedCodestream['Ht'],
-): ReconstructedComponent => {
+): Generator<undefined, ReconstructedComponent> {
   const component = tile.components[componentIndex]
   if (!component) throw invalidInput('JPEG 2000 tile component is missing')
   const requestedReduction = Math.log2(scaleDenominator)
@@ -180,16 +182,22 @@ const reconstructComponent = (
     throw unsupportedOperation(
       'HTJ2K tiles are read from JP2, JPH, raw stream and DICOM files, and not inside this kind of file.',
     )
-  const ht = component.style.ht && Ht ? new Ht(codestream) : undefined
-  let sequentialStep = 0
+  // A file can have many small tiles without any data. They need no decoder.
+  const ht =
+    component.style.ht &&
+    Ht &&
+    component.resolutions.some(({ bands }) => bands.some(({ blocks }) => blocks))
+      ? new Ht(codestream)
+      : undefined
   for (const resolution of component.resolutions) {
+    let sequentialStep = Math.max(0, 3 * resolution.level - 2)
     const width = resolution.x1 - resolution.x0
     const height = resolution.y1 - resolution.y0
     if (resolution.level > selectedLevel) break
     const values = new Float32Array(width * height)
     for (const band of resolution.bands) {
       const step = quantStep(component.quantization, sequentialStep, resolution.level)
-      if (component.quantization.style !== 1) sequentialStep += 1
+      sequentialStep += 1
       const delta = component.style.reversible
         ? 1
         : 2 ** (specification.precision + gainLog2(band.type) - step.exponent) *
@@ -201,7 +209,7 @@ const reconstructComponent = (
           `JPEG 2000 coefficient magnitude ${codedMagnitudeBits} is unsupported`,
         )
       }
-      decodeBand(
+      yield* decodeBand(
         codestream,
         values,
         width,
@@ -220,6 +228,7 @@ const reconstructComponent = (
     }
     levels.push({ x0: resolution.x0, y0: resolution.y0, width, height, values })
   }
+  yield
   const reconstructed = inverseJpeg2000Wavelet(levels, component.style.reversible)
   return {
     x0: reconstructed.x0,
@@ -320,15 +329,25 @@ interface ReconstructedTile {
   readonly components: readonly ReconstructedComponent[]
 }
 
-export const reconstructTile = (
+/** Decode one tile. Run it with `inTurns` where a caller can cancel. */
+export function* tileSteps(
   codestream: Uint8Array,
   parsed: ParsedCodestream,
   tile: Tile,
   scaleDenominator: number,
-): ReconstructedTile => {
-  const components = parsed.size.components.map((specification, index) =>
-    reconstructComponent(codestream, tile, index, specification, scaleDenominator, parsed.Ht),
-  )
+): Generator<undefined, ReconstructedTile> {
+  const components: ReconstructedComponent[] = []
+  for (const [index, specification] of parsed.size.components.entries())
+    components.push(
+      yield* reconstructComponent(
+        codestream,
+        tile,
+        index,
+        specification,
+        scaleDenominator,
+        parsed.Ht,
+      ),
+    )
   if (tile.style.transformComponents) {
     const first = parsed.size.components[0]
     if (!first || components.length < 3) {
@@ -351,6 +370,13 @@ export const reconstructTile = (
   }
   return { tile, components }
 }
+
+export const reconstructTile = (
+  codestream: Uint8Array,
+  parsed: ParsedCodestream,
+  tile: Tile,
+  scaleDenominator: number,
+): ReconstructedTile => atOnce(tileSteps(codestream, parsed, tile, scaleDenominator))
 
 const transformedColorAt = (
   parsed: ParsedCodestream,
@@ -642,6 +668,7 @@ export const reconstructPixelBlocks = async function* (
   },
   scaleDenominator: 1 | 2 | 4 | 8,
   layout: Jp2DisplayLayout,
+  signal?: AbortSignal,
 ): AsyncGenerator<PixelBlock> {
   const pixelBytes =
     layout.nativeGrayBytes ?? layout.outputChannels * (layout.white === 65535 ? 2 : 1)
@@ -651,6 +678,7 @@ export const reconstructPixelBlocks = async function* (
   const top = Math.ceil(parsed.size.yOrigin / scaleDenominator)
   const regionEndX = region.x + region.width
   const regionEndY = region.y + region.height
+  const turns = new Turns(signal)
   let tileIndex = 0
   while (tileIndex < parsed.tiles.length) {
     const firstTile = parsed.tiles[tileIndex]
@@ -669,19 +697,22 @@ export const reconstructPixelBlocks = async function* (
     const rowStart = Math.max(region.y, outputRowY0)
     const rowEnd = Math.min(regionEndY, outputRowY1)
     if (rowStart >= rowEnd) continue
-    const renderedTiles = rowTiles
-      .filter((tile) => {
-        const x0 = Math.ceil(tile.x0 / scaleDenominator) - left
-        const x1 = Math.ceil(tile.x1 / scaleDenominator) - left
-        return x0 < regionEndX && x1 > region.x
-      })
-      .map((tile) => {
-        const rendered = reconstructTile(codestream, parsed, tile, scaleDenominator)
-        return {
-          rendered,
-          plain: plainPlanes(parsed, container, layout, rendered, scaleDenominator),
+    const renderedTiles = await inTurns(
+      (function* () {
+        const result = []
+        for (const tile of rowTiles) {
+          const x0 = Math.ceil(tile.x0 / scaleDenominator) - left
+          const x1 = Math.ceil(tile.x1 / scaleDenominator) - left
+          if (x0 >= regionEndX || x1 <= region.x) continue
+          yield
+          const rendered = yield* tileSteps(codestream, parsed, tile, scaleDenominator)
+          const plain = plainPlanes(parsed, container, layout, rendered, scaleDenominator)
+          result.push({ rendered, plain })
         }
-      })
+        return result
+      })(),
+      turns,
+    )
     for (let outputY = rowStart; outputY < rowEnd; outputY += blockRows) {
       const rows = Math.min(blockRows, rowEnd - outputY)
       const stride = region.width * pixelBytes

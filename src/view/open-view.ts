@@ -1,3 +1,4 @@
+import { cancellable } from '../abort.ts'
 import { connector } from '../blocks/connect.ts'
 import { checkKeys } from '../blocks/definitions.ts'
 import { checkedOpen, inputOf, type OpenOptions } from '../blocks/entry.ts'
@@ -641,7 +642,12 @@ export class Viewer {
 }
 
 /** Open an image, and make the first picture of it. */
-export async function openViewOf(
+export const openViewOf = (
+  input: Omit<OpenInput, 'select'>,
+  options?: OpenViewOptions,
+): Promise<OpenView> => cancellable(openAndLook(input, options), options?.signal)
+
+async function openAndLook(
   input: Omit<OpenInput, 'select'>,
   options?: OpenViewOptions,
 ): Promise<OpenView> {
@@ -663,7 +669,7 @@ export async function openViewOf(
       zoom: async (region: Readonly<CropOptions>) => {
         if (region === undefined)
           throw invalidInput('Zoom needs { x, y, width, height } in pixels of the file.')
-        return viewer.picture(region)
+        return cancellable(viewer.picture(region), signal)
       },
       tiles: (options?: TilesOptions) => viewer.tiles(options),
       toFile: overview.toFile,

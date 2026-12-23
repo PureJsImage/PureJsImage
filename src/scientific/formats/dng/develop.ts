@@ -1,6 +1,7 @@
 import type { AbortOptions } from '../../../abort.ts'
 import type { ImageDecoder } from '../../../codec.ts'
 import { linearToSrgb } from '../../../codecs/icc.ts'
+import { Turns } from '../../../engine/turn.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../../errors.ts'
 import { exposure, meterStep } from './brightness.ts'
 import { camera } from './color.ts'
@@ -143,9 +144,11 @@ async function* calibrated(s: Settings, options: AbortOptions) {
   const lag = fix ? 2 * step : 0
   const ring = Array.from({ length: 5 + lag }, () => new Float32Array(lineSamples))
   const region = { ...options, x: d.left, y: d.top, width, height }
+  const turns = new Turns(options.signal)
   for await (const band of bands(d, region)) {
     let k = 0
     for (let j = 0; j < band.height; j++) {
+      if (turns.due) await turns.next()
       const y = band.y + j - d.top
       const line = at(ring, y)
       const base = (y % ny) * nx * C
