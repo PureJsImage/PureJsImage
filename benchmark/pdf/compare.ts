@@ -95,9 +95,21 @@ for (const [index, path] of files.entries()) {
     if (list.length !== expected) fail(`figure count ${expected} vs ${list.length}`)
     const pixels = async (selection: { page: number } | { dataset: number }) => {
       const dataset = await pdf.select(selection)
-      for await (const block of dataset.readPlane({ displayAxes: ['x', 'y'], fixedIndices: [] }))
-        return block
-      throw new Error()
+      const height = dataset.descriptor.axes.find((axis) => axis.id === 'y')?.length
+      if (!height) throw new Error('Missing PDF height')
+      let data: Uint8Array | undefined
+      let width = 0,
+        rows = 0
+      for await (const block of dataset.readPlane({ displayAxes: ['x', 'y'], fixedIndices: [] })) {
+        if (block.y !== rows) throw new Error('Missing PDF rows')
+        if (block.height === height) return block
+        width = block.width
+        data ??= new Uint8Array(block.stride * height)
+        data.set(block.data, rows * block.stride)
+        rows += block.height
+      }
+      if (!data || rows !== height) throw new Error('Incomplete PDF picture')
+      return { width, height, data }
     }
     for (const page of pdf.report.pages) {
       const n = page.page
