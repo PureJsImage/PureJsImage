@@ -462,3 +462,16 @@ it('lets a soft mask override a color key on a page and a figure', async () => {
   expect(await samples(file)).toEqual(blackWhite)
   expect(await samples(file, { dataset: 0 })).toEqual(blackWhite)
 })
+
+it('refuses a JPEG color key instead of showing the hidden pixels', async () => {
+  const jpeg = await sharp(Buffer.alloc(6), { raw: { width: 2, height: 1, channels: 3 } })
+    .jpeg()
+    .toBuffer()
+  const image = streamObject(
+    '/Subtype/Image/Width 2/Height 1/BitsPerComponent 8/ColorSpace/DeviceRGB/Filter/DCTDecode/Mask[0 0 0 0 0 0]',
+    jpeg.toString('latin1'),
+  )
+  const file = pdf(draw, image)
+  await expect(samples(file, { dataset: 0 })).rejects.toThrow(/color key/)
+  await expect(samples(file)).rejects.toThrow(/color key/)
+})

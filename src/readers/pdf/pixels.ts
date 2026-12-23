@@ -154,7 +154,10 @@ export async function decode(
   bound(n <= 24000000)
   const mask = layer && !stream(file.get(d.get('SMask'))) ? file.get(d.get('Mask')) : null
   if (encoding === 'DCTDecode' || encoding === 'JPXDecode') {
-    if (Array.isArray(mask)) unsupported()
+    if (Array.isArray(mask))
+      throw unsupportedOperation(
+        'Use a PDF program for a JPEG or JPEG 2000 picture with a color key.',
+      )
     for await (const pixels of compressedRgb(file, fig, scale, region))
       return { pixels, alpha: undefined }
     bad()
@@ -218,10 +221,7 @@ export const masked = (fig: Figure) =>
 /** A figure with its mask on white, as a page shows it. The color under a mask is often black. */
 export async function onWhite(file: File, fig: Figure, scale: Scale) {
   const { dict: d } = fig.source
-  const compressed = fig.encoding === 'DCTDecode' || fig.encoding === 'JPXDecode'
-  const { pixels, alpha } = await decode(file, fig, !compressed, scale)
-  if (alpha)
-    for (let i = 0; i < alpha.length; i++) if (!alpha[i]) pixels.fill(255, i * 3, i * 3 + 3)
+  const { pixels } = await decode(file, fig, true, scale)
   const soft = stream(file.get(d.get('SMask')))
   const mask = soft ?? stream(file.get(d.get('Mask')))
   if (!mask) return pixels
