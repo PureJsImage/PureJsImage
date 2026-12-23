@@ -1,3 +1,5 @@
+import { isRawHt } from './codecs/jpeg2000-signature.ts'
+
 type RegisteredFormat =
   | 'avif'
   | 'bmp'
@@ -239,6 +241,7 @@ const tgaFormat = (data: Uint8Array): RecognizedInputFormat | undefined => {
 }
 
 export const recognizeInputFormat = (data: Uint8Array): RecognizedInputFormat | undefined => {
+  if (isRawHt(data)) return { name: 'HTJ2K codestream', registeredFormat: 'jp2' }
   for (const [name, registeredFormat, signatures] of magicFormats) {
     if (!signatures.some((signature) => startsWith(data, signature))) continue
     if (name === 'WebP' && !startsWith(data, [87, 69, 66, 80], 8)) continue

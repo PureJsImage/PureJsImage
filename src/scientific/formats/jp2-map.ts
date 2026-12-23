@@ -157,5 +157,7 @@ export async function jp2Picture(context: ScientificOpenContext) {
       if (member) return false
     }
   }
-  return !(await jp2Map(source, container.width, container.height))
+  return (
+    container.codestreamOffset === 0 || !(await jp2Map(source, container.width, container.height))
+  )
 }
