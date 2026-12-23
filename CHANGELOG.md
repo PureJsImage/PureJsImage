@@ -6,7 +6,7 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Added
 
-- [Find copies](docs/find-copies.md) in a folder or selected files. Save the index and make a contact sheet with `purejsimage copies`.
+- [Find copies](docs/find-copies.md) in a folder, PDF, PSD or TIFF. Ask where a picture occurs with `findCopies(folder, { of, index })`. Save the index and make a contact sheet with `purejsimage copies`.
 - Read [JBIG2 pictures and masks](docs/pdf.md#jbig2-scans) in scanned PDFs, including shared symbol dictionaries.
 - Read [DNG](docs/dng.md) sensor values and convert camera previews or developed photos. This reader is experimental.
 - Read figures and scanned pages from PDFs with `inspect`, `convert`, `preview` and `openImage`. See [PDF pictures](docs/pdf.md).

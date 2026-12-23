@@ -27,6 +27,59 @@ The count of reused files should be two. You can also pass an array of paths.
 Pass an `AbortSignal` as `signal` to cancel. The phases are `read`, `index`,
 `search` and `verify`. A run can skip phases.
 
+## Find one picture
+
+For example, look for a crop called `detail.jpg` among photos and PDFs in
+`photos`. Keep the crop outside the folder if you want to skip its own file.
+
+```js
+import { findCopies } from 'purejsimage'
+
+const { places, failed, notes } = await findCopies('photos', {
+  of: 'detail.jpg',
+  index: 'photos.index',
+})
+for (const { picture, box, kind, share } of places) {
+  console.log(picture, box, kind, share)
+}
+console.log(failed, notes)
+```
+
+`places` starts with the closest agreement. Each `picture` gives a file name
+relative to the folder. With a list of paths it gives the path you passed.
+The four `corners` trace the query in that picture's pixels. The integer
+`box` bounds them and stops at the picture edges. The origin is the top left.
+A shared region or a variant can appear here. Check `kind` before acting.
+
+A question returns matching entries in `files` and leaves `groups` and
+`links` empty. The index ranks up to 20 candidates. Exact matches need no
+pixel check. Up to four distinct candidates get a visual check. An empty
+list can mean the crop has too few details. Try a larger crop.
+
+## Pictures in a file
+
+| Picture | Example address |
+| --- | --- |
+| PDF scan | `{ file: 'paper.pdf', page: 1 }` |
+| PDF figure | `{ file: 'paper.pdf', dataset: 0 }` |
+| PSD layer | `{ file: 'design.psd', dataset: 1 }` |
+| TIFF page | `{ file: 'stack.tif', frame: 0 }` |
+
+PDF pages start at one. Figures, layers and frames use the zero-based numbers
+from `inspect`. Dataset zero of a PSD is the finished picture. A scan and
+a figure covering the whole page can refer to the same pixels. DNG files use
+the camera preview or developed photo.
+
+Every file entry has a `picture`. Groups give the addresses in `pictures`.
+Names such as `paper.pdf#dataset=0` identify entries in `files` and links.
+Pass the address in `of` to ask about one of them. Use a path relative to
+your working directory or put the browser File in `file`.
+
+Each file has a limit of 64 entries. Set `maxEntriesPerFile` from 1 to 256.
+Check `notes` for skipped entries. For JPEGs above four megapixels,
+`reduced: true` means the decoder made a smaller picture. Those entries
+support byte and visual matches. Exact pixel matches require a full decode.
+
 ## Read the links
 
 Check `failed` and `notes` first. A bad image has a file name and a message.
@@ -68,23 +121,44 @@ If the reader needs a choice, extract the desired plane first.
 
 ## Reuse an index
 
-Use a dedicated index path. An old or damaged index gets replaced and the
-report says so. Keep the sheet outside the input folder and choose a new
-sheet name each time. The index holds names, facts, links and gray previews.
-Keep it private and reuse only your own index for the same collection.
+Use a dedicated index path. Allow one writer at a time. Keep the sheet
+outside the folder and choose a new sheet name each time. The index holds
+names, facts, hashes, corner lists, links and small gray thumbnails. Keep it
+private and reuse only your own index for the same collection.
+
+New entries add a part. Eight parts of the same level join into a larger
+one. Each update saves the new data before publishing the new contents.
+An interrupted update can fall back to the previous contents. The reader
+checks lists as it uses them. If it finds damage or an old version it can
+rebuild the index and tell you in `notes`. Choose a new path if the file
+has lost its index signature.
 
 In a browser import `findCopies` from `purejsimage/browser`. Pass the selected
 `File` objects. Save `report.index` and pass that `Uint8Array` as `index` next
-time. Both runtimes accept named inputs such as `{ name: 'a.png', input: bytes }`.
-Use distinct relative names.
+time. For a large index, pass a File and keep the new File in `report.index`, or pass a
+writable `FileSystemFileHandle` from private storage. The handle gets updated
+in place and comes back in `report.index`. Both runtimes accept
+named inputs such as `{ name: 'a.png', input: bytes }`. Use distinct names.
 
 Unchanged files reuse their saved results. Removed names disappear. Node checks
 the device, inode, size and modification time. Browser files use name, size and
 last modification time. Named byte arrays get read each time. If edits preserve
 these identifiers, use a fresh index. A folder scan skips hidden files and
-symbolic links.
+symbolic links. A new question reads the query, checks file metadata and can
+reopen a few candidates to verify their pixels.
 
-The limit is 8,192 files and 320 MiB of gray previews. At most 512 by 512
-bytes per preview means up to 250 MiB for 1,000 pictures. Allow additional
-space for the decoder, the search tables and a copy of the previews while
-saving. Split larger collections into smaller folders.
+## Space
+
+A test index with 100,000 entries used 1.62 GB after merging. It held 1,000
+real pictures and 99,000 copies of their descriptions with some points dropped
+and some comparisons changed. The number of corners affects the size. Old parts
+can remain in the file after updates. A fresh index reclaims that space.
+
+A lookup uses a 4 MiB score table, a 1 MiB directory per active part read in
+turn, and up to 32 read buffers of 48 KiB each. Allow extra memory for decoding,
+the catalog and results. Building or updating the index and listing all groups
+also need the file inventory. For 1,000 photos and 200 copies the first group
+search used about 618 MiB of process memory. Browser byte indexes have a
+384 MiB limit and an update can hold both versions. Use a file handle for
+large collections. Split the collection before the index reaches 1,048,576
+entries including removed entries, or 16 MiB of catalog data.
