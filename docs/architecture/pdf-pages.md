@@ -98,6 +98,16 @@ with `fonts: { Helvetica: bytes }`.
 
 ## Memory and speed
 
+Part 1a returns a `ScientificDataset` as `dataset`, with `width`, `height` and `notes`. A dataset
+already supports arbitrary region reads and released RGB bands. It can feed the scientific tools
+without a page bitmap or a new engine input. The Image example above remains the proposed public
+interface. See [the source example](../draw-pdf-pages.md) for the current call.
+
+The display list owns transformed paths and decoded picture samples. A read keeps an RGB band,
+one coverage mask and one clip mask. Their combined size stays below 4 MiB. Edge lists, the active
+edges, row scratch and picture decoders cost extra. Releasing each band lets the reader reuse its
+bytes. A caller that keeps all bands pays for the entire output.
+
 - A page of 1,200 x 1,600 pixels with text takes less than 60 MB above the PDF file itself, and less than one second in
   Node.js on this machine. A page of 5,000 x 7,000 pixels takes the same memory within 10 MB plus its output.
 - Glyph masks are kept for the page by font, glyph, size and quarter pixel, with a limit.
@@ -144,7 +154,11 @@ content follows the default state of the file.
 ## Progress
 
 - [x] Design and interface
-- [ ] 1a Drawing without text
+- [x] 1a Drawing without text on the measured sample. At 1,200 pixels across, all 18 generated
+  pages and 34 real pages without visible text passed. The sample used the first three pages
+  where available from each of 27 files. The other 35 pages had visible text. All 35 failed
+  with the temporary boxes. The 2,000 damaged content streams completed within the test limit.
+- [ ] 1a Check the additional open pages when available. The open folder was empty on 23 December.
 - [ ] 1b Fonts
 - [ ] 2 Complete pages
 - [ ] 3 Shadings, patterns, transparency

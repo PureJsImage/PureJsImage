@@ -76,23 +76,26 @@ export function strokeContours(
   style = defaults,
   scale = 1,
   budget?: WorkBudget,
+  emit?: (points: PathPoint[]) => void,
 ) {
   if (!Number.isFinite(width) || width <= 0 || width > 1e7)
     throw invalidInput('Invalid stroke width')
   const r = width / 2
   const result: PathPoint[][] = []
+  const limit = emit ? 4000000 : 65536
   let vertices = 0
   function push(points: PathPoint[]) {
     vertices += points.length
-    if (vertices > 65536) throw limitExceeded('Stroke vertex limit exceeded')
-    result.push(points)
+    if (vertices > limit) throw limitExceeded('Stroke vertex limit exceeded')
+    if (emit) emit(points)
+    else result.push(points)
   }
 
   // Sweep the outer wedge in positive winding order. A full disk would protrude
   // beyond the butt caps of short adjacent segments.
   function arc(center: PathPoint, from: PathPoint, to: PathPoint, angle: number) {
     const count = Math.max(2, Math.ceil(angle * Math.sqrt(4 * r)))
-    if (vertices + count + 2 > 65536) throw limitExceeded('Stroke vertex limit exceeded')
+    if (vertices + count + 2 > limit) throw limitExceeded('Stroke vertex limit exceeded')
     const start = Math.atan2(from.y - center.y, from.x - center.x)
     const points = [center, from]
     for (let i = 1; i < count; i++) {
@@ -180,7 +183,7 @@ export function strokeContours(
       let distance = 0,
         p = a
       while (distance < len) {
-        if (++steps > 65536) throw limitExceeded('SVG stroke segment limit exceeded')
+        if (++steps > limit) throw limitExceeded('SVG stroke segment limit exceeded')
         budget?.spend(1)
         const step = dash.length ? Math.min(remaining, len - distance) : len
         const end = step === len - distance ? len : distance + step
@@ -231,7 +234,7 @@ export function strokeContours(
     else {
       if (deferred) cap(origin, firstX, firstY)
       if (connected) cap(last, -prevX, -prevY)
-      else if (index % 2 === 0) {
+      else if (index % 2 === 0 && (!emit || first || !dash[index])) {
         // Zero-length paths and dots at the exact end of a dash period.
         cap(last, prevX, first ? 1 : prevY)
         cap(last, -prevX, first ? -1 : -prevY)

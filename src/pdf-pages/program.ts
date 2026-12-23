@@ -1,0 +1,551 @@
+import { ImageError, unsupportedOperation } from '../errors.ts'
+import type { File } from '../readers/pdf/file.ts'
+import { inline, joined, type Matrix, multiply } from '../readers/pdf/pages.ts'
+import type { Area } from '../readers/pdf/pixels.ts'
+import {
+  bad,
+  bound,
+  type Dict,
+  dict,
+  integer,
+  Lexer,
+  name,
+  type Stream,
+  stream,
+  type Value,
+} from '../readers/pdf/syntax.ts'
+import { openPageFont } from './boxes.ts'
+import type { PageFont, PageFontOptions } from './font.ts'
+import { type Edges, identity, inverse, Path, point, type Room, rectangle } from './path.ts'
+import { loadPicture, type Picture, place, prepare } from './pictures.ts'
+import type { Mark } from './scan.ts'
+import {
+  graphics,
+  initial,
+  inkSpace,
+  layers,
+  lineStyle,
+  list,
+  numeric,
+  resource,
+  type State,
+  setInk,
+} from './state.ts'
+
+export interface Leaf {
+  node: Dict
+  res: Dict
+  matrix: Matrix
+}
+export interface Note {
+  kind: string
+  count: number
+  box: Area
+}
+
+function boxPath(file: File, matrix: Matrix, box: Value | undefined) {
+  const [x = 0, y = 0, r = 0, t = 0] = file.nums(box, 4)
+  return rectangle(matrix, x, y, r - x, t - y)
+}
+const translate = (m: Matrix, x: number, y: number) => multiply(m, [1, 0, 0, 1, x, y])
+export async function program(
+  file: File,
+  root: Dict,
+  { node, res, matrix }: Leaf,
+  region: Area,
+  room: Room,
+  options: PageFontOptions,
+) {
+  const marks: Mark[] = []
+  const notes = new Map<string, Note>()
+  file.budget.tokens = 4_000_000
+  const visible = layers(file, root)
+  const fonts = new Map<Dict, PageFont>()
+  const images = new Map<Stream, Map<Dict, Map<string, Picture>>>()
+  const active = new Set<Stream>()
+  const { budget } = file
+  function note(kind: string, edges?: Edges) {
+    const left = Math.max(region.x, Math.floor(edges?.left ?? region.x)),
+      top = Math.max(region.y, Math.floor(edges?.top ?? region.y))
+    const right = Math.min(region.x + region.width, Math.ceil(edges?.right ?? Infinity)),
+      bottom = Math.min(region.y + region.height, Math.ceil(edges?.bottom ?? Infinity))
+    if (right <= left || bottom <= top) return
+    const old = notes.get(kind)
+    if (!old) bound(notes.size < 1024)
+    const x = Math.min(left, old?.box.x ?? Infinity),
+      y = Math.min(top, old?.box.y ?? Infinity)
+    notes.set(kind, {
+      kind,
+      count: (old?.count ?? 0) + 1,
+      box: {
+        x,
+        y,
+        width: Math.max(right, old ? old.box.x + old.box.width : 0) - x,
+        height: Math.max(bottom, old ? old.box.y + old.box.height : 0) - y,
+      },
+    })
+  }
+  async function font(value: Value | undefined) {
+    if (!(value instanceof Map)) return
+    let found = fonts.get(value)
+    if (!found) {
+      found = await openPageFont(file, value, options)
+      fonts.set(value, found)
+    }
+    return found
+  }
+  function add(s: State, shape: Edges, stroke = false, picture?: Picture) {
+    if (
+      !shape.length ||
+      shape.right <= region.x ||
+      shape.left >= region.x + region.width ||
+      shape.bottom <= region.y ||
+      shape.top >= region.y + region.height
+    )
+      return
+    const ink = stroke ? s.stroke : s.fill
+    if (ink.issue && (!picture || picture.stencil)) note(ink.issue, shape)
+    room.take(384)
+    marks.push({
+      shape,
+      color: ink.rgb,
+      opacity: stroke ? s.CA : s.ca,
+      clip: s.clip,
+      ...(picture ? { picture } : {}),
+    })
+  }
+  async function image(obj: Stream, s: State, resources: Dict) {
+    let m = s.matrix
+    if (!inverse(m)) return
+    // A picture on the device axes covers whole samples up to its outer edge.
+    const [a, b, c, d, e, f] = m
+    if (!b && !c && Math.abs(a) > 1e-7 && Math.abs(d) > 1e-7) {
+      const x = a > 0 ? Math.floor(e + 1e-8) : Math.ceil(e - 1e-8),
+        y = d > 0 ? Math.floor(f + 1e-8) : Math.ceil(f - 1e-8)
+      m = [
+        (a > 0 ? Math.ceil(e + a - 1e-8) : Math.floor(e + a + 1e-8)) - x,
+        0,
+        0,
+        (d > 0 ? Math.ceil(f + d - 1e-8) : Math.floor(f + d + 1e-8)) - y,
+        x,
+        y,
+      ]
+    }
+    const shape = rectangle(m, 0, 0, 1, 1).fill(room)
+    if (
+      shape.right <= region.x ||
+      shape.left >= region.x + region.width ||
+      shape.bottom <= region.y ||
+      shape.top >= region.y + region.height
+    )
+      return
+    const entries = images.get(obj) ?? new Map<Dict, Map<string, Picture>>()
+    const cache = entries.get(resources) ?? new Map<string, Picture>()
+    const key = [Math.hypot(m[0], m[1]), Math.hypot(m[2], m[3])].join(',')
+    let pic = cache.get(key)
+    if (!pic) {
+      try {
+        pic = await loadPicture(file, obj, resources, m, room)
+      } catch (e) {
+        if (!(e instanceof ImageError) || e.code !== 'UNSUPPORTED_OPERATION') throw e
+        note(`Picture skipped. ${e.message}`, shape)
+        return
+      }
+      prepare(pic)
+      cache.set(key, pic)
+      entries.set(resources, cache)
+      images.set(obj, entries)
+    }
+    add(s, shape, false, place(pic, m))
+  }
+  async function form(obj: Stream, parent: State, resources: Dict, depth: number) {
+    const d = obj.dict
+    const matrix = d.has('Matrix')
+      ? multiply(parent.matrix, file.nums(d.get('Matrix'), 6))
+      : parent.matrix
+    const child = { ...parent, matrix }
+    room.take(256)
+    if (d.has('BBox'))
+      child.clip = { shape: boxPath(file, matrix, d.get('BBox')).fill(room), parent: parent.clip }
+    else note('Form has no bounding box', parent.clip?.shape)
+    if (d.has('Group')) note('Form group drawn without isolation', child.clip?.shape)
+    await run([obj], dict(file.get(d.get('Resources')) ?? resources), child, depth + 1)
+  }
+  async function run(sources: Stream[], resources: Dict, start: State, depth: number) {
+    bound(depth <= 24)
+    budget.tokens -= 8 * (1 + sources.length)
+    bound(budget.tokens > 0)
+    if (sources.some((obj) => active.has(obj))) bad()
+    for (const obj of sources) active.add(obj)
+    const lex = new Lexer(await joined(file, sources), budget)
+    lex.room = 128 << 20
+    const args: Value[] = [],
+      stack: State[] = [],
+      marked: boolean[] = []
+    let s = { ...start },
+      path = new Path(),
+      pending: string | undefined
+    let tm = identity,
+      line = identity,
+      textClip: Path | undefined,
+      shown = true
+    const warn = (why: string) => note(why, s.clip?.shape)
+    function next(x: number, y: number) {
+      line = tm = translate(line, x, y)
+    }
+    function advance(by: number) {
+      tm = s.font?.vertical ? translate(tm, 0, by) : translate(tm, by * s.horizontal, 0)
+    }
+    function show(v: Value | undefined) {
+      if (!(v instanceof Uint8Array)) bad()
+      if (!v.length) return
+      if (!s.font) {
+        if (!shown || s.mode === 3) return
+        throw unsupportedOperation(
+          'Cannot draw text without a PDF font. Save a copy with embedded fonts.',
+        )
+      }
+      room.take(v.length * (s.mode >= 4 ? 480 : 96))
+      for (const glyph of s.font.glyphs(v)) {
+        const space = glyph.bytes === 1 && glyph.code === 32
+        if (shown && s.mode !== 3 && !space) {
+          const [x, y] = glyph.origin ?? [0, 0]
+          const m = multiply(multiply(s.matrix, tm), [
+            s.size * s.horizontal,
+            0,
+            0,
+            s.size,
+            0,
+            s.rise,
+          ])
+          const box = rectangle(m, -x, -y, Math.abs(glyph.width), 0.75)
+          const shape = box.fill(room)
+          note(`Boxes replace ${s.font.substitute}`, shape)
+          if (s.mode % 4 === 0 || s.mode % 4 === 2) add(s, shape)
+          if (s.mode % 4 === 1 || s.mode % 4 === 2) add(s, box.stroke(room, s), true)
+          if (s.mode >= 4) {
+            textClip ??= new Path()
+            textClip.parts.push(...box.parts)
+          }
+        } else if (shown && s.mode >= 4) textClip ??= new Path()
+        advance(s.size * glyph.width + s.char + (space ? s.word : 0))
+      }
+    }
+    let steps = 0
+    for (;;) {
+      if (++steps % 256 === 1 && budget.turns.due) await budget.turns.next()
+      lex.skip()
+      if (lex.p >= lex.b.length) break
+      const v = lex.value()
+      if (!v || typeof v !== 'object' || !('op' in v)) {
+        bound(args.length < 512)
+        args.push(v)
+        continue
+      }
+      const op = v.op,
+        a = args[0],
+        b = args[1],
+        m = s.matrix
+      const at = (i: number) => point(m, numeric(args[i]), numeric(args[i + 1]))
+      switch (op) {
+        case 'q':
+          bound(stack.length < 1024)
+          stack.push({ ...s })
+          break
+        case 'Q':
+          s = stack.pop() ?? bad()
+          break
+        case 'cm':
+          s.matrix = multiply(m, file.nums(args, 6))
+          break
+        case 'gs': {
+          const entry = dict(resource(file, resources, 'ExtGState', a))
+          graphics(file, s, entry, warn)
+          if (entry.has('Font')) {
+            const [id, size] = list(file.get(entry.get('Font')))
+            s.font = await font(file.get(id))
+            s.size = numeric(file.get(size))
+          }
+          break
+        }
+        case 'd':
+        case 'w':
+        case 'i':
+        case 'j':
+        case 'J':
+        case 'M':
+          lineStyle(s, op, op === 'd' ? args : a, file)
+          break
+        case 'm':
+          room.take(128)
+          path.move(at(0))
+          break
+        case 'l':
+          room.take(64)
+          path.line(at(0))
+          break
+        case 'c':
+          path.curve(at(0), at(2), at(4), s.flat, room)
+          break
+        case 'v':
+          path.curve(path.current(), at(0), at(2), s.flat, room)
+          break
+        case 'y':
+          path.curve(at(0), at(2), at(2), s.flat, room)
+          break
+        case 'h':
+          path.close()
+          break
+        case 're': {
+          room.take(320)
+          const part = rectangle(m, numeric(a), numeric(b), numeric(args[2]), numeric(args[3]))
+          path.closed.add(path.parts.length)
+          path.parts.push(...part.parts)
+          break
+        }
+        case 'W':
+        case 'W*':
+          pending = op
+          break
+        case 'n':
+        case 'f':
+        case 'F':
+        case 'f*':
+        case 'B':
+        case 'b':
+        case 'b*':
+        case 'B*':
+        case 'S':
+        case 's':
+          if (op === 's' || op.startsWith('b')) path.close()
+          if (shown) {
+            if (op !== 'n' && op !== 'S' && op !== 's') add(s, path.fill(room, op.endsWith('*')))
+            if ('BbSs'.includes(op[0] ?? '')) add(s, path.stroke(room, s), true)
+          }
+          if (pending) {
+            room.take(256)
+            s.clip = { shape: path.fill(room, pending === 'W*'), parent: s.clip }
+          }
+          path = new Path()
+          pending = undefined
+          break
+        case 'G':
+        case 'g':
+        case 'K':
+        case 'k':
+        case 'rg':
+        case 'RG':
+        case 'CS':
+        case 'cs':
+        case 'SC':
+        case 'sc':
+        case 'SCN':
+        case 'scn': {
+          const field = op === op.toLowerCase() ? 'fill' : 'stroke'
+          const code = op.toLowerCase()
+          if (code === 'cs') s[field] = await inkSpace(file, resources, name(a) ?? bad())
+          else if (code === 'scn' && name(args.at(-1)))
+            s[field] = { rgb: 0, space: 'Pattern', issue: 'Pattern replaced with black' }
+          else {
+            const base = code.startsWith('sc')
+              ? s[field]
+              : await inkSpace(
+                  file,
+                  resources,
+                  code === 'g' ? 'DeviceGray' : code === 'k' ? 'DeviceCMYK' : 'DeviceRGB',
+                )
+            s[field] = setInk(base, file.nums(args))
+          }
+          break
+        }
+        case 'sh':
+          if (shown) warn('Shading skipped')
+          break
+        case 'BI':
+        case 'Do': {
+          const obj =
+            op === 'BI'
+              ? inline(lex, file)
+              : (stream(resource(file, resources, 'XObject', a)) ?? bad())
+          if (!shown || !visible(obj.dict.get('OC'))) break
+          const kind = op === 'BI' ? 'Image' : name(file.get(obj.dict.get('Subtype')))
+          if (kind === 'Form') await form(obj, s, resources, depth)
+          else if (kind === 'Image') await image(obj, s, resources)
+          else warn('Unknown external object skipped')
+          break
+        }
+        case 'BT':
+          tm = line = identity
+          break
+        case 'ET':
+          if (textClip) {
+            s.clip = { shape: textClip.fill(room), parent: s.clip }
+            textClip = undefined
+          }
+          break
+        case 'Tc':
+          s.char = numeric(a)
+          break
+        case 'Tw':
+          s.word = numeric(a)
+          break
+        case 'Tz':
+          s.horizontal = numeric(a) / 100
+          break
+        case 'TL':
+          s.leading = numeric(a)
+          break
+        case 'Tr':
+          s.mode = integer(a)
+          if (s.mode > 7) bad()
+          break
+        case 'Ts':
+          s.rise = numeric(a)
+          break
+        case 'Tf':
+          s.font = await font(resource(file, resources, 'Font', a))
+          s.size = numeric(b)
+          break
+        case 'Tm':
+          tm = line = multiply(identity, file.nums(args, 6))
+          break
+        case 'Td':
+        case 'TD':
+          if (op === 'TD') s.leading = -numeric(b)
+          next(numeric(a), numeric(b))
+          break
+        case 'T*':
+          next(0, -s.leading)
+          break
+        case 'Tj':
+          show(a)
+          break
+        case "'":
+          next(0, -s.leading)
+          show(a)
+          break
+        case '"':
+          s.word = numeric(a)
+          s.char = numeric(b)
+          next(0, -s.leading)
+          show(args[2])
+          break
+        case 'TJ':
+          for (const item of list(a)) {
+            if (typeof item === 'number') advance((-item * s.size) / 1000)
+            else show(item)
+          }
+          break
+        case 'BMC':
+        case 'BDC':
+          bound(marked.length < 1024)
+          marked.push(shown)
+          if (op === 'BDC' && name(a) === 'OC')
+            shown = shown && visible(name(b) ? resource(file, resources, 'Properties', b) : b)
+          break
+        case 'EMC':
+          shown = marked.pop() ?? bad()
+          break
+        case 'ri':
+        case 'BX':
+        case 'EX':
+        case 'DP':
+        case 'MP':
+        case 'd0':
+        case 'd1':
+          break
+        default:
+          if (shown) warn(`Unknown PDF operator ${op} skipped`)
+      }
+      args.length = 0
+    }
+    if (args.length || stack.length || marked.length || textClip)
+      warn('Incomplete PDF content. Check the page.')
+    for (const obj of sources) active.delete(obj)
+  }
+  const contents = file.get(node.get('Contents'))
+  if (contents)
+    await run(
+      (Array.isArray(contents) ? contents : [contents]).map(
+        (item) => stream(file.get(item)) ?? bad(),
+      ),
+      res,
+      initial(matrix),
+      0,
+    )
+  const annots = file.get(node.get('Annots'))
+  if (annots)
+    for (const item of list(annots)) {
+      bound(--budget.tokens >= 0)
+      const d = dict(file.get(item))
+      const flags = integer(file.get(d.get('F')) ?? 0)
+      if (flags & 34 || !visible(d.get('OC'))) continue
+      const ap = file.get(d.get('AP'))
+      const normal = ap instanceof Map ? file.get(ap.get('N')) : null
+      const obj = stream(
+        normal instanceof Map ? file.get(normal.get(name(file.get(d.get('AS'))) ?? 'Off')) : normal,
+      )
+      const rect = boxPath(file, identity, d.get('Rect')).fill(room)
+      const box = boxPath(file, matrix, d.get('Rect')).fill(room)
+      if (!obj) {
+        const type = name(file.get(d.get('Subtype'))),
+          border = file.get(d.get('Border')),
+          style = file.get(d.get('BS'))
+        if (
+          type !== 'Popup' &&
+          !(
+            type === 'Link' &&
+            (style instanceof Map ? style.get('W') === 0 : Array.isArray(border) && border[2] === 0)
+          )
+        )
+          note('Annotation without a normal appearance skipped', box)
+        continue
+      }
+      if (!visible(obj.dict.get('OC'))) continue
+      const fm = obj.dict.has('Matrix')
+        ? multiply(identity, file.nums(obj.dict.get('Matrix'), 6))
+        : identity
+      const bounds = boxPath(file, fm, obj.dict.get('BBox')).fill(room)
+      if (
+        !(
+          bounds.right > bounds.left &&
+          bounds.bottom > bounds.top &&
+          rect.right > rect.left &&
+          rect.bottom > rect.top
+        )
+      )
+        continue
+      const sx = (rect.right - rect.left) / (bounds.right - bounds.left),
+        sy = (rect.bottom - rect.top) / (bounds.bottom - bounds.top)
+      // NoZoom and NoRotate keep the upper left corner fixed.
+      let view = matrix
+      if (flags & 24) {
+        const unit = numeric(file.get(node.get('UserUnit')) ?? 1)
+        const zoom = Math.hypot(matrix[0], matrix[1])
+        const scale = flags & 8 ? unit : zoom
+        const anchor = point(matrix, rect.left, rect.bottom)
+        const linear: Matrix =
+          flags & 16
+            ? [scale, 0, 0, -scale, anchor.x, anchor.y]
+            : [
+                (matrix[0] * scale) / zoom,
+                (matrix[1] * scale) / zoom,
+                (matrix[2] * scale) / zoom,
+                (matrix[3] * scale) / zoom,
+                anchor.x,
+                anchor.y,
+              ]
+        view = translate(linear, -rect.left, -rect.bottom)
+      }
+      await form(
+        obj,
+        initial(
+          multiply(view, [sx, 0, 0, sy, rect.left - sx * bounds.left, rect.top - sy * bounds.top]),
+        ),
+        res,
+        0,
+      )
+    }
+  if (file.rebuilt || file.repaired) note('Repaired PDF. Check the page number and contents.')
+  return { marks, notes: [...notes.values()] }
+}
