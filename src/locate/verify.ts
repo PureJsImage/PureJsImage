@@ -79,13 +79,14 @@ function refine(p: Gray, w: Gray, m: Matrix) {
       Math.abs(tx),
       Math.abs(ty),
     )
-    if (shift > 12 || shift < 0.002) break
-    m.a += a * 0.75
-    m.b += b * 0.75
-    m.c += c * 0.75
-    m.d += d * 0.75
-    m.tx += tx * 0.75
-    m.ty += ty * 0.75
+    if (shift > 48 || shift < 0.002) break
+    const stepSize = Math.min(0.75, 9 / shift)
+    m.a += a * stepSize
+    m.b += b * stepSize
+    m.c += c * stepSize
+    m.d += d * stepSize
+    m.tx += tx * stepSize
+    m.ty += ty * stepSize
   }
 }
 
@@ -95,6 +96,42 @@ export interface Region {
   width: number
   height: number
 }
+
+// Count a connected patch only if it explains most of the detail in
+// its bounding box. A one-cell border keeps the four neighbors in bounds.
+function connected(blocks: Uint8Array, stride: number) {
+  const queue = new Uint16Array(blocks.length)
+  const steps = [-1, 1, -stride, stride]
+  let largest = 0
+  for (let start = 0; start < blocks.length; start++) {
+    if (blocks[start] !== 2) continue
+    let left = stride,
+      right = 0,
+      end = start,
+      size = 1
+    queue[0] = start
+    blocks[start] = 1
+    for (let head = 0; head < size; head++) {
+      const at = Number(queue[head])
+      left = Math.min(left, at % stride)
+      right = Math.max(right, at % stride)
+      end = Math.max(end, at)
+      for (const step of steps) {
+        const next = at + step
+        if (blocks[next] !== 2) continue
+        blocks[next] = 1
+        queue[size++] = next
+      }
+    }
+    if (size <= largest || left === right || end < start - (start % stride) + stride) continue
+    let detail = 0
+    for (let row = start - (start % stride); row <= end; row += stride)
+      for (let x = left; x <= right; x++) if (blocks[row + x]) detail++
+    if (size * 2 > detail) largest = size
+  }
+  return largest
+}
+
 export function rescale(m: Matrix, px: number, py: number, wx: number, wy: number) {
   return {
     g: (m.g ?? 0) / px,
@@ -120,6 +157,8 @@ export function verify(part: Gray, whole: Gray, initial: Matrix, adjust = true) 
   if (adjust && Math.min(p.width, p.height, w.width, w.height) > 24)
     refine({ ...p, data: blur(p) }, { ...w, data: blur(w) }, m)
   const side = Math.max(6, Math.ceil(Math.max(p.width, p.height) / 32))
+  const stride = Math.ceil(p.width / side) + 2
+  const blocks = new Uint8Array(stride * (Math.ceil(p.height / side) + 2))
   let inside = 0,
     detail = 0,
     matched = 0,
@@ -163,6 +202,7 @@ export function verify(part: Gray, whole: Gray, initial: Matrix, adjust = true) 
       if (textured) detail++
       const agree =
         textured && Math.min(va, vb) > n * n && ab * n - a * b > 0.72 * Math.sqrt(va * vb)
+      if (textured) blocks[(1 + top / side) * stride + 1 + left / side] = agree ? 2 : 1
       if (agree) {
         if (ab * n - a * b > 0.925 * Math.sqrt(va * vb)) strong++
         quality += (ab * n - a * b) / Math.sqrt(va * vb)
@@ -187,6 +227,7 @@ export function verify(part: Gray, whole: Gray, initial: Matrix, adjust = true) 
     same: matched / Math.max(1, detail),
     share: area / p.data.length,
     matched,
+    connected: connected(blocks, stride),
     quality,
     strong,
     regions,

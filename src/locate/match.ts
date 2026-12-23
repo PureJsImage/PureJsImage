@@ -4,7 +4,7 @@ import { type Region, rescale, verify } from './verify.ts'
 
 export interface Location {
   answer: 'yes'
-  kind: 'shared' | 'copy'
+  kind: 'shared' | 'copy' | 'variant'
   reason: string
   corners: { x: number; y: number }[]
   turn: number
@@ -30,6 +30,7 @@ export function result(
   w: Picture,
   fit: ReturnType<typeof verify>,
   inverted: boolean,
+  variant = false,
 ): Location {
   const width = p.originalWidth ?? p.width,
     height = p.originalHeight ?? p.height
@@ -60,9 +61,10 @@ export function result(
   const angle = (Math.atan2(mirrored ? -c : c, mirrored ? -a : a) * 180) / Math.PI
   return {
     answer: 'yes',
-    kind: fit.same < 0.65 || fit.inside < 0.65 ? 'shared' : 'copy',
-    reason:
-      fit.same < 0.65 || fit.inside < 0.65
+    kind: variant ? 'variant' : fit.same < 0.65 || fit.inside < 0.65 ? 'shared' : 'copy',
+    reason: variant
+      ? 'Many distinct details line up, but the pixels differ. These may be different versions or photos of the same subject.'
+      : fit.same < 0.65 || fit.inside < 0.65
         ? 'The pictures share a region. Check the matching rectangles.'
         : 'The details agree at one position.',
     corners: [toWhole(0, 0), toWhole(width, 0), toWhole(width, height), toWhole(0, height)],
@@ -85,6 +87,44 @@ export function result(
   }
 }
 
+// Require a patch with eight votes. Without even one matching block,
+// eight corners can still line up by chance on independent noise.
+const possibleSupport = 8
+const strongSupport = 36
+
+function checkPosition(
+  input: Gray,
+  w: Gray,
+  first: ReturnType<typeof placements>['first'],
+  frame: Matrix,
+) {
+  // A few agreeing corners in a small part can leave a large error
+  // at its edges. Keep perspective only when it also fits the pixels.
+  let found = verify(input, w, first.m)
+  if (first.m !== first.affine) {
+    const flat = verify(input, w, first.affine)
+    if (flat.quality >= found.quality) found = flat
+  }
+  // Brightness changes can pull refinement away from the corners.
+  if (first.count >= strongSupport && found.same < 0.65) {
+    const original = verify(input, w, first.affine, false)
+    if (original.quality > found.quality) found = original
+  }
+  if (
+    first.count >= possibleSupport &&
+    found.same < 0.75 &&
+    found.inside > 0.9 &&
+    Math.abs(first.affine.tx - frame.tx) < w.width * 0.05 &&
+    Math.abs(first.affine.ty) < w.height * 0.05 &&
+    likely(input, w, frame)
+  ) {
+    const exact = verify(input, w, frame, false)
+    if (exact.quality > found.quality && exact.same > found.same) found = exact
+  }
+
+  return found
+}
+
 export function match(part: Picture, whole: Picture): Result {
   const p = reduce(part),
     w = reduce(whole)
@@ -92,7 +132,7 @@ export function match(part: Picture, whole: Picture): Result {
     answer: 'unclear',
     reason: 'Too little distinct detail. Include a larger area with unique features.',
   } as const
-  const done = (found: ReturnType<typeof verify>, inverted: boolean) =>
+  const done = (found: ReturnType<typeof verify>, inverted: boolean, variant = false) =>
     result(
       {
         ...p,
@@ -106,6 +146,7 @@ export function match(part: Picture, whole: Picture): Result {
       },
       found,
       inverted,
+      variant,
     )
   const ambiguous = {
     answer: 'unclear',
@@ -119,13 +160,14 @@ export function match(part: Picture, whole: Picture): Result {
     }
   // Test full frame changes exactly before estimating a continuous map.
   const normal = { a: w.width / p.width, d: w.height / p.height, b: 0, c: 0, tx: 0, ty: 0 }
+  const reflected = { ...normal, a: -normal.a, tx: w.width }
   const negative = { ...p, data: new Uint8Array(p.data.length) }
   for (let i = 0; i < p.data.length; i++) negative.data[i] = 255 - Number(p.data[i])
   for (const input of [p, negative]) {
-    for (const m of [normal, { ...normal, a: -normal.a, tx: w.width }]) {
+    for (const m of [normal, reflected]) {
       if (!likely(input, w, m)) continue
       const fit = verify(input, w, m, false)
-      if (fit.matched >= 5 && fit.same > 0.64 && fit.strong > fit.matched * 0.22) {
+      if (fit.connected >= 5 && fit.same > 0.64 && fit.strong > fit.matched * 0.22) {
         if (features(p, 50).count < 3) return uncertain
         if (fit.quality < 0.995 * fit.matched) {
           const fine = verify(input, w, m)
@@ -136,7 +178,12 @@ export function match(part: Picture, whole: Picture): Result {
       }
       if (p.width === w.width && p.height === w.height) {
         const smooth = verify({ ...input, data: blur(input) }, { ...w, data: blur(w) }, m, false)
-        if (smooth.same > 0.8 && smooth.strong >= 10 && features(p, 50).count >= 3)
+        if (
+          smooth.connected >= 5 &&
+          smooth.same > 0.8 &&
+          smooth.strong >= 10 &&
+          features(p, 50).count >= 3
+        )
           return done(smooth, input === negative)
       }
     }
@@ -144,31 +191,64 @@ export function match(part: Picture, whole: Picture): Result {
   const a = features(p, 1250),
     b = features(w, 1250)
   if (Math.min(a.count, b.count) < 4) return uncertain
+  let possible = false
   for (const inverted of [false, true]) {
     const input = inverted ? negative : p
     const f = inverted ? features(input, 600) : a
     for (const mirror of [false, true]) {
-      const { first, second } = placements(f, b, mirror)
+      const candidates = placements(f, b, mirror)
+      const { first } = candidates
       if (first.count < 3) continue
-      const found = verify(input, w, first.m)
-      if (
-        found.matched < 6 ||
-        (found.same < 0.4 && found.regions.length < 7) ||
-        !Number.isFinite(found.m.a) ||
-        Math.abs(found.m.a * found.m.d - found.m.b * found.m.c) < 0.0001 ||
-        (first.count === 3 && (found.strong < 10 || found.same < 0.72)) ||
-        (found.same < 0.55 &&
-          (found.strong < 6 || found.strong < found.matched * 0.32 || found.share < 0.045)) ||
-        (first.count < 8 && found.same < 0.62)
-      )
+      // With few votes, check that the sizes of the corner neighborhoods
+      // also predict the scale. Small crops get a second placement check.
+      const small = 4 * p.width * p.height < w.width * w.height
+      if (!small && first.count < possibleSupport && first.scales < 3) continue
+      const many = first.count >= strongSupport
+      const found = checkPosition(input, w, first, mirror ? reflected : normal)
+      if (first.count >= (found.matched ? possibleSupport : 10)) possible = true
+      const det = found.m.a * found.m.d - found.m.b * found.m.c
+      if (!Number.isFinite(det) || Math.abs(det) < 0.0001) continue
+      const patch =
+        found.connected >= 6 &&
+        (first.count >= possibleSupport || found.same >= 0.62) &&
+        (first.count > 3 || (found.strong >= 10 && found.same >= 0.72)) &&
+        (found.same >= 0.55 ||
+          (found.connected >= Math.max(20, found.matched * 0.25) && found.strong >= 6))
+      if (!many && !patch) {
+        // A tiny crop may have only three independent corners. Check
+        // the runner-up against the pixels before giving up on it.
+        if (first.count >= 4 && small) {
+          const other = candidates.second
+          if (other && other.count >= 3) {
+            const alt = verify(input, w, other.m)
+            if (alt.connected >= 10 && alt.strong >= 10 && alt.same >= 0.85)
+              return done(alt, inverted)
+          }
+        }
         continue
-      if (second && second.count >= Math.max(4, first.count * 0.25)) {
-        const alt = verify(input, w, second.m)
-        if (alt.matched >= found.matched * 0.76 && alt.same >= found.same * 0.8) return ambiguous
       }
-      return done(found, inverted)
+      const second = candidates.second
+      if (second && second.count >= Math.max(4, first.count * 0.25)) {
+        if (many && second.count >= first.count * 0.8) return ambiguous
+        const alt = verify(input, w, second.m)
+        if (
+          alt.connected >= 6 &&
+          alt.matched >= found.matched * 0.76 &&
+          alt.same >= found.same * 0.8
+        )
+          return ambiguous
+      }
+      const variant =
+        many && (!patch || (found.same < 0.65 && first.span > p.width * p.height * 0.3))
+      return done(found, inverted, variant)
     }
   }
+  if (possible)
+    return {
+      answer: 'unclear',
+      reason:
+        'Some details line up, but too few nearby blocks agree. Include a larger distinctive region.',
+    }
   return { answer: 'no', reason: 'No consistent group of matching details was found.' }
 }
 

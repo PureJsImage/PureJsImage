@@ -34,9 +34,18 @@ interface Match {
   y: number
   u: number
   v: number
+  partCell: number
+  wholeCell: number
   distance: number
+  scale: number
   radius: number
 }
+// Both overviews are at most 800 pixels across. Features from several
+// pyramid levels can describe the same corner.
+function cell(f: Features, i: number) {
+  return (Number(f.x[i]) >> 3) + 100 * (Number(f.y[i]) >> 3)
+}
+
 function matches(part: Features, whole: Features, mirror: boolean) {
   const bits = mirror ? part.flipped : part.bits,
     other = whole.bits
@@ -76,7 +85,10 @@ function matches(part: Features, whole: Features, mirror: boolean) {
       y: Number(part.y[i]),
       u: Number(whole.x[j]),
       v: Number(whole.y[j]),
+      partCell: cell(part, i),
+      wholeCell: cell(whole, j),
       distance,
+      scale: Number(whole.size[j]) / Number(part.size[i]),
       radius: Math.min(12, 3.8 * Number(whole.size[j])),
     })
     out.push(make(index, best))
@@ -146,6 +158,42 @@ function consensus(points: Match[], sign: number) {
   let count = 0
   const m = { a: 1, b: 0, c: 0, d: 1, tx: 0, ty: 0 }
   let best = { ...m }
+  // At most 4005 hypotheses. Stamp cells instead of clearing them each time.
+  const part = new Uint16Array(10000),
+    whole = new Uint16Array(10000)
+  let stamp = 0,
+    span = 0,
+    scales = 0
+  function support(map: Matrix, scale = 0) {
+    stamp++
+    let hits = 0,
+      left = Infinity,
+      right = 0,
+      top = Infinity,
+      bottom = 0,
+      minU = Infinity,
+      maxU = 0,
+      minV = Infinity,
+      maxV = 0
+    for (const r of points) {
+      if (!agrees(map, r, 1) || part[r.partCell] === stamp || whole[r.wholeCell] === stamp) continue
+      part[r.partCell] = whole[r.wholeCell] = stamp
+      hits++
+      if (scale && r.scale * 1.5 >= scale && scale * 1.5 >= r.scale) scales++
+      left = Math.min(left, r.x)
+      right = Math.max(right, r.x)
+      top = Math.min(top, r.y)
+      bottom = Math.max(bottom, r.y)
+      minU = Math.min(minU, r.u)
+      maxU = Math.max(maxU, r.u)
+      minV = Math.min(minV, r.v)
+      maxV = Math.max(maxV, r.v)
+    }
+    if (Math.max(right - left, bottom - top) < 32 || Math.max(maxU - minU, maxV - minV) < 32)
+      return 0
+    span = (right - left) * (bottom - top)
+    return hits
+  }
   const n = Math.min(points.length, 90)
   for (let i = 0; i < n; i++) {
     const p = points[i]
@@ -165,8 +213,7 @@ function consensus(points: Match[], sign: number) {
       m.d = sign * m.a
       m.tx = p.u - m.a * p.x - m.b * p.y
       m.ty = p.v - m.c * p.x - m.d * p.y
-      let hits = 0
-      for (const r of points) if (agrees(m, r, 1)) hits++
+      const hits = support(m)
       if (hits > count) {
         count = hits
         best = { ...m }
@@ -176,22 +223,27 @@ function consensus(points: Match[], sign: number) {
     if (count > points.length * 0.8) break
   }
   if (count >= 5) for (const factor of [1, 4, 2, 1, 0.5]) best = leastSquares(points, best, factor)
-  return { m: best, count: points.filter((p) => agrees(best, p, 1)).length }
+  count = support(best, Math.hypot(best.a, best.c))
+  return { m: best, count, span, scales }
 }
 
 export function placements(p: Features, w: Features, mirror: boolean) {
   const points = matches(p, w, mirror),
     sign = mirror ? -1 : 1
   const first = consensus(points, sign)
-  const rest = points.filter((p) => !agrees(first.m, p, 4))
+
   return {
     first: {
       ...first,
+      affine: first.m,
       m: perspective(
         points.filter((p) => agrees(first.m, p, 4)),
         first.m,
       ),
     },
-    second: rest.length >= Math.max(4, first.count * 0.25) ? consensus(rest, sign) : undefined,
+    get second() {
+      const rest = points.filter((p) => !agrees(first.m, p, 4))
+      return rest.length >= Math.max(3, first.count * 0.25) ? consensus(rest, sign) : undefined
+    },
   }
 }

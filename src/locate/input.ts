@@ -71,6 +71,7 @@ export async function locateWith<Input>(
   // overview would throw away exactly the pixels needed for refinement.
   if (
     found.answer !== 'yes' ||
+    found.kind === 'variant' ||
     found.inverted ||
     found.matrix.g ||
     found.matrix.h ||

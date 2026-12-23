@@ -2,6 +2,7 @@ import { expect, it } from 'vitest'
 import { pngCodec } from '../src/codec-entries/png.ts'
 import { createImageLibrary, ImageError, locate } from '../src/index.ts'
 import { PictureIndex } from '../src/locate/index.ts'
+import { editedPair } from './helpers/locate.ts'
 
 function texture(seed: number, width = 192, height = 160) {
   let state = seed
@@ -24,9 +25,38 @@ it('reports both pixel maps and keeps the matrix in JSON', async () => {
   expect(result.answer).toBe('yes')
   if (result.answer !== 'yes') return
   expect(result.mirrored).toBe(true)
+  expect(result.kind).toBe('copy')
   expect(result.toWhole(10, 12).x).toBeCloseTo(109, 0)
   expect(result.toPart(109, 31).y).toBeCloseTo(12, 0)
   expect(JSON.parse(JSON.stringify(result))).toMatchObject({ matrix: result.matrix, answer: 'yes' })
+})
+it('reports a variant when the positions agree across an edited picture', async () => {
+  const { part, whole } = editedPair(160, 30)
+  const found = await locate(part, { in: whole })
+  expect(found).toMatchObject({ answer: 'yes', kind: 'variant', scale: 1 })
+  if (found.answer !== 'yes') return
+  expect(found.reason).toContain('different versions')
+  expect(found.same).toBeLessThan(0.6)
+  expect(found.toWhole(80, 80)).toEqual({ x: 80, y: 80 })
+})
+it('asks for more detail when a few corners and scattered squares agree', async () => {
+  const { part, whole } = editedPair(224, 20)
+  expect(await locate(part, { in: whole })).toMatchObject({
+    answer: 'unclear',
+    reason: expect.stringContaining('nearby blocks'),
+  })
+})
+it('does not shrink a page of repeated icons onto one icon', async () => {
+  const icon = texture(1, 32, 32)
+  const page = texture(2, 224, 192)
+  const whole = texture(3, 224, 192)
+  for (let y = 0; y < page.height - 4; y++)
+    for (let x = 0; x < page.width - 4; x++) {
+      const value = Number(icon.data[(y % 32) * 32 + (x % 32)])
+      page.data[y * page.width + x] = value
+      if (x < 32 && y < 32) whole.data[(y + 63) * whole.width + x + 81] = value
+    }
+  expect((await locate(await png(page), { in: await png(whole) })).answer).toBe('no')
 })
 it('declines plain, repeated and unrelated pictures', async () => {
   const plain = texture(1)

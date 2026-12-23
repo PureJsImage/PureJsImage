@@ -55,5 +55,10 @@ export function perspective(pairs: Pair[], m: Matrix): Matrix {
     const z = 1 + g * x + h * y
     after += ((a * x + b * y + tx) / z - u) ** 2 + ((c * x + d * y + ty) / z - v) ** 2
   }
-  return after < before * 0.63 ? { a, b, c, d, tx, ty, g, h } : m
+  // With many points even a small improvement can be real. The matcher
+  // checks that more pixels agree before keeping the extra terms.
+  return after < before * 0.63 ||
+    (pairs.length >= 50 && after < before * 0.96 && before - after > 0.12 * pairs.length)
+    ? { a, b, c, d, tx, ty, g, h }
+    : m
 }
