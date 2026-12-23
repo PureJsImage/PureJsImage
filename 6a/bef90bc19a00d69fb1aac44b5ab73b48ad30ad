@@ -1,0 +1,37 @@
+CHANGELOG.md
+  s_2e5ebeda0985de::t_24ad71bdcdc569 10-11
+docs/find-copies.md
+  s_2e5ebeda0985de::t_c723636e083fa0 48-51
+docs/locate.md
+  s_2e5ebeda0985de::t_52c4ae0d7c2929 87-89
+src/blocks/compare/cli.ts
+  s_2e5ebeda0985de::t_2a416df762268f 25-26,36-39,51-59
+src/blocks/compare/kernel.ts
+  s_2e5ebeda0985de::t_558f191935d5bf 236-238
+src/blocks/shared/align.ts
+  s_2e5ebeda0985de::t_f774e9b4ee9e2f 89
+src/cli/help.ts
+  s_2e5ebeda0985de::t_c49236a8232512 102-110,112,123-129,131
+src/copies/cli.ts
+  s_2e5ebeda0985de::t_5bcda18c9fd8c6 5,50-51,55,57-63,72-73
+tests/copies.test.ts
+  s_2e5ebeda0985de::t_8c57a40567e3e8 128-137
+tests/program-commands.test.ts
+  s_2e5ebeda0985de::t_2ff418192c2a92 252-265
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6abef90bc19a00d69fb1aac44b5ab73b48ad30ad",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
