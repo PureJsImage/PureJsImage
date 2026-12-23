@@ -141,7 +141,7 @@ function checkPosition(
   return found
 }
 
-export function match(part: Picture, whole: Picture): Result {
+export function match(part: Picture, whole: Picture, retry?: () => Result): Result {
   const p = reduce(part),
     w = reduce(whole)
   const uncertain = {
@@ -206,7 +206,7 @@ export function match(part: Picture, whole: Picture): Result {
   }
   const a = featuresOf(p, 1250),
     b = featuresOf(w, 1250)
-  if (Math.min(a.count, b.count) < 4) return uncertain
+  if (Math.min(a.count, b.count) < 4) return retry?.() ?? uncertain
   let possible = false
   for (const inverted of [false, true]) {
     const input = inverted ? negative : p
@@ -261,6 +261,7 @@ export function match(part: Picture, whole: Picture): Result {
       return done(found, inverted, variant)
     }
   }
+  if (retry) return retry()
   if (possible)
     return {
       answer: 'unclear',

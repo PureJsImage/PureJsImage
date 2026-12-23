@@ -3,6 +3,7 @@ import { expect, it } from 'vitest'
 import { pngCodec } from '../src/codec-entries/png.ts'
 import { createImageLibrary, ImageError, locate } from '../src/index.ts'
 import { PictureIndex } from '../src/locate/index.ts'
+import { sheet } from './helpers/cutout.ts'
 import { editedPair } from './helpers/locate.ts'
 
 function texture(seed: number, width = 192, height = 160) {
@@ -136,4 +137,26 @@ it('distinguishes a repeated pattern from a grid with distinct cells', async () 
   const grid = await board(12, true)
   const jpg = await sharp(grid).resize(160).jpeg().toBuffer()
   expect(await locate(grid, { in: jpg })).toMatchObject({ answer: 'yes', kind: 'copy' })
+})
+
+it.each(['white', 'black'])(
+  'places a turned cutout on %s paper among similar shapes',
+  async (paper) => {
+    const { part, page } = await sheet(paper, 1)
+    const found = await locate(part, { in: page })
+    expect(found).toMatchObject({ answer: 'yes', kind: 'copy' })
+    if (found.answer !== 'yes') return
+    expect(found.turn).toBeCloseTo(39, 0)
+    expect(found.scale).toBeCloseTo(63 / 144, 2)
+    const { x, y } = found.toWhole(72, 122)
+    expect(x).toBeCloseTo(158, 0)
+    expect(y).toBeCloseTo(240, 0)
+  },
+)
+it.each([0, 2])('asks for a crop when a sheet has %i matching cutouts', async (copies) => {
+  const { part, page } = await sheet('white', copies)
+  expect(await locate(part, { in: page })).toMatchObject({
+    answer: 'unclear',
+    reason: expect.stringContaining('Crop'),
+  })
 })

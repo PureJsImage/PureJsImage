@@ -9,7 +9,8 @@ import { type SelectionOptions, selectedDataset, selectPlane } from '../inspect/
 import { type PictureInput, splitPicture } from '../picture.ts'
 import type { ImageInput } from '../source.ts'
 import { negativeOf, normalize } from './features.ts'
-import { type Location, match, type Picture, result } from './match.ts'
+import { isolated } from './isolated.ts'
+import { type Location, match, result } from './match.ts'
 import { judge, type Shift, shift, unsettled } from './shift.ts'
 import { rescale, verify } from './verify.ts'
 
@@ -24,7 +25,7 @@ export interface LocateOptions<Input> extends AbortOptions {
 }
 
 type Source = { input: ImageInput; options: SelectionOptions }
-async function picture({ input, options }: Source, platform: FormatPlatform): Promise<Picture> {
+async function picture({ input, options }: Source, platform: FormatPlatform, black = false) {
   return withInput(
     input,
     options,
@@ -41,15 +42,18 @@ async function picture({ input, options }: Source, platform: FormatPlatform): Pr
       const values = new Float32Array(width * height)
       const channels = data.length / values.length
       const opaque = data instanceof Uint16Array ? 65535 : data instanceof Float32Array ? 1 : 255
+      const onBlack = black && channels === 4 ? new Float32Array(values.length) : undefined
       for (let i = 0, j = 0; i < values.length; i++, j += channels) {
         const v =
           channels === 1
             ? Number(data[j])
             : (77 * Number(data[j]) + 150 * Number(data[j + 1]) + 29 * Number(data[j + 2])) / 256
         values[i] = channels === 4 ? opaque + ((v - opaque) * Number(data[j + 3])) / opaque : v
+        if (onBlack) onBlack[i] = (v * Number(data[j + 3])) / opaque
       }
       return {
         width,
+        onBlack,
         height,
         data: normalize(values),
         originalWidth: region.width,
@@ -73,24 +77,49 @@ export async function locateWith<Input>(
   const second = splitPicture<Input, SelectionOptions>(options.in, { ...both, ...options.whole })
   checkOptions('extract', first.options)
   checkOptions('extract', second.options)
-  const p = await picture(await open(first.file, first.options), platform)
   const source = await open(second.file, second.options)
   const w = await picture(source, platform)
-  const found = match(p, w)
+  // Sample the page before putting a background behind transparent pixels.
+  let dark = 0,
+    light = 0
+  // Use a prime sample count to avoid selecting the same column in every row.
+  for (let i = 0; i < 509; i++) {
+    const value = Number(w.data[Math.floor((i * w.data.length) / 509)])
+    if (value < 12) dark++
+    if (value > 243) light++
+  }
+  const black = dark > 254
+  const area = w.originalWidth * w.originalHeight
+  const p = await picture(await open(first.file, first.options), platform, black)
+  const paper = black || light > 254
+  // On busy pages a small object can lose its corners to stronger ones elsewhere.
+  const smallPart = p.originalWidth * p.originalHeight * (paper ? 2 : 9) < area
+  function retry(): ReturnType<typeof match> {
+    // Preserve the original corner search. Use black only for the second look.
+    if (p.onBlack) p.data = normalize(p.onBlack)
+    const fit = paper ? isolated(p, w, black ? 0 : 255) : undefined
+    return (
+      fit ?? {
+        answer: 'unclear',
+        reason: 'Small copies lose detail. Crop around one object and retry.',
+      }
+    )
+  }
+  const found = match(p, w, smallPart ? retry : undefined)
   if (found.answer !== 'yes') return found
   const { matrix } = found
-  const sx = p.width / Number(p.originalWidth),
-    sy = p.height / Number(p.originalHeight)
+  const sx = p.width / p.originalWidth,
+    sy = p.height / p.originalHeight
   const input = found.inverted ? negativeOf(p) : p
   const seen = shift(
     input,
     w,
-    rescale(matrix, sx, sy, w.width / Number(w.originalWidth), w.height / Number(w.originalHeight)),
+    rescale(matrix, sx, sy, w.width / w.originalWidth, w.height / w.originalHeight),
   )
   // How much larger the area of the whole gets when only that area is read.
   const side = Math.max(p.width, p.height),
     placed = (found.scale * side) / sx
-  const gain = Math.min(side, placed) / Math.min(side, (placed * w.width) / Number(w.originalWidth))
+  const gain = Math.min(side, placed) / Math.min(side, (placed * w.width) / w.originalWidth)
   const closer = found.kind === 'copy' && unsettled(seen, gain)
   // A small placement can be read once at native resolution. A second
   // overview would throw away exactly the pixels needed for refinement.
