@@ -1,3 +1,4 @@
+import sharp from 'sharp'
 import { expect, it } from 'vitest'
 import { pngCodec } from '../src/codec-entries/png.ts'
 import { createImageLibrary, ImageError, locate } from '../src/index.ts'
@@ -116,3 +117,23 @@ it('bounds damaged index reads', () => {
     }
   }
 }, 1500)
+
+it('distinguishes a repeated pattern from a grid with distinct cells', async () => {
+  function board(step: number, distinct = false) {
+    const width = distinct ? 192 : 960,
+      height = 144
+    const pixels = Uint8Array.from({ length: width * height }, (_, i) => {
+      const x = Math.floor((i % width) / step),
+        y = Math.floor(i / width / step)
+      return distinct ? (x * 19 + y * 71 + x * y * 43) % 256 : ((x + y) % 2) * 255
+    })
+    return png({ data: pixels, width, height })
+  }
+  expect(await locate(await board(12), { in: await board(13) })).toMatchObject({
+    answer: 'unclear',
+    reason: expect.stringMatching(/repeat/),
+  })
+  const grid = await board(12, true)
+  const jpg = await sharp(grid).resize(160).jpeg().toBuffer()
+  expect(await locate(grid, { in: jpg })).toMatchObject({ answer: 'yes', kind: 'copy' })
+})

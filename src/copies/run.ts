@@ -345,6 +345,10 @@ async function scanInputs(
     options.onProgress?.({ phase: 'read', file, completed: i + 1, total: inputs.length })
   }
   throwIfAborted(options.signal)
+  // A new question already has the last batch of views. Reuse them for the
+  // first comparison. Closer looks still read the original pixels.
+  const recent = question ? batch.slice() : []
+  const start = catalog.count
   await flush()
   const load = loader(sources, options, platform)
   entries.sort((a, b) => compareNames(a.facts.name, b.facts.name))
@@ -364,16 +368,9 @@ async function scanInputs(
   }
   const publish = changed || (!question && !catalog.grouped)
   if (question) {
-    Object.assign(
-      report,
-      await lookup(
-        question,
-        options,
-        load,
-        await shortlist(store, catalog, question, options, true),
-        report.notes,
-      ),
-    )
+    const list = await shortlist(store, catalog, question, options, true)
+    for (const [i, entry] of recent.entries()) list.entries.set(start + i, entry)
+    Object.assign(report, await lookup(question, options, load, list, report.notes))
     if (changed) catalog.grouped = false
   } else {
     if (publish) {

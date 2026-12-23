@@ -1,9 +1,11 @@
+import { invalidInput } from '../errors.ts'
 import type { ImageInput } from '../node-source.ts'
 import { type PictureInput, splitPicture } from '../picture.ts'
+import { scan as scanFiles } from './collection.ts'
 import { discover } from './discover.ts'
 import { acquire } from './inspect.ts'
 import type { PointOptions } from './native.ts'
-import { localInput } from './node-input.ts'
+import { isPathInput, localInput } from './node-input.ts'
 import { checkOptions } from './options.ts'
 import type { PreviewOptions } from './preview.ts'
 import type { SelectionOptions } from './selection.ts'
@@ -79,10 +81,14 @@ export {
   type InventoryMember,
   type ScanOptions,
   type SkippedInput,
-  scan,
   selectInput,
   thumbnailSelection,
 } from './collection.ts'
+export const scan: typeof scanFiles = async (files, options) => {
+  if (Array.isArray(files) && files.some(isPathInput))
+    throw invalidInput('Pass File objects or named bytes to scan. For a folder use scanDirectory.')
+  return scanFiles(files, options)
+}
 export { scanDirectory } from './directory.ts'
 export async function scanToFile(directory: string, options: import('./batch.ts').BatchOptions) {
   return (await import('./batch.ts')).scanToFile(directory, options)

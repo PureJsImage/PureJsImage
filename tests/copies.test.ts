@@ -12,7 +12,7 @@ import { copiesCommand } from '../src/copies/cli.ts'
 import { groups } from '../src/copies/search.ts'
 import type { CopyLink } from '../src/copies/types.ts'
 import { createImageLibrary, findCopies, openView } from '../src/index.ts'
-import { extract } from '../src/inspect/node.ts'
+import { extract, inspect, preview, scan } from '../src/inspect/node.ts'
 import { nodeRuntime } from '../src/node-runtime.ts'
 import { Uint8ArraySink } from '../src/sink.ts'
 import { figureCrop } from './helpers/copy-figure.ts'
@@ -945,4 +945,108 @@ it('warns when browser file dates can hide an edit from a saved index', async ()
     expect(result.notes.join(' ')).toContain('fresh index')
   }
   expect((await browserCopies(changed)).groups).toEqual([])
+})
+
+it('keeps the list name and reopens its path in Node', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'named-'))
+  try {
+    const input = join(dir, 'original.png')
+    const index = join(dir, 'index')
+    await writeFile(
+      input,
+      await sharp({ create: { width: 40, height: 40, channels: 3, background: 'red' } })
+        .png()
+        .toBuffer(),
+    )
+    const files = [{ name: 'a.png', input }]
+    const a = await findCopies(files, { index })
+    expect(a.files).toMatchObject([{ name: 'a.png', picture: { file: input } }])
+    const b = await findCopies(files, { index, of: input })
+    expect(b.reused).toBe(1)
+    expect(b.places).toMatchObject([{ kind: 'identical', picture: { file: input } }])
+    await expect(findCopies(files, { index: input })).rejects.toThrow('index')
+    await expect(findCopies([{ name: 'a.png', input: 'https://example.org/a' }])).rejects.toThrow(
+      'URLs',
+    )
+    await expect(Reflect.apply(browserCopies, undefined, [files])).rejects.toThrow(
+      'A browser cannot open a path',
+    )
+    await expect(Reflect.apply(inspect, undefined, [files])).rejects.toThrow('one path')
+    await expect(Reflect.apply(inspect, undefined, [input, { companions: files }])).rejects.toThrow(
+      'nearby files',
+    )
+    await expect(Reflect.apply(scan, undefined, [files])).rejects.toThrow('scanDirectory')
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+it('counts identical misses once before trying the next picture', async () => {
+  const tiny = (light: number) =>
+    sharp(Uint8Array.of(0, light, 0, light), { raw: { width: 2, height: 2, channels: 1 } })
+      .png()
+      .toBuffer()
+  const a = await tiny(150),
+    b = await tiny(220)
+  const checked: string[] = []
+  const files = Array.from({ length: 36 }, (_, i) => ({
+    name: `${String(i).padStart(2, '0')}.png`,
+    input: i < 30 ? a : b,
+  }))
+  const of = await tiny(180)
+  const partial = await findCopies(files, { of, maxChecks: 1 })
+  expect(partial.unchecked).toBe(35)
+  expect(partial.notes.join(' ')).toContain('35 candidates were not checked')
+  expect(partial.notes.join(' ')).not.toContain('No place was confirmed')
+  const result = await findCopies(files, {
+    of,
+    onProgress(e) {
+      if (e.phase === 'verify') checked.push(e.file)
+    },
+  })
+  expect(checked).toEqual(['00.png', '30.png'])
+  expect(result.unchecked).toBe(0)
+  expect(result.places).toEqual([])
+})
+
+it('keeps each sample when a crop already fits the preview bounds', async () => {
+  const width = 45,
+    height = 30
+  const data = Uint8Array.from({ length: width * height * 3 }, (_, i) => i * 57)
+  const png = await sharp(data, { raw: { width, height, channels: 3 } })
+    .png()
+    .toBuffer()
+  const region = { x: 2, y: 1, width: 40, height: 26 }
+  const expected = await sharp(png)
+    .extract({ left: 2, top: 1, width: 40, height: 26 })
+    .raw()
+    .toBuffer()
+  const image = await preview(png, { width: 40, height: 26, region })
+  expect(await sharp(image.bytes).removeAlpha().raw().toBuffer()).toEqual(expected)
+})
+
+it('finds a small turned picture on the first check among similar pages', async () => {
+  function noise(seed: number, width: number, height: number) {
+    return sharp(texture(seed, width, height), { raw: { width, height, channels: 1 } })
+  }
+  const photo = (seed: number) => noise(seed, 36, 36).resize(400).png().toBuffer()
+  const page = async (input: Uint8Array) =>
+    noise(5, 210, 640)
+      .composite([
+        { input: await sharp(input).rotate(90).resize(80).toBuffer(), left: 80, top: 240 },
+      ])
+      .jpeg({ quality: 80 })
+      .toBuffer()
+  const of = await photo(1)
+  const result = await findCopies([await page(await photo(15)), await page(of)], {
+    of,
+    maxChecks: 1,
+  })
+  expect(result.files).toMatchObject([{ name: 'input-2' }])
+  expect(result.places).toMatchObject([{ kind: 'turned' }])
+  const [found] = result.places
+  expect(found?.turn).toBeCloseTo(90, 0)
+  expect(found?.corners[0]?.x).toBeCloseTo(160, 0)
+  expect(found?.corners[0]?.y).toBeCloseTo(240, 0)
+  expect(result.unchecked).toBe(1)
 })

@@ -55,11 +55,10 @@ The first pixel has its center at (0.5, 0.5). An explicit crop or level has its 
   `c*x + d*y + ty` by `1 + g*x + h*y`. The point methods are available on the live result.
 
 The search uses views up to 800 pixels per side and can read the area of the whole again.
-With few matching corners it looks for a connected patch of matching blocks. Scattered matches can
-give `unclear`. A low `same` means few blocks agree. It does not measure the accuracy of the
-position. Tiny crops, repeated text,
-large perspective changes and very smooth pictures can give missed or wrong positions. Then include
-more of the surroundings.
+With few matching corners it needs a connected patch of matching blocks.
+A repeated pattern can fit in several places. On `unclear`, include more
+of the surroundings or a distinctive mark. Tiny crops, smooth pictures and
+large changes of perspective can give wrong positions even when `same` is high.
 
 In another photo of a subject, near and far things move by different amounts. `locate` measures
 this and says `variant`. `reason` says when the moves or the part are too small to decide.

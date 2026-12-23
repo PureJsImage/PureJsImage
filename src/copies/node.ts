@@ -5,9 +5,9 @@ import { invalidInput } from '../errors.ts'
 import { enumerate } from '../inspect/directory.ts'
 import { nodeFormats } from '../inspect/node-formats.ts'
 import { fileInfo, namedPath } from '../inspect/node-input.ts'
-import { sourceFor } from '../inspect/source.ts'
+import { relativeName, sourceFor } from '../inspect/source.ts'
 import { FileSource, type ImageInput } from '../node-source.ts'
-import { type Question, reopen, split } from './address.ts'
+import { type Question, refuseUrl, reopen, split } from './address.ts'
 import { folderSnapshot } from './folder.ts'
 import { capacity, type Store } from './lists.ts'
 import { MemoryStore } from './memory.ts'
@@ -26,7 +26,13 @@ async function local(file: string, source: FileSource, index?: string) {
   }
 }
 
-export type Files = string | Iterable<Question<string | Listed>>
+type NamedPath = { readonly name: string; readonly input: string }
+type Item = string | NamedPath | Listed
+export type Files = string | Iterable<Question<Item>>
+
+function namedFile(item: Item): item is NamedPath {
+  return !!item && typeof item === 'object' && 'input' in item && typeof item.input === 'string'
+}
 export type Options = CopyOptions & { index?: string; of?: Question<ImageInput> }
 export async function scan(files: Files, options: Options) {
   checkInput(files, options)
@@ -115,22 +121,25 @@ async function collect(files: Files, options: Options, store: Store) {
   } else
     for (const item of files) {
       throwIfAborted(signal)
-      const { file, choice } = split<string | Listed>(item)
+      const { file: given, choice } = split<Item>(item)
+      const file = namedFile(given) ? given.input : given
       if (typeof file !== 'string') {
         const input = await browserInput(file, inputs.length)
         originals.set(input.file, input.input)
         if (input.input === query?.input && !Object.keys(choice).length) self = input.file
         inputs.push(select(input, choice))
       } else {
+        refuseUrl(file)
+        const name = namedFile(given) ? relativeName(given.name) : file
         if (index && resolve(file) === resolve(index))
           throw invalidInput('Choose an index path outside the input list.')
         try {
-          if (file === query?.input && !Object.keys(choice).length) self = file
-          inputs.push(select(await local(file, await FileSource.open(file), index), choice))
-          originals.set(file, file)
+          if (file === query?.input && !Object.keys(choice).length) self = name
+          inputs.push(select(await local(name, await FileSource.open(file), index), choice))
+          originals.set(name, file)
         } catch {
           failed.push({
-            file,
+            file: name,
             message: 'Cannot open the file. Check the path and permissions.',
           })
         }

@@ -57,7 +57,11 @@ function build(entries: Entry[]) {
         ids[at] = j * limit + i / words
       }
   }
-  return { entries, start, ids, buckets }
+  // A folder asks one question per entry. Reuse the vote tables for the whole run.
+  const bins = new Float32Array(entries.length * 17 * 16)
+  const last = new Uint32Array(bins.length),
+    previous = new Uint16Array(bins.length)
+  return { entries, start, ids, buckets, bins, last, previous }
 }
 
 /** Candidate ids only. Verify each candidate with locate before reporting a copy. */
@@ -83,19 +87,22 @@ export class PictureIndex {
   get bytes() {
     let size = 0
     for (const data of this.#records.values()) size += data.byteLength
-    return size + (this.#lookup ? this.#lookup.ids.byteLength + this.#lookup.start.byteLength : 0)
+    if (this.#lookup) {
+      const { ids, start, bins, last, previous } = this.#lookup
+      size +=
+        ids.byteLength + start.byteLength + bins.byteLength + last.byteLength + previous.byteLength
+    }
+    return size
   }
   candidates(picture: Gray, take = 20) {
     return this.ranked(features(reduce(picture)), take).map((v) => v.id)
   }
   ranked(f: Features, take: number, maxBucket = 512) {
     this.#lookup ??= build(Array.from(this.#records, ([id, data]) => ({ id, data })))
-    const { entries, start, ids, buckets } = this.#lookup
+    const { entries, start, ids, buckets, bins, last, previous } = this.#lookup
     const scores = new Float64Array(entries.length)
     // Vote in bins of scale and angle. Downweight corners that occur in many files.
-    const bins = new Float32Array(entries.length * 17 * 16)
-    const last = new Uint32Array(bins.length),
-      previous = new Uint16Array(bins.length)
+    // A zero bin makes its previous position and corner irrelevant.
     const zoom = Float32Array.from({ length: 17 }, (_, i) => 1.25 ** (i - 8))
     const sine = Float32Array.from({ length: 16 }, (_, i) => Math.sin((i * Math.PI) / 8))
     const best = new Uint8Array(entries.length).fill(255),

@@ -8,6 +8,7 @@ import { hammingDistance } from '../similarity.ts'
 import { settle } from './closer.ts'
 import { separate } from './detail.ts'
 import { whole } from './pack.ts'
+import type { Placement } from './page.ts'
 import { crop, cropScore, frame, repeat, wholeFrame, wholeScore } from './patch.ts'
 import type { CopyLink, CopyOptions, Entry } from './types.ts'
 
@@ -73,12 +74,13 @@ interface Candidate {
   hash: boolean
   mode?: number
   ratio?: number
-  prior?: Pick<CopyLink, 'corners'> & { width: number; height: number }
+  page?: Placement
+  prior?: Placement
 }
 export function verify(
   a: Entry,
   b: Entry,
-  { hash, mode, ratio, prior }: Candidate,
+  { hash, mode, ratio, prior, page }: Candidate,
   directed = false,
 ) {
   if (!directed && a.facts.width * a.facts.height > b.facts.width * b.facts.height) [a, b] = [b, a]
@@ -100,6 +102,8 @@ export function verify(
   }
   if (found.answer === 'yes') return link(a, b, found, hash)
   if (found.answer === 'unclear') return
+  const placed = page && repeat(p, w, page)
+  if (placed) return link(a, b, placed, false)
   const full = mode !== undefined ? frame(p, w, mode) : undefined
   if (full) return link(a, b, full, hash)
   const patch = ratio ? crop(p, w, ratio) : undefined
@@ -232,8 +236,12 @@ export async function search(
       completed: n,
       total: n,
     })
+    // Release each set of corners after its last vote, before opening the pairs.
+    prepared.clear()
     let completed = 0
+    const total = queries.size
     for (const [i, f] of queries) {
+      queries.delete(i)
       if (completed % 16 === 15) await nextTurn()
       throwIfAborted(options.signal)
       const entry = distinct[i]
@@ -250,7 +258,7 @@ export async function search(
         phase: 'search',
         file: entry.facts.name,
         completed: ++completed,
-        total: queries.size,
+        total,
       })
     }
     completed = 0
