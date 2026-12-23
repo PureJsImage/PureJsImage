@@ -76,7 +76,7 @@ import * as inspect from './inspect/inspect.ts'
 import * as projection from './inspect/projection.ts'
 import * as jpegxlWorker from './jpegxl-worker.ts'
 import * as cfProjection from './netcdf/cf-projection.ts'
-import * as flirFff from './scientific/formats/flir-fff.ts'
+import * as flirProbe from './scientific/formats/flir-probe.ts'
 import * as palettes from './scientific/palettes.ts'
 import * as sourceIdentity from './source-identity.ts'
 import * as httpRange from './sources/http-range.ts'
@@ -175,7 +175,7 @@ export const parts: readonly object[] = [
   projection,
   jpegxlWorker,
   cfProjection,
-  flirFff,
+  flirProbe,
   palettes,
   sourceIdentity,
   httpRange,

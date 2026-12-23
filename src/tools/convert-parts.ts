@@ -45,7 +45,7 @@ import * as inspectProjection from '../inspect/projection.ts'
 import * as inspectSource from '../inspect/source.ts'
 import * as jpegxlWorker from '../jpegxl-worker.ts'
 import * as cfProjection from '../netcdf/cf-projection.ts'
-import * as scientificFormatsFlirFff from '../scientific/formats/flir-fff.ts'
+import * as flirProbe from '../scientific/formats/flir-probe.ts'
 import * as scientificPalettes from '../scientific/palettes.ts'
 import * as sourcesHttpRange from '../sources/http-range.ts'
 import * as variants from '../variants.ts'
@@ -105,7 +105,7 @@ export const convertParts: readonly object[] = [
   inspectSource,
   jpegxlWorker,
   cfProjection,
-  scientificFormatsFlirFff,
+  flirProbe,
   scientificPalettes,
   sourcesHttpRange,
   variants,

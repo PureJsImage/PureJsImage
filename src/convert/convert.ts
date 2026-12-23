@@ -159,7 +159,7 @@ async function quickPhoto(
   }
   if (format === 'jpeg') {
     if (/\.mrxs$/iu.test(name)) return
-    const { probeFlir } = await import('../scientific/formats/flir-fff.ts')
+    const { probeFlir } = await import('../scientific/formats/flir-probe.ts')
     if ((await probeFlir({ primary: { id: 'primary', source }, ...signal })).confidence) return
   }
   const codec = supplied ?? (format ? await formats.codec(format, 'picture') : undefined)
