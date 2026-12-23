@@ -16,6 +16,7 @@ const tasks = [
     guide('locate.md#compare-after-alignment'),
   ],
   ['What does a model see of it?', 'openView', '/view/', guide('view.md')],
+  ['What does a page of a PDF say?', 'openPdfPages', '/pdf/', guide('draw-pdf-pages.md')],
   ['How many objects are there, and how large?', 'openImage', '/playground/', '/docs/blocks/'],
 ] as const
 const sheet = compareExamples.find(({ id }) => id === 'settings')?.sheet
@@ -73,7 +74,7 @@ const sheet = compareExamples.find(({ id }) => id === 'settings')?.sheet
       </tbody>
     </table>
   </div>
-  <p class="credit"><code>findCopies</code>, <code>locate</code> and <code>openView</code> need a version after 0.29.0, and so does <code>compare</code> with a sheet or with pictures that do not line up. The tools work now, and your files stay on your computer. Galaxy: <a href="https://github.com/PureJsImage/PureJsImage/blob/main/benchmark/astronomy/samples/SOURCES.md">NASA, ESA, S. Beckwith and the Hubble Heritage Team (STScI/AURA)</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+  <p class="credit"><code>findCopies</code>, <code>locate</code>, <code>openView</code> and <code>openPdfPages</code> need a version after 0.29.0, and so does <code>compare</code> with a sheet or with pictures that do not line up. The tools work now, and your files stay on your computer. Galaxy: <a href="https://github.com/PureJsImage/PureJsImage/blob/main/benchmark/astronomy/samples/SOURCES.md">NASA, ESA, S. Beckwith and the Hubble Heritage Team (STScI/AURA)</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
 </section>
 
 <style>

@@ -114,11 +114,12 @@ const description = copies
         <p>Start with the seven files. The galaxy also appears in a PDF. The two satellite views share a strip of land. They are listed separately because each shows land the other leaves out.</p>
         <p>Check visual matches before acting. Small edits and separate shots can look alike. A group can connect two pictures through a third. The most pixels do not guarantee the most detail.</p>
         <p>The search reads up to {most} pictures per file, including PDF figures and scans, PSD layers and TIFF pages. Compare opens the two pictures in a new tab. The index stays in memory until you change the collection or close the page. Another question reuses it and may reopen a few files to check matches.</p>
+        <p>To look for words in a PDF instead, open it in <a href="/pdf/">PDF to image and text</a>.</p>
       </> : <>
       <h2>{view?'What to look for':'How to read the difference'}</h2>
       {view ? <p>Try reading the number on the middle tower in the overview. Compare it with the full detail. Models can easily misread codes and numbers when the font is smaller than 10 pixels in the overview. Check them at full size.</p> :
         <p>Look for the boat, the window and the light. The JPEG is 60% as wide and tall as the original. Automatic tolerance looks for local edits through noise in 8-bit color and gray pictures. Choose Every difference to turn that off. Red means a higher value in After and blue means a lower one. Alignment compares the overlap. Resizing or turning a picture can change values slightly.</p>}
-      <p>Try a photo, a PDF page or figure, a PSD layer, OpenEXR, DNG or GeoTIFF. For a PDF, check the notes for missing fonts or marks.</p></>}
+      <p>Try a photo, a PDF page or figure, a PSD layer, OpenEXR, DNG or GeoTIFF. For a PDF, check the notes for missing fonts or marks. <a href="/pdf/">PDF to image and text</a> shows a whole page, finds words and saves it as PNG.</p></>}
       <p><a href={`/${mode}.md`}>Markdown guide</a> · <a href="/demo-data/app/SOURCES.md">Sample credits</a> · <a href="/tools/image-inspector/">Image inspector</a></p>
     </div>
     <slot />

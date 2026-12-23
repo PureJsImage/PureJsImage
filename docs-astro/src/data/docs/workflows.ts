@@ -132,6 +132,7 @@ await writeFile('figure.png', bytes)`,
             href: 'https://github.com/PureJsImage/PureJsImage/blob/main/docs/pdf.md',
             label: 'Scans, masks and limits of the PDF reader',
           },
+          { href: '/pdf/', label: 'Draw a whole page and read its words' },
         ],
       },
       {

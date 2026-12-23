@@ -43,8 +43,9 @@ Find, compare and look:
   borders, and find likely blank or double pages.
 - Use a [picture address](docs/picture-addresses.md) such as `{ file, page: 5 }` or `{ file, channel: 'R' }` to open, convert,
   find and compare a page, layer or channel. `run` and `runMany` take addresses, so you can measure all the figures a search found.
-- Three tools that run in your browser and send nothing: [find copies](docs/copies-tool.md),
-  [what a model sees](docs/view-tool.md) and [what changed](docs/compare-tool.md).
+- Four tools that run in your browser and send nothing: [find copies](docs/copies-tool.md),
+  [what a model sees](docs/view-tool.md), [what changed](docs/compare-tool.md) and
+  [PDF to image and text](docs/pdf-tool.md).
 
 Formats:
 
