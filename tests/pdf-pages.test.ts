@@ -885,3 +885,12 @@ it('knocks out overlapping transparent letters unless TK is false', async () => 
     expect(page.at(18, 45)).toBe(setting === '/TK false' ? 0x404040 : single)
   }
 })
+
+it('draws thousands of small clips on a large page', async () => {
+  const clips = Array.from(
+    { length: 3000 },
+    (_, i) => `q ${(i % 60) * 30} ${Math.floor(i / 60) * 30} 10 10 re W n 0 0 1800 1500 re f Q`,
+  )
+  const page = await read(pageFile(clips.join(' '), '', [], '', '', '1800 1500'), { scale: 1 })
+  expect([page.at(5, 1495), page.at(15, 1495), page.at(1775, 25)]).toEqual([0, white, 0])
+})

@@ -21,6 +21,7 @@ import { family, metric } from './metrics.ts'
 import { encoding, gid, glyphName, standard, symbolText, unicode } from './names.ts'
 import type { Program } from './program.ts'
 import { program } from './sfnt.ts'
+import { turn, turns, verticalForm } from './vertical.ts'
 import { number, widths } from './widths.ts'
 
 const regular: Type3Procedure['matrix'] = [0.001, 0, 0, 0.001, 0, 0]
@@ -318,6 +319,13 @@ export async function openPageFont(
     )
       text = String.fromCharCode(decoded)
     let shape: Shape | undefined, procedure: Type3Procedure | undefined
+    const letter = character ?? text ?? ''
+    // Another font needs the vertical form of a mark, or a quarter turn. A code that
+    // names the horizontal form keeps it.
+    const upright =
+      vertical && !embedded && !!letter && cjk?.chars.indexOf(letter.codePointAt(0) ?? 0) !== cid
+    const form = upright ? verticalForm(letter) : undefined
+    let sideways = upright && turns(letter)
     if (type3 && charProcs instanceof Map) {
       const requested = stream(get(n, charProcs))
       if (!requested) damaged = unreliable = true
@@ -332,14 +340,18 @@ export async function openPageFont(
       let id: number | undefined
       if (!embedded) {
         // A supplied face has its own character codes and glyph numbers.
-        const letter = character ?? text
-        if (letter) {
+        if (form) id = face.unicodeId?.(form.charCodeAt(0))
+        if (id) sideways = false
+        else if (letter) {
           const key = glyphName(letter)
           id = face.names?.get(key) ?? face.post?.get(key)
           const cp = letter.codePointAt(0)
           if (!id && cp !== undefined && letter.length === (cp > 65535 ? 2 : 1))
             id = face.unicodeId?.(cp)
         }
+        // A symbol font has only the codes that the PDF uses.
+        if (!id && !composite && symbolic && !face.unicodeId)
+          id = face.lookup?.(code, n, letter, !changes[code])
         if (!id) id = undefined
       } else if (composite) {
         if (cmap?.collection && !cid)
@@ -347,12 +359,11 @@ export async function openPageFont(
         else if (mapping) id = (mapping[cid * 2] ?? 0) * 256 + (mapping[cid * 2 + 1] ?? 0)
         else id = face.cids ? face.cids[cid] : cid
       } else {
-        const lookupChar = character ?? text ?? ''
         id =
           face.names?.get(n) ??
           gid(n) ??
-          face.names?.get(glyphName(lookupChar)) ??
-          face.lookup?.(code, n, lookupChar, symbolic && !changes[code])
+          face.names?.get(glyphName(letter)) ??
+          face.lookup?.(code, n, letter, symbolic && !changes[code])
       }
       if (
         id !== undefined &&
@@ -397,10 +408,10 @@ export async function openPageFont(
     let unknown = false
     // Raw character codes and glyph numbers are private to the original font.
     // Only a Unicode character can select a glyph in a different font.
-    const chosen =
-      substitute && local && (!unreliable || direct)
-        ? local(character ?? text ?? '', symbols ? code : undefined)
-        : undefined
+    const find = substitute && (!unreliable || direct) ? local : undefined
+    let chosen = form && find?.(form)
+    if (chosen) sideways = false
+    else chosen = find?.(letter, symbols ? code : undefined)
     if (chosen) {
       points += chosen.outline.length
       shape = { outline: chosen.outline, width }
@@ -413,6 +424,7 @@ export async function openPageFont(
       points += outline.length
       shape = { outline, width }
     }
+    if (shape && sideways) shape = { width, outline: turn(shape.outline, letter) }
     room?.take(320 + (points - before) * 17)
     bound(points <= 450000)
     bound(Math.abs(width) <= 100)

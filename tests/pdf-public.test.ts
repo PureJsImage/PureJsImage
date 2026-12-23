@@ -12,7 +12,7 @@ import { openPdfPages } from '../src/pdf-pages/node.ts'
 import { viewCommand } from '../src/view/cli.ts'
 import { objects, pdf } from './helpers/pdf.ts'
 import { pageFile } from './helpers/pdf-page.ts'
-import { textFontFixture } from './text-font-fixture.ts'
+import { tableOffset, textFontFixture } from './text-font-fixture.ts'
 
 const file = pageFile(
   '1 0 0 rg 0 0 20 20 re f BT /F 10 Tf 10 80 Td (Figure 3) Tj ET',
@@ -220,6 +220,22 @@ it('keeps Courier advances when a supplied font is wider', async () => {
   const paper = await openPdfPages(input, { fonts: { Courier: textFontFixture() } })
   try {
     expect((await paper.text(1, { scale: 4 })).lines.flat()).toEqual([['AAA', 40, 48, 72, 40]])
+  } finally {
+    paper.close()
+  }
+})
+
+it('uses the codes of a supplied symbol font without Unicode', async () => {
+  const symbols = textFontFixture({ cmap: 4 })
+  // Encoding 0 of platform 3 marks a symbol font.
+  symbols[tableOffset(symbols, 'cmap') + 7] = 0
+  const input = pageFile(
+    'BT /F 10 Tf 10 80 Td (A) Tj ET',
+    '/Font<</F<</Subtype/TrueType/BaseFont/Wingdings/FontDescriptor<</Flags 4>>>>>>',
+  )
+  const paper = await openPdfPages(input, { fonts: { Wingdings: symbols } })
+  try {
+    expect((await paper.draw(1)).notes).toEqual([])
   } finally {
     paper.close()
   }
