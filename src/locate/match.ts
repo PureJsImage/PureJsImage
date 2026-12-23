@@ -172,7 +172,7 @@ export function match(part: Picture, whole: Picture): Result {
   if (periodic(p) || periodic(w))
     return {
       answer: 'unclear',
-      reason: 'Too little unique detail or a repeated pattern. Include a distinctive area.',
+      reason: 'The pattern repeats or the picture is plain. Several places fit. Include a distinctive area.',
     }
   // Test full frame changes exactly before estimating a continuous map.
   const normal = { a: w.width / p.width, d: w.height / p.height, b: 0, c: 0, tx: 0, ty: 0 }
@@ -298,15 +298,16 @@ function periodic({ width, height, data }: Gray) {
   for (const stride of [1, width]) {
     const length = stride === 1 ? width : height
     for (let shift = 2; shift <= length / 2; shift++) {
+      // Resizing can change samples at the outside edge of an otherwise exact repeat.
       let diff = 0
-      for (let k = 0; k < 512 && diff < 128; k++) {
+      for (let k = 0; k < 512 && diff <= 32; k++) {
         const offset = (Math.imul(k + 1, 2654435761) >>> 0) % data.length
         const pos = Math.floor(offset / stride) % length
-        diff += Math.abs(
-          Number(data[offset]) - Number(data[offset + (pos >= shift ? -shift : shift) * stride]),
-        )
+        const other = pos >= shift ? pos - shift : pos + shift
+        if (Math.min(pos, other) < 3 || Math.max(pos, other) >= length - 3) continue
+        diff += Math.abs(Number(data[offset]) - Number(data[offset + (other - pos) * stride]))
       }
-      if (diff === 0) return true
+      if (diff <= 32) return true
     }
   }
   return false

@@ -65,3 +65,26 @@ it('counts identical misses once before trying the next picture', async () => {
   expect(result.unchecked).toBe(0)
   expect(result.places).toEqual([])
 })
+
+it('distinguishes a repeated pattern from a grid with distinct cells', async () => {
+  const { locate } = await import('../src/index.ts')
+  function board(step: number, distinct = false) {
+    const width = distinct ? 192 : 960,
+      height = 144
+    const pixels = Uint8Array.from({ length: width * height }, (_, i) => {
+      const x = Math.floor((i % width) / step),
+        y = Math.floor(i / width / step)
+      return distinct ? (x * 19 + y * 71 + x * y * 43) % 256 : ((x + y) % 2) * 255
+    })
+    return sharp(pixels, { raw: { width, height, channels: 1 } })
+      .png()
+      .toBuffer()
+  }
+  expect(await locate(await board(12), { in: await board(13) })).toMatchObject({
+    answer: 'unclear',
+    reason: expect.stringMatching(/repeat/),
+  })
+  const grid = await board(12, true)
+  const jpg = await sharp(grid).resize(160).jpeg().toBuffer()
+  expect(await locate(grid, { in: jpg })).toMatchObject({ answer: 'yes', kind: 'copy' })
+})
