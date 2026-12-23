@@ -14,6 +14,7 @@ import {
 import { oneTileShape } from '../scientific/plane-storage.ts'
 import { arrayDocument, type ScientificOpenContext } from '../scientific/reader.ts'
 import { createImageSource, type ImageInput, readExactly, withSourceSession } from '../source.ts'
+import { sameOnEachPage } from './pdf/colors.ts'
 import { File } from './pdf/file.ts'
 import { bounds, type Figure, type Page, type Picture, pageSize, readPages } from './pdf/pages.ts'
 import { compose, compressedRgb, decode, masked, plain, withOpacity } from './pdf/pixels.ts'
@@ -322,6 +323,7 @@ export async function readPdf(context: ScientificOpenContext, limits: Required<I
       omittedDatasets: 0,
       ...(file.security ? { permissions: file.security.permissions } : {}),
     }
+    let repeated: Map<number, number> | undefined
     const pdf = {
       report,
       pictures: figures.map(picture),
@@ -334,6 +336,22 @@ export async function readPdf(context: ScientificOpenContext, limits: Required<I
         const [a, b, c, d] = fig.matrix
         const seen = Math.max(0, right - x) * Math.max(0, top - y)
         return seen > 0.9 * Math.max(page.width * page.height, Math.abs(a * d - b * c))
+      },
+      /** The first figure that shows the same picture as this one, when several figures do. */
+      firstOf(index: number) {
+        if (!repeated) {
+          repeated = new Map()
+          const first = new Map<unknown, Map<unknown, number>>()
+          for (const { source, resources, index } of figures) {
+            const all = first.get(source) ?? new Map<unknown, number>()
+            first.set(source, all)
+            const key = sameOnEachPage(file, source.dict.get('ColorSpace')) ? '' : resources
+            const known = all.get(key)
+            if (known === undefined) all.set(key, index)
+            else repeated.set(index, known).set(known, known)
+          }
+        }
+        return repeated.get(index)
       },
       select({ page, dataset: index }: { page?: number; dataset?: number }) {
         if (index !== undefined) {

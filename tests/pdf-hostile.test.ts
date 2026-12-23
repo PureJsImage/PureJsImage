@@ -1,7 +1,7 @@
 // Small files that ask for much work. All of them are made here.
 import { deflateSync } from 'node:zlib'
 import { expect, it } from 'vitest'
-import { inspect } from '../src/index.ts'
+import { findCopies, inspect } from '../src/index.ts'
 import { extract } from '../src/inspect/node.ts'
 import { openPdf } from '../src/readers/pdf.ts'
 import { page as jbig2Page, region, segment } from './helpers/jbig2.ts'
@@ -139,3 +139,22 @@ it('decodes a picture once when several figures show it', async () => {
   expect(buffers).toHaveLength(2)
   expect(buffers[0]).toBe(buffers[1])
 })
+
+it('reads a picture once in findCopies when many figures show it', async () => {
+  const picture = packed(
+    '/Subtype/Image/Width 3000/Height 3000/BitsPerComponent 8/ColorSpace/DeviceGray',
+    '\0\xff\x80'.repeat(3_000_000),
+  )
+  const figure = 'q 1 0 0 1 0 0 cm /X Do Q '
+  const name = 'logo.pdf'
+  const input = new File([Uint8Array.from(pdf(figure.repeat(60), picture))], name)
+  let report: Awaited<ReturnType<typeof findCopies>> | undefined
+  // One picture takes about a third of a second.
+  expect(
+    await seconds(async () => {
+      report = await findCopies([input])
+    }),
+  ).toBeLessThan(6)
+  expect(report?.groups).toHaveLength(1)
+  expect(report?.groups[0]?.names).toHaveLength(60)
+}, 60_000)

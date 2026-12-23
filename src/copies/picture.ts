@@ -312,6 +312,8 @@ export async function describe(
       let extra: ReturnType<typeof metadata> | undefined
       const results: Described[] = []
       let taken = stream?.skip ?? 0
+      // A logo can be on each page of a PDF. Read such a picture once.
+      const repeated = new Map<number, Awaited<ReturnType<typeof plane | typeof photograph>>>()
       const abort = options.signal ? { signal: options.signal } : {}
       let count = 0
       for (const choice of only ? (Array.isArray(only) ? only : [only]) : selections(original)) {
@@ -343,9 +345,21 @@ export async function describe(
 
           const selection = { ...abort, ...choice }
           const native = session.opened.kind === 'native' || session.opened.native
-          const result = native
-            ? await plane(session, platform, selection)
-            : await photograph(session, platform, selection, verify)
+          const first =
+            opened.kind === 'native' && choice.dataset !== undefined
+              ? opened.pdf?.firstOf(choice.dataset)
+              : undefined
+          const known = first === undefined ? undefined : repeated.get(first)
+          const result =
+            known ??
+            (native
+              ? await plane(session, platform, selection)
+              : await photograph(session, platform, selection, verify))
+          if (first !== undefined && !known) {
+            const [oldest] = repeated.keys()
+            if (repeated.size >= 16 && oldest !== undefined) repeated.delete(oldest)
+            repeated.set(first, result)
+          }
           const { width, height, gray } = result
           const many =
             ('multi' in result && result.multi) ||
