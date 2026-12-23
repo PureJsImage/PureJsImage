@@ -12,6 +12,7 @@ Find, compare and look:
 - [Read filled forms and comments](docs/draw-pdf-pages.md#read-a-filled-form-or-a-comment) in the PDF preview. Draw missing field pictures and check which value was shown.
 - [Find PDF words and their boxes](docs/draw-pdf-pages.md#find-a-word-and-draw-its-surroundings) with `paper.text()` in the source preview.
   Search Hebrew and Arabic in typing order. Raised and lowered letters can join the word they touch.
+- [Read PDF tables by row](docs/draw-pdf-pages.md#read-a-table) with signed amounts, check marks and notes about invisible scan text.
 - The [PDF page preview](docs/draw-pdf-pages.md#colors-patterns-and-transparency) draws gradients,
   meshes, tiling patterns, printing inks and transparency in RGB bands.
 - The [PDF page preview](docs/draw-pdf-pages.md#large-maps) draws larger maps, adds serifs to
