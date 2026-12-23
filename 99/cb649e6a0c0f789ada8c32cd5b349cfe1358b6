@@ -1,0 +1,25 @@
+docs/draw-pdf-pages.md
+  s_7d53ad90ba5ce2::t_bdc726c177cb72 143
+  s_7d53ad90ba5ce2::t_5c6cefa16049bd 134-142,146-147
+  s_7d53ad90ba5ce2::t_a74258417367a4 144-145
+CHANGELOG.md
+  s_7d53ad90ba5ce2::t_5c6cefa16049bd 12
+docs/architecture/pdf-pages.md
+  s_7d53ad90ba5ce2::t_bdc726c177cb72 175,177-183
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "99cb649e6a0c0f789ada8c32cd5b349cfe1358b6",
+  "prompts": {},
+  "sessions": {
+    "s_7d53ad90ba5ce2": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a3af-35d4-7212-91bd-308260e952e1",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
