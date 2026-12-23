@@ -12,6 +12,7 @@ import { text as despeckle } from './despeckle/block.ts'
 import { text as evenLight } from './evenLight/block.ts'
 import { text as expect } from './expect/block.ts'
 import { text as fillHoles } from './fillHoles/block.ts'
+import { text as flatten } from './flatten/block.ts'
 import { text as flip } from './flip/block.ts'
 import { text as gray } from './gray/block.ts'
 import { text as keep } from './keep/block.ts'
@@ -35,6 +36,7 @@ import { text as scaleBar } from './scaleBar/block.ts'
 import { text as sharpen } from './sharpen/block.ts'
 import { text as split } from './split/block.ts'
 import { text as statistics } from './statistics/block.ts'
+import { text as straighten } from './straighten/block.ts'
 import { text as subtractBackground } from './subtractBackground/block.ts'
 import { description as text } from './text/block.ts'
 import { text as threshold } from './threshold/block.ts'
@@ -73,6 +75,8 @@ const texts = {
   removeBorders,
   evenLight,
   pageFacts,
+  straighten,
+  flatten,
   expect,
 } satisfies { readonly [Name in keyof typeof builtIn]: BlockText<(typeof builtIn)[Name]> }
 

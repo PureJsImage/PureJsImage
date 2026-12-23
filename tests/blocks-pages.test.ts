@@ -65,3 +65,68 @@ it('reports a blank, a single page and a likely spread with its gutter', async (
   expect(spread.row(0)).toMatchObject({ twoPages: 1, splitX: 180 })
   expect(spread.report).toMatch(/CHECK .*columns/u)
 })
+
+it('finds known line angles and turns the ink back to horizontal', async () => {
+  const width = 360,
+    height = 300
+  for (const degrees of [-15, -8.6, -0.7, 0, 3.35, 14.9, 15]) {
+    const a = (degrees * Math.PI) / 180
+    const p = await scan(width, height, (x, y) => {
+      const u = (x - 180) * Math.cos(a) + (y - 150) * Math.sin(a) + 180
+      const v = (y - 150) * Math.cos(a) - (x - 180) * Math.sin(a) + 150
+      return u > 48 && u < 310 && u % 11 < 7 && v > 40 && v < 260 && v % 20 < 6 ? 20 : 245
+    })
+      .straighten()
+      .pixels()
+    const angle = Number(/Lines at ([-.0-9]+)/u.exec(p.report)?.[1])
+    expect(Math.abs(degrees - angle), p.report).toBeLessThan(0.2)
+    expect(p.report).toContain('Confidence')
+    let ink = 0
+    for (let x = 60; x < 300; x++) if (Number(p.data[143 * width + x]) < 120) ink++
+    expect(ink).toBeGreaterThan(110)
+  }
+})
+it('keeps a featureless page and says what to do next', async () => {
+  const p = await scan(120, 120, (x) => x + 100)
+    .straighten()
+    .flatten()
+    .pixels()
+  expect(p.report).toMatch(/CHECK .*lines/u)
+  expect(p.report).toMatch(/CHECK .*corners/u)
+  expect(p.data).toEqual(Uint8Array.from({ length: 14400 }, (_, i) => 100 + (i % 120)))
+})
+
+it('rectifies a trapezoid from the edges or from four points', async () => {
+  const width = 400,
+    height = 320
+  const corners = [
+    { x: 80, y: 40 },
+    { x: 320, y: 40 },
+    { x: 360, y: 280 },
+    { x: 40, y: 280 },
+  ]
+  const sheet = () =>
+    scan(width, height, (x, y) => {
+      if (y < 40 || y >= 280 || Math.abs(x + 0.5 - 200) > 120 + (y + 0.5 - 40) / 6) return 24
+      // A stripe at one quarter of the width should come out vertical.
+      return Math.abs(x + 0.5 - (140 - (y + 0.5 - 40) / 12)) < 4 ? 0 : 230
+    })
+  for (const options of [{}, { corners }]) {
+    const p = await sheet().flatten(options).pixels()
+    expect(p.report).toContain('Corners clockwise')
+    for (const y of [12, 128, 275, 310]) {
+      expect(p.data[y * width + 100]).toBeLessThan(40)
+      expect(p.data[y * width + 390]).toBeGreaterThan(210)
+    }
+    // The rectangle center maps to the intersection of the two diagonals.
+    const ramp = await scan(400, 320, (_, y) => Math.floor(y / 2))
+      .flatten({ corners })
+      .pixels()
+    expect(ramp.data[160 * 400 + 200]).toBe(71)
+  }
+  await expect(
+    sheet()
+      .flatten({ corners: [...corners].reverse() })
+      .pixels(),
+  ).rejects.toThrow('clockwise')
+})

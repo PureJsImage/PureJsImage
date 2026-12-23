@@ -26,6 +26,7 @@ import { encodeGsf } from '../src/scientific/formats/gsf.ts'
 import type { ImageSource } from '../src/source.ts'
 import { pciBytes } from './helpers/pcidsk.ts'
 import { zarrV3ArrayMetadata, zarrV3GroupMetadata } from './helpers/zarr-metadata-fixtures.ts'
+import { pageExample } from './support/page-example.ts'
 
 const images = createImageLibrary([jpegCodec, pngCodec, webpCodec])
 
@@ -1213,16 +1214,7 @@ describe('descriptions', () => {
       const [file, open] =
         name === 'project'
           ? [stack, { at: { z: 'all', channel: 0 } }]
-          : [
-                'despeckle',
-                'evenLight',
-                'pageFacts',
-                'removeBorders',
-                'flatten',
-                'straighten',
-              ].includes(name)
-            ? [new Uint8Array(PNG.sync.write(new PNG({ width: 80, height: 70 })))]
-            : [gsf(80, 70)]
+          : [pageExample(name) ?? gsf(80, 70)]
       const text = JSON.stringify({ version: 1, ...(open ? { open } : {}), steps: example })
       const chain = run(file, JSON.parse(text), { blocks: [block] })
       if (table) expect((await chain.table()).columns.length).toBeGreaterThan(0)
