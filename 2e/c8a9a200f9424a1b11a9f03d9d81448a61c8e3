@@ -1,0 +1,21 @@
+tests/pdf-cjk.test.ts
+  s_0975650e50d76a::t_5ac594e5cb5e2d 252-266
+src/pdf-pages/fonts/cjk.ts
+  s_0975650e50d76a::t_d479bb404fffb6 76-78,81,137
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2ec8a9a200f9424a1b11a9f03d9d81448a61c8e3",
+  "prompts": {},
+  "sessions": {
+    "s_0975650e50d76a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a46c-8fd3-7603-afb7-237eb49c30d9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
