@@ -81,6 +81,8 @@ For contributors:
 
 ### Fixed
 
+- TIFF files with up to 16,384 pages open in `inspect`, `openImage` and the other short functions. The limit was 1,000 pages.
+  Each page no longer reads the list of all pages again.
 - In Node.js 26, an image or view that was never closed no longer ends the program. The file closes when the object is collected.
 - JPEG 2000:
   - Reduced sizes keep the correct rows and columns when the image starts between samples of the smaller grid.

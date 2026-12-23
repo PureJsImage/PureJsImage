@@ -16,7 +16,6 @@ import { label } from '../picture-label.ts'
 import { readPixels } from '../pipeline.ts'
 import { orderedPixelBlocks, pixelStorage } from '../pixel.ts'
 import { rasterSampleBytes } from '../raster.ts'
-import type { PdfPage } from '../readers/pdf.ts'
 import { copyNativePlane } from '../scientific/native-plane.ts'
 import { searchView } from '../search-view.ts'
 import type { ImageSource } from '../source.ts'
@@ -312,7 +311,14 @@ function* selections({ inspection, opened }: Session): Generator<Omit<Address, '
 /** The search keeps this with the files it could not read, and reports it apart from them. */
 export const noPictures = 'This PDF has no pictures. Text and drawings are not searched.'
 
-function pageOf(pages: readonly PdfPage[], { page, dataset }: Omit<Address, 'file'>) {
+/** The pictures of a PDF page have consecutive numbers. */
+interface PageRange {
+  readonly page: number
+  readonly firstDataset: number
+  readonly count: number
+}
+
+function pageOf(pages: readonly PageRange[], { page, dataset }: Omit<Address, 'file'>) {
   if (dataset === undefined) return page
   return pages.find((p) => dataset >= p.firstDataset && dataset < p.firstDataset + p.count)?.page
 }
@@ -342,6 +348,7 @@ export async function describe(
     source,
     options,
     async (original) => {
+      const { meter } = original
       let extra: ReturnType<typeof metadata> | undefined
       const results: Described[] = []
       let taken = stream?.skip ?? 0
@@ -430,11 +437,15 @@ export async function describe(
         } catch (error) {
           throwIfAborted(options.signal)
           if (only || file === name) throw error
+          if (error instanceof ImageError && error.code === 'LIMIT_EXCEEDED') meter.beginExecution()
           notes.push(
             `${name}${page ? ` on page ${page}` : ''} was skipped. ${error instanceof Error ? error.message : 'Check its format.'}`,
           )
           continue
         }
+        // Report a read that failed. Then give the next picture the full read budget.
+        meter.snapshot()
+        meter.beginExecution()
         if (stream) {
           taken++
           await stream.take(picked, count)

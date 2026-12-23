@@ -20,6 +20,7 @@ import { editedPair } from './helpers/locate.ts'
 import { gray, objects, parts, pdf, streamObject } from './helpers/pdf.ts'
 import { maskedScan } from './helpers/pdf-ink.ts'
 import { smallTiff } from './helpers/small-tiff.ts'
+import { movingCells, stackTiff } from './helpers/stack-tiff.ts'
 import { makeDng } from './support/dng.ts'
 import { makePsd } from './support/make-psd.ts'
 
@@ -465,6 +466,44 @@ it('finds both instances of a figure inside a scanned PDF', async () => {
   expect(limited.notes[0]).toContain('maxEntriesPerFile')
   expect(limited.files).toHaveLength(1)
   await expect(findCopies(files, { maxEntriesPerFile: 0 })).rejects.toThrow('maxEntriesPerFile')
+})
+
+it('reads the list of frames of a stack once', async () => {
+  const input = stackTiff(120, 64, movingCells(64))
+  let bytes = 0
+  const report = await findCopies([
+    {
+      name: 'stack.tif',
+      input: {
+        size: input.length,
+        async read(offset: number, length: number) {
+          bytes += length
+          return input.subarray(offset, offset + length)
+        },
+      },
+    },
+  ])
+  expect(report.failed).toEqual([])
+  expect(report.files).toHaveLength(120)
+  // The parts that hold one frame, and not the list of all frames again.
+  expect(bytes / report.files.length / input.length).toBeLessThan(1)
+})
+
+it('opens a stack with more pages than an animation can have frames', async () => {
+  const input = stackTiff(1500, 16, (frame, samples) => samples.fill(frame & 255))
+  expect((await inspect(input)).datasets[0]?.frames).toBe(1500)
+  const { npy } = await extract(input, { frame: 1499 })
+  expect(npy.at(-1)).toBe(1499 & 255)
+})
+
+it('compares the frames of a stack only until they show one scene', async () => {
+  const paint = movingCells(192)
+  const input = stackTiff(12, 192, (frame, samples) => paint(frame * 9, samples))
+  const files = [{ name: 'stack.tif', input }]
+  const report = await findCopies(files)
+  const shots = report.links.filter((l) => l.kind === 'separate-shot')
+  expect(shots).toHaveLength(12)
+  expect(report.notes).toEqual([expect.stringContaining('The frames of stack.tif show one scene')])
 })
 
 it('keeps a PDF without pictures apart from the files that it cannot read', async () => {

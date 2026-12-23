@@ -48,6 +48,8 @@ import {
   type ImageSource,
   type ImageSourceReadOptions,
   MemorySource,
+  openFile,
+  openFileOf,
   readExactly,
   sourceSessionEnd,
   sourceSessionStart,
@@ -936,6 +938,22 @@ const readTiffIfdGraph = async (
     descendants.set(root.offset, levels)
   }
   return { littleEndian, layout, topLevel, directories, descendants }
+}
+
+const openGraphs = new WeakMap<object, TiffIfdGraph>()
+
+/** Each page of an open file needs the list of all pages. Read that list once. */
+const tiffGraph = async (source: ImageSource, limits: ImageLimits): Promise<TiffIfdGraph> => {
+  const file = openFileOf(source)
+  const known = file && openGraphs.get(file)
+  if (known) {
+    if (known.directories.size > limits.maxFrames)
+      throw limitExceeded(`TIFF image directory count exceeds maxFrames ${limits.maxFrames}`)
+    return known
+  }
+  const graph = await readTiffIfdGraph(source, limits)
+  if (file) openGraphs.set(file, graph)
+  return graph
 }
 
 const selectTiffIfd = async (
@@ -2073,7 +2091,7 @@ const describeTiff = async (
   limits: TiffLimits,
   options: Readonly<DecoderOptions> = {},
 ): Promise<TiffDescription> => {
-  const graph = await readTiffIfdGraph(source, limits)
+  const graph = await tiffGraph(source, limits)
   const selected = await selectTiffIfd(source, graph, options)
   return describeTiffIfd(source, limits, graph, selected, options, 'pixels')
 }
@@ -2562,6 +2580,7 @@ const isSessionManagedSource = (source: ImageSource): source is SessionManagedSo
 
 class TiffEncodedCacheSource implements ImageSource {
   readonly size: number
+  readonly [openFile]: object | undefined
   readonly #source: ImageSource
   readonly #memory: boolean
   readonly #stable: boolean
@@ -2574,6 +2593,7 @@ class TiffEncodedCacheSource implements ImageSource {
   constructor(source: ImageSource) {
     this.#source = source
     this.size = source.size
+    this[openFile] = openFileOf(source)
     this.#memory = source instanceof MemorySource && source.read === MemorySource.prototype.read
     this.#stable = stableSourceBuffers in source && source[stableSourceBuffers] === true
   }
@@ -5217,7 +5237,7 @@ export const readTiffDocument = async (
   const documentSource = bindImageSourceSignal(source, options.signal)
   const limits = resolveTiffLimits(options)
   validateInputSize(documentSource.size, limits)
-  const graph = await readTiffIfdGraph(documentSource, limits)
+  const graph = await tiffGraph(documentSource, limits)
   const ifds = [...graph.directories.values()]
   const directories = await Promise.all(
     ifds.map((ifd, index) =>

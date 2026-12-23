@@ -1311,6 +1311,7 @@ const createDocument = async (
       ? context.primary.source
       : new TiffEncodedCacheSource(context.primary.source)
   const document = await readTiffDocument(source, {
+    maxFrames: 16_384,
     ...(options.limits ?? {}),
     ...(context.signal === undefined ? {} : { signal: context.signal }),
   })

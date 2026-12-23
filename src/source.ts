@@ -43,6 +43,13 @@ export interface ImageSource {
 export const sourceSessionStart = Symbol('purejsimage.sourceSessionStart')
 export const sourceSessionEnd = Symbol('purejsimage.sourceSessionEnd')
 export const stableSourceBuffers = Symbol('purejsimage.stableSourceBuffers')
+/** The same object on every source of one open file, so a codec can read its directory once. */
+export const openFile = Symbol('purejsimage.openFile')
+
+export const openFileOf = (source: ImageSource): object | undefined =>
+  openFile in source && typeof source[openFile] === 'object' && source[openFile] !== null
+    ? source[openFile]
+    : undefined
 
 interface StableBufferSource extends ImageSource {
   readonly [stableSourceBuffers]: true
@@ -193,12 +200,14 @@ export class BlobSource implements ImageSource {
 
 class ValidatedSource implements ImageSource {
   readonly size: number
+  readonly [openFile]: object | undefined
   readonly [stableSourceBuffers]: boolean
   readonly #source: ImageSource
 
   constructor(source: ImageSource) {
     this.#source = source
     this.size = source.size
+    this[openFile] = openFileOf(source)
     // The checked buffer is the one of the given source.
     this[stableSourceBuffers] = hasStableSourceBuffers(source)
   }
@@ -256,12 +265,14 @@ class ValidatedSource implements ImageSource {
 }
 class SignalBoundSource implements ImageSource {
   readonly size: number
+  readonly [openFile]: object | undefined
   protected readonly source: ImageSource
   readonly #signal: AbortSignal
 
   constructor(source: ImageSource, signal: AbortSignal) {
     this.source = source
     this.size = source.size
+    this[openFile] = openFileOf(source)
     this.#signal = signal
   }
 
@@ -326,6 +337,7 @@ export const bindImageSourceSignal = (
 
 export class BufferedSource implements ImageSource {
   readonly size: number
+  readonly [openFile]: object | undefined
   readonly [stableSourceBuffers]: boolean
   readonly #source: ImageSource
   readonly #bufferBytes: number
@@ -340,6 +352,7 @@ export class BufferedSource implements ImageSource {
     this.#bufferBytes = bufferBytes
     // Large reads bypass the cache and keep the underlying buffer lifetime.
     this[stableSourceBuffers] = hasStableSourceBuffers(source)
+    this[openFile] = openFileOf(source)
     this.size = source.size
   }
 

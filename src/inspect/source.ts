@@ -14,6 +14,7 @@ import {
   createImageSource,
   type ImageInput,
   type ImageSource,
+  openFile,
   readLength,
   sameSourceBuffers,
 } from '../source.ts'
@@ -254,8 +255,9 @@ export async function discoverySource(source: ImageSource, signal?: AbortSignal)
     await source.read(0, Math.min(discoveryBytes, source.size), signal ? { signal } : {}),
   )
   const known = [{ start: 0, bytes: header }]
-  const shared: ImageSource = {
+  const shared: ImageSource & { readonly [openFile]: object } = {
     ...sameSourceBuffers(source),
+    [openFile]: {},
     size: source.size,
     async read(offset, length, options) {
       throwIfAborted(options?.signal)

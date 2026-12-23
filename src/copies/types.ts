@@ -5,7 +5,7 @@ import type { PictureAddress } from '../picture.ts'
 import type { SheetPicture } from '../sheet/pairs.ts'
 export type Address = PictureAddress<string>
 export interface CopyOptions extends AbortOptions {
-  /** Pages, figures, layers and frames to read from one file, from 1 to 65536. Defaults to 256. */
+  /** Pages, figures, layers and frames to read from one file, from 1 to 65536. Defaults to 4096. */
   maxEntriesPerFile?: number
   /** Only with `of`. Candidates to check, from 1 to 1024. Without it, a search can stop early. */
   maxChecks?: number
@@ -21,7 +21,7 @@ export interface CopyOptions extends AbortOptions {
     total: number
   }) => void
 }
-export const entryLimit = (options: CopyOptions) => options.maxEntriesPerFile ?? 256
+export const entryLimit = (options: CopyOptions) => options.maxEntriesPerFile ?? 4096
 
 export interface CopyFile<T = string> {
   /** Opens this picture in `openImage`, `openView`, `convert` and the other calls. */
