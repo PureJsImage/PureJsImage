@@ -31,22 +31,36 @@ export function placeRgb(
     fraction[i - x0] = pos - low
   }
   const row = w * 3
+  const samples = (x1 - x0) * 3
+  // An enlarged figure uses each of its rows several times. Stretch each one once.
+  const spread = (at: number, stretched: Float64Array) => {
+    for (let i = 0, k = 0; i < x1 - x0; i++) {
+      const p = at + Number(from[i]),
+        q = Math.min(p + 3, at + row - 3),
+        u = Number(fraction[i])
+      for (let c = 0; c < 3; c++)
+        stretched[k++] = Number(pixels[p + c]) * (1 - u) + Number(pixels[q + c]) * u
+    }
+  }
+  let upper = new Float64Array(samples),
+    lower = new Float64Array(samples)
+  let upperRow = -1,
+    lowerRow = -1
   for (let j = y0; j < y1; j++) {
     const pos = Math.min(h - 1, Math.max(0, (j - top) * stepY))
     const low = Math.floor(pos),
+      next = Math.min(h - 1, low + 1),
       v = pos - low
-    const first = low * row,
-      second = Math.min(h - 1, low + 1) * row
-    let at = (j * width + x0) * 3
-    for (let i = 0; i < x1 - x0; i++) {
-      const p = from[i] ?? 0,
-        q = Math.min(p + 3, row - 3),
-        u = fraction[i] ?? 0
-      for (let c = 0; c < 3; c++) {
-        const t = (pixels[first + p + c] ?? 0) * (1 - u) + (pixels[first + q + c] ?? 0) * u
-        const b = (pixels[second + p + c] ?? 0) * (1 - u) + (pixels[second + q + c] ?? 0) * u
-        out[at++] = Math.round(t * (1 - v) + b * v)
-      }
+    if (low === lowerRow) {
+      ;[upper, lower] = [lower, upper]
+      ;[upperRow, lowerRow] = [lowerRow, upperRow]
     }
+    if (low !== upperRow) spread(low * row, upper)
+    upperRow = low
+    if (next !== lowerRow) spread(next * row, lower)
+    lowerRow = next
+    const at = (j * width + x0) * 3
+    for (let i = 0; i < samples; i++)
+      out[at + i] = Math.round(Number(upper[i]) * (1 - v) + Number(lower[i]) * v)
   }
 }

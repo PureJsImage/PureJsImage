@@ -249,6 +249,16 @@ export async function readPdf(context: ScientificOpenContext, limits: Required<I
     const pdf = {
       report,
       pictures: figures.map(picture),
+      /** A figure that is all of its scanned page, or a layer under or over all of it. */
+      fillsPage(index: number) {
+        const fig = figures[index]
+        const page = fig && pages[fig.page - 1]
+        if (!fig || !page?.scan) return false
+        const [x, y, right, top] = bounds(fig)
+        const [a, b, c, d] = fig.matrix
+        const seen = Math.max(0, right - x) * Math.max(0, top - y)
+        return seen > 0.9 * Math.max(page.width * page.height, Math.abs(a * d - b * c))
+      },
       select({ page, dataset: index }: { page?: number; dataset?: number }) {
         if (index !== undefined) {
           if (page !== undefined) throw invalidInput('Choose either "page" or "dataset".')

@@ -338,6 +338,33 @@ export async function compose(file: File, page: Page, layers: Figure[]) {
       continue
     }
     const color = fig.stencil ? paint(fig.color) : 0
+    if (opacity && packed && !alpha && !fig.stencil && !b && !c) {
+      // An upright scan with a bit for each pixel: the text over the paper of a page.
+      const from = new Int32Array(x1 - x0),
+        bit = new Int32Array(x1 - x0)
+      for (let x = x0; x < x1; x++) {
+        const u = (((x + 0.5) / sx - tx) * e) / det
+        const inside = u >= 0 && u < 1
+        from[x - x0] = inside ? Math.floor(u * w) * 3 : -1
+        bit[x - x0] = inside ? Math.floor(u * mw) : 0
+      }
+      for (let y = y0; y < y1; y++) {
+        const v = 1 - (((y + 0.5) / sy - ty) * a) / det
+        if (v < 0 || v >= 1) continue
+        const row = Math.floor(v * h) * w * 3,
+          bits = Math.floor(v * mh) * stride
+        let p = (y * width + x0) * 3
+        for (let i = 0; i < x1 - x0; i++, p += 3) {
+          const at = Number(from[i]),
+            m = Number(bit[i])
+          if (at < 0 || !(Number(opacity[bits + (m >> 3)]) & (128 >> (m & 7)))) continue
+          out[p] = Number(pixels[row + at])
+          out[p + 1] = Number(pixels[row + at + 1])
+          out[p + 2] = Number(pixels[row + at + 2])
+        }
+      }
+      continue
+    }
     for (let y = y0; y < y1; y++) {
       const dy = (y + 0.5) / sy - ty
       let p = (y * width + x0) * 3

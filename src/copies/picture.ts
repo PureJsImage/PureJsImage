@@ -239,7 +239,9 @@ function* selections({ inspection, opened }: Session): Generator<Omit<Address, '
   if (opened.kind === 'native' && opened.pdf) {
     for (const page of opened.pdf.report.pages) {
       if (page.scan) yield { page: page.page }
-      for (let i = 0; i < page.count; i++) yield { dataset: page.firstDataset + i }
+      // The page stands for the scan that fills it, and for the layers of one.
+      for (let i = page.firstDataset; i < page.firstDataset + page.count; i++)
+        if (!opened.pdf.fillsPage(i)) yield { dataset: i }
     }
   } else if (opened.kind === 'image' && opened.metadata.pictures) {
     for (let dataset = 0; dataset < opened.metadata.pictures.count; dataset++) yield { dataset }

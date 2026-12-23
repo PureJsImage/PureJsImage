@@ -536,6 +536,100 @@ const writeRenderedPixel = (
   if (layout.outputChannels === 4) output[target + 3] = alpha
 }
 
+/**
+ * The planes of a tile whose pixels need no palette, alpha or YCbCr step and have one sample each.
+ * Most files are like this, and their rows need no decision for each pixel.
+ */
+const plainPlanes = (
+  parsed: ParsedCodestream,
+  container: Jp2Header,
+  layout: Jp2DisplayLayout,
+  { tile, components }: ReconstructedTile,
+  scaleDenominator: number,
+): { readonly values: Float32Array; readonly precision: number }[] | undefined => {
+  const { outputChannels, colorChannels } = layout
+  if (layout.white !== 255 || layout.nativeGrayBytes || layout.alphaChannel !== undefined) return
+  if (outputChannels !== 1 && (outputChannels !== 3 || container.colorSpace === 'sycc')) return
+  if (outputChannels === 3 && container.colorSpace === 'gray') return
+  const x0 = Math.ceil(tile.x0 / scaleDenominator)
+  const y0 = Math.ceil(tile.y0 / scaleDenominator)
+  const width = Math.ceil(tile.x1 / scaleDenominator) - x0
+  const height = Math.ceil(tile.y1 / scaleDenominator) - y0
+  const planes = []
+  for (let index = 0; index < outputChannels; index += 1) {
+    const mapping = container.channelMappings[colorChannels[index] ?? index]
+    if (!mapping || mapping.paletteColumn !== undefined) return
+    if (outputChannels === 3 && tile.style.transformComponents && mapping.component !== index)
+      return
+    const plane = components[mapping.component]
+    const specification = parsed.size.components[mapping.component]
+    if (
+      !plane ||
+      !specification ||
+      specification.xSampling !== 1 ||
+      specification.ySampling !== 1 ||
+      plane.scale !== scaleDenominator ||
+      plane.x0 !== x0 ||
+      plane.y0 !== y0 ||
+      plane.width !== width ||
+      plane.height !== height
+    )
+      return
+    planes.push({ values: plane.values, precision: specification.precision })
+  }
+  return planes
+}
+
+// The clamped view limits each rounded sample to 0 through 255.
+const writePlane = (
+  output: Uint8ClampedArray,
+  target: number,
+  channels: number,
+  { values, precision }: { readonly values: Float32Array; readonly precision: number },
+  from: number,
+  count: number,
+): void => {
+  const offset = 2 ** (precision - 1)
+  const maximum = 2 ** precision - 1
+  for (let x = from; x < from + count; x += 1, target += channels)
+    output[target] = Math.round(((Number(values[x]) + offset) * 255) / maximum)
+}
+
+const writeTransformedColors = (
+  output: Uint8ClampedArray,
+  target: number,
+  first: Float32Array,
+  second: Float32Array,
+  third: Float32Array,
+  precision: number,
+  reversible: boolean,
+  from: number,
+  count: number,
+): void => {
+  const offset = 2 ** (precision - 1)
+  const maximum = 2 ** precision - 1
+  const end = from + count
+  if (reversible) {
+    for (let x = from; x < end; x += 1, target += 3) {
+      const u = Number(second[x])
+      const v = Number(third[x])
+      const green = Number(first[x]) + offset - Math.floor((u + v) / 4)
+      output[target] = Math.round(((green + v) * 255) / maximum)
+      output[target + 1] = Math.round((green * 255) / maximum)
+      output[target + 2] = Math.round(((green + u) * 255) / maximum)
+    }
+    return
+  }
+  for (let x = from; x < end; x += 1, target += 3) {
+    const luminance = Number(first[x]) + offset
+    const u = Number(second[x])
+    const v = Number(third[x])
+    output[target] = Math.round(((luminance + 1.402 * v) * 255) / maximum)
+    output[target + 1] = Math.round(((luminance - 0.34413 * u - 0.71414 * v) * 255) / maximum)
+    output[target + 2] = Math.round(((luminance + 1.772 * u) * 255) / maximum)
+  }
+}
+
 export const reconstructPixelBlocks = async function* (
   codestream: Uint8Array,
   parsed: ParsedCodestream,
@@ -581,18 +675,48 @@ export const reconstructPixelBlocks = async function* (
         const x1 = Math.ceil(tile.x1 / scaleDenominator) - left
         return x0 < regionEndX && x1 > region.x
       })
-      .map((tile) => reconstructTile(codestream, parsed, tile, scaleDenominator))
+      .map((tile) => {
+        const rendered = reconstructTile(codestream, parsed, tile, scaleDenominator)
+        return {
+          rendered,
+          plain: plainPlanes(parsed, container, layout, rendered, scaleDenominator),
+        }
+      })
     for (let outputY = rowStart; outputY < rowEnd; outputY += blockRows) {
       const rows = Math.min(blockRows, rowEnd - outputY)
       const stride = region.width * pixelBytes
       const data = new Uint8Array(stride * rows)
-      for (const rendered of renderedTiles) {
+      const clamped = new Uint8ClampedArray(data.buffer)
+      for (const { rendered, plain } of renderedTiles) {
         const tileX0 = Math.ceil(rendered.tile.x0 / scaleDenominator) - left
         const tileX1 = Math.ceil(rendered.tile.x1 / scaleDenominator) - left
         const outputX0 = Math.max(region.x, tileX0)
         const outputX1 = Math.min(regionEndX, tileX1)
         for (let localY = 0; localY < rows; localY += 1) {
           const scaledY = outputY + localY
+          if (plain) {
+            const [first, second, third] = plain
+            const { reversible, transformComponents } = rendered.tile.style
+            const from = (scaledY - outputRowY0) * (tileX1 - tileX0) + outputX0 - tileX0
+            const target = localY * stride + (outputX0 - region.x) * pixelBytes
+            const count = outputX1 - outputX0
+            if (transformComponents && first && second && third)
+              writeTransformedColors(
+                clamped,
+                target,
+                first.values,
+                second.values,
+                third.values,
+                first.precision,
+                reversible,
+                from,
+                count,
+              )
+            else
+              for (const [channel, plane] of plain.entries())
+                writePlane(clamped, target + channel, pixelBytes, plane, from, count)
+            continue
+          }
           const referenceY = (top + scaledY) * scaleDenominator
           for (let scaledX = outputX0; scaledX < outputX1; scaledX += 1) {
             const referenceX = (left + scaledX) * scaleDenominator
