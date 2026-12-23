@@ -1,0 +1,21 @@
+tests/ranked.test.ts
+  s_c74b0464e1d414::t_c43e707278c033 91-107
+src/inspect/preview.ts
+  s_c74b0464e1d414::t_cc1d53a6528fa7 259-263
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "87a6848fea4705503547311d454658fe2fc49672",
+  "prompts": {},
+  "sessions": {
+    "s_c74b0464e1d414": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a2b9-c3e7-73f3-afb1-f4a66d25b183",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
