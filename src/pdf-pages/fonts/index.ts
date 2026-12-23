@@ -91,6 +91,21 @@ export async function openPageFont(
   }
   const cmap = composite ? await map(enc) : undefined
   const unknownMap = damaged
+  const info = composite && get('CIDSystemInfo', font)
+  async function field(key: string) {
+    const v = info instanceof Map && get(key, info)
+    if (v instanceof Uint8Array && v.length <= 64)
+      return String.fromCharCode(...(await file.string(v)))
+    return name(v || null)
+  }
+  const ordering =
+    info instanceof Map && (await field('Registry')) === 'Adobe'
+      ? await field('Ordering')
+      : undefined
+  const collection =
+    ordering && /^(Japan1|Korea1|GB1|CNS1|KR)$/u.test(ordering) ? ordering : undefined
+  const cjk =
+    collection && !unknownMap ? (await import('./cjk.ts')).collection(collection) : undefined
   const toUnicode = get('ToUnicode') ? await map(get('ToUnicode')) : undefined
   const vertical = !!cmap?.vertical
   const charProcs = get('CharProcs')
@@ -232,7 +247,11 @@ export async function openPageFont(
       (style === 'symbol' || style === 'zapfdingbats')
     const latin = symbols && !base ? undefined : unicode(n)
     const character = (symbols ? symbolText(style, code) : undefined) ?? latin
-    let text = typeof decoded === 'string' ? decoded : character
+    const cp = cjk?.chars[cid]
+    let text =
+      typeof decoded === 'string'
+        ? decoded
+        : (character ?? (cp ? String.fromCharCode(cp) : undefined))
     if (textOnly && typeof decoded !== 'string') {
       if (toUnicode && !toUnicode.missing && !changes[code]) unreliable = true
       if (math && !changes[code]) {
