@@ -1,0 +1,24 @@
+src/codecs/psd-planes.ts
+  s_9b260d06dee16b::t_c227b1b2d47737 221,232,234,253,341-347,349,352,354-355,357-363,368-380
+  s_9b260d06dee16b::t_67e1c1e6275045 121-123,178-179,185,364-367
+docs/psd.md
+  s_9b260d06dee16b::t_ff90362cba8da2 108-110
+tests/psd.test.ts
+  s_9b260d06dee16b::t_156b3ab2f3b580 275-282
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8a7a2535166450f150a5e93c4046e10b621cfad6",
+  "prompts": {},
+  "sessions": {
+    "s_9b260d06dee16b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a16c-940d-75c2-8288-6307fc66e081",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
