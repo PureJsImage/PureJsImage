@@ -1,0 +1,23 @@
+docs/architecture/find-compare-read.md
+  s_2e5ebeda0985de::t_88311c969fd56b 394-395
+docs/locate.md
+  s_2e5ebeda0985de::t_f06908e40388e6 120-121
+tests/tools.test.ts
+  s_2e5ebeda0985de::t_0e436d6d8b44fe 199
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f8c031eae382813e9d051519c36c5aaf1672eb04",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
