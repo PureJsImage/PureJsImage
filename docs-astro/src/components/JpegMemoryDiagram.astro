@@ -88,8 +88,9 @@ const jpeg = '/fixtures/exif/orientation-1.jpg'
       if (motion.matches) playing = false
       sync()
     })
-    new IntersectionObserver(([entry]) => {
-      visible = entry?.isIntersecting ?? false
+    new IntersectionObserver((entries) => {
+      // A busy page reports several changes at once. The last one is current.
+      visible = entries.at(-1)?.isIntersecting ?? false
       sync()
     }).observe(diagram)
     showGroup(slider.valueAsNumber)
