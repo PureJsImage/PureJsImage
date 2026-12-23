@@ -763,7 +763,7 @@ const readBlocks = (
         const length = bits.read(block.lblock + floorLog2(cleanup))
         if (length < 2)
           throw invalidInput(
-            `HTJ2K cleanup needs at least two bytes, and this one has ${length}. The file is damaged`,
+            `HTJ2K cleanup needs at least two bytes, and this one has ${length}. Export the original picture again or ask for a new copy`,
           )
         contributions.push({ block, length, codingPasses: cleanup })
         if (remaining > cleanup) {

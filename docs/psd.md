@@ -33,7 +33,8 @@ when you give no `dataset`.
 
 | Color mode | Result |
 | --- | --- |
-| RGB, gray, indexed, black and white | The colors of the file, changed to sRGB with its color profile |
+| RGB, gray, indexed | The colors of the file, changed to sRGB when a supported profile is present |
+| Black and white | Black and white. The reader ignores the color profile. |
 | CMYK | sRGB with the color profile. Without a profile, a simple formula that is only close. |
 | Lab | sRGB |
 | Duotone | The gray picture. The inks are not applied, and the report says so. |

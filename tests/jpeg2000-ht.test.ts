@@ -95,8 +95,11 @@ it('uses the cleanup after placeholder passes', async () => {
   expect(await signed(packet('c001d100ea0ad300'))).toEqual([2, 0, 0, -3])
 })
 
-it('refuses an empty cleanup and a second cleanup, which no other decoder confirms', async () => {
-  await expect(signed(packet('c00100'))).rejects.toThrow('this one has 0. The file is damaged')
+it('refuses an empty cleanup and a second cleanup with advice for the caller', async () => {
+  await expect(signed(packet('c00100'))).rejects.toMatchObject({
+    code: 'INVALID_INPUT',
+    message: expect.stringContaining('this one has 0. Export the original picture again'),
+  })
   // The first set ends with two empty refinement passes. The next
   // layer adds a cleanup at plane zero.
   await expect(signed(packet('c001c400ea0ad300c8ea0ad300', 2))).rejects.toMatchObject({
