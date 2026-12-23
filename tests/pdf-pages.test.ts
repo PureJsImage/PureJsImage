@@ -798,3 +798,22 @@ it('keeps a strip thinner than one alpha step from covering a whole row', async 
   )
   expect((await read(pdf('2 0 0 .00001 0 0 cm /X Do', img))).at(0, 0)).toBe(white)
 })
+
+it('keeps subpixel slope coverage when adjustment is on for a map', async () => {
+  const p = await read(
+    pageFile(
+      '/G gs .35 w 10 89.1 m 85 62.2 l S 10 60.2 m 80 60.2 l S',
+      '/ExtGState<</G<</SA true>>>>',
+    ),
+  )
+  let ink = 0
+  for (let y = 0; y < 39; y++) ink += 255 - (p.at(41, y) & 255)
+  // Poppler gives 119 levels in the sloping column and a full pixel on the rule.
+  expect(ink).toBeGreaterThan(70)
+  expect(ink).toBeLessThan(145)
+  expect(p.at(41, 40)).toBe(0)
+})
+it('avoids a second round of snapping on the edges of a subpixel frame', async () => {
+  const p = await read(pageFile('.5 w 10 10 50 50 re S'))
+  expect([p.at(30, 39), p.at(30, 40)]).toEqual([0x7f7f7f, 0x7f7f7f])
+})

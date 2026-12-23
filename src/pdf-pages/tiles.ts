@@ -131,14 +131,16 @@ export async function tile(
         const top = m[3] > 0 ? bounds.top : bounds.bottom
         const col = Math.floor((left * back[0] + back[4] - x) / sx)
         const row = Math.floor((top * back[3] + back[5] - y) / sy)
-        const x0 = Math.round((x + col * sx) * m[0] + m[4])
-        const y0 = Math.round((y + row * sy) * m[3] + m[5])
+        const xSign = Math.sign(m[0]),
+          ySign = Math.sign(m[3])
+        const x0 = xSign * Math.floor(xSign * ((x + col * sx) * m[0] + m[4]))
+        const y0 = ySign * Math.floor(ySign * ((y + row * sy) * m[3] + m[5]))
         painter.scanner.spend(area.width * area.height)
         for (let j = 0, p = 0; j < area.height; j++) {
-          const v = Math.floor((area.y + j + 0.5 - y0) * Math.sign(m[3]))
+          const v = Math.floor((area.y + j + 0.5 - y0) * ySign)
           const at = (v - height * Math.floor(v / height)) * width
           for (let i = 0; i < area.width; i++, p++) {
-            const u = Math.floor((area.x + i + 0.5 - x0) * Math.sign(m[0]))
+            const u = Math.floor((area.x + i + 0.5 - x0) * xSign)
             copy(src, at + u - width * Math.floor(u / width), dst, p)
           }
         }

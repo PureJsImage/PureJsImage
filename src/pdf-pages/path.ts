@@ -158,14 +158,17 @@ export class Path {
     const scale = Math.max(Math.hypot(a, b), Math.hypot(c, d))
     const back = inverse(pen.matrix)
     if (!back || !scale) return edges
-    const thin = !pen.width || (!text && pen.width * scale < 1)
+    // Stroke adjustment aligns horizontal and vertical runs. Rounding a
+    // whole sloping contour to one pixel can obscure the map below it.
+    const align = !pen.adjust || orthogonal(this.parts)
+    const thin = !pen.width || (!text && pen.width * scale < 1 && align)
     const device = thin || (a * a + b * b === c * c + d * d && a * c + b * d === 0)
     const segment = this.parts.length === 1 ? this.parts[0] : undefined
     const rule =
       !text &&
       segment?.length === 2 &&
       (segment[0]?.x === segment[1]?.x || segment[0]?.y === segment[1]?.y)
-    const adjust = thin || ((pen.adjust || rule) && device)
+    const adjust = thin || (((pen.adjust && align) || rule) && device)
     let width = thin ? 1 : device ? pen.width * scale : pen.width
     if (rule && device && !thin && !pen.adjust) {
       const [p, q] = segment
@@ -178,6 +181,7 @@ export class Path {
     if (
       !text &&
       device &&
+      (!thin || pen.adjust) &&
       width < 2 &&
       !pen.dash.length &&
       pen.join === 'miter' &&
@@ -214,7 +218,8 @@ export class Path {
       : this.parts.map((part) => part.map((p) => point(back, p.x, p.y)))
     // Snap the center of an adjusted rule so both edges land between pixels.
     if (adjust) {
-      const shift = (n: number) => Math.round(n - width / 2) + width / 2
+      const edge = thin && pen.width ? pen.width * scale : width
+      const shift = (n: number) => Math.round(n - edge / 2) + width / 2
       for (const part of paths) {
         const p = part[0],
           q = part[1]
@@ -252,6 +257,17 @@ export function rectangle(matrix: Matrix, x: number, y: number, w: number, h: nu
   return path
 }
 
+function orthogonal(parts: PathPoint[][]) {
+  for (const points of parts) {
+    let last = points[0]
+    for (let i = 1; i < points.length; i++) {
+      const p = points[i]
+      if (last && p && p.x !== last.x && p.y !== last.y) return false
+      last = p
+    }
+  }
+  return true
+}
 function isRectangle(points: PathPoint[]) {
   if (points.length < 5 || points.length > 6) return false
   const [a, b, c, d, e] = points

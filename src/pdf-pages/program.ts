@@ -811,7 +811,7 @@ export async function program(
     if (args.length || stack.length || marked.length || textClip)
       warn('Incomplete PDF content. Check the page.')
     if (contour?.simplified)
-      note('Dense paths simplified within 0.16 pixel. Check fine map details.')
+      note('Dense paths simplified within 0.125 pixel. Check fine map details.')
     text?.close()
     for (const obj of sources) active.delete(obj)
   }

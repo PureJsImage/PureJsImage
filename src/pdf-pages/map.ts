@@ -3,7 +3,7 @@ import type { Path } from './path.ts'
 
 // Long map contours can have many vertices in a single pixel. Keep the last
 // endpoint, replacing it only when every intermediate point is within a
-// sixth of a pixel of the new segment along its minor axis.
+// eighth of a pixel of the new segment along its minor axis.
 export class Contour {
   simplified = false
   private anchor: PathPoint | undefined
@@ -28,7 +28,7 @@ export class Contour {
         slope >= this.low &&
         slope <= this.high
       ) {
-        const margin = 0.16 / Math.abs(u)
+        const margin = 0.125 / Math.abs(u)
         this.low = Math.max(this.low, slope - margin)
         this.high = Math.min(this.high, slope + margin)
         this.simplified = true
@@ -41,7 +41,7 @@ export class Contour {
     this.horizontal = Math.abs(dx) >= Math.abs(dy)
     const u = this.horizontal ? dx : dy
     const slope = (this.horizontal ? dy : dx) / u
-    const margin = 0.16 / Math.abs(u)
+    const margin = 0.125 / Math.abs(u)
     this.low = slope - margin
     this.high = slope + margin
     this.anchor = last
