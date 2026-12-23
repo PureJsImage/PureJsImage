@@ -17,6 +17,7 @@ export interface Letter extends Box {
   size: number
   raised: boolean
   rowBase?: number
+  sharedBox?: boolean
   space: number
   text: string
 }
@@ -84,7 +85,7 @@ function parts(a: Letter) {
     if (!part || /^\s/u.test(part)) return undefined
     const end = a.start + offset * unit
     const b = { ...a, text: part.replace(/[\u2009\u202f]/gu, ''), start, end }
-    if (a.dx === 1) {
+    if (a.dx === 1 && !a.sharedBox) {
       b.left = Math.max(a.left, start)
       b.right = Math.min(a.right, end)
       if (b.right <= b.left) return undefined
@@ -268,6 +269,8 @@ export function lines(
   let count = 0,
     mixed = false
   for (const a of letters) {
+    if (a.sharedBox)
+      warn('ActualText spans several lines. Words share a box. Check the full drawing.')
     if (a.text.length > 1 || a.text.charCodeAt(0) >= 0xfb00)
       a.text = a.text.replace(/[ﬀ-ﬆ\ufb50-\ufdff\ufe70-\ufefc]/gu, (c) => c.normalize('NFKC'))
     count += a.text.length

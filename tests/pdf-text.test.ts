@@ -625,3 +625,22 @@ it('warns when ToUnicode changes a printed digit', async () => {
   paper.close()
   plain.close()
 })
+
+it('warns when ActualText crosses lines, even if only the second line is visible', async () => {
+  const paper = await openPdfPages(
+    pageFile(
+      'BT /F 10 Tf 10 80 Td /Span <</ActualText (12 34)>> BDC (12) Tj 0 -20 Td (34) Tj EMC ET',
+      font,
+    ),
+  )
+  try {
+    for (const options of [{}, { region: { x: 10, y: 32, width: 5, height: 10 } }]) {
+      const page = await paper.text(1, options)
+      expect(page.notes.join()).toContain('ActualText')
+      expect(strings(page)).toEqual(['12 34'])
+      expect(page.lines[0]?.[0]?.slice(1)).toEqual(page.lines[0]?.[1]?.slice(1))
+    }
+  } finally {
+    paper.close()
+  }
+})

@@ -28,7 +28,9 @@ function reader({ file, region, room }: View) {
     bound(notes.size < 1024)
     notes.set(message, (notes.get(message) ?? 0) + 1)
   }
-  let actual: { text: string; start?: number; first?: Letter } | undefined
+  let actual:
+    | { text: string; start?: number; base?: number; multiline?: boolean; first?: Letter }
+    | undefined
   function stream(resources: Dict) {
     let depth = -1
     let path = new TextClip(),
@@ -124,9 +126,16 @@ function reader({ file, region, room }: View) {
           union(textClip, { left, right, top: low, bottom })
       }
       // Divide ActualText across the full advance, even when only one word is visible.
-      const start = x * dx + y * dy
+      const start = x * dx + y * dy,
+        base = y * dx - x * dy
       if (actual) {
         actual.start ??= start
+        actual.base ??= base
+        // A span across lines gives no way to assign words to individual lines.
+        if (Math.abs(base - actual.base) > size * 0.5) {
+          actual.multiline = true
+          if (actual.first) actual.first.sharedBox = true
+        }
         if (actual.first) actual.first.end = Math.max(actual.first.end, start + width)
       }
       if (right <= left || bottom <= low) return
@@ -153,13 +162,16 @@ function reader({ file, region, room }: View) {
         dy,
         start: actual?.start ?? start,
         end: start + width,
-        base: y * dx - x * dy,
+        base,
         size,
         raised: s.rise !== 0,
         space: s.mode === 3 ? 0 : ((vertical ? -size : scale) * s.char) / s.size,
         text,
       }
-      if (actual) actual.first = letter
+      if (actual) {
+        actual.first = letter
+        if (actual.multiline) actual.first.sharedBox = true
+      }
       letters.push(letter)
     }
     return {
