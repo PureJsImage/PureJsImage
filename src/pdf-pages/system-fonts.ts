@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path'
 import { characterMap, Table } from '../text/tables.ts'
 import type { FontLookup } from './font.ts'
 import type { Program } from './fonts/program.ts'
-import { program } from './fonts/sfnt.ts'
+import { fromTables } from './fonts/sfnt.ts'
 import { Room } from './path.ts'
 
 function folders() {
@@ -144,7 +144,8 @@ function describe(fd: number, path: string, offset: number, header: Buffer): Fac
     if (tag === 'OS/2' && size >= 64 && !style) style = part(fd, at, 64)
     if (!['head', 'cmap', 'hhea', 'hmtx', 'maxp', 'glyf', 'loca', 'CFF '].includes(tag)) continue
     if (tables.some((t) => t.tag === tag)) return
-    bytes += 16 + Math.ceil(size / 4) * 4
+    if (size > 64 << 20 || at + size > 0xffffffff) return
+    bytes += paged(tag, size) ? cacheSize : size
     const table = { tag, at, size }
     if (tag === 'cmap') cmap = table
     tables.push(table)
@@ -203,28 +204,76 @@ function scan(roots: readonly string[]) {
   return faces
 }
 
-// A collection shares tables among faces. Assemble just one face and omit
-// tables the PDF outline reader never reads, such as layout and hinting data.
+const cacheSize = 1 << 20
+function paged(tag: string, size: number) {
+  return (tag === 'CFF ' || tag === 'glyf') && size > cacheSize
+}
+
+// CFF reads INDEX offsets one byte at a time, then asks for individual
+// charstrings and subroutines. Keep 64 blocks, closing the file after each read.
+function outlines(path: string, t: Extent, room: Room) {
+  const blocks = new Map<number, Table>()
+  const empty = new Table(new DataView(new ArrayBuffer(0)))
+  const size = 16384
+  function read(at: number, n: number) {
+    if (n > 65536) throw Error('Large font record.')
+    room.spend(128 + n / 16)
+    return open(path, (fd) => table(part(fd, t.at + at, n)))
+  }
+  class Pages extends Table {
+    start: number
+    constructor(start: number) {
+      super(empty.view)
+      this.start = start
+    }
+    get length() {
+      return t.size - this.start
+    }
+    u8(at: number) {
+      this.check(at, 1)
+      const p = this.start + at
+      return block(p).u8(p % size)
+    }
+    u16(at: number) {
+      return this.u8(at) * 256 + this.u8(at + 1)
+    }
+    slice(at: number, n?: number): Table {
+      this.check(at, n ?? 0)
+      const p = this.start + at
+      // FDSelect is addressed by offset only.
+      if (n === undefined) return new Pages(p)
+      if (!n) return empty
+      if ((p % size) + n > size) return read(p, n)
+      return block(p).slice(p % size, n)
+    }
+  }
+  function block(at: number) {
+    const key = at - (at % size)
+    let page = blocks.get(key)
+    if (!page) {
+      page = read(key, Math.min(size, t.size - key))
+      if (blocks.size === 64) blocks.delete(blocks.keys().next().value ?? 0)
+      blocks.set(key, page)
+    }
+    return page
+  }
+  return new Pages(0)
+}
+function table(b: Buffer<ArrayBuffer>) {
+  return new Table(new DataView(b.buffer, b.byteOffset, b.length))
+}
 function load(face: Face, room: Room) {
-  const { tables } = face
-  const size = tables.reduce((n, t) => n + 16 + Math.ceil(t.size / 4) * 4, 12)
-  room.take(size)
+  for (const t of face.tables) room.take(paged(t.tag, t.size) ? cacheSize : t.size)
   try {
     return open(face.path, (fd) => {
-      const data = Buffer.alloc(size)
-      data.writeUInt32BE(tables.some((t) => t.tag === 'CFF ') ? 0x4f54544f : 65536)
-      data.writeUInt16BE(tables.length, 4)
-      let p = 12,
-        at = 12 + 16 * tables.length
-      for (const t of tables) {
-        data.write(t.tag, p, 4, 'latin1')
-        data.writeUInt32BE(at, p + 8)
-        data.writeUInt32BE(t.size, p + 12)
-        if (readSync(fd, data, at, t.size, t.at) !== t.size) return
-        at += Math.ceil(t.size / 4) * 4
-        p += 16
+      const tables = new Map<string, Table>()
+      for (const t of face.tables) {
+        tables.set(
+          t.tag,
+          paged(t.tag, t.size) ? outlines(face.path, t, room) : table(part(fd, t.at, t.size)),
+        )
       }
-      return program(data)
+      return fromTables(tables)
     })
   } catch {
     return
@@ -271,8 +320,24 @@ function rank(request: Parameters<FontLookup>[0], faces: Face[]) {
     ? base === 'courier'
     : !!(request.flags & 1) || /courier|mono|consolas/u.test(base)
   const roman = standard ? base === 'times' : request.serif
+  const language = request.language
+  const asian = language
+    ? [
+        `noto${roman ? 'serif' : 'sans'}cjk${language}`,
+        ...(language === 'jp'
+          ? ['hiragino', 'msgothic', 'yugothic', 'msmincho', 'yumincho']
+          : language === 'kr'
+            ? ['applesdgothicneo', 'malgungothic', 'batang']
+            : language === 'tc'
+              ? ['pingfangtc', 'microsoftjhenghei', 'mingliu']
+              : ['pingfangsc', 'microsoftyahei', 'simsun']),
+        `noto${roman ? 'sans' : 'serif'}cjk${language}`,
+        'droidsansfallback',
+      ]
+    : undefined
   const preferred =
-    base === 'symbol'
+    asian ??
+    (base === 'symbol'
       ? symbol
       : base === 'zapfdingbats'
         ? dingbats
@@ -280,13 +345,15 @@ function rank(request: Parameters<FontLookup>[0], faces: Face[]) {
           ? mono
           : roman
             ? serif
-            : sans
+            : sans)
   const italic = request.italic || label.includes('italic')
   const weight = label.includes('bold') || request.flags & 262144 ? 700 : request.weight
   const stretch = widths.indexOf(request.stretch.toLowerCase())
   const width = stretch > 0 ? stretch : /narrow|condensed/u.test(base) ? 3 : 5
   const scored = faces.map((face) => {
-    const index = preferred.findIndex((n) => face.keys.includes(n))
+    const index = preferred.findIndex((n) =>
+      asian ? face.keys.some((k) => k.startsWith(n)) : face.keys.includes(n),
+    )
     const same = face.keys.includes(label) || face.keys.includes(base)
     const style =
       Number(italic !== face.italic) * 1200 +
@@ -296,7 +363,11 @@ function rank(request: Parameters<FontLookup>[0], faces: Face[]) {
     // In the open sample Nimbus fits Helvetica, Times and Courier best.
     // Keep Liberation first for their Microsoft aliases.
     const order = standard && (index === 1 || index === 2) ? 3 - index : index
-    const score = same ? style : order >= 0 ? style + 1 + order : 100 + type + style
+    const score = same
+      ? style
+      : order >= 0
+        ? style + 1 + order
+        : (asian ? 5000 : 100) + type + style
     return { face, score }
   })
   return scored.sort((a, b) => a.score - b.score).map((s) => s.face)

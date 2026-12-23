@@ -48,6 +48,7 @@ export interface PageFont {
 export type FontLookup = (
   request: {
     label: string
+    language?: string
     flags: number
     serif: boolean
     weight: number

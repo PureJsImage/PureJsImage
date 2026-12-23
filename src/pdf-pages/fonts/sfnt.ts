@@ -70,6 +70,7 @@ function lookup(cmap: Table | undefined, count: number, post?: Table) {
   const unicode = maps.get(0x3000a) ?? maps.get(0x30001) ?? maps.get(0)
   return {
     ...(unicode && { unicodeId: unicode }),
+    ...(names.size && { post: names }),
     lookup(code: number, name: string, character: string, symbolic: boolean) {
       const explicit = gid(name)
       if (explicit !== undefined) return explicit
@@ -110,8 +111,8 @@ function tables(t: Table) {
   return result
 }
 
-export function program(bytes: Uint8Array): Program {
-  bound(bytes.length <= 8 << 20)
+export function program(bytes: Uint8Array, suppliedCjk = false): Program {
+  bound(bytes.length <= (suppliedCjk && bytes.buffer instanceof ArrayBuffer ? 32 : 8) << 20)
   if (bytes[0] === 37 || bytes[0] === 128) return type1(bytes)
   const b =
     bytes.buffer instanceof ArrayBuffer
@@ -120,7 +121,10 @@ export function program(bytes: Uint8Array): Program {
   const t = new Table(b)
   if (t.u8(0) === 1) return compact(t)
   if (t.u32(0) !== 65536 && t.tag(0) !== 'true' && t.tag(0) !== 'OTTO') bad()
-  const all = tables(t)
+  return fromTables(tables(t))
+}
+
+export function fromTables(all: Map<string, Table>): Program {
   const head = all.get('head')
   const units = head?.u16(18) ?? 1000
   const height = head && head.length >= 44 ? (head.i16(42) - head.i16(38)) / units : 0

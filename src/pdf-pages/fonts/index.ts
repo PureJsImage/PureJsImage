@@ -91,6 +91,32 @@ export async function openPageFont(
   }
   const cmap = composite ? await map(enc) : undefined
   const unknownMap = damaged
+  const info = composite && get('CIDSystemInfo', font)
+  async function field(key: string) {
+    const v = info instanceof Map && get(key, info)
+    if (v instanceof Uint8Array && v.length <= 64)
+      return String.fromCharCode(...(await file.string(v)))
+    return name(v || null)
+  }
+  const ordering =
+    info instanceof Map && (await field('Registry')) === 'Adobe'
+      ? await field('Ordering')
+      : undefined
+  const collection =
+    ordering && /^(Japan1|Korea1|GB1|CNS1|KR)$/u.test(ordering) ? ordering : cmap?.collection
+  const conflict = cmap?.collection && cmap.collection !== collection
+  const cjk =
+    collection && !unknownMap ? (await import('./cid.ts')).collection(collection) : undefined
+  const language =
+    collection === 'Japan1'
+      ? 'jp'
+      : collection === 'GB1'
+        ? 'sc'
+        : collection === 'CNS1'
+          ? 'tc'
+          : collection
+            ? 'kr'
+            : undefined
   const toUnicode = get('ToUnicode') ? await map(get('ToUnicode')) : undefined
   const vertical = !!cmap?.vertical
   const charProcs = get('CharProcs')
@@ -100,7 +126,9 @@ export async function openPageFont(
   const base = name(enc) ?? (enc instanceof Map ? name(get('BaseEncoding', enc)) : undefined)
   const flags = number(get('Flags', desc), 0)
   const serif =
-    !!(flags & 2) ||
+    (!!(flags & 2) &&
+      !(language && /gothic|sans|kakugo|shingo|yahei|pingfang|jhenghei/u.test(style))) ||
+    (!!language && /mincho|heiseimin|ryumin|song|sung|ming|myeong|batang/u.test(style)) ||
     (!style.includes('sans') &&
       /times|serif|georgia|garamond|baskerville|cambria|palatino|bookman|nimbusroman/u.test(style))
   const symbolic = !!(flags & 4) || (!base && !(flags & 32))
@@ -128,7 +156,7 @@ export async function openPageFont(
       const bytes = embedded ? await file.data(embedded) : supplied(options, label)
       if (bytes) {
         length = bytes.length
-        face = program(bytes)
+        face = program(bytes, !!language && !embedded)
       }
       const ids = stream(get('CIDToGIDMap', font))
       if (ids) mapping = await file.data(ids, false, undefined, 131072)
@@ -148,6 +176,7 @@ export async function openPageFont(
     local = options.fonts(
       {
         label,
+        ...(language && { language }),
         flags,
         serif,
         weight: typeof weight === 'number' && weight >= 1 && weight <= 1000 ? weight : 400,
@@ -187,6 +216,8 @@ export async function openPageFont(
     }
     throwIfAborted(options.signal)
   }
+  // Older DynaFont faces use TrueType programs to position parts of a character.
+  const hintWarning = !textOnly && embedded && /dfkai|mingliu/u.test(style)
   const glyphs = new Map<number, PageGlyph>(),
     shapes = new Map<number, Shape>()
   let reverse: Map<number, string> | undefined
@@ -195,7 +226,7 @@ export async function openPageFont(
     if (!reverse) {
       // A subset can omit ToUnicode while keeping its glyph names or Unicode cmap.
       reverse = new Map()
-      for (const [key, index] of face.names ?? []) {
+      for (const [key, index] of face.names ?? face.post ?? []) {
         const value = unicode(key)
         if (value) reverse.set(index, value)
       }
@@ -212,7 +243,7 @@ export async function openPageFont(
   }
   let points = 0
   function resolve(code: number, bytes: number): PageGlyph {
-    const mapped = cmap?.get(code, bytes) ?? (composite ? undefined : code)
+    const mapped = conflict ? undefined : (cmap?.get(code, bytes) ?? (composite ? undefined : code))
     let unreliable =
       uncertain ||
       typeof mapped !== 'number' ||
@@ -221,7 +252,7 @@ export async function openPageFont(
     if (unreliable) damaged = true
     const before = points
     const cid = typeof mapped === 'number' && mapped <= 65535 ? mapped : 0
-    const decoded = toUnicode?.get(code, bytes)
+    const decoded = toUnicode?.decode?.(code, bytes) ?? toUnicode?.get(code, bytes)
     const n = composite ? '' : (changes[code] ?? vector[code] ?? '')
     // Forms often name a Latin encoding for these two fonts. They have no Latin letters:
     // code 51 is a check mark in ZapfDingbats, not the digit 3.
@@ -232,7 +263,14 @@ export async function openPageFont(
       (style === 'symbol' || style === 'zapfdingbats')
     const latin = symbols && !base ? undefined : unicode(n)
     const character = (symbols ? symbolText(style, code) : undefined) ?? latin
-    let text = typeof decoded === 'string' ? decoded : character
+    const cp = cjk?.chars[cid]
+    const direct = cmap?.decode?.(code, bytes)
+    if (cjk && !cid) unreliable = true
+    let text =
+      typeof decoded === 'string'
+        ? decoded
+        : (character ?? direct ?? (cp ? String.fromCharCode(cp) : undefined))
+    if (direct && typeof decoded === 'string' && decoded !== direct) unreliable = true
     if (textOnly && typeof decoded !== 'string') {
       if (toUnicode && !toUnicode.missing && !changes[code]) unreliable = true
       if (math && !changes[code]) {
@@ -267,7 +305,10 @@ export async function openPageFont(
     } else if (face) {
       let id: number | undefined
       if (composite) {
-        if (!embedded && face.lookup && text) id = face.lookup(code, '', text, false)
+        if (!embedded && face.lookup && text)
+          id = face.unicodeId?.(text.codePointAt(0) ?? 0) ?? face.lookup(code, '', text, false)
+        else if (cmap?.collection && !cid)
+          id = text ? face.unicodeId?.(text.codePointAt(0) ?? 0) : undefined
         else if (mapping) id = (mapping[cid * 2] ?? 0) * 256 + (mapping[cid * 2 + 1] ?? 0)
         else id = face.cids ? face.cids[cid] : cid
       } else {
@@ -284,7 +325,7 @@ export async function openPageFont(
         id < face.count &&
         (id !== 0 || face.names?.get(n) === 0 || cid === 0)
       ) {
-        if (textOnly && text === undefined) text = fromFont(id)
+        if (textOnly && text === undefined && !cjk) text = fromFont(id)
         const needWidth = !composite && !Array.isArray(pdfWidths)
         if (!textOnly || needWidth) {
           shape = shapes.get(id)
@@ -322,7 +363,7 @@ export async function openPageFont(
     // Raw character codes and glyph numbers are private to the original font.
     // Only a Unicode character can select a glyph in a different font.
     const chosen =
-      substitute && local && !unreliable
+      substitute && local && (!unreliable || direct)
         ? local(character ?? text ?? '', symbols ? code : undefined)
         : undefined
     if (chosen) {
@@ -352,13 +393,21 @@ export async function openPageFont(
       ...(vertical ? { origin } : {}),
       ...(substitute
         ? {
-            issue: `Font ${label} replaced`,
+            issue:
+              embedded && unreliable && language
+                ? `Check the character mapping of font ${label}. Export with ToUnicode.`
+                : unknown && language && text
+                  ? `Supply Noto ${serif ? 'Serif' : 'Sans'} CJK ${language.toUpperCase()} for ${label} through fonts.`
+                  : `Font ${label} replaced`,
             ...(chosen && { drawnWith: chosen.name, fontHeight: chosen.height }),
           }
-        : unreliable
-          ? { issue: `Check the character mapping of font ${label}` }
-          : {}),
-      ...(unknown && { unknown }),
+        : hintWarning
+          ? { issue: `Check the strokes in ${label}. TrueType instructions are not applied.` }
+          : unreliable
+            ? { issue: `Check the character mapping of font ${label}` }
+            : {}),
+      // A known letter still has a searchable word box without a local font.
+      ...(unknown && !(language && text) && { unknown }),
       ...(text ? { text } : {}),
       ...(shape ? { outline: shape.outline } : {}),
       ...(procedure ? { procedure } : {}),
