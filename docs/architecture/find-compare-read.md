@@ -843,7 +843,7 @@ merged. They fixed what they could prove with a failing test. What they left ope
 
 | Format | Checked | Found and fixed | Left open, and the decision |
 | --- | --- | --- | --- |
-| HTJ2K | 95 streams from OpenJPEG, OpenJPH and FFmpeg, 6.2 million samples equal | Empty packets with an end marker, later layers without new bytes, a source that uses its buffer again | A region of interest in HT files. No other program reads one, so the reader now refuses it with a message |
+| HTJ2K | 95 streams from OpenJPEG, OpenJPH and FFmpeg, 6.2 million samples equal | Empty packets with an end marker, later layers without new bytes, a source that uses its buffer again | A region of interest in HT files. None of the three programs could verify the pixels, so the reader now refuses it with a message |
 | OpenEXR | 2.0 million samples in 256 reads equal to OpenEXR 3.5.4 | Output after a cancelled read | Nothing |
 | PSD | 144 masks, 6 modes and depths, GIMP and indexed files | Wrong colors from a source that uses its buffer again, readers left open after a cancel | The run with extreme values in every field had stopped early. It is complete now, see below |
 | DNG | 28 camera files against tifffile | Output after a cancelled read | The brightness of a developed raw photo, see below |
@@ -854,10 +854,14 @@ merged. They fixed what they could prove with a failing test. What they left ope
   without a guide many phone photos come out much darker than the camera shows them. So the default stays. The report says that
   another picture can pass, and `dng-raw` gives the recorded exposure alone. The gain is not reported. It is known only after
   the pixels were read.
-- **Smaller PDF pages.** Reading all ink at full size made them right, and 3 to 8 times slower. In 12 pages of three scans the hidden colors
-  differ from the ink by 7 to 42 of 255, and by 140 when the ink holds the whole page. Below 64 the ink is read smaller, and
-  a page at an eighth of the size is off by 0.2 to 1.1 of 255 on average. Above it the ink is read at full size.
-- **Extreme values in every field.** Ten small PSD and DNG files got extreme values at each of their first 6,000 bytes. RUNRESULT
+- **Smaller PDF pages.** A check across the page missed one word. At half size the largest error on the word
+  was 67 of 255, even though the page average was below 0.1. The reader now applies the JBIG2 mask to the ink
+  and paper at full size before averaging. On NIST FIPS 81 page 4, Papuan I page 45 and Papuan II page 36,
+  all 17,338,110 color values at half, quarter and eighth size matched the rounded averages of the full pages.
+  In separate Node.js 26 processes, NIST at eighth size took 2.54 seconds and 262 MiB peak RSS.
+  With the earlier check it took 0.78 seconds and 136 MiB.
+- **Extreme values in every field.** The run tried extreme values in the first 6,000 bytes of each file.
+  It finished 229,038 changes to eight PSD files and 184,621 to two DNG files with no findings.
 
 ### 12. Checks that follow the change
 
