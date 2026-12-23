@@ -6,6 +6,8 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Added
 
+- Read [Flate and uncompressed PDF pictures](docs/pdf.md#read-a-region) in bands. A small crop no longer needs a full RGB copy.
+
 - Read [PSD and PSB](docs/psd.md) pictures with a separate ZIP stream for each channel. For OpenEXR with UINT or subsampled color, `inspect` now suggests a channel.
 
 - Programs saved by 0.29.0 or later keep working in later versions, with the same steps, values and defaults. A test runs 114 of them. See [saved chains](docs/blocks.md#save-a-chain-and-run-it-again).

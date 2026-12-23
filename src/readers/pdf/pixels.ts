@@ -287,16 +287,14 @@ export async function withOpacity(file: File, fig: Figure, scale: Scale) {
   }
   return { pixels, alpha }
 }
-export function plain(page: Page, fig: Figure) {
+export function plain(page: Page, fig: Figure, allowMask = false) {
   const { width, height } = pageSize(page)
   const { dict: d } = fig.source
   const [a, b, c, e, x, y] = fig.matrix
   const box = bounds(fig)
   const close = (a: number, b: number) => Math.abs(a - b) * page.scale < 1e-8
   return (
-    !fig.stencil &&
-    !d.has('SMask') &&
-    !d.has('Mask') &&
+    (allowMask || (!fig.stencil && !d.has('SMask') && !d.has('Mask'))) &&
     fig.width === width &&
     fig.height === height &&
     !b &&
