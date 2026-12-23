@@ -305,3 +305,13 @@ test('keep the chosen file when a slower sample arrives', async ({ page }) => {
   await ready(page, 'Page 2 of 2 in paper.pdf.')
 })
 
+test('keep navigation working after a fractional page number', async ({ page }) => {
+  await page.goto('/pdf/')
+  await choose(page, twoPages())
+  await ready(page, 'Page 1 of 2 in paper.pdf.')
+  await page.locator('#number').fill('1.5')
+  await page.locator('#number').press('Enter')
+  await expect(page.locator('#number')).toHaveValue('1')
+  await page.locator('#next').click()
+  await ready(page, 'Page 2 of 2 in paper.pdf.')
+})

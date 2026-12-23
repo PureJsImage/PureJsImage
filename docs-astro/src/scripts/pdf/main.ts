@@ -462,7 +462,10 @@ export function start() {
   }
   previous.onclick = () => show(page - 1)
   next.onclick = () => show(page + 1)
-  number.onchange = () => show(number.valueAsNumber || page)
+  number.onchange = () => {
+    if (Number.isInteger(number.valueAsNumber)) show(number.valueAsNumber)
+    else number.value = String(page)
+  }
   smaller.onclick = () => {
     zoom--
     show(page)
