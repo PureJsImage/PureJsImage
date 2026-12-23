@@ -52,6 +52,16 @@ it('keeps black until the PDF applies Decode, the profile or the tint function',
   })
 })
 
+it('keeps just the DC coefficient of each separate ink scan at eighth size', async () => {
+  const file = await openPdf(jpegPdf(solidJpeg([23, 94, 24, 179])), { maxWorkingBytes: 400 })
+  const d = await file.select({ dataset: 0 })
+  expect([...(await read(d, 3))]).toEqual([90, 60, 71])
+  await expect(read(d)).rejects.toMatchObject({ code: 'LIMIT_EXCEEDED' })
+  const inks = await figure(deviceN(32))
+  for (const level of [1, 2, 3])
+    expect([...(await read(inks, level)).subarray(0, 3)]).toEqual([32, 64, 192])
+})
+
 const photo = (mode: string) =>
   readFileSync(new URL(`./fixtures/pdf/ycck-${mode}.jpg`, import.meta.url))
 const picture = (jpeg: Buffer, extra = '', more: string[] = []) =>

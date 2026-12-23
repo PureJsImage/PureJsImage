@@ -401,6 +401,10 @@ const parseHuffmanTables = (
   }
 }
 
+const tooManyBlocks = () => invalidInput('JPEG sampling factors exceed ten blocks per MCU')
+const missingStart = () => invalidInput('JPEG start marker is missing')
+const missingFrame = () => invalidInput('JPEG scan appears before its frame')
+const invalidInterval = () => invalidInput('JPEG restart interval is invalid')
 const invalidPdfComponents = () =>
   invalidInput('Invalid JPEG components. Export the PDF picture again.')
 
@@ -441,8 +445,7 @@ const parseFrame = (data: Uint8Array, start: number, end: number, pdf = false): 
       quantizationId: byte(data, offset + 2),
     })
   }
-  if (blocksPerMcu > 10 && (!pdf || componentCount <= 4))
-    throw invalidInput('JPEG sampling factors exceed ten blocks per MCU')
+  if (blocksPerMcu > 10 && (!pdf || componentCount <= 4)) throw tooManyBlocks()
   return { width, height, components }
 }
 
@@ -584,8 +587,7 @@ export const parseBaselineJpeg = (
   applyIcc = true,
   nativeComponents = false,
 ): BaselineJpeg | undefined => {
-  if (data.byteLength < 4 || readUint16(data, 0) !== 0xffd8)
-    throw invalidInput('JPEG start marker is missing')
+  if (data.byteLength < 4 || readUint16(data, 0) !== 0xffd8) throw missingStart()
   const quantizationTables = new Map<number, Int32Array>()
   const dcTables = new Map<number, HuffmanTable>()
   const acTables = new Map<number, HuffmanTable>()
@@ -620,10 +622,10 @@ export const parseBaselineJpeg = (
     } else if (marker === 0xc0) frame = parseFrame(data, start, end)
     else if (marker === 0xc1 || marker === 0xc2) return undefined
     else if (marker === 0xdd) {
-      if (end - start !== 2) throw invalidInput('JPEG restart interval is invalid')
+      if (end - start !== 2) throw invalidInterval()
       restartInterval = readUint16(data, start)
     } else if (marker === 0xda) {
-      if (!frame) throw invalidInput('JPEG scan appears before its frame')
+      if (!frame) throw missingFrame()
       const selectors = byte(data, start)
       if (selectors !== frame.components.length || start + 1 + selectors * 2 + 3 !== end) {
         return undefined
@@ -740,7 +742,7 @@ export const parseBaselineJpegSource = async (
 ): Promise<BaselineJpeg | undefined> => {
   const reader = new SourceReader(source)
   const signature = await reader.read(2)
-  if (readUint16(signature, 0) !== 0xffd8) throw invalidInput('JPEG start marker is missing')
+  if (readUint16(signature, 0) !== 0xffd8) throw missingStart()
   const quantizationTables = new Map<number, Int32Array>()
   const dcTables = new Map<number, HuffmanTable>()
   const acTables = new Map<number, HuffmanTable>()
@@ -772,10 +774,10 @@ export const parseBaselineJpegSource = async (
     } else if (marker === 0xc2) {
       return undefined
     } else if (marker === 0xdd) {
-      if (end !== 2) throw invalidInput('JPEG restart interval is invalid')
+      if (end !== 2) throw invalidInterval()
       restartInterval = readUint16(payload, 0)
     } else if (marker === 0xda) {
-      if (!frame) throw invalidInput('JPEG scan appears before its frame')
+      if (!frame) throw missingFrame()
       const selectors = byte(payload, 0)
       if (selectors > 4 || selectors !== frame.components.length || 1 + selectors * 2 + 3 !== end) {
         return undefined
@@ -3285,11 +3287,14 @@ const progressiveFrameComponents = (
   mcusPerColumn: number,
   maximumCoefficientBytes = Number.MAX_SAFE_INTEGER,
   scale: JpegScaleDenominator = 1,
-  compactBudget = false,
+  refinementBytes?: 0 | 16,
 ): ProgressiveFrameComponent[] => {
-  // PDF knows its output scale. Include both possible refinement masks.
+  // A sequential scan needs no refinement masks. Progressive scans can use two.
   const stride = outputSizeForScale(scale)
-  const bytes = compactBudget && scale !== 1 ? BigInt(stride * stride * 2 + 16) : 128n
+  const bytes =
+    refinementBytes !== undefined && scale !== 1
+      ? BigInt(stride * stride * 2 + refinementBytes)
+      : 128n
   let coefficientBytes = 0n
   for (const component of frame.components) {
     coefficientBytes +=
@@ -3333,7 +3338,12 @@ const progressiveFrameComponents = (
       blocksPerColumnForMcu,
       coefficients: new Int16Array(blocks * blockLength),
       ...(positions && {
-        compact: { stride, blockLength, positions, nonzero: new Uint32Array(blocks * 2) },
+        compact: {
+          stride,
+          blockLength,
+          positions,
+          nonzero: new Uint32Array(refinementBytes === 0 ? 0 : blocks * 2),
+        },
       }),
       successiveBits,
     }
@@ -3345,8 +3355,7 @@ export const parseProgressiveJpeg = (
   validateDimensions: (width: number, height: number) => void,
   applyIcc = true,
 ): ProgressiveJpeg | undefined => {
-  if (data.byteLength < 4 || readUint16(data, 0) !== 0xffd8)
-    throw invalidInput('JPEG start marker is missing')
+  if (data.byteLength < 4 || readUint16(data, 0) !== 0xffd8) throw missingStart()
   const quantizationTables = new Map<number, Int32Array>()
   const dcTables = new Map<number, HuffmanTable>()
   const acTables = new Map<number, HuffmanTable>()
@@ -3430,10 +3439,10 @@ export const parseProgressiveJpeg = (
         mcusPerColumn,
       )
     } else if (marker === 0xdd) {
-      if (end - start !== 2) throw invalidInput('JPEG restart interval is invalid')
+      if (end - start !== 2) throw invalidInterval()
       restartInterval = readUint16(data, start)
     } else if (marker === 0xda) {
-      if (!frame || !components) throw invalidInput('JPEG scan appears before its frame')
+      if (!frame || !components) throw missingFrame()
       const selectorCount = byte(data, start)
       if (
         selectorCount < 1 ||
@@ -3674,14 +3683,12 @@ const decodeSequentialSourceScan = async (
               coefficients,
             )
             predictors[entry.selected.componentIndex] = coefficients[0] ?? 0
-            const target = coefficientOffset(entry.selected.component, x, y)
-            for (let coefficient = 0; coefficient < 64; coefficient += 1) {
-              setCoefficient(
-                entry.selected.component.coefficients,
-                target + coefficient,
-                coefficients[coefficient] ?? 0,
-              )
-            }
+            const { component } = entry.selected
+            const stride = component.compact?.stride ?? 8
+            let target = (y * component.blocksPerLineForMcu + x) * stride * stride
+            for (let row = 0; row < stride; row++)
+              for (let col = 0; col < stride; col++)
+                setCoefficient(component.coefficients, target++, coefficients[row * 8 + col] ?? 0)
           }
         }
       }
@@ -3705,7 +3712,7 @@ export const parseCoefficientJpegSource = async (
 ): Promise<ProgressiveJpeg | undefined> => {
   let reader = new SourceReader(source)
   const signature = await reader.read(2)
-  if (readUint16(signature, 0) !== 0xffd8) throw invalidInput('JPEG start marker is missing')
+  if (readUint16(signature, 0) !== 0xffd8) throw missingStart()
   const quantizationTables = new Map<number, Int32Array>()
   const dcTables = new Map<number, HuffmanTable>()
   const acTables = new Map<number, HuffmanTable>()
@@ -3811,18 +3818,18 @@ export const parseCoefficientJpegSource = async (
         mcusPerLine,
         mcusPerColumn,
         maximumCoefficientBytes,
-        progressive && plannedScale
-          ? plannedScale(frame.width, frame.height, true, subsampling(frame.components))
+        (progressive || pdf) && plannedScale
+          ? plannedScale(frame.width, frame.height, progressive, subsampling(frame.components))
           : 1,
-        pdf,
+        pdf ? (progressive ? 16 : 0) : undefined,
       )
     } else if (marker >= 0xc3 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8) {
       return undefined
     } else if (marker === 0xdd) {
-      if (end !== 2) throw invalidInput('JPEG restart interval is invalid')
+      if (end !== 2) throw invalidInterval()
       restartInterval = readUint16(payload, 0)
     } else if (marker === 0xda) {
-      if (!frame || !components) throw invalidInput('JPEG scan appears before its frame')
+      if (!frame || !components) throw missingFrame()
       scanCount += 1
       if (scanCount > 1_024) throw invalidInput('JPEG scan count exceeds 1024')
       const selectorCount = byte(payload, 0)
@@ -3865,7 +3872,7 @@ export const parseCoefficientJpegSource = async (
         selected.reduce((n, { component: c }) => n + c.horizontalSampling * c.verticalSampling, 0) >
           10
       )
-        throw invalidInput('JPEG sampling factors exceed ten blocks per MCU')
+        throw tooManyBlocks()
       const spectralOffset = 1 + selectorCount * 2
       const successive = byte(payload, spectralOffset + 2)
       const scan: ProgressiveScan = {
