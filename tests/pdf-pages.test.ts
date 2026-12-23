@@ -554,6 +554,12 @@ it('reports an uncertain character map even when an embedded glyph exists', asyn
   const page = await read(pageFile('BT /A 16 Tf 10 20 Td <0002> Tj ET', resource, boxes))
   expect(page.notes[0]?.kind).toMatch(/mapping.*Asia/)
 })
+it('warns about a truncated two byte code even if the shorter code has a glyph', async () => {
+  const resource = `/Font<</A<</Subtype/Type0/BaseFont/Asia/Encoding/Identity-H/DescendantFonts[<<${descriptor}>>]>>>>`
+  const page = await read(pageFile('BT /A 16 Tf 10 20 Td <000202> Tj ET', resource, boxes))
+  expect(page.notes[0]?.kind).toMatch(/mapping.*Asia/)
+  expect(page.notes[0]?.count).toBe(1)
+})
 it('refuses a page where no visible character can be identified', async () => {
   await expect(
     read(

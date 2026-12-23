@@ -165,7 +165,11 @@ export async function openPageFont(
   let points = 0
   function resolve(code: number, bytes: number): PageGlyph {
     const mapped = cmap?.get(code, bytes) ?? (composite ? undefined : code)
-    let unreliable = uncertain || typeof mapped !== 'number' || mapped > 65535
+    let unreliable =
+      uncertain ||
+      typeof mapped !== 'number' ||
+      mapped > 65535 ||
+      (cmap !== undefined && !cmap.accepts(code, bytes))
     if (unreliable) damaged = true
     const before = points
     const cid = typeof mapped === 'number' && mapped <= 65535 ? mapped : 0
