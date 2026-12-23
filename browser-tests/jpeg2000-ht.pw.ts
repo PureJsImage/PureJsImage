@@ -96,3 +96,25 @@ test('reads empty packets and later MQ passes without extra bytes', async ({ pag
     expect(result).toEqual([...expected])
   }
 })
+
+test('opens an HTJ2K view without reading the stream for each level', async ({ page }) => {
+  await loadBundles(page, { browserImages: 'src/browser.ts' })
+  const reads = await page.evaluate(
+    async (input) => {
+      const bytes = Uint8Array.from(input)
+      let count = 0
+      const source = {
+        size: bytes.length,
+        async read(offset: number, length: number) {
+          if (length === bytes.length) count++
+          return bytes.subarray(offset, offset + length)
+        },
+      }
+      const view = await browserImages.openView(source, { maxEdge: 64 })
+      await view.close()
+      return count
+    },
+    [...(await readFile('tests/fixtures/htj2k/tiles.jhc'))],
+  )
+  expect(reads).toBeLessThanOrEqual(2)
+})
