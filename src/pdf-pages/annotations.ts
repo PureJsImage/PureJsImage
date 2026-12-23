@@ -18,7 +18,7 @@ import type { PageFont } from './font.ts'
 import { markup } from './markup.ts'
 import { type Edges, identity, point, type Room, rectangle } from './path.ts'
 import { stringValue } from './pdf-string.ts'
-import { graphics, initial, list, numeric, type State } from './state.ts'
+import { graphics, initial, list, type State } from './state.ts'
 import type { TextReader } from './text.ts'
 
 interface Page {
@@ -81,22 +81,11 @@ export async function annotations(page: Page) {
           h = rect.bottom - y
         if (!(w > 0 && h > 0)) return
         let view = matrix
-        if (flags & 24) {
-          const zoom = Math.hypot(matrix[0], matrix[1])
-          const scale = flags & 8 ? numeric(file.get(node.get('UserUnit')) ?? 1) : zoom
+        // A note can ask to stay upright. In a picture of a page it keeps the scale of the page.
+        if (flags & 16) {
+          const scale = Math.hypot(matrix[0], matrix[1])
           const anchor = point(matrix, x, y + h)
-          const linear: Matrix =
-            flags & 16
-              ? [scale, 0, 0, -scale, anchor.x, anchor.y]
-              : [
-                  (matrix[0] * scale) / zoom,
-                  (matrix[1] * scale) / zoom,
-                  (matrix[2] * scale) / zoom,
-                  (matrix[3] * scale) / zoom,
-                  anchor.x,
-                  anchor.y,
-                ]
-          view = multiply(linear, [1, 0, 0, 1, -x, -y - h])
+          view = multiply([scale, 0, 0, -scale, anchor.x, anchor.y], [1, 0, 0, 1, -x, -y - h])
         }
         const box = bounds(page, view, d.get('Rect'))
         if (

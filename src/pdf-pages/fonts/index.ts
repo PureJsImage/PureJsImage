@@ -221,9 +221,15 @@ export async function openPageFont(
     const cid = typeof mapped === 'number' && mapped <= 65535 ? mapped : 0
     const decoded = toUnicode?.get(code, bytes)
     const n = composite ? '' : (changes[code] ?? vector[code] ?? '')
+    // Forms often name a Latin encoding for these two fonts. They have no Latin letters:
+    // code 51 is a check mark in ZapfDingbats, not the digit 3.
     const symbols =
-      !composite && !base && !changes[code] && (style === 'symbol' || style === 'zapfdingbats')
-    const character = symbols ? symbolText(style, code) : unicode(n)
+      !composite &&
+      !(base && face) &&
+      !changes[code] &&
+      (style === 'symbol' || style === 'zapfdingbats')
+    const latin = symbols && !base ? undefined : unicode(n)
+    const character = (symbols ? symbolText(style, code) : undefined) ?? latin
     let text = typeof decoded === 'string' ? decoded : character
     if (
       !text?.length &&

@@ -346,7 +346,7 @@ it('reads the font from gs and uses a vertical origin and rotated text matrix', 
   expect([p.at(25, 80), p.at(36, 80), p.at(30, 80)]).toEqual([0, 0, white])
   expect(p.notes).toEqual([])
 })
-it('keeps screen annotations upright at the original size and skips NoView', async () => {
+it('keeps screen annotations upright at the scale of the page and skips NoView', async () => {
   const appearance = streamObject('/Subtype/Form/BBox[0 0 1 1]', '0 0 1 1 re f')
   const page = await read(
     pageFile(
@@ -361,7 +361,7 @@ it('keeps screen annotations upright at the original size and skips NoView', asy
     ),
     { scale: 2 },
   )
-  expect([page.at(60, 20), page.at(79, 29), page.at(60, 30), page.at(59, 29)]).toEqual([
+  expect([page.at(60, 20), page.at(99, 39), page.at(60, 40), page.at(59, 29)]).toEqual([
     0,
     0,
     white,

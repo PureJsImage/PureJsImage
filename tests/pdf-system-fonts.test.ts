@@ -136,6 +136,12 @@ it('uses the standard Symbol and ZapfDingbats encodings without borrowing Latin 
     'ZapfDingbats drawn with D050000L',
   )
   expect((await draw(page('Helvetica'), fonts))[0]?.kind).toBe('Helvetica drawn with Helvetica')
+  // Check boxes of many forms name a Latin encoding for ZapfDingbats.
+  const latin = '/Encoding/WinAnsiEncoding'
+  const notes = await draw(page('ZapfDingbats', 'A', latin), fonts)
+  expect(notes[0]?.kind).toBe('ZapfDingbats drawn with D050000L')
+  const paper = await openPdfPages(page('ZapfDingbats', '3', latin))
+  expect((await paper.text(1)).lines.flat().map((word) => word[0])).toEqual(['✓'])
 })
 
 it('skips a damaged face, reads a collection and leaves embedded fonts alone', async () => {
