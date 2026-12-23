@@ -88,3 +88,20 @@ it('distinguishes a repeated pattern from a grid with distinct cells', async () 
   const jpg = await sharp(grid).resize(160).jpeg().toBuffer()
   expect(await locate(grid, { in: jpg })).toMatchObject({ answer: 'yes', kind: 'copy' })
 })
+
+it('keeps each sample when a crop already fits the preview bounds', async () => {
+  const width = 45,
+    height = 30
+  const data = Uint8Array.from({ length: width * height * 3 }, (_, i) => i * 57)
+  const png = await sharp(data, { raw: { width, height, channels: 3 } })
+    .png()
+    .toBuffer()
+  const region = { x: 2, y: 1, width: 40, height: 26 }
+  const expected = await sharp(png)
+    .extract({ left: 2, top: 1, width: 40, height: 26 })
+    .raw()
+    .toBuffer()
+  const { preview } = await import('../src/inspect/node.ts')
+  const image = await preview(png, { width: 40, height: 26, region })
+  expect(await sharp(image.bytes).removeAlpha().raw().toBuffer()).toEqual(expected)
+})

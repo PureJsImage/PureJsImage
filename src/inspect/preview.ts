@@ -256,7 +256,11 @@ async function ordinary(
     ],
   }
   const display: DisplayPolicy = { method: 'image', orientation, alpha: alpha(options) }
-  let fitted = fitPreview(image.autoOrient(), bounds)
+  const oriented = image.autoOrient()
+  let fitted =
+    region.width <= bounds.width && region.height <= bounds.height
+      ? oriented
+      : fitPreview(oriented, bounds)
   // Preview pixels are display values. JPEG XL can carry non-byte-aligned color and alpha ranges.
   if (opened.codec[sourceFacts]?.normalizeDepth)
     fitted = fitted.convertPixelFormat({ format: opened.metadata.hasAlpha ? 'rgba8' : 'rgb8' })
