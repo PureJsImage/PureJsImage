@@ -171,30 +171,7 @@ async function decodedScale(file: File, fig: Figure, across: number, down: numbe
   return fits(8) ? 8 : fits(4) ? 4 : fits(2) ? 2 : 1
 }
 
-/**
- * Whether a smaller ink still has its own colors. Scanners fill the hidden part of the ink with
- * similar colors. When they differ, they mix, and the smaller ink changes together with the mask.
- */
-function plainInk(ink: Row, cover: Row, n: number, m: number) {
-  const colors = new Float64Array(3 * n),
-    shares = new Float64Array(3 * n)
-  let changes = 0,
-    steps = 0
-  for (let j = 0; j < m; j++) {
-    ink(j, colors)
-    cover(j, shares)
-    for (let p = 3; p < colors.length; p++) {
-      const step = Math.abs(Number(shares[p]) - Number(shares[p - 3]))
-      if (step < 64) continue
-      steps += step
-      changes += Math.abs(Number(colors[p]) - Number(colors[p - 3]))
-    }
-  }
-  // In scans of books and reports they differ by 7 to 42 of 255. With the whole page as ink, by 140.
-  return changes <= steps / 4
-}
-
-// A smaller JPEG can mix hidden colors into the ink. Then apply the packed
+// Even one word can have different colors under the mask. Apply the packed
 // mask to native rows and accumulate one output row over the reduced paper.
 async function inkRows(
   file: File,
@@ -332,27 +309,6 @@ export async function composeReduced(
         work <= 120000000 && out.length + Math.ceil(fig.width / 8) * fig.height <= maxWorkingBytes,
       )
       const cover = { ...fig, ...info(file, mask), source: mask }
-      const by = await decodedScale(file, fig, n, m)
-      const { length } = await file.data(fig.source, true)
-      // Detail finer than a pixel of the smaller ink cannot be seen there, but it takes bytes.
-      if (by > 1 && length * 80 < fig.width * fig.height) {
-        const ink = await means(fig, by),
-          hidden = await means(cover, 1)
-        if (plainInk(ink, hidden, n, m)) {
-          const row = new Float64Array(3 * n),
-            shares = new Float64Array(3 * n)
-          for (let j = 0, p = 0; j < m; j++) {
-            if (turns.due) await turns.next()
-            ink(j, row)
-            hidden(j, shares)
-            for (let i = 0; i < row.length; i++, p++) {
-              const share = Number(shares[i]) / 255
-              out[p] = Math.round((1 - share) * Number(row[i]) + share * Number(out[p]))
-            }
-          }
-          continue
-        }
-      }
       const { u, v } = cellsOf(fig.width, fig.height)
       await inkRows(file, fig, cover, u, v, out)
       continue

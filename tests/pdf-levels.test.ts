@@ -8,6 +8,7 @@ import { preview } from '../src/inspect/node.ts'
 import { openPdf } from '../src/readers/pdf.ts'
 import { bits, page, region, segment } from './helpers/jbig2.ts'
 import { pdf, streamObject } from './helpers/pdf.ts'
+import { thinInk } from './helpers/pdf-ink.ts'
 
 type Dataset = Awaited<ReturnType<Awaited<ReturnType<typeof openPdf>>['select']>>
 async function level(dataset: Dataset, resolutionLevel: number) {
@@ -315,11 +316,9 @@ it('keeps ink dark when the picture under the mask holds the whole page', async 
     `/Subtype/Image/Width ${width}/Height ${height}/Filter/JBIG2Decode/ImageMask true`,
     bytes(Uint8Array.from(cover)),
   )
-  // A smooth ink takes few bytes too, and is read at the smaller size.
-  for (const [ink, limit] of [
-    [words, 2],
-    [words.map((value) => (value === 40 ? 40 : 60)), 6],
-  ] as const) {
+  // Only the first word has white around it. The other eleven have the same ink under the mask.
+  const one = words.map((value, i) => (i < 64 * width && i % width < 80 ? value : 40))
+  for (const ink of [words, one, words.map((value) => (value === 40 ? 40 : 60))]) {
     const jpeg = await sharp(ink, { raw: { width, height, channels: 1 } })
       .toColourspace('b-w')
       .jpeg({ quality: 10 })
@@ -333,7 +332,11 @@ it('keeps ink dark when the picture under the mask holds the whole page', async 
     const file = pdf(`${width} 0 0 ${height} 0 0 cm /X Do`, color, box, [mask])
     for (const { most, average } of await apart(file)) {
       expect(average).toBeGreaterThan(0)
-      expect(most).toBeLessThan(limit)
+      expect(most).toBeLessThanOrEqual(0.5)
     }
   }
+})
+
+it('keeps thin strokes dark even when the hidden rows between them are white', async () => {
+  for (const { most } of await apart(await thinInk())) expect(most).toBeLessThanOrEqual(0.5)
 })
