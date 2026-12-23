@@ -290,7 +290,7 @@ const cases = [
     readers: [],
   },
   {
-    paths: ['optical/precinct.jp2', 'htj2k/tiny.jhc'],
+    paths: ['values/signed.jp2', 'htj2k/tiny.jhc'],
     codecs: [jpeg2000Codec],
     readers: [jp2Reader],
   },
@@ -336,7 +336,7 @@ for (const { paths, codecs, readers } of cases) {
       expect(sensor.data[0]).toBe(1024)
     }
     const overview = async (open: typeof openView) => {
-      const view = await open(input)
+      const view = await open(input, { maxEdge: 64 })
       try {
         const { toFile, fromFile, ...picture } = view.overview
         const origin = toFile(0, 0)
