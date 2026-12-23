@@ -249,9 +249,9 @@ function dataset(
                 ? (await decode(own, first, false, scale, region)).pixels
                 : scale === 1
                   ? await compose(own, page ?? bad(), layers)
-                  : storage && first.bits > 1
+                  : storage && (first.bits > 1 || masked(first))
                     ? await reduceRows(await openRows(own, first, true), first, scale, signal)
-                    : await composeReduced(own, page ?? bad(), layers, scale)
+                    : await composeReduced(own, page ?? bad(), layers, scale, maxWorkingBytes)
         } catch (e) {
           throwIfAborted(signal)
           if (e instanceof ImageError) throw e

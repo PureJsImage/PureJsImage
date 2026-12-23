@@ -110,7 +110,13 @@ function colorMeans(pixels: Uint8Array, width: number, u: Cells, v: Cells): Row 
 }
 
 /** The mean of each square of pixels. The squares at the right and the bottom can be cut. */
-function shrink(pixels: Uint8Array, width: number, height: number, scale: Scale) {
+async function shrink(
+  pixels: Uint8Array,
+  width: number,
+  height: number,
+  scale: Scale,
+  turns: Turns,
+) {
   const across = Math.ceil(width / scale),
     down = Math.ceil(height / scale)
   const edge = (length: number) => (at: number) => (at * scale) / length
@@ -123,6 +129,7 @@ function shrink(pixels: Uint8Array, width: number, height: number, scale: Scale)
   const out = new Uint8Array(across * down * 3),
     row = new Float64Array(across * 3)
   for (let y = 0; y < down; y++) {
+    if (turns.due) await turns.next()
     means(y, row)
     for (let i = 0; i < row.length; i++) out[y * row.length + i] = Math.round(Number(row[i]))
   }
@@ -146,7 +153,7 @@ export async function reduceRows(
       if (turns.due) await turns.next()
       const count = Math.min(32, height - y)
       const band = await rows.read(0, y, width, count, signal)
-      out.set(shrink(band, width, count, scale), (y / scale) * across * 3)
+      out.set(await shrink(band, width, count, scale, turns), (y / scale) * across * 3)
     }
     return out
   } finally {
@@ -169,13 +176,34 @@ async function decodedScale(file: File, fig: Figure, across: number, down: numbe
  * decoded smaller. Each pixel gets the mean of the samples that it covers in each layer. A mask can
  * have more samples than the color under it, so both have their own cells.
  */
-export async function composeReduced(file: File, page: Page, layers: Figure[], scale: Scale) {
+export async function composeReduced(
+  file: File,
+  page: Page,
+  layers: Figure[],
+  scale: Scale,
+  maxWorkingBytes: number,
+) {
   const { width, height } = pageSize(page)
-  // A color can stand for "transparent". Means would mix it with the others.
-  if (layers.some((fig) => Array.isArray(file.get(fig.source.dict.get('Mask')))))
-    return shrink(await compose(file, page, layers), width, height, scale)
   const across = Math.ceil(width / scale),
     down = Math.ceil(height / scale)
+  // Place partial layers and apply masks before averaging. Otherwise a strip
+  // can disappear, or a hidden color can show through. Keep the smaller JPEG
+  // levels and packed JBIG2 text for scans with full-page layers.
+  const scan = layers.every(
+    (f) =>
+      (f.encoding === 'DCTDecode' || f.encoding === 'JPXDecode') &&
+      (!f.mask || f.mask === 'JBIG2Decode'),
+  )
+  const placeFirst = layers.some((f) => {
+    const [x, y, r, b] = bounds(f)
+    if (x > 0 || y > 0 || r < page.width || b < page.height) return true
+    if (Array.isArray(file.get(f.source.dict.get('Mask')))) return true
+    return !scan && (layers.length > 1 || f.mask || f.width * f.height !== width * height)
+  })
+  if (placeFirst) {
+    bound((width * height + across * down) * 3 <= maxWorkingBytes)
+    return shrink(await compose(file, page, layers), width, height, scale, file.budget.turns)
+  }
   const out = new Uint8Array(across * down * 3).fill(255)
   const sx = width / page.width,
     sy = height / page.height
