@@ -284,6 +284,13 @@ export async function openPageFont(
         ? decoded
         : (character ?? direct ?? (cp ? String.fromCharCode(cp) : undefined))
     if (direct && typeof decoded === 'string' && decoded !== direct) unreliable = true
+    // ToUnicode supplies the reading. The PDF encoding still selects the printed digit.
+    const digitConflict =
+      typeof decoded === 'string' &&
+      character !== undefined &&
+      character !== decoded &&
+      (/^\d$/u.test(character) || /^\d$/u.test(decoded))
+    if (textOnly && digitConflict) unreliable = true
     if (textOnly && typeof decoded !== 'string') {
       if (toUnicode && !toUnicode.missing && !changes[code]) unreliable = true
       if (math && !changes[code]) {
@@ -384,7 +391,8 @@ export async function openPageFont(
       shape = { outline: chosen.outline, width }
     } else if (substitute) {
       damaged = true
-      const replacement = text && strokes(text, width, style, serif)
+      const printed = digitConflict ? character : text
+      const replacement = printed && strokes(printed, width, style, serif)
       unknown = !replacement
       const outline = replacement || strokes('□', width, style) || bad()
       points += outline.length

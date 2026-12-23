@@ -599,3 +599,29 @@ it('keeps two-word labels with a single amount on the same row', async () => {
   )
   expect(strings(page)).toEqual(['New York 123', 'New Town 456'])
 })
+
+it('warns when ToUnicode changes a printed digit', async () => {
+  const input = pageFile(show('123'), font.replace('/Courier', '/Courier/ToUnicode 5 0 R'), [
+    streamObject(
+      '',
+      '1 beginbfchar <31> <0039> endbfchar 1 beginbfrange <32> <33> <0032> endbfrange',
+    ),
+  ])
+  const paper = await openPdfPages(input)
+  const page = await paper.text(1)
+  expect(strings(page)).toEqual(['923'])
+  expect(page.notes.join()).toContain('character map')
+  const plain = await openPdfPages(pageFile(show('123'), font))
+  const ink = async (doc: typeof paper) => {
+    const { dataset } = await doc.draw(1, { region: { x: 10, y: 10, width: 20, height: 12 } })
+    const pixels: number[] = []
+    for await (const band of dataset.readPlane({ displayAxes: ['x', 'y'], fixedIndices: [] })) {
+      pixels.push(...band.data)
+      band.release?.()
+    }
+    return pixels
+  }
+  expect(await ink(paper)).toEqual(await ink(plain))
+  paper.close()
+  plain.close()
+})
