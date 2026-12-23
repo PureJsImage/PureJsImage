@@ -1,0 +1,21 @@
+src/codecs/tiff-input.ts
+  s_ac299f814ee6da::t_1c6df964c97236 11,37,41,46
+src/codecs/tiff-decode.ts
+  s_ac299f814ee6da::t_1c6df964c97236 1-7
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2a778670b54bd3b3a09e1f7c36d83ecc4fd24c49",
+  "prompts": {},
+  "sessions": {
+    "s_ac299f814ee6da": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a3a0-2b87-74a0-aecf-88c7ebe3a357",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
