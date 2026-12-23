@@ -433,7 +433,7 @@ export async function openPageFont(
                 : unknown && language && text
                   ? `Supply Noto ${serif ? 'Serif' : 'Sans'} CJK ${language.toUpperCase()} for ${label} through fonts.`
                   : `Font ${label} replaced`,
-            ...(chosen && { drawnWith: chosen.name, fontHeight: chosen.height }),
+            ...(chosen && { drawnWith: 'a local font', fontHeight: chosen.height }),
           }
         : hintWarning
           ? { issue: `Check the strokes in ${label}. TrueType instructions are not applied.` }

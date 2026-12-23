@@ -32,7 +32,9 @@ family, Nimbus, Liberation, Arimo, Tinos or Cousine, TeX Gyre and DejaVu.
 For Arial, Times New Roman and Courier New it tries Liberation before Nimbus.
 Symbol and ZapfDingbats have their own encodings. The text keeps its PDF advances.
 
-One note lists the faces used for each missing font. If a letter is missing,
+A note identifies the missing PDF font and says whether the replacement came
+from a local font or the built-in letters. It omits local font names and paths.
+If a letter is missing,
 the reader tries another face. If none works, it uses the built-in letters.
 `Font Helvetica replaced` means the whole substitution used those letters.
 A box can stand for an unknown character. Check the original before quoting it.
@@ -45,7 +47,7 @@ fonts can be skipped. Browsers can use the font bytes you provide.
 ## Chinese, Japanese and Korean
 
 Run the Node.js example above with a report that uses Japanese, Korean or Chinese.
-If a font is missing, check the name in the drawing notes. Noto CJK has separate
+If a font is missing, check which font the PDF requests in the drawing notes. Noto CJK has separate
 faces for Japan (JP), Korea (KR), simplified Chinese (SC) and traditional Chinese (TC).
 The system search reads the face names inside a collection. It reads large outline
 tables in 16 KiB blocks and keeps up to 1 MiB of blocks per table. PDF widths and
