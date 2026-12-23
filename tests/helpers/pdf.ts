@@ -32,6 +32,16 @@ export function parts(code = draw, picture = gray('\0\xff'), attrs = '', extra: 
   ]
 }
 export const pdf = (...args: Parameters<typeof parts>) => objects(parts(...args))
+/** The second page shows the picture mirrored. */
+export function twoPages() {
+  const items = parts()
+  items[1] = (items[1] ?? '').replace('3 0 R', '3 0 R 6 0 R').replace('/Count 1', '/Count 2')
+  items.push(
+    '<</Type/Page/Parent 2 0 R/Contents 7 0 R>>',
+    streamObject('', '-2 0 0 1 2 0 cm /X Do'),
+  )
+  return objects(items)
+}
 
 // Store page 3 inside object stream 6. In a hybrid file, only its index is in the stream.
 export function packedPdf(hybrid: boolean) {

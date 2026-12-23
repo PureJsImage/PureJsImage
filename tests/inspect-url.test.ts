@@ -120,6 +120,16 @@ for (const api of [node, portable]) {
   })
 }
 
+it('reads a second image from a URL and preserves it outside the program', async () => {
+  const input = url(signed)
+  const image = openImage(input)
+  const comparison = image.compare({ with: input })
+  input.pathname = '/changed'
+  expect((await comparison.table()).row(0).different).toBe(0)
+  expect(JSON.stringify(comparison.toJSON())).not.toMatch(sensitive)
+  expect(requests.map(({ path }) => path)).not.toContain('/changed')
+})
+
 it('keeps the address of a chain when the URL object changes', async () => {
   const input = url('/map.gsf')
   const chain = await openImage(input)

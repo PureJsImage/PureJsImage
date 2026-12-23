@@ -2,7 +2,9 @@ import { invalidInput } from '../errors.ts'
 import type { SelectionOptions } from '../inspect/selection.ts'
 import type { InspectionLimits, InspectionOptions } from '../inspect/types.ts'
 import { normalizeOperationJsonObject } from '../json-value.ts'
+import { type PictureInput, splitPicture } from '../picture.ts'
 import type { Program } from '../programs/types.ts'
+import type { ImageInput } from '../source.ts'
 import type { OpenInput } from '../view/open-file.ts'
 import { createOpening, defined, isChain, type Opening } from './chain.ts'
 import { type Block, checkKeys } from './definitions.ts'
@@ -103,7 +105,10 @@ export function checkedOpen(value: object) {
  * also choose the tile size.
  */
 export function createEntry<Source>(
-  resolve: (input: Source | URL, options: SelectionOptions) => ReturnType<Input['resolve']>,
+  resolve: (
+    input: Source | URL | ImageInput,
+    options: SelectionOptions,
+  ) => ReturnType<Input['resolve']>,
   platform: Input['platform'],
   loadHost: () => Promise<typeof import('./host.ts')>,
   disk?: OpenInput['disk'],
@@ -111,7 +116,7 @@ export function createEntry<Source>(
   pathInput?: (path: string) => Source,
 ) {
   /** One `resolve` stands for one file, however often a program names it. */
-  function fileOf(source: Source | URL, what: string): FileInput {
+  function fileOf(source: Source | URL | ImageInput, what: string): FileInput {
     if (isChain(source))
       throw invalidInput(
         `This is an image that is open already. Use its methods, or pass the file as ${what}.`,
@@ -145,16 +150,25 @@ export function createEntry<Source>(
     return createOpening({
       host,
       file: { resolve, select: file },
-      ...(pathInput ? { pathFile: (path: string) => fileOf(pathInput(path), 'with') } : {}),
+      other(value) {
+        const { file, options } = splitPicture<ImageInput | string | URL, OpenOptions>(value, {})
+        const source = typeof file === 'string' ? pathInput?.(file) : file
+        if (source === undefined) throw invalidInput('Pass bytes, a File or a URL in the browser.')
+        return {
+          file: fileOf(source, 'with'),
+          open: normalizeOperationJsonObject(checkedOpen(options)),
+          steps: [],
+        }
+      },
       open: normalizeOperationJsonObject(open),
       ...program,
     })
   }
 
   return {
-    openImage(source: Source | URL, options: OpenOptions = {}): Opening {
+    openImage(input: PictureInput<Source | URL>, given: OpenOptions = {}): Opening {
+      const { file: source, options } = splitPicture<Source | URL, OpenOptions>(input, given)
       if (!isObject(options)) throw invalidInput('Pass the options as an object.')
-      checkKeys(options, [...selection, ...inputOptions], 'open field')
       const { name: _name, companions, limits, signal, cacheBytes, ...open } = options
       return start(source, options, checkedOpen(open), { steps: [], blocks: new Map() })
     },

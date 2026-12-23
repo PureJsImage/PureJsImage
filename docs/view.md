@@ -54,6 +54,8 @@ await view.close()
 
 - `toFile(x, y)` gives the pixel of the file under a pixel of a picture, and `fromFile(x, y)` the
   way back. `view.toFile` is the one of the overview.
+- The first argument can also be a [picture address](picture-addresses.md), such as
+  `{ file: 'scan.pdf', page: 5 }`.
 - Each picture has `bytes`, `mimeType`, `width`, `height`, `tokens`, `region`, `shows` and `hidden`.
 - `view.tiles()` makes every part at full size, for a program that cannot ask twice. `count` and
   `tokens` are known before the first part is made. More than 40 parts need `{ most: 80 }`. Zoom
@@ -86,6 +88,8 @@ read every code at that size and none at 3 pixels. Sizes between were not tested
 | A page more than about 3.5 times as high as wide | It is cut into strips next to each other. Each strip has its own line in `position`. |
 | A small picture | It is enlarged by a whole number, so that single pixels can be seen. |
 | Transparent parts | They become white. Black or gray is used when much of the picture would disappear on white. |
+| A PDF | Choose a scanned page with `page` or a figure with `dataset`. `inspect` lists both. Pages are not rendered. |
+| OpenEXR and DNG | The color picture. `channel: 'R'` or `dataset: 0` shows the stored values. |
 | Several images, planes or values | The first one, and `hidden` says what else there is. If the file leaves it open which one is meant, the command prints a choice with a command that works. |
 
 A GeoTIFF or slide with stored smaller copies gives its overview from them, and a zoom reads only
@@ -100,7 +104,7 @@ The command takes the same names as flags, such as `--max-edge 1024` and `--rang
 | `for`, `maxEdge`, `maxTokens` | The size of the pictures. |
 | `range` | The values that become black and white. |
 | `background` | A color such as `#ffffff` behind transparent parts. |
-| `dataset`, `at`, `channel`, `frame`, `axes`, `component` | Which image, plane or value to show. |
+| `dataset`, `page`, `at`, `channel`, `frame`, `axes`, `component` | Which image, plane or value to show. |
 | `store: 'disk'` | Keep the smaller copies in a temporary file. Without it they stay in memory, up to the limits. |
 
 The command writes PNG for drawings and screenshots, and JPEG for photos. `--output NAME.png` sets

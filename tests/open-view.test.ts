@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { openView, type PositionFormula, type ViewPicture } from '../src/index.ts'
 import { viewCommand } from '../src/view/cli.ts'
 import { createNetCdfClassicFixture } from './helpers/netcdf-classic-fixture.ts'
+import { twoPages } from './helpers/pdf.ts'
 import { counted, npy, tiff } from './support/programs/files.ts'
 
 type Rgb = readonly [number, number, number]
@@ -558,6 +559,23 @@ describe('purejsimage view', () => {
     const next = answer.suggested.split(' ').slice(3)
     const chosen = await view(...next, '--output', at('sample.png'))
     expect(chosen.fileSize).toEqual({ width: 40, height: 30 })
+  })
+
+  it('opens a page of a scan and a channel by its name', async () => {
+    const scan = at('scan.pdf')
+    await writeFile(scan, twoPages())
+    const page = await view(scan, '--page', '2', '--output', at('page.png'))
+    expect(page).toMatchObject({ fileSize: { width: 2, height: 1 } })
+    expect(page.zoom).toBe(`npx purejsimage view ${scan} --page 2 --zoom X,Y,WIDTH,HEIGHT`)
+    await expect(view(scan, '--output', at('none.png'))).rejects.toThrow(
+      /Choose a scan with --page starting at 1 or a figure with --dataset starting at 0\.$/u,
+    )
+    const file = new URL('fixtures/exr/rgb.exr', import.meta.url).pathname
+    const red = await view(file, '--channel', 'R', '--output', at('red.png'))
+    expect(red.zoom).toContain(' --channel R ')
+    expect(red.range).toBeDefined()
+    const color = await view(file, '--output', at('color.png'))
+    expect(color.range).toBeUndefined()
   })
 
   it('names the flags in its messages', async () => {

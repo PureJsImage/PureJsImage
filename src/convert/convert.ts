@@ -11,6 +11,7 @@ import type { InspectionError, Session } from '../inspect/inspect.ts'
 import { imageLimits, inspectionLimits } from '../inspect/limits.ts'
 import type { InspectionOptions } from '../inspect/types.ts'
 import { resolveLimits, validateInputSize } from '../limits.ts'
+import { splitPicture } from '../picture.ts'
 import type { SinkOptions } from '../programs/types.ts'
 import { type ImageSink, sinkSignal } from '../sink.ts'
 import {
@@ -80,17 +81,23 @@ const selection = [
   'region',
 ] as const
 
-function takesPicture(file: PhotoFile, recipe: ConvertRecipe) {
-  if (
-    (file.codec.format === 'exr' || file.codec.format === 'dng') &&
-    (recipe.dataset !== undefined ||
-      recipe.channel !== undefined ||
-      recipe.at ||
-      recipe.axes ||
-      recipe.stored)
+function selectsSamples(recipe: ConvertRecipe) {
+  return (
+    needsValues(recipe) ||
+    recipe.dataset !== undefined ||
+    recipe.channel !== undefined ||
+    recipe.at !== undefined ||
+    recipe.axes !== undefined ||
+    !!recipe.stored ||
+    recipe.frame !== undefined ||
+    recipe.kind !== undefined
   )
-    return false
-  return !needsValues(recipe)
+}
+
+function takesPicture(file: PhotoFile, recipe: ConvertRecipe) {
+  return file.codec.format === 'exr' || file.codec.format === 'dng'
+    ? !selectsSamples(recipe)
+    : !needsValues(recipe)
 }
 
 function checkOptions(options: object, sinks: boolean) {
@@ -386,7 +393,7 @@ export function createConvert<Source>(host: ConvertHost<Source>) {
         const raw = bindImageSourceSignal(await sourceFor(source, signal), signal)
         return withSourceSession(raw, async () => {
           const display = asPicture in opened.document
-          if (display && recipes.every(needsValues)) return use({ session, stored: false })
+          if (display && recipes.every(selectsSamples)) return use({ session, stored: false })
           const found = await storedPicture(session, recipes, raw, formats, abort)
           return use({
             session,
@@ -448,11 +455,15 @@ export function createConvert<Source>(host: ConvertHost<Source>) {
     ): Promise<Output> {
       const sink = options.sink && endOnce(options.sink)
       try {
-        const recipe = checkRecipe(raw)
+        const { file, options: merged } = splitPicture<Source | URL | Chain, ConvertRecipe>(
+          input,
+          raw,
+        )
+        const recipe = checkRecipe(merged)
         const job = await start(sink ? { ...options, sink } : options, true)
-        if (isChain(input))
-          return await (await import('./data.ts')).runData(chainRequest(input, recipe, job))
-        return await open(input, [recipe], options, (place) => run(place, recipe, job))
+        if (isChain(file))
+          return await (await import('./data.ts')).runData(chainRequest(file, recipe, job))
+        return await open(file, [recipe], options, (place) => run(place, recipe, job))
       } catch (error) {
         await sink?.abort(error)
         throw error
@@ -467,9 +478,11 @@ export function createConvert<Source>(host: ConvertHost<Source>) {
       if (typeof raw !== 'object' || raw === null || Array.isArray(raw) || !Object.keys(raw).length)
         throw invalidInput('Pass named recipes, such as { small: { format: "webp", width: 400 } }.')
       const recipes: Record<string, ConvertRecipe> = {}
-      for (const [name, recipe] of Object.entries(raw)) {
+      for (const [name, recipe] of Object.entries<ConvertRecipe>(raw)) {
         try {
-          recipes[name] = checkRecipe(recipe)
+          recipes[name] = checkRecipe(
+            splitPicture<Source | URL | Chain, ConvertRecipe>(input, recipe).options,
+          )
         } catch (error) {
           throw error instanceof ImageError ? invalidInput(`${name}: ${error.message}`) : error
         }
@@ -482,26 +495,31 @@ export function createConvert<Source>(host: ConvertHost<Source>) {
         const made = await (await import('./data.ts')).runAll(requests)
         for (const [i, output] of made.entries()) outputs[names[i] ?? ''] = output
       } else {
-        await open(input, Object.values(recipes), options, async (place) => {
-          const pictures = Object.fromEntries(
-            Object.entries(recipes).filter(
-              ([, recipe]) => place.photo && takesPicture(place.photo, recipe),
-            ),
-          )
-          if (place.photo && Object.keys(pictures).length) {
-            const { convertPhotos } = await import('./photo.ts')
-            Object.assign(outputs, await convertPhotos(place.photo, pictures, photoJob(job)))
-          }
-          const names = Object.keys(recipes).filter((name) => !outputs[name])
-          const requests: DataRequest[] = []
-          for (const name of names) {
-            const recipe = recipes[name]
-            if (recipe) requests.push(await dataRequest(place, recipe, job))
-          }
-          if (!requests.length) return
-          const made = await (await import('./data.ts')).runAll(requests)
-          for (const [i, output] of made.entries()) outputs[names[i] ?? ''] = output
-        })
+        await open(
+          splitPicture<Source | URL, ConvertRecipe>(input, {}).file,
+          Object.values(recipes),
+          options,
+          async (place) => {
+            const pictures = Object.fromEntries(
+              Object.entries(recipes).filter(
+                ([, recipe]) => place.photo && takesPicture(place.photo, recipe),
+              ),
+            )
+            if (place.photo && Object.keys(pictures).length) {
+              const { convertPhotos } = await import('./photo.ts')
+              Object.assign(outputs, await convertPhotos(place.photo, pictures, photoJob(job)))
+            }
+            const names = Object.keys(recipes).filter((name) => !outputs[name])
+            const requests: DataRequest[] = []
+            for (const name of names) {
+              const recipe = recipes[name]
+              if (recipe) requests.push(await dataRequest(place, recipe, job))
+            }
+            if (!requests.length) return
+            const made = await (await import('./data.ts')).runAll(requests)
+            for (const [i, output] of made.entries()) outputs[names[i] ?? ''] = output
+          },
+        )
       }
       const results: Partial<Record<K, ConvertResult>> = {}
       for (const name in raw) {
@@ -518,11 +536,15 @@ export function createConvert<Source>(host: ConvertHost<Source>) {
       raw: ConvertRecipe,
       options: ConvertOptions = {},
     ): Promise<ConvertPlan> {
-      const recipe = checkRecipe(raw)
+      const { file, options: merged } = splitPicture<Source | URL | Chain, ConvertRecipe>(
+        input,
+        raw,
+      )
+      const recipe = checkRecipe(merged)
       const job = await start(options, false)
       const { explainData } = await import('./data.ts')
-      if (isChain(input)) return explainData(chainRequest(input, recipe, job))
-      return open(input, [recipe], options, async (place) =>
+      if (isChain(file)) return explainData(chainRequest(file, recipe, job))
+      return open(file, [recipe], options, async (place) =>
         place.photo && takesPicture(place.photo, recipe)
           ? (await import('./photo.ts')).explainPhoto(place.photo, recipe, photoJob(job))
           : explainData(await dataRequest(place, recipe, job)),

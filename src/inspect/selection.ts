@@ -27,6 +27,9 @@ export interface SelectionOptions extends InspectionOptions {
   readonly level?: number
   readonly frame?: number
   readonly channel?: number | string
+  readonly component?: number
+  readonly stored?: boolean
+  readonly kind?: import('../engine/types.ts').ImageKind
   /** Zero-based pixels of the displayed photo or full-resolution plane, or of an explicit level. */
   readonly region?: Readonly<CropOptions>
 }
@@ -39,6 +42,7 @@ export interface SelectedIndex {
 }
 
 export interface Selection {
+  readonly component?: number
   readonly page?: number
   readonly dataset: number
   readonly level: number
@@ -66,7 +70,10 @@ export function choose(
   throw new InspectionError({ ...session.inspection, status: 'ambiguous', code, message })
 }
 
-function namedDataset(session: Session, options: SelectionOptions) {
+export function namedDataset(
+  session: Session,
+  options: Pick<SelectionOptions, 'dataset' | 'channel'>,
+) {
   const { opened } = session
   if (
     options.dataset !== undefined ||
@@ -106,7 +113,7 @@ export async function selectedDataset(session: Session, options: SelectionOption
   const document = opened.kind === 'native' ? opened.document : await opened.native?.open()
   if (!document)
     throw unsupportedOperation(
-      'Use preview for ordinary images. A numeric operation needs a native dataset.',
+      'This is an ordinary picture without measured datasets. Use preview to see it, or convert it to NPY to get the number of every pixel.',
     )
   const index =
     options.dataset ??
@@ -410,6 +417,7 @@ export function selectPlane(
     request,
     ...(reduced && region ? { previewSize: reduced.target } : {}),
     selection: {
+      ...(options.component === undefined ? {} : { component: options.component }),
       ...(session.inspection.pdf && options.dataset === undefined
         ? { page: options.page ?? 1 }
         : {}),

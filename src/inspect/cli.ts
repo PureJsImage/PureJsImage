@@ -120,7 +120,12 @@ export async function selectionOptions(
     ...(values.level !== undefined ? { level: indexArgument(values.level, '--level') } : {}),
     ...(values.frame !== undefined ? { frame: indexArgument(values.frame, '--frame') } : {}),
     ...(values.channel !== undefined
-      ? { channel: indexArgument(values.channel, '--channel') }
+      ? {
+          // OpenEXR channels have names, such as R or diffuse.R.
+          channel: /^\d+$/u.test(values.channel)
+            ? indexArgument(values.channel, '--channel')
+            : values.channel,
+        }
       : {}),
     ...(values.region !== undefined ? { region: regionArgument(values.region) } : {}),
   }

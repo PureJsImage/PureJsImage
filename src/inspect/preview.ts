@@ -19,8 +19,10 @@ import type { ScientificPalette } from '../scientific/palettes.ts'
 import { sampleDisplay } from '../scientific/sample-display.ts'
 import { hasAssociatedAlpha, straighten } from '../scientific/straight-alpha.ts'
 import type { ImageInput } from '../source.ts'
+import { selectedSamples } from './component.ts'
 import { axisKey, unitField } from './describe.ts'
 import { discover } from './discover.ts'
+import { displayPicture } from './display-picture.ts'
 import { checkedRegion, fixedPhotoAxes, photoGeometry } from './geometry.ts'
 import { InspectionError, type Session, withInput } from './inspect.ts'
 import { displayPlane, imageConstraint, imageLimits } from './limits.ts'
@@ -32,7 +34,6 @@ import {
   planeAxes,
   type Selection,
   type SelectionOptions,
-  selectedDataset,
   selectPlane,
 } from './selection.ts'
 import { type SheetCell, sheetGrid } from './sheet.ts'
@@ -186,7 +187,14 @@ async function ordinary(
 ) {
   if (session.opened.kind !== 'image') throw invalidInput('Expected a still image')
   const opened = pictureAt(session.opened, options.dataset)
-  if (opened.native && (options.range || options.palette)) {
+  if (
+    opened.native &&
+    (options.range ||
+      options.palette ||
+      options.component !== undefined ||
+      options.at ||
+      options.channel !== undefined)
+  ) {
     return {
       reader: opened.native.reader,
       ...(await nativePreview(session, library, options, bounds)),
@@ -228,7 +236,14 @@ async function ordinary(
   if (region.x + region.width > width || region.y + region.height > height)
     throw invalidInput('Crop is outside the displayed image')
   if (options.region) image = image.crop(stored(region))
+  const { component } = options
+  if (component !== undefined) {
+    if (component !== 0 && component !== 1 && component !== 2 && component !== 3)
+      throw invalidInput('Choose a "component" from 0 through 3.')
+    image = image.extractChannel(component)
+  }
   const selection: Selection = {
+    ...(component === undefined ? {} : { component }),
     dataset: options.dataset ?? 0,
     level: 0,
     axes: ['x', 'y'],
@@ -307,12 +322,29 @@ async function scientificImage(
     const { range } = options
     const component = resolveScientificPlaneComponents(dataset.descriptor, request.fixedIndices)[0]
     // The renderer counts in stored numbers. A scale of 0 says nothing about them.
-    const { scale, offset, unit } = component?.conversion?.scale
-      ? component.conversion
-      : { scale: 1, offset: 0, unit: component?.unit }
+    const { scale, offset, unit } =
+      !options.stored && component?.conversion?.scale
+        ? component.conversion
+        : { scale: 1, offset: 0, unit: component?.unit }
     const [min = 0, max = 0] = (range ?? [])
       .map((value) => (value - offset) / scale)
       .sort((a, b) => a - b)
+    // Channel summaries in programs use every value. Sampling here used to
+    // give a different gray for the same OpenEXR pixel.
+    const reader = session.inspection.reader?.id
+    const sameRange =
+      !range &&
+      !sampled &&
+      (reader === 'purejsimage/exr' ||
+        reader === 'purejsimage/dng' ||
+        reader === 'purejsimage/dicom') &&
+      dataset.descriptor.noDataValue === undefined &&
+      !dataset.descriptor.validRange &&
+      !dataset.descriptor.noDataRange &&
+      !dataset.descriptor.otherNoDataValues?.length &&
+      maxBytes >= 4 * 1024 * 1024 + width * 16
+        ? await (await import('./display-range.ts')).programRange(dataset, request)
+        : undefined
     const rendered = await renderScientificPlane(dataset, {
       plane: request,
       x,
@@ -320,14 +352,16 @@ async function scientificImage(
       width,
       height,
       palette,
-      range: range
-        ? { mode: 'explicit', min, max }
-        : {
-            mode: 'percentile',
-            low: 1,
-            high: 99,
-            maxSamples: Math.max(2, Math.min(65536, Math.floor(maxBytes / 8))),
-          },
+      range: sameRange
+        ? { mode: 'explicit', min: sameRange.min, max: sameRange.max }
+        : range
+          ? { mode: 'explicit', min, max }
+          : {
+              mode: 'percentile',
+              low: 1,
+              high: 99,
+              maxSamples: Math.max(2, Math.min(65536, Math.floor(maxBytes / 8))),
+            },
     })
     const data = new Uint8Array(pixels * 3)
     let row = 0
@@ -363,7 +397,12 @@ async function scientificImage(
       missing: 'black',
       ...unitField(unit),
       ...(!range
-        ? { low: 1, high: 99, finite: rendered.finiteSamples, samples: rendered.sampledValues }
+        ? {
+            low: 1,
+            high: 99,
+            finite: sameRange?.total ?? rendered.finiteSamples,
+            samples: sameRange?.total ?? rendered.sampledValues,
+          }
         : {}),
     }
     return {
@@ -454,7 +493,7 @@ async function nativePreview(
   options: PreviewOptions,
   bounds: Bounds,
 ) {
-  const dataset = await selectedDataset(session, options)
+  const dataset = await selectedSamples(session, options)
   const limit = session.inspection.limits.maxWorkingBytes
   if (!options.contactSheet) {
     const native = selectPlane(session, dataset, options, bounds)
@@ -580,12 +619,27 @@ export async function previewImage(
   const { inspection, opened } = session
   if (options.page !== undefined && !inspection.pdf)
     throw invalidInput('Use "page" only for PDF scans.')
+  const display =
+    options.range || options.palette || options.contactSheet
+      ? undefined
+      : await displayPicture(session, options)
+  const photo = display ?? (opened.kind === 'image' ? opened : undefined)
   const library = await previewLibrary(
     platform,
     options.format ?? 'png',
-    opened.kind === 'image' ? pictureAt(opened, options.dataset).codec : undefined,
+    photo && pictureAt(photo, options.dataset).codec,
   )
-  return opened.kind === 'image'
-    ? await ordinary(session, library, options, bounds)
-    : await nativePreview(session, library, options, bounds)
+  if (!photo) return nativePreview(session, library, options, bounds)
+  const result = await ordinary(
+    display ? { ...session, opened: display } : session,
+    library,
+    options,
+    bounds,
+  )
+  if (!display) return result
+  const { format, variant } = display.metadata
+  return {
+    ...result,
+    reader: `purejsimage/codecs/${format === 'dng' ? `dng-${variant}` : format}`,
+  }
 }

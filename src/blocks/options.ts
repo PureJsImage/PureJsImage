@@ -1,6 +1,8 @@
 import type { ImageKind } from '../engine/types.ts'
 import type { SelectionOptions } from '../inspect/selection.ts'
 import type { OperationJsonObject } from '../operations/descriptor.ts'
+import type { PictureInput } from '../picture.ts'
+import type { ImageInput } from '../source.ts'
 import type { BlockDefinition } from './block.ts'
 import type { builtIn } from './check.ts'
 
@@ -14,6 +16,7 @@ export interface OpenSelection
   readonly region?: NonNullable<SelectionOptions['region']>
   /** One index for each other axis. `all` opens every plane of one axis. */
   readonly at?: Readonly<Record<string, number | 'all'>>
+  readonly component?: number
   /** What the samples mean, when the file does not say it: a mask, or numbered objects. */
   readonly kind?: ImageKind
   /**
@@ -117,9 +120,12 @@ export type BlockOptions<K extends BuiltIn, Other = string | NestedProgram> = Op
 /** One method for each built-in block. Each returns a new chain and reads nothing. */
 export type BlockMethods<Chain> = {
   readonly [K in BuiltIn]: (
-    ...options: Record<never, never> extends BlockOptions<K, string | NestedProgram | Chain>
-      ? [options?: BlockOptions<K, string | NestedProgram | Chain>]
-      : [options: BlockOptions<K, string | NestedProgram | Chain>]
+    ...options: Record<never, never> extends BlockOptions<
+      K,
+      PictureInput<string | URL | ImageInput> | NestedProgram | Chain
+    >
+      ? [options?: BlockOptions<K, PictureInput<string | URL | ImageInput> | NestedProgram | Chain>]
+      : [options: BlockOptions<K, PictureInput<string | URL | ImageInput> | NestedProgram | Chain>]
   ) => Chain
 }
 

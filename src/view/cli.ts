@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { basename } from 'node:path'
 import { OpenChoiceError } from '../blocks/choice.ts'
+import { StepError } from '../blocks/definitions.ts'
 import { commandArguments, onceEach } from '../cli/arguments.ts'
 import { formatsOf } from '../cli/files.ts'
 import { ImageError, invalidInput } from '../errors.ts'
@@ -21,6 +22,7 @@ import { type OpenViewOptions, Viewer, type ViewPicture } from './open-view.ts'
 const string = { type: 'string' } as const
 /** Flags that say which image of the file to read. They belong to the next command too. */
 const selection = {
+  page: string,
   dataset: string,
   axes: string,
   at: { type: 'string', multiple: true },
@@ -106,6 +108,7 @@ function outputName(file: string, values: Values, { mimeType }: ViewPicture) {
   const stem = file.replace(/\.[a-z0-9]{1,8}$/iu, '').replace(/[^\p{L}\p{N}._-]+/gu, '-') || 'image'
   const zoom = values.zoom?.split(',').map((part) => String(Math.round(Number(part))))
   const parts = [
+    ...(values.page ? [`p${values.page}`] : []),
     ...(values.dataset ? [`d${values.dataset}`] : []),
     ...(values.at ?? []).map((text) => text.replace('=', '')),
     ...(values.channel ? [`c${values.channel}`] : []),
@@ -174,7 +177,10 @@ function choiceOf(error: unknown, file: string, values: Values) {
       suggested: commandFor(file, chosen, flags),
     }
   }
-  if (error instanceof ImageError && error.constructor === ImageError)
+  if (
+    error instanceof StepError ||
+    (error instanceof ImageError && error.constructor === ImageError)
+  )
     throw new ImageError(error.code, flagMessage(error.message))
   throw error
 }
@@ -186,7 +192,7 @@ const flagMessage = (message: string) =>
       .replace(/"at", such as \{ "([\w-]+)": (\d+) \}/gu, '--at $1=$2')
       .replace(/"range" to \[(\S+), (\S+)\]/gu, '--range $1,$2'),
   )
-    .replace(/"(for|range|background|frame|channel|component)"/gu, '--$1')
+    .replace(/"(for|range|background|frame|channel|component|page|dataset)"/gu, '--$1')
     .replaceAll('"maxEdge"', '--max-edge')
     .replaceAll('"maxTokens"', '--max-tokens')
 

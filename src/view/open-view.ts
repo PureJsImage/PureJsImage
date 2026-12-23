@@ -10,6 +10,7 @@ import type { Area, ImageKind } from '../engine/types.ts'
 import { ImageError, invalidInput, limitExceeded } from '../errors.ts'
 import type { FormatPlatform } from '../inspect/formats.ts'
 import { photoGeometry } from '../inspect/geometry.ts'
+import { choices } from '../picture.ts'
 import type { CropOptions } from '../pipeline.ts'
 import { type Arrangement, arrange } from './arrange.ts'
 import { drawPieces } from './draw.ts'
@@ -139,16 +140,7 @@ const readable = 6
 
 const sizeOptions = ['for', 'maxEdge', 'maxTokens'] as const
 const ownOptions = [...sizeOptions, 'range', 'component', 'background', 'store'] as const
-const openFields = [
-  'reader',
-  'dataset',
-  'axes',
-  'at',
-  'channel',
-  'frame',
-  'kind',
-  'stored',
-] as const
+const openFields = ['reader', ...choices] as const
 const inputFields = ['name', 'companions', 'limits', 'signal'] as const
 
 /** Shades that lie within this share of all of them are hard to tell apart. */
@@ -315,7 +307,7 @@ export class Viewer {
     keep = true,
   ): Promise<Viewer> {
     if (!isObject(options)) throw invalidInput('Pass the options as an object.')
-    checkKeys(options, [...ownOptions, ...openFields, ...inputFields], 'view option')
+    checkKeys(options, [...new Set([...ownOptions, ...openFields, ...inputFields])], 'view option')
     const { store, background, component } = options
     // Wrong options fail before the file is read.
     modelSize(options)

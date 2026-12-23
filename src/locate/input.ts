@@ -5,13 +5,15 @@ import { withInput } from '../inspect/inspect.ts'
 import { checkOptions } from '../inspect/options.ts'
 import { type PreviewPlatform, previewImage } from '../inspect/preview.ts'
 import { type SelectionOptions, selectedDataset, selectPlane } from '../inspect/selection.ts'
+import { type PictureInput, splitPicture } from '../picture.ts'
 import type { ImageInput } from '../source.ts'
 import { normalize } from './features.ts'
 import { match, type Picture, result } from './match.ts'
 import { verify } from './verify.ts'
 
+export type LocateInput<Input> = PictureInput<Input, SelectionOptions>
 export interface LocateOptions<Input> {
-  in: Input
+  in: LocateInput<Input>
   part?: SelectionOptions
   whole?: SelectionOptions
 }
@@ -54,17 +56,19 @@ async function picture({ input, options }: Source, platform: PreviewPlatform): P
 }
 
 export async function locateWith<Input>(
-  part: Input,
+  part: LocateInput<Input>,
   options: LocateOptions<Input>,
   open: (input: Input, options: SelectionOptions) => Promise<Source>,
   platform: PreviewPlatform,
 ) {
   if (!options || options.in === undefined) throw invalidInput('Set "in" to the picture to search.')
   checkKeys(options, ['in', 'part', 'whole'], 'locate option')
-  checkOptions('extract', options.part ?? {})
-  checkOptions('extract', options.whole ?? {})
-  const p = await picture(await open(part, options.part ?? {}), platform)
-  const source = await open(options.in, options.whole ?? {})
+  const first = splitPicture<Input, SelectionOptions>(part, options.part ?? {})
+  const second = splitPicture<Input, SelectionOptions>(options.in, options.whole ?? {})
+  checkOptions('extract', first.options)
+  checkOptions('extract', second.options)
+  const p = await picture(await open(first.file, first.options), platform)
+  const source = await open(second.file, second.options)
   const w = await picture(source, platform)
   const found = match(p, w)
   // A small placement can be read once at native resolution. A second

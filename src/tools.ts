@@ -11,6 +11,7 @@ import type { ConvertFacts, ConvertInput, ConvertOptions, ConvertResult } from '
 import type { FormatPlatform } from './inspect/formats.ts'
 import { type FileReader, givenFormats } from './inspect/given-formats.ts'
 import * as source from './inspect/source.ts'
+import type { PictureInput } from './picture.ts'
 import type { Program, SinkOptions } from './programs/types.ts'
 import type { ImageInput } from './source.ts'
 import { parts } from './tools-parts.ts'
@@ -68,7 +69,8 @@ export function createTools({ codecs = [], readers = [], ...unknown }: ToolsOpti
     return entry.convert(input, recipe, options)
   }
 
-  const openImage: (input: ImageInput | URL, options?: OpenOptions) => Opening = blocks.openImage
+  const openImage: (input: PictureInput<ImageInput | URL>, options?: OpenOptions) => Opening =
+    blocks.openImage
   const run: (
     input: ImageInput | URL,
     program: Program,

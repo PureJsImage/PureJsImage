@@ -13,6 +13,9 @@ const place = {
   at: true,
   axes: true,
   channel: true,
+  stored: true,
+  component: true,
+  kind: true,
   frame: true,
   level: true,
   ...inspect,
@@ -29,10 +32,18 @@ const preview: Names<PreviewOptions> = {
   contactSheet: true,
   ...extract,
 }
-const calls = { inspect, openInspection: inspect, extract, readPoint, preview }
+const calls = { inspect: place, openInspection: inspect, extract, readPoint, preview }
 
 /** An option that is ignored gives a wrong answer without a message, or a loop that never ends. */
 export function checkOptions(call: keyof typeof calls, options: object, session = false) {
+  if ('stored' in options && options.stored !== undefined && typeof options.stored !== 'boolean')
+    throw invalidInput('Set "stored" to true or false.')
+  if (
+    'kind' in options &&
+    options.kind !== undefined &&
+    !['color', 'values', 'mask', 'labels'].some((k) => k === options.kind)
+  )
+    throw invalidInput('Set "kind" to color, values, mask or labels.')
   const names = Object.keys(calls[call]).filter((name) => !(session && Object.hasOwn(file, name)))
   for (const key of Object.keys(options)) {
     if (names.includes(key)) continue
