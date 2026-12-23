@@ -1,5 +1,6 @@
 import type { AbortOptions } from '../../../abort.ts'
 import type { ImageCodec } from '../../../codec.ts'
+import { decodeJpeg } from '../../../codecs/jpeg-decoder-entry.ts'
 import { isTiff } from '../../../codecs/tiff-signature.ts'
 import { ImageError, invalidInput, unsupportedOperation } from '../../../errors.ts'
 import { type ImageLimits, validateImageDimensions } from '../../../limits.ts'
@@ -55,14 +56,14 @@ async function preview(
       let i = tail.length - 1
       while (i > 1 && tail[i] === 0) i--
       if (tail[i] !== 217 || tail[i - 1] !== 255) continue
-      const { jpegCodec } = await import('../../../codecs/jpeg.ts')
-      const meta = await jpegCodec.metadata(source, limits, options)
+      const { jpegRasterInput } = await import('../../../codecs/jpeg-input.ts')
+      const meta = await jpegRasterInput.metadata(source, limits, options)
       if (
         meta.width === p.width &&
         meta.height === p.height &&
         (meta.colorSpace === 'ycbcr' || meta.colorSpace === 'rgb' || meta.colorSpace === 'gray')
       )
-        return { source, jpegCodec, meta }
+        return { meta, open: () => decodeJpeg(source, limits, options) }
     } catch (error) {
       if (!(error instanceof ImageError) || options.signal?.aborted) throw error
     }
@@ -112,11 +113,7 @@ export function dngDisplay(
     },
     async createDecoder(source, limits, options) {
       const { d, jpeg, metadata } = await picture(source, limits, options)
-      if (jpeg) {
-        const decoder = await jpeg.jpegCodec.createDecoder?.(jpeg.source, limits, options)
-        if (!decoder) throw unsupportedOperation('Cannot read DNG preview. Choose the raw image.')
-        return decoder
-      }
+      if (jpeg) return jpeg.open()
       const { width, height } = metadata
       return {
         width,

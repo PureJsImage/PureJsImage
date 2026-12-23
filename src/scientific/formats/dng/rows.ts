@@ -46,7 +46,9 @@ async function coded(d: Dng, bytes: Uint8Array, w: number, h: number, options: A
     }
     return data
   }
-  const { jpegxlCodec: codec } = await import('../../../codecs/jpegxl.ts')
+  const { createJpegXlCodecDecoder, readJpegXlCodecMetadata } = await import(
+    '../../../codecs/jpegxl-codec-decoder.ts'
+  )
   const source = new MemorySource(bytes)
   const limits = {
     ...defaultImageLimits,
@@ -55,15 +57,14 @@ async function coded(d: Dng, bytes: Uint8Array, w: number, h: number, options: A
     maxPixels: w * h,
     maxDecodedBytes: 64 * mib,
   }
-  const meta = await codec.metadata(source, limits, options)
+  const meta = await readJpegXlCodecMetadata(source, limits, options)
   if (!d.float && meta.bitDepth !== d.bits)
     throw invalidInput('JPEG XL sample depth differs from DNG BitsPerSample.')
-  const decoder = await codec.createDecoder?.(source, limits, {
+  const decoder = await createJpegXlCodecDecoder(source, limits, {
     colorOutput: 'preserve',
     ...(options.signal ? { signal: options.signal } : {}),
   })
-  if (!decoder || decoder.width !== w || decoder.height !== h)
-    throw invalidInput('Wrong DNG tile dimensions.')
+  if (decoder.width !== w || decoder.height !== h) throw invalidInput('Wrong DNG tile dimensions.')
   const mode = (d.channels === 1 ? 'gray' : 'rgb') + (d.float ? 'f32' : d.bits <= 8 ? '8' : '16')
   if (decoder.pixelFormat !== mode)
     throw unsupportedOperation(`Expected ${mode} in DNG tile, got ${decoder.pixelFormat}.`)
