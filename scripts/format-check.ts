@@ -4,6 +4,7 @@ import { Worker } from 'node:worker_threads'
 import { browsers, message } from './format-check/browsers.ts'
 import { type FileResult, paths } from './format-check/files.ts'
 import { formats } from './format-check/formats.ts'
+import { report } from './format-check/report.ts'
 
 const { positionals, values } = parseArgs({
   allowPositionals: true,
@@ -91,8 +92,7 @@ const engines = await browsers(name, files, jobs).catch((e: unknown) => {
   return {}
 })
 save({ files, errors, engines })
-const { report } = await import('./format-check/report.ts')
-const result = await report(name, format, files, errors, engines, values.fuzz)
+const result = report(name, format, files, errors, engines, values.fuzz)
 save(result)
 console.log(JSON.stringify({ name, pass: result.pass, rows: result.rows, errors }, null, 2))
 if (!result.pass) process.exitCode = 1

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { createReadStream, existsSync } from 'node:fs'
 import { createServer } from 'node:http'
-import { build } from 'esbuild'
+import { build, stop } from 'esbuild'
 import { chromium, firefox, webkit } from 'playwright'
 
 export interface Input {
@@ -26,6 +26,7 @@ export async function browsers(name: string, files: Input[], jobs: number) {
     write: false,
     external: ['node:*', '../../tests/helpers/pdf.ts'],
   })
+  await stop()
   const base = `/${randomUUID()}/`
   const server = createServer((req, res) => {
     const path = req.url ?? ''
@@ -66,11 +67,15 @@ export async function browsers(name: string, files: Input[], jobs: number) {
           let next = 0
           await Promise.all(
             Array.from({ length: Math.min(jobs, files.length) }, async () => {
-              const page = await browser.newPage()
+              let page = await browser.newPage()
               await page.goto(url)
               for (let i = next++; i < files.length; i = next++) {
                 const file = files[i]
                 if (!file) continue
+                if (page.isClosed()) {
+                  page = await browser.newPage()
+                  await page.goto(url)
+                }
                 const timer = setTimeout(() => void page.close().catch(() => {}), 90000)
                 try {
                   const observed: unknown = await page.evaluate(`window.check("${i}")`)
