@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test'
 import { build } from 'esbuild'
+import sharp from 'sharp'
 import { sharedPdf } from '../tests/helpers/jbig2.ts'
-import { draw, gray, inkFigure, pdf } from '../tests/helpers/pdf.ts'
+import { draw, gray, inkFigure, pdf, streamObject } from '../tests/helpers/pdf.ts'
 
 test('opens a scanned PDF page from a local File', async ({ page, baseURL }) => {
   const { outputFiles } = await build({
@@ -34,6 +35,15 @@ test('opens a scanned PDF page from a local File', async ({ page, baseURL }) => 
       },
       [...file],
     )
+  const jpeg = await sharp({ create: { width: 2, height: 1, channels: 3, background: 'black' } })
+    .jpeg({ quality: 100, chromaSubsampling: '4:4:4' })
+    .toBuffer()
+  const direct = streamObject(
+    '/Subtype/Image/Width 2/Height 1/BitsPerComponent 8/ColorSpace/DeviceRGB' +
+      '/Filter/DCTDecode/DecodeParms<</ColorTransform 0>>',
+    jpeg.toString('latin1'),
+  )
+  expect(await pixelsOf(pdf(draw, direct))).toEqual([0, 128, 128, 0, 128, 128])
   const tint = pdf(
     draw,
     gray(

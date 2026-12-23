@@ -690,3 +690,17 @@ it('clips decoded CMYK components before mixing the inks', async () => {
   )
   expect(await samples(pdf(draw, image))).toEqual([236, 0, 140, 46, 49, 146])
 })
+
+it('honors ColorTransform zero for baseline and progressive PDF JPEGs', async () => {
+  for (const progressive of [false, true]) {
+    const jpeg = await sharp({ create: { width: 2, height: 1, channels: 3, background: 'black' } })
+      .jpeg({ progressive, quality: 100, chromaSubsampling: '4:4:4' })
+      .toBuffer()
+    const image = streamObject(
+      '/Subtype/Image/Width 2/Height 1/BitsPerComponent 8/ColorSpace/DeviceRGB' +
+        '/Filter/DCTDecode/DecodeParms<</ColorTransform 0>>',
+      jpeg.toString('latin1'),
+    )
+    expect(await samples(pdf(draw, image))).toEqual([0, 128, 128, 0, 128, 128])
+  }
+})

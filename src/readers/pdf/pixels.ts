@@ -28,6 +28,7 @@ async function* compressed(
   region?: Area,
   stripHeight?: number,
   color?: string,
+  pdfColorTransform?: 0 | 1,
 ) {
   const limits = resolveLimits({ maxPixels: 24000000, maxDecodedBytes: 96 << 20 })
   if (
@@ -43,6 +44,7 @@ async function* compressed(
     fig.encoding === 'DCTDecode'
       ? await (await import('../../codecs/jpeg-decode.ts')).createJpegDecoder(source, limits, {
           clampChroma: true,
+          ...(pdfColorTransform !== undefined && { pdfColorTransform }),
           ...(color === 'Lab' && { fullSizeTransform: integerIdct }),
         })
       : data[0] === 255 && data[1] === 79
@@ -116,6 +118,13 @@ export async function* compressedRgb(
   if (d.has('SMaskInData') && d.get('SMaskInData') !== 0) unsupported()
   let space = await spaceOf(file, d, resources)
   const data = await file.data(s, true)
+  // The JPEG Adobe marker takes precedence over this PDF instruction.
+  const transform =
+    encoding === 'DCTDecode'
+      ? file.params(d, file.filters(d).length - 1).get('ColorTransform')
+      : undefined
+  if (transform !== undefined && transform !== 0 && transform !== 1)
+    throw unsupportedOperation('Use a PDF program for this JPEG color transform.')
   const images =
     encoding === 'JPXDecode' && space.channels === 4
       ? [
@@ -126,7 +135,7 @@ export async function* compressedRgb(
             resolveLimits({ maxDecodedBytes: 96 << 20 }),
           ),
         ]
-      : compressed(data, fig, scale, region, stripHeight, space.kind)
+      : compressed(data, fig, scale, region, stripHeight, space.kind, transform)
   const profile =
     space.kind === 'rgb' && space.profile && !d.has('Decode')
       ? parseRgbIccTransform(space.profile)
