@@ -339,6 +339,10 @@ it('opens object streams with and without a hybrid table', async () => {
     expect(await samples(file)).toEqual(blackWhite)
   }
 })
+it('prefers the table of a hybrid file to its stream', async () => {
+  const turned = '<</Type/Page/Parent 2 0 R/Contents 4 0 R/Rotate 180>>'
+  expect(await samples(packedPdf(true, turned))).toEqual([...blackWhite].reverse())
+})
 it('selects a later page without renumbering its figures', async () => {
   const file = twoPages()
   const report = await inspect(file, { page: 2 })

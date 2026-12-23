@@ -128,7 +128,15 @@ export class File {
         }
         d = dict(l.value())
         const hybrid = d.get('XRefStm')
-        if (hybrid !== undefined) await this.crossStream(integer(hybrid), entries)
+        if (hybrid !== undefined) {
+          // The table marks objects that only newer readers see as free. Its other entries count.
+          const hidden = new Map<number, Location>()
+          await this.crossStream(integer(hybrid), hidden)
+          for (const [id, loc] of hidden) {
+            const listed = entries.get(id)
+            if (!listed || ('offset' in listed && listed.offset < 0)) entries.set(id, loc)
+          }
+        }
       } else d = await this.crossStream(pos, entries)
       for (const [id, loc] of entries) if (!this.locations.has(id)) this.locations.set(id, loc)
       for (const [key, v] of d) if (!this.trailer.has(key)) this.trailer.set(key, v)
