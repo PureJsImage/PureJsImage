@@ -1,0 +1,284 @@
+import { readFileSync } from 'node:fs'
+import { deflateSync } from 'node:zlib'
+import sharp from 'sharp'
+import { expect, it } from 'vitest'
+import { openImage } from '../src/blocks/index.ts'
+import { convert } from '../src/convert/index.ts'
+import { ImageError } from '../src/errors.ts'
+import { extract, inspect, readPoint } from '../src/inspect/index.ts'
+import { dngReader } from '../src/scientific/readers/dng.ts'
+import { MemorySource } from '../src/source.ts'
+import { makeDng, opcode } from './support/dng.ts'
+import { readNpy } from './support/programs/read-values.ts'
+
+const sensor = readFileSync('tests/fixtures/dng/sensor.dng')
+it('keeps sensor coordinates, levels and stored samples', async () => {
+  expect(await inspect(sensor)).toMatchObject({
+    format: 'DNG',
+    dng: {
+      pictures: [{ role: 'mosaic', width: 8, height: 6 }],
+      cfa: [0, 1, 1, 2],
+      activeArea: [0, 0, 6, 8],
+      whiteLevel: [65535],
+      blackLevel: [0],
+    },
+  })
+  expect(await readPoint(sensor, { x: 2, y: 1 })).toMatchObject({
+    value: 1194,
+    sampleType: 'uint16',
+  })
+  const region = { x: 1, y: 1, width: 2, height: 1 }
+  const { npy } = await extract(sensor, { region })
+  expect([...Array.from(readNpy(npy).data)]).toEqual([1177, 1194])
+  expect((await openImage(sensor).pixels()).data[1]).toBe(1041)
+})
+it('uses a full camera JPEG and lets the caller choose raw development', async () => {
+  const preview = await sharp({
+    create: { width: 8, height: 6, channels: 3, background: '#ff0000' },
+  })
+    .jpeg()
+    .toBuffer()
+  const dng = makeDng({ preview })
+  expect((await inspect(dng)).dng?.pictures.map((p) => p.role)).toEqual(['mosaic', 'preview'])
+  const auto = await convert(dng, { format: 'webp' })
+  expect(auto.report).toContain('8 x 6 embedded JPEG')
+  expect((await sharp(auto.bytes).raw().toBuffer())[0]).toBeGreaterThan(240)
+  const raw = await convert(dng, { format: 'png' }, { reader: 'purejsimage/codecs/dng-raw' })
+  expect(raw.report).toContain('Developed DNG')
+  expect((await sharp(raw.bytes).raw().toBuffer())[0]).toBeLessThan(50)
+})
+it('names other camera formats without showing a TIFF thumbnail', async () => {
+  for (const ext of ['cr2', 'nef', 'arw']) {
+    const file = Buffer.from(sensor)
+    file.writeUInt16LE(50606, file.indexOf(Buffer.from([18, 198, 1, 0])))
+    expect((await inspect(file, { name: `test.${ext}` })).message).toContain(ext.toUpperCase())
+  }
+})
+it('reads two interleaved predictors and retains unsigned samples', async () => {
+  // SOF3 at 12 bits, DC code 0 means no difference. Both planes start at 2048.
+  const pixels = Uint8Array.of(
+    255,
+    216,
+    255,
+    195,
+    0,
+    14,
+    12,
+    0,
+    6,
+    0,
+    4,
+    2,
+    0,
+    17,
+    0,
+    1,
+    17,
+    0,
+    255,
+    196,
+    0,
+    20,
+    0,
+    1,
+    ...new Uint8Array(16),
+    255,
+    218,
+    0,
+    10,
+    2,
+    0,
+    0,
+    1,
+    0,
+    1,
+    0,
+    0,
+    ...new Uint8Array(6),
+    255,
+    217,
+  )
+  const file = makeDng({ compression: 7, pixels })
+  expect((await readPoint(file, { x: 7, y: 5 })).value).toBe(2048)
+})
+it('undoes a floating point predictor and keeps the raw float', async () => {
+  const pixels = deflateSync(Uint8Array.of(63, 1, 64, 128, 0, 0, 0, 0))
+  const file = makeDng({
+    width: 2,
+    height: 1,
+    bits: 32,
+    linear: 1,
+    pixels,
+    compression: 8,
+    extra: [
+      [339, 3, [3]],
+      [317, 3, [3]],
+    ],
+  })
+  expect((await readPoint(file, { x: 1, y: 0 })).value).toBe(2)
+})
+it('reads JPEG XL at its stored precision', async () => {
+  // Same cjxl grayscale ramp as jpegxl.test.ts. imagecodecs decodes row 1 as 1462 through 2632.
+  const pixels = Buffer.from(
+    'ff0a1050181437020804010068004b12a5428524564b126827484a48cad952425242ee1692129212',
+    'hex',
+  )
+  expect(
+    (
+      await readPoint(
+        makeDng({ pixels, width: 5, height: 3, linear: 1, bits: 12, compression: 52546 }),
+        { x: 3, y: 1 },
+      )
+    ).value,
+  ).toBe(2340)
+})
+it('applies black and white, gain, crop and orientation and reports a skipped correction', async () => {
+  const gain = new Uint8Array(80),
+    v = new DataView(gain.buffer)
+  for (const [i, n] of [0, 0, 6, 8, 0, 1, 1, 1, 1, 1].entries()) v.setUint32(4 * i, n)
+  v.setFloat64(40, 1)
+  v.setFloat64(48, 1)
+  v.setUint32(72, 1)
+  v.setFloat32(76, 2)
+  const pixels = new Uint8Array(new Uint16Array(48).fill(40).buffer)
+  const file = makeDng({
+    pixels,
+    extra: [
+      [50714, 3, [20]],
+      [50717, 3, [100]],
+      [50719, 3, [1, 1]],
+      [50720, 3, [5, 4]],
+      [274, 3, [6]],
+      [51009, 7, opcode(9, gain)],
+      [51022, 7, opcode(3, new Uint8Array(56))],
+    ],
+  })
+  const r = await convert(file, { format: 'png' })
+  expect(r).toMatchObject({ width: 4, height: 5 })
+  expect(r.report).toContain('FixVignetteRadial')
+  expect(new Set(await sharp(r.bytes).raw().toBuffer())).toEqual(new Set([188]))
+})
+it('bounds 512 seeded damaged DNGs', async () => {
+  let seed = 5
+  function next() {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    return seed
+  }
+  for (let i = 0; i < 512; i++) {
+    const input = makeDng()
+    for (let k = 0; k < 3; k++) input[next() % 300] = next() >>> 24
+    const source = new MemorySource(i % 3 === 0 ? input.subarray(0, next() % input.length) : input)
+    try {
+      const doc = await dngReader.open({ primary: { id: 'test', source } })
+      const ds = await doc.openDataset('raw')
+      for await (const b of ds.readPlane({ displayAxes: ['x', 'y'], fixedIndices: [] }))
+        if (!b.data.length) throw Error('Empty block')
+    } catch (e) {
+      expect(e).toBeInstanceOf(ImageError)
+    }
+  }
+}, 3000)
+
+it('uses a smaller JPEG only when it covers the requested output', async () => {
+  const preview = await sharp({
+    create: { width: 4, height: 3, channels: 3, background: '#116644' },
+  })
+    .jpeg()
+    .toBuffer()
+  const file = makeDng({ preview })
+  const tags = new DataView(file.buffer)
+  tags.setUint32(534, 4, true)
+  tags.setUint32(546, 3, true)
+  expect((await convert(file, { format: 'png', width: 4 })).report).toContain('4 x 3 embedded JPEG')
+  expect((await convert(file, { format: 'png' })).report).toContain('Developed DNG')
+})
+it('keeps all three lossy LinearRaw planes equal to an independent JPEG decode', async () => {
+  const pixels = await sharp(Buffer.from(Array.from({ length: 144 }, (_, i) => (i * 157) % 256)), {
+    raw: { width: 8, height: 6, channels: 3 },
+  })
+    .jpeg({ chromaSubsampling: '4:4:4' })
+    .toBuffer()
+  const file = makeDng({ linear: 3, compression: 34892, bits: 8, pixels })
+  const oracle = await sharp(pixels).raw().toBuffer()
+  for (let channel = 0; channel < 3; channel++) {
+    const { npy } = await extract(file, { channel })
+    expect(Array.from(readNpy(npy).data)).toEqual([...oracle.filter((_, k) => k % 3 === channel)])
+  }
+})
+it('linearizes before black subtraction and replaces a flagged pixel before an identity warp', async () => {
+  const warp = new Uint8Array(68),
+    view = new DataView(warp.buffer)
+  view.setUint32(0, 1)
+  view.setFloat64(4, 1)
+  view.setFloat64(52, 0.5)
+  view.setFloat64(60, 0.5)
+  const pixels = new Uint8Array(48).fill(2)
+  pixels[19] = 0
+  const file = makeDng({
+    bits: 8,
+    pixels,
+    extra: [
+      [50712, 3, [0, 1, 60]],
+      [50713, 3, [2, 2]],
+      [50714, 3, [10, 10, 10, 10]],
+      [50715, 3, Array(8).fill(5)],
+      [50716, 3, Array(6).fill(5)],
+      [50717, 3, [100]],
+      [51008, 7, opcode(4, new Uint8Array(8))],
+      [51022, 7, opcode(1, warp)],
+    ],
+  })
+  expect((await readPoint(file, { x: 3, y: 2 })).value).toBe(0)
+  const picture = await convert(file, { format: 'png' })
+  expect(picture.report).not.toMatch(/Skipped/)
+  expect(new Set(await sharp(picture.bytes).raw().toBuffer())).toEqual(new Set([188]))
+})
+it('refuses an unknown compression when reading samples', async () => {
+  await expect(readPoint(makeDng({ compression: 45678 }), { x: 0, y: 0 })).rejects.toThrow(
+    /compression 45678/,
+  )
+})
+
+it('keeps neutral LinearRaw gray under two illuminants and forward matrices', async () => {
+  const f = [0.43607, 0.38515, 0.143, 0.22249, 0.71689, 0.06062, 0.01392, 0.0971, 0.71419]
+  const file = makeDng({
+    linear: 3,
+    bits: 8,
+    pixels: new Uint8Array(8 * 6 * 3).fill(64),
+    extra: [
+      [50778, 3, [17]],
+      [50779, 3, [21]],
+      [50722, 11, [1, 0, 0, 0, 1, 0, 0, 0, 1]],
+      [50964, 11, f],
+      [50965, 11, f],
+      [50730, 3, [1]],
+    ],
+  })
+  const r = await convert(file, { format: 'png' })
+  expect(new Set(await sharp(r.bytes).raw().toBuffer())).toEqual(new Set([188]))
+})
+
+it('limits reads of large uncompressed strips and preserves packed 12-bit samples', async () => {
+  const packed = makeDng({
+    bits: 12,
+    width: 2,
+    height: 1,
+    linear: 1,
+    pixels: Uint8Array.of(0x12, 0x34, 0x56),
+  })
+  expect((await readPoint(packed, { x: 1, y: 0 })).value).toBe(0x456)
+  const input = makeDng({ width: 512, height: 320 })
+  let largest = 0
+  const r = await convert(
+    {
+      size: input.length,
+      async read(i, n) {
+        largest = Math.max(largest, n)
+        return input.subarray(i, i + n)
+      },
+    },
+    { format: 'png', width: 32 },
+  )
+  expect(r.width).toBe(32)
+  expect(largest).toBeLessThanOrEqual(262144)
+})
