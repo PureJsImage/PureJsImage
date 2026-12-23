@@ -9,7 +9,7 @@ import { resolveLimits } from '../../limits.ts'
 import { MemorySource } from '../../source.ts'
 import { paint, rgb, spaceOf, unsupported } from './colors.ts'
 import type { File } from './file.ts'
-import { bounds, type Figure, info, type Page, pageSize } from './pages.ts'
+import { bounds, compressedColorKey, type Figure, info, type Page, pageSize } from './pages.ts'
 import { placeRgb } from './place.ts'
 import { bad, bound, integer, type Stream, stream } from './syntax.ts'
 
@@ -154,10 +154,7 @@ export async function decode(
   bound(n <= 24000000)
   const mask = layer && !stream(file.get(d.get('SMask'))) ? file.get(d.get('Mask')) : null
   if (encoding === 'DCTDecode' || encoding === 'JPXDecode') {
-    if (Array.isArray(mask))
-      throw unsupportedOperation(
-        'Use a PDF program for a JPEG or JPEG 2000 picture with a color key.',
-      )
+    if (Array.isArray(mask)) throw unsupportedOperation(compressedColorKey)
     for await (const pixels of compressedRgb(file, fig, scale, region))
       return { pixels, alpha: undefined }
     bad()
@@ -324,8 +321,6 @@ export async function compose(file: File, page: Page, layers: Figure[]) {
       work <= 120000000 &&
         out.length + 4 * w * h + (packed ? stride * mh : 4 * mw * mh) <= 110 << 20,
     )
-    if (mask?.dict.has('Matte'))
-      throw unsupportedOperation('Use a PDF program for preblended masks.')
     const { pixels, alpha } = await decode(file, fig, true)
     const opacity =
       mask && spec

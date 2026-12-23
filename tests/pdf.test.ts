@@ -473,6 +473,7 @@ it('refuses a JPEG color key instead of showing the hidden pixels', async () => 
     jpeg.toString('latin1'),
   )
   const file = pdf(draw, image)
+  expect((await inspect(file)).pdf?.pages[0]?.scan).toBe(false)
   await expect(samples(file, { dataset: 0 })).rejects.toThrow(/color key/)
   await expect(samples(file)).rejects.toThrow(/color key/)
 })
@@ -487,6 +488,7 @@ it('rejects a short soft mask instead of turning missing pixels white', async ()
 
 it('clamps the result when a preblended white pixel rounds above white', async () => {
   const file = pdf(draw, gray('\x81\x80', '/SMask 6 0 R'), '', [gray('\x80\x80', '/Matte [0]')])
+  expect((await inspect(file)).pdf?.pages[0]?.scan).toBe(false)
   expect(await samples(file, { dataset: 0 })).toEqual(Array(6).fill(255))
 })
 

@@ -37,6 +37,7 @@ export interface Figure extends Picture, State {
   source: Stream
   resources: Dict
   index: number
+  scanIssue?: string
 }
 export interface Page {
   /** Why the page cannot be read as a scan. With `damaged` and `complex`, some figures can be missing. */
@@ -139,6 +140,8 @@ function inline(l: Lexer, file: File) {
   if (l.word() !== 'EI') bad()
   return { dict: d, start: 0, id: 0, gen: 0, inline: Uint8Array.from(data) }
 }
+export const compressedColorKey =
+  'Use a PDF program for a JPEG or JPEG 2000 picture with a color key.'
 export function info(file: File, s: Stream) {
   const d = s.dict
   const stencil = file.get(d.get('ImageMask')) === true
@@ -150,13 +153,20 @@ export function info(file: File, s: Stream) {
     1,
   )
   bound(width <= 100000 && height <= 100000)
-  const mask = stream(file.get(d.get('SMask'))) ?? stream(file.get(d.get('Mask')))
+  const value = stream(file.get(d.get('SMask'))) ?? file.get(d.get('Mask'))
+  const mask = stream(value)
+  const scanIssue = mask?.dict.has('Matte')
+    ? 'Use a PDF program for preblended masks.'
+    : Array.isArray(value) && (encoding === 'DCTDecode' || encoding === 'JPXDecode')
+      ? compressedColorKey
+      : undefined
   return {
     width,
     height,
     bits,
     encoding,
     stencil,
+    ...(scanIssue ? { scanIssue } : {}),
     ...(mask ? { mask: file.filters(mask.dict).at(-1) ?? 'raw' } : {}),
   }
 }
@@ -342,7 +352,7 @@ function classify(file: File, page: Page, figures: Figure[]) {
     const [x, y, r, b] = bounds(fig)
     if (x >= r || y >= b) continue
     const [a, c, d, e] = fig.matrix
-    if (fig.unsafe || !axisAligned(fig.matrix)) return
+    if (fig.unsafe || fig.scanIssue || !axisAligned(fig.matrix)) return
     const source = fig.source.dict
     const mask =
       fig.mask && (stream(file.get(source.get('SMask'))) ?? stream(file.get(source.get('Mask'))))

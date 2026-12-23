@@ -254,13 +254,17 @@ export async function readPdf(context: ScientificOpenContext, limits: Required<I
         if (selected.unsupported === 'damaged')
           throw invalidInput(`Page ${number} is damaged. Try a PDF program to render it.`)
         if (selected.text || selected.drawings) refuse(selected)
-        if (!selected.scan) refuse(selected)
         const layers = figures
           .slice(selected.firstDataset, selected.firstDataset + selected.count)
           .filter((f) => {
             const [x, y, r, b] = bounds(f)
             return x < r && y < b
           })
+        if (!selected.scan) {
+          const issue = layers.find((fig) => fig.scanIssue)?.scanIssue
+          if (issue) throw unsupportedOperation(issue)
+          refuse(selected)
+        }
         return Promise.resolve(dataset(cache, file, limits, layers, selected))
       },
     }
