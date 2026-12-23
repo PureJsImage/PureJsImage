@@ -16,8 +16,13 @@ When it finds noise, the list and the difference picture show only the places th
 The percentage still counts every difference. Sharp edges can look changed and small edits can
 be lost. Choose **Every difference** to turn the estimate off, or **Fixed** to set your own limit.
 
-Choose a changed place to outline it in both pictures. The table lists up to five
-of the largest changes. Red shows a higher value in After and blue a lower one.
+Two scans of one page can have another paper color, light, contrast and sharpness. The page says
+what differs everywhere, and the list shows what changed beyond that. The same works for a photo
+that was made brighter or warmer before an edit.
+
+Choose a changed place to outline it in both pictures. The table lists up to 20
+of the largest changes, or five when Before is the smaller picture and noise was found.
+Red shows a higher value in After and blue a lower one.
 Save the comparison as PNG and the numbers as CSV. The first row covers the whole comparison.
 
 Drag on a picture to skip an area, or enter its X, Y, width and height and choose **Skip area**.

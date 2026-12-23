@@ -780,7 +780,7 @@ await view.close()`,
       },
     ],
     returns:
-      'A chain. `table()` gives the numbers. Its first row covers the whole picture, and up to five more rows give the largest changed places. `file()` gives a PNG with both pictures and the difference: red for higher values, blue for lower ones. Read `report` of the table first. These are the columns.',
+      'A chain. `table()` gives the numbers. Its first row covers the whole picture, and up to 20 more rows give the largest changed places. `file()` gives a PNG with both pictures and the difference: red for higher values, blue for lower ones. Read `report` of the table first. These are the columns.',
     fields: [
       {
         name: 'x, y, width, height',
@@ -808,7 +808,7 @@ await view.close()`,
         name: 'noise',
         type: '0 to 255',
         description:
-          'The estimated noise from compression or resizing. Present only when some was found. Then the places and the picture show only what stands out. The first row counts every difference.',
+          'The estimated noise from compression, resizing or scanning. Present only when some was found. Then the places and the picture show only what stands out. The first row counts every difference.',
       },
       {
         name: 'withX, withY, withWidth, withHeight',

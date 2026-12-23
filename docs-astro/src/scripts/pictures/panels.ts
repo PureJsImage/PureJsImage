@@ -95,15 +95,23 @@ export function showChanges(
     const share = different < 1 && percent === 100 ? 'Over 99.999%' : `${percent}%`
     if (noise === undefined) summary.append(h('strong', {}, `${share} of pixels changed`))
     else {
+      // The report says it when paper, light or contrast differ in the whole picture.
+      const everywhere = report
+        .match(
+          /(This picture (?:is|has) .*?|The two pictures differ .*?)\. The list of places/u,
+        )?.[1]
+        ?.replaceAll('This picture', 'After')
+        .replaceAll('"with"', 'Before')
       const headline = places.length
-        ? `${places.length === 5 ? 'At least ' : ''}${places.length} likely change${places.length === 1 ? '' : 's'}`
-        : 'No local change stands out from compression'
+        ? `${report.includes('in at least') ? 'At least ' : ''}${places.length} likely change${places.length === 1 ? '' : 's'}`
+        : `No local change stands out from ${everywhere ? 'that' : 'compression'}`
+      if (everywhere) summary.append(h('p', {}, `${everywhere}. The places leave this out.`))
       summary.append(h('strong', {}, headline))
       summary.append(
         h(
           'p',
           {},
-          `${share} of pixels differ. Compression or resizing can change values across the picture. Estimated noise is ${noise} out of 255. Small edits can be lost. Sharp edges can look changed.`,
+          `${share} of pixels differ. ${everywhere ? '' : 'Compression or resizing can change values across the picture. '}Estimated noise is ${noise} out of 255. Small edits can be lost. Sharp edges can look changed.${/no colors, so a change of color/u.test(report) ? ' One picture has no colors, so a change of color alone is not listed.' : ''}`,
         ),
       )
     }
@@ -157,7 +165,7 @@ export function showChanges(
   })
   list.append(...buttons)
   element('places').append(
-    h('h2', {}, places.length ? 'Largest changes (up to five)' : 'No places marked'),
+    h('h2', {}, places.length ? 'Largest changes' : 'No places marked'),
     list,
     h(
       'p',
