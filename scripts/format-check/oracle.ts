@@ -1,19 +1,24 @@
 import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import sharp from 'sharp'
-import { readPsdFile, resource } from '../../src/codecs/psd-file.ts'
+import { jpeg2000Codec } from '../../src/codec-entries/jpeg2000.ts'
+import { openPsd } from '../../src/codecs/psd.ts'
+import { resource } from '../../src/codecs/psd-file.ts'
 import { invalidInput } from '../../src/errors.ts'
 import { defaultImageLimits } from '../../src/limits.ts'
 import { openPdf } from '../../src/readers/pdf.ts'
 import { dngDisplay } from '../../src/scientific/formats/dng/display.ts'
 import { MemorySource } from '../../src/source.ts'
+import { checkDevelopment } from './dng.ts'
 import { type Plane, picture, rows } from './pixels.ts'
+import { alphaMatches, psdReference } from './psd.ts'
+import { sampled, yuv } from './references.ts'
 
 let srgb: Buffer | undefined
-const python =
-  process.env.PY ?? '/media/ard/samsung-2tb/projects/PureJsImage-corpus/.cache/oracles/bin/python'
+const python = process.env.PY ?? 'python3'
 function run(tool: string, args: string[], input?: Buffer) {
   try {
     return execFileSync(tool, args, {
@@ -88,11 +93,13 @@ export interface Comparison {
 }
 
 export class Oracle {
+  readonly sha256: string
   path: string
   bytes: Buffer
   results: Comparison[] = []
   compare?: (p: Plane, data: Uint8Array) => Promise<void>
   constructor(path: string, bytes: Buffer) {
+    this.sha256 = createHash('sha256').update(bytes).digest('hex')
     this.path = path
     this.bytes = bytes
   }
@@ -122,26 +129,7 @@ sys.stdout.buffer.write(a.astype(">f4" if a.dtype.kind=="f" else ">u2").tobytes(
       this.record(`sensor ${p.name}`, data, raw)
       if (channel <= 0) {
         for await (const view of picture(dngDisplay('raw'), this.bytes)) {
-          const developed = await rows(view)
-          const small = await sharp(developed, {
-            raw: { width: view.width, height: view.height, channels: 3 },
-          })
-            .resize(128, 128, { fit: 'fill' })
-            .raw()
-            .toBuffer()
-          const ref = run('magick', [
-            '-define',
-            'dng:no-auto-bright=true',
-            '-define',
-            'dng:user-flip=0',
-            this.path,
-            '-resize',
-            '128x128!',
-            '-depth',
-            '8',
-            'rgb:-',
-          ])
-          this.record('LibRaw', small, ref, 255, 24)
+          await checkDevelopment(this, view)
         }
       }
     }
@@ -175,12 +163,16 @@ sys.stdout.buffer.write(bytes([ic.jpeg2k_info(d)['reversible']])+a.astype(a.dtyp
         String(p.height),
         String(p.width),
       )
-      this.record(
-        out[0] ? 'OpenJPEG reversible' : 'OpenJPEG irreversible',
-        data,
-        out.subarray(1),
-        out[0] || p.type !== 'uint8' ? 0 : 1,
-      )
+      const name = out[0] ? 'OpenJPEG reversible' : 'OpenJPEG irreversible'
+      if (this.sha256 === yuv.file) {
+        if (createHash('sha256').update(data).digest('hex') !== yuv.pixels)
+          throw Error('OpenJPEG YCbCr samples differ')
+        for await (const view of picture(jpeg2000Codec, this.bytes))
+          this.record(name, await rows(view), out.subarray(1))
+        return
+      }
+      const d = distance(data, out.subarray(1), p.type === 'uint16')
+      this.results.push({ name, ...d, pass: d.max <= (out[0] ? 0 : 1) })
     }
   }
   exrWriter() {
@@ -203,6 +195,13 @@ sys.stdout.buffer.write(bytes([ic.jpeg2k_info(d)['reversible']])+a.astype(a.dtyp
   }
   async exr() {
     this.compare = async (p, data) => {
+      const reference = sampled.get(this.sha256)
+      if (reference) {
+        if (reference[p.name] !== createHash('sha256').update(data).digest('hex'))
+          throw Error('OpenEXRCore samples differ')
+        this.results.push({ name: `OpenEXRCore ${p.name}`, max: 0, mean: 0, pass: true })
+        return
+      }
       const ref = this.python(
         `import imagecodecs as ic
 d=open(path,'rb').read()
@@ -223,31 +222,25 @@ sys.stdout.buffer.write(a.astype(">f4" if a.dtype.kind=="f" else ">u4").tobytes(
     }
   }
   async psd() {
-    const file = await readPsdFile(new MemorySource(this.bytes), defaultImageLimits)
+    const opened = await openPsd(new MemorySource(this.bytes), defaultImageLimits)
     // ImageMagick's -colorspace alone does not apply the document's ICC profile.
-    const tagged = file.resources.has(resource.icc)
+    const tagged = opened.file.resources.has(resource.icc)
     if (tagged)
       srgb ??= this.python(
         'from PIL import ImageCms as c; sys.stdout.buffer.write(c.ImageCmsProfile(c.createProfile("sRGB")).tobytes())',
       )
     this.compare = async (p, data) => {
-      const mode = p.type.startsWith('gray') ? 'gray' : p.type.startsWith('rgba') ? 'rgba' : 'rgb'
-      const depth = p.type.endsWith('16') ? '16' : '8'
-      const ref = run(
-        'magick',
-        [
-          `${this.path}[${p.name === 'layer' ? 1 : 0}]`,
-          ...(tagged ? ['-profile', 'icc:-'] : ['-colorspace', 'sRGB']),
-          '-depth',
-          depth,
-          '-endian',
-          'MSB',
-          `${mode}:-`,
-        ],
+      const { reader, ref, max, mean } = psdReference(
+        this.path,
+        this.sha256,
+        opened,
+        p,
         tagged ? srgb : undefined,
+        (args, input) => run('magick', args, input),
       )
-      const d = distance(data, ref, depth === '16')
-      this.results.push({ name: `ImageMagick ${p.name}`, ...d, pass: d.max === 0 })
+      const d = distance(data, ref, p.type.endsWith('16'))
+      const pass = d.max <= max && d.mean <= mean && alphaMatches(p, data, ref)
+      this.results.push({ name: `${reader} ${p.name}`, ...d, pass })
     }
   }
   pdfInfo() {

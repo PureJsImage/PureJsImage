@@ -1,10 +1,10 @@
 import {
+  adaptedSrgbMatrix,
   applyRgbIcc,
   linearToSrgb,
   parseCmykIccTransform,
   parseGrayIccTransform,
   parseRgbIccTransform,
-  tiffCieLabToSrgb,
   writeCmykIcc,
 } from '../../codecs/icc.ts'
 import { unsupportedOperation } from '../../errors.ts'
@@ -96,6 +96,7 @@ interface Space {
   gamma?: number[]
   matrix?: number[]
   range?: number[]
+  lab?: Float64Array
 }
 async function color(file: File, v: Value, res: Dict, depth = 0): Promise<Space> {
   bound(depth < 6)
@@ -120,12 +121,16 @@ async function color(file: File, v: Value, res: Dict, depth = 0): Promise<Space>
     const params = dict(d)
     const white = file.nums(params.get('WhitePoint'), 3)
     if (white.some((n) => n <= 0) || white[1] !== 1) bad()
-    if (kind === 'Lab')
+    if (kind === 'Lab') {
+      const x = white[0] ?? bad(),
+        z = white[2] ?? bad()
       return {
+        lab: adaptedSrgbMatrix(Float64Array.of(x, 0, 0, 0, 1, 0, 0, 0, z), [x, 1, z]),
         channels: 3,
         kind,
         range: [0, 100, ...file.nums(params.get('Range') ?? [-100, 100, -100, 100], 4)],
       }
+    }
     if (kind === 'CalGray') {
       const gamma = file.get(params.get('Gamma')) ?? 1
       if (typeof gamma !== 'number' || gamma <= 0) bad()
@@ -175,6 +180,10 @@ export async function spaceOf(file: File, d: Dict, res: Dict) {
   if (!cs && file.filters(d).at(-1) === 'JPXDecode') return { kind: 'embedded', channels: 3 }
   return color(file, cs, res)
 }
+function unlab(t: number) {
+  return t > 6 / 29 ? t * t * t : ((116 * t - 16) * 27) / 24389
+}
+
 export function rgb(
   data: Uint8Array,
   width: number,
@@ -185,7 +194,7 @@ export function rgb(
   key?: number[],
   alpha?: Uint8Array,
 ) {
-  const { channels, kind, palette, profile, gamma, matrix } = space
+  const { channels, kind, palette, profile, gamma, matrix, lab } = space
   if (![1, 2, 4, 8, 16].includes(bits)) unsupported()
   const row = Math.ceil((width * channels * bits) / 8)
   if (data.length < row * height) bad()
@@ -232,8 +241,16 @@ export function rgb(
         p += 3
         continue
       } else if (kind === 'cmyk') packed = ink(a, b, c, v[3] ?? 0)
-      else if (kind === 'Lab') packed = tiffCieLabToSrgb(a, b, c)
-      else if (matrix && gamma) {
+      else if (lab) {
+        const fy = (a + 16) / 116
+        const X = unlab(fy + b / 500),
+          Y = unlab(fy),
+          Z = unlab(fy - c / 200)
+        for (let i = 0; i < 9; i += 3) {
+          const value = X * (lab[i] ?? 0) + Y * (lab[i + 1] ?? 0) + Z * (lab[i + 2] ?? 0)
+          packed = (packed << 8) | byte(linearToSrgb(value))
+        }
+      } else if (matrix && gamma) {
         const u = a ** (gamma[0] ?? 0),
           s = b ** (gamma[1] ?? 0),
           t = c ** (gamma[2] ?? 0)

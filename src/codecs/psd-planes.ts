@@ -3,6 +3,7 @@ import { throwIfAborted } from '../abort.ts'
 import { ImageError, invalidInput, truncatedInput, unsupportedOperation } from '../errors.ts'
 import { type ImageSource, SourceReader } from '../source.ts'
 import { type PsdFile, type Span, uint16, uint32 } from './psd-file.ts'
+import { zipSpans } from './psd-zip.ts'
 
 /** The rows of one channel. Reading on is cheap. An earlier row may start the channel again. */
 export interface Plane {
@@ -117,6 +118,9 @@ class PackedPlane implements Plane {
   async close(): Promise<void> {}
 }
 
+// A source error must reach the caller even when we can retry the ZIP layout.
+class ZipError extends ImageError {}
+
 /** Bytes out of a zlib stream, in order. */
 class Inflater {
   readonly #reader: ReadableStreamDefaultReader<Uint8Array>
@@ -159,18 +163,27 @@ class Inflater {
     }
   }
 
-  async #next(): Promise<void> {
+  async finish(): Promise<void> {
+    if (this.#at === this.#chunk.length) await this.#next(true)
+    if (this.#at !== this.#chunk.length) throw invalidInput('Extra ZIP data in a PSD channel')
+  }
+
+  async #next(atEnd = false): Promise<void> {
     let next: ReadableStreamReadResult<Uint8Array>
     try {
       next = await this.#reader.read()
     } catch (error) {
       if (this.#sourceError) throw this.#sourceError
       if (error instanceof ImageError) throw error
-      throw invalidInput(
+      throw new ZipError(
+        'INVALID_INPUT',
         'Cannot read the ZIP data of this PSD. Save with PackBits (RLE) or without compression. Try "dataset" for a different picture.',
       )
     }
-    if (next.done) throw cutOff()
+    if (next.done) {
+      if (atEnd) return
+      throw new ZipError('TRUNCATED_INPUT', 'The ZIP data of this PSD is cut off')
+    }
     this.#chunk = next.value
     this.#at = 0
   }
@@ -205,6 +218,7 @@ class ZipPlane implements Plane {
   readonly #shape: PlaneShape
   readonly #rowBytes: number
   readonly #predicted: boolean
+  readonly #last: boolean
   readonly #scratch: Uint8Array
   #stream: Inflater | undefined
   #row = 0
@@ -215,7 +229,9 @@ class ZipPlane implements Plane {
     before: number,
     shape: PlaneShape,
     predicted: boolean,
+    last = false,
   ) {
+    this.#last = last
     this.#open = () => new Inflater(source, span)
     this.#before = before
     this.#shape = shape
@@ -234,6 +250,7 @@ class ZipPlane implements Plane {
     await this.#stream.take((row - this.#row) * this.#rowBytes)
     const bytes = count * this.#rowBytes
     await this.#stream.take(bytes, output)
+    if (this.#last && row + count === this.#shape.height) await this.#stream.finish()
     if (this.#predicted)
       for (let at = 0; at < bytes; at += this.#rowBytes)
         undoPrediction(
@@ -322,9 +339,46 @@ export async function mergedPlanes(
   }
   if (compression !== 2 && compression !== 3) throw unknownCompression(compression)
   const span = { offset: start, length: source.size - start }
-  return wanted.map(
-    (channel) => new ZipPlane(source, span, channel * planeBytes, file, compression === 3),
-  )
+  const predicted = compression === 3
+  if (channels === 1) return [new ZipPlane(source, span, 0, file, predicted, true)]
+
+  // Try a shared stream first. A separate stream ends after the first channel.
+  // Only then walk the Deflate codes. Reuse the boundaries for later channels.
+  let spans: Span[] | undefined
+  return wanted.map((channel) => {
+    let plane = new ZipPlane(
+      source,
+      span,
+      channel * planeBytes,
+      file,
+      predicted,
+      channel === channels - 1,
+    )
+    let separate = false
+    return {
+      async read(row, count, output) {
+        if (!spans) {
+          try {
+            return await plane.read(row, count, output)
+          } catch (error) {
+            if (!(error instanceof ZipError)) throw error
+            const parts = await zipSpans(source, start, planeBytes, channels, signal)
+            if (parts.length === 1) throw error
+            spans = parts
+          }
+        }
+        if (!separate) {
+          const part = spans[channel]
+          if (!part) throw invalidInput('Missing PSD channel')
+          await plane.close()
+          plane = new ZipPlane(source, part, 0, file, predicted, true)
+          separate = true
+        }
+        return plane.read(row, count, output)
+      },
+      close: () => plane.close(),
+    }
+  })
 }
 
 /** Open one channel of a layer. It has its own compression. */

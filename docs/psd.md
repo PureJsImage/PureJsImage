@@ -78,7 +78,7 @@ file with 5,000 layers stays a short report: one pass reads the list in pieces o
 place and name of each layer. The text and the effects are read for the 40 layers of the page.
 
 A layer is drawn alone, with its transparency and its mask. These parts are listed and not applied:
-opacity, blend mode, clipping, effects and a soft edge of the mask. The `changes` of `convert` then
+opacity, fill opacity, blend mode, clipping, effects and a soft edge of the mask. The `changes` of `convert` then
 have the code `PARTS_NOT_DRAWN`, and the message names each part. Text comes as the pixels that
 Photoshop stored. The library does not put layers together.
 
@@ -104,12 +104,13 @@ await writeFile('art.png', await image.keepIcc().png().toUint8Array())
 
 Rows are read and decoded in bands of up to 64. A thumbnail 400 pixels wide from a picture of 10,000 x
 10,000 pixels needed 13 to 63 MiB of memory above the running program, for files of 43 MB to 1.2 GB.
-A crop reads only its rows, except in files with ZIP, where the rows above it are unpacked too.
+A crop reads only its rows in raw and PackBits files. ZIP works with one stream for the whole
+picture or one per channel, including files from ImageMagick. The reader tries one stream first.
+If it ends after one channel, the reader scans the compressed data with a 64 KiB buffer to
+find the other streams. It unpacks the rows above a crop too.
 
 ## Not supported
 
-- A merged picture with one ZIP stream per channel, as ImageMagick writes it. Save with
-  `-compress RLE` instead. ZIP with one stream for the whole picture works.
 - Writing PSD files.
 - Putting layers together, and drawing effects, adjustments, or text that has no stored pixels.
 - Smart objects open as the pixels that Photoshop drew. The file inside is not read.

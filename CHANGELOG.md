@@ -6,6 +6,8 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Added
 
+- Read [PSD and PSB](docs/psd.md) pictures with a separate ZIP stream for each channel. For OpenEXR with UINT or subsampled color, `inspect` now suggests a channel.
+
 - Programs saved by 0.29.0 or later keep working in later versions, with the same steps, values and defaults. A test runs 114 of them. See [saved chains](docs/blocks.md#save-a-chain-and-run-it-again).
 - [Check a format](docs/architecture/format-check.md) against other readers, real files, damaged files and three browsers with `node scripts/format-check.ts`.
 - Use the same DNG preview, OpenEXR channels and JPEG 2000 map reader in one-file apps and the short functions. See [how to add a format](docs/architecture/add-a-format.md).
@@ -50,6 +52,9 @@ All notable changes to PureJsImage are documented in this file.
 - A URL as text, or a `file:` URL, gives a message that says what to pass.
 
 ### Fixed
+
+- [DNG development](docs/dng.md) clips sensor values before demosaicing and corrects dark corners. A matching smaller preview can guide brightness.
+- [PDF figures](docs/pdf.md) use the declared Lab white point and keep JPEG padding out of the picture. Gray JPEGs honor the PDF decode values.
 
 - PSD ZIP errors suggest another compression. A separate ZIP stream for each channel can cause this error even when the file is intact.
 - DNG previews and region reads use the default crop even when the embedded JPEG is larger.

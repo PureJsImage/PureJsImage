@@ -150,6 +150,8 @@ it('opens a layer alone with its transparency and its mask', async () => {
   const input = withLayers([
     {
       name: 'masked',
+      opacity: 128,
+      blocks: [['iOpa', bytes(51, 0, 0, 0)]],
       left: 2,
       top: 2,
       width: 4,
@@ -161,6 +163,8 @@ it('opens a layer alone with its transparency and its mask', async () => {
   const { layers } = await inspect(input)
   expect(layers?.items[0]).toMatchObject({ mask: 'on', x: 2, y: 2 })
   const picture = await convert(input, { format: 'png', dataset: 1 })
+  expect(picture.report).toContain('opacity of 50%')
+  expect(picture.report).toContain('fill opacity of 20%')
   const { width, height, data } = PNG.sync.read(Buffer.from(picture.bytes))
   expect([width, height]).toEqual([4, 3])
   for (let i = 0; i < 12; i++) {

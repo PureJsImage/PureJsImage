@@ -92,6 +92,10 @@ stencils, color keys and image masks. A scan must cover at least 90% of the
 page on a 64 by 64 sampling grid. Hidden OCR text in render mode 3 is allowed.
 With no choice, a single page opens as a scan. Several pages need a choice.
 
+For JPEG figures, the reader repeats the last visible chroma sample at the edge.
+It applies the PDF decode values to gray JPEGs and uses the declared white point
+to convert Lab colors to sRGB.
+
 JPEG rounding, JPEG 2000 reconstruction, color profiles and the way a viewer
 samples image edges can change the pixel values. Keep the PDF for the original
 samples. The reader handles one-ink Type 2 tint functions. More complex

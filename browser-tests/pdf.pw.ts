@@ -17,16 +17,25 @@ test('opens a scanned PDF page from a local File', async ({ page, baseURL }) => 
     r.fulfill({ contentType: 'text/javascript', body: outputFiles[0]?.text ?? '' }),
   )
   await page.goto(url)
-  const inks = await page.evaluate(
-    async (bytes) => {
-      const path = '/pdf.js'
-      const { openImage }: typeof import('purejsimage/browser') = await import(path)
-      const pixels = await openImage({ file: Uint8Array.from(bytes), dataset: 0 }).pixels()
-      return [...pixels.data]
-    },
-    [...inkFigure()],
+  const lab = pdf(
+    draw,
+    gray(
+      '\x80\xb0\xa0\x70\x60\x58',
+      '/ColorSpace [/Lab <</WhitePoint[.9642 1 .82491]/Range[-128 127 -128 127]>>]',
+    ),
   )
-  expect(inks).toEqual([69, 175, 218, 7, 72, 117, 49, 51, 116, 223, 232, 10])
+  const pixelsOf = (file: Uint8Array) =>
+    page.evaluate(
+      async (bytes) => {
+        const path = '/pdf.js'
+        const { openImage }: typeof import('purejsimage/browser') = await import(path)
+        const pixels = await openImage({ file: Uint8Array.from(bytes), dataset: 0 }).pixels()
+        return [...pixels.data]
+      },
+      [...file],
+    )
+  expect(await pixelsOf(lab)).toEqual([198, 79, 68, 0, 120, 170])
+  expect(await pixelsOf(inkFigure())).toEqual([69, 175, 218, 7, 72, 117, 49, 51, 116, 223, 232, 10])
   for (const input of [
     pdf(),
     sharedPdf(),

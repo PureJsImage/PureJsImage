@@ -9,6 +9,8 @@ import { jpegCodec } from '../src/codec-entries/jpeg.ts'
 import { pngCodec } from '../src/codec-entries/png.ts'
 import { encodeTiffDocument } from '../src/codecs/tiff.ts'
 import { copiesCommand } from '../src/copies/cli.ts'
+import { groups } from '../src/copies/search.ts'
+import type { CopyLink } from '../src/copies/types.ts'
 import { createImageLibrary, findCopies, openView } from '../src/index.ts'
 import { extract } from '../src/inspect/node.ts'
 import { nodeRuntime } from '../src/node-runtime.ts'
@@ -813,6 +815,61 @@ it('does not join two pages through a picture they share', async () => {
   expect(
     result.groups.some((g) => g.names.includes('input-2') && g.names.includes('input-3')),
   ).toBe(false)
+})
+
+it('joins two crops that overlap when the whole photo is there too', async () => {
+  const whole = texture(3, 256, 192)
+  const crop = (left: number) => {
+    const data = new Uint8Array(160 * 192)
+    for (let y = 0; y < 192; y++)
+      data.set(whole.subarray(y * 256 + left, y * 256 + left + 160), y * 160)
+    return photo(data, 160, 192).png().toBuffer({})
+  }
+  const crops = [await crop(0), await crop(96)]
+  const without = await findCopies(crops)
+  expect(without.links).toMatchObject([{ kind: 'shared' }])
+  expect(without.groups).toEqual([])
+  const result = await findCopies([...crops, await photo(whole, 256, 192).png().toBuffer({})])
+  expect(result.groups.map(({ files }) => files)).toEqual([['input-1', 'input-2', 'input-3']])
+})
+
+it('keeps pages apart when they agree in all of their overlap', async () => {
+  // The figure is at the end of one page and at the start of the other.
+  const figure = texture(1, 128, 128)
+  const page = (seed: number, at: number) => {
+    const data = texture(seed, 256, 256)
+    for (let y = 0; y < 128; y++)
+      data.set(figure.subarray(y * 128, y * 128 + 128), (y + at) * 256 + at)
+    return photo(data, 256, 256).png().toBuffer({})
+  }
+  const result = await findCopies([
+    await photo(figure, 128, 128).png().toBuffer({}),
+    await page(4, 128),
+    await page(5, 0),
+  ])
+  expect(
+    result.groups.some((g) => g.files.includes('input-2') && g.files.includes('input-3')),
+  ).toBe(false)
+})
+
+it('puts a small copy with the shot it agrees with best', () => {
+  const entry = (file: string) => ({
+    ...{ stamp: '', members: [], digest: file, pixels: file, hash: '' },
+    facts: { file, picture: { file }, width: 100, height: 100, format: 'jpeg', bytes: 1 },
+    gray: { width: 1, height: 1, data: new Uint8Array(1) },
+  })
+  const link = (from: string, to: string, kind: CopyLink['kind'], same: number): CopyLink => ({
+    ...{ from, to, kind, same, step: 'hash', share: 0.8, scale: 1, turn: 0 },
+    ...{ mirrored: false, inverted: false, corners: [] },
+  })
+  const names = ['first.jpg', 'second.jpg', 'small.jpg']
+  const [first = '', second = '', small = ''] = names
+  const found = groups(names.map(entry), [
+    link(first, second, 'separate-shot', 0.95),
+    link(small, first, 'resized', 0.93),
+    link(small, second, 'resized', 1),
+  ])
+  expect(found.map(({ files }) => files)).toEqual([[second, small]])
 })
 
 it('opens the actual spelling of a name in both fresh and cached searches', async () => {

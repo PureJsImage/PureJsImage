@@ -350,10 +350,27 @@ export function groups(entries: Entry[], links: CopyLink[]) {
     if (file !== name) parent.set(file, name)
     return name
   }
-  // A common crop must not join two pages already known to differ.
+  const pictures = new Map(entries.map(({ facts }) => [facts.file, facts]))
+  const wholes = new Map<string, Set<string>>()
+  for (const { from, to, kind, corners } of links) {
+    const whole = pictures.get(to)
+    if (!whole || !joins(kind)) continue
+    const x = whole.width * 0.02,
+      y = whole.height * 0.02
+    if (
+      corners.some((p) => p.x < -x || p.y < -y || p.x > whole.width + x || p.y > whole.height + y)
+    )
+      continue
+    wholes.set(from, (wholes.get(from) ?? new Set()).add(to))
+  }
+  // A common crop must not join two pages already known to differ. Two crops of one photo that
+  // overlap also share only a part, but both lie inside that photo.
   const apart = new Map<string, Set<string>>()
   for (const { from, to, kind } of links) {
     if (joins(kind)) continue
+    const around = wholes.get(to)
+    if (kind === 'shared' && around && [...(wholes.get(from) ?? [])].some((w) => around.has(w)))
+      continue
     for (const [a, b] of [
       [from, to],
       [to, from],
@@ -367,7 +384,9 @@ export function groups(entries: Entry[], links: CopyLink[]) {
     entries,
     links.filter((l) => joins(l.kind)),
   )
-  merge: for (const l of copies) {
+  // The best agreement goes first. A small copy of one shot also looks like the shot before it.
+  const best = copies.toSorted((a, b) => b.same - a.same || b.share - a.share)
+  merge: for (const l of best) {
     let a = root(l.from),
       b = root(l.to)
     if (a === b) continue

@@ -38,6 +38,7 @@ export interface MadePsd {
   readonly height: number
   /** The bytes of each channel of the merged picture. */
   readonly planes: readonly Uint8Array[]
+  readonly separate?: boolean
   readonly compression?: PsdCompression
   readonly palette?: Uint8Array
   readonly resources?: readonly (readonly [id: number, data: Uint8Array])[]
@@ -102,6 +103,7 @@ function pack(
   depth: number,
   compression: PsdCompression,
   big: boolean,
+  separate = false,
 ): Uint8Array {
   const rows = planes.flatMap((plane) =>
     Array.from({ length: rowBytes ? plane.length / rowBytes : 0 }, (_, y) =>
@@ -115,6 +117,13 @@ function pack(
     return bytes(u16(1), ...lengths, ...packed)
   }
   const ready = compression === 3 ? rows.map((row) => predict(row, depth)) : rows
+  if (separate) {
+    const height = rows.length / planes.length
+    return bytes(
+      u16(compression),
+      ...planes.map((_, i) => deflateSync(bytes(...ready.slice(i * height, (i + 1) * height)))),
+    )
+  }
   return bytes(u16(compression), deflateSync(bytes(...ready)))
 }
 
@@ -190,6 +199,6 @@ export function makePsd(options: MadePsd): Uint8Array {
       ),
     ),
     block(layerSection, big),
-    pack(planes, rowBytesOf(width, depth), depth, compression, big),
+    pack(planes, rowBytesOf(width, depth), depth, compression, big, options.separate),
   )
 }

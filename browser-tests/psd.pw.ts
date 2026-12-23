@@ -98,3 +98,24 @@ test('lists a faint layer after a page ending in empty layers', async ({ page })
   )
   expect(layer).toMatchObject({ index: 40, name: 'faint', opacity: 0.004 })
 })
+
+declare const convertPsd: typeof import('../src/convert/index.ts')
+
+test('reads a merged PSD with a ZIP stream per channel', async ({ page }) => {
+  await loadBundles(page, { convertPsd: 'src/convert/index.ts' })
+  const file = makePsd({
+    width: 2,
+    height: 1,
+    compression: 2,
+    separate: true,
+    planes: [1, 2, 3].map((n) => Uint8Array.of(n, 255 - n)),
+  })
+  const value = await page.evaluate(
+    async (bytes) => {
+      const result = await convertPsd.convert(Uint8Array.from(bytes), { format: 'png' })
+      return [...result.bytes]
+    },
+    [...file],
+  )
+  expect([...PNG.sync.read(Buffer.from(value)).data]).toEqual([1, 2, 3, 255, 254, 253, 252, 255])
+})
