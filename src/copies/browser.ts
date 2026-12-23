@@ -74,7 +74,11 @@ export async function findCopies(files: Iterable<Question<Listed>>, options: Opt
             const sources = new Map<string, Input>()
             let count = 0
             for (const item of files) {
-              if (!(item instanceof File) && !('input' in item))
+              if (
+                !item ||
+                typeof item !== 'object' ||
+                (!(item instanceof File) && !('input' in item))
+              )
                 return { sources, count, inventory: '' }
               const { name, input } = namedInput(item)
               if (input === query?.input) self = name
