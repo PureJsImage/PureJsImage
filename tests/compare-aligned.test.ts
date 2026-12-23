@@ -250,3 +250,37 @@ it('compares an exact turned crop in both directions across brightness ranges', 
     })
   }
 })
+
+async function scans(marks: number) {
+  const width = 336
+  const height = 464
+  const raw = { width, height, channels: 1 as const }
+  const page = new Uint8Array(width * height).fill(248)
+  for (let i = 0; i < marks; i++) {
+    const x = 32 + ((i * 59 + i * i * 17) % 268)
+    const y = 32 + ((i * 137 + i * i * 11) % 396)
+    for (let v = 0; v < 5 + (i % 5); v++)
+      for (let u = 0; u < 4 + (i % 4); u++)
+        if ((i * 77 + u * 27 + v * v * 53) % 13 < 7) page[(y + v) * width + x + u] = 20
+  }
+  for (let i = 0; i < page.length; i++)
+    page[i] = Number(page[i]) - ((Math.imul(i, i + 773) >>> 8) % 4)
+  const before = await sharp(page, { raw }).png().toBuffer()
+  const after = await sharp(page, { raw })
+    .rotate(1.5, { background: '#f8f8f8' })
+    .linear(0.76, 13)
+    .jpeg({ quality: 85 })
+    .toBuffer()
+  return openImage(before).compare({ with: after, align: 'auto' }).table()
+}
+
+it('aligns scattered marks on otherwise blank paper', async () => {
+  const table = await scans(28)
+  expect(table.row(0).turn).toBeCloseTo(1.5, 1)
+  expect(table.row(0).scale).toBeCloseTo(1, 2)
+  expect(table.rowCount).toBe(1)
+})
+
+it('asks for more detail when one mark cannot fix the position', async () => {
+  await expect(scans(1)).rejects.toThrow(/same size.*omit align/)
+})

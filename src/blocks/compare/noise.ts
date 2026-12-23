@@ -126,13 +126,14 @@ export class Evidence {
     scale: number | undefined,
     small: Small,
     grow: (bytes: number) => void,
+    sparse: boolean,
   ): Noise | undefined {
     if (scale === undefined && !this.#varies) return
     const other = this.#otherLight(small)
     return (
-      (other && this.#scans(count, small, grow)) ||
+      (other && this.#scans(count, small, grow, sparse)) ||
       this.#select(count, scale) ||
-      (other === false ? this.#scans(count, small, grow) : undefined)
+      (other === false ? this.#scans(count, small, grow, sparse) : undefined)
     )
   }
 
@@ -175,12 +176,17 @@ export class Evidence {
    * Two scans or two versions of a photo differ in most cells. Leave out what differs everywhere
    * and keep the cells that still differ, or nothing when the pictures do not fit each other.
    */
-  #scans(count: Uint32Array, small: Small, grow: (bytes: number) => void): Noise | undefined {
+  #scans(
+    count: Uint32Array,
+    small: Small,
+    grow: (bytes: number) => void,
+    sparse: boolean,
+  ): Noise | undefined {
     const bytes = scanBytes(small)
     grow(bytes)
     const { sums: a, size, across } = this
     const place = new Uint32Array(count.length)
-    const found = compareScans(small, (number, x, y) => {
+    const found = compareScans(small, sparse, (number, x, y) => {
       const line = Math.floor((y * small.factor) / size) * across
       place[line + Math.floor((x * small.factor) / size)] = number + 1
     })

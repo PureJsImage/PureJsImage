@@ -4,7 +4,7 @@ import type { Location } from '../../locate/match.ts'
 import type { Layout, Step } from '../step.ts'
 import { sourceArea } from '../step.ts'
 import { Table, type TableColumn } from '../table.ts'
-import { lessDetail, mapped } from './align.ts'
+import { type Alignment, lessDetail, mapped } from './align.ts'
 import { Evidence, type Noise } from './noise.ts'
 import { Small, smallBytes } from './small.ts'
 
@@ -74,7 +74,7 @@ export function changeBytes(image: EngineImage) {
 export function countChanges(
   image: EngineImage,
   grow: (bytes: number) => void,
-  scale: number | undefined,
+  alignment: Alignment | undefined,
   tolerance: number,
 ): Scan<Changes> {
   const { size, across, down } = cellsOf(image)
@@ -182,7 +182,8 @@ export function countChanges(
         throw invalidInput(
           'No pixels to compare. Check the overlap, missing samples and ignore rectangles.',
         )
-      const noise = small && evidence.noise(count, scale, small, grow)
+      const scale = alignment?.found.scale
+      const noise = small && evidence.noise(count, scale, small, grow, alignment?.sparse ?? false)
       const { found, more } = largestOf(
         join(across, down, count, noise?.scans?.place, (cell) => ({
           left: left[cell] ?? 0,
