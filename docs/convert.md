@@ -16,11 +16,10 @@ console.log(result.mimeType, result.width, result.height) // image/webp 480 326
 npx purejsimage convert galaxy.jpg small.webp --width 480 --max-bytes 12000
 ```
 
-A photo is turned upright and changed to sRGB. Nothing is enlarged. EXIF, XMP and the color profile
-are not copied, so the place where a photo was taken stays private.
+Photos come out upright in sRGB without enlargement. Conversion drops EXIF, XMP and color profiles.
 
-It reads the image formats in [index.md](index.md#image-formats), and the FITS, GeoTIFF, NetCDF, microscope and
-other files that [`inspect`](inspect.md) opens. A chain of [blocks](blocks.md) can also be the input.
+Inputs include [images](index.md#image-formats), files [`inspect`](inspect.md) opens
+and chains of [blocks](blocks.md).
 
 ## Recipe
 
@@ -95,7 +94,7 @@ quality can drop to 1. If nothing fits, the error gives the smallest size tried.
 
 ## Send a picture to a service or a model
 
-Say what the receiver takes. The numbers belong to that service, so look them up.
+Use the service’s formats and limits.
 
 ```js
 import { convert } from 'purejsimage'
@@ -161,9 +160,8 @@ console.log(small.height, square.height) // 271 200
 ## When a file holds several images
 
 For a PDF, use `page` for a scan or `dataset` for a figure. `inspect` lists them.
-Check `datasets[].pdf.mask` before exporting a logo. A figure with a soft mask can
-come out on white even in a PNG. The PDF reader applies the mask before conversion,
-so `changes` can be empty. Keep the PDF if you need the original transparency.
+Check `datasets[].pdf.mask`. A soft mask can put a logo on white before conversion,
+even if you choose PNG and `changes` is empty.
 
 A slide gives its scan. For other files `convert` asks. The error has a `code` that starts with
 `CHOOSE_`, `choices` and `suggested`, a full recipe. `choose: 'suggested'` runs it.
@@ -176,8 +174,7 @@ const error = await convert('raman.wdf', { format: 'png' }).catch((error) => err
 console.log(error.code, error.choices[0].axis, error.choices[0].length) // CHOOSE_PLANE shift 4
 ```
 
-The command prints the same facts. Its exit code is 2, or 1 for a failure. The class
-`ChoiceError` and all types come from `purejsimage/convert`.
+The CLI exits 2 for a choice or 1 for failure. Import `ChoiceError` and types from `purejsimage/convert`.
 
 ## Third argument
 

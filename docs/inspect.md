@@ -52,8 +52,7 @@ These calls need version 0.29.0 or newer.
 
 ## The report from inspect
 
-If a path does not exist, `inspect` throws an `ImageError` before it can return a report.
-Once the file opens, check `status` for problems reading its contents.
+A missing path throws an `ImageError`. Otherwise check `status`.
 
 | `status` | Meaning |
 | --- | --- |
@@ -79,30 +78,9 @@ The report leaves out names that the file gives to its channels, because they ca
 
 ## List every figure in a PDF
 
-One call lists up to eight figures. Follow `nextDataset` until it is absent.
-Use `index` from each entry to open that figure. The position in the array starts
-at zero again on each call. PDF page numbers start at one.
-
-In Node.js, save this as `figures.mjs` and run `node figures.mjs paper.pdf`.
-Each line gives the file, figure index, page and size in pixels.
-
-```js
-import { inspect } from 'purejsimage'
-
-const file = process.argv[2]
-let dataset
-do {
-  const report = await inspect(file, { dataset })
-  if (report.status !== 'open') throw new Error(report.message)
-  for (const { index, pdf, width, height } of report.datasets) {
-    if (pdf) console.log(file, index, pdf.page, width, height)
-  }
-  dataset = report.nextDataset
-} while (dataset !== undefined)
-```
-
-In the shell, pass the value of `nextDataset` to the next call, for example
-`npx purejsimage inspect paper.pdf --dataset 8`.
+Use each entry's `index` and `pdf.page`. Pages start at 1.
+If `nextDataset` is 8, run `npx purejsimage inspect paper.pdf --dataset 8`.
+Repeat until there is no `nextDataset`.
 
 ## Choose a plane
 
