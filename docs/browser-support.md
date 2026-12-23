@@ -205,13 +205,13 @@ const findCopies = createFindCopies({ codecs: [jpegCodec], readers: [pdfReader] 
 
 | One file for a browser, minified | JPEG only | Gzip | All formats |
 | --- | ---: | ---: | ---: |
-| `createInspect` for `inspect` | 230 KB | 84 KB | 4.0 MB |
-| `createLocate` for `locate` | 404 KB | 147 KB | 4.1 MB |
-| `createFindCopies` for `findCopies` | 447 KB | 166 KB | 4.2 MB |
-| `createOpenView` for `openView` | 557 KB | 206 KB | 4.4 MB |
-| `createConvert` for `convert` | 710 KB | 269 KB | 4.6 MB |
+| `createInspect` for `inspect` | 238 KB | 87 KB | 4.2 MB |
+| `createLocate` for `locate` | 448 KB | 166 KB | 4.5 MB |
+| `createFindCopies` for `findCopies` | 509 KB | 190 KB | 4.5 MB |
+| `createOpenView` for `openView` | 567 KB | 211 KB | 4.5 MB |
+| `createConvert` for `convert` | 683 KB | 260 KB | 4.6 MB |
 
-PDF adds 135 KB, with the decoders for scans. `createConvert` makes files from a recipe. For steps such as
+PDF adds about 185 KB, with the decoders for scans. `createConvert` makes files from a recipe. For steps such as
 `threshold` use `createTools`. The report of `createInspect` names no next command.
 
 For a page that only resizes PNG files, use `createConvert`. Pass a `File` from a file picker to
@@ -274,8 +274,8 @@ Draw `gray` on a canvas and leave out `createImageLibrary` and `pngCodec` for th
 | --- | ---: | ---: |
 | Reader and canvas | 49 KB | 16 KB |
 | Reader and PNG codec | 268 KB | 95 KB |
-| `createTools` with the reader and the PNG codec | 795 KB | 304 KB |
-| `openImage`, `run` and `convert` from `purejsimage`, all formats | 4.38 MB | 1.50 MB |
+| `createTools` with the reader and the PNG codec | 872 KB | 338 KB |
+| `openImage`, `run` and `convert` from `purejsimage`, all formats | 4.69 MB | 1.63 MB |
 
 ## Compatibility coverage
 

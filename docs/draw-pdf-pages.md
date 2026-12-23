@@ -42,7 +42,7 @@ try {
 
 In a browser pass a File, Blob, bytes or an ImageSource and import `convert` from
 `purejsimage/browser`. Only the separate `purejsimage/pdf-pages` import loads the renderer.
-In a one-file browser build, `openPdfPages` took 379 kB minified or 145 kB gzip.
+In a one-file browser build, `openPdfPages` took 411 kB minified or 159 kB gzip.
 Including `convert` and all its optional chunks brought the totals to 4.77 MB and 1.67 MB.
 See the [measurements](architecture/pdf-pages.md#milestones).
 

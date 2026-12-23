@@ -66,7 +66,7 @@ Smaller apps and saved programs:
 
 - Build an app as one file with one short function and only the formats it needs. `purejsimage/tools` has
   [`createInspect`, `createConvert`, `createLocate`, `createFindCopies` and `createOpenView`](docs/browser-support.md#choose-one-function).
-  `inspect` with JPEG takes 230 KB in place of 4 MB. Pass `pdfReader` from `purejsimage/readers/pdf` to read PDF.
+  `inspect` with JPEG takes 238 KB in place of 4.2 MB. Pass `pdfReader` from `purejsimage/readers/pdf` to read PDF.
 - Programs saved by 0.29.0 or later keep working in later versions, with the same steps, values and defaults. A test runs
   114 of them. See [saved chains](docs/blocks.md#save-a-chain-and-run-it-again).
 - The [API reference](https://purejsimage.com/api/#one-call) has every option and result of `locate`, `findCopies`, `openView` and
