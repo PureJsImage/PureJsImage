@@ -549,3 +549,32 @@ it('includes the right edge in a scan reduction and retains the last source cell
   )
   expect([p.at(0, 99), p.at(1, 99), p.at(2, 99)]).toEqual([0, 0x0a0a0a, 0x1e1e1e])
 })
+it('reports an uncertain character map even when an embedded glyph exists', async () => {
+  const resource = `/Font<</A<</Subtype/Type0/BaseFont/Asia/Encoding/UniJIS-UTF16-H/DescendantFonts[<<${descriptor}>>]>>>>`
+  const page = await read(pageFile('BT /A 16 Tf 10 20 Td <0002> Tj ET', resource, boxes))
+  expect(page.notes[0]?.kind).toMatch(/mapping.*Asia/)
+})
+it('refuses a page where no visible character can be identified', async () => {
+  await expect(
+    read(
+      pageFile(
+        'BT /A 16 Tf 10 20 Td <0002> Tj ET',
+        '/Font<</A<</Subtype/Type0/BaseFont/Asia/Encoding/Identity-H/DescendantFonts[<<>>]>>>>',
+      ),
+    ),
+  ).rejects.toThrow(/character maps/)
+})
+it('charges CID width tables against the page working limit', async () => {
+  const resource = `/Font<</A<</Subtype/Type0/BaseFont/V/Encoding/Identity-H/DescendantFonts[<</W[2 [600]]${descriptor}>>]>>>>`
+  await expect(
+    read(pageFile('BT /A 16 Tf 10 20 Td <0002> Tj ET', resource, boxes), {
+      limits: { maxWorkingBytes: 100000 },
+    }),
+  ).rejects.toBeInstanceOf(ImageError)
+})
+it('uses the same reduction for an image ending on a horizontal edge', async () => {
+  const p = await read(
+    pageFile('1 0 0 3 0 0 cm BI /W 1 /H 5 /CS /G /BPC 8 ID \0\x0a\x14\x1e\x28 EI'),
+  )
+  expect([p.at(0, 97), p.at(0, 98), p.at(0, 99)]).toEqual([0, 0x0a0a0a, 0x1e1e1e])
+})

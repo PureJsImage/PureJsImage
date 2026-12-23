@@ -11,9 +11,11 @@ export interface Type3Procedure {
 
 export interface PageGlyph {
   /** The character code in the string, and how many bytes it takes. Word spacing applies to the single byte 32. */
-  readonly substitute?: string
   readonly code: number
   readonly bytes: number
+  /** A replacement or uncertain mapping for this glyph only. */
+  readonly issue?: string
+  readonly unknown?: boolean
   /** The advance in text units, where 1 is the font size. */
   readonly width: number
   /** Where vertical writing starts, in text units. */

@@ -34,20 +34,21 @@ async function shrink(
   src: Samples,
   w: number,
   h: number,
-  includeRight: boolean,
+  edges: number,
   stride = 0,
   table?: Uint8Array,
 ) {
   const { width, height, pixels, alpha } = src
   // Keep the last samples in the last visible cell, even when the grid
-  // includes a column on the right edge of the picture.
-  const columns = includeRight && width % w !== 0 ? w + 1 : w
+  // includes a sample on the right or bottom edge of the picture.
+  const columns = edges & 1 && width % w !== 0 ? w + 1 : w
+  const rows = edges & 2 && height % h !== 0 ? h + 1 : h
   const out = new Uint8Array(w * h * 3),
     matte = alpha && new Uint8Array(w * h)
   for (let j = 0, p = 0; j < h; j++) {
     if (file.budget.turns.due) await file.budget.turns.next()
-    const top = Math.floor((j * height) / h),
-      bottom = Math.floor(((j + 1) * height) / h)
+    const top = Math.floor((j * height) / rows),
+      bottom = j + 1 === h ? height : Math.floor(((j + 1) * height) / rows)
     for (let i = 0; i < w; i++, p++) {
       const left = Math.floor((i * width) / columns),
         right = i + 1 === w ? width : Math.floor(((i + 1) * width) / columns)
@@ -83,7 +84,7 @@ export async function loadPicture(
   resources: Dict,
   matrix: Matrix,
   room: Room,
-  includeRight: boolean,
+  edges: number,
 ): Promise<Picture> {
   const fig: Figure = {
     source,
@@ -121,7 +122,7 @@ export async function loadPicture(
         { width, height, pixels: bits.data, alpha: undefined },
         w,
         h,
-        includeRight,
+        edges,
         bits.row,
         table,
       )
@@ -147,8 +148,8 @@ export async function loadPicture(
     dict.delete('SMask')
     dict.delete('Mask')
     room.left += w * h * 4
-    const base = await loadPicture(file, { ...source, dict }, resources, matrix, room, includeRight)
-    const opacity = await loadPicture(file, mask, resources, matrix, room, includeRight)
+    const base = await loadPicture(file, { ...source, dict }, resources, matrix, room, edges)
+    const opacity = await loadPicture(file, mask, resources, matrix, room, edges)
     if (!soft && !opacity.stencil)
       for (let i = 0; i < opacity.pixels.length; i++)
         opacity.pixels[i] = 255 - Number(opacity.pixels[i])
@@ -167,7 +168,7 @@ export async function loadPicture(
     })) {
       const src = { width, height, pixels, alpha }
       return {
-        ...(reducing ? await shrink(file, src, w, h, includeRight) : src),
+        ...(reducing ? await shrink(file, src, w, h, edges) : src),
         stencil,
         back,
         smooth,
@@ -202,7 +203,7 @@ export async function loadPicture(
         : await decode(file, fig, false, scale)
   const src = { ...samples, width: sw, height: sh }
   return {
-    ...(sw > w || sh > h ? await shrink(file, src, w, h, includeRight) : src),
+    ...(sw > w || sh > h ? await shrink(file, src, w, h, edges) : src),
     stencil,
     back,
     smooth,

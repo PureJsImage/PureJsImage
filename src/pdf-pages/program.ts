@@ -67,6 +67,8 @@ export async function program(
   const visible = layers(file, root)
   const procedures = new Procedures()
   const glyphs = new Glyphs()
+  let readable = false,
+    missing = false
   const fonts = new Map<Dict, PageFont>()
   const images = new Map<Stream, Map<Dict, Map<string, Picture>>>()
   const active = new Set<Stream>()
@@ -96,7 +98,7 @@ export async function program(
     if (!(value instanceof Map)) return
     let found = fonts.get(value)
     if (!found) {
-      found = await openPageFont(file, value, options)
+      found = await openPageFont(file, value, options, room)
       fonts.set(value, found)
     }
     return found
@@ -163,12 +165,16 @@ export async function program(
     const entries = images.get(obj) ?? new Map<Dict, Map<string, Picture>>()
     const cache = entries.get(resources) ?? new Map<string, Picture>()
     // A reduction that ends on a pixel boundary includes that endpoint.
-    const right = !b && !c && a > 0 && Math.abs(e + a - Math.round(e + a)) < 1e-8
-    const key = [Math.hypot(m[0], m[1]), Math.hypot(m[2], m[3]), right].join(',')
+    const edges =
+      b || c
+        ? 0
+        : (a > 0 && Math.abs(e + a - Math.round(e + a)) < 1e-8 ? 1 : 0) +
+          (d < 0 && Math.abs(f - Math.round(f)) < 1e-8 ? 2 : 0)
+    const key = [Math.hypot(m[0], m[1]), Math.hypot(m[2], m[3]), edges].join(',')
     let pic = cache.get(key)
     if (!pic) {
       try {
-        pic = await loadPicture(file, obj, resources, m, room, right)
+        pic = await loadPicture(file, obj, resources, m, room, edges)
       } catch (e) {
         if (!(e instanceof ImageError) || e.code !== 'UNSUPPORTED_OPERATION') throw e
         note(`Picture skipped. ${e.message}`, shape)
@@ -251,6 +257,8 @@ export async function program(
           ])
           const { outline, procedure } = glyph
           if (procedure) {
+            if (glyph.issue) warn(glyph.issue)
+            else readable = true
             // A glyph of a Type 3 font paints with its own small program. Text modes do not apply.
             const matrix = multiply(m, procedure.matrix)
             const own = procedure.resources ?? resources
@@ -259,7 +267,9 @@ export async function program(
             const at = x || y ? translate(m, -x, -y) : m
             const drawn = s.mode ? glyphPath(outline, at, s.flat, room) : undefined
             const shape = drawn ? drawn.fill(room) : glyphs.fill(outline, at, s.flat, room)
-            if (glyph.substitute) note(`Font ${glyph.substitute} replaced`, shape)
+            if (glyph.issue) note(glyph.issue, shape)
+            if (glyph.unknown) missing = true
+            else readable = true
             if (s.mode % 4 === 0 || s.mode % 4 === 2) add(s, shape)
             if (drawn && (s.mode % 4 === 1 || s.mode % 4 === 2))
               add(s, drawn.stroke(room, s, true), true)
@@ -606,6 +616,10 @@ export async function program(
         0,
       )
     }
+  if (missing && !readable)
+    throw unsupportedOperation(
+      'Cannot identify the text. Save the PDF with embedded fonts and character maps.',
+    )
   if (file.rebuilt || file.repaired) note('Repaired PDF. Check the page number and contents.')
   return { marks, notes: [...notes.values()] }
 }

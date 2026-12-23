@@ -193,6 +193,7 @@ export function strokes(text: string, width: number, style: string) {
     const round = roundLetter(ch, width, slant)
     if (round) return round
   }
+  if (!letters[letter]) return
   const parts = [...(letters[letter] ?? letters['□'] ?? '').split(' ')]
   const accent = mark ? accents[mark] : undefined
   const body = parts.length
