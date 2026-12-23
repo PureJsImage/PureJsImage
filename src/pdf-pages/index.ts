@@ -16,6 +16,8 @@ import { numeric } from './state.ts'
 
 export type { DrawnPage } from '../picture.ts'
 
+export type PdfPages = Awaited<ReturnType<typeof openPdfPages>>
+
 export interface OpenOptions extends PageFontOptions {
   limits?: InspectionLimits
 }

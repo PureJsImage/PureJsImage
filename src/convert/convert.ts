@@ -6,7 +6,6 @@ import { photoMapImage, worldFileNames } from '../geo/readers/world-file-names.t
 import { ftypProbeLength, recognizeInputFormat, requiresOptIn } from '../input-format.ts'
 import { checkKeys } from '../input-keys.ts'
 import type { PhotoMetadata } from '../inspect/discover.ts'
-import { pageInput } from '../inspect/drawn-page.ts'
 import type { FormatPlatform, Formats } from '../inspect/formats.ts'
 import type { InspectionError, Session } from '../inspect/inspect.ts'
 import { imageLimits, inspectionLimits } from '../inspect/limits.ts'
@@ -247,7 +246,7 @@ export function createSingleConvert<Source>(host: ConvertHost<Source>) {
     if (isDrawnPage(input)) {
       const { withInput } = await import('../inspect/inspect.ts')
       return withInput(
-        pageInput(input),
+        (await import('../inspect/drawn-page.ts')).pageInput(input),
         options,
         (session) => use({ session, stored: true }),
         await formats.discover(),

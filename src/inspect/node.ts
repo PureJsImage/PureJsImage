@@ -1,6 +1,6 @@
 import { invalidInput } from '../errors.ts'
 import type { ImageInput } from '../node-source.ts'
-import { type PictureInput, splitPicture } from '../picture.ts'
+import { type DrawnPage, isDrawnPage, type PictureInput, splitPicture } from '../picture.ts'
 import { scan as scanFiles } from './collection.ts'
 import { discover } from './discover.ts'
 import { acquire } from './inspect.ts'
@@ -64,12 +64,17 @@ export async function extract(
 
 export type { DisplayPolicy, PreviewOptions, PreviewPanel, PreviewResult } from './preview.ts'
 export async function preview(
-  input: PictureInput<ImageInput | URL, SelectionOptions>,
+  input: PictureInput<DrawnPage | ImageInput | URL, SelectionOptions>,
   options: PreviewOptions = {},
 ) {
-  const address = splitPicture<ImageInput | URL, PreviewOptions & SelectionOptions>(input, options)
+  const address = splitPicture<DrawnPage | ImageInput | URL, PreviewOptions & SelectionOptions>(
+    input,
+    options,
+  )
   checkOptions('preview', address.options)
-  const local = await localInput(address.file, address.options)
+  const local = isDrawnPage(address.file)
+    ? { input: address.file, options: address.options }
+    : await localInput(address.file, address.options)
   const { previewWithPlatform } = await import('./preview.ts')
   const { nodePlatform } = await import('../node-platform.ts')
   return previewWithPlatform(local.input, local.options, nodePlatform)

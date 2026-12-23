@@ -1,7 +1,17 @@
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { expect, it } from 'vitest'
+import { compareCommand } from '../src/blocks/compare/cli.ts'
+import { textCommand } from '../src/cli/pdf.ts'
+import { convertCommand } from '../src/convert/cli.ts'
 import { convert, locate, openImage, openView } from '../src/index.ts'
+import { selectionCommand } from '../src/inspect/action-cli.ts'
 import { openPdfPages } from '../src/pdf-pages/node.ts'
+import { viewCommand } from '../src/view/cli.ts'
+import { pdf } from './helpers/pdf.ts'
 import { pageFile } from './helpers/pdf-page.ts'
+import { textFontFixture } from './text-font-fixture.ts'
 
 const file = pageFile(
   '1 0 0 rg 0 0 20 20 re f BT /F 10 Tf 10 80 Td (Figure 3) Tj ET',
@@ -65,4 +75,108 @@ it('keeps drawing notes through conversion, look, compare, locate and view', asy
     await view.close()
   }
   expect((await openImage(page).pixels()).width).toBe(100)
+})
+
+it('uses the word grid for view and draws the detail again with a supplied font', async () => {
+  const folder = await mkdtemp(join(tmpdir(), 'paper-'))
+  const signal = new AbortController().signal
+  const path = join(folder, 'paper.pdf'),
+    out = join(folder, 'part.png')
+  const page = [path, '--page', '1']
+  try {
+    await writeFile(
+      path,
+      pageFile(
+        '1 0 0 rg BT /F 10 Tf 10 80 Td (A) Tj ET',
+        '/Font<</F<</Subtype/Type1/BaseFont/Courier>>>>',
+      ),
+    )
+    expect(await textCommand(page, signal)).toBe('A')
+    const words: unknown = JSON.parse(await textCommand([...page, '--json'], signal))
+    expect(words).toMatchObject({
+      width: 952,
+      height: 952,
+      lines: [[['A', 95, expect.any(Number), expect.any(Number), expect.any(Number)]]],
+    })
+    await writeFile(join(folder, 'Courier.ttf'), textFontFixture())
+    const detail = await viewCommand(
+      [
+        ...page,
+        '--max-edge',
+        '320',
+        '--fonts',
+        folder,
+        '--zoom',
+        '80,100,120,150',
+        '--output',
+        out,
+      ],
+      signal,
+    )
+    expect(detail).toMatchObject({
+      fileSize: { width: 952, height: 952 },
+      region: { x: 80, y: 100, width: 120, height: 150 },
+      zoom: expect.stringContaining('--fonts'),
+    })
+    if (!('pictureSize' in detail)) throw Error('Missing detail')
+    const width = detail.pictureSize.width
+    expect(width).toBeGreaterThan(120)
+    const paper = await openPdfPages(path, { fonts: { Courier: textFontFixture() } })
+    const times = width / 120
+    const region = { x: 80 * times, y: 100 * times, width, height: 150 * times }
+    const drawn = await paper.draw(1, { width: 952 * times, region })
+    paper.close()
+    const actual = await openImage(await readFile(out)).pixels()
+    const expected = await openImage(drawn).pixels()
+    expect(
+      actual.data instanceof Uint8Array &&
+        expected.data instanceof Uint8Array &&
+        Buffer.compare(actual.data, expected.data),
+    ).toBe(0)
+  } finally {
+    await rm(folder, { recursive: true, force: true })
+  }
+})
+
+it('keeps scan and figure samples, and prints notes for a page with text', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'paper-'))
+  const signal = new AbortController().signal
+  const path = join(dir, 'paper.pdf')
+  const page = ['--page', '1']
+  try {
+    await writeFile(path, pdf())
+    expect(await convertCommand([path, join(dir, 'scan.png'), ...page], signal)).toMatchObject({
+      width: 2,
+      height: 1,
+    })
+    await writeFile(path, pdf('q 2 0 0 1 0 0 cm /X Do Q 0 0 1 1 re f'))
+    expect(
+      await convertCommand([path, join(dir, 'figure.png'), '--dataset', '0'], signal),
+    ).toMatchObject({ width: 2, height: 1 })
+    await writeFile(
+      path,
+      pageFile(
+        '1 0 0 rg BT /F 10 Tf 10 80 Td (A) Tj ET',
+        '/Font<</F<</Subtype/Type1/BaseFont/Courier>>>>',
+      ),
+    )
+    expect(
+      await convertCommand([path, join(dir, 'all.png'), ...page, '--width', '150'], signal),
+    ).toMatchObject({ width: 150, report: expect.stringContaining('Courier') })
+    expect(
+      await selectionCommand(
+        'preview',
+        [path, '--output', join(dir, 'preview.png'), ...page, '--region', '0,0,48,48'],
+        signal,
+      ),
+    ).toMatchObject({ notes: [expect.stringContaining('Courier')] })
+    expect(
+      await compareCommand([path, path, ...page, '--region', '0,0,48,48'], signal),
+    ).toMatchObject({
+      different: 0,
+      report: expect.stringContaining('Courier'),
+    })
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
 })

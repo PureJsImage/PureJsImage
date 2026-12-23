@@ -216,7 +216,7 @@ const dimensions = ({ width, height }: Pick<Area, 'width' | 'height'>) =>
 const times = (value: number) => String(Number(value.toPrecision(3)))
 
 /** A rectangle that a model read off a picture. It can have fractions or reach over the edge. */
-function partOf(region: Readonly<CropOptions>, { width, height }: Grid): Area {
+export function partOf(region: Readonly<CropOptions>, { width, height }: Grid): Area {
   const none = { x: Number.NaN, y: 0, width: 0, height: 0 }
   const { x, y, width: across, height: down } = isObject(region) ? region : none
   if (![x, y, across, down].every(Number.isFinite) || across <= 0 || down <= 0)
