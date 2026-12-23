@@ -1,0 +1,91 @@
+CHANGELOG.md
+  s_2e5ebeda0985de::t_f881e3868669b2 69-72
+docs/dng.md
+  s_2e5ebeda0985de::t_6d56659b7e6d61 99-100
+docs/htj2k.md
+  s_2e5ebeda0985de::t_54ccc6a17ff0e5 57-59
+scripts/format-check/formats.ts
+  s_2e5ebeda0985de::t_b1d106ae16cd7a 120,194
+src/abort.ts
+  s_2e5ebeda0985de::t_2deff317243a82 9-21
+src/codecs/jpeg2000-codestream.ts
+  s_2e5ebeda0985de::t_392df8c3060722 77,83,93
+src/codecs/jpeg2000-decode.ts
+  s_2e5ebeda0985de::t_b1164b2e0415fe 1,48-49,64,69,71,124,167,174,185-191,193,200,212,231,332-333,338-350,374-380,671,681,700-710,712-715
+src/codecs/jpeg2000-ht.ts
+  s_2e5ebeda0985de::t_d10a5526591e36 34-37,46-48,52
+src/codecs/jpeg2000-native.ts
+  s_2e5ebeda0985de::t_f25d17612b3ce3 40,43,46,48,50-52
+src/codecs/jpeg2000-packets.ts
+  s_2e5ebeda0985de::t_efb6b7dca85fb1 1,21-28,36,38,41-47,56-57,66-70,83,119,157-159,161-193,199,203-205,231-232,234-237,247-249,257-259,267-269,338-354,361-367,369,371-372,375,380,398-399,418,430,440-442,485,506,511,514-515,517,523-524,530-531,533,535,537,542-548,557,561,564,648-677,679-691,693-694,696-697,699-700,703-735,742,756-760,764-767,781-824,836-840,862-863,876,888,1101-1102,1109-1110,1174-1177,1184-1187,1193-1195
+src/codecs/psd-pictures.ts
+  s_2e5ebeda0985de::t_dd051fc13a5ec0 54,110
+src/codecs/psd-planes.ts
+  s_2e5ebeda0985de::t_50e149e60b477d 127,132-133,184,187,244,248,356,368,388,404,426-427
+src/compression/ccitt.ts
+  s_2e5ebeda0985de::t_6b3fa970392b4c 1,502-506,514,524,545-547,561,567,572,579-582,592,600,614,658,661,668-669,671,680,683-685
+src/compression/jbig2.ts
+  s_2e5ebeda0985de::t_c5295fdc6f2bc6 1,5,18-25,27-31,46,87,125-126,135,160
+src/compression/jbig2/core.ts
+  s_2e5ebeda0985de::t_ad255ecffc633e 16-18,28-29
+src/compression/jbig2/regions.ts
+  s_2e5ebeda0985de::t_4d7129e33df4c9 1,28,31,60,70,100,107,137-139,151,153-154,162,187
+src/convert/convert.ts
+  s_2e5ebeda0985de::t_44c4f379c27316 1,234-237
+src/engine/turn.ts
+  s_2e5ebeda0985de::t_9218fdb67b97aa 1-2,14-53
+src/readers/pdf.ts
+  s_2e5ebeda0985de::t_57866433554767 2,75-77,93-94,174,178-179,186,209,228-229,232,235,242,248,250,252-253,255,266-267,304-305,383
+src/readers/pdf/file.ts
+  s_2e5ebeda0985de::t_2139f3773e9ce8 22-28,31,39-46,48,50-56,81,103,208-210,234-239,255,257,264-265,269-271,279,281,288-292,300-327,335,365-382,415
+src/readers/pdf/jpx.ts
+  s_2e5ebeda0985de::t_bcdaaf36635b5f 1,46,48-49,53,59
+src/readers/pdf/pages.ts
+  s_2e5ebeda0985de::t_9d4ece66f99c28 190,194,227-231,236-237,239
+src/readers/pdf/pixels.ts
+  s_2e5ebeda0985de::t_21a6d030c37786 4-6,8,26,78,80,140,143,164-172,196,198,200-202,304-309,317,319,370,373,427,445
+src/readers/pdf/reduced.ts
+  s_2e5ebeda0985de::t_84ff0d57580b9f 2,143,146,185,188,240
+src/readers/pdf/syntax.ts
+  s_2e5ebeda0985de::t_1969158afc1d63 1,78-84,94-95,120,140,165-179,193-194,209,215,224,231,243,247
+src/scientific/formats/dng/develop.ts
+  s_2e5ebeda0985de::t_f5626ed9256982 4,147,151
+src/scientific/formats/dng/opcodes.ts
+  s_2e5ebeda0985de::t_beceec52747cc8 21-23,115-121,138-139,149-152
+src/scientific/formats/dng/rows.ts
+  s_2e5ebeda0985de::t_52f34e30fcfcc0 4,21-22,45,63,68,77-78,156,167,223,263
+src/scientific/formats/jp2-rows.ts
+  s_2e5ebeda0985de::t_c2c21df3398067 1,3,8,17-18,20,51-52
+src/scientific/readers/jp2.ts
+  s_2e5ebeda0985de::t_b375eb0f39c4d0 8,184,192-193,196-197
+src/view/open-view.ts
+  s_2e5ebeda0985de::t_20ae37796debd2 1,645-650,672
+tests/jpeg2000-ht.test.ts
+  s_2e5ebeda0985de::t_44f41549253041 2,6,94,96-99,102-164,324-343
+tests/pdf-hostile.test.ts
+  s_2e5ebeda0985de::t_7f4a017160de5d 1-141
+tests/picture-choices.test.ts
+  s_2e5ebeda0985de::t_656f21e1723638 33
+tests/psd-damaged.test.ts
+  s_2e5ebeda0985de::t_790dfefc134c1b 190-214
+tests/scientific-dng.test.ts
+  s_2e5ebeda0985de::t_622f2a996845e9 465-544
+tests/view-address.test.ts
+  s_2e5ebeda0985de::t_3f6db416babffd 41-52
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "03b05d31ff1719ce31c8703fd90e9f817f36bc5d",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
