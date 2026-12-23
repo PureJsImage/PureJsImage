@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { createJpeg2000CodestreamDecoder, jpeg2000Codec } from '../src/codec-entries/jpeg2000.ts'
 import { codestreamDecoder } from '../src/codecs/jpeg2000-codestream.ts'
 import { ImageError } from '../src/errors.ts'
+import { extract } from '../src/inspect/node.ts'
 import { createNodeImageLibrary } from '../src/node-image.ts'
 import { jp2Reader } from '../src/scientific/readers/jp2.ts'
 import { MemorySource } from '../src/source.ts'
@@ -319,4 +320,24 @@ it('reads HT profile 3 with a zero CPF and still checks the coding flags', async
   expect([...(await pixels(stream))]).toEqual([1, 2, 3, 4])
   stream.writeUInt16BE(0xc003, 6)
   await expect(pixels(stream)).rejects.toMatchObject({ code: 'UNSUPPORTED_OPERATION' })
+})
+
+it('stops reading packet headers when the signal is aborted', async () => {
+  // 32 x 32 pixels with 16,384 layers for each of 64 precincts, and one byte for each packet.
+  const header = hex(
+    'ff4fff510029400000000020000000200000000000000000000000200000002000000000000000000001070101ff500008000200000000ff52000d0100400000000000400122ff5c00044040ff90000a00000010000e0001ff93',
+  )
+  const file = Buffer.concat([header, Buffer.alloc(2 ** 20, 0x80), hex('ffd9')])
+  const control = new AbortController()
+  const reason = new Error('Closed by the person')
+  const source = {
+    size: file.length,
+    async read(offset: number, length: number) {
+      // The last read takes the whole stream. Nothing waits after it.
+      if (length > 2 ** 19) setTimeout(() => control.abort(reason))
+      return file.subarray(offset, offset + length)
+    },
+  }
+  const region = { x: 0, y: 0, width: 8, height: 8 }
+  await expect(extract(source, { region, signal: control.signal })).rejects.toBe(reason)
 })

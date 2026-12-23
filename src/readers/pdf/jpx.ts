@@ -45,12 +45,12 @@ export async function cmykJpx(
   limits: ImageLimits,
   turns: Turns,
 ) {
-  const { parseCodestream } = await import('../../codecs/jpeg2000-packets.ts')
+  const { codestreamSteps } = await import('../../codecs/jpeg2000-packets.ts')
   const { componentValueAt, nativeGraySample, tileSteps } = await import(
     '../../codecs/jpeg2000-decode.ts'
   )
   const b = codestream(data)
-  const parsed = parseCodestream(b, limits)
+  const parsed = await inTurns(codestreamSteps(b, limits), turns)
   const { xOrigin, yOrigin, xSize, ySize, components } = parsed.size
   if (xSize - xOrigin !== width || ySize - yOrigin !== height || components.length !== 4) bad()
   bound(width * height <= 3000000)

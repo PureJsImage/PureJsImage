@@ -1,3 +1,4 @@
+import { atOnce } from '../engine/turn.ts'
 import { invalidInput, limitExceeded, truncatedInput, unsupportedOperation } from '../errors.ts'
 import type { ImageLimits } from '../limits.ts'
 import type { HtDecoder } from './jpeg2000-ht.ts'
@@ -780,13 +781,13 @@ const readBlocks = (
   }
 }
 
-const parsePacketData = (
+function* parsePacketData(
   data: Uint8Array,
   start: number,
   end: number,
   tile: Tile,
   plt?: Uint8Array,
-): number => {
+): Generator<undefined, number> {
   const bits = new PacketBitReader(data, start, end)
   let lengthIndex = 0
   let expectedEnd = start
@@ -816,6 +817,7 @@ const parsePacketData = (
     const packet = tile.packets[tile.nextPacket]
     if (!packet) throw invalidInput('JPEG 2000 packet sequence is invalid')
     tile.nextPacket += 1
+    if (tile.nextPacket % 1024 === 0) yield
     if (bits.read(1) === 0) continue
     const contributions: Contribution[] = []
     const ht = tile.components[packet.component]?.style.ht === true
@@ -857,7 +859,8 @@ const segmentPayload = (
   return { payload: data.subarray(markerStart + 4, end), end }
 }
 
-export const parseCodestream = (
+/** Read all headers and packets in short steps, for `inTurns`. */
+export function* codestreamSteps(
   data: Uint8Array,
   limits: ImageLimits,
   options: {
@@ -870,7 +873,7 @@ export const parseCodestream = (
     readonly checkSize?: (size: SizeMarker) => void
     readonly Ht?: HtBlocks
   } = {},
-): ParsedCodestream => {
+): Generator<undefined, ParsedCodestream> {
   if (data.byteLength < 6 || be16(data, 0) !== 0xff4f) {
     throw invalidInput('JPEG 2000 SOC marker is missing')
   }
@@ -1103,7 +1106,8 @@ export const parseCodestream = (
         throw invalidInput('HTJ2K requires a Part 15 CAP marker')
       if (plt && (tile.style.sop || tile.style.eph))
         throw unsupportedOperation('JPEG 2000 PLT with SOP or EPH is unsupported')
-      const consumed = parsePacketData(data, headerPosition, tileEnd, tile, plt)
+      yield
+      const consumed = yield* parsePacketData(data, headerPosition, tileEnd, tile, plt)
       if (consumed !== tileEnd) {
         throw invalidInput(`JPEG 2000 tile ${tileIndex} has unconsumed packet data`)
       }
@@ -1186,3 +1190,6 @@ export const parseCodestream = (
     ...(options.Ht ? { Ht: options.Ht } : {}),
   }
 }
+
+export const parseCodestream = (...input: Parameters<typeof codestreamSteps>): ParsedCodestream =>
+  atOnce(codestreamSteps(...input))
