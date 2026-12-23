@@ -119,11 +119,28 @@ it('keeps the transparency of a figure with a mask', async () => {
   )
   expect(await figure('/SMask 6 0 R', wide)).toEqual([0, 0, 0, 255, 0, 0, 0, 128])
 })
+it('puts a figure with a mask on a color in JPEG and PNG', async () => {
+  const file = pdf(`${draw} BT (text) Tj ET`, gray('\0\0', '/SMask 6 0 R'), '', [gray('\0\0')])
+  const colors = async (format: 'jpeg' | 'png', background: string) => {
+    const { bytes } = await convert(file, { dataset: 0, format, background })
+    return [...(await sharp(bytes).raw().toBuffer()).subarray(0, 3)]
+  }
+  expect(await colors('jpeg', '#ffffff')).toEqual([255, 255, 255])
+  const [red = 0, green = 0, blue = 0] = await colors('jpeg', '#0000ff')
+  expect(Math.max(red, green)).toBeLessThan(20)
+  expect(blue).toBeGreaterThan(235)
+  expect(await colors('png', '#0000ff')).toEqual([0, 0, 255])
+})
 it('saves a logo with its transparency and says when the format has none', async () => {
   const file = pdf(`${draw} BT (text) Tj ET`, gray('\0\0', '/SMask 6 0 R'), '', [gray('\x80\0')])
   const png = await convert(file, { dataset: 0, format: 'png' })
   expect(png).toMatchObject({ width: 2, height: 1, changes: [] })
   expect([...(await sharp(png.bytes).raw().toBuffer())]).toEqual([0, 0, 0, 128, 255, 255, 255, 0])
+  const white = await convert(file, { dataset: 0, format: 'png', background: '#ffffff' })
+  expect(white.changes.map(({ code }) => code)).toEqual(['ALPHA_FLATTENED'])
+  expect(await sharp(white.bytes).raw().toBuffer()).toEqual(
+    await sharp(png.bytes).flatten({ background: '#ffffff' }).raw().toBuffer(),
+  )
   const jpeg = await convert(file, { dataset: 0, format: 'jpeg', quality: 100 })
   expect(jpeg.changes.map(({ code }) => code)).toContain('ALPHA_FLATTENED')
   expect((await sharp(jpeg.bytes).raw().toBuffer())[0]).toBeGreaterThan(110)

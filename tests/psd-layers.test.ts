@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { PNG } from 'pngjs'
+import sharp from 'sharp'
 import { expect, it } from 'vitest'
 import { openImage } from '../src/blocks/open-node.ts'
 import { convert, convertMany, inspect } from '../src/index.ts'
@@ -163,6 +164,13 @@ it('opens a layer alone with its transparency and its mask', async () => {
   const { layers } = await inspect(input)
   expect(layers?.items[0]).toMatchObject({ mask: 'on', x: 2, y: 2 })
   const picture = await convert(input, { format: 'png', dataset: 1 })
+  const background = '#ffffff'
+  const flat = await convert(input, { format: 'png', dataset: 1, background })
+  const expected = await sharp(picture.bytes).flatten({ background }).raw().toBuffer()
+  const actual = await sharp(flat.bytes).raw().toBuffer()
+  expect(actual.length).toBe(expected.length)
+  expect(Math.max(...actual.map((v, i) => Math.abs(v - (expected[i] ?? 0))))).toBeLessThanOrEqual(1)
+  expect(flat.changes.filter(({ code }) => code === 'ALPHA_FLATTENED')).toHaveLength(1)
   expect(picture.report).toContain('opacity of 50%')
   expect(picture.report).toContain('fill opacity of 20%')
   const { width, height, data } = PNG.sync.read(Buffer.from(picture.bytes))

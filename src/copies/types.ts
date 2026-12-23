@@ -2,20 +2,32 @@ import type { AbortOptions } from '../abort.ts'
 import type { Gray } from '../locate/features.ts'
 
 import type { PictureAddress } from '../picture.ts'
+import type { SheetPicture } from '../sheet/pairs.ts'
 export type Address = PictureAddress<string>
 export interface CopyOptions extends AbortOptions {
-  /** Pages, figures, layers and frames to read from one file, from 1 to 65536. Defaults to 256. */
+  /** Pages, figures, layers and frames to read from one file, from 1 to 65536. Defaults to 4096. */
   maxEntriesPerFile?: number
   /** Only with `of`. Candidates to check, from 1 to 1024. Without it, a search can stop early. */
   maxChecks?: number
+  /**
+   * Only with `of`. Also draw a PNG with the picture, each place where it occurs, turned and scaled
+   * to match, and the difference. It shows the first 20 places.
+   */
+  sheet?: boolean
   onProgress?: (event: {
     phase: 'read' | 'index' | 'search' | 'verify'
     file: string
     completed: number
     total: number
+    /** Pictures visited in the current file, including those from a previous run. */
+    entries?: number
+    /** A different process is updating this index. */
+    waiting?: true
+    /** PDF page number, from 1. */
+    page?: number
   }) => void
 }
-export const entryLimit = (options: CopyOptions) => options.maxEntriesPerFile ?? 256
+export const entryLimit = (options: CopyOptions) => options.maxEntriesPerFile ?? 4096
 
 export interface CopyFile<T = string> {
   /** Opens this picture in `openImage`, `openView`, `convert` and the other calls. */
@@ -105,6 +117,8 @@ export interface CopyReport<T = string> {
   unchecked: number
   /** Limits that were reached and other reasons why a copy can be missing. */
   notes: string[]
+  /** With `sheet: true`, when a place was found. */
+  sheet?: SheetPicture
   /** Files whose facts came from the index, with those that could not be read the last time either. */
   reused: number
 }

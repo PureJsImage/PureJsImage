@@ -104,7 +104,7 @@ export function pictureChanges(
   if (map)
     changes.push(change('POSITION_DROPPED', 'The file has a place on a map. The output has none.'))
   else changes.push(...sizeChanges(step))
-  changes.push(...alphaChanges(seen, format, background ?? '#ffffff'))
-  changes.push(...blankChanges(seen))
+  changes.push(...alphaChanges(seen, format, background))
+  changes.push(...blankChanges(seen, !!background || format === 'jpeg'))
   return changes
 }

@@ -1,6 +1,7 @@
 import { blankTile, pixelBytes } from '../engine/tile.ts'
 import type { Area, EngineImage, EngineValue, Samples, SampleType, Tile } from '../engine/types.ts'
 import { ImageError, invalidInput } from '../errors.ts'
+import type { PreviewPlatform } from '../inspect/preview.ts'
 import type { OperationJsonObject } from '../operations/descriptor.ts'
 import type { ResizeOptions } from '../pipeline.ts'
 import type {
@@ -10,6 +11,7 @@ import type {
   ScientificConversion,
 } from '../scientific/dataset.ts'
 import { type Inside, stepFailure } from './definitions.ts'
+import type { LookPicture } from './results/look.ts'
 import type { Finding, Reads } from './shared/findings.ts'
 import type { Rows } from './shared/runs.ts'
 import type { Markers } from './shared/window.ts'
@@ -105,6 +107,8 @@ export interface Step {
   readonly table?: EngineValue<Table>
   /** What the last step that measures found beside its numbers, for the report. */
   readonly found?: EngineValue<Finding>
+  /** One picture with a row for each place that a comparison found. Its code loads when asked. */
+  readonly sheet?: (platform: PreviewPlatform) => Promise<EngineValue<LookPicture>>
   /** The objects of this step as an image that costs less to read than `image`. */
   readonly objects?: Step
   /** The marked pixels or numbered objects as parts of rows. Later steps need no pass over them. */

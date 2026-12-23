@@ -96,7 +96,7 @@ if (first) {
       {
         id: 'compare',
         title: 'List what changed between two versions',
-        text: "With `align: 'auto'` the two pictures can differ in size, position and rotation. In the first row, `different` is the fraction of pixels that differ in the overlap. In 8-bit color and gray pictures, the list of places can filter out compression noise, and the paper, light and contrast of another scan. It can miss small edits. Set `tolerance: 0` to turn off the filter.",
+        text: "With `align: 'auto'` the two pictures can differ in size, position and rotation. In the first row, `different` is the fraction of pixels that differ in the overlap. In 8-bit color and gray pictures, the list of places can filter out compression noise, and the paper, light and contrast of another scan. `table.report` names the smallest solid mark that would be listed. `changes.look({ sheet: true })` draws each place large in both pictures. Set `tolerance: 0` to turn off the filter.",
         code: `import { writeFile } from 'node:fs/promises'
 import { openImage } from 'purejsimage'
 

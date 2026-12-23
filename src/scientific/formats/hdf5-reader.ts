@@ -1,6 +1,6 @@
 import { type AbortOptions, throwIfAborted } from '../../abort.ts'
 import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
-import { storedUnit } from '../../netcdf/cf.ts'
+import { storedUnit } from '../../netcdf/stored-unit.ts'
 import {
   normalizeScientificDatasetDescriptor,
   type ScientificAxisDescriptor,

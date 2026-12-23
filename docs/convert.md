@@ -27,12 +27,12 @@ other files that [`inspect`](inspect.md) opens. A chain of [blocks](blocks.md) c
 | --- | --- |
 | `format` | `jpeg`, `png`, `webp`, `avif`, `gif`, or `tiff`, `cog`, `npy`, `ome-tiff`, `ome-zarr` for numbers. The command takes it from the output name. |
 | `accept` | Instead of `format`: a list of formats the receiver takes. |
-| `width`, `height` | The largest size. The shape stays the same. |
+| `width`, `height` | Largest size, same shape. |
 | `fit` | With both sides set: `inside` (default), `cover` cuts, `contain` pads, `fill` stretches. |
-| `maxPixels` | The largest number of pixels. |
+| `maxPixels` | Pixel limit. |
 | `region` | `{ x, y, width, height }` in pixels of the upright picture. |
 | `frame` | One frame of an animation or one page, from 0. |
-| `background` | A color such as `#ffffff` for transparent parts in a JPEG, `contain` and missing samples. |
+| `background` | Fills transparent parts in every picture format, `contain` borders and missing samples. Use `#ffffff` for white. |
 | `range`, `palette` | How [measured values](#measured-values) become colors. |
 | `dataset`, `axes`, `at`, `kind`, `stored`, `channel`, `component` | Image, plane or value of a [file with several](#when-a-file-holds-several-images). |
 | `quality` | 1 to 100. The default is 80 for JPEG and WebP and 72 for AVIF. |
@@ -54,7 +54,7 @@ const plane = { at: { shift: 0 }, format: 'png', palette: 'viridis' }
 console.log((await convert('raman.wdf', plane)).recipe.range) // [ 1, 6 ]
 ```
 
-- `range`: the values of black and white. The default is the 1st and 99th percentile.
+- `range`: the values of black and white. Defaults to percentiles 1 and 99.
 - `palette`: `grayscale`, `viridis`, `magma`, `inferno` or `plasma`.
 - `tiff` and `cog` keep samples, map position and missing value. `cog` adds tiles and
   smaller copies for the web. `npy` keeps only the samples.
@@ -94,7 +94,7 @@ quality can drop to 1. If nothing fits, the error gives the smallest size tried.
 
 ## Send a picture to a service or a model
 
-Say what the receiver takes. Look up the limits of that service.
+Look up the limits of the service.
 
 ```js
 import { convert } from 'purejsimage'
@@ -108,9 +108,8 @@ const { mimeType, unchanged } = await convert('galaxy.jpg', {
 console.log(mimeType, unchanged) // image/jpeg true
 ```
 
-A file that already fits comes back unchanged. For that it needs an accepted format, one frame,
-upright pixels and no GPS position. Otherwise the pixels decide. Screenshots, where most pixels
-equal their left neighbour, become PNG or lossless WebP. A photo becomes the first of JPEG, WebP and
+A file that fits comes back unchanged if it has an accepted format, one frame, upright pixels, no GPS
+position and nothing to fill. Screenshots, where most pixels equal their left neighbour, become PNG or lossless WebP. A photo becomes the first of JPEG, WebP and
 AVIF in the list. An animation gives its first frame, unless `accept` has only one format.
 
 ## See what was lost
@@ -159,7 +158,12 @@ console.log(small.height, square.height) // 271 200
 ## When a file holds several images
 
 For a PDF, use `page` for a scan or `dataset` for a figure. `inspect` lists them.
-A PDF logo keeps its transparency in PNG and WebP. JPEG puts it on white and `changes` says so.
+PNG and WebP keep transparency by default. JPEG fills with white.
+A PNG on white needs a version after 0.29.0.
+
+```sh
+npx purejsimage convert logo.png white.png --background=#ffffff
+```
 
 A slide gives its scan. For other files `convert` asks. The error has a `code` that starts with
 `CHOOSE_`, `choices` and `suggested`, a full recipe. `choose: 'suggested'` runs it.

@@ -54,7 +54,7 @@ export async function question<T extends ImageInput | string>(
     }
     return read
   }
-  return { ...original, input: file, detail }
+  return { ...original, input: file, asked: input, detail }
 }
 
 // A question can be the larger picture. Then its corners lie around the whole file, and a match of
@@ -173,6 +173,12 @@ export async function lookup(
     misses = 0
   const expanded: string[] = []
   let uncertain = 0
+  // A collection too large for thumbnail matching can have many
+  // scans with the same layout, and the right page can rank below 60 others.
+  // The index has saved page views, so a check is cheap. Before the answer is
+  // "found nowhere", check every candidate up to the limit. After a find,
+  // check strong leads through the first 32.
+  const scans = !hints && catalog.blocks.some((block) => block.views)
   let settled = false
   while (done.size < limit) {
     throwIfAborted(options.signal)
@@ -184,7 +190,9 @@ export async function lookup(
     if (
       preferred === undefined &&
       options.maxChecks === undefined &&
-      ((count > 32 && misses >= (places.length >= 5 ? 10 : places.length ? 2 : 20)) ||
+      ((count > 32 &&
+        misses >= (places.length >= 5 ? 10 : places.length ? 2 : 20) &&
+        !(scans && (!places.length || (done.size < 32 && Number(scores[id]) >= 100)))) ||
         // In a larger collection, a few chance corner matches give little evidence.
         (!places.length &&
           catalog.count - removed.size >= 128 &&

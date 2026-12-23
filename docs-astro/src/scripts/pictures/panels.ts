@@ -102,6 +102,11 @@ export function showChanges(
         )?.[1]
         ?.replaceAll('This picture', 'After')
         .replaceAll('"with"', 'Before')
+      const shows = report
+        .match(
+          /(A solid mark .*? can be missed|The list is full.*?|How small a change can be .*?)\./u,
+        )?.[1]
+        ?.replace('of this picture', 'in After')
       const headline = places.length
         ? `${report.includes('in at least') ? 'At least ' : ''}${places.length} likely change${places.length === 1 ? '' : 's'}`
         : `No local change stands out from ${everywhere ? 'that' : 'compression'}`
@@ -111,7 +116,7 @@ export function showChanges(
         h(
           'p',
           {},
-          `${share} of pixels differ. ${everywhere ? '' : 'Compression or resizing can change values across the picture. '}Estimated noise is ${noise} out of 255. Small edits can be lost. Sharp edges can look changed.${/no colors, so a change of color/u.test(report) ? ' One picture has no colors, so a change of color alone is not listed.' : ''}`,
+          `${share} of pixels differ. ${everywhere ? '' : 'Compression or resizing can change values across the picture. '}Estimated noise is ${noise} out of 255. ${shows ? `${shows}. ` : ''}Sharp edges can look changed.${/no colors, so a change of color/u.test(report) ? ' One picture has no colors, so a change of color alone is not listed.' : ''}`,
         ),
       )
     }

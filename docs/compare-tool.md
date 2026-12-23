@@ -13,8 +13,8 @@ Almost every pixel differs, but three changes stand out. Look for the light, win
 
 **Automatic** estimates noise from compression and resizing in 8-bit color and gray pictures.
 When it finds noise, the list and the difference picture show only the places that stand out.
-The percentage still counts every difference. Sharp edges can look changed and small edits can
-be lost. Choose **Every difference** to turn the estimate off, or **Fixed** to set your own limit.
+The percentage still counts every difference. The page says how large and dark a mark must be to
+show in these two pictures. Sharp edges can look changed. Choose **Every difference** to turn the estimate off, or **Fixed** to set your own limit.
 
 Two scans of one page can have another paper color, light, contrast and sharpness. The page says
 what differs everywhere, and the list shows what changed beyond that. The same works for a photo

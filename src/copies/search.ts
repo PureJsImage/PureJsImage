@@ -117,6 +117,7 @@ export async function search(
   options: CopyOptions,
   load: (entry: Entry, look?: 'detail' | number) => Promise<Entry>,
   prepared: Map<Entry, ReturnType<typeof features>>,
+  alike: (file: string) => void,
   find?: (entry: Entry) => Promise<{ file: string; score: number }[]>,
 ) {
   const links: CopyLink[] = []
@@ -275,33 +276,53 @@ export async function search(
       }
       return known
     }
+    // A shared part of two pages says nothing about the other pages of a stack.
+    // Moving frames can share most of the picture without qualifying as copies.
+    const shots = new Map<string, number>()
+    const chain = new Map<number, number>()
+    const end = (i: number) => {
+      for (let next = chain.get(i); next !== undefined; next = chain.get(i)) i = next
+      return i
+    }
+    function verified(file: string) {
+      completed++
+      options.onProgress?.({ phase: 'verify', file, completed, total: pairs.size })
+    }
     for (const [key, candidate] of [...pairs].sort(([a], [b]) => a - b)) {
       if (completed % 4 === 3) await nextTurn()
       throwIfAborted(options.signal)
-      const a = distinct[Math.floor(key / n)],
-        b = distinct[key % n]
+      const i = Math.floor(key / n),
+        j = key % n
+      const a = distinct[i],
+        b = distinct[j]
       if (!a || !b) continue
+      const { file, frame } = a.facts.picture
+      const stack = frame !== undefined && file === b.facts.picture.file
+      const separate = stack ? (shots.get(file) ?? 0) : 0
+      if (stack && (separate >= 12 || end(i) === end(j))) {
+        verified(a.facts.name)
+        continue
+      }
       const p = await open(a),
         w = await open(b)
       const found = verify(p, w, candidate)
       if (found) {
         const [from, to] = found.from === p.facts.name ? [p, w] : [w, p]
-        links.push(
-          await settle(
-            from,
-            to,
-            found,
-            (look) => load(from, look),
-            (look) => load(to, look),
-          ),
+        const settled = await settle(
+          from,
+          to,
+          found,
+          (look) => load(from, look),
+          (look) => load(to, look),
         )
+        links.push(settled)
+        if (stack && joins(settled.kind)) chain.set(end(i), end(j))
+        else if (stack && (settled.kind === 'separate-shot' || settled.share >= 0.65)) {
+          shots.set(file, separate + 1)
+          if (separate === 11) alike(file)
+        }
       }
-      options.onProgress?.({
-        phase: 'verify',
-        file: a.facts.name,
-        completed: ++completed,
-        total: pairs.size,
-      })
+      verified(a.facts.name)
     }
   }
   return links.sort((a, b) => compareNames(a.from, b.from) || compareNames(a.to, b.to))

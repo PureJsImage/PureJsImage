@@ -78,7 +78,7 @@ const usage = {
       'purejsimage convert screenshot.png small.jpg --max-pixels 1200000 --max-base64-bytes 400000',
     ],
     result:
-      'Write one new file and print what it no longer carries. The format comes from the output name. A size limit is never exceeded. Exit code 2 means a choice is needed. For a PDF, use inspect to list the pages and figures. For other files, look for a suggested recipe.',
+      'Write one new file and print what it no longer carries. The format comes from the output name. Use --background "#ffffff" to fill transparent parts with white in any picture format. A size limit is never exceeded. Exit code 2 means a choice is needed. For a PDF, use inspect to list the pages and figures. For other files, look for a suggested recipe.',
   },
   run: {
     line: 'run PROGRAM.json FILE: the steps of a program, on one file, many files or a folder',
@@ -102,33 +102,36 @@ const usage = {
     line: 'copies FOLDER: group copies, or find every place of one picture',
     commands: [
       'copies FOLDER [--index FILE] [--sheet NEW.png] [--max-entries N]',
-      'copies FOLDER --of PICTURE [--index FILE] [--max-checks N] [--max-entries N]',
+      'copies FOLDER --of PICTURE [--index FILE] [--sheet NEW.png] [--max-checks N] [--max-entries N]',
     ],
     examples: [
       'purejsimage copies photos --index photos.index --sheet groups.png',
       'purejsimage copies papers --of figure.png --index papers.index',
     ],
     result:
-      'Print file facts, links, groups and failures. Every picture is compared with all the others. Reuse the index for this folder. A stopped run goes on from its index. Progress goes to stderr. Each group starts on a new row of the sheet. With --of, print places: the file, the page or figure in it, and the box. Read notes for candidates that were not checked.',
+      'Print file facts, links, groups and failures. Every picture is compared with all the others. Reuse the index for this folder. A stopped run goes on from its index. Progress goes to stderr. Each group starts on a new row of the sheet. With --of, print places: the file, the page or figure in it, and the box. The sheet then shows PICTURE, each place turned and scaled to match, and the difference. Read notes for candidates that were not checked.',
   },
   locate: {
     line: 'locate PART WHOLE: find one picture in another',
-    commands: ['locate PART WHOLE'],
-    examples: ['purejsimage locate cutout.png poster.tif'],
+    commands: ['locate PART WHOLE [--sheet NEW.png]'],
+    examples: [
+      'purejsimage locate cutout.png poster.tif',
+      'purejsimage locate cutout.png poster.tif --sheet match.png',
+    ],
     result:
-      'Print yes, no or unclear with a reason. A match includes the corners, transform and matching regions.',
+      'Print yes, no or unclear with a reason. A match includes the corners, transform and matching regions. The sheet shows PART, the same place in WHOLE, turned and scaled to match, and the difference.',
   },
   compare: {
     line: 'compare BEFORE AFTER: how much of an image changed, and where',
     commands: [
-      `compare BEFORE AFTER [--output NEW.png] [--align auto] [--tolerance N] ${selectionFlags} [--region X,Y,W,H]`,
+      `compare BEFORE AFTER [--output NEW.png] [--sheet NEW.png] [--align auto] [--tolerance N] ${selectionFlags} [--region X,Y,W,H]`,
     ],
     examples: [
       'purejsimage compare before.png after.png --output difference.png',
-      'purejsimage compare original.png small.jpg --align auto',
+      'purejsimage compare original.png small.jpg --align auto --sheet places.png',
     ],
     result:
-      'Print the share of pixels that differ, the mean and largest difference, the similarity and up to 20 changed rectangles. The picture shows BEFORE, AFTER and the difference. Images that differ exit 0. The selection applies to both files. Use --align auto for a resized, cropped or turned copy. Compression noise is not listed as a change. Another paper, light or contrast is named in the report and left out of the list. Use --tolerance 0 to count every difference.',
+      'Print the share of pixels that differ, the mean and largest difference, the similarity and up to 20 changed rectangles. The picture shows BEFORE, AFTER and the difference. The sheet shows each place large in both, or the strongest differences that were taken for noise when nothing changed. Images that differ exit 0. The selection applies to both files. Use --align auto for a resized, cropped or turned copy. Compression noise is not listed as a change. Another paper, light or contrast is named in the report and left out of the list. Use --tolerance 0 to count every difference.',
   },
   blocks: {
     line: 'blocks [NAME]: the steps for a program, or everything about one of them',

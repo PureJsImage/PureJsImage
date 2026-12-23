@@ -36,6 +36,13 @@ export async function checkNewFile(path: string) {
   if (await fileInfo(path)) throw invalidInput(`"${path}" exists already. Choose a new name.`)
 }
 
+/** The same for a picture that a command always writes as PNG. */
+export async function checkNewPicture(flag: string, path: string) {
+  if (!path.toLowerCase().endsWith('.png'))
+    throw invalidInput(`Choose a new .png name for ${flag}.`)
+  await checkNewFile(path)
+}
+
 /** Write new files, all files of one folder together. */
 export async function writeFiles(
   files: readonly { readonly path: string; readonly data: Uint8Array | string }[],

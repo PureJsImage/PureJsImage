@@ -1,6 +1,6 @@
 import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded } from '../../errors.ts'
-import { storedUnit } from '../../netcdf/cf.ts'
+import { storedUnit } from '../../netcdf/stored-unit.ts'
 import { readExactly } from '../../source.ts'
 import type {
   ScientificAxisDescriptor,

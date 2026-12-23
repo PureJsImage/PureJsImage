@@ -88,7 +88,7 @@ The report says so. Without `keep`, gray gives 7 spots in the galaxy photo and
 | `table()` | Measurements with units. `rows()`, `column(name)` for its values, `columns` with the units, `toCSV()` and `toJSON()`. |
 | `file({ format, quality, maxBytes })` | A picture. PNG unless `format` or `accept` says otherwise. `maxBytes` lowers the JPEG or WebP quality until the file fits, or fails. With `sink`, the file goes there and the result has no `bytes`. |
 | `pixels()` | The exact samples in one typed array, or [numbers for a model](block-reference.md#numbers-for-a-model). |
-| `look()` | One PNG with a small labelled picture of every step. |
+| `look()` | One PNG with a small picture of every step, or of each change with `sheet: true`. |
 | `results({ name: { from, format } })` | Several files from one read, by name. Tables are written as `csv` or `json`. |
 | `explain()` | What will be read, how often and with how much memory. Reads the headers only. |
 
@@ -99,7 +99,7 @@ Each result has these fields:
 - `exact` is `false` when a smaller copy was measured, so counts and areas are estimates.
 - `changes` lists what the output no longer holds, such as units or alpha.
 
-Each call takes a `signal` that stops this result. The others go on.
+Each call takes a `signal` that stops this result only.
 
 ```js continued
 const { objects, outlined } = await spots
@@ -119,7 +119,7 @@ you pass `range: [black, white]`.
 
 ## Check a result
 
-Read the report before you trust a count. Without `keep`:
+Read the report before you trust a count:
 
 ```js continued
 console.log((await bright.table()).report)

@@ -1,5 +1,6 @@
 import { throwIfAborted } from '../abort.ts'
 import { nextTurn } from '../engine/turn.ts'
+import { ImageError } from '../errors.ts'
 import type { FormatPlatform } from '../inspect/formats.ts'
 import { withInput } from '../inspect/inspect.ts'
 import { previewImage } from '../inspect/preview.ts'
@@ -7,7 +8,8 @@ import { type SelectionOptions, selectedDataset, selectPlane } from '../inspect/
 import type { ImageInput } from '../source.ts'
 import { features, type Gray, reduce } from './features.ts'
 import { around, type Matrix, placements, point } from './fit.ts'
-import { ambiguous, type Location, type Picture, type Result, result, uncertain } from './match.ts'
+import { uncertain } from './isolated.ts'
+import { ambiguous, type Location, type Picture, type Result, result, tooLittle } from './match.ts'
 import { rescale, verify } from './verify.ts'
 
 /** The same map with its results moved. */
@@ -83,7 +85,7 @@ export async function search(p: Picture, view: Picture, signal?: AbortSignal) {
   // Few corners say little. Without a place, chance alone lines up ten corners at most.
   if (!best)
     return Number(sizes.at(-1)?.own.count) < 16 || Number(tries[0]?.rank) > 12
-      ? uncertain
+      ? tooLittle
       : undefined
   const { x, y } = best.toWhole(0, 0)
   // A second place with the same pixels.
@@ -95,47 +97,45 @@ export async function search(p: Picture, view: Picture, signal?: AbortSignal) {
     )
   })
   // A place that a few blocks decide can be off by a third of the part.
-  return other ? ambiguous : best.share < 0.1 ? uncertain : best
+  return other ? ambiguous : best.share < 0.1 ? tooLittle : best
 }
 
 /** Says how small a part this view could still show, and whether this part can be smaller. */
-function limited(p: Picture, w: Picture, first: Exclude<Result, Location>): Result {
-  const zoom = Number(w.originalWidth) / w.width,
-    least = Math.ceil(130 * zoom)
-  if (Math.max(Number(p.originalWidth), Number(p.originalHeight)) < least)
-    return {
-      answer: 'unclear',
-      reason: `Searched at 1/${Math.round(zoom * 10) / 10} of its size. A part smaller than ${least} pixels could be missed. Search a region with \`whole: { region }\`.`,
-    }
-  if (first.answer === 'unclear') return first
-  return {
-    ...first,
-    reason: `${first.reason} A part smaller than ${least} pixels could be missed.`,
-  }
+export function limited(p: Picture, w: Picture, first: Result): Result {
+  const { originalWidth: width = 0, originalHeight: height = 0 } = p,
+    { originalWidth: W = 0, originalHeight: H = 0 } = w
+  const zoom = Math.max(W / w.width, H / w.height),
+    least = Math.ceil(120 * zoom)
+  const missed = `A copy smaller than ${least} pixels could be missed.`
+  if (Math.max(width, height) < least && W * H > 9 * width * height)
+    return zoom > 1
+      ? {
+          answer: 'unclear',
+          reason: `Searched at 1/${zoom.toFixed(1)} of its size. ${missed} Search a region with \`whole: { region }\`.`,
+        }
+      : uncertain()
+  return first.answer === 'no' ? { ...first, reason: `${first.reason} ${missed}` } : first
 }
 
 // The whole is read once more, into at most this many gray pixels.
 const area = 20_000_000
 
 /**
- * When the first view shows no place, reads the whole again with more pixels and searches it. A
- * photo passes once from top to bottom. Other pictures are read in bands of whole tiles, from the
- * smallest level that is large enough.
+ * Reads the whole again with more pixels, if it has more. A photo passes once from top to bottom.
+ * Other pictures are read in bands of whole tiles, from the smallest level that is large enough.
  */
-export async function searchCloser(
-  p: Picture,
+export async function closerView(
   w: Picture,
-  first: Exclude<Result, Location>,
   { input, options }: { input: ImageInput; options: SelectionOptions },
   platform: FormatPlatform,
-): Promise<{ found: Result; w: Picture }> {
+): Promise<Picture | undefined> {
   const { display, originalWidth: W = 0, originalHeight: H = 0 } = w
   const scale = Math.min(1, Math.sqrt(area / (W * H)))
   const width = Math.floor(W * scale),
     height = Math.floor(H * scale)
-  if (!display || width < 1.3 * w.width) return { found: limited(p, w, first), w }
+  if (!display || width < 1.3 * w.width) return
   const view = { ...w, width, height, data: new Uint8Array(width * height) }
-  const complete = await withInput(
+  const read = withInput(
     input,
     options,
     async (session) => {
@@ -173,6 +173,7 @@ export async function searchCloser(
           plane,
         )
         const { data } = await image
+          .to8Bit()
           .flatten({ background: '#ffffff' })
           .grayscale()
           .resize({ width, height: line(bottom) - line(y), fit: 'fill', kernel: 'mitchell' })
@@ -184,7 +185,9 @@ export async function searchCloser(
     },
     await platform.formats.discover(),
   )
-  if (!complete) return { found: limited(p, w, first), w }
-  const found = await search(p, view, options.signal)
-  return { found: found ?? limited(p, view, first), w: view }
+  // The first view was read. If the second one takes too much, the limit of the first is the answer.
+  const complete = await read.catch((error: unknown) => {
+    if (!(error instanceof ImageError) || error.code !== 'LIMIT_EXCEEDED') throw error
+  })
+  return complete ? view : undefined
 }

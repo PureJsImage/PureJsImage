@@ -1,10 +1,10 @@
 import { throwIfAborted } from '../../../src/abort.ts'
 import { createImageLibrary } from '../../../src/browser.ts'
 import type { ImageCodec } from '../../../src/codec.ts'
-import { jpegCodec } from '../../../src/codecs/jpeg.ts'
+import { createJpegCodec } from '../../../src/codecs/jpeg.ts'
 import { jpegxlCodec } from '../../../src/codecs/jpegxl.ts'
 import { pngCodec } from '../../../src/codecs/png.ts'
-import { tiffCodec } from '../../../src/codecs/tiff.ts'
+import { createTiffInput } from '../../../src/codecs/tiff-input.ts'
 import { createEvidenceSession } from '../../../src/evidence.ts'
 import {
   inspectJpegReconstructionEligibility,
@@ -33,6 +33,9 @@ import {
   planJpegXlWorkbenchPreview,
 } from './jpegxl-workbench-types.ts'
 import { isDedicatedWorkerMessage } from './worker-message.ts'
+
+const jpegCodec = createJpegCodec()
+const tiffInput = createTiffInput()
 
 interface StoredInput {
   readonly generation: number
@@ -73,7 +76,7 @@ const inputCodec = (
 ): Readonly<{ readonly kind: StoredInput['kind']; readonly codec: ImageCodec }> => {
   if (isJpeg(data)) return Object.freeze({ kind: 'jpeg', codec: jpegCodec })
   if (pngCodec.detect(data)) return Object.freeze({ kind: 'png', codec: pngCodec })
-  if (tiffCodec.detect(data)) return Object.freeze({ kind: 'tiff', codec: tiffCodec })
+  if (tiffInput.detect(data)) return Object.freeze({ kind: 'tiff', codec: tiffInput })
   if (jpegxlCodec.detect(data)) return Object.freeze({ kind: 'jpegxl', codec: jpegxlCodec })
   throw new Error('Workbench input must be JPEG, JPEG XL, PNG, or TIFF')
 }
@@ -289,7 +292,7 @@ self.addEventListener('message', (event: MessageEvent<unknown>) => {
       }
       if (request.type === 'transform') {
         const selected = inputCodec(input.bytes)
-        const library = createImageLibrary([jpegxlCodec, pngCodec, jpegCodec, tiffCodec])
+        const library = createImageLibrary([jpegxlCodec, pngCodec, jpegCodec, tiffInput])
         const openOptions = await displayOptions(selected.codec, input.bytes, abort.signal, true)
         let image = (await library.open(input.bytes, openOptions)).autoOrient()
         const metadata = await image.metadata()

@@ -63,8 +63,6 @@ export async function copiesCommand(args: string[], signal: AbortSignal) {
     throw invalidInput(
       'Use purejsimage copies FOLDER [--of PICTURE] [--index FILE] [--sheet NEW.png].',
     )
-  if (of !== undefined && path !== undefined)
-    throw invalidInput('Use --sheet without --of. The sheet shows groups of copies.')
   if (checks !== undefined && of === undefined)
     throw invalidInput('Use --max-checks together with --of PICTURE.')
   if (path !== undefined) {
@@ -73,24 +71,72 @@ export async function copiesCommand(args: string[], signal: AbortSignal) {
     await checkNewFile(path)
   }
   // Nobody can tell a long run from a hanging one. The report itself stays alone on stdout.
-  let told = performance.now()
+  // Each line costs an agent tokens, so only a terminal gets one every second.
+  const pause = process.stderr.isTTY ? 1_000 : 10_000
+  const start = performance.now()
+  let told = start,
+    waiting = false
+  let reading: number | undefined, searching: number | undefined
   const { cache, report } = await scan(folder, {
     signal,
-    onProgress({ phase, completed, total }) {
-      if (performance.now() - told < 10_000) return
-      told = performance.now()
+    onProgress({ phase, completed, total, entries, page, file, waiting: busy }) {
+      const now = performance.now()
+      if (phase === 'read') reading ??= now
+      if (phase === 'search') searching ??= now
+      const firstWait = busy && !waiting
+      if (now - told < pause && !firstWait) return
+      told = now
+      if (busy) {
+        waiting = true
+        console.error(
+          `copies: Waiting for another search to finish writing ${JSON.stringify(file)}.`,
+        )
+        return
+      }
+      const detail =
+        entries === undefined
+          ? ''
+          : ` ${JSON.stringify(file)}, ${entries} pictures read${page ? `, page ${page}` : ''}.`
       console.error(
-        `copies: ${phase} ${completed} of ${total}.${index && phase === 'read' ? ' Stop at any time. The index keeps the files read so far.' : ''}`,
+        total
+          ? `copies: ${phase} ${completed} of ${total}.${detail}`
+          : 'copies: Preparing the search.',
       )
     },
     ...(index !== undefined ? { index } : {}),
-    ...(of !== undefined ? { of } : {}),
+    ...(of !== undefined ? { of, sheet: path !== undefined } : {}),
     ...(checks !== undefined ? { maxChecks: indexArgument(checks, '--max-checks') } : {}),
     ...(entries !== undefined
       ? { maxEntriesPerFile: indexArgument(entries, '--max-entries') }
       : {}),
   })
-  if (path)
-    await writeFiles([{ path, data: await sheet(report.groups, cache.entries, signal) }], signal)
-  return report
+  // Exclude the time spent building the index. The next question
+  // still has to read its picture, rank the candidates and check them.
+  if (index && of && !waiting && reading !== undefined && searching !== undefined) {
+    const build = searching - reading
+    const question = reading - start + performance.now() - searching
+    if (build > 3000 && question < build / 2) {
+      report.notes.push(
+        `With this index and unchanged files, allow about ${Math.ceil(question / 1000)} s for a similar question. More checks can take longer.`,
+      )
+    }
+  }
+  const { sheet: places, ...facts } = report
+  if (path === undefined) {
+    const shown =
+      of === undefined
+        ? report.groups.length && 'the groups'
+        : report.places.length && 'each place next to the picture'
+    return shown
+      ? { ...facts, notes: [...facts.notes, `Use --sheet NEW.png to see ${shown}.`] }
+      : facts
+  }
+  if (of !== undefined && !places)
+    return {
+      ...facts,
+      notes: [...facts.notes, 'There is no place to show, so no sheet was written.'],
+    }
+  const data = places?.bytes ?? (await sheet(report.groups, cache.entries, signal))
+  await writeFiles([{ path, data }], signal)
+  return { ...facts, sheet: path }
 }

@@ -30,6 +30,7 @@ import {
   unsupportedOperation,
 } from './errors.ts'
 import type { EvidenceContext } from './evidence.ts'
+import { fillAlpha } from './execution-plan-contract.ts'
 import { encodedGainMap, type GainMapSource, prepareGainMap } from './gain-map-pipeline.ts'
 import type { ImageLimits } from './limits.ts'
 import { validateAnimationPixels, validateImageDimensions } from './limits.ts'
@@ -114,6 +115,34 @@ export interface OutputPlan {
 
 export interface PipelineExecutionOptions extends AbortOptions {
   readonly evidence?: EvidenceContext
+  readonly [fillAlpha]?: { background: `#${string}`; transparent: boolean }
+}
+
+/** Fill the finished rows, after cropping and resizing, for still pictures and each frame. */
+export function planFill(
+  pixelFormat: PixelFormat,
+  options: PipelineExecutionOptions,
+  color?: PixelColorSemantics,
+) {
+  const fill = options[fillAlpha]
+  if (!fill || (pixelFormat !== 'rgba8' && pixelFormat !== 'rgba16')) return
+  const format = pixelFormat === 'rgba8' ? 'rgb8' : 'rgb16'
+  const alphaRemoval = { mode: 'background', background: fill.background } as const
+  return {
+    apply: (blocks: AsyncIterable<PixelBlock>) =>
+      convertPixelBlocks(
+        blocks,
+        pixelFormat,
+        { format, alphaRemoval },
+        options,
+        undefined,
+        format === 'rgb8',
+        color,
+        fill,
+      ),
+    pixelFormat: format,
+    colorSemantics: convertedPixelColorSemantics(color, format),
+  } as const
 }
 
 export type DecodeScaleDenominator = 1 | 2 | 4 | 8
@@ -707,6 +736,12 @@ const executeAnimatedPipeline = async (
         blocks = normalizePixelBlocks(blocks, pixelFormat, abortOptions)
         pixelFormat = normalizedPixelFormat(pixelFormat)
       }
+      const fill = planFill(pixelFormat, options, color)
+      if (fill) {
+        blocks = fill.apply(blocks)
+        pixelFormat = fill.pixelFormat
+        color = fill.colorSemantics
+      }
       if (!encoder) {
         const colorSemantics = convertedPixelColorSemantics(color, pixelFormat)
         encoder = await outputCodec.createAnimationEncoder(encoderSink, {
@@ -717,6 +752,8 @@ const executeAnimatedPipeline = async (
           options: output.options,
           runtime,
           limits,
+          // Delta encoders can otherwise make unchanged pixels transparent again.
+          ...(fill && { [fillAlpha]: true }),
           frameCount: decoder.frameCount,
           loop: decoder.loop,
           ...(decoder.loopIncludesFirstPlay && { loopIncludesFirstPlay: true }),
@@ -994,6 +1031,12 @@ export const executePipeline = async (
       pixelFormat = normalizedPixelFormat(pixelFormat)
       colorSemantics = undefined
       if (evidence) blocks = instrumentOperationBlocks(blocks, evidence, 'encoder-input-conversion')
+    }
+    const fill = planFill(pixelFormat, options, colorSemantics)
+    if (fill) {
+      blocks = fill.apply(blocks)
+      pixelFormat = fill.pixelFormat
+      colorSemantics = fill.colorSemantics
     }
     reportOperation(evidence, 'encoder-open', 'start')
     const encoderSink = abortableSink(sink, signal)

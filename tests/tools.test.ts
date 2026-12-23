@@ -214,6 +214,10 @@ describe('an app in one file', () => {
     expect(outputFiles[0]?.text).not.toMatch(/\bimport\(/u)
     const [output] = Object.values(metafile.outputs)
     const used = (path: string) => (output?.inputs[path]?.bytesInOutput ?? 0) > 0
+    if (name === 'createTools' || name === 'createConvert') {
+      expect(used('src/variants.ts')).toBe(false)
+      expect(used('src/explain.ts')).toBe(false)
+    }
     const imports = (path: string, late: boolean) =>
       (metafile.inputs[path]?.imports ?? [])
         .filter(({ kind }) => (kind === 'dynamic-import') === late)
@@ -255,8 +259,11 @@ describe('an app in one file', () => {
       expect(used.filter((path) => /blocks\/(?:objects|threshold|text)\//u.test(path))).toEqual([])
     }
     const { used } = await built('createLocate')
-    expect(used.filter((path) => /^src\/(?:copies|convert|view)\//u.test(path))).toEqual([])
-    // Every format of the library is 4 MB. A search writes no picture, so it needs no other codec.
+    // A sheet keeps to the size that models take, and that is a small table.
+    expect(
+      used.filter((path) => /^src\/(?:copies|convert|view)\/(?!model-sizes)/u.test(path)),
+    ).toEqual([])
+    // Every format of the library is 4 MB. A search needs no other codec.
     const copies = await built('createFindCopies')
     expect(copies.size).toBeLessThan(500_000)
     expect(

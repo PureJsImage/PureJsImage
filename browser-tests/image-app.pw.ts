@@ -241,7 +241,10 @@ test('a limit typed while the format changes is kept', async ({ page }) => {
   await page.locator('#output-maxBytes').fill('')
   await page.locator('#output-format').selectOption('webp')
   await expect(page.locator('#output-size')).toContainText('WEBP')
-  await page.locator('#output-lossless').check()
+  // Safari on a Mac does not focus a box when it is clicked.
+  await page.locator('#output-lossless').focus()
+  await page.keyboard.press('Space')
+  await expect(page.locator('#output-lossless')).toBeChecked()
   await expect(page.locator('#changes')).toContainText('Nothing is lost', { timeout: 20_000 })
   const kept = await page.evaluate(() => {
     const box = document.querySelector<HTMLInputElement>('#output-lossless')

@@ -1,4 +1,5 @@
 import { type AbortOptions, throwIfAborted } from '../abort.ts'
+import type { Picture as Drawn } from '../blocks/results/picture.ts'
 import type { ImageCodec, ImageEncoder } from '../codec.ts'
 import {
   type CachedRows,
@@ -9,15 +10,12 @@ import {
   TrialSink,
 } from '../encode-trials.ts'
 import { invalidInput, limitExceeded, missingEncoder, unsupportedOperation } from '../errors.ts'
-import { imageExecutionPlanInput } from '../execution-plan-contract.ts'
-import type { Image } from '../image-core.ts'
+import { fillAlpha, imageExecutionPlanInput } from '../execution-plan-contract.ts'
+import type { PipelineExecutionOptions } from '../executor.ts'
+import { createImageLibraryForPlatform, type Image } from '../image-core.ts'
 import type { FormatPlatform } from '../inspect/formats.ts'
-import type {
-  AvifEncodeOptions,
-  Background,
-  JpegEncodeOptions,
-  WebpEncodeOptions,
-} from '../pipeline.ts'
+import type { ImageLimits } from '../limits.ts'
+import type { AvifEncodeOptions, JpegEncodeOptions, WebpEncodeOptions } from '../pipeline.ts'
 import { pixelBytesPerPixel } from '../pixel.ts'
 import type { PictureFormat } from '../programs/types.ts'
 import type { ImageSink } from '../sink.ts'
@@ -38,16 +36,17 @@ export interface Encoding {
 
 /** What an encoder needs to know about the picture. */
 export interface EncodeSettings {
+  readonly recipe: ConvertRecipe
   /** Keep every frame of an animation. */
   readonly animated: boolean
   readonly hasAlpha: boolean
-  readonly background: Background
   readonly signal: AbortOptions
 }
 
 /** A picture that must fit a limit, or that leaves the format open. */
 export interface Fitting extends EncodeSettings {
-  readonly recipe: ConvertRecipe
+  /** A fitting file whose pixels might still need a background. */
+  readonly original?: Uint8Array | undefined
   readonly size: OutputSize
   readonly limit: number
   readonly sink?: ImageSink
@@ -56,11 +55,12 @@ export interface Fitting extends EncodeSettings {
 }
 
 export interface Written {
+  readonly unchanged?: boolean
   readonly encoding: Encoding
   readonly size: OutputSize
   readonly length: number
   readonly bytes?: Uint8Array
-  readonly seen?: SeenRows
+  readonly seen: SeenRows | undefined
 }
 
 export const mimeTypes: Readonly<Record<PictureFormat, string>> = {
@@ -70,7 +70,6 @@ export const mimeTypes: Readonly<Record<PictureFormat, string>> = {
   avif: 'image/avif',
   gif: 'image/gif',
 }
-const lossyFormats: readonly PictureFormat[] = ['jpeg', 'webp', 'avif']
 /** Above this share of repeated pixels, the image is a screenshot, a drawing or a logo. */
 const flatShare = 0.5
 /** Below this quality, a smaller picture looks better than more loss. */
@@ -99,10 +98,10 @@ type EncoderChoice =
 
 export const encoderChoice = (
   { format, quality = 100, lossless }: Encoding & { format: Exclude<PictureFormat, 'gif'> },
-  { hasAlpha, background }: Pick<EncodeSettings, 'hasAlpha' | 'background'>,
+  { hasAlpha, recipe }: Pick<EncodeSettings, 'hasAlpha' | 'recipe'>,
 ): EncoderChoice =>
   format === 'jpeg'
-    ? { format, options: { quality, ...(hasAlpha ? { background } : {}) } }
+    ? { format, options: { quality, ...(hasAlpha ? { background: backgroundOf(recipe) } : {}) } }
     : format === 'webp'
       ? { format, options: lossless ? { lossless } : { quality } }
       : format === 'avif'
@@ -112,7 +111,7 @@ export const encoderChoice = (
 export function encode(
   image: Picture,
   encoding: Encoding,
-  plan: Pick<EncodeSettings, 'hasAlpha' | 'background'>,
+  plan: Pick<EncodeSettings, 'hasAlpha' | 'recipe'>,
 ): Picture {
   const { format } = encoding
   if (format === 'gif') return image.gif()
@@ -127,6 +126,71 @@ export function encode(
     default:
       return image.png()
   }
+}
+
+export const pictureBytes = (data: Uint8Array) =>
+  new Uint8Array(data.buffer, data.byteOffset, data.byteLength)
+
+/** Collect a picture or count its bytes as they go to a sink. */
+export async function writePicture(
+  platform: FormatPlatform,
+  target: ImageSink | undefined,
+  write: (sink: ImageSink) => Promise<unknown>,
+) {
+  if (!target) {
+    const output = platform.createCollectedOutput()
+    await write(output.sink)
+    const bytes = output.result()
+    return { length: bytes.length, bytes: pictureBytes(bytes) }
+  }
+  let length = 0
+  await write({
+    write(chunk) {
+      length += chunk.length
+      return target.write(chunk)
+    },
+    close: () => target.close(),
+    abort: (reason) => target.abort(reason),
+  })
+  return { length }
+}
+
+/** Trials share the rows that the blocks have already painted. */
+export async function renderPicture(
+  { width, height, drawing, painting }: Drawn,
+  settings: EncodeSettings,
+  format: PictureFormat,
+  size: OutputSize['recipe'],
+  codecs: readonly ImageCodec[],
+  platform: FormatPlatform,
+  limits?: Partial<ImageLimits>,
+) {
+  const codec = await outputCodec(format, codecs, platform)
+  const library = createImageLibraryForPlatform([codec], platform)
+  const image = library.fromRaw(painting.samples(), {
+    width,
+    height,
+    format: drawing.format,
+    ownership: 'borrow',
+    ...(limits ? { limits } : {}),
+  })
+  return new Renderer(settings, image, { width, height, recipe: size })
+}
+
+export const backgroundOf = ({ background }: ConvertRecipe) =>
+  `#${background?.slice(1) ?? 'ffffff'}` as const
+
+export function writeOptions(
+  recipe: ConvertRecipe,
+  { format }: Encoding,
+  signal: AbortOptions = {},
+): PipelineExecutionOptions {
+  return recipe.background && format !== 'jpeg'
+    ? {
+        ...signal,
+        [fillAlpha]: { background: backgroundOf(recipe), transparent: false },
+      }
+    : signal
 }
 
 /** Opens but never feeds an encoder, to look at the pixels only. */
@@ -160,10 +224,6 @@ export class Renderer {
   }
 
   async write(encoding: Encoding, sink: ImageSink, keep: boolean) {
-    if (this.plan.animated) {
-      await encode(this.image, encoding, this.plan).toSink(sink, this.plan.signal)
-      return
-    }
     if (!this.#rows) return this.#decode(encoding, sink, keep, false)
     const { request, pixels } = this.#rows
     const { signal } = this.plan.signal
@@ -189,23 +249,29 @@ export class Renderer {
 
   async #decode(encoding: Encoding, sink: ImageSink, keep: boolean, only: boolean) {
     const { executePipeline } = await import('../executor.ts')
-    const { context, operations } = encode(this.image, encoding, this.plan)[
-      imageExecutionPlanInput
-    ]()
+    const picture = encode(this.image, encoding, this.plan)
+    const { context, operations } = picture[imageExecutionPlanInput]()
     let rows: CachedRows | undefined
-    await executePipeline(context, operations, sink, this.plan.signal, (encoder, request) => {
-      const { width, height, pixelFormat } = request
-      const stride = width * pixelBytesPerPixel(pixelFormat)
-      let target = only ? unused(encoder) : encoder
-      if (keep && stride * height <= cacheBytes) {
-        const data = new Uint8Array(stride * height)
-        const pixels = { x: 0, y: 0, width, height, format: pixelFormat, stride, data }
-        rows = { request, pixels }
-        target = captureRows(target, pixels)
-      }
-      this.seen = new SeenRows(request, only)
-      return watched(target, this.seen)
-    })
+    const options = writeOptions(this.plan.recipe, encoding, this.plan.signal)
+    if (this.plan.animated) await picture.toSink(sink, options)
+    else
+      await executePipeline(context, operations, sink, options, (encoder, request) => {
+        const { width, height, pixelFormat } = request
+        const stride = width * pixelBytesPerPixel(pixelFormat)
+        let target = only ? unused(encoder) : encoder
+        if (keep && stride * height <= cacheBytes) {
+          const data = new Uint8Array(stride * height)
+          const pixels = { x: 0, y: 0, width, height, format: pixelFormat, stride, data }
+          rows = { request, pixels }
+          target = captureRows(target, pixels)
+        }
+        this.seen = new SeenRows(request, only)
+        return watched(target, this.seen)
+      })
+    if (options[fillAlpha]?.transparent) {
+      this.seen ??= new SeenRows({ ...this.size, pixelFormat: 'rgb8' }, false)
+      this.seen.transparent = true
+    }
     this.#rows = rows
   }
 }
@@ -227,16 +293,19 @@ export function encodings({ recipe }: Pick<Fitting, 'recipe'>, seen?: SeenRows):
   const { accept = [], lossless } = recipe
   const format = pictureFormat(recipe)
   if (format) return [encodingFor(format, recipe)]
-  const lossy = lossless ? [] : accept.filter((name) => lossyFormats.includes(name))
-  const exact: Encoding[] = [
-    ...(accept.includes('png') ? [{ format: 'png' as const }] : []),
-    ...(accept.includes('webp') ? [{ format: 'webp' as const, lossless: true as const }] : []),
-  ]
+  const exact: Encoding[] = []
+  if (accept.includes('png')) exact.push({ format: 'png' })
+  if (accept.includes('webp')) exact.push({ format: 'webp', lossless: true })
   if (!exact.length && lossless && accept.includes('avif'))
     exact.push({ format: 'avif', lossless: true })
-  const see = seen?.transparent ?? false
-  const clear = lossy.filter((name) => !see || name !== 'jpeg').map((f) => encodingFor(f, recipe))
-  const filled = lossy.filter((name) => see && name === 'jpeg').map((f) => encodingFor(f, recipe))
+  const see = !recipe.background && seen?.transparent
+  const clear: Encoding[] = []
+  const filled: Encoding[] = []
+  for (const name of accept) {
+    if (lossless || defaultQuality[name] === undefined) continue
+    const group = see && name === 'jpeg' ? filled : clear
+    group.push(encodingFor(name, recipe))
+  }
   const list =
     (seen?.repeated ?? 0) > flatShare
       ? [...exact, ...clear, ...filled]
@@ -254,7 +323,7 @@ interface Attempt {
 
 /** Take the first format that fits, at the best quality that fits. Then make the picture smaller. */
 export async function writeWithinLimit(plan: Fitting): Promise<Written> {
-  const { recipe, limit, size, hasAlpha } = plan
+  const { recipe, limit, size, hasAlpha, original } = plan
   const { signal } = plan.signal
   const { accept = [], lossless, fit = 'inside' } = recipe
   const attempts: Attempt[] = []
@@ -264,11 +333,19 @@ export async function writeWithinLimit(plan: Fitting): Promise<Written> {
     rendered: Renderer,
   ): Promise<Written | undefined> => {
     const { width, height } = rendered.size
+    let unchanged = false
     const attempt = async (quality: number): Promise<Candidate> => {
       throwIfAborted(signal)
       const file = new TrialSink(limit)
       const used = encoding.quality === undefined ? encoding : { ...encoding, quality }
-      await rendered.write(used, file, limit < Infinity)
+      await rendered.write(used, file, encoding.quality !== undefined && limit < Infinity)
+      // The input can fit even when the first trial is too large.
+      if (original && rendered.size === size && !rendered.seen?.transparent) {
+        unchanged = true
+        file.chunks.length = 0
+        file.bytes = original.length
+        file.chunks.push(original)
+      }
       attempts.push({ encoding: used, bytes: file.bytes, width, height })
       return { file, quality, width, height }
     }
@@ -282,10 +359,11 @@ export async function writeWithinLimit(plan: Fitting): Promise<Written> {
     const bytes = await deliver(best.file, plan.sink, signal)
     return {
       encoding: quality === undefined ? encoding : { ...encoding, quality: best.quality },
+      unchanged,
       size: rendered.size,
       length: best.file.bytes,
       ...(bytes ? { bytes } : {}),
-      ...(rendered.seen ? { seen: rendered.seen } : {}),
+      seen: rendered.seen,
     }
   }
 
@@ -294,8 +372,9 @@ export async function writeWithinLimit(plan: Fitting): Promise<Written> {
   let measured: Renderer | undefined
   const [first] = list
   const mixed =
-    (!lossless && accept.includes('png') && accept.length > 1) ||
-    (hasAlpha && accept.includes('jpeg') && accept.length > 1)
+    accept.length > 1 &&
+    ((!lossless && accept.includes('png')) ||
+      (hasAlpha && !recipe.background && accept.includes('jpeg')))
   if (first && mixed) {
     measured = await plan.render(first.format, size)
     await measured.measure(first)

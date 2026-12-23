@@ -5,6 +5,18 @@ import compatibilityReport from '../benchmark/generated/ome-zarr-compatibility.j
 import conformanceReport from '../benchmark/generated/ome-zarr-conformance.json' with {
   type: 'json',
 }
+import { tabKey } from './mac-webkit.ts'
+
+// Chrome moves a canvas from the GPU to the CPU after a few reads, and the two scale tiles a little
+// differently. Start on the CPU, so the same view gives the same digest.
+test.use({
+  launchOptions: ({ browserName, launchOptions }, use) =>
+    use(
+      browserName === 'chromium'
+        ? { ...launchOptions, args: ['--disable-accelerated-2d-canvas'] }
+        : launchOptions,
+    ),
+})
 
 const canvasDigest = async (page: import('@playwright/test').Page): Promise<number> =>
   page.locator('#ome-zarr-canvas').evaluate(async (element) => {
@@ -156,6 +168,7 @@ test('rejects signed launches and suppresses analytics and referrers on the prod
 })
 
 test('opens the same-origin Feature Tour and exposes multidimensional authored metadata', async ({
+  browserName,
   page,
   baseURL,
 }) => {
@@ -271,7 +284,7 @@ test('opens the same-origin Feature Tour and exposes multidimensional authored m
   const quickButton = publicGroup.getByRole('button', { name: /Quick WSI/ })
   await quickButton.focus()
   await expect(quickButton).toBeFocused()
-  await page.keyboard.press('Tab')
+  await page.keyboard.press(tabKey(browserName))
   await expect(publicGroup.getByRole('button', { name: /Square WSI/ })).toBeFocused()
   await featureButton.focus()
   await expect(featureButton).toBeFocused()

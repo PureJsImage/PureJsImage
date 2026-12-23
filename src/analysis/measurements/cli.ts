@@ -9,13 +9,7 @@ import {
   runsProgram,
 } from '../../cli/help.ts'
 import { ImageError, invalidInput, unsupportedOperation } from '../../errors.ts'
-import {
-  cliMessage,
-  commandInput,
-  inputArgument,
-  inspectCommand,
-  isHttpInput,
-} from '../../inspect/cli.ts'
+import { cliMessage, inputArgument, inspectCommand, isHttpInput } from '../../inspect/cli.ts'
 import { measurementBuild } from './build-id.generated.ts'
 import type { MeasurementSession } from './index.ts'
 import { measurementJson } from './request.ts'
@@ -65,15 +59,7 @@ async function command(args: string[], signal: AbortSignal) {
   if (action === 'scan')
     return (await import('../../inspect/scan-cli.ts')).scanCommand(rest, signal)
   if (action === 'locate') {
-    const { positionals } = commandArguments('locate', rest, {})
-    const [part, whole, ...more] = positionals
-    if (!part || !whole || more.length) throw invalidInput('Use purejsimage locate PART WHOLE.')
-    const { locate } = await import('../../node-functions.ts')
-    const found = await locate(commandInput(part), {
-      in: commandInput(whole),
-      signal,
-    })
-    return { schemaVersion: 1, ...found }
+    return (await import('../../locate/cli.ts')).locateCommand(rest, signal)
   }
   if (action === 'compare')
     return (await import('../../blocks/compare/cli.ts')).compareCommand(rest, signal)

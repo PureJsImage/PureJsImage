@@ -24,6 +24,7 @@ import {
   type JpegRegion,
   parseBaselineJpegSource,
   parseCoefficientJpegSource,
+  type ThumbnailDecoder,
 } from './jpeg-baseline.ts'
 
 const region = (width: number, height: number, request: DecodeRequest = {}): JpegRegion => {
@@ -235,6 +236,7 @@ export const createJpegDecoder = async (
       fullSizeTransform?: InverseDct
     } = {},
   accelerations: readonly JpegAcceleration[] = [],
+  thumbnail?: ThumbnailDecoder,
 ): Promise<ImageDecoder> => {
   const applyIcc = options.preserveIcc !== true
   const budget = options[jpegWorkingFrame]
@@ -247,10 +249,12 @@ export const createJpegDecoder = async (
   if (baseline) {
     validateImageDimensions(baseline.width, baseline.height, 1, limits)
     if (budget) budget.check({ ...baseline, storage: 'bands' })
-    const frame = options.clampChroma ? { ...baseline, chromaBounds: baseline } : baseline
-    const input = options.fullSizeTransform
-      ? { ...frame, fullSizeTransform: options.fullSizeTransform }
-      : frame
+    const input = {
+      ...baseline,
+      ...(options.clampChroma && { chromaBounds: baseline }),
+      ...(options.fullSizeTransform && { fullSizeTransform: options.fullSizeTransform }),
+      ...(thumbnail && !budget && { thumbnail }),
+    }
     return new JpegDecoder(input, accelerations, options.tolerantDecoding === true)
   }
   for (const acceleration of accelerations) {

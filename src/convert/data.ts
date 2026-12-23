@@ -17,7 +17,6 @@ import type { Step } from '../blocks/step.ts'
 import type { ImageCodec } from '../codec.ts'
 import { asPicture, sourceFacts } from '../codec.ts'
 import { invalidInput } from '../errors.ts'
-import { createImageLibraryForPlatform } from '../image-core.ts'
 import { axisKey } from '../inspect/describe.ts'
 import type { FormatPlatform } from '../inspect/formats.ts'
 import { photoGeometry } from '../inspect/geometry.ts'
@@ -25,7 +24,6 @@ import type { Session } from '../inspect/inspect.ts'
 import { imageLimits } from '../inspect/limits.ts'
 import { selectedDataset, selectPlane } from '../inspect/selection.ts'
 import { normalizeOperationJsonObject, type OperationJsonObject } from '../operations/descriptor.ts'
-import type { Background } from '../pipeline.ts'
 import type { Change, OutputOptions } from '../programs/types.ts'
 import {
   type NormalizedScientificDatasetDescriptor as Descriptor,
@@ -35,11 +33,11 @@ import type { ImageSink } from '../sink.ts'
 import type { EntrySink } from '../writers/entries.ts'
 import { sampleBytes } from '../writers/tiles.ts'
 import {
+  backgroundOf,
   encodingFor,
   encodings,
   mimeTypes,
-  outputCodec,
-  Renderer,
+  renderPicture,
   writeWithinLimit,
 } from './encode.ts'
 import { heldMetadata } from './metadata.ts'
@@ -60,6 +58,7 @@ import {
   framesChange,
   limitChanges,
   metadataChanges,
+  outputLine,
 } from './report.ts'
 import { type Box, type OutputSize, outputSize } from './size.ts'
 import type { ConvertFacts, ConvertPlan } from './types.ts'
@@ -83,9 +82,6 @@ export interface DataRequest extends AbortOptions {
 }
 
 type Output = ConvertFacts & { readonly bytes?: Uint8Array }
-
-const background = ({ background }: ConvertRecipe): Background =>
-  `#${background?.slice(1) ?? 'ffffff'}`
 
 interface Level extends Box {
   readonly level: number
@@ -128,7 +124,7 @@ function smallestLevel(
   }
   const full = sizeAt(0)
   const part = recipe.region ?? full
-  const size = outputSize(part, recipe, background(recipe))
+  const size = outputSize(part, recipe, backgroundOf(recipe))
   if (!size.resize) return
   const across = part.width / size.width
   const down = part.height / size.height
@@ -300,7 +296,7 @@ class Fit {
         ...definition,
         load: async (load) => ({
           connect: async (input, _values, context) => {
-            const size = outputSize(full ?? input.image, recipe, background(recipe))
+            const size = outputSize(full ?? input.image, recipe, backgroundOf(recipe))
             const { fit = 'inside' } = size.recipe
             this.input = input
             this.size = size
@@ -476,7 +472,6 @@ function factsOf(job: Job, answer: Pick<Answer, 'exact' | 'steps' | 'notes'>, ma
   const { request, place, fit } = job
   const { mimeType, length, bytes, size, planes, output } = made
   const { width, height } = size
-  const { format = 'png', quality, lossless } = output
   const changes = [...request.changes, ...place.changes, ...made.changes]
   return {
     ...(bytes ? { bytes } : {}),
@@ -490,9 +485,7 @@ function factsOf(job: Job, answer: Pick<Answer, 'exact' | 'steps' | 'notes'>, ma
     exact: answer.exact,
     changes,
     report: [
-      `${formatName(format)}, ${dimensions(size)} pixels${planes ? `, ${count(planes)} planes` : ''}, ${count(length)} bytes${
-        quality === undefined ? '' : `, quality ${quality}`
-      }${lossless ? ', lossless' : ''}.`,
+      outputLine(output, size, length, planes),
       ...sourceLines(job),
       ...changes.map(({ message }) => message),
       ...answer.notes,
@@ -525,26 +518,19 @@ async function withinLimit(job: Job, answer: Answer): Promise<Output> {
   }
   const { hasAlpha } = value.drawing
   const settings = {
+    recipe,
     animated: false,
     hasAlpha,
-    background: background(recipe),
     signal: signal ? { signal } : {},
   }
   const written = await writeWithinLimit({
     ...settings,
-    recipe,
     limit: byteLimit(recipe),
     size: { ...planned, recipe: job.fit.size?.recipe ?? {} },
     ...(sink ? { sink } : {}),
     async render(format, target) {
       const { picture } = await pictureAt(target)
-      const { width, height, drawing, painting } = picture
-      const codec = await outputCodec(format, codecs, platform)
-      const library = createImageLibraryForPlatform([codec], platform)
-      const pixels = { width, height, format: drawing.format, ownership: 'borrow' as const }
-      const { recipe } = target
-      const size = { width, height, recipe }
-      return new Renderer(settings, library.fromRaw(painting.data, pixels), size)
+      return renderPicture(picture, settings, format, target.recipe, codecs, platform)
     },
   })
   const { encoding, length, bytes, size } = written
@@ -554,7 +540,7 @@ async function withinLimit(job: Job, answer: Answer): Promise<Output> {
   const output = {
     ...kept,
     ...(painting.range ? { range: painting.range } : {}),
-    ...(hasAlpha && encoding.format === 'jpeg' ? { background: settings.background } : {}),
+    ...(hasAlpha && encoding.format === 'jpeg' ? { background: backgroundOf(recipe) } : {}),
     ...encoding,
   }
   return factsOf(found.job, found.answer, {

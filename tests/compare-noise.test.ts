@@ -53,6 +53,7 @@ it('keeps the first row and filters the same cells in the report, table and pict
     .compare({ with: other, ignore: [{ x: 64, y: 48, width: 8, height: 8 }] })
     .table()
   expect(ignored.rowCount).toBe(1)
+  expect(ignored.report).toContain('This estimate excludes ignored regions')
 })
 
 it('reports the small color shift after a JPEG save and skips compression alone', async () => {

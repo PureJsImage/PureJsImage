@@ -1,7 +1,7 @@
 import { invalidInput } from '../errors.ts'
 import { browserFormats } from '../inspect/browser-formats.ts'
 import type { FormatPlatform } from '../inspect/formats.ts'
-import { namedInput, sourceFor } from '../inspect/source.ts'
+import { inspectionInput, namedInput, sourceFor } from '../inspect/source.ts'
 import type { ImageInput } from '../source.ts'
 import { IncrementalSha256 } from '../source-identity.ts'
 import { type Question, reopen, split } from './address.ts'
@@ -70,13 +70,16 @@ export async function findCopiesWith(
   const { index } = options
   const originals = new Map<string, ImageInput>()
   let self: string | undefined
-  function opened({ report, nothing }: Awaited<ReturnType<typeof run>>) {
+  async function opened({ report, nothing }: Awaited<ReturnType<typeof run>>) {
     if (query) finishQuestion(report, query, self, nothing)
-    return reopen(report, (name) => {
+    const made = reopen(report, (name) => {
       const input = originals.get(name)
       if (!input) throw invalidInput('A selected file is missing. Choose the files again.')
       return input
     })
+    if (!query || !options.sheet) return made
+    const { withSheet } = await import('./sheet.ts')
+    return withSheet(made, query, inspectionInput, platform, options.signal)
   }
   async function collect(store: Store) {
     // Arrays and FileLists can be walked again if their stamps changed.
@@ -129,13 +132,13 @@ export async function findCopiesWith(
       throw invalidInput('Pass index bytes, a File or a writable file handle.')
     const store = await handleStore(index)
     try {
-      const report = opened(await collect(store))
+      const report = await opened(await collect(store))
       return { ...report, index }
     } finally {
       await store.abort()
     }
   }
   const store = new MemoryStore(index)
-  const report = opened(await collect(store))
+  const report = await opened(await collect(store))
   return { ...report, index: index instanceof File ? store.file() : store.bytes() }
 }

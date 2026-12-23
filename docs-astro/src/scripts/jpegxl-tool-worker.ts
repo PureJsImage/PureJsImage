@@ -4,10 +4,10 @@ import {
   defaultImageLimits,
   type PixelColorSemantics,
 } from '../../../src/browser.ts'
-import { jpegCodec } from '../../../src/codecs/jpeg.ts'
+import { createJpegCodec } from '../../../src/codecs/jpeg.ts'
 import { jpegxlCodec } from '../../../src/codecs/jpegxl.ts'
 import { pngCodec } from '../../../src/codecs/png.ts'
-import { tiffCodec } from '../../../src/codecs/tiff.ts'
+import { createTiffInput } from '../../../src/codecs/tiff-input.ts'
 import {
   encodeJpegXlAnimation,
   encodeJpegXlNative,
@@ -27,6 +27,9 @@ import { HttpRangeSource } from '../../../src/sources/http-range.ts'
 import { type JxlToolRequest, type JxlToolResponse, option } from './jpegxl-tool-types.ts'
 import { channelCount, nativePixels } from './jpegxl-workbench-pixels.ts'
 
+const jpegCodec = createJpegCodec()
+const tiffInput = createTiffInput()
+
 const limits = {
   ...defaultImageLimits,
   maxInputBytes: 67108864,
@@ -43,7 +46,7 @@ const srgb: PixelColorSemantics = {
   provenance: 'container-signaled',
   renderingIntent: 'relative',
 }
-const images = createImageLibrary([jpegxlCodec, pngCodec, jpegCodec, tiffCodec])
+const images = createImageLibrary([jpegxlCodec, pngCodec, jpegCodec, tiffInput])
 const buffer = (data: Uint8Array | Uint8ClampedArray) => {
   const bytes = new ArrayBuffer(data.byteLength)
   new Uint8Array(bytes).set(data)
@@ -307,7 +310,7 @@ export async function runJxlTool(
       if (metadata.width * metadata.height > 1048576)
         throw new Error('Each creation frame is limited to one megapixel')
       const bytes = new Uint8Array(await file.arrayBuffer())
-      const codec = [pngCodec, jpegCodec, tiffCodec, jpegxlCodec].find((c) => c.detect(bytes))
+      const codec = [pngCodec, jpegCodec, tiffInput, jpegxlCodec].find((c) => c.detect(bytes))
       if (!codec) throw new Error('Unsupported frame file')
       const native = await nativePixels(codec, bytes, signal)
       if (native.format.endsWith('16')) throw new Error('Creation accepts 8-bit frames')

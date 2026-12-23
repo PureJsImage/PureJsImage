@@ -2,7 +2,16 @@ import type { AbortOptions } from '../../abort.ts'
 import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import type { ImageSourceReadOptions } from '../../source.ts'
-import { hdf5MetadataChecksum, type Hdf5FileLayer } from './hdf5.ts'
+import { type Hdf5FileLayer, hdf5MetadataChecksum } from './hdf5.ts'
+import {
+  allZero,
+  boundedNumber,
+  littleEndianUint16,
+  littleEndianUint32,
+  littleEndianUnsigned,
+  positiveSafeInteger,
+  requireBytes,
+} from './hdf5-values.ts'
 
 export interface Hdf5ObjectHeaderLimits {
   readonly maxHeaderBytes?: number
@@ -135,13 +144,6 @@ const knownMessageTypes: ReadonlySet<number> = new Set([
   0x0018,
 ])
 
-const positiveSafeInteger = (name: string, value: number): number => {
-  if (!Number.isSafeInteger(value) || value < 1) {
-    throw invalidInput(`${name} must be a positive safe integer`)
-  }
-  return value
-}
-
 const resolveLimits = (options: Readonly<Hdf5ObjectHeaderLimits>): ResolvedLimits =>
   Object.freeze({
     maxHeaderBytes: positiveSafeInteger(
@@ -167,48 +169,9 @@ const resolveLimits = (options: Readonly<Hdf5ObjectHeaderLimits>): ResolvedLimit
     ),
   })
 
-const littleEndianUnsigned = (bytes: Uint8Array, offset: number, width: number): bigint => {
-  let value = 0n
-  for (let index = width - 1; index >= 0; index -= 1) {
-    value = (value << 8n) | BigInt(bytes[offset + index] ?? 0)
-  }
-  return value
-}
-
-const littleEndianUint16 = (bytes: Uint8Array, offset: number): number =>
-  (bytes[offset] ?? 0) | ((bytes[offset + 1] ?? 0) << 8)
-
-const littleEndianUint32 = (bytes: Uint8Array, offset: number): number =>
-  ((bytes[offset] ?? 0) |
-    ((bytes[offset + 1] ?? 0) << 8) |
-    ((bytes[offset + 2] ?? 0) << 16) |
-    ((bytes[offset + 3] ?? 0) << 24)) >>>
-  0
-
 const optionalAddress = (bytes: Uint8Array, offset: number, width: number): bigint | undefined => {
   const value = littleEndianUnsigned(bytes, offset, width)
   return value === (1n << BigInt(width * 8)) - 1n ? undefined : value
-}
-
-const boundedNumber = (value: bigint, maximum: number, label: string): number => {
-  if (value > BigInt(maximum)) throw limitExceeded(`${label} ${value} exceeds limit ${maximum}`)
-  if (value > BigInt(Number.MAX_SAFE_INTEGER)) {
-    throw invalidInput(`${label} ${value} exceeds the safe integer range`)
-  }
-  return Number(value)
-}
-
-const requireBytes = (bytes: Uint8Array, offset: number, length: number, label: string): void => {
-  if (offset < 0 || length < 0 || offset + length > bytes.byteLength) {
-    throw invalidInput(`${label} is truncated`)
-  }
-}
-
-const allZero = (bytes: Uint8Array, start: number): boolean => {
-  for (let index = start; index < bytes.byteLength; index += 1) {
-    if (bytes[index] !== 0) return false
-  }
-  return true
 }
 
 const decodeString = (

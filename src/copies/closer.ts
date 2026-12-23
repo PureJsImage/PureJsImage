@@ -10,8 +10,11 @@ export type Look = (look: 'detail' | number) => Promise<Entry>
 
 const longest = (v: { width: number; height: number }) => Math.max(v.width, v.height)
 
-// The map from full pixels of one picture to the other that takes its corners to `corners`.
-function position({ facts }: Entry, { corners }: CopyLink): Matrix | undefined {
+/** The map from full pixels of one picture to the other that takes its corners to `corners`. */
+export function position(
+  { width, height }: Pick<Entry['facts'], 'width' | 'height'>,
+  corners: CopyLink['corners'],
+): Matrix | undefined {
   const [p, q, r, s] = corners
   if (!p || !q || !r || !s) return
   const x1 = q.x - r.x,
@@ -23,7 +26,6 @@ function position({ facts }: Entry, { corners }: CopyLink): Matrix | undefined {
   const det = x1 * y2 - x2 * y1
   const g = (x3 * y2 - x2 * y3) / det,
     h = (x1 * y3 - x3 * y1) / det
-  const { width, height } = facts
   return {
     a: (q.x - p.x + g * q.x) / width,
     b: (s.x - p.x + h * s.x) / height,
@@ -67,7 +69,7 @@ export async function settle(
     const reason = separate(await first('detail'), await second('detail'))
     if (reason) return { ...found, kind: 'separate-shot', reason }
   }
-  let m = position(a, found)
+  let m = position(a.facts, found.corners)
   if (!m || !(Math.abs(m.a * m.d - m.b * m.c) > 1e-6) || a.facts.note || b.facts.note) return found
   let p = a,
     w = b

@@ -4,7 +4,7 @@ import { readTiffDocument, TiffEncodedCacheSource } from '../../codecs/tiff-read
 import { isTiff } from '../../codecs/tiff-signature.ts'
 import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import { type GeoTiffKey, type GeoTiffProfile, openGeoTiffDirectory } from '../../geotiff.ts'
-import { storedUnit } from '../../netcdf/cf.ts'
+import { storedUnit } from '../../netcdf/stored-unit.ts'
 import {
   type RasterBlock,
   type RasterDecoder,
@@ -1311,6 +1311,7 @@ const createDocument = async (
       ? context.primary.source
       : new TiffEncodedCacheSource(context.primary.source)
   const document = await readTiffDocument(source, {
+    maxFrames: 16_384,
     ...(options.limits ?? {}),
     ...(context.signal === undefined ? {} : { signal: context.signal }),
   })

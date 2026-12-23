@@ -24,21 +24,32 @@ function wholePicture({ brighter, contrast, warmer, uneven, sharper, gray }: Eve
   ].join('. ')
 }
 
+/** What would be in the list, tried on this pair. Thinner and weaker changes have no promise. */
+function markText({ noise, more }: Changes, resized: boolean) {
+  if (more) return 'The list is full, so smaller changes can be missing'
+  const mark = noise?.mark
+  if (!mark) return 'How small a change can be and still be listed could not be measured here'
+  const { side, levels, edge } = mark
+  return `A solid mark of ${side} x ${side} pixels${resized ? ' of this picture' : ''}${edge ? `, at least ${edge} pixels from the edge,` : ''} that is ${levels} of 255 levels darker or lighter should show at about 95 of 100 places in the area compared. This estimate excludes ignored regions. Thin lines, weaker marks and changes of color alone can be missed`
+}
+
 /** Where the changes are when most pixels differ. Empty when every difference counts. */
-export function reportText({ noise, more }: Changes, table: Table) {
+export function reportText(found: Changes, table: Table) {
+  const { noise, more } = found
   if (!noise) return ''
   const [whole, ...changes] = table.rows()
   const boxes = changes.map(({ x, y, width, height }) => `${width} x ${height} at (${x}, ${y})`)
   const places = boxes.length
   const { scans, level } = noise
-  const resized = places && !scans && whole?.scale !== undefined && whole.scale !== 1
+  const resized = whole?.scale !== undefined && whole.scale !== 1
   return [
     ...(scans ? [wholePicture(scans.everywhere)] : []),
     places
       ? `Likely changes in ${more ? 'at least ' : ''}${places} ${places === 1 ? 'place' : 'places'}. Check ${boxes.join(', ')}`
       : `No local change stands out from ${scans ? 'that' : 'compression, resizing or a small brightness shift'}`,
     `Estimated noise level ${level} out of 255`,
-    ...(resized ? ['Sharp edges can look changed after resizing'] : []),
-    `Small edits can be lost. Set tolerance to 0 to ${scans ? 'count every difference' : 'see weaker differences'}`,
+    ...(resized && places && !scans ? ['Sharp edges can look changed after resizing'] : []),
+    markText(found, resized),
+    `Set tolerance to 0 to ${scans ? 'count every difference' : 'see weaker differences'}`,
   ].join('. ')
 }

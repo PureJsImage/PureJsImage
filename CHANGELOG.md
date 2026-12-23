@@ -8,10 +8,13 @@ All notable changes to PureJsImage are documented in this file.
 
 Find, compare and look:
 
+- Read [PDF pictures with printing inks](docs/pdf.md#printing-inks) in Separation, DeviceN and NChannel color spaces.
 - [Find copies](docs/find-copies.md) of a picture in a folder, PDF, PSD or TIFF with `findCopies(folder, { of, index })`, or
   group the pictures that belong together. It finds resized, cropped, turned and recolored copies, parts of a picture, and
   figures inside of larger ones. The report counts what it skipped and says why. In a shell, use
   `purejsimage copies FOLDER --of PICTURE`. `--sheet` writes a contact sheet.
+- `findCopies` builds a PDF index faster. In Node it reports progress within a PDF, waits for other writers
+  and resumes from the last save. Earlier indexes rebuild on first use.
 - `locate` and `findCopies` tell a copy from [another photo of the same scene](docs/find-copies.md#separate-shots), also when it is
   smaller, turned, cropped or on a page. `reason` says when the pixels cannot settle it.
 - [Locate](docs/locate.md) one picture in another with `locate(part, { in: whole })` or `purejsimage locate`. The answer has the place,
@@ -22,6 +25,10 @@ Find, compare and look:
 - `compare` lists what changed between [two scans of one page](docs/locate.md#compare-two-scans-or-photos), or between two
   versions of a photo. The report says when paper, light, contrast, color or sharpness differ in the whole picture, and the
   places leave that out. The table has up to 20 places instead of five.
+- See the evidence in one picture. `purejsimage compare`, `locate` and `copies --of` take `--sheet NEW.png`, and in code use
+  `look({ sheet: true })`, `locate(part, { in, sheet: true })` and `findCopies(files, { of, sheet: true })`. Each row shows a
+  place in the first picture, the same place in the second one, turned and scaled to match, and the difference.
+- The report of `compare` names the smallest solid mark that would be listed in these two pictures.
 - [View a large picture](docs/view.md) as a model sees it with `openView` or `purejsimage view FILE`. It writes an overview that the
   model gets without further shrinking, says what is too small to see, and names the command that shows a part at full size.
 - [Clean scanned pages](docs/pages.md) with `openImage`. Correct tilt, perspective and shadows, mark ink, remove specks and
@@ -63,6 +70,8 @@ For contributors:
 
 ### Changed
 
+- [Single-file apps](docs/browser-support.md#choose-one-function) with `createTools` or `createConvert` leave out the code for `convertMany` and `explainConvert`.
+- `convert` now fills transparent parts with `background` in PNG, WebP, GIF and AVIF, including animations. In 0.29.0 these formats ignored it.
 - `preview`, `extract` and `openImage` take the first page of a TIFF with several gray pages of one
   size when none is named, as they do for time and depth. The result says which page it is.
 - `inspect` says how many pages an ordinary TIFF has and how to open the second one.
@@ -74,9 +83,18 @@ For contributors:
 - A URL as text, or a `file:` URL, gives a message that says what to pass.
 - `crop()` with a missing or wrong number names its options: `x`, `y`, `width` and `height`.
 - `console.log` of an unfinished chain in Node.js lists its steps and names the call that gives a result.
+- Speed up large baseline JPEG thumbnails that decode at 1/8 scale. The decoder
+  still processes the image a few rows at a time.
+- Document the first run of the JPEG upload starter with a sample photo and its
+  expected result.
 
 ### Fixed
 
+- `findCopies` checks TIFF stacks opened by the scientific reader and reports limits on selected pages.
+  It rejects different paths with the same name and detects changes to local files during a search.
+- Saved conversion programs can fill a 16-bit PNG background under a byte limit.
+- TIFF files with up to 16,384 pages open in `inspect`, `openImage` and the other short functions. The limit was 1,000 pages.
+  Each page no longer reads the list of all pages again.
 - In Node.js 26, an image or view that was never closed no longer ends the program. The file closes when the object is collected.
 - JPEG 2000:
   - Reduced sizes keep the correct rows and columns when the image starts between samples of the smaller grid.
@@ -91,6 +109,12 @@ For contributors:
   stayed at 65,535. The table of these values counts from zero in the three scanner files we have.
   Files written by FabIO count from one. Both are read correctly now.
 - Errors in fax data say `CCITT` without `TIFF`, because PDF and NITF files hold fax data too.
+- Keep the photo picker in the JPEG upload starter turned off until its code has loaded. The page
+  ignored a photo picked before that, and picking the same photo again did nothing.
+- Name the file to open on a Mac too, when the input is one part of a pair such as `moon.IMG` and
+  `moon.LBL`. On a disk that ignores upper and lower case, the error gave only a general message.
+- Play an animated AVIF once in browsers when it is written with `loop: 1`, or made from an animation
+  that plays once. Chrome and Firefox repeated these files forever.
 
 ## [0.29.0] - 2026-12-22
 

@@ -74,8 +74,8 @@ export interface Chain extends BlockMethods<Chain> {
   /** The exact samples of the last step in one typed array. */
   pixels(options?: ResultOptions): Promise<PixelsResult>
   /**
-   * One PNG with a small picture of every step, or one step at full size. It carries the program as
-   * text.
+   * One PNG with a small picture of every step, or one step at full size. With `sheet` after
+   * `compare`, one row for each place that changed. It carries the program as text.
    */
   look(options?: LookOptions & ResultOptions): Promise<LookResult>
   /** The outputs of the program, or the ones given here, all from one read. */
@@ -320,7 +320,7 @@ class Steps implements Omit<Chain, keyof BlockMethods<Chain>> {
   }
 
   async look(options: LookOptions & ResultOptions = {}): Promise<LookResult> {
-    checkKeys(options, ['panelSize', 'step', 'region', 'signal'], 'option')
+    checkKeys(options, ['panelSize', 'step', 'region', 'sheet', 'signal'], 'option')
     const { signal, step, ...want } = options
     const { checkLook, stepsUpTo } = await import('./results/look-options.ts')
     checkLook(options)

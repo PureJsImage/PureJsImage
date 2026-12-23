@@ -7,7 +7,8 @@ import * as inspectPlanes from '../inspect/planes.ts'
 import * as inspectProjection from '../inspect/projection.ts'
 import * as inspectSampling from '../inspect/sampling.ts'
 import * as jpegxlWorker from '../jpegxl-worker.ts'
-import * as netcdfCf from '../netcdf/cf.ts'
+import * as locateSheet from '../locate/sheet.ts'
+import * as cfProjection from '../netcdf/cf-projection.ts'
 import * as scientificRender from '../scientific/render.ts'
 import * as sourcesHttpRange from '../sources/http-range.ts'
 
@@ -22,7 +23,8 @@ export const locateParts: readonly object[] = [
   inspectProjection,
   inspectSampling,
   jpegxlWorker,
-  netcdfCf,
+  locateSheet,
+  cfProjection,
   scientificRender,
   sourcesHttpRange,
 ]

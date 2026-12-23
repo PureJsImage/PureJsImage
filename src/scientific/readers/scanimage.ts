@@ -1,10 +1,9 @@
-import { isTiff } from '../../codecs/tiff-signature.ts'
 import { throwIfAborted } from '../../abort.ts'
-import { openTiffDocument } from '../../codecs/tiff.ts'
+import type { TiffTags } from '../../codecs/tiff-read.ts'
+import { isTiff } from '../../codecs/tiff-signature.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import { defaultImageLimits, validateImageDimensions } from '../../limits.ts'
 import { type ImageSource, readExactly } from '../../source.ts'
-import type { TiffDirectory } from '../../tiff/types.ts'
 import { scanImageFrame, scanImageSettings } from '../formats/scanimage.ts'
 import { probeTiffTags } from '../formats/slide-tiff-probe.ts'
 import type { ScientificOpenContext, ScientificReader } from '../reader.ts'
@@ -27,7 +26,7 @@ export const scanImageReaderDescriptor = Object.freeze({
   capabilities: Object.freeze({ resources: 'single', datasets: 'single', axes: 'xyzct' }),
 })
 
-const ascii = async (page: TiffDirectory, tag: number) => {
+const ascii = async (page: TiffTags, tag: number) => {
   if (tag === 315 && !page.getTagInfo?.(tag)?.count) return undefined
   const value = await page.getTag(tag, { maxBytes: tag === 270 ? 65536 : 1048576 })
   if (value?.kind !== 'ascii') throw invalidInput(`Invalid ScanImage TIFF text tag ${tag}`)
@@ -38,7 +37,7 @@ const ascii = async (page: TiffDirectory, tag: number) => {
 // Older writers store the same settings separately beside every frame.
 const hasStaticSettings = async (
   context: ScientificOpenContext,
-  first: TiffDirectory,
+  first: TiffTags,
   software: string,
   roi: string | undefined,
 ) => {
@@ -65,7 +64,7 @@ const hasStaticSettings = async (
   return true
 }
 
-const values = async (page: TiffDirectory, tag: number, count: number) => {
+const values = async (page: TiffTags, tag: number, count: number) => {
   const info = page.getTagInfo?.(tag)
   if (info?.count !== count || ![3, 4, 16].includes(info.fieldType))
     throw invalidInput(`Invalid ScanImage TIFF integer tag ${tag}`)
@@ -80,7 +79,7 @@ const values = async (page: TiffDirectory, tag: number, count: number) => {
   throw invalidInput(`Invalid ScanImage TIFF integer tag ${tag}`)
 }
 
-const frameOffset = async (page: TiffDirectory, size: number) => {
+const frameOffset = async (page: TiffTags, size: number) => {
   if (
     page.tiled ||
     page.subIfds.length ||
@@ -124,7 +123,8 @@ const readSeries = async (context: ScientificOpenContext) => {
       return source.read(offset, length, options)
     },
   }
-  const file = await openTiffDocument(metadataSource, {
+  const { readTiffTags } = await import('../../codecs/tiff-tags.ts')
+  const file = await readTiffTags(metadataSource, {
     maxInputBytes: 4_398_046_511_104,
     maxFrames: 16384,
     ...(context.signal ? { signal: context.signal } : {}),

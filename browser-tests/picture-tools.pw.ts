@@ -239,7 +239,9 @@ test('the smaller JPEG shows three edits even when almost every pixel differs', 
   await expect(headline).toHaveText('3 likely changes')
   await expect(status).toHaveAttribute('data-steps', /Lining up and comparing the pictures…/u)
   await expect(page.locator('#summary p')).toContainText('99.936% of pixels differ')
-  await expect(page.locator('#summary p')).toContainText('Small edits can be lost')
+  await expect(page.locator('#summary p')).toContainText(
+    /A solid mark of \d+ x \d+ pixels in After that is \d+ of 255 levels darker or lighter/u,
+  )
   await expect(list).toHaveText([/X 56, Y 184/, /X 320, Y 128/, /X 184, Y 24/])
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
   for (const id of ['code', 'command']) {

@@ -5,6 +5,7 @@ import sharp from 'sharp'
 import { bits, page as maskPage, region, segment, sharedPdf } from '../tests/helpers/jbig2.ts'
 import { draw, gray, inkFigure, pdf, streamObject } from '../tests/helpers/pdf.ts'
 import { thinInk } from '../tests/helpers/pdf-ink.ts'
+import { inkSamples } from '../tests/helpers/pdf-tint.ts'
 import { loadBundles } from './load-bundles.ts'
 
 declare const pdfReader: typeof import('../src/readers/pdf.ts')
@@ -57,6 +58,7 @@ test('opens a scanned PDF page from a local File', async ({ page, baseURL }) => 
     ),
   )
   expect(await pixelsOf(tint)).toEqual([51, 51, 51, 204, 204, 204])
+  expect(await pixelsOf(inkSamples()[5])).toEqual([51, 0, 255, 128, 3, 128])
   expect(await pixelsOf(lab)).toEqual([198, 79, 68, 0, 120, 170])
   expect(await pixelsOf(inkFigure())).toEqual([69, 175, 218, 7, 72, 117, 49, 51, 116, 223, 232, 10])
   for (const input of [

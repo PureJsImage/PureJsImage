@@ -230,7 +230,7 @@ export const formats: Record<string, Format> = {
     ],
     guide: 'docs/pdf.md',
     manifest: [],
-    claims: 'a854260541b6a69b191a624e025d6151f43b44062d4bb46adf6fd4358da9fe66',
+    claims: '80d0a0c3b27a9bc24f7344571847039fa5561b18d5e724fe8bc65e6896edba7b',
     review: cleared,
     async *read(file) {
       const pdf = await openPdf(file)
@@ -258,6 +258,7 @@ export const formats: Record<string, Format> = {
         scan: 'shares the PDF choice across public readers and preserves rotation and hidden OCR',
         layers: 'composes strips, nested forms, inline images and masks',
         alpha: 'keeps the transparency of a figure with a mask',
+        background: 'puts a figure with a mask on a color in JPEG and PNG',
         streams: 'unpacks samples, indexed color, tints and PDF stream filters',
         updates: 'honors the last update and recovers damaged tables',
         encryption:
