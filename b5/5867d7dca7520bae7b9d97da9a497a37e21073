@@ -1,0 +1,33 @@
+docs-astro/src/data/docs/start.ts
+  s_2e5ebeda0985de::t_bd3154e69e63c9 485,518
+docs/find-copies.md
+  s_2e5ebeda0985de::t_40fd90348f4267 56
+src/copies/cache.ts
+  s_2e5ebeda0985de::t_1d3c3437ad8bca 82,102
+src/copies/picture.ts
+  s_2e5ebeda0985de::t_12655913e157de 20,312-316,408-409,413
+src/copies/question.ts
+  s_2e5ebeda0985de::t_0da6fdd77aaac7 100-101
+src/copies/types.ts
+  s_2e5ebeda0985de::t_52b21734c84dbe 27-28,87-88
+tests/copies.test.ts
+  s_2e5ebeda0985de::t_435f593cec9ffd 733-734
+tests/docs-reference.test.ts
+  s_2e5ebeda0985de::t_5807838be193c1 104,109
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b55867d7dca7520bae7b9d97da9a497a37e21073",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
