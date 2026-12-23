@@ -1,0 +1,48 @@
+src/readers/pdf/rows.ts
+  s_a09ef9d20240f9::t_2e4a8460210644 13-16
+  s_a09ef9d20240f9::t_b2a2b8825391ad 29-33,35,41-43
+  s_a09ef9d20240f9::t_ea29d817fa9f46 18,34
+src/readers/pdf/search.ts
+  s_a09ef9d20240f9::t_5703b2934a5d4c 66-67
+src/readers/pdf/tints.ts
+  s_a09ef9d20240f9::t_fedf8917d6d84f 28,31
+src/readers/pdf/pixels.ts
+  s_a09ef9d20240f9::t_5703b2934a5d4c 10,25,32-33,102,113,120,126,128,169,198-201,220,228,233-234,298-299,359,395
+  s_a09ef9d20240f9::t_fedf8917d6d84f 44-46,58,77,106-109
+src/readers/pdf/jpx.ts
+  s_a09ef9d20240f9::t_5703b2934a5d4c 68-73
+src/readers/pdf/file.ts
+  s_a09ef9d20240f9::t_5703b2934a5d4c 31
+  s_a09ef9d20240f9::t_fedf8917d6d84f 32
+  s_50a79e91bc931c::t_d43eccf4dd28cd 3
+src/readers/pdf/jpeg.ts
+  s_a09ef9d20240f9::t_2e4a8460210644 14,16-17,165-166,185,190,193,196-207,210-223,253-275,277-280,284-303
+  s_a09ef9d20240f9::t_fedf8917d6d84f 1-13,15,18-38,40-67,69-88,94-164,194,304
+  s_a09ef9d20240f9::t_b2a2b8825391ad 250-252,276,281-283
+  s_a09ef9d20240f9::t_cb739f6c12a770 39,68,91-93,169-172,208-209,227-248
+  s_a09ef9d20240f9::t_0509dbc7b50ac4 89-90,167-168,173-184,186-189,191-192,195,224-226,249
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f23b1a8459741546c970d7ed945d6293876291a4",
+  "prompts": {},
+  "sessions": {
+    "s_50a79e91bc931c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a3a3-fc1c-7360-8ae1-b613ddaa83a5",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    },
+    "s_a09ef9d20240f9": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a3c9-d395-7271-bba4-fbbab7031bdd",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
