@@ -1,0 +1,81 @@
+CHANGELOG.md
+  s_2e5ebeda0985de::t_2426d14b12cd84 13
+browser-tests/blocks.pw.ts
+  s_2e5ebeda0985de::t_d3ef3b5f0a85cd 379-404
+docs/block-reference.md
+  s_2e5ebeda0985de::t_e1797eb1ef6a70 33,47-52
+docs/index.md
+  s_2e5ebeda0985de::t_543840832c7bad 26,40-45
+docs/pages.md
+  s_2e5ebeda0985de::t_423d84350e9e3c 1-87
+src/blocks/check.ts
+  s_2e5ebeda0985de::t_4a287434f153f5 21-22,25,41,44,51,87-92
+src/blocks/describe.ts
+  s_2e5ebeda0985de::t_1f6c2515cf4d4d 11-12,15,29,32,39,74-79
+src/blocks/despeckle/block.ts
+  s_2e5ebeda0985de::t_ee8b5691001976 1-14
+src/blocks/despeckle/kernel.ts
+  s_2e5ebeda0985de::t_f8e7a5b499713a 1-52
+src/blocks/evenLight/block.ts
+  s_2e5ebeda0985de::t_bd8f83b304de20 1-13
+src/blocks/evenLight/kernel.ts
+  s_2e5ebeda0985de::t_55bef9c4e8aad6 1-111
+src/blocks/flatten/block.ts
+  s_2e5ebeda0985de::t_b2f63732a5e58e 1-31
+src/blocks/flatten/kernel.ts
+  s_2e5ebeda0985de::t_1482b3ffaaff25 1-173
+src/blocks/median/block.ts
+  s_2e5ebeda0985de::t_0d72f087b2e227 16
+src/blocks/pageFacts/block.ts
+  s_2e5ebeda0985de::t_17dfc868bffb73 1-15
+src/blocks/pageFacts/kernel.ts
+  s_2e5ebeda0985de::t_659284ffe41cfc 1-105
+src/blocks/removeBorders/block.ts
+  s_2e5ebeda0985de::t_b5781984a1b1f1 1-14
+src/blocks/removeBorders/kernel.ts
+  s_2e5ebeda0985de::t_11f90c467582e0 1-97
+src/blocks/rotate/block.ts
+  s_2e5ebeda0985de::t_4925980fc938cf 13
+src/blocks/shared/page-warp.ts
+  s_2e5ebeda0985de::t_496e369f5cf6d3 1-126
+src/blocks/shared/page.ts
+  s_2e5ebeda0985de::t_c36ec8551bf9ed 1-87
+src/blocks/step.ts
+  s_2e5ebeda0985de::t_557eaae518a052 157-162
+src/blocks/straighten/block.ts
+  s_2e5ebeda0985de::t_ad5417cb0890d3 1-14
+src/blocks/straighten/kernel.ts
+  s_2e5ebeda0985de::t_67d75172c275a3 1-137
+src/blocks/threshold/block.ts
+  s_2e5ebeda0985de::t_91727cb1db02c1 23,40,43-44
+src/blocks/threshold/kernel.ts
+  s_2e5ebeda0985de::t_1b589b23cdfe83 16,92
+src/blocks/threshold/local.ts
+  s_2e5ebeda0985de::t_308367b4894264 1-102
+src/tools-parts.ts
+  s_2e5ebeda0985de::t_249f70a243b9fd 8-9,13,29,35,54,106-111
+tests/blocks-pages.test.ts
+  s_2e5ebeda0985de::t_af1bbb6df9f847 1-185
+tests/blocks-report.test.ts
+  s_2e5ebeda0985de::t_d51adb45f75459 7,33-37
+tests/blocks.test.ts
+  s_2e5ebeda0985de::t_1ab9a06c76ea8e 29,1215-1217
+tests/support/page-example.ts
+  s_2e5ebeda0985de::t_d67700bea8ac0c 1-14
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c5843a68340c5daf6322e41fb92ac98c1a892e28",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
