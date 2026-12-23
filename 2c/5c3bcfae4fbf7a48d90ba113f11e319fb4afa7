@@ -1,0 +1,22 @@
+src/compression/jbig2/regions.ts
+  s_d1de5a27d66519::t_053d2ebd12ba3e 24-27,49,51-55
+  s_d1de5a27d66519::t_f466ae4ab8a1aa 28-48,50,85-98
+benchmark/optimization-log.md
+  s_d1de5a27d66519::t_5bf406d5b49638 10-12,20313-20340
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2c5c3bcfae4fbf7a48d90ba113f11e319fb4afa7",
+  "prompts": {},
+  "sessions": {
+    "s_d1de5a27d66519": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a03b-d912-7dd3-8172-6754fc6b1cec",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
