@@ -450,6 +450,7 @@ describe('openView', () => {
     // @ts-expect-error This is a method and no option.
     await expect(openView(data, { zoom: 3 })).rejects.toThrow(/zoom/u)
     const view = await openView(data)
+    await expect(Reflect.apply(view.zoom, view, [null])).rejects.toThrow(/Zoom needs/u)
     // @ts-expect-error A part is needed.
     await expect(view.zoom()).rejects.toThrow(/Zoom needs \{ x, y, width, height \}/u)
     await view.close()
@@ -532,6 +533,12 @@ describe('purejsimage view', () => {
       /End the name.*\.png or \.jpg/u,
     )
     expect((await readdir(folder)).filter((name) => name.startsWith('kept'))).toEqual(['kept.jpg'])
+  })
+
+  it('rejects missing coordinates in a zoom', async () => {
+    await expect(
+      view(at('site plan.jpg'), '--zoom', ',,4,3', '--output', at('missing.png')),
+    ).rejects.toThrow(/--zoom/u)
   })
 
   it('keeps close range endpoints distinct in the next zoom command', async () => {

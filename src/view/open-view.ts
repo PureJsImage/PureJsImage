@@ -457,7 +457,7 @@ export class Viewer {
     this.#file.main.select.signal?.throwIfAborted()
     const { grid, size } = this
     const { width, height } = grid
-    const wanted = region ? partOf(region, grid) : { x: 0, y: 0, width, height }
+    const wanted = region !== undefined ? partOf(region, grid) : { x: 0, y: 0, width, height }
     let area = mirrored(grid, wanted)
     let plan = arrange(area, size)
     if (plan.scale > 1) {

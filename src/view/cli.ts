@@ -54,9 +54,10 @@ const argumentsOf = (args: string[]) => commandArguments('view', args, options)
 
 /** A model writes 812.5 or a part that reaches over the edge, so any numbers are taken. */
 function zoomOf(text: string) {
-  const [x = Number.NaN, y = 0, width = 0, height = 0, ...rest] = text.split(',').map(Number)
+  const values = text.split(',')
+  const [x = Number.NaN, y = 0, width = 0, height = 0, ...rest] = values.map(Number)
   const whole = [x, y, width, height].every(Number.isFinite) && !rest.length
-  if (!whole || !text.trim() || width <= 0 || height <= 0)
+  if (!whole || values.some((value) => !value.trim()) || width <= 0 || height <= 0)
     throw invalidInput(
       'Use --zoom X,Y,WIDTH,HEIGHT in pixels of the file, such as --zoom 2100,900,800,600.',
     )
