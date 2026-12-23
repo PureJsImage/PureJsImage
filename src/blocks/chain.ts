@@ -169,6 +169,10 @@ class Steps implements Omit<Chain, keyof BlockMethods<Chain>> {
     if (state.outputs) checkOutputs(state.outputs, this.#checked)
   }
 
+  static lastParameters(chain: Chain) {
+    return #checked in chain ? chain.#checked.at(-1)?.values : undefined
+  }
+
   static stateOf(value: unknown): ChainState | undefined {
     return typeof value === 'object' && value !== null && #state in value ? value.#state : undefined
   }
@@ -422,6 +426,9 @@ class Steps implements Omit<Chain, keyof BlockMethods<Chain>> {
     return createChain(this.#state)
   }
 }
+
+// Each chain owns its checked parameters, even if another chain has the same steps.
+export const lastParameters = Steps.lastParameters
 
 /** What a chain opens and does, or nothing for any other value. */
 export const chainState = (value: unknown): ChainState | undefined => Steps.stateOf(value)

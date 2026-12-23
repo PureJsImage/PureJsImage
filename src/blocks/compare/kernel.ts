@@ -30,6 +30,7 @@ import { differenceImage, Extent, type Pair } from './difference.ts'
 import { filterOf } from './filter.ts'
 import { matchTable } from './objects.ts'
 import { layoutOf, pictureOf, Scale } from './picture.ts'
+import { comparisonProgress } from './progress.ts'
 
 const readingsOf = (components: readonly Component[]): readonly Reading[] =>
   components.map(({ missing }, channel) => ({ channel, missing }))
@@ -163,14 +164,17 @@ export function connect(whole: Step, values: OperationJsonObject, context: Conte
     other.image,
     automatic,
   )
+  const progress = comparisonProgress.get(values)
   const changes = ownValue(context, {
     key: `${key}:changes`,
     needs: fit ? [fit] : [],
     image: apart,
     block: 256,
     bytes: changeBytes(apart),
-    begin: ([aligned], grow) =>
-      countChanges(apart, grow, fit ? given(aligned, Alignment).found.scale : undefined),
+    begin: ([aligned], grow) => {
+      progress?.('measure')
+      return countChanges(apart, grow, fit ? given(aligned, Alignment).found.scale : undefined)
+    },
   })
   const table = numbered
     ? matched(context, key, a, b)
@@ -187,6 +191,7 @@ export function connect(whole: Step, values: OperationJsonObject, context: Conte
   const scale = range
     ? derived(context, `${key}:scale`, [], () => new Scale(range, 1))
     : derived(context, `${key}:scale`, [rangeOf(context, a), changes], ([shown, made]) => {
+        progress?.('draw')
         const [low = 0, high = 1] = given(shown, Float64Array)
         const { whole, noise } = given(made, Changes)
         const { largest, sum, different } = whole

@@ -211,7 +211,13 @@ test('the smaller JPEG shows three edits even when almost every pixel differs', 
 }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/compare/')
-  const mode = page.getByLabel('Tolerance', { exact: true })
+  const status = page.locator('#message')
+  await status.evaluate((item) => {
+    new MutationObserver(() => {
+      item.setAttribute('data-steps', (item.getAttribute('data-steps') ?? '') + item.textContent)
+    }).observe(item, { childList: true })
+  })
+  const mode = page.getByRole('combobox', { name: 'Tolerance' })
   const headline = page.locator('#summary strong')
   const list = page.locator('#places button')
   await expect(mode).toHaveValue('auto')
@@ -219,6 +225,10 @@ test('the smaller JPEG shows three edits even when almost every pixel differs', 
   await page.locator('#jpeg').press('Enter')
   await ready(page)
   await expect(headline).toHaveText('3 likely changes')
+  await expect(status).toHaveAttribute(
+    'data-steps',
+    /Lining up the pictures…Measuring differences…Drawing the comparison…/u,
+  )
   await expect(page.locator('#summary p')).toContainText('99.936% of pixels differ')
   await expect(page.locator('#summary p')).toContainText('Small edits can be lost')
   await expect(list).toHaveText([/X 56, Y 184/, /X 320, Y 128/, /X 184, Y 24/])

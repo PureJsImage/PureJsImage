@@ -1,6 +1,8 @@
 // Called by the image app worker. One worker holds one file or pair until the next selection.
 import { inspect, type OpenView, openImage, openView, type ViewPicture } from 'purejsimage/browser'
+import { lastParameters } from '../../../../src/blocks/chain.ts'
 import { layoutOf } from '../../../../src/blocks/compare/picture.ts'
+import { comparisonProgress } from '../../../../src/blocks/compare/progress.ts'
 import type { Area } from '../app/protocol.ts'
 
 export type Address = { file: File; page?: number; frame?: number; dataset?: number }
@@ -119,10 +121,14 @@ async function changes(
   signal: AbortSignal,
   progress: (message: string) => void,
 ) {
-  progress(
-    options.align ? 'Lining up the pictures and counting differences…' : 'Counting differences…',
-  )
+  progress(options.align ? 'Lining up the pictures…' : 'Opening both pictures…')
   const comparison = openImage(after).compare({ with: before, ...options })
+  // Ask for both results together. They share the work and can arrive at the same time.
+  const parameters = lastParameters(comparison)
+  if (parameters)
+    comparisonProgress.set(parameters, (step) =>
+      progress(step === 'measure' ? 'Measuring differences…' : 'Drawing the comparison…'),
+    )
   const [table, picture] = await Promise.all([
     comparison.table({ signal }),
     comparison.file({ signal }),
