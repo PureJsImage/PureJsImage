@@ -18,6 +18,8 @@ interface OpenOptions extends PageFontOptions {
   limits?: InspectionLimits
 }
 interface DrawOptions {
+  /** For comparisons while letters are boxes. */
+  onTextBox?: (box: Area) => void
   width?: number
   height?: number
   scale?: number
@@ -131,13 +133,14 @@ export async function openPdfPages(input: ImageInput, options: OpenOptions = {})
           region,
           room,
           { ...options, ...(signal && { signal }) },
+          draw.onTextBox,
         )
         throwIfAborted(signal)
         const color = (background[0] << 16) | (background[1] << 8) | background[2]
         return {
           width: region.width,
           height: region.height,
-          dataset: bands(marks, { ...region }, color, room.left, signal),
+          dataset: await bands(marks, { ...region }, color, room.left, signal),
           notes,
         }
       } catch (e) {

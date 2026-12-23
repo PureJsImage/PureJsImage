@@ -8,6 +8,8 @@ All notable changes to PureJsImage are documented in this file.
 
 Find, compare and look:
 
+- The [PDF page preview](docs/draw-pdf-pages.md#colors-patterns-and-transparency) draws gradients,
+  meshes, tiling patterns, printing inks and transparency in RGB bands.
 - [Draw PDF scans and graphics](docs/draw-pdf-pages.md) in RGB bands from the source checkout. This preview shows boxes for text.
 - Read [PDF pictures with printing inks](docs/pdf.md#printing-inks) in Separation, DeviceN and NChannel color spaces.
 - [Find copies](docs/find-copies.md) of a picture in a folder, PDF, PSD or TIFF with `findCopies(folder, { of, index })`, or

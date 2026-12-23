@@ -174,7 +174,7 @@ it('explains skipped and substituted content and bounds its location', async () 
   const { notes } = await read(
     pageFile(
       '10 10 50 60 re W n BX Foo Foo EX /G gs /S sh /Pattern cs /P scn 10 10 5 5 re f',
-      '/ExtGState<</G<</BM/Multiply/SMask<<>>/OP true>>>>',
+      '/ExtGState<</G<</BM/Unknown/SMask<<>>/OP true>>>>',
     ),
   )
   expect(notes[0]).toEqual({
@@ -182,9 +182,7 @@ it('explains skipped and substituted content and bounds its location', async () 
     count: 2,
     box: { x: 10, y: 30, width: 50, height: 60 },
   })
-  expect(notes.map((n) => n.kind).join(' ')).toMatch(
-    /Blend.*soft mask.*Overprint.*Shading.*Pattern/,
-  )
+  expect(notes.map((n) => n.kind).join(' ')).toMatch(/Blend.*soft mask.*Shading.*Pattern/)
 })
 const fonts = '/Font<</A<</BaseFont/Demo/FirstChar 65/Widths[600 200]>>>>'
 it('places boxes using font widths, text spacing, rise, TJ, leading and both quotes', async () => {

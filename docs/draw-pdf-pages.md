@@ -56,7 +56,26 @@ For an unknown operator it can cover the entire clip or page. A missing font res
 text stops the draw. The temporary font uses simple widths or an estimate. Box positions cannot
 verify words or numbers.
 
-Pictures can have masks and constant opacity. Blending, transparency groups, graphics state
-soft masks, overprint, patterns and shadings can change the result. Check the notes for these
-effects and for annotations without a saved appearance. Complex pages can reach a work limit
-when reading bands. Try a smaller region or scale.
+## Colors, patterns and transparency
+
+The preview draws all seven PDF shading types. A shading can fill a path as a pattern.
+It can also cover the current clip with `sh`. The preview uses the background color of a
+shading pattern. PDF ignores that color for `sh`. Mesh patches use small triangles, so a
+curved edge can differ from a viewer at high zoom. Sampled functions use linear
+interpolation. Cubic sampled functions are unsupported.
+
+A tiling pattern can carry its own colors or take the fill or stroke color. Small cells
+repeat from a saved sample. Large cells draw only where they meet a band. Fine stripes
+can look different in two viewers because they round the spacing differently.
+
+The preview blends in RGB. It draws all 16 standard blend modes, isolated and knockout
+groups, alpha and luminosity masks, and saved annotation appearances. When a highlight
+has only corners, the preview draws straight edges and adds a note. Groups share the
+band budget. More nesting leaves room for fewer rows.
+
+Separation and DeviceN colors use their tint functions. Overprint follows the default
+RGB screen preview in Poppler. Turning on overprint alone adds no note. For a print proof,
+check the separate inks in a viewer with overprint simulation. CMYK blending can give
+different colors. The preview flags DeviceCMYK groups in `notes`.
+
+Complex pages can reach a work limit when reading bands. Try a smaller region or scale.
