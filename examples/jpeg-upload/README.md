@@ -15,11 +15,14 @@ Open the local address and choose a JPEG. The page reports the encoded byte
 count. The file stays local. Use the prepared `FormData` as the body of your
 own POST request when you have an endpoint. Validate the upload on the server.
 
-Try the [sample JPEG](https://purejsimage.com/assets/readme/whole-slide-viewer.jpg)
-(231,879 bytes, 1400x864). With the 500 KB limit the page should show
-`Ready to upload 318616 bytes`. Your browser may produce a slightly different
-count, but it should stay below 500,000 bytes. The page shows an error message
-instead if the file is too large or no attempt fits.
+To check that it works, choose the [sample JPEG](https://purejsimage.com/assets/readme/whole-slide-viewer.jpg)
+(1400 × 864, 231,879 bytes). The page should say `Ready to upload` with about
+319,000 bytes. The exact count varies a little between browsers and versions.
+It is larger than the original because the starter tries quality 90 first and
+lowers it only when the result is over 500,000 bytes.
+
+If the page says `No file to upload. Try a smaller JPEG.`, the file is not a
+JPEG it can read, is over the input limits below or does not fit in 500,000 bytes.
 
 ## Node.js
 

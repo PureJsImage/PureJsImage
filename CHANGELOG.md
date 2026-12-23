@@ -8,6 +8,8 @@ All notable changes to PureJsImage are documented in this file.
 
 - Speed up large baseline JPEG thumbnails that decode at 1/8 scale. The decoder
   still processes the image a few rows at a time.
+- Document the first run of the JPEG upload starter with a sample photo and its
+  expected result.
 
 ### Fixed
 
@@ -788,8 +790,6 @@ Version 0.22.0 returned the stored values without applying the scale or offset.
   Labels require a font supplied by the caller.
 - Try JPEG upload limits in the browser and reproduce the file size experiment
   in Node.js. New guides cover Uppy, thumbnails, responsive images and Jimp pixels.
-- Document the first run of the JPEG upload starter with a sample photo and its
-  expected result.
 
 ### Changed
 
