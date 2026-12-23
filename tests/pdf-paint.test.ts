@@ -290,3 +290,25 @@ it('leaves a vertical path with zero fill area empty', async () => {
   const page = await read(pageFile('50 0 m 50 100 l f'))
   expect(page.at()).toBe(0xffffff)
 })
+
+it('uses DefaultRGB for named paint, pictures and gradients', async () => {
+  // Swap the red and blue primaries. Poppler and Ghostscript give blue in all four cases.
+  const resources =
+    '/ColorSpace<</C/DeviceRGB/DefaultRGB[/CalRGB<</WhitePoint[.95047 1 1.08883]' +
+    '/Matrix[.18044 .07217 .95030 .35758 .71515 .11919 .41246 .21267 .01933]>>]>>' +
+    '/XObject<</X 5 0 R>>/Shading<</S<</ShadingType 2/ColorSpace/DeviceRGB' +
+    '/Coords[0 0 100 0]/Function<</FunctionType 2/Domain[0 1]/C0[1 0 0]/C1[1 0 0]/N 1>>>>>>'
+  const picture = streamObject(
+    '/Type/XObject/Subtype/Image/Width 1/Height 1/BitsPerComponent 8/ColorSpace/DeviceRGB',
+    '\xff\0\0',
+  )
+  for (const code of [
+    `/C cs 1 0 0 sc ${full}`,
+    '100 0 0 100 0 0 cm /X Do',
+    '100 0 0 100 0 0 cm BI /W 1 /H 1 /CS /RGB /BPC 8 ID \xff\0\0 EI',
+    '/S sh',
+  ]) {
+    const page = await read(pageFile(code, resources, [picture]))
+    expect(page.at(), code).toBe(0x0000ff)
+  }
+})

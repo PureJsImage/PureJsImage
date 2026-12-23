@@ -5,7 +5,7 @@ import { type Matrix, multiply } from '../readers/pdf/pages.ts'
 import { bad, type Dict, dict, integer, stream, type Value } from '../readers/pdf/syntax.ts'
 import { group, type Paint, type Target } from './layers.ts'
 import { inverse, type Room, rectangle } from './path.ts'
-import { colorConverter } from './state.ts'
+import { colorConverter, pageColors } from './state.ts'
 
 export function pixel(dst: Target, k: number, color: number) {
   dst.alpha[k] = dst.shape[k] = 255
@@ -112,7 +112,7 @@ export async function shading(
   room: Room,
 ) {
   const obj = stream(value)
-  const d = obj?.dict ?? dict(value)
+  const d = pageColors(file, res, obj?.dict ?? dict(value))
   const type = integer(file.get(d.get('ShadingType')), 1)
   if (type > 7) bad()
   const layer = group([], true, false)

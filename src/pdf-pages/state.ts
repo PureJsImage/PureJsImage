@@ -151,20 +151,39 @@ export function setInk(ink: Ink, values: number[]): Ink {
   if (values.length !== (ink.space === 'DeviceGray' ? 1 : ink.space === 'DeviceRGB' ? 3 : 4)) bad()
   return { ...ink, rgb: paint(values) }
 }
-export async function inkSpace(file: File, res: Dict, space: string): Promise<Ink> {
+function device(space: string) {
+  return space === 'DeviceRGB' || space === 'DeviceGray' || space === 'DeviceCMYK'
+}
+
+// Only inline pictures abbreviate device spaces. Elsewhere /G can be a resource name.
+function pageColor(file: File, res: Dict, value: Value, inline = false) {
+  const key = name(value)
+  if (!key) return value
   const table = file.get(res.get('ColorSpace'))
-  const standard = space === 'DeviceRGB' || space === 'DeviceGray' || space === 'DeviceCMYK'
-  const defaultName = `Default${space.slice(6)}`
-  const custom = standard && table instanceof Map && table.has(defaultName)
-  if (standard && !custom) return { space, rgb: space === 'DeviceCMYK' ? paint([0, 0, 0, 1]) : 0 }
+  if (!(table instanceof Map)) return value
+  if (inline && (key === 'G' || key === 'RGB' || key === 'CMYK'))
+    value = { name: key === 'G' ? 'DeviceGray' : 'Device' + key }
+  else if (!device(key)) value = file.get(table.get(key)) ?? value
+  const id = name(value)
+  return id && device(id) ? (file.get(table.get('Default' + id.slice(6))) ?? value) : value
+}
+
+export function pageColors(file: File, res: Dict, d: Dict, inline = false) {
+  const space = file.get(d.get('ColorSpace'))
+  const color = pageColor(file, res, space, inline)
+  return color === space ? d : new Map(d).set('ColorSpace', color)
+}
+
+export async function inkSpace(file: File, res: Dict, space: string): Promise<Ink> {
   try {
-    const key = custom ? defaultName : space
-    const value = file.get(table instanceof Map ? table.get(key) : undefined)
+    const value = pageColor(file, res, { name: space })
+    const id = name(value)
+    if (id && device(id)) return { space: id, rgb: id === 'DeviceCMYK' ? paint([0, 0, 0, 1]) : 0 }
     const base =
       Array.isArray(value) && name(file.get(value[0])) === 'Pattern' ? file.get(value[1]) : null
-    if (space === 'Pattern' || name(value) === 'Pattern')
+    if (space === 'Pattern' || id === 'Pattern')
       return { space, rgb: 0, issue: 'Pattern has no paint' }
-    const color = base ?? value ?? { name: key }
+    const color = base ? pageColor(file, res, base) : value
     const spec = await spaceOf(file, new Map([['ColorSpace', color]]), res)
     const values = Array<number>(spec.channels).fill(0)
     if (spec.tint) values.fill(1)

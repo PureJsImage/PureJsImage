@@ -31,6 +31,7 @@ import {
   lineStyle,
   list,
   numeric,
+  pageColors,
   resource,
   type State,
   setInk,
@@ -187,7 +188,6 @@ export async function program(
     })
   }
   async function image(obj: Stream, s: State, resources: Dict) {
-    if (noInk(file, resources, obj.dict.get('ColorSpace'))) return
     let m = s.matrix
     if (!inverse(m)) return
     // A picture on the device axes covers whole samples up to its outer edge.
@@ -224,7 +224,10 @@ export async function program(
     let pic = cache.get(key)
     if (!pic) {
       try {
-        pic = await loadPicture(file, obj, resources, m, room, edges)
+        const colors = pageColors(file, resources, obj.dict, !!obj.inline)
+        if (noInk(file, resources, colors.get('ColorSpace'))) return
+        const source = colors === obj.dict ? obj : { ...obj, dict: colors }
+        pic = await loadPicture(file, source, resources, m, room, edges)
       } catch (e) {
         throwIfAborted(options.signal)
         if (!(e instanceof ImageError) || e.code === 'LIMIT_EXCEEDED') throw e
