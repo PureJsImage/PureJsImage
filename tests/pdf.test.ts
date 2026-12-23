@@ -488,3 +488,10 @@ it('clamps the result when a preblended white pixel rounds above white', async (
   const file = pdf(draw, gray('\x81\x80', '/SMask 6 0 R'), '', [gray('\x80\x80', '/Matte [0]')])
   expect(await samples(file, { dataset: 0 })).toEqual(Array(6).fill(255))
 })
+
+it('clips the crop box to the physical page before rotating it', async () => {
+  const file = pdf(draw, undefined, '/CropBox[-1 0 3 1]/Rotate 90')
+  expect((await inspect(file)).pdf?.pages[0]).toMatchObject({ width: 1, height: 2, scan: true })
+  expect(await samples(file)).toEqual(blackWhite)
+  expect(await samples(pdf(draw, undefined, '/CropBox[2 1 0 0]'))).toEqual(blackWhite)
+})

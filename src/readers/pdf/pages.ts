@@ -349,6 +349,11 @@ function classify(file: File, page: Page, figures: Figure[]) {
   }
   page.scan = covered >= 0.9 * grid.length
 }
+function pageBox(file: File, value: Value | undefined): Box {
+  const [x = 0, y = 0, r = 0, b = 0] = file.nums(value, 4)
+  return [Math.min(x, r), Math.min(y, b), Math.max(x, r), Math.max(y, b)]
+}
+
 export async function readPages(file: File, root: Dict) {
   const pages: Page[] = [],
     figures: Figure[] = []
@@ -366,11 +371,12 @@ export async function readPages(file: File, root: Dict) {
       return
     }
     bound(pages.length < 10000)
-    const box = file.nums(attrs.get('CropBox') ?? attrs.get('MediaBox'), 4)
-    const x = box[0] ?? 0,
-      y = box[1] ?? 0,
-      r = box[2] ?? 0,
-      b = box[3] ?? 0
+    const media = pageBox(file, attrs.get('MediaBox') ?? attrs.get('CropBox'))
+    const crop = attrs.has('CropBox') ? pageBox(file, attrs.get('CropBox')) : media
+    const x = Math.max(media[0], crop[0]),
+      y = Math.max(media[1], crop[1]),
+      r = Math.min(media[2], crop[2]),
+      b = Math.min(media[3], crop[3])
     if (!(r > x && b > y)) bad()
     const rotation = ((integer(attrs.get('Rotate') ?? 0, -36000) % 360) + 360) % 360
     if (rotation % 90)
