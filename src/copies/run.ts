@@ -7,7 +7,7 @@ import type { PreviewPlatform } from '../inspect/preview.ts'
 import { namedInput, sourceFor } from '../inspect/source.ts'
 import type { NamedInput } from '../inspect/types.ts'
 import { features, reduce } from '../locate/features.ts'
-import { withSourceSession } from '../source.ts'
+import { type ImageInput, withSourceSession } from '../source.ts'
 import { hashImageSource, IncrementalSha256 } from '../source-identity.ts'
 import { append, type Catalog, commit, empty, openCatalog, readBlock } from './catalog.ts'
 import { capacity, DamagedIndex, type Store, signatures } from './lists.ts'
@@ -15,17 +15,26 @@ import { describe } from './picture.ts'
 import { lookup, shortlist } from './question.ts'
 import { groups, search } from './search.ts'
 import { loader, type Snapshot } from './snapshot.ts'
-import type { CopyOptions, CopyReport, Entry } from './types.ts'
+import type { Address, CopyOptions, CopyReport, Entry } from './types.ts'
 
 export interface Input extends CollectionSource {
   file: string
   stamp: string
+  listed?: Listed
+  only?: Address[]
 }
 export function checkOptions(options: CopyOptions) {
   if (!options || typeof options !== 'object')
     throw invalidInput('Pass an options object to findCopies.')
-  checkKeys(options, ['index', 'signal', 'onProgress', 'of', 'maxEntriesPerFile'], 'copies option')
+  checkKeys(
+    options,
+    ['index', 'signal', 'onProgress', 'of', 'maxChecks', 'maxEntriesPerFile'],
+    'copies option',
+  )
   const limit = options.maxEntriesPerFile ?? 64
+  const checks = options.maxChecks ?? 128
+  if (!Number.isSafeInteger(checks) || checks < 1 || checks > 1024)
+    throw invalidInput('Set maxChecks to an integer from 1 to 1024.')
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > 256)
     throw invalidInput('Set maxEntriesPerFile to an integer from 1 to 256.')
   if (options.signal !== undefined && !(options.signal instanceof AbortSignal))
@@ -35,12 +44,25 @@ export function checkOptions(options: CopyOptions) {
   throwIfAborted(options.signal)
 }
 
-export async function browserInput(item: File | NamedInput) {
-  if (!item || typeof item !== 'object' || typeof item.name !== 'string')
-    throw invalidInput('Pass a File or a named input with a relative name.')
-  const { name, input } = namedInput(item)
+export type Listed = ImageInput | NamedInput
+export async function browserInput(item: Listed, i = 0) {
+  if (!item || typeof item !== 'object')
+    throw invalidInput('Pass picture bytes, a File or a named input.')
+  const { name, input } =
+    item instanceof File || 'input' in item
+      ? namedInput(item)
+      : { name: `input-${i + 1}`, input: item }
   const stamp = input instanceof File ? `file/${input.size}/${input.lastModified}` : ''
-  return { file: name, source: await sourceFor(input), stamp }
+  return { file: name, source: await sourceFor(input), stamp, input, listed: input }
+}
+
+export function select(input: Input, choice: Omit<Address, 'file'>): Input {
+  if (!Object.keys(choice).length) return input
+  return {
+    ...input,
+    only: [{ file: input.file, ...choice }],
+    stamp: input.stamp ? input.stamp + JSON.stringify(choice) : '',
+  }
 }
 
 async function prior(store: Store, limit: number, notes: string[], rebuild: boolean) {
@@ -68,6 +90,7 @@ async function reuse(
   sources: Map<string, Input>,
   entries: Entry[],
   question: boolean,
+  ids: Map<string, number>,
 ) {
   const removed = new Set(catalog.removed)
   const reused = new Set<string>()
@@ -82,7 +105,10 @@ async function reuse(
         e.members.every(([path, id]) => id && sources.get(path)?.stamp === id)
       ) {
         reused.add(file)
-        if (!question) entries.push(e)
+        if (!question) {
+          entries.push(e)
+          ids.set(e.facts.file, block.start + i)
+        }
       } else catalog.removed.push(block.start + i)
     }
   }
@@ -109,7 +135,7 @@ async function scanInputs(
   store: Store,
   options: CopyOptions,
   platform: PreviewPlatform,
-  question?: Entry,
+  question?: Entry & { detail: () => Promise<Entry> },
   verify?: () => Promise<void>,
   persist = true,
   snapshot?: Snapshot,
@@ -121,8 +147,18 @@ async function scanInputs(
   throwIfAborted(options.signal)
   if (inputs.length > capacity) throw limitExceeded('Choose fewer than 1048576 files.')
   inputs.sort((a, b) => compareNames(a.file, b.file))
-  const sources = new Map(inputs.map((i) => [i.file, i]))
-  if (sources.size !== inputs.length) throw invalidInput('Use a different name for each file.')
+  const sources = new Map<string, Input>()
+  for (const input of inputs) {
+    const prior = sources.get(input.file)
+    if (!prior) sources.set(input.file, input.only ? { ...input, only: [...input.only] } : input)
+    else {
+      if (!input.only || !prior.only || input.listed !== prior.listed)
+        throw invalidInput('Use a different name for each file.')
+      prior.only.push(...input.only)
+      if (prior.stamp) prior.stamp += JSON.stringify(input.only)
+    }
+  }
+  if (sources.size !== inputs.length) inputs = [...sources.values()]
   function inputDigest() {
     if (inputs.some((i) => !i.stamp)) return ''
     const digest = new IncrementalSha256()
@@ -135,10 +171,11 @@ async function scanInputs(
   const catalog = await prior(store, limit, notes, rebuild)
   const same = !!inventory && catalog.inventory === inventory
   const entries: Entry[] = []
+  const ids = new Map<string, number>()
   const reused =
     same && question
       ? new Set(sources.keys())
-      : await reuse(store, catalog, sources, entries, !!question)
+      : await reuse(store, catalog, sources, entries, !!question, ids)
   const changed = !same || reused.size !== inputs.length
   if (changed) catalog.notes = catalog.notes.filter((note) => reused.has(note.file))
   const unchanged = new Set<string>()
@@ -159,8 +196,9 @@ async function scanInputs(
     batch.length = 0
     if (question) byBytes.clear()
   }
+  const prepared = new Map<Entry, ReturnType<typeof features>>()
   const large = inputs.length > 1280 || catalog.count - catalog.removed.length > 1280
-  for (const [i, { file, stamp, source }] of inputs.entries()) {
+  for (const [i, { file, stamp, source, only }] of inputs.entries()) {
     throwIfAborted(options.signal)
     let added: Entry[] = []
     if (!reused.has(file)) {
@@ -168,7 +206,7 @@ async function scanInputs(
       try {
         const digest = (await withSourceSession(source, () => hashImageSource(source, abort)))
           .digest
-        const twin = byBytes.get(digest)
+        const twin = !only && byBytes.get(digest)
         if (twin) added = [{ ...twin, stamp, facts: { ...twin.facts, file, picture: { file } } }]
         else {
           const used = new Set<string>()
@@ -180,6 +218,7 @@ async function scanInputs(
             platform,
             limit,
             messages,
+            only,
           )
           const members = Array.from(
             used,
@@ -210,7 +249,9 @@ async function scanInputs(
       for (const e of added) {
         if (persist || question || large) {
           const id = catalog.count + batch.length
+          if (!question) ids.set(e.facts.file, id)
           const f = features(e.gray)
+          if (!question && !large && entries.length < 1280) prepared.set(e, f)
           points.set(id, f.bits.subarray(0, f.count * 4))
           points.set(id + capacity, signatures(e))
           batch.push(e)
@@ -246,7 +287,13 @@ async function scanInputs(
   if (question) {
     Object.assign(
       report,
-      await lookup(question, options, load, await shortlist(store, catalog, question, options)),
+      await lookup(
+        question,
+        options,
+        load,
+        await shortlist(store, catalog, question, options, true),
+        report.notes,
+      ),
     )
     if (changed) catalog.grouped = false
   } else {
@@ -266,8 +313,11 @@ async function scanInputs(
         unchanged,
         options,
         load,
+        prepared,
         disk ? find : undefined,
       )
+      const names = new Set(catalog.links.flatMap((l) => [l.from, l.to]))
+      catalog.linked = Array.from(ids).filter(([name]) => names.has(name))
       catalog.grouped = true
     }
     report.files = entries.map((e) => e.facts)

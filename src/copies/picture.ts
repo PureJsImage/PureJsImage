@@ -1,11 +1,10 @@
 import { throwIfAborted } from '../abort.ts'
-import { asPicture } from '../codec.ts'
 import { ImageError, invalidInput } from '../errors.ts'
 import { fingerprint } from '../fingerprint.ts'
 import { discover } from '../inspect/discover.ts'
+import { displayPicture } from '../inspect/display-picture.ts'
 import { photoGeometry } from '../inspect/geometry.ts'
 import { type Session, withInput } from '../inspect/inspect.ts'
-import { imageLimits } from '../inspect/limits.ts'
 import { pictureAt } from '../inspect/pictures.ts'
 import { type PreviewPlatform, previewImage } from '../inspect/preview.ts'
 import { type SelectionOptions, selectedDataset, selectPlane } from '../inspect/selection.ts'
@@ -17,6 +16,8 @@ import { rasterSampleBytes } from '../raster.ts'
 import { copyNativePlane } from '../scientific/native-plane.ts'
 import type { ImageSource } from '../source.ts'
 import { IncrementalSha256 } from '../source-identity.ts'
+import { label } from './address.ts'
+import { patchRow } from './detail.ts'
 import { metadata } from './metadata.ts'
 import type { Address } from './types.ts'
 
@@ -44,12 +45,13 @@ async function photograph(
   session: Session,
   platform: PreviewPlatform,
   options: SelectionOptions,
-  verify = false,
+  verify: boolean | 'detail' = false,
 ) {
   if (session.opened.kind !== 'image') throw invalidInput('Choose a photo.')
   const photo = pictureAt(session.opened, options.dataset)
   const size = photoGeometry(photo.metadata)
-  const reduced = photo.codec.format === 'jpeg' && size.width * size.height > 4000000
+  const reduced =
+    verify !== 'detail' && photo.codec.format === 'jpeg' && size.width * size.height > 4000000
   const { image, selection } = await previewImage(
     session,
     options,
@@ -60,11 +62,12 @@ async function photograph(
   )
   const digest = new IncrementalSha256()
   let type = ''
-  let gray: Gray | undefined
+  let gray: (Gray & { detail?: Uint8Array }) | undefined
   await image[readPixels](options, async (blocks, width, height, format) => {
     const scale = Math.min(1, edge / Math.max(width, height))
     const w = Math.max(1, Math.round(width * scale)),
       h = Math.max(1, Math.round(height * scale))
+    const detail = !reduced && width >= 192 && height >= 192 ? new Uint8Array(64 * 576) : undefined
     const sums = new Float32Array(w * h)
     const counts = new Uint32Array(w * h)
     if (width > 8_388_608)
@@ -83,6 +86,7 @@ async function photograph(
         for (let y = 0; y < block.height; y++) {
           const start = y * block.stride
           if (!reduced && !verify) digest.update(block.data.subarray(start, start + width * size))
+          const patch = detail ? patchRow(block.y + y, height) : -1
           const row = Math.floor(((block.y + y + 0.5) * h) / height) * w
           for (let x = 0, p = start; x < width; x++, p += size) {
             const i = row + Number(columns[x])
@@ -104,6 +108,12 @@ async function photograph(
                 ((v - 255) *
                   (bytesPerSample === 1 ? Number(d[p + 3]) : sample(p + 3 * bytesPerSample))) /
                   255
+            if (patch >= 0 && detail) {
+              const band = Math.floor((x * 8) / width)
+              const dx = x - Math.floor(((band + 0.5) * width) / 8) + 12
+              if (dx >= 0 && dx < 24)
+                detail[patch + band * 576 + dx] = Math.max(0, Math.min(255, v))
+            }
             sums[i] = Number(sums[i]) + v
             counts[i] = Number(counts[i]) + 1
           }
@@ -113,7 +123,7 @@ async function photograph(
       }
     }
     for (let i = 0; i < sums.length; i++) sums[i] = Number(sums[i]) / Number(counts[i])
-    gray = { width: w, height: h, data: normalize(sums) }
+    gray = { width: w, height: h, ...(detail ? { detail } : {}), data: normalize(sums) }
   })
   if (!gray) throw invalidInput('The decoder returned no pixels.')
   const { width, height } = selection?.region ?? size
@@ -131,15 +141,18 @@ async function plane(session: Session, platform: PreviewPlatform, options: Selec
   const { sampleType, components, axes, capabilities } = dataset.descriptor
   const numpy = session.inspection.reader?.id === 'purejsimage/npy'
   const last = axes.find((a) => a.id === 'axis2')?.length
-  const packed = numpy && axes.length === 3 && last && last <= 4 ? last : 0
+  const packed =
+    !options.at && !options.axes && numpy && axes.length === 3 && last && last <= 4 ? last : 0
   const selection: SelectionOptions =
-    numpy && (axes.length === 2 || packed)
+    numpy && !options.axes && !options.at && (axes.length === 2 || packed)
       ? { ...options, axes: ['axis1', 'axis0'], ...(packed ? { at: { axis2: 0 } } : {}) }
       : options
   const { request } = selectPlane(session, dataset, selection)
   const { width, height } = request
   const multi =
     !packed &&
+    !options.at &&
+    options.channel === undefined &&
     axes.some(
       (axis) =>
         !request.displayAxes.includes(axis.id) &&
@@ -158,6 +171,7 @@ async function plane(session: Session, platform: PreviewPlatform, options: Selec
   // A NumPy export has shape [height,width,components]. Keep every component.
   if (
     !multi &&
+    options.component === undefined &&
     row <= budget &&
     row * height <= session.inspection.limits.maxExecutionBytes &&
     (capabilities.regionReads || height * (row + 4) <= budget)
@@ -244,16 +258,6 @@ function* selections({ inspection, opened }: Session): Generator<Omit<Address, '
   } else yield {}
 }
 
-export function label({ file, page, dataset, frame }: Address) {
-  return page !== undefined
-    ? `${file}#page=${page}`
-    : dataset !== undefined
-      ? `${file}#dataset=${dataset}`
-      : frame !== undefined
-        ? `${file}#frame=${frame}`
-        : file
-}
-
 export async function describe(
   source: ImageSource,
   file: string,
@@ -261,41 +265,18 @@ export async function describe(
   platform: PreviewPlatform,
   limit: number,
   notes: string[],
-  only?: Address,
-  verify = false,
+  only?: Address | Address[],
+  verify: boolean | 'detail' = false,
 ) {
   return withInput(
     source,
     options,
-    async (session) => {
-      const { inspection, opened } = session
-      const abort = options.signal ? { signal: options.signal } : {}
+    async (original) => {
+      let extra: ReturnType<typeof metadata> | undefined
       const results = []
-      const display =
-        opened.kind === 'native' && asPicture in opened.document
-          ? opened.document[asPicture]
-          : undefined
-      if (display) {
-        const codec = await display()
-        const metadata = await codec.metadata(
-          source,
-          imageLimits(inspection.limits, codec.format),
-          abort,
-        )
-        session = { ...session, opened: { kind: 'image', codec, metadata, source } }
-      }
-      const format =
-        session.opened.kind === 'image'
-          ? session.opened.codec.format
-          : (inspection.format ?? 'unknown')
-      const times = opened.kind === 'image' ? opened.metadata.timestamps : undefined
-      const exifDate = times?.original ?? times?.digitized ?? times?.modified
-      const extra =
-        format === 'jpeg' || format === 'tiff'
-          ? metadata(await source.read(0, Math.min(source.size, 262144), abort))
-          : {}
+      const abort = options.signal ? { signal: options.signal } : {}
       let count = 0
-      for (const choice of only ? [only] : selections(session)) {
+      for (const choice of only ? (Array.isArray(only) ? only : [only]) : selections(original)) {
         throwIfAborted(options.signal)
         if (count++ >= limit) {
           notes.push(`${file} has more pictures. Raise maxEntriesPerFile to read past ${limit}.`)
@@ -304,6 +285,21 @@ export async function describe(
         const picture = { file, ...choice }
         const name = label(picture)
         try {
+          const { inspection, opened } = original
+
+          const display = await displayPicture(original, { ...abort, ...choice })
+          const session = display ? { ...original, opened: display } : original
+          const format =
+            session.opened.kind === 'image'
+              ? session.opened.codec.format
+              : (inspection.format ?? 'unknown')
+          const times = opened.kind === 'image' ? opened.metadata.timestamps : undefined
+          const exifDate = times?.original ?? times?.digitized ?? times?.modified
+          extra ??=
+            format === 'jpeg' || format === 'tiff' || format === 'dng'
+              ? metadata(await source.read(0, Math.min(source.size, 262144), abort))
+              : {}
+
           const selection = { ...abort, ...choice }
           const native = session.opened.kind === 'native' || session.opened.native
           const result = native
@@ -332,6 +328,7 @@ export async function describe(
             bytes: source.size,
             format,
             ...extra,
+            ...(times?.original ? { originalDate: times.original } : {}),
             ...(exifDate ? { exifDate } : {}),
             ...(reduced ? { reduced: true } : {}),
             ...(note ? { note } : {}),

@@ -2,9 +2,11 @@ declare const library: typeof import('../src/browser.ts')
 
 import { expect, test } from '@playwright/test'
 import { build } from 'esbuild'
+import sharp from 'sharp'
 import { encodeGsf } from '../src/scientific/formats/gsf.ts'
+import { figureCrop } from '../tests/helpers/copy-figure.ts'
 
-test('reuses a byte index for selected files and removes a missing copy', async ({ page }) => {
+test.beforeEach(async ({ page }) => {
   const { outputFiles } = await build({
     entryPoints: ['src/browser.ts'],
     bundle: true,
@@ -17,6 +19,8 @@ test('reuses a byte index for selected files and removes a missing copy', async 
   await page.route(address, (route) => route.fulfill({ contentType: 'text/html', body: '' }))
   await page.goto(address)
   await page.addScriptTag({ content: outputFiles[0]?.text ?? '' })
+})
+test('reuses a byte index for selected files and removes a missing copy', async ({ page }) => {
   const image = encodeGsf({ width: 3, height: 2, values: [0, 1, 2, 3, 4, 5] })
   const result = await page.evaluate(async (bytes) => {
     const files = ['a.gsf', 'b.gsf'].map((name) => new File([Uint8Array.from(bytes)], name))
@@ -28,7 +32,9 @@ test('reuses a byte index for selected files and removes a missing copy', async 
     await library.findCopies(files, { index })
     const saved = await library.findCopies(files, { index, of: files[0] ?? new Uint8Array() })
     return {
-      places: saved.places.map((p) => p.picture.file),
+      places: saved.places.map((p) =>
+        p.picture.file instanceof File ? p.picture.file.name : null,
+      ),
       reusedFromDisk: saved.reused,
       files: first.groups[0]?.files,
       step: first.links[0]?.step,
@@ -44,4 +50,25 @@ test('reuses a byte index for selected files and removes a missing copy', async 
     reused: 1,
     groups: [],
   })
+})
+
+test('zooms into a figure through the returned browser address', async ({ page }) => {
+  const { paper, crop } = await figureCrop()
+  const result = await page.evaluate(
+    async ({ bytes, of }) => {
+      const file = new File([Uint8Array.from(bytes)], 'paper.pdf')
+      const { index } = await library.findCopies([file])
+      const { places } = await library.findCopies([file], { of: Uint8Array.from(of), index })
+      const first = places[0]
+      if (!first) throw Error('Missing figure')
+      const view = await library.openView(first.picture, { maxEdge: 128 })
+      const part = await view.zoom(first.box)
+      await view.close()
+      return { region: part.region, bytes: Array.from(part.bytes) }
+    },
+    { bytes: Array.from(paper), of: Array.from(crop) },
+  )
+  expect(result.region).toEqual({ x: 19, y: 16, width: 128, height: 112 })
+  const pixels = await sharp(Uint8Array.from(result.bytes)).raw().toBuffer()
+  expect(pixels.equals(await sharp(crop).raw().toBuffer())).toBe(true)
 })

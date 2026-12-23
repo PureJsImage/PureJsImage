@@ -1,6 +1,5 @@
 import { throwIfAborted } from '../abort.ts'
 import { invalidInput } from '../errors.ts'
-import { checkKeys } from '../input-keys.ts'
 import { compareNames } from '../inspect/collection.ts'
 import type { PreviewPlatform } from '../inspect/preview.ts'
 import { features } from '../locate/features.ts'
@@ -8,44 +7,57 @@ import { hammingDistance } from '../similarity.ts'
 import type { ImageInput, ImageSource } from '../source.ts'
 import { withSourceSession } from '../source.ts'
 import { hashImageSource } from '../source-identity.ts'
+import { label, type Question, split } from './address.ts'
 import { type Catalog, selected } from './catalog.ts'
 import { candidates, type Store, signatures } from './lists.ts'
 import { describe } from './picture.ts'
-import { equal, verify } from './search.ts'
-import type { Address, CopyLink, CopyOptions, Entry, Place } from './types.ts'
+import { checkDetail, equal, joins, verify } from './search.ts'
+import type { CopyLink, CopyOptions, CopyReport, Entry, Place } from './types.ts'
 
-export type Question<T = ImageInput> = T | (Omit<Address, 'file'> & { file: T })
-function addressed<T>(input: Question<T>): input is Omit<Address, 'file'> & { file: T } {
-  return typeof input === 'object' && input !== null && 'file' in input && !('read' in input)
-}
 export async function question<T extends ImageInput | string>(
   input: Question<T>,
   open: (file: T) => Promise<ImageSource>,
   options: CopyOptions,
   platform: PreviewPlatform,
 ) {
-  const choice: Omit<Address, 'file'> & { file: T } = addressed<T>(input) ? input : { file: input }
-  checkKeys(choice, ['file', 'frame', 'page', 'dataset'], 'picture')
-  const { file, ...selection } = choice
-  if (selection.page !== undefined && selection.dataset !== undefined)
-    throw invalidInput('Choose a page or a dataset.')
-  for (const [key, value] of Object.entries(selection))
-    if (
-      typeof value !== 'number' ||
-      !Number.isSafeInteger(value) ||
-      value < (key === 'page' ? 1 : 0)
-    )
-      throw invalidInput('Choose a positive page or a zero-based dataset or frame.')
+  const { file, choice: selection } = split<T>(input)
   const source = await open(file)
   const abort = options.signal ? { signal: options.signal } : {}
   const digest = (await withSourceSession(source, () => hashImageSource(source, abort))).digest
   const name = typeof file === 'string' ? file : file instanceof File ? file.name : 'question'
   const [e] = await describe(source, name, abort, platform, 1, [], { file: name, ...selection })
   if (!e) throw invalidInput('Choose a picture with a page or dataset.')
-  return { ...e, stamp: '', digest: digest + e.facts.file.slice(name.length), members: [] }
+  const original = {
+    ...e,
+    stamp: '',
+    digest: digest + e.facts.file.slice(name.length),
+    members: [],
+  }
+  let full: Entry | undefined
+  return {
+    ...original,
+    input: file,
+    async detail() {
+      if (!full) {
+        const [item] = await describe(
+          source,
+          name,
+          abort,
+          platform,
+          1,
+          [],
+          { file: name, ...selection },
+          'detail',
+        )
+        if (!item) throw invalidInput('Cannot read full resolution. Check the question picture.')
+        full = { ...original, gray: item.gray }
+      }
+      return full
+    },
+  }
 }
 
-function place(b: Entry, { from: _, to: __, ...link }: CopyLink): Place {
+export function place(b: Entry, { from: _, to: __, ...link }: CopyLink): Place {
   const xs = link.corners.map((p) => p.x)
   const ys = link.corners.map((p) => p.y)
   const x = Math.max(0, Math.floor(Math.min(...xs)))
@@ -55,37 +67,98 @@ function place(b: Entry, { from: _, to: __, ...link }: CopyLink): Place {
   return { ...link, picture: b.facts.picture, box: { x, y, width, height } }
 }
 
-export async function shortlist(store: Store, catalog: Catalog, a: Entry, options: CopyOptions) {
-  const ranked = await candidates(
+export async function shortlist(
+  store: Store,
+  catalog: Catalog,
+  a: Entry,
+  options: CopyOptions,
+  asking = false,
+) {
+  const { ranked, count, scores } = await candidates(
     store,
     catalog.parts,
     features(a.gray),
     options.signal,
     signatures(a),
     new Set(catalog.removed),
+    asking ? (options.maxChecks ?? 128) : 20,
   )
   const entries = await selected(
     store,
     catalog,
-    ranked.map((r) => r.id),
+    ranked.slice(0, 20).map((r) => r.id),
   )
-  return { ranked, entries }
+  return { ranked, entries, count, scores, store, catalog }
 }
 export async function lookup(
-  a: Entry,
+  a: Entry & { detail: () => Promise<Entry> },
   options: CopyOptions,
-  load: (e: Entry) => Promise<Entry>,
-  { ranked, entries }: Awaited<ReturnType<typeof shortlist>>,
+  load: (e: Entry, detail?: boolean) => Promise<Entry>,
+  { ranked, entries, count, scores, store, catalog }: Awaited<ReturnType<typeof shortlist>>,
+  notes: string[],
+  more?: (entries: Entry[]) => Promise<void>,
 ) {
   const places: Place[] = []
   const files = []
+  const fits: { hash: string; width: number; height: number; corners: CopyLink['corners'] }[] = []
   const verified = new Map<string, CopyLink | undefined>()
-  let checked = 0
-  let bestVisual = 0
-  for (const { id, score } of ranked) {
+  const limit = options.maxChecks ?? 128
+  const queue = ranked.map((r) => r.id)
+  const queued = new Set(queue)
+  const done = new Set<number>()
+  const removed = new Set(catalog.removed)
+  const ids = new Map(catalog.linked)
+  const visited = new Set<string>()
+  const neighbors = new Map<string, { other: string; copy: boolean }[]>()
+  for (const { from, to, kind } of catalog.links) {
+    for (const [name, other] of [
+      [from, to],
+      [to, from],
+    ] as const) {
+      const list = neighbors.get(name) ?? []
+      list.push({ other, copy: joins(kind) })
+      neighbors.set(name, list)
+    }
+  }
+  const priority = new Set<number>()
+  function promote(id: number) {
+    if (removed.has(id) || done.has(id)) return
+    if (!queued.has(id)) {
+      queued.add(id)
+      if (!scores[id]) count++
+    }
+    priority.add(id)
+  }
+  let checked = 0,
+    misses = 0
+  const expanded: string[] = []
+  let uncertain = 0
+  let settled = false
+  while (done.size < limit) {
     throwIfAborted(options.signal)
+    const preferred = priority.values().next().value
+    const id = preferred ?? queue.shift()
+    if (id === undefined) break
+    priority.delete(id)
+    if (done.has(id)) continue
+    if (
+      preferred === undefined &&
+      options.maxChecks === undefined &&
+      misses >= (places.length >= 5 ? 10 : places.length ? 2 : 3)
+    ) {
+      settled = true
+      break
+    }
+    if (!entries.has(id)) {
+      const batch = [id, ...priority, ...queue].filter((n) => !entries.has(n)).slice(0, 20)
+      const added = await selected(store, catalog, batch)
+      await more?.([...added.values()])
+      for (const [key, entry] of added) entries.set(key, entry)
+    }
     const b = entries.get(id)
     if (!b) continue
+    done.add(id)
+    let full = b
     let found: CopyLink | undefined
     if (a.digest === b.digest) found = equal(a, b, 'bytes')
     else if (
@@ -97,26 +170,123 @@ export async function lookup(
       found = equal(a, b, 'pixels')
     else if (verified.has(b.digest)) found = verified.get(b.digest)
     else {
-      if (checked >= 4 || (places.length && score < bestVisual * 0.6)) continue
-      if (!checked) bestVisual = score
       const hash = hammingDistance(a.hash, b.hash) <= 10
       options.onProgress?.({
         phase: 'verify',
         file: b.facts.file,
         completed: ++checked,
-        total: Math.min(4, ranked.length),
+        total: Math.min(limit, count),
       })
       throwIfAborted(options.signal)
-      found = verify(a, await load(b), { hash, ...(hash ? { mode: 0 } : {}) }, true)
+      full = await load(b)
+      let prior: (typeof fits)[number] | undefined
+      let distance = 15
+      for (const fit of fits) {
+        const d = hammingDistance(fit.hash, b.hash)
+        if (d < distance) {
+          distance = d
+          prior = fit
+        }
+      }
+      found = verify(
+        a,
+        full,
+        { hash, ...(prior ? { prior } : {}), ...(hash ? { mode: 0 } : {}) },
+        true,
+      )
+      if (found) found = await checkDetail(a, b, found, a.detail, () => load(b, true))
       verified.set(b.digest, found)
     }
-    if (found) {
-      files.push(b.facts)
-      places.push(place(b, found))
+    if (!found) {
+      if (preferred !== undefined || Number(scores[id]) >= 1000) uncertain++
+      misses++
+      continue
     }
+    misses = 0
+    // A group may be a chain. A weak middle link must not hide
+    // the far end. Follow other kinds of links just one step.
+    const pending = [b.facts.file]
+    for (const name of pending) {
+      if (visited.has(name)) continue
+      visited.add(name)
+      for (const { other, copy } of neighbors.get(name) ?? []) {
+        const next = ids.get(other)
+        if (next !== undefined) promote(next)
+        if (copy) pending.push(other)
+      }
+    }
+    // The whole photo can have far more detail than a cutout.
+    // Try different views, then verify every lead against the question.
+    if (
+      expanded.length < 8 &&
+      full !== b &&
+      done.size < limit &&
+      found.kind !== 'variant' &&
+      found.kind !== 'separate-shot' &&
+      !expanded.some((hash) => hammingDistance(hash, b.hash) <= 6)
+    ) {
+      expanded.push(b.hash)
+      const related = await candidates(
+        store,
+        catalog.parts,
+        features(full.gray),
+        options.signal,
+        signatures(full),
+        removed,
+        limit,
+      )
+      for (const r of related.ranked) if (r.score >= 1000) promote(r.id)
+    }
+    if (
+      fits.length < 16 &&
+      !fits.some((f) => hammingDistance(f.hash, b.hash) <= 5) &&
+      !found.inverted &&
+      found.same > 0.8 &&
+      (found.kind === 'inside' || found.kind === 'mirrored' || found.kind === 'turned')
+    )
+      fits.push({
+        hash: b.hash,
+        width: b.facts.width,
+        height: b.facts.height,
+        corners: found.corners,
+      })
+    files.push(b.facts)
+    places.push(place(b, found))
+  }
+  if (uncertain)
+    notes.push(
+      `The pixel check left ${uncertain} likely ${uncertain === 1 ? 'match' : 'matches'} unconfirmed. Try a larger crop with more detail.`,
+    )
+  const skipped = count - done.size
+  if (skipped > 0) {
+    const left = `${skipped} ${settled ? 'weaker ' : ''}${skipped === 1 ? 'candidate was' : 'candidates were'} not checked.`
+    notes.push(
+      settled
+        ? `The search stopped after ${misses} candidates in a row did not match. ${left} Set maxChecks to ${Math.min(1024, count)} to check more.`
+        : `The search reached its limit of ${limit} checks. ${left} ${limit < 1024 ? `Set maxChecks to ${Math.min(1024, count)} to check more.` : 'Search a smaller collection.'}`,
+    )
   }
   places.sort(
     (a, b) => b.same - a.same || b.share - a.share || compareNames(a.picture.file, b.picture.file),
   )
   return { places, files }
+}
+
+// A channel or a sensor plane is not necessarily a default entry. When
+// its own file was supplied, we already opened and verified this choice.
+export function finishQuestion(report: CopyReport, query: Entry, name: string | undefined) {
+  if (!name) {
+    if (!report.places.length)
+      report.notes.push(
+        'No place was confirmed. Check the selected files or try a larger crop with more detail.',
+      )
+    return
+  }
+
+  const picture = { ...query.facts.picture, file: name }
+  const file = label(picture)
+  if (report.places.some((p) => label(p.picture) === file)) return
+  const self = { ...query, facts: { ...query.facts, picture, file } }
+  report.places.unshift(place(self, equal(query, self, 'bytes')))
+  report.files.unshift(self.facts)
 }

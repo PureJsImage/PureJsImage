@@ -25,11 +25,12 @@ export function loader(
   options: CopyOptions,
   platform: PreviewPlatform,
 ) {
-  return async (e: Entry) => {
+  return async (e: Entry, detail = false) => {
     const { picture } = e.facts
     if (
+      !detail &&
       Math.max(e.gray.width, e.gray.height) >=
-      Math.min(512, Math.max(e.facts.width, e.facts.height))
+        Math.min(512, Math.max(e.facts.width, e.facts.height))
     )
       return e
     const { input, name, companions } = collectionInput(picture.file, sources)
@@ -41,9 +42,9 @@ export function loader(
       1,
       [],
       picture,
-      true,
+      detail ? 'detail' : true,
     )
-    if (!item || item.hash !== e.hash)
+    if (!item || (!detail && item.hash !== e.hash))
       throw invalidInput('The selected picture changed. Run the search again.')
     return { ...e, gray: item.gray }
   }
@@ -52,13 +53,13 @@ export function loader(
 export async function ask(
   store: Store,
   options: CopyOptions,
-  query: Entry,
+  query: Entry & { detail: () => Promise<Entry> },
   snapshot: Snapshot,
   platform: PreviewPlatform,
 ) {
   const catalog = await openCatalog(store).catch(() => undefined)
   if (!catalog?.inventory || catalog.limit !== (options.maxEntriesPerFile ?? 64)) return
-  const list = await shortlist(store, catalog, query, options).catch((error) => {
+  const list = await shortlist(store, catalog, query, options, true).catch((error) => {
     if (!(error instanceof DamagedIndex)) throw error
   })
   if (!list) return
@@ -72,14 +73,26 @@ export async function ask(
   throwIfAborted(options.signal)
   options.onProgress?.({ phase: 'search', file: query.facts.file, completed: 1, total: 1 })
   throwIfAborted(options.signal)
-  const result = await lookup(query, options, loader(sources, options, platform), list)
+  const notes = catalog.notes.map((n) => n.message)
+  const load = loader(sources, options, platform)
+  async function more(entries: Entry[]) {
+    const names = new Set<string>()
+    for (const e of entries) {
+      names.add(e.facts.picture.file)
+      for (const [name] of e.members) names.add(name)
+    }
+    const next = await snapshot(names)
+    if (next.inventory !== inventory) throw invalidInput('The collection changed. Ask again.')
+    for (const [name, input] of next.sources) sources.set(name, input)
+  }
+  const result = await lookup(query, options, load, list, notes, more)
   throwIfAborted(options.signal)
   const report: CopyReport = {
     ...result,
     links: [],
     groups: [],
     failed: catalog.failed.map(({ file, message }) => ({ file, message })),
-    notes: catalog.notes.map((n) => n.message),
+    notes,
     reused: count,
   }
   return { report, cache: { entries: [] } }

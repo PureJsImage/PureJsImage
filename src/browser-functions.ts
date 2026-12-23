@@ -41,25 +41,25 @@ export async function locate(
   return locateWith(part, options, inspectionInput, browserPlatform)
 }
 
-type Files = Iterable<File | import('./inspect/types.ts').NamedInput>
+type Files = Parameters<typeof import('./copies/browser.ts').findCopies>[0]
 
 /** Find copies and report shared regions separately. Pass the returned index to the next call. */
 export function findCopies(
   files: Files,
   options?: CopyOptions & { index?: Uint8Array },
-): Promise<CopyReport & { index: Uint8Array }>
+): Promise<CopyReport<ImageInput> & { index: Uint8Array }>
 export function findCopies(
   files: Files,
   options: CopyOptions & { index: File },
-): Promise<CopyReport & { index: File }>
+): Promise<CopyReport<ImageInput> & { index: File }>
 export function findCopies(
   files: Files,
   options: CopyOptions & { index: FileSystemFileHandle },
-): Promise<CopyReport & { index: FileSystemFileHandle }>
+): Promise<CopyReport<ImageInput> & { index: FileSystemFileHandle }>
 export function findCopies(
   files: Files,
   options: CopyOptions,
-): Promise<CopyReport & { index: Index }>
+): Promise<CopyReport<ImageInput> & { index: Index }>
 export async function findCopies(files: Files, options?: CopyOptions) {
   return (await import('./copies/browser.ts')).findCopies(files, options)
 }
