@@ -340,3 +340,20 @@ it('keeps ink dark when the picture under the mask holds the whole page', async 
 it('keeps thin strokes dark even when the hidden rows between them are white', async () => {
   for (const { most } of await apart(await thinInk())) expect(most).toBeLessThanOrEqual(0.5)
 })
+
+it('counts repeated ink rows on a stretched and cropped scan', async () => {
+  for (const { most } of await apart(await thinInk('stretch')))
+    expect(most).toBeLessThanOrEqual(0.5)
+})
+
+it('counts only the paper visible between strokes', async () => {
+  for (const { most } of await apart(await thinInk('paper'))) expect(most).toBeLessThanOrEqual(0.5)
+})
+
+it('counts the background and mask against the working limit for a small scan', async () => {
+  const file = await thinInk('paper')
+  const read = async (maxWorkingBytes: number) =>
+    level(await (await openPdf(file, { maxWorkingBytes })).select({ page: 1 }), 3)
+  await expect(read(65536)).rejects.toMatchObject({ code: 'LIMIT_EXCEEDED' })
+  expect((await read(300000)).data.length).toBe(32 * 32 * 3)
+})

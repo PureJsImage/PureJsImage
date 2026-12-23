@@ -3,7 +3,7 @@ import { bits, page, region, segment } from './jbig2.ts'
 import { objects, parts, streamObject } from './pdf.ts'
 
 // The mask shows eight short black lines. The hidden rows between them are white.
-export async function thinInk() {
+export async function thinInk(mode: 'plain' | 'stretch' | 'paper' = 'plain') {
   const width = 256,
     height = 256
   const cover = page(width, height)
@@ -24,11 +24,18 @@ export async function thinInk() {
     .jpeg({ quality: 95 })
     .toBuffer()
   if (jpeg.length * 80 >= width * height) throw Error('Expected less than 0.1 bit per pixel')
-  const color = streamObject(
-    `${size}/BitsPerComponent 8/ColorSpace/DeviceGray/Filter/DCTDecode/Mask 6 0 R`,
-    jpeg.toString('latin1'),
-  )
-  const items = parts('256 0 0 256 0 0 cm /X Do', color, '', [mask])
+  const photo = (extra: string) =>
+    streamObject(
+      `${size}/BitsPerComponent 8/ColorSpace/DeviceGray/Filter/DCTDecode${extra}`,
+      jpeg.toString('latin1'),
+    )
+  const draw = '256 0 0 256 0 0 cm /X Do'
+  const items =
+    mode === 'paper'
+      ? parts(`q ${draw} Q 256 0 0 256 0 0 cm /Y Do`, photo(''), '', [photo('/Mask 7 0 R'), mask])
+      : parts(mode === 'stretch' ? '256 0 0 350 0 -90 cm /X Do' : draw, photo('/Mask 6 0 R'), '', [
+          mask,
+        ])
   items[1] = items[1]?.replace('[0 0 2 1]', '[0 0 256 256]') ?? ''
   return objects(items)
 }
