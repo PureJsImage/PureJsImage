@@ -232,9 +232,16 @@ async function prepare(
         if (scan?.scan && !scan.unsupported) {
           hint.push(`For the scan on page ${scan.page}, set "page" to ${scan.page}.`)
           step.next = ['convert', 'INPUT', 'page.png', '--page', String(scan.page)]
-        } else if (selected?.unsupported || (!selected && pages.some((p) => p.unsupported)))
+        } else if ((selected ? [selected] : pages).some((p) => p.unsupported === 'JBIG2'))
           hint.push('JBIG2 pages need a PDF program.')
         else hint.push('Rendering a page needs a PDF program.')
+        const broken = pages.filter(
+          (p) => p.unsupported === 'damaged' || p.unsupported === 'complex',
+        )
+        if (broken[0])
+          hint.push(
+            `${broken.length === 1 ? `Page ${broken[0].page}` : `${broken.length} pages`} could not be read to the end. Figures can be missing.`,
+          )
         if (first) hint.push(`For the first listed figure, set "dataset" to ${first.index}.`)
         step.message = hint.join(' ')
       }

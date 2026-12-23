@@ -205,7 +205,7 @@ export async function readPdf(context: ScientificOpenContext, limits: Required<I
     for (const fig of figures) {
       if (fig.encoding === 'JBIG2Decode' || fig.mask === 'JBIG2Decode') {
         const page = pages[fig.page - 1]
-        if (page) page.unsupported = 'JBIG2'
+        if (page) page.unsupported ??= 'JBIG2'
       }
     }
     const cache: Cache = {}
@@ -246,6 +246,12 @@ export async function readPdf(context: ScientificOpenContext, limits: Required<I
         const selected = pages[number - 1]
         if (!Number.isSafeInteger(number) || !selected)
           throw invalidInput(`Set "page" to a number from 1 through ${pages.length}.`)
+        if (selected.unsupported === 'complex')
+          throw limitExceeded(
+            `Page ${number} is too large or has too many drawings. Use a PDF program to render it.`,
+          )
+        if (selected.unsupported === 'damaged')
+          throw invalidInput(`Page ${number} is damaged. Try a PDF program to render it.`)
         if (selected.text || selected.drawings) refuse(selected)
         if (selected.unsupported)
           throw unsupportedOperation('This page uses JBIG2. Use a PDF program to render it.')

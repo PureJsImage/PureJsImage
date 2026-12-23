@@ -61,6 +61,9 @@ purejsimage convert paper.pdf figure.png --dataset 4
 - `pdf.permissions` is the signed permission word from a protected PDF.
   The reader checks the empty user password. For a file that needs a password,
   open it with a PDF program and save a copy you can read. AES needs Web Crypto.
+- `unsupported` on a page says why it cannot be read as a scan: `JBIG2`, `damaged` or `complex`.
+  A damaged page and a page with a very large drawing do not stop the others. Some of
+  their figures can be missing from the list.
 - `pdf.rebuilt` means the reader recovered damaged cross-reference data.
   Check the page and figure numbers before using them.
 

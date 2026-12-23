@@ -70,7 +70,7 @@ export function hex(b: Uint8Array, start = 0, end = b.length) {
   return out.subarray(0, Math.ceil(n / 2))
 }
 export class Budget {
-  tokens = 2_000_000
+  tokens = 16_000_000
   inline = 16 << 20
   bytes = 512 * 1024 * 1024
   objects = 200_000

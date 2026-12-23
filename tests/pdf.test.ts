@@ -9,10 +9,10 @@ import { draw, gray, objects, packedPdf, parts, pdf, streamObject } from './help
 import { encrypted } from './helpers/pdf-encrypted.ts'
 
 async function samples(
-  file: Uint8Array,
+  file: Uint8Array | Awaited<ReturnType<typeof openPdf>>,
   choice: { page: number } | { dataset: number } = { page: 1 },
 ) {
-  const d = await (await openPdf(file)).select(choice)
+  const d = await (file instanceof Uint8Array ? await openPdf(file) : file).select(choice)
   for await (const b of d.readPlane({ displayAxes: ['x', 'y'], fixedIndices: [] }))
     return [...b.data]
   throw new Error('Missing picture')
@@ -110,6 +110,42 @@ it('unpacks samples, indexed color, tints and PDF stream filters', async () => {
   ).toEqual(blackWhite)
   await expect(samples(pdf(draw, gray('', '/Filter /JBIG2Decode')))).rejects.toThrow(/JBIG2/)
 })
+it('accepts a line end that Length counts with the compressed data', async () => {
+  const data = deflateSync(Buffer.from('\0\xff', 'latin1')).toString('latin1')
+  for (const end of ['\n', '\r\n'])
+    expect(await samples(pdf(draw, gray(data + end, '/Filter/FlateDecode')))).toEqual(blackWhite)
+  await expect(samples(pdf(draw, gray(`${data}\n\n\n`, '/Filter/FlateDecode')))).rejects.toThrow(
+    /compressed part of the PDF is damaged/,
+  )
+})
+it('keeps the other pages when one is damaged or has too many drawings', async () => {
+  const file = (content: string) =>
+    objects([
+      '<</Type/Catalog/Pages 2 0 R>>',
+      '<</Type/Pages/Count 2/Kids[3 0 R 6 0 R]/Resources<</XObject<</X 5 0 R>>>>/MediaBox[0 0 2 1]>>',
+      '<</Type/Page/Parent 2 0 R/Contents 4 0 R>>',
+      content,
+      gray('\0\xff'),
+      '<</Type/Page/Parent 2 0 R/Contents 7 0 R>>',
+      streamObject('', draw),
+    ])
+  const full = deflateSync('0 '.repeat(500).concat('n ').repeat(4100)).toString('latin1')
+  for (const [content, unsupported, message] of [
+    [streamObject('/Filter/FlateDecode', 'no zlib data'), 'damaged', /Page 1 is damaged/],
+    [
+      streamObject('/Filter/FlateDecode', full),
+      'complex',
+      /Page 1 is too large or has too many drawings/,
+    ],
+  ] as const) {
+    const opened = await openPdf(file(content))
+    expect(opened.report.pages).toMatchObject([{ unsupported }, { scan: true }])
+    expect(await samples(opened, { page: 2 })).toEqual(blackWhite)
+    expect(() => opened.select({ page: 1 })).toThrow(message)
+  }
+  const report = await inspect(file(streamObject('/Filter/FlateDecode', 'no zlib data')))
+  expect(report.message).toMatch(/Page 1 could not be read to the end/)
+})
 it('honors the last update and recovers damaged tables', async () => {
   const old = pdf()
   const prev = Number(/startxref\n(\d+)/u.exec(old.toString())?.[1])
@@ -127,9 +163,8 @@ it('stops page, form and trailer cycles', async () => {
   const items = parts()
   items[2] = '<</Kids[2 0 R]>>'
   await expect(openPdf(objects(items))).rejects.toBeInstanceOf(ImageError)
-  await expect(
-    openPdf(pdf('/X Do', streamObject('/Subtype/Form', '/X Do'))),
-  ).rejects.toBeInstanceOf(ImageError)
+  const loop = await openPdf(pdf('/X Do', streamObject('/Subtype/Form', '/X Do')))
+  expect(loop.report.pages).toMatchObject([{ unsupported: 'damaged', scan: false }])
   expect(await samples(objects(parts(), `/Prev ${pdf().indexOf('xref')}`))).toEqual(blackWhite)
 })
 it('bounds 512 seeded mutations through the public PDF entry', async () => {

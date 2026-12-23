@@ -1,4 +1,4 @@
-import { unsupportedOperation } from '../../errors.ts'
+import { ImageError, unsupportedOperation } from '../../errors.ts'
 import type { File } from './file.ts'
 import {
   bad,
@@ -39,7 +39,8 @@ export interface Figure extends Picture, State {
   index: number
 }
 export interface Page {
-  unsupported?: 'JBIG2'
+  /** Why the page cannot be read as a scan. With `damaged` and `complex`, some figures can be missing. */
+  unsupported?: 'JBIG2' | 'damaged' | 'complex'
   page: number
   width: number
   height: number
@@ -376,15 +377,26 @@ export async function readPages(file: File, root: Dict) {
       scale: 0,
     }
     pages.push(page)
-    await content(
-      file,
-      page,
-      figures,
-      file.get(node.get('Contents')),
-      dict(attrs.get('Resources') ?? new Map()),
-      { matrix, clip: [0, 0, width, height], color: [0], mode: 0, unsafe: false },
-    )
-    classify(file, page, figures)
+    // One page that is damaged or full of drawings must not hide the others.
+    const { budget } = file,
+      left = budget.tokens
+    budget.tokens = Math.min(left, 2_000_000)
+    const allowed = budget.tokens
+    try {
+      await content(
+        file,
+        page,
+        figures,
+        file.get(node.get('Contents')),
+        dict(attrs.get('Resources') ?? new Map()),
+        { matrix, clip: [0, 0, width, height], color: [0], mode: 0, unsafe: false },
+      )
+      classify(file, page, figures)
+    } catch (error) {
+      if (!(error instanceof ImageError)) throw error
+      page.unsupported = error.code === 'LIMIT_EXCEEDED' ? 'complex' : 'damaged'
+    }
+    budget.tokens = left - (allowed - Math.max(0, budget.tokens))
   }
   await visit(dict(file.get(root.get('Pages'))), new Map(), 0)
   if (!pages.length) bad()

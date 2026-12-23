@@ -1,5 +1,5 @@
 import { inflateWebPng } from '../../codecs/png-inflate.ts'
-import { unsupportedOperation } from '../../errors.ts'
+import { ImageError, invalidInput, unsupportedOperation } from '../../errors.ts'
 import { bad, bound, type Dict, hex, integer, space } from './syntax.ts'
 
 const aliases = new Map(
@@ -170,6 +170,10 @@ function predict(b: Uint8Array, d: Dict) {
   return b.subarray(0, p)
 }
 
+async function* pieces(b: Uint8Array, end: number) {
+  for (let i = 0; i < end; i += 8192) yield Uint8Array.from(b.subarray(i, Math.min(end, i + 8192)))
+}
+
 export async function decodeFilter(
   b: Uint8Array,
   filter: string,
@@ -188,14 +192,25 @@ export async function decodeFilter(
   else if (filter === 'FlateDecode') {
     if (typeof DecompressionStream !== 'function')
       throw unsupportedOperation('Use a runtime with DecompressionStream for Flate PDF streams.')
-    async function* input() {
-      for (let i = 0; i < b.length; i += 8192) yield Uint8Array.from(b.subarray(i, i + 8192))
-    }
     if (expected && expected <= max) out.data = new Uint8Array(expected)
-    for await (const chunk of inflateWebPng(input(), max)) {
-      out.reserve(chunk.length)
-      out.data.set(chunk, out.n)
-      out.n += chunk.length
+    // Many writers count the line end after the data in Length. The runtime refuses any
+    // byte after the end, and the last byte of the data itself can look like a line end.
+    for (let end = b.length; ; end--) {
+      out.n = 0
+      try {
+        for await (const chunk of inflateWebPng(pieces(b, end), max)) {
+          out.reserve(chunk.length)
+          out.data.set(chunk, out.n)
+          out.n += chunk.length
+        }
+        break
+      } catch (error) {
+        if (error instanceof ImageError && error.code === 'LIMIT_EXCEEDED') throw error
+        if (b.length - end === 2 || !space(b[end - 1] ?? 1))
+          throw invalidInput(
+            'A compressed part of the PDF is damaged. Save a new copy with a PDF program.',
+          )
+      }
     }
   } else if (filter === 'JBIG2Decode')
     throw unsupportedOperation('JBIG2 pictures need a PDF program.')
