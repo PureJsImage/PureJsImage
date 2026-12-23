@@ -332,7 +332,7 @@ Import only what you use. Sizes are for one import on its own, bundled for brows
 | Component | Import | What it is for | Minified | gzip |
 | --- | --- | --- | ---: | ---: |
 | [Web codecs](https://github.com/PureJsImage/PureJsImage/blob/main/docs/formats.md#image-codecs) | `purejsimage/codecs/web` | JPEG, PNG, WebP and AVIF. Each one has its own import too | 947.6&nbsp;KiB | 361.8&nbsp;KiB |
-| [All stable codecs](https://github.com/PureJsImage/PureJsImage/blob/main/docs/formats.md#image-codecs) | `purejsimage/codecs/all` | Every codec in the table above except HEIC | 1845.1&nbsp;KiB | 669.1&nbsp;KiB |
+| [All stable codecs](https://github.com/PureJsImage/PureJsImage/blob/main/docs/formats.md#image-codecs) | `purejsimage/codecs/all` | Every codec in the table above except HEIC | 1845.2&nbsp;KiB | 669.1&nbsp;KiB |
 | [Web Worker](https://github.com/PureJsImage/PureJsImage/blob/main/docs/browser-support.md#run-a-thumbnail-in-a-web-worker) | `purejsimage/worker` | Resize and encode away from the page | 93.5&nbsp;KiB | 34.4&nbsp;KiB |
 | [Byte limits](https://github.com/PureJsImage/PureJsImage/blob/main/docs/image-pipeline.md#fit-a-file-under-a-byte-limit) | `purejsimage/encode-to-size` | JPEG and WebP files under a size you choose | 84.5&nbsp;KiB | 31.3&nbsp;KiB |
 | [Several sizes](https://github.com/PureJsImage/PureJsImage/blob/main/docs/image-pipeline.md#make-several-sizes-from-one-upload) | `purejsimage/variants` | Many outputs from one read of the source | 75.6&nbsp;KiB | 27.3&nbsp;KiB |
@@ -351,7 +351,7 @@ Import only what you use. Sizes are for one import on its own, bundled for brows
 | [Geographic rasters](https://github.com/PureJsImage/PureJsImage/blob/main/docs/scientific-datasets.md#geographic-rasters) | `purejsimage/geo` | Map coordinates, windows and grids | 156.6&nbsp;KiB | 45.0&nbsp;KiB |
 | [All geographic readers](https://purejsimage.com/geo/) | `purejsimage/geo/readers/all` | GeoTIFF, GeoZarr, NetCDF and the rest | 994.9&nbsp;KiB | 315.5&nbsp;KiB |
 | [Analysis](https://github.com/PureJsImage/PureJsImage/blob/main/docs/built-in-analysis-operations.md) | `purejsimage/analysis` | Statistics, profiles, regions and projections | 311.8&nbsp;KiB | 87.4&nbsp;KiB |
-| [Verified measurements](https://purejsimage.com/scientific/measurements/) | `purejsimage/analysis/measurements` | Measure a region and check the saved result later | 488.8&nbsp;KiB | 150.8&nbsp;KiB |
+| [Verified measurements](https://purejsimage.com/scientific/measurements/) | `purejsimage/analysis/measurements` | Measure a region and check the saved result later | 488.9&nbsp;KiB | 150.8&nbsp;KiB |
 
 The sizes of Core, Convert and Blocks cover the part that loads first. The code for a format or a step loads when a call needs it. The whole package takes 21.9 MiB on disk and installs no other package. The 12 optional WASM files are 1.0 MiB together and load only when you import them.
 <!-- package-metrics:components:end -->

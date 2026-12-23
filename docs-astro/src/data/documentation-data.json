@@ -218,19 +218,19 @@
   },
   "sizes": {
     "allGeoReaders": {
-      "brotliBytes": 261118,
-      "gzipBytes": 323023,
-      "minifiedBytes": 1018735
+      "brotliBytes": 261325,
+      "gzipBytes": 323031,
+      "minifiedBytes": 1018769
     },
     "allReaders": {
-      "brotliBytes": 599794,
-      "gzipBytes": 765719,
-      "minifiedBytes": 2348534
+      "brotliBytes": 599966,
+      "gzipBytes": 765713,
+      "minifiedBytes": 2348568
     },
     "allStableCodecs": {
-      "brotliBytes": 551380,
-      "gzipBytes": 685162,
-      "minifiedBytes": 1889410
+      "brotliBytes": 551037,
+      "gzipBytes": 685168,
+      "minifiedBytes": 1889444
     },
     "commonWebCodecs": {
       "brotliBytes": 305601,
@@ -238,7 +238,7 @@
       "minifiedBytes": 970294
     },
     "core": {
-      "brotliBytes": 23175,
+      "brotliBytes": 23158,
       "gzipBytes": 25738,
       "minifiedBytes": 71769
     },
@@ -248,7 +248,7 @@
       "minifiedBytes": 160334
     },
     "installedPackage": {
-      "bytes": 22963304,
+      "bytes": 22971551,
       "productionPackageCount": 1
     },
     "packageVersion": "0.29.0",
