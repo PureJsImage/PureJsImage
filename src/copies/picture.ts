@@ -21,7 +21,6 @@ import type { ImageSource } from '../source.ts'
 import { IncrementalSha256 } from '../source-identity.ts'
 import { patchRow } from './detail.ts'
 import { metadata } from './metadata.ts'
-import { shelve } from './pack.ts'
 import type { Address, Entry } from './types.ts'
 
 const edge = 512
@@ -265,6 +264,16 @@ function* selections({ inspection, opened }: Session): Generator<Omit<Address, '
   } else yield {}
 }
 
+type Described = Pick<Entry, 'facts' | 'gray' | 'pixels' | 'hash'>
+/** Take each picture as soon as it is read, instead of all at the end. */
+export interface Stream {
+  /** Pictures that an earlier run has read. */
+  skip: number
+  take(picture: Described, read: number): Promise<void>
+  /** The limit was reached and the file has more. */
+  more(): void
+}
+
 export async function describe(
   source: ImageSource,
   file: string,
@@ -274,25 +283,28 @@ export async function describe(
   notes: string[],
   only?: Address | Address[],
   verify: boolean | 'detail' = false,
-  onMore?: () => void,
+  stream?: Stream,
 ) {
   return withInput(
     source,
     options,
     async (original) => {
       let extra: ReturnType<typeof metadata> | undefined
-      const results = []
+      const results: Described[] = []
+      let taken = stream?.skip ?? 0
       const abort = options.signal ? { signal: options.signal } : {}
       let count = 0
       for (const choice of only ? (Array.isArray(only) ? only : [only]) : selections(original)) {
         if (count++ >= limit) {
-          onMore?.()
+          stream?.more()
           break
         }
+        if (count <= (stream?.skip ?? 0)) continue
         await nextTurn()
         throwIfAborted(options.signal)
         const picture = { file, ...choice }
         const name = label(picture)
+        let picked: Described
         try {
           const { inspection, opened } = original
 
@@ -342,18 +354,21 @@ export async function describe(
             ...(reduced ? { reduced: true } : {}),
             ...(note ? { note } : {}),
           }
-          // A book of a thousand pages would hold 200 MB of gray pictures before the caller sees one.
-          const kept: Entry['gray'] = results.length < 32 ? gray : shelve(gray)
-          results.push({ facts, gray: kept, pixels, hash: hash(gray) })
+          picked = { facts, gray, pixels, hash: hash(gray) }
         } catch (error) {
           throwIfAborted(options.signal)
           if (only || file === name) throw error
           notes.push(
             `${name} was skipped. ${error instanceof Error ? error.message : 'Check its format.'}`,
           )
+          continue
         }
+        if (stream) {
+          taken++
+          await stream.take(picked, count)
+        } else results.push(picked)
       }
-      if (!results.length)
+      if (!results.length && !taken)
         throw invalidInput('No pictures could be read. Check the file with inspect.')
       return results
     },

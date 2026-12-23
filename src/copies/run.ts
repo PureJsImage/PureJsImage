@@ -21,7 +21,7 @@ import {
   saveProgress,
 } from './catalog.ts'
 import { capacity, DamagedIndex, type Store, signatures } from './lists.ts'
-import { shelve, whole } from './pack.ts'
+import { shelve } from './pack.ts'
 import { describe } from './picture.ts'
 import { lookup, shortlist } from './question.ts'
 import { groups, search } from './search.ts'
@@ -84,7 +84,9 @@ export function select(input: Input, choice: Omit<Address, 'file'>): Input {
 }
 
 async function prior(store: Store, notes: string[], rebuild: boolean) {
-  if (store.size) {
+  // A run that stopped before it saved anything leaves just the header.
+  const unused = store.size === 64 && (await store.read(4, 60)).every((byte) => !byte)
+  if (store.size && !unused) {
     try {
       const saved = await openCatalog(store)
       if (!rebuild) return saved
@@ -105,28 +107,36 @@ async function reuse(
   entries: Entry[],
   question: boolean,
   ids: Map<string, number>,
-  again: Set<string>,
 ) {
   const removed = new Set(catalog.removed)
   const reused = new Set<string>()
+  const changed = new Set<string>()
+  const known: { id: number; file: string; entry: Entry | undefined }[] = []
   for (const block of catalog.blocks) {
     const batch = await readBlock(store, block)
     for (const [i, e] of batch.entries()) {
-      if (removed.has(block.start + i)) continue
+      const id = block.start + i
+      if (removed.has(id)) continue
       const file = e.facts.picture.file
       if (
-        e.stamp &&
-        !again.has(file) &&
-        sources.get(file)?.stamp === e.stamp &&
-        e.members.every(([path, id]) => id && sources.get(path)?.stamp === id)
-      ) {
-        reused.add(file)
-        if (!question) {
-          entries.push(e)
-          ids.set(e.facts.file, block.start + i)
-        }
-      } else catalog.removed.push(block.start + i)
+        !e.stamp ||
+        sources.get(file)?.stamp !== e.stamp ||
+        !e.members.every(([path, stamp]) => stamp && sources.get(path)?.stamp === stamp)
+      )
+        changed.add(file)
+      known.push({ id, file, entry: question ? undefined : e })
     }
+  }
+  // One changed companion makes all pictures of a file new.
+  for (const { id, file, entry } of known) {
+    if (changed.has(file)) {
+      catalog.removed.push(id)
+      continue
+    }
+    reused.add(file)
+    if (!entry) continue
+    entries.push(entry)
+    ids.set(entry.facts.file, id)
   }
   catalog.failed = catalog.failed.filter((e) => {
     if (!e.stamp || sources.get(e.file)?.stamp !== e.stamp) return false
@@ -185,18 +195,22 @@ async function scanInputs(
   }
   const inventory = snapshot ? (await snapshot(new Set(), sources)).inventory : inputDigest()
   const catalog = await prior(store, notes, rebuild)
-  const again = cutShort(catalog, limit)
-  const same = !!inventory && catalog.inventory === inventory && !again.size
+  const unfinished = cutShort(catalog, limit)
+  const same = !!inventory && catalog.inventory === inventory && !unfinished.size
   const entries: Entry[] = []
   const ids = new Map<string, number>()
   const reused =
     same && question
       ? new Set(sources.keys())
-      : await reuse(store, catalog, sources, entries, !!question, ids, again)
+      : await reuse(store, catalog, sources, entries, !!question, ids)
+  for (const file of unfinished.keys()) if (!reused.delete(file)) unfinished.delete(file)
   if (reused.size && inputs.some((i) => i.listed instanceof File && reused.has(i.file)))
     notes.push(fileReuseNote)
   const changed = !same || reused.size !== inputs.length
-  if (changed) catalog.notes = catalog.notes.filter((note) => reused.has(note.file))
+  if (changed)
+    catalog.notes = catalog.notes.filter(
+      ({ file, limit }) => reused.has(file) || (unfinished.has(file) && !limit),
+    )
   const unchanged = new Set<string>()
   const keys = new Set<string>()
   const byBytes = new Map<string, Entry>()
@@ -215,23 +229,58 @@ async function scanInputs(
     batch.length = 0
     if (question) byBytes.clear()
   }
-  let saved = performance.now()
   const prepared = new Map<Entry, ReturnType<typeof features>>()
   const large = inputs.length > 1280 || catalog.count - catalog.removed.length > 1280
+  async function add(e: Entry) {
+    if (persist || question || large) {
+      const id = catalog.count + batch.length
+      if (!question) ids.set(e.facts.file, id)
+      const f = features(e.gray)
+      if (!question && !large && entries.length < 1280) prepared.set(e, f)
+      points.set(id, f.bits.subarray(0, f.count * 4))
+      points.set(id + capacity, signatures(e))
+      batch.push(e)
+    }
+    byBytes.set(e.digest, e)
+    if (!question) {
+      entries.push(e)
+      e.gray = large || entries.length > 1280 ? reduce(e.gray, 64) : shelve(e.gray)
+    }
+    if (batch.length >= 512) await flush()
+  }
+  const cut = (file: string, limit: number) => ({
+    file,
+    message: `${file} has more pictures. Raise maxEntriesPerFile to read past ${limit}.`,
+    limit,
+  })
+  // A stopped run loses little more than this many milliseconds of work.
+  const pause = 10_000
+  let saved = performance.now()
+  async function keep(unfinished: () => Parameters<typeof saveProgress>[2] = () => []) {
+    if (!persist || !store.truncate || performance.now() - saved < pause) return
+    await flush()
+    await saveProgress(store, catalog, unfinished())
+    saved = performance.now()
+  }
   for (const [i, { file, stamp, source, only }] of inputs.entries()) {
     await nextTurn()
     throwIfAborted(options.signal)
-    let added: Entry[] = []
     if (!reused.has(file)) {
       const messages: string[] = []
       try {
         const digest = (await withSourceSession(source, () => hashImageSource(source, abort)))
           .digest
         const twin = !only && byBytes.get(digest)
-        if (twin) added = [{ ...twin, stamp, facts: { ...twin.facts, file, picture: { file } } }]
+        if (twin) await add({ ...twin, stamp, facts: { ...twin.facts, file, picture: { file } } })
         else {
           const used = new Set<string>()
           const { name, companions } = collectionInput(file, sources, used)
+          const complete = (result: Pick<Entry, 'facts' | 'gray' | 'pixels' | 'hash'>): Entry => ({
+            ...result,
+            stamp,
+            members: Array.from(used, (path) => [path, sources.get(path)?.stamp ?? ''] as const),
+            digest: (used.size ? `set/${file}` : digest) + result.facts.file.slice(file.length),
+          })
           const results = await describe(
             source,
             file,
@@ -241,23 +290,27 @@ async function scanInputs(
             messages,
             only,
             false,
-            () =>
-              catalog.notes.push({
-                file,
-                message: `${file} has more pictures. Raise maxEntriesPerFile to read past ${limit}.`,
-                limit,
-              }),
+            only
+              ? undefined
+              : {
+                  skip: unfinished.get(file) ?? 0,
+                  async take(result, read) {
+                    await add(complete(result))
+                    options.onProgress?.({
+                      phase: 'read',
+                      file,
+                      completed: i,
+                      total: inputs.length,
+                    })
+                    await keep(() => [
+                      ...messages.map((message) => ({ file, message })),
+                      cut(file, read),
+                    ])
+                  },
+                  more: () => catalog.notes.push(cut(file, limit)),
+                },
           )
-          const members = Array.from(
-            used,
-            (path) => [path, sources.get(path)?.stamp ?? ''] as const,
-          )
-          added = results.map((result) => ({
-            ...result,
-            stamp,
-            members,
-            digest: (used.size ? `set/${file}` : digest) + result.facts.file.slice(file.length),
-          }))
+          for (const result of results) await add(complete(result))
         }
       } catch (error) {
         throwIfAborted(options.signal)
@@ -274,29 +327,7 @@ async function scanInputs(
         })
       }
       for (const message of messages) catalog.notes.push({ file, message })
-      for (const e of added) {
-        if (persist || question || large) {
-          const id = catalog.count + batch.length
-          if (!question) ids.set(e.facts.file, id)
-          const f = features(whole(e.gray))
-          if (!question && !large && entries.length < 1280) prepared.set(e, f)
-          points.set(id, f.bits.subarray(0, f.count * 4))
-          points.set(id + capacity, signatures(e))
-          batch.push(e)
-        }
-        byBytes.set(e.digest, e)
-        if (!question) {
-          entries.push(e)
-          e.gray = large || entries.length > 1280 ? reduce(e.gray, 64) : shelve(e.gray)
-        }
-        if (batch.length >= 512) await flush()
-      }
-      // A killed run loses at most this much work.
-      if (persist && store.truncate && performance.now() - saved > 10_000) {
-        await flush()
-        await saveProgress(store, catalog)
-        saved = performance.now()
-      }
+      await keep()
     }
     options.onProgress?.({ phase: 'read', file, completed: i + 1, total: inputs.length })
   }

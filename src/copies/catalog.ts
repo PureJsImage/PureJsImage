@@ -13,6 +13,12 @@ interface Block {
   count: number
 }
 
+interface CutNote {
+  file: string
+  message: string
+  limit?: number
+}
+
 export interface Catalog {
   generation: number
   inventory: string
@@ -21,8 +27,8 @@ export interface Catalog {
   parts: Part[]
   removed: number[]
   failed: Failure[]
-  /** With `limit`, the file has more pictures than that and we read the first ones. */
-  notes: { file: string; message: string; limit?: number }[]
+  /** With `limit`, just that many pictures of the file were read, and it has more. */
+  notes: CutNote[]
   links: CopyLink[]
   linked: [string, number][]
   grouped: boolean
@@ -46,9 +52,12 @@ export function empty(): Catalog {
     complete: false,
   }
 }
-/** Files with pictures that the index does not have, and that this limit lets us read. */
-export const cutShort = ({ notes }: Catalog, limit: number) =>
-  new Set(notes.filter((note) => limit > (note.limit ?? limit)).map((note) => note.file))
+/** Files with more pictures that this limit lets us read, and how many the index has. */
+export function cutShort({ notes }: Catalog, limit: number) {
+  const files = new Map<string, number>()
+  for (const { file, limit: read } of notes) if (read && read < limit) files.set(file, read)
+  return files
+}
 
 const magic = 0x34595043
 const header = 64
@@ -181,9 +190,10 @@ async function pack(store: Store, catalog: Catalog, signal?: AbortSignal) {
   }
   await store.truncate(offset)
 }
-/** Save the files read so far. A run that gets killed can go on from here the next time. */
-export async function saveProgress(store: Store, catalog: Catalog) {
+/** Save what was read so far. A run that gets killed can go on from here the next time. */
+export async function saveProgress(store: Store, catalog: Catalog, unfinished: CutNote[]) {
   const part = { ...catalog, inventory: '', grouped: false, links: [], linked: [] }
+  part.notes = [...catalog.notes, ...unfinished]
   await write(store, part)
   catalog.generation = part.generation
 }

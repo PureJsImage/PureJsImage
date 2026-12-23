@@ -414,7 +414,7 @@ it('finds both instances of a figure inside a scanned PDF', async () => {
 
 it('goes on after a killed run, and reads only the cut files again for a higher limit', async () => {
   const folder = await mkdtemp(join(tmpdir(), 'copies-'))
-  const clock = vi.spyOn(performance, 'now')
+  let clock = vi.spyOn(performance, 'now')
   try {
     const index = join(folder, '.index')
     for (const [i, name] of ['a.png', 'b.png', 'c.png'].entries())
@@ -446,6 +446,30 @@ it('goes on after a killed run, and reads only the cut files again for a higher 
     expect(all.notes).toEqual([])
     expect(all.files.length).toBeGreaterThan(4)
     expect(await findCopies(folder, { index, maxEntriesPerFile: 1 })).toEqual({ ...all, reused: 4 })
+    // Stopped in the middle of a file. The next run reads only its third picture.
+    await rm(index)
+    clock = vi.spyOn(performance, 'now').mockImplementation(() => (now += 60_000))
+    const half = new AbortController()
+    let inside = 0
+    await expect(
+      findCopies(folder, {
+        index,
+        signal: half.signal,
+        onProgress: ({ file, completed }) => {
+          if (file === 'd.pdf' && completed === 3 && ++inside === 2) half.abort()
+        },
+      }),
+    ).rejects.toThrow()
+    clock.mockRestore()
+    let read = 0
+    const rest = await findCopies(folder, {
+      index,
+      onProgress: ({ phase, completed }) => {
+        if (phase === 'read' && completed === 3) read++
+      },
+    })
+    expect(rest).toEqual({ ...all, reused: 3 })
+    expect(read).toBe(2)
   } finally {
     clock.mockRestore()
     await rm(folder, { recursive: true })
