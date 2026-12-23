@@ -1,5 +1,5 @@
 import { lessDetail } from './align.ts'
-import { type LightMap, middle } from './light.ts'
+import { cellMeans, contrastOf, type LightMap, middle } from './light.ts'
 import { compareScans, type Everywhere } from './scan.ts'
 import { type Small, scanBytes } from './small.ts'
 
@@ -128,7 +128,7 @@ export class Evidence {
     grow: (bytes: number) => void,
   ): Noise | undefined {
     if (scale === undefined && !this.#varies) return
-    const other = this.#otherLight()
+    const other = this.#otherLight(small)
     return (
       (other && this.#scans(count, small, grow)) ||
       this.#select(count, scale) ||
@@ -140,7 +140,7 @@ export class Evidence {
    * True when brightness changed by more than one small step for all colors, as paper, a lamp or
    * more contrast do. Compression and a small shift do not. Undefined when most cells are equal.
    */
-  #otherLight(): boolean | undefined {
+  #otherLight(small: Small): boolean | undefined {
     const a = this.sums
     const shifts: number[] = []
     const levels: number[][] = Array.from({ length: 8 }, () => [])
@@ -166,7 +166,8 @@ export class Evidence {
         shifts.map((shift) => Math.abs(shift - usual)),
         0.9,
       ) > 7.5 ||
-      Math.max(...steps) - Math.min(...steps) > 10
+      Math.max(...steps) - Math.min(...steps) > 10 ||
+      Math.abs(Math.log(contrastOf(small, cellMeans(small, small.a, small.b)))) > 0.13
     )
   }
 
