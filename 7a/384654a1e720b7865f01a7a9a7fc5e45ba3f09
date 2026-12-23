@@ -1,0 +1,21 @@
+docs/htj2k.md
+  s_7a9941cd813a59::t_ee31eec702e8c3 50-54
+docs/openexr.md
+  s_7a9941cd813a59::t_39917dae2e4dd6 46-47,49-51,75-77
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7a384654a1e720b7865f01a7a9a7fc5e45ba3f09",
+  "prompts": {},
+  "sessions": {
+    "s_7a9941cd813a59": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a18c-76aa-7693-9397-7ab6731a90b8",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
