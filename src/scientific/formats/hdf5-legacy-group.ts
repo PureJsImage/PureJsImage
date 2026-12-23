@@ -11,7 +11,7 @@ import {
   littleEndianUint16,
   littleEndianUint32,
   littleEndianUnsigned,
-  positiveSafeInteger,
+  numericLimits,
 } from './hdf5-values.ts'
 
 export interface Hdf5LegacyGroupLimits {
@@ -89,40 +89,7 @@ const defaultLimits: ResolvedLimits = Object.freeze({
 })
 
 const resolveLimits = (options: Readonly<Hdf5LegacyGroupLimits>): ResolvedLimits =>
-  Object.freeze({
-    maxHeapBytes: positiveSafeInteger(
-      'HDF5 legacy group maxHeapBytes',
-      options.maxHeapBytes ?? defaultLimits.maxHeapBytes,
-    ),
-    maxMetadataBytes: positiveSafeInteger(
-      'HDF5 legacy group maxMetadataBytes',
-      options.maxMetadataBytes ?? defaultLimits.maxMetadataBytes,
-    ),
-    maxBtreeNodes: positiveSafeInteger(
-      'HDF5 legacy group maxBtreeNodes',
-      options.maxBtreeNodes ?? defaultLimits.maxBtreeNodes,
-    ),
-    maxBtreeDepth: positiveSafeInteger(
-      'HDF5 legacy group maxBtreeDepth',
-      options.maxBtreeDepth ?? defaultLimits.maxBtreeDepth,
-    ),
-    maxSymbolTableNodes: positiveSafeInteger(
-      'HDF5 legacy group maxSymbolTableNodes',
-      options.maxSymbolTableNodes ?? defaultLimits.maxSymbolTableNodes,
-    ),
-    maxLinks: positiveSafeInteger(
-      'HDF5 legacy group maxLinks',
-      options.maxLinks ?? defaultLimits.maxLinks,
-    ),
-    maxNameBytes: positiveSafeInteger(
-      'HDF5 legacy group maxNameBytes',
-      options.maxNameBytes ?? defaultLimits.maxNameBytes,
-    ),
-    maxSoftLinkBytes: positiveSafeInteger(
-      'HDF5 legacy group maxSoftLinkBytes',
-      options.maxSoftLinkBytes ?? defaultLimits.maxSoftLinkBytes,
-    ),
-  })
+  numericLimits('HDF5 legacy group', defaultLimits, options)
 
 const optionalUnsigned = (bytes: Uint8Array, offset: number, width: number): bigint | undefined => {
   const value = littleEndianUnsigned(bytes, offset, width)

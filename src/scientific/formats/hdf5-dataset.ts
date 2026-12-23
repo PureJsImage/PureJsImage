@@ -24,6 +24,7 @@ import {
   littleEndianUint16,
   littleEndianUint32,
   littleEndianUnsigned,
+  numericLimits,
   paddedToEight,
   positiveSafeInteger,
   requireBytes,
@@ -201,41 +202,7 @@ const defaultLimits: ResolvedLimits = Object.freeze({
 const defaultRawReadBytes = 67_108_864
 
 const resolveLimits = (options: Readonly<Hdf5DatasetMetadataLimits>): ResolvedLimits =>
-  Object.freeze({
-    maxRank: positiveSafeInteger('HDF5 dataset maxRank', options.maxRank ?? defaultLimits.maxRank),
-    maxDimension: positiveSafeInteger(
-      'HDF5 dataset maxDimension',
-      options.maxDimension ?? defaultLimits.maxDimension,
-    ),
-    maxElements: positiveSafeInteger(
-      'HDF5 dataset maxElements',
-      options.maxElements ?? defaultLimits.maxElements,
-    ),
-    maxElementBytes: positiveSafeInteger(
-      'HDF5 dataset maxElementBytes',
-      options.maxElementBytes ?? defaultLimits.maxElementBytes,
-    ),
-    maxMessageBytes: positiveSafeInteger(
-      'HDF5 dataset maxMessageBytes',
-      options.maxMessageBytes ?? defaultLimits.maxMessageBytes,
-    ),
-    maxSharedMessageDepth: positiveSafeInteger(
-      'HDF5 dataset maxSharedMessageDepth',
-      options.maxSharedMessageDepth ?? defaultLimits.maxSharedMessageDepth,
-    ),
-    maxDatatypeDepth: positiveSafeInteger(
-      'HDF5 dataset maxDatatypeDepth',
-      options.maxDatatypeDepth ?? defaultLimits.maxDatatypeDepth,
-    ),
-    maxDatatypeMembers: positiveSafeInteger(
-      'HDF5 dataset maxDatatypeMembers',
-      options.maxDatatypeMembers ?? defaultLimits.maxDatatypeMembers,
-    ),
-    maxDatatypeNameBytes: positiveSafeInteger(
-      'HDF5 dataset maxDatatypeNameBytes',
-      options.maxDatatypeNameBytes ?? defaultLimits.maxDatatypeNameBytes,
-    ),
-  })
+  numericLimits('HDF5 dataset', defaultLimits, options)
 
 const littleEndianUint24 = (bytes: Uint8Array, offset: number): number =>
   (bytes[offset] ?? 0) | ((bytes[offset + 1] ?? 0) << 8) | ((bytes[offset + 2] ?? 0) << 16)

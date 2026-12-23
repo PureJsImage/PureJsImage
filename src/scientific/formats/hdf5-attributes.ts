@@ -24,8 +24,8 @@ import {
   littleEndianUint16,
   littleEndianUint32,
   littleEndianUnsigned,
+  numericLimits,
   paddedToEight,
-  positiveSafeInteger,
   requireBytes,
 } from './hdf5-values.ts'
 
@@ -92,44 +92,7 @@ const defaults: ResolvedAttributeLimits = Object.freeze({
 })
 
 const resolveLimits = (options: Readonly<Hdf5AttributeLimits>): ResolvedAttributeLimits =>
-  Object.freeze({
-    maxMessageBytes: positiveSafeInteger(
-      'HDF5 attribute maxMessageBytes',
-      options.maxMessageBytes ?? defaults.maxMessageBytes,
-    ),
-    maxAttributes: positiveSafeInteger(
-      'HDF5 attribute maxAttributes',
-      options.maxAttributes ?? defaults.maxAttributes,
-    ),
-    maxAttributeNameBytes: positiveSafeInteger(
-      'HDF5 attribute maxAttributeNameBytes',
-      options.maxAttributeNameBytes ?? defaults.maxAttributeNameBytes,
-    ),
-    maxAttributeValueBytes: positiveSafeInteger(
-      'HDF5 attribute maxAttributeValueBytes',
-      options.maxAttributeValueBytes ?? defaults.maxAttributeValueBytes,
-    ),
-    maxAttributeMetadataBytes: positiveSafeInteger(
-      'HDF5 attribute maxAttributeMetadataBytes',
-      options.maxAttributeMetadataBytes ?? defaults.maxAttributeMetadataBytes,
-    ),
-    maxAttributeReadOperations: positiveSafeInteger(
-      'HDF5 attribute maxAttributeReadOperations',
-      options.maxAttributeReadOperations ?? defaults.maxAttributeReadOperations,
-    ),
-    maxGlobalHeapCollectionBytes: positiveSafeInteger(
-      'HDF5 attribute maxGlobalHeapCollectionBytes',
-      options.maxGlobalHeapCollectionBytes ?? defaults.maxGlobalHeapCollectionBytes,
-    ),
-    maxGlobalHeapObjects: positiveSafeInteger(
-      'HDF5 attribute maxGlobalHeapObjects',
-      options.maxGlobalHeapObjects ?? defaults.maxGlobalHeapObjects,
-    ),
-    maxGlobalHeapObjectBytes: positiveSafeInteger(
-      'HDF5 attribute maxGlobalHeapObjectBytes',
-      options.maxGlobalHeapObjectBytes ?? defaults.maxGlobalHeapObjectBytes,
-    ),
-  })
+  numericLimits('HDF5 attribute', defaults, options)
 
 const decodeName = (bytes: Uint8Array, characterSet: 'ascii' | 'utf-8', label: string): string => {
   if (bytes.byteLength < 1 || bytes[bytes.byteLength - 1] !== 0) {

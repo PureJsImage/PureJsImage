@@ -70,3 +70,20 @@ export const allZero = (bytes: Uint8Array, start: number, end = bytes.byteLength
   }
   return true
 }
+
+/** Check just the limits declared by this part of the reader, in declaration order. */
+export function numericLimits<Key extends string>(
+  label: string,
+  defaults: Readonly<Record<Key, number>>,
+  options: Readonly<Partial<Record<NoInfer<Key>, number>>>,
+): Readonly<Record<Key, number>> {
+  const result: Record<Key, number> = { ...defaults }
+  for (const key in result) {
+    if (!Object.hasOwn(result, key)) continue
+    const value = options[key] ?? defaults[key]
+    if (!Number.isSafeInteger(value) || value < 1)
+      throw invalidInput(`${label} ${key} must be a positive safe integer`)
+    result[key] = value
+  }
+  return Object.freeze(result)
+}

@@ -6,7 +6,7 @@ import {
   littleEndianUint16,
   littleEndianUint32,
   littleEndianUnsigned,
-  positiveSafeInteger,
+  numericLimits,
   requireBytes,
 } from './hdf5-values.ts'
 
@@ -116,24 +116,7 @@ const defaultLimits: ResolvedStorageLimits = Object.freeze({
 })
 
 const resolveLimits = (options: Readonly<Hdf5DatasetStorageLimits>): ResolvedStorageLimits =>
-  Object.freeze({
-    maxStorageBytes: positiveSafeInteger(
-      'HDF5 dataset maxStorageBytes',
-      options.maxStorageBytes ?? defaultLimits.maxStorageBytes,
-    ),
-    maxChunkBytes: positiveSafeInteger(
-      'HDF5 dataset maxChunkBytes',
-      options.maxChunkBytes ?? defaultLimits.maxChunkBytes,
-    ),
-    maxCompactBytes: positiveSafeInteger(
-      'HDF5 dataset maxCompactBytes',
-      options.maxCompactBytes ?? defaultLimits.maxCompactBytes,
-    ),
-    maxFillValueBytes: positiveSafeInteger(
-      'HDF5 dataset maxFillValueBytes',
-      options.maxFillValueBytes ?? defaultLimits.maxFillValueBytes,
-    ),
-  })
+  numericLimits('HDF5 dataset', defaultLimits, options)
 
 const undefinedAddress = (width: number): bigint => (1n << BigInt(width * 8)) - 1n
 
