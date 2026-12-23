@@ -1,0 +1,21 @@
+browser-tests/pdf-annotations.pw.ts
+  s_af631f701ed8d9::t_26a6866d9765b1 1-36
+tests/pdf-annotations.test.ts
+  s_af631f701ed8d9::t_9b186e6ee3e76b 1-268
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "44ed959e6ed754fd0c12819a2d446e7b8cb65d49",
+  "prompts": {},
+  "sessions": {
+    "s_af631f701ed8d9": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a3f7-0459-7d30-be3a-79fd093a592c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
