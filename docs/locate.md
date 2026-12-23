@@ -117,8 +117,8 @@ versions of a photo when one was made brighter or warmer. `compare` takes this o
 and says so: "This picture is darker than "with", and it has less contrast." The first row still
 counts every difference.
 
-In a test on 122 pairs of scans, photos and screenshots not used to tune it, the list had 296 of
-333 changes and 28 wrong places. It missed about half of the words that only changed color, and some
+In a test on 122 simulated pairs of scans, edited photos and screenshots, the list had 296 of 333
+changes and 28 wrong places. It missed about half of the words that only changed color, and some
 digits, thin lines and pale marks. At least the outer 8 pixels are not judged. A gray scan cannot
 show a change of color. If the pictures do not fit each other, every difference counts.
 
