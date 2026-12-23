@@ -1,0 +1,27 @@
+tests/blocks-local.test.ts
+  s_d2750c08c81ddb::t_b0e8178cb41c3b 1-38
+docs/block-reference.md
+  s_d2750c08c81ddb::t_18387f1a8d80b5 33
+src/blocks/threshold/block.ts
+  s_d2750c08c81ddb::t_18387f1a8d80b5 23,40,43-44
+src/blocks/threshold/local.ts
+  s_d2750c08c81ddb::t_18387f1a8d80b5 1-100
+src/blocks/threshold/kernel.ts
+  s_d2750c08c81ddb::t_18387f1a8d80b5 16,92
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8102eeb46546816d8e011f12ae62d9ba05709901",
+  "prompts": {},
+  "sessions": {
+    "s_d2750c08c81ddb": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a055-52b5-70c1-9485-db75bf4b711c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
