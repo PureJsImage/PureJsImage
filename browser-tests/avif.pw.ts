@@ -4,6 +4,7 @@ import decodeAvif, { init as initAvif } from '@jsquash/avif/decode.js'
 import { expect, test } from '@playwright/test'
 import sharp from 'sharp'
 import { loadBundles } from './load-bundles.ts'
+import { isMacWebKit } from './mac-webkit.ts'
 
 declare const library: typeof import('../src/browser.ts')
 declare const avif: typeof import('../src/codec-entries/avif.ts')
@@ -256,12 +257,48 @@ test('re-encodes an AVIF range that the browser plays with the requested delays'
   expect(result.plays).toBe(3)
   expect(result.actual).toEqual(result.expected)
   if (browserName === 'chromium' || result.native) {
-    expect(result.native?.durations).toEqual([60000, 80000, 90000])
+    // WebKit on a Mac keeps a delay as 32-bit seconds and cuts off the rest, so 60 ms reads 59999.
+    const macWebKit = isMacWebKit(browserName)
+    expect(result.native?.durations).toEqual(
+      [60000, 80000, 90000].map((delay) =>
+        macWebKit ? Math.trunc(Math.fround(delay / 1e6) * 1e6) : delay,
+      ),
+    )
     // WebKit can report -1 when it cannot expose AVIF repetition metadata.
+    // On a Mac it counts every play of an animation, and not only the repeats after the first.
     if (browserName !== 'webkit' || result.native?.repeats !== -1)
-      expect(result.native?.repeats).toBe(2)
+      expect(result.native?.repeats).toBe(macWebKit ? 3 : 2)
     expect(result.native?.pixels).toEqual(result.expected)
   }
+})
+
+test('tells the browser how often an AVIF animation repeats', async ({ page, browserName }) => {
+  test.skip(browserName === 'webkit', 'WebKit can leave the count out, and counts plays on a Mac')
+  const bytes = await readFile('test-fixtures/avif/independent.avif')
+  const repeats = await page.evaluate(
+    async (input) => {
+      const images = library.createImageLibrary([avif.avifCodec])
+      const source = await images.open(Uint8Array.from(input), {
+        animated: true,
+        frameRange: { start: 0, count: 2 },
+      })
+      const counts = []
+      for (const loop of [1, 2, 0]) {
+        const data = await source.encode('avif', { loop }).toUint8Array()
+        const decoder = new ImageDecoder({
+          type: 'image/avif',
+          data: Uint8Array.from(data),
+          preferAnimation: true,
+        })
+        await decoder.tracks.ready
+        counts.push(decoder.tracks.selectedTrack?.repetitionCount)
+        decoder.close()
+      }
+      return counts
+    },
+    [...bytes],
+  )
+  expect(repeats).toEqual([0, 1, Number.POSITIVE_INFINITY])
 })
 
 test('seeks a warped AVIF frame and writes a grid across the image edges', async ({ page }) => {

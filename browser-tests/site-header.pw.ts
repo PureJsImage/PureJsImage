@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
+import { tabKey } from './mac-webkit.ts'
 
 const overflowViewports = [390, 768, 1024, 1280, 1440] as const
 const desktopPrimaryLabels = [
@@ -217,7 +218,7 @@ test('switches to compact navigation before the desktop row would be crushed', a
   await noHorizontalOverflow(page)
 })
 
-test('opens and closes the compact menu as a bounded panel', async ({ page }) => {
+test('opens and closes the compact menu as a bounded panel', async ({ browserName, page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/homepage.html')
 
@@ -245,7 +246,7 @@ test('opens and closes the compact menu as a bounded panel', async ({ page }) =>
   }
 
   await navigation.locator('.nav-summary', { hasText: 'Tools' }).focus()
-  await page.keyboard.press('Tab')
+  await page.keyboard.press(tabKey(browserName))
   const outline = await page.evaluate(() => {
     const focused = document.activeElement
     if (!(focused instanceof HTMLElement)) return 'none'
@@ -254,7 +255,7 @@ test('opens and closes the compact menu as a bounded panel', async ({ page }) =>
   expect(outline).not.toBe('none')
 
   await navigation.getByRole('link', { name: 'Guides' }).focus()
-  await page.keyboard.press('Tab')
+  await page.keyboard.press(tabKey(browserName))
   await expect(navigation.getByRole('link', { name: 'API' })).toBeFocused()
 
   await page.keyboard.press('Escape')
@@ -271,14 +272,14 @@ test('opens and closes the compact menu as a bounded panel', async ({ page }) =>
   await expect(navigation).toBeHidden()
 })
 
-test('links to the blog, RSS feed and migration guides', async ({ page }) => {
+test('links to the blog, RSS feed and migration guides', async ({ browserName, page }) => {
   await page.setViewportSize({ width: 1141, height: 900 })
   await page.emulateMedia({ colorScheme: 'dark' })
   await page.goto('/guides/')
   const navigation = page.getByRole('navigation', { name: 'Primary navigation' })
   const blog = navigation.getByRole('link', { name: 'Blog' })
   await navigation.locator('.nav-summary', { hasText: 'Benchmarks' }).focus()
-  await page.keyboard.press('Tab')
+  await page.keyboard.press(tabKey(browserName))
   await expect(blog).toBeFocused()
   await expect(blog).not.toHaveAttribute('aria-current')
   await page.keyboard.press('Enter')
@@ -310,7 +311,7 @@ test('links to the blog, RSS feed and migration guides', async ({ page }) => {
   )
 })
 
-test('opens the Tools submenu with the keyboard', async ({ page }) => {
+test('opens the Tools submenu with the keyboard', async ({ browserName, page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/guides/')
 
@@ -320,7 +321,7 @@ test('opens the Tools submenu with the keyboard', async ({ page }) => {
   await expect(page.locator('.nav-disclosure').filter({ has: demos })).toHaveAttribute('open', '')
   await expect(page.getByRole('link', { name: 'Image converter' })).toBeVisible()
 
-  await page.keyboard.press('Tab')
+  await page.keyboard.press(tabKey(browserName))
   await expect(page.getByRole('link', { name: 'Image converter' })).toBeFocused()
 
   await page.keyboard.press('Escape')

@@ -1,5 +1,6 @@
 import type { Markers } from '../blocks/shared/window.ts'
 import { arrays, blankTile, copyTile, part, pixelBytes } from '../engine/tile.ts'
+import { nextTurn } from '../engine/turn.ts'
 import type { Area, EngineImage, Tile } from '../engine/types.ts'
 import { invalidInput } from '../errors.ts'
 import { transfer } from '../geometry-storage.ts'
@@ -258,8 +259,8 @@ export class Copies {
     return this.#store.read(copy, area)
   }
 
-  start() {
-    this.#running ??= this.#run()
+  start(defer = false) {
+    this.#running ??= this.#run(defer)
       .catch((error: unknown) => {
         this.#failure = { error }
         for (const { reject } of this.#waiting.splice(0)) reject(error)
@@ -291,7 +292,9 @@ export class Copies {
     return { strip, jump: undefined }
   }
 
-  async #run() {
+  async #run(defer: boolean) {
+    // A pending pass counts as busy so closing the view can cancel it
+    if (defer) await nextTurn()
     const { image, read, markers, made } = this.#options
     const { signal } = this.#stop
     while (this.#left) {

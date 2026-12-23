@@ -158,20 +158,16 @@ const movie = (
     'mdhd',
     concatenate([new Uint8Array(8), bytes32(scale), bytes32(duration), bytes32(0x55c40000)]),
   )
-  const edits =
-    plays === 1
-      ? []
-      : [
-          box(
-            'edts',
-            fullBox(
-              'elst',
-              concatenate([bytes32(1), bytes32(duration), bytes32(0), bytes32(0x10000)]),
-              0,
-              1,
-            ),
-          ),
-        ]
+  // Flag 1 repeats the edit. Browsers also repeat a file with no edit list, so one play needs it too.
+  const edits = box(
+    'edts',
+    fullBox(
+      'elst',
+      concatenate([bytes32(1), bytes32(duration), bytes32(0), bytes32(0x10000)]),
+      0,
+      plays === 1 ? 0 : 1,
+    ),
+  )
   // One sample per chunk. Omit stss when every sample is independent.
   const sync: Uint8Array[] = []
   if (interval > 1 && samples.length > 1) {
@@ -225,7 +221,7 @@ const movie = (
       box('minf', fullBox('vmhd', new Uint8Array(8), 0, 1), dataReference, table),
     )
     const references = alpha ? [box('tref', box('auxl', bytes32(1)))] : []
-    return box('trak', fullBox('tkhd', trackHeader, 1, 3), ...edits, ...references, media)
+    return box('trak', fullBox('tkhd', trackHeader, 1, 3), edits, ...references, media)
   }
   return box(
     'moov',

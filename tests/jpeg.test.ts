@@ -7,8 +7,10 @@ import sharp from 'sharp'
 import { describe, expect, it } from 'vitest'
 
 import { applyRgbIcc, parseRgbIccTransform } from '../src/codecs/icc.ts'
-import { jpegCodec } from '../src/codecs/jpeg.ts'
+import { createJpegCodec, jpegCodec } from '../src/codecs/jpeg.ts'
+import type { ThumbnailDecoder } from '../src/codecs/jpeg-baseline.ts'
 import { parseJpegCoefficientImage } from '../src/codecs/jpeg-coefficients.ts'
+import { decodeThumbnail } from '../src/codecs/jpeg-thumbnail.ts'
 import { convert, explainConvert } from '../src/convert/index.ts'
 import { ImageError } from '../src/index.ts'
 import { defaultImageLimits } from '../src/limits.ts'
@@ -410,13 +412,47 @@ const collectRgb = async (
 const decodeRgb = async (
   input: Uint8Array,
   scaleDenominator: 1 | 2 | 4 | 8,
+  codec = jpegCodec,
 ): Promise<{ readonly width: number; readonly height: number; readonly data: Uint8Array }> => {
-  const decoder = await jpegCodec.createDecoder?.(new MemorySource(input), defaultImageLimits)
+  const decoder = await codec.createDecoder?.(new MemorySource(input), defaultImageLimits)
   if (!decoder) throw new Error('JPEG decoder is unavailable')
   const width = Math.ceil(decoder.width / scaleDenominator)
   const height = Math.ceil(decoder.height / scaleDenominator)
   const data = await collectRgb(decoder.decode({ width, height, scaleDenominator }), width, height)
   return { width, height, data }
+}
+
+/** A gray JPEG that repeats the same coded blocks. Each string holds the bits of one block. */
+const repeatedBlocksJpeg = (
+  columns: number,
+  rows: number,
+  blocks: readonly string[],
+): Uint8Array => {
+  const bytes = [0xff, 0xd8]
+  const segment = (marker: number, ...data: readonly number[]) =>
+    bytes.push(0xff, marker, (data.length + 2) >> 8, (data.length + 2) & 255, ...data)
+  const [width, height] = [columns * 8, rows * 8]
+  segment(0xdb, 0, ...Array<number>(64).fill(8))
+  segment(0xc0, 8, height >> 8, height & 255, width >> 8, width & 255, 1, 1, 0x11, 0)
+  // DC sizes: 0 is 0, 10 is 3, 110000000 is 11
+  segment(0xc4, 0x00, 1, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 3, 11)
+  // AC symbols: 00 ends a block, 01 skips 16, 10 is 0/1, 110 is 0/15, 1110 is 15/1
+  segment(0xc4, 0x10, 0, 3, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x00, 0xf0, 0x01, 0x0f, 0xf1)
+  segment(0xda, 1, 1, 0x00, 0, 63, 0)
+  const count = columns * rows
+  let bits = ''
+  for (let i = 0; i < count; i++) {
+    bits += blocks[i % blocks.length]
+    if (i === count - 1) bits = bits.padEnd(Math.ceil(bits.length / 8) * 8, '1')
+    const whole = bits.length - (bits.length % 8)
+    for (let at = 0; at < whole; at += 8) {
+      const value = Number.parseInt(bits.slice(at, at + 8), 2)
+      bytes.push(value)
+      if (value === 0xff) bytes.push(0)
+    }
+    bits = bits.slice(whole)
+  }
+  return Uint8Array.from([...bytes, 0xff, 0xd9])
 }
 
 const expectProgressiveThumbnails = async (
@@ -660,6 +696,51 @@ describe('JPEG pixel pipeline', () => {
       expect(createHash('sha256').update(scaled.data).digest('hex')).toBe(digest)
     },
   )
+
+  it('keeps exact 1/8 baseline pixels across entropy buffer refills', async () => {
+    const input = await readFile('benchmark/corpus/files/hdr-surgery-synthetic-12mp.jpg')
+    const { data } = await decodeRgb(input, 8)
+    expect(createHash('sha256').update(data).digest('hex')).toBe(
+      'aa06bf94f3ea2839e426cb75399e4ae5fb494d7b7f550ce2f953c3dfa2c87ad2',
+    )
+    await expect(decodeRgb(input.subarray(0, input.length / 2), 8)).rejects.toMatchObject({
+      code: 'TRUNCATED_INPUT',
+    })
+  })
+
+  it('matches the regular 1/8 decoder however a block ends', async () => {
+    let handled = 0
+    const counted: ThumbnailDecoder = async function* (...args) {
+      const first = yield* decodeThumbnail(...args)
+      handled += first
+      return first
+    }
+    const one = '101'
+    const blocks = [
+      // 63 coefficients leave no room for an end marker
+      `0${one.repeat(63)}`,
+      `10111${'01'.repeat(3)}${one.repeat(15)}`,
+      // The last run of zeros may go past the block
+      `10000${'01'.repeat(4)}`,
+      // Differences of 1500 and -1500 need more than 16 bits with their code
+      '1100000001011101110000',
+      `11000000001000100011110${'1'.repeat(15)}00`,
+    ]
+    const large = repeatedBlocksJpeg(256, 136, blocks)
+    const { data } = await decodeRgb(large, 8, createJpegCodec(counted))
+    expect(data).toEqual((await decodeRgb(large, 8, createJpegCodec())).data)
+    expect(handled).toBeGreaterThan(30_000)
+
+    // A coefficient cannot go past the block
+    const invalid = repeatedBlocksJpeg(256, 136, [`0${'01'.repeat(3)}11101`])
+    for (const codec of [jpegCodec, createJpegCodec()])
+      await expect(decodeRgb(invalid, 8, codec)).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+
+    // Building the lookup tables would slow a small image down
+    handled = 0
+    await decodeRgb(repeatedBlocksJpeg(128, 128, blocks), 8, createJpegCodec(counted))
+    expect(handled).toBe(0)
+  })
 
   it('crops past the first restart marker without changing pixels', async () => {
     const input = encodedJpeg(48, 40, (x, y) => [x * 5, y * 6, (x + y) * 3, 255])
