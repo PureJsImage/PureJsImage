@@ -1,3 +1,4 @@
+import { deflateSync } from 'node:zlib'
 import { expect, test } from '@playwright/test'
 import { build } from 'esbuild'
 import sharp from 'sharp'
@@ -56,6 +57,13 @@ test('opens a scanned PDF page from a local File', async ({ page, baseURL }) => 
   expect(await pixelsOf(inkFigure())).toEqual([69, 175, 218, 7, 72, 117, 49, 51, 116, 223, 232, 10])
   for (const input of [
     pdf(),
+    pdf(
+      draw,
+      gray(
+        deflateSync(Uint8Array.of(1, 0, 255)).toString('latin1'),
+        '/Filter/FlateDecode/DecodeParms<</Columns 2/Predictor 15>>',
+      ),
+    ),
     pdf(
       `/DeviceRGB cs 0 0 0 sc ${draw}`,
       streamObject('/Subtype/Image/Width 2/Height 1/ImageMask true', '\x40'),
