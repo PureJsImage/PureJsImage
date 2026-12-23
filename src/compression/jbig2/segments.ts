@@ -79,7 +79,8 @@ export function segments(b: Budget, data: Uint8Array, globals = false) {
       break
     }
   }
-  if (standalone && !end) bad('no end of file segment')
+  // A sequential file can stop after its last segment. The other layout needs the end of its headers.
+  if (standalone && !sequential && !end) bad('no end of file segment')
   for (const h of pending) result.push(body(r, h))
   if (r.pos !== data.length) bad('trailing data')
   return result

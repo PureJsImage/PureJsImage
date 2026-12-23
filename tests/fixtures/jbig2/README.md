@@ -9,3 +9,11 @@ The Internet Archive scan is in the public domain. The stream starts at byte
 Run `pdfimages -f 45 -l 45 -jp2 book.pdf page` with Poppler. To reproduce
 the test hash, skip the PBM header, invert the mask bits and clear the low
 bit of the last byte of each row. Each row has 1583 pixels in 198 bytes.
+
+## SerenityOS files
+
+The files in `serenity` are from the
+[SerenityOS tests](https://github.com/SerenityOS/serenity/tree/25021aac6a9cdb59e1cbbeec6bcce97abec63908/Tests/LibGfx/test-inputs/jbig2)
+at commit `25021aac`, under the BSD 2-Clause license in `serenity/LICENSE`. Each holds the same
+picture of 399 by 400 pixels, written with another part of the format. The picture itself is
+`Tests/LibGfx/test-inputs/bmp/bitmap.bmp` there. The test compares a SHA-256 of its packed rows.

@@ -38,7 +38,8 @@ export function decodeJbig2(bytes: Uint8Array, options: Options = {}) {
       tables: Table[] = [],
       refs: Bitmap[] = [],
       patternRefs: Patterns[] = []
-    for (const key of s.refs) {
+    // A comment can point at any segment, also at one that holds no picture.
+    for (const key of type === 62 ? [] : s.refs) {
       const item = resources.get(key) ?? bad('a missing segment reference')
       if (item instanceof Bitmap) refs.push(item)
       else if ('symbols' in item) dicts.push(item)

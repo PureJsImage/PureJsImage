@@ -136,10 +136,10 @@ pixels in total. It also limits the work and the bytes allocated across
 segments. If a scan exceeds these limits, export it at a lower resolution.
 Color extensions and extended generic templates need another decoder.
 
-Check standalone refinement regions that use typical prediction against
-the original scan. Poppler and this decoder disagreed on synthetic
-multirow streams with that flag. The shared symbols and refined text in
-the Papuan books use a different part of the format.
+The decoder also gives the right picture for 115 of the 117 comparable files in the
+[JBIG2 tests of SerenityOS](https://github.com/SerenityOS/serenity/tree/25021aac6a9cdb59e1cbbeec6bcce97abec63908/Tests/LibGfx/test-inputs/jbig2).
+The other two hold more than 65,536 symbols. Poppler can show other pixels for refinement
+regions that use typical prediction.
 
 ### Read a raw mask in the source checkout
 

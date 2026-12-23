@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
 import { decodeJbig2 } from '../src/compression/jbig2.ts'
 import { ImageError } from '../src/errors.ts'
@@ -229,4 +229,19 @@ it('enforces reference and work limits before reading a large body', () => {
   expect(() => decode(long)).toThrow(/limit/)
   const huge = segment(2, 6, [...region(), 0, 0, ...u32(0xffffffff), 159, 255, 172])
   expect(() => decode([...page(), ...huge])).toThrow(/limit/)
+})
+it('reads the same picture from 16 files that use different parts of the format', () => {
+  const folder = 'tests/fixtures/jbig2/serenity'
+  const files = readdirSync(folder).filter((file) => file.endsWith('.jbig2'))
+  expect(files).toHaveLength(16)
+  for (const file of files) {
+    const { width, height, data } = decodeJbig2(readFileSync(`${folder}/${file}`))
+    expect([file, width, height, createHash('sha256').update(data).digest('hex')]).toEqual([
+      file,
+      399,
+      400,
+      // The packed rows of bitmap.bmp, made without this decoder.
+      '3078164fcd0a780514ab3752428767aa519398c007c13ffadc62cd2ef1a6c50d',
+    ])
+  }
 })
