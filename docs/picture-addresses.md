@@ -50,7 +50,7 @@ in the options.
 
 A chain or saved program can have choices of its own. In `run` and `runMany` the choices of
 the address take their place, so a program made from one figure runs on another.
-Every address in a report of `findCopies` opens from any working directory.
+`findCopies` gives absolute paths for a folder. For a list it keeps the paths you pass in.
 
 With a local path in Node.js the address is plain JSON. In a browser use a File, Blob,
 URL or bytes. A second image in a step such as `overlay` can also be an open image.

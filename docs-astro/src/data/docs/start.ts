@@ -361,7 +361,8 @@ console.log(found.answer, found.kind, Math.round(x), Math.round(y))`,
       {
         name: 'input',
         type: 'string | Iterable<ImageInput>',
-        description: 'A folder, or a list of paths, bytes, `File` objects or picture addresses.',
+        description:
+          'A folder, or a list of paths, bytes, `File` objects or picture addresses. A folder gives absolute paths. A list keeps relative paths, so open them from the same working directory.',
       },
       {
         name: 'options.of',
@@ -373,7 +374,8 @@ console.log(found.answer, found.kind, Math.round(x), Math.round(y))`,
         name: 'options.index',
         type: 'string',
         default: 'undefined',
-        description: 'Keep the results in this file, so the next run reads only new files.',
+        description:
+          'Reuse results for unchanged files. A search can reopen candidates to check their pixels.',
       },
       {
         name: 'options.maxChecks',

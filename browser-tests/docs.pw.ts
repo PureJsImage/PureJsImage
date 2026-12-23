@@ -127,3 +127,7 @@ test('the galaxy examples save enlarged PNG details with PNG names', async ({ re
     expect(text, path).toMatch(/(detail|part)\.png/u)
   }
 })
+test('the copies reference explains how to reuse a relative path', async ({ request }) => {
+  const text = await (await request.get('/docs/api/find-copies.md')).text()
+  expect(text).toContain('working directory')
+})
