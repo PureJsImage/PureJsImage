@@ -1,0 +1,35 @@
+src/pdf-pages/layers.ts
+  s_5cefe422e803cf::t_96f5f0f819cc49 38,64-69,100,122
+src/pdf-pages/mesh.ts
+  s_5cefe422e803cf::t_6e8077ca5ff414 1-164
+src/pdf-pages/patch.ts
+  s_5cefe422e803cf::t_d4b5eceef9515a 1-89
+src/pdf-pages/program.ts
+  s_5cefe422e803cf::t_f538dd90c3b82e 110-116,415-440,452-467,469
+src/pdf-pages/scan.ts
+  s_5cefe422e803cf::t_b166393584d677 10
+src/pdf-pages/shade.ts
+  s_5cefe422e803cf::t_9693b6b6f75693 1-158
+src/pdf-pages/state.ts
+  s_5cefe422e803cf::t_01a1bb7bc4b029 9,86-87,159-163,166,177
+tests/helpers/pdf-paint.ts
+  s_5cefe422e803cf::t_d3bcc82f141931 63-112
+tests/pdf-paint.test.ts
+  s_5cefe422e803cf::t_c0e08bc04d4d6a 5,115-141
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8690cf3982d96878a0d0b5eedbb96117834b9c49",
+  "prompts": {},
+  "sessions": {
+    "s_5cefe422e803cf": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a39a-57b5-7142-82bc-f7fb3e8ea41e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
