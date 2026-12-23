@@ -1,0 +1,19 @@
+browser-tests/psd.pw.ts
+  s_d1de5a27d66519::t_96d0dfc2312e8f 1-66
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "cd495e41901dffbbe8bc659a89a2b9d90d93d175",
+  "prompts": {},
+  "sessions": {
+    "s_d1de5a27d66519": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a03b-d912-7dd3-8172-6754fc6b1cec",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
