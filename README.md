@@ -70,7 +70,11 @@ console.log(photo.report)
 
 ## Quickstart with agents
 
-Paste this into your coding agent and add your task.
+For repeated image tasks, install the [PureJsImage skill](https://github.com/PureJsImage/skills) in your project with `npx skills add PureJsImage/skills`. The skill gives your agent instructions. Install the library separately with `npm install purejsimage`.
+
+Try asking “Make an upright WebP copy of photo.jpg under 100,000 bytes. Keep the original and check the result.”
+
+For a single task, paste this into your coding agent and add your request.
 
 ```text
 Use purejsimage for the images in this project (npm install purejsimage). It reads, converts
