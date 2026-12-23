@@ -7,7 +7,7 @@ import { type Location, match } from '../locate/match.ts'
 import { hammingDistance } from '../similarity.ts'
 import { separate } from './detail.ts'
 import { whole } from './pack.ts'
-import { crop, cropScore, frame, repeat, wholeScore } from './patch.ts'
+import { crop, cropScore, frame, repeat, wholeFrame, wholeScore } from './patch.ts'
 import type { CopyLink, CopyOptions, Entry } from './types.ts'
 
 export function equal(a: Entry, b: Entry, step: 'bytes' | 'pixels'): CopyLink {
@@ -65,15 +65,7 @@ function link(a: Entry, b: Entry, found: Location, hash: boolean): CopyLink {
     if (a.facts.note || b.facts.note) return 'variant'
     // Two pages can have the same frame around different pictures.
     // Require agreement across the frame before joining a partial match.
-    if (
-      same < 0.95 &&
-      Math.abs(turn) < 0.5 &&
-      !inverted &&
-      a.facts.width === b.facts.width &&
-      a.facts.height === b.facts.height &&
-      !wholeScore(a.gray, b.gray, Number(mirrored))
-    )
-      return 'shared'
+    if (same < 0.95 && !inverted && !wholeFrame(a, b, found)) return 'shared'
     if (mirrored) return 'mirrored'
     if (Math.abs(turn) > 0.5) return 'turned'
     if (coverage < 0.94) return 'inside'

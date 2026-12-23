@@ -51,42 +51,59 @@ function refine(p: Gray, w: Gray, m: Matrix) {
   const dx = new Float64Array(9),
     dy = new Float64Array(9)
   const step = Math.max(1, Math.floor(Math.sqrt((p.width * p.height) / 24000)))
+  const { data, width } = w
+  const right = width - 4,
+    bottom = w.height - 4
   for (let pass = 0; pass < 9; pass++) {
     dx.fill(0)
     dy.fill(0)
-    for (let j = 3; j < p.height - 3; j += step)
+    const { a, b, c, d, tx, ty, g = 0, h = 0 } = m
+    const limit = 60 - pass * 5
+    for (let j = 3; j < p.height - 3; j += step) {
+      const y = j + 0.5,
+        by = b * y,
+        dy_ = d * y,
+        hy = h * y
       for (let i = 3; i < p.width - 3; i += step) {
         const x = i + 0.5,
-          y = j + 0.5,
-          z = 1 + (m.g ?? 0) * x + (m.h ?? 0) * y,
-          u = (m.a * x + m.b * y + m.tx) / z - 0.5,
-          v = (m.c * x + m.d * y + m.ty) / z - 0.5
-        if (u < 3 || v < 3 || u >= w.width - 4 || v >= w.height - 4) continue
-        const r = Number(p.data[j * p.width + i]) - sample(w, u, v)
-        if (Math.abs(r) > 60 - pass * 5) continue
+          z = 1 + g * x + hy,
+          u = (a * x + by + tx) / z - 0.5,
+          v = (c * x + dy_ + ty) / z - 0.5
+        if (!(u >= 3 && v >= 3 && u < right && v < bottom)) continue
+        const column = Math.floor(u),
+          row = Math.floor(v) * width,
+          s = u - column,
+          t = v - Math.floor(v)
+        const k = row + column
+        const own =
+          (Number(data[k]) * (1 - s) + Number(data[k + 1]) * s) * (1 - t) +
+          (Number(data[k + width]) * (1 - s) + Number(data[k + width + 1]) * s) * t
+        const r = Number(p.data[j * p.width + i]) - own
+        if (Math.abs(r) > limit) continue
         const gx = (sample(w, u + 1, v) - sample(w, u - 1, v)) * 0.5,
           gy = (sample(w, u, v + 1) - sample(w, u, v - 1)) * 0.5
         accumulate(dx, x, y, gx, r)
         accumulate(dy, x, y, gy, r)
       }
-    const [a, b, tx] = solve(dx),
-      [c, d, ty] = solve(dy)
+    }
+    const [da, db, dtx] = solve(dx),
+      [dc, dd, dty] = solve(dy)
     const shift = Math.max(
-      Math.abs(a) * p.width,
-      Math.abs(b) * p.height,
-      Math.abs(c) * p.width,
-      Math.abs(d) * p.height,
-      Math.abs(tx),
-      Math.abs(ty),
+      Math.abs(da) * p.width,
+      Math.abs(db) * p.height,
+      Math.abs(dc) * p.width,
+      Math.abs(dd) * p.height,
+      Math.abs(dtx),
+      Math.abs(dty),
     )
     if (shift > 48 || shift < 0.002) break
     const stepSize = Math.min(0.75, 9 / shift)
-    m.a += a * stepSize
-    m.b += b * stepSize
-    m.c += c * stepSize
-    m.d += d * stepSize
-    m.tx += tx * stepSize
-    m.ty += ty * stepSize
+    m.a += da * stepSize
+    m.b += db * stepSize
+    m.c += dc * stepSize
+    m.d += dd * stepSize
+    m.tx += dtx * stepSize
+    m.ty += dty * stepSize
   }
 }
 
@@ -145,7 +162,13 @@ export function rescale(m: Matrix, px: number, py: number, wx: number, wy: numbe
   }
 }
 
-export function verify(part: Gray, whole: Gray, initial: Matrix, adjust = true) {
+/** With `doubtful`, a position that has almost no matching blocks is not adjusted. */
+export function verify(
+  part: Gray,
+  whole: Gray,
+  initial: Matrix,
+  adjust: boolean | 'doubtful' = true,
+) {
   const fit = measure(part, whole, initial, adjust)
   // Normalizing a crop and its page separately can pull an exact turn or
   // translation off the pixel grid. Check that grid against the pixels.
@@ -180,7 +203,11 @@ export function verify(part: Gray, whole: Gray, initial: Matrix, adjust = true) 
     : fit
 }
 
-function measure(part: Gray, whole: Gray, initial: Matrix, adjust: boolean) {
+// A patch needs six connected blocks. The adjustment moves the edges into place, but it does not turn
+// a wrong position into a right one.
+const leastBlocks = 6
+
+function measure(part: Gray, whole: Gray, initial: Matrix, adjust: boolean | 'doubtful') {
   const zoom = Math.hypot(initial.a, initial.c)
   const p = reduce(part, zoom * Math.max(part.width, part.height)),
     w = reduce(whole, Math.max(whole.width, whole.height) / zoom)
@@ -189,41 +216,78 @@ function measure(part: Gray, whole: Gray, initial: Matrix, adjust: boolean) {
     wx = w.width / whole.width,
     wy = w.height / whole.height
   const m = rescale(initial, px, py, wx, wy)
-  if (adjust && Math.min(p.width, p.height, w.width, w.height) > 24)
+  let found = adjust === true ? undefined : compare(p, w, m)
+  if (
+    adjust &&
+    (!found || found.matched >= leastBlocks) &&
+    Math.min(p.width, p.height, w.width, w.height) > 24
+  ) {
     refine({ ...p, data: blur(p) }, { ...w, data: blur(w) }, m)
-  const side = Math.max(6, Math.ceil(Math.max(p.width, p.height) / 32))
-  const stride = Math.ceil(p.width / side) + 2
-  const blocks = new Uint8Array(stride * (Math.ceil(p.height / side) + 2))
+    found = undefined
+  }
+  found ??= compare(p, w, m)
+  return {
+    ...found,
+    m: rescale(m, 1 / px, 1 / py, 1 / wx, 1 / wy),
+    regions: found.regions.map(({ left, top, right, bottom }) => ({
+      x: left / px,
+      y: top / py,
+      width: (right - left) / px,
+      height: (bottom - top) / py,
+    })),
+  }
+}
+
+/** Compares the brightness of small blocks at one position. */
+function compare(p: Gray, w: Gray, m: Matrix) {
+  const { a: ma, b: mb, c: mc, d: md, tx, ty, g = 0, h = 0 } = m
+  const { data, width, height } = p
+  const other = w.data,
+    pitch = w.width,
+    high = w.height
+  const side = Math.max(6, Math.ceil(Math.max(width, height) / 32))
+  const stride = Math.ceil(width / side) + 2
+  const blocks = new Uint8Array(stride * (Math.ceil(height / side) + 2))
   let inside = 0,
     detail = 0,
     matched = 0,
     area = 0,
     quality = 0,
     strong = 0
-  const regions: Region[] = []
-  for (let top = 0; top < p.height; top += side) {
-    let run: Region | undefined
-    const bottom = Math.min(top + side, p.height)
-    for (let left = 0; left < p.width; left += side) {
-      const right = Math.min(left + side, p.width)
+  const regions: { left: number; top: number; right: number; bottom: number }[] = []
+  for (let top = 0; top < height; top += side) {
+    let run: (typeof regions)[number] | undefined
+    const bottom = Math.min(top + side, height)
+    for (let left = 0; left < width; left += side) {
+      const right = Math.min(left + side, width)
       let a = 0,
         b = 0,
         aa = 0,
         bb = 0,
         ab = 0,
         n = 0
-      for (let j = top; j < bottom; j++)
+      for (let j = top; j < bottom; j++) {
+        const y = j + 0.5,
+          by = mb * y,
+          dy = md * y,
+          hy = h * y
         for (let i = left; i < right; i++) {
           const x = i + 0.5,
-            y = j + 0.5,
-            z = 1 + (m.g ?? 0) * x + (m.h ?? 0) * y,
-            u = (m.a * x + m.b * y + m.tx) / z,
-            v = (m.c * x + m.d * y + m.ty) / z
-          if (u < 0 || v < 0 || u >= w.width || v >= w.height) continue
+            z = 1 + g * x + hy,
+            u = (ma * x + by + tx) / z,
+            v = (mc * x + dy + ty) / z
+          if (u < 0 || v < 0 || u >= pitch || v >= high) continue
           inside++
-          if (u < 0.5 || v < 0.5 || u >= w.width - 0.5 || v >= w.height - 0.5) continue
-          const q = Number(p.data[j * p.width + i]),
-            r = sample(w, u - 0.5, v - 0.5)
+          if (u < 0.5 || v < 0.5 || u >= pitch - 0.5 || v >= high - 0.5) continue
+          const column = Math.floor(u - 0.5),
+            row = Math.floor(v - 0.5),
+            s = u - 0.5 - column,
+            t = v - 0.5 - row,
+            k = row * pitch + column
+          const q = Number(data[j * width + i]),
+            r =
+              (Number(other[k]) * (1 - s) + Number(other[k + 1]) * s) * (1 - t) +
+              (Number(other[k + pitch]) * (1 - s) + Number(other[k + pitch + 1]) * s) * t
           n++
           a += q
           b += r
@@ -231,6 +295,7 @@ function measure(part: Gray, whole: Gray, initial: Matrix, adjust: boolean) {
           bb += r * r
           ab += q * r
         }
+      }
       const va = aa * n - a * a,
         vb = bb * n - b * b
       const textured = n >= 16 && Math.max(va, vb) > 9 * n * n
@@ -243,24 +308,18 @@ function measure(part: Gray, whole: Gray, initial: Matrix, adjust: boolean) {
         quality += (ab * n - a * b) / Math.sqrt(va * vb)
         matched++
         area += n
-        if (run) run.width = right / px - run.x
+        if (run) run.right = right
         else {
-          run = {
-            x: left / px,
-            y: top / py,
-            width: (right - left) / px,
-            height: (bottom - top) / py,
-          }
+          run = { left, top, right, bottom }
           regions.push(run)
         }
       } else run = undefined
     }
   }
   return {
-    m: rescale(m, 1 / px, 1 / py, 1 / wx, 1 / wy),
-    inside: inside / p.data.length,
+    inside: inside / data.length,
     same: matched / Math.max(1, detail),
-    share: area / p.data.length,
+    share: area / data.length,
     matched,
     connected: connected(blocks, stride),
     quality,

@@ -1,6 +1,7 @@
 import { type Gray, reduce } from '../locate/features.ts'
-import { type Picture, result } from '../locate/match.ts'
-import { verify } from '../locate/verify.ts'
+import { type Location, type Picture, result } from '../locate/match.ts'
+import { sample, verify } from '../locate/verify.ts'
+import type { Entry } from './types.ts'
 
 // Find unscaled crops with too few matching corners. At the first level
 // compare the whole template at every offset. Refine only its best position.
@@ -141,6 +142,30 @@ export function wholeScore(p: Gray, w: Gray, mode: number) {
     if (passed < q) return false
   }
   return passed >= 3
+}
+
+/** Two pictures of the same size, or two scans of it, must also agree in three of their quadrants. */
+export function wholeFrame(a: Entry, b: Entry, { turn, mirrored, toWhole }: Location) {
+  const { width, height } = a.facts,
+    across = b.facts.width,
+    down = b.facts.height
+  if (Math.abs(turn) < 0.5 && width === across && height === down)
+    return wholeScore(a.gray, b.gray, Number(mirrored))
+  // Two scans differ by a small turn and by a few pixels.
+  const near = (p: number, q: number) => Math.abs(p - q) <= 0.02 * q
+  if (mirrored || Math.abs(turn) >= 2 || !near(width, across) || !near(height, down)) return true
+  const p = reduce(a.gray, 96),
+    w = reduce(b.gray, 96)
+  const moved = Uint8Array.from(p.data)
+  for (let y = 0; y < p.height; y++)
+    for (let x = 0; x < p.width; x++) {
+      const at = toWhole(((x + 0.5) * width) / p.width, ((y + 0.5) * height) / p.height)
+      const u = (at.x * w.width) / across - 0.5,
+        v = (at.y * w.height) / down - 0.5
+      if (u >= 0 && v >= 0 && u < w.width - 1 && v < w.height - 1)
+        moved[y * p.width + x] = Math.round(sample(w, u, v))
+    }
+  return wholeScore(p, { ...p, data: moved }, 0)
 }
 
 export function frame(part: Picture, whole: Picture, mode: number) {
