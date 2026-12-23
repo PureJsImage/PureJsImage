@@ -123,7 +123,7 @@ that figure. A bare PDF includes its scanned pages and the figures on other page
 Group and link names stay relative to the folder.
 
 The search reads up to 4096 entries per file and notes any it skips. Raise
-`maxEntriesPerFile` or `--max-entries` to 65536. A lower limit keeps indexed entries.
+`maxEntriesPerFile` or `--max-entries` up to 65536. A lower limit keeps the entries of an index.
 JPEGs over four megapixels and PDF pages over one
 are read smaller and have `reduced: true`. They match by bytes or view, not
 exact pixels.
