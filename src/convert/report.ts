@@ -1,5 +1,5 @@
 import type { ImageMetadata } from '../codec.ts'
-import type { Change, ChangeCode, PictureFormat } from '../programs/types.ts'
+import type { Change, ChangeCode, OutputOptions, PictureFormat } from '../programs/types.ts'
 import type { Held } from './metadata.ts'
 import type { SeenRows } from './rows.ts'
 import type { Box } from './size.ts'
@@ -37,11 +37,25 @@ export function extraPictures({ format, auxiliaryImages = 0 }: ImageMetadata): C
   return [change('PICTURES_DROPPED', message)]
 }
 
-/** Transparency that the format cannot hold. */
-export function alphaChanges(seen: SeenRows, format: PictureFormat, background: string): Change[] {
-  if (seen.transparent && format === 'jpeg')
+export function outputLine(
+  {
+    format = 'png',
+    quality,
+    lossless,
+  }: Pick<OutputOptions, 'quality' | 'lossless'> & { readonly format?: string },
+  size: Box,
+  length: number,
+  planes?: number,
+  frames?: number,
+) {
+  return `${formatName(format)}, ${dimensions(size)} pixels${planes ? `, ${count(planes)} planes` : ''}, ${count(length)} bytes${quality === undefined ? '' : `, quality ${quality}`}${lossless ? ', lossless' : ''}${frames ? `, ${count(frames)} frames` : ''}.`
+}
+
+/** Transparency lost when filling pixels or writing a GIF. */
+export function alphaChanges(seen: SeenRows, format: PictureFormat, background?: string): Change[] {
+  if (seen.transparent && (background || format === 'jpeg'))
     return [
-      change('ALPHA_FLATTENED', `JPEG has no transparency. It was filled with ${background}.`),
+      change('ALPHA_FLATTENED', `Transparent parts were filled with ${background ?? '#ffffff'}.`),
     ]
   return seen.partial && format === 'gif'
     ? [
@@ -53,12 +67,12 @@ export function alphaChanges(seen: SeenRows, format: PictureFormat, background: 
     : []
 }
 
-export const blankChanges = ({ blank, empty }: SeenRows): Change[] =>
+export const blankChanges = ({ blank, empty }: SeenRows, filled = false): Change[] =>
   blank
     ? [
         change(
           'BLANK_OUTPUT',
-          empty ? 'Every pixel is transparent.' : 'Every pixel has the same color.',
+          empty && !filled ? 'Every pixel is transparent.' : 'Every pixel has the same color.',
         ),
       ]
     : []
