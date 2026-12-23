@@ -1,0 +1,112 @@
+[
+  {
+    "id": "settings",
+    "command": "npx purejsimage compare settings-before.png settings-after.png --sheet settings-sheet.png",
+    "files": [
+      {
+        "name": "settings-before.png",
+        "href": "/demo-data/app/changes/settings-before.png"
+      },
+      {
+        "name": "settings-after.png",
+        "href": "/demo-data/app/changes/settings-after.png"
+      }
+    ],
+    "sheet": {
+      "src": "/demo-data/app/changes/settings-sheet.webp",
+      "width": 1231,
+      "height": 979
+    },
+    "different": 0.0158,
+    "similarity": 0.993,
+    "ciede2000": 0.63,
+    "noise": null,
+    "changes": [
+      {
+        "x": 315,
+        "y": 621,
+        "width": 210,
+        "height": 59
+      },
+      {
+        "x": 1051,
+        "y": 513,
+        "width": 70,
+        "height": 39
+      },
+      {
+        "x": 1082,
+        "y": 165,
+        "width": 39,
+        "height": 24
+      }
+    ]
+  },
+  {
+    "id": "map",
+    "command": "npx purejsimage compare map-2025.png map-2026.jpg --align auto --sheet map-sheet.png",
+    "files": [
+      {
+        "name": "map-2025.png",
+        "href": "/demo-data/app/changes/map-2025.png"
+      },
+      {
+        "name": "map-2026.jpg",
+        "href": "/demo-data/app/changes/map-2026.jpg"
+      }
+    ],
+    "sheet": {
+      "src": "/demo-data/app/changes/map-sheet.webp",
+      "width": 1342,
+      "height": 895
+    },
+    "different": 0.8865,
+    "similarity": 0.954,
+    "ciede2000": 1.17,
+    "noise": 2,
+    "changes": [
+      {
+        "x": 584,
+        "y": 256,
+        "width": 184,
+        "height": 96
+      },
+      {
+        "x": 400,
+        "y": 168,
+        "width": 104,
+        "height": 16
+      },
+      {
+        "x": 120,
+        "y": 64,
+        "width": 8,
+        "height": 8
+      }
+    ]
+  },
+  {
+    "id": "galaxy",
+    "command": "npx purejsimage compare galaxy.jpg galaxy-30.jpg --sheet galaxy-sheet.png",
+    "files": [
+      {
+        "name": "galaxy.jpg",
+        "href": "/assets/readme/hubble-galaxy.jpg"
+      },
+      {
+        "name": "galaxy-30.jpg",
+        "href": "/demo-data/app/changes/galaxy-30.jpg"
+      }
+    ],
+    "sheet": {
+      "src": "/demo-data/app/changes/galaxy-sheet.webp",
+      "width": 895,
+      "height": 1354
+    },
+    "different": 0.9846,
+    "similarity": 0.851,
+    "ciede2000": 2.57,
+    "noise": 5,
+    "changes": []
+  }
+]

@@ -47,6 +47,19 @@ Original artwork for What a model sees and What changed. The four files use the
 MIT license of PureJsImage. Run `node scripts/harbor-samples.ts` to make them.
 The JPEG shows the edits at 60% of the width and height, saved at quality 60.
 
+## What changed
+
+Run `node scripts/compare-samples.ts` to make the sheets and `galaxy-30.jpg` in `changes/`. Add
+`--draw` to draw the settings page and the map again with Chrome.
+
+- `settings-before.png`, `settings-after.png`, `map-2025.png` and `map-2026.jpg` are original
+  artwork under the MIT license of PureJsImage. The page, the price and the island are invented.
+- `galaxy-30.jpg` is [the galaxy photograph](/assets/readme/hubble-galaxy.jpg) credited above to
+  NASA, ESA, S. Beckwith (STScI) and the Hubble Heritage Team (STScI/AURA),
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), saved as JPEG at quality 30.
+  `galaxy-sheet.webp` shows both.
+- The command writes each sheet as PNG. The `*-sheet.webp` files are the same pictures as WebP at quality 90.
+
 ## Find copies
 
 Run `node scripts/copies-samples.ts` to make the files in `copies/`.
