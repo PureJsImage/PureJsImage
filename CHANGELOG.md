@@ -77,6 +77,7 @@ For contributors:
 
 ### Fixed
 
+- In Node.js 26, an image or view that was never closed no longer ends the program. The file closes when the object is collected.
 - JPEG 2000:
   - Reduced sizes keep the correct rows and columns when the image starts between samples of the smaller grid.
   - Empty packets with an end marker, later quality layers that add coding passes without new bytes, and several packet

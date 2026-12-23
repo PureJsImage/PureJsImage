@@ -8,6 +8,7 @@ import { constants, createDeflate, createInflate, deflateSync, type ZlibOptions 
 import { ImageError, invalidInput, limitExceeded } from './errors.ts'
 import { MemoryTemporaryStore } from './memory-temporary-store.ts'
 import type { NodeImageLibraryOptions } from './node-options.ts'
+import { forgottenFiles } from './open-files.ts'
 import type {
   DeflateEncoder,
   DeflateInputBatch,
@@ -204,7 +205,10 @@ const createFileTemporaryStore = async (
     // network folders keep the name until the store closes.
     if (process.platform !== 'win32')
       await rm(directory, { recursive: true, force: true }).catch(() => {})
-    return new NodeTemporaryStore(directory, file, options.expectedBytes, options.maxMemoryBytes)
+    const { expectedBytes, maxMemoryBytes } = options
+    const store = new NodeTemporaryStore(directory, file, expectedBytes, maxMemoryBytes)
+    forgottenFiles.register(store, file)
+    return store
   } catch (error) {
     try {
       await file?.close()
