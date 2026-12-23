@@ -274,3 +274,19 @@ test('run the browser example of the page', async ({ page }) => {
   })
   expect(size).toEqual([1200, 1553])
 })
+
+test('stop a page change without leaving the old page under the new number', async ({ page }) => {
+  await page.goto('/pdf/')
+  await page.locator('#sample').click()
+  await ready(page, 'Page 1 of 2 in sample.pdf.')
+  // Stop in the same turn so even a fast worker cannot finish the second page.
+  await page.evaluate(() => {
+    document.getElementById('next')?.click()
+    document.getElementById('stop')?.click()
+  })
+  await expect(page.locator('#number')).toHaveValue('2')
+  await expect(page.locator('#canvas')).toHaveAttribute('width', '1')
+  await expect(page.locator('#canvas')).not.toHaveAttribute('aria-label', /Page 1/u)
+  await page.locator('#previous').click()
+  await ready(page, 'Page 1 of 2 in sample.pdf.')
+})

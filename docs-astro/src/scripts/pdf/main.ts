@@ -200,7 +200,12 @@ export function start() {
     const size = pages[page - 1]
     if (!size) return
     const at = page
-    if (shown !== at) stage.scrollTo(0, 0)
+    if (shown !== at) {
+      stage.scrollTo(0, 0)
+      canvas.width = 1
+      canvas.height = 1
+      canvas.setAttribute('aria-label', `Page ${at} has not been drawn yet`)
+    }
     shown = at
     number.value = String(at)
     previous.disabled = at === 1
