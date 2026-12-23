@@ -470,7 +470,7 @@ await view.close()`,
     pitfall:
       'A position that a model reads from a picture counts pixels of that picture. Convert it with `toFile()`.',
     memory:
-      'Keeps smaller copies of the image, so more calls of `zoom` do not read the whole file again.',
+      "Check `view.notes` for repeated reads if smaller copies exceed the memory limit. In code only, `store: 'disk'` can use temporary storage until `close()`. Allow up to 4/3 of the decoded image size on disk. Reads can be slower and cached pages can still count as memory.",
     related: ['find-copies', 'preview', 'open-image'],
     source: 'src/view/open-view.ts',
     guide: {

@@ -156,3 +156,9 @@ test('the docs index tells agents when it includes source-only work', async ({ r
       })
   }
 })
+
+test('the view guide distinguishes disk storage from command flags', async ({ request }) => {
+  const text = await (await request.get('/docs/api/open-view.md')).text()
+  expect(text).toContain("store: 'disk'")
+  expect(text).toContain('code only')
+})
