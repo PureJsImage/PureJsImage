@@ -750,6 +750,13 @@ and at most 8. The dusk photo averaged 104.3. Some shadows are lighter and some
 colors less vivid. Camera tone curves, local edits and profile look tables can differ.
 Use the raw reader for the recorded exposure alone.
 
+An outside review on 23 December 2026 compared 30,600 developed values of 40 generated pictures with NumPy, SciPy
+and Pillow, and 27,740 stored samples of two real files with tifffile. All agreed. It also built previews of other
+pictures that passed the brightness check. The check now samples even and odd rows, uses a grid of 16 by 16 areas
+and compares their order from dark to light. In 23 files the preview of the photo agreed by at least 0.912. Among 502 wrong
+pairs the highest was 0.726. The limit is 0.9, and a preview that fails leaves the recorded exposure. The report does
+not say how much the brightness changed.
+
 ##### OpenEXR
 
 | Check | Result | Numbers | Date |
@@ -817,6 +824,11 @@ mean was 4.667 on a white CalGray page. The reader and pdfimages give RGB
 shows a tint with CalGray and none with DeviceGray. On layered pages the two
 renderers sample fractional edges differently. Individual high contrast pixels
 can differ by 250 levels. The figure and mask checks compare pixels before placement.
+
+An outside review on 23 December 2026 checked 475 pages and 1,814 placements of 11 files with Poppler. All agreed. Of 29
+generated pages, 24 agreed with Poppler. The other five were one-bit strips, an Indexed picture, a tiny picture in an
+object stream, two strips and a hybrid file. Ghostscript matched all five exactly. The hybrid file broke the
+rules for its table. It is now laid out as Word writes it, and Poppler reads it too.
 
 ### 12. Checks that follow the change
 
