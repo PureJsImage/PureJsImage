@@ -17,7 +17,7 @@ All notable changes to PureJsImage are documented in this file.
 - Reuse a [picture address](docs/picture-addresses.md) to open, convert, find and compare a page, layer or channel.
 - Read [JBIG2 pictures and masks](docs/pdf.md#jbig2-scans) in scanned PDFs, including shared symbol dictionaries.
 - Read [DNG](docs/dng.md) sensor values and convert camera previews or developed photos. This reader is experimental.
-- Read figures and scanned pages from PDFs with `inspect`, `convert`, `preview` and `openImage`. See [PDF pictures](docs/pdf.md).
+- Read figures and scanned pages from PDFs with `inspect`, `convert`, `preview` and `openImage`. A figure with a transparent background is shown on white, as on the page. See [PDF pictures](docs/pdf.md).
 - Read [HTJ2K](docs/htj2k.md) pictures in JPH files, raw streams and monochrome DICOM frames.
   This decoder is experimental.
 - [OpenEXR](docs/openexr.md) reads named channels, parts and levels by region. PNG previews report clipping above white.

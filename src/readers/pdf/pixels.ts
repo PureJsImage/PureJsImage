@@ -212,6 +212,57 @@ export async function decode(
   if (stencil && !layer) for (let i = 0; i < pixels.length; i++) pixels[i] = 255 - (pixels[i] ?? 0)
   return { pixels, alpha }
 }
+export const masked = (fig: Figure) =>
+  !fig.stencil && (fig.source.dict.has('SMask') || fig.source.dict.has('Mask'))
+
+/** A figure with its mask on white, as a page shows it. The color under a mask is often black. */
+export async function onWhite(file: File, fig: Figure, scale: Scale) {
+  const { dict: d } = fig.source
+  const compressed = fig.encoding === 'DCTDecode' || fig.encoding === 'JPXDecode'
+  const { pixels, alpha } = await decode(file, fig, !compressed, scale)
+  if (alpha)
+    for (let i = 0; i < alpha.length; i++) if (!alpha[i]) pixels.fill(255, i * 3, i * 3 + 3)
+  const soft = stream(file.get(d.get('SMask')))
+  const mask = soft ?? stream(file.get(d.get('Mask')))
+  if (!mask) return pixels
+  const spec = info(file, mask)
+  const { width: across, height: down } = spec
+  // One byte for each sample needs no copy. Everything else becomes RGB first.
+  const plain =
+    spec.bits === 8 && !mask.dict.has('Decode') && ['raw', 'FlateDecode'].includes(spec.encoding)
+  const step = plain ? 1 : 3
+  bound(pixels.length + step * across * down <= 110 << 20)
+  const opacity = plain
+    ? await file.data(mask, true, across * down)
+    : (await decode(file, { ...fig, ...spec, source: mask }, true)).pixels
+  const matte = mask.dict.has('Matte') ? file.get(mask.dict.get('Matte')) : undefined
+  const mixed = Array.isArray(matte) ? file.nums(matte, matte.length).map((v) => v * 255) : []
+  const width = Math.ceil(fig.width / scale),
+    height = Math.ceil(fig.height / scale)
+  for (let y = 0, p = 0; y < height; y++) {
+    const top = Math.floor((y * down) / height),
+      bottom = Math.max(top + 1, Math.floor(((y + 1) * down) / height))
+    for (let x = 0; x < width; x++, p += 3) {
+      const left = Math.floor((x * across) / width),
+        right = Math.max(left + 1, Math.floor(((x + 1) * across) / width))
+      let sum = 0
+      for (let j = top; j < bottom; j++)
+        for (let i = left; i < right; i++) sum += opacity[(j * across + i) * step] ?? 0
+      const share = sum / (255 * (bottom - top) * (right - left))
+      const clear = soft ? 1 - share : share
+      if (!clear) continue
+      for (let k = 0; k < 3; k++) {
+        const value = pixels[p + k] ?? 0
+        // With a matte color the stored value is mixed with it already.
+        const behind = mixed[mixed.length === 3 ? k : 0]
+        pixels[p + k] = Math.round(
+          behind === undefined ? value + (255 - value) * clear : value + (255 - behind) * clear,
+        )
+      }
+    }
+  }
+  return pixels
+}
 export function pageSize(page: Page) {
   const width = Math.max(1, Math.round(page.width * page.scale)),
     height = Math.max(1, Math.round(page.height * page.scale))

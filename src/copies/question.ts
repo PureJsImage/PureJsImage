@@ -144,7 +144,9 @@ export async function lookup(
     if (
       preferred === undefined &&
       options.maxChecks === undefined &&
-      misses >= (places.length >= 5 ? 10 : places.length ? 2 : 3)
+      // A small folder is checked to the end. In a large one, "not found" needs more proof.
+      count > 32 &&
+      misses >= (places.length >= 5 ? 10 : places.length ? 2 : 20)
     ) {
       settled = true
       break
@@ -255,7 +257,7 @@ export async function lookup(
   }
   if (uncertain)
     notes.push(
-      `The pixel check left ${uncertain} likely ${uncertain === 1 ? 'match' : 'matches'} unconfirmed. Try a larger crop with more detail.`,
+      `${uncertain} other ${uncertain === 1 ? 'picture has' : 'pictures have'} similar details, but the pixels do not agree. If you expected one of them, try a larger crop.`,
     )
   const skipped = count - done.size
   if (skipped > 0) {

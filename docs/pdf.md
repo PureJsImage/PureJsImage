@@ -75,7 +75,8 @@ a File, Blob or bytes. For direct access, import `openPdf` from
 `purejsimage/readers/pdf`. Call `await openPdf(bytes)`, then
 `await pdf.select({ page: 1 })` to get a dataset with `readPlane`.
 
-Figures give 8-bit RGB at their stored size. A scan uses a white background
+Figures give 8-bit RGB at their stored size. A figure with a mask gets a white
+background, as on a white page. A scan uses a white background
 and the sharpest layer. It includes page rotation, rectangular clips, strips,
 stencils, color keys and image masks. A scan must cover at least 90% of the
 page on a 64 by 64 sampling grid. Hidden OCR text in render mode 3 is allowed.
@@ -107,7 +108,7 @@ each line. The first file has index 0. The report uses indices and counts
 so it can be shared without file names or document text.
 
 The check compares every RGB channel of a figure to `pdfimages -png`.
-It counts an attached mask as part of the figure. For a scan it asks
+It lays a figure with a soft mask on white, as the reader does. For a scan it asks
 `pdftoppm` for the same crop and pixel dimensions. It flags a mean absolute
 channel difference above 5 on a scale of 0 to 255. This allows for differences
 in calibrated whites and fractional image edges. A mean can hide a local
@@ -117,7 +118,8 @@ error. Check fine text and marks before using the result.
 
 Use `page` to keep the printed text on a scan. Some books store the ink as
 a one-bit JBIG2 mask over a color picture. Asking for the picture alone with
-`dataset` leaves out its mask. The page reader finds shared symbols in
+`dataset` applies the mask at the size of that picture, so small print is hard to read.
+The page reader finds shared symbols in
 `JBIG2Globals` and applies the mask when it places the picture. This gives
 you the pixels of the text. You still need OCR to search it.
 

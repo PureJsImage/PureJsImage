@@ -83,8 +83,10 @@
     "docs/block-reference.md",
     "docs/blocks.md",
     "docs/convert.md",
+    "docs/find-copies.md",
     "docs/index.md",
     "docs/inspect.md",
+    "docs/locate.md",
     "docs/view.md",
     "THIRD_PARTY_NOTICES"
   ],

@@ -3,6 +3,7 @@ import geoManifest from '../capabilities/geo-manifest.json' with { type: 'json' 
 import manifestJson from '../capabilities/manifest.json' with { type: 'json' }
 import { describeBlocks } from '../src/blocks/index.ts'
 import type { ConvertOptions, ConvertRecipe } from '../src/convert/index.ts'
+import type { CopyOptions } from '../src/copies/types.ts'
 import type { SizeTargetOptions } from '../src/encode-to-size.ts'
 import type { PointOptions, SelectionOptions } from '../src/inspect/index.ts'
 import type { PreviewOptions } from '../src/inspect/preview.ts'
@@ -130,6 +131,15 @@ From \`purejsimage\`, for a model that looks at pictures. See [view.md](view.md)
 - overview, hidden: The picture, and what cannot be seen in it.
 - zoom(x y width height): A part at full size. tiles(most): All parts.
 - toFile(x, y), fromFile(x, y): From a pixel of a picture to pixels of the file, and back.
+
+## Find and compare
+
+From \`purejsimage\`. See [find-copies.md](find-copies.md) and [locate.md](locate.md).
+
+- locate(part, in part whole): Where one picture lies in another: corners, scale, turn, share. Answers yes, no or unclear.
+- findCopies(folder or files, of index ${options<CopyOptions>('maxChecks', 'maxEntriesPerFile', 'onProgress', 'signal')}): Groups of copies in photos, PDF pages and figures, PSD layers and TIFF pages. With \`of\`, every place of one picture.
+- openImage(a).compare(with align tolerance): What changed between two pictures, and where. \`align: 'auto'\` for another size, crop or turn.
+- { file, page }, { file, dataset }, { file, at }: The address of a picture in a file. All functions take it and results give it.
 
 ## Convert
 

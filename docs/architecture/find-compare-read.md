@@ -604,7 +604,7 @@ the same pixels in Node and Firefox. No agent has tried it with the README alone
 - [x] 2: `locate` and its test set. One pair takes 0.5 to 0.6 seconds, a little over the aim
 - [x] 3: `openView`
 - [x] 4: `findCopies` and `compare` with `align`. Bursts of a still scene without capture times can pass as copies
-- [x] 5: pictures of a PDF. One title page of 17 was straightened to 0.25 degrees, and large scans as PNG need a sink
+- [x] 5: pictures of a PDF. Figures with a mask, about half of those in papers, are laid on white. One title page of 17 was straightened to 0.25 degrees, and large scans as PNG need a sink
 - [x] 6: PSD, HTJ2K, OpenEXR and DNG, all four experimental
 - [ ] 7: three website tools. "What a model sees" and "What changed" are merged. Left: "Find copies"
 - [ ] 8: proof

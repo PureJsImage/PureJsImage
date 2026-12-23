@@ -89,6 +89,25 @@ it('composes strips, nested forms, inline images and masks', async () => {
   expect(await samples(pdf(draw, gray('\0\0', '/Mask 6 0 R'), '', [stencil]))).toEqual(blackWhite)
   expect(await samples(pdf(draw, gray('\0\x11', '/Mask [17 17]')))).toEqual(blackWhite)
 })
+it('shows a figure with a mask on white, like a page', async () => {
+  const figure = (dict: string, mask?: Parameters<typeof pdf>[1], bytes = '\0\0') =>
+    samples(pdf(`${draw} BT (text) Tj ET`, gray(bytes, dict), '', mask ? [mask] : []), {
+      dataset: 0,
+    })
+  const half = [127, 127, 127, 255, 255, 255]
+  expect(await figure('/SMask 6 0 R', gray('\x80\0'))).toEqual(half)
+  // The color is mixed with black already, so only white is added.
+  expect(await figure('/SMask 6 0 R', gray('\x80\0', '/Matte [0]'))).toEqual(half)
+  const stencil = streamObject('/Subtype/Image/Width 2/Height 1/ImageMask true', '\x40')
+  expect(await figure('/Mask 6 0 R', stencil)).toEqual(blackWhite)
+  expect(await figure('/Mask [17 17]', undefined, '\0\x11')).toEqual(blackWhite)
+  // A mask of another size covers the same rectangle. Two of its samples share one pixel here.
+  const wide = streamObject(
+    '/Subtype/Image/Width 4/Height 1/BitsPerComponent 8/ColorSpace/DeviceGray',
+    '\xff\xff\xff\0',
+  )
+  expect(await figure('/SMask 6 0 R', wide)).toEqual([0, 0, 0, 128, 128, 128])
+})
 it('unpacks samples, indexed color, tints and PDF stream filters', async () => {
   for (const [bits, bytes] of [
     [1, '\x40'],

@@ -49,7 +49,7 @@ The shell command prints the same report as JSON:
 `purejsimage copies photos --of detail.jpg --index photos.index`.
 Add `--max-checks 200` when a note says that candidates were not checked.
 
-`places` starts with the closest agreement. Each `picture` is a [picture address](picture-addresses.md).
+`places` starts with the closest agreement. Each `picture` is a [picture address](https://github.com/PureJsImage/PureJsImage/blob/main/docs/picture-addresses.md).
 A folder search gives an absolute path. A list gives back the path, bytes or
 File you passed. Pass the address straight to `convert` or `openView`.
 The four `corners` trace the query in that picture's pixels. The integer
@@ -61,8 +61,9 @@ A question returns matching entries in `files` and leaves `groups` and
 also checks its group and links. A crop can lead to a whole photo with many
 more corners. The search can use those to find other versions.
 
-**Read `notes` before treating the list as complete.** The search stops after
-several misses or 128 candidates. If it skips candidates, the note says why, gives
+**Read `notes` before treating the list as complete.** The search checks
+up to 32 candidates to the end. With more, it stops after several misses or 128
+candidates. If it skips candidates, the note says why, gives
 the count and a value for `maxChecks`. Set it to an integer from 1 to 1024
 to keep checking up to that limit, even after misses. More checks can reopen
 more files. The count covers candidates the index identified. A tiny crop,

@@ -18,6 +18,19 @@ const totals = {
   within: 0,
   differentFiles: 0,
 }
+/** Lay the reference on white with its mask, which pdfimages writes as the next picture. */
+async function onWhite(picture: Buffer, path: string, width: number, height: number) {
+  const mask = await sharp(path)
+    .resize(width, height, { fit: 'fill' })
+    .toColourspace('b-w')
+    .raw()
+    .toBuffer()
+  for (let i = 0; i < picture.length; i++) {
+    const share = (mask[Math.floor(i / 3)] ?? 0) / 255
+    picture[i] = Math.round((picture[i] ?? 0) * share + 255 * (1 - share))
+  }
+  return picture
+}
 const command = (tool: string, args: string[]) =>
   execFileSync(tool, args, {
     stdio: ['ignore', 'pipe', 'ignore'],
@@ -70,12 +83,12 @@ for (const [index, path] of files.entries()) {
     totals.opened++
     const first = Number(process.env.PDF_FIRST ?? 1),
       last = Number(process.env.PDF_LAST ?? pdf.report.pageCount)
-    const list = command('pdfimages', ['-f', String(first), '-l', String(last), '-list', input])
+    const rowsOf = command('pdfimages', ['-f', String(first), '-l', String(last), '-list', input])
       .toString()
       .split('\n')
       .slice(2)
       .map((s) => s.trim().split(/\s+/u))
-      .filter((c) => c[2] === 'image' || c[2] === 'stencil')
+    const list = rowsOf.filter((c) => c[2] === 'image' || c[2] === 'stencil')
     const count = Number(/^Pages:\s+(\d+)/mu.exec(command('pdfinfo', [input]).toString())?.[1])
     if (count !== pdf.report.pageCount) fail('page count')
     const expected = pdf.pictures.filter((p) => p.page >= first && p.page <= last).length
@@ -108,11 +121,15 @@ for (const [index, path] of files.entries()) {
                 continue
               }
               const seq = Number(row[1]) - Number(rows[0]?.[1])
-              const reference = await sharp(`${base}-${String(seq).padStart(3, '0')}.png`)
+              const at = (i: number) => `${base}-${String(i).padStart(3, '0')}.png`
+              const stored = await sharp(at(seq))
                 .removeAlpha()
                 .toColourspace('srgb')
                 .raw()
                 .toBuffer()
+              const next = rowsOf[rowsOf.indexOf(row) + 1]
+              const reference =
+                next?.[2] === 'smask' ? await onWhite(stored, at(seq + 1), width, height) : stored
               const why = difference(data, reference, false)
               if (why) fail(`dataset ${dataset} ${why}`)
               else totals.exact++

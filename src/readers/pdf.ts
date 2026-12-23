@@ -12,7 +12,7 @@ import { arrayDocument, type ScientificOpenContext } from '../scientific/reader.
 import { createImageSource, type ImageInput, readExactly, withSourceSession } from '../source.ts'
 import { File } from './pdf/file.ts'
 import { bounds, type Figure, type Page, type Picture, readPages } from './pdf/pages.ts'
-import { compose, compressedRgb, decode, pageSize, plain } from './pdf/pixels.ts'
+import { compose, compressedRgb, decode, masked, onWhite, pageSize, plain } from './pdf/pixels.ts'
 import { bad, bound, name } from './pdf/syntax.ts'
 
 export type { Page as PdfPage, Picture as PdfPicture }
@@ -77,6 +77,7 @@ function dataset(
 ): ScientificDataset {
   const first = layers[0] ?? bad()
   const direct = !page || (layers.length === 1 && plain(page, first))
+  const mask = !page && masked(first)
   const { width, height } = page ? pageSize(page) : first
   const color = file.get(first.source.dict.get('ColorSpace'))
   const jpeg =
@@ -123,7 +124,7 @@ function dataset(
       const scale = level === 0 ? 1 : level === 1 ? 2 : level === 2 ? 4 : 8
       const across = Math.ceil(width / scale),
         down = Math.ceil(height / scale)
-      const crop = jpeg && scale === 1 && w * h < (across * down) / 8
+      const crop = jpeg && !mask && scale === 1 && w * h < (across * down) / 8
       const max = Math.min(limits.maxPixels, limits.maxWorkingBytes / 3, limits.maxDecodedBytes / 3)
       bound((crop ? w * h : across * down) <= max)
       const top = cache.top ?? 0
@@ -162,9 +163,11 @@ function dataset(
             if (y + h < down) next = { nextRow: y + h, height: h, rows }
             else await rows.return()
           } else
-            data = direct
-              ? (await decode(file, first, false, scale, region)).pixels
-              : await compose(file, page, layers)
+            data = mask
+              ? await onWhite(file, first, scale)
+              : direct
+                ? (await decode(file, first, false, scale, region)).pixels
+                : await compose(file, page, layers)
         } catch (e) {
           if (e instanceof ImageError) throw e
           bad()

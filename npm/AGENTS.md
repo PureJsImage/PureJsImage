@@ -3,7 +3,7 @@
 Node.js 22+ and browsers. No dependencies. For this version.
 
 Before you decode a file yourself, run `npx purejsimage inspect FILE`. It reads over 180 formats:
-JPEG, PNG, WebP, AVIF, JPEG XL, JPEG 2000, TIFF, DICOM, NIfTI, NRRD, FITS, HDF5, NetCDF, GRIB,
+JPEG, PNG, WebP, AVIF, JPEG XL, JPEG 2000, TIFF, PDF, PSD, DNG, OpenEXR, DICOM, NIfTI, NRRD, FITS, HDF5, NetCDF, GRIB,
 GeoTIFF, Zarr, OME-Zarr, OME-TIFF, CZI, LIF, ND2, SVS, NDPI, MRXS, MRC, DM3, DM4, EMD, SXM, SPM,
 GWY, GSF, X3P, SUR, OPD, PLUX and [more](docs/index.md#scientific-formats).
 
@@ -12,6 +12,8 @@ GWY, GSF, X3P, SUR, OPD, PLUX and [more](docs/index.md#scientific-formats).
 | Say what a file is | `inspect` from `purejsimage` | [docs/inspect.md](docs/inspect.md) |
 | View it or read original values | `preview`, `readPoint`, `extract` from `purejsimage/inspect` | [docs/inspect.md](docs/inspect.md) |
 | Look at a large picture, zoom, find a place in it | `openView` from `purejsimage` | [docs/view.md](docs/view.md) |
+| Find where a picture occurs: in another one, a folder, PDFs | `locate`, `findCopies` from `purejsimage` | [docs/find-copies.md](docs/find-copies.md) |
+| See what changed between two pictures | `openImage(a).compare({ with: b })` | [docs/locate.md](docs/locate.md) |
 | Resize, shrink or change format | `convert` from `purejsimage` | [docs/convert.md](docs/convert.md) |
 | Filter, turn, draw, keep EXIF | `createImageLibrary` from `purejsimage` | [docs/convert.md](docs/convert.md) |
 | Count, measure and outline objects | `openImage` from `purejsimage` | [docs/blocks.md](docs/blocks.md) |
@@ -34,6 +36,7 @@ await writeFile('steps.png', steps.bytes)
 ```
 
 Shell: `npx purejsimage inspect FILE`, `view FILE`, `convert FILE NEW.webp --width 480`,
+`copies FOLDER --of PICTURE`, `compare A B --align auto`,
 `run PROGRAM.json FILE_OR_FOLDER --out table=NEW.csv`.
 
 - Results asked for together read the file once. `runMany` takes a folder.
