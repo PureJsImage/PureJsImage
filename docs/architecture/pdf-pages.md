@@ -198,8 +198,12 @@ content follows the default state of the file.
   was 55 ms for 1,728 painted letters and 66 ms for 10,000 digits at 1,200 by 1,600.
   Peak RSS rose by at most 11.1 MB and 23.5 MB respectively. The 5,000 by 7,000 version
   of the first page used at most 12.1 MB extra when each band was released.
-- [ ] 2 Complete pages. The command is part of milestone 5. Before adding paint,
+- [x] 2 Complete pages. The command is part of milestone 5. Before adding paint,
   the renderer added 37,561 gzip bytes to the reader, above the 35 kB aim.
+- [x] 2 and 3 Size of the finished import, measured on 23 December 2026 with esbuild. An app that splits files loads 90.5 kB gzip
+  before its first page, 35.4 kB more than the PDF reader alone. Shadings, layers, East Asian fonts, signed marks and the search
+  for words are parts that load when a page needs them. In one file, everything together adds 67.4 kB to the reader. This is over
+  the aim of 60 kB, so those parts were split off as planned.
 - [x] 3 Drawing tests for shading types 1 through 7, tiling patterns, transparency and inks.
   At 1,200 pixels across, 26 of 29 generated pages passed against Poppler and 27 against
   Ghostscript. Each page passed against at least one. Poppler timed out on the tiny grid.
