@@ -404,7 +404,7 @@ export async function readPdf(context: ScientificOpenContext, limits: Required<I
           if (page !== undefined) throw invalidInput('Choose either "page" or "dataset".')
           if (!Number.isSafeInteger(index) || !figures[index])
             throw invalidInput(
-              `This PDF has ${figures.length} figures. Use an index listed by inspect.`,
+              `This PDF has ${figures.length === 1 ? '1 figure' : `${figures.length} figures`}. Use an index listed by inspect.`,
             )
           return document.openDataset(String(index))
         }

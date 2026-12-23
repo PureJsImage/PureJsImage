@@ -393,7 +393,7 @@ it('rebuilds an index of an earlier version', async () => {
   const data = smallTiff({ width: 4, height: 3, bytesPerSample: 1 })
   const files = ['a.tif', 'b.tif'].map((name) => new File([data.slice()], name))
   const { index } = await browserCopies(files)
-  expect(String.fromCharCode(...index.subarray(0, 4))).toBe('CPY6')
+  expect(String.fromCharCode(...index.subarray(0, 4))).toBe('CPY7')
   index[3] = 53
   const result = await browserCopies(files, { index })
   expect(result.reused).toBe(0)
@@ -498,6 +498,7 @@ it('opens a stack with more pages than an animation can have frames', async () =
   const result = await findCopies([named('large.tif', input)], { maxEntriesPerFile: 2 })
   expect(result.files.map((entry) => entry.picture.frame)).toEqual([0, 1])
   expect(result.notes[0]).toContain('maxEntriesPerFile')
+  expect(result.truncated).toEqual([{ file: 'large.tif', read: 2 }])
   const { npy } = await extract(input, { frame: 1499 })
   expect(npy.at(-1)).toBe(1499 & 255)
 })
@@ -534,6 +535,32 @@ it('keeps a PDF without pictures apart from the files that it cannot read', asyn
   }
 })
 
+it('lists a figure that it cannot read, also from the index', async () => {
+  const folder = await mkdtemp(join(tmpdir(), 'copies-'))
+  try {
+    const index = join(folder, '.index')
+    const code = 'q .5 0 0 .5 0 0 cm /X Do Q q .5 0 0 .5 1 0 cm /Y Do Q'
+    const damaged = gray('ab', '/Filter/DCTDecode')
+    await writeFile(join(folder, 'paper.pdf'), pdf(code, gray('xy'), '', [damaged]))
+    const of = await photo(texture(5)).png().toBuffer({})
+    const failed = [
+      {
+        file: 'paper.pdf',
+        name: 'paper.pdf#dataset=1',
+        message: expect.stringMatching(/^On page 1\. ./),
+      },
+    ]
+    for (const reused of [0, 1]) {
+      const report = await findCopies(folder, { index, of })
+      expect(report).toMatchObject({ places: [], truncated: [], unchecked: 0, failed, reused })
+      expect(report.notes.join()).not.toContain('dataset=1')
+    }
+    expect(await findCopies(folder, { index })).toMatchObject({ failed, files: [{ page: 1 }] })
+  } finally {
+    await rm(folder, { recursive: true, force: true })
+  }
+})
+
 it('goes on after a killed run, and reads only the cut files again for a higher limit', async () => {
   const folder = await mkdtemp(join(tmpdir(), 'copies-'))
   let clock = vi.spyOn(performance, 'now')
@@ -563,7 +590,13 @@ it('goes on after a killed run, and reads only the cut files again for a higher 
     expect(report.reused).toBe(2)
     expect(report.files).toHaveLength(4)
     expect(report.notes).toEqual([expect.stringContaining('maxEntriesPerFile')])
+    const cut = [{ file: 'd.pdf', read: 1 }]
+    expect(report.truncated).toEqual(cut)
+    const of = await photo(texture(99)).png().toBuffer({})
+    const nowhere = await findCopies(folder, { index, of, maxEntriesPerFile: 1 })
+    expect(nowhere).toMatchObject({ places: [], failed: [], unchecked: 0, truncated: cut })
     const all = await findCopies(folder, { index })
+    expect(all.truncated).toEqual([])
     expect(all.reused).toBe(3)
     expect(all.notes).toEqual([])
     expect(all.files.length).toBeGreaterThan(4)

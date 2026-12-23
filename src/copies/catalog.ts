@@ -19,6 +19,8 @@ interface Block {
 interface CutNote {
   file: string
   message: string
+  /** Just this picture of the file could not be read. */
+  name?: string
   limit?: number
 }
 
@@ -53,18 +55,25 @@ export function empty(): Catalog {
   }
 }
 /** Files without pictures were read, so they are no failures. The index keeps them with those. */
-export function outcome({ failed }: Catalog) {
+export function outcome({ failed, notes }: Catalog) {
   const bare = failed.filter((f) => f.message === noPictures).map((f) => f.file)
   const more = bare.length > 10 ? ` and ${bare.length - 10} more` : ''
   return {
-    failed: failed
-      .filter((f) => f.message !== noPictures)
-      .map(({ file, message }) => ({ file, message })),
-    notes: bare.length
-      ? [
-          `No pictures in ${bare.slice(0, 10).join(', ')}${more}. Text and drawings of a PDF are not searched.`,
-        ]
-      : [],
+    failed: [
+      ...failed
+        .filter((f) => f.message !== noPictures)
+        .map(({ file, message }) => ({ file, message })),
+      ...notes.flatMap(({ file, name, message }) => (name ? [{ file, name, message }] : [])),
+    ],
+    truncated: notes.flatMap(({ file, limit }) => (limit ? [{ file, read: limit }] : [])),
+    notes: [
+      ...notes.flatMap((n) => (n.name ? [] : [n.message])),
+      ...(bare.length
+        ? [
+            `No pictures in ${bare.slice(0, 10).join(', ')}${more}. Text and drawings of a PDF are not searched.`,
+          ]
+        : []),
+    ],
   }
 }
 
@@ -81,7 +90,7 @@ export function cutShort({ notes }: Catalog, limit: number) {
 }
 
 // Another number for every change of the fields, so that an index of an earlier version is rebuilt.
-const magic = 0x36595043
+const magic = 0x37595043
 const header = 64
 const maxManifest = 16 * 1024 * 1024
 
@@ -137,6 +146,7 @@ function parse(bytes: Uint8Array, generation: number, offset: number): Catalog {
       return {
         file: requiredString(item.file, 'file'),
         message: requiredString(item.message, 'message'),
+        ...(item.name === undefined ? {} : { name: requiredString(item.name, 'name') }),
         ...(item.limit === undefined ? {} : { limit: index(item.limit) }),
       }
     }),
