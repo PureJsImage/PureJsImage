@@ -247,3 +247,44 @@ it('matches a new input without reading the cached file again', async () => {
   expect(result.reused).toBe(1)
   expect(result.groups[0]?.files).toEqual(['original.png', 'small.jpg'])
 })
+
+it('places a cutout in the pixels of the source and skips unrelated files', async () => {
+  const a = texture(3)
+  const b = Uint8Array.from({ length: 98 * 90 }, (_, i) =>
+    Number(a[(Math.floor(i / 98) + 10) * 144 + 116 - (i % 98)]),
+  )
+  const large = new File([(await photo(a).png().toBuffer({})).slice()], 'large.png')
+  const small = await photo(b, 98, 90).png().toBuffer({})
+  const result = await browserCopies([large], { of: small })
+  expect(result.places[0]).toMatchObject({
+    picture: { file: 'large.png' },
+    mirrored: true,
+    kind: 'mirrored',
+  })
+  expect(result.places[0]?.box.x).toBeCloseTo(19, 0)
+  expect(result.places[0]?.corners[0]?.x).toBeCloseTo(117, 0)
+  const missing = await browserCopies([], { index: result.index, of: small })
+  expect(missing.places).toEqual([])
+})
+
+it('joins eight parts and recovers when the newest root is cut short', async () => {
+  const data = smallTiff({ width: 5, height: 6, bytesPerSample: 1 })
+  const files: File[] = []
+  let index = new Uint8Array()
+  for (let i = 0; i < 8; i++) {
+    files.push(new File([data.slice()], `${i}.tif`))
+    const old = index
+    const next = await browserCopies(files, { index })
+    expect(next.reused).toBe(i)
+    index = next.index.slice()
+    if (i) expect(index.subarray(64, old.length)).toEqual(old.subarray(64))
+  }
+  const query = await browserCopies(files, { index, of: data })
+  expect(query.places).toHaveLength(8)
+  const afterCrash = await browserCopies(files, {
+    index: index.subarray(0, index.length - 12),
+    of: data,
+  })
+  expect(afterCrash.reused).toBe(7)
+  expect(afterCrash.places).toEqual(query.places)
+})
