@@ -3,11 +3,12 @@ import type { Letter } from './words.ts'
 const value = /[\d✓✔✗∼…]/u
 
 // A narrow table can share a baseline with ordinary prose in the next column.
+// Without a label of its own, the numbers belong to the text beside them.
 function besideText(numbers: Letter[], text: Letter[]) {
   return (
     text.length >= 3 &&
     numbers.length >= 3 &&
-    cells(text) === 1 &&
+    numbers.some((w) => !value.test(w.text)) &&
     !text.some((w) => value.test(w.text)) &&
     numbers.filter((w) => value.test(w.text)).length >= 3
   )

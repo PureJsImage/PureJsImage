@@ -483,6 +483,24 @@ it('reads a table in one column separately from prose beside it', async () => {
   ])
 })
 
+it('keeps a label of several words with the numbers of its row below two columns', async () => {
+  const line = (s: string, x: number, y: number) => show(s, x, y).replace('/F 10', '/F 3')
+  const prose = ['words on the left', 'words on the right']
+  const page = await read(
+    [
+      ...[90, 85, 80, 75].flatMap((y) => prose.map((s, k) => line(s, [5, 55][k] ?? 0, y))),
+      line('Fear of birth', 5, 60),
+      line('66.9 1.2 (140)', 55, 60),
+      line('Self confidence', 5, 55),
+      line('41.4 9.0 (60)', 55, 55),
+    ].join(' '),
+  )
+  expect(strings(page).slice(-2)).toEqual([
+    'Fear of birth 66.9 1.2 (140)',
+    'Self confidence 41.4 9.0 (60)',
+  ])
+})
+
 it('keeps two columns of prose apart when one line has several numbers', async () => {
   const line = (s: string, x: number, y: number) => show(s, x, y).replace('/F 10', '/F 3')
   const left = ['Each copy was saved', 'at quality 90 to 20.', 'All have one size.', 'End of part']
