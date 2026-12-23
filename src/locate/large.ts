@@ -66,8 +66,14 @@ export async function search(p: Picture, view: Picture, signal?: AbortSignal) {
       const corners = features(cut(view, { x, y, width, height }), 9000)
       for (const { small, own } of sizes)
         for (const mirror of [false, true]) {
-          const { count, scales, affine } = placements(own, corners, mirror).first
-          if (count > 2) tries.push({ rank: scales + count / 1000, small, m: moved(affine, x, y) })
+          const candidates = placements(own, corners, mirror)
+          const { count, scales, affine } = candidates.first
+          if (count < 3) continue
+          tries.push({ rank: scales + count / 1000, small, m: moved(affine, x, y) })
+          // Two copies can fall inside the same tile.
+          const other = candidates.second
+          if (other && other.count >= 3)
+            tries.push({ rank: other.scales + other.count / 1000, small, m: moved(other.m, x, y) })
         }
     }
   const places: Location[] = []

@@ -55,8 +55,8 @@ it('names the smallest copy that it would have found', async () => {
   })
 })
 
-it('does not choose between two places with the same pixels', async () => {
-  const place = { left: 420, top: 90, width: 104, height: 96 }
+it.each([420, 1110])('does not choose between two places with a copy at %i', async (left) => {
+  const place = { left, top: 90, width: 104, height: 96 }
   const input = await cut(whole, 900, 170, 104, 96).png().toBuffer()
   const large = await sharp(whole, raw)
     .composite([{ input, ...place }])
