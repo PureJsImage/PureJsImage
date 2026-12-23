@@ -6,6 +6,19 @@ export const throwIfAborted = (signal: AbortSignal | undefined): void => {
   signal?.throwIfAborted()
 }
 
+/** Report a cancelled read with the reason of the signal, and not as a damaged file. */
+export async function cancellable<T>(
+  work: Promise<T>,
+  signal: AbortSignal | undefined,
+): Promise<T> {
+  try {
+    return await work
+  } catch (error) {
+    throwIfAborted(signal)
+    throw error
+  }
+}
+
 /** Wait for shared work without allowing one caller's cancellation to cancel that work. */
 export const waitForPromise = <T>(
   promise: Promise<T>,

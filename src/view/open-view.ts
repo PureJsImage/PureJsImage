@@ -1,3 +1,4 @@
+import { cancellable } from '../abort.ts'
 import { connector } from '../blocks/connect.ts'
 import { checkKeys } from '../blocks/definitions.ts'
 import { checkedOpen, inputOf, type OpenOptions } from '../blocks/entry.ts'
@@ -633,16 +634,6 @@ export class Viewer {
     } finally {
       await this.#file.close()
     }
-  }
-}
-
-/** Report a cancelled read with the reason of the signal, and not as a damaged file. */
-async function cancellable<T>(work: Promise<T>, signal: AbortSignal | undefined): Promise<T> {
-  try {
-    return await work
-  } catch (error) {
-    signal?.throwIfAborted()
-    throw error
   }
 }
 

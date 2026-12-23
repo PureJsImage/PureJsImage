@@ -1,4 +1,4 @@
-import { type AbortOptions, throwIfAborted } from '../abort.ts'
+import { type AbortOptions, cancellable, throwIfAborted } from '../abort.ts'
 import type { Chain } from '../blocks/chain.ts'
 import { asPicture, type ImageCodec, sourceFacts } from '../codec.ts'
 import { ImageError, invalidInput, unsupportedFormat } from '../errors.ts'
@@ -231,7 +231,10 @@ export const sourceOf = (input: ImageInput, options: AbortOptions) =>
 /** Build the functions for one platform. */
 export function createConvert<Source>(host: ConvertHost<Source>) {
   /** Open the input once, decide its route and close it again after `use`. */
-  async function open<T>(
+  const open = <T>(...input: Parameters<typeof openInput<T>>): Promise<T> =>
+    cancellable(openInput(...input), input[2].signal)
+
+  async function openInput<T>(
     input: Source | URL,
     recipes: readonly ConvertRecipe[],
     { codecs, sink: _sink, ...options }: ConvertOptions & Partial<SinkOptions>,
