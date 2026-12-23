@@ -53,6 +53,7 @@ import { empadReaderDescriptor } from '../src/scientific/readers/empad.ts'
 import { emsaReaderDescriptor } from '../src/scientific/readers/emsa.ts'
 import { enviReaderDescriptor } from '../src/scientific/readers/envi.ts'
 import { evt3ReaderDescriptor } from '../src/scientific/readers/evt3.ts'
+import { exrReaderDescriptor } from '../src/scientific/readers/exr.ts'
 import { fit2dReaderDescriptor } from '../src/scientific/readers/fit2d.ts'
 import { fit2dMaskReaderDescriptor } from '../src/scientific/readers/fit2d-mask.ts'
 import { fitsReaderDescriptor } from '../src/scientific/readers/fits.ts'
@@ -182,6 +183,7 @@ const runtimeCodecs: readonly ImageCodec[] = [
 ]
 
 const runtimeScientificReaders: readonly ScientificReaderDescriptor[] = [
+  exrReaderDescriptor,
   gsfReaderDescriptor,
   enviReaderDescriptor,
   fitsReaderDescriptor,
