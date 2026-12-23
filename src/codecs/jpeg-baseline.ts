@@ -401,6 +401,9 @@ const parseHuffmanTables = (
   }
 }
 
+const invalidPdfComponents = () =>
+  invalidInput('Invalid JPEG components. Export the PDF picture again.')
+
 const parseFrame = (data: Uint8Array, start: number, end: number, pdf = false): ParsedFrame => {
   if (end - start < 6) throw truncatedInput('JPEG frame header is truncated')
   const precision = byte(data, start)
@@ -409,17 +412,11 @@ const parseFrame = (data: Uint8Array, start: number, end: number, pdf = false): 
   const height = readUint16(data, start + 1)
   const width = readUint16(data, start + 3)
   const componentCount = byte(data, start + 5)
-  if (pdf && (componentCount < 1 || componentCount > 32))
-    throw unsupportedOperation('Export the PDF picture with 1 to 32 JPEG components.')
-  if (pdf && start + 6 + componentCount * 3 !== end)
-    throw invalidInput('JPEG component list has the wrong length. Export the PDF picture again.')
-  if (
-    !pdf &&
-    ((componentCount !== 1 && componentCount !== 3 && componentCount !== 4) ||
-      start + 6 + componentCount * 3 !== end)
-  ) {
+  const wrongLength = start + 6 + componentCount * 3 !== end
+  if (pdf) {
+    if (wrongLength || componentCount < 1 || componentCount > 32) throw invalidPdfComponents()
+  } else if (wrongLength || (componentCount !== 1 && componentCount !== 3 && componentCount !== 4))
     throw invalidInput('JPEG must contain one, three, or four components')
-  }
   const components: ParsedComponent[] = []
   let blocksPerMcu = 0
   for (let index = 0; index < componentCount; index += 1) {
@@ -436,8 +433,7 @@ const parseFrame = (data: Uint8Array, start: number, end: number, pdf = false): 
       throw invalidInput('JPEG component sampling factor is invalid')
     }
     blocksPerMcu += horizontalSampling * verticalSampling
-    if (pdf && components.some((c) => c.id === byte(data, offset)))
-      throw invalidInput('JPEG component ids must be distinct. Export the PDF picture again.')
+    if (pdf && components.some((c) => c.id === byte(data, offset))) throw invalidPdfComponents()
     components.push({
       id: byte(data, offset),
       horizontalSampling,
@@ -498,12 +494,12 @@ function sourceTransform(
   pdf: boolean,
 ) {
   const n = frame.components.length
-  if (n === 3) return colorTransform(frame, adobe ?? transform)
-  if (!pdf || n === 1) return colorTransform(frame, adobe)
-  if (n === 4) return colorTransform(frame, adobe ?? (transform ? 2 : 0))
-  if (adobe || transform)
-    throw unsupportedOperation('Export these JPEG inks without a color transform.')
-  return 'components'
+  if (pdf && (n === 2 || n > 4)) {
+    if (adobe || transform) throw invalidPdfComponents()
+    return 'components'
+  }
+  const fallback = n === 3 ? transform : pdf && n === 4 ? (transform ? 2 : 0) : undefined
+  return colorTransform(frame, adobe ?? fallback)
 }
 
 export interface JpegIccChunk {
@@ -3739,7 +3735,7 @@ export const parseCoefficientJpegSource = async (
         throw invalidInput('Sequential JPEG is missing component scans')
       }
       if (pdf && progressive && components.some((c) => c.successiveBits[0] === -1))
-        throw invalidInput('JPEG is missing a DC scan. Export the PDF picture again.')
+        throw invalidPdfComponents()
       const outputComponents: ProgressiveComponent[] = components.map((component) => {
         const quantization = quantizationTables.get(component.quantizationId)
         if (!quantization) {
