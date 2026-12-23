@@ -59,6 +59,7 @@ function ranks(values: Float64Array) {
  * Whether two pictures have the same light and dark areas. A camera changes the brightness and the
  * contrast of its preview, and the order of the areas from dark to light stays. In 23 files
  * the agreement was 0.91 or more. Between different photos it was 0.73 or less.
+ * A preview that fails keeps the recorded exposure, so the limit is close to the real previews.
  */
 function alike(a: Float64Array, b: Float64Array) {
   const [p, q] = [ranks(a), ranks(b)]
@@ -72,7 +73,7 @@ function alike(a: Float64Array, b: Float64Array) {
     yy += y * y
     xy += x * y
   }
-  return xy > 0.85 * Math.sqrt(xx * yy)
+  return xy > 0.9 * Math.sqrt(xx * yy)
 }
 
 export async function exposure(
