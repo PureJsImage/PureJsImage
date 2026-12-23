@@ -87,6 +87,26 @@ const appendEmptyTilePart = (input: Buffer): Buffer => {
   return output
 }
 
+/** Moves the end of the tile into a second part, but leaves the declared count at one part. */
+const undeclaredTilePart = (input: Buffer, length: number): Buffer => {
+  const codestreamType = asciiOffset(input, 'jp2c')
+  const tilePart = markerOffset(input, 0x90, codestreamType + 4)
+  const end = tilePart + input.readUInt32BE(tilePart + 6)
+  const start = Buffer.from(input.subarray(tilePart, tilePart + 12))
+  start.writeUInt32BE(14 + length, 6)
+  start.set([1, 1], 10)
+  const output = Buffer.concat([
+    input.subarray(0, end - length),
+    start,
+    Buffer.from([0xff, 0x93]),
+    input.subarray(end - length),
+  ])
+  output.writeUInt32BE(end - length - tilePart, tilePart + 6)
+  output[tilePart + 11] = 1
+  output.writeUInt32BE(input.readUInt32BE(codestreamType - 4) + 14, codestreamType - 4)
+  return output
+}
+
 const setCodeBlockStyle = (input: Buffer, flags: number): Buffer => {
   const output = Buffer.from(input)
   const codestreamType = asciiOffset(output, 'jp2c')
@@ -326,6 +346,21 @@ describe('JPEG 2000 codec', () => {
     const expected = PNG.sync.read(await (await images.open(source)).png().toBuffer())
     const decoded = PNG.sync.read(await (await images.open(input)).png().toBuffer())
     expect(decoded.data).toEqual(expected.data)
+  })
+
+  it('reads one tile-part more than declared, as in some Adobe files', async () => {
+    const source = await fixture('openjpeg-lossless-rgb16.jp2')
+    // The last packet of the tile has 24 bytes.
+    const input = undeclaredTilePart(source, 24)
+    const expected = PNG.sync.read(await (await images.open(source)).png().toBuffer())
+    const decoded = PNG.sync.read(await (await images.open(input)).png().toBuffer())
+    expect(decoded.data).toEqual(expected.data)
+    // A second part beyond the count is damage.
+    const later = Buffer.from(input)
+    later[markerOffset(input, 0x90, markerOffset(input, 0x90) + 2) + 10] = 2
+    await expect((await images.open(later)).png().toBuffer()).rejects.toMatchObject({
+      code: 'INVALID_INPUT',
+    })
   })
 
   it('decodes reset-context and vertical-causal code-block styles', async () => {

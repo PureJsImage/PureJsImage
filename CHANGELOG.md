@@ -115,6 +115,7 @@ For contributors:
   - Reduced sizes keep the correct rows and columns when the image starts between samples of the smaller grid.
   - Empty packets with an end marker, later quality layers that add coding passes without new bytes, and several packet
     length markers in one tile part now open.
+  - Pictures from some Adobe PDFs open. Their tiles have one part more than they declare.
   - Pictures stay correct when the source uses its buffer again for the next read.
   - Small damaged files no longer take minutes or gigabytes. The number of packets, tiles and code blocks is checked against
     the file size.
