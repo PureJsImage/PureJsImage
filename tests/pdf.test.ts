@@ -538,3 +538,15 @@ it('checks a direct PDF metadata budget before reading the file', async () => {
   expect(reads).toBe(0)
   expect((await openPdf(source, { maxMetadataBytes: bytes.length })).report.pageCount).toBe(1)
 })
+
+it('skips a page over the pixel limit when recommending a scan', async () => {
+  const items = parts(`q ${draw} Q .0001 0 0 .0001 0 0 cm /X Do`)
+  items[1] = items[1]?.replace('3 0 R', '3 0 R 6 0 R').replace('/Count 1', '/Count 2') ?? ''
+  items.push('<</Type/Page/Parent 2 0 R/Contents 7 0 R>>', streamObject('', draw))
+  const file = objects(items)
+  const result = await inspect(file)
+  expect(result.pdf?.pages[0]).toMatchObject({ scan: false, unsupported: 'complex' })
+  expect(result.message).toContain('For the scan on page 2')
+  await expect(samples(file)).rejects.toMatchObject({ code: 'LIMIT_EXCEEDED' })
+  expect(await samples(file, { dataset: 0 })).toEqual(blackWhite)
+})

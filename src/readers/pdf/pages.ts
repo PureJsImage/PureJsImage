@@ -326,6 +326,12 @@ async function content(
   }
   if (contents) await run(Array.isArray(contents) ? contents : [contents], res, initial, 0)
 }
+export function pageSize(page: Page) {
+  const width = Math.max(1, Math.round(page.width * page.scale)),
+    height = Math.max(1, Math.round(page.height * page.scale))
+  bound(width <= 100000 && height <= 100000 && width * height <= 24000000)
+  return { width, height }
+}
 // Measure the union, so repeated logos cannot add up to a scan.
 function classify(file: File, page: Page, figures: Figure[]) {
   if (page.text || page.drawings) return
@@ -357,7 +363,9 @@ function classify(file: File, page: Page, figures: Figure[]) {
       }
     }
   }
-  page.scan = covered >= 0.9 * grid.length
+  if (covered < 0.9 * grid.length) return
+  pageSize(page)
+  page.scan = true
 }
 function pageBox(file: File, value: Value | undefined): Box {
   const [x = 0, y = 0, r = 0, b = 0] = file.nums(value, 4)

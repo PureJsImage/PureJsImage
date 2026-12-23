@@ -11,8 +11,8 @@ import {
 import { arrayDocument, type ScientificOpenContext } from '../scientific/reader.ts'
 import { createImageSource, type ImageInput, readExactly, withSourceSession } from '../source.ts'
 import { File } from './pdf/file.ts'
-import { bounds, type Figure, type Page, type Picture, readPages } from './pdf/pages.ts'
-import { compose, compressedRgb, decode, masked, onWhite, pageSize, plain } from './pdf/pixels.ts'
+import { bounds, type Figure, type Page, type Picture, pageSize, readPages } from './pdf/pages.ts'
+import { compose, compressedRgb, decode, masked, onWhite, plain } from './pdf/pixels.ts'
 import { bad, bound, name } from './pdf/syntax.ts'
 
 export type { Page as PdfPage, Picture as PdfPicture }

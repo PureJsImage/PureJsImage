@@ -9,7 +9,7 @@ import { resolveLimits } from '../../limits.ts'
 import { MemorySource } from '../../source.ts'
 import { paint, rgb, spaceOf, unsupported } from './colors.ts'
 import type { File } from './file.ts'
-import { bounds, type Figure, info, type Page } from './pages.ts'
+import { bounds, type Figure, info, type Page, pageSize } from './pages.ts'
 import { placeRgb } from './place.ts'
 import { bad, bound, integer, type Stream, stream } from './syntax.ts'
 
@@ -262,12 +262,6 @@ export async function onWhite(file: File, fig: Figure, scale: Scale) {
     }
   }
   return pixels
-}
-export function pageSize(page: Page) {
-  const width = Math.max(1, Math.round(page.width * page.scale)),
-    height = Math.max(1, Math.round(page.height * page.scale))
-  bound(width <= 100000 && height <= 100000 && width * height <= 24000000)
-  return { width, height }
 }
 export function plain(page: Page, fig: Figure) {
   const { width, height } = pageSize(page)
