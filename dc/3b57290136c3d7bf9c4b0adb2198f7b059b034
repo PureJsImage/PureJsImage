@@ -1,0 +1,35 @@
+browser-tests/psd.pw.ts
+  s_2e5ebeda0985de::t_9a5041099f1fb6 122-171
+capabilities/manifest.json
+  s_2e5ebeda0985de::t_ca080e3397d1ca 5886-5887,5915
+docs/htj2k.md
+  s_2e5ebeda0985de::t_f97a004e181110 50-54
+docs/openexr.md
+  s_2e5ebeda0985de::t_1d5046f2649bfe 46-47,49-51,75-77
+docs/psd.md
+  s_2e5ebeda0985de::t_bf47378a61e45b 46-52,87-90,118-122
+src/codecs/psd-pictures.ts
+  s_2e5ebeda0985de::t_d566de8d1ad7b5 3,30-71,73-82,413-416,418,445-447
+src/codecs/psd-pixels.ts
+  s_2e5ebeda0985de::t_0e997eb4f9330e 321-326,331,335,337,340-348
+src/codecs/psd-planes.ts
+  s_2e5ebeda0985de::t_4f59f80f5c1b84 132-139,159
+tests/psd.test.ts
+  s_2e5ebeda0985de::t_43a8cc89d9b151 2,284-366
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "dc3b57290136c3d7bf9c4b0adb2198f7b059b034",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
