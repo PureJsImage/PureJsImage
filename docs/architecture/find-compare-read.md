@@ -501,6 +501,13 @@ Each shows the program or the few lines of code that do the same. The PDF pages 
 Done when: each works in Chrome, Firefox and Safari's engine with files from the test set, on a
 screen of 390 pixels too, and has a Quick Answer, a title and a description.
 
+**State on 22 December 2026.** All three pages are merged: [/copies/](https://purejsimage.com/copies/),
+[/compare/](https://purejsimage.com/compare/) and [/view/](https://purejsimage.com/view/), once the website is published.
+Their tests pass in the three engines. "What changed" uses the automatic noise limit unless the reader chooses
+"Every difference" or a limit. A photo of Old Faithful at half size and JPEG quality 65 shows no local change, although
+98.56% of its pixels differ, and a patch of 20 x 15 pixels pasted into it is the only place that gets marked.
+1,000 small pictures in "Find copies" took 45 seconds and 423 MiB in Chrome. Full-size photos were not measured.
+
 ### 8. Proof
 
 - The agent test runs again on the finished package with the same 40 tasks, and with new tasks for
@@ -562,7 +569,12 @@ browser, and an agent that only has the README solves it.
 operations, and all places work. Two gaps were closed on the way: an OpenEXR or DNG file opens as a color picture
 unless a channel or the sensor is chosen, and a flat layer matches its own copy. `findCopies` gives such
 addresses too and is in the table. The example above found the right figure among three real papers, and its zoom gave
-the same pixels in Node and Firefox. No agent has tried it with the README alone yet.
+the same pixels in Node and Firefox.
+
+An outside review found that a found picture could not go straight into `openView`: Node looked for its name in the
+working directory, where another file of that name can lie, and a browser got a text. Now every address in a report, in
+`places`, `files` and `groups`, holds a full path in Node and the file itself in a browser. 162 checks pass with nested
+folders, one file name everywhere, a decoy in the working directory and saved indexes. `run` and `runMany` take addresses too.
 
 ## Changes to earlier plans
 
@@ -607,6 +619,6 @@ the same pixels in Node and Firefox. No agent has tried it with the README alone
 - [x] 4: `findCopies` and `compare` with `align`. Bursts of a still scene without capture times can pass as copies
 - [x] 5: pictures of a PDF. Figures with a mask, about half of those in papers, are laid on white. One title page of 17 was straightened to 0.25 degrees, and large scans as PNG need a sink
 - [x] 6: PSD, HTJ2K, OpenEXR and DNG, all four experimental
-- [ ] 7: three website tools. "What a model sees" and "What changed" are merged. Left: "Find copies"
+- [x] 7: three website tools
 - [ ] 8: proof
 - [ ] 9: everything works with everything. Left: an agent that has only the README
