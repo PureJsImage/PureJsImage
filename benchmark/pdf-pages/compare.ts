@@ -56,13 +56,31 @@ function words(path: string, range: string[], a: Buffer, b: Buffer, h: number, s
   }
   return { total, missing }
 }
+// For placement checks only. The renderer never searches the host for fonts.
+function substitutes(path: string) {
+  const fonts: Record<string, Uint8Array> = {}
+  const rows = execFileSync('pdffonts', ['-subst', path], { encoding: 'utf8', timeout: 10000 })
+  for (const row of rows.split('\n')) {
+    const match =
+      /^(.+?)\s+(?:\d+\s+\d+|\[none\])\s+.+?\s+(\/usr\/share\/fonts\/[\w./-]+\.(?:ttf|otf))$/iu.exec(
+        row,
+      )
+    if (match?.[1] && match[2] && !match[2].includes('..') && !Object.hasOwn(fonts, match[1]))
+      Object.defineProperty(fonts, match[1], { value: readFileSync(match[2]), enumerable: true })
+  }
+  return fonts
+}
+
 let passed = 0,
   tested = 0
 console.log('page\t% over 48\tmax block\tmissing/ink\tresult\tnotes')
 for (const path of files) {
   const label = basename(path)
   try {
-    const doc = await openPdfPages(readFileSync(path))
+    const doc = await openPdfPages(
+      readFileSync(path),
+      process.env.SUBSTITUTES ? { fonts: substitutes(path) } : {},
+    )
     const first = Number(process.env.FIRST ?? 1)
     for (const page of doc.pages.slice(
       first - 1,
