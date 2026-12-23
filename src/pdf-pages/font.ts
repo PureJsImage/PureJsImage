@@ -1,5 +1,6 @@
 import type { Dict, Stream } from '../readers/pdf/syntax.ts'
 import type { Outline } from '../text/outlines.ts'
+import type { Room } from './path.ts'
 
 /** A glyph of a Type 3 font is a small content stream with its own resources. */
 export interface Type3Procedure {
@@ -15,6 +16,8 @@ export interface PageGlyph {
   readonly bytes: number
   /** A replacement or uncertain mapping for this glyph only. */
   readonly issue?: string
+  readonly drawnWith?: string
+  readonly fontHeight?: number
   readonly unknown?: boolean
   /** The advance in text units, where 1 is the font size. */
   readonly width: number
@@ -42,8 +45,23 @@ export interface PageFont {
   readonly vertical?: boolean
 }
 
+export type FontLookup = (
+  request: {
+    label: string
+    flags: number
+    serif: boolean
+    weight: number
+    stretch: string
+    italic: boolean
+  },
+  room?: Room,
+) => (
+  character: string,
+  symbolCode?: number,
+) => { name: string; outline: Outline; height: number } | undefined
+
 export interface PageFontOptions {
-  /** Font files of the caller by name, for fonts that the file does not contain. */
-  readonly fonts?: Readonly<Record<string, Uint8Array>>
+  /** Use supplied files or ask for a replacement when the PDF omits a font. */
+  readonly fonts?: Readonly<Record<string, Uint8Array>> | FontLookup
   readonly signal?: AbortSignal
 }

@@ -11,7 +11,7 @@ import {
   stream,
   type Value,
 } from '../../readers/pdf/syntax.ts'
-import type { PageFont, PageFontOptions, PageGlyph, Type3Procedure } from '../font.ts'
+import type { FontLookup, PageFont, PageFontOptions, PageGlyph, Type3Procedure } from '../font.ts'
 import type { Room } from '../path.ts'
 import { strokes } from './alphabet.ts'
 import { type CodeMap, readMap } from './cmap.ts'
@@ -44,7 +44,7 @@ function differences(file: File, enc: Value) {
 }
 function supplied(options: PageFontOptions, label: string) {
   const fonts = options.fonts
-  if (!fonts) return
+  if (!fonts || typeof fonts === 'function') return
   const clean = label.replace(/^[A-Z]{6}\+/u, '')
   if (Object.hasOwn(fonts, label)) return fonts[label]
   if (Object.hasOwn(fonts, clean)) return fonts[clean]
@@ -140,6 +140,22 @@ export async function openPageFont(
     else room?.take(length + face.count * 20 + (mapping?.length ?? 0))
   }
   throwIfAborted(options.signal)
+  let local: ReturnType<FontLookup> | undefined
+  if (!embedded && !type3 && !textOnly && typeof options.fonts === 'function') {
+    const weight = get('FontWeight', desc)
+    const angle = get('ItalicAngle', desc)
+    local = options.fonts(
+      {
+        label,
+        flags,
+        serif,
+        weight: typeof weight === 'number' && weight >= 1 && weight <= 1000 ? weight : 400,
+        stretch: name(get('FontStretch', desc)) ?? '',
+        italic: !!(flags & 64) || (typeof angle === 'number' && angle !== 0),
+      },
+      room,
+    )
+  }
   const vector = encoding(base) ?? face?.encoding ?? standard
   const uncertain = unknownMap || (!composite && base && !encoding(base))
   if (uncertain) damaged = true
@@ -283,7 +299,16 @@ export async function openPageFont(
             (type3 ? 0 : metric(style, character ? glyphName(character) : n, code)))
     const substitute = !textOnly && !shape && !procedure
     let unknown = false
-    if (substitute) {
+    // Raw character codes and glyph numbers are private to the original font.
+    // Only a Unicode character can select a glyph in a different font.
+    const chosen =
+      substitute && local && !unreliable
+        ? local(character ?? text ?? '', symbols ? code : undefined)
+        : undefined
+    if (chosen) {
+      points += chosen.outline.length
+      shape = { outline: chosen.outline, width }
+    } else if (substitute) {
       damaged = true
       const replacement = text && strokes(text, width, style, serif)
       unknown = !replacement
@@ -306,7 +331,10 @@ export async function openPageFont(
       width: vertical ? (explicit ? (w2?.[pos] ?? 0) : dy / 1000) : width,
       ...(vertical ? { origin } : {}),
       ...(substitute
-        ? { issue: `Font ${label} replaced` }
+        ? {
+            issue: `Font ${label} replaced`,
+            ...(chosen && { drawnWith: chosen.name, fontHeight: chosen.height }),
+          }
         : unreliable
           ? { issue: `Check the character mapping of font ${label}` }
           : {}),
