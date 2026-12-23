@@ -289,7 +289,11 @@ const cases = [
     codecs: [psdCodec],
     readers: [],
   },
-  { paths: ['htj2k/tiles.jhc', 'htj2k/tiny.jhc'], codecs: [jpeg2000Codec], readers: [jp2Reader] },
+  {
+    paths: ['optical/precinct.jp2', 'htj2k/tiny.jhc'],
+    codecs: [jpeg2000Codec],
+    readers: [jp2Reader],
+  },
   { paths: ['color/gray.jxl', 'color/gray2.jxl'], codecs: [jpegxlCodec], readers: [] },
   {
     paths: ['color/gray2.tif', 'cog/classic-deflate-rgb-nodata.tif'],
@@ -323,7 +327,14 @@ for (const { paths, codecs, readers } of cases) {
     const recipe = { format: 'png', ...choice } as const
     expect(await createConvert(formats)(file, recipe)).toEqual(await convert(file, recipe))
     const made = createTools(formats)
-    expect(await made.openImage(input).pixels()).toEqual(await openImage(input).pixels())
+    const pixels = await made.openImage(input).pixels()
+    expect(pixels).toEqual(await openImage(input).pixels())
+    if (path === 'dng/preview.dng') {
+      // Pillow read the embedded JPEG. tifffile read the first sensor value.
+      expect(pixels.data.slice(0, 3)).toEqual(Uint8Array.of(254, 0, 0))
+      const sensor = await made.openImage({ file, dataset: 0 }).pixels()
+      expect(sensor.data[0]).toBe(1024)
+    }
     const overview = async (open: typeof openView) => {
       const view = await open(input)
       try {
