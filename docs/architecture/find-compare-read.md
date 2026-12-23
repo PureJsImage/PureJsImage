@@ -334,6 +334,11 @@ agree with OpenJPH or OpenJPEG: 141 exactly, 16 lossy ones within 1, and three l
 OpenJPH turns the brightest pixels black. The CT slice that stopped ten of ten agents gives the right values.
 Block decoding is 7.3 times as fast as our classic decoder on a 12 megapixel picture.
 
+**State of OpenEXR on 22 December 2026:** merged as experimental. 150 random files written by OpenEXR agree bit for
+bit in eight compression modes and all three sample types, and so do 14 published sample files. Deep data, DWAA
+and DWAB are refused. A picture is clipped at white, and the report says so. Files with separate brightness
+and color channels give a gray picture so far. We still need files from several programs.
+
 DDS, KTX2, XCF, ORA, SVG and other camera raw formats wait for someone who needs them.
 
 ### 7. Three website tools

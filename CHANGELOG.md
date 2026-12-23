@@ -9,6 +9,7 @@ All notable changes to PureJsImage are documented in this file.
 - Read figures and scanned pages from PDFs with `inspect`, `convert`, `preview` and `openImage`. See [PDF pictures](docs/pdf.md).
 - Read [HTJ2K](docs/htj2k.md) pictures in JPH files, raw streams and monochrome DICOM frames.
   This decoder is experimental.
+- [OpenEXR](docs/openexr.md) reads named channels, parts and levels by region. PNG previews report clipping above white.
 
 ### Changed
 

@@ -16,6 +16,7 @@ import { copyNativePlane } from '../scientific/native-plane.ts'
 import { getScientificDatasetIdentity, identifyScientificDataset } from '../scientific/reader.ts'
 import { axisKey, unitField } from './describe.ts'
 import { orientedDescriptor, xyAxes } from './describe-dataset.ts'
+import { exrChannels } from './exr-channels.ts'
 import { checkedRegion, photoGeometry } from './geometry.ts'
 import { InspectionError, type Session } from './inspect.ts'
 import type { InspectionOptions } from './types.ts'
@@ -25,7 +26,7 @@ export interface SelectionOptions extends InspectionOptions {
   readonly at?: Readonly<Record<string, number>>
   readonly level?: number
   readonly frame?: number
-  readonly channel?: number
+  readonly channel?: number | string
   /** Zero-based pixels of the displayed photo or full-resolution plane, or of an explicit level. */
   readonly region?: Readonly<CropOptions>
 }
@@ -65,6 +66,36 @@ export function choose(
   throw new InspectionError({ ...session.inspection, status: 'ambiguous', code, message })
 }
 
+function namedDataset(session: Session, options: SelectionOptions) {
+  const { opened } = session
+  if (
+    options.dataset !== undefined ||
+    typeof options.channel !== 'string' ||
+    opened.kind !== 'native' ||
+    opened.document.reader.id !== 'purejsimage/exr'
+  )
+    return
+  const name = options.channel
+  const matches = opened.document.datasets.flatMap(({ descriptor }, index) =>
+    descriptor.axes.some(
+      (axis) => axis.kind === 'channel' && axis.entries?.some((entry) => entry.name === name),
+    )
+      ? [index]
+      : [],
+  )
+  if (!matches.length)
+    throw invalidInput(
+      `No channel of this OpenEXR file has that name. ${exrChannels(opened.document.datasets)}`,
+    )
+  if (matches.length > 1)
+    choose(
+      session,
+      'CHOOSE_DATASET',
+      `Several parts have that channel. Set "dataset" to one of ${matches.join(', ')}.`,
+    )
+  return matches[0]
+}
+
 const defaultDataset = ({ opened, main }: Session) =>
   main ?? (opened.kind === 'native' ? (mainDatasetIndex(opened.document.datasets) ?? 0) : 0)
 
@@ -77,7 +108,11 @@ export async function selectedDataset(session: Session, options: SelectionOption
     throw unsupportedOperation(
       'Use preview for ordinary images. A numeric operation needs a native dataset.',
     )
-  const index = options.dataset ?? session.main ?? mainDatasetIndex(document.datasets)
+  const index =
+    options.dataset ??
+    namedDataset(session, options) ??
+    session.main ??
+    mainDatasetIndex(document.datasets)
   if (index === undefined)
     choose(
       session,
@@ -267,11 +302,18 @@ export function fixedChoices(
       available.filter((axis) => publicKey(descriptor, axis.id) === key),
       index,
     )
-  if (options.channel !== undefined)
-    set(
-      available.filter((axis) => axis.kind === 'channel' || axis.kind === 'spectral'),
-      options.channel,
-    )
+  if (options.channel !== undefined) {
+    const axes = available.filter((axis) => axis.kind === 'channel' || axis.kind === 'spectral')
+    if (typeof options.channel === 'string') {
+      const matches =
+        axes[0]?.entries?.flatMap((entry, index) =>
+          entry.name === options.channel ? [index] : [],
+        ) ?? []
+      if (matches.length !== 1 || matches[0] === undefined)
+        throw invalidInput('Choose a unique channel name or use its zero-based index.')
+      set(axes, matches[0])
+    } else set(axes, options.channel)
+  }
   if (options.frame !== undefined)
     set(
       available.filter((axis) => axis.id === 'frame' || axis.id === 'page' || axis.kind === 'time'),
@@ -371,7 +413,7 @@ export function selectPlane(
       ...(session.inspection.pdf && options.dataset === undefined
         ? { page: options.page ?? 1 }
         : {}),
-      dataset: options.dataset ?? defaultDataset(session),
+      dataset: options.dataset ?? namedDataset(session, options) ?? defaultDataset(session),
       level,
       axes: [publicKey(descriptor, displayAxes[0]), publicKey(descriptor, displayAxes[1])],
       fixed: request.fixedIndices.map(({ axisId, index }) =>

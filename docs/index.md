@@ -107,6 +107,7 @@ Codecs in `purejsimage/codecs/NAME`.
 
 `inspect`, `preview`, `extract` and `openImage` find the reader. Direct use: `purejsimage/scientific/readers/NAME`.
 
+- exr: OpenEXR
 - gsf: Gwyddion Simple Field
 - nanonis-sxm: Nanonis SXM
 - igor-binary-wave: Igor Binary Wave v5 .ibw

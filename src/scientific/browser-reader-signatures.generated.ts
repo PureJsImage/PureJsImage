@@ -72,6 +72,7 @@ export const photoReaders: readonly ReaderIndexEntry[] = [
 ]
 
 export const readerSignatures: readonly [number, number[], string[]][] = [
+  [0,[118,47,49,1],["purejsimage/exr"]],
   [0,[147,78,85,77,80,89],["purejsimage/npy"]],
   [0,[137,80,78,71,13,10,26,10],["purejsimage/png"]],
   [0,[255,216,255],["purejsimage/jpeg","purejsimage/flir","purejsimage/mirax"]],

@@ -11,6 +11,7 @@ import {
 import { describeImage, nextStep } from './describe.ts'
 import type { Discovery, Opened } from './discover.ts'
 import { InspectionError } from './error.ts'
+import { exrChannels } from './exr-channels.ts'
 import { failure } from './failure.ts'
 import type { Discover } from './formats.ts'
 import { imageConstraint, inspectionLimits } from './limits.ts'
@@ -249,6 +250,9 @@ async function prepare(
         ...(state.note ? [state.note] : []),
         ...(unwritten ? ['This store holds no chunks. Every sample has the fill value.'] : []),
         ...(step.message ? [step.message] : []),
+        ...(opened.kind === 'native' && opened.document.reader.id === 'purejsimage/exr'
+          ? [exrChannels(opened.document.datasets)]
+          : []),
       ]
       inspection = {
         ...common(),

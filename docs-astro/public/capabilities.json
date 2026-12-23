@@ -8154,6 +8154,24 @@
   ],
   "scientificReaders": [
     {
+      "id": "purejsimage/exr",
+      "version": "1.0.0",
+      "format": "OpenEXR",
+      "packageExport": "purejsimage/scientific/readers/exr",
+      "extensions": ["exr"],
+      "mediaTypes": ["image/x-exr"],
+      "resourceModel": "single",
+      "datasetKinds": ["image", "pyramid"],
+      "directRangeReads": true,
+      "boundary": "Experimental. Read HALF, FLOAT and UINT channels by name from scan lines or tiles. Parts, sampling grids, mipmaps and ripmaps retain their own dimensions. Read uncompressed, RLE, ZIPS, ZIP, PIZ, PXR24, B44 and B44A blocks up to 32 MiB decoded. PXR24 loses FLOAT precision. B44 and B44A lose HALF precision. Single-part RGB previews clip above white at 0 EV and assume sRGB primaries. No deep data, DWAA, DWAB or writing.",
+      "evidence": ["tests/scientific-exr.test.ts", "browser-tests/scientific-exr.pw.ts"],
+      "fixtures": [
+        "tests/fixtures/exr/generate.ts",
+        "tests/fixtures/exr/hashes.json",
+        "tests/support/exr.ts"
+      ]
+    },
+    {
       "id": "purejsimage/gsf",
       "version": "1.0.0",
       "format": "Gwyddion Simple Field",

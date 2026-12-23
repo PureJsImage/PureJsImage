@@ -142,6 +142,7 @@
       "label": "Common raster and whole-slide",
       "anchor": "common-raster-whole-slide",
       "formats": [
+        "OpenEXR",
         "PNG",
         "JPEG",
         "WebP",

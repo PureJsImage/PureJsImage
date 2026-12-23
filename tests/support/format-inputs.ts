@@ -258,6 +258,7 @@ export const scientificPixels: Readonly<Record<string, readonly number[]>> = {
   jpk: [-3, 0],
   zarr: [107, 108],
   metropro: [100, 101],
+  exr: [0, 0.1300048828125],
   mar345: [100000, 10],
   sfrm: [-5, 33],
   isis3: [111, 112],

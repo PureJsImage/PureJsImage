@@ -698,6 +698,23 @@
   ],
   "scientificReaders": [
     {
+      "id": "purejsimage/exr",
+      "version": "1.0.0",
+      "format": "OpenEXR",
+      "packageExport": "purejsimage/scientific/readers/exr",
+      "extensions": ["exr"],
+      "mediaTypes": ["image/x-exr"],
+      "resourceModel": "single",
+      "datasetKinds": ["image", "pyramid"],
+      "directRangeReads": true,
+      "evidence": ["tests/scientific-exr.test.ts", "browser-tests/scientific-exr.pw.ts"],
+      "fixtures": [
+        "tests/fixtures/exr/generate.ts",
+        "tests/fixtures/exr/hashes.json",
+        "tests/support/exr.ts"
+      ]
+    },
+    {
       "id": "purejsimage/gsf",
       "version": "1.0.0",
       "format": "Gwyddion Simple Field",

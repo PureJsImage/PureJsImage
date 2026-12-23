@@ -98,6 +98,10 @@ export function checkOpen(value: OperationJsonValue): OtherOpen {
   for (const field of ['page', 'dataset', 'channel', 'frame', 'level'] as const) {
     const index = value[field]
     if (index === undefined) continue
+    if (field === 'channel' && typeof index === 'string' && index) {
+      open.channel = index
+      continue
+    }
     if (!isIndex(index)) return wrong(field, 'a zero-based index')
     open[field] = index
   }

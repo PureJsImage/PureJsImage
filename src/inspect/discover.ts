@@ -189,6 +189,13 @@ export async function discover(
   const format = recognized?.registeredFormat
   if (format === 'heif') throw unsupportedFormat('HEIF needs explicit opt-in outside inspection')
   if (readerId?.startsWith('purejsimage/codecs/')) {
+    if (readerId === 'purejsimage/codecs/exr')
+      return image(
+        context,
+        header,
+        state,
+        (await import('../scientific/formats/exr/display.ts')).exrDisplay,
+      )
     const codec = await imageCodec(readerId.slice('purejsimage/codecs/'.length))
     if (!codec) throw unsupportedFormat('Unknown image codec')
     return image(context, header, state, codec)
@@ -217,12 +224,15 @@ export async function discover(
       ? photoCandidates(header, format, extension)
       : undefined
   const array =
-    !readerId &&
-    !recognized &&
-    !companionNames.length &&
-    (!name || ['gsf', 'nrrd', 'nhdr', 'npy'].includes(extension))
-      ? await arrayReader(header)
-      : undefined
+    readerId === 'purejsimage/exr' ||
+    (!readerId && header[0] === 118 && header[1] === 47 && header[2] === 49 && header[3] === 1)
+      ? (await import('../scientific/readers/exr.ts')).exrReader
+      : !readerId &&
+          !recognized &&
+          !companionNames.length &&
+          (!name || ['gsf', 'nrrd', 'nhdr', 'npy'].includes(extension))
+        ? await arrayReader(header)
+        : undefined
   const candidates = array
     ? [array.descriptor]
     : (photo ??
