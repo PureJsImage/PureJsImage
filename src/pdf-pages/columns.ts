@@ -3,13 +3,26 @@ import type { Letter } from './words.ts'
 const value = /[\d✓✔✗∼…]/u
 
 // A narrow table can share a baseline with ordinary prose in the next column.
-function besideText(cells: Letter[], text: Letter[]) {
+function besideText(numbers: Letter[], text: Letter[]) {
   return (
     text.length >= 3 &&
-    cells.length >= 3 &&
+    numbers.length >= 3 &&
+    cells(text) === 1 &&
     !text.some((w) => value.test(w.text)) &&
-    cells.filter((w) => value.test(w.text)).length >= 3
+    numbers.filter((w) => value.test(w.text)).length >= 3
   )
+}
+
+// Words closer than this belong to one cell, as in the heading "File size (kB)".
+const gutter = 0.84
+
+function cells(row: Letter[]) {
+  let count = row.length ? 1 : 0
+  for (const [i, word] of row.entries()) {
+    const before = row[i - 1]
+    if (before && word.start - before.end > gutter * word.size) count++
+  }
+  return count
 }
 
 // Find a gutter shared by several lines. A heading across it ends the current columns.
@@ -32,13 +45,20 @@ export function columns(rows: Letter[][], depth = 0): Letter[][] {
         row.length === 2 &&
         row[0] &&
         row[1] &&
-        row[1].start - row[0].end > 0.84 * row[1].size &&
+        row[1].start - row[0].end > gutter * row[1].size &&
         /^[+−-]?\d[\d,.]*%?$/u.test(row[1].text)) ||
-      (count >= 2 && (count * 3 >= row.length || count >= 4 || aligned)) ||
+      // Two columns of prose can hold four numbers on one line, but only two cells.
+      (count >= 2 &&
+        (aligned ||
+          (cells(row) > 2
+            ? count >= 4 || count * 3 >= row.length
+            : count * (row.length < 8 ? 3 : 2) >= row.length))) ||
       (row.length >= 3 && row.every((w) => /^[A-Z]$/u.test(w.text)))
     ) {
       table.add(row)
-      if (header && row.length === header.length) table.add(header)
+      const wide = cells(row)
+      if (header && (row.length === header.length || (wide > 2 && wide === cells(header))))
+        table.add(header)
     }
   }
   let left = Infinity,
@@ -59,7 +79,7 @@ export function columns(rows: Letter[][], depth = 0): Letter[][] {
       const before = row[i - 1]
       if (before && word.start - before.end > 0.55 * word.size) wide++
     }
-    const threshold = wide >= 3 && wide * 2 >= row.length ? 1.6 : 0.84
+    const threshold = wide >= 3 && wide * 2 >= row.length ? 1.6 : gutter
     let end = -Infinity
     for (const w of row) {
       if (end !== -Infinity && w.start - end > threshold * w.size) {
@@ -114,7 +134,7 @@ export function columns(rows: Letter[][], depth = 0): Letter[][] {
       (l.length &&
         r.length &&
         ((table.has(row) && !besideText(l, r) && !besideText(r, l)) ||
-          gap < 0.84 * (r[0]?.size ?? 0))) ||
+          gap < gutter * (r[0]?.size ?? 0))) ||
       row.some((w) => w.start < x && w.end > x)
     ) {
       flush()

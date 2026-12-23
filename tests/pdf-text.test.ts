@@ -483,6 +483,44 @@ it('reads a table in one column separately from prose beside it', async () => {
   ])
 })
 
+it('keeps two columns of prose apart when one line has several numbers', async () => {
+  const line = (s: string, x: number, y: number) => show(s, x, y).replace('/F 10', '/F 3')
+  const left = ['Each copy was saved', 'at quality 90 to 20.', 'All have one size.', 'End of part']
+  const right = [
+    'The short answer is',
+    '15.8 kB, mean of 2.57.',
+    'See the next page.',
+    'End of text',
+  ]
+  const page = await read(
+    left
+      .map((s, i) => `${line(s, 5, 80 - i * 5)} ${line(right[i] ?? '', 55, 80 - i * 5)}`)
+      .join(' '),
+  )
+  expect(strings(page)).toEqual([...left, ...right])
+})
+
+it('keeps a table heading of several words in one line above two columns of prose', async () => {
+  const line = (s: string, x: number, y: number) => show(s, x, y).replace('/F 10', '/F 3')
+  const rows = [
+    ['Quality', 'File size (kB)', 'Bits per pixel'],
+    ['90', '77.7', '1.89'],
+    ['80', '41.0', '1.00'],
+  ]
+  const prose = ['words on the left', 'words on the right']
+  const page = await read(
+    [
+      ...rows.flatMap((row, i) => row.map((s, k) => line(s, [5, 24, 60][k] ?? 0, 90 - i * 5))),
+      ...[60, 55, 50, 45].flatMap((y) => prose.map((s, k) => line(s, [5, 55][k] ?? 0, y))),
+    ].join(' '),
+  )
+  expect(strings(page)).toEqual([
+    ...rows.map((row) => row.join(' ')),
+    ...Array<string>(4).fill('words on the left'),
+    ...Array<string>(4).fill('words on the right'),
+  ])
+})
+
 it('reads a mark after a letter and a named ligature', async () => {
   const page = await read(
     'BT /F 8 Tf 5 70 Td [(e) 600 <c2> (X) -350 (.) -160 (.) -160 (.)] TJ ET',
