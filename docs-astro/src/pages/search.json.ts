@@ -160,6 +160,13 @@ export function GET(): Response {
       markdown: '/compare.md',
       keywords: 'compare images difference align pixels ignore layers frames pages CSV',
     },
+    {
+      title: 'Find copies',
+      href: '/copies/',
+      markdown: '/copies.md',
+      keywords:
+        'findCopies duplicate images photos folder search crop PDF figures PSD layers TIFF pages',
+    },
     ...tools.map(({ slug, title, keywords }) => ({ title, href: `/tools/${slug}/`, keywords })),
     {
       title: 'Analyze a scanned TIFF page with image-js',
