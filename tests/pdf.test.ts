@@ -505,3 +505,19 @@ it('respects winding when two rectangles clip the same part of a scan', async ()
   expect(await samples(clipped('2 0 -2 1 re'))).toEqual(Array(6).fill(255))
   expect(await samples(clipped('0 0 2 1 re'))).toEqual(Array(6).fill(0))
 })
+
+it('refuses a tilted clip even if the image itself is upright', async () => {
+  const turn = '1 1 -1 1 1 -.5 cm'
+  const back = '.5 -.5 .5 .5 -.25 .75 cm'
+  const file = pdf(
+    `q ${draw} Q ${turn} 0 0 1 1 re W n ${back} 2 0 0 1 0 0 cm /Y Do`,
+    gray('\xff\xff'),
+    '',
+    [gray('\0\0')],
+  )
+  await expect(samples(file)).rejects.toThrow(/PDF program/)
+  const form = streamObject('/Subtype/Form/BBox[0 0 1 1]', `${back} 2 0 0 1 0 0 cm /Y Do`)
+  await expect(samples(pdf(`${turn} /X Do`, form, '', [gray('\0\0')]))).rejects.toThrow(
+    /PDF program/,
+  )
+})

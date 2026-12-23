@@ -73,6 +73,9 @@ export function bounds({ matrix: [a, b, c, d, e, f], clip: [x, y, r, s] }: State
     Math.min(s, f + Math.max(0, b) + Math.max(0, d)),
   ]
 }
+function axisAligned([a, b, c, d]: Matrix) {
+  return (!a && !d) || (!b && !c)
+}
 function rect(state: State, v: number[]): Box {
   const [x = 0, y = 0, w = 0, h = 0] = v
   return bounds({ ...state, matrix: multiply(state.matrix, [w, 0, 0, h, x, y]) })
@@ -259,6 +262,7 @@ async function content(
           state.unsafe = true
       } else if (op === 're') {
         bound(rectangles.length < 1024)
+        if (!axisAligned(state.matrix)) complex = true
         const v = file.nums(args, 4)
         const [a, b, c, d] = state.matrix
         winding += Math.sign((a * d - b * c) * (v[2] ?? 0) * (v[3] ?? 0))
@@ -293,6 +297,7 @@ async function content(
           const child = { ...state }
           if (d.has('Matrix')) child.matrix = multiply(state.matrix, file.nums(d.get('Matrix'), 6))
           if (d.has('BBox')) {
+            if (!axisAligned(child.matrix)) child.unsafe = true
             const a = file.nums(d.get('BBox'), 4)
             child.clip = rect(child, [
               a[0] ?? 0,
@@ -331,7 +336,7 @@ function classify(file: File, page: Page, figures: Figure[]) {
     const [x, y, r, b] = bounds(fig)
     if (x >= r || y >= b) continue
     const [a, c, d, e] = fig.matrix
-    if (fig.unsafe || !((!a && !e) || (!c && !d))) return
+    if (fig.unsafe || !axisAligned(fig.matrix)) return
     const source = fig.source.dict
     const mask =
       fig.mask && (stream(file.get(source.get('SMask'))) ?? stream(file.get(source.get('Mask'))))
