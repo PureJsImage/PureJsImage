@@ -48,7 +48,7 @@ export const formats: Record<string, Format> = {
     required: ['ImageMagick psd', 'ImageMagick layer'],
     guide: 'docs/psd.md',
     manifest: ['psd'],
-    claims: '591157c84c1198a8250f5c8a80db2e416052a7747791555967803e85b31dea82',
+    claims: 'ffc2a96871d6f61c172aa37b81632f46a556a84d1d85e4434247c81eefb55ebb',
     review: cleared,
     async *read(file) {
       const source = new MemorySource(file)
@@ -118,7 +118,7 @@ export const formats: Record<string, Format> = {
     required: ['sensor', 'DNG development'],
     guide: 'docs/dng.md',
     manifest: ['purejsimage/dng'],
-    claims: '7debdc46e346cc4dc9ccb98201f291344259650d42ea5608a63aee73b080acba',
+    claims: '353919c72dc2daf95333de5e2ed7418fcc8a859f4b1c58743d23ed03e952b376',
     review: cleared,
     read: (file) => scientific(dngReader, file),
     missing: /DNG.*(?:compression|opcode|pattern).*unsupported/i,
@@ -166,7 +166,7 @@ export const formats: Record<string, Format> = {
     ],
     guide: 'docs/openexr.md',
     manifest: ['purejsimage/exr'],
-    claims: '27c49663f922922ecdc0b6387ab08c9be02903af4bc74e423e2e723522032f42',
+    claims: '1826ddb1d785e004ab6144e2f53050875ea8840b8b3a80471855090a6e6f24e7',
     review: cleared,
     read: (file) => scientific(exrReader, file),
     missing: /deep|DWAA|DWAB/i,
@@ -192,7 +192,7 @@ export const formats: Record<string, Format> = {
     required: ['OpenJPEG reversible', 'OpenJPEG irreversible'],
     guide: 'docs/htj2k.md',
     manifest: ['purejsimage/jp2', 'jpeg2000'],
-    claims: '00f32f631db41c5621f09697794beadf2cdf9d5891bdd295817e5c6dfcb013cc',
+    claims: '60f903d2c1be7bde19c2931505c9fc315d4f506900c2c46cb3a17f3ac89742f6',
     review: cleared,
     read: (file) => scientific(jp2Reader, file),
     missing: /Part 2|mixed blocks/i,
@@ -230,7 +230,7 @@ export const formats: Record<string, Format> = {
     ],
     guide: 'docs/pdf.md',
     manifest: [],
-    claims: 'aeb37a0ad91cef7bf624e3648407955dde68fb391b3c514dc719346ce9e4788e',
+    claims: '68b91244f6fda63c06251b5451c956c248ac8dfd79736c81837dce2cf464a65e',
     review: cleared,
     async *read(file) {
       const pdf = await openPdf(file)

@@ -29,14 +29,17 @@ export function damaged(log: string, family: string) {
   }
   return { pass: false, reason: `No completed run for ${family}` }
 }
+/** The version that a guide asks for changes with a release and is no claim about the format. */
+export const withoutVersion = (text: string) =>
+  text.replaceAll(/a version after \d+\.\d+\.\d+|version \d+\.\d+\.\d+ or newer/gu, 'a version')
 export function fingerprint(f: Format) {
   const entries = [...manifest.scientificReaders, ...manifest.codecs].filter((x) =>
     f.manifest.includes(x.id),
   )
   if (entries.length !== f.manifest.length) throw Error('Missing manifest entry')
   return createHash('sha256')
-    .update(readFileSync(f.guide))
-    .update(JSON.stringify(entries))
+    .update(withoutVersion(readFileSync(f.guide, 'utf8')))
+    .update(withoutVersion(JSON.stringify(entries)))
     .update(JSON.stringify(f.tests))
     .digest('hex')
 }
