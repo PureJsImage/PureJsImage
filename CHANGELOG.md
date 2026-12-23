@@ -13,6 +13,8 @@ Find, compare and look:
   group the pictures that belong together. It finds resized, cropped, turned and recolored copies, parts of a picture, and
   figures inside of larger ones. The report counts what it skipped and says why. In a shell, use
   `purejsimage copies FOLDER --of PICTURE`. `--sheet` writes a contact sheet.
+- `findCopies` builds a PDF index faster. In Node it reports progress within a PDF, waits for other writers
+  and resumes from the last save. Earlier indexes rebuild on first use.
 - `locate` and `findCopies` tell a copy from [another photo of the same scene](docs/find-copies.md#separate-shots), also when it is
   smaller, turned, cropped or on a page. `reason` says when the pixels cannot settle it.
 - [Locate](docs/locate.md) one picture in another with `locate(part, { in: whole })` or `purejsimage locate`. The answer has the place,
