@@ -47,6 +47,8 @@ async function pictures(file: File) {
         choice: { dataset: d.index },
       })
     }
+  if (info.pdf && !choices.length && pages === info.pdf.pages.length)
+    throw new Error(info.message || 'This PDF has no figures or supported scans.')
   return { choices, pages, frames, datasets: info.datasetCount }
 }
 

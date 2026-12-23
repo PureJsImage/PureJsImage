@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { gzipSync } from 'node:zlib'
 import { expect, type Page, test } from '@playwright/test'
-import { twoPages } from '../tests/helpers/pdf.ts'
+import { pdf, twoPages } from '../tests/helpers/pdf.ts'
 
 const samples = 'docs-astro/public/demo-data/app'
 async function save(page: Page, name: string) {
@@ -55,6 +55,23 @@ for (const tool of ['view', 'compare']) {
       .setInputFiles({ name: 'bad.png', mimeType: 'image/png', buffer: Buffer.from('unreadable') })
     await expect(page.locator('#message')).toContainText('choose another file', { timeout: 20000 })
     await expect(page.locator('#answer')).toBeHidden()
+    const details = page.locator('#technical')
+    await details.locator('summary').press('Enter')
+    await expect(details.locator('p')).toContainText('No reader confirmed')
+    const bad = [
+      ['error.json', Buffer.from('{"error":true}'), 'JSON text'],
+      ['empty.jpg', Buffer.alloc(0), 'empty or damaged'],
+      ['cut.png', Buffer.from('89504e470d0a1a0a', 'hex'), 'cut.png seems empty or damaged'],
+      ['drawing.pdf', pdf('1 0 0 1 re f'), 'save the page as a picture'],
+    ] as const
+    for (const [name, buffer, reason] of bad) {
+      await page
+        .locator('#files')
+        .setInputFiles({ name, buffer, mimeType: 'application/octet-stream' })
+      await expect(page.locator('#message')).toContainText(reason)
+      await expect(details).toBeVisible()
+      await expect(details.locator('p')).toBeHidden()
+    }
     await page
       .locator('#files')
       .setInputFiles(
@@ -63,6 +80,7 @@ for (const tool of ['view', 'compare']) {
           : [`${samples}/before.png`, `${samples}/after.png`],
       )
     await ready(page)
+    await expect(details).toBeHidden()
     await expect(page.locator('#code')).toContainText('after.png')
     if (tool === 'compare') {
       await page.locator('#files').setInputFiles(`${samples}/before.png`)
@@ -146,7 +164,7 @@ test('compare two scans, explain unclear alignment, and compare layers and frame
   await page.goto('/compare/')
   const files = page.locator('#files')
   await files.setInputFiles({ name: 'paper.pdf', mimeType: 'application/pdf', buffer: twoPages() })
-  await expect(page.locator('#message')).toContainText('Cannot align', { timeout: 20000 })
+  await expect(page.locator('#message')).toContainText('too few clear matches', { timeout: 20000 })
   await page.getByRole('button', { name: 'Compare without alignment' }).click()
   await ready(page)
   await expect(page.locator('#summary')).toContainText('100%')
@@ -224,4 +242,19 @@ test('the smaller JPEG shows three edits even when almost every pixel differs', 
   }
   await expect(headline).toHaveText('No local change stands out from compression')
   await expect(page.locator('#summary p')).toContainText('99.')
+})
+
+test('explain unrelated pictures and different sizes without losing the original error', async ({
+  page,
+}) => {
+  await page.goto('/compare/')
+  await page.locator('#files').setInputFiles([`${samples}/before.png`, `${samples}/screenshot.png`])
+  await expect(page.locator('#message')).toContainText('do not seem to show the same thing', {
+    timeout: 20000,
+  })
+  await page.getByText('Error details').click()
+  await expect(page.locator('#original')).toContainText('Cannot align these images (no)')
+  await page.locator('#without').press('Enter')
+  await expect(page.locator('#message')).toContainText('different sizes')
+  await expect(page.locator('#without')).toBeHidden()
 })
