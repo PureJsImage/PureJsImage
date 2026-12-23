@@ -1,0 +1,23 @@
+browser-tests/docs.pw.ts
+  s_410500f752570e::t_2050550876d89d 173-178
+docs-astro/src/pages/docs/blocks.astro
+  s_410500f752570e::t_d79bc516d04684 45
+docs/blocks.md
+  s_410500f752570e::t_e6aa10466c1fef 3-4,61-62
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "72bc973f176037b82137f580ab772f6a641a01b0",
+  "prompts": {},
+  "sessions": {
+    "s_410500f752570e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a10e-969f-7d83-af02-68db51135c4f",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
