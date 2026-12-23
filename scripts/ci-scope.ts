@@ -1,7 +1,7 @@
 import { appendFileSync, readFileSync } from 'node:fs'
 import { jobs } from './ci-jobs.ts'
 import { canReuseChecks } from './ci-reuse.ts'
-import { changes, globalChange, otherChecks, select } from './ci-select.ts'
+import { changedScripts, changes, globalChange, otherChecks, select } from './ci-select.ts'
 import { currentTests, decode, git, inventory, type Store } from './ci-store.ts'
 
 function plan() {
@@ -11,18 +11,18 @@ function plan() {
   let full: string | undefined
   try {
     store = decode(readFileSync(process.argv[2] ?? '.ci/store.json', 'utf8'))
-    git('merge-base', '--is-ancestor', store.commit, 'HEAD')
+    // The two commits can be on different branches. Only the difference of their files counts.
     const previous = inventory(git('ls-tree', '-rz', '--name-only', store.commit).split('\0'))
     if (previous.some((name) => !store?.checks[name])) throw new Error('Missing check in store')
     paths = changes(store.commit)
     full = paths.find((path) => globalChange(path, store?.commit ?? ''))
+    if (paths.includes('package.json')) paths.push(...changedScripts(store.commit))
   } catch (error) {
     console.warn('Running all checks.', String(error))
     store = undefined
     full = 'No usable store'
   }
   if (process.env.PUREJSIMAGE_JPEGXL_EXHAUSTIVE === '1') full = 'Full run'
-  if (process.env.FORCED_PUSH === 'true') full = 'Forced push'
   if (paths.some((path) => path.includes('\uFFFD'))) full = 'Unknown path encoding'
   let selection: ReturnType<typeof select>
   try {
@@ -34,23 +34,20 @@ function plan() {
   const other = otherChecks(paths, full)
   const selected = [...selection.reasons.keys()]
   const older =
-    Boolean(full) ||
-    paths.some((path) => /^(?:src\/|tests\/|packages\/|package(?:-lock)?\.json$)/u.test(path))
+    Boolean(full) || paths.some((path) => /^(?:src\/|tests\/|package\.json$)/u.test(path))
   const { node, browser } = jobs(selected, store, older)
-  let source = paths
-  const base = process.env.BASE_SHA
-  if (base && /^[a-f0-9]{40}$/u.test(base)) {
-    try {
-      source = changes(base)
-    } catch {
-      source = ['unknown.ts']
-    }
-  } else if (!store && !process.env.GITHUB_EVENT_NAME) source = ['unknown.ts']
-  const codeFile = source.find((path) => /\.(?:[cm]?[jt]sx?|astro|rs)$/u.test(path))
+  // CodeQL has no recorded inputs. Compare with the pull request's base or the previous push.
+  let sources = paths
+  try {
+    if (process.env.BASE_SHA) sources = changes(process.env.BASE_SHA)
+    else if (process.env.GITHUB_EVENT_NAME) sources = ['nightly.ts']
+  } catch {
+    sources = ['unknown.ts']
+  }
+  const codeFile = sources.find((path) => /\.(?:[cm]?[jt]sx?|astro)$|\/codeql\.yml$/u.test(path))
   const { reasons, skipped, ...flags } = other
   if (codeFile) reasons.set('CodeQL', codeFile)
   else skipped.push('CodeQL')
-  const codeql = Boolean(codeFile)
   const markdownName = (s: string) => s.replaceAll(/[<>&`\r\n]/gu, '_')
   const report = [
     '## Selected checks',
@@ -68,7 +65,14 @@ function plan() {
   ].join('\n')
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, report)
   else console.log(report)
-  return { node, browser, selected, codeql, older, full: Boolean(full), ...flags }
+  return {
+    node,
+    browser,
+    selected,
+    codeql: Boolean(codeFile),
+    full: Boolean(full),
+    ...flags,
+  }
 }
 
 if (import.meta.main) {
@@ -88,5 +92,3 @@ if (import.meta.main) {
       appendFileSync(process.env.GITHUB_OUTPUT, `${key}=${JSON.stringify(value)}\n`)
     }
 }
-
-export { browserShards, ciPlan } from './ci-jobs.ts'

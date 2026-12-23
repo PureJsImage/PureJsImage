@@ -1,4 +1,5 @@
-import { matchesGlob } from 'node:path'
+import { existsSync, readFileSync } from 'node:fs'
+import { dirname, join, matchesGlob } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import packageJson from '../package.json' with { type: 'json' }
 import { record } from './ci-reuse.ts'
@@ -10,16 +11,22 @@ export function changes(base: string, head = 'HEAD') {
     .filter(Boolean)
 }
 
-// npm repeats the package version in the root lock entry. Versions inside installed
-// packages, exports, workspaces and all dependency declarations remain significant.
+// These scripts prepare or run every check. The others belong to the checks that name them.
+const shared = ['build', 'measurement:build-id:check', 'test:all', 'browser:test']
+
+// Versions of this repository's own packages and the other scripts cannot change a test.
 export function settings(path: string, source: string) {
   const json: unknown = JSON.parse(source)
   if (!record(json)) throw new Error('Invalid package metadata')
   delete json.version
   if (path.endsWith('package-lock.json')) {
     if (!record(json.packages) || !record(json.packages[''])) throw new Error('Missing lock root')
-    delete json.packages[''].version
-  } else delete json.scripts
+    for (const [name, entry] of Object.entries(json.packages))
+      if (!name.includes('node_modules/') && record(entry)) delete entry.version
+  } else {
+    const scripts = record(json.scripts) ? json.scripts : {}
+    json.scripts = shared.map((name) => scripts[name])
+  }
   return json
 }
 export function globalChange(path: string, base: string, head = 'HEAD') {
@@ -28,9 +35,20 @@ export function globalChange(path: string, base: string, head = 'HEAD') {
       settings(path, git('show', `${base}:${path}`)),
       settings(path, git('show', `${head}:${path}`)),
     )
-  return /^(?:\.nvmrc$|\.npmrc$|tsconfig[^/]*\.json$|(?:vitest|playwright|vite)\.|scripts\/(?:ci-|test-|browser-files|serve-browser|browser-bundles)|\.github\/workflows\/)/u.test(
+  // Tests record their own runner settings. Only the selection itself concerns every check.
+  return /^(?:\.nvmrc$|\.npmrc$|tsconfig[^/]*\.json$|scripts\/ci-|\.github\/workflows\/ci\.yml$)/u.test(
     path,
   )
+}
+/** Name the changed scripts, so that a check can depend on its own script only. */
+export function changedScripts(base: string, head = 'HEAD') {
+  const [old, now] = [base, head].map((commit) => {
+    const json: unknown = JSON.parse(git('show', `${commit}:package.json`))
+    return record(json) && record(json.scripts) ? json.scripts : {}
+  })
+  return Object.keys({ ...old, ...now })
+    .filter((name) => old?.[name] !== now?.[name])
+    .map((name) => `package.json#${name}`)
 }
 
 export function matches(read: string, path: string) {
@@ -72,8 +90,45 @@ export function select(names: string[], store: Store | undefined, paths: string[
   return { reasons, skipped, saved }
 }
 
-// These programs use external tools and generated fixtures. Keep their folder
-// lists here so the same report explains both recorded and declared reads.
+const source =
+  /(\b(?:import|export)\s+type\s+(?:\{[^}]*\}|[\w$*]+)(?:\s+as\s+[\w$]+)?\s+from\s*|\bfrom\s*|\bimport\s*|\bimport\(\s*|\bURL\(\s*)['"](\.[^'"]+)['"]/gu
+const links = new Map<string, { kind: string; path: string }[]>()
+function linksOf(file: string) {
+  let found = links.get(file)
+  if (!found) {
+    const code = /\.[cm]?[jt]sx?$/u.test(file) && existsSync(file) ? readFileSync(file, 'utf8') : ''
+    found = [...code.matchAll(source)].map(([, kind = '', name = '']) => ({
+      kind,
+      path: join(dirname(file), name),
+    }))
+    links.set(file, found)
+  }
+  return found
+}
+/**
+ * Follow the relative imports of these files. A program runs few of its dynamic imports, for
+ * example one reader of many. So follow them only inside one folder, like the parts of a codec.
+ */
+export function imports(files: string[], { types = false, skip = /^$/u } = {}) {
+  const seen = new Set(files)
+  for (const file of seen) {
+    for (const { kind, path } of linksOf(file)) {
+      if (!types && /^\w+\s+type\s/u.test(kind)) continue
+      if (kind.startsWith('import(') && dirname(path) !== dirname(file)) continue
+      if (!skip.test(path)) seen.add(path)
+    }
+  }
+  return [...seen]
+}
+const scripts: Record<string, string> = packageJson.scripts
+/** The programs that npm scripts start, and the scripts themselves. */
+function programs(...names: string[]) {
+  const files = names.flatMap((name) => scripts[name]?.match(/[\w./-]+\.ts\b/gu) ?? [])
+  return [...imports(files), ...names.map((name) => `package.json#${name}`)]
+}
+
+// The checks below do not run in Vitest or Playwright, so nothing records them. Their inputs come
+// from their imports and from the files that they name.
 export const formats = ['jpeg', 'png', 'webp', 'tiff', 'gif', 'bmp', 'heic']
 export const wasmFormats = ['jpeg', 'png', 'webp']
 export function otherChecks(paths: string[], full?: string) {
@@ -85,81 +140,108 @@ export function otherChecks(paths: string[], full?: string) {
     else skipped.push(name)
     return Boolean(why)
   }
-  // All corpus jobs build the core pipeline. The harnesses load codecs on demand.
-  const pipeline = [
-    'glob:src/*.ts',
-    'src/codec-entries/',
-    'src/codecs/',
-    'src/compression/',
-    'src/operations/',
-    'src/accelerators/',
-    'src/accelerator-entries/',
-    'src/tiff/',
-    'src/hdr/',
-    'src/engine/',
-    'capabilities/',
-    'scripts/',
-    'benchmark/',
-    'rust/',
-    'wasm/',
-    'package.json',
+
+  // One worker imports every codec. A run for one format also writes and reads PNG.
+  const corpus = '.github/workflows/imazen-corpus.yml'
+  const codec = (name: string) =>
+    `src/codec-entries/${name === 'heic' ? 'experimental/heic' : name}.ts`
+  const harness = [
+    corpus,
+    'package.json#corpus:imazen',
+    ...imports(['scripts/validate-imazen-corpus.ts', codec('png')], {
+      skip: /^src\/(?:codecs\/(?:avif|bmp|gif|jpeg|tiff|webp)|codec-entries\/experimental\/heic)\.ts$/u,
+    }),
   ]
-  // The Imazen worker imports the seven decoders together. It has no JPEG XL entry.
-  const corpus = check(
-    'Imazen',
-    pipeline.map((input) => (input === 'src/codecs/' ? 'glob:src/codecs/!(jpegxl*).ts' : input)),
+  const corpora = formats.filter((format) =>
+    check(`Imazen ${format}`, [
+      ...harness,
+      ...imports([codec(format), ...(format === 'tiff' ? [codec('webp')] : [])]),
+      `benchmark/results/imazen-${format}-conformance.json`,
+    ]),
+  )
+  const wasm = [
+    corpus,
+    'package.json#corpus:imazen:wasm',
+    ...imports(['scripts/validate-webp-wasm-corpus.ts'], { skip: /-worker\.ts$/u }),
+  ]
+  const wasmCorpora = wasmFormats.filter((format) =>
+    check(`Imazen WASM ${format}`, [
+      ...wasm,
+      ...imports([`scripts/validate-${format}-wasm-worker.ts`]),
+    ]),
   )
   const smoke = check('JPEG XL smoke', [
-    ...pipeline,
-    // The integration smoke imports the block entries and measurement ID from src/index.ts.
-    'src/blocks/',
-    'src/analysis/measurements/build-id.generated.ts',
-    'src/inspect/',
-    'glob:tests/jpegxl*',
-    'tests/helpers/',
+    '.github/workflows/jpegxl-corpus.yml',
+    ...programs(
+      'jpegxl:program:baseline',
+      'jpegxl:program:conformance',
+      'jpegxl:m9:integration',
+      'jpegxl:m9:fuzz-resource',
+    ),
+    // The feature inventory proves each claim with the sources, tests and sizes of the codec.
+    'glob:src/codecs/jpegxl*.ts',
+    'glob:tests/jpegxl*.ts',
     'tests/fixtures/jpegxl/',
-    'docs/jpeg-xl.md',
-    'docs/architecture/jpegxl/',
+    'benchmark/fixtures/jpegxl/',
+    'benchmark/jpegxl/',
+    'glob:benchmark/results/jpegxl*',
+    'capabilities/manifest.json',
+    'browser-tests/jpegxl-workbench.pw.ts',
+    'glob:scripts/bundle-size-*.ts',
+    'scripts/check-package-types.ts',
   ])
-  // Integration consumers and packed declarations install the built package.
-  const pkg = [
-    'src/',
-    'packages/',
-    'scripts/',
-    'package.json',
-    'package-lock.json',
+  // The package needs Node 22. Tests on Node 22 and 24 build it too. So repeat the package check
+  // there only for its own programs, and not for every source.
+  const pack = check('Package on Node 22 and 24', [
+    ...programs('build', 'package:types'),
+    'tests/project-contract.test.ts',
     'types/',
     'npm/',
-    'test-fixtures/',
-    'examples/',
-    'README.md',
-    'LICENSE',
-    ...packageJson.files,
-    'capabilities/',
-  ]
-  const integrations = check('Integrations', [...pkg, 'docs-astro/public/'])
-  const pack = check('Package', pkg)
-  // These projects compile against the library, plus their own lane dependencies.
-  const lanes = check('Benchmark types', [
-    'src/',
-    'benchmark/',
-    'types/',
-    'package.json',
-    'scripts/',
+    'examples/image-js/',
   ])
+  const packages = git('ls-files', '--', 'packages').split('\n').filter(Boolean)
+  const used = new Set<string>()
+  for (const file of packages) {
+    if (!/\.(?:[cm]?[jt]sx?|astro)$/u.test(file) || !existsSync(file)) continue
+    for (const [, name = ''] of readFileSync(file, 'utf8').matchAll(
+      /['"]purejsimage([\w./-]*)['"]/gu,
+    ))
+      used.add(`.${name}`)
+  }
+  const entries = Object.entries<unknown>(packageJson.exports)
+    .filter(([name]) => used.has(name))
+    .flatMap(([, entry]) => [...JSON.stringify(entry).matchAll(/dist\/([\w./-]+)\.js/gu)])
+    .map(([, name]) => `src/${name}.ts`)
+  const integrations = check('Integrations', [
+    'packages/',
+    ...imports(entries, { types: true }),
+    ...programs('build', 'integrations:pack', 'integrations:check'),
+  ])
+  // Compile the harnesses that import packages of their own lanes.
+  const lane = 'glob:benchmark/{competitors-js,viewers}/**/!(*.md)'
+  const harnesses = git('ls-files', '--', 'benchmark/competitors-js', 'benchmark/viewers')
+  const lanes = check('Benchmark types', [
+    lane,
+    'types/',
+    'package.json#typecheck:lanes',
+    ...imports(['browser-tests/types.ts', ...harnesses.split('\n')], { types: true }),
+  ])
+  // These tests open the home page and follow links to the measurement pages.
+  const demos = git('ls-files', '--', 'browser-tests/site', 'docs-astro/src/scripts/measurements')
   const site = check('Measurement demos', [
     'src/analysis/',
+    'src/scientific/',
     'docs-astro/',
     'browser-tests/site/',
-    'scripts/',
-    'src/scientific/',
-    'package.json',
+    'scripts/build-docs-site.ts',
+    'package.json#test:measurement-site',
+    ...imports(demos.split('\n')),
   ])
   return {
     reasons,
     skipped,
-    formats: corpus ? formats : [],
-    wasmFormats: corpus ? wasmFormats : [],
+    formats: corpora,
+    wasmFormats: wasmCorpora,
     smoke,
     integrations,
     pack,

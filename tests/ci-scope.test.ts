@@ -1,7 +1,17 @@
+import { dirname } from 'node:path'
+import { build } from 'esbuild'
 import { describe, expect, it } from 'vitest'
 import { jobs } from '../scripts/ci-jobs.ts'
 import { verifiedMerge } from '../scripts/ci-reuse.ts'
-import { globalChange, otherChecks, select, settings } from '../scripts/ci-select.ts'
+import {
+  formats,
+  globalChange,
+  imports,
+  otherChecks,
+  select,
+  settings,
+  wasmFormats,
+} from '../scripts/ci-select.ts'
 import { decode, encode, inventory } from '../scripts/ci-store.ts'
 
 describe('CI on pull requests and pushes', () => {
@@ -19,26 +29,83 @@ describe('CI on pull requests and pushes', () => {
     expect(select([...names, 'c.test.ts'], store, ['docs/guide.md']).skipped).toEqual(['a.test.ts'])
     expect(select(names, undefined, []).skipped).toEqual([])
     expect(select(names, store, [], 'full').skipped).toEqual([])
-    expect(otherChecks(['src/readers/pdf/file.ts']).formats).toEqual([])
-    expect(otherChecks(['docs/ci.md']).pack).toBe(false)
-    expect(otherChecks(['docs/locate.md']).pack).toBe(true)
   })
-  it('keeps dependency versions and ignores only package versions and scripts', () => {
-    expect(settings('package.json', '{"scripts":{"build":"a"},"version":"1"}')).toEqual({})
+  it('selects the other checks for the files that they use', () => {
+    const checks = (path: string) => [...otherChecks([path]).reasons.keys()]
+    for (const path of ['docs/pdf.md', 'src/readers/pdf/pages.ts', 'benchmark/README.md'])
+      expect(checks(path)).toEqual([])
+    expect(checks('src/codecs/webp-lossless.ts')).toEqual([
+      'Imazen webp',
+      'Imazen tiff',
+      'Imazen WASM webp',
+      'JPEG XL smoke',
+    ])
+    expect(checks('src/accelerator-entries/png-codec.wasm')).toEqual(['Imazen WASM png'])
+    expect(checks('package.json#corpus:imazen:wasm')).toHaveLength(wasmFormats.length)
+    expect(checks('packages/vite/src/index.ts')).toEqual(['Integrations'])
+    expect(checks('scripts/build-cdn.ts')).toEqual(['Package on Node 22 and 24', 'Integrations'])
+    expect(checks('benchmark/viewers/package-lock.json')).toEqual(['Benchmark types'])
+    expect(checks('src/codecs/jpegxl-bitstream.ts')).toContain('JPEG XL smoke')
+    expect(otherChecks(['src/errors.ts'])).toMatchObject({
+      formats,
+      wasmFormats,
+      smoke: true,
+      integrations: true,
+      lanes: true,
+      site: true,
+      pack: false,
+    })
+  })
+  it('finds the same imports as esbuild', async () => {
+    const entries = ['src/node-image.ts', ...formats.map((name) => `src/codecs/${name}.ts`)]
+    entries[entries.indexOf('src/codecs/heic.ts')] = 'src/codec-entries/experimental/heic.ts'
+    const { metafile } = await build({
+      entryPoints: entries,
+      bundle: true,
+      write: false,
+      metafile: true,
+      outdir: 'out',
+      platform: 'node',
+      loader: { '.wasm': 'empty' },
+      external: ['./inspect/*', './convert/*'],
+      logLevel: 'error',
+    })
+    for (const entry of entries) {
+      const used = new Set([entry])
+      for (const file of used)
+        for (const { path, kind, external } of metafile.inputs[file]?.imports ?? [])
+          if (!external && (kind !== 'dynamic-import' || dirname(path) === dirname(file)))
+            used.add(path)
+      expect(used.size).toBeGreaterThan(5)
+      expect(imports([entry])).toEqual(expect.arrayContaining([...used]))
+    }
+  })
+  it('runs everything after a change of a dependency, the compiler or this selection', () => {
+    expect(settings('package.json', '{"scripts":{"build":"a","bench":"b"},"version":"1"}')).toEqual(
+      { scripts: ['a', undefined, undefined, undefined] },
+    )
     expect(
-      settings('package-lock.json', '{"packages":{"":{"version":"2"},"a":{"version":"1"}}}'),
-    ).toEqual({ packages: { '': {}, a: { version: '1' } } })
+      settings(
+        'package-lock.json',
+        '{"packages":{"":{"version":"2"},"packages/a":{"version":"1"},"node_modules/a":{"version":"1"}}}',
+      ),
+    ).toEqual({ packages: { '': {}, 'packages/a': {}, 'node_modules/a': { version: '1' } } })
     expect(() => settings('package-lock.json', '{}')).toThrow()
     for (const file of [
       'tsconfig.json',
       '.nvmrc',
-      'vitest.config.ts',
-      'playwright.config.ts',
       'scripts/ci-record.ts',
+      '.github/workflows/ci.yml',
     ])
       expect(globalChange(file, '')).toBe(true)
-    expect(otherChecks(['src/codecs/jpegxl-bitstream.ts']).formats).toEqual([])
-    expect(otherChecks(['src/codecs/jpeg.ts']).formats).toContain('jpeg')
+    // The records of the tests and the lists of the other checks have these files.
+    for (const file of [
+      'vitest.config.ts',
+      'playwright.config.ts',
+      'scripts/test-durations.json',
+      '.github/workflows/imazen-corpus.yml',
+    ])
+      expect(globalChange(file, '')).toBe(false)
   })
   it('rejects damaged records', () => {
     const data = encode(store)

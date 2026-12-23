@@ -1,6 +1,5 @@
 import { matchesGlob } from 'node:path'
 import { browserFiles } from './browser-files.ts'
-import { formats, wasmFormats } from './ci-select.ts'
 import { browsers, type Store } from './ci-store.ts'
 import { balanceFiles, duration } from './test-schedule.ts'
 
@@ -20,81 +19,41 @@ export function distribute(files: string[], workers: number, estimate: (path: st
 }
 
 export function jobs(selected: string[], store: Store | undefined, older: boolean) {
+  const exhaustive = process.env.PUREJSIMAGE_JPEGXL_EXHAUSTIVE === '1'
   const tests = selected.filter((file) => !file.includes(':'))
-  const shards = distribute(tests, 3, (file) => duration(file) || store?.checks[file]?.ms || 3000)
+  // The store has times of the short inputs. The hints also cover the full-size ones.
+  const recorded = (name: string) => store?.checks[name]?.ms ?? 0
+  const shards = distribute(tests, 3, (file) =>
+    exhaustive
+      ? duration(file) || recorded(file) || 3000
+      : recorded(file) || duration(file) || 3000,
+  )
   const node = (older ? [26, 22, 24] : [26]).flatMap((version) =>
-    shards.map((files, index) => ({
-      version,
-      shard: index + 1,
-      files,
-    })),
+    shards.map((files, index) => ({ version, shard: index + 1, files })),
   )
-  // Use the previous suite sizes until the first complete list of timings arrives.
-  const defaults = browserShards(
-    ciPlan([]).matrix,
-    process.env.PUREJSIMAGE_JPEGXL_EXHAUSTIVE === '1',
-  )
-  const browser = browsers.flatMap((browser) => {
-    const specs = selected
-      .filter((name) => name.startsWith(`${browser}:`))
-      .map((name) => name.slice(browser.length + 1))
-    const suites = defaults.filter((job) => job.browser === browser && job.shard === 1)
-    return suites.flatMap(({ suite, total }) => {
+  // The nightly run gives the original photos a job with one worker.
+  const suites = exhaustive ? ['compatibility', 'pipeline', 'photos'] : ['compatibility', 'jpegxl']
+  const browser = browsers.flatMap((browser) =>
+    suites.flatMap((suite) => {
       const { testMatch, testIgnore } = browserFiles(suite)
-      const files = specs.filter(
-        (file) =>
-          testMatch.some((g) => matchesGlob(file, g)) &&
-          !testIgnore.some((g) => matchesGlob(file, g)),
-      )
-      // PR 117 took about five minutes per compatibility job with four workers
-      // and roughly 180 specs across those jobs in each browser.
-      const unknown = suite === 'compatibility' ? Math.ceil((total * 300000 * 4) / 180) : 210000
-      const estimate = (file: string) => store?.checks[`${browser}:${file}`]?.ms || unknown
+      const files = selected
+        .filter((name) => name.startsWith(`${browser}:`))
+        .map((name) => name.slice(browser.length + 1))
+        .filter(
+          (file) =>
+            testMatch.some((glob) => matchesGlob(file, glob)) &&
+            !testIgnore.some((glob) => matchesGlob(file, glob)),
+        )
+      // Without a store, two compatibility jobs with four workers take about five minutes.
+      const estimate = (file: string) =>
+        recorded(`${browser}:${file}`) || (suite === 'compatibility' ? 13_000 : 210_000)
       return distribute(files, suite === 'photos' ? 1 : 4, estimate).map((paths, index) => ({
         browser,
         suite,
         shard: index + 1,
-        files: paths.map((p) => p.slice('browser-tests/'.length)),
+        files: paths.map((path) => path.slice('browser-tests/'.length)),
       }))
-    })
-  })
+    }),
+  )
   return { node, browser }
-}
-
-// Suite defaults for callers without timings. Recorded jobs use the per-file schedule.
-export function ciPlan(specs: string[]) {
-  const suites = specs.length ? ['changed'] : ['compatibility', 'pipeline', 'photos']
-  return {
-    formats,
-    wasmFormats,
-    matrix: suites.flatMap((suite) => browsers.map((browser) => ({ browser, suite }))),
-  }
-}
-export function browserShards(
-  matrix: readonly { browser: string; suite: string }[],
-  exhaustive: boolean,
-) {
-  return matrix.flatMap(({ browser, suite }) => {
-    // The compact photos fit alongside the pipeline. Only combine jobs when
-    // both suites were selected for the same browser.
-    if (!exhaustive && (suite === 'photos' || suite === 'pipeline')) {
-      const other = suite === 'photos' ? 'pipeline' : 'photos'
-      if (matrix.some((job) => job.browser === browser && job.suite === other)) {
-        if (suite === 'photos') return []
-        suite = 'jpegxl'
-      }
-    }
-    const total =
-      suite === 'compatibility' && browser === 'webkit'
-        ? 3
-        : suite === 'compatibility' || suite === 'pipeline' || suite === 'jpegxl'
-          ? 2
-          : 1
-    return Array.from({ length: total }, (_, index) => ({
-      browser,
-      suite,
-      shard: index + 1,
-      total,
-    }))
-  })
 }
