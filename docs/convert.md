@@ -162,7 +162,7 @@ PNG and WebP keep transparency by default. JPEG fills with white.
 A PNG on white needs a version after 0.29.0.
 
 ```sh
-npx purejsimage convert logo.png white.png --background '#ffffff'
+npx purejsimage convert logo.png white.png --background=#ffffff
 ```
 
 A slide gives its scan. For other files `convert` asks. The error has a `code` that starts with
