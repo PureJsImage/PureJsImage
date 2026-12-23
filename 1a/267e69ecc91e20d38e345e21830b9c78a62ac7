@@ -1,0 +1,33 @@
+src/inspect/inspect.ts
+  s_d1de5a27d66519::t_4b9f92a3aae9c4 235
+src/readers/pdf/filters.ts
+  s_d1de5a27d66519::t_4b9f92a3aae9c4 215
+src/readers/pdf/pixels.ts
+  s_d1de5a27d66519::t_64dfaeb4ef5d36 7,14,135-144,172-178
+  s_d1de5a27d66519::t_c93d45cde8853e 179,274-284,290-292,309-313
+browser-tests/pdf.pw.ts
+  s_d1de5a27d66519::t_e6bd84ec035398 3,37
+  s_d1de5a27d66519::t_4c93a2fdc2f04d 20-36
+src/readers/pdf/pages.ts
+  s_d1de5a27d66519::t_4b9f92a3aae9c4 43
+tests/pdf.test.ts
+  s_d1de5a27d66519::t_e6bd84ec035398 8,326
+  s_d1de5a27d66519::t_4c93a2fdc2f04d 327-335
+  s_d1de5a27d66519::t_64848f26c74cee 336
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1a267e69ecc91e20d38e345e21830b9c78a62ac7",
+  "prompts": {},
+  "sessions": {
+    "s_d1de5a27d66519": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a03b-d912-7dd3-8172-6754fc6b1cec",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
