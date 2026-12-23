@@ -6,6 +6,7 @@ import type {
   ImageCodec,
   ImageEncoder,
 } from '../codec.ts'
+import { sourceFacts } from '../codec.ts'
 import { invalidInput } from '../errors.ts'
 import type { ImageLimits } from '../limits.ts'
 import { exifOrientation } from '../metadata.ts'
@@ -115,6 +116,17 @@ const pngRuntimeBinding = {
 }
 
 export const pngCodec: ImageCodec = {
+  [sourceFacts]: {
+    decodedBytes(metadata, header) {
+      // The validated IHDR distinguishes stored alpha from tRNS. Allow a filter byte per
+      // scanline, including up to four passes through a single row in Adam7.
+      const type = header[25]
+      const channels = type === 6 ? 4 : type === 2 ? 3 : type === 4 ? 2 : 1
+      const stride = Math.ceil((metadata.width * channels * (metadata.bitDepth ?? 8)) / 8)
+      const filters = header[28] === 1 ? Math.min(metadata.width, 4) : 1
+      return (stride + filters) * metadata.height
+    },
+  },
   animationOptions,
   ...pngRasterInput,
   // Scientific raster reads use storage coordinates and need no XML parser.
