@@ -233,9 +233,7 @@ async function prepare(
         if (scan?.scan && !scan.unsupported) {
           hint.push(`For the scan on page ${scan.page}, set "page" to ${scan.page}.`)
           step.next = ['convert', 'INPUT', 'page.png', '--page', String(scan.page)]
-        } else if ((selected ? [selected] : pages).some((p) => p.unsupported === 'JBIG2'))
-          hint.push('JBIG2 pages need a PDF program.')
-        else hint.push('Rendering a page needs a PDF program.')
+        } else hint.push('Rendering a page needs a PDF program.')
         const broken = pages.filter(
           (p) => p.unsupported === 'damaged' || p.unsupported === 'complex',
         )

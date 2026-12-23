@@ -40,7 +40,7 @@ export interface Figure extends Picture, State {
 }
 export interface Page {
   /** Why the page cannot be read as a scan. With `damaged` and `complex`, some figures can be missing. */
-  unsupported?: 'JBIG2' | 'damaged' | 'complex'
+  unsupported?: 'damaged' | 'complex'
   page: number
   width: number
   height: number

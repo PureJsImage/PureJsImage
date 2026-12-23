@@ -7,6 +7,9 @@ repeat a dead end without new evidence.
 
 ## Current state
 
+- December 22, [JBIG2 masks](#jbig2-masks-december-22-2026).
+  Read two packed rows for the usual template 0 symbol offsets.
+
 - December 20, [registered measurements](#registered-measurements-december-20-2026).
   Use direct sums for complete native unsigned maps inside the safe
   integer range. Keep the decoded patch cache explicit and private
@@ -20307,3 +20310,31 @@ All ten output files are identical before and after.
   173.0 to 178.7 ms (2/15 faster), its gray version from 149.8 to 153.9 ms
   (1/15). A second JPEG photo did not change. In a separate run of the resize
   step alone, the first photo was faster (31/41), so the cause is not known.
+
+## JBIG2 masks, December 22, 2026
+
+JBIG2-01, speed, retained. Node 26 on the shared Linux host. In a CPU
+profile of six Papuan plants I masks, individual bit reads took 2,345
+of 5,323 samples. The generic decoder itself took 1,090 and the arithmetic
+decoder took 673. In `src/compression/jbig2/regions.ts`, shift the three
+runs of neighbors together and read the two earlier rows a byte at a time.
+The same packed rows hold the pixels. No extra bitmap or input read.
+
+Compare `280e4d63a` with the change to `standardSymbols`. The benchmark
+runner has no JBIG2 workload and creates worktrees, which this branch
+forbids. The local script `work/next/jbig2/pair.ts` used a source snapshot
+and alternated the two decoders in one process. Extract the masks with
+`pdfimages -jp2 -jbig2 book.pdf raw/papuan-i`. Time `decodeJbig2` on each
+stream in memory after four warmups per decoder. Each of seven pairs
+produced the same pixels as Poppler. The new loop won all 42 pairs.
+The times below are medians in ms with median absolute deviations.
+The last column is the median of the paired differences.
+
+| Page | Before | After | Change |
+| --- | ---: | ---: | ---: |
+| 3 | 51.52 ± 0.95 | 24.72 ± 1.93 | -27.95 |
+| 5 | 165.31 ± 6.90 | 63.99 ± 1.11 | -101.33 |
+| 8 | 156.09 ± 2.30 | 57.31 ± 1.76 | -97.25 |
+| 45 | 30.86 ± 0.76 | 20.27 ± 0.25 | -11.01 |
+| 62 | 202.43 ± 61.43 | 92.87 ± 10.51 | -104.50 |
+| 102 | 147.26 ± 42.21 | 52.07 ± 17.90 | -106.94 |

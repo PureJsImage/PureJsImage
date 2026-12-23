@@ -4,14 +4,14 @@ import {
   decodeCcittGroup4,
   decodeCcittModifiedHuffman,
 } from '../../compression/ccitt.ts'
-import { unsupportedOperation } from '../../errors.ts'
+import { invalidInput, unsupportedOperation } from '../../errors.ts'
 import { resolveLimits } from '../../limits.ts'
 import { MemorySource } from '../../source.ts'
 import { paint, rgb, spaceOf, unsupported } from './colors.ts'
 import type { File } from './file.ts'
 import { bounds, type Figure, info, type Page } from './pages.ts'
 import { placeRgb } from './place.ts'
-import { bad, bound, integer, stream } from './syntax.ts'
+import { bad, bound, integer, type Stream, stream } from './syntax.ts'
 
 type Scale = 1 | 2 | 4 | 8
 export interface Area {
@@ -132,6 +132,16 @@ export async function* compressedRgb(
     } else yield rgb(image.result, image.width, image.height, 8, space, decode)
   }
 }
+async function jbig2(file: File, s: Stream, width: number, height: number) {
+  const d = s.dict
+  const params = file.params(d, file.filters(d).length - 1)
+  const shared = params.get('JBIG2Globals')
+  const globals = shared == null ? undefined : await file.data(stream(shared) ?? bad())
+  const { decodeJbig2 } = await import('../../compression/jbig2.ts')
+  return decodeJbig2(await file.data(s, true), { width, height, ...(globals ? { globals } : {}) })
+    .data
+}
+
 export async function decode(
   file: File,
   fig: Figure,
@@ -145,7 +155,6 @@ export async function decode(
     height = fig.height,
     n = width * height
   bound(n <= 24000000)
-  if (encoding === 'JBIG2Decode') throw unsupportedOperation('JBIG2 pictures need a PDF program.')
   if (encoding === 'DCTDecode' || encoding === 'JPXDecode') {
     if (layer && Array.isArray(file.get(d.get('Mask')))) unsupported()
     for await (const pixels of compressedRgb(file, fig, scale, region))
@@ -160,7 +169,14 @@ export async function decode(
   const mask = layer ? file.get(d.get('Mask')) : null
   const key = Array.isArray(mask) ? file.nums(mask, channels * 2) : undefined
   const alpha = key ? new Uint8Array(n).fill(255) : undefined
-  let data = await file.data(s, true, expected)
+  let data: Uint8Array
+  if (encoding === 'JBIG2Decode') {
+    if (bits !== 1 || channels !== 1)
+      throw invalidInput('JBIG2 needs a one-bit gray image or mask. Export the scan again.')
+    data = await jbig2(file, s, width, height)
+    // In PDF a zero sample selects black ink.
+    for (let i = 0; i < data.length; i++) data[i] = 255 - (data[i] ?? 0)
+  } else data = await file.data(s, true, expected)
   if (encoding === 'CCITTFaxDecode') {
     const p = file.params(d, file.filters(d).length - 1)
     if (bits !== 1 || channels !== 1 || integer(p.get('Columns') ?? 1728) !== width) bad()
@@ -255,13 +271,25 @@ export async function compose(file: File, page: Page, layers: Figure[]) {
     const mw = spec?.width ?? 0,
       mh = spec?.height ?? 0
     work += w * h + mw * mh + (x1 - x0) * (y1 - y0)
-    bound(work <= 120000000 && out.length + 4 * w * h + 4 * mw * mh <= 110 << 20)
+    const packed =
+      !soft &&
+      spec?.encoding === 'JBIG2Decode' &&
+      spec.stencil &&
+      spec.bits === 1 &&
+      !mask?.dict.has('Decode')
+    const stride = Math.ceil(mw / 8)
+    bound(
+      work <= 120000000 &&
+        out.length + 4 * w * h + (packed ? stride * mh : 4 * mw * mh) <= 110 << 20,
+    )
     if (mask?.dict.has('Matte'))
       throw unsupportedOperation('Use a PDF program for preblended masks.')
     const { pixels, alpha } = await decode(file, fig, true)
     const opacity =
       mask && spec
-        ? (await decode(file, { ...fig, ...spec, source: mask }, true)).pixels
+        ? packed
+          ? await jbig2(file, mask, mw, mh)
+          : (await decode(file, { ...fig, ...spec, source: mask }, true)).pixels
         : undefined
     if (!opacity && !alpha && !fig.stencil && a > 0 && e < 0 && !b && !c) {
       placeRgb(out, width, pixels, fig, sx, sy, x0, y0, x1, y1)
@@ -278,7 +306,11 @@ export async function compose(file: File, page: Page, layers: Figure[]) {
         if (u < 0 || u >= 1 || v < 0 || v >= 1) continue
         const index = Math.floor(v * h) * w + Math.floor(u * w)
         let opacityByte = alpha?.[index] ?? 255
-        if (opacity) {
+        if (opacity && packed) {
+          const mx = Math.floor(u * mw)
+          opacityByte =
+            (opacity[Math.floor(v * mh) * stride + (mx >> 3)] ?? 0) & (128 >> (mx & 7)) ? 255 : 0
+        } else if (opacity) {
           const m = opacity[(Math.floor(v * mh) * mw + Math.floor(u * mw)) * 3] ?? 0
           opacityByte = soft ? m : 255 - m
         }

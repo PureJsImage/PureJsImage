@@ -202,12 +202,6 @@ export async function readPdf(context: ScientificOpenContext, limits: Required<I
   const file = new File(await readExactly(source, 0, source.size, context))
   try {
     const { pages, figures } = await readPages(file, await file.open())
-    for (const fig of figures) {
-      if (fig.encoding === 'JBIG2Decode' || fig.mask === 'JBIG2Decode') {
-        const page = pages[fig.page - 1]
-        if (page) page.unsupported ??= 'JBIG2'
-      }
-    }
     const cache: Cache = {}
     const document = await arrayDocument(
       context,
@@ -257,8 +251,6 @@ export async function readPdf(context: ScientificOpenContext, limits: Required<I
         if (selected.unsupported === 'damaged')
           throw invalidInput(`Page ${number} is damaged. Try a PDF program to render it.`)
         if (selected.text || selected.drawings) refuse(selected)
-        if (selected.unsupported)
-          throw unsupportedOperation('This page uses JBIG2. Use a PDF program to render it.')
         if (!selected.scan) refuse(selected)
         const layers = figures
           .slice(selected.firstDataset, selected.firstDataset + selected.count)
