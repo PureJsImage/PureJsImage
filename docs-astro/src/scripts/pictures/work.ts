@@ -2,6 +2,7 @@
 import { inspect, type OpenView, openImage, openView, type ViewPicture } from 'purejsimage/browser'
 import { layoutOf } from '../../../../src/blocks/compare/picture.ts'
 import type { Area } from '../app/protocol.ts'
+import { previewCopy, search } from './search.ts'
 
 export type Address = { file: File; page?: number; frame?: number; dataset?: number }
 export type Options = { align?: 'auto'; tolerance?: number; ignore?: Area[] }
@@ -11,6 +12,8 @@ type Request = { after: Address; before: Address; options: Options }
 type Zoom = { area: Area } | { start: Point; end: Point; click: boolean }
 type Call<A, G> = { ask: A; give: G; part: string }
 export interface PictureCalls {
+  search: Call<Parameters<typeof search>[0], Awaited<ReturnType<typeof search>>>
+  previewCopy: Call<Parameters<typeof previewCopy>[0], Awaited<ReturnType<typeof previewCopy>>>
   pictures: Call<File, Awaited<ReturnType<typeof pictures>>>
   overview: Call<{ address: Address; model: string }, Awaited<ReturnType<typeof overview>>>
   detail: Call<Zoom, Awaited<ReturnType<typeof detail>>>
@@ -142,4 +145,4 @@ async function changes(
   }
 }
 
-export const pictureAnswers = { pictures, overview, detail, changes }
+export const pictureAnswers = { pictures, overview, detail, changes, search, previewCopy }
