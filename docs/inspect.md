@@ -89,11 +89,11 @@ Every call after `inspect` works on one plane of one dataset.
 | Option | Meaning |
 | --- | --- |
 | `dataset` | The zero-based `index` of the dataset in the file |
-| `page` | A scanned page of a PDF. The first page is 1. All other choices count from 0. |
-| `channel` | A spectral band or an image that the file stores for one channel. OpenEXR also takes a name. |
-| `component` | One value of each pixel, such as 0 for the red of a photo |
+| `page` | A scanned PDF page, from 1. The others count from 0. |
+| `channel` | A spectral band or stored channel. OpenEXR also takes a name. |
+| `component` | A value of each pixel, such as 0 for red |
 | `at` | Index on any other axis, such as `{ z: 3 }` |
-| `frame` | Frame of an animation or time series, or a page of a TIFF |
+| `frame` | Frame of an animation or time series, or a TIFF page |
 | `axes` | The two axes to show, such as `['x', 'z']` |
 | `level` | A smaller stored copy of a large image. 0 is full size. |
 | `reader` | A reader id, when the choice must not be automatic |
@@ -153,7 +153,7 @@ not measurements.
   counts, `described` is the value they stand for, by the rule in `conversion`. A point with
   `valid: false` is missing data. 64-bit integers and non-finite values are strings.
 - `extract(file, { region })` returns `npy`, `sidecar`, `sampleType` and `unit`. `npy` holds a
-  complete NumPy file with little-endian samples and the shape `[height, width]`, or
+  NumPy file with little-endian samples and the shape `[height, width]`, or
   `[height, width, components]`. `sidecar` is JSON text with the axes, units and source.
 - `extract` writes no file. One call covers up to 64 MiB of samples.
 - For numbers in JavaScript, use `openImage(file, { channel, at }).pixels()`. It gives a typed array,

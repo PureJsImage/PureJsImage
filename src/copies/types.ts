@@ -4,7 +4,9 @@ import type { Gray } from '../locate/features.ts'
 import type { PictureAddress } from '../picture.ts'
 export type Address = PictureAddress<string>
 export interface CopyOptions extends AbortOptions {
+  /** Pages, figures, layers and frames to read from one file, from 1 to 256. Defaults to 64. */
   maxEntriesPerFile?: number
+  /** Only with `of`. Candidates to check, from 1 to 1024. Without it, a search can stop early. */
   maxChecks?: number
   onProgress?: (event: {
     phase: 'read' | 'index' | 'search' | 'verify'
@@ -14,23 +16,36 @@ export interface CopyOptions extends AbortOptions {
   }) => void
 }
 export interface CopyFile<T = string> {
+  /** Opens this picture in `openImage`, `openView`, `convert` and the other calls. */
   picture: PictureAddress<T>
+  /** The decoder read a smaller picture. Exact pixels were not compared. */
   reduced?: boolean
+  /** Name of the entry in `links` and `groups`, such as `paper.pdf#dataset=0`. Not a path to open. */
   file: string
+  /** Pixels of the displayed picture. */
   width: number
   height: number
   format: string
+  /** Size of the file that holds the picture. */
   bytes: number
+  /** Estimate from 1 to 100. */
   jpegQuality?: number
+  /** Original, digitized or modified time, the first that the file has. */
   exifDate?: string
+  /** The time the photo was taken. */
   originalDate?: string
+  /** Image number that the camera wrote. Not a frame of the file. */
   frameNumber?: number
+  /** What was not read or compared. */
   note?: string
 }
 export interface CopyLink {
+  /** Name of an entry in `files`. */
   from: string
   to: string
+  /** What found the pair. */
   step: 'bytes' | 'pixels' | 'hash' | 'locate'
+  /** How `from` relates to `to`. `inside` means that `from` is a part of `to`. */
   kind:
     | 'identical'
     | 'equal-pixels'
@@ -43,25 +58,39 @@ export interface CopyLink {
     | 'variant'
     | 'edited'
     | 'separate-shot'
+  /** Why the pair is a `separate-shot`. */
   reason?: string
+  /** Corners of `from` in pixels of `to`, from the top left of `from`. They can lie outside `to`. */
   corners: { x: number; y: number }[]
+  /** Pixels of `to` for one pixel of `from`. */
   scale: number
+  /** Degrees clockwise, after the reflection. */
   turn: number
+  /** Reflected left to right. */
   mirrored: boolean
+  /** Dark and light are exchanged. */
   inverted: boolean
+  /** Fraction of the compared blocks with detail that agree, from 0 to 1. */
   same: number
+  /** Fraction of the area of `from` with matching detail, from 0 to 1. */
   share: number
 }
+/** A place of the picture in `of`. The picture in `of` is `from`, and `picture` is `to`. */
 export interface Place<T = string> extends Omit<CopyLink, 'from' | 'to'> {
   picture: PictureAddress<T>
+  /** Whole pixels of `picture` around the corners, cut at its edges. */
   box: { x: number; y: number; width: number; height: number }
 }
 export interface CopyReport<T = string> {
+  /** Where the picture in `of` occurs, closest agreement first. Empty without `of`. */
   places: Place<T>[]
   files: CopyFile<T>[]
+  /** Pictures joined by copy links. Empty with `of`. */
   groups: { name: string; pictures: PictureAddress<T>[]; files: string[]; links: CopyLink[] }[]
   links: CopyLink[]
+  /** Files that could not be read. The search went on without them. */
   failed: { file: string; message: string }[]
+  /** Limits that were reached and other reasons why a copy can be missing. */
   notes: string[]
   /** Files whose facts came from the index, with those that could not be read the last time either. */
   reused: number

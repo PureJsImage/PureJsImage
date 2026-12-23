@@ -53,24 +53,22 @@ Add `--max-checks 200` when a note says that candidates were not checked.
 `places` starts with the closest agreement. Each `picture` is a [picture address](https://github.com/PureJsImage/PureJsImage/blob/main/docs/picture-addresses.md).
 A folder search gives an absolute path. A list gives back the path, bytes or
 File you passed. Pass absolute paths if you will change the working directory.
-Use the address with `convert` or `openView`.
 The four `corners` trace the query in that picture's pixels. The integer
 `box` bounds them and stops at the picture edges. The origin is the top left.
-Shared regions, variants and likely separate shots can appear here. Check `kind` before acting.
+Check [`kind`](#read-the-links) before acting.
 
 A question returns matching entries in `files` and leaves `groups` and
 `links` empty. Exact matches need no pixel check. After a match the search
 also checks its group and links. A crop can lead to a whole photo with many
 more corners. The search can use those to find other versions.
 
-**Read `notes` before treating the list as complete.** The search checks
-up to 32 candidates to the end. With more, it stops after several misses or 128
-candidates. If it skips candidates, the note says why, gives
-the count and a value for `maxChecks`. Set it to an integer from 1 to 1024
-to keep checking up to that limit, even after misses. More checks can reopen
-more files. The count covers candidates the index identified. A tiny crop,
-a repeated pattern or an edit can escape the index or fail the pixel check.
-Try a larger crop with distinctive details.
+**Read `notes` before treating the list as complete.** The search checks up to
+32 candidates to the end. With more, it stops after several misses or 128
+candidates. If it skips candidates, the note says why, gives the count and a
+value for `maxChecks`. Set it to an integer from 1 to 1024 to keep checking up
+to that limit, even after misses. A tiny crop, a repeated pattern or an edit can
+escape the index or fail the pixel check. Try a larger crop with distinctive
+details.
 
 ## Zoom into a figure in a PDF
 
@@ -102,8 +100,7 @@ if (first) {
 
 In a browser pass the PDF files and a crop File. The same `openView` and
 `zoom` calls work there. A visual match estimates the edges. In a test with
-three JOSS papers, the box of a 1024 by 768 crop from figure index 2 of
-`joss-06775.pdf` was one pixel off on each axis in both Node and Firefox.
+a 1024 by 768 crop of a PDF figure, the box was one pixel off on each axis.
 
 ## Pictures in a file
 
@@ -127,17 +124,17 @@ that figure. A bare PDF includes its readable figures and scanned pages.
 Group and link names stay relative to the folder.
 
 Each file has a limit of 64 entries. Set `maxEntriesPerFile` from 1 to 256.
-Check `notes` for skipped entries. For JPEGs above four megapixels,
-`reduced: true` means the decoder made a smaller picture. Those entries
-support byte and visual matches. Exact pixel matches require a full decode.
+For JPEGs above
+four megapixels, `reduced: true` means the decoder made a smaller picture. Those
+entries support byte and visual matches. Exact pixel matches require a full decode.
 
 ## Read the links
 
-Check `failed` and `notes` first. A bad image has a file name and a message.
-The other files still get compared. Look in `files` for the dimensions, format
-and byte count. A standard JPEG quantization table can give an estimate in
-`jpegQuality`. When available, `exifDate` gives the original, digitized or
-modified time, in that order of preference. No time zone is assumed.
+Check `failed` and `notes` first. The other files still get compared. Look in
+`files` for the dimensions, format and byte count. A standard JPEG quantization
+table can give an estimate in `jpegQuality`. When available, `exifDate` gives
+the original, digitized or modified time, in that order of preference. No time
+zone is assumed.
 
 Each entry in `links` names two files. Its `step` says what found the pair.
 
@@ -146,7 +143,19 @@ Each entry in `links` names two files. Its `step` says what found the pair.
 | `bytes` | The files have the same SHA-256 digest. |
 | `pixels` | The dimensions, sample type, channel count and digest of decoded samples match. |
 | `hash` | The two image hashes were close and a pixel check passed. |
-| `locate` | Matching details or a small preview suggested a placement. A pixel check measured the agreement there. |
+| `locate` | Matching details or a small preview gave a position. A pixel check measured the agreement. |
+
+Its `kind` says how `from` relates to `to`. In `places`, `from` is the picture you asked for.
+
+| Kind | Meaning |
+| --- | --- |
+| `identical`, `equal-pixels` | The bytes or the decoded pixels are equal. |
+| `reencoded`, `resized`, `edited` | The whole picture, saved again, at another size or with changes. |
+| `turned`, `mirrored` | Also turned or reflected. It can be a part of `to`. |
+| `inside` | `from` is a part of `to`. |
+| `shared` | Only a region of `from` is in `to`. A photo has this kind for its own crop. |
+| `variant` | Details line up but pixels differ. |
+| `separate-shot` | Probably another photo of the scene. |
 
 Read `corners` as the four corners of `from` in the displayed pixels of `to`,
 starting at the top left of `from`. A scale of 2 doubles the length of a side.
@@ -156,27 +165,23 @@ the fraction of the whole source view covered by agreeing blocks.
 
 A group contains files connected by copy links. Its name is the first file
 name in sort order. Two group members can be connected through another file.
-A `shared` region, such as one photo on two pages, and a `variant`, where details
-line up but pixels differ, appear only in `links`. Neither connects groups.
-A common crop cannot join two pages with a `shared` or `variant` link.
+`shared` and `variant` links do not join groups. A common crop cannot join two such pages.
 When crops on one sheet have no common area, their positions stay in `links` only.
-Check visual matches before acting. They use brightness and can miss color
-changes, tiny crops and pictures with little unique detail.
+Visual matches use brightness and can miss color changes, tiny crops and pictures
+with little unique detail.
 
 ### Separate shots
 
-A `separate-shot` link has a `reason` and keeps the pair out of the same
-group. The check looks for different original capture times, camera image
-numbers or raw picture dimensions. For aligned photos of the same size it
-also checks fine detail in up to 64 patches of 24 by 24 pixels. Movement
-in different directions can give away a second shot even when the camera
-recorded the same second. Large JPEGs can need a second decode at full
-resolution for this check.
+A `separate-shot` link has a `reason` and keeps the pair apart. The check looks
+for different original capture times, camera image numbers or raw picture
+dimensions. For aligned photos of the same size it also checks fine detail in up
+to 64 patches of 24 by 24 pixels. Movement in different directions can give away
+a second shot even when the camera recorded the same second.
 
-This is a warning based on evidence. Edits and changed metadata can trigger
-it. Two exposures can still end up together if the scene was still or the
-movement fell between patches. Small pictures and resized photos can lack
-comparable details. Keep the originals until you have inspected the files.
+Edits and changed metadata can trigger this warning. Two exposures can still end
+up together if the scene was still or the movement fell between patches. Small
+pictures and resized photos can lack comparable details. Keep the originals
+until you have inspected the files.
 
 ## Scientific files
 

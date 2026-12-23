@@ -29,8 +29,11 @@ export const pdfReaderDescriptor = {
 export interface PdfReport {
   pageCount: number
   pages: readonly Page[]
+  /** Signed permission word of a protected PDF. */
   permissions?: number
+  /** The table of objects was damaged. Check page and figure numbers. */
   rebuilt: boolean
+  /** Figures that the list in `datasets` leaves out. */
   omittedDatasets: number
 }
 function picture(fig: Figure): Picture {

@@ -13,8 +13,11 @@ import { verify } from './verify.ts'
 
 export type LocateInput<Input> = PictureInput<Input, SelectionOptions>
 export interface LocateOptions<Input> {
+  /** The picture to search. */
   in: LocateInput<Input>
+  /** Choices for the first picture, such as `region` or `signal`. */
   part?: SelectionOptions
+  /** Choices for the picture in `in`. */
   whole?: SelectionOptions
 }
 

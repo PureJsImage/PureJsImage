@@ -6,15 +6,28 @@ export interface Location {
   answer: 'yes'
   kind: 'shared' | 'copy' | 'variant'
   reason: string
+  /**
+   * Corners of the part in pixels of the whole, from the top left of the part. The first pixel has
+   * its center at (0.5, 0.5). Corners can lie outside the whole.
+   */
   corners: { x: number; y: number }[]
+  /** Degrees clockwise, after the reflection. */
   turn: number
+  /** Pixels of the whole for one pixel of the part. */
   scale: number
+  /** Reflected left to right. */
   mirrored: boolean
+  /** Dark and light are exchanged. */
   inverted: boolean
+  /** Fraction of the compared blocks with detail that agree, from 0 to 1. */
   same: number
+  /** Fraction of the part that lies inside the whole, from 0 to 1. */
   inside: number
+  /** Fraction of the area of the part with matching detail, from 0 to 1. */
   share: number
+  /** Matching rectangles in pixels of the part. They are approximate. */
   regions: Region[]
+  /** Takes a point of the part to the whole, as `toWhole` does. */
   matrix: Matrix
   toWhole: (x: number, y: number) => { x: number; y: number }
   toPart: (x: number, y: number) => { x: number; y: number }
