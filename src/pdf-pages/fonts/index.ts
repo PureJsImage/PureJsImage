@@ -104,8 +104,9 @@ export async function openPageFont(
       : undefined
   const collection =
     ordering && /^(Japan1|Korea1|GB1|CNS1|KR)$/u.test(ordering) ? ordering : cmap?.collection
+  const conflict = cmap?.collection && cmap.collection !== collection
   const cjk =
-    collection && !unknownMap ? (await import('./cjk.ts')).collection(collection) : undefined
+    collection && !unknownMap ? (await import('./cid.ts')).collection(collection) : undefined
   const language =
     collection === 'Japan1'
       ? 'jp'
@@ -242,7 +243,7 @@ export async function openPageFont(
   }
   let points = 0
   function resolve(code: number, bytes: number): PageGlyph {
-    const mapped = cmap?.get(code, bytes) ?? (composite ? undefined : code)
+    const mapped = conflict ? undefined : (cmap?.get(code, bytes) ?? (composite ? undefined : code))
     let unreliable =
       uncertain ||
       typeof mapped !== 'number' ||

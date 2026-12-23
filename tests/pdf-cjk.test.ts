@@ -201,3 +201,22 @@ it('reports a conflict between a Unicode CMap and ToUnicode', async () => {
   expect(result.lines.flat()[0]?.[0]).toBe('A')
   expect(result.notes.join()).toContain('Check the character map')
 })
+
+it('distinguishes proportional, half width and Unicode variants for PDF advances', async () => {
+  for (const [name, hex, cid] of [
+    ['UniJIS-UCS2-H', '007c', 93],
+    ['UniJIS-UTF16-H', '007c', 99],
+    ['UniJIS-UCS2-HW-H', '0041', 264],
+    ['90msp-RKSJ-H', '41', 34],
+    ['UniGB-UCS2-H', '3127', 734],
+    ['UniGB-UTF16-H', '3127', 737],
+  ] as const) {
+    const result = await read(`/${name}`, hex, '', '', [], '', `/W[${cid}[600]]`)
+    expect(result.lines.flat()[0]?.[3], name).toBe(6)
+  }
+})
+it('warns if the named map and font use different collections', async () => {
+  const result = await read('/UniGB-UCS2-H', '4e2d', 'CNS1')
+  expect(result.lines.flat()[0]?.[0]).toBe('中')
+  expect(result.notes.join()).toContain('Check the character map')
+})
