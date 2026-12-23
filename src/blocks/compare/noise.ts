@@ -429,7 +429,7 @@ interface Profile {
   readonly squares: Float64Array
 }
 
-/** Compression and resizing take more from a mark than the sums can tell. Found on 80 pictures. */
+/** Compression and resizing take more from a mark than the sums can tell. Tuned on 34 pictures. */
 const spareFor = (scale: number) => (scale < 0.6 ? 1.4 : 1.15)
 
 function profileOf(side: number, start: number, blur: number, half: number): Profile {
