@@ -1,0 +1,21 @@
+scripts/harbor-samples.ts
+  s_236702903813a3::t_778b5a1037611b 1,3,7,77-80
+docs-astro/public/demo-data/app/SOURCES.md
+  s_236702903813a3::t_778b5a1037611b 44,46,48
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9c0e520ad09802c43263867428f6ee8d12d591f7",
+  "prompts": {},
+  "sessions": {
+    "s_236702903813a3": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a085-de64-76b0-9dab-be5e58791a91",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
