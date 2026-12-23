@@ -850,13 +850,14 @@ merged. They fixed what they could prove with a failing test. What they left ope
 | PDF | 27 files with 867 pages and 2,241 placements against Poppler, 1,440 reads against the code before | Smaller pages that lost a strip or mixed hidden colors into the ink, output after a cancelled read | Memory and time of smaller pages, see below |
 
 - **Brightness of a raw photo.** A small preview inside the file can still guide the brightness when its light and dark areas
-  have the same order. The reviewer built a preview of another picture that passes. No camera file of the 28 has one, and
-  without a guide many phone photos come out much darker than the camera shows them. So the default stays. The report says that
-  another picture can pass, and `dng-raw` gives the recorded exposure alone. The gain is not reported. It is known only after
+  have the same order. The reviewer built a preview of another picture that passes, and recommends the recorded exposure as the
+  default. We keep the guide. It is used in 14 of our 28 camera files, and in all of them the preview shows the same photo. The mean
+  brightness is then within 7 of 255 of the camera's own picture. With the recorded exposure alone it is off by 4 to 88. The report says
+  that another picture can pass, and `dng-raw` gives the recorded exposure. The gain is not reported. It is known only after
   the pixels were read.
-- **Smaller PDF pages.** Reading all ink at full size made them right, and 3 to 8 times slower. In 12 pages of three scans the hidden colors
-  differ from the ink by 7 to 42 of 255, and by 140 when the ink holds the whole page. Below 64 the ink is read smaller, and
-  a page at an eighth of the size is off by 0.2 to 1.1 of 255 on average. Above it the ink is read at full size.
+- **Smaller PDF pages.** Reading all ink at full size made them right, and 3 to 6 times slower at an eighth of the size. In 10 pages of three
+  scans the hidden colors differ from the ink by 7 to 42 of 255, and by 140 when the ink holds the whole page. Below 64 the ink is
+  read smaller, and these pages are off by 0.2 to 1.1 of 255 on average at an eighth of the size. Above it the ink is read at full size.
 - **Extreme values in every field.** Ten small PSD and DNG files got extreme values at each of their first 6,000 bytes. The list has
   413,659 changes. An even sample of 74,411 was tried, two files completely, and nothing was found.
 
