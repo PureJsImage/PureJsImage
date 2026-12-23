@@ -981,7 +981,11 @@ that no matcher was installed, and built its own. Four places now lead to the sa
   For requests that do not fit, 0.1.0 opened for 2 of 30 and the new description for 1 of 10, both in Claude Code with the tasks of
   0.29.0. With the line, agents also read the guide for 15 of 30 (Claude Code) and 9 of 30 (Codex) requests that do not need it.
 - The line works best in both clients. Codex shows only the names and paths of skills at the start, so the name matters more than the
-  description there. Open decision: one skill, or three skills named by task.
+  description there.
+- Decided: version 0.2.0 has three skills in one plugin, `image-processing-with-purejsimage`,
+  `find-and-compare-pictures-with-purejsimage` and `extract-pictures-from-pdf-with-purejsimage`. The package name is always part of a
+  skill name, so people see which library they get. In Codex the general skill opened for 10 of 20 fitting requests with the
+  package name and for none of 20 as `convert-resize-and-inspect-images`.
 - The recipes of the skill pass with the package of this branch, in Node.js and Chrome.
 - The skill learns to find copies, compare, look and read PDF pictures after these functions are on npm.
 - [Issue 118](https://github.com/PureJsImage/PureJsImage/issues/118) has the rollout plan and the state of each directory.
