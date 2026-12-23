@@ -1,0 +1,44 @@
+docs-astro/src/scripts/pdf/main.ts
+  s_2e5ebeda0985de::t_cfd95f7c2df8b6 1-494
+  s_2e5ebeda0985de::t_bfc3c46b27d591 495-501
+docs-astro/src/data/pdf-examples.ts
+  s_2e5ebeda0985de::t_b4c4a78fdf75fd 1-47
+docs-astro/src/pages/pdf.astro
+  s_2e5ebeda0985de::t_2a35797a8e1632 1-253
+docs-astro/src/pages/pdf.md.ts
+  s_2e5ebeda0985de::t_edc2bea5f1580f 1-5
+docs-astro/src/scripts/app/library.ts
+  s_2e5ebeda0985de::t_34888093d51b62 23,213
+docs-astro/src/scripts/app/protocol.ts
+  s_2e5ebeda0985de::t_a6d1de4ca29864 5,139
+docs-astro/src/scripts/pdf/find.ts
+  s_2e5ebeda0985de::t_3391d386e165b0 1-85
+docs-astro/src/scripts/pdf/notes.ts
+  s_2e5ebeda0985de::t_564830bf225a9a 1-37
+docs-astro/src/scripts/pdf/paper.ts
+  s_2e5ebeda0985de::t_d94d1a2d0603f1 1-130
+docs-astro/src/scripts/pictures/work.ts
+  s_2e5ebeda0985de::t_77281bf69ba079 55
+docs-astro/src/styles/pdf-tool.css
+  s_2e5ebeda0985de::t_181a192ed834af 1-257
+docs/pdf-tool.md
+  s_2e5ebeda0985de::t_c6430ba50bf510 1-96
+tests/pdf-tool.test.ts
+  s_2e5ebeda0985de::t_48a94ed8e0f4b2 1-95
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f79e20c3346e813e3c1e64489d43d9d6bc6af13f",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
