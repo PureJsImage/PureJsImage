@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { extract, inspect } from '../src/inspect/index.ts'
 import type {
   DigitalMicrographByteOrder,
   DigitalMicrographGroupNode,
@@ -14,6 +15,7 @@ import {
 import type { ImageSource, ImageSourceReadOptions } from '../src/source.ts'
 import { MemorySource } from '../src/source.ts'
 import { HttpRangeSource } from '../src/sources/http-range.ts'
+import { middlePlane, readStoredTiles } from './helpers/stored-tiles.ts'
 import { HostileSource } from './hostile-source.ts'
 
 interface FixtureValue {
@@ -200,10 +202,19 @@ interface ReaderImageFixture {
   readonly dataType: number
   readonly dimensions: readonly number[]
   readonly type: NumericFixtureType
+  readonly storage?: 'boolean' | 'complex'
   readonly values: readonly number[]
   readonly name?: string
   readonly marker?: 'encrypted' | 'external'
   readonly semantics?: 'eels' | '4d-stem' | 'diffraction-image'
+}
+
+const collectBlocks = async (
+  blocks: AsyncIterable<{ readonly data: Uint8Array }>,
+): Promise<number[]> => {
+  const bytes: number[] = []
+  for await (const b of blocks) bytes.push(...b.data)
+  return bytes
 }
 
 const readerImage = (
@@ -243,7 +254,24 @@ const readerImage = (
     imageDataChildren.push({
       kind: 'value',
       name: 'Data',
-      info: [20n, descriptorCode[fixture.type], BigInt(fixture.values.length)],
+      info:
+        fixture.storage === 'complex'
+          ? [
+              20n,
+              15n,
+              0n,
+              2n,
+              0n,
+              descriptorCode[fixture.type],
+              0n,
+              descriptorCode[fixture.type],
+              BigInt(fixture.values.length / 2),
+            ]
+          : [
+              20n,
+              fixture.storage === 'boolean' ? 8n : descriptorCode[fixture.type],
+              BigInt(fixture.values.length),
+            ],
       payload: numericArrayPayload(fixture.type, fixture.values, byteOrder),
     })
   }
@@ -1033,6 +1061,8 @@ describe('DigitalMicrograph scientific reader', () => {
       { x: 1, y: 0, width: 2, height: 1, data: [0, 8, 0, 9] },
       { x: 1, y: 1, width: 2, height: 1, data: [0, 11, 0, 12] },
     ])
+    const stored = await readStoredTiles(dataset, middlePlane(dataset, ['x', 'y']))
+    expect(stored).toMatchObject({ tile: [3, 1], tiles: 2, same: true })
     const descriptorMetadata = document.datasets[0]?.descriptor.metadata
     expect(descriptorMetadata).toMatchObject({
       'purejsimage:gatan': {
@@ -1190,7 +1220,7 @@ describe('DigitalMicrograph scientific reader', () => {
     }
   })
 
-  it('maps fixture-proven packed BGRA to RGBA and preserves neutral 4D axis order', async () => {
+  it('maps packed BGR to RGB without the padding byte and preserves neutral 4D axis order', async () => {
     const byteOrder = 'little-endian' as const
     const packedDocument = await digitalMicrographReader.open({
       primary: {
@@ -1206,7 +1236,7 @@ describe('DigitalMicrograph scientific reader', () => {
                   dataType: 23,
                   dimensions: [2, 1],
                   type: 'int32',
-                  values: [0x0401_0203, 0x0805_0607],
+                  values: [0x0001_0203, 0x0005_0607],
                 },
               ],
               byteOrder,
@@ -1220,7 +1250,9 @@ describe('DigitalMicrograph scientific reader', () => {
     for await (const block of packed.readPlane({ displayAxes: ['x', 'y'], fixedIndices: [] })) {
       packedBlocks.push(...block.data)
     }
-    expect(packedBlocks).toEqual([1, 2, 3, 4, 5, 6, 7, 8])
+    // Read as alpha, the zero padding byte would hide the whole picture.
+    expect(packed.descriptor.components.map(({ kind }) => kind)).toEqual(['red', 'green', 'blue'])
+    expect(packedBlocks).toEqual([1, 2, 3, 5, 6, 7])
 
     const values = Array.from({ length: 16 }, (_value, index) => index + 1)
     const source = new TrackingSource(
@@ -1365,7 +1397,47 @@ describe('DigitalMicrograph scientific reader', () => {
     ])
   })
 
-  it('keeps supported images while reporting one-dimensional entries exactly', async () => {
+  it('tells the thumbnail that the file lists from its main image', async () => {
+    const byteOrder = 'little-endian' as const
+    const images = readerImages(
+      [1, 5].map((value) => ({
+        dataType: 6,
+        dimensions: [2, 2],
+        type: 'uint8',
+        values: [value, 2, 3, 4],
+      })),
+      byteOrder,
+    )
+    const index: FixtureValue = {
+      kind: 'value',
+      name: 'ImageIndex',
+      info: [5n],
+      payload: int32Payload(0, byteOrder),
+    }
+    const thumbnails: FixtureGroup = {
+      kind: 'group',
+      name: 'Thumbnails',
+      children: [{ kind: 'group', name: '', children: [index] }],
+    }
+    const roles = async (children: readonly FixtureNode[]) => {
+      const bytes = encodedFile(3, byteOrder, children)
+      const primary = { id: 'dm', name: 'image.dm3', source: new MemorySource(bytes) }
+      return (await digitalMicrographReader.open({ primary })).datasets.map(({ role }) => role)
+    }
+    expect(await roles([...images, thumbnails])).toEqual(['thumbnail', 'main'])
+    expect(await roles(images)).toEqual(['main', 'main'])
+
+    const file = encodedFile(3, byteOrder, [...images, thumbnails])
+    const { message, next } = await inspect(file, { name: 'image.dm3' })
+    expect(message).toBe(
+      'This file has 2 datasets. "dataset" 1 is the main picture and the default.',
+    )
+    expect(next).toEqual(expect.arrayContaining(['--dataset', '1']))
+    const { npy } = await extract(file, { name: 'image.dm3' })
+    expect([...npy.slice(-4)]).toEqual([5, 2, 3, 4])
+  })
+
+  it('exposes offset signal windows independently of the image thumbnail', async () => {
     const byteOrder = 'little-endian' as const
     const document = await digitalMicrographReader.open({
       primary: {
@@ -1386,13 +1458,112 @@ describe('DigitalMicrograph scientific reader', () => {
         ),
       },
     })
-    expect(document.datasets.map(({ id }) => id)).toEqual(['image-0'])
-    expect(document.metadata).toMatchObject({
-      unsupportedDatasets: [{ imageIndex: 1, reason: 'is a one-dimensional signal' }],
-    })
+    expect(document.datasets.map(({ id }) => id)).toEqual(['image-0', 'image-1'])
+    const series = await document.openDataset('image-1')
+    expect(series.descriptor.capabilities.planeReads.kind).toBe('none')
+    if (!series.readSeries) throw new Error('Missing series reader')
+    const data: number[] = []
+    for await (const b of series.readSeries({
+      axisId: 'x',
+      fixedIndices: [],
+      start: 1,
+      length: 1,
+    })) {
+      expect(b.start).toBe(1)
+      data.push(...b.data)
+    }
+    expect(data).toEqual([64, 0, 0, 0])
+    await expect(
+      collectBlocks(
+        series.readPlane({
+          displayAxes: ['x', 'y'],
+          fixedIndices: [],
+          x: 0,
+          y: 0,
+          width: 1,
+          height: 1,
+        }),
+      ),
+    ).rejects.toThrow('readSeries')
   })
 
-  it('rejects complex, undocumented, encrypted, external, and rank-1-only images exactly', async () => {
+  it.each(['little-endian', 'big-endian'] as const)(
+    'reads %s real/imaginary pairs and binary masks with independent region bounds',
+    async (byteOrder) => {
+      const images: ReaderImageFixture[] = [
+        {
+          dataType: 3,
+          dimensions: [2, 1, 2],
+          type: 'float32',
+          storage: 'complex',
+          values: [1, 2, 3, 4, 5, 6, 7, -8],
+        },
+        {
+          dataType: 13,
+          dimensions: [2, 1],
+          type: 'float64',
+          storage: 'complex',
+          values: [0, 0, 7, -8],
+        },
+        {
+          dataType: 14,
+          dimensions: [2, 2],
+          type: 'uint8',
+          storage: 'boolean',
+          values: [1, 0, 0, 1],
+        },
+        { dataType: 14, dimensions: [1, 1], type: 'uint8', storage: 'boolean', values: [2] },
+        { dataType: 10, dimensions: [3], type: 'uint16', values: [1, 2, 3] },
+      ]
+      const primary = {
+        id: 'pairs',
+        name: 'pairs.dm4',
+        source: new MemorySource(encodedFile(4, byteOrder, readerImages(images, byteOrder))),
+      }
+      const doc = await digitalMicrographReader.open({ primary })
+      const region = {
+        displayAxes: ['x', 'y'] as const,
+        fixedIndices: [],
+        x: 1,
+        y: 0,
+        width: 1,
+        height: 1,
+      }
+      for (const [id, type] of [
+        ['image-0', 'float32'],
+        ['image-1', 'float64'],
+      ] as const) {
+        const dataset = await doc.openDataset(id)
+        expect(dataset.descriptor.components.map((c) => c.id)).toEqual(['real', 'imaginary'])
+        const values: number[] = []
+        for await (const block of dataset.readPlane({
+          ...region,
+          fixedIndices: type === 'float32' ? [{ axisId: 'z', index: 1 }] : [],
+        })) {
+          expect(block.format.channels).toBe(2)
+          values.push(...block.data)
+        }
+        expect(values).toEqual([...numericArrayPayload(type, [7, -8], 'big-endian')])
+      }
+      const mask = await doc.openDataset('image-2')
+      const bytes: number[] = []
+      for await (const block of mask.readPlane({ ...region, x: 0, width: 2, height: 2 }))
+        bytes.push(...block.data)
+      expect(bytes).toEqual([1, 0, 0, 1])
+      const invalid = await doc.openDataset('image-3')
+      await expect(collectBlocks(invalid.readPlane({ ...region, x: 0 }))).rejects.toThrow('0 or 1')
+      const capped = await createDigitalMicrographReader({ limits: { maxRegionBytes: 3 } }).open({
+        primary,
+      })
+      const signal = await capped.openDataset('image-4')
+      if (!signal.readSeries) throw new Error('Missing series reader')
+      await expect(
+        collectBlocks(signal.readSeries({ axisId: 'x', fixedIndices: [], start: 1, length: 2 })),
+      ).rejects.toThrow('maxRegionBytes')
+    },
+  )
+
+  it('rejects unsupported complex layouts, undocumented, encrypted and external images', async () => {
     const cases: readonly {
       readonly fixture: ReaderImageFixture
       readonly message: string
@@ -1426,8 +1597,14 @@ describe('DigitalMicrograph scientific reader', () => {
         message: 'uses unsupported externally referenced image content',
       },
       {
-        fixture: { dataType: 2, dimensions: [4], type: 'float32', values: [1, 2, 3, 4] },
-        message: 'is a one-dimensional signal',
+        fixture: {
+          dataType: 27,
+          dimensions: [2, 2],
+          type: 'float32',
+          storage: 'complex',
+          values: [1, 2, 3, 4],
+        },
+        message: 'uses unsupported complex or packed-complex DataType 27',
       },
     ]
     for (const [caseIndex, testCase] of cases.entries()) {

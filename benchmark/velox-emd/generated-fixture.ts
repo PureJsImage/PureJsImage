@@ -15,7 +15,7 @@ import {
 } from '../hdf5/generated-object-fixture.ts'
 
 export interface GeneratedVeloxEmdFixtureOptions {
-  readonly variant?: 'image' | 'fft' | 'pruned'
+  readonly variant?: 'image' | 'rectangular' | 'fft' | 'pruned'
   readonly imageCount?: number
   readonly userBlockBytes?: number
   readonly metadataBytes?: number
@@ -194,7 +194,13 @@ export const createGeneratedVeloxEmdFixture = (
   const rawData =
     variant === 'fft'
       ? complexFloat32Bytes()
-      : uint16Bytes(Array.from({ length: 12 }, (_value, index) => index + 1))
+      : variant === 'rectangular'
+        ? // /Data/Image/.../Data stores rows, columns, frames. Each pair is one pixel.
+          uint16Bytes([
+            0, 100, 1, 101, 2, 102, 3, 103, 10, 110, 11, 111, 12, 112, 13, 113, 20, 120, 21, 121,
+            22, 122, 23, 123,
+          ])
+        : uint16Bytes(Array.from({ length: 12 }, (_value, index) => index + 1))
   const datatype =
     variant === 'fft'
       ? createGeneratedCompoundDatatypeMessage({
@@ -237,7 +243,7 @@ export const createGeneratedVeloxEmdFixture = (
     )
     fixture.bytes.set(
       dataset(
-        [3n, 2n, 2n],
+        variant === 'rectangular' ? [3n, 4n, 2n] : [2n, 3n, 2n],
         datatype,
         createGeneratedContiguousLayoutMessage({
           version: 4,

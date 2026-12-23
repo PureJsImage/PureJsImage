@@ -17,45 +17,33 @@ import { Image } from './image-library.ts'
 describe('immutable image pipelines', () => {
   it('selects the closest safe JPEG decode scale for common large-image outputs', () => {
     const region = { x: 0, y: 0, width: 6000, height: 4000 }
-    expect(
-      selectDecodeScaleDenominator(6000, 4000, region, [{ type: 'resize', width: 200 }], true),
-    ).toBe(8)
-    expect(
-      selectDecodeScaleDenominator(6000, 4000, region, [{ type: 'resize', width: 800 }], true),
-    ).toBe(4)
-    expect(
-      selectDecodeScaleDenominator(6000, 4000, region, [{ type: 'resize', width: 1200 }], true),
-    ).toBe(4)
+    expect(selectDecodeScaleDenominator(region, [{ type: 'resize', width: 200 }], true)).toBe(8)
+    expect(selectDecodeScaleDenominator(region, [{ type: 'resize', width: 800 }], true)).toBe(4)
+    expect(selectDecodeScaleDenominator(region, [{ type: 'resize', width: 1200 }], true)).toBe(4)
     expect(
       selectDecodeScaleDenominator(
-        6000,
-        4000,
         { x: 1001, y: 501, width: 3999, height: 2999 },
         [{ type: 'resize', width: 200 }],
         true,
       ),
-    ).toBe(8)
+    ).toBe(1)
     expect(
       selectDecodeScaleDenominator(
-        6000,
-        4000,
         { x: 333, y: 0, width: 5334, height: 4000 },
         [{ type: 'resize', width: 1200, height: 900 }],
         true,
       ),
-    ).toBe(4)
+    ).toBe(1)
     expect(
       selectDecodeScaleDenominator(
-        6000,
-        4000,
-        { x: 1000, y: 500, width: 4000, height: 3000 },
+        { x: 1000, y: 504, width: 4000, height: 3000 },
         [{ type: 'resize', width: 200 }],
         true,
       ),
     ).toBe(8)
   })
 
-  it('keeps northstar crop-resize samples after aligned scaled JPEG decode', async () => {
+  it('keeps northstar crop-resize samples with the exact JPEG crop', async () => {
     const fixture = 'benchmark/corpus/files/old-faithful-6000x4000.jpg'
     if (!existsSync(fixture)) return
     const encoded = await (await Image.open(await readFile(fixture)))
@@ -314,7 +302,7 @@ describe('immutable image pipelines', () => {
         bitDepth: 16,
         sampleFormat: 'unsigned-integer',
       }),
-      createDecoder: async () => ({
+      createDecoder: async (_source, _limits, options) => ({
         width: 3,
         height: 1,
         pixelFormat: 'gray16',
@@ -325,6 +313,7 @@ describe('immutable image pipelines', () => {
           progressive: false,
         },
         async *decode(request: DecodeRequest = {}): AsyncGenerator<PixelBlock> {
+          expect(options?.displayWindow).toBe(true)
           request.signal?.throwIfAborted()
           yield {
             x: 0,

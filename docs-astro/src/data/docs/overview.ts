@@ -24,8 +24,14 @@ await photo.autoOrient()
       expected:
         'Open avatar.jpg. You should see a 160 × 160 JPEG with the left and right edges cropped. Only part of the sun remains.',
       links: [
+        {
+          href: '/playground/#width=160&height=160',
+          label: 'Try this crop and move the focal point',
+        },
         { href: '/docs/resize-and-crop/', label: 'Compare five resize modes' },
+        { href: '/resize-image-nodejs/#file', label: 'Keep the whole photo inside 320 × 320' },
         { href: '/docs/browser/', label: 'Use a browser File or Blob' },
+        { href: '/compress-image-before-upload/#try', label: 'Try a 100 KB upload limit' },
         { href: '/docs/input-limits/', label: 'Set limits for user uploads' },
       ],
     },
@@ -61,18 +67,93 @@ await photo.autoOrient()
 
 export const science: Chapter = {
   id: 'science',
-  title: 'Scientific images and maps',
+  title: 'Scientific images',
   summary:
-    'Use an image codec to make a preview. Choose a scientific reader when you need the original numbers, units or axes. For map coordinates, start with the geographic tools.',
+    'Use an image codec to make a preview. Choose a scientific reader when you need the original numbers, units or axes of a microscope, telescope or detector file.',
+  runtime: 'Node.js',
   sections: [
     {
-      id: 'inspect',
-      title: 'Find the right reader',
-      text: 'Look up your file extension and check the required companion files. For example, an ENVI header describes the data, but you also need the file that holds the samples.',
+      id: 'quick',
+      title: 'Find out what a file is and measure it',
+      text: 'Install `purejsimage`, save the sample below as hela-z.gsf and save the code as an `.mjs` file. `inspect` finds the reader by itself. If the file holds several images or planes, `openImage` stops and lists the choices. In a browser, pass a File in place of the path.',
+      code: `import { inspect, openImage } from 'purejsimage'
+
+const { format, datasets } = await inspect('hela-z.gsf')
+const [surface] = datasets
+console.log(format, surface.width, surface.height, surface.sampleType, surface.components[0].unit)
+
+const table = await openImage('hela-z.gsf').statistics().table()
+const { min, max, mean } = table.row(0)
+for (const value of [min, max, mean]) console.log(value.toExponential(3))`,
+      expected:
+        'The code prints `Gwyddion Simple Field 300 300 float32 m`, then the smallest height `1.288e-6`, the largest `1.430e-6` and the mean `1.359e-6`, all in metres.',
       links: [
+        {
+          href: '/demo-data/scientific/hela/hela-z.gsf',
+          label: 'Sample height map of a HeLa cell',
+        },
+        {
+          href: '/docs/image-inspector/',
+          label: 'Preview a file, read one value or save an array',
+        },
+        { href: '/docs/blocks/', label: 'Count and measure objects' },
+      ],
+    },
+    {
+      id: 'numbers',
+      title: 'Open a file with its own reader',
+      text: 'Use a reader when you want a small bundle or many reads from one open file. Each format has its own import, named after the format: `purejsimage/scientific/readers/czi` exports `cziReader`, and `tiff` (also for OME-TIFF), `lif`, `nd2`, `fits`, `hdf5` and `mrc` work in the same way. This example also works in 0.28.0.',
+      code: `import { measureScientificPlane } from 'purejsimage/scientific'
+import { createScientificPathContext } from 'purejsimage/scientific/node'
+import { gsfReader } from 'purejsimage/scientific/readers/gsf'
+
+const file = await gsfReader.open(await createScientificPathContext('hela-z.gsf'))
+try {
+  // A file can hold several images. This one has a single height map.
+  console.log(file.datasets.map(({ id }) => id))
+  const image = await file.openDataset(file.datasets[0].id)
+  const { axes, components, sampleType } = image.descriptor
+  for (const { id, length, unit, coordinates } of axes)
+    console.log(id, length, coordinates.step, unit)
+  console.log(sampleType, components[0].unit)
+
+  // Show two axes. Fix any other axis, such as a channel or a depth, at one index.
+  const others = axes.filter(({ id }) => id !== 'x' && id !== 'y')
+  const fixedIndices = others.map(({ id }) => ({ axisId: id, index: 0 }))
+  const { range, mean } = await measureScientificPlane(image, {
+    plane: { displayAxes: ['x', 'y'], fixedIndices },
+    range: { mode: 'dataset' },
+    statistics: { mean: true },
+  })
+  for (const value of [range.min, range.max, mean]) console.log(value.toExponential(3))
+} finally {
+  await file.close?.()
+}`,
+      expected:
+        'The code prints the name `surface`, two axes of 300 samples with a step of 8.33e-8 m, `float32 m`, then the smallest height `1.288e-6`, the largest `1.430e-6` and the mean `1.359e-6`, all in metres.',
+      links: [
+        {
+          href: '/demo-data/scientific/hela/hela-z.gsf',
+          label: 'Sample height map of a HeLa cell',
+        },
+        { href: '/recipes/gsf.md', label: 'Measure the height difference of two points' },
         { href: '/scientific-formats/', label: 'Find a format and copy its import' },
+        { href: '/docs/medical-images/', label: 'Read DICOM and NIfTI files' },
+        { href: '/docs/maps/', label: 'Read GeoTIFF maps and satellite images' },
+      ],
+    },
+    {
+      id: 'inspect',
+      title: 'Files that need a second file',
+      text: 'Check the required companion files of your format. For example, an ENVI header describes the data, but you also need the file that holds the samples.',
+      links: [
+        {
+          href: '/docs/image-inspector/',
+          label: 'Preview a file and read native values',
+        },
         { href: '/scientific/', label: 'Inspect a sample or open a local file' },
         { href: '/scientific/envi/', label: 'Read an ENVI header and its data' },
+        { href: '/scientific/astronomy/', label: 'Read a FITS cube or stack telescope images' },
       ],
     },
     {
@@ -91,9 +172,29 @@ export const science: Chapter = {
       title: 'Measure the original samples',
       text: 'A rendered PNG can lose precision or map intensities to display colors. Read the numeric samples before rendering if you need a measurement. The scientific application APIs are in alpha.',
       links: [
+        { href: '/scientific/gsf/#cell', label: 'Compare two heights on a HeLa cell section' },
         { href: '/api/#entry-scientific-readers', label: 'Import a reader' },
         { href: '/api/#scientific', label: 'Read pixels and release blocks' },
         { href: '/scientific/platform/', label: 'Measure a region of interest' },
+      ],
+    },
+    {
+      id: 'repeat',
+      title: 'Save and repeat a measurement',
+      text: 'Move the peak boundaries on a Raman map and check how the ratio changes. Save the selected channels, result and validity mask. To run the examples locally, install `purejsimage`.',
+      links: [
+        { href: '/scientific/measurements/', label: 'Plan a measurement and check its cost' },
+        { href: '/scientific/registered/', label: 'Measure EDS counts on a microscope image' },
+        { href: '/scientific/raman/', label: 'Explore a WDF map and spectrum' },
+        { href: '/scientific/eds/', label: 'Compare BCF map counts and the stored EDS spectrum' },
+        { href: '/scientific/spectral-windows/', label: 'Calculate several spectral windows' },
+        { href: '/scientific/hdf5/', label: 'Set a cache limit for decoded HDF5 chunks' },
+        {
+          href: '/scientific/ome-zarr-writing/',
+          label: 'Write a calibrated Leica stack to OME-Zarr',
+        },
+        { href: '/scientific/reproducibility/', label: 'Verify the saved bundle' },
+        { href: '/cli/', label: 'Install and use the local CLI' },
       ],
     },
   ],

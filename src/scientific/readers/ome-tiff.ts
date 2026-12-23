@@ -1,18 +1,28 @@
 import type { AbortOptions } from '../../abort.ts'
 import { throwIfAborted } from '../../abort.ts'
-import { invalidInput } from '../../errors.ts'
-import { limitExceeded } from '../../errors.ts'
 import { openTiffDocument } from '../../codecs/tiff.ts'
+import { isTiff } from '../../codecs/tiff-signature.ts'
+import { invalidInput, limitExceeded, truncatedInput, unsupportedOperation } from '../../errors.ts'
+import { readGdalValues } from '../../geotiff.ts'
+import { storedUnit } from '../../netcdf/cf.ts'
 import type { ImageSource } from '../../source.ts'
+import { gdalValues } from '../../tiff/gdal-values.ts'
+import type { ScientificResolutionAxisCoordinates } from '../dataset.ts'
+import { normalizeScientificDatasetDescriptor } from '../dataset.ts'
 import { toScientificDataset } from '../dataset-adapters.ts'
-import { omeTiffImageCount, openOmeTiff } from '../ome-tiff.ts'
+import { probeMicroManagerIndex } from '../formats/micro-manager-index.ts'
+import { openOmeTiffImage, readOmeTiffMetadata } from '../ome-tiff.ts'
 import type {
   ScientificDocument,
   ScientificOpenContext,
   ScientificReader,
   ScientificReaderDescriptor,
 } from '../reader.ts'
-import { createScientificDatasetIdentity, identifyScientificDataset } from '../reader.ts'
+import {
+  createScientificDatasetIdentity,
+  identifyScientificDataset,
+  normalizeScientificRelativeName,
+} from '../reader.ts'
 import { resourceHasHint } from './shared.ts'
 
 const imageDescriptionTag = 270
@@ -21,11 +31,11 @@ const maximumProbeReadBytes = 16_384
 
 export const omeTiffReaderDescriptor: ScientificReaderDescriptor = Object.freeze({
   id: 'purejsimage/ome-tiff',
-  version: '1.0.0',
+  version: '1.2.0',
   format: 'OME-TIFF',
   extensions: Object.freeze(['tif', 'tiff']),
   mediaTypes: Object.freeze(['image/tiff', 'image/x-tiff']),
-  capabilities: Object.freeze({ resources: 'single', datasets: 'multiple', axes: 'xyzct' }),
+  capabilities: Object.freeze({ resources: 'companion-set', datasets: 'multiple', axes: 'xyzct' }),
 })
 
 const isTiffPrefix = (bytes: Uint8Array): boolean =>
@@ -54,7 +64,7 @@ const probeRead = async (
     offset > source.size ||
     length > source.size - offset
   ) {
-    throw invalidInput(`OME-TIFF probe range ${offset}+${length} is outside the source`)
+    throw truncatedInput(`OME-TIFF probe range ${offset}+${length} is outside the source`)
   }
   const bytes = await source.read(offset, length, {
     ...(signal === undefined ? {} : { signal }),
@@ -85,13 +95,23 @@ const unsigned = (
 
 const firstIfdOmeXml = async (
   source: ImageSource,
+  ndpi: boolean,
   signal: AbortSignal | undefined,
-): Promise<boolean> => {
+): Promise<'ome' | 'indexed' | false> => {
   if (source.size < 8) return false
   const header = await probeRead(source, 0, Math.min(source.size, 16), signal)
   if (!isTiffPrefix(header)) return false
   const littleEndian = header[0] === 0x49
   const version = unsigned(header, 2, 2, littleEndian, 'version')
+  // Large NDPI slides use a classic signature with an eight-byte offset.
+  // Reading just its low word can land inside compressed image data.
+  if (ndpi && littleEndian && version === 42 && source.size > 0xffffffff) {
+    const offset = new DataView(header.buffer, header.byteOffset, header.byteLength).getBigUint64(
+      4,
+      true,
+    )
+    if (offset > 0xffffffffn && offset < BigInt(source.size)) return false
+  }
   const bigTiff = version === 43
   if (bigTiff) {
     if (
@@ -113,6 +133,7 @@ const firstIfdOmeXml = async (
   if (firstIfdOffset < minimumIfdOffset) {
     throw invalidInput('OME-TIFF probe found an invalid first IFD offset')
   }
+  const indexed = await probeMicroManagerIndex(source, signal ? { signal } : {}, header)
   const countWidth = bigTiff ? 8 : 2
   const entryBytes = bigTiff ? 20 : 12
   const inlineBytes = bigTiff ? 8 : 4
@@ -161,7 +182,8 @@ const firstIfdOmeXml = async (
               prefixBytes,
               signal,
             )
-      return containsOmeXml(value)
+      if (!containsOmeXml(value)) return false
+      return indexed ? 'indexed' : 'ome'
     }
   }
   return false
@@ -169,9 +191,15 @@ const firstIfdOmeXml = async (
 
 export const omeTiffReader: ScientificReader = Object.freeze({
   descriptor: omeTiffReaderDescriptor,
+  matchesHeader: isTiff,
   async probe(context: Readonly<ScientificOpenContext>) {
     throwIfAborted(context.signal)
-    if (!(await firstIfdOmeXml(context.primary.source, context.signal))) {
+    const profile = await firstIfdOmeXml(
+      context.primary.source,
+      resourceHasHint(context.primary, ['ndpi'], ['image/x-ndpi']),
+      context.signal,
+    )
+    if (!profile) {
       return Object.freeze({ confidence: 0, reason: 'OME-TIFF signature/XML is absent' })
     }
     const hinted = resourceHasHint(
@@ -180,7 +208,7 @@ export const omeTiffReader: ScientificReader = Object.freeze({
       omeTiffReaderDescriptor.mediaTypes,
     )
     return Object.freeze({
-      confidence: hinted ? 1 : 0.99,
+      confidence: hinted && profile === 'ome' ? 1 : 0.99,
       reason: hinted ? 'OME-TIFF bytes and resource hint match' : 'OME-TIFF bytes match',
     })
   },
@@ -189,13 +217,56 @@ export const omeTiffReader: ScientificReader = Object.freeze({
     const tiff = await openTiffDocument(context.primary.source, {
       ...(context.signal === undefined ? {} : { signal: context.signal }),
     })
-    const imageCount = await omeTiffImageCount(tiff)
+    const metadata = await readOmeTiffMetadata(tiff)
+    const imageCount = metadata.images.length
+    if (imageCount === 0) throw invalidInput('OME-TIFF contains no images')
+    const openCompanion = async (name: string) => {
+      const base = context.primary.name ?? ''
+      const relative =
+        base.slice(0, base.lastIndexOf('/') + 1) + normalizeScientificRelativeName(name)
+      const resource = await context.companions?.resolve(
+        { kind: 'relative-name', name: relative },
+        context.signal === undefined ? {} : { signal: context.signal },
+      )
+      if (!resource || resource.id === context.primary.id) {
+        throw unsupportedOperation(`Unresolved external OME-TIFF file ${name}`)
+      }
+      const file = await openTiffDocument(
+        resource.source,
+        context.signal === undefined ? {} : { signal: context.signal },
+      )
+      return { resource, file, uuid: (await readOmeTiffMetadata(file)).uuid }
+    }
+    const files = new Map<string, ReturnType<typeof openCompanion>>()
     const entries = await Promise.all(
       Array.from({ length: imageCount }, async (_, index) => {
-        const legacy = await openOmeTiff(tiff, index)
-        const levels = legacy.resolutionLevels.map(({ level, width, height }) =>
-          Object.freeze({
+        const resources = new Map([[context.primary.id, context.primary]])
+        const legacy = await openOmeTiffImage(tiff, metadata, index, async (name, uuid) => {
+          let pending = files.get(name)
+          if (!pending) {
+            if (files.size >= 256) throw limitExceeded('Too many OME-TIFF companion files')
+            pending = openCompanion(name)
+            files.set(name, pending)
+          }
+          const companion = await pending
+          if (companion.uuid !== uuid) throw invalidInput('OME-TIFF companion UUID mismatch')
+          resources.set(companion.resource.id, companion.resource)
+          return companion.file
+        })
+        const levels = legacy.resolutionLevels.map(({ level, width, height }) => {
+          const axisCoordinates: ScientificResolutionAxisCoordinates[] = []
+          // SubIFDs span the same field of view with fewer samples along each axis.
+          if (level > 0 && legacy.physicalSizeX) {
+            const step = legacy.physicalSizeX.value * (legacy.sizeX / width)
+            axisCoordinates.push({ axisId: 'x', coordinates: { type: 'linear', origin: 0, step } })
+          }
+          if (level > 0 && legacy.physicalSizeY) {
+            const step = legacy.physicalSizeY.value * (legacy.sizeY / height)
+            axisCoordinates.push({ axisId: 'y', coordinates: { type: 'linear', origin: 0, step } })
+          }
+          return Object.freeze({
             level,
+            ...(axisCoordinates.length ? { axisCoordinates } : {}),
             axisLengths: Object.freeze([
               { axisId: 'x', length: width },
               { axisId: 'y', length: height },
@@ -203,36 +274,66 @@ export const omeTiffReader: ScientificReader = Object.freeze({
               { axisId: 'channel', length: legacy.channels.length },
               { axisId: 'time', length: legacy.sizeT },
             ]),
-          }),
-        )
+          })
+        })
         const id = `image-${index}`
         const identity = await createScientificDatasetIdentity({
           reader: omeTiffReaderDescriptor,
           datasetId: id,
-          resources: [context.primary],
+          resources: [...resources.values()],
+        })
+        const timing = legacy.timeAxis
+        const timeAttribute =
+          timing?.coordinates.type === 'lookup' ? '/Plane@DeltaT' : '@TimeIncrement'
+        const adapted = toScientificDataset(legacy, {
+          levels,
+          semanticSingletonAxes: ['z', 'channel', 'time'],
+          calibrationEvidence: {
+            ...(timing === undefined
+              ? {}
+              : {
+                  time: {
+                    kind: 'embedded' as const,
+                    resourceId: context.primary.id,
+                    locator: `ome:Image/${index}/Pixels${timeAttribute}`,
+                  },
+                }),
+            x: {
+              kind: 'embedded',
+              resourceId: context.primary.id,
+              locator: `ome:Image/${index}/Pixels@PhysicalSizeX`,
+            },
+            y: {
+              kind: 'embedded',
+              resourceId: context.primary.id,
+              locator: `ome:Image/${index}/Pixels@PhysicalSizeY`,
+            },
+            z: {
+              kind: 'embedded',
+              resourceId: context.primary.id,
+              locator: `ome:Image/${index}/Pixels${legacy.zAxis ? '/Plane@PositionZ' : '@PhysicalSizeZ'}`,
+            },
+          },
+        })
+        const profile = await readGdalValues(legacy.firstPlane)
+        const { noData } = profile
+        const descriptor = normalizeScientificDatasetDescriptor({
+          ...adapted.descriptor,
+          axes: adapted.descriptor.axes.map((axis) =>
+            axis.id === 'z' && legacy.zAxis ? { ...axis, ...legacy.zAxis } : axis,
+          ),
+          components: adapted.descriptor.components.map((component, i) => {
+            const { unit, scale, offset } = gdalValues(profile, i)
+            return { ...component, ...storedUnit(unit, scale, offset) }
+          }),
+          ...(typeof noData === 'number' && Number.isFinite(noData) ? { noDataValue: noData } : {}),
         })
         const dataset = identifyScientificDataset(
-          toScientificDataset(legacy, {
-            levels,
-            semanticSingletonAxes: ['z', 'channel', 'time'],
-            calibrationEvidence: {
-              x: {
-                kind: 'embedded',
-                resourceId: context.primary.id,
-                locator: `ome:Image/${index}/Pixels@PhysicalSizeX`,
-              },
-              y: {
-                kind: 'embedded',
-                resourceId: context.primary.id,
-                locator: `ome:Image/${index}/Pixels@PhysicalSizeY`,
-              },
-              z: {
-                kind: 'embedded',
-                resourceId: context.primary.id,
-                locator: `ome:Image/${index}/Pixels@PhysicalSizeZ`,
-              },
-            },
-          }),
+          {
+            descriptor,
+            ...(adapted.storage ? { storage: adapted.storage } : {}),
+            readPlane: (request) => adapted.readPlane(request),
+          },
           identity,
         )
         return Object.freeze({ id, dataset, identity })

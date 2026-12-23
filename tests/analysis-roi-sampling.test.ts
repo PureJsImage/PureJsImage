@@ -205,7 +205,7 @@ describe('deterministic ROI line sampling plans', () => {
       spacingSpace: 'physical',
       interpolation: 'nearest',
     })
-    expect(plan.distanceUnit).toBe('um')
+    expect(plan.distanceUnit).toBe('µm')
     expect([...(plan.physicalCoordinates ?? [])]).toEqual([0, 8, 0, 6, 0, 4, 0, 2, 0, 0])
     expect([...plan.pixelCoordinates]).toEqual([0.5, 0.5, 0.5, 1.5, 0.5, 2.5, 0.5, 3.5, 0.5, 4.5])
   })

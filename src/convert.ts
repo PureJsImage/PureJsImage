@@ -1,5 +1,6 @@
 import type { AbortOptions } from './abort.ts'
 import { throwIfAborted } from './abort.ts'
+import { canvasBackground } from './canvas-color.ts'
 import type { PixelColorSemantics } from './color.ts'
 import { invalidInput, unsupportedOperation } from './errors.ts'
 import { type PixelBlock, type PixelFormat, pixelStorage } from './pixel.ts'
@@ -93,15 +94,6 @@ const writeSample = (data: Uint8Array, offset: number, value: number, maximum: n
   }
 }
 
-const background = (value: `#${string}`, maximum: number): readonly [number, number, number] => {
-  const scale = maximum / 255
-  return [
-    Number.parseInt(value.slice(1, 3), 16) * scale,
-    Number.parseInt(value.slice(3, 5), 16) * scale,
-    Number.parseInt(value.slice(5, 7), 16) * scale,
-  ]
-}
-
 export const convertedPixelColorSemantics = (
   semantics: PixelColorSemantics | undefined,
   outputFormat: PixelFormat,
@@ -125,6 +117,8 @@ export const convertPixelBlocks = async function* (
   options: Readonly<ConvertPixelFormatOptions>,
   abort: Readonly<AbortOptions> = {},
   sampleBitDepths?: readonly number[],
+  byteAlpha = false,
+  canvasColor?: PixelColorSemantics,
 ): AsyncGenerator<PixelBlock> {
   validateConvertPixelFormatOptions(options)
   if (!isConvertiblePixelFormat(inputFormat)) {
@@ -165,7 +159,9 @@ export const convertPixelBlocks = async function* (
   const range = options.range
   const backgroundValues =
     options.alphaRemoval?.mode === 'background'
-      ? background(options.alphaRemoval.background, outputMaximum)
+      ? canvasBackground(options.alphaRemoval.background, canvasColor, outputMaximum !== 255).map(
+          (v) => v * (outputMaximum / 255),
+        )
       : undefined
 
   for await (const block of blocks) {
@@ -182,6 +178,53 @@ export const convertPixelBlocks = async function* (
         throw invalidInput('Pixel conversion received an invalid pixel block')
       }
       const stride = block.width * outputBytesPerPixel
+      if (byteAlpha) {
+        // An upstream decoder may yield the whole frame. Bound the extra
+        // storage for alpha helpers to 64 KiB or a single wide row.
+        const capacity = Math.max(1, Math.floor(65536 / stride))
+        for (let firstRow = 0; firstRow < block.height; firstRow += capacity) {
+          const height = Math.min(capacity, block.height - firstRow)
+          const data = new Uint8Array(stride * height)
+
+          // Full-range byte formats only. The executor skips identity conversions.
+          const source = block.data
+          const alpha = Math.round((options.alpha ?? 1) * 255)
+          for (let y = 0, dst = 0; y < height; y++) {
+            throwIfAborted(abort.signal)
+            const start = (y + firstRow) * block.stride
+            for (let i = start; i < start + inputRowBytes; i += inputBytesPerPixel) {
+              if (inputBytesPerPixel === 1) {
+                const v = Number(source[i])
+                data[dst++] = v
+                data[dst++] = v
+                data[dst++] = v
+              } else if (backgroundValues) {
+                const a = Number(source[i + 3])
+                for (let c = 0; c < 3; c++)
+                  data[dst++] = Math.round(
+                    (Number(source[i + c]) * a + Number(backgroundValues[c]) * (255 - a)) / 255,
+                  )
+              } else {
+                data[dst++] = Number(source[i])
+                data[dst++] = Number(source[i + 1])
+                data[dst++] = Number(source[i + 2])
+              }
+              if (outputBytesPerPixel === 4) data[dst++] = alpha
+            }
+          }
+          yield {
+            x: block.x,
+            y: block.y + firstRow,
+            width: block.width,
+            height,
+            stride,
+            format: options.format,
+            data,
+            ...(colorSemantics && { colorSemantics }),
+          }
+        }
+        continue
+      }
       const data = new Uint8Array(stride * block.height)
       const view = new DataView(block.data.buffer, block.data.byteOffset, block.data.byteLength)
       for (let row = 0; row < block.height; row += 1) {

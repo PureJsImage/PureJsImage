@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   build:
-    # Main pushes already uploaded the Node 22 check's Pages artifact in ci.yml.
+    # Main pushes already uploaded the primary check's Pages artifact in ci.yml.
     if: github.event_name == 'workflow_dispatch'
     name: Build Pages artifact
     runs-on: ubuntu-latest
@@ -32,11 +32,11 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version-file: .nvmrc
           cache: npm
 
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --workspaces=false
 
       - name: Validate repository
         run: npm run check
@@ -52,11 +52,36 @@ jobs:
           include-hidden-files: true
           path: benchmark/.tmp/docs-site
 
+  # The pages describe the version in package.json. A release reaches main before npm has it.
+  # Until then the website keeps the last release. After publishing, run this workflow once.
+  version:
+    name: Look for this version on npm
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      published: ${{ steps.npm.outputs.published }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Look for this version on npm
+        id: npm
+        run: |
+          version=$(node -p "require('./package.json').version")
+          status=$(curl --silent --show-error --retry 3 --output /dev/null --write-out '%{http_code}' "https://registry.npmjs.org/purejsimage/$version")
+          case "$status" in
+            200) echo "published=true" >> "$GITHUB_OUTPUT" ;;
+            404) echo "::notice::purejsimage $version is not on npm yet, so the website stays as it is. Publish it, then run this workflow again." ;;
+            *) echo "::error::npm answered $status for purejsimage $version"; exit 1 ;;
+          esac
+
   deploy:
     name: Deploy GitHub Pages
-    needs: build
+    needs: [build, version]
     if: >-
-      !cancelled() && (needs.build.result == 'success' ||
+      !cancelled() && needs.version.outputs.published == 'true' && (needs.build.result == 'success' ||
       (github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.build.result == 'skipped'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -77,7 +102,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version-file: .nvmrc
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5

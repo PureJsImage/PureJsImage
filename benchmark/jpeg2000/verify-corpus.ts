@@ -105,7 +105,8 @@ const fixtures: readonly FixtureExpectation[] = [
     height: 11,
     colorSpace: 'sRGB',
     lossless: true,
-    decodedSha256: '1caffb955b68341ee2341acbd77d4c9d20e97f98cfee7f8da4bd37bf74c03637',
+    // OpenJPEG via Rasterio, rounded to 8 bits for the RGBA comparison.
+    decodedSha256: '7929a55f4d41e4e6e57f72b6ba576b9befbb82e5b2c10e9c67c390140d2806df',
   },
   {
     file: 'openjpeg-lossless-gray16.jp2',

@@ -1,6 +1,8 @@
+import { Buffer } from 'node:buffer'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { brotliCompressSync, constants, gzipSync } from 'node:zlib'
+import { promisify } from 'node:util'
+import { brotliCompress, constants, gzip } from 'node:zlib'
 import { build } from 'esbuild'
 import { measurePackageFootprint } from '../benchmark/lib/package-footprint.ts'
 import type { EngineKind, EngineMetadata, PackageFootprint } from '../benchmark/types.ts'
@@ -20,6 +22,7 @@ import {
   readCapabilityManifest,
   type ScientificReaderCapability,
 } from './capability-manifest.ts'
+import { leaveOutLoadedOnUse } from './loads-on-use.ts'
 import {
   type PackageJsonSurface,
   parsePackageJsonSurface,
@@ -436,25 +439,29 @@ const readPackageJson = async (path: string): Promise<unknown> =>
 const readPackageSurface = async (repositoryDirectory: string): Promise<PackageJsonSurface> =>
   parsePackageJsonSurface(await readPackageJson(join(repositoryDirectory, 'package.json')))
 
+const installedVersion = async (directory: string, name: string) => {
+  const parsed = await readPackageJson(packageJsonPath(directory, name))
+  if (!isRecord(parsed) || typeof parsed.version !== 'string') {
+    throw new Error(`Invalid installed package metadata: ${name}`)
+  }
+  return parsed.version
+}
+
 const packageDetails = async (
   target: BundleTarget,
   repositoryDirectory: string,
-  footprintCache: Map<string, PackageFootprint>,
-  versionCache: Map<string, string>,
+  footprintCache: Map<string, Promise<PackageFootprint>>,
+  versionCache: Map<string, Promise<string>>,
 ): Promise<{ footprint: PackageFootprint; version: string }> => {
   const packageNames = target.packageNames ?? [target.packageName]
   const packageVersions: string[] = []
   for (const packageName of packageNames) {
     let version = versionCache.get(packageName)
     if (version === undefined) {
-      const parsed = await readPackageJson(packageJsonPath(repositoryDirectory, packageName))
-      if (!isRecord(parsed) || typeof parsed.version !== 'string') {
-        throw new Error(`Invalid installed package metadata: ${packageName}`)
-      }
-      version = parsed.version
+      version = installedVersion(repositoryDirectory, packageName)
       versionCache.set(packageName, version)
     }
-    packageVersions.push(version)
+    packageVersions.push(await version)
   }
   const version =
     packageNames.length === 1
@@ -477,10 +484,21 @@ const packageDetails = async (
       packageName: target.packageName,
       ...(target.packageNames === undefined ? {} : { packageNames: target.packageNames }),
     }
-    footprint = await measurePackageFootprint({ engine, repositoryDirectory })
+    footprint = measurePackageFootprint({ engine, repositoryDirectory })
     footprintCache.set(footprintKey, footprint)
   }
-  return { footprint, version }
+  return { footprint: await footprint, version }
+}
+
+// Use Node's existing compression pool for independent entries.
+const brotliAsync = promisify(brotliCompress)
+const gzipAsync = promisify(gzip)
+const compressedSizes = async (bytes: Uint8Array) => {
+  const [br, gz] = await Promise.all([
+    brotliAsync(bytes, { params: { [constants.BROTLI_PARAM_QUALITY]: 11 } }),
+    gzipAsync(bytes, { level: 9 }),
+  ])
+  return { brotliBytes: br.byteLength, gzipBytes: gz.byteLength }
 }
 
 const measureBundle = async (
@@ -488,8 +506,19 @@ const measureBundle = async (
   repositoryDirectory: string,
 ): Promise<{ brotliBytes: number; gzipBytes: number; minifiedBytes: number }> => {
   const split = target.splitOutput !== undefined
+  const root = target.contents.includes("'./src/index.ts'")
   const result = await build({
     bundle: true,
+    external:
+      target.id === 'jimp'
+        ? // Jimp's debug dependency optionally probes supports-color. Only the Node-RED
+          // test host installs it, so measure the same Jimp graph with or without workspaces.
+          ['supports-color']
+        : root && !target.id.startsWith('core')
+          ? // Bundlers drop openImage() and run() when an app does not call them. The two core
+            // entries count them, because Node.js loads them with the package.
+            ['./src/blocks/open-node.ts']
+          : [],
     charset: 'utf8',
     format: 'esm',
     legalComments: 'none',
@@ -504,6 +533,7 @@ const measureBundle = async (
         }
       : {}),
     platform: 'node',
+    plugins: root ? [leaveOutLoadedOnUse] : [],
     stdin: {
       contents: target.contents,
       loader: 'ts',
@@ -526,19 +556,14 @@ const measureBundle = async (
   if (selected.length === 0 || minifiedBytes === 0) {
     throw new Error(`esbuild produced no selected output for ${target.name}`)
   }
-  const output = new Uint8Array(minifiedBytes)
-  let offset = 0
-  for (const file of selected) {
-    output.set(file.contents, offset)
-    offset += file.contents.byteLength
-  }
-  return {
-    brotliBytes: brotliCompressSync(output, {
-      params: { [constants.BROTLI_PARAM_QUALITY]: 11 },
-    }).byteLength,
-    gzipBytes: gzipSync(output, { level: 9 }).byteLength,
-    minifiedBytes,
-  }
+  const output =
+    selected.length === 1 && selected[0]
+      ? selected[0].contents
+      : Buffer.concat(
+          selected.map((file) => file.contents),
+          minifiedBytes,
+        )
+  return { ...(await compressedSizes(output)), minifiedBytes }
 }
 
 const measureWasmAsset = async (
@@ -547,10 +572,7 @@ const measureWasmAsset = async (
 ): Promise<WasmAssetMetric> => {
   const bytes = await readFile(join(repositoryDirectory, target.sourceEntry))
   return {
-    brotliBytes: brotliCompressSync(bytes, {
-      params: { [constants.BROTLI_PARAM_QUALITY]: 11 },
-    }).byteLength,
-    gzipBytes: gzipSync(bytes, { level: 9 }).byteLength,
+    ...(await compressedSizes(bytes)),
     id: target.id,
     name: target.name,
     rawBytes: bytes.byteLength,
@@ -581,8 +603,8 @@ const targetEntry = (target: BundleTarget): BundleEntry => ({
 const targetMetric = async (
   target: BundleTarget,
   repositoryDirectory: string,
-  footprintCache: Map<string, PackageFootprint>,
-  versionCache: Map<string, string>,
+  footprintCache: Map<string, Promise<PackageFootprint>>,
+  versionCache: Map<string, Promise<string>>,
 ): Promise<PackageMetric> => {
   const [bundle, details] = await Promise.all([
     measureBundle(target, repositoryDirectory),
@@ -606,53 +628,168 @@ const targetMetric = async (
   }
 }
 
+// Family labels in display order, with the reader IDs in each.
+export const scientificReaderFamilies: Readonly<Record<string, readonly string[]>> = {
+  'Common raster and whole-slide': [
+    'purejsimage/png',
+    'purejsimage/jpeg',
+    'purejsimage/webp',
+    'purejsimage/bmp',
+    'purejsimage/jp2',
+    'purejsimage/tiff',
+    'purejsimage/ome-tiff',
+    'purejsimage/ims',
+    'purejsimage/bdv',
+    'purejsimage/lif',
+    'purejsimage/nd2',
+    'purejsimage/czi',
+    'purejsimage/lsm',
+    'purejsimage/scn',
+    'purejsimage/flir',
+    'purejsimage/scanimage',
+    'purejsimage/philips-tiff',
+    'purejsimage/micro-manager',
+    'purejsimage/dv',
+    'purejsimage/oir',
+    'purejsimage/ventana',
+    'purejsimage/mirax',
+    'purejsimage/ndpi',
+    'purejsimage/ome-zarr',
+    'purejsimage/aperio-svs',
+  ],
+  'Electron microscopy': [
+    'purejsimage/digital-micrograph',
+    'purejsimage/tia-ser',
+    'purejsimage/tia-emi',
+    'purejsimage/ncem-emd',
+    'purejsimage/h5oina',
+    'purejsimage/ebsp',
+    'purejsimage/eer',
+    'purejsimage/empad',
+    'purejsimage/bcf',
+    'purejsimage/edax',
+    'purejsimage/mla-xpoints',
+    'purejsimage/zspy',
+    'purejsimage/delmic',
+    'purejsimage/hspy',
+    'purejsimage/velox-emd',
+    'purejsimage/blockfile',
+    'purejsimage/mib',
+    'purejsimage/arina',
+    'purejsimage/elid',
+    'purejsimage/semper',
+    'purejsimage/tvips',
+    'purejsimage/panta-rhei',
+  ],
+  'AFM, SPM, and surface metrology': [
+    'purejsimage/gsf',
+    'purejsimage/nanonis-3ds',
+    'purejsimage/gwy',
+    'purejsimage/nanoscope',
+    'purejsimage/datx',
+    'purejsimage/lext',
+    'purejsimage/opdx',
+    'purejsimage/al3d',
+    'purejsimage/bcrf',
+    'purejsimage/frt',
+    'purejsimage/mdt',
+    'purejsimage/mi',
+    'purejsimage/opd',
+    'purejsimage/plu',
+    'purejsimage/plux',
+    'purejsimage/vk',
+    'purejsimage/sdf',
+    'purejsimage/nid',
+    'purejsimage/jpk',
+    'purejsimage/metropro',
+    'purejsimage/nanonis-sxm',
+    'purejsimage/igor-binary-wave',
+    'purejsimage/digital-surf',
+    'purejsimage/x3p',
+  ],
+  'Medical and volume interchange': [
+    'purejsimage/mgh',
+    'purejsimage/afni',
+    'purejsimage/minc2',
+    'purejsimage/chgcar',
+    'purejsimage/xsf',
+    'purejsimage/opendx',
+    'purejsimage/vti',
+    'purejsimage/par-rec',
+    'purejsimage/segy',
+    'purejsimage/dsn6',
+    'purejsimage/gaussian-cube',
+    'purejsimage/mrc',
+    'purejsimage/nrrd',
+    'purejsimage/meta-image',
+    'purejsimage/nifti',
+    'purejsimage/dicom',
+    'purejsimage/minc1',
+  ],
+  Astronomy: [
+    'purejsimage/pds4',
+    'purejsimage/pds3',
+    'purejsimage/vicar',
+    'purejsimage/isis3',
+    'purejsimage/fits',
+    'purejsimage/asdf',
+    'purejsimage/xisf',
+    'purejsimage/astro-zarr',
+  ],
+  'Weather, radar and satellite': [
+    'purejsimage/grib1',
+    'purejsimage/grib2',
+    'purejsimage/odim-h5',
+    'purejsimage/nexrad-level2',
+    'purejsimage/sentinel1',
+  ],
+  'Spectroscopy and detector interchange': [
+    'purejsimage/envi',
+    'purejsimage/eiger',
+    'purejsimage/edf',
+    'purejsimage/smv',
+    'purejsimage/jobin-yvon',
+    'purejsimage/trivista',
+    'purejsimage/spx',
+    'purejsimage/hamamatsu-img',
+    'purejsimage/kcd',
+    'purejsimage/ge-detector',
+    'purejsimage/fit2d',
+    'purejsimage/fit2d-mask',
+    'purejsimage/mpa',
+    'purejsimage/mar345',
+    'purejsimage/sfrm',
+    'purejsimage/cbf',
+    'purejsimage/rpl',
+    'purejsimage/imzml',
+    'purejsimage/tofwerk',
+    'purejsimage/sdt',
+    'purejsimage/spe',
+    'purejsimage/ptu',
+    'purejsimage/sif',
+    'purejsimage/evt3',
+    'purejsimage/wdf',
+    'purejsimage/emsa',
+    'purejsimage/ebsd-text',
+  ],
+  'Raw numeric interchange': [
+    'purejsimage/npy',
+    'purejsimage/mat5',
+    'purejsimage/n5',
+    'purejsimage/neuroglancer',
+    'purejsimage/zarr',
+    'purejsimage/mat',
+    'purejsimage/npz',
+    'purejsimage/hdf5',
+    'purejsimage/netcdf4',
+    'purejsimage/nexus',
+  ],
+}
+
 const readerFamily = (reader: ScientificReaderCapability): string => {
-  const groups: Readonly<Record<string, readonly string[]>> = {
-    'Common raster and whole-slide': [
-      'purejsimage/png',
-      'purejsimage/jpeg',
-      'purejsimage/webp',
-      'purejsimage/bmp',
-      'purejsimage/jp2',
-      'purejsimage/tiff',
-      'purejsimage/ome-tiff',
-      'purejsimage/ome-zarr',
-      'purejsimage/aperio-svs',
-    ],
-    'Electron microscopy': [
-      'purejsimage/digital-micrograph',
-      'purejsimage/tia-ser',
-      'purejsimage/tia-emi',
-      'purejsimage/ncem-emd',
-      'purejsimage/velox-emd',
-      'purejsimage/blockfile',
-      'purejsimage/mib',
-    ],
-    'AFM, SPM, and surface metrology': [
-      'purejsimage/gsf',
-      'purejsimage/nanonis-sxm',
-      'purejsimage/igor-binary-wave',
-      'purejsimage/digital-surf',
-      'purejsimage/x3p',
-    ],
-    'Medical and volume interchange': [
-      'purejsimage/mrc',
-      'purejsimage/nrrd',
-      'purejsimage/meta-image',
-      'purejsimage/nifti',
-      'purejsimage/dicom',
-    ],
-    'Spectroscopy and detector interchange': [
-      'purejsimage/envi',
-      'purejsimage/fits',
-      'purejsimage/cbf',
-      'purejsimage/rpl',
-      'purejsimage/emsa',
-      'purejsimage/ebsd-text',
-    ],
-    'Raw numeric interchange': ['purejsimage/npy'],
-  }
-  const family = Object.entries(groups).find(([, readerIds]) => readerIds.includes(reader.id))?.[0]
+  const family = Object.entries(scientificReaderFamilies).find(([, readerIds]) =>
+    readerIds.includes(reader.id),
+  )?.[0]
   if (family === undefined) throw new Error(`Scientific reader ${reader.id} has no format family`)
   return family
 }
@@ -660,15 +797,7 @@ const readerFamily = (reader: ScientificReaderCapability): string => {
 const readerGroups = (
   readers: readonly ScientificReaderMetric[],
 ): readonly ScientificReaderGroup[] => {
-  const order = [
-    'Common raster and whole-slide',
-    'Electron microscopy',
-    'AFM, SPM, and surface metrology',
-    'Medical and volume interchange',
-    'Spectroscopy and detector interchange',
-    'Raw numeric interchange',
-  ] as const
-  return order.flatMap((label) => {
+  return Object.keys(scientificReaderFamilies).flatMap((label) => {
     const groupReaders = readers.filter((reader) => reader.family === label)
     if (groupReaders.length === 0) return []
     return [
@@ -750,8 +879,9 @@ export const measurePackageMetrics = async (
     repositoryDirectory,
     targets: [...pureTargets, ...competitorTargets],
   })
-  const footprintCache = new Map<string, PackageFootprint>()
-  const versionCache = new Map<string, string>()
+  // All entry points start together. Share in-flight reads only within this measurement.
+  const footprintCache = new Map<string, Promise<PackageFootprint>>()
+  const versionCache = new Map<string, Promise<string>>()
   const targets = await Promise.all(
     [...pureTargets, ...competitorTargets].map((target) =>
       targetMetric(target, repositoryDirectory, footprintCache, versionCache),

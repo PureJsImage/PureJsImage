@@ -1,12 +1,21 @@
 import type { AbortOptions } from './abort.ts'
-import type { CodecRegistry, ImageCodec } from './codec.ts'
+import type { CodecRegistry, EncodeRequest, ImageCodec, ImageEncoder } from './codec.ts'
 import type { ImageLimits } from './limits.ts'
 import type { PipelineOperation } from './pipeline.ts'
 import type { ImageRuntime } from './runtime.ts'
 import type { ImageSource } from './source.ts'
 
-export const imageExecutionPlanInput = Symbol('purejsimage.imageExecutionPlanInput')
+// smart-crop and variants may be loaded separately from the core browser bundle.
+export const imageExecutionPlanInput = Symbol.for('purejsimage.imageExecutionPlanInput')
 export const directImageExecutionPlan = Symbol('purejsimage.directImageExecutionPlan')
+
+/** Lets a caller of variants() look at the final rows of each output while they are written. */
+export const observeVariant = Symbol('purejsimage.observeVariant')
+export type VariantObserver = (
+  name: string,
+  encoder: ImageEncoder,
+  request: Pick<EncodeRequest, 'width' | 'height' | 'pixelFormat'>,
+) => ImageEncoder
 
 /** Sessions expose the same request planner that their execution path calls. */
 export interface DirectImageExecutionPlanTarget<Options extends AbortOptions, Plan> {

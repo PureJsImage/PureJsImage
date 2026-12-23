@@ -1,8 +1,10 @@
 import type { AbortOptions } from '../../abort.ts'
 import { throwIfAborted } from '../../abort.ts'
 import { readTiffDocument, TiffEncodedCacheSource } from '../../codecs/tiff-read.ts'
-import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
-import { openGeoTiffDirectory, type GeoTiffKey, type GeoTiffProfile } from '../../geotiff.ts'
+import { isTiff } from '../../codecs/tiff-signature.ts'
+import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { type GeoTiffKey, type GeoTiffProfile, openGeoTiffDirectory } from '../../geotiff.ts'
+import { storedUnit } from '../../netcdf/cf.ts'
 import {
   type RasterBlock,
   type RasterDecoder,
@@ -22,6 +24,7 @@ import {
   type TiffDirectoryCalibration,
   type TiffPageAxisCalibration,
 } from '../../tiff/calibration-profiles.ts'
+import { gdalValues } from '../../tiff/gdal-values.ts'
 import { createTiffProfileRegistry, type TiffProfile } from '../../tiff/profiles.ts'
 import type {
   TiffDirectory,
@@ -40,14 +43,16 @@ import type {
   ScientificNoData,
   ScientificPlaneReadRequest,
   ScientificResolutionLevel,
-  ScientificSpatialBounds,
   ScientificSpatialReference,
+  ScientificStorage,
+  ScientificStoragePlane,
 } from '../dataset.ts'
 import {
   normalizeScientificDatasetDescriptor,
   normalizeScientificMetadataObject,
   normalizeScientificPlaneReadRequest,
 } from '../dataset.ts'
+import { storageCounter } from '../plane-storage.ts'
 import type {
   ScientificDocument,
   ScientificOpenContext,
@@ -55,8 +60,12 @@ import type {
   ScientificReaderDescriptor,
 } from '../reader.ts'
 import { createScientificDatasetIdentity, identifyScientificDataset } from '../reader.ts'
+import { sampleDisplay } from '../sample-display.ts'
+import { affineBounds, regridSpatialReference } from '../spatial-reference.ts'
+import { TiffRows } from '../tiff-rows.ts'
 import { resourceHasHint } from './shared.ts'
 import {
+  pictureFailures,
   setTiffScientificDocumentBridge,
   type TiffScientificDocumentBridge,
 } from './tiff-bridge.ts'
@@ -96,7 +105,7 @@ interface TiffSeriesDescription {
   readonly pages: readonly TiffPageDescription[]
   readonly descriptor: NormalizedScientificDatasetDescriptor
   readonly metadata: ScientificMetadataObject
-  readonly pageAxisId?: string
+  readonly pageAxes: readonly ScientificAxisDescriptor[]
 }
 
 interface ResolvedTiffCalibration {
@@ -162,7 +171,7 @@ export interface TiffReaderOptions {
 
 export const tiffReaderDescriptor: ScientificReaderDescriptor = Object.freeze({
   id: 'purejsimage/tiff',
-  version: '1.1.0',
+  version: '1.2.0',
   format: 'TIFF',
   extensions: Object.freeze(['tif', 'tiff']),
   mediaTypes: Object.freeze(['image/tiff', 'image/x-tiff']),
@@ -174,15 +183,6 @@ export const tiffReaderDescriptor: ScientificReaderDescriptor = Object.freeze({
     rangeReads: true,
   }),
 })
-
-const isTiffHeader = (bytes: Uint8Array): boolean =>
-  bytes.byteLength === 4 &&
-  ((bytes[0] === 0x49 &&
-    bytes[1] === 0x49 &&
-    ((bytes[2] === 0x2a && bytes[3] === 0) || (bytes[2] === 0x2b && bytes[3] === 0))) ||
-    (bytes[0] === 0x4d &&
-      bytes[1] === 0x4d &&
-      ((bytes[2] === 0 && bytes[3] === 0x2a) || (bytes[2] === 0 && bytes[3] === 0x2b))))
 
 const positiveInteger = (value: number | undefined, fallback: number, label: string): number => {
   const normalized = value ?? fallback
@@ -252,8 +252,10 @@ const resolveTiffCalibration = async (
   }
 }
 
-const alphaExtraSamples = async (directory: TiffDirectory): Promise<ReadonlySet<number>> => {
-  const alpha = new Set<number>()
+const alphaExtraSamples = async (
+  directory: TiffDirectory,
+): Promise<ReadonlyMap<number, number>> => {
+  const alpha = new Map<number, number>()
   const info = directory.getTagInfo?.(338)
   if (info === undefined || info.byteLength > 256) return alpha
   try {
@@ -261,7 +263,7 @@ const alphaExtraSamples = async (directory: TiffDirectory): Promise<ReadonlySet<
     if (value?.kind !== 'numbers') return alpha
     for (let index = 0; index < value.values.length; index += 1) {
       const extraSample = value.values[index]
-      if (extraSample === 1 || extraSample === 2) alpha.add(index)
+      if (extraSample === 1 || extraSample === 2) alpha.set(index, extraSample)
     }
   } catch {
     // Optional sample semantics must not make native raster opening fail.
@@ -275,9 +277,13 @@ const component = (
   kind: ScientificComponentDescriptor['kind'],
 ): ScientificComponentDescriptor => Object.freeze({ id, name, kind })
 
+const isComplex = (directory: TiffDirectory) =>
+  directory.sampleFormats[0] === 5 || directory.sampleFormats[0] === 6
+
 const sampleInterpretationFor = (
   directory: TiffDirectory,
 ): 'grayscale' | 'rgb' | 'ycbcr-converted-rgb' | 'preserved-components' => {
+  if (isComplex(directory)) return 'preserved-components'
   if (directory.photometric === 6) return 'ycbcr-converted-rgb'
   if (directory.photometric === 2 && directory.samplesPerPixel === 3) return 'rgb'
   if (directory.photometric === 0 || directory.photometric === 1) return 'grayscale'
@@ -288,6 +294,11 @@ const componentsFor = async (
   directory: TiffDirectory,
   format: RasterFormat,
 ): Promise<readonly ScientificComponentDescriptor[]> => {
+  if (isComplex(directory))
+    return Object.freeze([
+      component('real', 'Real', 'scalar'),
+      component('imaginary', 'Imaginary', 'scalar'),
+    ])
   const output: ScientificComponentDescriptor[] = []
   const rgb = directory.photometric === 2 || directory.photometric === 6
   const baseSamples = rgb ? 3 : directory.photometric === 5 ? 4 : 1
@@ -315,12 +326,22 @@ const componentsFor = async (
       continue
     }
     if ((directory.photometric === 0 || directory.photometric === 1) && index === 0) {
-      output.push(component('intensity', 'Intensity', 'intensity'))
+      const intensity = component('intensity', 'Intensity', 'intensity')
+      output.push(
+        directory.photometric === 0
+          ? Object.freeze({ ...intensity, whiteIsZero: true })
+          : intensity,
+      )
       continue
     }
     if (index >= baseSamples && alpha.has(index - baseSamples)) {
       const suffix = output.some(({ kind }) => kind === 'alpha') ? `-${index + 1}` : ''
-      output.push(component(`alpha${suffix}`, `Alpha ${index + 1}`, 'alpha'))
+      const opacity = component(`alpha${suffix}`, `Alpha ${index + 1}`, 'alpha')
+      output.push(
+        alpha.get(index - baseSamples) === 1
+          ? Object.freeze({ ...opacity, associatedAlpha: true })
+          : opacity,
+      )
       continue
     }
     output.push(component(`component-${index + 1}`, `Component ${index + 1}`, 'scalar'))
@@ -362,11 +383,15 @@ const tagValueMetadata = (value: TiffTagValue): ScientificMetadataObject => {
 
 interface MetadataBudget {
   remaining: number
+  /** Kept for the map position tags that have not been read yet. Text cannot use it. */
+  reserved: number
   readonly maximumTagBytes: number
 }
 
 const estimatedMetadataBytes = (info: TiffTagInfo): number => {
-  const estimate = BigInt(info.byteLength) * 2n + BigInt(info.count) * 8n + 128n
+  // Text becomes one string. Other values become arrays of numbers.
+  const values = info.fieldType === 2 ? 0 : info.count
+  const estimate = BigInt(info.byteLength) * 2n + BigInt(values) * 8n + 128n
   return estimate > BigInt(Number.MAX_SAFE_INTEGER) ? Number.MAX_SAFE_INTEGER : Number(estimate)
 }
 
@@ -383,7 +408,7 @@ const directoryMetadata = async (
     if (
       selected.payload === 'info-only' ||
       info.byteLength > budget.maximumTagBytes ||
-      estimate > budget.remaining
+      estimate > budget.remaining - budget.reserved
     ) {
       tags.push({
         ...base,
@@ -418,9 +443,10 @@ const directoryMetadata = async (
   })
 }
 
-const geoTiffTagIds = Object.freeze([
-  33_550, 33_922, 34_264, 34_735, 34_736, 34_737, 42_112, 42_113,
+const geoTiffPositionTagIds = Object.freeze([
+  33_550, 33_922, 34_264, 34_735, 34_736, 34_737, 42_113, 50_844,
 ])
+const gdalMetadataTagId = 42_112
 
 const jsonSafeGeoValue = (value: number | string): number | string => {
   if (typeof value === 'string' || Number.isFinite(value)) return value
@@ -558,28 +584,6 @@ const inverseAffine = (
   ] as const)
 }
 
-const affineBounds = (
-  affine: ScientificAffineTransform,
-  width: number,
-  height: number,
-): ScientificSpatialBounds => {
-  const [a, b, c, d, e, f] = affine
-  const corners = [
-    [c, f],
-    [a * width + c, d * width + f],
-    [b * height + c, e * height + f],
-    [a * width + b * height + c, d * width + e * height + f],
-  ]
-  const xs = corners.map(([x]) => x ?? 0)
-  const ys = corners.map(([, y]) => y ?? 0)
-  return Object.freeze({
-    minX: Math.min(...xs),
-    minY: Math.min(...ys),
-    maxX: Math.max(...xs),
-    maxY: Math.max(...ys),
-  })
-}
-
 const scientificNoData = (
   profile: GeoTiffProfile,
   componentCount: number,
@@ -598,7 +602,8 @@ const scientificSpatialReference = (
   componentCount: number,
 ): ScientificSpatialReference => {
   const projected = profile.projectedCrs
-  const geographic = profile.geographicCrs
+  const geographic =
+    profile.modelType === 1 || projected !== undefined ? undefined : profile.geographicCrs
   const epsg =
     projected !== undefined && projected > 0 && projected !== 32_767
       ? projected
@@ -639,38 +644,69 @@ interface InspectedSpatialReference {
   readonly profile?: GeoTiffProfile
 }
 
+const positionTags = (directory: TiffDirectory, maximumTagBytes: number) => {
+  let count = 0
+  let estimate = 0
+  let oversized: number | undefined
+  for (const tag of geoTiffPositionTagIds) {
+    const info = directory.getTagInfo?.(tag)
+    if (info === undefined) continue
+    count++
+    if (info.byteLength > maximumTagBytes) oversized ??= tag
+    estimate = Math.min(Number.MAX_SAFE_INTEGER, estimate + estimatedMetadataBytes(info))
+  }
+  return { count, oversized, estimate }
+}
+
 const inspectSpatialReference = async (
   directory: TiffDirectory,
   budget: MetadataBudget,
   signal: AbortSignal | undefined,
 ): Promise<InspectedSpatialReference> => {
-  const tags = geoTiffTagIds.flatMap((tag) => {
-    const info = directory.getTagInfo?.(tag)
-    return info === undefined ? [] : [{ tag, info }]
-  })
-  if (tags.length === 0) return Object.freeze({})
-  const oversized = tags.find(({ info }) => info.byteLength > budget.maximumTagBytes)
+  const { count, oversized, estimate } = positionTags(directory, budget.maximumTagBytes)
+  const text = directory.getTagInfo?.(gdalMetadataTagId)
+  if (count === 0 && text === undefined) return Object.freeze({})
   if (oversized !== undefined) {
     return Object.freeze({
-      warning: `GeoTIFF tag ${oversized.tag} exceeds TIFF reader maxMetadataTagBytes`,
+      warning: `GeoTIFF tag ${oversized} exceeds TIFF reader maxMetadataTagBytes`,
     })
   }
-  let estimate = 0
-  for (const { info } of tags) {
-    estimate = Math.min(Number.MAX_SAFE_INTEGER, estimate + estimatedMetadataBytes(info))
-  }
+  budget.reserved = Math.max(0, budget.reserved - estimate)
   if (estimate > budget.remaining) {
     return Object.freeze({ warning: 'GeoTIFF metadata exceeds TIFF reader maxMetadataBytes' })
   }
+  // Charge attempted reads too. A malformed tag can fail after the payload
+  // has already been fetched.
+  budget.remaining -= estimate
+  const textEstimate = text === undefined ? 0 : estimatedMetadataBytes(text)
+  const textLimit =
+    text !== undefined && text.byteLength > budget.maximumTagBytes
+      ? 'maxMetadataTagBytes'
+      : textEstimate > budget.remaining - budget.reserved
+        ? 'maxMetadataBytes'
+        : undefined
+  if (textLimit === undefined) budget.remaining -= textEstimate
+  const warning =
+    textLimit === undefined
+      ? {}
+      : {
+          warning: `GeoTIFF tag ${gdalMetadataTagId} was not read. It exceeds TIFF reader ${textLimit}`,
+        }
+  if (count === 0 && textLimit !== undefined) return Object.freeze(warning)
   try {
     const profile = await openGeoTiffDirectory(directory, {
       maxBytes: budget.maximumTagBytes,
+      gdalMetadata: textLimit === undefined,
       ...(signal === undefined ? {} : { signal }),
     })
-    budget.remaining -= estimate
+    // An RPC tag alone supplies no affine or CRS. Keep the original tag in
+    // the inspection profile without synthesizing a spatial reference.
+    if (profile.rpcTag && count === 1 && text === undefined)
+      return Object.freeze({ profile, ...warning })
     return Object.freeze({
       value: scientificSpatialReference(profile, directory.samplesPerPixel),
       profile,
+      ...warning,
     })
   } catch (error: unknown) {
     throwIfAborted(signal)
@@ -678,6 +714,8 @@ const inspectSpatialReference = async (
   }
 }
 
+// An overview covers the same ground as its base, so its scale is the ratio of the sizes even when
+// they do not divide evenly.
 const deriveOverviewSpatialReference = (
   base: ScientificSpatialReference,
   baseWidth: number,
@@ -685,35 +723,25 @@ const deriveOverviewSpatialReference = (
   width: number,
   height: number,
 ): ScientificSpatialReference => {
-  const source = base.pixelToModel
-  if (source === undefined) return base
+  if (base.pixelToModel === undefined) return base
   const scaleX = baseWidth / width
   const scaleY = baseHeight / height
-  const affine = Object.freeze([
-    source[0] * scaleX,
-    source[1] * scaleY,
-    source[2],
-    source[3] * scaleX,
-    source[4] * scaleY,
-    source[5],
-  ] as const)
-  const inverse = inverseAffine(affine)
-  const derivedMetadata: ScientificMetadataObject = {
-    ...(base.metadata ?? {}),
-    'purejsimage:overview-georeferencing': {
-      derivedFromLevel: 0,
-      scaleX,
-      scaleY,
-    },
-  }
   return Object.freeze({
-    crs: base.crs,
-    pixelInterpretation: base.pixelInterpretation,
-    pixelToModel: affine,
-    ...(inverse === undefined ? {} : { modelToPixel: inverse }),
-    bounds: affineBounds(affine, width, height),
-    ...(base.noData === undefined ? {} : { noData: base.noData }),
-    metadata: normalizeScientificMetadataObject(derivedMetadata),
+    ...regridSpatialReference(
+      base,
+      [baseWidth, baseHeight],
+      [width, height],
+      { start: 0, scale: scaleX },
+      { start: 0, scale: scaleY },
+    ),
+    metadata: normalizeScientificMetadataObject({
+      ...(base.metadata ?? {}),
+      'purejsimage:overview-georeferencing': {
+        derivedFromLevel: 0,
+        scaleX,
+        scaleY,
+      },
+    }),
   })
 }
 
@@ -762,6 +790,7 @@ const pageCompatibilityKey = (
       bitsPerSample: level.directory.bitsPerSample,
       sampleFormats: level.directory.sampleFormats,
       spatialReference: level.spatialReference,
+      rpcTag: level.geoTiffProfile?.rpcTag,
     })),
     components: components.map(({ id, kind }) => ({ id, kind })),
     calibration:
@@ -836,7 +865,15 @@ const describePage = async (
       )
     }
   }
-  const components = await componentsFor(directory, base.format)
+  const profile = base.geoTiffProfile
+  const native = await componentsFor(directory, base.format)
+  const components =
+    profile?.gdalMetadata.length && !isComplex(directory)
+      ? native.map((component, i) => {
+          const { unit, scale, offset } = gdalValues(profile, i)
+          return { ...component, ...storedUnit(unit, scale, offset) }
+        })
+      : native
   return Object.freeze({
     page,
     directory,
@@ -868,7 +905,7 @@ const groupPages = (
 
 const scientificLevels = (
   pages: readonly TiffPageDescription[],
-  pageAxisId: string | undefined,
+  pageAxes: readonly ScientificAxisDescriptor[],
 ): readonly ScientificResolutionLevel[] => {
   const first = pages[0]
   if (first === undefined) throw invalidInput('TIFF series has no pages')
@@ -879,9 +916,7 @@ const scientificLevels = (
         axisLengths: Object.freeze([
           Object.freeze({ axisId: 'x', length: level.width }),
           Object.freeze({ axisId: 'y', length: level.height }),
-          ...(pageAxisId === undefined
-            ? []
-            : [Object.freeze({ axisId: pageAxisId, length: pages.length })]),
+          ...pageAxes.map(({ id, length }) => Object.freeze({ axisId: id, length })),
         ]),
         ...(level.spatialReference === undefined
           ? {}
@@ -975,13 +1010,66 @@ const describeSeries = (
   const first = pages[0]
   const base = first?.levels[0]
   if (first === undefined || base === undefined) throw invalidInput('TIFF series has no base image')
-  const pageAxisCalibration =
-    calibration?.pageAxis !== undefined &&
-    calibration.pageAxis.length === pages.length &&
-    pages.every(({ page }, pageIndex) => page === pageIndex)
-      ? calibration.pageAxis
-      : undefined
-  const pageAxisId = pageAxisCalibration?.axisId ?? (pages.length === 1 ? undefined : 'page')
+  const pageAxes: ScientificAxisDescriptor[] = []
+  const stack = calibration?.imageJStack
+  if (
+    stack &&
+    pages.length === stack.channels * stack.slices * stack.frames &&
+    pages.every(({ page }, i) => page === i)
+  ) {
+    // ImageJ increments channel, then depth, then time.
+    if (stack.channels > 1)
+      pageAxes.push({
+        id: 'channel',
+        name: 'Channel',
+        kind: 'channel',
+        length: stack.channels,
+        coordinates: { type: 'index' },
+      })
+    if (stack.slices > 1)
+      pageAxes.push(
+        calibration?.pageAxis
+          ? calibratedPageAxis(calibration.pageAxis, resourceId)
+          : {
+              id: 'z',
+              name: 'Z',
+              kind: 'space',
+              length: stack.slices,
+              coordinates: { type: 'index' },
+            },
+      )
+    if (stack.frames > 1)
+      pageAxes.push({
+        id: 'time',
+        name: 'Time',
+        kind: 'time',
+        length: stack.frames,
+        ...(stack.interval && stack.timeUnit
+          ? {
+              unit: stack.timeUnit,
+              coordinates: { type: 'linear', origin: 0, step: stack.interval },
+              calibration: { kind: 'embedded', resourceId, locator: 'ImageJ.finterval' },
+            }
+          : { coordinates: { type: 'index' } }),
+      })
+  } else if (
+    calibration?.pageAxis?.length === pages.length &&
+    pages.every(({ page }, i) => page === i)
+  ) {
+    pageAxes.push(calibratedPageAxis(calibration.pageAxis, resourceId))
+  } else if (pages.length > 1) {
+    pageAxes.push({
+      id: 'page',
+      name: 'Page',
+      kind: 'index',
+      length: pages.length,
+      coordinates: { type: 'labels', values: pages.map(({ page }) => `Page ${page}`) },
+      entries: pages.map(({ page, directory }) => ({
+        id: `ifd-${directory.index}`,
+        name: `Page ${page}`,
+      })),
+    })
+  }
   const firstCalibration = first.calibration
   const intensity = firstCalibration?.intensity
   const spatialReferenceWarnings = pages.flatMap(({ page, levels }) =>
@@ -1033,45 +1121,35 @@ const describeSeries = (
     axes: [
       scientificAxis('x', base.width, xCalibration, resourceId),
       scientificAxis('y', base.height, yCalibration, resourceId),
-      ...(pageAxisCalibration !== undefined
-        ? [calibratedPageAxis(pageAxisCalibration, resourceId)]
-        : pages.length === 1
-          ? []
-          : [
-              {
-                id: 'page',
-                name: 'Page',
-                kind: 'index' as const,
-                length: pages.length,
-                coordinates: {
-                  type: 'labels' as const,
-                  values: pages.map(({ page }) => `Page ${page}`),
-                },
-                entries: pages.map(({ page, directory }) => ({
-                  id: `ifd-${directory.index}`,
-                  name: `Page ${page}`,
-                })),
-              },
-            ]),
+      ...pageAxes,
     ],
     sampleType: base.format.sampleType,
     components: calibratedComponents(first.components, firstCalibration),
-    levels: scientificLevels(pages, pageAxisId),
+    levels: scientificLevels(pages, pageAxes),
     ...(noDataValue === undefined ? {} : { noDataValue }),
     ...(base.spatialReference === undefined ? {} : { spatialReference: base.spatialReference }),
-    metadata: { 'purejsimage:tiff': metadata },
+    metadata: {
+      'purejsimage:tiff': metadata,
+      ...(base.geoTiffProfile && gdalValues(base.geoTiffProfile, 0).corrected
+        ? { modisVegetation: true }
+        : {}),
+    },
     capabilities: {
       regionReads: true,
       resolutionLevels: first.levels.length > 1,
       planeReads: { kind: 'ordered-axis-pairs', pairs: [['x', 'y']] },
     },
   })
+  if (descriptor.metadata?.modisVegetation === true)
+    sampleDisplay.set(descriptor, {
+      note: 'NASA gives a multiplier of 0.0001 for this MODIS vegetation index. The file records the divisor 10000.',
+    })
   return Object.freeze({
     id: `series-${index}`,
     pages,
     descriptor,
     metadata,
-    ...(pageAxisId === undefined ? {} : { pageAxisId }),
+    pageAxes,
   })
 }
 
@@ -1123,28 +1201,40 @@ const validateRasterBlock = (
 class TiffScientificDataset implements ScientificDataset {
   readonly descriptor: NormalizedScientificDatasetDescriptor
   readonly #pages: readonly TiffPageDescription[]
-  readonly #pageAxisId: string | undefined
+  readonly #pageAxes: readonly ScientificAxisDescriptor[]
   readonly #source: ImageSource
+  readonly #counts = storageCounter()
+  readonly #rows = new TiffRows()
+  readonly storage: ScientificStorage = {
+    counts: this.#counts,
+    plane: async (plane) => (await this.#level(plane).directory.createRasterDecoder()).storage,
+  }
 
   constructor(series: TiffSeriesDescription, source: ImageSource) {
     this.descriptor = series.descriptor
     this.#pages = series.pages
-    this.#pageAxisId = series.pageAxisId
+    this.#pageAxes = series.pageAxes
     this.#source = source
+  }
+
+  #level({ fixedIndices = [], resolutionLevel = 0 }: Readonly<ScientificStoragePlane>) {
+    let pageIndex = 0
+    let stride = 1
+    for (const axis of this.#pageAxes) {
+      pageIndex += stride * (fixedIndices.find(({ axisId }) => axisId === axis.id)?.index ?? 0)
+      stride *= axis.length
+    }
+    const level = this.#pages[pageIndex]?.levels[resolutionLevel]
+    if (level === undefined) {
+      throw invalidInput('TIFF page or resolution-level selection is unavailable')
+    }
+    return level
   }
 
   async *readPlane(request: Readonly<ScientificPlaneReadRequest>): AsyncIterable<RasterBlock> {
     const normalized = normalizeScientificPlaneReadRequest(this.descriptor, request)
     throwIfAborted(normalized.signal)
-    const pageIndex =
-      this.#pageAxisId === undefined
-        ? 0
-        : (normalized.fixedIndices.find(({ axisId }) => axisId === this.#pageAxisId)?.index ?? 0)
-    const page = this.#pages[pageIndex]
-    const level = page?.levels[normalized.resolutionLevel]
-    if (page === undefined || level === undefined) {
-      throw invalidInput('TIFF page or resolution-level selection is unavailable')
-    }
+    const level = this.#level(normalized)
     const source = bindImageSourceSignal(this.#source, normalized.signal)
     const managed = isSessionManagedSource(source)
     let sessionEnded = !managed
@@ -1173,24 +1263,16 @@ class TiffScientificDataset implements ScientificDataset {
       ) {
         throw invalidInput('TIFF raster selection changed after document opening')
       }
-      for await (const block of decoder.decode({
-        x: normalized.x,
-        y: normalized.y,
-        width: normalized.width,
-        height: normalized.height,
-        ...(normalized.signal === undefined ? {} : { signal: normalized.signal }),
-      })) {
+      const { x, y, width, height, signal } = normalized
+      const area = { x, y, width, height, ...(signal ? { signal } : {}) }
+      for await (const block of this.#rows.read(level.directory, decoder, area, this.#counts)) {
         let transferred = false
         try {
-          throwIfAborted(normalized.signal)
-          validateRasterBlock(block, decoder, normalized)
-          const rebased = Object.freeze({
-            ...block,
-            x: normalized.x + block.x,
-            y: normalized.y + block.y,
-          })
+          throwIfAborted(signal)
+          const relative = { ...block, x: block.x - x, y: block.y - y }
+          validateRasterBlock(relative, decoder, normalized)
           transferred = true
-          yield rebased
+          yield Object.freeze(block)
         } finally {
           if (!transferred) block.release?.()
         }
@@ -1235,8 +1317,14 @@ const createDocument = async (
     document,
     options.calibrationProfiles ?? defaultTiffCalibrationProfiles,
   )
+  let reserved = 0
+  for (const directory of document.directories) {
+    const { oversized, estimate } = positionTags(directory, maximumMetadataTagBytes)
+    if (oversized === undefined) reserved += estimate
+  }
   const budget: MetadataBudget = {
     remaining: maximumMetadataBytes,
+    reserved,
     maximumTagBytes: maximumMetadataTagBytes,
   }
   const pages: TiffPageDescription[] = []
@@ -1279,7 +1367,17 @@ const createDocument = async (
         budget,
         context.signal,
         extraOverviews,
-      ),
+      ).catch((error: unknown) => {
+        if (
+          error instanceof ImageError &&
+          error.code === 'UNSUPPORTED_OPERATION' &&
+          !calibration.warning &&
+          !calibration.detectionFailures.length &&
+          (!calibration.value || calibration.value.profileId === 'standard-tiff-calibration')
+        )
+          pictureFailures.set(error, document.topLevelDirectories)
+        throw error
+      }),
     )
   }
   if (pages.length === 0)
@@ -1392,6 +1490,7 @@ const createDocument = async (
 export const createTiffReader = (options: Readonly<TiffReaderOptions> = {}): ScientificReader =>
   Object.freeze({
     descriptor: tiffReaderDescriptor,
+    matchesHeader: isTiff,
     async probe(context: Readonly<ScientificOpenContext>) {
       throwIfAborted(context.signal)
       if (context.primary.source.size < 4) {
@@ -1400,7 +1499,7 @@ export const createTiffReader = (options: Readonly<TiffReaderOptions> = {}): Sci
       const header = await context.primary.source.read(0, 4, {
         ...(context.signal === undefined ? {} : { signal: context.signal }),
       })
-      if (!isTiffHeader(header)) {
+      if (!isTiff(header)) {
         return Object.freeze({ confidence: 0, reason: 'TIFF signature is absent' })
       }
       const hinted = resourceHasHint(

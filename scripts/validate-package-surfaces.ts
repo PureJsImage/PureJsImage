@@ -1,31 +1,23 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import {
+  type BundleTarget,
   codecPackageExport,
   codecTargetId,
   scientificReaderSourceEntry,
   scientificReaderTargetId,
-  type BundleTarget,
 } from './bundle-size-config.ts'
 import type { CapabilityManifest } from './capability-manifest.ts'
+import { isExports, isPublic, type PackageExports } from './package-exports.ts'
 
 export interface PackageJsonSurface {
-  readonly exports: Readonly<Record<string, unknown>>
+  readonly exports: PackageExports
   readonly name: string
   readonly version: string
 }
 
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
-
-const packageExportKey = (packageExport: string): string => {
-  const prefix = 'purejsimage/'
-  if (packageExport === 'purejsimage') return '.'
-  if (!packageExport.startsWith(prefix)) {
-    throw new Error(`PureJsImage package export must use the package name: ${packageExport}`)
-  }
-  return `./${packageExport.slice(prefix.length)}`
-}
 
 const sourceReaderSlug = (sourceEntry: string): string => {
   const match = sourceEntry.match(/^\.\/src\/scientific\/readers\/(.+)\.ts$/u)
@@ -50,8 +42,10 @@ const assertEqualSets = (
 }
 
 const assertPackageExport = (packageJson: PackageJsonSurface, packageExport: string): void => {
-  const key = packageExportKey(packageExport)
-  if (!(key in packageJson.exports)) {
+  if (!/^purejsimage(?:\/|$)/u.test(packageExport)) {
+    throw new Error(`PureJsImage package export must use the package name: ${packageExport}`)
+  }
+  if (!isPublic(packageJson.exports, packageExport)) {
     throw new Error(`Package export is missing from package.json: ${packageExport}`)
   }
 }
@@ -173,6 +167,6 @@ export const parsePackageJsonSurface = (value: unknown): PackageJsonSurface => {
   if (typeof value.name !== 'string' || typeof value.version !== 'string') {
     throw new Error('package.json name and version must be strings')
   }
-  if (!isRecord(value.exports)) throw new Error('package.json exports must be an object')
+  if (!isExports(value.exports)) throw new Error('package.json exports must be an object')
   return { exports: value.exports, name: value.name, version: value.version }
 }

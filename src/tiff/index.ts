@@ -17,6 +17,7 @@ export { inspectCog } from './cog.ts'
 export type {
   CogCompressionInspection,
   CogDirectoryInspection,
+  CogDirectoryRole,
   CogInspection,
   CogInspectionIssue,
   CogInspectionOptions,

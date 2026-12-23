@@ -1,0 +1,26 @@
+// The short functions of the root entry in Node.js. Each loads its code on first use.
+// They stay in a file of their own so that bundlers drop the ones an app does not call.
+
+import type { ConvertInput, ConvertOptions, ConvertRecipe } from './convert/node.ts'
+import type { ImageInput } from './node-source.ts'
+
+type Convert = typeof import('./convert/node.ts')
+
+/** Say what is in an image file of any supported format, from its headers. */
+export const inspect: typeof import('./inspect/node.ts').inspect = async (input, options) =>
+  (await import('./inspect/node.ts')).inspect(input, options)
+
+/** Convert an image to the format, size and byte limit in the recipe. */
+export const convert: Convert['convert'] = async (
+  input: ConvertInput<ImageInput>,
+  recipe: ConvertRecipe,
+  options?: ConvertOptions,
+) => (await import('./convert/node.ts')).convert(input, recipe, options)
+
+/** Make several files from one input. Photos are decoded once where possible. */
+export const convertMany: Convert['convertMany'] = async (input, recipes, options) =>
+  (await import('./convert/node.ts')).convertMany(input, recipes, options)
+
+/** Tell what `convert` would do, without decoding pixels. */
+export const explainConvert: Convert['explainConvert'] = async (input, recipe, options) =>
+  (await import('./convert/node.ts')).explainConvert(input, recipe, options)

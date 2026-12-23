@@ -9,7 +9,7 @@ const ZIG_ZAG: [usize; BLOCK_VALUES] = [
 ];
 
 // The ABI is intentionally scalar so it works in every modern WASM runtime.
-const ABI_VERSION: u32 = 6;
+const ABI_VERSION: u32 = 7;
 const BLOCK: usize = 8;
 const BLOCK_VALUES: usize = BLOCK * BLOCK;
 const COMPONENTS: usize = 3;
@@ -120,7 +120,7 @@ struct DecoderState {
     input_capacity: usize,
     final_window: bool,
     maximum_mcu_bytes: usize,
-    coefficient_rows: bool,
+    coefficient_stride: usize,
     bits: u32,
     bit_count: u8,
     width: usize,
@@ -171,7 +171,7 @@ impl DecoderState {
             input_capacity: 0,
             final_window: false,
             maximum_mcu_bytes: 0,
-            coefficient_rows: false,
+            coefficient_stride: 0,
             bits: 0,
             bit_count: 0,
             width: 0,
@@ -915,9 +915,13 @@ fn decode_block<const STORE: bool>(scratch: &mut Scratch, component: usize) -> R
     Ok(has_ac)
 }
 
+// The first basis value squared is slightly above 1/8 in binary64. The small
+// extra term rounds every half up, as libjpeg and the TypeScript decoder do.
+const IDCT_LEVEL: f64 = 128.0 + 1.0 / 4_294_967_296.0;
+
 #[inline(always)]
 fn idct_sample(value: f64) -> u8 {
-    let rounded = value + 128.5;
+    let rounded = value + (IDCT_LEVEL + 0.5);
     if rounded <= 0.0 {
         0
     } else if rounded >= 255.0 {
@@ -987,6 +991,39 @@ fn accumulate_workspace_row(
     }
 }
 
+#[cfg(all(target_arch = "wasm32", feature = "simd"))]
+fn render_idct_row(
+    scratch: &Scratch,
+    buffer: usize,
+    target: usize,
+    y: usize,
+    active_row_count: usize,
+) {
+    use core::arch::wasm32::*;
+    let mut samples = [f64x2_splat(0.0); BLOCK / 2];
+    for &active in &scratch.active_rows[..active_row_count] {
+        let offset = usize::from(active) * BLOCK;
+        let basis = f64x2_splat(IDCT_BASIS[offset + y]);
+        for (pair, sample) in samples.iter_mut().enumerate() {
+            // SAFETY: each active workspace row has four consecutive pairs.
+            let values =
+                unsafe { v128_load(scratch.workspace.as_ptr().add(offset + 2 * pair).cast()) };
+            *sample = f64x2_add(*sample, f64x2_mul(basis, values));
+        }
+    }
+    // Match idct_sample in binary64. The two saturating narrows clamp to 0..255.
+    let round = |v| i32x4_trunc_sat_f64x2_zero(f64x2_add(v, f64x2_splat(IDCT_LEVEL + 0.5)));
+    let lo = i32x4_shuffle::<0, 1, 4, 5>(round(samples[0]), round(samples[1]));
+    let hi = i32x4_shuffle::<0, 1, 4, 5>(round(samples[2]), round(samples[3]));
+    let pixels = u8x16_narrow_i16x8(i16x8_narrow_i32x4(lo, hi), i16x8_splat(0));
+    let start = scratch.state.planes_pointer + buffer * scratch.state.plane_buffer_bytes + target;
+    // SAFETY: jpeg_decoder_start reserves each complete padded 8x8 block.
+    unsafe {
+        (start as *mut u64).write_unaligned(u64x2_extract_lane::<0>(pixels));
+    }
+}
+
+#[cfg(not(all(target_arch = "wasm32", feature = "simd")))]
 fn render_idct_row(
     scratch: &Scratch,
     buffer: usize,
@@ -1061,7 +1098,7 @@ fn inverse_reduced<const N: usize>(
             for v in 0..N {
                 sum += rows[v][x] * basis[v][y];
             }
-            let shifted = sum + 128.0;
+            let shifted = sum + IDCT_LEVEL;
             // Doubling is exact in binary64. Keep the half bit through the
             // float-to-integer conversion, then round and saturate the byte.
             let twice = ((shifted * 2.) as i32).clamp(0, 510);
@@ -1182,6 +1219,144 @@ fn try_idct4(
     true
 }
 
+#[cfg(all(target_arch = "wasm32", feature = "simd"))]
+// Like try_idct4, write the block only when every byte is unambiguous.
+// A single uncertain sample sends the whole block to the binary64 transform.
+fn try_idct8(
+    scratch: &Scratch,
+    component: usize,
+    buffer: usize,
+    block_x: usize,
+    block_y: usize,
+) -> bool {
+    use core::arch::wasm32::*;
+
+    #[inline(always)]
+    fn transpose([a, b, c, d]: [v128; 4]) -> [v128; 4] {
+        let ab0 = i32x4_shuffle::<0, 4, 1, 5>(a, b);
+        let ab1 = i32x4_shuffle::<2, 6, 3, 7>(a, b);
+        let cd0 = i32x4_shuffle::<0, 4, 1, 5>(c, d);
+        let cd1 = i32x4_shuffle::<2, 6, 3, 7>(c, d);
+        [
+            i32x4_shuffle::<0, 1, 4, 5>(ab0, cd0),
+            i32x4_shuffle::<2, 3, 6, 7>(ab0, cd0),
+            i32x4_shuffle::<0, 1, 4, 5>(ab1, cd1),
+            i32x4_shuffle::<2, 3, 6, 7>(ab1, cd1),
+        ]
+    }
+    // Four independent 1D transforms. In binary32 the basis rounds to
+    // symmetric even and antisymmetric odd frequencies at mirrored positions.
+    #[inline(always)]
+    fn idct(x: [v128; 8]) -> [v128; 8] {
+        let basis = |k: usize, i: usize| f32x4_splat(IDCT_BASIS[k * BLOCK + i] as f32);
+        let a0 = f32x4_mul(f32x4_add(x[0], x[4]), basis(0, 0));
+        let a1 = f32x4_mul(f32x4_sub(x[0], x[4]), basis(0, 0));
+        let a2 = f32x4_add(f32x4_mul(x[2], basis(2, 0)), f32x4_mul(x[6], basis(2, 1)));
+        let a3 = f32x4_sub(f32x4_mul(x[2], basis(2, 1)), f32x4_mul(x[6], basis(2, 0)));
+        let even0 = f32x4_add(a0, a2);
+        let even1 = f32x4_add(a1, a3);
+        let even2 = f32x4_sub(a1, a3);
+        let even3 = f32x4_sub(a0, a2);
+        let odd = |i: usize| {
+            f32x4_add(
+                f32x4_add(f32x4_mul(x[1], basis(1, i)), f32x4_mul(x[3], basis(3, i))),
+                f32x4_add(f32x4_mul(x[5], basis(5, i)), f32x4_mul(x[7], basis(7, i))),
+            )
+        };
+        let odd0 = odd(0);
+        let odd1 = odd(1);
+        let odd2 = odd(2);
+        let odd3 = odd(3);
+        [
+            f32x4_add(even0, odd0),
+            f32x4_add(even1, odd1),
+            f32x4_add(even2, odd2),
+            f32x4_add(even3, odd3),
+            f32x4_sub(even3, odd3),
+            f32x4_sub(even2, odd2),
+            f32x4_sub(even1, odd1),
+            f32x4_sub(even0, odd0),
+        ]
+    }
+    // Transpose four rows at a time, transform horizontally, then transpose
+    // back so each vector holds four adjacent columns for the vertical pass.
+    let mut sum = f32x4_splat(0.);
+    let mut rows = [[f32x4_splat(0.); 8]; 2];
+    for top in [0, 4] {
+        let mut x = [f32x4_splat(0.); 8];
+        for left in [0, 4] {
+            let mut values = [f32x4_splat(0.); 4];
+            for (i, value) in values.iter_mut().enumerate() {
+                let offset = (top + i) * BLOCK + left;
+                // SAFETY: component is a validated plane index. Both tables
+                // contain a full 8x8 block, and offset is in 0..=60.
+                let coeff = unsafe { v128_load(scratch.coefficients.as_ptr().add(offset).cast()) };
+                let quant = unsafe {
+                    v128_load(
+                        scratch
+                            .quantization
+                            .as_ptr()
+                            .add(component * BLOCK_VALUES + offset)
+                            .cast(),
+                    )
+                };
+                *value = f32x4_mul(f32x4_convert_i32x4(coeff), f32x4_convert_i32x4(quant));
+                sum = f32x4_add(sum, f32x4_abs(*value));
+            }
+            x[left..left + 4].copy_from_slice(&transpose(values));
+        }
+        let [a, b, c, d, e, f, g, h] = idct(x);
+        rows[0][top..top + 4].copy_from_slice(&transpose([a, b, c, d]));
+        rows[1][top..top + 4].copy_from_slice(&transpose([e, f, g, h]));
+    }
+    // Each basis magnitude is below 1/2, so the sum of absolute terms is
+    // bounded by total / 4. A term sees at most 14 roundings: three for
+    // dequantization, five per pass (basis, product and three sums), and the
+    // level shift. Each costs at most epsilon / 2 in relative error. Use
+    // 16 * epsilon * (total / 4 + 128) to cover both paths, including rounding
+    // of the bound. A nonpositive limit forces binary64 for large coefficients.
+    let pairs = f32x4_add(sum, i32x4_shuffle::<2, 3, 0, 1>(sum, sum));
+    let total = f32x4_add(pairs, i32x4_shuffle::<1, 0, 3, 2>(pairs, pairs));
+    let margin = f32x4_mul(
+        f32x4_splat(4. * f32::EPSILON),
+        f32x4_add(total, f32x4_splat(512.)),
+    );
+    let limit = f32x4_sub(f32x4_splat(0.5), margin);
+    let mut uncertain = i32x4_splat(0);
+    for col in &mut rows {
+        *col = idct(*col);
+        for value in col {
+            let v = f32x4_add(*value, f32x4_splat(128.));
+            let nearest = f32x4_nearest(v);
+            uncertain = v128_or(uncertain, f32x4_ge(f32x4_abs(f32x4_sub(v, nearest)), limit));
+            *value = i32x4_trunc_sat_f32x4(nearest);
+        }
+    }
+    if v128_any_true(uncertain) {
+        return false;
+    }
+    let stride = scratch.state.plane_widths[component];
+    let start = scratch.state.planes_pointer
+        + buffer * scratch.state.plane_buffer_bytes
+        + scratch.state.plane_offsets[component]
+        + (1 + block_y * BLOCK) * stride
+        + block_x * BLOCK;
+    for y in (0..BLOCK).step_by(2) {
+        let pixels = u8x16_narrow_i16x8(
+            i16x8_narrow_i32x4(rows[0][y], rows[1][y]),
+            i16x8_narrow_i32x4(rows[0][y + 1], rows[1][y + 1]),
+        );
+        // SAFETY: jpeg_decoder_start reserves the complete padded 8x8 block.
+        // The two writes each cover eight bytes, with y + 1 at most seven.
+        unsafe {
+            ((start + y * stride) as *mut u64).write_unaligned(u64x2_extract_lane::<0>(pixels));
+            ((start + (y + 1) * stride) as *mut u64)
+                .write_unaligned(u64x2_extract_lane::<1>(pixels));
+        }
+    }
+    true
+}
+
 fn inverse_dct(
     scratch: &mut Scratch,
     component: usize,
@@ -1204,9 +1379,7 @@ fn inverse_dct(
     if !has_ac {
         let scaled = f64::from(scratch.coefficients[0])
             * f64::from(scratch.quantization[component * BLOCK_VALUES]);
-        // Match the TypeScript basis-matrix path exactly at half-integer
-        // rounding boundaries. Multiplying the stored basis value twice is
-        // observably different from replacing it with the exact 1/8 value.
+        // Use the same products as the TypeScript basis-matrix path.
         let sample = idct_sample(scaled * IDCT_BASIS[0] * IDCT_BASIS[0]);
         for y in 0..BLOCK {
             let target = plane_offset + (1 + block_y * BLOCK + y) * stride + block_x * BLOCK;
@@ -1214,6 +1387,10 @@ fn inverse_dct(
                 set_plane_byte(scratch, buffer, target + x, sample);
             }
         }
+        return;
+    }
+    #[cfg(all(target_arch = "wasm32", feature = "simd"))]
+    if try_idct8(scratch, component, buffer, block_x, block_y) {
         return;
     }
     let mut active_row_count = 0usize;
@@ -1460,6 +1637,7 @@ fn component_sample(
     top_y: usize,
     bottom_y: usize,
     y_weight: usize,
+    round: i32,
 ) -> i32 {
     let width = scratch.state.plane_widths[component];
     let left_x = x_left(scratch, component, output_x);
@@ -1483,7 +1661,19 @@ fn component_sample(
             buffer,
             offset + bottom_y * width + right_x,
         )) * x_weight as i32;
-    (top * (256 - y_weight) as i32 + bottom * y_weight as i32 + 32_768) >> 16
+    (top * (256 - y_weight) as i32 + bottom * y_weight as i32 + round) >> 16
+}
+
+// Halves alternate by column, as libjpeg does. At 4:2:0 they go up on even
+// columns and down on odd columns. At 4:2:2 it is the other way round.
+#[inline(always)]
+fn round_420(output_x: usize) -> i32 {
+    32_768 - (output_x & 1) as i32
+}
+
+#[inline(always)]
+fn round_422(output_x: usize) -> i32 {
+    127 + (output_x & 1) as i32
 }
 
 #[inline(always)]
@@ -1507,12 +1697,13 @@ fn sample_half_horizontal(
     right: usize,
     weight: usize,
     row: usize,
+    round: i32,
 ) -> i32 {
     let width = scratch.state.plane_widths[component];
     let offset = scratch.state.plane_offsets[component] + row * width;
     (i32::from(plane_byte(scratch, buffer, offset + left)) * (256 - weight) as i32
         + i32::from(plane_byte(scratch, buffer, offset + right)) * weight as i32
-        + 128)
+        + round)
         >> 8
 }
 
@@ -1527,6 +1718,7 @@ fn sample_half_bilinear(
     top_y: usize,
     bottom_y: usize,
     y_weight: usize,
+    round: i32,
 ) -> i32 {
     let width = scratch.state.plane_widths[component];
     let offset = scratch.state.plane_offsets[component];
@@ -1537,7 +1729,7 @@ fn sample_half_bilinear(
     let bottom = i32::from(plane_byte(scratch, buffer, bottom_offset + left))
         * (256 - x_weight) as i32
         + i32::from(plane_byte(scratch, buffer, bottom_offset + right)) * x_weight as i32;
-    (top * (256 - y_weight) as i32 + bottom * y_weight as i32 + 32_768) >> 16
+    (top * (256 - y_weight) as i32 + bottom * y_weight as i32 + round) >> 16
 }
 
 #[inline(always)]
@@ -1574,8 +1766,8 @@ fn sample_half_pair_numerators(
 }
 
 #[inline(always)]
-fn sample_half_vertical(top: i32, bottom: i32, weight: i32) -> i32 {
-    ((top * (256 - weight) + bottom * weight + 32_768) >> 16) - 128
+fn sample_half_vertical(top: i32, bottom: i32, weight: i32, round: i32) -> i32 {
+    ((top * (256 - weight) + bottom * weight + round) >> 16) - 128
 }
 
 #[inline(always)]
@@ -1596,21 +1788,38 @@ fn sample_420_pixel(
     let (left, right, x_weight) =
         half_resolution_coordinates(output_x, scratch.state.plane_widths[1]);
     let cb = sample_half_bilinear(
-        scratch, 1, buffer, left, right, x_weight, top, bottom, y_weight,
+        scratch,
+        1,
+        buffer,
+        left,
+        right,
+        x_weight,
+        top,
+        bottom,
+        y_weight,
+        round_420(output_x),
     ) - 128;
     let cr = sample_half_bilinear(
-        scratch, 2, buffer, left, right, x_weight, top, bottom, y_weight,
+        scratch,
+        2,
+        buffer,
+        left,
+        right,
+        x_weight,
+        top,
+        bottom,
+        y_weight,
+        round_420(output_x),
     ) - 128;
     (y, cb, cr)
 }
 
 #[inline(always)]
 fn write_rgb(scratch: &Scratch, target: usize, y: i32, cb: i32, cr: i32) {
-    // The reference truncates each channel. At 22 fractional bits the
-    // integer offsets match all 256 x 256 chroma pairs for every luma byte.
-    let r = y + ((5_880_414 * cr) >> 22);
-    let g = y + ((-1_443_412 * cb - 2_995_305 * cr) >> 22);
-    let b = y + ((7_432_307 * cb) >> 22);
+    // Same coefficients and rounding as writeYcbcrPixel in the TypeScript codec.
+    let r = y + ((91_881 * cr + 32_768) >> 16);
+    let g = y + ((32_768 - 22_554 * cb - 46_802 * cr) >> 16);
+    let b = y + ((116_130 * cb + 32_768) >> 16);
     set_output_byte(scratch, target, r.clamp(0, 255) as u8);
     set_output_byte(scratch, target + 1, g.clamp(0, 255) as u8);
     set_output_byte(scratch, target + 2, b.clamp(0, 255) as u8);
@@ -1659,13 +1868,13 @@ fn render_420(scratch: &Scratch, height: usize, stride: usize) {
             let weight = weight as i32;
             let first = (
                 i32::from(plane_byte(scratch, buffer, y_row_offset + x)),
-                sample_half_vertical(cb_top_first, cb_bottom_first, weight),
-                sample_half_vertical(cr_top_first, cr_bottom_first, weight),
+                sample_half_vertical(cb_top_first, cb_bottom_first, weight, round_420(x)),
+                sample_half_vertical(cr_top_first, cr_bottom_first, weight, round_420(x)),
             );
             let second = (
                 i32::from(plane_byte(scratch, buffer, y_row_offset + x + 1)),
-                sample_half_vertical(cb_top_second, cb_bottom_second, weight),
-                sample_half_vertical(cr_top_second, cr_bottom_second, weight),
+                sample_half_vertical(cb_top_second, cb_bottom_second, weight, round_420(x + 1)),
+                sample_half_vertical(cr_top_second, cr_bottom_second, weight, round_420(x + 1)),
             );
             let target = local_y * stride + x * 3;
             write_rgb(scratch, target, first.0, first.1, first.2);
@@ -1688,14 +1897,15 @@ fn sample_422_pixel(
 ) -> (i32, i32, i32) {
     let (left, right, weight) =
         half_resolution_coordinates(output_x, scratch.state.plane_widths[1]);
+    let round = round_422(output_x);
     (
         i32::from(plane_byte(
             scratch,
             buffer,
             scratch.state.plane_offsets[0] + row * scratch.state.plane_widths[0] + output_x,
         )),
-        sample_half_horizontal(scratch, 1, buffer, left, right, weight, row) - 128,
-        sample_half_horizontal(scratch, 2, buffer, left, right, weight, row) - 128,
+        sample_half_horizontal(scratch, 1, buffer, left, right, weight, row, round) - 128,
+        sample_half_horizontal(scratch, 2, buffer, left, right, weight, row, round) - 128,
     )
 }
 
@@ -1719,7 +1929,7 @@ unsafe fn render_half_width_interior<const VERTICAL: bool>(
         let right = i16x8_extend_low_u8x16(unsafe { v128_load64_zero(p.add(1).cast()) });
         // Keep both axes at full precision until the last rounding. The nearer
         // chroma row has three quarters of the vertical weight in 4:2:0.
-        let (left, right, shift) = if VERTICAL {
+        let (left, right, shift, odd, even) = if VERTICAL {
             // SAFETY: both chroma rows have the same validated extent.
             let far_left = i16x8_extend_low_u8x16(unsafe { v128_load64_zero(q.cast()) });
             let far_right = i16x8_extend_low_u8x16(unsafe { v128_load64_zero(q.add(1).cast()) });
@@ -1727,44 +1937,61 @@ unsafe fn render_half_width_interior<const VERTICAL: bool>(
                 i16x8_add(i16x8_mul(left, i16x8_splat(3)), far_left),
                 i16x8_add(i16x8_mul(right, i16x8_splat(3)), far_right),
                 4,
+                i16x8_splat(7 - (128 << 4)),
+                i16x8_splat(8 - (128 << 4)),
             )
         } else {
-            (left, right, 2)
+            (
+                left,
+                right,
+                2,
+                i16x8_splat(2 - (128 << 2)),
+                i16x8_splat(1 - (128 << 2)),
+            )
         };
-        let bias = (1 << (shift - 1)) - (128 << shift);
-        let middle = i16x8_add(i16x8_add(left, right), i16x8_splat(bias));
-        let a = i16x8_shr(i16x8_add(middle, i16x8_shl(left, 1)), shift);
-        let b = i16x8_shr(i16x8_add(middle, i16x8_shl(right, 1)), shift);
+        // The odd output column is first. Halves alternate as in round_420 and round_422.
+        let middle = i16x8_add(left, right);
+        let a = i16x8_add(i16x8_add(middle, i16x8_shl(left, 1)), odd);
+        let b = i16x8_add(i16x8_add(middle, i16x8_shl(right, 1)), even);
+        let (a, b) = (i16x8_shr(a, shift), i16x8_shr(b, shift));
         (
             i16x8_shuffle::<0, 8, 1, 9, 2, 10, 3, 11>(a, b),
             i16x8_shuffle::<4, 12, 5, 13, 6, 14, 7, 15>(a, b),
         )
     }
 
+    // One row of color offsets: (a * a_weight + b * b_weight + round) >> 16.
     #[inline(always)]
-    fn channels(y: v128, cb: v128, cr: v128) -> [v128; 3] {
-        let r = i32x4_mul(cr, i32x4_splat(5_880_414));
-        let g = i32x4_add(
-            i32x4_mul(cb, i32x4_splat(-1_443_412)),
-            i32x4_mul(cr, i32x4_splat(-2_995_305)),
-        );
-        let b = i32x4_mul(cb, i32x4_splat(7_432_307));
-        [r, g, b].map(|v| i32x4_add(y, i32x4_shr(v, 22)))
+    fn offsets(a: v128, b: v128, weights: v128, round: v128) -> v128 {
+        let low = i32x4_dot_i16x8(i16x8_shuffle::<0, 8, 1, 9, 2, 10, 3, 11>(a, b), weights);
+        let high = i32x4_dot_i16x8(i16x8_shuffle::<4, 12, 5, 13, 6, 14, 7, 15>(a, b), weights);
+        i16x8_narrow_i32x4(
+            i32x4_shr(i32x4_add(low, round), 16),
+            i32x4_shr(i32x4_add(high, round), 16),
+        )
     }
 
+    // The coefficients of write_rgb less 1 for red, 2 for blue and -1 for green, so that
+    // the products fit a 16-bit dot product. The whole units are added afterwards.
     #[inline(always)]
     fn eight(y: v128, cb: v128, cr: v128) -> [v128; 3] {
-        let a = channels(
-            i32x4_extend_low_i16x8(y),
-            i32x4_extend_low_i16x8(cb),
-            i32x4_extend_low_i16x8(cr),
+        let half = i32x4_splat(32_768);
+        let zero = i16x8_splat(0);
+        let red = offsets(cr, zero, i16x8_splat(26_345), half);
+        let green = offsets(
+            cb,
+            cr,
+            i16x8(
+                -22_554, 18_734, -22_554, 18_734, -22_554, 18_734, -22_554, 18_734,
+            ),
+            half,
         );
-        let b = channels(
-            i32x4_extend_high_i16x8(y),
-            i32x4_extend_high_i16x8(cb),
-            i32x4_extend_high_i16x8(cr),
-        );
-        core::array::from_fn(|c| i16x8_narrow_i32x4(a[c], b[c]))
+        let blue = offsets(cb, zero, i16x8_splat(-14_942), half);
+        [
+            i16x8_add(i16x8_add(y, cr), red),
+            i16x8_add(i16x8_sub(y, cr), green),
+            i16x8_add(i16x8_add(y, i16x8_shl(cb, 1)), blue),
+        ]
     }
 
     let base = s.state.planes_pointer + buffer * s.state.plane_buffer_bytes;
@@ -1837,13 +2064,13 @@ fn render_422(scratch: &Scratch, height: usize, stride: usize) {
             let (cr_first, cr_second) = sample_half_pair_numerators(scratch, 2, buffer, x, row);
             let first = (
                 i32::from(plane_byte(scratch, buffer, y_row_offset + x)),
-                ((cb_first + 128) >> 8) - 128,
-                ((cr_first + 128) >> 8) - 128,
+                ((cb_first + round_422(x)) >> 8) - 128,
+                ((cr_first + round_422(x)) >> 8) - 128,
             );
             let second = (
                 i32::from(plane_byte(scratch, buffer, y_row_offset + x + 1)),
-                ((cb_second + 128) >> 8) - 128,
-                ((cr_second + 128) >> 8) - 128,
+                ((cb_second + round_422(x + 1)) >> 8) - 128,
+                ((cr_second + round_422(x + 1)) >> 8) - 128,
             );
             let target = local_y * stride + x * 3;
             write_rgb(scratch, target, first.0, first.1, first.2);
@@ -1895,7 +2122,8 @@ enum Sampling {
 fn sampling(scratch: &Scratch) -> Sampling {
     match (scratch.horizontal_sampling, scratch.vertical_sampling) {
         ([2, 1, 1], [2, 1, 1]) => Sampling::Yuv420,
-        ([2, 1, 1], [1, 1, 1]) => Sampling::Yuv422,
+        // The TypeScript codec also treats the two taller or wider MCUs as 4:2:2.
+        ([2, 1, 1], [1, 1, 1] | [2, 2, 2]) | ([4, 2, 2], [1, 1, 1]) => Sampling::Yuv422,
         ([1, 1, 1], [1, 1, 1]) => Sampling::Yuv444,
         _ => Sampling::Mapped,
     }
@@ -1959,6 +2187,8 @@ fn render_pending(scratch: &mut Scratch) -> Result<(), u32> {
     }
     for local_y in 0..height {
         let output_y = row_start + local_y;
+        // Halves go down on even rows and up on odd rows, as in the TypeScript codec.
+        let round = 32_767 + (output_y & 1) as i32;
         let mut top_rows = [0usize; COMPONENTS];
         let mut bottom_rows = [0usize; COMPONENTS];
         let mut y_weights = [0usize; COMPONENTS];
@@ -1982,6 +2212,7 @@ fn render_pending(scratch: &mut Scratch) -> Result<(), u32> {
                 top_rows[0],
                 bottom_rows[0],
                 y_weights[0],
+                round,
             );
             let cb = component_sample(
                 scratch,
@@ -1991,6 +2222,7 @@ fn render_pending(scratch: &mut Scratch) -> Result<(), u32> {
                 top_rows[1],
                 bottom_rows[1],
                 y_weights[1],
+                round,
             ) - 128;
             let cr = component_sample(
                 scratch,
@@ -2000,6 +2232,7 @@ fn render_pending(scratch: &mut Scratch) -> Result<(), u32> {
                 top_rows[2],
                 bottom_rows[2],
                 y_weights[2],
+                round,
             ) - 128;
             let target = local_y * stride + x * 3;
             write_rgb(scratch, target, y, cb, cr);
@@ -2104,8 +2337,8 @@ pub extern "C" fn jpeg_decoder_start(
         || maximum_vertical_sampling > 4
         || mcus_per_line == 0
         || mcus_per_column == 0
-        || coefficient_rows > 1
-        || (coefficient_rows != 0 && (pointer & 1 != 0 || length > isize::MAX as usize))
+        || coefficient_rows > 2
+        || (coefficient_rows != 0 && ((pointer | length) & 1 != 0 || length > isize::MAX as usize))
         || tolerant_decoding > 1
     {
         return ERROR_CONFIGURATION;
@@ -2224,7 +2457,11 @@ pub extern "C" fn jpeg_decoder_start(
         input_pointer: pointer,
         input_length: length,
         input_offset: if coefficient_rows != 0 { length } else { 0 },
-        coefficient_rows: coefficient_rows != 0,
+        coefficient_stride: match coefficient_rows {
+            0 => 0,          // compressed baseline stream
+            1 => BLOCK,      // full progressive blocks, possibly rendered at a smaller scale
+            _ => block_size, // compact progressive blocks
+        },
         input_capacity: length,
         final_window: final_window != 0,
         // Each block has at most 64 symbols of 16 bits plus 16 amplitude
@@ -2298,7 +2535,7 @@ pub extern "C" fn jpeg_decoder_crop_444(
     if !state.initialized
         || state.next_row != 0
         || state.decoded_mcus != 0
-        || state.block_size == BLOCK
+        || state.coefficient_stride != 0
         || width == 0
         || height == 0
         || end_x as usize > state.width
@@ -2341,7 +2578,7 @@ pub extern "C" fn jpeg_decoder_next() -> u32 {
         if scratch.state.next_row < scratch.state.mcus_per_column {
             let row = scratch.state.next_row;
             let current = scratch.state.current_buffer;
-            let result = if scratch.state.coefficient_rows {
+            let result = if scratch.state.coefficient_stride != 0 {
                 progressive::reconstruct(scratch, current)
             } else {
                 decode_mcu_row(scratch, row, current)
@@ -2371,7 +2608,7 @@ pub extern "C" fn jpeg_decoder_next() -> u32 {
             return STATUS_OK;
         }
         if scratch.state.pending {
-            if !scratch.state.coefficient_rows {
+            if scratch.state.coefficient_stride == 0 {
                 if let Err(status) = finish_entropy(scratch) {
                     return status;
                 }
@@ -2403,6 +2640,7 @@ pub extern "C" fn jpeg_decoder_refill(length: u32, final_window: u32) -> u32 {
         || state.final_window
         || final_window > 1
         || valid > state.input_capacity
+        || (state.coefficient_stride != 0 && valid != state.input_capacity)
         || valid <= state.input_length - state.input_offset
     {
         return ERROR_CONFIGURATION;

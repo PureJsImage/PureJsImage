@@ -19,6 +19,7 @@ import { pngReader } from '../../scientific/readers/png.ts'
 import { createTiffReader } from '../../scientific/readers/tiff.ts'
 import { readExactly } from '../../source.ts'
 import { HttpRangeSource, type HttpRangeSourceOptions } from '../../sources/http-range.ts'
+import { wktAuthority } from '../../wkt.ts'
 import type {
   GeoAffineTransform,
   GeoCrsEvidence,
@@ -30,6 +31,7 @@ import { geoRasterSchemaVersion, normalizeGeoSpatialReference } from '../contrac
 import { geoCoordinateSystemTypeFromWkt } from '../crs.ts'
 import type { GeoRasterDocument, GeoRasterReader } from './index.ts'
 import { createGeoDatasetFromScientific } from './shared.ts'
+import { leafParts, worldFileNames } from './world-file-names.ts'
 
 const defaultSidecarBytes = 65_536
 
@@ -39,7 +41,7 @@ export interface WorldFileReaderOptions {
 }
 
 export interface OpenWorldFileHttpOptions extends WorldFileReaderOptions, AbortOptions {
-  readonly http?: Omit<HttpRangeSourceOptions, 'allowNotFound' | 'openSignal'>
+  readonly http?: Omit<HttpRangeSourceOptions, 'allowNotFound' | 'openSignal' | 'identityUrl'>
 }
 
 export interface WorldFileReader extends GeoRasterReader {
@@ -48,7 +50,7 @@ export interface WorldFileReader extends GeoRasterReader {
 
 export const worldFileReaderDescriptor: ScientificReaderDescriptor = Object.freeze({
   id: 'purejsimage/geo/world-file',
-  version: '1.0.0',
+  version: '1.1.0',
   format: 'World-file georeferenced image',
   extensions: Object.freeze(['tif', 'tiff', 'jpg', 'jpeg', 'jpe', 'png']),
   mediaTypes: Object.freeze(['image/tiff', 'image/jpeg', 'image/png']),
@@ -76,35 +78,6 @@ const positiveLimit = (value: number | undefined, fallback: number, label: strin
     throw invalidInput(`${label} must be a positive safe integer`)
   }
   return result
-}
-
-const leafParts = (name: string): { readonly stem: string; readonly extension: string } => {
-  const normalized = normalizeScientificRelativeName(name)
-  const slash = normalized.lastIndexOf('/')
-  const directory = slash < 0 ? '' : normalized.slice(0, slash + 1)
-  const leaf = slash < 0 ? normalized : normalized.slice(slash + 1)
-  const dot = leaf.lastIndexOf('.')
-  if (dot < 1 || dot === leaf.length - 1) {
-    throw invalidInput('World-file image resource needs an unambiguous extension')
-  }
-  return Object.freeze({
-    stem: `${directory}${leaf.slice(0, dot)}`,
-    extension: leaf.slice(dot + 1).toLowerCase(),
-  })
-}
-
-const worldFileNames = (name: string): readonly string[] => {
-  const { stem, extension } = leafParts(name)
-  const conventional =
-    extension === 'tif' || extension === 'tiff'
-      ? `${stem}.tfw`
-      : extension === 'jpg' || extension === 'jpeg' || extension === 'jpe'
-        ? `${stem}.jgw`
-        : extension === 'png'
-          ? `${stem}.pgw`
-          : undefined
-  if (conventional === undefined) return Object.freeze([])
-  return Object.freeze([...new Set([conventional, `${stem}.${extension}w`, `${stem}.wld`])])
 }
 
 const sidecarText = async (
@@ -194,16 +167,6 @@ const resolveSidecars = async (
   const world = matches[0]
   if (world === undefined) throw invalidInput('World-file companion is missing')
   return Object.freeze({ world, ...(prj === undefined ? {} : { prj }) })
-}
-
-const wktAuthority = (wkt: string): readonly [string, string] | undefined => {
-  const matches = [
-    ...wkt.matchAll(/(?:ID|AUTHORITY)\s*\[\s*["']([^"']+)["']\s*,\s*["']?(\d+)["']?/giu),
-  ]
-  const match = matches.at(-1)
-  return match?.[1] === undefined || match[2] === undefined
-    ? undefined
-    : Object.freeze([match[1], match[2]])
 }
 
 const wktName = (wkt: string): string | undefined =>

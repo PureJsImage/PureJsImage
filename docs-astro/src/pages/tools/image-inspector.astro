@@ -1,0 +1,32 @@
+---
+import ImageApp from '../../components/app/ImageApp.astro'
+import { tools } from '../../data/tools.ts'
+import SiteLayout from '../../layouts/SiteLayout.astro'
+
+const tool = tools.find(({ slug }) => slug === 'image-inspector')
+if (!tool) throw new Error('Unknown image tool')
+---
+
+<SiteLayout
+  title={`${tool.title} | PureJsImage`}
+  description={tool.description}
+  canonical="https://purejsimage.com/tools/image-inspector/"
+  current="tools/"
+  analytics={false}
+>
+  <main id="main">
+    <ImageApp state="inspect" title={tool.title} />
+    <div class="container app-page">
+      <h2>What you can look at</h2>
+      <ul>
+        <li>The format, the size, the number of planes, the units and the scale of a file.</li>
+        <li>Any plane of a stack, any band of a spectrum and any frame of an animation.</li>
+        <li>The stored value at a point, and the difference between two points.</li>
+        <li>A folder with up to 8,192 files. The page groups headers with their data and names files that are missing.</li>
+      </ul>
+      <h2>Take the code with you</h2>
+      <p>The Code tab shows the same selection as JavaScript for a browser or Node.js, as an HTML page, as JSON or as a command. The <a href="/docs/image-inspector/">inspector guide</a> explains the results.</p>
+      <p><a href="/tools/">All image tools</a> · <a href="/convert/">Convert an image</a> · <a href="/playground/">Image playground</a></p>
+    </div>
+  </main>
+</SiteLayout>

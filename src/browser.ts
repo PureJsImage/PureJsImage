@@ -12,7 +12,10 @@ export type {
 } from './color.ts'
 
 import type { ImageLibraryRegistration } from './accelerator.ts'
-import { browserPixels, type BrowserPixelOptions } from './browser-pixels.ts'
+
+export type { CompositeBlend } from './blend.ts'
+
+import { type BrowserPixelOptions, browserPixels } from './browser-pixels.ts'
 import { browserPlatform } from './browser-platform.ts'
 import {
   createImageLibraryForPlatform,
@@ -50,28 +53,36 @@ export { ImageError } from './errors.ts'
 export type { ImageExecutionOptions, ImageOpenOptions } from './image-core.ts'
 export type { ResizeBoxSession, ResizeFilterRequest, ResizeFilterSession } from './resize.ts'
 export type Image = RuntimeImage<ImageInput, Uint8Array>
+// CanvasImageSource includes HTMLCanvasElement only when the DOM library is available.
+type BrowserCanvas = Extract<CanvasImageSource, { getContext: unknown }>
+
 export interface ImageLibrary extends RuntimeImageLibrary<ImageInput, Uint8Array> {
   fromImageData(input: ImageData, options?: BrowserPixelOptions): Image
-  fromCanvas(
-    input: HTMLCanvasElement | OffscreenCanvas,
-    options?: Omit<BrowserPixelOptions, 'ownership'>,
-  ): Image
+  fromCanvas(input: BrowserCanvas, options?: Omit<BrowserPixelOptions, 'ownership'>): Image
 }
 export type { BrowserPixelOptions } from './browser-pixels.ts'
+export type {
+  Change,
+  ChangeCode,
+  ConvertFacts,
+  ConvertInput,
+  ConvertOptions,
+  ConvertPlan,
+  ConvertRecipe,
+  ConvertResult,
+} from './convert/public.ts'
+export type { Inspection, InspectionOptions } from './inspect/types.ts'
 export type { ImageLimitOptions, ImageLimits } from './limits.ts'
 export { defaultImageLimits } from './limits.ts'
 export type {
   AlphaRemoval,
   AvifEncodeOptions,
   Background,
-  BmpEncodeOptions,
-  ConvertiblePixelFormat,
-  CompositeGravity,
   BlurOptions,
+  BmpEncodeOptions,
+  CompositeGravity,
   CompositeOptions,
-  TextOptions,
-  TextFont,
-  ModulateOptions,
+  ConvertiblePixelFormat,
   ConvertPixelFormatOptions,
   CropOptions,
   GifEncodeOptions,
@@ -81,6 +92,7 @@ export type {
   JpegXlEncodeOptions,
   LutOptions,
   LutPixelFormat,
+  ModulateOptions,
   NetpbmEncodeOptions,
   PamEncodeOptions,
   PbmEncodeOptions,
@@ -96,6 +108,8 @@ export type {
   ResizePosition,
   RotateOptions,
   SharpenOptions,
+  TextFont,
+  TextOptions,
   TgaEncodeOptions,
   TiffEncodeOptions,
   WebpEncodeOptions,
@@ -118,6 +132,17 @@ export const createImageLibrary = (registration: ImageLibraryRegistration): Imag
   return Object.freeze({ ...library, ...browserPixels(library) })
 }
 
-export type { RawInputOptions, RawData } from './raw-input.ts'
-export type { RawOutputOptions } from './image-core.ts'
+export { openImage, run, runMany } from './blocks/open-browser.ts'
+export { convert, convertMany, explainConvert, inspect } from './browser-functions.ts'
+export type {
+  CreateImageOptions,
+  ImageChannel,
+  ImageFileOptions,
+  ImageOutputInfo,
+  ImageOverlay,
+  ImageWriteInfo,
+  ImageWriteOptions,
+  RawOutputOptions,
+} from './image-core.ts'
+export type { RawData, RawInputOptions } from './raw-input.ts'
 export type { RawPixels } from './raw-output.ts'

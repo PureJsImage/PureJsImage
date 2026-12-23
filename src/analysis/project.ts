@@ -230,7 +230,7 @@ const parseSourceIdentity = (value: unknown, path: string): SourceIdentity => {
   })
 }
 
-const parseSemanticIdentity = (value: unknown, path: string): AnalysisSemanticIdentity => {
+export const parseSemanticIdentity = (value: unknown, path: string): AnalysisSemanticIdentity => {
   const input = record(value, path)
   if (input.kind === 'semantic-json') {
     exactKeys(input, ['kind', 'domain', 'sha256'], path)

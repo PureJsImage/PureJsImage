@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
+import { tabKey } from './mac-webkit.ts'
 
 const overflowViewports = [390, 768, 1024, 1280, 1440] as const
 const desktopPrimaryLabels = [
@@ -27,6 +28,88 @@ const boxInsideViewport = async (page: Page, selector: string, width: number) =>
   expect(box.x + box.width, selector).toBeLessThanOrEqual(width + 1)
 }
 
+test('links the homepage to downloadable brand assets in both themes', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page.goto('/homepage.html')
+  await expect(page.locator('.home-hero .field')).toBeVisible()
+  await noHorizontalOverflow(page)
+  await page.getByRole('contentinfo').getByRole('link', { name: 'Brand assets' }).click()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Brand assets')
+  await noHorizontalOverflow(page)
+  const downloads = page.locator('main a[download]')
+  await expect(downloads).toHaveCount(48)
+  const animated = page.getByRole('region', { name: 'Animated icons' })
+  const paths = await animated
+    .locator('a[download]')
+    .evaluateAll((links) => links.map((link) => link.getAttribute('href')))
+  for (const name of ['brand-mark', 'height-field']) {
+    for (const size of [128, 512]) {
+      for (const ext of ['gif', 'webp', 'png']) {
+        expect(paths).toContain(`/assets/brand/animated/purejsimage-${name}-${size}.${ext}`)
+      }
+    }
+  }
+  const pause = animated.getByRole('checkbox', { name: 'Pause previews' })
+  const previews = animated.locator('.preview')
+  await expect(previews).toHaveCount(2)
+  for (const preview of await previews.all())
+    await expect(preview).toHaveCSS('background-image', /\.gif/u)
+  await pause.check()
+  for (const preview of await previews.all())
+    await expect(preview).toHaveCSS('background-image', 'none')
+  await pause.uncheck()
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await expect(pause).toBeHidden()
+  for (const preview of await previews.all())
+    await expect(preview).toHaveCSS('background-image', 'none')
+  for (const href of await downloads.evaluateAll((links) =>
+    links.map((link) => link.getAttribute('href')),
+  )) {
+    if (!href) throw new Error('Missing brand asset URL')
+    const response = await page.request.get(href)
+    expect(response.ok(), href).toBe(true)
+    if (href.endsWith('.zip')) {
+      const zip = await response.body()
+      expect(zip.subarray(0, 4)).toEqual(Buffer.from([80, 75, 3, 4]))
+      for (const path of paths) {
+        if (!path) throw new Error('Missing animation URL')
+        expect(zip.includes(path.replace('/assets/brand/', '')), path).toBe(true)
+      }
+    }
+  }
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.locator('[data-theme-toggle]').click()
+  await noHorizontalOverflow(page)
+  for (const background of ['light', 'dark']) {
+    const logo = page.getByRole('img', {
+      name: `PureJsImage accent logo for ${background} backgrounds`,
+    })
+    await logo.scrollIntoViewIfNeeded()
+    await expect(logo).toHaveJSProperty('naturalWidth', 1024)
+  }
+})
+
+test('respects reduced motion for both homepage brand animations', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/homepage.html')
+  const mark = page.locator('.site-header .brand-mark')
+  const field = page.locator('.home-hero .field')
+  await expect(field.locator('use')).toBeVisible()
+  await expect(field).toHaveCSS('background-image', 'none')
+  await expect(mark).toHaveJSProperty(
+    'currentSrc',
+    new URL('/assets/readme/brand-mark.svg', page.url()).href,
+  )
+
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await expect(field.locator('use')).toBeHidden()
+  await expect(field).toHaveCSS('background-image', /purejsimage-height-field-512\.png/u)
+  const animated = new URL('/assets/brand/animated/purejsimage-brand-mark-128.gif', page.url())
+  await expect(mark).toHaveJSProperty('currentSrc', animated.href)
+  await expect(mark).toHaveJSProperty('naturalWidth', 128)
+})
+
 test('keeps a one-line desktop header with the grouped navigation', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto('/guides/')
@@ -48,7 +131,7 @@ test('keeps a one-line desktop header with the grouped navigation', async ({ pag
   await expect(page.locator('.header-actions .github-header')).toBeVisible()
   await expect(page.locator('.header-actions .github-header')).toHaveAttribute(
     'href',
-    'https://github.com/a-r-d/PureJsImage',
+    'https://github.com/PureJsImage/PureJsImage',
   )
   await expect(page.locator('.header-actions a', { hasText: 'GitHub' })).toHaveCount(0)
   await expect(page.locator('.nav-panel-extras')).toBeHidden()
@@ -131,7 +214,7 @@ test('switches to compact navigation before the desktop row would be crushed', a
   await noHorizontalOverflow(page)
 })
 
-test('opens and closes the compact menu as a bounded panel', async ({ page }) => {
+test('opens and closes the compact menu as a bounded panel', async ({ browserName, page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/homepage.html')
 
@@ -159,7 +242,7 @@ test('opens and closes the compact menu as a bounded panel', async ({ page }) =>
   }
 
   await navigation.locator('.nav-summary', { hasText: 'Tools' }).focus()
-  await page.keyboard.press('Tab')
+  await page.keyboard.press(tabKey(browserName))
   const outline = await page.evaluate(() => {
     const focused = document.activeElement
     if (!(focused instanceof HTMLElement)) return 'none'
@@ -168,7 +251,7 @@ test('opens and closes the compact menu as a bounded panel', async ({ page }) =>
   expect(outline).not.toBe('none')
 
   await navigation.getByRole('link', { name: 'Guides' }).focus()
-  await page.keyboard.press('Tab')
+  await page.keyboard.press(tabKey(browserName))
   await expect(navigation.getByRole('link', { name: 'API' })).toBeFocused()
 
   await page.keyboard.press('Escape')
@@ -185,14 +268,14 @@ test('opens and closes the compact menu as a bounded panel', async ({ page }) =>
   await expect(navigation).toBeHidden()
 })
 
-test('links to the blog, RSS feed and migration guides', async ({ page }) => {
+test('links to the blog, RSS feed and migration guides', async ({ browserName, page }) => {
   await page.setViewportSize({ width: 1141, height: 900 })
   await page.emulateMedia({ colorScheme: 'dark' })
   await page.goto('/guides/')
   const navigation = page.getByRole('navigation', { name: 'Primary navigation' })
   const blog = navigation.getByRole('link', { name: 'Blog' })
   await navigation.locator('.nav-summary', { hasText: 'Benchmarks' }).focus()
-  await page.keyboard.press('Tab')
+  await page.keyboard.press(tabKey(browserName))
   await expect(blog).toBeFocused()
   await expect(blog).not.toHaveAttribute('aria-current')
   await page.keyboard.press('Enter')
@@ -224,7 +307,7 @@ test('links to the blog, RSS feed and migration guides', async ({ page }) => {
   )
 })
 
-test('opens the Tools submenu with the keyboard', async ({ page }) => {
+test('opens the Tools submenu with the keyboard', async ({ browserName, page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/guides/')
 
@@ -234,7 +317,7 @@ test('opens the Tools submenu with the keyboard', async ({ page }) => {
   await expect(page.locator('.nav-disclosure').filter({ has: demos })).toHaveAttribute('open', '')
   await expect(page.getByRole('link', { name: 'Image converter' })).toBeVisible()
 
-  await page.keyboard.press('Tab')
+  await page.keyboard.press(tabKey(browserName))
   await expect(page.getByRole('link', { name: 'Image converter' })).toBeFocused()
 
   await page.keyboard.press('Escape')
@@ -265,10 +348,10 @@ test('marks the current page and its containing group', async ({ page }) => {
     'true',
   )
   await page.locator('.nav-summary', { hasText: 'Tools' }).click()
-  const converter = page.getByRole('link', { name: 'Image converter' })
+  const viewer = page.getByRole('link', { name: 'Image viewer', exact: true })
   const explorer = page.getByRole('link', { name: 'Scientific explorer' })
-  await expect(converter).toHaveAttribute('aria-current', 'page')
-  await expect(converter).not.toHaveCSS(
+  await expect(viewer).toHaveAttribute('aria-current', 'page')
+  await expect(viewer).not.toHaveCSS(
     'color',
     await explorer.evaluate((node) => getComputedStyle(node).color),
   )
@@ -334,13 +417,15 @@ test('keeps the 390px header inside the viewport', async ({ page }) => {
   await noHorizontalOverflow(page)
 })
 
-for (const width of overflowViewports) {
-  test(`does not overflow horizontally at ${width}px`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 900 })
-    await page.goto('/guides/')
-    await noHorizontalOverflow(page)
-  })
-}
+test('does not overflow horizontally when resizing the header', async ({ page }) => {
+  await page.goto('/guides/')
+  for (const width of overflowViewports) {
+    await test.step(`${width}px`, async () => {
+      await page.setViewportSize({ width, height: 900 })
+      await noHorizontalOverflow(page)
+    })
+  }
+})
 
 test('opens search on demand, follows an API result and restores focus on Escape', async ({
   page,
@@ -362,6 +447,12 @@ test('opens search on demand, follows an API result and restores focus on Escape
   await expect(page.getByRole('heading', { name: 'toBlob()', level: 1 })).toBeInViewport()
   await trigger.click()
   await input.fill('100kb')
+  await expect(dialog.getByRole('link').first()).toHaveAttribute(
+    'href',
+    '/compress-image-before-upload/',
+  )
+  await expect(dialog.locator('a[href="/guides/node-red/"]')).toBeVisible()
+  await input.fill('Node-RED 100kb')
   await expect(dialog.getByRole('link').first()).toHaveAttribute('href', '/guides/node-red/')
   await input.fill('zzzzzz')
   await expect(dialog.getByRole('status')).toContainText('No matches')

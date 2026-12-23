@@ -1,7 +1,12 @@
 export { verifyCoefficientEntropyFloor } from '../tests/helpers/jpegxl-ac-entropy-floor.ts'
+export { verifyAcAssignmentBrowser } from '../tests/helpers/jpegxl-ac-histogram-assignment.ts'
+export { verifyAcModelReuseBrowser } from '../tests/helpers/jpegxl-ac-model-reuse.ts'
 export { verifyJpegXlAlphaEntropy } from '../tests/helpers/jpegxl-alpha-entropy.ts'
+export { verifyAnsHeaderModels } from '../tests/helpers/jpegxl-ans-header.ts'
 export { verifyJpegXlArtwork } from '../tests/helpers/jpegxl-artwork.ts'
 export { verifyJpegXlCoefficientOrders } from '../tests/helpers/jpegxl-coefficient-orders.ts'
+export { verifyJpegXlDcColorModel } from '../tests/helpers/jpegxl-dc-color-model.ts'
+export { verifyJpegXlDcMetadataModel } from '../tests/helpers/jpegxl-dc-metadata-model.ts'
 export {
   verifyJpegXlDcAllocationRecovery,
   verifyJpegXlDcModel,
@@ -9,18 +14,22 @@ export {
 } from '../tests/helpers/jpegxl-dc-model.ts'
 export { verifyDct16Orders } from '../tests/helpers/jpegxl-dct16-orders.ts'
 export { verifyDenseLosslessTraining } from '../tests/helpers/jpegxl-dense-training.ts'
+export { verifyEffort9Browser } from '../tests/helpers/jpegxl-effort9.ts'
 export { establishedJpegXlCodec } from '../tests/helpers/jpegxl-established-encoder.ts'
 export { verifyJpegXlFamilyContexts } from '../tests/helpers/jpegxl-family-contexts.ts'
 export {
   verifyFastLosslessChannels,
+  verifyLosslessMultipliers,
   verifyRepeatedLosslessColors,
 } from '../tests/helpers/jpegxl-fast-lossless.ts'
+export { verifyJpegXlFineRateMap } from '../tests/helpers/jpegxl-fine-rate-map.ts'
 export { verifyFlatPaletteGraphic } from '../tests/helpers/jpegxl-flat-palette.ts'
 export { verifyJpegXlGroupContexts } from '../tests/helpers/jpegxl-group-contexts.ts'
 export { verifyJpegXlGroupedAlpha } from '../tests/helpers/jpegxl-grouped-alpha.ts'
 export { verifyGroupedLosslessSearch } from '../tests/helpers/jpegxl-grouped-search.ts'
 export { verifyJpegXlLargeBlocks } from '../tests/helpers/jpegxl-large-blocks.ts'
 export { verifyLargeCoefficientOrders } from '../tests/helpers/jpegxl-large-orders.ts'
+export { verifyJpegXlLargePlaneReconstruction } from '../tests/helpers/jpegxl-large-plane-reconstruction.ts'
 export {
   verifyLargeLfTransforms,
   verifyLargeSourceSelection,
@@ -31,15 +40,20 @@ export {
 } from '../tests/helpers/jpegxl-learned-lossless.ts'
 export { verifyLearnedPalette } from '../tests/helpers/jpegxl-learned-palette.ts'
 export { verifySampledZeroLearning } from '../tests/helpers/jpegxl-learner-shortcuts.ts'
+export { verifyPolicyPhoto } from '../tests/helpers/jpegxl-libjxl-policy.ts'
 export { verifyJpegXlLocalContrast } from '../tests/helpers/jpegxl-local-contrast.ts'
 export { verifyLosslessPatchFixture } from '../tests/helpers/jpegxl-lossless-patches.ts'
 export { verifyJpegXlLumaContexts } from '../tests/helpers/jpegxl-luma-contexts.ts'
 export { verifyJpegXlModularDcAlpha } from '../tests/helpers/jpegxl-modular-dc-alpha.ts'
 export { verifyOpaqueJpegXlGradient } from '../tests/helpers/jpegxl-opaque-gradients.ts'
+export { verifyJpegXlPalettePublic } from '../tests/helpers/jpegxl-palette-public.ts'
 export { verifyJpegXlPatchFeatures } from '../tests/helpers/jpegxl-patch-features.ts'
+export { verifyJpegXlRgbProjection } from '../tests/helpers/jpegxl-rgb-projection.ts'
+export { verifyJpegXlRgbRgbaEquivalence } from '../tests/helpers/jpegxl-rgb-rgba-equivalence.ts'
 export { verifySmallGroupPatch } from '../tests/helpers/jpegxl-small-groups.ts'
 export { verifyJpegXlTransformFixture } from '../tests/helpers/jpegxl-transform-gaps.ts'
 export { verifyJpegXlTreeEntropy } from '../tests/helpers/jpegxl-tree-entropy.ts'
+export { verifyJpegXlInputColor } from '../tests/helpers/jpegxl-untagged-input.ts'
 
 import { hdrRgbaToPng, hdrRgbToPng, sdrRgbaToPng, sdrRgbToPng } from '../examples/jpegxl-display.ts'
 import { createImageLibrary } from '../src/browser.ts'
@@ -66,6 +80,9 @@ import {
 import { defaultImageLimits } from '../src/limits.ts'
 import { Uint8ArraySink } from '../src/sink.ts'
 import { type ImageSource, MemorySource } from '../src/source.ts'
+import { decodeGradientExtremes } from '../tests/helpers/jpegxl-modular-gradient.ts'
+
+export { inspectJpegXl }
 
 export const verifyJpegXlRateDistortionSelection = async () => {
   const width = 512
@@ -463,6 +480,7 @@ export const verifyLevelTenJpegXl = async (bytes: Uint8Array) => {
     writerLevel: inspection.level,
     groupedSamples,
     groupedChecksum,
+    gradientExtremes: await decodeGradientExtremes(),
     vardctBytes: vardct.length,
     vardctKind: vardctInspection.kind,
     vardctLevel: vardctInspection.level,

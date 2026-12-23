@@ -7,14 +7,28 @@ import {
   unsupportedOperation,
 } from '../errors.ts'
 import type { RasterSampleType } from '../raster.ts'
+import { rawRows } from '../scientific/raw-rows.ts'
+import { readRasterSample } from '../scientific/samples.ts'
 import { type ImageSource, type ImageSourceReadOptions, readExactly } from '../source.ts'
+import { declaredSampleType } from './samples.ts'
 
 const ncDimension = 10
 const ncVariable = 11
 const ncAttribute = 12
 
-export type NetCdfClassicVersion = 1 | 2
-export type NetCdfPrimitiveType = 'byte' | 'char' | 'short' | 'int' | 'float' | 'double'
+export type NetCdfClassicVersion = 1 | 2 | 5
+export type NetCdfPrimitiveType =
+  | 'byte'
+  | 'char'
+  | 'short'
+  | 'int'
+  | 'float'
+  | 'double'
+  | 'ubyte'
+  | 'ushort'
+  | 'uint'
+  | 'int64'
+  | 'uint64'
 
 export interface NetCdfClassicLimits {
   readonly maxHeaderBytes?: number
@@ -62,6 +76,7 @@ export interface NetCdfVariable {
   readonly dimensions: readonly NetCdfDimension[]
   readonly attributes: readonly NetCdfAttribute[]
   readonly type: Exclude<NetCdfPrimitiveType, 'char'> | 'char'
+  /** The type of the samples. It is unsigned for a signed `type` with `_Unsigned = "true"`. */
   readonly sampleType?: RasterSampleType
   readonly elementBytes: number
   readonly elementCount: number
@@ -247,6 +262,12 @@ class HeaderCursor {
     return output
   }
 
+  // CDF-5 widens non-negative counts and IDs. Tags and type codes stay 32-bit.
+  wide = false
+  count(label: string): Promise<number> {
+    return this.wide ? this.u64(label) : this.u32(label)
+  }
+
   async u32(label: string): Promise<number> {
     const bytes = await this.bytes(4, label)
     return new DataView(bytes.buffer, bytes.byteOffset, 4).getUint32(0, false)
@@ -268,6 +289,7 @@ class HeaderCursor {
 
 const primitive = (
   code: number,
+  wide: boolean,
 ): {
   readonly type: NetCdfPrimitiveType
   readonly bytes: number
@@ -279,6 +301,13 @@ const primitive = (
   if (code === 4) return { type: 'int', bytes: 4, sampleType: 'int32' }
   if (code === 5) return { type: 'float', bytes: 4, sampleType: 'float32' }
   if (code === 6) return { type: 'double', bytes: 8, sampleType: 'float64' }
+  if (wide) {
+    if (code === 7) return { type: 'ubyte', bytes: 1, sampleType: 'uint8' }
+    if (code === 8) return { type: 'ushort', bytes: 2, sampleType: 'uint16' }
+    if (code === 9) return { type: 'uint', bytes: 4, sampleType: 'uint32' }
+    if (code === 10) return { type: 'int64', bytes: 8, sampleType: 'int64' }
+    if (code === 11) return { type: 'uint64', bytes: 8, sampleType: 'uint64' }
+  }
   throw unsupportedOperation(`NetCDF primitive type ${code} is unsupported`)
 }
 
@@ -299,7 +328,7 @@ const readName = async (
   limits: ResolvedNetCdfClassicLimits,
   label: string,
 ): Promise<string> => {
-  const length = await cursor.u32(`${label} length`)
+  const length = await cursor.count(`${label} length`)
   if (length < 1 || length > limits.maxNameBytes) throw limitExceeded(`${label} is too long`)
   const bytes = await cursor.bytes(length, label)
   await cursor.padding(length, label)
@@ -307,20 +336,17 @@ const readName = async (
 }
 
 const numericAttributeValues = (
-  type: NetCdfPrimitiveType,
+  type: RasterSampleType | undefined,
   bytes: Uint8Array,
   count: number,
 ): readonly number[] => {
+  if (!type) throw invalidInput('NetCDF numeric attribute has a character type')
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+  const stride = count ? bytes.length / count : 0
   return Object.freeze(
-    Array.from({ length: count }, (_, index) => {
-      if (type === 'byte') return view.getInt8(index)
-      if (type === 'short') return view.getInt16(index * 2, false)
-      if (type === 'int') return view.getInt32(index * 4, false)
-      if (type === 'float') return view.getFloat32(index * 4, false)
-      if (type === 'double') return view.getFloat64(index * 8, false)
-      throw invalidInput('NetCDF numeric attribute has a character type')
-    }),
+    Array.from({ length: count }, (_, index) =>
+      readRasterSample(bytes, view, index * stride, type),
+    ),
   )
 }
 
@@ -341,7 +367,7 @@ const readAttributes = async (
   label: string,
 ): Promise<readonly NetCdfAttribute[]> => {
   const tag = await cursor.u32(`${label} tag`)
-  const count = await cursor.u32(`${label} count`)
+  const count = await cursor.count(`${label} count`)
   if (tag === 0 && count === 0) return Object.freeze([])
   if (tag !== ncAttribute) throw invalidInput(`${label} tag is invalid`)
   total.count = checkedAdd(total.count, count, 'NetCDF attribute count')
@@ -352,8 +378,8 @@ const readAttributes = async (
     const name = await readName(cursor, limits, `${label} attribute name`)
     if (names.has(name)) throw invalidInput(`${label} has duplicate attribute ${name}`)
     names.add(name)
-    const definition = primitive(await cursor.u32(`${label} attribute type`))
-    const valueCount = await cursor.u32(`${label} attribute value count`)
+    const definition = primitive(await cursor.u32(`${label} attribute type`), cursor.wide)
+    const valueCount = await cursor.count(`${label} attribute value count`)
     if (valueCount > limits.maxAttributeValues) {
       throw limitExceeded(`NetCDF attribute ${name} has too many values`)
     }
@@ -371,7 +397,7 @@ const readAttributes = async (
         values:
           definition.type === 'char'
             ? decodeCharacterAttribute(bytes, `NetCDF attribute ${name}`)
-            : numericAttributeValues(definition.type, bytes, valueCount),
+            : numericAttributeValues(definition.sampleType, bytes, valueCount),
       }),
     )
   }
@@ -384,7 +410,7 @@ const readDimensions = async (
   numRecords: number,
 ): Promise<readonly NetCdfDimension[]> => {
   const tag = await cursor.u32('NetCDF dimension-list tag')
-  const count = await cursor.u32('NetCDF dimension count')
+  const count = await cursor.count('NetCDF dimension count')
   if (tag === 0 && count === 0) return Object.freeze([])
   if (tag !== ncDimension) throw invalidInput('NetCDF dimension-list tag is invalid')
   if (count > limits.maxDimensions) throw limitExceeded('NetCDF has too many dimensions')
@@ -395,7 +421,7 @@ const readDimensions = async (
     const name = await readName(cursor, limits, 'NetCDF dimension name')
     if (names.has(name)) throw invalidInput(`NetCDF has duplicate dimension ${name}`)
     names.add(name)
-    const declared = await cursor.u32(`NetCDF dimension ${name} length`)
+    const declared = await cursor.count(`NetCDF dimension ${name} length`)
     const unlimited = declared === 0
     if (unlimited && unlimitedSeen)
       throw invalidInput('NetCDF has more than one unlimited dimension')
@@ -413,7 +439,7 @@ const readVariables = async (
   attributes: { count: number },
 ): Promise<readonly NetCdfVariable[]> => {
   const tag = await cursor.u32('NetCDF variable-list tag')
-  const count = await cursor.u32('NetCDF variable count')
+  const count = await cursor.count('NetCDF variable count')
   if (tag === 0 && count === 0) return Object.freeze([])
   if (tag !== ncVariable) throw invalidInput('NetCDF variable-list tag is invalid')
   if (count > limits.maxVariables) throw limitExceeded('NetCDF has too many variables')
@@ -423,14 +449,14 @@ const readVariables = async (
     const name = await readName(cursor, limits, 'NetCDF variable name')
     if (names.has(name)) throw invalidInput(`NetCDF has duplicate variable ${name}`)
     names.add(name)
-    const dimensionCount = await cursor.u32(`NetCDF variable ${name} dimension count`)
+    const dimensionCount = await cursor.count(`NetCDF variable ${name} dimension count`)
     if (dimensionCount > limits.maxDimensions) {
       throw limitExceeded(`NetCDF variable ${name} has too many dimensions`)
     }
     const dimensionIds: number[] = []
     const variableDimensions: NetCdfDimension[] = []
     for (let index = 0; index < dimensionCount; index += 1) {
-      const dimensionId = await cursor.u32(`NetCDF variable ${name} dimension ID`)
+      const dimensionId = await cursor.count(`NetCDF variable ${name} dimension ID`)
       const dimension = dimensions[dimensionId]
       if (dimension === undefined)
         throw invalidInput(`NetCDF variable ${name} has an invalid dimension`)
@@ -443,8 +469,8 @@ const readVariables = async (
       attributes,
       `NetCDF variable ${name}`,
     )
-    const definition = primitive(await cursor.u32(`NetCDF variable ${name} type`))
-    const declaredSize = await cursor.u32(`NetCDF variable ${name} size`)
+    const definition = primitive(await cursor.u32(`NetCDF variable ${name} type`), cursor.wide)
+    const declaredSize = await cursor.count(`NetCDF variable ${name} size`)
     const dataOffset =
       version === 1
         ? await cursor.u32(`NetCDF variable ${name} offset`)
@@ -470,7 +496,9 @@ const readVariables = async (
       Number.MAX_SAFE_INTEGER,
       `NetCDF variable ${name} byte length`,
     )
-    if (declaredSize < logicalBytes || declaredSize !== align4(logicalBytes)) {
+    // The 32 bits of versions 1 and 2 hold all ones for a variable of 4 GiB or more.
+    const tooLarge = version < 5 && align4(logicalBytes) > 0xffff_fffc
+    if (declaredSize !== (tooLarge ? 0xffff_ffff : align4(logicalBytes))) {
       throw invalidInput(`NetCDF variable ${name} size and aligned shape disagree`)
     }
     output.push(
@@ -481,7 +509,14 @@ const readVariables = async (
         dimensions: Object.freeze(variableDimensions),
         attributes: variableAttributes,
         type: definition.type,
-        ...(definition.sampleType === undefined ? {} : { sampleType: definition.sampleType }),
+        ...(definition.sampleType === undefined
+          ? {}
+          : {
+              sampleType: declaredSampleType(
+                definition.sampleType,
+                netCdfAttributeString(variableAttributes, '_Unsigned'),
+              ),
+            }),
         elementBytes: definition.bytes,
         elementCount,
         record,
@@ -540,13 +575,13 @@ export const openNetCdfClassic = async (
     throw unsupportedFormat('NetCDF CDF magic is absent')
   }
   const rawVersion = magic[3]
-  if (rawVersion === 5) throw unsupportedFormat('NetCDF CDF-5 is not supported')
-  if (rawVersion !== 1 && rawVersion !== 2) {
+  if (rawVersion !== 1 && rawVersion !== 2 && rawVersion !== 5) {
     throw unsupportedFormat(`NetCDF classic version ${rawVersion ?? -1} is not supported`)
   }
   const version: NetCdfClassicVersion = rawVersion
-  const numRecords = await cursor.u32('NetCDF record count')
-  if (numRecords === 0xffff_ffff) {
+  cursor.wide = version === 5
+  const numRecords = await cursor.count('NetCDF record count')
+  if (!cursor.wide && numRecords === 0xffff_ffff) {
     throw unsupportedOperation('Streaming NetCDF record counts are not supported')
   }
   if (numRecords > limits.maxRecordCount)
@@ -672,22 +707,18 @@ export const readNetCdfVariableValues = async (
   }
   const strides = dimensionStrides(variable)
   const values: number[] = []
-  const viewValue = (bytes: Uint8Array): number => {
+  const sampleType = variable.sampleType
+  const append = (bytes: Uint8Array) => {
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
-    if (variable.type === 'byte') return view.getInt8(0)
-    if (variable.type === 'short') return view.getInt16(0, false)
-    if (variable.type === 'int') return view.getInt32(0, false)
-    if (variable.type === 'float') return view.getFloat32(0, false)
-    if (variable.type === 'double') return view.getFloat64(0, false)
-    throw unsupportedOperation(`NetCDF variable ${variable.name} is not numeric`)
+    for (let offset = 0; offset < bytes.length; offset += variable.elementBytes) {
+      values.push(readRasterSample(bytes, view, offset, sampleType))
+    }
   }
   if (!variable.record) {
     const bytes = await readExactly(file.source, variable.dataOffset, byteLength, {
       ...(signal === undefined ? {} : { signal }),
     })
-    for (let offset = 0; offset < bytes.byteLength; offset += variable.elementBytes) {
-      values.push(viewValue(bytes.subarray(offset, offset + variable.elementBytes)))
-    }
+    append(bytes)
     return Object.freeze(values)
   }
   if (file.numRecords > limits.maxReadOperations) {
@@ -702,9 +733,7 @@ export const readNetCdfVariableValues = async (
     const bytes = await readExactly(file.source, offset, innerCount * variable.elementBytes, {
       ...(signal === undefined ? {} : { signal }),
     })
-    for (let byte = 0; byte < bytes.byteLength; byte += variable.elementBytes) {
-      values.push(viewValue(bytes.subarray(byte, byte + variable.elementBytes)))
-    }
+    append(bytes)
   }
   return Object.freeze(values)
 }
@@ -768,31 +797,45 @@ export const readNetCdfVariableSection = async (
   const strides = dimensionStrides(variable)
   const xStride = strides[xIndex] ?? 0
   const output = new Uint8Array(outputBytes)
+  const signal = request.signal === undefined ? {} : { signal: request.signal }
+  if (xStride === 1) {
+    if (request.height > limits.maxReadOperations)
+      throw limitExceeded('NetCDF section exceeds maxReadOperations')
+    indices[yIndex] = request.y
+    indices[xIndex] = request.x
+    const rowBytes = request.width * variable.elementBytes
+    const step =
+      variable.record && yIndex === 0
+        ? file.recordStride
+        : (strides[yIndex] ?? 0) * variable.elementBytes
+    const rows = rawRows(
+      file.source,
+      {
+        offset: elementOffset(file, variable, indices, strides),
+        rowBytes,
+        step,
+        rows: request.height,
+        maxBytes: limits.maxBytes,
+      },
+      signal,
+    )
+    for (let row = 0; row < request.height; row += 1) {
+      throwIfAborted(request.signal)
+      output.set(await rows.read(row, 1), row * rowBytes)
+    }
+    return output
+  }
   let reads = 0
   for (let row = 0; row < request.height; row += 1) {
     throwIfAborted(request.signal)
     indices[yIndex] = request.y + row
-    indices[xIndex] = request.x
-    if (xStride === 1) {
-      reads += 1
-      if (reads > limits.maxReadOperations)
-        throw limitExceeded('NetCDF section exceeds maxReadOperations')
-      const offset = elementOffset(file, variable, indices, strides)
-      const bytes = await readExactly(file.source, offset, request.width * variable.elementBytes, {
-        ...(request.signal === undefined ? {} : { signal: request.signal }),
-      })
-      output.set(bytes, row * request.width * variable.elementBytes)
-      continue
-    }
     for (let column = 0; column < request.width; column += 1) {
       indices[xIndex] = request.x + column
       reads += 1
       if (reads > limits.maxReadOperations)
         throw limitExceeded('NetCDF section exceeds maxReadOperations')
       const offset = elementOffset(file, variable, indices, strides)
-      const bytes = await readExactly(file.source, offset, variable.elementBytes, {
-        ...(request.signal === undefined ? {} : { signal: request.signal }),
-      })
+      const bytes = await readExactly(file.source, offset, variable.elementBytes, signal)
       output.set(bytes, (row * request.width + column) * variable.elementBytes)
     }
   }

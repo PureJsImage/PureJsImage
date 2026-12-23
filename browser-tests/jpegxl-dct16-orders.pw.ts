@@ -3,7 +3,7 @@ import { verifyDct16Orders } from '../tests/helpers/jpegxl-dct16-orders.ts'
 
 test('JPEG XL learned DCT16 orders preserve every pixel across runtimes', async ({ page }) => {
   const expected = await verifyDct16Orders()
-  await page.goto('/compatibility.html')
+  await page.goto('/codec-validation.html')
   const payload = await page.evaluate(async () => {
     const path = '/jpegxl-pipeline.js'
     const namespace: unknown = await import(path)

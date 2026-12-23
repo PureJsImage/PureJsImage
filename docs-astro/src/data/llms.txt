@@ -1,0 +1,71 @@
+# PureJsImage
+
+> Reads, converts, measures and draws images in Node.js 22 and newer and in browsers. TypeScript, no native code, no runtime dependencies.
+
+Run `npm ls purejsimage` first. From 0.29.0 on, start with `node_modules/purejsimage/AGENTS.md`, with `docs/index.md` next to it. Those two have the shortest calls and match the installed version. The pages below describe [purejsimage {{version}}](https://purejsimage.com/docs/v/{{version}}/index.json). Without an install, read [the same guide on unpkg](https://unpkg.com/purejsimage@{{version}}/AGENTS.md).
+
+Start with the [short agent guide](https://purejsimage.com/docs/agents.md). The [full guide](https://purejsimage.com/llms-full.txt) (120 KB) has signatures, options, limits, errors and migration notes.
+
+For repeated tasks, the [image processing skill](https://github.com/PureJsImage/skills) includes project setup and verification steps. [Installation guide](https://purejsimage.com/docs/agents/#skill).
+
+## Short Markdown examples
+
+- [Make a JPEG thumbnail in Node.js](https://purejsimage.com/recipes/thumbnail.md)
+- [Fit a JPEG under 100 KB before upload](https://purejsimage.com/recipes/upload.md)
+- [Resize an image in AWS Lambda](https://purejsimage.com/recipes/lambda.md)
+- [Switch from Jimp](https://purejsimage.com/recipes/jimp.md) or [from Sharp](https://purejsimage.com/recipes/sharp.md)
+- [Read numbers from a microscope or telescope file](https://purejsimage.com/docs/science.md)
+- [Measure Hounsfield units in a CT slice, read a DICOM series or a NIfTI volume](https://purejsimage.com/docs/medical-images.md)
+- [Calculate NDVI from a window of a GeoTIFF](https://purejsimage.com/docs/maps.md)
+- [Measure a 7.81 nm height difference in a HeLa GSF](https://purejsimage.com/recipes/gsf.md)
+- One HTML file with no npm or build step: [compress a JPEG](https://purejsimage.com/recipes/html-jpeg.md), [measure GSF heights](https://purejsimage.com/recipes/html-gsf.md) or [read a FITS cube plane](https://purejsimage.com/recipes/html-fits.md)
+
+Without a bundler, use an import map that points `purejsimage/` at `https://unpkg.com/purejsimage@{{version}}/`, as in the HTML examples.
+
+## Find a method or a format
+
+- [Methods and examples in one Markdown file](https://purejsimage.com/docs/v/{{version}}/api.md), or [signatures and defaults as JSON](https://purejsimage.com/docs/v/{{version}}/index.json)
+- [All topics as JSON](https://purejsimage.com/docs/index.json). Each entry links to HTML and Markdown.
+- [Format support as JSON](https://purejsimage.com/capabilities.json). Check `read.status`, `write.status` and `boundary` separately. HEIC is experimental, read only and needs its own import.
+- [Fixes by symptom](https://purejsimage.com/troubleshooting/index.md), such as [HTTP 413](https://purejsimage.com/troubleshooting/http-413.md)
+- [Ultra HDR and gain maps](https://purejsimage.com/hdr-surgery/) and [JPEG XL](https://purejsimage.com/jpeg-xl/)
+- [Inspect a file in the browser](https://purejsimage.com/tools/image-inspector/) without uploading it, or use the [other tools](https://purejsimage.com/tools/)
+
+## Measure scientific files
+
+- [Scientific measurements and Sentinel-2 NDVI](https://purejsimage.com/scientific/measurements/index.md)
+- [Measure spectral windows in JavaScript](https://purejsimage.com/scientific/spectral-windows/index.md)
+- [Raman ratio maps from WDF files](https://purejsimage.com/scientific/raman/index.md)
+- [EDS maps and spectra from Bruker BCF files](https://purejsimage.com/scientific/eds/index.md)
+- [Measure EDS counts on a microscope image](https://purejsimage.com/scientific/registered/index.md)
+- [Predict on patches and stitch the result](https://purejsimage.com/scientific/patches/index.md)
+- [Read EDAX SPD counts and SPC spectra](https://purejsimage.com/scientific/edax/index.md)
+- [Read MLA xpoints spectra and JKF links](https://purejsimage.com/scientific/mla-xpoints/index.md)
+- [Read Tofwerk fibTOF nominal peaks](https://purejsimage.com/scientific/tofwerk/index.md)
+- [HDF5 chunk cache for repeated reads](https://purejsimage.com/scientific/hdf5/index.md)
+- [OME-Zarr writer for calibrated stacks](https://purejsimage.com/scientific/ome-zarr-writing/index.md)
+- [Verify a measurement bundle](https://purejsimage.com/scientific/reproducibility/index.md)
+- [PureJsImage CLI for scientific measurements](https://purejsimage.com/cli/index.md)
+- [Scientific reader and measurement benchmarks](https://purejsimage.com/scientific/benchmarks/index.md)
+- [Scientific measurement test corpus](https://purejsimage.com/scientific/corpus/index.md)
+
+## Integration packages
+
+Each one installs PureJsImage.
+
+- [@purejsimage/jimp-webp](https://purejsimage.com/integrations/jimp-webp.md): read and write WebP in Jimp
+- [@purejsimage/express](https://purejsimage.com/integrations/express.md): resize uploads
+- [@purejsimage/uppy](https://purejsimage.com/integrations/uppy.md): compress before upload
+- [@purejsimage/node-red](https://purejsimage.com/integrations/node-red.md): process images in a flow
+- [@purejsimage/webpack](https://purejsimage.com/integrations/webpack.md) and [@purejsimage/vite](https://purejsimage.com/integrations/vite.md): limit the size of JPEG files in a build
+- [@purejsimage/astro](https://purejsimage.com/integrations/astro.md): serve thumbnails
+
+## Projects
+
+The [PureJsImage organization](https://github.com/PureJsImage) has three projects.
+
+- [PureJsImage](https://github.com/PureJsImage/PureJsImage): this library
+- [LabViewer](https://github.com/PureJsImage/PureJsImage-LabViewer): browser applications for [microscopy](https://lab.purejsimage.com/) and [maps](https://geo.purejsimage.com/)
+- [Image test corpus](https://github.com/PureJsImage/PureJsImage-corpus): test files, some in formats that the library cannot read
+
+Keep Sharp when native binaries work and speed matters most. Keep Jimp when the code uses its plugins or edits bitmaps in place.

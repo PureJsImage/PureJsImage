@@ -3,11 +3,15 @@ import type { PixelColorSemantics } from './color.ts'
 import { convertedPixelColorSemantics, isConvertiblePixelFormat } from './convert.ts'
 import { unsupportedOperation } from './errors.ts'
 import {
+  isMetadataOperation,
   isRowFilter,
   normalizedRotation,
   type PipelineOperation,
   rotationDimensions,
+  rotationPixelFormat,
+  warpSize,
 } from './pipeline.ts'
+import { replacesSourceColor } from './pipeline-color.ts'
 import {
   isByteColorFormat,
   normalizedPixelFormat,
@@ -48,40 +52,69 @@ export interface PrecisionExecutionPlanDescription {
   readonly outputColorSemantics?: PixelColorSemantics
 }
 
-const bytePreservingOperation = (operation: PipelineOperation): boolean => {
-  if (
-    operation.type === 'crop' ||
-    operation.type === 'autoOrient' ||
-    operation.type === 'flip' ||
-    operation.type === 'flop'
-  ) {
-    return true
-  }
-  return operation.type === 'rotate' && normalizedRotation(operation.degrees) % 90 === 0
+export const hasFullRangeBytes = (format: PixelFormat, depths?: readonly number[]): boolean =>
+  isByteColorFormat(format) && !depths?.some((depth) => depth !== 8)
+
+/** AVIF accepts native 16-bit rows only when encoding at 10 or 12 bits. */
+export const encoderPixelFormatsFor = (
+  codec: ImageCodec | undefined,
+  options: Extract<PipelineOperation, { type: 'encode' }>['options'],
+): ImageCodec['encoderPixelFormats'] => {
+  const formats = codec?.encoderPixelFormats
+  if (codec?.format !== 'avif') return formats
+  return 'bitDepth' in options && (options.bitDepth === 10 || options.bitDepth === 12)
+    ? formats
+    : formats?.filter(isByteColorFormat)
 }
 
-export const transformAcceptsPixelFormat = (
+export const unsupportedEncoderColor = (format: string) =>
+  unsupportedOperation(`${format} encoder does not accept the current pixel color semantics`)
+
+const isOutputOption = (type: PipelineOperation['type']) =>
+  type === 'encode' || isMetadataOperation(type)
+
+const bytePreservingOperation = (operation: PipelineOperation): boolean => {
+  const { type } = operation
+  if (type === 'crop' || type === 'autoOrient' || type === 'flip' || type === 'flop') {
+    return true
+  }
+  return type === 'rotate' && normalizedRotation(operation.degrees) % 90 === 0
+}
+
+const transformAcceptsPixelFormat = (
   operation: PipelineOperation,
   format: PixelFormat,
 ): boolean => {
-  if (
-    operation.type === 'encode' ||
-    operation.type === 'keepExif' ||
-    operation.type === 'keepIcc'
-  ) {
+  const { type } = operation
+  if (isOutputOption(type)) {
     return true
   }
-  if (operation.type === 'window') return format.startsWith('gray')
-  if (operation.type === 'convertPixelFormat') return true
-  if (operation.type === 'lut') {
+  if (type === 'to8Bit') return pixelStorage(format).layout === 'interleaved'
+  if (type === 'window') return format.startsWith('gray')
+  if (type === 'convertPixelFormat') return !operation.byteAlpha || isByteColorFormat(format)
+  if (type === 'extractChannel')
+    return isByteColorFormat(format) && operation.channel < pixelStorage(format).channels
+  if (type === 'lut') {
     return format === 'gray8' || (format === 'rgba8' && operation.options.format === 'rgba8')
   }
-  if (operation.type === 'resize') return isConvertiblePixelFormat(format)
+  if (type === 'resize') return isConvertiblePixelFormat(format)
   if (bytePreservingOperation(operation)) return pixelStorage(format).layout === 'interleaved'
-  if (operation.type === 'rotate' || isRowFilter(operation)) {
+  if (type === 'rotate' || type === 'warp' || isRowFilter(operation)) {
     return isByteColorFormat(format)
   }
   return false
+}
+
+export function checkTransformPixelFormat(operation: PipelineOperation, format: PixelFormat): void {
+  if (transformAcceptsPixelFormat(operation, format)) return
+  const alpha = operation.type === 'convertPixelFormat' && operation.byteAlpha
+  const hint =
+    (alpha || isRowFilter(operation) || operation.type === 'warp') &&
+    !isByteColorFormat(format) &&
+    pixelStorage(format).layout === 'interleaved'
+  throw unsupportedOperation(
+    `${alpha ? 'Alpha editing' : operation.type} does not support ${format} pixels${hint ? '. Call to8Bit() first to opt in to display bytes' : ''}`,
+  )
 }
 
 const stage = (
@@ -108,11 +141,11 @@ const stage = (
     outputHeight,
     inputFormat,
     outputFormat,
-    ...(inputSemantics === undefined ? {} : { inputColorSemantics: inputSemantics }),
-    ...(outputSemantics === undefined ? {} : { outputColorSemantics: outputSemantics }),
+    ...(inputSemantics && { inputColorSemantics: inputSemantics }),
+    ...(outputSemantics && { outputColorSemantics: outputSemantics }),
     exactBytes,
     precisionLoss: precisionLossReason !== undefined,
-    ...(precisionLossReason === undefined ? {} : { precisionLossReason }),
+    ...(precisionLossReason && { precisionLossReason }),
     memoryClass,
   })
 
@@ -120,19 +153,20 @@ export const describePrecisionExecution = (options: {
   readonly width: number
   readonly height: number
   readonly pixelFormat: PixelFormat
-  readonly colorSemantics?: PixelColorSemantics
+  readonly colorSemantics?: PixelColorSemantics | undefined
   readonly operations: readonly PipelineOperation[]
   readonly encoderFormat: string
-  readonly encoderPixelFormats?: readonly PixelFormat[]
-  readonly encoderAcceptsColorSemantics?: (semantics: PixelColorSemantics) => boolean
+  readonly encoderPixelFormats?: ImageCodec['encoderPixelFormats']
+  readonly encoderAcceptsColorSemantics?: ImageCodec['acceptsColorSemantics']
   readonly decoderExecution?: ImageDecoder['execution']
   readonly requireExplicitConversion?: boolean
   readonly sourceOrientation?: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8
 }): PrecisionExecutionPlanDescription => {
+  const { decoderExecution, encoderFormat, encoderPixelFormats } = options
   let width = options.width
   let height = options.height
   let format = options.pixelFormat
-  let sampleDepths = options.decoderExecution?.sampleBitDepths
+  let sampleDepths = decoderExecution?.sampleBitDepths
   let semantics = options.colorSemantics
   const stages: PrecisionPlanStageDescription[] = [
     stage(
@@ -142,88 +176,96 @@ export const describePrecisionExecution = (options: {
       height,
       width,
       height,
-      options.decoderExecution?.nativePixelFormat ?? format,
+      decoderExecution?.nativePixelFormat ?? format,
       format,
-      options.decoderExecution?.inputColorSemantics ?? semantics,
+      decoderExecution?.inputColorSemantics ?? semantics,
       semantics,
-      options.decoderExecution?.precisionLoss !== true,
-      options.decoderExecution?.fullFrameFallbackReasons.length ? 'full-frame' : 'streaming-rows',
-      options.decoderExecution?.precisionLoss
+      decoderExecution?.precisionLoss !== true,
+      decoderExecution?.fullFrameFallbackReasons.length ? 'full-frame' : 'streaming-rows',
+      decoderExecution?.precisionLoss
         ? 'Requested decoder output changes native numeric or color values'
         : undefined,
     ),
   ]
 
   for (const operation of options.operations) {
-    if (
-      operation.type === 'encode' ||
-      operation.type === 'keepExif' ||
-      operation.type === 'keepIcc'
-    ) {
+    const { type } = operation
+    if (isOutputOption(type)) {
       continue
     }
-    if (!transformAcceptsPixelFormat(operation, format)) {
-      throw unsupportedOperation(`${operation.type} does not support ${format} pixels`)
-    }
-    if (isRowFilter(operation)) {
+    checkTransformPixelFormat(operation, format)
+    if (
+      type === 'warp' ||
+      isRowFilter(operation) ||
+      (type === 'convertPixelFormat' && operation.byteAlpha)
+    ) {
       if ('checkFormat' in operation) operation.checkFormat?.(format)
       if (semantics?.alpha === 'premultiplied') {
-        throw unsupportedOperation(`${operation.type} requires straight alpha`)
+        throw unsupportedOperation(`${type} requires straight alpha`)
       }
       if (sampleDepths?.some((depth) => depth !== 8)) {
-        throw unsupportedOperation(`${operation.type} requires full-range 8-bit channels`)
+        throw unsupportedOperation(`${type} requires full-range 8-bit channels`)
       }
     }
     const inputWidth = width
     const inputHeight = height
     const inputFormat = format
     const inputSemantics = semantics
-    if (operation.type === 'crop') {
+    if (type === 'warp') {
+      ;({ width, height } = warpSize(operation.warp, width, height))
+    } else if (type === 'crop') {
       width = operation.width
       height = operation.height
-    } else if (operation.type === 'resize') {
+    } else if (type === 'resize') {
       const dimensions = createResizeTransform(width, height, format, operation, semantics)
       width = dimensions.width
       height = dimensions.height
       format = dimensions.pixelFormat
       semantics = resizedPixelColorSemantics(semantics, format)
-    } else if (operation.type === 'rotate') {
+    } else if (type === 'rotate') {
       const dimensions = rotationDimensions(width, height, operation.degrees)
       width = dimensions.width
       height = dimensions.height
-    } else if (operation.type === 'autoOrient' && (options.sourceOrientation ?? 1) >= 5) {
+      if (normalizedRotation(operation.degrees) % 90 !== 0) {
+        format = rotationPixelFormat(format, operation.options.background)
+        if (format !== inputFormat) {
+          semantics = convertedPixelColorSemantics(semantics, format)
+          sampleDepths = undefined
+        }
+      }
+    } else if (type === 'autoOrient' && (options.sourceOrientation ?? 1) >= 5) {
       const originalWidth = width
       width = height
       height = originalWidth
     }
-    if (operation.type === 'window') {
-      format = normalizedPixelFormat(format)
+    const scaledBytes = type === 'to8Bit' && !hasFullRangeBytes(format, sampleDepths)
+    const channelConversion =
+      type === 'convertPixelFormat' || type === 'grayscale' || type === 'extractChannel'
+    if (scaledBytes || type === 'window' || channelConversion || type === 'lut') {
       sampleDepths = undefined
+      format =
+        type === 'convertPixelFormat' || type === 'lut'
+          ? operation.options.format
+          : channelConversion
+            ? 'gray8'
+            : normalizedPixelFormat(format)
+      semantics = replacesSourceColor(operation)
+        ? undefined
+        : convertedPixelColorSemantics(semantics, format)
     }
-    if (operation.type === 'convertPixelFormat' || operation.type === 'grayscale') {
-      sampleDepths = undefined
-      format = operation.type === 'grayscale' ? 'gray8' : operation.options.format
-      semantics = convertedPixelColorSemantics(semantics, format)
-    }
-    if (operation.type === 'lut') {
-      format = operation.options.format
-      sampleDepths = undefined
-    }
-    const exactBytes = bytePreservingOperation(operation)
+    const exactBytes = bytePreservingOperation(operation) || (type === 'to8Bit' && !scaledBytes)
     const memoryClass: PrecisionPlanMemoryClass =
-      operation.type === 'autoOrient' ||
-      operation.type === 'flip' ||
-      operation.type === 'flop' ||
-      operation.type === 'rotate'
-        ? operation.type === 'flop' ||
-          (operation.type === 'rotate' && normalizedRotation(operation.degrees) === 0)
-          ? 'streaming-rows'
-          : 'temporary-storage'
-        : 'streaming-rows'
+      type === 'warp'
+        ? operation.warp.plan(inputWidth, inputHeight, format).memoryClass
+        : type === 'autoOrient' ||
+            type === 'flip' ||
+            (type === 'rotate' && normalizedRotation(operation.degrees) !== 0)
+          ? 'temporary-storage'
+          : 'streaming-rows'
     stages.push(
       stage(
-        operation.type,
-        operation.type === 'convertPixelFormat'
+        type,
+        type === 'convertPixelFormat' || type === 'to8Bit'
           ? 'caller-conversion'
           : exactBytes
             ? 'byte-preserving-transform'
@@ -238,26 +280,27 @@ export const describePrecisionExecution = (options: {
         semantics,
         exactBytes,
         memoryClass,
-        operation.type === 'window' && inputFormat !== format
-          ? 'Caller-requested window maps native samples to display bytes'
-          : (operation.type === 'convertPixelFormat' || operation.type === 'grayscale') &&
-              inputFormat !== format
-            ? `Caller requested ${inputFormat} to ${format} conversion`
-            : undefined,
+        scaledBytes
+          ? 'Caller requested display bytes with to8Bit()'
+          : type === 'window' && inputFormat !== format
+            ? 'Caller-requested window maps native samples to display bytes'
+            : channelConversion && inputFormat !== format
+              ? `Caller requested ${inputFormat} to ${format} conversion`
+              : undefined,
       ),
     )
   }
 
-  if (!options.encoderPixelFormats?.includes(format)) {
+  if (!encoderPixelFormats?.includes(format)) {
     const converted = normalizedPixelFormat(format)
     if (options.requireExplicitConversion && pixelStorage(format).bytesPerSample > 1) {
       throw unsupportedOperation(
-        `${options.encoderFormat} requires an explicit convertPixelFormat from ${format}; precision is never reduced implicitly`,
+        `${encoderFormat} requires an explicit convertPixelFormat from ${format}; precision is never reduced implicitly`,
       )
     }
     stages.push(
       stage(
-        `encode:${options.encoderFormat}:conversion`,
+        `encode:${encoderFormat}:conversion`,
         'encoder-required',
         width,
         height,
@@ -269,16 +312,14 @@ export const describePrecisionExecution = (options: {
         undefined,
         false,
         'streaming-rows',
-        `${options.encoderFormat} encoder does not accept ${format} pixels directly`,
+        `${encoderFormat} encoder does not accept ${format} pixels directly`,
       ),
     )
     format = converted
     semantics = undefined
   }
   if (semantics !== undefined && options.encoderAcceptsColorSemantics?.(semantics) === false) {
-    throw unsupportedOperation(
-      `${options.encoderFormat} encoder does not accept the current pixel color semantics`,
-    )
+    throw unsupportedEncoderColor(encoderFormat)
   }
 
   return Object.freeze({
@@ -299,15 +340,23 @@ export const negotiateEncoderOptions = (
   outputFormat = decoder.pixelFormat,
 ): unknown => {
   const execution = decoder.execution
+  if (!execution && !preserveIcc) return requested
+  const replaced = operations.some(replacesSourceColor)
+  if (preserveIcc && replaced)
+    throw unsupportedOperation(
+      'Cannot preserve a source ICC profile after windowing or extracting alpha',
+    )
   if (!execution) return requested
-  const storageChanged = operations.some(
-    (op) =>
-      op.type === 'convertPixelFormat' ||
-      op.type === 'grayscale' ||
-      op.type === 'window' ||
-      op.type === 'lut',
-  )
-  const luminanceChanged = operations.some((op) => op.type === 'window' || op.type === 'lut')
+  const luminanceChanged = operations.some(({ type }) => type === 'window' || type === 'lut')
+  const storageChanged =
+    luminanceChanged ||
+    operations.some(
+      ({ type }) =>
+        (type === 'to8Bit' && !hasFullRangeBytes(decoder.pixelFormat, execution.sampleBitDepths)) ||
+        type === 'convertPixelFormat' ||
+        type === 'grayscale' ||
+        type === 'extractChannel',
+    )
   if (
     !storageChanged &&
     codec.format !== execution.encodingDefaults?.format &&
@@ -319,7 +368,7 @@ export const negotiateEncoderOptions = (
       `${codec.format} cannot preserve the source sample ranges; use explicit convertPixelFormat`,
     )
   }
-  const semantics = decoder.colorSemantics
+  const semantics = replaced ? undefined : decoder.colorSemantics
   if (
     !codec.acceptsColorSemantics &&
     semantics &&
@@ -342,20 +391,19 @@ export const negotiateEncoderOptions = (
       `${codec.format} cannot inherit source color semantics after a display window or LUT`,
     )
   }
+  // An alpha mask drops the source tone curve but still has the same geometry.
   const { intrinsicSize, sampleBitDepth, alphaBitDepth, toneMapping, ...defaults } =
     execution.encodingDefaults.options
-  const geometryChanged = operations.some(
-    (op) =>
-      op.type === 'crop' ||
-      op.type === 'resize' ||
-      op.type === 'autoOrient' ||
-      op.type === 'rotate',
-  )
   const oriented = operations.some((op) => op.type === 'autoOrient')
+  const geometryChanged =
+    oriented ||
+    operations.some(
+      ({ type }) => type === 'crop' || type === 'resize' || type === 'rotate' || type === 'warp',
+    )
   return {
     ...defaults,
     ...(!storageChanged ? { sampleBitDepth, alphaBitDepth } : {}),
-    ...(!luminanceChanged && toneMapping !== undefined ? { toneMapping } : {}),
+    ...(!replaced && toneMapping !== undefined ? { toneMapping } : {}),
     ...(!geometryChanged && intrinsicSize !== undefined ? { intrinsicSize } : {}),
     ...(oriented ? { orientation: 1 } : {}),
     ...(!storageChanged &&

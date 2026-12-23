@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
+import { gsfHeightsBrowser, gsfHeightsExcerpt } from '../docs-astro/src/data/recipes.ts'
 import { nodeRuntime } from '../src/node-runtime.ts'
 import type { PixelBlock } from '../src/pixel.ts'
 import { Uint8ArraySink } from '../src/sink.ts'
@@ -32,19 +33,19 @@ const playbackTiff = async (): Promise<Buffer> => {
   return Buffer.from(sink.toUint8Array())
 }
 
-test('leads the homepage with portable codecs, memory comparison, and open-source status', async ({
-  page,
-}) => {
+test('links the homepage examples to recipes, task search and format support', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 })
   await page.goto('/homepage.html')
 
-  await expect(page.locator('.home-hero .eyebrow')).toHaveText(
-    'Free and open source · zero runtime dependencies',
-  )
-  await expect(page.locator('.home-hero h1')).toContainText('Image processing in JavaScript.')
-  await expect(page.locator('.home-hero .hero-lede')).toContainText(
-    'scientific images in Node.js and browsers',
-  )
+  await expect(page.locator('.home-hero a[href="/docs/"]')).toBeVisible()
+  await expect(page.locator('.thumbnail-example a[href="/docs/agents.md"]')).toBeVisible()
+  await expect(page.locator('#real-files a[href="/demo/#demo-example-title"]')).toBeVisible()
+  await expect(page.locator('.upload-example a[href="/recipes/upload.md"]')).toBeVisible()
+  await expect(
+    page.locator('.thumbnail-example a[href="/resize-image-nodejs/#file"]'),
+  ).toBeVisible()
+  await expect(page.locator('.thumbnail-example a[href="/recipes/lambda.md"]')).toBeVisible()
+  await expect(page.locator('#features ~ #formats')).toBeVisible()
   await expect(page.locator('.headline-metrics')).toContainText('less peak RSS than Jimp')
   await expect(page.locator('.headline-metrics')).toContainText(
     'scientific benchmarks with stable timings',
@@ -53,11 +54,74 @@ test('leads the homepage with portable codecs, memory comparison, and open-sourc
   await expect(page.locator('main')).not.toContainText(/evidence/iu)
   await expect(page.locator('.metric-info')).toHaveCount(4)
   await expect(page.locator('.metric-info').nth(2)).toHaveAccessibleName(
-    'About the current Jimp memory comparison',
+    'About the 24 MP Jimp memory comparison',
   )
   await page.locator('.metric-info').nth(2).focus()
   await expect(page.locator('#metric-jimp-tooltip')).toContainText('24-megapixel JPEG resize')
   await expect(page.locator('#metric-jimp-tooltip')).toHaveCSS('opacity', '1')
+  await expect(page.locator('.home-hero .hero-lede')).toContainText(
+    'The same library reads microscopy, astronomy and satellite data in the browser.',
+  )
+  await expect(page.locator('.home-hero a[href="#real-files"]')).toBeVisible()
+  expect(
+    await page
+      .locator('main > section')
+      .evaluateAll((sections) =>
+        sections.slice(1, 6).map((section) => section.id || section.className),
+      ),
+  ).toEqual([
+    'old-faithful',
+    'real-files',
+    'measure-heights',
+    'features',
+    'section home-wsi-showcase',
+  ])
+  await expect(page.locator('#real-files .gallery em')).toHaveText([
+    'Switch between three Hubble filters and read pixel values.',
+    'Read a window of a 351 MB scene with HTTP range requests.',
+    'Convert the Leica stack to OME-Zarr and verify it.',
+  ])
+  await expect(page.locator('#measure-difference')).toHaveText('7.81 nm')
+  await expect(page.locator('#measure-output')).toHaveText(
+    '1.3661323237101897e-6 1.3583223790192278e-6 m\n7.81 nm',
+  )
+  await expect(page.locator('#measure-code')).toContainText(
+    'gsfReader.open(createScientificFileContext(scan))',
+  )
+  // The scan shows the two pixels the code reads.
+  const scan = page.locator('#measure-heights .scan img')
+  await scan.scrollIntoViewIfNeeded()
+  expect(
+    await scan.evaluate((image) =>
+      image instanceof HTMLImageElement
+        ? image.decode().then(() => [image.naturalWidth, image.naturalHeight])
+        : [],
+    ),
+  ).toEqual([600, 600])
+  await expect(page.locator('#measure-heights .scan svg text')).toHaveText([
+    'a (144, 81)',
+    'b (81, 144)',
+  ])
+  // The code opens folded to the excerpt. Copy always takes the full code.
+  const excerpt = page.locator('#measure-excerpt')
+  const fullCode = page.locator('#measure-code')
+  const expandCode = page.locator('#measure-expand')
+  await expect(excerpt).toBeVisible()
+  expect(await excerpt.textContent()).toBe(gsfHeightsExcerpt)
+  await expect(fullCode).toBeHidden()
+  expect(await fullCode.textContent()).toBe(gsfHeightsBrowser)
+  await expect(page.locator('#measure-heights [data-copy="measure-code"]')).toBeVisible()
+  await expect(expandCode).toHaveText('Show full code')
+  await expect(expandCode).toHaveAttribute('aria-expanded', 'false')
+  await expandCode.click()
+  await expect(fullCode).toBeVisible()
+  await expect(excerpt).toBeHidden()
+  await expect(expandCode).toHaveText('Show less')
+  await expect(expandCode).toHaveAttribute('aria-expanded', 'true')
+  await expandCode.click()
+  await expect(excerpt).toBeVisible()
+  await expect(fullCode).toBeHidden()
+  await expect(expandCode).toHaveText('Show full code')
   await expect(page.locator('.home-wsi-showcase')).toContainText('Whole-slide microscopy')
   await expect(page.locator('.home-wsi-image img')).toHaveAttribute(
     'src',
@@ -75,6 +139,26 @@ test('leads the homepage with portable codecs, memory comparison, and open-sourc
   for (let index = 1; index < metricBoxes.length; index += 1) {
     expect(metricBoxes[index]?.top ?? 0).toBeGreaterThanOrEqual(metricBoxes[index - 1]?.bottom ?? 0)
   }
+  // On a phone the excerpt fits the screen and the toggle still opens the full code.
+  await expandCode.scrollIntoViewIfNeeded()
+  expect(await excerpt.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(
+    true,
+  )
+  await expandCode.click()
+  await expect(fullCode).toBeVisible()
+  await expect(excerpt).toBeHidden()
+})
+
+test.describe('homepage without JavaScript', () => {
+  test.use({ javaScriptEnabled: false })
+
+  test('shows the full measurement code and no toggle', async ({ page }) => {
+    await page.goto('/homepage.html')
+    await expect(page.locator('#measure-code')).toBeVisible()
+    expect(await page.locator('#measure-code').textContent()).toBe(gsfHeightsBrowser)
+    await expect(page.locator('#measure-excerpt')).toBeHidden()
+    await expect(page.locator('#measure-expand')).toBeHidden()
+  })
 })
 
 test('aligns the performance section heading with its methodology copy', async ({ page }) => {
@@ -92,6 +176,48 @@ test('aligns the performance section heading with its methodology copy', async (
     })
 
   expect(alignment).toBeLessThan(80)
+})
+
+test('switches demo mode tabs with arrow keys, wrapping and moving focus', async ({ page }) => {
+  await page.goto('/demo/')
+  await page.waitForFunction(() => window.pureJsImageDemoReady === true)
+  const view = page.locator('#demo-mode-view')
+  const convert = page.locator('#demo-mode-convert')
+  const viewPanel = page.locator('#demo-view-panel')
+  const convertPanel = page.locator('#demo-convert-panel')
+
+  await expect(view).toHaveAttribute('aria-selected', 'true')
+  await expect(view).toHaveAttribute('tabindex', '0')
+  await expect(convert).toHaveAttribute('aria-selected', 'false')
+  await expect(convert).toHaveAttribute('tabindex', '-1')
+
+  await view.focus()
+  await page.keyboard.press('Shift+ArrowRight')
+  await expect(view).toBeFocused()
+  for (const key of ['ArrowRight', 'ArrowLeft']) {
+    await page.keyboard.press(key)
+    await expect(convert).toBeFocused()
+    await expect(convert).toHaveAttribute('aria-selected', 'true')
+    await expect(view).toHaveAttribute('aria-selected', 'false')
+    await expect(convertPanel).toBeVisible()
+    await expect(viewPanel).toBeHidden()
+    await expect(convert).toHaveAttribute('tabindex', '0')
+    await expect(view).toHaveAttribute('tabindex', '-1')
+
+    await page.keyboard.press(key)
+    await expect(view).toBeFocused()
+    await expect(view).toHaveAttribute('aria-selected', 'true')
+    await expect(convert).toHaveAttribute('aria-selected', 'false')
+    await expect(viewPanel).toBeVisible()
+    await expect(convertPanel).toBeHidden()
+    await expect(view).toHaveAttribute('tabindex', '0')
+    await expect(convert).toHaveAttribute('tabindex', '-1')
+  }
+
+  await convert.click()
+  await expect(convertPanel).toBeVisible()
+  await expect(convert).toHaveAttribute('tabindex', '0')
+  await expect(view).toHaveAttribute('tabindex', '-1')
 })
 
 test('detects, transforms, converts, measures, and downloads from the docs demo', async ({
@@ -287,10 +413,22 @@ test('plays and manually navigates a multi-image TIFF time series', async ({ pag
 test('searches the expanded scientific sample library and keeps JPEG 2000 in the selected mode', async ({
   page,
 }) => {
+  const desktop = page.viewportSize()
+  if (!desktop) throw new Error('Missing viewport')
+  await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/demo/')
   await page.waitForFunction(() => window.pureJsImageDemoReady === true)
 
-  await expect(page.locator('[data-demo-sample-card]')).toHaveCount(26)
+  await expect(page.locator('[data-demo-sample-card]')).toHaveCount(31)
+  const shortcuts = page.getByRole('navigation', { name: 'Real scientific examples' })
+  await expect(shortcuts.getByRole('link')).toHaveCount(5)
+  await expect(shortcuts.getByRole('link', { name: 'Apple' })).toBeInViewport()
+  await page.setViewportSize(desktop)
+  await page.locator('#demo-sample-search').fill('hyperspectral')
+  await expect(page.getByRole('link', { name: 'Compare two apple spectra' })).toHaveAttribute(
+    'href',
+    '/scientific/?sample=apple',
+  )
   await expect(page.locator('a[href*="bioformats-artificial"]')).toHaveCount(0)
   await page.locator('#demo-sample-search').fill('electron microscopy')
   await expect(page.locator('[data-demo-sample-card]:visible')).toHaveCount(6)
@@ -408,10 +546,10 @@ test('converts the supported primary image from an MPF JPEG', async ({ page }) =
   await expect(page.locator('#demo-source-badges')).toContainText('2 images')
   await expect(page.locator('#demo-controls')).toBeEnabled()
   await expect(page.locator('#demo-operation-status')).toContainText(
-    'conversion uses its supported primary image',
+    'more than one picture. Conversion uses the main one.',
   )
   await expect(page.locator('#demo-log-list')).toContainText(
-    'auxiliary images and gain maps are not preserved',
+    'JPEG holds 1 more picture, such as a gain map or a smaller size. Conversion uses the main one.',
   )
 
   await page.locator('#demo-output-format').selectOption('bmp')
@@ -523,4 +661,31 @@ test('lets a reader step through a JPEG strip at a time with reduced motion', as
   await expect(slider).not.toHaveValue('1')
   await scan.getByRole('button', { name: 'Pause scan' }).click()
   await expect(scan.getByRole('button', { name: 'Play scan' })).toBeVisible()
+})
+
+test('plays the JPEG scan when a busy page reports it off and on screen at once', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.addInitScript(() => {
+    const Observer = window.IntersectionObserver
+    window.IntersectionObserver = class extends Observer {
+      constructor(callback: IntersectionObserverCallback) {
+        // Put the opposite state before each entry, as if the page changed twice.
+        const twice = (entry: IntersectionObserverEntry) => {
+          const before: IntersectionObserverEntry = Object.create(entry, {
+            isIntersecting: { value: !entry.isIntersecting },
+          })
+          return [before, entry]
+        }
+        super((entries, observer) => callback(entries.flatMap(twice), observer))
+      }
+    }
+  })
+  await page.goto('/homepage.html')
+  const scan = page.locator('[data-jpeg-scan]')
+  const slider = scan.getByRole('slider', { name: 'JPEG row group' })
+  await slider.press('Home')
+  await scan.getByRole('button', { name: 'Play scan' }).click()
+  await expect(slider).not.toHaveValue('1')
 })

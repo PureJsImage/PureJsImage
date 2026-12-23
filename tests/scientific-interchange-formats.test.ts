@@ -1,11 +1,20 @@
+import { readFileSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
-
-import { rasterSampleBytes } from '../src/raster.ts'
+import { openImage } from '../src/blocks/index.ts'
+import { loadCandidateScientificBrowserReaders } from '../src/scientific/browser.ts'
 import type { ScientificDataset } from '../src/scientific/dataset.ts'
+import { copyNativePlane } from '../src/scientific/native-plane.ts'
+import { scientificDatasetToNumericTileSource } from '../src/scientific/numeric-tile.ts'
+import type {
+  ScientificOpenContext,
+  ScientificReader,
+  ScientificResource,
+} from '../src/scientific/reader.ts'
+import { ScientificReaderRegistry } from '../src/scientific/reader.ts'
 import { blockfileReader, createBlockfileReader } from '../src/scientific/readers/blockfile.ts'
 import { createEbsdTextReader, ebsdTextReader } from '../src/scientific/readers/ebsd-text.ts'
-import { emsaReader } from '../src/scientific/readers/emsa.ts'
+import { createEmsaReader, emsaReader } from '../src/scientific/readers/emsa.ts'
 import { metaImageReader } from '../src/scientific/readers/meta-image.ts'
 import { mibReader } from '../src/scientific/readers/mib.ts'
 import { niftiReader } from '../src/scientific/readers/nifti.ts'
@@ -13,12 +22,10 @@ import { createNpyReader, npyReader } from '../src/scientific/readers/npy.ts'
 import { createNrrdReader, nrrdReader } from '../src/scientific/readers/nrrd.ts'
 import { rplReader } from '../src/scientific/readers/rpl.ts'
 import { readRasterSample } from '../src/scientific/samples.ts'
-import type {
-  ScientificOpenContext,
-  ScientificReader,
-  ScientificResource,
-} from '../src/scientific/reader.ts'
-import { MemorySource, type ImageSource, type ImageSourceReadOptions } from '../src/source.ts'
+import { type ImageSource, type ImageSourceReadOptions, MemorySource } from '../src/source.ts'
+import { checkReleasedBlocks } from './helpers/released-blocks.ts'
+import { middlePlane, readStoredTiles } from './helpers/stored-tiles.ts'
+import { planeValues, seriesValues } from './instrument-fixtures.ts'
 
 class TrackingSource implements ImageSource {
   readonly size: number
@@ -69,70 +76,13 @@ const openDataset = async (
   return document.openDataset(id ?? document.datasets[0]?.id ?? '')
 }
 
-const planeValues = async (
-  dataset: ScientificDataset,
-  displayAxes?: readonly [string, string],
-  fixedIndices: readonly { readonly axisId: string; readonly index: number }[] = [],
-): Promise<number[]> => {
-  const values: number[] = []
-  const resolvedAxes = displayAxes ?? [
-    dataset.descriptor.axes[0]?.id ?? '',
-    dataset.descriptor.axes[1]?.id ?? '',
-  ]
-  for await (const block of dataset.readPlane({
-    displayAxes: resolvedAxes,
-    fixedIndices,
-  })) {
-    const sampleBytes = rasterSampleBytes(block.format.sampleType)
-    const pixelBytes = sampleBytes * block.format.channels
-    const view = new DataView(block.data.buffer, block.data.byteOffset, block.data.byteLength)
-    for (let y = 0; y < block.height; y += 1) {
-      for (let x = 0; x < block.width; x += 1) {
-        for (let channel = 0; channel < block.format.channels; channel += 1) {
-          values.push(
-            readRasterSample(
-              block.data,
-              view,
-              y * block.stride + x * pixelBytes + channel * sampleBytes,
-              block.format.sampleType,
-            ),
-          )
-        }
-      }
-    }
-  }
-  return values
-}
-
-const seriesValues = async (dataset: ScientificDataset): Promise<number[]> => {
-  const values: number[] = []
-  const axis = dataset.descriptor.axes[0]
-  if (axis === undefined) throw new Error('Test dataset has no series axis')
-  const readSeries = dataset.readSeries
-  if (readSeries === undefined) throw new Error('Test dataset has no series reader')
-  for await (const block of readSeries.call(dataset, { axisId: axis.id, fixedIndices: [] })) {
-    const view = new DataView(block.data.buffer, block.data.byteOffset, block.data.byteLength)
-    const sampleBytes = rasterSampleBytes(block.format.sampleType)
-    for (let index = 0; index < block.length; index += 1) {
-      values.push(
-        readRasterSample(
-          block.data,
-          view,
-          index * sampleBytes * block.format.channels,
-          block.format.sampleType,
-        ),
-      )
-    }
-  }
-  return values
-}
-
 const npy = (
   shape: readonly number[],
   values: readonly number[],
   fortranOrder = false,
+  dtype: 'u2' | 'f2' = 'u2',
 ): Uint8Array<ArrayBuffer> => {
-  const dictionary = `{'descr': '<u2', 'fortran_order': ${fortranOrder ? 'True' : 'False'}, 'shape': (${shape.join(', ')},), }`
+  const dictionary = `{'descr': '<${dtype}', 'fortran_order': ${fortranOrder ? 'True' : 'False'}, 'shape': (${shape.join(', ')},), }`
   const padding = (64 - ((10 + dictionary.length + 1) % 64)) % 64
   const header = text(`${dictionary}${' '.repeat(padding)}\n`)
   const output = new Uint8Array(10 + header.byteLength + values.length * 2)
@@ -258,6 +208,32 @@ const mib = (): Uint8Array<ArrayBuffer> => {
 }
 
 describe('Milestone H interchange and detector readers', () => {
+  it.each(['u2', 'f2'] as const)('reuses only released NPY %s blocks and tiles', async (dtype) => {
+    const values = Array.from({ length: 18 }, (_, i) => 0x3c00 + i)
+    const reader = createNpyReader({ limits: { rowsPerBlock: 2 } })
+    const dataset = await openDataset(
+      reader,
+      context('array.npy', npy([9, 2], values, false, dtype)),
+    )
+    const selection = { displayAxes: ['axis1', 'axis0'], fixedIndices: [] } as const
+    await checkReleasedBlocks(dataset.readPlane(selection))
+    const source = scientificDatasetToNumericTileSource(dataset)
+    await checkReleasedBlocks(source.readNumericTiles(selection))
+    const expected = dtype === 'u2' ? values : values.map((_, i) => 1 + i / 1024)
+    await expect(planeValues(dataset)).resolves.toEqual(expected)
+  })
+
+  it('reads the |b1 dtype NumPy writes for boolean masks', async () => {
+    const mask = new Uint8Array(132)
+    mask.set([0x93, 0x4e, 0x55, 0x4d, 0x50, 0x59, 1, 0, 118, 0])
+    const header = "{'descr': '|b1', 'fortran_order': False, 'shape': (2, 2), }"
+    mask.set(text(`${header.padEnd(117)}\n`), 10)
+    mask.set([0, 1, 1, 0], 128)
+    const dataset = await openDataset(npyReader, context('mask.npy', mask))
+    expect(dataset.descriptor.sampleType).toBe('uint8')
+    await expect(planeValues(dataset)).resolves.toEqual([0, 1, 1, 0])
+  })
+
   it('reads C-order and Fortran-order NPY arrays without inventing axis semantics', async () => {
     const c = await openDataset(npyReader, context('array.npy', npy([2, 3], [1, 2, 3, 4, 5, 6])))
     expect(c.descriptor.axes.map(({ id, length, kind }) => ({ id, length, kind }))).toEqual([
@@ -273,7 +249,53 @@ describe('Milestone H interchange and detector readers', () => {
     await expect(planeValues(f)).resolves.toEqual([1, 2, 3, 4, 5, 6])
   })
 
-  it('coalesces sequential packed NPY rows into one source read per output block', async () => {
+  it('reads any two axes of a column-order array in either order', async () => {
+    // NumPy 2.5.5: np.save(file, np.asfortranarray(v)), v = arange(24) * 257 - 3000 in shape 2, 3, 4.
+    const dictionary = "{'descr': '>i2', 'fortran_order': True, 'shape': (2, 3, 4), }"
+    const data = '9EgAVPhMBFj8UAhc9UkBVflNBVn9UQld9koCVvpOBlr+Ugpe90sDV/tPB1v/Uwtf'
+    const head = text(`\0NUMPY\x01\0v\0${dictionary.padEnd(117)}\n`)
+    head[0] = 0x93
+    const bytes = Uint8Array.from([...head, ...Buffer.from(data, 'base64')])
+    const dataset = await openDataset(npyReader, context('volume.npy', bytes))
+    const rows = async (
+      displayAxes: readonly [string, string],
+      axisId: string,
+      index: number,
+      region: readonly [number, number, number, number],
+    ) => {
+      const [x, y, width, height] = region
+      const output = new Uint8Array(width * height * 2)
+      const fixedIndices = [{ axisId, index }]
+      const request = { displayAxes, fixedIndices, resolutionLevel: 0, x, y, width, height }
+      await copyNativePlane(dataset, request, output, width)
+      const view = new DataView(output.buffer)
+      return Array.from({ length: height }, (_, row) =>
+        Array.from({ length: width }, (_, column) => view.getInt16((row * width + column) * 2)),
+      )
+    }
+    // v[1], v[:, 2].T, v[:, 2] and v[1, 1:, 2:]
+    expect(await rows(['axis2', 'axis1'], 'axis0', 1, [0, 0, 4, 3])).toEqual([
+      [84, 341, 598, 855],
+      [1112, 1369, 1626, 1883],
+      [2140, 2397, 2654, 2911],
+    ])
+    const last = [
+      [-944, 2140],
+      [-687, 2397],
+      [-430, 2654],
+      [-173, 2911],
+    ]
+    expect(await rows(['axis0', 'axis2'], 'axis1', 2, [0, 0, 2, 4])).toEqual(last)
+    expect(await rows(['axis2', 'axis0'], 'axis1', 2, [0, 0, 4, 2])).toEqual(
+      [0, 1].map((column) => last.map((row) => row[column])),
+    )
+    expect(await rows(['axis2', 'axis1'], 'axis0', 1, [2, 1, 2, 2])).toEqual([
+      [1626, 1883],
+      [2654, 2911],
+    ])
+  })
+
+  it('reads sequential packed NPY rows of several output blocks at once', async () => {
     const values = Array.from({ length: 32 }, (_value, index) => index + 1)
     const bytes = npy([8, 4], values)
     const dataOffset = 10 + new DataView(bytes.buffer).getUint16(8, true)
@@ -285,10 +307,7 @@ describe('Milestone H interchange and detector readers', () => {
     const headerReads = source.reads.length
     const dataset = await document.openDataset('array')
     await expect(planeValues(dataset)).resolves.toEqual(values)
-    expect(source.reads.slice(headerReads)).toEqual([
-      { offset: dataOffset, length: 32 },
-      { offset: dataOffset + 32, length: 32 },
-    ])
+    expect(source.reads.slice(headerReads)).toEqual([{ offset: dataOffset, length: 64 }])
   })
 
   it('keeps windowed interchange reads on selected row spans', async () => {
@@ -324,6 +343,65 @@ describe('Milestone H interchange and detector readers', () => {
     ])
   })
 
+  it('reads native-order HyperSpy RPL vectors while rejecting ambiguous multi-byte data', async () => {
+    const hdr =
+      'key\tvalue\nwidth\t1\nheight\t1\ndepth\t3\ndata-type\tfloat\ndata-length\t4\nbyte-order\tdont-care\nrecord-by\tvector\ndepth-name\tEnergy\n'
+    const raw = resource('raw', 'test.raw', new Uint8Array(new Float32Array([5, -2, 4]).buffer))
+    const source = (prefix: string) => context('test.rpl', text(prefix + hdr), { 'test.raw': raw })
+    const d = await openDataset(rplReader, source(';File created by HyperSpy version 1.1.2\n'))
+    expect(d.descriptor.axes.map((a) => a.id)).toEqual(['Energy'])
+    expect(await seriesValues(d)).toEqual([5, -2, 4])
+    await expect(rplReader.open(source(''))).rejects.toThrow('explicit byte order')
+  })
+
+  it('preserves one extra complete EMSA 1.0 point with a diagnostic and strict count option', async () => {
+    const spectrum = (values: string, mode = 'XY') =>
+      context(
+        'signal.msa',
+        text(`#FORMAT: EMSA/MAS Spectral Data File
+#VERSION: 1.0
+#NPOINTS: 1
+#NCOLUMNS: 1
+#DATATYPE: ${mode}
+#OFFSET: 0
+#XPERCHAN: 1
+#XLABEL:
+#TITLE:
+#SPECTRUM:
+${values}
+#ENDOFDATA:`),
+      )
+    for (const s of [spectrum('0,5\n1,6'), spectrum('5,6', 'Y')]) {
+      const d = await openDataset(emsaReader, s)
+      expect(await seriesValues(d)).toEqual([5, 6])
+      expect(d.descriptor.metadata?.pointCountMismatch).toEqual({ declared: 1, actual: 2 })
+      await expect(createEmsaReader({ strictPointCount: true }).open(s)).rejects.toThrow('NPOINTS')
+      await expect(createEmsaReader({ limits: { maxPoints: 1 } }).open(s)).rejects.toMatchObject({
+        code: 'LIMIT_EXCEEDED',
+      })
+    }
+    for (const s of ['1', '0,1,2', '0,1,2,3,4,5'])
+      await expect(emsaReader.open(spectrum(s))).rejects.toThrow('NPOINTS')
+  })
+
+  it('bounds a binary RPL probe and still follows the RAW companion', async () => {
+    const data = new Uint8Array(8192)
+    data.set([137, 72, 68, 70, 13, 10, 26, 10])
+    const source = new TrackingSource(data)
+    const primary = { id: 'raw', name: 'map.raw', source }
+    expect((await rplReader.probe({ primary })).confidence).toBe(0)
+    expect(source.reads).toEqual([{ offset: 0, length: 128 }])
+    const header = text(
+      ';' +
+        'x'.repeat(160) +
+        '\nkey\tvalue\nwidth\t64\nheight\t64\ndepth\t2\ndata-type\tunsigned\ndata-length\t1\n',
+    )
+    expect((await rplReader.probe(context('map.rpl', header))).confidence).toBeGreaterThan(0)
+    const companion = resource('header', 'map.rpl', header)
+    expect(
+      (await rplReader.probe(context('map.raw', data, { 'map.rpl': companion }))).confidence,
+    ).toBeGreaterThan(0)
+  })
   it('reads paired RPL/RAW vector records with sidecar calibration', async () => {
     const header = text(`key\tvalue
 width\t2
@@ -363,7 +441,10 @@ signal\tEDS
 1, 2, 3
 #ENDOFDATA:
 `)
-    const yDataset = await openDataset(emsaReader, context('spectrum.msa', y))
+    const registry = new ScientificReaderRegistry(await loadCandidateScientificBrowserReaders())
+    const spectrum = await registry.open(context('spectrum.bin', y))
+    expect(spectrum.reader.id).toBe(emsaReader.descriptor.id)
+    const yDataset = await spectrum.openDataset('spectrum')
     expect(yDataset.descriptor.axes[0]).toMatchObject({
       unit: 'eV',
       coordinates: { type: 'linear', origin: 100, step: 5 },
@@ -430,9 +511,11 @@ ElementDataFile = LOCAL
 `)
     const mha = new Uint8Array(localHeader.byteLength + 4)
     mha.set(localHeader)
-    mha.set([1, 2, 3, 4], localHeader.byteLength)
-    const local = await openDataset(metaImageReader, context('image.mha', mha))
-    await expect(planeValues(local)).resolves.toEqual([1, 2, 3, 4])
+    mha.set([0, 2, 3, 4], localHeader.byteLength)
+    const registry = new ScientificReaderRegistry(await loadCandidateScientificBrowserReaders())
+    const image = await registry.open(context('image.bin', mha))
+    expect(image.reader.id).toBe(metaImageReader.descriptor.id)
+    await expect(planeValues(await image.openDataset('image'))).resolves.toEqual([0, 2, 3, 4])
 
     const mhd = text(`ObjectType = Image
 NDims = 2
@@ -673,7 +756,7 @@ ElementDataFile = image.raw
     }
   })
 
-  it('exposes BLO navigator and vertically normalized diffraction frames', async () => {
+  it('exposes BLO navigator and diffraction frames in stored detector row order', async () => {
     const document = await blockfileReader.open(context('scan.blo', blockfile()))
     expect(document.datasets.map(({ id }) => id)).toEqual(['diffraction', 'navigator'])
     await expect(planeValues(await document.openDataset('navigator'))).resolves.toEqual([
@@ -688,7 +771,26 @@ ElementDataFile = image.raw
           { axisId: 'scanY', index: 0 },
         ],
       ),
-    ).resolves.toEqual([7, 8, 5, 6])
+    ).resolves.toEqual([5, 6, 7, 8])
+    const diffraction = await document.openDataset('diffraction')
+    const bottomRight: number[] = []
+    for await (const block of diffraction.readPlane({
+      displayAxes: ['kx', 'ky'],
+      fixedIndices: [
+        { axisId: 'scanX', index: 1 },
+        { axisId: 'scanY', index: 0 },
+      ],
+      x: 1,
+      y: 1,
+      width: 1,
+      height: 1,
+    })) {
+      bottomRight.push(...block.data)
+      block.release?.()
+    }
+    expect(bottomRight).toEqual([8])
+    const stored = await readStoredTiles(diffraction, middlePlane(diffraction, ['kx', 'ky']))
+    expect(stored).toMatchObject({ tile: [2, 1], tiles: 2, same: true })
   })
 
   it('reads processed Merlin MIB frames and rejects packed raw R64 data', async () => {
@@ -826,10 +928,10 @@ encoding: gzip
 
     await expect(
       npyReader.open(context('truncated.npy', npy([2, 2], [1, 2, 3, 4]).slice(0, -1))),
-    ).rejects.toThrow(/exactly one complete array/u)
+    ).rejects.toThrow(/cut off/u)
     await expect(
       blockfileReader.open(context('truncated.blo', blockfile().slice(0, -1))),
-    ).rejects.toThrow(/file size/u)
+    ).rejects.toThrow(/cut off/u)
     await expect(mibReader.open(context('truncated.mib', mib().slice(0, -1)))).rejects.toThrow(
       /incomplete frame/u,
     )
@@ -883,5 +985,124 @@ data file: oversized.raw
         ),
       ),
     ).rejects.toThrow(/maxDecodedBytes/u)
+  })
+})
+
+it.each([
+  ['radar.pvol.h5', 'purejsimage/odim-h5'],
+  ['velox-stream.emd', 'purejsimage/velox-emd'],
+] as const)('leaves room for HDF5 metadata when detecting %s as scan.h5', async (file, id) => {
+  const registry = new ScientificReaderRegistry(await loadCandidateScientificBrowserReaders())
+  const bytes = readFileSync(`tests/fixtures/scientific-containers/${file}`)
+  // Larger files can require three more 4 KiB pages in each of the two EMD probes.
+  const detection = await registry.detect({
+    primary: resource('primary', 'scan.h5', bytes),
+    probeLimits: { maxTotalBytes: 40_960 },
+  })
+  expect(detection.reader.id).toBe(id)
+})
+
+it('detects a renamed NPY array within the default full-catalog budget', async () => {
+  const registry = new ScientificReaderRegistry(
+    await loadCandidateScientificBrowserReaders({ name: 'array.bin' }),
+  )
+  const input = context('array.bin', npy([256, 256], Array<number>(65536).fill(17)))
+  expect((await registry.open(input)).reader.id).toBe('purejsimage/npy')
+  await expect(
+    registry.detect({ ...input, probeLimits: { maxTotalBytes: 32 } }),
+  ).rejects.toMatchObject({ code: 'LIMIT_EXCEEDED' })
+})
+
+it.each(['a.raw', 'a.bin'])(
+  'opens an ENVI pair with %s in either order and rejects an ambiguous sibling',
+  async (binary) => {
+    const header = text(
+      'ENVI\nsamples = 2\nlines = 1\nbands = 1\nfile type = ENVI Standard\ndata type = 1\ninterleave = bsq\nbyte order = 0\n',
+    )
+    const raw = Uint8Array.of(1, 101)
+    const pair = {
+      [binary]: resource('raw', binary, raw),
+      'a.hdr': resource('hdr', 'a.hdr', header),
+    }
+    for (const name of ['a.hdr', binary]) {
+      const registry = new ScientificReaderRegistry(
+        await loadCandidateScientificBrowserReaders({ name }),
+      )
+      const doc = await registry.open(context(name, name === 'a.hdr' ? header : raw, pair))
+      expect(
+        await planeValues(
+          await doc.openDataset('raster'),
+          ['x', 'y'],
+          [{ axisId: 'channel', index: 0 }],
+        ),
+      ).toEqual([1, 101])
+      await expect(
+        registry.open(
+          context('a.hdr', header, { ...pair, 'a.dat': resource('dat', 'a.dat', raw) }),
+        ),
+      ).rejects.toThrow(/ambiguous/)
+    }
+  },
+)
+
+function colorNrrd(kind: string, channels: number, depth = 1) {
+  const header = text(`NRRD0005
+type: uchar
+dimension: ${depth === 1 ? 3 : 4}
+sizes: ${channels} 3 2${depth === 1 ? '' : ` ${depth}`}
+kinds: ${kind} space space${depth === 1 ? '' : ' space'}
+encoding: raw
+
+`)
+  return Uint8Array.from([...header, ...Array.from({ length: channels * 6 * depth }, (_, i) => i)])
+}
+
+it.each(['RGB-color', 'RGBA-color'])(
+  'reads a leading NRRD %s axis as interleaved components',
+  async (kind) => {
+    const n = kind === 'RGB-color' ? 3 : 4
+    const input = colorNrrd(kind, n)
+    const dataset = await openDataset(nrrdReader, context('color.nrrd', input))
+    expect(dataset.descriptor.axes.map((a) => a.id)).toEqual(['axis1', 'axis2'])
+    expect(dataset.descriptor.components.map((c) => c.kind)).toEqual(
+      ['red', 'green', 'blue', 'alpha'].slice(0, n),
+    )
+    expect(await planeValues(dataset)).toEqual(Array.from({ length: n * 6 }, (_, i) => i))
+  },
+)
+
+it('offers the picture planes of an NRRD volume without treating vectors as RGB', async () => {
+  const vector = await openDataset(nrrdReader, context('vector.nrrd', colorNrrd('vector', 3)))
+  expect(vector.descriptor.components).toHaveLength(1)
+  expect(await planeValues(vector, ['axis1', 'axis2'], [{ axisId: 'axis0', index: 2 }])).toEqual([
+    2, 5, 8, 11, 14, 17,
+  ])
+  const rgb = await openDataset(nrrdReader, context('volume.nrrd', colorNrrd('RGB-color', 3, 2)))
+  expect(await planeValues(rgb, ['axis1', 'axis3'], [{ axisId: 'axis2', index: 1 }])).toEqual([
+    9, 10, 11, 12, 13, 14, 15, 16, 17, 27, 28, 29, 30, 31, 32, 33, 34, 35,
+  ])
+})
+
+it('rejects the wrong number of NRRD color samples', async () => {
+  await expect(
+    nrrdReader.open(context('bad.nrrd', colorNrrd('RGB-color', 4))),
+  ).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+})
+
+it('keeps unnamed NRRD colors distinct without assigning red, green and blue', async () => {
+  const dataset = await openDataset(nrrdReader, context('colors.nrrd', colorNrrd('3-color', 3)))
+  expect(dataset.descriptor.components.map((c) => c.kind)).toEqual(['scalar', 'scalar', 'scalar'])
+})
+
+it('offers all three NRRD picture planes with the fastest axis across first', async () => {
+  const volume = colorNrrd('RGB-color', 3, 2)
+  await expect(openImage(volume)).rejects.toMatchObject({
+    code: 'CHOOSE_PLANE',
+    suggested: { open: { axes: ['axis1', 'axis2'] } },
+    choices: expect.arrayContaining([
+      { axes: ['axis1', 'axis2'], size: [3, 2] },
+      { axes: ['axis1', 'axis3'], size: [3, 2] },
+      { axes: ['axis2', 'axis3'], size: [2, 2] },
+    ]),
   })
 })

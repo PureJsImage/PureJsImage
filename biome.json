@@ -20,6 +20,7 @@
       "!!benchmark/jpegxl/production-program/m7-lossy-development-integrated054.json",
       "!!benchmark/jpegxl/production-program/m7-lossy-holdout-capped052.json",
       "!!benchmark/jpegxl/production-program/m7-prompt2-artifacts.json",
+      "!!tests/fixtures/measurement-v1",
       "!!tests/fixtures/scientific-ome-zarr/idr0062-6001240-v0.4",
       "!!tests/fixtures/scientific-ome-zarr/idr0062-6001240-v0.5",
       "!!tests/fixtures/scientific-ome-zarr/idr0033-BR00109990-C2-v0.5",
@@ -28,6 +29,8 @@
       "!!tests/fixtures/scientific-ome-zarr/idr0101-13457537-v0.4",
       "!!src/scientific/formats/dicom/dictionary.generated.ts",
       "!!src/scientific/browser-reader-catalog.generated.ts",
+      "!!src/scientific/browser-reader-index.generated.ts",
+      "!!src/scientific/browser-reader-signatures.generated.ts",
       "!!scripts/dicom/ps3.6-2026c-registry.json"
     ]
   },
@@ -51,6 +54,10 @@
     }
   },
   "overrides": [
+    {
+      "includes": ["docs-astro/public/docs/v/*/index.json"],
+      "formatter": { "enabled": false }
+    },
     {
       "includes": ["docs-astro/**/*.astro"],
       "linter": {

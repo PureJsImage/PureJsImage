@@ -17,9 +17,10 @@ interface Props {
   readonly id: string
   readonly legend: string
   readonly charts: readonly BenchmarkChart[]
+  readonly lazy?: boolean
 }
 
-const { id, legend, charts } = Astro.props
+const { id, legend, charts, lazy } = Astro.props
 const configuredBase = import.meta.env.BASE_URL
 const siteBase = configuredBase.endsWith('/') ? configuredBase : `${configuredBase}/`
 const assetHref = (path: string): string =>
@@ -73,9 +74,9 @@ const assetHref = (path: string): string =>
                 alt={chart.alt}
                 width={chart.width}
                 height={chart.height}
-                loading={chart.eager || index === 0 ? 'eager' : 'lazy'}
+                loading={!lazy && (chart.eager || index === 0) ? 'eager' : 'lazy'}
                 decoding="async"
-                fetchpriority={chart.eager ? 'high' : undefined}
+                fetchpriority={!lazy && chart.eager ? 'high' : undefined}
               />
             </div>
             <figcaption>

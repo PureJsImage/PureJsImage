@@ -1,4 +1,7 @@
+import { readFile } from 'node:fs/promises'
 import { expect, type Page, test } from '@playwright/test'
+import { heifSequence } from '../tests/fixtures/heif-sequence.ts'
+import { isMacWebKit } from './mac-webkit.ts'
 
 const harness = async (page: Page): Promise<void> => {
   await page.goto('/')
@@ -36,6 +39,10 @@ test('opens a DICOM Part 10 File in Chromium and returns stored samples', async 
   const result = await page.evaluate(() => window.pureJsImageBrowserTests.dicomReaderFileSmoke())
   expect(result.outputBytes).toBe(16)
   expect(result.detail).toContain('in-memory File')
+  const implicit = await page.evaluate(() =>
+    window.pureJsImageBrowserTests.dicomReaderFileSmoke('implicit-vr-le'),
+  )
+  expect(implicit).toEqual(result)
 })
 
 test('decodes JPEG Lossless SV1 DICOM fragments in Chromium', async ({ page }) => {
@@ -76,8 +83,20 @@ test('parses a DICOM Part 10 File in Chromium without reading Pixel Data', async
 test('decodes the required HDF5 filters in a real browser', async ({ page }) => {
   await harness(page)
   const result = await page.evaluate(() => window.pureJsImageBrowserTests.hdf5Filters())
-  expect(result.outputBytes).toBe(64)
+  expect(result.outputBytes).toBe(84)
   expect(result.detail).toContain('decoded in reverse order')
+})
+
+test('decodes NetCDF-4 CF dimension scales and masks packed samples in a browser File', async ({
+  page,
+}) => {
+  await harness(page)
+  const bytes = await readFile('tests/fixtures/scientific-containers/packed.nc')
+  const result = await page.evaluate(
+    (input) => window.pureJsImageBrowserTests.netcdf4CF(input),
+    Array.from(bytes),
+  )
+  expect(result).toEqual({ detail: '277.65,NaN,278.65', outputBytes: 24 })
 })
 
 test('reads exact HDF5 dataset blocks in a real browser', async ({ page }) => {
@@ -85,6 +104,12 @@ test('reads exact HDF5 dataset blocks in a real browser', async ({ page }) => {
   const result = await page.evaluate(() => window.pureJsImageBrowserTests.hdf5DatasetBlocks())
   expect(result.outputBytes).toBe(8)
   expect(result.detail).toContain('exact compact selection blocks')
+})
+
+test('shares one selection across strided HDF5 detector samples from a Blob', async ({ page }) => {
+  await harness(page)
+  const result = await page.evaluate(() => window.pureJsImageBrowserTests.hdf5StridedPlane())
+  expect(result).toEqual({ detail: '6,1,10,1,18,1,22,1', outputBytes: 8 })
 })
 
 test('reads an NCEM EMD scientific dataset in a real browser', async ({ page }) => {
@@ -205,7 +230,7 @@ test('runs scalar and SIMD resize WASM at TypeScript parity in a real browser', 
   await harness(page)
   const result = await page.evaluate(() => window.pureJsImageBrowserTests.wasmResize())
   expect(result.outputBytes).toBeGreaterThan(100)
-  expect(result.detail).toContain('matched TypeScript in 36 resizes')
+  expect(result.detail).toContain('matched TypeScript in 60 resizes')
 })
 test('selects SIMD and preserves scalar WebP decode and encode fallback in a real browser', async ({
   page,
@@ -216,9 +241,13 @@ test('selects SIMD and preserves scalar WebP decode and encode fallback in a rea
   expect(result.detail).toContain('Scalar and SIMD WebP')
 })
 
-test('encodes and decodes a refinement-based progressive JPEG', async ({ page }) => {
+test('encodes and decodes a refinement-based progressive JPEG', async ({ browserName, page }) => {
   await harness(page)
-  const result = await page.evaluate(() => window.pureJsImageBrowserTests.progressiveJpeg())
+  // The decoder of macOS gives baseline and progressive files slightly different pixels.
+  const result = await page.evaluate(
+    (exactNative) => window.pureJsImageBrowserTests.progressiveJpeg(exactNative),
+    !isMacWebKit(browserName),
+  )
   expect(result.outputBytes).toBeGreaterThan(100)
   expect(result.detail).toContain('matched baseline pixels')
 })
@@ -512,12 +541,11 @@ test('tone-maps HDR AVIF NCLX pixels to SDR', async ({ page }) => {
   expect(result.detail).toContain('constant-luminance matrix 10')
 })
 
-test('selects independently decodable animated AVIF key samples', async ({ page }) => {
+test('selects key and dependent AVIF color and alpha frames', async ({ page }) => {
   await harness(page)
   const result = await page.evaluate(() => window.pureJsImageBrowserTests.avifAnimationKeySamples())
   expect(result.outputBytes).toBeGreaterThan(500)
-  expect(result.detail).toContain('color/alpha key samples')
-  expect(result.detail).toContain('dependent frame remained unsupported')
+  expect(result.detail).toContain('dependent color and alpha frames')
 })
 test('converts linear BT.2020 AVIF pixels to sRGB', async ({ page }) => {
   await harness(page)
@@ -690,18 +718,32 @@ test('decodes and composes a cropped-edge AVIF image grid', async ({ page }) => 
   expect(result.detail).toContain('pinned portable RGBA output')
 })
 
-test('decodes a Sharp/libaom quantization-matrix AVIF', async ({ page }) => {
-  await harness(page)
-  const result = await page.evaluate(() => window.pureJsImageBrowserTests.avifQuantizationMatrix())
-  expect(result.outputBytes).toBeGreaterThan(100)
-  expect(result.detail).toContain('matched Chromium')
-})
+for (const variant of ['default', 'without Uint8Array.fromBase64']) {
+  test(`decodes a Sharp/libaom quantization-matrix AVIF (${variant})`, async ({ page }) => {
+    if (variant === 'without Uint8Array.fromBase64') {
+      await page.addInitScript(() => {
+        Object.defineProperty(Uint8Array, 'fromBase64', { value: undefined })
+      })
+    }
+    await harness(page)
+    const result = await page.evaluate(() =>
+      window.pureJsImageBrowserTests.avifQuantizationMatrix(),
+    )
+    expect(result.outputBytes).toBeGreaterThan(100)
+    expect(result.detail).toContain('matched Chromium')
+  })
+}
 
-test('decodes an 8-bit monochrome AVIF', async ({ page }) => {
+test('decodes an 8-bit monochrome AVIF', async ({ browserName, page }) => {
   await harness(page)
-  const result = await page.evaluate(() => window.pureJsImageBrowserTests.avifMonochrome())
+  // The decoder of macOS does not expand the limited range of this file to full range.
+  const compareNative = !isMacWebKit(browserName)
+  const result = await page.evaluate(
+    (compareNative) => window.pureJsImageBrowserTests.avifMonochrome(compareNative),
+    compareNative,
+  )
   expect(result.outputBytes).toBeGreaterThan(100)
-  expect(result.detail).toContain('matched Chromium at')
+  expect(result.detail).toContain(compareNative ? 'matched Chromium at' : 'pinned portable RGBA')
 })
 
 test('decodes an 8-bit YUV 4:2:2 AVIF', async ({ page }) => {
@@ -716,6 +758,32 @@ test('decodes an 8-bit YUV 4:4:4 AVIF', async ({ page }) => {
   const result = await page.evaluate(() => window.pureJsImageBrowserTests.avifYuv444())
   expect(result.outputBytes).toBeGreaterThan(100)
   expect(result.detail).toContain('matched Chromium at')
+})
+
+test('selects an embedded HEIC preview from a File before orientation and resize', async ({
+  page,
+}) => {
+  await harness(page)
+  const result = await page.evaluate(() => window.pureJsImageBrowserTests.heifPreview())
+  expect(result.detail).toBe('120x160 png')
+  expect(result.outputBytes).toBeGreaterThan(100)
+})
+
+test('selects a HEIC frame and transcodes the sequence to resized APNG', async ({ page }) => {
+  await harness(page)
+  const result = await page.evaluate(() => window.pureJsImageBrowserTests.heifSequence())
+  expect(result.detail).toBe('16x16 2 frames')
+  expect(result.outputBytes).toBeGreaterThan(100)
+})
+
+test('rejects an external HEIC burst reference in the browser', async ({ page }) => {
+  const body = heifSequence({ prediction: 'burst' })
+  body.writeUInt16BE(1, body.indexOf('iloc') + 14)
+  await page.route('**/fixtures/sequence.heic', (route) => route.fulfill({ body }))
+  await harness(page)
+  await expect(page.evaluate(() => window.pureJsImageBrowserTests.heifSequence())).rejects.toThrow(
+    /external item data references/,
+  )
 })
 
 test('decodes Main 10/PQ HEIF through explicit experimental registration', async ({ page }) => {

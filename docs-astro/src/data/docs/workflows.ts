@@ -117,7 +117,7 @@ const saved = await images.open('photo.webp')
 const { mimeType, width, height } = await saved.metadata()
 console.log(mimeType, width, height)`,
         expected: 'The sample writes photo.webp and prints image/webp 1400 864.',
-        links: [{ href: '/demo/', label: 'Try the image converter in your browser' }],
+        links: [{ href: '/convert/', label: 'Try the image converter in your browser' }],
       },
       {
         id: 'choose',
@@ -154,10 +154,35 @@ const result = await encodeToSize(photo.autoOrient().jpeg({ quality: 85 }), {
 await writeFile('upload.jpg', result.data)
 console.log(result.width, result.height, result.quality, result.bytes)`,
         expected:
-          'The sample prints 960 592 67 99506. That means upload.jpg is 960 × 592 at quality 67 and takes 99,506 bytes.',
+          'The sample prints 960 592 67 99549. That means upload.jpg is 960 × 592 at quality 67 and takes 99,549 bytes.',
         links: [
           { href: '/compress-image-before-upload/#try', label: 'Try a different byte limit' },
         ],
+      },
+      {
+        id: 'widths',
+        title: 'Make WebP files in two widths for a web page',
+        text: 'With a fixed width, only the quality can change. Set `quality` and `minQuality` yourself: the search starts at 100 and goes down to 1 when you leave them out. `withoutEnlargement` keeps a small photo at its own size.',
+        code: `import { writeFile } from 'node:fs/promises'
+import { createImageLibrary } from 'purejsimage'
+import { jpegCodec } from 'purejsimage/codecs/jpeg'
+import { webpCodec } from 'purejsimage/codecs/webp'
+import { encodeToSize } from 'purejsimage/encode-to-size'
+
+const images = createImageLibrary([jpegCodec, webpCodec])
+for (const width of [480, 960]) {
+  const photo = await images.open('photo.jpg')
+  const small = photo.autoOrient().resize({ width, withoutEnlargement: true })
+  const result = await encodeToSize(small.webp({ quality: 80 }), {
+    maxBytes: 60_000,
+    minQuality: 40,
+  })
+  await writeFile(\`photo-\${width}.webp\`, result.data)
+  console.log(result.width, result.height, result.quality, result.bytes)
+}`,
+        expected:
+          'The sample prints 480 296 80 28776 and 960 592 54 59666. The wide file needed quality 54 to fit into 60,000 bytes.',
+        links: [{ href: '/resize-image-nodejs/#srcset', label: 'Use the widths in a srcset' }],
       },
       {
         id: 'failure',

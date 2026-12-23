@@ -1,4 +1,7 @@
 ---
+import RecipeCode from '../../components/RecipeCode.astro'
+import { docsVersion } from '../../data/docs/catalog.ts'
+import { gsfHeights } from '../../data/recipes.ts'
 import SiteLayout from '../../layouts/SiteLayout.astro'
 ---
 
@@ -6,8 +9,13 @@ import SiteLayout from '../../layouts/SiteLayout.astro'
 <main id="main"><header class="page-hero"><div class="container"><p class="eyebrow">Scientific raster format</p><h1>Read GSF AFM surface files in JavaScript</h1><p class="page-lede">Gwyddion Simple Field (GSF) stores a two-dimensional grid of float32 measurements. An atomic force microscope can use this grid to record surface heights.</p></div></header><div class="container docs-layout"><article class="content">
 <section class="quick-answer" aria-labelledby="quick-answer-title">
 <h2 id="quick-answer-title">Quick Answer</h2>
-<p>Register <code>gsfReader</code> and open the <code>.gsf</code> file. Use <code>readPlane()</code> for the measured values or <code>renderScientificPlane()</code> for a shaded preview.</p>
+<p>Register <code>gsfReader</code> and open the <code>.gsf</code> file. Use <code>readPlane()</code> for the measured values, <code>measureScientificPlane()</code> for statistics over a region or <code>renderScientificPlane()</code> for a shaded preview.</p>
 </section>
+<h2 id="cell">Compare two heights on a cell section</h2>
+<p><a href="/scientific/?sample=hela">Open the HeLa scan</a> from <a href="https://doi.org/10.5281/zenodo.15789575">Marxer et al.</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>). The 300 × 300 grid covers 25 × 25 µm. The two pins at (144, 81) and (81, 144) start 7.81 nm apart in height. Click the image to move them. The relief and percentile stretch only change the display.</p>
+<p>Save the <a href="/demo-data/scientific/hela/hela-z.gsf" download>original GSF member</a> as <code>hela-z.gsf</code> and this code as <code>heights.mts</code>. In that folder run <code>npm install purejsimage@{docsVersion}</code> and <code>node heights.mts</code> with Node.js 26. Both coordinates start at zero. <a href="/recipes/gsf.md" type="text/markdown">Example in Markdown</a></p>
+<RecipeCode id="gsf-heights" label="heights.mts" code={gsfHeights} />
+<p>The reader returns 1.3661323237101897e-6 and 1.3583223790192278e-6 metres. Subtracting the second from the first and multiplying by 10⁹ gives <code>7.81 nm</code>. <a href="/demo-data/scientific/#hela-section">Source, offsets and checksums</a></p>
 <h2>Node.js example</h2><pre><code>import &#123; createScientificLibrary, renderScientificPlane &#125; from 'purejsimage/scientific'
 import &#123; createScientificPathContext &#125; from 'purejsimage/scientific/node'
 import &#123; gsfReader &#125; from 'purejsimage/scientific/readers/gsf'
@@ -39,11 +47,13 @@ const dataset = await source.openDataset(first.id)
 for await (const block of dataset.readPlane(&#123; displayAxes: ['x', 'y'], fixedIndices: [] &#125;)) &#123;
   console.log(block.width, block.height, block.data)
 &#125;</code></pre>
+<p id="html">Can’t run npm or a bundler? <a href="/recipes/html-gsf.md" type="text/markdown">Measure the two heights in one HTML file</a> that loads PureJsImage from a CDN with an import map.</p>
 <h2>Supported features</h2><table><thead><tr><th>Feature</th><th>Support</th></tr></thead><tbody><tr><td>Gwyddion Simple Field 1.0</td><td>Read and write</td></tr><tr><td>Samples</td><td>Little-endian float32</td></tr><tr><td>Physical metadata</td><td>X/Y extent, offsets, units, title</td></tr><tr><td>Unknown header fields</td><td>Retained</td></tr><tr><td>Regions</td><td>Bounded row reads</td></tr></tbody></table>
 <h2>Dataset mapping</h2><p><code>XRes</code> and <code>YRes</code> become labeled spatial axes <code>x</code> and <code>y</code>. <code>XReal / XRes</code> and <code>YReal / YRes</code> become their physical steps. <code>ZUnits</code> becomes the scalar component unit. Samples remain float32.</p>
 <h2>Bounded reads</h2><p>The small text header is read first. Region reads calculate each selected row offset and return bounded <code>RasterBlock</code> values. The writer accepts the complete sample array because writing requires the complete output.</p>
 <h2>Display rendering</h2><p><code>renderScientificPlane()</code> maps the quantitative values into RGB display blocks. Percentiles use bounded approximate sampling. Relief is display hillshading, not a quantitative surface-slope measurement. The current relief calculation uses sample coordinates and does not apply physical X/Y spacing.</p>
 <h2>Unsupported features</h2><p>Multiple fields, alternate sample types, compressed wrappers, charting, contour plots, and AFM analysis are not implemented. Extra trailing bytes and malformed headers reject.</p>
 <h2>Official specification</h2><p><a href="https://gwyddion.net/documentation/user-guide-en/gsf.html">Gwyddion Simple Field 1.0 specification</a></p>
+<p><a href="/scientific/registered/">Measure an EDS spectrum on a GSF image</a>. The example uses a known reflection and calibrated micrometer axes.</p>
 <p><a href="../">Scientific Raster Explorer</a> · <a href="../envi/">ENVI guide</a> · <a href="../fits/">FITS guide</a> · <a href="../../api/#scientific">API</a></p>
 </article></div></main></SiteLayout>

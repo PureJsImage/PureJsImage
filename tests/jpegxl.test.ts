@@ -426,6 +426,23 @@ describe('JPEG XL probing and lossless Modular decoding', () => {
     )
   })
 
+  it.each([
+    [{ efort: 1 }, 'options: effort, maxWorkingBytes, maxOutputBytes'],
+    [{ intrinsicSize: { heigth: 1 } }, 'options: height, width'],
+    [{ toneMapping: { minNit: 1 } }, 'options: minNits, intensityTarget'],
+  ] as const)('lists the closest JPEG XL encoder option first for %j', async (options, message) => {
+    await expect(
+      jpegxlCodec.createEncoder?.(new Uint8ArraySink(), {
+        width: 1,
+        height: 1,
+        pixelFormat: 'rgb8',
+        colorSemantics: jpegXlSemanticsFor('rgb8'),
+        options,
+        limits: defaultImageLimits,
+      }),
+    ).rejects.toThrow(message)
+  })
+
   it('rejects unsupported lossless encoder options and incomplete pixel input', async () => {
     await expect(
       jpegxlCodec.createEncoder?.(new Uint8ArraySink(), {

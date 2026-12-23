@@ -2,9 +2,9 @@ import { expect, type Page, test } from '@playwright/test'
 import { build } from 'esbuild'
 import sharp from 'sharp'
 
-const bundle = async (name: string) => {
+const bundle = async (path: string) => {
   const output = await build({
-    entryPoints: [`tests/helpers/${name}.ts`],
+    entryPoints: [path],
     bundle: true,
     platform: 'browser',
     format: 'iife',
@@ -16,8 +16,11 @@ const bundle = async (name: string) => {
   return code
 }
 
-const runWorkerTest = async (page: Page, name: string, samples: number[][] = []) => {
-  const [client, entry] = await Promise.all([bundle(name), bundle('image-worker-entry')])
+const runWorkerTest = async (page: Page, path: string, samples: number[][] = []) => {
+  const [client, entry] = await Promise.all([
+    bundle(path),
+    bundle('tests/helpers/image-worker-entry.ts'),
+  ])
   await page.goto('/')
   await page.addScriptTag({ content: client })
   return page.evaluate(
@@ -34,13 +37,14 @@ const runWorkerTest = async (page: Page, name: string, samples: number[][] = [])
 test('image worker ownership, parity, limits, cancellation, recovery and shutdown', async ({
   page,
 }) => {
-  const result = await runWorkerTest(page, 'image-worker')
+  const result = await runWorkerTest(page, 'tests/helpers/image-worker.ts')
   expect(result).toEqual({
     progress: ['opening', 'processing', 'writing'],
     detached: true,
     full: 'LIMIT_EXCEEDED',
     unchanged: true,
     parity: true,
+    bounds: true,
     reused: 1,
     partial: 'INVALID_INPUT',
     oversize: 'LIMIT_EXCEEDED',
@@ -79,7 +83,7 @@ test('image worker orients before crop and fits JPEG and WebP uploads within byt
       .toBuffer()
     samples.push(Array.from(photo))
   }
-  const result = await runWorkerTest(page, 'worker-upload', samples)
+  const result = await runWorkerTest(page, 'tests/helpers/worker-upload.ts', samples)
   expect(result).toEqual({
     defaultSize: [64, 48],
     uprightSize: [48, 64],
@@ -90,6 +94,69 @@ test('image worker orients before crop and fits JPEG and WebP uploads within byt
     serverLimit: 'LIMIT_EXCEEDED',
     staleWorker: 'LIMIT_EXCEEDED',
     staleOrientation: 'UNSUPPORTED_OPERATION',
+    staleResize: 'UNSUPPORTED_OPERATION',
     staleTarget: 'UNSUPPORTED_OPERATION',
   })
+})
+
+// Safari runs the main file of a module worker again when another file of its bundle imports it.
+test('answers each job once from a worker that loads its codecs later', async ({ page }) => {
+  const { outputFiles } = await build({
+    stdin: {
+      contents: `import { createImageLibrary } from './src/browser.ts'
+        import { jpegCodec } from './src/codec-entries/jpeg.ts'
+        import { serveImageWorker } from './src/worker.ts'
+        serveImageWorker(createImageLibrary([jpegCodec]))`,
+      resolveDir: process.cwd(),
+      sourcefile: 'worker.ts',
+    },
+    bundle: true,
+    platform: 'browser',
+    format: 'esm',
+    splitting: true,
+    outdir: 'split',
+    entryNames: 'worker',
+    write: false,
+  })
+  const files = new Map(outputFiles.map(({ path, text }) => [path.split('/').at(-1), text]))
+  const main = [...files].filter(([, text]) => /from\s*"\.\/worker\.js"/u.test(text))
+  await page.route('**/split/*', (route) => {
+    const body = files.get(new URL(route.request().url()).pathname.split('/').at(-1))
+    return body === undefined
+      ? route.abort()
+      : route.fulfill({ body, contentType: 'text/javascript' })
+  })
+  await page.goto('/')
+  const photo = await sharp({ create: { width: 64, height: 48, channels: 3, background: 'teal' } })
+    .jpeg()
+    .toBuffer()
+  const answers = await page.evaluate(
+    async ([whole, cut]) => {
+      const worker = new Worker('/split/worker.js', { type: 'module' })
+      const seen: unknown[] = []
+      worker.onmessage = ({ data }) => {
+        if (data.output) seen.push([data.id, 'done'])
+        else if (data.reason) seen.push([data.id, data.code])
+      }
+      const jobs = [whole, cut, whole]
+      for (const [id, bytes] of jobs.entries()) {
+        worker.postMessage({
+          id,
+          input: Uint8Array.from(bytes ?? []).buffer,
+          job: { format: 'jpeg' },
+        })
+        while (seen.length <= id) await new Promise((resolve) => setTimeout(resolve, 20))
+        await new Promise((resolve) => setTimeout(resolve, 200))
+      }
+      worker.terminate()
+      return seen
+    },
+    [[...photo], [...photo.subarray(0, photo.length / 2)]],
+  )
+  expect(answers).toEqual([
+    [0, 'done'],
+    [1, 'TRUNCATED_INPUT'],
+    [2, 'done'],
+  ])
+  expect(main).toEqual([])
 })

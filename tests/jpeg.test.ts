@@ -7,8 +7,11 @@ import sharp from 'sharp'
 import { describe, expect, it } from 'vitest'
 
 import { applyRgbIcc, parseRgbIccTransform } from '../src/codecs/icc.ts'
+import { createJpegCodec, jpegCodec } from '../src/codecs/jpeg.ts'
+import type { ThumbnailDecoder } from '../src/codecs/jpeg-baseline.ts'
 import { parseJpegCoefficientImage } from '../src/codecs/jpeg-coefficients.ts'
-import { jpegCodec } from '../src/codecs/jpeg.ts'
+import { decodeThumbnail } from '../src/codecs/jpeg-thumbnail.ts'
+import { convert, explainConvert } from '../src/convert/index.ts'
 import { ImageError } from '../src/index.ts'
 import { defaultImageLimits } from '../src/limits.ts'
 import type { PixelBlock } from '../src/pixel.ts'
@@ -409,8 +412,9 @@ const collectRgb = async (
 const decodeRgb = async (
   input: Uint8Array,
   scaleDenominator: 1 | 2 | 4 | 8,
+  codec = jpegCodec,
 ): Promise<{ readonly width: number; readonly height: number; readonly data: Uint8Array }> => {
-  const decoder = await jpegCodec.createDecoder?.(new MemorySource(input), defaultImageLimits)
+  const decoder = await codec.createDecoder?.(new MemorySource(input), defaultImageLimits)
   if (!decoder) throw new Error('JPEG decoder is unavailable')
   const width = Math.ceil(decoder.width / scaleDenominator)
   const height = Math.ceil(decoder.height / scaleDenominator)
@@ -418,13 +422,56 @@ const decodeRgb = async (
   return { width, height, data }
 }
 
-const expectProgressiveThumbnails = async (input: Uint8Array): Promise<void> => {
+/** A gray JPEG that repeats the same coded blocks. Each string holds the bits of one block. */
+const repeatedBlocksJpeg = (
+  columns: number,
+  rows: number,
+  blocks: readonly string[],
+): Uint8Array => {
+  const bytes = [0xff, 0xd8]
+  const segment = (marker: number, ...data: readonly number[]) =>
+    bytes.push(0xff, marker, (data.length + 2) >> 8, (data.length + 2) & 255, ...data)
+  const [width, height] = [columns * 8, rows * 8]
+  segment(0xdb, 0, ...Array<number>(64).fill(8))
+  segment(0xc0, 8, height >> 8, height & 255, width >> 8, width & 255, 1, 1, 0x11, 0)
+  // DC sizes: 0 is 0, 10 is 3, 110000000 is 11
+  segment(0xc4, 0x00, 1, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 3, 11)
+  // AC symbols: 00 ends a block, 01 skips 16, 10 is 0/1, 110 is 0/15, 1110 is 15/1
+  segment(0xc4, 0x10, 0, 3, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x00, 0xf0, 0x01, 0x0f, 0xf1)
+  segment(0xda, 1, 1, 0x00, 0, 63, 0)
+  const count = columns * rows
+  let bits = ''
+  for (let i = 0; i < count; i++) {
+    bits += blocks[i % blocks.length]
+    if (i === count - 1) bits = bits.padEnd(Math.ceil(bits.length / 8) * 8, '1')
+    const whole = bits.length - (bits.length % 8)
+    for (let at = 0; at < whole; at += 8) {
+      const value = Number.parseInt(bits.slice(at, at + 8), 2)
+      bytes.push(value)
+      if (value === 0xff) bytes.push(0)
+    }
+    bits = bits.slice(whole)
+  }
+  return Uint8Array.from([...bytes, 0xff, 0xd9])
+}
+
+const expectProgressiveThumbnails = async (
+  input: Uint8Array,
+  subsampled: boolean,
+): Promise<void> => {
   const image = await Image.open(input)
   for (const scale of [2, 4, 8] as const) {
-    const { width, data } = await decodeRgb(input, scale)
-    const thumbnail = await image.resize({ width }).png().toBuffer()
+    const { width, height, data } = await decodeRgb(input, scale)
+    // Request one pixel per decoded chroma sample. Compare compact storage
+    // against a dense coefficient decode at the same native IDCT scale.
+    const target = { width: subsampled ? Math.floor(width / 2) : width }
+    const expected = subsampled
+      ? (await Image.fromRaw(data, { width, height, format: 'rgb8' }).resize(target).toRaw()).data
+      : data
+    if (!(expected instanceof Uint8Array)) throw new Error('Expected an 8-bit JPEG thumbnail')
+    const thumbnail = await image.resize(target).png().toBuffer()
     const actual = await sharp(thumbnail).removeAlpha().raw().toBuffer()
-    expect(actual.equals(data)).toBe(true)
+    expect(actual.equals(expected)).toBe(true)
   }
 }
 
@@ -501,7 +548,7 @@ describe('JPEG pixel pipeline', () => {
     const input = await readFile(
       'benchmark/corpus/files/jpeg-reference/generated-progressive-zrl.jpg',
     )
-    await expectProgressiveThumbnails(input)
+    await expectProgressiveThumbnails(input, true)
   })
 
   it.each(['420', '422', '444'] as const)(
@@ -513,7 +560,7 @@ describe('JPEG pixel pipeline', () => {
       const input = await source
         .jpeg({ progressive: true, quality: 96, chromaSubsampling, restartInterval: 3 })
         .toBuffer()
-      await expectProgressiveThumbnails(input)
+      await expectProgressiveThumbnails(input, chromaSubsampling !== '444')
     },
   )
 
@@ -529,10 +576,10 @@ describe('JPEG pixel pipeline', () => {
       const decoder = await jpegCodec.createDecoder?.(new MemorySource(input), defaultImageLimits)
       if (!decoder) throw new Error('JPEG decoder is unavailable')
       for (const [scaleDenominator, x, y, width, height, digest] of [
-        [1, 1, 3, 33, 13, 'ea2b79f1ac27a2809989eefbe68384013b7e94b6fa99af043b5a01ddaa15d57d'],
-        [2, 0, 0, 18, 10, '7073f014e21ed6822e25cb2a6fbf91ca674562efcfddb4b52a6cc13381e6e828'],
-        [2, 1, 1, 17, 9, '10383e012660049b189166254d79fa591cb4ca8c4672862b15dc0744082d4697'],
-        [2, 17, 2, 1, 8, 'ca96b888c084c1a659477ef5aa9afc96cf20a60f21ff55366ebff98e7a06da24'],
+        [1, 1, 3, 33, 13, '3bef932b3271163de1039e0fb74f943830454ef406123c074453ddaf1ac65233'],
+        [2, 0, 0, 18, 10, '5fa61eb90fc89884aa3b173e2e8dfee7d333e5a709a178a740013077361401ce'],
+        [2, 1, 1, 17, 9, '7e0d480f15e564c3f2d9481715078c787f10fdc40145bf2e834af18f24e5b8fb'],
+        [2, 17, 2, 1, 8, '9bc482e402ca725c9ae0b45eea007853047de64c7ba3e30914a5eb662d2c367d'],
       ] as const) {
         const rgb = await collectRgb(
           decoder.decode({ x, y, width, height, scaleDenominator }),
@@ -563,9 +610,9 @@ describe('JPEG pixel pipeline', () => {
       const decoder = await jpegCodec.createDecoder?.(new MemorySource(input), defaultImageLimits)
       if (!decoder) throw new Error('JPEG decoder is unavailable')
       for (const [x, y, width, height, digest] of [
-        [0, 0, 65, 49, '39602ea127efe41724f5adfa3aaf62474a8dea7e74833ba020e760eb8a8213c5'],
-        [1, 3, 63, 45, 'c6ec67966b517d373a299495b307efd6f197750ce976d8fc4f74dcab6dd942e9'],
-        [64, 1, 1, 47, '3eedab15b15b5dfe281a8219c709773826afd1cb4cba9453bb0630cf1520803a'],
+        [0, 0, 65, 49, '921d2a3b979cb8a17676ecbc74437aafdacc282f6c694c6b72cf8deba8a87f67'],
+        [1, 3, 63, 45, '21452113a80811702fdba8181a4992c418433489e8ebcb87c0eb5032296b16c3'],
+        [64, 1, 1, 47, '7a83e5445706b59683cc2dd08c529552f993b4d815bd1872d9ddfc0eb18f53d9'],
       ] as const) {
         const rgb = await collectRgb(decoder.decode({ x, y, width, height }), width, height)
         expect(createHash('sha256').update(rgb).digest('hex')).toBe(digest)
@@ -589,9 +636,9 @@ describe('JPEG pixel pipeline', () => {
   })
 
   it.each([
-    [1, 1, 15, 11, 'f9ba164f70bdca6022d8f5cc4bbb341ff62ee98db3673a65f367e5837f691402'],
-    [2, 0, 13, 12, '6906f87d4d40a8ae4f4a17cd4f2cfc306f8c835402f3f113d55ddeeaede8538d'],
-    [16, 1, 1, 12, '32e5d29d3ca50100e6e2b04fb24ae4eb5ce7db5fc5a352f49b37c9090879d0c3'],
+    [1, 1, 15, 11, '1838ee8b7de59f97b8948c07a0a3109003a57837ac3600bca2fa5d20b6ab6a2c'],
+    [2, 0, 13, 12, '1d287bc0e26fd7ae77018f5fe40522c160c3095cb2b8c0944262643429ffc679'],
+    [16, 1, 1, 12, '5edc4a6cc49a884f3779f2adbced37576845ad22978d60258c88231f63404579'],
   ] as const)(
     'preserves full-resolution baseline 4:2:0 pixels at crop (%i, %i, %i, %i)',
     async (x, y, width, height, digest) => {
@@ -606,9 +653,9 @@ describe('JPEG pixel pipeline', () => {
   )
 
   it.each([
-    [1, 1, 15, 11, 'e7089d5221711df567f2ddb3eda9147e753d49cf249ba68f50d5e214516f42d0'],
-    [2, 0, 13, 12, 'd10834eab25eea2f2b3072400012d5123762aa33175d8f36e6ec0664f3ac272c'],
-    [15, 0, 1, 12, '5fee51c5120c8a98c4317f17bb78d58730b16a6e5fe328099187b5c4aa4c93a5'],
+    [1, 1, 15, 11, 'a6cf7743397a911370f396e1b64d5be8043cf68a828280de7396301b416776af'],
+    [2, 0, 13, 12, '73455d16dfbe397a3f4ec1d072e8769b10027323643cf828ffb0c12905aecdb5'],
+    [15, 0, 1, 12, '2f4112858fe873c5250282f11d00c29a53e7b1c9a15800f5ad05055027dad32d'],
   ] as const)(
     'preserves scaled progressive 4:2:0 chroma at crop (%i, %i, %i, %i)',
     async (x, y, width, height, digest) => {
@@ -627,18 +674,18 @@ describe('JPEG pixel pipeline', () => {
   )
 
   it.each([
-    ['4:4:4', 2, '508bac9254b17a71bf88b948322db31f8bb16ffa3ee2cc1e88d3472fb8dce87f'],
-    ['4:4:4', 4, '1e88786d62aecd443fbd310702b05fc31b1b6020de85cf3e1b95d8b03d366dbb'],
-    ['4:4:4', 8, '69c102af2f7bf77c897bc05c4e1869b0ef5372978260d2de62a2b02884251e74'],
-    ['4:2:0', 2, 'b3c96a35d83ff7952d4d8103f5ec048534b98a81ad81adb24b6e9ea82ff4610c'],
-    ['4:2:0', 4, 'a5ba15f43eaf5430a646d7c0b41b1de683818ab28a847260189fb2e2544f2d1a'],
-    ['4:2:0', 8, '8454019aef8ff4514461e66c9bbf15970ba074afffd2accf94375978e6bcbfbb'],
+    ['4:4:4', 2, '0ab62284b96d1e8fdaa0f1e7ae146b9fbdc1d6cf2b93d47f3d053f529780d508'],
+    ['4:4:4', 4, 'ec414ed13040046e20ac8eb112461241a4d92a2901b3d21d8560ca4e02c2e718'],
+    ['4:4:4', 8, 'b292786ab33f921f23c529f9303949f61c663ea30a8dbedb1bc7093dcad7bdbe'],
+    ['4:2:0', 2, '222da081f707eeed276111594dfb5fb691e26557c6c7d7c57fd2064254983e99'],
+    ['4:2:0', 4, '2f11d3210107f1f884419d0c9838fed43ed7c0f3ef08510aa1f064c53b2a2402'],
+    ['4:2:0', 8, '21b5387f6207d8442a1ee16f5c8d401d5414d2ace422af34e57412888b361015'],
     ['grayscale', 2, '69f289ee964e49d837ac958bced16e49c788c8f2090f0d22960b4082164e8af2'],
     ['grayscale', 4, '3b63f3913b72f3c795334bbd87406596a373de998bb79177ec7866bae95b2b13'],
     ['grayscale', 8, '2f2a12ed1381e2d26ad8e359bb21263d03b02f1db0d84190dc6702aef334d9c8'],
-    ['restart', 2, '5ff790b68e76eb2ef2b0b3f6babac12b499de3d434e62fbcb40902578e6bb7f1'],
-    ['restart', 4, 'deda7b669655613c912783266e82147d60970285292569ec9483f74fd05f3bdb'],
-    ['restart', 8, '230ef65cd29a8979be3896827f0fa7de112615ae11d3f601da965500877dfb26'],
+    ['restart', 2, '99e79b4bd03a15ab784374886435dadf4528918934c39e8f05d5bb8b505e973a'],
+    ['restart', 4, '4ceb9473fac403daf7ffa41d2f516bcd7297d2a857978d47484624c792fbd0a7'],
+    ['restart', 8, 'd51d4a9fd0e3db2c1218e9460a44fc3d8acfcd7e74b4df8b4d21e0aa7c95ed14'],
   ] as const)(
     'keeps exact scaled %s 1/%i pixels after unused-AC skip',
     async (name, scaleDenominator, digest) => {
@@ -649,6 +696,51 @@ describe('JPEG pixel pipeline', () => {
       expect(createHash('sha256').update(scaled.data).digest('hex')).toBe(digest)
     },
   )
+
+  it('keeps exact 1/8 baseline pixels across entropy buffer refills', async () => {
+    const input = await readFile('benchmark/corpus/files/hdr-surgery-synthetic-12mp.jpg')
+    const { data } = await decodeRgb(input, 8)
+    expect(createHash('sha256').update(data).digest('hex')).toBe(
+      'aa06bf94f3ea2839e426cb75399e4ae5fb494d7b7f550ce2f953c3dfa2c87ad2',
+    )
+    await expect(decodeRgb(input.subarray(0, input.length / 2), 8)).rejects.toMatchObject({
+      code: 'TRUNCATED_INPUT',
+    })
+  })
+
+  it('matches the regular 1/8 decoder however a block ends', async () => {
+    let handled = 0
+    const counted: ThumbnailDecoder = async function* (...args) {
+      const first = yield* decodeThumbnail(...args)
+      handled += first
+      return first
+    }
+    const one = '101'
+    const blocks = [
+      // 63 coefficients leave no room for an end marker
+      `0${one.repeat(63)}`,
+      `10111${'01'.repeat(3)}${one.repeat(15)}`,
+      // The last run of zeros may go past the block
+      `10000${'01'.repeat(4)}`,
+      // Differences of 1500 and -1500 need more than 16 bits with their code
+      '1100000001011101110000',
+      `11000000001000100011110${'1'.repeat(15)}00`,
+    ]
+    const large = repeatedBlocksJpeg(256, 136, blocks)
+    const { data } = await decodeRgb(large, 8, createJpegCodec(counted))
+    expect(data).toEqual((await decodeRgb(large, 8, createJpegCodec())).data)
+    expect(handled).toBeGreaterThan(30_000)
+
+    // A coefficient cannot go past the block
+    const invalid = repeatedBlocksJpeg(256, 136, [`0${'01'.repeat(3)}11101`])
+    for (const codec of [jpegCodec, createJpegCodec()])
+      await expect(decodeRgb(invalid, 8, codec)).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+
+    // Building the lookup tables would slow a small image down
+    handled = 0
+    await decodeRgb(repeatedBlocksJpeg(128, 128, blocks), 8, createJpegCodec(counted))
+    expect(handled).toBe(0)
+  })
 
   it('crops past the first restart marker without changing pixels', async () => {
     const input = encodedJpeg(48, 40, (x, y) => [x * 5, y * 6, (x + y) * 3, 255])
@@ -1343,12 +1435,41 @@ describe('JPEG pixel pipeline', () => {
     const secondaryOffset = input.byteLength - gainMap.byteLength
 
     expect(input.subarray(secondaryOffset, secondaryOffset + 2)).toEqual(Uint8Array.of(0xff, 0xd8))
-    await expect((await Image.open(input)).metadata()).resolves.toMatchObject({
+    // Only the primary can be opened, so the gain map is not a frame.
+    const image = await Image.open(input)
+    await expect(image.metadata()).resolves.toMatchObject({
       format: 'jpeg',
       width: 17,
       height: 13,
-      frames: 2,
+      frames: 1,
+      auxiliaryImages: 1,
     })
+    await expect(Image.open(input, { frame: 1 })).rejects.toMatchObject({
+      code: 'UNSUPPORTED_OPERATION',
+    })
+    await expect((await Image.open(primary)).metadata()).resolves.not.toHaveProperty(
+      'auxiliaryImages',
+    )
+    const { changes } = await convert(input, { format: 'webp' })
+    expect(changes).toEqual([
+      {
+        code: 'PICTURES_DROPPED',
+        message:
+          'The file holds 1 more picture, such as a gain map or a second view. The output leaves it out.',
+      },
+      { code: 'METADATA_DROPPED', message: 'Left out XMP.' },
+    ])
+    expect((await explainConvert(input, { format: 'webp' })).changes).toEqual(changes)
+    // One component goes another way through convert.
+    const red = await convert(input, { format: 'png', component: 0 })
+    expect(red.changes).toContainEqual(changes[0])
+    expect((await convert(primary, { format: 'webp' })).changes).toEqual([])
+    // The written file has no second picture.
+    const written = image.jpeg()
+    await expect(written.metadata()).resolves.not.toHaveProperty('auxiliaryImages')
+    await expect(
+      (await Image.open(await written.toBuffer())).metadata(),
+    ).resolves.not.toHaveProperty('auxiliaryImages')
 
     const reference = PNG.sync.read(await (await Image.open(primary)).png().toBuffer())
     const output = PNG.sync.read(await (await Image.open(input)).png().toBuffer())

@@ -17,14 +17,17 @@ import type {
   ScientificMetadataObject,
   ScientificPlaneReadRequest,
   ScientificResolutionLevel,
+  ScientificStorage,
 } from './dataset.ts'
 import {
   normalizeScientificDatasetDescriptor,
   normalizeScientificMetadataObject,
   normalizeScientificPlaneReadRequest,
 } from './dataset.ts'
+import { storageCounter } from './plane-storage.ts'
 import type {
   ScientificDatasetIdentity,
+  ScientificDatasetRole,
   ScientificDocument,
   ScientificOpenContext,
   ScientificReaderDescriptor,
@@ -144,6 +147,12 @@ const axis = (
     ...(micronsPerPixel === undefined || calibration === undefined ? {} : { calibration }),
   })
 
+const levelCoordinates = (micronsPerPixel: number, downsample: number) => {
+  const step = micronsPerPixel * downsample
+  // Level zero centers its first pixel at zero. Keep the same outer boundary on every level.
+  return Object.freeze({ type: 'linear' as const, origin: (step - micronsPerPixel) / 2, step })
+}
+
 const sourceMetadata = (context: Readonly<ScientificOpenContext>): ScientificMetadataObject =>
   normalizeScientificMetadataObject({
     id: context.primary.id,
@@ -177,19 +186,17 @@ const pyramidDescriptor = (
               axisCoordinates: Object.freeze([
                 Object.freeze({
                   axisId: 'x',
-                  coordinates: Object.freeze({
-                    type: 'linear' as const,
-                    origin: 0,
-                    step: slide.micronsPerPixel * (level.downsampleX ?? level.downsample),
-                  }),
+                  coordinates: levelCoordinates(
+                    slide.micronsPerPixel,
+                    level.downsampleX ?? level.downsample,
+                  ),
                 }),
                 Object.freeze({
                   axisId: 'y',
-                  coordinates: Object.freeze({
-                    type: 'linear' as const,
-                    origin: 0,
-                    step: slide.micronsPerPixel * (level.downsampleY ?? level.downsample),
-                  }),
+                  coordinates: levelCoordinates(
+                    slide.micronsPerPixel,
+                    level.downsampleY ?? level.downsample,
+                  ),
                 }),
               ]),
             }),
@@ -229,6 +236,11 @@ class WholeSlidePyramidDataset implements ScientificDataset {
   readonly descriptor: NormalizedScientificDatasetDescriptor
   readonly #slide: WholeSlideImage
   readonly #format: PixelFormat
+  readonly #counts = storageCounter()
+  readonly storage: ScientificStorage = {
+    counts: this.#counts,
+    plane: async ({ resolutionLevel = 0 }) => this.#slide.levels[resolutionLevel]?.storage?.(),
+  }
 
   constructor(
     slide: WholeSlideImage,
@@ -250,6 +262,7 @@ class WholeSlidePyramidDataset implements ScientificDataset {
       y: normalized.y,
       width: normalized.width,
       height: normalized.height,
+      counter: this.#counts,
       ...(normalized.signal === undefined ? {} : { signal: normalized.signal }),
     })) {
       yield rasterBlock(block, this.#format, normalized.x, normalized.y)
@@ -287,6 +300,11 @@ class WholeSlideAssociatedDataset implements ScientificDataset {
   readonly descriptor: NormalizedScientificDatasetDescriptor
   readonly #image: WholeSlideAssociatedImage
   readonly #format: PixelFormat
+  readonly #counts = storageCounter()
+  readonly storage: ScientificStorage = {
+    counts: this.#counts,
+    plane: async () => this.#image.storage?.(),
+  }
 
   constructor(
     image: WholeSlideAssociatedImage,
@@ -305,6 +323,7 @@ class WholeSlideAssociatedDataset implements ScientificDataset {
       y: normalized.y,
       width: normalized.width,
       height: normalized.height,
+      counter: this.#counts,
       ...(normalized.signal === undefined ? {} : { signal: normalized.signal }),
     })) {
       yield rasterBlock(block, this.#format, normalized.x, normalized.y)
@@ -315,9 +334,13 @@ class WholeSlideAssociatedDataset implements ScientificDataset {
 interface IdentifiedDataset {
   readonly id: string
   readonly name: string
+  readonly role?: ScientificDatasetRole
   readonly dataset: ScientificDataset
   readonly identity: ScientificDatasetIdentity
 }
+
+const associatedRole = (label: string): ScientificDatasetRole | undefined =>
+  label === 'macro' ? 'overview' : label === 'label' || label === 'thumbnail' ? label : undefined
 
 /** Internal generic bridge used by concrete whole-slide scientific readers. */
 export const createWholeSlideScientificDocument = async (
@@ -326,10 +349,11 @@ export const createWholeSlideScientificDocument = async (
   const { context, reader, slide } = options
   validatePyramidFormats(slide, reader.format)
   const source = sourceMetadata(context)
-  const candidates = [
+  const candidates: Omit<IdentifiedDataset, 'identity'>[] = [
     {
       id: 'pyramid',
       name: 'Pyramid',
+      role: 'main',
       dataset: new WholeSlidePyramidDataset(
         slide,
         reader.format,
@@ -338,11 +362,15 @@ export const createWholeSlideScientificDocument = async (
         options.calibrationEvidence,
       ),
     },
-    ...slide.associatedImages.map((image) => ({
-      id: `associated/${image.id}`,
-      name: image.label,
-      dataset: new WholeSlideAssociatedDataset(image, reader.format, source),
-    })),
+    ...slide.associatedImages.map((image) => {
+      const role = associatedRole(image.label)
+      return {
+        id: `associated/${image.id}`,
+        name: image.label,
+        ...(role ? { role } : {}),
+        dataset: new WholeSlideAssociatedDataset(image, reader.format, source),
+      }
+    }),
   ]
   const identified: IdentifiedDataset[] = []
   for (const candidate of candidates) {
@@ -379,6 +407,7 @@ export const createWholeSlideScientificDocument = async (
         Object.freeze({
           id: entry.id,
           name: entry.name,
+          ...(entry.role ? { role: entry.role } : {}),
           descriptor: entry.dataset.descriptor,
           identity: entry.identity,
         }),

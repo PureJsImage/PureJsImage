@@ -9,12 +9,17 @@
       "encoder": true,
       "evidence": [
         "tests/jpeg.test.ts",
+        "tests/jpeg-low-frequencies.test.ts",
+        "tests/jpeg-ycbcr.test.ts",
+        "tests/jpeg-subsampled-components.test.ts",
         "tests/working-memory.test.ts",
         "browser-tests/working-memory.pw.ts",
         "tests/encode-to-size.test.ts",
         "browser-tests/encode-to-size.pw.ts",
         "tests/jpeg-lossless-transform.test.ts",
         "tests/jpeg-credits.test.ts",
+        "tests/photo-metadata.test.ts",
+        "tests/jpeg-output-metadata.test.ts",
         "browser-tests/image-tools.pw.ts",
         "tests/pipeline.test.ts",
         "tests/transform-codecs.test.ts",
@@ -32,7 +37,11 @@
         "tests/hdr-geometry.test.ts",
         "tests/hdr-worker-protocol.test.ts",
         "browser-tests/hdr-surgery.pw.ts",
-        "browser-tests/compatibility.pw.ts"
+        "browser-tests/compatibility.pw.ts",
+        "tests/xmp-orientation.test.ts",
+        "browser-tests/exif-orientation.pw.ts",
+        "tests/jpeg-progressive-crop.test.ts",
+        "browser-tests/jpeg-progressive-crop.pw.ts"
       ],
       "lossyPixelValidation": {
         "status": "independent-oracle",
@@ -48,9 +57,18 @@
       "decoder": true,
       "encoder": true,
       "evidence": [
+        "browser-tests/blocks.pw.ts",
+        "tests/support/programs/file-facts.ts",
         "tests/png.test.ts",
+        "tests/canvas-color.test.ts",
+        "browser-tests/canvas-color.pw.ts",
+        "tests/color-pipeline.test.ts",
+        "browser-tests/color-pipeline.pw.ts",
+        "browser-tests/exif-orientation.pw.ts",
+        "tests/photo-metadata.test.ts",
         "tests/png-animation.test.ts",
         "tests/animation-limits.test.ts",
+        "tests/animation-editing.test.ts",
         "browser-tests/image-tools.pw.ts",
         "tests/gif-encode.test.ts",
         "tests/webp-animation.test.ts",
@@ -67,7 +85,9 @@
         "tests/jpegxl-m5-pipeline.test.ts",
         "browser-tests/jpegxl-pipeline.pw.ts",
         "tests/jpegxl-profile-pipeline.test.ts",
-        "browser-tests/jpegxl-profile-pipeline.pw.ts"
+        "browser-tests/jpegxl-profile-pipeline.pw.ts",
+        "tests/xmp-orientation.test.ts",
+        "tests/png-webp-xmp.test.ts"
       ],
       "lossyPixelValidation": {
         "status": "independent-oracle",
@@ -84,17 +104,22 @@
       "encoder": true,
       "evidence": [
         "tests/webp.test.ts",
+        "browser-tests/exif-orientation.pw.ts",
         "tests/encode-to-size.test.ts",
         "browser-tests/encode-to-size.pw.ts",
         "tests/webp-encode.test.ts",
         "tests/animation-limits.test.ts",
+        "tests/animation-editing.test.ts",
         "tests/gif-encode.test.ts",
         "browser-tests/compatibility.pw.ts",
+        "tests/photo-metadata.test.ts",
         "tests/webp-animation.test.ts",
         "tests/metadata-preservation.test.ts",
         "tests/lossy-codec-quality.test.ts",
         "tests/imazen-corpus-harness.test.ts",
-        "tests/wasm-webp.test.ts"
+        "tests/wasm-webp.test.ts",
+        "tests/xmp-orientation.test.ts",
+        "tests/png-webp-xmp.test.ts"
       ],
       "lossyPixelValidation": {
         "status": "independent-oracle",
@@ -112,7 +137,8 @@
       "evidence": [
         "tests/bmp.test.ts",
         "browser-tests/compatibility.pw.ts",
-        "tests/imazen-corpus-harness.test.ts"
+        "tests/imazen-corpus-harness.test.ts",
+        "tests/lossless-output.test.ts"
       ],
       "lossyPixelValidation": {
         "status": "not-applicable",
@@ -126,8 +152,14 @@
       "decoder": true,
       "encoder": true,
       "evidence": [
+        "browser-tests/blocks.pw.ts",
+        "tests/support/programs/file-facts.ts",
         "tests/tiff.test.ts",
+        "tests/codec-equivalence.test.ts",
+        "browser-tests/color-pipeline.pw.ts",
         "tests/tiff-lerc.test.ts",
+        "tests/geo-compression.test.ts",
+        "browser-tests/geo-compression.pw.ts",
         "tests/zstd.test.ts",
         "tests/source-contract.test.ts",
         "tests/external-tiff-profile.test.ts",
@@ -140,8 +172,15 @@
         "tests/scientific-tiff-jpeg.test.ts",
         "tests/tiff-cog.test.ts",
         "tests/tiff-cog-benchmark.test.ts",
+        "tests/tiff-raster-rows.test.ts",
         "tests/scientific-aperio-reader.test.ts",
-        "tests/scientific-whole-slide-bridge.test.ts"
+        "tests/scientific-whole-slide-bridge.test.ts",
+        "tests/scientific-sentinel1.test.ts",
+        "browser-tests/geo-slc.pw.ts",
+        "tests/geo-complex-geotiff.test.ts",
+        "browser-tests/geo-complex-geotiff.pw.ts",
+        "tests/geo-rpc-geotiff.test.ts",
+        "browser-tests/geo-rpc-geotiff.pw.ts"
       ],
       "lossyPixelValidation": {
         "status": "independent-oracle",
@@ -164,9 +203,12 @@
         "tests/gif.test.ts",
         "tests/gif-lzw.test.ts",
         "tests/animation-limits.test.ts",
+        "tests/animation-editing.test.ts",
         "tests/gif-encode.test.ts",
         "browser-tests/compatibility.pw.ts",
-        "tests/imazen-corpus-harness.test.ts"
+        "tests/imazen-corpus-harness.test.ts",
+        "tests/animation-output.test.ts",
+        "browser-tests/codec-reuse.pw.ts"
       ],
       "lossyPixelValidation": {
         "status": "independent-oracle",
@@ -181,7 +223,11 @@
       "experimental": false,
       "decoder": true,
       "encoder": true,
-      "evidence": ["tests/ico.test.ts", "tests/ico-encode.test.ts"],
+      "evidence": [
+        "tests/ico.test.ts",
+        "tests/ico-encode.test.ts",
+        "browser-tests/imagescript.pw.ts"
+      ],
       "lossyPixelValidation": {
         "status": "not-applicable",
         "rationale": "ICO entries store lossless PNG or DIB pixels; resizing to each size is a pipeline transform"
@@ -194,8 +240,15 @@
       "decoder": true,
       "encoder": false,
       "evidence": [
+        "tests/scientific-image-codec-reader.test.ts",
+        "tests/support/programs/file-facts.ts",
         "tests/jpeg2000.test.ts",
+        "tests/codec-equivalence.test.ts",
+        "browser-tests/geometry.pw.ts",
+        "browser-tests/color-pipeline.pw.ts",
         "tests/jpeg2000-hardening.test.ts",
+        "tests/geo-optical.test.ts",
+        "browser-tests/geo-optical.pw.ts",
         "browser-tests/compatibility.pw.ts"
       ],
       "lossyPixelValidation": {
@@ -212,7 +265,38 @@
       "decoder": true,
       "encoder": true,
       "evidence": [
+        "tests/support/programs/file-facts.ts",
         "tests/avif.test.ts",
+        "tests/avif-animation.test.ts",
+        "tests/avif-inter.test.ts",
+        "tests/hdr-linear-avif.test.ts",
+        "tests/avif-spatial-layers.test.ts",
+        "tests/avif-lossless-prediction.test.ts",
+        "tests/avif-inter-encode.test.ts",
+        "tests/avif-grid-threads.test.ts",
+        "tests/avif-grid-reads.test.ts",
+        "tests/avif-hidden.test.ts",
+        "tests/avif-high-bit-lossy.test.ts",
+        "tests/av1-inter-predict.test.ts",
+        "tests/avif-animation-encode.test.ts",
+        "tests/avif-depth-decode.test.ts",
+        "tests/avif-filtered-rows.test.ts",
+        "tests/avif-frame-encode.test.ts",
+        "tests/avif-grid-encode.test.ts",
+        "tests/avif-grid-frame.test.ts",
+        "tests/avif-grid-mux.test.ts",
+        "tests/avif-decoder-memory.test.ts",
+        "tests/avif-high-bit-encode.test.ts",
+        "tests/avif-depth-pipeline.test.ts",
+        "tests/avif-444.test.ts",
+        "tests/avif-entropy.test.ts",
+        "tests/avif-grid.test.ts",
+        "browser-tests/avif.pw.ts",
+        "browser-tests/exif-orientation.pw.ts",
+        "tests/avif-rgb.test.ts",
+        "tests/avif-source.test.ts",
+        "browser-tests/imagescript.pw.ts",
+        "browser-tests/filters-imagescript.pw.ts",
         "tests/avif-lossy-encode.test.ts",
         "tests/hdr-avif-output.test.ts",
         "tests/hdr-open.test.ts",
@@ -222,14 +306,45 @@
         "tests/av1.test.ts",
         "tests/av1-post-filter.test.ts",
         "tests/lossy-codec-quality.test.ts",
-        "browser-tests/compatibility.pw.ts"
+        "browser-tests/compatibility.pw.ts",
+        "tests/xmp-orientation.test.ts",
+        "tests/avif-xmp.test.ts",
+        "tests/avif-threads.test.ts",
+        "tests/imazen-corpus-harness.test.ts",
+        "tests/avif-cfl.test.ts",
+        "tests/wasm-avif.test.ts"
       ],
       "lossyPixelValidation": {
         "status": "independent-oracle",
-        "oracle": "Sharp 0.35.5/libaom, avifdec and avifgainmaputil 1.3.0 with libaom 3.12.1 and dav1d 1.5.1, FFmpeg/zimg with libaom and dav1d, Colour's BT.2020 constant-luminance equations, and Chromium",
-        "tolerance": "Pinned native YUV fixtures for the documented entropy, transform, high-bit-depth, tile, super-resolution, film-grain, segmentation-map, intra-block-copy, and post-filter paths match agreeing libaom and dav1d output byte for byte where exact reconstruction is expected. Quantization-matrix YUV error is at most 3 with PSNR at least 55 dB; supported displayed RGB paths meet their fixture-specific exact-hash, maximum-error, mean-error, or PSNR contracts. For newly encoded lossy files, the padded encoder reconstruction matches the decoder before filtering. Filtered monochrome and YUV 4:2:0 samples match native dav1d, including at partial block edges. All 256 default alpha levels produced by the constrained encoder match source bytes exactly with Sharp/libavif and PureJsImage. Straight and premultiplied alpha output matches Sharp/libavif exactly after semantic unpremultiplication; grid, orientation, gain-map, ICC, and clean-aperture results use pinned Sharp, libavif, Chromium, deterministic-source, or FFmpeg/zimg oracles. Explicitly selected animated color and alpha sync samples match pinned FFmpeg/dav1d PNGs within channel-specific maximum errors. Three PQ SDR tone-map fixtures use checksum-pinned FFmpeg/zimg Reinhard evidence: P3/PQ maximum error 2 and PSNR above 50 dB, identity Rec.2020/PQ maximum error 1 and PSNR above 54 dB, and chroma-derived P3/PQ maximum error 1 and PSNR above 53 dB. HLG uses independently calculated neutral and saturated BT.2100 shared-luminance OOTF vectors plus a pinned end-to-end AVIF RGBA hash in Node.js, Chromium, and Firefox; FFmpeg/zimg's componentwise HLG transfer is explicitly not used as its numeric oracle. All supported browser workflows pin portable TypeScript RGBA output independently.",
+        "oracle": "Sharp 0.35.5/libaom, avifdec and avifgainmaputil 1.3.0 with libaom 3.12.1 and dav1d 1.5.1, FFmpeg/zimg with libaom and dav1d, Colour's BT.2020 constant-luminance equations, Chromium and jSquash AVIF 2.1.1",
+        "tolerance": "Pinned native YUV fixtures for the documented entropy, transform, high-bit-depth, tile, super-resolution, film-grain, segmentation-map, intra-block-copy, and post-filter paths match agreeing libaom and dav1d output byte for byte where exact reconstruction is expected. All five quantization-matrix fixtures match native dav1d and libaom YUV exactly. Supported displayed RGB paths meet their fixture-specific exact-hash, maximum-error, mean-error, or PSNR contracts. For newly encoded lossy files, the padded encoder reconstruction matches the decoder before filtering. Filtered monochrome and YUV 4:2:0 samples match native dav1d, including at partial block edges. All 256 default alpha levels produced by the constrained encoder match source bytes exactly with Sharp/libavif and PureJsImage. Straight and premultiplied alpha output matches Sharp/libavif exactly after semantic unpremultiplication; grid, orientation, gain-map, ICC, and clean-aperture results use pinned Sharp, libavif, Chromium, deterministic-source, or FFmpeg/zimg oracles. Explicitly selected animated color and alpha sync samples match pinned FFmpeg/dav1d PNGs within channel-specific maximum errors. Three PQ SDR tone-map fixtures use checksum-pinned FFmpeg/zimg Reinhard evidence: P3/PQ maximum error 2 and PSNR above 50 dB, identity Rec.2020/PQ maximum error 1 and PSNR above 54 dB, and chroma-derived P3/PQ maximum error 1 and PSNR above 53 dB. HLG uses independently calculated neutral and saturated BT.2100 shared-luminance OOTF vectors plus a pinned end-to-end AVIF RGBA hash in Node.js, Chromium, and Firefox; FFmpeg/zimg's componentwise HLG transfer is explicitly not used as its numeric oracle. All supported browser workflows pin portable TypeScript RGBA output independently. The six-frame monochrome sequence matches dav1d RGBA byte for byte after conversion to APNG. The timed operating points match dav1d native YUV and jSquash RGBA exactly. The pinned lossy 4:4:4 outputs match Sharp RGBA byte for byte. The alternating red and blue stripes at quality 90 differ from the input by at most two per channel. Every color and alpha sample of the pinned five-frame 8-bit and 12-bit sequences matches native dav1d and libaom output. jSquash decodes the browser encoder’s 10-bit and 12-bit identity RGB and alpha samples exactly at the requested depth. Fractional and locally warped motion fixtures match both FFmpeg decoders byte for byte. Chromium WebCodecs reproduces each frame and delay in the lossless range test. The lossy 4:4:4 grid matches Sharp within two RGB levels and has exact alpha. The hidden-reference playback and seek tests match libaom and dav1d RGBA byte for byte. The deblocking and overlapped motion fixtures match their native oracle hashes. Pinned 10-bit and 12-bit lossy encoder output matches native dav1d and libaom samples exactly. Sharp and jSquash preserve the two distinct levels in the 16-bit input precision test. Pinned compound animations, dependent tiger layers and HDR stills match FFmpeg with both libaom and dav1d in native samples. The subsampled grid seam tests allow one code value of difference from jSquash at 10 and 12 bits. Native inter-intra, scaled reference and inter-frame grain samples are checked against dav1d and libaom. Display P3 RGB gain-map rendering allows one 8-bit RGB level of difference from avifgainmaputil with exact alpha. ImageScript comparisons measure RGB PSNR and luma SSIM at matched file sizes after decoding both outputs with Sharp. Chroma-from-luma edge tests pin the complete decoded native planes at 8, 10 and 12 bits. The 8-bit edge case also requires a completed scalar and SIMD tile.",
         "evidence": [
           "tests/avif.test.ts",
+          "tests/avif-animation.test.ts",
+          "tests/avif-inter.test.ts",
+          "tests/hdr-linear-avif.test.ts",
+          "tests/avif-spatial-layers.test.ts",
+          "tests/avif-lossless-prediction.test.ts",
+          "tests/avif-inter-encode.test.ts",
+          "tests/avif-grid-threads.test.ts",
+          "tests/avif-grid-reads.test.ts",
+          "tests/avif-hidden.test.ts",
+          "tests/avif-high-bit-lossy.test.ts",
+          "tests/av1-inter-predict.test.ts",
+          "tests/avif-animation-encode.test.ts",
+          "tests/avif-depth-decode.test.ts",
+          "tests/avif-filtered-rows.test.ts",
+          "tests/avif-frame-encode.test.ts",
+          "tests/avif-grid-encode.test.ts",
+          "tests/avif-grid-frame.test.ts",
+          "tests/avif-grid-mux.test.ts",
+          "tests/avif-decoder-memory.test.ts",
+          "tests/avif-high-bit-encode.test.ts",
+          "tests/avif-depth-pipeline.test.ts",
+          "tests/avif-444.test.ts",
+          "tests/avif-entropy.test.ts",
+          "tests/avif-grid.test.ts",
+          "browser-tests/avif.pw.ts",
           "tests/avif-lossy-encode.test.ts",
           "tests/lossy-codec-quality.test.ts",
           "tests/av1-post-filter.test.ts",
@@ -257,7 +372,15 @@
           "benchmark/results/avif-imazen-compatibility-2026-08-11.json",
           "benchmark/results/avif-memory-bounded-filtered-2026-08-10.json",
           "benchmark/results/avif-memory-auxiliary-film-grain-2026-08-10.json",
-          "benchmark/results/avif-memory-high-depth-2026-08-09.json"
+          "benchmark/results/avif-memory-high-depth-2026-08-09.json",
+          "tests/avif-threads.test.ts",
+          "tests/hdr-avif-output.test.ts",
+          "benchmark/avif/compare-imagescript.ts",
+          "tests/imazen-corpus-harness.test.ts",
+          "scripts/validate-imazen-corpus.ts",
+          "tests/avif-cfl.test.ts",
+          "tests/wasm-avif.test.ts",
+          "wasm/avif-decoder/verify-corpus.ts"
         ]
       }
     },
@@ -269,14 +392,30 @@
       "encoder": false,
       "evidence": [
         "tests/heif.test.ts",
+        "tests/heif-sequence.test.ts",
+        "tests/hevc-sequence.test.ts",
+        "tests/heif-prediction.test.ts",
+        "tests/heif-mini.test.ts",
+        "tests/hevc-motion.test.ts",
+        "tests/hevc-deblock.test.ts",
         "tests/hevc-picture.test.ts",
-        "tests/hevc-residual.test.ts"
+        "tests/hevc-residual.test.ts",
+        "tests/hevc-transform.test.ts",
+        "browser-tests/compatibility.pw.ts",
+        "tests/avif-xmp.test.ts"
       ],
       "lossyPixelValidation": {
         "status": "independent-oracle",
-        "oracle": "ImageMagick 7.1.2 with libheif 1.20.2",
-        "tolerance": "Normalized displayed sRGB RMSE at most 0.035 for compatible corpus entries",
-        "evidence": ["tests/heif.test.ts", "benchmark/heif/compatibility/run.ts"]
+        "oracle": "ImageMagick 7.1.2 with libheif 1.20.2 and FFmpeg 7.1.5 for monochrome, sequence, prediction, Mini and 10-bit Range Extensions fixtures",
+        "tolerance": "Normalized displayed sRGB RMSE at most 0.035 for compatible corpus entries. Exact full-range monochrome luma bytes, exact predicted RGBA and non-IDR YUV hashes. The Mini corpus sample differs by at most 5 levels per RGB channel from FFmpeg.",
+        "evidence": [
+          "tests/heif.test.ts",
+          "tests/heif-sequence.test.ts",
+          "tests/heif-prediction.test.ts",
+          "tests/heif-mini.test.ts",
+          "tests/hevc-sequence.test.ts",
+          "benchmark/heif/compatibility/run.ts"
+        ]
       }
     },
     {
@@ -286,8 +425,11 @@
       "decoder": true,
       "encoder": true,
       "evidence": [
+        "tests/support/programs/file-facts.ts",
         "tests/jpegxl.test.ts",
         "tests/jpegxl-bitstream.test.ts",
+        "tests/jpegxl-modular-sort.test.ts",
+        "tests/jpegxl-score-dct.test.ts",
         "tests/jpegxl-corpus.test.ts",
         "tests/jpegxl-jpeg-reconstruction.test.ts",
         "tests/jpegxl-production-program.test.ts",
@@ -295,8 +437,11 @@
         "browser-tests/jpegxl-workbench.pw.ts",
         "tests/library.test.ts",
         "tests/jpegxl-m4-color.test.ts",
+        "browser-tests/imagescript.pw.ts",
         "browser-tests/jpegxl-color.pw.ts",
         "tests/jpegxl-m5-pipeline.test.ts",
+        "browser-tests/geometry.pw.ts",
+        "browser-tests/exif-orientation.pw.ts",
         "browser-tests/jpegxl-pipeline.pw.ts",
         "tests/jpegxl-remediation.test.ts",
         "tests/jpegxl-encoder-memory.test.ts",
@@ -326,9 +471,13 @@
         "benchmark/jpegxl/run-m9-integration.ts",
         "benchmark/jpegxl/run-m9-fuzz-resource.ts",
         "benchmark/jpegxl/run-m9-package.ts",
+        "tests/output-helpers.test.ts",
         "tests/jpegxl-m10-level10.test.ts",
         "tests/jpegxl-float-display.test.ts",
         "tests/jpegxl-icc16.test.ts",
+        "tests/color-pipeline.test.ts",
+        "tests/codec-equivalence.test.ts",
+        "browser-tests/color-pipeline.pw.ts",
         "browser-tests/jpegxl-color.pw.ts",
         "tests/jpegxl-practical-progressive.test.ts",
         "tests/jpegxl-grayscale-exact.test.ts",
@@ -340,6 +489,8 @@
         "tests/jpegxl-global-modular.test.ts",
         "tests/jpegxl-transform-gaps.test.ts",
         "tests/jpegxl-inspection-support.test.ts",
+        "browser-tests/jpegxl-inspection.pw.ts",
+        "tests/jpegxl-multipliers.test.ts",
         "browser-tests/jpegxl-transform-gaps.pw.ts",
         "tests/jpegxl-grouped-alpha.test.ts",
         "browser-tests/jpegxl-grouped-alpha.pw.ts",
@@ -355,6 +506,14 @@
         "browser-tests/jpegxl-float-completion.pw.ts",
         "tests/jpegxl-gap-completion.test.ts",
         "tests/jpegxl-fast-lossless.test.ts",
+        "tests/jpegxl-gain-map.test.ts",
+        "tests/jpegxl-gain-map-pipeline.test.ts",
+        "tests/jpegxl-parallel-encode.test.ts",
+        "tests/jpegxl-parallel-modular.test.ts",
+        "tests/jpegxl-parallel-lossy.test.ts",
+        "tests/jpegxl-parallel-decode.test.ts",
+        "tests/jpegxl-worker.test.ts",
+        "browser-tests/jpegxl-workers.pw.ts",
         "tests/jpegxl-learned-lossless.test.ts",
         "browser-tests/jpegxl-gap-completion.pw.ts",
         "tests/jpegxl-artwork.test.ts",
@@ -381,7 +540,8 @@
         "tests/jpegxl-large-plane-reconstruction.test.ts",
         "browser-tests/jpegxl-rgb-rgba-equivalence.pw.ts",
         "browser-tests/jpegxl-thin-geometry.pw.ts",
-        "browser-tests/jpegxl-large-plane-reconstruction.pw.ts"
+        "browser-tests/jpegxl-large-plane-reconstruction.pw.ts",
+        "tests/avif-xmp.test.ts"
       ],
       "lossyPixelValidation": {
         "status": "independent-oracle",
@@ -389,7 +549,12 @@
         "tolerance": "The generated fixtures and 300-file matrix from 100 resized or upscaled COCO photographs stay within one 8-bit sample on supported outputs. RMSE 0.55 is the independently justified VarDCT/djxl rounding exception to the original 0.25 target. Pinned jxl-oxide reaches RMSE 0.517758 on the threshold probe. JPEG-derived fixtures retain their own recorded limits; native lossless samples remain exact. Forward native-depth checks require exact alpha on the native grid (at most one normalized 16-bit level) and independent RGB agreement within 514/65535. Structured-color float checks compare the same declared color domain within 1/255. Generated first-pass checks require maximum error at most two RGB8 levels and RMSE at most 0.55. Grouped-alpha fixtures require final color agreement within one RGB8 level, four RGB16 levels or 0.00012 in the declared float domain. Independent alpha stays exact for integer output and within 0.000001 for float output at every stage. Ordinary ICC fixtures require exact normalized alpha; checked GRAY probes stay within one output level, full-range sampled GRAY within eight 16-bit levels, matrix RGB within 180 levels and the native API's mAB interpolation probe within 1300 levels. These profile-specific bounds do not qualify arbitrary profiles. Structured SDR conversion has 33 pinned native/profile and LittleCMS references, with exact normalized alpha, one 8-bit output level, eight 16-bit GRAY levels and 180 RGB levels. Those bounds account for finite-precision curves and colorants in the generated reference profiles; custom conversion is qualified only for relative intent. Ordinary float structured SDR conversion has 17 additional pinned libjxl source-float/profile and LittleCMS 2.17 float-input references, requiring exact normalized alpha, eight 16-bit GRAY levels and 180 RGB levels. Source samples are not quantized to integers before conversion. These generated-profile bounds qualify the checked relative custom-color and constant 2x alpha cases. Ordinary static float input matches the official 500 by 500 binary32 fixture bit exactly and 17 pinned libjxl PFM cases; shifted float alpha allows 0.0000002 and explicit RGBA16 range output allows one code. Five ordinary CMYK LittleCMS 2.17 references allow two sRGB8 levels or 350 sRGB16 levels with exact alpha. Constant shifted black and alpha references do not qualify arbitrary shifted grids. Twelve float ICC/HDR inputs and twenty-nine composed float/CMYK displayed frames use pinned libjxl, LittleCMS and exact-gamma FFmpeg/zimg references. GRAY ICC allows eight sRGB16 codes, matrix RGB 180, mAB 1300 and CMYK 350; integer alpha allows at most one normalized code, float alpha at most 0.000002. Explicit tone mapping allows three sRGB8 codes. Source-primary linear HDR allows 0.0003 for static output or 0.0005 after composition. Sixty-six ordinary float encodings independently decode to identical binary32 bits and retain explicitly preserved ICC bytes. The additional 24 native sample/alpha layouts allow 0.00000012 normalized float error. Two custom floating layouts, Float32 animation writing and lossy Modular float output decode independently without sample differences. Six HLG/PQ/custom-primary forward cases and selected PQ/HLG VarDCT animation frames agree with pinned libjxl linear output within 1/255 after the declared luminance normalization. RGB LUT8/LUT16 XYZ probes agree with LittleCMS within sixteen sRGB16 levels; these synthetic-profile bounds do not qualify arbitrary ICC profiles. Twelve independently encoded VarDCT inputs with integer or binary16/binary32/custom floating color and alpha agree with preferred-linear libjxl color within 1/255. Static alpha is exact; two linear HDR reference blends allow 0.00000012 alpha error. The separately qualified coarse opaque RGBA8 photo DCT16 writer is checked on 34 complete original-domain files in libjxl and Rust and every public JavaScript pixel; independent and public color agreement allows at most one 8-bit code and original alpha remains exact. Six deterministic transform/progressive/minimum-budget cases preserve complete pinned native/Rust grids. Sixteen current unresized original-photo files and three fixed-setting held-out originals have complete finite libjxl/Rust grids and every public JavaScript sample checked within one 8-bit code, with exact alpha and pinned metric PNGs. Four coarse/fine original-size gradient and recovery streams retain independently qualified pixels, original working budgets and protected coarse error ceilings. Current production packages and all fourteen selected original-photo streams reproduce the qualified candidate bytes exactly; selected reused grids and fresh encodes are counted separately. Eight deterministic mixed DCT16/DCT32/rectangle streams, including learned orders in single-group prefix and multi-group entropy, have complete pinned native and Rust grids and every public JavaScript sample checked within one 8-bit code, with exact opaque alpha. Two full-search public-package original-portrait points check all 57.6 million public/native RGBA samples within one code and exact alpha, qualifying a matched Butteraugli-2 bracket under the unchanged 0.25-unit rule. A separate original 12 MP photo checks all 48 million public/native samples with the same bounds; its same-setting comparison remains separate from matched-quality curves. The 2049 by 2048 opaque gradient also has complete native/Rust/public grids within one code and exact alpha, with mean public color error below the unchanged 2.35 limit and managed storage within the original 64 MiB budget. Two additional full-search public portrait endpoints check all 57.6 million public/native RGBA samples within one code, exact alpha, unchanged caller data and closed ownership. Their matched SSIMULACRA2-80 curve has width 0.09570227 under the unchanged 0.25-unit rule and improves on the preceding qualified result. Overall compression parity remains open.",
         "evidence": [
           "tests/jpegxl-corpus.test.ts",
+          "tests/jpegxl-m4-color.test.ts",
+          "browser-tests/imagescript.pw.ts",
           "tests/jpegxl-jpeg-reconstruction.test.ts",
+          "tests/jpegxl-parallel-decode.test.ts",
+          "tests/jpegxl-parallel-lossy.test.ts",
+          "tests/jpegxl-gain-map.test.ts",
           "benchmark/jpegxl/verify-m7-forward-depth.ts",
           "benchmark/jpegxl/verify-m7-forward-color.ts",
           "benchmark/jpegxl/verify-m7-forward-stages.ts",
@@ -457,7 +622,11 @@
       "experimental": false,
       "decoder": true,
       "encoder": true,
-      "evidence": ["tests/hdr.test.ts", "tests/small-codec-interoperability.test.ts"],
+      "evidence": [
+        "tests/hdr.test.ts",
+        "tests/small-codec-interoperability.test.ts",
+        "tests/lossless-output.test.ts"
+      ],
       "lossyPixelValidation": {
         "status": "not-applicable",
         "rationale": "RGBE is decoded and encoded with its defined shared-exponent quantization and no additional lossy transform"
@@ -469,7 +638,14 @@
       "experimental": false,
       "decoder": true,
       "encoder": true,
-      "evidence": ["tests/qoi.test.ts", "tests/small-codec-interoperability.test.ts"],
+      "evidence": [
+        "tests/qoi.test.ts",
+        "tests/canvas-color.test.ts",
+        "browser-tests/canvas-color.pw.ts",
+        "tests/small-codec-interoperability.test.ts",
+        "tests/lossless-output.test.ts",
+        "browser-tests/lossless-output.pw.ts"
+      ],
       "lossyPixelValidation": {
         "status": "not-applicable",
         "rationale": "QOI is lossless"
@@ -481,7 +657,16 @@
       "experimental": false,
       "decoder": true,
       "encoder": true,
-      "evidence": ["tests/netpbm.test.ts", "tests/small-codec-interoperability.test.ts"],
+      "evidence": [
+        "browser-tests/blocks.pw.ts",
+        "tests/support/programs/file-facts.ts",
+        "tests/netpbm.test.ts",
+        "tests/codec-equivalence.test.ts",
+        "browser-tests/color-pipeline.pw.ts",
+        "tests/small-codec-interoperability.test.ts",
+        "tests/output-helpers.test.ts",
+        "tests/lossless-output.test.ts"
+      ],
       "lossyPixelValidation": {
         "status": "not-applicable",
         "rationale": "Supported Netpbm and PFM paths preserve their declared integer or float sample values, except explicit MAXVAL scaling to a canonical integer range"
@@ -493,7 +678,11 @@
       "experimental": false,
       "decoder": true,
       "encoder": true,
-      "evidence": ["tests/tga.test.ts", "tests/small-codec-interoperability.test.ts"],
+      "evidence": [
+        "tests/tga.test.ts",
+        "tests/small-codec-interoperability.test.ts",
+        "tests/lossless-output.test.ts"
+      ],
       "lossyPixelValidation": {
         "status": "not-applicable",
         "rationale": "Supported TGA paths are uncompressed or losslessly run-length encoded"
@@ -532,13 +721,13 @@
     },
     {
       "id": "purejsimage/igor-binary-wave",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "Igor Binary Wave v5",
       "packageExport": "purejsimage/scientific/readers/igor-binary-wave",
       "extensions": ["ibw"],
       "mediaTypes": ["application/x-igor-binary-wave"],
       "resourceModel": "single",
-      "datasetKinds": ["image", "volume"],
+      "datasetKinds": ["image", "volume", "spectrum"],
       "directRangeReads": true,
       "evidence": ["tests/scientific-surface-formats.test.ts"],
       "fixtures": [
@@ -548,13 +737,13 @@
     },
     {
       "id": "purejsimage/digital-surf",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "Digital Surf SUR/PRO",
       "packageExport": "purejsimage/scientific/readers/digital-surf",
       "extensions": ["sur", "pro"],
       "mediaTypes": ["application/x-digitalsurf-sur"],
       "resourceModel": "single",
-      "datasetKinds": ["surface"],
+      "datasetKinds": ["surface", "spectrum", "spectrum-image", "image"],
       "directRangeReads": false,
       "evidence": ["tests/scientific-surface-formats.test.ts"],
       "fixtures": ["tests/fixtures/scientific-surface/digital-surf-compressed.sur"]
@@ -577,7 +766,7 @@
     },
     {
       "id": "purejsimage/envi",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "ENVI",
       "packageExport": "purejsimage/scientific/readers/envi",
       "extensions": ["hdr", "img", "dat", "raw"],
@@ -585,21 +774,116 @@
       "resourceModel": "companion-pair",
       "datasetKinds": ["image", "volume", "spectrum-image"],
       "directRangeReads": true,
-      "evidence": ["tests/envi.test.ts"],
+      "evidence": [
+        "tests/envi.test.ts",
+        "tests/measurement-envi.test.ts",
+        "tests/scientific-interchange-formats.test.ts",
+        "browser-tests/scientific-spectral-windows.pw.ts"
+      ],
       "fixtures": ["tests/envi.test.ts"]
     },
     {
       "id": "purejsimage/fits",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "FITS",
       "packageExport": "purejsimage/scientific/readers/fits",
-      "extensions": ["fits", "fit", "fts"],
+      "extensions": ["fits", "fit", "fts", "fz", "gz"],
       "mediaTypes": ["application/fits", "image/fits"],
       "resourceModel": "single",
       "datasetKinds": ["image", "volume"],
       "directRangeReads": true,
-      "evidence": ["tests/fits.test.ts"],
-      "fixtures": ["tests/fits.test.ts"]
+      "evidence": [
+        "tests/fits.test.ts",
+        "tests/fits-compression.test.ts",
+        "tests/fits-tiles.test.ts",
+        "tests/fits-tables.test.ts",
+        "tests/fits-writer.test.ts",
+        "tests/fits-writing.test.ts",
+        "tests/fits-tile-writer.test.ts",
+        "tests/fits-plio.test.ts",
+        "tests/fits-hcompress.test.ts",
+        "tests/astronomy-wcs.test.ts",
+        "tests/astronomy-healpix.test.ts",
+        "tests/astronomy-reproject.test.ts",
+        "tests/astronomy-frame.test.ts",
+        "tests/astronomy-stack.test.ts",
+        "tests/astronomy-measurements.test.ts",
+        "tests/astronomy-display.test.ts",
+        "browser-tests/astronomy.pw.ts",
+        "browser-tests/astronomy-stack.pw.ts",
+        "browser-tests/astronomy-workflows.pw.ts",
+        "browser-tests/astronomy-formats.pw.ts",
+        "browser-tests/scientific.pw.ts"
+      ],
+      "fixtures": [
+        "tests/fixtures/astro-tiles/astropy.fits.fz",
+        "tests/fixtures/fits/tables.fits",
+        "benchmark/fits/SOURCES.md"
+      ]
+    },
+    {
+      "id": "purejsimage/asdf",
+      "version": "1.0.0",
+      "format": "ASDF",
+      "packageExport": "purejsimage/scientific/readers/asdf",
+      "extensions": ["asdf"],
+      "mediaTypes": ["application/x-asdf"],
+      "resourceModel": "companion-set",
+      "datasetKinds": ["image", "volume", "spectrum"],
+      "directRangeReads": true,
+      "evidence": [
+        "tests/asdf-reader.test.ts",
+        "tests/asdf-arrays.test.ts",
+        "browser-tests/astronomy-workflows.pw.ts",
+        "browser-tests/astronomy-formats.pw.ts"
+      ],
+      "fixtures": [
+        "tests/fixtures/asdf/observations.asdf",
+        "tests/fixtures/asdf/bzp2.asdf",
+        "tests/fixtures/asdf/zlib.asdf",
+        "tests/fixtures/asdf/lz4.asdf",
+        "tests/fixtures/asdf/views.asdf",
+        "tests/fixtures/asdf/external.asdf"
+      ]
+    },
+    {
+      "id": "purejsimage/xisf",
+      "version": "1.0.0",
+      "format": "XISF",
+      "packageExport": "purejsimage/scientific/readers/xisf",
+      "extensions": ["xisf"],
+      "mediaTypes": ["application/x-xisf"],
+      "resourceModel": "single",
+      "datasetKinds": ["image"],
+      "directRangeReads": true,
+      "evidence": [
+        "tests/xisf.test.ts",
+        "tests/xisf-writing.test.ts",
+        "browser-tests/astronomy-workflows.pw.ts",
+        "browser-tests/astronomy-stack.pw.ts",
+        "browser-tests/astronomy-formats.pw.ts"
+      ],
+      "fixtures": ["tests/fixtures/xisf/uint16-rgb-zlib.xisf"]
+    },
+    {
+      "id": "purejsimage/astro-zarr",
+      "version": "1.0.0",
+      "format": "Astronomy Zarr",
+      "packageExport": "purejsimage/scientific/readers/astro-zarr",
+      "extensions": ["zarr"],
+      "mediaTypes": ["application/x-zarr"],
+      "resourceModel": "directory-like",
+      "datasetKinds": ["image", "volume", "spectrum-image"],
+      "directRangeReads": true,
+      "evidence": [
+        "tests/astro-zarr.test.ts",
+        "tests/astronomy-xradio.test.ts",
+        "browser-tests/astronomy-formats.pw.ts"
+      ],
+      "fixtures": [
+        "tests/fixtures/astro-zarr/equatorial.zarr/zarr.json",
+        "tests/fixtures/astro-zarr/xradio.zarr/.zgroup"
+      ]
     },
     {
       "id": "purejsimage/mrc",
@@ -624,7 +908,7 @@
       "resourceModel": "single",
       "datasetKinds": ["image"],
       "directRangeReads": false,
-      "evidence": ["tests/scientific-format-readers.test.ts"],
+      "evidence": ["tests/cbf.test.ts", "tests/scientific-format-readers.test.ts"],
       "fixtures": ["tests/scientific-format-readers.test.ts"]
     },
     {
@@ -637,12 +921,12 @@
       "resourceModel": "single",
       "datasetKinds": ["image"],
       "directRangeReads": false,
-      "evidence": ["tests/scientific-image-codec-reader.test.ts"],
+      "evidence": ["tests/scientific-image-codec-reader.test.ts", "browser-tests/scientific.pw.ts"],
       "fixtures": ["tests/scientific-image-codec-reader.test.ts"]
     },
     {
       "id": "purejsimage/jpeg",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "JPEG",
       "packageExport": "purejsimage/scientific/readers/jpeg",
       "extensions": ["jpg", "jpeg", "jpe"],
@@ -687,7 +971,7 @@
     },
     {
       "id": "purejsimage/jp2",
-      "version": "1.0.0",
+      "version": "1.2.0",
       "format": "JPEG 2000 / JP2",
       "packageExport": "purejsimage/scientific/readers/jp2",
       "extensions": ["jp2"],
@@ -696,6 +980,8 @@
       "datasetKinds": ["image"],
       "directRangeReads": false,
       "evidence": [
+        "tests/described-values.test.ts",
+        "tests/support/programs/file-facts.ts",
         "tests/scientific-image-codec-reader.test.ts",
         "browser-tests/compatibility.pw.ts"
       ],
@@ -703,7 +989,7 @@
     },
     {
       "id": "purejsimage/tiff",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "format": "TIFF",
       "packageExport": "purejsimage/scientific/readers/tiff",
       "extensions": ["tif", "tiff"],
@@ -712,11 +998,16 @@
       "datasetKinds": ["image", "volume", "pyramid"],
       "directRangeReads": true,
       "evidence": [
+        "tests/support/programs/file-facts.ts",
         "tests/scientific-tiff-reader.test.ts",
         "tests/scientific-tiff-jpeg.test.ts",
         "tests/tiff-cog.test.ts",
         "tests/tiff-cog-benchmark.test.ts",
-        "tests/kyfromabove-live.test.ts"
+        "tests/kyfromabove-live.test.ts",
+        "tests/scientific-sentinel1.test.ts",
+        "browser-tests/geo-slc.pw.ts",
+        "tests/geo-complex-geotiff.test.ts",
+        "browser-tests/geo-complex-geotiff.pw.ts"
       ],
       "fixtures": [
         "tests/scientific-tiff-reader.test.ts",
@@ -726,15 +1017,16 @@
     },
     {
       "id": "purejsimage/ome-tiff",
-      "version": "1.0.0",
+      "version": "1.2.0",
       "format": "OME-TIFF",
       "packageExport": "purejsimage/scientific/readers/ome-tiff",
       "extensions": ["tif", "tiff"],
       "mediaTypes": ["image/tiff", "image/x-tiff"],
-      "resourceModel": "single",
+      "resourceModel": "companion-set",
       "datasetKinds": ["image", "volume"],
       "directRangeReads": true,
       "evidence": [
+        "tests/described-values.test.ts",
         "tests/scientific-format-readers.test.ts",
         "tests/scientific-tiff-reader.test.ts"
       ],
@@ -745,7 +1037,7 @@
     },
     {
       "id": "purejsimage/ome-zarr",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "format": "OME-Zarr",
       "packageExport": "purejsimage/scientific/readers/ome-zarr",
       "extensions": ["zarr", "ozx"],
@@ -754,20 +1046,26 @@
       "datasetKinds": ["image", "volume", "pyramid"],
       "directRangeReads": true,
       "evidence": [
+        "tests/described-values.test.ts",
         "tests/scientific-ome-zarr.test.ts",
         "tests/scientific-blosc.test.ts",
         "tests/lz4-block.test.ts",
         "tests/ome-zarr-http.test.ts",
-        "tests/ome-zarr-compatibility.test.ts"
+        "tests/ome-zarr-compatibility.test.ts",
+        "tests/ome-zarr-preflight.test.ts",
+        "tests/ome-zarr-write.test.ts",
+        "browser-tests/ome-zarr-writer.pw.ts",
+        "browser-tests/ome-zarr.pw.ts"
       ],
       "fixtures": [
         "tests/fixtures/scientific-ome-zarr/corpus.json",
-        "benchmark/ome-zarr/official-corpus.json"
+        "benchmark/ome-zarr/official-corpus.json",
+        "tests/fixtures/scientific-containers/scene06.ozx"
       ]
     },
     {
       "id": "purejsimage/aperio-svs",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "Aperio SVS",
       "packageExport": "purejsimage/scientific/readers/aperio-svs",
       "extensions": ["svs"],
@@ -780,7 +1078,7 @@
     },
     {
       "id": "purejsimage/digital-micrograph",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "Gatan DigitalMicrograph",
       "packageExport": "purejsimage/scientific/readers/digital-micrograph",
       "extensions": ["dm3", "dm4"],
@@ -790,7 +1088,7 @@
         "application/x-digital-micrograph"
       ],
       "resourceModel": "single",
-      "datasetKinds": ["image", "volume", "spectrum-image"],
+      "datasetKinds": ["image", "volume", "spectrum-image", "spectrum"],
       "directRangeReads": true,
       "evidence": ["tests/digital-micrograph-index.test.ts"],
       "fixtures": [
@@ -855,8 +1153,16 @@
       "resourceModel": "single",
       "datasetKinds": ["image", "volume", "spectrum-image", "spectrum"],
       "directRangeReads": true,
-      "evidence": ["tests/ncem-emd-reader.test.ts", "tests/ncem-emd.test.ts"],
+      "evidence": [
+        "browser-tests/scientific.pw.ts",
+        "tests/scientific-containers.test.ts",
+        "tests/ncem-emd-reader.test.ts",
+        "tests/ncem-emd.test.ts",
+        "tests/scientific-delmic.test.ts"
+      ],
       "fixtures": [
+        "tests/fixtures/scientific-containers/simulation.emd",
+        "tests/fixtures/scientific-containers/scalar-axis.emd",
         "benchmark/ncem-emd/corpus.json",
         "benchmark/ncem-emd/generated-fixture.ts",
         "tests/ncem-emd-reader.test.ts"
@@ -864,16 +1170,30 @@
     },
     {
       "id": "purejsimage/velox-emd",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "FEI/Thermo Velox EMD",
       "packageExport": "purejsimage/scientific/readers/velox-emd",
       "extensions": ["emd"],
       "mediaTypes": ["application/x-hdf5"],
       "resourceModel": "single",
-      "datasetKinds": ["image", "volume"],
+      "datasetKinds": ["image", "volume", "spectrum", "spectrum-image"],
       "directRangeReads": true,
-      "evidence": ["tests/velox-emd-reader.test.ts"],
-      "fixtures": ["benchmark/velox-emd/generated-fixture.ts", "tests/velox-emd-reader.test.ts"]
+      "evidence": [
+        "tests/scientific-browser-reader-catalog.test.ts",
+        "tests/velox-emd-reader.test.ts",
+        "tests/velox-emd-spectra.test.ts",
+        "browser-tests/scientific-velox.pw.ts",
+        "tests/scientific-velox-stream.test.ts",
+        "browser-tests/scientific.pw.ts"
+      ],
+      "fixtures": [
+        "tests/fixtures/scientific-containers/velox-stream.zip",
+        "benchmark/velox-emd/generated-fixture.ts",
+        "benchmark/velox-emd/generated-spectrum-fixture.ts",
+        "benchmark/velox-emd/corpus.json",
+        "tests/velox-emd-reader.test.ts",
+        "tests/fixtures/scientific-containers/velox-stream.emd"
+      ]
     },
     {
       "id": "purejsimage/rpl",
@@ -909,7 +1229,7 @@
     },
     {
       "id": "purejsimage/nrrd",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "NRRD",
       "packageExport": "purejsimage/scientific/readers/nrrd",
       "extensions": ["nrrd", "nhdr"],
@@ -948,7 +1268,7 @@
     },
     {
       "id": "purejsimage/dicom",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "DICOM Part 10 Image",
       "packageExport": "purejsimage/scientific/readers/dicom",
       "extensions": ["dcm", "dicom"],
@@ -958,13 +1278,1203 @@
       "directRangeReads": true,
       "evidence": [
         "tests/scientific-dicom-reader.test.ts",
+        "tests/scientific-dicom-values.test.ts",
+        "browser-tests/compatibility.pw.ts",
         "tests/dicom-presentation.test.ts",
         "tests/dicom-rle.test.ts",
         "tests/dicom-parser.test.ts",
         "tests/dicom-codestream.test.ts",
-        "tests/jpeg-lossless.test.ts"
+        "tests/jpeg-lossless.test.ts",
+        "tests/scientific-dicom-series.test.ts",
+        "tests/scientific-dicom-wsi.test.ts",
+        "browser-tests/scientific.pw.ts"
       ],
-      "fixtures": ["tests/fixtures/dicom/corpus.json", "tests/scientific-dicom-reader.test.ts"]
+      "fixtures": [
+        "tests/fixtures/dicom/corpus.json",
+        "tests/scientific-dicom-reader.test.ts",
+        "tests/fixtures/scientific-containers/slice-a.dcm",
+        "tests/fixtures/scientific-containers/slice-b.dcm",
+        "tests/fixtures/scientific-containers/slice-c.dcm",
+        "tests/fixtures/scientific-containers/tiled-slide.dcm"
+      ]
+    },
+    {
+      "id": "purejsimage/hdf5",
+      "version": "1.1.0",
+      "format": "HDF5",
+      "packageExport": "purejsimage/scientific/readers/hdf5",
+      "extensions": ["h5", "hdf5", "hdf", "he5"],
+      "mediaTypes": ["application/x-hdf5", "application/x-hdf"],
+      "resourceModel": "single",
+      "datasetKinds": ["image", "volume", "spectrum"],
+      "directRangeReads": true,
+      "evidence": [
+        "tests/scientific-containers.test.ts",
+        "browser-tests/scientific.pw.ts",
+        "tests/hdf5-filters.test.ts",
+        "tests/hdf5-chunk-cache.test.ts"
+      ],
+      "fixtures": [
+        "tests/fixtures/scientific-containers/packed.hspy",
+        "tests/fixtures/scientific-containers/signal.nxs",
+        "tests/fixtures/scientific-containers/scaled.bdv.h5"
+      ]
+    },
+    {
+      "id": "purejsimage/npz",
+      "version": "1.0.0",
+      "format": "NumPy NPZ",
+      "packageExport": "purejsimage/scientific/readers/npz",
+      "extensions": ["npz"],
+      "mediaTypes": ["application/x-npz"],
+      "resourceModel": "single",
+      "datasetKinds": ["image", "volume", "spectrum"],
+      "directRangeReads": false,
+      "evidence": ["tests/scientific-containers.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": [
+        "tests/fixtures/scientific-containers/numeric.npz",
+        "tests/fixtures/scientific-containers/compressed.npz"
+      ]
+    },
+    {
+      "id": "purejsimage/ims",
+      "version": "1.1.0",
+      "format": "Imaris IMS",
+      "packageExport": "purejsimage/scientific/readers/ims",
+      "extensions": ["ims"],
+      "mediaTypes": ["application/x-imaris"],
+      "resourceModel": "single",
+      "datasetKinds": ["image", "volume", "pyramid"],
+      "directRangeReads": true,
+      "evidence": ["tests/scientific-containers.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": [
+        "tests/fixtures/scientific-containers/pyramid.ims",
+        "tests/fixtures/scientific-containers/placed.ims"
+      ]
+    },
+    {
+      "id": "purejsimage/lif",
+      "version": "1.0.0",
+      "format": "Leica LIF",
+      "packageExport": "purejsimage/scientific/readers/lif",
+      "extensions": ["lif"],
+      "mediaTypes": ["application/x-leica-lif"],
+      "resourceModel": "single",
+      "datasetKinds": ["image", "volume"],
+      "directRangeReads": true,
+      "evidence": [
+        "tests/scientific-containers.test.ts",
+        "browser-tests/scientific.pw.ts",
+        "tests/scientific-lif.test.ts"
+      ],
+      "fixtures": [
+        "tests/fixtures/scientific-containers/stack.lif",
+        "tests/fixtures/scientific-containers/channels.lif"
+      ]
+    },
+    {
+      "id": "purejsimage/nd2",
+      "version": "1.0.0",
+      "format": "Nikon ND2",
+      "packageExport": "purejsimage/scientific/readers/nd2",
+      "extensions": ["nd2"],
+      "mediaTypes": ["application/x-nd2"],
+      "resourceModel": "single",
+      "datasetKinds": ["image", "volume"],
+      "directRangeReads": true,
+      "evidence": [
+        "tests/scientific-containers.test.ts",
+        "browser-tests/scientific.pw.ts",
+        "tests/scientific-nd2.test.ts"
+      ],
+      "fixtures": [
+        "tests/fixtures/scientific-containers/frames.nd2",
+        "tests/fixtures/scientific-containers/lossless.nd2",
+        "tests/fixtures/scientific-containers/positions.nd2"
+      ]
+    },
+    {
+      "id": "purejsimage/czi",
+      "version": "1.1.0",
+      "format": "Zeiss CZI",
+      "packageExport": "purejsimage/scientific/readers/czi",
+      "extensions": ["czi"],
+      "mediaTypes": ["application/x-czi"],
+      "resourceModel": "single",
+      "datasetKinds": ["image", "volume", "pyramid"],
+      "directRangeReads": true,
+      "evidence": [
+        "tests/scientific-containers.test.ts",
+        "browser-tests/scientific.pw.ts",
+        "tests/scientific-czi.test.ts"
+      ],
+      "fixtures": [
+        "tests/fixtures/scientific-containers/stack.czi",
+        "tests/fixtures/scientific-containers/mosaic.czi"
+      ]
+    },
+    {
+      "id": "purejsimage/netcdf4",
+      "version": "1.1.0",
+      "format": "NetCDF-4",
+      "packageExport": "purejsimage/scientific/readers/netcdf4",
+      "extensions": ["nc", "nc4", "netcdf"],
+      "mediaTypes": ["application/x-netcdf"],
+      "resourceModel": "single",
+      "datasetKinds": ["image", "volume", "spectrum"],
+      "directRangeReads": true,
+      "evidence": [
+        "tests/scientific-containers.test.ts",
+        "browser-tests/scientific.pw.ts",
+        "tests/scientific-netcdf4.test.ts",
+        "browser-tests/compatibility.pw.ts"
+      ],
+      "fixtures": [
+        "tests/fixtures/scientific-containers/climate.nc",
+        "tests/fixtures/scientific-containers/packed.nc"
+      ]
+    },
+    {
+      "id": "purejsimage/nexus",
+      "version": "1.0.0",
+      "format": "NeXus NXdata",
+      "packageExport": "purejsimage/scientific/readers/nexus",
+      "extensions": ["nxs", "nx5", "nexus"],
+      "mediaTypes": ["application/x-nexus"],
+      "resourceModel": "single",
+      "datasetKinds": ["image", "volume", "spectrum"],
+      "directRangeReads": true,
+      "evidence": ["tests/scientific-containers.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": [
+        "tests/fixtures/scientific-containers/packed.hspy",
+        "tests/fixtures/scientific-containers/signal.nxs"
+      ]
+    },
+    {
+      "id": "purejsimage/ndpi",
+      "version": "1.1.0",
+      "format": "Hamamatsu NDPI",
+      "packageExport": "purejsimage/scientific/readers/ndpi",
+      "extensions": ["ndpi"],
+      "mediaTypes": ["image/x-ndpi"],
+      "resourceModel": "single",
+      "datasetKinds": ["image", "pyramid"],
+      "directRangeReads": false,
+      "evidence": [
+        "tests/scientific-containers.test.ts",
+        "browser-tests/scientific.pw.ts",
+        "tests/scientific-ndpi.test.ts",
+        "browser-tests/scientific-ndpi.pw.ts"
+      ],
+      "fixtures": [
+        "tests/fixtures/scientific-containers/slide.ndpi",
+        "tests/fixtures/scientific-containers/strips.ndpi",
+        "tests/fixtures/scientific-containers/indexed.ndpi"
+      ]
+    },
+    {
+      "id": "purejsimage/bdv",
+      "version": "1.0.0",
+      "format": "BigDataViewer HDF5",
+      "packageExport": "purejsimage/scientific/readers/bdv",
+      "extensions": ["bdv", "h5", "xml"],
+      "mediaTypes": ["application/x-bdv"],
+      "resourceModel": "companion-set",
+      "datasetKinds": ["image", "volume", "pyramid"],
+      "directRangeReads": true,
+      "evidence": ["tests/scientific-containers.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": [
+        "tests/fixtures/scientific-containers/volume.bdv.h5",
+        "tests/fixtures/scientific-containers/scaled.bdv.h5",
+        "tests/fixtures/scientific-containers/labels.bdv.h5"
+      ]
+    },
+    {
+      "id": "purejsimage/mat",
+      "version": "1.0.0",
+      "format": "MATLAB v7.3",
+      "packageExport": "purejsimage/scientific/readers/mat",
+      "extensions": ["mat"],
+      "mediaTypes": ["application/x-matlab-data"],
+      "resourceModel": "single",
+      "datasetKinds": ["image", "volume", "spectrum"],
+      "directRangeReads": true,
+      "evidence": ["tests/scientific-containers.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": ["tests/fixtures/scientific-containers/matrix.mat"]
+    },
+    {
+      "id": "purejsimage/delmic",
+      "version": "1.0.0",
+      "format": "Delmic Odemis HDF5",
+      "packageExport": "purejsimage/scientific/readers/delmic",
+      "extensions": ["h5", "hdf5"],
+      "mediaTypes": ["application/x-hdf5"],
+      "resourceModel": "single",
+      "datasetKinds": ["image", "spectrum", "spectrum-image"],
+      "directRangeReads": true,
+      "evidence": [
+        "tests/scientific-delmic.test.ts",
+        "tests/hdf5-chunk-cache.test.ts",
+        "browser-tests/scientific.pw.ts",
+        "browser-tests/scientific-spectral-windows.pw.ts"
+      ],
+      "fixtures": ["tests/fixtures/scientific-containers/odemis.h5"]
+    },
+    {
+      "id": "purejsimage/tofwerk",
+      "version": "1.0.0",
+      "format": "Tofwerk fibTOF",
+      "packageExport": "purejsimage/scientific/readers/tofwerk",
+      "extensions": ["h5", "hdf5"],
+      "mediaTypes": ["application/x-hdf5"],
+      "resourceModel": "single",
+      "datasetKinds": ["image", "spectrum", "spectrum-image"],
+      "directRangeReads": true,
+      "evidence": [
+        "tests/scientific-tofwerk.test.ts",
+        "browser-tests/scientific.pw.ts",
+        "browser-tests/scientific-spectral-windows.pw.ts"
+      ],
+      "fixtures": ["tests/fixtures/scientific-containers/fibtof.h5"]
+    },
+    {
+      "id": "purejsimage/hspy",
+      "version": "1.0.0",
+      "format": "HyperSpy HSpy",
+      "packageExport": "purejsimage/scientific/readers/hspy",
+      "extensions": ["hspy"],
+      "mediaTypes": ["application/x-hspy"],
+      "resourceModel": "single",
+      "datasetKinds": ["image", "volume", "spectrum"],
+      "directRangeReads": true,
+      "evidence": [
+        "tests/hdf5-dialect-probe.test.ts",
+        "tests/scientific-containers.test.ts",
+        "tests/scientific-delmic.test.ts",
+        "browser-tests/scientific.pw.ts"
+      ],
+      "fixtures": [
+        "tests/fixtures/scientific-containers/packed.hspy",
+        "tests/fixtures/scientific-containers/spectra.hspy",
+        "tests/fixtures/scientific-containers/legacy.hspy"
+      ]
+    },
+    {
+      "id": "purejsimage/zspy",
+      "version": "1.0.0",
+      "format": "HyperSpy ZSpy",
+      "packageExport": "purejsimage/scientific/readers/zspy",
+      "extensions": ["zspy"],
+      "mediaTypes": ["application/x-zspy"],
+      "resourceModel": "directory-like",
+      "datasetKinds": ["image", "volume", "spectrum"],
+      "directRangeReads": false,
+      "evidence": ["tests/scientific-containers.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": ["tests/fixtures/scientific-containers/spectra.zspy"]
+    },
+    {
+      "id": "purejsimage/imzml",
+      "version": "1.0.0",
+      "format": "imzML + IBD",
+      "packageExport": "purejsimage/scientific/readers/imzml",
+      "extensions": ["imzml"],
+      "mediaTypes": ["application/x-imzml+xml"],
+      "resourceModel": "companion-pair",
+      "datasetKinds": ["spectrum-image", "spectrum", "image"],
+      "directRangeReads": true,
+      "evidence": ["tests/scientific-imzml.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": [
+        "tests/fixtures/scientific-containers/ions.imzML",
+        "tests/fixtures/scientific-containers/ions.ibd",
+        "tests/fixtures/scientific-containers/ions-processed.imzML",
+        "tests/fixtures/scientific-containers/ions-processed.ibd"
+      ]
+    },
+    {
+      "id": "purejsimage/nanonis-3ds",
+      "version": "1.0.0",
+      "format": "Nanonis 3DS",
+      "packageExport": "purejsimage/scientific/readers/nanonis-3ds",
+      "extensions": ["3ds"],
+      "mediaTypes": ["application/x-nanonis-3ds"],
+      "resourceModel": "single",
+      "datasetKinds": ["spectrum-image", "surface"],
+      "directRangeReads": true,
+      "evidence": ["tests/scientific-nanonis-3ds.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": ["tests/fixtures/scientific-containers/bias.3ds"]
+    },
+    {
+      "id": "purejsimage/lsm",
+      "version": "1.0.0",
+      "format": "Zeiss LSM",
+      "packageExport": "purejsimage/scientific/readers/lsm",
+      "extensions": ["lsm"],
+      "mediaTypes": ["image/x-zeiss-lsm"],
+      "resourceModel": "single",
+      "datasetKinds": ["image", "volume"],
+      "directRangeReads": true,
+      "evidence": ["tests/scientific-lsm.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": [
+        "tests/fixtures/scientific-containers/stack.lsm",
+        "tests/fixtures/scientific-containers/lzw.lsm",
+        "tests/fixtures/scientific-containers/float.lsm"
+      ]
+    },
+    {
+      "id": "purejsimage/scn",
+      "version": "1.1.0",
+      "format": "Leica SCN",
+      "packageExport": "purejsimage/scientific/readers/scn",
+      "extensions": ["scn"],
+      "mediaTypes": ["image/x-scn"],
+      "resourceModel": "single",
+      "datasetKinds": ["pyramid", "image"],
+      "directRangeReads": true,
+      "evidence": ["tests/scientific-scn.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": [
+        "tests/fixtures/scientific-containers/areas.scn",
+        "tests/fixtures/scientific-containers/channels.scn",
+        "tests/fixtures/scientific-containers/tiles.scn"
+      ]
+    },
+    {
+      "id": "purejsimage/pds4",
+      "version": "1.1.0",
+      "format": "NASA PDS4",
+      "packageExport": "purejsimage/scientific/readers/pds4",
+      "extensions": ["xml"],
+      "mediaTypes": ["application/x-pds4+xml"],
+      "resourceModel": "companion-set",
+      "datasetKinds": ["image"],
+      "directRangeReads": true,
+      "evidence": ["tests/scientific-pds4.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": [
+        "tests/fixtures/scientific-containers/mars.xml",
+        "tests/fixtures/scientific-containers/mars.img"
+      ]
+    },
+    {
+      "id": "purejsimage/eiger",
+      "version": "1.0.0",
+      "format": "EIGER NXmx",
+      "packageExport": "purejsimage/scientific/readers/eiger",
+      "extensions": ["h5", "hdf5", "nxs"],
+      "mediaTypes": ["application/x-hdf5", "application/x-nexus"],
+      "resourceModel": "companion-set",
+      "datasetKinds": ["image", "volume"],
+      "directRangeReads": true,
+      "evidence": [
+        "tests/scientific-eiger.test.ts",
+        "tests/hdf5-filters.test.ts",
+        "browser-tests/scientific.pw.ts"
+      ],
+      "fixtures": [
+        "tests/fixtures/scientific-containers/eiger_master.h5",
+        "tests/fixtures/scientific-containers/eiger_data_000001.h5",
+        "tests/fixtures/scientific-containers/eiger_data_000002.h5"
+      ]
+    },
+    {
+      "id": "purejsimage/flir",
+      "version": "1.1.0",
+      "format": "FLIR radiometric JPEG",
+      "packageExport": "purejsimage/scientific/readers/flir",
+      "extensions": ["jpg", "jpeg"],
+      "mediaTypes": ["image/jpeg"],
+      "resourceModel": "single",
+      "datasetKinds": ["image"],
+      "directRangeReads": false,
+      "evidence": ["tests/scientific-flir.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": [
+        "tests/fixtures/scientific-containers/camera.flir.jpg",
+        "tests/fixtures/scientific-containers/png.flir.jpg"
+      ]
+    },
+    {
+      "id": "purejsimage/edf",
+      "version": "1.0.0",
+      "format": "ESRF EDF",
+      "packageExport": "purejsimage/scientific/readers/edf",
+      "extensions": ["edf"],
+      "mediaTypes": ["application/x-esrf-edf"],
+      "resourceModel": "single",
+      "datasetKinds": ["image"],
+      "directRangeReads": true,
+      "evidence": ["tests/scientific-edf.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": ["tests/fixtures/scientific-containers/frames.edf"]
+    },
+    {
+      "id": "purejsimage/smv",
+      "version": "1.0.0",
+      "format": "ADSC SMV",
+      "packageExport": "purejsimage/scientific/readers/smv",
+      "extensions": ["img", "smv"],
+      "mediaTypes": ["application/x-adsc-smv"],
+      "resourceModel": "single",
+      "datasetKinds": ["image"],
+      "directRangeReads": true,
+      "evidence": ["tests/scientific-smv.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": ["tests/fixtures/scientific-containers/adsc.img"]
+    },
+    {
+      "id": "purejsimage/sdt",
+      "version": "1.0.0",
+      "format": "Becker & Hickl SDT",
+      "packageExport": "purejsimage/scientific/readers/sdt",
+      "extensions": ["sdt"],
+      "mediaTypes": ["application/x-becker-hickl-sdt"],
+      "resourceModel": "single",
+      "datasetKinds": ["image", "volume"],
+      "directRangeReads": true,
+      "evidence": ["tests/scientific-sdt.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": ["tests/fixtures/scientific-containers/decay.sdt"]
+    },
+    {
+      "id": "purejsimage/scanimage",
+      "version": "1.0.0",
+      "format": "ScanImage TIFF",
+      "packageExport": "purejsimage/scientific/readers/scanimage",
+      "extensions": ["tif", "tiff"],
+      "mediaTypes": ["image/tiff", "image/x-tiff"],
+      "resourceModel": "single",
+      "datasetKinds": ["image", "volume"],
+      "directRangeReads": true,
+      "evidence": ["tests/scientific-scanimage.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": [
+        "tests/fixtures/scientific-containers/scanimage.tif",
+        "tests/fixtures/scientific-containers/scanimage-series.tif"
+      ]
+    },
+    {
+      "id": "purejsimage/h5oina",
+      "version": "1.0.0",
+      "format": "Oxford H5OINA",
+      "packageExport": "purejsimage/scientific/readers/h5oina",
+      "extensions": ["h5oina"],
+      "mediaTypes": ["application/x-hdf5"],
+      "resourceModel": "single",
+      "datasetKinds": ["image", "orientation-map"],
+      "directRangeReads": true,
+      "evidence": [
+        "tests/scientific-h5oina.test.ts",
+        "tests/hdf5-file.test.ts",
+        "browser-tests/scientific.pw.ts"
+      ],
+      "fixtures": ["tests/fixtures/scientific-containers/scan.h5oina"]
+    },
+    {
+      "id": "purejsimage/philips-tiff",
+      "version": "1.1.0",
+      "format": "Philips TIFF",
+      "packageExport": "purejsimage/scientific/readers/philips-tiff",
+      "extensions": ["tif", "tiff"],
+      "mediaTypes": ["image/tiff", "image/x-tiff"],
+      "resourceModel": "single",
+      "datasetKinds": ["pyramid", "image"],
+      "directRangeReads": true,
+      "evidence": ["tests/scientific-philips-tiff.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": [
+        "tests/fixtures/scientific-containers/philips.tiff",
+        "tests/fixtures/scientific-containers/philips-jpeg.tiff"
+      ]
+    },
+    {
+      "id": "purejsimage/mgh",
+      "version": "1.0.0",
+      "format": "FreeSurfer MGH / MGZ",
+      "packageExport": "purejsimage/scientific/readers/mgh",
+      "extensions": ["mgh", "mgz"],
+      "mediaTypes": ["application/x-mgh", "application/x-mgz"],
+      "resourceModel": "single",
+      "datasetKinds": ["volume"],
+      "directRangeReads": false,
+      "evidence": ["tests/scientific-mgh.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": [
+        "tests/fixtures/scientific-containers/anatomy.mgh",
+        "tests/fixtures/scientific-containers/anatomy.mgz"
+      ]
+    },
+    {
+      "id": "purejsimage/spe",
+      "version": "1.0.0",
+      "format": "Princeton Instruments SPE 3",
+      "packageExport": "purejsimage/scientific/readers/spe",
+      "extensions": ["spe"],
+      "mediaTypes": ["application/x-princeton-spe"],
+      "resourceModel": "single",
+      "datasetKinds": ["image", "spectrum"],
+      "directRangeReads": true,
+      "evidence": ["tests/scientific-spe.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": ["tests/fixtures/scientific-containers/regions.spe"]
+    },
+    {
+      "id": "purejsimage/ptu",
+      "version": "1.0.0",
+      "format": "PicoQuant PTU",
+      "packageExport": "purejsimage/scientific/readers/ptu",
+      "extensions": ["ptu"],
+      "mediaTypes": ["application/x-picoquant-ptu"],
+      "resourceModel": "single",
+      "datasetKinds": ["image", "volume"],
+      "directRangeReads": false,
+      "evidence": ["tests/scientific-ptu.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": ["tests/fixtures/scientific-containers/events.ptu"]
+    },
+    {
+      "id": "purejsimage/odim-h5",
+      "version": "1.1.0",
+      "format": "ODIM_H5 radar",
+      "packageExport": "purejsimage/scientific/readers/odim-h5",
+      "extensions": ["h5", "hdf5"],
+      "mediaTypes": ["application/x-hdf5"],
+      "resourceModel": "single",
+      "datasetKinds": ["image"],
+      "directRangeReads": true,
+      "evidence": ["tests/scientific-odim-h5.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": ["tests/fixtures/scientific-containers/radar.pvol.h5"]
+    },
+    {
+      "id": "purejsimage/mat5",
+      "version": "1.0.0",
+      "format": "MATLAB Level 5",
+      "packageExport": "purejsimage/scientific/readers/mat5",
+      "extensions": ["mat"],
+      "mediaTypes": ["application/x-matlab-data"],
+      "resourceModel": "single",
+      "datasetKinds": ["image", "volume", "spectrum"],
+      "directRangeReads": true,
+      "evidence": ["tests/scientific-mat5.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": [
+        "tests/fixtures/scientific-containers/level5.mat",
+        "tests/fixtures/scientific-containers/zlib5.mat"
+      ]
+    },
+    {
+      "id": "purejsimage/sif",
+      "version": "1.0.0",
+      "format": "Andor SIF",
+      "packageExport": "purejsimage/scientific/readers/sif",
+      "extensions": ["sif"],
+      "mediaTypes": ["application/x-andor-sif"],
+      "resourceModel": "single",
+      "datasetKinds": ["image", "spectrum"],
+      "directRangeReads": true,
+      "evidence": ["tests/scientific-sif.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": ["tests/fixtures/scientific-containers/sequence.sif"]
+    },
+    {
+      "id": "purejsimage/afni",
+      "version": "1.0.0",
+      "format": "AFNI HEAD + BRIK",
+      "packageExport": "purejsimage/scientific/readers/afni",
+      "extensions": ["head"],
+      "mediaTypes": ["application/x-afni-head"],
+      "resourceModel": "companion-pair",
+      "datasetKinds": ["volume"],
+      "directRangeReads": false,
+      "evidence": ["tests/scientific-afni.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": [
+        "tests/fixtures/scientific-containers/activation+orig.HEAD",
+        "tests/fixtures/scientific-containers/activation+orig.BRIK"
+      ]
+    },
+    {
+      "id": "purejsimage/minc2",
+      "version": "1.0.0",
+      "format": "MINC2",
+      "packageExport": "purejsimage/scientific/readers/minc2",
+      "extensions": ["mnc", "mnc2"],
+      "mediaTypes": ["application/x-minc"],
+      "resourceModel": "single",
+      "datasetKinds": ["image", "volume"],
+      "directRangeReads": true,
+      "evidence": ["tests/scientific-minc2.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": [
+        "tests/fixtures/scientific-containers/scales.mnc",
+        "tests/fixtures/scientific-containers/global.mnc"
+      ]
+    },
+    {
+      "id": "purejsimage/chgcar",
+      "version": "1.0.0",
+      "format": "VASP CHGCAR",
+      "packageExport": "purejsimage/scientific/readers/chgcar",
+      "extensions": ["chgcar"],
+      "mediaTypes": ["chemical/x-vasp-chgcar"],
+      "resourceModel": "single",
+      "datasetKinds": ["volume"],
+      "directRangeReads": false,
+      "evidence": ["tests/scientific-fields.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": ["tests/fixtures/scientific-containers/charge.chgcar"]
+    },
+    {
+      "id": "purejsimage/xsf",
+      "version": "1.0.0",
+      "format": "XCrySDen XSF",
+      "packageExport": "purejsimage/scientific/readers/xsf",
+      "extensions": ["xsf"],
+      "mediaTypes": ["chemical/x-xsf"],
+      "resourceModel": "single",
+      "datasetKinds": ["volume"],
+      "directRangeReads": false,
+      "evidence": ["tests/scientific-fields.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": ["tests/fixtures/scientific-containers/fields.xsf"]
+    },
+    {
+      "id": "purejsimage/opendx",
+      "version": "1.0.0",
+      "format": "OpenDX",
+      "packageExport": "purejsimage/scientific/readers/opendx",
+      "extensions": ["dx"],
+      "mediaTypes": ["application/x-opendx"],
+      "resourceModel": "single",
+      "datasetKinds": ["volume"],
+      "directRangeReads": false,
+      "evidence": ["tests/scientific-fields.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": ["tests/fixtures/scientific-containers/regular.dx"]
+    },
+    {
+      "id": "purejsimage/vti",
+      "version": "1.0.0",
+      "format": "VTK XML ImageData",
+      "packageExport": "purejsimage/scientific/readers/vti",
+      "extensions": ["vti"],
+      "mediaTypes": ["application/x-vtk-image-data"],
+      "resourceModel": "single",
+      "datasetKinds": ["image", "volume"],
+      "directRangeReads": true,
+      "evidence": ["tests/scientific-vti.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": [
+        "tests/fixtures/scientific-containers/grid.vti",
+        "tests/fixtures/scientific-containers/grid-compressed.vti",
+        "tests/fixtures/scientific-containers/grid-binary.vti"
+      ]
+    },
+    {
+      "id": "purejsimage/par-rec",
+      "version": "1.0.0",
+      "format": "Philips PAR + REC",
+      "packageExport": "purejsimage/scientific/readers/par-rec",
+      "extensions": ["par"],
+      "mediaTypes": ["application/x-philips-par"],
+      "resourceModel": "companion-pair",
+      "datasetKinds": ["volume"],
+      "directRangeReads": true,
+      "evidence": ["tests/scientific-par-rec.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": [
+        "tests/fixtures/scientific-containers/dynamics.PAR",
+        "tests/fixtures/scientific-containers/dynamics.REC"
+      ]
+    },
+    {
+      "id": "purejsimage/ebsp",
+      "version": "1.0.0",
+      "format": "Oxford EBSP",
+      "packageExport": "purejsimage/scientific/readers/ebsp",
+      "extensions": ["ebsp"],
+      "mediaTypes": ["application/x-oxford-ebsp"],
+      "resourceModel": "single",
+      "datasetKinds": ["image"],
+      "directRangeReads": true,
+      "evidence": ["tests/scientific-ebsp.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": ["tests/fixtures/scientific-containers/scan.ebsp"]
+    },
+    {
+      "id": "purejsimage/gwy",
+      "version": "1.0.0",
+      "format": "Gwyddion GWY",
+      "packageExport": "purejsimage/scientific/readers/gwy",
+      "extensions": ["gwy"],
+      "mediaTypes": ["application/x-gwyddion"],
+      "resourceModel": "single",
+      "datasetKinds": ["surface"],
+      "directRangeReads": true,
+      "evidence": ["tests/scientific-gwy.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": ["tests/fixtures/scientific-containers/session.gwy"]
+    },
+    {
+      "id": "purejsimage/nanoscope",
+      "version": "1.1.0",
+      "format": "Bruker NanoScope raw images",
+      "packageExport": "purejsimage/scientific/readers/nanoscope",
+      "extensions": ["spm"],
+      "mediaTypes": ["application/x-bruker-nanoscope"],
+      "resourceModel": "single",
+      "datasetKinds": ["surface"],
+      "directRangeReads": true,
+      "evidence": ["tests/scientific-nanoscope.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": ["tests/fixtures/scientific-containers/trace.spm"]
+    },
+    {
+      "id": "purejsimage/micro-manager",
+      "version": "1.0.0",
+      "format": "Micro-Manager multipage TIFF",
+      "packageExport": "purejsimage/scientific/readers/micro-manager",
+      "extensions": ["tif", "tiff"],
+      "mediaTypes": ["image/tiff", "image/x-tiff"],
+      "resourceModel": "single",
+      "datasetKinds": ["image", "volume"],
+      "directRangeReads": true,
+      "evidence": ["tests/scientific-micro-manager.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": [
+        "tests/fixtures/scientific-containers/positions.ome.tif",
+        "tests/fixtures/scientific-containers/positions-be.tif"
+      ]
+    },
+    {
+      "id": "purejsimage/segy",
+      "version": "1.0.0",
+      "format": "SEG-Y",
+      "packageExport": "purejsimage/scientific/readers/segy",
+      "extensions": ["segy", "sgy"],
+      "mediaTypes": ["application/x-segy"],
+      "resourceModel": "single",
+      "datasetKinds": ["volume"],
+      "directRangeReads": true,
+      "evidence": ["tests/scientific-segy.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": ["tests/fixtures/scientific-containers/survey.sgy"]
+    },
+    {
+      "id": "purejsimage/n5",
+      "version": "1.0.0",
+      "format": "N5",
+      "packageExport": "purejsimage/scientific/readers/n5",
+      "extensions": ["n5"],
+      "mediaTypes": ["application/x-n5"],
+      "resourceModel": "directory-like",
+      "datasetKinds": ["image", "volume"],
+      "directRangeReads": true,
+      "evidence": ["tests/scientific-n5.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": [
+        "tests/fixtures/scientific-containers/sample.n5/attributes.json",
+        "tests/fixtures/scientific-containers/sample.n5/0/0/0",
+        "tests/fixtures/scientific-containers/sample.n5/1/0/0"
+      ]
+    },
+    {
+      "id": "purejsimage/neuroglancer",
+      "version": "1.0.0",
+      "format": "Neuroglancer precomputed",
+      "packageExport": "purejsimage/scientific/readers/neuroglancer",
+      "extensions": ["precomputed"],
+      "mediaTypes": ["application/x-neuroglancer-precomputed"],
+      "resourceModel": "directory-like",
+      "datasetKinds": ["image", "volume"],
+      "directRangeReads": true,
+      "evidence": ["tests/scientific-neuroglancer.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": [
+        "tests/fixtures/scientific-containers/sample.precomputed/info",
+        "tests/fixtures/scientific-containers/sample.precomputed/full/2-5_-1-2_0-2",
+        "tests/fixtures/scientific-containers/sample.precomputed/full/5-6_-1-2_0-2",
+        "tests/fixtures/scientific-containers/sample.precomputed/half/1-3_-1-1_0-1"
+      ]
+    },
+    {
+      "id": "purejsimage/dv",
+      "version": "1.0.0",
+      "format": "DeltaVision DV",
+      "packageExport": "purejsimage/scientific/readers/dv",
+      "extensions": ["dv", "r3d"],
+      "mediaTypes": ["image/x-deltavision"],
+      "resourceModel": "single",
+      "datasetKinds": ["image", "volume"],
+      "directRangeReads": true,
+      "evidence": ["tests/scientific-dv.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": [
+        "tests/fixtures/scientific-containers/stack.dv",
+        "tests/fixtures/scientific-containers/stack-be.dv",
+        "tests/fixtures/scientific-containers/stack-float.dv"
+      ]
+    },
+    {
+      "id": "purejsimage/evt3",
+      "version": "1.0.0",
+      "format": "Prophesee EVT3",
+      "packageExport": "purejsimage/scientific/readers/evt3",
+      "extensions": ["raw", "evt3"],
+      "mediaTypes": ["application/x-prophesee-evt3"],
+      "resourceModel": "single",
+      "datasetKinds": ["image"],
+      "directRangeReads": false,
+      "evidence": ["tests/scientific-evt3.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": ["tests/fixtures/scientific-containers/events.raw"]
+    },
+    {
+      "id": "purejsimage/pds3",
+      "version": "1.1.0",
+      "format": "NASA PDS3",
+      "packageExport": "purejsimage/scientific/readers/pds3",
+      "extensions": ["img", "lbl"],
+      "mediaTypes": ["application/x-pds3"],
+      "resourceModel": "companion-pair",
+      "datasetKinds": ["image"],
+      "directRangeReads": true,
+      "evidence": ["tests/scientific-pds3.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": [
+        "tests/fixtures/scientific-containers/lunar.lbl",
+        "tests/fixtures/scientific-containers/lunar.img"
+      ]
+    },
+    {
+      "id": "purejsimage/grib2",
+      "version": "1.0.0",
+      "format": "GRIB2",
+      "packageExport": "purejsimage/scientific/readers/grib2",
+      "extensions": ["grib2", "grb2", "grib", "grb"],
+      "mediaTypes": ["application/x-grib2"],
+      "resourceModel": "single",
+      "datasetKinds": ["image"],
+      "directRangeReads": true,
+      "evidence": [
+        "tests/scientific-grib2.test.ts",
+        "browser-tests/scientific.pw.ts",
+        "browser-tests/scientific-grib2.pw.ts"
+      ],
+      "fixtures": [
+        "tests/fixtures/scientific-containers/weather.grib2",
+        "tests/fixtures/scientific-containers/order1.grib2",
+        "tests/fixtures/scientific-containers/order2.grib2"
+      ]
+    },
+    {
+      "id": "purejsimage/vicar",
+      "version": "1.0.0",
+      "format": "VICAR",
+      "packageExport": "purejsimage/scientific/readers/vicar",
+      "extensions": ["vic", "vicar", "img"],
+      "mediaTypes": ["application/x-vicar"],
+      "resourceModel": "single",
+      "datasetKinds": ["image"],
+      "directRangeReads": true,
+      "evidence": ["tests/scientific-vicar.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": ["tests/fixtures/scientific-containers/multiband.vic"]
+    },
+    {
+      "id": "purejsimage/dsn6",
+      "version": "1.0.0",
+      "format": "DSN6 / BRIX",
+      "packageExport": "purejsimage/scientific/readers/dsn6",
+      "extensions": ["dsn6", "brix", "omap"],
+      "mediaTypes": ["application/x-dsn6", "application/x-brix"],
+      "resourceModel": "single",
+      "datasetKinds": ["volume"],
+      "directRangeReads": true,
+      "evidence": ["tests/scientific-dsn6.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": [
+        "tests/fixtures/scientific-containers/density.dsn6",
+        "tests/fixtures/scientific-containers/density.brix"
+      ]
+    },
+    {
+      "id": "purejsimage/nid",
+      "version": "1.1.0",
+      "format": "Nanosurf NID",
+      "packageExport": "purejsimage/scientific/readers/nid",
+      "extensions": ["nid"],
+      "mediaTypes": ["application/x-nanosurf-nid"],
+      "resourceModel": "single",
+      "datasetKinds": ["surface"],
+      "directRangeReads": true,
+      "evidence": ["tests/scientific-nid.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": ["tests/fixtures/scientific-containers/paired.nid"]
+    },
+    {
+      "id": "purejsimage/jpk",
+      "version": "1.0.0",
+      "format": "JPK image TIFF",
+      "packageExport": "purejsimage/scientific/readers/jpk",
+      "extensions": ["jpk"],
+      "mediaTypes": ["image/x-jpk"],
+      "resourceModel": "single",
+      "datasetKinds": ["surface"],
+      "directRangeReads": true,
+      "evidence": ["tests/scientific-jpk.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": ["tests/fixtures/scientific-containers/height.jpk"]
+    },
+    {
+      "id": "purejsimage/zarr",
+      "version": "1.0.0",
+      "format": "Zarr",
+      "packageExport": "purejsimage/scientific/readers/zarr",
+      "extensions": ["zarr"],
+      "mediaTypes": ["application/x-zarr"],
+      "resourceModel": "directory-like",
+      "datasetKinds": ["image", "volume", "spectrum"],
+      "directRangeReads": true,
+      "evidence": ["tests/scientific-zarr.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": [
+        "tests/fixtures/scientific-containers/sample-array.zarr/zarr.json",
+        "tests/fixtures/scientific-containers/sample-array.zarr/c/0/0/0",
+        "tests/fixtures/scientific-containers/sample-array.zarr/c/0/0/1",
+        "tests/fixtures/scientific-containers/sample-array.zarr/c/1/0/0",
+        "tests/fixtures/scientific-containers/sample-array.zarr/c/1/0/1",
+        "tests/fixtures/scientific-containers/sample-v2.zarr/.zarray",
+        "tests/fixtures/scientific-containers/sample-v2.zarr/.zattrs",
+        "tests/fixtures/scientific-containers/sample-v2.zarr/0.0.0",
+        "tests/fixtures/scientific-containers/sample-v2.zarr/1.0.0"
+      ]
+    },
+    {
+      "id": "purejsimage/metropro",
+      "version": "1.0.0",
+      "format": "Zygo MetroPro DAT",
+      "packageExport": "purejsimage/scientific/readers/metropro",
+      "extensions": ["dat"],
+      "mediaTypes": ["application/x-zygo-metropro"],
+      "resourceModel": "single",
+      "datasetKinds": ["surface"],
+      "directRangeReads": true,
+      "evidence": ["tests/scientific-metropro.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": ["tests/fixtures/scientific-containers/phase.dat"]
+    },
+    {
+      "id": "purejsimage/mar345",
+      "version": "1.0.0",
+      "format": "MAR345",
+      "packageExport": "purejsimage/scientific/readers/mar345",
+      "extensions": [
+        "mar345",
+        "mar1200",
+        "mar1600",
+        "mar1800",
+        "mar2000",
+        "mar2300",
+        "mar2400",
+        "mar2560",
+        "mar3000",
+        "mar3450"
+      ],
+      "mediaTypes": ["application/x-mar345"],
+      "resourceModel": "single",
+      "datasetKinds": ["image"],
+      "directRangeReads": false,
+      "evidence": ["tests/scientific-mar345.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": ["tests/fixtures/scientific-containers/detector.mar3450"]
+    },
+    {
+      "id": "purejsimage/sfrm",
+      "version": "1.0.0",
+      "format": "Bruker SFRM",
+      "packageExport": "purejsimage/scientific/readers/sfrm",
+      "extensions": ["sfrm"],
+      "mediaTypes": ["application/x-bruker-sfrm"],
+      "resourceModel": "single",
+      "datasetKinds": ["image"],
+      "directRangeReads": false,
+      "evidence": ["tests/scientific-sfrm.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": ["tests/fixtures/scientific-containers/detector.sfrm"]
+    },
+    {
+      "id": "purejsimage/isis3",
+      "version": "1.1.0",
+      "format": "USGS ISIS3",
+      "packageExport": "purejsimage/scientific/readers/isis3",
+      "extensions": ["cub", "lbl"],
+      "mediaTypes": ["application/x-isis3"],
+      "resourceModel": "companion-pair",
+      "datasetKinds": ["image"],
+      "directRangeReads": true,
+      "evidence": ["tests/scientific-isis3.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": ["tests/fixtures/scientific-containers/surface.cub"]
+    },
+    {
+      "id": "purejsimage/nexrad-level2",
+      "version": "1.0.0",
+      "format": "NEXRAD Level II",
+      "packageExport": "purejsimage/scientific/readers/nexrad-level2",
+      "extensions": ["ar2v"],
+      "mediaTypes": ["application/x-nexrad-level2"],
+      "resourceModel": "single",
+      "datasetKinds": ["image"],
+      "directRangeReads": true,
+      "evidence": [
+        "tests/scientific-nexrad-level2.test.ts",
+        "tests/asdf-arrays.test.ts",
+        "browser-tests/scientific.pw.ts"
+      ],
+      "fixtures": [
+        "tests/fixtures/scientific-containers/radar.ar2v",
+        "tests/fixtures/scientific-containers/radar-raw.ar2v"
+      ]
+    },
+    {
+      "id": "purejsimage/oir",
+      "version": "1.0.0",
+      "format": "Olympus OIR",
+      "packageExport": "purejsimage/scientific/readers/oir",
+      "extensions": ["oir"],
+      "mediaTypes": ["image/x-olympus-oir"],
+      "resourceModel": "single",
+      "datasetKinds": ["image", "volume"],
+      "directRangeReads": true,
+      "evidence": ["tests/scientific-oir.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": ["tests/fixtures/scientific-containers/fluo.oir"]
+    },
+    {
+      "id": "purejsimage/eer",
+      "version": "1.0.0",
+      "format": "Cryo-EM EER",
+      "packageExport": "purejsimage/scientific/readers/eer",
+      "extensions": ["eer"],
+      "mediaTypes": ["application/x-eer"],
+      "resourceModel": "single",
+      "datasetKinds": ["image", "volume"],
+      "directRangeReads": true,
+      "evidence": ["tests/scientific-eer.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": ["tests/fixtures/scientific-containers/falcon.eer"]
+    },
+    {
+      "id": "purejsimage/sentinel1",
+      "version": "1.0.0",
+      "format": "Sentinel-1 SAFE",
+      "packageExport": "purejsimage/scientific/readers/sentinel1",
+      "extensions": ["safe", "xml"],
+      "mediaTypes": ["application/x-sentinel-1-safe"],
+      "resourceModel": "companion-set",
+      "datasetKinds": ["image"],
+      "directRangeReads": true,
+      "evidence": [
+        "tests/scientific-iw.test.ts",
+        "browser-tests/geo-missions.pw.ts",
+        "tests/scientific-sentinel1.test.ts",
+        "browser-tests/scientific.pw.ts",
+        "browser-tests/geo-slc.pw.ts"
+      ],
+      "fixtures": [
+        "tests/fixtures/iw-pair/s1a-iw2-slc-vv-20250304t000000-20250304t000002-000101-002694-005.tiff",
+        "tests/fixtures/iw-pair/s1a-iw2-slc-vv-20250304t000000-20250304t000002-000101-002694-005.xml",
+        "tests/fixtures/scientific-containers/synthetic.SAFE/manifest.safe",
+        "tests/fixtures/scientific-containers/synthetic.SAFE/annotation/s1a-iw-grd-vv.xml",
+        "tests/fixtures/scientific-containers/synthetic.SAFE/annotation/s1a-iw-grd-vh.xml",
+        "tests/fixtures/scientific-containers/synthetic.SAFE/measurement/s1a-iw-grd-vv.tiff",
+        "tests/fixtures/scientific-containers/synthetic.SAFE/measurement/s1a-iw-grd-vh.tiff"
+      ]
+    },
+    {
+      "id": "purejsimage/ventana",
+      "version": "1.1.0",
+      "format": "Ventana BIF",
+      "packageExport": "purejsimage/scientific/readers/ventana",
+      "extensions": ["bif"],
+      "mediaTypes": ["image/x-ventana-bif"],
+      "resourceModel": "single",
+      "datasetKinds": ["pyramid", "image"],
+      "directRangeReads": true,
+      "evidence": ["tests/scientific-ventana.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": ["tests/fixtures/scientific-containers/joints.bif"]
+    },
+    {
+      "id": "purejsimage/mirax",
+      "version": "1.1.0",
+      "format": "MIRAX MRXS",
+      "packageExport": "purejsimage/scientific/readers/mirax",
+      "extensions": ["mrxs"],
+      "mediaTypes": ["application/x-mirax"],
+      "resourceModel": "companion-set",
+      "datasetKinds": ["image"],
+      "directRangeReads": true,
+      "evidence": ["tests/scientific-mirax.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": [
+        "tests/fixtures/scientific-containers/mirax-example/scan.mrxs",
+        "tests/fixtures/scientific-containers/mirax-example/scan/Slidedat.ini",
+        "tests/fixtures/scientific-containers/mirax-example/scan/Index.dat",
+        "tests/fixtures/scientific-containers/mirax-example/scan/Data0000.dat"
+      ]
+    },
+    {
+      "id": "purejsimage/wdf",
+      "version": "1.0.0",
+      "format": "Renishaw WiRE WDF",
+      "packageExport": "purejsimage/scientific/readers/wdf",
+      "extensions": ["wdf"],
+      "mediaTypes": ["application/x-renishaw-wdf"],
+      "resourceModel": "single",
+      "datasetKinds": ["spectrum-image", "spectrum"],
+      "directRangeReads": true,
+      "evidence": [
+        "tests/scientific-wdf.test.ts",
+        "tests/scientific-wdf-reduction.test.ts",
+        "tests/scientific-spectral-windows.test.ts",
+        "browser-tests/scientific.pw.ts",
+        "browser-tests/scientific-spectral-windows.pw.ts"
+      ],
+      "fixtures": ["tests/fixtures/scientific-containers/raman.wdf"]
+    },
+    {
+      "id": "purejsimage/empad",
+      "version": "1.0.0",
+      "format": "EMPAD XML + RAW",
+      "packageExport": "purejsimage/scientific/readers/empad",
+      "extensions": ["xml"],
+      "mediaTypes": ["application/x-empad+xml"],
+      "resourceModel": "companion-pair",
+      "datasetKinds": ["image", "spectrum-image"],
+      "directRangeReads": true,
+      "evidence": ["tests/scientific-empad.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": [
+        "tests/fixtures/scientific-containers/scan.empad.xml",
+        "tests/fixtures/scientific-containers/scan_x3_y2.raw"
+      ]
+    },
+    {
+      "id": "purejsimage/gaussian-cube",
+      "version": "1.0.0",
+      "format": "Gaussian Cube",
+      "packageExport": "purejsimage/scientific/readers/gaussian-cube",
+      "extensions": ["cube", "cub"],
+      "mediaTypes": ["chemical/x-gaussian-cube"],
+      "resourceModel": "single",
+      "datasetKinds": ["volume"],
+      "directRangeReads": false,
+      "evidence": ["tests/scientific-gaussian-cube.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": ["tests/fixtures/scientific-containers/field.cube"]
+    },
+    {
+      "id": "purejsimage/edax",
+      "version": "1.0.0",
+      "format": "EDAX TEAM / Genesis",
+      "packageExport": "purejsimage/scientific/readers/edax",
+      "extensions": ["spd", "spc"],
+      "mediaTypes": ["application/x-edax-spd", "application/x-edax-spc"],
+      "resourceModel": "companion-set",
+      "datasetKinds": ["spectrum-image", "spectrum"],
+      "directRangeReads": true,
+      "evidence": ["tests/scientific-edax.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": ["tests/fixtures/scientific-containers/map.spd"]
+    },
+    {
+      "id": "purejsimage/mla-xpoints",
+      "version": "1.0.0",
+      "format": "FEI / Thermo MLA xpoints",
+      "packageExport": "purejsimage/scientific/readers/mla-xpoints",
+      "extensions": ["xpoints"],
+      "mediaTypes": ["application/x-mla-xpoints"],
+      "resourceModel": "companion-set",
+      "datasetKinds": ["spectrum", "point-table"],
+      "directRangeReads": false,
+      "evidence": ["tests/scientific-mla-xpoints.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": ["tests/fixtures/scientific-containers/points.xpoints"]
+    },
+    {
+      "id": "purejsimage/bcf",
+      "version": "1.0.0",
+      "format": "Bruker BCF",
+      "packageExport": "purejsimage/scientific/readers/bcf",
+      "extensions": ["bcf"],
+      "mediaTypes": ["application/x-bruker-bcf"],
+      "resourceModel": "single",
+      "datasetKinds": ["image", "spectrum", "spectrum-image"],
+      "directRangeReads": false,
+      "evidence": [
+        "tests/scientific-bcf.test.ts",
+        "tests/scientific-bcf-map.test.ts",
+        "browser-tests/scientific-spectral-windows.pw.ts",
+        "browser-tests/scientific.pw.ts"
+      ],
+      "fixtures": [
+        "tests/fixtures/scientific-containers/image.bcf",
+        "tests/fixtures/scientific-containers/bcf-map.bcf"
+      ]
     },
     {
       "id": "purejsimage/npy",
@@ -976,7 +2486,11 @@
       "resourceModel": "single",
       "datasetKinds": ["image", "volume"],
       "directRangeReads": true,
-      "evidence": ["tests/scientific-interchange-formats.test.ts"],
+      "evidence": [
+        "tests/scientific-interchange-formats.test.ts",
+        "tests/scientific-npy-export.test.ts",
+        "browser-tests/scientific.pw.ts"
+      ],
       "fixtures": ["tests/scientific-interchange-formats.test.ts"]
     },
     {
@@ -1023,6 +2537,383 @@
       "directRangeReads": false,
       "evidence": ["tests/scientific-interchange-formats.test.ts"],
       "fixtures": ["tests/scientific-interchange-formats.test.ts"]
+    },
+    {
+      "id": "purejsimage/jobin-yvon",
+      "version": "1.0.0",
+      "format": "HORIBA Jobin Yvon LabSpec XML",
+      "packageExport": "purejsimage/scientific/readers/jobin-yvon",
+      "extensions": ["xml"],
+      "mediaTypes": ["application/x-jobin-yvon"],
+      "resourceModel": "single",
+      "datasetKinds": ["spectrum", "spectrum-image"],
+      "directRangeReads": false,
+      "evidence": ["tests/scientific-instrument-arrays.test.ts"],
+      "fixtures": ["tests/scientific-instrument-arrays.test.ts"]
+    },
+    {
+      "id": "purejsimage/trivista",
+      "version": "1.0.0",
+      "format": "TriVista spectra",
+      "packageExport": "purejsimage/scientific/readers/trivista",
+      "extensions": ["tvf"],
+      "mediaTypes": ["application/x-trivista"],
+      "resourceModel": "single",
+      "datasetKinds": ["spectrum", "spectrum-image"],
+      "directRangeReads": false,
+      "evidence": ["tests/scientific-instrument-arrays.test.ts"],
+      "fixtures": ["tests/scientific-instrument-arrays.test.ts"]
+    },
+    {
+      "id": "purejsimage/spx",
+      "version": "1.0.0",
+      "format": "Bruker SPX",
+      "packageExport": "purejsimage/scientific/readers/spx",
+      "extensions": ["spx"],
+      "mediaTypes": ["application/x-spx"],
+      "resourceModel": "single",
+      "datasetKinds": ["spectrum"],
+      "directRangeReads": false,
+      "evidence": ["tests/scientific-instrument-arrays.test.ts"],
+      "fixtures": ["tests/scientific-instrument-arrays.test.ts"]
+    },
+    {
+      "id": "purejsimage/elid",
+      "version": "1.0.0",
+      "format": "Phenom ELID EDS",
+      "packageExport": "purejsimage/scientific/readers/elid",
+      "extensions": ["elid"],
+      "mediaTypes": ["application/x-elid"],
+      "resourceModel": "single",
+      "datasetKinds": ["spectrum"],
+      "directRangeReads": false,
+      "evidence": ["tests/scientific-instrument-arrays.test.ts"],
+      "fixtures": ["tests/scientific-instrument-arrays.test.ts"]
+    },
+    {
+      "id": "purejsimage/semper",
+      "version": "1.0.0",
+      "format": "SEMPER UNF",
+      "packageExport": "purejsimage/scientific/readers/semper",
+      "extensions": ["unf"],
+      "mediaTypes": ["application/x-semper"],
+      "resourceModel": "single",
+      "datasetKinds": ["image", "volume", "spectrum"],
+      "directRangeReads": false,
+      "evidence": ["tests/scientific-instrument-arrays.test.ts"],
+      "fixtures": ["tests/scientific-instrument-arrays.test.ts"]
+    },
+    {
+      "id": "purejsimage/tvips",
+      "version": "1.0.0",
+      "format": "TVIPS recording",
+      "packageExport": "purejsimage/scientific/readers/tvips",
+      "extensions": ["tvips"],
+      "mediaTypes": ["application/x-tvips"],
+      "resourceModel": "single",
+      "datasetKinds": ["image"],
+      "directRangeReads": false,
+      "evidence": ["tests/scientific-instrument-arrays.test.ts"],
+      "fixtures": ["tests/scientific-instrument-arrays.test.ts"]
+    },
+    {
+      "id": "purejsimage/hamamatsu-img",
+      "version": "1.1.0",
+      "format": "Hamamatsu streak camera IMG",
+      "packageExport": "purejsimage/scientific/readers/hamamatsu-img",
+      "extensions": ["img"],
+      "mediaTypes": ["application/x-hamamatsu-img"],
+      "resourceModel": "single",
+      "datasetKinds": ["image", "spectrum-image"],
+      "directRangeReads": false,
+      "evidence": ["tests/scientific-instrument-arrays.test.ts"],
+      "fixtures": ["tests/scientific-instrument-arrays.test.ts"]
+    },
+    {
+      "id": "purejsimage/kcd",
+      "version": "1.0.0",
+      "format": "KappaCCD KCD",
+      "packageExport": "purejsimage/scientific/readers/kcd",
+      "extensions": ["kcd"],
+      "mediaTypes": ["application/x-kcd"],
+      "resourceModel": "single",
+      "datasetKinds": ["image"],
+      "directRangeReads": false,
+      "evidence": ["tests/scientific-instrument-arrays.test.ts"],
+      "fixtures": ["tests/scientific-instrument-arrays.test.ts"]
+    },
+    {
+      "id": "purejsimage/ge-detector",
+      "version": "1.0.0",
+      "format": "GE ADEPT detector",
+      "packageExport": "purejsimage/scientific/readers/ge-detector",
+      "extensions": ["ge"],
+      "mediaTypes": ["application/x-ge-detector"],
+      "resourceModel": "single",
+      "datasetKinds": ["image"],
+      "directRangeReads": false,
+      "evidence": ["tests/scientific-instrument-arrays.test.ts"],
+      "fixtures": ["tests/scientific-instrument-arrays.test.ts"]
+    },
+    {
+      "id": "purejsimage/fit2d",
+      "version": "1.0.0",
+      "format": "FIT2D array",
+      "packageExport": "purejsimage/scientific/readers/fit2d",
+      "extensions": ["f2d"],
+      "mediaTypes": ["application/x-fit2d"],
+      "resourceModel": "single",
+      "datasetKinds": ["image"],
+      "directRangeReads": false,
+      "evidence": ["tests/scientific-instrument-arrays.test.ts"],
+      "fixtures": ["tests/scientific-instrument-arrays.test.ts"]
+    },
+    {
+      "id": "purejsimage/fit2d-mask",
+      "version": "1.0.0",
+      "format": "FIT2D mask",
+      "packageExport": "purejsimage/scientific/readers/fit2d-mask",
+      "extensions": ["msk"],
+      "mediaTypes": ["application/x-fit2d-mask"],
+      "resourceModel": "single",
+      "datasetKinds": ["image"],
+      "directRangeReads": false,
+      "evidence": ["tests/scientific-instrument-arrays.test.ts"],
+      "fixtures": ["tests/scientific-instrument-arrays.test.ts"]
+    },
+    {
+      "id": "purejsimage/mpa",
+      "version": "1.0.0",
+      "format": "MPA coincidence map",
+      "packageExport": "purejsimage/scientific/readers/mpa",
+      "extensions": ["mpa"],
+      "mediaTypes": ["application/x-mpa"],
+      "resourceModel": "single",
+      "datasetKinds": ["image"],
+      "directRangeReads": false,
+      "evidence": ["tests/scientific-instrument-arrays.test.ts"],
+      "fixtures": ["tests/scientific-instrument-arrays.test.ts"]
+    },
+    {
+      "id": "purejsimage/panta-rhei",
+      "version": "1.0.0",
+      "format": "Panta Rhei PRZ",
+      "packageExport": "purejsimage/scientific/readers/panta-rhei",
+      "extensions": ["prz"],
+      "mediaTypes": ["application/x-panta-rhei"],
+      "resourceModel": "single",
+      "datasetKinds": ["image"],
+      "directRangeReads": false,
+      "evidence": ["tests/scientific-instrument-arrays.test.ts"],
+      "fixtures": ["tests/scientific-instrument-arrays.test.ts"]
+    },
+    {
+      "id": "purejsimage/al3d",
+      "version": "1.0.0",
+      "format": "Alicona AL3D",
+      "packageExport": "purejsimage/scientific/readers/al3d",
+      "extensions": ["al3d"],
+      "mediaTypes": ["application/x-al3d"],
+      "resourceModel": "single",
+      "datasetKinds": ["surface"],
+      "directRangeReads": false,
+      "evidence": ["tests/scientific-height-fields.test.ts"],
+      "fixtures": ["tests/scientific-height-fields.test.ts"]
+    },
+    {
+      "id": "purejsimage/bcrf",
+      "version": "1.0.0",
+      "format": "BCR float heights",
+      "packageExport": "purejsimage/scientific/readers/bcrf",
+      "extensions": ["bcrf"],
+      "mediaTypes": ["application/x-bcrf"],
+      "resourceModel": "single",
+      "datasetKinds": ["surface"],
+      "directRangeReads": false,
+      "evidence": ["tests/scientific-height-fields.test.ts"],
+      "fixtures": ["tests/scientific-height-fields.test.ts"]
+    },
+    {
+      "id": "purejsimage/frt",
+      "version": "1.1.0",
+      "format": "FRT MicroProf",
+      "packageExport": "purejsimage/scientific/readers/frt",
+      "extensions": ["frt"],
+      "mediaTypes": ["application/x-frt"],
+      "resourceModel": "single",
+      "datasetKinds": ["surface"],
+      "directRangeReads": false,
+      "evidence": ["tests/scientific-height-fields.test.ts"],
+      "fixtures": ["tests/scientific-height-fields.test.ts"]
+    },
+    {
+      "id": "purejsimage/mdt",
+      "version": "1.0.0",
+      "format": "NT-MDT scanned height",
+      "packageExport": "purejsimage/scientific/readers/mdt",
+      "extensions": ["mdt"],
+      "mediaTypes": ["application/x-mdt"],
+      "resourceModel": "single",
+      "datasetKinds": ["surface"],
+      "directRangeReads": false,
+      "evidence": ["tests/scientific-height-fields.test.ts"],
+      "fixtures": ["tests/scientific-height-fields.test.ts"]
+    },
+    {
+      "id": "purejsimage/mi",
+      "version": "1.0.0",
+      "format": "Molecular Imaging MI",
+      "packageExport": "purejsimage/scientific/readers/mi",
+      "extensions": ["mi"],
+      "mediaTypes": ["application/x-mi"],
+      "resourceModel": "single",
+      "datasetKinds": ["surface"],
+      "directRangeReads": false,
+      "evidence": ["tests/scientific-height-fields.test.ts"],
+      "fixtures": ["tests/scientific-height-fields.test.ts"]
+    },
+    {
+      "id": "purejsimage/opd",
+      "version": "1.1.0",
+      "format": "Wyko OPD",
+      "packageExport": "purejsimage/scientific/readers/opd",
+      "extensions": ["opd"],
+      "mediaTypes": ["application/x-opd"],
+      "resourceModel": "single",
+      "datasetKinds": ["surface"],
+      "directRangeReads": false,
+      "evidence": ["tests/scientific-height-fields.test.ts"],
+      "fixtures": ["tests/scientific-height-fields.test.ts"]
+    },
+    {
+      "id": "purejsimage/plu",
+      "version": "1.0.0",
+      "format": "Sensofar PLU",
+      "packageExport": "purejsimage/scientific/readers/plu",
+      "extensions": ["plu"],
+      "mediaTypes": ["application/x-plu"],
+      "resourceModel": "single",
+      "datasetKinds": ["surface"],
+      "directRangeReads": false,
+      "evidence": ["tests/scientific-height-fields.test.ts"],
+      "fixtures": ["tests/scientific-height-fields.test.ts"]
+    },
+    {
+      "id": "purejsimage/plux",
+      "version": "1.0.0",
+      "format": "Sensofar PLU-X",
+      "packageExport": "purejsimage/scientific/readers/plux",
+      "extensions": ["plux"],
+      "mediaTypes": ["application/x-plux"],
+      "resourceModel": "single",
+      "datasetKinds": ["surface"],
+      "directRangeReads": false,
+      "evidence": ["tests/scientific-height-fields.test.ts"],
+      "fixtures": ["tests/scientific-height-fields.test.ts"]
+    },
+    {
+      "id": "purejsimage/vk",
+      "version": "1.0.0",
+      "format": "Keyence VK3, VK4 and VK6",
+      "packageExport": "purejsimage/scientific/readers/vk",
+      "extensions": ["vk3", "vk4", "vk6"],
+      "mediaTypes": ["application/x-vk"],
+      "resourceModel": "single",
+      "datasetKinds": ["surface"],
+      "directRangeReads": false,
+      "evidence": ["tests/scientific-height-fields.test.ts"],
+      "fixtures": ["tests/scientific-height-fields.test.ts"]
+    },
+    {
+      "id": "purejsimage/sdf",
+      "version": "1.0.0",
+      "format": "ISO 25178 SDF",
+      "packageExport": "purejsimage/scientific/readers/sdf",
+      "extensions": ["sdf"],
+      "mediaTypes": ["application/x-sdf"],
+      "resourceModel": "single",
+      "datasetKinds": ["surface"],
+      "directRangeReads": false,
+      "evidence": ["tests/scientific-height-fields.test.ts"],
+      "fixtures": ["tests/scientific-height-fields.test.ts"]
+    },
+    {
+      "id": "purejsimage/minc1",
+      "version": "1.0.0",
+      "format": "MINC1 stored voxels",
+      "packageExport": "purejsimage/scientific/readers/minc1",
+      "extensions": ["mnc", "mnc1"],
+      "mediaTypes": ["application/x-minc1"],
+      "resourceModel": "single",
+      "datasetKinds": ["image", "volume"],
+      "directRangeReads": true,
+      "evidence": ["tests/scientific-instrument-arrays.test.ts"],
+      "fixtures": ["tests/scientific-instrument-arrays.test.ts"]
+    },
+    {
+      "id": "purejsimage/arina",
+      "version": "1.0.0",
+      "format": "Dectris ARINA",
+      "packageExport": "purejsimage/scientific/readers/arina",
+      "extensions": ["h5", "hdf5"],
+      "mediaTypes": ["application/x-hdf5"],
+      "resourceModel": "companion-set",
+      "datasetKinds": ["image", "volume"],
+      "directRangeReads": false,
+      "evidence": ["tests/scientific-instrument-arrays.test.ts"],
+      "fixtures": ["tests/scientific-instrument-arrays.test.ts"]
+    },
+    {
+      "id": "purejsimage/grib1",
+      "version": "1.0.0",
+      "format": "GRIB edition 1",
+      "packageExport": "purejsimage/scientific/readers/grib1",
+      "extensions": ["grb", "grib", "grb1", "grib1"],
+      "mediaTypes": ["application/x-grib1"],
+      "resourceModel": "single",
+      "datasetKinds": ["image"],
+      "directRangeReads": false,
+      "evidence": ["tests/scientific-instrument-arrays.test.ts"],
+      "fixtures": ["tests/scientific-instrument-arrays.test.ts"]
+    },
+    {
+      "id": "purejsimage/datx",
+      "version": "1.1.0",
+      "format": "Zygo DATX",
+      "packageExport": "purejsimage/scientific/readers/datx",
+      "extensions": ["datx"],
+      "mediaTypes": ["application/x-datx"],
+      "resourceModel": "single",
+      "datasetKinds": ["surface"],
+      "directRangeReads": true,
+      "evidence": ["tests/scientific-height-fields.test.ts"],
+      "fixtures": ["tests/scientific-height-fields.test.ts"]
+    },
+    {
+      "id": "purejsimage/lext",
+      "version": "1.0.0",
+      "format": "Olympus LEXT",
+      "packageExport": "purejsimage/scientific/readers/lext",
+      "extensions": ["lext"],
+      "mediaTypes": ["application/x-lext"],
+      "resourceModel": "single",
+      "datasetKinds": ["surface"],
+      "directRangeReads": false,
+      "evidence": ["tests/scientific-height-fields.test.ts"],
+      "fixtures": ["tests/scientific-height-fields.test.ts"]
+    },
+    {
+      "id": "purejsimage/opdx",
+      "version": "1.0.0",
+      "format": "Bruker OPDx",
+      "packageExport": "purejsimage/scientific/readers/opdx",
+      "extensions": ["opdx"],
+      "mediaTypes": ["application/x-opdx"],
+      "resourceModel": "single",
+      "datasetKinds": ["surface"],
+      "directRangeReads": false,
+      "evidence": ["tests/scientific-height-fields.test.ts"],
+      "fixtures": ["tests/scientific-height-fields.test.ts"]
     }
   ]
 }

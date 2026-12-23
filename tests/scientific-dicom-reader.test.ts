@@ -7,12 +7,12 @@ import { ImageError } from '../src/errors.ts'
 import { rasterSampleBytes } from '../src/raster.ts'
 import type { ScientificDataset } from '../src/scientific/dataset.ts'
 import {
+  type DicomVr,
   dicomTag,
   encapsulatedUncompressedExplicitVrLittleEndianUid,
   explicitVrLittleEndianUid,
   implicitVrLittleEndianUid,
   rleLosslessUid,
-  type DicomVr,
 } from '../src/scientific/formats/dicom/constants.ts'
 import { parseDicomPart10 } from '../src/scientific/formats/dicom/parser.ts'
 import {
@@ -69,7 +69,7 @@ class CountingSource implements ImageSource {
 }
 
 const grayscaleDataset = (options: {
-  readonly photometric?: 'MONOCHROME1' | 'MONOCHROME2'
+  readonly photometric?: 'MONOCHROME1' | 'MONOCHROME2' | 'PALETTE COLOR'
   readonly bitsAllocated: 8 | 16
   readonly bitsStored?: number
   readonly signed?: boolean
@@ -207,6 +207,20 @@ const planeSamples = async (
 }
 
 describe('DICOM scientific reader', () => {
+  it('preserves PALETTE COLOR indices and rejects unsupported 16-bit palettes', async () => {
+    const pixels = Uint8Array.of(17, 0, 255, 5)
+    const fields = { photometric: 'PALETTE COLOR' as const, rows: 2, columns: 2 }
+    const { document, dataset } = await open(
+      part10(grayscaleDataset({ ...fields, bitsAllocated: 8, pixels })),
+    )
+    expect(document.metadata.photometricInterpretation).toBe('PALETTE COLOR')
+    expect(dataset.descriptor.components[0]).toMatchObject({ id: 'palette-index', kind: 'scalar' })
+    expect((await planeSamples(dataset)).values).toEqual([17, 0, 255, 5])
+    await expect(
+      open(part10(grayscaleDataset({ ...fields, bitsAllocated: 16, pixels: new Uint8Array(8) }))),
+    ).rejects.toThrow('palette indices')
+  })
+
   it('reads unsigned 8-bit MONOCHROME2 stored samples and Pixel Spacing', async () => {
     const pixels = Uint8Array.of(0, 1, 2, 3, 10, 11, 12, 13, 20, 21, 22, 23, 30, 31, 32, 33)
     const bytes = part10(
@@ -294,6 +308,7 @@ describe('DICOM scientific reader', () => {
     expect(plane.values).toEqual([9, 8, 7, 6])
     const pixelOffset = bytes.byteLength - 8
     const laterReads = source.reads.slice(metadataReads)
+    expect(laterReads).toEqual([{ offset: pixelOffset + 4, length: 4 }])
     expect(rangesOverlap(pixelOffset, pixelOffset + 4, laterReads)).toBe(false)
     expect(rangesOverlap(pixelOffset + 4, pixelOffset + 8, laterReads)).toBe(true)
   })
@@ -394,7 +409,7 @@ describe('DICOM scientific reader', () => {
     ).toBe(0)
   })
 
-  it('uses shared functional-group rescale and spacing, and keeps conflicting frames raw', async () => {
+  it('uses shared functional-group rescale and spacing, and keeps the samples of frames', async () => {
     const shared = part10(
       grayscaleDataset({
         bitsAllocated: 8,
@@ -548,26 +563,7 @@ describe('DICOM scientific reader', () => {
     expect(same.document.metadata.storedValueTransformConflict).toBeUndefined()
   })
 
-  it('rejects Modality LUT and VOI LUT sequences', async () => {
-    const modalityLut = part10(
-      grayscaleDataset({
-        bitsAllocated: 8,
-        rows: 1,
-        columns: 2,
-        pixels: Uint8Array.of(1, 2),
-        extras: [
-          {
-            tag: dicomTag.modalityLutSequence,
-            vr: 'SQ',
-            items: [[{ tag: dicomTag.rescaleType, vr: 'LO', value: dicomTextBytes('OD') }]],
-          },
-        ],
-      }),
-    )
-    await expect(open(modalityLut)).rejects.toMatchObject({
-      code: 'UNSUPPORTED_OPERATION',
-      message: expect.stringContaining('Modality LUT Sequence'),
-    })
+  it('rejects VOI LUT sequences', async () => {
     const voiLut = part10(
       grayscaleDataset({
         bitsAllocated: 8,

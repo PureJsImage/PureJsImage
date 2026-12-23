@@ -5,10 +5,10 @@ import {
   validateImageDimensions,
   validateInputSize,
 } from '../limits.ts'
-import type { ComponentSpec } from './jpeg2000-metadata.ts'
+import type { SizeMarker } from './jpeg2000-metadata.ts'
 import { parseCodestream, type ParsedCodestream } from './jpeg2000-packets.ts'
 import {
-  roundHalfAwayFromZero,
+  nativeGraySample,
   componentValueAt,
   reconstructTile,
   quantStep,
@@ -26,7 +26,9 @@ const expectedJpeg2000CodingPasses = (magnitudeBits: number, zeroBitPlanes: numb
   return 1 + 3 * (remaining - 1)
 }
 
-const qualifyJpeg2000Codestream = (parsed: ParsedCodestream): Jpeg2000LosslessQualification => {
+export const qualifyJpeg2000Codestream = (
+  parsed: ParsedCodestream,
+): Jpeg2000LosslessQualification => {
   let reversibleTransform = true
   let unquantized = true
   let completeCodingPasses = true
@@ -74,29 +76,55 @@ export interface Jpeg2000NativeGrayFrame {
   readonly consumedBytes: number
 }
 
-const nativeGraySample = (value: number, specification: ComponentSpec): number => {
-  const shifted = specification.signed
-    ? roundHalfAwayFromZero(value)
-    : roundHalfAwayFromZero(value + 2 ** (specification.precision - 1))
-  if (specification.signed) {
-    const minimum = -(2 ** (specification.precision - 1))
-    const maximum = 2 ** (specification.precision - 1) - 1
-    return Math.max(minimum, Math.min(maximum, shifted))
-  }
-  const maximum = 2 ** specification.precision - 1
-  return Math.max(0, Math.min(maximum, shifted))
+export interface Jpeg2000GrayLayout {
+  readonly width: number
+  readonly height: number
+  readonly precision: number
+  readonly signed: boolean
+  readonly message: string
+}
+
+const checkLayout = (size: SizeMarker, layout: Jpeg2000GrayLayout): void => {
+  const component = size.components[0]
+  if (
+    size.components.length !== 1 ||
+    size.xSize - size.xOrigin !== layout.width ||
+    size.ySize - size.yOrigin !== layout.height ||
+    component?.precision !== layout.precision ||
+    component.signed !== layout.signed
+  )
+    throw invalidInput(layout.message)
 }
 
 export const decodeJpeg2000NativeGrayFrame = (
   codestream: Uint8Array,
-  options: Readonly<ImageLimitOptions & { readonly allowTrailingBytes?: boolean }> = {},
+  options: Readonly<
+    ImageLimitOptions & {
+      readonly allowTrailingBytes?: boolean
+      /**
+       * Error message for codestreams without complete reversible unquantized coding. When set,
+       * the check runs before packets are parsed or tiles are reconstructed.
+       */
+      readonly requireBitPreserving?: string
+      /**
+       * Size and sample type that the container declares. A codestream that disagrees fails
+       * with `message` at its SIZ marker, before any tile is read.
+       */
+      readonly requireLayout?: Jpeg2000GrayLayout
+    }
+  > = {},
 ): Jpeg2000NativeGrayFrame => {
   const limits = resolveLimits(options)
   validateInputSize(codestream.byteLength, limits)
+  const layout = options.requireLayout
   const parsed = parseCodestream(codestream, limits, {
     ...(options.allowTrailingBytes === undefined
       ? {}
       : { allowTrailingBytes: options.allowTrailingBytes }),
+    ...(options.requireBitPreserving === undefined
+      ? {}
+      : { requireReversible: options.requireBitPreserving }),
+    ...(layout === undefined ? {} : { checkSize: (size: SizeMarker) => checkLayout(size, layout) }),
   })
   const specification = parsed.size.components[0]
   if (parsed.size.components.length !== 1 || specification === undefined) {
@@ -115,9 +143,13 @@ export const decodeJpeg2000NativeGrayFrame = (
       `JPEG 2000 component precision ${specification.precision} is unsupported`,
     )
   }
+  const qualification = qualifyJpeg2000Codestream(parsed)
+  // Truncated coding passes are only known after packet headers are parsed.
+  if (options.requireBitPreserving !== undefined && !qualification.bitPreserving) {
+    throw unsupportedOperation(options.requireBitPreserving)
+  }
   const bytesPerSample = specification.precision <= 8 ? 1 : 2
   const samples = new Uint8Array(width * height * bytesPerSample)
-  const qualification = qualifyJpeg2000Codestream(parsed)
   for (const tile of parsed.tiles) {
     const rendered = reconstructTile(codestream, parsed, tile, 1)
     const component = rendered.components[0]

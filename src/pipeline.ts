@@ -1,23 +1,41 @@
+import type { AnimationSelection } from './animation-options.ts'
+import type { CompositeBlend } from './blend.ts'
 import type { ImageCodec, ImageMetadata } from './codec.ts'
+import type { PixelColorSemantics } from './color.ts'
 import type { ConvertPixelFormatOptions } from './convert.ts'
 import { validateConvertPixelFormatOptions } from './convert.ts'
 import { invalidInput, unsupportedOperation } from './errors.ts'
+import { selectJpegCredits } from './jpeg-credits-hook.ts'
 import type { ImageLimits } from './limits.ts'
 import { validateImageDimensions, validateInputSize } from './limits.ts'
 import type { LutOptions, LutPixelFormat } from './lut.ts'
-import type { PixelFormat, PixelRowFilter } from './pixel.ts'
+import { netpbmMime } from './netpbm-mime.ts'
+import type { PixelBlock, PixelFormat, PixelRowFilter } from './pixel.ts'
+import { calculateResizeDimensions, scaledDimension } from './resize-dimensions.ts'
+import type { ImageRuntime } from './runtime.ts'
 import type { WorkBudget } from './text/outlines.ts'
+
+export { calculateResizeDimensions, scaledDimension, selectJpegCredits }
 
 export type ResizeFit = 'contain' | 'cover' | 'fill' | 'inside' | 'outside'
 export type ResizePosition = CompositeGravity | Readonly<{ x: number; y: number }>
-export type ResizeKernel = 'nearest' | 'bilinear' | 'lanczos3'
+export type ResizeKernel =
+  | 'nearest'
+  | 'bilinear'
+  | 'lanczos3'
+  | 'cubic'
+  | 'bicubic'
+  | 'mitchell'
+  | 'lanczos2'
 export type Background = 'transparent' | `#${string}`
 
 interface ResizeBase {
   fit?: ResizeFit
   position?: ResizePosition
   background?: Background
-  withoutEnlargement?: boolean
+  /** 'clamp' also limits cover and fill to the available dimensions. */
+  withoutEnlargement?: boolean | 'clamp'
+  withoutReduction?: boolean
   kernel?: ResizeKernel
   /** Opt-in transfer-aware resampling. The default keeps historical encoded-sample behavior. */
   colorSpace?: 'encoded' | 'linear-light'
@@ -59,14 +77,17 @@ export const compositeGravities = [
 export type CompositeGravity = (typeof compositeGravities)[number]
 
 export interface CompositeOptions {
+  /** Straight-alpha source-over by default. Color modes apply only where both layers overlap. */
+  readonly blend?: CompositeBlend
   readonly left?: number
   readonly top?: number
   readonly gravity?: CompositeGravity
   readonly opacity?: number
 }
 
-/** A mask clipped to the current image, ready for the streaming row filter. */
-export interface TextMask {
+/** A clipped row operation. Only full-height filters may request neighboring rows. */
+export interface RowFilterPlan {
+  readonly radius?: number
   readonly top: number
   readonly bottom: number
   readonly filter: PixelRowFilter
@@ -77,7 +98,30 @@ export type RowRenderer = (
   height: number,
   limits: ImageLimits,
   format: PixelFormat,
-) => TextMask | undefined
+  color?: PixelColorSemantics,
+) => RowFilterPlan | undefined
+
+export const filterTypes = [
+  'convolve',
+  'median',
+  'dilate',
+  'erode',
+  'threshold',
+  'recomb',
+  'sepia',
+  'normalize',
+  'adjust',
+] as const
+export interface ImageFilter {
+  readonly type: (typeof filterTypes)[number]
+  /** The filter uses an RGBA canvas and may write nonopaque pixels. */
+  readonly requiresAlpha?: boolean
+  readonly checkFormat?: (format: PixelFormat) => void
+  readonly render: RowRenderer
+}
+
+// The statistics entry may be bundled separately from the image pipeline.
+export const readPixels = Symbol.for('purejsimage.readPixels')
 
 // The font and image entries can be bundled independently.
 export const prepareText = Symbol.for('purejsimage.text')
@@ -94,8 +138,6 @@ export interface PreparedLayer {
   readonly checkFormat?: (format: PixelFormat) => void
 }
 
-// The JPEG entry owns the EXIF parser. Other codecs only need the selection hook.
-export const selectJpegCredits = Symbol.for('purejsimage.selectJpegCredits')
 export interface ExifSelector {
   readonly mask: number
   read(exif: Uint8Array, mask: number): Uint8Array | undefined
@@ -131,6 +173,12 @@ export interface TextFont {
 }
 
 export interface TextOptions extends CompositeOptions {
+  /** Color the glyph mask in canvas coordinates. */
+  readonly gradient?: import('./gradient.ts').Gradient
+  /** Spacing between glyphs, in output pixels. */
+  readonly letterSpacing?: number
+  readonly stroke?: Readonly<{ width: number; color: Background }>
+  readonly shadow?: Readonly<{ dx: number; dy: number; color: Background }>
   readonly font: TextFont
   /** Em size in pixels. */
   readonly size: number
@@ -162,14 +210,27 @@ export interface RotateOptions {
 }
 
 export interface AvifEncodeOptions {
+  /** Encode a still as a grid of square tiles. Use a multiple of 64 from 64 to 2048. */
+  tileSize?: number
+  /** Total animation plays, from 0 (forever) to 65535. Defaults to the source play count. */
+  loop?: number
+  /** Frames between animation key frames. The default of 1 makes every frame independent.
+   * Set 2 to 65535 to retain one native reference per track. Lossy frames search
+   * for motion and lossless frames predict from the same position. */
+  keyFrameInterval?: number
+  /** Defaults to 8. The encoder scales 8-bit or 16-bit samples to the requested depth. */
+  bitDepth?: 8 | 10 | 12
+  /** Lossy color defaults to 4:2:0. Use 4:4:4 to keep full chroma resolution. Grayscale stays monochrome. */
+  chromaSubsampling?: '420' | '444'
   /** Lossy color quality from 1 (coarsest quantization) to 100 (finest). Defaults to 72. */
   quality?: number
-  /** 1 uses fast quantization (default). 2 refines chroma prediction angles and trades coefficient error against coded size. */
+  /** 1 is the default. 2 tries additional prediction modes and coefficient choices. */
   effort?: number
-  /** Use the original lossless AV1 coding of the 4:2:0 planes and exact alpha. */
-  lossless?: boolean
-  /** Optional lossy alpha quality from 1 to 100. Alpha is exact by default and in lossless mode. */
+  /** Use true for exact 4:2:0 planes or 'rgb' for exact 4:4:4 RGB at the chosen bit depth. */
+  lossless?: boolean | 'rgb'
+  /** Optional lossy alpha quality from 1 to 100. Alpha is exact at the chosen depth by default and in lossless mode. */
   alpha?: number
+  /** Flatten over an opaque #RRGGBB or #RRGGBBFF color. Omit to preserve alpha. */
   background?: Background
 }
 
@@ -190,12 +251,18 @@ export interface JpegEncodeOptions {
 }
 
 interface JpegXlEncodeBaseOptions {
+  /** Keep a compatible JPEG XL gain map by default. Set false to strip it, or
+   * true to require preservation. Raw codestreams cannot carry gain maps. */
+  gainMap?: boolean
   /** Encoder-owned backing-buffer limit; defaults to maxDecodedBytes (1 GiB by default).
    * Includes input staging and temporary/output buffers, excludes caller/sink storage and JS heap. */
   maxWorkingBytes?: number
   /** Maximum encoded bytes, including container and metadata; at most 128 MiB. */
   maxOutputBytes?: number
-  /** Effort 9 is slow: effort 7 plus complete lossy alternative searches. */
+  /** Lossless defaults to 1. Efforts 1 and 3 skip the extra compression search for
+   * 16-bit integer channels. Efforts 5, 7 and 9 try exact residual multipliers,
+   * which can reduce file size at the cost of encoding time and temporary memory.
+   * In lossy mode, effort 9 adds a full search of alternatives to effort 7. */
   effort?: 1 | 3 | 5 | 7 | 9
   container?: boolean
   /** Select the minimum valid codestream level by default. Level 10 requires container output. */
@@ -387,25 +454,65 @@ export interface TiffEncodeOptions {
   format?: 'classic' | 'bigtiff' | 'auto'
 }
 
+export interface ImageWarp {
+  readonly ensureAlpha?: boolean
+  readonly extraWidth?: number
+  readonly extraHeight?: number
+  readonly width?: number
+  readonly height?: number
+  plan(
+    width: number,
+    height: number,
+    format: PixelFormat,
+    color?: PixelColorSemantics,
+  ): {
+    readonly memoryClass: 'streaming-rows' | 'temporary-storage'
+    apply(
+      blocks: AsyncIterable<PixelBlock>,
+      runtime: ImageRuntime,
+      signal?: AbortSignal,
+    ): AsyncIterable<PixelBlock>
+  }
+}
+
+export function warpSize(warp: ImageWarp, width: number, height: number) {
+  return {
+    width: warp.width ?? width + (warp.extraWidth ?? 0),
+    height: warp.height ?? height + (warp.extraHeight ?? 0),
+  }
+}
+
+export const isMetadataOperation = (type: PipelineOperation['type']) =>
+  type === 'keepExif' || type === 'keepIcc' || type === 'keepXmp'
+
 export type PipelineOperation =
+  | { readonly type: 'warp'; readonly warp: ImageWarp }
   | { readonly type: 'autoOrient' }
   | { readonly type: 'keepExif'; readonly select?: ExifSelector }
   | { readonly type: 'keepIcc' }
+  | { readonly type: 'keepXmp' }
   | { readonly type: 'flip' }
   | { readonly type: 'flop' }
   | { readonly type: 'rotate'; readonly degrees: number; readonly options: Readonly<RotateOptions> }
   | ({ readonly type: 'crop' } & Readonly<CropOptions>)
   | ({ readonly type: 'resize' } & Readonly<ResizeOptions>)
+  | { readonly type: 'to8Bit' }
   | { readonly type: 'window'; readonly options: Readonly<WindowOptions> }
-  | { readonly type: 'convertPixelFormat'; readonly options: Readonly<ConvertPixelFormatOptions> }
+  | {
+      readonly type: 'convertPixelFormat'
+      readonly byteAlpha?: boolean
+      readonly options: Readonly<ConvertPixelFormatOptions>
+    }
   | {
       readonly type: 'composite'
       readonly overlay: Uint8Array
       readonly options: Readonly<CompositeOptions & { gravity: CompositeGravity; opacity: number }>
     }
+  | ImageFilter
   | PreparedLayer
   | { readonly type: 'text'; readonly render: RowRenderer }
   | { readonly type: 'grayscale' }
+  | { readonly type: 'extractChannel'; readonly channel: number }
   | { readonly type: 'blur'; readonly options: Readonly<Required<BlurOptions>> }
   | { readonly type: 'modulate'; readonly options: Readonly<Required<ModulateOptions>> }
   | { readonly type: 'sharpen'; readonly options: Readonly<Required<SharpenOptions>> }
@@ -482,20 +589,35 @@ const positiveDimension = (name: string, value: number | undefined): void => {
   }
 }
 
-const validBackground = (background: Background | undefined): void => {
+export { parseBackground } from './canvas-color.ts'
+
+export function validBackground(background: unknown): asserts background is Background | undefined {
   if (background === undefined || background === 'transparent') return
-  if (!/^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/.test(background)) {
+  if (typeof background !== 'string' || !/^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(background)) {
     throw invalidInput('Background must be transparent, #RRGGBB, or #RRGGBBAA')
   }
 }
 
+export const validateCrop = (
+  width: number,
+  height: number,
+  operation: Extract<PipelineOperation, { type: 'crop' }>,
+): void => {
+  if (operation.x + operation.width > width || operation.y + operation.height > height) {
+    throw invalidInput(
+      `Crop ${operation.x},${operation.y} ${operation.width}x${operation.height} exceeds ${width}x${height}`,
+    )
+  }
+}
+
 export const createCropOperation = (options: CropOptions): PipelineOperation => {
-  for (const [name, value] of Object.entries(options)) {
+  const { x, y, width, height } = options
+  for (const [name, value] of Object.entries({ x, y, width, height })) {
     if (!Number.isSafeInteger(value) || (name === 'x' || name === 'y' ? value < 0 : value < 1)) {
       throw invalidInput(`Crop ${name} is invalid`)
     }
   }
-  return Object.freeze({ type: 'crop', ...options })
+  return Object.freeze({ type: 'crop', x, y, width, height })
 }
 
 export const createRotateOperation = (
@@ -521,10 +643,12 @@ export const createWindowOperation = (options: WindowOptions): PipelineOperation
 }
 export const createConvertPixelFormatOperation = (
   options: ConvertPixelFormatOptions,
+  byteAlpha = false,
 ): PipelineOperation => {
   validateConvertPixelFormatOptions(options)
   return Object.freeze({
     type: 'convertPixelFormat',
+    ...(byteAlpha && { byteAlpha }),
     options: Object.freeze({
       ...options,
       ...(options.range === undefined ? {} : { range: Object.freeze({ ...options.range }) }),
@@ -569,13 +693,16 @@ export const compositePlacement = (
   defaultGravity: CompositeGravity = 'southeast',
 ) => {
   validateTransformOptions(options)
-  const { left, top, gravity = defaultGravity, opacity = 1 } = options
+  const { left, top, gravity = defaultGravity, opacity = 1, blend } = options
+  if (blend !== undefined && typeof blend !== 'function')
+    throw invalidInput('Invalid composite blend')
   if ([left, top].some((offset) => offset !== undefined && !Number.isSafeInteger(offset))) {
     throw invalidInput('Invalid composite offset')
   }
   if (!compositeGravities.includes(gravity)) throw invalidInput('Invalid composite gravity')
   return Object.freeze({
     gravity,
+    ...(blend && { blend }),
     opacity: finiteInRange('opacity', opacity, 0, 1),
     ...(left !== undefined && { left }),
     ...(top !== undefined && { top }),
@@ -605,16 +732,25 @@ export const createModulateOperation = (options: ModulateOptions = {}): Pipeline
   })
 }
 
-const rowFilterTypes = ['blur', 'sharpen', 'modulate', 'grayscale', 'composite', 'text'] as const
+const rowFilterTypes = [
+  'blur',
+  'sharpen',
+  'modulate',
+  'grayscale',
+  'extractChannel',
+  'composite',
+  'text',
+] as const
 export type RowFilterOperation = Extract<
   PipelineOperation,
-  { type: (typeof rowFilterTypes)[number] }
+  { type: (typeof rowFilterTypes)[number] | ImageFilter['type'] }
 >
 
-export const isRowFilter = (operation: PipelineOperation): operation is RowFilterOperation => {
-  const filters: readonly string[] = rowFilterTypes
-  return filters.includes(operation.type)
-}
+// Separate lists let codec-only bundles omit both registries.
+const builtInFilters: readonly string[] = rowFilterTypes
+const optionalFilters: readonly string[] = filterTypes
+export const isRowFilter = (operation: PipelineOperation): operation is RowFilterOperation =>
+  builtInFilters.includes(operation.type) || optionalFilters.includes(operation.type)
 
 export const createSharpenOperation = (options: SharpenOptions = {}): PipelineOperation => {
   validateTransformOptions(options)
@@ -644,7 +780,7 @@ export const createLutOperation = (options: LutOptions): PipelineOperation => {
   }
   return Object.freeze({
     type: 'lut',
-    options: Object.freeze({ format: options.format, table: options.table.slice() }),
+    options: Object.freeze({ format: options.format, table: Uint8Array.from(options.table) }),
   })
 }
 
@@ -657,52 +793,49 @@ export const rotationDimensions = (
   if (normalized === 0 || normalized === 180) return { width, height }
   if (normalized === 90 || normalized === 270) return { width: height, height: width }
   const radians = (normalized * Math.PI) / 180
+  const sin = Math.abs(Math.sin(radians))
+  const cos = Math.abs(Math.cos(radians))
+  // Trig and angle normalization can push an integral extent a few ulps
+  // above its true value. An extra row would move the center by half a pixel.
+  const tolerance = 8 * Number.EPSILON * (width + height)
   return {
-    width: Math.max(
-      1,
-      Math.ceil(Math.abs(width * Math.cos(radians)) + Math.abs(height * Math.sin(radians))),
-    ),
-    height: Math.max(
-      1,
-      Math.ceil(Math.abs(width * Math.sin(radians)) + Math.abs(height * Math.cos(radians))),
-    ),
+    width: Math.max(1, Math.ceil(width * cos + height * sin - tolerance)),
+    height: Math.max(1, Math.ceil(width * sin + height * cos - tolerance)),
   }
 }
 
 export const createResizeOperation = (
   options: ResizeOptions,
 ): Extract<PipelineOperation, { type: 'resize' }> => {
-  positiveDimension('Resize width', options.width)
-  positiveDimension('Resize height', options.height)
-  if (
-    options.kernel !== undefined &&
-    options.kernel !== 'nearest' &&
-    options.kernel !== 'bilinear' &&
-    options.kernel !== 'lanczos3'
-  ) {
-    throw invalidInput('Resize kernel must be nearest, bilinear, or lanczos3')
-  }
-  if (
-    options.colorSpace !== undefined &&
-    options.colorSpace !== 'encoded' &&
-    options.colorSpace !== 'linear-light'
-  ) {
-    throw invalidInput('Resize colorSpace must be encoded or linear-light')
-  }
-  if (options.width === undefined && options.height === undefined) {
+  const { width, height, kernel, colorSpace, position, background } = options
+  if (options.withoutEnlargement !== 'clamp')
+    optionalBoolean('withoutEnlargement', options.withoutEnlargement)
+  optionalBoolean('withoutReduction', options.withoutReduction)
+  positiveDimension('Resize width', width)
+  positiveDimension('Resize height', height)
+  optionalChoice('Resize kernel', kernel, [
+    'nearest',
+    'bilinear',
+    'lanczos3',
+    'cubic',
+    'bicubic',
+    'mitchell',
+    'lanczos2',
+  ])
+  optionalChoice('Resize fit', options.fit, ['cover', 'contain', 'fill', 'inside', 'outside'])
+  optionalChoice('Resize colorSpace', colorSpace, ['encoded', 'linear-light'])
+  if (width === undefined && height === undefined) {
     throw invalidInput('Resize requires a width or height')
   }
-  if (
-    (options.fit || options.position || options.background) &&
-    (!options.width || !options.height)
-  ) {
+  if ((options.fit || position || background) && (!width || !height)) {
     throw invalidInput('Resize fit, position, and background require both width and height')
   }
-  const { position, fit = 'cover' } = options
-  if (options.background && fit !== 'contain')
+  const { fit = 'cover' } = options
+  validBackground(background)
+  if (background !== undefined && fit !== 'contain')
     throw invalidInput('Resize background requires contain')
   if (position !== undefined) {
-    if (!options.width || !options.height || (fit !== 'cover' && fit !== 'contain'))
+    if (!width || !height || (fit !== 'cover' && fit !== 'contain'))
       throw invalidInput('Position requires cover or contain')
     if (typeof position === 'string') {
       if (!compositeGravities.includes(position)) throw invalidInput('Invalid resize gravity')
@@ -719,14 +852,13 @@ export const createResizeOperation = (
       )
         throw invalidInput('Cover focal coordinates must be between 0 and 1')
       return Object.freeze({
-        type: 'resize',
         ...options,
+        type: 'resize' as const,
         position: Object.freeze({ x: position.x, y: position.y }),
       })
     }
   }
-  validBackground(options.background)
-  return Object.freeze({ type: 'resize', ...options })
+  return Object.freeze({ ...options, type: 'resize' as const })
 }
 
 const encodeOperation = <
@@ -736,6 +868,15 @@ const encodeOperation = <
   format: Format,
   options: Options,
 ) => Object.freeze({ type: 'encode' as const, format, options: Object.freeze({ ...options }) })
+
+const optionalChoice = (
+  name: string,
+  value: string | number | boolean | undefined,
+  choices: readonly (string | number | boolean)[],
+) => {
+  if (value !== undefined && !choices.includes(value))
+    throw invalidInput(`${name} must be one of ${choices.join(', ')}`)
+}
 
 const optionalInteger = (
   name: string,
@@ -747,24 +888,56 @@ const optionalInteger = (
     throw invalidInput(`${name} must be an integer from ${min} to ${max}`)
 }
 
-const optionalBoolean = (name: string, value: boolean | undefined): void => {
+export const optionalBoolean = (name: string, value: boolean | undefined): void => {
   if (value !== undefined && typeof value !== 'boolean')
     throw invalidInput(`${name} must be a boolean`)
 }
 
+export const validateAvifLossless = ({
+  bitDepth,
+  chromaSubsampling,
+  lossless,
+  quality,
+  alpha,
+  effort,
+  background,
+}: AvifEncodeOptions): void => {
+  optionalChoice('AVIF bitDepth', bitDepth, [8, 10, 12])
+  const rgb = lossless === 'rgb'
+  optionalChoice(
+    'AVIF chromaSubsampling',
+    chromaSubsampling,
+    rgb ? ['444'] : lossless ? ['420'] : ['420', '444'],
+  )
+  if (
+    (rgb && background !== undefined) ||
+    ((rgb || (lossless && (bitDepth ?? 8) > 8)) && (quality ?? alpha ?? effort) !== undefined)
+  )
+    throw invalidInput('Pixel-lossless AVIF excludes RGB backgrounds, quality, effort and alpha')
+}
+
+export const validateAvifTileSize = (size: unknown): number => {
+  if (typeof size !== 'number' || !(size >= 64 && size <= 2048 && size % 64 === 0))
+    throw invalidInput('AVIF tileSize must be a multiple of 64 from 64 to 2048')
+  return size
+}
+
 export const createAvifEncodeOperation = (options: AvifEncodeOptions): PipelineOperation => {
   validBackground(options.background)
+  optionalInteger('AVIF loop', options.loop, 0, 65_535)
+  optionalInteger('AVIF keyFrameInterval', options.keyFrameInterval, 1, 65_535)
+  if (options.tileSize !== undefined) validateAvifTileSize(options.tileSize)
   optionalInteger('AVIF quality', options.quality, 1, 100)
   optionalInteger('AVIF alpha quality', options.alpha, 1, 100)
   optionalInteger('AVIF effort', options.effort, 1, 2)
-  optionalBoolean('AVIF lossless', options.lossless)
+  optionalChoice('AVIF lossless', options.lossless, [false, true, 'rgb'])
+  validateAvifLossless(options)
   return encodeOperation('avif', options)
 }
 
 export const validateJpegCoefficientOptions = (options: JpegEncodeOptions): void => {
   const { preserveCoefficients, trimEdges } = options
-  if (preserveCoefficients !== undefined && typeof preserveCoefficients !== 'boolean')
-    throw invalidInput('preserveCoefficients must be boolean')
+  optionalBoolean('preserveCoefficients', preserveCoefficients)
   if (trimEdges !== undefined && (typeof trimEdges !== 'boolean' || !preserveCoefficients))
     throw invalidInput('trimEdges requires preserveCoefficients and a boolean')
   if (
@@ -778,78 +951,38 @@ export const createJpegEncodeOperation = (
   options: JpegEncodeOptions,
 ): Extract<PipelineOperation, { format: 'jpeg' }> => {
   optionalBoolean('JPEG optimize', options.optimize)
+  optionalBoolean('JPEG progressive', options.progressive)
   optionalInteger('JPEG quality', options.quality, 1, 100)
-  if (
-    options.chromaSubsampling !== undefined &&
-    options.chromaSubsampling !== '420' &&
-    options.chromaSubsampling !== '422' &&
-    options.chromaSubsampling !== '444'
-  ) {
-    throw invalidInput('JPEG chromaSubsampling must be 420, 422, or 444')
-  }
+  optionalChoice('JPEG chromaSubsampling', options.chromaSubsampling, ['420', '422', '444'])
   optionalInteger('JPEG restartInterval', options.restartInterval, 0, 65_535)
   validBackground(options.background)
   return encodeOperation('jpeg', options)
 }
 
 export const createJpegXlEncodeOperation = (options: JpegXlEncodeOptions): PipelineOperation => {
-  if (
-    options.maxWorkingBytes !== undefined &&
-    (!Number.isSafeInteger(options.maxWorkingBytes) || options.maxWorkingBytes < 1)
-  )
-    throw invalidInput('JPEG XL maxWorkingBytes must be a positive safe integer')
-  if (
-    options.maxOutputBytes !== undefined &&
-    (!Number.isSafeInteger(options.maxOutputBytes) ||
-      options.maxOutputBytes < 1 ||
-      options.maxOutputBytes > 134_217_728)
-  )
-    throw invalidInput('JPEG XL maxOutputBytes must be a positive integer at most 134217728')
-  if (options.mode !== undefined && options.mode !== 'lossless' && options.mode !== 'lossy') {
-    throw invalidInput('JPEG XL mode must be lossless or lossy')
-  }
-  if (
-    options.progressive !== undefined &&
-    (typeof options.progressive !== 'boolean' || options.mode !== 'lossy')
-  )
+  const { maxWorkingBytes, maxOutputBytes, mode, effort, progressive, distance, codestreamLevel } =
+    options
+  positiveDimension('JPEG XL maxWorkingBytes', maxWorkingBytes)
+  optionalInteger('JPEG XL maxOutputBytes', maxOutputBytes, 1, 134_217_728)
+  optionalChoice('JPEG XL mode', mode, ['lossless', 'lossy'])
+  if (progressive !== undefined && (typeof progressive !== 'boolean' || mode !== 'lossy'))
     throw invalidInput('JPEG XL progressive requires a boolean and mode: lossy')
-  if (options.distance !== undefined && options.mode !== 'lossy')
+  if (distance !== undefined && mode !== 'lossy')
     throw invalidInput('JPEG XL distance requires mode: lossy')
-  if (
-    options.distance !== undefined &&
-    (!Number.isFinite(options.distance) || options.distance < 0.25 || options.distance > 25)
-  )
-    throw invalidInput('JPEG XL lossy distance must be between 0.25 and 25')
-  if (
-    options.effort !== undefined &&
-    options.effort !== 1 &&
-    options.effort !== 3 &&
-    options.effort !== 5 &&
-    options.effort !== 7 &&
-    options.effort !== 9
-  ) {
-    throw invalidInput('JPEG XL effort must be 1, 3, 5, 7, or 9')
-  }
+  if (distance !== undefined) finiteInRange('JPEG XL lossy distance', distance, 0.25, 25)
+  optionalChoice('JPEG XL effort', effort, [1, 3, 5, 7, 9])
   optionalBoolean('JPEG XL container', options.container)
-  if (
-    options.codestreamLevel !== undefined &&
-    options.codestreamLevel !== 'auto' &&
-    options.codestreamLevel !== 5 &&
-    options.codestreamLevel !== 10
-  ) {
-    throw invalidInput('JPEG XL codestreamLevel must be auto, 5, or 10')
-  }
-  for (const [name, depth] of [
-    ['sampleBitDepth', options.sampleBitDepth],
-    ['alphaBitDepth', options.alphaBitDepth],
-  ] as const) {
-    if (depth !== undefined && (!Number.isInteger(depth) || depth < 8 || depth > 32)) {
-      throw invalidInput(
-        `JPEG XL ${name} must be an integer from 8 to 32; integer samples stop at 31`,
-      )
-    }
-  }
-  return encodeOperation('jpegxl', options)
+  optionalBoolean('JPEG XL gainMap', options.gainMap)
+  if (options.gainMap && options.container === false)
+    throw invalidInput('JPEG XL gain maps require container output')
+  optionalChoice('JPEG XL codestreamLevel', codestreamLevel, ['auto', 5, 10])
+  optionalInteger('JPEG XL sampleBitDepth', options.sampleBitDepth, 8, 32)
+  optionalInteger('JPEG XL alphaBitDepth', options.alphaBitDepth, 8, 32)
+  return encodeOperation('jpegxl', {
+    ...options,
+    ...(options.intrinsicSize && { intrinsicSize: Object.freeze({ ...options.intrinsicSize }) }),
+    ...(options.toneMapping && { toneMapping: Object.freeze({ ...options.toneMapping }) }),
+  })
 }
 
 export const createPngEncodeOperation = (options: PngEncodeOptions): PipelineOperation => {
@@ -897,67 +1030,39 @@ export const createIcoEncodeOperation = (options: IcoEncodeOptions): PipelineOpe
 }
 
 export const createGifEncodeOperation = (options: GifEncodeOptions): PipelineOperation => {
-  if (
-    options.dither !== undefined &&
-    (!Number.isFinite(options.dither) || options.dither < 0 || options.dither > 1)
-  ) {
-    throw invalidInput('GIF dither must be a number from 0 to 1')
-  }
+  if (options.dither !== undefined) finiteInRange('GIF dither', options.dither, 0, 1)
   optionalInteger('GIF loop', options.loop, 0, 65_535)
   return encodeOperation('gif', options)
 }
 
+const optionalPositive = (name: string, value: number | undefined): void => {
+  if (value !== undefined && (!Number.isFinite(value) || value <= 0))
+    throw invalidInput(`${name} must be finite and greater than zero`)
+}
+
 export const createHdrEncodeOperation = (options: HdrEncodeOptions): PipelineOperation => {
-  for (const [label, value] of [
-    ['exposure', options.exposure],
-    ['gamma', options.gamma],
-  ] as const) {
-    if (value !== undefined && (!Number.isFinite(value) || value <= 0)) {
-      throw invalidInput(`Radiance HDR ${label} must be finite and greater than zero`)
-    }
-  }
+  optionalPositive('Radiance HDR exposure', options.exposure)
+  optionalPositive('Radiance HDR gamma', options.gamma)
   return encodeOperation('hdr', options)
 }
 
 export const createQoiEncodeOperation = (options: QoiEncodeOptions): PipelineOperation => {
-  if (options.channels !== undefined && options.channels !== 3 && options.channels !== 4) {
-    throw invalidInput('QOI channels must be 3 or 4')
-  }
-  if (
-    options.colorspace !== undefined &&
-    options.colorspace !== 'srgb' &&
-    options.colorspace !== 'linear'
-  ) {
-    throw invalidInput('QOI colorspace must be srgb or linear')
-  }
+  optionalChoice('QOI channels', options.channels, [3, 4])
+  optionalChoice('QOI colorspace', options.colorspace, ['srgb', 'linear'])
   return encodeOperation('qoi', options)
 }
 
 export const createNetpbmEncodeOperation = (options: NetpbmEncodeOptions): PipelineOperation => {
-  if (
-    options.format !== undefined &&
-    options.format !== 'pbm' &&
-    options.format !== 'pgm' &&
-    options.format !== 'ppm' &&
-    options.format !== 'pam' &&
-    options.format !== 'pfm'
-  ) {
-    throw invalidInput('Netpbm format must be pbm, pgm, ppm, pam, or pfm')
-  }
+  const { format, bitDepth, endian, scale } = options
+  optionalChoice('Netpbm format', format, ['pbm', 'pgm', 'ppm', 'pam', 'pfm'])
   optionalBoolean('Netpbm ascii', options.ascii)
-  if (options.bitDepth !== undefined && options.bitDepth !== 8 && options.bitDepth !== 16) {
-    throw invalidInput('Netpbm bitDepth must be 8 or 16')
-  }
-  if (options.endian !== undefined && options.endian !== 'little' && options.endian !== 'big') {
-    throw invalidInput('PFM endian must be little or big')
-  }
-  if (options.scale !== undefined && (!Number.isFinite(options.scale) || options.scale <= 0)) {
-    throw invalidInput('PFM scale must be finite and greater than zero')
-  }
-  if (options.format === 'pam' && options.ascii === true) {
+  optionalChoice('Netpbm bitDepth', bitDepth, [8, 16])
+  optionalChoice('PFM endian', endian, ['little', 'big'])
+  optionalPositive('PFM scale', scale)
+  if (format === 'pam' && options.ascii === true) {
     throw invalidInput('PAM does not have an ASCII encoding')
   }
-  if (options.format === 'pfm' && (options.ascii !== undefined || options.bitDepth !== undefined)) {
+  if (format === 'pfm' && (options.ascii !== undefined || bitDepth !== undefined)) {
     throw invalidInput('PFM does not use ascii or bitDepth options')
   }
   return encodeOperation('netpbm', options)
@@ -970,39 +1075,25 @@ export const createTgaEncodeOperation = (options: TgaEncodeOptions): PipelineOpe
 }
 
 export const createTiffEncodeOperation = (options: TiffEncodeOptions): PipelineOperation => {
+  const { layout, format, rowsPerStrip, tileWidth, tileHeight } = options
   if (options.compression !== undefined && options.compression !== 'deflate') {
     throw invalidInput('TIFF compression must be deflate')
   }
   if (options.predictor !== undefined && options.predictor !== 'horizontal') {
     throw invalidInput('TIFF predictor must be horizontal')
   }
-  if (options.layout !== undefined && options.layout !== 'strips' && options.layout !== 'tiles') {
-    throw invalidInput('TIFF layout must be strips or tiles')
-  }
-  if (
-    options.format !== undefined &&
-    options.format !== 'classic' &&
-    options.format !== 'bigtiff' &&
-    options.format !== 'auto'
-  ) {
-    throw invalidInput('TIFF format must be classic, bigtiff, or auto')
-  }
-  for (const [label, value] of [
-    ['rowsPerStrip', options.rowsPerStrip],
-    ['tileWidth', options.tileWidth],
-    ['tileHeight', options.tileHeight],
-  ] as const) {
-    if (value !== undefined && (!Number.isSafeInteger(value) || value < 1)) {
-      throw invalidInput(`TIFF ${label} must be a positive safe integer`)
-    }
-  }
-  if (options.layout === 'tiles' && options.rowsPerStrip !== undefined) {
+  optionalChoice('TIFF layout', layout, ['strips', 'tiles'])
+  optionalChoice('TIFF format', format, ['classic', 'bigtiff', 'auto'])
+  positiveDimension('TIFF rowsPerStrip', rowsPerStrip)
+  positiveDimension('TIFF tileWidth', tileWidth)
+  positiveDimension('TIFF tileHeight', tileHeight)
+  if (layout === 'tiles' && rowsPerStrip !== undefined) {
     throw invalidInput('TIFF rowsPerStrip requires layout: strips')
   }
   if (
-    options.layout === 'tiles' &&
-    ((options.tileWidth !== undefined && options.tileWidth % 16 !== 0) ||
-      (options.tileHeight !== undefined && options.tileHeight % 16 !== 0))
+    layout === 'tiles' &&
+    ((tileWidth !== undefined && tileWidth % 16 !== 0) ||
+      (tileHeight !== undefined && tileHeight % 16 !== 0))
   ) {
     throw invalidInput('TIFF tile dimensions must be multiples of 16')
   }
@@ -1010,59 +1101,30 @@ export const createTiffEncodeOperation = (options: TiffEncodeOptions): PipelineO
   return encodeOperation('tiff', options)
 }
 
-export const calculateResizeDimensions = (
-  width: number,
-  height: number,
-  options: ResizeOptions,
-): { width: number; height: number } => {
-  if (options.width !== undefined && options.height === undefined) {
-    const scale = options.width / width
-    if (options.withoutEnlargement && scale > 1) return { width, height }
-    return { width: options.width, height: Math.max(1, Math.round(height * scale)) }
-  }
-  if (options.height !== undefined && options.width === undefined) {
-    const scale = options.height / height
-    if (options.withoutEnlargement && scale > 1) return { width, height }
-    return { width: Math.max(1, Math.round(width * scale)), height: options.height }
-  }
-
-  const targetWidth = options.width
-  const targetHeight = options.height
-  if (targetWidth === undefined || targetHeight === undefined) {
-    throw invalidInput('Resize requires a width or height')
-  }
-  const fit = options.fit ?? 'cover'
-  if (fit === 'contain' || fit === 'cover' || fit === 'fill') {
-    return { width: targetWidth, height: targetHeight }
-  }
-
-  const scale =
-    fit === 'inside'
-      ? Math.min(targetWidth / width, targetHeight / height)
-      : Math.max(targetWidth / width, targetHeight / height)
-  const boundedScale = options.withoutEnlargement ? Math.min(1, scale) : scale
-  return {
-    width: Math.max(1, Math.round(width * boundedScale)),
-    height: Math.max(1, Math.round(height * boundedScale)),
-  }
+interface FrameSelection {
+  readonly frame: number | undefined
+  readonly resolutionLevel: number | undefined
 }
 
-export const metadataSelection = (
-  {
-    frame,
-    resolutionLevel,
-    alphaChannel,
-  }: {
-    readonly frame: number | undefined
-    readonly resolutionLevel: number | undefined
-    readonly alphaChannel: number | undefined
-  },
+export const frameSelection = (
+  { frame, resolutionLevel }: FrameSelection,
   signal?: AbortSignal,
 ) => ({
   ...(signal && { signal }),
   ...(frame !== undefined && { frame }),
   ...(resolutionLevel !== undefined && { resolutionLevel }),
-  ...(alphaChannel !== undefined && { alphaChannel }),
+})
+
+export const metadataSelection = (
+  context: FrameSelection & {
+    readonly outputMode?: 'pixels' | 'animation' | 'coefficients'
+    readonly alphaChannel: number | undefined
+  },
+  signal?: AbortSignal,
+) => ({
+  ...frameSelection(context, signal),
+  ...(context.outputMode === 'animation' && { animated: true }),
+  ...(context.alphaChannel !== undefined && { alphaChannel: context.alphaChannel }),
 })
 
 export const planJpegCoefficients = (
@@ -1076,29 +1138,61 @@ export const planJpegCoefficients = (
   return codec.jpegCoefficients(source, operations, limits)
 }
 
+const translucent = (background?: Background) =>
+  background === undefined ||
+  background === 'transparent' ||
+  (background.length === 9 && background.slice(7).toLowerCase() !== 'ff')
+
+// Arbitrary angles expand grayscale so the background may have its own color.
+export const rotationPixelFormat = (format: PixelFormat, background?: Background) =>
+  format === 'rgba8' || translucent(background) ? 'rgba8' : 'rgb8'
+
+// These decoders emit RGBA even for opaque inputs. An explicit channel
+// conversion takes precedence over the decoder's layout.
+const decodesRgba = (format: string, channels?: number) =>
+  channels === undefined && ['gif', 'webp', 'avif', 'heif'].includes(format)
+
+const planCanvasChannels = (metadata: ImageMetadata, background?: Background) => {
+  metadata.hasAlpha ||= translucent(background) || decodesRgba(metadata.format, metadata.channels)
+  metadata.channels = metadata.hasAlpha ? 4 : 3
+}
+
 export const planMetadata = (
   source: ImageMetadata,
   operations: readonly PipelineOperation[],
   limits: ImageLimits,
+  context?: {
+    readonly outputMode: 'animation' | 'pixels' | 'coefficients'
+    readonly animation?: AnimationSelection
+    readonly colorOutput?: 'preserve' | 'srgb' | undefined
+  },
 ): ImageMetadata => {
   let metadata = { ...source }
+  let keepIcc = false
+  let output: Extract<PipelineOperation, { type: 'encode' }> | undefined
 
   for (const operation of operations) {
-    if (operation.type === 'keepExif' || operation.type === 'keepIcc') continue
-    if (operation.type === 'window') {
-      metadata = {
-        ...metadata,
-        bitDepth: 8,
-        sampleFormat: 'unsigned-integer',
-      }
+    const { type } = operation
+    // Like planOutput, run all transforms before applying the last encoder.
+    if (type === 'encode') output = operation
+    if (type === 'keepIcc') keepIcc = true
+    if ('requiresAlpha' in operation && operation.requiresAlpha) {
+      metadata.hasAlpha = true
+      metadata.channels = 4
+    }
+    if (type === 'window' || type === 'to8Bit') {
+      metadata.bitDepth = 8
+      metadata.sampleFormat = 'unsigned-integer'
       continue
     }
     if (
-      operation.type === 'convertPixelFormat' ||
-      operation.type === 'grayscale' ||
-      operation.type === 'lut'
+      type === 'convertPixelFormat' ||
+      type === 'grayscale' ||
+      type === 'extractChannel' ||
+      type === 'lut'
     ) {
-      const format = operation.type === 'grayscale' ? 'gray8' : operation.options.format
+      const format =
+        type === 'grayscale' || type === 'extractChannel' ? 'gray8' : operation.options.format
       const gray = format.startsWith('gray')
       const hasAlpha = format.startsWith('rgba')
       const floating = format.endsWith('f32')
@@ -1108,154 +1202,137 @@ export const planMetadata = (
         sampleFormat: floating ? 'floating-point' : 'unsigned-integer',
         channels: gray ? 1 : hasAlpha ? 4 : 3,
         hasAlpha,
-        colorSpace: gray ? 'gray' : operation.type === 'lut' ? 'sRGB' : 'rgb',
+        colorSpace: gray ? 'gray' : type === 'lut' ? 'sRGB' : 'rgb',
       }
       continue
     }
-    if (operation.type === 'autoOrient') {
-      if (
-        metadata.orientation !== undefined &&
-        metadata.orientation >= 5 &&
-        metadata.orientation <= 8
-      ) {
-        metadata = { ...metadata, width: metadata.height, height: metadata.width, orientation: 1 }
-      } else if (metadata.orientation !== undefined) {
-        metadata = { ...metadata, orientation: 1 }
+    if (type === 'autoOrient' || type === 'flip' || type === 'flop') {
+      // A previous turn can reset the output tag. Auto-orient still uses the input tag.
+      const { orientation } = source
+      if (orientation !== undefined) {
+        if (type === 'autoOrient' && orientation >= 5 && orientation <= 8) {
+          const { width, height } = metadata
+          metadata.width = height
+          metadata.height = width
+        }
+        metadata.orientation = 1
       }
       continue
     }
 
-    if (operation.type === 'flip' || operation.type === 'flop') {
-      if (metadata.orientation !== undefined) metadata = { ...metadata, orientation: 1 }
+    if (type === 'crop') {
+      validateCrop(metadata.width, metadata.height, operation)
+      metadata.width = operation.width
+      metadata.height = operation.height
       continue
     }
 
-    if (operation.type === 'rotate') {
-      const dimensions = rotationDimensions(metadata.width, metadata.height, operation.degrees)
-      const transparentCanvas =
-        normalizedRotation(operation.degrees) % 90 !== 0 &&
-        (operation.options.background === undefined ||
-          operation.options.background === 'transparent' ||
-          (operation.options.background.length === 9 &&
-            operation.options.background.slice(7, 9).toLowerCase() !== 'ff'))
-      metadata = {
-        ...metadata,
-        ...dimensions,
-        hasAlpha: metadata.hasAlpha || transparentCanvas,
-        ...(metadata.orientation === undefined ? {} : { orientation: 1 }),
-      }
-      validateImageDimensions(metadata.width, metadata.height, metadata.frames ?? 1, limits)
-      continue
-    }
-
-    if (operation.type === 'crop') {
-      if (
-        operation.x + operation.width > metadata.width ||
-        operation.y + operation.height > metadata.height
-      ) {
-        throw invalidInput(
-          `Crop ${operation.x},${operation.y} ${operation.width}x${operation.height} exceeds ${metadata.width}x${metadata.height}`,
-        )
-      }
-      metadata = { ...metadata, width: operation.width, height: operation.height }
-      continue
-    }
-
-    if (operation.type === 'resize') {
-      const transparentCanvas =
-        operation.fit === 'contain' &&
-        (operation.background === undefined ||
-          operation.background === 'transparent' ||
-          (operation.background.length === 9 &&
-            operation.background.slice(7, 9).toLowerCase() !== 'ff'))
-      metadata = {
-        ...metadata,
-        ...calculateResizeDimensions(metadata.width, metadata.height, operation),
-        hasAlpha: metadata.hasAlpha || transparentCanvas,
+    if (type === 'warp' || type === 'rotate' || type === 'resize') {
+      const { width, height } = metadata
+      if (type === 'warp') {
+        const { intrinsicWidth: _width, intrinsicHeight: _height, ...canvas } = metadata
+        metadata = { ...canvas, ...warpSize(operation.warp, width, height) }
+      } else if (type === 'rotate') {
+        Object.assign(metadata, rotationDimensions(width, height, operation.degrees))
+        if (metadata.orientation !== undefined) metadata.orientation = 1
+        if (normalizedRotation(operation.degrees) % 90 !== 0) {
+          planCanvasChannels(metadata, operation.options.background)
+          metadata.colorSpace = 'rgb'
+        }
+      } else {
+        Object.assign(metadata, calculateResizeDimensions(width, height, operation))
+        if (operation.fit === 'contain') {
+          if (metadata.channels === 1 || metadata.colorSpace === 'gray') metadata.colorSpace = 'rgb'
+          planCanvasChannels(metadata, operation.background)
+        }
       }
       validateImageDimensions(metadata.width, metadata.height, metadata.frames ?? 1, limits)
-      continue
     }
-
-    if (operation.type !== 'encode') continue
-    if (operation.format === 'gif') {
-      metadata = { ...metadata, format: 'gif', mimeType: 'image/gif', bitDepth: 8 }
-      continue
-    }
-
-    if (operation.format === 'ico') {
-      const largest = Math.max(...(operation.options.sizes ?? [16, 32, 48]))
-      metadata = {
-        ...metadata,
-        format: 'ico',
-        mimeType: 'image/x-icon',
-        width: largest,
-        height: largest,
-        hasAlpha: true,
-        bitDepth: 32,
-        frames: 1,
-      }
-      continue
-    }
-
-    if (operation.format === 'bmp') {
-      const hasAlpha = operation.options.alpha ?? metadata.hasAlpha
-      metadata = {
-        ...metadata,
-        format: 'bmp',
-        mimeType: 'image/bmp',
-        hasAlpha,
-        bitDepth: hasAlpha ? 32 : 24,
-      }
-      continue
-    }
-
-    if (operation.format === 'tiff') {
-      metadata = {
-        ...metadata,
-        format: 'tiff',
-        mimeType: 'image/tiff',
-        bitDepth: 8,
-      }
-      continue
-    }
-
-    if (operation.format === 'avif') {
-      metadata = {
-        ...metadata,
-        format: 'avif',
-        mimeType: 'image/avif',
-        hasAlpha: operation.options.background === undefined && metadata.hasAlpha,
-        bitDepth: 8,
-        chromaSubsampling: '420',
-        codecProfile: 0,
-      }
-      continue
-    }
-
-    if (operation.format === 'jpegxl') {
-      metadata = {
-        ...metadata,
-        format: 'jpegxl',
-        mimeType: 'image/jxl',
-        bitDepth: (metadata.bitDepth ?? 8) > 8 ? 16 : 8,
-        lossless: true,
-      }
-      continue
-    }
-
-    metadata =
-      operation.format === 'jpeg'
-        ? { ...metadata, format: 'jpeg', mimeType: 'image/jpeg', hasAlpha: false, bitDepth: 8 }
-        : operation.format === 'png'
-          ? {
-              ...metadata,
-              format: 'png',
-              mimeType: 'image/png',
-              bitDepth: (metadata.bitDepth ?? 8) > 8 ? 16 : 8,
-            }
-          : { ...metadata, format: 'webp', mimeType: 'image/webp', bitDepth: 8 }
   }
 
+  if (!output) return metadata
+  const { format, options } = output
+  // Metadata is already a private copy. Apply common output fields once.
+  if (format !== 'jpegxl' || !options.gainMap) delete metadata.auxiliaryImages
+  let depth = metadata.bitDepth ?? 8
+  // AVIF reports coded depth on the input. Explicit pixel conversions already
+  // replaced it with their storage depth, so leave those requests alone.
+  if (source.format === 'avif' && (depth === 10 || depth === 12)) {
+    const profile = source.colorProfile
+    const hdr = profile?.kind === 'nclx' && [16, 18].includes(profile.transferCharacteristics)
+    const still = !context?.animation && (source.frames ?? 1) === 1
+    depth = context?.colorOutput === 'preserve' && still && !hdr ? 16 : 8
+  }
+  metadata.format = format
+  metadata.mimeType = `image/${format}`
+  metadata.bitDepth = 8
+  if (format === 'ico') {
+    const largest = Math.max(...(options.sizes ?? [16, 32, 48]))
+    metadata.width = largest
+    metadata.height = largest
+    metadata.frames = 1
+    metadata.hasAlpha = true
+    metadata.mimeType = 'image/x-icon'
+    metadata.bitDepth = 32
+  } else if (format === 'bmp') {
+    metadata.hasAlpha = options.alpha ?? metadata.hasAlpha
+    metadata.bitDepth = metadata.hasAlpha ? 32 : 24
+  } else if (format === 'avif') {
+    const { lossless, background, bitDepth = 8 } = options
+    const animated = context?.outputMode === 'animation'
+    const fullChroma =
+      lossless === 'rgb' ||
+      options.chromaSubsampling === '444' ||
+      (options.tileSize !== undefined &&
+        !options.chromaSubsampling &&
+        !lossless &&
+        (metadata.width % 2 !== 0 || metadata.height % 2 !== 0))
+    // Grayscale PNG decodes to one channel, while grayscale JPEG expands to RGB.
+    const gray =
+      !lossless &&
+      !metadata.hasAlpha &&
+      (metadata.channels === 1 || (source.format === 'png' && metadata.colorSpace === 'gray'))
+    // Grids and sequences keep a consistent alpha layout even for opaque RGBA cells.
+    const hasAlpha =
+      background === undefined &&
+      (metadata.hasAlpha ||
+        (options.tileSize !== undefined && decodesRgba(source.format, metadata.channels)) ||
+        (animated && (!!context.animation || (source.frames ?? 1) > 1) && metadata.channels !== 1))
+    // Source compression, sample ranges and profile fields describe the input only.
+    metadata = {
+      format,
+      mimeType: metadata.mimeType,
+      width: metadata.width,
+      height: metadata.height,
+      frames: animated ? (metadata.frames ?? 1) : 1,
+      bitDepth,
+      hasAlpha,
+      channels: gray ? 1 : hasAlpha ? 4 : 3,
+      chromaSubsampling: gray ? '400' : fullChroma ? '444' : '420',
+      codecProfile: bitDepth === 12 ? 2 : fullChroma && !gray ? 1 : 0,
+    }
+    // Some decoders only inspect ICC bytes at encode time. Leave the profile
+    // unspecified if preservation was requested and the header is inconclusive.
+    if (!keepIcc) metadata.colorSpace = 'srgb'
+    else if (source.colorProfile?.kind === 'icc') {
+      metadata.colorSpace = 'icc'
+      metadata.colorProfile = source.colorProfile
+    }
+  } else if (format === 'jpegxl' || format === 'png') {
+    if (format === 'jpegxl') {
+      metadata.lossless = options.mode !== 'lossy'
+      metadata.mimeType = 'image/jxl'
+    } else if (source.format === 'avif' && metadata.channels === undefined) metadata.hasAlpha = true
+    metadata.bitDepth = depth > 8 ? 16 : 8
+  } else if (format === 'jpeg') {
+    metadata.hasAlpha = false
+    if (metadata.channels === 4) metadata.channels = 3
+  } else if (format === 'hdr') metadata.mimeType = 'image/vnd.radiance'
+  else if (format === 'netpbm') {
+    const kind = options.format
+    metadata.mimeType = kind ? netpbmMime[kind] : 'image/x-portable-anymap'
+    metadata.bitDepth =
+      kind === 'pbm' ? 1 : kind === 'pfm' ? 32 : (options.bitDepth ?? (depth === 16 ? 16 : 8))
+  } else if (format === 'tga') metadata.mimeType = 'image/x-tga'
   return metadata
 }

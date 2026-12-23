@@ -4,7 +4,7 @@ import service from '../../../../examples/astro-image-service/src/jpeg-service.t
 import RecipeCode from '../../components/RecipeCode.astro'
 import SiteLayout from '../../layouts/SiteLayout.astro'
 
-const setup = `git clone --depth 1 --filter=blob:none --sparse https://github.com/a-r-d/PureJsImage.git
+const setup = `git clone --depth 1 --filter=blob:none --sparse https://github.com/PureJsImage/PureJsImage.git
 git -C PureJsImage sparse-checkout set examples/astro-image-service
 cp -R PureJsImage/examples/astro-image-service astro-demo
 cd astro-demo
@@ -49,11 +49,12 @@ const usage = [
         <section class="quick-answer" aria-labelledby="quick-answer-title">
           <h2 id="quick-answer-title">Quick Answer</h2>
           <p>For a fully static site, let Sharp generate the files at build time. For on-demand pages, <a href="#config">set <code>image.service.build</code> to Sharp</a> and <code>image.service.runtime</code> to a local PureJsImage service. The example serves <a href="#runtime">one JPEG at 160 or 320 pixels wide</a> with native addons disabled on the server.</p>
+          <p>For several local photos, try the <a href="/integrations/astro/">Astro package</a> with a list of imports and allowed widths.</p>
         </section>
 
         <section id="run">
           <h2>Run the built Astro server</h2>
-          <p>Use Node.js 24.16 or later and Git in a new folder. The <a href="https://github.com/a-r-d/PureJsImage/tree/main/examples/astro-image-service">example project</a> uses Astro 7.5.1, <code>@astrojs/node</code> 11.2.0 and PureJsImage 0.21.0.</p>
+          <p>Use Node.js 24.16 or later and Git in a new folder. The <a href="https://github.com/PureJsImage/PureJsImage/tree/main/examples/astro-image-service">example project</a> uses Astro 7.5.1, <code>@astrojs/node</code> 11.2.0 and PureJsImage 0.22.0.</p>
           <RecipeCode id="astro-setup" label="Terminal" code={setup} />
           <p>Open <code>http://127.0.0.1:4321/</code> and follow the links. We tested all three pages with the same <a href="/assets/readme/whole-slide-viewer.jpg">1400 × 864 JPEG</a>.</p>
           <div class="table-wrap"><table>

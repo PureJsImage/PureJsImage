@@ -1,4 +1,4 @@
-import { invalidInput } from '../../errors.ts'
+import { invalidInput, limitExceeded } from '../../errors.ts'
 import type {
   NormalizedScientificDatasetDescriptor,
   ScientificDataset,
@@ -11,6 +11,7 @@ import {
   normalizeScientificDatasetDescriptor,
   resolveScientificDescriptorAtResolutionLevel,
 } from '../../scientific/dataset.ts'
+import { sameStorage } from '../../scientific/plane-storage.ts'
 import { getScientificDatasetIdentity, identifyScientificDataset } from '../../scientific/reader.ts'
 import type {
   GeoAffineTransform,
@@ -19,6 +20,7 @@ import type {
   GeoDiagnostic,
   GeoMetadataObject,
   GeoNoData,
+  GeoPixelRegion,
   GeoPixelRegistration,
   GeoRasterDataset,
   GeoRasterDescriptor,
@@ -28,10 +30,11 @@ import type {
   GeoSourceFormat,
   GeoSpatialReference,
 } from '../contracts.ts'
-import { normalizeGeoRasterDescriptor } from '../contracts.ts'
-import { adaptScientificDatasetToGeo } from '../scientific-adapter.ts'
+import { normalizeGeoPixelRegion, normalizeGeoRasterDescriptor } from '../contracts.ts'
+import { adaptScientificDatasetToGeo, singleBandView } from '../scientific-adapter.ts'
 
 export interface GeoScientificDatasetOptions {
+  readonly singleBand?: (index: number) => ScientificDataset
   readonly id: string
   readonly title?: string
   readonly xAxisId?: string
@@ -46,7 +49,7 @@ export interface GeoScientificDatasetOptions {
   readonly sourceFormat: GeoSourceFormat
   readonly formatEvidence?: GeoMetadataObject
   readonly diagnostics?: readonly GeoDiagnostic[]
-  readonly storage?: GeoRasterLevel['storage']
+  readonly storage?: GeoRasterLevel['storage'] | ((level: number) => GeoRasterLevel['storage'])
 }
 
 const scientificNoData = (value: GeoNoData | undefined): ScientificNoData | undefined => {
@@ -88,11 +91,20 @@ const levelAffine = (
   ])
 }
 
+/** The text that defines a coordinate system without a code. */
+const definition = ({ wkt2, evidence }: GeoScientificDatasetOptions['spatialReference']) => {
+  if (wkt2 !== undefined) return wkt2
+  for (const { metadata } of evidence ?? [])
+    if (typeof metadata?.originalWkt === 'string') return metadata.originalWkt
+  return
+}
+
 const scientificReference = (
   options: Readonly<GeoScientificDatasetOptions>,
   affine: GeoAffineTransform,
 ): ScientificSpatialReference => {
   const noData = scientificNoData(options.noData)
+  const wkt = definition(options.spatialReference)
   return Object.freeze({
     crs: Object.freeze({
       kind: scientificCrsKind(options.spatialReference.coordinateSystemType),
@@ -112,6 +124,7 @@ const scientificReference = (
     metadata: Object.freeze({
       adapter: 'purejsimage/geo/readers',
       sourceFormat: options.sourceFormat.id,
+      ...(wkt === undefined ? {} : { wkt }),
     }),
   })
 }
@@ -157,6 +170,7 @@ const decorateScientificDataset = (
   const readSeries = source.readSeries
   const decorated: ScientificDataset = Object.freeze({
     descriptor,
+    ...sameStorage(source),
     readPlane(request: Readonly<ScientificPlaneReadRequest>) {
       return source.readPlane(request)
     },
@@ -176,15 +190,26 @@ class NormalizedGeoDataset implements GeoRasterDataset {
   readonly descriptor: GeoRasterDescriptor
   readonly scientificDataset: ScientificDataset
   readonly #delegate: GeoRasterDataset
+  readonly #singleBand: GeoScientificDatasetOptions['singleBand']
 
-  constructor(delegate: GeoRasterDataset, descriptor: GeoRasterDescriptor) {
+  constructor(
+    delegate: GeoRasterDataset,
+    descriptor: GeoRasterDescriptor,
+    singleBand: GeoScientificDatasetOptions['singleBand'],
+  ) {
+    this.#singleBand = singleBand
     this.#delegate = delegate
     this.scientificDataset = delegate.scientificDataset
     this.descriptor = descriptor
   }
 
   createView(selection: Readonly<GeoRasterViewSelection>): GeoRasterView {
-    const view = this.#delegate.createView(selection)
+    const original = this.#delegate.createView(selection)
+    const bands = original.selection.sourceBands
+    const view =
+      this.#singleBand && bands.length === 1 && bands[0] !== undefined
+        ? singleBandView(original, this.#singleBand(bands[0]))
+        : original
     const level = this.descriptor.levels.find(({ id }) => id === view.level.id)
     if (level === undefined) throw invalidInput(`Geo view level ${view.level.id} is unavailable`)
     return Object.freeze({
@@ -232,7 +257,11 @@ export const createGeoDatasetFromScientific = (
           ? adapted.dataset.descriptor.levels
           : Object.freeze(
               adapted.dataset.descriptor.levels.map((level) =>
-                Object.freeze({ ...level, storage }),
+                Object.freeze({
+                  ...level,
+                  storage:
+                    typeof storage === 'function' ? storage(level.sourceResolutionLevel) : storage,
+                }),
               ),
             ),
       grid: adapted.dataset.descriptor.grid,
@@ -250,5 +279,16 @@ export const createGeoDatasetFromScientific = (
     },
     scientific.descriptor.components.length,
   )
-  return new NormalizedGeoDataset(adapted.dataset, descriptor)
+  return new NormalizedGeoDataset(adapted.dataset, descriptor, options.singleBand)
+}
+
+// Validate before any metadata reads. Each product checks the actual array bounds on open.
+export function satelliteWindow(region: GeoPixelRegion) {
+  const window = normalizeGeoPixelRegion(region, {
+    width: Number.MAX_SAFE_INTEGER,
+    height: Number.MAX_SAFE_INTEGER,
+  })
+  if (window.width * window.height > 1048576)
+    throw limitExceeded('Satellite window exceeds 1,048,576 pixels')
+  return window
 }

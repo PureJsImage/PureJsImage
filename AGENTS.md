@@ -5,17 +5,32 @@
 - Run `npm run check`. It runs the fast test tier.
 - When changing JPEG XL encoder, ICC, or color code, also run `npm run test:slow`, or run
   `npm run check:full` for both. The slow tier holds the exhaustive JPEG XL encoder searches listed
-  in `vitest.config.ts`. CI runs both tiers on every push.
+  in `vitest.config.ts`. CI runs both tiers for JPEG, JPEG XL, shared code and full runs.
 - Run the narrowest relevant benchmark or fixture verification when changing benchmark code.
 - The root typecheck skips the viewer and scientific competitor harness files that import
   lane-only packages. When changing those harnesses or the `src` modules they import, install
-  both lanes and run `npm run typecheck:lanes` (see `benchmark/README.md`). CI runs it on every
-  push.
-- Keep every implementation and test dependency in `devDependencies`. The published package must have
-  no runtime dependency tree.
+  both lanes and run `npm run typecheck:lanes` (see `benchmark/README.md`). CI runs it on
+  codec and full runs, including changes to the harnesses or library.
+- Use existing tools. Before adding a dependency, including for tests, examples, benchmarks or
+  tooling, explain in an issue why existing tools cannot meet the need and get maintainer agreement.
+  Keep approved packages in `devDependencies` and omit unrelated lockfile changes.
+  The core `purejsimage` package must have no runtime dependencies.
 - Production codecs and processing code must be implemented in this repository. Do not bundle,
   vendor, copy, or runtime-import a third-party implementation to disguise a dependency as local
   package contents. Dev dependencies may be used only as test or benchmark oracles.
+
+## Integration packages
+
+- Keep integrations in `packages/*` as independently versioned npm workspaces.
+  They depend on `purejsimage` at runtime. Import only its public exports. Never
+  import an integration from core or load an accelerator automatically.
+- Declare host frameworks as peers and pin the tested versions in each workspace's
+  development dependencies. The dependency approval rule still applies to new
+  external packages. Keep framework code, tests and examples out of the core tarball.
+- Run `npm run integrations:check` for integration changes. Check the packed files
+  and consumer installs against both published and local core. Read
+  [the runbook](docs/integrations.md) before changing compatibility or release metadata.
+  The release manager and separate authorization rules below apply to each package.
 
 ## Application platform program
 

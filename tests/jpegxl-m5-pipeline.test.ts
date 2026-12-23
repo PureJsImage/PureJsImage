@@ -88,6 +88,7 @@ describe('JPEG XL M5 pipeline', () => {
         .rotate(90)
         .resize({ width: 3, height: 2, fit: 'fill', kernel: 'nearest' })
       const output = await image.convertPixelFormat({ format: 'rgb8' }).png().toBuffer()
+      expect(await image.to8Bit().png().toBuffer()).toEqual(output)
       const actual = await sharp(output).raw().toBuffer()
       const raw = fixture(`srgb-${depth}.bin`)
       const source = new DataView(raw.buffer, raw.byteOffset, raw.byteLength)
@@ -320,6 +321,19 @@ it('keeps nearest and linear-light resize faithful while exposing reduced DCT fo
   const plan = await explainImage(image.resize({ width: 40, height: 30 }).png())
   expect(plan.scaleDenominator).toBe(8)
   expect(plan.pushedOperations).toContain('resize')
+})
+
+it('keeps subsampled JPEG XL crop colors when shrinking an entire block to one pixel', async () => {
+  const image = await Image.open(
+    readFileSync('benchmark/fixtures/jpegxl/jpeg-reconstruction-v0.12.0/baseline-yuv420.jxl'),
+  )
+  const region = { x: 152, y: 120, width: 8, height: 8 }
+  const target = { width: 1, height: 1, fit: 'fill' } as const
+  const { width, height, data } = await image.toRaw()
+  const reference = Image.fromRaw(data, { width, height, format: 'rgb8' })
+  const expected = await reference.crop(region).resize(target).toRaw()
+  expect([...expected.data]).toEqual([3, 5, 234])
+  expect((await image.crop(region).resize(target).toRaw()).data).toEqual(expected.data)
 })
 
 it('keeps JPEG-derived reduced IDCT components unclipped until final RGB conversion', async () => {

@@ -1,0 +1,84 @@
+---
+import { describeBlocks } from 'purejsimage/blocks'
+import Example from '../../components/docs/Example.astro'
+import Inline from '../../components/docs/Inline.astro'
+import { blockProgram, playgroundLink } from '../../data/docs/playground.ts'
+import SiteLayout from '../../layouts/SiteLayout.astro'
+import { chainText, literal } from '../../scripts/app/program.ts'
+
+const blocks = describeBlocks()
+const first = {
+  sample: 'galaxy' as const,
+  steps: [
+    { blur: { sigma: 1 } },
+    { threshold: { above: 200 } },
+    { objects: {} },
+    { keep: { area: { min: 20 } } },
+    { outline: {} },
+  ],
+}
+const code = `import { openImage } from 'purejsimage'
+
+const cores = openImage('galaxy.jpg')
+${chainText(first.steps.slice(0, 4))}
+
+const table = await cores.table()
+console.log(table.rowCount) // 2
+console.log(table.report)`
+const guide = 'https://github.com/PureJsImage/PureJsImage/blob/main/docs/'
+---
+<SiteLayout
+  title="Find, count and measure objects in images with JavaScript | PureJsImage"
+  description="Threshold, count, measure and outline objects in any image with JavaScript. Every step has an example that opens in the playground."
+  canonical="https://purejsimage.com/docs/blocks/"
+  current="docs/"
+>
+  <main id="main" class="container">
+    <nav aria-label="Steps">
+      <a href="/docs/">Docs</a>
+      <strong>Steps for any image</strong>
+      {blocks.map(({ name }) => <a href={`#${name}`}><code>{name}</code></a>)}
+    </nav>
+    <article class="content">
+      <h1>Find, count and measure objects in images</h1>
+      <h2 id="quick-answer">Quick answer</h2>
+      <p>Open any image with <code>openImage()</code>, add steps and ask for a table or a picture. This needs version 0.29.0 or newer.</p>
+      <Example code={code} id="first" label="Node.js · count.mjs" />
+      <p>The sample is the <a href="/assets/readme/hubble-galaxy.jpg" download="galaxy.jpg">Whirlpool Galaxy JPEG</a>. The report says what each step did, and lines that start with <code>CHECK</code> say what to look at.</p>
+      <p><a class="open" href={playgroundLink(first)}>Open in playground</a></p>
+      <p>Read the <a href={`${guide}blocks.md`}>complete guide</a> for units, several results at once and errors, or the <a href={`${guide}block-reference.md`}>reference with every parameter</a>.</p>
+      <h2 id="steps">Every step, with an example</h2>
+      <p>Each example works on the image before it. Open one to move its sliders on a sample.</p>
+      {blocks.map((block) => {
+        const program = blockProgram(block)
+        const open = program.open ? `, ${literal(program.open)}` : ''
+        return (
+          <section id={block.name}>
+            <h3><code>{block.name}</code></h3>
+            <p><Inline text={block.purpose} /></p>
+            <Example code={`openImage(file${open})\n${chainText(program.steps)}`} id={`${block.name}-code`} label="JavaScript" />
+            <p><a class="open" href={playgroundLink(program)} aria-label={`Open ${block.name} in playground`}>Open in playground</a></p>
+          </section>
+        )
+      })}
+    </article>
+  </main>
+</SiteLayout>
+
+<style>
+  main { display: grid; grid-template-columns: 12rem minmax(0, 46rem); gap: clamp(24px, 6vw, 84px); justify-content: center; padding-block: 3rem 5rem; }
+  nav { position: sticky; top: calc(var(--header-height) + 22px); align-self: start; display: grid; gap: .5rem; font-size: .9rem; max-height: calc(100dvh - var(--header-height) - 42px); overflow: auto; }
+  h1 { font-size: clamp(2rem, 4vw, 2.9rem); line-height: 1.1; letter-spacing: -.035em; }
+  h1 { margin-bottom: 1.6rem; }
+  nav strong { white-space: nowrap; }
+  h2, section { scroll-margin-top: calc(var(--header-height) + 1rem); }
+  section { margin-top: 2.4rem; padding-top: 1.4rem; border-top: 1px solid var(--line); }
+  h3 { margin: 0 0 .6rem; }
+  h3 code { font-size: 1.15rem; }
+  .open { display: inline-block; padding: .5rem .9rem; border: 1px solid var(--line); border-radius: 8px; color: var(--text); font-weight: 600; font-size: .9rem; text-decoration: none; }
+  .open:hover { border-color: currentColor; }
+  @media (max-width: 860px) {
+    main { display: block; padding-top: 1.5rem; }
+    nav { position: static; display: flex; gap: 1rem; margin-bottom: 1rem; max-height: none; }
+  }
+</style>

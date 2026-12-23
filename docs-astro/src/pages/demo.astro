@@ -1,5 +1,59 @@
 ---
+import { docsVersion } from '../data/docs/version.ts'
 import SiteLayout from '../layouts/SiteLayout.astro'
+
+const experiments = [
+  {
+    id: 'hela',
+    label: 'Cell',
+    action: 'Compare two heights on a cell',
+    info: 'HeLa section · Original GSF · 360 KB',
+    search: 'topography microscopy s-snom surface afm hela',
+    author: 'Marxer et al.',
+    href: '/scientific/?sample=hela',
+    credit: '#hela-section',
+  },
+  {
+    id: 'apple',
+    label: 'Apple',
+    action: 'Compare two apple spectra',
+    info: '120 bands · Original ENVI pair · 1.97 MB',
+    search: 'hyperspectral cube apple skin flesh bsq',
+    author: 'Jurewicz et al.',
+    href: '/scientific/?sample=apple',
+    credit: '#apple-skin-and-flesh',
+  },
+  {
+    id: 'leica',
+    label: 'Leica',
+    action: 'Convert a Leica stack to OME-Zarr',
+    info: 'Dendrites · Single-series LIF extract · 1.53 MB',
+    search: 'microscopy z stack project007',
+    author: '© Peter Zentis, University of Cologne',
+    href: '/scientific/ome-zarr-writing/?sample=leica#conversion-lab',
+    credit: 'leica/',
+  },
+  {
+    id: 'patches',
+    label: 'Nuclei',
+    action: 'Find a nucleus crossing four tiles',
+    info: 'Image 76 · Two original TIFFs in a ZIP · 1.33 MB',
+    search: 'microscopy segmentation fluorescence patch mask labels nuclei stardist',
+    author: 'Jukkala and Jacquemet',
+    href: '/scientific/patches/#image76',
+    credit: 'patches/',
+  },
+  {
+    id: 'alloy',
+    label: 'Alloy',
+    action: 'Compare two regions in an alloy',
+    info: 'EDAX counts · NRRD crop · 373 KB',
+    search: 'eds detector spd spc spectra energy',
+    author: 'Jiří Kozlík',
+    href: '/scientific/edax/#alloy',
+    credit: 'alloy/',
+  },
+]
 
 const converter = `<!doctype html>
 <html lang="en">
@@ -10,11 +64,11 @@ const converter = `<!doctype html>
 <output aria-live="polite">Loading PureJsImage…</output>
 <script type="module">
   import { createImageLibrary } from
-    'https://cdn.jsdelivr.net/npm/purejsimage@0.21.0/dist/browser.js'
+    'https://cdn.jsdelivr.net/npm/purejsimage@${docsVersion}/dist/browser.js'
   import { jpegCodec } from
-    'https://cdn.jsdelivr.net/npm/purejsimage@0.21.0/dist/codec-entries/jpeg.js'
+    'https://cdn.jsdelivr.net/npm/purejsimage@${docsVersion}/dist/codec-entries/jpeg.js'
   import { webpCodec } from
-    'https://cdn.jsdelivr.net/npm/purejsimage@0.21.0/dist/codec-entries/webp.js'
+    'https://cdn.jsdelivr.net/npm/purejsimage@${docsVersion}/dist/codec-entries/webp.js'
 
   const images = createImageLibrary([jpegCodec, webpCodec])
   const input = document.querySelector('input')
@@ -56,9 +110,20 @@ const converter = `<!doctype html>
         <div>
           <p class="eyebrow">PureJsImage browser demo</p>
           <h1 id="workspace-title">View and convert images locally</h1>
-          <p>Drop a file to zoom in and save a PNG clip. Choose <strong>Convert</strong> to resize it or change formats. Building your own converter? <a href="#webp-example">Copy the HTML example</a>.</p>
+          <p>Drop a file to zoom in and save a PNG clip. Choose <strong>Convert</strong> to compare encoders. To <a href="/convert/">fit a file into a size limit, use the converter</a>. For datasets and folders, <a href="/tools/image-inspector/">use the image inspector</a>. Building your own converter? <a href="#webp-example">Copy the HTML example</a>.</p>
         </div>
-        <p class="demo-local-summary"><strong>No server upload</strong><span>Your files stay in this tab. Public samples load from their named source only when you click Open here.</span></p>
+        <div class="demo-local-summary">
+          <strong>No server upload. Your files stay in this tab.</strong>
+          <nav class="real-demos" aria-label="Real scientific examples">
+            <strong>Real scientific examples</strong>
+            {experiments.map(({id, label, action, href}) => (
+              <a href={href} title={action}>
+                <img src={`/demo-data/scientific/${id}/thumb.webp`} width="40" height="40" loading="lazy" alt="" />
+                {label}
+              </a>
+            ))}
+          </nav>
+        </div>
       </div>
     </section>
 
@@ -76,13 +141,29 @@ const converter = `<!doctype html>
             <section class="demo-example-panel" aria-labelledby="demo-example-title">
               <header>
                 <div><p class="demo-card-kicker">Public sample files</p><h2 id="demo-example-title">Sample library</h2></div>
-                <span>26 files</span>
+                <span>{26 + experiments.length} samples</span>
               </header>
               <label class="demo-sample-search">
                 <span>Search samples</span>
                 <input id="demo-sample-search" type="search" placeholder="electron microscopy, OME, GeoTIFF, 12-bit…" autocomplete="off">
               </label>
               <div class="demo-example-list" aria-live="polite">
+                <article class="demo-sample-card" data-demo-sample-card data-sample-search="jpeg 2000 jp2 photograph lossless">
+                  <div class="demo-sample-summary"><span aria-hidden="true">JP2</span><span><strong>JPEG 2000 photograph</strong><small>Lossless JP2 · 277.4 KiB · project fixture</small></span></div>
+                  <div class="demo-sample-actions">
+                    <button type="button" data-demo-sample data-sample-name="loc-court-day-openjpeg-lossless.jp2" data-sample-source="PureJsImage fixtures" data-sample-url="https://raw.githubusercontent.com/PureJsImage/PureJsImage/main/benchmark/corpus/files/jp2/loc-court-day-openjpeg-lossless.jp2">Open here</button>
+                    <a href="https://raw.githubusercontent.com/PureJsImage/PureJsImage/main/benchmark/corpus/files/jp2/loc-court-day-openjpeg-lossless.jp2" target="_blank" rel="noreferrer" download="loc-court-day-openjpeg-lossless.jp2">Download ↗</a>
+                  </div>
+                </article>
+                {experiments.map(({id, action, info, search, href, author, credit}) => (
+                  <article class="demo-sample-card" data-demo-sample-card data-sample-search={`scientific ${search}`}>
+                    <a class="demo-sample-summary experiment" href={href}>
+                      <img src={`/demo-data/scientific/${id}/thumb.webp`} alt="" width="58" height="58" loading="lazy" decoding="async" />
+                      <span><strong>{action}</strong><small>{info}</small></span>
+                    </a>
+                    <div class="demo-sample-actions"><a href={`/demo-data/scientific/${credit}`}>{author} · CC BY 4.0</a></div>
+                  </article>
+                ))}
                 <article class="demo-sample-card" data-demo-sample-card data-sample-search="real biological microscopy c elegans embryo tubulin histone gfp time series ome tiff channel 1">
                   <div class="demo-sample-summary"><span aria-hidden="true">CELL</span><span><strong>C. elegans embryo time series · channel 1</strong><small>Actual biological sample · 20 timepoints · 5.09 MiB · multiphoton OME-TIFF</small></span></div>
                   <div class="demo-sample-actions"><a href="https://downloads.openmicroscopy.org/images/OME-TIFF/2016-06/tubhiswt-3D/tubhiswt_C0.ome.tif" target="_blank" rel="noreferrer" download="tubhiswt_C0.ome.tif">Download, then drop ↗</a><a href="https://docs.openmicroscopy.org/ome-model/6.3.1/ome-tiff/data.html#biological-datasets" target="_blank" rel="noreferrer">OME Consortium · CC BY 4.0 ↗</a></div>
@@ -91,18 +172,11 @@ const converter = `<!doctype html>
                   <div class="demo-sample-summary"><span aria-hidden="true">CELL</span><span><strong>C. elegans embryo time series · channel 2</strong><small>Actual biological sample · 20 timepoints · 5.09 MiB · multiphoton OME-TIFF</small></span></div>
                   <div class="demo-sample-actions"><a href="https://downloads.openmicroscopy.org/images/OME-TIFF/2016-06/tubhiswt-3D/tubhiswt_C1.ome.tif" target="_blank" rel="noreferrer" download="tubhiswt_C1.ome.tif">Download, then drop ↗</a><a href="https://docs.openmicroscopy.org/ome-model/6.3.1/ome-tiff/data.html#biological-datasets" target="_blank" rel="noreferrer">OME Consortium · CC BY 4.0 ↗</a></div>
                 </article>
-                <article class="demo-sample-card" data-demo-sample-card data-sample-search="jpeg 2000 jp2 photograph lossless">
-                  <div class="demo-sample-summary"><span aria-hidden="true">JP2</span><span><strong>JPEG 2000 photograph</strong><small>Lossless JP2 · 277.4 KiB · project fixture</small></span></div>
-                  <div class="demo-sample-actions">
-                    <button type="button" data-demo-sample data-sample-name="loc-court-day-openjpeg-lossless.jp2" data-sample-source="PureJsImage fixtures" data-sample-url="https://raw.githubusercontent.com/a-r-d/PureJsImage/main/benchmark/corpus/files/jp2/loc-court-day-openjpeg-lossless.jp2">Open here</button>
-                    <a href="https://raw.githubusercontent.com/a-r-d/PureJsImage/main/benchmark/corpus/files/jp2/loc-court-day-openjpeg-lossless.jp2" target="_blank" rel="noreferrer" download="loc-court-day-openjpeg-lossless.jp2">Download ↗</a>
-                  </div>
-                </article>
                 <article class="demo-sample-card" data-demo-sample-card data-sample-search="webp lossless transparency tux">
                   <div class="demo-sample-summary"><span aria-hidden="true">WEBP</span><span><strong>Lossless WebP with alpha</strong><small>386 × 395 · project fixture</small></span></div>
                   <div class="demo-sample-actions">
-                    <button type="button" data-demo-sample data-sample-name="webp-lossless-tux-386x395.webp" data-sample-source="PureJsImage fixtures" data-sample-url="https://raw.githubusercontent.com/a-r-d/PureJsImage/main/benchmark/corpus/files/webp-lossless-tux-386x395.webp">Open here</button>
-                    <a href="https://raw.githubusercontent.com/a-r-d/PureJsImage/main/benchmark/corpus/files/webp-lossless-tux-386x395.webp" target="_blank" rel="noreferrer" download="webp-lossless-tux-386x395.webp">Download ↗</a>
+                    <button type="button" data-demo-sample data-sample-name="webp-lossless-tux-386x395.webp" data-sample-source="PureJsImage fixtures" data-sample-url="https://raw.githubusercontent.com/PureJsImage/PureJsImage/main/benchmark/corpus/files/webp-lossless-tux-386x395.webp">Open here</button>
+                    <a href="https://raw.githubusercontent.com/PureJsImage/PureJsImage/main/benchmark/corpus/files/webp-lossless-tux-386x395.webp" target="_blank" rel="noreferrer" download="webp-lossless-tux-386x395.webp">Download ↗</a>
                   </div>
                 </article>
                 <article class="demo-sample-card" data-demo-sample-card data-sample-search="geotiff fire danger float32 noaa">
@@ -197,61 +271,61 @@ const converter = `<!doctype html>
                 <article class="demo-sample-card" data-demo-sample-card data-sample-search="medical pathology histology aperio svs tile jpeg 2000 j2k">
                   <div class="demo-sample-summary"><span aria-hidden="true">J2K</span><span><strong>Pathology slide tile</strong><small>Raw JPEG 2000 tile extracted from Aperio SVS</small></span></div>
                   <div class="demo-sample-actions">
-                    <a href="https://raw.githubusercontent.com/a-r-d/PureJsImage/main/tests/fixtures/aperio-33003-first-tile.j2k" target="_blank" rel="noreferrer" download="aperio-33003-first-tile.j2k">Download ↗</a>
+                    <a href="https://raw.githubusercontent.com/PureJsImage/PureJsImage/main/tests/fixtures/aperio-33003-first-tile.j2k" target="_blank" rel="noreferrer" download="aperio-33003-first-tile.j2k">Download ↗</a>
                   </div>
                 </article>
                 <article class="demo-sample-card" data-demo-sample-card data-sample-search="scientific earth nasa blue marble satellite jpeg 2000 jp2 lossless">
                   <div class="demo-sample-summary"><span aria-hidden="true">EARTH</span><span><strong>Blue Marble Earth</strong><small>Lossless JPEG 2000 · scientific visualization</small></span></div>
                   <div class="demo-sample-actions">
-                    <button type="button" data-demo-sample data-sample-name="wikimedia-blue-marble-openjpeg-lossless.jp2" data-sample-source="PureJsImage fixtures" data-sample-url="https://raw.githubusercontent.com/a-r-d/PureJsImage/main/benchmark/corpus/files/jp2/wikimedia-blue-marble-openjpeg-lossless.jp2">Open here</button>
-                    <a href="https://raw.githubusercontent.com/a-r-d/PureJsImage/main/benchmark/corpus/files/jp2/wikimedia-blue-marble-openjpeg-lossless.jp2" target="_blank" rel="noreferrer" download="wikimedia-blue-marble-openjpeg-lossless.jp2">Download ↗</a>
+                    <button type="button" data-demo-sample data-sample-name="wikimedia-blue-marble-openjpeg-lossless.jp2" data-sample-source="PureJsImage fixtures" data-sample-url="https://raw.githubusercontent.com/PureJsImage/PureJsImage/main/benchmark/corpus/files/jp2/wikimedia-blue-marble-openjpeg-lossless.jp2">Open here</button>
+                    <a href="https://raw.githubusercontent.com/PureJsImage/PureJsImage/main/benchmark/corpus/files/jp2/wikimedia-blue-marble-openjpeg-lossless.jp2" target="_blank" rel="noreferrer" download="wikimedia-blue-marble-openjpeg-lossless.jp2">Download ↗</a>
                   </div>
                 </article>
                 <article class="demo-sample-card" data-demo-sample-card data-sample-search="scientific grayscale 16 bit high depth jpeg 2000 jp2 lossless">
                   <div class="demo-sample-summary"><span aria-hidden="true">G16</span><span><strong>16-bit scientific grayscale</strong><small>Lossless JPEG 2000 · exact high-depth samples</small></span></div>
                   <div class="demo-sample-actions">
-                    <button type="button" data-demo-sample data-sample-name="openjpeg-lossless-gray16.jp2" data-sample-source="PureJsImage fixtures" data-sample-url="https://raw.githubusercontent.com/a-r-d/PureJsImage/main/benchmark/corpus/files/jp2/openjpeg-lossless-gray16.jp2">Open here</button>
-                    <a href="https://raw.githubusercontent.com/a-r-d/PureJsImage/main/benchmark/corpus/files/jp2/openjpeg-lossless-gray16.jp2" target="_blank" rel="noreferrer" download="openjpeg-lossless-gray16.jp2">Download ↗</a>
+                    <button type="button" data-demo-sample data-sample-name="openjpeg-lossless-gray16.jp2" data-sample-source="PureJsImage fixtures" data-sample-url="https://raw.githubusercontent.com/PureJsImage/PureJsImage/main/benchmark/corpus/files/jp2/openjpeg-lossless-gray16.jp2">Open here</button>
+                    <a href="https://raw.githubusercontent.com/PureJsImage/PureJsImage/main/benchmark/corpus/files/jp2/openjpeg-lossless-gray16.jp2" target="_blank" rel="noreferrer" download="openjpeg-lossless-gray16.jp2">Download ↗</a>
                   </div>
                 </article>
                 <article class="demo-sample-card" data-demo-sample-card data-sample-search="scientific rgb 16 bit high depth jpeg 2000 jp2 lossless">
                   <div class="demo-sample-summary"><span aria-hidden="true">RGB16</span><span><strong>16-bit scientific RGB</strong><small>Lossless JPEG 2000 · exact high-depth samples</small></span></div>
                   <div class="demo-sample-actions">
-                    <button type="button" data-demo-sample data-sample-name="openjpeg-lossless-rgb16.jp2" data-sample-source="PureJsImage fixtures" data-sample-url="https://raw.githubusercontent.com/a-r-d/PureJsImage/main/benchmark/corpus/files/jp2/openjpeg-lossless-rgb16.jp2">Open here</button>
-                    <a href="https://raw.githubusercontent.com/a-r-d/PureJsImage/main/benchmark/corpus/files/jp2/openjpeg-lossless-rgb16.jp2" target="_blank" rel="noreferrer" download="openjpeg-lossless-rgb16.jp2">Download ↗</a>
+                    <button type="button" data-demo-sample data-sample-name="openjpeg-lossless-rgb16.jp2" data-sample-source="PureJsImage fixtures" data-sample-url="https://raw.githubusercontent.com/PureJsImage/PureJsImage/main/benchmark/corpus/files/jp2/openjpeg-lossless-rgb16.jp2">Open here</button>
+                    <a href="https://raw.githubusercontent.com/PureJsImage/PureJsImage/main/benchmark/corpus/files/jp2/openjpeg-lossless-rgb16.jp2" target="_blank" rel="noreferrer" download="openjpeg-lossless-rgb16.jp2">Download ↗</a>
                   </div>
                 </article>
                 <article class="demo-sample-card" data-demo-sample-card data-sample-search="weird avif 12 bit 12-bit high depth lossless identity scientific">
                   <div class="demo-sample-summary"><span aria-hidden="true">12B</span><span><strong>12-bit lossless AVIF</strong><small>High-bit-depth identity-color AVIF fixture</small></span></div>
                   <div class="demo-sample-actions">
-                    <button type="button" data-demo-sample data-sample-name="lossless-identity-16x12-12bpc.avif" data-sample-source="PureJsImage fixtures" data-sample-url="https://raw.githubusercontent.com/a-r-d/PureJsImage/main/benchmark/corpus/files/avif/lossless-identity-16x12-12bpc.avif">Open here</button>
-                    <a href="https://raw.githubusercontent.com/a-r-d/PureJsImage/main/benchmark/corpus/files/avif/lossless-identity-16x12-12bpc.avif" target="_blank" rel="noreferrer" download="lossless-identity-16x12-12bpc.avif">Download ↗</a>
+                    <button type="button" data-demo-sample data-sample-name="lossless-identity-16x12-12bpc.avif" data-sample-source="PureJsImage fixtures" data-sample-url="https://raw.githubusercontent.com/PureJsImage/PureJsImage/main/benchmark/corpus/files/avif/lossless-identity-16x12-12bpc.avif">Open here</button>
+                    <a href="https://raw.githubusercontent.com/PureJsImage/PureJsImage/main/benchmark/corpus/files/avif/lossless-identity-16x12-12bpc.avif" target="_blank" rel="noreferrer" download="lossless-identity-16x12-12bpc.avif">Download ↗</a>
                   </div>
                 </article>
                 <article class="demo-sample-card" data-demo-sample-card data-sample-search="weird avif tiled grid lossless 10 bit yuv444 scientific">
                   <div class="demo-sample-summary"><span aria-hidden="true">GRID</span><span><strong>Tiled 10-bit AVIF</strong><small>2 × 2 image grid · lossless YUV444</small></span></div>
                   <div class="demo-sample-actions">
-                    <button type="button" data-demo-sample data-sample-name="tiled-lossless-10bpc-yuv444-2x2-256x256.avif" data-sample-source="PureJsImage fixtures" data-sample-url="https://raw.githubusercontent.com/a-r-d/PureJsImage/main/benchmark/corpus/files/avif/tiled-lossless-10bpc-yuv444-2x2-256x256.avif">Open here</button>
-                    <a href="https://raw.githubusercontent.com/a-r-d/PureJsImage/main/benchmark/corpus/files/avif/tiled-lossless-10bpc-yuv444-2x2-256x256.avif" target="_blank" rel="noreferrer" download="tiled-lossless-10bpc-yuv444-2x2-256x256.avif">Download ↗</a>
+                    <button type="button" data-demo-sample data-sample-name="tiled-lossless-10bpc-yuv444-2x2-256x256.avif" data-sample-source="PureJsImage fixtures" data-sample-url="https://raw.githubusercontent.com/PureJsImage/PureJsImage/main/benchmark/corpus/files/avif/tiled-lossless-10bpc-yuv444-2x2-256x256.avif">Open here</button>
+                    <a href="https://raw.githubusercontent.com/PureJsImage/PureJsImage/main/benchmark/corpus/files/avif/tiled-lossless-10bpc-yuv444-2x2-256x256.avif" target="_blank" rel="noreferrer" download="tiled-lossless-10bpc-yuv444-2x2-256x256.avif">Download ↗</a>
                   </div>
                 </article>
                 <article class="demo-sample-card" data-demo-sample-card data-sample-search="weird icon ico multi image embedded png dib 16 32 256">
                   <div class="demo-sample-summary"><span aria-hidden="true">ICO</span><span><strong>Mixed multi-size icon</strong><small>16/32/256px ICO · DIB + embedded PNG</small></span></div>
                   <div class="demo-sample-actions">
-                    <button type="button" data-demo-sample data-sample-name="ico-mixed-16-32-256.ico" data-sample-source="PureJsImage fixtures" data-sample-url="https://raw.githubusercontent.com/a-r-d/PureJsImage/main/benchmark/corpus/files/ico-mixed-16-32-256.ico">Open here</button>
-                    <a href="https://raw.githubusercontent.com/a-r-d/PureJsImage/main/benchmark/corpus/files/ico-mixed-16-32-256.ico" target="_blank" rel="noreferrer" download="ico-mixed-16-32-256.ico">Download ↗</a>
+                    <button type="button" data-demo-sample data-sample-name="ico-mixed-16-32-256.ico" data-sample-source="PureJsImage fixtures" data-sample-url="https://raw.githubusercontent.com/PureJsImage/PureJsImage/main/benchmark/corpus/files/ico-mixed-16-32-256.ico">Open here</button>
+                    <a href="https://raw.githubusercontent.com/PureJsImage/PureJsImage/main/benchmark/corpus/files/ico-mixed-16-32-256.ico" target="_blank" rel="noreferrer" download="ico-mixed-16-32-256.ico">Download ↗</a>
                   </div>
                 </article>
                 <article class="demo-sample-card" data-demo-sample-card data-sample-search="weird jpeg progressive zrl entropy restart scan codec edge case">
                   <div class="demo-sample-summary"><span aria-hidden="true">JPEG</span><span><strong>Progressive JPEG edge case</strong><small>AC zero-run and multi-scan conformance fixture</small></span></div>
                   <div class="demo-sample-actions">
-                    <button type="button" data-demo-sample data-sample-name="generated-progressive-zrl.jpg" data-sample-source="PureJsImage fixtures" data-sample-url="https://raw.githubusercontent.com/a-r-d/PureJsImage/main/benchmark/corpus/files/jpeg-reference/generated-progressive-zrl.jpg">Open here</button>
-                    <a href="https://raw.githubusercontent.com/a-r-d/PureJsImage/main/benchmark/corpus/files/jpeg-reference/generated-progressive-zrl.jpg" target="_blank" rel="noreferrer" download="generated-progressive-zrl.jpg">Download ↗</a>
+                    <button type="button" data-demo-sample data-sample-name="generated-progressive-zrl.jpg" data-sample-source="PureJsImage fixtures" data-sample-url="https://raw.githubusercontent.com/PureJsImage/PureJsImage/main/benchmark/corpus/files/jpeg-reference/generated-progressive-zrl.jpg">Open here</button>
+                    <a href="https://raw.githubusercontent.com/PureJsImage/PureJsImage/main/benchmark/corpus/files/jpeg-reference/generated-progressive-zrl.jpg" target="_blank" rel="noreferrer" download="generated-progressive-zrl.jpg">Download ↗</a>
                   </div>
                 </article>
                 <p class="demo-sample-empty" id="demo-sample-empty" hidden>No sample names match that search.</p>
               </div>
-              <p class="demo-example-status" id="demo-example-status" role="status" aria-live="polite">26 public sample files. Open verified CORS-enabled files here, or download source-hosted datasets and drop them above.</p>
+              <p class="demo-example-status" id="demo-example-status" role="status" aria-live="polite">Choose an explorer, open a file here or download it and drop it above.</p>
             </section>
           </aside>
 
@@ -470,7 +544,7 @@ const converter = `<!doctype html>
         <div>
           <p class="eyebrow">Use it in a site</p>
           <h2 id="loading-title">Convert a JPEG to WebP with JavaScript</h2>
-          <p>Save the example as <code>index.html</code> and open it in a browser with an internet connection. It loads PureJsImage 0.21.0 from jsDelivr. The image stays on your device.</p>
+          <p>Save the example as <code>index.html</code> and open it in a browser with an internet connection. It loads PureJsImage {docsVersion} from jsDelivr. The image stays on your device.</p>
           <p>Choose a JPEG up to 12 MB and 24 megapixels or <a href="/assets/readme/whole-slide-viewer.jpg" download="photo.jpg">download the sample</a>. Select <strong>Save WebP</strong> for an upright image up to 800 pixels wide. The example uses JavaScript and loads only the JPEG and WebP codecs.</p>
           <p>For an npm project, start with the <a href="/guides/#browser">browser preview function</a>. If the server limits file size, <a href="/compress-image-before-upload/">set a byte limit</a>. A quality setting alone cannot guarantee the file will fit.</p>
         </div>
@@ -485,6 +559,49 @@ const converter = `<!doctype html>
 <script is:inline src="../assets/demo-app.js" type="module"></script>
 </SiteLayout>
 <style>
+  .real-demos {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    margin-top: .35rem;
+    gap: .3rem;
+  }
+  .real-demos strong { grid-column: 1 / -1; }
+  .real-demos a { font-size: .82rem; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+  .real-demos img { display: none; }
+  @media (max-width: 980px) {
+    .demo-local-summary { width: 100%; padding: 0; border: 0; }
+    .real-demos { max-width: 26rem; gap: .5rem; }
+    .real-demos strong { font-size: .9rem; }
+    .real-demos a { display: grid; justify-items: center; gap: .25rem; }
+    .real-demos img { display: block; border-radius: 8px; }
+  }
+  .experiment {
+    grid-template-columns: 58px minmax(0, 1fr);
+    text-decoration: none;
+    text-wrap: balance;
+  }
+  .experiment img {
+    display: block;
+    border-radius: 9px;
+  }
+  .experiment strong {
+    font-size: 13px;
+    line-height: 1.35;
+    white-space: normal;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  .experiment small {
+    margin-top: 4px;
+    color: var(--text-soft);
+    font-size: 11px;
+  }
+  .experiment + .demo-sample-actions a {
+    min-height: 30px;
+    padding: 4px 8px;
+    font: 600 11px / 1.35 var(--font-sans);
+    text-wrap: balance;
+  }
   #webp-example {
     align-items: start;
   }

@@ -2,50 +2,18 @@ import type { AbortOptions } from './abort.ts'
 import type { PixelColorSemantics } from './color.ts'
 import { invalidInput, unsupportedFormat, unsupportedOperation } from './errors.ts'
 import type { EvidenceContext } from './evidence.ts'
-import { recognizeInputFormat } from './input-format.ts'
+import type { encodedGainMap, GainMapPayload } from './gain-map-pipeline.ts'
+import { ftypProbeLength, recognizeInputFormat } from './input-format.ts'
 import type { ImageLimits } from './limits.ts'
 import type { PixelBlock, PixelFormat } from './pixel.ts'
+import type { DecodeCounter } from './raster.ts'
 import type { ImageRuntime } from './runtime.ts'
+import type { ScientificPlaneStorage } from './scientific/dataset.ts'
 import type { ImageSink } from './sink.ts'
 import type { ImageSource } from './source.ts'
 
 const baseProbeBytes = 32
 const diagnosticProbeBytes = 1024
-const maximumFtypProbeBytes = 65_536
-
-const probeByte = (data: Uint8Array, offset: number): number => data[offset] ?? 0
-const probeUint32 = (data: Uint8Array, offset: number): number =>
-  (probeByte(data, offset) * 16_777_216 +
-    probeByte(data, offset + 1) * 65_536 +
-    probeByte(data, offset + 2) * 256 +
-    probeByte(data, offset + 3)) >>>
-  0
-
-const ftypProbeLength = (header: Uint8Array, sourceSize: number): number => {
-  if (
-    header.byteLength < 8 ||
-    probeByte(header, 4) !== 0x66 ||
-    probeByte(header, 5) !== 0x74 ||
-    probeByte(header, 6) !== 0x79 ||
-    probeByte(header, 7) !== 0x70
-  ) {
-    return header.byteLength
-  }
-
-  const size32 = probeUint32(header, 0)
-  let declaredSize = size32
-  if (size32 === 0) declaredSize = sourceSize
-  else if (size32 === 1) {
-    if (header.byteLength < 16) return header.byteLength
-    const high = probeUint32(header, 8)
-    const low = probeUint32(header, 12)
-    const extended = BigInt(high) * 0x1_0000_0000n + BigInt(low)
-    declaredSize =
-      extended > BigInt(Number.MAX_SAFE_INTEGER) ? maximumFtypProbeBytes : Number(extended)
-  }
-  if (declaredSize < 16) return header.byteLength
-  return Math.min(sourceSize, declaredSize, maximumFtypProbeBytes)
-}
 
 export type BuiltInFormat =
   | 'avif'
@@ -99,7 +67,11 @@ export interface ImageMetadata {
   sampleFormat?: 'unsigned-integer' | 'signed-integer' | 'floating-point'
   chromaSubsampling?: ChromaSubsampling
   codecProfile?: number
+  /** Pictures or animation frames in the file. */
   frames?: number
+  /** Other pictures in the file that the `frame` option cannot select: the smaller sizes of an
+   * icon, the pictures that a JPEG lists after the main one, or an AVIF or JPEG XL gain map. */
+  auxiliaryImages?: number
   components?: number
   channels?: number
   channelBitDepths?: readonly number[]
@@ -130,6 +102,8 @@ export interface DecoderCapabilities {
 }
 
 export interface DecodeRequest extends AbortOptions {
+  readonly counter?: DecodeCounter
+  readonly runtime?: ImageRuntime
   readonly x?: number
   readonly y?: number
   readonly width?: number
@@ -157,6 +131,17 @@ export interface DecoderExecutionDescription {
 }
 
 export interface ImageDecoder {
+  /**
+   * Original white level when the decoder expands unsigned gray to fill gray8 or gray16.
+   * Expansion must be reversible. With displayWindow, retain native precision before
+   * any lossy conversion. Leave unset for rows already in source units.
+   */
+  readonly expandedGrayMax?: number
+  /**
+   * The file says that gray 0 is white. `inverted` gray8 or gray16 rows were turned round, so their
+   * largest number is white. `stored` rows have the numbers of the file.
+   */
+  readonly whiteIsZero?: 'inverted' | 'stored'
   /** All emitted RGBA8 samples have alpha 255, including cropped requests. */
   readonly opaqueRgba8?: boolean
   readonly execution?: DecoderExecutionDescription
@@ -165,6 +150,8 @@ export interface ImageDecoder {
   readonly pixelFormat: PixelFormat
   readonly colorSemantics?: PixelColorSemantics
   readonly capabilities: DecoderCapabilities
+  /** How the file stores the pixels. A decoder that states it also raises `counter`. */
+  readonly storage?: ScientificPlaneStorage
   decode(request?: DecodeRequest): AsyncIterable<PixelBlock>
 }
 
@@ -185,6 +172,8 @@ export interface ImageAnimationDecoder {
   readonly width: number
   readonly height: number
   readonly pixelFormat: PixelFormat
+  /** Color of the composited canvas, shared by every frame. */
+  readonly colorSemantics?: PixelColorSemantics
   readonly frameCount: number
   /** Use the still pipeline when the input has no animation, even for animation-capable outputs. */
   readonly isStill?: boolean
@@ -210,6 +199,7 @@ export interface ImageAnimationEncoder {
 }
 
 export interface PreservedMetadata {
+  readonly [encodedGainMap]?: GainMapPayload
   readonly exif?: Uint8Array
   readonly icc?: Uint8Array
   readonly xmp?: Uint8Array
@@ -217,6 +207,12 @@ export interface PreservedMetadata {
 }
 
 export interface DecoderOptions extends AbortOptions {
+  /** Final encoder, when the pipeline must render native color for a particular destination. */
+  readonly outputFormat?: string
+  /** A display window maps the original gray samples to display bytes itself. */
+  readonly displayWindow?: boolean
+  /** Report the playback timeline when metadata is requested for an animation. */
+  readonly animated?: boolean
   readonly threads?: number
   readonly frame?: number
   readonly resolutionLevel?: number
@@ -255,6 +251,25 @@ export interface EncodeRequest extends AbortOptions {
   readonly limits?: Readonly<ImageLimits>
 }
 
+/** Key of `ImageCodec` for what `inspect` and `convert` ask about a file, beyond `metadata`. */
+export const sourceFacts: unique symbol = Symbol('sourceFacts')
+
+/** @internal */
+export interface SourceFacts {
+  /** The header of a picture with its animation and with what decoding it needs. */
+  readonly picture?: (
+    source: ImageSource,
+    limits: ImageLimits,
+    options: Readonly<AbortOptions>,
+  ) => Promise<import('./inspect/discover.ts').PhotoMetadata>
+  /** The metadata blocks of one frame. */
+  readonly held?: (
+    source: ImageSource,
+    frame: number,
+    options: Readonly<AbortOptions>,
+  ) => Promise<import('./convert/metadata.ts').Held>
+}
+
 export interface ImageCodec {
   readonly format: string
   readonly mimeTypes: readonly string[]
@@ -290,6 +305,10 @@ export interface ImageCodec {
     options?: Readonly<DecoderOptions>,
   ): Promise<ImageDecoder>
   createEncoder?(sink: ImageSink, request: EncodeRequest): Promise<ImageEncoder>
+  /** @internal */
+  readonly [sourceFacts]?: SourceFacts
+  /** Optional frame selection for animated inputs. */
+  readonly animationOptions?: typeof import('./animation-options.ts').animationOptions
   createAnimationDecoder?(
     source: ImageSource,
     limits: ImageLimits,

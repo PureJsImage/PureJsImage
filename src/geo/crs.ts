@@ -4,6 +4,8 @@ export const geoCoordinateSystemTypeFromWkt = (
   value: string | undefined,
 ): GeoCoordinateSystemType => {
   if (value === undefined) return 'unknown'
+  const proj = /^\s*\+?proj=([a-z0-9_]+)/iu.exec(value)?.[1]
+  if (proj) return /^(?:latlong|longlat|lonlat)$/iu.test(proj) ? 'geographic' : 'projected'
   const root = /^\s*([A-Z][A-Z0-9_]*)\s*\[/iu.exec(value)?.[1]?.toUpperCase()
   if (root === undefined) return 'unknown'
   if (root === 'PROJCRS' || root === 'PROJECTEDCRS' || root === 'PROJCS') return 'projected'

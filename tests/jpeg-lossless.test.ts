@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { decodeJpegLosslessFrame } from '../src/codecs/jpeg-lossless.ts'
 import { inspectJpegCodestream } from '../src/codecs/jpeg.ts'
+import { decodeJpegLosslessFrame } from '../src/codecs/jpeg-lossless.ts'
 import { ImageError } from '../src/errors.ts'
 import { encodeJpegLosslessGray } from './dicom/jpeg-lossless-encode.ts'
 
@@ -42,6 +42,23 @@ const insertFillBeforeMarker = (
 }
 
 describe('JPEG lossless Huffman', () => {
+  it('reads category 16 without consuming the next Huffman code', () => {
+    // Codes 0 and 10 mean categories 16 and 1. The scan is 0, 101, 0, 100.
+    // imagecodecs.ljpeg_decode reads 0, 1, 32769, 32768.
+    const encoded = Uint8Array.of(
+      ...[0xff, 0xd8],
+      ...[0xff, 0xc4, 0, 21, 0, 1, 1, ...new Uint8Array(14), 16, 1],
+      ...[0xff, 0xc3, 0, 11, 16, 0, 1, 0, 4, 1, 1, 0x11, 0],
+      ...[0xff, 0xda, 0, 8, 1, 1, 0, 1, 0, 0],
+      0x54,
+      0xff,
+      0xd9,
+    )
+    expect([...decodeJpegLosslessFrame(encoded).samplesLittleEndian]).toEqual([
+      0, 0, 1, 0, 1, 128, 0, 128,
+    ])
+  })
+
   it('round-trips 8-bit SV1 gray samples', () => {
     const samples = [10, 20, 30, 40, 80, 90, 100, 110]
     const encoded = encodeJpegLosslessGray(4, 2, samples)

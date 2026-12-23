@@ -24,7 +24,7 @@ const api = page.slug === 'api' || 'signature' in page.data
     {api ? <>
       <a class="doc-nav-link" href="/docs/api/" aria-current={page.slug==='api'?'page':undefined}>All methods</a>
       {methodGroups.map(group=>
-        <details open={group.items.some(item=>methodUrl(item.id)===page.path) || (page.slug==='api' && group.label!=='Unreleased')}>
+        <details open={group.items.some(item=>methodUrl(item.id)===page.path) || page.slug==='api'}>
           <summary>{group.label}</summary>
           {group.items.map(item=>
             <a class="doc-nav-link method-name" href={methodUrl(item.id)} aria-current={methodUrl(item.id)===page.path?'page':undefined}>{item.name}()</a>
@@ -41,6 +41,9 @@ const api = page.slug === 'api' || 'signature' in page.data
     )}
     <details open>
       <summary>Reference</summary>
+      <a class="doc-nav-link" href="/troubleshooting/">Troubleshooting</a>
+      <a class="doc-nav-link" href="/docs/blocks/">Count and measure objects</a>
+      <a class="doc-nav-link" href="/playground/">Image playground</a>
       <a class="doc-nav-link" href="/docs/agents/" aria-current={page.slug==='agents'?'page':undefined}>For AI agents</a>
       <a class="doc-nav-link" href="/codecs/">Format support</a>
       <a class="doc-nav-link" href="/scientific-formats/">Scientific formats</a>

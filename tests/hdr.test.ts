@@ -120,6 +120,28 @@ describe('Radiance HDR', () => {
     ])
   })
 
+  it('ends a literal packet at 128 samples when short runs cross the limit', async () => {
+    // Short runs of 1, 2 and 3 equal samples start at every offset around the packet limit.
+    const width = 1031
+    for (let lead = 0; lead < 6; lead += 1) {
+      const raster: number[] = []
+      for (let index = 0; raster.length < width * 4; index += 1) {
+        const repeat = raster.length < lead * 4 ? 1 : 1 + (index % 3)
+        for (let copy = 0; copy < repeat; copy += 1) {
+          raster.push(128 + (index % 100), (index * 7) % 128, (index * 13) % 128, 120 + (index % 9))
+        }
+      }
+      raster.length = width * 4
+      // The input holds plain RGBE samples, so it does not depend on the packet writer.
+      const input = hdrFixture(`-Y 1 +X ${width}`, raster)
+      const output = await (await Image.open(input)).hdr().toBuffer()
+
+      expect((await decodeFixture(hdrCodec, output)).pixels).toEqual(
+        (await decodeFixture(hdrCodec, input)).pixels,
+      )
+    }
+  })
+
   it('rejects malformed headers, RLE overflow, and truncated scanlines', async () => {
     const invalidInputs = [
       textEncoder.encode('#?RADIANCE\n\n-Y 1 +X 1\n'),

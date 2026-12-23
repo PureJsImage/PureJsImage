@@ -1,0 +1,139 @@
+// npm run release:prepare -- 0.30.0
+// Writes everything that a new version changes and regenerates the reports that name it. The
+// website and the guides read the version from package.json. This never commits, tags or publishes.
+import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { globSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import tiffReport from '../benchmark/results/tiff-competitor-conformance.json' with { type: 'json' }
+import packageJson from '../package.json' with { type: 'json' }
+
+const root = resolve(import.meta.dirname, '..')
+process.chdir(root)
+const old = packageJson.version
+const [version = '', ...extra] = process.argv.slice(2)
+const parts = (value: string) => value.split('.').map(Number)
+const [major = 0, minor = 0, patch = 0] = parts(version)
+const [oldMajor = 0, oldMinor = 0, oldPatch = 0] = parts(old)
+if (extra.length || !/^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/u.test(version))
+  throw new Error('Usage: npm run release:prepare -- 0.30.0')
+if ((major - oldMajor || minor - oldMinor || patch - oldPatch) <= 0)
+  throw new Error(`${version} must be newer than ${old}`)
+const git = (...args: string[]) => execFileSync('git', args, { encoding: 'utf8' })
+if (git('status', '--porcelain')) throw new Error('Commit or put away your changes first')
+
+const now = new Date()
+const date = [now.getFullYear(), now.getMonth() + 1, now.getDate()]
+  .map((part) => String(part).padStart(2, '0'))
+  .join('-')
+
+/** Replace text that must occur, so that a changed file stops the release instead of being skipped. */
+const edit = (path: string, changes: readonly (readonly [string | RegExp, string])[]) => {
+  let text = readFileSync(path, 'utf8')
+  for (const [from, to] of changes) {
+    if (typeof from === 'string' ? !text.includes(from) : !from.test(text))
+      throw new Error(`${path} has no ${from}`)
+    text = text.replace(from, () => to)
+  }
+  writeFileSync(path, text)
+}
+
+// The changelog comes first: without entries there is nothing to release.
+const changelog = readFileSync('CHANGELOG.md', 'utf8')
+if (!/^## \[Unreleased\]\n+(?!## \[)\S/mu.test(changelog))
+  throw new Error('CHANGELOG.md has no entries under [Unreleased]')
+const compare = 'https://github.com/PureJsImage/PureJsImage/compare'
+edit('CHANGELOG.md', [
+  ['## [Unreleased]\n', `## [Unreleased]\n\n## [${version}] - ${date}\n`],
+  [
+    `[Unreleased]: ${compare}/v${old}...HEAD`,
+    `[${version}]: ${compare}/v${old}...v${version}\n[Unreleased]: ${compare}/v${version}...HEAD`,
+  ],
+])
+
+// Save the reference of the last release under its own address while package.json still names it.
+const { methods, pageFor } = await import('../docs-astro/src/data/docs/catalog.ts')
+const { pageMarkdown, reference } = await import('../docs-astro/src/data/docs/markdown.ts')
+const { previousVersions } = await import('../docs-astro/src/data/docs/version.ts')
+const files = {
+  'api.md': methods
+    .filter((method) => !method.unreleased)
+    .map((method) => pageMarkdown(pageFor(method), true))
+    .join('\n---\n\n'),
+  'index.json': JSON.stringify(reference(true)),
+}
+const folder = join('docs-astro/public/docs/v', old)
+mkdirSync(folder)
+const digests: Record<string, string> = {}
+for (const [name, text] of Object.entries(files)) {
+  writeFileSync(join(folder, name), text)
+  digests[name] = createHash('sha256').update(text).digest('hex')
+}
+writeFileSync(
+  'docs-astro/src/data/docs/previous-versions.json',
+  `${JSON.stringify({ ...previousVersions, [old]: digests }, null, 2)}\n`,
+)
+
+// Methods and sentences that waited for this release.
+for (const path of globSync('docs-astro/src/data/docs/*.ts')) {
+  const text = readFileSync(path, 'utf8')
+  if (path.endsWith('types.ts')) continue
+  const released = text.replace(/^ +unreleased: true,\n/gmu, '')
+  if (released !== text) writeFileSync(path, released)
+}
+const prose = ['README.md', 'npm/*.md', 'docs/**/*.md', 'docs-astro/src/**/*.{astro,ts,txt}']
+for (const path of globSync(prose)) {
+  const text = readFileSync(path, 'utf8')
+  const released = text.replaceAll(`a version after ${old}`, `version ${version} or newer`)
+  if (released !== text) writeFileSync(path, released)
+}
+
+const run = (command: string, ...args: string[]) => {
+  console.log(`\n> ${command} ${args.join(' ')}`)
+  execFileSync(command, args, { stdio: 'inherit' })
+}
+run('npm', 'version', version, '--no-git-tag-version', '--ignore-scripts', '--workspaces=false')
+edit('CITATION.cff', [
+  [`version: "${old}"`, `version: "${version}"`],
+  [/^date-released: .+$/mu, `date-released: "${date}"`],
+  [`/v/${old}"`, `/v/${version}"`],
+])
+edit('codemeta.json', [
+  [`purejsimage-${old}.tgz`, `purejsimage-${version}.tgz`],
+  [`/v/${old}"`, `/v/${version}"`],
+  [`"version": "${old}"`, `"version": "${version}"`],
+  [/"datePublished": "[^"]+"/u, `"datePublished": "${date}"`],
+  [`/releases/tag/v${old}"`, `/releases/tag/v${version}"`],
+])
+edit('examples/jpeg-upload/package.json', [
+  [`"purejsimage": "${old}"`, `"purejsimage": "${version}"`],
+])
+
+// These name the version or contain the changed files.
+run('npm', 'run', 'measurement:build-id')
+run('npm', 'run', 'capabilities:generate')
+run('npm', 'run', 'comparison:generate')
+run('npm', 'run', 'size')
+// Not documentation:write, which also needs the raw benchmark results of the last measurement.
+run('node', 'scripts/render-documentation.ts', '--write')
+run('npx', 'biome', 'format', '--write', 'docs-astro/src/data/documentation-data.json')
+
+console.log(`\nPrepared ${version}. Nothing is committed.\n`)
+console.log(git('diff', '--stat', 'HEAD'))
+const waiting = globSync(prose).flatMap((path) =>
+  readFileSync(path, 'utf8')
+    .split('\n')
+    .flatMap((line, index) =>
+      /version after \d|not (?:yet )?(?:released|on npm)/iu.test(line)
+        ? [`  ${path}:${index + 1} ${line.trim().slice(0, 120)}`]
+        : [],
+    ),
+)
+if (waiting.length) console.log(`Read these lines about unreleased work:\n${waiting.join('\n')}\n`)
+const measured = tiffReport.purejsimage.gitCommit
+const tiff = git('diff', '--stat', measured, 'HEAD', '--', 'src/codecs')
+if (tiff)
+  console.log(
+    `The codecs changed since the TIFF comparison at ${measured.slice(0, 7)}. If TIFF results can differ, run npm run corpus:tiff:competitors and npm run comparison:generate.\n`,
+  )
+console.log('Next: npm run check:full, then follow .agents/skills/release-purejsimage/SKILL.md')

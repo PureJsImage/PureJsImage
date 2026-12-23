@@ -20,6 +20,7 @@ import {
   readScientificSeriesFromPlane,
   resolveScientificAxisAtResolutionLevel,
   resolveScientificDescriptorAtResolutionLevel,
+  resolveScientificPlaneComponents,
   supportsScientificPlaneRead,
   supportsScientificSeriesRead,
   validateScientificDatasetDescriptor,
@@ -258,6 +259,94 @@ describe('ScientificDataset descriptors', () => {
     expect(Object.isFrozen(descriptor.metadata?.acquisition)).toBe(true)
   })
 
+  it('keeps the rule of each index, the missing range and the meaning of zero', () => {
+    const conversion = { scale: 2, offset: -5, unit: 'Bq/ml' }
+    const described = {
+      ...descriptorInput(
+        [
+          axis('x', 'space', 2),
+          axis('y', 'space', 2),
+          { ...axis('z', 'space', 2), entries: [{ conversion }, {}] },
+        ],
+        {
+          sampleType: 'int16',
+          components: [{ id: 'value', kind: 'scalar', unit: 'V', whiteIsZero: true }],
+        },
+      ),
+      noDataRange: [-20, -10] as const,
+    }
+    const descriptor = normalizeScientificDatasetDescriptor(described)
+    expect(descriptor).toMatchObject({
+      noDataRange: [-20, -10],
+      components: [{ unit: 'V', whiteIsZero: true }],
+    })
+    const at = (index: number) =>
+      resolveScientificPlaneComponents(descriptor, [{ axisId: 'z', index }])
+    // The rule of an index replaces what the component says about its samples.
+    expect(at(0)).toEqual([{ id: 'value', kind: 'scalar', whiteIsZero: true, conversion }])
+    expect(at(1)).toBe(descriptor.components)
+
+    for (const noDataRange of [[1], [2, 1], [0, Number.NaN], [1, 2, 3]])
+      expect(() => validateScientificDatasetDescriptor({ ...described, noDataRange })).toThrow(
+        'noDataRange',
+      )
+    for (const wrong of [{ whiteIsZero: false }, { valueTable: 'applied' }])
+      expect(() =>
+        validateScientificDatasetDescriptor({
+          ...described,
+          components: [{ id: 'value', kind: 'scalar', ...wrong }],
+        }),
+      ).toThrow('must be')
+  })
+
+  it('keeps further missing values and the range of valid samples', () => {
+    const input = descriptorInput([axis('x', 'space', 5), axis('y', 'space', 3)], {
+      sampleType: 'int16',
+      noDataValue: -999,
+    })
+    const descriptor = normalizeScientificDatasetDescriptor({
+      ...input,
+      otherNoDataValues: [-998, -997],
+      validRange: [-50, 400],
+    })
+    expect(descriptor).toMatchObject({
+      noDataValue: -999,
+      otherNoDataValues: [-998, -997],
+      validRange: [-50, 400],
+    })
+    expect(normalizeScientificDatasetDescriptor(input)).not.toHaveProperty('validRange')
+    expect(
+      normalizeScientificDatasetDescriptor({ ...input, otherNoDataValues: [] }),
+    ).not.toHaveProperty('otherNoDataValues')
+    for (const wrong of [
+      { otherNoDataValues: [Number.NaN] },
+      { otherNoDataValues: Array.from({ length: 257 }, (_, i) => i) },
+      { validRange: [1] },
+      { validRange: [2, 1] },
+      { validRange: [0, Number.POSITIVE_INFINITY] },
+    ])
+      expect(() => normalizeScientificDatasetDescriptor({ ...input, ...wrong })).toThrow(
+        expect.objectContaining({ code: 'INVALID_INPUT' }),
+      )
+  })
+
+  it('writes micrometers in one way, whatever the reader gives', () => {
+    const same = '\u00b5m'
+    const spellings = ['um', '\u00b5m', '\u03bcm', 'micron', 'Microns', 'micrometer', 'micrometres']
+    for (const unit of spellings) {
+      const { axes, components } = normalizeScientificDatasetDescriptor({
+        ...descriptorInput([{ ...axis('x', 'space', 2), unit }, axis('y', 'space', 2)]),
+        components: [{ id: 'height', kind: 'scalar', conversion: { scale: 2, offset: 0, unit } }],
+      })
+      expect([axes[0]?.unit, components[0]?.conversion?.unit]).toEqual([same, same])
+    }
+    // A molar concentration and other units stay as they are.
+    for (const unit of ['uM', '\u00b5M', 'mm', 'um/s', 'number']) {
+      const input = descriptorInput([{ ...axis('x', 'space', 2), unit }, axis('y', 'space', 2)])
+      expect(normalizeScientificDatasetDescriptor(input).axes[0]?.unit).toBe(unit)
+    }
+  })
+
   it('normalizes an honest one-dimensional spectral dataset without a synthetic axis', () => {
     const descriptor = new SyntheticScientificSeriesDataset().descriptor
     const lookup = normalizeScientificDatasetDescriptor({
@@ -350,6 +439,51 @@ describe('ScientificDataset descriptors', () => {
     )
     expect(Object.isFrozen(descriptor.spatialReference?.metadata?.geotiff)).toBe(true)
   })
+
+  it.each([
+    // Four source samples become one. A point is centered on them. An area keeps its corner.
+    { pixelInterpretation: 'pixel-is-area' as const, origin: [100, 200] },
+    { pixelInterpretation: 'pixel-is-point' as const, origin: [115, 195] },
+  ])(
+    'moves the full-resolution transform to a level that declares none on a $pixelInterpretation grid',
+    ({ pixelInterpretation, origin }) => {
+      const spatialReference = {
+        crs: { kind: 'projected' as const, authority: 'EPSG', code: 32618 },
+        pixelInterpretation,
+        pixelToModel: [10, 0, 100, 0, -10, 200] as const,
+        modelToPixel: [0.1, 0, -10, 0, -0.1, 20] as const,
+        bounds: { minX: 100, minY: 140, maxX: 180, maxY: 200 },
+        noData: { kind: 'scalar' as const, value: -9999 },
+      }
+      const lengths = (y: number, x: number) => [
+        { axisId: 'latitude', length: y },
+        { axisId: 'longitude', length: x },
+      ]
+      const descriptor = normalizeScientificDatasetDescriptor(
+        descriptorInput([axis('latitude', 'space', 6), axis('longitude', 'space', 8)], {
+          spatialReference,
+          capabilities: {
+            regionReads: true,
+            resolutionLevels: true,
+            planeReads: { kind: 'any-axis-pair' },
+          },
+          levels: [
+            { level: 0, axisLengths: lengths(6, 8) },
+            { level: 1, axisLengths: lengths(3, 2) },
+          ],
+        }),
+      )
+      expect(resolveScientificDescriptorAtResolutionLevel(descriptor, 0).spatialReference).toEqual(
+        spatialReference,
+      )
+      const [x = 0, y = 0] = origin
+      expect(resolveScientificDescriptorAtResolutionLevel(descriptor, 1).spatialReference).toEqual({
+        ...spatialReference,
+        pixelToModel: [40, 0, x, 0, -20, y],
+        modelToPixel: [0.025, 0, -x / 40, 0, -0.05, y / 20],
+      })
+    },
+  )
 
   it('rejects unusable or contradictory one-dimensional capabilities', () => {
     const base = {
@@ -868,6 +1002,21 @@ describe('ScientificDataset plane requests', () => {
     expect(supportsScientificPlaneRead(descriptor, ['z', 'x'])).toBe(true)
     expect(supportsScientificPlaneRead(descriptor, ['x', 'x'])).toBe(false)
     expect(supportsScientificPlaneRead(descriptor, ['x', 'missing'])).toBe(false)
+  })
+
+  it('lists plane fields with the likely match first and shows how to fix a 2D plane', () => {
+    const descriptor = normalizeScientificDatasetDescriptor(
+      descriptorInput([axis('x', 'space', 3), axis('y', 'space', 2)]),
+    )
+    const read = (request: unknown) => normalizeScientificPlaneReadRequest(descriptor, request)
+    expect(() => read({ axes: [] })).toThrow(
+      'axes. Use displayAxes, fixedIndices, resolutionLevel, x, y, width, height, signal.',
+    )
+    expect(() => read({ indices: {} })).toThrow(
+      'indices. Use fixedIndices, displayAxes, resolutionLevel',
+    )
+    expect(() => read({ heigth: 1 })).toThrow('heigth. Use height,')
+    expect(() => read({ displayAxes: ['x', 'y'] })).toThrow('fixedIndices: []')
   })
 
   it('normalizes X/Y/Z and singleton selections explicitly', () => {

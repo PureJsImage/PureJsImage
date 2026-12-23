@@ -1,6 +1,6 @@
 # Crop an avatar and resize a JPEG in the browser
 
-[Open in StackBlitz](https://stackblitz.com/fork/github/a-r-d/PureJsImage/tree/main/examples/migrations/playground?file=recipes.ts)
+[Open in StackBlitz](https://stackblitz.com/fork/github/PureJsImage/PureJsImage/tree/main/examples/migrations/playground?file=recipes.ts)
 or copy this directory into an empty folder. With Node.js 22.12 or newer,
 start the local server and open the URL it prints.
 
@@ -9,7 +9,7 @@ npm install
 npm run dev
 ```
 
-Both recipes run with PureJsImage 0.21.0. Jimp and Sharp are not installed.
+Both recipes run with PureJsImage 0.22.0. Jimp and Sharp are not installed.
 The included JPEG is the 1400 × 864 whole-slide viewer screenshot from the
 two migration guides. Compare the results or choose a JPEG from your device.
 The page processes files locally and accepts up to 12 MB and 24 megapixels.

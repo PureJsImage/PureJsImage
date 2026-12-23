@@ -4,17 +4,24 @@ import { encoderOptions as pngOptions, quantizeLayout } from './codecs/png-optio
 import {
   type DecodeScales,
   decodeScales,
+  type JpegSamplingInfo,
+  type JpegSubsampling,
+  jpegSubsampling,
   jpegWorkingFrame,
   plannedDecodeScale,
 } from './decode-scale.ts'
-import { invalidInput, limitExceeded, unsupportedOperation } from './errors.ts'
-import { imageExecutionPlanInput } from './execution-plan-contract.ts'
+import { invalidInput, limitExceeded, missingEncoder, unsupportedOperation } from './errors.ts'
+import {
+  imageExecutionPlanInput,
+  observeVariant,
+  type VariantObserver,
+} from './execution-plan-contract.ts'
 import {
   abortableSink,
   type DecodeScaleDenominator,
   type ExecutionContext,
-  orientationValue,
   planOutput,
+  readOrientation,
   readPreserved,
   selectDecodeScaleDenominator,
 } from './executor.ts'
@@ -23,10 +30,13 @@ import { validateImageDimensions } from './limits.ts'
 import { MemoryTemporaryStore } from './memory-temporary-store.ts'
 import { createOrientationTransform, type ExifOrientation } from './orient.ts'
 import {
+  type AvifEncodeOptions,
+  createAvifEncodeOperation,
   createJpegEncodeOperation,
   createPngEncodeOperation,
   createResizeOperation,
   createWebpEncodeOperation,
+  isMetadataOperation,
   type JpegEncodeOptions,
   metadataSelection,
   type PipelineOperation,
@@ -34,11 +44,16 @@ import {
   type ResizeOptions,
   type WebpEncodeOptions,
 } from './pipeline.ts'
+import { canvasColorSpace, decodeColorOptions } from './pipeline-color.ts'
 import { normalizePixelBlocks, type PixelBlock, pixelBytesPerPixel } from './pixel.ts'
-import { describePrecisionExecution, negotiateEncoderOptions } from './precision-plan.ts'
+import {
+  describePrecisionExecution,
+  encoderPixelFormatsFor,
+  negotiateEncoderOptions,
+} from './precision-plan.ts'
 import { createResizeTransform } from './resize.ts'
 import type { CollectedOutput } from './runtime.ts'
-import type { ImageSink } from './sink.ts'
+import { type ImageSink, sinkSignal } from './sink.ts'
 import { bindImageSourceSignal, withSourceSession } from './source.ts'
 import {
   measurePass,
@@ -55,6 +70,7 @@ export type ImageVariant = ResizeOptions & { readonly sink?: ImageSink } & (
         readonly format: 'jpeg'
         readonly options?: Omit<JpegEncodeOptions, 'preserveCoefficients' | 'trimEdges'>
       }
+    | { readonly format: 'avif'; readonly options?: AvifEncodeOptions }
     | { readonly format: 'webp'; readonly options?: WebpEncodeOptions }
     | { readonly format: 'png'; readonly options?: PngEncodeOptions }
   )
@@ -65,10 +81,12 @@ export interface VariantOptions extends AbortOptions {
   readonly maxBatchBytes?: number
   /** Conservative managed buffer limit for reference JPEG thumbnails. */
   readonly maxWorkingBytes?: number
+  /** @internal */
+  readonly [observeVariant]?: VariantObserver
 }
 
 export interface VariantPass {
-  readonly reason: 'initial' | 'batch-limit' | 'decode-scale' | 'working-memory'
+  readonly reason: 'initial' | 'batch-limit' | 'decode-scale' | 'working-memory' | 'color'
   readonly workingMemory?: WorkingMemoryPlan
   readonly outputs: readonly {
     readonly name: string
@@ -80,7 +98,7 @@ export interface VariantPass {
   }[]
 }
 
-type VariantDecoder = ImageDecoder & { readonly [decodeScales]?: DecodeScales }
+type VariantDecoder = ImageDecoder & JpegSamplingInfo & { readonly [decodeScales]?: DecodeScales }
 
 const encoderOperation = (request: ImageVariant) => {
   const options = request.options
@@ -91,12 +109,14 @@ const encoderOperation = (request: ImageVariant) => {
       if (options && ('preserveCoefficients' in options || 'trimEdges' in options))
         throw unsupportedOperation('JPEG coefficient transforms cannot resize variants')
       return createJpegEncodeOperation(request.options ?? {})
+    case 'avif':
+      return createAvifEncodeOperation(request.options ?? {})
     case 'webp':
       return createWebpEncodeOperation(request.options ?? {})
     case 'png':
       return createPngEncodeOperation(request.options ?? {})
     default:
-      throw invalidInput('Variant format must be jpeg, webp or png')
+      throw invalidInput('Variant format must be jpeg, webp, avif or png')
   }
 }
 
@@ -130,8 +150,7 @@ const prepare = (
     }
     const encode = encoderOperation(request)
     const binding = context.registry.getPixelOutput(format)
-    if (!binding?.codec.createEncoder)
-      throw unsupportedOperation(`${format} encoding is not implemented`)
+    if (!binding?.codec.createEncoder) throw missingEncoder(format, binding)
     const create = binding.encoder(binding.codec.createEncoder).bind(binding.codec)
     const operation = createResizeOperation(resize)
     if (operation.type !== 'resize') throw invalidInput('Invalid resize operation')
@@ -144,6 +163,7 @@ const prepare = (
       position,
       background,
       withoutEnlargement,
+      operation.withoutReduction,
       kernel,
       colorSpace,
     ])
@@ -177,11 +197,10 @@ const planVariant = (
     orientation,
   )
   const scaleDenominator = selectDecodeScaleDenominator(
-    decoder.width,
-    decoder.height,
     decoderRegion,
     stages,
     decoder.capabilities.scaledDecode,
+    decoder[jpegSubsampling],
   )
   const inputWidth = decoder.width / scaleDenominator
   const inputHeight = decoder.height / scaleDenominator
@@ -189,16 +208,14 @@ const planVariant = (
     width: inputWidth,
     height: inputHeight,
     pixelFormat: decoder.pixelFormat,
-    ...(decoder.colorSemantics && { colorSemantics: decoder.colorSemantics }),
+    colorSemantics: decoder.colorSemantics,
     operations: stages,
     sourceOrientation: orientation,
     requireExplicitConversion: context.codec.format === 'jpegxl',
     decoderExecution: decoder.execution,
     encoderFormat: format,
-    ...(codec.encoderPixelFormats && { encoderPixelFormats: codec.encoderPixelFormats }),
-    ...(codec.acceptsColorSemantics && {
-      encoderAcceptsColorSemantics: codec.acceptsColorSemantics,
-    }),
+    encoderPixelFormats: encoderPixelFormatsFor(codec, options),
+    encoderAcceptsColorSemantics: codec.acceptsColorSemantics,
   })
   const last = precision.stages.at(-1)
   if (!last) throw invalidInput('Missing variant resize')
@@ -227,6 +244,9 @@ const planVariant = (
     let pixels = sourceFormat
     for (const stage of stages) {
       if (stage.type === 'resize') {
+        // Filtering at the same size would only clear the color of transparent pixels.
+        const { width, height, fit, colorSpace } = stage
+        if (width === w && height === h && fit === 'fill' && !colorSpace) continue
         const resize = createResizeTransform(
           w,
           h,
@@ -260,6 +280,7 @@ const planVariant = (
     apply,
     key: request.key + pixelFormat,
     operations,
+    stages,
     bytes: width * height * Math.max(4, pixelBytesPerPixel(pixelFormat)),
     create: request.create,
     sink: request.sink,
@@ -498,7 +519,7 @@ const writeBatch = async <Output extends Uint8Array>(
   batch: Batch,
   results: Record<string, Output | undefined>,
   metadata: PreservedMetadata | undefined,
-  signal?: AbortSignal,
+  { signal, [observeVariant]: observe }: VariantOptions,
 ) => {
   const { threads, limits, runtime } = context
   const active = new Map<string, ImageEncoder>()
@@ -510,6 +531,7 @@ const writeBatch = async <Output extends Uint8Array>(
         ? { sink: item.sink, result: () => undefined }
         : context.platform.createCollectedOutput()
       pending.set(item.name, output)
+      if (signal) output.sink[sinkSignal]?.(signal)
       const reservation = batch.workingMemory?.buffers.find(
         (b) => b.kind === 'collection' && b.outputs[0] === item.name,
       )
@@ -522,7 +544,7 @@ const writeBatch = async <Output extends Uint8Array>(
         ...(signal && { signal }),
         ...(metadata && { metadata }),
       })
-      active.set(item.name, encoder)
+      active.set(item.name, observe ? observe(item.name, encoder, item.encoding) : encoder)
     }
     await render(decoder, batch.items, active, signal)
     for (const encoder of active.values()) {
@@ -579,15 +601,21 @@ const run = async <Input, Output extends Uint8Array>(
   }
   if (
     context.outputMode !== 'pixels' ||
-    operations.some(
-      (op) => op.type !== 'keepExif' && op.type !== 'keepIcc' && op.type !== 'autoOrient',
-    )
+    operations.some((op) => !isMetadataOperation(op.type) && op.type !== 'autoOrient')
   )
-    throw unsupportedOperation('Variants accept still images with autoOrient, keepExif and keepIcc')
+    throw unsupportedOperation(
+      'Variants accept still images with autoOrient, keepExif, keepIcc and keepXmp',
+    )
   const { signal, maxBatchBytes = 64 * 1024 * 1024 } = options
   if (!Number.isSafeInteger(maxBatchBytes) || maxBatchBytes < 1)
     throw invalidInput('Invalid maxBatchBytes')
   const entries = prepare(context, operations, requests)
+  if (
+    operations.some((op) => op.type === 'keepXmp') &&
+    entries.some((entry) => entry.format !== 'avif')
+  ) {
+    throw unsupportedOperation('XMP preservation requires AVIF output for every variant')
+  }
   if (layout) for (const entry of entries) thumbnail(entry.operations)
   const source = bindImageSourceSignal(context.source, signal)
   return withSourceSession(source, async () => {
@@ -595,25 +623,35 @@ const run = async <Input, Output extends Uint8Array>(
     const { codec, limits, threads } = context
     if (!codec.createDecoder)
       throw unsupportedOperation(`${codec.format} decoding is not implemented`)
-    const { exif, icc } = await readPreserved({ ...context, source }, operations, signal)
-    const orientation = operations.some((op) => op.type === 'autoOrient')
-      ? orientationValue(
-          (await codec.metadata(source, limits, metadataSelection(context, signal))).orientation,
-        )
-      : 1
+    const selected = { ...context, source }
+    const { exif, icc, xmp } = await readPreserved(
+      selected,
+      entries[0]?.operations ?? operations,
+      signal,
+    )
+    const orientation = await readOrientation(selected, operations, signal)
     const createDecoder = codec.createDecoder.bind(codec)
-    const open = (): Promise<VariantDecoder> =>
+    const nativePng =
+      (codec.format === 'png' || codec.format === 'qoi') &&
+      entries.some((entry) => entry.format === 'png')
+    const webFormat = entries.find((entry) => entry.format !== 'png')?.format
+    const open = (outputFormat = nativePng ? 'png' : webFormat): Promise<VariantDecoder> =>
       createDecoder(source, limits, {
         ...metadataSelection(context, signal),
+        ...decodeColorOptions(codec.format, operations, context.colorOutput, outputFormat),
         ...(layout && { [jpegWorkingFrame]: layout }),
         ...(threads !== undefined && { threads }),
         ...(context.alphaOutput && { alphaOutput: context.alphaOutput }),
         ...(context.hdrOutput && { hdrOutput: context.hdrOutput }),
-        ...(context.colorOutput && { colorOutput: context.colorOutput }),
         preserveIcc: !!icc,
         tolerantDecoding: context.tolerantDecoding,
         ...(codec.format === 'jpeg' && {
-          [plannedDecodeScale](width: number, height: number) {
+          [plannedDecodeScale](
+            width: number,
+            height: number,
+            _canCrop?: boolean,
+            sampling?: JpegSubsampling,
+          ) {
             let largest: DecodeScaleDenominator = 8
             for (const entry of entries) {
               const { decoderRegion, stages } = planOutput(
@@ -623,7 +661,7 @@ const run = async <Input, Output extends Uint8Array>(
                 entry.operations,
                 orientation,
               )
-              const scale = selectDecodeScaleDenominator(width, height, decoderRegion, stages, true)
+              const scale = selectDecodeScaleDenominator(decoderRegion, stages, true, sampling)
               if (scale < largest) largest = scale
             }
             return largest
@@ -631,12 +669,34 @@ const run = async <Input, Output extends Uint8Array>(
         }),
       })
     let decoder = await open()
-    const items = entries.map((entry) => planVariant(context, decoder, orientation, entry, !!icc))
+    // A native PNG and an sRGB thumbnail can require different samples before resizing.
+    const color = decoder.colorSemantics
+    const separateColor =
+      nativePng &&
+      webFormat &&
+      color?.provenance === 'container-signaled' &&
+      (icc || canvasColorSpace(color) !== 'srgb')
+    const limit = Math.min(maxBatchBytes, limits.maxDecodedBytes)
     const groups = batches(
-      items,
+      entries
+        .filter((entry) => !separateColor || entry.format === 'png')
+        .map((entry) => planVariant(context, decoder, orientation, entry, !!icc)),
       !!decoder[decodeScales] || (codec.format === 'jpeg' && decoder.capabilities.progressive),
-      Math.min(maxBatchBytes, limits.maxDecodedBytes),
+      limit,
     )
+    const nativePasses = groups.length
+    const web = separateColor ? await open(webFormat) : undefined
+    if (web) {
+      const converted = batches(
+        entries
+          .filter((entry) => entry.format !== 'png')
+          .map((entry) => planVariant(context, web, orientation, entry, !!icc)),
+        false,
+        limit,
+      )
+      if (converted[0]) converted[0].reason = 'color'
+      groups.push(...converted)
+    }
     const passes =
       layout && maxWorkingBytes !== undefined
         ? budgetPasses(groups, layout, orientation, maxWorkingBytes)
@@ -656,11 +716,16 @@ const run = async <Input, Output extends Uint8Array>(
       layout.inspectOnly = false
       decoder = await open()
     }
-    const metadata = exif || icc ? { ...(exif && { exif }), ...(icc && { icc }) } : undefined
+    const metadata =
+      exif || icc || xmp
+        ? { ...(exif && { exif }), ...(icc && { icc }), ...(xmp && { xmp }) }
+        : undefined
     for (const [index, pass] of passes.entries()) {
       throwIfAborted(signal)
-      if (index > 0 && !layout) decoder = await open()
-      await writeBatch(context, decoder, pass, results, metadata, signal)
+      if (web && index === nativePasses) decoder = web
+      else if (index > 0 && !layout)
+        decoder = await open(index > nativePasses ? webFormat : undefined)
+      await writeBatch(context, decoder, pass, results, metadata, options)
     }
     throwIfAborted(signal)
     return { plan, results }

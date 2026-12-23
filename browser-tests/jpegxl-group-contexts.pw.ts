@@ -3,7 +3,7 @@ import { verifyJpegXlGroupContexts } from '../tests/helpers/jpegxl-group-context
 
 test('spatial histogram selectors preserve complete coefficients in browsers', async ({ page }) => {
   const expected = await verifyJpegXlGroupContexts(true)
-  await page.goto('/compatibility.html')
+  await page.goto('/codec-validation.html')
   const actual = await page.evaluate(async () => {
     const path = '/jpegxl-pipeline.js'
     const module = await import(path)

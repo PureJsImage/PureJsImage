@@ -1,5 +1,6 @@
 import type { AbortOptions } from '../abort.ts'
-import type { RasterBlock, RasterSampleType } from '../raster.ts'
+import type { DecodeCounter, RasterBlock, RasterSampleType } from '../raster.ts'
+import type { ScientificAxisDescriptor, ScientificPlaneStorage } from './dataset.ts'
 
 /** Metadata for one logical channel of a native numeric raster. */
 export interface RasterChannelInfo {
@@ -33,6 +34,7 @@ export interface RasterPlaneRequest extends AbortOptions {
   readonly y?: number
   readonly width?: number
   readonly height?: number
+  readonly counter?: DecodeCounter
 }
 
 /**
@@ -49,6 +51,8 @@ export interface MultidimensionalRasterDataset {
   readonly sizeZ: number
   readonly sizeC: number
   readonly sizeT: number
+  /** Calibrated times in frame order, when available. */
+  readonly timeAxis?: Pick<ScientificAxisDescriptor, 'coordinates' | 'unit' | 'calibration'>
   readonly sampleType: RasterSampleType
   readonly dimensionOrder: string
   readonly channels: readonly RasterChannelInfo[]
@@ -58,8 +62,19 @@ export interface MultidimensionalRasterDataset {
   readonly originX?: PhysicalPixelSize
   readonly originY?: PhysicalPixelSize
   readonly originZ?: PhysicalPixelSize
+  /** A stored sample equal to this value is missing. */
   readonly noDataValue?: number
+  /** A stored sample inside this range, including either end, is missing. */
+  readonly noDataRange?: readonly [low: number, high: number]
+  /** Other stored values that mark missing samples. */
+  readonly otherNoDataValues?: readonly number[]
+  /** A stored sample outside this range is missing. */
+  readonly validRange?: readonly [minimum: number, maximum: number]
   readonly metadata?: Readonly<Record<string, string>>
 
+  /** How the file stores a plane. A dataset that states it also raises `counter` of a request. */
+  storage?(
+    plane: Readonly<Pick<RasterPlaneRequest, 'z' | 'c' | 't' | 'resolutionLevel'>>,
+  ): Promise<ScientificPlaneStorage | undefined>
   readPlane(options: Readonly<RasterPlaneRequest>): AsyncIterable<RasterBlock>
 }

@@ -1,8 +1,8 @@
 import type { AbortOptions } from '../../abort.ts'
 import { throwIfAborted } from '../../abort.ts'
-import { invalidInput, limitExceeded } from '../../errors.ts'
+import { checkFileEnd, invalidInput, limitExceeded } from '../../errors.ts'
 import type { RasterBlock } from '../../raster.ts'
-import { readExactly, type ImageSource } from '../../source.ts'
+import { type ImageSource, readExactly } from '../../source.ts'
 import type {
   NormalizedScientificDatasetDescriptor,
   ScientificDataset,
@@ -14,6 +14,7 @@ import {
   normalizeScientificMetadataObject,
   normalizeScientificPlaneReadRequest,
 } from '../dataset.ts'
+import { oneTileShape } from '../plane-storage.ts'
 import type {
   ScientificDocument,
   ScientificOpenContext,
@@ -113,6 +114,7 @@ const parseBlockfile = async (
     throw limitExceeded(`BLO header exceeds ${limits.maxHeaderBytes} bytes`)
   const recordBytes = 6 + framePixels
   const expected = dataOffset2 + frames * recordBytes
+  checkFileEnd(expected, source.size)
   if (!Number.isSafeInteger(expected) || expected !== source.size)
     throw invalidInput('BLO file size does not match its dimensions')
   const noteBytes = await readExactly(
@@ -146,6 +148,7 @@ class BlockfileDiffractionDataset implements ScientificDataset {
   readonly #source: ImageSource
   readonly #parsed: ParsedBlockfile
   readonly #limits: Readonly<ResolvedLimits>
+  readonly storage: ReturnType<typeof oneTileShape>
 
   constructor(
     source: ImageSource,
@@ -156,6 +159,7 @@ class BlockfileDiffractionDataset implements ScientificDataset {
     this.#source = source
     this.#parsed = parsed
     this.#limits = limits
+    this.storage = oneTileShape(parsed.dpSize, 1)
     const diffractionStep = parsed.sdp === 0 ? undefined : 100 / parsed.sdp
     this.descriptor = normalizeScientificDatasetDescriptor({
       schemaVersion: 1,
@@ -266,7 +270,7 @@ class BlockfileDiffractionDataset implements ScientificDataset {
         operations += 1
         if (operations > this.#limits.maxReadOperations)
           throw limitExceeded('BLO request exceeds maxReadOperations')
-        const fileY = this.#parsed.dpSize - 1 - (selected.y + localY + row)
+        const fileY = selected.y + localY + row
         const bytes = await readExactly(
           this.#source,
           recordOffset + 6 + fileY * this.#parsed.dpSize + selected.x,
@@ -275,6 +279,7 @@ class BlockfileDiffractionDataset implements ScientificDataset {
         )
         data.set(bytes, row * rowBytes)
       }
+      this.storage.counts.tiles += height
       yield {
         x: selected.x,
         y: selected.y + localY,

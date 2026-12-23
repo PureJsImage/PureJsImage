@@ -1,11 +1,27 @@
 import sharp from 'sharp'
 import { expect, it } from 'vitest'
-import { createImageLibrary, ImageError, type RawInputOptions } from '../src/index.ts'
-import { pngCodec } from '../src/codec-entries/png.ts'
 import { jpegCodec } from '../src/codec-entries/jpeg.ts'
+import { pngCodec } from '../src/codec-entries/png.ts'
+import { createImageLibrary, ImageError, type RawInputOptions } from '../src/index.ts'
 
 const images = createImageLibrary([pngCodec, jpegCodec])
 const one = { width: 1, height: 1, format: 'rgba8' } as const
+
+it('explains how to register an encoder and request another raw format', async () => {
+  const image = createImageLibrary([]).fromRaw(new Uint8Array(4), one)
+  await expect(image.png().toBuffer()).rejects.toThrow(
+    'Register pngCodec from purejsimage/codecs/png',
+  )
+  const invalid = { signal: new AbortController().signal }
+  Object.assign(invalid, { format: 'rgb8' })
+  await expect(image.toRaw(invalid)).rejects.toThrow(
+    "convertPixelFormat({ format: 'rgb8', alphaRemoval: { mode: 'discard' } }).toRaw()",
+  )
+  const rgb = await image
+    .convertPixelFormat({ format: 'rgb8', alphaRemoval: { mode: 'discard' } })
+    .toRaw()
+  expect(rgb.format).toBe('rgb8')
+})
 
 it.each(['borrow', 'copy'] as const)(
   'reads padded, offset rows across block boundaries (%s)',
@@ -189,6 +205,14 @@ it('reports color and alpha added by rotation and grayscale lookup tables', asyn
     colorSemantics: { family: 'rgb', alpha: 'straight' },
   })
   expect(mapped.data[3]).toBe(127)
+})
+
+it('reports the channels added when padding an RGB image with transparency', async () => {
+  const rgb = images.fromRaw(Uint8Array.of(20, 40, 80), { width: 1, height: 1, format: 'rgb8' })
+  const padded = rgb.resize({ width: 1, height: 3, fit: 'contain' })
+  expect(await padded.metadata()).toMatchObject({ channels: 4, hasAlpha: true })
+  expect((await padded.toRaw()).format).toBe('rgba8')
+  expect((await padded.extractChannel('alpha').toRaw()).data).toEqual(Uint8Array.of(0, 255, 0))
 })
 
 it('checks the byte width of each raw stage even before converting to a smaller output', async () => {

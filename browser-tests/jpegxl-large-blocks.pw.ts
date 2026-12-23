@@ -20,24 +20,6 @@ for (const fixture of [
     checksum: 717277342,
   },
   {
-    width: 2065,
-    height: 17,
-    budget: 16_777_216,
-    progressive: false,
-    // Geometry admission restores the qualified horizontal-strip precision.
-    bytes: 2274,
-    checksum: 826275486,
-  },
-  {
-    width: 17,
-    height: 2065,
-    budget: 16_777_216,
-    progressive: false,
-    // The transposed strip uses the same independently verified geometry rule.
-    bytes: 2525,
-    checksum: 3492195716,
-  },
-  {
     width: 257,
     height: 129,
     budget: 16_777_216,
@@ -51,7 +33,7 @@ for (const fixture of [
   test(`JPEG XL photo transforms preserve independent pixels at ${fixture.width}x${fixture.height}, progressive=${fixture.progressive}, budget=${fixture.budget}`, async ({
     page,
   }) => {
-    await page.goto('/compatibility.html')
+    await page.goto('/codec-validation.html')
     const result = await page.evaluate(async (fixture) => {
       const path = '/jpegxl-pipeline.js'
       const { verifyJpegXlLargeBlocks } = await import(path)

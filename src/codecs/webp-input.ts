@@ -7,9 +7,12 @@ import type {
 } from '../codec.ts'
 import { invalidInput, truncatedInput, unsupportedOperation } from '../errors.ts'
 import { type ImageLimits, resolveImageLimit, validateImageDimensions } from '../limits.ts'
+import { exifOrientation } from '../metadata.ts'
 import type { PixelBlock } from '../pixel.ts'
 import { type ImageSource, readExactly } from '../source.ts'
+import { maxOrientationPacketBytes, xmpOrientation } from '../xmp-orientation.ts'
 import type { RgbIccTransform } from './icc.ts'
+import { isJpegExif } from './jpeg-metadata.ts'
 import type { WebpAcceleration, WebpAccelerationRequest, WebpKernel } from './webp-acceleration.ts'
 
 export type {
@@ -37,6 +40,7 @@ export interface ParsedWebp {
   readonly alpha: WebpChunk | undefined
   readonly icc: WebpChunk | undefined
   readonly exif: WebpChunk | undefined
+  readonly xmp: WebpChunk | undefined
   readonly colorTransform: RgbIccTransform | undefined
 }
 
@@ -101,6 +105,7 @@ export const parseWebp = async (data: Uint8Array): Promise<ParsedWebp> => {
   let extendedAlpha = false
   let extendedIcc = false
   let extendedExif = false
+  let extendedXmp = false
   let animated = false
   let frames = 0
   let loop = 0
@@ -109,6 +114,7 @@ export const parseWebp = async (data: Uint8Array): Promise<ParsedWebp> => {
   let alpha: WebpChunk | undefined
   let icc: WebpChunk | undefined
   let exif: WebpChunk | undefined
+  let xmp: WebpChunk | undefined
   let imageDataStarted = false
   let offset = 12
   while (offset < end) {
@@ -139,6 +145,7 @@ export const parseWebp = async (data: Uint8Array): Promise<ParsedWebp> => {
       extendedIcc = (flags & 0x20) !== 0
       extendedAlpha = (flags & 0x10) !== 0
       extendedExif = (flags & 0x08) !== 0
+      extendedXmp = (flags & 0x04) !== 0
       animated = (flags & 0x02) !== 0
       canvasWidth = uint24(data, payload + 4) + 1
       canvasHeight = uint24(data, payload + 7) + 1
@@ -151,6 +158,10 @@ export const parseWebp = async (data: Uint8Array): Promise<ParsedWebp> => {
       if (!extended) throw invalidInput('WebP EXIF chunk is missing VP8X')
       if (exif) throw invalidInput('WebP contains multiple EXIF chunks')
       exif = chunk
+    } else if (type === 'XMP ') {
+      // Only one packet advertised by VP8X can supply orientation.
+      xmp = extendedXmp && length <= maxOrientationPacketBytes ? chunk : undefined
+      extendedXmp = false
     } else if (type === 'ANIM') {
       imageDataStarted = true
       if (length < 6) throw truncatedInput('WebP ANIM chunk is truncated')
@@ -212,6 +223,7 @@ export const parseWebp = async (data: Uint8Array): Promise<ParsedWebp> => {
     alpha,
     icc,
     exif,
+    xmp,
     colorTransform: icc
       ? (await import('./webp-icc.ts')).parseRgbIccTransform(
           data.subarray(icc.offset, icc.offset + icc.length),
@@ -558,6 +570,12 @@ export const decodeWebp = async (
   return decoder
 }
 
+export const webpExif = (data: Uint8Array, chunk: WebpChunk): Uint8Array => {
+  const payload = data.subarray(chunk.offset, chunk.offset + chunk.length)
+  // Some writers include the JPEG Exif prefix before the TIFF directory.
+  return isJpegExif(payload) ? payload.subarray(6) : payload
+}
+
 export const webpRasterInput: ImageCodec = {
   format: 'webp',
   mimeTypes: ['image/webp'],
@@ -565,8 +583,13 @@ export const webpRasterInput: ImageCodec = {
   detect: isWebp,
   selection: { frames: true, resolutionLevels: false },
   async metadata(source: ImageSource, limits: ImageLimits): Promise<ImageMetadata> {
-    const parsed = await parseWebp(await input(source))
+    const data = await input(source)
+    const parsed = await parseWebp(data)
     validateImageDimensions(parsed.width, parsed.height, parsed.frames, limits)
+    const { exif, xmp } = parsed
+    let orientation = exif && exifOrientation(webpExif(data, exif))
+    if (orientation === undefined && xmp)
+      orientation = xmpOrientation(data.subarray(xmp.offset, xmp.offset + xmp.length))
     return {
       width: parsed.width,
       height: parsed.height,
@@ -576,6 +599,7 @@ export const webpRasterInput: ImageCodec = {
       colorSpace: 'srgb',
       bitDepth: 8,
       frames: parsed.frames,
+      ...(orientation !== undefined ? { orientation } : {}),
     }
   },
   createDecoder: decodeWebp,

@@ -208,6 +208,40 @@ describe('GeoTIFF geo reader', () => {
     expect(() => JSON.stringify(report)).not.toThrow()
   })
 
+  it('retains pixel samples and control points without reporting an affine', async () => {
+    const bytes = await fixture('classic-deflate-rgb-nodata.tif')
+    // Replace ModelPixelScaleTag with an unknown tag, leaving the tiepoint.
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+    const ifd = view.getUint32(4, true)
+    for (let i = 0; i < view.getUint16(ifd, true); i++) {
+      const tag = ifd + 2 + 12 * i
+      if (view.getUint16(tag, true) === 33550) view.setUint16(tag, 33549, true)
+    }
+    const doc = await openGeo(bytes)
+    expect(doc.datasets).toHaveLength(0)
+    await expect(doc.openDataset('series-0')).rejects.toThrow('Unknown GeoTIFF')
+    const profile = (await doc.inspectStructure()).geospatialMetadata[0]
+    expect(profile?.affine).toBeUndefined()
+    expect(profile?.tiepoints).toMatchObject([
+      { raster: { x: 0, y: 0 }, model: { x: 500000, y: 4500000 } },
+    ])
+    expect(profile?.diagnostics[0]?.code).toBe('UNSUPPORTED_GCP_WARP')
+    if (!doc.pixelSpace) throw new Error('Missing pixel-space document')
+    const d = await doc.pixelSpace.openDataset('series-0')
+    const data: number[] = []
+    for await (const block of d.readPlane({
+      displayAxes: ['x', 'y'],
+      fixedIndices: [],
+      x: 0,
+      y: 0,
+      width: 1,
+      height: 1,
+    }))
+      data.push(...block.data)
+    expect(data).toEqual([3, 64, 125])
+    await doc.close?.()
+  })
+
   it('reports user-defined projected CRS evidence as incomplete instead of unknown', async () => {
     const bytes = setInlineGeoKeyValue(
       await fixture('classic-deflate-rgb-nodata.tif'),
@@ -226,6 +260,19 @@ describe('GeoTIFF geo reader', () => {
       expect.objectContaining({ code: 'incomplete-crs', severity: 'warning' }),
     )
     expect(reference.diagnostics.some(({ code }) => code === 'unknown-crs')).toBe(false)
+  })
+
+  it('keeps the base datum separate from a custom projection', async () => {
+    const custom = setInlineGeoKeyValue(
+      await fixture('classic-deflate-rgb-nodata.tif'),
+      3072,
+      32767,
+    )
+    const bytes = replaceGeoKeyWithInlineValue(custom, 3073, 2048, 4326)
+    const reference = (await (await openGeo(bytes)).openDataset('series-0')).descriptor
+      .spatialReference
+    expect(reference.code).toBeUndefined()
+    expect(reference.coordinateSystemType).toBe('projected')
   })
 
   it('preserves user-defined projected unit evidence without inventing an EPSG CRS', async () => {
@@ -308,9 +355,9 @@ describe('GeoTIFF geo reader', () => {
     expect(ranges.every(([start, end]) => end - start + 1 < bytes.byteLength)).toBe(true)
   })
 
-  it('accepts an explicit range-backed object-size limit for large COGs', async () => {
+  it('opens a large COG by ranges and keeps an explicit object-size limit', async () => {
     const bytes = await fixture('classic-deflate-rgb-nodata.tif')
-    const advertisedSize = 128 * 1_024 * 1_024 + 1
+    const advertisedSize = 256 * 1_024 * 1_024 + 1
     const source: ImageSource = {
       size: advertisedSize,
       async read(offset, length) {
@@ -321,9 +368,9 @@ describe('GeoTIFF geo reader', () => {
       primary: { id: 'large-cog', name: 'large-cog.tif', source },
     } as const
 
-    await expect(geoTiffReader.open(context)).rejects.toThrow('maxInputBytes')
-    const reader = createGeoTiffReader({ limits: { maxInputBytes: advertisedSize } })
-    const document = await reader.open(context)
+    const limited = createGeoTiffReader({ limits: { maxInputBytes: advertisedSize - 1 } })
+    await expect(limited.open(context)).rejects.toThrow('maxInputBytes')
+    const document = await geoTiffReader.open(context)
     expect((await document.openDataset('series-0')).descriptor.grid).toMatchObject({
       width: 16,
       height: 16,

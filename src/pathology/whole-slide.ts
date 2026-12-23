@@ -1,5 +1,7 @@
 import type { AbortOptions } from '../abort.ts'
 import type { PixelBlock, PixelFormat } from '../pixel.ts'
+import type { DecodeCounter } from '../raster.ts'
+import type { ScientificPlaneStorage } from '../scientific/dataset.ts'
 
 export interface WholeSlideImageMetadata {
   readonly compression: number
@@ -26,6 +28,8 @@ export interface WholeSlideLevel {
   readonly tileWidth?: number
   readonly tileHeight?: number
 
+  /** How the file stores this level. A level that states it also raises `counter` of a read. */
+  storage?(): Promise<ScientificPlaneStorage | undefined>
   tile(column: number, row: number, options?: Readonly<AbortOptions>): AsyncIterable<PixelBlock>
 }
 
@@ -35,6 +39,7 @@ export interface WholeSlideRegionRequest extends AbortOptions {
   readonly y: number
   readonly width: number
   readonly height: number
+  readonly counter?: DecodeCounter
 }
 
 export interface WholeSlideAssociatedImageRequest extends AbortOptions {
@@ -42,6 +47,7 @@ export interface WholeSlideAssociatedImageRequest extends AbortOptions {
   readonly y?: number
   readonly width?: number
   readonly height?: number
+  readonly counter?: DecodeCounter
 }
 
 export interface WholeSlideAssociatedImage {
@@ -52,6 +58,8 @@ export interface WholeSlideAssociatedImage {
   readonly format?: PixelFormat
   readonly metadata?: WholeSlideImageMetadata
 
+  /** How the file stores this image. An image that states it also raises `counter` of a read. */
+  storage?(): Promise<ScientificPlaneStorage | undefined>
   read(options?: Readonly<WholeSlideAssociatedImageRequest>): AsyncIterable<PixelBlock>
 }
 

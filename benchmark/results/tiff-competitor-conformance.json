@@ -1,7 +1,7 @@
 {
   "schemaVersion": 3,
-  "generatedAt": "2026-11-23T21:44:17.983Z",
-  "nodeVersion": "v24.16.0",
+  "generatedAt": "2026-12-22T20:18:24.927Z",
+  "nodeVersion": "v26.15.1",
   "platform": "linux",
   "architecture": "x64",
   "oracle": "sharp with ImageMagick fallback",
@@ -15,16 +15,16 @@
     ]
   },
   "purejsimage": {
-    "packageVersion": "0.21.0",
-    "gitCommit": "c341a4c68dba1e8d44b21de1ac7de3493e7d223a",
-    "dirty": false
+    "packageVersion": "0.29.0",
+    "gitCommit": "7b64ae6b09fb23f9f019962d344fed5bef29a28c",
+    "dirty": true
   },
   "versions": {
     "geotiff": "3.0.5",
     "utif2": "4.1.0",
     "tiff": "7.1.3",
     "image-js": "1.7.0",
-    "jimp": "1.7.0"
+    "jimp": "2.3.1"
   },
   "settings": {
     "timeoutMs": 30000,
@@ -40,8 +40,8 @@
       "attempted": 154,
       "rgbaCompared": 106,
       "decoded": 104,
-      "exact": 57,
-      "mismatch": 47,
+      "exact": 64,
+      "mismatch": 40,
       "unsupported": 0,
       "error": 0,
       "oracleFailure": 2,
@@ -134,19 +134,19 @@
       "corpusFiles": 154,
       "attempted": 154,
       "rgbaCompared": 106,
-      "decoded": 73,
+      "decoded": 78,
       "exact": 48,
-      "mismatch": 25,
+      "mismatch": 30,
       "unsupported": 0,
-      "error": 29,
+      "error": 24,
       "oracleFailure": 2,
       "timeout": 2,
-      "processCrash": 3,
+      "processCrash": 0,
       "notComparable": 44,
-      "malformedRejected": 0,
+      "malformedRejected": 3,
       "malformedAccepted": 1,
       "malformedTimeout": 0,
-      "malformedCrash": 3
+      "malformedCrash": 0
     }
   ],
   "records": [
@@ -251,7 +251,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 63.803439000000026,
+      "decodeMilliseconds": 48.51998800000007,
       "errorCode": null,
       "errorMessage": null
     },
@@ -266,7 +266,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 15.417525000000069,
+      "decodeMilliseconds": 8.040288000000032,
       "errorCode": null,
       "errorMessage": null
     },
@@ -281,7 +281,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 6.132439999999974,
+      "decodeMilliseconds": 3.3175370000000157,
       "errorCode": null,
       "errorMessage": null
     },
@@ -296,7 +296,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 3.4831470000001445,
+      "decodeMilliseconds": 2.1871659999999906,
       "errorCode": null,
       "errorMessage": null
     },
@@ -311,7 +311,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 10.163461999999981,
+      "decodeMilliseconds": 4.653745000000015,
       "errorCode": null,
       "errorMessage": null
     },
@@ -326,7 +326,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 43.06501199999991,
+      "decodeMilliseconds": 18.653436,
       "errorCode": null,
       "errorMessage": null
     },
@@ -341,7 +341,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 33.986553999999956,
+      "decodeMilliseconds": 45.78071799999998,
       "errorCode": null,
       "errorMessage": null
     },
@@ -356,7 +356,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 4.950640000000021,
+      "decodeMilliseconds": 2.3832649999999944,
       "errorCode": null,
       "errorMessage": null
     },
@@ -371,7 +371,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 1.5573700000001054,
+      "decodeMilliseconds": 1.0256840000000125,
       "errorCode": null,
       "errorMessage": null
     },
@@ -386,7 +386,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 1.4157199999999648,
+      "decodeMilliseconds": 1.0024080000000026,
       "errorCode": null,
       "errorMessage": null
     },
@@ -401,7 +401,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 2.9039240000000746,
+      "decodeMilliseconds": 2.2442379999999957,
       "errorCode": null,
       "errorMessage": null
     },
@@ -416,7 +416,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 31.483503999999925,
+      "decodeMilliseconds": 16.822969,
       "errorCode": null,
       "errorMessage": null
     },
@@ -431,7 +431,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 89.04638299999999,
+      "decodeMilliseconds": 59.217646,
       "errorCode": null,
       "errorMessage": null
     },
@@ -446,7 +446,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 74.28855399999998,
+      "decodeMilliseconds": 32.20198800000003,
       "errorCode": null,
       "errorMessage": null
     },
@@ -461,7 +461,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 22.049031000000014,
+      "decodeMilliseconds": 12.22849500000001,
       "errorCode": null,
       "errorMessage": null
     },
@@ -476,7 +476,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 75.86055999999996,
+      "decodeMilliseconds": 40.225345999999945,
       "errorCode": null,
       "errorMessage": null
     },
@@ -491,7 +491,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 49.12046299999997,
+      "decodeMilliseconds": 33.976354999999955,
       "errorCode": null,
       "errorMessage": null
     },
@@ -506,7 +506,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 64.96116900000004,
+      "decodeMilliseconds": 28.943758000000003,
       "errorCode": null,
       "errorMessage": null
     },
@@ -515,13 +515,13 @@
       "file": "edge-cases/usda_naip_256_webp_z3.tif",
       "status": "success",
       "comparisonMode": "converted-rgba",
-      "exact": false,
+      "exact": true,
       "width": 1024,
       "height": 2048,
-      "mismatchedPixels": 26620,
-      "maximumChannelDelta": 31,
-      "rootMeanSquareError": 0.22418278528663182,
-      "decodeMilliseconds": 927.644398,
+      "mismatchedPixels": 0,
+      "maximumChannelDelta": 0,
+      "rootMeanSquareError": 0,
+      "decodeMilliseconds": 455.036465,
       "errorCode": null,
       "errorMessage": null
     },
@@ -733,7 +733,7 @@
       "rootMeanSquareError": null,
       "decodeMilliseconds": null,
       "errorCode": null,
-      "errorMessage": "<--- Last few GCs ---> [2836131:0x15f9c000]     3166 ms: Mark-Compact (reduce) 509.2 (514.1) -> 508.8 (512.8) MB, pooled: 0 MB, 131.67 / 0.00 ms  (+ 0.5 ms in 20 steps since start of marking, biggest step 0.5 ms, walltime since start of marking 137 ms) (average mu = 0.237, curr[2836131:0x15f9c000]     3500 ms: Mark-Compact 510.0 (512.8) -> 509.7 (516.6) MB, pooled: 0 MB, 332.98 / 0.00 ms  (average mu = 0.109, current mu = 0.005) allocation failure; scavenge might not succeed FATAL ERROR: Ineff"
+      "errorMessage": "<--- Last few GCs ---> [3915822:0x64f14a7a0000]     1907 ms: Scavenge (during sweeping) 504.7 (514.3) -> 504.4 (516.8) MB, pooled: 0.0 MB, 4.37 / 0.00 ms (average mu = 0.224, current mu = 0.146) allocation failure;  [3915822:0x64f14a7a0000]     2041 ms: Incremental Mark-Compact (reduce) 509.5 (519.3) -> 508.4 (515.1) MB, pooled: 0.0 MB, 119.01 / 0.00 ms (+ 0.6 ms in 81 steps since start of marking, biggest step 0.4 ms, walltime since start of marking 126 ms) (average FATAL ERROR: Reached heap l"
     },
     {
       "engine": "tiff",
@@ -768,7 +768,7 @@
     {
       "engine": "jimp",
       "file": "robustness/test_ifd_loop_subifd.tif",
-      "status": "process-crash",
+      "status": "malformed-rejected",
       "comparisonMode": "robustness",
       "exact": null,
       "width": null,
@@ -778,7 +778,7 @@
       "rootMeanSquareError": null,
       "decodeMilliseconds": null,
       "errorCode": null,
-      "errorMessage": "<--- Last few GCs ---> [2836395:0x186f9000]     3284 ms: Scavenge (interleaved) 507.0 (511.6) -> 506.8 (516.6) MB, pooled: 0 MB, 4.02 / 0.00 ms  (average mu = 0.235, current mu = 0.111) allocation failure;  [2836395:0x186f9000]     3437 ms: Mark-Compact (reduce) 510.4 (517.1) -> 509.7 (513.6) MB, pooled: 0 MB, 126.99 / 0.00 ms  (+ 0.8 ms in 51 steps since start of marking, biggest step 0.7 ms, walltime since start of marking 136 ms) (average mu = 0.244, curr FATAL ERROR: Reached heap limit Allo"
+      "errorMessage": "Invalid TIFF file: IFD at offset 868 is referenced more than once"
     },
     {
       "engine": "purejsimage",
@@ -823,7 +823,7 @@
       "rootMeanSquareError": null,
       "decodeMilliseconds": null,
       "errorCode": null,
-      "errorMessage": "<--- Last few GCs ---> [2836821:0x419bd000]     2039 ms: Scavenge 503.7 (515.8) -> 503.4 (526.3) MB, pooled: 0 MB, 4.67 / 0.00 ms  (average mu = 0.607, current mu = 0.469) allocation failure;  [2836821:0x419bd000]     2336 ms: Mark-Compact (reduce) 507.0 (526.8) -> 506.3 (514.8) MB, pooled: 0 MB, 286.64 / 0.00 ms  (+ 1.6 ms in 50 steps since start of marking, biggest step 1.3 ms, walltime since start of marking 296 ms) (average mu = 0.376, curr FATAL ERROR: Reached heap limit Allocation failed"
+      "errorMessage": "<--- Last few GCs ---> [3915960:0x62ece2313000]     1975 ms: Incremental Mark-Compact (reduce) 508.3 (513.8) -> 507.7 (512.6) MB, pooled: 0.0 MB, 81.14 / 0.00 ms (+ 0.4 ms in 61 steps since start of marking, biggest step 0.1 ms, walltime since start of marking 88 ms) (average m[3915960:0x62ece2313000]     2073 ms: Mark-Compact 508.7 (512.6) -> 508.4 (512.8) MB, pooled: 0.0 MB, 96.43 / 0.00 ms (average mu = 0.168, current mu = 0.010) allocation failure; scavenge might not succeed FATAL ERROR: I"
     },
     {
       "engine": "tiff",
@@ -858,7 +858,7 @@
     {
       "engine": "jimp",
       "file": "robustness/test_ifd_loop_to_first.tif",
-      "status": "process-crash",
+      "status": "malformed-rejected",
       "comparisonMode": "robustness",
       "exact": null,
       "width": null,
@@ -868,7 +868,7 @@
       "rootMeanSquareError": null,
       "decodeMilliseconds": null,
       "errorCode": null,
-      "errorMessage": "<--- Last few GCs ---> [2837123:0x1f80d000]     2039 ms: Scavenge (interleaved) 501.8 (511.8) -> 501.6 (517.3) MB, pooled: 0 MB, 2.14 / 0.00 ms  (average mu = 0.590, current mu = 0.528) allocation failure;  [2837123:0x1f80d000]     2292 ms: Mark-Compact 505.2 (517.3) -> 504.3 (520.6) MB, pooled: 0 MB, 249.72 / 0.00 ms  (average mu = 0.377, current mu = 0.072) allocation failure; scavenge might not succeed FATAL ERROR: Reached heap limit Allocation failed - JavaScript heap out of memory ----- N"
+      "errorMessage": "Invalid TIFF file: IFD at offset 10 is referenced more than once"
     },
     {
       "engine": "purejsimage",
@@ -913,7 +913,7 @@
       "rootMeanSquareError": null,
       "decodeMilliseconds": null,
       "errorCode": null,
-      "errorMessage": "<--- Last few GCs ---> [2837497:0x24e9d000]     2422 ms: Scavenge (interleaved) 503.5 (511.8) -> 503.3 (516.8) MB, pooled: 0 MB, 3.50 / 0.00 ms  (average mu = 0.371, current mu = 0.142) allocation failure;  [2837497:0x24e9d000]     2835 ms: Mark-Compact (reduce) 507.0 (517.3) -> 506.1 (514.1) MB, pooled: 0 MB, 388.41 / 0.00 ms  (+ 0.6 ms in 52 steps since start of marking, biggest step 0.4 ms, walltime since start of marking 397 ms) (average mu = 0.210, curr FATAL ERROR: Reached heap limit Allo"
+      "errorMessage": "<--- Last few GCs ---> [3916072:0x56687efe7000]     2219 ms: Mark-Compact 507.5 (512.1) -> 507.5 (512.1) MB, pooled: 0.0 MB, 111.46 / 0.00 ms (average mu = 0.089, current mu = 0.000) allocation failure; scavenge might not succeed FATAL ERROR: Ineffective mark-compacts near heap limit Allocation failed - JavaScript heap out of memory ----- Native stack trace -----  1: 0x56685fe9b385  [/home/ard/.nvm/versions/node/v26.15.1/bin/node]  2: 0x56685fe9b610 node::OOMErrorHandler(char const*, v8::OOMD"
     },
     {
       "engine": "tiff",
@@ -948,7 +948,7 @@
     {
       "engine": "jimp",
       "file": "robustness/test_ifd_loop_to_self.tif",
-      "status": "process-crash",
+      "status": "malformed-rejected",
       "comparisonMode": "robustness",
       "exact": null,
       "width": null,
@@ -958,7 +958,7 @@
       "rootMeanSquareError": null,
       "decodeMilliseconds": null,
       "errorCode": null,
-      "errorMessage": "<--- Last few GCs ---> [2837736:0x14fea000]     2198 ms: Scavenge (interleaved) 508.1 (513.3) -> 507.9 (514.3) MB, pooled: 0 MB, 5.36 / 0.00 ms  (average mu = 0.471, current mu = 0.199) allocation failure;  [2837736:0x14fea000]     2362 ms: Mark-Compact (reduce) 509.1 (514.3) -> 508.6 (513.3) MB, pooled: 0 MB, 132.98 / 0.00 ms  (+ 1.8 ms in 16 steps since start of marking, biggest step 0.5 ms, walltime since start of marking 138 ms) (average mu = 0.375, curr FATAL ERROR: Reached heap limit Allo"
+      "errorMessage": "Invalid TIFF file: IFD at offset 408 is referenced more than once"
     },
     {
       "engine": "purejsimage",
@@ -971,7 +971,7 @@
       "mismatchedPixels": 368,
       "maximumChannelDelta": 1,
       "rootMeanSquareError": 0.25958199571618984,
-      "decodeMilliseconds": 36.20147600000007,
+      "decodeMilliseconds": 43.873684999999966,
       "errorCode": null,
       "errorMessage": null
     },
@@ -986,7 +986,7 @@
       "mismatchedPixels": 1901,
       "maximumChannelDelta": 26,
       "rootMeanSquareError": 3.483464006470427,
-      "decodeMilliseconds": 8.29179099999999,
+      "decodeMilliseconds": 4.91214100000002,
       "errorCode": null,
       "errorMessage": null
     },
@@ -1061,7 +1061,7 @@
       "mismatchedPixels": 368,
       "maximumChannelDelta": 1,
       "rootMeanSquareError": 0.25958199571618984,
-      "decodeMilliseconds": 41.10790500000007,
+      "decodeMilliseconds": 43.044197,
       "errorCode": null,
       "errorMessage": null
     },
@@ -1076,7 +1076,7 @@
       "mismatchedPixels": 14,
       "maximumChannelDelta": 1,
       "rootMeanSquareError": 0.05063078670631141,
-      "decodeMilliseconds": 8.333004999999957,
+      "decodeMilliseconds": 4.319894000000033,
       "errorCode": null,
       "errorMessage": null
     },
@@ -1091,7 +1091,7 @@
       "mismatchedPixels": 4096,
       "maximumChannelDelta": 255,
       "rootMeanSquareError": 127.50003877526984,
-      "decodeMilliseconds": 2.375014999999962,
+      "decodeMilliseconds": 1.3964069999999538,
       "errorCode": null,
       "errorMessage": null
     },
@@ -1136,7 +1136,7 @@
       "mismatchedPixels": 4096,
       "maximumChannelDelta": 255,
       "rootMeanSquareError": 127.50003877526984,
-      "decodeMilliseconds": 32.21877600000005,
+      "decodeMilliseconds": 18.104468999999995,
       "errorCode": null,
       "errorMessage": null
     },
@@ -1151,7 +1151,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 39.435675999999944,
+      "decodeMilliseconds": 40.40787,
       "errorCode": null,
       "errorMessage": null
     },
@@ -1166,7 +1166,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 8.061184000000026,
+      "decodeMilliseconds": 3.9967430000000377,
       "errorCode": null,
       "errorMessage": null
     },
@@ -1181,7 +1181,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 2.6762109999999666,
+      "decodeMilliseconds": 1.7483179999999834,
       "errorCode": null,
       "errorMessage": null
     },
@@ -1226,7 +1226,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 23.966953999999987,
+      "decodeMilliseconds": 17.395493999999985,
       "errorCode": null,
       "errorMessage": null
     },
@@ -1241,7 +1241,7 @@
       "mismatchedPixels": 60,
       "maximumChannelDelta": 1,
       "rootMeanSquareError": 0.07708020514173115,
-      "decodeMilliseconds": 74.80861500000015,
+      "decodeMilliseconds": 42.48125300000004,
       "errorCode": null,
       "errorMessage": null
     },
@@ -1256,7 +1256,7 @@
       "mismatchedPixels": 2775,
       "maximumChannelDelta": 255,
       "rootMeanSquareError": 105.06472505373668,
-      "decodeMilliseconds": 8.500774999999976,
+      "decodeMilliseconds": 3.5447810000000572,
       "errorCode": null,
       "errorMessage": null
     },
@@ -1271,7 +1271,7 @@
       "mismatchedPixels": 164,
       "maximumChannelDelta": 254,
       "rootMeanSquareError": 18.244010094301846,
-      "decodeMilliseconds": 3.594050999999922,
+      "decodeMilliseconds": 1.8183579999999893,
       "errorCode": null,
       "errorMessage": null
     },
@@ -1286,7 +1286,7 @@
       "mismatchedPixels": 60,
       "maximumChannelDelta": 1,
       "rootMeanSquareError": 0.07708020514173115,
-      "decodeMilliseconds": 7.193696999999929,
+      "decodeMilliseconds": 3.2686429999999973,
       "errorCode": null,
       "errorMessage": null
     },
@@ -1301,7 +1301,7 @@
       "mismatchedPixels": 2775,
       "maximumChannelDelta": 255,
       "rootMeanSquareError": 103.46863528458428,
-      "decodeMilliseconds": 7.6759009999999535,
+      "decodeMilliseconds": 4.134058000000039,
       "errorCode": null,
       "errorMessage": null
     },
@@ -1316,7 +1316,7 @@
       "mismatchedPixels": 164,
       "maximumChannelDelta": 254,
       "rootMeanSquareError": 18.244010094301846,
-      "decodeMilliseconds": 32.142424000000005,
+      "decodeMilliseconds": 17.54850799999997,
       "errorCode": null,
       "errorMessage": null
     },
@@ -1331,7 +1331,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 200.585911,
+      "decodeMilliseconds": 102.49958300000003,
       "errorCode": null,
       "errorMessage": null
     },
@@ -1361,7 +1361,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 18.074671999999964,
+      "decodeMilliseconds": 19.152945999999986,
       "errorCode": null,
       "errorMessage": null
     },
@@ -1406,7 +1406,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 39.86981100000003,
+      "decodeMilliseconds": 29.28243900000001,
       "errorCode": null,
       "errorMessage": null
     },
@@ -1421,7 +1421,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 34.724591999999916,
+      "decodeMilliseconds": 40.051661999999965,
       "errorCode": null,
       "errorMessage": null
     },
@@ -1436,7 +1436,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 7.640503999999964,
+      "decodeMilliseconds": 4.2430839999999534,
       "errorCode": null,
       "errorMessage": null
     },
@@ -1511,7 +1511,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 84.031612,
+      "decodeMilliseconds": 39.204774999999984,
       "errorCode": null,
       "errorMessage": null
     },
@@ -1526,7 +1526,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 6.211589000000004,
+      "decodeMilliseconds": 4.318472999999983,
       "errorCode": null,
       "errorMessage": null
     },
@@ -1601,7 +1601,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 42.93298299999992,
+      "decodeMilliseconds": 39.843106999999975,
       "errorCode": null,
       "errorMessage": null
     },
@@ -1616,7 +1616,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 9.000116000000048,
+      "decodeMilliseconds": 4.9058239999999955,
       "errorCode": null,
       "errorMessage": null
     },
@@ -1781,7 +1781,7 @@
       "mismatchedPixels": 23705,
       "maximumChannelDelta": 40,
       "rootMeanSquareError": 12.500193612201167,
-      "decodeMilliseconds": 114.22740800000008,
+      "decodeMilliseconds": 70.62062900000001,
       "errorCode": null,
       "errorMessage": null
     },
@@ -1796,7 +1796,7 @@
       "mismatchedPixels": 23707,
       "maximumChannelDelta": 255,
       "rootMeanSquareError": 81.46482696629623,
-      "decodeMilliseconds": 17.94527299999993,
+      "decodeMilliseconds": 8.195928999999978,
       "errorCode": null,
       "errorMessage": null
     },
@@ -1848,17 +1848,17 @@
     {
       "engine": "jimp",
       "file": "valid/cmyk-3c-16b.tiff",
-      "status": "error",
+      "status": "success",
       "comparisonMode": "converted-rgba",
-      "exact": null,
-      "width": null,
-      "height": null,
-      "mismatchedPixels": null,
-      "maximumChannelDelta": null,
-      "rootMeanSquareError": null,
-      "decodeMilliseconds": null,
+      "exact": false,
+      "width": 157,
+      "height": 151,
+      "mismatchedPixels": 23706,
+      "maximumChannelDelta": 40,
+      "rootMeanSquareError": 12.498922634636019,
+      "decodeMilliseconds": 19.1048770000001,
       "errorCode": null,
-      "errorMessage": "window is not defined"
+      "errorMessage": null
     },
     {
       "engine": "purejsimage",
@@ -1961,7 +1961,7 @@
       "mismatchedPixels": 23705,
       "maximumChannelDelta": 40,
       "rootMeanSquareError": 12.493453383322887,
-      "decodeMilliseconds": 82.36428000000001,
+      "decodeMilliseconds": 55.32039000000003,
       "errorCode": null,
       "errorMessage": null
     },
@@ -1976,7 +1976,7 @@
       "mismatchedPixels": 23707,
       "maximumChannelDelta": 38,
       "rootMeanSquareError": 12.64142962759691,
-      "decodeMilliseconds": 15.614351000000056,
+      "decodeMilliseconds": 6.740298999999993,
       "errorCode": null,
       "errorMessage": null
     },
@@ -2028,17 +2028,17 @@
     {
       "engine": "jimp",
       "file": "valid/cmyk-3c-8b.tiff",
-      "status": "error",
+      "status": "success",
       "comparisonMode": "converted-rgba",
-      "exact": null,
-      "width": null,
-      "height": null,
-      "mismatchedPixels": null,
-      "maximumChannelDelta": null,
-      "rootMeanSquareError": null,
-      "decodeMilliseconds": null,
+      "exact": false,
+      "width": 157,
+      "height": 151,
+      "mismatchedPixels": 23705,
+      "maximumChannelDelta": 40,
+      "rootMeanSquareError": 12.493453383322887,
+      "decodeMilliseconds": 19.31196299999999,
       "errorCode": null,
-      "errorMessage": "window is not defined"
+      "errorMessage": null
     },
     {
       "engine": "purejsimage",
@@ -2141,7 +2141,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 162.60776399999997,
+      "decodeMilliseconds": 127.00848199999996,
       "errorCode": null,
       "errorMessage": null
     },
@@ -2231,7 +2231,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 133.38764500000002,
+      "decodeMilliseconds": 123.14236199999993,
       "errorCode": null,
       "errorMessage": null
     },
@@ -2246,7 +2246,7 @@
       "mismatchedPixels": 485600,
       "maximumChannelDelta": 255,
       "rootMeanSquareError": 178.2939389017302,
-      "decodeMilliseconds": 59.92731100000003,
+      "decodeMilliseconds": 28.93931299999997,
       "errorCode": null,
       "errorMessage": null
     },
@@ -2261,7 +2261,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 12.503885999999966,
+      "decodeMilliseconds": 9.124463999999989,
       "errorCode": null,
       "errorMessage": null
     },
@@ -2306,7 +2306,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 36.37560799999994,
+      "decodeMilliseconds": 28.019386999999995,
       "errorCode": null,
       "errorMessage": null
     },
@@ -2321,7 +2321,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 44.46135700000002,
+      "decodeMilliseconds": 46.932638999999995,
       "errorCode": null,
       "errorMessage": null
     },
@@ -2336,7 +2336,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 5.435946999999942,
+      "decodeMilliseconds": 2.9239540000000375,
       "errorCode": null,
       "errorMessage": null
     },
@@ -2351,7 +2351,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 1.7727650000000494,
+      "decodeMilliseconds": 2.145286999999996,
       "errorCode": null,
       "errorMessage": null
     },
@@ -2366,7 +2366,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 1.536487999999963,
+      "decodeMilliseconds": 1.0955490000000054,
       "errorCode": null,
       "errorMessage": null
     },
@@ -2381,7 +2381,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 3.0645789999999806,
+      "decodeMilliseconds": 2.1870819999999753,
       "errorCode": null,
       "errorMessage": null
     },
@@ -2396,7 +2396,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 32.48821900000007,
+      "decodeMilliseconds": 17.423156000000006,
       "errorCode": null,
       "errorMessage": null
     },
@@ -2411,7 +2411,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 96.17332499999998,
+      "decodeMilliseconds": 71.26651199999998,
       "errorCode": null,
       "errorMessage": null
     },
@@ -2426,7 +2426,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 39.02930100000003,
+      "decodeMilliseconds": 26.55176899999998,
       "errorCode": null,
       "errorMessage": null
     },
@@ -2441,7 +2441,7 @@
       "mismatchedPixels": 2000,
       "maximumChannelDelta": 255,
       "rootMeanSquareError": 10.210435250272145,
-      "decodeMilliseconds": 29.235093000000006,
+      "decodeMilliseconds": 14.765918,
       "errorCode": null,
       "errorMessage": null
     },
@@ -2456,7 +2456,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 71.38024300000006,
+      "decodeMilliseconds": 21.66031499999997,
       "errorCode": null,
       "errorMessage": null
     },
@@ -2471,7 +2471,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 29.48308700000007,
+      "decodeMilliseconds": 18.407035000000008,
       "errorCode": null,
       "errorMessage": null
     },
@@ -2486,7 +2486,7 @@
       "mismatchedPixels": 2000,
       "maximumChannelDelta": 255,
       "rootMeanSquareError": 10.210435250272145,
-      "decodeMilliseconds": 57.669250000000034,
+      "decodeMilliseconds": 33.13057599999996,
       "errorCode": null,
       "errorMessage": null
     },
@@ -2501,7 +2501,7 @@
       "mismatchedPixels": 2,
       "maximumChannelDelta": 1,
       "rootMeanSquareError": 0.001275775907699572,
-      "decodeMilliseconds": 194.44361600000002,
+      "decodeMilliseconds": 134.02756,
       "errorCode": null,
       "errorMessage": null
     },
@@ -2531,7 +2531,7 @@
       "mismatchedPixels": 292825,
       "maximumChannelDelta": 111,
       "rootMeanSquareError": 10.333229835566197,
-      "decodeMilliseconds": 28.862353999999982,
+      "decodeMilliseconds": 15.278874999999971,
       "errorCode": null,
       "errorMessage": null
     },
@@ -2568,17 +2568,17 @@
     {
       "engine": "jimp",
       "file": "valid/dscf0013.tif",
-      "status": "success",
+      "status": "error",
       "comparisonMode": "converted-rgba",
-      "exact": false,
-      "width": 640,
-      "height": 480,
-      "mismatchedPixels": 292825,
-      "maximumChannelDelta": 111,
-      "rootMeanSquareError": 10.333229835566197,
-      "decodeMilliseconds": 69.20779799999991,
+      "exact": null,
+      "width": null,
+      "height": null,
+      "mismatchedPixels": null,
+      "maximumChannelDelta": null,
+      "rootMeanSquareError": null,
+      "decodeMilliseconds": null,
       "errorCode": null,
-      "errorMessage": null
+      "errorMessage": "TIFF data is too short for an uncompressed image of 640x480 at 24 bits per pixel"
     },
     {
       "engine": "purejsimage",
@@ -2591,7 +2591,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 51.140206000000035,
+      "decodeMilliseconds": 42.64484199999998,
       "errorCode": null,
       "errorMessage": null
     },
@@ -2606,7 +2606,7 @@
       "mismatchedPixels": 64,
       "maximumChannelDelta": 254,
       "rootMeanSquareError": 127,
-      "decodeMilliseconds": 5.207477999999924,
+      "decodeMilliseconds": 2.5483580000000075,
       "errorCode": null,
       "errorMessage": null
     },
@@ -2621,7 +2621,7 @@
       "mismatchedPixels": 64,
       "maximumChannelDelta": 254,
       "rootMeanSquareError": 127,
-      "decodeMilliseconds": 2.2280509999999367,
+      "decodeMilliseconds": 1.0767920000000117,
       "errorCode": null,
       "errorMessage": null
     },
@@ -2636,7 +2636,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 2.2798799999999346,
+      "decodeMilliseconds": 1.108883999999989,
       "errorCode": null,
       "errorMessage": null
     },
@@ -2666,7 +2666,7 @@
       "mismatchedPixels": 64,
       "maximumChannelDelta": 254,
       "rootMeanSquareError": 127,
-      "decodeMilliseconds": 33.49989100000005,
+      "decodeMilliseconds": 22.620767,
       "errorCode": null,
       "errorMessage": null
     },
@@ -2681,7 +2681,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 46.3835939999999,
+      "decodeMilliseconds": 41.093997,
       "errorCode": null,
       "errorMessage": null
     },
@@ -2696,7 +2696,7 @@
       "mismatchedPixels": 64,
       "maximumChannelDelta": 254,
       "rootMeanSquareError": 127,
-      "decodeMilliseconds": 5.403328999999985,
+      "decodeMilliseconds": 2.59536700000001,
       "errorCode": null,
       "errorMessage": null
     },
@@ -2711,7 +2711,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 2.4113800000000083,
+      "decodeMilliseconds": 1.080284000000006,
       "errorCode": null,
       "errorMessage": null
     },
@@ -2726,7 +2726,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 1.7799609999999575,
+      "decodeMilliseconds": 1.1142530000000193,
       "errorCode": null,
       "errorMessage": null
     },
@@ -2756,7 +2756,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 23.673782000000074,
+      "decodeMilliseconds": 17.15320700000001,
       "errorCode": null,
       "errorMessage": null
     },
@@ -2771,7 +2771,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 321.2120010000001,
+      "decodeMilliseconds": 180.60860099999996,
       "errorCode": null,
       "errorMessage": null
     },
@@ -2801,7 +2801,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 127.80249600000002,
+      "decodeMilliseconds": 57.007315999999946,
       "errorCode": null,
       "errorMessage": null
     },
@@ -2846,7 +2846,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 154.16025200000013,
+      "decodeMilliseconds": 84.00552800000003,
       "errorCode": null,
       "errorMessage": null
     },
@@ -2861,7 +2861,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 192.11443000000008,
+      "decodeMilliseconds": 140.63232000000005,
       "errorCode": null,
       "errorMessage": null
     },
@@ -2891,7 +2891,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 113.47101400000008,
+      "decodeMilliseconds": 64.28029099999992,
       "errorCode": null,
       "errorMessage": null
     },
@@ -2936,7 +2936,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 160.69323900000006,
+      "decodeMilliseconds": 78.76279999999997,
       "errorCode": null,
       "errorMessage": null
     },
@@ -2951,7 +2951,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 46.05538200000001,
+      "decodeMilliseconds": 67.33295699999996,
       "errorCode": null,
       "errorMessage": null
     },
@@ -2966,7 +2966,7 @@
       "mismatchedPixels": 1647,
       "maximumChannelDelta": 63,
       "rootMeanSquareError": 15.033770522810512,
-      "decodeMilliseconds": 8.484760000000051,
+      "decodeMilliseconds": 6.382982000000027,
       "errorCode": null,
       "errorMessage": null
     },
@@ -2981,7 +2981,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 1.9804489999999078,
+      "decodeMilliseconds": 2.4391180000000077,
       "errorCode": null,
       "errorMessage": null
     },
@@ -3026,7 +3026,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 26.021949000000063,
+      "decodeMilliseconds": 23.136685,
       "errorCode": null,
       "errorMessage": null
     },
@@ -3041,7 +3041,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 47.04145099999994,
+      "decodeMilliseconds": 52.011604999999975,
       "errorCode": null,
       "errorMessage": null
     },
@@ -3056,7 +3056,7 @@
       "mismatchedPixels": 3115,
       "maximumChannelDelta": 15,
       "rootMeanSquareError": 5.01056545387537,
-      "decodeMilliseconds": 8.56003099999998,
+      "decodeMilliseconds": 4.565191000000027,
       "errorCode": null,
       "errorMessage": null
     },
@@ -3071,7 +3071,7 @@
       "mismatchedPixels": 3139,
       "maximumChannelDelta": 255,
       "rootMeanSquareError": 153.33563324429036,
-      "decodeMilliseconds": 1.513977000000068,
+      "decodeMilliseconds": 1.2012769999999477,
       "errorCode": null,
       "errorMessage": null
     },
@@ -3116,7 +3116,7 @@
       "mismatchedPixels": 3139,
       "maximumChannelDelta": 255,
       "rootMeanSquareError": 153.33563324429036,
-      "decodeMilliseconds": 29.936838999999964,
+      "decodeMilliseconds": 17.415202000000022,
       "errorCode": null,
       "errorMessage": null
     },
@@ -3131,7 +3131,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 50.742313999999965,
+      "decodeMilliseconds": 44.038175000000024,
       "errorCode": null,
       "errorMessage": null
     },
@@ -3146,7 +3146,7 @@
       "mismatchedPixels": 1647,
       "maximumChannelDelta": 3,
       "rootMeanSquareError": 0.7158938344195482,
-      "decodeMilliseconds": 7.476975000000039,
+      "decodeMilliseconds": 4.145802999999944,
       "errorCode": null,
       "errorMessage": null
     },
@@ -3161,7 +3161,7 @@
       "mismatchedPixels": 3139,
       "maximumChannelDelta": 255,
       "rootMeanSquareError": 155.83450094651724,
-      "decodeMilliseconds": 3.785434999999893,
+      "decodeMilliseconds": 1.2865859999999998,
       "errorCode": null,
       "errorMessage": null
     },
@@ -3206,7 +3206,7 @@
       "mismatchedPixels": 3139,
       "maximumChannelDelta": 255,
       "rootMeanSquareError": 155.83450094651724,
-      "decodeMilliseconds": 23.752940999999964,
+      "decodeMilliseconds": 19.562806000000023,
       "errorCode": null,
       "errorMessage": null
     },
@@ -3221,7 +3221,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 48.98864800000001,
+      "decodeMilliseconds": 41.425814,
       "errorCode": null,
       "errorMessage": null
     },
@@ -3236,7 +3236,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 7.066101000000003,
+      "decodeMilliseconds": 3.6265640000000303,
       "errorCode": null,
       "errorMessage": null
     },
@@ -3251,7 +3251,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 3.0475750000000517,
+      "decodeMilliseconds": 1.5810239999999567,
       "errorCode": null,
       "errorMessage": null
     },
@@ -3266,7 +3266,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 2.397876999999994,
+      "decodeMilliseconds": 1.8208209999999667,
       "errorCode": null,
       "errorMessage": null
     },
@@ -3281,7 +3281,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 4.02619100000004,
+      "decodeMilliseconds": 3.2717850000000226,
       "errorCode": null,
       "errorMessage": null
     },
@@ -3296,7 +3296,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 20.690697,
+      "decodeMilliseconds": 18.06270599999999,
       "errorCode": null,
       "errorMessage": null
     },
@@ -3311,7 +3311,7 @@
       "mismatchedPixels": 1570,
       "maximumChannelDelta": 1,
       "rootMeanSquareError": 0.6124699705272956,
-      "decodeMilliseconds": 35.89543200000003,
+      "decodeMilliseconds": 44.121712,
       "errorCode": null,
       "errorMessage": null
     },
@@ -3326,7 +3326,7 @@
       "mismatchedPixels": 3120,
       "maximumChannelDelta": 254,
       "rootMeanSquareError": 73.51829290405188,
-      "decodeMilliseconds": 5.290287000000035,
+      "decodeMilliseconds": 4.392175000000009,
       "errorCode": null,
       "errorMessage": null
     },
@@ -3341,7 +3341,7 @@
       "mismatchedPixels": 3139,
       "maximumChannelDelta": 255,
       "rootMeanSquareError": 156.66281770648777,
-      "decodeMilliseconds": 2.288956999999982,
+      "decodeMilliseconds": 2.10738699999996,
       "errorCode": null,
       "errorMessage": null
     },
@@ -3386,7 +3386,7 @@
       "mismatchedPixels": 3139,
       "maximumChannelDelta": 255,
       "rootMeanSquareError": 156.66281770648777,
-      "decodeMilliseconds": 30.308853,
+      "decodeMilliseconds": 17.373469,
       "errorCode": null,
       "errorMessage": null
     },
@@ -3401,7 +3401,7 @@
       "mismatchedPixels": 1496,
       "maximumChannelDelta": 1,
       "rootMeanSquareError": 0.5978617521945834,
-      "decodeMilliseconds": 49.545987999999966,
+      "decodeMilliseconds": 45.324883,
       "errorCode": null,
       "errorMessage": null
     },
@@ -3416,7 +3416,7 @@
       "mismatchedPixels": 3128,
       "maximumChannelDelta": 249,
       "rootMeanSquareError": 78.60369797166038,
-      "decodeMilliseconds": 6.533559000000082,
+      "decodeMilliseconds": 4.294104000000004,
       "errorCode": null,
       "errorMessage": null
     },
@@ -3431,7 +3431,7 @@
       "mismatchedPixels": 3139,
       "maximumChannelDelta": 255,
       "rootMeanSquareError": 156.70343401241675,
-      "decodeMilliseconds": 2.4232359999999744,
+      "decodeMilliseconds": 1.4193539999999985,
       "errorCode": null,
       "errorMessage": null
     },
@@ -3476,7 +3476,7 @@
       "mismatchedPixels": 3139,
       "maximumChannelDelta": 255,
       "rootMeanSquareError": 156.70343401241675,
-      "decodeMilliseconds": 30.02252599999997,
+      "decodeMilliseconds": 18.133533999999997,
       "errorCode": null,
       "errorMessage": null
     },
@@ -3491,7 +3491,7 @@
       "mismatchedPixels": 1502,
       "maximumChannelDelta": 1,
       "rootMeanSquareError": 0.5990594730990011,
-      "decodeMilliseconds": 54.780935,
+      "decodeMilliseconds": 41.824096999999995,
       "errorCode": null,
       "errorMessage": null
     },
@@ -3506,7 +3506,7 @@
       "mismatchedPixels": 3125,
       "maximumChannelDelta": 235,
       "rootMeanSquareError": 80.23967214329969,
-      "decodeMilliseconds": 7.284510999999952,
+      "decodeMilliseconds": 4.419564000000037,
       "errorCode": null,
       "errorMessage": null
     },
@@ -3521,7 +3521,7 @@
       "mismatchedPixels": 3139,
       "maximumChannelDelta": 255,
       "rootMeanSquareError": 156.71441774417104,
-      "decodeMilliseconds": 1.914504000000079,
+      "decodeMilliseconds": 1.433985000000007,
       "errorCode": null,
       "errorMessage": null
     },
@@ -3566,7 +3566,7 @@
       "mismatchedPixels": 3139,
       "maximumChannelDelta": 255,
       "rootMeanSquareError": 156.71441774417104,
-      "decodeMilliseconds": 33.55715600000008,
+      "decodeMilliseconds": 18.44292200000001,
       "errorCode": null,
       "errorMessage": null
     },
@@ -3581,7 +3581,7 @@
       "mismatchedPixels": 568,
       "maximumChannelDelta": 1,
       "rootMeanSquareError": 0.3683911103627901,
-      "decodeMilliseconds": 42.68260899999996,
+      "decodeMilliseconds": 41.552729,
       "errorCode": null,
       "errorMessage": null
     },
@@ -3596,7 +3596,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 5.204465000000027,
+      "decodeMilliseconds": 3.591282999999976,
       "errorCode": null,
       "errorMessage": null
     },
@@ -3611,7 +3611,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 2.3628660000000536,
+      "decodeMilliseconds": 1.8843709999999874,
       "errorCode": null,
       "errorMessage": null
     },
@@ -3626,7 +3626,7 @@
       "mismatchedPixels": 568,
       "maximumChannelDelta": 1,
       "rootMeanSquareError": 0.3683911103627901,
-      "decodeMilliseconds": 2.972464999999943,
+      "decodeMilliseconds": 1.8678529999999682,
       "errorCode": null,
       "errorMessage": null
     },
@@ -3641,7 +3641,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 5.209600999999907,
+      "decodeMilliseconds": 3.792519000000027,
       "errorCode": null,
       "errorMessage": null
     },
@@ -3656,7 +3656,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 24.34988999999996,
+      "decodeMilliseconds": 18.13777600000003,
       "errorCode": null,
       "errorMessage": null
     },
@@ -3845,13 +3845,13 @@
       "file": "valid/flower-palette-02.tif",
       "status": "success",
       "comparisonMode": "exact-rgba",
-      "exact": false,
+      "exact": true,
       "width": 73,
       "height": 43,
-      "mismatchedPixels": 1437,
-      "maximumChannelDelta": 1,
-      "rootMeanSquareError": 0.40317709270121743,
-      "decodeMilliseconds": 60.05968599999983,
+      "mismatchedPixels": 0,
+      "maximumChannelDelta": 0,
+      "rootMeanSquareError": 0,
+      "decodeMilliseconds": 47.76210499999996,
       "errorCode": null,
       "errorMessage": null
     },
@@ -3866,7 +3866,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 9.644415999999978,
+      "decodeMilliseconds": 4.577582000000007,
       "errorCode": null,
       "errorMessage": null
     },
@@ -3881,7 +3881,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 2.6524850000000697,
+      "decodeMilliseconds": 1.7693080000000236,
       "errorCode": null,
       "errorMessage": null
     },
@@ -3926,7 +3926,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 32.28463899999997,
+      "decodeMilliseconds": 17.84816900000004,
       "errorCode": null,
       "errorMessage": null
     },
@@ -3935,13 +3935,13 @@
       "file": "valid/flower-palette-04.tif",
       "status": "success",
       "comparisonMode": "exact-rgba",
-      "exact": false,
+      "exact": true,
       "width": 73,
       "height": 43,
-      "mismatchedPixels": 1632,
-      "maximumChannelDelta": 1,
-      "rootMeanSquareError": 0.4462151904374463,
-      "decodeMilliseconds": 39.9461520000001,
+      "mismatchedPixels": 0,
+      "maximumChannelDelta": 0,
+      "rootMeanSquareError": 0,
+      "decodeMilliseconds": 49.242502,
       "errorCode": null,
       "errorMessage": null
     },
@@ -3956,7 +3956,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 8.324883,
+      "decodeMilliseconds": 4.115611000000001,
       "errorCode": null,
       "errorMessage": null
     },
@@ -3971,7 +3971,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 2.014921000000072,
+      "decodeMilliseconds": 1.822355000000016,
       "errorCode": null,
       "errorMessage": null
     },
@@ -4016,7 +4016,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 21.32319700000005,
+      "decodeMilliseconds": 18.309694000000036,
       "errorCode": null,
       "errorMessage": null
     },
@@ -4025,13 +4025,13 @@
       "file": "valid/flower-palette-08.tif",
       "status": "success",
       "comparisonMode": "exact-rgba",
-      "exact": false,
+      "exact": true,
       "width": 73,
       "height": 43,
-      "mismatchedPixels": 2208,
-      "maximumChannelDelta": 1,
-      "rootMeanSquareError": 0.540049435515171,
-      "decodeMilliseconds": 33.270687000000066,
+      "mismatchedPixels": 0,
+      "maximumChannelDelta": 0,
+      "rootMeanSquareError": 0,
+      "decodeMilliseconds": 41.081360000000075,
       "errorCode": null,
       "errorMessage": null
     },
@@ -4046,7 +4046,7 @@
       "mismatchedPixels": 3139,
       "maximumChannelDelta": 248,
       "rootMeanSquareError": 80.44734258085299,
-      "decodeMilliseconds": 4.756569000000013,
+      "decodeMilliseconds": 4.495618000000036,
       "errorCode": null,
       "errorMessage": null
     },
@@ -4061,7 +4061,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 1.8591900000000123,
+      "decodeMilliseconds": 2.2481860000000324,
       "errorCode": null,
       "errorMessage": null
     },
@@ -4076,7 +4076,7 @@
       "mismatchedPixels": 1312,
       "maximumChannelDelta": 1,
       "rootMeanSquareError": 0.3621772326934576,
-      "decodeMilliseconds": 2.3816569999999047,
+      "decodeMilliseconds": 2.219100000000026,
       "errorCode": null,
       "errorMessage": null
     },
@@ -4091,7 +4091,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 4.4355319999999665,
+      "decodeMilliseconds": 5.02986999999996,
       "errorCode": null,
       "errorMessage": null
     },
@@ -4106,7 +4106,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 21.50278800000001,
+      "decodeMilliseconds": 18.88305600000001,
       "errorCode": null,
       "errorMessage": null
     },
@@ -4115,13 +4115,13 @@
       "file": "valid/flower-palette-16.tif",
       "status": "success",
       "comparisonMode": "exact-rgba",
-      "exact": false,
+      "exact": true,
       "width": 73,
       "height": 43,
-      "mismatchedPixels": 1918,
-      "maximumChannelDelta": 1,
-      "rootMeanSquareError": 0.4911611224111762,
-      "decodeMilliseconds": 67.86754599999995,
+      "mismatchedPixels": 0,
+      "maximumChannelDelta": 0,
+      "rootMeanSquareError": 0,
+      "decodeMilliseconds": 68.61193000000003,
       "errorCode": null,
       "errorMessage": null
     },
@@ -4136,7 +4136,7 @@
       "mismatchedPixels": 3138,
       "maximumChannelDelta": 253,
       "rootMeanSquareError": 88.0368639119693,
-      "decodeMilliseconds": 10.406821000000036,
+      "decodeMilliseconds": 8.73117400000001,
       "errorCode": null,
       "errorMessage": null
     },
@@ -4166,7 +4166,7 @@
       "mismatchedPixels": 1606,
       "maximumChannelDelta": 1,
       "rootMeanSquareError": 0.4155315322388953,
-      "decodeMilliseconds": 7.232127999999989,
+      "decodeMilliseconds": 5.424213000000009,
       "errorCode": null,
       "errorMessage": null
     },
@@ -4181,7 +4181,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 12.178368999999975,
+      "decodeMilliseconds": 7.6275530000000344,
       "errorCode": null,
       "errorMessage": null
     },
@@ -4211,7 +4211,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 46.158191999999985,
+      "decodeMilliseconds": 42.88255000000004,
       "errorCode": null,
       "errorMessage": null
     },
@@ -4226,7 +4226,7 @@
       "mismatchedPixels": 1753,
       "maximumChannelDelta": 253,
       "rootMeanSquareError": 58.5717234031472,
-      "decodeMilliseconds": 8.582435999999916,
+      "decodeMilliseconds": 4.876173999999992,
       "errorCode": null,
       "errorMessage": null
     },
@@ -4301,7 +4301,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 36.07413699999995,
+      "decodeMilliseconds": 44.243663000000026,
       "errorCode": null,
       "errorMessage": null
     },
@@ -4316,7 +4316,7 @@
       "mismatchedPixels": 3135,
       "maximumChannelDelta": 241,
       "rootMeanSquareError": 76.34624238106827,
-      "decodeMilliseconds": 5.427932000000055,
+      "decodeMilliseconds": 4.899267000000009,
       "errorCode": null,
       "errorMessage": null
     },
@@ -4391,7 +4391,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 28.394012999999973,
+      "decodeMilliseconds": 39.74054099999995,
       "errorCode": null,
       "errorMessage": null
     },
@@ -4406,7 +4406,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 4.209251999999992,
+      "decodeMilliseconds": 5.243741,
       "errorCode": null,
       "errorMessage": null
     },
@@ -4421,7 +4421,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 1.933520000000044,
+      "decodeMilliseconds": 1.7441870000000108,
       "errorCode": null,
       "errorMessage": null
     },
@@ -4436,7 +4436,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 2.700929999999971,
+      "decodeMilliseconds": 2.2954880000000344,
       "errorCode": null,
       "errorMessage": null
     },
@@ -4451,7 +4451,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 3.778150000000096,
+      "decodeMilliseconds": 3.054390000000012,
       "errorCode": null,
       "errorMessage": null
     },
@@ -4466,7 +4466,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 28.256857000000082,
+      "decodeMilliseconds": 17.855046999999956,
       "errorCode": null,
       "errorMessage": null
     },
@@ -4481,7 +4481,7 @@
       "mismatchedPixels": 2691,
       "maximumChannelDelta": 1,
       "rootMeanSquareError": 0.6040903371131154,
-      "decodeMilliseconds": 35.21216900000002,
+      "decodeMilliseconds": 44.86991699999999,
       "errorCode": null,
       "errorMessage": null
     },
@@ -4496,7 +4496,7 @@
       "mismatchedPixels": 3139,
       "maximumChannelDelta": 251,
       "rootMeanSquareError": 88.7770782583213,
-      "decodeMilliseconds": 5.8691330000000335,
+      "decodeMilliseconds": 5.979088999999988,
       "errorCode": null,
       "errorMessage": null
     },
@@ -4571,7 +4571,7 @@
       "mismatchedPixels": 2730,
       "maximumChannelDelta": 1,
       "rootMeanSquareError": 0.6061304105108354,
-      "decodeMilliseconds": 39.082246000000055,
+      "decodeMilliseconds": 45.066325000000006,
       "errorCode": null,
       "errorMessage": null
     },
@@ -4586,7 +4586,7 @@
       "mismatchedPixels": 3139,
       "maximumChannelDelta": 239,
       "rootMeanSquareError": 78.2901122065963,
-      "decodeMilliseconds": 7.113163999999983,
+      "decodeMilliseconds": 4.787822000000006,
       "errorCode": null,
       "errorMessage": null
     },
@@ -4661,7 +4661,7 @@
       "mismatchedPixels": 2722,
       "maximumChannelDelta": 1,
       "rootMeanSquareError": 0.606721405038813,
-      "decodeMilliseconds": 43.925044999999955,
+      "decodeMilliseconds": 46.18227200000001,
       "errorCode": null,
       "errorMessage": null
     },
@@ -4676,7 +4676,7 @@
       "mismatchedPixels": 3139,
       "maximumChannelDelta": 245,
       "rootMeanSquareError": 68.58190678913807,
-      "decodeMilliseconds": 6.4072700000000395,
+      "decodeMilliseconds": 5.971678999999995,
       "errorCode": null,
       "errorMessage": null
     },
@@ -4751,7 +4751,7 @@
       "mismatchedPixels": 1501,
       "maximumChannelDelta": 1,
       "rootMeanSquareError": 0.3989073959514407,
-      "decodeMilliseconds": 74.27029899999991,
+      "decodeMilliseconds": 44.17602300000004,
       "errorCode": null,
       "errorMessage": null
     },
@@ -4766,7 +4766,7 @@
       "mismatchedPixels": 1501,
       "maximumChannelDelta": 1,
       "rootMeanSquareError": 0.3989073959514407,
-      "decodeMilliseconds": 5.323090999999977,
+      "decodeMilliseconds": 3.8846660000000384,
       "errorCode": null,
       "errorMessage": null
     },
@@ -4781,7 +4781,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 2.79682200000002,
+      "decodeMilliseconds": 2.3784069999999815,
       "errorCode": null,
       "errorMessage": null
     },
@@ -4796,7 +4796,7 @@
       "mismatchedPixels": 1501,
       "maximumChannelDelta": 1,
       "rootMeanSquareError": 0.3989073959514407,
-      "decodeMilliseconds": 2.8979379999999537,
+      "decodeMilliseconds": 2.3301379999999767,
       "errorCode": null,
       "errorMessage": null
     },
@@ -4811,7 +4811,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 7.253023999999982,
+      "decodeMilliseconds": 4.774231999999984,
       "errorCode": null,
       "errorMessage": null
     },
@@ -4826,7 +4826,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 22.834341999999992,
+      "decodeMilliseconds": 27.69858400000004,
       "errorCode": null,
       "errorMessage": null
     },
@@ -5021,7 +5021,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 50.519209000000046,
+      "decodeMilliseconds": 44.20477799999992,
       "errorCode": null,
       "errorMessage": null
     },
@@ -5036,7 +5036,7 @@
       "mismatchedPixels": 1753,
       "maximumChannelDelta": 252,
       "rootMeanSquareError": 58.58245836563907,
-      "decodeMilliseconds": 9.02515100000005,
+      "decodeMilliseconds": 4.72736900000001,
       "errorCode": null,
       "errorMessage": null
     },
@@ -5111,7 +5111,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 46.331046000000015,
+      "decodeMilliseconds": 62.50170000000003,
       "errorCode": null,
       "errorMessage": null
     },
@@ -5126,7 +5126,7 @@
       "mismatchedPixels": 3135,
       "maximumChannelDelta": 240,
       "rootMeanSquareError": 76.69383657331184,
-      "decodeMilliseconds": 7.836844000000042,
+      "decodeMilliseconds": 5.388986000000045,
       "errorCode": null,
       "errorMessage": null
     },
@@ -5201,7 +5201,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 49.67970500000001,
+      "decodeMilliseconds": 43.330626999999936,
       "errorCode": null,
       "errorMessage": null
     },
@@ -5216,7 +5216,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 5.078423000000043,
+      "decodeMilliseconds": 3.895715999999993,
       "errorCode": null,
       "errorMessage": null
     },
@@ -5231,7 +5231,7 @@
       "mismatchedPixels": 3139,
       "maximumChannelDelta": 255,
       "rootMeanSquareError": 68.65778271796789,
-      "decodeMilliseconds": 2.468076999999994,
+      "decodeMilliseconds": 1.8148669999999925,
       "errorCode": null,
       "errorMessage": null
     },
@@ -5276,7 +5276,7 @@
       "mismatchedPixels": 3139,
       "maximumChannelDelta": 255,
       "rootMeanSquareError": 68.65778271796789,
-      "decodeMilliseconds": 21.575871000000006,
+      "decodeMilliseconds": 17.387338,
       "errorCode": null,
       "errorMessage": null
     },
@@ -5291,7 +5291,7 @@
       "mismatchedPixels": 2691,
       "maximumChannelDelta": 1,
       "rootMeanSquareError": 0.6040903371131154,
-      "decodeMilliseconds": 42.208402999999976,
+      "decodeMilliseconds": 46.86825799999997,
       "errorCode": null,
       "errorMessage": null
     },
@@ -5306,7 +5306,7 @@
       "mismatchedPixels": 3139,
       "maximumChannelDelta": 191,
       "rootMeanSquareError": 81.4958843460164,
-      "decodeMilliseconds": 8.872566000000006,
+      "decodeMilliseconds": 5.664041999999995,
       "errorCode": null,
       "errorMessage": null
     },
@@ -5381,7 +5381,7 @@
       "mismatchedPixels": 2730,
       "maximumChannelDelta": 1,
       "rootMeanSquareError": 0.6061304105108354,
-      "decodeMilliseconds": 44.58178099999998,
+      "decodeMilliseconds": 46.00818799999996,
       "errorCode": null,
       "errorMessage": null
     },
@@ -5396,7 +5396,7 @@
       "mismatchedPixels": 3139,
       "maximumChannelDelta": 239,
       "rootMeanSquareError": 82.70015252573327,
-      "decodeMilliseconds": 6.396547000000055,
+      "decodeMilliseconds": 5.821324000000004,
       "errorCode": null,
       "errorMessage": null
     },
@@ -5471,7 +5471,7 @@
       "mismatchedPixels": 2722,
       "maximumChannelDelta": 1,
       "rootMeanSquareError": 0.606721405038813,
-      "decodeMilliseconds": 40.46265800000003,
+      "decodeMilliseconds": 46.29747699999996,
       "errorCode": null,
       "errorMessage": null
     },
@@ -5486,7 +5486,7 @@
       "mismatchedPixels": 3139,
       "maximumChannelDelta": 246,
       "rootMeanSquareError": 84.0886345169307,
-      "decodeMilliseconds": 9.155057000000056,
+      "decodeMilliseconds": 5.24416199999996,
       "errorCode": null,
       "errorMessage": null
     },
@@ -5561,7 +5561,7 @@
       "mismatchedPixels": 1501,
       "maximumChannelDelta": 1,
       "rootMeanSquareError": 0.3989073959514407,
-      "decodeMilliseconds": 41.931426999999985,
+      "decodeMilliseconds": 45.915074999999945,
       "errorCode": null,
       "errorMessage": null
     },
@@ -5576,7 +5576,7 @@
       "mismatchedPixels": 1501,
       "maximumChannelDelta": 1,
       "rootMeanSquareError": 0.3989073959514407,
-      "decodeMilliseconds": 5.813111999999933,
+      "decodeMilliseconds": 3.738634999999988,
       "errorCode": null,
       "errorMessage": null
     },
@@ -5591,7 +5591,7 @@
       "mismatchedPixels": 3139,
       "maximumChannelDelta": 255,
       "rootMeanSquareError": 68.92151835889736,
-      "decodeMilliseconds": 3.6284169999998994,
+      "decodeMilliseconds": 2.923763000000008,
       "errorCode": null,
       "errorMessage": null
     },
@@ -5636,7 +5636,7 @@
       "mismatchedPixels": 3139,
       "maximumChannelDelta": 255,
       "rootMeanSquareError": 68.92151835889736,
-      "decodeMilliseconds": 32.75497500000006,
+      "decodeMilliseconds": 18.894839999999988,
       "errorCode": null,
       "errorMessage": null
     },
@@ -5831,7 +5831,7 @@
       "mismatchedPixels": 3129,
       "maximumChannelDelta": 23,
       "rootMeanSquareError": 9.293170271690396,
-      "decodeMilliseconds": 51.300392999999985,
+      "decodeMilliseconds": 41.63676099999998,
       "errorCode": null,
       "errorMessage": null
     },
@@ -5846,7 +5846,7 @@
       "mismatchedPixels": 3135,
       "maximumChannelDelta": 24,
       "rootMeanSquareError": 9.84834024953422,
-      "decodeMilliseconds": 5.383415999999897,
+      "decodeMilliseconds": 4.177097999999944,
       "errorCode": null,
       "errorMessage": null
     },
@@ -5898,17 +5898,17 @@
     {
       "engine": "jimp",
       "file": "valid/flower-separated-contig-08.tif",
-      "status": "error",
+      "status": "success",
       "comparisonMode": "converted-rgba",
-      "exact": null,
-      "width": null,
-      "height": null,
-      "mismatchedPixels": null,
-      "maximumChannelDelta": null,
-      "rootMeanSquareError": null,
-      "decodeMilliseconds": null,
+      "exact": false,
+      "width": 73,
+      "height": 43,
+      "mismatchedPixels": 3129,
+      "maximumChannelDelta": 23,
+      "rootMeanSquareError": 9.293170271690396,
+      "decodeMilliseconds": 17.686089999999922,
       "errorCode": null,
-      "errorMessage": "window is not defined"
+      "errorMessage": null
     },
     {
       "engine": "purejsimage",
@@ -5921,7 +5921,7 @@
       "mismatchedPixels": 3131,
       "maximumChannelDelta": 23,
       "rootMeanSquareError": 9.300567590334973,
-      "decodeMilliseconds": 40.79899999999998,
+      "decodeMilliseconds": 44.61062199999998,
       "errorCode": null,
       "errorMessage": null
     },
@@ -5936,7 +5936,7 @@
       "mismatchedPixels": 3139,
       "maximumChannelDelta": 254,
       "rootMeanSquareError": 98.39600992435986,
-      "decodeMilliseconds": 7.974532999999951,
+      "decodeMilliseconds": 8.038223000000016,
       "errorCode": null,
       "errorMessage": null
     },
@@ -5988,17 +5988,17 @@
     {
       "engine": "jimp",
       "file": "valid/flower-separated-contig-16.tif",
-      "status": "error",
+      "status": "success",
       "comparisonMode": "converted-rgba",
-      "exact": null,
-      "width": null,
-      "height": null,
-      "mismatchedPixels": null,
-      "maximumChannelDelta": null,
-      "rootMeanSquareError": null,
-      "decodeMilliseconds": null,
+      "exact": false,
+      "width": 73,
+      "height": 43,
+      "mismatchedPixels": 3131,
+      "maximumChannelDelta": 23,
+      "rootMeanSquareError": 9.282936247970262,
+      "decodeMilliseconds": 18.545813000000066,
       "errorCode": null,
-      "errorMessage": "window is not defined"
+      "errorMessage": null
     },
     {
       "engine": "purejsimage",
@@ -6011,7 +6011,7 @@
       "mismatchedPixels": 3129,
       "maximumChannelDelta": 23,
       "rootMeanSquareError": 9.293170271690396,
-      "decodeMilliseconds": 49.88609400000007,
+      "decodeMilliseconds": 45.44676000000004,
       "errorCode": null,
       "errorMessage": null
     },
@@ -6026,7 +6026,7 @@
       "mismatchedPixels": 3135,
       "maximumChannelDelta": 24,
       "rootMeanSquareError": 9.84834024953422,
-      "decodeMilliseconds": 9.712223999999992,
+      "decodeMilliseconds": 4.238715999999954,
       "errorCode": null,
       "errorMessage": null
     },
@@ -6078,17 +6078,17 @@
     {
       "engine": "jimp",
       "file": "valid/flower-separated-planar-08.tif",
-      "status": "error",
+      "status": "success",
       "comparisonMode": "converted-rgba",
-      "exact": null,
-      "width": null,
-      "height": null,
-      "mismatchedPixels": null,
-      "maximumChannelDelta": null,
-      "rootMeanSquareError": null,
-      "decodeMilliseconds": null,
+      "exact": false,
+      "width": 73,
+      "height": 43,
+      "mismatchedPixels": 3138,
+      "maximumChannelDelta": 255,
+      "rootMeanSquareError": 166.42341705189907,
+      "decodeMilliseconds": 17.32212099999998,
       "errorCode": null,
-      "errorMessage": "window is not defined"
+      "errorMessage": null
     },
     {
       "engine": "purejsimage",
@@ -6101,7 +6101,7 @@
       "mismatchedPixels": 3131,
       "maximumChannelDelta": 23,
       "rootMeanSquareError": 9.300567590334973,
-      "decodeMilliseconds": 40.03422999999998,
+      "decodeMilliseconds": 44.05248700000004,
       "errorCode": null,
       "errorMessage": null
     },
@@ -6116,7 +6116,7 @@
       "mismatchedPixels": 3139,
       "maximumChannelDelta": 254,
       "rootMeanSquareError": 98.39600992435986,
-      "decodeMilliseconds": 8.162631999999917,
+      "decodeMilliseconds": 4.2916230000000155,
       "errorCode": null,
       "errorMessage": null
     },
@@ -6168,17 +6168,17 @@
     {
       "engine": "jimp",
       "file": "valid/flower-separated-planar-16.tif",
-      "status": "error",
+      "status": "success",
       "comparisonMode": "converted-rgba",
-      "exact": null,
-      "width": null,
-      "height": null,
-      "mismatchedPixels": null,
-      "maximumChannelDelta": null,
-      "rootMeanSquareError": null,
-      "decodeMilliseconds": null,
+      "exact": false,
+      "width": 73,
+      "height": 43,
+      "mismatchedPixels": 3138,
+      "maximumChannelDelta": 255,
+      "rootMeanSquareError": 166.6494743707879,
+      "decodeMilliseconds": 21.27173700000003,
       "errorCode": null,
-      "errorMessage": "window is not defined"
+      "errorMessage": null
     },
     {
       "engine": "purejsimage",
@@ -6191,7 +6191,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 377.84368099999983,
+      "decodeMilliseconds": 180.844601,
       "errorCode": null,
       "errorMessage": null
     },
@@ -6221,7 +6221,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 101.608112,
+      "decodeMilliseconds": 69.81191600000005,
       "errorCode": null,
       "errorMessage": null
     },
@@ -6266,7 +6266,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 147.55288399999995,
+      "decodeMilliseconds": 88.84264099999996,
       "errorCode": null,
       "errorMessage": null
     },
@@ -7001,7 +7001,7 @@
       "mismatchedPixels": 482,
       "maximumChannelDelta": 1,
       "rootMeanSquareError": 0.3836884111815211,
-      "decodeMilliseconds": 32.154339999999934,
+      "decodeMilliseconds": 45.09017300000005,
       "errorCode": null,
       "errorMessage": null
     },
@@ -7016,7 +7016,7 @@
       "mismatchedPixels": 1024,
       "maximumChannelDelta": 255,
       "rootMeanSquareError": 122.19200359347374,
-      "decodeMilliseconds": 7.04348200000004,
+      "decodeMilliseconds": 3.536945000000003,
       "errorCode": null,
       "errorMessage": null
     },
@@ -7031,7 +7031,7 @@
       "mismatchedPixels": 900,
       "maximumChannelDelta": 239,
       "rootMeanSquareError": 79.25805238073605,
-      "decodeMilliseconds": 2.075038999999947,
+      "decodeMilliseconds": 1.457680000000039,
       "errorCode": null,
       "errorMessage": null
     },
@@ -7076,7 +7076,7 @@
       "mismatchedPixels": 900,
       "maximumChannelDelta": 239,
       "rootMeanSquareError": 79.25805238073605,
-      "decodeMilliseconds": 23.100891000000047,
+      "decodeMilliseconds": 21.39965600000005,
       "errorCode": null,
       "errorMessage": null
     },
@@ -7091,7 +7091,7 @@
       "mismatchedPixels": 622,
       "maximumChannelDelta": 1,
       "rootMeanSquareError": 0.4304680410611222,
-      "decodeMilliseconds": 50.92231600000002,
+      "decodeMilliseconds": 40.83566999999999,
       "errorCode": null,
       "errorMessage": null
     },
@@ -7106,7 +7106,7 @@
       "mismatchedPixels": 1024,
       "maximumChannelDelta": 255,
       "rootMeanSquareError": 123.1946820585207,
-      "decodeMilliseconds": 8.176670000000058,
+      "decodeMilliseconds": 5.58651500000002,
       "errorCode": null,
       "errorMessage": null
     },
@@ -7121,7 +7121,7 @@
       "mismatchedPixels": 900,
       "maximumChannelDelta": 239,
       "rootMeanSquareError": 80.795314297922,
-      "decodeMilliseconds": 6.497959000000037,
+      "decodeMilliseconds": 1.9892720000000281,
       "errorCode": null,
       "errorMessage": null
     },
@@ -7136,7 +7136,7 @@
       "mismatchedPixels": 622,
       "maximumChannelDelta": 1,
       "rootMeanSquareError": 0.4304680410611222,
-      "decodeMilliseconds": 4.483507000000145,
+      "decodeMilliseconds": 4.058685000000025,
       "errorCode": null,
       "errorMessage": null
     },
@@ -7151,7 +7151,7 @@
       "mismatchedPixels": 1024,
       "maximumChannelDelta": 255,
       "rootMeanSquareError": 93.00124825901196,
-      "decodeMilliseconds": 10.02987799999994,
+      "decodeMilliseconds": 5.1517709999999965,
       "errorCode": null,
       "errorMessage": null
     },
@@ -7166,7 +7166,7 @@
       "mismatchedPixels": 900,
       "maximumChannelDelta": 239,
       "rootMeanSquareError": 80.795314297922,
-      "decodeMilliseconds": 23.213952999999947,
+      "decodeMilliseconds": 18.484312000000045,
       "errorCode": null,
       "errorMessage": null
     },
@@ -7181,7 +7181,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 86.27254899999991,
+      "decodeMilliseconds": 61.83083599999998,
       "errorCode": null,
       "errorMessage": null
     },
@@ -7211,7 +7211,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 19.57039599999996,
+      "decodeMilliseconds": 8.332400999999948,
       "errorCode": null,
       "errorMessage": null
     },
@@ -7256,7 +7256,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 46.864498000000026,
+      "decodeMilliseconds": 26.067488000000026,
       "errorCode": null,
       "errorMessage": null
     },
@@ -7721,7 +7721,7 @@
       "mismatchedPixels": 1209,
       "maximumChannelDelta": 1,
       "rootMeanSquareError": 0.6691619966628244,
-      "decodeMilliseconds": 51.38940600000001,
+      "decodeMilliseconds": 43.08406299999996,
       "errorCode": null,
       "errorMessage": null
     },
@@ -7736,7 +7736,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 5.571926000000076,
+      "decodeMilliseconds": 4.5634189999999535,
       "errorCode": null,
       "errorMessage": null
     },
@@ -7751,7 +7751,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 2.907489999999939,
+      "decodeMilliseconds": 2.1115710000000263,
       "errorCode": null,
       "errorMessage": null
     },
@@ -7766,7 +7766,7 @@
       "mismatchedPixels": 1209,
       "maximumChannelDelta": 1,
       "rootMeanSquareError": 0.6691619966628244,
-      "decodeMilliseconds": 3.899357000000009,
+      "decodeMilliseconds": 3.3830769999999575,
       "errorCode": null,
       "errorMessage": null
     },
@@ -7781,7 +7781,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 10.079547999999932,
+      "decodeMilliseconds": 5.91524800000002,
       "errorCode": null,
       "errorMessage": null
     },
@@ -7796,7 +7796,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 22.47608600000001,
+      "decodeMilliseconds": 18.11620300000004,
       "errorCode": null,
       "errorMessage": null
     },
@@ -7811,7 +7811,7 @@
       "mismatchedPixels": 1209,
       "maximumChannelDelta": 1,
       "rootMeanSquareError": 0.6691619966628244,
-      "decodeMilliseconds": 45.82550900000001,
+      "decodeMilliseconds": 40.51359999999994,
       "errorCode": null,
       "errorMessage": null
     },
@@ -7826,7 +7826,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 4.378895000000057,
+      "decodeMilliseconds": 3.7671890000000303,
       "errorCode": null,
       "errorMessage": null
     },
@@ -7841,7 +7841,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 1.9547830000000204,
+      "decodeMilliseconds": 1.7165480000000457,
       "errorCode": null,
       "errorMessage": null
     },
@@ -7886,7 +7886,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 21.955444000000057,
+      "decodeMilliseconds": 17.521708999999987,
       "errorCode": null,
       "errorMessage": null
     },
@@ -7901,7 +7901,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 69.61594400000001,
+      "decodeMilliseconds": 63.410776999999996,
       "errorCode": null,
       "errorMessage": null
     },
@@ -7916,7 +7916,7 @@
       "mismatchedPixels": 49152,
       "maximumChannelDelta": 231,
       "rootMeanSquareError": 126.771841340562,
-      "decodeMilliseconds": 12.712928999999917,
+      "decodeMilliseconds": 8.720452000000023,
       "errorCode": null,
       "errorMessage": null
     },
@@ -7931,7 +7931,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 7.821225000000027,
+      "decodeMilliseconds": 4.173290000000009,
       "errorCode": null,
       "errorMessage": null
     },
@@ -7976,7 +7976,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 24.505901999999992,
+      "decodeMilliseconds": 20.814392999999995,
       "errorCode": null,
       "errorMessage": null
     },
@@ -7991,7 +7991,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 94.16004499999997,
+      "decodeMilliseconds": 98.02809100000002,
       "errorCode": null,
       "errorMessage": null
     },
@@ -8006,7 +8006,7 @@
       "mismatchedPixels": 539832,
       "maximumChannelDelta": 255,
       "rootMeanSquareError": 168.64287266597916,
-      "decodeMilliseconds": 53.1721500000001,
+      "decodeMilliseconds": 28.142563999999993,
       "errorCode": null,
       "errorMessage": null
     },
@@ -8021,7 +8021,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 11.777977999999962,
+      "decodeMilliseconds": 9.515858000000037,
       "errorCode": null,
       "errorMessage": null
     },
@@ -8036,7 +8036,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 24.036665000000085,
+      "decodeMilliseconds": 19.585583000000042,
       "errorCode": null,
       "errorMessage": null
     },
@@ -8051,7 +8051,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 26.277441000000067,
+      "decodeMilliseconds": 25.98295300000001,
       "errorCode": null,
       "errorMessage": null
     },
@@ -8066,7 +8066,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 30.089446000000066,
+      "decodeMilliseconds": 26.445178999999996,
       "errorCode": null,
       "errorMessage": null
     },
@@ -8081,7 +8081,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 58.19002599999999,
+      "decodeMilliseconds": 61.370048999999995,
       "errorCode": null,
       "errorMessage": null
     },
@@ -8096,7 +8096,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 12.732453999999962,
+      "decodeMilliseconds": 9.826157999999964,
       "errorCode": null,
       "errorMessage": null
     },
@@ -8111,7 +8111,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 10.064543999999955,
+      "decodeMilliseconds": 7.87945000000002,
       "errorCode": null,
       "errorMessage": null
     },
@@ -8126,7 +8126,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 7.538885999999934,
+      "decodeMilliseconds": 6.972871000000055,
       "errorCode": null,
       "errorMessage": null
     },
@@ -8141,7 +8141,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 10.333903999999961,
+      "decodeMilliseconds": 7.748042000000055,
       "errorCode": null,
       "errorMessage": null
     },
@@ -8156,7 +8156,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 31.997749999999996,
+      "decodeMilliseconds": 23.336543000000006,
       "errorCode": null,
       "errorMessage": null
     },
@@ -8171,7 +8171,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 67.99146700000006,
+      "decodeMilliseconds": 66.92263500000001,
       "errorCode": null,
       "errorMessage": null
     },
@@ -8186,7 +8186,7 @@
       "mismatchedPixels": 93903,
       "maximumChannelDelta": 255,
       "rootMeanSquareError": 1.1266518672111714,
-      "decodeMilliseconds": 11.502204000000006,
+      "decodeMilliseconds": 8.11438400000003,
       "errorCode": null,
       "errorMessage": null
     },
@@ -8201,7 +8201,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 9.501243999999929,
+      "decodeMilliseconds": 5.681195000000002,
       "errorCode": null,
       "errorMessage": null
     },
@@ -8216,7 +8216,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 12.102007999999955,
+      "decodeMilliseconds": 5.680904999999996,
       "errorCode": null,
       "errorMessage": null
     },
@@ -8231,7 +8231,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 8.835239999999999,
+      "decodeMilliseconds": 6.6658049999999776,
       "errorCode": null,
       "errorMessage": null
     },
@@ -8246,7 +8246,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 31.25048700000002,
+      "decodeMilliseconds": 21.160990000000027,
       "errorCode": null,
       "errorMessage": null
     },
@@ -8261,7 +8261,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 96.59873900000002,
+      "decodeMilliseconds": 68.91356999999999,
       "errorCode": null,
       "errorMessage": null
     },
@@ -8276,7 +8276,7 @@
       "mismatchedPixels": 93903,
       "maximumChannelDelta": 255,
       "rootMeanSquareError": 1.1266518672111714,
-      "decodeMilliseconds": 17.647461999999905,
+      "decodeMilliseconds": 8.74061800000004,
       "errorCode": null,
       "errorMessage": null
     },
@@ -8291,7 +8291,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 7.907351000000062,
+      "decodeMilliseconds": 5.706768000000011,
       "errorCode": null,
       "errorMessage": null
     },
@@ -8306,7 +8306,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 8.32278999999994,
+      "decodeMilliseconds": 5.785733999999991,
       "errorCode": null,
       "errorMessage": null
     },
@@ -8321,7 +8321,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 9.665571999999997,
+      "decodeMilliseconds": 6.627718999999956,
       "errorCode": null,
       "errorMessage": null
     },
@@ -8336,7 +8336,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 39.30072199999995,
+      "decodeMilliseconds": 21.225659000000007,
       "errorCode": null,
       "errorMessage": null
     },
@@ -8351,7 +8351,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 164.810427,
+      "decodeMilliseconds": 135.09795400000007,
       "errorCode": null,
       "errorMessage": null
     },
@@ -8366,7 +8366,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 148.22813599999995,
+      "decodeMilliseconds": 102.90647199999995,
       "errorCode": null,
       "errorMessage": null
     },
@@ -8381,7 +8381,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 44.497327999999925,
+      "decodeMilliseconds": 31.817612999999994,
       "errorCode": null,
       "errorMessage": null
     },
@@ -8396,7 +8396,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 227.48592600000006,
+      "decodeMilliseconds": 170.04888,
       "errorCode": null,
       "errorMessage": null
     },
@@ -8411,7 +8411,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 194.719338,
+      "decodeMilliseconds": 155.48312900000002,
       "errorCode": null,
       "errorMessage": null
     },
@@ -8426,7 +8426,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 77.10268399999995,
+      "decodeMilliseconds": 46.01446500000003,
       "errorCode": null,
       "errorMessage": null
     },
@@ -8441,7 +8441,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 202.882159,
+      "decodeMilliseconds": 119.59792599999997,
       "errorCode": null,
       "errorMessage": null
     },
@@ -8456,7 +8456,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 155.15387599999997,
+      "decodeMilliseconds": 109.54493799999995,
       "errorCode": null,
       "errorMessage": null
     },
@@ -8471,7 +8471,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 38.904225,
+      "decodeMilliseconds": 28.236361999999986,
       "errorCode": null,
       "errorMessage": null
     },
@@ -8486,7 +8486,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 300.17575899999986,
+      "decodeMilliseconds": 135.363563,
       "errorCode": null,
       "errorMessage": null
     },
@@ -8501,7 +8501,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 196.99714600000004,
+      "decodeMilliseconds": 122.95612799999998,
       "errorCode": null,
       "errorMessage": null
     },
@@ -8516,7 +8516,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 85.37791500000003,
+      "decodeMilliseconds": 45.14102300000002,
       "errorCode": null,
       "errorMessage": null
     },
@@ -8531,7 +8531,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 57.14514400000007,
+      "decodeMilliseconds": 44.145196,
       "errorCode": null,
       "errorMessage": null
     },
@@ -8546,7 +8546,7 @@
       "mismatchedPixels": 5047,
       "maximumChannelDelta": 127,
       "rootMeanSquareError": 78.13596946989267,
-      "decodeMilliseconds": 8.063671999999997,
+      "decodeMilliseconds": 5.237813000000017,
       "errorCode": null,
       "errorMessage": null
     },
@@ -8561,7 +8561,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 3.90921000000003,
+      "decodeMilliseconds": 1.968357000000026,
       "errorCode": null,
       "errorMessage": null
     },
@@ -8576,7 +8576,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 4.5591739999999845,
+      "decodeMilliseconds": 2.738063000000011,
       "errorCode": null,
       "errorMessage": null
     },
@@ -8591,7 +8591,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 5.382714000000078,
+      "decodeMilliseconds": 4.316352999999992,
       "errorCode": null,
       "errorMessage": null
     },
@@ -8606,7 +8606,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 32.113132000000064,
+      "decodeMilliseconds": 17.242914999999982,
       "errorCode": null,
       "errorMessage": null
     },
@@ -8621,7 +8621,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 57.42058999999995,
+      "decodeMilliseconds": 52.540257999999994,
       "errorCode": null,
       "errorMessage": null
     },
@@ -8636,7 +8636,7 @@
       "mismatchedPixels": 5047,
       "maximumChannelDelta": 127,
       "rootMeanSquareError": 78.13596946989267,
-      "decodeMilliseconds": 9.543544999999995,
+      "decodeMilliseconds": 6.401564999999948,
       "errorCode": null,
       "errorMessage": null
     },
@@ -8651,7 +8651,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 4.035545999999954,
+      "decodeMilliseconds": 1.9598839999999882,
       "errorCode": null,
       "errorMessage": null
     },
@@ -8666,7 +8666,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 3.658003000000008,
+      "decodeMilliseconds": 3.1862350000000106,
       "errorCode": null,
       "errorMessage": null
     },
@@ -8681,7 +8681,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 5.302998000000002,
+      "decodeMilliseconds": 3.8309679999999844,
       "errorCode": null,
       "errorMessage": null
     },
@@ -8696,7 +8696,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 25.40446399999996,
+      "decodeMilliseconds": 17.577759000000015,
       "errorCode": null,
       "errorMessage": null
     },
@@ -8711,7 +8711,7 @@
       "mismatchedPixels": 4309,
       "maximumChannelDelta": 1,
       "rootMeanSquareError": 0.4163411443863117,
-      "decodeMilliseconds": 108.56531700000005,
+      "decodeMilliseconds": 63.39836500000001,
       "errorCode": null,
       "errorMessage": null
     },
@@ -8726,7 +8726,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 28.65720500000009,
+      "decodeMilliseconds": 12.33660199999997,
       "errorCode": null,
       "errorMessage": null
     },
@@ -8741,7 +8741,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 17.472976000000017,
+      "decodeMilliseconds": 6.525978000000009,
       "errorCode": null,
       "errorMessage": null
     },
@@ -8756,7 +8756,7 @@
       "mismatchedPixels": 4309,
       "maximumChannelDelta": 1,
       "rootMeanSquareError": 0.4163411443863117,
-      "decodeMilliseconds": 21.977216,
+      "decodeMilliseconds": 5.773770999999954,
       "errorCode": null,
       "errorMessage": null
     },
@@ -8771,7 +8771,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 18.390356999999995,
+      "decodeMilliseconds": 7.635560999999996,
       "errorCode": null,
       "errorMessage": null
     },
@@ -8786,7 +8786,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 44.95605999999998,
+      "decodeMilliseconds": 21.60231299999998,
       "errorCode": null,
       "errorMessage": null
     },
@@ -8891,7 +8891,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 2300.5548289999997,
+      "decodeMilliseconds": 1113.421861,
       "errorCode": null,
       "errorMessage": null
     },
@@ -8906,7 +8906,7 @@
       "mismatchedPixels": 24335990,
       "maximumChannelDelta": 255,
       "rootMeanSquareError": 219.07006736531102,
-      "decodeMilliseconds": 1684.252441,
+      "decodeMilliseconds": 937.3324680000001,
       "errorCode": null,
       "errorMessage": null
     },
@@ -8921,7 +8921,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 183.61195900000007,
+      "decodeMilliseconds": 122.62861299999997,
       "errorCode": null,
       "errorMessage": null
     },
@@ -8936,7 +8936,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 1138.8168010000002,
+      "decodeMilliseconds": 679.8314300000001,
       "errorCode": null,
       "errorMessage": null
     },
@@ -8951,7 +8951,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 1155.922244,
+      "decodeMilliseconds": 726.912514,
       "errorCode": null,
       "errorMessage": null
     },
@@ -8966,7 +8966,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 259.2969679999999,
+      "decodeMilliseconds": 196.97939099999996,
       "errorCode": null,
       "errorMessage": null
     },
@@ -8981,7 +8981,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 112.63613700000008,
+      "decodeMilliseconds": 84.49095900000003,
       "errorCode": null,
       "errorMessage": null
     },
@@ -8996,7 +8996,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 31.66878900000006,
+      "decodeMilliseconds": 20.555109999999956,
       "errorCode": null,
       "errorMessage": null
     },
@@ -9011,7 +9011,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 11.361915000000067,
+      "decodeMilliseconds": 8.363404000000003,
       "errorCode": null,
       "errorMessage": null
     },
@@ -9026,7 +9026,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 24.396479999999997,
+      "decodeMilliseconds": 17.137410999999986,
       "errorCode": null,
       "errorMessage": null
     },
@@ -9041,7 +9041,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 9.122189000000049,
+      "decodeMilliseconds": 6.600993000000017,
       "errorCode": null,
       "errorMessage": null
     },
@@ -9056,7 +9056,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 45.555836,
+      "decodeMilliseconds": 25.291854,
       "errorCode": null,
       "errorMessage": null
     },
@@ -9071,7 +9071,7 @@
       "mismatchedPixels": 4170,
       "maximumChannelDelta": 1,
       "rootMeanSquareError": 0.3632121428302907,
-      "decodeMilliseconds": 57.420916000000034,
+      "decodeMilliseconds": 59.849441999999954,
       "errorCode": null,
       "errorMessage": null
     },
@@ -9086,7 +9086,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 8.13007499999992,
+      "decodeMilliseconds": 5.7999059999999645,
       "errorCode": null,
       "errorMessage": null
     },
@@ -9101,7 +9101,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 7.655936999999994,
+      "decodeMilliseconds": 5.079436999999984,
       "errorCode": null,
       "errorMessage": null
     },
@@ -9116,7 +9116,7 @@
       "mismatchedPixels": 4170,
       "maximumChannelDelta": 1,
       "rootMeanSquareError": 0.3632121428302907,
-      "decodeMilliseconds": 3.958374000000049,
+      "decodeMilliseconds": 3.3312200000000303,
       "errorCode": null,
       "errorMessage": null
     },
@@ -9131,7 +9131,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 6.057125000000042,
+      "decodeMilliseconds": 4.913468999999964,
       "errorCode": null,
       "errorMessage": null
     },
@@ -9146,7 +9146,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 25.281212000000096,
+      "decodeMilliseconds": 20.418903999999998,
       "errorCode": null,
       "errorMessage": null
     },
@@ -9161,7 +9161,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 43.694326000000046,
+      "decodeMilliseconds": 49.87591200000003,
       "errorCode": null,
       "errorMessage": null
     },
@@ -9176,7 +9176,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 9.977108000000044,
+      "decodeMilliseconds": 5.141120999999998,
       "errorCode": null,
       "errorMessage": null
     },
@@ -9191,7 +9191,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 4.352254000000016,
+      "decodeMilliseconds": 3.535320000000013,
       "errorCode": null,
       "errorMessage": null
     },
@@ -9206,7 +9206,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 4.178829000000064,
+      "decodeMilliseconds": 3.7004549999999767,
       "errorCode": null,
       "errorMessage": null
     },
@@ -9221,7 +9221,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 6.523675000000026,
+      "decodeMilliseconds": 5.1180479999999875,
       "errorCode": null,
       "errorMessage": null
     },
@@ -9236,7 +9236,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 37.31347900000003,
+      "decodeMilliseconds": 19.203349000000003,
       "errorCode": null,
       "errorMessage": null
     },
@@ -9431,7 +9431,7 @@
       "mismatchedPixels": 3036,
       "maximumChannelDelta": 255,
       "rootMeanSquareError": 118.51396695651331,
-      "decodeMilliseconds": 61.69108200000005,
+      "decodeMilliseconds": 112.46897100000001,
       "errorCode": null,
       "errorMessage": null
     },
@@ -9446,7 +9446,7 @@
       "mismatchedPixels": 3980,
       "maximumChannelDelta": 255,
       "rootMeanSquareError": 120.96168050012393,
-      "decodeMilliseconds": 12.094184000000041,
+      "decodeMilliseconds": 5.096923000000061,
       "errorCode": null,
       "errorMessage": null
     },
@@ -9461,7 +9461,7 @@
       "mismatchedPixels": 4094,
       "maximumChannelDelta": 255,
       "rootMeanSquareError": 121.07711075197852,
-      "decodeMilliseconds": 4.3564210000000685,
+      "decodeMilliseconds": 2.5426109999999653,
       "errorCode": null,
       "errorMessage": null
     },
@@ -9506,7 +9506,7 @@
       "mismatchedPixels": 4094,
       "maximumChannelDelta": 255,
       "rootMeanSquareError": 121.07711075197852,
-      "decodeMilliseconds": 32.53406600000005,
+      "decodeMilliseconds": 21.017010000000028,
       "errorCode": null,
       "errorMessage": null
     },
@@ -9521,7 +9521,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 47.124149999999986,
+      "decodeMilliseconds": 58.95343500000001,
       "errorCode": null,
       "errorMessage": null
     },
@@ -9536,7 +9536,7 @@
       "mismatchedPixels": 23707,
       "maximumChannelDelta": 255,
       "rootMeanSquareError": 174.72150866786723,
-      "decodeMilliseconds": 11.899766,
+      "decodeMilliseconds": 7.9203260000000455,
       "errorCode": null,
       "errorMessage": null
     },
@@ -9551,7 +9551,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 7.789684999999963,
+      "decodeMilliseconds": 3.6187210000000505,
       "errorCode": null,
       "errorMessage": null
     },
@@ -9566,7 +9566,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 8.890377999999828,
+      "decodeMilliseconds": 3.9641749999999547,
       "errorCode": null,
       "errorMessage": null
     },
@@ -9581,7 +9581,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 12.972426000000041,
+      "decodeMilliseconds": 7.371984999999995,
       "errorCode": null,
       "errorMessage": null
     },
@@ -9596,7 +9596,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 28.563552000000072,
+      "decodeMilliseconds": 19.197225000000003,
       "errorCode": null,
       "errorMessage": null
     },
@@ -9611,7 +9611,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 121.90346,
+      "decodeMilliseconds": 134.09473400000002,
       "errorCode": null,
       "errorMessage": null
     },
@@ -9626,7 +9626,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 49.24294800000007,
+      "decodeMilliseconds": 24.75366500000007,
       "errorCode": null,
       "errorMessage": null
     },
@@ -9641,7 +9641,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 16.231944999999996,
+      "decodeMilliseconds": 8.914254000000028,
       "errorCode": null,
       "errorMessage": null
     },
@@ -9656,7 +9656,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 35.494403000000034,
+      "decodeMilliseconds": 18.418564000000003,
       "errorCode": null,
       "errorMessage": null
     },
@@ -9671,7 +9671,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 10.035004999999956,
+      "decodeMilliseconds": 6.561096999999961,
       "errorCode": null,
       "errorMessage": null
     },
@@ -9686,7 +9686,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 39.94601699999998,
+      "decodeMilliseconds": 25.37807600000002,
       "errorCode": null,
       "errorMessage": null
     },
@@ -9968,10 +9968,10 @@
       "exact": false,
       "width": 392,
       "height": 575,
-      "mismatchedPixels": 203480,
-      "maximumChannelDelta": 15,
-      "rootMeanSquareError": 1.006355689914303,
-      "decodeMilliseconds": 222.20179099999996,
+      "mismatchedPixels": 103048,
+      "maximumChannelDelta": 14,
+      "rootMeanSquareError": 0.8927999981713115,
+      "decodeMilliseconds": 133.46539599999994,
       "errorCode": null,
       "errorMessage": null
     },
@@ -10150,8 +10150,8 @@
       "height": 213,
       "mismatchedPixels": 49842,
       "maximumChannelDelta": 255,
-      "rootMeanSquareError": 145.26682416381362,
-      "decodeMilliseconds": 107.30808499999989,
+      "rootMeanSquareError": 145.4245153346802,
+      "decodeMilliseconds": 75.70667900000007,
       "errorCode": null,
       "errorMessage": null
     },
@@ -10241,7 +10241,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 112.0283730000001,
+      "decodeMilliseconds": 59.844551999999965,
       "errorCode": null,
       "errorMessage": null
     },
@@ -10271,7 +10271,7 @@
       "mismatchedPixels": 27049,
       "maximumChannelDelta": 255,
       "rootMeanSquareError": 113.96542015553933,
-      "decodeMilliseconds": 12.23651899999993,
+      "decodeMilliseconds": 7.535281999999995,
       "errorCode": null,
       "errorMessage": null
     },
@@ -10316,7 +10316,7 @@
       "mismatchedPixels": 27049,
       "maximumChannelDelta": 255,
       "rootMeanSquareError": 113.96542015553933,
-      "decodeMilliseconds": 40.72914700000001,
+      "decodeMilliseconds": 22.72366199999999,
       "errorCode": null,
       "errorMessage": null
     },
@@ -10331,7 +10331,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 70.55306100000007,
+      "decodeMilliseconds": 54.86247000000003,
       "errorCode": null,
       "errorMessage": null
     },
@@ -10346,7 +10346,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 16.303848000000016,
+      "decodeMilliseconds": 6.953850999999986,
       "errorCode": null,
       "errorMessage": null
     },
@@ -10361,7 +10361,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 3.873626999999942,
+      "decodeMilliseconds": 3.238521999999989,
       "errorCode": null,
       "errorMessage": null
     },
@@ -10376,7 +10376,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 5.015926000000036,
+      "decodeMilliseconds": 4.322861999999986,
       "errorCode": null,
       "errorMessage": null
     },
@@ -10391,7 +10391,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 12.283452000000011,
+      "decodeMilliseconds": 5.756056000000001,
       "errorCode": null,
       "errorMessage": null
     },
@@ -10406,7 +10406,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 36.68796199999997,
+      "decodeMilliseconds": 19.15752999999995,
       "errorCode": null,
       "errorMessage": null
     },
@@ -10415,13 +10415,13 @@
       "file": "valid/palette-1c-4b.tiff",
       "status": "success",
       "comparisonMode": "exact-rgba",
-      "exact": false,
+      "exact": true,
       "width": 157,
       "height": 151,
-      "mismatchedPixels": 19365,
-      "maximumChannelDelta": 1,
-      "rootMeanSquareError": 0.6338196414730857,
-      "decodeMilliseconds": 76.65114899999992,
+      "mismatchedPixels": 0,
+      "maximumChannelDelta": 0,
+      "rootMeanSquareError": 0,
+      "decodeMilliseconds": 53.637249999999995,
       "errorCode": null,
       "errorMessage": null
     },
@@ -10436,7 +10436,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 11.054035999999996,
+      "decodeMilliseconds": 6.812441999999976,
       "errorCode": null,
       "errorMessage": null
     },
@@ -10451,7 +10451,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 6.133684000000017,
+      "decodeMilliseconds": 3.405809999999974,
       "errorCode": null,
       "errorMessage": null
     },
@@ -10496,7 +10496,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 26.06629399999997,
+      "decodeMilliseconds": 18.991935999999953,
       "errorCode": null,
       "errorMessage": null
     },
@@ -10505,13 +10505,13 @@
       "file": "valid/palette-1c-8b.tiff",
       "status": "success",
       "comparisonMode": "exact-rgba",
-      "exact": false,
+      "exact": true,
       "width": 157,
       "height": 151,
-      "mismatchedPixels": 18378,
-      "maximumChannelDelta": 1,
-      "rootMeanSquareError": 0.557394677123062,
-      "decodeMilliseconds": 49.84704799999997,
+      "mismatchedPixels": 0,
+      "maximumChannelDelta": 0,
+      "rootMeanSquareError": 0,
+      "decodeMilliseconds": 49.758572000000015,
       "errorCode": null,
       "errorMessage": null
     },
@@ -10526,7 +10526,7 @@
       "mismatchedPixels": 23707,
       "maximumChannelDelta": 239,
       "rootMeanSquareError": 86.81110897905404,
-      "decodeMilliseconds": 13.983392999999978,
+      "decodeMilliseconds": 5.395038999999997,
       "errorCode": null,
       "errorMessage": null
     },
@@ -10541,7 +10541,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 4.778615000000059,
+      "decodeMilliseconds": 3.6650429999999687,
       "errorCode": null,
       "errorMessage": null
     },
@@ -10556,7 +10556,7 @@
       "mismatchedPixels": 12619,
       "maximumChannelDelta": 1,
       "rootMeanSquareError": 0.4155871760413602,
-      "decodeMilliseconds": 5.565310000000068,
+      "decodeMilliseconds": 3.334541999999999,
       "errorCode": null,
       "errorMessage": null
     },
@@ -10571,7 +10571,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 11.419154000000049,
+      "decodeMilliseconds": 6.278708999999992,
       "errorCode": null,
       "errorMessage": null
     },
@@ -10586,7 +10586,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 25.482887000000005,
+      "decodeMilliseconds": 18.711082999999974,
       "errorCode": null,
       "errorMessage": null
     },
@@ -10601,7 +10601,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 122.87451399999998,
+      "decodeMilliseconds": 94.38631299999997,
       "errorCode": null,
       "errorMessage": null
     },
@@ -10616,7 +10616,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 32.76083799999992,
+      "decodeMilliseconds": 22.960939999999994,
       "errorCode": null,
       "errorMessage": null
     },
@@ -10631,7 +10631,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 14.317740999999955,
+      "decodeMilliseconds": 9.061963999999989,
       "errorCode": null,
       "errorMessage": null
     },
@@ -10646,7 +10646,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 28.38147600000002,
+      "decodeMilliseconds": 19.662427999999977,
       "errorCode": null,
       "errorMessage": null
     },
@@ -10661,7 +10661,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 15.298079999999914,
+      "decodeMilliseconds": 10.366240000000005,
       "errorCode": null,
       "errorMessage": null
     },
@@ -10691,7 +10691,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 155.405799,
+      "decodeMilliseconds": 123.20717599999995,
       "errorCode": null,
       "errorMessage": null
     },
@@ -10706,7 +10706,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 107.69918300000006,
+      "decodeMilliseconds": 58.27106299999997,
       "errorCode": null,
       "errorMessage": null
     },
@@ -10721,7 +10721,7 @@
       "mismatchedPixels": 186551,
       "maximumChannelDelta": 255,
       "rootMeanSquareError": 78.68458810858058,
-      "decodeMilliseconds": 38.42379799999992,
+      "decodeMilliseconds": 17.167516999999975,
       "errorCode": null,
       "errorMessage": null
     },
@@ -10766,7 +10766,7 @@
       "mismatchedPixels": 186551,
       "maximumChannelDelta": 255,
       "rootMeanSquareError": 78.68458810858058,
-      "decodeMilliseconds": 48.39972899999998,
+      "decodeMilliseconds": 33.67677800000007,
       "errorCode": null,
       "errorMessage": null
     },
@@ -10958,10 +10958,10 @@
       "exact": false,
       "width": 512,
       "height": 384,
-      "mismatchedPixels": 82586,
+      "mismatchedPixels": 3033,
       "maximumChannelDelta": 3,
-      "rootMeanSquareError": 0.426193178030808,
-      "decodeMilliseconds": 149.14084800000012,
+      "rootMeanSquareError": 0.10397524729848566,
+      "decodeMilliseconds": 100.03276400000004,
       "errorCode": null,
       "errorMessage": null
     },
@@ -10976,7 +10976,7 @@
       "mismatchedPixels": 96082,
       "maximumChannelDelta": 85,
       "rootMeanSquareError": 3.1573238749147627,
-      "decodeMilliseconds": 65.87376400000005,
+      "decodeMilliseconds": 38.75160999999997,
       "errorCode": null,
       "errorMessage": null
     },
@@ -10991,7 +10991,7 @@
       "mismatchedPixels": 96292,
       "maximumChannelDelta": 85,
       "rootMeanSquareError": 3.157493220563886,
-      "decodeMilliseconds": 40.75327900000002,
+      "decodeMilliseconds": 27.126193999999998,
       "errorCode": null,
       "errorMessage": null
     },
@@ -11036,7 +11036,7 @@
       "mismatchedPixels": 96292,
       "maximumChannelDelta": 85,
       "rootMeanSquareError": 3.157493220563886,
-      "decodeMilliseconds": 57.011143999999945,
+      "decodeMilliseconds": 39.02038900000002,
       "errorCode": null,
       "errorMessage": null
     },
@@ -11051,7 +11051,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 113.72994900000003,
+      "decodeMilliseconds": 81.66204300000004,
       "errorCode": null,
       "errorMessage": null
     },
@@ -11068,7 +11068,7 @@
       "rootMeanSquareError": null,
       "decodeMilliseconds": null,
       "errorCode": null,
-      "errorMessage": "<--- Last few GCs ---> [2872426:0x40ca0000]     3128 ms: Mark-Compact 979.9 (1110.2) -> 597.1 (726.9) MB, pooled: 2 MB, 547.89 / 0.00 ms  (average mu = 0.384, current mu = 0.346) allocation failure; scavenge might not succeed FATAL ERROR: Reached heap limit Allocation failed - JavaScript heap out of memory ----- Native stack trace -----  1: 0x744ae8 node::OOMErrorHandler(char const*, v8::OOMDetails const&) [/home/ard/.nvm/versions/node/v24.16.0/bin/node]  2: 0xc1a4b0  [/home/ard/.nvm/versions"
+      "errorMessage": "<--- Last few GCs ---> [3927517:0x5b306a9b8000]     1834 ms: Mark-Compact (reduce) 597.1 (600.3) -> 597.1 (599.3) MB, pooled: 0.0 MB, 28.47 / 0.00 ms (average mu = 0.170, current mu = 0.001) last resort; GC in old space requested [3927517:0x5b306a9b8000]     1860 ms: Mark-Compact (reduce) 597.1 (599.3) -> 597.1 (599.3) MB, pooled: 0.0 MB, 26.03 / 0.00 ms (average mu = 0.100, current mu = 0.001) last resort; GC in old space requested FATAL ERROR: Ineffective mark-compacts near heap limit Alloca"
     },
     {
       "engine": "utif2",
@@ -11141,7 +11141,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 152.50348099999997,
+      "decodeMilliseconds": 108.56607800000006,
       "errorCode": null,
       "errorMessage": null
     },
@@ -11158,7 +11158,7 @@
       "rootMeanSquareError": null,
       "decodeMilliseconds": null,
       "errorCode": null,
-      "errorMessage": "<--- Last few GCs ---> [2875204:0xd981000]     3781 ms: Mark-Compact 979.9 (1110.2) -> 597.1 (726.9) MB, pooled: 3 MB, 684.74 / 0.00 ms  (average mu = 0.379, current mu = 0.337) allocation failure; scavenge might not succeed FATAL ERROR: Reached heap limit Allocation failed - JavaScript heap out of memory ----- Native stack trace -----  1: 0x744ae8 node::OOMErrorHandler(char const*, v8::OOMDetails const&) [/home/ard/.nvm/versions/node/v24.16.0/bin/node]  2: 0xc1a4b0  [/home/ard/.nvm/versions/"
+      "errorMessage": "<--- Last few GCs ---> [3928105:0x5e044e83c000]     2349 ms: Mark-Compact (reduce) 597.1 (599.3) -> 597.1 (598.3) MB, pooled: 0.0 MB, 35.20 / 0.00 ms (average mu = 0.148, current mu = 0.000) last resort; GC in old space requested [3928105:0x5e044e83c000]     2393 ms: Mark-Compact (reduce) 597.1 (598.3) -> 597.1 (598.3) MB, pooled: 0.0 MB, 44.15 / 0.00 ms (average mu = 0.079, current mu = 0.001) last resort; GC in old space requested FATAL ERROR: Ineffective mark-compacts near heap limit Alloca"
     },
     {
       "engine": "utif2",
@@ -11228,10 +11228,10 @@
       "exact": false,
       "width": 512,
       "height": 384,
-      "mismatchedPixels": 83544,
+      "mismatchedPixels": 3022,
       "maximumChannelDelta": 3,
-      "rootMeanSquareError": 0.42438129942857694,
-      "decodeMilliseconds": 167.431875,
+      "rootMeanSquareError": 0.1038467581098316,
+      "decodeMilliseconds": 96.70368000000002,
       "errorCode": null,
       "errorMessage": null
     },
@@ -11246,7 +11246,7 @@
       "mismatchedPixels": 99423,
       "maximumChannelDelta": 95,
       "rootMeanSquareError": 3.3602659005204516,
-      "decodeMilliseconds": 66.33708999999999,
+      "decodeMilliseconds": 39.54727299999996,
       "errorCode": null,
       "errorMessage": null
     },
@@ -11261,7 +11261,7 @@
       "mismatchedPixels": 99608,
       "maximumChannelDelta": 95,
       "rootMeanSquareError": 3.360459074417748,
-      "decodeMilliseconds": 31.140094999999974,
+      "decodeMilliseconds": 26.13905299999999,
       "errorCode": null,
       "errorMessage": null
     },
@@ -11306,7 +11306,7 @@
       "mismatchedPixels": 99608,
       "maximumChannelDelta": 95,
       "rootMeanSquareError": 3.360459074417748,
-      "decodeMilliseconds": 53.726438999999914,
+      "decodeMilliseconds": 39.665178999999966,
       "errorCode": null,
       "errorMessage": null
     },
@@ -11321,7 +11321,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 102.97632299999998,
+      "decodeMilliseconds": 76.51773499999996,
       "errorCode": null,
       "errorMessage": null
     },
@@ -11681,7 +11681,7 @@
       "mismatchedPixels": 12361,
       "maximumChannelDelta": 1,
       "rootMeanSquareError": 0.4096193295084235,
-      "decodeMilliseconds": 113.10582699999998,
+      "decodeMilliseconds": 59.08660700000007,
       "errorCode": null,
       "errorMessage": null
     },
@@ -11696,7 +11696,7 @@
       "mismatchedPixels": 12361,
       "maximumChannelDelta": 1,
       "rootMeanSquareError": 0.4096193295084235,
-      "decodeMilliseconds": 11.66542400000003,
+      "decodeMilliseconds": 5.8019970000000285,
       "errorCode": null,
       "errorMessage": null
     },
@@ -11711,7 +11711,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 6.1589570000001,
+      "decodeMilliseconds": 5.05637200000001,
       "errorCode": null,
       "errorMessage": null
     },
@@ -11726,7 +11726,7 @@
       "mismatchedPixels": 12361,
       "maximumChannelDelta": 1,
       "rootMeanSquareError": 0.4096193295084235,
-      "decodeMilliseconds": 7.080424999999991,
+      "decodeMilliseconds": 4.718551999999988,
       "errorCode": null,
       "errorMessage": null
     },
@@ -11741,7 +11741,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 10.12789799999996,
+      "decodeMilliseconds": 4.681565999999975,
       "errorCode": null,
       "errorMessage": null
     },
@@ -11756,7 +11756,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 27.81151699999998,
+      "decodeMilliseconds": 20.641389000000004,
       "errorCode": null,
       "errorMessage": null
     },
@@ -11771,7 +11771,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 50.420361999999955,
+      "decodeMilliseconds": 49.83993800000002,
       "errorCode": null,
       "errorMessage": null
     },
@@ -11786,7 +11786,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 12.318257000000017,
+      "decodeMilliseconds": 5.639521000000002,
       "errorCode": null,
       "errorMessage": null
     },
@@ -11801,7 +11801,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 5.6883280000000696,
+      "decodeMilliseconds": 4.337812000000042,
       "errorCode": null,
       "errorMessage": null
     },
@@ -11816,7 +11816,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 6.149974000000043,
+      "decodeMilliseconds": 4.192258999999979,
       "errorCode": null,
       "errorMessage": null
     },
@@ -11831,7 +11831,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 6.18888400000003,
+      "decodeMilliseconds": 3.807780999999977,
       "errorCode": null,
       "errorMessage": null
     },
@@ -11846,7 +11846,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 35.141103000000044,
+      "decodeMilliseconds": 20.013721999999973,
       "errorCode": null,
       "errorMessage": null
     },
@@ -12128,10 +12128,10 @@
       "exact": false,
       "width": 160,
       "height": 160,
-      "mismatchedPixels": 24575,
+      "mismatchedPixels": 21075,
       "maximumChannelDelta": 34,
-      "rootMeanSquareError": 2.337447776823046,
-      "decodeMilliseconds": 92.13545299999998,
+      "rootMeanSquareError": 2.3003184222515802,
+      "decodeMilliseconds": 72.50016199999999,
       "errorCode": null,
       "errorMessage": null
     },
@@ -12221,7 +12221,7 @@
       "mismatchedPixels": 3258,
       "maximumChannelDelta": 1,
       "rootMeanSquareError": 0.16507869808821488,
-      "decodeMilliseconds": 91.20680800000002,
+      "decodeMilliseconds": 71.28399500000006,
       "errorCode": null,
       "errorMessage": null
     },
@@ -12236,7 +12236,7 @@
       "mismatchedPixels": 24269,
       "maximumChannelDelta": 255,
       "rootMeanSquareError": 84.56203344291102,
-      "decodeMilliseconds": 36.43992199999991,
+      "decodeMilliseconds": 21.36792300000002,
       "errorCode": null,
       "errorMessage": null
     },
@@ -12251,7 +12251,7 @@
       "mismatchedPixels": 4217,
       "maximumChannelDelta": 254,
       "rootMeanSquareError": 19.560198671545045,
-      "decodeMilliseconds": 9.146884,
+      "decodeMilliseconds": 7.137275000000045,
       "errorCode": null,
       "errorMessage": null
     },
@@ -12266,7 +12266,7 @@
       "mismatchedPixels": 3357,
       "maximumChannelDelta": 255,
       "rootMeanSquareError": 8.188622299034803,
-      "decodeMilliseconds": 39.12397599999997,
+      "decodeMilliseconds": 26.28128700000002,
       "errorCode": null,
       "errorMessage": null
     },
@@ -12281,7 +12281,7 @@
       "mismatchedPixels": 24269,
       "maximumChannelDelta": 255,
       "rootMeanSquareError": 82.67520585451201,
-      "decodeMilliseconds": 32.64684699999998,
+      "decodeMilliseconds": 25.075650999999993,
       "errorCode": null,
       "errorMessage": null
     },
@@ -12296,7 +12296,7 @@
       "mismatchedPixels": 4217,
       "maximumChannelDelta": 254,
       "rootMeanSquareError": 19.560198671545045,
-      "decodeMilliseconds": 29.64566100000002,
+      "decodeMilliseconds": 22.549252999999965,
       "errorCode": null,
       "errorMessage": null
     },
@@ -12491,7 +12491,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 40.50689399999999,
+      "decodeMilliseconds": 35.21569099999999,
       "errorCode": null,
       "errorMessage": null
     },
@@ -12521,7 +12521,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 1.8478069999999889,
+      "decodeMilliseconds": 1.34852699999999,
       "errorCode": null,
       "errorMessage": null
     },
@@ -12566,7 +12566,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 20.60780299999999,
+      "decodeMilliseconds": 16.53169700000001,
       "errorCode": null,
       "errorMessage": null
     },
@@ -12581,7 +12581,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 412.191473,
+      "decodeMilliseconds": 291.38280799999995,
       "errorCode": null,
       "errorMessage": null
     },
@@ -12611,7 +12611,7 @@
       "mismatchedPixels": 227223,
       "maximumChannelDelta": 255,
       "rootMeanSquareError": 52.57521960000439,
-      "decodeMilliseconds": 118.66868,
+      "decodeMilliseconds": 73.482216,
       "errorCode": null,
       "errorMessage": null
     },
@@ -12656,7 +12656,7 @@
       "mismatchedPixels": 227223,
       "maximumChannelDelta": 255,
       "rootMeanSquareError": 52.57521960000439,
-      "decodeMilliseconds": 158.364148,
+      "decodeMilliseconds": 97.80012199999999,
       "errorCode": null,
       "errorMessage": null
     },
@@ -12851,7 +12851,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 35.147362000000044,
+      "decodeMilliseconds": 41.66282099999995,
       "errorCode": null,
       "errorMessage": null
     },
@@ -12866,7 +12866,7 @@
       "mismatchedPixels": 934,
       "maximumChannelDelta": 127,
       "rootMeanSquareError": 77.3787733347983,
-      "decodeMilliseconds": 7.811324000000013,
+      "decodeMilliseconds": 4.229307000000006,
       "errorCode": null,
       "errorMessage": null
     },
@@ -12881,7 +12881,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 3.492432000000008,
+      "decodeMilliseconds": 1.5710189999999784,
       "errorCode": null,
       "errorMessage": null
     },
@@ -12896,7 +12896,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 2.2263770000000704,
+      "decodeMilliseconds": 1.7182940000000144,
       "errorCode": null,
       "errorMessage": null
     },
@@ -12911,7 +12911,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 5.7775329999999485,
+      "decodeMilliseconds": 3.2940959999999677,
       "errorCode": null,
       "errorMessage": null
     },
@@ -12926,7 +12926,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 29.335153000000105,
+      "decodeMilliseconds": 19.780978000000005,
       "errorCode": null,
       "errorMessage": null
     },
@@ -12941,7 +12941,7 @@
       "mismatchedPixels": 6849,
       "maximumChannelDelta": 1,
       "rootMeanSquareError": 0.09709761481466113,
-      "decodeMilliseconds": 201.5917740000001,
+      "decodeMilliseconds": 145.87483099999997,
       "errorCode": null,
       "errorMessage": null
     },
@@ -12956,7 +12956,7 @@
       "mismatchedPixels": 28138,
       "maximumChannelDelta": 1,
       "rootMeanSquareError": 0.2024922943056321,
-      "decodeMilliseconds": 84.89453000000003,
+      "decodeMilliseconds": 49.00601900000004,
       "errorCode": null,
       "errorMessage": null
     },
@@ -12971,7 +12971,7 @@
       "mismatchedPixels": 28138,
       "maximumChannelDelta": 1,
       "rootMeanSquareError": 0.2024922943056321,
-      "decodeMilliseconds": 45.217089999999985,
+      "decodeMilliseconds": 32.64659,
       "errorCode": null,
       "errorMessage": null
     },
@@ -13016,7 +13016,7 @@
       "mismatchedPixels": 28138,
       "maximumChannelDelta": 1,
       "rootMeanSquareError": 0.2024922943056321,
-      "decodeMilliseconds": 77.28450600000008,
+      "decodeMilliseconds": 48.580794999999966,
       "errorCode": null,
       "errorMessage": null
     },
@@ -13028,10 +13028,10 @@
       "exact": false,
       "width": 374,
       "height": 499,
-      "mismatchedPixels": 158116,
-      "maximumChannelDelta": 4,
-      "rootMeanSquareError": 0.6376020190538049,
-      "decodeMilliseconds": 151.89709399999992,
+      "mismatchedPixels": 3852,
+      "maximumChannelDelta": 3,
+      "rootMeanSquareError": 0.12322382699212515,
+      "decodeMilliseconds": 106.27518900000001,
       "errorCode": null,
       "errorMessage": null
     },
@@ -13046,7 +13046,7 @@
       "mismatchedPixels": 75942,
       "maximumChannelDelta": 16,
       "rootMeanSquareError": 0.8563994679198819,
-      "decodeMilliseconds": 70.87430900000004,
+      "decodeMilliseconds": 37.757667000000026,
       "errorCode": null,
       "errorMessage": null
     },
@@ -13061,7 +13061,7 @@
       "mismatchedPixels": 79065,
       "maximumChannelDelta": 16,
       "rootMeanSquareError": 0.8591418072774418,
-      "decodeMilliseconds": 33.336749000000054,
+      "decodeMilliseconds": 23.91883200000001,
       "errorCode": null,
       "errorMessage": null
     },
@@ -13106,7 +13106,7 @@
       "mismatchedPixels": 79065,
       "maximumChannelDelta": 16,
       "rootMeanSquareError": 0.8591418072774418,
-      "decodeMilliseconds": 59.17347600000005,
+      "decodeMilliseconds": 36.385992999999985,
       "errorCode": null,
       "errorMessage": null
     },
@@ -13211,7 +13211,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 91.11514499999998,
+      "decodeMilliseconds": 74.20628700000003,
       "errorCode": null,
       "errorMessage": null
     },
@@ -13226,7 +13226,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 22.74235800000008,
+      "decodeMilliseconds": 19.127008999999987,
       "errorCode": null,
       "errorMessage": null
     },
@@ -13241,7 +13241,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 12.189533000000097,
+      "decodeMilliseconds": 9.644581999999957,
       "errorCode": null,
       "errorMessage": null
     },
@@ -13256,7 +13256,7 @@
       "mismatchedPixels": 179830,
       "maximumChannelDelta": 255,
       "rootMeanSquareError": 103.94930092270928,
-      "decodeMilliseconds": 34.64990399999999,
+      "decodeMilliseconds": 16.517498999999987,
       "errorCode": null,
       "errorMessage": null
     },
@@ -13271,7 +13271,7 @@
       "mismatchedPixels": 179830,
       "maximumChannelDelta": 255,
       "rootMeanSquareError": 103.94930092270928,
-      "decodeMilliseconds": 12.853146999999922,
+      "decodeMilliseconds": 9.905023000000028,
       "errorCode": null,
       "errorMessage": null
     },
@@ -13286,7 +13286,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 37.78158799999994,
+      "decodeMilliseconds": 26.218616999999995,
       "errorCode": null,
       "errorMessage": null
     },
@@ -13301,7 +13301,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 154.4402990000001,
+      "decodeMilliseconds": 90.94663799999995,
       "errorCode": null,
       "errorMessage": null
     },
@@ -13316,7 +13316,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 130.90596100000005,
+      "decodeMilliseconds": 55.79151499999995,
       "errorCode": null,
       "errorMessage": null
     },
@@ -13331,7 +13331,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 19.921500000000037,
+      "decodeMilliseconds": 17.94307299999997,
       "errorCode": null,
       "errorMessage": null
     },
@@ -13346,7 +13346,7 @@
       "mismatchedPixels": 186625,
       "maximumChannelDelta": 255,
       "rootMeanSquareError": 84.89720180643151,
-      "decodeMilliseconds": 141.60583399999996,
+      "decodeMilliseconds": 85.626286,
       "errorCode": null,
       "errorMessage": null
     },
@@ -13361,7 +13361,7 @@
       "mismatchedPixels": 186625,
       "maximumChannelDelta": 255,
       "rootMeanSquareError": 84.89720180643151,
-      "decodeMilliseconds": 135.761841,
+      "decodeMilliseconds": 80.50584200000003,
       "errorCode": null,
       "errorMessage": null
     },
@@ -13376,7 +13376,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 45.95942000000002,
+      "decodeMilliseconds": 33.08685400000002,
       "errorCode": null,
       "errorMessage": null
     },
@@ -13391,7 +13391,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 104.68852000000004,
+      "decodeMilliseconds": 80.84269799999998,
       "errorCode": null,
       "errorMessage": null
     },
@@ -13406,7 +13406,7 @@
       "mismatchedPixels": 52537,
       "maximumChannelDelta": 255,
       "rootMeanSquareError": 97.41094361575146,
-      "decodeMilliseconds": 25.247690000000034,
+      "decodeMilliseconds": 18.297518000000025,
       "errorCode": null,
       "errorMessage": null
     },
@@ -13421,7 +13421,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 10.257520999999997,
+      "decodeMilliseconds": 10.229675999999984,
       "errorCode": null,
       "errorMessage": null
     },
@@ -13436,7 +13436,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 32.11283100000003,
+      "decodeMilliseconds": 15.645742999999982,
       "errorCode": null,
       "errorMessage": null
     },
@@ -13451,7 +13451,7 @@
       "mismatchedPixels": 52537,
       "maximumChannelDelta": 255,
       "rootMeanSquareError": 97.41094361575146,
-      "decodeMilliseconds": 21.344683999999916,
+      "decodeMilliseconds": 15.679696999999976,
       "errorCode": null,
       "errorMessage": null
     },
@@ -13466,7 +13466,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 33.51571799999999,
+      "decodeMilliseconds": 23.821393999999998,
       "errorCode": null,
       "errorMessage": null
     },
@@ -13481,7 +13481,7 @@
       "mismatchedPixels": 0,
       "maximumChannelDelta": 0,
       "rootMeanSquareError": 0,
-      "decodeMilliseconds": 49.639530000000036,
+      "decodeMilliseconds": 41.86677700000001,
       "errorCode": null,
       "errorMessage": null
     },
@@ -13511,7 +13511,7 @@
       "mismatchedPixels": 400,
       "maximumChannelDelta": 255,
       "rootMeanSquareError": 169.4182988935965,
-      "decodeMilliseconds": 1.4779979999999568,
+      "decodeMilliseconds": 1.2267800000000193,
       "errorCode": null,
       "errorMessage": null
     },
@@ -13556,7 +13556,7 @@
       "mismatchedPixels": 400,
       "maximumChannelDelta": 255,
       "rootMeanSquareError": 169.4182988935965,
-      "decodeMilliseconds": 21.864598,
+      "decodeMilliseconds": 16.72484799999995,
       "errorCode": null,
       "errorMessage": null
     },
@@ -13841,7 +13841,7 @@
       "mismatchedPixels": 94,
       "maximumChannelDelta": 1,
       "rootMeanSquareError": 0.017006785975920587,
-      "decodeMilliseconds": 99.53914899999995,
+      "decodeMilliseconds": 76.29393499999998,
       "errorCode": null,
       "errorMessage": null
     },
@@ -13871,7 +13871,7 @@
       "mismatchedPixels": 80808,
       "maximumChannelDelta": 255,
       "rootMeanSquareError": 65.52271197543173,
-      "decodeMilliseconds": 15.70157299999994,
+      "decodeMilliseconds": 8.231786,
       "errorCode": null,
       "errorMessage": null
     },
@@ -13916,7 +13916,7 @@
       "mismatchedPixels": 80808,
       "maximumChannelDelta": 255,
       "rootMeanSquareError": 65.52271197543173,
-      "decodeMilliseconds": 34.67415299999993,
+      "decodeMilliseconds": 23.35016300000001,
       "errorCode": null,
       "errorMessage": null
     },
@@ -13930,8 +13930,8 @@
       "height": 213,
       "mismatchedPixels": 49842,
       "maximumChannelDelta": 255,
-      "rootMeanSquareError": 145.26682416381362,
-      "decodeMilliseconds": 75.922866,
+      "rootMeanSquareError": 145.4245153346802,
+      "decodeMilliseconds": 77.04611500000004,
       "errorCode": null,
       "errorMessage": null
     },

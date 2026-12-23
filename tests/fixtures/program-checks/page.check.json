@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "input": {
+    "path": "tests/fixtures/program-checks/page-after.png",
+    "bytes": 10835,
+    "sha256": "b8ff59bef52ec3074e7bbd298f27510bec57d5ec68e5b1ce365ee17946c1d130"
+  },
+  "answeredBy": {
+    "reader": "rasterio 1.5.2 with GDAL 3.12.2",
+    "steps": "NumPy 2.5.5",
+    "script": "scripts/program-checks/combine.py"
+  },
+  "checks": [
+    {
+      "name": "changed-parts",
+      "open": {},
+      "inputs": { "before": "tests/fixtures/program-checks/page-before.png" },
+      "steps": [{ "compare": { "with": { "open": { "file": "before" } } } }],
+      "expect": {
+        "rowCount": 4,
+        "columns": ["x", "y", "width", "height", "different", "mean", "largest"],
+        "rows": [
+          [0.0, 0.0, 96.0, 72.0, 0.10387731481481481, 13.799961419753087, 241.0],
+          [10.0, 8.0, 30.0, 12.0, 1.0, 143.84074074074073, 223.0],
+          [60.0, 40.0, 21.0, 17.0, 1.0, 121.53034547152194, 241.0],
+          [90.0, 5.0, 1.0, 1.0, 1.0, 216.33333333333334, 219.0]
+        ]
+      },
+      "tolerance": { "value": 1e-10, "mean": 1e-10, "share": 0 }
+    },
+    {
+      "name": "similarity",
+      "open": {},
+      "inputs": { "before": "tests/fixtures/program-checks/page-before.png" },
+      "steps": [{ "compare": { "with": { "open": { "file": "before" } } } }],
+      "expect": { "rowCount": 4, "columns": ["similarity"], "rows": [[0.7866531175181892]] },
+      "tolerance": { "value": 1e-10, "mean": 1e-10, "share": 0 }
+    },
+    {
+      "name": "equal-part",
+      "open": {},
+      "inputs": { "before": "tests/fixtures/program-checks/page-before.png" },
+      "steps": [
+        { "region": { "x": 0, "y": 30, "width": 50, "height": 42 } },
+        {
+          "compare": {
+            "with": {
+              "open": { "file": "before", "region": { "x": 0, "y": 30, "width": 50, "height": 42 } }
+            }
+          }
+        }
+      ],
+      "expect": {
+        "rowCount": 1,
+        "columns": ["different", "mean", "largest", "similarity"],
+        "rows": [[0.0, 0.0, 0.0, 1.0]]
+      },
+      "tolerance": { "value": 0, "mean": 0.0, "share": 0 }
+    }
+  ]
+}

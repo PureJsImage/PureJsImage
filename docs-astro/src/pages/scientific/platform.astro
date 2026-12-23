@@ -21,12 +21,13 @@ import SiteLayout from '../../layouts/SiteLayout.astro'
     </header>
 
     <div class="container docs-layout">
-      <nav class="side-nav" aria-label="Scientific pages"><div class="nav-group"><strong>Scientific</strong><a href="../">Raster Explorer</a><a href="../benchmarks/">Reader benchmarks</a><a href="./" aria-current="page">Application platform</a><a href="../volumes/">Volumes</a></div><div class="nav-group"><strong>Reference</strong><a href="../../api/#application-entrypoints">Application APIs</a><a href="https://github.com/a-r-d/PureJsImage/blob/main/docs/architecture/application-platform.md">Architecture</a></div></nav>
+      <nav class="side-nav" aria-label="Scientific pages"><div class="nav-group"><strong>Scientific</strong><a href="../">Raster Explorer</a><a href="../benchmarks/">Reader benchmarks</a><a href="./" aria-current="page">Application platform</a><a href="../volumes/">Volumes</a></div><div class="nav-group"><strong>Reference</strong><a href="../../api/#application-entrypoints">Application APIs</a><a href="https://github.com/PureJsImage/PureJsImage/blob/main/docs/architecture/application-platform.md">Architecture</a></div></nav>
       <article class="content">
         <section class="quick-answer" aria-labelledby="quick-answer-title">
           <h2 id="quick-answer-title">Quick Answer</h2>
           <p>Register a <a href="../../scientific-formats/">reader for your file format</a> with <code>createScientificLibrary()</code>, then open a dataset. Use <code>purejsimage/analysis</code> to measure a region of interest (ROI) or plot values along a line.</p>
           <p><a href="#example">See the TypeScript example</a> or <a href="https://lab.purejsimage.com/" target="_blank" rel="noreferrer">try PureJsImage Lab</a> for electron microscopy.</p>
+          <p><a href="/scientific/measurements/">Plan a measurement</a> before reading the selected samples. <a href="/scientific/registered/">Align a microscope image and an EDS map</a> or save a <a href="/scientific/raman/">Raman ratio map</a>, then <a href="/scientific/reproducibility/">check the result</a> in a fresh tab.</p>
         </section>
         <div class="callout warning"><strong>Introduced in 0.10.0.</strong> The application APIs remain in alpha. Provider and extension APIs are experimental. For ordinary resizing and encoding, use the established <code>purejsimage</code> pipeline.</div>
         <section id="architecture">

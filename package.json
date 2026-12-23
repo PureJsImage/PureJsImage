@@ -1,11 +1,17 @@
 {
   "name": "purejsimage",
-  "version": "0.21.0",
-  "description": "Portable image codecs and low-memory raster processing in strict TypeScript",
+  "version": "0.29.0",
+  "private": true,
+  "description": "Read, convert, measure and draw images in Node.js and browsers: JPEG to DICOM, CZI, Zarr, FITS and GeoTIFF. No native code. Read AGENTS.md first.",
   "keywords": [
     "image",
     "image-codecs",
     "image-processing",
+    "image-resize",
+    "image-compression",
+    "image-conversion",
+    "thumbnail",
+    "pure-javascript",
     "typescript",
     "low-memory",
     "zero-dependency",
@@ -64,536 +70,160 @@
   "author": "Aaron Decker",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/a-r-d/PureJsImage.git"
+    "url": "git+https://github.com/PureJsImage/PureJsImage.git"
   },
   "bugs": {
-    "url": "https://github.com/a-r-d/PureJsImage/issues"
+    "url": "https://github.com/PureJsImage/PureJsImage/issues"
   },
   "homepage": "https://purejsimage.com/",
   "type": "module",
   "sideEffects": false,
   "files": [
     "dist",
-    "THIRD_PARTY_NOTICES",
-    "ROADMAP.md"
+    "docs/block-reference.md",
+    "docs/blocks.md",
+    "docs/convert.md",
+    "docs/index.md",
+    "docs/inspect.md",
+    "THIRD_PARTY_NOTICES"
   ],
   "main": "./dist/index.js",
   "module": "./dist/index.js",
   "browser": "./dist/browser.js",
   "types": "./dist/index.d.ts",
+  "unpkg": "./dist/cdn/index.js",
+  "jsdelivr": "./dist/cdn/index.js",
+  "bin": {
+    "purejsimage": "dist/analysis/measurements/cli.js"
+  },
   "exports": {
     ".": {
       "browser": "./dist/browser.js",
       "types": "./dist/index.d.ts",
-      "import": "./dist/index.js",
       "default": "./dist/index.js"
     },
-    "./browser": {
-      "types": "./dist/browser.d.ts",
-      "import": "./dist/browser.js",
-      "default": "./dist/browser.js"
+    "./inspect": {
+      "types": "./dist/inspect/node.d.ts",
+      "node": "./dist/inspect/node.js",
+      "default": "./dist/inspect/index.js"
     },
-    "./worker": {
-      "types": "./dist/worker.d.ts",
-      "import": "./dist/worker.js",
-      "default": "./dist/worker.js"
+    "./inspect/node": "./dist/inspect/node.js",
+    "./convert": {
+      "types": "./dist/convert/node.d.ts",
+      "node": "./dist/convert/node.js",
+      "default": "./dist/convert/index.js"
     },
+    "./blocks": {
+      "types": "./dist/blocks/node.d.ts",
+      "node": "./dist/blocks/node.js",
+      "default": "./dist/blocks/index.js"
+    },
+    "./blocks/node": "./dist/blocks/node.js",
+    "./tools": "./dist/tools.js",
+    "./browser": "./dist/browser.js",
+    "./worker": "./dist/worker.js",
     "./apng": {
       "types": "./dist/browser-apng.d.ts",
       "browser": "./dist/browser-apng.js",
       "node": "./dist/node-apng.js",
       "default": "./dist/browser-apng.js"
     },
-    "./svg": {
-      "types": "./dist/svg/index.d.ts",
-      "import": "./dist/svg/index.js",
-      "default": "./dist/svg/index.js"
-    },
-    "./placeholder": {
-      "types": "./dist/placeholder.d.ts",
-      "import": "./dist/placeholder.js",
-      "default": "./dist/placeholder.js"
-    },
-    "./similarity": {
-      "types": "./dist/similarity.d.ts",
-      "import": "./dist/similarity.js",
-      "default": "./dist/similarity.js"
-    },
-    "./rgba": {
-      "types": "./dist/rgba.d.ts",
-      "import": "./dist/rgba.js",
-      "default": "./dist/rgba.js"
-    },
-    "./smart-crop": {
-      "types": "./dist/smart-crop.d.ts",
-      "import": "./dist/smart-crop.js",
-      "default": "./dist/smart-crop.js"
-    },
-    "./encode-to-size": {
-      "types": "./dist/encode-to-size.d.ts",
-      "import": "./dist/encode-to-size.js",
-      "default": "./dist/encode-to-size.js"
-    },
-    "./variants": {
-      "types": "./dist/variants.d.ts",
-      "import": "./dist/variants.js",
-      "default": "./dist/variants.js"
-    },
-    "./hdr": {
-      "types": "./dist/hdr/index.d.ts",
-      "import": "./dist/hdr/index.js",
-      "default": "./dist/hdr/index.js"
-    },
-    "./text": {
-      "types": "./dist/text/index.d.ts",
-      "import": "./dist/text/index.js",
-      "default": "./dist/text/index.js"
-    },
-    "./tiff": {
-      "types": "./dist/tiff/index.d.ts",
-      "import": "./dist/tiff/index.js",
-      "default": "./dist/tiff/index.js"
-    },
-    "./scientific": {
-      "types": "./dist/scientific/index.d.ts",
-      "import": "./dist/scientific/index.js",
-      "default": "./dist/scientific/index.js"
-    },
-    "./scientific/node": {
-      "types": "./dist/scientific/node.d.ts",
-      "import": "./dist/scientific/node.js",
-      "default": "./dist/scientific/node.js"
-    },
-    "./scientific/browser": {
-      "types": "./dist/scientific/browser.d.ts",
-      "import": "./dist/scientific/browser.js",
-      "default": "./dist/scientific/browser.js"
-    },
-    "./scientific/readers/gsf": {
-      "types": "./dist/scientific/readers/gsf.d.ts",
-      "import": "./dist/scientific/readers/gsf.js",
-      "default": "./dist/scientific/readers/gsf.js"
-    },
-    "./scientific/readers/envi": {
-      "types": "./dist/scientific/readers/envi.d.ts",
-      "import": "./dist/scientific/readers/envi.js",
-      "default": "./dist/scientific/readers/envi.js"
-    },
-    "./scientific/readers/fits": {
-      "types": "./dist/scientific/readers/fits.d.ts",
-      "import": "./dist/scientific/readers/fits.js",
-      "default": "./dist/scientific/readers/fits.js"
-    },
-    "./scientific/readers/mrc": {
-      "types": "./dist/scientific/readers/mrc.d.ts",
-      "import": "./dist/scientific/readers/mrc.js",
-      "default": "./dist/scientific/readers/mrc.js"
-    },
-    "./scientific/readers/cbf": {
-      "types": "./dist/scientific/readers/cbf.d.ts",
-      "import": "./dist/scientific/readers/cbf.js",
-      "default": "./dist/scientific/readers/cbf.js"
-    },
-    "./scientific/readers/dicom": {
-      "types": "./dist/scientific/readers/dicom.d.ts",
-      "import": "./dist/scientific/readers/dicom.js",
-      "default": "./dist/scientific/readers/dicom.js"
-    },
-    "./scientific/readers/digital-micrograph": {
-      "types": "./dist/scientific/readers/digital-micrograph.d.ts",
-      "import": "./dist/scientific/readers/digital-micrograph.js",
-      "default": "./dist/scientific/readers/digital-micrograph.js"
-    },
-    "./scientific/readers/digital-surf": {
-      "types": "./dist/scientific/readers/digital-surf.d.ts",
-      "import": "./dist/scientific/readers/digital-surf.js",
-      "default": "./dist/scientific/readers/digital-surf.js"
-    },
-    "./scientific/readers/igor-binary-wave": {
-      "types": "./dist/scientific/readers/igor-binary-wave.d.ts",
-      "import": "./dist/scientific/readers/igor-binary-wave.js",
-      "default": "./dist/scientific/readers/igor-binary-wave.js"
-    },
-    "./scientific/readers/nanonis-sxm": {
-      "types": "./dist/scientific/readers/nanonis-sxm.d.ts",
-      "import": "./dist/scientific/readers/nanonis-sxm.js",
-      "default": "./dist/scientific/readers/nanonis-sxm.js"
-    },
-    "./scientific/readers/x3p": {
-      "types": "./dist/scientific/readers/x3p.d.ts",
-      "import": "./dist/scientific/readers/x3p.js",
-      "default": "./dist/scientific/readers/x3p.js"
-    },
-    "./scientific/readers/rpl": {
-      "types": "./dist/scientific/readers/rpl.d.ts",
-      "import": "./dist/scientific/readers/rpl.js",
-      "default": "./dist/scientific/readers/rpl.js"
-    },
-    "./scientific/readers/emsa": {
-      "types": "./dist/scientific/readers/emsa.d.ts",
-      "import": "./dist/scientific/readers/emsa.js",
-      "default": "./dist/scientific/readers/emsa.js"
-    },
-    "./scientific/readers/nrrd": {
-      "types": "./dist/scientific/readers/nrrd.d.ts",
-      "import": "./dist/scientific/readers/nrrd.js",
-      "default": "./dist/scientific/readers/nrrd.js"
-    },
-    "./scientific/readers/meta-image": {
-      "types": "./dist/scientific/readers/meta-image.d.ts",
-      "import": "./dist/scientific/readers/meta-image.js",
-      "default": "./dist/scientific/readers/meta-image.js"
-    },
-    "./scientific/readers/nifti": {
-      "types": "./dist/scientific/readers/nifti.d.ts",
-      "import": "./dist/scientific/readers/nifti.js",
-      "default": "./dist/scientific/readers/nifti.js"
-    },
-    "./scientific/readers/npy": {
-      "types": "./dist/scientific/readers/npy.d.ts",
-      "import": "./dist/scientific/readers/npy.js",
-      "default": "./dist/scientific/readers/npy.js"
-    },
-    "./scientific/readers/blockfile": {
-      "types": "./dist/scientific/readers/blockfile.d.ts",
-      "import": "./dist/scientific/readers/blockfile.js",
-      "default": "./dist/scientific/readers/blockfile.js"
-    },
-    "./scientific/readers/mib": {
-      "types": "./dist/scientific/readers/mib.d.ts",
-      "import": "./dist/scientific/readers/mib.js",
-      "default": "./dist/scientific/readers/mib.js"
-    },
-    "./scientific/readers/ebsd-text": {
-      "types": "./dist/scientific/readers/ebsd-text.d.ts",
-      "import": "./dist/scientific/readers/ebsd-text.js",
-      "default": "./dist/scientific/readers/ebsd-text.js"
-    },
-    "./scientific/readers/tia-ser": {
-      "types": "./dist/scientific/readers/tia-ser.d.ts",
-      "import": "./dist/scientific/readers/tia-ser.js",
-      "default": "./dist/scientific/readers/tia-ser.js"
-    },
-    "./scientific/readers/tia-emi": {
-      "types": "./dist/scientific/readers/tia-emi.d.ts",
-      "import": "./dist/scientific/readers/tia-emi.js",
-      "default": "./dist/scientific/readers/tia-emi.js"
-    },
-    "./scientific/readers/ncem-emd": {
-      "types": "./dist/scientific/readers/ncem-emd.d.ts",
-      "import": "./dist/scientific/readers/ncem-emd.js",
-      "default": "./dist/scientific/readers/ncem-emd.js"
-    },
-    "./scientific/readers/velox-emd": {
-      "types": "./dist/scientific/readers/velox-emd.d.ts",
-      "import": "./dist/scientific/readers/velox-emd.js",
-      "default": "./dist/scientific/readers/velox-emd.js"
-    },
-    "./scientific/readers/tiff": {
-      "types": "./dist/scientific/readers/tiff.d.ts",
-      "import": "./dist/scientific/readers/tiff.js",
-      "default": "./dist/scientific/readers/tiff.js"
-    },
-    "./scientific/readers/ome-tiff": {
-      "types": "./dist/scientific/readers/ome-tiff.d.ts",
-      "import": "./dist/scientific/readers/ome-tiff.js",
-      "default": "./dist/scientific/readers/ome-tiff.js"
-    },
-    "./scientific/readers/ome-zarr": {
-      "types": "./dist/scientific/readers/ome-zarr.d.ts",
-      "import": "./dist/scientific/readers/ome-zarr.js",
-      "default": "./dist/scientific/readers/ome-zarr.js"
-    },
-    "./scientific/readers/aperio-svs": {
-      "types": "./dist/scientific/readers/aperio-svs.d.ts",
-      "import": "./dist/scientific/readers/aperio-svs.js",
-      "default": "./dist/scientific/readers/aperio-svs.js"
-    },
-    "./scientific/readers/png": {
-      "types": "./dist/scientific/readers/png.d.ts",
-      "import": "./dist/scientific/readers/png.js",
-      "default": "./dist/scientific/readers/png.js"
-    },
-    "./scientific/readers/jpeg": {
-      "types": "./dist/scientific/readers/jpeg.d.ts",
-      "import": "./dist/scientific/readers/jpeg.js",
-      "default": "./dist/scientific/readers/jpeg.js"
-    },
-    "./scientific/readers/webp": {
-      "types": "./dist/scientific/readers/webp.d.ts",
-      "import": "./dist/scientific/readers/webp.js",
-      "default": "./dist/scientific/readers/webp.js"
-    },
-    "./scientific/readers/bmp": {
-      "types": "./dist/scientific/readers/bmp.d.ts",
-      "import": "./dist/scientific/readers/bmp.js",
-      "default": "./dist/scientific/readers/bmp.js"
-    },
-    "./scientific/readers/jp2": {
-      "types": "./dist/scientific/readers/jp2.d.ts",
-      "import": "./dist/scientific/readers/jp2.js",
-      "default": "./dist/scientific/readers/jp2.js"
-    },
-    "./scientific/readers/all": {
-      "types": "./dist/scientific/readers/all.d.ts",
-      "import": "./dist/scientific/readers/all.js",
-      "default": "./dist/scientific/readers/all.js"
-    },
-    "./geo": {
-      "types": "./dist/geo/index.d.ts",
-      "import": "./dist/geo/index.js",
-      "default": "./dist/geo/index.js"
-    },
-    "./geo/browser": {
-      "types": "./dist/geo/browser.d.ts",
-      "import": "./dist/geo/browser.js",
-      "default": "./dist/geo/browser.js"
-    },
-    "./geo/readers": {
-      "types": "./dist/geo/readers/index.d.ts",
-      "import": "./dist/geo/readers/index.js",
-      "default": "./dist/geo/readers/index.js"
-    },
-    "./geo/readers/all": {
-      "types": "./dist/geo/readers/all.d.ts",
-      "import": "./dist/geo/readers/all.js",
-      "default": "./dist/geo/readers/all.js"
-    },
-    "./geo/readers/geotiff": {
-      "types": "./dist/geo/readers/geotiff.d.ts",
-      "import": "./dist/geo/readers/geotiff.js",
-      "default": "./dist/geo/readers/geotiff.js"
-    },
-    "./geo/readers/geozarr": {
-      "types": "./dist/geo/readers/geozarr/index.d.ts",
-      "import": "./dist/geo/readers/geozarr/index.js",
-      "default": "./dist/geo/readers/geozarr/index.js"
-    },
-    "./geo/readers/geozarr/node": {
-      "types": "./dist/geo/readers/geozarr/node.d.ts",
-      "import": "./dist/geo/readers/geozarr/node.js",
-      "default": "./dist/geo/readers/geozarr/node.js"
-    },
-    "./geo/readers/world-file": {
-      "types": "./dist/geo/readers/world-file.d.ts",
-      "import": "./dist/geo/readers/world-file.js",
-      "default": "./dist/geo/readers/world-file.js"
-    },
-    "./geo/readers/world-file/node": {
-      "types": "./dist/geo/readers/world-file-node.d.ts",
-      "import": "./dist/geo/readers/world-file-node.js",
-      "default": "./dist/geo/readers/world-file-node.js"
-    },
-    "./geo/readers/envi": {
-      "types": "./dist/geo/readers/envi.d.ts",
-      "import": "./dist/geo/readers/envi.js",
-      "default": "./dist/geo/readers/envi.js"
-    },
-    "./geo/readers/esri-ascii-grid": {
-      "types": "./dist/geo/readers/esri-ascii-grid.d.ts",
-      "import": "./dist/geo/readers/esri-ascii-grid.js",
-      "default": "./dist/geo/readers/esri-ascii-grid.js"
-    },
-    "./geo/readers/srtm-hgt": {
-      "types": "./dist/geo/readers/srtm-hgt.d.ts",
-      "import": "./dist/geo/readers/srtm-hgt.js",
-      "default": "./dist/geo/readers/srtm-hgt.js"
-    },
-    "./geo/readers/netcdf": {
-      "types": "./dist/geo/readers/netcdf.d.ts",
-      "import": "./dist/geo/readers/netcdf.js",
-      "default": "./dist/geo/readers/netcdf.js"
-    },
-    "./geo/conventions/geozarr": {
-      "types": "./dist/geo/conventions/geozarr/index.d.ts",
-      "import": "./dist/geo/conventions/geozarr/index.js",
-      "default": "./dist/geo/conventions/geozarr/index.js"
-    },
-    "./operations": {
-      "types": "./dist/operations/index.d.ts",
-      "import": "./dist/operations/index.js",
-      "default": "./dist/operations/index.js"
-    },
-    "./analysis": {
-      "types": "./dist/analysis/index.d.ts",
-      "import": "./dist/analysis/index.js",
-      "default": "./dist/analysis/index.js"
-    },
-    "./analysis/4d-stem": {
-      "types": "./dist/analysis/four-d-stem.d.ts",
-      "import": "./dist/analysis/four-d-stem.js",
-      "default": "./dist/analysis/four-d-stem.js"
-    },
-    "./analysis/results": {
-      "types": "./dist/analysis/results.d.ts",
-      "import": "./dist/analysis/results.js",
-      "default": "./dist/analysis/results.js"
-    },
-    "./analysis/roi": {
-      "types": "./dist/analysis/roi-entry.d.ts",
-      "import": "./dist/analysis/roi-entry.js",
-      "default": "./dist/analysis/roi-entry.js"
-    },
-    "./analysis/runtime": {
-      "types": "./dist/analysis/runtime.d.ts",
-      "import": "./dist/analysis/runtime.js",
-      "default": "./dist/analysis/runtime.js"
-    },
-    "./analysis/project": {
-      "types": "./dist/analysis/project-entry.d.ts",
-      "import": "./dist/analysis/project-entry.js",
-      "default": "./dist/analysis/project-entry.js"
-    },
-    "./extensions": {
-      "types": "./dist/extensions/index.d.ts",
-      "import": "./dist/extensions/index.js",
-      "default": "./dist/extensions/index.js"
-    },
-    "./pathology": {
-      "types": "./dist/pathology/index.d.ts",
-      "import": "./dist/pathology/index.js",
-      "default": "./dist/pathology/index.js"
-    },
-    "./sources/http-range": {
-      "types": "./dist/sources/http-range.d.ts",
-      "import": "./dist/sources/http-range.js",
-      "default": "./dist/sources/http-range.js"
-    },
-    "./evidence": {
-      "types": "./dist/evidence.d.ts",
-      "import": "./dist/evidence.js",
-      "default": "./dist/evidence.js"
-    },
-    "./compression/zstd": {
-      "types": "./dist/compression/zstd/index.d.ts",
-      "import": "./dist/compression/zstd/index.js",
-      "default": "./dist/compression/zstd/index.js"
-    },
-    "./accelerators/wasm/jpeg": {
-      "browser": "./dist/accelerator-entries/wasm-jpeg-browser.js",
-      "types": "./dist/accelerator-entries/wasm-jpeg-node.d.ts",
-      "node": "./dist/accelerator-entries/wasm-jpeg-node.js",
-      "import": "./dist/accelerator-entries/wasm-jpeg-node.js",
-      "default": "./dist/accelerator-entries/wasm-jpeg-node.js"
-    },
-    "./accelerators/wasm/png": {
-      "browser": "./dist/accelerator-entries/wasm-png-browser.js",
-      "types": "./dist/accelerator-entries/wasm-png-node.d.ts",
-      "node": "./dist/accelerator-entries/wasm-png-node.js",
-      "import": "./dist/accelerator-entries/wasm-png-node.js",
-      "default": "./dist/accelerator-entries/wasm-png-node.js"
-    },
-    "./accelerators/wasm/resize": {
-      "browser": "./dist/accelerator-entries/wasm-resize-browser.js",
-      "types": "./dist/accelerator-entries/wasm-resize-node.d.ts",
-      "node": "./dist/accelerator-entries/wasm-resize-node.js",
-      "import": "./dist/accelerator-entries/wasm-resize-node.js",
-      "default": "./dist/accelerator-entries/wasm-resize-node.js"
-    },
-    "./accelerators/wasm/webp": {
-      "browser": "./dist/accelerator-entries/wasm-webp-browser.js",
-      "types": "./dist/accelerator-entries/wasm-webp-node.d.ts",
-      "node": "./dist/accelerator-entries/wasm-webp-node.js",
-      "import": "./dist/accelerator-entries/wasm-webp-node.js",
-      "default": "./dist/accelerator-entries/wasm-webp-node.js"
-    },
-    "./accelerators/wasm/avif": {
-      "browser": "./dist/accelerator-entries/wasm-avif-browser.js",
-      "types": "./dist/accelerator-entries/wasm-avif-node.d.ts",
-      "node": "./dist/accelerator-entries/wasm-avif-node.js",
-      "import": "./dist/accelerator-entries/wasm-avif-node.js",
-      "default": "./dist/accelerator-entries/wasm-avif-node.js"
-    },
-    "./codecs/all": {
-      "types": "./dist/codec-entries/all.d.ts",
-      "import": "./dist/codec-entries/all.js",
-      "default": "./dist/codec-entries/all.js"
-    },
-    "./codecs/web": {
-      "types": "./dist/codec-entries/web.d.ts",
-      "import": "./dist/codec-entries/web.js",
-      "default": "./dist/codec-entries/web.js"
-    },
-    "./codecs/avif": {
-      "types": "./dist/codec-entries/avif.d.ts",
-      "import": "./dist/codec-entries/avif.js",
-      "default": "./dist/codec-entries/avif.js"
-    },
-    "./codecs/bmp": {
-      "types": "./dist/codec-entries/bmp.d.ts",
-      "import": "./dist/codec-entries/bmp.js",
-      "default": "./dist/codec-entries/bmp.js"
-    },
-    "./codecs/hdr": {
-      "types": "./dist/codec-entries/hdr.d.ts",
-      "import": "./dist/codec-entries/hdr.js",
-      "default": "./dist/codec-entries/hdr.js"
-    },
-    "./codecs/gif": {
-      "types": "./dist/codec-entries/gif.d.ts",
-      "import": "./dist/codec-entries/gif.js",
-      "default": "./dist/codec-entries/gif.js"
-    },
-    "./codecs/experimental/heic": {
-      "types": "./dist/codec-entries/experimental/heic.d.ts",
-      "import": "./dist/codec-entries/experimental/heic.js",
-      "default": "./dist/codec-entries/experimental/heic.js"
-    },
-    "./codecs/ico": {
-      "types": "./dist/codec-entries/ico.d.ts",
-      "import": "./dist/codec-entries/ico.js",
-      "default": "./dist/codec-entries/ico.js"
-    },
-    "./codecs/jpeg": {
-      "types": "./dist/codec-entries/jpeg.d.ts",
-      "import": "./dist/codec-entries/jpeg.js",
-      "default": "./dist/codec-entries/jpeg.js"
-    },
-    "./codecs/jpeg2000": {
-      "types": "./dist/codec-entries/jpeg2000.d.ts",
-      "import": "./dist/codec-entries/jpeg2000.js",
-      "default": "./dist/codec-entries/jpeg2000.js"
-    },
-    "./codecs/jpegxl": {
-      "types": "./dist/codec-entries/jpegxl.d.ts",
-      "import": "./dist/codec-entries/jpegxl.js",
-      "default": "./dist/codec-entries/jpegxl.js"
-    },
-    "./jpegxl": {
-      "types": "./dist/jpegxl.d.ts",
-      "import": "./dist/jpegxl.js",
-      "default": "./dist/jpegxl.js"
-    },
-    "./codecs/netpbm": {
-      "types": "./dist/codec-entries/netpbm.d.ts",
-      "import": "./dist/codec-entries/netpbm.js",
-      "default": "./dist/codec-entries/netpbm.js"
-    },
-    "./codecs/png": {
-      "types": "./dist/codec-entries/png.d.ts",
-      "import": "./dist/codec-entries/png.js",
-      "default": "./dist/codec-entries/png.js"
-    },
-    "./codecs/qoi": {
-      "types": "./dist/codec-entries/qoi.d.ts",
-      "import": "./dist/codec-entries/qoi.js",
-      "default": "./dist/codec-entries/qoi.js"
-    },
-    "./codecs/tiff": {
-      "types": "./dist/codec-entries/tiff.d.ts",
-      "import": "./dist/codec-entries/tiff.js",
-      "default": "./dist/codec-entries/tiff.js"
-    },
-    "./codecs/tga": {
-      "types": "./dist/codec-entries/tga.d.ts",
-      "import": "./dist/codec-entries/tga.js",
-      "default": "./dist/codec-entries/tga.js"
-    },
-    "./codecs/webp": {
-      "types": "./dist/codec-entries/webp.d.ts",
-      "import": "./dist/codec-entries/webp.js",
-      "default": "./dist/codec-entries/webp.js"
-    }
+    "./svg": "./dist/svg/index.js",
+    "./placeholder": "./dist/placeholder.js",
+    "./similarity": "./dist/similarity.js",
+    "./output": "./dist/output.js",
+    "./jpeg-metadata": "./dist/jpeg-metadata.js",
+    "./photo-metadata": "./dist/photo-metadata.js",
+    "./drawing": "./dist/drawing.js",
+    "./streams": "./dist/streams.js",
+    "./streams/node": "./dist/node-streams.js",
+    "./statistics": "./dist/statistics.js",
+    "./geometry": "./dist/geometry.js",
+    "./filters": "./dist/filters.js",
+    "./rgba": "./dist/rgba.js",
+    "./smart-crop": "./dist/smart-crop.js",
+    "./encode-to-size": "./dist/encode-to-size.js",
+    "./variants": "./dist/variants.js",
+    "./hdr": "./dist/hdr/index.js",
+    "./text": "./dist/text/index.js",
+    "./tiff": "./dist/tiff/index.js",
+    "./scientific": "./dist/scientific/index.js",
+    "./scientific/node": "./dist/scientific/node.js",
+    "./scientific/browser": "./dist/scientific/browser.js",
+    "./scientific/writers/ome-zarr": "./dist/scientific/ome-zarr/index.js",
+    "./scientific/writers/ome-zarr/node": "./dist/scientific/ome-zarr/node.js",
+    "./scientific/astronomy": "./dist/scientific/astronomy/index.js",
+    "./scientific/fits-tan": "./dist/scientific/fits-tan.js",
+    "./geo": "./dist/geo/index.js",
+    "./geo/browser": "./dist/geo/browser.js",
+    "./geo/readers": "./dist/geo/readers/index.js",
+    "./geo/readers/geozarr": "./dist/geo/readers/geozarr/index.js",
+    "./geo/readers/geozarr/node": "./dist/geo/readers/geozarr/node.js",
+    "./geo/readers/world-file/node": "./dist/geo/readers/world-file-node.js",
+    "./geo/conventions/geozarr": "./dist/geo/conventions/geozarr/index.js",
+    "./operations": "./dist/operations/index.js",
+    "./analysis": "./dist/analysis/index.js",
+    "./analysis/4d-stem": "./dist/analysis/four-d-stem.js",
+    "./analysis/measurements": "./dist/analysis/measurements/index.js",
+    "./analysis/measurements/registered": "./dist/analysis/registered/index.js",
+    "./analysis/measurements/node": "./dist/analysis/measurements/node.js",
+    "./analysis/results": "./dist/analysis/results.js",
+    "./analysis/roi": "./dist/analysis/roi-entry.js",
+    "./analysis/runtime": "./dist/analysis/runtime.js",
+    "./analysis/project": "./dist/analysis/project-entry.js",
+    "./extensions": "./dist/extensions/index.js",
+    "./pathology": "./dist/pathology/index.js",
+    "./sources/http-range": "./dist/sources/http-range.js",
+    "./evidence": "./dist/evidence.js",
+    "./compression/zstd": "./dist/compression/zstd/index.js",
+    "./jpegxl": "./dist/jpegxl.js",
+    "./codecs/*": "./dist/codec-entries/*.js",
+    "./accelerators/wasm/*": {
+      "browser": "./dist/accelerator-entries/wasm-*-browser.js",
+      "types": "./dist/accelerator-entries/wasm-*-node.d.ts",
+      "default": "./dist/accelerator-entries/wasm-*-node.js"
+    },
+    "./scientific/readers/*": "./dist/scientific/readers/*.js",
+    "./scientific/writers/*": "./dist/scientific/writers/*.js",
+    "./geo/readers/*": "./dist/geo/readers/*.js",
+    "./scientific/readers/bag-bridge": null,
+    "./scientific/readers/bcf-descriptor": null,
+    "./scientific/readers/czi-layout": null,
+    "./scientific/readers/dicom-series": null,
+    "./scientific/readers/envi-descriptor": null,
+    "./scientific/readers/instrument-array": null,
+    "./scientific/readers/instrument-xml": null,
+    "./scientific/readers/interchange-shared": null,
+    "./scientific/readers/microscopy-shared": null,
+    "./scientific/readers/mrc-internal": null,
+    "./scientific/readers/nd2-metadata": null,
+    "./scientific/readers/netcdf4-bridge": null,
+    "./scientific/readers/shared": null,
+    "./scientific/readers/surface-array": null,
+    "./scientific/readers/tiff-bridge": null,
+    "./scientific/readers/wdf-descriptor": null,
+    "./geo/readers/bsb-georeference": null,
+    "./geo/readers/bsb-rows": null,
+    "./geo/readers/byte-bil": null,
+    "./geo/readers/ers-header": null,
+    "./geo/readers/hfa-block": null,
+    "./geo/readers/index": null,
+    "./geo/readers/nitf-header": null,
+    "./geo/readers/northwood": null,
+    "./geo/readers/optical": null,
+    "./geo/readers/pcidsk-tiles": null,
+    "./geo/readers/raster-jpeg": null,
+    "./geo/readers/rmf-lzw": null,
+    "./geo/readers/sentinel2-jp2": null,
+    "./geo/readers/sentinel2-safe": null,
+    "./geo/readers/sentinel2-safe-descriptor": null,
+    "./geo/readers/sentinel2-stac": null,
+    "./geo/readers/shared": null,
+    "./geo/readers/terrain-grid": null,
+    "./geo/readers/tiled-raster": null,
+    "./geo/readers/world-file-names": null,
+    "./geo/readers/world-file-node": null,
+    "./geo/readers/geozarr/*": null
   },
   "publishConfig": {
     "access": "public"
@@ -604,13 +234,16 @@
   "scripts": {
     "check": "npm run capabilities:check && npm run scientific:reader-catalog:check && npm run bench:geo:check && npm run comparison:check && npm run analysis:api:check && npm run size:check && npm run package-metrics:check && npm run documentation:check && npm run docs:build && npm run docs:examples && npm run typecheck && npm run package:types && npm run profile:example:check && npm run platform:example:check && npm run browser:check && npm run lint && npm run format:check && npm test",
     "check:full": "npm run check && npm run test:slow",
-    "build": "node scripts/clean-dist.ts && tsc -p tsconfig.build.json && node scripts/copy-wasm-artifacts.ts",
+    "release:prepare": "node scripts/prepare-release.ts",
+    "compare:release": "node scripts/compare-release.ts",
+    "build": "npm run measurement:build-id:check && node scripts/clean-dist.ts && tsc -p tsconfig.build.json && node scripts/join-modules.ts && node scripts/copy-wasm-artifacts.ts && node scripts/prepare-cli.ts && node scripts/build-cdn.ts && node scripts/stage-package.ts",
     "browser:check": "tsc -p tsconfig.browser.json && node scripts/check-browser-build.ts",
     "package:types": "node scripts/check-package-types.ts",
     "profile:example:check": "node scripts/check-external-tiff-profile.ts && tsc -p examples/tiff-profile-leica/tsconfig.json",
     "platform:example:check": "node scripts/check-external-application-platform.ts && tsc -p examples/scientific-application-platform/tsconfig.json",
     "browser:test": "playwright test",
     "browser:test:full": "PUREJSIMAGE_BROWSER_FULL=1 playwright test",
+    "test:measurement-site": "playwright test -c browser-tests/site/playwright.config.ts",
     "bench:ordinary": "npm run build && node benchmark/ordinary/node.ts",
     "bench:browser-thumbnail": "node benchmark/ordinary/browser.ts",
     "bench:webp-quality": "node benchmark/ordinary/webp.ts",
@@ -629,13 +262,16 @@
     "lint": "biome lint .",
     "format": "biome format --write .",
     "format:check": "biome format .",
-    "capabilities:generate": "node scripts/render-capabilities.ts && node scripts/render-tiff-cog-support.ts && node scripts/render-geo-capabilities.ts && biome format --write docs-astro/public/capabilities.json docs-astro/public/geo-capabilities.json docs-astro/src/data/geo-capabilities.json tests/generated/capability-expectations.json tests/generated/geo-capability-expectations.json",
-    "capabilities:check": "node scripts/render-capabilities.ts --check && node scripts/render-tiff-cog-support.ts --check && node scripts/render-geo-capabilities.ts --check",
+    "capabilities:generate": "node scripts/render-capabilities.ts && node scripts/render-tiff-cog-support.ts && node scripts/render-geo-capabilities.ts && node scripts/render-docs-index.ts && biome format --write docs-astro/public/capabilities.json docs-astro/src/data/format-overview.json docs-astro/public/geo-capabilities.json docs-astro/src/data/geo-capabilities.json tests/generated/capability-expectations.json tests/generated/geo-capability-expectations.json",
+    "capabilities:check": "node scripts/render-capabilities.ts --check && node scripts/render-tiff-cog-support.ts --check && node scripts/render-geo-capabilities.ts --check && node scripts/render-docs-index.ts --check",
     "scientific:reader-catalog:generate": "node scripts/render-scientific-browser-reader-catalog.ts",
     "scientific:reader-catalog:check": "node scripts/render-scientific-browser-reader-catalog.ts --check",
     "comparison:generate": "node scripts/render-library-comparison.ts",
     "comparison:check": "node scripts/render-library-comparison.ts --check",
+    "measure": "node src/analysis/measurements/cli.ts",
     "analysis:api:generate": "node scripts/check-analysis-api-manifest.ts --write",
+    "measurement:build-id": "node scripts/measurement-build-id.ts --write",
+    "measurement:build-id:check": "node scripts/measurement-build-id.ts --check",
     "analysis:api:check": "node scripts/check-analysis-api-manifest.ts",
     "package-metrics:generate": "node scripts/render-package-metrics.ts && biome format --write benchmark/generated/package-metrics.json docs-astro/src/data/package-metrics.json",
     "package-metrics:check": "node scripts/render-package-metrics.ts --check",
@@ -649,6 +285,7 @@
     "docs:preview": "cd docs-astro && astro preview",
     "indexnow:prepare": "node scripts/indexnow.ts prepare",
     "indexnow:submit": "node scripts/indexnow.ts submit",
+    "demo:inspect": "node scripts/create-inspection-demo.ts",
     "demo:scientific:generate": "node scripts/generate-scientific-demo-data.ts",
     "dicom:dictionary:generate": "node scripts/dicom/generate-dictionary.ts",
     "dicom:dictionary:check": "node scripts/dicom/generate-dictionary.ts --check",
@@ -656,10 +293,11 @@
     "size:check": "npm run build && node scripts/measure-bundle-size.ts --check",
     "test": "vitest run --project fast",
     "test:slow": "vitest run --project slow",
+    "bench:tests": "node scripts/bench-tests.ts",
+    "bench:tests:slow": "node scripts/bench-tests.ts --slow",
     "test:all": "vitest run",
+    "test:nightly": "node scripts/random-programs.ts && node scripts/conversions.ts --large",
     "test:watch": "vitest",
-    "prepack": "npm run build",
-    "prepublishOnly": "npm run check",
     "fixtures:prepare": "node benchmark/scripts/prepare-corpus.ts",
     "fixtures:cog:prepare": "node scripts/generate-cog-fixtures.ts && biome format --write tests/fixtures/cog/manifest.json",
     "fixtures:verify": "node benchmark/scripts/verify-corpus.ts",
@@ -831,7 +469,12 @@
     "bench:lambda:deploy": "npm run bench:lambda:assets && node benchmark/aws-lambda/stage-assets.ts && cdk deploy --app \"node benchmark/aws-lambda/stack.ts\" PureJsImageLambdaBenchmark --require-approval never --method direct",
     "bench:lambda:run": "node benchmark/aws-lambda/run.ts",
     "bench:lambda:run:arm-wasm": "node benchmark/aws-lambda/run-arm-wasm.ts",
-    "bench:lambda:destroy": "cdk destroy --app \"node benchmark/aws-lambda/stack.ts\" PureJsImageLambdaBenchmark --force && node benchmark/aws-lambda/stage-assets.ts --cleanup"
+    "bench:lambda:destroy": "cdk destroy --app \"node benchmark/aws-lambda/stack.ts\" PureJsImageLambdaBenchmark --force && node benchmark/aws-lambda/stage-assets.ts --cleanup",
+    "integrations:build": "npm run build --workspaces",
+    "integrations:typecheck": "npm run typecheck --workspaces",
+    "integrations:test": "npm test --workspaces",
+    "integrations:pack": "npm run integrations:build && node scripts/integrations.ts pack",
+    "integrations:check": "npm run build && npm run integrations:pack && npm run integrations:typecheck && npm run integrations:test && node scripts/integrations.ts verify"
   },
   "overrides": {
     "archiver": {
@@ -847,7 +490,7 @@
     "@aws-sdk/client-lambda": "3.1106.0",
     "@aws-sdk/client-s3": "3.1106.0",
     "@biomejs/biome": "2.5.7",
-    "@jimp/core": "1.7.0",
+    "@jimp/core": "2.3.1",
     "@jsquash/avif": "^2.1.1",
     "@jsquash/jpeg": "1.6.0",
     "@jsquash/jxl": "1.3.0",
@@ -873,8 +516,8 @@
     "geotiff": "^3.0.5",
     "image-dimensions": "2.5.1",
     "image-js": "1.7.0",
-    "imagescript": "4.0.0",
-    "jimp": "1.7.0",
+    "imagescript": "4.4.1",
+    "jimp": "2.3.1",
     "jpeg-js": "0.4.4",
     "jxl-oxide-wasm": "0.12.6",
     "lerc": "^4.2.0",
@@ -889,5 +532,8 @@
     "utif2": "4.1.0",
     "vitest": "4.1.12",
     "wasm-vips": "0.0.19"
-  }
+  },
+  "workspaces": [
+    "packages/*"
+  ]
 }

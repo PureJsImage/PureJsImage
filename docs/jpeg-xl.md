@@ -3,7 +3,7 @@
 ## Quick answer
 
 <!-- capabilities:jpegxl-summary:start -->
-Decode common static JPEG XL with native precision, color, alpha and HDR; read wider Modular integer and floating samples, convert supported ICC and relative custom HDR color, preserve matching ICC and finite Float32 output, compose native float/CMYK or HDR VarDCT frames, stream lossless or Experimental lossy animation, and reconstruct eligible JPEGs byte for byte.
+Decode common static JPEG XL with native precision, color, alpha and HDR; read wider Modular integer and floating samples, convert supported ICC and relative custom HDR color, preserve matching ICC and finite Float32 output, compose native float/CMYK or HDR VarDCT frames, stream lossless or Experimental lossy animation, and reconstruct eligible JPEGs byte for byte. JPEG XL output keeps compatible static HDR gain maps through crop, resize, quarter turns, flips and automatic orientation. The separate JPEG XL API reads, embeds and renders maps.
 
 Decode status: Stable common static. Encode status: Stable lossless, static lossy and exact transcode.
 <!-- capabilities:jpegxl-summary:end -->
@@ -24,6 +24,33 @@ at native 8- and 16-bit RGB precision. Palettes without spatial prediction retai
 their global tables and intersecting group bands. Global Squeeze and other
 spatial dependencies use compact full-frame channel planes; `explainImage()`
 reports that fallback. Other transform combinations still need qualification.
+
+## Check the header before decoding
+
+In 0.25.0, `inspectJpegXl()` reports animation timing,
+embedded preview dimensions and extra channels without decoding the pixels.
+For example, run this from the repository root in Node.js after building the package.
+
+```ts
+import { readFile } from 'node:fs/promises'
+import { inspectJpegXl } from 'purejsimage/jpegxl'
+
+const bytes = await readFile('tests/fixtures/jpegxl/m6-preview/embedded-preview.jxl')
+const info = await inspectJpegXl(bytes)
+console.log(info.previewSize) // { width: 333, height: 77 }
+console.log(info.expectedPixelFormat, info.resourceEstimates.nativeSampleBytes)
+```
+
+`animation` gives the tick rate, loop count and timecode flag. A still image
+has no animation header. `previewSize` is undefined when there is no embedded
+preview. `extraChannelInfo` lists channels in file order, including their
+names, bit depths and resolution shifts.
+
+`nativeSampleBytes` estimates the packed size of one frame in the default
+output format. A Float32 grayscale frame needs four bytes per pixel. The
+estimate excludes decoder scratch space and reference frames. Color conversion
+or channel selection can change the output format. Decoding still checks
+whether the file's profile, channels and frame layout are supported.
 
 ## Native precision and color
 
@@ -340,6 +367,32 @@ independent alpha precision can be declared in 16-bit storage. Missing or
 incompatible semantics still fail validation. Float rows require a deliberate
 representable integer output conversion before lossless JXL encoding.
 
+## Choosing an effort for 16-bit lossless images
+
+Keep the default effort 1 when encoding speed matters. Efforts 1 and 3 skip
+the divisor scan and the extra encoding pass. Starting at effort 5, the
+encoder can spend more time and temporary memory to shrink
+`gray16`, `rgb16` and `rgba16` files. Try effort 5 first and compare the
+file size and encoding time on your own images.
+
+```ts
+const fast = await image.jpegxl({ mode: 'lossless' }).toUint8Array()
+const compact = await image.jpegxl({ mode: 'lossless', effort: 5 }).toUint8Array()
+console.log(fast.byteLength, compact.byteLength)
+```
+
+At efforts 5, 7 and 9, the encoder checks each channel in a group for a
+common factor. For example, 12-bit values stored in the upper bits of a
+16-bit word are multiples of 16. The encoder can divide prediction errors
+by 16 and record that multiplier once in the JPEG XL stream. A standard
+decoder restores every sample exactly. Expanding 8-bit values to 16 bits
+by multiplying by 257 can also benefit.
+
+One sample outside the pattern can rule out a factor for that channel in
+that group. The encoder keeps the extra candidate only if it saves bytes
+and fits the working memory limit. This comparison happens within the
+chosen effort. Increasing effort does not guarantee a smaller file.
+
 ## Lossless effort 7 and 9
 
 Lossless effort 7 and 9 train predictor trees, compare reversible color
@@ -424,11 +477,12 @@ const originalJpeg = await reconstructJpegFromJpegXl(result.data)
 ```
 
 `onlyIfSmaller` rejects an eligible JPEG when its JXL would be larger. Exact
-eligibility covers the checked three-component 8-bit Huffman baseline and
-progressive subset. Exif orientation must be absent or 1. Exif color must be
-absent or explicitly sRGB. ICC must be absent or match the independently checked
-sRGB profile. Grayscale, CMYK/YCCK, incompatible profiles and unsupported JPEG
-syntax fail explicitly.
+eligibility covers the checked one- and three-component 8-bit Huffman baseline
+and progressive subset. Exif orientation must be absent or 1. When the primary
+Exif directory has no orientation, a supported XMP orientation other than 1
+also prevents transcoding. Exif color must be absent or explicitly sRGB. ICC
+must be absent or match the independently checked sRGB profile. CMYK/YCCK,
+incompatible profiles and unsupported JPEG syntax fail explicitly.
 
 Exact mode verifies reconstructed bytes before success. Pixel-lossless mode
 preserves decoded sample values. It does not promise original file bytes or

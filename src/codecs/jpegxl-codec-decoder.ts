@@ -1,6 +1,7 @@
 import { throwIfAborted } from '../abort.ts'
 import type { DecoderOptions, ImageDecoder, MetadataPreservationOptions } from '../codec.ts'
 import { ImageError, limitExceeded, unsupportedOperation } from '../errors.ts'
+import { type PrepareGainMap, prepareGainMap } from '../gain-map-pipeline.ts'
 import type { ImageLimits } from '../limits.ts'
 import type { PixelBlock } from '../pixel.ts'
 import type { ImageSource } from '../source.ts'
@@ -23,6 +24,7 @@ import {
   configureJpegXlDecoderOutput,
   decodeJpegXlSource,
   type JpegXlFrameStructure,
+  type JpegXlInspectionMetadata,
   jpegXlSourceColorSemantics,
   jpegXlXybOutputIsLinear,
   readJpegXlSourceFrameStructure,
@@ -37,11 +39,19 @@ const codestreamSource = async (
   source: ImageSource,
   limits: Readonly<JpegXlLimits>,
   options: Readonly<DecoderOptions>,
-): Promise<Readonly<{ source: JpegXlCodestreamSource; limits: Readonly<JpegXlLimits> }>> =>
-  Object.freeze({
-    source: new JpegXlCodestreamSource(source, await inspectJpegXlSource(source, limits, options)),
+) => {
+  const structure = await inspectJpegXlSource(source, limits, options)
+  return {
+    source: new JpegXlCodestreamSource(source, structure),
     limits,
-  })
+    hasGainMap: structure.boxes.some((box) => box.type === 'jhgm'),
+  }
+}
+
+const prepareJpegXlGainMap: PrepareGainMap = async (...args) => {
+  const { preserveJpegXlGainMap } = await import('./jpegxl-preserve-gain.ts')
+  return preserveJpegXlGainMap(...args)
+}
 
 const linearSrgbDecoder = (decoder: ImageDecoder): ImageDecoder => {
   const channels = decoder.pixelFormat === 'rgbaf32' ? 4 : 3
@@ -199,6 +209,7 @@ const describeJpegXlDecoder = (
   frame: Readonly<JpegXlFrameStructure>,
   options: Readonly<DecoderOptions>,
   encoding: 'modular' | 'vardct' | 'sequence',
+  hasGainMap: boolean,
   fullFrameFallback?: true,
 ): ImageDecoder => {
   const colorConverted =
@@ -328,9 +339,17 @@ const describeJpegXlDecoder = (
     }),
   })
   const described = {
+    ...(hasGainMap &&
+      !frame.animation &&
+      !converted &&
+      !frame.iccProfile && { [prepareGainMap]: prepareJpegXlGainMap }),
     width: decoder.width,
     height: decoder.height,
     pixelFormat: decoder.pixelFormat,
+    ...(decoder.pixelFormat === 'gray8' &&
+      frame.bitDepth < 8 && {
+        expandedGrayMax: 2 ** frame.bitDepth - 1,
+      }),
     ...(decoder.colorSemantics ? { colorSemantics: decoder.colorSemantics } : {}),
     capabilities: decoder.capabilities,
     execution,
@@ -366,6 +385,7 @@ export const readJpegXlCodecMetadata = async (
   })
   return Object.freeze({
     ...metadata,
+    ...(structure.boxes.some(({ type }) => type === 'jhgm') ? { auxiliaryImages: 1 } : {}),
     ...(preserved.exif ? summarizeJpegXlExif(preserved.exif) : {}),
   })
 }
@@ -398,6 +418,48 @@ export const preserveJpegXlCodecMetadata = async (
   })
 }
 
+export function usesNativeDecoder(frame: JpegXlFrameStructure) {
+  return (
+    frame.extraChannels.some((channel) => channel.type === 4) ||
+    (frame.encoding === 'modular' &&
+      (frame.sampleFormat === 'floating-point' ||
+        frame.bitDepth > 16 ||
+        frame.extraChannels.some(
+          (channel) =>
+            channel.bitDepth.sampleFormat === 'floating-point' || channel.bitDepth.bits > 16,
+        )))
+  )
+}
+
+export function colorTableBytes(frame: JpegXlFrameStructure, options: Readonly<DecoderOptions>) {
+  const convert =
+    frame.colorTransform !== 'xyb' &&
+    frame.colorSemanticsTransfer.kind !== 'pq' &&
+    frame.colorSemanticsTransfer.kind !== 'hlg' &&
+    ((frame.iccProfile !== undefined &&
+      options.preserveIcc !== true &&
+      options.colorOutput !== 'preserve') ||
+      structuredColorConversion(frame, options))
+  return convert ? jpegXlColorWorkingBytes(frame) : 0
+}
+
+export function usesSequenceDecoder({ frame, needsFrameComposition }: JpegXlInspectionMetadata) {
+  return (
+    frame.animation !== undefined ||
+    needsFrameComposition ||
+    (frame.encoding === 'modular' &&
+      ((frame.frameFlags & 17) !== 0 ||
+        frame.colorTransform !== 'none' ||
+        frame.upsampling !== 1 ||
+        frame.extraChannels.some((channel) => channel.dimShift !== 0) ||
+        frame.extraChannelUpsampling.some((factor) => factor !== 1) ||
+        frame.gaborish ||
+        frame.epfIterations > 0)) ||
+    frame.sampleFormat === 'floating-point' ||
+    frame.extraChannels.some((channel) => channel.bitDepth.sampleFormat === 'floating-point')
+  )
+}
+
 export const createJpegXlCodecDecoder = async (
   source: ImageSource,
   limits: ImageLimits,
@@ -411,28 +473,11 @@ export const createJpegXlCodecDecoder = async (
     logical.limits.maxHeaderBytes,
     logical.limits,
   )
-  if (
-    (inspection.encoding === 'modular' && inspection.frame.sampleFormat === 'floating-point') ||
-    inspection.frame.extraChannels.some((channel) => channel.type === 4) ||
-    (inspection.encoding === 'modular' &&
-      (inspection.frame.bitDepth > 16 ||
-        inspection.frame.extraChannels.some(
-          (channel) =>
-            channel.bitDepth.sampleFormat === 'floating-point' || channel.bitDepth.bits > 16,
-        )))
-  ) {
+  if (usesNativeDecoder(inspection.frame)) {
     const { createJpegXlNativePixelDecoder } = await import('./jpegxl-native-pixel.ts')
     return createJpegXlNativePixelDecoder(source, limits, options, inspection.frame)
   }
-  const colorConversion =
-    inspection.frame.colorTransform !== 'xyb' &&
-    inspection.frame.colorSemanticsTransfer.kind !== 'pq' &&
-    inspection.frame.colorSemanticsTransfer.kind !== 'hlg' &&
-    ((inspection.frame.iccProfile !== undefined &&
-      options.preserveIcc !== true &&
-      options.colorOutput !== 'preserve') ||
-      structuredColorConversion(inspection.frame, options))
-  const colorBytes = colorConversion ? jpegXlColorWorkingBytes(inspection.frame) : 0
+  const colorBytes = colorTableBytes(inspection.frame, options)
   if (colorBytes > limits.maxDecodedBytes)
     throw limitExceeded('JPEG XL color tables exceed maxDecodedBytes')
   const pixelLimits = { ...limits, maxDecodedBytes: limits.maxDecodedBytes - colorBytes }
@@ -447,45 +492,24 @@ export const createJpegXlCodecDecoder = async (
       'JPEG XL ordinary decoding supports integer samples through 16 bits; use native channel extraction for wider samples',
     )
   }
-  if (inspection.frame.animation) {
-    if (options.frame === undefined)
-      throw unsupportedOperation('JPEG XL animation requires explicit displayed-frame selection')
-    const { createJpegXlSequenceFrameDecoder } = await import('./jpegxl-sequence.ts')
-    return describeJpegXlDecoder(
-      colorManagedJpegXlDecoder(
-        await createJpegXlSequenceFrameDecoder(source, pixelLimits, options, inspection.frame),
-        inspection.frame,
-        options,
-        limits,
-      ),
-      inspection.frame,
-      options,
-      'sequence',
-    )
-  }
-  if (inspection.frame.extraChannels.some((channel) => channel.type !== 0)) {
+  if (inspection.frame.animation && options.frame === undefined)
+    throw unsupportedOperation('JPEG XL animation requires explicit displayed-frame selection')
+  if (
+    !inspection.frame.animation &&
+    inspection.frame.extraChannels.some((channel) => channel.type !== 0)
+  ) {
     throw unsupportedOperation(
       'JPEG XL non-alpha extra channels require explicit native channel extraction',
     )
   }
-  if (
-    inspection.needsFrameComposition ||
-    (inspection.encoding === 'modular' &&
-      ((inspection.frame.frameFlags & 17) !== 0 ||
-        inspection.frame.colorTransform !== 'none' ||
-        inspection.frame.upsampling !== 1 ||
-        inspection.frame.extraChannels.some((channel) => channel.dimShift !== 0) ||
-        inspection.frame.extraChannelUpsampling.some((factor) => factor !== 1) ||
-        inspection.frame.gaborish ||
-        inspection.frame.epfIterations > 0))
-  ) {
+  if (usesSequenceDecoder(inspection)) {
     const { createJpegXlSequenceFrameDecoder } = await import('./jpegxl-sequence.ts')
     return describeJpegXlDecoder(
       colorManagedJpegXlDecoder(
         await createJpegXlSequenceFrameDecoder(
           source,
           pixelLimits,
-          { ...options, frame: options.frame ?? 0 },
+          options.frame !== undefined ? options : { ...options, frame: 0 },
           inspection.frame,
         ),
         inspection.frame,
@@ -495,30 +519,7 @@ export const createJpegXlCodecDecoder = async (
       inspection.frame,
       options,
       'sequence',
-    )
-  }
-  if (
-    inspection.frame.sampleFormat === 'floating-point' ||
-    inspection.frame.extraChannels.some(
-      (channel) => channel.bitDepth.sampleFormat === 'floating-point',
-    )
-  ) {
-    const { createJpegXlSequenceFrameDecoder } = await import('./jpegxl-sequence.ts')
-    return describeJpegXlDecoder(
-      colorManagedJpegXlDecoder(
-        await createJpegXlSequenceFrameDecoder(
-          source,
-          pixelLimits,
-          { ...options, frame: options.frame ?? 0 },
-          inspection.frame,
-        ),
-        inspection.frame,
-        options,
-        limits,
-      ),
-      inspection.frame,
-      options,
-      'sequence',
+      logical.hasGainMap,
     )
   }
   if (inspection.frame.extraChannels.length > 1 && options.alphaChannel === undefined) {
@@ -536,6 +537,7 @@ export const createJpegXlCodecDecoder = async (
       inspection.frame,
       options,
       'vardct',
+      logical.hasGainMap,
     )
   }
   const decoded = await decodeJpegXlSource(
@@ -550,6 +552,7 @@ export const createJpegXlCodecDecoder = async (
     inspection.frame,
     options,
     'modular',
+    logical.hasGainMap,
     decoded.fullFrameFallback,
   )
 }

@@ -3,6 +3,19 @@ import { join } from 'node:path'
 import type { PixelColorSemantics } from '../src/color.ts'
 import { encodeJpegXlAnimation, encodeJpegXlNative } from '../src/jpegxl.ts'
 import { Uint8ArraySink } from '../src/sink.ts'
+import { leaveOutLoadedOnUse } from './loads-on-use.ts'
+
+const semantics: PixelColorSemantics = {
+  family: 'rgb',
+  primaries: 'srgb',
+  transfer: { kind: 'linear' },
+  matrix: 'identity',
+  range: 'full',
+  alpha: 'straight',
+  provenance: 'container-signaled',
+  renderingIntent: 'relative',
+}
+
 export async function writeJpegXlShowcaseAssets(directory: string): Promise<void> {
   const evidence = join(directory, 'jpeg-xl/evidence')
   await mkdir(evidence, { recursive: true })
@@ -155,16 +168,6 @@ export async function writeJpegXlShowcaseAssets(directory: string): Promise<void
   )
   const values = Float32Array.from({ length: count }, (_, i) => (i / (count - 1)) * 4),
     bits = new Uint32Array(values.buffer)
-  const semantics: PixelColorSemantics = {
-    family: 'rgb',
-    primaries: 'srgb',
-    transfer: { kind: 'linear' },
-    matrix: 'identity',
-    range: 'full',
-    alpha: 'straight',
-    provenance: 'container-signaled',
-    renderingIntent: 'relative',
-  }
   const plane = { data: bits, bitDepth: 32, sampleFormat: 'binary32' as const }
   await writeFile(
     join(target, 'jpegxl-native-float.jxl'),
@@ -176,6 +179,12 @@ export async function writeJpegXlShowcaseAssets(directory: string): Promise<void
       extraChannels: [{ type: 0, name: 'alpha', bitDepth: 16, data: gray }],
     }),
   )
+  await writeFile(join(target, 'jpegxl-animation.jxl'), await jpegXlAnimationExample())
+}
+
+export async function jpegXlAnimationExample() {
+  const width = 32
+  const height = 24
   async function* frames() {
     for (let f = 0; f < 3; f++) {
       const data = new Uint8Array(width * height * 4)
@@ -205,7 +214,7 @@ export async function writeJpegXlShowcaseAssets(directory: string): Promise<void
     encoding: { mode: 'lossless', effort: 1 },
   }))
     await sink.write(chunk)
-  await writeFile(join(target, 'jpegxl-animation.jxl'), sink.toUint8Array())
+  return sink.toUint8Array()
 }
 
 /** Split only JPEG XL entries so advanced code cannot enter unrelated tool bundles. */
@@ -218,9 +227,11 @@ export async function buildJpegXlShowcase(directory: string): Promise<void> {
       'jpegxl-tools': 'docs-astro/src/scripts/jpegxl-tools.ts',
       'jpegxl-progressive-workbench': 'docs-astro/src/scripts/jpegxl-progressive-workbench.ts',
     },
+    plugins: [leaveOutLoadedOnUse],
     outdir: join(directory, 'assets'),
     entryNames: '[name]',
-    chunkNames: 'jpegxl-shared-[hash]',
+    // Keep the prefix short. Each shared import repeats the filename.
+    chunkNames: 'jpegxl-[hash]',
     format: 'esm',
     platform: 'browser',
     target: ['es2022'],
@@ -237,11 +248,15 @@ export async function buildJpegXlShowcase(directory: string): Promise<void> {
     bytes: value.bytes,
   }))
   const total = files.reduce((sum, f) => sum + f.bytes, 0)
-  // A separate tool-only envelope covers static codecs plus sequence/native/progressive APIs.
-  // No npm entry budget or unrelated site tool budget is increased.
-  if (total > 1200000) throw new Error(`JPEG XL tool assets exceed the 1.2 MB envelope: ${total}`)
+  // Include the independent decode and lossy encode workers and gain map edits.
+  // Owner approved scientific format growth in the shared TIFF reader.
+  // 2026-12-22, owner approved: raised by 4,000 bytes for JPEG XL metadata,
+  // deflate without CompressionStream and the new PNG and TIFF reads.
+  const budgetBytes = 1_244_000
+  if (total > budgetBytes)
+    throw new Error(`JPEG XL tool assets exceed ${budgetBytes} bytes: ${total}`)
   await writeFile(
     join(directory, 'assets/jpegxl-tool-build.json'),
-    `${JSON.stringify({ totalBytes: total, budgetBytes: 1200000, files }, null, 2)}\n`,
+    `${JSON.stringify({ totalBytes: total, budgetBytes, files }, null, 2)}\n`,
   )
 }

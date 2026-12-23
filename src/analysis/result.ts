@@ -7,6 +7,11 @@ import {
   createValueTypeRegistry,
   type ValueTypeRegistry,
 } from '../operations/registry.ts'
+import {
+  onlyKeys as exactFields,
+  recordValue,
+  type UnknownRecord,
+} from '../scientific/input-values.ts'
 
 export const scalarResultValueTypeId = 'purejsimage.result.scalar'
 export const histogramResultValueTypeId = 'purejsimage.result.histogram'
@@ -283,22 +288,8 @@ export const resolveAnalysisResultLimits = (
     ),
   })
 
-type UnknownRecord = Readonly<Record<string, unknown>>
-
-const isUnknownRecord = (value: unknown): value is UnknownRecord =>
-  value !== null && typeof value === 'object' && !Array.isArray(value)
-
-const record = (value: unknown, label: string): UnknownRecord => {
-  if (!isUnknownRecord(value)) {
-    throw invalidInput(`${label} must be an object`)
-  }
-  const prototype = Object.getPrototypeOf(value)
-  if (prototype !== Object.prototype && prototype !== null) {
-    throw invalidInput(`${label} must be a plain object`)
-  }
-  if (Object.getOwnPropertySymbols(value).length !== 0) {
-    throw invalidInput(`${label} must not contain symbol keys`)
-  }
+const record = (input: unknown, label: string): UnknownRecord => {
+  const value = recordValue(input, label)
   for (const key of Object.keys(value)) {
     const property = Object.getOwnPropertyDescriptor(value, key)
     if (property === undefined || !('value' in property)) {
@@ -306,12 +297,6 @@ const record = (value: unknown, label: string): UnknownRecord => {
     }
   }
   return value
-}
-
-const exactFields = (value: UnknownRecord, allowed: readonly string[], label: string): void => {
-  for (const key of Object.keys(value)) {
-    if (!allowed.includes(key)) throw invalidInput(`${label} contains unknown property ${key}`)
-  }
 }
 
 const nonEmptyString = (value: unknown, label: string, maximum = 256): string => {

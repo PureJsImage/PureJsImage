@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "input": {
+    "path": "docs-astro/public/fixtures/astronomy/m51-f814w.fits",
+    "bytes": 495360,
+    "sha256": "517e5bf2fada9436cefb65693c36ab8fa6d6fe00f55f211d00685921b60cdb0f"
+  },
+  "answeredBy": {
+    "reader": "astropy 8.0.3",
+    "steps": "NumPy 2.5.5, SciPy 1.18.1, scikit-image 0.26.0",
+    "script": "scripts/program-checks/shapes.py"
+  },
+  "checks": [
+    {
+      "name": "galaxy-deviations",
+      "open": {},
+      "steps": [{ "blur": { "sigma": 1 } }, { "threshold": { "above": { "deviations": 3 } } }],
+      "expect": {
+        "width": 384,
+        "height": 320,
+        "components": 1,
+        "points": [
+          { "at": [0, 0], "values": [0.0] },
+          { "at": [383, 0], "values": [0.0] },
+          { "at": [192, 160], "values": [1.0] },
+          { "at": [128, 319], "values": [0.0] },
+          { "at": [383, 319], "values": [0.0] }
+        ],
+        "parts": [
+          [7680, 0.0],
+          [7680, 144.0],
+          [7680, 9.0],
+          [7680, 3.0],
+          [7680, 2.0],
+          [7680, 5330.0],
+          [7680, 4069.0],
+          [7680, 13.0],
+          [7680, 83.0],
+          [7680, 3806.0],
+          [7680, 5671.0],
+          [7680, 22.0],
+          [7680, 23.0],
+          [7680, 35.0],
+          [7680, 119.0],
+          [7680, 0.0]
+        ]
+      },
+      "tolerance": { "value": 0, "mean": 0, "share": 0 }
+    }
+  ]
+}

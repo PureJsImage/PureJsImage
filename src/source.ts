@@ -14,9 +14,13 @@ import {
 export const sourceReadEvidenceDependencies = Symbol('purejsimage.sourceReadEvidenceDependencies')
 /** Internal drain used by single-stream executors to attach completed reads to output blocks. */
 export const drainSourceEvidenceDependencies = Symbol('purejsimage.drainSourceEvidenceDependencies')
+/** Allow a local file adapter to reuse small pages for nearby strided samples. */
+export const localPageReads = Symbol('purejsimage.localPageReads')
+export const localPageBytes = 16_384
 
 export interface ImageSourceReadOptions extends AbortOptions {
   readonly [sourceReadEvidenceDependencies]?: (ids: readonly string[]) => void
+  readonly [localPageReads]?: boolean
 }
 
 export interface ImageSource {
@@ -54,14 +58,18 @@ interface SessionManagedSource extends ImageSource {
   [sourceSessionEnd](): Promise<void>
 }
 
-const isSessionManagedSource = (source: ImageSource): source is SessionManagedSource =>
+export const isSessionManagedSource = (source: ImageSource): source is SessionManagedSource =>
   sourceSessionStart in source &&
   typeof source[sourceSessionStart] === 'function' &&
   sourceSessionEnd in source &&
   typeof source[sourceSessionEnd] === 'function'
 
-const hasStableSourceBuffers = (source: ImageSource): source is StableBufferSource =>
+export const hasStableSourceBuffers = (source: ImageSource): source is StableBufferSource =>
   stableSourceBuffers in source && source[stableSourceBuffers] === true
+
+/** For a wrapper that returns the buffers of the source that it reads. */
+export const sameSourceBuffers = (source: ImageSource): { [stableSourceBuffers]?: true } =>
+  hasStableSourceBuffers(source) ? { [stableSourceBuffers]: true } : {}
 
 export const withSourceSession = async <Result>(
   source: ImageSource,
@@ -95,7 +103,7 @@ interface BufferedRegion {
   readonly start: number
 }
 
-const readLength = (size: number, offset: number, length: number): number => {
+export const readLength = (size: number, offset: number, length: number): number => {
   if (!Number.isSafeInteger(offset) || offset < 0)
     throw invalidInput('Read offset must be non-negative')
   if (!Number.isSafeInteger(length) || length < 0)
@@ -185,11 +193,14 @@ export class BlobSource implements ImageSource {
 
 class ValidatedSource implements ImageSource {
   readonly size: number
+  readonly [stableSourceBuffers]: boolean
   readonly #source: ImageSource
 
   constructor(source: ImageSource) {
     this.#source = source
     this.size = source.size
+    // The checked buffer is the one of the given source.
+    this[stableSourceBuffers] = hasStableSourceBuffers(source)
   }
 
   [imageSourceIdentity](): Promise<SourceIdentity> {
@@ -315,6 +326,7 @@ export const bindImageSourceSignal = (
 
 export class BufferedSource implements ImageSource {
   readonly size: number
+  readonly [stableSourceBuffers]: boolean
   readonly #source: ImageSource
   readonly #bufferBytes: number
   readonly #buffers: BufferedRegion[] = []
@@ -326,6 +338,8 @@ export class BufferedSource implements ImageSource {
     }
     this.#source = source
     this.#bufferBytes = bufferBytes
+    // Large reads bypass the cache and keep the underlying buffer lifetime.
+    this[stableSourceBuffers] = hasStableSourceBuffers(source)
     this.size = source.size
   }
 
@@ -506,6 +520,23 @@ export class SourceReader {
     this.#source = source
     this.#blockSize = blockSize
     this.position = offset
+  }
+
+  // Consume complete fields without allocating a view or promise. A cache
+  // miss leaves the position unchanged for the normal async read.
+  readBufferedByte(): number | undefined {
+    const value = this.#buffer[this.position - this.#bufferStart]
+    if (value !== undefined) this.position++
+    return value
+  }
+
+  readBufferedUint16BE(): number | undefined {
+    const offset = this.position - this.#bufferStart
+    const first = this.#buffer[offset]
+    const second = this.#buffer[offset + 1]
+    if (first === undefined || second === undefined) return
+    this.position += 2
+    return first * 256 + second
   }
 
   async readByte(): Promise<number> {

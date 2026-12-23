@@ -64,8 +64,8 @@ export type {
   ValidGainMapImageInspection,
 } from './inspect.ts'
 export { inspectGainMapImage } from './inspect.ts'
-export type { EncodeIsoGainMapMetadata, IsoGainMapMetadata } from './iso.ts'
-export { encodeIsoGainMapMetadata, parseIsoGainMapMetadata } from './iso.ts'
+export type { EncodeIsoGainMapMetadata, IsoGainMapMetadata } from '../gain-map-iso.ts'
+export { encodeIsoGainMapMetadata, parseIsoGainMapMetadata } from '../gain-map-iso.ts'
 export type {
   GainMapImageInspection,
   AvifGainMapImageInspection,
@@ -91,3 +91,5 @@ export {
   renderTransformedGainMapRasters,
   transformGainMapRasters,
 } from './transform.ts'
+export type { HdrAvifInput, HdrAvifEncodeOptions } from './linear-avif.ts'
+export { encodeHdrAvif, writeHdrAvif } from './linear-avif.ts'

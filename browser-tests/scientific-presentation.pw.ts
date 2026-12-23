@@ -24,7 +24,7 @@ test('keeps the scientific explorer screenshot and mode tabs inside the page', a
 
   const figure = page.locator('.scientific-explain-figure')
   await expect(figure.getByRole('img')).toBeVisible()
-  await expect(figure.locator('figcaption')).toContainText('uint16')
+  await expect(figure.locator('figcaption')).toContainText('float32')
   await boxInsideViewport(page, '.scientific-explain-figure', 1440)
   await boxInsideViewport(page, '.scientific-explain-figure img', 1440)
 
@@ -73,6 +73,7 @@ test('replaces the scientific format tables with indexable cards', async ({ page
     ['Electron microscopy', 'electron-microscopy'],
     ['AFM, SPM, and surface metrology', 'afm-spm-surface-metrology'],
     ['Medical and volume interchange', 'medical-volume-interchange'],
+    ['Weather, radar and satellite', 'weather-radar-satellite'],
     ['Spectroscopy and detector interchange', 'spectroscopy-detector-interchange'],
     ['Raw numeric interchange', 'raw-numeric-interchange'],
   ] as const

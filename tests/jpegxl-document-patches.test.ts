@@ -1,3 +1,4 @@
+import { deepStrictEqual } from 'node:assert/strict'
 import { describe, expect, it } from 'vitest'
 import { jpegxlCodec } from '../src/codecs/jpegxl.ts'
 import { readJpegXlSourceFrameStructures } from '../src/codecs/jpegxl-decode.ts'
@@ -12,8 +13,14 @@ import {
   losslessPatchFixture,
   verifyLosslessPatchFixture,
 } from './helpers/jpegxl-lossless-patches.ts'
-import { patchResults } from './helpers/jpegxl-parity.ts'
+import { exhaustiveJpegXl as exhaustive, patchResults } from './helpers/jpegxl-parity.ts'
 import { verifySmallGroupPatch } from './helpers/jpegxl-small-groups.ts'
+
+// Public patch selection starts at 512². Exercise both formats and finders at that
+// boundary on every run, and the remaining RGB/alpha combinations in the full matrix.
+const formats = ['rgb8', 'rgba8'] as const
+const rgbCases = exhaustive ? formats : (['rgb8'] as const)
+const rgbaCases = exhaustive ? formats : (['rgba8'] as const)
 
 const colorSemantics = {
   family: 'rgb',
@@ -80,7 +87,7 @@ const encodeCandidate = async (pixels: Uint8Array) => {
 }
 
 describe('JPEG XL document reference patches', () => {
-  it.each(['rgb8', 'rgba8'] as const)(
+  it.each(rgbaCases)(
     'preserves every %s sample across partial patch groups and a second DC group',
     async (format) => {
       const result = await verifySmallGroupPatch(format)
@@ -98,7 +105,7 @@ describe('JPEG XL document reference patches', () => {
     60_000,
   )
 
-  it.each(['rgb8', 'rgba8'] as const)(
+  it.each(rgbaCases)(
     'keeps the original size for a cheap multi-group %s patch image',
     async (format) => {
       const tile = losslessPatchFixture(format, 'flat')
@@ -123,7 +130,7 @@ describe('JPEG XL document reference patches', () => {
       for (const byte of result.encoded) checksum = Math.imul(checksum ^ byte, 0x01000193) >>> 0
       expect(checksum).toBe(format === 'rgb8' ? 3734666273 : 3162383219)
       expect(result.ownedLive).toBe(0)
-      expect(pixels).toEqual(original)
+      deepStrictEqual(pixels, original)
       const frames = await readJpegXlSourceFrameStructures(
         new MemorySource(result.encoded),
         defaultImageLimits,
@@ -133,7 +140,7 @@ describe('JPEG XL document reference patches', () => {
     60_000,
   )
 
-  it.each(['rgb8', 'rgba8'] as const)(
+  it.each(rgbaCases)(
     'selects exact patches on a colored flat background through the public %s encoder',
     async (format) => {
       const result = await verifyLosslessPatchFixture(format, 'flat')
@@ -149,7 +156,7 @@ describe('JPEG XL document reference patches', () => {
     await expect(encodeLosslessPatchFixture(fixture, 8 * 1024 * 1024)).rejects.toMatchObject({
       code: 'LIMIT_EXCEEDED',
     })
-    expect(fixture.pixels).toEqual(original)
+    deepStrictEqual(fixture.pixels, original)
   }, 30_000)
 
   it.each(['document', 'flat'] as const)(
@@ -181,7 +188,7 @@ describe('JPEG XL document reference patches', () => {
     },
   )
 
-  it.each(['rgb8', 'rgba8'] as const)(
+  it.each(rgbCases)(
     'selects exact repeated patches through the public %s encoder',
     async (format) => {
       const result = await verifyLosslessPatchFixture(format)
@@ -232,7 +239,7 @@ describe('JPEG XL document reference patches', () => {
       memory.close()
     }
     expect(memory.liveBytes).toBe(0)
-    expect(pixels).toEqual(original)
+    deepStrictEqual(pixels, original)
     if (!candidate) throw new Error('Missing lossless patch candidate')
     const encoded = new Uint8Array(candidate.byteLength)
     encoded.set(candidate.header)
@@ -247,7 +254,8 @@ describe('JPEG XL document reference patches', () => {
     for await (const block of decoder.decode()) {
       expect(block.format).toBe('rgba8')
       for (let y = 0; y < block.height; y++) {
-        expect(block.data.subarray(y * block.stride, y * block.stride + 256 * 4)).toEqual(
+        deepStrictEqual(
+          block.data.subarray(y * block.stride, y * block.stride + 256 * 4),
           pixels.subarray((block.y + y) * 256 * 4, (block.y + y + 1) * 256 * 4),
         )
         rows++
@@ -286,7 +294,7 @@ describe('JPEG XL document reference patches', () => {
       for (let y = 0; y < block.height; y++) {
         const actual = block.data.subarray(y * block.stride, y * block.stride + 256 * 3)
         const expected = pixels.subarray((row + y) * 256 * 3, (row + y + 1) * 256 * 3)
-        expect(actual).toEqual(expected)
+        deepStrictEqual(actual, expected)
       }
       row += block.height
       block.release?.()
@@ -346,7 +354,7 @@ describe('JPEG XL lossy screenshot patches', () => {
       data: pixels,
     })
     await encoder.finish()
-    expect(pixels).toEqual(original)
+    deepStrictEqual(pixels, original)
     const encoded = sink.toUint8Array()
     const frames = await readJpegXlSourceFrameStructures(
       new MemorySource(encoded),
@@ -462,7 +470,7 @@ describe('JPEG XL lossless effort 7 patches', () => {
       for (let y = 0; y < block.height; y++) {
         const actual = block.data.subarray(y * block.stride, y * block.stride + width * 3)
         const at = (row + y) * width * 3
-        expect(actual).toEqual(pixels.subarray(at, at + width * 3))
+        deepStrictEqual(actual, pixels.subarray(at, at + width * 3))
       }
       row += block.height
       block.release?.()

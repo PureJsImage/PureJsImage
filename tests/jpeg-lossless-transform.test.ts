@@ -2,12 +2,12 @@ import assert from 'node:assert/strict'
 import sharp from 'sharp'
 import { describe, expect, it, vi } from 'vitest'
 import { jpegCodec } from '../src/codecs/jpeg.ts'
-import { createEvidenceSession } from '../src/evidence.ts'
 import {
-  parseJpegCoefficientImage,
   type JpegCoefficientImage,
+  parseJpegCoefficientImage,
 } from '../src/codecs/jpeg-coefficients.ts'
 import { netpbmCodec } from '../src/codecs/netpbm.ts'
+import { createEvidenceSession } from '../src/evidence.ts'
 import { createImageLibrary, defaultImageLimits } from '../src/index.ts'
 import { Uint8ArraySink } from '../src/sink.ts'
 import { MemorySource } from '../src/source.ts'
@@ -221,7 +221,7 @@ describe('coefficient-preserving JPEG output', () => {
       await image.jpeg().toBuffer({ evidence: evidence.context })
       expect(calls).toBe(1)
       delete jpegCodec.createEncoder
-      await expect(image.jpeg().toBuffer()).rejects.toThrow(/jpeg encoding is not implemented/)
+      await expect(image.jpeg().toBuffer()).rejects.toThrow(/jpeg codec has no encoder/)
     } finally {
       jpegCodec.createEncoder = original
     }
@@ -288,7 +288,10 @@ describe('coefficient-preserving JPEG output', () => {
           samples += length
         }
       }
-      expect(maximum).toBeLessThanOrEqual(1)
+      // Like libjpeg-turbo, upsampling rounds chroma halves by column and row. Turning the
+      // coefficients moves samples to other columns, so subsampled chroma may round the other way.
+      const subsampled = sampling === '420' || sampling === '422'
+      expect(maximum).toBeLessThanOrEqual(subsampled ? 2 : 1)
       expect(total / samples).toBeLessThan(0.1)
     },
   )
@@ -327,10 +330,7 @@ describe('coefficient-preserving JPEG output', () => {
     verifyCoefficients(await parse(bytes), await parse(output), 2)
     const ref = (await mirror.pgm().toBuffer()).subarray(-576)
     const actual = (await (await library.open(output)).pgm().toBuffer()).subarray(-576)
-    const differences = actual.map((value, i) => Math.abs(value - (ref[i] ?? 0)))
-    const mean = differences.reduce((sum, difference) => sum + difference, 0) / differences.length
-    expect(Math.max(...differences)).toBe(1)
-    expect(mean).toBe(0.5)
+    expect(actual).toEqual(ref)
   })
 
   it('composes quarter turns and mirrors in pipeline order, including cancellation', async () => {
@@ -505,7 +505,8 @@ describe('coefficient-preserving JPEG output', () => {
           if (x) interiorMax = Math.max(interiorMax, d)
           else edgeMax = Math.max(edgeMax, d)
         }
-    expect(interiorMax).toBeLessThanOrEqual(1)
+    // libjpeg-turbo gives the same limit of 2 on this file. See the rounding note above.
+    expect(interiorMax).toBeLessThanOrEqual(2)
     expect(edgeMax).toBeGreaterThan(0)
   })
 

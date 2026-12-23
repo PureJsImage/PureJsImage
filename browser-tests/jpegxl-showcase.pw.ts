@@ -15,10 +15,19 @@ import groupLossless from '../benchmark/jpegxl/comparison/results/lossless-group
 import losslessSpatial from '../benchmark/jpegxl/comparison/results/lossless-rct-production-controls.json' with {
   type: 'json',
 }
+import coneFloor from '../benchmark/jpegxl/comparison/results/original-cone-floor-controls.json' with {
+  type: 'json',
+}
+import fineProduction from '../benchmark/jpegxl/comparison/results/original-fine-production-controls.json' with {
+  type: 'json',
+}
 import entropyControls from '../benchmark/jpegxl/comparison/results/original-luma-context-controls.json' with {
   type: 'json',
 }
 import portraitBaseline from '../benchmark/jpegxl/comparison/results/original-matrix-portrait-baseline.json' with {
+  type: 'json',
+}
+import middleProduction from '../benchmark/jpegxl/comparison/results/original-middle-channel-controls.json' with {
   type: 'json',
 }
 import originalPhoto from '../benchmark/jpegxl/comparison/results/original-photo-production-controls.json' with {
@@ -30,28 +39,13 @@ import spatialControls from '../benchmark/jpegxl/comparison/results/original-spa
 import photoCompression from '../benchmark/jpegxl/comparison/results/photo-parity-production-controls.json' with {
   type: 'json',
 }
-import coneFloor from '../benchmark/jpegxl/comparison/results/original-cone-floor-controls.json' with {
-  type: 'json',
-}
-import fineProduction from '../benchmark/jpegxl/comparison/results/original-fine-production-controls.json' with {
-  type: 'json',
-}
-import middleProduction from '../benchmark/jpegxl/comparison/results/original-middle-channel-controls.json' with {
-  type: 'json',
-}
 import comparison from '../benchmark/jpegxl/comparison/website-data.json' with { type: 'json' }
 
-test('converter and exact grayscale JPEG round trip stay local', async ({ page }) => {
+test('exact grayscale JPEG round trip stays local', async ({ page }) => {
   const requests: string[] = []
   page.on('request', (r) => {
     if (r.method() !== 'GET') requests.push(r.url())
   })
-  await page.goto('/jpeg-xl/convert/')
-  await expect(page.locator('#jxl-status')).toContainText('inspected and decoded locally')
-  await page.locator('#jxl-encode').click()
-  await expect(page.locator('#jxl-status')).toContainText('byte-exact local round trip verified')
-  await page.locator('#jxl-reopen').click()
-  await expect(page.locator('#jxl-status')).toContainText('.jxl inspected')
   await page.goto('/jpeg-xl/jpeg-recompression/')
   await expect(page.locator('#jxl-status')).toContainText('inspected and decoded locally')
   await page.locator('#jxl-open-gray').click()
@@ -715,18 +709,4 @@ test('capture actual tool outputs for showcase cards', async ({ page, browserNam
   await page.screenshot({ path: '.tmp/jpegxl-showcase-hub-page.png', fullPage: true })
   await page.setViewportSize({ width: 390, height: 844 })
   await page.screenshot({ path: '.tmp/jpegxl-showcase-hub-narrow.png', fullPage: true })
-})
-
-test('converter preserves lower-depth native JXL precision during lossless re-encode', async ({
-  page,
-}) => {
-  await page.goto('/jpeg-xl/convert/')
-  await expect(page.locator('#jxl-status')).toContainText('inspected', { timeout: 30_000 })
-  await page
-    .locator('#jxl-file')
-    .setInputFiles('benchmark/fixtures/jpegxl/generated-lossless-v0.12.0/rgb10-linear.jxl')
-  await expect(page.locator('#jxl-status')).toContainText('rgb10-linear.jxl inspected')
-  await page.locator('#jxl-encode').click()
-  await expect(page.locator('#jxl-status')).toContainText('byte-exact local round trip verified')
-  await expect(page.locator('#jxl-details')).toContainText('"bitDepth": 10')
 })

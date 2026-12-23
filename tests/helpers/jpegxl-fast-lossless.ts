@@ -11,6 +11,7 @@ export const roundTripFastLossless = async (
   format: FastFormat,
   input: Uint8Array,
   maxWorkingBytes?: number,
+  effort?: 1 | 3 | 5 | 7 | 9,
 ) => {
   const channels = format.startsWith('gray') ? 1 : format.startsWith('rgba') ? 4 : 3
   const sampleBytes = format.endsWith('16') ? 2 : 1
@@ -32,7 +33,7 @@ export const roundTripFastLossless = async (
     },
     options: {
       mode: 'lossless',
-      effort: 1,
+      ...(effort === undefined ? {} : { effort }),
       ...(maxWorkingBytes === undefined ? {} : { maxWorkingBytes }),
     },
   })
@@ -130,8 +131,8 @@ export const verifyFastLosslessChannels = async (depth: 8 | 16) => {
       }
   const reference = await roundTripFastLossless(width, height, depth === 8 ? 'rgb8' : 'rgb16', rgb)
   const alphaResults = []
+  const rgba = new Uint8Array(width * height * 4 * sampleBytes)
   for (const alpha of [0, 2 ** (depth - 1), 2 ** depth - 1]) {
-    const rgba = new Uint8Array(width * height * 4 * sampleBytes)
     for (let position = 0; position < width * height; position++) {
       const offset = position * 4 * sampleBytes
       for (let byte = 0; byte < 3 * sampleBytes; byte++)
@@ -149,5 +150,27 @@ export const verifyFastLosslessChannels = async (depth: 8 | 16) => {
       throw new Error('Constant alpha consumed pixel-sized entropy storage')
     alphaResults.push({ alpha, ...result })
   }
-  return { depth, reference, alphaResults }
+  // Make only the final sample in the first group nonopaque. The narrow
+  // second group still uses a constant alpha offset.
+  rgba[rgba.length - 4 * sampleBytes - 1] = 0
+  const mixed = await roundTripFastLossless(width, height, depth === 8 ? 'rgba8' : 'rgba16', rgba)
+  return { depth, reference, alphaResults, mixed }
+}
+
+// Mix an odd divisor, a power of two and a full-range channel. The last
+// group also has one off-grid red sample, which must survive unchanged.
+export const verifyLosslessMultipliers = async (effort: 1 | 3 | 5 | 7 | 9) => {
+  const width = 1153,
+    height = 16
+  const data = new Uint8Array(width * height * 6)
+  const view = new DataView(data.buffer)
+  let state = 97
+  for (let i = 0; i < data.length; i += 6) {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0
+    view.setUint16(i, (state >>> 24) * 257)
+    view.setUint16(i + 2, (state >>> 8) & 0xfff0)
+    view.setUint16(i + 4, state & 0xffff)
+  }
+  view.setUint16(data.length - 6, 1)
+  return roundTripFastLossless(width, height, 'rgb16', data, undefined, effort)
 }

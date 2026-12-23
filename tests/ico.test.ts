@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises'
+import { Image as ImageScript } from 'imagescript'
 import { PNG } from 'pngjs'
 import { describe, expect, it } from 'vitest'
 
@@ -105,6 +106,28 @@ const coreDibFixture = (
   return output
 }
 
+const bitfieldIcon = (depth: 16 | 32, compression: 3 | 6, alphaMask: number): Uint8Array => {
+  const xor =
+    depth === 32
+      ? Uint8Array.of(30, 20, 10, 40, 90, 80, 70, 200)
+      : Uint8Array.of(0x00, 0xfc, 0xe0, 0x83)
+  const data = new Uint8Array(56 + xor.byteLength + 4)
+  const view = new DataView(data.buffer)
+  view.setUint32(0, 56, true)
+  view.setInt32(4, 2, true)
+  view.setInt32(8, 2, true)
+  view.setUint16(12, 1, true)
+  view.setUint16(14, depth, true)
+  view.setUint32(16, compression, true)
+  view.setUint32(40, depth === 32 ? 0xff0000 : 0x7c00, true)
+  view.setUint32(44, depth === 32 ? 0xff00 : 0x03e0, true)
+  view.setUint32(48, depth === 32 ? 0xff : 0x001f, true)
+  view.setUint32(52, alphaMask, true)
+  data.set(xor, 56)
+  data[56 + xor.byteLength] = 0x80 // The AND mask marks the first pixel transparent.
+  return iconFixture([{ width: 2, height: 1, bitDepth: depth, data }])
+}
+
 const decodedPng = async (input: Uint8Array): Promise<PNG> =>
   PNG.sync.read(await (await images.open(input)).png().toBuffer())
 
@@ -128,7 +151,9 @@ describe('ICO codec', () => {
       format: 'ico',
       width: 256,
       height: 256,
-      frames: 3,
+      // Only the largest size can be opened, so the others are no frames.
+      frames: 1,
+      auxiliaryImages: 2,
     })
     expect(pixel(await decodedPng(mixed), 128, 128)).toEqual([128, 128, 0, 128])
     expect(pixel(await decodedPng(dib32), 64, 64)).toEqual([192, 64, 128, 192])
@@ -149,7 +174,8 @@ describe('ICO codec', () => {
       height: 32,
       bitDepth: 8,
       hasAlpha: true,
-      frames: 2,
+      frames: 1,
+      auxiliaryImages: 1,
     })
     const decoded = await decodedPng(input)
     expect(pixel(decoded, 4, 7)).toEqual([10, 30, 220, 73])
@@ -237,7 +263,7 @@ describe('ICO codec', () => {
     expect(pixel(rgb555Decoded, 1, 0)).toEqual([0, 255, 0, 0])
   })
 
-  it('preserves 32-bit partial alpha and falls back for all-zero legacy alpha', async () => {
+  it('prefers 32-bit partial alpha over the AND mask and falls back for all-zero legacy alpha', async () => {
     const partial = iconFixture([
       {
         width: 2,
@@ -248,7 +274,7 @@ describe('ICO codec', () => {
           height: 1,
           bitDepth: 32,
           xor: Uint8Array.from([30, 20, 10, 40, 90, 80, 70, 200]),
-          and: Uint8Array.from([0, 0, 0, 0]),
+          and: Uint8Array.from([0x80, 0, 0, 0]),
         }),
       },
     ])
@@ -273,6 +299,23 @@ describe('ICO codec', () => {
     const legacyDecoded = await decodedPng(legacy)
     expect(pixel(legacyDecoded, 0, 0)).toEqual([10, 20, 30, 255])
     expect(pixel(legacyDecoded, 1, 0)).toEqual([70, 80, 90, 0])
+  })
+
+  it.each([3, 6] as const)(
+    'prefers explicit 32-bit alpha over a conflicting AND mask for DIB compression %i',
+    async (compression) => {
+      const input = bitfieldIcon(32, compression, 0xff000000)
+      const { data } = await (await images.open(input)).toRaw()
+      expect(data).toEqual(Uint8Array.of(10, 20, 30, 40, 70, 80, 90, 200))
+      expect(data).toEqual(new Uint8Array((await ImageScript.decode(input)).bitmap))
+    },
+  )
+
+  it('applies the AND mask to 32-bit RGB bitfields without alpha and to 16-bit RGBA', async () => {
+    const rgb = await (await images.open(bitfieldIcon(32, 3, 0))).toRaw()
+    expect(rgb.data).toEqual(Uint8Array.of(10, 20, 30, 0, 70, 80, 90, 255))
+    const rgba = await (await images.open(bitfieldIcon(16, 3, 0x8000))).toRaw()
+    expect(rgba.data).toEqual(Uint8Array.of(255, 0, 0, 0, 0, 255, 0, 255))
   })
 
   it('rejects malformed directories, payload extents, and DIB heights explicitly', async () => {
@@ -302,4 +345,27 @@ describe('ICO codec', () => {
       code: 'INVALID_INPUT',
     })
   })
+})
+
+it('reads Pillow BMP icons with a tight mask or just BGRA', async () => {
+  // Pillow 13, bitmap_format="bmp", sizes=[(2, 2)].
+  const rgb = Buffer.from(
+    'AAABAAEAAgIAAAAAGAA6AAAAFgAAACgAAAACAAAABAAAAAEAGAAAAAAAEAAAAMQOAADEDgAAAAAAAAAAAAAyZMgAAAAAADJkyDJkyAAAAAA=',
+    'base64',
+  )
+  const rgba = Buffer.from(
+    'AAABAAEAAgIAAAAAIAA4AAAAFgAAACgAAAACAAAABAAAAAEAIAAAAAAAEAAAAMQOAADEDgAAAAAAAAAAAAAyZMiAAAAAADJkyIAyZMiA',
+    'base64',
+  )
+  const picture = await decodedPng(rgba)
+  expect(pixel(picture, 0, 0)).toEqual([200, 100, 50, 128])
+  expect(pixel(picture, 1, 1)).toEqual([0, 0, 0, 0])
+  // Set the bottom left bit in the first stored row of the RGB mask.
+  rgb[rgb.length - 2] = 128
+  const masked = await decodedPng(rgb)
+  expect(pixel(masked, 0, 0)).toEqual([200, 100, 50, 255])
+  expect(pixel(masked, 0, 1)).toEqual([200, 100, 50, 0])
+  const short = rgb.subarray(0, rgb.length - 1)
+  short.writeUInt32LE(short.length - 22, 14)
+  await expect(decodedPng(short)).rejects.toThrow(/truncated/u)
 })

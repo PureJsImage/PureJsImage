@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 
 test('JPEG XL M4 color samples and all orientations agree in the browser', async ({ page }) => {
-  await page.goto('/compatibility.html')
+  await page.goto('/codec-validation.html')
   const result = await page.evaluate(async () => {
     const path = '/jpegxl-color.js'
     const module = await import(path)
@@ -11,7 +11,7 @@ test('JPEG XL M4 color samples and all orientations agree in the browser', async
 })
 
 test('JPEG XL explicit float display conversion works in Chromium', async ({ page }) => {
-  await page.goto('/compatibility.html')
+  await page.goto('/codec-validation.html')
   const result = await page.evaluate(async () => {
     const path = '/jpegxl-color.js'
     const module = await import(path)
@@ -21,7 +21,7 @@ test('JPEG XL explicit float display conversion works in Chromium', async ({ pag
 })
 
 test('JPEG XL high-depth ICC display conversion works in Chromium', async ({ page }) => {
-  await page.goto('/compatibility.html')
+  await page.goto('/codec-validation.html')
   const result = await page.evaluate(async () => {
     const path = '/jpegxl-color.js'
     return (await import(path)).verifyIcc16Display()

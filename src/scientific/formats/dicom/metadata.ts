@@ -1,9 +1,9 @@
 import { invalidInput, unsupportedOperation } from '../../../errors.ts'
 import { dicomTag } from './constants.ts'
 import {
+  collectDicomElements,
   type DicomDataset,
   type DicomElement,
-  collectDicomElements,
   decodeDicomText,
   requireUniqueDicomElement,
 } from './elements.ts'
@@ -22,6 +22,7 @@ import {
   resolveDicomHomogeneousValue,
   validateDicomPixelSpacing,
 } from './functional-groups.ts'
+import { dicomPixelPadding } from './meaning.ts'
 import type { DicomPixelDescription } from './pixel-description.ts'
 import {
   type DicomStoredValueTransform,
@@ -49,6 +50,7 @@ export interface DicomTechnicalMetadata {
   readonly pixelRepresentation: 'unsigned' | 'signed'
   readonly pixelSpacingMm?: DicomPixelSpacingMm
   readonly storedValueTransform?: DicomStoredValueTransform
+  /** Frames, or the file and its functional groups, state different transforms. */
   readonly storedValueTransformConflict?: 'inhomogeneous'
   readonly voiPresets?: readonly DicomVoiPreset[]
   readonly voiPresetConflict?: 'inhomogeneous'
@@ -102,9 +104,6 @@ const datasetContainsTag = (elements: readonly DicomElement[], tag: number): boo
 }
 
 const rejectUnsupportedLuts = (dataset: DicomDataset): void => {
-  if (datasetContainsTag(dataset.elements, dicomTag.modalityLutSequence)) {
-    throw unsupportedOperation('DICOM Modality LUT Sequence is unsupported')
-  }
   if (datasetContainsTag(dataset.elements, dicomTag.voiLutSequence)) {
     throw unsupportedOperation('DICOM VOI LUT Sequence is unsupported')
   }
@@ -114,12 +113,7 @@ const resolvedValue = <T>(
   resolution: ReturnType<typeof resolveDicomHomogeneousValue<T>>,
 ): T | undefined => (resolution.status === 'value' ? resolution.value : undefined)
 
-export const createDicomTechnicalMetadata = (
-  fileMeta: DicomFileMetaInformation,
-  dataset: DicomDataset,
-  pixels: DicomPixelDescription,
-): DicomTechnicalMetadata => {
-  rejectUnsupportedLuts(dataset)
+export const dicomIdentity = (fileMeta: DicomFileMetaInformation, dataset: DicomDataset) => {
   const sopClassUid = requiredDatasetUid(dataset, dicomTag.sopClassUid, 'SOP Class UID')
   const sopInstanceUid = requiredDatasetUid(dataset, dicomTag.sopInstanceUid, 'SOP Instance UID')
   if (
@@ -134,16 +128,28 @@ export const createDicomTechnicalMetadata = (
   ) {
     throw invalidInput('DICOM Media Storage SOP Instance UID does not match SOP Instance UID')
   }
+  return { sopClassUid, sopInstanceUid }
+}
+
+export const createDicomTechnicalMetadata = (
+  fileMeta: DicomFileMetaInformation,
+  dataset: DicomDataset,
+  pixels: DicomPixelDescription,
+) => {
+  rejectUnsupportedLuts(dataset)
+  const { sopClassUid, sopInstanceUid } = dicomIdentity(fileMeta, dataset)
   const modality = optionalText(dataset, dicomTag.modality, 'Modality')
   const frameOfReferenceUid = optionalUid(
     dataset,
     dicomTag.frameOfReferenceUid,
     'Frame of Reference UID',
   )
+  const pixelPadding = dicomPixelPadding(dataset, pixels)
   const shared = parseDicomSharedFunctionalGroup(dataset)
   const perFrame = parseDicomPerFrameFunctionalGroups(dataset, pixels.numberOfFrames)
+  const top = parseDicomStoredValueTransform(dataset.elements)
   const storedValueTransform = resolveDicomHomogeneousValue(
-    parseDicomStoredValueTransform(dataset.elements),
+    top,
     shared?.storedValueTransform,
     perFrame.map((group) => group.storedValueTransform),
     dicomStoredValueTransformsEqual,
@@ -189,7 +195,7 @@ export const createDicomTechnicalMetadata = (
   const orientation = resolvedValue(imageOrientationPatient)
   const transform = resolvedValue(storedValueTransform)
   const presets = resolvedValue(voiPresets)
-  return Object.freeze({
+  const technical: DicomTechnicalMetadata = Object.freeze({
     sopClassUid,
     ...(sopInstanceUid === undefined ? {} : { sopInstanceUid }),
     transferSyntaxUid: fileMeta.transferSyntaxUid,
@@ -215,4 +221,15 @@ export const createDicomTechnicalMetadata = (
     ...(orientation === undefined ? {} : { imageOrientationPatient: orientation }),
     ...(frameOfReferenceUid === undefined ? {} : { frameOfReferenceUid }),
   })
+  const modalityLut =
+    collectDicomElements(dataset.elements, dicomTag.modalityLutSequence).length > 0
+  const valueTable =
+    modalityLut || datasetContainsTag(dataset.elements, dicomTag.realWorldValueMappingSequence)
+  // A frame overrides the shared rule, which overrides the rule at the top level.
+  const common = shared?.storedValueTransform ?? top
+  const transforms =
+    storedValueTransform.status === 'conflict' && perFrame.length
+      ? perFrame.map((group) => group.storedValueTransform ?? common)
+      : [common ?? transform]
+  return { technical, pixelPadding, modalityLut, valueTable, transforms }
 }

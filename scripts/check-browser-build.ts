@@ -32,26 +32,36 @@ for (const [input, metadata] of Object.entries(result.metafile.inputs)) {
 if (output.includes('from"node:') || output.includes("from'node:")) {
   throw new Error('Browser bundle contains a Node built-in import')
 }
-if (Object.keys(result.metafile.inputs).some((input) => input.includes('jpegxl-lab-codec/'))) {
+// The root functions, such as inspect, name other parts of the library in dynamic imports. An app
+// that never calls them must not receive that code.
+const bundled = Object.values(result.metafile.outputs).flatMap(({ inputs }) =>
+  Object.entries(inputs)
+    .filter(([, { bytesInOutput }]) => bytesInOutput > 0)
+    .map(([input]) => input),
+)
+if (bundled.length < 50) throw new Error('Default browser bundle lists too few inputs')
+
+if (bundled.some((input) => input.includes('jpegxl-lab-codec/'))) {
   throw new Error('Default browser bundle contains the JPEG XL decision replay writer')
 }
 if (
-  Object.keys(result.metafile.inputs).some(
+  bundled.some(
     (input) => input.includes('/accelerators/') || input.includes('/accelerator-entries/'),
   )
 ) {
   throw new Error('Default browser bundle contains an optional accelerator')
 }
 if (
-  Object.keys(result.metafile.inputs).some(
+  bundled.some(
     (input) =>
-      input.endsWith('/codecs/heif.ts') || input.endsWith('/codec-entries/experimental/heic.ts'),
+      /\/codecs\/he(?:if|vc)(?:-[\w-]+)?\.ts$/.test(input) ||
+      input.endsWith('/codec-entries/experimental/heic.ts'),
   )
 ) {
   throw new Error('Default browser bundle contains experimental HEIF/HEIC')
 }
 if (
-  Object.keys(result.metafile.inputs).some(
+  bundled.some(
     (input) =>
       input.includes('/operations/') ||
       input.includes('/analysis/') ||
@@ -60,13 +70,13 @@ if (
 ) {
   throw new Error('Default browser bundle installs application-platform infrastructure')
 }
-if (Object.keys(result.metafile.inputs).some((input) => input.includes('/hdr/'))) {
+if (bundled.some((input) => input.includes('/hdr/'))) {
   throw new Error('Default browser bundle contains the opt-in HDR entry')
 }
 
-for (const input of Object.keys(result.metafile.inputs)) {
+for (const input of bundled) {
   if (
-    /^src\/(text\/|svg\/|placeholder\.ts|similarity\.ts|rgba\.ts|codecs\/png-frames\.ts)/.test(
+    /^src\/(text\/|svg\/|placeholder\.ts|similarity\.ts|streams\.ts|drawing\.ts|jpeg-metadata\.ts|photo-metadata\.ts|output\.ts|statistics\.ts|geometry\.ts|filters\.ts|rgba\.ts|codecs\/png-frames\.ts)/.test(
       input,
     )
   )
@@ -79,6 +89,14 @@ await build({
     'src/svg/index.ts',
     'src/placeholder.ts',
     'src/similarity.ts',
+    'src/output.ts',
+    'src/jpeg-metadata.ts',
+    'src/photo-metadata.ts',
+    'src/drawing.ts',
+    'src/streams.ts',
+    'src/statistics.ts',
+    'src/geometry.ts',
+    'src/filters.ts',
     'src/rgba.ts',
     'src/browser-apng.ts',
   ],
@@ -118,6 +136,11 @@ const applicationPlatformResult = await build({
   platform: 'browser',
   stdin: {
     contents: `
+      export * from './src/scientific/astronomy/index.ts'
+      export * from './src/scientific/writers/asdf.ts'
+      export * from './src/scientific/writers/xisf.ts'
+      export * from './src/scientific/writers/fits.ts'
+      export * from './src/scientific/ome-zarr/index.ts'
       export * from './src/scientific/index.ts'
       export * from './src/scientific/readers/all.ts'
       export * from './src/geo/index.ts'
@@ -126,12 +149,20 @@ const applicationPlatformResult = await build({
       export * from './src/geo/readers/netcdf.ts'
       export * from './src/operations/index.ts'
       export * from './src/analysis/index.ts'
+      export * as inspector from './src/inspect/index.ts'
+      export * as blocks from './src/blocks/index.ts'
+      export * as convert from './src/convert/index.ts'
+      export * as tools from './src/tools.ts'
+      export * from './src/analysis/measurements/index.ts'
+      export * from './src/analysis/registered/index.ts'
       export * from './src/analysis/project-entry.ts'
       export * from './src/analysis/results.ts'
       export * from './src/analysis/roi-entry.ts'
       export * from './src/analysis/runtime.ts'
       export * from './src/extensions/index.ts'
       export * from './src/evidence.ts'
+      export * as writers from './src/writers/index.ts'
+      export * as entries from './src/writers/entries.ts'
     `,
     loader: 'ts',
     resolveDir: process.cwd(),

@@ -224,9 +224,11 @@ export class GifAnimationWriter {
     const indices = this.#indices
     let region = frame
     let regionStride = width * 4
-    let transparent = false
+    // Readers may restore the opaque background color for disposal 2 unless
+    // the frame being cleared declares a transparent palette entry.
+    let transparent = clear !== undefined
     if (first) {
-      for (let offset = 3; offset < frame.byteLength; offset += 4) {
+      for (let offset = 3; !transparent && offset < frame.byteLength; offset += 4) {
         if ((frame[offset] ?? 0) < gifAlphaThreshold) {
           transparent = true
           break
@@ -356,7 +358,7 @@ export class GifAnimationWriter {
       this.#headerWritten = true
     }
     const disposal = clear ? 2 : 1
-    if (next || transparentIndex >= 0 || this.#frames > 0) {
+    if (next || transparentIndex >= 0 || this.#frames > 0 || this.#pendingDelay > 0) {
       writer.bytes(Uint8Array.of(0x21, 0xf9, 4))
       writer.byte((disposal << 2) | (transparentIndex >= 0 ? 1 : 0))
       writer.uint16(this.#pendingDelay)

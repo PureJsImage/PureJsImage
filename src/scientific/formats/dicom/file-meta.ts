@@ -1,4 +1,4 @@
-import { invalidInput } from '../../../errors.ts'
+import { invalidInput, truncatedInput } from '../../../errors.ts'
 import { dicomFileMetaGroup, dicomTag, formatDicomTag, type DicomVr } from './constants.ts'
 import type { DicomCursor, DicomElement } from './elements.ts'
 import {
@@ -196,7 +196,7 @@ const parseStrictDicomFileMeta = async (
   const remainingLength = remainingBytes[0]
   const fileMetaEnd = addDicomSafe(cursor.position, remainingLength, 'File Meta Information')
   if (fileMetaEnd > cursor.size) {
-    throw invalidInput('DICOM File Meta Information Group Length exceeds the source')
+    throw truncatedInput('DICOM File Meta Information Group Length exceeds the source')
   }
   const parsed = await parseDicomDataset(cursor, true, handlers, {
     endOffset: fileMetaEnd,

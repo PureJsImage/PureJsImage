@@ -1,12 +1,13 @@
+import { isTiff } from '../../codecs/tiff-signature.ts'
 import { throwIfAborted } from '../../abort.ts'
 import { openTiffDocument } from '../../codecs/tiff.ts'
 import { invalidInput } from '../../errors.ts'
 import {
-  isAperioSvs,
   openAperioSvs,
   resolveAperioSvsLimits,
   type AperioSvsLimits,
 } from '../../pathology/aperio-svs.ts'
+import { probeTiffTags } from '../formats/slide-tiff-probe.ts'
 import type {
   ScientificOpenContext,
   ScientificReader,
@@ -19,7 +20,7 @@ export type { AperioSvsLimits } from '../../pathology/aperio-svs.ts'
 
 export const aperioSvsReaderDescriptor: ScientificReaderDescriptor = Object.freeze({
   id: 'purejsimage/aperio-svs',
-  version: '1.0.0',
+  version: '1.1.0',
   format: 'Aperio SVS',
   extensions: Object.freeze(['svs']),
   mediaTypes: Object.freeze(['image/tiff', 'image/x-tiff']),
@@ -34,14 +35,6 @@ export const aperioSvsReaderDescriptor: ScientificReaderDescriptor = Object.free
 export interface AperioSvsReaderOptions {
   readonly limits?: Partial<AperioSvsLimits>
 }
-
-const tiffHeader = (header: Uint8Array): boolean =>
-  (header[0] === 0x49 &&
-    header[1] === 0x49 &&
-    ((header[2] === 0x2a && header[3] === 0) || (header[2] === 0x2b && header[3] === 0))) ||
-  (header[0] === 0x4d &&
-    header[1] === 0x4d &&
-    ((header[2] === 0 && header[3] === 0x2a) || (header[2] === 0 && header[3] === 0x2b)))
 
 const tiffLimits = (limits: Readonly<AperioSvsLimits>) => {
   const pixels = BigInt(limits.maxWidth) * BigInt(limits.maxHeight)
@@ -65,19 +58,16 @@ export const createAperioSvsReader = (
   const documentLimits = tiffLimits(limits)
   return Object.freeze({
     descriptor: aperioSvsReaderDescriptor,
+    matchesHeader: isTiff,
     async probe(context: Readonly<ScientificOpenContext>) {
       throwIfAborted(context.signal)
-      const header = await context.primary.source.read(0, 4, {
-        ...(context.signal === undefined ? {} : { signal: context.signal }),
+      // A Zeiss stack may use private channel layouts that ordinary TIFF rejects.
+      // Test only the first description. Validate the complete slide when opening.
+      const description = await probeTiffTags(context, {
+        maxDescriptionBytes: 512,
+        requireTiles: false,
       })
-      if (header.byteLength < 4 || !tiffHeader(header)) {
-        return Object.freeze({ confidence: 0, reason: 'TIFF signature is absent' })
-      }
-      const document = await openTiffDocument(context.primary.source, {
-        ...documentLimits,
-        ...(context.signal === undefined ? {} : { signal: context.signal }),
-      })
-      if (!(await isAperioSvs(document, context))) {
+      if (!description || !/^Aperio\b/i.test(description.trimStart())) {
         return Object.freeze({ confidence: 0, reason: 'Aperio SVS header is absent' })
       }
       return Object.freeze({

@@ -1,8 +1,13 @@
 import type { AbortOptions } from '../../abort.ts'
 import { throwIfAborted } from '../../abort.ts'
-import { invalidInput, unsupportedFormat } from '../../errors.ts'
+import { invalidInput, unsupportedFormat, unsupportedOperation } from '../../errors.ts'
 import type { GeoTiffKey, GeoTiffProfile } from '../../geotiff.ts'
-import type { ScientificOpenContext, ScientificReaderDescriptor } from '../../scientific/reader.ts'
+import type { ScientificDataset } from '../../scientific/dataset.ts'
+import {
+  arrayDocument,
+  type ScientificOpenContext,
+  type ScientificReaderDescriptor,
+} from '../../scientific/reader.ts'
 import { createTiffReader, type TiffReaderOptions } from '../../scientific/readers/tiff.ts'
 import {
   getTiffScientificDocumentBridge,
@@ -12,6 +17,7 @@ import {
 import { HttpRangeSource, type HttpRangeSourceStats } from '../../sources/http-range.ts'
 import { type CogDirectoryInspection, type CogInspectionIssue, inspectCog } from '../../tiff/cog.ts'
 import { tiffCompressionName } from '../../tiff/compressions.ts'
+import { gdalItem, gdalValues } from '../../tiff/gdal-values.ts'
 import type { TiffDirectory } from '../../tiff/types.ts'
 import type {
   GeoBandDescriptor,
@@ -19,6 +25,7 @@ import type {
   GeoDiagnostic,
   GeoDiagnosticCode,
   GeoMetadataObject,
+  GeoPixelRegion,
   GeoRasterDataset,
   GeoRasterDescriptor,
   GeoRasterLevel,
@@ -27,10 +34,15 @@ import type {
   GeoSpatialReference,
   GeoUnitDescriptor,
 } from '../contracts.ts'
-import { createGeoDiagnostic, normalizeGeoRasterDescriptor } from '../contracts.ts'
+import {
+  createGeoDiagnostic,
+  normalizeGeoPixelRegion,
+  normalizeGeoRasterDescriptor,
+} from '../contracts.ts'
 import { geoCrsStateFromEvidence } from '../crs.ts'
 import { adaptScientificDatasetToGeo } from '../scientific-adapter.ts'
 import type { GeoRasterDocument, GeoRasterReader } from './index.ts'
+import { satelliteWindow } from './shared.ts'
 
 export interface GeoTiffReaderOptions extends Pick<TiffReaderOptions, 'limits'> {
   /** Aggregate admitted GeoTIFF and optional TIFF metadata. Defaults to 64 KiB. */
@@ -82,6 +94,9 @@ export interface GeoTiffGeospatialInspection {
   readonly projectedCrs?: number
   readonly geographicCrs?: number
   readonly verticalCrs?: number
+  readonly tiepoints?: GeoTiffProfile['tiepoints']
+  /** Original tag 50844 doubles. No RPC coordinate transformation is applied. */
+  readonly rpcTag?: readonly number[]
   readonly affine?: readonly number[]
   readonly bounds?: {
     readonly minX: number
@@ -120,7 +135,7 @@ export interface GeoTiffReader extends GeoRasterReader {
 
 export const geoTiffReaderDescriptor: ScientificReaderDescriptor = Object.freeze({
   id: 'purejsimage/geo/geotiff',
-  version: '1.0.0',
+  version: '1.1.0',
   format: 'GeoTIFF',
   extensions: Object.freeze(['tif', 'tiff', 'geotiff']),
   mediaTypes: Object.freeze(['image/tiff', 'image/geotiff', 'image/x-geotiff']),
@@ -271,13 +286,13 @@ const spatialReference = (
   const projected = epsgCode(profile.projectedCrs)
   const geographic = epsgCode(profile.geographicCrs)
   const vertical = epsgCode(profile.verticalCrs)
-  const code = projected ?? geographic
   const coordinateSystemType =
     profile.modelType === 1 || profile.projectedCrs !== undefined
       ? ('projected' as const)
       : profile.modelType === 2 || profile.geographicCrs !== undefined
         ? ('geographic' as const)
         : ('unknown' as const)
+  const code = coordinateSystemType === 'projected' ? projected : geographic
   const horizontalUnit =
     coordinateSystemType === 'projected'
       ? linearUnit(profile.projectedLinearUnits, profile.projectedLinearUnitSize)
@@ -360,24 +375,6 @@ const spatialReference = (
   })
 }
 
-const gdalItem = (
-  profile: GeoTiffProfile,
-  component: number,
-  names: readonly string[],
-): string | undefined => {
-  const selected = profile.gdalMetadata.find(
-    ({ name, sample }) =>
-      (sample === component || sample === undefined) && names.includes(name.toUpperCase()),
-  )
-  return selected?.value.trim() || undefined
-}
-
-const finiteGdalNumber = (value: string | undefined): number | undefined => {
-  if (value === undefined) return undefined
-  const parsed = Number(value)
-  return Number.isFinite(parsed) ? parsed : undefined
-}
-
 const gdalColor = (
   value: string | undefined,
   fallback: GeoBandDescriptor['colorInterpretation'],
@@ -400,9 +397,7 @@ const bands = (
     source.map((band) => {
       const component = band.sourceComponentIndex
       const name = gdalItem(profile, component, ['DESCRIPTION'])
-      const unit = gdalItem(profile, component, ['UNITTYPE', 'UNIT'])
-      const scale = finiteGdalNumber(gdalItem(profile, component, ['SCALE']))
-      const offset = finiteGdalNumber(gdalItem(profile, component, ['OFFSET']))
+      const { unit, scale, offset } = gdalValues(profile, component)
       const color = gdalItem(profile, component, ['COLORINTERP', 'COLORINTERPRETATION'])
       return Object.freeze({
         ...band,
@@ -461,17 +456,24 @@ const overviewDiagnostics = (
   const page = bridge.pages[0]
   const base = descriptor.levels[0]
   if (page === undefined || base === undefined) return Object.freeze([])
+  const [a, b, c, d, e, f] = base.geometry.pixelToWorld
+  // The first overview sample of a point raster sits at the center of the samples it averages.
+  const center = base.geometry.pixelRegistration === 'pixel-is-point' ? 0.5 : 0
   return Object.freeze(
     descriptor.levels.flatMap((level, index) => {
       const source = page.levels[index]
       if (index === 0 || source?.georeferencing !== 'explicit') return []
+      const scaleX = base.width / level.width
+      const scaleY = base.height / level.height
+      const dx = center * (scaleX - 1)
+      const dy = center * (scaleY - 1)
       const expected = [
-        base.geometry.pixelToWorld[0] * (base.width / level.width),
-        base.geometry.pixelToWorld[1] * (base.height / level.height),
-        base.geometry.pixelToWorld[2],
-        base.geometry.pixelToWorld[3] * (base.width / level.width),
-        base.geometry.pixelToWorld[4] * (base.height / level.height),
-        base.geometry.pixelToWorld[5],
+        a * scaleX,
+        b * scaleY,
+        c + a * dx + b * dy,
+        d * scaleX,
+        e * scaleY,
+        f + d * dx + e * dy,
       ]
       return affineClose(level.geometry.pixelToWorld, expected)
         ? []
@@ -611,6 +613,7 @@ const geospatialInspection = (
                 Object.freeze({
                   path: `page[${page}]/level[${level}]/ifd[${geoTiffProfile.directory.index}]`,
                   rasterType: geoTiffProfile.rasterType,
+                  ...(geoTiffProfile.rpcTag ? { rpcTag: geoTiffProfile.rpcTag } : {}),
                   ...(geoTiffProfile.projectedCrs === undefined
                     ? {}
                     : { projectedCrs: geoTiffProfile.projectedCrs }),
@@ -641,6 +644,9 @@ const geospatialInspection = (
                   ...(geoTiffProfile.boundingBox === undefined
                     ? {}
                     : { bounds: geoTiffProfile.boundingBox }),
+                  ...(geoTiffProfile.tiepoints.length
+                    ? { tiepoints: geoTiffProfile.tiepoints }
+                    : {}),
                   keyCount: geoTiffProfile.keys.size,
                   unknownKeys: Object.freeze(
                     [...geoTiffProfile.keys.values()].filter(({ recognized }) => !recognized),
@@ -698,6 +704,7 @@ const createDocument = async (
     readonly name?: string
     readonly dataset: GeoRasterDataset
   }[] = []
+  const pixelArrays: { id: string; name: string; dataset: ScientificDataset }[] = []
   for (const summary of scientificDocument.datasets) {
     throwIfAborted(context.signal)
     const datasetBridge = bridge.datasets.find(({ datasetId }) => datasetId === summary.id)
@@ -705,6 +712,20 @@ const createDocument = async (
     const scientificDataset = await scientificDocument.openDataset(summary.id, {
       ...(context.signal === undefined ? {} : { signal: context.signal }),
     })
+    // Neither RPCs nor ground control points alone define an affine.
+    // A separate affine, if present, still takes its usual path.
+    const base = datasetBridge.pages[0]?.levels[0]?.geoTiffProfile
+    if (
+      (base?.rpcTag && !base.model && !base.modelTransformation && !base.pixelScale) ||
+      base?.diagnostics.some(({ code }) => code === 'UNSUPPORTED_GCP_WARP')
+    ) {
+      pixelArrays.push({
+        id: summary.id,
+        name: summary.name ?? summary.id,
+        dataset: scientificDataset,
+      })
+      continue
+    }
     const adapted = adaptScientificDatasetToGeo(scientificDataset, {
       datasetId: summary.id,
       ...(summary.name === undefined ? {} : { title: summary.name }),
@@ -771,6 +792,9 @@ const createDocument = async (
       if (selected === undefined) throw invalidInput(`Unknown GeoTIFF dataset ${id}`)
       return selected.dataset
     },
+    ...(pixelArrays.length
+      ? { pixelSpace: await arrayDocument(context, geoTiffReaderDescriptor, pixelArrays) }
+      : {}),
     inspectStructure: () => structuralReport(bridge),
     ...(scientificDocument.close === undefined
       ? {}
@@ -793,3 +817,112 @@ export const createGeoTiffReader = (
 }
 
 export const geoTiffReader: GeoTiffReader = createGeoTiffReader()
+
+/** Read the 250 m MOD13Q1.061 NDVI or EVI COG distribution. The TIFF
+ * metadata gives the divisor. The physical index is DN times 0.0001. */
+export async function readModisVegetation(
+  context: Readonly<ScientificOpenContext>,
+  region: GeoPixelRegion,
+) {
+  const window = satelliteWindow(region)
+  const { x, y, width, height } = window
+  const size = width * height
+  const doc = await createGeoTiffReader({
+    maxMetadataBytes: 2097152,
+    maxMetadataTagBytes: 1048576,
+  }).open(context)
+  try {
+    const first = doc.datasets[0]
+    if (!first || doc.datasets.length !== 1) throw unsupportedOperation('Expected one MOD13Q1 grid')
+    const { grid, bands, sampleType, primaryLevelId, spatialReference } = first.descriptor
+    const band = bands[0]
+    const evidence = first.descriptor.formatEvidence?.geotiff
+    const entries: unknown =
+      evidence && typeof evidence === 'object' && 'gdalMetadata' in evidence
+        ? evidence.gdalMetadata
+        : undefined
+    const doi =
+      Array.isArray(entries) &&
+      entries.some(
+        (e: unknown) =>
+          e &&
+          typeof e === 'object' &&
+          'name' in e &&
+          e.name === 'identifier_product_doi' &&
+          'value' in e &&
+          e.value === '10.5067/MODIS/MOD13Q1.061',
+      )
+    if (
+      !doi ||
+      !band ||
+      bands.length !== 1 ||
+      grid.width !== 4800 ||
+      grid.height !== 4800 ||
+      grid.pixelRegistration !== 'pixel-is-area' ||
+      sampleType !== 'int16' ||
+      band.noData !== -3000 ||
+      (band.unit !== 'NDVI' && band.unit !== 'EVI') ||
+      band.name !== `250m 16 days ${band.unit}` ||
+      band.scale !== 0.0001 ||
+      band.offset !== 0
+    )
+      throw unsupportedOperation('Expected a MOD13Q1.061 250 m NDVI or EVI COG')
+    normalizeGeoPixelRegion(window, grid)
+    const dataset = await doc.openDataset(first.id)
+    const view = dataset.createView({
+      levelId: primaryLevelId,
+      spatialDimensions: ['x', 'y'],
+      nonSpatial: [],
+      sourceBands: [0],
+    })
+    const raw = new Int16Array(size),
+      valid = new Uint8Array(size),
+      values = new Float32Array(size)
+    let count = 0
+    for await (const tile of view.readPixelRegion({
+      region: window,
+      ...(context.signal ? { signal: context.signal } : {}),
+    })) {
+      try {
+        if (!(tile.data instanceof Int16Array) || tile.componentCount !== 1)
+          throw invalidInput('Unexpected vegetation tile')
+        for (let row = 0; row < tile.height; row++) {
+          const start = (tile.y - y + row) * width + tile.x - x
+          raw.set(
+            tile.data.subarray(
+              row * tile.rowStrideElements,
+              row * tile.rowStrideElements + tile.width,
+            ),
+            start,
+          )
+        }
+        count += tile.width * tile.height
+      } finally {
+        tile.release()
+      }
+    }
+    if (count !== size) throw invalidInput('Incomplete vegetation window')
+    for (let i = 0; i < size; i++) {
+      const dn = raw[i] ?? NaN
+      const ok = dn >= -2000 && dn <= 10000
+      valid[i] = ok ? 1 : 0
+      values[i] = ok ? dn / 10000 : NaN
+    }
+    return {
+      product: band.unit,
+      sourceWidth: grid.width,
+      sourceHeight: grid.height,
+      unit: 'ratio' as const,
+      rawNoData: band.noData,
+      raw,
+      valid,
+      values,
+      scale: 0.0001,
+      offset: 0,
+      grid,
+      spatialReference,
+    }
+  } finally {
+    await doc.close?.()
+  }
+}

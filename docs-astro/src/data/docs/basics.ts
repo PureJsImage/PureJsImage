@@ -15,7 +15,7 @@ export const basics: readonly Chapter[] = [
       {
         id: 'install',
         title: 'Install the package',
-        text: 'Use Node.js 22 or newer. In your project folder, run `npm install purejsimage@0.21.0` to use the version in these examples. The default JavaScript implementation needs no native addons.',
+        text: 'PureJsImage supports Node.js 22 and newer. We test on Node.js 22, 24 and 26 and recommend Node.js 26 LTS for new projects. Run `npm install purejsimage` in your project folder. The default JavaScript implementation needs no native addons.',
       },
       {
         id: 'register',
@@ -47,7 +47,7 @@ console.log(images.formats().join(', '))`,
       {
         id: 'sample',
         title: 'Start with a JPEG',
-        text: 'In a new folder, run `npm install purejsimage@0.21.0` with Node.js 22 or newer. Save the sample as `photo.jpg` in that folder. The script writes to `thumb.jpg` and replaces any file with that name.',
+        text: 'In a new folder, run `npm install purejsimage` with Node.js 22 or newer. Save the sample as `photo.jpg` in that folder. The script writes to `thumb.jpg` and replaces any file with that name.',
         links: [photo],
       },
       {
@@ -86,7 +86,7 @@ await photo.autoOrient()
       {
         id: 'setup',
         title: 'Serve the sample',
-        text: 'Run `npm install purejsimage@0.21.0` in your web project. Serve the sample at `/photo.jpg` on the same site. For example, in Vite, save it as `public/photo.jpg`.',
+        text: 'Run `npm install purejsimage` in your web project. Serve the sample at `/photo.jpg` on the same site. For example, in Vite, save it as `public/photo.jpg`.',
         links: [photo],
       },
       {
@@ -134,7 +134,7 @@ document.body.append(preview)`,
       {
         id: 'input',
         title: 'Try a local buffer',
-        text: 'Use Node.js 22 or newer and run `npm install purejsimage@0.21.0`. Save the sample as `photo.jpg`. This example reads it into a `Buffer` so you can try the same code you would use for an upload.',
+        text: 'Use Node.js 22 or newer and run `npm install purejsimage`. Save the sample as `photo.jpg`. This example reads it into a `Buffer` so you can try the same code you would use for an upload.',
         links: [photo],
       },
       {
@@ -159,7 +159,7 @@ const thumbnail = await upright
 
 console.log(width, height, thumbnail.length)`,
         expected:
-          'The sample prints `1400 864 17812`. The first two numbers are the upright input dimensions. The last is the byte length of the 320 × 197 JPEG in `thumbnail`.',
+          'The sample prints `1400 864 17737`. The first two numbers are the upright input dimensions. The last is the byte length of the 320 × 197 JPEG in `thumbnail`.',
       },
       {
         id: 'response',

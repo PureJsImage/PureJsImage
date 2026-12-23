@@ -57,6 +57,12 @@ export interface HttpRangeSourceOptions {
   readonly allowNotFound?: boolean
   /** Optional caller-owned execution evidence. No collector is created by default. */
   readonly evidence?: EvidenceContext
+  /**
+   * URL recorded in source identity and evidence in place of the request URL. Requests still go
+   * to the URL passed to `open()`. Use it when that URL carries a signed query token. It must have
+   * the same origin and path as the request URL.
+   */
+  readonly identityUrl?: string | URL
   /** Explicit bounded policy. Fixed remains the default. */
   readonly rangePolicy?:
     | { readonly kind: 'fixed' }
@@ -231,29 +237,15 @@ const exactResponseBytes = async (
 const resolveOpenSignal = (options: Readonly<HttpRangeSourceOptions>): AbortSignal | undefined =>
   options.openSignal ?? options.signal
 
-const addCoverage = (
-  ranges: readonly CoverageRange[],
-  start: number,
-  end: number,
-): CoverageRange[] => {
-  if (end <= start) return [...ranges]
-  const next = [...ranges, { start, end }].sort((left, right) => left.start - right.start)
-  const merged: CoverageRange[] = []
-  for (const range of next) {
-    const last = merged.at(-1)
-    if (last === undefined || range.start > last.end) {
-      merged.push({ start: range.start, end: range.end })
-      continue
-    }
-    if (range.end > last.end) last.end = range.end
-  }
-  return merged
-}
+// Error text leaves out user info, query and fragment because they can carry access tokens.
+const displayUrl = (url: URL): string => `${url.origin}${url.pathname}`
 
-const coverageBytes = (ranges: readonly CoverageRange[]): number => {
-  let total = 0
-  for (const range of ranges) total += range.end - range.start
-  return total
+const parseAbsoluteUrl = (value: string, name: string): URL => {
+  try {
+    return new URL(value)
+  } catch {
+    throw invalidInput(`${name} must be an absolute URL`)
+  }
 }
 
 export class HttpRangeSource implements ImageSource {
@@ -277,7 +269,8 @@ export class HttpRangeSource implements ImageSource {
   #adaptiveBlockBytes: number
   #previousReadEnd = -1
   #sequentialReads = 0
-  #covered: CoverageRange[] = []
+  readonly #covered: CoverageRange[] = []
+  #uniqueBytes = 0
   #cacheBytes = 0
   #requests = 0
   #transferBytes = 0
@@ -287,6 +280,7 @@ export class HttpRangeSource implements ImageSource {
 
   private constructor(
     url: string,
+    identityUrl: string,
     size: number,
     options: Readonly<HttpRangeSourceOptions>,
     fetcher: typeof fetch,
@@ -330,7 +324,7 @@ export class HttpRangeSource implements ImageSource {
       kind: 'remote',
       strength: strong ? 'strong' : 'weak',
       stability: strong ? 'versioned' : 'best-effort',
-      url: this.#url,
+      url: identityUrl,
       size,
       ...(identityValidator === undefined ? {} : { validator: identityValidator }),
     })
@@ -384,6 +378,16 @@ export class HttpRangeSource implements ImageSource {
     // this closure so both the probe and later range reads call it as a plain function.
     const fetcher: typeof fetch = (input, init) => configuredFetch(input, init)
     const href = String(url)
+    const requestUrl = parseAbsoluteUrl(href, 'HTTP range source URL')
+    const identityUrl =
+      options.identityUrl === undefined
+        ? requestUrl
+        : parseAbsoluteUrl(String(options.identityUrl), 'HTTP range identity URL')
+    if (identityUrl.origin !== requestUrl.origin || identityUrl.pathname !== requestUrl.pathname) {
+      throw invalidInput(
+        'HTTP range identity URL must have the same origin and path as the request',
+      )
+    }
     const openSignal = resolveOpenSignal(options)
     let response: Response
     const probeStarted = options.evidence?.nowMicroseconds() ?? 0
@@ -398,7 +402,11 @@ export class HttpRangeSource implements ImageSource {
       })
     } catch (cause) {
       throwIfAborted(openSignal)
-      throw new ImageError('INVALID_INPUT', `HTTP range probe failed for ${href}`, { cause })
+      throw new ImageError(
+        'INVALID_INPUT',
+        `HTTP range probe failed for ${displayUrl(requestUrl)}`,
+        { cause },
+      )
     }
     if (options.allowNotFound === true && (response.status === 404 || response.status === 410)) {
       cancelResponse(response)
@@ -439,7 +447,11 @@ export class HttpRangeSource implements ImageSource {
       } catch (cause) {
         throwIfAborted(openSignal)
         cancelResponse(response)
-        throw new ImageError('INVALID_INPUT', `HTTP size probe failed for ${href}`, { cause })
+        throw new ImageError(
+          'INVALID_INPUT',
+          `HTTP size probe failed for ${displayUrl(requestUrl)}`,
+          { cause },
+        )
       }
       if (head.status !== 200) {
         cancelResponse(response)
@@ -484,6 +496,7 @@ export class HttpRangeSource implements ImageSource {
             : Object.freeze({ header: 'last-modified', value: lastModified })
     const source = new HttpRangeSource(
       href,
+      identityUrl.href,
       size,
       options,
       fetcher,
@@ -507,12 +520,11 @@ export class HttpRangeSource implements ImageSource {
   }
 
   get stats(): HttpRangeSourceStats {
-    const uniqueBytes = Math.min(this.size, coverageBytes(this.#covered))
     return Object.freeze({
       requests: this.#requests,
       bytesFetched: this.#transferBytes,
       transferBytes: this.#transferBytes,
-      uniqueBytes,
+      uniqueBytes: this.#uniqueBytes,
       cacheHits: this.#cacheHits,
       cacheBytes: this.#cacheBytes,
       coalescedConsumers: this.#coalescedConsumers,
@@ -557,10 +569,33 @@ export class HttpRangeSource implements ImageSource {
     return this.#identity
   }
 
-  #cover(start: number, end: number): void {
-    const clampedStart = Math.max(0, start)
-    const clampedEnd = Math.min(this.size, end)
-    this.#covered = addCoverage(this.#covered, clampedStart, clampedEnd)
+  // Sorted, disjoint half-open intervals. These survive LRU eviction so fetching
+  // a block again counts toward transfer bytes, but only new coverage adds to the union.
+  #cover(offset: number, limit: number): void {
+    let start = Math.max(0, offset)
+    let end = Math.min(this.size, limit)
+    if (end <= start) return
+    const ranges = this.#covered
+    let first = 0
+    let high = ranges.length
+    while (first < high) {
+      const mid = Math.floor((first + high) / 2)
+      const range = ranges[mid]
+      if (range && range.end < start) first = mid + 1
+      else high = mid
+    }
+    let after = first
+    while (after < ranges.length) {
+      const range = ranges[after]
+      if (!range || range.start > end) break
+      start = Math.min(start, range.start)
+      end = Math.max(end, range.end)
+      this.#uniqueBytes -= range.end - range.start
+      after++
+    }
+    this.#uniqueBytes += end - start
+    if (first === ranges.length) ranges.push({ start, end })
+    else ranges.splice(first, after - first, { start, end })
   }
 
   #recordAbortedConsumer(signal: AbortSignal | undefined): void {

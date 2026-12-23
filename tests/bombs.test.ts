@@ -1,6 +1,6 @@
 import { deflateSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
-
+import { inspectJpegXlStructure } from '../src/codec-entries/jpegxl.ts'
 import { crc32 } from '../src/codecs/crc32.ts'
 import type { ImageSource } from '../src/index.ts'
 import { Image } from './image-library.ts'
@@ -99,6 +99,29 @@ const expandingGif = (): Uint8Array =>
   )
 
 describe('decompression bomb limits', () => {
+  it('accepts a large image source without reading its payload and honors a lower byte limit', async () => {
+    const source = new SparsePngSource(144_000_000)
+    await expect(
+      Image.open(source, { limits: { maxInputBytes: 128 * 1024 * 1024 } }),
+    ).rejects.toMatchObject({ code: 'LIMIT_EXCEEDED' })
+    expect(source.reads).toBe(0)
+    await Image.open(source)
+    expect(source.reads).toBe(1)
+
+    const prefix = new Uint8Array(256 * 1024)
+    prefix.set([0xff, 0x0a])
+    const raw = {
+      size: source.size,
+      async read(offset: number, length: number) {
+        return prefix.subarray(offset, offset + length)
+      },
+    }
+    expect((await inspectJpegXlStructure(raw)).codestreamBytes).toBe(raw.size)
+    await expect(
+      inspectJpegXlStructure(raw, { jpegXlLimits: { maxCodestreamBytes: raw.size - 1 } }),
+    ).rejects.toThrow('maxCodestreamBytes')
+  })
+
   it('rejects a virtual 1x1 PNG with a 500 MiB IDAT before reading it', async () => {
     const source = new SparsePngSource(500 * 1_024 * 1_024)
 

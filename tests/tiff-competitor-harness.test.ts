@@ -54,9 +54,9 @@ describe('TIFF competitor conformance harness', () => {
     expect(report).toMatchObject({
       schemaVersion: 3,
       purejsimage: {
-        packageVersion: '0.21.0',
-        gitCommit: 'c341a4c68dba1e8d44b21de1ac7de3493e7d223a',
-        dirty: false,
+        packageVersion: expect.stringMatching(/^\d+\.\d+\.\d+$/u),
+        gitCommit: expect.stringMatching(/^[0-9a-f]{40}$/u),
+        dirty: expect.any(Boolean),
       },
     })
   })

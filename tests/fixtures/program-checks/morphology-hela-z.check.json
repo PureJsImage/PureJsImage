@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "input": {
+    "path": "docs-astro/public/demo-data/scientific/hela/hela-z.gsf",
+    "bytes": 360324,
+    "sha256": "78606caae4d42d2d9cdb00ff7f84251f5f6f9b8cabc0851354dcb9028a2968a8"
+  },
+  "answeredBy": {
+    "reader": "NumPy 2.5.5, by the format description",
+    "steps": "NumPy 2.5.5, SciPy 1.18.1, scikit-image 0.26.0",
+    "script": "scripts/program-checks/shapes.py"
+  },
+  "checks": [
+    {
+      "name": "heights-erode",
+      "open": {},
+      "steps": [
+        { "threshold": { "above": 1.36e-6 } },
+        { "morphology": { "operation": "erode", "radius": 2 } }
+      ],
+      "expect": {
+        "width": 300,
+        "height": 300,
+        "components": 1,
+        "points": [
+          { "at": [0, 0], "values": [0.0] },
+          { "at": [299, 0], "values": [0.0] },
+          { "at": [150, 150], "values": [0.0] },
+          { "at": [100, 299], "values": [1.0] },
+          { "at": [299, 299], "values": [0.0] }
+        ],
+        "parts": [
+          [5625, 2386.0],
+          [5625, 2429.0],
+          [5625, 2344.0],
+          [5625, 665.0],
+          [5625, 3692.0],
+          [5625, 3505.0],
+          [5625, 3882.0],
+          [5625, 1203.0],
+          [5625, 619.0],
+          [5625, 42.0],
+          [5625, 816.0],
+          [5625, 53.0],
+          [5625, 3769.0],
+          [5625, 791.0],
+          [5625, 353.0],
+          [5625, 87.0]
+        ]
+      },
+      "tolerance": { "value": 0, "mean": 0, "share": 0 }
+    }
+  ]
+}

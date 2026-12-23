@@ -18,7 +18,7 @@
       "sampleType": "int16",
       "components": 1,
       "axisLengths": [3, 3, 2],
-      "expectedHex": "0000000600020008"
+      "expectedHex": "0000000200060008"
     },
     {
       "file": "fei_example_complex_fft.emd",
@@ -27,8 +27,8 @@
       "name": "BM-Ceta",
       "sampleType": "float32",
       "components": 2,
-      "axisLengths": [3, 4, 1],
-      "expectedHex": "4e804415c00000004a86cbbe4a99e77acac44c26ca56ed324a6a9dc04ac0cad4",
+      "axisLengths": [4, 3, 1],
+      "expectedHex": "4e804415c0000000cac44c26ca56ed324a86cbbe4a99e77a4a6a9dc04ac0cad4",
       "frequencyStorage": "half-even"
     },
     {
@@ -39,7 +39,7 @@
       "sampleType": "float32",
       "components": 2,
       "axisLengths": [2, 2, 1],
-      "expectedHex": "c20362fcc356cbf243814494c4a0dbb0c4b67d4bc4b9fda74426bc58c48f2fcc"
+      "expectedHex": "c20362fcc356cbf2c4b67d4bc4b9fda743814494c4a0dbb04426bc58c48f2fcc"
     }
   ],
   "spectrumFixtures": [
@@ -52,6 +52,8 @@
       "denseSpectra": 4,
       "spectrumStreams": 4,
       "streamId": "1a00ffb292da4f7a9f81f2a4d6f99aa5",
+      "denseId": "d25b6cdd477f4d999ff7d6c4c3e5fc2c",
+      "denseSha256": "0aa8ed844aaad3d790f742e70bdd0de7448dfe4ea47269144eeb5993ca451d43",
       "detector": "SuperXG23",
       "energyBins": 4096,
       "width": 16,
@@ -73,6 +75,8 @@
       "denseSpectra": 6,
       "spectrumStreams": 6,
       "streamId": "4705390e52d444428a79cbab418b3747",
+      "denseId": "b6399cebf9084841a9db086546b77304",
+      "denseSha256": "607a357109dfddf83195118cd78a34034ad2a1ea05f71536a4f5168ae0b22b0e",
       "detector": "UltraX2",
       "energyBins": 4096,
       "width": 20,
@@ -94,6 +98,8 @@
       "denseSpectra": 4,
       "spectrumStreams": 4,
       "streamId": "0d58ad11f9e948e9a0904906f57611c6",
+      "denseId": "7b16224444354af99f92e77f09b6b1a2",
+      "denseSha256": "6e353d28094c50b9b7dbc298fe2fae3c1e86e1f15ab6408edce5d36ce897a25a",
       "detector": "SuperXG22",
       "energyBins": 4096,
       "width": 20,

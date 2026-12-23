@@ -1,4 +1,39 @@
+import type { ParallaxGeometry } from './four-d-stem-parallax.ts'
+
 export const fourDStemWorkerProtocolVersion = 1
+
+export const merlinDirectory = '/demo-data/scientific/merlin/'
+export const merlinMibBytes = 1_581_585
+export const merlinHdrBytes = 359
+export const merlinMibSha = '06b411be58705324ba0151f595fc6482661dbf87a12574d31f4e9a49ba3e44c9'
+export const merlinHdrSha = 'a6fcbec0b298b9f305d11b1c3df5199fa1ef800c837485178d793ae871d47d8e'
+export const maxNavigationValues = 4096
+export const merlinCredit =
+  'SrTiO₃ crop · Strauch, Clausen, Weber & Müller-Caspary · doi:10.5281/zenodo.5113449 · CC BY 4.0'
+
+// ROI coordinates use pixel edges. Pixel (123, 129) is centered at (123.5, 129.5).
+export const merlinRing = {
+  kind: 'annulus',
+  x: 123.5,
+  y: 129.5,
+  innerRadius: 45,
+  outerRadius: 75,
+} as const
+export const merlinDisk = { ...merlinRing, innerRadius: 0, outerRadius: 15 } as const
+export const practiceRing = {
+  kind: 'annulus',
+  x: 8.5,
+  y: 7.5,
+  innerRadius: 3.5,
+  outerRadius: 6,
+} as const
+export const localRing = (width: number, height: number) => ({
+  kind: 'annulus' as const,
+  x: Math.floor(width / 2) + 0.5,
+  y: Math.floor(height / 2) + 0.5,
+  innerRadius: 0,
+  outerRadius: Math.max(1, Math.min(15, Math.floor(Math.min(width, height) / 4))),
+})
 
 export type FourDStemWorkerRoi =
   | { readonly kind: 'point'; readonly x: number; readonly y: number }
@@ -25,6 +60,7 @@ export type FourDStemWorkerRoi =
 
 export type FourDStemWorkerRequest =
   | { readonly version: 1; readonly type: 'open-fixture'; readonly sequence: number }
+  | { readonly version: 1; readonly type: 'open-merlin'; readonly sequence: number }
   | {
       readonly version: 1
       readonly type: 'open-mib'
@@ -52,6 +88,12 @@ export type FourDStemWorkerRequest =
       readonly sequence: number
       readonly roi: Exclude<FourDStemWorkerRoi, { readonly kind: 'annulus' }>
       readonly reduction: 'sum' | 'mean'
+    }
+  | {
+      readonly version: 1
+      readonly type: 'parallax'
+      readonly sequence: number
+      readonly geometry: ParallaxGeometry
     }
   | { readonly version: 1; readonly type: 'cancel'; readonly sequence: number }
   | { readonly version: 1; readonly type: 'close'; readonly sequence: number }
@@ -92,6 +134,8 @@ export interface FourDStemRenderedView {
   readonly height: number
   readonly pixels: Uint8ClampedArray<ArrayBuffer>
   readonly range: readonly [minimum: number, maximum: number]
+  /** Small navigation maps only. The cursor readout must use the original reduction. */
+  readonly values?: Float64Array
 }
 
 export type FourDStemWorkerResponse =
@@ -122,6 +166,20 @@ export type FourDStemWorkerResponse =
       readonly target: 'navigation' | 'diffraction'
       readonly view: FourDStemRenderedView
       readonly cursor?: readonly [number, number]
+      readonly evidence: FourDStemEvidenceSnapshot
+    }
+  | {
+      readonly version: 1
+      readonly type: 'parallax'
+      readonly sequence: number
+      readonly view: FourDStemRenderedView
+      readonly region: {
+        readonly x: number
+        readonly y: number
+        readonly width: number
+        readonly height: number
+      }
+      readonly elapsedMs: number
       readonly evidence: FourDStemEvidenceSnapshot
     }
   | {
@@ -183,7 +241,12 @@ const requestBase = (
 
 export const isFourDStemWorkerRequest = (value: unknown): value is FourDStemWorkerRequest => {
   if (!requestBase(value)) return false
-  if (value.type === 'open-fixture' || value.type === 'cancel' || value.type === 'close')
+  if (
+    value.type === 'open-fixture' ||
+    value.type === 'open-merlin' ||
+    value.type === 'cancel' ||
+    value.type === 'close'
+  )
     return true
   if (value.type === 'open-mib') {
     return (
@@ -194,6 +257,20 @@ export const isFourDStemWorkerRequest = (value: unknown): value is FourDStemWork
   }
   if (value.type === 'cursor') {
     return nonNegativeInteger(value.scanX) && nonNegativeInteger(value.scanY)
+  }
+  if (value.type === 'parallax') {
+    const geometry = value.geometry
+    return (
+      record(geometry) &&
+      finite(geometry.scanStepNm) &&
+      finite(geometry.detectorStepPerNm) &&
+      finite(geometry.wavelengthNm) &&
+      finite(geometry.defocusNm) &&
+      finite(geometry.centerX) &&
+      finite(geometry.centerY) &&
+      finite(geometry.radiusPixels) &&
+      (geometry.upsample === 1 || geometry.upsample === 2 || geometry.upsample === 4)
+    )
   }
   if (value.type !== 'detector-roi' && value.type !== 'scan-roi') return false
   return (
@@ -263,8 +340,15 @@ const renderedView = (value: unknown): value is FourDStemRenderedView => {
   ) {
     return false
   }
-  const pixels = value.width * value.height * 4
-  return Number.isSafeInteger(pixels) && value.pixels.byteLength === pixels
+  const samples = value.width * value.height
+  return (
+    Number.isSafeInteger(samples) &&
+    value.pixels.byteLength === samples * 4 &&
+    (value.values === undefined ||
+      (samples <= maxNavigationValues &&
+        value.values instanceof Float64Array &&
+        value.values.length === samples))
+  )
 }
 
 const responseBase = (
@@ -281,6 +365,21 @@ export const isFourDStemWorkerResponse = (value: unknown): value is FourDStemWor
     return nonEmptyString(value.message) && typeof value.recoverable === 'boolean'
   }
   if (value.type === 'evidence') return evidenceSnapshot(value.evidence)
+  if (value.type === 'parallax') {
+    return (
+      renderedView(value.view) &&
+      evidenceSnapshot(value.evidence) &&
+      finite(value.elapsedMs) &&
+      value.elapsedMs >= 0 &&
+      record(value.region) &&
+      nonNegativeInteger(value.region.x) &&
+      nonNegativeInteger(value.region.y) &&
+      nonNegativeInteger(value.region.width) &&
+      value.region.width > 0 &&
+      nonNegativeInteger(value.region.height) &&
+      value.region.height > 0
+    )
+  }
   if (value.type === 'rendered') {
     return (
       (value.target === 'navigation' || value.target === 'diffraction') &&

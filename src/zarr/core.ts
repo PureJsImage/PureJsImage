@@ -1,7 +1,7 @@
 import { throwIfAborted } from '../abort.ts'
 import { decodeZstd } from '../compression/zstd/index.ts'
 import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
-import type { RasterSampleType } from '../raster.ts'
+import type { DecodeCounter, RasterSampleType } from '../raster.ts'
 import { rasterSampleBytes } from '../raster.ts'
 import {
   type ImageSource,
@@ -56,6 +56,11 @@ export interface ZarrObject {
 /** Runtime-neutral object-store adapter used by the generic Zarr engine. */
 export interface ZarrObjectStore {
   resolve(relative: string, signal?: AbortSignal): Promise<ZarrObject | undefined>
+  /**
+   * `not-supplied` when the caller gave metadata without its store. A chunk that does not resolve
+   * is then an error. Otherwise the chunk was never written and has the fill value.
+   */
+  storeContent?(): Promise<'data' | 'metadata-only' | 'not-supplied'>
   close?(): void | Promise<void>
 }
 
@@ -102,6 +107,10 @@ export interface ZarrStore {
   openArray(relative: string, signal?: AbortSignal): Promise<ZarrArrayMetadata>
   openGroup(relative: string, signal?: AbortSignal): Promise<ZarrGroupMetadata>
   identityResources(paths: readonly string[], signal?: AbortSignal): Promise<readonly ZarrObject[]>
+  /**
+   * The samples of a region, last axis fastest. Samples of more than one byte are big-endian,
+   * whatever order the file stores. `openImage` and `extract` give typed numbers.
+   */
   readRegion(
     array: Readonly<ZarrArrayMetadata>,
     start: readonly number[],
@@ -109,7 +118,7 @@ export interface ZarrStore {
     signal?: AbortSignal,
     session?: ZarrReadSession,
   ): Promise<Uint8Array>
-  createReadSession(): ZarrReadSession
+  createReadSession(counter?: DecodeCounter): ZarrReadSession
   diagnostics(): ZarrStoreDiagnostics
   close(): void | Promise<void>
 }
@@ -197,6 +206,13 @@ const integerArray = (value: unknown, label: string, allowZero: boolean): readon
         : positiveInteger(entry, `${label}[${index}]`),
     ),
   )
+}
+
+const arrayShape = (value: unknown, path: string) => {
+  // Zarr allows arrays without axes, for example to hold the attributes of a grid mapping.
+  if (Array.isArray(value) && value.length === 0)
+    throw unsupportedOperation(`Zarr ${path} is a single value and no image`)
+  return integerArray(value, `Zarr ${path} shape`, true)
 }
 
 const checkedProduct = (values: readonly number[], label: string): number => {
@@ -798,7 +814,7 @@ const fortranOrder = (rank: number): readonly number[] =>
 const parseV2ArrayMetadata = (value: unknown, path: string): ZarrArrayMetadata => {
   if (!isRecord(value)) throw invalidInput(`Zarr v2 array metadata at ${path} is not an object`)
   if (value.zarr_format !== 2) throw invalidInput(`Zarr array at ${path} is not Zarr v2`)
-  const shape = integerArray(value.shape, `Zarr ${path} shape`, true)
+  const shape = arrayShape(value.shape, path)
   if (shape.length > 16) throw limitExceeded(`Zarr ${path} rank exceeds 16`)
   const chunkShape = integerArray(value.chunks, `Zarr ${path} chunks`, false)
   if (chunkShape.length !== shape.length) {
@@ -850,7 +866,7 @@ const parseV2ArrayMetadata = (value: unknown, path: string): ZarrArrayMetadata =
   })
 }
 
-const parseArrayMetadata = (value: unknown, path: string): ZarrArrayMetadata => {
+export const parseZarrArrayMetadata = (value: unknown, path: string): ZarrArrayMetadata => {
   if (!isRecord(value)) throw invalidInput(`Zarr array metadata at ${path} is not an object`)
   if (value.zarr_format === 2) return parseV2ArrayMetadata(value, path)
   if (value.zarr_format !== 3) {
@@ -859,7 +875,7 @@ const parseArrayMetadata = (value: unknown, path: string): ZarrArrayMetadata => 
   if (value.node_type !== 'array') {
     throw invalidInput(`Zarr node at ${path} is not an array`)
   }
-  const shape = integerArray(value.shape, `Zarr ${path} shape`, true)
+  const shape = arrayShape(value.shape, path)
   if (shape.length > 16) throw limitExceeded(`Zarr ${path} rank exceeds 16`)
   const dataType = parseDataType(value.data_type)
   const chunkShape = parseRegularChunkShape(value.chunk_grid, shape.length)
@@ -1375,7 +1391,8 @@ const decodeRegularChunk = async (
   )
 }
 
-const logicalChunkShape = (array: Readonly<ZarrArrayMetadata>): readonly number[] => {
+/** Shape of the smallest part that is decoded alone. A shard holds many of them. */
+export const zarrChunkShape = (array: Readonly<ZarrArrayMetadata>): readonly number[] => {
   const sharding = array.codecs.find((codec) => codec.name === 'sharding_indexed')
   if (sharding === undefined) return array.chunkShape
   return integerTuple(
@@ -1581,7 +1598,11 @@ class ZarrPlaneSession implements ZarrReadSession {
   #indexEntryHighWater = 0
   #indexByteHighWater = 0
 
-  constructor(limits: Readonly<ZarrStoreLimits>) {
+  /** Raised for every decoded chunk, and for a missing one that the fill value stands for. */
+  readonly counter: DecodeCounter | undefined
+
+  constructor(limits: Readonly<ZarrStoreLimits>, counter?: DecodeCounter) {
+    this.counter = counter
     this.#chunks = new BoundedLru(limits.maxOpenSources, limits.maxCachedChunkBytes)
     this.#indexes = new BoundedLru(limits.maxOpenSources, limits.maxCachedChunkBytes)
     this.#publishStats()
@@ -1747,9 +1768,9 @@ class ObjectZarrStore implements ZarrStore {
     return this.#resolve(relative, 'metadata', signal)
   }
 
-  createReadSession(): ZarrReadSession {
+  createReadSession(counter?: DecodeCounter): ZarrReadSession {
     this.#assertOpen()
-    return new ZarrPlaneSession(this.#limits)
+    return new ZarrPlaneSession(this.#limits, counter)
   }
 
   async #resolve(
@@ -1867,7 +1888,7 @@ class ObjectZarrStore implements ZarrStore {
     if (node !== undefined && node.format !== this.format) {
       throw invalidInput(`Zarr array ${relative} format does not match the store`)
     }
-    const parsed = parseArrayMetadata(json, relative)
+    const parsed = parseZarrArrayMetadata(json, relative)
     if (parsed.shape.length > this.#limits.maxDimensions) {
       throw limitExceeded(
         `Zarr array ${relative} rank exceeds ${this.#limits.maxDimensions} dimensions`,
@@ -1952,7 +1973,7 @@ class ObjectZarrStore implements ZarrStore {
     }
     const output = new Uint8Array(outputBytes)
     prefill(output, array.fill, array.endian === 'little')
-    const innerShape = logicalChunkShape(array)
+    const innerShape = zarrChunkShape(array)
     const shardShape = array.chunkShape
     const sharding = array.codecs.find((codec) => codec.name === 'sharding_indexed')
     const plane = session instanceof ZarrPlaneSession ? session : undefined
@@ -1970,10 +1991,30 @@ class ObjectZarrStore implements ZarrStore {
       throwIfAborted(signal)
       const key = chunkKey(array, shardCoords)
       const resource = await this.#resolve(key, 'chunk', signal, session)
+      const globalInnerOrigin = shardCoords.map(
+        (coord, axis) => coord * (innersPerShard[axis] ?? 1),
+      )
+      const firstLocal = globalInnerOrigin.map(
+        (origin, axis) => Math.max(regionFirstInner[axis] ?? 0, origin) - origin,
+      )
+      const lastLocal = globalInnerOrigin.map(
+        (origin, axis) =>
+          Math.min(regionLastInner[axis] ?? 0, origin + (innersPerShard[axis] ?? 1) - 1) - origin,
+      )
       if (resource === undefined) {
+        if ((await this.#resolver.storeContent?.()) === 'not-supplied')
+          throw invalidInput(
+            `Zarr chunk ${key} was not supplied. Select the folder that holds the chunks.`,
+          )
         if (array.fill.kind === 'undefined') {
           throw invalidInput(`Zarr chunk ${key} is missing and fill_value is undefined`)
         }
+        // The fill value stands for every chunk of the read that lies in here.
+        if (plane?.counter)
+          plane.counter.tiles += lastLocal.reduce(
+            (count, last, axis) => count * Math.max(0, last - (firstLocal[axis] ?? 0) + 1),
+            1,
+          )
         continue
       }
       if (resource.source.size === 0) {
@@ -1998,16 +2039,6 @@ class ObjectZarrStore implements ZarrStore {
           plane?.setIndex(key, shardIndex)
         }
       }
-      const globalInnerOrigin = shardCoords.map(
-        (coord, axis) => coord * (innersPerShard[axis] ?? 1),
-      )
-      const firstLocal = globalInnerOrigin.map(
-        (origin, axis) => Math.max(regionFirstInner[axis] ?? 0, origin) - origin,
-      )
-      const lastLocal = globalInnerOrigin.map(
-        (origin, axis) =>
-          Math.min(regionLastInner[axis] ?? 0, origin + (innersPerShard[axis] ?? 1) - 1) - origin,
-      )
       if (firstLocal.some((value, axis) => value > (lastLocal[axis] ?? 0))) continue
       const local = firstLocal.slice()
       do {
@@ -2033,6 +2064,7 @@ class ObjectZarrStore implements ZarrStore {
                   this.#shardPayloadRanges += 1
                 },
               )
+        if (plane?.counter) plane.counter.tiles++
         if (decoded === 'fill') {
           if (array.fill.kind === 'undefined') {
             throw invalidInput(`Zarr shard inner chunk is missing and fill_value is undefined`)

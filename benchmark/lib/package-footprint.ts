@@ -1,5 +1,6 @@
 import { lstat, readFile, readdir } from 'node:fs/promises'
 import { dirname, join, parse } from 'node:path'
+import { stagePackage } from '../../scripts/stage-package.ts'
 import type { EngineMetadata, PackageFootprint } from '../types.ts'
 
 interface PackageDescription {
@@ -63,15 +64,11 @@ const directoryBytes = async (path: string): Promise<number> => {
   return bytes
 }
 
-const workspaceFootprint = async (repositoryDirectory: string): Promise<PackageFootprint> => {
-  const paths = ['dist', 'LICENSE', 'package.json', 'README.md', 'ROADMAP.md']
-  const description = await readPackageDescription(join(repositoryDirectory, 'package.json'))
-  let bytes = 0
-  for (const path of paths) {
-    bytes += await directoryBytes(join(repositoryDirectory, path))
-  }
+const workspaceFootprint = async (): Promise<PackageFootprint> => {
+  const directory = await stagePackage()
+  const description = await readPackageDescription(join(directory, 'package.json'))
   return {
-    bytes,
+    bytes: await directoryBytes(directory),
     packages: [`${description.name}@${description.version}`],
     productionPackageCount: 1,
   }
@@ -84,7 +81,7 @@ export const measurePackageFootprint = async ({
   engine: EngineMetadata
   repositoryDirectory: string
 }): Promise<PackageFootprint> => {
-  if (engine.packageName === 'purejsimage') return workspaceFootprint(repositoryDirectory)
+  if (engine.packageName === 'purejsimage') return workspaceFootprint()
 
   const rootPackageNames = engine.packageNames ?? [engine.packageName]
   const pending: string[] = []

@@ -9,6 +9,7 @@ import { crc32 } from './crc32.ts'
 import type { PngAcceleration, PngRowFilter } from './png.ts'
 import { bytesPerPixel, scanlineBlockRows, signature } from './png-common.ts'
 import { encoderOptions } from './png-options.ts'
+import { getPaethOffsets, paethByte } from './png-paeth.ts'
 import { collectIndexed, type Palette } from './png-quantize.ts'
 
 const typeBytes = (type: string): Uint8Array => {
@@ -47,7 +48,7 @@ interface PngChunk {
 }
 
 interface PngColorSignal extends PngChunk {
-  readonly type: 'gAMA' | 'sRGB' | 'cICP'
+  readonly type: 'gAMA' | 'sRGB' | 'cICP' | 'cHRM'
 }
 
 export const writeHeader = async (
@@ -76,10 +77,36 @@ const pngRenderingIntentCode = (intent: PixelColorSemantics['renderingIntent']):
   return 3
 }
 
-const nativePngColorSignal = (
+export const nativePngColorSignal = (
   semantics: PixelColorSemantics | undefined,
 ): PngColorSignal | undefined => {
   if (semantics === undefined) return undefined
+  if (semantics.chromaticities !== undefined && semantics.primaries === 'unspecified') {
+    const { whitePoint, primaries } = semantics.chromaticities
+    if (
+      !primaries ||
+      semantics.transfer.kind !== 'unspecified' ||
+      semantics.renderingIntent !== undefined ||
+      (semantics.family !== 'rgb' && semantics.family !== 'gray') ||
+      semantics.matrix !== 'identity' ||
+      semantics.range !== 'full'
+    )
+      throw unsupportedOperation('PNG cannot represent these pixel chromaticities exactly')
+    const data = new Uint8Array(32)
+    const view = new DataView(data.buffer)
+    let offset = 0
+    for (const point of [whitePoint, ...primaries]) {
+      const x = Math.round(point.x * 100_000)
+      const y = Math.round(point.y * 100_000)
+      // Two rounded coordinates can add up to 1.00001.
+      if (x < 0 || y <= 0 || x + y > 100_001 || x / 100_000 !== point.x || y / 100_000 !== point.y)
+        throw unsupportedOperation('PNG cannot represent the exact pixel chromaticity')
+      view.setUint32(offset, x)
+      view.setUint32(offset + 4, y)
+      offset += 8
+    }
+    return { type: 'cHRM', data }
+  }
   if (semantics.primaries === 'srgb' && semantics.transfer.kind === 'srgb') {
     return {
       type: 'sRGB',
@@ -161,26 +188,11 @@ const chooseAdaptiveFilter = (
   return 0
 }
 
-// The residual is reduced modulo 256, so one byte holds any Paeth offset.
-// Index by the two neighbor differences, each in [-255, 255].
-const paethOffsets = new Uint8Array(512 * 511)
-const aboveOffsets = Uint8Array.from({ length: 511 }, (_, index) => index - 255)
-for (let left = -255; left <= 255; left += 1) {
-  const origin = (left + 255) * 512 + 255
-  paethOffsets.set(aboveOffsets, origin - 255)
-  // Relative to a zero corner, Paeth compares |above|, |left| and |left + above|.
-  // Corner wins strictly between -2*left and -left/2. Left wins from -left/2
-  // through left, including ties. Elsewhere the predictor is above.
-  const middle = Math.trunc(-left / 2)
-  const other = -2 * left
-  const cornerStart = Math.max(-255, Math.min(other, middle) + 1)
-  const cornerEnd = Math.min(256, Math.max(other, middle))
-  paethOffsets.fill(0, origin + cornerStart, origin + cornerEnd)
-  paethOffsets.fill(left, origin + Math.min(middle, left), origin + Math.max(middle, left) + 1)
-}
+const paethOffsets = getPaethOffsets()
 
-const encodePaeth = (left: number, above: number, corner: number): number =>
-  corner + (paethOffsets[(left - corner + 255) * 512 + above - corner + 255] ?? 0)
+// Rows are scored in steps of this size, and each step first skips flat pixels. Checking every
+// pixel instead slows photos down.
+const flatCheckBytes = 32
 
 const applyFilterScanline = (
   source: Uint8Array,
@@ -228,6 +240,94 @@ const zeroPrefix = (row: DataView, limit: number): number => {
   return index
 }
 
+// With two opaque RGBA8 rows, alpha contributes only to the first pixel:
+// Sub has residual 255, Average 128, and Up and Paeth both zero. Score RGB
+// together and leave the general filter to handle any alpha change. Unrolling
+// the channels here recovers the cost of also compressing RGB.
+const filterOpaqueRow = (
+  source: Uint8Array,
+  previous: Uint8Array,
+  output: Uint8Array,
+): 0 | 1 | 2 | 3 | 4 | undefined => {
+  if (source[3] !== 255 || previous[3] !== 255) return
+  const sourceView = new DataView(source.buffer, source.byteOffset, source.byteLength)
+  const previousView = new DataView(previous.buffer, previous.byteOffset, previous.byteLength)
+  const length = source.length
+  let sub = 1,
+    up = 0,
+    average = 128,
+    paethScore = 0
+  output[4] = 0
+  for (let i = 0; i < 3; i++) {
+    const value = sourceView.getUint8(i)
+    const above = previousView.getUint8(i)
+    const residual = (value - above) & 255
+    sub += filteredMagnitude(value)
+    up += filteredMagnitude(residual)
+    average += filteredMagnitude((value - (above >>> 1)) & 255)
+    paethScore += filteredMagnitude(residual)
+    output[i + 1] = residual
+  }
+  const outputView = new DataView(output.buffer, output.byteOffset, output.byteLength)
+  for (let i = 4; i < length; ) {
+    const pixel = sourceView.getUint32(i)
+    // Every filter gives zero where a pixel equals its left and upper neighbors.
+    if (pixel === sourceView.getUint32(i - 4) && pixel === previousView.getUint32(i)) {
+      outputView.setUint32(i + 1, 0)
+      i += 4
+      continue
+    }
+    const stop = Math.min(length, i + flatCheckBytes)
+    for (; i < stop; i += 4) {
+      if (sourceView.getUint8(i + 3) !== 255 || previousView.getUint8(i + 3) !== 255) return
+      output[i + 4] = 0
+      {
+        const value = sourceView.getUint8(i)
+        const left = sourceView.getUint8(i - 4)
+        const above = previousView.getUint8(i)
+        const upperLeft = previousView.getUint8(i - 4)
+        sub += filteredMagnitude((value - left) & 0xff)
+        up += filteredMagnitude((value - above) & 0xff)
+        const averageResidual = (value - ((left + above) >>> 1)) & 0xff
+        average += filteredMagnitude(averageResidual)
+        const residual = (value - paethByte(paethOffsets, left, above, upperLeft)) & 0xff
+        output[i + 1] = residual
+        paethScore += filteredMagnitude(residual)
+      }
+      {
+        const value = sourceView.getUint8(i + 1)
+        const left = sourceView.getUint8(i - 3)
+        const above = previousView.getUint8(i + 1)
+        const upperLeft = previousView.getUint8(i - 3)
+        sub += filteredMagnitude((value - left) & 0xff)
+        up += filteredMagnitude((value - above) & 0xff)
+        const averageResidual = (value - ((left + above) >>> 1)) & 0xff
+        average += filteredMagnitude(averageResidual)
+        const residual = (value - paethByte(paethOffsets, left, above, upperLeft)) & 0xff
+        output[i + 2] = residual
+        paethScore += filteredMagnitude(residual)
+      }
+      {
+        const value = sourceView.getUint8(i + 2)
+        const left = sourceView.getUint8(i - 2)
+        const above = previousView.getUint8(i + 2)
+        const upperLeft = previousView.getUint8(i - 2)
+        sub += filteredMagnitude((value - left) & 0xff)
+        up += filteredMagnitude((value - above) & 0xff)
+        const averageResidual = (value - ((left + above) >>> 1)) & 0xff
+        average += filteredMagnitude(averageResidual)
+        const residual = (value - paethByte(paethOffsets, left, above, upperLeft)) & 0xff
+        output[i + 3] = residual
+        paethScore += filteredMagnitude(residual)
+      }
+    }
+  }
+  const filter = chooseAdaptiveFilter(sourceView, 0, length, sub, up, average, paethScore)
+  if (filter === 4) output[0] = 4
+  else applyFilterScanline(source, previous, 4, output, filter)
+  return filter
+}
+
 const filterScanline = (
   source: Uint8Array,
   previous: Uint8Array,
@@ -243,7 +343,7 @@ const filterScanline = (
     for (let i = 0; i < source.length; i++) {
       const left = i < bytesPerPixel ? 0 : (source[i - bytesPerPixel] ?? 0)
       const corner = i < bytesPerPixel ? 0 : (previous[i - bytesPerPixel] ?? 0)
-      output[i + 1] = (source[i] ?? 0) - encodePaeth(left, previous[i] ?? 0, corner)
+      output[i + 1] = (source[i] ?? 0) - paethByte(paethOffsets, left, previous[i] ?? 0, corner)
     }
     return 4
   }
@@ -280,18 +380,34 @@ const filterScanline = (
     end = Math.min(length, end + bytesPerPixel)
     output.fill(0, bytesPerPixel + 1, start + 1)
     output.fill(0, end + 1)
-    for (let index = start; index < end; index += 1) {
-      const value = sourceView.getUint8(index)
-      const left = sourceView.getUint8(index - bytesPerPixel)
-      const above = previousView.getUint8(index)
-      const upperLeft = previousView.getUint8(index - bytesPerPixel)
-      sub += filteredMagnitude((value - left) & 0xff)
-      up += filteredMagnitude((value - above) & 0xff)
-      const averageResidual = (value - ((left + above) >>> 1)) & 0xff
-      average += filteredMagnitude(averageResidual)
-      const residual = (value - encodePaeth(left, above, upperLeft)) & 0xff
-      output[index + 1] = predictAverage ? averageResidual : residual
-      paethScore += filteredMagnitude(residual)
+    const outputView = new DataView(output.buffer, output.byteOffset, output.byteLength)
+    for (let index = start; index < end; ) {
+      // Every filter gives zero where a pixel equals its left and upper neighbors.
+      if (index + 4 <= length) {
+        const word = sourceView.getUint32(index)
+        if (
+          word === sourceView.getUint32(index - bytesPerPixel) &&
+          word === previousView.getUint32(index)
+        ) {
+          outputView.setUint32(index + 1, 0)
+          index += 4
+          continue
+        }
+      }
+      const stop = Math.min(end, index + flatCheckBytes)
+      for (; index < stop; index += 1) {
+        const value = sourceView.getUint8(index)
+        const left = sourceView.getUint8(index - bytesPerPixel)
+        const above = previousView.getUint8(index)
+        const upperLeft = previousView.getUint8(index - bytesPerPixel)
+        sub += filteredMagnitude((value - left) & 0xff)
+        up += filteredMagnitude((value - above) & 0xff)
+        const averageResidual = (value - ((left + above) >>> 1)) & 0xff
+        average += filteredMagnitude(averageResidual)
+        const residual = (value - paethByte(paethOffsets, left, above, upperLeft)) & 0xff
+        output[index + 1] = predictAverage ? averageResidual : residual
+        paethScore += filteredMagnitude(residual)
+      }
     }
     filter = chooseAdaptiveFilter(sourceView, prefix, end, sub, up, average, paethScore)
     // Keep the residuals already written while scoring when the prediction was right.
@@ -305,7 +421,8 @@ const filterScanline = (
         const left = index < bytesPerPixel ? 0 : sourceView.getUint8(index - bytesPerPixel)
         const corner = index < bytesPerPixel ? 0 : previousView.getUint8(index - bytesPerPixel)
         output[index + 1] =
-          sourceView.getUint8(index) - encodePaeth(left, previousView.getUint8(index), corner)
+          sourceView.getUint8(index) -
+          paethByte(paethOffsets, left, previousView.getUint8(index), corner)
       }
       return filter
     }
@@ -371,6 +488,8 @@ export class PngEncoder implements ImageEncoder {
   readonly #channels: number
   readonly #adaptiveFiltering: boolean | 'paeth'
   readonly #previousRow: Uint8Array
+  #opaque: OpaqueRgbTrial | undefined
+  #filterOpaque = false
   #acceleratedFilter: PngRowFilter | undefined
   #lastFilter = 4
   #expectedY = 0
@@ -384,6 +503,7 @@ export class PngEncoder implements ImageEncoder {
     format: PixelFormat,
     adaptiveFiltering: boolean | 'paeth',
     acceleratedFilter: PngRowFilter | undefined,
+    opaque?: OpaqueRgbTrial,
   ) {
     this.#sink = sink
     this.#deflater = deflater
@@ -394,6 +514,7 @@ export class PngEncoder implements ImageEncoder {
     this.#adaptiveFiltering = adaptiveFiltering
     this.#previousRow = new Uint8Array(width * this.#channels)
     this.#acceleratedFilter = acceleratedFilter
+    this.#opaque = opaque
   }
 
   async write(block: PixelBlock): Promise<void> {
@@ -419,17 +540,26 @@ export class PngEncoder implements ImageEncoder {
 
       for (let firstRow = 0; firstRow < block.height; firstRow += scanlineBlockRows) {
         const rows = Math.min(scanlineBlockRows, block.height - firstRow)
+        if (this.#opaque && !smoothBatch(block, firstRow, rows)) {
+          if (firstRow + block.y > 0) {
+            await this.#opaque.stop()
+            // The rest of the image can still use the faster filter until alpha changes.
+            this.#filterOpaque = true
+          }
+          this.#opaque = undefined
+        }
         const length = (rowBytes + 1) * rows
         let scanlines: Uint8Array
         if (this.#acceleratedFilter) {
+          const transfer = this.#acceleratedFilter.transfersOutput
           scanlines = this.#acceleratedFilter.filter(
             block.data.subarray(firstRow * block.stride),
             block.stride,
             rows,
-            this.#acceleratedFilter.transfersOutput
-              ? this.#deflater.inputBuffer?.(length)
-              : undefined,
+            transfer ? this.#deflater.inputBuffer?.(length) : undefined,
           )
+          // A short write may return while zlib still holds the filter's scratch.
+          if (!transfer) scanlines = Uint8Array.from(scanlines)
         } else {
           scanlines = this.#deflater.inputBuffer?.(length) ?? new Uint8Array(length)
           let previous = this.#previousRow
@@ -437,20 +567,30 @@ export class PngEncoder implements ImageEncoder {
             const sourceOffset = (firstRow + row) * block.stride
             const source = block.data.subarray(sourceOffset, sourceOffset + rowBytes)
             const output = scanlines.subarray(row * (rowBytes + 1), (row + 1) * (rowBytes + 1))
-            const filter = filterScanline(
-              source,
-              previous,
-              this.#channels,
-              output,
-              this.#adaptiveFiltering,
-              this.#lastFilter === 3,
-            )
+            const opaqueFilter =
+              this.#opaque || this.#filterOpaque
+                ? filterOpaqueRow(source, previous, output)
+                : undefined
+            if (this.#filterOpaque && opaqueFilter === undefined) this.#filterOpaque = false
+            const filter =
+              opaqueFilter ??
+              filterScanline(
+                source,
+                previous,
+                this.#channels,
+                output,
+                this.#adaptiveFiltering,
+                this.#lastFilter === 3,
+              )
             if (filter === undefined) output.fill(0)
             this.#lastFilter = filter ?? 0
             previous = source
           }
           // The input block owns these rows until write returns. Only its last row crosses a batch.
           this.#previousRow.set(previous)
+        }
+        if (this.#opaque && !(await this.#opaque.write(block, firstRow, rows, scanlines))) {
+          this.#opaque = undefined
         }
         await this.#deflater.write(scanlines)
       }
@@ -473,6 +613,7 @@ export class PngEncoder implements ImageEncoder {
       }
       await this.#deflater.finish()
       if (this.#sink) await writeChunk(this.#sink, 'IEND', new Uint8Array())
+      await this.#opaque?.finish()
     } finally {
       this.#releaseFilter()
     }
@@ -481,7 +622,7 @@ export class PngEncoder implements ImageEncoder {
   async abort(reason: unknown): Promise<void> {
     this.#finished = true
     try {
-      await this.#deflater.abort(reason)
+      await Promise.all([this.#deflater.abort(reason), this.#opaque?.abort(reason)])
     } finally {
       this.#releaseFilter()
     }
@@ -493,12 +634,13 @@ export class PngEncoder implements ImageEncoder {
   }
 }
 
-// Holds encoded bytes until the palette encoder knows whether it needs them.
+// Holds encoded bytes until all alternatives have made their size comparisons.
 class StagedOutput implements ChunkWriter {
   readonly #target: ChunkWriter
   #chunks: Uint8Array[] = []
   #state: 'staging' | 'passing' | 'discarded' = 'staging'
   #stagedBytes = 0
+  #holds = 1
 
   constructor(target: ChunkWriter) {
     this.#target = target
@@ -515,8 +657,17 @@ class StagedOutput implements ChunkWriter {
     this.#stagedBytes += chunk.byteLength
   }
 
-  // Deflate output can arrive while earlier chunks flush, so flush until nothing is left.
-  async release(): Promise<void> {
+  hold(): void {
+    this.#holds += 1
+  }
+
+  async release(alternative?: StagedOutput): Promise<void> {
+    if (alternative && alternative.#stagedBytes < this.#stagedBytes) {
+      this.#chunks = alternative.#chunks
+      this.#stagedBytes = alternative.#stagedBytes
+    }
+    if (--this.#holds > 0) return
+    // Deflate output can arrive while earlier chunks flush, so flush until nothing is left.
     while (this.#chunks.length > 0) {
       const chunks = this.#chunks
       this.#chunks = []
@@ -529,6 +680,156 @@ class StagedOutput implements ChunkWriter {
     this.#stagedBytes = Infinity
     this.#chunks = []
     this.#state = 'discarded'
+  }
+}
+
+const opaqueBudget = 64 * 1024
+
+// Only try a second deflater for smooth gradients. Sparse edges, flat fills and
+// photos rarely recover the extra compression work. This is only a cost test.
+const smoothRow = (block: PixelBlock, y: number): boolean => {
+  const row = block.data
+  const middle = y * block.stride + (block.width >>> 1) * 4
+  let changes = 0
+  let edges = 0
+  for (let i = middle - 128; i < middle + 128; i += 4) {
+    if (row[i + 3] !== 255) return false
+    const delta = Math.max(
+      Math.abs((row[i] ?? 0) - (row[i - 4] ?? 0)),
+      Math.abs((row[i + 1] ?? 0) - (row[i - 3] ?? 0)),
+      Math.abs((row[i + 2] ?? 0) - (row[i - 2] ?? 0)),
+    )
+    if (delta > 0) changes++
+    if (delta > 2 && ++edges > 8) return false
+  }
+  return changes >= 8
+}
+
+// Sample the same rows regardless of how the decoder partitions its output.
+// A photo below a smooth banner should not pay for a second compression pass.
+const smoothBatch = (block: PixelBlock, firstRow: number, rows: number): boolean => {
+  for (let y = firstRow; y < firstRow + rows; y++) {
+    const imageY = block.y + y
+    if (imageY % scanlineBlockRows === 0 && !smoothRow(block, y)) return false
+  }
+  return true
+}
+
+// A second, compressed candidate shares the existing palette staging window.
+// On a mismatch or budget overflow the original RGBA stream continues, even
+// when the palette has already seen a 257th color.
+class OpaqueRgbTrial {
+  readonly #primary: StagedOutput
+  readonly #output: StagedOutput
+  readonly #runtime: ImageRuntime
+  readonly #height: number
+  readonly #ancillary: readonly PngChunk[]
+  #deflater: DeflateEncoder | undefined
+
+  constructor(
+    primary: StagedOutput,
+    sink: ChunkWriter,
+    runtime: ImageRuntime,
+    height: number,
+    ancillary: readonly PngChunk[],
+  ) {
+    this.#primary = primary
+    this.#output = new StagedOutput(sink)
+    this.#runtime = runtime
+    this.#height = height
+    this.#ancillary = ancillary
+  }
+
+  #pack(
+    block: PixelBlock,
+    firstRow: number,
+    rows: number,
+    filtered: Uint8Array,
+  ): Uint8Array | undefined {
+    const { width, data, stride } = block
+    // Each PNG predictor operates on one channel. Keep the same filter byte
+    // and RGB residuals, checking every unfiltered alpha as we pack the rows.
+    const length = (width * 3 + 1) * rows
+    const rgb = this.#deflater?.inputBuffer?.(length) ?? new Uint8Array(length)
+    const source = new DataView(filtered.buffer, filtered.byteOffset, filtered.length)
+    const target = new DataView(rgb.buffer, rgb.byteOffset, length)
+    let src = 0
+    let dst = 0
+    for (let y = firstRow; y < firstRow + rows; y++) {
+      rgb[dst++] = filtered[src++] ?? 0
+      const end = y * stride + width * 4
+      for (let alpha = y * stride + 3; alpha < end; alpha += 4) {
+        if (data[alpha] !== 255) return
+        target.setUint16(dst, source.getUint16(src))
+        target.setUint8(dst + 2, source.getUint8(src + 2))
+        dst += 3
+        src += 4
+      }
+    }
+    return rgb
+  }
+
+  async write(
+    block: PixelBlock,
+    firstRow: number,
+    rows: number,
+    filtered: Uint8Array,
+  ): Promise<boolean> {
+    if (this.#primary.stagedBytes > opaqueBudget || this.#output.stagedBytes > opaqueBudget) {
+      return this.stop()
+    }
+    try {
+      const rgb = this.#pack(block, firstRow, rows, filtered)
+      if (!rgb) return this.stop()
+      if (!this.#deflater) {
+        await writeHeader(this.#output, block.width, this.#height, 8, 2, this.#ancillary)
+        const deflater = this.#runtime.createDeflateEncoder(
+          { level: 6, strategy: 'default' },
+          async (chunk) => {
+            if (this.#output.stagedBytes + chunk.length + 12 > opaqueBudget) this.#output.discard()
+            else await writeChunk(this.#output, 'IDAT', chunk)
+          },
+          (block.width * 3 + 1) * scanlineBlockRows,
+        )
+        this.#deflater = deflater.ownedInput ?? deflater
+        this.#primary.hold()
+      }
+      await this.#deflater.write(rgb)
+      return true
+    } catch (error) {
+      return this.stop(error)
+    }
+  }
+
+  async stop(reason: unknown = new Error('PNG RGB candidate no longer eligible')): Promise<false> {
+    const held = this.#deflater !== undefined
+    await this.abort(reason)
+    if (held) await this.#primary.release()
+    return false
+  }
+
+  async abort(reason: unknown): Promise<void> {
+    this.#output.discard()
+    try {
+      await this.#deflater?.abort(reason)
+    } catch {
+      // A failed optional deflater must not replace the primary output or error.
+    }
+    this.#deflater = undefined
+  }
+
+  async finish(): Promise<void> {
+    if (!this.#deflater) return
+    try {
+      await this.#deflater.finish()
+      await writeChunk(this.#output, 'IEND', new Uint8Array())
+    } catch (error) {
+      await this.abort(error)
+    }
+    this.#deflater = undefined
+    const eligible =
+      this.#primary.stagedBytes <= opaqueBudget && this.#output.stagedBytes <= opaqueBudget
+    await this.#primary.release(eligible ? this.#output : undefined)
   }
 }
 
@@ -895,10 +1196,16 @@ export const createPngEncoder = async (
       'PNG ICC pixel semantics require an explicitly preserved ICC profile',
     )
   }
-  const nativeColorSignal =
-    request.metadata?.icc === undefined ? nativePngColorSignal(semantics) : undefined
   const ancillary: PngChunk[] = []
   const icc = request.metadata?.icc
+  // When cICP takes precedence, a kept ICC profile is only the fallback.
+  if (!icc || semantics?.provenance === 'container-signaled') {
+    const native = nativePngColorSignal(semantics)
+    if (native)
+      ancillary.push(
+        icc && native.type === 'sRGB' ? { type: 'cICP', data: Uint8Array.of(1, 13, 0, 1) } : native,
+      )
+  }
   if (icc) {
     const colorSpace = iccColorSpace(icc)
     if (
@@ -932,8 +1239,6 @@ export const createPngEncoder = async (
     payload.set(name)
     payload.set(compressed, name.byteLength)
     ancillary.push({ type: 'iCCP', data: payload })
-  } else if (nativeColorSignal !== undefined) {
-    ancillary.push(nativeColorSignal)
   }
   if (request.metadata?.exif) ancillary.push({ type: 'eXIf', data: request.metadata.exif })
 
@@ -1049,6 +1354,20 @@ export const createPngEncoder = async (
       request.pixelFormat,
       filter ?? level !== 0,
       acceleratedFilter,
+      // Limit a trial to one 32-row RGB batch of at most 192 KiB plus filter
+      // bytes, and keep uncompressed and full-size exports on the normal path.
+      staged &&
+        staged.stagedBytes <= opaqueBudget &&
+        level === 6 &&
+        request.pixelFormat === 'rgba8' &&
+        request.width >= 128 &&
+        request.width <= 2048 &&
+        request.height >= scanlineBlockRows &&
+        request.width * request.height <= 4 * 1024 * 1024 &&
+        // On one CPU the extra deflate stream competes with the row filter.
+        (runtime.availableParallelism?.() ?? 1) > 1
+        ? new OpaqueRgbTrial(staged, sink, runtime, request.height, ancillary)
+        : undefined,
     )
     if (!staged) return truecolor
     return new PngPaletteEncoder(

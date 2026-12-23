@@ -1,3 +1,5 @@
+import { fromSrgb, srgb8ToLinear, toSrgb } from './canvas-color.ts'
+import type { PixelColorSemantics } from './color.ts'
 import { compositeBounds, compositeOffset, overlayRowFilter } from './composite.ts'
 import { invalidInput, unsupportedOperation } from './errors.ts'
 import { type ImageLimits, validateImageDimensions, validateInputSize } from './limits.ts'
@@ -7,6 +9,7 @@ import {
   type PreparedLayer,
   prepareOverlay,
 } from './pipeline.ts'
+import { canvasColorSpace } from './pipeline-color.ts'
 import type { PixelFormat } from './pixel.ts'
 import type { RawPixels } from './raw-output.ts'
 import { decodeSrgbSample, encodeSrgbSample } from './resize.ts'
@@ -40,8 +43,7 @@ const requireAlpha = (format: PixelFormat) => {
     )
 }
 
-// The in-place Jimp 1.x helper replaces alpha on the rim. A pipeline mask
-// multiplies existing alpha by coverage, so hidden colors stay transparent.
+// The in-place helper truncates fractional alpha. The pipeline mask rounds it.
 export const circleRow = (
   data: Uint8Array,
   first: number,
@@ -59,7 +61,7 @@ export const circleRow = (
     const fraction = Math.max(0, coverage)
     data[i] =
       opacity === undefined
-        ? fraction * 255
+        ? fraction * (data[i] ?? 0)
         : Math.round((data[i] ?? 0) * (1 - opacity + opacity * fraction))
   }
 }
@@ -81,6 +83,7 @@ export const circleMask = (options: Readonly<{ radius?: number }> = {}): Composi
   return Object.freeze<CompositeLayer>({
     [prepareOverlay](placement) {
       const position = compositePlacement(placement, 'center')
+      checkMaskBlend(position.blend)
       return Object.freeze<PreparedLayer>({
         type: 'composite',
         checkFormat: requireAlpha,
@@ -171,7 +174,7 @@ export const maskRow = (
   }
 }
 
-function snapshot(pixels: RawPixels, limits: ImageLimits, mask?: MaskChannel) {
+export function snapshot(pixels: RawPixels, limits: ImageLimits, mask?: MaskChannel) {
   const channels =
     pixels?.format === 'gray8' && pixels.alpha === 'none'
       ? 1
@@ -198,7 +201,46 @@ function snapshot(pixels: RawPixels, limits: ImageLimits, mask?: MaskChannel) {
   else
     for (let row = 0; row < h; row++)
       bytes.set(input.subarray(row * stride, row * stride + pitch), row * pitch)
-  return { bytes, channels, w, h, pitch } as const
+  return { bytes, channels, w, h, pitch, space: canvasColorSpace(pixels.colorSemantics) } as const
+}
+
+const displayByte = (v: number) => Math.round(255 * encodeSrgbSample(Math.min(1, Math.max(0, v))))
+
+function p3ToSrgb(bytes: Uint8Array, channels: number) {
+  for (let i = 0; i < bytes.length; i += channels) {
+    const r = srgb8ToLinear[Number(bytes[i])] ?? 0
+    const g = srgb8ToLinear[Number(bytes[i + 1])] ?? 0
+    const b = srgb8ToLinear[Number(bytes[i + 2])] ?? 0
+    bytes[i] = displayByte(1.22494 * r - 0.22494 * g)
+    bytes[i + 1] = displayByte(-0.042057 * r + 1.042057 * g)
+    bytes[i + 2] = displayByte(-0.019638 * r - 0.078636 * g + 1.098274 * b)
+  }
+}
+
+// A snapshot can be reused on different canvases. Convert at most one clipped
+// row at a time, leaving the original data and matching samples untouched.
+export function overlayReader(
+  { bytes, channels, w, space }: ReturnType<typeof snapshot>,
+  color?: PixelColorSemantics,
+  width = w,
+) {
+  const target = canvasColorSpace(color)
+  const length = width * channels
+  if (space === target) return (start: number) => bytes.subarray(start, start + length)
+  const read =
+    typeof space === 'number'
+      ? toSrgb(channels, space)
+      : space === 'display-p3' && channels !== 1
+        ? (row: Uint8Array) => p3ToSrgb(row, channels)
+        : undefined
+  const write = fromSrgb(channels, target)
+  const row = new Uint8Array(length)
+  return (start: number) => {
+    row.set(bytes.subarray(start, start + length))
+    read?.(row)
+    write?.(row)
+    return row
+  }
 }
 
 // Only the packed snapshot can reach the lazy renderer. Original input views
@@ -212,19 +254,27 @@ function preparedPixels(
   return Object.freeze<PreparedLayer>({
     type: 'composite',
     ...(mask && { checkFormat: requireAlpha }),
-    render(width, height, _limits, format) {
+    render(width, height, _limits, format, color) {
       const { left, top, x0, x1, y0, y1 } = compositeBounds(position, width, height, w, h)
       if (position.opacity === 0 || x0 >= x1 || y0 >= y1) return undefined
       const count = x1 - x0
       const start = (y0 - top) * pitch + (x0 - left) * channels
       if (!mask) {
+        const read = overlayReader(snapshotData, color, count)
         return {
           top: y0,
           bottom: y1,
-          filter: overlayRowFilter(width, format, x0, y0, y1, position.opacity, channels, (y) => {
-            const first = start + y * pitch
-            return bytes.subarray(first, first + count * channels)
-          }),
+          filter: overlayRowFilter(
+            width,
+            format,
+            x0,
+            y0,
+            y1,
+            position.opacity,
+            channels,
+            (y) => read(start + y * pitch),
+            position.blend,
+          ),
         }
       }
       const channel = maskSamples(mask, channels === 1)
@@ -249,10 +299,15 @@ function preparedPixels(
   })
 }
 
+function checkMaskBlend(blend: ReturnType<typeof compositePlacement>['blend']) {
+  if (blend) throw invalidInput('Color blending requires an overlay, not a mask')
+}
+
 function rawLayer(pixels: RawPixels, mask?: MaskChannel): CompositeLayer {
   return Object.freeze<CompositeLayer>({
     [prepareOverlay](placement, limits) {
       const position = compositePlacement(placement, mask ? 'northwest' : 'southeast')
+      if (mask) checkMaskBlend(position.blend)
       return preparedPixels(position, snapshot(pixels, limits, mask), mask)
     },
   })
@@ -276,4 +331,112 @@ export const pixelMask = (
   const { channel = 'alpha' } = options
   checkMaskChannel(channel)
   return rawLayer(pixels, channel)
+}
+
+export type CornerRadii = Readonly<{
+  topLeft?: number
+  topRight?: number
+  bottomLeft?: number
+  bottomRight?: number
+}>
+
+const cornerCoverage = (radius: number, x: number, dySquared: number) => {
+  if (x >= radius) return 1
+  const dx = radius - x
+  return Math.max(0, Math.min(1, radius + 0.5 - Math.sqrt(dx * dx + dySquared)))
+}
+
+export function cornerRadii(options: Readonly<{ radius: number | CornerRadii }>) {
+  if (!options || typeof options !== 'object' || Array.isArray(options))
+    throw invalidInput('Expected rounded corner options')
+  const { radius } = options
+  if (
+    typeof radius !== 'number' &&
+    (!radius || typeof radius !== 'object' || Array.isArray(radius))
+  )
+    throw invalidInput('Expected a corner radius or individual corner radii')
+  const {
+    topLeft = 0,
+    topRight = 0,
+    bottomLeft = 0,
+    bottomRight = 0,
+  } = typeof radius === 'number'
+    ? { topLeft: radius, topRight: radius, bottomLeft: radius, bottomRight: radius }
+    : radius
+  for (const r of [topLeft, topRight, bottomLeft, bottomRight])
+    if (!Number.isFinite(r) || r < 0 || r > Number.MAX_SAFE_INTEGER)
+      throw invalidInput('Corner radii must be between 0 and Number.MAX_SAFE_INTEGER')
+  return { topLeft, topRight, bottomLeft, bottomRight }
+}
+
+export function prepareCorners(
+  width: number,
+  height: number,
+  radii: Required<CornerRadii>,
+  opacity = 1,
+) {
+  const { topLeft, topRight, bottomLeft, bottomRight } = radii
+  if (!topLeft && !topRight && !bottomLeft && !bottomRight) return undefined
+  const scale = Math.min(
+    1,
+    width / Math.max(topLeft + topRight, bottomLeft + bottomRight),
+    height / Math.max(topLeft + bottomLeft, topRight + bottomRight),
+  )
+  const tl = topLeft * scale
+  const tr = topRight * scale
+  const bl = bottomLeft * scale
+  const br = bottomRight * scale
+  return (data: Uint8Array, start: number, y: number) => {
+    const top = y + 0.5
+    const bottom = height - top
+    const left = top < tl ? tl : bottom < bl ? bl : 0
+    const right = top < tr ? tr : bottom < br ? br : 0
+    if (!left && !right) return
+    const leftDySquared = (left - (top < tl ? top : bottom)) ** 2
+    const rightDySquared = (right - (top < tr ? top : bottom)) ** 2
+    // Skip the straight span. Opposite corners can overlap, so apply coverage just once.
+    const leftWidth = Math.ceil(left)
+    const skip = Math.max(0, width - leftWidth - Math.ceil(right))
+    for (let i = 0; i < width - skip; i++) {
+      const x = i < leftWidth ? i : i + skip
+      const coverage = Math.min(
+        cornerCoverage(left, x + 0.5, leftDySquared),
+        cornerCoverage(right, width - x - 0.5, rightDySquared),
+      )
+      if (coverage === 1) continue
+      const offset = start + x * 4 + 3
+      data[offset] = Math.round(
+        (data[offset] ?? 0) * (opacity === 1 ? coverage : 1 - opacity + coverage * opacity),
+      )
+    }
+  }
+}
+
+/** Multiply straight RGBA8 coverage at the corners of the current canvas. */
+export function roundedMask(options: Readonly<{ radius: number | CornerRadii }>): CompositeLayer {
+  const radii = cornerRadii(options)
+  return Object.freeze<CompositeLayer>({
+    [prepareOverlay](placement) {
+      const { opacity, blend, left, top } = compositePlacement(placement, 'center')
+      checkMaskBlend(blend)
+      if (left || top) throw invalidInput('Rounded corners cover the entire canvas')
+      return Object.freeze<PreparedLayer>({
+        type: 'composite',
+        checkFormat: requireAlpha,
+        render(width, height) {
+          if (opacity === 0) return undefined
+          const round = prepareCorners(width, height, radii, opacity)
+          if (!round) return undefined
+          return {
+            top: 0,
+            bottom: height,
+            filter(_rows, center, { data }, offset, y) {
+              data.set(center.data, offset)
+              round(data, offset, y)
+            },
+          }
+        },
+      })
+    },
+  })
 }

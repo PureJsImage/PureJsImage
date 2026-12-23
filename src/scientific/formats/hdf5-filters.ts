@@ -1,16 +1,19 @@
 import type { AbortOptions } from '../../abort.ts'
 import { throwIfAborted } from '../../abort.ts'
 import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
-import type { Hdf5DatasetMetadata } from './hdf5-dataset.ts'
-import type { Hdf5Filter, Hdf5FilterPipeline } from './hdf5-filter-message.ts'
+import type { EvidenceContext } from '../../evidence.ts'
 import type { Hdf5FileLayer } from './hdf5.ts'
 import {
-  readHdf5EncodedChunkBlocks,
   type Hdf5ChunkReadOptions,
   type Hdf5HyperslabSelection,
   type Hdf5LocatedChunk,
   type Hdf5PlannedChunk,
+  planHdf5ChunkHyperslab,
+  readHdf5EncodedChunk,
 } from './hdf5-chunks.ts'
+import type { Hdf5DatasetMetadata } from './hdf5-dataset.ts'
+import type { Hdf5Filter, Hdf5FilterPipeline } from './hdf5-filter-message.ts'
+import { decodeHdf5Lz4 } from './hdf5-lz4.ts'
 
 export interface Hdf5FilterDecodeLimits {
   readonly maxDecodedChunkBytes?: number
@@ -19,6 +22,8 @@ export interface Hdf5FilterDecodeLimits {
 
 export interface Hdf5FilterDecodeOptions extends AbortOptions, Hdf5FilterDecodeLimits {
   readonly objectPath?: string
+  readonly datatype?: Hdf5DatasetMetadata['datatype']
+  readonly evidence?: EvidenceContext
 }
 
 export interface Hdf5DecodedChunkBlock extends Hdf5PlannedChunk, Hdf5LocatedChunk {
@@ -41,6 +46,8 @@ const filterName = (filter: Hdf5Filter): string => {
   if (filter.id === 4) return 'SZIP'
   if (filter.id === 5) return 'N-bit'
   if (filter.id === 6) return 'Scale-Offset'
+  if (filter.id === 32004) return 'LZ4'
+  if (filter.id === 32008) return 'Bitshuffle'
   return filter.name === undefined
     ? `unknown filter ${filter.id}`
     : `unknown filter ${filter.id} (${JSON.stringify(filter.name)})`
@@ -80,6 +87,10 @@ const decodeDeflateBounded = async (
       outputBytes += result.value.byteLength
     }
   } catch (error) {
+    if (signal?.aborted) {
+      await reader?.cancel().catch(() => undefined)
+      signal.throwIfAborted()
+    }
     if (error instanceof ImageError) throw error
     throw invalidInput(`${label} stream is invalid`)
   } finally {
@@ -109,10 +120,10 @@ const unshuffle = (
   if (encoded.byteLength > maximumBytes) {
     throw limitExceeded(`${label} output exceeds ${maximumBytes} bytes`)
   }
-  if (encoded.byteLength % elementBytes !== 0) {
-    throw invalidInput(`${label} input is not aligned to ${elementBytes}-byte elements`)
-  }
-  const elements = encoded.byteLength / elementBytes
+  // A previous filter such as Scale-Offset can change the byte count.
+  // HDF5 shuffles complete elements and leaves any trailing bytes in place.
+  const elements = Math.floor(encoded.byteLength / elementBytes)
+  if (elements === 0) return Uint8Array.from(encoded)
   const output = new Uint8Array(encoded.byteLength)
   for (let byte = 0; byte < elementBytes; byte += 1) {
     const sourceOffset = byte * elements
@@ -120,6 +131,8 @@ const unshuffle = (
       output[element * elementBytes + byte] = encoded[sourceOffset + element] ?? 0
     }
   }
+  const end = elements * elementBytes
+  if (end < encoded.byteLength) output.set(encoded.subarray(end), end)
   return output
 }
 
@@ -172,6 +185,89 @@ const requireClientData = (filter: Hdf5Filter, count: number, label: string): re
   return filter.clientData
 }
 
+// HDF5 filter 6 stores a 21-byte prefix followed by the offsets from the
+// minimum, most significant bit first. At full width it stores the original
+// elements instead. Only the automatic, lossless integer mode is handled.
+const decodeIntegerScaleOffset = (
+  encoded: Uint8Array,
+  filter: Hdf5Filter,
+  expectedBytes: number,
+  datatype: Hdf5DatasetMetadata['datatype'] | undefined,
+  label: string,
+): Uint8Array<ArrayBuffer> => {
+  if (datatype?.kind !== 'integer' || filter.clientData[0] !== 2 || filter.clientData[1] !== 0)
+    throw unsupportedOperation(`${label} requires lossless integer mode`)
+  const width = datatype.byteLength
+  const bits = width * 8
+  if (
+    (width !== 1 && width !== 2 && width !== 4) ||
+    datatype.bitOffset !== 0 ||
+    datatype.bitPrecision !== bits ||
+    datatype.byteOrder !== 'little-endian'
+  )
+    throw unsupportedOperation(`${label} requires little-endian 8, 16 or 32-bit integers`)
+  const params = requireClientData(filter, 20, label)
+  const count = expectedBytes / width
+  if (
+    params[2] !== count ||
+    params[3] !== 0 ||
+    params[4] !== width ||
+    params[5] !== Number(datatype.signed) ||
+    params[6] !== 0 ||
+    (params[7] !== 0 && params[7] !== 1)
+  )
+    throw invalidInput(`${label} parameters disagree with the dataset`)
+  const headerBytes = 21
+  if (encoded.length < headerBytes || encoded[4] !== 8)
+    throw invalidInput(`${label} has an invalid minimum header`)
+  const view = new DataView(encoded.buffer, encoded.byteOffset, headerBytes)
+  const packedBits = view.getUint32(0, true)
+  if (packedBits > bits) throw invalidInput(`${label} exceeds the element precision`)
+  if (packedBits === bits) {
+    if (encoded.length !== headerBytes + expectedBytes)
+      throw invalidInput(`${label} raw length mismatch`)
+    return encoded.slice(headerBytes)
+  }
+  // HDF5 includes a trailing padding byte when the last value ends on a byte boundary.
+  if (encoded.length !== headerBytes + Math.floor((count * packedBits) / 8) + 1)
+    throw invalidInput(`${label} packed length mismatch`)
+  const minimum = Number(view.getBigInt64(5, true))
+  const maximum = 2 ** (bits - Number(datatype.signed)) - 1
+  if (minimum < (datatype.signed ? -maximum - 1 : 0) || minimum > maximum)
+    throw invalidInput(`${label} minimum is out of range`)
+  const fillCode = params[7] === 1 ? 2 ** packedBits - 1 : -1
+  const fill = params[8] ?? 0
+  const out = new Uint8Array(expectedBytes)
+  let cursor = headerBytes
+  let pending = 0
+  let remaining = 0
+  let target = 0
+  for (let sample = 0; sample < count; sample++) {
+    let value = 0
+    let needed = packedBits
+    while (needed > 0) {
+      if (!remaining) {
+        pending = encoded[cursor++] ?? 0
+        remaining = 8
+      }
+      const take = Math.min(remaining, needed)
+      remaining -= take
+      needed -= take
+      value = (value << take) | ((pending >>> remaining) & ((1 << take) - 1))
+    }
+    if (value === fillCode) value = fill
+    else {
+      value += minimum
+      if (value > maximum) throw invalidInput(`${label} value exceeds the element range`)
+    }
+    for (let b = 0; b < width; b++) {
+      out[target++] = value
+      value >>>= 8
+    }
+  }
+  return out
+}
+
 export const decodeHdf5ChunkFilters = async (
   encoded: Uint8Array,
   expectedBytes: number,
@@ -219,6 +315,7 @@ export const decodeHdf5ChunkFilters = async (
       const level = values[0] ?? 0
       if (level > 9) throw invalidInput(`${label} level ${level} is invalid`)
       current = await decodeDeflateBounded(current, maxFilterScratchBytes, label, options.signal)
+      options.evidence?.operation({ operationId: 'hdf5-inflate', phase: 'complete' })
     } else if (filter.id === 2) {
       const values = requireClientData(filter, 1, label)
       const declaredElementBytes = values[0] ?? 0
@@ -231,6 +328,12 @@ export const decodeHdf5ChunkFilters = async (
     } else if (filter.id === 3) {
       requireClientData(filter, 0, label)
       current = verifyFletcher32(current, label)
+    } else if (filter.id === 32004 || filter.id === 32008) {
+      current = decodeHdf5Lz4(current, filter, expectedBytes, elementBytes, label, options.signal)
+      options.evidence?.operation({ operationId: 'hdf5-lz4', phase: 'complete' })
+    } else if (filter.id === 6) {
+      if (index !== 0) throw unsupportedOperation(`${label} must precede other filters`)
+      current = decodeIntegerScaleOffset(current, filter, expectedBytes, options.datatype, label)
     } else {
       throw unsupportedOperation(`${label} is unsupported`)
     }
@@ -247,6 +350,33 @@ export const decodeHdf5ChunkFilters = async (
   return isExactArrayBufferView(current) ? current : current.slice()
 }
 
+export const readHdf5DecodedChunk = async (
+  file: Hdf5FileLayer,
+  metadata: Hdf5DatasetMetadata,
+  plan: Hdf5PlannedChunk,
+  options: Readonly<Hdf5ChunkReadOptions>,
+): Promise<Hdf5DecodedChunkBlock> => {
+  if (metadata.layout.kind !== 'chunked') {
+    throw unsupportedOperation('HDF5 decoded chunk streaming requires chunked storage')
+  }
+  const { encoded, ...description } = await readHdf5EncodedChunk(file, metadata, plan, options)
+  throwIfAborted(options.signal)
+  const decoded =
+    encoded === undefined
+      ? undefined
+      : await decodeHdf5ChunkFilters(
+          encoded,
+          metadata.layout.chunkBytes,
+          metadata.datatype.byteLength,
+          metadata.filterPipeline,
+          description.filterMask,
+          { ...options, datatype: metadata.datatype },
+        )
+  throwIfAborted(options.signal)
+  if (decoded && options.counter) options.counter.tiles++
+  return Object.freeze({ ...description, decoded })
+}
+
 export const readHdf5DecodedChunkBlocks = async function* (
   file: Hdf5FileLayer,
   metadata: Hdf5DatasetMetadata,
@@ -256,21 +386,7 @@ export const readHdf5DecodedChunkBlocks = async function* (
   if (metadata.layout.kind !== 'chunked') {
     throw unsupportedOperation('HDF5 decoded chunk streaming requires chunked storage')
   }
-  for await (const block of readHdf5EncodedChunkBlocks(file, metadata, selection, options)) {
-    throwIfAborted(options.signal)
-    const { encoded, ...description } = block
-    const decoded =
-      encoded === undefined
-        ? undefined
-        : await decodeHdf5ChunkFilters(
-            encoded,
-            metadata.layout.chunkBytes,
-            metadata.datatype.byteLength,
-            metadata.filterPipeline,
-            block.filterMask,
-            options,
-          )
-    throwIfAborted(options.signal)
-    yield Object.freeze({ ...description, decoded })
+  for (const plan of planHdf5ChunkHyperslab(metadata, selection, options)) {
+    yield await readHdf5DecodedChunk(file, metadata, plan, options)
   }
 }

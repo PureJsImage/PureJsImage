@@ -25,7 +25,8 @@ export type ImageWorkerJob = {
   ) & {
     readonly fit?: ResizeFit
     readonly kernel?: ResizeKernel
-    readonly withoutEnlargement?: boolean
+    readonly withoutEnlargement?: boolean | 'clamp'
+    readonly withoutReduction?: boolean
   }
 } & (
   | { readonly format: 'png'; readonly quality?: never; readonly sizeTarget?: never }
@@ -119,7 +120,7 @@ const readJob = (value: unknown): ImageWorkerJob => {
   const output = { ...job, ...(autoOrient && { autoOrient }), ...(region && { crop: region }) }
   if (resize === undefined) return output
   if (!record(resize)) throw invalidInput('Invalid resize')
-  const { width: w, height: h, fit, kernel, withoutEnlargement } = resize
+  const { width: w, height: h, fit, kernel, withoutEnlargement, withoutReduction } = resize
   const width = w === undefined ? undefined : positive(w, 'resize.width')
   const height = h === undefined ? undefined : positive(h, 'resize.height')
   if (
@@ -133,8 +134,15 @@ const readJob = (value: unknown): ImageWorkerJob => {
     (kernel !== undefined &&
       kernel !== 'bilinear' &&
       kernel !== 'nearest' &&
-      kernel !== 'lanczos3') ||
-    (withoutEnlargement !== undefined && typeof withoutEnlargement !== 'boolean')
+      kernel !== 'lanczos3' &&
+      kernel !== 'cubic' &&
+      kernel !== 'bicubic' &&
+      kernel !== 'mitchell' &&
+      kernel !== 'lanczos2') ||
+    (withoutEnlargement !== undefined &&
+      withoutEnlargement !== 'clamp' &&
+      typeof withoutEnlargement !== 'boolean') ||
+    (withoutReduction !== undefined && typeof withoutReduction !== 'boolean')
   )
     throw invalidInput('Invalid resize')
   const dimensions =
@@ -151,6 +159,7 @@ const readJob = (value: unknown): ImageWorkerJob => {
       ...(fit && { fit }),
       ...(kernel && { kernel }),
       ...(withoutEnlargement !== undefined && { withoutEnlargement }),
+      ...(withoutReduction !== undefined && { withoutReduction }),
     },
   }
 }
@@ -325,6 +334,7 @@ export const createImageWorker = (
             // Older cached workers silently ignore unfamiliar job fields.
             if (
               (item.job.autoOrient && data.autoOrient !== true) ||
+              (item.job.resize?.withoutReduction && data.withoutReduction !== true) ||
               (item.job.sizeTarget && data.sizeTarget !== true)
             ) {
               item.reject(unsupportedOperation('Update the worker to support these upload options'))
@@ -389,6 +399,8 @@ export const createImageWorker = (
   }
 }
 
+const serving = Symbol.for('purejsimage.worker')
+
 /** Install in a dedicated worker with the application's explicit codec registration. */
 export const serveImageWorker = (
   library: ImageLibrary,
@@ -415,7 +427,14 @@ export const serveImageWorker = (
   const { maxCacheBytes } = options
   if (maxCacheBytes !== undefined) nonnegative(maxCacheBytes, 'maxCacheBytes')
   let busy = false
-  globalThis.addEventListener('message', async ({ data }: MessageEvent<unknown>) => {
+  // Safari runs the main file of a module worker again when another file of its bundle imports from
+  // it. The last copy answers, because codecs that load later belong to it.
+  const token = {}
+  Reflect.set(globalThis, serving, token)
+  globalThis.addEventListener('message', async ({ data, origin }: MessageEvent<unknown>) => {
+    // Messages of the page that made this worker have no origin.
+    if (origin && origin !== globalThis.origin) return
+    if (Reflect.get(globalThis, serving) !== token) return
     if (!record(data) || typeof data.id !== 'number') return
     const { id, input } = data
     if (busy) {
@@ -445,7 +464,13 @@ export const serveImageWorker = (
       globalThis.postMessage({ id, stage: 'processing' })
       const sendOutput = (output: ArrayBufferLike) =>
         globalThis.postMessage(
-          { id, output, autoOrient: job.autoOrient, sizeTarget: !!job.sizeTarget },
+          {
+            id,
+            output,
+            autoOrient: job.autoOrient,
+            withoutReduction: job.resize?.withoutReduction,
+            sizeTarget: !!job.sizeTarget,
+          },
           { transfer: [output] },
         )
       if (job.sizeTarget) {
@@ -476,7 +501,8 @@ export const serveImageWorker = (
       globalThis.postMessage({
         id,
         reason: error instanceof Error ? error.message : String(error),
-        code: error instanceof ImageError ? error.code : undefined,
+        // A codec that loads later can come with its own copy of ImageError.
+        code: record(error) && typeof error.code === 'string' ? error.code : undefined,
       })
     } finally {
       busy = false

@@ -11,6 +11,8 @@ import { generatedScientificFixtures } from '../benchmark/scientific-readers/gen
 import { jpegCodec } from '../src/codec-entries/jpeg.ts'
 import { pngCodec } from '../src/codec-entries/png.ts'
 import { createImageLibrary } from '../src/index.ts'
+import { heifSequence } from '../tests/fixtures/heif-sequence.ts'
+import { buildBrowserBundles } from './browser-bundles.ts'
 import { geoShowcaseSourceAliases } from './geo-showcase-build.ts'
 import { geoShowcaseZarrResources } from './geo-showcase-fixtures.ts'
 import { buildJpegXlShowcase, writeJpegXlShowcaseAssets } from './jpegxl-showcase-assets.ts'
@@ -38,6 +40,8 @@ const jpegXlSamples = [
 ] as const
 
 const benchmarkEntries = {
+  'browser-jpegxl-worker': 'src/browser-jpegxl-worker.ts',
+  'jpegxl-workers': 'browser-tests/jpegxl-workers-harness.ts',
   compatibility: 'browser-tests/compatibility-harness.ts',
   'jpegxl-pipeline': 'browser-tests/jpegxl-pipeline-harness.ts',
   'jpegxl-color': 'browser-tests/jpegxl-color-harness.ts',
@@ -52,7 +56,6 @@ const benchmarkEntries = {
   'jsquash-png-encode': 'browser-tests/benchmark/jsquash-png-encode.ts',
   'jsquash-webp-decode': 'browser-tests/benchmark/jsquash-webp-decode.ts',
   'jsquash-webp-encode': 'browser-tests/benchmark/jsquash-webp-encode.ts',
-  'scientific-competitors': 'benchmark/competitors-js/browser-harness.ts',
 } as const
 
 const alphaFixture = (): Uint8Array => {
@@ -97,7 +100,7 @@ const animatedGifFixture = (): Uint8Array => {
   return output.slice(0, writer.end())
 }
 
-const benchmarkPng = (width = 640, height = 480): Uint8Array => {
+const benchmarkPixels = (width = 640, height = 480): PNG => {
   const image = new PNG({ width, height })
   let state = 0x4b1d_5eed
   for (let y = 0; y < image.height; y += 1) {
@@ -115,7 +118,7 @@ const benchmarkPng = (width = 640, height = 480): Uint8Array => {
       )
     }
   }
-  return PNG.sync.write(image)
+  return image
 }
 
 const writeSignature = (output: Uint8Array, offset: number, value: string): void => {
@@ -313,41 +316,34 @@ await copyFile(
   'benchmark/corpus/files/libtiff-rgb-3c-8b.tiff',
   resolve(scientificFixtureDirectory, 'ordinary.tiff'),
 )
-await copyFile(
-  'benchmark/corpus/files/hdf5/h5repack_layout.h5',
-  resolve(scientificFixtureDirectory, 'layout.h5'),
-)
-for (const name of ['nifti', 'nrrd', 'meta', 'mrc', 'tiff']) {
-  for (const extension of ['js', 'wasm.zst']) {
-    await copyFile(
-      `benchmark/competitors-js/node_modules/@itk-wasm/image-io/dist/pipelines/${name}-read-image.${extension}`,
-      resolve(scientificPipelineDirectory, `${name}-read-image.${extension}`),
-    )
+const competitors = process.env.PUREJSIMAGE_SCIENTIFIC_COMPETITORS !== 'false'
+const suite = process.env.PUREJSIMAGE_BROWSER_SUITE
+if (suite === 'pipeline' || suite === 'jpegxl') {
+  await buildBrowserBundles(outputDirectory, {
+    'browser-jpegxl-worker': benchmarkEntries['browser-jpegxl-worker'],
+    'jpegxl-workers': benchmarkEntries['jpegxl-workers'],
+    'jpegxl-pipeline': benchmarkEntries['jpegxl-pipeline'],
+  })
+} else if (competitors) {
+  await copyFile(
+    'benchmark/corpus/files/hdf5/h5repack_layout.h5',
+    resolve(scientificFixtureDirectory, 'layout.h5'),
+  )
+  for (const name of ['nifti', 'nrrd', 'meta', 'mrc', 'tiff']) {
+    for (const extension of ['js', 'wasm.zst']) {
+      await copyFile(
+        `benchmark/competitors-js/node_modules/@itk-wasm/image-io/dist/pipelines/${name}-read-image.${extension}`,
+        resolve(scientificPipelineDirectory, `${name}-read-image.${extension}`),
+      )
+    }
   }
+  await buildBrowserBundles(outputDirectory, {
+    ...benchmarkEntries,
+    'scientific-competitors': 'benchmark/competitors-js/browser-harness.ts',
+  })
+} else {
+  await buildBrowserBundles(outputDirectory, benchmarkEntries)
 }
-await build({
-  absWorkingDir: process.cwd(),
-  bundle: true,
-  entryPoints: benchmarkEntries,
-  plugins: [
-    {
-      name: 'browser-package-root',
-      setup(build) {
-        // The repository tsconfig maps this import to Node. Match the public
-        // package's browser condition while exercising examples against source.
-        build.onResolve({ filter: /^purejsimage$/ }, () => ({ path: resolve('src/browser.ts') }))
-      },
-    },
-  ],
-  format: 'esm',
-  legalComments: 'none',
-  logLevel: 'silent',
-  minify: true,
-  outdir: outputDirectory,
-  platform: 'browser',
-  sourcemap: false,
-  target: ['es2022'],
-})
 await build({
   absWorkingDir: process.cwd(),
   alias: geoShowcaseSourceAliases,
@@ -459,13 +455,23 @@ await copyFile(
   'tests/fixtures/apng/valid/default_separate.png',
   resolve(fixtureDirectory, 'separate-preview.png'),
 )
-const png = benchmarkPng()
+const png = PNG.sync.write(benchmarkPixels())
 const image = createImageLibrary([pngCodec, jpegCodec])
 const jpeg = await (await image.open(png)).jpeg({ quality: 85 }).toUint8Array()
-const wasmJpeg = await (await image.open(benchmarkPng(1_024, 1_024)))
+// Keep the even width for box pre-shrink and a partial final JPEG MCU row.
+// The resize parity test computes each target five times on every browser.
+const resizePng = PNG.sync.write(benchmarkPixels(160, 120))
+const resizeJpeg = await (await image.open(resizePng)).jpeg({ quality: 85 }).toUint8Array()
+await writeFile(resolve(fixtureDirectory, 'resize-input.png'), resizePng)
+await writeFile(resolve(fixtureDirectory, 'resize-input.jpg'), resizeJpeg)
+const wasmJpeg = await (await image.open(PNG.sync.write(benchmarkPixels(1_024, 1_024))))
   .jpeg({ quality: 85 })
   .toUint8Array()
 await writeFile(resolve(fixtureDirectory, 'benchmark-input.png'), png)
+await writeFile(
+  resolve(fixtureDirectory, 'wide-paeth.png'),
+  PNG.sync.write(benchmarkPixels(4097, 37), { colorType: 2, filterType: 4 }),
+)
 await writeFile(resolve(fixtureDirectory, 'benchmark-input.jpg'), jpeg)
 await writeFile(resolve(fixtureDirectory, 'wasm-input.jpg'), wasmJpeg)
 await writeFile(resolve(fixtureDirectory, 'mpf-primary.jpg'), mpfJpeg(jpeg, jpeg))
@@ -473,7 +479,12 @@ await writeFile(resolve(fixtureDirectory, 'oriented-6.jpg'), withOrientation(jpe
 await writeFile(resolve(fixtureDirectory, 'alpha.png'), alphaFixture())
 await writeFile(resolve(fixtureDirectory, 'webp-graphic.png'), webpGraphicFixture())
 await writeFile(resolve(fixtureDirectory, 'animated.gif'), animatedGifFixture())
+await copyFile(
+  'benchmark/corpus/files/iphone12-greyhounds-4032x3024.heic',
+  resolve(fixtureDirectory, 'phone.heic'),
+)
 await writeFile(resolve(fixtureDirectory, 'main10-pq.heic'), main10PqFixture())
+await writeFile(resolve(fixtureDirectory, 'sequence.heic'), heifSequence({ prediction: 'flat' }))
 await mkdir(resolve(outputDirectory, 'demo-data'), { recursive: true })
 for (const name of hdrSampleNames) {
   await copyFile(
@@ -871,10 +882,16 @@ await copyFile(
   resolve(fixtureDirectory, 'iso5436-sample4.x3p'),
 )
 await copyFile(resolve(outputDirectory, 'index.html'), resolve(outputDirectory, 'homepage.html'))
-await writeFile(
-  resolve(outputDirectory, 'index.html'),
-  '<!doctype html><meta charset="utf-8"><title>PureJsImage browser validation</title><script type="module" src="/compatibility.js"></script><script type="module" src="/benchmark.js"></script><script type="module" src="/scientific-competitors.js"></script>',
-)
+for (const entry of [
+  'compatibility',
+  'benchmark',
+  ...(competitors ? ['scientific-competitors'] : []),
+]) {
+  await writeFile(
+    resolve(outputDirectory, entry === 'compatibility' ? 'index.html' : `${entry}.html`),
+    `<!doctype html><meta charset="utf-8"><title>PureJsImage browser validation</title><script type="module" src="/${entry}.js"></script>`,
+  )
+}
 await writeFile(
   resolve(outputDirectory, 'codec-validation.html'),
   '<!doctype html><meta charset="utf-8"><title>PureJsImage codec validation</title>',
@@ -975,7 +992,9 @@ const server = createServer(async (request, response) => {
     }
     response.writeHead(200, {
       'accept-ranges': 'bytes',
-      'cache-control': 'no-store',
+      'cache-control': pathname.startsWith('/_astro/')
+        ? 'public, max-age=3600, immutable'
+        : 'no-store',
       'content-length': data.byteLength,
       'content-type': contentTypes[extname(path)] ?? 'application/octet-stream',
     })

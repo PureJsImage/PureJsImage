@@ -37,12 +37,19 @@ interface NodeTemporaryFile {
 export class NodeTemporaryStore implements TemporaryStore {
   readonly #directory: string
   readonly #expectedBytes: number
+  readonly #maxMemoryBytes: number | undefined
   #file: NodeTemporaryFile | undefined
   #memory: MemoryTemporaryStore | undefined
   #maximumWrittenEnd = 0
   #closed = false
 
-  constructor(directory: string, file: NodeTemporaryFile, expectedBytes: number) {
+  constructor(
+    directory: string,
+    file: NodeTemporaryFile,
+    expectedBytes: number,
+    maxMemoryBytes?: number,
+  ) {
+    this.#maxMemoryBytes = maxMemoryBytes
     this.#directory = directory
     this.#file = file
     this.#expectedBytes = expectedBytes
@@ -100,7 +107,7 @@ export class NodeTemporaryStore implements TemporaryStore {
 
   async #switchToMemory(): Promise<MemoryTemporaryStore> {
     if (this.#memory) return this.#memory
-    const memory = new MemoryTemporaryStore(this.#expectedBytes)
+    const memory = new MemoryTemporaryStore(this.#expectedBytes, this.#maxMemoryBytes)
     const scratch = new Uint8Array(Math.min(1024 * 1024, this.#maximumWrittenEnd))
     for (let position = 0; position < this.#maximumWrittenEnd; position += scratch.byteLength) {
       const amount = Math.min(scratch.byteLength, this.#maximumWrittenEnd - position)
@@ -193,7 +200,7 @@ const createFileTemporaryStore = async (
       throw new Error('Temporary file probe read did not match its write')
     }
     await file.truncate(0)
-    return new NodeTemporaryStore(directory, file, options.expectedBytes)
+    return new NodeTemporaryStore(directory, file, options.expectedBytes, options.maxMemoryBytes)
   } catch (error) {
     try {
       await file?.close()
@@ -223,7 +230,7 @@ const createTemporaryStoreFactory = (
         // File storage is an optional optimization. Preserve portable memory behavior.
       }
     }
-    return new MemoryTemporaryStore(options.expectedBytes)
+    return new MemoryTemporaryStore(options.expectedBytes, options.maxMemoryBytes)
   }
 }
 
@@ -282,10 +289,10 @@ export async function* inflatePng(
 
 const deflateFinished = (): Error => new Error('Deflate encoder is already finished')
 
-// This bundled software zlib was qualified for the short input and wide output policies.
+// Only these bundled zlib builds have been checked for identical IDAT boundaries.
 const supportsPngBuffering =
   process.arch === 'x64' &&
-  process.versions.zlib === '1.3.1-e00f703' &&
+  (process.versions.zlib === '1.3.1-e00f703' || process.versions.zlib === '1.4-02826db') &&
   process.config.variables.node_shared_zlib === false
 
 const createDeflateEncoder = (
@@ -330,6 +337,13 @@ const createDeflateEncoder = (
     deflater.once('error', reject)
     deflater.once('end', () => resolve(writes))
   })
+  // A sink can fail while the producer is awaiting its next input block.
+  // Observe rejection now. The original promise still reports it to the writer.
+  let spare: Uint8Array | undefined
+  const release = () => {
+    spare = undefined
+  }
+  void completion.then(release, release)
 
   if (supportsPngBuffering && buffering) {
     const vector: NonNullable<typeof deflater._writev> = (entries, done) =>
@@ -344,12 +358,17 @@ const createDeflateEncoder = (
   const writer: DeflateEncoder = {
     async write(data) {
       if (finished) throw deflateFinished()
+      if (deflater.destroyed) return completion
       if (!deflater.write(data)) await once(deflater, 'drain')
     },
     async finish() {
       if (finished) throw deflateFinished()
       finished = true
-      deflater.end()
+      // zlib splits its output differently when end() comes before the last input starts. An empty
+      // write waits for that input, so the same image always gives the same file.
+      if (!deflater.destroyed && deflater.writableLength > 0)
+        await new Promise<unknown>((resolve) => deflater.write(new Uint8Array(), resolve))
+      if (!deflater.destroyed) deflater.end()
       await completion
     },
     async abort(reason) {
@@ -366,27 +385,24 @@ const createDeflateEncoder = (
 
   // The native queue is too small for a full PNG batch. Give the producer one block of lookahead.
   let pending: Promise<void> | undefined
-  let spare: Uint8Array | undefined
   let lookaheadBytes = 128 * 1024
-  const release = () => {
-    spare = undefined
-  }
-  completion.then(release, release)
   return {
     ...writer,
     ownedInput: {
       inputBuffer(length) {
-        lookaheadBytes = 256 * 1024
+        // Recyclable input can overlap one RGBA8 band up to 4096 pixels
+        // wide, including the filter byte on each of its 32 scanlines.
+        lookaheadBytes = (4096 * 4 + 1) * 32
         const previous = spare
         spare = undefined
         return previous?.length === length ? previous : undefined
       },
       async write(data) {
         await pending
-        if (deflater.destroyed && !finished) return completion
         const write = writer.write(data)
-        if (data.length < deflater.writableHighWaterMark || data.length > lookaheadBytes)
-          return write
+        // Several short writes can fill the queue together. Only recycle
+        // the last input if its write really waits for a native drain.
+        if (!deflater.writableNeedDrain || data.length > lookaheadBytes) return write
         pending = write
         write.then(
           () => {
@@ -404,9 +420,23 @@ const createDeflateEncoder = (
   }
 }
 
+const codecWorkers = () => import('./node-codec-workers.ts')
+
 export const createNodeRuntime = (options: Readonly<NodeRuntimeOptions> = {}): ImageRuntime =>
-  Object.freeze({
+  Object.freeze<ImageRuntime>({
     availableParallelism,
+    async createJpegXlWorker() {
+      return (await codecWorkers()).startWorker<Uint8Array>('./node-jpegxl-worker')
+    },
+    async createAvifGridWorker(options) {
+      return (await codecWorkers()).createNodeAvifGridWorker(options)
+    },
+    async createAvifDecodeWorker() {
+      return (await codecWorkers()).createNodeAvifDecodeWorker()
+    },
+    async createAvifAlphaWorker(options, band, fallback) {
+      return (await codecWorkers()).createNodeAvifAlphaWorker(options, band, fallback)
+    },
     createTemporaryStore: createTemporaryStoreFactory(options),
     createDeflateEncoder,
     async createParallelDeflateEncoder(
@@ -428,7 +458,16 @@ export const createNodeRuntime = (options: Readonly<NodeRuntimeOptions> = {}): I
         : undefined
     },
     async deflate(data: Uint8Array, options: DeflateOptions): Promise<Uint8Array> {
-      return Uint8Array.from(deflateSync(data, zlibOptions(options)))
+      // Small buffers are shared with other code, and level 0 cuts its blocks by output space.
+      if (options.level === 0 || data.length < Buffer.poolSize)
+        return Uint8Array.from(deflateSync(data, zlibOptions(options)))
+      const chunkSize = data.length + 1024
+      const output = deflateSync(data, { ...zlibOptions(options), chunkSize })
+      const result = Uint8Array.from(output)
+      // Free the large buffer now. Thousands of tiles would otherwise wait for a full collection.
+      if (output.buffer instanceof ArrayBuffer && output.buffer.byteLength === chunkSize)
+        output.buffer.transfer(0)
+      return result
     },
   })
 

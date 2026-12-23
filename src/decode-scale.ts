@@ -1,10 +1,39 @@
 // Only the executor knows which scale it will request. Decoders that retain
 // scan data during open can ask once the frame dimensions are available.
-export const plannedDecodeScale = Symbol('purejsimage.plannedDecodeScale')
+export const plannedDecodeScale = Symbol.for('purejsimage.plannedDecodeScale')
+
+export const jpegSubsampling = Symbol.for('purejsimage.jpegSubsampling')
+
+export interface JpegSubsampling {
+  readonly x: number
+  readonly y: number
+}
+
+export interface JpegSamplingInfo {
+  readonly [jpegSubsampling]?: JpegSubsampling | undefined
+}
+
+// The reduced IDCT shrinks every plane by the same factor. The coarsest
+// plane determines how much detail survives along each axis.
+export const subsampling = (
+  components: JpegWorkingFrame['components'],
+): JpegSubsampling | undefined => {
+  const x = components.map((c) => c.horizontalSampling)
+  const y = components.map((c) => c.verticalSampling)
+  const horizontal = Math.max(...x) / Math.min(...x)
+  const vertical = Math.max(...y) / Math.min(...y)
+  return horizontal === 1 && vertical === 1 ? undefined : { x: horizontal, y: vertical }
+}
 
 export interface DecodeScalePlan {
   readonly [jpegWorkingFrame]?: JpegFrameCheck
-  readonly [plannedDecodeScale]?: (width: number, height: number) => 1 | 2 | 4 | 8
+  // Only the TypeScript coefficient renderer can reconstruct a full-resolution crop.
+  readonly [plannedDecodeScale]?: (
+    width: number,
+    height: number,
+    canCrop?: boolean,
+    sampling?: JpegSubsampling,
+  ) => 1 | 2 | 4 | 8
 }
 
 // Internal full-frame path. Each scale emits ordered bands of its own width.

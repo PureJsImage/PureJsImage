@@ -1,14 +1,19 @@
 import { configDefaults, defineConfig } from 'vitest/config'
+import { TestSequencer } from './scripts/test-sequencer.ts'
 
 // Keep saved experiment sources and agent worktrees out of repository test discovery.
-const exclude = [...configDefaults.exclude, '.tmp/**', 'benchmark/.tmp/**', '.claude/**']
+const exclude = [
+  ...configDefaults.exclude,
+  '.tmp/**',
+  'benchmark/.tmp/**',
+  '.claude/**',
+  'browser-tests/site/**',
+]
 
-/**
- * Exhaustive JPEG XL encoder searches that take a minute or more each. `npm test` and
- * `npm run check` leave them out; `npm run test:slow`, `npm run check:full` and CI run them.
- * Measured on 22 November 2026, they took 55 of the suite's 76 summed minutes.
- */
-const slowTests = [
+// JPEG XL encoder searches and the wide program checks run separately from the fast suite. The
+// JPEG XL files use full-size stress inputs when PUREJSIMAGE_JPEGXL_EXHAUSTIVE=1.
+export const slowTests = [
+  'tests/conversions-all.test.ts',
   'tests/jpegxl-artwork.test.ts',
   'tests/jpegxl-cone-selection.test.ts',
   'tests/jpegxl-dc-model.test.ts',
@@ -21,10 +26,12 @@ const slowTests = [
   'tests/jpegxl-m7-lossless.test.ts',
   'tests/jpegxl-m7-vardct-encode.test.ts',
   'tests/jpegxl-opaque-color-tools.test.ts',
+  'tests/program-random-all.test.ts',
 ]
 
 export default defineConfig({
   test: {
+    sequence: { sequencer: TestSequencer },
     projects: [
       {
         resolve: { tsconfigPaths: true },

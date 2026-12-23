@@ -85,8 +85,8 @@ for await (const block of level.tile(column, row, { signal })) {
   }
 }
 
-const bitmap = await createImageBitmap(new ImageData(rgba, width, height))
-postMessage({ level: levelIndex, column, row, bitmap }, [bitmap])`
+// The page makes the bitmap: createImageBitmap(new ImageData(rgba, width, height)).
+postMessage({ level: levelIndex, column, row, width, height, rgba }, [rgba.buffer])`
 
 const highlightedImplementationCode = highlightTypeScript(implementationCode)
 ---
@@ -273,7 +273,7 @@ const highlightedImplementationCode = highlightTypeScript(implementationCode)
       <div class="container">
         <div class="demo-section-heading">
           <div><p class="eyebrow">Build it with PureJsImage</p><h2 id="wsi-code-title">Read visible SVS tiles in TypeScript</h2></div>
-          <p>The worker opens the original SVS through <code>HttpRangeSource</code>, reads its TIFF pyramid with <code>openAperioSvs()</code>, and decodes only the tile coordinates selected by the canvas viewport. Every returned block is released after it is copied into one transferable bitmap.</p>
+          <p>The worker opens the original SVS through <code>HttpRangeSource</code>, reads its TIFF pyramid with <code>openAperioSvs()</code>, and decodes only the tile coordinates selected by the canvas viewport. Every returned block is released after it is copied into the pixels of the tile. The page makes a bitmap from them.</p>
         </div>
         <div class="code-window wsi-code-window">
           <div class="window-bar"><span class="window-dot"></span><span class="window-dot"></span><span class="window-dot"></span><span class="window-title">wsi-worker.ts</span></div>
@@ -283,8 +283,8 @@ const highlightedImplementationCode = highlightTypeScript(implementationCode)
         <div class="wsi-code-footer">
           <p>The complete demo adds a four-job decode queue, one <code>AbortController</code> per tile, coarse-level placeholders, a bounded 192-bitmap LRU, pan and zoom math, and live <code>HttpRangeSource.stats</code>.</p>
           <div>
-            <a href="https://github.com/a-r-d/PureJsImage/blob/main/docs-astro/src/scripts/wsi-worker.ts">Complete worker →</a>
-            <a href="https://github.com/a-r-d/PureJsImage/blob/main/docs-astro/src/scripts/wsi-viewer.ts">Canvas controller →</a>
+            <a href="https://github.com/PureJsImage/PureJsImage/blob/main/docs-astro/src/scripts/wsi-worker.ts">Complete worker →</a>
+            <a href="https://github.com/PureJsImage/PureJsImage/blob/main/docs-astro/src/scripts/wsi-viewer.ts">Canvas controller →</a>
             <a href="/guides/#whole-slide-recipe">Whole-slide guide →</a>
           </div>
         </div>

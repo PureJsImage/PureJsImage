@@ -1,7 +1,27 @@
 import type { AbortOptions } from '../abort.ts'
 import { invalidInput } from '../errors.ts'
 import type { RasterBlock, RasterFormat, RasterSampleType } from '../raster.ts'
-import { rasterSampleBytes } from '../raster.ts'
+import { plainUnit } from '../units.ts'
+import {
+  arrayValue,
+  finiteNumber,
+  isUnknownArray,
+  onlyKeys,
+  positiveInteger,
+  recordValue,
+  requiredString,
+  type UnknownRecord,
+} from './input-values.ts'
+import { derivedSpatialReference } from './spatial-reference.ts'
+
+export {
+  arrayValue,
+  finiteNumber,
+  onlyKeys,
+  positiveInteger,
+  recordValue,
+  requiredString,
+} from './input-values.ts'
 
 export type ScientificAxisKind =
   | 'space'
@@ -44,6 +64,8 @@ export interface ScientificAxisEntryDescriptor {
   readonly id?: string
   readonly name?: string
   readonly unit?: string
+  /** The rule of the samples at this index. It replaces the rule of the component. */
+  readonly conversion?: ScientificConversion
   readonly color?: number
   readonly spectral?: {
     readonly center: number
@@ -59,6 +81,8 @@ export interface ScientificAxisDescriptor {
   readonly length: number
   readonly unit?: string
   readonly coordinates: ScientificAxisCoordinates
+  /** Where larger coordinates lie on a map. Latitude and northing axes state `north`. */
+  readonly direction?: 'north' | 'east'
   readonly calibration?: ScientificCalibrationEvidenceSet
   readonly entries?: readonly ScientificAxisEntryDescriptor[]
 }
@@ -73,13 +97,29 @@ export type ScientificComponentKind =
   | 'vector'
   | 'other'
 
+/** Samples can be stored counts. The value is `sample * scale + offset`, in this unit. */
+export interface ScientificConversion {
+  readonly scale: number
+  readonly offset: number
+  readonly unit?: string
+}
+
 /** One sample component stored at every selected dataset coordinate. */
 export interface ScientificComponentDescriptor {
   readonly id: string
   readonly name?: string
   readonly kind: ScientificComponentKind
+  /** Unit of the samples as they are read. */
   readonly unit?: string
+  /** Set when the samples are not yet the values that the file describes. */
+  readonly conversion?: ScientificConversion
+  /** The file has a table for the values of its samples. The reader does not apply it. */
+  readonly valueTable?: 'not-applied'
   readonly color?: number
+  /** The file says that 0 is white, so a picture shows larger samples darker. */
+  readonly whiteIsZero?: true
+  /** The file multiplied each color by this opacity. */
+  readonly associatedAlpha?: true
 }
 
 export interface ScientificResolutionAxisLength {
@@ -87,10 +127,12 @@ export interface ScientificResolutionAxisLength {
   readonly length: number
 }
 
-/** Optional calibrated coordinates that replace one base axis at a resolution level. */
+/** Level coordinates inherit the base axis calibration unless replaced or reset to indices. */
 export interface ScientificResolutionAxisCoordinates {
   readonly axisId: string
   readonly coordinates: ScientificAxisCoordinates
+  readonly unit?: string
+  readonly calibration?: ScientificCalibrationEvidenceSet
 }
 
 /** Six-parameter two-dimensional affine: x' = a*x + b*y + c, y' = d*x + e*y + f. */
@@ -178,7 +220,14 @@ export interface ScientificDatasetDescriptor {
   readonly sampleType: RasterSampleType
   readonly components: readonly ScientificComponentDescriptor[]
   readonly levels?: readonly ScientificResolutionLevel[]
+  /** A stored sample equal to this value is missing. */
   readonly noDataValue?: number
+  /** A stored sample inside this range, including either end, is missing. */
+  readonly noDataRange?: readonly [low: number, high: number]
+  /** Further stored values that mark a missing sample, besides `noDataValue`. */
+  readonly otherNoDataValues?: readonly number[]
+  /** A stored sample below the minimum or above the maximum is missing. */
+  readonly validRange?: readonly [minimum: number, maximum: number]
   readonly spatialReference?: ScientificSpatialReference
   readonly metadata?: ScientificMetadataObject
   readonly capabilities: ScientificDatasetCapabilities
@@ -240,15 +289,65 @@ export interface ScientificSeriesBlock {
   readonly release?: () => void
 }
 
+/** One displayed plane at one resolution level. A complete read request is also accepted. */
+export type ScientificStoragePlane = Pick<
+  ScientificPlaneReadRequest,
+  'displayAxes' | 'fixedIndices' | 'resolutionLevel'
+>
+
+/** How a file stores the samples of one plane. Sizes are pixels of that plane at its own level. */
+export interface ScientificPlaneStorage {
+  /**
+   * Smallest area that is decoded as one piece. Tiles start at pixel 0, 0, and the last column and
+   * row can be smaller. Reading any part of a tile decodes the complete tile.
+   *
+   * A strip is as wide as the plane. Samples without compression are `[width, 1]`: a read can
+   * start at any row. They are `[1, height]` when the file stores them column by column. `[width, height]` means that every read decodes the complete plane.
+   */
+  readonly tile: readonly [width: number, height: number]
+  /**
+   * False when tiles can be decoded alone, in any order.
+   *
+   * True when they can only be decoded from top to bottom. A read of full rows that starts at or
+   * below the end of the read before it continues there. Every other read starts the decoder at the
+   * first tile again, so the tiles above it are decoded again as well.
+   */
+  readonly forward: boolean
+  /** Tiles that such a decoder also decodes below the last one it gives. Defaults to 0. */
+  readonly ahead?: number
+}
+
+/** Work that really happened since the dataset was opened. The numbers only grow. */
+export interface ScientificStorageCounts {
+  /**
+   * Stored tiles decoded, or rows or columns read when nothing is compressed. Twice decoded
+   * counts twice. A tile that the file leaves out counts too, because a fill value takes its place.
+   */
+  readonly tiles: number
+  /** Times that a decoder started at the first tile of a plane with `forward` storage. */
+  readonly starts: number
+}
+
+export interface ScientificStorage {
+  /**
+   * How one plane is stored. It may read file headers and never decodes pixels. `undefined` means
+   * not known.
+   */
+  plane(plane: Readonly<ScientificStoragePlane>): Promise<ScientificPlaneStorage | undefined>
+  /** Compare the numbers before and after a job. All planes and callers of a dataset share them. */
+  readonly counts: ScientificStorageCounts
+}
+
 /** A lazy labeled-axis dataset whose bounded reads remain at portable canonical-byte boundaries. */
 export interface ScientificDataset {
   readonly descriptor: NormalizedScientificDatasetDescriptor
+  /** How the file stores its samples. Absent when the reader does not know. Never guess it. */
+  readonly storage?: ScientificStorage
   readPlane(request: Readonly<ScientificPlaneReadRequest>): AsyncIterable<RasterBlock>
   /** Optional one-axis reads, advertised exactly by descriptor.capabilities.seriesReads. */
   readSeries?(request: Readonly<ScientificSeriesReadRequest>): AsyncIterable<ScientificSeriesBlock>
 }
 
-type UnknownRecord = { readonly [key: string]: unknown }
 type ParseMode = 'validate' | 'normalize'
 
 const maximumMetadataDepth = 64
@@ -298,63 +397,19 @@ const sampleTypes: readonly RasterSampleType[] = [
   'float64',
 ]
 
-const isUnknownArray = (value: unknown): value is readonly unknown[] => Array.isArray(value)
-
-const isUnknownRecord = (value: unknown): value is UnknownRecord =>
-  value !== null && typeof value === 'object' && !Array.isArray(value)
-
-const recordValue = (value: unknown, label: string): UnknownRecord => {
-  if (!isUnknownRecord(value)) throw invalidInput(`${label} must be an object`)
-  const prototype = Object.getPrototypeOf(value)
-  if (prototype !== Object.prototype && prototype !== null) {
-    throw invalidInput(`${label} must be a plain object`)
-  }
-  if (Object.getOwnPropertySymbols(value).length !== 0) {
-    throw invalidInput(`${label} must not contain symbol keys`)
-  }
-  return value
-}
-
-const arrayValue = (value: unknown, label: string): readonly unknown[] => {
-  if (!isUnknownArray(value)) throw invalidInput(`${label} must be an array`)
-  return value
-}
-
-const onlyKeys = (value: UnknownRecord, allowed: readonly string[], label: string): void => {
-  for (const key of Object.keys(value)) {
-    if (!allowed.includes(key)) throw invalidInput(`${label} contains unknown property ${key}`)
-  }
-}
-
-const requiredString = (value: unknown, label: string): string => {
-  if (typeof value !== 'string' || value.trim().length === 0) {
-    throw invalidInput(`${label} must be a non-empty string`)
-  }
-  return value
-}
-
 const optionalString = (value: unknown, label: string): string | undefined => {
   if (value === undefined) return undefined
   return requiredString(value, label)
 }
 
-const positiveInteger = (value: unknown, label: string): number => {
-  if (!Number.isSafeInteger(value) || typeof value !== 'number' || value < 1) {
-    throw invalidInput(`${label} must be a positive safe integer`)
-  }
-  return value
+const optionalUnit = (value: unknown, label: string): string | undefined => {
+  const unit = optionalString(value, label)
+  return unit && plainUnit(unit)
 }
 
-const nonNegativeInteger = (value: unknown, label: string): number => {
+export const nonNegativeInteger = (value: unknown, label: string): number => {
   if (!Number.isSafeInteger(value) || typeof value !== 'number' || value < 0) {
     throw invalidInput(`${label} must be a non-negative safe integer`)
-  }
-  return value
-}
-
-const finiteNumber = (value: unknown, label: string): number => {
-  if (typeof value !== 'number' || !Number.isFinite(value)) {
-    throw invalidInput(`${label} must be finite`)
   }
   return value
 }
@@ -457,10 +512,11 @@ const normalizeAxisEntry = (
 ): ScientificAxisEntryDescriptor => {
   const entryLabel = `${label}[${index}]`
   const input = recordValue(value, entryLabel)
-  onlyKeys(input, ['id', 'name', 'unit', 'color', 'spectral'], entryLabel)
+  onlyKeys(input, ['id', 'name', 'unit', 'conversion', 'color', 'spectral'], entryLabel)
   const id = optionalString(input.id, `${entryLabel}.id`)
   const name = optionalString(input.name, `${entryLabel}.name`)
-  const unit = optionalString(input.unit, `${entryLabel}.unit`)
+  const unit = optionalUnit(input.unit, `${entryLabel}.unit`)
+  const conversion = optionalConversion(input.conversion, `${entryLabel}.conversion`)
   const color =
     input.color === undefined ? undefined : finiteNumber(input.color, `${entryLabel}.color`)
   if (
@@ -480,7 +536,7 @@ const normalizeAxisEntry = (
     const spectralInput = recordValue(input.spectral, `${entryLabel}.spectral`)
     onlyKeys(spectralInput, ['center', 'unit', 'fwhm'], `${entryLabel}.spectral`)
     const center = finiteNumber(spectralInput.center, `${entryLabel}.spectral.center`)
-    const spectralUnit = optionalString(spectralInput.unit, `${entryLabel}.spectral.unit`)
+    const spectralUnit = optionalUnit(spectralInput.unit, `${entryLabel}.spectral.unit`)
     const fwhm =
       spectralInput.fwhm === undefined
         ? undefined
@@ -498,6 +554,7 @@ const normalizeAxisEntry = (
     ...(id === undefined ? {} : { id }),
     ...(name === undefined ? {} : { name }),
     ...(unit === undefined ? {} : { unit }),
+    ...(conversion === undefined ? {} : { conversion }),
     ...(color === undefined ? {} : { color }),
     ...(spectral === undefined ? {} : { spectral }),
   })
@@ -560,6 +617,25 @@ const normalizeCalibrationEvidenceSet = (
   return Object.freeze(contributors)
 }
 
+const normalizeAxisCoordinates = (
+  input: UnknownRecord,
+  length: number,
+  mode: ParseMode,
+  label: string,
+) => {
+  const unit = optionalUnit(input.unit, `${label}.unit`)
+  const coordinates = normalizeCoordinates(input.coordinates, length, mode, `${label}.coordinates`)
+  const calibration =
+    input.calibration === undefined
+      ? undefined
+      : normalizeCalibrationEvidenceSet(input.calibration, `${label}.calibration`)
+  return {
+    coordinates,
+    ...(unit === undefined ? {} : { unit }),
+    ...(calibration === undefined ? {} : { calibration }),
+  }
+}
+
 const normalizeAxis = (
   value: unknown,
   index: number,
@@ -569,19 +645,18 @@ const normalizeAxis = (
   const input = recordValue(value, label)
   onlyKeys(
     input,
-    ['id', 'name', 'kind', 'length', 'unit', 'coordinates', 'calibration', 'entries'],
+    ['id', 'name', 'kind', 'length', 'unit', 'coordinates', 'direction', 'calibration', 'entries'],
     label,
   )
   const id = requiredString(input.id, `${label}.id`)
   const name = optionalString(input.name, `${label}.name`)
   const kind = enumValue(input.kind, axisKinds, `${label}.kind`)
   const length = positiveInteger(input.length, `${label}.length`)
-  const unit = optionalString(input.unit, `${label}.unit`)
-  const coordinates = normalizeCoordinates(input.coordinates, length, mode, `${label}.coordinates`)
-  const calibration =
-    input.calibration === undefined
+  const { coordinates, ...calibration } = normalizeAxisCoordinates(input, length, mode, label)
+  const direction =
+    input.direction === undefined
       ? undefined
-      : normalizeCalibrationEvidenceSet(input.calibration, `${label}.calibration`)
+      : enumValue(input.direction, ['north', 'east'], `${label}.direction`)
   const entries =
     input.entries === undefined
       ? undefined
@@ -592,31 +667,70 @@ const normalizeAxis = (
     length,
     coordinates,
     ...(name === undefined ? {} : { name }),
-    ...(unit === undefined ? {} : { unit }),
-    ...(calibration === undefined ? {} : { calibration }),
+    ...(direction === undefined ? {} : { direction }),
+    ...calibration,
     ...(entries === undefined ? {} : { entries }),
+  })
+}
+
+const optionalConversion = (value: unknown, label: string): ScientificConversion | undefined => {
+  if (value === undefined) return undefined
+  const input = recordValue(value, label)
+  onlyKeys(input, ['scale', 'offset', 'unit'], label)
+  const unit = optionalUnit(input.unit, `${label}.unit`)
+  return Object.freeze({
+    scale: finiteNumber(input.scale, `${label}.scale`),
+    offset: finiteNumber(input.offset, `${label}.offset`),
+    ...(unit === undefined ? {} : { unit }),
   })
 }
 
 const normalizeComponent = (value: unknown, index: number): ScientificComponentDescriptor => {
   const label = `Scientific dataset component ${index}`
   const input = recordValue(value, label)
-  onlyKeys(input, ['id', 'name', 'kind', 'unit', 'color'], label)
+  onlyKeys(
+    input,
+    [
+      'id',
+      'name',
+      'kind',
+      'unit',
+      'conversion',
+      'valueTable',
+      'color',
+      'whiteIsZero',
+      'associatedAlpha',
+    ],
+    label,
+  )
   const id = requiredString(input.id, `${label}.id`)
   const name = optionalString(input.name, `${label}.name`)
   const kind = enumValue(input.kind, componentKinds, `${label}.kind`)
-  const unit = optionalString(input.unit, `${label}.unit`)
+  const unit = optionalUnit(input.unit, `${label}.unit`)
+  const conversion = optionalConversion(input.conversion, `${label}.conversion`)
+  const { valueTable } = input
+  if (valueTable !== undefined && valueTable !== 'not-applied')
+    throw invalidInput(`${label}.valueTable must be not-applied`)
   const color =
     input.color === undefined ? undefined : nonNegativeInteger(input.color, `${label}.color`)
   if (color !== undefined && color > 0xffffff) {
     throw invalidInput(`${label}.color must be an RGB integer from 0x000000 through 0xffffff`)
   }
+  const { whiteIsZero, associatedAlpha } = input
+  if (associatedAlpha !== undefined && (associatedAlpha !== true || input.kind !== 'alpha'))
+    throw invalidInput(`${label}.associatedAlpha must be true on an alpha channel or left out`)
+  if (whiteIsZero !== undefined && whiteIsZero !== true)
+    throw invalidInput(`${label}.whiteIsZero must be true or left out`)
   return Object.freeze({
     id,
     kind,
     ...(name === undefined ? {} : { name }),
     ...(unit === undefined ? {} : { unit }),
+    ...(conversion === undefined ? {} : { conversion }),
+    ...(valueTable === undefined ? {} : { valueTable }),
     ...(color === undefined ? {} : { color }),
+    ...(whiteIsZero ? { whiteIsZero } : {}),
+    ...(associatedAlpha ? { associatedAlpha } : {}),
   })
 }
 
@@ -890,7 +1004,7 @@ const normalizeLevels = (
     let axisCoordinates: readonly ScientificResolutionAxisCoordinates[] | undefined
     if (levelInput.axisCoordinates !== undefined) {
       const coordinateInputs = arrayValue(levelInput.axisCoordinates, `${label}.axisCoordinates`)
-      const coordinatesByAxis = new Map<string, ScientificAxisCoordinates>()
+      const coordinatesByAxis = new Map<string, ScientificResolutionAxisCoordinates>()
       for (
         let coordinateIndex = 0;
         coordinateIndex < coordinateInputs.length;
@@ -898,7 +1012,7 @@ const normalizeLevels = (
       ) {
         const coordinateLabel = `${label}.axisCoordinates[${coordinateIndex}]`
         const coordinateInput = recordValue(coordinateInputs[coordinateIndex], coordinateLabel)
-        onlyKeys(coordinateInput, ['axisId', 'coordinates'], coordinateLabel)
+        onlyKeys(coordinateInput, ['axisId', 'coordinates', 'unit', 'calibration'], coordinateLabel)
         const axisId = requiredString(coordinateInput.axisId, `${coordinateLabel}.axisId`)
         if (!axisById.has(axisId))
           throw invalidInput(`${coordinateLabel} names unknown axis ${axisId}`)
@@ -908,20 +1022,13 @@ const normalizeLevels = (
         if (length === undefined) throw invalidInput(`${label} is missing axis ${axisId}`)
         coordinatesByAxis.set(
           axisId,
-          normalizeCoordinates(
-            coordinateInput.coordinates,
-            length,
-            mode,
-            `${coordinateLabel}.coordinates`,
-          ),
+          Object.freeze({
+            axisId,
+            ...normalizeAxisCoordinates(coordinateInput, length, mode, coordinateLabel),
+          }),
         )
       }
-      axisCoordinates = Object.freeze(
-        axes.flatMap((axis) => {
-          const coordinates = coordinatesByAxis.get(axis.id)
-          return coordinates === undefined ? [] : [Object.freeze({ axisId: axis.id, coordinates })]
-        }),
-      )
+      axisCoordinates = Object.freeze(axes.flatMap((axis) => coordinatesByAxis.get(axis.id) ?? []))
     }
     for (const axis of axes) {
       const length = lengths.get(axis.id)
@@ -973,6 +1080,9 @@ const parseDescriptor = (
       'components',
       'levels',
       'noDataValue',
+      'noDataRange',
+      'otherNoDataValues',
+      'validRange',
       'spatialReference',
       'metadata',
       'capabilities',
@@ -1138,15 +1248,35 @@ const parseDescriptor = (
   }
 
   let noDataValue: number | undefined
-  if (input.noDataValue !== undefined) {
-    if (
-      typeof input.noDataValue !== 'number' ||
-      (!Number.isFinite(input.noDataValue) && !Number.isNaN(input.noDataValue))
-    ) {
+  if (input.noDataValue === 'NaN') noDataValue = Number.NaN
+  else if (input.noDataValue !== undefined) {
+    if (typeof input.noDataValue !== 'number' || Math.abs(input.noDataValue) === Infinity) {
       throw invalidInput('Scientific dataset noDataValue must be finite or NaN')
     }
     noDataValue = input.noDataValue
   }
+  const limits = (value: unknown, name: string) => {
+    if (value === undefined) return
+    const label = `Scientific dataset ${name}`
+    const pair = arrayValue(value, label)
+    if (pair.length !== 2) throw invalidInput(`${label} must hold two numbers`)
+    const low = finiteNumber(pair[0], label)
+    const high = finiteNumber(pair[1], label)
+    if (low > high) throw invalidInput(`${label} must be in ascending order`)
+    return Object.freeze([low, high] as const)
+  }
+  const noDataRange = limits(input.noDataRange, 'noDataRange')
+  const validRange = limits(input.validRange, 'validRange')
+  const label = 'Scientific dataset'
+  const others =
+    input.otherNoDataValues === undefined
+      ? undefined
+      : arrayValue(input.otherNoDataValues, `${label} otherNoDataValues`)
+  if (others && others.length > 256)
+    throw invalidInput(`${label} otherNoDataValues exceed 256 values`)
+  const otherNoDataValues = others?.map((marker) =>
+    finiteNumber(marker, `${label} otherNoDataValues`),
+  )
   const spatialReference =
     input.spatialReference === undefined
       ? undefined
@@ -1167,6 +1297,9 @@ const parseDescriptor = (
     levels,
     capabilities,
     ...(noDataValue === undefined ? {} : { noDataValue }),
+    ...(noDataRange === undefined ? {} : { noDataRange }),
+    ...(otherNoDataValues?.length ? { otherNoDataValues: Object.freeze(otherNoDataValues) } : {}),
+    ...(validRange ? { validRange } : {}),
     ...(spatialReference === undefined ? {} : { spatialReference }),
     ...(metadata === undefined ? {} : { metadata }),
   })
@@ -1177,7 +1310,10 @@ export const validateScientificDatasetDescriptor = (value: unknown): void => {
   parseDescriptor(value, 'validate')
 }
 
-/** Validate and copy the descriptor once into frozen, normalized plain data. */
+/**
+ * Validate and copy the descriptor once into frozen, normalized plain data. JSON has no NaN, so
+ * a serialized descriptor may spell a NaN `noDataValue` as the string `NaN`.
+ */
 export const normalizeScientificDatasetDescriptor = (
   value: unknown,
 ): NormalizedScientificDatasetDescriptor => parseDescriptor(value, 'normalize')
@@ -1207,24 +1343,38 @@ export const supportsScientificPlaneRead = (
 }
 
 /** Report whether the descriptor can read a bounded series along one selected axis. */
-export const supportsScientificSeriesRead = (
-  descriptor: NormalizedScientificDatasetDescriptor,
-  axisId: string,
-): boolean => {
-  if (!descriptor.axes.some((axis) => axis.id === axisId)) return false
-  const seriesReads = descriptor.capabilities.seriesReads
-  if (seriesReads === undefined) return false
-  if (seriesReads.kind === 'any-axis') return true
-  return seriesReads.axes.includes(axisId)
-}
-
-const getResolutionLevel = (
+export const getResolutionLevel = (
   descriptor: NormalizedScientificDatasetDescriptor,
   level: number,
 ): ScientificResolutionLevel => {
   const selected = descriptor.levels.find((candidate) => candidate.level === level)
   if (!selected) throw invalidInput(`Scientific dataset resolution level ${level} is unavailable`)
   return selected
+}
+
+/** The components of one plane. An index of a fixed axis can have a rule of its own. */
+export const resolveScientificPlaneComponents = (
+  { axes, components }: Pick<ScientificDatasetDescriptor, 'axes' | 'components'>,
+  fixedIndices: readonly ScientificAxisIndex[],
+): readonly ScientificComponentDescriptor[] => {
+  let channelUnit: string | undefined
+  for (const { axisId, index } of fixedIndices) {
+    const axis = axes.find(({ id }) => id === axisId)
+    const entry = axis?.entries?.[index]
+    const conversion = entry?.conversion
+    if (conversion) return components.map(({ unit: _unit, ...item }) => ({ ...item, conversion }))
+    if (axis?.kind === 'channel') channelUnit = entry?.unit
+  }
+  const [component] = components
+  if (
+    components.length === 1 &&
+    component &&
+    !component.unit &&
+    !component.conversion &&
+    channelUnit
+  )
+    return [{ ...component, unit: channelUnit }]
+  return components
 }
 
 /** Resolve one complete axis, including its length and coordinates, at a declared level. */
@@ -1239,9 +1389,8 @@ export const resolveScientificAxisAtResolutionLevel = (
   const length = selected.axisLengths.find((axis) => axis.axisId === axisId)?.length
   if (length === undefined)
     throw invalidInput(`Scientific resolution level ${level} omits axis ${axisId}`)
-  const coordinates =
-    selected.axisCoordinates?.find((axis) => axis.axisId === axisId)?.coordinates ??
-    base.coordinates
+  const override = selected.axisCoordinates?.find((axis) => axis.axisId === axisId)
+  const coordinates = override?.coordinates ?? base.coordinates
   if (
     coordinates.type !== 'index' &&
     coordinates.type !== 'linear' &&
@@ -1251,11 +1400,21 @@ export const resolveScientificAxisAtResolutionLevel = (
       `Scientific resolution level ${level} coordinates do not match axis ${axisId}`,
     )
   }
-  const { entries, ...baseWithoutEntries } = base
+  const { entries, unit, calibration, ...identity } = base
+  // A level with its own unit, or without the base calibration, must not inherit the base scale.
+  const inherited =
+    override?.unit === undefined &&
+    (coordinates.type !== 'index' || base.coordinates.type === 'index')
+      ? { unit, calibration }
+      : undefined
+  const levelUnit = override?.unit ?? inherited?.unit
+  const levelCalibration = override?.calibration ?? inherited?.calibration
   return Object.freeze({
-    ...baseWithoutEntries,
+    ...identity,
     length,
     coordinates,
+    ...(levelUnit === undefined ? {} : { unit: levelUnit }),
+    ...(levelCalibration === undefined ? {} : { calibration: levelCalibration }),
     ...(entries === undefined || entries.length !== length ? {} : { entries }),
   })
 }
@@ -1269,6 +1428,20 @@ export const resolveScientificDescriptorAtResolutionLevel = (
   const axes = descriptor.axes.map((axis) =>
     resolveScientificAxisAtResolutionLevel(descriptor, axis.id, level),
   )
+  // A level that declares no position covers the same ground as the full-resolution grid.
+  const spatialReference =
+    selected.spatialReference ??
+    (selected.level === 0
+      ? descriptor.spatialReference
+      : derivedSpatialReference(descriptor, axes, {
+          keepNoData: true,
+          regrid: new Map(
+            descriptor.axes.map((axis, index) => [
+              axis.id,
+              { start: 0, scale: axis.length / (axes[index]?.length ?? axis.length) },
+            ]),
+          ),
+        }))
   return normalizeScientificDatasetDescriptor({
     ...descriptor,
     axes,
@@ -1278,9 +1451,7 @@ export const resolveScientificDescriptorAtResolutionLevel = (
         axisLengths: axes.map((axis) => ({ axisId: axis.id, length: axis.length })),
       },
     ],
-    ...(selected.spatialReference === undefined
-      ? {}
-      : { spatialReference: selected.spatialReference }),
+    spatialReference,
     capabilities: { ...descriptor.capabilities, resolutionLevels: false },
   })
 }
@@ -1290,26 +1461,27 @@ export const normalizeScientificPlaneReadRequest = (
   descriptor: NormalizedScientificDatasetDescriptor,
   request: unknown,
 ): NormalizedScientificPlaneReadRequest => {
-  const input = recordValue(request, 'Scientific plane request')
+  const input = recordValue(request, 'readPlane')
   onlyKeys(
     input,
     ['displayAxes', 'fixedIndices', 'resolutionLevel', 'x', 'y', 'width', 'height', 'signal'],
-    'Scientific plane request',
+    'readPlane',
   )
-  const displayAxesInput = arrayValue(input.displayAxes, 'Scientific plane request.displayAxes')
+  const displayAxesInput = arrayValue(input.displayAxes, 'readPlane.displayAxes')
   if (displayAxesInput.length !== 2) {
-    throw invalidInput('Scientific plane request.displayAxes must contain exactly two axis ids')
+    throw invalidInput('readPlane.displayAxes must contain exactly two axis ids')
   }
-  const horizontal = requiredString(displayAxesInput[0], 'Scientific plane request.displayAxes[0]')
-  const vertical = requiredString(displayAxesInput[1], 'Scientific plane request.displayAxes[1]')
+  const horizontal = requiredString(displayAxesInput[0], 'readPlane.displayAxes[0]')
+  const vertical = requiredString(displayAxesInput[1], 'readPlane.displayAxes[1]')
   if (horizontal === vertical) throw invalidInput('Scientific display axes must be distinct')
   const displayAxes: readonly [horizontal: string, vertical: string] = Object.freeze([
     horizontal,
     vertical,
   ])
   const axisById = new Map(descriptor.axes.map((axis) => [axis.id, axis]))
-  if (!axisById.has(horizontal)) throw invalidInput(`Unknown scientific display axis ${horizontal}`)
-  if (!axisById.has(vertical)) throw invalidInput(`Unknown scientific display axis ${vertical}`)
+  for (const id of displayAxes) {
+    if (!axisById.has(id)) throw invalidInput(`Unknown scientific display axis ${id}`)
+  }
   if (!supportsScientificPlaneRead(descriptor, displayAxes)) {
     throw invalidInput(`Scientific dataset does not support display axes ${horizontal}/${vertical}`)
   }
@@ -1321,9 +1493,12 @@ export const normalizeScientificPlaneReadRequest = (
   const levelDescriptor = getResolutionLevel(descriptor, resolutionLevel)
   const lengths = new Map(levelDescriptor.axisLengths.map((axis) => [axis.axisId, axis.length]))
   const selections = new Map<string, number>()
-  const fixedInputs = arrayValue(input.fixedIndices, 'Scientific plane request.fixedIndices')
+  const fixedInputs = arrayValue(
+    input.fixedIndices,
+    'readPlane.fixedIndices (use fixedIndices: [] for 2D)',
+  )
   for (let index = 0; index < fixedInputs.length; index += 1) {
-    const label = `Scientific plane request.fixedIndices[${index}]`
+    const label = `readPlane.fixedIndices[${index}]`
     const selection = recordValue(fixedInputs[index], label)
     onlyKeys(selection, ['axisId', 'index'], label)
     const axisId = requiredString(selection.axisId, `${label}.axisId`)
@@ -1354,7 +1529,7 @@ export const normalizeScientificPlaneReadRequest = (
     if (axisLength === undefined) throw invalidInput(`Resolution level is missing axis ${axis.id}`)
     const index = selections.get(axis.id)
     if (index === undefined && axisLength !== 1) {
-      throw invalidInput(`Scientific plane request must fix non-singleton axis ${axis.id}`)
+      throw invalidInput(`readPlane must fix non-singleton axis ${axis.id}`)
     }
     fixedIndices.push(Object.freeze({ axisId: axis.id, index: index ?? 0 }))
   }
@@ -1384,7 +1559,7 @@ export const normalizeScientificPlaneReadRequest = (
   }
 
   if (input.signal !== undefined && !(input.signal instanceof AbortSignal)) {
-    throw invalidInput('Scientific plane request.signal must be an AbortSignal')
+    throw invalidInput('readPlane.signal must be an AbortSignal')
   }
 
   return Object.freeze({
@@ -1397,241 +1572,4 @@ export const normalizeScientificPlaneReadRequest = (
     height,
     ...(input.signal === undefined ? {} : { signal: input.signal }),
   })
-}
-
-/** Resolve fixed selections, level dimensions, and one bounded series range before I/O. */
-const normalizeSeriesReadRequest = (
-  descriptor: NormalizedScientificDatasetDescriptor,
-  request: unknown,
-  requireCapability: boolean,
-): NormalizedScientificSeriesReadRequest => {
-  const input = recordValue(request, 'Scientific series request')
-  onlyKeys(
-    input,
-    ['axisId', 'fixedIndices', 'resolutionLevel', 'start', 'length', 'signal'],
-    'Scientific series request',
-  )
-  const axisId = requiredString(input.axisId, 'Scientific series request.axisId')
-  const axisById = new Map(descriptor.axes.map((axis) => [axis.id, axis]))
-  if (!axisById.has(axisId)) throw invalidInput(`Unknown scientific series axis ${axisId}`)
-  if (requireCapability && !supportsScientificSeriesRead(descriptor, axisId)) {
-    throw invalidInput(`Scientific dataset does not support series axis ${axisId}`)
-  }
-
-  const resolutionLevel = nonNegativeInteger(
-    input.resolutionLevel ?? 0,
-    'Scientific series resolutionLevel',
-  )
-  const levelDescriptor = getResolutionLevel(descriptor, resolutionLevel)
-  const lengths = new Map(levelDescriptor.axisLengths.map((axis) => [axis.axisId, axis.length]))
-  const selections = new Map<string, number>()
-  const fixedInputs = arrayValue(input.fixedIndices, 'Scientific series request.fixedIndices')
-  for (let index = 0; index < fixedInputs.length; index += 1) {
-    const label = `Scientific series request.fixedIndices[${index}]`
-    const selection = recordValue(fixedInputs[index], label)
-    onlyKeys(selection, ['axisId', 'index'], label)
-    const fixedAxisId = requiredString(selection.axisId, `${label}.axisId`)
-    if (!axisById.has(fixedAxisId)) {
-      throw invalidInput(`Scientific fixed index names unknown axis ${fixedAxisId}`)
-    }
-    if (fixedAxisId === axisId) {
-      throw invalidInput(`Scientific series axis ${fixedAxisId} must not also be fixed`)
-    }
-    if (selections.has(fixedAxisId)) {
-      throw invalidInput(`Scientific fixed index repeats axis ${fixedAxisId}`)
-    }
-    const fixedAxisLength = lengths.get(fixedAxisId)
-    if (fixedAxisLength === undefined) {
-      throw invalidInput(`Resolution level is missing axis ${fixedAxisId}`)
-    }
-    const selectedIndex = nonNegativeInteger(
-      selection.index,
-      `Scientific fixed index for ${fixedAxisId}`,
-    )
-    if (selectedIndex >= fixedAxisLength) {
-      throw invalidInput(`Scientific fixed index for ${fixedAxisId} is outside the selected level`)
-    }
-    selections.set(fixedAxisId, selectedIndex)
-  }
-
-  const fixedIndices: ScientificAxisIndex[] = []
-  for (const axis of descriptor.axes) {
-    if (axis.id === axisId) continue
-    const fixedAxisLength = lengths.get(axis.id)
-    if (fixedAxisLength === undefined) {
-      throw invalidInput(`Resolution level is missing axis ${axis.id}`)
-    }
-    const index = selections.get(axis.id)
-    if (index === undefined && fixedAxisLength !== 1) {
-      throw invalidInput(`Scientific series request must fix non-singleton axis ${axis.id}`)
-    }
-    fixedIndices.push(Object.freeze({ axisId: axis.id, index: index ?? 0 }))
-  }
-
-  const axisLength = lengths.get(axisId)
-  if (axisLength === undefined) throw invalidInput(`Resolution level is missing axis ${axisId}`)
-  const start = nonNegativeInteger(input.start ?? 0, 'Scientific series start')
-  const length = positiveInteger(input.length ?? axisLength - start, 'Scientific series length')
-  if (start > axisLength || length > axisLength - start) {
-    throw invalidInput('Scientific series range is outside the selected resolution level')
-  }
-  if (!descriptor.capabilities.regionReads && (start !== 0 || length !== axisLength)) {
-    throw invalidInput('Scientific dataset does not support region reads')
-  }
-  if (input.signal !== undefined && !(input.signal instanceof AbortSignal)) {
-    throw invalidInput('Scientific series request.signal must be an AbortSignal')
-  }
-
-  return Object.freeze({
-    axisId,
-    fixedIndices: Object.freeze(fixedIndices),
-    resolutionLevel,
-    start,
-    length,
-    ...(input.signal === undefined ? {} : { signal: input.signal }),
-  })
-}
-
-export const normalizeScientificSeriesReadRequest = (
-  descriptor: NormalizedScientificDatasetDescriptor,
-  request: unknown,
-): NormalizedScientificSeriesReadRequest => normalizeSeriesReadRequest(descriptor, request, true)
-
-const compactPlaneBlockToSeries = (
-  block: RasterBlock,
-  horizontal: boolean,
-): ScientificSeriesBlock => {
-  if (
-    !Number.isSafeInteger(block.x) ||
-    block.x < 0 ||
-    !Number.isSafeInteger(block.y) ||
-    block.y < 0 ||
-    !Number.isSafeInteger(block.width) ||
-    !Number.isSafeInteger(block.height)
-  ) {
-    throw invalidInput('Scientific plane-series adapter received invalid block dimensions')
-  }
-  const length = horizontal ? block.width : block.height
-  const crossLength = horizontal ? block.height : block.width
-  if (length < 1 || crossLength !== 1) {
-    throw invalidInput('Scientific plane-series adapter requires one-pixel-wide source blocks')
-  }
-  const bytesPerSample = rasterSampleBytes(block.format.sampleType)
-  const channels = block.format.channels
-  if (!Number.isSafeInteger(channels) || channels < 1) {
-    throw invalidInput('Scientific plane-series adapter received an invalid channel count')
-  }
-  const rowBytes = block.width * bytesPerSample * (block.format.planar ? 1 : channels)
-  if (
-    !Number.isSafeInteger(rowBytes) ||
-    !Number.isSafeInteger(block.stride) ||
-    block.stride < rowBytes
-  ) {
-    throw invalidInput('Scientific plane-series adapter received an invalid row stride')
-  }
-  const occupiedPlaneBytes = block.stride * (block.height - 1) + rowBytes
-  const planeStride = block.format.planar ? block.planeStride : occupiedPlaneBytes
-  if (
-    !Number.isSafeInteger(occupiedPlaneBytes) ||
-    planeStride === undefined ||
-    !Number.isSafeInteger(planeStride) ||
-    planeStride < occupiedPlaneBytes
-  ) {
-    throw invalidInput('Scientific plane-series adapter received an invalid plane stride')
-  }
-  const requiredBytes = block.format.planar
-    ? planeStride * (channels - 1) + occupiedPlaneBytes
-    : occupiedPlaneBytes
-  if (!Number.isSafeInteger(requiredBytes) || block.data.byteLength < requiredBytes) {
-    throw invalidInput('Scientific plane-series adapter received truncated sample data')
-  }
-  const outputBytes = length * channels * bytesPerSample
-  if (!Number.isSafeInteger(outputBytes)) {
-    throw invalidInput('Scientific plane-series adapter output is too large')
-  }
-  const data = new Uint8Array(outputBytes)
-  for (let point = 0; point < length; point += 1) {
-    const x = horizontal ? point : 0
-    const y = horizontal ? 0 : point
-    for (let channel = 0; channel < channels; channel += 1) {
-      const sourceOffset = block.format.planar
-        ? channel * planeStride + y * block.stride + x * bytesPerSample
-        : y * block.stride + (x * channels + channel) * bytesPerSample
-      const outputOffset = block.format.planar
-        ? channel * length * bytesPerSample + point * bytesPerSample
-        : (point * channels + channel) * bytesPerSample
-      data.set(block.data.subarray(sourceOffset, sourceOffset + bytesPerSample), outputOffset)
-    }
-  }
-  return Object.freeze({
-    start: horizontal ? block.x : block.y,
-    length,
-    format: Object.freeze({ ...block.format }),
-    data,
-  })
-}
-
-/**
- * Bounded fallback that extracts one row or column from an existing native plane reader.
- * The adapter compacts each emitted source block independently and never materializes the series.
- */
-export const readScientificSeriesFromPlane = async function* (
-  dataset: ScientificDataset,
-  displayAxes: readonly [horizontal: string, vertical: string],
-  request: Readonly<ScientificSeriesReadRequest>,
-): AsyncGenerator<ScientificSeriesBlock> {
-  const normalized = normalizeSeriesReadRequest(dataset.descriptor, request, false)
-  if (!supportsScientificPlaneRead(dataset.descriptor, displayAxes)) {
-    throw invalidInput(
-      `Scientific dataset does not support plane axes ${displayAxes[0]}/${displayAxes[1]}`,
-    )
-  }
-  const horizontal = displayAxes[0] === normalized.axisId
-  const vertical = displayAxes[1] === normalized.axisId
-  if (horizontal === vertical) {
-    throw invalidInput(
-      `Scientific plane-series adapter display axes must contain series axis ${normalized.axisId} exactly once`,
-    )
-  }
-  const crossAxisId = horizontal ? displayAxes[1] : displayAxes[0]
-  const crossIndex = normalized.fixedIndices.find((entry) => entry.axisId === crossAxisId)
-  if (crossIndex === undefined) {
-    throw invalidInput(`Scientific series request must fix plane cross-axis ${crossAxisId}`)
-  }
-  const fixedIndices = normalized.fixedIndices.filter((entry) => entry.axisId !== crossAxisId)
-  const planeRequest: ScientificPlaneReadRequest = {
-    displayAxes,
-    fixedIndices,
-    resolutionLevel: normalized.resolutionLevel,
-    x: horizontal ? normalized.start : crossIndex.index,
-    y: horizontal ? crossIndex.index : normalized.start,
-    width: horizontal ? normalized.length : 1,
-    height: horizontal ? 1 : normalized.length,
-    ...(normalized.signal === undefined ? {} : { signal: normalized.signal }),
-  }
-  let nextStart = normalized.start
-  for await (const block of dataset.readPlane(planeRequest)) {
-    try {
-      normalized.signal?.throwIfAborted()
-      const blockStart = horizontal ? block.x : block.y
-      const blockLength = horizontal ? block.width : block.height
-      const blockCrossIndex = horizontal ? block.y : block.x
-      if (
-        blockStart !== nextStart ||
-        blockCrossIndex !== crossIndex.index ||
-        blockLength > normalized.start + normalized.length - nextStart ||
-        block.format.sampleType !== dataset.descriptor.sampleType ||
-        block.format.channels !== dataset.descriptor.components.length
-      ) {
-        throw invalidInput('Scientific plane-series adapter received incompatible source blocks')
-      }
-      yield compactPlaneBlockToSeries(block, horizontal)
-      nextStart += blockLength
-    } finally {
-      block.release?.()
-    }
-  }
-  if (nextStart !== normalized.start + normalized.length) {
-    throw invalidInput('Scientific plane-series adapter received incomplete source blocks')
-  }
 }

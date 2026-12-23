@@ -6,6 +6,8 @@ export type {
   ImageLibraryRegistration,
   ImageResizeAccelerator,
 } from './accelerator.ts'
+export type { CompositeBlend } from './blend.ts'
+export { openImage, run, runMany } from './blocks/open-node.ts'
 export type {
   BuiltInFormat,
   ChromaSubsampling,
@@ -34,6 +36,16 @@ export type {
   PixelRange,
   PixelTransferFunction,
 } from './color.ts'
+export type {
+  Change,
+  ChangeCode,
+  ConvertFacts,
+  ConvertInput,
+  ConvertOptions,
+  ConvertPlan,
+  ConvertRecipe,
+  ConvertResult,
+} from './convert/public.ts'
 export type { ImageErrorCode } from './errors.ts'
 export { ImageError } from './errors.ts'
 export type {
@@ -44,8 +56,20 @@ export type {
   NodeImageLibraryOptions,
 } from './image.ts'
 export { createImageLibrary } from './image.ts'
+export type {
+  CreateImageOptions,
+  ImageChannel,
+  ImageFileOptions,
+  ImageOutputInfo,
+  ImageOverlay,
+  ImageWriteInfo,
+  ImageWriteOptions,
+  RawOutputOptions,
+} from './image-core.ts'
+export type { Inspection, InspectionOptions } from './inspect/types.ts'
 export type { ImageLimitOptions, ImageLimits } from './limits.ts'
 export { defaultImageLimits } from './limits.ts'
+export { convert, convertMany, explainConvert, inspect } from './node-functions.ts'
 export { BufferSink, FileSink } from './node-sink.ts'
 export type { ImageInput } from './node-source.ts'
 export { FileSource } from './node-source.ts'
@@ -53,14 +77,11 @@ export type {
   AlphaRemoval,
   AvifEncodeOptions,
   Background,
-  BmpEncodeOptions,
-  ConvertiblePixelFormat,
-  CompositeGravity,
   BlurOptions,
+  BmpEncodeOptions,
+  CompositeGravity,
   CompositeOptions,
-  TextOptions,
-  TextFont,
-  ModulateOptions,
+  ConvertiblePixelFormat,
   ConvertPixelFormatOptions,
   CropOptions,
   GifEncodeOptions,
@@ -70,6 +91,7 @@ export type {
   JpegXlEncodeOptions,
   LutOptions,
   LutPixelFormat,
+  ModulateOptions,
   NetpbmEncodeOptions,
   PamEncodeOptions,
   PbmEncodeOptions,
@@ -85,6 +107,8 @@ export type {
   ResizePosition,
   RotateOptions,
   SharpenOptions,
+  TextFont,
+  TextOptions,
   TgaEncodeOptions,
   TiffEncodeOptions,
   WebpEncodeOptions,
@@ -97,12 +121,10 @@ export type {
   PixelStorageDescriptor,
 } from './pixel.ts'
 export { BufferPool, pixelBytesPerPixel, pixelStorage } from './pixel.ts'
+export type { RawData, RawInputOptions } from './raw-input.ts'
+export type { RawPixels } from './raw-output.ts'
 export type { ResizeBoxSession, ResizeFilterRequest, ResizeFilterSession } from './resize.ts'
 export type { ImageSink } from './sink.ts'
 export { Uint8ArraySink } from './sink.ts'
 export type { ImageSource, ImageSourceReadOptions } from './source.ts'
 export { BlobSource, MemorySource } from './source.ts'
-
-export type { RawInputOptions, RawData } from './raw-input.ts'
-export type { RawOutputOptions } from './image-core.ts'
-export type { RawPixels } from './raw-output.ts'

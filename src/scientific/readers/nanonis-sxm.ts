@@ -2,7 +2,7 @@ import type { AbortOptions } from '../../abort.ts'
 import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, truncatedInput, unsupportedOperation } from '../../errors.ts'
 import type { RasterBlock } from '../../raster.ts'
-import { readExactly, type ImageSource } from '../../source.ts'
+import { type ImageSource, readExactly } from '../../source.ts'
 import type {
   NormalizedScientificDatasetDescriptor,
   ScientificDataset,
@@ -14,6 +14,7 @@ import {
   normalizeScientificMetadataObject,
   normalizeScientificPlaneReadRequest,
 } from '../dataset.ts'
+import { oneTileShape } from '../plane-storage.ts'
 import type {
   ScientificDocument,
   ScientificOpenContext,
@@ -257,6 +258,7 @@ class SxmDataset implements ScientificDataset {
   readonly #width: number
   readonly #height: number
   readonly #rowsPerBlock: number
+  readonly storage: ReturnType<typeof oneTileShape>
 
   constructor(
     source: ImageSource,
@@ -270,6 +272,7 @@ class SxmDataset implements ScientificDataset {
     this.#width = parsed.width
     this.#height = parsed.height
     this.#rowsPerBlock = rowsPerBlock
+    this.storage = oneTileShape(parsed.width, 1)
     this.descriptor = normalizeScientificDatasetDescriptor({
       schemaVersion: 1,
       axes: [
@@ -352,6 +355,7 @@ class SxmDataset implements ScientificDataset {
           row * rowBytes,
         )
       }
+      this.storage.counts.tiles += height
       yield {
         x: selected.x,
         y: selected.y + localY,

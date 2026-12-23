@@ -10,6 +10,8 @@ import {
   normalizeScientificDatasetDescriptor,
   normalizeScientificPlaneReadRequest,
   resolveScientificAxisAtResolutionLevel,
+  resolveScientificDescriptorAtResolutionLevel,
+  resolveScientificPlaneComponents,
 } from './dataset.ts'
 import { isScientificDataset } from './dataset-adapters.ts'
 import type {
@@ -18,30 +20,10 @@ import type {
   RasterChannelInfo,
   RasterPlaneRequest,
 } from './legacy-dataset.ts'
-import type { NumericArray, NumericTile, NumericTileSource } from './numeric-tile.ts'
-import {
-  rasterBlockToNumericTile,
-  resolveNumericTileSource,
-  validateNumericTile,
-} from './numeric-tile.ts'
 import { writeRasterSample } from './samples.ts'
-
-type NumberNumericArray = Exclude<NumericArray, BigUint64Array | BigInt64Array>
-
-const numericSource = (dataset: ScientificDataset): NumericTileSource =>
-  resolveNumericTileSource(dataset, {
-    ...(dataset.descriptor.sampleType === 'uint64' || dataset.descriptor.sampleType === 'int64'
-      ? { targetSampleType: 'float64' }
-      : {}),
-  })
-
-const numberTileData = (tile: NumericTile): NumberNumericArray => {
-  validateNumericTile(tile)
-  if (tile.data instanceof BigUint64Array || tile.data instanceof BigInt64Array) {
-    throw invalidInput('Scientific 64-bit integer values must be exactly convertible to float64')
-  }
-  return tile.data
-}
+import { noDataFields, scalarNoData, usableScalar } from './scalar-no-data.ts'
+import { readLegacyScalarStrips, readScalarStrips, type ScalarStrip } from './scalar-strips.ts'
+import { derivedSpatialReference } from './spatial-reference.ts'
 
 export type ScientificSliceAxis = 'xy' | 'xz' | 'yz'
 export type ScientificProjectionMode = 'max' | 'min' | 'mean'
@@ -129,49 +111,33 @@ const validateDerivedRequest = (
   return { x, y, width: selectedWidth, height: selectedHeight }
 }
 
-const readScalarRegion = async (
-  dataset: MultidimensionalRasterDataset,
-  request: Readonly<RasterPlaneRequest>,
-): Promise<Float64Array> => {
-  const expectedX = request.x ?? 0
-  const expectedWidth = request.width ?? dataset.sizeX
-  const expectedHeight = request.height ?? dataset.sizeY
-  const values = new Float64Array(expectedWidth * expectedHeight)
-  let expectedY = request.y ?? 0
-  for await (const block of dataset.readPlane(request)) {
-    const tile = rasterBlockToNumericTile(block, {
-      ...(block.format.sampleType === 'uint64' || block.format.sampleType === 'int64'
-        ? { targetSampleType: 'float64' }
-        : {}),
-      ...(request.signal === undefined ? {} : { signal: request.signal }),
-    })
-    try {
-      if (
-        tile.x !== expectedX ||
-        tile.y !== expectedY ||
-        tile.width !== expectedWidth ||
-        tile.componentCount !== 1
-      ) {
-        throw invalidInput('Scientific dataset emitted non-contiguous plane blocks')
-      }
-      const input = numberTileData(tile)
-      for (let row = 0; row < tile.height; row += 1) {
-        const sourceRow = row * tile.rowStrideElements
-        for (let x = 0; x < tile.width; x += 1) {
-          const target = (tile.y - (request.y ?? 0) + row) * expectedWidth + x
-          values[target] = input[sourceRow + x] ?? Number.NaN
-        }
-      }
-      expectedY += tile.height
-    } finally {
-      tile.release()
+const collectStrips = async (strips: AsyncIterable<ScalarStrip>, length: number) => {
+  const values = new Float64Array(length)
+  let offset = 0
+  for await (const strip of strips) {
+    if (strip.width === strip.rowStrideElements) {
+      const count = strip.height * strip.width
+      values.set(strip.data.subarray(0, count), offset)
+      offset += count
+      continue
     }
-  }
-  if (expectedY !== (request.y ?? 0) + expectedHeight) {
-    throw invalidInput('Scientific dataset emitted an incomplete plane')
+    for (let row = 0; row < strip.height; row++) {
+      const start = row * strip.rowStrideElements
+      values.set(strip.data.subarray(start, start + strip.width), offset)
+      offset += strip.width
+    }
   }
   return values
 }
+
+const readScalarRegion = (
+  dataset: MultidimensionalRasterDataset,
+  request: Readonly<RasterPlaneRequest>,
+): Promise<Float64Array> =>
+  collectStrips(
+    readLegacyScalarStrips(dataset, request),
+    (request.width ?? dataset.sizeX) * (request.height ?? dataset.sizeY),
+  )
 
 const sliceGeometry = (
   dataset: MultidimensionalRasterDataset,
@@ -228,6 +194,9 @@ class VolumeSliceDataset implements MultidimensionalRasterDataset {
   readonly originX?: PhysicalPixelSize
   readonly originY?: PhysicalPixelSize
   readonly noDataValue?: number
+  readonly noDataRange?: readonly [low: number, high: number]
+  readonly otherNoDataValues?: readonly number[]
+  readonly validRange?: readonly [minimum: number, maximum: number]
   readonly metadata: Readonly<Record<string, string>>
   readonly #source: MultidimensionalRasterDataset
   readonly #axis: ScientificSliceAxis
@@ -256,7 +225,7 @@ class VolumeSliceDataset implements MultidimensionalRasterDataset {
     if (geometry.physicalSizeY !== undefined) this.physicalSizeY = geometry.physicalSizeY
     if (geometry.originX !== undefined) this.originX = geometry.originX
     if (geometry.originY !== undefined) this.originY = geometry.originY
-    if (source.noDataValue !== undefined) this.noDataValue = source.noDataValue
+    Object.assign(this, noDataFields(source))
     this.metadata = Object.freeze({
       ...(source.metadata ?? {}),
       derivedOperation: `${axis} slice`,
@@ -334,11 +303,6 @@ const projectionSampleType = (
   return integer ? 'float64' : sourceSampleType
 }
 
-const usableProjectionValue = (value: number, noDataValue: number | undefined): boolean =>
-  Number.isFinite(value) &&
-  (noDataValue === undefined ||
-    (Number.isNaN(noDataValue) ? !Number.isNaN(value) : value !== noDataValue))
-
 class VolumeProjectionDataset implements MultidimensionalRasterDataset {
   readonly sizeX: number
   readonly sizeY: number
@@ -389,6 +353,7 @@ class VolumeProjectionDataset implements MultidimensionalRasterDataset {
     const region = validateDerivedRequest(request, this.sizeX, this.sizeY)
     const bytesPerSample = rasterSampleBytes(this.sampleType)
     const rowBytes = region.width * bytesPerSample
+    const missing = scalarNoData(this.#source)
     for (let localY = 0; localY < region.height; localY += this.#rowsPerBlock) {
       const blockHeight = Math.min(this.#rowsPerBlock, region.height - localY)
       const sampleCount = region.width * blockHeight
@@ -407,7 +372,7 @@ class VolumeProjectionDataset implements MultidimensionalRasterDataset {
         })
         for (let index = 0; index < sampleCount; index += 1) {
           const value = plane[index] ?? Number.NaN
-          if (!usableProjectionValue(value, this.#source.noDataValue)) continue
+          if (!usableScalar(value, missing)) continue
           if (this.#mode === 'mean') {
             values[index] = (counts[index] === 0 ? 0 : (values[index] ?? 0)) + value
           } else if (this.#mode === 'min') {
@@ -446,14 +411,25 @@ class VolumeProjectionDataset implements MultidimensionalRasterDataset {
 const scientificDerivedDescriptor = (
   source: ScientificDataset,
   displayAxes: readonly [string, string],
+  fixedIndices: readonly ScientificAxisIndex[],
   sampleType: RasterSampleType,
   operation: string,
+  /** The output still stores source values, so the source marker still applies. */
+  keepNoData: boolean,
 ): NormalizedScientificDatasetDescriptor => {
   const axes = displayAxes.map((axisId) => {
     const axis = source.descriptor.axes.find((candidate) => candidate.id === axisId)
     if (axis === undefined) throw invalidInput(`Scientific volume axis ${axisId} is unknown`)
     return axis
   })
+  const spatialReference = (level: number) => {
+    const resolved = resolveScientificDescriptorAtResolutionLevel(source.descriptor, level)
+    return derivedSpatialReference(
+      resolved,
+      resolved.axes.filter(({ id }) => displayAxes.includes(id)),
+      { keepNoData },
+    )
+  }
   const levels = source.descriptor.levels.map((level) => ({
     level: level.level,
     axisLengths: displayAxes.map((axisId) => {
@@ -468,18 +444,21 @@ const scientificDerivedDescriptor = (
             displayAxes.includes(entry.axisId),
           ),
         }),
+    ...(level.spatialReference === undefined
+      ? {}
+      : { spatialReference: spatialReference(level.level) }),
   }))
   return normalizeScientificDatasetDescriptor({
     schemaVersion: 1,
     axes,
     sampleType,
-    components: source.descriptor.components,
+    components: resolveScientificPlaneComponents(source.descriptor, fixedIndices),
     levels,
-    ...(source.descriptor.noDataValue === undefined || sampleType === 'float64'
-      ? sampleType === 'float64'
-        ? { noDataValue: Number.NaN }
-        : {}
-      : { noDataValue: source.descriptor.noDataValue }),
+    ...(sampleType === 'float64' && (!keepNoData || source.descriptor.noDataValue === undefined)
+      ? { noDataValue: Number.NaN }
+      : {}),
+    ...(sampleType === 'float64' && !keepNoData ? {} : noDataFields(source.descriptor)),
+    spatialReference: spatialReference(0),
     metadata: {
       source: source.descriptor.metadata ?? {},
       derived: { operation },
@@ -509,8 +488,10 @@ class ScientificSliceDataset implements ScientificDataset {
     this.descriptor = scientificDerivedDescriptor(
       source,
       selection.displayAxes,
+      this.#fixedIndices,
       source.descriptor.sampleType,
       `slice ${selection.displayAxes.join('/')}`,
+      true,
     )
   }
 
@@ -540,41 +521,7 @@ const readScientificScalarRegion = async (
   request: Readonly<ScientificPlaneReadRequest>,
 ): Promise<Float64Array> => {
   const normalized = normalizeScientificPlaneReadRequest(dataset.descriptor, request)
-  const source = numericSource(dataset)
-  const values = new Float64Array(normalized.width * normalized.height)
-  let expectedY = normalized.y
-  for await (const tile of source.readNumericTiles({
-    ...normalized,
-    ...(dataset.descriptor.sampleType === 'uint64' || dataset.descriptor.sampleType === 'int64'
-      ? { targetSampleType: 'float64' }
-      : {}),
-  })) {
-    try {
-      if (
-        tile.x !== normalized.x ||
-        tile.y !== expectedY ||
-        tile.width !== normalized.width ||
-        tile.componentCount !== 1
-      ) {
-        throw invalidInput('Scientific dataset emitted non-contiguous scalar plane blocks')
-      }
-      const input = numberTileData(tile)
-      for (let row = 0; row < tile.height; row += 1) {
-        const sourceRow = row * tile.rowStrideElements
-        for (let x = 0; x < tile.width; x += 1) {
-          const target = (tile.y - normalized.y + row) * normalized.width + x
-          values[target] = input[sourceRow + x] ?? Number.NaN
-        }
-      }
-      expectedY += tile.height
-    } finally {
-      tile.release()
-    }
-  }
-  if (expectedY !== normalized.y + normalized.height) {
-    throw invalidInput('Scientific dataset emitted an incomplete scalar plane')
-  }
-  return values
+  return collectStrips(readScalarStrips(dataset, normalized), normalized.width * normalized.height)
 }
 
 class ScientificProjectionDataset implements ScientificDataset {
@@ -597,6 +544,8 @@ class ScientificProjectionDataset implements ScientificDataset {
     if (reductionAxis === undefined) {
       throw invalidInput(`Scientific projection axis ${options.axis} is unknown`)
     }
+    if (reductionAxis.entries?.some(({ conversion }) => conversion))
+      throw invalidInput('Cannot project samples that follow different rules')
     if (options.fixedIndices.some((selection) => selection.axisId === options.axis)) {
       throw invalidInput('Scientific projection axis must not also have a fixed index')
     }
@@ -624,8 +573,10 @@ class ScientificProjectionDataset implements ScientificDataset {
     this.descriptor = scientificDerivedDescriptor(
       source,
       selection.displayAxes,
+      this.#fixedIndices,
       sampleType,
       `${options.mode} projection over ${options.axis}`,
+      false,
     )
   }
 
@@ -643,6 +594,7 @@ class ScientificProjectionDataset implements ScientificDataset {
       this.#axis,
       normalized.resolutionLevel,
     ).length
+    const missing = scalarNoData(this.#source.descriptor, normalized.resolutionLevel)
     for (let localY = 0; localY < normalized.height; localY += this.#rowsPerBlock) {
       const blockHeight = Math.min(this.#rowsPerBlock, normalized.height - localY)
       const sampleCount = normalized.width * blockHeight
@@ -662,7 +614,7 @@ class ScientificProjectionDataset implements ScientificDataset {
         })
         for (let index = 0; index < sampleCount; index += 1) {
           const value = plane[index] ?? Number.NaN
-          if (!usableProjectionValue(value, this.#source.descriptor.noDataValue)) continue
+          if (!usableScalar(value, missing)) continue
           if (this.#mode === 'mean') {
             values[index] = (counts[index] === 0 ? 0 : (values[index] ?? 0)) + value
           } else if (this.#mode === 'min') {
@@ -743,8 +695,8 @@ export function sliceScientificVolume(
  * Returns a lazy maximum, minimum, or mean projection along Z. Each output block
  * scans all contributing Z planes but retains only `rowsPerBlock` output rows,
  * one float accumulator per output sample, and one count per output sample.
- * NaN, infinity, and the source no-data value are ignored. A location with no
- * valid contributing sample is NaN. Mean output is float64.
+ * NaN, infinity, and samples that match a source no-data marker are ignored. A
+ * location with no valid contributing sample is NaN. Mean output is float64.
  */
 export function projectScientificVolume(
   dataset: MultidimensionalRasterDataset,

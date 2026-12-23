@@ -3,9 +3,10 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { build } from 'esbuild'
+import { jpegXlWorkbenchPng } from '../benchmark/jpegxl/workbench-fixture.ts'
 import { geoShowcaseSourceAliases } from './geo-showcase-build.ts'
 import { geoShowcaseZarrResources } from './geo-showcase-fixtures.ts'
-import { jpegXlWorkbenchPng } from '../benchmark/jpegxl/workbench-fixture.ts'
+import { jpegXlAnimationExample } from './jpegxl-showcase-assets.ts'
 
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const featureTourPrefix = '/fixtures/ome-zarr-feature-tour/'
@@ -112,6 +113,15 @@ export const loadDocsDevAsset = async (pathname: string): Promise<DocsDevAsset |
 
   if (pathname === '/demo-data/jpegxl-pixel-lossless.png') {
     return { body: jpegXlWorkbenchPng(), contentType: 'image/png' }
+  }
+  if (pathname === '/demo-data/jpegxl-animation.jxl') {
+    return { body: await jpegXlAnimationExample(), contentType: 'image/jxl' }
+  }
+
+  // Vite answers a request for the first byte with the whole file.
+  if (pathname === '/demo-data/app/satellite.tif') {
+    const body = await readFile(resolve(repositoryRoot, 'docs-astro/public', pathname.slice(1)))
+    return { body, contentType: 'image/tiff', rangeCapable: true }
   }
 
   const jpegXlDemoAsset = jpegXlDemoAssets[pathname]

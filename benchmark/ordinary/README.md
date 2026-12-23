@@ -2,18 +2,19 @@
 
 ## Quick answer
 
-- Sharp was fastest on all three Node jobs. PureJsImage used the least
-  peak memory on the six-file upload and the size-limited JPEG.
+- Sharp was fastest on all three Node jobs. PureJsImage had the lowest
+  peak memory on each job.
 - PureJsImage wrote the smallest lossless screenshot at 1,608,884 bytes.
-  Sharp finished in 113 ms and PureJsImage took 626 ms.
+  Sharp finished in 143 ms and PureJsImage took 635 ms.
 - Moving the thumbnail to a Web Worker reduced the median longest gap
-  in the page timer from 192.0 to 4.2 ms. The JPEG was identical.
+  in the page timer from 243.2 to 4.4 ms. The JPEG was identical.
 - WebP effort 6 saved about 7% on Tundra at the same visual score.
   Sharp and jSquash still wrote smaller files on Tundra and the logo.
 
 [Raw Node trials](../results/public/ordinary-jobs.json) ·
 [Browser trials](../results/public/browser-thumbnail.json) ·
-[WebP quality curves](../results/public/webp-quality.json)
+[WebP quality curves](../results/public/webp-quality.json) ·
+[Dithered PNG, Zstd and lossless WebP](codec-changes.md)
 
 The [December 2026 Node.js JPEG study](jpeg-2026/) runs five published
 libraries on two encodings of one 12 MP photo. It measures first and third
@@ -22,9 +23,10 @@ the jobs below.
 
 ## Reproduce the measurements
 
-Run from the repository root with Node 24, the locked development packages
-and the pinned [fixtures](../README.md#corpus). The browser test needs
-Chrome and `ps` on Linux. For WebP, build the
+Run from the repository root with the Node version in `.nvmrc`, the locked
+development packages and the pinned [fixtures](../README.md#corpus).
+The browser test uses installed Chrome by default. The run below uses
+Playwright's Chrome for Testing and `ps` on Linux. For WebP, build the
 [libjxl metric tools](../README.md#encoder-file-size-and-visual-quality)
 and set `QUALITY_METRICS_DIR` to the directory containing `ssimulacra2`.
 
@@ -32,13 +34,16 @@ and set `QUALITY_METRICS_DIR` to the directory containing `ssimulacra2`.
 npm ci
 npm run fixtures:prepare
 npm run bench:ordinary
-npm run bench:browser-thumbnail
+npx playwright install --no-shell chromium
+npm run bench:browser-thumbnail -- --chrome-for-testing
 npm run bench:webp-quality
 ```
 
 These commands replace the three local reports linked above. They record
-versions, hashes and individual trials. PureJsImage ran from the local checkout. The December 12 measurements used
-Node 24.16.0 on Linux 7.0.0-44-generic with an Intel Core i7-10700.
+versions, hashes and individual trials. PureJsImage ran from the local checkout at
+`cb079dea`. The December 16 measurements used Node 26.15.0 on Linux 6.18.64
+with an AMD EPYC 9V74 and a four-CPU quota. The Node jobs used Jimp 2.3.1,
+ImageScript 4.4.1, Sharp 0.35.5 and image-js 1.7.0.
 The machine ran the jobs one at a time. The results describe this host.
 Lambda concurrency, memory tiers and cost need a separate run.
 
@@ -58,22 +63,22 @@ Lambda concurrency, memory tiers and cost need a separate run.
 
 | Job | Library | Cold ms | Warm ms (range) | Jobs/s | Peak MiB | Output bytes |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| Upload | PureJsImage | 778 | 673 (655 to 692) | 1.49 | 136 | 987,532 |
-| Upload | Sharp | 410 | 351 (351 to 353) | 2.85 | 190 | 952,857 |
-| Upload | ImageScript | 1317 | 1140 (1099 to 1267) | 0.88 | 289 | 845,703 |
-| Upload | jSquash | 2604 | 2173 (2167 to 2178) | 0.46 | 607 | 933,196 |
-| Attachment | PureJsImage | 925 | 872 (865 to 876) | 1.15 | 140 | 446,039 |
-| Attachment | Sharp | 350 | 290 (289 to 295) | 3.45 | 275 | 446,481 |
-| Attachment | Jimp | 5153 | 4914 (4910 to 4918) | 0.20 | 672 | 449,077 |
-| Attachment | image-js | 2573 | 2234 (2231 to 2290) | 0.45 | 639 | 446,935 |
-| Attachment | ImageScript | 1342 | 1145 (1136 to 1210) | 0.87 | 262 | 447,378 |
-| Attachment | jSquash | 5615 | 5172 (5156 to 5179) | 0.19 | 640 | 440,140 |
-| Screenshot | PureJsImage | 711 | 626 (621 to 628) | 1.60 | 150 | 1,608,884 |
-| Screenshot | Sharp | 160 | 113 (113 to 115) | 8.86 | 144 | 2,368,911 |
-| Screenshot | Jimp | 1220 | 1056 (1048 to 1105) | 0.95 | 419 | 5,860,708 |
-| Screenshot | image-js | 1153 | 894 (890 to 916) | 1.12 | 362 | 2,532,491 |
-| Screenshot | ImageScript | 627 | 521 (507 to 549) | 1.92 | 262 | 2,500,877 |
-| Screenshot | jSquash | 382 | 259 (257 to 276) | 3.86 | 228 | 9,041,423 |
+| Upload | PureJsImage | 852 | 756 (739 to 801) | 1.32 | 132 | 964,290 |
+| Upload | Sharp | 438 | 401 (376 to 419) | 2.49 | 199 | 952,857 |
+| Upload | ImageScript | 1456 | 1296 (1081 to 1513) | 0.77 | 327 | 845,703 |
+| Upload | jSquash | 3372 | 1848 (1838 to 1910) | 0.54 | 617 | 933,196 |
+| Attachment | PureJsImage | 923 | 867 (861 to 930) | 1.15 | 138 | 443,865 |
+| Attachment | Sharp | 451 | 316 (298 to 339) | 3.17 | 286 | 446,481 |
+| Attachment | Jimp | 3470 | 3249 (3224 to 3440) | 0.31 | 353 | 446,635 |
+| Attachment | image-js | 2676 | 2242 (2178 to 2482) | 0.45 | 574 | 446,935 |
+| Attachment | ImageScript | 1283 | 1344 (1118 to 1547) | 0.74 | 266 | 447,378 |
+| Attachment | jSquash | 6411 | 5145 (5115 to 5167) | 0.19 | 648 | 440,140 |
+| Screenshot | PureJsImage | 675 | 635 (604 to 719) | 1.58 | 126 | 1,608,884 |
+| Screenshot | Sharp | 179 | 143 (136 to 155) | 7.01 | 148 | 2,368,911 |
+| Screenshot | Jimp | 766 | 718 (629 to 1082) | 1.39 | 264 | 5,860,708 |
+| Screenshot | image-js | 1207 | 953 (924 to 956) | 1.05 | 378 | 2,532,491 |
+| Screenshot | ImageScript | 405 | 281 (264 to 317) | 3.55 | 306 | 2,494,442 |
+| Screenshot | jSquash | 375 | 250 (247 to 316) | 3.99 | 239 | 9,041,423 |
 
 Each engine and job gets a fresh Node process with the input in memory.
 Cold time includes loading the library and running the first job.
@@ -89,6 +94,25 @@ Different resizers and quality scales can produce different-looking photos.
 For a matched-quality comparison, use the WebP table below. A failed run,
 wrong output or change of output hash between trials fails the command.
 
+### Screenshot regression
+
+The screenshot took 626 ms in the December 12 run and 736 ms on December 13.
+We repeated the screenshot worker with builds of `4baf57a0` and `24e715a3`,
+alternating their order across four pairs of fresh processes. Each process
+ran one cold and three warm jobs. The medians of the 12 warm jobs per build
+were 628 and 736 ms, respectively. Every PNG had the same SHA-256 hash.
+This job re-encodes RGBA pixels without the palette or dithering used in
+the [indexed PNG test](codec-changes.md).
+
+The CPU profile pointed to adaptive row scoring. We removed the encoder's
+wrapper around the shared Paeth predictor and repeated the same test against
+`0a12e0b9`. In five alternating pairs of processes, cold job time fell
+from 803 to 706 ms. All 15 paired warm jobs ran faster. Median warm time
+fell from 736 to 633 ms and median warm peak RSS went from 151 to 153 MiB.
+The 1,608,884-byte output matched exactly. The December 16 run on a
+different host includes this fix. See [PNG-434](../optimization-log.md#transparent-screenshot-december-13-2026)
+for the follow-up across both builds.
+
 ## Browser thumbnail
 
 Resize the same JPEG to 800 × 600 with Lanczos3 and encode JPEG at quality
@@ -99,14 +123,14 @@ JPEG and resize WASM modules. Each method runs in a fresh browser.
 
 | Method | Cold ms | Warm ms (range) | Warm timer gap ms | Peak MiB | Bundle bytes | JPEG bytes |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Page | 262.6 | 192.0 (191.3 to 219.2) | 192.0 | 1070 | 218,241 | 144,481 |
-| Worker | 268.3 | 195.4 (192.8 to 209.0) | 4.2 | 1082 | 225,779 | 144,481 |
-| Pica | 264.9 | 206.1 (193.3 to 223.7) | 35.1 | 1392 | 54,068 | 147,030 |
-| jSquash | 1181.1 | 584.0 (582.3 to 588.0) | 584.0 | 1702 | 501,461 | 129,540 |
+| Page | 332.5 | 243.2 (229.1 to 302.6) | 243.2 | 1048 | 231,518 | 142,753 |
+| Worker | 339.0 | 237.8 (221.9 to 295.4) | 4.4 | 1060 | 245,568 | 142,753 |
+| Pica | 429.5 | 414.9 (244.4 to 538.8) | 115.7 | 1450 | 54,068 | 147,030 |
+| jSquash | 1260.1 | 605.0 (547.6 to 694.0) | 605.1 | 1596 | 501,461 | 129,540 |
 
-Chrome 158.0.8127.107 reported the first worker progress message after
-27.4 ms on the first job and a median of 0.3 ms on reuse. The worker
-took 3.4 ms longer overall on the median warm run.
+Chrome for Testing 156.0.8078.4 reported the first worker progress message
+after 31.7 ms on the first job and a median of 0.4 ms on reuse. The two
+PureJsImage methods had similar warm times.
 
 The first job includes module loading and worker startup. Five more jobs
 reuse the page. A 4 ms page timer measures the longest gap between ticks,
@@ -151,12 +175,12 @@ same numeric setting. The visual scores at that setting can differ.
 
 | Input | Default | Default low | Effort 6 | Effort 6 low | Sharp | jSquash |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Tundra | 52.7 / 123 | 52.4 / 125 | 56.6 / 122 | 56.8 / 123 | 55.6 / 128 | 113.6 / 111 |
-| Old Faithful | 38.3 / 123 | 38.5 / 121 | 41.8 / 123 | 42.7 / 122 | 42.6 / 116 | 87.6 / 100 |
-| Portrait | 60.6 / 131 | 59.8 / 125 | 61.4 / 130 | 62.4 / 126 | 73.5 / 127 | 159.6 / 115 |
-| Transparent logo | 8.7 / 126 | 8.6 / 125 | 8.5 / 124 | 8.8 / 124 | 19.9 / 104 | 27.6 / 101 |
-| Workbench text | 18.4 / 121 | 18.8 / 123 | 18.7 / 123 | 18.7 / 122 | 23.1 / 101 | 46.2 / 98 |
-| Thin lines | 8.0 / 120 | 6.7 / 119 | 6.0 / 119 | 6.3 / 119 | 9.2 / 94 | 18.1 / 98 |
+| Tundra | 49.3 / 131 | 49.4 / 128 | 54.1 / 128 | 57.0 / 123 | 61.0 / 127 | 120.1 / 123 |
+| Old Faithful | 115.6 / 122 | 37.0 / 120 | 37.8 / 122 | 38.7 / 118 | 83.8 / 117 | 90.7 / 119 |
+| Portrait | 54.9 / 139 | 58.3 / 128 | 57.2 / 132 | 57.6 / 127 | 77.4 / 126 | 173.2 / 119 |
+| Transparent logo | 7.7 / 119 | 7.6 / 118 | 7.4 / 116 | 7.3 / 118 | 18.4 / 109 | 26.8 / 121 |
+| Workbench text | 18.0 / 115 | 17.5 / 114 | 19.1 / 117 | 18.3 / 116 | 23.4 / 105 | 51.1 / 112 |
+| Thin lines | 6.9 / 115 | 6.2 / 114 | 5.8 / 113 | 6.3 / 115 | 9.6 / 98 | 19.8 / 108 |
 
 The raw report records all timings, output hashes and the process RSS
 high-water mark through each setting. Each image and encoder starts in

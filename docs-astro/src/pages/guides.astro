@@ -75,10 +75,11 @@ export async function encode(pipeline: Image) {
             <a href="/raw-pixels/">Save Canvas or RGBA pixels as PNG</a>
             <a href="/guides/text-watermark/">Add a text watermark</a>
             <a href="/exif-orientation-test/">Test all eight EXIF orientations</a>
-            <a href="/guides/find-duplicate-images/">Find similar photos <small>Unreleased</small></a>
+            <a href="/guides/find-duplicate-images/">Find similar photos</a>
           </div>
           <div>
             <h2>Frameworks and tools</h2>
+            <a href="/integrations/">Compare the integration packages</a>
             <a href="/guides/react-image-upload/">Resize before upload in React</a>
             <a href="/guides/image-endpoints/">Handle uploads in Express, Next.js or Workers</a>
             <a href="/guides/astro-image-service/">Serve Astro thumbnails without Sharp at runtime</a>
@@ -86,13 +87,16 @@ export async function encode(pipeline: Image) {
             <a href="/guides/nifra/">Serve local photos in Nifra</a>
             <a href="/guides/node-red/">Compress to 100 KB in Node-RED</a>
             <a href="/guides/webpack-jpeg-budget/">Limit JPEG file size in webpack</a>
+            <a href="/guides/image-js/">Analyze a scanned TIFF page with image-js</a>
           </div>
           <div>
             <h2>Migration and deployment</h2>
+            <a href="/guides/sharp-vercel/">Fix Sharp on Vercel</a>
+            <a href="/guides/serverless-image-libraries/">Jimp vs Sharp vs PureJsImage for serverless functions</a>
             <a href="/guides/migrate-from-jimp/">Migrate from Jimp</a>
             <a href="/guides/jimp-webp/">Keep Jimp and add WebP</a>
             <a href="/guides/migrate-from-sharp/">Migrate from Sharp</a>
-            <a href="/guides/upgrade-from-0-17/">Upgrade a Worker from 0.17 to 0.21</a>
+            <a href="/guides/upgrade-from-0-17/">Upgrade a Worker from 0.17 to 0.22</a>
             <a href="#lambda">Deploy on AWS Lambda</a>
             <a href="/blog/sharp-aws-lambda/">Fix Sharp packaging on Lambda</a>
           </div>
@@ -321,7 +325,7 @@ console.<span class="tok-method">log</span>(&#123;
           </div>
           <h3>Choose temporary storage for rotations</h3>
           <p>EXIF orientations 3–8 and arbitrary-angle rotations use a temporary store of 32 × 32 tiles. Node.js allocates memory in 1 MiB chunks as needed. Image dimensions and decoded-byte limits bound the store.</p>
-          <p>To use a file under <code>os.tmpdir()</code>, pass <code>&#123; temporaryFiles: true &#125;</code> as the second argument to <code>createImageLibrary()</code>. Allow enough space for one padded decoded frame. In a <a href="https://github.com/a-r-d/PureJsImage/blob/main/benchmark/optimization-log.md#node-temporary-storage-comparison---2026-08-24">separate Node.js test</a> with a 4000 × 3000 RGBA image at EXIF orientation 6, file storage reduced peak RSS from 147.69 MiB to 90.90 MiB. Median time rose from 654.72 ms to 820.48 ms.</p>
+          <p>To use a file under <code>os.tmpdir()</code>, pass <code>&#123; temporaryFiles: true &#125;</code> as the second argument to <code>createImageLibrary()</code>. Allow enough space for one padded decoded frame. In a <a href="https://github.com/PureJsImage/PureJsImage/blob/main/benchmark/optimization-log.md#node-temporary-storage-comparison---2026-08-24">separate Node.js test</a> with a 4000 × 3000 RGBA image at EXIF orientation 6, file storage reduced peak RSS from 147.69 MiB to 90.90 MiB. Median time rose from 654.72 ms to 820.48 ms.</p>
           <p>A <code>tmpfs</code> still consumes host memory outside process RSS. PureJsImage tests file creation, writing, reading, and truncation before consuming input rows. Failed setup or later file writes, including <code>ENOSPC</code>, move the spool to memory and preserve output. The temporary directory is removed on success or failure. An error that prevents recovery of bytes already written to the file becomes a structured <code>ImageError</code>.</p>
         </section>
 
@@ -330,12 +334,22 @@ console.<span class="tok-method">log</span>(&#123;
           <p>Check <code>error.code</code> when opening or writing images. For example, <code>LIMIT_EXCEEDED</code> can mean an upload is too large, while <code>UNSUPPORTED_FORMAT</code> can mean a codec is missing.</p>
           <RecipeCode id="error-code" label="errors.ts" code={handleError} />
           <p>For HTTP uploads, <a href="/guides/image-endpoints/#errors">choose a response status</a> and follow the example for <a href="/guides/image-endpoints/#express">Express</a>, <a href="/guides/image-endpoints/#nextjs">Next.js on Vercel</a> or <a href="/guides/image-endpoints/#workers">Cloudflare Workers</a>.</p>
-          <p>Look up an <a href="../api/#errors">error code</a> or <a href="/blog/">troubleshoot common image problems</a>.</p>
+          <h3>Common deployment problems</h3>
+          <ul>
+            <li><a href="/guides/sharp-vercel/">Sharp works locally but fails on Vercel</a></li>
+            <li><a href="/troubleshooting/vercel-413/">Vercel returns 413 FUNCTION_PAYLOAD_TOO_LARGE</a></li>
+            <li><a href="/troubleshooting/sharp-linux-x64/">Sharp fails to load on Linux x64</a></li>
+            <li><a href="/troubleshooting/sharp-docker-alpine/">Sharp fails in an Alpine Docker image</a></li>
+            <li><a href="/troubleshooting/sharp-cloudflare-workers/">A Cloudflare Worker needs a Sharp alternative</a></li>
+            <li><a href="/troubleshooting/heic-to-jpeg/">An iPhone HEIC needs an HEVC decoder</a></li>
+          </ul>
+          <p>Look up an <a href="../api/#errors">error code</a> or <a href="/troubleshooting/">troubleshoot common image problems</a>.</p>
         </section>
 
         <section id="scientific-browser">
           <h2>Open scientific rasters in a browser</h2>
           <div class="callout warning"><strong>Alpha API.</strong> The scientific provider and extension APIs are experimental.</div>
+          <p><a href="/scientific/measurements/">Measure a region</a>, <a href="/scientific/ome-zarr-writing/">write a Leica stack to OME-Zarr</a> or <a href="/scientific/reproducibility/">verify a saved bundle</a>. Use the <a href="/cli/">local CLI</a> to repeat a browser measurement in Node.js.</p>
           <p>Use the scientific readers for GSF and ENVI. Pass a GSF <code>File</code> to <code>createScientificFileContext()</code>. For ENVI, select both the header and its companion binary. The dataset keeps native samples, units, no-data markers, channel names and wavelengths. The renderer converts those samples to display pixels.</p>
           <div class="code-window"><div class="window-bar"><span class="window-title">scientific-worker.ts</span></div><button class="code-copy" type="button" data-copy="scientific-code" aria-label="Copy scientific-worker.ts">Copy</button><pre><code id="scientific-code"><span class="tok-key">import</span> &#123; createScientificLibrary, renderScientificPlane &#125; <span class="tok-key">from</span> <span class="tok-string">'purejsimage/scientific'</span>
 <span class="tok-key">import</span> &#123; createScientificFileContext &#125; <span class="tok-key">from</span> <span class="tok-string">'purejsimage/scientific/browser'</span>
@@ -361,7 +375,7 @@ console.<span class="tok-method">log</span>(&#123;
         <section id="whole-slide-recipe">
           <h2>Build a whole-slide viewer from remote SVS tiles</h2>
           <p>An Aperio SVS file is a tiled, multi-resolution TIFF. A viewer does not need to download or decode the complete slide. Open the remote file through <code>HttpRangeSource</code>, inspect its pyramid with <code>openAperioSvs()</code>, and decode only the tiles that intersect the canvas viewport.</p>
-          <p>Keep file access and tile decoding in a Web Worker. The main thread chooses a pyramid level, requests visible tile coordinates, and draws transferred <code>ImageBitmap</code> objects. The following worker-side core opens a slide and converts one native RGB tile into a canvas-ready bitmap.</p>
+          <p>Keep file access and tile decoding in a Web Worker. The main thread chooses a pyramid level, requests visible tile coordinates, and draws the tiles. The following worker-side core opens a slide and converts one native RGB tile into RGBA pixels.</p>
           <div class="code-window"><div class="window-bar"><span class="window-title">slide-worker.ts</span></div><button class="code-copy" type="button" data-copy="wsi-worker-code" aria-label="Copy slide-worker.ts">Copy</button><pre><code id="wsi-worker-code"><span class="tok-key">import type</span> &#123; PixelBlock &#125; <span class="tok-key">from</span> <span class="tok-string">'purejsimage'</span>
 <span class="tok-key">import</span> &#123; openAperioSvs &#125; <span class="tok-key">from</span> <span class="tok-string">'purejsimage/pathology'</span>
 <span class="tok-key">import type</span> &#123; WholeSlideLevel &#125; <span class="tok-key">from</span> <span class="tok-string">'purejsimage/pathology'</span>
@@ -410,12 +424,12 @@ console.<span class="tok-method">log</span>(&#123;
   &#125;
 &#125;
 
-<span class="tok-key">const</span> tileToBitmap = <span class="tok-key">async</span> (
+<span class="tok-key">const</span> tileToPixels = <span class="tok-key">async</span> (
   level: WholeSlideLevel,
   column: number,
   row: number,
   signal: AbortSignal,
-): Promise&lt;ImageBitmap&gt; => &#123;
+): Promise&lt;ImageData&gt; => &#123;
   <span class="tok-key">if</span> (level.tileWidth === undefined || level.tileHeight === undefined) &#123;
     <span class="tok-key">throw new</span> Error(<span class="tok-string">'The selected pyramid level is not tiled'</span>)
   &#125;
@@ -430,17 +444,18 @@ console.<span class="tok-method">log</span>(&#123;
       block.release?.()
     &#125;
   &#125;
-  <span class="tok-key">return</span> <span class="tok-method">createImageBitmap</span>(<span class="tok-key">new</span> ImageData(rgba, width, height))
+  <span class="tok-key">return new</span> ImageData(rgba, width, height)
 &#125;</code></pre></div>
+          <p>Send the <code>ImageData</code> to the page and call <code>createImageBitmap()</code> there. WebKit can crash or show a wrong tile when a worker sends many <code>ImageBitmap</code> objects.</p>
           <p>On the main thread, update the view when the user pans or zooms.</p>
           <ol>
             <li>Choose the largest <code>downsample</code> no greater than <code>1 / zoom</code>. Use full resolution if none qualify.</li>
             <li>Convert the viewport bounds to level coordinates, divide by <code>tileWidth</code> and <code>tileHeight</code>, and request only the intersecting rows and columns.</li>
             <li>Create one <code>AbortController</code> per tile. Abort work as soon as its key leaves the visible set.</li>
-            <li>Keep a bounded LRU of transferred bitmaps. Draw cached coarse-level tiles first so the previous view remains visible while sharper tiles arrive, and call <code>bitmap.close()</code> on eviction.</li>
+            <li>Keep a bounded LRU of bitmaps. Draw cached coarse-level tiles first so the previous view remains visible while sharper tiles arrive, and call <code>bitmap.close()</code> on eviction.</li>
           </ol>
           <div class="callout"><strong>Range and CORS requirements.</strong> The slide server must answer byte requests with <code>206 Partial Content</code> and an accurate <code>Content-Range</code>. Cross-origin browser use must allow your origin and expose <code>Content-Range</code>. If the storage service cannot provide those headers, place a range-preserving endpoint on your own origin.</div>
-          <p>The <a href="../wsi/">live whole-slide demo</a> adds a four-request decode queue, stale-request cancellation, a 192-tile LRU, lower-resolution placeholders, pan and zoom math, and live transfer statistics. Read the complete <a href="https://github.com/a-r-d/PureJsImage/blob/main/docs-astro/src/scripts/wsi-worker.ts">worker implementation</a> and <a href="https://github.com/a-r-d/PureJsImage/blob/main/docs-astro/src/scripts/wsi-viewer.ts">canvas implementation</a> for production-ready bounds checks and message handling.</p>
+          <p>The <a href="../wsi/">live whole-slide demo</a> adds a four-request decode queue, stale-request cancellation, a 192-tile LRU, lower-resolution placeholders, pan and zoom math, and live transfer statistics. Read the complete <a href="https://github.com/PureJsImage/PureJsImage/blob/main/docs-astro/src/scripts/wsi-worker.ts">worker implementation</a> and <a href="https://github.com/PureJsImage/PureJsImage/blob/main/docs-astro/src/scripts/wsi-viewer.ts">canvas implementation</a> for production-ready bounds checks and message handling.</p>
         </section>
       </article>
       <aside class="toc" aria-label="On this page">

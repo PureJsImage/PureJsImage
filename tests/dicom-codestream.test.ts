@@ -6,6 +6,7 @@ import { inspectJpegCodestream, jpegCodec } from '../src/codecs/jpeg.ts'
 import { decodeJpeg2000NativeGrayFrame } from '../src/codecs/jpeg2000-native.ts'
 import { rasterSampleBytes } from '../src/raster.ts'
 import type { ScientificDataset } from '../src/scientific/dataset.ts'
+import { packDicomCodecSamples } from '../src/scientific/formats/dicom/codestream.ts'
 import {
   dicomTag,
   jpeg2000LosslessUid,
@@ -13,7 +14,6 @@ import {
   jpegBaseline8BitUid,
   jpegLosslessSv1Uid,
 } from '../src/scientific/formats/dicom/constants.ts'
-import { packDicomCodecSamples } from '../src/scientific/formats/dicom/codestream.ts'
 import type { DicomPixelDescription } from '../src/scientific/formats/dicom/pixel-description.ts'
 import { createDicomReader } from '../src/scientific/readers/dicom.ts'
 import { readRasterSample } from '../src/scientific/samples.ts'
@@ -77,6 +77,7 @@ const encapsulated = (
     readonly rows: number
     readonly columns: number
     readonly signed?: boolean
+    readonly padding?: number
     readonly photometric?: 'MONOCHROME1' | 'MONOCHROME2'
     readonly samplesPerPixel?: number
     readonly frame: Uint8Array
@@ -122,6 +123,15 @@ const encapsulated = (
         vr: 'US',
         value: dicomUInt16Bytes(options.signed === true ? 1 : 0),
       },
+      ...(options.padding === undefined
+        ? []
+        : [
+            {
+              tag: dicomTag.pixelPaddingValue,
+              vr: 'US' as const,
+              value: dicomUInt16Bytes(options.padding),
+            },
+          ]),
       {
         tag: dicomTag.pixelData,
         vr: 'OB',
@@ -331,6 +341,63 @@ describe('DICOM JPEG and JPEG 2000 codestreams', () => {
     )
     expect(signedDataset.descriptor.sampleType).toBe('int16')
     expect(await planeSamples(signedDataset)).toEqual([-2, -1, 0, 1])
+  })
+
+  it.each([1, 6])('uses the stored 12 bits of 16-bit JPEG with predictor %i', async (selection) => {
+    const frame = encodeJpegLosslessGray(2, 2, [0, 0xf7ff, 0xa800, 0xffff], {
+      precision: 16,
+      selection,
+    })
+    for (const signed of [false, true]) {
+      const dataset = await openBytes(
+        encapsulated(jpegLosslessSv1Uid, {
+          bitsAllocated: 16,
+          bitsStored: 12,
+          padding: 4095,
+          signed,
+          rows: 2,
+          columns: 2,
+          frame,
+        }),
+      )
+      expect(dataset.descriptor.noDataValue).toBe(signed ? -1 : 4095)
+      expect(await planeSamples(dataset)).toEqual(
+        signed ? [0, 2047, -2048, -1] : [0, 2047, 2048, 4095],
+      )
+    }
+  })
+
+  it('masks the unused bits of JPEG 2000 Lossless samples coded with all allocated bits', async () => {
+    // OpenJPEG, 16 bits: 0, 2047, 2048, 4095, 0xf005 and 7.
+    const frame = Uint8Array.from(
+      Buffer.from(
+        '/0//UQApAAAAAAADAAAAAgAAAAAAAAAAAAAAAwAAAAIAAAAAAAAAAAABDwEB/1IADAAAAAEAAAQEAAH/XAAEQID/ZAAlAAFDcmVhdGVkIGJ5IE9wZW5KUEVHIHZlcnNpb24gMi41LjT/kAAKAAAAAAAeAAH/k9/4kGAHokEM+V1L/v86qn//2Q==',
+        'base64',
+      ),
+    )
+    const dataset = await openBytes(
+      encapsulated(jpeg2000LosslessUid, {
+        bitsAllocated: 16,
+        bitsStored: 12,
+        rows: 2,
+        columns: 3,
+        frame: frame.byteLength % 2 ? Uint8Array.from([...frame, 0]) : frame,
+      }),
+    )
+    expect(await planeSamples(dataset)).toEqual([0, 2047, 2048, 4095, 5, 7])
+  })
+
+  it('rejects JPEG precision that matches neither stored nor allocated bits', async () => {
+    const dataset = await openBytes(
+      encapsulated(jpegLosslessSv1Uid, {
+        bitsAllocated: 16,
+        bitsStored: 12,
+        rows: 1,
+        columns: 1,
+        frame: encodeJpegLosslessGray(1, 1, [3], { precision: 14 }),
+      }),
+    )
+    await expect(planeSamples(dataset)).rejects.toThrow(/precision 14/)
   })
 
   it('rejects DICOM JPEG Lossless SV1 frames whose SOS declares a nonzero point transform', async () => {

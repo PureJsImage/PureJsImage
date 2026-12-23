@@ -1,10 +1,11 @@
 import { throwIfAborted } from '../../abort.ts'
 import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
-import type { RasterBlock, RasterSampleType } from '../../raster.ts'
+import type { DecodeCounter, RasterBlock, RasterSampleType } from '../../raster.ts'
 import { rasterSampleBytes } from '../../raster.ts'
-import { MemorySource, readExactly, type ImageSource } from '../../source.ts'
+import { type ImageSource, MemorySource, readExactly } from '../../source.ts'
 import type {
   NormalizedScientificDatasetDescriptor,
+  NormalizedScientificPlaneReadRequest,
   ScientificAxisDescriptor,
   ScientificComponentDescriptor,
   ScientificDataset,
@@ -12,12 +13,17 @@ import type {
   ScientificPlaneReadRequest,
   ScientificSeriesBlock,
   ScientificSeriesReadRequest,
+  ScientificStorage,
+  ScientificStoragePlane,
 } from '../dataset.ts'
 import {
   normalizeScientificDatasetDescriptor,
   normalizeScientificPlaneReadRequest,
-  normalizeScientificSeriesReadRequest,
 } from '../dataset.ts'
+import { storageCounter } from '../plane-storage.ts'
+import { rawRows } from '../raw-rows.ts'
+import { noDataFields } from '../scalar-no-data.ts'
+import { normalizeScientificSeriesReadRequest } from '../series.ts'
 
 export interface ContiguousArrayLimits {
   readonly maxRegionBytes: number
@@ -36,12 +42,23 @@ export interface ContiguousArrayDefinition {
   readonly sourceSampleType: RasterSampleType
   readonly sourceLittleEndian: boolean
   readonly axes: readonly ScientificAxisDescriptor[]
+  /** Pixel strides in descriptor axis order, relative to the first logical pixel. */
+  readonly axisStrides?: readonly number[]
   readonly components: readonly ScientificComponentDescriptor[]
   readonly metadata?: ScientificMetadataObject
   readonly noDataValue?: number
+  readonly otherNoDataValues?: readonly number[]
+  readonly validRange?: readonly [number, number]
   readonly transform?: ContiguousValueTransform
-  readonly planePairs?: readonly (readonly [horizontal: string, vertical: string])[]
+  /** The first axis contains one spectrum per fixed coordinate. */
+  readonly spectralSeries?: boolean
+  /** Without this only the first two axes form a plane, in that order. */
+  readonly planePairs?: 'any' | readonly (readonly [horizontal: string, vertical: string])[]
   readonly limits: ContiguousArrayLimits
+  /** Counts for a dataset that opens one of these arrays for every plane. */
+  readonly counter?: DecodeCounter
+  /** The source decodes compressed blocks while it is read, so the stored shape is not rows. */
+  readonly decodesOnRead?: boolean
 }
 
 const checkedProduct = (values: readonly number[], label: string): number => {
@@ -174,8 +191,22 @@ const compactStridedSamples = (
 ): Uint8Array => {
   const output = new Uint8Array(width * pixelBytes)
   for (let x = 0; x < width; x += 1) {
-    const start = x * horizontalStride * pixelBytes
+    const start = (horizontalStride < 0 ? x - width + 1 : x) * horizontalStride * pixelBytes
     output.set(input.subarray(start, start + pixelBytes), x * pixelBytes)
+  }
+  return output
+}
+
+const turnSamples = (block: RasterBlock, pixelBytes: number): Uint8Array => {
+  const { width, height, stride, data } = block
+  const output = new Uint8Array(width * height * pixelBytes)
+  let out = 0
+  for (let x = 0; x < width; x += 1) {
+    let from = x * pixelBytes
+    for (let y = 0; y < height; y += 1) {
+      for (let byte = 0; byte < pixelBytes; byte += 1) output[out++] = data[from + byte] ?? 0
+      from += stride
+    }
   }
   return output
 }
@@ -203,9 +234,15 @@ class ContiguousArrayDataset implements ScientificDataset {
   readonly #axisStrides: readonly number[]
   readonly #sourcePixelBytes: number
   readonly #outputPixelBytes: number
+  readonly #counts: DecodeCounter
+  readonly storage?: ScientificStorage
 
   constructor(definition: ContiguousArrayDefinition) {
     this.#definition = definition
+    this.#counts = definition.counter ?? storageCounter()
+    if (!definition.decodesOnRead) {
+      this.storage = { counts: this.#counts, plane: async (plane) => this.#rows(plane) }
+    }
     positiveLimit(definition.limits.maxRegionBytes, 'Interchange maxRegionBytes')
     positiveLimit(definition.limits.maxReadOperations, 'Interchange maxReadOperations')
     positiveLimit(definition.limits.rowsPerBlock, 'Interchange rowsPerBlock')
@@ -233,46 +270,79 @@ class ContiguousArrayDataset implements ScientificDataset {
       [pixels, this.#sourcePixelBytes],
       'Interchange payload bytes',
     )
-    if (definition.dataOffset + payloadBytes > definition.source.size) {
+    if (
+      definition.axisStrides === undefined &&
+      definition.dataOffset + payloadBytes > definition.source.size
+    ) {
       throw invalidInput('Interchange payload is truncated')
     }
     const strides: number[] = []
     let stride = 1
-    for (const axis of definition.axes) {
-      strides.push(stride)
+    const custom = definition.axisStrides
+    if (custom !== undefined && custom.length !== definition.axes.length)
+      throw invalidInput('Interchange array stride rank mismatch')
+    let first = definition.dataOffset
+    let end = first + this.#sourcePixelBytes
+    for (const [index, axis] of definition.axes.entries()) {
+      const step = custom === undefined ? stride : custom[index]
+      if (step === undefined || !Number.isSafeInteger(step))
+        throw invalidInput('Invalid interchange axis stride')
+      strides.push(step)
       stride = checkedProduct([stride, axis.length], 'Interchange axis stride')
+      if (custom !== undefined) {
+        const distance = (axis.length - 1) * step * this.#sourcePixelBytes
+        first += Math.min(distance, 0)
+        end += Math.max(distance, 0)
+        if (!Number.isSafeInteger(first) || !Number.isSafeInteger(end))
+          throw limitExceeded('Interchange stride exceeds safe integers')
+        if (first < 0 || end > definition.source.size)
+          throw invalidInput('Interchange stride exceeds source')
+      }
     }
     this.#axisStrides = Object.freeze(strides)
     const planeReads =
       definition.axes.length < 2
         ? ({ kind: 'none' } as const)
-        : ({
-            kind: 'ordered-axis-pairs' as const,
-            pairs: Object.freeze(
-              definition.planePairs ?? [
-                Object.freeze([
-                  definition.axes[0]?.id ?? '',
-                  definition.axes[1]?.id ?? '',
-                ]) as readonly [string, string],
-              ],
-            ),
-          } as const)
+        : definition.planePairs === 'any'
+          ? ({ kind: 'any-axis-pair' } as const)
+          : ({
+              kind: 'ordered-axis-pairs' as const,
+              pairs: Object.freeze(
+                definition.planePairs ?? [
+                  Object.freeze([
+                    definition.axes[0]?.id ?? '',
+                    definition.axes[1]?.id ?? '',
+                  ]) as readonly [string, string],
+                ],
+              ),
+            } as const)
     this.descriptor = normalizeScientificDatasetDescriptor({
       schemaVersion: 1,
       axes: definition.axes,
       sampleType: definition.transform === undefined ? definition.sourceSampleType : 'float64',
       components: definition.components,
       ...(definition.metadata === undefined ? {} : { metadata: definition.metadata }),
-      ...(definition.noDataValue === undefined ? {} : { noDataValue: definition.noDataValue }),
+      ...noDataFields(definition),
       capabilities: {
         regionReads: true,
         resolutionLevels: false,
         planeReads,
-        ...(definition.axes.length === 1
+        ...(definition.axes.length === 1 || definition.spectralSeries
           ? { seriesReads: { kind: 'axes' as const, axes: [definition.axes[0]?.id ?? ''] } }
           : {}),
       },
     })
+  }
+
+  #rows({ displayAxes: [horizontal, vertical] }: Readonly<ScientificStoragePlane>) {
+    const axis = (id: string) => this.descriptor.axes.findIndex((axis) => axis.id === id)
+    const width = this.descriptor.axes[axis(horizontal)]?.length ?? 0
+    const height = this.descriptor.axes[axis(vertical)]?.length ?? 0
+    const step = Math.abs(this.#axisStrides[axis(horizontal)] ?? Number.NaN)
+    const rowStep = Math.abs(this.#axisStrides[axis(vertical)] ?? Number.NaN)
+    // Otherwise the samples of one row lie between those of other rows.
+    if (rowStep >= width * step) return { tile: [width, 1] as const, forward: false }
+    if (step >= height * rowStep) return { tile: [1, height] as const, forward: false }
   }
 
   #fixedPixelOffset(fixedIndices: readonly { readonly axisId: string; readonly index: number }[]) {
@@ -318,6 +388,27 @@ class ContiguousArrayDataset implements ScientificDataset {
       )
     }
     const selected = normalizeScientificPlaneReadRequest(this.descriptor, request)
+    const [horizontal, vertical] = selected.displayAxes
+    const step = (id: string) =>
+      Math.abs(this.#axisStrides[this.descriptor.axes.findIndex((axis) => axis.id === id)] ?? 0)
+    if (step(horizontal) <= step(vertical)) {
+      yield* this.#readRows(selected)
+      return
+    }
+    // One displayed row lies across the stored samples. Read columns and turn each block.
+    const { x, y, width, height } = selected
+    const turned = { x: y, y: x, width: height, height: width }
+    const displayAxes = [vertical, horizontal] as const
+    for await (const block of this.#readRows({ ...selected, ...turned, displayAxes })) {
+      const data = turnSamples(block, this.#outputPixelBytes)
+      const { x, y, width, height, format } = block
+      block.release?.()
+      const stride = height * this.#outputPixelBytes
+      yield { x: y, y: x, width: height, height: width, stride, format, data }
+    }
+  }
+
+  async *#readRows(selected: NormalizedScientificPlaneReadRequest): AsyncIterable<RasterBlock> {
     const horizontalAxis = this.descriptor.axes.findIndex(
       (axis) => axis.id === selected.displayAxes[0],
     )
@@ -329,7 +420,7 @@ class ContiguousArrayDataset implements ScientificDataset {
     if (horizontalStride === undefined || verticalStride === undefined) {
       throw invalidInput('Interchange display axes are unavailable')
     }
-    const sourceSpanPixels = (selected.width - 1) * horizontalStride + 1
+    const sourceSpanPixels = (selected.width - 1) * Math.abs(horizontalStride) + 1
     const sourceRowBytes = checkedProduct(
       [sourceSpanPixels, this.#sourcePixelBytes],
       'Interchange source row bytes',
@@ -352,9 +443,6 @@ class ContiguousArrayDataset implements ScientificDataset {
       throw limitExceeded('Interchange source row span exceeds maxRegionBytes')
     }
     const fixedOffset = this.#fixedPixelOffset(selected.fixedIndices)
-    // Packed full-width rows share one source span. Windowed rows stay per-row so a
-    // selected column does not pull unread samples from the rest of each stored row.
-    const packedRows = horizontalStride === 1 && verticalStride === selected.width
     let operations = 0
     const countRead = (): void => {
       operations += 1
@@ -368,59 +456,48 @@ class ContiguousArrayDataset implements ScientificDataset {
       channels: this.#definition.transform === undefined ? this.descriptor.components.length : 1,
       planar: false,
     })
+    const pixel =
+      fixedOffset +
+      selected.y * verticalStride +
+      selected.x * horizontalStride +
+      Math.min(horizontalStride, 0) * (selected.width - 1)
+    const rows = rawRows(
+      this.#definition.source,
+      {
+        offset: this.#definition.dataOffset + pixel * this.#sourcePixelBytes,
+        rowBytes: sourceRowBytes,
+        step: verticalStride * this.#sourcePixelBytes,
+        rows: selected.height,
+        maxBytes: this.#definition.limits.maxRegionBytes,
+      },
+      readOptions,
+    )
+    // Rows that touch each other are one run of samples.
+    const packed = horizontalStride === 1 && rows.joined
+    let reusable: Uint8Array | undefined
     for (let localY = 0; localY < selected.height; localY += blockRows) {
       throwIfAborted(selected.signal)
       const height = Math.min(blockRows, selected.height - localY)
-      const output = new Uint8Array(outputRowBytes * height)
-      if (packedRows) {
+      const length = outputRowBytes * height
+      const output = reusable?.byteLength === length ? reusable : new Uint8Array(length)
+      const together = packed ? height : 1
+      for (let top = 0; top < height; top += together) {
         countRead()
-        const pixel = fixedOffset + (selected.y + localY) * verticalStride + selected.x
-        const span = await readExactly(
-          this.#definition.source,
-          this.#definition.dataOffset + pixel * this.#sourcePixelBytes,
-          checkedProduct([height, sourceRowBytes], 'Interchange packed block bytes'),
-          readOptions,
-        )
+        const span = await rows.read(localY + top, together)
         copyCanonicalInto(
-          span,
+          horizontalStride === 1
+            ? span
+            : compactStridedSamples(span, selected.width, horizontalStride, this.#sourcePixelBytes),
           output,
-          0,
+          top * outputRowBytes,
           this.#definition.sourceSampleType,
           this.#definition.sourceLittleEndian,
           this.#definition.transform,
         )
-      } else {
-        for (let row = 0; row < height; row += 1) {
-          countRead()
-          const pixel =
-            fixedOffset +
-            (selected.y + localY + row) * verticalStride +
-            selected.x * horizontalStride
-          const span = await readExactly(
-            this.#definition.source,
-            this.#definition.dataOffset + pixel * this.#sourcePixelBytes,
-            sourceRowBytes,
-            readOptions,
-          )
-          const compact =
-            horizontalStride === 1
-              ? span
-              : compactStridedSamples(
-                  span,
-                  selected.width,
-                  horizontalStride,
-                  this.#sourcePixelBytes,
-                )
-          copyCanonicalInto(
-            compact,
-            output,
-            row * outputRowBytes,
-            this.#definition.sourceSampleType,
-            this.#definition.sourceLittleEndian,
-            this.#definition.transform,
-          )
-        }
       }
+      this.#counts.tiles += height
+      // A late release must not authorize reuse of a newer block.
+      let released = false
       yield {
         x: selected.x,
         y: selected.y + localY,
@@ -429,14 +506,18 @@ class ContiguousArrayDataset implements ScientificDataset {
         stride: outputRowBytes,
         format,
         data: output,
+        release: () => {
+          released = true
+        },
       }
+      reusable = released ? output : undefined
     }
   }
 
   async *readSeries(
     request: Readonly<ScientificSeriesReadRequest>,
   ): AsyncIterable<ScientificSeriesBlock> {
-    if (this.descriptor.axes.length !== 1) {
+    if (this.descriptor.axes.length !== 1 && !this.#definition.spectralSeries) {
       throw unsupportedOperation('Multidimensional interchange arrays do not expose native series')
     }
     const selected = normalizeScientificSeriesReadRequest(this.descriptor, request)
@@ -447,9 +528,16 @@ class ContiguousArrayDataset implements ScientificDataset {
     if (outputBytes > this.#definition.limits.maxRegionBytes) {
       throw limitExceeded('Interchange series exceeds maxRegionBytes')
     }
-    const sourceBytes = selected.length * this.#sourcePixelBytes
+    const stride = this.#axisStrides[0] ?? 1
+    const sourceBytes = ((selected.length - 1) * Math.abs(stride) + 1) * this.#sourcePixelBytes
+    if (sourceBytes > this.#definition.limits.maxRegionBytes)
+      throw limitExceeded('Interchange series span exceeds maxRegionBytes')
+    const first =
+      this.#fixedPixelOffset(selected.fixedIndices) +
+      selected.start * stride +
+      Math.min(stride, 0) * (selected.length - 1)
     const data = await this.#readCanonical(
-      this.#definition.dataOffset + selected.start * this.#sourcePixelBytes,
+      this.#definition.dataOffset + first * this.#sourcePixelBytes,
       sourceBytes,
       selected.signal,
     )
@@ -461,7 +549,10 @@ class ContiguousArrayDataset implements ScientificDataset {
         channels: this.#definition.transform === undefined ? this.descriptor.components.length : 1,
         planar: false,
       }),
-      data,
+      data:
+        stride === 1
+          ? data
+          : compactStridedSamples(data, selected.length, stride, this.#outputPixelBytes),
     }
   }
 }

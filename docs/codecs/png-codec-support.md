@@ -31,6 +31,12 @@ have focused fixture or benchmark coverage.
 - [x] APNG frame selection with `{ frame: n }` and all-frame decode with `{ animated: true }`
 - [x] Optional `limits.maxAnimationPixels` for all-frame decode and `encodePngAnimation`, counting full canvases and excluding a separate preview
 - [x] Separate static previews, frame offsets, source and over blending, and all three disposal modes
+- [x] On encoded stills, `purejsimage/photo-metadata` reads standard XMP and
+  replaces or removes XMP and selected EXIF fields without pixel recompression.
+- [x] `animated: true` supports frame ranges, delay overrides and compatible
+  8-bit row filters, text and overlays on each selected composited frame.
+- [x] With an explicit frame range or delay, a still PNG is one frame
+  and counts toward maxAnimationPixels. Plain animated: true keeps the still path.
 - [x] APNG frame delays and play counts when converting to animated GIF or WebP within the output format limits
 - [x] Validate sequence numbers, frame counts, rectangles, checksums and canvas memory limits
 - [x] CRC validation for every chunk during full decode, including `IHDR`,
@@ -71,10 +77,33 @@ have focused fixture or benchmark coverage.
 - [x] Parse opaque GRAY profiles separately from RGB; convert checked 8-bit and 16-bit gray samples, and preserve compatible 16-bit gray profile samples into PNG with `keepIcc()`
 - [x] `sRGB`, `gAMA`, and `cHRM` parsing with defined color-conversion behavior
 - [x] Common full-range RGB `cICP` signaling for sRGB and Display P3
+- [x] Convert 8-bit and 16-bit PNGs with `gAMA`, linear sRGB or Display P3 to
+  sRGB for JPEG, WebP, AVIF, GIF, BMP, TIFF, TGA, Netpbm and default QOI output.
+- [x] Apply `window()` in original grayscale units at 1, 2, 4, 8 and 16 bits.
+- [x] Keep gray samples for measurements and apply the gray profile or gamma when drawing pictures. Report the gamma even when it is close to sRGB.
+- [x] Match raw and encoded overlays to linear sRGB, gamma and Display P3 PNG canvases
+  after `to8Bit()`, leaving uncovered pixels unchanged.
+- [x] Interpret hex backgrounds as sRGB when flattening, padding, rotating or extending these canvases.
+- [x] Reject `keepIcc()` with a source profile after a display window or
+  alpha extraction.
+- [x] Keep both a supported `cICP` signal and its fallback ICC profile with
+  `keepIcc().png()`. Other outputs reject this combination.
 - [x] Convert 16-bit `iCCP` and `cHRM` plus `gAMA` samples to 16-bit sRGB like 8-bit samples; `keepIcc()` keeps the unconverted profile samples
+- [x] Apply `gAMA` as the PNG specification describes, with the same result for gray, RGB, palette,
+  8-bit and 16-bit samples. `cICP`, `iCCP` and `sRGB` take priority, in that order. `gAMA` alone
+  within 5% of 1/2.2 means sRGB, and the samples stay unchanged. Chrome, Firefox and WebKit
+  also do this. Dark samples can differ by a few levels between browsers. All ignore a value of 0.
+- [x] Keep 16-bit samples and their `gAMA` value in PNG output, or in raw pixels with
+  `colorOutput: 'preserve'`.
+- [x] Ignore `cHRM` values that describe no color space. Allow a rounding error of 0.00001.
+- [x] Ignore an `iCCP` profile that does not fit the color type, such as an RGB profile on gray
+  samples. The next color chunk applies.
 - [x] Treat a full-range `cICP` chunk with unspecified (2) primaries and transfer as absent, so the other color chunks apply
-- [x] EXIF (`eXIf`) metadata parsing for opt-in preservation and orientation
-  handling through the public pipeline
+- [x] Read EXIF orientation 1–8 from `eXIf`. `autoOrient()` applies it to
+  dimensions and pixels. `keepExif()` saves orientation 1 after correction.
+- [x] When EXIF has no orientation, read `tiff:Orientation` from one
+  uncompressed Adobe XMP `iTXt` packet up to 64 KiB with empty language
+  and translated keyword fields.
 - [ ] Physical pixel dimensions (`pHYs`)
 - [ ] Text chunks (`tEXt`, `zTXt`, and `iTXt`) with decompression limits
 - [ ] Significant bits (`sBIT`), suggested palettes, background color, and
@@ -129,6 +158,8 @@ have focused fixture or benchmark coverage.
   cannot be carried into indexed RGB output.
 - [x] Indexed APNG with one shared palette and a limit on retained frame bytes
 - [x] APNG output from APNG, GIF and WebP with `{ animated: true }` and `.png()`
+- [x] Preserve standalone `cHRM` and linear sRGB `cICP` when saving a selected
+  APNG frame as PNG or writing the animation as APNG.
 - [x] `encodePngAnimation()` from `purejsimage/apng` accepts full RGBA8 frames
   with a known frame count. It keeps one canvas and queues the current
   frame's compressed chunks before reading the next frame.
@@ -146,7 +177,9 @@ have focused fixture or benchmark coverage.
 - [x] Compatible ICC and EXIF metadata writing when explicitly preserved
 - [x] Exact representable `gAMA`, `sRGB`, and supported full-range RGB `cICP`
   signaling for native 16-bit output
-- [ ] Chromaticity, physical-dimension, and text metadata writing
+- [x] Preserve the white point and RGB primaries in `cHRM` when it is the
+  only color signal. The output leaves the transfer curve unspecified.
+- [ ] Physical-dimension and text metadata writing
 - [x] Explicit control over ICC and EXIF stripping versus preservation
 
 ## Correctness and safety contract

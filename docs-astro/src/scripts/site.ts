@@ -150,10 +150,9 @@ export const initializeSite = () => {
   const syncCodeRegions = () => {
     document.querySelectorAll<HTMLElement>('.container pre, .code-window pre').forEach((block) => {
       block.dataset.scrollRegion = 'code'
-      const windowHost = block.closest('.code-window')
-      const cueHost = windowHost instanceof HTMLElement ? windowHost : block
-      let cue = cueHost.querySelector<HTMLElement>(':scope > [data-scroll-cue]')
-      if (!cue) {
+      const previous = block.previousElementSibling
+      let cue = previous instanceof HTMLElement ? previous : null
+      if (!cue?.hasAttribute('data-scroll-cue')) {
         cue = document.createElement('p')
         cue.className = 'table-scroll-cue'
         cue.dataset.scrollCue = ''
@@ -238,7 +237,7 @@ export const initializeSite = () => {
     if (link?.href === 'https://www.npmjs.com/package/purejsimage') recordAction('npm_click')
     else if (
       link?.href.startsWith(
-        'https://stackblitz.com/fork/github/a-r-d/PureJsImage/tree/main/examples/',
+        'https://stackblitz.com/fork/github/PureJsImage/PureJsImage/tree/main/examples/',
       )
     )
       recordAction('starter_click')
@@ -248,8 +247,8 @@ export const initializeSite = () => {
     )
       recordAction('fixture_click')
     else if (
-      link?.href === 'https://github.com/a-r-d/PureJsImage' ||
-      link?.href.startsWith('https://github.com/a-r-d/PureJsImage/')
+      link?.href === 'https://github.com/PureJsImage/PureJsImage' ||
+      link?.href.startsWith('https://github.com/PureJsImage/PureJsImage/')
     )
       recordAction('github_click')
   })

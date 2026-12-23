@@ -167,7 +167,7 @@ export const encodeJpegLosslessGray = (
     const encoded = codes.get(category)
     if (encoded === undefined) throw new Error(`no Huffman code for category ${category}`)
     writer.write(encoded.code, encoded.length)
-    if (category > 0) writer.write(extraBits(diff, category), category)
+    if (category > 0 && category < 16) writer.write(extraBits(diff, category), category)
     samplesSinceRestart += 1
     if (x === width - 1) restartLine = false
   }

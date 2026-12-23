@@ -1,11 +1,16 @@
-import type { DecoderOptions, ImageCodec, MetadataPreservationOptions } from '../codec.ts'
+import {
+  type DecoderOptions,
+  type ImageCodec,
+  type MetadataPreservationOptions,
+  sourceFacts,
+} from '../codec.ts'
 import type { ImageLimitOptions, ImageLimits } from '../limits.ts'
 import type { ImageInput, ImageSource } from '../source.ts'
 import { createJpegXlDecoder, createJpegXlEncoder } from './jpegxl-codec-operations.ts'
 import { acceptsJpegXlFloatColorSemantics } from './jpegxl-color-semantics.ts'
 import type { JpegXlStructure } from './jpegxl-container.ts'
 import type { JpegXlLimitOptions } from './jpegxl-limits.ts'
-import { jpegXlRawSignature, jpegXlContainerSignature } from './jpegxl-signature.ts'
+import { jpegXlContainerSignature, jpegXlRawSignature } from './jpegxl-signature.ts'
 
 export type {
   JpegXlBoxSummary,
@@ -69,6 +74,10 @@ export const jpegxlCodec: ImageCodec = Object.freeze({
   ) {
     const { preserveJpegXlCodecMetadata } = await import('./jpegxl-codec-decoder.ts')
     return preserveJpegXlCodecMetadata(source, limits, options)
+  },
+  [sourceFacts]: {
+    picture: async (source: ImageSource, limits: ImageLimits, options: Readonly<DecoderOptions>) =>
+      (await import('../inspect/jpegxl.ts')).jpegXlMetadata(source, { limits, ...options }),
   },
   createDecoder: createJpegXlDecoder,
   createEncoder: createJpegXlEncoder,

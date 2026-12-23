@@ -23,7 +23,9 @@ const responsive = {
 
 describe('variants', () => {
   it.each([false, true])('shares all four JPEG scales with progressive=%s', async (progressive) => {
-    const input = await fixture().jpeg({ progressive }).toBuffer()
+    const input = await fixture(256, 192)
+      .jpeg({ progressive, chromaSubsampling: '4:2:0' })
+      .toBuffer()
     const createDecoder = vi.fn(jpegCodec.createDecoder)
     const library = createImageLibrary([{ ...jpegCodec, createDecoder }, webpCodec, pngCodec])
     const image = await library.open(input)
@@ -120,6 +122,22 @@ describe('variants', () => {
       await expect(explainVariants(image, requests, options)).rejects.toMatchObject({ code })
     },
   )
+
+  it('checks the progressive JPEG option before publishing an earlier pass', async () => {
+    const image = await images.open(await fixture().jpeg().toBuffer())
+    const sink = new Uint8ArraySink()
+    const options = { quality: 80 }
+    Reflect.set(options, 'progressive', 'yes')
+    const requests = {
+      first: { width: 16, format: 'jpeg', sink },
+      second: { width: 32, format: 'jpeg', options },
+    } as const
+    const split = { maxBatchBytes: 1 }
+    const error = { code: 'INVALID_INPUT' }
+    await expect(variants(image, requests, split)).rejects.toMatchObject(error)
+    expect(sink.toUint8Array().length).toBe(0)
+    await expect(explainVariants(image, requests, split)).rejects.toMatchObject(error)
+  })
 
   it('validates the entire request before opening sinks', async () => {
     const image = await images.open(await fixture().jpeg().toBuffer())

@@ -1,13 +1,26 @@
 import { invalidInput, limitExceeded, truncatedInput, unsupportedOperation } from '../../errors.ts'
 import type { ImageLimitOptions, ImageLimits } from '../../limits.ts'
-import { resolveLimits, validateImageDimensions } from '../../limits.ts'
-import { rasterSampleBytes, type RasterBlock, type RasterSampleType } from '../../raster.ts'
-import { createImageSource, readExactly, type ImageInput, type ImageSource } from '../../source.ts'
+import { resolveDeclaredLimits, resolveLimits, validateImageDimensions } from '../../limits.ts'
+import { type RasterBlock, type RasterSampleType, rasterSampleBytes } from '../../raster.ts'
+import {
+  BufferedSource,
+  createImageSource,
+  type ImageInput,
+  type ImageSource,
+  isSessionManagedSource,
+  localPageBytes,
+  localPageReads,
+  readExactly,
+  stableSourceBuffers,
+} from '../../source.ts'
+import type { ScientificPlaneStorage } from '../dataset.ts'
 import type {
   MultidimensionalRasterDataset,
   RasterChannelInfo,
   RasterPlaneRequest,
 } from '../legacy-dataset.ts'
+import { type SpectralReadAhead, spectralStorage } from '../spectra-source.ts'
+import { openPagedGzip } from './paged-gzip.ts'
 
 export type EnviInterleave = 'bsq' | 'bil' | 'bip'
 export type EnviByteOrder = 0 | 1
@@ -26,6 +39,7 @@ export interface EnviClassInfo {
 
 /** Paired ENVI header and binary sources plus bounded-read limits. */
 export interface EnviOpenOptions extends ImageLimitOptions {
+  readonly signal?: AbortSignal
   readonly header: ImageInput
   readonly data: ImageInput
   readonly maxHeaderBytes?: number
@@ -33,9 +47,9 @@ export interface EnviOpenOptions extends ImageLimitOptions {
 }
 
 /**
- * Lazy ENVI Standard or Classification dataset. Native numeric samples,
+ * ENVI Standard or Classification dataset. Native numeric samples,
  * metadata, interleave, and byte order are preserved. Plane and ROI reads use
- * calculated ranges and do not materialize the complete binary source.
+ * calculated ranges for raw inputs. Gzip input expands to bounded in-memory pages.
  */
 export interface EnviDataset extends MultidimensionalRasterDataset {
   readonly format: 'envi'
@@ -295,7 +309,7 @@ const dataType = (value: number): SupportedEnviDataType => {
   throw unsupportedOperation(`ENVI data type ${value} is unsupported`)
 }
 
-const sampleType = (value: SupportedEnviDataType): RasterSampleType => {
+export const enviSampleType = (value: SupportedEnviDataType): RasterSampleType => {
   if (value === 1) return 'uint8'
   if (value === 2) return 'int16'
   if (value === 3) return 'int32'
@@ -367,7 +381,7 @@ const parseEnviHeader = (text: string): ParsedEnviHeader => {
   }
 }
 
-const readHeader = async (
+export const readEnviHeader = async (
   source: ImageSource,
   maxHeaderBytes: number,
 ): Promise<ParsedEnviHeader> => {
@@ -482,6 +496,7 @@ class EnviRasterDataset implements EnviDataset {
     header: ParsedEnviHeader,
     limits: Readonly<ImageLimits>,
     rowsPerBlock: number,
+    input: ImageInput,
   ) {
     this.#data = data
     this.#limits = limits
@@ -489,13 +504,47 @@ class EnviRasterDataset implements EnviDataset {
     this.sizeX = header.samples
     this.sizeY = header.lines
     this.sizeC = header.bands
-    this.sampleType = sampleType(header.dataType)
+    this.sampleType = enviSampleType(header.dataType)
     this.dataType = header.dataType
     this.interleave = header.interleave
     this.byteOrder = header.byteOrder
     this.headerOffset = header.headerOffset
     this.fileType = header.fileType
     this.metadata = header.metadata
+    const order = header.interleave
+    if (
+      order === 'bip' ||
+      (header.bands > 1 && (header.metadata['file compression'] ?? '0') === '0')
+    ) {
+      const size = rasterSampleBytes(this.sampleType)
+      const local =
+        'read' in input &&
+        stableSourceBuffers in input &&
+        input[stableSourceBuffers] === true &&
+        isSessionManagedSource(input)
+      const address =
+        order === 'bip'
+          ? (x: number, y: number, k: number) => (y * header.samples + x) * header.bands + k
+          : order === 'bil'
+            ? (x: number, y: number, k: number) => (y * header.bands + k) * header.samples + x
+            : (x: number, y: number, k: number) => (k * header.lines + y) * header.samples + x
+      spectralStorage.set(this, {
+        axisId: 'channel',
+        ...('read' in input ? { resource: input } : {}),
+        ...(order === 'bip'
+          ? { fastAxis: 'x' as const }
+          : { order, width: header.samples, height: header.lines }),
+        bands: header.bands,
+        littleEndian: header.byteOrder === 0,
+        maxDecodedBytes: limits.maxDecodedBytes,
+        read: (x, y, k, bytes, signal, nearby) => {
+          // Buffer the validated source once per tile. The next tile has to
+          // reopen and check the file even when it requests the same bytes.
+          if (local && nearby) nearby.source ??= new BufferedSource(this.#data, localPageBytes)
+          return this.#read(header.headerOffset + address(x, y, k) * size, bytes, signal, nearby)
+        },
+      })
+    }
     if (header.classes !== undefined) this.classes = header.classes
     if (header.noDataValue !== undefined) this.noDataValue = header.noDataValue
     if (header.description !== undefined) this.description = header.description
@@ -531,11 +580,17 @@ class EnviRasterDataset implements EnviDataset {
     offset: number,
     length: number,
     signal: AbortSignal | undefined,
+    nearby?: SpectralReadAhead,
   ): Promise<Uint8Array> {
     this.#sourceBytesRead += length
-    return readExactly(this.#data, offset, length, {
+    return readExactly(nearby?.source ?? this.#data, offset, length, {
+      ...(nearby && !nearby.source ? { [localPageReads]: true } : {}),
       ...(signal === undefined ? {} : { signal }),
     })
+  }
+
+  async storage(): Promise<ScientificPlaneStorage> {
+    return { tile: [this.sizeX, 1], forward: false }
   }
 
   async *readPlane(request: Readonly<RasterPlaneRequest>): AsyncGenerator<RasterBlock> {
@@ -551,11 +606,17 @@ class EnviRasterDataset implements EnviDataset {
       throw limitExceeded('ENVI selected raster row exceeds maxDecodedBytes')
     }
     const littleEndian = this.byteOrder === 0
+    // Consecutive full BSQ rows are contiguous within the selected band.
+    const rowsPerRead =
+      this.interleave === 'bsq' && region.width === this.sizeX
+        ? Math.max(1, Math.floor(1_048_576 / rowBytes))
+        : 1
     for (let localY = 0; localY < region.height; localY += rowsPerBlock) {
       const blockHeight = Math.min(rowsPerBlock, region.height - localY)
       const planeStride = rowBytes * blockHeight
       const output = new Uint8Array(planeStride * region.channels.length)
-      for (let row = 0; row < blockHeight; row += 1) {
+      for (let row = 0; row < blockHeight; row += rowsPerRead) {
+        const rows = Math.min(rowsPerRead, blockHeight - row)
         const sourceY = region.y + localY + row
         if (this.interleave === 'bip') {
           const inputOffset =
@@ -590,14 +651,14 @@ class EnviRasterDataset implements EnviDataset {
               : (sourceY * this.sizeC + channel) * this.sizeX + region.x
           const input = await this.#read(
             this.headerOffset + sampleIndex * bytesPerSample,
-            rowBytes,
+            rowBytes * rows,
             request.signal,
           )
           const outputRow = selected * planeStride + row * rowBytes
           if (!littleEndian || bytesPerSample === 1) {
             output.set(input, outputRow)
           } else {
-            for (let column = 0; column < region.width; column += 1) {
+            for (let column = 0; column < region.width * rows; column += 1) {
               copyCanonicalSample(
                 input,
                 column * bytesPerSample,
@@ -610,6 +671,7 @@ class EnviRasterDataset implements EnviDataset {
           }
         }
       }
+      if (request.counter) request.counter.tiles += blockHeight
       yield {
         x: region.x,
         y: region.y + localY,
@@ -637,6 +699,7 @@ class EnviRasterDataset implements EnviDataset {
  */
 export const openEnvi = async (options: Readonly<EnviOpenOptions>): Promise<EnviDataset> => {
   const limits = resolveLimits(options)
+  const declared = resolveDeclaredLimits(options)
   const maxHeaderBytes = positiveIntegerOption(
     'maxHeaderBytes',
     options.maxHeaderBytes ?? 4_194_304,
@@ -646,28 +709,46 @@ export const openEnvi = async (options: Readonly<EnviOpenOptions>): Promise<Envi
     ...limits,
     maxInputBytes: Math.min(limits.maxInputBytes, maxHeaderBytes),
   })
-  const header = await readHeader(headerSource, maxHeaderBytes)
+  const header = await readEnviHeader(headerSource, maxHeaderBytes)
   if (header.fileType === 'ENVI Standard') {
-    validateImageDimensions(header.samples, header.lines, 1, limits)
+    validateImageDimensions(header.samples, header.lines, 1, declared)
   } else {
-    if (header.samples > limits.maxWidth) {
-      throw limitExceeded(`ENVI width ${header.samples} exceeds maxWidth ${limits.maxWidth}`)
+    if (header.samples > declared.maxWidth) {
+      throw limitExceeded(`ENVI width ${header.samples} exceeds maxWidth ${declared.maxWidth}`)
     }
-    if (header.lines > limits.maxHeight) {
-      throw limitExceeded(`ENVI height ${header.lines} exceeds maxHeight ${limits.maxHeight}`)
+    if (header.lines > declared.maxHeight) {
+      throw limitExceeded(`ENVI height ${header.lines} exceeds maxHeight ${declared.maxHeight}`)
     }
   }
   if (header.bands > limits.maxFrames) {
     throw limitExceeded(`ENVI band count ${header.bands} exceeds maxFrames ${limits.maxFrames}`)
   }
-  const dataSource = await createImageSource(options.data, limits)
-  const bytesPerSample = BigInt(rasterSampleBytes(sampleType(header.dataType)))
+  // Read-ahead helps nearby crops in a single-band raster. On a cube it
+  // can pull in unrelated bands even for a single selected BSQ plane.
+  const compression = header.metadata['file compression'] ?? '0'
+  const source = await createImageSource(options.data, declared, {
+    buffering: compression === '0' && header.bands > 1 ? 'none' : 'automatic',
+  })
+  const bytesPerSample = BigInt(rasterSampleBytes(enviSampleType(header.dataType)))
   const payloadBytes =
     BigInt(header.samples) * BigInt(header.lines) * BigInt(header.bands) * bytesPerSample
   const expectedBytes = BigInt(header.headerOffset) + payloadBytes
+  if (compression !== '0' && compression !== '1')
+    throw unsupportedOperation('Unsupported ENVI file compression')
+  if (compression === '1' && expectedBytes > BigInt(limits.maxDecodedBytes))
+    throw limitExceeded('ENVI gzip exceeds maxDecodedBytes')
+  const dataSource =
+    compression === '1'
+      ? await openPagedGzip(
+          source,
+          { ...limits, maxDecodedBytes: Number(expectedBytes) },
+          options.signal,
+          'ENVI',
+        )
+      : source
   if (expectedBytes > BigInt(dataSource.size))
     throw truncatedInput('ENVI binary raster is truncated')
   if (expectedBytes < BigInt(dataSource.size))
     throw invalidInput('ENVI binary raster contains unexpected trailing data')
-  return new EnviRasterDataset(dataSource, header, limits, rowsPerBlock)
+  return new EnviRasterDataset(dataSource, header, limits, rowsPerBlock, options.data)
 }

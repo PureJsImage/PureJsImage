@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import {
-  generateTiaSerFixture,
   generatedTiaSerImageSeries,
   generatedTiaSerPointSpectrum,
   generatedTiaSerSpectrumImage,
+  generateTiaSerFixture,
 } from '../benchmark/tia-ser/generated-fixture.ts'
-import { createTiaSerReader, tiaSerReader } from '../src/scientific/readers/tia-ser.ts'
 import type { ScientificDataset, ScientificSeriesReadRequest } from '../src/scientific/dataset.ts'
+import { createTiaSerReader, tiaSerReader } from '../src/scientific/readers/tia-ser.ts'
 import type { ImageSource, ImageSourceReadOptions } from '../src/source.ts'
 import { MemorySource } from '../src/source.ts'
+import { middlePlane, readStoredTiles } from './helpers/stored-tiles.ts'
 
 interface SourceRead {
   readonly offset: number
@@ -220,6 +221,13 @@ describe('TIA SER scientific reader', () => {
       [0, 2, 0, 12],
       [0, 22, 0, 32],
     ])
+    // Each pixel of the map comes from another stored spectrum.
+    expect(await readStoredTiles(dataset, middlePlane(dataset, ['x', 'y']))).toBeUndefined()
+    expect(await readStoredTiles(dataset, middlePlane(dataset, ['energy', 'y']))).toMatchObject({
+      tile: [3, 1],
+      tiles: 2,
+      same: true,
+    })
   })
 
   it('reads image-series rows in display order while preserving the native bottom-up storage', async () => {
@@ -248,6 +256,11 @@ describe('TIA SER scientific reader', () => {
       [0, 11, 0, 12],
       [0, 13, 0, 14],
     ])
+    expect(await readStoredTiles(dataset, middlePlane(dataset, ['x', 'y']))).toMatchObject({
+      tile: [2, 1],
+      tiles: 2,
+      same: true,
+    })
   })
 
   it('reports declared invalid or truncated elements without hiding readable elements', async () => {

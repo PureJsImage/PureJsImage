@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "input": {
+    "path": "tests/fixtures/program-checks/colors.tif",
+    "bytes": 32822,
+    "sha256": "a3a8287c73704fc2d62759589bde5e7a10f6b36acf88ca5966556a0b3b70c39a"
+  },
+  "answeredBy": {
+    "reader": "rasterio 1.5.2 with GDAL 3.12.2",
+    "steps": "Pillow 13.0.0, NumPy 2.5.5, SciPy 1.18.1, scikit-image 0.26.0",
+    "script": "scripts/program-checks/figures.py"
+  },
+  "checks": [
+    {
+      "name": "page",
+      "open": {},
+      "inputs": { "page": "tests/fixtures/program-checks/page-before.png" },
+      "steps": [{ "matchColor": { "with": { "open": { "file": "page" } } } }],
+      "expect": {
+        "width": 90,
+        "height": 70,
+        "components": 3,
+        "points": [
+          { "at": [0, 0], "values": [18721.0, 60331.0, 63474.0] },
+          { "at": [89, 0], "values": [37080.0, 25412.0, 6554.0] },
+          { "at": [45, 35], "values": [25222.0, 19952.0, 55858.0] },
+          { "at": [30, 69], "values": [10736.0, 13019.0, 19397.0] },
+          { "at": [89, 69], "values": [3215.0, 31584.0, 12314.0] }
+        ],
+        "parts": [
+          [1242, 48339931.0],
+          [1188, 26370252.0],
+          [1242, 13081059.0],
+          [1188, 23442530.0],
+          [1173, 18454234.0],
+          [1122, 28728060.0],
+          [1173, 42742923.0],
+          [1122, 40042450.0],
+          [1242, 29611780.0],
+          [1188, 36332213.0],
+          [1242, 40352640.0],
+          [1188, 31116196.0],
+          [1173, 16842281.0],
+          [1122, 25789803.0],
+          [1173, 42642397.0],
+          [1122, 28819885.0]
+        ]
+      },
+      "tolerance": { "value": 0, "mean": 0, "share": 0 }
+    }
+  ]
+}

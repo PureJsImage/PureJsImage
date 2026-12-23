@@ -1,6 +1,6 @@
 import type { ImageDecoder } from './codec.ts'
 import { jpegWorkingFrame } from './decode-scale.ts'
-import { invalidInput, unsupportedOperation } from './errors.ts'
+import { invalidInput, missingEncoder, unsupportedOperation } from './errors.ts'
 import {
   type DirectImageExecutionPlanTarget,
   directImageExecutionPlan,
@@ -9,17 +9,20 @@ import {
   imageExecutionPlanInput,
 } from './execution-plan-contract.ts'
 import {
-  containingAlignedRegion,
   type DecodeScaleDenominator,
   type ExecutionContext,
-  orientationValue,
-  planOutput,
+  prepareDecode,
   type Region,
-  selectDecodeScaleDenominator,
+  readOrientation,
+  readPreserved,
 } from './executor.ts'
+import { validateImageDimensions } from './limits.ts'
+import { frameSelection, isMetadataOperation, metadataSelection } from './pipeline.ts'
+import { decodeColorOptions } from './pipeline-color.ts'
 import { pixelBytesPerPixel } from './pixel.ts'
 import {
   describePrecisionExecution,
+  encoderPixelFormatsFor,
   negotiateEncoderOptions,
   type PrecisionExecutionPlanDescription,
 } from './precision-plan.ts'
@@ -85,95 +88,53 @@ const explainImageInSession = async (
   const layout = maxWorkingBytes === undefined ? undefined : new WorkingFrame()
   if (maxWorkingBytes !== undefined) validateBudget(context, maxWorkingBytes)
   const request = layout ? thumbnail(operations) : undefined
-  const needsOrientation = operations.some((operation) => operation.type === 'autoOrient')
   const keepIcc = operations.some((operation) => operation.type === 'keepIcc')
-  const preserved =
-    keepIcc && context.codec.preservedMetadata
+  const preserved = operations.some((op) => op.type === 'keepXmp')
+    ? await readPreserved(context, operations, options.signal)
+    : keepIcc && context.codec.preservedMetadata
       ? await context.codec.preservedMetadata(context.source, context.limits, {
           icc: true,
           exif: false,
-          ...(options.signal === undefined ? {} : { signal: options.signal }),
-          ...(context.frame === undefined ? {} : { frame: context.frame }),
-          ...(context.resolutionLevel === undefined
-            ? {}
-            : { resolutionLevel: context.resolutionLevel }),
+          ...frameSelection(context, options.signal),
         })
       : undefined
   const preserveIcc = preserved?.icc !== undefined
-  const sourceOrientation = needsOrientation
-    ? orientationValue(
-        (await context.codec.metadata(context.source, context.limits, options)).orientation,
-      )
-    : 1
+  const selection = metadataSelection(context, options.signal)
+  const sourceOrientation = await readOrientation(context, operations, options.signal)
+  const planning = prepareDecode(context.codec.format, operations, sourceOrientation)
   const decoder = await context.codec.createDecoder(context.source, context.limits, {
+    ...planning.options,
     ...(layout && { [jpegWorkingFrame]: layout }),
     tolerantDecoding: context.tolerantDecoding,
     preserveIcc,
-    ...(options.signal === undefined ? {} : { signal: options.signal }),
-    ...(context.frame === undefined ? {} : { frame: context.frame }),
-    ...(context.resolutionLevel === undefined ? {} : { resolutionLevel: context.resolutionLevel }),
-    ...(context.alphaChannel === undefined ? {} : { alphaChannel: context.alphaChannel }),
+    ...selection,
     ...(context.alphaOutput === undefined ? {} : { alphaOutput: context.alphaOutput }),
     ...(context.hdrOutput === undefined ? {} : { hdrOutput: context.hdrOutput }),
-    ...(context.colorOutput === undefined ? {} : { colorOutput: context.colorOutput }),
+    ...decodeColorOptions(context.codec.format, operations, context.colorOutput),
   })
-  const planned = planOutput(
-    decoder.width,
-    decoder.height,
-    context.codec.format,
-    operations,
-    sourceOrientation,
-  )
-  const requestedRegion = planned.decoderRegion
-  const isFullFrame =
-    requestedRegion.x === 0 &&
-    requestedRegion.y === 0 &&
-    requestedRegion.width === decoder.width &&
-    requestedRegion.height === decoder.height
-  const fallback = !decoder.capabilities.regionDecode && !isFullFrame
-  const output = fallback
-    ? {
-        ...planned,
-        decoderRegion: { x: 0, y: 0, width: decoder.width, height: decoder.height },
-        stages: [{ type: 'crop' as const, ...requestedRegion }, ...planned.stages],
-      }
-    : planned
+  const { output, decoderRegion, scaleDenominator, regionDecode, fallback, cropped } =
+    planning.resolve(decoder)
   const outputCodec = context.registry.get(output.format)
-  if (!outputCodec?.createEncoder)
-    throw unsupportedOperation(`${output.format} encoding is not implemented`)
-  const scaleDenominator = selectDecodeScaleDenominator(
-    decoder.width,
-    decoder.height,
-    output.decoderRegion,
-    output.stages,
-    decoder.capabilities.scaledDecode,
-  )
-  const decoderRegion =
-    containingAlignedRegion(
-      output.decoderRegion,
-      decoder.width,
-      decoder.height,
-      scaleDenominator,
-    ) ?? output.decoderRegion
+  if (!outputCodec?.createEncoder) throw missingEncoder(output.format, outputCodec)
   const width = decoderRegion.width / scaleDenominator
   const height = decoderRegion.height / scaleDenominator
   const precision = describePrecisionExecution({
     width,
     height,
     pixelFormat: decoder.pixelFormat,
-    ...(decoder.colorSemantics === undefined ? {} : { colorSemantics: decoder.colorSemantics }),
-    operations: [...(output.window === undefined ? [] : [output.window]), ...output.stages],
+    colorSemantics: decoder.colorSemantics,
+    operations: output.window ? [output.window, ...output.stages] : output.stages,
     requireExplicitConversion: context.codec.format === 'jpegxl',
-    ...(decoder.execution ? { decoderExecution: decoder.execution } : {}),
+    decoderExecution: decoder.execution,
     encoderFormat: output.format,
-    ...(outputCodec.encoderPixelFormats === undefined
-      ? {}
-      : { encoderPixelFormats: outputCodec.encoderPixelFormats }),
-    ...(outputCodec.acceptsColorSemantics === undefined
-      ? {}
-      : { encoderAcceptsColorSemantics: outputCodec.acceptsColorSemantics }),
+    encoderPixelFormats: encoderPixelFormatsFor(outputCodec, output.options),
+    encoderAcceptsColorSemantics: outputCodec.acceptsColorSemantics,
     sourceOrientation,
   })
+  for (const stage of precision.stages) {
+    if (stage.operation === 'warp')
+      validateImageDimensions(stage.outputWidth, stage.outputHeight, 1, context.limits)
+  }
   const encoderOptions = negotiateEncoderOptions(
     decoder,
     outputCodec,
@@ -191,6 +152,7 @@ const explainImageInSession = async (
           [
             {
               ...request,
+              stages: output.stages,
               name: 'output',
               key: 'output',
               width: finalStage?.outputWidth ?? width,
@@ -203,7 +165,6 @@ const explainImageInSession = async (
           scaleDenominator,
         )
       : undefined
-  const pushedCrop = !fallback && !isFullFrame
   return Object.freeze({
     version: 1,
     source: Object.freeze({
@@ -217,11 +178,11 @@ const explainImageInSession = async (
         operation.type === 'encode' ? `encode:${operation.format}` : operation.type,
       ),
     ),
-    decoderCapabilities: Object.freeze({ ...decoder.capabilities }),
+    decoderCapabilities: Object.freeze({ ...decoder.capabilities, regionDecode }),
     decoderRegion: Object.freeze({ ...decoderRegion }),
     scaleDenominator,
     pushedOperations: Object.freeze([
-      ...(pushedCrop ? ['crop'] : []),
+      ...(cropped && regionDecode ? ['crop'] : []),
       ...(scaleDenominator === 1 ? [] : ['resize']),
     ]),
     remainingStages: Object.freeze(output.stages.map((operation) => operation.type)),
@@ -229,8 +190,8 @@ const explainImageInSession = async (
       operations
         .filter(
           (operation) =>
-            operation.type === 'keepExif' ||
-            operation.type === 'keepIcc' ||
+            isMetadataOperation(operation.type) ||
+            (operation.type === 'to8Bit' && !output.stages.includes(operation)) ||
             (operation.type === 'autoOrient' && sourceOrientation === 1),
         )
         .map((operation) => operation.type),
@@ -252,7 +213,12 @@ const explainImageInSession = async (
       options: encoderOptions,
       alphaConversion:
         precision.outputFormat.startsWith('rgba') &&
-        (output.format === 'jpeg' || output.format === 'avif')
+        (output.format === 'jpeg' ||
+          (output.format === 'avif' &&
+            typeof encoderOptions === 'object' &&
+            encoderOptions !== null &&
+            'background' in encoderOptions &&
+            encoderOptions.background !== undefined))
           ? ('composite-over-background' as const)
           : ('none' as const),
     }),

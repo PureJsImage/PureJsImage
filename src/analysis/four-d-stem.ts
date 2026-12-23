@@ -34,6 +34,7 @@ import {
 } from '../scientific/dataset.ts'
 import type { NumericArray, NumericTile } from '../scientific/numeric-tile.ts'
 import { numericTileSampleOffset } from '../scientific/numeric-tile.ts'
+import { type SampleNoData, sampleNoData, usableSample } from '../scientific/scalar-no-data.ts'
 import {
   AnalysisDatasetOperationContext,
   scientificDatasetCharacteristics,
@@ -495,12 +496,11 @@ const sampleAt = (tile: NumericTile, x: number, y: number): number | bigint => {
   )
 }
 
-const usable = (value: number | bigint, noDataValue: number | undefined): boolean => {
-  if (noDataValue === undefined) return true
-  return typeof value === 'bigint'
-    ? Number.isSafeInteger(noDataValue) && value !== BigInt(noDataValue)
-    : value !== noDataValue
-}
+// Only declared markers are left out. An undeclared NaN or infinity is a result to propagate.
+const declaredMissing = (value: number | bigint, missing: SampleNoData): boolean =>
+  typeof value === 'bigint' || Number.isFinite(value)
+    ? !usableSample(value, missing)
+    : missing.nan && Number.isNaN(value)
 
 const exactFloat64 = (value: bigint, label: string): number => {
   const maximum = BigInt(Number.MAX_SAFE_INTEGER)
@@ -515,7 +515,7 @@ const reducedTileValue = (
   roi: DetectorRoi | NavigationRoi,
   bounds: PixelBounds,
   reduction: FourDStemReduction,
-  noDataValue: number | undefined,
+  missing: SampleNoData,
 ): number => {
   const integerMagnitude = integerMaximumMagnitude(tile.data)
   if (
@@ -534,7 +534,7 @@ const reducedTileValue = (
       const sourceY = bounds.y + y
       if (!includes(roi, sourceX, sourceY)) continue
       const value = sampleAt(tile, x, y)
-      if (!usable(value, noDataValue)) continue
+      if (declaredMissing(value, missing)) continue
       count += 1
       if (typeof value === 'bigint') {
         bigint = true
@@ -852,6 +852,7 @@ const virtualDataset = async (
     virtualDetectorMapOperationId,
     request.parameters,
   )
+  const missing = sampleNoData(source.descriptor, 0)
   const identity = await context.derivedIdentity(source, request, 'dataset')
   return context.createDataset(
     descriptor,
@@ -887,7 +888,7 @@ const virtualDataset = async (
               parameters.roi,
               bounds,
               parameters.reduction,
-              source.descriptor.noDataValue,
+              missing,
             )
           } finally {
             sourceTile.release()
@@ -946,6 +947,7 @@ const scanDataset = async (
     scanDiffractionReductionOperationId,
     request.parameters,
   )
+  const missing = sampleNoData(source.descriptor, 0)
   const identity = await context.derivedIdentity(source, request, 'dataset')
   return context.createDataset(
     descriptor,
@@ -993,7 +995,7 @@ const scanDataset = async (
             for (let x = 0; x < sourceTile.width; x += 1) {
               const index = y * sourceTile.width + x
               const value = sampleAt(sourceTile, x, y)
-              if (!usable(value, source.descriptor.noDataValue)) continue
+              if (declaredMissing(value, missing)) continue
               if (typeof value === 'bigint') {
                 if (positionCount !== 1) {
                   throw limitExceeded('64-bit integer scan reductions require a point ROI')
@@ -1096,7 +1098,7 @@ export const createFourDStemAnalysisBundle = (
       id: fourDStemReferenceProviderId,
       version: 1,
       kind: 'reference',
-      buildFingerprint: 'typescript-4d-stem-reference-v1',
+      buildFingerprint: 'typescript-4d-stem-reference-v2',
       title: 'PureJsImage 4D-STEM TypeScript reference provider',
     },
     prepare: async () =>

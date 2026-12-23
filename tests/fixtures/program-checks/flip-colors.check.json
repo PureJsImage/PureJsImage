@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "input": {
+    "path": "tests/fixtures/program-checks/colors.tif",
+    "bytes": 32822,
+    "sha256": "a3a8287c73704fc2d62759589bde5e7a10f6b36acf88ca5966556a0b3b70c39a"
+  },
+  "answeredBy": {
+    "reader": "rasterio 1.5.2 with GDAL 3.12.2",
+    "steps": "Pillow 13.0.0, NumPy 2.5.5, SciPy 1.18.1, scikit-image 0.26.0",
+    "script": "scripts/program-checks/figures.py"
+  },
+  "checks": [
+    {
+      "name": "colors-vertical",
+      "open": {},
+      "steps": [{ "flip": { "direction": "vertical" } }],
+      "expect": {
+        "width": 90,
+        "height": 70,
+        "components": 3,
+        "points": [
+          { "at": [0, 0], "values": [29587.0, 10692.0, 42486.0] },
+          { "at": [89, 0], "values": [8332.0, 31155.0, 24153.0] },
+          { "at": [45, 35], "values": [33897.0, 28107.0, 45740.0] },
+          { "at": [30, 69], "values": [40412.0, 39591.0, 26350.0] },
+          { "at": [89, 69], "values": [54053.0, 29137.0, 19437.0] }
+        ],
+        "parts": [
+          [1242, 24930853.0],
+          [1188, 34184394.0],
+          [1242, 50056172.0],
+          [1188, 33013667.0],
+          [1173, 32586822.0],
+          [1122, 36876819.0],
+          [1173, 41788647.0],
+          [1122, 32190269.0],
+          [1242, 30434104.0],
+          [1188, 35830907.0],
+          [1242, 44615822.0],
+          [1188, 43309841.0],
+          [1173, 48475865.0],
+          [1122, 32699095.0],
+          [1173, 19059186.0],
+          [1122, 31938607.0]
+        ]
+      },
+      "tolerance": { "value": 0, "mean": 0, "share": 0 }
+    }
+  ]
+}

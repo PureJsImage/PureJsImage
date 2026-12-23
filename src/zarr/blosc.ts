@@ -1,4 +1,5 @@
 import { throwIfAborted } from '../abort.ts'
+import { bitUnshuffle } from '../compression/bitshuffle.ts'
 import { decodeLz4Block } from '../compression/lz4/block.ts'
 import { decodeZstd } from '../compression/zstd/index.ts'
 import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
@@ -28,33 +29,6 @@ const unshuffle = (encoded: Uint8Array, elementBytes: number): Uint8Array => {
     const sourceOffset = byte * elements
     for (let element = 0; element < elements; element += 1) {
       output[element * elementBytes + byte] = encoded[sourceOffset + element] ?? 0
-    }
-  }
-  return output
-}
-
-const bitUnshuffle = (encoded: Uint8Array, elementBytes: number): Uint8Array => {
-  if (encoded.byteLength % elementBytes !== 0) {
-    throw invalidInput('Blosc bitshuffled payload is not aligned to the element size')
-  }
-  const elements = encoded.byteLength / elementBytes
-  if (elements % 8 !== 0) {
-    throw invalidInput('Blosc bitshuffled payload must contain a multiple of 8 elements')
-  }
-  const rowBytes = elements / 8
-  const output = new Uint8Array(encoded.byteLength)
-  for (let group = 0; group < rowBytes; group += 1) {
-    const outputGroup = group * 8 * elementBytes
-    for (let byte = 0; byte < elementBytes; byte += 1) {
-      const row = byte * 8 * rowBytes + group
-      for (let element = 0; element < 8; element += 1) {
-        let value = 0
-        for (let bit = 0; bit < 8; bit += 1) {
-          const packed = encoded[row + bit * rowBytes] ?? 0
-          value |= ((packed >>> element) & 1) << bit
-        }
-        output[outputGroup + element * elementBytes + byte] = value
-      }
     }
   }
   return output
@@ -209,10 +183,8 @@ export const decodeBlosc = async (
       blockDest += splitBytes
     }
     if (shuffled !== undefined) {
-      const decoded = isBitShuffled
-        ? bitUnshuffle(shuffled, typesize)
-        : unshuffle(shuffled, typesize)
-      output.set(decoded, dest)
+      if (isBitShuffled) bitUnshuffle(shuffled, typesize, output, dest, 'Blosc')
+      else output.set(unshuffle(shuffled, typesize), dest)
     }
     dest += expected
   }

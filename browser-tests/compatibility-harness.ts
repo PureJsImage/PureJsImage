@@ -85,6 +85,7 @@ import {
   normalizeScientificDatasetDescriptor,
   normalizeScientificSeriesReadRequest,
   rasterToPixels,
+  renderScientificPlane,
   ScientificReaderRegistry,
 } from '../src/scientific/index.ts'
 import { blockfileReader } from '../src/scientific/readers/blockfile.ts'
@@ -100,6 +101,7 @@ import { metaImageReader } from '../src/scientific/readers/meta-image.ts'
 import { mibReader } from '../src/scientific/readers/mib.ts'
 import { nanonisSxmReader } from '../src/scientific/readers/nanonis-sxm.ts'
 import { createNcemEmdReader } from '../src/scientific/readers/ncem-emd.ts'
+import { createNetcdf4Reader } from '../src/scientific/readers/netcdf4.ts'
 import { niftiReader } from '../src/scientific/readers/nifti.ts'
 import { npyReader } from '../src/scientific/readers/npy.ts'
 import { nrrdReader } from '../src/scientific/readers/nrrd.ts'
@@ -115,7 +117,7 @@ import { x3pReader } from '../src/scientific/readers/x3p.ts'
 import type { ImageSink } from '../src/sink.ts'
 import { Uint8ArraySink } from '../src/sink.ts'
 import type { ImageInput } from '../src/source.ts'
-import { BlobSource, MemorySource } from '../src/source.ts'
+import { BlobSource, MemorySource, sourceSessionEnd, sourceSessionStart } from '../src/source.ts'
 import { HttpRangeSource } from '../src/sources/http-range.ts'
 import {
   encodeTiffDocument,
@@ -130,9 +132,12 @@ import {
   dicomIdentityElements,
   dicomMonochromePixelElements,
   dicomTextBytes,
+  dicomUInt16Bytes,
   writeDicomPart10,
 } from '../tests/dicom/part10-writer.ts'
+import { shuffledScaleOffsetChunk } from '../tests/fixtures/hdf5-shuffle.ts'
 import { createNetCdfClassicFixture } from '../tests/helpers/netcdf-classic-fixture.ts'
+import { stridedHdf5Bytes, stridedPlane } from '../tests/helpers/strided-hdf5.ts'
 import { skewedWebpRgba } from '../tests/helpers/webp-skewed-rgba.ts'
 import type { BrowserCompatibilityHarness, BrowserWorkflowResult } from './types.ts'
 
@@ -164,13 +169,22 @@ const fetchBytes = async (path: string): Promise<Uint8Array<ArrayBuffer>> => {
   return new Uint8Array(await response.arrayBuffer())
 }
 
-const dicomReaderFileSmoke = async (): Promise<BrowserWorkflowResult> => {
+const dicomReaderFileSmoke = async (
+  transferSyntax: 'explicit-vr-le' | 'implicit-vr-le' = 'explicit-vr-le',
+): Promise<BrowserWorkflowResult> => {
   const pixels = Uint8Array.of(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15)
   const bytes = writeDicomPart10({
-    transferSyntax: 'explicit-vr-le',
+    transferSyntax,
     dataset: [
       ...dicomIdentityElements(),
-      ...dicomMonochromePixelElements({ rows: 4, columns: 4, bitsAllocated: 8 }),
+      ...dicomMonochromePixelElements({
+        rows: 4,
+        columns: 4,
+        bitsAllocated: 8,
+        photometric: 'MONOCHROME1',
+      }),
+      { tag: dicomTag.pixelPaddingValue, vr: 'US', value: dicomUInt16Bytes(0) },
+      { tag: dicomTag.pixelPaddingRangeLimit, vr: 'US', value: dicomUInt16Bytes(2) },
       { tag: dicomTag.rescaleIntercept, vr: 'DS', value: dicomDecimalBytes(-1024) },
       { tag: dicomTag.rescaleSlope, vr: 'DS', value: dicomDecimalBytes(1) },
       { tag: dicomTag.windowCenter, vr: 'DS', value: dicomDecimalBytes(40) },
@@ -190,6 +204,28 @@ const dicomReaderFileSmoke = async (): Promise<BrowserWorkflowResult> => {
   if (values.join(',') !== [...pixels].join(',')) {
     throw new Error(`Browser DICOM reader samples were ${values.join(',')}`)
   }
+  const { components, noDataValue, noDataRange } = dataset.descriptor
+  if (
+    components[0]?.conversion?.offset !== -1024 ||
+    !components[0].whiteIsZero ||
+    noDataValue !== 0 ||
+    noDataRange?.[0] !== 0 ||
+    noDataRange[1] !== 2
+  )
+    throw new Error('DICOM rescale, padding or grayscale order changed')
+  const preview = await renderScientificPlane(dataset, {
+    plane: { displayAxes: ['x', 'y'], fixedIndices: [] },
+    range: { mode: 'dataset' },
+  })
+  const gray: number[] = []
+  for await (const row of preview.pixels) {
+    for (let i = 0; i < row.width; i++) gray.push(row.data[i * 3] ?? -1)
+    row.release?.()
+  }
+  if (preview.finiteSamples !== 13 || gray[1] !== 0 || gray[3] !== 255 || gray[15] !== 0)
+    throw new Error(
+      'MONOCHROME1 must leave padding black and show the lowest valid sample in white',
+    )
   const transform = document.metadata.storedValueTransform
   const presets = document.metadata.voiPresets
   const firstPreset = Array.isArray(presets) ? presets[0] : undefined
@@ -327,14 +363,14 @@ const dicomJpegBaselineFileSmoke = async (): Promise<BrowserWorkflowResult> => {
 }
 
 const dicomJpegLosslessFileSmoke = async (): Promise<BrowserWorkflowResult> => {
-  const samples = [0, 32, 64, 96, 128, 160, 192, 224]
-  const jpeg = encodeJpegLosslessGray(4, 2, samples)
+  const samples = [0, 2047, 2048, 4095]
+  const jpeg = encodeJpegLosslessGray(2, 2, samples, { precision: 16 })
   const bytes = writeDicomPart10({
     transferSyntax: 'explicit-vr-le',
     transferSyntaxUid: jpegLosslessSv1Uid,
     dataset: [
       ...dicomIdentityElements(),
-      ...dicomMonochromePixelElements({ rows: 2, columns: 4, bitsAllocated: 8 }),
+      ...dicomMonochromePixelElements({ rows: 2, columns: 2, bitsAllocated: 16, bitsStored: 12 }),
       {
         tag: dicomTag.pixelData,
         vr: 'OB',
@@ -351,14 +387,15 @@ const dicomJpegLosslessFileSmoke = async (): Promise<BrowserWorkflowResult> => {
   const dataset = await document.openDataset(document.datasets[0]?.id ?? '')
   const values: number[] = []
   for await (const block of dataset.readPlane({ displayAxes: ['x', 'y'], fixedIndices: [] })) {
-    values.push(...block.data)
+    const view = new DataView(block.data.buffer, block.data.byteOffset, block.data.byteLength)
+    for (let i = 0; i < block.data.byteLength; i += 2) values.push(view.getUint16(i))
   }
   if (values.join(',') !== samples.join(',')) {
     throw new Error(`Browser JPEG Lossless DICOM samples were ${values.join(',')}`)
   }
   return {
     detail: 'public DICOM reader decoded JPEG Lossless SV1 File fragments',
-    outputBytes: values.length,
+    outputBytes: values.length * 2,
   }
 }
 
@@ -423,9 +460,47 @@ const hdf5Filters = async (): Promise<BrowserWorkflowResult> => {
   if (decoded.some((value, index) => value !== raw[index])) {
     throw new Error('Browser HDF5 filter output did not match the input')
   }
+  const packed = shuffledScaleOffsetChunk()
+  const values = await decodeHdf5ChunkFilters(packed.encoded, 20, 4, packed.pipeline, 0, {
+    datatype: packed.datatype,
+  })
+  const words = new DataView(values.buffer, values.byteOffset, values.byteLength)
+  for (let i = 0; i < 5; i++) {
+    if (words.getUint32(i * 4, true) !== i) throw new Error('Incorrect HDF5 Scale-Offset sample')
+  }
   return {
-    detail: 'portable HDF5 Fletcher32, Deflate, and Shuffle filters decoded in reverse order',
-    outputBytes: decoded.byteLength,
+    detail: 'HDF5 Fletcher32, Deflate, Shuffle and Scale-Offset filters decoded in reverse order',
+    outputBytes: decoded.byteLength + values.byteLength,
+  }
+}
+
+const netcdf4CF = async (bytes: readonly number[]): Promise<BrowserWorkflowResult> => {
+  const file = new File([Uint8Array.from(bytes)], 'packed.nc')
+  const reader = createNetcdf4Reader({ decodeCF: true })
+  const doc = await reader.open(createScientificFileContext(file))
+  try {
+    const dataset = await doc.openDataset('/air')
+    const latitude = dataset.descriptor.axes[1]?.coordinates
+    if (
+      !dataset.readSeries ||
+      latitude?.type !== 'lookup' ||
+      latitude.values.join(',') !== '55,45,23'
+    )
+      throw new Error('NetCDF-4 latitude calibration is missing')
+    const samples: number[] = []
+    for await (const block of dataset.readSeries({
+      axisId: 'axis2',
+      fixedIndices: [
+        { axisId: 'axis0', index: 1 },
+        { axisId: 'axis1', index: 1 },
+      ],
+    })) {
+      const view = new DataView(block.data.buffer, block.data.byteOffset, block.data.byteLength)
+      for (let i = 0; i < block.data.byteLength; i += 8) samples.push(view.getFloat64(i))
+    }
+    return { detail: samples.join(','), outputBytes: samples.length * 8 }
+  } finally {
+    await doc.close?.()
   }
 }
 
@@ -470,6 +545,31 @@ const hdf5DatasetBlocks = async (): Promise<BrowserWorkflowResult> => {
   return {
     detail: 'package-private HDF5 file API returned exact compact selection blocks',
     outputBytes,
+  }
+}
+
+const hdf5StridedPlane = async (): Promise<BrowserWorkflowResult> => {
+  let starts = 0,
+    ends = 0
+  class DetectorSource extends BlobSource {
+    [sourceSessionStart]() {
+      starts++
+    }
+    async [sourceSessionEnd]() {
+      ends++
+    }
+  }
+  const file = await openHdf5File(new DetectorSource(new Blob([stridedHdf5Bytes()])))
+  const values: number[] = []
+  try {
+    for await (const block of file.readDataset('/', stridedPlane)) {
+      if (starts !== 1 || ends !== 0) throw new Error('Expected one active detector selection')
+      values.push(...block.data)
+    }
+    if (ends !== 1) throw new Error('Detector selection left a session open')
+    return { detail: values.join(','), outputBytes: values.length }
+  } finally {
+    file.close()
   }
 }
 
@@ -523,6 +623,8 @@ const hdf5VeloxEmd = async (): Promise<BrowserWorkflowResult> => {
   for await (const block of dataset.readPlane({
     displayAxes: ['x', 'y'],
     fixedIndices: [{ axisId: 'frame', index: 0 }],
+    x: 2,
+    y: 1,
     width: 1,
     height: 1,
   })) {
@@ -535,7 +637,7 @@ const hdf5VeloxEmd = async (): Promise<BrowserWorkflowResult> => {
     summary.descriptor.sampleType !== 'float32' ||
     summary.descriptor.components.length !== 2 ||
     !frequencyDomain ||
-    samples.join(',') !== '62,128,0,0,191,0,0,0'
+    samples.join(',') !== '65,36,0,0,193,40,0,0'
   ) {
     throw new Error('Browser Velox EMD scientific dataset did not match the fixture')
   }
@@ -814,6 +916,10 @@ const jpegPipeline = async (): Promise<BrowserWorkflowResult> => {
   if (result.format !== 'jpeg' || result.width !== 100 || result.height !== 120) {
     throw new Error(`JPEG pipeline output was ${result.format} ${result.width}x${result.height}`)
   }
+  const large = await fetchBytes('/demo-data/hdr-surgery-synthetic-12mp.jpg')
+  const thumbnail = await (await images.open(new Blob([large]))).resize({ width: 500 }).toRaw()
+  if (thumbnail.format !== 'rgb8' || crc32(thumbnail.data) !== 0x0aea4595)
+    throw new Error('Browser JPEG thumbnail pixels changed')
   return {
     detail: 'JPEG crop + resize + rotate + JPEG encode -> 100x120',
     outputBytes: output.size,
@@ -1190,61 +1296,131 @@ const wasmJpeg = async (): Promise<BrowserWorkflowResult> => {
       throw new Error(`WASM JPEG output differs at byte ${offset}`)
     }
   }
-  const progressive = await (await images.open(await fetchBytes('/fixtures/benchmark-input.png')))
+  const source = await images.open(await fetchBytes('/fixtures/benchmark-input.png'))
+  const progressive = await source
     .jpeg({ quality: 86, chromaSubsampling: '420', progressive: true })
     .toUint8Array()
-  const decoderLoads = { scalar: 0, simd: 0 }
-  const progressiveImages = (variant: 'scalar' | 'simd') =>
-    createImageLibrary({
+  const decoderImages = (variant: 'scalar' | 'simd') => {
+    const strides = new Set<number>()
+    let renders = 0
+    const load = async () => {
+      const { exports } = await instantiateWasm(
+        variant === 'simd' ? '/jpeg-decoder-simd.wasm' : '/jpeg-decoder.wasm',
+      )
+      const scan = exports.jpeg_progressive_scan
+      const next = exports.jpeg_decoder_next
+      if (typeof scan !== 'function' || typeof next !== 'function')
+        throw new Error('Missing JPEG decoder kernel')
+      return {
+        exports: {
+          ...exports,
+          jpeg_progressive_scan: (...args: number[]) => {
+            const status: unknown = scan(...args)
+            if (status === 0) strides.add(args[7] ?? 0)
+            return status
+          },
+          jpeg_decoder_next: () => {
+            const status: unknown = next()
+            if (status === 1) renders++
+            return status
+          },
+        },
+      }
+    }
+    const library = createImageLibrary({
       codecs: [jpegCodec, pngCodec],
       accelerators: [
         createWasmJpegAcceleratorWithLoaders(
-          variant === 'simd'
-            ? {
-                simdDecoder: async () => {
-                  decoderLoads.simd += 1
-                  return instantiateWasm('/jpeg-decoder-simd.wasm')
-                },
-              }
-            : {
-                decoder: async () => {
-                  decoderLoads.scalar += 1
-                  return instantiateWasm('/jpeg-decoder.wasm')
-                },
-              },
+          variant === 'simd' ? { simdDecoder: load } : { decoder: load },
           { minimumPixels: 1 },
         ),
       ],
     })
-  for (const scale of [1, 2] as const) {
+    return { variant, library, strides, renders: () => renders }
+  }
+  const variants = [decoderImages('scalar'), decoderImages('simd')]
+  // Preserve two-pixel stripes of equal luma at the half-size boundary.
+  // The final MCU is partial in both directions.
+  const stripes = new Uint8Array(34 * 18 * 3)
+  for (let i = 0; i < stripes.length; i += 3) {
+    if (Math.floor(((i / 3) % 34) / 2) % 2) stripes[i] = 255
+    else {
+      stripes[i + 1] = 80
+      stripes[i + 2] = 255
+    }
+  }
+  const pattern = images.fromRaw(stripes, { width: 34, height: 18, format: 'rgb8' })
+  for (const chromaSubsampling of ['422', '420'] as const) {
+    const bytes = await pattern
+      .jpeg({ quality: 100, chromaSubsampling, progressive: chromaSubsampling === '420' })
+      .toUint8Array()
+    const resize = async (library: typeof images) =>
+      (await library.open(bytes)).resize({ width: 17 }).toRaw()
+    const reference = await resize(images)
+    for (let i = 0; i < reference.data.length; i += 3) {
+      const contrast = Number(reference.data[i + 2]) - Number(reference.data[i])
+      if (((i / 3) % 17) % 2 ? contrast >= -64 : contrast <= 64)
+        throw new Error('JPEG resize lost alternating chroma')
+    }
+    for (const { library, variant, renders } of variants) {
+      const before = renders()
+      const actual = await resize(library)
+      if (
+        renders() !== before + 1 ||
+        actual.data.length !== reference.data.length ||
+        actual.data.some((value, offset) => value !== reference.data[offset])
+      )
+        throw new Error(`${variant} WASM JPEG ${chromaSubsampling} stripes differ at half size`)
+    }
+  }
+  const baseline = await source.jpeg({ quality: 86, chromaSubsampling: '444' }).toUint8Array()
+  // Both edges split 8×8 blocks. The decoder must keep full-resolution samples.
+  const crop = async (library: typeof images) =>
+    (await library.open(baseline))
+      .crop({ x: 37, y: 23, width: 354, height: 172 })
+      .resize({ width: 90 })
+      .toRaw()
+  const expected = await crop(images)
+  for (const { library, variant, renders } of variants) {
+    const before = renders()
+    const actual = await crop(library)
+    if (
+      renders() !== before + 1 ||
+      actual.data.length !== expected.data.length ||
+      actual.data.some((value, offset) => value !== expected.data[offset])
+    )
+      throw new Error(`${variant} WASM JPEG crop missed acceleration or differed from TypeScript`)
+  }
+  // With 4:2:0 the chroma grid already has half as many samples on each axis.
+  // Test the half-size boundary and all four coefficient strides.
+  for (const reduction of [1, 2, 4, 8, 16] as const) {
+    const scale = Math.max(1, reduction / 2)
     const decode = async (library: typeof images): Promise<Uint8Array> => {
       const image = await library.open(progressive)
       const { width } = await image.metadata()
-      return (scale === 1 ? image : image.resize({ width: Math.ceil(width / 2) }))
+      return (reduction === 1 ? image : image.resize({ width: Math.ceil(width / reduction) }))
         .png()
         .toUint8Array()
     }
-    const [progressiveReference, scalar, simd] = await Promise.all([
-      decode(images),
-      decode(progressiveImages('scalar')),
-      decode(progressiveImages('simd')),
-    ])
-    for (const [label, actual] of [
-      ['Scalar', scalar],
-      ['SIMD', simd],
-    ] as const) {
+    const progressiveReference = await decode(images)
+    for (const { library, variant, strides, renders } of variants) {
+      strides.clear()
+      const before = renders()
+      const actual = await decode(library)
+      // At 1/8 the accelerated scans feed the single-coefficient TypeScript renderer.
+      if (
+        strides.size !== 1 ||
+        !strides.has(8 / scale) ||
+        renders() - before !== (scale === 8 ? 0 : 1)
+      )
+        throw new Error(`${variant} WASM progressive JPEG path missed scale ${scale}`)
       if (
         actual.byteLength !== progressiveReference.byteLength ||
         actual.some((value, offset) => value !== progressiveReference[offset])
       ) {
-        throw new Error(`${label} WASM progressive JPEG output differs at scale ${scale}`)
+        throw new Error(`${variant} WASM progressive JPEG output differs at scale ${scale}`)
       }
     }
-  }
-  if (decoderLoads.scalar < 1 || decoderLoads.simd < 1) {
-    throw new Error(
-      `WASM progressive JPEG decoder loads: scalar=${decoderLoads.scalar}, SIMD=${decoderLoads.simd}`,
-    )
   }
   return {
     detail:
@@ -1305,6 +1481,24 @@ const wasmJpegEncode = async (): Promise<BrowserWorkflowResult> => {
       throw new Error(`Scalar WASM JPEG output differs at byte ${offset}`)
     }
   }
+  const layout = { width: 160, height: 75, format: 'rgba8' } as const
+  const graphic = new Uint8Array(layout.width * layout.height * 4)
+  for (let y = 48; y < layout.height; y++) {
+    for (let x = 32; x < 128; x++) graphic[(y * layout.width + x) * 4 + 3] = 255
+  }
+  const [plain, ...variants] = await Promise.all(
+    [images, scalarImages, selectedImages].map((library) =>
+      library.fromRaw(graphic, layout).jpeg(options).toUint8Array(),
+    ),
+  )
+  if (
+    !plain ||
+    variants.some(
+      (bytes) => bytes.length !== plain.length || bytes.some((value, i) => value !== plain[i]),
+    )
+  ) {
+    throw new Error('WASM JPEG graphics with a blank margin differ from TypeScript')
+  }
   const sizeDifference = Math.abs(selected.byteLength - reference.byteLength) / reference.byteLength
   if (sizeDifference > 0.01) {
     throw new Error(`SIMD WASM JPEG output size differs by ${(sizeDifference * 100).toFixed(2)}%`)
@@ -1320,6 +1514,24 @@ const wasmJpegEncode = async (): Promise<BrowserWorkflowResult> => {
 }
 const wasmPng = async (): Promise<BrowserWorkflowResult> => {
   const bytes = await fetchBytes('/fixtures/benchmark-input.png')
+  const wideRows = { scalar: 0, simd: 0 }
+  const loadDecoder = async (variant: 'scalar' | 'simd') => {
+    const { exports } = await instantiateWasm(
+      variant === 'simd' ? '/png-codec-simd.wasm' : '/png-codec.wasm',
+    )
+    const unfilter = exports.png_unfilter_rows
+    if (typeof unfilter !== 'function') throw new Error('Missing PNG unfilter kernel')
+    return {
+      exports: {
+        ...exports,
+        png_unfilter_rows: (...args: number[]) => {
+          const status: unknown = unfilter(...args)
+          if (status === 0 && args[9] === 3) wideRows[variant] += args[10] ?? 0
+          return status
+        },
+      },
+    }
+  }
   let scalarDecoderLoads = 0
   let scalarEncoderLoads = 0
   let unavailableSimdDecoderLoads = 0
@@ -1339,7 +1551,7 @@ const wasmPng = async (): Promise<BrowserWorkflowResult> => {
         {
           decoder: async () => {
             scalarDecoderLoads += 1
-            return instantiateWasm('/png-codec.wasm')
+            return loadDecoder('scalar')
           },
           simdDecoder: async () => {
             unavailableSimdDecoderLoads += 1
@@ -1369,7 +1581,7 @@ const wasmPng = async (): Promise<BrowserWorkflowResult> => {
           },
           simdDecoder: async () => {
             selectedSimdDecoderLoads += 1
-            return instantiateWasm('/png-codec-simd.wasm')
+            return loadDecoder('simd')
           },
           encoder: async () => {
             selectedScalarEncoderLoads += 1
@@ -1411,6 +1623,23 @@ const wasmPng = async (): Promise<BrowserWorkflowResult> => {
   assertExact('Scalar fallback Rust/WASM', scalarFallback)
   assertExact('SIMD Rust/WASM', simd)
   assertExact('TypeScript decode fallback', typescriptFallback)
+  // Force RGB Paeth across several wide blocks, including a partial last block.
+  const wide = await fetchBytes('/fixtures/wide-paeth.png')
+  const expected = await (await images.open(wide)).toRaw()
+  for (const [variant, library] of [
+    ['scalar', scalarFallbackImages],
+    ['simd', simdImages],
+  ] as const) {
+    wideRows[variant] = 0
+    const actual = await (await library.open(wide)).toRaw()
+    if (
+      wideRows[variant] !== expected.height ||
+      actual.format !== expected.format ||
+      actual.data.length !== expected.data.length ||
+      actual.data.some((value, i) => value !== expected.data[i])
+    )
+      throw new Error(`${variant} WASM wide RGB Paeth decode failed`)
+  }
   if (
     unavailableSimdDecoderLoads !== 1 ||
     unavailableSimdEncoderLoads !== 1 ||
@@ -1439,10 +1668,10 @@ const wasmPng = async (): Promise<BrowserWorkflowResult> => {
 }
 
 const wasmResize = async (): Promise<BrowserWorkflowResult> => {
-  const inputs = await Promise.all([
-    fetchBytes('/fixtures/benchmark-input.jpg'),
+  const [jpeg, alphaPng, opaquePng] = await Promise.all([
+    fetchBytes('/fixtures/resize-input.jpg'),
     fetchBytes('/fixtures/alpha.png'),
-    fetchBytes('/fixtures/benchmark-input.png'),
+    fetchBytes('/fixtures/resize-input.png'),
   ])
   const loads = { scalar: 0, simd: 0, unavailable: 0 }
   const compileWasm = async (path: string): Promise<WebAssembly.Module> => {
@@ -1450,6 +1679,10 @@ const wasmResize = async (): Promise<BrowserWorkflowResult> => {
     if (!response.ok) throw new Error(`WASM request failed: ${response.status} ${path}`)
     return WebAssembly.compile(await response.arrayBuffer())
   }
+  const [scalar, simd] = await Promise.all([
+    compileWasm('/resize.wasm'),
+    compileWasm('/resize-simd.wasm'),
+  ])
   const library = (accelerator: ReturnType<typeof createWasmResizeAccelerator>) =>
     createImageLibrary({ codecs: [jpegCodec, pngCodec], accelerators: [accelerator] })
   const forced = (variant: 'scalar' | 'simd') =>
@@ -1457,7 +1690,7 @@ const wasmResize = async (): Promise<BrowserWorkflowResult> => {
       createWasmResizeAcceleratorWithLoader(
         async (selected) => {
           loads[selected] += 1
-          return compileWasm(selected === 'simd' ? '/resize-simd.wasm' : '/resize.wasm')
+          return selected === 'simd' ? simd : scalar
         },
         { variant },
       ),
@@ -1478,7 +1711,9 @@ const wasmResize = async (): Promise<BrowserWorkflowResult> => {
   ] as const
   let checks = 0
   let outputBytes = 0
-  for (const input of inputs) {
+  // Repeat the tiny transparent PNG both immediately and after a larger opaque
+  // image. Cycling these sizes used to stall WebKit during repeated resizes.
+  for (const input of [jpeg, alphaPng, alphaPng, opaquePng, alphaPng]) {
     const { width } = await (await images.open(input)).metadata()
     // A fifth uses the box pre-shrink when the width is even; the others run Lanczos 3 only.
     for (const target of [
@@ -1486,24 +1721,21 @@ const wasmResize = async (): Promise<BrowserWorkflowResult> => {
       Math.floor(width / 2) + 1,
       width + 7,
     ]) {
-      const reference = await (await images.open(input))
-        .resize({ width: target })
-        .png()
-        .toUint8Array()
+      const reference = await (await images.open(input)).resize({ width: target }).toRaw()
       for (const [label, accelerated] of libraries) {
-        const actual = await (await accelerated.open(input))
-          .resize({ width: target })
-          .png()
-          .toUint8Array()
+        const actual = await (await accelerated.open(input)).resize({ width: target }).toRaw()
         if (
-          actual.byteLength !== reference.byteLength ||
-          actual.some((value, offset) => value !== reference[offset])
+          actual.width !== reference.width ||
+          actual.height !== reference.height ||
+          actual.format !== reference.format ||
+          actual.data.byteLength !== reference.data.byteLength ||
+          actual.data.some((value, offset) => value !== reference.data[offset])
         ) {
           throw new Error(`${label} resize WASM output differs from TypeScript at width ${target}`)
         }
         checks += 1
       }
-      outputBytes += reference.byteLength
+      outputBytes += reference.data.byteLength
     }
   }
   if (loads.scalar !== 1 || loads.simd !== 1 || loads.unavailable < 1) {
@@ -1519,6 +1751,8 @@ const wasmResize = async (): Promise<BrowserWorkflowResult> => {
 
 const wasmWebp = async (): Promise<BrowserWorkflowResult> => {
   const bytes = await fetchBytes('/fixtures/benchmark-input.png')
+  const lossless = await fetchBytes('/fixtures/benchmark-input.webp')
+  let fusedRows = 0
   let scalarLoads = 0
   let simdLoads = 0
   let selectedScalarLoads = 0
@@ -1567,6 +1801,11 @@ const wasmWebp = async (): Promise<BrowserWorkflowResult> => {
           },
         },
         { minimumEncodePixels: 1, minimumPixels: 1 },
+        {
+          kernelOperation(operation, succeeded) {
+            if (succeeded && operation === 'vp8l-inverse-row') fusedRows++
+          },
+        },
       ),
     ],
   })
@@ -1580,6 +1819,16 @@ const wasmWebp = async (): Promise<BrowserWorkflowResult> => {
       }
     }
   }
+  const expected = await (await images.open(lossless)).toRaw()
+  const checkRows = async () => {
+    const before = fusedRows
+    const actual = await (await simdImages.open(lossless)).toRaw()
+    if (!(expected.data instanceof Uint8Array) || !(actual.data instanceof Uint8Array))
+      throw new Error('Lossless WebP must return byte samples')
+    assertExact('SIMD lossless rows', expected.data, actual.data)
+    if (fusedRows - before !== expected.height) throw new Error('WebP inverse row fallback')
+  }
+  await checkRows()
   for (const options of [
     { lossless: true },
     { quality: 80 },
@@ -1618,6 +1867,7 @@ const wasmWebp = async (): Promise<BrowserWorkflowResult> => {
       }
     }
   }
+  await checkRows()
   if (scalarLoads !== 1 || simdLoads !== 2 || selectedScalarLoads !== 0) {
     throw new Error(
       `WebP selection loaded scalar=${scalarLoads}, SIMD=${simdLoads}, selected scalar=${selectedScalarLoads}`,
@@ -1629,7 +1879,7 @@ const wasmWebp = async (): Promise<BrowserWorkflowResult> => {
   }
 }
 
-const progressiveJpeg = async (): Promise<BrowserWorkflowResult> => {
+const progressiveJpeg = async (exactNative: boolean): Promise<BrowserWorkflowResult> => {
   const bytes = await fetchBytes('/fixtures/benchmark-input.png')
   const resized = (await images.open(bytes)).resize({ width: 160 })
   const baseline = await resized.jpeg({ quality: 86, chromaSubsampling: '420' }).toUint8Array()
@@ -1668,10 +1918,24 @@ const progressiveJpeg = async (): Promise<BrowserWorkflowResult> => {
   if (baselinePixels.length !== progressivePixels.length) {
     throw new Error('Progressive browser decode changed pixel dimensions')
   }
-  for (let offset = 0; offset < baselinePixels.length; offset += 1) {
-    if (baselinePixels[offset] !== progressivePixels[offset]) {
-      throw new Error(`Progressive browser decode changed pixel ${offset}`)
+  const { data: baselineRgb } = await (await images.open(baseline)).toRaw()
+  const { data: progressiveRgb } = await (await images.open(progressive)).toRaw()
+  if (
+    baselineRgb.length !== 160 * 120 * 3 ||
+    baselineRgb.length !== progressiveRgb.length ||
+    baselineRgb.some((value, i) => value !== progressiveRgb[i])
+  ) {
+    throw new Error('Progressive JPEG changed the pixels of our decoder')
+  }
+  if (exactNative) {
+    for (let offset = 0; offset < baselinePixels.length; offset += 1) {
+      if (baselinePixels[offset] !== progressivePixels[offset]) {
+        throw new Error(`Progressive browser decode changed pixel ${offset}`)
+      }
     }
+  } else {
+    const psnr = rgbPsnr(baselinePixels, progressivePixels)
+    if (psnr < 40) throw new Error(`Progressive browser RGB PSNR was ${psnr.toFixed(2)} dB`)
   }
   const acScan = scanOffsets[2]
   if (acScan === undefined) throw new Error('Progressive browser JPEG is missing its AC scan')
@@ -2049,6 +2313,17 @@ const gifAndIcoOutput = async (): Promise<BrowserWorkflowResult> => {
     throw new Error('Animated GIF resize did not keep every frame')
   }
 
+  const opaque = await library
+    .create({ width: 2, height: 2, background: '#123456' })
+    .png()
+    .toUint8Array()
+  const timed = await library.open(opaque, { animated: true, delayMs: 450 })
+  const single = openGifAnimation(await timed.gif().toUint8Array())
+  if (single.frameCount !== 1) throw new Error('Expected one timed GIF frame')
+  for await (const frame of single.frames()) {
+    if (frame.durationMs !== 450) throw new Error('Opaque GIF lost its frame delay')
+  }
+
   const icon = await (await library.open(input)).ico({ sizes: [16, 32] }).toUint8Array()
   const iconMetadata = await (await library.open(icon)).metadata()
   if (iconMetadata.format !== 'ico' || iconMetadata.width !== 32) {
@@ -2350,7 +2625,8 @@ interface BrowserImagePixels {
 const browserImagePixels = async (bytes: Uint8Array, type: string): Promise<BrowserImagePixels> => {
   const bitmap = await createImageBitmap(new Blob([Uint8Array.from(bytes)], { type }))
   const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
-  const context = canvas.getContext('2d')
+  // A canvas on the GPU rounds translucent pixels differently from the pinned CPU output.
+  const context = canvas.getContext('2d', { willReadFrequently: true })
   if (!context) throw new Error('2D OffscreenCanvas context is unavailable')
   context.drawImage(bitmap, 0, 0)
   bitmap.close()
@@ -2487,7 +2763,7 @@ const browserTiffFixture = (
 
 const scientificTiffDocument = async (): Promise<BrowserWorkflowResult> => {
   const xml = new TextEncoder().encode(
-    '<?xml version="1.0"?><OME xmlns="http://www.openmicroscopy.org/Schemas/OME/2016-06"><Image ID="Image:0"><Pixels ID="Pixels:0" DimensionOrder="XYZCT" Type="uint16" SizeX="2" SizeY="1" SizeZ="1" SizeC="3" SizeT="1" PhysicalSizeX="0.5" PhysicalSizeXUnit="µm"><Channel ID="Channel:0" Name="RGB" SamplesPerPixel="3"/><TiffData IFD="0" PlaneCount="1"/></Pixels></Image></OME>',
+    '<?xml version="1.0"?><OME xmlns="http://www.openmicroscopy.org/Schemas/OME/2016-06"><Image ID="Image:0"><Pixels ID="Pixels:0" DimensionOrder="XYZCT" Type="uint16" SizeX="2" SizeY="1" SizeZ="1" SizeC="3" SizeT="1" PhysicalSizeX="0.5" PhysicalSizeXUnit="µm" TimeIncrement="12.5" TimeIncrementUnit="ms"><Channel ID="Channel:0" Name="RGB" SamplesPerPixel="3"/><TiffData IFD="0" PlaneCount="1"/></Pixels></Image></OME>',
   )
   const description = Uint8Array.from([...xml, 0])
   const feiMetadata = Uint8Array.from([
@@ -2608,10 +2884,14 @@ const scientificTiffDocument = async (): Promise<BrowserWorkflowResult> => {
   const x = dataset.descriptor.axes.find((axis) => axis.id === 'x')
   const y = dataset.descriptor.axes.find((axis) => axis.id === 'y')
   const channel = dataset.descriptor.axes.find((axis) => axis.id === 'channel')
+  const time = dataset.descriptor.axes.find((axis) => axis.id === 'time')
   if (
     x?.length !== 2 ||
     y?.length !== 1 ||
     channel?.length !== 1 ||
+    time?.unit !== 'ms' ||
+    time.coordinates.type !== 'linear' ||
+    time.coordinates.step !== 12.5 ||
     dataset.descriptor.components.length !== 3 ||
     dataset.descriptor.sampleType !== 'uint16' ||
     x.coordinates.type !== 'linear' ||
@@ -4246,9 +4526,9 @@ const legacyTiffAndBmp = async (): Promise<BrowserWorkflowResult> => {
     palette16Pixels[0] !== 0 ||
     palette16Pixels[1] !== 255 ||
     palette16Pixels[2] !== 0 ||
-    palette16Pixels[4] !== 170 ||
-    palette16Pixels[5] !== 204 ||
-    palette16Pixels[6] !== 238 ||
+    palette16Pixels[4] !== 171 ||
+    palette16Pixels[5] !== 205 ||
+    palette16Pixels[6] !== 239 ||
     palette16Pixels[8] !== 255 ||
     palette16Pixels[9] !== 0 ||
     palette16Pixels[10] !== 0
@@ -4586,13 +4866,13 @@ const avifEncode = async (): Promise<BrowserWorkflowResult> => {
     )
   }
   const encodedHash = await sha256(encoded)
-  if (encodedHash !== '5e81045f4d8806506a65991a413169fd0488a0ab8e8b1e15c4f5b0081cba742e') {
+  if (encodedHash !== 'dcd2026c350708ce93d5784d502d19150583abbe329848555d466236a5575d19') {
     throw new Error(`Browser AVIF encoded hash was ${encodedHash}`)
   }
   const portablePng = await (await images.open(encoded)).png().toUint8Array()
   const portablePixels = await portablePngPixels(portablePng)
   const portableHash = await sha256(portablePixels)
-  if (portableHash !== '1dfeb910ff1550707761d89117b07207aff069940c60665c61667b5aaac2f9c5') {
+  if (portableHash !== '83c49cf5a56f6abcce69cc7269707b1e3af82ab714cba8e2696bf84f68ce084d') {
     throw new Error(`Browser AVIF portable RGBA hash was ${portableHash}`)
   }
   const nativePixels = await browserPixels(encoded, 'image/avif')
@@ -4940,7 +5220,7 @@ const avifHdrGainMap = (): Promise<BrowserWorkflowResult> =>
     'libavif-seine-hdr-gainmap-srgb.avif',
     400,
     300,
-    '352475a2b3f3c60de9b6feee3f756a00cfcaa3b4ad19594ea72260064f84bc57',
+    '9140f809fb718a30f17642571d0ac66b608d3da631774efc2768fe32ab0a1355',
     'ISO gain-map HDR-to-SDR AVIF',
   )
 
@@ -4997,7 +5277,7 @@ const avifCleanAperture = async (): Promise<BrowserWorkflowResult> => {
       'linku-kimono-crop.avif',
       385,
       330,
-      'cec4a971ed62d803ff8e4bb3635e2064b95e6f93868e8aab11aa0b7b15a525bf',
+      '38223530d79827e4918fab930982fc8cc3e193532899dd263b5a468e7dfe8d29',
       'Half-integer-origin clean-aperture AVIF',
     ),
   ])
@@ -5308,7 +5588,7 @@ const avifHdrToneMap = async (): Promise<BrowserWorkflowResult> => {
       file: 'libavif-colors-hdr-p3.avif',
       width: 200,
       height: 200,
-      rgbaSha256: 'ef957216a73d4aac1ddf6a0ccfe2159a1d3f361bea95d93bb2fbe009c06a9848',
+      rgbaSha256: '04bbda8e12d9dd67979a50e8d2a3ec74a229f93572874eddd08510834562eb35',
       detail: 'Display-P3 PQ AVIF tone map',
     },
     {
@@ -5376,6 +5656,20 @@ const avifAnimationKeySamples = async (): Promise<BrowserWorkflowResult> => {
     },
     {
       file: 'colors-animated-12bpc-keyframes-0-2-3.avif',
+      frame: 1,
+      width: 64,
+      height: 64,
+      rgbaSha256: '47773eaf665c1ad8eda4db48a4a62e2d232b5da265e8a15fd8cf1efb1426407e',
+    },
+    {
+      file: 'colors-animated-12bpc-keyframes-0-2-3.avif',
+      frame: 4,
+      width: 64,
+      height: 64,
+      rgbaSha256: '0504a348cc9abd02bfa92aa9f69d507e2685f2b167c938a42eee0eea913efbdd',
+    },
+    {
+      file: 'colors-animated-12bpc-keyframes-0-2-3.avif',
       frame: 3,
       width: 64,
       height: 64,
@@ -5415,17 +5709,8 @@ const avifAnimationKeySamples = async (): Promise<BrowserWorkflowResult> => {
     outputBytes += output.byteLength
   }
 
-  const dependentInput = inputs.get('colors-animated-12bpc-keyframes-0-2-3.avif')
-  if (dependentInput === undefined) throw new Error('Animated AVIF fixture was not loaded')
-  try {
-    await (await images.open(dependentInput, { frame: 1 })).png().toUint8Array()
-    throw new Error('Dependent animated AVIF frame unexpectedly decoded')
-  } catch (error: unknown) {
-    if (!(error instanceof ImageError) || error.code !== 'UNSUPPORTED_OPERATION') throw error
-  }
   return {
-    detail:
-      'Four independently decodable AVIF color/alpha key samples matched pinned portable RGBA output; a dependent frame remained unsupported',
+    detail: 'AVIF key frames and dependent color and alpha frames matched pinned RGBA output',
     outputBytes,
   }
 }
@@ -5486,7 +5771,7 @@ const avifGainMapGrid = async (): Promise<BrowserWorkflowResult> => {
       'libavif_seine_hdr_gainmap_small_srgb.avif',
       400,
       300,
-      'a3a2ea2482c9d96b7b98b47dc1d874229a079d0860ccac0ed8ee77e19b3580b1',
+      '6fc65efbdd1cae37141cbd83c06c1f4d11871fe903fa715eb70dfb7e4c15d435',
       'Resampled single-item AVIF gain map',
     ),
   ])
@@ -5595,7 +5880,7 @@ const avifGrid = (): Promise<BrowserWorkflowResult> =>
     'sofa_grid1x5_420.avif',
     1024,
     770,
-    '7d3fb76660d21f8ffc24a440dc62f3e0ff90dcd933d5b3ee045b93b013dfd962',
+    'af5b8f9192b5a06a4c603352a85edf2cd5abb8cc910b2ff9465c4f9042d7d081',
     'Cropped-edge 1x5 AVIF grid',
   )
 
@@ -5622,7 +5907,7 @@ const avifQuantizationMatrix = async (): Promise<BrowserWorkflowResult> => {
   }
 }
 
-const avifMonochrome = async (): Promise<BrowserWorkflowResult> => {
+const avifMonochrome = async (compareNative: boolean): Promise<BrowserWorkflowResult> => {
   const input = await fetchBytes('/fixtures/fox.profile0.8bpc.yuv420.monochrome.avif')
   const output = await (await images.open(input)).png().toUint8Array()
   const metadata = await outputMetadata(output)
@@ -5630,6 +5915,15 @@ const avifMonochrome = async (): Promise<BrowserWorkflowResult> => {
     throw new Error(
       `Monochrome AVIF output was ${metadata.format} ${metadata.width}x${metadata.height}`,
     )
+  }
+  const hash = await sha256(await portablePngPixels(output))
+  if (hash !== '207521f4de944619a5f14b107d39b2a4dab7aafe8fae3082ea6bbb4ba27b38bc')
+    throw new Error(`Monochrome AVIF portable RGBA hash was ${hash}`)
+  if (!compareNative) {
+    return {
+      detail: '8-bit monochrome AVIF matched the pinned portable RGBA output',
+      outputBytes: output.byteLength,
+    }
   }
   const [oraclePixels, outputPixels] = await Promise.all([
     browserPixels(input, 'image/avif'),
@@ -5691,6 +5985,46 @@ const avifYuv444 = async (): Promise<BrowserWorkflowResult> => {
   }
 }
 
+const heifSequence = async (): Promise<BrowserWorkflowResult> => {
+  const input = await fetchBytes('/fixtures/sequence.heic')
+  const selected = await images.open(input, { frame: 1 })
+  const pixels = await selected.toRaw({ format: 'rgba8' })
+  if (pixels.format !== 'rgba8' || !pixels.data.every((value) => value === 255)) {
+    throw new Error('Expected a white second HEIC frame')
+  }
+  const animated = await images.open(input, {
+    animated: true,
+    frameRange: { start: 0, count: 2 },
+    delayMs: [80, 120],
+  })
+  const output = await animated.resize({ width: 16 }).png().toUint8Array()
+  const result = await outputMetadata(output)
+  return {
+    detail: `${result.width}x${result.height} ${result.frames} frames`,
+    outputBytes: output.length,
+  }
+}
+
+const heifPreview = async (): Promise<BrowserWorkflowResult> => {
+  const bytes = await fetchBytes('/fixtures/phone.heic')
+  const input = new File([bytes], 'photo.heic', { type: 'image/heic' })
+  const preview = await images.open(input, { resolutionLevel: 1 })
+  const metadata = await preview.metadata()
+  if (metadata.resolutionLevels !== 2 || metadata.width !== 320 || metadata.height !== 240) {
+    throw new Error('The HEIC preview was not selected')
+  }
+  const output = await preview.autoOrient().resize({ width: 120 }).png().toUint8Array()
+  const result = await outputMetadata(output)
+  const timed = await images.open(input, { resolutionLevel: 1, animated: true, delayMs: 100 })
+  const frame = await outputMetadata(
+    await timed.autoOrient().resize({ width: 120 }).png().toUint8Array(),
+  )
+  if (frame.width !== result.width || frame.height !== result.height) {
+    throw new Error('Timed HEIC preview lost the selected thumbnail orientation')
+  }
+  return { detail: `${result.width}x${result.height} ${result.format}`, outputBytes: output.length }
+}
+
 const heifPqDisplay = async (): Promise<BrowserWorkflowResult> => {
   const input = await fetchBytes('/fixtures/main10-pq.heic')
   const image = await images.open(input)
@@ -5723,6 +6057,16 @@ const orientation = async (): Promise<BrowserWorkflowResult> => {
   if (result.width !== 480 || result.height !== 640 || (result.orientation ?? 1) !== 1) {
     throw new Error('autoOrient() did not normalize orientation 6 to 480x640')
   }
+  const sink = new Uint8ArraySink()
+  const info = await source
+    .flip()
+    .autoOrient()
+    .crop({ x: 0, y: 480, width: 8, height: 8 })
+    .png()
+    .toSink(sink, { resolveWithObject: true })
+  if (info.width !== 8 || info.height !== 8 || info.size !== sink.toUint8Array().length) {
+    throw new Error('Sink details did not reflect the crop after flip and autoOrient()')
+  }
   return { detail: 'EXIF orientation 6 normalized to 480x640 PNG', outputBytes: output.size }
 }
 
@@ -5738,6 +6082,16 @@ const httpRangeCancellation = async (): Promise<BrowserWorkflowResult> => {
         status: 206,
         headers: {
           'content-range': 'bytes 0-0/1024',
+          etag: '"browser-cancellation"',
+        },
+      })
+    }
+    if (range !== 'bytes=0-63') {
+      const start = Number(range?.match(/^bytes=(\d+)-/u)?.[1])
+      return new Response(new Uint8Array(64), {
+        status: 206,
+        headers: {
+          'content-range': `bytes ${start}-${start + 63}/1024`,
           etag: '"browser-cancellation"',
         },
       })
@@ -5771,6 +6125,10 @@ const httpRangeCancellation = async (): Promise<BrowserWorkflowResult> => {
     aborted = error instanceof DOMException && error.name === 'AbortError'
   }
   if (!aborted) throw new Error('In-flight browser range read did not abort')
+  const afterAbort = source.stats
+  if (afterAbort.uniqueBytes !== 1) throw new Error('Aborted range counted toward coverage')
+  for (const start of [192, 64, 128, 64]) await source.read(start, 1)
+  if (source.stats.uniqueBytes !== 193) throw new Error('Incorrect sparse range coverage')
   return {
     detail: 'AbortSignal cancelled an in-flight browser HTTP range read',
     outputBytes: 0,
@@ -6122,8 +6480,12 @@ const harness: BrowserCompatibilityHarness = Object.freeze({
   avifYuv422,
   avifYuv444,
   failureCleanup,
+  heifPreview,
   heifPqDisplay,
+  heifSequence,
   hdf5DatasetBlocks,
+  hdf5StridedPlane,
+  netcdf4CF,
   hdf5Filters,
   dicomEncapsulatedFileSmoke,
   dicomJpegBaselineFileSmoke,

@@ -1,6 +1,6 @@
 # TIFF competitor conformance
 
-Generated: 2026-11-23T21:44:17.983Z
+Generated: 2026-12-22T20:18:24.927Z
 
 Corpus: codec-corpus TIFF conformance; https://github.com/imazen/codec-corpus/tree/main/tiff-conformance
 
@@ -8,22 +8,21 @@ Oracle: sharp with ImageMagick fallback raw RGBA8. Exact means every independent
 
 Signed, floating-point, wider-than-16-bit, and arbitrary-channel rasters are classified as native scientific data and are not forced through RGBA.
 
-PureJsImage: package metadata 0.21.0; main snapshot c341a4c68dba1e8d44b21de1ac7de3493e7d223a; working tree clean.
+PureJsImage: package metadata 0.29.0; main snapshot 7b64ae6b09fb23f9f019962d344fed5bef29a28c; working tree dirty.
 
 | Engine | Version | Files attempted | RGBA-compared | Decoded | Exact | Pixel mismatch | Unsupported | Error | Oracle failure | Timeout | Crash | Native raster, not compared | Malformed rejected | Malformed accepted | Malformed timeout | Malformed crash |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| purejsimage | main snapshot (unreleased · c341a4c) | 154 | 106 | 104 | 57 | 47 | 0 | 0 | 2 | 0 | 0 | 44 | 4 | 0 | 0 | 0 |
+| purejsimage | main snapshot (unreleased · 7b64ae6 · dirty) | 154 | 106 | 104 | 64 | 40 | 0 | 0 | 2 | 0 | 0 | 44 | 4 | 0 | 0 | 0 |
 | geotiff | 3.0.5 | 154 | 106 | 84 | 32 | 52 | 11 | 7 | 2 | 0 | 2 | 44 | 1 | 3 | 0 | 0 |
 | utif2 | 4.1.0 | 154 | 106 | 74 | 49 | 25 | 0 | 28 | 2 | 2 | 3 | 44 | 0 | 1 | 0 | 3 |
 | tiff | 7.1.3 | 154 | 106 | 41 | 27 | 14 | 51 | 12 | 2 | 0 | 0 | 44 | 1 | 3 | 0 | 0 |
 | image-js | 1.7.0 | 154 | 106 | 39 | 33 | 6 | 51 | 14 | 2 | 0 | 0 | 44 | 1 | 3 | 0 | 0 |
-| jimp | 1.7.0 | 154 | 106 | 73 | 48 | 25 | 0 | 29 | 2 | 2 | 3 | 44 | 0 | 1 | 0 | 3 |
+| jimp | 2.3.1 | 154 | 106 | 78 | 48 | 30 | 0 | 24 | 2 | 2 | 0 | 44 | 3 | 1 | 0 | 0 |
 
 ## Non-exact, failed, and malformed-accepted cases
 
 | Engine | File | Comparison | Outcome | Differing pixels | Max delta | RMSE | Detail |
 | --- | --- | --- | --- | ---: | ---: | ---: | --- |
-| purejsimage | edge-cases/usda_naip_256_webp_z3.tif | converted-rgba | success | 26620 | 31 | 0.2242 |  |
 | geotiff | edge-cases/usda_naip_256_webp_z3.tif | converted-rgba | error | - | - | - | Cannot decode WebImage as `createImageBitmap` is not available |
 | utif2 | edge-cases/usda_naip_256_webp_z3.tif | converted-rgba | error | - | - | - | UTIF.js found no image directory |
 | tiff | edge-cases/usda_naip_256_webp_z3.tif | converted-rgba | error | - | - | - | not a TIFF file |
@@ -32,20 +31,17 @@ PureJsImage: package metadata 0.21.0; main snapshot c341a4c68dba1e8d44b21de1ac7d
 | utif2 | robustness/sample-get-lzw-stuck.tiff | robustness | malformed-accepted | - | - | - |  |
 | jimp | robustness/sample-get-lzw-stuck.tiff | robustness | malformed-accepted | - | - | - |  |
 | geotiff | robustness/test_ifd_loop_subifd.tif | robustness | malformed-accepted | - | - | - |  |
-| utif2 | robustness/test_ifd_loop_subifd.tif | robustness | process-crash | - | - | - | <--- Last few GCs ---> [2836131:0x15f9c000]     3166 ms: Mark-Compact (reduce) 509.2 (514.1) -> 508.8 (512.8) MB, pooled: 0 MB, 131.67 / 0.00 ms  (+ 0.5 ms in 20 steps since start of marking, biggest step 0.5 ms, walltime since start of marking 137 ms) (average mu = 0.237, curr[2836131:0x15f9c000]     3500 ms: Mark-Compact 510.0 (512.8) -> 509.7 (516.6) MB, pooled: 0 MB, 332.98 / 0.00 ms  (average mu = 0.109, current mu = 0.005) allocation failure; scavenge might not succeed FATAL ERROR: Ineff |
+| utif2 | robustness/test_ifd_loop_subifd.tif | robustness | process-crash | - | - | - | <--- Last few GCs ---> [3915822:0x64f14a7a0000]     1907 ms: Scavenge (during sweeping) 504.7 (514.3) -> 504.4 (516.8) MB, pooled: 0.0 MB, 4.37 / 0.00 ms (average mu = 0.224, current mu = 0.146) allocation failure;  [3915822:0x64f14a7a0000]     2041 ms: Incremental Mark-Compact (reduce) 509.5 (519.3) -> 508.4 (515.1) MB, pooled: 0.0 MB, 119.01 / 0.00 ms (+ 0.6 ms in 81 steps since start of marking, biggest step 0.4 ms, walltime since start of marking 126 ms) (average FATAL ERROR: Reached heap l |
 | tiff | robustness/test_ifd_loop_subifd.tif | robustness | malformed-accepted | - | - | - |  |
 | image-js | robustness/test_ifd_loop_subifd.tif | robustness | malformed-accepted | - | - | - |  |
-| jimp | robustness/test_ifd_loop_subifd.tif | robustness | process-crash | - | - | - | <--- Last few GCs ---> [2836395:0x186f9000]     3284 ms: Scavenge (interleaved) 507.0 (511.6) -> 506.8 (516.6) MB, pooled: 0 MB, 4.02 / 0.00 ms  (average mu = 0.235, current mu = 0.111) allocation failure;  [2836395:0x186f9000]     3437 ms: Mark-Compact (reduce) 510.4 (517.1) -> 509.7 (513.6) MB, pooled: 0 MB, 126.99 / 0.00 ms  (+ 0.8 ms in 51 steps since start of marking, biggest step 0.7 ms, walltime since start of marking 136 ms) (average mu = 0.244, curr FATAL ERROR: Reached heap limit Allo |
 | geotiff | robustness/test_ifd_loop_to_first.tif | robustness | malformed-accepted | - | - | - |  |
-| utif2 | robustness/test_ifd_loop_to_first.tif | robustness | process-crash | - | - | - | <--- Last few GCs ---> [2836821:0x419bd000]     2039 ms: Scavenge 503.7 (515.8) -> 503.4 (526.3) MB, pooled: 0 MB, 4.67 / 0.00 ms  (average mu = 0.607, current mu = 0.469) allocation failure;  [2836821:0x419bd000]     2336 ms: Mark-Compact (reduce) 507.0 (526.8) -> 506.3 (514.8) MB, pooled: 0 MB, 286.64 / 0.00 ms  (+ 1.6 ms in 50 steps since start of marking, biggest step 1.3 ms, walltime since start of marking 296 ms) (average mu = 0.376, curr FATAL ERROR: Reached heap limit Allocation failed |
+| utif2 | robustness/test_ifd_loop_to_first.tif | robustness | process-crash | - | - | - | <--- Last few GCs ---> [3915960:0x62ece2313000]     1975 ms: Incremental Mark-Compact (reduce) 508.3 (513.8) -> 507.7 (512.6) MB, pooled: 0.0 MB, 81.14 / 0.00 ms (+ 0.4 ms in 61 steps since start of marking, biggest step 0.1 ms, walltime since start of marking 88 ms) (average m[3915960:0x62ece2313000]     2073 ms: Mark-Compact 508.7 (512.6) -> 508.4 (512.8) MB, pooled: 0.0 MB, 96.43 / 0.00 ms (average mu = 0.168, current mu = 0.010) allocation failure; scavenge might not succeed FATAL ERROR: I |
 | tiff | robustness/test_ifd_loop_to_first.tif | robustness | malformed-accepted | - | - | - |  |
 | image-js | robustness/test_ifd_loop_to_first.tif | robustness | malformed-accepted | - | - | - |  |
-| jimp | robustness/test_ifd_loop_to_first.tif | robustness | process-crash | - | - | - | <--- Last few GCs ---> [2837123:0x1f80d000]     2039 ms: Scavenge (interleaved) 501.8 (511.8) -> 501.6 (517.3) MB, pooled: 0 MB, 2.14 / 0.00 ms  (average mu = 0.590, current mu = 0.528) allocation failure;  [2837123:0x1f80d000]     2292 ms: Mark-Compact 505.2 (517.3) -> 504.3 (520.6) MB, pooled: 0 MB, 249.72 / 0.00 ms  (average mu = 0.377, current mu = 0.072) allocation failure; scavenge might not succeed FATAL ERROR: Reached heap limit Allocation failed - JavaScript heap out of memory ----- N |
 | geotiff | robustness/test_ifd_loop_to_self.tif | robustness | malformed-accepted | - | - | - |  |
-| utif2 | robustness/test_ifd_loop_to_self.tif | robustness | process-crash | - | - | - | <--- Last few GCs ---> [2837497:0x24e9d000]     2422 ms: Scavenge (interleaved) 503.5 (511.8) -> 503.3 (516.8) MB, pooled: 0 MB, 3.50 / 0.00 ms  (average mu = 0.371, current mu = 0.142) allocation failure;  [2837497:0x24e9d000]     2835 ms: Mark-Compact (reduce) 507.0 (517.3) -> 506.1 (514.1) MB, pooled: 0 MB, 388.41 / 0.00 ms  (+ 0.6 ms in 52 steps since start of marking, biggest step 0.4 ms, walltime since start of marking 397 ms) (average mu = 0.210, curr FATAL ERROR: Reached heap limit Allo |
+| utif2 | robustness/test_ifd_loop_to_self.tif | robustness | process-crash | - | - | - | <--- Last few GCs ---> [3916072:0x56687efe7000]     2219 ms: Mark-Compact 507.5 (512.1) -> 507.5 (512.1) MB, pooled: 0.0 MB, 111.46 / 0.00 ms (average mu = 0.089, current mu = 0.000) allocation failure; scavenge might not succeed FATAL ERROR: Ineffective mark-compacts near heap limit Allocation failed - JavaScript heap out of memory ----- Native stack trace -----  1: 0x56685fe9b385  [/home/ard/.nvm/versions/node/v26.15.1/bin/node]  2: 0x56685fe9b610 node::OOMErrorHandler(char const*, v8::OOMD |
 | tiff | robustness/test_ifd_loop_to_self.tif | robustness | malformed-accepted | - | - | - |  |
 | image-js | robustness/test_ifd_loop_to_self.tif | robustness | malformed-accepted | - | - | - |  |
-| jimp | robustness/test_ifd_loop_to_self.tif | robustness | process-crash | - | - | - | <--- Last few GCs ---> [2837736:0x14fea000]     2198 ms: Scavenge (interleaved) 508.1 (513.3) -> 507.9 (514.3) MB, pooled: 0 MB, 5.36 / 0.00 ms  (average mu = 0.471, current mu = 0.199) allocation failure;  [2837736:0x14fea000]     2362 ms: Mark-Compact (reduce) 509.1 (514.3) -> 508.6 (513.3) MB, pooled: 0 MB, 132.98 / 0.00 ms  (+ 1.8 ms in 16 steps since start of marking, biggest step 0.5 ms, walltime since start of marking 138 ms) (average mu = 0.375, curr FATAL ERROR: Reached heap limit Allo |
 | purejsimage | valid/12bit.cropped.rgb.tiff | exact-rgba | success | 368 | 1 | 0.2596 |  |
 | geotiff | valid/12bit.cropped.rgb.tiff | exact-rgba | success | 1901 | 26 | 3.4835 |  |
 | utif2 | valid/12bit.cropped.rgb.tiff | exact-rgba | error | - | - | - | 12 |
@@ -86,13 +82,13 @@ PureJsImage: package metadata 0.21.0; main snapshot c341a4c68dba1e8d44b21de1ac7d
 | utif2 | valid/cmyk-3c-16b.tiff | converted-rgba | error | - | - | - | window is not defined |
 | tiff | valid/cmyk-3c-16b.tiff | converted-rgba | unsupported | - | - | - | Unsupported image type: 5 |
 | image-js | valid/cmyk-3c-16b.tiff | converted-rgba | unsupported | - | - | - | Unsupported image type: 5 |
-| jimp | valid/cmyk-3c-16b.tiff | converted-rgba | error | - | - | - | window is not defined |
+| jimp | valid/cmyk-3c-16b.tiff | converted-rgba | success | 23706 | 40 | 12.4989 |  |
 | purejsimage | valid/cmyk-3c-8b.tiff | converted-rgba | success | 23705 | 40 | 12.4935 |  |
 | geotiff | valid/cmyk-3c-8b.tiff | converted-rgba | success | 23707 | 38 | 12.6414 |  |
 | utif2 | valid/cmyk-3c-8b.tiff | converted-rgba | error | - | - | - | window is not defined |
 | tiff | valid/cmyk-3c-8b.tiff | converted-rgba | unsupported | - | - | - | Unsupported image type: 5 |
 | image-js | valid/cmyk-3c-8b.tiff | converted-rgba | unsupported | - | - | - | Unsupported image type: 5 |
-| jimp | valid/cmyk-3c-8b.tiff | converted-rgba | error | - | - | - | window is not defined |
+| jimp | valid/cmyk-3c-8b.tiff | converted-rgba | success | 23705 | 40 | 12.4935 |  |
 | geotiff | valid/cramps-tile.tif | exact-rgba | error | - | - | - | Offset is outside the bounds of the DataView |
 | utif2 | valid/cramps-tile.tif | exact-rgba | error | - | - | - | Cannot read properties of undefined (reading 'length') |
 | tiff | valid/cramps-tile.tif | exact-rgba | error | - | - | - | Offset is outside the bounds of the DataView |
@@ -108,7 +104,7 @@ PureJsImage: package metadata 0.21.0; main snapshot c341a4c68dba1e8d44b21de1ac7d
 | utif2 | valid/dscf0013.tif | converted-rgba | success | 292825 | 111 | 10.3332 |  |
 | tiff | valid/dscf0013.tif | converted-rgba | unsupported | - | - | - | Unsupported image type: 6 |
 | image-js | valid/dscf0013.tif | converted-rgba | unsupported | - | - | - | Unsupported image type: 6 |
-| jimp | valid/dscf0013.tif | converted-rgba | success | 292825 | 111 | 10.3332 |  |
+| jimp | valid/dscf0013.tif | converted-rgba | error | - | - | - | TIFF data is too short for an uncompressed image of 640x480 at 24 bits per pixel |
 | geotiff | valid/extra_bits_gray_8b.tiff | exact-rgba | success | 64 | 254 | 127.0000 |  |
 | utif2 | valid/extra_bits_gray_8b.tiff | exact-rgba | success | 64 | 254 | 127.0000 |  |
 | image-js | valid/extra_bits_gray_8b.tiff | exact-rgba | error | - | - | - | incorrect data size: 128. Expected 64 |
@@ -154,16 +150,12 @@ PureJsImage: package metadata 0.21.0; main snapshot c341a4c68dba1e8d44b21de1ac7d
 | jimp | valid/flower-minisblack-14.tif | exact-rgba | success | 3139 | 255 | 156.7144 |  |
 | purejsimage | valid/flower-minisblack-16.tif | exact-rgba | success | 568 | 1 | 0.3684 |  |
 | tiff | valid/flower-minisblack-16.tif | exact-rgba | success | 568 | 1 | 0.3684 |  |
-| purejsimage | valid/flower-palette-02.tif | exact-rgba | success | 1437 | 1 | 0.4032 |  |
 | tiff | valid/flower-palette-02.tif | exact-rgba | unsupported | - | - | - | Unsupported bitDepth: 2 |
 | image-js | valid/flower-palette-02.tif | exact-rgba | unsupported | - | - | - | Unsupported bitDepth: 2 |
-| purejsimage | valid/flower-palette-04.tif | exact-rgba | success | 1632 | 1 | 0.4462 |  |
 | tiff | valid/flower-palette-04.tif | exact-rgba | unsupported | - | - | - | Unsupported bitDepth: 4 |
 | image-js | valid/flower-palette-04.tif | exact-rgba | unsupported | - | - | - | Unsupported bitDepth: 4 |
-| purejsimage | valid/flower-palette-08.tif | exact-rgba | success | 2208 | 1 | 0.5400 |  |
 | geotiff | valid/flower-palette-08.tif | exact-rgba | success | 3139 | 248 | 80.4473 |  |
 | tiff | valid/flower-palette-08.tif | exact-rgba | success | 1312 | 1 | 0.3622 |  |
-| purejsimage | valid/flower-palette-16.tif | exact-rgba | success | 1918 | 1 | 0.4912 |  |
 | geotiff | valid/flower-palette-16.tif | exact-rgba | success | 3138 | 253 | 88.0369 |  |
 | utif2 | valid/flower-palette-16.tif | exact-rgba | error | - | - | - | 16 |
 | tiff | valid/flower-palette-16.tif | exact-rgba | success | 1606 | 1 | 0.4155 |  |
@@ -242,25 +234,25 @@ PureJsImage: package metadata 0.21.0; main snapshot c341a4c68dba1e8d44b21de1ac7d
 | utif2 | valid/flower-separated-contig-08.tif | converted-rgba | error | - | - | - | window is not defined |
 | tiff | valid/flower-separated-contig-08.tif | converted-rgba | unsupported | - | - | - | Unsupported image type: 5 |
 | image-js | valid/flower-separated-contig-08.tif | converted-rgba | unsupported | - | - | - | Unsupported image type: 5 |
-| jimp | valid/flower-separated-contig-08.tif | converted-rgba | error | - | - | - | window is not defined |
+| jimp | valid/flower-separated-contig-08.tif | converted-rgba | success | 3129 | 23 | 9.2932 |  |
 | purejsimage | valid/flower-separated-contig-16.tif | converted-rgba | success | 3131 | 23 | 9.3006 |  |
 | geotiff | valid/flower-separated-contig-16.tif | converted-rgba | success | 3139 | 254 | 98.3960 |  |
 | utif2 | valid/flower-separated-contig-16.tif | converted-rgba | error | - | - | - | window is not defined |
 | tiff | valid/flower-separated-contig-16.tif | converted-rgba | unsupported | - | - | - | Unsupported image type: 5 |
 | image-js | valid/flower-separated-contig-16.tif | converted-rgba | unsupported | - | - | - | Unsupported image type: 5 |
-| jimp | valid/flower-separated-contig-16.tif | converted-rgba | error | - | - | - | window is not defined |
+| jimp | valid/flower-separated-contig-16.tif | converted-rgba | success | 3131 | 23 | 9.2829 |  |
 | purejsimage | valid/flower-separated-planar-08.tif | converted-rgba | success | 3129 | 23 | 9.2932 |  |
 | geotiff | valid/flower-separated-planar-08.tif | converted-rgba | success | 3135 | 24 | 9.8483 |  |
 | utif2 | valid/flower-separated-planar-08.tif | converted-rgba | error | - | - | - | window is not defined |
 | tiff | valid/flower-separated-planar-08.tif | converted-rgba | unsupported | - | - | - | Unsupported image type: 5 |
 | image-js | valid/flower-separated-planar-08.tif | converted-rgba | unsupported | - | - | - | Unsupported image type: 5 |
-| jimp | valid/flower-separated-planar-08.tif | converted-rgba | error | - | - | - | window is not defined |
+| jimp | valid/flower-separated-planar-08.tif | converted-rgba | success | 3138 | 255 | 166.4234 |  |
 | purejsimage | valid/flower-separated-planar-16.tif | converted-rgba | success | 3131 | 23 | 9.3006 |  |
 | geotiff | valid/flower-separated-planar-16.tif | converted-rgba | success | 3139 | 254 | 98.3960 |  |
 | utif2 | valid/flower-separated-planar-16.tif | converted-rgba | error | - | - | - | window is not defined |
 | tiff | valid/flower-separated-planar-16.tif | converted-rgba | unsupported | - | - | - | Unsupported image type: 5 |
 | image-js | valid/flower-separated-planar-16.tif | converted-rgba | unsupported | - | - | - | Unsupported image type: 5 |
-| jimp | valid/flower-separated-planar-16.tif | converted-rgba | error | - | - | - | window is not defined |
+| jimp | valid/flower-separated-planar-16.tif | converted-rgba | success | 3138 | 255 | 166.6495 |  |
 | geotiff | valid/g3test.tif | exact-rgba | unsupported | - | - | - | Unknown compression method identifier: 3 |
 | tiff | valid/g3test.tif | exact-rgba | unsupported | - | - | - | Unsupported Compression: 3 |
 | image-js | valid/g3test.tif | exact-rgba | unsupported | - | - | - | Unsupported Compression: 3 |
@@ -304,7 +296,7 @@ PureJsImage: package metadata 0.21.0; main snapshot c341a4c68dba1e8d44b21de1ac7d
 | image-js | valid/minisblack-2c-8b-alpha.tiff | exact-rgba | unsupported | - | - | - | Unsupported Compression: PackBits |
 | jimp | valid/minisblack-2c-8b-alpha.tiff | exact-rgba | success | 4094 | 255 | 121.0771 |  |
 | geotiff | valid/miniswhite-1c-1b.tiff | exact-rgba | success | 23707 | 255 | 174.7215 |  |
-| purejsimage | valid/ojpeg_chewey_subsamp21_multi_strip.tiff | converted-rgba | success | 203480 | 15 | 1.0064 |  |
+| purejsimage | valid/ojpeg_chewey_subsamp21_multi_strip.tiff | converted-rgba | success | 103048 | 14 | 0.8928 |  |
 | geotiff | valid/ojpeg_chewey_subsamp21_multi_strip.tiff | converted-rgba | unsupported | - | - | - | old style JPEG compression is not supported. |
 | utif2 | valid/ojpeg_chewey_subsamp21_multi_strip.tiff | converted-rgba | error | - | - | - | JPEG error: SOI not found |
 | tiff | valid/ojpeg_chewey_subsamp21_multi_strip.tiff | converted-rgba | unsupported | - | - | - | Unsupported image type: 6 |
@@ -316,7 +308,7 @@ PureJsImage: package metadata 0.21.0; main snapshot c341a4c68dba1e8d44b21de1ac7d
 | tiff | valid/ojpeg_single_strip_no_rowsperstrip.tiff | converted-rgba | oracle-failure | - | - | - | sharp: tiff2vips: Defined set_get_field_type of custom tag 0 (Tag 0) is TIFF_SETGET_UNDEFINED and thus tag is not read from file tiff2vips: Old-style JPEG compression support is not configured tiff2vips: Defined set_get_field_type of custom tag 0 (Tag 0) is TIFF_SETGET_UNDEFINED and thus tag is not read from file tiff2vips: Old-style JPEG compression support is not configured tiff2vips: Defined set_get_field_type of custom tag 0 (Tag 0) is TIFF_SETGET_UNDEFINED and thus tag is not read from file |
 | image-js | valid/ojpeg_single_strip_no_rowsperstrip.tiff | converted-rgba | oracle-failure | - | - | - | sharp: tiff2vips: Defined set_get_field_type of custom tag 0 (Tag 0) is TIFF_SETGET_UNDEFINED and thus tag is not read from file tiff2vips: Old-style JPEG compression support is not configured tiff2vips: Defined set_get_field_type of custom tag 0 (Tag 0) is TIFF_SETGET_UNDEFINED and thus tag is not read from file tiff2vips: Old-style JPEG compression support is not configured tiff2vips: Defined set_get_field_type of custom tag 0 (Tag 0) is TIFF_SETGET_UNDEFINED and thus tag is not read from file |
 | jimp | valid/ojpeg_single_strip_no_rowsperstrip.tiff | converted-rgba | oracle-failure | - | - | - | sharp: tiff2vips: Defined set_get_field_type of custom tag 0 (Tag 0) is TIFF_SETGET_UNDEFINED and thus tag is not read from file tiff2vips: Old-style JPEG compression support is not configured tiff2vips: Defined set_get_field_type of custom tag 0 (Tag 0) is TIFF_SETGET_UNDEFINED and thus tag is not read from file tiff2vips: Old-style JPEG compression support is not configured tiff2vips: Defined set_get_field_type of custom tag 0 (Tag 0) is TIFF_SETGET_UNDEFINED and thus tag is not read from file |
-| purejsimage | valid/ojpeg_zackthecat_subsamp22_single_strip.tiff | converted-rgba | success | 49842 | 255 | 145.2668 |  |
+| purejsimage | valid/ojpeg_zackthecat_subsamp22_single_strip.tiff | converted-rgba | success | 49842 | 255 | 145.4245 |  |
 | geotiff | valid/ojpeg_zackthecat_subsamp22_single_strip.tiff | converted-rgba | unsupported | - | - | - | old style JPEG compression is not supported. |
 | utif2 | valid/ojpeg_zackthecat_subsamp22_single_strip.tiff | converted-rgba | error | - | - | - | JPEG error: SOI not found |
 | tiff | valid/ojpeg_zackthecat_subsamp22_single_strip.tiff | converted-rgba | unsupported | - | - | - | Unsupported image type: 6 |
@@ -327,10 +319,8 @@ PureJsImage: package metadata 0.21.0; main snapshot c341a4c68dba1e8d44b21de1ac7d
 | tiff | valid/oxford.tif | exact-rgba | error | - | - | - | Offset is outside the bounds of the DataView |
 | image-js | valid/oxford.tif | exact-rgba | error | - | - | - | Offset is outside the bounds of the DataView |
 | jimp | valid/oxford.tif | exact-rgba | success | 27049 | 255 | 113.9654 |  |
-| purejsimage | valid/palette-1c-4b.tiff | exact-rgba | success | 19365 | 1 | 0.6338 |  |
 | tiff | valid/palette-1c-4b.tiff | exact-rgba | unsupported | - | - | - | Unsupported bitDepth: 4 |
 | image-js | valid/palette-1c-4b.tiff | exact-rgba | unsupported | - | - | - | Unsupported bitDepth: 4 |
-| purejsimage | valid/palette-1c-8b.tiff | exact-rgba | success | 18378 | 1 | 0.5574 |  |
 | geotiff | valid/palette-1c-8b.tiff | exact-rgba | success | 23707 | 239 | 86.8111 |  |
 | tiff | valid/palette-1c-8b.tiff | exact-rgba | success | 12619 | 1 | 0.4156 |  |
 | jimp | valid/pc260001.tif | exact-rgba | error | - | - | - | Mime type image/x-sony-arw does not support decoding |
@@ -338,23 +328,23 @@ PureJsImage: package metadata 0.21.0; main snapshot c341a4c68dba1e8d44b21de1ac7d
 | tiff | valid/planar-rgb-u8.tif | exact-rgba | error | - | - | - | Offset is outside the bounds of the DataView |
 | image-js | valid/planar-rgb-u8.tif | exact-rgba | error | - | - | - | Offset is outside the bounds of the DataView |
 | jimp | valid/planar-rgb-u8.tif | exact-rgba | success | 186551 | 255 | 78.6846 |  |
-| purejsimage | valid/quad-jpeg.tif | converted-rgba | success | 82586 | 3 | 0.4262 |  |
+| purejsimage | valid/quad-jpeg.tif | converted-rgba | success | 3033 | 3 | 0.1040 |  |
 | geotiff | valid/quad-jpeg.tif | converted-rgba | success | 96082 | 85 | 3.1573 |  |
 | utif2 | valid/quad-jpeg.tif | converted-rgba | success | 96292 | 85 | 3.1575 |  |
 | tiff | valid/quad-jpeg.tif | converted-rgba | unsupported | - | - | - | Unsupported image type: 6 |
 | image-js | valid/quad-jpeg.tif | converted-rgba | unsupported | - | - | - | Unsupported image type: 6 |
 | jimp | valid/quad-jpeg.tif | converted-rgba | success | 96292 | 85 | 3.1575 |  |
-| geotiff | valid/quad-lzw-compat.tiff | - | process-crash | - | - | - | <--- Last few GCs ---> [2872426:0x40ca0000]     3128 ms: Mark-Compact 979.9 (1110.2) -> 597.1 (726.9) MB, pooled: 2 MB, 547.89 / 0.00 ms  (average mu = 0.384, current mu = 0.346) allocation failure; scavenge might not succeed FATAL ERROR: Reached heap limit Allocation failed - JavaScript heap out of memory ----- Native stack trace -----  1: 0x744ae8 node::OOMErrorHandler(char const*, v8::OOMDetails const&) [/home/ard/.nvm/versions/node/v24.16.0/bin/node]  2: 0xc1a4b0  [/home/ard/.nvm/versions |
+| geotiff | valid/quad-lzw-compat.tiff | - | process-crash | - | - | - | <--- Last few GCs ---> [3927517:0x5b306a9b8000]     1834 ms: Mark-Compact (reduce) 597.1 (600.3) -> 597.1 (599.3) MB, pooled: 0.0 MB, 28.47 / 0.00 ms (average mu = 0.170, current mu = 0.001) last resort; GC in old space requested [3927517:0x5b306a9b8000]     1860 ms: Mark-Compact (reduce) 597.1 (599.3) -> 597.1 (599.3) MB, pooled: 0.0 MB, 26.03 / 0.00 ms (average mu = 0.100, current mu = 0.001) last resort; GC in old space requested FATAL ERROR: Ineffective mark-compacts near heap limit Alloca |
 | utif2 | valid/quad-lzw-compat.tiff | - | timeout | - | - | - | worker timed out |
 | tiff | valid/quad-lzw-compat.tiff | exact-rgba | error | - | - | - | Offset is outside the bounds of the DataView |
 | image-js | valid/quad-lzw-compat.tiff | exact-rgba | error | - | - | - | Offset is outside the bounds of the DataView |
 | jimp | valid/quad-lzw-compat.tiff | - | timeout | - | - | - | worker timed out |
-| geotiff | valid/quad-lzw.tif | - | process-crash | - | - | - | <--- Last few GCs ---> [2875204:0xd981000]     3781 ms: Mark-Compact 979.9 (1110.2) -> 597.1 (726.9) MB, pooled: 3 MB, 684.74 / 0.00 ms  (average mu = 0.379, current mu = 0.337) allocation failure; scavenge might not succeed FATAL ERROR: Reached heap limit Allocation failed - JavaScript heap out of memory ----- Native stack trace -----  1: 0x744ae8 node::OOMErrorHandler(char const*, v8::OOMDetails const&) [/home/ard/.nvm/versions/node/v24.16.0/bin/node]  2: 0xc1a4b0  [/home/ard/.nvm/versions/ |
+| geotiff | valid/quad-lzw.tif | - | process-crash | - | - | - | <--- Last few GCs ---> [3928105:0x5e044e83c000]     2349 ms: Mark-Compact (reduce) 597.1 (599.3) -> 597.1 (598.3) MB, pooled: 0.0 MB, 35.20 / 0.00 ms (average mu = 0.148, current mu = 0.000) last resort; GC in old space requested [3928105:0x5e044e83c000]     2393 ms: Mark-Compact (reduce) 597.1 (598.3) -> 597.1 (598.3) MB, pooled: 0.0 MB, 44.15 / 0.00 ms (average mu = 0.079, current mu = 0.001) last resort; GC in old space requested FATAL ERROR: Ineffective mark-compacts near heap limit Alloca |
 | utif2 | valid/quad-lzw.tif | - | timeout | - | - | - | worker timed out |
 | tiff | valid/quad-lzw.tif | exact-rgba | error | - | - | - | Offset is outside the bounds of the DataView |
 | image-js | valid/quad-lzw.tif | exact-rgba | error | - | - | - | Offset is outside the bounds of the DataView |
 | jimp | valid/quad-lzw.tif | - | timeout | - | - | - | worker timed out |
-| purejsimage | valid/quad-tile.jpg.tiff | converted-rgba | success | 83544 | 3 | 0.4244 |  |
+| purejsimage | valid/quad-tile.jpg.tiff | converted-rgba | success | 3022 | 3 | 0.1038 |  |
 | geotiff | valid/quad-tile.jpg.tiff | converted-rgba | success | 99423 | 95 | 3.3603 |  |
 | utif2 | valid/quad-tile.jpg.tiff | converted-rgba | success | 99608 | 95 | 3.3605 |  |
 | tiff | valid/quad-tile.jpg.tiff | converted-rgba | unsupported | - | - | - | Unsupported image type: 6 |
@@ -368,7 +358,7 @@ PureJsImage: package metadata 0.21.0; main snapshot c341a4c68dba1e8d44b21de1ac7d
 | purejsimage | valid/rgb-3c-16b.tiff | exact-rgba | success | 12361 | 1 | 0.4096 |  |
 | geotiff | valid/rgb-3c-16b.tiff | exact-rgba | success | 12361 | 1 | 0.4096 |  |
 | tiff | valid/rgb-3c-16b.tiff | exact-rgba | success | 12361 | 1 | 0.4096 |  |
-| purejsimage | valid/smallliz.tif | converted-rgba | success | 24575 | 34 | 2.3374 |  |
+| purejsimage | valid/smallliz.tif | converted-rgba | success | 21075 | 34 | 2.3003 |  |
 | geotiff | valid/smallliz.tif | converted-rgba | unsupported | - | - | - | old style JPEG compression is not supported. |
 | utif2 | valid/smallliz.tif | converted-rgba | error | - | - | - | JPEG error: SOI not found |
 | tiff | valid/smallliz.tif | converted-rgba | unsupported | - | - | - | Unsupported image type: 6 |
@@ -401,7 +391,7 @@ PureJsImage: package metadata 0.21.0; main snapshot c341a4c68dba1e8d44b21de1ac7d
 | tiff | valid/tiled-jpeg-rgb-u8.tif | converted-rgba | unsupported | - | - | - | Unsupported Compression: 7 |
 | image-js | valid/tiled-jpeg-rgb-u8.tif | converted-rgba | unsupported | - | - | - | Unsupported Compression: 7 |
 | jimp | valid/tiled-jpeg-rgb-u8.tif | converted-rgba | success | 28138 | 1 | 0.2025 |  |
-| purejsimage | valid/tiled-jpeg-ycbcr.tif | converted-rgba | success | 158116 | 4 | 0.6376 |  |
+| purejsimage | valid/tiled-jpeg-ycbcr.tif | converted-rgba | success | 3852 | 3 | 0.1232 |  |
 | geotiff | valid/tiled-jpeg-ycbcr.tif | converted-rgba | success | 75942 | 16 | 0.8564 |  |
 | utif2 | valid/tiled-jpeg-ycbcr.tif | converted-rgba | success | 79065 | 16 | 0.8591 |  |
 | tiff | valid/tiled-jpeg-ycbcr.tif | converted-rgba | unsupported | - | - | - | Unsupported image type: 6 |
@@ -424,7 +414,7 @@ PureJsImage: package metadata 0.21.0; main snapshot c341a4c68dba1e8d44b21de1ac7d
 | tiff | valid/ycbcr-cat.tif | converted-rgba | unsupported | - | - | - | Unsupported image type: 6 |
 | image-js | valid/ycbcr-cat.tif | converted-rgba | unsupported | - | - | - | Unsupported image type: 6 |
 | jimp | valid/ycbcr-cat.tif | converted-rgba | success | 80808 | 255 | 65.5227 |  |
-| purejsimage | valid/zackthecat.tif | converted-rgba | success | 49842 | 255 | 145.2668 |  |
+| purejsimage | valid/zackthecat.tif | converted-rgba | success | 49842 | 255 | 145.4245 |  |
 | geotiff | valid/zackthecat.tif | converted-rgba | unsupported | - | - | - | old style JPEG compression is not supported. |
 | utif2 | valid/zackthecat.tif | converted-rgba | error | - | - | - | JPEG error: SOI not found |
 | tiff | valid/zackthecat.tif | converted-rgba | unsupported | - | - | - | Unsupported image type: 6 |

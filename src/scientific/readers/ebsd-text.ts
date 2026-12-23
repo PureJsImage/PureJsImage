@@ -327,6 +327,7 @@ export const createEbsdTextReader = (
   const limits = resolveLimits(options.limits)
   return Object.freeze({
     descriptor: ebsdTextReaderDescriptor,
+    matchesHeader: (bytes: Uint8Array) => !bytes.includes(0),
     async probe(context: Readonly<ScientificOpenContext>) {
       const bytes = await context.primary.source.read(
         0,
@@ -384,7 +385,7 @@ export const createEbsdTextReader = (
         axes: axesFor(parsed, context.primary.id),
         components: parsed.components,
         metadata: parsed.metadata,
-        planePairs: [Object.freeze(['x', 'y'])],
+        planePairs: [['x', 'y']],
         limits,
       })
       return singleDatasetDocument({

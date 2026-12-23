@@ -1,0 +1,360 @@
+{
+  "schemaVersion": 1,
+  "codecGroups": [
+    {
+      "label": "Web images",
+      "codecs": [
+        {
+          "id": "jpeg",
+          "name": "JPEG",
+          "read": true,
+          "write": true,
+          "animation": "No",
+          "wasm": true
+        },
+        {
+          "id": "png",
+          "name": "PNG",
+          "read": true,
+          "write": true,
+          "animation": "Yes",
+          "wasm": true
+        },
+        {
+          "id": "webp",
+          "name": "WebP",
+          "read": true,
+          "write": true,
+          "animation": "Yes",
+          "wasm": true
+        },
+        {
+          "id": "avif",
+          "name": "AVIF",
+          "read": true,
+          "write": true,
+          "animation": "Yes",
+          "wasm": true
+        },
+        {
+          "id": "jpegxl",
+          "name": "JPEG XL",
+          "read": true,
+          "write": true,
+          "animation": "Separate API",
+          "wasm": false
+        },
+        {
+          "id": "gif",
+          "name": "GIF",
+          "read": true,
+          "write": true,
+          "animation": "Yes",
+          "wasm": false
+        }
+      ]
+    },
+    {
+      "label": "Other image formats",
+      "codecs": [
+        {
+          "id": "bmp",
+          "name": "BMP",
+          "read": true,
+          "write": true,
+          "animation": "No",
+          "wasm": false
+        },
+        {
+          "id": "tiff",
+          "name": "TIFF",
+          "read": true,
+          "write": true,
+          "animation": "No",
+          "wasm": false
+        },
+        {
+          "id": "ico",
+          "name": "ICO",
+          "read": true,
+          "write": true,
+          "animation": "No",
+          "wasm": false
+        },
+        {
+          "id": "jpeg2000",
+          "name": "JPEG 2000 / JP2",
+          "read": true,
+          "write": false,
+          "animation": "No",
+          "wasm": false
+        },
+        {
+          "id": "hdr",
+          "name": "Radiance HDR / RGBE",
+          "read": true,
+          "write": true,
+          "animation": "No",
+          "wasm": false
+        },
+        {
+          "id": "qoi",
+          "name": "QOI",
+          "read": true,
+          "write": true,
+          "animation": "No",
+          "wasm": false
+        },
+        {
+          "id": "netpbm",
+          "name": "Netpbm and PFM",
+          "read": true,
+          "write": true,
+          "animation": "No",
+          "wasm": false
+        },
+        {
+          "id": "tga",
+          "name": "TGA / TARGA",
+          "read": true,
+          "write": true,
+          "animation": "No",
+          "wasm": false
+        }
+      ]
+    },
+    {
+      "label": "Experimental",
+      "codecs": [
+        {
+          "id": "heif",
+          "name": "HEIF / HEIC",
+          "read": true,
+          "write": false,
+          "animation": "Read only",
+          "wasm": false
+        }
+      ]
+    }
+  ],
+  "scientificFamilies": [
+    {
+      "label": "Common raster and whole-slide",
+      "anchor": "common-raster-whole-slide",
+      "formats": [
+        "PNG",
+        "JPEG",
+        "WebP",
+        "BMP",
+        "JPEG 2000 / JP2",
+        "TIFF",
+        "OME-TIFF",
+        "OME-Zarr",
+        "Aperio SVS",
+        "Imaris IMS",
+        "Leica LIF",
+        "Nikon ND2",
+        "Zeiss CZI",
+        "Hamamatsu NDPI",
+        "BigDataViewer HDF5",
+        "Zeiss LSM",
+        "Leica SCN",
+        "FLIR radiometric JPEG",
+        "ScanImage TIFF",
+        "Philips TIFF",
+        "Micro-Manager multipage TIFF",
+        "DeltaVision DV",
+        "Olympus OIR",
+        "Ventana BIF",
+        "MIRAX MRXS"
+      ]
+    },
+    {
+      "label": "Electron microscopy",
+      "anchor": "electron-microscopy",
+      "formats": [
+        "Gatan DigitalMicrograph",
+        "FEI/Thermo TIA SER",
+        "FEI/Thermo TIA EMI",
+        "NCEM EMD 0.2",
+        "FEI/Thermo Velox EMD",
+        "Delmic Odemis HDF5",
+        "HyperSpy HSpy",
+        "HyperSpy ZSpy",
+        "Oxford H5OINA",
+        "Oxford EBSP",
+        "Cryo-EM EER",
+        "EMPAD XML + RAW",
+        "EDAX TEAM / Genesis",
+        "FEI / Thermo MLA xpoints",
+        "Bruker BCF",
+        "NanoMegas ASTAR blockfile",
+        "Quantum Detectors Merlin MIB",
+        "Phenom ELID EDS",
+        "SEMPER UNF",
+        "TVIPS recording",
+        "Panta Rhei PRZ",
+        "Dectris ARINA"
+      ]
+    },
+    {
+      "label": "AFM, SPM, and surface metrology",
+      "anchor": "afm-spm-surface-metrology",
+      "formats": [
+        "Gwyddion Simple Field",
+        "Nanonis SXM",
+        "Igor Binary Wave v5",
+        "Digital Surf SUR/PRO",
+        "X3P surface exchange",
+        "Nanonis 3DS",
+        "Gwyddion GWY",
+        "Bruker NanoScope raw images",
+        "Nanosurf NID",
+        "JPK image TIFF",
+        "Zygo MetroPro DAT",
+        "Alicona AL3D",
+        "BCR float heights",
+        "FRT MicroProf",
+        "NT-MDT scanned height",
+        "Molecular Imaging MI",
+        "Wyko OPD",
+        "Sensofar PLU",
+        "Sensofar PLU-X",
+        "Keyence VK3, VK4 and VK6",
+        "ISO 25178 SDF",
+        "Zygo DATX",
+        "Olympus LEXT",
+        "Bruker OPDx"
+      ]
+    },
+    {
+      "label": "Medical and volume interchange",
+      "anchor": "medical-volume-interchange",
+      "formats": [
+        "MRC/CCP4",
+        "NRRD",
+        "MetaImage MHD/MHA",
+        "NIfTI-1/2",
+        "DICOM Part 10 Image",
+        "FreeSurfer MGH / MGZ",
+        "AFNI HEAD + BRIK",
+        "MINC2",
+        "VASP CHGCAR",
+        "XCrySDen XSF",
+        "OpenDX",
+        "VTK XML ImageData",
+        "Philips PAR + REC",
+        "SEG-Y",
+        "DSN6 / BRIX",
+        "Gaussian Cube",
+        "MINC1 stored voxels"
+      ]
+    },
+    {
+      "label": "Astronomy",
+      "anchor": "astronomy",
+      "formats": [
+        "FITS",
+        "ASDF",
+        "XISF",
+        "Astronomy Zarr",
+        "NASA PDS4",
+        "NASA PDS3",
+        "VICAR",
+        "USGS ISIS3"
+      ]
+    },
+    {
+      "label": "Weather, radar and satellite",
+      "anchor": "weather-radar-satellite",
+      "formats": ["ODIM_H5 radar", "GRIB2", "NEXRAD Level II", "Sentinel-1 SAFE", "GRIB edition 1"]
+    },
+    {
+      "label": "Spectroscopy and detector interchange",
+      "anchor": "spectroscopy-detector-interchange",
+      "formats": [
+        "ENVI",
+        "CBF/imgCIF",
+        "Lispix RPL/RAW",
+        "EMSA/MAS spectrum",
+        "Tofwerk fibTOF",
+        "imzML + IBD",
+        "EIGER NXmx",
+        "ESRF EDF",
+        "ADSC SMV",
+        "Becker & Hickl SDT",
+        "Princeton Instruments SPE 3",
+        "PicoQuant PTU",
+        "Andor SIF",
+        "Prophesee EVT3",
+        "MAR345",
+        "Bruker SFRM",
+        "Renishaw WiRE WDF",
+        "ANG/CTF orientation map",
+        "HORIBA Jobin Yvon LabSpec XML",
+        "TriVista spectra",
+        "Bruker SPX",
+        "Hamamatsu streak camera IMG",
+        "KappaCCD KCD",
+        "GE ADEPT detector",
+        "FIT2D array",
+        "FIT2D mask",
+        "MPA coincidence map"
+      ]
+    },
+    {
+      "label": "Raw numeric interchange",
+      "anchor": "raw-numeric-interchange",
+      "formats": [
+        "HDF5",
+        "NumPy NPZ",
+        "NetCDF-4",
+        "NeXus NXdata",
+        "MATLAB v7.3",
+        "MATLAB Level 5",
+        "N5",
+        "Neuroglancer precomputed",
+        "Zarr",
+        "NumPy NPY"
+      ]
+    }
+  ],
+  "geographicReaders": [
+    "GeoTIFF",
+    "GeoZarr",
+    "Image plus world file",
+    "ENVI",
+    "Esri ASCII Grid",
+    "SRTM HGT",
+    "Classic NetCDF / CF",
+    "NetCDF-4 / CF",
+    "Golden Software Surfer",
+    "GRASS ASCII Grid",
+    "GXF",
+    "ISG geoid grid",
+    "Leveller",
+    "Terragen",
+    "Japanese DEM",
+    "NRCan BYN",
+    "NOAA GTX",
+    "NTv2",
+    "Raster Matrix Format",
+    "ERDAS IMAGINE",
+    "Bathymetric Attributed Grid",
+    "National Imagery Transmission Format",
+    "PCIDSK",
+    "BSB",
+    "EHdr",
+    "ER Mapper",
+    "ERDAS LAN",
+    "PCRaster",
+    "FARSITE LCP",
+    "Northwood GRC",
+    "Northwood GRD",
+    "Vaisala IRIS CAPPI",
+    "USGS DEM",
+    "DTED Level 0",
+    "Sentinel-2 Level-2A SAFE",
+    "Landsat Collection 2 Level-2"
+  ]
+}

@@ -1,4 +1,5 @@
-import type { ImageCodec } from '../codec.ts'
+import type { AbortOptions } from '../abort.ts'
+import { type ImageCodec, sourceFacts } from '../codec.ts'
 import type { ImageSink } from '../sink.ts'
 import type { ImageSource } from '../source.ts'
 import type { TiffDocument, TiffDocumentOptions } from '../tiff/types.ts'
@@ -27,7 +28,16 @@ export const encodeTiffDocument = async (
   return writer.encodeTiffDocument(sink, request)
 }
 
+/** Which metadata blocks the tags of a page name. */
+async function held(source: ImageSource, frame: number, options: Readonly<AbortOptions>) {
+  const document = await openTiffDocument(source, options)
+  const page = document.topLevelDirectories[frame]
+  const has = (tag: number) => page?.getTagInfo?.(tag) !== undefined
+  return { exif: has(34665) || has(34853), icc: has(34675), xmp: has(700), position: has(34853) }
+}
+
 export interface TiffCodecOptions {
+  readonly openJpegXlSequence?: TiffDocumentOptions['openJpegXlSequence']
   readonly embeddedCodecs?: readonly ImageCodec[]
 }
 
@@ -41,15 +51,22 @@ export const createTiffCodec = (options: Readonly<TiffCodecOptions> = {}): Image
     detect: isTiff,
     async metadata(source, limits, decoderOptions) {
       const { readTiffMetadata } = await import('./tiff-read.ts')
-      return readTiffMetadata(source, limits, decoderOptions)
+      return readTiffMetadata(source, limits, decoderOptions, options.openJpegXlSequence)
     },
     async preservedMetadata(source, limits, preserveOptions) {
       const { preserveTiffMetadata } = await import('./tiff-read.ts')
-      return preserveTiffMetadata(source, limits, preserveOptions)
+      return preserveTiffMetadata(source, limits, preserveOptions, options.openJpegXlSequence)
     },
+    [sourceFacts]: { held },
     async createDecoder(source, limits, decoderOptions) {
       const { createTiffDecoder } = await import('./tiff-read.ts')
-      return createTiffDecoder(source, limits, decoderOptions, webpCodec)
+      return createTiffDecoder(
+        source,
+        limits,
+        decoderOptions,
+        webpCodec,
+        options.openJpegXlSequence,
+      )
     },
     async createEncoder(sink, request) {
       const { TiffEncoder } = await import('./tiff-encode.ts')

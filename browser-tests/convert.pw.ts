@@ -1,0 +1,205 @@
+import { basename } from 'node:path'
+import { expect, type Page, test } from '@playwright/test'
+import { build } from 'esbuild'
+import sharp from 'sharp'
+import { openImage } from '../src/blocks/node.ts'
+import { readNpy, readTiff } from '../tests/support/programs/read-values.ts'
+
+async function serve(page: Page, address: string): Promise<() => number> {
+  const { outputFiles } = await build({
+    entryPoints: ['src/convert/index.ts'],
+    platform: 'browser',
+    format: 'esm',
+    bundle: true,
+    splitting: true,
+    minify: true,
+    outdir: 'convert',
+    write: false,
+  })
+  const scripts = new Map(outputFiles.map((file) => [basename(file.path), file.text]))
+  let loaded = 0
+  await page.route('**/convert/*.js', (route) => {
+    const body = scripts.get(basename(route.request().url()))
+    // A shared module can be empty.
+    if (body === undefined) throw new Error('Missing browser module')
+    loaded += body.length
+    return route.fulfill({ contentType: 'text/javascript', body })
+  })
+  await page.route(address, (route) => route.fulfill({ contentType: 'text/html', body: '' }))
+  await page.goto(address)
+  return () => loaded
+}
+
+test('converts local photos and offers a choice in a browser', async ({ baseURL, page }) => {
+  const loaded = await serve(page, new URL('/convert.html', baseURL).href)
+
+  // Red on the left and blue on the right as stored, so red is on top when it is upright.
+  const [width, height] = [160, 100]
+  const half = { create: { width: 80, height, channels: 3 as const, background: '#0000ff' } }
+  const photo = await sharp({ create: { width, height, channels: 3, background: '#ff0000' } })
+    .composite([{ input: half, left: 80, top: 0 }])
+    .withMetadata({ orientation: 6 })
+    .jpeg({ quality: 95 })
+    .toBuffer()
+  const result = await page.evaluate(
+    async ({ path, data }) => {
+      const api: typeof import('purejsimage/convert') = await import(path)
+      const file = new File([Uint8Array.from(data)], 'photo.jpg', { type: 'image/jpeg' })
+      const one = await api.convert(file, { format: 'webp', width: 50, maxBytes: 2000 })
+      const again = await api.convert(file, one.recipe)
+      const { small, square } = await api.convertMany(file, {
+        small: { format: 'png', width: 20 },
+        square: { format: 'jpeg', width: 40, height: 40, fit: 'cover' },
+      })
+      const accept = ['webp', 'jpeg', 'png'] as const
+      const png = await api.convert(small.bytes, { accept })
+      const jpeg = await api.convert(square.bytes, { accept })
+      const plan = await api.explainConvert(file, { format: 'webp', width: 50 })
+      const bitmap = await createImageBitmap(new Blob([Uint8Array.from(one.bytes)]))
+      const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
+      const context = canvas.getContext('2d')
+      if (!context) throw new Error('No canvas')
+      context.drawImage(bitmap, 0, 0)
+      const color = (y: number) => {
+        const [red = 0, , blue = 0] = context.getImageData(25, y, 1, 1).data
+        return red > blue ? 'red' : 'blue'
+      }
+      let wrong = ''
+      try {
+        // Callers without types write this.
+        await api.convert(file, JSON.parse('{"format":"webp","maxWidth":5}'))
+      } catch (error) {
+        wrong = String(error)
+      }
+      return {
+        replay: [
+          png.program?.outputs?.picture?.format,
+          'program' in jpeg,
+          jpeg.report.includes('Use "recipe"'),
+        ],
+        size: [bitmap.width, bitmap.height],
+        colors: [color(10), color(70)],
+        within: one.bytes.length <= 2000,
+        changes: one.changes.map(({ code }) => code),
+        same: one.bytes.join() === again.bytes.join(),
+        many: [small.width, small.height, square.width, square.height],
+        plan: [plan.width, plan.height],
+        wrong,
+      }
+    },
+    { path: '/convert/index.js', data: Array.from(photo) },
+  )
+  expect(result).toMatchObject({
+    replay: ['png', false, true],
+    size: [50, 80],
+    colors: ['red', 'blue'],
+    within: true,
+    same: true,
+    many: [20, 32, 40, 40],
+    plan: [50, 80],
+  })
+  expect(result.changes).toContain('TURNED')
+  expect(result.wrong).toContain('Use "width"')
+  // A photo does not load the readers of scientific files.
+  const photoOnly = loaded()
+  expect(photoOnly).toBeLessThan(900_000)
+
+  const values = [1, 2, 3, 4].flatMap((n) => Array.from({ length: 30 }, () => n))
+  const choice = await page.evaluate(
+    async ({ path, values }) => {
+      const api: typeof import('purejsimage/convert') = await import(path)
+      // A NumPy array of 4 planes of 5 by 6 values.
+      const header = "{'descr': '<f4', 'fortran_order': False, 'shape': (4, 5, 6), }".padEnd(117)
+      const head = new TextEncoder().encode(`${header}\n`)
+      const start = Uint8Array.of(0x93, 78, 85, 77, 80, 89, 1, 0, head.length, 0)
+      const file = new File([start, head, new Float32Array(values)], 'stack.npy')
+      let error = ''
+      try {
+        await api.convert(file, { format: 'png' })
+      } catch (caught) {
+        error = JSON.stringify(caught)
+      }
+      const outputs = await api.convertMany(file, {
+        npy: { format: 'npy', at: { axis0: 1 } },
+        tiff: { format: 'tiff', at: { axis0: 2 } },
+        cog: { format: 'cog', at: { axis0: 3 } },
+        png: { format: 'png', at: { axis0: 1 }, range: [0, 4], width: 3 },
+        zarr: { format: 'ome-zarr' },
+      })
+      return {
+        error,
+        files: Object.values(outputs).map(({ bytes }) => Array.from(bytes)),
+      }
+    },
+    { path: '/convert/index.js', values },
+  )
+  const { code, suggested } = JSON.parse(choice.error)
+  expect(code).toBe('CHOOSE_PLANE')
+  expect(suggested).toMatchObject({ format: 'png' })
+  expect(loaded()).toBeGreaterThan(photoOnly)
+
+  // The files hold the samples, also when a browser compresses them in its own way.
+  const [npy = [], tiff = [], cog = [], png = [], zarr = []] = choice.files
+  const plane = (value: number) => Array.from({ length: 30 }, () => value)
+  expect(Array.from(readNpy(Uint8Array.from(npy)).data)).toEqual(plane(2))
+  expect(Array.from(readTiff(Uint8Array.from(tiff)).data)).toEqual(plane(3))
+  expect(Array.from(readTiff(Uint8Array.from(cog)).data)).toEqual(plane(4))
+  const stack = openImage(Uint8Array.from(zarr), { name: 'stack.ozx', at: { t: 3 } })
+  expect(Array.from((await stack.pixels()).data, Number)).toEqual(plane(4))
+  const { data, info } = await sharp(Uint8Array.from(png))
+    .extractChannel(0)
+    .raw()
+    .toBuffer({ resolveWithObject: true })
+  expect([info.width, info.height, ...new Set(data)]).toEqual([3, 3, 128])
+})
+
+test('writes OME-Zarr into a folder of private storage', async ({
+  baseURL,
+  browserName,
+  page: windowed,
+  playwright,
+}, info) => {
+  // WebKit has no private storage without a profile on disk.
+  const context =
+    browserName === 'webkit' &&
+    (await playwright.webkit.launchPersistentContext(info.outputPath('profile')))
+  const page = context ? await context.newPage() : windowed
+  await serve(page, new URL('/convert.html', baseURL).href)
+  const found = await page.evaluate(async (path) => {
+    const api: typeof import('purejsimage/convert') = await import(path)
+    // Four planes of 5 by 6 values: 1, 2, 3 and 4.
+    const header = "{'descr': '<f4', 'fortran_order': False, 'shape': (4, 5, 6), }".padEnd(117)
+    const head = new TextEncoder().encode(`${header}\n`)
+    const start = Uint8Array.of(0x93, 78, 85, 77, 80, 89, 1, 0, head.length, 0)
+    const values = Float32Array.from({ length: 120 }, (_, i) => 1 + Math.floor(i / 30))
+    const file = new File([start, head, values], 'stack.npy')
+    const root = await navigator.storage.getDirectory()
+    const name = `stack-${crypto.randomUUID()}`
+    const folder = await root.getDirectoryHandle(name, { create: true })
+    const write = () =>
+      api.convert(file, { format: 'ome-zarr' }, { sink: api.folderSink(folder) }).then(
+        ({ mimeType }) => mimeType,
+        (caught: unknown) => String(caught),
+      )
+    const written = [await write(), await write()]
+    const names: string[] = []
+    for await (const entry of Reflect.get(folder, 'keys').call(folder)) names.push(entry)
+    let chunk: number[] = []
+    if (names.length) {
+      let at = folder
+      for (const part of ['0', 'c', '2', '0']) at = await at.getDirectoryHandle(part)
+      const stored = await (await at.getFileHandle('0')).getFile()
+      const plain = stored.stream().pipeThrough(new DecompressionStream('gzip'))
+      chunk = Array.from(new Float32Array(await new Response(plain).arrayBuffer()).slice(0, 7))
+    }
+    await root.removeEntry(name, { recursive: true })
+    return { written, names: names.sort(), chunk }
+  }, '/convert/index.js')
+  if (context) await context.close()
+  expect(found).toEqual({
+    // A folder that was written once is not empty the second time.
+    written: ['application/vnd.zarr', expect.stringContaining('is not empty')],
+    names: ['0', 'zarr.json'],
+    chunk: [3, 3, 3, 3, 3, 3, 0],
+  })
+})

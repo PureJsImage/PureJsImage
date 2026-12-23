@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
+import { createEvidenceSession } from '../src/evidence.ts'
 import { HttpRangeSource } from '../src/sources/http-range.ts'
+import { imageSourceIdentity } from '../src/source-identity.ts'
 
 const bytes = Uint8Array.from({ length: 100 }, (_value, index) => index)
 
@@ -416,6 +418,7 @@ describe('HttpRangeSource cancellation scopes', () => {
     controller.abort()
     await expect(reading).rejects.toMatchObject({ name: 'AbortError' })
     await vi.waitFor(() => expect(bodyCancelled).toBe(true))
+    expect(source.stats.uniqueBytes).toBe(1) // Only the successful probe.
   })
   it('rejects later reads when the source lifetime signal aborts', async () => {
     const lifetime = new AbortController()
@@ -467,6 +470,29 @@ describe('HttpRangeSource cancellation scopes', () => {
     expect(source.stats.uniqueBytes).toBe(33)
     expect(source.stats.uniqueBytes).toBeLessThanOrEqual(source.size)
     expect(source.stats.cacheHits).toBe(0)
+  })
+
+  it('counts each byte once as unordered, adjacent and adaptive ranges overlap', async () => {
+    const received = new Set<number>()
+    const source = await HttpRangeSource.open('https://example.test/sparse.npy', {
+      blockBytes: 8,
+      maxCacheBytes: 32,
+      rangePolicy: { kind: 'adaptive', maxBlockBytes: 32, sequentialReadsBeforeGrowth: 1 },
+      fetch: async (input, init) => {
+        const range = parseRange(init)
+        if (!range) throw new Error('Expected a range request')
+        for (let i = range.start; i <= range.end; ++i) received.add(i)
+        return immediateFetch(input, init)
+      },
+    })
+    // Two islands in the first 32 bytes, a clipped tail, then adjacent reads
+    // that grow the block size. A larger block spans both original islands.
+    for (const offset of [24, 96, 8, 48, 49, 50, 0, 64, 32, 0]) {
+      expect(await source.read(offset, 1)).toEqual(Uint8Array.of(offset))
+      expect(source.stats.uniqueBytes).toBe(received.size)
+    }
+    expect(source.stats.uniqueBytes).toBe(bytes.length)
+    expect(source.stats.transferBytes).toBeGreaterThan(bytes.length)
   })
 
   it('rejects a validator or size change on a later range read', async () => {
@@ -532,5 +558,70 @@ describe('HttpRangeSource cancellation scopes', () => {
     expect(source.stats.coalescedConsumers).toBeGreaterThan(0)
     expect(source.stats.uniqueBytes).toBe(32)
     expect(source.stats.uniqueBytes).toBeLessThanOrEqual(source.size)
+  })
+})
+
+describe('HttpRangeSource signed URLs', () => {
+  const signed = 'https://example.test/signed.bin?X-Amz-Signature=SECRET#frag'
+
+  it('leaves query tokens and fragments out of probe and size probe errors', async () => {
+    const failing: typeof fetch = async () => {
+      throw new TypeError('network down')
+    }
+    // Exact messages prove that neither the query token nor the fragment is printed.
+    await expect(HttpRangeSource.open(signed, { fetch: failing })).rejects.toMatchObject({
+      code: 'INVALID_INPUT',
+      message: 'HTTP range probe failed for https://example.test/signed.bin',
+    })
+
+    const hiddenRange: typeof fetch = async (_input, init) => {
+      if (init?.method === 'HEAD') throw new TypeError('network down')
+      return new Response(Uint8Array.of(0), { status: 206 })
+    }
+    await expect(
+      HttpRangeSource.open(signed, { allowHeadSizeFallback: true, fetch: hiddenRange }),
+    ).rejects.toMatchObject({
+      code: 'INVALID_INPUT',
+      message: 'HTTP size probe failed for https://example.test/signed.bin',
+    })
+  })
+
+  it('records the identity URL in identity and evidence while requesting the signed URL', async () => {
+    const requested: string[] = []
+    const fetchRange: typeof fetch = async (input, init) => {
+      requested.push(String(input))
+      return immediateFetch(input, init)
+    }
+    const session = createEvidenceSession({ mode: 'trace', includeSourceNames: true })
+    const source = await HttpRangeSource.open(signed, {
+      blockBytes: 16,
+      fetch: fetchRange,
+      identityUrl: 'https://example.test/signed.bin?version=2',
+      evidence: session.context,
+    })
+    await expect(source.read(16, 2)).resolves.toEqual(Uint8Array.of(16, 17))
+    expect(requested).toEqual([signed, new URL(signed).href])
+    expect(source[imageSourceIdentity]()).toMatchObject({
+      url: 'https://example.test/signed.bin?version=2',
+    })
+    const report = session.finalize()
+    expect(report.sources).toEqual([
+      expect.objectContaining({ kind: 'remote', name: 'https://example.test/signed.bin' }),
+    ])
+    expect(JSON.stringify(report)).not.toContain('SECRET')
+  })
+
+  it('rejects an identity URL that names another object before any request', async () => {
+    const fetchRange = vi.fn(immediateFetch)
+    for (const identityUrl of [
+      'https://example.test/other.bin',
+      'https://elsewhere.test/signed.bin',
+      'not a url',
+    ]) {
+      await expect(
+        HttpRangeSource.open(signed, { fetch: fetchRange, identityUrl }),
+      ).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+    }
+    expect(fetchRange).not.toHaveBeenCalled()
   })
 })

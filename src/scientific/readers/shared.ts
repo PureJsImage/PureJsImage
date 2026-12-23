@@ -6,11 +6,14 @@ import type {
   ScientificDataset,
   ScientificMetadataObject,
   ScientificPlaneReadRequest,
+  ScientificSpatialReference,
 } from '../dataset.ts'
 import {
   normalizeScientificDatasetDescriptor,
   normalizeScientificMetadataObject,
 } from '../dataset.ts'
+import { scientificResourceHints } from '../names.ts'
+import { sameStorage } from '../plane-storage.ts'
 import type {
   ScientificDocument,
   ScientificOpenContext,
@@ -18,17 +21,19 @@ import type {
   ScientificResource,
 } from '../reader.ts'
 import { createScientificDatasetIdentity, identifyScientificDataset } from '../reader.ts'
+import { inheritSpectralStorage, packedSpectra } from '../spectra-source.ts'
+
+export { scientificResourceHints }
 
 export const resourceHasHint = (
   resource: Readonly<ScientificResource>,
   extensions: readonly string[],
   mediaTypes: readonly string[],
 ): boolean => {
-  const name = resource.name?.toLowerCase()
-  const extension = name === undefined ? undefined : name.match(/\.([a-z0-9+_-]+)$/u)?.[1]
+  const { extension, mediaType } = scientificResourceHints(resource)
   return (
     (extension !== undefined && extensions.includes(extension)) ||
-    (resource.mediaType !== undefined && mediaTypes.includes(resource.mediaType.toLowerCase()))
+    (mediaType !== undefined && mediaTypes.includes(mediaType))
   )
 }
 
@@ -36,6 +41,7 @@ export const descriptorWithFormatMetadata = (
   dataset: ScientificDataset,
   key: string,
   formatMetadata: ScientificMetadataObject,
+  spatialReference?: ScientificSpatialReference,
 ): ScientificDataset => {
   const readSeries = dataset.readSeries
   const metadata = normalizeScientificMetadataObject({
@@ -44,10 +50,12 @@ export const descriptorWithFormatMetadata = (
   })
   const descriptor: NormalizedScientificDatasetDescriptor = normalizeScientificDatasetDescriptor({
     ...dataset.descriptor,
+    ...(spatialReference ? { spatialReference } : {}),
     metadata,
   })
-  return Object.freeze({
+  const wrapped = Object.freeze({
     descriptor,
+    ...sameStorage(dataset),
     readPlane(request: Readonly<ScientificPlaneReadRequest>) {
       return dataset.readPlane(request)
     },
@@ -59,6 +67,10 @@ export const descriptorWithFormatMetadata = (
           },
         }),
   })
+  inheritSpectralStorage(dataset, wrapped)
+  const packed = packedSpectra.get(dataset)
+  if (packed) packedSpectra.set(wrapped, packed)
+  return wrapped
 }
 
 interface SingleDatasetDocumentOptions {
@@ -102,3 +114,5 @@ export const singleDatasetDocument = async (
     },
   })
 }
+
+export { arrayDocument } from '../reader.ts'

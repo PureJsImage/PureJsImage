@@ -29,10 +29,13 @@ This document is the capability contract for PureJsImage's first-party TIFF code
 - [x] Bounded typed `getTag()` reads, payload-free `getTagInfo()` metadata, plus per-directory display and native raster decoders
 - [x] Configurable physical-segment count, segment-table construction-peak, and per-segment encoded-byte limits rejected before oversized payload reads
 - [x] Native-precision planar or interleaved N-channel `RasterBlock` output without implicit RGB conversion
+- [x] One complex band in a single Classic TIFF directory exposes real and imaginary int16 or float32 components in storage order. Accepts uncompressed strips in both byte orders and little-endian LZW strips for float32 pairs. Requires top-left BlackIsZero chunky strips without masks, nodata, GDAL metadata, prediction or extra samples. Display decoding is unsupported for complex data.
 - [x] Explicit ordinary TIFF `ScientificDocument` reader with native precision/components, contiguous compatible-page series, labeled page axes, SubIFD resolution levels, bounded selected metadata, identities, cancellation, and region reads
 - [x] Expose GeoTIFF CRS, six-parameter affine and invertible inverse, model bounds, raster interpretation, scalar or component nodata, and JSON-safe source metadata on ordinary scientific TIFF descriptors and SubIFD levels while keeping reads in raster pixel coordinates
 - [x] Explicit `rasterToPixels()` display conversion with declared per-channel ranges
 - [x] First-party GeoTIFF model, coordinate conversion, bounding-box, GeoKey, GDAL metadata, and nodata helpers
+- [x] Inspect all 92 doubles of GeoTIFF tag 50844 and read RPC-only images in pixel space
+- [ ] Apply RPCs to locate or reproject pixels
 - [x] OME-TIFF Z/C/T datasets with validated dimension orders, channel metadata, physical pixel sizes, and explicit or implicit `TiffData` mappings
 - [x] OME reduced-resolution SubIFD plane selection and separate-channel plane assembly
 - [x] Explicit bounded scientific plane display mapping with declared or sampled ranges, scales, palettes, and optional scalar-surface relief
@@ -47,18 +50,21 @@ This document is the capability contract for PureJsImage's first-party TIFF code
 
 ### Pixel formats
 
-- [x] 1-, 2-, 4-, 6-, 8-, 10-, 12-, 14-, 16-, 24-, 32-, and 64-bit grayscale (`WhiteIsZero` and `BlackIsZero`)
+- [x] Unsigned single-channel grayscale at 1 through 16 bits, 24, 32 and 64 bits (`WhiteIsZero` and `BlackIsZero`)
+- [x] Apply `window()` to packed grayscale in the original sample range, with zero representing black.
 - [x] 1-, 2-, 4-, 8-, and 16-bit indexed color with a TIFF color map
 - [x] 2-, 4-, 8-, 10-, 12-, 14-, 16-, 24-, 32-, and 64-bit RGB
 - [x] 8-bit grayscale plus alpha
 - [x] 8-bit RGBA
 - [x] Associated and unassociated alpha samples
+- [x] Show straight colors for gray and RGB TIFF with associated alpha in image chains, views and conversion. Read unsigned 8-bit and 16-bit or floating point 16-bit, 32-bit and 64-bit samples. A selected component keeps its stored values.
 - [x] 16-bit grayscale-alpha and RGBA
 - [x] Unsigned four-component CMYK / `Separated`, including `DotRange`
 - [x] Five-sample unsigned CMYK plus associated or unassociated alpha
 - [x] Chunky subsampled YCbCr and planar 1x1 YCbCr
 - [x] 8-/16-bit RGB, indexed, and JPEG-backed ICC-profile color conversion
 - [x] Signed 8- and 16-bit grayscale and RGB with raw numeric preservation
+- [x] Signed 64-bit samples through native raster output, exact above JavaScript's safe-integer range. Display decoding is unsupported
 - [x] IEEE float16, float32, and float64 grayscale and RGB with raw numeric preservation
 - [x] Signed 8-/16-bit and float16/float32/float64 CMYK with deterministic display-range normalization and direct RGB output
 - [x] Unsigned 24-/32-bit samples preserved in `gray32` / `rgb32` blocks and unsigned 64-bit samples preserved in `gray64` / `rgb64` blocks
@@ -77,6 +83,7 @@ This document is the capability contract for PureJsImage's first-party TIFF code
 - [x] CCITT Group 4 (`T6`) bilevel fax, including multi-strip and `FillOrder=2` input
 - [x] CCITT Modified Huffman and Group 3 (`T4`) fax, including mixed 1D/2D rows and legacy 1D rows without EOL markers
 - [x] Horizontal differencing predictor for uniform 2-, 4-, 6-, 8-, 10-, 12-, 14-, 16-, 24-, 32-, and 64-bit integer or floating-point samples
+- [x] Horizontal differencing for single-channel unsigned gray at 3, 5, 7, 9, 11, 13 and 15 bits
 - [x] Floating-point predictor 3 byte unshuffle and accumulation for float16, float32, and float64 samples
 - [x] JPEG-in-TIFF (`Compression=7`) complete and abbreviated streams with `JPEGTables`
 - [x] Native scientific raster for JPEG-in-TIFF three-band YCbCr-converted RGB and four-band photometric RGB ExtraSamples=0, including JPEGTables, edge tiles, SubIFD overviews, region reads, and explicit unsupported photometric/planar errors
@@ -85,7 +92,8 @@ This document is the capability contract for PureJsImage's first-party TIFF code
 - [x] WebP-in-TIFF (`Compression=50001`) through explicit `createTiffCodec({ embeddedCodecs: [webpCodec] })` composition
 - [x] SGILog (`Compression=34676`) and SGILog24 (`Compression=34677`) with bounded row RLE and exact segment sizing
 - [x] Zstandard (`Compression=50000`) through the reusable first-party bounded decompressor
-- [x] LERC and LERC plus Deflate (`Compression=34887`) with bounded first-party LERC2 decoding
+- [x] Bounded LERC2 (`Compression=34887`) alone or wrapped in Deflate or Zstandard, including single-component v4 typed ranges
+- [x] Unsigned 8/16-bit BlackIsZero strips and tiles with reversible raw JPEG 2000 (`34712`) or explicitly supplied single-frame Modular JPEG XL (`50002`)
 - [x] Generated compression audit distinguishing fully COG-tested, weakly COG-tested, recognized unsupported, and not-implemented assignments, with display-versus-native-raster boundaries
 - [x] Deterministic tiled Classic TIFF, BigTIFF, SubIFD, Deflate, LZW, PackBits, JPEG-in-TIFF three-band and four-band, RGB/RGBA, nodata, and rotated-affine COG fixtures
 - [ ] ThunderScan and other extension compressions

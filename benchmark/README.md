@@ -1,21 +1,27 @@
 # PureJsImage benchmark suite
 
 This suite is the performance and workflow-success contract for PureJsImage.
-Jimp remains the original Lambda baseline and is pinned at 1.7.0. The broader competitor
-profile also pins Sharp 0.35.5, image-js 1.7.0, ImageScript 4.0.0, and jSquash's JPEG 1.6.0,
+Jimp remains the original Lambda baseline and is pinned at 2.3.1. The broader competitor
+profile also pins Sharp 0.35.5, image-js 1.7.0, ImageScript 4.4.1, and jSquash's JPEG 1.6.0,
 PNG 3.1.1, WebP 1.5.0, and resize 2.1.1 packages. Results recorded before November 23, 2026 used
 Jimp 1.6.0 and Sharp 0.35.3. Each result file records the engine versions it ran with.
-Jimp 1.7.0 needs zod 4. If another root development dependency pulls zod 3 to the root, npm
-nests a zod 4 copy under each of 16 `@jimp/*` packages, and Jimp's measured import time, memory,
-and package size grow several times. `tests/project-contract.test.ts` fails when anything is
-nested under Jimp's packages, so Jimp stays installed the way a fresh `npm install jimp` installs it.
-The profile treats the default pure-JavaScript implementation and the explicitly registered
-first-party JPEG, PNG, and WebP WASM accelerators as separate PureJsImage engines. HEIF/HEIC measurements use
-another explicit `purejsimage-experimental-heic` engine; the default engine never registers it.
+Keep `@jimp/core` on the same version as `jimp` at the root. The Jimp WebP integration
+tests an older version in its own workspace. Duplicate modules inside the benchmark
+plugins inflate measured import time, memory and package size. The project contract
+test checks the lockfile for those copies. The [December JPEG study](ordinary/jpeg-2026/)
+keeps its own pins so the original results can be reproduced.
+
+The charts compare two PureJsImage configurations. The default runs in JavaScript. The optional
+WASM configuration registers the JPEG, PNG, WebP, AVIF and resize accelerators. Steps without
+an accelerator still run in JavaScript. HEIF/HEIC measurements use a separate
+`purejsimage-experimental-heic` engine. The default engine never registers it.
 
 See [ordinary image jobs](ordinary/README.md) for the six-file upload,
 byte-limited JPEG, transparent screenshot, Web Worker and WebP quality comparisons.
 The guide links the raw runs and includes reproduction commands.
+
+See [lossless WebP match selection](webp/lossless.md) for compression, encode
+and decode throughput, and memory comparisons across efforts 0 to 6.
 
 ## Authoritative inventories and generated metrics
 
@@ -45,6 +51,58 @@ Run `npm run size` to rebuild the package, refresh the current metrics, and rege
 size and reader blocks. `npm run size:check` measures the current targets without writing, while
 `npm run package-metrics:check` checks the committed JSON and README surfaces without running the
 performance benchmark suite.
+
+## Compare ImageScript edits and lossless AVIF
+
+Run `npm run build` and then `node benchmark/imagescript.ts`. The command prints
+JSON after both engines pass the pixel checks. It uses the pinned ImageScript
+development dependency and the local PureJsImage build. The
+[December 14 sample](results/imagescript-editing-2026-12-14.json) used this
+development branch with Node 24.22.3 on Linux x64. Its package version field
+identifies the checkout version. Timings depend on the host and other work
+running on it.
+
+- The 1024 × 768 matrix case preserves the input and produces one RGBA8 output.
+  ImageScript copies the source into its bitmap. PureJsImage borrows the
+  source and writes a new output. Neither engine encodes an intermediate file.
+- The 256 × 160 PNG case decodes identical bytes and writes pixel-lossless AVIF
+  on one thread. Sharp checks the dimensions and all four channels, including
+  RGB under transparency. The report includes the input hash and output size.
+
+Each engine, workflow and phase runs in its own Node process. Cold time covers
+the first operation after imports. Warm time is the median of three calls
+after one warmup and two garbage collections. The absolute peak RSS includes
+startup, input creation and warmup. The external and ArrayBuffer counts are
+snapshots after the timed calls. The check runs after memory sampling.
+These synthetic inputs exercise exact output. Use the competitor profile
+for photographs and a wider range of image sizes.
+
+## Compare AVIF decoding and lossy encoding with ImageScript
+
+Run these commands from the root after installing the development dependencies.
+
+```sh
+npm run build
+node benchmark/avif/compare-imagescript.ts decode 5
+node benchmark/avif/compare-imagescript.ts encode 60
+node benchmark/avif/compare-imagescript.ts encode 72
+```
+
+The decode run alternates engine order across repetitions. Each engine reads
+the same Fox or Plum bytes in its own process. The cold result includes the
+first call in `ms` and adds public module imports in `totalMs`. Both exclude file
+I/O and pixel hashing. The warm result is the median of seven calls after four
+warmups and four garbage collections. The absolute peak RSS covers the whole
+process. Every decode must match the pinned RGBA8 hash.
+
+The encode run measures one ImageScript quality at both effort settings.
+Sharp prepares seven RGB photos at up to 512 pixels wide. Each encoder uses
+one thread and 8-bit 4:2:0. The runner brackets the ImageScript file size with
+two PureJsImage quality settings at the same effort. It reports each measured
+point and estimates quality at equal size by interpolation in log bytes.
+Unbracketed cases have no estimate. Sharp decodes both outputs for RGB PSNR
+and BT.709 luma SSIM on nonoverlapping 8×8 windows. The two metrics can favor
+different encoders. See the [AVIF comparison](results/avif-imagescript-2026-12-16.md).
 
 ## Six outputs from one JPEG
 
@@ -150,7 +208,7 @@ with `npm run fixtures:prepare`. Use the [pinned libjxl revision](jpegxl/oracles
 two native metric tools. From a libjxl v0.12.0 checkout with its build dependencies, run:
 
 ```sh
-cmake -S . -B build-m7-metrics -DCMAKE_BUILD_TYPE=Release -DJPEGXL_ENABLE_TOOLS=ON
+cmake -S . -B build-m7-metrics -DCMAKE_BUILD_TYPE=Release -DJPEGXL_ENABLE_TOOLS=ON -DJPEGXL_ENABLE_DEVTOOLS=ON
 cmake --build build-m7-metrics --target ssimulacra2 butteraugli_main
 ```
 
@@ -546,6 +604,27 @@ request accounting, correctness evidence, and package/dependency/asset
 footprints are written under the ignored `benchmark/viewers/results/`
 directory. There is deliberately no universal viewer score.
 
+### View a local CZI or ND2 file with Viv
+
+Run `npm run bench:viewers:prepare` and `node benchmark/viewers/http-server.ts`.
+Open [the local example](http://127.0.0.1:4174/virtual-ome-zarr) and select
+a scalar CZI or ND2 file. The browser reads the first plane through a virtual
+NGFF store. Viv uses Zarrita to fetch the chunks. Pan and zoom to request more
+tiles. Large images open at native resolution. The center tile sets the
+display range. No converted dataset is written.
+
+The page reports time and bytes through the first loaded view, including
+metadata and repeated reads. Peak tile cache counts decoded samples held by
+Deck. It excludes decoder scratch buffers, the contrast probe, GPU textures
+and other browser memory. **Measure warm pan** shifts the view 32 pixels,
+then times the return and counts any new source bytes. **Cancel** aborts
+the active session. The counter records file reads interrupted by cancellation.
+
+Viv 0.22 interprets widths of three and four pixels as interleaved components.
+The example rejects those widths. The store itself supports them.
+To check the rendered pixels, warm pan and cancellation, stop the server and run
+`npx playwright test -c playwright.viewers.config.ts --project=chromium -g 'Viv '`.
+
 ### DigitalMicrograph compatibility corpus
 
 Prepare and verify the pinned DM3/DM4 compatibility files with:
@@ -558,8 +637,17 @@ npm run fixtures:digital-micrograph
 The manifest pins the exact RosettaSciIO revision, upstream GPL-3.0 license, attribution, source
 paths, SHA-256 checksums, oracle sample windows, calibration, and expected dataset shapes. The
 downloaded binaries remain ignored and are not redistributed in this MIT repository. Verification
-requires exact native samples before reporting success and checks that selected regions issue only
-the required row reads.
+checks exact native samples, the byte span of each coalesced plane read and a three-sample
+series window in `multi_signal.dm3`. To reproduce the series bytes with RosettaSciIO 0.16.0,
+read the second signal with `rsciio.digitalmicrograph.file_reader(path)[1]["data"]`, then use
+`data[1:4].astype(">f4").tobytes().hex()`.
+
+For the BLO window in `npm run fixtures:scientific-interchange`, use the same RosettaSciIO version.
+Read `data = rsciio.blockfile.file_reader(path)[0]["data"]` from `test2.blo`.
+The first frame in stored detector order gives `14171d17` for
+`data[0, 0, :2, :2].tobytes().hex()`.
+
+### Web codecs and other image workflows
 
 Quick harness validation:
 
@@ -603,9 +691,11 @@ the pinned tundra photograph. The AVIF photograph is a checksum-pinned libavif
 fixture already used by the codec conformance suite.
 An engine is marked unsupported when its public API or installed codec build
 cannot express the exact workflow.
-`purejsimage` uses the default TypeScript codecs. `purejsimage-wasm` explicitly registers the
-published JPEG, PNG, and WebP scalar/SIMD accelerator providers and retains their normal eligibility
-and fallback rules; TIFF and AVIF execute through the same TypeScript reference codecs.
+`purejsimage` uses the default TypeScript codecs. `purejsimage-wasm` registers the
+JPEG, PNG, WebP, AVIF and resize accelerators. Each stage can use SIMD, scalar WASM or
+TypeScript depending on the input and runtime. TIFF decoding stays in TypeScript.
+When comparing individual kernels, count calls to the relevant WASM export and check
+the output against TypeScript. The engine name alone cannot tell you which stages ran in WASM.
 `purejsimage-experimental-heic` is reserved for the HEIF profile and directly imports the
 experimental codec. It must not be added to the default or competitor engine lists.
 
@@ -617,8 +707,9 @@ that calls `sharp.concurrency(1)` before processing. image-js uses its normal
 public decode, transform, and encode APIs. Its optional Canvas integration is
 omitted and is not part of the benchmark dependency tree. ImageScript uses its
 public `Image` API with default options, except that EXIF orientation is applied
-only in workflows that ask for it. It has no header-only reader, so its metadata
-workflows decode the full image, as Jimp's do. By default its AVIF decoder and
+only in workflows that ask for it. Metadata-only jobs use `ImageType.info()`
+in ImageScript 4.4.1. Older results with 4.0.0 used a full decode. JPEG resizes
+still use the default decode options without a `sizeHint`. By default its AVIF decoder and
 encoder can use worker threads. The report's CPU time shows that work, and its
 peak RSS includes it because the threads run in the same process.
 
@@ -653,11 +744,55 @@ includes the prior BMP and experimental HEIC rows and does not retroactively add
 AVIF. New common-web documentation and charts use `web-codecs`; older
 competitor artifacts remain historical evidence.
 
-The current checked-in artifacts are
-[`competitors-2026-08-09.md`](results/competitors-2026-08-09.md) and
-[`competitors-2026-08-09.json`](results/competitors-2026-08-09.json).
+The [public results index](results/public/index.md) links the latest reports for each profile.
 The August 8 artifacts are retained as historical measurements from before
 PureJsImage changed its default resize kernel from bilinear to Lanczos 3.
+
+### December 16, 2026 measurements
+
+The [image workflow report](results/image-workflows-2026-12-16.md) covers all
+21 web workflows, 14 broader comparisons, seven GIF jobs and 35 Jimp jobs
+with Jimp 2.3.1 and ImageScript 4.4.1. Across the four profiles, 305 cases
+passed, 52 were unsupported and none produced invalid output. All 24 inputs
+passed verification. The [AVIF study](results/avif-imagescript-2026-12-16.md)
+separately measures import time, first decode and compression at matched sizes.
+
+The [scientific snapshots](results/public/index.md) cover 48 baseline checks,
+13 scaling workloads and 116 range cases. All passed. No scaling workload met
+the 10% timing variation limit. The first direct comparison had no stable
+shared workload for the charts. Repeating all 90 cases with
+`taskset -c 2 npm run bench:scientific:competitors:baseline` produced a stable
+TIFF window comparison. Both runs are listed in the
+[result index](results/result-index-2026-12-16T07-33-00-307Z.md).
+
+### December 13, 2026 measurements
+
+The [web codec run][dec13-web] used the same host, fixtures and settings as
+[December 6][dec6-web].
+All 143 passing cases kept the same outputs. Median time for the JavaScript PNG resize fell
+from 273 to 222 ms. With optional WASM, AVIF to PNG fell from 296 to 220 ms. For a progressive
+JPEG resize, median peak RSS fell from 140 to 114 MiB in JavaScript and from 134 to 110 MiB
+with optional WASM.
+
+The speed check flagged four timings in the web run and five in the
+[broader comparison][dec13-broad].
+The charts keep all original measurements. We repeated the seven distinct flagged cases
+in isolation with five samples each and six for the 100 MP downscale. Only Jimp's transparent
+PNG resize remained more than 10% slower than its December 6 web result (76 versus 65 ms).
+
+The only PureJsImage warning was for resizing a BMP and writing a JPEG. In nine alternating
+pairs on the same machine, median time rose from 86.1 to 90.5 ms and peak RSS fell from
+157.6 to 152.0 MiB. To reproduce the comparison at commit `24e715a3`, run the following command.
+
+```sh
+npm run bench:hillclimb -- --suite web --profile competitors --engine purejsimage --workload bmp-large-resize-jpeg --base-ref e1fcdc7f --trials 9
+```
+
+[dec13-web]: results/2026-12-13T22-19-03-776Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-image-js-imagescript-jsquash-web-codecs.md
+[dec6-web]: results/2026-12-06T19-30-01-072Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-image-js-imagescript-jsquash-web-codecs.md
+[dec13-broad]: results/2026-12-13T22-26-21-828Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-image-js-imagescript-jsquash-competitors.md
+
+### Other benchmark commands
 
 Standard Jimp baseline:
 
@@ -703,6 +838,19 @@ reports decoded pixels avoided, runtime, absolute peak RSS, MAE, and PSNR. The
 checked-in result is
 [`jpeg-scaled-idct-2026-08-08.md`](results/jpeg-scaled-idct-2026-08-08.md).
 
+To compare baseline JPEG thumbnails across revisions, run the same worker on
+the two checked-in fixtures. The worker warms up once before timing the resize.
+
+```sh
+for size in 12 24; do
+  node --expose-gc benchmark/jpeg/scaled-idct-worker.ts scaled 256 \
+    "benchmark/corpus/files/hdr-surgery-synthetic-${size}mp.jpg"
+done
+```
+
+Check that `scaleDenominator` is 8 and `outputSha256` matches across revisions
+before comparing `wallMilliseconds` and `maximumRssBytes`.
+
 Measure chroma interpolation quality against Sharp/libvips/libjpeg and compare full versus
 restart-aware crop decoding in isolated cold and warm workers:
 
@@ -739,7 +887,7 @@ The profile includes reproducible 4000x3000 lossy VP8 and lossless VP8L resize-t
 pressure fixtures. Both run in isolated processes, require oracle-derived pixel samples to pass,
 and report absolute peak RSS so source-height-scaled decode buffers cannot regress unnoticed.
 
-Jimp 1.7.0 does not provide a WebP codec, so this profile is intentionally
+The default Jimp 2.3.1 package does not include a WebP codec, so this profile is intentionally
 PureJsImage-only. Decode results still require independently generated pixel
 samples to pass. The profile records absolute time, output size, and memory
 without inventing an invalid direct Jimp comparison. Lossy WebP encoder output
@@ -787,8 +935,7 @@ npm run fixtures:ico
 npm run bench:ico
 ```
 
-Jimp 1.7.0 does not decode ICO, so this is a correctness-gated PureJsImage-only
-profile rather than an invalid head-to-head timing.
+The ICO profile checks PureJsImage output. Jimp 2.3.1 can also decode ICO inputs.
 
 First-party BMP compatibility and performance profile:
 
@@ -1068,3 +1215,102 @@ filters saved 11.5% on the screenshot and 0.8% on the logo. The other files
 kept their ordinary size. The indexed photo and gradient were smaller than
 Sharp's versions with higher visible error. Timing includes startup and
 varies across runs. These measurements do not predict sustained throughput.
+
+### Registered detector reads and overlapping patches
+
+Use Node 26 with the corpus inputs cached as in the companion
+`docs/measurement-checks.md`. Each invocation validates the SHA-256 in
+[run-registered.ts](scientific/run-registered.ts). The script has no download
+step. Run one process at a time. For seven pairs, repeat this loop and reverse
+the strategy order on even passes.
+
+```sh
+dir=../PureJsImage-corpus/.cache/materialized/scientific
+for kind in bcf edax; do
+  for area in tiny edge sparse dense; do
+    for method in pixel grouped; do
+      node --expose-gc benchmark/scientific/run-registered.ts "$dir" "$kind" "$area" "$method"
+    done
+  done
+done
+for area in small full; do
+  for method in direct cached; do
+    node --expose-gc benchmark/scientific/run-registered.ts "$dir" svs "$area" "$method"
+  done
+done
+```
+
+First check that `signature` matches in every row for a given input and
+selection. It covers the detector mask, full spectrum and both overlapping
+windows, or every reconstructed tile with its coordinates and weights.
+The detector tests use an explicit reflection of the first band. They
+measure one pixel, six pixels at a clipped edge, 87 along a diagonal
+and a 30 × 30 square. The 128 × 128 patches have eight pixels of halo
+and 32 of interior overlap. Red is the input. The sink checks the
+identity prediction and releases each tile after hashing it.
+
+Cold means first calculation on a new document in a fresh process. Warm
+repeats it on that document after stable post-GC ArrayBuffer measurements.
+Each iterator has a fresh decoded cache. The operating system file cache
+is uncontrolled. Timing includes the output checks. Identity, opening and
+planning have separate timings. Source requests count bytes returned to
+the reader before adapter buffering. Logical bytes count the selected
+native samples, including repeated patch support. The BCF header declares
+four zlib blocks at open. The SVS counter counts JPEG tile intersections
+passed to the decoder. The TIFF encoded cache remains enabled in both arms.
+
+The output reports peak live measurement arrays per span or patch,
+runtime cache high water, the stitch budget, and process high-water RSS
+through that phase. The three array budgets exclude private decoder
+buffers, JS objects, the caller's retained outputs and the source. Compare
+medians and median absolute deviations. Use paired time ratios. Keep the
+JSON outside Git and record findings in the [attempt log](optimization-log.md#registered-measurements-december-20-2026).
+
+## Offline microscope and detector exercises
+
+The [seven task descriptions](scientific/registered-tasks.ts) use the
+[existing operator tool](scientific/agent-eval.ts). They are separate from the
+[earlier six trials](../docs/measurement-agent-trials.md).
+They require the same answer for every tool. No model or external service runs.
+
+Build the library and prepare the adjacent corpus Python environment as in
+`PureJsImage-corpus/docs/measurement-checks.md`. Run this scripted practice check
+to stage all seven tasks and score both captured output streams.
+
+```sh
+npm run build
+PUREJSIMAGE_EVAL_CORPUS=../PureJsImage-corpus node_modules/.bin/vitest run tests/measurement-eval.test.ts
+```
+
+For manual practice, run these commands in the library checkout. In a fresh
+folder, give the participant only the contents of `work` and their offline tools.
+Copy their two answer files back unchanged. Read the exact requested fields
+in `TASK.md`. Keep stderr separate, including when it has no bytes.
+
+```sh
+run=$(mktemp -d)
+task=pair-a
+node benchmark/scientific/agent-eval.ts start --run "$run" --task "$task" --neutral --practice
+work="$run/$task/1/work"
+cat "$work/TASK.md"
+# For a scripted dry run only, replace a participant with this public API test.
+node tests/helpers/registered-practice.ts "$task" "$work/input" > "$work/answer/stdout.json" 2> "$work/answer/stderr.json"
+node benchmark/scientific/agent-eval.ts finish --run "$run" --task "$task" --interventions 0
+node benchmark/scientific/agent-eval.ts report --run "$run"
+```
+
+Repeat in the same run with `pair-b`, `pair-swap`, `pair-c`, `pair-bins`,
+`pair-energy` and `pair-partial`. The independent corpus grader lives in
+`oracles/score_registered_outcome.py`. It reads the inputs and answers as data.
+It checks native indices and spectra, inverse coordinates, the full detector mask,
+window sums, patch padding and validity, seam ownership and every output label.
+A correct total at the wrong location fails. A missing or misplaced diagnostic fails.
+
+For an authorized blind comparison, use a separate new run per tool group,
+omit `--practice` and keep `--neutral`. Use a fresh context per task and identical
+task text and inputs. Do not expose the test helper, graders, earlier answers
+or expected refusals. Record setup time separately, interventions at every
+finish and `--tokens N` only when measured. Keep first attempts, retries and
+repeat setup work separate. Inspect the failure categories and answers before
+classifying a silent wrong result. Elapsed time includes operator delays. File
+grading alone cannot prove which tool was used.

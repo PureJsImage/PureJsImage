@@ -683,6 +683,34 @@ const setMetadata = (opened: WsiMetadata): void => {
   fitSlide()
 }
 
+const receiveTile = async (
+  message: Extract<WsiWorkerResponse, { readonly type: 'tile' }>,
+): Promise<void> => {
+  stats = message.stats
+  const { pixels, width, height } = message
+  const bitmap = await createImageBitmap(new ImageData(pixels, width, height))
+  const request = pendingById.get(message.requestId)
+  pendingById.delete(message.requestId)
+  if (request) pendingByKey.delete(request.key)
+  if (!request || !previousVisibleKeys.has(request.key)) {
+    bitmap.close()
+  } else {
+    storeTile({
+      key: request.key,
+      level: message.level,
+      column: message.column,
+      row: message.row,
+      width,
+      height,
+      bitmap,
+    })
+    setRequestVisual(message.requestId, 'decoded')
+    statusElement.textContent = `Decoded L${message.level} tile ${message.column},${message.row} in ${message.decodeMilliseconds.toFixed(1)} ms.`
+  }
+  scheduleViewportUpdate()
+  renderStats()
+}
+
 worker.onmessage = (event: MessageEvent<WsiWorkerResponse>): void => {
   const message = event.data
   if (message.type === 'opening') {
@@ -704,27 +732,7 @@ worker.onmessage = (event: MessageEvent<WsiWorkerResponse>): void => {
     return
   }
   if (message.type === 'tile') {
-    stats = message.stats
-    const request = pendingById.get(message.requestId)
-    pendingById.delete(message.requestId)
-    if (request) pendingByKey.delete(request.key)
-    if (!request || !previousVisibleKeys.has(request.key)) {
-      message.bitmap.close()
-    } else {
-      storeTile({
-        key: request.key,
-        level: message.level,
-        column: message.column,
-        row: message.row,
-        width: message.width,
-        height: message.height,
-        bitmap: message.bitmap,
-      })
-      setRequestVisual(message.requestId, 'decoded')
-      statusElement.textContent = `Decoded L${message.level} tile ${message.column},${message.row} in ${message.decodeMilliseconds.toFixed(1)} ms.`
-    }
-    scheduleViewportUpdate()
-    renderStats()
+    void receiveTile(message)
     return
   }
   if (message.type === 'tile-cancelled') {

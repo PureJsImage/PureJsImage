@@ -1,0 +1,130 @@
+import { invalidInput } from '../errors.ts'
+import { inspectionLimits } from './limits.ts'
+import type { SelectionOptions } from './selection.ts'
+import type { InspectionOptions } from './types.ts'
+
+export function indexArgument(value: string, label: string): number {
+  if (!/^(?:0|[1-9]\d*)$/u.test(value) || !Number.isSafeInteger(Number(value)))
+    throw invalidInput(`Use a nonnegative integer for ${label}`)
+  return Number(value)
+}
+
+export function pair(value: string, label: string) {
+  const [a, b, ...extra] = value.split(',')
+  if (!a?.trim() || !b?.trim() || extra.length)
+    throw invalidInput(`Use two comma-separated values for --${label}`)
+  return [a, b] as const
+}
+
+export function regionArgument(value: string) {
+  const [x, y, width, height, ...rest] = value.split(',').map((n) => indexArgument(n, '--region'))
+  if (x === undefined || y === undefined || !width || !height || rest.length)
+    throw invalidInput('Use --region X,Y,WIDTH,HEIGHT')
+  return { x, y, width, height }
+}
+
+export function atArgument(values: readonly string[]) {
+  const entries = new Map<string, number>()
+  for (const value of values) {
+    const [axis, index, ...rest] = value.split('=')
+    if (
+      !axis ||
+      index === undefined ||
+      entries.has(axis) ||
+      rest.length ||
+      !/^[a-z][a-z0-9-]{0,63}$/iu.test(axis)
+    )
+      throw invalidInput('Use --at AXIS=INDEX once per fixed axis')
+    entries.set(axis, indexArgument(index, '--at'))
+  }
+  return Object.fromEntries(entries)
+}
+
+export function inputArgument(positional: string | undefined, input: string | undefined) {
+  if ((!input && !positional) || (input !== undefined && positional !== undefined))
+    throw invalidInput('Supply one input, either FILE or --input FILE')
+  return input || positional || ''
+}
+
+export function isHttpInput(value: string) {
+  return /^https?:/iu.test(value)
+}
+
+export function commandInput(value: string) {
+  if (!isHttpInput(value)) return value
+  try {
+    return new URL(value)
+  } catch {
+    throw invalidInput('Use a valid HTTP or HTTPS URL')
+  }
+}
+
+// Inspector messages quote option names. Translate only those names at the CLI boundary.
+export function cliMessage(message: string) {
+  return message
+    .replaceAll('"contactSheet.axis"', '--axis')
+    .replaceAll('"point.reference"', '--like')
+    .replace(/"at\.([a-z][a-z0-9-]*)"/giu, '--at $1=INDEX')
+    .replace(/"(dataset|reader|limits|axes|at|region|level|height|point|resume)"/gu, '--$1')
+}
+
+export function cliReport<T extends { readonly message?: string }>(report: T) {
+  return report.message ? { ...report, message: cliMessage(report.message) } : report
+}
+
+interface SourceFlags {
+  reader?: string | undefined
+  dataset?: string | undefined
+  limits?: string | undefined
+}
+
+export async function inspectionOptions(
+  values: SourceFlags,
+  signal: AbortSignal,
+): Promise<InspectionOptions> {
+  const limits =
+    values.limits === undefined
+      ? undefined
+      : await (await import('../analysis/measurements/directory.ts')).readJobJson(values.limits, {
+          signal,
+        })
+  return {
+    signal,
+    ...(values.reader !== undefined ? { reader: values.reader } : {}),
+    ...(values.dataset !== undefined
+      ? { dataset: indexArgument(values.dataset, '--dataset') }
+      : {}),
+    ...(limits === undefined ? {} : { limits: inspectionLimits(limits) }),
+  }
+}
+
+interface SelectionFlags extends SourceFlags {
+  axes?: string | undefined
+  at?: string[] | undefined
+  level?: string | undefined
+  frame?: string | undefined
+  channel?: string | undefined
+  region?: string | undefined
+}
+
+export async function selectionOptions(
+  values: SelectionFlags,
+  signal: AbortSignal,
+): Promise<SelectionOptions> {
+  return {
+    ...(await inspectionOptions(values, signal)),
+    ...(values.axes !== undefined ? { axes: pair(values.axes, 'axes') } : {}),
+    ...(values.at ? { at: atArgument(values.at) } : {}),
+    ...(values.level !== undefined ? { level: indexArgument(values.level, '--level') } : {}),
+    ...(values.frame !== undefined ? { frame: indexArgument(values.frame, '--frame') } : {}),
+    ...(values.channel !== undefined
+      ? { channel: indexArgument(values.channel, '--channel') }
+      : {}),
+    ...(values.region !== undefined ? { region: regionArgument(values.region) } : {}),
+  }
+}
+
+export async function inspectCommand(path: string, values: SourceFlags, signal: AbortSignal) {
+  const { inspect } = await import('./node.ts')
+  return cliReport(await inspect(commandInput(path), await inspectionOptions(values, signal)))
+}

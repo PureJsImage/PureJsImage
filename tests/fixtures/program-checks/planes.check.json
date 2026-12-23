@@ -1,0 +1,171 @@
+{
+  "schemaVersion": 1,
+  "input": {
+    "path": "tests/fixtures/program-checks/stack.tif",
+    "bytes": 40958,
+    "sha256": "583aad19f36fabf59c21aa9ea53021f9a7099a2b504f42ab0cb12cefbce8a143"
+  },
+  "answeredBy": {
+    "reader": "rasterio 1.5.2 with GDAL 3.12.2",
+    "steps": "NumPy 2.5.5",
+    "script": "scripts/program-checks/combine.py"
+  },
+  "checks": [
+    {
+      "name": "maximum-over-depth",
+      "open": { "at": { "channel": 0, "z": "all" } },
+      "steps": [{ "project": { "axis": "z", "method": "maximum" } }],
+      "expect": {
+        "width": 64,
+        "height": 48,
+        "components": 1,
+        "points": [
+          { "at": [0, 0], "values": [312.0] },
+          { "at": [63, 0], "values": [312.0] },
+          { "at": [32, 24], "values": [328.0] },
+          { "at": [21, 47], "values": [320.0] },
+          { "at": [63, 47], "values": [312.0] }
+        ],
+        "parts": [
+          [192, 718256.0],
+          [192, 219269.0],
+          [192, 719162.0],
+          [192, 80239.0],
+          [192, 303099.0],
+          [192, 123259.0],
+          [192, 846128.0],
+          [192, 86119.0],
+          [192, 292854.0],
+          [192, 1011315.0],
+          [192, 667431.0],
+          [192, 427204.0],
+          [192, 199668.0],
+          [192, 683522.0],
+          [192, 220664.0],
+          [192, 503663.0]
+        ]
+      },
+      "tolerance": { "value": 0, "mean": 9.352e-9, "share": 0 }
+    },
+    {
+      "name": "minimum-over-depth",
+      "open": { "at": { "channel": 0, "z": "all" } },
+      "steps": [{ "project": { "axis": "z", "method": "minimum" } }],
+      "expect": {
+        "width": 64,
+        "height": 48,
+        "components": 1,
+        "points": [
+          { "at": [0, 0], "values": [272.0] },
+          { "at": [63, 0], "values": [264.0] },
+          { "at": [32, 24], "values": [288.0] },
+          { "at": [21, 47], "values": [280.0] },
+          { "at": [63, 47], "values": [272.0] }
+        ],
+        "parts": [
+          [192, 55016.0],
+          [192, 53688.0],
+          [192, 55311.0],
+          [192, 53168.0],
+          [192, 53976.0],
+          [192, 53544.0],
+          [192, 55286.0],
+          [192, 53424.0],
+          [192, 96122.0],
+          [192, 351988.0],
+          [192, 54136.0],
+          [192, 53536.0],
+          [192, 74021.0],
+          [192, 222025.0],
+          [192, 53448.0],
+          [192, 54072.0]
+        ]
+      },
+      "tolerance": { "value": 0, "mean": 4.788e-9, "share": 0 }
+    },
+    {
+      "name": "mean-over-depth",
+      "open": { "at": { "channel": 0, "z": "all" } },
+      "steps": [{ "project": { "axis": "z", "method": "mean" } }],
+      "expect": {
+        "width": 64,
+        "height": 48,
+        "components": 1,
+        "points": [
+          { "at": [0, 0], "values": [291.2] },
+          { "at": [63, 0], "values": [284.8] },
+          { "at": [32, 24], "values": [307.2] },
+          { "at": [21, 47], "values": [294.4] },
+          { "at": [63, 47], "values": [292.8] }
+        ],
+        "parts": [
+          [192, 442656.20000000024],
+          [192, 139141.60000000003],
+          [192, 429788.8],
+          [192, 64778.60000000001],
+          [192, 188188.20000000016],
+          [192, 84666.60000000005],
+          [192, 505687.40000000026],
+          [192, 67469.8],
+          [192, 187234.4],
+          [192, 672921.3999999997],
+          [192, 303386.4],
+          [192, 208499.99999999997],
+          [192, 131714.4],
+          [192, 440031.2000000001],
+          [192, 119284.99999999996],
+          [192, 243334.8]
+        ]
+      },
+      "tolerance": { "value": 0, "mean": 7.5056e-9, "share": 0 }
+    },
+    {
+      "name": "brightness-inside-objects",
+      "open": { "at": { "channel": 0, "z": "all" } },
+      "steps": [
+        { "project": { "axis": "z", "method": "maximum" } },
+        { "blur": { "sigma": 1 } },
+        { "threshold": { "above": 4823.323623438799 } },
+        {
+          "objects": {
+            "measure": {
+              "open": { "channel": 1 },
+              "steps": [{ "project": { "axis": "z", "method": "maximum" } }]
+            }
+          }
+        }
+      ],
+      "expect": {
+        "rowCount": 5,
+        "columns": ["x", "y", "width", "height", "area", "mean", "min", "max"],
+        "rows": [
+          [7.0, 4.0, 11.0, 11.0, 109.0, 2301.9449541284403, 1592.0, 2852.0],
+          [34.0, 6.0, 13.0, 13.0, 145.0, 4342.565517241379, 2988.0, 5328.0],
+          [34.0, 25.0, 7.0, 7.0, 45.0, 10621.422222222222, 7754.0, 12828.0],
+          [13.0, 27.0, 15.0, 15.0, 193.0, 6321.927461139896, 4207.0, 7828.0],
+          [45.0, 31.0, 11.0, 11.0, 109.0, 8323.009174311926, 5561.0, 10336.0]
+        ]
+      },
+      "tolerance": { "value": 1e-8, "mean": 1e-8, "share": 0 }
+    },
+    {
+      "name": "objects-against-drawn-ones",
+      "open": { "at": { "channel": 0, "z": "all" } },
+      "inputs": { "drawn": "tests/fixtures/program-checks/cells.tif" },
+      "steps": [
+        { "project": { "axis": "z", "method": "maximum" } },
+        { "blur": { "sigma": 1 } },
+        { "threshold": { "above": 4823.323623438799 } },
+        { "objects": {} },
+        { "match": { "with": { "open": { "file": "drawn", "kind": "labels" } } } },
+        { "compare": { "with": { "open": { "file": "drawn", "kind": "labels" } } } }
+      ],
+      "expect": {
+        "rowCount": 1,
+        "columns": ["objects", "matched", "missed", "extra", "f1"],
+        "rows": [[5.0, 4.0, 1.0, 1.0, 0.8]]
+      },
+      "tolerance": { "value": 1e-15, "mean": 1e-15, "share": 0 }
+    }
+  ]
+}

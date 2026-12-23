@@ -3,6 +3,7 @@ import { invalidInput, limitExceeded, truncatedInput, unsupportedOperation } fro
 import { type ImageLimits, validateImageDimensions } from '../limits.ts'
 import { type ImageSource, readExactly } from '../source.ts'
 import { pngCodec } from './png.ts'
+
 const iconDirectoryBytes = 6
 
 const isIco = (header: Uint8Array): boolean =>
@@ -141,7 +142,9 @@ export const parseDirectory = async (
   if (!Number.isSafeInteger(directoryBytes) || directoryBytes > source.size) {
     throw truncatedInput('ICO image directory is truncated')
   }
-  const encoded = await readExactly(source, iconDirectoryBytes, count * iconEntryBytes)
+  const directory = await readExactly(source, iconDirectoryBytes, count * iconEntryBytes)
+  // Reading the first payload signature can invalidate later directory entries.
+  const encoded = count > 1 ? Uint8Array.from(directory) : directory
   const entries: IcoEntry[] = []
   for (let index = 0; index < count; index += 1) {
     const base = index * iconEntryBytes
@@ -356,8 +359,15 @@ export const parseDib = async (
 
   const pixelOffset = headerSize + bytesAfterHeader + paletteBytes
   const xorStride = Math.floor((width * bitDepth + 31) / 32) * 4
-  const andStride = Math.floor((width + 31) / 32) * 4
+  let andStride = Math.floor((width + 31) / 32) * 4
   const andOffset = pixelOffset + xorStride * height
+  // Pillow writes an unpadded mask for RGB and only the alpha bytes for BGRA.
+  const remaining = source.size - andOffset
+  if (headerSize === bitmapInfoHeaderBytes && compression === rgbCompression) {
+    if (bitDepth === 32 && remaining === 0) andStride = 0
+    if (bitDepth === 24 && remaining === Math.ceil(width / 8) * height)
+      andStride = Math.ceil(width / 8)
+  }
   const requiredBytes = BigInt(andOffset) + BigInt(andStride) * BigInt(height)
   if (requiredBytes > BigInt(source.size)) throw truncatedInput('ICO DIB pixel data is truncated')
   return {
@@ -390,6 +400,9 @@ export const selectedMetadata = async (
 ): Promise<ImageMetadata> => {
   const entry = directory.selected
   const entrySource = new EntrySource(source, entry)
+  // The entries are other sizes of one picture. Only the largest one can be opened.
+  const others = directory.entries.length - 1
+  const counts = { frames: 1, ...(others ? { auxiliaryImages: others } : {}) }
   if (entry.png) {
     const metadata = await pngCodec.metadata(entrySource, limits)
     if (metadata.frames !== undefined && metadata.frames !== 1) {
@@ -404,7 +417,7 @@ export const selectedMetadata = async (
       ...metadata,
       format: 'ico',
       mimeType: 'image/x-icon',
-      frames: directory.entries.length,
+      ...counts,
     }
   }
   const dib = await parseDib(entrySource, entry, limits)
@@ -416,7 +429,7 @@ export const selectedMetadata = async (
     hasAlpha: true,
     colorSpace: 'srgb',
     bitDepth: dib.bitDepth,
-    frames: directory.entries.length,
+    ...counts,
   }
 }
 

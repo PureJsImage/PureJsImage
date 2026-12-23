@@ -8,8 +8,8 @@ import type {
   ParameterSchema,
 } from '../operations/descriptor.ts'
 import type {
-  OperationExecutionRequest,
   OperationCostEstimate,
+  OperationExecutionRequest,
   OperationImplementation,
   OperationOwnedOutput,
   OperationPlanningRequest,
@@ -27,6 +27,7 @@ import {
 } from '../scientific/dataset.ts'
 import type { NumericTile } from '../scientific/numeric-tile.ts'
 import { numericTileSampleOffset } from '../scientific/numeric-tile.ts'
+import { type SampleNoData, sampleNoData, usableSample } from '../scientific/scalar-no-data.ts'
 import type { AnalysisDatasetOperationContext } from './builtin-dataset-operations.ts'
 import {
   scientificDatasetCharacteristics,
@@ -679,14 +680,21 @@ const tileMask = (
   return union
 }
 
-const numberSample = (tile: NumericTile, x: number, y: number, component: number): number => {
+/** Read one sample as a number, or NaN when it is not finite or marks missing data. */
+const numberSample = (
+  tile: NumericTile,
+  x: number,
+  y: number,
+  component: number,
+  missing: SampleNoData,
+): number => {
   const value = tile.data[numericTileSampleOffset(tile, x, y, component)]
-  if (typeof value === 'bigint') {
-    if (value > BigInt(Number.MAX_SAFE_INTEGER))
-      throw invalidInput('uint64 sample exceeds exact numerical analysis range')
-    return Number(value)
-  }
-  return value ?? Number.NaN
+  if (value === undefined || !usableSample(value, missing)) return Number.NaN
+  if (typeof value !== 'bigint') return value
+  const result = Number(value)
+  if (!Number.isSafeInteger(result))
+    throw invalidInput(`${tile.sampleType} sample exceeds exact numerical analysis range`)
+  return result
 }
 
 interface ScanState {
@@ -697,8 +705,76 @@ interface ScanState {
   maximum: number
   mean: number
   sumSquaredDifferences: number
-  readonly samples?: Float64Array
-  sampledValues: number
+  readonly samples?: PositionSample
+}
+
+/**
+ * A bounded sample that depends on pixel positions and never on the order tiles arrive. Each
+ * position gets a fixed pseudorandom key and the smallest keys win, so a selection that fits is
+ * exact. Once full, `keys` is a max-heap: only a smaller key can replace the root.
+ */
+class PositionSample {
+  readonly #keys: Uint32Array
+  readonly #values: Float64Array
+  #size = 0
+
+  constructor(limit: number) {
+    this.#keys = new Uint32Array(limit)
+    this.#values = new Float64Array(limit)
+  }
+
+  /** Bytes retained for each value the sample may hold. */
+  static readonly bytesPerValue = Uint32Array.BYTES_PER_ELEMENT + Float64Array.BYTES_PER_ELEMENT
+
+  /** Retained values in ascending order. The sample cannot grow afterwards. */
+  sorted(): Float64Array {
+    return this.#values.subarray(0, this.#size).sort()
+  }
+
+  add(position: number, value: number): void {
+    let key = (position ^ Math.imul(Math.floor(position / 4_294_967_296), 2_654_435_761)) >>> 0
+    key = Math.imul(key ^ (key >>> 16), 2_246_822_507)
+    key = Math.imul(key ^ (key >>> 13), 3_266_489_909)
+    key = (key ^ (key >>> 16)) >>> 0
+    if (this.#size < this.#keys.length) {
+      this.#keys[this.#size] = key
+      this.#values[this.#size] = value
+      this.#size += 1
+      if (this.#size === this.#keys.length)
+        for (let index = (this.#size >>> 1) - 1; index >= 0; index -= 1) this.#sink(index)
+    } else if (this.#before(key, value, 0)) {
+      this.#keys[0] = key
+      this.#values[0] = value
+      this.#sink(0)
+    }
+  }
+
+  // Keys only repeat past 2^32 pixels. The value then decides, which is also free of tile order.
+  #before(key: number, value: number, index: number): boolean {
+    const other = this.#keys[index] ?? 0
+    return key < other || (key === other && value < (this.#values[index] ?? 0))
+  }
+
+  #sink(start: number): void {
+    const key = this.#keys[start] ?? 0
+    const value = this.#values[start] ?? 0
+    let index = start
+    for (;;) {
+      let child = index * 2 + 1
+      if (child >= this.#size) break
+      if (
+        child + 1 < this.#size &&
+        this.#before(this.#keys[child] ?? 0, this.#values[child] ?? 0, child + 1)
+      )
+        child += 1
+      if (!this.#before(key, value, child)) break
+      this.#keys[index] = this.#keys[child] ?? 0
+      this.#values[index] = this.#values[child] ?? 0
+      index = child
+    }
+    this.#keys[index] = key
+    this.#values[index] = value
+  }
 }
 
 const newScanState = (sampleLimit?: number): ScanState => ({
@@ -709,8 +785,7 @@ const newScanState = (sampleLimit?: number): ScanState => ({
   maximum: Number.NEGATIVE_INFINITY,
   mean: 0,
   sumSquaredDifferences: 0,
-  ...(sampleLimit === undefined ? {} : { samples: new Float64Array(sampleLimit) }),
-  sampledValues: 0,
+  ...(sampleLimit === undefined ? {} : { samples: new PositionSample(sampleLimit) }),
 })
 
 const scanPlane = async (
@@ -736,6 +811,7 @@ const scanPlane = async (
     ),
   )
   const state = newScanState(percentileMaxSamples)
+  const missing = sampleNoData(dataset.descriptor, parameters.component)
   for (let y = 0; y < height; y += rowsPerTile) {
     for (let x = 0; x < width; x += columnsPerTile) {
       signal.throwIfAborted()
@@ -756,9 +832,8 @@ const scanPlane = async (
             const maskIndex = localY * tile.width + localX
             if (mask !== undefined && mask[maskIndex] === 0) continue
             state.count += 1
-            const value = numberSample(tile, localX, localY, parameters.component)
-            const noData = dataset.descriptor.noDataValue
-            if (!Number.isFinite(value) || (noData !== undefined && value === noData)) {
+            const value = numberSample(tile, localX, localY, parameters.component, missing)
+            if (Number.isNaN(value)) {
               state.invalidCount += 1
               continue
             }
@@ -769,16 +844,7 @@ const scanPlane = async (
             const delta = value - state.mean
             state.mean += delta / state.finiteCount
             state.sumSquaredDifferences += delta * (value - state.mean)
-            if (state.samples !== undefined) {
-              if (state.sampledValues < state.samples.length) {
-                state.samples[state.sampledValues] = value
-                state.sampledValues += 1
-              } else {
-                const ordinal = state.finiteCount
-                const candidate = ((Math.imul(ordinal, 2_654_435_761) >>> 0) % ordinal) >>> 0
-                if (candidate < state.samples.length) state.samples[candidate] = value
-              }
-            }
+            state.samples?.add((tile.y + localY) * width + tile.x + localX, value)
           }
         }
       } finally {
@@ -817,24 +883,21 @@ const statisticsResult = async (
     throw invalidInput('Statistics selection contains no finite samples')
   const unit = dataset.descriptor.components[parameters.component]?.unit
   const empty = state.finiteCount === 0
+  const deviation = Math.sqrt(state.sumSquaredDifferences / state.finiteCount)
+  // Without samples there is no value. A sum of huge samples may not fit in a double.
+  const known = (value: number) =>
+    scalar(!empty && Number.isFinite(value) ? value : Number.NaN, unit)
   const entries: ResultCollectionEntry[] = [
     Object.freeze({ name: 'count', result: scalar(state.count) }),
     Object.freeze({ name: 'finiteCount', result: scalar(state.finiteCount) }),
     Object.freeze({ name: 'invalidCount', result: scalar(state.invalidCount) }),
-    Object.freeze({ name: 'minimum', result: scalar(empty ? Number.NaN : state.minimum, unit) }),
-    Object.freeze({ name: 'maximum', result: scalar(empty ? Number.NaN : state.maximum, unit) }),
-    Object.freeze({ name: 'mean', result: scalar(empty ? Number.NaN : state.mean, unit) }),
-    Object.freeze({
-      name: 'populationStandardDeviation',
-      result: scalar(
-        empty ? Number.NaN : Math.sqrt(state.sumSquaredDifferences / state.finiteCount),
-        unit,
-      ),
-    }),
+    Object.freeze({ name: 'minimum', result: known(state.minimum) }),
+    Object.freeze({ name: 'maximum', result: known(state.maximum) }),
+    Object.freeze({ name: 'mean', result: known(state.mean) }),
+    Object.freeze({ name: 'populationStandardDeviation', result: known(deviation) }),
   ]
   if (parameters.percentiles.length > 0) {
-    const sorted = state.samples?.subarray(0, state.sampledValues) ?? new Float64Array()
-    sorted.sort()
+    const sorted = state.samples?.sorted() ?? new Float64Array()
     const axisValues = new Float64Array(parameters.percentiles)
     const values = new Float64Array(parameters.percentiles.length)
     for (let index = 0; index < parameters.percentiles.length; index += 1) {
@@ -864,8 +927,8 @@ const statisticsResult = async (
             },
           ],
           metadata: {
-            approximation: 'deterministic-row-major-reservoir',
-            sampledValues: state.sampledValues,
+            approximation: 'deterministic-position-sample',
+            sampledValues: sorted.length,
             maximumSamples: parameters.percentileMaxSamples,
           },
         }),
@@ -966,8 +1029,12 @@ const lineProfileResult = async (
   })
   const width = axisLength(dataset.descriptor, parameters.displayAxes[0])
   const height = axisLength(dataset.descriptor, parameters.displayAxes[1])
-  const seriesValues = parameters.components.map(() => new Float64Array(plan.sampleCount))
-  const invalidSamples = parameters.components.map(() => new Uint8Array(plan.sampleCount))
+  const series = parameters.components.map((component) => ({
+    component,
+    missing: sampleNoData(dataset.descriptor, component),
+    values: new Float64Array(plan.sampleCount),
+    invalid: new Uint8Array(plan.sampleCount),
+  }))
   interface TileGroup {
     readonly x: number
     readonly y: number
@@ -1006,7 +1073,7 @@ const lineProfileResult = async (
     if (outside) {
       if (parameters.outside === 'error')
         throw invalidInput('Line profile sample is outside the plane')
-      for (const values of seriesValues) values[sample] = Number.NaN
+      for (const { values } of series) values[sample] = Number.NaN
       continue
     }
     if (plan.sampling.interpolation === 'nearest') {
@@ -1039,34 +1106,17 @@ const lineProfileResult = async (
         const x = group.contributions[index + 1] ?? 0
         const y = group.contributions[index + 2] ?? 0
         const weight = group.contributions[index + 3] ?? 0
-        for (let series = 0; series < parameters.components.length; series += 1) {
-          const component = parameters.components[series] ?? 0
-          const value = numberSample(tile, x - group.x, y - group.y, component)
-          const values = seriesValues[series]
-          const invalid = invalidSamples[series]
-          if (values === undefined || invalid === undefined) {
-            throw invalidInput('Line profile series is unavailable')
-          }
-          if (
-            !Number.isFinite(value) ||
-            (dataset.descriptor.noDataValue !== undefined &&
-              value === dataset.descriptor.noDataValue)
-          ) {
-            invalid[sample] = 1
-          } else {
-            values[sample] = (values[sample] ?? 0) + value * weight
-          }
+        for (const { component, missing, values, invalid } of series) {
+          const value = numberSample(tile, x - group.x, y - group.y, component, missing)
+          if (Number.isNaN(value)) invalid[sample] = 1
+          else values[sample] = (values[sample] ?? 0) + value * weight
         }
       }
     } finally {
       tile.release()
     }
   }
-  for (let series = 0; series < seriesValues.length; series += 1) {
-    const values = seriesValues[series]
-    const invalid = invalidSamples[series]
-    if (values === undefined || invalid === undefined)
-      throw invalidInput('Line profile series is unavailable')
+  for (const { values, invalid } of series) {
     for (let sample = 0; sample < plan.sampleCount; sample += 1) {
       if (invalid[sample] !== 1) continue
       if (parameters.invalidPolicy === 'error')
@@ -1083,9 +1133,8 @@ const lineProfileResult = async (
       ...(plan.distanceUnit === null ? {} : { unit: plan.distanceUnit }),
       nanPolicy: 'forbid',
     },
-    series: parameters.components.map((component, index) => {
-      const values = seriesValues[index] ?? new Float64Array()
-      return Object.freeze({
+    series: series.map(({ component, values }) =>
+      Object.freeze({
         name:
           dataset.descriptor.components[component]?.name ??
           dataset.descriptor.components[component]?.id ??
@@ -1097,8 +1146,8 @@ const lineProfileResult = async (
         nanPolicy: values.some((value) => Number.isNaN(value))
           ? ('allow' as const)
           : ('forbid' as const),
-      })
-    }),
+      }),
+    ),
     metadata: {
       interpolation: parameters.interpolation,
       spacingSpace: parameters.spacingSpace,
@@ -1122,7 +1171,9 @@ const estimate = (request: Readonly<OperationPlanningRequest>): OperationCostEst
         outputBytes = (7 + statistics.percentiles.length * 2) * 8
         peakWorkingBytes =
           outputBytes +
-          (statistics.percentiles.length > 0 ? statistics.percentileMaxSamples * 8 : 0)
+          (statistics.percentiles.length > 0
+            ? statistics.percentileMaxSamples * PositionSample.bytesPerValue
+            : 0)
       } else if (request.descriptor.id === analysisHistogramOperationId) {
         const histogram = histogramParameters(request.parameters)
         outputBytes = (histogram.bins * 2 + 1) * 8

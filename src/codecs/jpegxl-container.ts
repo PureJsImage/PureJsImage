@@ -1,24 +1,24 @@
 import { type AbortOptions, throwIfAborted } from '../abort.ts'
 import type { MetadataPreservationOptions, PreservedMetadata } from '../codec.ts'
-import { invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
+import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
 import { resolveLimits } from '../limits.ts'
 import { normalizeExifOrientation } from '../metadata.ts'
 import {
-  type ImageSource,
-  type ImageSourceReadOptions,
   createImageSource,
   type ImageInput,
+  type ImageSource,
+  type ImageSourceReadOptions,
   readExactly,
 } from '../source.ts'
 import { decodeBrotli } from './brotli.ts'
 import { ascii, uint32BigEndian } from './helpers.ts'
 import { createIsobmffReader, type IsobmffBox } from './isobmff.ts'
-import { invalidJpegXlInput } from './jpegxl-errors.ts'
-import { resolveJpegXlLimits, type JpegXlLimits } from './jpegxl-limits.ts'
-import { jpegXlRawSignature, jpegXlContainerSignature } from './jpegxl-signature.ts'
 import type { InspectJpegXlStructureOptions } from './jpegxl.ts'
+import { invalidJpegXlInput } from './jpegxl-errors.ts'
+import { type JpegXlLimits, resolveJpegXlLimits } from './jpegxl-limits.ts'
+import { jpegXlContainerSignature, jpegXlRawSignature } from './jpegxl-signature.ts'
 
-export { jpegXlRawSignature, jpegXlContainerSignature } from './jpegxl-signature.ts'
+export { jpegXlContainerSignature, jpegXlRawSignature } from './jpegxl-signature.ts'
 
 export interface JpegXlCodestreamSegment {
   readonly offset: number
@@ -304,7 +304,7 @@ export const inspectJpegXlSource = async (
 const boxContentStart = (box: JpegXlBoxSummary): number =>
   box.offset + box.length - box.payloadBytes
 
-const decodedMetadataBoxes = async (
+export const decodedMetadataBoxes = async (
   source: ImageSource,
   structure: JpegXlStructure,
   limits: JpegXlLimits,
@@ -330,13 +330,20 @@ const decodedMetadataBoxes = async (
     if (decoded.has(type)) throw invalidInput(`JPEG XL repeats the ${type} metadata payload`)
     const payload = await readExactly(source, boxContentStart(box), box.payloadBytes, options)
     // Later box reads may recycle this buffer; Brotli output is already a new array.
-    const contents =
-      box.type === 'brob'
-        ? decodeBrotli(payload.subarray(4), {
-            maxOutputBytes: limits.maxMetadataBytes - decodedBytes,
-            maxMetadataBytes: limits.maxMetadataBytes,
-          })
-        : new Uint8Array(payload)
+    let contents: Uint8Array
+    if (box.type === 'brob') {
+      try {
+        contents = decodeBrotli(payload.subarray(4), {
+          maxOutputBytes: limits.maxMetadataBytes - decodedBytes,
+          maxMetadataBytes: limits.maxMetadataBytes,
+        })
+      } catch (error) {
+        if (error instanceof ImageError && error.code === 'UNSUPPORTED_OPERATION') {
+          throw unsupportedOperation(`Cannot decompress JPEG XL ${type} metadata. ${error.message}`)
+        }
+        throw error
+      }
+    } else contents = new Uint8Array(payload)
     decodedBytes += contents.byteLength
     if (decodedBytes > limits.maxMetadataBytes) {
       throw limitExceeded(`JPEG XL ${type} metadata exceeds maxMetadataBytes`)

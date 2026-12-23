@@ -2,7 +2,9 @@ import { throwIfAborted } from '../../abort.ts'
 import { normalizeScientificMetadataObject } from '../dataset.ts'
 import { toScientificDataset } from '../dataset-adapters.ts'
 import { openGsf } from '../formats/gsf.ts'
+
 export { encodeGsf, type GsfWriteOptions } from '../formats/gsf.ts'
+
 import type {
   ScientificOpenContext,
   ScientificReader,
@@ -23,6 +25,7 @@ export const gsfReaderDescriptor: ScientificReaderDescriptor = Object.freeze({
 
 export const gsfReader: ScientificReader = Object.freeze({
   descriptor: gsfReaderDescriptor,
+  matchesHeader: (bytes: Uint8Array) => gsfMagic.every((byte, index) => bytes[index] === byte),
   async probe(context: Readonly<ScientificOpenContext>) {
     throwIfAborted(context.signal)
     const prefix = await context.primary.source.read(0, gsfMagic.byteLength, {
@@ -57,26 +60,18 @@ export const gsfReader: ScientificReader = Object.freeze({
     const dataset = descriptorWithFormatMetadata(
       toScientificDataset(legacy, {
         calibrationEvidence: {
-          ...(legacy.physicalSizeX === undefined
-            ? {}
-            : {
-                x: {
-                  kind: 'derived' as const,
-                  resourceId: context.primary.id,
-                  locator: 'gsf:header:XReal,XRes,XOffset,XYUnits',
-                  formula: 'gsf-extent-per-sample-v1',
-                },
-              }),
-          ...(legacy.physicalSizeY === undefined
-            ? {}
-            : {
-                y: {
-                  kind: 'derived' as const,
-                  resourceId: context.primary.id,
-                  locator: 'gsf:header:YReal,YRes,YOffset,XYUnits',
-                  formula: 'gsf-extent-per-sample-v1',
-                },
-              }),
+          x: {
+            kind: legacy.metadata.XReal === undefined ? 'format-default' : 'derived',
+            resourceId: context.primary.id,
+            locator: 'gsf:header:XReal,XRes,XOffset,XYUnits',
+            formula: 'gsf-pixel-center-v2',
+          },
+          y: {
+            kind: legacy.metadata.YReal === undefined ? 'format-default' : 'derived',
+            resourceId: context.primary.id,
+            locator: 'gsf:header:YReal,YRes,YOffset,XYUnits',
+            formula: 'gsf-pixel-center-v2',
+          },
         },
       }),
       'purejsimage:gsf',

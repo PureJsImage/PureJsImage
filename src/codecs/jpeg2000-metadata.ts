@@ -4,12 +4,16 @@ import { type ImageLimits, validateImageDimensions } from '../limits.ts'
 import { iccColorSpace } from '../metadata.ts'
 import { type ImageSource, readExactly } from '../source.ts'
 import { MAX_ICC_PROFILE_BYTES } from './icc-limits.ts'
-import { signature, isJp2 } from './jpeg2000-signature.ts'
+import { isJp2, signature } from './jpeg2000-signature.ts'
+
 const maximumBoxes = 4096
 const maximumComponents = 16
 const maximumTiles = 65_536
 const maximumDecompositionLevels = 16
 const maximumLayers = 16_384
+
+// Read fixed fields only after checking the containing box or marker length.
+const fields = (data: Uint8Array) => new DataView(data.buffer, data.byteOffset, data.byteLength)
 
 export const be16 = (data: Uint8Array, offset: number, message = 'JPEG 2000 value'): number => {
   const high = data[offset]
@@ -144,21 +148,12 @@ interface MutableJp2Header {
 
 const parseImageHeaderBox = (data: Uint8Array, header: MutableJp2Header): void => {
   if (data.byteLength !== 14) throw invalidInput('JP2 ihdr box must contain 14 bytes')
-  const height = be32(data, 0, 'JP2 image height')
-  const width = be32(data, 4, 'JP2 image width')
-  const components = be16(data, 8, 'JP2 component count')
-  const bpc = data[10]
-  const compression = data[11]
-  const unknownColor = data[12]
-  const intellectualProperty = data[13]
-  if (
-    bpc === undefined ||
-    compression === undefined ||
-    unknownColor === undefined ||
-    intellectualProperty === undefined
-  ) {
-    throw truncatedInput('JP2 ihdr box is truncated')
-  }
+  const view = fields(data)
+  const height = view.getUint32(0)
+  const width = view.getUint32(4)
+  const components = view.getUint16(8)
+  const bpc = view.getUint8(10)
+  const compression = view.getUint8(11)
   if (width < 1 || height < 1 || components < 1) throw invalidInput('JP2 dimensions are invalid')
   if (components > maximumComponents) {
     throw limitExceeded(`JP2 component count ${components} exceeds ${maximumComponents}`)
@@ -166,10 +161,10 @@ const parseImageHeaderBox = (data: Uint8Array, header: MutableJp2Header): void =
   if (compression !== 7) {
     throw unsupportedOperation(`JP2 compression type ${compression} is unsupported`)
   }
-  if (unknownColor !== 0 && unknownColor !== 1) {
+  if (view.getUint8(12) > 1) {
     throw invalidInput('JP2 unknown-color flag is invalid')
   }
-  if (intellectualProperty !== 0 && intellectualProperty !== 1) {
+  if (view.getUint8(13) > 1) {
     throw invalidInput('JP2 intellectual-property flag is invalid')
   }
   header.width = width
@@ -202,16 +197,14 @@ const parseBitsPerComponentBox = (data: Uint8Array, header: MutableJp2Header): v
 
 const parseColorBox = (data: Uint8Array, header: MutableJp2Header): void => {
   if (data.byteLength < 3) throw truncatedInput('JP2 colr box is truncated')
-  const method = data[0]
-  const precedence = data[1]
-  const approximation = data[2]
-  if (method === undefined || precedence === undefined || approximation === undefined) {
-    throw truncatedInput('JP2 colr box is truncated')
-  }
+  const view = fields(data)
+  const method = view.getUint8(0)
+  const precedence = view.getUint8(1)
+  const approximation = view.getUint8(2)
   if (approximation > 4) throw invalidInput(`JP2 color approximation ${approximation} is invalid`)
   if (method === 1) {
     if (data.byteLength !== 7) throw invalidInput('JP2 enumerated colr box has an invalid length')
-    const enumerated = be32(data, 3, 'JP2 enumerated color space')
+    const enumerated = view.getUint32(3)
     const colorSpace =
       enumerated === 16
         ? 'srgb'
@@ -308,18 +301,18 @@ const parseComponentMappingBox = (data: Uint8Array, header: MutableJp2Header): v
     throw invalidInput('JP2 cmap box length is invalid')
   }
   const mappings: Jp2ChannelMapping[] = []
+  const view = fields(data)
   for (let offset = 0; offset < data.byteLength; offset += 4) {
-    const component = be16(data, offset, 'JP2 component mapping index')
-    const mappingType = data[offset + 2]
-    const paletteColumn = data[offset + 3]
+    const component = view.getUint16(offset)
+    const mappingType = view.getUint8(offset + 2)
+    const paletteColumn = view.getUint8(offset + 3)
     if (mappingType === 0) {
       if (paletteColumn !== 0) throw invalidInput('JP2 direct cmap entry has a palette column')
       mappings.push({ component })
     } else if (mappingType === 1) {
-      if (paletteColumn === undefined) throw truncatedInput('JP2 cmap palette column is truncated')
       mappings.push({ component, paletteColumn })
     } else {
-      throw invalidInput(`JP2 cmap mapping type ${mappingType ?? -1} is invalid`)
+      throw invalidInput(`JP2 cmap mapping type ${mappingType} is invalid`)
     }
   }
   header.channelMappings = mappings
@@ -328,7 +321,8 @@ const parseComponentMappingBox = (data: Uint8Array, header: MutableJp2Header): v
 const parseChannelDefinitionBox = (data: Uint8Array, header: MutableJp2Header): void => {
   if (header.channelDefinitions) throw invalidInput('JP2 contains duplicate cdef boxes')
   if (data.byteLength < 2) throw truncatedInput('JP2 cdef box is truncated')
-  const count = be16(data, 0, 'JP2 channel definition count')
+  const view = fields(data)
+  const count = view.getUint16(0)
   if (count < 1 || data.byteLength !== 2 + count * 6) {
     throw invalidInput('JP2 cdef box length is invalid')
   }
@@ -336,9 +330,9 @@ const parseChannelDefinitionBox = (data: Uint8Array, header: MutableJp2Header): 
   const channels = new Set<number>()
   for (let index = 0; index < count; index += 1) {
     const offset = 2 + index * 6
-    const channel = be16(data, offset, 'JP2 channel definition index')
-    const typeValue = be16(data, offset + 2, 'JP2 channel definition type')
-    const association = be16(data, offset + 4, 'JP2 channel association')
+    const channel = view.getUint16(offset)
+    const typeValue = view.getUint16(offset + 2)
+    const association = view.getUint16(offset + 4)
     if (typeValue !== 0 && typeValue !== 1 && typeValue !== 2) {
       throw unsupportedOperation(`JP2 channel type ${typeValue} is unsupported`)
     }
@@ -365,26 +359,18 @@ const parseResolutionValue = (
 
 const parseResolutionBox = (data: Uint8Array, type: 'resc' | 'resd'): Jp2Resolution => {
   if (data.byteLength !== 10) throw invalidInput(`JP2 ${type} box must contain 10 bytes`)
-  const verticalExponentByte = data[8]
-  const horizontalExponentByte = data[9]
-  if (verticalExponentByte === undefined || horizontalExponentByte === undefined) {
-    throw truncatedInput(`JP2 ${type} exponent is truncated`)
-  }
-  const verticalExponent =
-    verticalExponentByte > 127 ? verticalExponentByte - 256 : verticalExponentByte
-  const horizontalExponent =
-    horizontalExponentByte > 127 ? horizontalExponentByte - 256 : horizontalExponentByte
+  const view = fields(data)
   return {
     vertical: parseResolutionValue(
-      be16(data, 0, `JP2 ${type} vertical numerator`),
-      be16(data, 2, `JP2 ${type} vertical denominator`),
-      verticalExponent,
+      view.getUint16(0),
+      view.getUint16(2),
+      view.getInt8(8),
       `${type} vertical`,
     ),
     horizontal: parseResolutionValue(
-      be16(data, 4, `JP2 ${type} horizontal numerator`),
-      be16(data, 6, `JP2 ${type} horizontal denominator`),
-      horizontalExponent,
+      view.getUint16(4),
+      view.getUint16(6),
+      view.getInt8(9),
       `${type} horizontal`,
     ),
   }
@@ -652,16 +638,17 @@ export interface Quantization {
 
 export const parseSizeMarker = (payload: Uint8Array, limits: ImageLimits): SizeMarker => {
   if (payload.byteLength < 36) throw truncatedInput('JPEG 2000 SIZ marker is truncated')
-  const capabilities = be16(payload, 0, 'JPEG 2000 capabilities')
-  const xSize = be32(payload, 2, 'JPEG 2000 Xsiz')
-  const ySize = be32(payload, 6, 'JPEG 2000 Ysiz')
-  const xOrigin = be32(payload, 10, 'JPEG 2000 XOsiz')
-  const yOrigin = be32(payload, 14, 'JPEG 2000 YOsiz')
-  const tileWidth = be32(payload, 18, 'JPEG 2000 XTsiz')
-  const tileHeight = be32(payload, 22, 'JPEG 2000 YTsiz')
-  const tileXOrigin = be32(payload, 26, 'JPEG 2000 XTOsiz')
-  const tileYOrigin = be32(payload, 30, 'JPEG 2000 YTOsiz')
-  const count = be16(payload, 34, 'JPEG 2000 component count')
+  const view = fields(payload)
+  const capabilities = view.getUint16(0)
+  const xSize = view.getUint32(2)
+  const ySize = view.getUint32(6)
+  const xOrigin = view.getUint32(10)
+  const yOrigin = view.getUint32(14)
+  const tileWidth = view.getUint32(18)
+  const tileHeight = view.getUint32(22)
+  const tileXOrigin = view.getUint32(26)
+  const tileYOrigin = view.getUint32(30)
+  const count = view.getUint16(34)
   if (capabilities > 2) {
     throw unsupportedOperation(`JPEG 2000 capabilities value ${capabilities} is unsupported`)
   }
@@ -685,12 +672,9 @@ export const parseSizeMarker = (payload: Uint8Array, limits: ImageLimits): SizeM
   const components: ComponentSpec[] = []
   for (let index = 0; index < count; index += 1) {
     const offset = 36 + index * 3
-    const precisionByte = payload[offset]
-    const xSampling = payload[offset + 1]
-    const ySampling = payload[offset + 2]
-    if (precisionByte === undefined || xSampling === undefined || ySampling === undefined) {
-      throw truncatedInput('JPEG 2000 SIZ component is truncated')
-    }
+    const precisionByte = view.getUint8(offset)
+    const xSampling = view.getUint8(offset + 1)
+    const ySampling = view.getUint8(offset + 2)
     const precision = (precisionByte & 0x7f) + 1
     if (precision > 16) {
       throw unsupportedOperation(`JPEG 2000 ${precision}-bit components are unsupported`)
@@ -895,12 +879,10 @@ export const parseRoiShift = (
 ): { readonly component: number; readonly shift: number } => {
   const expected = componentBytes + 2
   if (payload.byteLength !== expected) throw invalidInput('JPEG 2000 RGN marker length is invalid')
-  const component = componentBytes === 1 ? payload[0] : be16(payload, 0, 'JPEG 2000 RGN component')
-  const style = payload[componentBytes]
-  const shift = payload[componentBytes + 1]
-  if (component === undefined || style === undefined || shift === undefined) {
-    throw truncatedInput('JPEG 2000 RGN marker is truncated')
-  }
+  const view = fields(payload)
+  const component = componentBytes === 1 ? view.getUint8(0) : view.getUint16(0)
+  const style = view.getUint8(componentBytes)
+  const shift = view.getUint8(componentBytes + 1)
   if (style !== 0) {
     throw unsupportedOperation(`JPEG 2000 ROI style ${style} is unsupported`)
   }
@@ -913,12 +895,28 @@ export const parseRoiShift = (
 export interface Jp2DisplayLayout {
   readonly alphaChannel?: number
   readonly colorChannels: readonly number[]
-  readonly format: 'gray8' | 'rgb8' | 'rgba8'
+  readonly format: 'gray8' | 'gray16' | 'grayi8' | 'grayi16' | 'rgb8' | 'rgba8' | 'rgb16' | 'rgba16'
+  readonly nativeGrayBytes?: 1 | 2
+  /** Largest number of a color or an opacity. */
+  readonly white: 255 | 65535
+  readonly centerCb?: number
+  readonly centerCr?: number
+  readonly expandedGrayMax?: number
   readonly outputChannels: 1 | 3 | 4
   readonly premultiplied: boolean
 }
 
-export const displayLayout = (container: Jp2Header): Jp2DisplayLayout => {
+/**
+ * `display` gives bytes, and `deep` gives 16 bits when the file has more than 8. `window` gives one
+ * gray channel as the file stores it. `native` does so for gray with more than 8 bits or with a
+ * sign, and is `deep` for other pictures.
+ */
+export type Jp2Samples = 'display' | 'deep' | 'window' | 'native'
+
+export const displayLayout = (
+  container: Jp2Header,
+  samples: Jp2Samples = 'display',
+): Jp2DisplayLayout => {
   const colorCount = container.colorSpace === 'gray' ? 1 : 3
   const colorChannels = Array.from({ length: colorCount }, () => -1)
   let alphaChannel: number | undefined
@@ -944,15 +942,65 @@ export const displayLayout = (container: Jp2Header): Jp2DisplayLayout => {
   if (colorChannels.some((channel) => channel < 0)) {
     throw invalidInput('JP2 color channel definitions are incomplete')
   }
-  if (alphaChannel !== undefined) {
-    return { alphaChannel, colorChannels, format: 'rgba8', outputChannels: 4, premultiplied }
+  const stored = (channel: number) => {
+    const mapping = container.channelMappings[channel]
+    if (!mapping) throw invalidInput(`JP2 channel mapping ${channel} is missing`)
+    const { component, paletteColumn } = mapping
+    const column =
+      paletteColumn === undefined ? undefined : container.palette?.columns[paletteColumn]
+    return {
+      signed: column?.signed ?? container.signed[component] ?? false,
+      bits: column?.bitDepth ?? container.bitDepths[component] ?? 8,
+    }
   }
-  return container.colorSpace === 'gray'
-    ? { colorChannels, format: 'gray8', outputChannels: 1, premultiplied }
-    : { colorChannels, format: 'rgb8', outputChannels: 3, premultiplied }
+  const [gray = 0] = colorChannels
+  if (colorCount === 1 && alphaChannel === undefined) {
+    const { signed, bits } = stored(gray)
+    const high = bits > 8
+    if (samples === 'window' || (samples === 'native' && (signed || high)))
+      return {
+        colorChannels,
+        outputChannels: 1,
+        premultiplied,
+        format: signed ? (high ? 'grayi16' : 'grayi8') : high ? 'gray16' : 'gray8',
+        nativeGrayBytes: high ? 2 : 1,
+        white: 255,
+      }
+  }
+  const deep =
+    (samples === 'native' || samples === 'deep') &&
+    (colorChannels.some((channel) => stored(channel).bits > 8) ||
+      (alphaChannel !== undefined && stored(alphaChannel).bits > 8))
+  const white = deep ? 65535 : 255
+  const center = (channel: number) => {
+    const { bits } = stored(channel)
+    return (2 ** (bits - 1) * white) / (2 ** bits - 1)
+  }
+  const common = {
+    colorChannels,
+    premultiplied,
+    white,
+    ...(deep && container.colorSpace === 'sycc'
+      ? {
+          centerCb: center(colorChannels[1] ?? 1),
+          centerCr: center(colorChannels[2] ?? 2),
+        }
+      : {}),
+  } as const
+  if (alphaChannel !== undefined)
+    return { ...common, alphaChannel, format: deep ? 'rgba16' : 'rgba8', outputChannels: 4 }
+  if (colorCount === 3) return { ...common, format: deep ? 'rgb16' : 'rgb8', outputChannels: 3 }
+  const { bits } = stored(gray)
+  return {
+    ...common,
+    format: deep ? 'gray16' : 'gray8',
+    outputChannels: 1,
+    ...(bits < 8 ? { expandedGrayMax: 2 ** bits - 1 } : {}),
+  }
 }
 
 interface Jpeg2000Inspection {
+  readonly firstTileOffset: number
   readonly container: Jp2Header
   readonly size: SizeMarker
   readonly lossless?: boolean
@@ -985,6 +1033,7 @@ const inspectCodestreamHeader = async (
   source: ImageSource,
   container: Jp2Header,
   limits: ImageLimits,
+  maxHeaderBytes: number,
 ): Promise<Jpeg2000Inspection> => {
   const start = container.codestreamOffset
   const end = start + container.codestreamLength
@@ -1014,6 +1063,8 @@ const inspectCodestreamHeader = async (
     const length = be16(lengthBytes, 0, 'JPEG 2000 main-header marker length')
     if (length < 2) throw invalidInput('JPEG 2000 main-header marker length is invalid')
     const markerEnd = position + 2 + length
+    if (markerEnd - start > maxHeaderBytes)
+      throw limitExceeded('JPEG 2000 main header exceeds its byte limit')
     if (!Number.isSafeInteger(markerEnd) || markerEnd > end) {
       throw truncatedInput('JPEG 2000 main-header marker exceeds the codestream')
     }
@@ -1098,6 +1149,7 @@ const inspectCodestreamHeader = async (
   const reversibleTransform = styles.every((style) => style.reversible)
   const unquantized = quantizations.every((quantization) => quantization.style === 0)
   return {
+    firstTileOffset: position,
     container,
     size,
     ...(reversibleTransform && unquantized ? {} : { lossless: false as const }),
@@ -1108,15 +1160,16 @@ const inspectCodestreamHeader = async (
   }
 }
 
-const inspectJpeg2000 = async (
+export const inspectJpeg2000 = async (
   source: ImageSource,
   limits: ImageLimits,
+  maxHeaderBytes = Number.MAX_SAFE_INTEGER,
 ): Promise<Jpeg2000Inspection> => {
   const container = await describeContainer(source, limits)
-  return inspectCodestreamHeader(source, container, limits)
+  return inspectCodestreamHeader(source, container, limits, maxHeaderBytes)
 }
 
-const metadataFor = (inspection: Jpeg2000Inspection): ImageMetadata => {
+export const jpeg2000MetadataFor = (inspection: Jpeg2000Inspection): ImageMetadata => {
   const layout = displayLayout(inspection.container)
   return {
     width: inspection.container.width,
@@ -1156,4 +1209,4 @@ export const preservedJpeg2000Metadata = async (
 export const readJpeg2000Metadata = async (
   source: ImageSource,
   limits: ImageLimits,
-): Promise<ImageMetadata> => metadataFor(await inspectJpeg2000(source, limits))
+): Promise<ImageMetadata> => jpeg2000MetadataFor(await inspectJpeg2000(source, limits))

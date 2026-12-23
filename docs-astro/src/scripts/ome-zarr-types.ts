@@ -215,7 +215,8 @@ export type OmeZarrWorkerResponse =
       readonly height: number
       readonly decodeMilliseconds: number
       readonly histograms: readonly OmeZarrChannelHistogram[]
-      readonly bitmap: ImageBitmap
+      /** RGBA. WebKit can crash or mix up tiles when a worker sends an `ImageBitmap`. */
+      readonly pixels: Uint8ClampedArray<ArrayBuffer>
       readonly stats: OmeZarrStats
     }
   | {

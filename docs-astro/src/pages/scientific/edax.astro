@@ -1,0 +1,193 @@
+---
+import MeasurementLayout from '../../layouts/MeasurementLayout.astro'
+
+const windows = [
+  [207, 228],
+  [435, 465],
+  [140, 160],
+  [530, 550],
+] as const
+---
+<MeasurementLayout>
+  <section id="alloy" class="alloy" aria-labelledby="alloy-title">
+    <header class="row">
+      <div class="intro">
+        <h2 id="alloy-title">Which side of the alloy is brighter?</h2>
+        <p id="alloy-credit">
+          AlTiNbMoCr · <a href="https://doi.org/10.5281/zenodo.13834660">Jiří Kozlík, Fig. 10 data</a> ·
+          <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> ·
+          <a href="/demo-data/scientific/alloy/fig10-crop.nrrd" download>NRRD crop, 373 kB</a> ·
+          <a href="/demo-data/scientific/alloy/">Source and changes</a>
+        </p>
+        <p id="alloy-local" hidden>Local SPD and SPC · These files stay in your browser.</p>
+      </div>
+      <button id="alloy-open" type="button">Open SPD + SPC</button>
+      <input id="alloy-files" type="file" multiple accept=".spd,.spc" aria-label="Local EDAX files" hidden />
+      <button id="alloy-reset" type="button">Reset</button>
+      <button id="alloy-cancel" type="button" hidden>Cancel</button>
+      <button id="alloy-retry" type="button" hidden>Try again</button>
+    </header>
+    <p id="alloy-status" role="status">Opening the alloy crop…</p>
+    <div id="alloy-panel" class="workspace" hidden>
+      <figure>
+        <figcaption class="row"><strong>Detector pixels</strong><span id="alloy-bounds"></span></figcaption>
+        <div id="alloy-view" class="view">
+          <canvas id="alloy-map" role="img" tabindex="0" aria-label="Counts in the selected energy window" aria-describedby="alloy-gesture"></canvas>
+          <span class="box" id="alloy-box-A" aria-hidden="true"><b>A</b></span>
+          <span class="box" id="alloy-box-B" aria-hidden="true"><b>B</b></span>
+        </div>
+        <div class="row scale"><span>0</span><i></i><span id="alloy-max"></span></div>
+        <p id="alloy-gesture">Select A or B, then tap a pixel or drag a rectangle. Arrow keys move the box. Hold Shift to resize it.</p>
+      </figure>
+      <div class="measures">
+        <div>
+          <p id="alloy-hint"><strong>Try 4.35–4.65 keV.</strong> Compare the same two boxes in a different energy window.</p>
+          <div class="row" role="group" aria-label="Energy windows" id="alloy-presets">
+            {windows.map(([start, stop]) => (
+              <button type="button" data-start={start} data-stop={stop}>
+                {(start / 100).toFixed(2)}–{(stop / 100).toFixed(2)} keV
+              </button>
+            ))}
+            <button type="button" data-start="0">All bins</button>
+          </div>
+          <form class="row" id="alloy-window">
+            <label>First bin <input id="alloy-start" type="number" min="0" required /></label>
+            <label>Stop before <input id="alloy-stop" type="number" min="1" required /></label>
+            <button type="submit">Apply</button>
+            <output id="alloy-inclusion"></output>
+          </form>
+        </div>
+        <div class="totals" aria-live="polite">
+          {['A','B'].map((key) => (
+            <button type="button" id={`alloy-select-${key}`}>
+              <span><b>{key}</b> <span id={`alloy-size-${key}`}></span></span>
+              <strong id={`alloy-sum-${key}`}></strong>
+              <small id={`alloy-at-${key}`}></small>
+            </button>
+          ))}
+          <div>
+            <span id="alloy-total-area"></span>
+            <strong id="alloy-total"></strong>
+            <small id="alloy-grid-size"></small>
+          </div>
+        </div>
+        <div>
+          <div class="row">
+            <strong>Spectra · counts per bin</strong>
+            <span id="alloy-peak"></span>
+          </div>
+          <svg id="alloy-plot" viewBox="0 0 600 130" preserveAspectRatio="none" role="img" aria-label="Summed spectra of A and B with the energy window shaded">
+            <rect id="alloy-band" y="0" height="130" fill="var(--brand)" opacity=".15" />
+            <path d="M0,65 H600 M0,129 H600" stroke="var(--line-strong)" stroke-dasharray="4 3" />
+            <path class="line" id="alloy-line-A" stroke="var(--ocean)" />
+            <path class="line" id="alloy-line-B" stroke="var(--coral)" />
+            <line id="alloy-mark" y1="0" y2="130" stroke="currentColor" stroke-dasharray="3 2" />
+          </svg>
+          <div class="row axis" id="alloy-axis"></div>
+          <div class="row probe">
+            <label>Inspect bin <input type="number" id="alloy-bin" min="0" required /></label>
+            <output id="alloy-values"></output>
+          </div>
+        </div>
+        <details id="alloy-details">
+          <summary>Set a precise rectangle and check the totals</summary>
+          <form id="alloy-region" class="row">
+            <strong id="alloy-active"></strong>
+            {['X', 'Y', 'Width', 'Height'].map(key => (
+              <label>{key} <input id={`alloy-${key.toLowerCase()}`} type="number" required /></label>
+            ))}
+            <button type="submit">Set box</button>
+          </form>
+          <p id="alloy-check"></p>
+          <p id="alloy-aggregate"></p>
+          <p>Each count comes from one detector pixel and one bin. Colors run from zero to the highest window sum per pixel. No element identification or image alignment is applied.</p>
+        </details>
+      </div>
+    </div>
+    <footer class="row">
+      <a href="#repeat-the-alloy-measurement">Repeat in Node.js</a>
+      <a href="/scientific/registered/">Practice with a generated image and map</a>
+      <span>Drop an SPD and its matching SPC here. Files stay local.</span>
+    </footer>
+  </section>
+</MeasurementLayout>
+
+<script>
+  import { startAlloy } from '../../scripts/measurements/alloy.ts'
+  startAlloy()
+</script>
+
+<style>
+  .alloy {
+    font-size: .91rem; line-height: 1.45; font-variant-numeric: tabular-nums;
+    background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius);
+    box-shadow: var(--shadow-sm); overflow-wrap: anywhere; --pad: clamp(12px,1.5vw,22px);
+  }
+  .alloy [hidden] {display:none}
+  .alloy :is(h2,p,figure) {margin:0}
+  .alloy h2 {font-size:1.2rem; letter-spacing:-.02em}
+  .alloy :is(button,input) {
+    background:var(--surface); border:1px solid var(--line-strong); color:var(--text);
+    min-height:38px; border-radius:8px; padding:5px 9px; font:inherit;
+  }
+  .alloy button {font-weight:650;cursor:pointer}
+  .alloy button:hover, .alloy button[aria-pressed="true"] {background:var(--brand-soft);border-color:var(--brand);color:var(--brand-strong)}
+  .alloy :focus-visible {outline:3px solid var(--brand);outline-offset:3px}
+  .alloy input {width:5rem;max-width:100%}
+  .alloy label {display:inline-flex; align-items:center; gap:.4rem}
+  .row {display:flex; flex-wrap:wrap;align-items:center;gap:8px}
+  .alloy header, .alloy footer {padding:12px var(--pad)}
+  .intro {flex:1 1 32rem}
+  .alloy footer, .alloy .intro p, #alloy-gesture, small, details p, .scale, .axis, #alloy-bounds, #alloy-peak {
+    font-size:.83rem; color:var(--text-soft);
+  }
+  .alloy footer {border-top:1px solid var(--line);gap:6px 18px}
+  .alloy footer span {margin-left:auto}
+  .alloy header {border-bottom:1px solid var(--line)}
+  #alloy-status:not(:empty) {padding:var(--pad)}
+  .workspace {
+    display:grid; grid-template-columns:minmax(0,2fr) minmax(0,3fr);
+    gap:calc(var(--pad) * 1.25); padding:var(--pad); align-items:start;
+  }
+  .view {position:relative; margin:8px auto; background:#121937}
+  #alloy-map {width:100%;display:block;image-rendering:pixelated;cursor:crosshair;touch-action:none}
+  .box {position:absolute;pointer-events:none;outline:2px solid #fff;box-shadow:0 0 0 4px #101933; min-width:1px;min-height:1px;}
+  .box b, .totals b {display:inline-block; color:white;border-radius:5px;min-width:1.5rem;text-align:center;line-height:1.5rem;font-weight:700}
+  .box b {position:absolute;left:0;bottom:calc(100% + 4px);box-shadow:0 0 0 1px #fff}
+  .box.low b {bottom:auto;top:4px}
+  .box.right b {left:auto;right:0}
+  #alloy-select-A b, #alloy-box-A b {background:#006aa8}
+  #alloy-select-B b, #alloy-box-B b {background:#c52a60}
+  .scale i {flex:1;height:9px;background:linear-gradient(90deg,#151b46,#008c98,#ffe594);border-radius:6px}
+  .scale {margin-bottom:8px}
+  figcaption, .axis, .measures > div > .row:first-child {justify-content:space-between}
+  .measures {display:grid;gap:1rem}
+  #alloy-presets {margin-block:10px;gap:5px}
+  #alloy-presets button {font-size:.86rem}
+  .totals {display:grid;grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px}
+  .totals > * {display:grid;gap:5px;text-align:left;align-items:center}
+  .alloy .totals button,.totals > div {padding:9px 12px;line-height:1.35;border-radius:10px}
+  .totals > div {background:var(--surface-soft)}
+  .totals strong {font-size:clamp(1.05rem,1.65vw,1.4rem);letter-spacing:-.025em}
+  .totals small {font-weight:500}
+  #alloy-plot {display:block; margin-top:8px; width:100%;height:130px;cursor:crosshair}
+  .line {fill:none;stroke-width:1.7;vector-effect:non-scaling-stroke;stroke-linejoin:round}
+  .axis {font-size:.78rem}
+  .probe, details p, details form {margin-top:10px}
+  .alloy summary {cursor:pointer;font-weight:600}
+  .alloy details {border-top:1px solid var(--line);padding-top:10px}
+  #alloy-region input {width:4.3rem}
+  @media(max-width:850px){
+    .workspace {grid-template-columns:1fr}
+    figure {width:min(100%,440px);justify-self:center}
+    .alloy footer span {margin-left:0}
+    .alloy button {min-height:42px}
+  }
+  @media(max-width:530px){
+    .totals {grid-template-columns:1fr 1fr}
+    .totals > div {grid-column:1 / -1;display:flex;justify-content:space-between;flex-wrap:wrap}
+    .alloy label {flex-direction:column;align-items:flex-start}
+    .alloy form, .probe {align-items:end}
+    .probe output {flex:1}
+  }
+</style>

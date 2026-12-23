@@ -9,7 +9,8 @@ import {
 } from '../../errors.ts'
 import type { ImageSource, ImageSourceReadOptions } from '../../source.ts'
 import type { SourceIdentity } from '../../source-identity.ts'
-import { getImageSourceIdentity } from '../../source-identity.ts'
+import { getImageSourceIdentity, normalizeSourceIdentity } from '../../source-identity.ts'
+import { inheritImageSourceIdentity, localFileChecks } from '../../source-identity-contract.ts'
 
 export type Hdf5SuperblockVersion = 0 | 1 | 2 | 3
 export type Hdf5IntegerWidth = 2 | 4 | 8 | 16
@@ -178,6 +179,7 @@ export class Hdf5MetadataPageCache {
   #sourceReadCount = 0
   #sourceBytesRead = 0
   #generation = 0
+  readonly #checkFile: (() => Promise<void>) | undefined
 
   private constructor(
     source: ImageSource,
@@ -185,7 +187,8 @@ export class Hdf5MetadataPageCache {
     options: ResolvedCacheOptions,
   ) {
     this.#source = source
-    this.sourceIdentity = identity
+    this.sourceIdentity = normalizeSourceIdentity(identity, source.size)
+    this.#checkFile = identity.kind === 'local-file' ? localFileChecks.get(identity) : undefined
     this.pageBytes = options.pageBytes
     this.maxBytes = options.maxBytes
     this.maxReadBytes = options.maxReadBytes
@@ -197,7 +200,7 @@ export class Hdf5MetadataPageCache {
   ): Promise<Hdf5MetadataPageCache> {
     validateSourceSize(source)
     throwIfAborted(options.signal)
-    const identity = await getImageSourceIdentity(source)
+    const identity = await inheritImageSourceIdentity(source)
     throwIfAborted(options.signal)
     return new Hdf5MetadataPageCache(source, identity, resolveCacheOptions(options))
   }
@@ -225,13 +228,23 @@ export class Hdf5MetadataPageCache {
     this.#residentBytes = 0
   }
 
-  async #assertSourceIdentity(options: Readonly<ImageSourceReadOptions>): Promise<void> {
+  async assertSourceIdentity(options: Readonly<ImageSourceReadOptions>): Promise<void> {
     throwIfAborted(options.signal)
     const identity = await getImageSourceIdentity(this.#source)
     throwIfAborted(options.signal)
     if (!sourceIdentitiesEqual(identity, this.sourceIdentity)) {
       this.clear()
       throw invalidInput('HDF5 metadata source identity changed while the cache was active')
+    }
+  }
+
+  // A decoded chunk can be served without touching the source. A local
+  // identity describes the original file, even after a path is replaced.
+  async assertChunkSource(options: Readonly<ImageSourceReadOptions>): Promise<void> {
+    await this.assertSourceIdentity(options)
+    if (this.#checkFile) {
+      await this.#checkFile()
+      throwIfAborted(options.signal)
     }
   }
 
@@ -327,7 +340,7 @@ export class Hdf5MetadataPageCache {
     }
     if (length === 0) return new Uint8Array()
 
-    await this.#assertSourceIdentity(options)
+    await this.assertSourceIdentity(options)
     if (generation !== this.#generation) {
       throw invalidInput('HDF5 metadata read was invalidated')
     }
@@ -846,17 +859,9 @@ const decodeAscii = (bytes: Uint8Array): string => {
 
 const rejectUnsupportedDriver = async (
   cache: Hdf5MetadataPageCache,
-  superblock: Hdf5Superblock,
+  superblock: Hdf5LegacySuperblock,
   options: Readonly<ImageSourceReadOptions>,
 ): Promise<void> => {
-  if ('superblockExtensionAddress' in superblock) {
-    if (superblock.superblockExtensionAddress !== undefined) {
-      throw unsupportedOperation(
-        `HDF5 superblock extensions are not supported by the D1 file layer (address ${superblock.superblockExtensionAddress}); family and multi-file drivers remain unsupported`,
-      )
-    }
-    return
-  }
   const driverAddress = superblock.driverInformationAddress
   if (driverAddress === undefined) return
   const offset = resolveRelativeAddress(
@@ -889,6 +894,11 @@ const rejectUnsupportedDriver = async (
 export const openHdf5FileLayer = async (
   source: ImageSource,
   options: Readonly<Hdf5FileLayerOptions> = {},
+  validateExtension?: (
+    file: Hdf5FileLayer,
+    address: bigint,
+    options: AbortOptions,
+  ) => Promise<void>,
 ): Promise<Hdf5FileLayer> => {
   validateSourceSize(source)
   throwIfAborted(options.signal)
@@ -914,9 +924,18 @@ export const openHdf5FileLayer = async (
     } else {
       throw unsupportedOperation(`HDF5 superblock version ${version} is unsupported`)
     }
-    await rejectUnsupportedDriver(cache, superblock, readOptions)
+    const layer = new Hdf5FileLayerImplementation(source, cache, superblock)
+    if ('superblockExtensionAddress' in superblock) {
+      if (superblock.superblockExtensionAddress !== undefined) {
+        if (!validateExtension)
+          throw unsupportedOperation('HDF5 superblock extensions require an object header reader')
+        await validateExtension(layer, superblock.superblockExtensionAddress, readOptions)
+      }
+    } else {
+      await rejectUnsupportedDriver(cache, superblock, readOptions)
+    }
     throwIfAborted(options.signal)
-    return new Hdf5FileLayerImplementation(source, cache, superblock)
+    return layer
   } catch (error) {
     cache.clear()
     throw error

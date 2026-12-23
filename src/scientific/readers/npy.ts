@@ -1,5 +1,5 @@
 import { throwIfAborted } from '../../abort.ts'
-import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { checkFileEnd, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import type { RasterSampleType } from '../../raster.ts'
 import { rasterSampleBytes } from '../../raster.ts'
 import { readExactly } from '../../source.ts'
@@ -29,7 +29,7 @@ export interface NpyReaderOptions {
 const defaults: Readonly<NpyReaderLimits> = Object.freeze({
   maxHeaderBytes: 1_048_576,
   maxDimensions: 8,
-  maxElements: 1_000_000_000,
+  maxElements: Number.MAX_SAFE_INTEGER,
   maxRegionBytes: 67_108_864,
   maxReadOperations: 1_048_576,
   rowsPerBlock: 32,
@@ -86,14 +86,15 @@ const parseShape = (header: string): readonly number[] => {
 const parseDtype = (
   descriptor: string,
 ): { readonly sampleType: RasterSampleType; readonly littleEndian: boolean } => {
-  const match = descriptor.match(/^([<>=|])([?uif])(1|2|4|8)$/u)
+  const match = descriptor.match(/^([<>=|])([?buif])(1|2|4|8)$/u)
   if (match === null) {
     throw unsupportedOperation(`NPY dtype ${descriptor} is unsupported`)
   }
   const order = match[1]
   const kind = match[2]
   const bytes = Number(match[3])
-  if (kind === '?' && bytes === 1) return { sampleType: 'uint8', littleEndian: false }
+  if ((kind === '?' || kind === 'b') && bytes === 1)
+    return { sampleType: 'uint8', littleEndian: false }
   const key = `${kind}${bytes}`
   const sampleType: RasterSampleType =
     key === 'u1'
@@ -110,15 +111,17 @@ const parseDtype = (
                 ? 'int16'
                 : key === 'i4'
                   ? 'int32'
-                  : key === 'f2'
-                    ? 'float16'
-                    : key === 'f4'
-                      ? 'float32'
-                      : key === 'f8'
-                        ? 'float64'
-                        : (() => {
-                            throw unsupportedOperation(`NPY dtype ${descriptor} is unsupported`)
-                          })()
+                  : key === 'i8'
+                    ? 'int64'
+                    : key === 'f2'
+                      ? 'float16'
+                      : key === 'f4'
+                        ? 'float32'
+                        : key === 'f8'
+                          ? 'float64'
+                          : (() => {
+                              throw unsupportedOperation(`NPY dtype ${descriptor} is unsupported`)
+                            })()
   if (rasterSampleBytes(sampleType) > 1 && order === '|') {
     throw invalidInput(`NPY dtype ${descriptor} has no byte order for a multi-byte sample`)
   }
@@ -195,6 +198,7 @@ const parseNpy = async (
   }
   const payloadBytes = elements * rasterSampleBytes(dtype.sampleType)
   if (!Number.isSafeInteger(payloadBytes)) throw limitExceeded('NPY payload exceeds safe integers')
+  checkFileEnd(dataOffset + payloadBytes, context.primary.source.size)
   if (dataOffset + payloadBytes !== context.primary.source.size) {
     throw invalidInput('NPY file must contain exactly one complete array')
   }
@@ -222,6 +226,17 @@ const axesFor = (parsed: ParsedNpy): readonly ScientificAxisDescriptor[] => {
   return Object.freeze(parsed.fortranOrder ? logical : logical.reverse())
 }
 
+/**
+ * Any two axes in either order. The first pair is the picture as NumPy prints it, whatever the
+ * storage order: the last axis runs across and the one before it down.
+ */
+const planePairsFor = (rank: number): readonly (readonly [string, string])[] => {
+  const ids = Array.from({ length: rank }, (_, index) => `axis${rank - 1 - index}`)
+  return ids.flatMap((across) =>
+    ids.filter((down) => down !== across).map((down) => [across, down] as const),
+  )
+}
+
 export const npyReaderDescriptor: ScientificReaderDescriptor = Object.freeze({
   id: 'purejsimage/npy',
   version: '1.0.0',
@@ -235,6 +250,7 @@ export const createNpyReader = (options: Readonly<NpyReaderOptions> = {}): Scien
   const limits = resolveLimits(options.limits)
   return Object.freeze({
     descriptor: npyReaderDescriptor,
+    matchesHeader: (bytes: Uint8Array) => magic.every((byte, index) => bytes[index] === byte),
     async probe(context: Readonly<ScientificOpenContext>) {
       const bytes = await context.primary.source.read(
         0,
@@ -270,6 +286,7 @@ export const createNpyReader = (options: Readonly<NpyReaderOptions> = {}): Scien
         sourceSampleType: parsed.sampleType,
         sourceLittleEndian: parsed.littleEndian,
         axes: axesFor(parsed),
+        planePairs: planePairsFor(parsed.shape.length),
         components: [Object.freeze({ id: 'value', name: 'Value', kind: 'scalar' })],
         metadata,
         limits,

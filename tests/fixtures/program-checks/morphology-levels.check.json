@@ -1,0 +1,114 @@
+{
+  "schemaVersion": 1,
+  "input": {
+    "path": "tests/fixtures/program-checks/levels.tif",
+    "bytes": 133168,
+    "sha256": "e6b25fa7b2acfb06b86e79d71a4438edb04514edceb50d2829109e7061960c63"
+  },
+  "answeredBy": {
+    "reader": "rasterio 1.5.2 with GDAL 3.12.2",
+    "steps": "NumPy 2.5.5, SciPy 1.18.1, scikit-image 0.26.0",
+    "script": "scripts/program-checks/shapes.py"
+  },
+  "checks": [
+    {
+      "name": "spots-open",
+      "open": {},
+      "steps": [
+        { "threshold": { "above": 1200 } },
+        { "morphology": { "operation": "open", "radius": 3 } }
+      ],
+      "expect": {
+        "width": 640,
+        "height": 480,
+        "components": 1,
+        "points": [
+          { "at": [0, 0], "values": [0.0] },
+          { "at": [639, 0], "values": [0.0] },
+          { "at": [320, 240], "values": [0.0] },
+          { "at": [213, 479], "values": [1.0] },
+          { "at": [639, 479], "values": [0.0] }
+        ],
+        "parts": [
+          [19200, 6708.0],
+          [19200, 6107.0],
+          [19200, 1262.0],
+          [19200, 1839.0],
+          [19200, 5009.0],
+          [19200, 4111.0],
+          [19200, 3076.0],
+          [19200, 5186.0],
+          [19200, 2951.0],
+          [19200, 5767.0],
+          [19200, 2398.0],
+          [19200, 5178.0],
+          [19200, 6851.0],
+          [19200, 6447.0],
+          [19200, 3272.0],
+          [19200, 1791.0]
+        ]
+      },
+      "tolerance": { "value": 0, "mean": 0, "share": 0 }
+    },
+    {
+      "name": "spots-close",
+      "open": {},
+      "steps": [
+        { "threshold": { "above": 1200 } },
+        { "morphology": { "operation": "close", "radius": 6.5 } },
+        { "objects": {} }
+      ],
+      "expect": {
+        "rowCount": 37,
+        "totalArea": 70622.0,
+        "columns": ["x", "y", "width", "height", "area", "centroidX", "centroidY"],
+        "rows": [
+          [10, 205, 349, 275, 18884.0, 167.8339864435501, 343.0498834992586],
+          [140, 0, 115, 88, 5355.0, 195.2295985060691, 32.744631185807656],
+          [436, 268, 101, 108, 5319.0, 493.9688851287836, 317.6094190637338],
+          [21, 167, 71, 115, 4286.0, 58.565095660289316, 218.32711152589826]
+        ]
+      },
+      "tolerance": { "value": 1e-6, "mean": 1e-6, "share": 0 }
+    },
+    {
+      "name": "spots-dilate-level-1",
+      "open": { "level": 1 },
+      "steps": [
+        { "threshold": { "above": 1200 } },
+        { "morphology": { "operation": "dilate", "radius": 5 } }
+      ],
+      "expect": {
+        "width": 320,
+        "height": 240,
+        "components": 1,
+        "points": [
+          { "at": [0, 0], "values": [0.0] },
+          { "at": [319, 0], "values": [0.0] },
+          { "at": [160, 120], "values": [0.0] },
+          { "at": [106, 239], "values": [1.0] },
+          { "at": [319, 239], "values": [0.0] }
+        ],
+        "parts": [
+          [4800, 2434.0],
+          [4800, 2161.0],
+          [4800, 604.0],
+          [4800, 855.0],
+          [4800, 1741.0],
+          [4800, 1468.0],
+          [4800, 1096.0],
+          [4800, 1790.0],
+          [4800, 1117.0],
+          [4800, 2134.0],
+          [4800, 996.0],
+          [4800, 1843.0],
+          [4800, 2517.0],
+          [4800, 2396.0],
+          [4800, 1212.0],
+          [4800, 695.0]
+        ]
+      },
+      "tolerance": { "value": 0, "mean": 0, "share": 0 }
+    }
+  ]
+}

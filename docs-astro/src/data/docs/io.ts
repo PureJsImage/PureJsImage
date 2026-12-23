@@ -81,13 +81,13 @@ console.log(images.formats().join(', '))`,
         type: 'boolean',
         default: 'false',
         description:
-          'Process every frame of a GIF, WebP or APNG. Omit `frame` when this is true. For a single frame from an animation, set `frame` instead.',
+          'Process a supported GIF, WebP, APNG or AVIF animation, or a supported HEIC sequence with the experimental codec. Omit `frame` when this is true.',
       },
       {
         name: 'options.resolutionLevel',
         type: 'number',
         description:
-          'Select a stored resolution. On TIFF, 0 is full size and higher levels select smaller images.',
+          'Select a stored resolution. Use 0 for the main image. Higher levels select smaller TIFF images or linked HEIC previews.',
       },
       {
         name: 'options.tolerantDecoding',
@@ -118,14 +118,14 @@ console.log(images.formats().join(', '))`,
         name: 'options.colorOutput',
         type: "'preserve' | 'srgb'",
         description:
-          'Preserve source colors or convert supported JPEG XL colors to sRGB. Omit `keepIcc()` when converting to sRGB.',
+          'Use `preserve` for 16-bit RGBA from 10-bit or 12-bit SDR AVIF stills and grids. For JPEG XL, preserve source colors or convert supported colors to sRGB. Omit `keepIcc()` when converting to sRGB.',
       },
       {
         name: 'options.threads',
         type: 'number',
         default: '1',
         description:
-          'Maximum parallel jobs for operations that support them. Extra jobs can use more memory.',
+          'Maximum parallel jobs. Large AVIF grids in Node can use four jobs. Large JPEG XL stills can use up to three extra workers, with up to 128 MiB per extra lossless encoder worker plus its heap. Browsers need a same-origin module worker. The library falls back to one job when workers are unavailable.',
       },
       {
         name: 'options.signal',
@@ -186,7 +186,7 @@ console.log(planned.width, planned.height)`,
     name: 'autoOrient',
     signature: 'autoOrient(): Image',
     summary:
-      'Turn a phone photo upright using its EXIF orientation, including mirrored orientations.',
+      'Turn a photo upright, including mirrored orientations. JPEG, PNG, WebP and still AVIF can use XMP when EXIF has no orientation. Native AVIF transforms take priority.',
     parameters: [],
     returns:
       'A new Image with the orientation step added. Photos without an orientation tag keep their current orientation.',
@@ -229,7 +229,7 @@ console.log(tags.exif?.byteLength ?? 0)`,
     pitfall:
       'EXIF can include GPS coordinates. Omit this method on public copies if you need to remove location data. Applying `autoOrient()` resets a retained orientation tag to 1.',
     memory:
-      'In 0.21.0, preserving JPEG metadata can read the entire compressed input. Budget for that read as well as the output bytes.',
+      'Preserving JPEG metadata can read the entire compressed input. Budget for that read as well as the output bytes.',
     related: ['auto-orient', 'keep-icc', 'jpeg'],
     source: 'src/image-core.ts',
     runtime: 'Node.js',
@@ -258,20 +258,58 @@ console.log(tags.icc?.byteLength ?? 0)`,
     pitfall:
       'The profile must match the output channels. An RGB profile cannot describe grayscale pixels. Use `keepExif()` separately for camera tags.',
     memory:
-      'The encoder needs the profile bytes. In 0.21.0, reading JPEG metadata for preservation can also load the whole compressed input.',
+      'The encoder needs the profile bytes. Reading JPEG metadata for preservation can also load the whole compressed input.',
     related: ['keep-exif', 'jpeg', 'png'],
     source: 'src/image-core.ts',
     runtime: 'Node.js',
     guide: { href: '/guides/#metadata', label: 'Keep a profile when resizing' },
   },
   {
+    id: 'keep-xmp',
+    name: 'keepXmp',
+    signature: 'keepXmp(): Image',
+    summary:
+      'Copy one UTF-8 XMP packet unchanged from a still AVIF, JPEG XL or explicitly enabled HEIF image to AVIF or JPEG XL.',
+    parameters: [],
+    returns: 'A new Image that requests XMP preservation. A missing packet stays absent.',
+    example: `import { createImageLibrary } from 'purejsimage'
+import { avifCodec } from 'purejsimage/codecs/avif'
+import { jpegxlCodec } from 'purejsimage/codecs/jpegxl'
+
+const images = createImageLibrary([avifCodec, jpegxlCodec])
+const source = images.fromRaw(Uint8Array.of(12, 34, 56), {
+  width: 1, height: 1, format: 'rgb8',
+})
+const file = await source.avif({ lossless: 'rgb' }).toBuffer()
+const image = await images.open(file)
+await image.keepXmp().jpegxl().toFile('copy.jxl')`,
+    expected:
+      'Writes `copy.jxl` without XMP. Replace `file` with a still AVIF containing XMP to copy its packet.',
+    pitfall:
+      'XMP can contain private data. Omit this call for public copies. Combining it with `autoOrient()`, a flip or a rotation can leave stale orientation data and is unsupported.',
+    memory:
+      'The pipeline can copy up to 16 MiB. The separate `readXmp()` helper in `purejsimage/photo-metadata` reads up to 65,504 bytes from a still AVIF.',
+    related: ['keep-exif', 'keep-icc', 'avif', 'jpegxl'],
+    source: 'src/image-core.ts',
+    runtime: 'Node.js',
+  },
+  {
     id: 'to-buffer',
     name: 'toBuffer',
-    signature: 'toBuffer(options?: Readonly<ImageExecutionOptions>): Promise<Uint8Array>',
-    summary: 'Get the complete encoded file in memory. In Node.js the result is a Buffer.',
-    parameters: executionOptions,
+    signature:
+      'toBuffer(options?: ImageExecutionOptions): Promise<Uint8Array>\ntoBuffer(options: ImageExecutionOptions & { resolveWithObject: true }): Promise<{ data: Uint8Array, info: ImageOutputInfo }>',
+    summary: 'Get the complete encoded file in memory. In Node.js the bytes are a Buffer.',
+    parameters: [
+      ...executionOptions,
+      {
+        name: 'options.resolveWithObject',
+        type: 'boolean',
+        default: 'false',
+        description: 'Return the encoded bytes in data and the output details in info.',
+      },
+    ],
     returns:
-      'A promise for a Uint8Array. The Node.js Buffer returned at runtime also supports Buffer methods.',
+      'A promise for the encoded bytes by default, or for `{ data, info }` with `resolveWithObject: true`.',
     example: `${jpegLibrary}
 const photo = await images.open('photo.jpg')
 const thumbnail = await photo.autoOrient()
@@ -279,7 +317,7 @@ const thumbnail = await photo.autoOrient()
   .jpeg({ quality: 80 })
   .toBuffer()
 console.log(Buffer.isBuffer(thumbnail), thumbnail.byteLength)`,
-    expected: 'Prints `true 20480`. The 350 × 216 JPEG occupies 20,480 bytes.',
+    expected: 'Prints `true 20518`.',
     pitfall:
       'Choose an encoder such as `jpeg()` first. To work with individual pixels, call `toRaw()` before encoding.',
     memory:
@@ -302,7 +340,7 @@ const bytes = await photo.autoOrient().resize({ width: 350 })
   .jpeg({ quality: 80 }).toUint8Array()
 const preview = new Response(bytes, { headers: { 'Content-Type': 'image/jpeg' } })
 console.log(preview.headers.get('Content-Type'), bytes.byteLength)`,
-    expected: 'Prints `image/jpeg 20480`. The second value is the preview size in bytes.',
+    expected: 'Prints `image/jpeg 20518`. The second value is the preview size in bytes.',
     pitfall:
       'Set the response Content-Type to match the chosen encoder. The byte array alone has no MIME type.',
     memory:
@@ -326,7 +364,7 @@ const form = new FormData()
 form.append('photo', preview, 'preview.jpg')
 console.log(preview.type, preview.size, form.has('photo'))`,
     expected:
-      'Prints `image/jpeg 20480 true`. The form contains the preview and is ready to upload.',
+      'Prints `image/jpeg 20518 true`. The form contains the preview and is ready to upload.',
     pitfall:
       'Choose an encoder before calling `toBlob()`. Changing the filename in FormData does not change the file format.',
     memory:
@@ -339,7 +377,8 @@ console.log(preview.type, preview.size, form.has('photo'))`,
   {
     id: 'to-sink',
     name: 'toSink',
-    signature: 'toSink(sink: ImageSink, options?: Readonly<ImageExecutionOptions>): Promise<void>',
+    signature:
+      'toSink(sink: ImageSink, options?: ImageWriteOptions): Promise<ImageWriteInfo | undefined>',
     summary:
       'Consume encoded chunks as the encoder writes them. For example, calculate a file hash without keeping the whole output.',
     parameters: [
@@ -351,7 +390,8 @@ console.log(preview.type, preview.size, form.has('photo'))`,
       },
       ...executionOptions,
     ],
-    returns: 'A promise that resolves after the final write and successful close.',
+    returns:
+      'After the final write and successful close, the promise resolves to the output details with `resolveWithObject: true`, or to undefined by default.',
     example: `import { createHash } from 'node:crypto'
 ${jpegLibrary}
 const photo = await images.open('photo.jpg')
@@ -362,7 +402,7 @@ await photo.resize({ width: 350 }).jpeg({ quality: 80 }).toSink({
   async abort() { hash.destroy() },
 })`,
     expected:
-      'Prints a 64-character SHA-256 digest beginning with `bbe7ff06` for the resized sample.',
+      'Prints a 64-character SHA-256 digest beginning with `e511f06d` for the resized sample.',
     pitfall:
       'Earlier writes may have succeeded when a later write fails. Discard partial output in `abort()` and publish only after `close()` succeeds.',
     memory:
@@ -374,7 +414,8 @@ await photo.resize({ width: 350 }).jpeg({ quality: 80 }).toSink({
   {
     id: 'to-file',
     name: 'toFile',
-    signature: 'toFile(path: string, options?: Readonly<ImageExecutionOptions>): Promise<void>',
+    signature:
+      'toFile(path: string, options?: ImageFileOptions): Promise<ImageWriteInfo | undefined>',
     summary: 'Write an encoded image to a local path in Node.js.',
     parameters: [
       {
@@ -385,7 +426,8 @@ await photo.resize({ width: 350 }).jpeg({ quality: 80 }).toSink({
       },
       ...executionOptions,
     ],
-    returns: 'A promise that resolves after the output file closes.',
+    returns:
+      'After the file closes, the promise resolves to the output details with `resolveWithObject: true`, or to undefined by default.',
     example: `${jpegLibrary}
 const photo = await images.open('photo.jpg')
 await photo.autoOrient().resize({ width: 350 }).jpeg().toFile('thumb.jpg')
@@ -395,7 +437,7 @@ const { format, width, height } = await saved.metadata()
 console.log(format, width, height)`,
     expected: 'Creates `thumb.jpg`, reopens it and prints `jpeg 350 216`.',
     pitfall:
-      'Use a different path from your input. An existing file can be overwritten or removed on failure. Browsers should use `toBlob()`.',
+      'The encoder sets the format, so `photo.jpeg().toFile("thumb.png")` still writes JPEG bytes. To save a PNG, register `pngCodec` alongside `jpegCodec` and use `photo.png().toFile("thumb.png")`. Use a different path from your input. An existing file can be overwritten or removed on failure. Browsers should use `toBlob()`.',
     memory:
       'Writes chunks to disk without collecting the full encoded file in a return buffer. The codec and transforms still need working memory.',
     related: ['open', 'jpeg', 'to-sink', 'to-blob'],

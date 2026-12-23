@@ -4,14 +4,15 @@ import type { ImageLimits } from '../limits.ts'
 import type { PixelBlock } from '../pixel.ts'
 import { type ImageSource, readExactly } from '../source.ts'
 import {
+  channel,
   type DibDescription,
   EntrySource,
-  parseDirectory,
   parseDib,
-  channel,
+  parseDirectory,
   selectedMetadata,
 } from './ico.ts'
 import { pngCodec } from './png.ts'
+
 const dibBlockRows = 32
 
 interface Region {
@@ -64,6 +65,7 @@ class DibDecoder implements ImageDecoder {
   }
 
   async #hasMeaningfulBgraAlpha(): Promise<boolean> {
+    if (!this.#description.andStride) return true
     if (!this.#description.rawBgra) return this.#description.alpha !== undefined
     for (let row = 0; row < this.height; row += 1) {
       const encoded = await readExactly(
@@ -86,15 +88,20 @@ class DibDecoder implements ImageDecoder {
       const height = Math.min(dibBlockRows, region.height - outputY)
       const firstImageY = region.y + outputY
       const firstStoredRow = this.height - (firstImageY + height)
+      // Only the most recent source view is valid. Retain the smaller mask band.
+      const andRows = !this.#description.andStride
+        ? new Uint8Array()
+        : Uint8Array.from(
+            await readExactly(
+              this.#source,
+              this.#description.andOffset + firstStoredRow * this.#description.andStride,
+              height * this.#description.andStride,
+            ),
+          )
       const xorRows = await readExactly(
         this.#source,
         this.#description.pixelOffset + firstStoredRow * this.#description.xorStride,
         height * this.#description.xorStride,
-      )
-      const andRows = await readExactly(
-        this.#source,
-        this.#description.andOffset + firstStoredRow * this.#description.andStride,
-        height * this.#description.andStride,
       )
       const output = new Uint8Array(outputStride * height)
       for (let localY = 0; localY < height; localY += 1) {
@@ -138,7 +145,8 @@ class DibDecoder implements ImageDecoder {
             blue = xor[source] ?? 0
             green = xor[source + 1] ?? 0
             red = xor[source + 2] ?? 0
-            if (meaningfulAlpha && !masked) alpha = xor[source + 3] ?? 0
+            // Legacy AND masks quantize soft edges to a single bit.
+            if (meaningfulAlpha) alpha = xor[source + 3] ?? 0
           } else {
             const bytes = this.#description.bitDepth >>> 3
             const source = x * bytes
@@ -159,7 +167,10 @@ class DibDecoder implements ImageDecoder {
             red = channel(value, this.#description.red)
             green = channel(value, this.#description.green)
             blue = channel(value, this.#description.blue)
-            if (this.#description.alpha && !masked) alpha = channel(value, this.#description.alpha)
+            // Explicit 32-bit alpha takes precedence over the legacy AND mask.
+            if (this.#description.alpha && (bytes === 4 || !masked)) {
+              alpha = channel(value, this.#description.alpha)
+            }
           }
           output[target] = red
           output[target + 1] = green

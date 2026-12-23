@@ -67,6 +67,7 @@ const opened: FourDStemWorkerResponse = Object.freeze({
 describe('4D-STEM worker protocol', () => {
   it('validates requests from unknown data', () => {
     expect(isFourDStemWorkerRequest({ version: 1, type: 'open-fixture', sequence: 1 })).toBe(true)
+    expect(isFourDStemWorkerRequest({ version: 1, type: 'open-merlin', sequence: 1 })).toBe(true)
     expect(isFourDStemWorkerRequest({ version: 1, type: 'cursor', sequence: 2 })).toBe(false)
     expect(
       isFourDStemWorkerRequest({
@@ -82,6 +83,29 @@ describe('4D-STEM worker protocol', () => {
 
   it('validates complete responses before the page reads nested fields', () => {
     expect(isFourDStemWorkerResponse(opened)).toBe(true)
+    expect(
+      isFourDStemWorkerResponse({
+        ...opened,
+        navigation: { ...view, values: Float64Array.of(123) },
+      }),
+    ).toBe(true)
+    expect(
+      isFourDStemWorkerResponse({
+        ...opened,
+        navigation: { ...view, values: Float64Array.of(123, 456) },
+      }),
+    ).toBe(false)
+    expect(
+      isFourDStemWorkerResponse({
+        ...opened,
+        navigation: {
+          ...view,
+          width: 4097,
+          pixels: new Uint8ClampedArray(4097 * 4),
+          values: new Float64Array(4097),
+        },
+      }),
+    ).toBe(false)
     expect(isFourDStemWorkerResponse({ ...opened, navigation: undefined })).toBe(false)
     expect(
       isFourDStemWorkerResponse({

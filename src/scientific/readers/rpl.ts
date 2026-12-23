@@ -16,7 +16,7 @@ import type {
   ScientificReaderDescriptor,
   ScientificResource,
 } from '../reader.ts'
-import { createContiguousArrayDataset, type ContiguousArrayLimits } from './interchange-shared.ts'
+import { type ContiguousArrayLimits, createContiguousArrayDataset } from './interchange-shared.ts'
 import { resourceHasHint, singleDatasetDocument } from './shared.ts'
 
 export interface RplReaderLimits extends ContiguousArrayLimits {
@@ -30,7 +30,7 @@ export interface RplReaderOptions {
 
 const defaults: Readonly<RplReaderLimits> = Object.freeze({
   maxHeaderBytes: 1_048_576,
-  maxElements: 1_000_000_000,
+  maxElements: Number.MAX_SAFE_INTEGER,
   maxRegionBytes: 67_108_864,
   maxReadOperations: 1_048_576,
   rowsPerBlock: 32,
@@ -88,9 +88,9 @@ const parseHeaderText = (text: string): Readonly<Record<string, string>> => {
   return Object.freeze(values)
 }
 
-const isRplHeader = (bytes: Uint8Array): boolean => {
+const isRplHeader = (text: string): boolean => {
   try {
-    const fields = parseHeaderText(decodeHeader(bytes))
+    const fields = parseHeaderText(text)
     return ['width', 'height', 'depth', 'data-type', 'data-length'].every(
       (key) => fields[key] !== undefined,
     )
@@ -152,6 +152,7 @@ const stem = (name: string): string => {
 interface RplPair {
   readonly header: ScientificResource
   readonly data: ScientificResource
+  readonly hyperSpy: boolean
   readonly fields: Readonly<Record<string, string>>
 }
 
@@ -159,20 +160,22 @@ const readHeader = async (
   resource: ScientificResource,
   limits: Readonly<RplReaderLimits>,
   signal?: AbortSignal,
-): Promise<Readonly<Record<string, string>>> => {
+) => {
   if (resource.source.size > limits.maxHeaderBytes) {
     throw limitExceeded(`RPL header exceeds ${limits.maxHeaderBytes} bytes`)
   }
-  return parseHeaderText(
-    decodeHeader(
-      await readExactly(
-        resource.source,
-        0,
-        resource.source.size,
-        signal === undefined ? {} : { signal },
-      ),
+  const text = decodeHeader(
+    await readExactly(
+      resource.source,
+      0,
+      resource.source.size,
+      signal === undefined ? {} : { signal },
     ),
   )
+  return {
+    fields: parseHeaderText(text),
+    hyperSpy: /^;\s*File created by HyperSpy version\s+\d/imu.test(text),
+  }
 }
 
 const resolvePair = async (
@@ -184,7 +187,7 @@ const resolvePair = async (
     Math.min(context.primary.source.size, limits.maxHeaderBytes),
     context.signal === undefined ? {} : { signal: context.signal },
   )
-  const headerPrimary = isRplHeader(prefix)
+  const headerPrimary = isRplHeader(decodeHeader(prefix))
   if (context.companions === undefined) throw invalidInput('RPL requires a companion resolver')
   if (headerPrimary) {
     const relativeName =
@@ -197,7 +200,7 @@ const resolvePair = async (
     return Object.freeze({
       header: context.primary,
       data,
-      fields: await readHeader(context.primary, limits, context.signal),
+      ...(await readHeader(context.primary, limits, context.signal)),
     })
   }
   if (context.primary.name === undefined)
@@ -210,7 +213,7 @@ const resolvePair = async (
   return Object.freeze({
     header,
     data: context.primary,
-    fields: await readHeader(header, limits, context.signal),
+    ...(await readHeader(header, limits, context.signal)),
   })
 }
 
@@ -268,12 +271,17 @@ export const createRplReader = (options: Readonly<RplReaderOptions> = {}): Scien
   return Object.freeze({
     descriptor: rplReaderDescriptor,
     async probe(context: Readonly<ScientificOpenContext>) {
-      const prefix = await context.primary.source.read(
-        0,
-        Math.min(context.primary.source.size, limits.maxHeaderBytes),
-        context.signal === undefined ? {} : { signal: context.signal },
-      )
-      if (!isRplHeader(prefix)) {
+      const { source } = context.primary
+      const length = Math.min(source.size, limits.maxHeaderBytes, 4096)
+      // A complete, non-comment first row without a tab rules out a
+      // parameter file. Still look for a companion when this is raw data.
+      const prefix = await source.read(0, Math.min(length, 128), context)
+      let text = decodeHeader(prefix)
+      const line = /^([^\r\n]*)[\r\n]/u.exec(text)?.[1]
+      const possible = !line?.trim() || line.trimStart().startsWith(';') || line.includes('\t')
+      if (possible && prefix.length < length)
+        text += decodeHeader(await source.read(prefix.length, length - prefix.length, context))
+      if (!possible || !isRplHeader(text)) {
         if (context.companions === undefined || context.primary.name === undefined) {
           return Object.freeze({ confidence: 0, reason: 'RPL header is absent' })
         }
@@ -285,10 +293,10 @@ export const createRplReader = (options: Readonly<RplReaderOptions> = {}): Scien
           return Object.freeze({ confidence: 0, reason: 'RPL companion is absent' })
         const bytes = await header.source.read(
           0,
-          Math.min(header.source.size, limits.maxHeaderBytes),
+          Math.min(header.source.size, limits.maxHeaderBytes, 4096),
           context.signal === undefined ? {} : { signal: context.signal },
         )
-        if (!isRplHeader(bytes))
+        if (!isRplHeader(decodeHeader(bytes)))
           return Object.freeze({ confidence: 0, reason: 'RPL companion is invalid' })
       }
       const hinted = resourceHasHint(
@@ -316,7 +324,10 @@ export const createRplReader = (options: Readonly<RplReaderOptions> = {}): Scien
       if (!['big-endian', 'little-endian', 'dont-care'].includes(byteOrder)) {
         throw invalidInput(`RPL byte-order ${byteOrder} is invalid`)
       }
-      if (rasterSampleBytes(type) > 1 && byteOrder === 'dont-care') {
+      // HyperSpy writes NumPy's native order (=) as dont-care. Other writers
+      // give us no portable way to infer order from multi-byte samples.
+      const nativeOrder = rasterSampleBytes(type) > 1 && byteOrder === 'dont-care'
+      if (nativeOrder && !pair.hyperSpy) {
         throw invalidInput('RPL multi-byte samples require an explicit byte order')
       }
       const recordBy = required(pair.fields, 'record-by').toLowerCase()
@@ -347,8 +358,11 @@ export const createRplReader = (options: Readonly<RplReaderOptions> = {}): Scien
         pair.fields,
         pair.header.id,
       )
-      const axes: readonly ScientificAxisDescriptor[] =
-        depth === 1
+      const vector =
+        pair.hyperSpy && recordBy === 'vector' && depth > 1 && width === 1 && height === 1
+      const axes: readonly ScientificAxisDescriptor[] = vector
+        ? [Object.freeze({ ...depthAxis, id: optionalText(pair.fields, 'depth-name') ?? 'depth' })]
+        : depth === 1
           ? Object.freeze([Object.freeze({ ...x, id: 'x' }), Object.freeze({ ...y, id: 'y' })])
           : recordBy === 'vector'
             ? Object.freeze([
@@ -364,6 +378,7 @@ export const createRplReader = (options: Readonly<RplReaderOptions> = {}): Scien
       const metadata: ScientificMetadataObject = normalizeScientificMetadataObject({
         recordBy,
         byteOrder,
+        ...(nativeOrder ? { byteOrderConvention: 'HyperSpy native' } : {}),
         dataType: required(pair.fields, 'data-type'),
         dataLength: integer(pair.fields, 'data-length'),
         fields: pair.fields,
@@ -372,7 +387,9 @@ export const createRplReader = (options: Readonly<RplReaderOptions> = {}): Scien
         source: pair.data.source,
         dataOffset: offset,
         sourceSampleType: type,
-        sourceLittleEndian: byteOrder === 'little-endian',
+        sourceLittleEndian:
+          byteOrder === 'little-endian' ||
+          (nativeOrder && new Uint8Array(new Uint16Array([1]).buffer)[0] === 1),
         axes,
         components: [
           Object.freeze({
@@ -382,7 +399,7 @@ export const createRplReader = (options: Readonly<RplReaderOptions> = {}): Scien
           }),
         ],
         metadata,
-        ...(depth > 1 && recordBy === 'vector'
+        ...(!vector && depth > 1 && recordBy === 'vector'
           ? {
               planePairs: [
                 ['x', 'y'],

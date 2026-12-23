@@ -1,0 +1,75 @@
+{
+  "schemaVersion": 1,
+  "input": {
+    "path": "docs-astro/public/assets/readme/hubble-nebula.jpg",
+    "bytes": 61056,
+    "sha256": "b805dce729b10484d1f2bc1bc9d47982fd73928fd5a84f30f948e0c17d54f86b"
+  },
+  "answeredBy": {
+    "reader": "Pillow 13.0.0",
+    "steps": "SciPy 1.18.1, scikit-image 0.26.0, astropy 8.0.3",
+    "script": "scripts/program-checks/make.py",
+    "secondReader": "ffmpeg 8.0.1-3ubuntu2",
+    "secondReaderMean": -0.0125
+  },
+  "checks": [
+    {
+      "name": "colors",
+      "open": {},
+      "steps": [],
+      "expect": {
+        "width": 720,
+        "height": 480,
+        "components": 3,
+        "points": [
+          { "at": [0, 0], "values": [3.0, 0.0, 13.0] },
+          { "at": [719, 0], "values": [13.0, 5.0, 28.0] },
+          { "at": [360, 240], "values": [59.0, 10.0, 91.0] },
+          { "at": [240, 479], "values": [28.0, 11.0, 66.0] },
+          { "at": [719, 479], "values": [32.0, 12.0, 71.0] }
+        ],
+        "parts": [
+          [64800, 1408334.0],
+          [64800, 2954525.0],
+          [64800, 3083051.0],
+          [64800, 1571895.0],
+          [64800, 2461321.0],
+          [64800, 6209279.0],
+          [64800, 8106668.0],
+          [64800, 2221970.0],
+          [64800, 2726122.0],
+          [64800, 2667230.0],
+          [64800, 4406278.0],
+          [64800, 2343734.0],
+          [64800, 2192844.0],
+          [64800, 756248.0],
+          [64800, 3541271.0],
+          [64800, 2798755.0]
+        ]
+      },
+      "tolerance": { "value": 3, "mean": 0.05, "share": 0 }
+    },
+    {
+      "name": "gray-measure",
+      "open": {},
+      "steps": [{ "statistics": {} }],
+      "expect": {
+        "rowCount": 1,
+        "columns": ["count", "finiteCount", "min", "max", "mean", "populationStandardDeviation"],
+        "rows": [[345600.0, 345600.0, 0.0, 249.0, 31.218851273148147, 35.09219595533263]]
+      },
+      "tolerance": { "value": 0.05, "mean": 0.05, "share": 0 }
+    },
+    {
+      "name": "bright-share",
+      "open": {},
+      "steps": [{ "threshold": { "above": 33.5 } }, { "statistics": {} }],
+      "expect": {
+        "rowCount": 1,
+        "columns": ["count", "finiteCount", "min", "max", "mean", "populationStandardDeviation"],
+        "rows": [[345600.0, 345600.0, 0.0, 1.0, 0.2360590277777778, 0.4246588786101006]]
+      },
+      "tolerance": { "value": 0.002, "mean": 0.05, "share": 0 }
+    }
+  ]
+}

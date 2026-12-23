@@ -1,15 +1,15 @@
-import {
-  encodeVarDctCoefficientSections,
-  encodeVarDctCoefficientSectionsAsync,
-  varDctCodestreamParts,
-  type VarDctCoefficientGeometry,
-} from '../../src/codecs/jpegxl-jpeg-encode.ts'
+import { jpegxlCodec } from '../../src/codecs/jpegxl.ts'
 import {
   JpegXlEncoderMemory,
   withJpegXlMemory,
   withJpegXlMemoryAsync,
 } from '../../src/codecs/jpegxl-encoder-memory.ts'
-import { jpegxlCodec } from '../../src/codecs/jpegxl.ts'
+import {
+  encodeVarDctCoefficientSections,
+  encodeVarDctCoefficientSectionsAsync,
+  type VarDctCoefficientGeometry,
+  varDctCodestreamParts,
+} from '../../src/codecs/jpegxl-jpeg-encode.ts'
 import { invalidInput, limitExceeded } from '../../src/errors.ts'
 import { defaultImageLimits } from '../../src/limits.ts'
 import { MemorySource } from '../../src/source.ts'
@@ -70,35 +70,29 @@ class LumaMemory extends JpegXlEncoderMemory {
 
 export const verifyJpegXlLumaContexts = async (
   asynchronous: boolean,
+  [across, down]: readonly [number, number],
   failure: Failure = 'none',
-  eligible = true,
   effort: 7 | 9 = 9,
-  blockDimensions?: readonly [number, number],
 ) => {
-  const across = blockDimensions?.[0] ?? (eligible ? 257 : 256),
-    down = blockDimensions?.[1] ?? 256,
-    blocks = across * down
+  const blocks = across * down
   const width = across * 8 - 3,
     height = down * 8 - 1
-  const dc = Array.from({ length: 3 }, (_, channel) => ({
+  const dc = Array.from({ length: 3 }, () => ({
     blocksPerLineForMcu: across,
     blocksPerColumnForMcu: down,
     coefficientStride: 1 as const,
-    coefficients: Int32Array.from({ length: blocks }, (_, block) =>
-      channel === 0 ? 400 + (block % 97) : 0,
-    ),
+    coefficients: new Int32Array(blocks),
   }))
+  const luma = dc[0]
+  if (!luma) throw new Error('Missing luma plane')
+  for (let block = 0; block < blocks; block++) luma.coefficients[block] = 400 + (block % 97)
   const before = dc.map((plane) => checksum(plane.coefficients))
   const scratch = Array.from({ length: 3 }, () => new Int32Array(32 * 32 * 64))
   const alpha = new Int32Array(256 * 256)
   const alphaPalette = Uint8Array.of(0, 128, 255)
   const alphaAt = (x: number, y: number): number => alphaPalette[((x >>> 4) + (y >>> 4)) % 3] ?? 0
-  // A 65536-element probe also counts ordinary alpha scratch. Keep the legacy
-  // effort-7 control probe, and use an odd block count for the new effort-9 case.
-  const memory = new LumaMemory(
-    blockDimensions ? blocks : effort === 7 ? 257 * 256 : blocks,
-    failure,
-  )
+  // Only the original 256 × 256 effort-7 control collides with the alpha scratch size.
+  const memory = new LumaMemory(blocks === alpha.length ? 257 * 256 : blocks, failure)
   const geometry: VarDctCoefficientGeometry = {
     colorTransform: 'xyb',
     chromaSubsampling: [0, 0, 0],
@@ -131,9 +125,16 @@ export const verifyJpegXlLumaContexts = async (
         const y = Math.floor(group / Math.ceil(across / 32)) * 256
         const groupWidth = Math.min(256, width - x),
           groupHeight = Math.min(256, height - y)
-        for (let row = 0; row < groupHeight; row++)
-          for (let col = 0; col < groupWidth; col++)
-            alpha[row * groupWidth + col] = alphaAt(x + col, y + row)
+        // Each group starts on a 16-pixel palette boundary.
+        for (let row = 0; row < groupHeight; row++) {
+          const start = row * groupWidth
+          for (let col = 0; col < groupWidth; col += 16)
+            alpha.fill(
+              alphaAt(x + col, y + row),
+              start + col,
+              start + Math.min(col + 16, groupWidth),
+            )
+        }
         return {
           width: groupWidth,
           height: groupHeight,
@@ -152,8 +153,12 @@ export const verifyJpegXlLumaContexts = async (
           for (let row = 0; row < groupHeight; row++)
             for (let col = 0; col < groupWidth; col++) {
               const block = (y + row) * across + x + col
-              coefficients[(row * groupWidth + col) * 64 + 1] =
-                block % 97 <= 48 ? 1 : 20 + (block % 17)
+              const start = (row * groupWidth + col) * 64 + 1
+              // Four correlated AC values let the median model pay for its header
+              // even on the short strips. Keep the original full-size pattern.
+              if (across === 4 || down === 4)
+                coefficients.fill(block % 97 <= 48 ? 1 : 30, start, start + 4)
+              else coefficients[start] = block % 97 <= 48 ? 1 : 20 + (block % 17)
             }
         return {
           blocksPerLineForMcu: groupWidth,

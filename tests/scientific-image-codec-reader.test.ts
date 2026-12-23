@@ -2,17 +2,20 @@ import { readFileSync } from 'node:fs'
 import jpeg from 'jpeg-js'
 import { PNG } from 'pngjs'
 import { describe, expect, it } from 'vitest'
-
+import { openImage } from '../src/blocks/node.ts'
 import type { ImageCodec, ImageDecoder } from '../src/codec.ts'
 import { bmpCodec } from '../src/codecs/bmp.ts'
+import { hdrCodec } from '../src/codecs/hdr.ts'
 import { jpegCodec } from '../src/codecs/jpeg.ts'
 import { jpeg2000Codec } from '../src/codecs/jpeg2000.ts'
 import { pngCodec } from '../src/codecs/png.ts'
 import { pngRasterInput } from '../src/codecs/png-input.ts'
+import { qoiCodec } from '../src/codecs/qoi.ts'
 import { webpCodec } from '../src/codecs/webp.ts'
+import { convert } from '../src/convert/node.ts'
 import { defaultImageLimits } from '../src/limits.ts'
-import type { PixelBlock } from '../src/pixel.ts'
-import type { RasterBlock } from '../src/raster.ts'
+import { type PixelBlock, pixelBytesPerPixel } from '../src/pixel.ts'
+import { type RasterBlock, rasterSampleBytes } from '../src/raster.ts'
 import {
   createImageCodecScientificReader,
   getScientificDatasetIdentity,
@@ -25,7 +28,9 @@ import { jp2Reader } from '../src/scientific/readers/jp2.ts'
 import { jpegReader } from '../src/scientific/readers/jpeg.ts'
 import { pngReader } from '../src/scientific/readers/png.ts'
 import { webpReader } from '../src/scientific/readers/webp.ts'
+import { readRasterSample } from '../src/scientific/samples.ts'
 import { MemorySource } from '../src/source.ts'
+import { readNpy } from './support/programs/read-values.ts'
 
 const rgbaPixels = Uint8Array.of(
   5,
@@ -107,9 +112,13 @@ const visibleBytes = (block: PixelBlock | RasterBlock, channels: number): number
 }
 
 const collectCodec = async (codec: ImageCodec, bytes: Uint8Array): Promise<number[]> => {
-  const decoder = await codec.createDecoder?.(new MemorySource(bytes), defaultImageLimits)
+  const decoder = await codec.createDecoder?.(
+    new MemorySource(bytes),
+    defaultImageLimits,
+    codec.format === 'jp2' ? { colorOutput: 'preserve' } : {},
+  )
   if (decoder === undefined) throw new Error('Test codec has no decoder')
-  const channels = decoder.pixelFormat === 'gray8' ? 1 : decoder.pixelFormat === 'rgb8' ? 3 : 4
+  const channels = pixelBytesPerPixel(decoder.pixelFormat)
   const output: number[] = []
   for await (const block of decoder.decode()) {
     output.push(...visibleBytes(block, channels))
@@ -124,13 +133,61 @@ const collectDataset = async (dataset: ScientificDataset): Promise<number[]> => 
     displayAxes: ['x', 'y'],
     fixedIndices: [],
   })) {
-    output.push(...visibleBytes(block, block.format.channels))
+    output.push(
+      ...visibleBytes(block, block.format.channels * rasterSampleBytes(block.format.sampleType)),
+    )
     block.release?.()
   }
   return output
 }
 
 describe('image-codec scientific readers', () => {
+  it('locates a GMLJP2 grid by pixel corners and checks its dimensions', async () => {
+    const box = (type: string, ...parts: Uint8Array[]) => {
+      const header = Buffer.alloc(8)
+      header.writeUInt32BE(8 + parts.reduce((n, a) => n + a.length, 0))
+      header.write(type, 4)
+      return Buffer.concat([header, ...parts])
+    }
+    for (const high of [17, 18]) {
+      const xml =
+        '<gml:RectifiedGrid dimension="2"><gml:limits><gml:GridEnvelope><gml:low>1 1</gml:low><gml:high>' +
+        high +
+        ' 13</gml:high></gml:GridEnvelope></gml:limits><gml:origin><gml:Point srsName="urn:ogc:def:crs:EPSG::32610"><gml:pos>505 995</gml:pos></gml:Point></gml:origin><gml:offsetVector>10 0</gml:offsetVector><gml:offsetVector>0 -10</gml:offsetVector></gml:RectifiedGrid>'
+      const assoc = box(
+        'asoc',
+        box('lbl ', Buffer.from('gml.data')),
+        box('asoc', box('lbl ', Buffer.from('gml.root-instance')), box('xml ', Buffer.from(xml))),
+      )
+      const file = jp2Fixture()
+      const bytes = Buffer.concat([file.subarray(0, 77), assoc, file.subarray(77)])
+      const source = new MemorySource(bytes)
+      const doc = await jp2Reader.open({ primary: { id: 'grid', source } })
+      const ref = doc.datasets[0]?.descriptor.spatialReference
+      if (high === 17)
+        expect(ref).toMatchObject({
+          crs: { code: 32610 },
+          pixelToModel: [10, 0, 500, 0, -10, 1000],
+        })
+      else expect(ref?.pixelToModel).toBeUndefined()
+      const output = await convert(bytes, { format: 'tiff' })
+      expect(output.changes.some((c) => c.code === 'POSITION_DROPPED')).toBe(high !== 17)
+      await doc.close?.()
+    }
+  })
+
+  it('keeps all three OpenJPEG components in regions and conversions', async () => {
+    const input = readFileSync('benchmark/corpus/files/jp2/openjpeg-reversible-rgb16.jp2')
+    const region = { x: 1, y: 0, width: 2, height: 1 }
+    const image = await openImage(input, { region }).pixels()
+    expect(image.sampleType).toBe('uint16')
+    // Rasterio, in pixel order.
+    const values = [43163, 12631, 44167, 34750, 17878, 43446]
+    expect(Array.from(image.data, Number)).toEqual(values)
+    const { bytes } = await convert(input, { format: 'npy', region })
+    expect(Array.from(readNpy(bytes).data, Number)).toEqual(values)
+  })
+
   it.each([
     { name: 'PNG', bytes: pngFixture, codec: pngCodec, reader: pngReader, extension: 'sample.png' },
     {
@@ -478,5 +535,137 @@ describe('image-codec scientific readers', () => {
       })
       [Symbol.asyncIterator]()
     await expect(iterator.next()).rejects.toMatchObject({ name: 'AbortError' })
+  })
+})
+
+it('reads native grayscale PNG16 without rounding low bits or applying the gamma tag', async () => {
+  const image = new PNG({ width: 3, height: 1 })
+  image.gamma = 1
+  image.data = Buffer.from(Uint16Array.of(1, 0x1234, 65535).buffer)
+  const bytes = PNG.sync.write(image, { colorType: 0, inputColorType: 0, bitDepth: 16 })
+  const doc = await pngReader.open({ primary: { id: 'gray.png', source: new MemorySource(bytes) } })
+  const dataset = await doc.openDataset('image')
+  expect(dataset.descriptor.sampleType).toBe('uint16')
+  const output: number[] = []
+  for await (const block of dataset.readPlane({ displayAxes: ['x', 'y'], fixedIndices: [] })) {
+    output.push(...block.data.subarray(0, 6))
+    block.release?.()
+  }
+  expect(output).toEqual([0, 1, 18, 52, 255, 255])
+})
+
+it.each([2, 6] as const)('preserves PNG16 color samples for color type %i', async (colorType) => {
+  const image = new PNG({ width: 1, height: 1 })
+  const values = Uint16Array.of(1, 0x1234, 65535, 0x8001).slice(0, colorType === 2 ? 3 : 4)
+  image.data = Buffer.from(values.buffer)
+  const bytes = PNG.sync.write(image, {
+    colorType,
+    inputColorType: colorType,
+    bitDepth: 16,
+    inputHasAlpha: colorType === 6,
+  })
+  const doc = await pngReader.open({
+    primary: { id: 'color.png', source: new MemorySource(bytes) },
+  })
+  const dataset = await doc.openDataset('image')
+  expect(dataset.descriptor.sampleType).toBe('uint16')
+  expect(dataset.descriptor.components).toHaveLength(values.length)
+  const output: number[] = []
+  for await (const block of dataset.readPlane({ displayAxes: ['x', 'y'], fixedIndices: [] })) {
+    output.push(...block.data.subarray(0, values.byteLength))
+    block.release?.()
+  }
+  expect(output).toEqual([0, 1, 18, 52, 255, 255, 128, 1].slice(0, values.byteLength))
+})
+
+const codecDataset = async (codec: ImageCodec, bytes: Uint8Array): Promise<ScientificDataset> => {
+  const doc = await createImageCodecScientificReader({
+    codec,
+    descriptor: {
+      id: `tests/${codec.format}`,
+      version: '1',
+      format: codec.format,
+      extensions: [],
+      mediaTypes: [],
+      capabilities: {},
+    },
+  }).open({ primary: { id: `photo.${codec.format}`, source: new MemorySource(bytes) } })
+  return doc.openDataset('image')
+}
+
+const regionSamples = async (
+  dataset: ScientificDataset,
+  region: Readonly<Record<'x' | 'y' | 'width' | 'height', number>>,
+): Promise<number[]> => {
+  const { sampleType, components } = dataset.descriptor
+  const output = new Array<number>(region.width * region.height * components.length)
+  const bytes = rasterSampleBytes(sampleType)
+  for await (const block of dataset.readPlane({
+    displayAxes: ['x', 'y'],
+    fixedIndices: [],
+    ...region,
+  })) {
+    const view = new DataView(block.data.buffer, block.data.byteOffset, block.data.byteLength)
+    const values = block.width * components.length
+    for (let row = 0; row < block.height; row += 1)
+      for (let index = 0; index < values; index += 1)
+        output[(block.y - region.y + row) * values + index] = readRasterSample(
+          block.data,
+          view,
+          row * block.stride + index * bytes,
+          sampleType,
+        )
+    block.release?.()
+  }
+  return output
+}
+
+describe('codecs without a bundled scientific reader', () => {
+  it('reads HDR radiance as float32 components without clipping', async () => {
+    // Uncompressed RGBE pixels. An exponent byte of 136 scales mantissas by 1.
+    const header = '#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y 2 +X 2\n'
+    const pixels = [1, 2, 3, 136, 200, 0, 4, 136, 5, 6, 7, 137, 8, 9, 10, 135]
+    const dataset = await codecDataset(
+      hdrCodec,
+      Uint8Array.from([...new TextEncoder().encode(header), ...pixels]),
+    )
+    expect(dataset.descriptor.sampleType).toBe('float32')
+    expect(dataset.descriptor.components.map(({ id }) => id)).toEqual(['red', 'green', 'blue'])
+    expect(await regionSamples(dataset, { x: 0, y: 0, width: 2, height: 2 })).toEqual([
+      1.5, 2.5, 3.5, 200.5, 0.5, 4.5, 11, 13, 15, 4.25, 4.75, 5.25,
+    ])
+    expect(await regionSamples(dataset, { x: 1, y: 1, width: 1, height: 1 })).toEqual([
+      4.25, 4.75, 5.25,
+    ])
+  })
+
+  it('reads a region of a sequential QOI image', async () => {
+    const width = 5
+    const height = 70
+    const pixels = Array.from({ length: width * height }, (_, index) => [
+      index & 0xff,
+      (index * 7) & 0xff,
+      (index * 11) & 0xff,
+    ])
+    const dataset = await codecDataset(
+      qoiCodec,
+      Uint8Array.from([
+        ...[0x71, 0x6f, 0x69, 0x66, 0, 0, 0, width, 0, 0, 0, height, 3, 0],
+        ...pixels.flatMap((pixel) => [0xfe, ...pixel]),
+        ...[0, 0, 0, 0, 0, 0, 0, 1],
+      ]),
+    )
+    for (const region of [
+      { x: 0, y: 0, width, height },
+      { x: 2, y: 0, width: 3, height: 1 },
+      { x: 1, y: 30, width: 2, height: 36 },
+      { x: 4, y: 69, width: 1, height: 1 },
+    ]) {
+      const expected = Array.from({ length: region.height }, (_, row) => {
+        const start = (region.y + row) * width + region.x
+        return pixels.slice(start, start + region.width).flat()
+      }).flat()
+      expect(await regionSamples(dataset, region)).toEqual(expected)
+    }
   })
 })

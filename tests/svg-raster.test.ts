@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { rasterizeSvg } from '../src/svg/index.ts'
 import { createSvgRaster } from '../src/svg/raster.ts'
 
 const red = [255, 0, 0, 255] as const
@@ -8,6 +9,36 @@ const rect = (x: number, y: number, width: number, height: number) => [
   { x: x + width, y: y + height },
   { x, y: y + height },
 ]
+
+describe('SVG clip unions', () => {
+  function alpha(shapes: string) {
+    const { data } = rasterizeSvg(`<svg width="4" height="1">
+      <clipPath id="clip" clip-rule="evenodd">${shapes}</clipPath>
+      <rect width="4" height="1" clip-path="url(#clip)"/>
+    </svg>`)
+    return [...data.filter((_, i) => i % 4 === 3)]
+  }
+
+  it('joins adjacent shapes without a seam and counts duplicate areas only once', () => {
+    const left = '<rect width="1.5" height="1"/>'
+    expect(alpha(`${left}<rect x="1.5" width="2.5" height="1"/>`)).toEqual([255, 255, 255, 255])
+    expect(alpha(left + left)).toEqual([255, 128, 0, 0])
+    expect(alpha(`${left}<path d="M1 0v1h1V0Z"/>`)).toEqual([255, 255, 0, 0])
+  })
+
+  it('keeps each child winding rule and splits crossings between children', () => {
+    const hole = '<path d="M0 0h4v1H0Z M1 0h2v1H1Z"/>'
+    const double = '<path clip-rule="nonzero" d="M1 0h1v1H1Z M1 0h1v1H1Z"/>'
+    expect(alpha(hole + double)).toEqual([255, 255, 0, 255])
+    expect(alpha('<path d="M0 0H1L0 1Z"/><path d="M0 0L1 1H0Z"/>')).toEqual([191, 0, 0, 0])
+  })
+
+  it('charges the combined edge search against the shared work limit', () => {
+    const points = '0,0 1,1 '.repeat(2200)
+    const shape = `<polygon points="${points}"/>`
+    expect(() => alpha(shape + shape)).toThrow(/SVG raster work limit/)
+  })
+})
 
 describe('filled SVG paths', () => {
   it('clips off-canvas contours and preserves an oppositely wound hole', () => {
@@ -58,6 +89,16 @@ describe('filled SVG paths', () => {
       red,
     )
     expect([...pixel]).toEqual([255, 0, 0, 128])
+  })
+
+  it('keeps drawing below a crossing that rounds to the next row', () => {
+    const { data } = rasterizeSvg(
+      '<svg width="8" height="8"><polygon points="5,3 1,0 5,3 0,4 3,2"/></svg>',
+    )
+    const alpha = Array.from(data.filter((_, i) => i % 4 === 3))
+    // The triangle 0,4 3,2 5,3 has an area of 3.5 pixels.
+    expect(alpha.slice(24, 32)).toEqual([60, 157, 128, 77, 26, 0, 0, 0])
+    expect(alpha.reduce((sum, value) => sum + value, 0) / 255).toBeCloseTo(3.5, 1)
   })
 
   it('composites straight alpha and leaves untouched transparent colors alone', () => {

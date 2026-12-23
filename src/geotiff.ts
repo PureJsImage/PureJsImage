@@ -1,6 +1,6 @@
 import { invalidInput, unsupportedOperation } from './errors.ts'
-import type { TiffDirectory, TiffTagReadOptions, TiffTagValue } from './tiff/types.ts'
 import type { TiffProfile, TiffProfileContext } from './tiff/profiles.ts'
+import type { TiffDirectory, TiffTagReadOptions, TiffTagValue } from './tiff/types.ts'
 import { parseXmlDocument, xmlChildren, xmlLocalName } from './xml.ts'
 
 const tagModelPixelScale = 33_550
@@ -11,6 +11,7 @@ const tagGeoDoubleParams = 34_736
 const tagGeoAsciiParams = 34_737
 const tagGdalMetadata = 42_112
 const tagGdalNoData = 42_113
+const tagRpc = 50_844
 
 const keyModelType = 1_024
 const keyRasterType = 1_025
@@ -163,6 +164,8 @@ export interface GeoTiffProfile {
   readonly pixelScale?: GeoTiffPoint
   readonly tiepoints: readonly GeoTiffTiepoint[]
   readonly modelTransformation?: readonly number[]
+  /** RPCCoefficientTag in file order. The 92 doubles are evidence only. */
+  readonly rpcTag?: readonly number[]
   readonly diagnostics: readonly GeoTiffDiagnostic[]
   readonly model?: GeoTiffModel
   readonly origin?: GeoTiffPoint
@@ -462,6 +465,15 @@ const parseNoData = (raw: string | undefined): GeoTiffNoData | undefined => {
   return parseNoDataValue(value)
 }
 
+export async function readGdalValues(directory: TiffDirectory) {
+  const metadata = await directory.getTag(tagGdalMetadata)
+  const missing = await directory.getTag(tagGdalNoData)
+  return {
+    gdalMetadata: parseGdalMetadata(ascii(metadata, 'GDAL_METADATA')),
+    noData: parseNoData(ascii(missing, 'GDAL_NODATA')),
+  }
+}
+
 const boundingBox = (model: GeoTiffModel, width: number, height: number): GeoTiffBoundingBox => {
   const corners = [
     model.pixelToModel(0, 0),
@@ -492,9 +504,32 @@ const modelResolution = (model: GeoTiffModel): GeoTiffPoint => {
   )
 }
 
+async function readRpcTag(directory: TiffDirectory, options: Readonly<TiffTagReadOptions>) {
+  const info = directory.getTagInfo?.(tagRpc)
+  if (!info) return undefined
+  if (info.fieldType !== 12 || info.count !== 92 || info.byteLength !== 736)
+    throw invalidInput('GeoTIFF RPCCoefficientTag must contain 92 DOUBLE values')
+  const values = numbers(await directory.getTag(tagRpc, options), 'RPCCoefficientTag')
+  if (values?.length !== 92 || !values.every(Number.isFinite))
+    throw invalidInput('GeoTIFF RPCCoefficientTag requires 92 finite values')
+  // Two error estimates, five offsets, five scales, then four 20-term
+  // coefficient vectors. Keep the original doubles, including unknown errors.
+  if (values.slice(7, 12).some((scale) => scale <= 0))
+    throw invalidInput('GeoTIFF RPC scales must be positive')
+  for (const start of [32, 72])
+    if (values.slice(start, start + 20).every((value) => value === 0))
+      throw invalidInput('GeoTIFF RPC denominator cannot be identically zero')
+  return Object.freeze([...values])
+}
+
+export interface GeoTiffDirectoryOptions extends TiffTagReadOptions {
+  /** Set to `false` to skip the GDAL_METADATA text. Position, CRS and no-data are still read. */
+  readonly gdalMetadata?: boolean
+}
+
 export const openGeoTiffDirectory = async (
   directory: TiffDirectory,
-  options: Readonly<TiffTagReadOptions> = {},
+  { gdalMetadata = true, ...options }: Readonly<GeoTiffDirectoryOptions> = {},
 ): Promise<GeoTiffProfile> => {
   const [
     rawScale,
@@ -505,6 +540,7 @@ export const openGeoTiffDirectory = async (
     rawAscii,
     rawGdalMetadata,
     rawNoData,
+    rpcTag,
   ] = await Promise.all([
     directory.getTag(tagModelPixelScale, options),
     directory.getTag(tagModelTiepoint, options),
@@ -512,8 +548,9 @@ export const openGeoTiffDirectory = async (
     directory.getTag(tagGeoKeyDirectory, options),
     directory.getTag(tagGeoDoubleParams, options),
     directory.getTag(tagGeoAsciiParams, options),
-    directory.getTag(tagGdalMetadata, options),
+    gdalMetadata ? directory.getTag(tagGdalMetadata, options) : undefined,
     directory.getTag(tagGdalNoData, options),
+    readRpcTag(directory, options),
   ])
   const scales = numbers(rawScale, 'ModelPixelScaleTag')
   const tiepoints = parseTiepoints(numbers(rawTiepoints, 'ModelTiepointTag'))
@@ -605,6 +642,7 @@ export const openGeoTiffDirectory = async (
     tiepoints,
     diagnostics: Object.freeze(diagnostics),
     gdalMetadata: parseGdalMetadata(ascii(rawGdalMetadata, 'GDAL_METADATA')),
+    ...(rpcTag === undefined ? {} : { rpcTag }),
     ...(modelType === undefined ? {} : { modelType }),
     ...(projectedCrs === undefined ? {} : { projectedCrs }),
     ...(geographicCrs === undefined ? {} : { geographicCrs }),
@@ -658,6 +696,7 @@ export const geoTiffProfile: TiffProfile<GeoTiffProfile> = Object.freeze({
   detect: async ({ document }: Readonly<TiffProfileContext>) => {
     const directory = document.topLevelDirectories[0]
     if (!directory) return false
+    if (directory.getTagInfo?.(tagRpc)) return true
     const [keys, transformation, scale] = await Promise.all([
       directory.getTag(tagGeoKeyDirectory),
       directory.getTag(tagModelTransformation),

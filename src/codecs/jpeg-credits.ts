@@ -1,6 +1,6 @@
 import { invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
 import type { Image } from '../image-core.ts'
-import { selectJpegCredits } from '../pipeline.ts'
+import { selectJpegCredits } from '../jpeg-credits-hook.ts'
 
 export type PhotoCredit = 'artist' | 'copyright'
 

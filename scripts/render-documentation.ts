@@ -485,7 +485,6 @@ const metricChart = (options: {
   readonly title: string
   readonly unsupported: number
   readonly value: (row: ScientificCompetitorResult) => number
-  readonly variation: (row: ScientificCompetitorResult) => number | null
 }): GeneratedChart => {
   const grouped = [...new Set(options.rows.map(({ workloadId }) => workloadId))].map(
     (workloadId) => ({
@@ -495,7 +494,8 @@ const metricChart = (options: {
   )
   const width = 1900
   const plotLeft = 690
-  const plotWidth = 1040
+  // Reserve a right-aligned column for the value, request count and input copy size.
+  const plotWidth = width - plotLeft - 520
   const rowHeight = 34
   const groupGap = 56
   const plotTop = 230
@@ -534,13 +534,13 @@ const metricChart = (options: {
                 : formatBytes(value)
           const copy =
             row.inputCopyBytes > 0 ? ` · input copy ${formatBytes(row.inputCopyBytes)}` : ''
-          const requests = options.metric === 'bytes' ? ` · ${row.requestCount} requests` : ''
-          const variation = options.variation(row)
-          const noisy =
-            variation !== null && variation >= 10 ? ` · noisy CV ${variation.toFixed(1)}%` : ''
+          const requests =
+            options.metric === 'bytes'
+              ? ` · ${row.requestCount} ${row.requestCount === 1 ? 'request' : 'requests'}`
+              : ''
           return `<text x="660" y="${y + 21}" text-anchor="end" class="engine">${escapeXml(`${row.engineId} ${row.packageVersion} · ${row.implementationClass}`)}</text>
             <rect x="${plotLeft}" y="${y + 5}" width="${Math.max(x - plotLeft, 3)}" height="20" rx="4" fill="${color}" />
-            <text x="${Math.min(x + 12, 1760)}" y="${y + 21}" class="value">${escapeXml(`${valueLabel}${requests}${copy}${noisy}`)}</text>`
+            <text x="${width - 40}" y="${y + 21}" text-anchor="end" class="value">${escapeXml(`${valueLabel}${requests}${copy}`)}</text>`
         })
         .join('\n')
       cursor += group.rows.length * rowHeight + groupGap
@@ -564,10 +564,10 @@ const metricChart = (options: {
     <text x="40" y="64" class="title">${escapeXml(options.title)}</text>
     <text x="40" y="105" class="subtitle">${escapeXml(`${options.subtitle} · ${scale}`)}</text>
     <text x="40" y="143" class="source">Scientific JS/WASM competitor profile · ${escapeXml(options.date)} · ${escapeXml(options.environment)}</text>
-    <text x="40" y="177" class="source">Engine class is recorded per engine; unsupported rows: ${options.unsupported}. Only shared workloads with validated output are charted.</text>
+    <text x="40" y="177" class="source">Only shared workloads with validated output appear here. The full report lists ${options.unsupported} unsupported cases.</text>
     ${groups}
     <text x="40" y="${height - 72}" class="footer">${escapeXml(options.footer)}</text>
-    <text x="40" y="${height - 38}" class="source">Input-copy bytes are shown when material; measured rows at or above 10% coefficient of variation are labeled noisy.</text>
+    <text x="40" y="${height - 38}" class="source">The chart excludes results with a coefficient of variation of 10% or more. Input copy shows how many bytes the reader had to duplicate.</text>
   </svg>\n`
   return { content, filename: options.filename, title: options.title }
 }
@@ -582,7 +582,7 @@ const footprintChart = (options: {
   const width = 1900
   const height = 330 + options.bundles.length * 54
   const plotLeft = 600
-  const plotWidth = 1090
+  const plotWidth = width - plotLeft - 700
   const totals = options.bundles.map(({ gzipJavaScriptBytes, rawWasmBytes }) =>
     Math.max(gzipJavaScriptBytes + rawWasmBytes, 1),
   )
@@ -599,7 +599,7 @@ const footprintChart = (options: {
       const y = 215 + index * 54
       return `<text x="570" y="${y + 22}" text-anchor="end" class="engine">${escapeXml(`${engine.id} ${engine.packageVersion} · ${engine.implementationClass}`)}</text>
         <rect x="${plotLeft}" y="${y + 5}" width="${Math.max(x - plotLeft, 3)}" height="24" rx="4" fill="${engineColors[index % engineColors.length]}" />
-        <text x="${Math.min(x + 12, 1740)}" y="${y + 23}" class="value">${escapeXml(`${formatBytes(bundle.gzipJavaScriptBytes)} gzip JS + ${formatBytes(bundle.rawWasmBytes)} external WASM · installed ${formatBytes(bundle.installedBytes)}`)}</text>`
+        <text x="${width - 40}" y="${y + 23}" text-anchor="end" class="value">${escapeXml(`${formatBytes(bundle.gzipJavaScriptBytes)} gzip JS + ${formatBytes(bundle.rawWasmBytes)} external WASM · installed ${formatBytes(bundle.installedBytes)}`)}</text>`
     })
     .join('\n')
   const content = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
@@ -632,7 +632,7 @@ const replaceRegion = (source: string, id: string, content: string): string => {
   const startIndex = source.indexOf(start)
   const endIndex = source.indexOf(end)
   if (startIndex < 0 || endIndex < 0 || endIndex < startIndex) {
-    throw new Error(`README is missing documentation region ${id}`)
+    throw new Error(`Missing documentation region ${id}`)
   }
   return `${source.slice(0, startIndex + start.length)}\n<!-- Generated by scripts/render-documentation.ts. Do not edit this block. -->\n${content.trimEnd()}\n${source.slice(endIndex)}`
 }
@@ -719,20 +719,27 @@ const geoSize = target('geo')
 const allGeoReaderSize = target('geo-readers-all')
 const installedSize = target('purejsimage-all')
 
-const northstar = (engine: string): OrdinaryResult => {
+const northstar = (engine: string) => {
   const result = ordinary.results.find(
     (candidate) => candidate.engine === engine && candidate.workflow === 'northstar-photo-pipeline',
   )
-  if (result === undefined || result.status !== 'pass' || result.peakRssBytes === null) {
+  if (
+    result === undefined ||
+    result.status !== 'pass' ||
+    result.peakRssBytes === null ||
+    result.peakRssBytes <= 0 ||
+    result.wallMilliseconds === null ||
+    result.wallMilliseconds <= 0
+  ) {
     throw new Error(`Validated northstar result is missing for ${engine}`)
   }
-  return result
+  return { peakRssBytes: result.peakRssBytes, wallMilliseconds: result.wallMilliseconds }
 }
 const northstarPure = northstar('purejsimage')
+const northstarWasm = northstar('purejsimage-wasm')
 const northstarJimp = northstar('jimp')
-const memoryReduction =
-  ((northstarJimp.peakRssBytes ?? 0) - (northstarPure.peakRssBytes ?? 0)) /
-  (northstarJimp.peakRssBytes ?? 1)
+const northstarSharp = northstar('sharp')
+const memoryReduction = 1 - northstarPure.peakRssBytes / northstarJimp.peakRssBytes
 const ordinaryCounts = ordinary.results.reduce<Record<string, number>>((counts, result) => {
   counts[result.status] = (counts[result.status] ?? 0) + 1
   return counts
@@ -823,7 +830,6 @@ const scientificCharts: readonly GeneratedChart[] = [
     title: 'Scientific first-block latency',
     unsupported,
     value: ({ firstUsableDataMilliseconds }) => firstUsableDataMilliseconds,
-    variation: ({ firstUsableDataCvPercent }) => firstUsableDataCvPercent,
   }),
   metricChart({
     date: scientificDate,
@@ -837,7 +843,6 @@ const scientificCharts: readonly GeneratedChart[] = [
     title: 'Scientific selected-operation time',
     unsupported,
     value: ({ totalWallMilliseconds }) => totalWallMilliseconds,
-    variation: ({ totalWallCvPercent }) => totalWallCvPercent,
   }),
   metricChart({
     date: scientificDate,
@@ -851,7 +856,6 @@ const scientificCharts: readonly GeneratedChart[] = [
     title: 'Scientific absolute peak RSS',
     unsupported,
     value: ({ peakRssBytes }) => peakRssBytes,
-    variation: ({ peakRssCvPercent }) => peakRssCvPercent,
   }),
   metricChart({
     date: scientificDate,
@@ -865,7 +869,6 @@ const scientificCharts: readonly GeneratedChart[] = [
     title: 'Scientific source I/O',
     unsupported,
     value: ({ sourceBytes }) => sourceBytes,
-    variation: ({ sourceBytesCvPercent }) => sourceBytesCvPercent,
   }),
   footprintChart({
     bundles: scientificCompetitors.bundles,
@@ -887,45 +890,158 @@ const readerFamilyIds: Readonly<Record<string, readonly string[]>> = {
     'purejsimage/ome-tiff',
     'purejsimage/ome-zarr',
     'purejsimage/aperio-svs',
+    'purejsimage/ims',
+    'purejsimage/bdv',
+    'purejsimage/lif',
+    'purejsimage/nd2',
+    'purejsimage/czi',
+    'purejsimage/lsm',
+    'purejsimage/scn',
+    'purejsimage/flir',
+    'purejsimage/scanimage',
+    'purejsimage/philips-tiff',
+    'purejsimage/micro-manager',
+    'purejsimage/dv',
+    'purejsimage/oir',
+    'purejsimage/ventana',
+    'purejsimage/mirax',
+    'purejsimage/ndpi',
   ],
   'electron-microscopy': [
     'purejsimage/digital-micrograph',
     'purejsimage/tia-ser',
     'purejsimage/tia-emi',
     'purejsimage/ncem-emd',
+    'purejsimage/h5oina',
+    'purejsimage/ebsp',
+    'purejsimage/eer',
+    'purejsimage/empad',
+    'purejsimage/bcf',
+    'purejsimage/edax',
+    'purejsimage/mla-xpoints',
+    'purejsimage/zspy',
+    'purejsimage/delmic',
+    'purejsimage/hspy',
     'purejsimage/velox-emd',
     'purejsimage/blockfile',
     'purejsimage/mib',
+    'purejsimage/arina',
+    'purejsimage/elid',
+    'purejsimage/semper',
+    'purejsimage/tvips',
+    'purejsimage/panta-rhei',
   ],
   'afm-spm-surface-metrology': [
     'purejsimage/gsf',
+    'purejsimage/nanonis-3ds',
+    'purejsimage/gwy',
+    'purejsimage/nanoscope',
+    'purejsimage/datx',
+    'purejsimage/lext',
+    'purejsimage/opdx',
+    'purejsimage/al3d',
+    'purejsimage/bcrf',
+    'purejsimage/frt',
+    'purejsimage/mdt',
+    'purejsimage/mi',
+    'purejsimage/opd',
+    'purejsimage/plu',
+    'purejsimage/plux',
+    'purejsimage/vk',
+    'purejsimage/sdf',
+    'purejsimage/nid',
+    'purejsimage/jpk',
+    'purejsimage/metropro',
     'purejsimage/nanonis-sxm',
     'purejsimage/igor-binary-wave',
     'purejsimage/digital-surf',
     'purejsimage/x3p',
   ],
   'medical-volume-interchange': [
+    'purejsimage/mgh',
+    'purejsimage/afni',
+    'purejsimage/minc2',
+    'purejsimage/chgcar',
+    'purejsimage/xsf',
+    'purejsimage/opendx',
+    'purejsimage/vti',
+    'purejsimage/par-rec',
+    'purejsimage/segy',
+    'purejsimage/dsn6',
+    'purejsimage/gaussian-cube',
     'purejsimage/mrc',
     'purejsimage/nrrd',
     'purejsimage/meta-image',
     'purejsimage/nifti',
     'purejsimage/dicom',
+    'purejsimage/minc1',
+  ],
+  astronomy: [
+    'purejsimage/pds4',
+    'purejsimage/pds3',
+    'purejsimage/vicar',
+    'purejsimage/isis3',
+    'purejsimage/fits',
+    'purejsimage/asdf',
+    'purejsimage/xisf',
+    'purejsimage/astro-zarr',
+  ],
+  'weather-radar-satellite': [
+    'purejsimage/grib1',
+    'purejsimage/grib2',
+    'purejsimage/odim-h5',
+    'purejsimage/nexrad-level2',
+    'purejsimage/sentinel1',
   ],
   'spectroscopy-detector-interchange': [
     'purejsimage/envi',
-    'purejsimage/fits',
+    'purejsimage/eiger',
+    'purejsimage/edf',
+    'purejsimage/smv',
+    'purejsimage/jobin-yvon',
+    'purejsimage/trivista',
+    'purejsimage/spx',
+    'purejsimage/hamamatsu-img',
+    'purejsimage/kcd',
+    'purejsimage/ge-detector',
+    'purejsimage/fit2d',
+    'purejsimage/fit2d-mask',
+    'purejsimage/mpa',
+    'purejsimage/mar345',
+    'purejsimage/sfrm',
     'purejsimage/cbf',
     'purejsimage/rpl',
+    'purejsimage/imzml',
+    'purejsimage/tofwerk',
+    'purejsimage/sdt',
+    'purejsimage/spe',
+    'purejsimage/ptu',
+    'purejsimage/sif',
+    'purejsimage/evt3',
+    'purejsimage/wdf',
     'purejsimage/emsa',
     'purejsimage/ebsd-text',
   ],
-  'raw-numeric-interchange': ['purejsimage/npy'],
+  'raw-numeric-interchange': [
+    'purejsimage/npy',
+    'purejsimage/mat5',
+    'purejsimage/n5',
+    'purejsimage/neuroglancer',
+    'purejsimage/zarr',
+    'purejsimage/mat',
+    'purejsimage/hdf5',
+    'purejsimage/npz',
+    'purejsimage/netcdf4',
+    'purejsimage/nexus',
+  ],
 }
 const readerFamilyLabels: Readonly<Record<string, string>> = {
   'common-raster-whole-slide': 'Common raster and whole-slide',
   'electron-microscopy': 'Electron microscopy',
   'afm-spm-surface-metrology': 'AFM, SPM, and surface metrology',
   'medical-volume-interchange': 'Medical and volume interchange',
+  astronomy: 'Astronomy',
+  'weather-radar-satellite': 'Weather, radar and satellite',
   'spectroscopy-detector-interchange': 'Spectroscopy and detector interchange',
   'raw-numeric-interchange': 'Raw numeric interchange',
 }
@@ -1083,6 +1199,10 @@ const documentation = {
       jimpPeakRssBytes: northstarJimp.peakRssBytes,
       memoryReductionPercent: memoryReduction * 100,
       pureJsImagePeakRssBytes: northstarPure.peakRssBytes,
+      pureJsImageWallMilliseconds: northstarPure.wallMilliseconds,
+      sharpWallMilliseconds: northstarSharp.wallMilliseconds,
+      wasmPeakRssBytes: northstarWasm.peakRssBytes,
+      wasmWallMilliseconds: northstarWasm.wallMilliseconds,
       workflow: '24-megapixel northstar photo pipeline',
     },
     reportJson: portablePath(ordinaryPath),
@@ -1116,7 +1236,10 @@ const documentation = {
       workloadCount: scientific.results.length,
     },
     charts: Object.fromEntries(
-      scientificCharts.map(({ filename, title }) => [title, `assets/${filename}`]),
+      scientificCharts.map(({ content, filename, title }) => [
+        title,
+        { src: `assets/${filename}`, ...svgDimensions(filename, content) },
+      ]),
     ),
     competitors: {
       createdAt: scientificCompetitors.createdAt,
@@ -1180,9 +1303,9 @@ const summaryBlock = [
   '',
   `Generated from the repository manifests and recorded package metrics (package version ${packageMetrics.package.version}). A repository checkout can include APIs newer than the published package.`,
   '',
-  `**${stableCodecs.length} stable ordinary codecs** and **${experimentalCodecs.length} experimental codec${experimentalCodecs.length === 1 ? '' : 's'}** are listed in the [format tables](#supported-formats). Read/write subsets remain separate.`,
+  `**${stableCodecs.length} stable ordinary codecs** and **${experimentalCodecs.length} experimental codec${experimentalCodecs.length === 1 ? '' : 's'}** are listed in the [format tables](formats.md#supported-formats). Read/write subsets remain separate.`,
   '',
-  `**${manifest.scientificReaders.length} scientific readers** are grouped in the [reader table](#scientific-reader-package-surface). This count includes ordinary image adapters; it is not an additional count of unique file formats.`,
+  `**${manifest.scientificReaders.length} scientific readers** are grouped in the [format table](formats.md#supported-formats). This count includes ordinary image adapters; it is not an additional count of unique file formats.`,
   '',
   '| Bundle | Minified JS | gzip | Brotli |',
   '| --- | ---: | ---: | ---: |',
@@ -1222,13 +1345,13 @@ const speedGuideBlock = [
   '',
   `Recorded ${ordinary.createdAt.slice(0, 10)} with PureJsImage ${ordinary.startup.find(({ id }) => id === 'purejsimage')?.version ?? '(version unavailable)'}, Node ${ordinary.environment.node}, ${ordinary.environment.os}/${ordinary.environment.architecture}, ${ordinary.environment.cpu}. These are Node results; browser and device speeds differ. The WASM configuration can also use TypeScript for steps without an accelerator.`,
   '',
-  `[Full report, settings and results for other libraries](${portablePath(ordinaryPath)}). Other formats have different costs; see the [benchmark charts](#current-benchmark-snapshots) for more operations.`,
+  `[Full report, settings and results for other libraries](../${portablePath(ordinaryPath)}). Other formats have different costs; see the [benchmark charts](#current-benchmark-snapshots) for more operations.`,
 ].join('\n')
 
 const benchmarkBlock = [
   '## Current benchmark snapshots',
   '',
-  `**Web codec benchmarks (${ordinary.createdAt.slice(0, 10)}):** ${ordinaryCounts.pass ?? 0} passing cases, ${ordinaryCounts.unsupported ?? 0} unsupported cases, and no invalid outputs or errors across JPEG, PNG, WebP, TIFF, and AVIF workflows. On the ${documentation.ordinary.headline.workflow.replace('northstar ', '')}, the TypeScript path used ${(memoryReduction * 100).toFixed(1)}% less absolute peak RSS than Jimp (${formatMebibytes(northstarPure.peakRssBytes ?? 0)} versus ${formatMebibytes(northstarJimp.peakRssBytes ?? 0)}).`,
+  `**Web codec benchmarks (${ordinary.createdAt.slice(0, 10)}):** ${ordinaryCounts.pass ?? 0} passing cases, ${ordinaryCounts.unsupported ?? 0} unsupported cases, and no invalid outputs or errors across JPEG, PNG, WebP, TIFF, and AVIF workflows. On the ${documentation.ordinary.headline.workflow.replace('northstar ', '')}, the TypeScript path used ${(memoryReduction * 100).toFixed(1)}% less absolute peak RSS than Jimp (${formatMebibytes(northstarPure.peakRssBytes)} versus ${formatMebibytes(northstarJimp.peakRssBytes)}).`,
   '',
   `**GIF benchmarks (${gif.createdAt.slice(0, 10)}):** ${gifCounts.pass ?? 0} passing cases and ${gifCounts.unsupported ?? 0} unsupported cases across ${new Set(gif.results.map(({ workflow }) => workflow)).size} animated and still GIF workflows, compared with Sharp, ImageScript, and Jimp. [GIF charts](https://purejsimage.com/performance/#gif-benchmarks).`,
   '',
@@ -1238,28 +1361,86 @@ const benchmarkBlock = [
   '',
   '<p align="center">',
   '  <a href="https://purejsimage.com/performance/#web-codec-benchmarks">',
-  '    <img src="docs-astro/public/assets/readme/web-codec-speed.svg" alt="Web codec benchmark speed chart. Lower wall time is better. The chart includes validated shared JPEG, PNG, WebP, TIFF, and AVIF workloads. Sharp is native libvips and is not presented as pure JavaScript." width="100%">',
+  '    <img src="../docs-astro/public/assets/readme/web-codec-speed.svg" alt="Web codec benchmark speed chart. Lower wall time is better. The chart includes validated shared JPEG, PNG, WebP, TIFF, and AVIF workloads. Sharp is native libvips and is not presented as pure JavaScript." width="100%">',
   '  </a>',
   '</p>',
   '<p align="center"><em>Median wall time in milliseconds; lower is better. Native Sharp/libvips results are not WASM measurements.</em></p>',
   '',
   '<p align="center">',
   '  <a href="https://purejsimage.com/performance/#web-codec-benchmarks">',
-  '    <img src="docs-astro/public/assets/readme/web-codec-memory.svg" alt="Web codec benchmark peak RSS chart. Lower peak RSS is better. The chart includes validated shared JPEG, PNG, WebP, TIFF, and AVIF workloads. Sharp is native libvips and is not presented as pure JavaScript." width="100%">',
+  '    <img src="../docs-astro/public/assets/readme/web-codec-memory.svg" alt="Web codec benchmark peak RSS chart. Lower peak RSS is better. The chart includes validated shared JPEG, PNG, WebP, TIFF, and AVIF workloads. Sharp is native libvips and is not presented as pure JavaScript." width="100%">',
   '  </a>',
   '</p>',
   '<p align="center"><em>Absolute process peak RSS in MiB; lower is better. This includes runtime overhead, not just codec-managed buffers.</em></p>',
   '',
-  `[Web codec benchmarks](https://purejsimage.com/performance/#web-codec-benchmarks) · [Scientific methodology and report](https://purejsimage.com/performance/#scientific-readers) · [Benchmark harness](benchmark/README.md) · [Generated result index](${portablePath(resultIndex.path)})`,
+  `[Web codec benchmarks](https://purejsimage.com/performance/#web-codec-benchmarks) · [Scientific methodology and report](https://purejsimage.com/performance/#scientific-readers) · [Benchmark harness](../benchmark/README.md) · [Generated result index](../${portablePath(resultIndex.path)})`,
 ]
   .filter((line, index, lines) => line.length > 0 || lines[index - 1]?.length !== 0)
   .join('\n')
 
+const readmeJobs = [
+  { workflow: 'jpeg-resize-1200', label: '12 MP JPEG to a 1200 px JPEG' },
+  { workflow: 'jpeg-progressive-resize-1200', label: '12 MP progressive JPEG to a 1200 px JPEG' },
+  { workflow: 'png-resize-1000', label: '12 MP PNG to a 1000 px PNG' },
+  { workflow: 'stress-100mp-downscale', label: '100 MP PNG to a 1000 px PNG' },
+  { workflow: 'webp-large-resize-jpeg', label: '3.2 MP WebP to an 800 px JPEG' },
+  { workflow: 'avif-fox-resize-jpeg', label: '1 MP AVIF to an 800 px JPEG' },
+  { workflow: 'tiff-large-resize-jpeg', label: '12 MP TIFF to a 1000 px JPEG' },
+]
+const readmeEngines = [
+  { engine: 'purejsimage', label: 'PureJsImage' },
+  { engine: 'purejsimage-wasm', label: 'With optional WASM' },
+  { engine: 'sharp', label: 'Sharp (native)' },
+  { engine: 'jimp', label: 'Jimp' },
+]
+const engineVersion = (engine: string): string => {
+  const version = ordinary.startup.find(({ id }) => id === engine)?.version
+  if (version === undefined) throw new Error(`Benchmark report has no version for ${engine}`)
+  return version.replace(' (workspace)', '')
+}
+const timeAndMemory = (workflow: string, engine: string): string => {
+  const result = ordinary.results.find((row) => row.workflow === workflow && row.engine === engine)
+  if (result === undefined) throw new Error(`Benchmark report has no ${workflow} for ${engine}`)
+  if (result.status !== 'pass' || result.wallMilliseconds === null || result.peakRssBytes === null)
+    return 'Unsupported'
+  const milliseconds = Math.round(result.wallMilliseconds).toLocaleString('en-US')
+  return `${milliseconds} ms<br>${Math.round(result.peakRssBytes / 1024 ** 2)} MiB`
+}
+const readmeChart = (kind: 'speed' | 'memory', summary: string): readonly string[] => [
+  '<details open>',
+  `<summary><strong>${summary}</strong></summary>`,
+  '',
+  '<a href="https://purejsimage.com/performance/#web-codec-benchmarks">',
+  // The npm package holds the README without the chart files.
+  `  <img src="https://purejsimage.com/assets/readme/web-codec-${kind}.svg" alt="Chart: ${summary}" width="100%">`,
+  '</a>',
+  '',
+  '</details>',
+]
+const readmeBlock = [
+  'Each cell has the median time and the peak memory of the whole process. Lower is better for both.',
+  '',
+  `| Job | ${readmeEngines.map(({ label }) => label).join(' | ')} |`,
+  `| --- |${' ---: |'.repeat(readmeEngines.length)}`,
+  ...readmeJobs.map(
+    ({ workflow, label }) =>
+      `| ${label} | ${readmeEngines.map(({ engine }) => timeAndMemory(workflow, engine)).join(' | ')} |`,
+  ),
+  '',
+  `Recorded on ${ordinary.createdAt.slice(0, 10)} with PureJsImage ${engineVersion('purejsimage')}, Sharp ${engineVersion('sharp')}, Jimp ${engineVersion('jimp')} and Node.js ${ordinary.environment.node.replace(/^v/u, '')} on ${ordinary.environment.os.split(' ')[0]}, ${ordinary.environment.cpu}. Sharp runs native code. PureJsImage and Sharp resize with Lanczos 3, Jimp with bilinear. Every output was checked before its time counted. [Full report](https://github.com/PureJsImage/PureJsImage/blob/main/${portablePath(ordinaryPath)})`,
+  '',
+  ...readmeChart('speed', 'Time for each job and library, lower is better'),
+  '',
+  ...readmeChart('memory', 'Peak memory for each job and library, lower is better'),
+].join('\n')
+
 const readmePath = join(repositoryDirectory, 'README.md')
-const currentReadme = await readFile(readmePath, 'utf8')
-const expectedReadme = replaceRegion(
+const expectedReadme = replaceRegion(await readFile(readmePath, 'utf8'), 'performance', readmeBlock)
+const guidePath = join(repositoryDirectory, 'docs', 'performance-and-size.md')
+const currentGuide = await readFile(guidePath, 'utf8')
+const expectedGuide = replaceRegion(
   replaceRegion(
-    replaceRegion(currentReadme, 'summary', summaryBlock),
+    replaceRegion(currentGuide, 'summary', summaryBlock),
     'speed-guide',
     speedGuideBlock,
   ),
@@ -1274,14 +1455,9 @@ const memoryChart = ordinaryCharts.find((chart) => chart.metric === 'memory')
 const speedChart = ordinaryCharts.find((chart) => chart.metric === 'speed')
 if (memoryChart === undefined) throw new Error('Validated web codec memory chart is missing')
 if (speedChart === undefined) throw new Error('Validated web codec speed chart is missing')
+// readme/whole-slide-viewer.jpg is the sample photo of the guides, which quote its size.
+// Keep that file as it is when the JPEG codec changes.
 const readmeAssets: readonly { readonly path: string; readonly bytes: Uint8Array }[] = [
-  {
-    path: join(readmeAssetsDirectory, 'whole-slide-viewer.jpg'),
-    bytes: await encodeReadmeRaster(
-      await readFile(join(publicAssetsDirectory, 'whole-slide-viewer-showcase.jpg')),
-      { format: 'jpeg', quality: 78, width: 1400 },
-    ),
-  },
   {
     path: join(readmeAssetsDirectory, 'scientific-explorer.jpg'),
     bytes: await encodeReadmeRaster(
@@ -1333,6 +1509,7 @@ const compareOrWrite = async (
 }
 
 await compareOrWrite(dataPath, expectedData, true)
+await compareOrWrite(guidePath, expectedGuide)
 await compareOrWrite(readmePath, expectedReadme)
 for (const chart of [...ordinaryCharts, ...gifCharts]) {
   await compareOrWrite(join(publicAssetsDirectory, chart.filename), await readFile(chart.source))
@@ -1349,6 +1526,7 @@ if (checkOnly && stale.length > 0) {
 }
 if (!checkOnly) {
   console.log(`Wrote ${portablePath(dataPath)}`)
+  console.log(`Updated ${portablePath(guidePath)}`)
   console.log(`Updated ${portablePath(readmePath)}`)
   for (const chart of [...ordinaryCharts, ...gifCharts, ...scientificCharts]) {
     console.log(`Wrote docs-astro/public/assets/${chart.filename}`)

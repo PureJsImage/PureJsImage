@@ -26,6 +26,8 @@ export interface CodecCapability {
   readonly supportFile: string
   readonly packageFormat?: string
   readonly readmeSummary?: string
+  readonly readmeAvailabilityLabel?: string
+  readonly readmeAnimation?: string
   readonly wasmSummary?: string
   readonly read: CapabilityLevel
   readonly write: CapabilityLevel
@@ -52,6 +54,7 @@ export type ScientificDatasetKind =
   | 'surface'
   | 'pyramid'
   | 'orientation-map'
+  | 'point-table'
 
 export interface ScientificReaderCapability {
   readonly id: string
@@ -177,6 +180,8 @@ const codecCapability = (value: unknown): CodecCapability => {
   const id = requiredString(value, 'id')
   const packageFormat = optionalString(value, 'packageFormat')
   const readmeSummary = optionalString(value, 'readmeSummary')
+  const readmeAvailabilityLabel = optionalString(value, 'readmeAvailabilityLabel')
+  const readmeAnimation = optionalString(value, 'readmeAnimation')
   const wasmSummary = optionalString(value, 'wasmSummary')
   return {
     experimental: optionalBoolean(value, 'experimental'),
@@ -185,6 +190,8 @@ const codecCapability = (value: unknown): CodecCapability => {
     supportFile: requiredString(value, 'supportFile'),
     ...(packageFormat ? { packageFormat } : {}),
     ...(readmeSummary ? { readmeSummary } : {}),
+    ...(readmeAvailabilityLabel && { readmeAvailabilityLabel }),
+    ...(readmeAnimation ? { readmeAnimation } : {}),
     ...(wasmSummary ? { wasmSummary } : {}),
     read: capabilityLevel(value.read, id, 'read'),
     write: capabilityLevel(value.write, id, 'write'),
@@ -212,6 +219,7 @@ const datasetKinds: ReadonlySet<string> = new Set([
   'surface',
   'pyramid',
   'orientation-map',
+  'point-table',
 ])
 const isScientificResourceModel = (value: string): value is ScientificResourceModel =>
   value === 'single' ||
@@ -225,6 +233,7 @@ const isScientificDatasetKind = (value: string): value is ScientificDatasetKind 
   value === 'spectrum' ||
   value === 'surface' ||
   value === 'pyramid' ||
+  value === 'point-table' ||
   value === 'orientation-map'
 
 const scientificReaderCapability = (value: unknown): ScientificReaderCapability => {

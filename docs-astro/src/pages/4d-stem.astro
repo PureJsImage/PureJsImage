@@ -1,5 +1,6 @@
 ---
 import SiteLayout from '../layouts/SiteLayout.astro'
+import { merlinDirectory } from '../scripts/four-d-stem-types.ts'
 ---
 
 <SiteLayout
@@ -23,68 +24,56 @@ import SiteLayout from '../layouts/SiteLayout.astro'
       <div class="container stem-hero-grid">
         <div>
           <p class="eyebrow">4D-STEM viewer</p>
-          <h1>Compare diffraction patterns across a scan</h1>
-          <p class="stem-lede">Click a scan position to see its diffraction pattern. Drag across the detector to make a virtual image, or select a scan region to see the sum or mean of its diffraction patterns.</p>
+          <h1>Compare diffraction patterns</h1>
+          <p class="stem-lede">Pick a scan position. Change which detector pixels you count.</p>
           <div class="stem-hero-actions">
-            <button class="button" id="stem-load-fixture" type="button">Reload built-in 4D-STEM</button>
-            <a class="button secondary" href="../scientific/">Other scientific formats</a>
+            <button class="button" id="stem-load-merlin" type="button">SrTiO₃ · 1.58 MB</button>
+            <button class="button" id="stem-load-fixture" type="button">Practice data</button>
+            <a href="#stem-local">My MIB</a>
           </div>
         </div>
         <aside class="stem-quick-answer">
-          <strong>Quick answer</strong>
-          <p>The scan map is on the left and detector intensity is on the right. Use the wheel to zoom, Shift and the arrow keys to pan, and <em>Fit views</em> to reset.</p>
-          <p>No file is uploaded. The demonstration uses native uint16 counts until the explicit float64 reduction output.</p>
+          <div id="stem-crystal-guide">
+            <strong>Try the crystal scan</strong>
+            <p>Compare the marked position with the top left. Switch to the center disk. Which is brighter now?</p>
+            <p class="stem-credit">12 × 12 crop from <a href="https://doi.org/10.5281/zenodo.5113449">Strauch et al.</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · <a href={merlinDirectory}>Source, changes and code</a></p>
+          </div>
+          <p id="stem-other-guide" hidden></p>
         </aside>
       </div>
     </section>
 
-    <section class="stem-workspace" aria-labelledby="stem-workspace-title">
+    <section class="stem-workspace" aria-label="4D-STEM microscope">
       <div class="container">
         <header class="stem-workspace-heading">
-          <div>
-            <p class="eyebrow">Linked workspace</p>
-            <h2 id="stem-workspace-title">Interactive 4D-STEM microscope</h2>
-          </div>
           <p id="stem-status" aria-live="polite">Opening the sample MIB file…</p>
+          <button class="button secondary small" id="stem-close" type="button">Cancel</button>
         </header>
-
-        <div class="stem-source-bar">
-          <div>
-            <strong>Local processed MIB</strong>
-            <span>MIB navigation needs an HDR sidecar with a valid rectangular frame count.</span>
-          </div>
-          <label>MIB file<input id="stem-mib-file" type="file" accept=".mib,application/x-merlin-mib" /></label>
-          <label>Optional HDR<input id="stem-hdr-file" type="file" accept=".hdr,text/plain" /></label>
-          <button class="button small" id="stem-open-mib" type="button" disabled>Open local MIB</button>
+        <div id="stem-merlin" hidden>
+          <button class="button small" id="stem-ring" type="button">Outer ring · 45–75 px</button>
+          <button class="button small" id="stem-disk" type="button">Center disk · 15 px</button>
         </div>
-        <p id="stem-source-summary" class="stem-source-summary">Reading file details…</p>
-        <div class="stem-action-bar">
-          <button class="button secondary small" id="stem-download-navigation" type="button">Export navigation PNG</button>
-          <button class="button secondary small" id="stem-download-diffraction" type="button">Export diffraction PNG</button>
-          <button class="button secondary small" id="stem-export-evidence" type="button">Export evidence JSON</button>
-          <label>Zoom <input id="stem-view-zoom" type="range" min="0.5" max="8" value="1" step="0.1" /></label>
-          <button class="button secondary small" id="stem-fit-views" type="button">Fit views</button>
-          <button class="button secondary small" id="stem-close" type="button">Close dataset</button>
-        </div>
-
-        <div class="stem-linked-grid">
+        <div class="stem-linked-grid" id="stem-views" inert>
           <article class="stem-view-card">
             <header>
-              <div><span>Navigation space</span><h3>Virtual detector map</h3></div>
-              <p id="stem-cursor-summary">Scan 1, 1</p>
+              <div><span>Virtual detector map</span><h3 id="stem-cursor-summary">Scan</h3></div>
+              <output id="stem-counts"></output>
             </header>
             <div class="stem-canvas-shell">
-              <canvas
-                id="stem-navigation"
-                width="7"
-                height="5"
-                tabindex="0"
-                aria-label="4D-STEM scan navigation map. Click or use arrow keys to move the scan cursor. Drag to reduce a scan region."
-              ></canvas>
+              <div class="stem-frame" id="stem-map-frame">
+                <canvas
+                  id="stem-navigation"
+                  width="7"
+                  height="5"
+                  tabindex="0"
+                  aria-label="4D-STEM scan navigation map. Click or use arrow keys to move the scan cursor. Drag to reduce a scan region."
+                ></canvas>
+                <span id="stem-marker" hidden></span>
+              </div>
             </div>
             <div class="stem-controls">
-              <label>Scan ROI<select id="stem-scan-shape"><option value="point">Point</option><option value="rectangle" selected>Rectangle</option><option value="circle">Circle</option></select></label>
-              <label>Detector reduction<select id="stem-scan-reduction"><option value="mean" selected>Mean</option><option value="sum">Sum</option></select></label>
+              <label>Scan region<select id="stem-scan-shape"><option value="point">Point</option><option value="rectangle" selected>Rectangle</option><option value="circle">Circle</option></select></label>
+              <label>Combine scan positions<select id="stem-scan-reduction"><option value="mean" selected>Mean</option><option value="sum">Sum</option></select></label>
             </div>
             <p>Display range: <strong id="stem-navigation-range">Measuring…</strong></p>
           </article>
@@ -92,20 +81,23 @@ import SiteLayout from '../layouts/SiteLayout.astro'
           <article class="stem-view-card">
             <header>
               <div><span>Detector space</span><h3>Diffraction pattern</h3></div>
-              <p>Native counts</p>
+              <p id="stem-detector-summary">Native counts</p>
             </header>
             <div class="stem-canvas-shell">
-              <canvas
-                id="stem-diffraction"
-                width="17"
-                height="15"
-                tabindex="0"
-                aria-label="4D-STEM diffraction pattern. Drag to create a virtual detector ROI."
-              ></canvas>
+              <div class="stem-frame" id="stem-detector-frame">
+                <canvas
+                  id="stem-diffraction"
+                  width="17"
+                  height="15"
+                  tabindex="0"
+                  aria-label="4D-STEM diffraction pattern. Drag to create a virtual detector ROI or use the numeric controls below."
+                ></canvas>
+                <svg id="stem-outline" aria-hidden="true"></svg>
+              </div>
             </div>
             <div class="stem-controls">
-              <label>Detector ROI<select id="stem-detector-shape"><option value="point">Point</option><option value="rectangle">Rectangle</option><option value="circle">Circle</option><option value="annulus" selected>Annulus</option></select></label>
-              <label>Navigation reduction<select id="stem-detector-reduction"><option value="sum" selected>Sum</option><option value="mean">Mean</option></select></label>
+              <label>Detector region<select id="stem-detector-shape"><option value="point">Point</option><option value="rectangle">Rectangle</option><option value="circle">Circle</option><option value="annulus" selected>Annulus</option></select></label>
+              <label>Combine detector pixels<select id="stem-detector-reduction"><option value="sum" selected>Sum</option><option value="mean">Mean</option></select></label>
               <label>Center X<input id="stem-detector-x" type="number" value="8.5" min="0" step="0.5" /></label>
               <label>Center Y<input id="stem-detector-y" type="number" value="7.5" min="0" step="0.5" /></label>
               <label>Inner radius<input id="stem-detector-inner" type="number" value="3.5" min="0" step="0.5" /></label>
@@ -116,7 +108,45 @@ import SiteLayout from '../layouts/SiteLayout.astro'
           </article>
         </div>
 
-        <section class="stem-evidence" aria-labelledby="stem-evidence-title">
+        <p id="stem-source-summary" class="stem-source-summary">Reading file details…</p>
+        <p id="stem-downloads" hidden>Download the crop <a href={merlinDirectory + 'sto.mib.gzip'} download="sto.mib.gz">MIB (gzip)</a> + <a href={merlinDirectory + 'sto.hdr'} download="sto.hdr">HDR</a>. Keep the <a href={merlinDirectory + 'SOURCES.md'}>source and credit</a> with both files.</p>
+        <div class="stem-action-bar" id="stem-exports" inert>
+          <button class="button secondary small" id="stem-download-navigation" type="button">Export navigation PNG</button>
+          <button class="button secondary small" id="stem-download-diffraction" type="button">Export diffraction PNG</button>
+          <button class="button secondary small" id="stem-export-evidence" type="button">Export evidence JSON</button>
+          <label>Zoom <input id="stem-view-zoom" type="range" min="0.5" max="8" value="1" step="0.1" /></label>
+          <button class="button secondary small" id="stem-fit-views" type="button">Fit views</button>
+        </div>
+        <p>Click the map or use its arrow keys. Drag on either view to select a region. Each view uses its own 1st to 99th percentile range and square root scale. The numerical result uses the native counts.</p>
+        <div class="stem-source-bar" id="stem-local">
+          <div>
+            <strong>Open a local processed MIB</strong>
+            <span>Choose a single MIB and its matching HDR with a rectangular scan shape. Unzip the sample first. Local files stay in this tab.</span>
+          </div>
+          <label>MIB file<input id="stem-mib-file" type="file" accept=".mib,application/x-merlin-mib" /></label>
+          <label>HDR file<input id="stem-hdr-file" type="file" accept=".hdr,text/plain" /></label>
+          <button class="button small" id="stem-open-mib" type="button" disabled>Open local MIB</button>
+        </div>
+
+        <details class="stem-evidence" id="stem-parallax">
+          <summary>Experimental parallax phase preview</summary>
+          <p>Use measured calibration for a defocused scan with aligned detector and scan axes. The crystal crop has no measured defocus. The preview reads up to 32 × 32 scan positions around the cursor. It can show edge artifacts and gives only a qualitative view.</p>
+          <form class="stem-controls" id="stem-parallax-form">
+            <label>Scan step (nm)<input id="stem-parallax-step" type="number" step="any" required /></label>
+            <label>Detector step (1/nm)<input id="stem-parallax-detector-step" type="number" step="any" required /></label>
+            <label>Electron wavelength (nm)<input id="stem-parallax-wavelength" type="number" step="any" required /></label>
+            <label>Defocus (nm; under-focus is negative)<input id="stem-parallax-defocus" type="number" step="any" required /></label>
+            <label>Disk center X (px)<input id="stem-parallax-x" type="number" step="any" required /></label>
+            <label>Disk center Y (px)<input id="stem-parallax-y" type="number" step="any" required /></label>
+            <label>Disk radius (px)<input id="stem-parallax-radius" type="number" step="any" required /></label>
+            <label>Upsampling<select id="stem-parallax-upsample"><option value="1">1×</option><option value="2" selected>2×</option><option value="4">4×</option></select></label>
+            <button class="button small" id="stem-parallax-run" type="submit" disabled>Run phase preview</button>
+          </form>
+          <p id="stem-parallax-status" aria-live="polite">Enter the scan calibration to preview.</p>
+          <canvas id="stem-parallax-canvas" width="1" height="1" hidden aria-label="Phase-flipped parallax preview"></canvas>
+        </details>
+
+        <section class="stem-evidence" id="stem-session" aria-labelledby="stem-evidence-title" hidden>
           <header>
             <div><p class="eyebrow">Observed session</p><h3 id="stem-evidence-title">Live execution evidence</h3></div>
             <p>These counters show how much data this tab read and how much it reused.</p>
@@ -146,7 +176,7 @@ import SiteLayout from '../layouts/SiteLayout.astro'
           <h2>How the two views stay in sync</h2>
         </div>
         <ol>
-          <li><strong>MIB reader</strong><span>The HDR file identifies the scan positions (scanX, scanY) and detector coordinates (kx, ky).</span></li>
+          <li><strong>MIB reader</strong><span>The HDR supplies the scan dimensions. Each MIB frame holds a detector image. The crystal crop preserves the original 256 × 256 detector samples at every selected position.</span></li>
           <li><strong>Analysis controller</strong><span>A browser worker uses your selection to calculate either a virtual image or a combined diffraction pattern.</span></li>
           <li><strong>Tile cache</strong><span>The viewer limits how much detector data and how many image tiles it keeps in memory.</span></li>
           <li><strong>Activity</strong><span>Use the counters above to see how many tiles the viewer read from the file or found in the cache.</span></li>
@@ -162,31 +192,49 @@ import SiteLayout from '../layouts/SiteLayout.astro'
 </script>
 
 <style>
-  .stem-hero { padding: 5rem 0 3.5rem; background: radial-gradient(circle at 80% 10%, rgba(236, 72, 153, .15), transparent 34%), linear-gradient(145deg, #090b16, #171125 65%, #0b1220); color: #f8fafc; }
+  #stem-parallax { margin-top: 1.5rem; }
+  #stem-parallax-canvas { width: min(100%, 24rem); height: auto; image-rendering: pixelated; }
+  .stem-hero { padding: 1.3rem 0; background: radial-gradient(circle at 80% 10%, rgba(236, 72, 153, .15), transparent 34%), linear-gradient(145deg, #090b16, #171125 65%, #0b1220); color: #f8fafc; }
   .stem-hero-grid, .stem-explainer-grid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(18rem, .65fr); gap: clamp(2rem, 5vw, 5rem); align-items: center; }
-  .stem-hero h1 { max-width: 14ch; margin: .35rem 0 1rem; font-size: clamp(2.7rem, 7vw, 5.7rem); line-height: .94; letter-spacing: -.055em; }
-  .stem-lede { max-width: 64rem; color: #cbd5e1; font-size: clamp(1.05rem, 2vw, 1.3rem); line-height: 1.7; }
-  .stem-hero-actions { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1.7rem; }
-  .stem-quick-answer { padding: 1.5rem; border: 1px solid rgba(255,255,255,.18); border-radius: 1rem; background: rgba(15,23,42,.68); box-shadow: 0 1.25rem 4rem rgba(0,0,0,.24); }
+  .stem-hero h1 { max-width: 26ch; margin: .35rem 0 .65rem; font-size: clamp(1.85rem, 3vw, 2.6rem); line-height: 1.08; letter-spacing: -.035em; }
+  .stem-lede { max-width: 64rem; color: #cbd5e1; font-size: 1.05rem; line-height: 1.5; }
+  .stem-hero-actions, #stem-merlin:not([hidden]) { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin-top: .75rem; }
+  .stem-hero-actions .button { padding: .6rem .75rem; }
+  .stem-hero-actions .button[aria-pressed="false"] { box-shadow: none; color: white; border-color: #aba4bb; background: transparent; }
+  .stem-hero-actions a { color: #f1f5f9; font-size: .92rem; text-decoration: underline; }
+  .stem-hero .eyebrow { color: #c4b5fd; margin: 0; }
+  #stem-merlin button[aria-pressed="false"] { background: #fff; color: #481432; border-color: #b28ca2; }
+  #stem-downloads a { color: #82174b; text-decoration: underline; }
+  .stem-credit { margin: .6rem 0 0; font-size: .95rem; }
+  .stem-credit a { color: #f9a8d4; text-decoration: underline; }
+  .stem-quick-answer { padding: 1rem; border: 1px solid rgba(255,255,255,.18); border-radius: 1rem; background: rgba(15,23,42,.68); box-shadow: 0 1.25rem 4rem rgba(0,0,0,.24); }
   .stem-quick-answer strong { color: #f9a8d4; text-transform: uppercase; letter-spacing: .12em; }
-  .stem-quick-answer p { color: #dbeafe; line-height: 1.6; }
-  .stem-workspace { padding: 3.5rem 0 4rem; background: #eef1f5; color: #101827; }
-  .stem-workspace-heading, .stem-evidence > header { display: flex; justify-content: space-between; gap: 2rem; align-items: end; }
-  .stem-workspace-heading h2, .stem-explainer h2 { margin: .2rem 0; font-size: clamp(2rem, 4vw, 3.6rem); letter-spacing: -.04em; }
-  #stem-status { max-width: 34rem; padding: .75rem 1rem; border-radius: .7rem; background: #fff; color: #475569; }
-  .stem-source-bar { display: grid; grid-template-columns: minmax(14rem, 1fr) repeat(3, auto); gap: 1rem; align-items: end; margin-top: 1.5rem; padding: 1rem; border: 1px solid #d5dae2; border-radius: .9rem; background: #fff; }
+  .stem-quick-answer p { color: #dbeafe; line-height: 1.4; margin: .4rem 0 0; }
+  .stem-workspace { padding: 1rem 0 3rem; background: #eef1f5; color: #101827; }
+  .stem-workspace-heading, .stem-evidence > header { display: flex; justify-content: space-between; gap: 1rem; align-items: center; }
+  .stem-explainer h2 { margin: .2rem 0; font-size: clamp(1.35rem, 2.5vw, 2rem); letter-spacing: -.03em; }
+  #stem-status { flex: 1; margin: 0; line-height: 1.35; color: #475569; }
+  .stem-source-bar { display: grid; grid-template-columns: minmax(12rem, 1fr) repeat(3, auto); gap: 1rem; align-items: end; margin-top: 1.5rem; padding: 1rem; border: 1px solid #d5dae2; border-radius: .9rem; background: #fff; }
   .stem-action-bar { display: flex; flex-wrap: wrap; gap: .65rem; margin: 1rem 0; }
   .stem-source-bar div, .stem-source-bar label { display: grid; gap: .3rem; }
-  .stem-source-bar span, .stem-source-summary { color: #64748b; }
-  .stem-source-bar input { max-width: 15rem; }
-  .stem-linked-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; margin-top: 1.25rem; }
+  .stem-source-bar span, .stem-source-summary { color: #475569; }
+  .stem-source-summary { overflow-wrap: anywhere; margin: .75rem 0; font-size: .93rem; }
+  .stem-source-bar input { width: 100%; max-width: 14rem; min-width: 0; }
+  .stem-linked-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; margin-top: .75rem; }
+  #stem-counts { white-space: pre-line; text-align: right; font-variant-numeric: tabular-nums; color: #481432; font-weight: 700; }
   .stem-view-card { overflow: hidden; border: 1px solid #d5dae2; border-radius: 1rem; background: #fff; box-shadow: 0 .8rem 2.5rem rgba(15,23,42,.08); }
   .stem-view-card > header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 1rem 1.1rem; border-bottom: 1px solid #e2e8f0; }
+  .stem-view-card > header p { margin: 0; }
   .stem-view-card header span { color: #9d174d; font-size: .74rem; font-weight: 800; letter-spacing: .11em; text-transform: uppercase; }
-  .stem-view-card h3 { margin: .15rem 0 0; font-size: 1.35rem; }
+  .stem-view-card h3 { margin: .15rem 0 0; font-size: 1.35rem; text-wrap: balance; }
   .stem-view-card > p { margin: .8rem 1.1rem 1.1rem; color: #64748b; }
-  .stem-canvas-shell { display: grid; min-height: 25rem; place-items: center; padding: 1rem; background: #06070c; background-image: linear-gradient(rgba(255,255,255,.025) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.025) 1px, transparent 1px); background-size: 18px 18px; }
-  .stem-canvas-shell canvas { width: min(100%, 34rem); max-height: 32rem; aspect-ratio: var(--stem-aspect, auto); image-rendering: pixelated; object-fit: contain; cursor: crosshair; border: 1px solid #334155; border-radius: .3rem; box-shadow: 0 0 3rem rgba(244,63,94,.15); }
+  .stem-canvas-shell { display: grid; grid-template-columns: minmax(0, 1fr); overflow: hidden; min-height: 25rem; place-items: center; padding: 1rem; background: #06070c; background-image: linear-gradient(rgba(255,255,255,.025) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.025) 1px, transparent 1px); background-size: 18px 18px; }
+  .stem-frame { position: relative; width: min(100%, 34rem); box-shadow: 0 0 3rem rgba(244,63,94,.15); }
+  .stem-canvas-shell canvas { display: block; width: 100%; height: auto; image-rendering: pixelated; cursor: crosshair; touch-action: none; }
+  #stem-marker, #stem-outline { position: absolute; pointer-events: none; }
+  #stem-marker { outline: 2px solid #111827; box-shadow: inset 0 0 0 2px #67e8f9; }
+  #stem-outline { inset: 0; width: 100%; height: 100%; fill: none; stroke: #67e8f9; stroke-width: 1.6; filter: drop-shadow(0 0 1.5px #000); }
+  #stem-outline :global(*) { vector-effect: non-scaling-stroke; }
   .stem-canvas-shell canvas:focus-visible { outline: 3px solid #38bdf8; outline-offset: 4px; }
   .stem-controls { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; padding: 1rem 1.1rem 0; }
   .stem-controls label { display: grid; gap: .35rem; color: #475569; font-size: .86rem; font-weight: 700; }
@@ -197,14 +245,31 @@ import SiteLayout from '../layouts/SiteLayout.astro'
   .stem-evidence dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .7rem; margin: 1rem 0 0; }
   .stem-evidence dl div { padding: .9rem; border: 1px solid #334155; border-radius: .65rem; background: #0b1220; }
   .stem-evidence dt { color: #94a3b8; font-size: .76rem; letter-spacing: .08em; text-transform: uppercase; }
-  .stem-evidence dd { margin: .4rem 0 0; font-weight: 750; }
+  .stem-evidence dd { margin: .4rem 0 0; font-weight: 750; overflow-wrap: anywhere; }
   .stem-evidence details { margin-top: 1rem; color: #cbd5e1; }
   .stem-evidence ol { max-height: 13rem; overflow: auto; font-family: ui-monospace, monospace; font-size: .8rem; }
   .stem-explainer { padding: 4rem 0 5rem; }
   .stem-explainer ol { display: grid; gap: .7rem; margin: 0; padding: 0; list-style: none; counter-reset: stem; }
   .stem-explainer li { display: grid; grid-template-columns: 9rem 1fr; gap: 1rem; padding: 1rem; border-top: 1px solid #d8dee8; counter-increment: stem; }
   .stem-explainer li span { color: #64748b; line-height: 1.55; }
-  @media (max-width: 900px) { .stem-hero-grid, .stem-explainer-grid, .stem-linked-grid { grid-template-columns: 1fr; } .stem-source-bar { grid-template-columns: 1fr 1fr; } .stem-evidence dl { grid-template-columns: 1fr 1fr; } }
-  @media (max-width: 600px) { .stem-source-bar, .stem-controls, .stem-evidence dl { grid-template-columns: 1fr; } .stem-workspace-heading, .stem-evidence > header { align-items: start; flex-direction: column; } .stem-canvas-shell { min-height: 18rem; } .stem-explainer li { grid-template-columns: 1fr; } }
+  @media (max-width: 1024px) { .stem-source-bar { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 900px) { .stem-hero-grid, .stem-explainer-grid, .stem-linked-grid { grid-template-columns: minmax(0, 1fr); gap: 1rem; } .stem-evidence dl { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 600px) {
+    .stem-hero { padding: 1rem 0; }
+    .stem-hero-actions .button { min-height: 42px; padding: .45rem .55rem; }
+    .stem-quick-answer { padding: 0; background: transparent; box-shadow: none; border: 0; }
+    .stem-quick-answer strong, .stem-lede { display: none; }
+    .stem-quick-answer p { line-height: 1.35; margin-top: 0; }
+    .stem-quick-answer .stem-credit { margin-top: .5rem; }
+    .stem-source-bar, .stem-controls, .stem-evidence dl { grid-template-columns: 1fr; }
+    .stem-workspace-heading { gap: .5rem; font-size: .9rem; }
+    .stem-evidence > header { align-items: start; flex-direction: column; gap: .4rem; }
+    .stem-canvas-shell { min-height: 18rem; padding: .6rem; }
+    .stem-explainer li { grid-template-columns: 1fr; }
+    .stem-view-card > header { gap: .5rem; padding: .75rem; }
+    .stem-view-card h3 { font-size: 1rem; }
+    #stem-counts { min-width: 8rem; font-size: .9rem; }
+    #stem-merlin .button { padding: .5rem .45rem; }
+  }
   @media (prefers-reduced-motion: reduce) { .stem-page * { scroll-behavior: auto !important; transition: none !important; } }
 </style>

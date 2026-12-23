@@ -1,0 +1,68 @@
+{
+  "schemaVersion": 1,
+  "input": {
+    "path": "tests/fixtures/program-checks/levels.tif",
+    "bytes": 133168,
+    "sha256": "e6b25fa7b2acfb06b86e79d71a4438edb04514edceb50d2829109e7061960c63"
+  },
+  "answeredBy": {
+    "reader": "rasterio 1.5.2 with GDAL 3.12.2",
+    "steps": "NumPy 2.5.5, SciPy 1.18.1, scikit-image 0.26.0",
+    "script": "scripts/program-checks/shapes.py"
+  },
+  "checks": [
+    {
+      "name": "spots-li",
+      "open": {},
+      "steps": [{ "threshold": { "above": "li" } }],
+      "expect": {
+        "width": 640,
+        "height": 480,
+        "components": 1,
+        "points": [
+          { "at": [0, 0], "values": [0.0] },
+          { "at": [639, 0], "values": [0.0] },
+          { "at": [320, 240], "values": [0.0] },
+          { "at": [213, 479], "values": [1.0] },
+          { "at": [639, 479], "values": [0.0] }
+        ],
+        "parts": [
+          [19200, 5837.0],
+          [19200, 5334.0],
+          [19200, 982.0],
+          [19200, 1445.0],
+          [19200, 4458.0],
+          [19200, 3641.0],
+          [19200, 2744.0],
+          [19200, 4629.0],
+          [19200, 2541.0],
+          [19200, 5030.0],
+          [19200, 2009.0],
+          [19200, 4563.0],
+          [19200, 5921.0],
+          [19200, 5620.0],
+          [19200, 2849.0],
+          [19200, 1545.0]
+        ]
+      },
+      "tolerance": { "value": 0, "mean": 0, "share": 0 }
+    },
+    {
+      "name": "spots-band",
+      "open": {},
+      "steps": [{ "threshold": { "above": 1200, "below": 5000 } }, { "objects": {} }],
+      "expect": {
+        "rowCount": 58,
+        "totalArea": 37506.0,
+        "columns": ["x", "y", "width", "height", "area", "centroidX", "centroidY"],
+        "rows": [
+          [119, 255, 92, 118, 3273.0, 156.5152765047357, 315.53880232202874],
+          [55, 39, 86, 62, 2718.0, 93.33811626195732, 69.50404709345106],
+          [435, 112, 83, 58, 2230.0, 467.26233183856505, 138.6286995515695],
+          [580, 202, 60, 48, 1904.0, 606.0856092436975, 225.87762605042016]
+        ]
+      },
+      "tolerance": { "value": 1e-6, "mean": 1e-6, "share": 0 }
+    }
+  ]
+}

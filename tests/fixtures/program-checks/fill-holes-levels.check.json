@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "input": {
+    "path": "tests/fixtures/program-checks/levels.tif",
+    "bytes": 133168,
+    "sha256": "e6b25fa7b2acfb06b86e79d71a4438edb04514edceb50d2829109e7061960c63"
+  },
+  "answeredBy": {
+    "reader": "rasterio 1.5.2 with GDAL 3.12.2",
+    "steps": "NumPy 2.5.5, SciPy 1.18.1, scikit-image 0.26.0",
+    "script": "scripts/program-checks/shapes.py"
+  },
+  "checks": [
+    {
+      "name": "spots-all-level-1",
+      "open": { "level": 1 },
+      "steps": [{ "threshold": { "below": 1500 } }, { "fillHoles": {} }, { "objects": {} }],
+      "expect": {
+        "rowCount": 1,
+        "totalArea": 293728.0,
+        "columns": ["x", "y", "width", "height", "area", "centroidX", "centroidY"],
+        "rows": [[0, 0, 640, 480, 293728.0, 321.39832770454296, 241.35594836038783]]
+      },
+      "tolerance": { "value": 1e-6, "mean": 1e-6, "share": 0 }
+    },
+    {
+      "name": "spots-small-level-1",
+      "open": { "level": 1 },
+      "steps": [{ "threshold": { "below": 1500 } }, { "fillHoles": { "maxArea": 60 } }],
+      "expect": {
+        "width": 320,
+        "height": 240,
+        "components": 1,
+        "points": [
+          { "at": [0, 0], "values": [1.0] },
+          { "at": [319, 0], "values": [1.0] },
+          { "at": [160, 120], "values": [1.0] },
+          { "at": [106, 239], "values": [0.0] },
+          { "at": [319, 239], "values": [1.0] }
+        ],
+        "parts": [
+          [4800, 3243.0],
+          [4800, 3377.0],
+          [4800, 4521.0],
+          [4800, 4401.0],
+          [4800, 3625.0],
+          [4800, 3838.0],
+          [4800, 4079.0],
+          [4800, 3578.0],
+          [4800, 4119.0],
+          [4800, 3461.0],
+          [4800, 4259.0],
+          [4800, 3595.0],
+          [4800, 3226.0],
+          [4800, 3303.0],
+          [4800, 4038.0],
+          [4800, 4391.0]
+        ]
+      },
+      "tolerance": { "value": 0, "mean": 0, "share": 0 }
+    }
+  ]
+}

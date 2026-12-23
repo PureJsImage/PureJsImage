@@ -12,7 +12,7 @@ than being presented as supported.
 
 The decoder covers common Part 1 grayscale, RGB, sYCC, palette, and alpha JP2
 files. It emits bounded output rows, reconstructs intersecting tile rows, and
-uses lower wavelet levels for large downscales. It still retains the compressed
+uses lower wavelet levels for large whole-image downscales. It retains the compressed
 codestream and selected-resolution component planes for the active tile row;
 single-tile full-resolution decode is therefore an explicit full-component
 memory fallback.
@@ -169,6 +169,8 @@ both lossless and lossy still images produced by independent encoders.
   display channel order
 - [x] Convert high-precision samples to `gray8`, `rgb8`, or `rgba8` with a
   documented rounding policy rather than truncating low bits accidentally
+- [x] Apply `window()` to grayscale JP2 samples before rounding to display bytes or resizing.
+- [x] Keep signed and high precision gray samples in the JP2 reader. Report the scale for unsigned gray below 8 bits.
 - [x] Emit bounded, ordered pixel blocks into the existing crop, resize, and
   encoder pipeline
 - [x] Support JP2-to-JPEG, JP2-to-PNG, JP2-to-WebP, crop, resize, and
@@ -183,7 +185,9 @@ the pinned common corpus does not require them.
 - [ ] Progression-order changes (`POC`)
 - [ ] Packed packet headers in main (`PPM`) and tile-part (`PPT`) headers
 - [x] Start-of-packet (`SOP`) and end-of-packet-header (`EPH`) markers
-- [ ] Tile-part length (`TLM`), packet length (`PLM`/`PLT`), component
+- [x] Check one packet length table (`PLT`) per tile part against the inline
+  packets, without SOP or EPH markers
+- [ ] Tile-part length (`TLM`), packet length (`PLM`), component
   registration (`CRG`), and comment (`COM`) markers
 - [x] Maxshift region-of-interest (`RGN`) reconstruction
 - [ ] Arbitrary unsigned and signed integer component precision up to the
@@ -208,12 +212,13 @@ These are valuable after ordinary static JP2 uploads work reliably.
 - [x] Public reduced-resolution decode that selects an existing wavelet
   resolution level before reconstruction
 - [x] Automatically choose the nearest useful wavelet resolution level for a
-  large resize instead of reconstructing discarded full-resolution samples
+  large whole-image resize. Crops use full-resolution samples so adjacent
+  colors do not bleed across the requested edges.
 - [ ] Precinct- and code-block-aware region decode for crops
 - [ ] Tile selection and tile-by-tile decode APIs for very large scientific,
   medical, scanned-document, or geospatial images
 - [ ] Progressive preview decode by quality layer
-- [ ] Optional 16-bit pipeline output when the shared pixel model supports it
+- [x] Request 16-bit output for high precision JP2 with `colorOutput: 'preserve'`. The default display uses 8 bits.
 - [ ] Raw Part 1 codestream (`.j2k`, `.j2c`, or `image/j2c`) decode through a
   separately detected public alias
 - [ ] Known EXIF, XMP, or application metadata carried in UUID/XML boxes, with

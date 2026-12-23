@@ -9,6 +9,7 @@ import {
 } from '../src/accelerators/wasm/avif.ts'
 import type { DecodeRequest, ImageCodec } from '../src/codec.ts'
 import { avifCodec } from '../src/codec-entries/avif.ts'
+import { av1ObuType } from '../src/codecs/av1.ts'
 import { parseAv1Frame } from '../src/codecs/av1-frame.ts'
 import {
   av1ToRgbaRegion,
@@ -16,17 +17,16 @@ import {
   decodeRestrictedAv1IntraRows,
 } from '../src/codecs/av1-intra.ts'
 import {
-  createAv1RestorationBandFilter,
-  applyAv1DeblockAndCdef,
-  type Av1PostFilterState,
   type Av1FilterPlane,
+  type Av1PostFilterState,
   type Av1RestorationPlaneState,
+  applyAv1DeblockAndCdef,
+  createAv1RestorationBandFilter,
 } from '../src/codecs/av1-post-filter.ts'
 import { inspectAvifBitstreams } from '../src/codecs/avif.ts'
 import { createAvifEncoder } from '../src/codecs/avif-encode.ts'
-import { Uint8ArraySink } from '../src/sink.ts'
-import { av1ObuType } from '../src/codecs/av1.ts'
 import { defaultImageLimits } from '../src/limits.ts'
+import { Uint8ArraySink } from '../src/sink.ts'
 import { MemorySource } from '../src/source.ts'
 
 const fox = 'fox.profile0.8bpc.yuv420'
@@ -48,7 +48,7 @@ const instantiate = async (variant: Variant = 'scalar') =>
     )
   ).instance
 
-const observe = (beforeBand?: () => void, variant: Variant = 'scalar') => {
+const observe = (beforeBand?: () => void, variant: Variant = 'scalar', minimumPixels = 16384) => {
   const counts = { loads: 0, calls: 0, successes: 0, deblock: 0, cdef: 0, tiles: 0 }
   const accelerator = createWasmAvifAcceleratorWithLoader(
     async (selected) => {
@@ -83,7 +83,7 @@ const observe = (beforeBand?: () => void, variant: Variant = 'scalar') => {
         },
       }
     },
-    { variant },
+    { variant, minimumPixels },
   )
   return { counts, codec: accelerator.accelerate(avifCodec) }
 }
@@ -105,6 +105,16 @@ const digest = async (
   }
   return { hash: hash.digest('hex'), rows }
 }
+
+it.each(variants)(
+  'uses the complete luma transform at clipped edges in a %s tile',
+  async (variant) => {
+    const source = new MemorySource(await readFile('test-fixtures/avif/cfl-edge-8.avif'))
+    const { codec, counts } = observe(undefined, variant, 1)
+    expect(await digest(codec, source)).toEqual(await digest(avifCodec, source))
+    expect(counts.tiles).toBe(1)
+  },
+)
 
 describe('AVIF restoration', () => {
   it.each([
@@ -165,6 +175,27 @@ describe('AVIF restoration', () => {
         if (name === fox) expect(counts.cdef).toBe(0)
         else expect(counts.cdef).toBeGreaterThan(1)
       }
+    }
+  })
+
+  it('skips deblocking at zero luma levels while accelerating CDEF and restoration', async () => {
+    const source = await fixture('sharp-qmatrix-q30-256x192')
+    const expected = await digest(avifCodec, source)
+    expect(expected.hash).toBe('896f85acc26b5af8627964c2f21228c1daa94a896e9d75d428c076f25a3b51b9')
+    for (const variant of variants) {
+      const { codec, counts } = observe(undefined, variant)
+      expect(await digest(codec, source)).toEqual(expected)
+      expect(counts.tiles).toBeGreaterThan(0)
+      expect(counts.cdef).toBeGreaterThan(0)
+      expect(counts.successes).toBeGreaterThan(0)
+
+      // The stream ABI advances even with a zero filter level. The standalone
+      // ABI should bypass deblocking entirely when tiles stay in TypeScript.
+      const standalone = observe(undefined, variant, 256 * 192 + 1)
+      expect(await digest(standalone.codec, source)).toEqual(expected)
+      expect(standalone.counts.tiles).toBe(0)
+      expect(standalone.counts.deblock).toBe(0)
+      expect(standalone.counts.cdef).toBeGreaterThan(0)
     }
   })
 
@@ -259,15 +290,24 @@ describe('AVIF restoration', () => {
       actual: decoder.decode(crop)[Symbol.asyncIterator](),
       expected: reference.decode(crop)[Symbol.asyncIterator](),
     }))
-    for (const { actual, expected } of readers)
-      expect(await actual.next()).toEqual(await expected.next())
+    const compareNext = async ({ actual, expected }: (typeof readers)[number]) => {
+      const block = await actual.next()
+      const referenceBlock = await expected.next()
+      expect(block.done).toBe(referenceBlock.done)
+      if (block.done || referenceBlock.done) return false
+      // The release callback depends on which decoder owns the backing storage.
+      expect({ ...block.value, release: undefined }).toEqual({
+        ...referenceBlock.value,
+        release: undefined,
+      })
+      return true
+    }
+    for (const reader of readers) expect(await compareNext(reader)).toBe(true)
     expect(counts.successes).toBeGreaterThan(0)
     fail = true
-    for (const { actual, expected } of readers) {
-      for (;;) {
-        const block = await actual.next()
-        expect(block).toEqual(await expected.next())
-        if (block.done) break
+    for (const reader of readers) {
+      while (await compareNext(reader)) {
+        // Drain each reader across the failure and its fallback.
       }
     }
     expect(counts.calls - counts.successes).toBe(1)
@@ -303,16 +343,20 @@ describe('AVIF restoration', () => {
     }
   })
 
-  it.each(variants)(
-    'matches every SGR parameter set on odd, high-contrast bands with %s',
-    async (variant) => {
+  // A 129-pixel band leaves one pixel after the first 128-pixel restoration tile.
+  it.each(
+    variants.flatMap((variant) => [
+      { variant, width: 155, height: 31 },
+      { variant, width: 129, height: 32 },
+    ]),
+  )(
+    'matches every SGR parameter set on high-contrast $width × $height bands with $variant',
+    async ({ variant, width, height }) => {
       const { codedImages } = await inspectAvifBitstreams(await fixture(fox))
       const coded = codedImages.find((image) => image.role === 'color')
       const obu = coded?.obus.find((o) => o.type === av1ObuType.frame)
       if (!coded || !obu) throw new Error('Missing AV1 frame header')
-      const width = 155,
-        height = 31,
-        unitSize = 128
+      const unitSize = 128
       const header = {
         ...parseAv1Frame(coded.sequence, obu.payload).header,
         frameHeight: height,

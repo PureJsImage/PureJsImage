@@ -7,13 +7,60 @@ decode, pixel-lossless Modular encoding, and coefficient-domain JPEG transcoding
 with exact JPEG reconstruction. Only the checked items below are implemented.
 
 
+## HDR gain maps
+
+- [x] Read and embed a single version 0 `jhgm` box with ISO 21496-1 metadata. Convert between raw and boxed inputs without recompressing the base or gain pixels. Check interoperability in both directions with ImageScript 4.4.1.
+- [x] Render an unrotated 8-bit sRGB or grayscale SDR base, optional straight alpha and a gray or RGB8 map to linear Float32 RGB or RGBA. Upsample smaller maps bilinearly and preserve values above SDR white.
+
+- [x] Keep compatible gain maps by default when converting JPEG XL to JPEG XL. Retain the compressed map when its geometry still matches. Crop, resize, rotate by quarter turns, flip, flop and auto-orient the map with the base.
+
+Ordinary decoding returns the SDR base. For an unprofiled 8-bit sRGB or gray SDR still with gain in the base color space, use `image.resize({ width: 800 }).jpegxl()` to retain compatible gain data. Geometry changes that rewrite the map require unprofiled gray8 or RGB8 gain samples. Padding needs a map whose zero sample is neutral. Crops can first expand a smaller map to the base grid. The encoder counts the embedded map against both working and output limits.
+
+Use `.jpegxl({ gainMap: false })` to remove the map. Use `.jpegxl({ gainMap: true })` to require it and fail if it is missing or incompatible. Raw codestreams cannot carry a map. Other pixel edits, such as grayscale conversion and arbitrary rotation, omit it by default. Malformed map data and exceeded byte limits can fail the operation.
+
+Both images must be stills with matching orientation and compatible aspect ratios. The gain image must be a Level 5 integer gray or RGB codestream without extra channels. Animation, alternate color profiles and Brotli-wrapped gain boxes are unsupported. The renderer requires unprofiled components and gain in the base color space.
+
+Import the helpers from `purejsimage/jpegxl`. In this example `source` is a JPEG XL file with a gain map, and `base` is the corresponding encoded base without the map.
+
+```ts
+import { readJpegXlGainMap, embedJpegXlGainMap, renderJpegXlGainMap } from 'purejsimage/jpegxl'
+
+const map = await readJpegXlGainMap(source)
+if (map) {
+  const output = await embedJpegXlGainMap(base, map.codestream, { metadata: map.metadata })
+  const hdr = await renderJpegXlGainMap(output, { displayBoost: 4 })
+  console.log(hdr.width, hdr.height, hdr.format)
+}
+```
+
+The renderer charges the full output against `maxDecodedBytes` before decoding either component. Allow 12 bytes per pixel for RGB or 16 for RGBA plus component decoding and row storage. Embedding allocates a new container subject to `maxOutputBytes`. It requires an encoded map. It does not estimate gain from two unrelated images.
+
+## Optional JPEG XL workers
+
+- [x] Decode independent bands of eligible 8–16-bit integer XYB stills, including grayscale and a single independent full-resolution alpha channel. Preserve pixels across restoration boundaries. Use at most two workers plus the caller for images of at least 6 megapixels with at least six group rows.
+- [x] Decode independent Modular groups of eligible gray, RGB and RGBA integer stills through 16 bits, at least 6 megapixels and at least two groups across. Use up to three workers plus the caller for full images. Crops, dependent groups and unsupported layouts stay sequential.
+- [x] Encode nonprogressive effort-1 lossy sRGB RGB8 images of at least 2,097,152 pixels with up to 256 groups. Up to three workers and the caller encode group batches. The caller assembles the final stream in order. Other lossy settings stay sequential.
+- [x] Encode independent lossless effort-1 Modular groups using up to three workers and the caller for multi-group images of at least 1,048,576 pixels. Keep encoded groups in order and retry missing work locally.
+- [x] Use a sampled reversible color transform and gradient contexts for large effort-1 RGB8 and RGBA8 groups. Preserve hidden colors, alpha and partial edge tiles.
+
+Use `await images.open(bytes, { threads: 3 })` or pass `threads` with the layout to `images.fromRaw()`. The default is one thread. Available processors, group count and memory limits cap the request. Each active VarDCT decode band, including the caller’s, reserves 160 MiB within `maxDecodedBytes` in addition to the final frame and original sections. Each extra Modular decode worker reserves 64 MiB alongside the active row band. Each extra encode worker reserves up to 16 MiB for lossy or 128 MiB for lossless within `maxWorkingBytes`. JavaScript heaps and module code cost extra. Small images and unsupported layouts run sequentially.
+
+Node loads workers on demand. Browsers need permission to load the same-origin module worker. If your bundler does not handle worker URLs, bundle `dist/browser-jpegxl-worker.js` as an ES module beside the calling bundle with that filename. No shared memory or cross-origin isolation is required. If workers are unavailable, the caller runs the codec locally. Cancellation stops the operation.
+
 ## Additional sample, color and animation qualification
 
+- [x] Read animation timing, embedded preview dimensions and extra channel descriptions with `inspectJpegXl()`. Estimate the packed bytes for one default output frame, including supported wide integer and floating-point formats.
+- [x] Try exact per-channel multipliers for 16-bit lossless grayscale, RGB and RGBA at efforts 5, 7 and 9. Keep the existing stream if the trial exceeds the working memory limit or saves no bytes.
 - [x] Render twelve independently encoded VarDCT inputs with integer or binary16/binary32/custom float color and alpha, straight and associated alpha, including linear HDR reference blends, with static alpha exact, blended alpha within 0.00000012 and linear color within 1/255 in Node and three browsers
 - [x] Check 24 mixed-alpha and wide-integer layouts against pinned libjxl 0.12.0 float output, including 24/31-bit integer alpha and integer color with Float32 alpha
 - [x] Independently decode custom floating fields, Float32 animations and lossy Modular float output; retain exact alpha and source semantics
 - [x] Compare RGB LUT8/LUT16 XYZ ICC output with LittleCMS and HLG/PQ/custom-primary associated-alpha forward output with pinned libjxl
 - [x] Preserve integer RGB ICC and integer GRAY ICC plus alpha through ordinary keepIcc JPEG XL output
+- [x] Apply `window()` in the original grayscale range, including low-bit-depth Modular images and grayscale ICC samples.
+  A window or extracted alpha channel cannot keep the source ICC profile.
+- [x] Keep the original gray sample range above 8 bits for measurements. Apply linear light conversion to pictures.
+- [x] Keep orientation and intrinsic size when saving an extracted alpha mask
+  as JPEG XL without changing its geometry.
 - [x] Read independent native float group crops under a budget below source-wide staging; verify isolated cold/warm resources against identical full native extraction
 
 Ordinary native Modular decoding accepts legal JPEG XL floating-point fields, including the independently checked 24-bit/8-exponent and 16-bit/4-exponent layouts, as finite Float32 rows. Integer gray/RGB with floating alpha emits normalized rgbaf32. Alpha may use unsigned depths through 31 bits. Opaque unsigned color through 31 bits retains exact gray32/rgb32 samples and depth on re-encode. Integer color with wide or floating alpha uses normalized Float32 and reports precision loss. Wider integer VarDCT display remains unsupported.
@@ -52,7 +99,7 @@ The older native CMYK RGBA8 helper retains its separate associated-alpha restric
 - [x] Twelve cross-feature workflows cover progressive selection, orientation, HDR and alpha fallback, high-depth native channels, animation timing, references, exact JPEG reconstruction, metadata invalidation, fragmented sources and strict fallback policy
 - [x] Twelve mutation families cover containers, entropy, Modular transforms, VarDCT reconstruction, progressive dependencies, animation, ICC and extra channels, exact JPEG data, writers, display conversion and worker/API limits
 - [x] Twelve resource cases cover stalled reads, section/frame/pixel/metadata limits, computation and fetch cancellation, sink failures, pending writes, early return, reuse and malformed late sections with zero managed ownership after cleanup
-- [x] Packed public imports and browser-safe conditional exports are checked on Node 22 and 24; the public API runs in Chromium, Firefox and WebKit
+- [x] CI checks packed imports and browser-safe conditional exports on Node.js 22, 24 and 26. The public API runs in Chromium, Firefox and WebKit.
 - [x] Evidence admission requires exact case identities, source revision, a clean checkout, raw hashes, measured thresholds and internally consistent summaries
 - [x] One bounded pull-request smoke gate runs pinned conformance plus M9 integration and hostile-input checks; full package, browser, fuzz, oracle, benchmark, memory and evidence matrices run locally
 
@@ -111,7 +158,7 @@ Ordinary native Modular CMYK with a supported embedded mft2 A2B0 profile accepts
 - [x] Known 8-bit PNG color signals are preserved; incompatible or unavailable color conversions fail explicitly
 - [x] Planner reports native format, sample depths, color semantics, source orientation, pushed crop and scale, conversions, encoder options and decoder working storage
 - [x] Planner reports full-frame VarDCT output and any decode performed while opening the decoder
-- [x] Nearest and linear-light filters bypass coefficient reduction; other eligible JPEG-derived resizes use reduced floating-point IDCT
+- [x] Crops, nearest and linear-light filters keep full-resolution samples. Other eligible JPEG-derived resizes use reduced floating-point IDCT.
 - [x] Bounded HTTP Range reads across segmented jxlp, operation cancellation and source reuse
 - [x] Browser workbench opens, inspects, resizes and exports representative native-depth, P3 and HDR inputs
 
@@ -272,6 +319,7 @@ PNG and relative-speed gates. Actual encoder backing-buffer ownership has separa
 and progressive one- or three-component 8-bit Huffman JPEGs in the coefficient domain, writes `jbrd`, and
 reconstructs and compares every source byte before exact-mode success. Its 250-file real JPEG archive, compression, speed, bounded sink-verification, and browser parity gates pass. Exact transcode
 walks APP metadata through EOI and requires Exif orientation absent or 1, Exif color absent or explicitly sRGB, and no ICC or the checked deterministic sRGB ICC.
+If the primary Exif directory has no orientation, a supported XMP orientation other than 1 also prevents transcoding.
 Pinned libjxl 0.12.0 reconstructs first-party grayscale output byte for byte. Four baseline and progressive grayscale files with odd dimensions, optimized Huffman tables, and restart markers also match pinned `djxl` grayscale pixels within one code.
 
 The checklist below preserves the initial decode roadmap and its original groupings.
@@ -491,6 +539,8 @@ decoder can ship before all of them are complete.
 - [ ] Arbitrary ICC conversion families and profile-defined HDR without supported transfer metadata
 - [x] Tone-mapping metadata, intensity target, luminance range, and a documented
   SDR conversion policy
+- [x] Apply the intensity target when decoding and encoding sRGB XYB VarDCT
+  images and grayscale XYB VarDCT images with the sRGB transfer curve and D65 white point
 - [ ] Wide-gamut Rec. 2020, Adobe RGB, ProPhoto RGB, and uncommon ICC profiles
 - [x] Ordinary static full-canvas Modular CMYK integer input through 16 bits with supported mft2 A2B0 profiles; straight sRGB rows, mixed integer/IEEE and associated alpha, constant 2x black/alpha grids, crops, resize and PNG/JPEG XL output checked against LittleCMS 2.17 in Node and three browsers
 - [x] Floating CMYK black in ordinary native Modular row conversion
@@ -500,6 +550,9 @@ decoder can ship before all of them are complete.
 - [x] Multiple alpha channels with explicit caller selection for the documented layouts
 - [x] Intrinsic-size, pixel-density, and bounded timestamp metadata
 - [x] Bounded metadata preservation for Exif, XMP/XML, and JUMBF
+- [x] Use `keepXmp()` on a still image to copy one UTF-8 packet unchanged
+  to AVIF or JPEG XL. The 16 MiB limit includes private metadata. The pipeline
+  rejects orientation changes when a packet is present.
 - [x] Bounded first-party decompression of `brob` metadata boxes
 - [ ] JPEG XL Level 10 features that remain within explicit project limits
 

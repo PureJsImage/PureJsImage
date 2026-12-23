@@ -1,11 +1,22 @@
-import type { DecodeRequest, EncodeRequest, ImageDecoder, ImageEncoder } from '../codec.ts'
+import { toSrgb } from '../canvas-color.ts'
+import type {
+  DecodeRequest,
+  DecoderOptions,
+  EncodeRequest,
+  ImageDecoder,
+  ImageEncoder,
+} from '../codec.ts'
+import type { PixelColorSemantics } from '../color.ts'
+import { cropPixelBlocks } from '../crop.ts'
 import { invalidInput, truncatedInput, unsupportedOperation } from '../errors.ts'
 import type { ImageLimits } from '../limits.ts'
-import type { PixelBlock, PixelFormat } from '../pixel.ts'
+import { renderSrgb } from '../pipeline-color.ts'
+import { hasCompleteRows, type PixelBlock, type PixelFormat } from '../pixel.ts'
 import type { ImageSink } from '../sink.ts'
 import type { ImageSource } from '../source.ts'
-import { headerBytes, endMarker, type QoiDescription, describeQoi } from './qoi.ts'
+import { describeQoi, endMarker, headerBytes, type QoiDescription } from './qoi.ts'
 import { SourceCursor } from './source-cursor.ts'
+
 const blockRows = 32
 const qoiOpRgb = 0xfe
 const qoiOpRgba = 0xff
@@ -19,6 +30,8 @@ const hash = (red: number, green: number, blue: number, alpha: number): number =
   (red * 3 + green * 5 + blue * 7 + alpha * 11) & 63
 
 class QoiDecoder implements ImageDecoder {
+  readonly colorSemantics?: PixelColorSemantics
+  readonly #display?: (bytes: Uint8Array) => void
   readonly width: number
   readonly height: number
   readonly pixelFormat: 'rgb8' | 'rgba8'
@@ -31,28 +44,61 @@ class QoiDecoder implements ImageDecoder {
   readonly #source: ImageSource
   readonly #description: QoiDescription
 
-  constructor(source: ImageSource, description: QoiDescription) {
+  constructor(source: ImageSource, description: QoiDescription, options: DecoderOptions) {
     this.#source = source
     this.#description = description
     this.width = description.width
     this.height = description.height
     this.pixelFormat = description.channels === 4 ? 'rgba8' : 'rgb8'
+    if (description.colorspace === 1) {
+      if (!options.displayWindow && renderSrgb(options)) {
+        this.#display = toSrgb(description.channels, 1)
+      } else {
+        this.colorSemantics = {
+          family: 'rgb',
+          primaries: 'srgb',
+          transfer: { kind: 'linear' },
+          matrix: 'identity',
+          range: 'full',
+          alpha: description.channels === 4 ? 'straight' : 'none',
+          provenance: 'container-signaled',
+        }
+      }
+    }
   }
 
-  async *decode(request: DecodeRequest = {}): AsyncGenerator<PixelBlock> {
-    if (
-      (request.x !== undefined && request.x !== 0) ||
-      (request.y !== undefined && request.y !== 0) ||
-      (request.width !== undefined && request.width !== this.width) ||
-      (request.height !== undefined && request.height !== this.height) ||
-      request.scaleDenominator !== undefined
-    ) {
-      throw unsupportedOperation('QOI region and scaled decode are unsupported')
+  decode(request: DecodeRequest = {}): AsyncIterable<PixelBlock> {
+    if (request.scaleDenominator !== undefined) {
+      throw unsupportedOperation('QOI scaled decode is unsupported')
     }
+    const { x = 0, y = 0 } = request
+    const { width = this.width - x, height = this.height - y } = request
+    if (
+      ![x, y, width, height].every(Number.isSafeInteger) ||
+      x < 0 ||
+      y < 0 ||
+      width < 1 ||
+      height < 1 ||
+      x + width > this.width ||
+      y + height > this.height
+    ) {
+      throw invalidInput('QOI decode region is invalid')
+    }
+    // Each pixel depends on the ones before it, so a region still reads the whole stream.
+    return cropPixelBlocks(
+      this.#decodeRows(request.signal),
+      this.width,
+      this.height,
+      this.pixelFormat,
+      { x, y, width, height },
+    )
+  }
+
+  async *#decodeRows(signal: AbortSignal | undefined): AsyncGenerator<PixelBlock> {
     const cursor = new SourceCursor(
       this.#source,
       headerBytes,
-      request.signal === undefined ? {} : { signal: request.signal },
+      signal === undefined ? {} : { signal },
     )
     const index = new Uint32Array(64)
     let red = 0
@@ -118,6 +164,8 @@ class QoiDecoder implements ImageDecoder {
         if (channels === 4) output[target + 3] = alpha
       }
       decoded += blockPixels
+      // The QOI index and deltas always use the original samples.
+      this.#display?.(output)
       yield {
         x: 0,
         y: firstRow,
@@ -126,6 +174,7 @@ class QoiDecoder implements ImageDecoder {
         stride: this.width * channels,
         format: this.pixelFormat,
         data: output,
+        ...(this.colorSemantics && { colorSemantics: this.colorSemantics }),
       }
     }
     if (run !== 0) throw invalidInput('QOI decoded pixel count ends inside a run')
@@ -143,7 +192,11 @@ interface QoiEncoderOptions {
   readonly colorspace: 0 | 1
 }
 
-const encoderOptions = (options: unknown, pixelFormat: PixelFormat): QoiEncoderOptions => {
+const encoderOptions = ({
+  options,
+  pixelFormat,
+  colorSemantics,
+}: EncodeRequest): QoiEncoderOptions => {
   if (typeof options !== 'object' || options === null || Array.isArray(options)) {
     throw invalidInput('QOI encoder options must be an object')
   }
@@ -152,7 +205,10 @@ const encoderOptions = (options: unknown, pixelFormat: PixelFormat): QoiEncoderO
   if (channelOption !== undefined && channelOption !== 3 && channelOption !== 4) {
     throw invalidInput('QOI channels must be 3 or 4')
   }
-  const colorspaceOption = record.colorspace
+  const colorspaceOption =
+    record.colorspace === undefined && colorSemantics?.transfer.kind === 'linear'
+      ? 'linear'
+      : record.colorspace
   if (
     colorspaceOption !== undefined &&
     colorspaceOption !== 'srgb' &&
@@ -199,7 +255,7 @@ class QoiEncoder implements ImageEncoder {
     ) {
       throw unsupportedOperation(`QOI encoding does not support ${request.pixelFormat} pixels`)
     }
-    const options = encoderOptions(request.options, request.pixelFormat)
+    const options = encoderOptions(request)
     const header = new Uint8Array(headerBytes)
     const view = new DataView(header.buffer)
     header.set([0x71, 0x6f, 0x69, 0x66])
@@ -217,10 +273,7 @@ class QoiEncoder implements ImageEncoder {
       block.x !== 0 ||
       block.y !== this.#y ||
       block.width !== this.#width ||
-      block.height < 1 ||
-      block.format !== this.#format ||
-      block.stride < this.#width * sourceChannels ||
-      block.data.byteLength < block.stride * block.height ||
+      !hasCompleteRows(block, this.#format, this.#width * sourceChannels) ||
       this.#y + block.height > this.#height
     ) {
       throw invalidInput('QOI encoder received a non-sequential or malformed pixel block')
@@ -328,7 +381,8 @@ class QoiEncoder implements ImageEncoder {
 export const createQoiDecoder = async (
   source: ImageSource,
   limits: ImageLimits,
-): Promise<ImageDecoder> => new QoiDecoder(source, await describeQoi(source, limits))
+  options: DecoderOptions = {},
+): Promise<ImageDecoder> => new QoiDecoder(source, await describeQoi(source, limits), options)
 
 export const createQoiEncoder = async (
   sink: ImageSink,

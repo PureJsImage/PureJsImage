@@ -14,6 +14,7 @@ import {
 } from '../src/tiff/index.ts'
 import type { TiffDirectory, TiffDocument } from '../src/tiff/types.ts'
 import fixtureManifest from './fixtures/cog/manifest.json' with { type: 'json' }
+import { sceneRaster, tiff } from './support/programs/files.ts'
 
 const fixture = async (filename: string): Promise<Uint8Array> =>
   Uint8Array.from(await readFile(new URL(`./fixtures/cog/${filename}`, import.meta.url)))
@@ -92,7 +93,7 @@ describe('Cloud Optimized GeoTIFF compatibility corpus', () => {
         },
       ],
     })
-    expect(inspection.issues.map(({ code }) => code)).toEqual(['MISSING_INTERNAL_OVERVIEWS'])
+    expect(inspection.issues.map(({ code }) => code)).toEqual([])
 
     const dataset = await (await openScientific(bytes)).openDataset('series-0')
     expect(dataset.descriptor.spatialReference).toMatchObject({
@@ -112,6 +113,49 @@ describe('Cloud Optimized GeoTIFF compatibility corpus', () => {
       }),
     )
     expect(Array.from(blocks[0]?.data ?? [])).toEqual([3, 64, 125])
+  })
+
+  it('knows smaller copies, masks and empty tiles as GDAL stores them', async () => {
+    const raster = sceneRaster('uint8', 600, 520, 1)
+    const inspected = async (bytes: Uint8Array) => {
+      const { directories, issues } = await inspectCog(
+        await openTiffDocument(new MemorySource(bytes)),
+      )
+      return { roles: directories.map(({ role }) => role), issues: issues.map(({ code }) => code) }
+    }
+    expect(await inspected(tiff(raster, { tile: 256 }))).toEqual({
+      roles: ['image'],
+      issues: ['MISSING_INTERNAL_OVERVIEWS'],
+    })
+    const small = sceneRaster('uint8', 512, 300, 1)
+    expect(await inspected(tiff(small, { tile: 256 }))).toEqual({ roles: ['image'], issues: [] })
+
+    // The test writer puts the second directory after the pixels of the first one.
+    const bytes = tiff(raster, { tile: 256, half: true })
+    const view = new DataView(bytes.buffer)
+    const entry = (directory: number, tag: number) => {
+      const count = view.getUint16(directory, true)
+      for (let i = 0; i < count; i++) {
+        const at = directory + 2 + 12 * i
+        if (view.getUint16(at, true) === tag) return at + 8
+      }
+      throw Error(`There is no tag ${tag}`)
+    }
+    const first = view.getUint32(4, true)
+    const second = view.getUint32(first + 2 + 12 * view.getUint16(first, true), true)
+    const late = 'IFD_AFTER_IMAGE_DATA'
+    expect(await inspected(bytes)).toEqual({ roles: ['image', 'overview'], issues: [late] })
+    // GDAL gives an empty tile the offset 0 and the length 0.
+    for (const tag of [324, 325])
+      view.setUint32(view.getUint32(entry(first, tag), true) + 4, 0, true)
+    expect(await inspected(bytes)).toEqual({ roles: ['image', 'overview'], issues: [late] })
+    view.setUint32(entry(second, 254), 5, true)
+    expect(await inspected(bytes)).toEqual({
+      roles: ['image', 'mask'],
+      issues: ['MISSING_INTERNAL_OVERVIEWS', late],
+    })
+    view.setUint32(entry(second, 254), 0, true)
+    expect((await inspected(bytes)).issues).toContain('MULTIPLE_TOP_LEVEL_IMAGES')
   })
 
   it('decodes tiled BigTIFF LZW RGBA and component nodata', async () => {
@@ -249,7 +293,8 @@ describe('Cloud Optimized GeoTIFF compatibility corpus', () => {
 
   it('keeps the compression audit synchronized and names unsupported IDs explicitly', async () => {
     const implementedIds = [
-      1, 2, 3, 4, 5, 6, 7, 8, 32773, 32946, 33003, 33005, 34676, 34677, 34887, 50000, 50001,
+      1, 2, 3, 4, 5, 6, 7, 8, 32773, 32946, 33003, 33005, 34676, 34677, 34712, 34887, 50000, 50001,
+      50002,
     ]
     expect(
       tiffCompressionCapabilities
@@ -262,18 +307,16 @@ describe('Cloud Optimized GeoTIFF compatibility corpus', () => {
     })
     expect(tiffCompressionCapability(34712)).toMatchObject({
       name: 'JPEG 2000',
-      status: 'not-implemented',
+      status: 'fully-tested',
     })
     expect(tiffCompressionCapability(50002)).toMatchObject({
       name: 'JPEG XL',
-      status: 'not-implemented',
+      status: 'fully-tested',
     })
 
     const base = await fixture('classic-packbits-gray.tif')
     for (const [id, name] of [
       [32809, 'ThunderScan'],
-      [34712, 'JPEG 2000'],
-      [50002, 'JPEG XL'],
       [65000, 'Unknown TIFF compression'],
     ] as const) {
       const document = await openTiffDocument(new MemorySource(setClassicCompression(base, id)))

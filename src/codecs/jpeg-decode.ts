@@ -3,12 +3,16 @@ import {
   type DecodeScalePlan,
   type DecodeScales,
   decodeScales,
+  type JpegSubsampling,
+  jpegSubsampling,
   jpegWorkingFrame,
   plannedDecodeScale,
+  subsampling,
 } from '../decode-scale.ts'
 import { invalidInput } from '../errors.ts'
 import { type ImageLimits, validateImageDimensions } from '../limits.ts'
 import { type PixelBlock, resumePixelBlocks } from '../pixel.ts'
+import type { ScientificPlaneStorage } from '../scientific/dataset.ts'
 import type { ImageSource } from '../source.ts'
 import type { JpegAcceleration } from './jpeg.ts'
 import {
@@ -19,6 +23,7 @@ import {
   type JpegRegion,
   parseBaselineJpegSource,
   parseCoefficientJpegSource,
+  type ThumbnailDecoder,
 } from './jpeg-baseline.ts'
 
 const region = (width: number, height: number, request: DecodeRequest = {}): JpegRegion => {
@@ -45,6 +50,14 @@ const region = (width: number, height: number, request: DecodeRequest = {}): Jpe
   }
   return { x, y, width: outputWidth, height: outputHeight }
 }
+
+// One MCU row is the smallest part. Entropy decoding only moves down.
+const mcuRows = (jpeg: BaselineJpeg | JpegCoefficientRenderImage): ScientificPlaneStorage => ({
+  tile: [jpeg.width, Math.min(jpeg.height, jpeg.maximumVerticalSampling * 8)],
+  forward: true,
+  // The colors of the last rows are smoothed with the rows below them.
+  ahead: 1,
+})
 
 const scaleDenominator = (request: DecodeRequest): 1 | 2 | 4 | 8 => {
   const scale = request.scaleDenominator ?? 1
@@ -90,7 +103,9 @@ class JpegDecoder implements ImageDecoder {
     scaledDecode: true,
     progressive: false,
   })
+  readonly storage?: ScientificPlaneStorage
   readonly [decodeScales]?: DecodeScales
+  readonly [jpegSubsampling]: JpegSubsampling | undefined
   readonly #jpeg: BaselineJpeg
   readonly #accelerations: readonly JpegAcceleration[]
   readonly #tolerantDecoding: boolean
@@ -102,10 +117,12 @@ class JpegDecoder implements ImageDecoder {
   ) {
     this.width = jpeg.width
     this.height = jpeg.height
+    this[jpegSubsampling] = subsampling(jpeg.components)
     this.#jpeg = jpeg
     this.#accelerations = accelerations
     this.#tolerantDecoding = tolerantDecoding
     if (!accelerations.length) {
+      this.storage = mcuRows(jpeg)
       this[decodeScales] = ([first = 1, ...others]) =>
         decodeBaselineJpeg(
           jpeg,
@@ -143,15 +160,26 @@ class JpegDecoder implements ImageDecoder {
       )
       return
     }
-    yield* decodeBaselineJpeg(this.#jpeg, output, scale, undefined, this.#tolerantDecoding)
+    yield* decodeBaselineJpeg(
+      this.#jpeg,
+      output,
+      scale,
+      undefined,
+      this.#tolerantDecoding,
+      undefined,
+      undefined,
+      request.counter,
+    )
   }
 }
 
 class ProgressiveJpegDecoder implements ImageDecoder {
+  readonly [jpegSubsampling]: JpegSubsampling | undefined
   readonly width: number
   readonly height: number
   readonly pixelFormat = 'rgb8' as const
   readonly capabilities: ImageDecoder['capabilities']
+  readonly storage: ScientificPlaneStorage
   readonly #jpeg: JpegCoefficientRenderImage
 
   readonly #acceleration: JpegAcceleration | undefined
@@ -165,6 +193,8 @@ class ProgressiveJpegDecoder implements ImageDecoder {
     this.height = jpeg.height
     this.#jpeg = jpeg
     this.#acceleration = acceleration
+    this.storage = mcuRows(jpeg)
+    this[jpegSubsampling] = subsampling(jpeg.components)
     this.capabilities = Object.freeze({
       sequential: true,
       regionDecode: false,
@@ -176,7 +206,7 @@ class ProgressiveJpegDecoder implements ImageDecoder {
   async *decode(request: DecodeRequest = {}): AsyncGenerator<PixelBlock> {
     const scale = scaleDenominator(request)
     const output = region(Math.ceil(this.width / scale), Math.ceil(this.height / scale), request)
-    const reference = decodeProgressiveJpeg(this.#jpeg, output, scale)
+    const reference = decodeProgressiveJpeg(this.#jpeg, output, scale, request.counter)
     if (this.#acceleration?.renderCoefficients) {
       let blocks: AsyncIterable<PixelBlock> | undefined
       try {
@@ -200,6 +230,7 @@ export const createJpegDecoder = async (
   limits: ImageLimits,
   options: Readonly<DecoderOptions> & DecodeScalePlan = {},
   accelerations: readonly JpegAcceleration[] = [],
+  thumbnail?: ThumbnailDecoder,
 ): Promise<ImageDecoder> => {
   const applyIcc = options.preserveIcc !== true
   const budget = options[jpegWorkingFrame]
@@ -207,7 +238,11 @@ export const createJpegDecoder = async (
   if (baseline) {
     validateImageDimensions(baseline.width, baseline.height, 1, limits)
     if (budget) budget.check({ ...baseline, storage: 'bands' })
-    return new JpegDecoder(baseline, accelerations, options.tolerantDecoding === true)
+    return new JpegDecoder(
+      thumbnail && !budget ? { ...baseline, thumbnail } : baseline,
+      accelerations,
+      options.tolerantDecoding === true,
+    )
   }
   for (const acceleration of accelerations) {
     if (!acceleration.progressiveCoefficients) continue

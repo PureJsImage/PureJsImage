@@ -1,19 +1,32 @@
-import { invalidInput, limitExceeded, truncatedInput, unsupportedOperation } from '../../errors.ts'
+import { type AbortOptions, throwIfAborted } from '../../abort.ts'
+import {
+  ImageError,
+  invalidInput,
+  limitExceeded,
+  truncatedInput,
+  unsupportedOperation,
+} from '../../errors.ts'
 import type { ImageLimitOptions, ImageLimits } from '../../limits.ts'
-import { resolveLimits, validateImageDimensions } from '../../limits.ts'
-import { rasterSampleBytes, type RasterBlock, type RasterSampleType } from '../../raster.ts'
+import { resolveDeclaredLimits, resolveLimits, validateImageDimensions } from '../../limits.ts'
+import { type RasterBlock, type RasterSampleType, rasterSampleBytes } from '../../raster.ts'
 import {
   createImageSource,
-  readExactly,
   type ImageInput,
   type ImageSource,
   type ImageSourceReadOptions,
+  MemorySource,
+  readExactly,
 } from '../../source.ts'
+import type { ScientificPlaneStorage } from '../dataset.ts'
 import type {
   MultidimensionalRasterDataset,
   RasterChannelInfo,
   RasterPlaneRequest,
 } from '../legacy-dataset.ts'
+import { rawRows } from '../raw-rows.ts'
+import { openFitsGzip } from './fits-compression.ts'
+import { type FitsTable, openFitsTable } from './fits-tables.ts'
+import { type FitsTileLayout, parseFitsTileLayout, readFitsTiles } from './fits-tiles.ts'
 
 const cardBytes = 80
 const blockBytes = 2_880
@@ -21,7 +34,7 @@ const supportedBitpix = new Set([8, 16, 32, 64, -32, -64])
 
 export type FitsHeaderValue = string | boolean | number | bigint
 
-/** One immutable 80-byte FITS header card. Repeated COMMENT and HISTORY cards are retained. */
+/** One immutable 80-byte FITS header card. Repeated cards retain their order. */
 export interface FitsHeaderCard {
   readonly keyword: string
   readonly kind: 'value' | 'comment' | 'history' | 'blank' | 'end' | 'other'
@@ -36,8 +49,11 @@ export interface FitsHdu {
   readonly index: number
   readonly primary: boolean
   readonly extensionType?: string
+  /** For a tiled image these are the logical image BITPIX and axes. The cards describe the table. */
   readonly bitpix: number
   readonly dimensions: readonly number[]
+  readonly compression?: string
+  readonly tileDimensions?: readonly number[]
   readonly dataByteOffset: number
   readonly dataByteLength: number
   readonly canOpenRaster: boolean
@@ -46,12 +62,15 @@ export interface FitsHdu {
   readonly cards: readonly FitsHeaderCard[]
 }
 
-export interface FitsOpenOptions extends ImageLimitOptions {
+export interface FitsOpenOptions extends ImageLimitOptions, AbortOptions {
+  /** Explicit HCOMPRESS_1 and PLIO_1 support from purejsimage/scientific/astronomy. */
+  readonly tileDecoders?: NonNullable<FitsTileLayout['decoders']>
   readonly rowsPerBlock?: number
+  /** Total 2880-byte header blocks across all HDUs. Defaults to 1024. */
   readonly maxHeaderBlocks?: number
 }
 
-/** A FITS primary array or IMAGE extension exposed as a lazy numeric raster. */
+/** A FITS primary array, IMAGE extension or tiled image exposed as a lazy numeric raster. */
 export interface FitsDataset extends MultidimensionalRasterDataset {
   readonly format: 'fits'
   readonly hdu: FitsHdu
@@ -64,13 +83,13 @@ export interface FitsDataset extends MultidimensionalRasterDataset {
 }
 
 /**
- * Parsed FITS document metadata. Opening the document reads headers but leaves
- * image arrays lazy. `openImage()` rejects tables, compressed images, random
- * groups, BITPIX=64 arrays, and arrays with more than three axes.
+ * Header and table inspection with lazy image access. Whole-file gzip first
+ * inflates the file into bounded memory. Tiled images retain direct range reads.
  */
 export interface FitsDocument {
   readonly hdus: readonly FitsHdu[]
   readonly sourceBytesRead: number
+  openTable(index: number): Promise<FitsTable>
   openImage(index: number): Promise<FitsDataset>
   /** Open one XY slice while preserving higher-axis selection in the caller's descriptor. */
   openImageSlice(index: number, higherAxisIndices: readonly number[]): Promise<FitsDataset>
@@ -79,16 +98,27 @@ export interface FitsDocument {
 interface ParsedHdu extends FitsHdu {
   readonly pcount: number
   readonly gcount: number
+  readonly tiles?: FitsTileLayout
+  readonly unsupportedReason?: string
 }
 
 class CountingSource implements ImageSource {
   readonly size: number
   readonly #source: ImageSource
-  bytesRead = 0
+  #bytesRead: number
+  readonly #compressed: boolean
+  #firstHeader: Uint8Array | undefined
 
-  constructor(source: ImageSource) {
+  constructor(source: ImageSource, prefetched: Uint8Array | number) {
     this.#source = source
     this.size = source.size
+    this.#compressed = typeof prefetched === 'number'
+    this.#bytesRead = typeof prefetched === 'number' ? prefetched : prefetched.byteLength
+    this.#firstHeader = typeof prefetched === 'number' ? undefined : prefetched
+  }
+
+  get bytesRead(): number {
+    return this.#bytesRead
   }
 
   async read(
@@ -96,8 +126,13 @@ class CountingSource implements ImageSource {
     length: number,
     options: Readonly<ImageSourceReadOptions> = {},
   ): Promise<Uint8Array> {
+    if (this.#firstHeader && offset === 0 && length === this.#firstHeader.byteLength) {
+      const first = this.#firstHeader
+      this.#firstHeader = undefined
+      return first
+    }
     const data = await this.#source.read(offset, length, options)
-    this.bytesRead += data.byteLength
+    if (!this.#compressed) this.#bytesRead += data.byteLength
     return data
   }
 }
@@ -166,7 +201,6 @@ const parseQuotedString = (raw: string): string => {
 }
 
 const parseHeaderValue = (raw: string): FitsHeaderValue => {
-  if (raw.length === 0) throw invalidInput('FITS value card has an empty value field')
   if (raw.startsWith("'")) return parseQuotedString(raw)
   if (raw === 'T') return true
   if (raw === 'F') return false
@@ -214,18 +248,34 @@ const parseCard = (raw: string): FitsHeaderCard => {
   return Object.freeze({
     keyword,
     kind: 'value',
-    value: parseHeaderValue(split.value),
+    // A blank FITS value field denotes an undefined value, including before a comment.
+    ...(split.value.length === 0 ? {} : { value: parseHeaderValue(split.value) }),
     ...(split.comment === undefined ? {} : { comment: split.comment }),
     raw,
   })
 }
 
+// The size, the type and the scale of an image or a table column.
+const arrayKeyword =
+  /^(?:SIMPLE|XTENSION|BITPIX|NAXIS\d*|PCOUNT|GCOUNT|GROUPS|BSCALE|BZERO|BLANK|THEAP|TFIELDS|T(?:BCOL|DIM|FORM|NULL|SCAL|TYPE|ZERO)\d+|Z(?:BITPIX|BLANK|CMPTYPE|DITHER0|IMAGE|MASKCMP|NAXIS\d*|QUANTIZ|SCALE|TABLE|ZERO|(?:NAME|TILE|VAL|FORM|CTYP)\d+))$/u
+
+// Hubble files put several numbers into cards of one keyword, for example D2IM1 = 'EXTVER: 1'.
+const recordValue =
+  /^([A-Z_]\w*(?:\.\d+)?(?:\.[A-Z_]\w*(?:\.\d+)?)*): +([+-]?(?:\.\d+|\d+(?:\.\d*)?)(?:[DE][+-]?\d+)?)$/iu
+
+// FITS 4.0 §4.1.2.3 leaves a repeated value indeterminate. Astropy and CFITSIO read the first.
 const valueCards = (cards: readonly FitsHeaderCard[]): ReadonlyMap<string, FitsHeaderValue> => {
   const values = new Map<string, FitsHeaderValue>()
-  for (const card of cards) {
-    if (card.kind !== 'value' || card.value === undefined) continue
-    if (values.has(card.keyword)) throw invalidInput(`FITS header repeats ${card.keyword}`)
-    values.set(card.keyword, card.value)
+  for (const { kind, keyword, value } of cards) {
+    if (kind !== 'value' || value === undefined) continue
+    const record = typeof value === 'string' ? recordValue.exec(value) : null
+    // Astropy names such a value D2IM1.EXTVER.
+    const name = record && `${keyword}.${record[1]}`
+    if (record && name && !values.has(name)) values.set(name, parseHeaderValue(record[2] ?? ''))
+    const previous = values.get(keyword)
+    if (previous === undefined) values.set(keyword, value)
+    else if (previous !== value && arrayKeyword.test(keyword))
+      throw invalidInput(`FITS header repeats ${keyword}`)
   }
   return values
 }
@@ -266,13 +316,14 @@ const readHeader = async (
   source: ImageSource,
   offset: number,
   maxHeaderBlocks: number,
+  options: Readonly<AbortOptions>,
 ): Promise<{ readonly cards: readonly FitsHeaderCard[]; readonly nextOffset: number }> => {
   const cards: FitsHeaderCard[] = []
   for (let block = 0; block < maxHeaderBlocks; block += 1) {
     const blockOffset = offset + block * blockBytes
     if (blockOffset + blockBytes > source.size)
       throw truncatedInput('FITS header is truncated or missing END')
-    const bytes = await readExactly(source, blockOffset, blockBytes)
+    const bytes = await readExactly(source, blockOffset, blockBytes, options)
     for (const byte of bytes) {
       if (byte < 0x20 || byte > 0x7e) throw invalidInput('FITS header contains non-ASCII content')
     }
@@ -288,7 +339,7 @@ const readHeader = async (
       }
     }
   }
-  throw limitExceeded(`FITS header exceeds ${maxHeaderBlocks} blocks`)
+  throw limitExceeded('FITS exceeds maxHeaderBlocks')
 }
 
 const parseHdu = async (
@@ -296,8 +347,10 @@ const parseHdu = async (
   index: number,
   offset: number,
   maxHeaderBlocks: number,
+  options: Readonly<AbortOptions>,
+  decoders?: FitsTileLayout['decoders'],
 ): Promise<{ readonly hdu: ParsedHdu; readonly nextOffset: number }> => {
-  const header = await readHeader(source, offset, maxHeaderBlocks)
+  const header = await readHeader(source, offset, maxHeaderBlocks, options)
   const primary = index === 0
   const values = valueCards(header.cards)
   if (primary && values.get('SIMPLE') !== true)
@@ -307,12 +360,12 @@ const parseHdu = async (
     throw invalidInput('FITS extension requires a string XTENSION value')
   }
   const extensionType = typeof extensionValue === 'string' ? extensionValue.trim() : undefined
-  const bitpix = requiredNumber(values, 'BITPIX')
+  let bitpix = requiredNumber(values, 'BITPIX')
   if (!supportedBitpix.has(bitpix)) throw invalidInput(`FITS BITPIX ${bitpix} is invalid`)
   const naxis = requiredNumber(values, 'NAXIS')
   if (naxis < 0 || naxis > 999) throw invalidInput('FITS NAXIS must be between 0 and 999')
   requiredOrder(header.cards, primary, naxis)
-  const dimensions: number[] = []
+  let dimensions: number[] = []
   for (let axis = 1; axis <= naxis; axis += 1) {
     const dimension = requiredNumber(values, `NAXIS${axis}`)
     if (dimension < 0) throw invalidInput(`FITS NAXIS${axis} must be non-negative`)
@@ -334,29 +387,68 @@ const parseHdu = async (
   const dataByteOffset = header.nextOffset
   const paddedEnd = alignBlock(BigInt(dataByteOffset) + dataLength)
   if (paddedEnd > BigInt(source.size)) throw truncatedInput('FITS data unit is truncated')
-  const imageType = primary || extensionType === 'IMAGE'
-  const canOpenRaster =
-    imageType &&
-    naxis >= 1 &&
-    naxis <= 3 &&
-    dimensions.every((dimension) => dimension > 0) &&
-    bitpix !== 64 &&
-    (primary || (pcount === 0 && gcount === 1))
+  let tiles: FitsTileLayout | undefined
+  let compression: string | undefined
+  let unsupportedReason: string | undefined
+  if (extensionType === 'BINTABLE' && values.get('ZIMAGE') === true) {
+    if (bitpix !== 8 || naxis !== 2 || gcount !== 1)
+      throw invalidInput('FITS tiled image requires a two-axis binary table')
+    const method = values.get('ZCMPTYPE')
+    if (typeof method !== 'string' || !method) throw invalidInput('Missing FITS ZCMPTYPE')
+    compression = method
+    bitpix = requiredNumber(values, 'ZBITPIX')
+    if (!supportedBitpix.has(bitpix)) throw invalidInput('Invalid FITS ZBITPIX')
+    const rank = requiredNumber(values, 'ZNAXIS')
+    if (rank < 1 || rank > 99) throw invalidInput('FITS ZNAXIS must be between 1 and 99')
+    dimensions = []
+    for (let axis = 1; axis <= rank; axis++) {
+      const length = requiredNumber(values, `ZNAXIS${axis}`)
+      if (length < 1) throw invalidInput('FITS ZNAXIS dimensions must be positive')
+      dimensions.push(length)
+    }
+    try {
+      tiles = parseFitsTileLayout(
+        values,
+        dimensions,
+        bitpix,
+        compression,
+        dataByteOffset,
+        dataByteLength,
+        decoders,
+      )
+    } catch (error) {
+      // Unsupported compression in one HDU must not hide other images or tables.
+      if (!(error instanceof ImageError) || error.code !== 'UNSUPPORTED_OPERATION') throw error
+      unsupportedReason = error.message
+    }
+  }
+  if (
+    bitpix === 64 &&
+    ((values.get('BSCALE') ?? 1) !== 1 ||
+      ((values.get('BZERO') ?? 0) !== 0 && values.get('BZERO') !== 1n << 63n) ||
+      values.has('BLANK'))
+  )
+    unsupportedReason =
+      'FITS BITPIX=64 requires exact signed or pseudo-unsigned samples without BLANK'
   const canOpenScientificRaster =
-    imageType &&
-    naxis >= 1 &&
-    dimensions.every((dimension) => dimension > 0) &&
-    bitpix !== 64 &&
-    (primary || (pcount === 0 && gcount === 1))
+    (primary ||
+      (extensionType === 'IMAGE' && pcount === 0 && gcount === 1) ||
+      tiles !== undefined) &&
+    unsupportedReason === undefined &&
+    dimensions.length >= 1 &&
+    dimensions.every((dimension) => dimension > 0)
   const hdu = Object.freeze({
     index,
     primary,
     ...(extensionType === undefined ? {} : { extensionType }),
+    ...(compression === undefined ? {} : { compression }),
+    ...(tiles === undefined ? {} : { tiles, tileDimensions: tiles.shape }),
+    ...(unsupportedReason === undefined ? {} : { unsupportedReason }),
     bitpix,
     dimensions: Object.freeze(dimensions),
     dataByteOffset,
     dataByteLength,
-    canOpenRaster,
+    canOpenRaster: canOpenScientificRaster && dimensions.length <= 3,
     canOpenScientificRaster,
     cards: header.cards,
     pcount,
@@ -374,7 +466,7 @@ const storedSampleType = (bitpix: number): RasterSampleType => {
   if (bitpix === 32) return 'int32'
   if (bitpix === -32) return 'float32'
   if (bitpix === -64) return 'float64'
-  return 'uint64'
+  return 'int64'
 }
 
 const outputSampleType = (
@@ -387,6 +479,7 @@ const outputSampleType = (
   if (bscale === 1 && bzero === 0) return storedSampleType(bitpix)
   if (bscale === 1 && bitpix === 16 && bzero === 32_768) return 'uint16'
   if (bscale === 1 && bitpix === 32 && bzero === 2_147_483_648) return 'uint32'
+  if (bscale === 1 && bitpix === 64 && bzero === 2 ** 63) return 'uint64'
   if (bscale === 1 && bitpix === 8 && bzero === -128) return 'int8'
   return 'float64'
 }
@@ -468,27 +561,40 @@ class FitsRasterDataset implements FitsDataset {
   readonly #source: CountingSource
   readonly #limits: Readonly<ImageLimits>
   readonly #rowsPerBlock: number
+  readonly #tiles: FitsTileLayout | undefined
+  readonly #higherAxes: readonly number[] | undefined
 
   constructor(
     source: CountingSource,
-    hdu: FitsHdu,
+    hdu: ParsedHdu,
     limits: Readonly<ImageLimits>,
     rowsPerBlock: number,
+    higherAxes?: readonly number[],
   ) {
     this.#source = source
     this.#limits = limits
     this.#rowsPerBlock = rowsPerBlock
     this.hdu = hdu
+    this.#tiles = hdu.tiles
+    this.#higherAxes = higherAxes === undefined ? undefined : Object.freeze([...higherAxes])
     this.bitpix = hdu.bitpix
     this.storedSampleType = storedSampleType(hdu.bitpix)
-    this.bscale = optionalNumber(valueCards(hdu.cards), 'BSCALE', 1)
-    this.bzero = optionalNumber(valueCards(hdu.cards), 'BZERO', 0)
+    const values = valueCards(hdu.cards)
+    this.bscale = optionalNumber(values, 'BSCALE', 1)
+    this.bzero =
+      hdu.bitpix === 64 && values.get('BZERO') === 1n << 63n
+        ? 2 ** 63
+        : optionalNumber(values, 'BZERO', 0)
     const blankValue = cardValue(hdu, 'BLANK')
     if (blankValue !== undefined) {
       if (hdu.bitpix < 0 || typeof blankValue !== 'number' || !Number.isSafeInteger(blankValue)) {
         throw invalidInput('FITS BLANK is allowed only as an integer value for integer arrays')
       }
-      this.blank = blankValue
+      // Ignore an out-of-range sentinel (e.g. -9999 in an unsigned byte HDU).
+      // No stored sample can equal it, so it cannot require NaN promotion.
+      const minimum = hdu.bitpix === 8 ? 0 : -(2 ** (hdu.bitpix - 1))
+      const maximum = hdu.bitpix === 8 ? 255 : 2 ** (hdu.bitpix - 1) - 1
+      if (blankValue >= minimum && blankValue <= maximum) this.blank = blankValue
     }
     this.sampleType = outputSampleType(hdu.bitpix, this.bscale, this.bzero, this.blank)
     this.sizeX = hdu.dimensions[0] ?? 0
@@ -499,13 +605,7 @@ class FitsRasterDataset implements FitsDataset {
       Object.freeze({ samplesPerPixel: 1, ...(typeof unit === 'string' ? { unit } : {}) }),
     ])
     this.metadata = Object.freeze(
-      Object.fromEntries(
-        hdu.cards.flatMap((card) =>
-          card.kind === 'value' && card.value !== undefined
-            ? [[card.keyword, String(card.value)] as const]
-            : [],
-        ),
-      ),
+      Object.fromEntries(Array.from(values, ([keyword, value]) => [keyword, String(value)])),
     )
   }
 
@@ -513,7 +613,45 @@ class FitsRasterDataset implements FitsDataset {
     return this.#source.bytesRead
   }
 
+  #copyRow(
+    output: Uint8Array,
+    outputView: DataView,
+    targetOffset: number,
+    input: Uint8Array,
+    inputBytes: number,
+    outputBytes: number,
+  ): void {
+    // Scaled Float64 data has the same stored and output type.
+    if (this.bscale === 1 && this.bzero === 0 && this.blank === undefined) {
+      output.set(input, targetOffset)
+      return
+    }
+    if (this.sampleType === 'uint64') {
+      // Adding 2^63 to a two's-complement word flips just the sign bit.
+      output.set(input, targetOffset)
+      for (let i = targetOffset; i < targetOffset + input.length; i += 8)
+        output[i] = (output[i] ?? 0) ^ 0x80
+      return
+    }
+    const inputView = new DataView(input.buffer, input.byteOffset, input.byteLength)
+    for (let i = 0, j = targetOffset; i < input.length; i += inputBytes, j += outputBytes) {
+      const stored = storedValue(inputView, i, this.bitpix)
+      const physical =
+        this.blank !== undefined && stored === this.blank
+          ? Number.NaN
+          : this.bzero + this.bscale * stored
+      writeConverted(outputView, j, this.sampleType, physical)
+    }
+  }
+
+  async storage(): Promise<ScientificPlaneStorage | undefined> {
+    if (!this.#tiles) return { tile: [this.sizeX, 1], forward: false }
+    const [width = 1, height = 1] = this.#tiles.shape
+    return { tile: [width, height], forward: false }
+  }
+
   async *readPlane(request: Readonly<RasterPlaneRequest>): AsyncGenerator<RasterBlock> {
+    throwIfAborted(request.signal)
     const region = validateRequest(request, this.sizeX, this.sizeY, this.sizeZ)
     const inputBytes = Math.abs(this.bitpix) / 8
     const outputBytes = rasterSampleBytes(this.sampleType)
@@ -525,40 +663,68 @@ class FitsRasterDataset implements FitsDataset {
       this.#rowsPerBlock,
       Math.max(1, Math.floor(this.#limits.maxDecodedBytes / rowBytes)),
     )
-    const preserve = this.sampleType === this.storedSampleType
+    const format = Object.freeze({ sampleType: this.sampleType, channels: 1, planar: false })
+    if (this.#tiles) {
+      const axes = this.#higherAxes ?? [request.z]
+      for await (const tile of readFitsTiles(
+        this.#source,
+        this.#tiles,
+        axes,
+        region,
+        this.#limits,
+        request.signal,
+      )) {
+        if (request.counter) request.counter.tiles++
+        const stride = tile.width * outputBytes
+        for (let localY = 0; localY < tile.height; localY += rowsPerBlock) {
+          throwIfAborted(request.signal)
+          const height = Math.min(rowsPerBlock, tile.height - localY)
+          const data = new Uint8Array(stride * height)
+          const view = new DataView(data.buffer)
+          for (let row = 0; row < height; row++) {
+            const start = (localY + row) * tile.stride
+            const input = tile.data.subarray(start, start + tile.width * inputBytes)
+            this.#copyRow(data, view, row * stride, input, inputBytes, outputBytes)
+          }
+          yield { x: tile.x, y: tile.y + localY, width: tile.width, height, data, stride, format }
+        }
+      }
+      return
+    }
+    const firstSample = (request.z * this.sizeY + region.y) * this.sizeX + region.x
+    const step = this.sizeX * inputBytes
+    const inputRowBytes = region.width * inputBytes
+    const rows = rawRows(
+      this.#source,
+      {
+        offset: this.hdu.dataByteOffset + firstSample * inputBytes,
+        rowBytes: inputRowBytes,
+        step,
+        rows: region.height,
+        maxBytes: this.#limits.maxDecodedBytes,
+      },
+      request.signal === undefined ? {} : { signal: request.signal },
+    )
     for (let localY = 0; localY < region.height; localY += rowsPerBlock) {
       const blockHeight = Math.min(rowsPerBlock, region.height - localY)
       const output = new Uint8Array(rowBytes * blockHeight)
       const outputView = new DataView(output.buffer)
-      for (let row = 0; row < blockHeight; row += 1) {
-        const sampleIndex =
-          request.z * this.sizeX * this.sizeY + (region.y + localY + row) * this.sizeX + region.x
-        const inputOffset = this.hdu.dataByteOffset + sampleIndex * inputBytes
-        const input = await readExactly(this.#source, inputOffset, region.width * inputBytes, {
-          ...(request.signal === undefined ? {} : { signal: request.signal }),
-        })
-        const targetOffset = row * rowBytes
-        if (preserve) {
-          output.set(input, targetOffset)
-          continue
-        }
-        const inputView = new DataView(input.buffer, input.byteOffset, input.byteLength)
-        for (let column = 0; column < region.width; column += 1) {
-          const stored = storedValue(inputView, column * inputBytes, this.bitpix)
-          const physical =
-            this.blank !== undefined && stored === this.blank
-              ? Number.NaN
-              : this.bzero + this.bscale * stored
-          writeConverted(outputView, targetOffset + column * outputBytes, this.sampleType, physical)
+      const together = rows.joined ? blockHeight : 1
+      for (let top = 0; top < blockHeight; top += together) {
+        const span = await rows.read(localY + top, together)
+        for (let row = 0; row < together; row += 1) {
+          const input = span.subarray(row * step, row * step + inputRowBytes)
+          this.#copyRow(output, outputView, (top + row) * rowBytes, input, inputBytes, outputBytes)
         }
       }
+      if (request.counter) request.counter.tiles += blockHeight
       yield {
         x: region.x,
         y: region.y + localY,
         width: region.width,
         height: blockHeight,
         stride: rowBytes,
-        format: Object.freeze({ sampleType: this.sampleType, channels: 1, planar: false }),
+        format,
         data: output,
       }
     }
@@ -569,17 +735,20 @@ class ParsedFitsDocument implements FitsDocument {
   readonly hdus: readonly ParsedHdu[]
   readonly #source: CountingSource
   readonly #limits: Readonly<ImageLimits>
+  readonly #declared: Readonly<ImageLimits>
   readonly #rowsPerBlock: number
 
   constructor(
     source: CountingSource,
     hdus: readonly ParsedHdu[],
     limits: Readonly<ImageLimits>,
+    declared: Readonly<ImageLimits>,
     rowsPerBlock: number,
   ) {
     this.#source = source
     this.hdus = hdus
     this.#limits = limits
+    this.#declared = declared
     this.#rowsPerBlock = rowsPerBlock
   }
 
@@ -587,13 +756,23 @@ class ParsedFitsDocument implements FitsDocument {
     return this.#source.bytesRead
   }
 
-  async openImage(index: number): Promise<FitsDataset> {
+  #hdu(index: number): ParsedHdu {
     if (!Number.isSafeInteger(index) || index < 0 || index >= this.hdus.length) {
       throw invalidInput('FITS HDU index is outside the document')
     }
     const hdu = this.hdus[index]
     if (!hdu) throw invalidInput('FITS HDU index is outside the document')
-    if (!hdu.primary && hdu.extensionType !== 'IMAGE') {
+    return hdu
+  }
+
+  async openTable(index: number): Promise<FitsTable> {
+    return openFitsTable(this.#source, this.#hdu(index), this.#limits)
+  }
+
+  async openImage(index: number): Promise<FitsDataset> {
+    const hdu = this.#hdu(index)
+    if (hdu.unsupportedReason) throw unsupportedOperation(hdu.unsupportedReason)
+    if (!hdu.primary && hdu.extensionType !== 'IMAGE' && !hdu.tiles) {
       throw unsupportedOperation(
         `FITS ${hdu.extensionType ?? 'unknown'} extension is not an image array`,
       )
@@ -604,28 +783,17 @@ class ParsedFitsDocument implements FitsDocument {
     if (hdu.dimensions.length > 3) {
       throw unsupportedOperation('FITS image arrays with more than three axes are unsupported')
     }
-    if (hdu.bitpix === 64) {
-      throw unsupportedOperation(
-        'FITS BITPIX=64 raster opening is unsupported without lossless signed int64 samples',
-      )
-    }
     if (!hdu.canOpenRaster) throw unsupportedOperation('FITS HDU cannot be opened as a raster')
-    if (!hdu.primary && (hdu.pcount !== 0 || hdu.gcount !== 1)) {
-      throw unsupportedOperation('FITS IMAGE extensions require PCOUNT=0 and GCOUNT=1')
-    }
     const width = hdu.dimensions[0] ?? 0
     const height = hdu.dimensions[1] ?? 1
     const depth = hdu.dimensions[2] ?? 1
-    validateImageDimensions(width, height, depth, this.#limits)
+    validateImageDimensions(width, height, depth, this.#declared)
     return new FitsRasterDataset(this.#source, hdu, this.#limits, this.#rowsPerBlock)
   }
 
   async openImageSlice(index: number, higherAxisIndices: readonly number[]): Promise<FitsDataset> {
-    if (!Number.isSafeInteger(index) || index < 0 || index >= this.hdus.length) {
-      throw invalidInput('FITS HDU index is outside the document')
-    }
-    const hdu = this.hdus[index]
-    if (!hdu) throw invalidInput('FITS HDU index is outside the document')
+    const hdu = this.#hdu(index)
+    if (hdu.unsupportedReason) throw unsupportedOperation(hdu.unsupportedReason)
     if (!hdu.canOpenScientificRaster) {
       throw unsupportedOperation('FITS HDU cannot be opened as a scientific raster')
     }
@@ -651,14 +819,28 @@ class ParsedFitsDocument implements FitsDocument {
     }
     const width = hdu.dimensions[0] ?? 0
     const height = hdu.dimensions[1] ?? 1
-    validateImageDimensions(width, height, 1, this.#limits)
+    validateImageDimensions(width, height, 1, this.#declared)
+    if (hdu.tiles) {
+      const slice = Object.freeze({
+        ...hdu,
+        dimensions: Object.freeze([width, height]),
+        canOpenRaster: true,
+      })
+      return new FitsRasterDataset(
+        this.#source,
+        slice,
+        this.#limits,
+        this.#rowsPerBlock,
+        higherAxisIndices,
+      )
+    }
     const inputBytes = BigInt(Math.abs(hdu.bitpix) / 8)
     const planeBytes = BigInt(width) * BigInt(height) * inputBytes
     const dataByteOffset = safeNumber(
       BigInt(hdu.dataByteOffset) + plane * planeBytes,
       'slice data offset',
     )
-    const sliceHdu: FitsHdu = Object.freeze({
+    const sliceHdu: ParsedHdu = Object.freeze({
       ...hdu,
       dimensions: Object.freeze([width, height]),
       dataByteOffset,
@@ -672,24 +854,53 @@ class ParsedFitsDocument implements FitsDocument {
 
 /**
  * Parses a FITS document from any `ImageInput`. Header blocks are read eagerly
- * so callers can inspect all HDUs; image-array bytes remain lazy and are read
- * only by `openImage(...).readPlane(...)`.
+ * so callers can inspect all HDUs. Image and table payloads remain lazy except
+ * for whole-file gzip, which requires a full inflate capped by maxDecodedBytes.
  */
 export const openFits = async (
   input: ImageInput,
   options: Readonly<FitsOpenOptions> = {},
 ): Promise<FitsDocument> => {
   const limits = resolveLimits(options)
+  const declared = resolveDeclaredLimits(options)
   const rowsPerBlock = positiveIntegerOption('rowsPerBlock', options.rowsPerBlock ?? 16)
-  const maxHeaderBlocks = positiveIntegerOption('maxHeaderBlocks', options.maxHeaderBlocks ?? 1_024)
-  const source = new CountingSource(await createImageSource(input, limits))
+  let remainingHeaderBlocks = positiveIntegerOption(
+    'maxHeaderBlocks',
+    options.maxHeaderBlocks ?? 1_024,
+  )
+  const readOptions = options.signal === undefined ? {} : { signal: options.signal }
+  throwIfAborted(options.signal)
+  // The FITS reader already selects aligned headers, descriptor rows and heap
+  // spans. Read-ahead here would fetch unrelated tiles or table rows.
+  const raw = await createImageSource(input, declared, { buffering: 'none', ...readOptions })
+  const first = await readExactly(raw, 0, Math.min(raw.size, blockBytes), readOptions)
+  let source: CountingSource
+  if (first[0] === 0x1f && first[1] === 0x8b) {
+    const complete = first.length === raw.size
+    const inflated = await openFitsGzip(
+      complete ? new MemorySource(first) : raw,
+      limits,
+      options.signal,
+    )
+    source = new CountingSource(inflated, complete ? raw.size : raw.size + first.length)
+  } else {
+    source = new CountingSource(raw, first)
+  }
   const hdus: ParsedHdu[] = []
   let offset = 0
   while (offset < source.size) {
-    const parsed = await parseHdu(source, hdus.length, offset, maxHeaderBlocks)
+    const parsed = await parseHdu(
+      source,
+      hdus.length,
+      offset,
+      remainingHeaderBlocks,
+      readOptions,
+      options.tileDecoders,
+    )
+    remainingHeaderBlocks -= (parsed.hdu.dataByteOffset - offset) / blockBytes
     hdus.push(parsed.hdu)
     offset = parsed.nextOffset
   }
   if (hdus.length === 0) throw truncatedInput('FITS document contains no primary HDU')
-  return new ParsedFitsDocument(source, Object.freeze(hdus), limits, rowsPerBlock)
+  return new ParsedFitsDocument(source, Object.freeze(hdus), limits, declared, rowsPerBlock)
 }

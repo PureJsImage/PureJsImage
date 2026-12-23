@@ -243,6 +243,10 @@ class AperioAssociatedImage implements WholeSlideAssociatedImage {
     this.#limits = limits
   }
 
+  async storage() {
+    return (await this.#directory.createImageDecoder()).storage
+  }
+
   async *read(
     options: Readonly<WholeSlideAssociatedImageRequest> = {},
   ): AsyncGenerator<PixelBlock> {
@@ -267,6 +271,7 @@ class AperioAssociatedImage implements WholeSlideAssociatedImage {
       ...(options.y === undefined ? {} : { y: options.y }),
       ...(options.width === undefined ? {} : { width: options.width }),
       ...(options.height === undefined ? {} : { height: options.height }),
+      ...(options.counter === undefined ? {} : { counter: options.counter }),
     })
   }
 }
@@ -304,6 +309,10 @@ class AperioWholeSlideLevel implements WholeSlideLevel {
     this.#limits = limits
     if (directory.tileWidth !== undefined) this.tileWidth = directory.tileWidth
     if (directory.tileHeight !== undefined) this.tileHeight = directory.tileHeight
+  }
+
+  async storage() {
+    return (await this.#directory.createImageDecoder()).storage
   }
 
   async *tile(
@@ -413,6 +422,11 @@ class AperioWholeSlideImage implements WholeSlideImage {
       'Whole-slide region',
     )
     const decoder = await directory.createImageDecoder(options)
+    const { signal, counter } = options
+    const shared = {
+      ...(signal === undefined ? {} : { signal }),
+      ...(counter === undefined ? {} : { counter }),
+    }
     if (
       directory.tiled &&
       directory.tileWidth !== undefined &&
@@ -436,7 +450,7 @@ class AperioWholeSlideImage implements WholeSlideImage {
             y,
             width: right - x,
             height: bottom - y,
-            ...(options.signal === undefined ? {} : { signal: options.signal }),
+            ...shared,
           })) {
             yield {
               ...block,
@@ -453,7 +467,7 @@ class AperioWholeSlideImage implements WholeSlideImage {
       y: options.y,
       width: options.width,
       height: options.height,
-      ...(options.signal === undefined ? {} : { signal: options.signal }),
+      ...shared,
     })
   }
 }

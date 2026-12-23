@@ -1,1217 +1,469 @@
 <div align="center">
 
-<img src="docs-astro/public/assets/readme/brand-mark.svg" width="72" height="72" alt="PureJsImage height field">
+<h1>
+  <a href="https://purejsimage.com/">
+    <picture>
+      <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="https://purejsimage.com/assets/brand/purejsimage-accent-for-dark-1024.png">
+      <source media="(prefers-reduced-motion: reduce)" srcset="https://purejsimage.com/assets/brand/purejsimage-accent-for-light-1024.png">
+      <source media="(prefers-color-scheme: dark)" srcset="https://purejsimage.com/assets/readme/purejsimage-accent-for-dark-1024.gif">
+      <img src="https://purejsimage.com/assets/readme/purejsimage-accent-for-light-1024.gif" width="354" alt="PureJsImage">
+    </picture>
+  </a>
+</h1>
 
-<h1>PureJsImage</h1>
-
-<p><strong>Image processing for Node.js and browsers</strong></p>
-
-<p>Written in TypeScript · No runtime dependencies</p>
+<p><strong>Low-memory image processing in pure JavaScript</strong><br>
+Resize photos in Node.js, browsers and AWS Lambda without native binaries.<br>
+The same library reads microscopy, astronomy and satellite data in the browser.</p>
 
 <p>
-  <a href="https://www.npmjs.com/package/purejsimage"><img alt="npm version" src="https://img.shields.io/npm/v/purejsimage?style=for-the-badge&amp;logo=npm&amp;logoColor=white&amp;color=cb3837"></a>
-  <a href="https://github.com/a-r-d/PureJsImage/actions/workflows/ci.yml"><img alt="CI status" src="https://img.shields.io/github/actions/workflow/status/a-r-d/PureJsImage/ci.yml?branch=main&amp;style=for-the-badge&amp;logo=githubactions&amp;logoColor=white&amp;label=CI"></a>
-  <a href="https://github.com/a-r-d/PureJsImage/blob/main/package.json"><img alt="Zero runtime dependencies" src="https://img.shields.io/badge/runtime_dependencies-0-2ea44f?style=for-the-badge"></a>
-  <a href="https://github.com/a-r-d/PureJsImage/blob/main/LICENSE"><img alt="MIT license" src="https://img.shields.io/npm/l/purejsimage?style=for-the-badge&amp;color=blue"></a>
+  <a href="https://www.npmjs.com/package/purejsimage"><img alt="npm version" src="https://img.shields.io/npm/v/purejsimage?logo=npm&amp;logoColor=white&amp;color=d52677&amp;labelColor=262a3e"></a>
+  <a href="https://github.com/PureJsImage/PureJsImage/blob/main/package.json"><img alt="Zero runtime dependencies" src="https://img.shields.io/badge/runtime_dependencies-0-0866cd?labelColor=262a3e"></a>
+  <a href="https://github.com/PureJsImage/PureJsImage/blob/main/LICENSE"><img alt="MIT license" src="https://img.shields.io/npm/l/purejsimage?color=6b57e8&amp;labelColor=262a3e"></a>
 </p>
 
 <p>
-  <a href="https://purejsimage.com/docs/"><strong>Get started</strong></a> ·
-  <a href="https://purejsimage.com/demo/">Try the demo</a> ·
-  <a href="https://purejsimage.com/docs/api/">API</a> ·
-  <a href="https://purejsimage.com/codecs/">Formats</a> ·
-  <a href="docs/README.md">Documentation</a> ·
-  <a href="#contributors">Contributors</a>
+  <a href="https://purejsimage.com/docs/"><strong>Docs</strong></a> · <a href="https://purejsimage.com/demo/"><strong>Demo</strong></a> · <a href="https://purejsimage.com/tools/image-inspector/">Inspector</a> ·
+  <a href="https://purejsimage.com/docs/api/">API</a> · <a href="https://purejsimage.com/docs/agents.md">Agent guide</a><br>
+  <a href="#supported-formats">Formats</a> · <a href="#performance">Performance</a> · <a href="#components">Components</a> ·
+  <a href="#guides-and-examples">Guides</a> · <a href="#integrations">Integrations</a> · <a href="#research-references">References</a> · <a href="#citation">Citation</a>
 </p>
 
+<p align="center">
+  <a href="https://purejsimage.com/astronomy/#galaxy"><img width="29.5%" src="https://purejsimage.com/assets/readme/hubble-galaxy.jpg" alt="Open the Whirlpool Galaxy in the FITS viewer"></a>
+  <a href="https://purejsimage.com/scientific/ome-zarr-writing/?sample=leica#conversion-lab"><img width="20%" src="https://purejsimage.com/demo-data/scientific/leica/dendrites.webp" alt="Convert a Leica stack of dendrites to OME-Zarr"></a>
+  <a href="https://purejsimage.com/geo/#satellite"><img width="30%" src="https://purejsimage.com/assets/readme/sentinel2-sf-bay.jpg" alt="Read a window of a Sentinel-2 scene over San Francisco Bay"></a>
+</p>
+
+<p>PureJsImage rendered these previews from <a href="https://purejsimage.com/astronomy/#galaxy">Hubble FITS</a>, <a href="https://purejsimage.com/scientific/ome-zarr-writing/?sample=leica#conversion-lab">Leica LIF</a> and <a href="https://purejsimage.com/geo/#satellite">Sentinel-2 GeoTIFF</a> files.</p>
+
+<p><strong>We’re building one JavaScript library for every image format under the sun.</strong></p>
+
+<!-- capabilities:readme-strip:start -->
+<p>
+  <a href="https://purejsimage.com/codecs/">14 image codecs</a> ·
+  <a href="https://purejsimage.com/scientific-formats/">138&nbsp;scientific&nbsp;readers</a> ·
+  <a href="https://purejsimage.com/geo/">36&nbsp;geographic&nbsp;raster&nbsp;readers</a> ·
+  <a href="#space-and-satellite-images">Credits</a>
+</p>
+<!-- capabilities:readme-strip:end -->
 </div>
 
-PureJsImage resizes, crops and converts images in Node.js and browsers. Use it when
-you need to shrink a photo before upload, ship a Lambda function without native
-binaries, or resize a large JPEG without keeping every decoded pixel in memory.
-[See how JPEG memory use depends on the file](https://purejsimage.com/#memory-model).
-
-## Start with an image
-
-Run `npm install purejsimage` with Node.js 22 or newer. Save a [sample JPEG](https://purejsimage.com/assets/readme/whole-slide-viewer.jpg)
-as `photo.jpg` next to `resize.mjs`, then run `node resize.mjs`. You should get a 480 × 296 pixel `thumb.jpg`.
-
-```js
-import { createImageLibrary } from 'purejsimage'
-import { jpegCodec } from 'purejsimage/codecs/jpeg'
-
-const images = createImageLibrary([jpegCodec])
-const photo = await images.open('photo.jpg')
-await photo.autoOrient()
-  .resize({ width: 480, withoutEnlargement: true })
-  .jpeg({ quality: 82 })
-  .toFile('thumb.jpg')
-```
-
-Handling uploads? [Set byte and pixel limits](https://purejsimage.com/resize-image-nodejs/) before decoding.
-In the browser, [open a File or Blob](https://purejsimage.com/compress-image-before-upload/) with `purejsimage/browser`.
-
-### When to use another library
-
-- **Already using Sharp?** Keep it if native binaries work in your deployment and speed matters most.
-  Sharp was fastest in our [12 MP JPEG test](https://purejsimage.com/blog/javascript-image-processing-benchmarks-2026/).
-- **Using Jimp?** If you only need WebP, [add a format plugin](https://purejsimage.com/guides/jimp-webp/).
-  If large photos exhaust memory, try [moving the resize step](https://purejsimage.com/guides/migrate-from-jimp/).
-  On the baseline JPEG in that test, PureJsImage used about half the peak process memory of Jimp.
-
-### Find a working example
-
-[Guide for AI agents](https://purejsimage.com/llms.txt) · [0.21.0 API in JSON](https://purejsimage.com/docs/v/0.21.0/index.json) · [Thumbnail example in Markdown](https://purejsimage.com/recipes/thumbnail.md) · [Format support in JSON](https://purejsimage.com/capabilities.json)
-
-| Your input | Working example |
-| --- | --- |
-| File path or Buffer | [Make a JPEG thumbnail in Node.js or AWS Lambda](https://purejsimage.com/resize-image-nodejs/) |
-| Browser File or uploaded photo | [Fit a JPEG into 500 KB](https://purejsimage.com/compress-image-before-upload/) · [Starter project](https://github.com/a-r-d/PureJsImage/tree/main/examples/jpeg-upload) |
-| React or server uploads | [React upload preview](https://purejsimage.com/guides/react-image-upload/) · [Express, Next.js and Workers endpoints](https://purejsimage.com/guides/image-endpoints/) |
-| Sideways or mirrored thumbnails | [Download all eight EXIF orientation test images](https://purejsimage.com/exif-orientation-test/) |
-| RGBA bytes, Canvas or ImageData | [Resize pixels and save a PNG](https://purejsimage.com/raw-pixels/) |
-| Existing Jimp or Sharp code | [Add WebP to Jimp](https://purejsimage.com/guides/jimp-webp/) · [Move a Jimp avatar pipeline](https://purejsimage.com/guides/migrate-from-jimp/) · [Move a Sharp thumbnail pipeline](https://purejsimage.com/guides/migrate-from-sharp/) |
-| Website images | [Set a JPEG byte limit in webpack](https://purejsimage.com/guides/webpack-jpeg-budget/) · [Resize images in Nifra](https://purejsimage.com/guides/nifra/) |
-| Server thumbnails | [Astro image service](https://purejsimage.com/guides/astro-image-service/) · [Deno and Supabase uploads](https://purejsimage.com/guides/deno-supabase/) |
-| Automation | [Import a Node-RED flow to fit a JPEG under 100 KB](https://purejsimage.com/guides/node-red/) |
-| Older PureJsImage versions | [Upgrade a Cloudflare Worker from 0.17.0 to 0.21.0](https://purejsimage.com/guides/upgrade-from-0-17/) |
-
-See the [Jimp feature comparison](docs/jimp-parity.md) for version differences and missing operations.
-The [troubleshooting blog](https://purejsimage.com/blog/) includes a
-[Lambda ZIP example](https://purejsimage.com/blog/sharp-aws-lambda/) you can test locally.
-
-## Choose the API for your data
-
-PureJsImage opens, inspects, transforms and writes images in Node.js and modern browsers.
-Its first-party TypeScript codecs have no runtime dependency tree, native addon or system executable.
-It is useful when the same image workflow needs to run in a browser and on a server, or when
-source-sized RGBA buffers make a JavaScript pipeline too expensive in AWS Lambda.
-
-- **Lower memory use:** process rows, strips, tiles or regions when the format allows it. Some
-  operations need a full image or saved coefficients; those limits are documented.
-- **Clear errors:** unsupported files and options fail with an explanation. Benchmarks check
-  that the output is correct before reporting speed.
-- **Optional acceleration:** add JPEG, PNG, WebP or resize WASM accelerators when they help your application.
-  You import and register them yourself; the default TypeScript path never loads them.
-
-| API | Use it for | What to know |
-| --- | --- | --- |
-| [Image codecs and processing](#ordinary-image-pipeline) | Open, orient, crop, resize, convert and encode | Read and write support vary by codec. Ordinary images can also have high-precision samples. |
-| [Scientific datasets](#scientific-datasets) | Original numeric samples, axes, channels, calibration, spectra, planes and volumes | A reader does not imply a writer or every instrument/container variant. You choose how numbers become display colors. |
-| [Geographic rasters](#geographic-rasters) | Spatial reference, georeferencing, dimensions, regions, overviews and supported reprojection | Uses the supported raster readers. Check the format’s region and projection support. |
-
-A TIFF can be an ordinary image, a scientific dataset or a geographic raster depending on its data
-and the API you use. These areas overlap; their format counts are not additive. JPEG XL's
-native-channel API does not register it as a scientific reader, and recognizing a container does
-not imply support for every schema it can hold.
-
-[Install](#install) · [JPEG XL tools](#jpeg-xl) · [Format tables](#supported-formats) ·
-[Package size](#package-sizes) · [Benchmarks](#current-benchmark-snapshots) ·
-[Development](#development)
-
-## Supported formats
-
-<!-- capabilities:readme:start -->
-All formats below have a TypeScript implementation. WASM is optional and covers only the listed work; other supported operations use TypeScript. Click a format for its full support list.
-
-### Stable ordinary codecs
-
-| Format | Read | Write | Optional WASM | What’s supported |
-| --- | --- | --- | --- | --- |
-| [JPEG](docs/codecs/jpeg-codec-support.md) | Yes | Yes | [Baseline and progressive read; baseline write](https://purejsimage.com/api/#wasm-acceleration) | 8-bit baseline and progressive, grayscale, RGB and CMYK. Supports lossless turns and aligned crops on grayscale and YCbCr. Gain maps use the HDR API. |
-| [PNG](docs/codecs/png-codec-support.md) | Yes | Yes | [8-bit read/write](https://purejsimage.com/api/#wasm-acceleration) | 1–16-bit PNG and APNG decode. Still and animated 8/16-bit grayscale, RGB and RGBA output. Exact still palettes and optional color reduction for 8-bit PNG and APNG. |
-| [WebP](docs/codecs/webp-codec-support.md) | Yes | Yes | [Lossy decode; lossless steps](https://purejsimage.com/api/#wasm-acceleration) | Static and animated lossy, lossless and near-lossless output with alpha. Optional low-memory lossy encoding. |
-| [BMP](docs/codecs/bmp-codec-support.md) | Yes | Yes | No | Common Windows/OS2 and palette/RLE inputs; 24-bit RGB or 32-bit RGBA output. |
-| [TIFF](docs/codecs/tiff-codec-support.md) | Yes | Yes | No | Classic TIFF/BigTIFF, strips, tiles and pages. Scientific, OME and whole-slide APIs are separate. |
-| [GIF](docs/codecs/gif-codec-support.md) | Yes | Yes | No | Any frame or every animated frame; static and animated output with 256-color palettes. |
-| [ICO](docs/codecs/ico-codec-support.md) | Yes | Yes | No | One selected PNG or DIB icon on read; multi-size icon output. No CUR. |
-| [JPEG 2000 / JP2](docs/codecs/jpeg2000-codec-support.md) | Yes | No | No | Static Part 1 JP2, 1–16-bit samples. No HTJ2K, JPX or encoding. |
-| [AVIF](docs/codecs/avif-codec-support.md) | Yes | Limited | [Eligible 8-bit monochrome, 4:2:0 and 4:4:4 stills decode in superblock rows across one or more tiles. Separate 8-bit and 10-bit alpha items decode alongside eligible color items and merge in straight or premultiplied form. Ordinary image grids stream eligible color and alpha cells. Filtered 10-bit 4:2:0 stills support deblocking, CDEF and Wiener restoration up to 2048 pixels wide. Filtered 10-bit 4:4:4 stills of that width support self-guided restoration. High-depth acceleration requires screen content tools to be disabled.](https://purejsimage.com/api/#wasm-acceleration) | Common 8/10/12-bit stills and alpha. Writes quality-controlled 8-bit monochrome and YUV 4:2:0 stills. Alpha is lossless by default. |
-| [JPEG XL](docs/codecs/jpegxl-codec-support.md) | Stable common static | Stable lossless, static lossy and exact transcode | No | Lossless/static lossy, exact JPEG recovery, high-depth samples and separate animation APIs. Lossy animation is Experimental. |
-| [Radiance HDR / RGBE](docs/codecs/hdr-codec-support.md) | Yes | Yes | No | RGBE decode to float32 RGB and RGBE output. No XYZE. |
-| [QOI](docs/codecs/qoi-codec-support.md) | Yes | Yes | No | QOI v1 RGB/RGBA still images. |
-| [Netpbm and PFM](docs/codecs/netpbm-codec-support.md) | Yes | Yes | No | PBM, PGM, PPM, PAM and float32 PFM; one image per file. |
-| [TGA / TARGA](docs/codecs/tga-codec-support.md) | Yes | Yes | No | Palette, grayscale and RGB/RGBA inputs, including RLE; RGB/RGBA output. |
-
-### Experimental codecs
-
-| Format | Read | Write | Optional WASM | What’s supported |
-| --- | --- | --- | --- | --- |
-| [HEIF / HEIC (experimental)](docs/codecs/heif-codec-support.md) | Experimental | No | No | Opt-in HEVC and uncompressed still subsets, including alpha and grids. Patent notice below. |
-
-“Limited” means only the documented subset is supported. Experimental codecs need a separate import and are excluded from `allCodecs`.
-
-WASM does not cover every file the TypeScript codec can read. JPEG acceleration handles common baseline and progressive images; PNG handles common non-interlaced 8-bit images; WebP handles lossy decode and selected lossless steps. A separate resize accelerator runs Lanczos 3 and box downscaling for 8-bit RGB and RGBA. [Setup, supported cases and fallback behavior](https://purejsimage.com/api/#wasm-acceleration).
-
-[See the exact codec support matrix →](https://purejsimage.com/codecs/)
-
-<details>
-<summary>Full support lists for each format</summary>
-
-[JPEG](https://github.com/a-r-d/PureJsImage/blob/main/docs/codecs/jpeg-codec-support.md),
-[PNG](https://github.com/a-r-d/PureJsImage/blob/main/docs/codecs/png-codec-support.md),
-[WebP](https://github.com/a-r-d/PureJsImage/blob/main/docs/codecs/webp-codec-support.md),
-[BMP](https://github.com/a-r-d/PureJsImage/blob/main/docs/codecs/bmp-codec-support.md),
-[TIFF](https://github.com/a-r-d/PureJsImage/blob/main/docs/codecs/tiff-codec-support.md),
-[GIF](https://github.com/a-r-d/PureJsImage/blob/main/docs/codecs/gif-codec-support.md),
-[ICO](https://github.com/a-r-d/PureJsImage/blob/main/docs/codecs/ico-codec-support.md),
-[JPEG 2000 / JP2](https://github.com/a-r-d/PureJsImage/blob/main/docs/codecs/jpeg2000-codec-support.md),
-[AVIF](https://github.com/a-r-d/PureJsImage/blob/main/docs/codecs/avif-codec-support.md),
-[JPEG XL](https://github.com/a-r-d/PureJsImage/blob/main/docs/codecs/jpegxl-codec-support.md),
-[Radiance HDR / RGBE](https://github.com/a-r-d/PureJsImage/blob/main/docs/codecs/hdr-codec-support.md),
-[QOI](https://github.com/a-r-d/PureJsImage/blob/main/docs/codecs/qoi-codec-support.md),
-[Netpbm and PFM](https://github.com/a-r-d/PureJsImage/blob/main/docs/codecs/netpbm-codec-support.md),
-[TGA / TARGA](https://github.com/a-r-d/PureJsImage/blob/main/docs/codecs/tga-codec-support.md),
-and [HEIF / HEIC (experimental)](https://github.com/a-r-d/PureJsImage/blob/main/docs/codecs/heif-codec-support.md).
-
-</details>
-<!-- capabilities:readme:end -->
-
-<!-- documentation:speed-guide:start -->
-<!-- Generated by scripts/render-documentation.ts. Do not edit this block. -->
-### How fast is it?
-
-These examples time the whole decode, resize and encode operation. Median time in milliseconds; lower is faster. WASM does not improve every operation.
-
-| Example operation | TypeScript | With optional WASM |
-| --- | ---: | ---: |
-| 12 MP JPEG → 1200 px wide JPEG (quality 80) | 342 ms | 104 ms |
-| 12 MP RGBA PNG → 1000 px wide PNG | 273 ms | 193 ms |
-| 3.2 MP WebP → 800 px wide JPEG (quality 80) | 218 ms | 90 ms |
-
-Recorded 2026-12-06 with PureJsImage 0.19.0 (workspace), Node v24.16.0, Linux 7.0.0-44-generic/x64, Intel(R) Core(TM) i7-10700 CPU @ 2.90GHz. These are Node results; browser and device speeds differ. The WASM configuration can also use TypeScript for steps without an accelerator.
-
-[Full report, settings and results for other libraries](benchmark/results/public/web-codecs-2026-12-06T19-30-01-072Z.json). Other formats have different costs; see the [benchmark charts](#current-benchmark-snapshots) for more operations.
-<!-- documentation:speed-guide:end -->
-
-## Install
+<a id="installation"></a>
 
 ```sh
 npm install purejsimage
 ```
 
-PureJsImage requires Node.js 22 or newer. Browser applications import the core API from
-`purejsimage/browser`. Public APIs are pre-1.0 and may still receive breaking refinements.
-
-## Ordinary image pipeline
-
-To convert a transparent PNG to a JPEG, register both formats. JPEG cannot store transparency.
-Set `background` to the color you want behind the image. This example uses white.
-
-```ts
-import { createImageLibrary } from "purejsimage";
-import { jpegCodec } from "purejsimage/codecs/jpeg";
-import { pngCodec } from "purejsimage/codecs/png";
-
-const images = createImageLibrary({ codecs: [jpegCodec, pngCodec] });
-const image = await images.open("input.png");
-
-await image
-  .autoOrient()
-  .resize({ width: 1200, withoutEnlargement: true })
-  .jpeg({ quality: 80, background: "#ffffff" })
-  .toFile("output.jpg");
-```
-
-For smaller JPEGs at similar visual quality, use `.jpeg({ quality: 80, optimize: true })`.
-Quality ranges from 1 to 100 and defaults to 80. The optimized encoder uses different quantization
-steps, so the same quality number can produce a different file size and visual score. It uses 4:4:4
-chroma at quality 95 and above unless you set `chromaSubsampling`. Baseline output uses up to 1 MiB
-of coefficients to choose Huffman codes before it starts writing scan data. For larger images it
-can keep the standard codes when the first blocks show little potential for savings. Adding
-`progressive: true` uses full-image coefficient storage. Both optimized modes use TypeScript.
-
-### Fit a file under a byte limit
-
-Use `encodeToSize` with a still JPEG or lossy WebP output. The limit includes
-file headers and any metadata you keep.
-
-```ts
-import { createImageLibrary } from "purejsimage"
-import { jpegCodec } from "purejsimage/codecs/jpeg"
-import { encodeToSize } from "purejsimage/encode-to-size"
-
-const images = createImageLibrary([jpegCodec])
-const photo = (await images.open("upload.jpg")).autoOrient()
-const file = await encodeToSize(photo.resize({ width: 1600 }).jpeg(), {
-  maxBytes: 500_000,
-  minQuality: 50,
-})
-```
-
-`file.data` holds the encoded bytes as a `Uint8Array`. The result also gives
-`format`, `width`, `height`, `quality`, `bytes` and `attempts`. In browsers,
-import `createImageLibrary` from `purejsimage/browser` and open a file or bytes.
-For WebP, register `webpCodec` and use `.webp()`.
-
-The search starts at the encoder's `quality` setting (100 if omitted). It tries
-the minimum (default 1) next, then narrows the range. It returns the highest
-quality it tested that fit. File sizes can rise or fall between settings, so
-an untested quality might also fit. Set `maxAttempts` from 1 to 100 (default 10).
-Dimensions stay fixed unless you set a smaller `fallbackWidth`. If the minimum
-quality misses, the search can spend the remaining attempts at that width,
-keeping the aspect ratio.
-
-Pass a `sink` to write only the selected file and omit `data`. If no attempt
-fits, `ImageError` has code `LIMIT_EXCEEDED` and the sink stays untouched.
-Pass a `signal` to cancel. The search can hold two encoded files of up to
-`maxBytes` each, plus codec memory. It can reuse up to 8 MiB of resized samples
-when the output has fewer pixels than the source. Above `maxCacheBytes`, or
-with that option set to zero, retries run the pipeline again.
-
-### Edit pixels and make a round avatar
-
-The development build adds `purejsimage/rgba`. Resize before calling `toRaw()`
-so the full pixel buffer is only as large as the avatar. With a JPEG or PNG
-input and the corresponding codecs registered, save the result as PNG to keep
-the transparent corners.
+`convert` needs version 0.29.0 or newer. These versions also bring `AGENTS.md`, a guide for coding agents.
 
 ```js
-import { circle, hasAlpha } from 'purejsimage/rgba'
+import { writeFile } from 'node:fs/promises'
+import { convert } from 'purejsimage'
 
-const photo = await images.open(input)
-const avatar = await photo.autoOrient()
-  .resize({ width: 128, height: 128, fit: 'cover' })
-  .toRaw({ format: 'rgba8' })
-circle(avatar)
-console.log(hasAlpha(avatar))
-const png = await images.fromRaw(avatar.data, avatar).png().toBuffer()
+const photo = await convert('photo.jpg', { format: 'webp', width: 1024, maxBytes: 100_000 })
+await writeFile('photo.webp', photo.bytes)
+// The report gives the size, the quality and what the new file lost.
+console.log(photo.report)
 ```
 
-`circle()` changes alpha in place. Its one-pixel inner edge replaces alpha
-like Jimp 1.7, so it can reveal colors from transparent pixels. To preserve
-transparency, apply a separate grayscale mask with `mask(avatar, stencil)`.
-For a straight RGBA stencil, use `mask(avatar, stencil, { channel: 'luminance' })`
-to include the stencil's alpha like Jimp 2.3. The default averages RGB
-and ignores stencil alpha like Jimp 1.7. Use `roundCorners(avatar, { radius: 16 })`
-to soften all four corners without making transparent pixels visible.
+[More about `convert`](docs/convert.md) · [In the browser](docs/convert.md#in-a-browser) · [All guides](#guides-and-examples)
 
-For a JPEG, the development build can also mask one row at a time. This
-version adds alpha after resizing. If you already have straight RGBA8 input,
-skip `convertPixelFormat()` so the mask keeps transparent pixels hidden.
+## Quickstart with agents
 
-```js
-import { circleMask } from 'purejsimage/rgba'
+For repeated image tasks, install the [PureJsImage skill](https://github.com/PureJsImage/skills) in your project with `npx skills add PureJsImage/skills`. The skill gives your agent instructions. Install the library separately with `npm install purejsimage`.
 
-const avatarPng = await (await images.open('photo.jpg'))
-  .autoOrient()
-  .resize({ width: 128, height: 128, fit: 'cover' })
-  .convertPixelFormat({ format: 'rgba8', alpha: 1 })
-  .composite(circleMask())
-  .png().toBuffer()
+Try asking “Make an upright WebP copy of photo.jpg under 100,000 bytes. Keep the original and check the result.”
+
+For a single task, paste this into your coding agent and add your request.
+
+```text
+Use purejsimage for the images in this project (npm install purejsimage). It reads, converts
+and measures images in Node.js and browsers, with no native code.
+
+First check the installed version with "npm ls purejsimage". From 0.29.0 on, start with
+node_modules/purejsimage/AGENTS.md, because it matches that version. Then read the guide for
+the task before you write code:
+
+- Any task, versions and recipes: https://purejsimage.com/docs/agents.md
+- Resize and crop photos: https://purejsimage.com/docs/resize-and-crop.md
+- Convert to WebP, AVIF, PNG or JPEG: https://purejsimage.com/docs/convert.md
+- Web images and uploads with a size limit: https://purejsimage.com/docs/compression.md
+- Microscopy, astronomy and other scientific files: https://purejsimage.com/docs/science.md
+- Medical images, DICOM and NIfTI: https://purejsimage.com/docs/medical-images.md
+- Satellite images and maps, GeoTIFF: https://purejsimage.com/docs/maps.md
+
+My task:
 ```
 
-Use `image.composite(rawOverlay(label), { left: 8, top: 8 })` for an existing
-raw label. This copies the label pixels once and skips the intermediate PNG.
-See the [RGBA helpers](https://purejsimage.com/api/#rgba) for mask channels,
-border trimming and visual comparisons.
+### Benchmarked with coding agents
+
+We gave a coding agent (Claude Sonnet 5.6) 40 image tasks: web images, unusual formats and scientific data.
+
+| Benchmark | Result |
+| --- | ---: |
+| Tasks solved with common image tools | 80% |
+| Tasks solved with PureJsImage 0.28.0 available | 97% |
+| Lower agent cost with the new API and agent guide than with 0.28.0 | 31% |
+
+The first two rows cover 59 attempts each. The cost covers 12 tasks, run once with each version, where the agent was told to use PureJsImage. The new version has not solved more tasks than 0.28.0 so far. [Method and all results](https://github.com/PureJsImage/PureJsImage/blob/main/docs/architecture/image-programs-evidence.md#agent-test-with-40-tasks)
+
+<a id="usage"></a>
+
+## Start here
+
+| You want to | Read | Try it online |
+| --- | --- | --- |
+| Make a thumbnail in Node.js | [Resize and crop photos](https://purejsimage.com/resize-image-nodejs/) | [Converter](https://purejsimage.com/convert/) |
+| Change the size, format or byte count of an image | [Convert](docs/convert.md) | [Converter](https://purejsimage.com/convert/) |
+| Find out what a file is and read its values | [Inspect](docs/inspect.md) | [Inspector](https://purejsimage.com/tools/image-inspector/) |
+| Count and measure objects | [Blocks](docs/blocks.md) | [Playground](https://purejsimage.com/playground/) |
+| Crop, draw, add text or animate | [Image pipeline](https://github.com/PureJsImage/PureJsImage/blob/main/docs/image-pipeline.md) | [Save Canvas pixels as PNG](https://purejsimage.com/raw-pixels/) |
+| Zoom into a file of several gigabytes | [Large images](https://github.com/PureJsImage/PureJsImage/blob/main/docs/scientific-datasets.md#viewing-large-images) | [2.12 GB slide](https://purejsimage.com/wsi/) · [OME-Zarr volume](https://purejsimage.com/ome-zarr/) |
+| Read microscopy or astronomy data | [Scientific images](https://purejsimage.com/docs/science/) · [All datasets](https://github.com/PureJsImage/PureJsImage/blob/main/docs/scientific-datasets.md#scientific-datasets) | [Explorer](https://purejsimage.com/scientific/) · [Hubble in FITS](https://purejsimage.com/astronomy/#galaxy) |
+| Look into medical images | [DICOM and NIfTI](https://purejsimage.com/docs/medical-images/) | [Explorer](https://purejsimage.com/scientific/) |
+| Read satellite images and maps | [GeoTIFF](https://purejsimage.com/docs/maps/) · [All map formats](https://github.com/PureJsImage/PureJsImage/blob/main/docs/scientific-datasets.md#geographic-rasters) | [Sentinel-2 window](https://purejsimage.com/geo/#satellite) |
+
+`inspect`, `convert` and blocks need version 0.29.0 or newer. [Every option in one page](docs/index.md)
+
+## Supported formats
+
+<!-- capabilities:readme-formats:start -->
+PureJsImage reads **14 image formats** and writes 13 of them. It also has **138 scientific readers** and **36 geographic raster readers**. All of them are TypeScript code in this repository. None needs a native binary.
+
+| Group | Count | Formats |
+| --- | ---: | --- |
+| [Web images](#image-codecs) | 6 | JPEG, PNG, WebP, AVIF, JPEG XL, GIF |
+| [Other image formats](#image-codecs) | 8 | BMP, TIFF, ICO, JPEG 2000 / JP2, Radiance HDR / RGBE, QOI, Netpbm and PFM, TGA / TARGA |
+| [Experimental](#image-codecs) | 1 | HEIF / HEIC |
+| [Common raster and whole-slide](https://purejsimage.com/scientific-formats/#common-raster-whole-slide) | 25 | PNG, JPEG, WebP, BMP, JPEG 2000 / JP2, TIFF, OME-TIFF, OME-Zarr, Aperio SVS, Imaris IMS, Leica LIF, Nikon ND2, Zeiss CZI, Hamamatsu NDPI, BigDataViewer HDF5, Zeiss LSM, Leica SCN, FLIR radiometric JPEG, ScanImage TIFF, Philips TIFF, Micro-Manager multipage TIFF, DeltaVision DV, Olympus OIR, Ventana BIF, MIRAX MRXS |
+| [Electron microscopy](https://purejsimage.com/scientific-formats/#electron-microscopy) | 22 | Gatan DigitalMicrograph, FEI/Thermo TIA SER, FEI/Thermo TIA EMI, NCEM EMD 0.2, FEI/Thermo Velox EMD, Delmic Odemis HDF5, HyperSpy HSpy, HyperSpy ZSpy, Oxford H5OINA, Oxford EBSP, Cryo-EM EER, EMPAD XML + RAW, EDAX TEAM / Genesis, FEI / Thermo MLA xpoints, Bruker BCF, NanoMegas ASTAR blockfile, Quantum Detectors Merlin MIB, Phenom ELID EDS, SEMPER UNF, TVIPS recording, Panta Rhei PRZ, Dectris ARINA |
+| [AFM, SPM, and surface metrology](https://purejsimage.com/scientific-formats/#afm-spm-surface-metrology) | 24 | Gwyddion Simple Field, Nanonis SXM, Igor Binary Wave v5, Digital Surf SUR/PRO, X3P surface exchange, Nanonis 3DS, Gwyddion GWY, Bruker NanoScope raw images, Nanosurf NID, JPK image TIFF, Zygo MetroPro DAT, Alicona AL3D, BCR float heights, FRT MicroProf, NT-MDT scanned height, Molecular Imaging MI, Wyko OPD, Sensofar PLU, Sensofar PLU-X, Keyence VK3, VK4 and VK6, ISO 25178 SDF, Zygo DATX, Olympus LEXT, Bruker OPDx |
+| [Medical and volume interchange](https://purejsimage.com/scientific-formats/#medical-volume-interchange) | 17 | MRC/CCP4, NRRD, MetaImage MHD/MHA, NIfTI-1/2, DICOM Part 10 Image, FreeSurfer MGH / MGZ, AFNI HEAD + BRIK, MINC2, VASP CHGCAR, XCrySDen XSF, OpenDX, VTK XML ImageData, Philips PAR + REC, SEG-Y, DSN6 / BRIX, Gaussian Cube, MINC1 stored voxels |
+| [Astronomy](https://purejsimage.com/scientific-formats/#astronomy) | 8 | FITS, ASDF, XISF, Astronomy Zarr, NASA PDS4, NASA PDS3, VICAR, USGS ISIS3 |
+| [Weather, radar and satellite](https://purejsimage.com/scientific-formats/#weather-radar-satellite) | 5 | ODIM_H5 radar, GRIB2, NEXRAD Level II, Sentinel-1 SAFE, GRIB edition 1 |
+| [Spectroscopy and detector interchange](https://purejsimage.com/scientific-formats/#spectroscopy-detector-interchange) | 27 | ENVI, CBF/imgCIF, Lispix RPL/RAW, EMSA/MAS spectrum, Tofwerk fibTOF, imzML + IBD, EIGER NXmx, ESRF EDF, ADSC SMV, Becker & Hickl SDT, Princeton Instruments SPE 3, PicoQuant PTU, Andor SIF, Prophesee EVT3, MAR345, Bruker SFRM, Renishaw WiRE WDF, ANG/CTF orientation map, HORIBA Jobin Yvon LabSpec XML, TriVista spectra, Bruker SPX, Hamamatsu streak camera IMG, KappaCCD KCD, GE ADEPT detector, FIT2D array, FIT2D mask, MPA coincidence map |
+| [Raw numeric interchange](https://purejsimage.com/scientific-formats/#raw-numeric-interchange) | 10 | HDF5, NumPy NPZ, NetCDF-4, NeXus NXdata, MATLAB v7.3, MATLAB Level 5, N5, Neuroglancer precomputed, Zarr, NumPy NPY |
+| [Geographic rasters](https://github.com/PureJsImage/PureJsImage/blob/main/docs/scientific-datasets.md#geographic-rasters) | 36 | GeoTIFF, GeoZarr, Image plus world file, ENVI, Esri ASCII Grid, SRTM HGT, Classic NetCDF / CF, NetCDF-4 / CF, Golden Software Surfer, GRASS ASCII Grid, GXF, ISG geoid grid, Leveller, Terragen, Japanese DEM, NRCan BYN, NOAA GTX, NTv2, Raster Matrix Format, ERDAS IMAGINE, Bathymetric Attributed Grid, National Imagery Transmission Format, PCIDSK, BSB, EHdr, ER Mapper, ERDAS LAN, PCRaster, FARSITE LCP, Northwood GRC, Northwood GRD, Vaisala IRIS CAPPI, USGS DEM, DTED Level 0, Sentinel-2 Level-2A SAFE, Landsat Collection 2 Level-2 |
+
+The first three rows are codecs for the [image pipeline](https://github.com/PureJsImage/PureJsImage/blob/main/docs/image-pipeline.md#ordinary-image-pipeline). The next 8 are [scientific readers](https://github.com/PureJsImage/PureJsImage/blob/main/docs/scientific-datasets.md#scientific-datasets) that return the original numeric samples. The last row uses the [geographic API](https://github.com/PureJsImage/PureJsImage/blob/main/docs/scientific-datasets.md#geographic-rasters). A format can appear in more than one row, so the counts do not add up to a number of unique formats.
+
+<a id="stable-ordinary-codecs"></a>
+<a id="experimental-codecs"></a>
+
+### Image codecs
+
+| Format | Read | Write | Animation | Optional WASM |
+| --- | --- | --- | --- | --- |
+| [JPEG](https://github.com/PureJsImage/PureJsImage/blob/main/docs/codecs/jpeg-codec-support.md) | Yes | Yes | No | [Baseline and progressive read; baseline write](https://purejsimage.com/api/#wasm-acceleration) |
+| [PNG](https://github.com/PureJsImage/PureJsImage/blob/main/docs/codecs/png-codec-support.md) | Yes | Yes | Yes | [8-bit read/write](https://purejsimage.com/api/#wasm-acceleration) |
+| [WebP](https://github.com/PureJsImage/PureJsImage/blob/main/docs/codecs/webp-codec-support.md) | Yes | Yes | Yes | [Lossy decode; lossless steps](https://purejsimage.com/api/#wasm-acceleration) |
+| [AVIF](https://github.com/PureJsImage/PureJsImage/blob/main/docs/codecs/avif-codec-support.md) | Yes | Yes | Yes | [Selected 8-bit and 10-bit still decode](https://purejsimage.com/api/#wasm-acceleration) |
+| [JPEG XL](https://github.com/PureJsImage/PureJsImage/blob/main/docs/codecs/jpegxl-codec-support.md) | Yes | Yes | Separate API | No |
+| [GIF](https://github.com/PureJsImage/PureJsImage/blob/main/docs/codecs/gif-codec-support.md) | Yes | Yes | Yes | No |
+| [BMP](https://github.com/PureJsImage/PureJsImage/blob/main/docs/codecs/bmp-codec-support.md) | Yes | Yes | No | No |
+| [TIFF](https://github.com/PureJsImage/PureJsImage/blob/main/docs/codecs/tiff-codec-support.md) | Yes | Yes | No | No |
+| [ICO](https://github.com/PureJsImage/PureJsImage/blob/main/docs/codecs/ico-codec-support.md) | Yes | Yes | No | No |
+| [JPEG 2000 / JP2](https://github.com/PureJsImage/PureJsImage/blob/main/docs/codecs/jpeg2000-codec-support.md) | Yes | No | No | No |
+| [Radiance HDR / RGBE](https://github.com/PureJsImage/PureJsImage/blob/main/docs/codecs/hdr-codec-support.md) | Yes | Yes | No | No |
+| [QOI](https://github.com/PureJsImage/PureJsImage/blob/main/docs/codecs/qoi-codec-support.md) | Yes | Yes | No | No |
+| [Netpbm and PFM](https://github.com/PureJsImage/PureJsImage/blob/main/docs/codecs/netpbm-codec-support.md) | Yes | Yes | No | No |
+| [TGA / TARGA](https://github.com/PureJsImage/PureJsImage/blob/main/docs/codecs/tga-codec-support.md) | Yes | Yes | No | No |
+| [HEIF / HEIC (experimental)](https://github.com/PureJsImage/PureJsImage/blob/main/docs/codecs/heif-codec-support.md) | Yes | No | Read only | No |
+
+Click a format for its full support list, or see the [codec support matrix](https://purejsimage.com/codecs/). Read and write cover the cases listed there. Experimental codecs need a separate import and are excluded from `allCodecs`.
+
+WASM is optional and covers only the work shown. Everything else runs in TypeScript. A separate accelerator runs Lanczos 3 and box downscaling for 8-bit RGB and RGBA. [Setup, supported cases and fallback behavior](https://purejsimage.com/api/#wasm-acceleration).
+
+<details>
+<summary>What each image codec covers</summary>
+
+- **[JPEG](https://github.com/PureJsImage/PureJsImage/blob/main/docs/codecs/jpeg-codec-support.md):** 8-bit baseline and progressive, grayscale, RGB and CMYK. Supports lossless turns and aligned crops on grayscale and YCbCr. Gain maps use the HDR API.
+- **[PNG](https://github.com/PureJsImage/PureJsImage/blob/main/docs/codecs/png-codec-support.md):** 1–16-bit PNG and APNG decode. Still and animated 8/16-bit grayscale, RGB and RGBA output. Exact still palettes and optional color reduction for 8-bit PNG and APNG.
+- **[WebP](https://github.com/PureJsImage/PureJsImage/blob/main/docs/codecs/webp-codec-support.md):** Static and animated lossy, lossless and near-lossless output with alpha. Optional low-memory lossy encoding.
+- **[AVIF](https://github.com/PureJsImage/PureJsImage/blob/main/docs/codecs/avif-codec-support.md):** Reads 8/10/12-bit stills, spatial layers and supported animations. Writes stills, grids and animations. Use purejsimage/hdr for PQ and HLG output.
+- **[JPEG XL](https://github.com/PureJsImage/PureJsImage/blob/main/docs/codecs/jpegxl-codec-support.md):** Lossless and lossy stills, exact JPEG recovery, native precision and HDR gain maps. Separate animation APIs with experimental lossy writing.
+- **[GIF](https://github.com/PureJsImage/PureJsImage/blob/main/docs/codecs/gif-codec-support.md):** Any frame or every animated frame; static and animated output with 256-color palettes.
+- **[BMP](https://github.com/PureJsImage/PureJsImage/blob/main/docs/codecs/bmp-codec-support.md):** Common Windows/OS2 and palette/RLE inputs; 24-bit RGB or 32-bit RGBA output.
+- **[TIFF](https://github.com/PureJsImage/PureJsImage/blob/main/docs/codecs/tiff-codec-support.md):** Classic TIFF/BigTIFF, strips, tiles and pages. Scientific, OME and whole-slide APIs are separate.
+- **[ICO](https://github.com/PureJsImage/PureJsImage/blob/main/docs/codecs/ico-codec-support.md):** One selected PNG or DIB icon on read; multi-size icon output. No CUR.
+- **[JPEG 2000 / JP2](https://github.com/PureJsImage/PureJsImage/blob/main/docs/codecs/jpeg2000-codec-support.md):** Static Part 1 JP2, 1–16-bit samples. No HTJ2K, JPX or encoding.
+- **[Radiance HDR / RGBE](https://github.com/PureJsImage/PureJsImage/blob/main/docs/codecs/hdr-codec-support.md):** RGBE decode to float32 RGB and RGBE output. No XYZE.
+- **[QOI](https://github.com/PureJsImage/PureJsImage/blob/main/docs/codecs/qoi-codec-support.md):** QOI v1 RGB/RGBA still images.
+- **[Netpbm and PFM](https://github.com/PureJsImage/PureJsImage/blob/main/docs/codecs/netpbm-codec-support.md):** PBM, PGM, PPM, PAM and float32 PFM; one image per file.
+- **[TGA / TARGA](https://github.com/PureJsImage/PureJsImage/blob/main/docs/codecs/tga-codec-support.md):** Palette, grayscale and RGB/RGBA inputs, including RLE; RGB/RGBA output.
+- **[HEIF / HEIC (experimental)](https://github.com/PureJsImage/PureJsImage/blob/main/docs/codecs/heif-codec-support.md):** Opt-in stills, thumbnails and selected HEVC sequences. Patent notice below.
+
+</details>
+<!-- capabilities:readme-formats:end -->
+
+### HEIF and HEIC
 
-### Find near-duplicate photos
-
-In the development build, use `perceptualHash` to rank possible matches
-before reviewing them. Hash each image once and store its 16 hex digits.
-
-```ts
-import { hammingDistance, perceptualHash } from 'purejsimage/similarity'
-
-const first = await perceptualHash((await images.open('original.jpg')).autoOrient())
-const second = await perceptualHash((await images.open('copy.jpg')).autoOrient())
-console.log(hammingDistance(first, second))
-```
-
-The result counts differing bits from 0 to 64. A smaller number means the
-previews have more similar patterns. Solid colors can give the same hash,
-so check the images before removing files. Keep Jimp hashes in a separate
-index. [Compare two photos in the browser](https://purejsimage.com/guides/find-duplicate-images/).
-
-### Make a placeholder and keep photo credits
-
-Available in the development build. Make the preview from a still image or
-a selected frame, before choosing an encoder or asking to keep metadata.
-
-```ts
-import { createPlaceholder } from 'purejsimage/placeholder'
-import { keepPhotoCredits } from 'purejsimage/codecs/jpeg'
-
-const photo = (await images.open('photo.jpg')).autoOrient()
-const { dominantColor, blurHash } = await createPlaceholder(photo)
-const thumbnail = await keepPhotoCredits(photo, ['copyright'])
-  .resize({ width: 400, withoutEnlargement: true })
-  .jpeg()
-  .toBuffer()
-```
-
-`dominantColor` is the average color in the most common group of similar
-colors in a 32 × 32 sample. Use it as a CSS background. Display the BlurHash
-at the photo's aspect ratio. The defaults are four horizontal components,
-three vertical components and white behind transparent pixels. Set
-`componentsX` and `componentsY` from 1 to 9 and `background` to `#RRGGBB`.
-
-For JPEG input, `keepPhotoCredits(photo)` copies printable ASCII Artist and
-Copyright strings from the first EXIF directory. Pass a list to keep fewer.
-The encoder gets fresh EXIF with only the selected tags. If none are present,
-it gets no EXIF. Calling `keepExif()` cannot restore other tags. Check the
-credit text itself before sharing it. ICC preservation is a separate choice.
-
-### Pick a crop or trim transparent borders
-
-Use `resize({ width: 400, height: 400, fit: "cover", position: { x: 0.8, y: 0.2 } })`
-to keep a point near the upper right in view. Coordinates run from 0 to 1
-from the top left. The crop centers on the point where the edges allow it.
-Call `autoOrient()` first to use display coordinates. Cover and contain also
-accept `center` (default), `north`, `northeast`, `east`, `southeast`, `south`,
-`southwest`, `west` and `northwest`. With contain, gravity places the image
-inside the padded canvas.
-
-```ts
-import { smartCrop, trimTransparent } from "purejsimage/smart-crop";
-
-const photo = await images.open(input);
-const crop = await smartCrop(photo, { width: 400, height: 400 });
-const thumbnail = await crop.image.jpeg().toBuffer();
-
-const logo = await trimTransparent(await images.open(logoBytes), { threshold: 8 });
-if (!logo.empty) await logo.image.png().toFile("trimmed.png");
-```
-
-Start with an open still image or one selected frame, before applying transforms.
-Both helpers return a source-pixel `region` and an oriented `image` ready to encode.
-Pass a `signal` to cancel planning. Pass it again when writing to cancel that step.
-
-By default, `smartCrop` scores contrast and color on an oriented preview up to
-128 pixels per side. It can miss the subject. Pass an explicit `position` to
-skip the preview. JPEG can use reduced decoding for the preview. Other codecs
-may decode every row. Encoding reads the source again and requests the chosen
-rectangle when the decoder supports it.
-
-`trimTransparent` scans for pixels whose 8-bit alpha exceeds `threshold` (0 to
-255, default 0). If none qualify it returns `empty: true` and the top-left
-source pixel as a 1 × 1 crop. Check `empty` before writing.
-
-### Make several sizes from one upload
-
-Use `variants` with a still image to write JPEG, WebP or PNG files. Each name
-takes resize settings, a format and optional encoder options. Register each
-input and output codec with the library.
-
-```ts
-import { createImageLibrary } from "purejsimage"
-import { jpegCodec } from "purejsimage/codecs/jpeg"
-import { webpCodec } from "purejsimage/codecs/webp"
-import { variants } from "purejsimage/variants"
-
-const images = createImageLibrary([jpegCodec, webpCodec])
-const photo = (await images.open("upload.jpg")).autoOrient()
-const files = await variants(photo, {
-  thumb: { width: 320, format: "webp" },
-  large: { width: 1280, format: "webp", options: { quality: 82 } },
-  fallback: { width: 1280, format: "jpeg" },
-})
-```
-
-`files.thumb`, `files.large` and `files.fallback` contain encoded bytes. In a
-browser, import `createImageLibrary` from `purejsimage/browser` and open a
-`File` or bytes. Before calling `variants`, you can use `autoOrient()`,
-`keepExif()` and `keepIcc()`. Put each resize in the request.
-
-Give an output its own `sink` to stream the file and receive `undefined` for
-that name. A slow sink pauses the pass. Pass `{ signal }` as the third argument
-to cancel. On failure, open sinks are aborted. Closed files remain in place.
-
-Matching sizes and filters share resized rows. Baseline JPEG can reconstruct
-several scales in one scan. Progressive JPEG keeps the coefficients needed by
-the largest scale. Import `explainVariants` from the same entry and call it
-with the same arguments to see the passes, decode scales and shared resize
-groups. Planning opens the decoder and can read the whole input.
-
-Each pass runs up to eight encoders. The default grouping limit is 64 MiB or
-`maxDecodedBytes`, whichever is smaller. Each output counts at least four bytes
-per pixel. An output above the grouping limit runs alone. Set `maxBatchBytes`
-in the third argument to adjust grouping. Decoder state, encoder scratch space,
-orientation storage and returned files can use additional memory.
-
-### Limit JPEG working memory
-
-Set `maxWorkingBytes` to reserve space for one JPEG thumbnail or a set of
-JPEG variants. The limit covers buffers managed by one call. Process RSS can
-be higher. Each concurrent call has its own budget.
-
-```ts
-import { createImageLibrary } from "purejsimage"
-import { jpegCodec } from "purejsimage/codecs/jpeg"
-import { explainImage } from "purejsimage/evidence"
-import { encodeWithBudget, explainVariants, variants } from "purejsimage/variants"
-
-const images = createImageLibrary([jpegCodec])
-const photo = await images.open("upload.jpg")
-const budget = { maxWorkingBytes: 64 * 1024 * 1024 }
-const thumb = photo.resize({ width: 640 }).jpeg()
-const plan = await explainImage(thumb, budget)
-console.log(plan.workingMemory)
-const bytes = await encodeWithBudget(thumb, budget)
-
-const sizes = {
-  small: { width: 320, format: "jpeg" },
-  large: { width: 1280, format: "jpeg" },
-} as const
-const passes = await explainVariants(photo, sizes, budget)
-const files = await variants(photo, sizes, budget)
-```
-
-The plan reports `requiredBytes`, `fits` and a list of `buffers` with the
-outputs that use each one. It counts decoder storage, progressive coefficients,
-orientation, filters, queued rows, encoder scratch space and collected bytes.
-Matching outputs share resized rows. The planner can split a batch into passes
-and reserves space for earlier results and cached filter tables. Execution
-checks every pass before opening the first destination.
-
-The planner reserves a conservative upper bound for encoded chunks and the
-contiguous result. It can reject a request even if the actual compressed file
-would be small. To stream, plan with `destination: "sink"` in `explainImage` and
-pass `sink` to `encodeWithBudget`. For variants, put the sink on its request.
-Caller-owned inputs, sink storage, JavaScript objects and runtime overhead
-fall outside the limit. [Local measurements](benchmark/README.md#jpeg-working-memory)
-show the difference between reservations and peak RSS.
-
-Use the single-threaded reference JPEG codec with optional `autoOrient()`,
-one resize and JPEG output. Orientation storage stays in memory. The budget
-does not change quality, dimensions or pixels. Accelerators, embedded ICC
-profiles, metadata preservation and other operations raise
-`UNSUPPORTED_OPERATION` when their storage cannot be bounded. The decoder
-requires 2 MiB for header inspection. A smaller budget or a pass that cannot
-fit raises `LIMIT_EXCEEDED` during execution. Planning alone does not enforce
-a budget on a later ordinary `toBuffer()` call.
-
-### Row filters and watermarks
-
-Use `blur({ sigma: 1 })` to soften an image, `grayscale()` for Rec. 709 gray bytes, or `modulate()` to adjust brightness, saturation, hue, and lightness.
-
-`sharpen()` applies an unsharp mask after a downscale. `composite()` draws an encoded overlay, such
-as a PNG logo, at a gravity position or pixel offset. Both work on streamed rows, so they do not
-hold a full copy of the image:
-
-```ts
-import { readFile } from "node:fs/promises";
-
-const watermark = await readFile("watermark.png");
-
-await (await images.open("input.jpg"))
-  .autoOrient()
-  .resize({ width: 1200, withoutEnlargement: true })
-  .sharpen({ sigma: 1 })
-  .composite(watermark, { gravity: "southeast", opacity: 0.8 })
-  .jpeg({ quality: 80 })
-  .toFile("output.jpg");
-```
-
-### Add text
-
-Load a TrueType (.ttf) or OpenType (.otf) font once and reuse it across images. Supply your own font as a
-`Uint8Array` or `ArrayBuffer`. In a browser, use `await file.arrayBuffer()` or
-the bytes from a fetch response.
-
-```ts
-import { readFile } from "node:fs/promises";
-import { loadFont } from "purejsimage/text";
-
-const font = loadFont(await readFile("caption.ttf"));
-await (await images.open("input.jpg"))
-  .resize({ width: 1200 })
-  .text("Alpine tundra", { font, size: 48, color: "#ffffff", left: 24, top: 16 })
-  .jpeg({ quality: 80 })
-  .toFile("captioned.jpg");
-```
-
-`size` is the em size in pixels, up to 4,096. `left` and `top` position the line box. Each overrides
-that axis of `gravity`, which defaults to `southeast`. Use `maxWidth` to wrap at spaces,
-`align` for left, center or right alignment, and `lineHeight` to set the distance between
-baselines in pixels. Long words can break between characters. The default color is black.
-Use `#RRGGBB` or `#RRGGBBAA` with an optional `opacity` from 0 to 1.
-
-For WOFF 1, use `await loadFontAsync(bytes)` from `purejsimage/text`. It also accepts
-TTF and OTF. Compressed WOFF tables require `DecompressionStream` in Node or the browser.
-
-In the development build, import `measureText` from `purejsimage/text` and
-pass the same font and wrapping options you use to draw the label.
-
-```ts
-const layout = measureText("Alpine tundra", { font, size: 48, maxWidth: 240 })
-console.log(layout.width, layout.height, layout.lineCount, layout.boxWidth)
-```
-
-The width measures the longest line. The box reserves 240 pixels for
-alignment. A glyph can extend outside its line box.
-
-Text runs in pipeline order on still images with 8-bit gray, RGB or straight-alpha RGBA rows. The renderer
-clips the coverage mask to visible text. It places glyphs at quarter-pixel horizontal positions.
-All sizes and positions share a cache of up to 1,024 glyph masks and 2 MiB of pixels per font.
-The input file and the expanded WOFF font must each fit within 32 MiB. A clipped mask can
-use up to 16 MiB. A string can contain up to 16,384 UTF-16 code units.
-
-The renderer reads simple and composite TrueType outlines, CFF 1 Type 2 outlines
-(including CID-keyed fonts), and Unicode cmap formats 4 and 12. Missing
-characters use glyph zero. Kerning supports horizontal `kern` format 0 and `GPOS` pair
-formats 1 and 2 that adjust the first glyph's advance in the default Latin or DFLT language system.
-Type 2 charstrings allow up to 48 operands on the stack, 10 nested subroutine calls and
-65,536 outline points per glyph. Accented `endchar` glyphs can use an ISOAdobe or
-custom name-keyed charset.
-Complex shaping, bidirectional layout, hinting, phantom-point attachments, color glyphs,
-font collections, CFF2 and WOFF2 are unsupported.
-
-### Convert raw RGBA bytes to PNG
-
-Pass a typed array to `fromRaw()` with its dimensions and pixel format.
-Use `toRaw()` on a still image or a selected frame to collect tightly packed
-pixels without a file encoder.
-
-```ts
-import { createImageLibrary } from "purejsimage"
-import { pngCodec } from "purejsimage/codecs/png"
-
-const images = createImageLibrary([pngCodec])
-const icon = images.fromRaw(Uint8Array.of(255, 100, 70, 255, 82, 58, 158, 255), {
-  width: 2, height: 1, format: "rgba8",
-})
-const pixels = await icon.toRaw()
-const png = await icon.png().toBuffer()
-```
-
-The default is a copy. Set `ownership: "borrow"` to read a stable input view
-directly. Specify `stride` in bytes for padded rows. Raw gray, RGB and RGBA
-accept 8-bit, 16-bit and float32 samples. Use `toRaw({ format: "rgba8" })`
-to request display bytes from integer samples. Float input needs an explicit
-range in `convertPixelFormat()`. Resize before collecting to limit output memory.
-
-In a browser, use `images.fromCanvas(canvas)` or `images.fromImageData(data)`
-with the browser entry. Draw the result with
-`ctx.putImageData(await image.toImageData(), 0, 0)`.
-[Try the Canvas demo and pixel recipes](https://purejsimage.com/raw-pixels/).
-
-### Convert a static SVG icon to PNG
-
-The development build includes a separate helper for SVG strings. Register
-the PNG codec in `images` and pass the rendered pixels to `fromRaw()`.
-
-```ts
-import { rasterizeSvg } from 'purejsimage/svg'
-
-const icon = rasterizeSvg(
-  '<svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" fill="#473fc4"/></svg>',
-)
-const png = await images.fromRaw(icon.data, { ...icon, ownership: 'borrow' }).png().toBuffer()
-```
-
-Use solid fills, rectangles, circles, ellipses, polygons and paths with
-`M L H V C Q Z` commands or their lowercase forms. Groups can transform
-shapes. For a horizontal label, pass `{ font }` from
-[`loadFont()`](#add-text). Text accepts translation and uniform positive
-scaling. The helper rejects strokes, gradients, CSS, scripts and external
-resources. It allocates a full RGBA8 canvas. Input is limited to 1 MiB
-and output to 16,777,216 pixels and 65,536 pixels per side.
-
-### In a browser
-
-Import the core from `purejsimage/browser`. Use `File`, `Blob`, `ArrayBuffer`, `Uint8Array` or an
-explicit `ImageSource` as input. A browser cannot open a local path string or call `toFile()`;
-return a `Blob` or bytes instead. This example uses the prebuilt JPEG, PNG, WebP and AVIF group:
-
-```ts
-import { createImageLibrary } from "purejsimage/browser";
-import { allWebCodecs } from "purejsimage/codecs/web";
-
-const webImages = createImageLibrary(allWebCodecs);
-
-export async function resizeUpload(file: File): Promise<Blob> {
-  const image = await webImages.open(file);
-  return image.autoOrient().resize({ width: 1200, withoutEnlargement: true }).png().toBlob();
-}
-```
-
-Use [a dedicated Web Worker](docs/browser-support.md#run-a-thumbnail-in-a-web-worker)
-for crop, resize and encode jobs. The optional `purejsimage/worker` entry
-supports transferable buffers, progress and cancellation. The
-[image demo](https://purejsimage.com/demo/) uses the same public pipeline.
-The development build can also [orient a phone photo and enforce an upload
-limit in the worker](docs/browser-support.md#compress-a-photo-before-upload).
-Set `maxQueuedBytes` on the client to cap the combined input size of waiting
-jobs before copying or transferring buffers. The active job has its own
-`maxInputBytes` limit. In the worker, `serveImageWorker(library, { maxCacheBytes: 0 })`
-disables the resized pixel cache during a quality search.
-
-TIFF remains an explicit `purejsimage/codecs/tiff` import because including it would substantially
-increase the web-focused bundle. Use `purejsimage/codecs/all` when you need every stable codec. See the [API reference](https://purejsimage.com/api/) for
-inputs, outputs and limits, and the [native precision guide](docs/native-precision.md) for supported
-high-depth transforms, color handling and explicit sample conversion.
-
-### Parallel PNG compression
-
-Pass `threads` to `open()` to let Node compress PNG scanlines on its shared libuv thread pool.
-
-```ts
-const image = await images.open(input, { threads: 4 });
-const bytes = await image.png({ compressionLevel: 6 }).toBuffer();
-```
-
-The default is one thread. Pass a positive safe integer to request more. Node uses at most four
-jobs per image, capped by the available CPUs and the configured libuv pool size. Each job can
-hold 384 KiB of filtered input and a 32 KiB dictionary. Allow roughly 1.5 MiB per job for these buffers, zlib
-state and temporary copies of compressed output. The encoder can reuse another 384 KiB for
-filtering scanlines. The output sink uses memory separately.
-
-Parallel compression uses more CPU at once and can change the file size. The pixels stay identical.
-Images with at most 384 KiB of filtered scanlines, single-threaded runtimes and browsers with
-CompressionStream use the sequential compressor and produce the default bytes. CompressionStream
-does not expose a preset dictionary or a sync flush for joining chunks.
-[CompressionStream interface](https://compression.spec.whatwg.org/#compressionstream).
-
-### Recover a PNG with a missing palette entry or extra scanline data
-
-In the development build, register `createPngCodec({ invalidPaletteIndex: 'opaque-black' })`
-from `purejsimage/codecs/png` in place of `pngCodec`. PNG and APNG pixels
-that reference a missing palette entry then decode as opaque black.
-The default codec and `open(input, { tolerantDecoding: false })` reject
-those pixels. The option does not repair a malformed palette or extra rows.
-
-If a known producer adds bytes after the last declared row, set
-`maxExtraInflatedBytes` on `createPngCodec()` separately. The default is zero.
-Choose an allowance from 0 to 65,536 bytes per raster. The decoder still
-checks the stream checksum and counts the extra bytes toward `maxDecodedBytes`.
-Strict decoding disables both recovery options.
-
-### Limit WebP decoder tables
-
-In the development build, `open(input, { limits: { maxWebpHuffmanBytes: 2 * 1024 * 1024 } })`
-sets a 2 MiB allowance for Huffman groups and tables per frame. The default
-is 8 MiB. This applies to lossless WebP and compressed alpha. Exceeding it
-raises `LIMIT_EXCEEDED`. Set pixel and input limits separately. See the
-[local Worker tests](examples/worker-upgrade/) for both formats.
-
-### Indexed PNG output
-
-When 8-bit RGB or RGBA output has 256 or fewer colors, `png()` also compresses an indexed version
-and writes whichever file is smaller. The pixels are the same.
-
-- On the benchmark logo crop, GIF frame, palette BMP and palette TIFF inputs, the indexed files
-  were 36% to 73% smaller.
-- The encoder holds compressed output in memory until the image needs a 257th color or ends.
-  Photos usually pass 256 colors in the first rows.
-- Grayscale and 16-bit output keep their own color types.
-- Pass `palette: false` to always write grayscale, RGB or RGBA.
-
-### Compare PNG filters or reduce colors
-
-```ts
-const lossless = await image.png({ optimize: true }).toBuffer();
-const indexed = await image.png({ quantize: { colors: 128, dither: 0.5 } }).toBuffer();
-```
-
-For still PNG, `optimize: true` compares the ordinary output with unfiltered
-and Paeth-filtered versions and keeps the smallest complete file. It spends
-extra CPU and stages up to 16 MiB per candidate in addition to normal encoder
-storage. If the ordinary file crosses that limit it streams that version.
-Level 0 skips the comparison.
-
-`quantize` opts into **lossy** indexed PNG or APNG. It accepts 8-bit grayscale,
-RGB or RGBA. Choose 2 to 256 colors (default 256) and a Floyd-Steinberg
-`dither` strength from 0 to 1 (default 0). Dithering can soften color bands
-and increase file size. Partial alpha can change and fully transparent pixels
-share one entry. Omit `optimize` and `palette: false`. Preserving a grayscale
-ICC profile with indexed output is unsupported.
-
-The quantizer holds all input samples to build one palette for the whole
-image or animation. Set `quantize.maxWorkingBytes` to change the 64 MiB default.
-It counts sample bytes, frame delays, 4 MiB for palette work, up to 32 index
-rows, two optional error rows and an index canvas for animation. The sample
-bytes must also fit `maxDecodedBytes`. A request over budget fails with
-`LIMIT_EXCEEDED` before writing. Allow extra memory for decoding, compression,
-the output, JavaScript objects and runtime overhead.
-
-### Crop a JPEG without recompressing pixels
-
-```ts
-const cropped = await (await images.open(input))
-  .autoOrient()
-  .crop({ x: 16, y: 32, width: 320, height: 240 })
-  .keepExif()
-  .jpeg({ preserveCoefficients: true })
-  .toBuffer();
-```
-
-The crop origin must fall on the JPEG block grid after any earlier turns or flips.
-For 4:2:0 images, both coordinates must be multiples of 16. The right and bottom
-edges can end between blocks. This path holds the source coefficients in memory.
-It supports 8-bit grayscale and common YCbCr JPEGs. Omit quality and resize settings.
-A partial edge block can retain data outside the visible crop. For redaction, use
-a regular pixel crop and re-encode the result without preserved metadata.
-
-### Control lossy WebP size and memory
-
-Use `image.webp({ quality: 80, effort: 6 })` to spend more time checking
-prediction modes. It also adjusts quantization and filtering. File size and
-decoded colors can change. Alpha stays exact. Omit `effort` for the usual
-lossy encoder. You can combine either setting with `lowMemory`.
-See [file sizes at matched visual quality](benchmark/ordinary/README.md#webp-quality).
-
-`image.webp({ quality: 80, lowMemory: true })` keeps up to 144 rows of luma and
-72 rows of each chroma plane. It samples the first band to choose encoder settings,
-so pixels and file size can differ from the default. Compressed output and the
-alpha channel of nonopaque images can still grow with image size.
-
-### Animated PNG, GIF and WebP
-
-In the development build, add `limits: { maxAnimationPixels: 100_000_000 }`
-beside `animated: true` to limit the total source pixels processed.
-A 1000 × 1000 canvas with 100 frames fits exactly. Small updates still
-count as full frames, even if you resize the output. Playback loops do
-not increase the count. Keep `maxPixels`, `maxFrames` and `maxDecodedBytes`
-for separate limits on frame size, count and memory. An explicit
-`frame` selection can still require decoding earlier frames.
-
-```ts
-const sticker = await (await images.open(input, { animated: true }))
-  .resize({ width: 320 })
-  .gif()
-  .toBuffer();
-
-const favicon = await (await images.open(logo)).ico({ sizes: [16, 32, 48] }).toBuffer();
-```
-
-- For APNG input, `open(input)` returns the default PNG image. It can be a separate preview.
-  Use `{ frame: 0 }` for the first animation frame or `{ frame: n }` for a later one.
-  Use `{ animated: true }` with `png()`, `gif()` or `webp()` to convert the whole animation.
-  The decoder keeps one RGBA canvas and a buffer for the largest region it must restore.
-  GIF stores delays in 10 ms steps and WebP stores milliseconds.
-- Use `png()` on an animated PNG, GIF or WebP to write APNG with frame delays and play counts.
-  The first frame becomes the default image. The encoder keeps one canvas and writes only
-  the changed rectangle on later frames, including pixels that become transparent.
-- `open(input, { animated: true })` decodes every frame of an animated GIF. Crop, resize,
-  rotate, flip and flop run on each frame, and `gif()` writes the frames with their delays and
-  loop count. `{ frame: n }` decodes one composited frame instead.
-- Images with 256 or fewer colors keep their exact colors. Other images get a Wu palette refined
-  with k-means, and Floyd-Steinberg dithering that fades out on edges and texture. Pass
-  `dither: 0` to turn dithering off.
-- GIF transparency is one bit: alpha below 128 becomes transparent.
-- Each animated GIF frame stores only the rectangle that changed. Unchanged pixels inside it are
-  written as transparent.
-- Decoding keeps the compressed file and one RGBA canvas. Encoding keeps the current frame, the
-  previous frame and the canvas a viewer would show.
-- `openGifAnimation()` and `encodeGifAnimation()` from `purejsimage/codecs/gif` read and write
-  frames directly.
-- Animated WebP works the same way: `open(input, { animated: true })` decodes every frame, and
-  `webp()` writes an animated WebP with lossy or lossless frames, each covering the rectangle that
-  changed. WebP and APNG count the first play. GIF counts repeats after the first play.
-  All three use zero for infinite playback. When a source exceeds WebP’s limit of 65,535 plays,
-  set `webp({ loop })` to a supported count. `openWebpAnimation()` and
-  `encodeWebpAnimation()` from `purejsimage/codecs/webp` read and write frames directly. Animated
-  WebP output is held in memory until the last frame, because the file starts with its size.
-- `ico()` writes one entry per size, up to 256. Sizes below 256 are 32-bit BMP entries for older
-  readers, and 256 is a PNG entry.
-
-### Assemble an APNG from pixels
-
-The development build accepts a sync or async iterable of full RGBA8 frames.
-For example, use two same-size Canvas `ImageData` snapshots.
-
-```ts
-import { encodePngAnimation } from 'purejsimage/apng'
-
-const frames = [
-  { data: first.data, durationMs: 250 },
-  { data: second.data, durationMs: 750 },
-]
-const animation = encodePngAnimation(frames, {
-  width: first.width, height: first.height, frameCount: frames.length, loop: 1,
-})
-for await (const chunk of animation) await sink.write(chunk)
-await sink.close()
-```
-
-Supply tightly packed `Uint8Array` or `Uint8ClampedArray` pixels. The encoder
-retains one canvas and queues compressed chunks for the current frame.
-`loop: 1` plays once. Zero, the default, repeats forever. The frame count
-must be exact. Discard partial output if encoding fails or you cancel it.
-
-### Memory and optional temporary storage
-
-Node orientation and rotation use lazy chunked memory by default. They do not open temporary files.
-This default is portable and was 20–28% faster than file storage across the measured orientation
-and arbitrary-rotation cases.
-
-Applications can opt into temporary files when reducing Node process RSS matters more than runtime
-or filesystem portability:
-
-```ts
-const images = createImageLibrary([jpegCodec, pngCodec], { temporaryFiles: true });
-```
-
-The opt-in path stores about one padded decoded frame under `os.tmpdir()`. In the measured
-4000x3000 RGBA orientation case, file storage reduced peak process RSS from 147.69 MiB to 90.90 MiB
-and increased median runtime from 654.72 ms to 820.48 ms. A `tmpfs` still consumes host memory even
-though its pages are outside process RSS. PureJsImage probes file creation, writing, reading, and
-truncation before consuming image rows. Failed setup or later file writes, including `ENOSPC`, move
-the spool to chunked memory and preserve output. An error that prevents recovery of bytes already
-written to the file is reported as a structured `ImageError`.
-
-## Gain-map HDR images
-
-Use the separate `purejsimage/hdr` entry for Ultra HDR and ISO 21496-1 gain-map JPEG or AVIF
-workflows. Ordinary JPEG decode continues to return the SDR primary.
-
-```ts
-import { openGainMapImage } from "purejsimage/hdr";
-
-const image = await openGainMapImage(input);
-try {
-  for await (const block of image.render({ displayBoost: 4 })) {
-    consumeLinearHdrBlock(block);
-  }
-
-  const output = await image
-    .crop({ x: 100, y: 50, width: 1200, height: 800 })
-    .resize({ width: 600, height: 400, kernel: "lanczos3" })
-    .jpeg({ metadataMode: "dual", baseQuality: 90, gainMapQuality: 92 });
-} finally {
-  image.close();
-}
-```
-
-The renderer returns independently owned linear `rgbf32` or `rgbaf32` row blocks and preserves
-values above SDR white. Transformed rendering keeps the decoded and transformed 8-bit component
-rasters inside one shared memory limit chosen by the caller. It does not allocate a complete
-adapted Float32 image. JPEG gain-map input is limited to an SDR primary. Re-encoded JPEG primaries
-carry PureJsImage's deterministic sRGB ICC profile. The first gain-map AVIF writer is limited to an
-opaque sRGB SDR base and one-channel gain map. See the [gain-map HDR guide](docs/hdr-surgery.md) and the local
-[HDR Surgery browser workbench](https://purejsimage.com/hdr-surgery/).
-
-## JPEG XL
-
-Try the [JPEG XL encoder and decoder hub](https://purejsimage.com/jpeg-xl/),
-[converter](https://purejsimage.com/jpeg-xl/convert/) or
-[exact JPEG round-trip tool](https://purejsimage.com/jpeg-xl/jpeg-recompression/).
-Static lossy encoding is Stable for the documented integer subset; lossless remains the default.
-At effort 7 and 9, opaque 8-bit sRGB photos use transform, quantization and loop-filter decisions
-ported from libjxl, and `distance` follows libjxl's scale. Input without a color tag, such as most
-JPEG photos, is encoded as sRGB. With `keepIcc()`, lossless output keeps the source ICC profile
-and lossy output writes its equal JPEG XL color description.
-[Lossy animation](https://purejsimage.com/jpeg-xl/animation/) remains Experimental.
-
-For a JPEG photo, pick the call by what you need. Sizes are for a 4.6 MB, 12-megapixel JPEG on
-Node.js 22:
-
-| Goal | Call | Output | Time |
-| --- | --- | ---: | ---: |
-| Exact copy of the JPEG that can be restored byte for byte | `transcodeJpegToJpegXl(bytes)` from `purejsimage/jpegxl` | 4.0 MB | 2 s |
-| Smallest lossy file | `.jpegxl({ mode: 'lossy', effort: 7, distance: 1 })` | 2.8 MB | 25 s |
-| Faster lossy file | `.jpegxl({ mode: 'lossy', distance: 1 })` (effort 3) | 3.5 MB | 6 s |
-| Exact pixels, such as artwork or screenshots | `.jpegxl()` (lossless default) | 14 MB | 29 s |
-
-Exact transcode needs, among other checks, Exif orientation 1 and either no ICC profile or the
-checked sRGB profile. JPEGs that fail a check get `UNSUPPORTED_OPERATION`; encode those with
-`.jpegxl()` instead.
-
-Pixel-lossless encoding preserves supported sample values. Exact JPEG recompression preserves the
-eligible original JPEG bytes, including reconstruction data. Native sample preservation is
-separate from a resized or display-mapped export. Explore those differences in the
-[native inspector](https://purejsimage.com/jpeg-xl/native/) and the
-[progressive/region explorer](https://purejsimage.com/jpeg-xl/progressive/).
-
-The [JavaScript comparison](https://purejsimage.com/jpeg-xl/comparison/) reports measured quality,
-size, speed and API boundaries for PureJsImage, jSquash, jxl-oxide-wasm and wasm-vips. It retains
-failures and incomplete comparisons, along with each library’s strengths.
-The tools use the repository build, which can be ahead of npm; the comparison names its tested
-revision. See the [API and precision guide](docs/jpeg-xl.md) and
-[comparison methods and results](benchmark/jpegxl/comparison/REPORT.md).
-
-## Viewing large images
-
-The [whole-slide viewer](https://purejsimage.com/wsi/) can fetch just the tiles you zoom in on.
-In this session it read 11.4 MiB from a 1.98 GiB pathology slide.
-
-<p align="center">
-  <a href="https://purejsimage.com/wsi/">
-    <img src="docs-astro/public/assets/readme/whole-slide-viewer.jpg" alt="Whole-slide viewer showing a 131,472 × 51,113 pathology slide from a 1.98 GiB Aperio SVS file after fetching 11.4 MiB, 0.562% of the source, for the displayed viewport" width="100%">
-  </a>
-</p>
-
-[Raster X-Ray](https://purejsimage.com/xray/) connects an output block or tile to its recorded
-reads and file ranges. Use it to see which parts of a large source an operation reads.
-
-[Whole-slide demo](https://purejsimage.com/wsi/) · [OME-Zarr demo](https://purejsimage.com/ome-zarr/) ·
-[How Raster X-Ray tracks reads](docs/execution-evidence.md) · [Tile memory model](docs/contracts/tile-memory-model.md)
-
-## Scientific datasets
-
-[Scientific explorer](https://purejsimage.com/scientific/) ·
-[4D-STEM explorer](https://purejsimage.com/4d-stem/) ·
-[PureJsImage Lab for electron microscopy](https://lab.purejsimage.com/)
-
-Scientific readers preserve labeled axes, calibration, native sample types, and the ability to read
-only the parts you need. Numeric data becomes display pixels only when an application explicitly
-chooses a range, palette, slice, or projection.
-
-```ts
-import { FileSource } from "purejsimage";
-import { createScientificLibrary } from "purejsimage/scientific";
-import { omeTiffReader } from "purejsimage/scientific/readers/ome-tiff";
-
-const science = createScientificLibrary({ readers: [omeTiffReader] });
-const document = await science.open({
-  primary: {
-    id: "input",
-    name: "input.ome.tif",
-    source: await FileSource.open("input.ome.tif"),
-  },
-});
-try {
-  const first = document.datasets[0];
-  if (!first) throw new Error("No scientific dataset found");
-  const dataset = await document.openDataset(first.id);
-  console.log(dataset.descriptor.axes); // Choose axes before reading a plane or region.
-} finally {
-  await document.close?.();
-}
-```
-
-In a browser, keep the same scientific library and reader imports. Replace the Node `FileSource`
-with a `BlobSource` from `purejsimage/browser`, or use the file/companion helpers in
-`purejsimage/scientific/browser`. Files with sidecars need those companion resources too.
-See the [browser resource guide](docs/scientific-reader-registry.md).
-
-Direct-range readers can request only the source spans needed for metadata, a native-precision
-region, a spectrum, a volume plane, or a whole-slide tile. This includes workflows across DM3 and
-DM4, TIA SER and EMI, NCEM and Velox EMD, NIfTI, NRRD, MRC, OME-TIFF, Aperio SVS, AFM and surface
-metrology, and 4D-STEM data.
-
-[Scientific format reference →](https://purejsimage.com/scientific-formats/) ·
-[Scientific API reference →](https://purejsimage.com/api/#scientific) ·
-[Scientific application guide →](docs/application-platform.md) ·
-[OME-Zarr reader and validation policy →](docs/scientific-ome-zarr.md) ·
-[OME-Zarr compatibility results →](docs/generated/ome-zarr-compatibility.md) ·
-[Reading numeric tiles →](docs/scientific-numeric-tiles.md) ·
-[Bounded raster analysis →](docs/bounded-raster-analysis.md)
-
-## Geographic rasters
-
-Use `purejsimage/geo` with explicit readers from `purejsimage/geo/readers` when coordinates and
-spatial reference are part of the operation. Displaying a TIFF through the ordinary pipeline does
-not by itself apply its georeferencing or reproject it.
-
-Ordinary GeoTIFFs opened through `tiffReader` expose a typed
-`dataset.descriptor.spatialReference` with CRS identity/citation, pixel-to-model affine, inverse
-when invertible, model bounds, pixel interpretation, nodata, and GeoTIFF source metadata.
-`readPlane()` regions remain raster pixel coordinates.
-
-For Cloud Optimized GeoTIFF workflows, `inspectCog()` reports container, IFD/SubIFD, tile,
-overview, compression, and sample layout plus likely structural issues. The checked
-[COG compatibility matrix](docs/tiff-cog-compatibility.md) distinguishes display-only compression
-from native scientific-raster support and includes the simulated-range viewport benchmark.
-
-GeoTIFF and GeoZarr are also available as lazy `GeoRasterDataset` readers under
-`purejsimage/geo/readers`. The GeoZarr reader supports v2 and v3 metadata, regular chunks, supported
-v3 shards, multiscales, HTTP stores, local directories, and ZIP stores without adding another Zarr
-decoder. Band, time, vertical, ensemble, and custom dimensions remain selectable axes.
-World-file TIFF, JPEG, and PNG images, georeferenced ENVI, Esri ASCII Grid, and SRTM HGT use the same
-geo API, with region-read support that depends on the format.
-Classic NetCDF CDF-1 and CDF-2 files with regular rectilinear CF coordinates are available through
-`purejsimage/geo/readers/netcdf`. Time and vertical dimensions remain selectable. CDF-5,
-HDF5-backed NetCDF4, irregular coordinate lookup, and curvilinear grids are reported explicitly.
+HEIC is experimental and read only. It needs a separate import and is never part of `allCodecs`.
+HEIC files often carry HEVC video data that may be covered by patents. The MIT license grants no
+third-party patent rights. Users and distributors, including commercial products, must evaluate
+their own licensing obligations. [HEIC details](https://github.com/PureJsImage/PureJsImage/blob/main/docs/formats.md#heif-and-heic)
 
 <!-- geo-capabilities:readme:start -->
 <!-- Generated from capabilities/geo-manifest.json. Do not edit directly. -->
-### Geographic raster compatibility
+### Geographic rasters
 
-| Format | Local | Remote | Region | Multiscale | Reprojection | Write |
-| --- | --- | --- | --- | --- | --- | --- |
-| GeoTIFF | Tested | Tested | Tested | Tested | Tested | Out of scope |
-| COG behavior | Tested | Tested | Tested | Tested | Tested | Out of scope |
-| GeoZarr | Tested | Tested | Tested | Tested | Tested | Out of scope |
-| Image plus world file | Tested | Tested | Fixture-limited | Unavailable | Tested | Out of scope |
-| ENVI | Tested | Fixture-limited | Tested | Unavailable | Tested | Out of scope |
-| Esri ASCII Grid | Tested | Fixture-limited | Fixture-limited | Unavailable | Fixture-limited | Out of scope |
-| SRTM HGT | Tested | Fixture-limited | Tested | Unavailable | Tested | Out of scope |
-| Classic NetCDF / CF | Tested | Tested | Tested | Unavailable | Fixture-limited | Out of scope |
+<details>
+<summary>Which geographic formats read remote files, regions, overviews and other projections</summary>
 
-“Fixture-limited” is implemented behavior with a narrow current corpus. “Metadata only” does not
-claim the related pixel operation. See the [full geographic support table](docs/generated/geo-compatibility.md)
-and the [machine-readable manifest](docs-astro/public/geo-capabilities.json).
+| Format | Local | Remote | Region | Multiscale | Reprojection |
+| --- | --- | --- | --- | --- | --- |
+| GeoTIFF | Yes | Yes | Yes | Yes | Yes |
+| COG behavior | Yes | Yes | Yes | Yes | Yes |
+| GeoZarr | Yes | Yes | Yes | Yes | Yes |
+| Image plus world file | Yes | Yes | Limited | No | Yes |
+| ENVI | Yes | Limited | Yes | No | Yes |
+| Esri ASCII Grid | Yes | Limited | Limited | No | Limited |
+| SRTM HGT | Yes | Limited | Yes | No | Yes |
+| Classic NetCDF / CF | Yes | Yes | Yes | No | Limited |
+| NetCDF-4 / CF | Yes | Limited | Yes | No | No |
+| Golden Software Surfer | Yes | Limited | Yes | No | No |
+| GRASS ASCII Grid | Yes | Limited | Yes | No | No |
+| GXF | Yes | Limited | Yes | No | No |
+| ISG geoid grid | Yes | Limited | Yes | No | No |
+| Leveller | Yes | Limited | Yes | No | No |
+| Terragen | Yes | Limited | Yes | No | No |
+| Japanese DEM | Yes | Limited | Yes | No | Limited |
+| NRCan BYN | Yes | Limited | Yes | No | No |
+| NOAA GTX | Yes | Limited | Yes | No | No |
+| NTv2 | Yes | Limited | Yes | No | No |
+| Raster Matrix Format | Yes | Limited | Yes | No | No |
+| ERDAS IMAGINE | Yes | Limited | Yes | No | No |
+| Bathymetric Attributed Grid | Yes | Limited | Yes | No | No |
+| National Imagery Transmission Format | Yes | Limited | Yes | No | No |
+| PCIDSK | Yes | Limited | Yes | No | No |
+| BSB | Yes | Limited | Yes | No | No |
+| EHdr | Yes | Yes | Yes | No | No |
+| ER Mapper | Yes | Yes | Yes | No | No |
+| ERDAS LAN | Yes | Yes | Yes | No | No |
+| PCRaster | Yes | Yes | Yes | No | No |
+| FARSITE LCP | Yes | Yes | Yes | No | No |
+| Northwood GRC | Yes | Limited | Yes | No | No |
+| Northwood GRD | Yes | Yes | Yes | No | No |
+| Vaisala IRIS CAPPI | Yes | Limited | Yes | No | No |
+| USGS DEM | Yes | Limited | Yes | No | No |
+| DTED Level 0 | Yes | Limited | Yes | No | Limited |
+| Sentinel-2 Level-2A SAFE | Limited | Limited | Limited | No | Limited |
+| Landsat Collection 2 Level-2 | Limited | Limited | Limited | No | Limited |
+
+“Limited” means that the feature works and is tested on a small set of files.
+
+</details>
+
+The geographic formats are read only. [Every feature and its tests](https://github.com/PureJsImage/PureJsImage/blob/main/docs/generated/geo-compatibility.md) · [Support as JSON](https://purejsimage.com/geo-capabilities.json)
 <!-- geo-capabilities:readme:end -->
 
-[Geo raster architecture →](docs/geo-architecture.md) ·
-[GeoZarr reader →](docs/geozarr-reader.md) ·
-[Contained geo formats →](docs/geo-contained-formats.md) ·
-[Classic NetCDF and CF grids →](docs/netcdf-cf.md)
+## Performance
 
-
-
-<!-- package-metrics:scientific-readers:start -->
-<!-- Generated by scripts/render-package-metrics.ts. Do not edit this block. -->
-<a id="scientific-reader-package-surface"></a>
-
-### Scientific readers
-
-Import the **33 scientific readers** from `purejsimage/scientific/readers/*` or choose a group below. Counts come from the reader manifest and package exports.
-
-| Reader family | Count | Representative formats |
-| --- | ---: | --- |
-| [Common raster and whole-slide](https://purejsimage.com/scientific-formats/#common-raster-whole-slide) | 9 | PNG, JPEG, WebP, BMP, JPEG 2000 / JP2, TIFF, OME-TIFF, OME-Zarr, Aperio SVS |
-| [Electron microscopy](https://purejsimage.com/scientific-formats/#electron-microscopy) | 7 | Gatan DigitalMicrograph, FEI/Thermo TIA SER, FEI/Thermo TIA EMI, NCEM EMD 0.2, FEI/Thermo Velox EMD, NanoMegas ASTAR blockfile, Quantum Detectors Merlin MIB |
-| [AFM, SPM, and surface metrology](https://purejsimage.com/scientific-formats/#afm-spm-surface-metrology) | 5 | Gwyddion Simple Field, Nanonis SXM, Igor Binary Wave v5, Digital Surf SUR/PRO, X3P surface exchange |
-| [Medical and volume interchange](https://purejsimage.com/scientific-formats/#medical-volume-interchange) | 5 | MRC/CCP4, NRRD, MetaImage MHD/MHA, NIfTI-1/2, DICOM Part 10 Image |
-| [Spectroscopy and detector interchange](https://purejsimage.com/scientific-formats/#spectroscopy-detector-interchange) | 6 | ENVI, FITS, CBF/imgCIF, Lispix RPL/RAW, EMSA/MAS spectrum, ANG/CTF orientation map |
-| [Raw numeric interchange](https://purejsimage.com/scientific-formats/#raw-numeric-interchange) | 1 | NumPy NPY |
-
-Find imports and supported variants in the [scientific format reference](https://purejsimage.com/scientific-formats/), the [API reference](https://purejsimage.com/api/#scientific), and the machine-readable [capability manifest](capabilities/manifest.json).
-
-The browser explorer includes sample files for Gwyddion Simple Field (`purejsimage/scientific/readers/gsf`), ENVI (`purejsimage/scientific/readers/envi`), FITS (`purejsimage/scientific/readers/fits`), MRC/CCP4 (`purejsimage/scientific/readers/mrc`), CBF/imgCIF (`purejsimage/scientific/readers/cbf`). For other files, its generic tab uses the filename and media type to select likely readers, then checks a limited number of bytes to confirm the format. You can also select a reader yourself.
-<!-- package-metrics:scientific-readers:end -->
-
-Experimental HEIF/HEIC is available only from `purejsimage/codecs/experimental/heic`. It remains
-excluded from `allCodecs` because HEIC commonly carries HEVC/H.265 content that may be subject to
-third-party patent rights. The project’s MIT license grants no third-party patent rights; users and
-distributors must evaluate their own licensing obligations.
-
-<!-- documentation:benchmarks:start -->
+<!-- documentation:performance:start -->
 <!-- Generated by scripts/render-documentation.ts. Do not edit this block. -->
-## Current benchmark snapshots
+Each cell has the median time and the peak memory of the whole process. Lower is better for both.
 
-**Web codec benchmarks (2026-12-06):** 143 passing cases, 25 unsupported cases, and no invalid outputs or errors across JPEG, PNG, WebP, TIFF, and AVIF workflows. On the 24-megapixel photo pipeline, the TypeScript path used 90.0% less absolute peak RSS than Jimp (120.4 MiB versus 1207.8 MiB).
+| Job | PureJsImage | With optional WASM | Sharp (native) | Jimp |
+| --- | ---: | ---: | ---: | ---: |
+| 12 MP JPEG to a 1200 px JPEG | 404 ms<br>114 MiB | 163 ms<br>109 MiB | 68 ms<br>137 MiB | 740 ms<br>244 MiB |
+| 12 MP progressive JPEG to a 1200 px JPEG | 563 ms<br>147 MiB | 242 ms<br>145 MiB | 176 ms<br>203 MiB | 921 ms<br>266 MiB |
+| 12 MP PNG to a 1000 px PNG | 248 ms<br>121 MiB | 206 ms<br>149 MiB | 288 ms<br>185 MiB | 630 ms<br>405 MiB |
+| 100 MP PNG to a 1000 px PNG | 750 ms<br>147 MiB | 621 ms<br>136 MiB | 716 ms<br>200 MiB | 1,833 ms<br>886 MiB |
+| 3.2 MP WebP to an 800 px JPEG | 235 ms<br>101 MiB | 93 ms<br>99 MiB | 68 ms<br>127 MiB | Unsupported |
+| 1 MP AVIF to an 800 px JPEG | 226 ms<br>122 MiB | 76 ms<br>111 MiB | 55 ms<br>143 MiB | Unsupported |
+| 12 MP TIFF to a 1000 px JPEG | 55 ms<br>134 MiB | 30 ms<br>134 MiB | 38 ms<br>191 MiB | 506 ms<br>265 MiB |
 
-**GIF benchmarks (2026-12-06):** 37 passing cases and 5 unsupported cases across 7 animated and still GIF workflows, compared with Sharp, ImageScript, and Jimp. [GIF charts](https://purejsimage.com/performance/#gif-benchmarks).
+Recorded on 2026-12-16 with PureJsImage 0.24.0, Sharp 0.35.5, Jimp 2.3.1 and Node.js 26.15.0 on Linux, AMD EPYC 9V74 80-Core Processor. Sharp runs native code. PureJsImage and Sharp resize with Lanczos 3, Jimp with bilinear. Every output was checked before its time counted. [Full report](https://github.com/PureJsImage/PureJsImage/blob/main/benchmark/results/public/web-codecs-2026-12-16T14-28-28-436Z.json)
 
-**Scientific readers (2026-08-17):** 43 correctness and startup checks passed across 31 readers in that snapshot. Separate tests of medium and large datasets checked 13 representative workloads; 6 had a coefficient of variation below 10%; the rest are marked noisy in the report. Results include time to first data, operation time, peak memory, requests and bytes read, extra data fetched, startup time and output checks.
+<details open>
+<summary><strong>Time for each job and library, lower is better</strong></summary>
 
-> Ordinary and scientific reports use separately fingerprinted harnesses. No cross-section speed or memory ratio is claimed.
+<a href="https://purejsimage.com/performance/#web-codec-benchmarks">
+  <img src="https://purejsimage.com/assets/readme/web-codec-speed.svg" alt="Chart: Time for each job and library, lower is better" width="100%">
+</a>
 
-<p align="center">
-  <a href="https://purejsimage.com/performance/#web-codec-benchmarks">
-    <img src="docs-astro/public/assets/readme/web-codec-speed.svg" alt="Web codec benchmark speed chart. Lower wall time is better. The chart includes validated shared JPEG, PNG, WebP, TIFF, and AVIF workloads. Sharp is native libvips and is not presented as pure JavaScript." width="100%">
-  </a>
-</p>
-<p align="center"><em>Median wall time in milliseconds; lower is better. Native Sharp/libvips results are not WASM measurements.</em></p>
+</details>
 
-<p align="center">
-  <a href="https://purejsimage.com/performance/#web-codec-benchmarks">
-    <img src="docs-astro/public/assets/readme/web-codec-memory.svg" alt="Web codec benchmark peak RSS chart. Lower peak RSS is better. The chart includes validated shared JPEG, PNG, WebP, TIFF, and AVIF workloads. Sharp is native libvips and is not presented as pure JavaScript." width="100%">
-  </a>
-</p>
-<p align="center"><em>Absolute process peak RSS in MiB; lower is better. This includes runtime overhead, not just codec-managed buffers.</em></p>
+<details open>
+<summary><strong>Peak memory for each job and library, lower is better</strong></summary>
 
-[Web codec benchmarks](https://purejsimage.com/performance/#web-codec-benchmarks) · [Scientific methodology and report](https://purejsimage.com/performance/#scientific-readers) · [Benchmark harness](benchmark/README.md) · [Generated result index](benchmark/results/public/index.json)
-<!-- documentation:benchmarks:end -->
+<a href="https://purejsimage.com/performance/#web-codec-benchmarks">
+  <img src="https://purejsimage.com/assets/readme/web-codec-memory.svg" alt="Chart: Peak memory for each job and library, lower is better" width="100%">
+</a>
 
-Historical AWS Lambda measurements remain useful for memory-tier and CPU-allocation context, but are
-kept separate from current local benchmark headlines. See the
-[performance page](https://purejsimage.com/performance/#lambda) for dates, architecture, and exact
-artifacts.
+</details>
+<!-- documentation:performance:end -->
 
-<!-- documentation:summary:start -->
-<!-- Generated by scripts/render-documentation.ts. Do not edit this block. -->
-<a id="current-package-surface"></a>
+| Benchmarks | Links |
+| --- | --- |
+| Charts | [Web codecs, GIF and scientific readers](https://purejsimage.com/performance/) · [Encoder quality](https://purejsimage.com/quality/) |
+| Methods | [Benchmark guide](https://github.com/PureJsImage/PureJsImage/blob/main/benchmark/README.md) · [Uploads, screenshots and browsers](https://github.com/PureJsImage/PureJsImage/blob/main/benchmark/ordinary/README.md) · [How reads are tracked](https://github.com/PureJsImage/PureJsImage/blob/main/docs/execution-evidence.md) |
+| Results | [All dated results](https://github.com/PureJsImage/PureJsImage/tree/main/benchmark/results) · [Pinned test images](https://github.com/PureJsImage/PureJsImage/blob/main/benchmark/corpus/manifest.json) · [Archive](https://github.com/PureJsImage/PureJsImage/blob/main/docs/benchmarks.md) |
+| Comparisons | [Five JavaScript libraries](https://purejsimage.com/blog/javascript-image-processing-benchmarks-2026/) · [TIFF libraries](https://purejsimage.com/tiff-comparison/) · [Jimp features](https://github.com/PureJsImage/PureJsImage/blob/main/docs/jimp-parity.md) |
 
-## Package sizes
+## Components
 
-Generated from the repository manifests and recorded package metrics (package version 0.21.0). A repository checkout can include APIs newer than the published package.
-
-**14 stable ordinary codecs** and **1 experimental codec** are listed in the [format tables](#supported-formats). Read/write subsets remain separate.
-
-**33 scientific readers** are grouped in the [reader table](#scientific-reader-package-surface). This count includes ordinary image adapters; it is not an additional count of unique file formats.
-
-| Bundle | Minified JS | gzip | Brotli |
-| --- | ---: | ---: | ---: |
-| Core API | 24.7 KiB | 8.7 KiB | 7.8 KiB |
-| Common web codecs | 819.0 KiB | 310.9 KiB | 254.2 KiB |
-| All stable codecs | 1614.2 KiB | 574.6 KiB | 459.1 KiB |
-| Scientific platform | 227.5 KiB | 69.8 KiB | 59.0 KiB |
-| All scientific readers | 1252.0 KiB | 366.4 KiB | 293.8 KiB |
-| Geo raster platform | 138.1 KiB | 37.5 KiB | 32.0 KiB |
-| All Geo readers | 650.0 KiB | 200.5 KiB | 163.6 KiB |
-
-The extracted npm package is 10.5 MiB with 1 production package, including PureJsImage itself. This is unpacked size, not the compressed npm tarball.
-<!-- documentation:summary:end -->
-
-<!-- package-metrics:bundle:start -->
+<!-- package-metrics:components:start -->
 <!-- Generated by scripts/render-package-metrics.ts. Do not edit this block. -->
-### Bundle size and npm package size
+Import only what you use. Sizes are for one import on its own, bundled for browsers.
 
-Generated for purejsimage 0.21.0. Use these imports to select an entry point; the table above also includes the geographic API and readers. Per-codec, per-reader, competitor, installed-package and WASM measurements are linked below.
+### Read, convert and measure
 
-| Bundle | Import | Minified JS | gzip | Brotli |
-| --- | --- | ---: | ---: | ---: |
-| Core API initial chunk | `purejsimage` | 24.7 KiB | 8.7 KiB | 7.8 KiB |
-| Core + common web codecs | `purejsimage/codecs/web` | 819.0 KiB | 310.9 KiB | 254.2 KiB |
-| Core + all stable codecs | `purejsimage/codecs/all` | 1614.2 KiB | 574.6 KiB | 459.1 KiB |
-| Core + scientific platform | `purejsimage/scientific` | 227.5 KiB | 69.8 KiB | 59.0 KiB |
-| Scientific readers: all | `purejsimage/scientific/readers/all` | 1252.0 KiB | 366.4 KiB | 293.8 KiB |
+| Component | Import | What it is for | Minified | gzip |
+| --- | --- | --- | ---: | ---: |
+| [Core](https://github.com/PureJsImage/PureJsImage/blob/main/docs/index.md) | `purejsimage` | `inspect`, `convert`, `openImage`, `run` and `createImageLibrary` | 67.1&nbsp;KiB | 23.9&nbsp;KiB |
+| [Convert](https://github.com/PureJsImage/PureJsImage/blob/main/docs/convert.md) | `purejsimage/convert` | A new size, format or byte limit in one call | 9.0&nbsp;KiB | 4.0&nbsp;KiB |
+| [Blocks](https://github.com/PureJsImage/PureJsImage/blob/main/docs/blocks.md) | `purejsimage/blocks` | Find, count, measure and draw objects | 6.6&nbsp;KiB | 3.0&nbsp;KiB |
+| [Operations](https://github.com/PureJsImage/PureJsImage/blob/main/docs/operations-and-extensions.md) | `purejsimage/operations` | Descriptions of each operation, and your own | 47.7&nbsp;KiB | 13.4&nbsp;KiB |
 
-The 12 optional AVIF, JPEG, PNG, WebP, and resize accelerator assets total 1008.6 KiB raw WASM and are loaded only through explicit accelerator imports. See the unpacked package total above; these assets are separate from the JavaScript transfer sizes.
+### Edit and encode images
 
-[Complete size and footprint tables →](https://purejsimage.com/performance/#package-footprint) · [Machine-readable package metrics](benchmark/generated/package-metrics.json)
-<!-- package-metrics:bundle:end -->
+| Component | Import | What it is for | Minified | gzip |
+| --- | --- | --- | ---: | ---: |
+| [Web codecs](https://github.com/PureJsImage/PureJsImage/blob/main/docs/formats.md#image-codecs) | `purejsimage/codecs/web` | JPEG, PNG, WebP and AVIF. Each one has its own import too | 944.8&nbsp;KiB | 360.6&nbsp;KiB |
+| [All stable codecs](https://github.com/PureJsImage/PureJsImage/blob/main/docs/formats.md#image-codecs) | `purejsimage/codecs/all` | Every codec in the table above except HEIC | 1782.7&nbsp;KiB | 643.1&nbsp;KiB |
+| [Web Worker](https://github.com/PureJsImage/PureJsImage/blob/main/docs/browser-support.md#run-a-thumbnail-in-a-web-worker) | `purejsimage/worker` | Resize and encode away from the page | 93.4&nbsp;KiB | 34.3&nbsp;KiB |
+| [Byte limits](https://github.com/PureJsImage/PureJsImage/blob/main/docs/image-pipeline.md#fit-a-file-under-a-byte-limit) | `purejsimage/encode-to-size` | JPEG and WebP files under a size you choose | 84.3&nbsp;KiB | 31.2&nbsp;KiB |
+| [Several sizes](https://github.com/PureJsImage/PureJsImage/blob/main/docs/image-pipeline.md#make-several-sizes-from-one-upload) | `purejsimage/variants` | Many outputs from one read of the source | 71.7&nbsp;KiB | 26.0&nbsp;KiB |
+| [Smart crop](https://github.com/PureJsImage/PureJsImage/blob/main/docs/image-pipeline.md#pick-a-crop-or-trim-transparent-borders) | `purejsimage/smart-crop` | Pick a crop or trim transparent borders | 20.7&nbsp;KiB | 8.2&nbsp;KiB |
+| [Text](https://github.com/PureJsImage/PureJsImage/blob/main/docs/image-pipeline.md#add-text) | `purejsimage/text` | Draw text with a TrueType font | 42.9&nbsp;KiB | 18.1&nbsp;KiB |
+| [HDR](https://github.com/PureJsImage/PureJsImage/blob/main/docs/hdr-surgery.md) | `purejsimage/hdr` | Gain maps, PQ and HLG output | 695.8&nbsp;KiB | 263.5&nbsp;KiB |
+| [JPEG XL tools](https://github.com/PureJsImage/PureJsImage/blob/main/docs/jpeg-xl.md) | `purejsimage/jpegxl` | Exact JPEG recovery, 16-bit data and progressive reading | 765.5&nbsp;KiB | 261.6&nbsp;KiB |
 
-## Tests and benchmark methods
+### Science and maps
 
-- [How Raster X-Ray tracks reads](docs/execution-evidence.md)
-- [Benchmark methodology and current charts](https://purejsimage.com/performance/)
-- [Date-stamped benchmark results and indexes](benchmark/results/)
-- [Machine-readable package metrics](benchmark/generated/package-metrics.json)
-- [Capability manifest](capabilities/manifest.json)
-- [Pinned benchmark corpus](benchmark/corpus/manifest.json)
-- [Upload, attachment, screenshot and browser comparisons](benchmark/ordinary/README.md)
-- [Detailed benchmark harness guide](benchmark/README.md)
+| Component | Import | What it is for | Minified | gzip |
+| --- | --- | --- | ---: | ---: |
+| [Scientific datasets](https://github.com/PureJsImage/PureJsImage/blob/main/docs/scientific-datasets.md#scientific-datasets) | `purejsimage/scientific` | Original values with axes and units | 279.6&nbsp;KiB | 93.4&nbsp;KiB |
+| [All scientific readers](https://purejsimage.com/scientific-formats/) | `purejsimage/scientific/readers/all` | Every scientific format. Each one has its own import too | 1951.5&nbsp;KiB | 625.3&nbsp;KiB |
+| [OME-Zarr writer](https://github.com/PureJsImage/PureJsImage/blob/main/docs/ome-zarr-stack.md) | `purejsimage/scientific/writers/ome-zarr` | Calibrated stacks for microscopy | 50.5&nbsp;KiB | 17.6&nbsp;KiB |
+| [Geographic rasters](https://github.com/PureJsImage/PureJsImage/blob/main/docs/scientific-datasets.md#geographic-rasters) | `purejsimage/geo` | Map coordinates, windows and grids | 157.0&nbsp;KiB | 44.9&nbsp;KiB |
+| [All geographic readers](https://purejsimage.com/geo/) | `purejsimage/geo/readers/all` | GeoTIFF, GeoZarr, NetCDF and the rest | 990.2&nbsp;KiB | 311.0&nbsp;KiB |
+| [Analysis](https://github.com/PureJsImage/PureJsImage/blob/main/docs/built-in-analysis-operations.md) | `purejsimage/analysis` | Statistics, profiles, regions and projections | 312.1&nbsp;KiB | 87.3&nbsp;KiB |
+| [Verified measurements](https://purejsimage.com/scientific/measurements/) | `purejsimage/analysis/measurements` | Measure a region and check the saved result later | 483.9&nbsp;KiB | 148.1&nbsp;KiB |
 
-<!-- library-comparison:readme:start -->
-<!-- Generated by scripts/render-library-comparison.ts. Do not edit this block. -->
-### Historical TIFF conformance comparison
+The sizes of Core, Convert and Blocks cover the part that loads first. The code for a format or a step loads when a call needs it. The whole package takes 19.8 MiB on disk and installs no other package. The 12 optional WASM files are 1.0 MiB together and load only when you import them.
+<!-- package-metrics:components:end -->
 
-The checked 2026-11-23 snapshot compared documented TIFF capabilities separately from independent RGBA output. PureJsImage decoded 104/106 comparable display cases; 57 were exact and 47 had pixel differences. “Oracle unavailable” means the independent Sharp/ImageMagick path could not produce ground truth, not that an engine failed. Current performance headlines come from the newer generated benchmark index above.
+[All package sizes](https://purejsimage.com/performance/#package-footprint) · [Sizes as JSON](https://github.com/PureJsImage/PureJsImage/blob/main/benchmark/generated/package-metrics.json) · [API reference](https://purejsimage.com/docs/api/)
 
-[Full grouped capability matrix, methods, sources, and per-library results](https://purejsimage.com/tiff-comparison/)
-<!-- library-comparison:readme:end -->
+## Where it runs
+
+| Topic | Support |
+| --- | --- |
+| Node.js | 22 and newer. Tested on 22, 24 and 26. We recommend 26. |
+| Browsers | Current Chromium, Firefox and WebKit, with the same imports. `purejsimage/browser` is the explicit browser entry. [Workers and one-file pages](https://github.com/PureJsImage/PureJsImage/blob/main/docs/browser-support.md) |
+| AWS Lambda | No layer or native build. [Run a handler locally](https://purejsimage.com/recipes/lambda.md) · [ZIP example](https://purejsimage.com/blog/sharp-aws-lambda/) |
+| Dependencies | The first-party TypeScript codecs have no runtime dependency tree, native addon or system executable. |
+| Memory | Many operations process rows, strips, tiles or regions to avoid source-sized RGBA buffers. Some need the full image. [How a JPEG resize reuses memory](https://purejsimage.com/#memory-model) |
+| WASM | Optional accelerators. You import and register them yourself. The default TypeScript path never loads them. [Setup](https://purejsimage.com/api/#wasm-acceleration) |
+| Stability | Public APIs are before 1.0 and can still change. [Changelog](https://github.com/PureJsImage/PureJsImage/blob/main/CHANGELOG.md) · [Roadmap](https://github.com/PureJsImage/PureJsImage/blob/main/ROADMAP.md) |
+
+## Guides and examples
+
+| Topic | Links |
+| --- | --- |
+| Uploads | [Fit a JPEG under a byte limit](https://purejsimage.com/recipes/upload.md) · [React preview](https://purejsimage.com/guides/react-image-upload/) · [Starter project](https://github.com/PureJsImage/PureJsImage/tree/main/examples/jpeg-upload) |
+| Servers | [Thumbnail](https://purejsimage.com/recipes/thumbnail.md) · [Lambda](https://purejsimage.com/recipes/lambda.md) · [Express, Next.js and Workers](https://purejsimage.com/guides/image-endpoints/) · [Deno and Supabase](https://purejsimage.com/guides/deno-supabase/) · [Astro image service](https://purejsimage.com/guides/astro-image-service/) |
+| Photos | [Avatar crop](https://purejsimage.com/resize-image-nodejs/#crop) · [EXIF orientation](https://purejsimage.com/exif-orientation-test/) · [Photo credits](https://github.com/PureJsImage/PureJsImage/blob/main/docs/image-pipeline.md#write-jpeg-credits-and-density) · [Near-duplicates](https://purejsimage.com/guides/find-duplicate-images/) · [Transparent PNG to JPEG](https://purejsimage.com/blog/transparent-png-to-jpeg/) |
+| Editing | [Canvas and border](https://github.com/PureJsImage/PureJsImage/blob/main/docs/image-pipeline.md#create-a-canvas-and-add-a-border) · [Overlays](https://github.com/PureJsImage/PureJsImage/blob/main/docs/image-pipeline.md#draw-a-badge-and-place-several-overlays) · [Text watermark](https://purejsimage.com/guides/text-watermark/) · [Color](https://github.com/PureJsImage/PureJsImage/blob/main/docs/image-pipeline.md#adjust-color-and-opacity) · [Warp](https://github.com/PureJsImage/PureJsImage/blob/main/docs/image-pipeline.md#warp-an-image) · [Clean up a scan](https://github.com/PureJsImage/PureJsImage/blob/main/docs/image-pipeline.md#clean-up-a-scan-or-mask) |
+| Animation | [PNG, GIF and WebP](https://github.com/PureJsImage/PureJsImage/blob/main/docs/image-pipeline.md#animated-png-gif-and-webp) · [Edit frames](https://github.com/PureJsImage/PureJsImage/blob/main/docs/image-pipeline.md#edit-a-range-of-animation-frames) · [Animated logo](https://purejsimage.com/blog/animated-logo/) |
+| HDR and JPEG XL | [Gain maps](https://github.com/PureJsImage/PureJsImage/blob/main/docs/hdr-surgery.md) · [HDR JPEG resize](https://purejsimage.com/blog/hdr-jpeg-resize/) · [JPEG XL](https://github.com/PureJsImage/PureJsImage/blob/main/docs/jpeg-xl.md) · [Sample precision](https://github.com/PureJsImage/PureJsImage/blob/main/docs/native-precision.md) |
+| Microscopy | [Heights in a cell scan](https://purejsimage.com/scientific/gsf/#cell) · [Leica stack to OME-Zarr](https://purejsimage.com/scientific/ome-zarr-writing/?sample=leica#conversion-lab) · [Electron microscopy lab](https://lab.purejsimage.com/) · [4D-STEM](https://purejsimage.com/4d-stem/) |
+| Astronomy | [Pillars of Creation](https://purejsimage.com/astronomy/#nebula) · [Align three Hubble exposures](https://purejsimage.com/astronomy/hubble/) · [Spectrum from a FITS cube](https://github.com/PureJsImage/PureJsImage/blob/main/docs/astronomy.md#try-a-fits-cube) · [TESS light curve](https://purejsimage.com/blog/tess-light-curve/) |
+| Medical | [CT slices, series and NIfTI](https://purejsimage.com/docs/medical-images/) |
+| Maps | [NDVI from a GeoTIFF](https://purejsimage.com/docs/maps/) · [Geographic readers](https://github.com/PureJsImage/PureJsImage/blob/main/docs/geo-architecture.md) · [TIFF and COG](https://purejsimage.com/tiff/) · [NetCDF](https://github.com/PureJsImage/PureJsImage/blob/main/docs/netcdf-cf.md) · [GeoZarr](https://github.com/PureJsImage/PureJsImage/blob/main/docs/geozarr-reader.md) |
+| No build step | [Compress a JPEG](https://purejsimage.com/recipes/html-jpeg.md) · [Measure heights](https://purejsimage.com/recipes/html-gsf.md) · [Read a FITS cube](https://purejsimage.com/recipes/html-fits.md) |
+| Coding agents | [Agent guide](https://purejsimage.com/docs/agents.md) · [llms.txt](https://purejsimage.com/llms.txt) · [Docs as JSON](https://purejsimage.com/docs/index.json) · [Formats as JSON](https://purejsimage.com/capabilities.json) |
+| Everything | [Documentation](https://purejsimage.com/docs/) · [All guides](https://purejsimage.com/guides/) · [Guide index](https://github.com/PureJsImage/PureJsImage/blob/main/docs/README.md) · [Example projects](https://github.com/PureJsImage/PureJsImage/tree/main/examples) · [Blog](https://purejsimage.com/blog/) · [YouTube](https://www.youtube.com/playlist?list=PLBcQMC3bJffc) |
+
+## Integrations
+
+Each [integration](https://purejsimage.com/integrations/) installs PureJsImage automatically.
+
+| Guide | Install |
+| --- | --- |
+| [Jimp · Read and write WebP](https://purejsimage.com/integrations/jimp-webp/) | `npm install jimp @purejsimage/jimp-webp` |
+| [Express · Resize uploads](https://purejsimage.com/integrations/express/) | `npm install express @purejsimage/express` |
+| [Uppy · Compress before upload](https://purejsimage.com/integrations/uppy/) | `npm install @uppy/core @purejsimage/uppy` |
+| [Node-RED · Process images in a flow](https://purejsimage.com/integrations/node-red/) | `cd ~/.node-red && npm install @purejsimage/node-red` |
+| [webpack · Limit JPEG size](https://purejsimage.com/integrations/webpack/) | `npm install -D webpack @purejsimage/webpack` |
+| [Vite · Limit JPEG size](https://purejsimage.com/integrations/vite/) | `npm install -D vite @purejsimage/vite` |
+| [Astro · Serve thumbnails](https://purejsimage.com/integrations/astro/) | `npm install astro @astrojs/node @purejsimage/astro` |
+
+## Compared with other libraries
+
+| Library | Keep it when | Move or combine |
+| --- | --- | --- |
+| Sharp | Native binaries work in your deployment and speed matters most | [From Sharp](https://purejsimage.com/guides/migrate-from-sharp/) · [Sharp on Vercel](https://purejsimage.com/guides/sharp-vercel/) |
+| Jimp | You need its plugins and your photos fit in memory | [From Jimp](https://purejsimage.com/guides/migrate-from-jimp/) · [Add WebP to Jimp](https://purejsimage.com/guides/jimp-webp/) |
+| ImageScript | It already covers your formats | [From ImageScript](https://github.com/PureJsImage/PureJsImage/blob/main/docs/migrate-from-imagescript.md) · [Watermark example](https://github.com/PureJsImage/PureJsImage/blob/main/examples/migrations/imagescript.ts) |
+| image-js | You use its image analysis functions | [PureJsImage and image-js](https://purejsimage.com/guides/image-js/) |
+
+[Libraries for serverless functions](https://purejsimage.com/guides/serverless-image-libraries/) · [Upgrade from an older PureJsImage](https://purejsimage.com/guides/upgrade-from-0-17/)
+
+## Research references
+
+Papers that led to changes in the codecs and readers. [What we took from each one](https://github.com/PureJsImage/PureJsImage/blob/main/docs/research-references.md)
+
+| Area | Papers | Our measurements |
+| --- | --- | --- |
+| Lossless WebP | Wu, [*Improved LZ77 Compression with Match-Length-Dependent Sliding Windows*](https://arxiv.org/abs/2610.06530v1) | [WebP report](https://github.com/PureJsImage/PureJsImage/blob/main/benchmark/webp/lossless.md) · [PR 78](https://github.com/PureJsImage/PureJsImage/pull/78) |
+| LZ4 and Zstandard | Shavidze, [GPU LZ77](https://arxiv.org/abs/2608.10188) and [random access](https://arxiv.org/abs/2609.16731) | [Decompression report](https://github.com/PureJsImage/PureJsImage/blob/main/benchmark/decompression/README.md) · [PR 79](https://github.com/PureJsImage/PureJsImage/pull/79) |
+| Huffman decoding | Zavadskyi and Kovalchuk, [*Engineering a Faster Huffman Decoder*](https://doi.org/10.1109/DCC66757.2026.00029) | [Decompression report](https://github.com/PureJsImage/PureJsImage/blob/main/benchmark/decompression/README.md) |
+| Blosc and Bitshuffle | Yang et al., [scientific compression with GPUs](https://doi.org/10.1145/3806645.3807811) · [Bitshuffle](https://github.com/kiyo-masui/bitshuffle) | [Decompression report](https://github.com/PureJsImage/PureJsImage/blob/main/benchmark/decompression/README.md) |
+| PNG palettes | Isaacs et al., [FastPair](https://arxiv.org/abs/2609.15034) · Lemire, [Base64 decoding](https://arxiv.org/abs/2610.17406) · [Arm palette example](https://developer.arm.com/documentation/101964/latest/) | [PNG and JPEG report](https://github.com/PureJsImage/PureJsImage/blob/main/benchmark/jpeg-png-decode/README.md) · [PR 80](https://github.com/PureJsImage/PureJsImage/pull/80) |
+| PNG filters | W3C, [PNG specification, filters](https://www.w3.org/TR/png-3/#9Filters) | [PNG and JPEG report](https://github.com/PureJsImage/PureJsImage/blob/main/benchmark/jpeg-png-decode/README.md) |
+| JPEG color | Park and Nagarakatte, [RLIBM](https://arxiv.org/abs/2510.13426) | [Test of all 16,777,216 colors](https://github.com/PureJsImage/PureJsImage/blob/main/tests/jpeg-ycbcr.test.ts) |
+| ICC color | Zhang et al., [Certunda](https://arxiv.org/abs/2612.12468) (our check was developed independently) | [PNG and JPEG report](https://github.com/PureJsImage/PureJsImage/blob/main/benchmark/jpeg-png-decode/README.md) |
 
 ## Citation
 
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.22087667.svg)](https://doi.org/10.5281/zenodo.22087667)
 
-Cite [PureJsImage 0.21.0](https://doi.org/10.5281/zenodo.25130571) with the
-metadata in [`CITATION.cff`](CITATION.cff). For the current release series use
-[the project DOI](https://doi.org/10.5281/zenodo.22087667). The earlier
-[0.16.0 archive](https://doi.org/10.5281/zenodo.22071815) has a separate DOI.
+| Cite | Identifier |
+| --- | --- |
+| The project | [10.5281/zenodo.22087667](https://doi.org/10.5281/zenodo.22087667) · [CITATION.cff](https://github.com/PureJsImage/PureJsImage/blob/main/CITATION.cff) |
+| Version 0.21.0 | [10.5281/zenodo.25130571](https://doi.org/10.5281/zenodo.25130571) |
+| Version 0.16.0 | [10.5281/zenodo.22071815](https://doi.org/10.5281/zenodo.22071815) |
+| Research registries | [RRID:SCR_028874](https://scicrunch.org/resolver/SCR_028874) · [bio.tools](https://bio.tools/purejsimage) |
 
-Research resource identifier · [PureJsImage (RRID:SCR_028874)](https://scicrunch.org/resolver/SCR_028874)
-· [bio.tools entry](https://bio.tools/purejsimage)
+<a id="space-and-satellite-images"></a>
+
+## Image credits
+
+| Picture | Source | License |
+| --- | --- | --- |
+| Whirlpool Galaxy and other Hubble images | NASA, ESA, S. Beckwith and the Hubble Heritage Team (STScI/AURA); Jeff Hester, Paul Scowen (ASU) and NASA/ESA. Cropped and color mapped. [Sources and changes](https://github.com/PureJsImage/PureJsImage/blob/main/benchmark/astronomy/samples/SOURCES.md) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Dendrites | [Project007.lif](https://doi.org/10.5281/zenodo.6606445), © Peter Zentis, University of Cologne (2022). One plane, with more contrast. [Changes](https://purejsimage.com/demo-data/scientific/leica/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| San Francisco Bay | Sentinel-2 scene `S2B_10SEG_20240627_0_L2A`. [Render script](https://github.com/PureJsImage/PureJsImage/blob/main/scripts/render-sentinel2-showcase.ts) | Contains modified Copernicus Sentinel data 2024 |
 
 ## Development
 
-<p><a href="https://ard.ninja/blog/2026-08-20-why-i-started-building-purejsimage/">Why I started building PureJsImage</a></p>
+First pull requests are welcome. If PureJsImage helped you, please
+[star the repo](https://github.com/PureJsImage/PureJsImage) and share what you built.
 
-First pull requests are welcome. [Run your first test](CONTRIBUTING.md#your-first-change)
-or [browse open issues](https://github.com/a-r-d/PureJsImage/issues).
-If PureJsImage helped you, please [star the repo](https://github.com/a-r-d/PureJsImage)
-and share what you built.
-
-```sh
-npm ci
-npm run check
-```
-
-Read [CONTRIBUTING.md](CONTRIBUTING.md), the [architecture](docs/architecture/project-spec.md), and the
-[roadmap](ROADMAP.md) before larger changes.
+| Topic | Links |
+| --- | --- |
+| Start | [Your first change](https://github.com/PureJsImage/PureJsImage/blob/main/CONTRIBUTING.md#your-first-change) · [Open issues](https://github.com/PureJsImage/PureJsImage/issues) · [Contributing guide](https://github.com/PureJsImage/PureJsImage/blob/main/CONTRIBUTING.md) |
+| Plans | [Roadmap](https://github.com/PureJsImage/PureJsImage/blob/main/ROADMAP.md) · [Architecture](https://github.com/PureJsImage/PureJsImage/blob/main/docs/architecture/project-spec.md) · [Capability manifest](https://github.com/PureJsImage/PureJsImage/blob/main/capabilities/manifest.json) |
+| Story | [Why I started building PureJsImage](https://ard.ninja/blog/2026-08-20-why-i-started-building-purejsimage/) · [Video, 13 min](https://www.youtube.com/watch?v=zQfWFeMSOOI) |
 
 ## Contributors
 
 Thank you to everyone who has contributed to PureJsImage!
 
 <p>
-  <a href="https://github.com/a-r-d"><img src="https://avatars.githubusercontent.com/u/1312019?s=128&amp;v=4" width="64" height="64" alt="@a-r-d" title="@a-r-d"></a>
-  <a href="https://github.com/zelonepair"><img src="https://avatars.githubusercontent.com/u/235005972?s=128&amp;v=4" width="64" height="64" alt="@zelonepair" title="@zelonepair"></a>
-  <a href="https://github.com/rjhilgefort"><img src="https://avatars.githubusercontent.com/u/2034823?s=128&amp;v=4" width="64" height="64" alt="@rjhilgefort" title="@rjhilgefort"></a>
-  <a href="https://github.com/flaviomartil"><img src="https://avatars.githubusercontent.com/u/60192455?s=128&amp;v=4" width="64" height="64" alt="@flaviomartil" title="@flaviomartil"></a>
-  <a href="https://github.com/Fepo-404"><img src="https://avatars.githubusercontent.com/u/258605098?s=128&amp;v=4" width="64" height="64" alt="@Fepo-404" title="@Fepo-404"></a>
-  <a href="https://github.com/amirplop"><img src="https://avatars.githubusercontent.com/u/96925769?s=128&amp;v=4" width="64" height="64" alt="@amirplop" title="@amirplop"></a>
+  <a href="https://github.com/a-r-d"><img src="https://avatars.githubusercontent.com/u/1312019?s=128" width="64" alt="@a-r-d"></a>
+  <a href="https://github.com/zelonepair"><img src="https://avatars.githubusercontent.com/u/235005972?s=128" width="64" alt="@zelonepair"></a>
+  <a href="https://github.com/rjhilgefort"><img src="https://avatars.githubusercontent.com/u/2034823?s=128" width="64" alt="@rjhilgefort"></a>
+  <a href="https://github.com/flaviomartil"><img src="https://avatars.githubusercontent.com/u/60192455?s=128" width="64" alt="@flaviomartil"></a>
+  <a href="https://github.com/Fepo-404"><img src="https://avatars.githubusercontent.com/u/258605098?s=128" width="64" alt="@Fepo-404"></a>
+  <a href="https://github.com/amirplop"><img src="https://avatars.githubusercontent.com/u/96925769?s=128" width="64" alt="@amirplop"></a>
+  <a href="https://github.com/Beehtrix"><img src="https://avatars.githubusercontent.com/u/26940511?s=128" width="64" alt="@Beehtrix"></a>
 </p>
 
-[See their contributions](https://github.com/a-r-d/PureJsImage/graphs/contributors) ·
-[Make your first contribution](CONTRIBUTING.md#your-first-change)
+[See their contributions](https://github.com/PureJsImage/PureJsImage/graphs/contributors)
 
 ## License
 

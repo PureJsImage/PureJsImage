@@ -10,13 +10,42 @@ import type {
 } from '../src/geo/index.ts'
 import * as geoApi from '../src/geo/index.ts'
 import * as allGeoReaders from '../src/geo/readers/all.ts'
+import { bagReader } from '../src/geo/readers/bag.ts'
+import { bsbReader } from '../src/geo/readers/bsb.ts'
+import { bynReader } from '../src/geo/readers/byn.ts'
+import { dtedReader } from '../src/geo/readers/dted.ts'
+import { ehdrReader } from '../src/geo/readers/ehdr.ts'
 import * as geoEnviReaderApi from '../src/geo/readers/envi.ts'
+import { ersReader } from '../src/geo/readers/ers.ts'
 import * as asciiGridReaderApi from '../src/geo/readers/esri-ascii-grid.ts'
 import * as geoTiffReaderApi from '../src/geo/readers/geotiff.ts'
 import * as geoZarrReaderApi from '../src/geo/readers/geozarr/index.ts'
+import { grassAsciiReader } from '../src/geo/readers/grass-ascii.ts'
+import { gtxReader } from '../src/geo/readers/gtx.ts'
+import { gxfReader } from '../src/geo/readers/gxf.ts'
+import { hfaReader } from '../src/geo/readers/hfa.ts'
 import * as geoReaderApi from '../src/geo/readers/index.ts'
+import { irisReader } from '../src/geo/readers/iris.ts'
+import { isgReader } from '../src/geo/readers/isg.ts'
+import { jdemReader } from '../src/geo/readers/jdem.ts'
+import { lanReader } from '../src/geo/readers/lan.ts'
+import { landsatReader } from '../src/geo/readers/landsat.ts'
+import { lcpReader } from '../src/geo/readers/lcp.ts'
+import { levellerReader } from '../src/geo/readers/leveller.ts'
 import * as geoNetCdfReaderApi from '../src/geo/readers/netcdf.ts'
+import { geoNetCdf4Reader } from '../src/geo/readers/netcdf4.ts'
+import { nitfReader } from '../src/geo/readers/nitf.ts'
+import { ntv2Reader } from '../src/geo/readers/ntv2.ts'
+import { nwtGrcReader } from '../src/geo/readers/nwt-grc.ts'
+import { nwtGrdReader } from '../src/geo/readers/nwt-grd.ts'
+import { pcidskReader } from '../src/geo/readers/pcidsk.ts'
+import { pcrasterReader } from '../src/geo/readers/pcraster.ts'
+import { rmfReader } from '../src/geo/readers/rmf.ts'
+import { sentinel2Reader } from '../src/geo/readers/sentinel2.ts'
 import * as hgtReaderApi from '../src/geo/readers/srtm-hgt.ts'
+import { surferReader } from '../src/geo/readers/surfer.ts'
+import { terragenReader } from '../src/geo/readers/terragen.ts'
+import { usgsDemReader } from '../src/geo/readers/usgsdem.ts'
 import * as worldFileReaderApi from '../src/geo/readers/world-file.ts'
 import type { ScientificDataset } from '../src/scientific/dataset.ts'
 
@@ -62,11 +91,21 @@ describe('geo architecture boundaries', () => {
   it('limits geo imports of scientific code to documented public primitives', () => {
     const allowed = new Set([
       'scientific/dataset.ts',
+      // Checks that dataset.ts and reader.ts export too, without the rest of both.
+      'scientific/input-values.ts',
       'scientific/numeric-tile.ts',
+      // Counters and shapes for the public ScientificDataset.storage.
+      'scientific/plane-storage.ts',
       'scientific/reader.ts',
+      // The missing markers of a file as the fields of a descriptor.
+      'scientific/scalar-no-data.ts',
       'scientific/readers/tiff.ts',
       'scientific/readers/tiff-bridge.ts',
+      'scientific/readers/netcdf4-bridge.ts',
+      'scientific/readers/bag-bridge.ts',
       'scientific/readers/envi.ts',
+      // Terrain adapters use the shared strided array dataset for bounded row reads.
+      'scientific/readers/interchange-shared.ts',
       'scientific/readers/jpeg.ts',
       'scientific/readers/png.ts',
       'scientific/node.ts',
@@ -161,11 +200,41 @@ describe('geo architecture boundaries', () => {
       asciiGridReaderApi.esriAsciiGridReader,
       hgtReaderApi.srtmHgtReader,
       geoNetCdfReaderApi.geoNetCdfReader,
+      geoNetCdf4Reader,
+      surferReader,
+      grassAsciiReader,
+      gxfReader,
+      isgReader,
+      levellerReader,
+      terragenReader,
+      jdemReader,
+      bynReader,
+      gtxReader,
+      ntv2Reader,
+      rmfReader,
+      hfaReader,
+      bagReader,
+      nitfReader,
+      pcidskReader,
+      bsbReader,
+      ehdrReader,
+      ersReader,
+      lanReader,
+      pcrasterReader,
+      lcpReader,
+      nwtGrcReader,
+      nwtGrdReader,
+      irisReader,
+      usgsDemReader,
+      dtedReader,
+      sentinel2Reader,
+      landsatReader,
     ])
     expect(Object.keys(geoTiffReaderApi).sort()).toEqual([
       'createGeoTiffReader',
       'geoTiffReader',
       'geoTiffReaderDescriptor',
+      'readModisVegetation',
     ])
     expect(Object.keys(geoZarrReaderApi).sort()).toEqual([
       'createGeoZarrReader',

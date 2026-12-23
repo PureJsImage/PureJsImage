@@ -1,0 +1,36 @@
+---
+import ImageApp from '../components/app/ImageApp.astro'
+import SiteLayout from '../layouts/SiteLayout.astro'
+---
+
+<SiteLayout
+  title="Image playground for JavaScript: build steps, copy the code | PureJsImage"
+  description="Open an image, add steps such as threshold or resize, see the picture and the numbers change, and copy the JavaScript. Files stay on your device."
+  canonical="https://purejsimage.com/playground/"
+  current="playground/"
+>
+  <main id="main">
+    <ImageApp state="playground" title="Image playground" />
+    <div class="container app-page">
+      <h2>How it works</h2>
+      <ol>
+        <li>Open a photo, a scan or a scientific file. Your file stays on your device.</li>
+        <li>Add steps. Each step works on the picture of the step before it.</li>
+        <li>Move a slider. A small preview follows at once. The exact result from all pixels comes after it, and the label above the picture says which one you see.</li>
+        <li>Copy the program as JavaScript, JSON, a command or a link.</li>
+      </ol>
+      <h2>What a link holds</h2>
+      <p>A link holds the steps and their settings after the <code>#</code> sign. Browsers do not send that part to a server. A link never holds your file. When you open one, nothing runs until you choose what to run it on.</p>
+      <h2>For scripts and AI agents</h2>
+      <p>The page offers <code>window.playground</code>. <code>describe()</code> lists the blocks and the examples, <code>run(program)</code> runs a program and gives a report, <code>report()</code> gives the present state and <code>link()</code> gives a link. The status, the report, the table and the errors are ordinary text on the page.</p>
+      <h2>More</h2>
+      <ul>
+        <li><a href="/convert/">Convert an image to another format or size</a></li>
+        <li><a href="/tools/image-inspector/">Look into an image or a scientific file</a></li>
+        <li><a href="/docs/api/resize/#fit">Compare the ways to fit an image into a size</a></li>
+        <li><a href="/docs/browser/">Read a file in the browser</a></li>
+        <li><a href="/docs/workers/">Use a Web Worker</a></li>
+      </ul>
+    </div>
+  </main>
+</SiteLayout>

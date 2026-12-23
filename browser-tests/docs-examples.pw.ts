@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { build } from 'esbuild'
 import { pages, sample } from '../docs-astro/src/data/docs/catalog.ts'
+import { previewJpegBytes } from './docs-preview.ts'
 
 for (const { path, data } of pages) {
   if (data.runtime !== 'Browser' || ('unreleased' in data && data.unreleased)) continue
@@ -47,9 +48,16 @@ for (const { path, data } of pages) {
         const img = document.querySelector('img')
         if (!img) throw new Error('Missing preview')
         await img.decode()
-        const ctx = document.createElement('canvas').getContext('2d')
+        // Take a decoded snapshot before reading pixels. WebKit can defer the
+        // first paint of an image element even after its size is available.
+        const canvas = document.createElement('canvas')
+        canvas.width = img.naturalWidth
+        canvas.height = img.naturalHeight
+        const ctx = canvas.getContext('2d')
         if (!ctx) throw new Error('Canvas unavailable')
-        ctx.drawImage(img, 0, 0)
+        const snapshot = await createImageBitmap(img)
+        ctx.drawImage(snapshot, 0, 0)
+        snapshot.close()
         return [img.naturalWidth, img.naturalHeight, ...ctx.getImageData(0, 0, 1, 1).data]
       })
       if (data.id === 'from-canvas') expect(result).toEqual([160, 80, 82, 58, 158, 255])
@@ -70,11 +78,13 @@ for (const { path, data } of pages) {
       const output = await Promise.all(logs)
       if (data.id === 'workers') {
         expect(workers).toEqual(['/worker-demo.js'])
-        expect(output).toEqual([[20480]])
+        expect(output).toEqual([[previewJpegBytes]])
       } else if (data.id === 'from-image-data')
         expect(output).toEqual([[200, 100], [[255, 80, 0, 255]]])
-      else if (data.id === 'to-uint8-array') expect(output).toEqual([['image/jpeg', 20480]])
-      else if (data.id === 'to-blob') expect(output).toEqual([['image/jpeg', 20480, true]])
+      else if (data.id === 'to-uint8-array')
+        expect(output).toEqual([['image/jpeg', previewJpegBytes]])
+      else if (data.id === 'to-blob')
+        expect(output).toEqual([['image/jpeg', previewJpegBytes, true]])
       else throw new Error(`Add an output check for ${path}`)
     }
   })

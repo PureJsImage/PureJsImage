@@ -6,7 +6,7 @@
   },
   "support": {
     "experimentalCodecs": ["HEIF / HEIC (experimental)"],
-    "scientificReaderCount": 33,
+    "scientificReaderCount": 138,
     "scientificReaderFamilies": [
       {
         "id": "common-raster-whole-slide",
@@ -20,7 +20,23 @@
           "purejsimage/tiff",
           "purejsimage/ome-tiff",
           "purejsimage/ome-zarr",
-          "purejsimage/aperio-svs"
+          "purejsimage/aperio-svs",
+          "purejsimage/ims",
+          "purejsimage/bdv",
+          "purejsimage/lif",
+          "purejsimage/nd2",
+          "purejsimage/czi",
+          "purejsimage/lsm",
+          "purejsimage/scn",
+          "purejsimage/flir",
+          "purejsimage/scanimage",
+          "purejsimage/philips-tiff",
+          "purejsimage/micro-manager",
+          "purejsimage/dv",
+          "purejsimage/oir",
+          "purejsimage/ventana",
+          "purejsimage/mirax",
+          "purejsimage/ndpi"
         ]
       },
       {
@@ -31,9 +47,24 @@
           "purejsimage/tia-ser",
           "purejsimage/tia-emi",
           "purejsimage/ncem-emd",
+          "purejsimage/h5oina",
+          "purejsimage/ebsp",
+          "purejsimage/eer",
+          "purejsimage/empad",
+          "purejsimage/bcf",
+          "purejsimage/edax",
+          "purejsimage/mla-xpoints",
+          "purejsimage/zspy",
+          "purejsimage/delmic",
+          "purejsimage/hspy",
           "purejsimage/velox-emd",
           "purejsimage/blockfile",
-          "purejsimage/mib"
+          "purejsimage/mib",
+          "purejsimage/arina",
+          "purejsimage/elid",
+          "purejsimage/semper",
+          "purejsimage/tvips",
+          "purejsimage/panta-rhei"
         ]
       },
       {
@@ -41,6 +72,25 @@
         "label": "AFM, SPM, and surface metrology",
         "readerIds": [
           "purejsimage/gsf",
+          "purejsimage/nanonis-3ds",
+          "purejsimage/gwy",
+          "purejsimage/nanoscope",
+          "purejsimage/datx",
+          "purejsimage/lext",
+          "purejsimage/opdx",
+          "purejsimage/al3d",
+          "purejsimage/bcrf",
+          "purejsimage/frt",
+          "purejsimage/mdt",
+          "purejsimage/mi",
+          "purejsimage/opd",
+          "purejsimage/plu",
+          "purejsimage/plux",
+          "purejsimage/vk",
+          "purejsimage/sdf",
+          "purejsimage/nid",
+          "purejsimage/jpk",
+          "purejsimage/metropro",
           "purejsimage/nanonis-sxm",
           "purejsimage/igor-binary-wave",
           "purejsimage/digital-surf",
@@ -51,11 +101,48 @@
         "id": "medical-volume-interchange",
         "label": "Medical and volume interchange",
         "readerIds": [
+          "purejsimage/mgh",
+          "purejsimage/afni",
+          "purejsimage/minc2",
+          "purejsimage/chgcar",
+          "purejsimage/xsf",
+          "purejsimage/opendx",
+          "purejsimage/vti",
+          "purejsimage/par-rec",
+          "purejsimage/segy",
+          "purejsimage/dsn6",
+          "purejsimage/gaussian-cube",
           "purejsimage/mrc",
           "purejsimage/nrrd",
           "purejsimage/meta-image",
           "purejsimage/nifti",
-          "purejsimage/dicom"
+          "purejsimage/dicom",
+          "purejsimage/minc1"
+        ]
+      },
+      {
+        "id": "astronomy",
+        "label": "Astronomy",
+        "readerIds": [
+          "purejsimage/pds4",
+          "purejsimage/pds3",
+          "purejsimage/vicar",
+          "purejsimage/isis3",
+          "purejsimage/fits",
+          "purejsimage/asdf",
+          "purejsimage/xisf",
+          "purejsimage/astro-zarr"
+        ]
+      },
+      {
+        "id": "weather-radar-satellite",
+        "label": "Weather, radar and satellite",
+        "readerIds": [
+          "purejsimage/grib1",
+          "purejsimage/grib2",
+          "purejsimage/odim-h5",
+          "purejsimage/nexrad-level2",
+          "purejsimage/sentinel1"
         ]
       },
       {
@@ -63,9 +150,30 @@
         "label": "Spectroscopy and detector interchange",
         "readerIds": [
           "purejsimage/envi",
-          "purejsimage/fits",
+          "purejsimage/eiger",
+          "purejsimage/edf",
+          "purejsimage/smv",
+          "purejsimage/jobin-yvon",
+          "purejsimage/trivista",
+          "purejsimage/spx",
+          "purejsimage/hamamatsu-img",
+          "purejsimage/kcd",
+          "purejsimage/ge-detector",
+          "purejsimage/fit2d",
+          "purejsimage/fit2d-mask",
+          "purejsimage/mpa",
+          "purejsimage/mar345",
+          "purejsimage/sfrm",
           "purejsimage/cbf",
           "purejsimage/rpl",
+          "purejsimage/imzml",
+          "purejsimage/tofwerk",
+          "purejsimage/sdt",
+          "purejsimage/spe",
+          "purejsimage/ptu",
+          "purejsimage/sif",
+          "purejsimage/evt3",
+          "purejsimage/wdf",
           "purejsimage/emsa",
           "purejsimage/ebsd-text"
         ]
@@ -73,7 +181,18 @@
       {
         "id": "raw-numeric-interchange",
         "label": "Raw numeric interchange",
-        "readerIds": ["purejsimage/npy"]
+        "readerIds": [
+          "purejsimage/npy",
+          "purejsimage/mat5",
+          "purejsimage/n5",
+          "purejsimage/neuroglancer",
+          "purejsimage/zarr",
+          "purejsimage/mat",
+          "purejsimage/hdf5",
+          "purejsimage/npz",
+          "purejsimage/netcdf4",
+          "purejsimage/nexus"
+        ]
       }
     ],
     "stableCodecCount": 14,
@@ -96,80 +215,80 @@
   },
   "sizes": {
     "allGeoReaders": {
-      "brotliBytes": 167523,
-      "gzipBytes": 205353,
-      "minifiedBytes": 665562
+      "brotliBytes": 257419,
+      "gzipBytes": 318434,
+      "minifiedBytes": 1013991
     },
     "allReaders": {
-      "brotliBytes": 300835,
-      "gzipBytes": 375190,
-      "minifiedBytes": 1282024
+      "brotliBytes": 503301,
+      "gzipBytes": 640314,
+      "minifiedBytes": 1998359
     },
     "allStableCodecs": {
-      "brotliBytes": 470135,
-      "gzipBytes": 588408,
-      "minifiedBytes": 1652922
+      "brotliBytes": 528929,
+      "gzipBytes": 658503,
+      "minifiedBytes": 1825487
     },
     "commonWebCodecs": {
-      "brotliBytes": 260276,
-      "gzipBytes": 318356,
-      "minifiedBytes": 838658
+      "brotliBytes": 304467,
+      "gzipBytes": 369225,
+      "minifiedBytes": 967441
     },
     "core": {
-      "brotliBytes": 7999,
-      "gzipBytes": 8891,
-      "minifiedBytes": 25301
+      "brotliBytes": 22039,
+      "gzipBytes": 24518,
+      "minifiedBytes": 68718
     },
     "geoPlatform": {
-      "brotliBytes": 32742,
-      "gzipBytes": 38363,
-      "minifiedBytes": 141415
+      "brotliBytes": 39424,
+      "gzipBytes": 46017,
+      "minifiedBytes": 160756
     },
     "installedPackage": {
-      "bytes": 10982202,
+      "bytes": 20781983,
       "productionPackageCount": 1
     },
-    "packageVersion": "0.21.0",
+    "packageVersion": "0.29.0",
     "scientificPlatform": {
-      "brotliBytes": 60396,
-      "gzipBytes": 71470,
-      "minifiedBytes": 232921
+      "brotliBytes": 81138,
+      "gzipBytes": 95680,
+      "minifiedBytes": 286316
     }
   },
   "ordinary": {
     "charts": {
       "speed": {
         "height": 3598,
-        "src": "assets/web-codecs-speed-2026-12-06T19-30-01-072Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-image-js-imagescript-jsquash-web-codecs.svg",
+        "src": "assets/web-codecs-speed-2026-12-16T14-28-28-436Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-image-js-imagescript-jsquash-web-codecs.svg",
         "width": 2400
       },
       "quality": {
         "height": 1312,
-        "src": "assets/web-codecs-quality-2026-12-06T19-30-01-072Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-image-js-imagescript-jsquash-web-codecs.svg",
+        "src": "assets/web-codecs-quality-2026-12-16T14-28-28-436Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-image-js-imagescript-jsquash-web-codecs.svg",
         "width": 2400
       },
       "memory": {
         "height": 3598,
-        "src": "assets/web-codecs-memory-2026-12-06T19-30-01-072Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-image-js-imagescript-jsquash-web-codecs.svg",
+        "src": "assets/web-codecs-memory-2026-12-16T14-28-28-436Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-image-js-imagescript-jsquash-web-codecs.svg",
         "width": 2400
       }
     },
-    "createdAt": "2026-12-06T19:30:01.072Z",
+    "createdAt": "2026-12-16T14:28:28.436Z",
     "engineVersions": [
       {
         "id": "purejsimage",
         "kind": "pure-javascript",
-        "version": "0.19.0 (workspace)"
+        "version": "0.24.0 (workspace)"
       },
       {
         "id": "purejsimage-wasm",
         "kind": "webassembly",
-        "version": "0.19.0 (workspace WASM)"
+        "version": "0.24.0 (workspace WASM)"
       },
       {
         "id": "jimp",
         "kind": "pure-javascript",
-        "version": "1.7.0"
+        "version": "2.3.1"
       },
       {
         "id": "sharp",
@@ -189,7 +308,7 @@
       {
         "id": "imagescript",
         "kind": "pure-javascript",
-        "version": "4.0.0"
+        "version": "4.4.1"
       },
       {
         "id": "jsquash",
@@ -199,22 +318,26 @@
     ],
     "environment": {
       "architecture": "x64",
-      "cpu": "Intel(R) Core(TM) i7-10700 CPU @ 2.90GHz",
-      "fingerprint": "54fa4d1cfb21e95c24ef869561cc885e6c8da04b67db0c7f25d5389bfaeb02c5",
-      "node": "v24.16.0",
-      "os": "Linux 7.0.0-44-generic",
+      "cpu": "AMD EPYC 9V74 80-Core Processor",
+      "fingerprint": "ff1dfe7e42c1dc3f56e612ffcc436b5c05b6529996a57a36aa307235d4d19a20",
+      "node": "v26.15.0",
+      "os": "Linux 6.18.64",
       "runner": "local",
-      "v8": "13.6.233.17-node.49"
+      "v8": "14.6.202.34-node.58"
     },
     "fixtureManifestHash": "1e21a6a62cfb7f58e70fed2c4197e6c69ed54648b6c51bb8d82b8cd4de0d3320",
     "headline": {
-      "jimpPeakRssBytes": 1266475008,
-      "memoryReductionPercent": 90.03486439110215,
-      "pureJsImagePeakRssBytes": 126205952,
+      "jimpPeakRssBytes": 402071552,
+      "memoryReductionPercent": 67.33868503086734,
+      "pureJsImagePeakRssBytes": 131321856,
+      "pureJsImageWallMilliseconds": 1000.4432300000001,
+      "sharpWallMilliseconds": 459.829124,
+      "wasmPeakRssBytes": 127848448,
+      "wasmWallMilliseconds": 589.001528,
       "workflow": "24-megapixel northstar photo pipeline"
     },
-    "reportJson": "benchmark/results/public/web-codecs-2026-12-06T19-30-01-072Z.json",
-    "reportMarkdown": "benchmark/results/public/web-codecs-2026-12-06T19-30-01-072Z.md",
+    "reportJson": "benchmark/results/public/web-codecs-2026-12-16T14-28-28-436Z.json",
+    "reportMarkdown": "benchmark/results/public/web-codecs-2026-12-16T14-28-28-436Z.md",
     "statusCounts": {
       "pass": 143,
       "unsupported": 25
@@ -224,31 +347,31 @@
     "charts": {
       "speed": {
         "height": 1926,
-        "src": "assets/gif-speed-2026-12-06T18-06-00-420Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-imagescript-gif.svg",
+        "src": "assets/gif-speed-2026-12-16T14-38-43-985Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-imagescript-gif.svg",
         "width": 2400
       },
       "memory": {
         "height": 1926,
-        "src": "assets/gif-memory-2026-12-06T18-06-00-420Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-imagescript-gif.svg",
+        "src": "assets/gif-memory-2026-12-16T14-38-43-985Z-purejsimage-purejsimage-wasm-jimp-sharp-sharp-single-thread-imagescript-gif.svg",
         "width": 2400
       }
     },
-    "createdAt": "2026-12-06T18:06:00.420Z",
+    "createdAt": "2026-12-16T14:38:43.985Z",
     "engineVersions": [
       {
         "id": "purejsimage",
         "kind": "pure-javascript",
-        "version": "0.19.0 (workspace)"
+        "version": "0.24.0 (workspace)"
       },
       {
         "id": "purejsimage-wasm",
         "kind": "webassembly",
-        "version": "0.19.0 (workspace WASM)"
+        "version": "0.24.0 (workspace WASM)"
       },
       {
         "id": "jimp",
         "kind": "pure-javascript",
-        "version": "1.7.0"
+        "version": "2.3.1"
       },
       {
         "id": "sharp",
@@ -263,20 +386,20 @@
       {
         "id": "imagescript",
         "kind": "pure-javascript",
-        "version": "4.0.0"
+        "version": "4.4.1"
       }
     ],
     "environment": {
       "architecture": "x64",
-      "cpu": "Intel(R) Core(TM) i7-10700 CPU @ 2.90GHz",
-      "fingerprint": "54fa4d1cfb21e95c24ef869561cc885e6c8da04b67db0c7f25d5389bfaeb02c5",
-      "node": "v24.16.0",
-      "os": "Linux 7.0.0-44-generic",
+      "cpu": "AMD EPYC 9V74 80-Core Processor",
+      "fingerprint": "ff1dfe7e42c1dc3f56e612ffcc436b5c05b6529996a57a36aa307235d4d19a20",
+      "node": "v26.15.0",
+      "os": "Linux 6.18.64",
       "runner": "local",
-      "v8": "13.6.233.17-node.49"
+      "v8": "14.6.202.34-node.58"
     },
-    "reportJson": "benchmark/results/public/gif-2026-12-06T18-06-00-420Z.json",
-    "reportMarkdown": "benchmark/results/public/gif-2026-12-06T18-06-00-420Z.md",
+    "reportJson": "benchmark/results/public/gif-2026-12-16T14-38-43-985Z.json",
+    "reportMarkdown": "benchmark/results/public/gif-2026-12-16T14-38-43-985Z.md",
     "statusCounts": {
       "pass": 37,
       "unsupported": 5
@@ -284,42 +407,62 @@
   },
   "scientific": {
     "baseline": {
-      "createdAt": "2026-08-16T21:15:45.206Z",
+      "createdAt": "2026-12-16T06:54:40.333Z",
       "engine": {
         "id": "purejsimage-scientific",
-        "version": "0.10.0"
+        "version": "0.24.0"
       },
       "environment": {
         "architecture": "x64",
-        "cpu": "Intel(R) Core(TM) i7-10700 CPU @ 2.90GHz",
-        "fingerprint": "e60474dd69a8ee71039369635121d2cac3e6b36c5b37dce5a616531e9555bc24",
-        "node": "v24.16.0",
-        "os": "Linux 6.17.0-41-generic",
-        "v8": "13.6.233.17-node.49"
+        "cpu": "AMD EPYC 9V74 80-Core Processor",
+        "fingerprint": "b157d8d461c552f98bc504c4c8cab56d1222c4bf735972f483b3693bb52a6c10",
+        "node": "v26.15.0",
+        "os": "Linux 6.18.64",
+        "v8": "14.6.202.34-node.58"
       },
-      "reportJson": "benchmark/results/public/scientific-readers-baseline-2026-08-16T21-15-45-206Z.json",
-      "reportMarkdown": "benchmark/results/public/scientific-readers-baseline-2026-08-16T21-15-45-206Z.md",
+      "reportJson": "benchmark/results/public/scientific-readers-baseline-2026-12-16T06-54-40-333Z.json",
+      "reportMarkdown": "benchmark/results/public/scientific-readers-baseline-2026-12-16T06-54-40-333Z.md",
       "statusCounts": {
-        "supported": 43
+        "supported": 48
       },
-      "contractWorkloadCount": 43,
+      "contractWorkloadCount": 48,
       "representativeWorkloadCount": 0,
-      "workloadCount": 43
+      "workloadCount": 48
     },
     "charts": {
-      "Scientific first-block latency": "assets/scientific-first-block-latency.svg",
-      "Scientific selected-operation time": "assets/scientific-selected-operation.svg",
-      "Scientific absolute peak RSS": "assets/scientific-absolute-peak-rss.svg",
-      "Scientific source I/O": "assets/scientific-source-io.svg",
-      "Scientific package and WASM footprint": "assets/scientific-package-wasm-footprint.svg"
+      "Scientific first-block latency": {
+        "src": "assets/scientific-first-block-latency.svg",
+        "width": 1900,
+        "height": 524
+      },
+      "Scientific selected-operation time": {
+        "src": "assets/scientific-selected-operation.svg",
+        "width": 1900,
+        "height": 524
+      },
+      "Scientific absolute peak RSS": {
+        "src": "assets/scientific-absolute-peak-rss.svg",
+        "width": 1900,
+        "height": 524
+      },
+      "Scientific source I/O": {
+        "src": "assets/scientific-source-io.svg",
+        "width": 1900,
+        "height": 524
+      },
+      "Scientific package and WASM footprint": {
+        "src": "assets/scientific-package-wasm-footprint.svg",
+        "width": 1900,
+        "height": 870
+      }
     },
     "competitors": {
-      "createdAt": "2026-08-16T21:31:57.753Z",
+      "createdAt": "2026-12-16T07:31:59.409Z",
       "engineVersions": [
         {
           "id": "purejsimage",
           "implementationClass": "pure-javascript",
-          "packageVersion": "0.10.0"
+          "packageVersion": "0.24.0"
         },
         {
           "id": "geotiff",
@@ -369,43 +512,73 @@
       ],
       "environment": {
         "architecture": "x64",
-        "node": "v24.16.0",
+        "node": "v26.15.0",
         "platform": "linux"
       },
       "noisyRows": [
         {
-          "cvPercent": 27.25092071361777,
+          "cvPercent": 13.290711595736393,
           "engineId": "purejsimage",
+          "metric": "first usable data",
+          "workloadId": "nifti-full"
+        },
+        {
+          "cvPercent": 12.013674886381695,
+          "engineId": "purejsimage",
+          "metric": "selected operation",
+          "workloadId": "npy-c-full"
+        },
+        {
+          "cvPercent": 34.9911179535416,
+          "engineId": "npyjs",
+          "metric": "first usable data",
+          "workloadId": "npy-c-full"
+        },
+        {
+          "cvPercent": 28.014760159659062,
+          "engineId": "npyjs",
+          "metric": "selected operation",
+          "workloadId": "npy-c-full"
+        },
+        {
+          "cvPercent": 23.119598218122896,
+          "engineId": "itk-wasm-image-io",
+          "metric": "first usable data",
+          "workloadId": "nifti-full"
+        },
+        {
+          "cvPercent": 20.100877317209573,
+          "engineId": "itk-wasm-image-io",
+          "metric": "selected operation",
+          "workloadId": "nifti-full"
+        },
+        {
+          "cvPercent": 21.40554131002117,
+          "engineId": "itk-wasm-image-io",
           "metric": "first usable data",
           "workloadId": "nrrd-full"
         },
         {
-          "cvPercent": 10.151183240875621,
-          "engineId": "purejsimage",
+          "cvPercent": 20.836623803332465,
+          "engineId": "itk-wasm-image-io",
           "metric": "selected operation",
           "workloadId": "nrrd-full"
         },
         {
-          "cvPercent": 13.37002296961612,
-          "engineId": "purejsimage",
+          "cvPercent": 23.445005079626508,
+          "engineId": "itk-wasm-image-io",
           "metric": "first usable data",
           "workloadId": "mrc-full"
         },
         {
-          "cvPercent": 14.471781613995391,
-          "engineId": "nifti-reader-js",
-          "metric": "first usable data",
-          "workloadId": "nifti-full"
-        },
-        {
-          "cvPercent": 10.860274709377205,
-          "engineId": "nifti-reader-js",
+          "cvPercent": 21.73613172619186,
+          "engineId": "itk-wasm-image-io",
           "metric": "selected operation",
-          "workloadId": "nifti-full"
+          "workloadId": "mrc-full"
         }
       ],
-      "reportJson": "benchmark/results/public/scientific-competitors-baseline-2026-08-16T21-31-57-753Z.json",
-      "reportMarkdown": "benchmark/results/public/scientific-competitors-baseline-2026-08-16T21-31-57-753Z.md",
+      "reportJson": "benchmark/results/public/scientific-competitors-baseline-2026-12-16T07-31-59-409Z.json",
+      "reportMarkdown": "benchmark/results/public/scientific-competitors-baseline-2026-12-16T07-31-59-409Z.md",
       "statusCounts": {
         "supported": 19,
         "unsupported": 71
@@ -413,17 +586,17 @@
     },
     "crossEnvironmentDisclaimer": "Ordinary and scientific reports use separately fingerprinted harnesses. No cross-section speed or memory ratio is claimed.",
     "range": {
-      "reportJson": "benchmark/results/public/scientific-readers-range-2026-08-17T23-07-11-065Z.json",
-      "reportMarkdown": "benchmark/results/public/scientific-readers-range-2026-08-17T23-07-11-065Z.md",
+      "reportJson": "benchmark/results/public/scientific-readers-range-2026-12-16T07-21-19-629Z.json",
+      "reportMarkdown": "benchmark/results/public/scientific-readers-range-2026-12-16T07-21-19-629Z.md",
       "statusCounts": {
-        "supported": 104
+        "supported": 116
       }
     },
     "scaling": {
-      "chartEligibleWorkloadCount": 6,
-      "createdAt": "2026-08-17T23:14:03.564Z",
-      "reportJson": "benchmark/results/public/scientific-readers-scaling-2026-08-17T23-14-03-564Z.json",
-      "reportMarkdown": "benchmark/results/public/scientific-readers-scaling-2026-08-17T23-14-03-564Z.md",
+      "chartEligibleWorkloadCount": 0,
+      "createdAt": "2026-12-16T06:56:59.340Z",
+      "reportJson": "benchmark/results/public/scientific-readers-scaling-2026-12-16T06-56-59-340Z.json",
+      "reportMarkdown": "benchmark/results/public/scientific-readers-scaling-2026-12-16T06-56-59-340Z.md",
       "workloadCount": 13
     }
   },
@@ -473,7 +646,7 @@
         "rangeFailed": 0,
         "rangeSupported": 4
       },
-      "datasetKinds": ["image", "volume"],
+      "datasetKinds": ["image", "volume", "spectrum"],
       "directRangeReads": true,
       "extensions": ["ibw"],
       "family": "afm-spm-surface-metrology",
@@ -483,7 +656,7 @@
       "oracle": "First dataset exposes at least two axes and a readable plane.",
       "packageExport": "purejsimage/scientific/readers/igor-binary-wave",
       "resourceModel": "single",
-      "supportBoundary": "Numeric IBW v5 waves with two through four contiguous dimensions, endian and checksum validation, linear axes, units, notes, labels, and selected XY regions; complex, text, formula-dependent, and private-option waves are rejected."
+      "supportBoundary": "Numeric IBW v5 waves with one through four contiguous dimensions, endian and checksum validation, linear axes, units, notes, labels, and one-dimensional series and selected XY regions; complex, text, formula-dependent, and private-option waves are rejected."
     },
     {
       "benchmarkCoverage": {
@@ -492,7 +665,7 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["surface"],
+      "datasetKinds": ["surface", "spectrum", "spectrum-image", "image"],
       "directRangeReads": false,
       "extensions": ["sur", "pro"],
       "family": "afm-spm-surface-metrology",
@@ -502,7 +675,7 @@
       "oracle": "First surface descriptor is calibrated and a bounded plane is readable.",
       "packageExport": "purejsimage/scientific/readers/digital-surf",
       "resourceModel": "single",
-      "supportBoundary": "Digital Surf integer surface, multilayer, and profile records with bounded stored or zlib-stream payloads, exact scale/offset conversion, special-point masks, physical axes, units, object enumeration, comments, and private-zone bounds; spectral maps are rejected."
+      "supportBoundary": "Read Digital Surf SUR/PRO integer surfaces, multilayers, profiles, RGB layers, spectra and spectral maps. Validate stored and zlib payloads, private zones, special-point masks, physical axes, scales and offsets. Compressed streams are decoded in memory."
     },
     {
       "benchmarkCoverage": {
@@ -540,7 +713,7 @@
       "oracle": "Header and binary resolve as one dataset with a readable band plane.",
       "packageExport": "purejsimage/scientific/readers/envi",
       "resourceModel": "companion-pair",
-      "supportBoundary": "Header-plus-binary scalar cubes with BSQ, BIL, or BIP layout and exact selected-region reads."
+      "supportBoundary": "Read BSQ, BIL or BIP from a header and one matching binary. Named windows require wavelengths and units. Saved peak ratios require uncompressed ENVI Standard int16 or uint16 samples and explicit nm calibration. Raw band reads remain available without units. Gzip input expands into bounded memory before selection."
     },
     {
       "benchmarkCoverage": {
@@ -551,15 +724,72 @@
       },
       "datasetKinds": ["image", "volume"],
       "directRangeReads": true,
-      "extensions": ["fits", "fit", "fts"],
-      "family": "spectroscopy-detector-interchange",
+      "extensions": ["fits", "fit", "fts", "fz", "gz"],
+      "family": "astronomy",
       "format": "FITS",
       "id": "purejsimage/fits",
       "nativePrecision": "Native numeric samples (float64)",
       "oracle": "Primary image dataset exposes x/y axes and a readable plane.",
       "packageExport": "purejsimage/scientific/readers/fits",
       "resourceModel": "single",
-      "supportBoundary": "Supported image HDUs with ranked axes, native numeric samples, and linear physical coordinates."
+      "supportBoundary": "Read images, cubes and ASCII or binary tables. Write mixed HDUs, checksums and cutouts. Ignore BLANK values outside the stored integer range. For 64-bit integer images, use unscaled signed or standard unsigned values without BLANK. Read Rice and gzip tiles directly. Supply fitsTileDecoders from scientific/astronomy for lossless HCOMPRESS and PLIO masks. Float quantization requires opt-in. Whole-file gzip inflates in bounded memory. Celestial projection and processing use the separate astronomy module."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 1,
+        "rangeFailed": 0,
+        "rangeSupported": 4
+      },
+      "datasetKinds": ["image", "volume", "spectrum"],
+      "directRangeReads": true,
+      "extensions": ["asdf"],
+      "family": "astronomy",
+      "format": "ASDF",
+      "id": "purejsimage/asdf",
+      "nativePrecision": "Native numeric samples (float32)",
+      "oracle": "The selected science/cube window contains 1.25, 1.5, 2.25 and 2.5.",
+      "packageExport": "purejsimage/scientific/readers/asdf",
+      "resourceModel": "companion-set",
+      "supportBoundary": "Read numeric arrays with offsets and strides, supported raw, zlib, bzip2 or LZ4 blocks and explicit sibling resources. Write dense raw or zlib arrays. Compressed blocks inflate in bounded memory. YAML is limited. No GWCS execution or Roman product interpretation."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 1,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["image"],
+      "directRangeReads": true,
+      "extensions": ["xisf"],
+      "family": "astronomy",
+      "format": "XISF",
+      "id": "purejsimage/xisf",
+      "nativePrecision": "Native numeric samples (uint16)",
+      "oracle": "The 5x3 planar RGB window starts at red 75 and ends at blue 2143.",
+      "packageExport": "purejsimage/scientific/readers/xisf",
+      "resourceModel": "single",
+      "supportBoundary": "Read real-valued images in monolithic XISF 1.0 files. Raw attachments support range reads. Compressed, inline and checksummed data require bounded blocks in memory. The separate writer saves planar monolithic images. No complex samples or external data."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 1,
+        "rangeFailed": 0,
+        "rangeSupported": 4
+      },
+      "datasetKinds": ["image", "volume", "spectrum-image"],
+      "directRangeReads": true,
+      "extensions": ["zarr"],
+      "family": "astronomy",
+      "format": "Astronomy Zarr",
+      "id": "purejsimage/astro-zarr",
+      "nativePrecision": "Native numeric samples (float32)",
+      "oracle": "The selected 1.419 GHz LL plane contains rows [8, 9.5, 11] and [8.5, 10, 11.5].",
+      "packageExport": "purejsimage/scientific/readers/astro-zarr",
+      "resourceModel": "directory-like",
+      "supportBoundary": "Select a named image array in a Zarr v2 or v3 store with labeled sky axes. Read planes, spectra and one-dimensional coordinates. Requires an explicit reader ID. The separate openXradioImage API supports XRADIO 1.4.0 schema 0.0.4 real sky images in Zarr v2, per-pixel flags and selected Gaussian beams. No complex arrays."
     },
     {
       "benchmarkCoverage": {
@@ -597,7 +827,7 @@
       "oracle": "2x2 detector plane decodes to four finite samples.",
       "packageExport": "purejsimage/scientific/readers/cbf",
       "resourceModel": "single",
-      "supportBoundary": "One 2D detector image using the documented byte-offset encoding subset."
+      "supportBoundary": "Read one 2D detector image with byte-offset encoding. Region reads scan the encoded differences in bounded windows and validate all samples."
     },
     {
       "benchmarkCoverage": {
@@ -616,7 +846,7 @@
       "oracle": "Image codec adapter exposes a uint8 plane.",
       "packageExport": "purejsimage/scientific/readers/png",
       "resourceModel": "single",
-      "supportBoundary": "Exposes the default PNG image as a single uint8 dataset. Use the PNG codec to select APNG frames."
+      "supportBoundary": "The default PNG image retains uint8 or uint16 grayscale, RGB or RGBA samples. Scientific PNG16 reads bypass display color conversion. Use the PNG codec for APNG frames."
     },
     {
       "benchmarkCoverage": {
@@ -692,7 +922,7 @@
       "oracle": "Image codec adapter exposes a uint8 plane after canonical decode.",
       "packageExport": "purejsimage/scientific/readers/jp2",
       "resourceModel": "single",
-      "supportBoundary": "Low-confidence codec adapter exposing canonical uint8 image datasets within the first-party JP2 decoder subset."
+      "supportBoundary": "Read components in codestream order after the inverse component transform, including regions and wavelet levels. Unsigned samples up to 8 bits use 0 to 255. Higher precision and signed samples keep their values."
     },
     {
       "benchmarkCoverage": {
@@ -711,7 +941,7 @@
       "oracle": "First TIFF dataset exposes x/y axes and a readable region.",
       "packageExport": "purejsimage/scientific/readers/tiff",
       "resourceModel": "single",
-      "supportBoundary": "Native-precision compatible page series, separate incompatible series, and SubIFD or chained reduced-resolution levels with typed GeoTIFF CRS, affine, inverse, bounds, pixel interpretation, nodata, and JSON-safe source metadata; deterministic tiled Classic TIFF, BigTIFF, Deflate, LZW, PackBits, RGB/RGBA, three-band YCbCr JPEG, four-band photometric-RGB ExtraSamples=0 JPEG, and overview COG fixtures prove the applicable native-raster paths. JPEG compression 7 native samples are YCbCr-converted RGB, preserved RGB+unspecified extra components, or grayscale; four-band sources are not routed through the RGB display decoder. Old-style JPEG remains display-only. Pixel reads remain in raster coordinates without invented axis semantics."
+      "supportBoundary": "Consistent ImageJ hyperstacks use channel, depth and time axes in C-fastest order. Native-precision compatible page series, separate incompatible series, and SubIFD or chained reduced-resolution levels with typed GeoTIFF CRS, affine, inverse, bounds, pixel interpretation, nodata, and JSON-safe source metadata; deterministic tiled Classic TIFF, BigTIFF, Deflate, LZW, PackBits, RGB/RGBA, three-band YCbCr JPEG, four-band photometric-RGB ExtraSamples=0 JPEG, and overview COG fixtures prove the applicable native-raster paths. JPEG compression 7 native samples are YCbCr-converted RGB, preserved RGB+unspecified extra components, or grayscale; four-band sources are not routed through the RGB display decoder. Old-style JPEG remains display-only. Pixel reads remain in raster coordinates without invented axis semantics. One complex band in a single Classic TIFF directory exposes real and imaginary int16 or float32 components in storage order. Accepts uncompressed strips in both byte orders and little-endian LZW strips for float32 pairs. Requires top-left BlackIsZero chunky strips without masks, nodata, GDAL metadata, prediction or extra samples."
     },
     {
       "benchmarkCoverage": {
@@ -729,13 +959,13 @@
       "nativePrecision": "Native numeric samples (uint8)",
       "oracle": "OME metadata selects the OME reader and exposes x/y/z/channel/time axes.",
       "packageExport": "purejsimage/scientific/readers/ome-tiff",
-      "resourceModel": "single",
-      "supportBoundary": "OME-XML-backed X/Y/Z/C/T datasets on supported TIFF sample and compression layouts; detection follows the first TIFF IFD and bounded tag-270 ranges instead of scanning a fixed file prefix."
+      "resourceModel": "companion-set",
+      "supportBoundary": "Read implicit and explicit IFD mappings, RGB stacks and named companion files with matching OME UUIDs. Each logical plane in an image needs its own IFD. Omitted physical size units default to micrometers. Pyramid calibration assumes a common field of view. The depth axis uses complete, consistent Plane PositionZ values in one unit. The first mapped page gives GDAL scale, offset, unit and missing value. The time axis uses complete, consistent Plane DeltaT values, then a positive Pixels TimeIncrement, otherwise frame indices. Omitted time units default to seconds. Unresolved references, non-TIFF pixel storage and mixed samples per channel are rejected."
     },
     {
       "benchmarkCoverage": {
         "baselineFailed": 0,
-        "baselineSupported": 0,
+        "baselineSupported": 1,
         "rangeFailed": 0,
         "rangeSupported": 8
       },
@@ -745,11 +975,11 @@
       "family": "common-raster-whole-slide",
       "format": "OME-Zarr",
       "id": "purejsimage/ome-zarr",
-      "nativePrecision": "Native numeric samples",
-      "oracle": "",
+      "nativePrecision": "Native numeric samples (uint8)",
+      "oracle": "The image dataset exposes calibrated x/y axes and a readable 2x2 plane.",
       "packageExport": "purejsimage/scientific/readers/ome-zarr",
       "resourceModel": "directory-like",
-      "supportBoundary": "OME-NGFF 0.4 and 0.5 image multiscales, required 0.5 OMERO channel windows/colors and plate layout/version metadata, image-label colors/properties/source with 0.5 associated-pyramid parity, path-backed scale/translation, preserved pyramid-generation metadata, and rich plates/wells/acquisitions on Zarr v2 and v3 directory stores, range-first bounded public HTTP contexts with v2/v3 root discovery, or a ZIP archive with root-level or a single nested zarr.json/.zgroup (including *.zarr / *.ome.zarr names and ignored __MACOSX/ sidecars), plus explicit OME.series and consecutive bioformats2raw.layout fallback roots. Integer arrays include exact signed/unsigned 64-bit canonical bytes and BigInt access. Regular and sharding_indexed chunk grids; bytes, gzip, zlib, zstd, crc32c, transpose, shuffle, and Blosc 1 with byte shuffle or 8-element-aligned bitshuffle and LZ4/zlib/zstd or memcpy; missing chunks become fill values; selected planes fetch only intersecting chunks. BloscLZ, Snappy, malformed bitshuffle blocks, complex/boolean/structured dtypes, tables, storage_transformers, non-regular chunk grids, RFC-9 zip-comment/jsonFirst requirements, multi-root ZIPs, and writers are rejected."
+      "supportBoundary": "OME-NGFF 0.6 on Zarr v3 supports images, labels, scenes and additional named coordinate systems. The base array can specify scale_factor, add_offset, units and _FillValue. Array levels use identity, scale or scale followed by translation. Named transforms support equal-rank 2D to 5D identity, scale, translation, rotation, affine, mapAxis and sequences. Coordinates are exposed without resampling. No deformation fields, dimension changes or 0.6 plates and wells. OME-NGFF 0.4 and 0.5 image multiscales, required 0.5 OMERO channel windows/colors and plate layout/version metadata, image-label colors/properties/source with 0.5 associated-pyramid parity, path-backed scale/translation, preserved pyramid-generation metadata, and rich plates/wells/acquisitions on Zarr v2 and v3 directory stores, range-first bounded public HTTP contexts with v2/v3 root discovery, or a ZIP archive with root-level or a single nested zarr.json/.zgroup (including *.zarr / *.ome.zarr names and ignored __MACOSX/ sidecars), plus explicit OME.series and consecutive bioformats2raw.layout fallback roots. Integer arrays include exact signed/unsigned 64-bit canonical bytes and BigInt access. Regular and sharding_indexed chunk grids; bytes, gzip, zlib, zstd, crc32c, transpose, shuffle, and Blosc 1 with byte shuffle or 8-element-aligned bitshuffle and LZ4/zlib/zstd or memcpy; missing chunks become fill values; selected planes fetch only intersecting chunks. BloscLZ, Snappy, malformed bitshuffle blocks, complex/boolean/structured dtypes, tables, storage_transformers, non-regular chunk grids, RFC-9 zip-comment/jsonFirst requirements and multi-root ZIPs are rejected. This reader is read-only. The separate opt-in writer in the development build exports one regular, calibrated multichannel CZYX image as uncompressed NGFF 0.4 on Zarr v2."
     },
     {
       "benchmarkCoverage": {
@@ -777,7 +1007,7 @@
         "rangeFailed": 0,
         "rangeSupported": 8
       },
-      "datasetKinds": ["image", "volume", "spectrum-image"],
+      "datasetKinds": ["image", "volume", "spectrum-image", "spectrum"],
       "directRangeReads": true,
       "extensions": ["dm3", "dm4"],
       "family": "electron-microscopy",
@@ -787,7 +1017,7 @@
       "oracle": "First supported image dataset exposes a readable 2D plane. When the fixture is 4D STEM, kx/ky is readable with fixed scan axes.",
       "packageExport": "purejsimage/scientific/readers/digital-micrograph",
       "resourceModel": "single",
-      "supportBoundary": "Rank-2 images, rank-3 X/Y/Z volumes, evidence-gated X/Y/energy EELS spectrum images, evidence-gated C-ordered 4D-STEM diffraction planes, and otherwise neutral rank-4 axes, plus fixture-proven little-endian packed BGRA; no rank-1, complex, encrypted, external, big-endian packed color, or undocumented packed content."
+      "supportBoundary": "Scalar rank-1 series, rank-2 images, rank-3 volumes and rank-4 arrays. Reads Boolean masks, real and imaginary float pairs and little-endian packed BGRA. EELS and 4D-STEM axes require metadata evidence. No packed Fourier, encrypted, external or big-endian packed color data."
     },
     {
       "benchmarkCoverage": {
@@ -844,7 +1074,7 @@
       "oracle": "First image dataset exposes a readable plane or series according to rank.",
       "packageExport": "purejsimage/scientific/readers/ncem-emd",
       "resourceModel": "single",
-      "supportBoundary": "Berkeley/openNCEM EMD 0.2 numeric groups below /data or /signals with scalar integer or decimal-string version attributes, exact labeled coordinates, bounded scalar or array acquisition attributes, and selected HDF5 hyperslab reads; Direct Electron .de5 and later EMD revisions remain unsupported."
+      "supportBoundary": "NCEM EMD 0.2 numeric groups below /data or /signals or an application root when both are absent. Read signed int64 samples, calibrated coordinate vectors and scalar dimension sizes. Also read 4DSTEM_simulation 0.5 realslices and datacubes with indexed string dimensions. Direct Electron .de5 remains unsupported."
     },
     {
       "benchmarkCoverage": {
@@ -853,7 +1083,7 @@
         "rangeFailed": 0,
         "rangeSupported": 8
       },
-      "datasetKinds": ["image", "volume"],
+      "datasetKinds": ["image", "volume", "spectrum", "spectrum-image"],
       "directRangeReads": true,
       "extensions": ["emd"],
       "family": "electron-microscopy",
@@ -863,7 +1093,7 @@
       "oracle": "First image dataset exposes a readable plane. Complex dataset preserves two output components and a readable plane.",
       "packageExport": "purejsimage/scientific/readers/velox-emd",
       "resourceModel": "single",
-      "supportBoundary": "Velox HDF5 image hierarchy with rank-3 numeric image, diffraction, dense-map, DPC complex, or positive-half FFT arrays; bounded per-frame JSON metadata, explicit detector datasets and frame axes, exact native samples, and specific pruned-spectrum-image errors. Sparse SpectrumStream data and dense Spectrum entries remain outside this E2 boundary."
+      "supportBoundary": "Read rank-3 numeric images, diffraction patterns, dense maps, DPC complex data and positive-half FFT arrays in stored row, column, frame order. Public image axes are X, Y, frame. Detector datasets and frame axes stay separate. Read dense rank-2 Spectrum arrays with one shared metadata column. Preserve native samples and use eV calibration when the detector is unambiguous. Read uint16 SpectrumStream events as separate detector datasets. Read an XY plane per energy bin, an energy by X plane per row or one point spectrum by scanning from the selected frame start. Detector identity, scan dimensions and energy calibration must stay consistent across frames. Open ZIP archives starting with an EMD file. Use archiveMember to select a specific EMD path. The selected member is held in memory, up to 64 MiB."
     },
     {
       "benchmarkCoverage": {
@@ -882,7 +1112,7 @@
       "oracle": "Depth-fixed x/y plane is readable and the companion is resolved.",
       "packageExport": "purejsimage/scientific/readers/rpl",
       "resourceModel": "companion-pair",
-      "supportBoundary": "One numeric header-plus-RAW array in image, vector, or depth-one order with exact declared endian, offset, dimensions, axis calibration, and selected plane or series reads."
+      "supportBoundary": "One numeric header-plus-RAW array in image, vector or depth-one order. A lone HyperSpy vector exposes a series. HyperSpy multi-byte dont-care uses host byte order. Other multi-byte files require explicit endianness."
     },
     {
       "benchmarkCoverage": {
@@ -901,7 +1131,7 @@
       "oracle": "Spectral axis calibration is present and a bounded series is readable.",
       "packageExport": "purejsimage/scientific/readers/emsa",
       "resourceModel": "single",
-      "supportBoundary": "Bounded EMSA/MAS text spectra using Y or XY data, with exact point counts, native float64 series values, calibrated or lookup spectral coordinates, units, and preserved header fields."
+      "supportBoundary": "Bounded Y and XY float64 spectra with calibrated or lookup coordinates. Single-column EMSA 1.0 permits one extra complete point with a metadata warning. Set strictPointCount for exact counts."
     },
     {
       "benchmarkCoverage": {
@@ -920,7 +1150,7 @@
       "oracle": "2x2 raw NRRD plane is readable. 2x2 gzip NRRD plane is readable.",
       "packageExport": "purejsimage/scientific/readers/nrrd",
       "resourceModel": "companion-pair",
-      "supportBoundary": "NRRD0001 through NRRD0005 scalar numeric arrays with attached or one-file detached raw data, bounded gzip data, endian conversion, linear spacing or direction-vector calibration, origin, units, labels, kinds, and key/value metadata; ASCII, bzip2, and multi-file sequences are rejected."
+      "supportBoundary": "Read planes of NRRD0001 through NRRD0005 numeric arrays. A leading RGB-color, RGBA-color, 3-color or 4-color axis gives the components of each pixel. Read attached or one-file detached raw or bounded gzip data with endian conversion, spacing or direction vectors, origin, units, labels, kinds and key/value metadata. ASCII, bzip2 and multi-file sequences are rejected."
     },
     {
       "benchmarkCoverage": {
@@ -963,9 +1193,9 @@
     {
       "benchmarkCoverage": {
         "baselineFailed": 0,
-        "baselineSupported": 0,
+        "baselineSupported": 1,
         "rangeFailed": 0,
-        "rangeSupported": 0
+        "rangeSupported": 4
       },
       "datasetKinds": ["image", "volume"],
       "directRangeReads": true,
@@ -973,11 +1203,1409 @@
       "family": "medical-volume-interchange",
       "format": "DICOM Part 10 Image",
       "id": "purejsimage/dicom",
-      "nativePrecision": "Native numeric samples",
-      "oracle": "",
+      "nativePrecision": "Native numeric samples (uint8)",
+      "oracle": "Stored samples and millimeter X/Y spacing are readable.",
       "packageExport": "purejsimage/scientific/readers/dicom",
       "resourceModel": "single",
-      "supportBoundary": "Local DICOM Part 10 image instances using Implicit or Explicit VR Little Endian native uncompressed MONOCHROME1/2 pixels, Encapsulated Uncompressed Explicit VR Little Endian, RLE Lossless, JPEG Baseline 8-bit, JPEG Lossless Process 14 Selection Value 1, JPEG 2000 Lossless, and JPEG 2000, with 8-bit or 16-bit allocation as the transfer syntax permits, signed or unsigned stored values, 12-bit-in-16 normalization, homogeneous multi-frame selection, Pixel Spacing, linear rescale slope/intercept metadata, and Window Center/Width presets. Stored samples are not rescaled, windowed, or inverted. Selected encapsulated frames read only their offset table and fragments. Encapsulated Uncompressed and RLE require one fragment per frame. JPEG families may split a frame across fragments only with a valid Basic Offset Table. Empty offset tables with ambiguous multi-fragment frame boundaries remain unsupported; the reader does not scan for JPEG EOI markers to guess frames. Color, LUT-based presentation, DICOMweb, series discovery, private-tag interpretation, JPEG Lossless Process 14 other selection values, JPEG-LS, HTJ2K, and other compressed transfer syntaxes remain unsupported. Not validated for diagnostic use."
+      "supportBoundary": "Local DICOM Part 10 image instances using Implicit or Explicit VR Little Endian native uncompressed MONOCHROME1/2 pixels, Encapsulated Uncompressed Explicit VR Little Endian, RLE Lossless, JPEG Baseline 8-bit, JPEG Lossless Process 14 Selection Value 1, JPEG 2000 Lossless, and JPEG 2000, with 8-bit or 16-bit allocation as the transfer syntax permits, signed or unsigned stored values, 12-bit-in-16 normalization, frame selection, Pixel Spacing and Window Center/Width presets. The descriptor gives the linear rescale rule for each frame, marks pixel padding as missing and flags MONOCHROME1 for white at the low end. It reports Modality LUTs and real world value mappings without applying them. A single native unsigned 8-bit PALETTE COLOR frame exposes stored indices without palette lookup. Stored samples are not rescaled, windowed, or inverted. Selected encapsulated frames read only their offset table and fragments. Encapsulated Uncompressed and RLE require one fragment per frame. JPEG families may split a frame across fragments only with a valid Basic Offset Table. Empty offset tables with ambiguous multi-fragment frame boundaries remain unsupported; the reader does not scan for JPEG EOI markers to guess frames. For a TILED_FULL VL Whole Slide Microscopy VOLUME instance, read native RGB or baseline JPEG YBR_FULL_422 tiles by optical path and focal plane. No sparse slides, concatenations or pyramid assembly. Call createDicomSeriesReader with matching single-frame native monochrome CT, MR or PET slices. It orders them by patient position. When rescale rules vary by slice, only XY planes are available. No automatic series discovery, DICOMweb, LUT presentation, private-tag interpretation, JPEG-LS or HTJ2K. Not validated for diagnostic use."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["image", "volume", "spectrum"],
+      "directRangeReads": true,
+      "extensions": ["h5", "hdf5", "hdf", "he5"],
+      "family": "raw-numeric-interchange",
+      "format": "HDF5",
+      "id": "purejsimage/hdf5",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/hdf5",
+      "resourceModel": "single",
+      "supportBoundary": "Read numeric arrays by absolute path, in storage order. Read tightly packed real and imaginary float pairs and unsigned RGB or RGBA components. List links and read compact attributes or managed dense attributes with an eight-byte heap ID and type 8 name index, inspect shapes and read rectangular selections from compact, contiguous and chunked datasets. Supports Deflate, LZ4, bitshuffle with LZ4, Shuffle, Fletcher32 and lossless Scale-Offset for little-endian 8, 16 and 32-bit integers. A caller can set a byte limit to reuse decoded chunks within one open file. External links are never followed. No shared attributes, virtual datasets or lossy filters."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["image", "volume", "spectrum"],
+      "directRangeReads": false,
+      "extensions": ["npz"],
+      "family": "raw-numeric-interchange",
+      "format": "NumPy NPZ",
+      "id": "purejsimage/npz",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/npz",
+      "resourceModel": "single",
+      "supportBoundary": "Read named numeric NPY arrays. Stored ZIP entries support ranges. Deflated entries require DecompressionStream and inflate in memory at open, with a default limit of 128 MiB per member and 256 MiB total. No pickles or object arrays."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["image", "volume", "pyramid"],
+      "directRangeReads": true,
+      "extensions": ["ims"],
+      "family": "common-raster-whole-slide",
+      "format": "Imaris IMS",
+      "id": "purejsimage/ims",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/ims",
+      "resourceModel": "single",
+      "supportBoundary": "Read Imaris HDF5 DataSet pyramids with one Z/Y/X dataset per time point and channel. ImageSize attributes exclude storage padding. ExtMin and ExtMax give the pixel size and position, in µm unless Unit says otherwise. Requires consecutive levels with matching scalar types."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["image", "volume"],
+      "directRangeReads": true,
+      "extensions": ["lif"],
+      "family": "common-raster-whole-slide",
+      "format": "Leica LIF",
+      "id": "purejsimage/lif",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/lif",
+      "resourceModel": "single",
+      "supportBoundary": "Read LIF v1 and v2 XY planes with byte-aligned uint8, uint16, uint32, float32 or float64 samples. Channels can be interleaved, planar, reordered or padded. Mixed sample types use a dataset per channel. Bit-packed data and tile stitching are unsupported."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["image", "volume"],
+      "directRangeReads": true,
+      "extensions": ["nd2"],
+      "family": "common-raster-whole-slide",
+      "format": "Nikon ND2",
+      "id": "purejsimage/nd2",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/nd2",
+      "resourceModel": "single",
+      "supportBoundary": "Read ND2 2.1 XML and 3.0 CLx unsigned 8-bit and 16-bit frames. Raw frames support direct ranges. Lossless zlib decodes one selected frame in memory with 64 MiB limits on compressed and decoded bytes. Use recorded time, position and Z loops when unambiguous. Other sequences retain a frame index. No lossy compression."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["image", "volume", "pyramid"],
+      "directRangeReads": true,
+      "extensions": ["czi"],
+      "family": "common-raster-whole-slide",
+      "format": "Zeiss CZI",
+      "id": "purejsimage/czi",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/czi",
+      "resourceModel": "single",
+      "supportBoundary": "Read single-file CZI v1 Gray8, Gray16 and Gray32Float scenes, tiled mosaics and aligned integer pyramid levels. Each level requires a complete zero-based ZCT grid. Higher M indices take priority in overlaps. Raw tiles support direct ranges. Zstd0 and Zstd1 tiles have 64 MiB compressed and decoded limits. No JPEG, JPEG XR or mosaic gaps."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["image", "volume", "spectrum"],
+      "directRangeReads": true,
+      "extensions": ["nc", "nc4", "netcdf"],
+      "family": "raw-numeric-interchange",
+      "format": "NetCDF-4",
+      "id": "purejsimage/netcdf4",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/netcdf4",
+      "resourceModel": "single",
+      "supportBoundary": "Read raw NetCDF-4 variables by default. Enable decodeCF for one-dimensional coordinate scales, packed values and explicit missing and valid-range masks. Decoded values use float64 with NaN for masked samples. Time offsets stay numeric. Integers with _Unsigned become unsigned. Set coordinates instead to keep stored samples with their coordinates, units, fill marker and map position. No calendar conversion, projection, auxiliary coordinates or packed 64-bit integers."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["image", "volume", "spectrum"],
+      "directRangeReads": true,
+      "extensions": ["nxs", "nx5", "nexus"],
+      "family": "raw-numeric-interchange",
+      "format": "NeXus NXdata",
+      "id": "purejsimage/nexus",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/nexus",
+      "resourceModel": "single",
+      "supportBoundary": "Read NXdata signals identified by NX_class and a scalar signal name. Also read legacy data arrays with a comma-separated axes list and matching coordinate lengths. Axis values remain indices. No external links or legacy signal flags."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["image", "pyramid"],
+      "directRangeReads": false,
+      "extensions": ["ndpi"],
+      "family": "common-raster-whole-slide",
+      "format": "Hamamatsu NDPI",
+      "id": "purejsimage/ndpi",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/ndpi",
+      "resourceModel": "single",
+      "supportBoundary": "Read little-endian NDPI with 64-bit directory and strip offsets and counts. Each level reports X and Y spacing in µm for axes with a positive TIFF resolution in pixels per inch or centimetre. Other axes use pixel indices. Images must use top-left orientation and decrease in size within each focus plane. Read intersecting self-contained JPEG strips or indexed baseline 4:4:4 JPEG intervals aligned to MCU rows. Oversized dimensions require the restart index. JPEG limits apply per strip or span. The indexed header limit is 1 MiB and the span limit is 16 MiB."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["image", "volume", "pyramid"],
+      "directRangeReads": true,
+      "extensions": ["bdv", "h5", "xml"],
+      "family": "common-raster-whole-slide",
+      "format": "BigDataViewer HDF5",
+      "id": "purejsimage/bdv",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/bdv",
+      "resourceModel": "companion-set",
+      "supportBoundary": "Read native Z/Y/X cells per time point, setup and consecutive level. Open .bdv.h5 or provide SpimData XML with a relative bdv.hdf5 or bdv.hdf5.ulong companion. For plain .h5, select this reader explicitly. Use stored sample types and index coordinates. No partitions, registration transforms or fusion."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["image", "volume", "spectrum"],
+      "directRangeReads": true,
+      "extensions": ["mat"],
+      "family": "raw-numeric-interchange",
+      "format": "MATLAB v7.3",
+      "id": "purejsimage/mat",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/mat",
+      "resourceModel": "single",
+      "supportBoundary": "Read top-level dense real integer, single and double arrays with a MATLAB 7.3 header. Dimensions follow MATLAB order, starting with row and column. Skip cells, structures, sparse, complex, empty and character arrays."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["image", "spectrum", "spectrum-image"],
+      "directRangeReads": true,
+      "extensions": ["h5", "hdf5"],
+      "family": "electron-microscopy",
+      "format": "Delmic Odemis HDF5",
+      "id": "purejsimage/delmic",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/delmic",
+      "resourceModel": "single",
+      "supportBoundary": "Read five-dimensional Delmic acquisitions with singleton Z, including intensity, wavelength, time and angle signals. Read XY maps at selected wavelengths when both spatial axes are present. Group rectangular angular scans by stage position and polarization. Exclude surveys and drift anchors. Use index coordinates where angular calibration has gaps."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["image", "spectrum", "spectrum-image"],
+      "directRangeReads": true,
+      "extensions": ["h5", "hdf5"],
+      "family": "spectroscopy-detector-interchange",
+      "format": "Tofwerk fibTOF",
+      "id": "purejsimage/tofwerk",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/tofwerk",
+      "resourceModel": "single",
+      "supportBoundary": "Read stored nominal float32 peaks in chunked square fibTOF scans. Select an XY region or a mass by sputter slice plane. Missing peak chunks stop the read. Read relative positions in micrometers and nominal masses in Da. Raw event reconstruction and calibrated depth are unsupported."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["image", "volume", "spectrum"],
+      "directRangeReads": true,
+      "extensions": ["hspy"],
+      "family": "electron-microscopy",
+      "format": "HyperSpy HSpy",
+      "id": "purejsimage/hspy",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/hspy",
+      "resourceModel": "single",
+      "supportBoundary": "Recognize HyperSpy metadata in .h5 and .hdf5 files with an Experiments link in the first KiB. Read dense numeric HyperSpy HDF5 experiments with uniform axes, including unversioned single-axis spectra and 1.0 to 1.2 spectra and packed color images without navigation flags. Preserve scale, offset, units and navigation and signal axis IDs. Ragged data, functional axes and nonuniform coordinates are unsupported."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["image", "volume", "spectrum"],
+      "directRangeReads": false,
+      "extensions": ["zspy"],
+      "family": "electron-microscopy",
+      "format": "HyperSpy ZSpy",
+      "id": "purejsimage/zspy",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/zspy",
+      "resourceModel": "directory-like",
+      "supportBoundary": "Read dense numeric HyperSpy experiments with uniform axes in root-level Zarr v2 ZIP stores or directories. The last .zattrs entry wins. Duplicate chunks are rejected. For directories, open .zgroup and select a named experiment or use the default __unnamed__. Zarr chunk and ZIP limits apply."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["spectrum-image", "spectrum", "image"],
+      "directRangeReads": true,
+      "extensions": ["imzml"],
+      "family": "spectroscopy-detector-interchange",
+      "format": "imzML + IBD",
+      "id": "purejsimage/imzml",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/imzml",
+      "resourceModel": "companion-pair",
+      "supportBoundary": "Open an imzML header with a matching IBD UUID. Read a continuous cube or select a point spectrum or an inclusive m/z sum or mean with createImzmlReader. Processed scans require a selection and use a separate mass axis per pixel. Supports complete 2D grids with uncompressed little-endian float32 or float64 arrays. No sparse grids, z stacks or checksum verification."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["spectrum-image", "surface"],
+      "directRangeReads": true,
+      "extensions": ["3ds"],
+      "family": "afm-spm-surface-metrology",
+      "format": "Nanonis 3DS",
+      "id": "purejsimage/nanonis-3ds",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/nanonis-3ds",
+      "resourceModel": "single",
+      "supportBoundary": "Read complete, unrotated X-fast bias grids with an explicit Bias (V) channel and linear forward sweeps. Open checks positions, bias vectors and sweep limits at every point. Read channel spectra, XY maps and per-point start and end voltages. Select a physical bias only when all sweeps share a calibration. No backward or segmented sweeps."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["image", "volume"],
+      "directRangeReads": true,
+      "extensions": ["lsm"],
+      "family": "common-raster-whole-slide",
+      "format": "Zeiss LSM",
+      "id": "purejsimage/lsm",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/lsm",
+      "resourceModel": "single",
+      "supportBoundary": "Read single-position XY, XYZ, XYT and XYZT stacks under 4 GiB, skipping thumbnails. Keep detector order, voxel spacing, channel labels, colors and elapsed times. One raw or LZW strip per channel, with uniform uint8, 12-bit samples in uint16 or float32. Raw windows use row ranges. LZW expands one selected strip capped at 64 MiB."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["pyramid", "image"],
+      "directRangeReads": true,
+      "extensions": ["scn"],
+      "family": "common-raster-whole-slide",
+      "format": "Leica SCN",
+      "id": "purejsimage/scn",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/scn",
+      "resourceModel": "single",
+      "supportBoundary": "Read each XML-mapped scan region and macro as a separate calibrated pyramid. Read XY crops up to 16,777,216 pixels from supported tiled grayscale and RGB TIFF or BigTIFF, including JPEG tiles. Channel and Z grids must be complete and zero-based. No stitched overview or registration."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["image"],
+      "directRangeReads": true,
+      "extensions": ["xml"],
+      "family": "astronomy",
+      "format": "NASA PDS4",
+      "id": "purejsimage/pds4",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/pds4",
+      "resourceModel": "companion-set",
+      "supportBoundary": "Read Sample by Line windows from detached PDS4 observational labels and uncompressed 2D or 3D image arrays. Select a band and keep stored values, or mask numeric special constants before applying scale and offset. Supports 8-, 16- and 32-bit integers and 32- and 64-bit floats. No tables, map projection or display reorientation."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["image", "volume"],
+      "directRangeReads": true,
+      "extensions": ["h5", "hdf5", "nxs"],
+      "family": "spectroscopy-detector-interchange",
+      "format": "EIGER NXmx",
+      "id": "purejsimage/eiger",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/eiger",
+      "resourceModel": "companion-set",
+      "supportBoundary": "Read raw frame/Y/X counts in numbered acquisition order from an EIGER NXmx or legacy Dectris master and supplied HDF5 companions. Supports unsigned 8, 16 and 32-bit images, including bitshuffle with LZ4. Select a numbered segment for partial runs. No virtual dataset mapping, detector corrections or masks."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["image"],
+      "directRangeReads": false,
+      "extensions": ["jpg", "jpeg"],
+      "family": "common-raster-whole-slide",
+      "format": "FLIR radiometric JPEG",
+      "id": "purejsimage/flir",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/flir",
+      "resourceModel": "single",
+      "supportBoundary": "Read raw or grayscale PNG16 detector counts from one FLIR FFF frame in JPEG APP1 segments. Supports FFF directories 100 and 101, including raw Vue Pro R data. Open the JPEG preview and optional embedded visible JPEG separately. PNG word order follows the thermal record unless overridden. No temperature conversion or image registration."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["image"],
+      "directRangeReads": true,
+      "extensions": ["edf"],
+      "family": "spectroscopy-detector-interchange",
+      "format": "ESRF EDF",
+      "id": "purejsimage/edf",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/edf",
+      "resourceModel": "single",
+      "supportBoundary": "Read uncompressed 2D EDF frames as separate datasets, including mixed dimensions, sample types and byte orders. Headers use 512-byte blocks and accept indexed CIF names and detector units with slashes. Supports 8-, 16- and 32-bit integers and 32- and 64-bit floats. A single sized zlib or gzip frame can be decoded in memory up to 64 MiB compressed and expanded. No external payloads or volumes."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["image"],
+      "directRangeReads": true,
+      "extensions": ["img", "smv"],
+      "family": "spectroscopy-detector-interchange",
+      "format": "ADSC SMV",
+      "id": "purejsimage/smv",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/smv",
+      "resourceModel": "single",
+      "supportBoundary": "Read one uncompressed 2D unsigned-short ADSC SMV image in either byte order. Preserve stored rows and report detector pitch from PIXEL_SIZE when present. No stacks, conflicting byte orders or beam-center transforms."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["image", "volume"],
+      "directRangeReads": true,
+      "extensions": ["sdt"],
+      "family": "spectroscopy-detector-interchange",
+      "format": "Becker & Hickl SDT",
+      "id": "purejsimage/sdt",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/sdt",
+      "resourceModel": "single",
+      "supportBoundary": "Read one uncompressed uint16 decay image from an SPC-730 revision 12 mode 9 page. Read the delay histogram at a pixel, select one delay plane or sum an inclusive time gate in nanoseconds with createSdtReader. No compressed pages, multiple channels or lifetime fitting."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["image", "volume"],
+      "directRangeReads": true,
+      "extensions": ["tif", "tiff"],
+      "family": "common-raster-whole-slide",
+      "format": "ScanImage TIFF",
+      "id": "purejsimage/scanimage",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/scanimage",
+      "resourceModel": "single",
+      "supportBoundary": "Read ScanImage v4 little-endian BigTIFF with one rectangular imaging region, contiguous uncompressed int16 or uint16 strips, and complete volumes with one frame per Z slice. Preserve saved detector order, Z positions and all frame times. Time coordinates mark the first slice of each volume. No multi-ROI or flyback frames."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["image", "orientation-map"],
+      "directRangeReads": true,
+      "extensions": ["h5oina"],
+      "family": "electron-microscopy",
+      "format": "Oxford H5OINA",
+      "id": "purejsimage/h5oina",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/h5oina",
+      "resourceModel": "single",
+      "supportBoundary": "Read a single rectangular EBSD map from H5OINA 5.0 to 8.0. Match phase, Euler and quality maps to X/Y positions and read stored uint8 processed or int16 unprocessed patterns separately. Requires explicit positions and positive step sizes. No LZF compression, irregular scans, EDS or orientation calculations."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["pyramid", "image"],
+      "directRangeReads": true,
+      "extensions": ["tif", "tiff"],
+      "family": "common-raster-whole-slide",
+      "format": "Philips TIFF",
+      "id": "purejsimage/philips-tiff",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/philips-tiff",
+      "resourceModel": "single",
+      "supportBoundary": "Read an aligned DPUfsImport pyramid with integral spacing ratios. Remove level padding and return RGBA crops up to 16,777,216 pixels. Absent tiles are transparent. Read separate RGB macro and label images from TIFF directories or embedded baseline JPEG. No native iSyntax."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["volume"],
+      "directRangeReads": false,
+      "extensions": ["mgh", "mgz"],
+      "family": "medical-volume-interchange",
+      "format": "FreeSurfer MGH / MGZ",
+      "id": "purejsimage/mgh",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/mgh",
+      "resourceModel": "single",
+      "supportBoundary": "Read version 1 uint8, int16, int32 and float32 volumes and frames. Preserve the voxel-to-RAS affine and keep oblique coordinates in voxel space. Plain MGH reads row ranges. MGZ inflates the whole file at open and retains decoded pages, with default limits of 128 MiB compressed and 256 MiB inflated."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["image", "spectrum"],
+      "directRangeReads": true,
+      "extensions": ["spe"],
+      "family": "spectroscopy-detector-interchange",
+      "format": "Princeton Instruments SPE 3",
+      "id": "purejsimage/spe",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/spe",
+      "resourceModel": "single",
+      "supportBoundary": "Read monochrome uint16 and float32 SPE 3.0 frames and separate rectangular regions from XML. Respect sensor offsets and binning. Use positive monotonic wavelength mappings, with mean channel centers for binned columns. No legacy SPE 2, rotated regions or per-frame metadata decoding."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["image", "volume"],
+      "directRangeReads": false,
+      "extensions": ["ptu"],
+      "family": "spectroscopy-detector-interchange",
+      "format": "PicoQuant PTU",
+      "id": "purejsimage/ptu",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/ptu",
+      "resourceModel": "single",
+      "supportBoundary": "Read one complete forward LSM frame with one detector in PicoHarp 300 T3 records (0x00010303). Reconstruct intensity and decay histograms or sum an inclusive time gate in nanoseconds with createPtuReader. Opening scans all records to index lines. Requires separate markers and constant whole sync ticks per pixel. No T2, bidirectional, sinusoidal or multi-frame scans."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["image"],
+      "directRangeReads": true,
+      "extensions": ["h5", "hdf5"],
+      "family": "weather-radar-satellite",
+      "format": "ODIM_H5 radar",
+      "id": "purejsimage/odim-h5",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/odim-h5",
+      "resourceModel": "single",
+      "supportBoundary": "Read ODIM_H5 2.2 to 2.4 PVOL and SCAN sweeps in stored ray order. Keep uint8 or uint16 codes and gain, offset, nodata and undetect metadata. Range uses gate centres in metres. Azimuth uses ray bounds or regular angular spacing. No Cartesian products or automatic unpacking."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["image", "volume", "spectrum"],
+      "directRangeReads": true,
+      "extensions": ["mat"],
+      "family": "raw-numeric-interchange",
+      "format": "MATLAB Level 5",
+      "id": "purejsimage/mat5",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/mat5",
+      "resourceModel": "single",
+      "supportBoundary": "Read dense real top-level integer, single and double arrays in either byte order, preserving MATLAB row, column and higher dimensions. Skip empty, cell, text, logical, sparse, complex and structured arrays. Uncompressed selections read ranges. A zlib selection expands one matrix, capped at 64 MiB."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["image", "spectrum"],
+      "directRangeReads": true,
+      "extensions": ["sif"],
+      "family": "spectroscopy-detector-interchange",
+      "format": "Andor SIF",
+      "id": "purejsimage/sif",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/sif",
+      "resourceModel": "single",
+      "supportBoundary": "Read the primary float32 image sequence in tested Solis 65559, 65564 and 65567 layouts. Supports one rectangular region per frame, acquisition metadata and full-width unbinned wavelength axes. No spooled files, extra images, Raman shifts or multi-track layouts."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["volume"],
+      "directRangeReads": false,
+      "extensions": ["head"],
+      "family": "medical-volume-interchange",
+      "format": "AFNI HEAD + BRIK",
+      "id": "purejsimage/afni",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/afni",
+      "resourceModel": "companion-pair",
+      "supportBoundary": "Open a named HEAD and a sibling BRIK or BRIK.gz. Read each labeled sub-brick as a uint8, int16 or float32 volume, or apply its scale in float64. Preserve the RAS affine. Gzip retains decoded pages in memory. Requires explicit byte order. No complex or RGB bricks."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["image", "volume"],
+      "directRangeReads": true,
+      "extensions": ["mnc", "mnc2"],
+      "family": "medical-volume-interchange",
+      "format": "MINC2",
+      "id": "purejsimage/minc2",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/minc2",
+      "resourceModel": "single",
+      "supportBoundary": "Read the full-resolution image with three regular spatial axes and optional time, preserving dimension order, direction cosines and the voxel-to-RAS affine. Integer volumes also expose a float64 dataset with global or per-slice scaling. No MINC1, irregular spacing or dense attributes."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["volume"],
+      "directRangeReads": false,
+      "extensions": ["chgcar"],
+      "family": "medical-volume-interchange",
+      "format": "VASP CHGCAR",
+      "id": "purejsimage/chgcar",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/chgcar",
+      "resourceModel": "single",
+      "supportBoundary": "Read the primary X-fastest charge grid and scaled lattice. Keep stored float64 values and expose the density multiplier and electron integral. Skip trailing PAW and spin data. Open loads up to 128 MiB of samples from 256 MiB of text."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["volume"],
+      "directRangeReads": false,
+      "extensions": ["xsf"],
+      "family": "medical-volume-interchange",
+      "format": "XCrySDen XSF",
+      "id": "purejsimage/xsf",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/xsf",
+      "resourceModel": "single",
+      "supportBoundary": "Read up to 128 uniquely named static 3D grids. Keep the origin, skewed spans and both boundaries of each axis. Open loads up to 128 MiB of float64 samples from 256 MiB of text. No band grids or animations."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["volume"],
+      "directRangeReads": false,
+      "extensions": ["dx"],
+      "family": "medical-volume-interchange",
+      "format": "OpenDX",
+      "id": "purejsimage/opendx",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/opendx",
+      "resourceModel": "single",
+      "supportBoundary": "Read a regular point grid with three delta vectors and inline scalar float or double text, Z fastest. Open loads up to 128 MiB of float64 samples from 256 MiB of text. No binary data, cell fields or irregular meshes."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["image", "volume"],
+      "directRangeReads": true,
+      "extensions": ["vti"],
+      "family": "medical-volume-interchange",
+      "format": "VTK XML ImageData",
+      "id": "purejsimage/vti",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/vti",
+      "resourceModel": "single",
+      "supportBoundary": "Read scalar point and cell arrays from a single axis-aligned piece. Retain extents, origin, signed spacing and cell centers. Read ASCII, inline base64 and appended raw or contiguous base64, with optional zlib. Limit XML to 8 MiB and each zlib block to 8 MiB. Skip vectors. Exclude time series, split pieces and rotated grids."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["volume"],
+      "directRangeReads": true,
+      "extensions": ["par"],
+      "family": "medical-volume-interchange",
+      "format": "Philips PAR + REC",
+      "id": "purejsimage/par-rec",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/par-rec",
+      "resourceModel": "companion-pair",
+      "supportBoundary": "Read a Philips V4 through V4.2 PAR header with an uncompressed sibling REC. Select slices, echoes and dynamics from one regular 8-bit or 16-bit acquisition. Keep unsigned samples or apply per-image DV or FP scaling in float64. Preserve the RAS affine and scan times. No mixed sequences or cardiac phases."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["image"],
+      "directRangeReads": true,
+      "extensions": ["ebsp"],
+      "family": "electron-microscopy",
+      "format": "Oxford EBSP",
+      "id": "purejsimage/ebsp",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/ebsp",
+      "resourceModel": "single",
+      "supportBoundary": "Read uncompressed version 2 uint8 or uint16 patterns with X/Y beam positions. Follow logical offset-table order and report missing slots without renumbering. Requires contiguous fixed-size records and at most 65,536 slots. No scan-grid inference."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["surface"],
+      "directRangeReads": true,
+      "extensions": ["gwy"],
+      "family": "afm-spm-surface-metrology",
+      "format": "Gwyddion GWY",
+      "id": "purejsimage/gwy",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/gwy",
+      "resourceModel": "single",
+      "supportBoundary": "Read GWYP sessions with float64 GwyDataField images, XY offsets and extents, SI units and matching masks as separate datasets. Skip presentation fields, selections and non-image objects. No legacy GWYO."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["surface"],
+      "directRangeReads": true,
+      "extensions": ["spm"],
+      "family": "afm-spm-surface-metrology",
+      "format": "Bruker NanoScope raw images",
+      "id": "purejsimage/nanoscope",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/nanoscope",
+      "resourceModel": "single",
+      "supportBoundary": "Read trace and retrace counts in file order with scan-local XY pitch for tested Ciao AFM layouts from 5.12 through 10.00. Selected 5.12, 5.31, 7.20 and 10.00 height channels with zero offset and explicit sensitivity also expose a bottom-up height plane in nm. No force curves, volumes or QNM interpretation."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["image", "volume"],
+      "directRangeReads": true,
+      "extensions": ["tif", "tiff"],
+      "family": "common-raster-whole-slide",
+      "format": "Micro-Manager multipage TIFF",
+      "id": "purejsimage/micro-manager",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/micro-manager",
+      "resourceModel": "single",
+      "supportBoundary": "Read up to 65,536 indexed GRAY8 or GRAY16 planes in one classic TIFF with an uncompressed strip per plane. Each indexed position has XY regions, channel, Z and time. The reader checks each selected page against its JSON metadata. Sparse stacks list available planes and reject missing selections. Timing uses the nominal constant interval. No split-file assembly."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["volume"],
+      "directRangeReads": true,
+      "extensions": ["segy", "sgy"],
+      "family": "medical-volume-interchange",
+      "format": "SEG-Y",
+      "id": "purejsimage/segy",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/segy",
+      "resourceModel": "single",
+      "supportBoundary": "Read fixed-length post-stack traces in either byte order, up to 65,536 traces. Support signed 8, 16 and 32-bit samples, IEEE float32 and IBM hexadecimal floats. Select inline or crossline sections and retain trace locations, time interval and delay. Ambiguous grids require explicit trace order. No variable-length traces or varying offsets."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["image", "volume"],
+      "directRangeReads": true,
+      "extensions": ["n5"],
+      "family": "raw-numeric-interchange",
+      "format": "N5",
+      "id": "purejsimage/n5",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/n5",
+      "resourceModel": "directory-like",
+      "supportBoundary": "Open one dataset's attributes.json with its chunk directory. Read the first two axes of fixed-length numeric arrays of rank 2 to 16. Read raw blocks up to 64 MiB or gzip and zlib blocks up to 16 MiB. Accept clipped or padded edges. Missing blocks read as zero. No group discovery or object arrays."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["image", "volume"],
+      "directRangeReads": true,
+      "extensions": ["precomputed"],
+      "family": "raw-numeric-interchange",
+      "format": "Neuroglancer precomputed",
+      "id": "purejsimage/neuroglancer",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/neuroglancer",
+      "resourceModel": "directory-like",
+      "supportBoundary": "Open info with unsharded raw image chunks. Select a scale, Z and channel. Preserve signed voxel offsets and spacing in nanometers. Read clipped edges and report absent chunks. Require one chunk shape per scale and chunks up to 64 MiB. No segmentation, sharding or compressed encodings."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["image", "volume"],
+      "directRangeReads": true,
+      "extensions": ["dv", "r3d"],
+      "family": "common-raster-whole-slide",
+      "format": "DeltaVision DV",
+      "id": "purejsimage/dv",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/dv",
+      "resourceModel": "single",
+      "supportBoundary": "Read XY crops in stored row order from classic DeltaVision files with XYZ storage axes and ZTW, WZT or ZWT section order. Read unsigned 8-bit, signed or unsigned 16-bit and float32 samples. Preserve wavelengths and per-section times, stage positions and exposures when available. Extended records are limited to 65,536 sections and 16 MiB. No panel or complex layouts."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["image"],
+      "directRangeReads": false,
+      "extensions": ["raw", "evt3"],
+      "family": "spectroscopy-detector-interchange",
+      "format": "Prophesee EVT3",
+      "id": "purejsimage/evt3",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/evt3",
+      "resourceModel": "single",
+      "supportBoundary": "Read single-sensor little-endian EVT3 RAW recordings with explicit geometry. Count ON, OFF or all change events over an inclusive interval of unwrapped sensor microseconds. Opening scans up to 512 MiB of event words. Reuse the index with selectEvt3Window. No headerless streams, trigger maps or clock resets."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["image"],
+      "directRangeReads": true,
+      "extensions": ["img", "lbl"],
+      "family": "astronomy",
+      "format": "NASA PDS3",
+      "id": "purejsimage/pds3",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/pds3",
+      "resourceModel": "companion-pair",
+      "supportBoundary": "Read one uncompressed PDS3 or ODL3 IMAGE with an attached or detached label. Resolve record and byte pointers, line prefixes and suffixes, band-sequential and interleaved layouts. Keep stored samples or mask numeric special codes before applying the IMAGE scale and offset. No tables, unpacking bit fields or map reprojection."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["image"],
+      "directRangeReads": true,
+      "extensions": ["grib2", "grb2", "grib", "grb"],
+      "family": "weather-radar-satellite",
+      "format": "GRIB2",
+      "id": "purejsimage/grib2",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/grib2",
+      "resourceModel": "single",
+      "supportBoundary": "Read regular latitude/longitude grids and projected templates 3.10, 3.20, 3.30 and 3.31 with local metre offsets. Supports simple packing, IEEE floats, constant JPEG 2000 fields, selected 5.2 groups, first and second order spatial differencing (5.3, descriptors up to four bytes, at most one missing substitute) and grayscale PNG. Group and PNG payloads expand in memory up to 32 MiB total. Read products 4.0 and 4.1, single statistical intervals (4.8), forecast times, levels, ensembles and bitmaps. No reprojection or calendar leads."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["image"],
+      "directRangeReads": true,
+      "extensions": ["vic", "vicar", "img"],
+      "family": "astronomy",
+      "format": "VICAR",
+      "id": "purejsimage/vicar",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/vicar",
+      "resourceModel": "single",
+      "supportBoundary": "Read uncompressed BYTE, HALF, FULL, REAL DOUB and COMP images. Resolve BSQ, BIL and BIP records, binary headers and record prefixes. Keep signed integers and IEEE floats in either byte order. Read VAX F and D floats and real and imaginary components. Reject reserved operands."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["volume"],
+      "directRangeReads": true,
+      "extensions": ["dsn6", "brix", "omap"],
+      "family": "medical-volume-interchange",
+      "format": "DSN6 / BRIX",
+      "id": "purejsimage/dsn6",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/dsn6",
+      "resourceModel": "single",
+      "supportBoundary": "Read scaled float64 density from 8×8×8 blocks in binary DSN6 or text-header BRIX maps. Crop along any two axes. Keep signed grid starts, unit-cell lengths and angles, and Cartesian step vectors. Regions are limited to 64 MiB. No symmetry expansion."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["surface"],
+      "directRangeReads": true,
+      "extensions": ["nid"],
+      "family": "afm-spm-surface-metrology",
+      "format": "Nanosurf NID",
+      "id": "purejsimage/nid",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/nid",
+      "resourceModel": "single",
+      "supportBoundary": "Read paired unrotated NID v2 forward and backward scans with signed 32-bit Intel samples. Preserve sparse channel IDs, counts, scan-local XY pitch and reported ranges. No inferred height scaling, partial scans or spectroscopy."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["surface"],
+      "directRangeReads": true,
+      "extensions": ["jpk"],
+      "family": "afm-spm-surface-metrology",
+      "format": "JPK image TIFF",
+      "id": "purejsimage/jpk",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/jpk",
+      "resourceModel": "single",
+      "supportBoundary": "Read JPK 2.0 image TIFFs with uncompressed contiguous signed 32-bit strips. Each channel exposes raw counts and the selected linear calibration. No force archives, compressed images or nonlinear scaling."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["image", "volume", "spectrum"],
+      "directRangeReads": true,
+      "extensions": ["zarr"],
+      "family": "raw-numeric-interchange",
+      "format": "Zarr",
+      "id": "purejsimage/zarr",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/zarr",
+      "resourceModel": "directory-like",
+      "supportBoundary": "Open a numeric v2 .zarray or v3 zarr.json with its chunks. Use createZarrReader({ arrayPaths }) to select up to 64 arrays by relative path under a group, or arrayPaths: 'listed' for the numeric arrays that a group lists. Read explicit pairs of axes or a series along one axis. Keep dimension names or use dim0, dim1 and so on. Set coordinates for the coordinate arrays, units, missing value and CF grid mapping of the group. No other calibration. Shares the Zarr chunk and shard decoders."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["surface"],
+      "directRangeReads": true,
+      "extensions": ["dat"],
+      "family": "afm-spm-surface-metrology",
+      "format": "Zygo MetroPro DAT",
+      "id": "purejsimage/metropro",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/metropro",
+      "resourceModel": "single",
+      "supportBoundary": "Read MetroPro format 1 with one intensity bucket, signed phase and calibrated height at 32768 phase counts per fringe. Mask invalid phase samples in the height dataset. No DATX, multiple buckets or inverted signs."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["image"],
+      "directRangeReads": false,
+      "extensions": [
+        "mar345",
+        "mar1200",
+        "mar1600",
+        "mar1800",
+        "mar2000",
+        "mar2300",
+        "mar2400",
+        "mar2560",
+        "mar3000",
+        "mar3450"
+      ],
+      "family": "spectroscopy-detector-interchange",
+      "format": "MAR345",
+      "id": "purejsimage/mar345",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/mar345",
+      "resourceModel": "single",
+      "supportBoundary": "Decode one CCP4 PCK v1 detector image with a 4096-byte MAR345 header. Restore uint32 intensities using the documented one-based HIGH table. A crop needs the packed prefix through its last row. No spiral or PCK v2 images."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["image"],
+      "directRangeReads": false,
+      "extensions": ["sfrm"],
+      "family": "spectroscopy-detector-interchange",
+      "format": "Bruker SFRM",
+      "id": "purejsimage/sfrm",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/sfrm",
+      "resourceModel": "single",
+      "supportBoundary": "Read one uncompressed little-endian FORMAT 100 VERSION 18 detector frame with 8-bit or 16-bit pixels. Restore signed underflows, chained overflow tables and the baseline as int32 intensities. Opening scans the base pixels when correction tables are present. No FORMAT 86 or intensity scaling."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["image"],
+      "directRangeReads": true,
+      "extensions": ["cub", "lbl"],
+      "family": "astronomy",
+      "format": "USGS ISIS3",
+      "id": "purejsimage/isis3",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/isis3",
+      "resourceModel": "companion-pair",
+      "supportBoundary": "Read attached and detached tiled or band-sequential cubes. Return stored bytes, signed or unsigned words and IEEE float32, or apply Base and Multiplier after masking special samples. A separate class map distinguishes null, instrument and representation saturation where the stored type permits. No GeoTIFF cores or reprojection."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["image"],
+      "directRangeReads": true,
+      "extensions": ["ar2v"],
+      "family": "weather-radar-satellite",
+      "format": "NEXRAD Level II",
+      "id": "purejsimage/nexrad-level2",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/nexrad-level2",
+      "resourceModel": "single",
+      "supportBoundary": "Read the first complete message 31 reflectivity sweep in uncompressed or internally bzip2-framed AR2V0006 archives with 44-byte or version 3 52-byte volume blocks. Preserve azimuth and elevation angles, times, gate distances, dBZ calibration and distinct missing and range-folded codes. No legacy message 1, other moments, later sweeps or external gzip."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["image", "volume"],
+      "directRangeReads": true,
+      "extensions": ["oir"],
+      "family": "common-raster-whole-slide",
+      "format": "Olympus OIR",
+      "id": "purejsimage/oir",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/oir",
+      "resourceModel": "single",
+      "supportBoundary": "Read complete, single-phase FluoView LSM stacks and time series with uncompressed uint16 intensity channels and a final record index. Read XY crops by frame ID, channel UUID and fragment offset. Preserve measured Z positions and all frame times. The time axis uses the first section of each volume. No split files, spectral scans or tiled mosaics."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["image", "volume"],
+      "directRangeReads": true,
+      "extensions": ["eer"],
+      "family": "electron-microscopy",
+      "format": "Cryo-EM EER",
+      "id": "purejsimage/eer",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/eer",
+      "resourceModel": "single",
+      "supportBoundary": "Read stripped Falcon 4 TIFF or BigTIFF movies with compression 65001. Sum consecutive frames into uint16 electron counts at native, 2× or 4× resolution. Keep the final partial group and the stored detector orientation. No mixed integrated-image pages, gain correction, or compression 65000 or 65002."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["image"],
+      "directRangeReads": true,
+      "extensions": ["safe", "xml"],
+      "family": "weather-radar-satellite",
+      "format": "Sentinel-1 SAFE",
+      "id": "purejsimage/sentinel1",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/sentinel1",
+      "resourceModel": "companion-set",
+      "supportBoundary": "Open extracted Level-1 SAFE products. Read GRD uint16 digital numbers or stripmap SLC signed int16 real and imaginary pairs from uncompressed TIFF strips. Keep slant and ground range distinct. A standalone IW XML and its matching LZW complex float32 TIFF expose stored samples, burst start times and annotated valid sample ranges. Original IW SLC SAFE requires all three swaths per polarization, signed int16 complex strips and calibration tables. Explicit per-swath debursting returns raw I/Q, validity and linear sigma0, beta0 and gamma0. No ZIP, noise correction, swath mosaic or geocoding."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["pyramid", "image"],
+      "directRangeReads": true,
+      "extensions": ["bif"],
+      "family": "common-raster-whole-slide",
+      "format": "Ventana BIF",
+      "id": "purejsimage/ventana",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/ventana",
+      "resourceModel": "single",
+      "supportBoundary": "Read DP 200 brightfield BigTIFF with one rectangular scan area and one focal plane. Use complete LEFT and UP joints, split consistent horizontal overlaps at their midpoints and omit the padded column. Keep macro, thumbnail and probability images separate. No vertical shifts, uncertain joins, older RIGHT joints or multiple scan areas. Research visualization only."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["image"],
+      "directRangeReads": true,
+      "extensions": ["mrxs"],
+      "family": "common-raster-whole-slide",
+      "format": "MIRAX MRXS",
+      "id": "purejsimage/mirax",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/mirax",
+      "resourceModel": "companion-set",
+      "supportBoundary": "Read level 0 of a MIRAX 1.9 brightfield slide with a JPEG .mrxs preview and its same-stem directory. Requires Slidedat.ini, Index.dat, referenced DataNNNN.dat files, an uncompressed position table and baseline JPEG tiles. Return calibrated RGBA8 crops up to 4194304 pixels with transparent gaps. No lower levels, associated images or compressed position tables."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["spectrum-image", "spectrum"],
+      "directRangeReads": true,
+      "extensions": ["wdf"],
+      "family": "spectroscopy-detector-interchange",
+      "format": "Renishaw WiRE WDF",
+      "id": "purejsimage/wdf",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/wdf",
+      "resourceModel": "single",
+      "supportBoundary": "Read Raman maps with X-fast or Y-fast scans, point spectra, time and Z series, FocusTrack and straight line scans. Calibrated XY map windows share bounded runs of spectra. An explicitly unitless XLST map exposes counts by channel index only. No interrupted scans, irregular maps or white-light registration."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["image", "spectrum-image"],
+      "directRangeReads": true,
+      "extensions": ["xml"],
+      "family": "electron-microscopy",
+      "format": "EMPAD XML + RAW",
+      "id": "purejsimage/empad",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/empad",
+      "resourceModel": "companion-pair",
+      "supportBoundary": "Read rectangular scans and frame series from an EMPAD XML header and a supplied little-endian float32 RAW file. Use the first 128 rows of each 128 × 130 detector frame. No inferred detector calibration."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["volume"],
+      "directRangeReads": false,
+      "extensions": ["cube", "cub"],
+      "family": "medical-volume-interchange",
+      "format": "Gaussian Cube",
+      "id": "purejsimage/gaussian-cube",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/gaussian-cube",
+      "resourceModel": "single",
+      "supportBoundary": "Read one scalar grid with atoms, origin and grid vectors. Keep signed float64 field values and the full lattice, including skew. Load the volume into memory at open. Default limits are 256 MiB of text and 128 MiB of samples. No multi-field or multi-orbital grids."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["spectrum-image", "spectrum"],
+      "directRangeReads": true,
+      "extensions": ["spd", "spc"],
+      "family": "electron-microscopy",
+      "format": "EDAX TEAM / Genesis",
+      "id": "purejsimage/edax",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/edax",
+      "resourceModel": "companion-set",
+      "supportBoundary": "Read SPD 1001 uint8 or little-endian uint16 X-ray counts and standalone SPC 0.61 or 0.70 uint32 spectra. Select an SPC for energy and an IPR 333 or 334 for relative spacing through createEdaxReader. A renamed IPR requires a trusted SHA-256. Raw bins remain available without companions. Limit sidecars to 64 KiB and raster blocks to 64 MiB. No implicit image alignment, line scans or elemental quantification."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["spectrum", "point-table"],
+      "directRangeReads": false,
+      "extensions": ["xpoints"],
+      "family": "electron-microscopy",
+      "format": "FEI / Thermo MLA xpoints",
+      "id": "purejsimage/mla-xpoints",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/mla-xpoints",
+      "resourceModel": "companion-set",
+      "supportBoundary": "Scan xpoints 3.2 once to index up to 1,048,576 records below 4 GiB. Read individual uint8 and uint16 spectra and observation rows. Select a JKF v4 X-Ray companion up to 64 MiB for frame, particle and grain. Energy and stage calibration are unknown. Repeated positions stay separate."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["image", "spectrum", "spectrum-image"],
+      "directRangeReads": false,
+      "extensions": ["bcf"],
+      "family": "electron-microscopy",
+      "format": "Bruker BCF",
+      "id": "purejsimage/bcf",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/bcf",
+      "resourceModel": "single",
+      "supportBoundary": "Read Bruker SFS 2.6 and 2.8 embedded uint16 images and summed uint32 EDS spectra. Complete single-detector SpectrumData0 grids also support spatial maps, energy by X planes and point spectra. If both energy coefficients are absent, read by channel index only. Reject incomplete or invalid calibration. Load each member into memory up to 16 MiB before and after decompression. AACS zlib blocks require DecompressionStream. Follow linked directory pages. Only fall back to vendor-flagged images with complete line counters when no valid plane exists. Preserve the flag. No EBSD pattern decoding."
     },
     {
       "benchmarkCoverage": {
@@ -1015,7 +2643,7 @@
       "oracle": "A fixed navigation position exposes a readable diffraction plane.",
       "packageExport": "purejsimage/scientific/readers/blockfile",
       "resourceModel": "single",
-      "supportBoundary": "NanoMegas ASTAR blockfiles with bounded square uint8 diffraction frames, per-frame ID validation, a virtual-bright-field navigator, scan calibration, diffraction scale, and acquisition metadata."
+      "supportBoundary": "NanoMegas ASTAR blockfiles with bounded square uint8 diffraction frames in stored detector row order, per-frame ID validation, a virtual-bright-field navigator, scan calibration, diffraction scale, and acquisition metadata."
     },
     {
       "benchmarkCoverage": {
@@ -1054,6 +2682,557 @@
       "packageExport": "purejsimage/scientific/readers/ebsd-text",
       "resourceModel": "single",
       "supportBoundary": "Bounded UTF-8 ANG square-grid and CTF rectangular orientation maps with validated row-major positions, physical scan axes, Euler angles, phase, and quality columns; staggered and hexagonal grids are rejected instead of silently reshaped."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["spectrum", "spectrum-image"],
+      "directRangeReads": false,
+      "extensions": ["xml"],
+      "family": "spectroscopy-detector-interchange",
+      "format": "HORIBA Jobin Yvon LabSpec XML",
+      "id": "purejsimage/jobin-yvon",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/jobin-yvon",
+      "resourceModel": "single",
+      "supportBoundary": "LabSpec numeric XML with one LSX matrix and monotonic nm, eV, Raman shift or absolute wavenumber axes. Reverse descending spectral samples with their coordinates. Supports regular X/Y or XA/YA maps and lines. At most 8 MiB of XML."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["spectrum", "spectrum-image"],
+      "directRangeReads": false,
+      "extensions": ["tvf"],
+      "family": "spectroscopy-detector-interchange",
+      "format": "TriVista spectra",
+      "id": "purejsimage/trivista",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/trivista",
+      "resourceModel": "single",
+      "supportBoundary": "One TriVista spectral document with a nanometre wavelength table and one row per frame. Supports time sequences, rectangular stage scans and the combined step-and-glue spectrum. At most 8 MiB of XML."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["spectrum"],
+      "directRangeReads": false,
+      "extensions": ["spx"],
+      "family": "spectroscopy-detector-interchange",
+      "format": "Bruker SPX",
+      "id": "purejsimage/spx",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/spx",
+      "resourceModel": "single",
+      "supportBoundary": "Read the primary Bruker TRTSpectrum integer counts with linear keV calibration. Excludes fitted spectra and secondary analyses. At most 8 MiB of XML."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["spectrum"],
+      "directRangeReads": false,
+      "extensions": ["elid"],
+      "family": "electron-microscopy",
+      "format": "Phenom ELID EDS",
+      "id": "purejsimage/elid",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/elid",
+      "resourceModel": "single",
+      "supportBoundary": "Phenom EID2 versions 0–4 with a primary type 2 EDS spectrum. Read count varints and linear energy calibration. Requires .elid. One bzip2 member up to 16 MiB decoded."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["image", "volume", "spectrum"],
+      "directRangeReads": false,
+      "extensions": ["unf"],
+      "family": "electron-microscopy",
+      "format": "SEMPER UNF",
+      "id": "purejsimage/semper",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/semper",
+      "resourceModel": "single",
+      "supportBoundary": "Little-endian SEMPER UNF with 12-byte Fortran header, optional title and label, and full row records. Read signed byte, int16, int32, float32 and paired complex float32 in RosettaSciIO array order. Up to 32 MiB in memory."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["image"],
+      "directRangeReads": false,
+      "extensions": ["tvips"],
+      "family": "electron-microscopy",
+      "format": "TVIPS recording",
+      "id": "purejsimage/tvips",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/tvips",
+      "resourceModel": "single",
+      "supportBoundary": "Single TVIPS version 2 file with complete unsigned 16-bit frames. Skip per-frame headers and retain frame order. Requires .tvips. Up to 32 MiB in memory."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["image", "spectrum-image"],
+      "directRangeReads": false,
+      "extensions": ["img"],
+      "family": "spectroscopy-detector-interchange",
+      "format": "Hamamatsu streak camera IMG",
+      "id": "purejsimage/hamamatsu-img",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/hamamatsu-img",
+      "resourceModel": "single",
+      "supportBoundary": "One streak camera IMG frame with unsigned 16-bit or 32-bit counts exposed as int64. Reads wavelength and time lookup tables or uncalibrated focus axes. Up to 32 MiB in memory."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["image"],
+      "directRangeReads": false,
+      "extensions": ["kcd"],
+      "family": "spectroscopy-detector-interchange",
+      "format": "KappaCCD KCD",
+      "id": "purejsimage/kcd",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/kcd",
+      "resourceModel": "single",
+      "supportBoundary": "KappaCCD KCD with a 4,100-byte header and uint16 readouts. Return their pixelwise int32 sum. Up to 32 MiB in memory."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["image"],
+      "directRangeReads": false,
+      "extensions": ["ge"],
+      "family": "spectroscopy-detector-interchange",
+      "format": "GE ADEPT detector",
+      "id": "purejsimage/ge-detector",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/ge-detector",
+      "resourceModel": "single",
+      "supportBoundary": "One ADEPT frame with an intact header and little-endian uint16 pixels. Up to 32 MiB in memory."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["image"],
+      "directRangeReads": false,
+      "extensions": ["f2d"],
+      "family": "spectroscopy-detector-interchange",
+      "format": "FIT2D array",
+      "id": "purejsimage/fit2d",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/fit2d",
+      "resourceModel": "single",
+      "supportBoundary": "FIT2D 512-byte records with an explicit byte order and one float32 data array. Ignores additional masks. Up to 32 MiB in memory."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["image"],
+      "directRangeReads": false,
+      "extensions": ["msk"],
+      "family": "spectroscopy-detector-interchange",
+      "format": "FIT2D mask",
+      "id": "purejsimage/fit2d-mask",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/fit2d-mask",
+      "resourceModel": "single",
+      "supportBoundary": "Separate MASK files with a 1,024-byte header and 32-bit padded rows. Return one byte per mask pixel. Up to 8,388,608 pixels."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["image"],
+      "directRangeReads": false,
+      "extensions": ["mpa"],
+      "family": "spectroscopy-detector-interchange",
+      "format": "MPA coincidence map",
+      "id": "purejsimage/mpa",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/mpa",
+      "resourceModel": "single",
+      "supportBoundary": "Read the CDAT0 coincidence grid from a single ASCII MPA map with integer counts. Requires .mpa. Up to 32 MiB in memory."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["image"],
+      "directRangeReads": false,
+      "extensions": ["prz"],
+      "family": "electron-microscopy",
+      "format": "Panta Rhei PRZ",
+      "id": "purejsimage/panta-rhei",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/panta-rhei",
+      "resourceModel": "single",
+      "supportBoundary": "Read the numeric data.npy member of .prz archives using the NPY reader. Skip object metadata and calibration. Up to 64 MiB per uncompressed member."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["surface"],
+      "directRangeReads": false,
+      "extensions": ["al3d"],
+      "family": "afm-spm-surface-metrology",
+      "format": "Alicona AL3D",
+      "id": "purejsimage/al3d",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/al3d",
+      "resourceModel": "single",
+      "supportBoundary": "Alicona version 1 even-width float32 depth grids with lateral steps and heights in metres. Up to 32 MiB of input in memory."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["surface"],
+      "directRangeReads": false,
+      "extensions": ["bcrf"],
+      "family": "afm-spm-surface-metrology",
+      "format": "BCR float heights",
+      "id": "purejsimage/bcrf",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/bcrf",
+      "resourceModel": "single",
+      "supportBoundary": "Unicode little-endian BCRF with a 4,096-byte header, nm grid and float32 heights in µm converted to nm. Up to 32 MiB of input in memory."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["surface"],
+      "directRangeReads": false,
+      "extensions": ["frt"],
+      "family": "afm-spm-surface-metrology",
+      "format": "FRT MicroProf",
+      "id": "purejsimage/frt",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/frt",
+      "resourceModel": "single",
+      "supportBoundary": "MicroProf GLIDER v1.00 first 16-bit sensor 5 topography with vertical scaling and reversed rows. Up to 32 MiB of input in memory."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["surface"],
+      "directRangeReads": false,
+      "extensions": ["mdt"],
+      "family": "afm-spm-surface-metrology",
+      "format": "NT-MDT scanned height",
+      "id": "purejsimage/mdt",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/mdt",
+      "resourceModel": "single",
+      "supportBoundary": "First NT-MDT scanned frame with µm spacing, int16 heights, nm origin and step, and no dots. Up to 32 MiB of input in memory."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["surface"],
+      "directRangeReads": false,
+      "extensions": ["mi"],
+      "family": "afm-spm-surface-metrology",
+      "format": "Molecular Imaging MI",
+      "id": "purejsimage/mi",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/mi",
+      "resourceModel": "single",
+      "supportBoundary": "Read the first MI topography buffer in BINARY or BINARY_32. Heights use µm. Scan-up files carry lateral spacing. Compact Keysight exports without field sizes or scan direction use index axes and bottom-up storage. Up to 32 MiB of input in memory."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["surface"],
+      "directRangeReads": false,
+      "extensions": ["opd"],
+      "family": "afm-spm-surface-metrology",
+      "format": "Wyko OPD",
+      "id": "purejsimage/opd",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/opd",
+      "resourceModel": "single",
+      "supportBoundary": "Wyko unmultiplied float32 Raw heights scaled by wavelength, with inverted column order along Y. Up to 32 MiB of input in memory."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["surface"],
+      "directRangeReads": false,
+      "extensions": ["plu"],
+      "family": "afm-spm-surface-metrology",
+      "format": "Sensofar PLU",
+      "id": "purejsimage/plu",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/plu",
+      "resourceModel": "single",
+      "supportBoundary": "Sensofar type 3 PLU first float32 topography layer in µm. Requires .plu. Up to 32 MiB of input in memory."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["surface"],
+      "directRangeReads": false,
+      "extensions": ["plux"],
+      "family": "afm-spm-surface-metrology",
+      "format": "Sensofar PLU-X",
+      "id": "purejsimage/plux",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/plux",
+      "resourceModel": "single",
+      "supportBoundary": "Sensofar PLU-X type 2 first raw float32 height layer with FOV pixel scales. Requires .plux. Up to 32 MiB of input in memory."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["surface"],
+      "directRangeReads": false,
+      "extensions": ["vk3", "vk4", "vk6"],
+      "family": "afm-spm-surface-metrology",
+      "format": "Keyence VK3, VK4 and VK6",
+      "id": "purejsimage/vk",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/vk",
+      "resourceModel": "single",
+      "supportBoundary": "Keyence VK3 and VK4 uncompressed uint32 first height plane and VK6 embedded Vk4File up to 64 MiB. Read X, Y and Z pitch in pm. Up to 32 MiB of input in memory."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["surface"],
+      "directRangeReads": false,
+      "extensions": ["sdf"],
+      "family": "afm-spm-surface-metrology",
+      "format": "ISO 25178 SDF",
+      "id": "purejsimage/sdf",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/sdf",
+      "resourceModel": "single",
+      "supportBoundary": "ISO SDF 1.0 uncompressed ASCII or little-endian binary type 7 height field with metric scales. Up to 32 MiB of input in memory."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["image", "volume"],
+      "directRangeReads": true,
+      "extensions": ["mnc", "mnc1"],
+      "family": "medical-volume-interchange",
+      "format": "MINC1 stored voxels",
+      "id": "purejsimage/minc1",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/minc1",
+      "resourceModel": "single",
+      "supportBoundary": "Read stored unsigned byte voxels in a fixed MINC1 NetCDF classic image ordered Z/Y/X or time/Z/Y/X. No intensity scaling or patient-space transform."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["image", "volume"],
+      "directRangeReads": false,
+      "extensions": ["h5", "hdf5"],
+      "family": "electron-microscopy",
+      "format": "Dectris ARINA",
+      "id": "purejsimage/arina",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/arina",
+      "resourceModel": "companion-set",
+      "supportBoundary": "Read a named ARINA _master.h5 and one adjacent uint32 segment with one frame per trigger. Assume a square scan with Y varying fastest. Return uint16 counts only when every value fits. Up to 8,388,608 samples."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["image"],
+      "directRangeReads": false,
+      "extensions": ["grb", "grib", "grb1", "grib1"],
+      "family": "weather-radar-satellite",
+      "format": "GRIB edition 1",
+      "id": "purejsimage/grib1",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/grib1",
+      "resourceModel": "single",
+      "supportBoundary": "Read the first simply packed regular latitude/longitude field with explicit increments and optional inline bitmap. Missing points use 9999. No predefined grids or bitmaps. Limit 32 MiB and 8,388,608 samples."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["surface"],
+      "directRangeReads": true,
+      "extensions": ["datx"],
+      "family": "afm-spm-surface-metrology",
+      "format": "Zygo DATX",
+      "id": "purejsimage/datx",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/datx",
+      "resourceModel": "single",
+      "supportBoundary": "Read a single double precision Zygo DATX surface in /Data/Surface. Return stored heights in the unit of the file. The No Data value marks heights that were not measured. Lateral Resolution gives the pixel size in meters."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["surface"],
+      "directRangeReads": false,
+      "extensions": ["lext"],
+      "family": "afm-spm-surface-metrology",
+      "format": "Olympus LEXT",
+      "id": "purejsimage/lext",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/lext",
+      "resourceModel": "single",
+      "supportBoundary": "Read an Olympus LEXT TIFF with one uncompressed unsigned 16-bit HEIGHT strip. Convert Z to micrometres. XY coordinates are pixel indices. No invalid-pixel mask. Limit 32 MiB and 8,388,608 samples."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["surface"],
+      "directRangeReads": false,
+      "extensions": ["opdx"],
+      "family": "afm-spm-surface-metrology",
+      "format": "Bruker OPDx",
+      "id": "purejsimage/opdx",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/opdx",
+      "resourceModel": "single",
+      "supportBoundary": "Read the Raw height record in VCA DATA OPDx files. Supports float32 matrices and float64 line profiles with micrometre or nanometre scale. Profile positions use indices. Limit 32 MiB and 8,388,608 samples."
     }
   ]
 }

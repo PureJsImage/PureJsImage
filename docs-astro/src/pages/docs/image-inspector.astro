@@ -1,0 +1,36 @@
+---
+import { Content, getHeadings } from '../../../../docs/image-inspector.md'
+import SiteLayout from '../../layouts/SiteLayout.astro'
+
+const title = 'Inspect an image or a scientific dataset'
+const sections = getHeadings().filter((h) => h.depth === 2)
+---
+<SiteLayout title={title + ' | PureJsImage'} current="docs/"
+  description="Inspect an unknown file, make a preview, select an original value and scan a folder with PureJsImage."
+  canonical="https://purejsimage.com/docs/image-inspector/" markdownPath="/docs/image-inspector.md" analytics={false} noReferrer>
+  <main id="main" class="container">
+    <nav aria-label="Guide sections">
+      <a href="/docs/">Docs</a>
+      <strong>Image inspector</strong>
+      {sections.map(({slug,text}) => <a href={`#${slug}`}>{text}</a>)}
+      <a href="/docs/image-inspector.md" type="text/markdown">Markdown</a>
+    </nav>
+    <article class="content"><Content /></article>
+  </main>
+</SiteLayout>
+
+<style>
+  main { display: grid; grid-template-columns: 14rem minmax(0, 52rem); gap: clamp(24px, 6vw, 84px); justify-content: center; padding-block: 3rem 5rem; }
+  nav { position: sticky; top: calc(var(--header-height) + 22px); align-self: start; display: grid; gap: .6rem; font-size: .92rem; max-height: calc(100dvh - var(--header-height) - 42px); overflow: auto; }
+  article :global(h1) { font-size: clamp(2rem, 4vw, 3.2rem); line-height: 1.1; letter-spacing: -.035em; }
+  article :global(h2) { margin-top: 2em; scroll-margin-top: calc(var(--header-height) + 1rem); }
+  article :global(pre) { padding: 1.1rem; border-radius: 10px; overflow-x: auto; line-height: 1.6; font-size: .88rem; }
+  article :global(table) { display: block; overflow-x: auto; font-size: .94rem; }
+  article :global(td), article :global(th) { padding: .6rem; text-align: left; border-bottom: 1px solid var(--line); vertical-align: top; }
+  article :global(p) { overflow-wrap: anywhere; }
+  @media (max-width: 860px) {
+    main { display: block; padding-top: 1.5rem; }
+    nav { position: static; display: flex; gap: 1rem; margin-bottom: 1rem; }
+    nav a[href^="#"] { display: none; }
+  }
+</style>

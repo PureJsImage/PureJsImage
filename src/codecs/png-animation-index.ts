@@ -1,25 +1,24 @@
 import { invalidInput } from '../errors.ts'
-import { updateCrc32 } from './crc32.ts'
 import { uint16BigEndian, uint32BigEndian } from './helpers.ts'
 import type { PngRegion } from './png.ts'
-import type { ChunkRange } from './png-metadata.ts'
+import type { ImageDataRun } from './png-chunks.ts'
 
 export interface PngFrame extends PngRegion {
   readonly durationMs: number
   readonly disposal: number
   readonly over: boolean
-  readonly data: ChunkRange[]
+  /** Set by the frame's first image data chunk. */
+  data: ImageDataRun | undefined
 }
 
-const frameDataCrc = updateCrc32(0xffffffff, Uint8Array.of(102, 100, 65, 84))
-
-// Keep source ranges, never compressed copies of the frames. fcTL and fdAT
+// Keep source offsets, never compressed copies of the frames. fcTL and fdAT
 // share one sequence counter. Only an fcTL before IDAT includes the default image.
 export class PngAnimationIndex {
   readonly frames: PngFrame[] = []
   readonly loop: number
   #sequence = 0
   #defaultFrame: PngFrame | undefined
+  #frameBytes = 0
 
   constructor(loop: number) {
     if (loop > 0x7fff_ffff) throw invalidInput('APNG play count is invalid')
@@ -36,7 +35,7 @@ export class PngAnimationIndex {
     bytes: Uint8Array,
     width: number,
     height: number,
-    idat: ChunkRange[],
+    isDefault: boolean,
     count: number,
   ): void {
     this.#checkSequence(bytes)
@@ -48,7 +47,6 @@ export class PngAnimationIndex {
     const y = uint32BigEndian(bytes, 16)
     if (!w || !h || x + w > width || y + h > height)
       throw invalidInput('APNG frame rectangle is outside the canvas')
-    const isDefault = idat.length === 0
     if (isDefault && (w !== width || h !== height))
       throw invalidInput('APNG default frame must cover the entire canvas')
     const disposal = bytes[24]
@@ -63,28 +61,30 @@ export class PngAnimationIndex {
       durationMs: (1000 * uint16BigEndian(bytes, 20)) / (uint16BigEndian(bytes, 22) || 100),
       disposal: disposal === 2 && this.frames.length === 0 ? 1 : disposal,
       over: blend === 1,
-      data: isDefault ? idat : [],
+      data: undefined,
     }
     if (isDefault) this.#defaultFrame = frame
     this.frames.push(frame)
+    this.#frameBytes = 0
   }
 
-  data(sequence: Uint8Array, offset: number, length: number, expectedCrc: number): void {
+  defaultData(data: ImageDataRun, length: number): void {
+    if (!this.#defaultFrame) return
+    this.#defaultFrame.data = data
+    this.#frameBytes += length
+  }
+
+  data(sequence: Uint8Array, offset: number, length: number): void {
     this.#checkSequence(sequence)
     const frame = this.frames.at(-1)
     if (!frame || frame === this.#defaultFrame)
       throw invalidInput('APNG fdAT requires a separate frame control')
-    frame.data.push({
-      offset: offset + 4,
-      length: length - 4,
-      expectedCrc,
-      crcSeed: updateCrc32(frameDataCrc, sequence),
-    })
+    frame.data ??= { type: 'fdAT', offset, checkTrailing: false }
+    this.#frameBytes += length - 4
   }
 
   #checkData(): void {
-    const last = this.frames.at(-1)
-    if (last && !last.data.some((chunk) => chunk.length > 0))
+    if (this.frames.length > 0 && this.#frameBytes === 0)
       throw invalidInput('APNG frame has no image data')
   }
 

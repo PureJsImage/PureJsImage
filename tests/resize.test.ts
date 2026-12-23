@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
-import { describe, expect, it } from 'vitest'
 import { PNG } from 'pngjs'
+import { describe, expect, it } from 'vitest'
 
 import type { ResizeOptions } from '../src/index.ts'
 import type { PixelBlock } from '../src/pixel.ts'
@@ -289,8 +289,8 @@ describe('streaming resize', () => {
   })
 
   it.each([
-    [57, 'd2d8a18a83055c87d5fe45cab776ef5b4605920bab847425ea944cad10d4f1bb'],
-    [135, 'ab6a2046380861fc67504f64c603ce99160c518e9f45f53ef59f2c6a4f109aeb'],
+    [57, 'a57e5d3cfe71260304af7475eacbb82221d82f1d406fc3b470601d180e38b094'],
+    [135, 'd74add6913ae34edacb5d140e307790b1e5ad68e23729dc7ec7ad25deef8704e'],
   ] as const)(
     'preserves the scalar Lanczos result at width %i with transparent margins',
     async (width, expected) => {
@@ -305,9 +305,70 @@ describe('streaming resize', () => {
             ],
       )
       const output = await execute(input, { width, height: 17, fit: 'fill' })
-      // Pinned from the scalar implementation. The upscale includes exact single-sample
-      // columns beside wider footprints, and both widths end in an unpaired column.
+      // Scalar Lanczos divides by filtered alpha before clamping coverage.
+      // The upscale has single-sample columns beside wider footprints.
+      // Both widths end in an unpaired column.
       expect(createHash('sha256').update(output.data).digest('hex')).toBe(expected)
+    },
+  )
+
+  // The hashes come from the plain filter, which computes every row and column.
+  it.each([
+    ['gray8', 1, 'dc5881a17a9721049e5ca539cd08c6314adae75f9eb73f4b7c3a112e44698dc0'],
+    ['rgb8', 3, '2a21cede1b168f6cb5b90caea7a18ee48be08adcf18a76b763131cfe728829f8'],
+    ['rgba8', 4, '0541008808dee9cb42f9d1e341131475129054b72858cb0554e4f9abc2e3c266'],
+    ['opaque rgba8', 4, 'fd86599f3dd1cb897eb79a30e30d41bc9aba0fe6c2405db3051bdfa017c38486'],
+  ] as const)(
+    'reuses unchanged %s columns without changing a sample',
+    async (name, channels, expected) => {
+      const width = 208
+      const height = 116
+      const opaque = name === 'opaque rgba8'
+      const format = channels === 1 ? 'gray8' : channels === 3 ? 'rgb8' : 'rgba8'
+      const data = new Uint8Array(width * height * channels).fill(255)
+      // A page with boxes, one of them noisy, one with partial alpha and one transparent.
+      for (const [left, top, right, bottom, color] of [
+        [0, 0, 208, 9, [30, 41, 59, 255]],
+        [12, 20, 90, 95, [241, 90, 34, 255]],
+        [21, 40, 60, 60, [18, 97, 160, 80]],
+        [100, 30, 101, 110, [0, 0, 0, 255]],
+        [120, 12, 200, 70, [90, 12, 7, 0]],
+        [150, 80, 170, 100, undefined],
+      ] as const)
+        for (let y = top; y < bottom; y += 1)
+          for (let x = left; x < right; x += 1)
+            for (let channel = 0; channel < channels; channel += 1) {
+              const offset = (y * width + x) * channels + channel
+              data[offset] =
+                channel === 3 && opaque ? 255 : (color?.[channel] ?? (offset * 97 + y * 31) & 255)
+            }
+      const hash = createHash('sha256')
+      for (const options of [
+        { width: 113 },
+        { width: 221, height: 90, fit: 'fill' },
+        { width: 104, height: 200, fit: 'contain', kernel: 'mitchell' },
+      ] satisfies ResizeOptions[]) {
+        async function* input(): AsyncGenerator<PixelBlock> {
+          // The decoder writes every block to the same memory.
+          const block = new Uint8Array(width * channels * 13)
+          for (let y = 0; y < height; y += 13) {
+            const rows = Math.min(13, height - y)
+            block.set(data.subarray(y * width * channels, (y + rows) * width * channels))
+            yield { x: 0, y, width, height: rows, stride: width * channels, format, data: block }
+          }
+        }
+        const transform = createResizeTransform(
+          width,
+          height,
+          format,
+          options,
+          undefined,
+          undefined,
+          opaque,
+        )
+        for await (const block of transform.apply(input())) hash.update(block.data)
+      }
+      expect(hash.digest('hex')).toBe(expected)
     },
   )
 
@@ -442,6 +503,55 @@ describe('streaming resize', () => {
     )
 
     expect({ width: output.width, height: output.height }).toEqual({ width: 4, height: 2 })
+  })
+
+  it('averages RGB pairs across four padded rows with a cropped final stride', async () => {
+    // The crop leaves the final row without padding. The red and green sums
+    // deliberately land on opposite sides of the rounding boundary.
+    const data = new Uint8Array(3 * 11 + 9).fill(255)
+    for (let y = 0; y < 4; y++) {
+      data.set([0, 0, 255, 1, y === 3 ? 0 : 1, 255], y * 11 + 3)
+    }
+    const source = async function* (): AsyncGenerator<PixelBlock> {
+      yield { x: 0, y: 0, width: 2, height: 4, stride: 11, format: 'rgb8', data: data.subarray(3) }
+    }
+    const transform = createResizeTransform(2, 4, 'rgb8', { width: 1, height: 1, fit: 'fill' })
+    const pixels: number[] = []
+    for await (const block of transform.apply(source())) pixels.push(...block.data)
+    expect(pixels).toEqual([1, 0, 255])
+  })
+
+  it('rounds RGB pairs identically within padded blocks and across row boundaries', async () => {
+    const width = 10
+    const height = 70
+    const stride = width * 3 + 5
+    const data = Uint8Array.from({ length: stride * height }, (_, i) => i * 43 + (i >> 3))
+    const expected = new Uint8Array((width * height * 3) / 4)
+    let offset = 0
+    for (let y = 0; y < height; y += 2) {
+      for (let x = 0; x < width; x += 2) {
+        for (let c = 0; c < 3; c++) {
+          const i = y * stride + x * 3 + c
+          const sum = [0, 3, stride, stride + 3].reduce((s, d) => s + Number(data[i + d]), 0)
+          expected[offset++] = Math.round(sum / 4)
+        }
+      }
+    }
+    for (const rows of [1, 7, height]) {
+      async function* input(): AsyncGenerator<PixelBlock> {
+        for (let y = 0; y < height; y += rows) {
+          const bytes = data.subarray(y * stride, (y + rows) * stride - 5)
+          yield { x: 0, y, width, height: rows, format: 'rgb8', stride, data: bytes }
+        }
+      }
+      const resize = createResizeTransform(width, height, 'rgb8', { width: width / 2 })
+      const actual = new Uint8Array(expected.length)
+      for await (const block of resize.apply(input())) {
+        actual.set(block.data, block.y * block.stride)
+        block.release?.()
+      }
+      expect(actual).toEqual(expected)
+    }
   })
 
   it('produces exact box averages for an integral rgb8 downscale', async () => {

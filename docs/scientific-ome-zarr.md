@@ -1,7 +1,16 @@
 # OME-Zarr / NGFF
 
-PureJsImage includes an explicit, browser-portable OME-Zarr reader. Importing the base scientific
-package still does not register any reader automatically.
+The [OME-Zarr viewer](https://purejsimage.com/ome-zarr/) and the reader below are
+read-only. Register the reader explicitly in Node.js or in a browser.
+
+To create a new store, try the [Leica LIF conversion example](https://purejsimage.com/scientific/ome-zarr-writing/).
+The separate [stack writer](ome-zarr-stack.md) is an opt-in import from
+`purejsimage/scientific/writers/ome-zarr`. It writes one regular, calibrated
+multichannel CZYX image as uncompressed NGFF 0.4 on Zarr v2. It accepts
+`uint8`, `uint16`, `int16` and `float32`. Check the metadata report before
+writing. Pyramids, labels, plates and Zarr v3 output are unsupported.
+
+## Open an existing store
 
 The reader uses the internal generic Zarr substrate described in
 [Generic Zarr substrate](./zarr-architecture.md). OME multiscales, OMERO channels, labels, plates,
@@ -142,12 +151,28 @@ pinned external evidence, focused strict/compatible tests, and documentation.
 
 | Surface | Implemented boundary |
 | --- | --- |
-| Specification | OME-NGFF 0.5 image `multiscales` on Zarr v3, and OME-NGFF 0.4 on Zarr v2. |
+| Specification | OME-NGFF 0.4 on Zarr v2 and 0.5 on Zarr v3. Version 0.6 on Zarr v3 covers multiscale images, labels and scenes. Each array maps to the intrinsic system by identity, scale or scale followed by translation. Additional coordinate systems can describe scene placement. Version 0.6 plates and wells are unsupported. |
 | Resource model | Directory-like group plus arrays and chunk objects, or a ZIP archive with root-level or one nested Zarr prefix. |
 | Chunks | Regular grids and `sharding_indexed` with index-at-end or index-at-start. A missing chunk is fill only when a defined fill exists; Zarr v2 `fill_value: null` leaves missing contents undefined. |
 | Codecs | `bytes`, `gzip`, `zlib`, `zstd`, `crc32c`, one `transpose`, `shuffle`, and Blosc 1 with byte shuffle or 8-element-aligned bitshuffle plus LZ4, LZ4HC, zlib, zstd, or memcpy. Index codecs are `bytes` and `crc32c` and must declare endian. |
-| Mapping | Each multiscale image is one scientific dataset. Sibling `labels/` groups and root label indexes become separate datasets with `image-label` version, colors, arbitrary per-value properties, and source relationship. OME-NGFF 0.5 associated labels must have the same pyramid-level count; legacy 0.4 labels preserve their published pyramids. Plate wells become one dataset per field, with well version, path, indices, and acquisition in metadata; plate metadata preserves name, version, field count, layout, and complete acquisitions. `bioformats2raw.layout` series become one dataset per authored `OME.series` path or consecutive integer fallback. Arrays become resolution levels. Axes, inline or path-backed scale/translation, units, multiscale generation type/metadata, and full authored OMERO channel/rdefs display state are preserved. C- and F-order v2 arrays are converted to canonical plane order. |
+| Mapping | Each multiscale image is one scientific dataset. Sibling `labels/` groups and root label indexes become separate datasets with `image-label` version, colors, arbitrary per-value properties, and source relationship. OME-NGFF 0.5 and 0.6 associated labels need the same number of levels as their images. legacy 0.4 labels preserve their published pyramids. Plate wells become one dataset per field, with well version, path, indices, and acquisition in metadata; plate metadata preserves name, version, field count, layout, and complete acquisitions. `bioformats2raw.layout` series become one dataset per authored `OME.series` path or consecutive integer fallback. Arrays become resolution levels. Axes, inline or path-backed scale/translation, units, multiscale generation type/metadata, and full authored OMERO channel/rdefs display state are preserved. C- and F-order v2 arrays are converted to canonical plane order. |
 | Reads | Selected planes fetch only intersecting shards/inner chunks. A plane session layers a bounded cache over the store LRU (`maxOpenSources` entries and `maxCachedChunkBytes`). One oversized shard may be held transiently for adjacent `rowsPerBlock` subdivisions; it is not retained in the persistent LRU and is reread on a later `readPlane`. Emitted blocks are canonical big-endian rasters with caller-owned `release()`. |
+
+## OME-Zarr 0.6 scene coordinates
+
+A scene opens as separate image and label datasets. Select an image by its dataset ID
+and read pixels in that image's native axes. Use `document.metadata.scene` for the
+scene graph and `dataset.descriptor.metadata.omeZarrCoordinates` for image coordinates.
+Both expose `coordinateSystems` and `coordinateTransformations`. The reader does not
+resample the images or combine them into one bitmap.
+
+The matrix for each named transform acts on a column vector in the declared axis order.
+The final column is the translation. For example, a translation of one micrometer along X
+adds one to the X coordinate when that axis uses micrometers. Sequences compose their
+steps in the recorded order. The reader accepts identity, scale, translation, rotation,
+affine and `mapAxis` transforms and their sequences for equal ranks from 2 to 5.
+Transforms that change rank, displacement fields, `byDimension` and bijections are
+unsupported.
 
 ## Normalized storage metadata
 
@@ -220,7 +245,7 @@ selected chunk.
 - Zarr v3 `storage_transformers` (any nonempty list)
 - Tables
 - RFC-9 zip-comment / `jsonFirst` profile requirements
-- Writers
+- Updating an existing store through the reader
 - Complex, boolean, and structured data types
 
 Zarr v2 integer `fill_value` still accepts decimal strings, hex bit patterns, and booleans as a
@@ -279,15 +304,18 @@ generation time, Node version, and platform. The Dingus keeps directory input su
 hierarchy testing, but no hierarchy claim is made until those upstream suites actually run.
 
 `npm run compat:ome-zarr:conformance -- --write` refreshes
-`benchmark/generated/ome-zarr-conformance.json`; `--check` fails if its semantic evidence is stale.
+`benchmark/generated/ome-zarr-conformance.json`. Use `--check` to compare your results with the
+saved report. The report records the generation time and Node.js version. The comparison ignores
+both fields.
+
 The five exclusions are typed, date-reviewed contradictions where the pinned cases expect valid
 plates while omitting `plate.version`. That includes `plate/non_alphanumeric_row`: its row name
 `A1` is alphanumeric, so the omitted version, not the row, is the conflict. Exclusions record exact
 expected and PureJsImage results and are never counted as passes.
 
-The weekly/manual `.github/workflows/ome-zarr-compatibility.yml` job uses Node 22, writes all three
-reports to temporary storage, uploads them as artifacts, and prints a concise job summary. It never
-commits changing network results.
+The weekly/manual `.github/workflows/ome-zarr-compatibility.yml` job uses the Node.js version
+in [`.nvmrc`](../.nvmrc). It writes all three reports to temporary storage, uploads them as
+artifacts and prints a job summary. It never commits changing network results.
 
 ## Evidence
 

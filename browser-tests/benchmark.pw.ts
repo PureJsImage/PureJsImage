@@ -25,7 +25,7 @@ const markdownReport = (report: BrowserBenchmarkReport): string => {
 test('records scoped Chromium browser baselines', async ({ browserName, page }) => {
   expect(browserName).toBe('chromium')
   test.setTimeout(180_000)
-  await page.goto('/')
+  await page.goto('/benchmark.html')
   await page.waitForFunction(() => typeof window.pureJsImageBrowserBenchmark === 'object')
   const report = await page.evaluate(() => window.pureJsImageBrowserBenchmark.run())
 

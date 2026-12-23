@@ -1,5 +1,6 @@
 ---
 import { exampleSetup, sample, sampleFor } from '../../data/docs/catalog.ts'
+import { optionNotes } from '../../data/docs/editing.ts'
 import type { Method } from '../../data/docs/types.ts'
 import ResizeFitDiagram from '../ResizeFitDiagram.astro'
 import Example from './Example.astro'
@@ -10,8 +11,15 @@ interface Props {
 }
 const { method } = Astro.props
 const photo = sampleFor(method)
+const note = optionNotes[method.id]
 ---
 <div class="doc-signature"><code>{method.signature}</code></div>
+{note && (
+  <section id="options">
+    <h2>Additional options</h2>
+    <p><Inline text={note} /></p>
+  </section>
+)}
 <section id="example">
   <h2>Example</h2>
   <p><Inline text={exampleSetup(method)} /></p>

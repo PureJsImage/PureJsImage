@@ -2,7 +2,7 @@ import type { ImageDecoder, ImageEncoder } from '../codec.ts'
 import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
 import type { EvidenceContext } from '../evidence.ts'
 import type { ImageLimitOptions } from '../limits.ts'
-import { resolveLimits } from '../limits.ts'
+import { defaultOutputBytes, resolveLimits } from '../limits.ts'
 import type { ImageSink } from '../sink.ts'
 import { Uint8ArraySink } from '../sink.ts'
 import {
@@ -219,7 +219,10 @@ const encodeExact = async (
     metadata: JpegTranscodeMetadataSummary
   }>
 > => {
-  const limits = resolveJpegXlLimits(options.limits)
+  const limits = resolveJpegXlLimits({
+    ...options.limits,
+    maxCodestreamBytes: options.limits?.maxCodestreamBytes ?? defaultOutputBytes,
+  })
   const gray = image.components.length === 1 ? image.components[0] : undefined
   if (
     gray &&

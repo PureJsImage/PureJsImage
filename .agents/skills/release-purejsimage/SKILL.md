@@ -27,14 +27,36 @@ report exactly which gate has passed.
    `[Unreleased]` changelog section.
 2. Choose the version only after reviewing user-visible compatibility, API, codec, security, and
    performance changes. Do not overstate unsupported behavior.
-3. Move all completed `[Unreleased]` entries into a dated version section. Leave a fresh empty
-   `[Unreleased]` section and update comparison links at the bottom of `CHANGELOG.md`.
-4. Update `package.json` and `package-lock.json` to the exact same version. Do not create a tag as a
-   side effect of this edit.
-5. Update documentation when the release changes public APIs, supported formats, limitations,
+3. Check that every change since the last release has an entry under `[Unreleased]`.
+4. On a clean branch from `main` run:
+
+   ```sh
+   npm run release:prepare -- <version>
+   ```
+
+   It dates the changelog, sets the version in `package.json`, the lockfile, `CITATION.cff` and
+   `codemeta.json`, saves the reference of the previous release with its checksums, removes the
+   `unreleased` labels, turns "a version after <old>" into "version <new> or newer", and regenerates
+   the measurement build identity, package sizes and documentation. It does not commit or tag.
+5. Follow what it prints at the end. It lists text about unreleased work, and tells you when the
+   codecs changed since the TIFF comparison was measured.
+6. Update documentation when the release changes public APIs, supported formats, limitations,
    performance claims, compatibility, or security guidance.
-6. Review the complete candidate diff. Exclude benchmark corpora, local results, secrets, temporary
+7. Review the complete candidate diff. Exclude benchmark corpora, local results, secrets, temporary
    files, and unrelated changes unless they are intentional published project artifacts.
+
+Keep the historical bundles in `tests/fixtures/measurement-v1/` unchanged so the new verifier still
+checks older producers.
+
+## Where the version lives
+
+`package.json` is the only source. The website, `llms.txt` and the versioned reference read it
+through `docs-astro/src/data/docs/version.ts`. Do not write the current version in a page or a guide:
+use `docsVersion` for a link that needs it and leave it out otherwise. `tests/docs-reference.test.ts`
+rejects a copy. Sentences about history, such as "needs version 0.29.0 or newer", keep their number.
+
+The documentation belongs in the release pull request. The website is not deployed until npm has the
+version in `package.json`, so it cannot promise a version that people cannot install yet.
 
 ## Validate before publication
 
@@ -44,8 +66,13 @@ Run every mandatory gate from a clean install:
 npm ci
 npm run check:full
 npm run fuzz:release
-npm pack --dry-run --json
+npm run build
+npm pack ./.tmp/package
 ```
+
+`npm run build` collects the published files in `.tmp/package`: `dist`, the guides, a short
+`package.json` and the licence files. The repository root is marked `private` so that npm refuses to
+publish it. Always pack and publish that folder.
 
 `npm run check:full` runs `npm run check` and the slow test tier. Also run
 `npm run browser:test:full` when the release changes browser-reachable code; CI runs it on the
@@ -83,8 +110,9 @@ Proceed through each state change only when it was explicitly authorized:
 4. Prefer npm trusted publishing with provenance when it has been configured for this repository.
    Otherwise stop at the authentication boundary and have Aaron complete npm authentication
    privately. Do not claim provenance unless npm shows a registry attestation.
-5. Publish the already-verified tarball or verify that a fresh pack is byte-for-byte the intended
-   artifact. Do not rebuild from a changed worktree.
+5. Publish the already-verified tarball with `npm publish ./purejsimage-<version>.tgz`, or verify
+   that a fresh pack of `.tmp/package` is byte-for-byte the intended artifact. Do not rebuild from a
+   changed worktree.
 6. Create the GitHub release from the same tag. Use the matching changelog section for release notes
    and mark it latest unless Aaron explicitly identifies it as a prerelease.
 
@@ -101,7 +129,12 @@ After publication, independently confirm:
 3. The npm artifact, annotated git tag, GitHub release, changelog section, and release commit all use
    the same version and commit lineage.
 4. The GitHub release is visible and correctly marked latest or prerelease.
-5. Any configured documentation deployment completed for the release commit.
+5. Start the website deployment with `gh workflow run pages.yml --ref main` and check
+   `/docs/v/<version>/index.json`, `/docs/v/<old>/index.json` and `/llms.txt` when it is done.
+6. `npm run docs:examples -- --published <consumer>` passes with a clean install of the registry
+   version in that directory.
+7. Examples with their own lockfile use the new version where they need it. `docs:examples` lists
+   the older ones.
 
 Conclude with a compact release record: version, commit, tag, npm status, GitHub release status,
 provenance status, checks run, release-fuzz seed and case count, fixture or benchmark evidence, and

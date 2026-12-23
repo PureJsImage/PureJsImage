@@ -23,7 +23,11 @@ import {
 } from './jpegxl-decode.ts'
 import { invalidJpegXlInput } from './jpegxl-errors.ts'
 import type { JpegXlFrameFeatures } from './jpegxl-frame-features.ts'
-import { type JpegXlLimitOptions, resolveJpegXlLimits } from './jpegxl-limits.ts'
+import {
+  type JpegXlLimitOptions,
+  jpegXlSequenceFrameStorage,
+  resolveJpegXlLimits,
+} from './jpegxl-limits.ts'
 import { floatSample } from './jpegxl-native-samples.ts'
 import { applyJpegXlPatch } from './jpegxl-patch-blend.ts'
 import { jpegXlEncodedPoint } from './jpegxl-progressive-plan.ts'
@@ -36,6 +40,7 @@ import {
   filterJpegXlModularPlanes,
   type JpegXlVarDctReference,
   jpegXlLinearToSrgb,
+  jpegXlSrgbIntensity,
   upsampleJpegXlNativePlane,
 } from './jpegxl-vardct-render.ts'
 
@@ -261,45 +266,14 @@ export const openJpegXlSequence = async (
         nativeReferenceBytes += reference.alpha?.byteLength ?? 0
       }
       for (const plane of dcPlanes ?? []) nativeReferenceBytes += plane.byteLength
-      const terminalFullReplacement =
-        header.frameType === 'regular' &&
-        header.isLast &&
-        header.frameOriginX === 0 &&
-        header.frameOriginY === 0 &&
-        header.frameWidth === header.width &&
-        header.frameHeight === header.height &&
-        (header.blending?.mode ?? 0) === 0 &&
-        (header.extraChannelBlending?.every((blend) => blend.mode === 0) ?? true) &&
-        (options.orientation !== 'apply' || header.orientation === 1)
-      const outputBytes =
-        header.frameType === 'reference' || terminalFullReplacement
-          ? 0
-          : header.width * header.height * header.channelCount * 16
-      const layerBytes = header.frameWidth * header.frameHeight * header.channelCount * 8
-      const remaining =
-        limits.maxDecodedBytes -
-        referenceBytes -
-        nativeReferenceBytes -
-        outputBytes -
-        layerBytes -
-        (header.encoding === 'modular' && (header.frameFlags & 17) !== 0
-          ? header.frameWidth * header.frameHeight * 32
-          : 0)
+      const { terminalFullReplacement, retained, filters, reconstruction } =
+        jpegXlSequenceFrameStorage(header, options.orientation === 'apply')
+      const remaining = limits.maxDecodedBytes - referenceBytes - nativeReferenceBytes - retained
       if (remaining < 1)
         throw limitExceeded('JPEG XL sequence references and output exceed maxDecodedBytes')
-      if (
-        header.encoding === 'modular' &&
-        (header.gaborish || header.epfIterations > 0) &&
-        header.codedWidth * header.codedHeight * 128 > remaining
-      )
+      if (filters > remaining)
         throw limitExceeded('JPEG XL Modular filter planes exceed maxDecodedBytes')
-      if (
-        (header.upsampling !== 1 ||
-          header.extraChannels.some(
-            (channel, i) => channel.dimShift !== 0 || (header.extraChannelUpsampling[i] ?? 1) !== 1,
-          )) &&
-        header.frameWidth * header.frameHeight * header.channelCount * 24 > remaining
-      )
+      if (reconstruction > remaining)
         throw limitExceeded('JPEG XL reconstructed sequence planes exceed maxDecodedBytes')
       const sections: Uint8Array[] = []
       let compressedBytes = 0
@@ -314,6 +288,7 @@ export const openJpegXlSequence = async (
         )
       }
       const linearComposition = header.colorTransform === 'xyb' && jpegXlXybOutputIsLinear(header)
+      const intensity = jpegXlSrgbIntensity(header)
       const convertXyb = linearComposition
         ? convertJpegXlNativeXybPlanesToLinear
         : convertJpegXlNativeXybPlanes
@@ -405,7 +380,7 @@ export const openJpegXlSequence = async (
               nativeReferences.delete(header.saveAsReference)
               references[header.saveAsReference] = undefined
               if (header.frameType === 'reference') continue
-              const rgb = convertXyb(decoded.dcPlanes, header.opsinInverse, active)
+              const rgb = convertXyb(decoded.dcPlanes, header.opsinInverse, active, intensity)
               layer = [...rgb.slice(0, header.colorChannels), ...(alpha ? [alpha] : [])]
             } else {
               const channels = header.alphaBitDepth === undefined ? 3 : 4
@@ -610,7 +585,7 @@ export const openJpegXlSequence = async (
             references[header.saveAsReference] = undefined
             if (header.frameType === 'reference') continue
           }
-          const rgb = convertXyb(planes, header.opsinInverse, active)
+          const rgb = convertXyb(planes, header.opsinInverse, active, intensity)
           layer = [...rgb.slice(0, header.colorChannels), ...working.slice(3)]
         } else layer = header.colorTransform === 'ycbcr' ? jpegXlYcbcrToRgb(working) : working
       }

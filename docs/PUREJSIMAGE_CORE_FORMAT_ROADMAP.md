@@ -319,36 +319,23 @@ Build an internal random-access DM container index:
 ### B2. Common image datasets
 
 **Status: Complete.** The explicit `purejsimage/scientific/readers/digital-micrograph` entry exposes
-supported DM3/DM4 ImageList entries independently, preserves rank-2 through rank-4 dimension order,
-and reads selected X/Y rows directly from indexed payload spans. The reader supports all listed
-scalar types plus the Gatan-produced packed BGRA layouts proven by the pinned corpus. It maps
-dimension and brightness calibration, initially kept higher dimensions neutral pending B3, and publishes bounded
-metadata under `purejsimage:gatan`. A reproducible compatibility workflow pins 13 RosettaSciIO
-fixtures by revision and SHA-256 while intentionally leaving their GPL-3.0 binaries out of the MIT
-repository. Complex/packed-complex, undocumented packed, encrypted, external, malformed, rank-1,
-and rank-outside-2-through-4 cases fail or are reported with exact boundaries.
+each supported DM3/DM4 ImageList entry independently. Use `readSeries` for a rank-1 scalar signal and
+`readPlane` for rank-2 through rank-4 data. Both read selected ranges from the indexed payload.
+The reader maps dimension and brightness calibration and publishes bounded metadata under
+`purejsimage:gatan`. The compatibility workflow pins RosettaSciIO fixtures by revision and SHA-256
+and keeps their GPL-3.0 binaries outside the MIT repository.
 
-Expose every supported `ImageList` entry as a separate scientific dataset:
+#### Supported layouts and metadata
 
-- 2D grayscale images;
-- 3D volumes/stacks;
-- common 4D numeric arrays;
-- signed and unsigned 8/16/32-bit integers;
-- float32 and float64;
-- common packed RGB/RGBA forms only when fixtures prove layout;
-- exact dimension order;
-- `Calibrations/Dimension/*` origin, scale, and units;
-- intensity calibration when present;
-- microscope/acquisition metadata under a bounded Gatan namespace;
-- selected-region reads calculated directly from the array span.
+- Rank-1 scalar signals, Boolean masks and interleaved real and imaginary float pairs (DataTypes 3 and 13)
+- 2D grayscale images, 3D volumes and stacks, and common 4D numeric arrays
+- Signed and unsigned 8/16/32-bit integers, float32 and float64 samples
+- Fixture-tested little-endian packed BGRA
+- Dimension order, origin, scale and units from `Calibrations/Dimension/*`
+- Intensity calibration when present and bounded microscope and acquisition metadata
 
-Initially reject, with exact errors:
-
-- unsupported complex data layouts;
-- undocumented packed or interleaved types without fixtures;
-- encrypted or externally referenced content;
-- malformed tag trees;
-- one-dimensional signals until the series contract exists.
+The reader rejects packed Fourier arrays, undocumented layouts, encrypted or externally referenced
+data, malformed tag trees, multicomponent rank-1 signals and ranks outside 1 through 4.
 
 ### B3. Multidimensional semantics
 
@@ -605,7 +592,8 @@ Required first:
 - Fletcher32 verification;
 - correct reverse-order decoding of filter pipelines;
 - per-chunk filter masks;
-- explicit errors for N-bit, Scale-Offset, SZIP, or unknown filters.
+- lossless integer Scale-Offset for the supported BigDataViewer layouts
+- explicit errors for N-bit, other Scale-Offset modes, SZIP and unknown filters.
 
 Add only after real files require them:
 
@@ -623,9 +611,10 @@ D5 is complete for the required internal filter subset. Dataset metadata now par
 optional flags, shared-message resolution, and the format's 32-filter ceiling. The decoded-chunk
 stream applies active filters in reverse order, supports raw, Deflate, Shuffle, and verified
 Fletcher32 data, honors per-chunk masks, requires exact decoded sizes, bounds decompression and
-filter scratch, and checks cancellation between stages. Active N-bit, Scale-Offset, SZIP, and
-unknown filters fail explicitly with the dataset path and filter identity; masked filters remain
-skipped. A revision- and SHA-256-pinned HDF Group file verifies individual Deflate, Shuffle, and
+filter scratch, and checks cancellation between stages. BigDataViewer files also use automatic
+lossless Scale-Offset with little-endian 8, 16 and 32-bit integers. Active N-bit, unsupported
+Scale-Offset modes, SZIP and unknown filters fail with the dataset path and filter identity.
+The reader skips masked filters. A revision- and SHA-256-pinned HDF Group file verifies individual Deflate, Shuffle, and
 Fletcher32 datasets, the real combined Shuffle/Fletcher32/Deflate pipeline, and N-bit rejection.
 Generated hostile tests cover both message versions, corrupt checksums, invalid masks and
 parameters, byte limits, and cancellation, while a real Chromium workflow verifies the portable
@@ -699,11 +688,11 @@ Implement first because its hierarchy is cleaner and gives the HDF5 substrate a 
 
 E1 is complete for the initial Berkeley/openNCEM 0.2 subset. The public
 `purejsimage/scientific/readers/ncem-emd` entry recognizes integer or decimal-string version
-attributes and numeric groups below `/data` or `/signals`; exposes every valid numeric group as a
-separate labeled-axis dataset; preserves exact linear or lookup coordinates, units, calibration
-evidence, and bounded scalar or array acquisition metadata; and keeps selected plane, region, and
-series reads on the HDF5 hyperslab path. Generated hostile fixtures, two independently generated
-h5py files, and three revision- and SHA-256-pinned RosettaSciIO application files verify metadata,
+attributes and numeric groups below `/data` or `/signals`. When both roots are absent it looks for
+marked numeric groups under the application root. Each group has a separate dataset. The reader
+keeps signed 64-bit samples exact, preserves coordinate vectors and uses index coordinates for
+scalar sizes that match their data extent. Plane, region and series reads use HDF5 hyperslabs.
+Generated malformed fixtures, h5py files and three pinned RosettaSciIO files verify metadata,
 sample values, chunk-bounded reads, package generation, and real Chromium execution. Direct Electron
 `.de5` remains outside the claim because no fixture has yet proved the same contract.
 
@@ -776,7 +765,9 @@ Generated hostile coverage verifies padding, missing heap objects, and both stri
 the exact method reads `AcquisitionSettings` from the pinned version-11 stream. This removes the last
 container-level metadata gap without registering sparse spectra ahead of the Lab Viewer gate.
 
-The dormant E3 core substrate is also complete behind that gate. It indexes dense spectra and every
+Dense rank-two `Spectrum` arrays with one shared metadata column are available through the
+Velox reader. Select a detector by its `Spectrum/<id>` path, then choose a series and energy
+interval. The sparse event reader remains private. It indexes dense spectra and every
 separate `SpectrumStream` detector, reads pretty-printed metadata plus bounded acquisition settings,
 derives exact cropped X/Y dimensions and native eV calibration, validates monotonic frame tables,
 and deliberately leaves the sparse event payload unread during discovery. Its point decoder reads
@@ -798,7 +789,8 @@ surface exists.
 | --- | --- | --- |
 | DATX | High after EMD | Height/surface arrays, masks, X/Y/Z units, acquisition metadata. |
 | H5OINA | Medium | Raw recorded and processed maps exposed separately, Euler/phase components and calibration. No IPF or texture math in the reader. |
-| HSpy | Medium-low | Numeric datasets and axes sufficient for interchange. HyperSpy users already have conversion options. |
+| HSpy | Implemented subset | Dense numeric experiments with uniform axes, including early single-axis spectra. |
+| Delmic Odemis | Implemented subset | Intensity, wavelength, time and angular signals with a single Z plane. See the [reader guide](scientific-reader-registry.md#delmic-odemis-hdf5). |
 | H5EBSD | Medium-low | Normalized orientation maps and phases. Rendering belongs in a materials extension. |
 | NeXus | Low until a target instrument exists | Only a named application definition with fixtures, never a generic promise to understand all NeXus files. |
 | Arina / Quantum / detector HDF5 variants | Request-driven | One named producer/version per reader. |
@@ -953,7 +945,7 @@ These should be small independent readers after the foundational contracts are s
 Status: **initial milestone complete**. Every non-deferred row below has a public explicit reader,
 bounded fixture coverage, package/browser validation, capability-manifest entry, and measured size
 ceiling. Pinned real RosettaSciIO files verify RPL/RAW, ISO EMSA, BLO, and processed Merlin MIB.
-EDAX and Bruker BCF remain intentionally deferred as the table originally specified. Registration
+EDAX and per-pixel Bruker spectrum maps remain deferred. Registration
 and a representative scenario in the separate Lab Viewer repository remain integration work.
 Committed surface-format binaries use
 `tests/fixtures/scientific-surface/corpus.json` as the authoritative per-file source revision, URL,
@@ -971,7 +963,7 @@ license, attribution, redistribution, hash, and oracle record.
 | Complete for processed data | MIB | Medium for 4D-STEM | U08/U16/U32 detector frames and optional HDR metadata; packed raw R64 words reject explicitly. |
 | Complete for rectangular grids | ANG / CTF | Medium-low | Raw Euler/phase/confidence components; IPF colors and grain math remain outside the reader. |
 | Deferred as planned | EDAX SPC/SPD/IPR | Later | Valuable EDS compatibility, but needs rank-1 plots, companion calibration, and spectrum-image workflows. |
-| Deferred as planned | Bruker BCF | Later | Hybrid virtual filesystem, XML, compressed binary, images, and hyperspectral EDS. It is not a cheap single reader. |
+| Partial | Bruker BCF | Embedded images, summed spectra and single-detector EDS maps | SFS 2.6 and 2.8 with raw or AACS compression. Complete SpectrumData0 grids support XY maps, energy by X planes and point spectra. EBSD remains deferred. |
 
 ## Codec and byte-encoding backlog
 
@@ -1105,10 +1097,10 @@ The converter should also emit a small provenance JSON containing the original f
 
 ## Primary references
 
-- [Current PureJsImage TIFF capability contract](https://github.com/a-r-d/PureJsImage/blob/c3ba42a6a2b1f10cc66d7df7115f1c7e3a6b852d/tiff-codec-support.md)
-- [Current PureJsImage scientific reader contract](https://github.com/a-r-d/PureJsImage/blob/c3ba42a6a2b1f10cc66d7df7115f1c7e3a6b852d/src/scientific/reader.ts)
-- [Current Lab Viewer reader loader list](https://github.com/a-r-d/PureJsImage-LabViewer/blob/1e222dc8b8226285651571020c53a157a81cf11a/packages/imaging/src/worker-readers.ts)
-- [Current Lab Viewer product north star](https://github.com/a-r-d/PureJsImage-LabViewer/blob/1e222dc8b8226285651571020c53a157a81cf11a/docs/PRODUCT_NORTH_STAR.md)
+- [Current PureJsImage TIFF capability contract](https://github.com/PureJsImage/PureJsImage/blob/c3ba42a6a2b1f10cc66d7df7115f1c7e3a6b852d/tiff-codec-support.md)
+- [Current PureJsImage scientific reader contract](https://github.com/PureJsImage/PureJsImage/blob/c3ba42a6a2b1f10cc66d7df7115f1c7e3a6b852d/src/scientific/reader.ts)
+- [Current Lab Viewer reader loader list](https://github.com/PureJsImage/PureJsImage-LabViewer/blob/1e222dc8b8226285651571020c53a157a81cf11a/packages/imaging/src/worker-readers.ts)
+- [Current Lab Viewer product north star](https://github.com/PureJsImage/PureJsImage-LabViewer/blob/1e222dc8b8226285651571020c53a157a81cf11a/docs/PRODUCT_NORTH_STAR.md)
 - [HDF5 File Format Specification 4.0](https://support.hdfgroup.org/documentation/hdf5/latest/_f_m_t4.html)
 - [RosettaSciIO supported formats](https://hyperspy.org/rosettasciio/supported_formats/index.html)
 - [RosettaSciIO DigitalMicrograph notes](https://hyperspy.org/rosettasciio/supported_formats/digitalmicrograph.html)

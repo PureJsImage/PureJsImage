@@ -15,6 +15,12 @@ import { readDicomEncapsulatedPlane } from '../formats/dicom/encapsulated-pixel.
 import type { DicomFileMetaConformance } from '../formats/dicom/file-meta.ts'
 import type { DicomLimitOptions, DicomLimits } from '../formats/dicom/limits.ts'
 import { defaultDicomLimits, resolveDicomLimits } from '../formats/dicom/limits.ts'
+import {
+  dicomConversion,
+  dicomIntensity,
+  dicomNoData,
+  dicomRules,
+} from '../formats/dicom/meaning.ts'
 import type {
   DicomStoredValueTransform,
   DicomTechnicalMetadata,
@@ -26,11 +32,15 @@ import { readDicomNativePlane } from '../formats/dicom/native-pixel.ts'
 import { parseDicomPart10 } from '../formats/dicom/parser.ts'
 import type { DicomPixelDescription } from '../formats/dicom/pixel-description.ts'
 import { describeDicomPixels } from '../formats/dicom/pixel-description.ts'
+import { openDicomWsi } from '../formats/dicom/wsi.ts'
+import { isWholeSlideColor, wsiSelectedTags } from '../formats/dicom/wsi-layout.ts'
+import { oneTileShape } from '../plane-storage.ts'
 import type {
   ScientificOpenContext,
   ScientificReader,
   ScientificReaderDescriptor,
 } from '../reader.ts'
+import { type DicomSeriesReaderOptions, dicomSeriesReader } from './dicom-series.ts'
 import { descriptorWithFormatMetadata, resourceHasHint, singleDatasetDocument } from './shared.ts'
 
 const dicomProbeOffset = 128
@@ -38,7 +48,7 @@ const dicomProbeBytes = 4
 
 export const dicomReaderDescriptor: ScientificReaderDescriptor = Object.freeze({
   id: 'purejsimage/dicom',
-  version: '1.0.0',
+  version: '1.1.0',
   format: 'DICOM Part 10 Image',
   extensions: Object.freeze(['dcm', 'dicom']),
   mediaTypes: Object.freeze(['application/dicom']),
@@ -62,17 +72,26 @@ class DicomScientificDataset implements ScientificDataset {
   readonly #source: ImageSource
   readonly #pixels: DicomPixelDescription
   readonly #limits: Readonly<DicomLimits>
+  readonly storage: ReturnType<typeof oneTileShape>
 
   constructor(
     source: ImageSource,
     pixels: DicomPixelDescription,
-    metadata: DicomTechnicalMetadata,
+    {
+      technical: metadata,
+      pixelPadding,
+      valueTable,
+    }: ReturnType<typeof createDicomTechnicalMetadata>,
+    { conversion, entries }: ReturnType<typeof dicomRules>,
     resourceId: string,
     limits: Readonly<DicomLimits>,
   ) {
     this.#source = source
     this.#pixels = pixels
     this.#limits = limits
+    // An encapsulated frame is decoded completely for every read.
+    const rows = pixels.encoding === 'native' ? 1 : pixels.rows
+    this.storage = oneTileShape(pixels.columns, rows)
     const spacing = metadata.pixelSpacingMm
     const spatialAxis = (
       id: 'x' | 'y',
@@ -126,6 +145,7 @@ class DicomScientificDataset implements ScientificDataset {
       kind: 'index' as const,
       length: pixels.numberOfFrames,
       coordinates: Object.freeze({ type: 'index' as const }),
+      ...(entries ? { entries } : {}),
     })
     const axes =
       pixels.numberOfFrames > 1
@@ -136,12 +156,15 @@ class DicomScientificDataset implements ScientificDataset {
       axes,
       sampleType: pixels.sampleType,
       components: Object.freeze([
-        Object.freeze({
-          id: 'intensity',
-          name: 'Stored intensity',
-          kind: 'intensity' as const,
-        }),
+        pixels.photometricInterpretation === 'PALETTE COLOR'
+          ? Object.freeze({
+              id: 'palette-index',
+              name: 'Stored palette index',
+              kind: 'scalar' as const,
+            })
+          : dicomIntensity(conversion, metadata.monochromeInverted, valueTable),
       ]),
+      ...dicomNoData(pixelPadding),
       metadata: normalizeScientificMetadataObject({
         photometricInterpretation: pixels.photometricInterpretation,
         monochromeInverted: metadata.monochromeInverted,
@@ -185,10 +208,15 @@ class DicomScientificDataset implements ScientificDataset {
       limits: this.#limits,
       ...(selected.signal === undefined ? {} : { signal: selected.signal }),
     }
+    const { counts } = this.storage
     if (this.#pixels.encoding === 'native') {
-      yield* readDicomNativePlane(this.#source, this.#pixels, plane)
+      for await (const block of readDicomNativePlane(this.#source, this.#pixels, plane)) {
+        counts.tiles += block.height
+        yield block
+      }
       return
     }
+    counts.tiles++
     yield* readDicomEncapsulatedPlane(this.#source, this.#pixels, plane)
   }
 }
@@ -226,10 +254,13 @@ export const createDicomReader = (options: Readonly<DicomReaderOptions> = {}): S
     async open(context: Readonly<ScientificOpenContext>) {
       throwIfAborted(context.signal)
       const parsed = await parseDicomPart10(context.primary.source, {
+        select: wsiSelectedTags,
         limits,
         ...(fileMetaConformance === undefined ? {} : { fileMetaConformance }),
         ...(context.signal === undefined ? {} : { signal: context.signal }),
       })
+      if (isWholeSlideColor(parsed))
+        return openDicomWsi(context, dicomReaderDescriptor, parsed, limits)
       const pixels = await describeDicomPixels(
         context.primary.source,
         parsed.dataset,
@@ -238,13 +269,20 @@ export const createDicomReader = (options: Readonly<DicomReaderOptions> = {}): S
         limits,
         context.signal === undefined ? {} : { signal: context.signal },
       )
-      const technical = createDicomTechnicalMetadata(parsed.fileMeta, parsed.dataset, pixels)
-      const formatMetadata = normalizeScientificMetadataObject(technical)
+      const facts = createDicomTechnicalMetadata(parsed.fileMeta, parsed.dataset, pixels)
+      const formatMetadata = normalizeScientificMetadataObject(facts.technical)
+      const conversion = dicomConversion(parsed.dataset, facts.technical.sopClassUid)
+      // A Modality LUT takes the place of linear rescale. A separate real world mapping does not.
+      const transforms =
+        facts.modalityLut || pixels.photometricInterpretation === 'PALETTE COLOR'
+          ? []
+          : facts.transforms
       const dataset = descriptorWithFormatMetadata(
         new DicomScientificDataset(
           context.primary.source,
           pixels,
-          technical,
+          facts,
+          dicomRules(transforms.map((transform) => transform && conversion(transform))),
           context.primary.id,
           limits,
         ),
@@ -266,6 +304,7 @@ export const createDicomReader = (options: Readonly<DicomReaderOptions> = {}): S
 export const dicomReader: ScientificReader = createDicomReader()
 
 export type {
+  DicomFileMetaConformance,
   DicomLimitOptions,
   DicomLimits,
   DicomStoredValueTransform,
@@ -273,5 +312,10 @@ export type {
   DicomVoiLutFunction,
   DicomVoiPreset,
 }
-export type { DicomFileMetaConformance }
 export { defaultDicomLimits, resolveDicomLimits }
+
+/** Select this reader explicitly in place of the single-file reader to open a CT, MR or PET stack. */
+export const createDicomSeriesReader = (
+  options: Readonly<DicomSeriesReaderOptions>,
+): ScientificReader => dicomSeriesReader(dicomReaderDescriptor, options)
+export type { DicomSeriesReaderOptions }

@@ -51,7 +51,7 @@ It does not enable parallel codec execution.
   a `Uint8Array` covering an entire transferable buffer. All views detach
   immediately, even when queued. Cancellation and failure do not return
   ownership. An already aborted request or a full queue leaves bytes intact.
-  The development build also checks crop and resize dimensions before transfer.
+  Version 0.22.0 also checks crop and resize dimensions before transfer.
   A crop outside the photo still fails after transfer because it needs the
   image dimensions. The worker transfers the output buffer back.
 - Progress stages are `opening`, `processing` and `writing` (first output
@@ -71,12 +71,31 @@ It does not enable parallel codec execution.
   compressed data and browser overhead are additional. These limits
   cannot cap the browser process's total memory.
 
+### Workers in Safari
+
+Some bundlers split a worker into several files, such as Vite with `worker.format: 'es'`.
+Safari then runs the main file of the worker again as soon as another file imports from it.
+Your worker would have two listeners and two sets of variables. `serveImageWorker()` handles this.
+In a worker of your own, keep the main file small and load your code from it:
+
+```js
+// worker.js
+const work = import('./work.js')
+addEventListener('message', async ({ data }) => (await work).receive(data))
+```
+
+`work.js` exports `receive` and imports PureJsImage. Webpack is not affected.
+
+Send pixels to the page and make the bitmap there with `createImageBitmap(new ImageData(...))`.
+Playwright's WebKit 27.2 on Linux crashed or drew the wrong tile when a worker sent many
+`ImageBitmap` objects. We have not tested this in Safari on a Mac.
+
 See the [browser comparison](../benchmark/ordinary/README.md#browser-thumbnail)
 for the same 12 MP JPEG resized to 800 pixels on the page and in a worker.
 
 ## Compress a photo before upload
 
-In the development build, use the [upload example](../examples/worker-upload.ts)
+In 0.22.0, use the [upload example](../examples/worker-upload.ts)
 with the JPEG worker above. Update both the page and the worker together.
 An older worker can reject a job that uses these options.
 
@@ -123,6 +142,99 @@ Use `serveImageWorker(library, { maxCacheBytes: 0 })` in the worker to
 disable the sample cache. Each quality attempt then decodes and resizes the
 input again. A smaller positive limit allows reuse when the resized samples fit.
 Codec buffers use additional memory. Cancellation discards the active worker.
+
+## Build a page that is one file
+
+The short imports of version 0.29.0 and newer load the code for a format when a file needs it. A page that
+people open from disk, or that must be a single file, cannot load code later. For such a page, pass
+the formats to `createTools`. It returns `openImage`, `run` and `convert` for these formats only.
+All of their code is in the bundle.
+
+Save this as `app.js`. It counts the grains of a GSF height map and shows the map.
+
+```js
+import { pngCodec } from 'purejsimage/codecs/png'
+import { gsfReader } from 'purejsimage/scientific/readers/gsf'
+import { createTools } from 'purejsimage/tools'
+
+const { openImage, convert } = createTools({ codecs: [pngCodec], readers: [gsfReader] })
+
+document.querySelector('input').onchange = async ({ target }) => {
+  const [file] = target.files
+  const marked = openImage(file).blur({ sigma: 1 }).threshold({ above: 'otsu' })
+  const grains = await marked.objects().table()
+  const { bytes } = await convert(file, { format: 'png' })
+  document.querySelector('p').textContent = `${grains.rowCount} grains`
+  document.querySelector('img').src = URL.createObjectURL(new Blob([bytes], { type: 'image/png' }))
+}
+```
+
+Bundle it with `npx esbuild app.js --bundle --minify --format=esm --outfile=app.min.js`. Then put the
+text of `app.min.js` in the page, because a browser does not load a module file from disk.
+
+```html
+<!doctype html>
+<meta charset="utf-8">
+<input type="file" accept=".gsf"><p></p><img alt="Height map">
+<script type="module">/* the text of app.min.js */</script>
+```
+
+- `codecs` read and write pictures. `readers` open scientific files and maps. A file of another
+  format fails with a message that names what to pass.
+- Some readers recognize a file by its name. For bytes without one, set `name`, as in
+  `openImage(bytes, { name: 'air.nc' })`.
+- A file with a scale and an offset gives values in their unit, as with the short imports.
+- A reader goes before the codecs. Leave out `tiffReader` when `tiffCodec` is enough for your files.
+- Some codecs and readers, such as `tiffCodec`, load a part of themselves on use. esbuild puts these
+  parts in the same file. In Vite set `build.rolldownOptions.output.codeSplitting` to `false`. In
+  webpack set `module.parser.javascript.dynamicImportMode` to `'eager'`.
+- With `threads`, the JPEG XL codec starts a worker from a second file. Leave `threads` unset here.
+
+### Make a smaller page
+
+Use the reader and the codec directly when a page only draws one map. This is all the code for a
+gray PNG from the lowest to the highest value.
+
+```js
+import { createImageLibrary } from 'purejsimage/browser'
+import { pngCodec } from 'purejsimage/codecs/png'
+import { createScientificFileContext } from 'purejsimage/scientific/browser'
+import { gsfReader } from 'purejsimage/scientific/readers/gsf'
+
+export async function mapToPng(file) {
+  const map = await gsfReader.open(createScientificFileContext(file))
+  const surface = await map.openDataset('surface')
+  const [width, height] = ['x', 'y'].map(
+    (id) => surface.descriptor.axes.find((axis) => axis.id === id).length,
+  )
+  const values = new Float32Array(width * height)
+  const plane = { displayAxes: ['x', 'y'], fixedIndices: [], x: 0, y: 0, width, height }
+  for await (const block of surface.readPlane(plane)) {
+    const view = new DataView(block.data.buffer, block.data.byteOffset)
+    for (let y = 0; y < block.height; y++)
+      for (let x = 0; x < width; x++)
+        values[(block.y + y) * width + x] = view.getFloat32(y * block.stride + 4 * x, true)
+  }
+  let low = Infinity
+  let high = -Infinity
+  for (const value of values) {
+    if (value < low) low = value
+    if (value > high) high = value
+  }
+  const gray = Uint8Array.from(values, (value) => (255 * (value - low)) / (high - low || 1))
+  const image = createImageLibrary([pngCodec]).fromRaw(gray, { width, height, format: 'gray8' })
+  return image.encode('png').toBlob('image/png')
+}
+```
+
+Draw `gray` on a canvas and leave out `createImageLibrary` and `pngCodec` for the smallest page.
+
+| Page for a GSF map, built with esbuild | Minified | Gzip |
+| --- | ---: | ---: |
+| Reader and canvas | 49 KB | 16 KB |
+| Reader and PNG codec | 268 KB | 95 KB |
+| `createTools` with the reader and the PNG codec | 795 KB | 304 KB |
+| `openImage`, `run` and `convert` from `purejsimage`, all formats | 4.38 MB | 1.50 MB |
 
 ## Compatibility coverage
 

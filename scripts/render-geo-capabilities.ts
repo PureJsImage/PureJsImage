@@ -1,13 +1,14 @@
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
+import { geoReaders } from '../src/geo/readers/all.ts'
 import {
-  geoCapabilityIds,
-  geoCapabilityStates,
-  readGeoCapabilityManifest,
   type GeoCapabilityClaim,
   type GeoCapabilityId,
   type GeoCapabilityManifest,
   type GeoCapabilityState,
+  geoCapabilityIds,
+  geoCapabilityStates,
+  readGeoCapabilityManifest,
 } from './geo-capability-manifest.ts'
 
 const checkOnly = process.argv.includes('--check')
@@ -94,13 +95,24 @@ const generatedMarkdown = (manifest: GeoCapabilityManifest): string => {
   ].join('\n')
 }
 
-const readmeBlock = (manifest: GeoCapabilityManifest): string =>
-  [
-    '<!-- Generated from capabilities/geo-manifest.json. Do not edit directly. -->',
-    '### Geographic raster compatibility',
-    '',
-    '| Format | Local | Remote | Region | Multiscale | Reprojection | Write |',
-    '| --- | --- | --- | --- | --- | --- | --- |',
+// The table in docs/scientific-datasets.md uses plain words. The generated compatibility page keeps the exact states.
+const plainStates: Readonly<Record<GeoCapabilityState, string>> = {
+  'implemented-tested': 'Yes',
+  'implemented-fixture-limited': 'Limited',
+  'metadata-only': 'Metadata only',
+  'recognized-unsupported': 'No',
+  unavailable: 'No',
+  'intentionally-out-of-scope': 'No',
+}
+
+const geographicTable = (manifest: GeoCapabilityManifest): readonly string[] => {
+  if (manifest.formats.some(({ capabilities }) => plainStates[capabilities.writer.state] !== 'No'))
+    throw new Error(
+      'A geo format can write. Add a Write column to the table in docs/scientific-datasets.md.',
+    )
+  return [
+    '| Format | Local | Remote | Region | Multiscale | Reprojection |',
+    '| --- | --- | --- | --- | --- | --- |',
     ...manifest.formats.map((format) => {
       const ids: readonly GeoCapabilityId[] = [
         'local-open',
@@ -108,14 +120,42 @@ const readmeBlock = (manifest: GeoCapabilityManifest): string =>
         'region-read',
         'multiscale',
         'reprojection',
-        'writer',
       ]
-      return `| ${format.name} | ${ids.map((id) => shortStates[format.capabilities[id].state]).join(' | ')} |`
+      return `| ${format.name} | ${ids.map((id) => plainStates[format.capabilities[id].state]).join(' | ')} |`
     }),
+  ]
+}
+
+const notice = '<!-- Generated from capabilities/geo-manifest.json. Do not edit directly. -->'
+
+const compatibilityBlock = (manifest: GeoCapabilityManifest): string =>
+  [
+    notice,
+    '### Geographic raster compatibility',
     '',
-    '“Fixture-limited” is implemented behavior with a narrow current corpus. “Metadata only” does not',
-    'claim the related pixel operation. See the [full geographic support table](docs/generated/geo-compatibility.md)',
-    'and the [machine-readable manifest](docs-astro/public/geo-capabilities.json).',
+    ...geographicTable(manifest),
+    '',
+    '“Limited” means the feature works and is tested on a small set of files. The geographic API reads',
+    'these formats and does not write them. See the [full geographic support table](generated/geo-compatibility.md)',
+    'and the [machine-readable manifest](../docs-astro/public/geo-capabilities.json).',
+  ].join('\n')
+
+// The npm package holds the README without the other files, so its links are absolute.
+const readmeBlock = (manifest: GeoCapabilityManifest): string =>
+  [
+    notice,
+    '### Geographic rasters',
+    '',
+    '<details>',
+    '<summary>Which geographic formats read remote files, regions, overviews and other projections</summary>',
+    '',
+    ...geographicTable(manifest),
+    '',
+    '“Limited” means that the feature works and is tested on a small set of files.',
+    '',
+    '</details>',
+    '',
+    'The geographic formats are read only. [Every feature and its tests](https://github.com/PureJsImage/PureJsImage/blob/main/docs/generated/geo-compatibility.md) · [Support as JSON](https://purejsimage.com/geo-capabilities.json)',
   ].join('\n')
 
 const replaceRegion = (source: string, name: string, replacement: string): string => {
@@ -180,13 +220,65 @@ for (const item of manifest.evidence) {
   })
 }
 
+// Derive lazy imports from the same readers used by the geo entry point.
+// Resolve each export here, so a renamed module fails generation, not discovery.
+async function geoCatalog() {
+  const entries: string[] = []
+  for (const reader of geoReaders) {
+    const { id, extensions } = reader.descriptor
+    const slug = id.replace(/^purejsimage\/geo\//u, '')
+    if (!/^[a-z0-9-]+$/u.test(slug)) throw new Error('Unexpected geo reader ID')
+    const name = slug === 'geozarr' ? 'geozarr/index' : slug
+    const module: Record<string, unknown> = await import(`../src/geo/readers/${name}.ts`)
+    const key = Object.keys(module).find((key) => module[key] === reader)
+    if (!key || !/^\w+$/u.test(key)) throw new Error(`Cannot locate geo reader ${id}`)
+    entries.push(`  {
+    id: '${id}',
+    extensions: [${extensions.map((ext) => `'${ext}'`).join(', ')}],
+    load: async () => (await import('../geo/readers/${name}.ts')).${key},
+  },`)
+  }
+  return `// Generated by scripts/render-geo-capabilities.ts from geoReaders.
+import type { GeoRasterReader } from '../geo/readers/index.ts'
+
+interface GeoCandidate {
+  id: string
+  extensions: readonly string[]
+  load(): Promise<GeoRasterReader>
+}
+
+export const geoCandidates: readonly GeoCandidate[] = [
+${entries.join('\n')}
+]
+`
+}
+
+// A file with another extension can be opened without loading the list of geo readers.
+function geoExtensions() {
+  const hints = geoReaders.flatMap(({ descriptor }) => descriptor.extensions)
+  return `// Generated by scripts/render-geo-capabilities.ts from geoReaders.
+/** The file name extensions of all geo readers, between spaces. */
+export const geoExtensions =
+  ' ${[...new Set(hints)].toSorted().join(' ')} '
+`
+}
+
 const outputs = new Map<string, string>()
+outputs.set('src/inspect/geo.generated.ts', await geoCatalog())
+outputs.set('src/inspect/geo-extensions.generated.ts', geoExtensions())
 outputs.set('docs/generated/geo-compatibility.md', generatedMarkdown(manifest))
 outputs.set('docs-astro/public/geo-capabilities.json', fullJson(manifest))
 outputs.set('docs-astro/src/data/geo-capabilities.json', compactJson(manifest))
 outputs.set('tests/generated/geo-capability-expectations.json', expectationsJson(manifest))
-const readme = await readFile('README.md', 'utf8')
-outputs.set('README.md', replaceRegion(readme, 'readme', readmeBlock(manifest)))
+const guide = 'docs/scientific-datasets.md'
+outputs.set(
+  guide,
+  replaceRegion(await readFile(guide, 'utf8'), 'compatibility', compatibilityBlock(manifest)),
+)
+outputs.set(
+  'README.md',
+  replaceRegion(await readFile('README.md', 'utf8'), 'readme', readmeBlock(manifest)),
+)
 
 const jsonEquivalent = (actual: string, expected: string): boolean => {
   try {

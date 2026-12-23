@@ -683,6 +683,448 @@
         "name": "validateGraph"
       }
     ],
+    "purejsimage/analysis/measurements": [
+      {
+        "kind": "value",
+        "name": "createMeasurementBundle"
+      },
+      {
+        "kind": "type",
+        "name": "MeasurementAccess"
+      },
+      {
+        "kind": "type",
+        "name": "MeasurementArrays"
+      },
+      {
+        "kind": "type",
+        "name": "MeasurementAxis"
+      },
+      {
+        "kind": "type",
+        "name": "MeasurementBundle"
+      },
+      {
+        "kind": "value",
+        "name": "measurementCosts"
+      },
+      {
+        "kind": "type",
+        "name": "MeasurementDataset"
+      },
+      {
+        "kind": "type",
+        "name": "MeasurementDefinition"
+      },
+      {
+        "kind": "type",
+        "name": "MeasurementDifference"
+      },
+      {
+        "kind": "type",
+        "name": "MeasurementFiles"
+      },
+      {
+        "kind": "type",
+        "name": "MeasurementInput"
+      },
+      {
+        "kind": "type",
+        "name": "MeasurementInspection"
+      },
+      {
+        "kind": "type",
+        "name": "MeasurementLimits"
+      },
+      {
+        "kind": "type",
+        "name": "MeasurementPlan"
+      },
+      {
+        "kind": "type",
+        "name": "MeasurementPointSpectrum"
+      },
+      {
+        "kind": "type",
+        "name": "MeasurementPreview"
+      },
+      {
+        "kind": "type",
+        "name": "MeasurementPreviewSession"
+      },
+      {
+        "kind": "type",
+        "name": "MeasurementProductSummary"
+      },
+      {
+        "kind": "type",
+        "name": "MeasurementReads"
+      },
+      {
+        "kind": "type",
+        "name": "MeasurementRequest"
+      },
+      {
+        "kind": "type",
+        "name": "MeasurementResult"
+      },
+      {
+        "kind": "type",
+        "name": "MeasurementRoi"
+      },
+      {
+        "kind": "type",
+        "name": "MeasurementRunOptions"
+      },
+      {
+        "kind": "type",
+        "name": "MeasurementSession"
+      },
+      {
+        "kind": "type",
+        "name": "MeasurementSummary"
+      },
+      {
+        "kind": "type",
+        "name": "MeasurementVerification"
+      },
+      {
+        "kind": "type",
+        "name": "MeasurementVerificationOptions"
+      },
+      {
+        "kind": "type",
+        "name": "MeasurementWindow"
+      },
+      {
+        "kind": "type",
+        "name": "NdviRequest"
+      },
+      {
+        "kind": "type",
+        "name": "NdviSelection"
+      },
+      {
+        "kind": "value",
+        "name": "openMeasurement"
+      },
+      {
+        "kind": "type",
+        "name": "OpenMeasurementOptions"
+      },
+      {
+        "kind": "value",
+        "name": "openMeasurementPreview"
+      },
+      {
+        "kind": "value",
+        "name": "parseMeasurementRequest"
+      },
+      {
+        "kind": "type",
+        "name": "PeakRatioRequest"
+      },
+      {
+        "kind": "type",
+        "name": "SentinelBand"
+      },
+      {
+        "kind": "type",
+        "name": "SentinelGrid"
+      },
+      {
+        "kind": "type",
+        "name": "SpectralMeasurementSelection"
+      },
+      {
+        "kind": "value",
+        "name": "verifyMeasurement"
+      }
+    ],
+    "purejsimage/analysis/measurements/registered": [
+      {
+        "kind": "type",
+        "name": "AffineMatrix"
+      },
+      {
+        "kind": "type",
+        "name": "Alignment"
+      },
+      {
+        "kind": "value",
+        "name": "calibratedRegistration"
+      },
+      {
+        "kind": "value",
+        "name": "collectPredictions"
+      },
+      {
+        "kind": "value",
+        "name": "composeRegistration"
+      },
+      {
+        "kind": "value",
+        "name": "coordinateFrame"
+      },
+      {
+        "kind": "type",
+        "name": "CoordinateFrame"
+      },
+      {
+        "kind": "type",
+        "name": "CountLimits"
+      },
+      {
+        "kind": "type",
+        "name": "CountRecipe"
+      },
+      {
+        "kind": "type",
+        "name": "CountRunOptions"
+      },
+      {
+        "kind": "type",
+        "name": "CountSamples"
+      },
+      {
+        "kind": "type",
+        "name": "CountTarget"
+      },
+      {
+        "kind": "type",
+        "name": "CountWindow"
+      },
+      {
+        "kind": "value",
+        "name": "createRegisteredBundle"
+      },
+      {
+        "kind": "type",
+        "name": "DetectorMask"
+      },
+      {
+        "kind": "value",
+        "name": "fitRegistration"
+      },
+      {
+        "kind": "value",
+        "name": "identityRegistration"
+      },
+      {
+        "kind": "type",
+        "name": "ImagePatch"
+      },
+      {
+        "kind": "value",
+        "name": "inspectRegistration"
+      },
+      {
+        "kind": "value",
+        "name": "inverseAffine"
+      },
+      {
+        "kind": "value",
+        "name": "isRegisteredMeasurement"
+      },
+      {
+        "kind": "type",
+        "name": "Landmark"
+      },
+      {
+        "kind": "type",
+        "name": "LandmarkFit"
+      },
+      {
+        "kind": "value",
+        "name": "landmarkSensitivity"
+      },
+      {
+        "kind": "value",
+        "name": "mapPoint"
+      },
+      {
+        "kind": "value",
+        "name": "maxMeasurementZipBytes"
+      },
+      {
+        "kind": "value",
+        "name": "openRegisteredBundle"
+      },
+      {
+        "kind": "value",
+        "name": "openRegisteredMeasurement"
+      },
+      {
+        "kind": "value",
+        "name": "ownedPatchPoint"
+      },
+      {
+        "kind": "value",
+        "name": "parseRegisteredRequest"
+      },
+      {
+        "kind": "type",
+        "name": "PatchData"
+      },
+      {
+        "kind": "type",
+        "name": "PatchExample"
+      },
+      {
+        "kind": "type",
+        "name": "PatchGeometry"
+      },
+      {
+        "kind": "type",
+        "name": "PatchLimits"
+      },
+      {
+        "kind": "type",
+        "name": "PatchPlan"
+      },
+      {
+        "kind": "type",
+        "name": "PatchPrediction"
+      },
+      {
+        "kind": "type",
+        "name": "PatchRequest"
+      },
+      {
+        "kind": "value",
+        "name": "physicalAxes"
+      },
+      {
+        "kind": "type",
+        "name": "PlaneBinding"
+      },
+      {
+        "kind": "value",
+        "name": "planPatches"
+      },
+      {
+        "kind": "value",
+        "name": "planRegisteredRegion"
+      },
+      {
+        "kind": "value",
+        "name": "planRegisteredSpectrum"
+      },
+      {
+        "kind": "type",
+        "name": "PredictionTile"
+      },
+      {
+        "kind": "value",
+        "name": "readMeasurementZip"
+      },
+      {
+        "kind": "value",
+        "name": "readPatches"
+      },
+      {
+        "kind": "type",
+        "name": "RegionLimits"
+      },
+      {
+        "kind": "type",
+        "name": "RegisteredArrays"
+      },
+      {
+        "kind": "type",
+        "name": "RegisteredInput"
+      },
+      {
+        "kind": "type",
+        "name": "RegisteredOptions"
+      },
+      {
+        "kind": "type",
+        "name": "RegisteredPlan"
+      },
+      {
+        "kind": "type",
+        "name": "RegisteredRequest"
+      },
+      {
+        "kind": "type",
+        "name": "RegisteredResult"
+      },
+      {
+        "kind": "type",
+        "name": "RegisteredRunOptions"
+      },
+      {
+        "kind": "type",
+        "name": "RegisteredSession"
+      },
+      {
+        "kind": "value",
+        "name": "registerFrames"
+      },
+      {
+        "kind": "type",
+        "name": "Registration"
+      },
+      {
+        "kind": "type",
+        "name": "RegistrationEvidence"
+      },
+      {
+        "kind": "value",
+        "name": "reverseRegistration"
+      },
+      {
+        "kind": "type",
+        "name": "StitchOptions"
+      },
+      {
+        "kind": "value",
+        "name": "stitchPredictions"
+      },
+      {
+        "kind": "value",
+        "name": "thenAffine"
+      },
+      {
+        "kind": "value",
+        "name": "type RegisteredVerificationOptions"
+      },
+      {
+        "kind": "value",
+        "name": "verifyRegisteredMeasurement"
+      },
+      {
+        "kind": "value",
+        "name": "writeMeasurementZip"
+      }
+    ],
+    "purejsimage/analysis/measurements/node": [
+      {
+        "kind": "value",
+        "name": "openMeasurementFile"
+      },
+      {
+        "kind": "value",
+        "name": "openRegisteredFiles"
+      },
+      {
+        "kind": "value",
+        "name": "readMeasurementDirectory"
+      },
+      {
+        "kind": "value",
+        "name": "type RegisteredPaths"
+      },
+      {
+        "kind": "value",
+        "name": "writeMeasurementDirectory"
+      },
+      {
+        "kind": "type",
+        "name": "WriteMeasurementOptions"
+      }
+    ],
     "purejsimage/analysis/project": [
       {
         "kind": "type",

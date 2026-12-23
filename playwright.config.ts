@@ -1,11 +1,11 @@
 import { defineConfig, devices } from '@playwright/test'
-import { browserFiles } from './scripts/browser-files.ts'
+import { browserFiles, chromiumOnly } from './scripts/browser-files.ts'
 
 const port = Number(process.env.PUREJSIMAGE_BROWSER_PORT ?? '4173')
 const suite = process.env.PUREJSIMAGE_BROWSER_SUITE
 const fullBrowserRun = Boolean(process.env.CI) || process.env.PUREJSIMAGE_BROWSER_FULL === '1'
 const nonChromium = browserFiles(suite ?? (fullBrowserRun ? undefined : 'compatibility'))
-nonChromium.testIgnore.push('**/benchmark.pw.ts', '**/scientific-competitors.pw.ts')
+nonChromium.testIgnore.push(...chromiumOnly)
 
 export default defineConfig({
   testDir: './browser-tests',
@@ -19,7 +19,7 @@ export default defineConfig({
   use: {
     baseURL: `http://127.0.0.1:${port}`,
     headless: true,
-    trace: 'retain-on-failure',
+    trace: process.env.CI ? 'on-first-retry' : 'retain-on-failure',
   },
   projects: [
     {
@@ -42,7 +42,10 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: 'node scripts/serve-browser-tests.ts',
+    command:
+      suite === 'photos'
+        ? 'node scripts/serve-browser-photos.ts'
+        : 'node scripts/serve-browser-tests.ts',
     url: `http://127.0.0.1:${port}`,
     reuseExistingServer: false,
     timeout: 120_000,

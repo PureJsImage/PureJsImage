@@ -1,6 +1,6 @@
 import { invalidInput, limitExceeded, truncatedInput, unsupportedOperation } from '../../errors.ts'
 import type { ImageLimitOptions, ImageLimits } from '../../limits.ts'
-import { resolveLimits, validateImageDimensions } from '../../limits.ts'
+import { resolveDeclaredLimits, resolveLimits, validateImageDimensions } from '../../limits.ts'
 import { rasterSampleBytes, type RasterBlock, type RasterSampleType } from '../../raster.ts'
 import {
   createImageSource,
@@ -485,6 +485,7 @@ class MrcRasterDataset implements MrcDataset {
           }
         }
       }
+      if (request.counter) request.counter.tiles += blockHeight
       yield {
         x: region.x,
         y: region.y + localY,
@@ -510,8 +511,9 @@ export const openMrc = async (
   options: Readonly<MrcOpenOptions> = {},
 ): Promise<MrcDataset> => {
   const limits = resolveLimits(options)
+  const declared = resolveDeclaredLimits(options)
   const rowsPerBlock = positiveIntegerOption('rowsPerBlock', options.rowsPerBlock ?? 16)
-  const source = new CountingSource(await createImageSource(input, limits))
+  const source = new CountingSource(await createImageSource(input, declared))
   if (source.size < headerBytes) throw truncatedInput('MRC header is truncated')
   const parsed = parseHeader(await readExactly(source, 0, headerBytes))
   const bytesPerSample = rasterSampleBytes(modeSampleType(parsed.header.MODE))
@@ -524,6 +526,11 @@ export const openMrc = async (
   logicalSizes[parsed.header.MAPC - 1] = parsed.header.NX
   logicalSizes[parsed.header.MAPR - 1] = parsed.header.NY
   logicalSizes[parsed.header.MAPS - 1] = parsed.header.NZ
-  validateImageDimensions(logicalSizes[0] ?? 0, logicalSizes[1] ?? 0, logicalSizes[2] ?? 0, limits)
+  validateImageDimensions(
+    logicalSizes[0] ?? 0,
+    logicalSizes[1] ?? 0,
+    logicalSizes[2] ?? 0,
+    declared,
+  )
   return new MrcRasterDataset(source, parsed, dataOffset, limits, rowsPerBlock)
 }

@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test'
 import sharp from 'sharp'
+import tiffReport from '../benchmark/results/tiff-competitor-conformance.json' with { type: 'json' }
 
 const overflowViewports = [390, 768, 1024, 1280, 1440] as const
 const permittedScrollRegions = ['chart', 'table', 'code', 'tabs', 'chips'] as const
@@ -117,16 +118,18 @@ const assertPermittedInnerScrollOnly = async (page: Page) => {
   expect(result.offenders, 'unpermitted overflow').toEqual([])
 }
 
-for (const width of overflowViewports) {
-  for (const route of documentationRoutes) {
-    test(`contains ${route} at ${width}px with only named inner scrollers`, async ({ page }) => {
-      await page.setViewportSize({ width, height: 1100 })
-      await page.goto(route)
-      await waitForContainment(page)
-      await noHorizontalOverflow(page)
-      await assertPermittedInnerScrollOnly(page)
-    })
-  }
+for (const route of documentationRoutes) {
+  test(`contains ${route} with only named inner scrollers`, async ({ page }) => {
+    for (const width of overflowViewports) {
+      await test.step(`${width}px`, async () => {
+        await page.setViewportSize({ width, height: 1100 })
+        if (width === overflowViewports[0]) await page.goto(route)
+        await waitForContainment(page)
+        await noHorizontalOverflow(page)
+        await assertPermittedInnerScrollOnly(page)
+      })
+    }
+  })
 }
 
 // CI runners fall back to wider fonts than most desktops; DejaVu Sans reproduced a 413px OME-Zarr
@@ -148,7 +151,7 @@ test('links the homepage TIFF results to the complete library comparison', async
 
   const results = page.locator('#tiff-library-comparison')
   await expect(results).toBeVisible()
-  await expect(results).toContainText('2026-11-23')
+  await expect(results).toContainText(tiffReport.generatedAt.slice(0, 10))
   await expect(results).toContainText('104 of 106 TIFF display images')
   await expect(results.locator('table')).toHaveCount(0)
   await results.getByRole('link', { name: 'Compare TIFF libraries' }).click()

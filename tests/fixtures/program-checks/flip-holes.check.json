@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "input": {
+    "path": "tests/fixtures/program-checks/holes.tif",
+    "bytes": 63177,
+    "sha256": "3e7cb22469eb2d0395680ad2d284303c57d51afa98ad4395fa68e67214e81819"
+  },
+  "answeredBy": {
+    "reader": "rasterio 1.5.2 with GDAL 3.12.2",
+    "steps": "Pillow 13.0.0, NumPy 2.5.5, SciPy 1.18.1, scikit-image 0.26.0",
+    "script": "scripts/program-checks/figures.py"
+  },
+  "checks": [
+    {
+      "name": "holes-horizontal",
+      "open": {},
+      "steps": [{ "flip": { "direction": "horizontal" } }],
+      "expect": {
+        "width": 240,
+        "height": 180,
+        "components": 1,
+        "points": [
+          { "at": [0, 0], "values": [null] },
+          { "at": [239, 0], "values": [null] },
+          { "at": [120, 90], "values": [423.6875] },
+          { "at": [80, 179], "values": [457.25] },
+          { "at": [239, 179], "values": [419.8125] }
+        ],
+        "parts": [
+          [2619, 1271911.9375],
+          [2670, 1246312.8125],
+          [2670, 1176968.875],
+          [2184, 950709.5625],
+          [2330, 1117400.5],
+          [1777, 819249.25],
+          [2222, 1015657.625],
+          [2661, 1083262.9375],
+          [2619, 1291595.75],
+          [2668, 1257961.75],
+          [2663, 1133563.0625],
+          [2681, 1229515.875],
+          [2628, 1240407.4375],
+          [2674, 1224604.125],
+          [2669, 1250737.5],
+          [2672, 1064249.625]
+        ]
+      },
+      "tolerance": { "value": 0, "mean": 0, "share": 0 }
+    }
+  ]
+}

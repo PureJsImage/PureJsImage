@@ -2,6 +2,7 @@ import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import {
   formatKibibytes,
+  formatMebibytes,
   type PackageMetric,
   type PackageMetricsDocument,
   packageMetricsPath,
@@ -10,7 +11,6 @@ import {
 } from './bundle-size.ts'
 
 const repositoryDirectory = process.cwd()
-const readmePath = join(repositoryDirectory, 'README.md')
 const docsMetricsPath = join(repositoryDirectory, 'docs-astro/src/data/package-metrics.json')
 const checkOnly = process.argv.includes('--check')
 
@@ -20,29 +20,8 @@ const targetById = (metrics: PackageMetricsDocument, id: string): PackageMetric 
   return target
 }
 
-const scientificFormatAnchors: Readonly<Record<string, string>> = {
-  'Common raster and whole-slide': 'common-raster-whole-slide',
-  'Electron microscopy': 'electron-microscopy',
-  'AFM, SPM, and surface metrology': 'afm-spm-surface-metrology',
-  'Medical and volume interchange': 'medical-volume-interchange',
-  'Spectroscopy and detector interchange': 'spectroscopy-detector-interchange',
-  'Raw numeric interchange': 'raw-numeric-interchange',
-}
-
 const renderScientificReaders = (metrics: PackageMetricsDocument): string => {
   const readersById = new Map(metrics.scientificReaders.map((reader) => [reader.id, reader]))
-  const groups = metrics.scientificReaderGroups.map((group) => {
-    const readers = group.readerIds.map((id) => {
-      const reader = readersById.get(id)
-      if (reader === undefined) throw new Error(`Scientific reader group references ${id}`)
-      return reader
-    })
-    const anchor = scientificFormatAnchors[group.label]
-    if (anchor === undefined)
-      throw new Error(`Scientific reader family has no format anchor: ${group.label}`)
-    const formats = readers.map((reader) => reader.format).join(', ')
-    return `| [${group.label}](https://purejsimage.com/scientific-formats/#${anchor}) | ${readers.length} | ${formats} |`
-  })
   const demoReaders = metrics.liveDemoReaderIds.map((id) => {
     const reader = readersById.get(id)
     if (reader === undefined) throw new Error(`Scientific demo references ${id}`)
@@ -53,13 +32,9 @@ const renderScientificReaders = (metrics: PackageMetricsDocument): string => {
     '',
     '### Scientific readers',
     '',
-    `Import the **${metrics.scientificReaders.length} scientific readers** from \`purejsimage/scientific/readers/*\` or choose a group below. Counts come from the reader manifest and package exports.`,
+    `Import the **${metrics.scientificReaders.length} scientific readers** from \`purejsimage/scientific/readers/*\`. The [format table](formats.md#supported-formats) lists them by field.`,
     '',
-    '| Reader family | Count | Representative formats |',
-    '| --- | ---: | --- |',
-    ...groups,
-    '',
-    'Find imports and supported variants in the [scientific format reference](https://purejsimage.com/scientific-formats/), the [API reference](https://purejsimage.com/api/#scientific), and the machine-readable [capability manifest](capabilities/manifest.json).',
+    'Find imports and supported variants in the [scientific format reference](https://purejsimage.com/scientific-formats/), the [API reference](https://purejsimage.com/api/#scientific), and the machine-readable [capability manifest](../capabilities/manifest.json).',
     '',
     `The browser explorer includes sample files for ${demoReaders.join(', ')}. For other files, its generic tab uses the filename and media type to select likely readers, then checks a limited number of bytes to confirm the format. You can also select a reader yourself.`,
   ].join('\n')
@@ -77,7 +52,7 @@ const renderBundle = (metrics: PackageMetricsDocument): string => {
   return [
     '### Bundle size and npm package size',
     '',
-    `Generated for ${metrics.package.name} ${metrics.package.version}. Use these imports to select an entry point; the table above also includes the geographic API and readers. Per-codec, per-reader, competitor, installed-package and WASM measurements are linked below.`,
+    `Generated for ${metrics.package.name} ${metrics.package.version}. Use these imports to select an entry point; the table above also includes the geographic API and readers. Per-codec, per-reader, competitor, installed-package and WASM measurements are linked below. Core counts \`openImage()\` and \`run()\`, but not the code that they, \`inspect()\` and \`convert()\` load on use. The other entries leave out \`openImage()\` and \`run()\`, because a bundler drops them when an app does not call them.`,
     '',
     '| Bundle | Import | Minified JS | gzip | Brotli |',
     '| --- | --- | ---: | ---: | ---: |',
@@ -88,7 +63,169 @@ const renderBundle = (metrics: PackageMetricsDocument): string => {
     '',
     `The ${metrics.wasmAssets.length} optional AVIF, JPEG, PNG, WebP, and resize accelerator assets total ${formatKibibytes(wasmRawBytes)} raw WASM and are loaded only through explicit accelerator imports. See the unpacked package total above; these assets are separate from the JavaScript transfer sizes.`,
     '',
-    '[Complete size and footprint tables →](https://purejsimage.com/performance/#package-footprint) · [Machine-readable package metrics](benchmark/generated/package-metrics.json)',
+    '[Complete size and footprint tables →](https://purejsimage.com/performance/#package-footprint) · [Machine-readable package metrics](../benchmark/generated/package-metrics.json)',
+  ].join('\n')
+}
+
+const repository = 'https://github.com/PureJsImage/PureJsImage/blob/main'
+
+interface Component {
+  readonly target: string
+  readonly name: string
+  readonly guide: string
+  readonly use: string
+}
+
+const components: Readonly<Record<string, readonly Component[]>> = {
+  'Read, convert and measure': [
+    {
+      target: 'core',
+      name: 'Core',
+      guide: `${repository}/docs/index.md`,
+      use: '`inspect`, `convert`, `openImage`, `run` and `createImageLibrary`',
+    },
+    {
+      target: 'convert',
+      name: 'Convert',
+      guide: `${repository}/docs/convert.md`,
+      use: 'A new size, format or byte limit in one call',
+    },
+    {
+      target: 'blocks',
+      name: 'Blocks',
+      guide: `${repository}/docs/blocks.md`,
+      use: 'Find, count, measure and draw objects',
+    },
+    {
+      target: 'operations',
+      name: 'Operations',
+      guide: `${repository}/docs/operations-and-extensions.md`,
+      use: 'Descriptions of each operation, and your own',
+    },
+  ],
+  'Edit and encode images': [
+    {
+      target: 'codecs-web',
+      name: 'Web codecs',
+      guide: `${repository}/docs/formats.md#image-codecs`,
+      use: 'JPEG, PNG, WebP and AVIF. Each one has its own import too',
+    },
+    {
+      target: 'codecs-all',
+      name: 'All stable codecs',
+      guide: `${repository}/docs/formats.md#image-codecs`,
+      use: 'Every codec in the table above except HEIC',
+    },
+    {
+      target: 'worker',
+      name: 'Web Worker',
+      guide: `${repository}/docs/browser-support.md#run-a-thumbnail-in-a-web-worker`,
+      use: 'Resize and encode away from the page',
+    },
+    {
+      target: 'encode-to-size',
+      name: 'Byte limits',
+      guide: `${repository}/docs/image-pipeline.md#fit-a-file-under-a-byte-limit`,
+      use: 'JPEG and WebP files under a size you choose',
+    },
+    {
+      target: 'variants',
+      name: 'Several sizes',
+      guide: `${repository}/docs/image-pipeline.md#make-several-sizes-from-one-upload`,
+      use: 'Many outputs from one read of the source',
+    },
+    {
+      target: 'smart-crop',
+      name: 'Smart crop',
+      guide: `${repository}/docs/image-pipeline.md#pick-a-crop-or-trim-transparent-borders`,
+      use: 'Pick a crop or trim transparent borders',
+    },
+    {
+      target: 'text',
+      name: 'Text',
+      guide: `${repository}/docs/image-pipeline.md#add-text`,
+      use: 'Draw text with a TrueType font',
+    },
+    {
+      target: 'hdr',
+      name: 'HDR',
+      guide: `${repository}/docs/hdr-surgery.md`,
+      use: 'Gain maps, PQ and HLG output',
+    },
+    {
+      target: 'jpegxl-specialized',
+      name: 'JPEG XL tools',
+      guide: `${repository}/docs/jpeg-xl.md`,
+      use: 'Exact JPEG recovery, 16-bit data and progressive reading',
+    },
+  ],
+  'Science and maps': [
+    {
+      target: 'scientific',
+      name: 'Scientific datasets',
+      guide: `${repository}/docs/scientific-datasets.md#scientific-datasets`,
+      use: 'Original values with axes and units',
+    },
+    {
+      target: 'scientific-readers-all',
+      name: 'All scientific readers',
+      guide: 'https://purejsimage.com/scientific-formats/',
+      use: 'Every scientific format. Each one has its own import too',
+    },
+    {
+      target: 'scientific-writer-ome-zarr',
+      name: 'OME-Zarr writer',
+      guide: `${repository}/docs/ome-zarr-stack.md`,
+      use: 'Calibrated stacks for microscopy',
+    },
+    {
+      target: 'geo',
+      name: 'Geographic rasters',
+      guide: `${repository}/docs/scientific-datasets.md#geographic-rasters`,
+      use: 'Map coordinates, windows and grids',
+    },
+    {
+      target: 'geo-readers-all',
+      name: 'All geographic readers',
+      guide: 'https://purejsimage.com/geo/',
+      use: 'GeoTIFF, GeoZarr, NetCDF and the rest',
+    },
+    {
+      target: 'analysis',
+      name: 'Analysis',
+      guide: `${repository}/docs/built-in-analysis-operations.md`,
+      use: 'Statistics, profiles, regions and projections',
+    },
+    {
+      target: 'analysis-measurements',
+      name: 'Verified measurements',
+      guide: 'https://purejsimage.com/scientific/measurements/',
+      use: 'Measure a region and check the saved result later',
+    },
+  ],
+}
+
+const renderComponents = (metrics: PackageMetricsDocument): string => {
+  const wasmBytes = metrics.wasmAssets.reduce((sum, asset) => sum + asset.rawBytes, 0)
+  const whole = targetById(metrics, 'purejsimage-all')
+  const size = (bytes: number) => formatKibibytes(bytes).replace(' ', '&nbsp;')
+  return [
+    'Import only what you use. Sizes are for one import on its own, bundled for browsers.',
+    '',
+    ...Object.entries(components).flatMap(([group, rows]) => [
+      `### ${group}`,
+      '',
+      '| Component | Import | What it is for | Minified | gzip |',
+      '| --- | --- | --- | ---: | ---: |',
+      ...rows.map(({ target: id, name, guide, use }) => {
+        const target = targetById(metrics, id)
+        const path = target.entry.packageExports?.[0]
+        if (path === undefined) throw new Error(`Component ${id} has no public import`)
+        return `| [${name}](${guide}) | \`${path}\` | ${use} | ${size(target.minifiedJsBytes)} | ${size(target.gzipBytes)} |`
+      }),
+      '',
+    ]),
+    `The sizes of Core, Convert and Blocks cover the part that loads first. The code for a format or a step loads when a call needs it. The whole package takes ${formatMebibytes(whole.unpackedPackageBytes)} on disk and installs no other package. The ${metrics.wasmAssets.length} optional WASM files are ${formatMebibytes(wasmBytes)} together and load only when you import them.`,
   ].join('\n')
 }
 
@@ -98,7 +235,7 @@ const replaceRegion = (source: string, id: string, content: string): string => {
   const startIndex = source.indexOf(start)
   const endIndex = source.indexOf(end)
   if (startIndex < 0 || endIndex < 0 || endIndex < startIndex) {
-    throw new Error(`README is missing package metrics markers for ${id}`)
+    throw new Error(`Missing package metrics markers for ${id}`)
   }
   const before = source.slice(0, startIndex + start.length)
   const after = source.slice(endIndex)
@@ -125,16 +262,15 @@ if (!docsMetricsMatch) {
   await writeFile(docsMetricsPath, expectedDocsMetrics)
 }
 
-const currentReadme = await readFile(readmePath, 'utf8')
-const expectedReadme = replaceRegion(
-  replaceRegion(currentReadme, 'scientific-readers', renderScientificReaders(metrics)),
-  'bundle',
-  renderBundle(metrics),
-)
-if (checkOnly) {
-  if (currentReadme !== expectedReadme) {
-    throw new Error('README generated package metrics blocks are stale')
-  }
-} else if (currentReadme !== expectedReadme) {
-  await writeFile(readmePath, expectedReadme)
+for (const [name, id, content] of [
+  ['docs/scientific-datasets.md', 'scientific-readers', renderScientificReaders(metrics)],
+  ['docs/performance-and-size.md', 'bundle', renderBundle(metrics)],
+  ['README.md', 'components', renderComponents(metrics)],
+] as const) {
+  const path = join(repositoryDirectory, name)
+  const current = await readFile(path, 'utf8')
+  const expected = replaceRegion(current, id, content)
+  if (current === expected) continue
+  if (checkOnly) throw new Error(`${name} has stale package metrics`)
+  await writeFile(path, expected)
 }

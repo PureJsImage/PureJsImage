@@ -33,6 +33,54 @@ exact URL in the experiment log. Keep private analytics exports outside git.
   lockfile-only mentions and our own projects. Record a link, task and date for
   each independent example. Never add telemetry to the package.
 
+## Find developers through the tools they use
+
+The [integration packages](integrations.md) let people add image processing to
+Jimp, Express, Uppy, Node-RED, webpack, Vite or Astro. Each package
+has a local example, a README and a page under
+[/integrations/](../docs-astro/src/pages/integrations/).
+Keep the core examples available for people who want to assemble their own pipeline.
+After each release, test the npm instructions and add the registry link. Check
+the host project's listing rules before asking for a listing.
+
+On December 15, 2026, we published version 0.1.0 of
+[Jimp WebP](https://www.npmjs.com/package/@purejsimage/jimp-webp),
+[Express](https://www.npmjs.com/package/@purejsimage/express),
+[Uppy](https://www.npmjs.com/package/@purejsimage/uppy) and
+[Node-RED](https://www.npmjs.com/package/@purejsimage/node-red).
+All four installed with PureJsImage 0.24.0 in fresh projects. The tarballs
+matched the [tested commit](https://github.com/PureJsImage/PureJsImage/commit/5bed788d503a2bc59df96514acbed251aa1c4455)
+and all 32 consumer tests passed. Exclude these verification installs from
+counts of independent projects.
+
+Later that day, we released version 0.1.0 of
+[webpack](https://www.npmjs.com/package/@purejsimage/webpack),
+[Vite](https://www.npmjs.com/package/@purejsimage/vite) and
+[Astro](https://www.npmjs.com/package/@purejsimage/astro).
+The [same commit](https://github.com/PureJsImage/PureJsImage/commit/697eb7a23577f9e4fedade718cd426113bfcbac3)
+updated the READMEs and npm search keywords for Jimp WebP, Express, Uppy and
+Node-RED in version 0.1.1. Core stayed at 0.24.0.
+
+On December 16, 2026, we published Astro, Vite and webpack 0.1.1 and
+Jimp WebP, Express, Uppy and Node-RED 0.1.2. All seven support PureJsImage
+0.25.x and 0.24.x. The seven npm downloads matched the tested tarballs
+byte for byte. Fresh installs resolved PureJsImage 0.25.0.
+
+Start a separate 28-day baseline for each release. Repeat at 56 and 84 days.
+Save the date range, package version, evidence link and any missing data.
+
+| Question | Measurement |
+| --- | --- |
+| Which packages get installed? | Query npm downloads separately for each scoped name and for `purejsimage`. A single installation can fetch both. Never add these counts together or subtract them to estimate direct users. |
+| Who uses them in an application? | Verify a public import and a real call site. Count each independent application once and record which packages it uses. Exclude our own workspaces, demos, tests, forks, mirrors and lockfile mentions. |
+| Who distributes them? | Inspect the published manifests of third-party npm dependents for direct runtime dependencies. Exclude all first-party packages, including every `@purejsimage/*` dependent of core. Keep this count separate from applications. |
+| Do people keep using them? | Recheck each project after 28 and 84 days for an active integration, a repeat release or a version upgrade. Record removals and unknowns separately. |
+| Where do visitors come from? | Compare directory referrals, npm referrals and organic search by package page. Track directory acceptance separately. A missing referrer leaves the source unknown. |
+| Can readers finish the task? | Compare engaged visits and available example and source clicks with the number of landing sessions. Repeat each example from an empty project. Count reproducible bug reports, fixes and voluntary confirmations of successful use separately. |
+
+Keep all measurement outside the runtime. Use recurring setup problems and
+verified usage to revisit the [next package ranking](integration-roadmap.md).
+
 ## Search topics and experiments
 
 Treat every query as a hypothesis. A developer's question can establish a use
@@ -121,13 +169,13 @@ A copy or a click cannot tell us if the package ran successfully.
 | Change | Status | Evidence needed next |
 | --- | --- | --- |
 | Raw pixels and Canvas | Available in 0.21.0 | Check queries and user-initiated saves or copies. |
-| JPEG upload and Node thumbnail guides, links and site events | Shipped December 12 in [#39](https://github.com/a-r-d/PureJsImage/pull/39) and [#40](https://github.com/a-r-d/PureJsImage/pull/40) | Verify event receipt in Analytics. Keep automated sessions out of counts. |
-| Homepage task finder, guides and blog with RSS | Deployed December 12 at [e033d953](https://github.com/a-r-d/PureJsImage/commit/e033d9530af8a6fae697e6011ae4ee20297fba38) | Compare each new landing page with its first 28 days. |
+| JPEG upload and Node thumbnail guides, links and site events | Shipped December 12 in [#39](https://github.com/PureJsImage/PureJsImage/pull/39) and [#40](https://github.com/PureJsImage/PureJsImage/pull/40) | Verify event receipt in Analytics. Keep automated sessions out of counts. |
+| Homepage task finder, guides and blog with RSS | Deployed December 12 at [e033d953](https://github.com/PureJsImage/PureJsImage/commit/e033d9530af8a6fae697e6011ae4ee20297fba38) | Compare each new landing page with its first 28 days. |
 | Community support | Initial replies sent by the maintainer | Follow up on reproducible problems. Keep drafts and contact history private. |
-| [Migration playground](../examples/migrations/playground/), [React upload](../examples/react-upload/) and [server examples](../examples/image-endpoints/) | Merged in [#43](https://github.com/a-r-d/PureJsImage/pull/43). Both StackBlitz links resolve. | Test the first interaction inside StackBlitz after a clean install. A successful link check only verifies the URL. |
-| [EXIF test kit](../docs-astro/src/pages/exif-orientation-test.astro) and [browser experiment](../docs-astro/src/pages/blog/browser-exif-orientation.astro) | Merged in [#43](https://github.com/a-r-d/PureJsImage/pull/43) | Compare the ZIP and CSV with the repository files and try the CSS toggle in the target browser before citing results. |
+| [Migration playground](../examples/migrations/playground/), [React upload](../examples/react-upload/) and [server examples](../examples/image-endpoints/) | Merged in [#43](https://github.com/PureJsImage/PureJsImage/pull/43). Both StackBlitz links resolve. | Test the first interaction inside StackBlitz after a clean install. A successful link check only verifies the URL. |
+| [EXIF test kit](../docs-astro/src/pages/exif-orientation-test.astro) and [browser experiment](../docs-astro/src/pages/blog/browser-exif-orientation.astro) | Merged in [#43](https://github.com/PureJsImage/PureJsImage/pull/43) | Compare the ZIP and CSV with the repository files and try the CSS toggle in the target browser before citing results. |
 | [Method links](../docs-astro/src/pages/api.astro) | Checked six common methods on phones and desktops, with and without scripts | Use a method link in a relevant answer. Check that the reader can reach a runnable example even with the reference filtered. |
-| [WebP in Jimp](../examples/jimp-webp/) | Read, resized and wrote images with Jimp 1.7.0 and 2.3.0 | Look for reports from existing Jimp projects. Consider a separate package if two independent projects ask for one. |
+| [WebP in Jimp](../examples/jimp-webp/) | Read, resized and wrote images with Jimp 1.7.0 and 2.3.0 | Try the [package](../packages/jimp-webp/) in an existing Jimp project and record any setup or compatibility issues. |
 | [Worker upgrade](../examples/worker-upgrade/) | Compared 0.17.0 and 0.21.0 in Miniflare. Measured peak memory separately in Node.js. | Ask for one independent run with the same input and settings before extending the comparison. Keep deployed Worker measurements separate. |
 | [JPEG byte limits in webpack](../examples/webpack-jpeg-budget/) | The same 1400 × 864 input passed a 150,000-byte cap and failed a 100,000-byte cap with a warm cache. | Check whether an existing build can adopt the rule alongside its other minimizers. Record the webpack version and any setup errors. |
 | [Nifra backend](../examples/nifra/) | Tested orientation, transparency, size limits and cache validation in the 5.19.0 router | Recheck format negotiation before offering the example upstream. This release chooses WebP even for `image/webp;q=0`. |
@@ -140,9 +188,9 @@ A copy or a click cannot tell us if the package ran successfully.
 | [Canvas crop measurements](../docs-astro/public/fixtures/exif/crop-results.csv) | Linux Playwright WebKit differed on 18 of 24 partial crops. Drawing with a negative offset matched the reference on all three engines. | Check a physical iPhone with both a scaled and an original-size crop. |
 
 The migration, Worker, webpack and Nifra examples landed in
-[#44](https://github.com/a-r-d/PureJsImage/pull/44). The Astro, Deno and
-Node-RED examples use 0.21.0. The similarity example needs the repository
-build until the new entry point ships.
+[#44](https://github.com/PureJsImage/PureJsImage/pull/44). The Astro, Deno and
+Node-RED examples use 0.22.0. The similarity example uses the `purejsimage/similarity` entry point in
+0.22.0.
 
 For each review record the URL, window, source, counts, one observation, one
 change and the next review date. Mark inaccessible reports as unknown. Keep
@@ -198,10 +246,10 @@ sites omit the referrer, so a missing referral cannot rule out visits.
 ## A first contribution
 
 Three people contributed six pull requests for the first five starter issues.
-[PR #57](https://github.com/a-r-d/PureJsImage/pull/57) merged all six, including
+[PR #57](https://github.com/PureJsImage/PureJsImage/pull/57) merged all six, including
 two solutions to the same search problem. The
-[mirrored crop](https://github.com/a-r-d/PureJsImage/issues/45) and
-[transparent logo recipe](https://github.com/a-r-d/PureJsImage/issues/52)
+[mirrored crop](https://github.com/PureJsImage/PureJsImage/issues/45) and
+[transparent logo recipe](https://github.com/PureJsImage/PureJsImage/issues/52)
 show how a fixture, expected pixels and one test command can define a small task.
 For the next round, check open pull requests as well as issue comments before
 suggesting a task. Link the [setup instructions](../CONTRIBUTING.md#tests-and-benchmarks).

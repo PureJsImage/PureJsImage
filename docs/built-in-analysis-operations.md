@@ -30,7 +30,7 @@ Every initial operation has semantic version `1`.
 | Operation ID | Input to output | Numeric policy |
 | --- | --- | --- |
 | `purejsimage.analysis.select-resolution-level` | multiresolution dataset to single-level dataset | Bit-exact lazy forwarding with selected per-axis lengths and calibration; the level remains in derived identity and provenance. |
-| `purejsimage.analysis.crop` | dataset to dataset | Preserves sample type, components, units, calibration, and no-data. Linear origins and lookup/label subsets move with the crop. |
+| `purejsimage.analysis.crop` | dataset to dataset | Preserves sample type, components, units, calibration, and no-data. Linear origins and lookup/label subsets move with the crop. An uncalibrated axis keeps its source sample numbers and drops its unit when the crop starts after sample 0. |
 | `purejsimage.analysis.resample` | selected plane to 2D dataset | `displayAxes` and `fixedIndices` select one source plane. Nearest defaults to the input sample type. Bilinear requires Float32 or Float64 and defaults to Float32. Invalid samples either propagate or are ignored with weight renormalization. |
 | `purejsimage.analysis.slice` | dataset to dataset | Preserves exact samples while selecting any two labeled axes and fixing every remaining axis. |
 | `purejsimage.analysis.projection` | dataset to dataset | Min/max default to preserving the input type. Mean defaults to Float64. Invalid/no-data handling is explicit (`ignore` or `propagate`). |
@@ -60,11 +60,11 @@ visits reduction indices in ascending order while retaining only the output tile
 flags, and Float64 accumulation needed for that tile.
 
 ROI reductions traverse tiles in global row-major order. Statistics use Welford accumulation.
-Percentiles are exact when the finite selection fits `percentileMaxSamples`; larger selections use a
-bounded deterministic row-major reservoir and record the approximation and sample count in result
-metadata. ROI masks exist only for the current tile. Automatic histograms make the mathematically
-required range pass explicit, then request the same tiles so the bounded runtime cache can satisfy
-the counting pass.
+Percentiles are exact when the finite selection fits `percentileMaxSamples`. A larger selection keeps
+a fixed pseudorandom sample of pixel positions, so tile size and tile order do not change the result.
+Each kept sample uses 12 bytes. Result metadata records the approximation and sample count. ROI masks
+exist only for the current tile. Automatic histograms make the mathematically required range pass
+explicit, then request the same tiles so the bounded runtime cache can satisfy the counting pass.
 
 Line profiles generate the complete bounded sampling plan, group nearest/bilinear pixel
 contributions by the normal source tile that owns each pixel, and read each source tile once. A
@@ -72,11 +72,22 @@ dense line therefore scales with intersected source tiles rather than producing 
 per sample. Bilinear samples crossing a tile boundary accumulate their four weighted contributions
 from adjacent normal tiles before applying the invalid/no-data policy.
 
-`NumericTile` storage preserves every `uint64` as `bigint`, but the current quantitative result
-operations produce number-backed scalar, histogram, and profile values. They reject a `uint64`
-sample above `Number.MAX_SAFE_INTEGER` instead of silently rounding it. `noDataValue` and numeric
-operation parameters are also numbers, so fully exact quantitative `uint64` analysis above
+`NumericTile` storage preserves every `uint64` and `int64` as `bigint`, but the current quantitative
+result operations produce number-backed scalar, histogram, and profile values. They reject a 64-bit
+sample outside the safe integer range instead of silently rounding it. `noDataValue` and numeric
+operation parameters are also numbers, so fully exact quantitative 64-bit analysis beyond
 2^53 - 1 requires future bigint- or decimal-string-aware result and parameter contracts.
+
+## Map coordinates and missing values
+
+A derived dataset keeps the map transform, its inverse and the bounds while both map axes are still
+output axes. The transform moves with a crop and scales with a resample. A slice or projection that
+removes a map axis also removes the transform.
+
+Operations skip samples that match `noDataValue`, one of `otherNoDataValues` or the no-data marker of
+the spatial reference. They also skip samples outside `validRange`. All of these are stored numbers. A
+marker can differ between components. Crop, slice, and operations that preserve the sample type keep
+them. Masks, labels, and floating-point outputs do not have the source markers.
 
 Resample and Gaussian blur descriptors contain only the selected display axes. Their output reads
 therefore use an empty fixed-index list; requesting an alternate source axis is rejected instead of

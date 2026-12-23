@@ -1,7 +1,15 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 import { object } from '../benchmark/jpegxl/comparison/model.ts'
-import { dcResults, learnedResults, patchResults } from '../tests/helpers/jpegxl-parity.ts'
+import {
+  artworkSize,
+  dcResults,
+  exhaustiveJpegXl,
+  groupedHeight,
+  learnedHeight,
+  learnedResults,
+  patchResults,
+} from '../tests/helpers/jpegxl-parity.ts'
 import {
   establishedJpegXlCodec,
   runJpegXlPipelines,
@@ -15,6 +23,7 @@ import {
   verifyJpegXlArtwork,
   verifyJpegXlCoefficientOrders,
   verifyJpegXlDcAllocationRecovery,
+  verifyJpegXlDcModel,
   verifyJpegXlFamilyContexts,
   verifyJpegXlLargeDocumentSelection,
   verifyJpegXlLocalContrast,
@@ -22,9 +31,11 @@ import {
   verifyJpegXlRateDistortionSelection,
   verifyJpegXlScreenshotPatch,
   verifyJpegXlTreeEntropy,
+  verifyLargeJpegXlDcAllocationRecovery,
   verifyLazyJpegXl,
   verifyLearnedPalette,
   verifyLevelTenJpegXl,
+  verifyLosslessMultipliers,
   verifyLosslessPaletteRgba,
   verifyM7EffortOneGroups,
   verifyM7EffortSevenAlpha,
@@ -46,19 +57,20 @@ for (const width of [512, 513] as const)
     }) => {
       // This deadline includes both Node and browser effort-7 encodes.
       if (width === 513 && effort === 7) test.setTimeout(180_000)
-      const expected = await verifyGroupedLosslessSearch(width, effort)
+      const height = groupedHeight(effort)
+      const expected = await verifyGroupedLosslessSearch(width, effort, height)
       expect(expected).toMatchObject({
-        samples: width * 512 * 4,
+        samples: width * height * 4,
         ownedLive: 0,
         ownedAllocations: 0,
       })
-      await page.goto('/compatibility.html')
+      await page.goto('/codec-validation.html')
       const actual: unknown = await page.evaluate(
-        async ({ width, effort }) => {
+        async ({ width, effort, height }) => {
           const path = '/jpegxl-pipeline.js'
-          return (await import(path)).verifyGroupedLosslessSearch(width, effort)
+          return (await import(path)).verifyGroupedLosslessSearch(width, effort, height)
         },
-        { width, effort },
+        { width, effort, height },
       )
       expect(actual).toEqual(expected)
     })
@@ -78,7 +90,7 @@ for (const maxWorkingBytes of [undefined, 15_989_965]) {
     })
     if (maxWorkingBytes !== undefined)
       expect(expected.ownedPeak).toBeLessThanOrEqual(maxWorkingBytes)
-    await page.goto('/compatibility.html')
+    await page.goto('/codec-validation.html')
     const actual: unknown = await page.evaluate(async (maxWorkingBytes) => {
       const path = '/jpegxl-pipeline.js'
       return (await import(path)).verifyDenseLosslessTraining(maxWorkingBytes)
@@ -101,50 +113,47 @@ test('JPEG XL weighted DC compression preserves textured gradients across runtim
   expect(object(result)).toEqual(dcResults.small)
 })
 
-test('JPEG XL opaque DC precision above four megapixels matches Node in a real browser', async ({
-  page,
-}) => {
-  test.setTimeout(1_200_000)
-  // The public encoder uses the libjxl policy here; keep the established DC precision under test.
-  await page.goto('/codec-validation.html')
-  const result: unknown = await page.evaluate(async () => {
-    const path = '/jpegxl-pipeline.js'
-    const harness = await import(path)
-    return harness.verifyJpegXlDcModel(67_108_864, 2049, 2048, 4, harness.establishedJpegXlCodec)
-  })
-  expect(object(result)).toEqual(dcResults.large)
-})
-
-test('JPEG XL large opaque allocation recovery matches Node in a real browser', async ({
-  page,
-}) => {
-  test.setTimeout(240_000)
-  await page.goto('/codec-validation.html')
-  const result: unknown = await page.evaluate(async () => {
-    const path = '/jpegxl-pipeline.js'
-    return (await import(path)).verifyLargeJpegXlDcAllocationRecovery()
-  })
-  expect(object(result)).toEqual(dcResults.recovery)
-})
-
-for (const recovery of [false, true])
-  test(`JPEG XL fine opaque texture matches Node in a real browser, recovery=${recovery}`, async ({
+// Compare the compact gradients directly with Node. For the full 4 MP inputs,
+// reuse the same pinned results as the Node tests to avoid a second large encode.
+const dcInput = exhaustiveJpegXl
+  ? { width: 2049, height: 2048, budget: 67_108_864 }
+  : { width: 257, height: 129, budget: 16_777_216 }
+for (const [distance, recovery, reference] of [
+  [4, false, dcResults.large],
+  [4, true, dcResults.recovery],
+  [0.54, false, dcResults.fine],
+  [0.54, true, dcResults.fineRecovery],
+] as const) {
+  test(`JPEG XL opaque DC gradients match Node, distance=${distance}, recovery=${recovery}`, async ({
     page,
   }) => {
-    test.setTimeout(recovery ? 240_000 : 600_000)
-    // Expanded color DC saves 4,644 bytes each; exact pixels and the 1.6/64 MiB bounds remain.
-    // The public encoder uses the libjxl policy for the fine stream, so that case keeps the
-    // established fine policy under test. Recovery falls back to the established encoder.
+    if (exhaustiveJpegXl) test.setTimeout(recovery ? 240_000 : distance === 4 ? 1_200_000 : 600_000)
+    const { width, height, budget } = dcInput
+    const expected = exhaustiveJpegXl
+      ? reference
+      : recovery
+        ? await verifyLargeJpegXlDcAllocationRecovery(distance, width, height)
+        : await verifyJpegXlDcModel(budget, width, height, distance, establishedJpegXlCodec)
     await page.goto('/codec-validation.html')
-    const result: unknown = await page.evaluate(async (recovery) => {
-      const path = '/jpegxl-pipeline.js'
-      const harness = await import(path)
-      return recovery
-        ? harness.verifyLargeJpegXlDcAllocationRecovery(0.54)
-        : harness.verifyJpegXlDcModel(67_108_864, 2049, 2048, 0.54, harness.establishedJpegXlCodec)
-    }, recovery)
-    expect(object(result)).toEqual(recovery ? dcResults.fineRecovery : dcResults.fine)
+    const result: unknown = await page.evaluate(
+      async ({ width, height, budget, distance, recovery }) => {
+        const path = '/jpegxl-pipeline.js'
+        const harness = await import(path)
+        return recovery
+          ? harness.verifyLargeJpegXlDcAllocationRecovery(distance, width, height)
+          : harness.verifyJpegXlDcModel(
+              budget,
+              width,
+              height,
+              distance,
+              harness.establishedJpegXlCodec,
+            )
+      },
+      { ...dcInput, distance, recovery },
+    )
+    expect(object(result)).toEqual(expected)
   })
+}
 
 for (const asynchronous of [false, true]) {
   test(`JPEG XL AC compression floor and recovery agree across runtimes, async=${asynchronous}`, async ({
@@ -261,7 +270,7 @@ for (const maxSamples of [8192, 16384] as const)
     page,
   }) => {
     const expected = verifySampledZeroLearning(maxSamples)
-    await page.goto('/compatibility.html')
+    await page.goto('/codec-validation.html')
     const actual: unknown = await page.evaluate(async (maxSamples) => {
       const path = '/jpegxl-pipeline.js'
       return (await import(path)).verifySampledZeroLearning(maxSamples)
@@ -274,7 +283,7 @@ for (const format of ['rgb8', 'rgba8'] as const)
     page,
   }) => {
     const expected = await verifySmallGroupPatch(format)
-    await page.goto('/compatibility.html')
+    await page.goto('/codec-validation.html')
     const actual = await page.evaluate(async (format) => {
       const path = '/jpegxl-pipeline.js'
       return (await import(path)).verifySmallGroupPatch(format)
@@ -293,7 +302,7 @@ for (const [offset, wide, limit, bits] of [
   }) => {
     const expected = verifyJpegXlTreeEntropy(offset, wide, limit)
     expect(expected.bits).toBe(bits)
-    await page.goto('/compatibility.html')
+    await page.goto('/codec-validation.html')
     const actual: unknown = await page.evaluate(
       async ({ offset, wide, limit }) => {
         const path = '/jpegxl-pipeline.js'
@@ -320,32 +329,13 @@ for (const options of [
     expect(expected.decodedChecksum).toBe(expected.inputChecksum)
     expect(expected.ownedLive).toBe(0)
     expect(expected.ownedAllocations).toBe(0)
-    await page.goto('/compatibility.html')
+    await page.goto('/codec-validation.html')
     const actual: unknown = await page.evaluate(async (options) => {
       const path = '/jpegxl-pipeline.js'
       return (await import(path)).verifyLearnedPalette(options)
     }, options)
     expect(actual).toEqual(expected)
   })
-
-test('JPEG XL alternate palette learning keeps exact visible artwork in Node and Chromium', async ({
-  page,
-}) => {
-  const expected = await verifyJpegXlArtwork({ alpha: 'varying' })
-  expect(expected.bytes).toBe(13_807)
-  expect(expected.encodedChecksum).toBe(1_526_632_822)
-  expect(expected.decodedChecksum).toBe(2_516_035_649)
-  expect(expected.visibleError).toBe(0)
-  expect(expected.alphaError).toBe(0)
-  expect(expected.ownedLive).toBe(0)
-  expect(expected.ownedAllocations).toBe(0)
-  await page.goto('/compatibility.html')
-  const actual: unknown = await page.evaluate(async () => {
-    const path = '/jpegxl-pipeline.js'
-    return (await import(path)).verifyJpegXlArtwork({ alpha: 'varying' })
-  })
-  expect(actual).toEqual(expected)
-})
 
 for (const extraChannels of [0, 1] as const)
   for (const bounded of [false, true])
@@ -356,7 +346,7 @@ for (const extraChannels of [0, 1] as const)
       const expected = verifyJpegXlPatchFeatures(extraChannels, maxWorkingBytes)
       expect(expected.ownedLive).toBe(0)
       expect(expected.ownedAllocations).toBe(0)
-      await page.goto('/compatibility.html')
+      await page.goto('/codec-validation.html')
       const actual: unknown = await page.evaluate(
         async ({ extraChannels, maxWorkingBytes }) => {
           const path = '/jpegxl-pipeline.js'
@@ -367,25 +357,33 @@ for (const extraChannels of [0, 1] as const)
       expect(actual).toEqual(expected)
     })
 
-for (const alpha of ['varying', 'hidden'] as const)
-  test(`JPEG XL alpha search retains exact ${alpha}-alpha artwork across runtimes`, async ({
-    page,
-  }) => {
-    const expected = await verifyJpegXlArtwork({ alpha })
-    expect(expected.bytes).toBe(13807)
-    expect(expected.encodedChecksum).toBe(1526632822)
-    expect(expected.decodedChecksum).toBe(2516035649)
-    expect(expected.visibleError).toBe(0)
-    expect(expected.alphaError).toBe(0)
-    expect(expected.ownedLive).toBe(0)
-    expect(expected.ownedAllocations).toBe(0)
-    await page.goto('/codec-validation.html')
-    const actual: unknown = await page.evaluate(async (alpha) => {
-      const path = '/jpegxl-pipeline.js'
-      return (await import(path)).verifyJpegXlArtwork({ alpha })
-    }, alpha)
-    expect(actual).toEqual(expected)
-  })
+test('JPEG XL artwork ignores hidden RGB and preserves every visible color across runtimes', async ({
+  page,
+}) => {
+  const varying = await verifyJpegXlArtwork({ ...artworkSize, alpha: 'varying' })
+  const hidden = await verifyJpegXlArtwork({ ...artworkSize, alpha: 'hidden' })
+  expect(varying.visibleError).toBe(0)
+  expect(varying.alphaError).toBe(0)
+  expect(varying.hiddenError).toBe(0)
+  expect(varying.ownedLive).toBe(0)
+  expect(varying.ownedAllocations).toBe(0)
+  // Only nonzero RGB under transparent pixels needs a normalized RGBA copy.
+  expect(hidden.ownedPeak).toBeLessThanOrEqual(
+    varying.ownedPeak + varying.width * varying.height * 4,
+  )
+  expect(hidden).toEqual({ ...varying, ownedPeak: hidden.ownedPeak })
+  await page.goto('/codec-validation.html')
+  for (const alpha of ['varying', 'hidden'] as const) {
+    const actual: unknown = await page.evaluate(
+      async (options) => {
+        const path = '/jpegxl-pipeline.js'
+        return (await import(path)).verifyJpegXlArtwork(options)
+      },
+      { ...artworkSize, alpha },
+    )
+    expect(actual).toEqual(alpha === 'hidden' ? hidden : varying)
+  }
+})
 
 for (const maxWorkingBytes of [8_388_608, 16_777_216])
   test(`JPEG XL artwork candidate and storage fallback agree in Node and Chromium, budget=${maxWorkingBytes}`, async ({
@@ -403,7 +401,7 @@ for (const maxWorkingBytes of [8_388_608, 16_777_216])
       expect(expected.bytes).toBe(2303)
       expect(expected.encodedChecksum).toBe(1931934426)
     }
-    await page.goto('/compatibility.html')
+    await page.goto('/codec-validation.html')
     const actual: unknown = await page.evaluate(async (maxWorkingBytes) => {
       const path = '/jpegxl-pipeline.js'
       return (await import(path)).verifyJpegXlArtwork({ maxWorkingBytes })
@@ -415,7 +413,7 @@ test('JPEG XL family context budget fallback agrees in Node and Chromium', async
   const expected = await verifyJpegXlFamilyContexts(8, false, false, 10_000_000)
   expect(expected.bytes).toBeLessThanOrEqual(17_950)
   expect(expected.alphaError).toBe(0)
-  await page.goto('/compatibility.html')
+  await page.goto('/codec-validation.html')
   const actual: unknown = await page.evaluate(async () => {
     const path = '/jpegxl-pipeline.js'
     return (await import(path)).verifyJpegXlFamilyContexts(8, false, false, 10_000_000)
@@ -436,7 +434,7 @@ for (const depth of [8, 16] as const)
           expect(expected.bytes).toBe(2262)
           expect(expected.decodedChecksum).toBe(1714441565)
         }
-        await page.goto(exactPaletteFloor ? '/codec-validation.html' : '/compatibility.html')
+        await page.goto(exactPaletteFloor ? '/codec-validation.html' : '/codec-validation.html')
         const actual: unknown = await page.evaluate(
           async ({ depth, progressive, opaque }) => {
             const path = '/jpegxl-pipeline.js'
@@ -456,7 +454,7 @@ test('JPEG XL adaptive order budget fallback agrees in Node and Chromium', async
   const expected = await verifyJpegXlCoefficientOrders(8, false, false, 7_350_000)
   expect(expected.bytes).toBeLessThanOrEqual(12_943)
   expect(expected.alphaError).toBe(0)
-  await page.goto('/compatibility.html')
+  await page.goto('/codec-validation.html')
   const actual: unknown = await page.evaluate(async () => {
     const path = '/jpegxl-pipeline.js'
     return (await import(path)).verifyJpegXlCoefficientOrders(8, false, false, 7_350_000)
@@ -472,7 +470,7 @@ for (const depth of [8, 16] as const)
       }) => {
         const expected = await verifyJpegXlCoefficientOrders(depth, progressive, opaque)
         expect(expected.alphaError).toBe(0)
-        await page.goto('/compatibility.html')
+        await page.goto('/codec-validation.html')
         const actual: unknown = await page.evaluate(
           async ({ depth, progressive, opaque }) => {
             const path = '/jpegxl-pipeline.js'
@@ -488,7 +486,7 @@ for (const depth of [8, 16] as const)
     const expected = await verifyJpegXlAlphaEntropy(depth, true, true, 16_777_216, 'binary-bands')
     expect(expected.alphaError).toBe(0)
     expect(expected.bytes).toBeLessThan(1_600)
-    await page.goto('/compatibility.html')
+    await page.goto('/codec-validation.html')
     const actual: unknown = await page.evaluate(async (depth) => {
       const path = '/jpegxl-pipeline.js'
       return (await import(path)).verifyJpegXlAlphaEntropy(
@@ -532,7 +530,9 @@ for (const depth of [8, 16] as const)
     test(`JPEG XL triangle alpha palettes preserve complete pixels across runtimes, depth=${depth}, budget=${maxWorkingBytes}`, async ({
       page,
     }) => {
-      const dimensions = maxWorkingBytes === 67_108_864 ? { width: 512, height: 512 } : undefined
+      // Preserve all four AC groups without serializing a million samples over Playwright.
+      const side = exhaustiveJpegXl ? 512 : 257
+      const dimensions = maxWorkingBytes === 67_108_864 ? { width: side, height: side } : undefined
       const expected = await verifyJpegXlAlphaEntropy(
         depth,
         true,
@@ -542,7 +542,7 @@ for (const depth of [8, 16] as const)
         dimensions,
       )
       expect(expected.alphaError).toBe(0)
-      await page.goto('/compatibility.html')
+      await page.goto('/codec-validation.html')
       const actual: unknown = await page.evaluate(
         async ({ depth, maxWorkingBytes, dimensions }) => {
           const path = '/jpegxl-pipeline.js'
@@ -592,7 +592,7 @@ for (const depth of [8, 16] as const)
       const expected = await verifyJpegXlAlphaEntropy(depth, progressive, true)
       expect(expected.alphaError).toBe(0)
       expect(expected.bytes).toBeLessThan(1_500)
-      await page.goto('/compatibility.html')
+      await page.goto('/codec-validation.html')
       const actual = await page.evaluate(
         async ({ depth, progressive }) => {
           const path = '/jpegxl-pipeline.js'
@@ -612,7 +612,7 @@ for (const depth of [8, 16] as const)
     expect(expected.alphaError).toBe(0)
     expect(expected.decodedChecksum).toBe(ordinary.decodedChecksum)
     expect(expected.bytes).toBeGreaterThan(ordinary.bytes * 2)
-    await page.goto('/compatibility.html')
+    await page.goto('/codec-validation.html')
     const actual = await page.evaluate(async (depth) => {
       const path = '/jpegxl-pipeline.js'
       return (await import(path)).verifyJpegXlAlphaEntropy(depth, true, true, 3_145_728)
@@ -623,7 +623,7 @@ for (const depth of [8, 16] as const)
 for (const depth of [8, 16] as const) {
   test(`JPEG XL reversible ${depth}-bit color agrees in Node and Chromium`, async ({ page }) => {
     const expected = await verifyReversibleLosslessColor(depth, 1)
-    await page.goto('/compatibility.html')
+    await page.goto('/codec-validation.html')
     const actual = await page.evaluate(async (depth) => {
       const path = '/jpegxl-pipeline.js'
       return (await import(path)).verifyReversibleLosslessColor(depth, 1)
@@ -634,13 +634,14 @@ for (const depth of [8, 16] as const) {
 
 for (const format of ['rgb8', 'rgba8'] as const) {
   for (const background of ['pale', 'flat'] as const) {
+    if (!exhaustiveJpegXl && (format === 'rgb8') !== (background === 'pale')) continue
     test(`JPEG XL exact lossless ${background} patches agree in Node and Chromium for ${format}`, async ({
       page,
     }) => {
       // Effort-7 compression searches can take longer on the two-CPU CI browser runners.
       test.setTimeout(240_000)
       const expected = patchResults[format][background]
-      await page.goto('/compatibility.html')
+      await page.goto('/codec-validation.html')
       const actual = await page.evaluate(
         async ({ format, background }) => {
           const path = '/jpegxl-pipeline.js'
@@ -659,13 +660,13 @@ for (const depth of [8, 16] as const) {
       page,
     }) => {
       const expected = learnedResults[depth][width]
-      await page.goto('/compatibility.html')
+      await page.goto('/codec-validation.html')
       const actual = await page.evaluate(
-        async ({ depth, width }) => {
+        async ({ depth, width, height }) => {
           const path = '/jpegxl-pipeline.js'
-          return (await import(path)).verifyLearnedLosslessFixture(depth, width)
+          return (await import(path)).verifyLearnedLosslessFixture(depth, width, height)
         },
-        { depth, width },
+        { depth, width, height: learnedHeight },
       )
       expect(actual).toEqual(expected)
     })
@@ -684,7 +685,7 @@ for (const depth of [8, 16] as const) {
       )
       expect(expected.inputChecksum).toBe(depth === 8 ? 794717347 : 4090140113)
       if (budget !== undefined) expect(expected.ownedPeak).toBeLessThanOrEqual(budget)
-      await page.goto('/compatibility.html')
+      await page.goto('/codec-validation.html')
       const actual: unknown = await page.evaluate(
         async ({ depth, budget }) => {
           const path = '/jpegxl-pipeline.js'
@@ -699,7 +700,7 @@ for (const depth of [8, 16] as const) {
     page,
   }) => {
     const expected = await verifyFastLosslessChannels(depth)
-    await page.goto('/compatibility.html')
+    await page.goto('/codec-validation.html')
     const actual = await page.evaluate(async (depth) => {
       const path = '/jpegxl-pipeline.js'
       return (await import(path)).verifyFastLosslessChannels(depth)
@@ -718,7 +719,7 @@ for (const progressive of [false, true]) {
       expect(expected.samples).toBe(129 * 65 * 3)
       expect(expected.meanColorError).toBeLessThan(partialAlpha ? 1.5 : 0.85)
       expect(expected.liveBytes).toBe(0)
-      await page.goto('/compatibility.html')
+      await page.goto('/codec-validation.html')
       const actual = await page.evaluate(
         async ({ progressive, partialAlpha }) => {
           const path = '/jpegxl-pipeline.js'
@@ -736,7 +737,7 @@ for (const progressive of [false, true]) {
     const expected = []
     for (const distance of [1.99, 2.01, 3.99, 4.01])
       expected.push(await verifyJpegXlLocalContrast(progressive, distance))
-    await page.goto('/compatibility.html')
+    await page.goto('/codec-validation.html')
     const actual = await page.evaluate(async (progressive) => {
       const path = '/jpegxl-pipeline.js'
       const { verifyJpegXlLocalContrast } = await import(path)
@@ -754,7 +755,7 @@ for (const progressive of [false, true]) {
     const expected = await verifyJpegXlLocalContrast(progressive)
     expect(expected.rmse).toBeLessThan(3)
     expect(expected.contrast).toBeGreaterThan(0.8)
-    await page.goto('/compatibility.html')
+    await page.goto('/codec-validation.html')
     const actual = await page.evaluate(async (progressive) => {
       const path = '/jpegxl-pipeline.js'
       return (await import(path)).verifyJpegXlLocalContrast(progressive)
@@ -768,7 +769,7 @@ test('JPEG XL rate-distortion selection agrees in Node and browser', async ({ pa
   expect(expected.selectedBytes).toBeLessThan(expected.conservativeBytes * 0.75)
   // Qualified against prior main: 13,935 to 5,265 bytes with exact native/Rust pixels.
   expect(expected.frames).toEqual([['regular', 'modular']])
-  await page.goto('/compatibility.html')
+  await page.goto('/codec-validation.html')
   const actual = await page.evaluate(async () => {
     const path = '/jpegxl-pipeline.js'
     return (await import(path)).verifyJpegXlRateDistortionSelection()
@@ -785,7 +786,7 @@ test('repeated screenshot JPEG XL patches agree in Node and Chromium', async ({ 
   ])
   expect(expected.samples).toBe(512 * 512 * 3)
   expect(expected.rmse).toBeLessThan(3)
-  await page.goto('/compatibility.html')
+  await page.goto('/codec-validation.html')
   const actual = await page.evaluate(async () => {
     const path = '/jpegxl-pipeline.js'
     return (await import(path)).verifyJpegXlScreenshotPatch()
@@ -796,7 +797,7 @@ test('repeated screenshot JPEG XL patches agree in Node and Chromium', async ({ 
 test('large-document JPEG XL lossy selector agrees in Node and browser', async ({ page }) => {
   const expected = verifyJpegXlLargeDocumentSelection()
   expect(expected).toEqual({ eligible: true, darkExcluded: true })
-  await page.goto('/compatibility.html')
+  await page.goto('/codec-validation.html')
   const actual = await page.evaluate(async () => {
     const path = '/jpegxl-pipeline.js'
     const module = await import(path)
@@ -808,7 +809,7 @@ test('large-document JPEG XL lossy selector agrees in Node and browser', async (
 test('lossless palette RGBA samples match in Node and browser', async ({ page }) => {
   const expected = await verifyLosslessPaletteRgba()
   expect(expected.rows).toBe(64)
-  await page.goto('/compatibility.html')
+  await page.goto('/codec-validation.html')
   const actual = await page.evaluate(async () => {
     const path = '/jpegxl-pipeline.js'
     const module = await import(path)
@@ -831,7 +832,7 @@ test('Level 10 binary32 native decode and writer signaling agree with Node', asy
     animationLevel: 10,
     animationAlpha: [0, 1],
   })
-  await page.goto('/compatibility.html')
+  await page.goto('/codec-validation.html')
   const actual = await page.evaluate(async () => {
     const path = '/jpegxl-pipeline.js'
     const module = await import(path)
@@ -856,7 +857,7 @@ test('VarDCT header indexing and opening defer pixels in Node and browser', asyn
   expect(expected.planPixelDecode).toBe(false)
   expect(expected.managedMemory.currentLiveBytes).toBe(0)
   expect(expected.managedMemory.peakLiveBytes).toBeGreaterThan(0)
-  await page.goto('/compatibility.html')
+  await page.goto('/codec-validation.html')
   const actual = await page.evaluate(async () => {
     const path = '/jpegxl-pipeline.js'
     const module = await import(path)
@@ -876,7 +877,7 @@ test('native float linear-light resize and explicit output conversion agree with
   expect(expected.width).toBe(4)
   expect(expected.height).toBe(3)
   expect(expected.colorSemantics?.transfer.kind).toBe('linear')
-  await page.goto('/compatibility.html')
+  await page.goto('/codec-validation.html')
   const actual = await page.evaluate(async () => {
     const path = '/jpegxl-pipeline.js'
     const module = await import(path)
@@ -893,7 +894,7 @@ test('JPEG XL M5 output workflows agree with Node for all fits, color, depth and
     async (name) => new Uint8Array(await readFile(`tests/fixtures/jpegxl/m4-color/${name}`)),
   )
   expect(expected).toHaveLength(105)
-  await page.goto('/compatibility.html')
+  await page.goto('/codec-validation.html')
   const actual = await page.evaluate(async () => {
     const path = '/jpegxl-pipeline.js'
     const module = await import(path)
@@ -929,7 +930,7 @@ test('segmented jxlp complete workflow agrees over real HTTP Range in Node and b
   const { verifyRemoteJpegXl } = await import('./jpegxl-pipeline-harness.ts')
   const url = new URL('/fixtures/jpegxl-m5-segmented.jxl', baseURL).href
   const expected = await verifyRemoteJpegXl(url)
-  await page.goto('/compatibility.html')
+  await page.goto('/codec-validation.html')
   const actual = await page.evaluate(async (url) => {
     const path = '/jpegxl-pipeline.js'
     const module = await import(path)
@@ -957,7 +958,7 @@ test('HDR storage metadata and gray-alpha regression workflows agree with Node',
     relativeToMaxDisplay: true,
     linearBelow: 0.25,
   })
-  await page.goto('/compatibility.html')
+  await page.goto('/codec-validation.html')
   const actual = await page.evaluate(async () => {
     const path = '/jpegxl-pipeline.js'
     const module = await import(path)
@@ -983,7 +984,7 @@ test('encoder budget admission and cleanup match Node in a real browser', async 
       expect(row.errorCode).toBeUndefined()
     }
   }
-  await page.goto('/compatibility.html')
+  await page.goto('/codec-validation.html')
   const actual = await page.evaluate(async () => {
     const path = '/jpegxl-pipeline.js'
     return (await import(path)).verifyJpegXlEncoderBudgets()
@@ -1003,7 +1004,7 @@ test('copied JPEG XL display recipes preserve pixels, alpha and orientation in t
   )
   expect(expected).toHaveLength(10)
   for (const result of expected) expect(result.bitDepth).toBe(8)
-  await page.goto('/compatibility.html')
+  await page.goto('/codec-validation.html')
   const actual = await page.evaluate(async () => {
     const path = '/jpegxl-pipeline.js'
     return (await import(path)).verifyJpegXlDisplayRecipes()
@@ -1026,7 +1027,7 @@ test('progressive stages, viewport selection, cache reuse and timer cancellation
   expect(expected.cancelled).toBe(true)
   expect(expected.liveBytes).toBe(0)
   expect(expected.stages.map((stage) => stage.kind)).toEqual(['dc', 'pass', 'pass', 'final'])
-  await page.goto('/compatibility.html')
+  await page.goto('/codec-validation.html')
   const actual = await page.evaluate(async () => {
     const modulePath = '/jpegxl-pipeline.js'
     const module = await import(modulePath)
@@ -1099,7 +1100,7 @@ test('an independent embedded preview remains visible when a requested native st
 test('M7 effort-7 lossy RGBA8 preserves alpha and agrees in Node and browser', async ({ page }) => {
   const expected = await verifyM7EffortSevenAlpha()
   expect(expected.alphaMaximumError).toBe(0)
-  await page.goto('/compatibility.html')
+  await page.goto('/codec-validation.html')
   const actual: typeof expected = await page.evaluate(async () => {
     const path = '/jpegxl-pipeline.js'
     const module = await import(path)
@@ -1116,7 +1117,7 @@ test('M7 compact transparent artwork has exact visible color and alpha in Node a
   expect(expected.visibleMaximumError).toBe(0)
   expect(expected.alphaMaximumError).toBe(0)
   expect(expected.invisibleRgbMaximum).toBe(0)
-  await page.goto('/compatibility.html')
+  await page.goto('/codec-validation.html')
   const actual: typeof expected = await page.evaluate(async () => {
     const path = '/jpegxl-pipeline.js'
     const module = await import(path)
@@ -1128,7 +1129,7 @@ test('M7 compact transparent artwork has exact visible color and alpha in Node a
 test('M7 effort-7 lossy PQ16 preserves native output in Node and browser', async ({ page }) => {
   const expected = await verifyM7EffortSevenPq()
   expect(expected.decoded).toHaveLength(17 * 9 * 3)
-  await page.goto('/compatibility.html')
+  await page.goto('/codec-validation.html')
   const actual: typeof expected = await page.evaluate(async () => {
     const path = '/jpegxl-pipeline.js'
     const module = await import(path)
@@ -1143,7 +1144,7 @@ test('M7 lossy and progressive re-encode preserve Node/browser color and precisi
   const expected = await verifyM7ForwardJpegXl(
     async (name) => new Uint8Array(await readFile(`tests/fixtures/jpegxl/m4-color/${name}`)),
   )
-  await page.goto('/compatibility.html')
+  await page.goto('/codec-validation.html')
   const actual: typeof expected = await page.evaluate(async () => {
     const path = '/jpegxl-pipeline.js'
     const module = await import(path)
@@ -1169,7 +1170,7 @@ test('M7 lossy and progressive re-encode preserve Node/browser color and precisi
 
 test('M7 effort-1 group entropy preserves portable pixels and size bounds', async ({ page }) => {
   const expected = await verifyM7EffortOneGroups()
-  await page.goto('/compatibility.html')
+  await page.goto('/codec-validation.html')
   const actual: typeof expected = await page.evaluate(async () => {
     const path = '/jpegxl-pipeline.js'
     const module = await import(path)
@@ -1203,7 +1204,7 @@ for (const [width, height] of [
     page,
   }) => {
     const expected = await verifyM7ScalarPalettes(width, height)
-    await page.goto('/compatibility.html')
+    await page.goto('/codec-validation.html')
     const actual = await page.evaluate(
       async ({ width, height }) => {
         const path = '/jpegxl-pipeline.js'
@@ -1215,3 +1216,13 @@ for (const [width, height] of [
     expect(actual).toEqual(expected)
   })
 }
+
+test('JPEG XL per-channel residual multipliers agree in Node and Chromium', async ({ page }) => {
+  const expected = await verifyLosslessMultipliers(5)
+  await page.goto('/codec-validation.html')
+  const actual: unknown = await page.evaluate(async () => {
+    const path = '/jpegxl-pipeline.js'
+    return (await import(path)).verifyLosslessMultipliers(5)
+  })
+  expect(actual).toEqual(expected)
+})

@@ -515,7 +515,8 @@ const readRanges = (
   readonly minimums: readonly number[]
   readonly maximums: readonly number[]
 } => {
-  if (header.version < 4 || header.depth === 1) {
+  // Version 4 introduced typed ranges even for a single component.
+  if (header.version < 4) {
     return Object.freeze({ minimums: [header.minimum], maximums: [header.maximum] })
   }
   const minimums: number[] = []
@@ -859,11 +860,15 @@ interface DecodedLercBlob {
   readonly blobSize: number
 }
 
-const decodeLercBlob = (input: Uint8Array, previousMask?: Uint8Array): DecodedLercBlob => {
+const decodeLercBlob = (
+  input: Uint8Array,
+  remaining: number,
+  previousMask?: Uint8Array,
+): DecodedLercBlob => {
   const { header, reader } = parseHeader(input)
-
-  const mask = readMask(reader, header, previousMask)
   const outputBytes = header.width * header.height * header.depth * dataTypeBytes(header.dataType)
+  if (outputBytes > remaining) throw invalidInput('LERC samples exceed the segment extent')
+  const mask = readMask(reader, header, previousMask)
   const data = new Uint8Array(outputBytes)
   const output = new DataView(data.buffer)
   let ranges: { readonly minimums: readonly number[]; readonly maximums: readonly number[] } =
@@ -910,13 +915,14 @@ const decodeLercBlob = (input: Uint8Array, previousMask?: Uint8Array): DecodedLe
   })
 }
 
-export const decodeLerc2 = (input: Uint8Array): LercDecodeResult => {
+export const decodeLerc2 = (input: Uint8Array, maxOutputBytes = 0x7fff_ffff): LercDecodeResult => {
   const blobs: LercDecodeResult[] = []
   let offset = 0
   let priorRemaining: number | undefined
   let previousMask: Uint8Array | undefined
   while (offset < input.byteLength) {
-    const decoded = decodeLercBlob(input.subarray(offset), previousMask)
+    const decoded = decodeLercBlob(input.subarray(offset), maxOutputBytes, previousMask)
+    maxOutputBytes -= decoded.result.data.byteLength
     if (priorRemaining !== undefined && priorRemaining !== decoded.blobsMore + 1) {
       throw invalidInput('LERC concatenated blob count is inconsistent')
     }

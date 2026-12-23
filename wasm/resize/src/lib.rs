@@ -154,6 +154,9 @@ fn prepare_filter(
         (0, 0, 0)
     };
     FILTER.with_borrow_mut(|f| {
+        // Release the previous geometry before allocating its replacement.
+        // Otherwise both rings can occupy linear memory during reconfiguration.
+        *f = Filter::default();
         *f = Filter {
             channels,
             filtered,
@@ -785,7 +788,9 @@ fn render_vertical(f: &mut Filter, count: usize, from: usize, to: usize) {
         } else {
             255.
         };
-        let alpha = f64::from(alpha).clamp(0., 255.);
+        // Lanczos can overshoot full coverage. Clamp only the stored byte
+        // so the premultiplied color is divided by its actual weight.
+        let alpha = f64::from(alpha);
         let scale = if alpha > 0. { 255. / alpha } else { 0. };
         for c in 0..3 {
             out[c] = byte(f64::from(pixel[c]) * scale);
@@ -884,6 +889,8 @@ pub extern "C" fn box_prepare(width: u32, channels: u32, factor: u32) -> u32 {
         return 0;
     }
     BOX.with_borrow_mut(|b| {
+        // Free the old sums before allocating the next pair.
+        *b = BoxFilter::default();
         *b = BoxFilter {
             channels: channels as usize,
             factor: factor as usize,

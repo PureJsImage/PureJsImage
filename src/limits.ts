@@ -6,7 +6,7 @@ export interface ImageLimits {
   maxPixels: number
   maxInputBytes: number
   maxFrames: number
-  /** Optional limit on total canvas pixels for whole GIF, APNG and WebP animations. */
+  /** Optional limit on total canvas pixels when decoding a whole animation. */
   maxAnimationPixels?: number
   /** WebP lossless and compressed alpha Huffman tables per frame. Defaults to 8 MiB. */
   maxWebpHuffmanBytes?: number
@@ -15,11 +15,14 @@ export interface ImageLimits {
 
 export type ImageLimitOptions = Partial<ImageLimits>
 
+// Keep writer defaults independent of the source size accepted by the readers.
+export const defaultOutputBytes = 128 * 1024 * 1024
+
 const defaults = Object.freeze({
   maxWidth: 100_000,
   maxHeight: 100_000,
   maxPixels: 268_435_456,
-  maxInputBytes: 134_217_728,
+  maxInputBytes: 268_435_456,
   maxFrames: 1_000,
   maxWebpHuffmanBytes: 8 * 1024 * 1024,
   maxDecodedBytes: 1_073_741_824,
@@ -39,7 +42,8 @@ export const resolveImageLimit = (
   name: keyof typeof defaults,
 ): number => positiveInteger(name, options[name] ?? defaults[name])
 
-export const resolveLimits = (options: ImageLimitOptions = {}): Readonly<ImageLimits> => {
+export const resolveLimits = (options?: ImageLimitOptions): Readonly<ImageLimits> => {
+  if (options === undefined) return defaults
   const limits: ImageLimits = { ...defaults }
   for (const name of [
     'maxWidth',
@@ -56,6 +60,23 @@ export const resolveLimits = (options: ImageLimitOptions = {}): Readonly<ImageLi
   if (maxAnimationPixels !== undefined)
     limits.maxAnimationPixels = positiveInteger('maxAnimationPixels', maxAnimationPixels)
   return Object.freeze(limits)
+}
+
+/**
+ * Limits on the sizes that a file declares, for a reader that holds only the region it is asked
+ * for. A size counts only when the caller limits it. Use `resolveLimits` for what a read holds.
+ */
+export const resolveDeclaredLimits = (options: ImageLimitOptions = {}): Readonly<ImageLimits> => {
+  const none = Number.MAX_SAFE_INTEGER
+  return resolveLimits({
+    ...options,
+    maxWidth: options.maxWidth ?? none,
+    maxHeight: options.maxHeight ?? none,
+    maxPixels: options.maxPixels ?? none,
+    maxInputBytes: options.maxInputBytes ?? none,
+    maxFrames: options.maxFrames ?? none,
+    maxDecodedBytes: options.maxDecodedBytes ?? none,
+  })
 }
 
 // Called on known frame counts before allocating a compositor. Small frame rectangles

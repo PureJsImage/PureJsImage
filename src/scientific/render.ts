@@ -1,6 +1,6 @@
 import { combineAbortSignals } from '../abort.ts'
-import type { EvidenceContext } from '../evidence.ts'
 import { invalidInput } from '../errors.ts'
+import type { EvidenceContext } from '../evidence.ts'
 import type { PixelBlock } from '../pixel.ts'
 import type {
   NormalizedScientificPlaneReadRequest,
@@ -8,16 +8,12 @@ import type {
   ScientificDataset,
   ScientificPlaneReadRequest,
 } from './dataset.ts'
-import { normalizeScientificPlaneReadRequest } from './dataset.ts'
+import { normalizeScientificPlaneReadRequest, resolveScientificPlaneComponents } from './dataset.ts'
 import { isScientificDataset } from './dataset-adapters.ts'
 import type { MultidimensionalRasterDataset, RasterPlaneRequest } from './legacy-dataset.ts'
-import type { NumericArray, NumericTile, NumericTileSource } from './numeric-tile.ts'
-import {
-  rasterBlockToNumericTile,
-  resolveNumericTileSource,
-  validateNumericTile,
-} from './numeric-tile.ts'
 import { type ScientificPalette, scientificPaletteTable } from './palettes.ts'
+import { type ScalarNoData, scalarNoData, usableScalar } from './scalar-no-data.ts'
+import { readLegacyScalarStrips, readScalarStrips, type ScalarStrip } from './scalar-strips.ts'
 
 export type ScientificDisplayScale = 'linear' | 'log' | 'sqrt' | 'asinh'
 
@@ -166,7 +162,7 @@ export interface ScientificHistogram {
 
 interface ScalarRow {
   readonly y: number
-  readonly values: Exclude<NumericArray, BigUint64Array | BigInt64Array>
+  readonly values: ScalarStrip['data']
   readonly offset: number
   readonly width: number
 }
@@ -176,22 +172,11 @@ interface ResolvedScalarPlane {
   readonly y: number
   readonly width: number
   readonly height: number
-  readonly noDataValue?: number
+  readonly missing: ScalarNoData
   readonly channel?: number
   readonly selection?: NormalizedScientificPlaneReadRequest
-  read(): AsyncIterable<NumericTile>
+  read(): AsyncIterable<ScalarStrip>
 }
-
-const numericSource = (
-  dataset: ScientificDataset,
-  evidence: EvidenceContext | undefined,
-): NumericTileSource =>
-  resolveNumericTileSource(dataset, {
-    ...(dataset.descriptor.sampleType === 'uint64' || dataset.descriptor.sampleType === 'int64'
-      ? { targetSampleType: 'float64' }
-      : {}),
-    ...(evidence === undefined ? {} : { evidence }),
-  })
 
 const isScientificPlaneOptions = (
   options:
@@ -247,16 +232,8 @@ const resolveLegacyPlane = (
     width,
     height,
     channel: options.plane.c,
-    ...(dataset.noDataValue === undefined ? {} : { noDataValue: dataset.noDataValue }),
-    read: async function* () {
-      for await (const block of dataset.readPlane(request)) {
-        yield rasterBlockToNumericTile(block, {
-          ...(block.format.sampleType === 'uint64' || block.format.sampleType === 'int64'
-            ? { targetSampleType: 'float64' }
-            : {}),
-        })
-      }
-    },
+    missing: scalarNoData(dataset),
+    read: () => readLegacyScalarStrips(dataset, request),
   }
 }
 
@@ -281,68 +258,29 @@ const resolveScientificPlane = (
     ...(options.height === undefined ? {} : { height: options.height }),
   }
   const normalized = normalizeScientificPlaneReadRequest(dataset.descriptor, request)
-  const source = numericSource(dataset, options.evidence)
   return {
     x: normalized.x,
     y: normalized.y,
     width: normalized.width,
     height: normalized.height,
     selection: normalized,
-    ...(dataset.descriptor.noDataValue === undefined
-      ? {}
-      : { noDataValue: dataset.descriptor.noDataValue }),
-    read: () =>
-      source.readNumericTiles({
-        ...normalized,
-        ...(dataset.descriptor.sampleType === 'uint64' || dataset.descriptor.sampleType === 'int64'
-          ? { targetSampleType: 'float64' }
-          : {}),
-      }),
+    missing: scalarNoData(dataset.descriptor, normalized.resolutionLevel),
+    read: () => readScalarStrips(dataset, normalized, options.evidence),
   }
 }
 
 const scalarRows = async function* (plane: ResolvedScalarPlane): AsyncGenerator<ScalarRow> {
-  const expectedX = plane.x
-  const expectedWidth = plane.width
-  let expectedY = plane.y
-  for await (const tile of plane.read()) {
-    try {
-      if (
-        tile.x !== expectedX ||
-        tile.y !== expectedY ||
-        tile.width !== expectedWidth ||
-        tile.componentCount !== 1
-      ) {
-        throw invalidInput('Scientific dataset emitted non-contiguous plane blocks')
+  for await (const strip of plane.read()) {
+    for (let row = 0; row < strip.height; row += 1) {
+      yield {
+        y: strip.y + row,
+        values: strip.data,
+        offset: row * strip.rowStrideElements,
+        width: strip.width,
       }
-      validateNumericTile(tile)
-      if (tile.data instanceof BigUint64Array || tile.data instanceof BigInt64Array) {
-        throw invalidInput(
-          'Scientific 64-bit integer values must be exactly convertible to float64',
-        )
-      }
-      for (let row = 0; row < tile.height; row += 1) {
-        yield {
-          y: tile.y + row,
-          values: tile.data,
-          offset: row * tile.rowStrideElements,
-          width: tile.width,
-        }
-      }
-      expectedY += tile.height
-    } finally {
-      tile.release()
     }
   }
-  const requestedEnd = plane.y + plane.height
-  if (expectedY !== requestedEnd)
-    throw invalidInput('Scientific dataset emitted an incomplete plane')
 }
-
-const usableValue = (value: number, noDataValue: number | undefined): boolean =>
-  Number.isFinite(value) &&
-  (noDataValue === undefined ||
-    (Number.isNaN(noDataValue) ? !Number.isNaN(value) : value !== noDataValue))
 
 interface RangeScan {
   readonly range: ScientificRenderRange
@@ -361,6 +299,63 @@ interface StatisticsScan {
 
 const percentileIndex = (length: number, percentile: number): number =>
   Math.max(0, Math.min(length - 1, Math.round((percentile / 100) * (length - 1))))
+
+const displayRange = (min: number, max: number): ScientificRenderRange => {
+  if (min === Number.POSITIVE_INFINITY)
+    throw invalidInput('Scientific plane contains no finite display samples')
+  if (min !== max) return { min, max }
+  const delta = min === 0 ? 1 : Math.abs(min) * 0.5
+  return { min: min - delta, max: max + delta }
+}
+
+const moments = (
+  finiteSamples: number,
+  invalidSamples: number,
+  mean: number,
+  sumSquaredDifferences: number,
+): StatisticsScan => ({
+  finiteSamples,
+  invalidSamples,
+  mean: finiteSamples === 0 ? Number.NaN : mean,
+  // With an explicit range and no usable values the variance is 0 / 0 (NaN).
+  standardDeviation: Math.sqrt(sumSquaredDifferences / finiteSamples),
+})
+
+// Dataset range and Welford moments can share the same bounded tile stream.
+const scanRangeAndMoments = async (
+  plane: ResolvedScalarPlane,
+  signal: AbortSignal | undefined,
+): Promise<RangeScan & StatisticsScan> => {
+  let minimum = Number.POSITIVE_INFINITY
+  let maximum = Number.NEGATIVE_INFINITY
+  let finiteSamples = 0
+  let invalidSamples = 0
+  let mean = 0
+  let sumSquaredDifferences = 0
+  for await (const row of scalarRows(plane)) {
+    const end = row.offset + row.width
+    for (let index = row.offset; index < end; index++) {
+      const value = row.values[index] ?? Number.NaN
+      if (!usableScalar(value, plane.missing)) {
+        invalidSamples++
+        continue
+      }
+      minimum = Math.min(minimum, value)
+      maximum = Math.max(maximum, value)
+      finiteSamples++
+      const delta = value - mean
+      mean += delta / finiteSamples
+      sumSquaredDifferences += delta * (value - mean)
+    }
+  }
+  const range = displayRange(minimum, maximum)
+  signal?.throwIfAborted()
+  return {
+    range,
+    sampledValues: 0,
+    ...moments(finiteSamples, invalidSamples, mean, sumSquaredDifferences),
+  }
+}
 
 const scanRange = async (
   plane: ResolvedScalarPlane,
@@ -384,7 +379,8 @@ const scanRange = async (
   const totalPixels = plane.width * plane.height
   const sampleStride =
     range.mode === 'percentile' ? Math.max(1, Math.ceil(totalPixels / maxSamples)) : 1
-  const samples = new Float64Array(maxSamples)
+  const samples = new Float64Array(Math.min(totalPixels, maxSamples))
+  let nextSample = 0
   let sampledValues = 0
   let minimum = Number.POSITIVE_INFINITY
   let maximum = Number.NEGATIVE_INFINITY
@@ -394,37 +390,27 @@ const scanRange = async (
     const end = row.offset + row.width
     for (let index = row.offset; index < end; index += 1) {
       const value = row.values[index] ?? Number.NaN
-      if (usableValue(value, plane.noDataValue)) {
+      if (usableScalar(value, plane.missing)) {
         finiteSamples += 1
         minimum = Math.min(minimum, value)
         maximum = Math.max(maximum, value)
-        if (
-          range.mode === 'percentile' &&
-          ordinal % sampleStride === 0 &&
-          sampledValues < samples.length
-        ) {
-          samples[sampledValues] = value
-          sampledValues += 1
+        // Take the first usable value in each stride, even if it starts on missing data.
+        if (range.mode === 'percentile' && ordinal >= nextSample) {
+          samples[sampledValues++] = value
+          nextSample = (Math.floor(ordinal / sampleStride) + 1) * sampleStride
         }
       }
       ordinal += 1
     }
   }
-  if (finiteSamples === 0) throw invalidInput('Scientific plane contains no finite display samples')
-  if (range.mode === 'percentile') {
-    if (sampledValues === 0) throw invalidInput('Scientific percentile sample is empty')
+  if (sampledValues > 0) {
     const sorted = samples.subarray(0, sampledValues)
     sorted.sort()
     minimum = sorted[percentileIndex(sampledValues, low)] ?? minimum
     maximum = sorted[percentileIndex(sampledValues, high)] ?? maximum
   }
-  if (minimum === maximum) {
-    const delta = minimum === 0 ? 1 : Math.abs(minimum) * 0.5
-    minimum -= delta
-    maximum += delta
-  }
   return {
-    range: { min: minimum, max: maximum },
+    range: displayRange(minimum, maximum),
     finiteSamples,
     sampledValues,
   }
@@ -505,7 +491,8 @@ const scanStatistics = async (
   const samples =
     validated.percentiles.length === 0
       ? undefined
-      : new Float64Array(validated.percentileMaxSamples)
+      : new Float64Array(Math.min(totalPixels, validated.percentileMaxSamples))
+  let nextSample = 0
   let sampledValues = 0
   let finiteSamples = 0
   let invalidSamples = 0
@@ -516,7 +503,7 @@ const scanStatistics = async (
     const end = row.offset + row.width
     for (let index = row.offset; index < end; index += 1) {
       const value = row.values[index] ?? Number.NaN
-      if (!usableValue(value, plane.noDataValue)) {
+      if (!usableScalar(value, plane.missing)) {
         invalidSamples += 1
         ordinal += 1
         continue
@@ -526,49 +513,22 @@ const scanStatistics = async (
         if (value < histogramRange.min) histogramUnderflow += 1
         else if (value > histogramRange.max) histogramOverflow += 1
         else {
-          const histogramIndex =
-            value === histogramRange.max
-              ? histogramCounts.length - 1
-              : Math.floor(((value - histogramRange.min) / histogramSpan) * histogramCounts.length)
+          // Normalizing an in-range sample just below the maximum can also round to 1.
+          const histogramIndex = Math.min(
+            histogramCounts.length - 1,
+            Math.floor(((value - histogramRange.min) / histogramSpan) * histogramCounts.length),
+          )
           histogramCounts[histogramIndex] = (histogramCounts[histogramIndex] ?? 0) + 1
         }
       }
       const delta = value - mean
       mean += delta / finiteSamples
       sumSquaredDifferences += delta * (value - mean)
-      if (samples !== undefined && ordinal % sampleStride === 0 && sampledValues < samples.length) {
-        samples[sampledValues] = value
-        sampledValues += 1
+      if (samples !== undefined && ordinal >= nextSample) {
+        samples[sampledValues++] = value
+        nextSample = (Math.floor(ordinal / sampleStride) + 1) * sampleStride
       }
       ordinal += 1
-    }
-  }
-  if (finiteSamples === 0) {
-    return {
-      finiteSamples: 0,
-      invalidSamples,
-      mean: Number.NaN,
-      standardDeviation: Number.NaN,
-      ...(validated.percentiles.length === 0
-        ? {}
-        : {
-            percentiles: Object.freeze(
-              validated.percentiles.map((percentile) =>
-                Object.freeze({ percentile, value: Number.NaN }),
-              ),
-            ),
-          }),
-      ...(histogramCounts === undefined || histogramEdges === undefined
-        ? {}
-        : {
-            histogram: Object.freeze({
-              range: Object.freeze({ ...histogramRange }),
-              binEdges: histogramEdges,
-              counts: histogramCounts,
-              underflow: histogramUnderflow,
-              overflow: histogramOverflow,
-            }),
-          }),
     }
   }
   let percentiles: readonly ScientificPercentile[] | undefined
@@ -585,10 +545,7 @@ const scanStatistics = async (
     )
   }
   return {
-    finiteSamples,
-    invalidSamples,
-    mean,
-    standardDeviation: Math.sqrt(sumSquaredDifferences / finiteSamples),
+    ...moments(finiteSamples, invalidSamples, mean, sumSquaredDifferences),
     ...(percentiles === undefined ? {} : { percentiles }),
     ...(histogramCounts === undefined || histogramEdges === undefined
       ? {}
@@ -686,6 +643,14 @@ const reliefFactor = (
   return 1 - relief.strength + relief.strength * lit
 }
 
+/** The same colors from last to first. Missing pixels keep their black background. */
+const reversed = (table: Uint8Array): Uint8Array => {
+  const output = new Uint8Array(table.length)
+  for (let color = 0; color < table.length; color += 3)
+    output.set(table.subarray(color, color + 3), table.length - 3 - color)
+  return output
+}
+
 const renderRows = async function* (
   plane: ResolvedScalarPlane,
   range: ScientificRenderRange,
@@ -699,7 +664,7 @@ const renderRows = async function* (
       for (let x = 0; x < row.width; x += 1) {
         const value = row.values[row.offset + x] ?? Number.NaN
         const outputOffset = x * 3
-        if (!usableValue(value, plane.noDataValue)) continue
+        if (!usableScalar(value, plane.missing)) continue
         const paletteOffset = Math.round(scaledValue(value, range, scale) * 255) * 3
         output[outputOffset] = palette[paletteOffset] ?? 0
         output[outputOffset + 1] = palette[paletteOffset + 1] ?? 0
@@ -720,49 +685,49 @@ const renderRows = async function* (
   const materialize = (row: ScalarRow): Float64Array => {
     const output = new Float64Array(row.width)
     for (let x = 0; x < row.width; x += 1) {
-      output[x] = row.values[row.offset + x] ?? Number.NaN
+      const value = row.values[row.offset + x] ?? Number.NaN
+      output[x] = usableScalar(value, plane.missing) ? value : Number.NaN
     }
     return output
   }
-  const iterator = scalarRows(plane)[Symbol.asyncIterator]()
-  const currentResult = await iterator.next()
-  if (currentResult.done) return
-  let previous = materialize(currentResult.value)
-  let currentY = currentResult.value.y
-  let current = previous
-  let nextResult = await iterator.next()
-  while (true) {
-    const next = nextResult.done ? current : materialize(nextResult.value)
-    const output = new Uint8Array(current.length * 3)
-    for (let x = 0; x < current.length; x += 1) {
-      const value = current[x] ?? Number.NaN
-      const outputOffset = x * 3
-      if (!usableValue(value, plane.noDataValue)) {
-        output[outputOffset] = 0
-        output[outputOffset + 1] = 0
-        output[outputOffset + 2] = 0
-        continue
+  const iterator = scalarRows(plane)
+  try {
+    const currentResult = await iterator.next()
+    if (currentResult.done) return
+    let previous = materialize(currentResult.value)
+    let currentY = currentResult.value.y
+    let current = previous
+    let nextResult = await iterator.next()
+    while (true) {
+      const next = nextResult.done ? current : materialize(nextResult.value)
+      const output = new Uint8Array(current.length * 3)
+      for (let x = 0; x < current.length; x += 1) {
+        const value = current[x] ?? Number.NaN
+        const outputOffset = x * 3
+        if (!Number.isFinite(value)) continue
+        const paletteOffset = Math.round(scaledValue(value, range, scale) * 255) * 3
+        const factor = reliefFactor(previous, current, next, x, range, relief)
+        output[outputOffset] = Math.round((palette[paletteOffset] ?? 0) * factor)
+        output[outputOffset + 1] = Math.round((palette[paletteOffset + 1] ?? 0) * factor)
+        output[outputOffset + 2] = Math.round((palette[paletteOffset + 2] ?? 0) * factor)
       }
-      const paletteOffset = Math.round(scaledValue(value, range, scale) * 255) * 3
-      const factor = reliefFactor(previous, current, next, x, range, relief)
-      output[outputOffset] = Math.round((palette[paletteOffset] ?? 0) * factor)
-      output[outputOffset + 1] = Math.round((palette[paletteOffset + 1] ?? 0) * factor)
-      output[outputOffset + 2] = Math.round((palette[paletteOffset + 2] ?? 0) * factor)
+      yield {
+        x: plane.x,
+        y: currentY,
+        width: current.length,
+        height: 1,
+        stride: current.length * 3,
+        format: 'rgb8',
+        data: output,
+      }
+      if (nextResult.done) return
+      previous = current
+      currentY = nextResult.value.y
+      current = next
+      nextResult = await iterator.next()
     }
-    yield {
-      x: plane.x,
-      y: currentY,
-      width: current.length,
-      height: 1,
-      stride: current.length * 3,
-      format: 'rgb8',
-      data: output,
-    }
-    if (nextResult.done) return
-    previous = current
-    currentY = nextResult.value.y
-    current = next
-    nextResult = await iterator.next()
+  } finally {
+    await iterator.return(undefined)
   }
 }
 
@@ -777,12 +742,21 @@ const measureResolvedPlane = async (
   options: Readonly<LegacyScientificPlaneMeasureOptions | ScientificPlaneMeasureOptions>,
 ): Promise<LegacyScientificPlaneMeasurement | ScientificPlaneMeasurement> => {
   const rangeMode = options.range ?? { mode: 'percentile', low: 1, high: 99 }
-  const scan = await scanRange(plane, rangeMode)
   const requestedStatistics = options.statistics
+  const combined =
+    rangeMode.mode === 'dataset' &&
+    requestedStatistics &&
+    requestedStatistics.histogram === undefined &&
+    requestedStatistics.percentiles === undefined &&
+    requestedStatistics.percentileMaxSamples === undefined
+      ? await scanRangeAndMoments(plane, plane.selection?.signal ?? options.signal)
+      : undefined
+  const scan = combined ?? (await scanRange(plane, rangeMode))
   const statistics =
-    requestedStatistics === undefined
+    combined ??
+    (requestedStatistics === undefined
       ? undefined
-      : await scanStatistics(plane, requestedStatistics, scan.range)
+      : await scanStatistics(plane, requestedStatistics, scan.range))
   const histogram = statistics?.histogram
   return Object.freeze({
     range: Object.freeze(scan.range),
@@ -833,6 +807,8 @@ export function measureScientificPlane(
  * percentile ranges measure the selected plane before the returned iterator
  * reads it again for rendering. Call `measureScientificPlane()` and pass its
  * result as an explicit range when an application needs to reuse that scan.
+ * Grayscale draws small values bright when the file says that 0 is white.
+ * `range` counts in stored numbers. A component with a negative scale is drawn from high to low.
  * Display transfer and relief affect display pixels only; relief is hillshading
  * in sample coordinates and does not use physical X/Y spacing.
  */
@@ -861,7 +837,16 @@ export async function renderScientificPlane(
     plane = resolveLegacyPlane(dataset, options)
   }
   const measured = await measureResolvedPlane(plane, options)
-  const palette = scientificPaletteTable(options.palette ?? 'grayscale')
+  const name = options.palette ?? 'grayscale'
+  const table = scientificPaletteTable(name)
+  const component =
+    isScientificDataset(dataset) && isScientificPlaneOptions(options)
+      ? resolveScientificPlaneComponents(dataset.descriptor, options.plane.fixedIndices)[0]
+      : undefined
+  const whiteIsZero = name === 'grayscale' && component?.whiteIsZero === true
+  // With a negative scale, a larger stored number is a smaller value.
+  const falling = (component?.conversion?.scale ?? 1) < 0
+  const palette = whiteIsZero === falling ? table : reversed(table)
   const scale = options.scale ?? 'linear'
   if (scale !== 'linear' && scale !== 'log' && scale !== 'sqrt' && scale !== 'asinh') {
     throw invalidInput(`Unknown scientific display scale ${scale}`)

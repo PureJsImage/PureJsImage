@@ -735,7 +735,8 @@ export interface RgbChromaticities {
 }
 
 const chromaticityXyz = (x: number, y: number): readonly [number, number, number] => {
-  if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || y <= 0 || x + y > 1) {
+  // The file stores five decimals, so x + y can exceed one by a rounding error.
+  if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || y <= 0 || x + y > 1.000011) {
     throw invalidInput('PNG cHRM contains an invalid chromaticity')
   }
   return [x / y, 1, (1 - x - y) / y]
@@ -818,6 +819,18 @@ const chromaticityMatrix = (chromaticities: RgbChromaticities): Float64Array => 
   )
   return multiply3x3(xyzToSrgb, multiply3x3(adaptation, sourceToXyz))
 }
+
+export const describesColorSpace = (chromaticities: RgbChromaticities): boolean => {
+  try {
+    chromaticityMatrix(chromaticities)
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** Browsers show samples unchanged when gAMA alone is within 5% of 1/2.2. */
+export const isSrgbGamma = (gamma: number): boolean => Math.abs(gamma * 2.2 - 1) <= 0.05
 
 export const createPngColorTransform = (
   gamma: number,
@@ -1086,12 +1099,13 @@ const cachedNclxTransforms = new Map<string, RgbIccTransform>()
 export const createNclxSrgbTransform = (
   primaries: number,
   transferCharacteristics: number,
+  entries: 256 | 65536 = 256,
 ): RgbIccTransform => {
   const key = `${primaries}:${transferCharacteristics}`
-  const cached = cachedNclxTransforms.get(key)
+  const cached = entries === 256 && cachedNclxTransforms.get(key)
   if (cached) return cached
-  const curve = Float32Array.from({ length: 256 }, (_, value) =>
-    nclxToLinear(transferCharacteristics, value / 255),
+  const curve = Float32Array.from({ length: entries }, (_, value) =>
+    nclxToLinear(transferCharacteristics, value / (entries - 1)),
   )
   const transform = transformFromMatrixAndCurves(
     chromaticityMatrix(nclxChromaticities(primaries)),
@@ -1099,7 +1113,7 @@ export const createNclxSrgbTransform = (
     curve,
     curve,
   )
-  cachedNclxTransforms.set(key, transform)
+  if (entries === 256) cachedNclxTransforms.set(key, transform)
   return transform
 }
 
@@ -1589,72 +1603,156 @@ const applyRgbLutPixels = (
   }
 }
 
-export const applyRgbIcc = (data: Uint8Array, transform: RgbIccTransform): void => {
+interface IdentityLimits {
+  readonly red: number
+  readonly green: number
+  readonly blue: number
+}
+
+// For a fixed input byte, bound the two unknown contributions using the
+// actual tables (the input curves need not be monotone). Addition is monotone
+// for finite operands. Keep the original R + G + B order, including rounding.
+// If both bounds map back to the byte through our monotone sRGB LUT, so
+// does every combination in between. Return the last unproven byte.
+const lastException = (
+  r: Float32Array,
+  g: Float32Array,
+  b: Float32Array,
+  axis: 0 | 1 | 2,
+  encode: Uint8Array,
+): number => {
+  if (r.length !== 256 || g.length !== 256 || b.length !== 256) return 255
+  const rMin = Math.min(...r),
+    rMax = Math.max(...r)
+  const gMin = Math.min(...g),
+    gMax = Math.max(...g)
+  const bMin = Math.min(...b),
+    bMax = Math.max(...b)
+  if (![rMin, rMax, gMin, gMax, bMin, bMax].every(Number.isFinite)) return 255
+  const fixed = axis === 0 ? r : axis === 1 ? g : b
+  for (let i = 255; i >= 0; i--) {
+    const value = fixed[i] ?? 0
+    const low =
+      (axis === 0 ? value : rMin) + (axis === 1 ? value : gMin) + (axis === 2 ? value : bMin)
+    const high =
+      (axis === 0 ? value : rMax) + (axis === 1 ? value : gMax) + (axis === 2 ? value : bMax)
+    if (encodeLinear(low, encode) !== i || encodeLinear(high, encode) !== i) return i
+  }
+  return -1
+}
+
+// Only freshly parsed, decoder-owned tables are immutable for their
+// lifetime. null marks those waiting for the first sufficiently large block.
+const decoderLimits = new WeakMap<RgbMatrixIccTransform, IdentityLimits | null>()
+export const ownRgbIccTransform = (transform: RgbIccTransform): RgbIccTransform => {
+  if (transform.method === 'matrix' && transform.encode === srgbEncodeLut())
+    decoderLimits.set(transform, null)
+  return transform
+}
+
+const identityLimits = (t: RgbMatrixIccTransform): IdentityLimits | undefined => {
+  const limits = decoderLimits.get(t)
+  if (limits !== null) return limits
+  // Performance heuristic only. Avoid further setup if many exceptions are possible.
+  const maximum = 80
+  const red = lastException(t.redToRed, t.greenToRed, t.blueToRed, 0, t.encode)
+  const green =
+    red > maximum ? 255 : lastException(t.redToGreen, t.greenToGreen, t.blueToGreen, 1, t.encode)
+  const blue =
+    green > maximum ? 255 : lastException(t.redToBlue, t.greenToBlue, t.blueToBlue, 2, t.encode)
+  if (blue > maximum) {
+    decoderLimits.delete(t)
+    return undefined
+  }
+  const result = { red, green, blue }
+  decoderLimits.set(t, result)
+  return result
+}
+
+const matrixByte = (
+  r: Float32Array,
+  g: Float32Array,
+  b: Float32Array,
+  red: number,
+  green: number,
+  blue: number,
+  encode: Uint8Array,
+): number => encodeLinear((r[red] ?? 0) + (g[green] ?? 0) + (b[blue] ?? 0), encode)
+
+const applyRgbPixels = (
+  data: Uint8Array,
+  channels: 3 | 4,
+  stride: number,
+  width: number,
+  height: number,
+  transform: RgbIccTransform,
+): void => {
   if (transform.method === 'lut') {
-    applyRgbLutPixels(data, 3, data.byteLength, data.byteLength / 3, 1, transform)
+    applyRgbLutPixels(data, channels, stride, width, height, transform)
     return
   }
-  for (let offset = 0; offset < data.byteLength; offset += 3) {
-    const red = data[offset] ?? 0
-    const green = data[offset + 1] ?? 0
-    const blue = data[offset + 2] ?? 0
-    data[offset] = encodeLinear(
-      (transform.redToRed[red] ?? 0) +
-        (transform.greenToRed[green] ?? 0) +
-        (transform.blueToRed[blue] ?? 0),
-      transform.encode,
-    )
-    data[offset + 1] = encodeLinear(
-      (transform.redToGreen[red] ?? 0) +
-        (transform.greenToGreen[green] ?? 0) +
-        (transform.blueToGreen[blue] ?? 0),
-      transform.encode,
-    )
-    data[offset + 2] = encodeLinear(
-      (transform.redToBlue[red] ?? 0) +
-        (transform.greenToBlue[green] ?? 0) +
-        (transform.blueToBlue[blue] ?? 0),
-      transform.encode,
-    )
+  // Sample across the block before paying for certification. If all samples
+  // are dark, exceptions can dominate. This only selects the scalar loop.
+  // A prime step visits different channels in packed RGB and RGBA.
+  let limits: IdentityLimits | undefined
+  if (width * height >= 2048) {
+    for (let i = 0; i < data.length; i += 257) {
+      if ((data[i] ?? 0) >= 32) {
+        limits = identityLimits(transform)
+        break
+      }
+    }
+  }
+  const {
+    redToRed,
+    greenToRed,
+    blueToRed,
+    encode,
+    redToGreen,
+    greenToGreen,
+    blueToGreen,
+    redToBlue,
+    greenToBlue,
+    blueToBlue,
+  } = transform
+  for (let row = 0; row < height; row++) {
+    const start = row * stride
+    const end = start + width * channels
+    // Keep per-channel checks out of the scalar fallback.
+    if (!limits) {
+      for (let offset = start; offset < end; offset += channels) {
+        const r = data[offset] ?? 0,
+          g = data[offset + 1] ?? 0,
+          b = data[offset + 2] ?? 0
+        data[offset] = matrixByte(redToRed, greenToRed, blueToRed, r, g, b, encode)
+        data[offset + 1] = matrixByte(redToGreen, greenToGreen, blueToGreen, r, g, b, encode)
+        data[offset + 2] = matrixByte(redToBlue, greenToBlue, blueToBlue, r, g, b, encode)
+      }
+      continue
+    }
+    for (let offset = start; offset < end; offset += channels) {
+      const r = data[offset] ?? 0,
+        g = data[offset + 1] ?? 0,
+        b = data[offset + 2] ?? 0
+      if (r <= limits.red)
+        data[offset] = matrixByte(redToRed, greenToRed, blueToRed, r, g, b, encode)
+      if (g <= limits.green)
+        data[offset + 1] = matrixByte(redToGreen, greenToGreen, blueToGreen, r, g, b, encode)
+      if (b <= limits.blue)
+        data[offset + 2] = matrixByte(redToBlue, greenToBlue, blueToBlue, r, g, b, encode)
+    }
   }
 }
+
+export const applyRgbIcc = (data: Uint8Array, transform: RgbIccTransform): void =>
+  applyRgbPixels(data, 3, data.byteLength, data.byteLength / 3, 1, transform)
 
 const applyRgbIccBlock = (block: PixelBlock, transform: RgbIccTransform): void => {
   const channels = block.format === 'rgb8' ? 3 : block.format === 'rgba8' ? 4 : 0
   if (channels === 0) {
     throw unsupportedOperation(`RGB ICC conversion does not support ${block.format} pixels`)
   }
-  if (transform.method === 'lut') {
-    applyRgbLutPixels(block.data, channels, block.stride, block.width, block.height, transform)
-    return
-  }
-  for (let row = 0; row < block.height; row += 1) {
-    const start = row * block.stride
-    const end = start + block.width * channels
-    for (let offset = start; offset < end; offset += channels) {
-      const red = block.data[offset] ?? 0
-      const green = block.data[offset + 1] ?? 0
-      const blue = block.data[offset + 2] ?? 0
-      block.data[offset] = encodeLinear(
-        (transform.redToRed[red] ?? 0) +
-          (transform.greenToRed[green] ?? 0) +
-          (transform.blueToRed[blue] ?? 0),
-        transform.encode,
-      )
-      block.data[offset + 1] = encodeLinear(
-        (transform.redToGreen[red] ?? 0) +
-          (transform.greenToGreen[green] ?? 0) +
-          (transform.blueToGreen[blue] ?? 0),
-        transform.encode,
-      )
-      block.data[offset + 2] = encodeLinear(
-        (transform.redToBlue[red] ?? 0) +
-          (transform.greenToBlue[green] ?? 0) +
-          (transform.blueToBlue[blue] ?? 0),
-        transform.encode,
-      )
-    }
-  }
+  applyRgbPixels(block.data, channels, block.stride, block.width, block.height, transform)
 }
 
 export class ColorManagedDecoder implements ImageDecoder {
@@ -1694,7 +1792,7 @@ export class ColorManagedDecoder implements ImageDecoder {
 
 export type DeepColorTransform =
   | { readonly kind: 'rgb'; readonly transform: RgbIccTransform }
-  | { readonly kind: 'gray'; readonly table: Uint16Array }
+  | { readonly kind: 'gray' | 'rgb'; readonly table: Uint16Array }
 
 /** Converts big-endian 16-bit gray, RGB or straight-alpha RGBA rows to 16-bit sRGB in place. */
 export class ColorManagedDecoder16 implements ImageDecoder {
@@ -1746,6 +1844,15 @@ export class ColorManagedDecoder16 implements ImageDecoder {
         if (color.kind === 'gray') {
           for (let offset = row * block.stride; offset < end; offset += 2)
             view.setUint16(offset, color.table[view.getUint16(offset, false)] ?? 0, false)
+          continue
+        }
+        if ('table' in color) {
+          const table = color.table
+          for (let offset = row * block.stride; offset < end; offset += pixelBytes) {
+            view.setUint16(offset, table[view.getUint16(offset)] ?? 0)
+            view.setUint16(offset + 2, table[view.getUint16(offset + 2)] ?? 0)
+            view.setUint16(offset + 4, table[view.getUint16(offset + 4)] ?? 0)
+          }
           continue
         }
         for (let offset = row * block.stride; offset < end; offset += pixelBytes) {

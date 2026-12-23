@@ -6,13 +6,14 @@ import jpeg from 'jpeg-js'
 import * as Lerc from 'lerc'
 import { PNG } from 'pngjs'
 import { describe, expect, it } from 'vitest'
-import type { DecoderOptions, ImageCodec } from '../src/codec.ts'
+import type { DecodeRequest, DecoderOptions, ImageCodec } from '../src/codec.ts'
 import {
   createTiffCodec,
   encodeTiffDocument,
   openTiffDocument,
   tiffCodec,
 } from '../src/codecs/tiff.ts'
+import { decodeTiffLzw, TiffEncodedCacheSource } from '../src/codecs/tiff-read.ts'
 import { webpCodec } from '../src/codecs/webp.ts'
 import { geoTiffProfile } from '../src/geotiff.ts'
 import { defaultImageLimits } from '../src/limits.ts'
@@ -26,9 +27,10 @@ import { ScientificReaderRegistry } from '../src/scientific/reader.ts'
 import { omeTiffReader } from '../src/scientific/readers/ome-tiff.ts'
 import { renderScientificPlane } from '../src/scientific/render.ts'
 import { Uint8ArraySink } from '../src/sink.ts'
-import { type ImageSource, MemorySource } from '../src/source.ts'
+import { type ImageSource, MemorySource, stableSourceBuffers } from '../src/source.ts'
 import { createTiffProfileRegistry } from '../src/tiff/profiles.ts'
 import aperioFixture from './fixtures/aperio-33003-first-tile.json' with { type: 'json' }
+import { reusedSource } from './hostile-source.ts'
 import { channelSwappingRgbProfile, constantGrayCmykProfile } from './icc-fixtures.ts'
 import { Image } from './image-library.ts'
 
@@ -695,6 +697,21 @@ const decodeDirect = async (
   }
   return { format: decoder.pixelFormat, data, displayRanges }
 }
+
+const decodeReused = async (bytes: Uint8Array, request: DecodeRequest = {}) => {
+  if (!tiffCodec.createDecoder) throw new Error('TIFF decoder is unavailable')
+  const source = reusedSource(bytes, Buffer.alloc(bytes.length))
+  const decoder = await tiffCodec.createDecoder(source, defaultImageLimits)
+  // Expire the last metadata read before requesting pixels.
+  await source.read(0, 1)
+  const data: number[] = []
+  for await (const block of decoder.decode(request)) {
+    data.push(...block.data.subarray(0, block.height * block.stride))
+    block.release?.()
+  }
+  return Uint8Array.from(data)
+}
+
 const classicTiffValues = (input: Uint8Array, targetTag: number): readonly number[] => {
   const view = new DataView(input.buffer, input.byteOffset, input.byteLength)
   if (input[0] !== 0x49 || input[1] !== 0x49 || view.getUint16(2, true) !== 42) {
@@ -1269,6 +1286,29 @@ describe('TIFF codec', () => {
     })
   })
 
+  it('reports one-bit white is zero without reversing the stored meaning', async () => {
+    const { openImage } = await import('../src/blocks/node.ts')
+    const bytes = tiffFixture({
+      width: 2,
+      height: 1,
+      bitsPerSample: [1],
+      compression: 1,
+      photometric: 0,
+      strips: [Uint8Array.of(0x40)],
+    })
+    const image = openImage(bytes)
+    const { data, report } = await image.pixels()
+    expect([...data]).toEqual([0, 255])
+    expect(report).toContain('0 is white')
+    expect(report).not.toContain('white is 255')
+    const view = await image.view()
+    expect([...(await view.tile({ level: 0, x: 0, y: 0 })).rgba]).toEqual([
+      255, 255, 255, 255, 0, 0, 0, 255,
+    ])
+    await view.close()
+    await image.close()
+  })
+
   it('decodes packed grayscale and palette sample depths', async () => {
     const grayscale = tiffFixture({
       width: 4,
@@ -1444,8 +1484,8 @@ describe('TIFF codec', () => {
       extraEntries: [{ tag: 50674, type: 4, values: [4, 2] }],
     })
     await expect(decodeDirect(zstandard)).rejects.toMatchObject({
-      code: 'UNSUPPORTED_OPERATION',
-      message: 'TIFF compression 34887 (LERC) with additional Zstandard compression is unsupported',
+      code: 'INVALID_INPUT',
+      message: 'Invalid Zstandard frame magic',
     })
 
     const missingParameters = tiffFixture({
@@ -1521,6 +1561,34 @@ describe('TIFF codec', () => {
     const decoded = await decodeDirect(input, composed)
     expect(decoded.format).toBe('rgba8')
     expect(Array.from(decoded.data)).toEqual(Array.from(source.data))
+
+    // An embedded decoder may return a view ending at the final pixel.
+    const padded = new Uint8Array(16 + 12)
+    padded.set(source.data.subarray(0, 12))
+    padded.set(source.data.subarray(12), 16)
+    const withRows = (data: Uint8Array): ImageCodec => ({
+      ...webpCodec,
+      async createDecoder() {
+        return {
+          width: 3,
+          height: 2,
+          pixelFormat: 'rgba8',
+          capabilities: {
+            sequential: true,
+            regionDecode: false,
+            scaledDecode: false,
+            progressive: false,
+          },
+          async *decode() {
+            yield { x: 0, y: 0, width: 3, height: 2, stride: 16, format: 'rgba8', data }
+          },
+        }
+      },
+    })
+    const strided = createTiffCodec({ embeddedCodecs: [withRows(padded)] })
+    expect((await decodeDirect(input, strided)).data).toEqual(decoded.data)
+    const short = createTiffCodec({ embeddedCodecs: [withRows(padded.subarray(0, -1))] })
+    await expect(decodeDirect(input, short)).rejects.toMatchObject({ code: 'INVALID_INPUT' })
 
     const lossy = await (await Image.open(sourcePng)).webp({ quality: 80 }).toBuffer()
     const lossyTiff = tiffFixture({
@@ -1615,6 +1683,84 @@ describe('TIFF codec', () => {
     expect(pixel(bigTiff, 0, 0)).toEqual([10, 20, 30, 255])
     expect(pixel(bigTiff, 1, 0)).toEqual([200, 150, 100, 255])
   })
+  it('preserves both bytes of cropped RGB16 strips when the source recycles its buffer', async () => {
+    const width = 2048
+    const rowsPerStrip = 32
+    const height = 5 * rowsPerStrip + 1
+    const expected = Uint8Array.of(0x12, 0x34, 0x56, 0x78, 0x9a, 0xbc)
+    for (const littleEndian of [true, false]) {
+      const strips = Array.from({ length: 6 }, (_, index) => {
+        const rows = index === 5 ? 1 : rowsPerStrip
+        const bytes = new Uint8Array(rows * width * 6)
+        for (let row = 0; row < rows; row++) {
+          const offset = ((row + 1) * width - 1) * 6
+          for (let i = 0; i < 6; i++) {
+            bytes[offset + (littleEndian ? i ^ 1 : i)] = (expected[i] ?? 0) + index
+          }
+        }
+        return bytes
+      })
+      const input = tiffFixture({
+        width,
+        height,
+        rowsPerStrip,
+        littleEndian,
+        bitsPerSample: [16, 16, 16],
+        compression: 1,
+        photometric: 2,
+        strips,
+      })
+      const decoder = await tiffCodec.createDecoder?.(reusedSource(input), defaultImageLimits)
+      if (!decoder) throw new Error('TIFF decoder is unavailable')
+      const blocks = []
+      for await (const block of decoder.decode({ x: width - 1, width: 1 })) blocks.push(block)
+      expect(blocks).toHaveLength(6)
+      for (const [index, block] of blocks.entries()) {
+        expect(block.format).toBe('rgb16')
+        expect(block.height).toBe(index === 5 ? 1 : rowsPerStrip)
+        expect(block.data.subarray(0, 6)).toEqual(expected.map((byte) => byte + index))
+      }
+    }
+  })
+
+  it.each([3, 5, 7, 9, 11, 13, 15])(
+    'reads %i-bit gray across byte boundaries and row padding',
+    async (bits) => {
+      const maximum = 2 ** bits - 1
+      const values = [0, 1, maximum >> 1, maximum, 2, maximum - 1, 3, maximum, 1]
+      for (const photometric of [0, 1]) {
+        const rows = [values, values.slice().reverse()]
+        const predictor = photometric === 0 ? 1 : 2
+        const input = tiffFixture({
+          width: values.length,
+          height: rows.length,
+          bitsPerSample: [bits],
+          compression: 1,
+          photometric,
+          predictor,
+          strips: [
+            packSampleRows(
+              predictor === 1 ? rows : rows.map((row) => predictorDifferences(row, 1, bits)),
+              bits,
+            ),
+          ],
+        })
+        const direct = await decodeDirect(input)
+        expect(direct.format).toBe(bits > 8 ? 'gray16' : 'gray8')
+        const white = bits > 8 ? 65535 : 255
+        const samples = rows
+          .flat()
+          .map((_, i) => (bits > 8 ? uint16BigEndian(direct.data, 2 * i) : direct.data[i]))
+        expect(samples).toEqual(
+          rows.flat().map((value) => {
+            const gray = bits > 8 ? scaleTo16(value, bits) : Math.floor((value * white) / maximum)
+            return photometric === 0 ? white - gray : gray
+          }),
+        )
+      }
+    },
+  )
+
   it('preserves packed 10/12/14-bit grayscale and RGB samples in bounded 16-bit blocks', async () => {
     const grayscale = [4_095, 0, 2_048] as const
     for (const littleEndian of [true, false]) {
@@ -1634,6 +1780,8 @@ describe('TIFF codec', () => {
       expect(grayscale.map((_, index) => uint16BigEndian(direct.data, index * 2))).toEqual(
         grayscale.map((value) => scaleTo16(value, 12)),
       )
+      const narrow = await (await Image.open(input)).window({ center: 2048, width: 2 }).toRaw()
+      expect([...narrow.data]).toEqual([255, 0, 128])
       const png = await decodedPng(input)
       expect(pixel(png, 0, 0)).toEqual([255, 255, 255, 255])
       expect(pixel(png, 1, 0)).toEqual([0, 0, 0, 255])
@@ -1784,10 +1932,12 @@ describe('TIFF codec', () => {
         sharedInput.subarray(offset, offset + length),
     }
     if (!tiffCodec.createDecoder) throw new Error('TIFF decoder is unavailable')
-    for (let attempt = 0; attempt < 2; attempt += 1) {
-      const decoder = await tiffCodec.createDecoder(sharedSource, defaultImageLimits)
-      for await (const block of decoder.decode()) {
-        expect(block.data).toEqual(Uint8Array.of(0, 129, 255))
+    for (const source of [sharedSource, new MemorySource(sharedInput)]) {
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        const decoder = await tiffCodec.createDecoder(source, defaultImageLimits)
+        for await (const block of decoder.decode()) {
+          expect(block.data).toEqual(Uint8Array.of(0, 129, 255))
+        }
       }
     }
     expect(sharedInput).toEqual(originalInput)
@@ -1805,6 +1955,55 @@ describe('TIFF codec', () => {
       code: 'INVALID_INPUT',
       message: 'TIFF uncompressed strip has 3, expected 4 bytes',
     })
+  })
+
+  it('borrows prefetched strips from the original memory range without retaining extra pages', async () => {
+    const input = Buffer.alloc(7).subarray(1)
+    input.set([1, 2, 3, 4, 5, 6])
+    const cache = new TiffEncodedCacheSource(new MemorySource(input))
+    await cache.prefetch([
+      { offset: 1, length: 2 },
+      { offset: 4, length: 2 },
+    ])
+    const strip = await cache.read(4, 2)
+    expect([...strip]).toEqual([5, 6])
+    expect(strip.buffer).toBe(input.buffer)
+    expect(strip.byteOffset).toBe(input.byteOffset + 4)
+
+    // A small stable view into a separate read-ahead page must not pin the entire page.
+    const page = new Uint8Array(65_536)
+    page.set(input)
+    const source = {
+      size: page.length,
+      [stableSourceBuffers]: true,
+      read: async (offset: number, length: number) => page.subarray(offset, offset + length),
+    }
+    const paged = new TiffEncodedCacheSource(source)
+    await paged.prefetch([{ offset: 4, length: 2 }])
+    const retained = await paged.read(4, 2)
+    expect([...retained]).toEqual([5, 6])
+    expect(retained.buffer.byteLength).toBe(2)
+
+    const exact = new TiffEncodedCacheSource(source)
+    await exact.prefetch([{ offset: 0, length: page.length }])
+    expect((await exact.read(4, 2)).buffer === page.buffer).toBe(true)
+  })
+
+  it('preserves inline tags and prefetched tiles when reads reuse a Node Buffer', async () => {
+    // Two RGB tiles large enough to require separate reads, sampled across their seam.
+    const input = tiffFixture({
+      width: 224,
+      height: 112,
+      tileWidth: 112,
+      tileHeight: 112,
+      bitsPerSample: [8, 8, 8],
+      compression: 1,
+      photometric: 2,
+      strips: [32, 192].map((value) => new Uint8Array(112 * 112 * 3).fill(value)),
+    })
+    expect(await decodeReused(input, { x: 111, y: 0, width: 2, height: 1 })).toEqual(
+      Uint8Array.of(32, 32, 32, 192, 192, 192),
+    )
   })
 
   it('repeats uncompressed strip decodes without copying or mutating source bytes', async () => {
@@ -1855,7 +2054,27 @@ describe('TIFF codec', () => {
 
     const decoded = await decodeDirect(input)
     expect(decoded.format).toBe('rgb8')
-    expect(decoded.data).toEqual(Uint8Array.of(0, 255, 0, 170, 204, 238, 255, 0, 0))
+    expect(decoded.data).toEqual(Uint8Array.of(0, 255, 0, 171, 205, 239, 255, 0, 0))
+  })
+
+  it('takes the high byte of 16-bit palette colors, as libtiff does', async () => {
+    const steps = Array.from({ length: 256 }, (_, index) => index)
+    const input = tiffFixture({
+      width: 256,
+      height: 1,
+      bitsPerSample: [8],
+      compression: 1,
+      photometric: 3,
+      // Writers make 16-bit colors from 8 bits as v * 257 or v * 256. Others use all 16 bits.
+      colorMap: [
+        ...steps.map((value) => value * 257),
+        ...steps.map((value) => value * 256),
+        ...steps.map((value) => value * 256 + 255 - value),
+      ],
+      strips: [Uint8Array.from(steps)],
+    })
+    const { data } = await decodeDirect(input)
+    expect([...data]).toEqual(steps.flatMap((value) => [value, value, value]))
   })
 
   it('preserves unsigned 24-bit and 32-bit RGB with native Predictor 2 reversal', async () => {
@@ -2371,6 +2590,20 @@ describe('TIFF codec', () => {
     })
   })
 
+  it('copies LZW strings, including the next code, and forgets them after clear', () => {
+    const encoded = packNineBitCodes([256, 65, 66, 258, 260, 256, 67, 258, 257])
+    expect(decodeTiffLzw(encoded, 10)).toEqual(new TextEncoder().encode('ABABABACCC'))
+    const repeated = packNineBitCodes([
+      256,
+      65,
+      ...Array.from({ length: 16 }, (_, i) => 258 + i),
+      257,
+    ])
+    expect(decodeTiffLzw(repeated, 153)).toEqual(new Uint8Array(153).fill(65))
+    expect(() => decodeTiffLzw(encoded, 9)).toThrow('maximum strip size')
+    expect(() => decodeTiffLzw(packNineBitCodes([256, 65, 66, 256, 258]), 4)).toThrow('invalid')
+  })
+
   it('decodes legacy LSB-packed TIFF LZW through its late code-width transition', async () => {
     const values = Uint8Array.from({ length: 300 }, (_, index) => index & 0xff)
     const input = tiffFixture({
@@ -2819,15 +3052,16 @@ describe('TIFF codec', () => {
     const encoded = jpeg.encode({ width: 4, height: 2, data: rgba }, 100).data
     const split = splitJpegTables(encoded)
     const oldParts = oldJpegFixtureParts(encoded)
-    const oldStyle = tiffFixture({
+    const interchange = {
       width: 4,
       height: 2,
       bitsPerSample: [8, 8, 8],
       compression: 6,
       photometric: 6,
-      strips: [],
       jpegInterchange: encoded,
-    })
+    }
+    const oldStyle = tiffFixture({ ...interchange, strips: [] })
+    const abbreviatedStrip = tiffFixture({ ...interchange, strips: [oldParts.entropy] })
     const newStyle = tiffFixture({
       width: 4,
       height: 2,
@@ -2864,6 +3098,10 @@ describe('TIFF codec', () => {
 
     expect(newPixels.data).toEqual(oldPixels.data)
     expect(tablePixels.data).toEqual(oldPixels.data)
+    const expected = await decodeDirect(oldStyle)
+    for (const input of [oldStyle, abbreviatedStrip, newStyle, oldStyleTables]) {
+      expect(await decodeReused(input)).toEqual(expected.data)
+    }
     expect(pixel(newPixels, 0, 0)[0]).toBeGreaterThan(220)
     expect(pixel(newPixels, 2, 0)[1]).toBeGreaterThan(190)
   })
@@ -4060,7 +4298,7 @@ describe('OME-TIFF scientific semantics', () => {
     expect(second.datasets.map(({ id }) => id)).toEqual(['image-0', 'image-1'])
     expect(first.datasets[1]?.identity).toMatchObject({
       kind: 'scientific-dataset',
-      reader: { id: 'purejsimage/ome-tiff', version: '1.0.0' },
+      reader: { id: 'purejsimage/ome-tiff', version: '1.2.0' },
       datasetId: 'image-1',
       resources: [{ id: 'ome', identity: { size: input.byteLength } }],
     })
@@ -4088,23 +4326,23 @@ describe('OME-TIFF scientific semantics', () => {
 
   it('maps multidimensional TiffData planes and reduced-resolution SubIFDs', async () => {
     const xml = `<OME><Image><Pixels DimensionOrder="XYZCT" Type="uint8"
-      SizeX="1" SizeY="1" SizeZ="2" SizeC="2" SizeT="1">
+      SizeX="2" SizeY="1" SizeZ="2" SizeC="2" SizeT="1">
       <Channel ID="Channel:0" SamplesPerPixel="1"/>
       <Channel ID="Channel:1" SamplesPerPixel="1"/>
       <TiffData IFD="0" FirstZ="0" FirstC="0" FirstT="0" PlaneCount="4"/>
     </Pixels></Image></OME>`
     const input = tiffGraphFixture([
       {
-        width: 1,
+        width: 2,
         height: 1,
-        pixels: Uint8Array.of(10),
+        pixels: Uint8Array.of(10, 11),
         imageDescription: xml,
         subIfds: [4],
         next: 1,
       },
-      { width: 1, height: 1, pixels: Uint8Array.of(20), next: 2 },
-      { width: 1, height: 1, pixels: Uint8Array.of(30), next: 3 },
-      { width: 1, height: 1, pixels: Uint8Array.of(40) },
+      { width: 2, height: 1, pixels: Uint8Array.of(20, 21), next: 2 },
+      { width: 2, height: 1, pixels: Uint8Array.of(30, 31), next: 3 },
+      { width: 2, height: 1, pixels: Uint8Array.of(40, 41) },
       { width: 1, height: 1, pixels: Uint8Array.of(99), newSubfileType: 1 },
     ])
     const document = await openTiffDocument(new MemorySource(input))
@@ -4115,7 +4353,11 @@ describe('OME-TIFF scientific semantics', () => {
     for await (const block of dataset.readPlane({ z: 1, c: [1, 0], t: 0 })) {
       selected.push(block)
     }
-    expect(Array.from(selected[0]?.data ?? [])).toEqual([40, 20])
+    expect(Array.from(selected[0]?.data ?? [])).toEqual([40, 41, 20, 21])
+    const crop = { z: 1, c: [1, 0], t: 0, x: 1, width: 1 }
+    const blocks: RasterBlock[] = []
+    for await (const block of dataset.readPlane(crop)) blocks.push(block)
+    expect(blocks).toMatchObject([{ x: 1, y: 0, data: Uint8Array.of(41, 21) }])
 
     const reduced: RasterBlock[] = []
     for await (const block of dataset.readPlane({

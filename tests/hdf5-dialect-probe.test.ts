@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { createGeneratedHdf5Fixture } from '../benchmark/hdf5/generated-fixture.ts'
 import { createGeneratedNcemEmdFixture } from '../benchmark/ncem-emd/generated-fixture.ts'
 import { createGeneratedVeloxEmdFixture } from '../benchmark/velox-emd/generated-fixture.ts'
+import { scientificBrowserReaderCatalog } from '../src/scientific/browser.ts'
 import { probeHdf5Signature } from '../src/scientific/formats/hdf5.ts'
 import {
   type ScientificOpenContext,
@@ -147,21 +148,85 @@ describe('HDF5 dialect probe budget', () => {
     })
   })
 
-  it('runs the actual all-reader registry against a late X3P match within defaults', async () => {
-    expect(allReaders).toHaveLength(33)
+  it('checks an oversized registry against a late X3P match within default limits', async () => {
+    expect(allReaders).toHaveLength(scientificBrowserReaderCatalog.length)
+    const readers = [...allReaders]
+    for (let i = readers.length; i < 200; i++) {
+      readers.push({
+        ...reader(`test/prefix-${i}`, 1),
+        matchesHeader: (prefix) => prefix[0] === 0,
+      })
+    }
     const bytes = Uint8Array.from(
       readFileSync('tests/fixtures/scientific-surface/iso5436-sample1.x3p'),
     )
-    const detection = await new ScientificReaderRegistry(allReaders).detect({
+    const detection = await new ScientificReaderRegistry(readers).detect({
       primary: {
         id: 'surface',
         name: 'iso5436-sample1.x3p',
         source: new MemorySource(bytes),
       },
     })
-    expect(detection).toMatchObject({
-      reader: { id: 'purejsimage/x3p' },
-      stats: { readers: 33, reads: 33 },
-    })
+    expect(detection.reader.id).toBe('purejsimage/x3p')
+    expect(detection.stats.readers).toBeLessThanOrEqual(64)
+    expect(detection.stats.reads).toBeLessThanOrEqual(64)
+    expect(detection.stats.bytes).toBeLessThan(32_768)
   })
+})
+
+it.each(['legacy.hspy', 'spectra.hspy', 'packed.hspy'])(
+  'identifies %s with an HDF5 suffix under default probe limits',
+  async (file) => {
+    const data = readFileSync(`tests/fixtures/scientific-containers/${file}`)
+    const result = await new ScientificReaderRegistry(allReaders).detect({
+      primary: { name: 'example.hdf5', id: 'primary', source: new MemorySource(data) },
+    })
+    expect(result.reader.id).toBe('purejsimage/hspy')
+    expect(result.stats.bytes).toBeLessThanOrEqual(65536)
+  },
+)
+
+it('selects fibTOF from the full registry only with the instrument groups', async () => {
+  const data = readFileSync('tests/fixtures/scientific-containers/fibtof.h5')
+  const registry = new ScientificReaderRegistry(allReaders)
+  const detect = () =>
+    registry.detect({ primary: { id: 'scan', name: 'unknown.h5', source: new MemorySource(data) } })
+  expect((await detect()).reader.id).toBe('purejsimage/tofwerk')
+  const at = data.indexOf('FIBImages')
+  expect(at).toBeGreaterThan(0)
+  data.write('OtherScan', at)
+  expect((await detect()).reader.id).toBe('purejsimage/hdf5')
+})
+
+it('does not claim generic HDF5 experiment groups without HyperSpy metadata', async () => {
+  const data = readFileSync('tests/fixtures/scientific-containers/legacy.hspy')
+  const offset = data.indexOf('mapped_parameters')
+  expect(offset).toBeGreaterThan(0)
+  data.write('missed_parameters', offset)
+  const result = await new ScientificReaderRegistry(allReaders).detect({
+    primary: { name: 'example.hdf5', id: 'primary', source: new MemorySource(data) },
+  })
+  expect(result.reader.id).toBe('purejsimage/hdf5')
+})
+
+it('leaves room for ODIM detection in a full default registry', async () => {
+  const data = readFileSync('tests/fixtures/scientific-containers/radar.pvol.h5')
+  const result = await new ScientificReaderRegistry(allReaders).detect({
+    primary: { id: 'radar', name: 'weather.h5', source: new MemorySource(data) },
+  })
+  expect(result.reader.id).toBe('purejsimage/odim-h5')
+  expect(result.stats.bytes).toBeLessThanOrEqual(65536)
+})
+
+it('does not classify HyperSpy markers in an unrelated payload as root metadata', async () => {
+  const bytes = readFileSync('tests/fixtures/scientific-containers/spectra.hspy')
+  const offset = bytes.indexOf('HyperSpy')
+  expect(offset).toBeGreaterThan(0)
+  // Keep a plausible marker in the bytes but change the root attribute.
+  bytes.write('OtherApp', offset)
+  const data = Buffer.concat([bytes, Buffer.from('HyperSpy')])
+  const result = await new ScientificReaderRegistry(allReaders).detect({
+    primary: { id: 'other', name: 'other.h5', source: new MemorySource(data) },
+  })
+  expect(result.reader.id).toBe('purejsimage/hdf5')
 })

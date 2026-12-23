@@ -43,7 +43,7 @@ export const jpegReferenceVectors: readonly JpegReferenceVector[] = Object.freez
     metadata: { width: 37, height: 23, colorSpace: 'ycbcr', chromaSubsampling: '440' },
     pixels: {
       kind: 'tolerant',
-      referenceSha256: '5e16d2dd9981259a6b43451151673b36c8430eae35cd62fadff2c5c214f5c42a',
+      referenceSha256: '9a5ffd24822b24a5e0f512984f31a9a05d5884ee99af36198ed4f8c49d61fe08',
       maximumMeanAbsoluteError: 1,
       maximumChannelError: 2,
     },
@@ -55,7 +55,7 @@ export const jpegReferenceVectors: readonly JpegReferenceVector[] = Object.freez
     metadata: { width: 37, height: 23, colorSpace: 'ycbcr', chromaSubsampling: '420' },
     pixels: {
       kind: 'tolerant',
-      referenceSha256: '494dc0a71a5b71380bf956f68a4b2fcb4c7119be612db50d6b9bd23e3c62df2d',
+      referenceSha256: 'e87e3141073fb37bfa4cb85c67540b4a74c1916143b37164338a5b19952e4b11',
       maximumMeanAbsoluteError: 1,
       maximumChannelError: 2,
     },
@@ -67,7 +67,7 @@ export const jpegReferenceVectors: readonly JpegReferenceVector[] = Object.freez
     metadata: { width: 37, height: 23, colorSpace: 'ycbcr', chromaSubsampling: '420' },
     pixels: {
       kind: 'tolerant',
-      referenceSha256: 'e9e7f92541b775d546b0effd5115e6a39f0ccc3ba5359d58d344b2e4add1d9b3',
+      referenceSha256: 'f58494fda34eaaa294258b83753de460f0791c81fdb5659670fe1e357682a8d3',
       maximumMeanAbsoluteError: 1,
       maximumChannelError: 2,
     },

@@ -29,7 +29,8 @@ import {
 
 export const referenceAnalysisProviderId = 'purejsimage.analysis.reference'
 export const referenceAnalysisProviderVersion = 1
-export const referenceAnalysisBuildFingerprint = 'typescript-reference-v1'
+/** Change this when an operation gives different results, so that pinned projects notice. */
+export const referenceAnalysisBuildFingerprint = 'typescript-reference-v2'
 
 export const scientificDatasetValueTypeDefinition: ValueTypeDefinition = createValueTypeDefinition({
   descriptor: {

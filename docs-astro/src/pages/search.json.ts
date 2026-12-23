@@ -2,15 +2,30 @@
 import { blogPosts } from '../data/blog.ts'
 import { pages } from '../data/docs/catalog.ts'
 import documentation from '../data/documentation-data.json' with { type: 'json' }
+import { integrations } from '../data/integrations.ts'
+import { measurementGuides } from '../data/measurement-guides.ts'
 import { recipePath } from '../data/recipes.ts'
 import { imageTasks } from '../data/tasks.ts'
+import { tools } from '../data/tools.ts'
+import { problemIndex } from '../data/troubleshooting/index.ts'
 import apiSource from './api.astro?raw'
 
 export const prerender = true
 
 // Use the same method names and fragment IDs that the API page renders.
 export function GET(): Response {
-  const entries = [
+  const entries: { title: string; href: string; keywords: string; markdown?: string }[] = [
+    {
+      title: 'Inspect, preview, extract and scan files',
+      href: '/docs/image-inspector/',
+      markdown: '/docs/image-inspector.md',
+      keywords: 'CLI JavaScript native sample inventory resume missing companion',
+    },
+    {
+      title: 'Brand assets',
+      href: '/brand/',
+      keywords: 'PureJsImage logo logos icon wordmark PNG SVG download',
+    },
     {
       title: 'Make your first thumbnail',
       href: '/guides/#install',
@@ -39,9 +54,9 @@ export function GET(): Response {
       keywords: 'fit fill cover contain inside outside padding',
     },
     {
-      title: 'Speed, quality and memory',
+      title: 'Peak memory, speed and image quality',
       href: '/performance/',
-      keywords: 'compare benchmark speed Jimp Sharp',
+      keywords: 'compare benchmark memory RSS speed quality Jimp Sharp WASM',
     },
     {
       title: 'Use a browser worker',
@@ -50,11 +65,49 @@ export function GET(): Response {
     },
     { title: 'JPEG XL tools', href: '/jpeg-xl/', keywords: 'jxl recompression lossless' },
     {
+      title: 'Explore Hubble images in your browser',
+      href: '/astronomy/',
+      keywords: 'FITS ASDF XISF viewer stretch nebula galaxy astronomy bands',
+    },
+    {
+      title: 'Plot a TESS light curve',
+      href: '/astronomy/tess/',
+      keywords: 'pi mensae transit photometry binary FITS table TIME SAP_FLUX',
+    },
+    {
+      title: 'Astronomy images, cubes and spectra',
+      href: '/scientific/astronomy/',
+      keywords: 'JavaScript ASDF XISF astronomy Zarr sky radio frequency axes XRADIO',
+    },
+    {
+      title: 'Read and write FITS files',
+      href: '/scientific/fits/',
+      keywords: 'fz gzip rice WCS TAN sky coordinates table HDU encodeFits writeFits',
+    },
+
+    {
       title: 'Contribute to PureJsImage',
       href: '/contributing/',
       keywords: 'contributors issues pull request test',
     },
     ...imageTasks(documentation.support.stableCodecNames),
+    {
+      title: 'Image processing integrations',
+      href: '/integrations/',
+      keywords: 'npm packages plugins middleware',
+    },
+    ...integrations.map(({ slug, title, description, keywords }) => ({
+      title,
+      href: `/integrations/${slug}/`,
+      keywords: `@purejsimage/${slug} ${keywords} ${description}`,
+      markdown: `/integrations/${slug}.md`,
+    })),
+    ...measurementGuides.map(({ title, href, keywords, markdown, version }) => ({
+      title: `${title} (${version})`,
+      href,
+      keywords,
+      markdown,
+    })),
     {
       title: 'Read scientific files',
       href: '/scientific-formats/',
@@ -87,10 +140,52 @@ export function GET(): Response {
     if (existing) existing.keywords += ` ${post.title}`
     else entries.push({ title: post.title, href: post.href, keywords: post.topic })
   }
+  entries.push(
+    { title: 'Free image tools', href: '/tools/', keywords: 'inspect compare test calculator' },
+    ...tools.map(({ slug, title, keywords }) => ({ title, href: `/tools/${slug}/`, keywords })),
+    {
+      title: 'Analyze a scanned TIFF page with image-js',
+      href: '/guides/image-js/',
+      keywords: 'image-js imagejs grayscale pixels PackBits CCITT Group 4 ink regions',
+    },
+    {
+      title: 'Image playground',
+      href: '/playground/',
+      keywords:
+        'try resize crop focal point quality change image code browser interactive example threshold count objects measure steps program',
+    },
+    {
+      title: 'Find, count and measure objects',
+      href: '/docs/blocks/',
+      keywords:
+        'openImage blocks steps threshold otsu objects outline blur median background split nuclei particles table report',
+    },
+    {
+      title: 'Convert an image',
+      href: '/convert/',
+      keywords:
+        'converter webp avif jpeg png gif tiff size limit KB base64 AI model screenshot compress download',
+    },
+    {
+      title: 'Troubleshooting',
+      href: '/troubleshooting/',
+      keywords: 'fix error message symptom debugging problems',
+      markdown: '/troubleshooting/index.md',
+    },
+    ...problemIndex.map(({ title, href, keywords, markdown }) => ({
+      title,
+      href,
+      keywords,
+      markdown,
+    })),
+  )
   return Response.json(
     entries.map((entry) => ({
       ...entry,
-      markdown: pages.find((page) => page.path === entry.href)?.markdown ?? recipePath(entry.href),
+      markdown:
+        entry.markdown ??
+        pages.find((page) => page.path === entry.href)?.markdown ??
+        recipePath(entry.href),
     })),
   )
 }

@@ -1,16 +1,16 @@
+import { wasmJpegAccelerator } from '../../../src/accelerator-entries/wasm-jpeg-browser.ts'
 import {
   BlobSource,
   createImageLibrary,
-  ImageError,
   type Image,
   type ImageDecoder,
+  ImageError,
   type ImageMetadata,
   type PixelBlock,
 } from '../../../src/browser.ts'
-import { wasmJpegAccelerator } from '../../../src/accelerator-entries/wasm-jpeg-browser.ts'
 import { allCodecs } from '../../../src/codec-entries/all.ts'
-import { webpCodec } from '../../../src/codec-entries/webp.ts'
 import { createTiffCodec } from '../../../src/codec-entries/tiff.ts'
+import { webpCodec } from '../../../src/codec-entries/webp.ts'
 import { normalizePixelBlocks } from '../../../src/pixel.ts'
 import { openTiffDocument } from '../../../src/tiff/index.ts'
 import type { TiffDirectory, TiffDocument } from '../../../src/tiff/types.ts'
@@ -502,9 +502,10 @@ const createBadge = (label: string): HTMLElement => {
 }
 
 const countLabel = (metadata: ImageMetadata): string | undefined => {
-  const count = metadata.frames
+  const still = metadata.format === 'jpeg' || metadata.format === 'ico'
+  const count = still ? 1 + (metadata.auxiliaryImages ?? 0) : metadata.frames
   if (count === undefined) return undefined
-  const noun = metadata.format === 'jpeg' ? 'image' : 'frame'
+  const noun = still ? 'image' : 'frame'
   return `${count} ${noun}${count === 1 ? '' : 's'}`
 }
 
@@ -524,6 +525,8 @@ const setMode = (mode: DemoMode): void => {
   convertModeButton.classList.toggle('active', !viewing)
   viewModeButton.setAttribute('aria-selected', String(viewing))
   convertModeButton.setAttribute('aria-selected', String(!viewing))
+  viewModeButton.tabIndex = viewing ? 0 : -1
+  convertModeButton.tabIndex = viewing ? -1 : 0
   viewPanel.hidden = !viewing
   convertPanel.hidden = viewing
   if (viewing && viewerSelection) {
@@ -1227,12 +1230,12 @@ const inspectFile = async (file: File): Promise<void> => {
     const multipleImages = (metadata.frames ?? 1) > 1
     controls.disabled = false
     convertButton.disabled = false
-    if (multipleImages && metadata.format === 'jpeg') {
+    if (metadata.auxiliaryImages) {
       operationStatus.textContent =
-        'Ready. This MPF JPEG contains auxiliary images; conversion uses its supported primary image.'
+        'Ready. This file holds more than one picture. Conversion uses the main one.'
       addLog(
         'warning',
-        'MPF JPEG detected. Conversion uses the primary JPEG image; auxiliary images and gain maps are not preserved.',
+        `${metadata.format.toUpperCase()} holds ${metadata.auxiliaryImages} more ${metadata.auxiliaryImages === 1 ? 'picture' : 'pictures'}, such as a gain map or a smaller size. Conversion uses the main one.`,
       )
     } else if (multipleImages) {
       operationStatus.textContent =
@@ -1318,7 +1321,7 @@ const filterSamples = (): void => {
   sampleEmpty.hidden = visible !== 0
   exampleStatus.textContent =
     query === ''
-      ? `${sampleCards.length} public sample files. Open verified CORS-enabled files here, or download source-hosted datasets and drop them above.`
+      ? `${sampleCards.length} public samples. Choose an explorer, open a file here or download it and drop it above.`
       : `${visible} sample${visible === 1 ? '' : 's'} match “${sampleSearch.value.trim()}”.`
 }
 
@@ -1608,6 +1611,17 @@ dropZone.addEventListener('drop', (event) => {
 
 viewModeButton.addEventListener('click', () => setMode('view'))
 convertModeButton.addEventListener('click', () => setMode('convert'))
+for (const button of [viewModeButton, convertModeButton]) {
+  button.addEventListener('keydown', (event) => {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+    event.preventDefault()
+    // With two tabs, either direction selects the other tab.
+    const next = button === viewModeButton ? convertModeButton : viewModeButton
+    setMode(next === viewModeButton ? 'view' : 'convert')
+    next.focus()
+  })
+}
 viewerDirectory.addEventListener('change', () => {
   stopViewerPlayback()
   const index = Number(viewerDirectory.value)

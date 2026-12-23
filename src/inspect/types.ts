@@ -1,0 +1,174 @@
+import type { AbortOptions } from '../abort.ts'
+import type { MeasurementLimits, MeasurementReads } from '../analysis/measurements/source.ts'
+import type { CfProjection } from '../netcdf/cf.ts'
+import type { RasterSampleType } from '../raster.ts'
+import type {
+  ScientificAxisKind,
+  ScientificCalibrationEvidenceKind,
+  ScientificComponentKind,
+  ScientificConversion,
+} from '../scientific/dataset.ts'
+import type {
+  ScientificCompanionResolver,
+  ScientificDatasetRole,
+  ScientificDocumentReaderInfo,
+} from '../scientific/reader.ts'
+import type { ImageInput } from '../source.ts'
+
+/** Names are relative to one selected root. A File supplies its own name. */
+export interface NamedInput {
+  readonly name: string
+  readonly input: ImageInput
+}
+
+export interface InspectionLimits extends MeasurementLimits {
+  /** Preview canvas and scientific display buffers. Defaults to 512 MiB. */
+  readonly maxWorkingBytes?: number
+  /** Compressed input and decoded canvas guards for ordinary image codecs. */
+  readonly maxInputBytes?: number
+  readonly maxPixels?: number
+  readonly maxDecodedBytes?: number
+}
+
+export interface InspectionOptions extends AbortOptions {
+  readonly name?: string
+  readonly companions?: readonly (File | NamedInput)[] | ScientificCompanionResolver
+  /** A catalog ID such as gsf, purejsimage/gsf or geo/esri-ascii-grid. */
+  readonly reader?: string
+  /** Zero-based index. Inspection starts a page here. Other operations use this one dataset. */
+  readonly dataset?: number
+  readonly limits?: InspectionLimits
+}
+
+export type InspectionStatus =
+  | 'open'
+  | 'recognized'
+  | 'partial'
+  | 'missing-companion'
+  | 'ambiguous'
+  | 'unsupported'
+  | 'malformed'
+  | 'limit-exceeded'
+  | 'unreadable'
+
+export type InspectionCode =
+  | 'METADATA_OPEN'
+  | 'SIGNATURE_ONLY'
+  | 'EXPLICIT_OPT_IN'
+  | 'MISSING_COMPANION'
+  | 'MULTIPLE_COMPANIONS'
+  | 'CHOOSE_READER'
+  | 'CHOOSE_DATASET'
+  | 'CHOOSE_PLANE'
+  | 'UNSUPPORTED_PROFILE'
+  | 'UNKNOWN_FORMAT'
+  | 'INVALID_INPUT'
+  | 'TRUNCATED_INPUT'
+  | 'LIMIT_EXCEEDED'
+  | 'READ_FAILED'
+
+export interface InspectedAxis {
+  readonly id: string
+  readonly length: number
+  readonly kind: ScientificAxisKind
+  readonly unit?: string
+  /** Units of up to 16 channels in file order. A null entry has no stated unit. */
+  readonly channelUnits?: readonly (string | null)[]
+  /** Larger coordinates lie further north or east. */
+  readonly direction?: 'north' | 'east'
+  readonly calibration?: readonly ScientificCalibrationEvidenceKind[]
+  readonly coordinates:
+    | { readonly type: 'index' | 'labels' }
+    | { readonly type: 'linear'; readonly origin: number; readonly step: number }
+    | { readonly type: 'lookup'; readonly first: number; readonly last: number }
+}
+
+export interface InspectedDataset {
+  /** Suitable short identifiers from formats that provide opaque dataset keys. */
+  readonly id?: string
+  readonly index: number
+  /** What the picture is for. Operations use the only `main` dataset when `dataset` is not set. */
+  readonly role?: ScientificDatasetRole
+  readonly width?: number
+  readonly height?: number
+  /** Horizontal and vertical axis of the picture that preview draws without `axes`. */
+  readonly plane?: readonly [horizontal: string, vertical: string]
+  readonly axes: readonly InspectedAxis[]
+  readonly sampleType?: RasterSampleType
+  readonly components?: readonly {
+    readonly kind: ScientificComponentKind
+    /** The radar quantity and the code for a return below the detection limit. */
+    readonly quantity?: string
+    readonly undetect?: number
+    readonly unit?: string
+    /** Set when samples are stored counts. The value is `sample * scale + offset`, in this unit. */
+    readonly conversion?: ScientificConversion
+    /** The file has a table for the values of its samples. It is not applied. */
+    readonly valueTable?: 'not-applied'
+    /** 0 is white in this file. Pictures show larger samples darker. */
+    readonly whiteIsZero?: true
+  }[]
+  readonly frames?: number
+  readonly channels?: number
+  readonly regionReads?: boolean
+  /** TIFF Orientation tag. The width, height, axes and pixels are already those of the turned picture. */
+  readonly orientation?: number
+  /** A stored marker for all components or one per component. */
+  readonly noData?: number | string | readonly (number | string)[]
+  /** A stored sample inside this range, including either end, is missing. */
+  readonly noDataRange?: readonly [low: number, high: number]
+  /** Further values of missing samples, besides `noData`. */
+  readonly otherNoData?: readonly (number | string)[]
+  /** A stored sample outside this range is missing. */
+  readonly validRange?: readonly [minimum: number, maximum: number]
+  readonly spatialReference?: {
+    readonly kind: string
+    readonly authority?: string
+    readonly code?: number | string
+    readonly pixelRegistration: string
+    /** Position of a pixel in the units of the axes: x = a*column + b*row + c, y = d*column + e*row + f. */
+    readonly pixelToWorld?: readonly number[]
+    /** Projection method and numeric parameters, when recognized. */
+    readonly projection?: CfProjection
+  }
+  readonly levels?: readonly { readonly level: number; readonly lengths: readonly number[] }[]
+  readonly omitted?: { readonly axes: number; readonly components: number; readonly levels: number }
+  readonly operations: readonly ('preview' | 'point' | 'extract')[]
+}
+
+export interface Inspection {
+  readonly schemaVersion: 1
+  readonly status: InspectionStatus
+  readonly code: InspectionCode
+  readonly verified: 'none' | 'signature' | 'header' | 'metadata'
+  readonly format?: string
+  readonly reader?: ScientificDocumentReaderInfo
+  readonly candidates?: readonly string[]
+  readonly byteLength: number
+  readonly resources: readonly { readonly role: string; readonly byteLength: number }[]
+  readonly omittedResources?: number
+  readonly image?: {
+    readonly width: number
+    readonly height: number
+    readonly displayWidth: number
+    readonly displayHeight: number
+    readonly orientation?: number
+    readonly bitDepth?: number
+    readonly hasAlpha: boolean
+    readonly animation?: {
+      readonly ticksPerSecondNumerator: number
+      readonly ticksPerSecondDenominator: number
+      readonly loops: number
+      readonly haveTimecodes: boolean
+    }
+  }
+  readonly datasetCount: number
+  readonly datasets: readonly InspectedDataset[]
+  readonly nextDataset?: number
+  readonly message?: string
+  readonly required?: readonly string[]
+  /** Arguments for the installed CLI. Replace INPUT with the selected path. */
+  readonly next?: readonly string[]
+  readonly limits: Required<InspectionLimits>
+  readonly reads?: MeasurementReads
+}

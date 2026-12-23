@@ -1,12 +1,12 @@
 import { throwIfAborted } from '../abort.ts'
 import type { ImageDecoder, ImageMetadata } from '../codec.ts'
 import {
-  avifCodec,
+  detectAvif,
   createAvifGainMapDecoderComponents,
   type AvifBitstreamInspection,
   type NclxColor,
 } from '../codecs/avif.ts'
-import { jpegCodec } from '../codecs/jpeg.ts'
+import { jpegRasterInput } from '../codecs/jpeg-input.ts'
 import type { PixelColorSemantics } from '../color.ts'
 import type { EvidenceContext } from '../evidence.ts'
 import { invalidInput, unsupportedOperation } from '../errors.ts'
@@ -20,7 +20,7 @@ import { createImageSource, readExactly } from '../source.ts'
 import { inspectHdrJpeg, type HdrJpegInspection, type HdrJpegLimits } from './jpeg.ts'
 import type { GainMapMetadata } from './model.ts'
 import { normalizeGainMapMetadata } from './model.ts'
-import { decodeTransfer, gainMapDisplayWeight, gainMapLinearOutputSemantics } from './math.ts'
+import { decodeTransfer, gainMultipliers, gainMapLinearOutputSemantics } from './math.ts'
 import { ImageSourceRange } from './source-slice.ts'
 import {
   encodeTransformedGainMapJpeg,
@@ -32,6 +32,7 @@ import {
   type GainMapTransformOperation,
 } from './transform.ts'
 import type { GainMapQuarterTurn } from './geometry.ts'
+import { encodeHdrAvif, type HdrAvifEncodeOptions } from './linear-avif.ts'
 import { assembleGainMapAvif, type GainMapAvifEncodeOptions } from './avif-output.ts'
 
 export interface OpenGainMapImageOptions extends HdrJpegLimits {
@@ -122,6 +123,8 @@ export interface OpenedGainMapImage {
     }>,
   ): OpenedGainMapImage
   jpeg(options?: Readonly<GainMapJpegEncodeOptions>): Promise<Uint8Array>
+  /** Render the gain map at the chosen boost and encode a single BT.2100 HDR still. */
+  hdrAvif(options: Readonly<GainMapRenderRequest & HdrAvifEncodeOptions>): Promise<Uint8Array>
   avif(
     options?: Readonly<
       GainMapAvifEncodeOptions & {
@@ -163,8 +166,8 @@ const createDecoder = async (
   signal: AbortSignal | undefined,
   preserveEncodedSamples = false,
 ): Promise<ImageDecoder> => {
-  if (!jpegCodec.createDecoder) throw unsupportedOperation('JPEG decoding is unavailable')
-  return jpegCodec.createDecoder(source, limits, {
+  if (!jpegRasterInput.createDecoder) throw unsupportedOperation('JPEG decoding is unavailable')
+  return jpegRasterInput.createDecoder(source, limits, {
     ...(signal === undefined ? {} : { signal }),
     ...(preserveEncodedSamples ? { preserveIcc: true } : {}),
   })
@@ -269,22 +272,6 @@ const alignedRgbBlocks = async function* (
   } finally {
     await iterator.return?.()
   }
-}
-
-const gainMultipliers = (metadata: GainMapMetadata, displayBoost: number): Float64Array => {
-  const weight = gainMapDisplayWeight(metadata, displayBoost)
-  const table = new Float64Array(3 * 256)
-  for (let channel = 0; channel < 3; channel += 1) {
-    const minimum = metadata.minimum[channel] ?? 0
-    const maximum = metadata.maximum[channel] ?? minimum
-    const inverseGamma = 1 / (metadata.gamma[channel] ?? 1)
-    for (let encoded = 0; encoded < 256; encoded += 1) {
-      const recovery = (encoded / 255) ** inverseGamma
-      const logBoost = minimum * (1 - recovery) + maximum * recovery
-      table[channel * 256 + encoded] = 2 ** (logBoost * weight)
-    }
-  }
-  return table
 }
 
 class OpenedGainMapImageImplementation implements OpenedGainMapImage {
@@ -693,6 +680,13 @@ class OpenedGainMapImageImplementation implements OpenedGainMapImage {
     return encodeTransformedGainMapJpeg(transformed, options, this.#evidence)
   }
 
+  async hdrAvif(
+    options: Readonly<GainMapRenderRequest & HdrAvifEncodeOptions>,
+  ): Promise<Uint8Array> {
+    const { baseDimensions } = this.inspection().metadata
+    return encodeHdrAvif({ ...baseDimensions, blocks: this.render(options) }, options)
+  }
+
   async avif(
     options: Readonly<GainMapAvifEncodeOptions & { readonly maxMaterializedBytes?: number }> = {},
   ): Promise<Uint8Array> {
@@ -917,7 +911,7 @@ export const openGainMapImage = async (
   const limits = resolveLimits(options.imageLimits)
   const source = await createImageSource(input, limits, options)
   const header = await source.read(0, Math.min(source.size, 64), options)
-  if (avifCodec.detect(header)) {
+  if (detectAvif(header)) {
     const components = await createAvifGainMapDecoderComponents(
       sourceWithSignal(source, options.signal),
       limits,
@@ -961,7 +955,7 @@ export const openGainMapImage = async (
     jpeg.gainMap.start,
     jpeg.gainMap.end - jpeg.gainMap.start,
   )
-  const primaryMetadata = await jpegCodec.metadata(baseSource, limits, {
+  const primaryMetadata = await jpegRasterInput.metadata(baseSource, limits, {
     ...(options.signal === undefined ? {} : { signal: options.signal }),
   })
   const metadata = jpegGainMapMetadata(jpeg, primaryMetadata)

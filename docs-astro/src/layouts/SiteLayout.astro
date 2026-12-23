@@ -15,6 +15,7 @@ interface Props {
   readonly hideHeader?: boolean
   readonly noindex?: boolean
   readonly analytics?: boolean
+  readonly noReferrer?: boolean
   readonly skipLabel?: string
   readonly openGraph?: {
     readonly title: string
@@ -67,10 +68,11 @@ const card = twitterCard ?? (og ? 'summary_large_image' : undefined)
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+    {Astro.props.noReferrer && <meta name="referrer" content="no-referrer" />}
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     {description && <meta name="description" content={description} />}
     {noindex && <meta name="robots" content="noindex" />}
-    <meta name="theme-color" content="#f6f7f2" />
+    <meta name="theme-color" content="#f8f9fd" />
     {
       og && (
         <>
@@ -95,26 +97,29 @@ const card = twitterCard ?? (og ? 'summary_large_image' : undefined)
     {markdown && <link rel="alternate" type="text/markdown" title={Astro.props.markdownPath ? "Page in Markdown" : "Example in Markdown"} href={markdown} />}
     <link rel="alternate" type="application/rss+xml" title="PureJsImage blog" href={`${assetBase}blog/rss.xml`} />
     <link rel="icon" href={`${assetBase}favicon.svg`} type="image/svg+xml" />
+    <link rel="apple-touch-icon" sizes="180x180" href={`${assetBase}assets/brand/purejsimage-brand-mark-180.png`} />
     <title>{title}</title>
     <script is:inline>
       document.documentElement.dataset.theme =
         localStorage.getItem('purejsimage-theme') ||
         (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light')
     </script>
-    <script is:inline define:vars={{ analytics }}>
-      if (analytics && location.hostname === 'purejsimage.com') {
-        window.dataLayer = window.dataLayer || [];
-        window.gtag = function () {
-          window.dataLayer.push(arguments);
-        };
-        window.gtag('js', new Date());
-        window.gtag('config', 'G-XHT55R2H3N');
-        var script = document.createElement('script');
-        script.async = true;
-        script.src = 'https://www.googletagmanager.com/gtag/js?id=G-XHT55R2H3N';
-        document.head.appendChild(script);
-      }
-    </script>
+    {analytics && (
+      <script is:inline>
+        if (location.hostname === 'purejsimage.com') {
+          window.dataLayer = window.dataLayer || [];
+          window.gtag = function () {
+            window.dataLayer.push(arguments);
+          };
+          window.gtag('js', new Date());
+          window.gtag('config', 'G-XHT55R2H3N');
+          var script = document.createElement('script');
+          script.async = true;
+          script.src = 'https://www.googletagmanager.com/gtag/js?id=G-XHT55R2H3N';
+          document.head.appendChild(script);
+        }
+      </script>
+    )}
   </head>
   <body class={bodyClass}>
     {!hideHeader && <SiteHeader current={current} home={home} skipLabel={skipLabel} />}

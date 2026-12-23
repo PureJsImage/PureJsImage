@@ -1,28 +1,42 @@
 import type { AbortOptions } from '../abort.ts'
 import { combineAbortSignals, throwIfAborted } from '../abort.ts'
-import { ImageError, invalidInput, limitExceeded, unsupportedFormat } from '../errors.ts'
+import { failureCode, invalidInput, limitExceeded, unsupportedFormat } from '../errors.ts'
+import type { EvidenceContext } from '../evidence.ts'
 import {
   bindImageSourceSignal,
-  drainSourceEvidenceDependencies,
   type ImageSource,
   type ImageSourceReadOptions,
+  isSessionManagedSource,
+  readExactly,
   sourceSessionEnd,
   sourceSessionStart,
   withSourceSession,
 } from '../source.ts'
+import type { SourceIdentity } from '../source-identity.ts'
+import { getImageSourceIdentity, normalizeSourceIdentity } from '../source-identity-values.ts'
 import type {
   NormalizedScientificDatasetDescriptor,
   ScientificDataset,
   ScientificMetadataObject,
-  ScientificPlaneReadRequest,
-  ScientificSeriesBlock,
-  ScientificSeriesReadRequest,
 } from './dataset.ts'
 import { normalizeScientificMetadataObject } from './dataset.ts'
-import type { SourceIdentity } from '../source-identity.ts'
-import { getImageSourceIdentity, normalizeSourceIdentity } from '../source-identity.ts'
-import type { EvidenceContext, EvidenceManagedLease } from '../evidence.ts'
-import type { RasterBlock } from '../raster.ts'
+import { positiveInteger, requiredString } from './input-values.ts'
+import {
+  compareText,
+  foldersIn,
+  mainDatasetIndex,
+  normalizeScientificCompanionRequest,
+  normalizeScientificRelativeName,
+  storeContentOf,
+} from './names.ts'
+
+export {
+  foldersIn,
+  mainDatasetIndex,
+  normalizeScientificCompanionRequest,
+  normalizeScientificRelativeName,
+  storeContentOf,
+}
 
 /** One named input resource used by a scientific reader. */
 export interface ScientificResource {
@@ -43,12 +57,27 @@ export type ScientificCompanionRequest =
       readonly relativeName?: string
     }
 
+/**
+ * What stands behind a chunk that does not resolve.
+ * - `data`: the store holds data objects. The chunk was never written.
+ * - `metadata-only`: the folder is there and holds only metadata.
+ * - `not-supplied`: the caller gave metadata without its store.
+ */
+export type ScientificStoreContent = 'data' | 'metadata-only' | 'not-supplied'
+
 /** Runtime adapter for resolving format companions without portable filesystem assumptions. */
 export interface ScientificCompanionResolver {
   resolve(
     request: Readonly<ScientificCompanionRequest>,
     options?: Readonly<AbortOptions>,
   ): Promise<ScientificResource | undefined>
+  /** Readers use this to tell an unwritten chunk from a missing one. Leave it out for `data`. */
+  storeContent?(): Promise<ScientificStoreContent>
+  /**
+   * Names of the folders directly inside a folder of the store, sorted. An empty path is the folder
+   * of the primary. Leave it out when the store cannot be listed, as over HTTP.
+   */
+  folders?(path: string, options?: Readonly<AbortOptions>): Promise<readonly string[]>
 }
 
 export interface ScientificProbeLimits {
@@ -82,12 +111,20 @@ export interface ScientificOpenContext extends AbortOptions {
   /** Disambiguate explicitly registered versions of one reader ID. */
   readonly readerVersion?: string
   readonly probeLimits?: ScientificProbeLimitOptions
+  /** Decoded chunk bytes to retain for participating HDF5 readers. EIGER
+   * shares this limit across all selected companions. Disabled by default. */
+  readonly hdf5ChunkCacheBytes?: number
   /** Optional caller-owned execution evidence. No collector is created by default. */
   readonly evidence?: EvidenceContext
 }
 
 export interface ScientificReaderDescriptor {
   readonly id: string
+  /**
+   * Part of the identity of a dataset in evidence, caches and saved measurements. Raise it when a
+   * file that the last release opened now gives other samples, components, coordinates, no-data
+   * values or another place under the same dataset ID.
+   */
   readonly version: string
   readonly format: string
   /** Lowercase extensions without a leading dot. Hints never override bytes. */
@@ -102,9 +139,14 @@ export interface ScientificProbeResult {
   readonly reason?: string
 }
 
+/** What a picture is for, when a file stores its main picture beside smaller ones. */
+export type ScientificDatasetRole = 'main' | 'label' | 'overview' | 'thumbnail'
+
 export interface ScientificDatasetSummary {
   readonly id: string
   readonly name?: string
+  /** Set by readers of files that name their pictures, such as whole slides. */
+  readonly role?: ScientificDatasetRole
   readonly descriptor: NormalizedScientificDatasetDescriptor
   readonly identity: ScientificDatasetIdentity
   readonly metadata?: ScientificMetadataObject
@@ -138,9 +180,6 @@ export interface ScientificDocument {
 }
 
 const datasetIdentities = new WeakMap<ScientificDataset, ScientificDatasetIdentity>()
-
-const compareText = (left: string, right: string): number =>
-  left < right ? -1 : left > right ? 1 : 0
 
 export const createScientificDatasetIdentity = async (options: {
   readonly reader: ScientificDocumentReaderInfo
@@ -189,12 +228,79 @@ export const getScientificDatasetIdentity = (
   dataset: ScientificDataset,
 ): ScientificDatasetIdentity | undefined => datasetIdentities.get(dataset)
 
+/** Attach each array to its container resource, even when its bytes come from a subrange. */
+export interface ArrayDocumentEntry {
+  readonly id: string
+  readonly name: string
+  readonly role?: ScientificDatasetRole
+  readonly dataset: ScientificDataset
+  readonly resources?: readonly Pick<ScientificResource, 'id' | 'source'>[]
+}
+
+export const arrayDocument = async (
+  context: Readonly<ScientificOpenContext>,
+  reader: ScientificReaderDescriptor,
+  datasets: readonly ArrayDocumentEntry[],
+  metadata: ScientificMetadataObject = {},
+  close?: () => void | Promise<void>,
+): Promise<ScientificDocument> => {
+  const byId = new Map<string, ScientificDataset>()
+  const summaries = []
+  for (const { id, name, role, dataset, resources } of datasets) {
+    throwIfAborted(context.signal)
+    if (byId.has(id)) throw invalidInput(`Duplicate dataset ${id}`)
+    const identity = await createScientificDatasetIdentity({
+      reader,
+      datasetId: id,
+      resources: resources ?? [context.primary],
+    })
+    byId.set(id, identifyScientificDataset(dataset, identity))
+    summaries.push(
+      Object.freeze({
+        id,
+        name,
+        ...(role ? { role } : {}),
+        descriptor: dataset.descriptor,
+        identity,
+      }),
+    )
+  }
+  return Object.freeze({
+    reader: Object.freeze({ id: reader.id, version: reader.version }),
+    format: reader.format,
+    metadata: normalizeScientificMetadataObject(metadata),
+    datasets: Object.freeze(summaries),
+    async openDataset(id: string, options?: Readonly<AbortOptions>) {
+      throwIfAborted(options?.signal ?? context.signal)
+      const dataset = byId.get(id)
+      if (!dataset) throw invalidInput(`Unknown ${reader.format} dataset ${id}`)
+      return dataset
+    },
+    ...(close ? { close } : {}),
+  })
+}
+
+/** Key of a reader for its variant that also reads coordinates, units and missing values. */
+export const imageReader: unique symbol = Symbol('imageReader')
+
 /** Executable reader code kept separate from its JSON-safe descriptor. */
 export interface ScientificReader {
   readonly descriptor: ScientificReaderDescriptor
+  /**
+   * Optional rejection test on the first 512 bytes (or the entire shorter file).
+   * When the registry exceeds maxReaders, return false only for impossible inputs.
+   * Treat the shared prefix as read-only. A match still requires a full probe.
+   */
+  matchesHeader?(prefix: Uint8Array): boolean
   probe(context: Readonly<ScientificOpenContext>): Promise<ScientificProbeResult>
   open(context: Readonly<ScientificOpenContext>): Promise<ScientificDocument>
+  /** @internal */
+  readonly [imageReader]?: (() => ScientificReader) | undefined
 }
+
+/** The reader as `inspect`, `openImage` and `convert` use it. */
+export const forImages = (reader: ScientificReader): ScientificReader =>
+  reader[imageReader]?.() ?? reader
 
 export interface ScientificProbeStats {
   readonly readers: number
@@ -215,39 +321,10 @@ interface RegisteredReader {
   readonly implementation: ScientificReader
 }
 
-interface SessionManagedSource extends ImageSource {
-  [sourceSessionStart](): void
-  [sourceSessionEnd](): Promise<void>
-}
-
-const isSessionManagedSource = (source: ImageSource): source is SessionManagedSource =>
-  sourceSessionStart in source &&
-  typeof source[sourceSessionStart] === 'function' &&
-  sourceSessionEnd in source &&
-  typeof source[sourceSessionEnd] === 'function'
-
-const requiredString = (value: unknown, label: string): string => {
-  if (typeof value !== 'string' || value.trim().length === 0) {
-    throw invalidInput(`${label} must be a non-empty string`)
-  }
-  return value
-}
-
 const optionalString = (value: unknown, label: string): string | undefined =>
   value === undefined ? undefined : requiredString(value, label)
 
-const evidenceFailureCode = (error: unknown): string =>
-  error instanceof ImageError ? error.code : 'UNKNOWN'
-
-const positiveInteger = (value: unknown, label: string): number => {
-  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 1) {
-    throw invalidInput(`${label} must be a positive safe integer`)
-  }
-  return value
-}
-
 const readerIdPattern = /^[a-z0-9][a-z0-9._-]*\/[a-z0-9][a-z0-9._/-]*$/
-const rolePattern = /^[a-z0-9][a-z0-9._-]*$/
 const extensionPattern = /^[a-z0-9][a-z0-9+_-]*$/
 
 const normalizeReaderId = (value: unknown, label: string): string => {
@@ -310,50 +387,6 @@ const normalizeResource = (value: ScientificResource, label: string): Scientific
     source: value.source,
     ...(name === undefined ? {} : { name }),
     ...(mediaType === undefined ? {} : { mediaType: mediaType.toLowerCase() }),
-  })
-}
-
-/** Reject absolute, backslash, empty-segment, and traversal-like companion names. */
-export const normalizeScientificRelativeName = (value: unknown): string => {
-  const name = requiredString(value, 'Scientific companion relative name').normalize('NFC')
-  if (
-    name.startsWith('/') ||
-    name.endsWith('/') ||
-    name.includes('\\') ||
-    name.includes('\0') ||
-    /^[a-z][a-z0-9+.-]*:/i.test(name)
-  ) {
-    throw invalidInput('Scientific companion name must be a normalized relative name')
-  }
-  const segments = name.split('/')
-  if (segments.some((segment) => segment.length === 0 || segment === '.' || segment === '..')) {
-    throw invalidInput('Scientific companion name must not contain empty or traversal segments')
-  }
-  return name
-}
-
-export const normalizeScientificCompanionRequest = (
-  value: Readonly<ScientificCompanionRequest>,
-): ScientificCompanionRequest => {
-  if (value.kind === 'relative-name') {
-    return Object.freeze({
-      kind: 'relative-name',
-      name: normalizeScientificRelativeName(value.name),
-    })
-  }
-  if (value.kind !== 'role') throw invalidInput('Scientific companion request kind is invalid')
-  const role = requiredString(value.role, 'Scientific companion role').toLowerCase()
-  if (!rolePattern.test(role)) {
-    throw invalidInput('Scientific companion role must be a lowercase identifier')
-  }
-  const relativeName =
-    value.relativeName === undefined
-      ? undefined
-      : normalizeScientificRelativeName(value.relativeName)
-  return Object.freeze({
-    kind: 'role',
-    role,
-    ...(relativeName === undefined ? {} : { relativeName }),
   })
 }
 
@@ -508,6 +541,8 @@ const boundCompanions = (
 ): ScientificCompanionResolver | undefined => {
   if (resolver === undefined) return undefined
   return Object.freeze({
+    storeContent: async () => (await resolver.storeContent?.()) ?? 'data',
+    ...(resolver.folders && { folders: resolver.folders.bind(resolver) }),
     async resolve(
       request: Readonly<ScientificCompanionRequest>,
       options: Readonly<AbortOptions> = {},
@@ -520,9 +555,10 @@ const boundCompanions = (
         ...(combinedSignal === undefined ? {} : { signal: combinedSignal }),
       })
       throwIfAborted(combinedSignal)
+      // A reader keeps the resource, so the signal of this one request must not end later reads.
       return resource === undefined
         ? undefined
-        : boundResource(resource, combinedSignal, budget, 'Scientific companion resource')
+        : boundResource(resource, signal, budget, 'Scientific companion resource')
     },
   })
 }
@@ -547,6 +583,9 @@ const normalizeContext = (
     ...(readerId === undefined ? {} : { readerId }),
     ...(readerVersion === undefined ? {} : { readerVersion }),
     probeLimits,
+    ...(context.hdf5ChunkCacheBytes === undefined
+      ? {}
+      : { hdf5ChunkCacheBytes: context.hdf5ChunkCacheBytes }),
     ...(context.signal === undefined ? {} : { signal: context.signal }),
     ...(context.evidence === undefined ? {} : { evidence: context.evidence }),
   })
@@ -574,180 +613,6 @@ const normalizeProbeResult = (
 const readerKey = (descriptor: ScientificReaderDescriptor): string =>
   `${descriptor.id}\0${descriptor.version}`
 
-const evidenceRasterBlock = (
-  block: RasterBlock,
-  evidence: EvidenceContext,
-  category: string,
-): RasterBlock => {
-  if (block.release === undefined) return block
-  const lease: EvidenceManagedLease = evidence.allocate(category, block.data.byteLength)
-  let released = false
-  return Object.freeze({
-    ...block,
-    release: (): void => {
-      if (released) return
-      released = true
-      try {
-        block.release?.()
-      } finally {
-        lease.release()
-      }
-    },
-  })
-}
-
-const evidenceSeriesBlock = (
-  block: ScientificSeriesBlock,
-  evidence: EvidenceContext,
-  category: string,
-): ScientificSeriesBlock => {
-  if (block.release === undefined) return block
-  const lease: EvidenceManagedLease = evidence.allocate(category, block.data.byteLength)
-  let released = false
-  return Object.freeze({
-    ...block,
-    release: (): void => {
-      if (released) return
-      released = true
-      try {
-        block.release?.()
-      } finally {
-        lease.release()
-      }
-    },
-  })
-}
-
-const evidenceDataset = (
-  dataset: ScientificDataset,
-  source: ImageSource,
-  evidence: EvidenceContext,
-): ScientificDataset => {
-  const scope = evidence.child('scientific-dataset')
-  scope.operation({
-    operationId: 'scientific-dataset-selection',
-    phase: 'planned',
-  })
-  const wrapped: ScientificDataset = {
-    descriptor: dataset.descriptor,
-    async *readPlane(request: Readonly<ScientificPlaneReadRequest>): AsyncIterable<RasterBlock> {
-      const plane = scope.child('scientific-plane')
-      plane.operation({ operationId: 'scientific-plane-read', phase: 'start' })
-      let blockIndex = 0
-      try {
-        for await (const block of dataset.readPlane(request)) {
-          const outputId = `scientific-plane-block:${blockIndex}`
-          const inputIds = source[drainSourceEvidenceDependencies]?.() ?? []
-          plane.operation({ operationId: 'scientific-source-block', phase: 'complete' })
-          plane.dependency({ outputId, inputIds, granularity: 'block' })
-          blockIndex += 1
-          yield evidenceRasterBlock(block, plane, 'scientific-canonical-block')
-        }
-        plane.operation({ operationId: 'scientific-plane-read', phase: 'complete' })
-      } catch (error) {
-        if (request.signal?.aborted === true) {
-          plane.cancellation('scientific-plane-read')
-          plane.operation({ operationId: 'scientific-plane-read', phase: 'cancelled' })
-        } else {
-          plane.operation({
-            operationId: 'scientific-plane-read',
-            phase: 'failed',
-            failureCode: evidenceFailureCode(error),
-          })
-        }
-        throw error
-      }
-    },
-    ...(dataset.readSeries === undefined
-      ? {}
-      : {
-          async *readSeries(
-            request: Readonly<ScientificSeriesReadRequest>,
-          ): AsyncIterable<ScientificSeriesBlock> {
-            const series = scope.child('scientific-series')
-            series.operation({ operationId: 'scientific-series-read', phase: 'start' })
-            let blockIndex = 0
-            try {
-              for await (const block of dataset.readSeries?.(request) ?? []) {
-                const outputId = `scientific-series-block:${blockIndex}`
-                const inputIds = source[drainSourceEvidenceDependencies]?.() ?? []
-                series.operation({ operationId: 'scientific-source-block', phase: 'complete' })
-                series.dependency({ outputId, inputIds, granularity: 'block' })
-                blockIndex += 1
-                yield evidenceSeriesBlock(block, series, 'scientific-canonical-block')
-              }
-              series.operation({ operationId: 'scientific-series-read', phase: 'complete' })
-            } catch (error) {
-              if (request.signal?.aborted === true) {
-                series.cancellation('scientific-series-read')
-                series.operation({ operationId: 'scientific-series-read', phase: 'cancelled' })
-              } else {
-                series.operation({
-                  operationId: 'scientific-series-read',
-                  phase: 'failed',
-                  failureCode: evidenceFailureCode(error),
-                })
-              }
-              throw error
-            }
-          },
-        }),
-  }
-  const identity = getScientificDatasetIdentity(dataset)
-  return identity === undefined
-    ? Object.freeze(wrapped)
-    : identifyScientificDataset(wrapped, identity)
-}
-
-const evidenceDocument = (
-  document: ScientificDocument,
-  source: ImageSource,
-  evidence: EvidenceContext,
-): ScientificDocument => {
-  const scope = evidence.child('scientific-document')
-  return Object.freeze({
-    reader: document.reader,
-    format: document.format,
-    metadata: document.metadata,
-    datasets: document.datasets,
-    async openDataset(
-      id: string,
-      options: Readonly<AbortOptions> = {},
-    ): Promise<ScientificDataset> {
-      const datasetScope = scope.child('scientific-dataset-open')
-      datasetScope.operation({
-        operationId: 'scientific-dataset-open',
-        phase: 'start',
-      })
-      try {
-        const dataset = await document.openDataset(id, options)
-        datasetScope.operation({
-          operationId: 'scientific-dataset-open',
-          phase: 'complete',
-        })
-        return evidenceDataset(dataset, source, datasetScope)
-      } catch (error) {
-        if (options.signal?.aborted === true) {
-          datasetScope.cancellation('scientific-dataset-open')
-          datasetScope.operation({
-            operationId: 'scientific-dataset-open',
-            phase: 'cancelled',
-          })
-        } else {
-          datasetScope.operation({
-            operationId: 'scientific-dataset-open',
-            phase: 'failed',
-            failureCode: evidenceFailureCode(error),
-          })
-        }
-        throw error
-      }
-    },
-    ...(document.close === undefined ? {} : { close: () => document.close?.() }),
-  })
-}
-
-/** Explicit caller-owned scientific reader registry. Construction has no global side effects. */
 export class ScientificReaderRegistry {
   readonly #readers: readonly RegisteredReader[]
   readonly #descriptors: readonly ScientificReaderDescriptor[]
@@ -760,6 +625,8 @@ export class ScientificReaderRegistry {
         implementation === null ||
         typeof implementation !== 'object' ||
         typeof implementation.probe !== 'function' ||
+        (implementation.matchesHeader !== undefined &&
+          typeof implementation.matchesHeader !== 'function') ||
         typeof implementation.open !== 'function'
       ) {
         throw invalidInput('Scientific reader implementation is invalid')
@@ -820,11 +687,6 @@ export class ScientificReaderRegistry {
     }
     if (this.#readers.length === 0) throw unsupportedFormat('No scientific readers are registered')
     const limits = resolveScientificProbeLimits(normalized.probeLimits)
-    if (this.#readers.length > limits.maxReaders) {
-      throw limitExceeded(
-        `Scientific detection requires ${this.#readers.length} reader probes; maxReaders is ${limits.maxReaders}`,
-      )
-    }
     const budget = new ScientificProbeBudget(limits)
     const probeContext = normalizeContext(normalized, budget)
     const results: {
@@ -832,7 +694,23 @@ export class ScientificReaderRegistry {
       readonly result: ScientificProbeResult
     }[] = []
     await withSourceSession(probeContext.primary.source, async () => {
-      for (const registered of this.#readers) {
+      let candidates = this.#readers
+      if (candidates.length > limits.maxReaders) {
+        const required = candidates.filter(({ implementation }) => !implementation.matchesHeader)
+        if (required.length <= limits.maxReaders) {
+          const source = probeContext.primary.source
+          const prefix = await readExactly(source, 0, Math.min(source.size, 512), probeContext)
+          candidates = candidates.filter(
+            ({ implementation }) => implementation.matchesHeader?.(prefix) !== false,
+          )
+        }
+        if (candidates.length > limits.maxReaders) {
+          throw limitExceeded(
+            `Scientific detection requires ${candidates.length} reader probes; maxReaders is ${limits.maxReaders}`,
+          )
+        }
+      }
+      for (const registered of candidates) {
         throwIfAborted(probeContext.signal)
         budget.admitReader()
         const result = normalizeProbeResult(
@@ -887,7 +765,7 @@ export class ScientificReaderRegistry {
         evidence?.operation({
           operationId: 'scientific-reader-detection',
           phase: 'failed',
-          failureCode: evidenceFailureCode(error),
+          failureCode: failureCode(error),
         })
       }
       throw error
@@ -916,9 +794,9 @@ export class ScientificReaderRegistry {
         selected.registered.implementation.open(openContext),
       )
       evidence?.operation({ operationId: 'scientific-document-open', phase: 'complete' })
-      return evidence === undefined
-        ? document
-        : evidenceDocument(document, openContext.primary.source, evidence)
+      if (evidence === undefined) return document
+      const { evidenceDocument } = await import('./evidence-document.ts')
+      return evidenceDocument(document, openContext.primary.source, evidence)
     } catch (error) {
       if (context.signal?.aborted === true) {
         evidence?.cancellation('scientific-document-open')
@@ -927,7 +805,7 @@ export class ScientificReaderRegistry {
         evidence?.operation({
           operationId: 'scientific-document-open',
           phase: 'failed',
-          failureCode: evidenceFailureCode(error),
+          failureCode: failureCode(error),
         })
       }
       throw error

@@ -429,6 +429,11 @@ JSON-safe. Keeping the names separate avoids implying that persisted analysis gr
 arbitrary image pipeline stages or that changing the new graph engine is necessary to preserve
 `resize().jpeg()`.
 
+Superseded in part on 21 December 2026: the approved [blocks design](blocks.md) lets one saved
+program hold both scientific and photo steps. Block programs are their own JSON format. They run on
+the engine in `src/engine/`, not on the analysis graph.
+`PipelineOperation` still stays out of `purejsimage/operations`.
+
 ## Ten-PR implementation runbook
 
 Each PR is independently reviewable and keeps `npm run check` as its final gate. A completed public
@@ -973,6 +978,25 @@ migration path is chosen.
     allocator-accounted bytes after release; no comparative speedup is claimed. The full suite has
     1,033 passing tests and only the same three unrelated 12-bit AVIF Sharp-oracle hash failures, so
     `npm run check` stops before its repository-wide hostile-source phase.
+
+- [x] December 14, 2026. [Node 26 sample conversion](../node-26-improvements.md).
+  - Retain float32 storage for half samples. Native and portable reads agree on all 65,536
+    binary16 inputs. Reuse eligible buffers only after release within one read. Held and late
+    blocks, caller allocation and evidence accounting keep their existing contracts.
+  - Keep XISF registration explicit. Test hex and base64 independently with and without native
+    methods. Focused checks passed on Node 22, 24 and 26, in restricted local processes, and
+    in Chromium, Firefox and WebKit including workers. The full repository check passed.
+    Managed Lambda and arm64 measurements remain open. No release or public API change.
+
+- [x] December 14, 2026. [Second Node 26 pass](../node-26-improvements.md#second-round-december-14-2026).
+  - Compute dataset range and basic statistics in one bounded scan. The 1 MP NPY case
+    needed 34 reads, down from 66. Histogram and percentile behavior stayed the same.
+  - Expand DICOM entries on first use and merge overlapping HTTP byte ranges as reads
+    finish. Keep the XISF reader opt-in and limit native base64 decoding to 1 MiB when
+    the existing fallback is available.
+  - Focused checks passed on Node 22, 24 and 26, in restricted local processes and in
+    Chromium, Firefox and WebKit. Both benchmark lanes typechecked and the full repository
+    check passed. Managed Lambda benchmarks are deferred. No release or public API change.
 
 ### PR 4: operation descriptors, providers, and trusted extension bundles
 
@@ -2440,3 +2464,320 @@ to own only generic descriptors, definitions, providers, and registries.
 - [x] Add the deterministic fixture, worker-owned linked application, evidence UI, focused browser
       coverage, bounded-I/O benchmark, real-data provenance, and public documentation.
 - [x] Pass the Phase 3 acceptance gates recorded in the flagship architecture document.
+
+### Astronomy readers and browser examples
+
+These additions use the existing scientific dataset and block contracts. They keep the
+application APIs in alpha. No new imports are required on the ordinary image path.
+
+- [x] Validate the FITS reader against independently produced image, cube, tile, gzip and
+      table fixtures. Keep tables separate from raster datasets. Test exact 64-bit samples
+      and budget the total number of retained header blocks across all HDUs.
+- [x] Expose an opt-in FITS image writer and a separate undistorted RA/Dec TAN transform.
+      Verify a numeric cutout after reopening it and compare projection results with Astropy.
+- [x] Connect ASDF internal arrays, monolithic XISF images and explicitly selected astronomy
+      Zarr variables to the shared scientific API. Exercise imports, metadata, samples and
+      cancellation in focused tests. Check the scientific benchmark inventory and smoke cases.
+- [x] Exercise the Hubble worker, local uploads, TESS light curve, FITS and PNG exports,
+      homepage links and guide layouts in Chromium, Firefox and WebKit. Record the observation
+      provenance in [the samples directory](../../benchmark/astronomy/samples/SOURCES.md)
+      and [the TESS notes](../../benchmark/astronomy/TESS.md).
+
+Tile-compressed FITS output, table writing, generalized WCS, external ASDF data, distributed
+XISF and complex radio visibilities remain outside this increment. No release is implied.
+
+### Astronomical image processing follow-up
+
+This work extends the earlier astronomy increment. Keep the application graph and
+ordinary image roots independent of the opt-in astronomy code.
+
+- [x] Reuse scientific plane requests, numeric tile ownership and masks for selected
+      observations. Reject implicit 64-bit integer narrowing.
+- [x] Read and write the tested compressed FITS subsets. Verify mixed HDUs,
+      checksums, cutout geometry and unquantized scientific samples independently.
+- [x] Add celestial projection, WCS-free registration, calibration and stacking.
+      Restrict area integration to undistorted TAN and expose valid coverage.
+- [x] Compare photometry, channel integration, HEALPix and radio masks to
+      [reference data](../../benchmark/astronomy/README.md).
+- [x] Keep SER video separate from microscopy SER and extend XISF and ASDF without
+      asserting instrument calibration or full Roman compatibility.
+- [x] Reopen a single-channel FITS cutout with its frequency, rest frequency and
+      intensity unit. Check the [public example](../../examples/recipes/fits-channel.ts)
+      and verify compressed local uploads in the astronomy viewer and stacker in
+      Chromium, Firefox and WebKit.
+- [x] Check automatic alignment with and without the [TESS sky coordinates](../../benchmark/astronomy/TESS.md#seven-exposures-of-the-same-field).
+      Keep the reference WCS in stacked measurements, count maps and cropped viewer exports.
+      Verify FITS checksums, positions and a real seven-exposure stack.
+- [x] Open local 3D and 4D FITS cubes in the browser. Select an image, linear spectral
+      axis, extra index and units. Verify missing channels, integrated maps, descending
+      coordinates and exports in Chromium, Firefox and WebKit. Omit sky cards when
+      the retained spatial grid is unavailable or unsupported.
+- [ ] Verify an actual Roman simulation end to end with GWCS and instrument metadata.
+- [ ] Generate HiPS surveys with bounded memory.
+
+No release or version change is included.
+
+### Verified scientific measurements at bounded cost
+
+Use the [engineering checklist and evidence](../verified-scientific-measurements.md)
+for individual acceptance criteria. These opt-in additions use the existing
+scientific readers, graph controller, Analysis Project v1 and execution evidence.
+Reader code stays independent of analysis. The ordinary image entries stay
+independent of this work. New APIs are provisional.
+
+- [x] M1. Verify bounded WDF reductions in both scan orders and on a real map.
+      [WDF results](../verified-scientific-measurements.md#wdf-results)
+      show 31.77 and 31.53 MiB for 64 channels. Two instrument maps matched
+      independent sums in cold and warm file and HTTP trials (M1.01–06).
+- [x] M2. Resolve named physical windows once and measure them together on WDF
+      and ENVI. Compare raw and corrected results with independent calculations.
+      [Named windows and layout trials](../verified-scientific-measurements.md#named-window-calculation)
+      passed generated controls in all five layouts (M2.01–05).
+      [Four Raman map comparisons](../verified-scientific-measurements.md#independent-raman-measurements)
+      passed, including the blind map2 check (C.04). The
+      [offline ENVI controls](../verified-scientific-measurements.md#offline-envi-controls)
+      matched all masks and preserved raw reads without units (C.02, C.05).
+      [Single-band crops](../verified-scientific-measurements.md#single-band-envi-crops)
+      retain the three source calls in both geographic workloads.
+- [x] M3. Verify compressed HDF5 chunk reuse, eviction, cleanup and measured costs.
+      [Delmic and independent HSpy controls](../verified-scientific-measurements.md#independent-hdf5-checks)
+      matched nine new selections, including a wavelength seam and an
+      unallocated chunk (M3.01, C.06).
+      [File and HTTP trials](../verified-scientific-measurements.md#hdf5-reuse-measurements)
+      needed only two Delmic inflations and eleven HSpy inflations with
+      enough space. Repeats needed none (M3.02–04).
+- [x] M4. Inspect real inputs and plan measurements without reading during a dry run.
+      [WDF dry runs](../verified-scientific-measurements.md#wdf-acquisition-and-dry-runs)
+      issue zero reads after bounded acquisition (M4.03).
+      The [portable example and local CLI](../measurement-jobs.md) passed
+      browser and packed consumer checks (M4.01, M4.05).
+      [BCF acquisition](../verified-scientific-measurements.md#bcf-acquisition-and-refusals)
+      reports a sparse map, a missing calibration and full member scans.
+      [SAFE dry runs](../verified-scientific-measurements.md#sentinel-2-acquisition-and-planning)
+      report missing bands and JP2 scan bounds. All three readers
+      passed inspection and refusal tests (M4.02, M4.04).
+- [x] M5. Execute the plan, save a project and independently verify results and masks.
+      [WDF graph execution](../verified-scientific-measurements.md#wdf-execution)
+      matched the StreamLine reference. Original, subset and integrity
+      checks passed, including independent NumPy replay and a browser job
+      rerun in Node (M5.02–05).
+      [BCF replay](../verified-scientific-measurements.md#bcf-execution-and-memory)
+      matched three original maps.
+      [Sentinel-2 verification](../verified-scientific-measurements.md#sentinel-2-execution-and-verification)
+      reproduced all 135 NDVI values and masks from three crops (M5.01).
+- [x] M6. Write, resume and independently reopen a calibrated multichannel OME-Zarr stack.
+      The [selected profile](../verified-scientific-measurements.md#selected-ome-zarr-profile)
+      is one calibrated CZYX image in NGFF 0.4 on Zarr v2 (M6.01).
+      [Preflight](../verified-scientific-measurements.md#czyx-preflight)
+      reports field losses, bounded storage and calibration refusals (M6.02).
+      [Chunk writes and recovery](../verified-scientific-measurements.md#chunk-writes-and-recovery)
+      passed on Node and three browsers. Two interrupted Leica exports
+      resumed with byte-identical results. The packed example also resumed
+      after moving the source directory (M6.03–04).
+      [Independent stack verification](../verified-scientific-measurements.md#independent-stack-verification)
+      checked all 7,340,761 native samples in three exports.
+      [Virtual and persisted reads](../verified-scientific-measurements.md#virtual-and-persisted-access)
+      matched for 57,600 crops at 1, 10 and 100 sets (M6.05).
+- [x] C. Check the companion corpus, new measurements, rights and coverage deltas.
+      [Base inventory](../verified-scientific-measurements.md#baseline-evidence)
+      verified 989 distinct input blobs and 700 passes in 701 cases (C.01).
+      [Three instrument acquisitions](../verified-scientific-measurements.md#new-instrument-acquisitions)
+      add five exact checks with zero added vendored bytes (C.10).
+      [Bruker count comparisons](../verified-scientific-measurements.md#bruker-count-comparisons)
+      cover four stored spectra, three mapped acquisitions and a sparse
+      file. Index reads remain available without energy calibration (C.07).
+      [Sentinel-2 offsets and masks](../verified-scientific-measurements.md#sentinel-2-offsets-and-masks)
+      cover calibrated scene edges and offline STAC replay (C.08).
+      The [CZYX control](../verified-scientific-measurements.md#calibrated-ome-zarr-control)
+      adds six checks (C.09). The [selection count](../verified-scientific-measurements.md#independent-selection-count)
+      reaches 46 distinct regions and five windows on 18 logical datasets (C.03).
+      The [source and evidence audit](../verified-scientific-measurements.md#source-and-evidence-audit)
+      checks all 99 materialized paths and 98 unique inputs (C.11).
+      [After the additional checks](../verified-scientific-measurements.md#corpus-after-the-additional-checks)
+      corpus `d175ac8` covers 57 distinct new regions and five optical
+      windows over 21 logical datasets. The 29 focused cases use 104
+      different inputs in 105 paths.
+- [x] [Additional checks](../verified-scientific-measurements.md#additional-checks)
+      cover real acquisitions, another HDF5 layout, differential tests,
+      remote access, independent scoring and a second signal domain.
+      Two [ENVI acquisitions](../verified-scientific-measurements.md#envi-acquisitions)
+      add a natural unit refusal and a calibrated dark line (EX.01).
+      [EIGER](../verified-scientific-measurements.md#eiger-frame-reuse)
+      shares one opt-in budget across numbered files. All 108 passes
+      matched the reference. With both frames cached, repeats needed
+      no LZ4 decoding or source reads (EX.02).
+      [Seeded comparisons](../verified-scientific-measurements.md#seeded-layout-comparisons)
+      matched an independent scalar calculation over 1,024 generated
+      cubes in five layouts and three fallback executions (EX.03).
+      [Remote measurements](../verified-scientific-measurements.md#repeated-remote-measurements)
+      matched independent values and masks on 600 queries. Client and
+      server agreed on every request count and byte total (EX.04).
+      [Offline evaluation tasks](../verified-scientific-measurements.md#offline-evaluation-tasks)
+      include two required refusals. The independent scorer rejected
+      six damaged answers and accepted six corrected answers. Only
+      scripted practice trials ran (EX.05).
+      [Bruker controls](../verified-scientific-measurements.md#packed-spectra-on-bruker-maps)
+      matched all 756 executions on three real maps. The packed path
+      decodes each selected pixel once. Sparse channels can use the
+      earlier plane path. All four saved plane jobs replayed exactly (EX.06).
+- [x] QA. Verify the packed package, browsers, benchmarks and offline comparisons.
+      The [final checks and examples](../verified-scientific-measurements.md#final-integration-checks)
+      cover a saved Raman job, an independent comparison and a Leica
+      export. All 146 smoke and 116 range workloads passed (QA.01, QA.04).
+      The [package checks](../verified-scientific-measurements.md#package-boundaries)
+      cover the explicit imports and both dedicated budgets.
+      The [first full comparison](../verified-scientific-measurements.md#first-full-comparison)
+      preserved all earlier verdicts and added ten passes (QA.02).
+      [Storage and bundle review](../verified-scientific-measurements.md#storage-and-bundle-review)
+      reconciled CLI reads with a file trace, checked an uncalibrated
+      refusal and covered caller buffer reuse and incomplete original
+      replay. All 18 browser runs matched every file (QA.03).
+      [Job budget review](../verified-scientific-measurements.md#job-budgets-and-receipts)
+      corrected fractional-sample estimates and alignment accounting.
+      All 1,892 executions matched the estimated WDF reads. The verifier
+      also rejects impossible cost receipts (QA.03).
+      [Source binding checks](../verified-scientific-measurements.md#reusing-input-objects)
+      confirmed that changing a caller's input object while opening
+      cannot mix the source digest and the measured values. The run
+      captures the identity requirement and subset choice at entry (QA.03).
+      SIGINT and SIGTERM cleaned up a partial CLI write. A directory
+      left by SIGKILL failed verification and stayed untouched on retry.
+      A [full-height Sentinel-2 measurement](../verified-scientific-measurements.md#checking-all-sentinel-2-inputs)
+      exposed a JPEG 2000 packet header ending in FF. The saved plan now
+      succeeds. All 323 native input tiles match Rasterio and six
+      additional jobs match NumPy exactly (QA.03, corpus `eb20ab0`).
+      [Diagnostic checks](../verified-scientific-measurements.md#private-input-in-diagnostics)
+      cover private field names, units and ROI references in CLI errors
+      and altered bundles. The original unit and field requirements
+      still apply (QA.03).
+      [Stack write checks](../verified-scientific-measurements.md#keeping-the-stack-bound-to-its-source)
+      pin the reader during preflight and detect a sink that changes
+      metadata. Late browser cleanup preserves newer output. Paired
+      Leica conversions produced identical bytes (QA.03).
+      [Native sample checks](../verified-scientific-measurements.md#native-words-and-calibrated-positions)
+      cover all four output types with Python. Preflight now checks
+      positions inside the grid, reversal rounding and the 24-bit RGB
+      range. The two generated controls match all 144 sample words,
+      including signed zero and NaN payloads (QA.03, corpus `7716d17`).
+      [Resume checks](../verified-scientific-measurements.md#checking-a-checkpoint-before-repairs)
+      cover conflicts before the first repair and replacement files with
+      matching prefixes. Both an interrupted Leica export and a torn
+      chunk resumed with 117 identical files and independent readback
+      of every native sample (QA.03).
+      [Spectral precision](../verified-scientific-measurements.md#preserving-spectral-precision)
+      now covers negative zero in a one-channel integral and validates
+      the declared plane format before conversion. Prepared operations
+      keep their original reader methods. All 1,024 layout seeds and
+      15 browser cases passed (QA.03).
+      [Disjoint selections](../verified-scientific-measurements.md#disjoint-channels-in-one-window)
+      now read just the chosen intervals at a point. A two-channel
+      window on a permuted axis went from 262,144 to 8 bytes. The
+      eight dense WDF checks retained their original results (QA.03).
+      [Contiguous ENVI bands](../verified-scientific-measurements.md#contiguous-envi-bands)
+      share a bounded read. All 1,600 Headwall column sums agreed
+      with NumPy. The full line took three reads instead of 978.
+      Native readers release their file session before returning a
+      tile. File replacement, cancellation and byte limits have
+      focused coverage (QA.03).
+      [HDF5 file replacement](../verified-scientific-measurements.md#replacing-an-open-hdf5-file)
+      now invalidates decoded reads even on a cache hit. File and
+      HTTP checks on four workloads retained the same sample bytes
+      and decode counts. A filesystem check adds time on local
+      cache hits (QA.03).
+      [Whole spatial chunks](../verified-scientific-measurements.md#fitting-spatial-chunks-into-a-result-tile)
+      now fit within a 24-byte plane limit for the HSpy control.
+      The two-chunk cache needed 11 inflations instead of 28.
+      File and HTTP runs matched 245 values and validity flags.
+      Tests cover disjoint channels and transposed selections
+      (QA.03).
+      [Evaluation receipts](../verified-scientific-measurements.md#checking-evaluation-receipts)
+      now require agreement on arithmetic, project hashes and costs.
+      Corpus `e5e7dd7` rejected 39 inconsistent submissions and
+      accepted the valid numeric jobs with two sets of limits
+      (QA.03, EX.05).
+      Corpus `d175ac8` also checks
+      [replay selections](../verified-scientific-measurements.md#replaying-the-recorded-selection)
+      separately from output pixels. The 29 focused cases and five
+      exports passed. All 66 altered stack receipts failed (QA.03).
+      [Packed examples](../verified-scientific-measurements.md#packed-jobs-across-runtimes)
+      reproduced the same jobs on Node 22, 24 and 26. The browser
+      example uses the project serializer so a saved plan also
+      matches CLI output byte for byte (M4.05, M5.05, QA.03).
+- [x] [Fit WDF execution to tighter byte limits](../verified-scientific-measurements.md#fitting-wdf-reads-to-a-byte-limit)
+      while retaining the read count and kernel limits. Five full-map
+      plans reproduced all 15,435 values and masks independently with
+      and without the original source. Across 6,048 test budgets, all
+      1,222 previously accepted jobs kept the same plans and 598 more
+      fit (M4.03, M5.01, QA.03).
+- [x] Typecheck the [portable examples](../verified-scientific-measurements.md#packed-jobs-across-runtimes)
+      in a packed install with browser, worker and Node declarations
+      separately. The same package reproduced 89 files across three
+      Node versions and 53 files in each browser worker (M4.05, M5.05,
+      M6.03, QA.01).
+- [x] [Compare both builds on both corpus revisions](../verified-scientific-measurements.md#comparing-both-corpus-revisions).
+      The original 701 case records matched except for time and peak
+      RSS. On corpus `d175ac8`, 15 named-window cases moved from
+      unsupported to passing. The pre-existing GSC case remains
+      unsupported (QA.02, QA.03).
+- [x] [Reopen jobs with their recorded limits](../verified-scientific-measurements.md#reopening-a-job-with-its-limits).
+      Both TypeScript openers and the CLI check the complete saved
+      profile. Planning and replay preserve cancellation. All 350 files
+      from held and reopened sessions matched after six cancellations
+      (M4.05, M5.01, M5.04, QA.03).
+
+### Scientific measurement workbench
+
+Use the [follow-up checklist](../scientific-measurement-site.md) for
+the acceptance tests, revision pairs and evidence. The web tools
+use the same public scientific APIs as the local examples.
+
+- [x] R1–R3. Preserve the reviewed heads, contracts and earlier results.
+- [x] W1–W6. Link the unreleased guides and include rights-cleared examples in the site build.
+- [x] A, B, D and V. Verify the three tools in Chromium, Firefox and WebKit.
+- [x] P and T. Read earlier results and run the installed CLI independently.
+- [x] C, L and E. Check companion data, resource costs and fresh evaluations.
+- [x] R4, R5 and Q. Verify the cumulative changes and both review branches.
+  The [tested revisions](../scientific-measurement-site.md#tested-revisions) passed
+  both repository workflows. GitHub could not compare the older CodeQL configuration
+  on main. The analysis job passed and the separate result had zero annotations.
+
+### Registered scientific measurements
+
+The [milestones 7 to 9 checklist](../registered-scientific-measurements.md)
+tracks the provisional additions. Preserve v1 projects, existing measurement
+bundles, explicit reader registration and the ordinary image entry points.
+
+- [x] Validate directed frames, landmarks and native detector membership.
+- [x] Verify bounded patch extraction and reconstruction in base coordinates.
+- [x] Reopen saved results through the public CLI and browser.
+
+### Inspect, preview and scan
+
+The [milestone checklist](../inspect-preview-scan.md) records the provisional
+public entry points and checks. Keep the image executor, scientific registry
+and geographic readers separate. Persist only data and verified identities.
+
+- [x] Map Velox image rows and columns independently of detector streams.
+- [x] Share portable inspection, display and native selections across the CLI and website.
+      The packed consumers agree on the selected samples and decoded pixels for
+      Old Faithful, HeLa, the apple ENVI pair and the Leica LIF stack.
+- [x] Check bounded inventories, companion binding and explicit local reopening in Science.
+      The published reader and the local package both reproduced the HeLa
+      and apple values. A mismatched file left the previous specimen open.
+
+### Blocks
+
+The [blocks design](blocks.md) and the [convert recipe](convert.md) were approved on 21 December
+2026. Keep the ordinary image pipeline and its memory behavior unchanged.
+
+- [x] Fix the five inspector problems, accept URLs and correct the two NDPI defects.
+- [x] Build the connector: `open`, saved programs, `run`, `look`, `describeBlocks` and `defineBlock`.
+      The four prototype files run through the public API with no special cases, and a 24 MP photo
+      takes less than 3 seconds.
+- [x] Move Blocks from the analysis graph to an engine that plans a job first, and rename `open` to
+      `openImage`. Random programs were compared between both before the graph path was removed.
+- [x] Write twenty agent tasks and one shared test that covers every block with every reader.
+- [x] Run agent tasks with and without PureJsImage and [record the results](image-programs-evidence.md#agent-test-with-40-tasks).
+      Forty harder tasks replaced these twenty.
+- [x] Add `convert`, wrappers for the existing operations and the new blocks. The plan of record is
+      now [image programs](image-programs.md). Its progress list says which checks are open.

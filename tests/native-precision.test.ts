@@ -8,6 +8,7 @@ import { defaultImageLimits } from '../src/limits.ts'
 import { createOrientationTransform, type ExifOrientation } from '../src/orient.ts'
 import { createRotateOperation, planMetadata } from '../src/pipeline.ts'
 import {
+  normalizePixelBlocks,
   type PixelBlock,
   type PixelFormat,
   pixelBytesPerPixel,
@@ -351,6 +352,19 @@ describe('native precision resize and conversion', () => {
     ).toEqual([0, 0, 0, 0, 255, 255, 128, 0])
   })
 
+  it('preserves the opaque edge color when linear-light filtering overshoots full alpha', async () => {
+    const input = Uint8Array.of(231, 22, 77, 0, 100, 150, 200, 255)
+    const resize = createResizeTransform(
+      2,
+      1,
+      'rgba8',
+      { width: 8, height: 1, fit: 'fill', colorSpace: 'linear-light' },
+      semantics,
+    )
+    const output = concatenate(await collect(resize.apply(oneBlock('rgba8', 2, 1, input)())))
+    expect(output.slice(-4)).toEqual(input.slice(-4))
+  })
+
   it('rejects explicitly premultiplied input before resize or pixel conversion', () => {
     const premultiplied = Object.freeze({ ...semantics, alpha: 'premultiplied' as const })
     expect(() =>
@@ -575,5 +589,30 @@ describe('precision-aware planning', () => {
         ).bitDepth,
       ).toBe(16)
     }
+  })
+})
+
+it('uses signed, unsigned and floating readers on padded, unaligned pixel rows', async () => {
+  for (const [format, samples] of [
+    ['grayi8', [128, 127]],
+    ['grayi16', [128, 0, 127, 255]],
+    ['gray16', [0, 0, 255, 255]],
+    ['gray32', [0, 0, 0, 0, 255, 255, 255, 255]],
+    ['gray64', [0, 0, 0, 0, 0, 0, 0, 0, 255, 255, 255, 255, 255, 255, 255, 255]],
+    ['grayf16', [0, 0, 60, 0]],
+    ['grayf32', [0, 0, 0, 0, 63, 128, 0, 0]],
+    ['grayf64', [0, 0, 0, 0, 0, 0, 0, 0, 63, 240, 0, 0, 0, 0, 0, 0]],
+  ] as const) {
+    const data = Uint8Array.of(9, ...samples, 9, ...samples).subarray(1)
+    async function* rows() {
+      yield { format, width: 2, height: 2, stride: samples.length + 1, x: 0, y: 0, data }
+    }
+    const output = await collect(normalizePixelBlocks(rows(), format))
+    expect(output[0]?.data, format).toEqual(Uint8Array.of(0, 255, 0, 255))
+  }
+  expect(pixelStorage('yuv420p10')).toMatchObject({
+    layout: 'planar',
+    sampleType: 'unsigned-integer',
+    bytesPerSample: 2,
   })
 })

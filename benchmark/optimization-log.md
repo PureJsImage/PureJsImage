@@ -7,6 +7,64 @@ repeat a dead end without new evidence.
 
 ## Current state
 
+- December 20, [registered measurements](#registered-measurements-december-20-2026).
+  Use direct sums for complete native unsigned maps inside the safe
+  integer range. Keep the decoded patch cache explicit and private
+  to each iterator. The full CMU example needed 130 JPEG decodes.
+
+- December 19, [WDF window reads](#wdf-window-reads-december-19-2026).
+  Keep bounded interleaved reads for WDF maps and ENVI BIP. The 64-channel
+  StreamLine sum took 45 logical reads and matched the independent reference.
+
+- December 18, [strided NCEM EMD planes](#strided-ncem-emd-planes-december-18-2026).
+  Reuse a file handle during a strided HDF5 selection. Keep the exact
+  requested byte ranges, read order and emitted blocks.
+
+- December 16, [JPEG graphics and opaque PNG](#jpeg-graphics-and-opaque-png-december-16-2026).
+  Shorter Huffman codes and grouped alpha compositing cut the logo JPEG
+  by 22.03% and time by 16.25% paired. A second compression stream cut the
+  fully opaque gradient PNG by 13.71% at similar resize speed. One-CPU
+  runtimes keep the original PNG path. Decoded pixels matched main.
+
+- December 16, [MMS JPEG, transparent PNG and JPEG metadata](#mms-jpeg-transparent-png-and-jpeg-metadata-december-16-2026).
+  Keep partial JPEG AC lookups, grouped vertical filtering, separate PNG
+  and RGBA loops, and buffered JPEG marker reads. All three workflows
+  had lower medians than ImageScript after one warmup. ImageScript still
+  read metadata faster in long batches.
+
+- December 16, [JavaScript resize follow-up](#javascript-resize-follow-up-december-16-2026).
+  Keep the scaled JPEG inverse transform with exact fallback and the separate
+  vertical and RGBA filter loops. Progressive JPEG and the 24 MP crop were
+  faster than ImageScript 4.4.1 in all five trials.
+
+- December 16, [Subsampled JPEG resize](#subsampled-jpeg-resize-december-16-2026).
+  Keep chroma resolution, process adjacent RGB rows together and accelerate
+  full-size JPEG reconstruction in JS and optional SIMD WASM.
+
+- December 16, [Image output performance](#image-output-performance-december-16-2026).
+  Keep exact crop sampling, accelerate baseline 4:4:4 JPEG crops, reuse TIFF
+  strip storage, skip unnecessary XMP parsing and speed up JPEG XL transforms.
+
+- December 14, [Node 26 follow-up](#node-26-follow-up-december-14-2026).
+  Keep progressive JPEG crop planning, qualified PNG buffering, compiled PNG
+  and WebP module reuse, WebP row views, incremental HTTP coverage, lazy DICOM
+  entries, single-pass dataset statistics and the XISF memory cutoff.
+  Revert JPEG module sharing after a repeated slowdown following a burst.
+
+- December 14, [Node 26 experiments](#node-26-experiments-december-14-2026). Faster half-float and uint16 rows, reuse of released blocks and tiles, native inline XISF decoding and lazy AV1 matrix decoding. No WASM binary or flag change.
+
+- December 13, BMP-001. Reusing released 24-bit BMP blocks reduced peak
+  RSS by 27 MiB on a 12 MP resize to JPEG.
+
+- December 13, PNG-434. Passing the shared table straight to the Paeth
+  predictor restored transparent screenshot encoding speed. All 15 warm
+  jobs were faster and produced identical files.
+
+- December 13, [optional WASM decoders](#optional-wasm-decoders-december-13-2026).
+  Progressive JPEG thumbnails and wide PNG resizes use less memory. RGB Paeth
+  reconstruction and AVIF decoding take less time on the measured photos.
+  Keep the existing SIMD loop for AVIF self-guided restoration.
+
 - December 12, WEBP-ENC-124. Opt-in lossy effort 6 reduces Tundra size at SSIMULACRA2 70 from 122,599 to 114,296 bytes. Default bitstreams are unchanged.
 
 - December 12, AVIF-254, 257 and 258. Reuse weighted restoration columns, transform two lanes at once and keep arithmetic lookahead in the low word. Paired fox raw decode improved 2.74% in the repeat and the cropped JPEG improved 2.41%.
@@ -16901,3 +16959,3351 @@ Local reruns using the saved isolated trees and RGBA fixtures can use
 For time and peak RSS, run
 `taskset -c 6,7 node compare.ts 011 tundra,screen,alpha,portrait 7 repeat base,candidate`
 then `node stats.ts repeat` in the same artifact directory.
+
+## Optional WASM decoders, December 13, 2026
+
+Baseline `a98a7597`, local candidates identified by Git blob below. Linux x64,
+Core i7-10700, Node 24.16.0. Times are UTC. Each experiment isolates one
+change unless marked combined. Tables show medians with median absolute
+deviations in parentheses. Percentages are medians of paired differences.
+Lower is better. Local artifact paths are relative to `.tmp/hillclimb/`.
+
+### JPEG-WASM-162, 19:53, progressive thumbnails, material
+
+The progressive decoder kept and transferred 64 coefficients per block even
+when the inverse transform only needed a smaller square. Keep that square
+and masks for discarded coefficients that still consume refinement bits.
+The second mask is only needed when a scan can produce −32768. Decoder ABI 7
+checks the layout before reading a row. At 1/8 scale WASM handles the scans
+and TypeScript renders the pixels. Full resolution keeps all 64 coefficients.
+
+`wasm/jpeg-decoder/src/{lib,progressive}.rs` (d4cf28f3, 78438806) and
+`src/accelerators/wasm/jpeg.ts` (f79cfc1f). Tundra 4000 × 3000, ten scans,
+seven fresh alternating pairs per width and variant. Cold process peak in MiB.
+
+| Width | Scalar | SIMD | Paired change, scalar / SIMD | Coefficient bytes transferred |
+| --- | --- | --- | --- | --- |
+| 1200 | 152.01 (0.29) → 127.77 (0.05) | 152.79 (0.14) → 127.47 (0.78) | −16.01% / −16.65% | 420,608,000 → 120,160,000 |
+| 720 | 150.09 (0.69) → 119.69 (2.36) | 149.43 (2.04) → 119.38 (0.78) | −20.26% / −19.95% | 420,608,000 → 41,296,000 |
+| 400 | 141.31 (0.26) → 109.13 (0.78) | 141.02 (0.83) → 109.04 (0.88) | −22.38% / −23.37% | 384,512,000 → 21,016,000 |
+
+All 42 pairs used less memory. Linear memory fell by 128 KiB at each scale.
+The separate `jpeg-progressive-resize-1200` run with all providers and JPEG
+quality 80 reduced peak RSS from 133.63 (0.33) to 108.00 (0.68) MiB,
+−19.56%, 7/7. Time was inconclusive at 343.28 (50.72) → 290.81 (29.52) ms,
+−1.82%, 5/7. Both timing CVs exceeded 16%. Output stayed at 347,724 bytes.
+Retained for memory. See `.tmp/compact-jpeg-bench/report.md`, `pairs1.jsonl`
+and `stock/.tmp/hillclimb/2026-12-13T19-53-24-821Z` under that directory.
+
+### PNG-425 through PNG-429, 19:51 to 19:55, RGB Paeth
+
+`wasm/png-codec/src/lib.rs` (34908ea6). The three RGB histories can advance
+together. On sparse images, the previous per-channel loop skips work.
+Read at most six words to choose between loops. Copy the previous row only
+after verifying that every residual byte is zero. Both loops preserve ties.
+
+| Attempt | Flat image, scalar ms | Paired change | Verdict |
+| --- | --- | --- | --- |
+| PNG-425, flat, unconditional RGB | 29.77 (1.46) → 66.32 (2.09) | +116.47%, 0/15 | rejected |
+| PNG-426, sparse, per-pixel equality | 22.05 (0.51) → 25.86 (2.19) | +21.83%, 1/7 | rejected |
+| PNG-427, sparse2, sampled words | 21.77 (2.63) → 22.28 (0.91) | −2.97%, 4/7 | inconclusive |
+| PNG-428, prefix, early zero run | 23.27 (0.82) → 16.34 (0.73) | −29.76%, 7/7 | promising, superseded |
+| PNG-429, bounded, zero-row copy | 20.66 (1.39) → 10.52 (1.29) | −48.54%, 21/21 | material, retained |
+
+With the original adapter, four warmup pairs and 21 alternating pairs,
+the 3 MP all-Paeth Tundra decode to raw pixels took 126.20 (3.97) → 118.23
+(3.57) ms scalar, −7.26%, 20/21, and 99.50 (3.87) → 86.00 (5.63) ms SIMD,
+−15.97%, 21/21. Adaptive filters used Paeth on 303 of 1500 rows. Gains
+were less clear at −5.26% and −3.37%, 15/21 and 12/21. Horizontal stripes
+were neutral. Seven fresh pairs confirmed warm gains on all-Paeth, 6/7
+for each build. Cold median RSS changed by less than 0.4 MiB. Linear memory,
+420 calls and 18,001,500 transfer bytes were unchanged. See
+`png-rgb-paeth/{warm-trials.md,cold-stats.jsonl,paired.ts}`.
+
+### PNG-430, 19:49 to 19:55, wide PNG resize, material for memory
+
+`src/accelerators/wasm/png.ts` (526aa3f6) reuses the TypeScript policy in
+`src/codecs/png-common.ts`. Above 8192 bytes per row, target 64 KiB of output
+per block with a minimum of one row. The 100 MP RGBA gradient now needs a
+40,000-byte output block instead of 1,280,000. At 12 MP, 512,000 fell to
+64,000 and calls increased from 4,571 to 4,854. Source reads and output
+bytes were identical. Keep the 32-row policy for narrow images.
+
+The stock 12 MP and 100 MP runs were inconclusive on time (CV above 10%).
+100 MP peak RSS was 146.96 → 145.00 MiB. In seven fresh pairs resizing to
+1000 × 1000 PNG, 100 MP cold peak fell from 147.49 (0.43) to 134.36 (0.89)
+MiB, −8.58%, 7/7. Through two warm runs, peak fell from 147.64 (0.31) to
+134.44 (1.00) MiB, −8.41%, 7/7. Warm time was inconclusive at 939.81
+(42.47) → 937.79 (14.51) ms, −3.19%, 4/7. The 12 MP control improved
+from 254.03 (12.97) to 225.51 (3.10) ms, −8.93%, 7/7. Retained. See
+`png-wasm-blocks/{before,after,warm-12,warm-100}.jsonl` and the stock
+comparisons in `png-wasm-blocks/tree/.tmp/hillclimb/` at 19:49:49 and 19:51:17.
+
+### AVIF-260, 19:48 and 19:55, arithmetic decoding, promising
+
+`wasm/avif-decoder/src/symbol.rs` (077d2919). Keep upcoming inverted bits
+below the arithmetic value and refill two bytes at a time. The signed bit
+budget still limits implicit tile padding to 14 bits. The first 15 fresh
+pairs were inconclusive under load. Peak RSS medians stayed within 3.2 MiB
+and linear memory was unchanged. Repeated with 21 alternating warm pairs,
+three opens to RGBA per arm after four warmup pairs. All expected tile bands ran.
+
+| Input | Scalar ms | SIMD ms | Paired change and wins, scalar / SIMD |
+| --- | --- | --- | --- |
+| Fox | 67.175 (0.085) → 66.575 (0.232) | 51.787 (0.195) → 51.087 (0.205) | −0.95% 18/21 / −1.44% 18/21 |
+| Baby | 39.957 (0.059) → 39.840 (0.189) | 16.172 (0.142) → 16.037 (0.142) | −0.54% 17/21 / −1.46% 16/21 |
+| Multitile | 11.719 (0.117) → 11.563 (0.131) | 7.760 (0.160) → 7.579 (0.135) | −1.65% 15/21 / −3.29% 18/21 |
+
+Retained. Each binary shrank by 91 bytes. See `avif-symbols/{stats.txt,warm-results.txt,warm.ts}`.
+
+### AVIF-261, 19:49 to 19:57, self-guided restoration, promising on scalar
+
+`wasm/avif-decoder/src/self_guided.rs` (e161e331). Fox processes 773,760
+self-guided samples in 56 restoration calls. Reusing weighted columns
+avoids repeated scalar additions but creates dependencies between pixels.
+The SIMD compiler did better with independent pixels. These are Fox
+restoration timings from `avif-sgr/log.txt`. IDs match the local trials.
+Only AVIF-SGR-08 was retained.
+
+| Trial | Change | Restoration ms | Paired change | Verdict |
+| --- | --- | --- | --- | --- |
+| AVIF-SGR-01, 19:49 | Rolling columns, SIMD | 11.91 (0.66) → 14.29 (0.47) | +19.95%, 0/7 | rejected |
+| AVIF-SGR-02, 19:50 | Packed columns, SIMD | 18.38 (2.58) → 18.11 (1.65) | +25.61%, 1/7 | rejected |
+| AVIF-SGR-03, 19:51 | Extra row planes, scalar | 21.58 (0.98) → 21.09 (0.98) | +0.69%, 9/21 | neutral, extra stack |
+| AVIF-SGR-04, 19:51 | Reuse wide sums, scalar | 22.89 (2.10) → 22.13 (1.36) | +1.73%, 10/21 | inconclusive |
+| AVIF-SGR-01r, 19:52 | Scalar repeat | 35.06 (0.65) → 33.32 (0.67) | −4.96%, 29/31 | promising |
+| AVIF-SGR-05, 19:53 | Separate coefficient rows, scalar | 22.12 (1.47) → 23.83 (2.32) | +1.00%, 9/21 | inconclusive |
+| AVIF-SGR-06, 19:54 | Pack both sizes, SIMD | 13.93 (1.48) → 18.33 (0.97) | +41.74%, 0/21 | rejected |
+| AVIF-SGR-07, 19:54 | Lazy unpack, scalar | 29.74 (6.00) → 33.20 (3.60) | +0.69%, 12/31 | inconclusive |
+| AVIF-SGR-08r, 19:56 | Packed scalar only, repeat after noisy first run | 17.05 (0.92) → 14.93 (0.56) | −10.64%, 28/31 | promising |
+| AVIF-SGR-08f, 19:56 | Fresh process pairs, scalar | 15.42 (0.15) → 13.83 (0.05) | −9.99%, 15/15 | retained |
+
+In 15 alternating pairs with three warmups and four measured calls each,
+scalar Fox decode to RGBA took 67.254 (0.549) → 65.718 (0.268) ms, −2.10%,
+14/15. Median peak RSS was 108.65 → 108.97 MiB. SIMD time stayed neutral.
+On the 10-bit control, the first short run showed a noisy +5.13% overall.
+AVIF-SGR-08f10r repeated with 12 warmups and eight measured calls. Restoration
+took 4.061 (0.035) → 3.729 (0.044) ms, −8.23%, 20/21. Overall time was
+inconclusive at 12/21. Linear memory and transfers were unchanged.
+
+### Combined verification, 19:57 to 20:01
+
+With both AVIF changes, warm Fox decode took 52.566 (0.430) → 52.141
+(0.199) ms SIMD, −0.81%, 16/21. The first combined scalar run had 17.9%
+candidate CV. A quieter repeat measured 66.947 (0.172) → 64.671 (0.254) ms
+scalar, −3.29%, 19/21, with CV below 1.5% on both sides. See
+`avif-symbols/{combined,confirm}-warm.txt`. The six changed WASM assets
+together grew by 11,222 bytes. Registration stays explicit.
+
+- JPEG and PNG TypeScript corpus reports matched the checked-in baselines.
+  Scalar and SIMD each matched TypeScript on 254 JPEG, 176 PNG and 225 WebP
+  files, including expected errors. JPEG and PNG per-file outcomes also
+  matched the previous binaries. See `wasm-ports/current-reports/`.
+- Progressive JPEG matched on 2,160 generated cases, 360 truncated cases
+  and 264 scaled strict or tolerant corpus cases. The last set exercised
+  scan batches in 204 cases. The rest include inputs handled by TypeScript.
+- Both PNG variants matched TypeScript for all 16,777,216 Paeth neighbor
+  triples. See `png-rgb-paeth/exhaustive-bounded.log`.
+- AV1 symbol checks matched the previous decoder across 13,017,434 reads.
+  Final scalar and SIMD matched TypeScript on 259 AVIF files in both modes.
+  Per mode and variant, 221 produced pixels, including 109 with WASM tile
+  calls, and 38 returned matching errors. Pixel hashes, metadata, dimensions,
+  stride and alpha matched. The original and final tile counts agreed. See
+  `avif-symbols/{all,final}.jsonl`.
+- All 15 selected browser checks passed in Chromium, Firefox and WebKit,
+  including simulated failures after output began.
+
+## Transparent screenshot, December 13, 2026
+
+PNG-431p at 23:40 UTC. On Node 24.16.0 the 3840 × 2880 screenshot in
+`benchmark/ordinary/node-worker.ts` reproduced the loss from `4baf57a0`
+to `0a12e0b9` (same source as `24e715a3`). In the CPU profiles
+`old.cpuprofile` and `base.cpuprofile`, `filterScanline` rose from
+2,133 to 3,722 samples at 350 µs. All 2,880 input rows use filter 0.
+Output rows use None, Sub, Up, Average and Paeth 9, 438, 1,620, 0 and
+813 times respectively. Focus on scoring in `src/codecs/png-encode.ts`,
+then writing the selected filter. Keep the shared Paeth table.
+
+All screenshot trials below use the same worker path, alternating fresh
+processes, one cold run then three warm runs each. The worker reads
+the ordinary input (SHA-256 `9fe8f0aebbf6e26ab659cb9d30befaec4f9dd269ebc23c435a786683b6b363c4`).
+Every file must match `de4c9de811582873c9fef2492f347cdbd57fb102ae5ea128fdb759ce7359b6bf`.
+Artifacts are under `.tmp/hillclimb/png-screen-0a12e0b9/`. Base is
+`0a12e0b9` unless specified. Warm times are median/MAD/IQR/CV% in ms,
+followed by paired time change, wins and paired peak RSS change.
+
+| ID | UTC | Log | Base | Candidate | Time | Wins | RSS | Change and verdict |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| PNG-431 | 23:41 | mul.log | 735.96/0.93/1.45/0.48 | 740.09/6.01/10.68/1.43 | 0.52% | 3/6 | -0.01% | Multiply by 512 in png-paeth.ts. Neutral, discarded. |
+| PNG-432 | 23:42 | local.log | 740.71/5.23/7.85/1.12 | 628.26/4.03/6.79/1.06 | -14.76% | 6/6 | 2.67% | Read the shared lookup directly in encodePaeth. Material screen, keep for confirmation. |
+| PNG-433 | 23:42 | direct.log | 741.19/4.50/8.20/1.17 | 632.87/15.81/26.61/2.48 | -15.20% | 6/6 | 3.94% | Call paethByte directly with the same table and index. Material screen, prefer this over PNG-432 to share the predictor. |
+| PNG-434 | 23:43 | direct-ts.log | 735.53/7.25/13.76/1.20 | 632.58/5.57/13.32/1.92 | -13.80% | 15/15 | 1.69% | PNG-433 in the real build, deleting the wrapper. Material, retained. Cold 803.24 → 705.97 ms, 5/5. No extra buffers. |
+
+PNG-435, 23:43 UTC, purejsimage-wasm stress-100mp-downscale (memory). e1fcdc7f → ed57fe7bc0.
+Time (ms) 654.10/4.59/11.32/1.31 → 567.51/4.13/9.01/2.07, paired -12.64%, 7/7.
+RSS (MiB) 142.43/1.74/2.22/2.27 → 151.80/0.62/1.44/1.70, paired 7.84%, 0/7.
+See 2026-12-13T23-43-18-050Z. December 6 control. Output and protected metrics matched. Time improved but peak RSS regressed. Investigate heap growth on the existing WASM path.
+
+PNG-436, 23:45 UTC. Same 100 MP WASM pipeline as PNG-435, built
+`e1fcdc7f` vs PNG-434, standalone fresh Node processes using the PNG
+and resize accelerators alone. Four pairs, major GC before each of
+three jobs. Cold 629.25/12.21/30.58/3.47 → 550.51/3.26/6.73/1.28 ms,
+paired −12.06% (4/4). Second warm 566.93/8.04/14.25/1.98 →
+503.66/6.90/11.82/1.66 ms, −10.57% (4/4). Process high water through
+warm jobs 147.95/1.83/3.70/1.29 → 135.08/0.65/10.68/11.62 MiB,
+−8.56% (3/4). Memory inconclusive. One 174 MiB peak, with a larger V8
+heap. Output 22,209 bytes and SHA-256 matched. See warm-old.jsonl.
+
+BMP-001p, 23:45 UTC. Ten full 4000 × 3000 BMP to 1000 px JPEG jobs on
+`e1fcdc7f` and `0a12e0b9` gave identical SHA-256. In bmpprof.log and
+bmp-{dec6,base}.cpuprofile the 24-bit conversion took 1,518 and 1,562
+samples, box accumulation 713 and 736 and GC 167 and 209. The worker
+creates 94 output arrays totalling 36 MB even when resize has released
+every block. Test reusing released blocks first, then BGR conversion in
+`src/codecs/bmp-pixels.ts`. Stock comparisons below use
+`.tmp/hillclimb/<timestamp>/comparison.json` for samples and commands.
+
+BMP-001, 23:46 UTC, purejsimage bmp-large-resize-jpeg (speed). 0a12e0b9 → 7a329d1046.
+Time (ms) 91.42/0.59/1.24/3.54 → 81.11/0.53/1.44/1.64, paired -10.79%, 7/7.
+RSS (MiB) 151.74/1.38/2.00/1.48 → 124.89/1.41/3.27/1.47, paired -16.98%, 7/7.
+See 2026-12-13T23-46-19-355Z. Reuse a same-size buffer only after the consumer released that exact block. The 12 MP resize now allocates 384,000 + 288,000 bytes of decoded storage. Hash and protected metrics matched. Material, retained.
+
+BMP-002, 23:47 UTC, purejsimage bmp-large-resize-jpeg (speed). 0a12e0b9 → 8c0c0b7d58.
+Time (ms) 90.66/0.77/1.21/3.34 → 82.30/0.84/1.33/1.27, paired -10.05%, 7/7.
+RSS (MiB) 150.95/1.09/2.02/1.05 → 125.14/1.25/1.80/1.35, paired -17.65%, 7/7.
+See 2026-12-13T23-47-20-969Z. Test DataView byte reads in the 24-bit BGR loop. Correct and still ahead of baseline, no gain over BMP-001. Neutral, reverted.
+
+PNG-437, 23:48 UTC, purejsimage-wasm stress-100mp-downscale (memory). 0a12e0b9 → 055e079421.
+Time (ms) 565.83/3.82/5.56/4.47 → 571.10/5.54/14.43/1.75, paired 2.12%, 2/5.
+RSS (MiB) 154.45/0.22/0.43/1.43 → 152.24/1.47/2.68/0.94, paired -1.11%, 5/5.
+See 2026-12-13T23-48-11-844Z. Cache the two single-row unfilter views in src/accelerators/wasm/png.ts. Same outputs and protected metrics. Neutral. Removed the change.
+
+PNG-438, 23:49 UTC, purejsimage-wasm stress-100mp-downscale (memory). 0a12e0b9 → 2921203f1b.
+Time (ms) 557.80/6.75/11.59/3.65 → 571.25/1.64/10.50/1.32, paired 3.37%, 1/5.
+RSS (MiB) 153.95/1.16/1.27/1.41 → 153.84/2.88/4.48/2.05, paired 0.00%, 2/5.
+See 2026-12-13T23-49-41-262Z. Skip the redundant subarray in src/resize.ts when one input row fills a whole block. Hash and protected metrics matched. Neutral, reverted. Neither view experiment explains or fixes the extra worker peak. Do not enlarge the decoded blocks.
+
+PNG-439, 23:50 UTC, purejsimage png-alpha-resize (speed). 0a12e0b9 → 43022e2101.
+Time (ms) 43.60/0.67/2.35/10.49 → 41.72/0.49/0.78/2.12, paired -4.42%, 8/9.
+RSS (MiB) 98.68/0.64/1.04/1.65 → 98.02/1.52/2.21/2.17, paired -0.66%, 5/9.
+See 2026-12-13T23-50-36-893Z. Transparent logo guard, PNG-434 and BMP-001. Correctness and protections matched, timing inconclusive due to variance. Check the larger resize.
+
+PNG-440, 23:51 UTC, purejsimage png-resize-1000 (speed). 0a12e0b9 → b11f869401.
+Time (ms) 211.82/6.46/11.74/4.06 → 196.47/3.03/4.87/2.81, paired -6.65%, 6/7.
+RSS (MiB) 126.40/3.48/8.23/6.33 → 125.46/1.83/6.83/5.31, paired -2.54%, 4/7.
+See 2026-12-13T23-51-07-204Z. 12 MP RGBA PNG to 1000 px. Material, kept PNG-434. Same output and protected metrics.
+
+PNG-441, 23:51 UTC, purejsimage png-alpha-resize (speed). 0a12e0b9 → f18d761a33.
+Time (ms) 43.47/0.46/0.80/4.18 → 42.34/0.64/1.68/4.49, paired -2.16%, 12/15.
+RSS (MiB) 98.06/0.81/2.06/1.69 → 99.84/1.75/2.92/1.77, paired 2.87%, 5/15.
+See 2026-12-13T23-51-45-189Z. Repeat PNG-439 with 15 pairs. Neutral guard, no material regression. Output and protected metrics matched.
+
+BMP-003, 23:52 UTC, purejsimage bmp-large-resize-jpeg (speed). e1fcdc7f → caf4527b10.
+Time (ms) 85.95/0.79/1.35/0.88 → 81.57/0.86/0.90/5.43, paired -5.19%, 7/9.
+RSS (MiB) 157.74/0.05/0.30/0.14 → 122.92/1.43/3.49/1.52, paired -21.94%, 9/9.
+See 2026-12-13T23-52-29-058Z. Repeat the December 6 comparison with the retained PNG-434 and BMP-001 fixes. Material. Hash and protected metrics matched.
+
+### Reproduce the screenshot and BMP checks
+
+Run the [ordinary benchmark](ordinary/README.md#reproduce-the-measurements)
+at each revision in the same checkout. `npm run bench:ordinary` rewrites
+the ordinary results. Save the reports separately. To isolate the screenshot,
+save the `png` buffer built in `benchmark/ordinary/node.ts` as `input` in
+a scratch directory and set `job` to its absolute path. With each revision
+built at the same path, alternate the order five times. The first line of
+each worker's output is cold. The next three are warm. Column three is
+milliseconds. Column four is peak RSS in bytes.
+
+```sh
+npm run build
+node --expose-gc benchmark/ordinary/node-worker.ts purejsimage screenshot "$job"
+sha256sum "$job"/{0,1,2,3}-0.bin
+npm run bench:hillclimb -- --suite web --profile competitors --workload bmp-large-resize-jpeg --base-ref 0a12e0b9 --trials 7
+npm run bench:hillclimb -- --suite web --workload png-resize-1000 --base-ref 0a12e0b9 --trials 7
+npm run bench:hillclimb -- --suite web --workload png-alpha-resize --base-ref 0a12e0b9 --trials 15
+npm run bench:hillclimb -- --suite web --engine purejsimage-wasm --workload stress-100mp-downscale --goal memory --base-ref e1fcdc7f --trials 7
+```
+
+All 176 PNG and 125 BMP Imazen records matched the reference reports.
+The scalar and SIMD PNG corpus runs each returned 129 matching results
+and 47 matching structured errors. All 27 focused browser checks passed in
+Chromium, Firefox and WebKit.
+
+PNG-442p, 23:55 UTC. Checked the generated x64 code in two fresh
+processes per build, reversing the order on the second pass. Use
+`node --print-opt-code --print-opt-code-filter=filterScanline --expose-gc benchmark/ordinary/node-worker.ts purejsimage screenshot "$job"`.
+See `{base,fix}{,-second}.v8`. Both final TurboFan loops inline the Paeth
+calculation. The old adaptive scoring loop includes an integer to double
+conversion, conversion back to an integer and equality checks at the top
+of the loop. Those operations were absent in both direct-call builds.
+This identifies a code generation difference on this Node version.
+Use PNG-434 for timing, as the diagnostic runs also printed machine code.
+All output hashes matched.
+
+PNG-443p and BMP-004, 23:56 UTC, output guard. The compiled public
+pipelines at `0a12e0b9` and with PNG-434 and BMP-001 wrote identical
+files in all 200 comparisons. In `parity.ts`, use widths 3, 17, 128, 513,
+2049 and heights 31, 32, 33, 64, 99. Re-encode seeded RGBA input at
+PNG compression levels 0, 1, 6 and 9. Write BMPs with and without alpha,
+then compare their PNG output at original size and after resizing.
+
+## Node 26 experiments, December 14, 2026
+
+Base `46c9de72`, Linux x64 i7-10700, Node 26.15.0 unless specified. All
+times UTC. Paths below are relative to `.tmp/hillclimb/node26/` and are
+local artifacts. See the [runbook](../docs/node-26-improvements.md) for
+the workloads, build commands and exact compatibility rules. Times are
+median ms with MAD in parentheses. Negative paired deltas mean faster.
+No hosted or managed Lambda timings.
+
+### N26-01 to N26-08, sample reads, speed
+
+05:21–05:29. In `src/scientific/numeric-tile.ts`, the old half expansion
+accounted for 457 CPU samples on NPY, compared with 141 in the enclosing
+conversion loop (`compiled/profile/base.cpuprofile`). The existing scaling
+suite has neither an inline XISF workload nor this NPY-to-tile workflow.
+Use `benchmark/scientific/run-sample-decode.ts` with the shared trial path
+and `compareHillclimbTrials` defaults. Each directory contains paired
+`v<node>-<workload>[-cold]-<pairs>.json` reports. Speed candidates combined
+with the preceding changes unless identified as alternatives. All input,
+output, shape, read, byte and block gates matched, including controls.
+
+- **N26-01, 05:21–05:24, sample.** Native half reads with normalized NaNs,
+  shared shift arithmetic and native XISF bytes. Seven pairs using the TS
+  loader. Half 46.51 (2.07) to 25.20 (4.98), paired −40.05%, inconclusive.
+  Hex 52.93 (1.23) to 7.52 (0.28), −85.82%. Base64 peak rose 6.35%.
+  Reject the combination and measure compiled JS to remove loader overhead.
+- **N26-02, 05:24–05:25, compiled.** Fifteen pairs. Half 42.16 (0.80)
+  to 25.97 (1.40), −39.38%. Node 22 without native support 66.28 (0.21)
+  to 12.58 (0.09), −81.02%. Node 24 peak grew 102.83 to 127.86 MiB.
+  Hex 49.70 (0.31) to 7.21 (0.13), −85.47%. Base64 5.68 (0.07) to
+  2.80 (0.07), −51.69%, but peak grew 80.82 to 87.82 MiB. Uint16
+  17.32 (0.36) to 18.77 (0.62), +10.89%. Reject unchanged. Observe
+  retained arrays with five back-to-back warmups and separate the first read.
+- **N26-03, 05:25, compiled/alternate.** Seven pairs. Shift arithmetic alone
+  still increased Node 24 peak by 22.73%. Filling a preallocated base64
+  destination took 2.71 (0.05) vs 6.21 (0.34), −53.76%, with the same
+  87.82 MiB peak. Drop both alternatives. The arithmetic remains useful
+  for portable readers. No 256 KiB table. Repeated reads in
+  `compiled/batches/` showed that collection timing changed peak residency.
+- **N26-04, 05:26, reuse.** Reuse explicitly released canonical blocks in
+  `readers/interchange-shared.ts`. Seven pairs. Node 24 half 35.33 (0.40)
+  to 19.98 (0.88), −44.09%, but peak still 117.91 vs 103.36 MiB.
+  Node 26 half 42.78 (0.62) to 25.80 (0.88), −39.53%. Insufficient alone.
+- **N26-05, 05:26–05:27, tiles.** Also recycle tightly packed released
+  numeric tiles without a caller allocator or evidence collector. Reuse
+  released XISF blocks in `readers/xisf.ts`. Seven pairs. Node 24 half peak
+  fell from 102.89 to 98.46 MiB. Node 26 base64 peak now 82.92 vs 80.62 MiB.
+  Uint16 still slower at 17.44 (0.39) to 18.57 (0.23), +7.84%. Keep
+  investigating conversion before accepting the stack.
+- **N26-06, 05:27, row.** Split contiguous half and uint16 row loops
+  from the large dispatcher. Seven pairs. Half 42.93 (0.62) to 6.09 (0.31),
+  −85.95%, peak 117.59 to 91.27 MiB. Uint16 17.22 (0.23) to 3.66 (0.18),
+  −79.06%, noisy base. Confirm with more pairs.
+- **N26-07, 05:28, stride.** Replace contiguous loops with helpers using
+  generic strides. Half 41.64 (0.58) to 24.65 (0.59), −40.80%. Uint16
+  17.26 (0.10) to 7.69 (0.11), −55.04%. Slower than N26-06. Drop.
+- **N26-08, 05:28–05:29, retained.** Guard aliasing and retain N26-06.
+  Final compiled SHA-256 prefixes for numeric-tile, interchange-shared,
+  xisf, xisf-block and float16 are 97966b0a, 175cdf21, b9d50887, 455776a1
+  and 4995643f. Fifteen pairs each. Node 26 uint16 initially had 12.49%
+  candidate CV, then passed a 21-pair repeat. Each reported candidate won
+  every timing pair. Material overall. Keep the 2.10 MiB repeated base64
+  peak increase visible. The first read used 1.07 MiB less.
+
+| Node, workload | Base (MAD) | Candidate (MAD) | IQR base / candidate | CV % base / candidate | Paired delta | Candidate Msamples/s | Peak MiB base / candidate |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 22 half | 66.17 (0.15) | 12.04 (0.79) | 0.58 / 1.30 | 0.65 / 6.16 | −81.79% | 87 | 94.38 / 82.01 |
+| 24 half | 35.37 (0.28) | 6.07 (0.08) | 0.87 / 0.20 | 3.90 / 5.89 | −82.76% | 173 | 102.68 / 96.58 |
+| 26 half | 41.56 (0.79) | 6.14 (0.34) | 2.09 / 0.88 | 2.82 / 8.81 | −85.71% | 171 | 118.21 / 91.54 |
+| 22 uint16 | 7.30 (0.04) | 3.91 (0.02) | 0.17 / 0.03 | 4.50 / 1.04 | −46.38% | 268 | 87.89 / 72.68 |
+| 24 uint16 | 14.05 (0.20) | 3.74 (0.05) | 1.07 / 0.09 | 7.56 / 4.63 | −73.29% | 281 | 103.43 / 84.47 |
+| 26 uint16 | 17.30 (0.31) | 3.68 (0.06) | 0.68 / 0.11 | 3.75 / 2.56 | −78.65% | 285 | 91.61 / 79.24 |
+| 26 base64 | 5.63 (0.05) | 2.65 (0.04) | 0.10 / 0.06 | 1.69 / 1.89 | −52.33% | 395 | 80.80 / 82.90 |
+| 26 hex | 50.20 (0.41) | 8.82 (0.12) | 0.76 / 0.22 | 6.23 / 3.07 | −82.48% | 119 | 90.80 / 88.36 |
+| 26 half cold | 40.25 (0.29) | 12.17 (0.15) | 0.52 / 0.40 | 1.98 / 7.64 | −69.87% | 86 | 73.10 / 70.16 |
+| 26 base64 cold | 10.70 (0.16) | 7.57 (0.06) | 0.29 / 0.11 | 1.78 / 1.02 | −29.04% | 138 | 67.16 / 66.09 |
+| 26 hex cold | 56.17 (0.52) | 12.42 (0.15) | 1.06 / 0.24 | 1.96 / 1.65 | −77.98% | 84 | 71.01 / 67.99 |
+
+### N26-09, 05:21–05:23, cold table decoding
+
+21 alternating pairs per round. `tables/notes.md` and `tables/{run,confirm,repeat,pinned,final}.log`.
+Native base64 in `src/codecs/vp8-tables.ts` was neutral on WebP Fire,
+51.52 (0.74) to 51.53 (0.82) including import. Dropped. AVIF q50 62.78
+(0.73) to 60.38 (0.80), paired −3.65%. Three confirmation runs were
+noisy. In the last repeat on CPUs 4–7 and 12–15, `src/codecs/av1-qmatrix.ts`
+(ca91298e) took 66.07 (2.88) vs 67.45 (3.19) for q50 and 63.14 (2.53)
+vs 64.62 (1.22) for q80. Only 12/21 timing wins for each. Peak RSS fell
+76.81 to 75.00 MiB on q50 (21/21) and 76.68 to 75.08 MiB on q80 (20/21).
+Exact SHA-256 for the Sharp 256 × 192 decoded pixels and all matrices.
+Keep the lazy guard for promising memory savings only.
+
+### N26-10, 05:21–05:23, WASM memory and SIMD controls
+
+No production changes. See `memory/{profile,sequence,copies,timing,repeat}.jsonl`
+and `simd/reproduce.md`. The WebP and AVIF modules lack a memory maximum,
+so converting to resizable buffers throws. Capped test copies with a 224-page
+ceiling saved zero view constructions (6,918 WebP, 86 AVIF) and zero measured
+set/slice copies. Seven alternating pairs for stock vs resizable. AVIF fox
+55.01 (1.43) to 53.60 (1.07), −2.58%, 6/7. Baby 17.54 (0.66) to 18.09
+(0.76), +3.55%, 2/7. WebP portrait 62.18 (1.59) to 61.66 (0.75), −1.25%,
+4/7. Noisy Rose repeated at 7.71 (0.15) to 7.72 (0.15), +0.18%, 10/21.
+Paired RSS within 1%. AVIF pre-growth raised the high-water mark from 1,536
+to 2,432 KiB. Reject. Pixel hashes matched even when growth was denied.
+
+On the RGB and RGBA resize controls, none of the 20 indirect call sites
+ran. Disabling speculative inlining changed warm paired time by +0.50%
+and +0.51% (3/7 and 2/7 wins). Revectorizing AVIF emitted 740 lines with
+YMM registers for function 56, including 246 with stack references. Fox
+and baby paired times changed +3.15% and +9.85% initially. A longer warmup
+gave 54.33 (2.86) to 52.67 (0.84), −0.81%, 4/7 and 17.29 (0.68) to 18.16
+(0.59), +3.46%, 3/7. Repeat CV reached 18.6%. All 96 process hashes matched
+JS. Inconclusive. Keep default V8 settings and exact arithmetic.
+
+### N26-11, 05:21–05:23, default JPEG thumbnail controls
+
+`jsprofile/experiments.md`, `stock.jsonl`, `group1.jsonl` and `unroll1.jsonl`.
+Tundra 4000 × 3000 to 1200 × 900 Q80, seven isolated trials on each runtime.
+Second job after collection on Node 22/24/26 took 401.68 (22.59), 360.11
+(19.26), 359.54 (20.28). Shared host. JPEG input and decode consumed 50.6%
+of CPU samples on Node 26 and resize 25%. In `src/resize.ts`, grouping four
+vertical RGB taps (e2f052ced8f7) took 358.64 (10.35) to 374.66 (15.06),
+paired −0.95%, 4/7, first job +10.74%, noisy. Horizontal unrolling
+(5aa7875fcf64) took 345.55 (10.66) to 350.95 (5.12), paired +2.92%, 2/7.
+Output hashes and size matched (347,633 bytes). Drop both.
+
+### N26-12, 05:34, half writer correctness
+
+`src/scientific/samples.ts` rounds to float32 before half conversion.
+For each positive half pattern from 0 through 0x7bff, compare the midpoint
+to the next value and the midpoint scaled by 1 ± 2⁻³². On Node 26 direct
+`DataView.setFloat16` differed in 31,743 of 95,232 probes. For example,
+1 + 2⁻¹¹ + 2⁻³⁰ produced 0x3c01 instead of 0x3c00. Rounding through
+`Math.fround` first matched these probes. Reject direct writes. No timing or
+production change. NaN payload handling remains a separate gate.
+
+## Node 26 follow-up, December 14, 2026
+
+Base `46c9de72`, with the first Node 26 changes retained for incremental
+trials. Linux x64 i7-10700, Node 26.15.0 unless specified. All times UTC.
+Artifacts starting with `r2` are below `.tmp/hillclimb/node26/`. Comparison
+directories with a timestamp are below `.tmp/hillclimb/`. Parallel screens
+on this machine are provisional. Use the confirmation runs for decisions.
+No cloud measurements.
+
+### Native compression and explicit threads
+
+- N26-Z1, 05:57. D4, `src/compression/zstd/decode.ts`, feasibility only.
+  Use the multi-block entropy fixture and `npm run bench:zstd -- --runs 15
+  --warmups 5 --output .tmp/hillclimb/node26/r2/portable-zstd.json`. The
+  portable median was 4.73 ms for 350,726 verified bytes. In the separate
+  diagnostic `node --expose-gc .tmp/hillclimb/node26/r2/zstd.ts`, portable
+  and native synchronous decode took 4.60/0.65, 4.56/0.55 and 5.23/0.55 ms
+  on Node 22.21.1, 24.22.1 and 26.15.0. These same-process medians do not
+  measure an image workflow. Reject direct substitution on correctness.
+  Node 22 returned all the bytes even after removing the last checksum
+  byte. Two concatenated three-byte frames returned just three bytes.
+  `rejectGarbageAfterEnd` did not fix either on this build. Newer versions
+  passed those controls and needed the option to reject trailing junk.
+  An output cap alone also cannot enforce the exact requested length or
+  preserve structured errors. Keep portable validation. See `r2/zstd.log`.
+- N26-T1, 05:58–05:59. D7, no source change. `bash .tmp/hillclimb/node26/r2/threads.sh`
+  runs the compiled retained stack with and without `threads: 4` on the Fox
+  AVIF to level-6 PNG workload. One warmup, last-resort collection, then a
+  measured full read and write in each fresh process. Reopen with pngjs
+  after timing and compare SHA-256 of all RGBA bytes. The busy control
+  keeps four other libuv jobs deflating the first MiB of the noise fixture.
+  Seven alternating pairs on CPUs 0–3 with four pool slots. Default to
+  threaded warm wall 612.09 (59.56 MAD) to 522.82 (37.03) ms, paired
+  −10.10%, 7/7 wins. Peak 117.87 to 120.69 MiB. With competing work,
+  1061.19 (67.55) to 626.21 (39.87) ms, paired −40.67%, 7/7, peak
+  151.50 to 143.69 MiB. Both timing comparisons inconclusive under
+  load (CV 20.72/10.74% and 10.58/6.38%). Identical pixels, encoded
+  bytes 1,295,436 vs 1,294,619 as expected between existing engines.
+  With CPU affinity restricted to one CPU or UV_THREADPOOL_SIZE=1,
+  two pairs each, no parallel encoder was selected. The 257×193 PNG
+  first job also stayed sequential in seven pairs, 54.62 (3.62) vs
+  56.69 (5.61) ms, paired +1.40%, 3/7, peak 80.55 vs 81.17 MiB.
+  Every fallback matched exact sequential bytes. Keep the opt-in and
+  existing caps. See `r2/parallel.jsonl` and `r2/summary.ts`.
+- N26-Q1, 05:58. First cumulative JPEG to PNG screen, 15 pairs with
+  active contention. 245.07 (21.40) to 213.12 (15.16) ms, paired
+  −8.37%, 11/15, peak +0.96%. Identical bytes. Inconclusive at 15.22%
+  base CV. Rerun on an isolated CPU pair. `2026-12-14T05-58-22-903Z`.
+
+### JPEG on Node 26, December 14, 2026
+
+Base `46c9de72` plus the retained first Node 26 edits. Source and fixture
+hashes in `.tmp/hillclimb/node26/r2-jpeg/sha.txt`. Local i7-10700, Node
+26.15.0, CPU 2,10, one child at a time. Target speed for Tundra JPEG
+4000×3000 → 1200×900 quality 80 and progressive Tundra crop at 787,617,
+2400×1600 → 600×400 quality 80. The crop is a separate diagnostic. Each
+pair alternates fresh processes from one path. Measure the second job after
+a last-resort GC, including decode and encode, then hash all bytes. Peak
+RSS includes warmup. Reproduce within the artifact directory with
+`bash prepare.sh J1 && bash pair.sh J1 crop 7 J1/repeat`. Report median ms
+(MAD), paired median, wins, absolute peak MiB and exact SHA-256 parity.
+
+- N26-J1, 05:56 UTC. Five jobs under `node --expose-gc --cpu-prof --cpu-prof-interval=250 run.ts crop control 5` gave 1,904/9,951 samples in
+  inverseDct and 1,811 in decodeProgressiveAcRefinement. In src/executor.ts
+  pass the full resolution crop directly to the coefficient renderer. Trial
+  30a7f3e93f62, 638.85 (13.61) → 438.03 (4.76), −31.51%, 7/7. Peak
+  142.19 → 130.79, −7.82%. First job 723.77 → 538.73. Identical output
+  e45325c2c96267ff, 82,447 B. Material screen, superseded to preserve the
+  full-frame WASM render path. Artifact `J1/crop.jsonl`.
+- N26-J2, 05:58 UTC. Pass an optional internal crop hint only from the
+  TypeScript parser in src/codecs/jpeg-baseline.ts via src/decode-scale.ts
+  to src/executor.ts. The accelerator retains its existing whole-frame
+  reconstruction and the fallback parser can use the region. Against the
+  same base, 731.58 (30.43) → 515.37 (26.31), −30.87%, 7/7. Peak
+  140.63 → 131.09, −6.62%. First job 816.10 → 624.37. Same hash and size.
+  Material, pending compatibility gates. Artifact `J2/crop.jsonl`.
+- N26-J3, 05:58 UTC. Baseline profile `base.cpuprofile` found 302
+  readAcPrefix, 278 refill and 208 readBits self samples of 6155.
+  In src/codecs/jpeg-source.ts skip the bit-copy loop on fully buffered
+  reads. Candidate 319bc1b8db26. 398.83 (12.60) → 409.40 (5.02), +2.65%,
+  2/7. Peak 106.44 → 108.91, +2.59%. Exact 87c14ea2f5f980bd, 347,633 B.
+  Neutral, discarded. Artifact `J3/base.jsonl`.
+- N26-J4, 05:59 UTC. After a failed Huffman prefix lookup, reuse eight
+  buffered bits to start at code length nine in src/codecs/jpeg-baseline.ts.
+  Candidate cec3beb1cac6. 647.48 (131.59) → 709.11 (170.81), +5.92%, 3/7.
+  Peak 106.66 → 107.52, paired −1.40%. Exact N26-J3 output. Inconclusive
+  due to 28.32/30.75% CV. Discarded. Artifact `J4/base.jsonl`.
+
+Retain N26-J2 with a local named region guard. No change to progressive
+coefficient allocation, scan validation or public decoder capabilities.
+Tests verify full-resolution chroma, odd crops, restart intervals, a
+single corner pixel, quarter-turn resize, truncated entropy and the whole
+WASM frame. Five passed on each of Node 22, 24 and 26, plus 170 JPEG,
+WASM and evidence checks on Node 26. Recheck the final guard from
+`.tmp/hillclimb/node26/r2-jpeg` with
+`bash pair.sh final crop 15 final/confirm` on an idle machine. For the
+original baseline attempts replace J1 and crop with J3 or J4 and base.
+
+### N26-C1, 05:55–05:59 UTC, WebP row views (C8)
+
+Speed screen against `46c9de72` on Node 26.15.0, Linux x64, CPU siblings
+7/15. Files below live in `.tmp/hillclimb/node26/r2-simd/`. The 4000 × 3000
+lossless gradient used 3,000 `webp_vp8l_inverse_row` calls, 17,999 WASM
+views and 192,176,000 bytes of typed-array copies. Reusing four views in
+`src/accelerators/wasm/webp.ts` reduced view creation to four. Calls,
+copies and linear memory (256 KiB) stayed fixed. See `profiles.jsonl`
+and `views.patch`. JS, scalar and SIMD pixel hashes matched Tux, Rose
+and the gradient.
+
+Seven alternating process pairs. Median warm ms (MAD), paired time delta,
+candidate wins and paired peak RSS change. The process peak includes warmup.
+
+| Input | Stock | Views | Delta | Wins | RSS |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Tux | 11.23 (0.33) | 10.42 (1.09) | +0.37% | 3/7 | −1.41% |
+| Rose | 6.84 (0.10) | 6.68 (0.11) | −2.04% | 5/7 | +0.77% |
+| Gradient | 115.39 (3.07) | 110.58 (2.12) | −7.29% | 7/7 | +2.47% |
+
+The gradient control had 27% CV. In a second screen, 21 alternating warm
+pairs within a process gave 241.94 (6.91) to 240.51 (9.66), −0.39%, 11/21.
+Tux and Rose changed −6.89% and −8.47% with stock CV above 20%.
+See `view-pairs.jsonl`, `views-interleave.jsonl` and `warm.txt`.
+
+### N26-C2, 05:57–05:58 UTC, predictor ownership (C8)
+
+Also skip the previous-row upload when the same predictor still owns
+scratch. `owner-profiles.jsonl` records 47,984,000 fewer incoming bytes per
+gradient and matching SIMD hashes. A shorter seven-pair screen under
+increased host load gave 244.84 (10.73) to 253.63 (15.58), paired −5.04%,
+4/7, RSS +3.67%. Tux changed −3.50%, 4/7 and Rose +5.68%, 2/7.
+In 21 warm pairs the gradient gave 266.64 (4.25) to 263.91 (8.39),
+−1.41%, 14/21. Inconclusive. Drop the ownership check. It extends the
+lifetime of predictor data and depends on all scratch writers invalidating
+the owner. See `owner-pairs.jsonl` and `owner-interleave.jsonl`.
+
+### N26-C3, 05:58 UTC, AVIF CDEF and ABI checks (C5, C6, C10)
+
+Profile only. Five CDEF band calls took a median 10.81 ms in a 41.96 ms
+instrumented baby CRF30 decode including SHA-256 (nine warm jobs).
+All hashes matched the fixture. The four bit selects in function 37
+follow signed shifts by 15. All 65,536 differences and eight bounded
+magnitudes matched whole-lane selection in `mask.ts`. This proves mask
+equivalence only. The exact SIMD128 path already processes adjacent
+pixels and handles edges. Leave relaxed instructions and further unrolling
+for a separate forced-artifact experiment on x64 and arm64. The profiled
+AVIF and WebP memories reached only 1,245,184 and 327,680 bytes. The
+modules each use one wasm32 memory and import no asynchronous services.
+No measured reason for memory64, multiple memories, Promise Integration
+or branch hints. No flag, ABI or binary changes. See `cdef.jsonl`,
+`cdef37.wat`, `cdef37.txt` and `c10.txt`.
+
+### N26-C4, 05:59–06:03 UTC, confirmation of N26-C1
+
+Fifteen alternating process pairs per small lossless fixture, ten warmups,
+major collection and fifteen timed jobs. Tux 13.15 (0.82) to 11.77 (0.59)
+ms, −12.34%, 14/15, CV up to 22.95%. Rose 12.67 (0.43) to 11.40 (0.48),
+−11.55%, 13/15, CV up to 7.11%. Paired peaks +0.72% and +1.25%.
+`confirm-pairs.jsonl` covers the isolated prototype. `reproduce.md`
+runs the same comparison against the selected bridge using `long.ts`.
+`parity.ts` interleaves lossy and lossless inputs plus changes in width
+and simulates a failure on inverse row 197. Forced scalar and SIMD
+each processed 4,091 fused rows in the successful sequence. Hashes
+matched including the simulated failure. No ABI, module or flag changes.
+
+With the adopted source and descriptive names, `final-pairs.jsonl` gave
+Tux 7.03 (0.20) to 6.26 (0.20) ms, −11.79%, 12/15 and Rose 11.90 (0.64)
+to 10.53 (0.41), −13.02%, 15/15. Peak RSS +0.28% and +1.23%. Warm
+CV reached 26.75% and 19.11% on the shared host. Retain the view-only
+patch as promising given the repeatable reduction in view creation and
+consistent direction on small lossless files. No general timing or memory
+claim. Keep the full copies on every call to protect interleaved operations.
+
+### Sparse HTTP range reads
+
+Node 26.15.0, Linux x64, CPU affinity 0,8. Baseline `46c9de72`, compared with
+isolated source snapshots under `.tmp/hillclimb/node26/r2-io/`. The scaling
+suite does not exercise sparse HTTP reads. From that directory run
+`taskset -c 0,8 node paired.ts <name> sparse 7` or replace sparse with
+sequential for the contiguous coverage control. Alternating isolated
+processes use one common trial path, a first run and a separate warm run
+after major GC. Peak RSS is the whole-process high-water mark. Each reads
+a 512 × 2,048 NPY window over an in-memory HTTP 206 responder. The physical
+block size is 4 KiB and the row stride is 8 KiB or 4 KiB respectively.
+These measure local source and decoder costs without network latency.
+Each run requires matching output SHA-256, 64 blocks of 16 KiB, 2,049
+requests, 8,388,609 transferred bytes, 8,388,608 unique bytes, a 16 KiB
+cache and identical ancillary stats. JSON and text reports use the attempt
+name in the same directory.
+
+- N26-I1, 2026-12-14 05:56 UTC. `src/sources/http-range.ts` rebuilt and sorted
+  all previous coverage intervals per fetch. `profile.cpuprofile` attributed
+  323 of 2,351 samples to addCoverage, the top self-time across the whole
+  process. `saved/ordered.ts` appended or extended the last interval when
+  possible. `ordered` sparse, 7 pairs. First operation 239.03 to 173.82 ms,
+  warm median 199.89 to 125.78 ms, MAD 4.92/3.96, paired −38.81%, 7/7 wins.
+  Peak RSS 146,280 to 138,576 KiB, paired −5.27%. All checks matched.
+  Material. Test unordered coverage as well before choosing final implementation.
+- N26-I2, 2026-12-14 05:57 UTC. Replace the sorted clone for all orders using
+  binary search and merge only overlapping or adjacent intervals. Maintain
+  the exact union length as intervals change. `saved/union.ts`, `union`
+  sparse, 7 pairs. First 226.48 to 167.69 ms, warm 189.44 to 121.85 ms,
+  MAD 3.65/1.29, paired −34.99%, 7/7 wins. Peak RSS 146,488 to 138,956 KiB,
+  paired −4.65%. All checks matched, including 560 randomized concurrent
+  batches of fixed and adaptive requests in `node verify.ts`. Inconclusive
+  at 10.22% base variation. Repeat with 15 pairs.
+- N26-I3, 2026-12-14 05:58 UTC. Same algorithm with distinct local bounds
+  (`saved/final.ts`), `final` sparse, 15 pairs. First 474.89 to 285.68 ms,
+  warm 361.38 to 231.69 ms, MAD 38.69/14.41, paired −34.92%, 15/15 wins.
+  Peak RSS 143,400 to 135,668 KiB, paired −5.59%. All byte and request checks
+  matched, including `node verify.ts`. Inconclusive under concurrent load
+  (warm variation 22.58/19.00%). Keep provisionally for an isolated repeat
+  and contiguous control. No change to request scheduling or response reads.
+- D5/D6 profile review. Only 30/2,351 self samples fell in exactResponseBytes,
+  versus 323 in coverage merging. BYOB would need support for default
+  non-byte streams, partial fills, an extra terminal read for overlong bodies,
+  abort handling and detached buffers. Avoid it here. Keep request coalescing,
+  single-reader backpressure and abort listeners. The existing block fetches
+  already transfer only the touched blocks and the one-byte size probe.
+
+### Cold imports, DICOM and binary text output
+
+- N26-B1 (2026-12-14 05:56 UTC, B5/B6 profile). Retained Node 26 stack on 46c9de72. No production base64 output path. Hex output sites cover 16–64 byte digests, native fill metadata, and bounded TIFF private tag payloads. Rechecked START-001–029, especially the miss at START-010. `d=.tmp/hillclimb/node26/r2-startup`. Static `taskset -c 1,9 node "$d/graph.ts" index browser codec-entries/{jpeg,png,all,web} scientific/readers/all` put 2.58 MB in the scientific readers import graph, including 232 KB in DICOM's generated dictionary. A first dictionary lookup alone consumed 13.49 ms and grew RSS 9 MiB as all 5,211 exact rows were parsed and frozen.
+- N26-B2 (05:57 UTC, map.log). B6 first native grayscale DICOM open and 512 × 512 16-bit plane, explicit and implicit VR. `taskset -c 1,9 node "$d/compare.js" map 7 explicit-vr-le.dcm implicit-vr-le.dcm`, alternating fresh processes and shared trial path, isolated typed candidate `scientific/formats/dicom/dictionary.ts` in dicom.patch. Keep exact rows as packed lines in the map until needed. Cold import plus read 52.22→43.59 ms (MAD 1.21/.52, 17% lower, 7/7) and 50.54→43.28 ms (MAD .79/1.43, 14% lower, 6/7, candidate CV 17.8%). RSS 70.05→68.37 and 70.06→68.32 MiB. Warm after four repetitions 1.59→1.74 and 1.65→1.79 ms, paired +9.25% and +6.42%. Pixel, descriptor and I/O signatures matched. Inconclusive. Retest with settled GC and more trials.
+- N26-B3 (05:57 UTC, map-repeat.log). Repeat N26-B2 after 24 opens, reclaimed GC and 21 warm opens per process. 15 pairs. Explicit first read excluding import 25.05→15.79 ms (MAD 1.26/.66, 35.35% lower, 15/15). Implicit 23.84→16.45 ms (MAD 1.12/1.38, 31.46% lower, 14/15, candidate CV 16.9%). RSS 70.30→68.82 and 70.25→68.75 MiB, 30/30 lower. Warm 1.84→1.78 and 1.80→1.75 ms, paired −1.39% and +2.58% with CV up to 24%. Matched I/O and all bytes. Keep the map provisionally. Dictionary SHA-256 28675498→d3686ff7. Node 22, 24 and 26 matched the original for 5,211 exact tags, 88 pattern examples and 8,192 additional probes, including repeated lookups.
+- N26-B4 (05:58 UTC, bin.log). Replace N26-B3 exact map index with binary search over sorted packed lines, caching known entries. `node "$d/compare.js" bin 7 explicit-vr-le.dcm implicit-vr-le.dcm` on CPUs 1,9. First read 26.58→15.24 and 28.17→14.57 ms (MAD .92/.18 and 3.20/.39, paired 42% and 47% lower, both 7/7). RSS 70.34→67.53 and 70.38→67.42 MiB, 14/14 lower. Hashes match, CV >20% and misses now reparse up to 13 tag strings each time. Drop additional complexity and keep the constant-time map candidate for confirmation.
+- N26-B5 (05:58 UTC, B5, exploratory TIFF). Private hex guard in scientific/readers/tiff.ts, 4 KiB type 7 private tag on generated 512 × 512 grayscale TIFF. One base and one candidate, first plane read 203.93→157.14 ms and warm 86.45→76.33 ms, peak 72.09→71.74 MiB. Exact descriptor, I/O and pixel hashes. Inconclusive with one pair. Profile metadata-only work.
+- N26-B6 (05:59 UTC, hex.log). TIFF metadata-only opens with a shared source. A setup attempt aborted on expected per-source session IDs. Shared one read-only source across opens so the entire descriptor, including identity, remains comparable. `taskset -c 1,9 node "$d/metadata.js" hex 7 tag-4096.tiff tag-64.tiff tag-0.tiff`. The 4 KiB private tag improved warm 0.712→0.350 ms (MAD .052/.009, paired 47% lower, 7/7, CV 10–11%). Peak RSS 65.22→59.64 MiB (MAD .18/.16, paired 8.72% lower, 7/7). At 64 bytes 0.350→0.347 ms, zero bytes 0.360→0.294 ms, both noisy. Hashes and source counts matched. The 178 TIFF paths in the repo benchmark corpus and sibling codec corpus produced zero calls to hexBytes, 117 opened, 61 skipped. The positive synthetic control called it once. Defer tiff-hex.patch pending representative files.
+
+### Node 26 transparent WebP and AVIF profiles
+
+Base `46c9de72` plus the first-round changes. Linux x64, shared host,
+CPU 15. All scripts and reports here are local to
+`.tmp/hillclimb/node26/r2-webprofile/`. Run `bash "$D/profile.sh"` and
+`bash "$D/rounds.sh" > "$D/rounds.jsonl"` from the root with D set to this
+directory. The same isolated copy of the compiled library ran on all
+three versions. Times are exploratory. No runtime or package recommendation
+rests on these comparisons.
+
+- N26-W1, 05:57 UTC. Five warmups, then 60 Rose, 20 lossy alpha and
+  six Fox full raw RGBA reads per engine. Sampling every 250 μs.
+  On Node 26, VP8L row decoding, Huffman lookup, lookahead and bit
+  consumption took 631 of 1,338 library self samples on Rose. On lossy
+  alpha VP8L row decoding still led at 281/2,309. On Fox the AV1 plane
+  decoder led at 286/3,558. Self-guided restoration and its 3×3 projection
+  together took 265/3,558 compared with 739/5,785 on Node 24 and 397/3,358
+  on Node 22. Keep AVIF-254/257/258. No evidence to revisit the rejected
+  rolling 5×5 coefficients or RGBA normalization. Profile details in
+  `profiles.log`, `*.cpuprofile` and `profiles.jsonl`.
+- N26-W2, 05:57–05:58 UTC. Repeated the three benchmark PNG level 6
+  operations from `benchmark/workflows.ts` with in-memory input, one warmup,
+  major GC and one timed open and encode per isolated process. Seven rounds
+  with rotating Node order. Every file reopened to the exact original RGBA.
+  Both the RGBA and encoded PNG hashes matched across all 63 runs. Output
+  sizes were 126,012, 282,252 and 1,295,436 bytes. Shared-host wall CV was
+  9.3–22.9%, so the runtime comparison is inconclusive. See `summary.log`
+  for MAD, IQR, CV, absolute peak and SHA-256. Timings are ms (MAD).
+
+  | Workflow | 22.21.1 | 24.22.1 | 26.15.0 | Peak MiB, 22 / 24 / 26 |
+  | --- | ---: | ---: | ---: | ---: |
+  | webp-lossless-alpha-png | 94.10 (7.48) | 97.84 (8.62) | 94.25 (10.36) | 72.51 / 83.57 / 76.66 |
+  | webp-lossy-alpha-png | 261.42 (32.11) | 226.28 (53.72) | 209.53 (31.73) | 73.11 / 85.95 / 77.65 |
+  | avif-fox-full-png | 1124.77 (176.47) | 1092.63 (52.05) | 986.54 (123.45) | 92.02 / 117.98 / 103.20 |
+
+- N26-W3, 05:59 UTC. Test a private `src/codecs/webp-lossless.ts`
+  prototype on Node 26. VP8L root hits need at most 8 bits with at
+  most 7 pending bits. Read a bounded 16-bit word and advance directly,
+  falling back to the existing walk for long symbols and the tail. No
+  combined table as in rejected WEBP-123. All 47 focused WebP tests passed.
+  `prototype.sh`, `prototype.patch`, `paired.log`, `base.jsonl` and
+  `fast.jsonl`. SHA-256 prefixes of the original and candidate compiled
+  module are 46ed99af and d776cfbe. All hashes and sizes matched. No extra
+  source reads. Fresh processes, second operation after collection.
+  Rose raw 42.47 (6.06) → 43.12 (10.93), paired −5.41%, 9/15 faster,
+  peak 74.16 → 73.58 MiB. PNG 68.12 (3.57) → 70.71 (2.18), +5.16%,
+  7/15, 76.78 → 76.31 MiB. Raw lossy alpha 117.74 (5.25) → 118.33
+  (4.65), +0.50%, 3/7, 76.56 → 76.38 MiB. Rose raw and PNG timing
+  inconclusive at up to 26% CV. Recheck PNG before ruling it out.
+- N26-W4, 06:00 UTC. Repeat W3 with 21 alternating PNG pairs, same
+  setup. 72.97 (5.20) → 73.49 (4.71), IQR 9.11/8.65, CV 12.54/14.80%,
+  paired +1.02%, 9/21 faster. Peak 76.42 → 76.10 MiB. All 42 hashes,
+  dimensions, output lengths and RGBA checks matched. Inconclusive on
+  speed, with no repeatable workflow benefit. Drop the private prototype.
+  See `repeat.sh` and `repeat/paired.log`.
+
+### N26-X1 to X12, 05:56–06:04 UTC, repeated XISF opens
+
+See `r2-xisf/detail.md`, `x*.log` and `x*.json`. Private copies of
+`benchmark/scientific/run-sample-decode.ts`, 1024 pixels wide, vary height
+and warmup count. Run `taskset -c 5,13 node pair.ts x12 legacy final 15 base64-1024-5 base64-2816-5 base64-2816-32`.
+All hashes, shape, block and source gates matched. Seven alternating pairs
+per screen, 15 on X12. Changed `scientific/formats/xisf-block.ts` and
+`scientific/readers/xisf.ts`.
+
+- X1, X5. N26-08 repeated base64 peaks vs 46c9de72 rose 2.88%, 4.25%,
+  5.73% and 7.08% at 1, 1.5, 2 and 2.75 MiB after five warmups. Largest
+  14.65 (0.37) → 7.66 (0.29) ms, −48.59%, 7/7, peak 114.36 → 122.46 MiB.
+  External and ArrayBuffer bytes returned to baseline after release and GC.
+- X2. Drop setFromHex. At 1 MiB 9.28 (0.40) → 9.03 (0.09), −1.85%,
+  4/7, peak 88.95 → 88.78. At 1.875 MiB +2.39%, 2/7.
+- X3, X9. Canonical inline:base64 location text released the XML otherwise
+  held by a sliced string. Eight open documents with 2.75 MiB images used
+  27.68 vs 57.01 MiB external after GC. Held-document peak RSS did not fall.
+- X4, X6–8, X10–11. Keep the older atob path above 1 MiB. Its 2.75 MiB
+  peak fell 114.18 → 112.01, 7/7. Drop repeated decoding with regex or
+  native preflight. Both require retained XML and extra work per crop.
+  Eager 48 KiB pages raised peak 7.44%. Retaining raw binary strings
+  raised peak 17.37% after 32 warmups. Unrolling lost 8.61% at 1.5 MiB.
+- X12. Allow native base64 at all sizes when atob is missing. Compiled
+  SHA-256 prefixes 726e4d42 and 225fff9d. 1 MiB 8.14 (0.31) → 3.54 (0.16),
+  −57.29%, 15/15, peak 81.04 → 83.31. 2.75 MiB 18.96 (0.76) → 18.16
+  (0.54), −0.22%, 8/15, peak 114.24 → 112.02 (13/15). After 32 warmups
+  peak 176.14 → 175.40. Timing CV over 10%. Repeat serially.
+
+### First confirmation runs
+
+Same retained variants and measurements as the individual screens.
+Use `r2/confirm.sh` for the first three commands, pinned on cores 1 and 9.
+All comparisons alternate the first process and check output hashes.
+
+- N26-B7, 06:02 UTC. DICOM first read excluding import, 15 pairs.
+  Explicit VR 26.03 (0.89) to 17.35 (1.24) ms, paired −33.37%, 14/15,
+  peak 70.35 to 68.68 MiB. Implicit VR 25.74 (0.65) to 16.90 (0.59) ms,
+  paired −34.14%, 15/15, peak 70.26 to 68.73 MiB. Both peaks improved
+  15/15. Candidate first-read CV 15.44% and 11.03%. Repeated opens
+  took about 1.9 ms per plane. Retain lazy entry allocation, no precise
+  timing claim for first use or imports. `r2-startup/idle.log`.
+- N26-I4 and I5, 06:02–06:03 UTC. Sparse NPY HTTP read with an in-memory
+  mock, 15 pairs. Warm 242.15 (13.60) to 154.08 (5.40) ms, IQR 24.92/14.57,
+  CV 7.28/6.81%, paired −37.55%, 15/15, peak 145,948 to 138,060 KiB.
+  Contiguous control 152.84 (7.28) to 149.79 (6.83) ms, paired −1.46%,
+  9/15, peak 130,532 to 129,864 KiB, candidate CV 10.14%. Material
+  improvement for sparse coverage, contiguous timing inconclusive. No
+  reduction in network traffic. `r2-io/{isolated,neighbor}.json`.
+- N26-J5, 06:03 UTC. Repeat the progressive crop with the final source
+  in 15 pairs. Cold 894.74 (29.65) to 657.91 (31.02) ms, paired −27.01%.
+  Warm 779.76 (27.11) to 540.50 (21.42) ms, IQR 49.54/38.73 ms,
+  CV 8.83/9.38%, paired −30.31%. Peak RSS 139.51 to 130.64 MiB
+  (paired −5.82%). All 15 pairs improved for time and peak on both
+  runs. One exact 82,447-byte file. Material. `r2-jpeg/final/confirm.jsonl`.
+- N26-X13, 06:04 UTC. From `r2-xisf`, run `taskset -c 5,13 node pair.ts
+  x13 legacy final 15 base64-1024-5 base64-2816-5 base64-2816-32`.
+  The 1 MiB case took 7.75 (0.25) to 3.38 (0.10) ms, paired −56.98%,
+  15/15, CV 9.72/8.40%, peak 81.14 to 83.24 MiB. Five warmups at
+  2.75 MiB took 17.69 (0.32) to 17.83 (0.97) ms, paired +0.53%, 6/15,
+  peak 114.32 to 112.22 MiB, 15/15 lower. With 32 warmups, 15.16
+  (0.59) to 14.80 (0.71) ms, paired −2.44%, 9/15, peak 176.51 to
+  175.40 MiB, 11/15 lower. Both large timings inconclusive at candidate
+  CV 17.30/14.13%. Retain the 1 MiB cutoff and the metadata fix.
+  Output and protected metrics matched. See `r2-xisf/x13-*.json`.
+
+### N26-P, PNG on Node 26
+
+Local shared x64, Node 26.15.0 bundled zlib 1.4-02826db, private copies of the retained working build at 46c9de72 under `.tmp/hillclimb/node26/r2-png/`. No changes to fixtures, level 6 or pipeline. Profile with `taskset -c 3,11 node --expose-gc --cpu-prof run.ts jpeg 2` (repeat rose, gradient and fox). Timing screens use `taskset -c 3,11 node pair.ts p1 base q 7 rose jpeg fox` or the indicated tag, variants, pair count and jobs. Each process runs one warmup, forces GC and times a complete memory-input open through collected output. Same absolute path. Compare file length and SHA-256, time in ms (MAD), paired delta and wins, peak process RSS in MiB. These are preliminary screens. Source I/O counters and full suite checks are separate.
+
+- **N26-P1, 05:55–05:56 UTC.** Node's bundled zlib changed, leaving both PNG-394/395 and PNG-402/403 disabled. In 3 executions each the JS profile saw 51 idle samples on rose, 91 on JPEG and 381 on fox. Test requalifying the short-input and large-output policies in src/node-runtime.ts. Exact complete output. `p1-*.json`. webp-lossless-alpha-png 49.18 (0.59) to 45.08 (0.49), −9.15%, 7/7, RSS 89.34 to 88.68. jpeg-to-png 199.49 (2.23) to 187.99 (1.56), −5.57%, 7/7, RSS 97.68 to 98.78. avif-fox-full-png 544.85 (2.18) to 532.58 (6.20), −2.27%, 6/7, RSS 125.86 to 124.88. Promising, requires schedule controls.
+- **N26-P2, 05:56 UTC.** 855 generated RGB/RGBA encodes with varying bands, mixed data, caller buffer overwrite and intermittent yields. Five complete files differed by a single 12-byte IDAT wrapper. Replaying those cases 48 times per arm found only two final layouts with identical zlib payload in each, including a case where neither policy is active. See `stress.ts`, `stress.log`, `replay.ts`, `replay.log`. The PNG-403 delayed-producer timing issue warrants separate fixed-schedule controls. No timing or RSS claim.
+- **N26-P3, 05:57 UTC.** `taskset -c 3,11 node fixed.ts`, six repetitions of each of the five cases on both encoders under four schedules, varying the delay before the final band and before finish. Each schedule produced the same set of complete files on each arm. Without a delay one RGB case had both known terminal layouts on both arms. The other cases had one layout per arm and schedule. Replaying the cases preserved the compressed payload. Keep the existing x64 guard on statically linked zlib, add only the measured 1.4-02826db build. No API, type or browser change.
+- **N26-P4, 05:58 UTC.** Gradient profile showed 15 hits in sliced CRC-32 on 3 executions. `node variant.ts` creates a scratch Node adapter supplying optional native CRC32 on IDAT payloads. `p4 q crc 7 gradient`: png-resize-1000 464.90 (57.97) to 648.80 (175.59), +1.22%, 3/7, RSS 122.59 to 122.72. Same complete files. Shared host CV 37.63% and 35.16% makes this inconclusive. Do not retain. Repeat at lower host load.
+- **N26-P5, 05:59 UTC.** In the 12 MP gradient, unfilter and its Paeth lookup consumed 129 and 99 samples, respectively. Replay `taskset -c 3,11 node isolated.ts crc split` over the actual IDAT and inflated rows (7 Sub, 1,376 Up, 1,617 Paeth). Fifteen alternating warm kernel pairs. Whole IDAT native CRC 10.26 (0.43) to 2.91 (0.22), −72.59%, 15/15. Candidate for end-to-end retest at actual read sizes. Moving RGBA Paeth unfilter to its own function 108.90 (10.47) to 104.93 (14.56), paired +4.46%, 7/15, inconclusive, discarded. Full scanline and CRC outputs matched. RSS unmeasured on kernel replays. Artifacts `{crc,split}-isolated.json`.
+- **N26-P6, 06:00 UTC.** `node isolated.ts assoc short tableview`, measured as in P5. Reorganizing the Paeth lookup to put the dependent left neighbor last took 83.02 (2.07) to 85.76 (3.37), +3.10%, 6/15. Folding the bias term took 91.06 (3.81) to 95.49 (7.11), +2.53%, 6/15. Discard both. A direct DataView lookup with left last took 97.19 (3.53) to 92.32 (2.79), −5.96%, 10/15, noisy. All outputs match. RSS unmeasured. See `{assoc,short,tableview}-isolated.json`. Consider only with a reusable view and a stronger repeat.
+- **N26-P7, 06:01 UTC.** `node isolated.ts shared sharedindex inline functionview`, 15 pairs. Cache a DataView, use the same index with a reusable helper or inline typed loads. Shared reassociated 100.12 (4.06) to 97.77 (2.10), −5.21%, 10/15. Shared original index 95.71 (6.31) to 90.95 (4.40), −4.84%, 12/15. Inline ordinary table 89.50 (3.36) to 89.63 (3.44), +1.20%, 6/15. Helper with shared DataView 83.01 (1.20) to 80.12 (1.28), −3.92%, 14/15. Exact full scanline digests. RSS unmeasured. See variant `*-isolated.json` files. Retest only the helper against the public pipeline.
+- **N26-P8, 06:02 UTC.** `p8 q crc 15 gradient` repeats P4 at full workflow scope. 331.22 (19.05) to 312.74 (8.85), −5.41%, 10/15, RSS 120.39 to 122.71. Complete output matched but CV 11.84% and 4.99%, still inconclusive.
+- **N26-P9, 06:02 UTC.** `p9 q functionview 7 gradient`, 340.43 (5.34) to 346.33 (17.58), +0.16%, 3/7, RSS 122.14 to 122.06. Exact complete output. The Paeth DataView helper failed to show a consistent pipeline gain (CV 4.80% and 17.55%). Inconclusive, discard.
+- **N26-P10, 06:03 UTC.** `taskset -c 3,11 node crc-probe.ts` over 144 real IDAT payload slices up to 64 KiB including a final tail. The checksum matched the file on all 21/21 native wins per runtime. Node 22.21.1 18.21 (0.37) to 4.76 (0.17), −73.98%. Node 24.22.1 15.98 (0.35) to 4.67 (0.09), −71.08%. Node 26.15.0 16.22 (0.21) to 5.02 (0.10), −69.09%. `crc-probe.jsonl`. RSS unmeasured, diagnostic only.
+- **N26-P11, 06:03 UTC.** `p11 q crc 21 gradient` confirms exact output. 340.92 (14.21) to 332.96 (8.88), paired −2.95%, 15/21, medians −2.34%, RSS 120.80 to 122.52. CV 5.96% and 7.63%. Neutral against the material target. A new CRC injection point and runtime coupling do not justify a sub-3% result on a large input after two noisy runs. Keep the portable CRC.
+- **N26-P12, 06:04 UTC.** The 12 MP gradient logged 89 idle CPU samples with zlib 1.4. Test larger bounded inflate slabs in src/node-runtime.ts. `p12 q inflate128 7 gradient` compares 64 and 128 KiB. 318.42 (7.21) to 302.50 (3.28), paired −3.71%, 5/7, RSS 120.16 to 123.29. CV 4.59% and 8.44%. Exact complete files. Promising, check stability and memory on repetition.
+- **N26-P13, 06:04 UTC.** `p13 q inflate128 15 logo gradient`, exact output. png-alpha-resize 83.71 (2.88) to 81.07 (4.18), −0.57%, 8/15, RSS 98.54 to 98.58. Medians looked better than paired measurements. png-resize-1000 319.59 (7.34) to 317.31 (4.06), −0.47%, 8/15, RSS 120.46 to 124.45. CV 2.64% and 3.84%. Neutral, discard the wider inflate slab.
+- **N26-P14, 06:04 UTC.** `node slab.ts` confirmed the 128 KiB trial reduced internal chunk deliveries 876 to 510 on the gradient and 36 to 18 on the logo, doubling maximum internal chunk size to 131,072 bytes. Both inflated SHA-256 values matched. No further timing claim. Keep 64 KiB.
+
+`tests/wasm-png.test.ts` exercises the ordinary TypeScript codec and accelerator around both thresholds. The IDAT-boundary and external-sink rejection tests passed on Node 22.21.1, 24.16.0, 24.22.1 and 26.15.0. On Node 26, `node trace.ts` confirmed the TypeScript encoder batched 64 queued RGB rows into 16 submissions at width 682, with no batching at 683. At width 1365 it received five wide callbacks up to 131,104 bytes, with none at 1364.
+
+### Scientific range and statistics on Node 26
+
+- N26-A1 (2026-12-14 05:56 UTC, plan A4, rejected). With the Node 26 tile work on
+  `46c9de72`, compared Float16Array bulk expansion with the retained DataView row loop.
+  In `.tmp/hillclimb/node26/r2-numeric`, run `taskset -c 6,14 node bulk.ts`.
+  Both Node 24 and 26 on x64 misread 65,288 of 65,536 canonical big-endian words.
+  Aligned native-endian input still produced 2,045 different NaNs. Odd byte offsets
+  failed. Correcting byte order and NaNs passed, but added 2 MiB of scratch for
+  1,048,576 samples. Kernel medians and MAD over 15 warm iterations were
+  1.89 ± 0.03 to 4.09 ± 0.04 ms on 24 (+116% paired) and 1.88 ± 0.04 to
+  3.87 ± 0.13 ms on 26 (+104%, 0/15 wins). Even aligned native-endian input
+  with NaN normalization took 2.57 ms on 26. No production change. See
+  `bulk-v*.json`. These are kernel screens only.
+- N26-A2 (2026-12-14 05:57 UTC, plan A6, rejected). `interchange-shared.ts`
+  already applies scale and offset during conversion. `render.ts` applies validity,
+  scale and palette per output pixel. Preserve the numeric tile adapter, direct
+  reader and tile evidence semantics. The extra work was in dataset range plus
+  statistics, which read and converted the whole selection twice. Tested collecting
+  extrema in the statistics pass unless histogram bounds depend on the range.
+  Seven paired Node 26 warm 1024 × 1024 NPY reads with exact output digests and
+  protected I/O passed in `taskset -c 6,14 node compare.ts 7 mean fixed roi explicit auto range uint`.
+  See `fused/` in the same directory. Millisecond medians and MAD, paired delta,
+  and wins follow. Mean 54.61 ± 0.92 to 37.57 ± 0.66 (-31.49%, 7),
+  fixed histogram 74.74 ± 0.68 to 61.24 ± 1.25 (-17.66%, 7),
+  crop 52.01 ± 0.36 to 34.34 ± 0.13 (-33.98%, 7). Explicit range
+  31.13 ± 0.56 to 33.25 ± 0.41 (+7.32%, 2) and automatic histogram
+  86.38 ± 0.87 to 91.00 ± 4.20 (+6.41%, 0) regressed. Range alone
+  36.08 ± 2.12 to 36.07 ± 1.00 (+4.91%, 2), uint16 mean 51.34 ± 1.96 to
+  35.66 ± 0.54 (-30.13%, 7, noisy). No peak RSS regression. Kept out of source.
+- N26-A3 (05:58 UTC, A6, inconclusive, discarded). Moved the statistics loop
+  into a synchronous per-row closure. See `closure/`. Same 7 pairs and inputs.
+  Mean 111.15 ± 16.61 to 85.62 ± 11.00 (-16.20%, 6), explicit 41.09 ± 3.44 to
+  51.29 ± 5.46 (+43.44%, 2), automatic histogram 157.73 ± 17.61 to 168.80 ±
+  13.37 (-0.36%, 4), fixed histogram 120.00 ± 25.22 to 136.75 ± 6.26 (-22.25%, 5).
+  Exact digests, I/O and RSS passed. All CVs exceeded 17% under load.
+- N26-A4 (05:59 UTC, A6, inconclusive, discarded). Iterated strips directly.
+  Same tests, IO and RSS checks, artifacts under `strips/`. Mean 123.71 ± 6.25
+  to 72.69 ± 14.19 (-47.75%, 7), explicit 55.06 ± 5.00 to 77.06 ± 10.02
+  (+27.25%, 1), automatic histogram 161.64 ± 7.59 to 161.16 ± 22.67
+  (+12.54%, 3), fixed histogram 171.50 ± 9.52 to 135.96 ± 7.42 (-19.56%, 7).
+  At least one CV above 10% in each pair group. Explicit path remained a risk.
+- N26-A5 (06:01 UTC, A6, inconclusive). Specialized dataset range plus basic
+  statistics using the same scalar rows and Welford order, leaving histogram,
+  percentile and explicit scans on their existing paths. Compiled
+  `benchmark/scientific/run-sample-decode.ts`, `cd built`, then
+  `taskset -c 6,14 node compare.ts 7 statistics`. Node 26 warm 171.31 ± 16.27 to
+  58.03 ± 0.83 ms (-68.85% paired, 7/7), peak 74.48 to 70.42 MiB, 66 to 34 reads.
+  Exact measurement and I/O checks passed, CV 9.99% and 11.21% under load. See
+  `built/v26.15.0-statistics-7.json`. Recheck in isolation.
+- N26-A6 (06:02 UTC, A6, material cold, warm inconclusive). Same compiled
+  trial, `taskset -c 7,15 node compare.ts 15 statistics statistics-cold`.
+  First operation 58.28 ± 0.77 to 38.00 ± 0.69 ms (-35.35% paired,
+  15/15 wins), process peak 70.99 to 70.71 MiB. Warm 109.44 ± 3.73 to
+  36.29 ± 2.18 (-66.46%, 15/15 wins), 74.55 to 71.59 MiB, CV 15.07%
+  and 25.73%. Exact signatures passed, 66 to 34 reads. Retain for cold gain.
+  Artifacts `built/v26.15.0-statistics*-15.json`.
+- N26-A7 (06:03 UTC, A6, warm inconclusive). Same warm test on 7,15 with
+  `node compare.ts 21 statistics` yielded 115.76 ± 10.27 to 40.87 ± 4.66 ms
+  (-65.39% paired, 21/21), 74.20 to 71.29 MiB. CVs above 32% under load.
+  Exact digests passed. No warm performance claim. See `built/v26.15.0-statistics-21.json`.
+- N26-A8 (06:05 UTC, A6, material, retained). N26-A6 exceeded the scientific
+  bundle ceiling at 233,388 bytes. Shared constant-range and Welford summaries,
+  including no valid samples with explicit bounds. This removed the duplicate
+  empty histogram and percentile result code. The scientific bundle measured
+  232,982 of 233,000 bytes. In `dedup/`, `taskset -c 7,15 node compare.ts 7 statistics-cold explicit-cold fixed-cold auto-cold range-cold statistics`
+  compared the compiled change with the same tree using `46c9de72` render code.
+  On Node 26 the cold statistics result improved from 57.92 ± 0.65 to
+  37.64 ± 0.12 ms (-35.31% paired, 7/7), peak 71.04 to 70.90 MiB.
+  Warm improved from 102.57 ± 2.35 to 34.20 ± 0.68 (-66.15%, 7/7),
+  74.74 to 71.67 MiB. Earlier warm trials were noisy. Reads fell from
+  66 to 34 and requested bytes from 4,194,434 to 2,097,282. Exact output
+  hashes and protected metrics passed. Neighboring cold controls were neutral.
+  Explicit range 34.36 ± 0.67 to 35.19 ± 0.11 (+1.99%, 2), fixed histogram
+  69.10 ± 1.05 to 68.03 ± 1.23 (-1.73%, 5), automatic histogram 62.95 ±
+  1.67 to 65.60 ± 1.90 (+2.14%, 2), range alone 31.72 ± 0.74 to 31.51 ±
+  0.96 (-0.75%, 4). See `dedup/v26.15.0-*-7.json`. All 49 focused tests
+  passed on each of Node 22, 24 and 26.
+
+### N26-L1 to N26-L7, explicit WASM loader costs
+
+Node 26.15.0 Linux x64, CPUs 4 and 12, 2026-12-14 UTC. Base 46c9de72.
+All experiments use first-party checked-in SIMD binaries. Keep existing
+instance pools private to the registration and direction. Measure
+`libultrahdr-minnie-rgb.jpg` (320 × 240, JPEG quality 80),
+`transparent-logo-1200x480.png` (PNG level 6) and
+`webp-lossless-tux-386x395.webp` (lossy WebP effort 0, quality 60).
+Fixtures live in benchmark/corpus/files. Each trial uses a fresh process,
+one cold transcode after import, major GC, an existing registration, a fresh
+registration and three concurrent fresh registrations. Check SHA-256 and
+length of every encoded output outside timing. Metrics below are milliseconds
+with MAD in parentheses. This isolates loading patterns absent from the stock
+runner, which normally reuses one accelerator. Local data in
+`.tmp/hillclimb/node26/r2-load/`.
+
+- **N26-L1, 05:56–05:57, stages.jsonl and profile.jsonl.** Existing AVIF
+  caches immutable compiled modules. JPEG, PNG and WebP only reused instances
+  inside each registration and direction. Median first read/compile/instantiate
+  time across 15 processes for JPEG decoder 0.386/0.315/0.050, JPEG encoder
+  0.128/0.194/0.035, PNG 0.047/0.118/0.029, WebP 0.045/0.263/0.037. Measured
+  in this order per process. Warm compile requests still cost 0.249, 0.155,
+  0.078 and 0.233 respectively. Reusing a module to instantiate another
+  memory cost 0.028, 0.023, 0.017 and 0.023. These timings include V8's
+  internal caching and exclude codec execution.
+- **N26-L2, 05:56–05:57, timings.jsonl and summary.jsonl.** Compare custom
+  loaders matching stock behavior with a prototype sharing the compilation
+  promise by asset, 21 alternating pairs per format. JPEG fresh 4.03 (0.18)
+  to 3.14 (0.05), paired −22.58%, 20/21. Concurrent 10.06 (0.22) to 7.88
+  (0.16), −21.23%, 20/21. PNG fresh 14.71 (0.24) to 14.17 (0.35), −4.10%,
+  16/21. WebP fresh 54.59 (3.19) to 52.69 (2.64), −3.76%, 12/21. Peak
+  paired RSS changes −0.06%, −0.13% and +0.63%. No consistent cold
+  improvement. JPEG immediately after the burst took 2.42 (0.05) to 2.74
+  (0.04), +13.15% in 21/21. Investigate before retaining.
+- **N26-L3, 05:57, repeat.jsonl and first.jsonl.** Repeat with ten additional
+  warm JPEG operations, then try retaining the module from the first combined
+  instantiate call. The first post-burst request remained slower (+13.9% and
+  +11.1%). Following nine warm-operation paired medians stayed within 1.6%
+  of stock on the first repeat. Concurrent medians 10.06 (0.18) to 7.92
+  (0.13), −21.66%, 21/21, and 10.38 (0.42) to 8.08 (0.18), −23.40%,
+  20/21. Drop the more complicated combined-instantiation variant.
+- **N26-L4, 05:59–06:02, public.jsonl and final.jsonl.** Swapped public
+  entry points on a shared absolute path. Two jobs briefly overlapped on that
+  path while checking the retry update. Discard both comparisons. Repeat
+  serially. The final loader evicts the matching failed promise on read,
+  compile or instantiation failure, so later callers can retry.
+- **N26-L5, 06:02 UTC, measured-reads.jsonl.** Instrumented the actual
+  public Node entry points in isolated child processes. Seven transcodes
+  used five separate registrations. Reads and compile requests dropped
+  from 10 to 2 for JPEG (534,220 to 106,844 bytes), 10 to 1 for PNG (83,500
+  to 8,350 bytes) and 10 to 1 for WebP (558,930 to 55,893 bytes). First PNG
+  and WebP transcodes each read their single asset once instead of twice.
+  JPEG continues to have distinct encode and decode binaries. Existing
+  registrations already incurred zero reads on reuse. Ten separate mutable
+  memories per format in both arms. Aggregate linear memory for all recorded
+  instances was 2,949,120, 3,932,160 and 2,621,440 bytes. Counts of typed
+  array set/slice copies between JS and WASM and inbound/outbound bytes were
+  identical. JPEG 2,016 (1,759,541/1,716,456), PNG 1,981
+  (32,259,360/32,259,360), WebP 30,541 (90,991,124/17,076,640).
+  Output sizes remained 14,808, 4,310 and 10,774 bytes with identical
+  SHA-256. No binary changes. The combined six emitted JS entry points and
+  helper grew 739 bytes, 268 bytes summed over individually gzipped JS
+  files at level 9. This is a loader-only delta, not a package tarball
+  measurement. Focused `tests/wasm-loader.test.ts` passed on Node 22.21.1,
+  24.22.1 and 26.15.0, including failed read, compile and instantiation.
+- **N26-L6, 06:02–06:03 UTC, serial.jsonl.** Final public entry points
+  from `src/accelerator-entries/wasm-{jpeg,png,webp}-{node,browser}.ts`
+  and `wasm-loader.ts`, against the same JS and WASM codecs. The public Node
+  trials add seven jobs reusing the original registration after the burst.
+  Steady is their within-process median. Total covers all thirteen jobs.
+  JPEG fresh and concurrent were faster in all 15 pairs. The first
+  post-burst call remains slower (4.99 to 5.65 ms, paired +13.23%). Treat
+  the timing as inconclusive given high variation. Repeat the slower
+  WebP cold observation separately. RSS is in MiB. Local commands and full
+  samples in `reproduce.md` and `serial-summary.jsonl`.
+
+| Transcode | Base (MAD) | Cache (MAD) | CV % | Paired time or RSS % | Wins |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| jpeg cold | 70.112 (5.502) | 67.264 (6.92) | 13.4/18.9 | 2.01 | 6/15 |
+| jpeg fresh | 8.817 (0.303) | 6.832 (1.165) | 14.5/21.2 | -20.39 | 15/15 |
+| jpeg concurrent | 20.749 (0.926) | 16.144 (1.612) | 11/14.4 | -21.79 | 15/15 |
+| jpeg peak | 87.582 (0.223) | 87.344 (0.336) | 0.6/0.5 | -0.11 | 9/15 |
+| jpeg steady | 4.62 (0.281) | 4.621 (0.238) | 11.5/10.5 | 2.92 | 4/15 |
+| jpeg total | 137.667 (7.071) | 132.812 (8.342) | 9.9/14.6 | -1.58 | 9/15 |
+| png cold | 105.59 (5.817) | 108.209 (12.729) | 16/15.5 | 1.61 | 7/15 |
+| png fresh | 33.46 (1.423) | 31.447 (5.443) | 13.7/21.8 | -5.8 | 8/15 |
+| png concurrent | 91.575 (11.749) | 84.201 (7.492) | 16.1/14 | -0.59 | 8/15 |
+| png peak | 99.035 (0.867) | 98.898 (0.586) | 1.2/1.1 | -0.53 | 9/15 |
+| png steady | 26.465 (1.433) | 26.542 (1.694) | 9.1/8.1 | 1.37 | 5/15 |
+| png total | 449.328 (23.872) | 448.315 (33.537) | 9/9.7 | 1.38 | 7/15 |
+| webp cold | 257.477 (26.386) | 295.94 (20.515) | 11.5/15.9 | 17.13 | 5/15 |
+| webp fresh | 94.104 (12.899) | 93.233 (15.041) | 16.6/18.2 | -7.06 | 11/15 |
+| webp concurrent | 209.042 (12.101) | 204.083 (13.909) | 11.5/14 | -5.93 | 9/15 |
+| webp peak | 102.98 (1.668) | 103.371 (1.277) | 2.6/1.6 | 1.79 | 6/15 |
+| webp steady | 48.031 (3.112) | 46.352 (2.619) | 9.4/9.4 | -0.68 | 8/15 |
+| webp total | 1098.368 (29.326) | 1118.327 (34.818) | 6/8.4 | 1.25 | 5/15 |
+
+- **N26-L7, 06:04 UTC, cold.jsonl.** Isolate a single WebP transcode, 21
+  fresh-process pairs. 233.75 (32.39) to 227.23 (31.99), −3.31%, 11/21.
+  CV 18.1/18.8%. Inconclusive. All public timings coincided with other
+  activity on the assigned CPUs. Keep provisionally for the deterministic
+  reduction in reads and independent memories. Recheck before reporting
+  a speed win.
+
+The immediate JPEG slowdown follows three fresh concurrent registrations.
+The next request uses the original registration, so it calls neither the
+loader nor the compiler. The burst and that request together were faster in
+15/15 final pairs, 25.58 to 21.62 ms, paired −15.14%. The next six jobs
+changed +2.61% paired. All seven post-burst jobs summed changed +5.31%
+(34.35 to 34.47 ms) under load. The earlier prototype repeat gave +1.45%
+summed and −0.07% for the last six. This could reflect JIT scheduling or
+GC timing. The available timings alone do not identify the cause.
+
+### Final WASM loader decisions
+
+The following tests use `r2-load/public-run.ts` with CPU affinity 1,9.
+Give the run a name followed by the pair count and codec. Summarize
+with `summary-warm.ts NAME` and `summarize.ts NAME-extended` in that directory.
+All outputs matched. These comparisons isolate the loader from the separate
+WASM WebP row change. Each registration and direction owns its own instance.
+
+- N26-L8, 06:04 UTC. `quiet 21 jpeg`. Fresh registration 4.80 (0.14) to
+  3.77 (0.09) ms, paired −18.25%, 21/21. Three together 11.72 (0.18) to
+  9.37 (0.33) ms, −20.52%, 21/21. First operation on the original
+  registration just after those requests 2.87 (0.09) to 3.30 (0.11) ms,
+  +14.71%, 0/21, CV 5.2/7.6%. Steady +3.52%, total −0.07%. Cold
+  +8.18%, noisy. Reject on the repeatable regression. Restored both JPEG
+  entry points. JPEG uses separate assets for each direction. See
+  `r2/loading.log`. Independent WebP cold repeat with `cold-run.ts webp-quiet
+  21 webp` 172.47 (4.29) to 170.83 (5.40) ms, −1.63%, 14/21.
+- N26-L9, 06:06 UTC. `confirm-png 15 png`, `confirm-webp 15 webp`. PNG
+  cold 51.83 (1.02) to 51.99 (0.88) ms, paired +0.25%, 7/15. First
+  post-burst −0.60%, 9/15. Total 213.50 (3.12) to 214.57 (5.63) ms,
+  −0.13%, 8/15, CV 2.9/2.7%. Peak 99.65 to 99.75 MiB. WebP cold
+  154.33 (6.44) to 152.61 (5.40) ms, +0.16%, 7/15. First post-burst
+  +0.54%, 7/15, noisy. Total 596.14 (8.13) to 589.91 (9.01) ms,
+  −1.23%, 11/15, CV 2.0/2.2%. Peak 106.50 to 108.01 MiB. Retain
+  for the exact reduction in duplicate asset reads only. See
+  `r2/check-pw.log`. The new loader unit and browser tests exercise
+  concurrent demand, separate memories, retry and lazy loading.
+
+### Cumulative web workload checks
+
+N26-Q2 to Q7, in run order. Alternate the candidate with `46c9de72`
+using `taskset -c 2,10 npm run bench:hillclimb -- --suite web --profile
+PROFILE --engine ENGINE --workload ID --goal speed --base-ref 46c9de72
+--trials N`. Use profile `webp` for the Rose cases, `web-codecs` otherwise.
+Use `purejsimage` unless marked WASM (`purejsimage-wasm`). Take N from the
+denominator of the wins column. Each run builds both sides and loads them
+from a shared trial path. Snapshot IDs identify the working tree at the
+start of each experiment. The runner uses the ratio of medians for its
+thresholds. The paired column is the median of individual percentage
+changes. All correctness, shape, fixture, environment and size gates matched.
+
+| Workload | Wall ms | MAD ms | IQR ms | CV % | Paired | Wins | Peak MiB | Runner | Snapshot | Local artifact |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- | --- |
+| jpeg-to-png | 261.14/246.51 | 20.06/6.96 | 34.20/14.59 | 8.97/6.79 | -3.72% | 13/15 | 106.34/106.95 | accepted | 2534fe61 | 2026-12-14T06-01-02-558Z |
+| webp-lossless-alpha-png | 67.58/59.85 | 1.68/2.50 | 4.13/6.11 | 10.85/22.24 | -10.21% | 13/15 | 93.47/93.53 | incomparable | 42adc929 | 2026-12-14T06-02-49-078Z |
+| jpeg-progressive-resize-1200 | 631.37/603.88 | 15.94/24.47 | 31.28/43.02 | 3.35/5.00 | -2.55% | 5/7 | 120.75/120.84 | accepted | f5f041ea | 2026-12-14T06-03-56-875Z |
+| jpeg-resize-1200 | 412.46/409.98 | 4.73/7.84 | 8.98/41.77 | 3.89/6.36 | 0.28% | 3/7 | 112.39/112.09 | neutral | 0e3304da | 2026-12-14T06-05-15-108Z |
+| webp-lossless-alpha-png WASM | 31.90/25.79 | 0.60/0.32 | 1.23/0.62 | 3.22/1.97 | -20.90% | 15/15 | 91.68/91.75 | accepted | 34c30de9 | 2026-12-14T06-06-18-312Z |
+| webp-lossless-alpha-png | 52.00/46.51 | 0.91/0.53 | 1.81/1.37 | 3.17/3.08 | -10.83% | 21/21 | 93.61/93.59 | accepted | 51f53b2f | 2026-12-14T06-18-25-985Z |
+
+Keep the zlib qualification on the material JPEG-to-PNG improvement.
+Repeat the noisy plain JS Rose run after the test suites finish. The
+candidate won all 21 pairs with comparable variance. Full-frame progressive and baseline
+JPEG resize are adjacent controls, with no consistent baseline gain.
+The WASM Rose result measures the combined PNG, loader and WebP changes.
+No single part can claim that speedup.
+
+### Local corpus checks
+
+Run `corpus:imazen` with the checked-in baseline for JPEG, PNG and WebP.
+Run `corpus:imazen:wasm` with explicit scalar and SIMD selection, separately
+for each codec. Use two children, a 30-second timeout and 512 MiB per
+child. See the [documented commands](../docs/node-26-improvements.md#recheck-a-candidate-before-merging).
+Reports in `benchmark/.tmp/node26r2/` show zero reference differences across
+254 JPEG, 176 PNG and 225 WebP cases. In each forced lane, JPEG had 87
+passes and 167 matched errors, PNG 129 and 47, WebP 223 and 2. No unexpected
+failures. Corpus workers supply their own loaders. The separate entry-point
+tests prove registration behavior. No binary, flag or dependency changes.
+
+### Restricted local process check
+
+Use one CPU, a 64 MiB old-space limit, `--jitless` and `--permission`.
+Allow reads of the compiled package and its metadata. Remove fetch, WASM,
+native half reads and native byte decoders. Run the progressive JPEG crop
+to PNG three times with four threads requested. Compare each complete file
+with the sequential job and with `46c9de72`. Node 22.21.1, 24.22.1 and
+26.15.0 all produced 457,396 bytes with SHA-256
+`90805bc61b2e7937c87c8c834aa8ba748fa62dad8eac8144be655d43574a2319`.
+The first control used a full raw bitmap before cropping. That changed
+the IDAT boundaries on both revisions. The concatenated payload and reopened
+RGBA matched. See `r2/restricted-check.ts`, `restricted-base.log` and
+`restricted-dist.log`. This check covers fallback behavior only.
+
+## Image output performance, December 16, 2026
+
+Base `719429c8`, Node 26.15.0, local artifacts in
+`benchmark/.tmp/fix-719429c8/`. Keep the requested rectangle, full-resolution
+samples at partial JPEG blocks, and copies for sources that recycle buffers.
+
+- **JPEG-492a**, 02:23 UTC. Three 1200 × 900 Old Faithful crops in
+  `base.cpuprofile` spent 1,397 samples in the inverse DCT and 361 in
+  `accumulateBoxRow`. Of 50,000 nonconstant blocks sampled, 30,436 had no
+  nonzero coefficient beyond the first ten zigzag positions. An unrolled
+  dense transform was neutral. Reordering floating-point sums would have
+  needed an ambiguity check, so we dropped that approach.
+- **JPEG-492b**, 02:24 UTC. Inconclusive. Specializing RGB pairs in
+  `src/resize.ts` alone preserved both output hashes. On a busy host the
+  1200 px medians were 4,808 and 4,952 ms, paired −0.7% (MAD 3.7 percentage
+  points). The 800 px medians were 1,483 and 1,675 ms, paired −12.6%
+  (MAD 0.5 points). Each won two of three pairs. See `box-only.jsonl`.
+  The initial version exceeded the scientific bundle budget. Replace the
+  repeated channel stores with a single pass over the row sums and retest.
+- **JPEG-492c**, 02:28 UTC. `src/codecs/jpeg-baseline.ts` skips known
+  zeros in the first ten positions' 8 × 8 transform and reads equal sampling
+  planes with a common index. The same order of additions as the general
+  transform matched 100,000 randomized sparse blocks. The test compares
+  cropped baseline output with independently decoded progressive output.
+- **JPEG-WASM-163**, 02:25 UTC. Enable the existing 4:4:4 crop renderer for
+  full-resolution baseline scans in `wasm/jpeg-decoder` and the JPEG
+  bridge. In `wasm-crop-parity.log` both forced kernels matched the reference
+  hashes and all 299 and 196 source reads. The largest read was 65,536
+  bytes. Both modules grew by four bytes, with gzip changes of −6 and −5
+  bytes. Decoder memory peaked at 786,432 bytes for both sizes.
+- **TIFF-019**, 02:26 UTC. `src/codecs/tiff-read.ts` borrows encoded
+  segments from built-in memory inputs and exact stable buffers, preserving
+  copies for recycled storage and views into larger read-ahead pages.
+- **XMP-001**, 02:24 UTC. `src/xmp-orientation.ts` checks for the literal
+  property name before parsing a bounded UTF-8 packet. All 1,080 differential
+  cases matched in `xmp-check.ts`.
+- **COLOR-001**, 02:26 UTC. Keep the exact Rec. 709 numerator in
+  `src/color-filters.ts`. Use the known luma range and truncate signed half
+  steps for bounded hue adjustments. Avoid reciprocal approximation and
+  branch-dependent clamps. Grayscale and hue at 90 degrees matched all
+  16,777,216 RGB8 triples. See `color/parity.log`.
+
+### Results against 719429c8
+
+**JPEG-492d**, **JPEG-WASM-163**, **TIFF-019**, **XMP-001** and **COLOR-001**,
+02:38 to 02:42 UTC. Retain. The final box filter uses one sum per channel
+and a single pass to write the output row. The seven alternating pairs in
+`screen.jsonl` use the same Node process path, fixtures and timed worker
+on both sides. The two JPEG outputs still match all 186,059 and 55,513
+encoded bytes. Both engines have zero raw sample differences from a full
+decode followed by the requested crop and resize. The previous reduced
+decode is still faster on these jobs, but changes the crop pixels.
+
+**TIFF-020**, 02:48 UTC. Retain. TIFF-019 lowered peak RSS for the 12 MP
+resize from 144.6 to 125.1 MiB in JS and 151.8 to 125.0 MiB with WASM.
+The raw benchmark supplies a custom source, so its 143.6 to 143.7 MiB
+result prompted a second pass. In `src/codecs/tiff-read.ts`, reuse one
+private strip for a long scan of uncompressed chunky data. Keep the normal
+cache for the tail. Copy RGB16 rows directly, swapping bytes when needed.
+The final TIFF rows below use `more-tiff.jsonl`. Input bytes and largest
+blocks matched at 36,000,938 / 384,000, 9,216,378 / 96,000 and 4,719,216 /
+196,608 bytes for full, region and BigTIFF respectively.
+
+The table gives median time and peak RSS. Time change and median absolute
+deviation (MAD) use the seven paired percentages. Wins count faster runs.
+
+| Job | ms before → after | Time change | MAD in points | Wins | Peak MiB before → after |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1200 px crop, JS | 1718.84 → 1517.75 | −11.9% | 2.7 | 7 | 123.1 → 121.6 |
+| 1200 px crop, WASM | 1562.81 → 932.48 | −43.0% | 2.7 | 7 | 119.8 → 112.9 |
+| 800 px crop, JS | 618.92 → 572.35 | −7.4% | 1.7 | 7 | 123.7 → 121.1 |
+| 800 px crop, WASM | 567.20 → 313.74 | −44.7% | 2.3 | 7 | 117.0 → 110.8 |
+| JPEG metadata, JS | 2.85 → 0.22 | −92.3% | 0.5 | 7 | 103.8 → 102.1 |
+| JPEG metadata, WASM | 3.23 → 0.23 | −93.1% | 0.5 | 7 | 103.7 → 101.7 |
+| TIFF resize, JS | 75.47 → 71.45 | −3.9% | 10.9 | 4 | 142.5 → 125.3 |
+| TIFF resize, WASM | 43.48 → 32.47 | −23.6% | 6.3 | 7 | 152.0 → 125.5 |
+| TIFF full raw | 82.08 → 73.06 | −8.9% | 2.0 | 6 | 143.9 → 124.6 |
+| TIFF region raw | 9.27 → 6.63 | −28.5% | 2.5 | 7 | 129.3 → 122.0 |
+| BigTIFF RGB16 | 276.45 → 123.74 | −55.8% | 7.9 | 7 | 113.8 → 99.5 |
+
+TIFF resize RSS fell in all seven pairs in both engines. The paired
+reductions were 12.2% and 17.4% (MAD 0.6 and 0.2 points). JS resize time
+was inconclusive. The Buffer and Uint8Array controls also showed no clear
+speedup over 13 pairs. The cold three-pair screen in `cold.jsonl` showed
+the same direction for TIFF resize memory and JPEG crop time.
+
+In `micro.jsonl` grayscale fell from 13.52 to 10.42 ms and hue rotation
+from 46.58 to 37.83 ms (−19.6% and −18.7%, MAD 5.3 and 1.3 points).
+Both won seven of seven pairs with exact hashes. The entropy crop control
+remained noisy.
+
+The seven whole-image JPEG jobs in `neighbors.jsonl` took 77% to 209%
+longer than 719429c8. For progressive resize, peak RSS grew from 116.5 to
+144.1 MiB in JS and 110.2 to 136.0 MiB with WASM. Keep the finer decode
+scale for subsampled images. The coarser scale blended alternating red
+and blue stripes into purple on both baseline and progressive thumbnails
+in `tests/jpeg-progressive-crop.test.ts`. Holding the sampling policy fixed
+in `controlled-neighbors.jsonl` restored matching output across all seven
+jobs. Their median paired time changes ranged from −3.8% to +4.0%.
+The PNG resize repeat reached +3.7% (MAD 4.6 points, four wins in nine).
+No PNG change was retained for this campaign.
+
+### JPEG XL test and codec performance
+
+**JXLMOD-143**, 02:43 to 02:48 UTC. Reject the first split bound. In the
+five affected jobs, `jxl/719429c8.cpuprofile` showed 2,926 samples in split
+evaluation, 1,346 in sorting, 813 in byte conversion and 498 in predictor
+error weights.
+In `jpegxl-modular-tree.ts`, skip constant features, use stable counting
+sort when the value range fits existing counters, and stop at the last
+eligible split. The first version went one sample too far. In
+`jpegxl-bitstream.ts` and `jpegxl-decode.ts`, use
+integer shifts for bounded fields and weights, and clamp 8-bit integer
+samples directly. All 179,520 hybrid-integer cases preserved the value or
+error and the reader position. Three pairs in `jxl/initial.jsonl` preserved
+every digest. Permuted grayscale fell from 6,561 to 5,472 ms (−14.9%,
+MAD 2.1 points) and the palette encode from 11,489 to 10,225 ms (−9.8%,
+MAD 6.7). Both won all three pairs. Progressive decode was flat (+0.7%).
+
+**JXLMOD-144**, 02:49 UTC. Retain. The rectangular inverse transform
+and DCT2 had 870 and 405 samples. In `jpegxl-vardct-render.ts`, share
+vertical basis loads across four columns and expand DCT2 backwards in
+existing scratch. In `jxl/more-render.jsonl`, progressive layers fell from
+7,234 to 6,551 ms (−5.7%, MAD 3.4 points) and the pixel matrix from 2,633
+to 1,957 ms (−27.1%, MAD 6.2). Both won three of three pairs with unchanged
+digests. These small local samples give directional estimates.
+
+**JXLMOD-145**, 02:59 UTC. The slow tier found a change from 17,033 to
+17,015 bytes in the dense gradient stream. Advancing the prefix by one
+sample before measuring the split meant the last candidate left only 31
+on the right. Stop at `i < samples.length - 32`. The original checksum
+1,356,082,369 and size passed again. All 120 small trees in
+`jxl/compare-tree.ts` matched the original encoder. The new fast test
+in `tests/jpegxl-modular-sort.test.ts` reproduces the 33/31 mistake on
+an 8 × 8 block.
+
+Retain the corrected bound. At 03:19 UTC, all 239 slow tests passed.
+The corrected palette encoder won three of three pairs in
+`jxl/verify-palette.jsonl`, from 11,130 to 9,995 ms (−9.9%, MAD 1.8 points)
+with identical bytes. The five tests took 28.39 s before and 22.49 s after
+on one worker, including the change to strict byte-array comparisons and
+skipping the count-only pixel loop. Fixtures, expected hashes, precision
+and timeouts are unchanged.
+
+## Subsampled JPEG resize, December 16, 2026
+
+The speed baseline is `ed3c0d90`, which keeps red and blue stripes separate
+in subsampled thumbnails. Compare against its exact bytes, including the
+rounding and clipping before resampling. Node 26.15.0, 4000 × 3000 Tundra.
+The local artifacts below are in `benchmark/.tmp/chroma-ed3c0d90/`.
+
+- **JPEG-493p**, 03:26 UTC. The 1200 and 1024 px requests now use 1/1
+  reconstruction and a 2 × 2 box filter. Across four JS 1200 px jobs,
+  `base-0-0.cpuprofile` shows 433 samples in inverse DCT, 278 in chroma
+  rendering and RGB writes, 202 in resize, 168 in horizontal filtering
+  and 150 in box summation and output. The progressive profile also has
+  402 in AC refinement. Test exact decoder work, fuse box rows and measure
+  the extra WASM copies. Avoid changing the decode scale.
+- **JPEG-493a**, 03:28 UTC. Retain the direct RGB pair path in
+  `src/resize.ts` when both rows are in the same block. In
+  `pair-screen.jsonl`, JS jpeg-resize-1200 fell from 681.51 to 627.85 ms,
+  paired −9.8%, MAD 0.5 points, 5/5 faster. Peak RSS was 111.1 and 110.4 MiB.
+  The output hash and 338,973 bytes matched.
+- **RESIZE-WASM-040a**, 03:29 UTC. Test JPEG-493a in place of the extra
+  WASM box pass for RGB 2 × 2. In `box-transfer.jsonl` the accelerated
+  jpeg-resize-1200 fell from 291.39 to 263.19 ms, −10.2%, MAD 4.5 points,
+  4/5 faster. Peak RSS was 101.2 and 100.8 MiB. Same bytes. Promising.
+- **RESIZE-WASM-040b**, 03:30 UTC. Reject the specialized Rust sum and
+  store in `rust-resize/wasm/resize/src/lib.rs`. 298.60 to 283.30 ms
+  in `wasm-box.jsonl`, −5.8%, MAD 1.3 points, 3/5 faster. Peak RSS
+  was 100.9 and 101.0 MiB. Same bytes, but it still transfers full rows
+  and adds 714 and 856 bytes to the scalar and SIMD modules. Prefer the
+  shared direct path for complete pairs. Keep the row session for pairs
+  split between two blocks.
+- **RESIZE-WASM-040c**, 03:31 UTC. Retain direct pairs with streaming
+  fallback in `src/resize.ts`. In `direct.jsonl`, jpeg-resize-1200 with
+  WASM went from 292.20 to 276.55 ms, −7.7%, MAD 3.2 points, 6/7 faster.
+  Peak RSS was 101.3 and 101.2 MiB. Identical hash. For complete row
+  pairs the 12 MP job avoids copying 36 MB into a second module and 9 MB
+  back out. 88 focused tests passed.
+- **JPEG-493b**, 03:32 UTC. Reject reusing four-tap vertical groups for
+  complete RGB rows in `src/resize.ts`. Despite 200 samples in the vertical
+  pass, grouping with explicit Float32 rounding slowed the JS 1200 px job
+  against JPEG-493a, 621.12 to 641.34 ms, +5.3%, MAD 2.6 points, 1/5
+  faster. RSS was 111.6 and 113.2 MiB with identical output. The earlier
+  PNG-JPEG-045 result also remains negative. See `vertical.jsonl`.
+- **JPEG-494a–e**, 03:33 UTC. Four warm rotations of the Tundra raw
+  8 × 8 reconstruction in `dct-sample.log`. Reference CPU 430.5 ms
+  baseline, 263.9 ms progressive without entropy. The five alternatives
+  to `src/codecs/jpeg-baseline.ts` kept both hashes. Median paired CPU
+  changes (MAD) for baseline and progressive were +2.7 (1.0) and −4.9
+  (2.3) for min/max saturation, −0.2 (1.3) and +3.1 (4.7) for numeric
+  loads, −4.6 (2.8) and +4.1 (2.1) for unrolled dense arithmetic, −1.4
+  (3.8) and +7.8 (3.0) for transposed scratch and −5.0 (2.3) and +0.4
+  (3.7) for unrolled vertical arithmetic only. Reject the transposed
+  path. The others need stronger evidence to justify the extra code.
+- **JPEG-494f–h**, 03:35 UTC. Reject the JS butterfly experiments in
+  `dct-butter.log` using the same four-rotation raw screen. The guarded
+  transform took 432.9 ms baseline and 295.9 ms progressive (−3.7% and
+  +3.8%, MAD 1.5 and 8.3 points). Keeping the original horizontal pass
+  gave +2.2% and +3.3%, MAD 4.3 and 8.6. Omitting the rounding checks
+  saved 13.6% and 12.5% but changed the RGB hash. Keep the original
+  JS 8 × 8 arithmetic and summation order.
+
+### JavaScript JPEG decoding
+
+- **JPEG-495a**, 03:27 to 03:32 UTC. Keep paired chroma interpolation in
+  `src/codecs/jpeg-baseline.ts`. Handle the left and right edges once.
+  In `benchmark/.tmp/chroma-js/c1.log`, direct reads alone took 414.0 ms
+  and pairs took 390.0 versus 435.9 ms for full baseline decoding. Packing
+  channels together took 389.0. Drop the extra packing and a separate 4:2:2
+  loop. Rechecks c6/c7 gave 445.9 to 392.0 ms for baseline (−13.4%, MAD
+  0.3 points), 271.9 to 203.0 for progressive rendering without scans
+  (−22.4%, MAD 3.7 points). Both won 3/3 warm CPU pairs with matching RGB
+  hashes. Skip the extra progressive sparsity classification from c2.
+- **JPEG-495b**, 03:31 to 03:35 UTC. Keep packed AC prefixes and signed
+  refinement corrections. The c9 progressive scan screen gave 275.8 to
+  231.4 ms with packed amplitudes alone, 209.8 ms with both (−23.5%,
+  MAD 2.2 points, 4/4). The coefficient hash matched. Merging zero runs
+  with new coefficients and branching on sign both lost. The c10 combined
+  scan and render screen fell from 534.3 to 424.6 ms in two pairs.
+- **JPEG-495c**, 03:35 UTC. Keep the signed bit buffer in
+  `src/codecs/jpeg-source.ts`. Every read masks its live bits. In c11/c12,
+  baseline fell from 386.6 to 364.9 ms (−5.5%, MAD 2.7 points) and
+  progressive scans from 244.2 to 224.9 ms (−7.6%, MAD 2.9 points), both
+  3/3 with unchanged hashes. Extra readBits handling did not help.
+
+### JPEG-WASM-164, full-size coefficient reconstruction, 03:28–03:37 UTC
+
+On `ed3c0d90aea6`, both Tundra inputs decode at full resolution before
+the 1,200 px and 1,024 px resizes. The 8 × 8 inverse DCT took about two
+thirds of stripe CPU in `benchmark/.tmp/chroma-wasm/profile.cpuprofile`.
+The screens below isolate `jpeg_decoder_next`, including baseline entropy
+but excluding the progressive entropy scans. The inputs are Tundra 4:2:2
+baseline (B) and 4:2:0 progressive (P). Each cell shows warm median CPU ms,
+MAD for both builds, paired median change and wins. The script alternated
+the forced SIMD modules on logical CPU 6 with Node 26.15.0. The machine was
+busy, so use the integrated comparisons for wall time and peak RSS.
+
+All candidates build from `wasm/jpeg-decoder/src/lib.rs` with Rust 1.99.1.
+Candidate J and later also modify `src/progressive.rs` in the same crate.
+The ignored `benchmark/.tmp/chroma-wasm/` folder holds `screen.ts`,
+`v1.log` through `v14.log` for timed screens, `measure.ts`, `final.log`,
+`reduced.log`, `cold.log` and `parity.log`. Every timed screen matched
+the decoded RGB SHA-256 of its comparison build.
+
+| JPEG-WASM-164 | UTC | From | SIMD SHA-256 prefix | B | P | Change and disposition |
+| --- | --- | --- | --- | --- | --- | --- |
+| A | 03:29 | base | 944cb630d75c | 201.5→178.8, 1.0/0.4, −11%, 4/4 | 150.5→130.3, 0.4/1.8, −14%, 4/4 | Promising. Retain paired binary64 samples and saturating byte packing. |
+| B | 03:29 | A | 5acb425a7da4 | 183.4→167.2, 0.6/1.8, −9%, 3/3 | 131.8→119.6, 0.2/3.4, −12%, 3/3 | Promising sparse masks. Omit after F made the binary64 path rare. |
+| C | 03:30 | B | bb54fa3ed956 | 162.8→156.7, 1.6/7.8, −3%, 2/3 | 123.4→117.8, 3.4/0.4, −5%, 3/3 | Inconclusive. Drop paired vertical rows and 7,346 extra bytes. |
+| D | 03:30 | B | c004037108e0 | 171.5→161.0, 2.8/0.4, −4%, 2/3 | 116.5→121.0, 0.5/1.1, +3%, 1/3 | Neutral. Drop non-inlined paired rows. |
+| E | 03:30 | B | ce1c13589750 | 170.7→168.7, 2.3/6.1, +0.2%, 2/4 | 124.9→120.2, 3.1/2.0, −4%, 3/4 | Inconclusive. Drop register accumulation on D. |
+| F | 03:31 | B | 825f0dae3d93 | 174.6→111.9, 0.3/3.6, −35%, 4/4 | 126.5→76.1, 2.5/1.2, −39%, 4/4 | Promising. Use four binary32 lanes across all frequencies. Recompute uncertain blocks in binary64. |
+| G | 03:31 | base | 8a31898fc8dd | 212.8→114.4, 3.8/3.3, −46%, 3/3 | 154.1→84.0, 1.1/2.0, −46%, 3/3 | Promising. Keep F without A and B as a control. |
+| H | 03:32 | G | dabe6b315e25 | 115.3→110.2, 4.3/1.0, −4%, 3/4 | 85.7→83.8, 0.7/2.0, −3%, 3/4 | Inconclusive. Drop mantissa-based packing. |
+| I | 03:32 | G | 7f203ff401ce | 108.1→103.3, 2.7/1.3, −2%, 4/5 | 79.0→76.3, 2.0/4.7, −4%, 5/5 | Promising. Restore A, saving 1,142 bytes. |
+| J | 03:33 | I | 61c501fcbfd7 | n/a | 76.9→58.6, 0.7/0.8, −24%, 4/4 | Promising. Widen 64 progressive coefficients at once. Half-scale P 22.3→16.6, 0.7/0.5, −28%, 4/4. |
+| K | 03:33 | J | 901beacfc095 | n/a | 92.8→90.4, 1.9/0.7, −1%, 3/4 | Neutral. Drop extra AC scan and 2,346 bytes. |
+| L | 03:33 | J | eb7583c0139f | n/a | n/a | Keep J only in SIMD to preserve the scalar artifact. |
+| M | 03:34 | L | 8aaeb649691c | n/a | n/a | Drop checked lane assembly. Eight fewer vector loads and 736 extra bytes. |
+| N | 03:34 | L | 5ce7786de1ff | 105.9→115.6, 4.0/1.2, +9%, 0/4 | 62.3→69.3, 1.2/2.5, +14%, 1/4 | Rejected. Drop sliced matrix loads and extra unrolling. |
+| O | 03:37 | base | 5259d4c79984 | 417.9→195.7, 2.9/6.1, −54%, 5/5 | 341.3→113.3, 4.0/1.3, −66%, 5/5 | Promising. Keep L with bounds and safety comments for integration. |
+
+Reduced-size controls matched at both scales. Two pairs under load were
+inconclusive. Half-size B/P changes were +1.9% and −15.1%, quarter-size
++2.6% and +2.1%. The old and new SIMD builds and the scalar decoder matched
+on 144,000 coefficient blocks, including near ties, clipping, every basis
+position and extreme quantizers. All 57 focused JPEG WASM tests passed.
+The scalar file stayed identical. The SIMD file grew from 57,436 to 60,471
+bytes, gzip level 9 from 19,939 to 21,269. Across ten fresh processes per
+build, median load, compile and instantiate time combined was 2.96→3.98 ms
+and process high water at load was 68,350→68,396 KiB. Decoder linear memory
+peaked at the same 589,824 and 851,968 bytes for B and P. TypedArray.set
+transfers stayed at 4,133,011 bytes in and 36,000,000 out for B and
+231,435,657 in and 228,256,000 out for P.
+
+### Combined JPEG resize results
+
+**JPEG-496**, 03:41 to 03:43 UTC. Material. Keep JPEG-493a,
+RESIZE-WASM-040c, JPEG-495a through c and JPEG-WASM-164 O. For each
+workflow in `screen.jsonl`, seven pairs alternated the two compiled
+snapshots at the same path. Each ran the repository worker in a fresh
+process with one warmup. The two fixtures passed their manifest checks.
+All 49 pairs were faster and all output bytes matched `ed3c0d90`.
+The first pair measured the 1200 px quality against the exact area
+reference. Both builds and engines scored 30.1594 dB for baseline
+and 30.2956 dB for progressive.
+
+Wall and timed peak RSS are medians. Change and MAD use individual
+paired time changes. The unit of MAD is percentage points.
+
+| Workflow | Median ms before → after | Paired change | MAD | Peak MiB before → after |
+| --- | ---: | ---: | ---: | ---: |
+| 1200 px JS | 666.23 → 559.93 | −17.0% | 2.4 | 112.8 → 111.6 |
+| 1200 px WASM | 299.33 → 167.28 | −44.1% | 2.0 | 101.3 → 101.5 |
+| MMS 1024 px JS | 662.23 → 537.16 | −18.8% | 0.8 | 110.9 → 109.5 |
+| MMS 1024 px WASM | 285.89 → 164.78 | −42.7% | 1.0 | 100.1 → 99.9 |
+| Progressive 1200 px JS | 773.27 → 602.25 | −22.2% | 0.6 | 144.5 → 142.5 |
+| Progressive 1200 px WASM | 350.94 → 235.84 | −32.8% | 0.6 | 136.0 → 136.0 |
+| Grayscale and blur JS | 677.99 → 544.71 | −19.9% | 0.7 | 111.8 → 109.6 |
+
+**JPEG-496c**, 03:43 UTC. In `cold.jsonl` the 1200 px job with no warmup
+fell from 698.03 to 579.67 ms in JS and 337.60 to 205.41 ms with WASM.
+Both won all three pairs with the same outputs. Timed peak RSS was
+108.6 to 107.0 MiB in JS and 101.6 to 102.4 MiB with WASM.
+
+**JPEG-496n**, 03:44 UTC. In `neighbor.jsonl` the 800 px JPEG crop
+fell from 578.74 to 526.92 ms in JS (−9.1%, MAD 1.4) and 314.37 to
+219.27 ms in WASM (−30.3%, MAD 1.6). Both won 3/3 with the same bytes
+and paired RSS changes within 1%. The 1000 px PNG control was inconclusive.
+JS took 235.09 and 244.27 ms (+3.9%, MAD 3.3) and WASM took 157.09
+and 148.35 ms (−3.1%, MAD 3.3). WASM timed RSS varied, paired +4.0%.
+Recheck PNG over more pairs.
+
+**JPEG-496n repeat**, 03:45 UTC. Adding `more-png.jsonl` gives 15 pairs
+per engine in `neighbors-combined.json`. The PNG timing changes are small
+relative to their spread. JS won 5/15, 233.79 to 238.73 ms (+1.6%, MAD
+2.7 points), with peak RSS of 124.2 and 125.5 MiB. WASM won 10/15, 152.60
+to 149.53 ms (−1.6%, MAD 1.6 points), with peak RSS of 121.1 and
+121.6 MiB. Every hash matched. This workflow uses a factor of four and
+does not enter the new 2 × 2 path.
+
+**JPEG-496h**, 03:44 UTC. Three fresh pairs per workflow against
+`719429c8` in `historical.jsonl` put the remaining time cost at 33.7–77.5%.
+That revision discarded chroma detail. For these inputs it reconstructed
+3 MP where the corrected decoder reconstructs 12 MP before filtering.
+All seven historical output hashes differed as expected. The progressive
+decoder also retains more coefficients. Keep the sampling fix.
+
+| Workflow | JS paired change | WASM paired change |
+| --- | ---: | ---: |
+| 1200 px | +52.1% | +77.5% |
+| MMS 1024 px | +54.5% | +72.4% |
+| Progressive 1200 px | +33.7% | +49.6% |
+| Grayscale and blur | +62.8% | |
+
+JS, scalar WASM and SIMD WASM each matched the raw pixels from `ed3c0d90`
+for 216 small resizes and eight resizes of 12 MP images. A separate JS
+check matched 5,764 baseline and progressive JPEG crops at all four decode
+scales, including single columns and partial MCUs with 4:2:0 and 4:2:2
+subsampling. The 430 JPEG and PNG Imazen outcomes matched the reference.
+All 1,310 forced WASM outcomes matched the previous runs. The fast suite
+passed 5,837 tests with three skips. All 57 focused browser tests passed
+in Chromium, Firefox and WebKit.
+
+## JavaScript resize follow-up, December 16, 2026
+
+Speed against bba0ed6a, Node 26.15.0, i7-10700. Files in
+`.tmp/hillclimb/js-vs-imagescript/`. The first profiles used 05aa6d8b.
+Only tests changed in bba0ed6a. Each isolated web job used the default
+engine options with one warmup. Development screens rotate the starting
+implementation. Decoder screens measure thread CPU and check RGB hashes.
+Resize screens measure wall time and check encoded hashes. Times are in ms.
+Progressive screens time rendering the coefficients, excluding scans.
+
+- **JPEG-497p**, 04:25 UTC. In the base CPU profiles, full and sparse
+  inverse DCT and rounding cost 33% on jpeg-resize-1200, 24% on progressive
+  and 40% on northstar-photo-pipeline. Next check resize tap loops
+  (17% on the first two) and entropy decoding. See `before/` for five
+  isolated samples against ImageScript 4.4.1. The JS 1200 px job took
+  535.9 ms against 481.6. The larger crop took 1441.7 against 1222.1.
+- **JPEG-497a–c**, 04:27 UTC. The previous butterfly spent its gains
+  on rounding checks. Screen a five-multiply factorization with three
+  different guards in `src/codecs/jpeg-baseline.ts`. In `s1.log`, median
+  of four warm baseline rotations 363.5 ms vs 326/328/330 ms. Progressive
+  206.6 vs 177.2/186.8/182.8 ms. Both hashes match. Pursue the 16-bit fractional
+  guard with a tighter magnitude bound for the signed conversion.
+- **JPEG-497d–f**, 04:28 UTC. In `s2.log`, folding both axis scales into
+  the quantization constants cut progressive render from 173.9 to 152.0
+  ms and the larger crop from 969.8 to 910.8. The smaller baseline was
+  noisy (316.0 vs 316.5). Transposing the scratch and skipping DC rows
+  separately did not improve both large cases. Hashes matched on all three.
+  Keep the factors local to the decode. Do not cache mutable tables globally.
+- **JPEG-497g–k**, 04:34 UTC. In `s3.log` compare 05aa6d8b with
+  per-component constants in `src/codecs/jpeg-baseline.ts`. Baseline
+  364.9 to 301.7 (MAD 3.0/1.8, −17.1%), progressive render 214 to
+  159 (2/0, −25.7%), 24 MP crop 1197.5 to 910.4 (16.3/1.4, −21.8%).
+  Each won 3/3. Removing the sparse path lost time, as did a shared
+  strided helper, a separate contiguous rounding pass and paired writes.
+  All RGB hashes match. The 122,880 synthetic coefficient blocks in
+  `verify.ts` also matched the direct implementation.
+- **JPEG-498a–c**, 04:35 UTC. Wider AC prefix tables in
+  `src/codecs/jpeg-baseline.ts` and `src/codecs/jpeg-source.ts` against
+  JPEG-497g (`s4.log`). 10/12/14 bits gave 296/307/295.5 vs 295.5 ms
+  on Tundra and 879.5/895.5/916.9 vs 888.4 on the crop. Paired changes
+  −2.1/+3.9/+0.2% and −0.9/+1.1/+3.8%. All hashes matched. No reliable
+  win to justify additional table space on small images. Profile again.
+- **JPEG-499p**, 04:37 UTC. Reprofile the retained fast IDCT on
+  05aa6d8b, `jpeg-jpeg-resize-1200.cpuprofile`. 510 top samples in
+  horizontal RGB, 447 in the new IDCT, 382 in resizedBlocks and 301
+  in decodeBlock. The larger crop retains 605 samples in the fast
+  IDCT and 474 in decodeBlock. Both JPEG signatures match the base.
+  Try keeping the vertical tap loop outside the async generator.
+- **JPEG-499a–c**, 04:38 UTC. In `src/resize.ts`, isolate the single-tap
+  loop from the async generator, move the whole vertical stage, or read
+  packed RGB channels with a DataView. Five warm alternating process pairs
+  vs JPEG-497g in `r1.log`. The first took png-alpha-resize from 34.0
+  to 25.1 ms (MAD 0.8/0.5, −26%, 5/5) and jpeg-resize-1200 from 496.0
+  to 453.8 (MAD 7.6/10.5, −2.6%, 3/5). Whole stage and DataView took
+  34.2/34.7 on PNG and 447.6/450.8 on JPEG. JPEG times varied widely.
+  All hashes matched. Keep only the simpler single-tap change for confirmation.
+- **JPEG-500**, 04:39 UTC. JPEG-497g and JPEG-499a against bba0ed6a,
+  `2026-12-16T04-39-46-847Z`. Seven paired jpeg-resize-1200 trials
+  595.81 to 508.18 ms, MAD 18.04/13.50, −14.71% (paired −15.52%, 7/7). Peak RSS
+  110.2 to 106.1 MiB. Hash, support and protected metrics matched. Material.
+- **PNG-444**, 04:40 UTC. Confirm JPEG-499a on png-alpha-resize vs
+  bba0ed6a, `2026-12-16T04-40-44-117Z`. 56.54 to 49.41 ms, MAD
+  1.48/0.81, −12.61% (paired −12.55%, 6/7). Timed RSS 100.1 to 95.1 MiB (−5.02%).
+  Same hash and protected metrics. Material.
+- **JPEG-501a–c**, 04:41 UTC. In `s5b.log`, process runs of AC symbols
+  in `src/codecs/jpeg-source.ts` vs JPEG-500. Reject an initial mixed-width
+  test setup (`batch-error.log`). With matching 8/10/12 bit readers,
+  Tundra 319.5 to 315.5/323.5/323.0 ms (−1.6/+0.7/+0.8%, 3/2/2
+  wins in four). Larger crop 954.3 to 967.6/926.3/883.4. All RGB hashes
+  matched. The extra lookahead, duplicate bit handling and table memory
+  for a benefit on one image do not justify the change. Keep 8-bit reads.
+- **PNG-445a–d**, 04:42 UTC. In `r2.log` vs PNG-444, extract the
+  horizontal pair loop from `src/resize.ts`, remove reuse, move four
+  taps out, or drop grouped vertical taps. png-alpha-resize went from
+  47.3 to 42.8/57.8/49.2/48.2 ms (MAD 0.7 to 1.5/1.7/0.7/3.5).
+  Paired −9.5/+23.4/+4.9/−5.0%, 6/1/2/4 wins of seven with identical
+  bytes. Only carry the horizontal pair function into the confirmation.
+- **JPEG-502**, 04:43 UTC. Check JPEG-500 plus PNG-445a against main
+  and ImageScript 4.4.1 with isolated alternating workers, `pairs/head-to-head.jsonl`.
+  Main vs candidate on the 1200 px JPEG 605.0 to 526.2 ms (−12.8%, 5/5),
+  progressive 660.4 to 642.2 (−6.0%, 5/5), MMS 605.9 to 520.9 (−13.4%,
+  5/5) and the larger crop 1569.4 to 1194.8 (−21.2%, 5/5). JS led
+  ImageScript on three JPEG jobs. MMS trailed it by 23 ms. Check the
+  sparse IDCT, color math and the main AC symbol branch for more savings.
+- **JPEG-503a–e**, 04:45 UTC. In `s6.log` against JPEG-500, unroll sparse
+  IDCT output, use imul for YCbCr, change sample clipping or separate
+  common AC events in two ways. All lost 6/6 with identical hashes.
+  288.6 ms (MAD 1.0) to 291.1/299.6/298.6/299.9/291.0 (MAD
+  1.5/1.3/0.8/7.0/0.9), +0.7/+3.8/+3.5/+3.6/+0.5%. Reject all.
+- **JPEG-504p**, 04:45 UTC. In the two `selected-*.cpuprofile` captures
+  the vertical tap loop now leads both profiles (1,005 samples for MMS
+  against 671 for full IDCT, 1,155 on the transparent PNG against 196
+  for adaptive filtering). Check typed-array reads inside that function.
+- **PNG-446a–e**, 04:46 UTC. `r3.log`, six isolated samples vs PNG-445a.
+  Vertical Number loads and explicit fround both took 36.4 vs 37.9 ms
+  (−3.4% and −5%, 4/6). Full row and unrolled loops took 38.0/39.8/39.1,
+  +5.2/+6.6/+4.6%, reject. Same PNG. Check both simple options on MMS.
+- **JPEG-504a–b**, 04:48 UTC. On MMS both changes in PNG-446a–b
+  lost 6/6 in `r4.log`. 461.0 to 623.1/587.2 ms (MAD 2.3 to 7.3/7.3,
+  +34.4/+26.6%). Same output. Reject both.
+- **JPEG-505**, 04:48 UTC. Check nearby jobs against bba0ed6a,
+  `pairs/guard.jsonl`. JPEG crop resize 522.1 to 434.0 (MAD 12.0/4.2,
+  −14.8%, 5/5) and large TIFF to JPEG 60.9 to 60.6 (0.5/0.8, −1.0%,
+  4/5). The 1000 px PNG took 228.3 to 229.6 (2.6/2.2, +0.6%, 1/5).
+  All signatures matched. Timed RSS on PNG went from 118.2 to 126.2 MiB
+  despite similar process peaks. Repeat with 15 pairs.
+- **JPEG-506**, 04:49 UTC. The first nine metadata pairs took 0.220
+  to 0.233 ms (+6%, 3/9) in JPEG-502. Check whether this persists in
+  `pairs/metadata-recheck.jsonl`. 0.222 to 0.223 (MAD 0.008/0.009,
+  +0.15%, 10/20). No reliable change. This job skips both modified loops.
+- **PNG-447**, 04:49 UTC. `2026-12-16T04-49-20-047Z` repeated
+  png-resize-1000 with 15 pairs. 235.80 to 236.17 ms (MAD 12.37/14.88,
+  +0.16%, paired +2.60%, 4/15). This exact 4× reduction skips the
+  Lanczos pass. Peak RSS 123.8 to 122.2 MiB (−1.30%, 8/15). Neutral.
+  No change in output or protected metrics.
+- **PNG-448**, 04:50 UTC. Repeat png-alpha-resize on the retained
+  code with `2026-12-16T04-50-40-076Z`. 53.93 to 42.60 ms (MAD
+  1.24/0.93, −21.02%, paired −21.50%, 5/7). Peak RSS fell 7.33%,
+  protected metrics and hashes match. Inconclusive due to CV above 10%.
+  Repeat with 15 pairs and restrict both workers to the same CPUs.
+- **PNG-449**, 04:51 UTC. `2026-12-16T04-51-19-421Z` used CPUs 2, 4 and
+  7 for both builds. 55.45 to 41.42 ms (MAD 3.73/2.08, −25.30%, paired
+  −26.04%, 14/15). Peak RSS fell 7.12% in the medians, lower in 15/15.
+  Checksums, sizes and protected metrics matched. Main CV was 12.9%
+  and candidate CV 8.0%. Timing is inconclusive by the 10% rule. Keep
+  the extracted pair loop for its consistent direction across the three
+  comparisons. Treat the size of the PNG improvement as uncertain.
+
+### JavaScript resize measurements
+
+These are local wall medians from `pairs/head-to-head.jsonl` and
+`pairs/metadata-recheck.jsonl`. The last columns count faster trials.
+Main and candidate used the same path. Each trial alternated the starting
+order. Output hashes and byte counts matched main for all image jobs.
+The metadata job produces no image. Different engines can choose different
+filters or output sizes. See `report.md` in the run directory for file sizes,
+quality, peak RSS, dispersion and all paired changes.
+
+| Workflow | bba0ed6a (ms) | JS (ms) | ImageScript 4.4.1 (ms) | Faster than main | Faster than ImageScript |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| jpeg-resize-1200 | 605.0 | 526.2 | 534.9 | 5/5 | 3/5 |
+| jpeg-progressive-resize-1200 | 660.4 | 642.2 | 665.3 | 5/5 | 5/5 |
+| northstar-photo-pipeline | 1569.4 | 1194.8 | 1278.4 | 5/5 | 5/5 |
+| lambda-twilio-mms-jpeg-1024 | 605.9 | 520.9 | 497.4 | 5/5 | 0/5 |
+| png-alpha-resize | 50.0 | 39.6 | 36.5 | 8/9 | 1/9 |
+| metadata-jpeg-large | 0.222 | 0.224 | 0.186 | 13/29 | 1/29 |
+
+The larger crop used 119.3 MiB against 119.6 on main and 326.6 for
+ImageScript. The baseline JPEG lead over ImageScript was narrow. MMS,
+transparent PNG and metadata still trail. The faster JPEG transform
+uses one 512-byte table per component at full scale. Large coefficients
+and samples close to a half-integer use the original summation order.
+All 122,880 synthetic blocks and 5,764 crops matched main. JavaScript,
+scalar WASM and SIMD WASM matched the reference on 216 small resizes
+and eight large resizes. JavaScript made the same source reads in order
+on all eight large images.
+All 254 JPEG and 176 PNG Imazen outcomes matched the repository baselines.
+All 69 focused browser tests passed in Chromium, Firefox and WebKit.
+
+## MMS JPEG, transparent PNG and JPEG metadata, December 16, 2026
+
+The goal was to reduce JavaScript wall time with the same output as
+`54819511`. The three areas that trailed ImageScript 4.4.1 were a
+4000 × 3000 JPEG to 1024 px MMS attachment, a transparent logo resized
+from 1200 to 800 px, and metadata from a 6000 × 4000 JPEG. Node 26.15.0,
+Linux x64, Core i7-10700. The final comparisons ran one worker at a time.
+
+The decoder now reuses an eight-bit Huffman lookup even when the
+amplitude follows the prefix. The vertical resize pass processes three
+filtered rows at a time, rounding after each as before. The RGBA path
+clears reused slots so pixels outside each row stay transparent. JPEG
+metadata reads complete fields from the existing buffer and keeps the
+frame values it needs before the next read can reuse that buffer.
+
+| Workflow | Main | Local JS | ImageScript | Faster than main | Faster than ImageScript |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| MMS JPEG | 469.8 ms | 421.7 ms | 455.3 ms | 9/9 | 9/9 |
+| Transparent PNG | 36.8 ms | 28.7 ms | 36.4 ms | 15/15 | 15/15 |
+| JPEG metadata | 213 µs | 173 µs | 189 µs | 20/21 | 16/21 |
+
+Medians above use a fresh process per trial and one warmup. The order
+alternates between trials. The image hashes match main. The two engines
+produce different files. PureJsImage wrote 242,817 bytes for MMS and
+17,917 for PNG. ImageScript wrote 212,285 and 9,928 bytes respectively.
+The PNG scored 48.39 dB against the exact-area reference, compared with
+47.19 dB for ImageScript. The MMS job has no quality reference.
+
+### JPEG decoding
+
+Early probes used thread CPU. See `.tmp/hillclimb/mms-next/`.
+
+- **JPEG-507p**, 05:05 UTC. MMS speed on 54819511. In the previous
+  retained profile, dense transform 671 samples, sparse transform 339,
+  clipping 172, entropy loop and AC lookup 730. Files in
+  `.tmp/hillclimb/mms-next/` use rotated thread CPU ms on logical CPU 2
+  for full Tundra RGB decode with a hash check and one warmup.
+- **JPEG-507a–e**, 05:05 UTC. `src/codecs/jpeg-baseline.ts`. Group
+  half-tie tests with a minimum or bitwise OR, then try clamped planes
+  for dense, sparse or both. In `dct.log`, guards 292.1 to 303.4/302.0
+  (MAD 0.1 to 2.6/1.6, +3.8/+3.4%, each 0/4). Discard three other
+  variants with the wrong destination view and different output. With
+  the correct plane type in `dct2.log`, 290.2 to 307.5/298.7/299.8
+  (MAD 1.3 to 1.2/1.6/2.2, +6.0/+3.1/+3.0%, each 0/5). Corrected
+  hashes matched. Reject all. A count in `count.ts` found 772,259
+  eight-bit AC misses. Try keeping a usable symbol on these misses.
+- **JPEG-508a–e**, 05:06 UTC. `src/codecs/jpeg-baseline.ts` and
+  `jpeg-source.ts`. In `ac.log`, partial prefixes, branchless sign extension,
+  direct bit reads, all three or the last two gave 305.9 to 291.7/299.0/
+  311.4/289.6/298.4 (MAD 9.3 to 4.4/12.1/9.2/8.3/0.6, paired
+  −4.4/−2.5/−2.0/−5.7/−1.8%, 5/4/3/5/4 wins in five). Same baseline
+  hash. Check partial prefixes in all AC callers, including progressive.
+- **JPEG-508f–i**, 05:07 UTC. `pref.log`, use partial prefixes with
+  explicit amplitude check, short-circuit OR, branchless sign or that
+  plus direct reads. Full Tundra 324.0 to 311.0/315.9/306.4/306.0
+  (MAD 0.8 to 7.7/1.7/1.1/2.7, −4.5/−2.7/−5.5/−5.3%, each 4/4).
+  With progressive scans 396.8 to 405.0/395.8/387.0/387.2 (−0.3/−1.3/
+  −3.0/−2.4%). Crop 1026.6 to 967.0/1004.0/963.6/972.5 (−5.8/−0.8/
+  −6.1/−6.0%). All hashes matched. Keep 508h for confirmation.
+- **JPEG-509a–e**, 05:08 UTC. Color conversion in
+  `src/codecs/jpeg-baseline.ts` still costs 438 samples in MMS.
+  `chroma.log`, compare 508h to RGB delta tables, a byte saturation
+  table, both, separate 4:2:2 interpolation, or inline conversion.
+  309.0 to 312.0/283.2/310.5/309.7/306.3 (MAD 4.8 to 11.4/2.4/
+  6.1/10.8/14.3, paired +3.1/−1.9/+2.0/+2.4/+1.1%, 0/4/0/2/1
+  wins of five). Hashes matched. Repeat only the saturation table.
+- **JPEG-509f**, 05:09 UTC. `mms.log`, fresh MMS worker thread CPU
+  with a warmup, six rotations. 543.4 to 524.6 for 508h and 527.5 for
+  509b (MAD 17.1/8.2/6.1, paired −1.6/−2.5%, 4/6 and 5/6).
+  Exact JPEG hashes. Reject the extra saturation table. Retest only
+  the prefix and sign change on more pairs.
+- **JPEG-509g**, 05:10 UTC. Compare the formatted 508h change in
+  `src/codecs/jpeg-baseline.ts` and `src/codecs/jpeg-source.ts` to
+  54819511. `clean.log` raw 297.6 to 298.4 (MAD 12.4/17.8, paired
+  −0.7%, 9/15). `warm.log` fresh process MMS CPU 460.2 to 451.7
+  (MAD 8.8/10.3, paired −2.3%, 10/15). All hashes matched.
+  Six coefficient tests passed, including positive and negative amplitudes
+  after eight-bit AC codes in baseline, progressive first and refinement
+  scans. Promising on MMS, subject to combined verification.
+
+### Metadata
+
+- **JPEG-510a–f**, 05:06 UTC. Goal speed on metadata-jpeg-large vs
+  54819511. In the warm profile, JPEG metadata took 112 samples,
+  mayHaveOrientation 110 and source read/readByte 87. Compare buffered
+  byte, buffered byte + length, buffered byte + segment, immediate XMP
+  fallback, default limits reuse and the byte + length + XMP + limits
+  combination. Files `src/codecs/jpeg-input.ts`, `src/source.ts` and
+  `src/limits.ts`. In `.tmp/hillclimb/meta-next/r1.log` six isolated
+  rounds, one warmup in microseconds. Main 247.2 (MAD 13.7) against
+  242.4/211.0/209.4/249.8/214.0/206.0 (MAD 2.9/9.5/8.0/1.4/10.3/1.1),
+  paired −1.9/−16.1/−17.1/−1.8/−11.2/−16.9%, wins 4/5/6/4/6/6.
+  Same metadata hash. The combined warm CPU time fell from 25.35 to
+  13.74 µs (MAD 0.15/0.10, −45.5%, 6/6). Compare combinations.
+- **JPEG-510g–l**, 05:07 UTC. Same setup vs 54819511 in `r2.log`.
+  Try buffered bytes and segments with eager XMP and default limits,
+  then omit XMP or omit limits reuse, or add a separate length method.
+  Finally remove three arrays from the frame parser, with and without
+  a plain Uint8Array XMP view. One warmup 237.1 µs (MAD 17.0) to
+  215.2/188.5/216.8/205.7/187.8/174.9 (MAD 6.4/11.7/11.0/2.0/4.0/8.6).
+  Paired −11.2/−23.6/−9.6/−13.5/−20.9/−28.5%, wins 9/8/8/9/9/9 of 9.
+  All metadata hashes match. Check direct frame reads with deferred XMP.
+- **JPEG-510m–r**, 05:07 UTC. Keep the scalar frame fields, vary
+  buffered segment vs two-byte length reads, default limits and XMP.
+  In `r3.log`, main 251.4 µs (MAD 9.6) to 183.3/226.3/187.5/211.1/
+  185.0/201.7 (MAD 5.7/13.0/10.5/6.9/2.4/9.1), paired −26.9/−8.5/
+  −27.2/−14.7/−28.0/−20.2%, wins 7/8/8/7/8/8 of 8. Equal hashes.
+  Carry the two-byte length path forward. It leaves segment lifetime
+  and the deferred XMP fallback alone, with no per-component arrays.
+- **JPEG-511**, 05:08 UTC. `r4.log` confirms JPEG-510o on compiled
+  modules. Use cached reads for complete marker bytes and lengths only,
+  extract scalar fields while the frame segment is valid, and reuse the
+  frozen defaults when limits are omitted. Keep asynchronous cache misses
+  and defer XMP until after validating dimensions and checking EXIF.
+  Across 15 pairs, wall time after one warmup 239.78 to 175.59 µs
+  (MAD 6.69/6.13, paired −28.5%, 15/15). Thread CPU in 4,000 hot calls
+  25.48 to 17.92 µs per call (MAD 0.25/0.25, −30.4%, 15/15). Same
+  metadata hash. Retain for the final isolated benchmark.
+  All 7,030 differential cases in `probe.ts` matched metadata or the exact
+  structured error and ordered read offsets and lengths. The checks
+  included reused buffers and splits inside marker fields and payloads.
+
+### PNG filters and horizontal resize
+
+- **PNG-450a–d**, 05:06 UTC. Speed on png-alpha-resize versus 54819511,
+  Node 26.15.0, CPUs 4 and 12. One warmup per isolated process. See
+  `.tmp/hillclimb/alpha-next/one.log`. The prior profile put 196 samples
+  in filterScanline, 96 in applyFilterScanline and 98 in equalSourceRange.
+  Sub and Up cover 214/227 nonzero output rows. In src/codecs/png-encode.ts
+  try packed Sub/Up, skipping flat RGBA runs when a center probe agrees,
+  or both. Also compare RGBA sources as words in src/resize.ts. All hashes
+  matched. Wall medians 43.3 to 46.2/43.0/44.9/48.3 ms (MAD 1.1 to
+  0.6/1.6/1.8/0.6), paired +0.3/+0.1/+1.4/+6.2%, 3/3/3/0 wins of 7.
+  Reject all four. No memory claim. Reprofile the single measured iteration.
+- **PNG-451p**, 05:06 UTC. Profile the first post-warmup logo run
+  (`cold.log`). Unlike the 30-job profile, horizontalRgba8 had 28–43 top
+  samples versus 30–42 for the vertical tap loop. Unfilter took 23–28.
+- **PNG-451a–f**, 05:07 UTC. In `two.log`, extract RGBA extent detection
+  and the scalar loop in src/resize.ts, then Sub and Up in
+  src/codecs/png-decode.ts. Isolated 54819511 controls 46.4 (MAD 2.2).
+  Extent alone 40.6 (1.2), scalar alone 44.1 (0.9), both 36.4 (0.4).
+  Paired −8.6/−3.0/−20.5%, wins 5/5/6 of six. Sub alone 45.6 (1.3), Up
+  alone 44.4 (0.7), both 41.8 (0.7). Paired −3.0/−5.2/−9.8%, 4/4/5 of six.
+  All hashes matched. Keep 451c and 451f for a combined comparison.
+- **PNG-451g**, 05:07 UTC. Repeat both extractions and their combination
+  against 54819511 on the same logo. `three.log` shows 48.9 (MAD 1.1)
+  to 39.0/46.4/38.0 (1.6/1.4/1.9), paired −22.3/−7.2/−25.9%, 8/7/9
+  wins in nine. Same outputs. Repeat with TypeScript's emitted JS.
+- **PNG-451h**, 05:08 UTC. The compiler produced identical control JS
+  to dist. In `four.log`, 12 more isolated pairs with one warmup. 46.5
+  (MAD 2.2) to 42.2 (2.3) for 451c and 39.5 (1.6) for 451c+f.
+  Paired −13.5/−18.5%, 11/12 and 12/12. Same full output hashes.
+- **PNG-451i**, 05:08 UTC. Same builds on neighbors, `five.log`.
+  png-to-jpeg 24.4 to 20.2 ms (MAD 0.2/0.1, paired −17.3%, 5/5);
+  png-resize-1000 294.1 to 313.5 (5.4/5.6, paired +4.8%, 2/5).
+  All hashes match. Repeat the larger gradient.
+- **PNG-451j**, 05:09 UTC. Repeat the 1000 px gradient in `six.log` on
+  54819511 and 451c+f. 313.0 to 316.5 ms (MAD 11.0/5.3), paired −0.9%,
+  6/10. Same output hashes. Neutral. Keep 451c+f for the final joint
+  comparison. 103 PNG and resize tests passed. This includes Sub and Up
+  decoding across scanline blocks with a changing transparent border,
+  hidden RGB, odd width and independently resized gray alpha.
+
+### Vertical resize and combined verification
+
+The resize screens and pair results are in `.tmp/hillclimb/js-followup/`.
+The repository runner writes separate dated directories in `.tmp/hillclimb/`.
+Times use milliseconds unless marked otherwise.
+
+- **JPEG-513a–i**, 05:06 UTC. On 54819511 the previous MMS profile
+  assigned 1,005 samples to single vertical taps in `src/resize.ts`.
+  In `r1.log`, seven warm MMS filter replays on decoded 2000×1500 RGB
+  rows took 116.8 ms of thread CPU (MAD 2.8). External helpers grouping
+  2/3/4/6/8/12 full rows took 84.9/82.0/82.7/86.9/98.2/103.6
+  (MAD 2.0/1.9/2.7/1.3/2.2/1.3). Paired changes −28.2/−29.9/−29.4/
+  −25.9/−15.8/−12.0%, all 7/7. Reversing, limiting array bounds and
+  counting with explicit integers changed time below 0.3%, reject.
+  Output hashes matched. Try groups of three on varying spans as well.
+- **PNG-453p**, 05:06 UTC. The nine-tap logo rarely fills an entire row.
+  In `alpha-probe-spans.log` 93 output rows are entirely clear, while
+  other spans have variable edges. Compare grouping taps over the union
+  of each set of spans and filling the old transparent edges with zeroes.
+- **PNG-453a–i**, 05:07 UTC. In `r2.log`, process the union of visible
+  spans of 2/3/4 rows in the shared filter. Zero the reused row before
+  horizontal filtering to discard stale transparent edges. Against 16.0 ms
+  (MAD 0.7), grouping took 10.0/10.0/10.3 (0.4/0.1/0.4), paired −37.6/
+  −37.8/−37.2%, 11/11 each. Processing the entire row took 17.5/17.5/17.0
+  (+9.4/+8.2/+2.7%, 2/1/3 wins). Clearing only edges took 10.3/10.0/10.0
+  (−34.2/−38.1/−37.5%, 11/11). Same hash. Prefer the simpler full clear.
+- **JPEG-514a–c**, 05:07 UTC. `r3.log`, one warmup per isolated worker
+  with the shared filter from PNG-453a–c. MMS 583.9 to 544.5/522.0/510.1 ms
+  (MAD 14.7 to 13.6/17.4/22.8, paired −8.7/−9.9/−6.7%, 3/5/5 wins of
+  five). Logo 50.9 to 47.3/48.6/51.8 (1.3 to 2.6/1.9/2.1,
+  −6.5/−3.3/+1.1%, 4/5/2 wins). Same bytes. Prefer groups of three.
+- **JPEG-514d–g**, 05:08 UTC. `r4.log`, factor the retained-row lookup
+  and try groups of two, three or four, then skip the clear on opaque
+  rows with groups of three. MMS filter 129.2 to 87.6/88.9/86.4/84.5 ms
+  (MAD 3.4 to 2.5/3.0/1.8/0.7, paired −31.9/−32.5/−33.1/−33.4%).
+  Logo 18.0 to 11.0/11.2/11.2/11.1 and 1200 px 120.9 to
+  82.9/83.8/85.9/83.9. Each won 7/7. Identical RGB and RGBA hashes.
+- **PNG-454a–d**, 05:09 UTC. `r5.log`, 54819511 vs PNG-451c and
+  the same change with two, three or four taps in `src/resize.ts`.
+  Logo wall 49.3 to 45.0/45.7/44.1/46.2 (MAD 2.0 to 1.6/0.8/0.7/0.8,
+  −11.9/−6.0/−7.0/−4.2%, 6/5/7/7 wins of seven). Identical bytes.
+  Carry the three-tap filter and PNG-451c into the full build.
+- **JPEG-515**, 05:10 UTC. Full JS candidate against 54819511 and
+  ImageScript 4.4.1. `pairs/round1.jsonl`, separate workers after one
+  warmup, alternating order. MMS 469.8 to 421.7 ms (MAD 7.6/3.2,
+  paired −9.3%, 9/9). Logo 36.8 to 28.7 (0.76/0.39, −20.7%, 15/15).
+  JPEG metadata 213 to 173 µs (7/9, −20.5%, 20/21). Metadata CV 11.0%
+  on main, 10.0% locally. The other two stayed below 6%. All samples
+  passed. PureJsImage outputs matched. Verify individual contributions.
+- **JPEG-516**, 05:11 UTC. Restore only the two compiled JPEG entropy
+  modules from 54819511 to separate their gain from the resize changes.
+  In `pairs/guard-entropy.jsonl`, MMS fell from 443.9 without JPEG-508h
+  to 427.1 ms with it (MAD 10.1/3.5, paired −3.6%, 14/15). Same hash
+  and 105.6 MiB peak RSS either way. Retain both modules.
+- **JPEG-517**, 05:12 UTC. Cumulative MMS at 54819511,
+  `2026-12-16T05-12-15-599Z`, seven pairs in the repository runner.
+  479.67 to 446.45 ms (MAD 18.03/14.77, −6.93%, paired −8.27%, 6/7).
+  Peak RSS 105.3 to 106.7 MiB (+1.31%). Protected metrics and outputs
+  matched. Material.
+- **PNG-455**, 05:12 UTC. Cumulative png-alpha-resize,
+  `2026-12-16T05-12-53-405Z`. 42.11 to 34.78 ms (MAD 0.79/1.81,
+  −17.42%, paired −17.96%, 9/9). Peak RSS 94.9 to 96.1 MiB (+1.23%).
+  Same output and protected metrics. Material.
+- **JPEG-518**, 05:13 UTC. Cumulative metadata-jpeg-large,
+  `2026-12-16T05-13-26-384Z`. 247 to 198 µs (MAD 10/12 µs,
+  −19.90%, paired −19.90%, 13/15). Peak RSS 101.7 to 102.2 MiB
+  (+0.43%). Same metadata and protected metrics. Inconclusive because
+  candidate CV was 20.2%. Repeat on a fixed CPU set with 21 pairs.
+- **JPEG-519**, 05:14 UTC. `2026-12-16T05-14-15-455Z`, CPUs 4 and 6.
+  JPEG metadata 242 to 202 µs (MAD 19/14, −16.52%, paired −15.78%,
+  17/21), peak RSS +0.05%. Outputs and protected metrics matched.
+  Noise remained high (CV 18.1% and 20.9%). Inconclusive. Separate
+  sustained throughput from the single call after one warmup.
+- **JPEG-520**, 05:15 UTC. Neighbor checks in `pairs/guards.jsonl`.
+  Five alternating pairs each. 1200 px JPEG 505.4 to 457.7 ms
+  (MAD 4.6/4.2, paired −9.3%, 5/5). Progressive 577.9 to 587.1
+  (13.7/3.3, +1.2%, 2/5). Crop 464.2 to 465.1 (MAD 9.3/3.5, paired −1.9%, 4/5).
+  PNG at 1000 px 250.7 to 246.0 (5.1/3.8, −1.8%, 4/5), PNG to JPEG
+  22.6 to 18.3 (0.65/0.24, −20.1%, 5/5) and large TIFF 66.3 to 66.5
+  (1.7/1.4, −1.1%, 3/5). Bytes and quality matched on all six.
+  Peak RSS changes were within 2%. Neutral except the baseline JPEG
+  and PNG to JPEG improvements.
+- **JPEG-521**, 05:16 UTC. Sustained metadata throughput in
+  `repeat.log`. Use the same engine adapters and fixture, 1,200 warmups
+  then 4,000 fresh operations per process. Discard the initial control
+  round. Across 12 measured rounds, wall time per call was 26.5 to
+  20.6 µs (MAD 1.4/0.5, −19.6%, 12/12) with identical metadata.
+  ImageScript took 7.1 µs (MAD 0.1). Its adapter returns format, width
+  and height. PureJsImage also extracts orientation, color and sampling.
+  Retain the complete metadata result. This workload measures a hot
+  process separately from the single post-warmup call in JPEG-515.
+
+### Image workflows against ImageScript 4.4.1
+
+**JPEG-522**, 05:21 UTC. Recheck the other ten shared JPEG, PNG and TIFF
+image workflows with the same Node 26.15.0 build and worker as JPEG-515.
+Use one warmup per isolated process and alternate engine order. Combine
+these results with the MMS and logo trials from JPEG-515. Exclude metadata
+and the three streaming raw TIFF jobs that ImageScript cannot run.
+The table shows median wall time in ms, median absolute deviation in
+parentheses and median peak RSS in MiB. See `.tmp/hillclimb/js-followup/`
+for `pairs/round1.jsonl`, `pairs/verify.jsonl` and `report.md`.
+
+| Workflow | JS ms (MAD) | ImageScript ms (MAD) | JS wins | JS MiB | ImageScript MiB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| lambda-twilio-mms-jpeg-1024 | 421.7 (3.2) | 455.3 (4.4) | 9/9 | 105.8 | 173.4 |
+| png-alpha-resize | 28.7 (0.386) | 36.4 (0.378) | 15/15 | 95.8 | 104.5 |
+| jpeg-progressive-resize-1200 | 574.0 (17.6) | 626.9 (31.3) | 5/5 | 138.0 | 234.4 |
+| jpeg-resize-1200 | 456.5 (10.1) | 498.5 (3.3) | 5/5 | 106.4 | 180.9 |
+| northstar-photo-pipeline | 1133.7 (7.2) | 1257.5 (23.1) | 5/5 | 118.0 | 326.6 |
+| jpeg-crop-resize | 440.0 (5.1) | 1060.2 (6.6) | 3/3 | 118.7 | 294.6 |
+| png-resize-1000 | 250.2 (5.0) | 443.3 (8.3) | 3/3 | 124.5 | 195.9 |
+| png-to-jpeg | 17.9 (0.113) | 44.2 (0.930) | 3/3 | 88.4 | 100.8 |
+| jpeg-to-png | 125.0 (2.9) | 331.0 (0.894) | 3/3 | 107.4 | 171.6 |
+| auto-orient-6 | 111.0 (0.251) | 158.2 (3.5) | 3/3 | 101.7 | 127.1 |
+| tiff-large-resize-jpeg | 64.2 (1.3) | 196.6 (0.032) | 3/3 | 125.1 | 200.2 |
+| stress-100mp-downscale | 757.4 (0.300) | 943.3 (5.7) | 3/3 | 140.6 | 578.2 |
+
+JavaScript finished first in all 60 pairs and had lower median peak RSS
+on all 12 workflows. Each library produced the same bytes as it did in
+the earlier comparison at `8c19d386`. The libraries use their own filters
+and encoders. PureJsImage wrote larger files on 11 workflows. It wrote
+a smaller PNG on the 12 MP gradient. These results measure elapsed time
+and memory with default settings. They do not compare speed at equal
+compressed size.
+
+- **JPEG-523**, 05:23 UTC. Check the four remaining workflows against
+  54819511 in `pairs/guard-final.jsonl`. Five pairs, one warmup.
+  100 MP PNG 823.9 to 760.0 ms (MAD 6.0/10.1, paired −6.7%, 5/5),
+  median peak RSS 145.3 to 142.1 MiB. The 24 MP photo pipeline took
+  1135.7 to 1100.2 ms (4.1/20.9, −2.0%, 4/5). EXIF rotation took
+  107.5 to 106.6 ms (0.42/0.21, −0.8%, 4/5). JPEG to PNG took 115.3
+  to 124.9 ms (0.92/4.6, +8.0%, 1/5). Hashes match main. Recheck
+  that conversion with 21 pairs and the 100 MP job without a warmup
+  to match the earlier run.
+- **PNG-456**, 05:24 UTC. 100 MP PNG without warmup in
+  `pairs/stress-cold.jsonl`. Main, local JS and ImageScript took
+  760.3, 729.5 and 947.2 ms (MAD 5.3/12.6/6.6). JS won all five
+  pairs against each, paired −4.1% against main. Median peak RSS
+  was 146.7, 146.1 and 573.6 MiB. No memory regression against main
+  in either the warm or cold comparison. PureJsImage hashes matched.
+- **JPEG-524**, 05:24 UTC. Repeat JPEG to PNG in
+  `pairs/guard-earthrise.jsonl`. 121.3 to 119.1 ms (MAD 5.2/4.4,
+  paired −1.3%, 13/21). Including the first five gives 120.3 to
+  122.5 ms (MAD 4.9/5.5, paired −1.0%, 14/26), 106.3 MiB each.
+  No consistent change. Keep the existing encoder. The output matches.
+
+All 430 JPEG and PNG Imazen outcomes matched. All 99 focused browser
+tests passed in Chromium, Firefox and WebKit. The project check passed
+with 5,847 tests passed and three skipped.
+
+## JPEG graphics and opaque PNG, December 16, 2026
+
+We wanted smaller files without changing decoded pixels or slowing the two
+workflows. All times below are UTC on December 16. The base is `b3c2f5c8`
+and candidates are local builds on Linux x64, Core i7-10700, Node 26.15.0.
+The changes are in `src/codecs/jpeg-encode.ts` and `src/codecs/png-encode.ts`.
+No quality, sampling or resize setting changed.
+
+Local artifacts live under `.tmp/hillclimb/graphics-opaque-20261216/`.
+For each experiment the label identifies its log, stats JSON and paired samples
+in `pairs/`. The earlier size investigation in `../encoded-size-20261216/`
+found that choosing per-image Huffman codes added 54% to logo time. Fixed
+tables can avoid another pass. For the 100 MP gradient, simply dropping the
+alpha channel would select the RGB run-length strategy and grow the file
+from 22,209 to 288,351 bytes. RGB with ordinary DEFLATE produced 19,165 bytes.
+
+### Graphics and JPEG Huffman codes
+
+JPEG-525 (05:53, control) counted 5,696 zero DC differences and 8,979
+end-of-block symbols in 9,000 logo luma blocks. The TIFF gradient had only
+two zero DC differences in 11,844 blocks. The logo starts with 64 blank rows.
+Use a shared pair of tables with one-bit codes for these two symbols. Defer
+selection through at most seven plain 16-row strips. Only a 48-byte column
+is needed to replay an identical solid color using normal edge extension.
+The selection is a heuristic. For example, an image can have a logo at the
+top and a detailed photo below it. A streaming encoder cannot predict the
+coded size of that photo from the first strips.
+
+The table gives median ms (MAD), median paired time change, faster pairs and
+median peak RSS in MiB for `png-to-jpeg`. The first nine candidates wrote
+15,870 bytes with the same quantized coefficients as the 20,129-byte base.
+See `../graphics-followup/` for the sources, profiles and frequency counts.
+
+| Attempt | UTC | Label | Main ms | Trial ms | Paired | Faster | RSS main / trial | Decision |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | --- |
+| JPEG-526 | 05:55 | j1-test | 17.17 (0.34) | 18.36 (0.23) | 7.91% | 1/17 | 88.39 / 88.46 | Reject long runs alone. Four of 55 controls grew, up to 6.73%. |
+| JPEG-527 | 06:00 | j2-test | 17.08 (0.35) | 18.31 (0.39) | 6.47% | 1/17 | 88.55 / 88.32 | Require margins and clear edges. Five smaller, none larger. Reject for time. |
+| JPEG-528 | 06:03 | j3-test | 17.4 (0.46) | 18.65 (0.88) | 5.55% | 2/17 | 88.44 / 88.43 | Reject cached DC values for entire solid strips. |
+| JPEG-529 | 06:07 | j4-test | 17.08 (0.08) | 18.44 (0.61) | 8.27% | 1/15 | 88.47 / 88.37 | Reject bypassing the composite calculation at zero alpha. |
+| JPEG-530 | 06:08 | j5-test | 17.57 (0.73) | 19.44 (0.45) | 10.2% | 2/17 | 88.43 / 88.51 | Reject matching solid background blocks throughout the image. |
+| JPEG-531 | 06:11 | j6-test | 17.21 (0.69) | 18.31 (0.31) | 3.84% | 2/15 | 88.59 / 88.43 | Check uniform words then sample two rows. Keep the selector for further tests. |
+| JPEG-532 | 06:11 | jf-test | 16.87 (0.12) | 13.63 (0.17) | -19.23% | 13/13 | 88.06 / 88.76 | Composite four identical pixels once and store three words. Promising. |
+| JPEG-533 | 06:11 | jr-test | 17.03 (0.27) | 15.91 (0.39) | -7.33% | 12/13 | 88.58 / 88.75 | Reject caching the previous pixel. Less benefit and slower on noise. |
+| JPEG-534 | 06:13 | jg-test | 17.34 (0.55) | 13.99 (0.11) | -18.86% | 15/15 | 88.64 / 88.56 | Use four-pixel groups only on graphics or after a solid margin. Retain. |
+
+- JPEG-527 to JPEG-530 also checked the TIFF gradient. Paired changes were
+  +3.08%, −4.31% and +1.56% for j2, j3 and j5 (seven pairs each). All retained
+  the original file. JPEG-528's profile on CPU 6 (`main.cpuprofile`,
+  `j3.cpuprofile`, 60 raw encodes) showed repeated V8 deoptimization during
+  classification. Flattening took about 37% of samples. Steady time was
+  10.79 vs 9.62 ms, yet the second encode took 19.59 vs 24.44 ms.
+- JPEG-531a/b (06:13, `compact.ts` and `compact-full.ts`) counted 1,986 unused
+  slots at 16 bits. Shortening long codes first yielded 15,716 bytes, then
+  15,694 with one reserved all-ones code at 13 bits. All 162 AC symbols
+  remain available. The shorter codes were combined with JPEG-534.
+- JPEG-532 and JPEG-533 (`raw-jf.log`, `raw-jr.log`, 06:12) compared each
+  against main on raw RGBA inputs with four warmups and 21 pairs. Logo time
+  fell 24.36% and 9.72% (21/21 each). Smooth pixels cost 2.79% more with
+  unconditional groups of four (5/21 faster). Caching one pixel cost 2.28%
+  on noise (5/21). This motivated the restriction in JPEG-534.
+
+### Opaque PNG with RGB and standard DEFLATE
+
+PNG experiments change `src/codecs/png-encode.ts` only.
+Artifacts are relative to `.tmp/hillclimb/opaque-followup/`. PNG-457
+through PNG-470 are single-process scouting runs replaying the saved
+stress-100mp-downscale pixels. The control disables palette selection to
+exercise the ordinary RGBA path in the same source. The runner alternates
+order and runs four warmups before the 11 measured pairs. Times are medians
+with MAD in milliseconds. Percentages are within-pair changes, followed by
+the count of faster runs. These comparisons isolate approximate CPU cost.
+The separate integration runs against main measure end-to-end time and
+memory. PNG-471 was the first candidate in the combined build.
+PNG-472 first ran in memory and was later tested in the combined build.
+
+- **PNG-457**, 05:57 UTC. Size candidate in `src/codecs/png-encode.ts` against b3c2f5c8,
+  temporary artifacts `.tmp/hillclimb/opaque-followup/p1.patch`, `probe.log`, `timing.log`.
+  Reuse independent filtered channel residuals with a second capped default-strategy DEFLATE
+  stream only for smooth RGBA8 first rows. Recheck every unfiltered alpha and compare complete
+  file lengths before replacing staged RGBA bytes. Exact PNGJS reconstruction on all 24 probes
+  including last-pixel 0, 128, 254 and 255 alpha. Captured stress-100mp-downscale RGBA replay
+  shrank 22,209→19,165 B. Two 11-pair raw-to-PNG scouting runs against the truecolor-only
+  palette:false control gave 34.43 (MAD 1.36)→38.48 (0.96) ms, +11.77%, 1/11, and 31.21
+  (1.09)→36.59 (0.91) ms, +14.81%, 0/11. A literal `fromRaw` copy made the second run a second
+  opaque control. One aliasing first-row sample misses gradients and a noisy overflow control
+  varied by an IDAT boundary. **Rejected** pending faster packing, independent error handling
+  and less biased scouting. Integration and memory measured separately.
+- **PNG-458**, 05:59 UTC. As PNG-457 but use DataView 16+8-bit copies and non-integer row
+  sample spacing. `p2.log` records 31.03 (0.23)→36.80 (0.76) ms, +17.08%, 0/11 and late 254
+  alpha 32.40 (0.87)→35.87 (0.87), +9.60%, 0/11. Same encoded sizes, **rejected** as a
+  standalone change.
+- **PNG-459**, 05:59 UTC. As PNG-458 but let the RGB and RGBA input writes overlap via
+  Promise.all. `p3.log` records 32.37 (1.70)→37.55 (0.76) ms, +16.33%, 0/11 and late 254 alpha
+  31.28 (0.50)→33.85 (0.59), +9.08%, 0/11. Same sizes. **Rejected**.
+- **PNG-460**, 05:59 UTC. As PNG-458 but short-circuit flat neighborhoods in adaptive scoring.
+  `p4.log` records both branches now use the altered scorer, 29.20 (0.55)→35.01 (0.40) ms,
+  +19.30%, 0/11 and late 254 alpha 27.95 (0.87)→30.52 (0.41), +11.62%, 0/11. Same sizes.
+  **Rejected** as insufficient for extra work and too broad.
+- **PNG-461**, 06:00 UTC. As PNG-458 but skip proven-constant alpha neighbors after row 1,
+  loop RGB channels. `p5.log` records 32.06 (1.14)→36.81 (0.52) ms, +15.42%, 0/11 and late 254
+  alpha 31.81 (1.13)→35.33 (1.47), +11.44%, 0/11. Same sizes. **Rejected** for overhead.
+- **PNG-462**, 06:00 UTC. Unroll PNG-461's RGB loop. `p6.log` records 33.77 (0.74)→36.60
+  (1.15) ms, +8.38%, 2/11 and late 254 alpha 32.58 (0.75)→29.35 (0.89), -9.28%, 9/11. Same
+  sizes but inspection found first-column proof gap if only pixel 1 was translucent.
+  **Rejected**.
+- **PNG-463**, 06:01 UTC. As PNG-458, replace magnitude lookup by signed-byte absolute value.
+  `p7.log` records both variants use new scorer, 37.86 (0.78)→43.14 (0.98) ms, +13.22%, 0/11
+  and late 254 alpha 35.49 (0.38)→39.41 (0.37), +11.07%, 0/11. Same sizes. **Rejected** due to
+  common path cost.
+- **PNG-464**, 06:01 UTC. Restrict PNG-460's flat shortcut to exact opaque values. `p8.log`
+  records shared new scorer, 33.05 (0.68)→39.19 (1.10) ms, +16.21%, 0/11 and late 254 alpha
+  35.64 (0.68)→37.99 (1.34), +7.52%, 0/11. Same sizes. **Rejected**.
+- **PNG-465**, 06:02 UTC. Isolate a proven-opaque scorer for rows with 255 throughout both
+  rows, restoring default scoring on a single alpha mismatch. Equivalent sub=1, up=paeth=0,
+  average=128 for alpha, unrolled RGB. `p9.log` records 30.93 (0.40)→30.25 (0.42) ms, -3.03%,
+  9/11 and late 254 alpha 31.63 (1.56)→28.28 (0.93), -9.15%, 10/11. Same sizes.
+  **Inconclusive** pending simplification and wider tests.
+- **PNG-466**, 06:02 UTC. Nested RGB loop instead of unrolling the PNG-465 scorer. `p10.log`
+  records 33.73 (1.53)→35.20 (2.26) ms, +5.15%, 2/11 and late 254 alpha 33.11 (0.47)→31.87
+  (0.32), -3.74%, 9/11. Same sizes. **Rejected**.
+- **PNG-467**, 06:03 UTC. Inline closure for three channels in PNG-465. `p11.log` records
+  31.09 (1.13)→38.74 (1.07) ms, +24.99%, 0/11 and late 254 alpha 32.23 (1.63)→36.46 (2.15),
+  +13.05%, 0/11. Same sizes. **Rejected**.
+- **PNG-468**, 06:03 UTC. Skip alpha with a shared-loop branch. `p12.log` records 31.60
+  (0.96)→37.55 (0.87) ms, +17.36%, 0/11 and late 254 alpha 32.70 (0.56)→36.44 (1.34), +9.39%,
+  1/11. Same sizes. **Rejected**.
+- **PNG-469**, 06:04 UTC. Pack the four channel scores into one word to share the scorer
+  without a closure. `p13.log` records 32.76 (0.83)→34.50 (1.70) ms, +6.20%, 4/11 and late 254
+  alpha 32.77 (0.95)→32.44 (1.34), -0.00%, 6/11. Same sizes. **Rejected**.
+- **PNG-470**, 06:05 UTC. Use PNG-465's scorer, sample contiguous center neighbors for the
+  gate, preserve primary output when optional deflation fails, apply the cap to both outputs
+  at completion. `p14.log` records 30.95 (0.63)→28.34 (1.11) ms, -10.57%, 10/11 and late 254
+  alpha 31.43 (0.96)→29.00 (1.15), -9.41%, 11/11. Same sizes. 22 Node tests passed, including
+  WASM, EXIF, abort and hidden RGB. **Inconclusive** pending mitigation for mixed
+  gradient/noise inputs where integration comparisons found 2.49% extra cost.
+- **PNG-471**, 06:08 UTC. Resample fixed absolute row boundaries and check staged metadata
+  size before opening a secondary stream. `probe3.log` records 24/24 outputs decode exactly in
+  PNGJS, all five mixed cases have the original size, 15 independent gradients smaller and 128
+  focused Node tests and strict type checking passed. Another 66 cases across the eligibility
+  boundaries all decoded exactly in `smoke.log`. `../graphics-opaque-20261216/raw-j5.log`
+  records 21 pairs vs main, gradient 33.59 (0.68)→30.21 (1.69) ms, -10.33%, 19/21 and late
+  alpha 34.55 (1.37)→31.79 (0.95) ms, -7.31%, 16/21 and soft gradient 36.59 (0.89)→33.19
+  (1.57) ms, -8.50%, 19/21 and mixed 120.94 (3.65)→126.34 (3.80) ms, +2.92%, 3/21.
+  **Inconclusive** pending mixed mitigation.
+- **PNG-472**, 06:12 UTC. Keep fast scoring on opaque rows after detecting a shift to noisy
+  content and discarding RGB. In-memory test of j5 vs main with single-core affinity,
+  `raw-p16.log` records mixed 134.02 (2.84)→130.13 (6.48) ms, -0.68%, 6/11 and gradient 44.01
+  (6.86)→44.34 (6.89) ms, +9.49%, 3/11 and late 50.11 (0.67)→54.51 (2.36) ms, +9.15%, 3/11.
+  Same sizes. **Inconclusive** pending same-core control.
+- **PNG-473**, 06:13 UTC. Same-core control for PNG-472, unchanged PNG-471 vs main.
+  `raw-p15.log` records mixed 143.15 (6.57)→145.16 (8.66) ms, +1.46%, 4/11 and gradient 44.32
+  (2.76)→49.58 (5.07) ms, +13.19%, 4/11 and late 38.94 (5.46)→50.63 (7.55) ms, +15.01%, 3/11.
+  Same output sizes. **Inconclusive** due to single-core affinity and high timing dispersion,
+  with an indication that compressed alternatives cost more when JS and both zlib jobs are
+  pinned to one core.
+
+### Comparing builds on the same inputs
+
+- PNG-457a, 05:57, `p1-test`. Against main the first version took 720.90
+  (13.32) vs 732.93 (3.58) ms on the full downscale, −0.12% paired, 4/7 faster.
+  Median RSS was 131.86 vs 141.13 MiB. Transparent PNG took 28.83 (0.38) vs
+  30.19 (1.18) ms, +0.13% paired, 4/9 faster, with identical bytes. The raw
+  input overhead in PNG-457 ruled out this version.
+- PNG-467a, 06:04, `raw-j3`. The closure in PNG-467 cost 21.09% on the saved
+  gradient against main. Time rose from 33.50 (1.06) to 40.29 (0.39) ms,
+  0/13 faster. Reject.
+- PNG-470a/b, 06:05 and 06:07, `raw-p14` and `raw-p14-b`. Gradient time
+  fell 15.50% (11/13) and 12.23% (20/21). Mixed input was slower by 3.60%
+  (5/13) and 2.49% (3/21). The second run went from 123.77 (3.59) to 127.43
+  (3.59) ms for 50 smooth rows followed by noise. Both wrote 3,305,930 bytes.
+  Reject this version.
+- PNG-474, 06:13, `p16-test`. Retry PNG-472 with normal CPU scheduling. Time
+  on mixed input fell from 121.53 (4.86) to 117.29 (3.07) ms, −4.62% paired
+  (16/21). Gradient time fell from 33.26 (1.20) to 29.43 (1.53) ms, −10.74%
+  (19/21). Last-pixel transparency was 7.38% faster (15/21). Retain for
+  validation. After the smooth region ends, keep checking opacity while
+  scoring rows, and stop the RGB stream. Any change to alpha restores the
+  general row filter.
+
+### Combined measurements
+
+JPEG-535 and PNG-475, 06:14, `targets`. The repository worker alternates
+main and the combined build in fresh processes at the same path. Each worker
+uses one warmup, unless indicated. Each engine has an exact file hash from
+a separate correctness pass. The stock hillclimb comparison requires the same
+file hash across revisions, so the two changed files use these separate
+comparisons. All quality references available in the first pair matched main.
+Every changed JPEG also matched quantized coefficients, quantization tables,
+sampling factors and restart interval. The original PureJsImage decoder and
+Sharp agreed with their respective baseline pixels. PNG comparisons also
+used pngjs with hidden RGB and checked ancillary chunks.
+
+JPEG-536 and PNG-476, 06:16 and 06:19. Ten warm neighbors (`neighbors`)
+and two cold controls (`cold`). A three-run ImageScript 4.4.1 sample
+accompanied each warm workload. The table reports median ms (MAD) and
+median within-pair time changes. Peak RSS is the median of the measured
+intervals. Cold runs have no warmup.
+
+| Workflow | Warmups | Pairs | Main ms | Local ms | ImageScript ms | Paired time | Faster | Peak RSS MiB main / local | Bytes main / local / IS | Δ file |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| png-to-jpeg | 1 | 21 | 17.42 (0.45) | 14.18 (0.35) | 41.58 | -16.87% | 19/21 | 88.55 / 88.62 | 20129 / 15694 / 15707 | -22.03% |
+| stress-100mp-downscale | 1 | 15 | 736.09 (13.43) | 731.07 (16.07) | 928.83 | -0.28% | 8/15 | 137.78 / 136.66 | 22209 / 19165 / 17683 | -13.71% |
+| jpeg-resize-1200 | 1 | 7 | 468.95 (16.23) | 447.8 (5.24) | 499.08 | -1.56% | 6/7 | 106.92 / 106.4 | 338973 / 338973 / 297484 | 0% |
+| jpeg-progressive-resize-1200 | 1 | 7 | 530.43 (3.59) | 528.22 (5.04) | 582.94 | -0.02% | 4/7 | 137.91 / 138.43 | 339283 / 339283 / 297710 | 0% |
+| northstar-photo-pipeline | 1 | 5 | 1109.88 (14.34) | 1109.33 (7.5) | 1216.28 | -0.05% | 3/5 | 117.4 / 117.82 | 186059 / 186059 / 170333 | 0% |
+| jpeg-crop-resize | 1 | 7 | 422.34 (4.62) | 425.19 (3.56) | 1032.65 | 1.79% | 3/7 | 116.81 / 117.91 | 55513 / 55513 / 49842 | 0% |
+| auto-orient-6 | 1 | 5 | 108.19 (1.73) | 111.29 (3.8) | 153.58 | 0.52% | 2/5 | 104.3 / 102.76 | 395981 / 395981 / 390232 | 0% |
+| lambda-twilio-mms-jpeg-1024 | 1 | 7 | 426.91 (7.49) | 426.33 (9.62) | 450.1 | 0.56% | 3/7 | 105.59 / 106.86 | 242817 / 242817 / 212285 | 0% |
+| tiff-large-resize-jpeg | 1 | 7 | 60.85 (0.25) | 61.25 (0.23) | 190.01 | 0.29% | 1/7 | 125.21 / 125.19 | 68298 / 68298 / 54392 | 0% |
+| jpeg-to-png | 1 | 7 | 117.97 (2.19) | 119.25 (6.55) | 322.92 | 4.61% | 3/7 | 105.95 / 106.22 | 1702021 / 1702021 / 1669397 | 0% |
+| png-alpha-resize | 1 | 9 | 29.67 (0.61) | 29.41 (0.83) | 36.47 | 0.14% | 4/9 | 95.38 / 95.74 | 17917 / 17917 / 9928 | 0% |
+| png-resize-1000 | 1 | 7 | 229.84 (7.78) | 224.33 (4.1) | 464.86 | -1.43% | 4/7 | 119.3 / 119.93 | 43059 / 43059 / 87080 | 0% |
+| png-to-jpeg | 0 | 9 | 51.36 (1.69) | 50.46 (1.3) | – | -1.08% | 6/9 | 91.02 / 91.29 | 20129 / 15694 / – | -22.03% |
+| stress-100mp-downscale | 0 | 5 | 772.04 (13.99) | 791.42 (14.69) | – | 2% | 2/5 | 135.28 / 136.98 | 22209 / 19165 / – | -13.71% |
+
+The ten neighbor files matched main byte for byte. The seven JPEG-to-PNG
+pairs varied enough to warrant more trials. Logo speed and both target
+file sizes improved. Downscale time was neutral. Cold intervals are short
+and noisy. Do not infer cold-start gains from them.
+
+- JPEG-537 and PNG-477 (06:19 to 06:21, `raw-final`, `raw-final-b`,
+  `raw-final-c`, `pinned`). The raw logo improved from 13.26 (0.79) to
+  10.07 (0.35) ms, −25.25%, 21/21. Random JPEG input measured −2.14%
+  (15/21), smooth +0.29% (10/21). The gradient took 35.97 (1.14) vs
+  32.83 (1.28) ms, −9.21%, 17/21. The late-alpha case improved 9.65%
+  and the softer gradient improved 8.74%. Mixed input produced two PNG
+  lengths 12 bytes apart. Discard the incomplete timing. The IDAT data
+  and pixels matched. With `taskset -c 2`, gradient time rose 16.90%
+  (49.31 (2.87) to 55.00 (7.28) ms, 7/21). A single CPU also showed
+  +13.71% with late alpha. The scatter was high, but three single-CPU
+  trials all favored the original. Reject running the second stream on
+  a single CPU.
+- PNG-478 (06:23, `p17`). Require more than one available CPU. Test
+  asynchronous abort without awaiting cleanup. Two of 405 edge checks
+  still added one 12-byte IDAT header when the gradient turned into noise
+  on row 32. The compressed payload did not change. Restore awaited cleanup.
+- PNG-479 (06:23, `p18`). Sample at the start of every 32-row group instead
+  of the end. Stop the alternative sooner when the content changes at the
+  group boundary. Keep the CPU guard. On the 405 edge cases 76 files
+  shrank, none grew and all decoded pixels matched. Size and opacity are
+  checked independently. The encoder never drops alpha based on a sample.
+
+### Final build and controls
+
+JPEG-538 and PNG-480, 06:24, `confirmed`. Compare the two targets and repeat
+the noisiest conversion and the TIFF control after PNG-479. JPEG-534 with
+the shorter AC codes is **material** on the logo. PNG-479 saves bytes with
+neutral downscale time. JPEG-to-PNG was faster in 10/21 pairs. The medians
+differ by 0.53 ms. The TIFF samples also split. No timing claim for either.
+
+| Workflow | Warmups | Pairs | Main ms | Local ms | ImageScript ms | Paired time | Faster | Peak RSS MiB main / local | Bytes main / local / IS | Δ file |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| png-to-jpeg | 1 | 21 | 18.94 (0.75) | 16.09 (0.78) | – | -16.25% | 21/21 | 88.38 / 88.75 | 20129 / 15694 / – | -22.03% |
+| stress-100mp-downscale | 1 | 15 | 785.07 (11.44) | 779.43 (21.44) | – | -0.95% | 9/15 | 142.73 / 138.79 | 22209 / 19165 / – | -13.71% |
+| jpeg-to-png | 1 | 21 | 129.26 (5.38) | 129.79 (3.44) | – | 2.27% | 10/21 | 106.29 / 105.73 | 1702021 / 1702021 / – | 0% |
+| tiff-large-resize-jpeg | 1 | 9 | 65.88 (3.22) | 64.88 (1.25) | – | -4.95% | 5/9 | 124.58 / 124.99 | 68298 / 68298 / – | 0% |
+
+- PNG-481, 06:26, `raw-pinned` and `raw-normal`. With one CPU reported,
+  the encoder now writes the original bytes. The 21-pair raw time was very
+  noisy on CPU 2. Gradient 39.63 (6.72) to 37.96 (5.01) ms, −1.33%,
+  11/21. Late transparency 33.32 (0.88) to 35.29 (2.63) ms, +5.92%,
+  8/21. Paired MAD was 25.76 and 30.72 percentage points. **Inconclusive**.
+  On the normal scheduler gradient time went from 36.72 (1.81) to 32.41
+  (1.59) ms, −10.94%, 17/21. Late alpha improved by 6.45% (16/21) and
+  soft colors by 5.87% (18/21).
+- PNG-482, 06:26. The stock seven-pair `npm run bench:hillclimb` control
+  on `png-alpha-resize` against `b3c2f5c8` returned **neutral**. Median
+  32.63 (0.88) to 33.20 (1.04) ms, +1.77% on the medians, +5.46% paired,
+  2/7 faster. Peak RSS −0.10%. Identical correctness signatures, operation,
+  fixture, environment and protected metrics. See
+  `../2026-12-16T06-26-10-451Z/comparison.json`. Repeat with more samples.
+- PNG-483, 06:26, `chunks-p18.json`. On 26 large mixed-content encodes
+  per revision, the compressed data and pixels were identical. Six local
+  PNGs used one fewer IDAT chunk and saved 12 bytes. The other 20 matched
+  main's chunk count. Treat the file hash on this stress case as variable.
+  All measured repository workflows had a stable file hash per build.
+- PNG-484, 06:32, `raw-pinned-b`. Alternate 21 pairs, averaging five raw
+  encodes per observation on CPU 2. The original file hashes matched on
+  every encode. Gradient time was 38.58 (1.80) vs 38.34 (1.58) ms, −0.40%
+  paired (11/21) and late alpha was 38.12 (1.17) vs 37.54 (1.55) ms,
+  −1.12% (13/21). **Neutral**. Retain the one-CPU guard.
+- PNG-485, 06:33, `extra`. Repeat the 12 MP PNG resize after PNG-479.
+  249.39 (6.08) vs 258.04 (7.15) ms, +2.09% paired (4/9), 124.40 vs
+  119.82 MiB peak RSS. Both wrote the same 43,059 bytes. The earlier
+  seven pairs went the other way. **Neutral**.
+- PNG-486, 06:33. Repeat PNG-482 with `--trials 21` on the final source.
+  31.42 (1.01) vs 31.80 (0.75) ms, +1.23% on medians and +0.39% paired
+  (9/21). Peak RSS +0.13%. All correctness and protected metrics matched.
+  **Neutral**. See `../2026-12-16T06-33-22-943Z/comparison.json`.
+
+### Quality, size and compatibility
+
+The final capture in `p18-outputs.json` reproduced both smaller files
+and ten unchanged ones. Logo quality stayed at 40.38 dB and the gradient
+at 57.84 dB against the independent reference. In `holdout-p18.json`,
+five of 55 JPEGs and one of 55 PNGs got smaller. None grew. An additional
+684 JPEG and 405 PNG cases varied row grouping, dimensions, colors,
+opacity, restart markers and quality. All decoded pixels matched.
+
+The Imazen runs matched 254 JPEG and 176 PNG baseline outcomes, including
+the expected rejections. All 30 new Node tests passed, including two
+that compare palette and RGB output on opaque gradients. Across Chromium,
+Firefox and WebKit 60 focused cases passed. The three optional captures
+were skipped. The common web bundle grew by 5,458 minified bytes (2,006
+gzip). Only the JPEG XL website tools needed a higher limit. Their
+1,202,886 bytes fit a 1,205,000-byte budget, up from 1,200,000.
+
+## Strided NCEM EMD planes, December 18, 2026
+
+**EMD-001, 20:25 UTC.** Speed of `scientific/ncem-emd/si100` on Node 26.15.0,
+Linux x64. The built-in scaling profile has no NCEM EMD workload. The small
+`ncem-emd-plane` correctness check reads a different selection. Use the
+matching corpus (`cf9af4d3`) for the timing comparison. The input SHA-256 is
+`eea3f9bb5a3bdbca0a3f4c498c3c866aafec2ced06de1964cf0b904a48cab1c1`.
+
+The default full decode fixes each of 208 detector channels in turn for
+three 7 by 7 arrays. A Node FS trace of opening the document and iterating
+these planes showed 30,592 opens, status checks and closes, including 16
+metadata reads. The first candidate in `src/scientific/formats/hdf5-file.ts`
+uses the session hooks in `src/source.ts` for each multi-range linear selection.
+The scientific registry now uses the same session predicate. This left 640
+opens, 640 status checks and 640 closes. Each build emitted the same 30,576
+four-byte blocks and requested exactly 122,304 payload bytes. Batching
+neighboring channels would change the selection's I/O cost.
+
+Run this command from the prepared corpus for each trial, swapping the same
+path between clean builds of `22f210a7` and the candidate. Alternate first
+runner over seven pairs. The worker includes metadata, a numerical region
+and the full decode. The separate FS trace is outside the timed runs.
+
+```sh
+npm run report:purejsimage -- --offline --case scientific/ncem-emd/si100 \
+  --library /tmp/emd-trial --output /tmp/emd-result
+```
+
+Local results in `.tmp/hillclimb/emd-01/` compare the base with build
+`187bfd70`. Median worker time fell from 2,200 to 1,062 ms (MAD 28 and 16 ms,
+IQR 45 and 24.5 ms, CV 2.36% and 2.48%). Paired improvement was 51.35%
+(median, 7/7 wins). Median peak worker RSS went from 133,584 to 132,484 KiB
+(MAD 588 and 860 KiB, paired improvement 1.26%). All numerical checks and
+full-decode digests matched. Material speed improvement, retained.
+
+**EMD-002, 20:29 UTC.** Retained the speed improvement with an extra
+lifetime guard in `src/scientific/formats/hdf5-file.ts`. A test with two
+paused iterators showed both handles could outlive file close in EMD-001.
+The file and abort signal now also trigger release. The iterator waits for
+that same cleanup on exit. The trace still shows 640 opens, with the same
+byte counts, blocks and digests as EMD-001.
+
+Seven new pairs against the original `22f210a7` used the same command and
+selection. Build `a842aede` reduced median worker time from 2,265 to 1,117 ms
+(MAD 25 and 15 ms, IQR 41 and 24 ms, CV 1.82% and 1.54%). Paired improvement
+was 50.40% (MAD 0.51 percentage points, 7/7 wins). Median peak RSS rose
+from 132,504 to 132,884 KiB (MAD 468 and 1,056 KiB, paired increase 0.29%).
+All numerical checks passed. Material speed improvement with similar peak
+memory. Retain EMD-002. Results are in `.tmp/hillclimb/emd-02/`.
+
+**EMD-003, 20:30 UTC.** Adjacent 4D-STEM control with the EMD-002 patch.
+`npm run bench:hillclimb -- --suite scientific --workload scaling-dm-medium-warm-diffraction-regions --goal speed --base-ref 22f210a7`
+tested the shared registry on DigitalMicrograph data. It does not exercise
+HDF5. Across seven pairs, median time went from 12.58 to 12.94 ms (MAD
+0.32 and 0.29 ms, IQR 0.62 and 0.72 ms, CV 7.34% and 3.30%, paired gain
+0.25%, 4/7 wins). Median peak RSS went from 127,692,800 to 127,778,816
+bytes (MAD 745,472 and 483,328 bytes, paired gain 0.22%, 5/7 wins).
+Output hashes and I/O matched. No material change. Retain EMD-002.
+Results are in `.tmp/hillclimb/2026-12-18T20-29-50-419Z/`.
+
+**EMD-004, 20:33 UTC.** Kept the EMD-002 lifetime guard and simplified
+error handling in `src/scientific/formats/hdf5-file.ts`. The lint check
+flagged a throw inside a finally block. A failing close still rejects a
+successful read and preserves an earlier read error. Seven alternating
+pairs against `22f210a7` with the EMD-001 command and input confirmed the
+final build `e981a6b9` improved median time from 2,208 to 1,097 ms
+(MAD 20 and 19 ms, IQR 51.5 and 32 ms, CV 2.32% and 2.13%). Median paired
+gain was 50.63% (MAD 1.23 percentage points, 7/7 wins). Median peak RSS
+rose from 132,756 to 133,248 KiB (MAD 92 and 548 KiB, IQR 426 and 874 KiB,
+CV 0.65% and 1.07%, paired increase 0.30%). The trace still showed 640
+opens. All 30,576 samples, 122,304 requested bytes and the output hash
+matched. Retain this version. Results are in `.tmp/hillclimb/emd-04/`.
+
+**EMD-005, 20:40 UTC.** EMD-004 passed four concurrent replays on four
+CPUs (1,708 to 1,784 ms). Under heavier load, running one baseline and one
+candidate worker alongside the fast test tier on the same 12 CPUs made
+both exceed the 7,000 ms deadline. The trace still showed one filesystem
+read per sample. Test a small local page cache in `src/node-source.ts`.
+Pass an internal hint through the linear HDF5 path for nearby short
+ranges. Use the existing four-slot buffer with 16 KiB pages. The Node
+file adapter checks the opened file before serving cached samples.
+HTTP and custom sources still receive the original offset and length.
+
+The same seven-pair comparison with `22f210a7` measured 2,218 to 641 ms
+(MAD 21 and 14 ms, IQR 57.5 and 22.5 ms, CV 2.09% and 4.63%). The median
+paired gain was 70.96% (MAD 1.20 percentage points, 7/7 wins). Peak RSS
+medians were 132,280 and 133,380 KiB (MAD 628 and 656 KiB, paired increase
+0.98%). The FS trace counted 25 reads including metadata. The nine local
+page fills used 141,760 bytes for 122,304 bytes of samples. The output hash
+matched. Keep the approach and check sparse selections and stale file
+handling. Build `9bdd2122`, results in `.tmp/hillclimb/emd-05/`.
+
+**EMD-006, 20:41 UTC.** Restricted the local hint to short blocks with
+at least four ranges spanning at most 64 KiB and averaging at most 1 KiB
+per range. This avoids paging widely spaced samples. A smaller input
+block limit than the 16 KiB page also keeps exact reads. Regression cases
+cover offsets, byte order, page reuse, same-size path replacement, early
+return, cancellation, concurrent iterators, error precedence and HTTP
+block size. The page test uses real Node files.
+
+Seven alternating pairs against `22f210a7` using the original workload
+gave 2,215 to 632 ms (MAD 40 and 20 ms, IQR 54 and 36 ms, CV 3.30% and
+3.40%). The median paired reduction was 71.26% (MAD 0.54 percentage
+points, 7/7 wins). Peak RSS medians were 133,372 and 133,280 KiB
+(MAD 632 and 240 KiB, IQR 1,076 and 768 KiB, CV 0.56% and 0.57%,
+paired increase 0.54%). The FS trace matched EMD-005, including 640
+opens and 25 reads. The nine page fills accounted for 19,456 extra
+local bytes. All samples and hashes matched. Retain `619eacc7` for
+the speed gain with similar peak memory. Reports are in
+`.tmp/hillclimb/emd-06/`.
+
+**EMD-007, 20:49 UTC.** Stress check for EMD-006 with the original
+7,000 ms worker deadline. Ran the same single-case command for both
+builds simultaneously in separate corpus checkouts on the 12 CPUs
+running the test suite (`taskset -c 0-11`). During the fast tier the
+baseline timed out and the candidate passed in 2,289 ms. During the slow
+tier both passed, in 4,240 and 1,219 ms respectively. Four candidate
+workers sharing four other CPUs during the fast tier passed in 2,009 to
+2,666 ms. All completed reads had the reference digest. These single
+contention checks are separate from the isolated speed and RSS estimates
+above. They do not guarantee a deadline under arbitrary load.
+
+The five smoke workloads `container-hdf5`, `ncem-emd-plane`,
+`velox-emd-plane`, `velox-complex-plane` and `container-velox-stream`
+passed. A separate h5py comparison reproduced all 30,576 float32 values
+with the channel axis horizontal and the default output hash in block
+order. The Node adapter and shared reader add 148 minified bytes to core,
+67 to the execution chunk and 622 to each of the NCEM and Velox readers.
+
+## WDF window reads, December 19, 2026
+
+**WDF-001, 06:26 UTC.** Base `0f238025`, Node 26.15.0, Linux x64. The
+[new 64-channel benchmark](../docs/verified-scientific-measurements.md#wdf-baseline)
+reproduced 2,032.016 and 2,016.031 MiB of logical reads on 32 MiB X-fast
+and Y-fast maps. Forwarding planes alone gave identical requests and hashes.
+On the StreamLine acquisition the base requested 217,877,760 bytes in 2,880
+calls. With 256 KiB HTTP blocks and a 1 MiB cache, compute transferred
+234,618,880 bytes in 895 requests. All three cold and warm trials matched
+the independent output. Logs are in `.tmp/verified-measurements/` as
+`wdf-base.jsonl`, `wdf-generic.jsonl` and `streamline-before.jsonl`.
+This is a control. First avoid rereading adjacent channels in
+`scientific/spectral.ts` and `scientific/readers/wdf.ts`, then examine
+request count and intermediate sample conversion. The existing
+`container-wdf` smoke case measures plane reads only.
+
+**WDF-002, 06:38 UTC.** Material, retained. On top of `68b9ba2e` with
+library base `0f238025`, `scientific/spectra-source.ts` and
+`scientific/spectrum-runs.ts` let `spectral.ts` read the shared WDF and
+ENVI BIP layout directly. The single-pass sums prevent the repeated
+source reads measured in WDF-001. The generic plane control produced
+the same requested lengths as the base. All eight deterministic sums
+and all real-map hashes matched. Every reader compute trial was faster.
+
+| Map | Transport | State | Plane ms ± MAD | Reader ms ± MAD | Median paired time change |
+| --- | --- | --- | ---: | ---: | ---: |
+| StreamLine | File | Cold | 127.04 ± 0.53 | 7.65 ± 0.17 | −93.97% |
+| StreamLine | File | Warm | 143.66 ± 1.58 | 6.10 ± 0.35 | −95.80% |
+| StreamLine | HTTP | Cold | 707.25 ± 22.52 | 26.37 ± 1.28 | −96.22% |
+| StreamLine | HTTP | Warm | 666.22 ± 13.36 | 15.57 ± 0.46 | −97.73% |
+| Wood | File | Cold | 1,469.83 ± 52.10 | 56.80 ± 0.27 | −96.28% |
+| Wood | File | Warm | 1,371.76 ± 139.41 | 49.10 ± 1.26 | −96.39% |
+| Wood | HTTP | Cold | 13,838.22 ± 574.57 | 307.88 ± 7.50 | −97.69% |
+| Wood | HTTP | Warm | 12,314.29 ± 205.05 | 312.52 ± 15.80 | −97.54% |
+
+Peak RSS medians decreased for every comparison. Request count decreased
+and each byte was read at most once per compute. The
+[instrument results](../docs/verified-scientific-measurements.md#instrument-maps)
+give input identities, the open phase, byte counts, throughput and RSS.
+Local logs under `.tmp/verified-measurements/` are `wdf-reader.jsonl`,
+`streamline-paired.jsonl` (seven pairs) and `wood-paired.jsonl` (five pairs).
+
+**WDF-002a, 06:38 UTC.** The adjacent plane control was inconclusive
+for timing. `bench:hillclimb` accepts only the scaling profile for scientific
+trials. `container-wdf` is a smoke case so the first base trial produced no
+artifact (`hill-wdf.log`). Both builds passed. The rebuilt candidate
+passed `npm run bench:scientific:smoke -- --workload container-wdf`.
+
+## Named spectral windows, December 19, 2026
+
+**WDF-003, 07:04 UTC.** On top of `d6f3f490` (library base `0f238025`),
+the first `scientific/spectral-windows.ts` run matched all 25
+[layout and selection controls](../docs/verified-scientific-measurements.md#layout-comparison).
+Separate and fused checks used one logical cube and identical output values
+and masks. Every dense WDF run stayed below 32 MiB. Disabling read-ahead in
+`scientific/formats/envi.ts` made uncompressed BSQ single-plane requests
+selective but left 4,096 requests for a 64-channel full-width crop. The
+first control is `m2-first.jsonl` under `.tmp/verified-measurements/`.
+
+**WDF-003a, 07:05 UTC.** Retain grouping of contiguous full BSQ rows
+within one selected band and output block, up to 1 MiB per group. A
+partial row still requests only selected columns. The 64-channel query now
+takes 256 requests for the same 2 MiB. Median fused overlap time fell from
+24.35 ± 0.35 to 21.67 ± 0.42 ms. For a single sum the median changed from
+21.88 ± 2.23 to 23.61 ± 0.61 ms. These separate runs have seven and nine
+measured pairs respectively, after one warmup pair. The timing difference
+for a single sum is inconclusive. The reduction in calls is exact.
+The baseline command uses `run-spectral-windows.ts bsq 8`.
+See `m2-bsq-before.jsonl` and `m2-all.jsonl` in the same directory.
+
+**WDF-003b, 07:05 UTC.** Retain fused window execution. The table shows
+the four overlapping windows, two corrections and ratio. Node 26.15.0
+on Linux x64, memory sources, nine measured pairs per layout, medians
+and median absolute deviations. Each process ran both strategies, so
+the RSS column is a shared high-water mark for this workload. It cannot
+attribute a memory difference to one strategy. JS heap, external memory
+and ArrayBuffer counts before and after each trial are in the JSONL.
+
+| Input | Separate ms | Fused ms | Paired time change | Fused megapixels/s | Peak RSS MiB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| WDF X-fast | 24.41 ± 0.31 | 11.26 ± 0.46 | −55.3% | 0.73 | 123.3 |
+| WDF Y-fast | 24.44 ± 0.72 | 11.56 ± 0.56 | −50.4% | 0.71 | 123.9 |
+| ENVI BIP | 42.39 ± 0.48 | 12.89 ± 0.53 | −69.7% | 0.64 | 125.9 |
+| ENVI BSQ | 50.33 ± 3.05 | 21.67 ± 0.42 | −57.3% | 0.38 | 128.7 |
+| ENVI BIL | 54.05 ± 3.05 | 25.28 ± 0.59 | −52.8% | 0.32 | 129.1 |
+
+The one-window API used as the control still works. The new path has
+the same logical reads on each single-window case. A small WDF point
+job pays extra plan and tile overhead, up to 0.10 ms in these trials.
+The new path has a strict limit on active tiles and reports its planned
+execution buffers separately from process RSS. A subsequent conservative
+increase in the reservation for partial scalar tile assembly leaves the
+benchmark tile sizes unchanged.
+
+### Compressed HDF5 chunks, December 19, 2026
+
+**HDF5-001, 07:35 UTC.** On top of `c7fbd3b4`, measure an opt-in decoded
+chunk cache on three fixed inputs from PureJsImage-corpus `e6fa3ff`.
+Use [these commands](../docs/verified-scientific-measurements.md#hdf5-reuse-measurements).
+Inputs, exact expected output digests and window definitions live in
+[the runner](scientific/run-hdf5-windows.ts). The h5py control has 11
+allocated chunks of 96 bytes and one unallocated chunk. With room for
+two chunks, the first version scanned each plane before moving to the
+next. A seven-trial screen gave 40 inflations and zero hits. The local
+first and repeat medians were 36.72 and 19.49 ms (MAD 0.34 and 0.25).
+HTTP took 33.40 and 18.95 ms (MAD 0.56 and 0.50). Do not rely on
+eviction order alone when the spatial selection exceeds the cache.
+
+**HDF5-002, 07:40 UTC.** Keep the cache opt-in. For a large footprint,
+group channels by spatial chunk boundaries. Repeat the same scan at 192
+bytes. Both local runs now need 11 inflations and 29 hits. Nine trials
+gave 26.22 and 10.24 ms (MAD 0.42 and 0.28). HTTP took 23.87 and 9.92 ms
+(MAD 0.20 and 0.12). Nine cold evictions and eleven on repeat. At 1,056
+bytes all eleven chunks fit. Each repeat has 40 hits. Four lookups
+of unallocated data need no inflation.
+
+Nine trials per budget and transport rotate the three budgets. Each trial
+starts a fresh Node 26.15.0 process on Linux x64, Intel Core i7-10700.
+The first and repeat operations share one document. Collect garbage before
+opening and before the repeat. The process peak is absolute and includes
+open and prior execution. Input hashing and serving happen in the parent.
+Tracing, result collection and validation of sample counts are timed.
+Digest comparison and process accounting are outside compute time.
+The following cells show first and repeat in that order. Rates count
+distinct input samples per selected pixel, including storage fill. Patches
+count output sample requests, including their overlap.
+
+| Input | Budget B | File ms MAD | File samples/s | HTTP ms MAD | HTTP samples/s | Median peak MiB file / HTTP |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Delmic | 0 | 0.27 / 0.36 | 7,845 / 16,801 | 0.24 / 0.52 | 8,446 / 14,021 | 104.2 / 104.2 |
+| Delmic | 16,384 | 0.12 / 0.04 | 11,448 / 51,412 | 0.14 / 0.04 | 12,326 / 51,162 | 103.6 / 105.3 |
+| HSpy | 0 | 0.14 / 0.23 | 3,924 / 7,867 | 0.13 / 0.31 | 4,308 / 7,903 | 103.8 / 105.1 |
+| HSpy | 1,056 | 0.24 / 0.04 | 5,319 / 29,526 | 0.11 / 0.12 | 5,769 / 29,252 | 103.7 / 104.2 |
+| Patches | 0 | 0.28 / 0.17 | 1,374 / 3,267 | 0.34 / 0.18 | 1,274 / 3,477 | 104.8 / 104.5 |
+| Patches | 32 | 0.38 / 0.03 | 1,322 / 26,632 | 0.41 / 0.01 | 1,239 / 26,769 | 104.0 / 104.0 |
+
+The highest client peak was 108.29 MiB. The cache sizes are too small to
+infer an RSS improvement. The trace proves bounded retention and release.
+The first patch pair saves two inflations but takes slightly longer.
+For Delmic, grouping cuts 22 inflations to two even at 8,192 bytes.
+The first HTTP measurement still needs three requests and 12,288 bytes.
+A repeat at 16,384 decoded bytes avoids all three. The page cache alone
+holds only two 4 KiB pages. Loopback latency is specific to this test.
+
+## OME-Zarr access and conversion
+
+December 19, 2026.
+
+**CZYX-001** compares held and reopened groups at the default 256-pixel
+XY edge on Project007. **CZYX-002** changes both paths to 512, the source
+width, with identical queries. Keep 512 as an explicit choice for this
+layout. A full row lets the contiguous reader combine rows. The larger
+tile also increases bytes requested by crops. Keep the existing default.
+
+Run from a built library checkout with the companion corpus collection
+materialized and a new output directory per test. The harness leaves
+private converted data in those directories for inspection.
+
+```sh
+run=benchmark/scientific/run-ome-zarr-stack.ts
+samples=../PureJsImage-corpus/.cache/materialized/scientific
+leica="$samples/lif/project007-lif/Project007.lif"
+control="$samples/ome-zarr/calibrated-czyx/.zgroup"
+scan=tests/fixtures/scientific-containers/channels.lif
+out=$(mktemp -d)
+node "$run" project "$leica" "$out/default" 3 100 > "$out/default.jsonl"
+node "$run" project-wide "$leica" "$out/wide" 3 100 > "$out/wide.jsonl"
+node "$run" control "$control" "$out/control" 3 100 > "$out/control.jsonl"
+node "$run" small "$scan" "$out/scan" 3 100 > "$out/scan.jsonl"
+```
+
+### Protocol and correctness
+
+- Linux x64, Node 26.15.0, Intel Core i7-10700, local files. Three
+  sequential trials per case. Access order reverses on alternating trials.
+  Each engine and reopening policy runs in its own child process. Conversion
+  runs in a separate child. Both access passes use the trial's cold
+  output. The parent verifies the pinned input outside
+  timing. For a directory the pin covers sorted relative names, lengths
+  and SHA-256 digests separated by newlines.
+- Cold starts with unopened documents in a fresh process. Warm repeats
+  after closing all documents and three garbage collections with event-loop
+  turns. ArrayBuffer memory before timing was at most 146,455 bytes. Code
+  loading, process startup, digest assertions on queries, disk accounting
+  and independent verification are outside the timers. The OS page cache
+  was not cleared.
+- Timed conversion includes opening the source, hashing the selected stack,
+  writing, syncing and rereading the objects and publishing the group.
+  The logical input reads include metadata. They exclude destination
+  readback. Disk bytes sum file lengths or, separately, allocated 512-byte
+  blocks including directories. Both exclude the original input.
+- Each set reads six squares using the same NGFF reader and native
+  crop copier on both paths. Use 32 × 32 for Project007 and 2 × 2 for
+  the two smaller inputs. The [harness](scientific/run-ome-zarr-stack.ts)
+  pins the six channel, depth, left and top tuples and expected digests.
+  On Project007 the regions cover the first corner, an interior, both
+  256-pixel seams individually and together, and the opposite corner
+  of the final channel and plane. Keep coordinates fixed for the wider tile.
+- A virtual group selects one channel. Split the same 16 MiB object
+  cache and 4,096 open-source limits across these groups. A persisted
+  group exposes all channels together. With a held group, reuse its
+  source objects for 100 sets. With reopening, close and reopen all
+  documents within the same process for each set. Each row is cumulative
+  through the named set number. A held group closes after the last set.
+  Timed access includes opens, queries, copying and closes as they occur.
+- The reference calculation in corpus `47b0ec7` derives six-square digests
+  from Leica XML and NumPy or the generated formula. Every set passed,
+  covering 57,600 rectangle reads. The independent native and physical
+  chunk checks, Zarr Python and pinned image schema passed for all 24
+  converted groups. The same Leica queries have SHA-256
+  `a5f28872a3c979365e890af3feb04af198989831243b94e1f94717772c0f4456`
+  with both tile sizes. The source hash is
+  `a4bc49b2fb9f1adf3a66872d01e1450db1d898fc7f4d2386aefa28836c2ec419`.
+
+### Conversion and storage
+
+Numbers separated by a slash are cold and warm. Time is the median
+unless a range is given. RSS is the largest absolute process high-water
+mark across trials. Warm RSS includes the earlier cold observation.
+The file calls and returned bytes were identical for both states.
+The number after the source name is the XY tile edge.
+
+| Source | Total ms | Cold range ms | Input calls | Input bytes | Objects | File bytes | Allocated bytes | Peak MiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Leica 256 | 3308.06 / 3327.84 | 3253.31–3369.13 | 57,360 | 15,400,269 | 117 | 7,345,442 | 7,364,608 | 112.7 / 117.1 |
+| Leica 512 | 385.09 / 384.35 | 378.48–405.02 | 912 | 15,400,269 | 33 | 7,345,441 | 7,364,608 | 105.7 / 118.5 |
+| Control 4 | 240.95 / 213.97 | 232.60–241.99 | 149 | 7,825 | 59 | 7,084 | 245,760 | 97.9 / 101.3 |
+| Scan 2 | 83.10 / 62.54 | 78.69–85.31 | 52 | 2,783 | 17 | 5,050 | 69,632 | 97.0 / 97.1 |
+
+The next table separates opening and writing. The throughput includes
+both. ArrayBuffer and external memory are maximum end-of-conversion
+snapshots across trials. External includes ArrayBuffer memory.
+
+| Source | Open ms | Convert ms | Samples/s | ArrayBuffer bytes | External bytes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Leica 256 | 26.65 / 19.77 | 3281.41 / 3308.07 | 2,218,833 / 2,205,645 | 3,388,666 / 3,443,530 | 9,053,901 / 9,108,765 |
+| Leica 512 | 27.23 / 22.05 | 357.86 / 361.86 | 19,060,562 / 19,097,260 | 1,207,017 / 1,159,753 | 8,454,428 / 6,824,988 |
+| Control 4 | 10.01 / 1.96 | 230.94 / 211.79 | 2,876 / 3,239 | 159,830 / 237,398 | 5,825,065 / 5,902,633 |
+| Scan 2 | 5.65 / 1.49 | 76.72 / 61.05 | 433 / 576 | 174,229 / 172,755 | 5,839,464 / 5,837,990 |
+
+### Repeated sets
+
+Times in milliseconds. The last column includes the one-time cost
+of conversion. Pair conversion and access within each trial before
+taking the median. Columns therefore need not add exactly.
+
+| Source | Session | Sets | Virtual | Persisted access | Persisted including conversion |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Leica 256 | held | 1 | 192.21 / 182.59 | 17.07 / 4.87 | 3325.78 / 3333.00 |
+| Leica 256 | held | 10 | 200.23 / 191.12 | 34.76 / 21.41 | 3343.86 / 3349.44 |
+| Leica 256 | held | 100 | 263.24 / 259.34 | 173.40 / 168.37 | 3482.50 / 3499.61 |
+| Leica 256 | reopen | 1 | 187.99 / 157.76 | 16.80 / 3.88 | 3324.87 / 3331.74 |
+| Leica 256 | reopen | 10 | 1617.95 / 1492.79 | 54.32 / 33.17 | 3361.30 / 3362.20 |
+| Leica 256 | reopen | 100 | 14999.81 / 14753.81 | 328.93 / 336.02 | 3637.84 / 3669.76 |
+| Leica 512 | held | 1 | 48.90 / 34.21 | 15.67 / 4.40 | 400.76 / 389.16 |
+| Leica 512 | held | 10 | 56.60 / 41.60 | 31.39 / 18.04 | 416.27 / 403.70 |
+| Leica 512 | held | 100 | 115.34 / 105.27 | 151.67 / 137.02 | 533.15 / 525.50 |
+| Leica 512 | reopen | 1 | 48.87 / 23.90 | 16.41 / 3.45 | 402.33 / 388.01 |
+| Leica 512 | reopen | 10 | 280.80 / 222.40 | 47.50 / 28.16 | 437.12 / 413.03 |
+| Leica 512 | reopen | 100 | 2223.01 / 2017.54 | 286.74 / 268.54 | 675.14 / 657.01 |
+| Control 4 | held | 1 | 19.69 / 6.52 | 15.82 / 4.12 | 256.36 / 218.20 |
+| Control 4 | held | 10 | 22.46 / 8.69 | 26.51 / 13.52 | 267.31 / 228.33 |
+| Control 4 | held | 100 | 37.51 / 31.57 | 109.96 / 111.30 | 347.30 / 321.53 |
+| Control 4 | reopen | 1 | 19.32 / 4.84 | 16.50 / 3.34 | 257.45 / 217.28 |
+| Control 4 | reopen | 10 | 64.37 / 41.86 | 46.36 / 27.41 | 287.30 / 242.12 |
+| Control 4 | reopen | 100 | 370.29 / 405.68 | 268.69 / 261.70 | 510.68 / 479.95 |
+| Scan 2 | held | 1 | 17.95 / 5.19 | 15.02 / 3.65 | 98.77 / 66.26 |
+| Scan 2 | held | 10 | 20.60 / 7.18 | 24.20 / 11.49 | 107.74 / 74.18 |
+| Scan 2 | held | 100 | 36.23 / 26.17 | 92.63 / 89.03 | 175.90 / 151.57 |
+| Scan 2 | reopen | 1 | 17.87 / 3.28 | 14.93 / 3.19 | 98.03 / 65.73 |
+| Scan 2 | reopen | 10 | 48.02 / 27.24 | 43.03 / 23.80 | 125.86 / 86.67 |
+| Scan 2 | reopen | 100 | 258.39 / 262.21 | 240.72 / 235.36 | 320.25 / 301.01 |
+
+### Work at 100 sets
+
+File calls are logical reads of file sources, including metadata. Virtual
+tiles returned as memory sources can be retained by the reader. Cached
+file sources in a persisted group still need file reads. These counts
+do not measure physical disk transfers. Throughput includes opening
+and closing groups, excluding conversion.
+
+| Source | Session | Engine | Calls | Bytes | Open ms | Query ms | Sets/s | Peak MiB |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Leica 256 | held | Virtual | 2,832 | 1,441,101 | 34.94 / 23.46 | 227.59 / 235.86 | 379.88 / 385.59 | 106.2 / 116.9 |
+| Leica 256 | held | Persisted | 1,105 | 72,090,657 | 10.08 / 2.07 | 163.30 / 166.31 | 576.70 / 593.93 | 101.1 / 101.3 |
+| Leica 256 | reopen | Virtual | 283,200 | 144,110,100 | 1502.78 / 1437.97 | 13499.32 / 13298.95 | 6.67 / 6.78 | 173.9 / 175.8 |
+| Leica 256 | reopen | Persisted | 1,600 | 72,195,300 | 100.94 / 91.45 | 227.65 / 244.38 | 304.01 / 297.60 | 101.0 / 101.1 |
+| Leica 512 | held | Virtual | 96 | 2,030,925 | 34.81 / 23.38 | 80.46 / 81.88 | 867.00 / 949.95 | 105.9 / 117.1 |
+| Leica 512 | held | Persisted | 605 | 157,287,457 | 9.85 / 2.17 | 142.06 / 134.84 | 659.33 / 729.83 | 105.9 / 106.0 |
+| Leica 512 | reopen | Virtual | 9,600 | 203,092,500 | 1566.68 / 1419.66 | 648.60 / 603.07 | 44.98 / 49.57 | 193.9 / 194.7 |
+| Leica 512 | reopen | Persisted | 1,100 | 157,392,100 | 107.66 / 92.33 | 179.17 / 176.02 | 348.74 / 372.39 | 104.4 / 104.5 |
+| Control 4 | held | Virtual | 19 | 1,585 | 12.56 / 3.44 | 24.90 / 28.13 | 2665.83 / 3167.21 | 97.1 / 101.0 |
+| Control 4 | held | Persisted | 1,105 | 36,109 | 10.02 / 2.12 | 99.21 / 109.16 | 909.41 / 898.45 | 97.6 / 100.2 |
+| Control 4 | reopen | Virtual | 1,900 | 158,500 | 158.21 / 152.27 | 214.21 / 253.18 | 270.06 / 246.50 | 102.4 / 108.6 |
+| Control 4 | reopen | Persisted | 1,600 | 126,100 | 99.44 / 87.61 | 169.01 / 173.90 | 372.17 / 382.12 | 100.5 / 100.8 |
+| Scan 2 | held | Virtual | 20 | 2,431 | 12.55 / 3.08 | 23.52 / 23.08 | 2760.24 / 3820.51 | 98.0 / 100.1 |
+| Scan 2 | held | Persisted | 905 | 15,224 | 9.86 / 2.00 | 82.44 / 87.00 | 1079.52 / 1123.27 | 96.9 / 99.6 |
+| Scan 2 | reopen | Virtual | 2,000 | 243,100 | 123.69 / 110.71 | 134.40 / 151.27 | 387.02 / 381.38 | 103.0 / 108.9 |
+| Scan 2 | reopen | Persisted | 1,400 | 96,800 | 100.19 / 89.86 | 139.57 / 145.31 | 415.43 / 424.88 | 100.0 / 100.2 |
+
+With a held group the virtual path wins on total time at all measured
+counts. At 100 reopens on Project007 it costs less to convert once.
+The 512-pixel variant cuts cold conversion time by 8.59× on this source.
+It reads the same logical input bytes during conversion, with 912 calls
+instead of 57,360. At 100 reopens virtual file traffic rises from
+144,110,100 to 203,092,500 bytes. Peak RSS also increases, particularly
+across repeated opens. This is a measured time and memory tradeoff on one
+source layout. The smaller stacks did not amortize conversion within
+100 sets. No precise crossover is inferred between the measured counts.
+
+### Reusing a detector frame
+
+**HDF5-003, December 19, 2026.** Measure EIGER on top of `4af51d43`
+with the [five-crop workload](../docs/verified-scientific-measurements.md#eiger-frame-reuse).
+One companion supplies two distinct native chunks. NumPy, h5py and
+hdf5plugin in corpus `54f2a7c` supplied the reference. Check 87 raw
+uint16 values per pass. Include gap codes and do no detector correction.
+Each cold pass follows an open in a fresh process. Repeat on the same
+document after three collections outside the timer. Keep encoded pages
+and the selected decoded cache. Rotate budgets on each trial. Leave the
+OS page cache alone. Use file input or a separate loopback server for
+each HTTP object. No injected delay.
+
+Nine trials per transport and budget on Linux x64, Core i7-10700, Node
+26.15.0. Show the first pass and repeat as a pair. Parentheses give
+median absolute deviations. Rates count output detector samples per
+second. RSS gives the median process high-water mark in MiB through
+each pass, including startup and any earlier phases.
+
+| Input | Retained frames | Open ms | Query ms | Samples/s | Peak RSS MiB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| File | 0 | 37.84 (0.62) | 410.68 (3.00) / 386.63 (4.51) | 212 / 225 | 203.32 / 214.28 |
+| File | 1 | 37.62 (0.43) | 257.58 (3.40) / 162.20 (2.24) | 338 / 536 | 193.67 / 193.67 |
+| File | 2 | 37.45 (0.13) | 172.71 (0.76) / 1.01 (0.03) | 504 / 85,899 | 177.02 / 177.14 |
+| HTTP | 0 | 80.14 (1.27) | 511.54 (3.94) / 473.53 (2.65) | 170 / 184 | 161.44 / 182.50 |
+| HTTP | 1 | 79.81 (0.35) | 327.77 (3.16) / 195.76 (2.38) | 265 / 444 | 175.84 / 177.34 |
+| HTTP | 2 | 80.15 (0.75) | 222.67 (4.80) / 0.93 (0.02) | 391 / 93,500 | 174.93 / 174.93 |
+
+Keep the cache opt-in. One retained frame costs 20,333,180 bytes,
+in addition to decoder scratch. Across both transports the requested
+bytes were 11,103,475 / 11,099,379 without a cache, 6,662,780 /
+4,440,695 with one frame and 4,444,791 / 0 with two. The warm
+ArrayBuffer baseline above startup equaled the retained budget plus
+196,292 bytes for files or 765,496 to 799,420 bytes for HTTP. Managed
+chunk bytes returned to zero after close. The remaining ArrayBuffer
+delta was 608 bytes for files and 569,812 to 603,736 bytes for HTTP.
+Clearing the HTTP pages reduced that to 120,350 bytes. The largest
+observed process peak was 250.50 MiB without retention on file input.
+The HTTP first-pass peak increased under retention. Do not treat fewer
+decodes as a general memory reduction. The default path retains no
+decoded frames.
+
+### Remote spectral windows under cache pressure
+
+**WDF-004, December 19, 2026.** On the window kernels at `63fc9914`,
+compare four reductions to one fused traversal. The [commands and I/O
+totals](../docs/verified-scientific-measurements.md#repeated-remote-measurements)
+pin the two inputs and the eight independent digests in corpus `3b67512`.
+Each client process holds the document open through six queries. Each
+query creates a new plan. Both paths write the same seven output planes
+and masks into caller buffers allocated before timing. Check digests,
+snapshot counters and compare the client transfer totals to the server
+outside timed sections. Include the first-byte probe and metadata in
+the open cost. Count HTTP response bodies only.
+
+Use Node 26.15.0, Linux x64, Core i7-10700. One worker at a time.
+Five paired trials per configuration. Alternate execution order by
+trial and rotate the cache settings. Each HTTP response waits 25 ms.
+Range pages are fixed unless the table gives an interval. Adaptive
+pages start at 64 KiB with a 256 KiB cap. Times are medians with
+median absolute deviations in parentheses. Show separate and fused
+side by side. Throughput uses 1,521 requested pixels per session,
+including repeats. Peak RSS includes client startup, open and earlier
+queries. The separate server process is excluded.
+
+| Input | Page KiB | Cache MiB | Open ms | Six queries ms | Pixels/s | Peak RSS MiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| StreamLine | 256 | 1 | 132.1 (3.6) / 130.5 (0.4) | 3239.8 (45.8) / 761.6 (25.1) | 469.5 (6.7) / 1997.0 (63.7) | 111.8 (2.3) / 114.9 (2.3) |
+| StreamLine | 256 | 4 | 130.0 (1.5) / 129.3 (0.4) | 389.3 (20.2) / 348.3 (17.4) | 3907.2 (204.6) / 4366.5 (230.0) | 111.2 (0.7) / 109.6 (0.9) |
+| StreamLine | 256 | 16 | 129.0 (0.3) / 128.8 (0.3) | 376.7 (22.9) / 402.1 (9.4) | 4037.3 (261.0) / 3782.6 (86.3) | 110.8 (2.5) / 108.9 (1.2) |
+| StreamLine | 64 | 1 | 196.8 (1.7) / 185.9 (1.2) | 10547.2 (53.0) / 2527.7 (11.9) | 144.2 (0.7) / 601.7 (2.8) | 115.6 (1.4) / 114.1 (1.1) |
+| StreamLine | 64–256 | 1 | 246.6 (3.3) / 249.6 (13.6) | 3279.9 (37.7) / 816.7 (4.3) | 463.7 (5.3) / 1862.3 (9.7) | 112.1 (1.0) / 111.2 (0.3) |
+| Wood | 256 | 1 | 246.9 (6.3) / 242.1 (3.6) | 13567.6 (170.4) / 3441.9 (90.4) | 112.1 (1.4) / 441.9 (11.3) | 122.4 (3.2) / 118.4 (2.7) |
+| Wood | 256 | 4 | 234.2 (6.9) / 229.1 (10.6) | 13566.6 (36.7) / 3249.7 (13.3) | 112.1 (0.3) / 468.0 (1.9) | 121.7 (0.9) / 118.0 (1.9) |
+| Wood | 256 | 16 | 236.4 (10.1) / 235.9 (5.8) | 1776.0 (15.5) / 1760.7 (25.0) | 856.4 (7.4) / 863.9 (12.1) | 127.4 (0.4) / 125.4 (1.1) |
+| Wood | 64 | 1 | 470.6 (9.2) / 466.3 (8.9) | 20439.7 (47.6) / 5295.1 (11.5) | 74.4 (0.2) / 287.2 (0.6) | 120.9 (4.0) / 115.3 (0.1) |
+| Wood | 64–256 | 1 | 446.4 (8.2) / 425.0 (20.9) | 13767.7 (242.3) / 3552.6 (76.8) | 110.5 (2.0) / 428.1 (9.1) | 128.1 (1.0) / 114.6 (0.7) |
+
+Keep the default source settings. With fixed 256 KiB pages and a
+1 MiB cache the fused session made 29 requests on StreamLine and 130
+on wood. The four separate reductions made 116 and 493 respectively.
+On wood there were only four page hits in either query sequence.
+At 16 MiB the separate wood client served 430 page hits and the fused
+client 67. Each made 66 HTTP requests including open. Throughput then
+converged within the variation across trials. At 16 MiB the median
+fused query sequence on StreamLine took 25.4 ms longer despite
+fewer logical reads. These are simulated response delays. Actual
+network performance depends on latency and bandwidth.
+
+## Packed Bruker spectra
+
+**BCF-001, December 19, 2026.** Base `aeb8a574`, Node 26.15.0 on Linux
+x64, Intel Core i7-10700. The scientific scaling profile has no packed
+EDS workload. Use these [paired window commands](../docs/verified-scientific-measurements.md#packed-spectra-on-bruker-maps)
+and [the measurement session](scientific/run-measurement-session.ts)
+for the numeric kernel and full job respectively. File caches may
+already be warm. Source identity verification before timing reads the
+whole small fixture once. Time a fresh document open, prepare a plan
+once, then run it twice. Force collection until ArrayBuffer usage
+stabilizes before each measurement. Include the seven collected
+products and masks in execution. Check results and retained samples
+outside the timer. Peak RSS includes process startup and prior checks.
+
+Each initial row below is one process for the full-map ratio.
+The generic implementation unpacks each selected position once per
+selected channel. It makes zero further file reads after open.
+A separate Node CPU profile of both 50 × 50 executions recorded
+1,264 of 2,612 samples in one `unpack` frame alone, including startup
+and open in the denominator. Test one decode per pixel. Keep the
+one-channel case selective and keep the packed member out of the
+session after planning.
+
+| Map | Open calls | Requested bytes | Open ms | First / repeat ms | Pixels/s | Peak RSS MiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 16 × 16 | 22 | 68,721 | 10.03 | 16.44 / 9.98 | 15,573 / 25,654 | 92.57 / 95.06 |
+| 30 × 30 | 223 | 888,161 | 51.69 | 112.29 / 109.89 | 8,015 / 8,190 | 101.02 / 103.59 |
+| 50 × 50 | 31 | 1,725,153 | 73.08 | 180.01 / 166.47 | 13,888 / 15,017 | 110.94 / 111.36 |
+
+**BCF-002.** Run the benchmark added at `95713035`. A prototype using
+the public energy-by-X plane produced the right samples but still
+serialized and converted every spectrum. One repeat on the 50 × 50
+map took 36.82 ms for the ratio and 62.89 ms for channels 100 and
+2,047. The two isolated planes took 5.17 ms. Discard the prototype.
+
+Directly unpacking the selected interval into one reusable uint32
+buffer avoided these copies. An initial version expanded long gaps too.
+On each map, compare two end windows starting at channel 100 and ending
+at 100 + span − 1. Split 2, 3, 4, 8, 16 or 32 selected channels between
+them, with the extra channel on the right. Use spans 8, 32, 64, 96,
+128, 256, 512, 768, 1,024, 1,536 and 1,948. Skip spans shorter than
+the selection. Compare all 192 pairs after two warmups, five repeats
+each. Product values and masks matched. At two selected channels on
+the 30 × 30 map, ratios of median plane time to packed time were 1.29,
+0.97 and 0.42 for spans 256, 512 and 1,948. On the 16 × 16 map the
+last ratio was 1.33. Use the more conservative cutoff of 128 bins
+per selected channel. Retain planes above it and if the unpacked
+interval exceeds the working or read limit. This can forgo a speedup
+on a sparse event list. It keeps highly separated peaks selective.
+
+Nine paired trials of the final selector used 378 fresh Node processes.
+Alternate launch order by trial. Each cell gives the generic plane
+method followed by the reader choice. Report medians and median
+absolute deviations in parentheses. Managed bytes are the high water
+mark of tracked kernel allocations, separate from reader state, input
+storage and collected arrays. The RSS column includes those costs.
+All 756 executions matched the independent values and masks. All 108
+embedded subsets matched the independent sample digests.
+
+| Map | Output | State | Time ms | Pixels/s | Peak RSS MiB | Kernel bytes |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| 16 × 16 | Ratio | First | 16.31 (0.12) / 2.70 (0.05) | 15691 (118) / 94850 (1930) | 95.6 (0.2) / 95.3 (0.3) | 17480 / 17088 |
+| 16 × 16 | Ratio | Repeat | 10.07 (0.06) / 1.23 (0.03) | 25424 (161) / 207397 (4939) | 97.9 (0.2) / 97.6 (0.3) | 17480 / 17088 |
+| 16 × 16 | With samples | First | 16.99 (0.18) / 3.33 (0.07) | 15067 (161) / 76762 (1726) | 95.9 (0.3) / 95.3 (0.7) | 101448 / 101056 |
+| 16 × 16 | With samples | Repeat | 11.03 (0.27) / 1.83 (0.03) | 23206 (582) / 139691 (2018) | 98.1 (0.3) / 97.6 (0.8) | 101448 / 101056 |
+| 30 × 30 | Ratio | First | 108.10 (0.46) / 7.86 (0.08) | 8325 (35) / 114549 (1155) | 101.6 (0.4) / 100.8 (0.5) | 60628 / 57660 |
+| 30 × 30 | Ratio | Repeat | 102.99 (0.62) / 4.25 (0.08) | 8739 (52) / 211693 (3832) | 104.3 (0.4) / 103.0 (0.4) | 60628 / 57660 |
+| 30 × 30 | With samples | First | 110.23 (0.74) / 8.79 (0.08) | 8165 (55) / 102422 (908) | 101.6 (0.5) / 101.9 (0.6) | 355828 / 352860 |
+| 30 × 30 | With samples | Repeat | 106.52 (1.33) / 5.20 (0.03) | 8449 (104) / 173146 (1010) | 104.7 (0.4) / 104.4 (0.8) | 355828 / 352860 |
+| 50 × 50 | Ratio | First | 177.89 (1.02) / 10.41 (0.21) | 14054 (80) / 240153 (5046) | 112.2 (0.4) / 113.3 (0.5) | 164228 / 158460 |
+| 50 × 50 | Ratio | Repeat | 166.25 (0.63) / 7.07 (0.15) | 15038 (57) / 353517 (7512) | 112.9 (0.8) / 113.3 (0.5) | 164228 / 158460 |
+| 50 × 50 | With samples | First | 180.89 (1.27) / 12.49 (0.10) | 13821 (98) / 200083 (1557) | 113.0 (0.3) / 112.5 (0.9) | 984228 / 978460 |
+| 50 × 50 | With samples | Repeat | 170.43 (1.86) / 9.19 (0.16) | 14668 (162) / 272048 (4663) | 113.2 (0.4) / 113.3 (0.6) | 984228 / 978460 |
+
+Repeat times in milliseconds for smaller selections use the same
+method. Both variants take the plane path for the distant pair.
+
+| Selection | 16 × 16 | 30 × 30 | 50 × 50 |
+| --- | ---: | ---: | ---: |
+| `single` | 0.70 (0.01) / 0.56 (0.01) | 1.61 (0.01) / 1.49 (0.01) | 2.75 (0.02) / 2.70 (0.04) |
+| `pair` | 1.13 (0.01) / 0.60 (0.03) | 2.96 (0.02) / 1.52 (0.01) | 5.31 (0.02) / 2.81 (0.02) |
+| `distant` | 1.08 (0.00) / 1.09 (0.01) | 2.98 (0.01) / 2.98 (0.02) | 5.12 (0.10) / 5.12 (0.09) |
+| `point` | 3.02 (0.07) / 0.16 (0.00) | 3.05 (0.08) / 0.19 (0.01) | 2.84 (0.04) / 0.17 (0.00) |
+| `crop` | 3.45 (0.06) / 0.24 (0.01) | 3.40 (0.05) / 0.23 (0.01) | 4.06 (0.09) / 0.29 (0.00) |
+
+Opening still reads the members and validates the complete pixel
+index. No extra logical reads were observed during execution on either
+path. A 3 × 2 selection with retained samples used 3,306 tracked bytes,
+up from 2,698 bytes. Its 632-byte scratch buffer has 158 bins even
+though only 82 are selected. The buffer replaces repeated plane
+assembly on larger maps. RSS differences were small in either direction.
+
+**BCF-003.** Compare a fresh build against the source at `95713035`.
+Use the same session benchmark on both trees. Include the 3 × 2
+[request](../examples/verified-measurements/bruker.json) and a copy with
+`roi.x` and `roi.y` set to zero and width and height equal to the full
+map. Use `cold` for a fresh invocation. For `warm` perform a complete
+warmup, close the session and collect until the live ArrayBuffer
+count stabilizes. The benchmark checks the invocation hash and
+output digest on both warmup and measured jobs. It verifies the
+embedded subset after timing.
+
+Seven paired trials per input, request and state. Use a separate
+process per variant. Reverse the order between trials. Time the
+run after the initial open and plan. Include the second open,
+both content checks, graph execution, collected samples and masks.
+Compare the numeric digests across trees. Throughput covers the
+requested pixels in the timed run. Peak RSS includes startup,
+initial open and any warmup. Keep the same environment, column
+order and median absolute deviations as BCF-002.
+
+| Map | Region | State | Run ms | Pixels/s | Peak RSS MiB |
+| --- | --- | --- | ---: | ---: | ---: |
+| 16 × 16 | 3 × 2 | cold | 30.41 (0.19) / 24.76 (0.21) | 197 (1) / 242 (2) | 106.3 (0.9) / 107.0 (0.3) |
+| 16 × 16 | 3 × 2 | warm | 33.06 (0.42) / 27.89 (0.53) | 181 (2) / 215 (4) | 116.2 (0.3) / 109.0 (0.6) |
+| 16 × 16 | Full | cold | 40.45 (0.24) / 28.06 (1.44) | 6329 (38) / 9124 (445) | 107.1 (0.5) / 105.9 (0.4) |
+| 16 × 16 | Full | warm | 42.21 (1.09) / 31.35 (0.93) | 6064 (161) / 8165 (249) | 116.9 (1.0) / 109.8 (1.1) |
+| 30 × 30 | 3 × 2 | cold | 68.79 (1.95) / 61.89 (1.33) | 87 (3) / 97 (2) | 120.2 (1.0) / 116.8 (0.2) |
+| 30 × 30 | 3 × 2 | warm | 63.15 (1.77) / 60.14 (1.46) | 95 (3) / 100 (2) | 126.5 (0.1) / 125.1 (0.6) |
+| 30 × 30 | Full | cold | 170.64 (1.69) / 69.12 (1.04) | 5274 (53) / 13021 (198) | 123.5 (0.4) / 118.6 (0.9) |
+| 30 × 30 | Full | warm | 166.73 (1.54) / 64.05 (0.47) | 5398 (50) / 14052 (104) | 131.3 (0.5) / 126.1 (0.2) |
+| 50 × 50 | 3 × 2 | cold | 112.47 (0.81) / 106.66 (1.56) | 53 (0) / 56 (1) | 138.7 (1.0) / 138.3 (0.3) |
+| 50 × 50 | 3 × 2 | warm | 108.32 (0.97) / 105.38 (1.40) | 55 (1) / 57 (1) | 140.1 (1.0) / 139.0 (0.8) |
+| 50 × 50 | Full | cold | 284.52 (2.29) / 117.95 (1.58) | 8787 (71) / 21196 (287) | 138.7 (0.3) / 139.5 (0.3) |
+| 50 × 50 | Full | warm | 281.84 (2.81) / 115.61 (1.95) | 8870 (87) / 21625 (371) | 142.3 (0.6) / 141.0 (0.9) |
+
+The 168 measured jobs agreed on numeric digests for each file and
+selection. Both variants had the same median change in live ArrayBuffer
+bytes after planning. It was 512 bytes on the 16 × 16 cold session,
+2,528 on both other cold sessions and zero in warm sessions. The packed
+member was not retained between opens. The 50 × 50 cold full-map run
+needed 0.8 MiB more peak RSS with the new strategy. There is no
+consistent process-memory benefit. Keep the bounded reader for its
+measured reduction in repeated event decoding.
+
+## Single spectral window on planar ENVI data
+
+**WDF-005, December 19, 2026.** Revision `ea10e6fe`, Node 26.15.0
+on Linux x64, Core i7-10700. Keep the type check, reader binding and
+signed-zero fix from [the review](../docs/verified-scientific-measurements.md#preserving-spectral-precision).
+The first version left both accumulation loops inside asynchronous
+readers. Across five layouts, five workloads, two strategies and
+seven pairs of seven repetitions, all 4,900 observations matched the
+expected values, masks, input and output hashes and logical I/O.
+But the BIL single-window median rose from 24.12 to 28.46 ms.
+
+Run these commands for each revision. Alternate which revision runs
+first across nine pairs of fresh processes per layout. The harness
+alternates which strategy runs first inside each pair of queries.
+
+```sh
+for layout in bil bsq
+do
+  taskset --cpu-list 4,5 node --expose-gc benchmark/scientific/run-spectral-windows.ts "$layout" 18 single
+done
+```
+
+Keep the first query pair separate. In the first version the median
+of the nine paired changes in warm time for the window API was +8.85%
+on BIL and +14.47% on BSQ. Running it immediately after the separate
+reducer was particularly expensive. With `--trace-opt --trace-deopt`
+on 24 BSQ pairs, V8 repeatedly left optimized code in `readPlanes`
+and `#reduce` on both revisions. CPU samples also showed substantial
+time in those loops, scalar validity checks and endian conversion.
+
+**WDF-005a.** Retain one shared synchronous strip accumulator. It
+adds in the same channel order without intermediate planes. Five
+initial pairs and the nine-pair repeat below used the same base.
+The values are pooled warm medians in ms per 128 × 64 map, paired
+median changes in time across processes, pooled warm million pixels
+per second and maximum process RSS in MiB. The first timed pair
+includes setup in an already open reader. The two strategies share
+each process, including its memory high-water mark.
+
+| Storage and strategy | First pair ms | Warm ms | Paired | MP/s | Max RSS MiB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| BIL, separate | 43.73 → 34.58 | 26.55 → 24.45 | −6.52% | 0.309 → 0.335 | 127.73 → 126.63 |
+| BIL, window API | 32.57 → 27.40 | 22.06 → 20.44 | −7.58% | 0.371 → 0.401 | 127.73 → 126.63 |
+| BSQ, separate | 32.92 → 29.63 | 22.82 → 20.74 | −8.49% | 0.359 → 0.395 | 127.09 → 127.56 |
+| BSQ, window API | 35.63 → 34.15 | 21.06 → 16.52 | −25.14% | 0.389 → 0.496 | 127.09 → 127.56 |
+
+All 1,296 results in the repeat matched. Each strategy used 2 MiB
+of input, 4,096 calls for BIL or 256 for BSQ. For the window API,
+maximum live ArrayBuffer bytes after a query went from 33.04 to
+33.36 MiB on BIL and from 35.08 to 34.17 MiB on BSQ. There is no
+clear memory change. Excluding the first two pairs to balance both
+orders, the median paired changes were −6.0% and −7.6% for BIL
+and −8.8% and −33.2% for BSQ when the window API ran first and
+second respectively. A fresh 24-pair BSQ trace had no deoptimizations
+in either reader loop or in `accumulateScalarStrip`. Apply these
+timings only to this workload.
+
+### Disjoint channels at one point
+
+**WDF-006, December 19, 2026.** Starting at `74540dea`, a single
+physical window covering the first and last channels on a permuted
+axis read every intervening byte. Retain the shared interval planner.
+On a crop one point wide along the fast scan axis, both APIs now
+read each selected interval separately. Keep one accumulator per
+pixel across the intervals so the arithmetic order stays the same.
+
+To reproduce, use `wdfMap(2, 3, 65536, fast)` from
+[`wdf-map.ts`](scientific/wdf-map.ts) for both scan orders. Set the
+last XLST center at `shiftOffset + 65535 * 4` to 500.25 as a
+little-endian float32. Reduce 500 through 500.25 cm⁻¹ with
+`reduceSpectralRange` and sum the two samples at X = 1, Y = 2.
+All 36,072 point queries returned 66,561. Requests after open changed
+from one 262,144-byte read to two 4-byte reads. A narrow crop of three
+points changed from 786,432 to 24 bytes in X-fast order.
+
+Node 26.15.0 on Linux x64, nine alternating pairs of fresh processes
+per source and order. Keep the same source session. Read one point,
+collect garbage, reopen the map and repeat that point 500 times with
+one prepared reduction. Times exclude opening and planning. Rates are
+warm points per second. RSS is the process high-water mark in MiB.
+
+| Source | First query ms | Warm µs | Warm points/s | Peak RSS MiB |
+| --- | ---: | ---: | ---: | ---: |
+| File X | 1.047 → 1.441 | 82.5 → 52.9 | 12,120 → 18,913 | 137.10 → 96.87 |
+| File Y | 1.073 → 1.453 | 83.4 → 52.0 | 11,989 → 19,236 | 155.91 → 97.00 |
+| Memory X | 0.951 → 1.046 | 13.0 → 15.0 | 77,169 → 66,718 | 97.92 → 98.52 |
+| Memory Y | 0.957 → 1.045 | 12.5 → 15.6 | 79,963 → 64,234 | 96.08 → 96.98 |
+
+Two calls have a cost even when the input is already in memory.
+On files the maximum live ArrayBuffer total after the repeated reads
+fell from 14.14 to 0.14 MiB. This case isolates a large gap.
+
+For the dense control, repeat the single-window benchmark above with
+`x`, `y` and `bip`, seven pairs and 14 trials. All 1,176 observations
+matched the prior hash and source counts. Median paired changes were
+−4.73%, −1.82% and −0.78% in the separate reducer and −0.15%, −0.08%
+and +1.19% in the window API. Neither path exceeded 126.11 MiB RSS.
+The eight default generated WDF cases also matched both references.
+
+### Contiguous ENVI bands
+
+**WDF-007, December 19, 2026.** Starting at `3c3ffa20`, an ENVI BIL
+sum made one request per band per line. BSQ grouped 16 rows at a
+time but never joined planes. Check every pixel before comparing times.
+Use Node 26.15.0 on Linux x64. Alternate revisions in seven pairs of
+fresh processes. Run the five layouts in forward and reverse order.
+Each process measures five scenarios with the same generated bytes.
+Keep the first pair separate from the six warm pairs.
+
+```sh
+for layout in x y bip bil bsq
+do
+  taskset --cpu-list 4,5 node --expose-gc benchmark/scientific/run-spectral-windows.ts "$layout" 7
+done
+```
+
+All 4,900 observations matched across revisions on input hash, output
+hash, requested bytes and unique bytes. This includes the separate
+queries, fused queries, single bands, points and disjoint ranges.
+Warm medians include planning. Rate is megapixels per second. RSS is
+the maximum process high-water mark at the end of the case in MiB.
+
+| 64-channel sum | Calls | ms | MP/s | Peak RSS |
+| --- | ---: | ---: | ---: | ---: |
+| BIL separate | 4,096 → 64 | 24.37 → 12.84 | 0.34 → 0.64 | 126.00 → 126.24 |
+| BIL fused | 4,096 → 64 | 19.87 → 9.48 | 0.41 → 0.86 | 126.00 → 126.24 |
+| BSQ separate | 256 → 2 | 19.91 → 10.08 | 0.41 → 0.81 | 126.10 → 126.31 |
+| BSQ fused | 256 → 2 | 16.30 → 5.63 | 0.50 → 1.46 | 126.10 → 126.31 |
+| WDF X separate | 64 → 64 | 11.06 → 8.37 | 0.74 → 0.98 | 124.93 → 124.71 |
+| WDF Y separate | 128 → 128 | 10.89 → 8.35 | 0.75 → 0.98 | 125.30 → 125.20 |
+| BIP separate | 64 → 64 | 15.55 → 13.40 | 0.53 → 0.61 | 126.37 → 126.29 |
+
+The four overlapping windows took 256 separate BIL calls or 64 fused
+calls (25.00 or 12.49 ms). On BSQ they took four or two (22.29 or
+8.37 ms). The separate paths requested 3,080,192 bytes and the fused
+paths 2,097,152 bytes on both layouts. With disjoint windows, both
+paths made 256 BIL or four BSQ calls and requested 2,097,152 bytes.
+
+The first grouping experiment slowed separate WDF sums by 6–8%.
+Profiles showed repeated exits from optimized code in the inner sum.
+Compare keeping the loop inline, moving it to a synchronous function,
+skipping the index lookup on consecutive channels, and duplicating the
+whole loop for dense inputs. The lookup change won the five-way screen
+including the original control. Keep one loop. Preserve index order
+and the existing accumulator for disjoint intervals. The fused
+single-window times still moved slightly on X-fast (7.17 → 7.27 ms),
+Y-fast (7.16 → 7.38 ms) and BIP (8.71 → 8.99 ms). The WDF four-window
+runs stayed within 1% by pooled warm median with unchanged I/O.
+
+**WDF-007a.** Check the actual file path with no outer file session.
+Write the same ENVI bytes as the memory benchmark. For BSQ read
+`x=37, y=3, width=72, height=60`, channels 100–163. Compare each
+big-endian float64 output hash against a sum of individual Rasterio
+bands in NumPy. Compare to `0f238025` with seven alternating pairs.
+Open and plan once. Collect garbage before a first read and again
+before a timed group of ten repetitions. The OS file cache stays warm.
+
+| File selection | First ms | Warm ms | Peak RSS MiB | ArrayBuffers MiB |
+| --- | ---: | ---: | ---: | ---: |
+| BSQ crop | 29.37 → 19.13 | 14.93 → 12.79 | 114.6 → 96.9 | 24.79 → 2.03 |
+| BSQ band 100 | 5.59 → 3.35 | 0.97 → 0.82 | 96.4 → 97.3 | 1.77 → 1.89 |
+| BIL full 64-band sum | 549.87 → 11.69 | 540.14 → 6.67 | 159.9 → 97.4 | 64.34 → 1.80 |
+| BIL last point, 64 bands | 5.97 → 4.01 | 1.59 → 1.59 | 95.8 → 96.2 | 0.39 → 0.14 |
+| Headwall full sum | 63.11 → 14.70 | 43.13 → 10.64 | 125.8 → 97.7 | 32.17 → 3.22 |
+
+Trace `openat`, `close` and `pread64` in a separate run. Two BSQ crops
+opened and closed the same file 18 times at the base, 7,680 times at
+`3c3ffa20` and twice after grouping and scoping the source session.
+One crop selected 1,105,920 bytes. The base read nine 256 KiB pages.
+The new path read 128 pages of 16 KiB, all inside one session. Two
+BIL sums previously fetched 2 GiB through automatic buffering and now
+read 4 MiB. These counts describe file reads, not storage device traffic.
+
+A session alone fixed the repeated file opens but still took 18.48 ms
+for the warm BSQ crop in the eight-round comparison. Larger adapter
+pages or returning the cached backing memory would affect other readers.
+Keep the file adapter unchanged. On stable, session-managed input use a
+fresh `BufferedSource` for nearby lines within the tile. This keeps at
+most four 16 KiB source pages plus a fill in progress. The next tile
+opens and validates its own file session. An existing caller session
+can keep its handle. A custom reader can apply the nearby hint itself.
+Single bands, points and small read budgets bypass this read-ahead.
+
+**WDF-007b.** See [the Headwall commands](../docs/verified-scientific-measurements.md#contiguous-envi-bands).
+Test the same revision with the raw plane fallback and with grouping.
+The header is local and checked before timing. Alternate methods across
+seven child process pairs per transport and selection. Keep the session
+open, then reopen the reader once. Report cold and warm medians. Compute
+includes planning. Rate is millions of selected samples per second.
+RSS and ArrayBuffers are maxima in MiB. ArrayBuffers are sampled at
+completion and can include garbage.
+
+| Headwall | Open ms | Compute ms | MS/s | RSS | ArrayBuffers |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 64, file cold | 20.34 → 20.73 | 14.03 → 6.18 | 7.30 → 16.57 | 101.6 → 102.3 | 0.72 → 0.39 |
+| 64, file warm | 12.68 → 12.77 | 9.68 → 3.97 | 10.58 → 25.78 | 101.8 → 102.3 | 0.44 → 0.41 |
+| 64, HTTP cold | 35.30 → 35.71 | 19.95 → 13.66 | 5.13 → 7.50 | 106.0 → 105.9 | 1.66 → 2.00 |
+| 64, HTTP warm | 13.32 → 13.55 | 6.99 → 4.01 | 14.65 → 25.51 | 106.9 → 108.3 | 1.19 → 1.09 |
+| 978, file cold | 20.70 → 20.56 | 76.68 → 16.14 | 20.41 → 96.94 | 104.4 → 101.9 | 0.55 → 3.17 |
+| 978, file warm | 12.51 → 12.82 | 67.90 → 14.27 | 23.05 → 109.65 | 105.4 → 103.6 | 0.93 → 3.20 |
+| 978, HTTP cold | 35.24 → 35.29 | 80.37 → 41.08 | 19.47 → 38.09 | 114.6 → 113.6 | 6.64 → 10.70 |
+| 978, HTTP warm | 12.34 → 12.90 | 63.12 → 27.20 | 24.79 → 57.53 | 114.7 → 113.6 | 6.53 → 7.96 |
+
+Grouping changed logical calls from 64 to one for 204,800 bytes
+and 978 to three for 3,129,600 bytes. A 1 MiB HTTP cache with 256 KiB
+pages needed two ranges for the narrow sum and none on its repeat.
+Both full sums fetched 12 ranges. All outputs matched the independent
+digests. One StreamLine control pair per transport also passed.
+
+A separate comparison against `0f238025` used 25 ms added delay per
+range and timed reads after planning. Run seven alternating client
+pairs for each of the two sums, the last point, the 64-column crop
+starting at column 1,440, and one band. Both client totals agreed
+with the server over 70 sessions, 504 requests and 113,318,982 bytes
+including probes. The full sum still needed 12 ranges per read.
+Its cold median fell from 436.65 to 386.49 ms and the repeat from
+461.35 to 372.58 ms. The point requested 128 sample bytes, yet the
+two cold HTTP pages transferred 524,288 bytes. No ranges were
+needed for its repeat.
+
+### HDF5 file replacement
+
+**HDF5-004, December 19, 2026.** A decoded hit on a replaced path
+could return stale bytes at `7424a174`. Keep a metadata check on
+each block. A caller can remove the file while paused at the first
+yield. Checking once per selection would miss this.
+
+Use [the three HDF5 commands](../docs/verified-scientific-measurements.md#hdf5-reuse-measurements)
+and [EIGER](../docs/verified-scientific-measurements.md#eiger-frame-reuse).
+Nine paired runs alternated versions and budget order. Each file
+worker used a new process, two logical CPUs and the usual open,
+first and repeat phases. Leave the OS page cache warm. Each pair
+below shows the previous and current median for a cache large enough
+for all allocated chunks. Peak RSS is the maximum through the repeat.
+
+| Input | Bytes retained | First ms | Repeat ms | Repeat samples/s | Peak RSS MiB | Repeat with cache off, current ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Delmic | 16,384 | 17.98 / 19.25 | 3.05 / 4.89 | 64,983 / 40,493 | 108.84 / 109.57 | 10.68 |
+| HSpy | 1,056 | 25.39 / 27.39 | 3.89 / 6.09 | 33,945 / 21,693 | 109.78 / 109.41 | 17.60 |
+| Patches | 32 | 22.02 / 22.79 | 0.96 / 2.31 | 31,322 / 12,978 | 109.25 / 109.06 | 9.25 |
+| EIGER | 40,666,360 | 190.67 / 198.17 | 0.97 / 2.21 | 89,805 / 39,461 | 186.26 / 174.64 | 391.58 |
+
+All 324 pairs of phase records matched for result digests, logical
+reads and bytes, cache use, inflations and LZ4 decodes. This includes
+the disabled and pressure budgets. With space for all chunks there
+were 22, 40, 18 and five repeat hits respectively. The current
+version also passed three trials per budget on both file and HTTP.
+The corresponding median HTTP repeats with a full cache took 3.24,
+3.89, 1.05 and 0.91 ms with zero new transfers. The Node stat check
+never runs on the HTTP sources.
+
+### HDF5 spatial chunk boundaries
+
+**HDF5-005, December 19, 2026.** Use the
+[tiled HSpy workload](../docs/verified-scientific-measurements.md#fitting-spatial-chunks-into-a-result-tile).
+The same control and four windows as HDF5-002 now cover the full
+7 × 5 area. Compute the expected digest with `measurements.digest`
+on `peak_ratio` from corpus `7716d17`, using the full compressed
+dataset, its energy scale and the bounds in `hdf5_windows.control`.
+The decoded cache is separate from the 24-byte plane limit.
+
+Compare against `5c2c2d2c` using the same workload and the previous
+pressure count of 28. Use nine fresh file workers per budget and
+version, alternating order, two logical CPUs and an unchanged OS
+page cache. Entries show previous / current medians after open.
+Peak RSS is the maximum through the repeat. All digests matched.
+
+| Cache bytes | First ms | Repeat ms | Repeat samples/s | Peak RSS MiB | Repeat inflations | Repeat requested bytes |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Off | 62.81 / 64.25 | 42.75 / 43.47 | 9,007 / 8,857 | 110.89 / 110.29 | 102 / 102 | 7,156 / 7,156 |
+| 192 | 44.19 / 29.83 | 26.75 / 13.88 | 14,392 / 27,748 | 110.05 / 110.47 | 28 / 11 | 1,974 / 759 |
+| 1,056 | 36.82 / 29.23 | 15.50 / 9.56 | 24,838 / 40,260 | 109.25 / 109.46 | 0 / 0 | 0 / 0 |
+
+With all chunks resident, the repeat needed 40 hits instead of 102.
+Keep the aligned groups when the cache is enabled. Check the original
+crop and the full area on both file and HTTP for seven further runs
+per budget. Both needed a single 105-byte transfer for the first
+measurement and none for the repeat. The metadata reads had already
+brought the other bytes into the HTTP page cache. For the full area,
+the median HTTP times were 56.08 and 36.04 ms with caching off, 25.80
+and 10.29 ms at 192 decoded bytes and 25.39 and 5.80 ms at 1,056.
+
+A separate development check used seven seeded, gzip-compressed
+HSpy controls with signed 16-bit samples, storage fill, partial edge
+chunks and spatial dimensions up to 131 × 81. Check all 700
+selections with one channel per spectral chunk against h5py. Over
+seven alternating pairs of processes reading from memory, median
+compute and comparison time per 700 dropped from 5,645 to 4,255 ms.
+The 2,253,158 samples and masks matched. The planner emitted 1,888
+tiles instead of 1,370 and inflated 12,709 chunks instead of 17,737.
+Maximum process RSS grew from 216.53 to 220.86 MiB. These runs
+opened a fresh document for each crop and included the checking
+arrays. Cache leases returned to zero on every close.
+
+### WDF execution budgets
+
+**WDF-008, December 19, 2026.** Retain the default read groups and
+fit narrower ones when the WDF job would otherwise exceed its execution
+byte limit. At `6e8a50a3` the real StreamLine map required 3,449,160
+logical bytes after open for 19 selected channels over all 45 × 49
+pixels. All four smaller limits failed during planning. A first attempt
+that read one span per pixel fit 2,205,000 bytes but failed a 90-call
+limit. Counting the gaps skipped by each group also fits intermediate
+limits. Count the final partial tile separately. On a 65-point Y-fast
+line, reading 32, 32 and one point meets a three-call limit.
+
+Follow the [StreamLine instructions](../docs/measurement-jobs.md#repeat-on-streamline-with-an-independent-reader)
+to set `input` and `demo`. Save the
+[whole-map request and limits](../docs/verified-scientific-measurements.md#fitting-wdf-reads-to-a-byte-limit)
+as `whole.json` and `limits.json` in that directory. Run each cell in a
+fresh process. Omit the last file for the default and the earlier version.
+
+```sh
+node --expose-gc benchmark/scientific/run-measurement-session.ts wdf \
+  "$input" "$demo/whole.json" cold "$demo/limits.json"
+node --expose-gc benchmark/scientific/run-measurement-session.ts wdf \
+  "$input" "$demo/whole.json" warm "$demo/limits.json"
+```
+
+Node 26.15.0 on Linux x64. Eleven alternating trials per cell, 132
+fresh processes. The two numbers in each cell give cold and warm medians.
+Each warm process ran the same job once and collected garbage until
+ArrayBuffer bytes stabilized. The OS file cache stayed warm. Peak RSS
+includes startup and any warmup through numeric execution. The timed run
+includes both 3,689,873-byte identity passes and the second metadata open.
+Making the bundle and replaying the subset follow that timer.
+
+| Reads | Open ms | Plan ms | Run ms | Pixels/s | Peak RSS MiB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 45, prior | 6.01 / 2.35 | 19.88 / 2.29 | 78.08 / 86.10 | 28,239 / 25,611 | 109.63 / 117.47 |
+| 45, default | 6.06 / 2.25 | 19.46 / 2.20 | 78.24 / 84.52 | 28,183 / 26,089 | 109.84 / 112.27 |
+| 90 | 6.07 / 2.19 | 19.44 / 2.19 | 78.77 / 85.81 | 27,994 / 25,696 | 109.86 / 111.97 |
+| 315 | 5.99 / 2.28 | 19.58 / 2.19 | 84.12 / 90.50 | 26,214 / 24,365 | 110.01 / 112.41 |
+| 2,205 | 5.94 / 2.08 | 19.48 / 2.12 | 124.16 / 138.61 | 17,760 / 15,908 | 108.19 / 116.18 |
+| 8,820 | 5.95 / 2.00 | 19.41 / 2.12 | 258.66 / 291.69 | 8,525 / 7,559 | 108.82 / 116.56 |
+
+The 90-call plan reduced the longest read from 76,648 to 38,824
+bytes with similar time. The tightest budget cost 3.31 times as much
+cold time as the default. Keep it for situations where the byte limit
+matters more than request cost. All cases returned to baseline ArrayBuffer
+bytes after collection. Median retained external memory was 5,574,506
+bytes, including 155,553 bytes of ArrayBuffers. NumPy checked the values
+and masks separately. Every run matched the SHA-256 of the verified
+`values.npy` followed by `mask.npy`,
+`cc4f1d4314e67d701bf4ed08a86b4f68f8c59b77829d33e06794e56e92aaeca0`.
+
+## Registered measurements, December 20, 2026
+
+### REG-001. Establish the direct patch control, 03:00 UTC
+
+Library `3a04093d`, Node 26.15.0, Linux x64, Intel i7-10700.
+Run `node --expose-gc --cpu-prof benchmark/scientific/run-registered.ts DIR svs small direct`
+with the materialized scientific corpus. The first 503 × 457 pixels of CMU-1
+Small Region need six distinct 240 × 240 tiles. Reading 36 patches of 128 × 128
+pixels triggered 72 tile decodes per pass in `src/pathology/aperio-svs.ts`.
+The warm encoded cache hit all 72 requests. Rendering RGB rows, baseline JPEG
+decoding and extraction dominated the profile. Both passes gave the same
+229,871 pixels with weight one. Cold 188.89 ms, warm 169.46 ms with profiling.
+This is a neutral control with one process and no paired delta or MAD.
+Artifacts are `.tmp/hillclimb/registered/{first.json,direct.cpuprofile}`.
+Test explicit bounded reuse on this grid and the entire slide next.
+
+### REG-002. Reuse decoded tiles, 03:01 UTC
+
+The same control and processor as REG-001 with a working copy over
+`3a04093d`. Use a private tile runtime per patch iterator in
+`src/analysis/registered/patch-cache.ts`. Cache 240 × 240 tiles with a
+4 MiB runtime ceiling including in-flight work. The same command with
+`small cached` gave 6 misses, 66 hits, 1,267,200 managed bytes at peak
+and an identical output hash. Cold 119.13 ms, warm 102.89 ms, process
+peak 122,814,464 bytes. The profile overhead on the original control and
+one run make the timing inconclusive. No paired delta or MAD. Retain
+for paired runs. Artifact `.tmp/hillclimb/registered/cached.json`.
+
+### REG-003. Seven alternating pairs, 03:07 UTC
+
+Same revision, CPU and Node as REG-001. Compare pixel and grouped (256-wide
+maximum) reads of the first band reflected onto the map. Two overlapping
+windows [90,180] and [140,290]. Compare direct and 4 MiB runtime cached
+CMU extraction plus reconstruction. See `benchmark/scientific/run-registered.ts`
+and `.tmp/hillclimb/registered/paired`. All 140 processes and both phases
+matched masks, spectra and windows or tile coordinates, values and weights.
+Times below are median ms ± MAD. Delta is the median of paired percentages.
+
+| Input | First to second, cold | Delta | First to second, warm | Delta |
+| --- | --- | ---: | --- | ---: |
+| SVS 503 × 457 | 191.12 ± 1.49 to 122.91 ± 4.28 | −36.37% | 166.92 ± 2.00 to 103.78 ± 3.10 | −38.94% |
+| SVS all 1,036 patches | 5,970.58 ± 58.20 to 1,845.80 ± 15.94 | −70.12% | 5,951.92 ± 68.36 to 1,807.63 ± 25.15 | −69.75% |
+| BCF dense | 35.61 ± 0.32 to 44.05 ± 0.81 | +23.42% | 33.85 ± 0.61 to 34.78 ± 0.90 | −0.13% |
+| BCF sparse | 9.91 ± 0.12 to 12.25 ± 0.51 | +14.80% | 14.69 ± 0.75 to 14.66 ± 0.24 | +1.37% |
+| EDAX dense | 51.61 ± 1.15 to 51.58 ± 1.40 | −0.21% | 46.04 ± 0.48 to 43.71 ± 0.68 | −6.23% |
+| EDAX sparse | 12.23 ± 0.32 to 9.79 ± 0.12 | −18.37% | 9.33 ± 0.28 to 8.06 ± 0.31 | −17.82% |
+
+SVS reuse is material. Keep opt-in only. Whole-slide peak RSS fell from
+212.62 to 163.66 MiB cold and 223.82 to 187.00 MiB after the repeat.
+Warm file reads fell from 439 to 130. EDAX grouping is useful for I/O
+but retains a 630,060-byte expanded row on dense and sparse selections.
+Reject expanded grouping as a BCF speed optimization. It still unpacks
+one record per pixel and repeatedly copies 2,048 bins. Test a direct
+unsigned sum in `src/analysis/registered/counts.ts` on the same selections.
+
+### REG-004. Direct native accumulation, 03:11 UTC
+
+Working copy `3a04093d` plus REG-003, calculation fingerprint begins
+`ab59f54b`. With only complete unsigned spans, a safe bound on every
+sum and no sample consumer, sum directly into the output once. Keep
+the checked path for masked, potentially overflowing or emitted values.
+Seven interleaved triples (old grouped, pixel, direct grouped) alternating
+the first and last. All 168 paired processes agreed with REG-003.
+Raw data under `.tmp/hillclimb/registered/direct`. Same machine and runner.
+
+| Grouped | Cold ms ± MAD | Paired | Warm ms ± MAD | Paired |
+| --- | --- | ---: | --- | ---: |
+| BCF dense | 42.91 ± 1.52 to 35.09 ± 0.10 | −20.91% | 33.00 ± 2.97 to 18.96 ± 0.47 | −46.14% |
+| BCF sparse | 11.48 ± 1.05 to 6.35 ± 0.06 | −38.56% | 14.52 ± 0.22 to 6.28 ± 0.29 | −57.30% |
+| EDAX dense | 49.62 ± 0.53 to 29.64 ± 0.60 | −40.13% | 43.41 ± 0.73 to 10.38 ± 0.41 | −75.80% |
+| EDAX sparse | 9.85 ± 0.24 to 5.98 ± 0.19 | −38.06% | 8.20 ± 0.21 to 4.36 ± 0.16 | −46.73% |
+
+Material over expanded groups. Keep. Dense owned arrays fell to 24,606
+from 516,156 bytes on BCF and to 30,030 from 630,060 on EDAX. Warm
+process peaks were 112.45 and 112.50 MiB. Direct pixel BCF was still
+faster at 17.50 ± 0.08 cold and 13.65 ± 0.16 warm. That suggests
+moving the sum out of the large async function and timing it separately.
+
+### REG-005. Synchronous sum loop, 03:16 UTC
+
+On the REG-004 inputs and machine, compare the sum inside the async
+function with a synchronous loop over one borrowed span. Same order,
+limits and sample checks, now with the calculation fingerprint
+`36b300c0`. Seven alternating triples in `.tmp/hillclimb/registered/sum`.
+All 168 processes matched the prior signatures. No cache of detector
+pixels. The comparison excludes hash and open time in all arms.
+
+| Grouped | Cold ms ± MAD | Paired | Warm ms ± MAD | Paired |
+| --- | --- | ---: | --- | ---: |
+| BCF dense | 34.92 ± 1.07 to 17.31 ± 0.19 | −49.02% | 18.49 ± 0.46 to 11.97 ± 0.16 | −28.10% |
+| BCF sparse | 6.29 ± 0.03 to 5.53 ± 0.08 | −12.59% | 5.86 ± 0.22 to 1.87 ± 0.05 | −67.88% |
+| EDAX dense | 29.09 ± 0.30 to 13.08 ± 0.17 | −55.70% | 10.41 ± 0.37 to 11.33 ± 0.17 | +9.38% |
+| EDAX sparse | 5.87 ± 0.14 to 5.35 ± 0.11 | −9.81% | 4.22 ± 0.07 to 3.78 ± 0.16 | −10.10% |
+
+Material on the cumulative stack, including the warm EDAX repeat
+(43.41 ms with expansion). Keep one synchronous loop for both readers.
+There is a cost of 0.03 to 0.04 ms on the warm single pixel relative
+to REG-004, and the dense warm EDAX cost increased in all seven
+pairs relative to REG-004. Avoid a per-VM strategy switch. Compared
+to single-pixel calls with the same loop, grouped dense BCF was
+13.89% faster cold and 25.54% faster warm, EDAX 59.14% and 57.12%.
+All four comparisons favored grouping in 7/7 pairs. Peak process RSS
+through the repeat was 109.96 MiB for BCF and 109.73 MiB for EDAX.
+
+## Screenshots resized for a model, December 22, 2026
+
+Five screenshots and five CLIC photos as PNG, resized to 1.2 megapixels and
+written as PNG. Base `d28c987a`, Node 26.15.1, shared x64 machine. Each round
+starts one fresh process per engine and changes their order. Seven rounds.
+All ten output files are identical before and after.
+
+| Input | Before ms | After ms | Faster | Peak MiB |
+| --- | ---: | ---: | ---: | ---: |
+| 2400 × 1510 RGBA screenshot | 238 | 130 | 7/7 | 82 to 81 |
+| codec_wiki | 192 | 116 | 7/7 | 82 to 83 |
+| imac_dark | 164 | 135 | 7/7 | 85 to 87 |
+| windows | 176 | 114 | 7/7 | 80 to 81 |
+| gui | 157 | 128 | 7/7 | 77 to 80 |
+| Five photos, total | 1,135 | 1,123 | 23/35 | no clear change |
+
+- **PNG-487**, material, retained. `src/resize.ts`. The profile of the first
+  screenshot gave 88 ms to the horizontal and 80 ms to the vertical filter.
+  In these screenshots 72 to 88% of the groups of 32 output columns read the
+  same source bytes as in the row above. Copy the filtered values of such a
+  group. Skip the vertical filter where all source rows of a group are equal.
+  Samples within `taps / 8192` of a rounding boundary still take the full sum.
+  18,622 random images gave the same bytes as the base. Setting the
+  margin to zero made the same check fail.
+- **PNG-488**, material on screenshots, retained. `src/codecs/png-encode.ts`.
+  Skip bytes that equal their left and upper neighbors while scoring filters.
+  Encoding alone fell from 70.6 to 46.5 ms on the first screenshot (11/11).
+  Look for flat bytes once per 32 bytes. A check at every pixel cost photos
+  about 10% more CPU time and was rejected. This differs from PNG-460, which
+  was measured on smooth gradients.
+- **PNG-489**, neutral, rejected. Compare source rows in one pass without the
+  overlap between groups, and read the words in little-endian order. No
+  repeatable gain over PNG-487.
+- **PNG-490**, neutral, rejected. Groups of 16 or 64 columns, and flat checks
+  every 16 or 64 bytes. The differences were within the noise.
+- Neighbors, 15 pairs in one process, identical output. A transparent logo
+  went from 71.5 to 34.8 ms (15/15) and a photo enlarged to 2,000 pixels from
+  409.4 to 369.1 ms (15/15). One JPEG photo resized to 900 pixels went from
+  173.0 to 178.7 ms (2/15 faster), its gray version from 149.8 to 153.9 ms
+  (1/15). A second JPEG photo did not change. In a separate run of the resize
+  step alone, the first photo was faster (31/41), so the cause is not known.

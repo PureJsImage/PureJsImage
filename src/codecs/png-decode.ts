@@ -5,35 +5,35 @@ import type {
   ImageDecoder,
 } from '../codec.ts'
 import type { PixelColorSemantics } from '../color.ts'
-import { invalidInput, limitExceeded, truncatedInput } from '../errors.ts'
+import { invalidInput, limitExceeded, truncatedInput, unsupportedOperation } from '../errors.ts'
 import { type ImageLimits, validateAnimationPixels } from '../limits.ts'
+import { renderSrgb } from '../pipeline-color.ts'
 import { type PixelBlock, type PixelFormat, resumePixelBlocks } from '../pixel.ts'
-import { type ImageSource, readExactly, stableSourceBuffers } from '../source.ts'
-import { updateCrc32 } from './crc32.ts'
+import type { DecodeCounter } from '../raster.ts'
+import type { ScientificPlaneStorage } from '../scientific/dataset.ts'
+import type { ImageSource } from '../source.ts'
 import {
   ColorManagedDecoder,
   ColorManagedDecoder16,
+  createNclxSrgbTransform,
   createPngColorTransform,
+  createPngGrayTransform,
   createPngGrayTransform16,
   type DeepColorTransform,
   GrayColorManagedDecoder,
+  isSrgbGamma,
   parseGrayIccAsRgbTransform,
   parseGrayIccTransform16,
   parseRgbIccTransform16,
 } from './icc.ts'
 import type { PngAcceleration, PngColorType, PngInflater, PngRegion } from './png.ts'
-import { bytesPerPixel, paeth, scanlineBlockRows } from './png-common.ts'
+import { readImageData } from './png-chunks.ts'
+import { bytesPerPixel, decodeBlockRows, paeth, scanlineBlockRows } from './png-common.ts'
 import { inflateWebPng } from './png-inflate.ts'
 import { defaultDecoding, type PngDecoding } from './png-input.ts'
-import {
-  type ChunkRange,
-  isGrayProfile,
-  type PngDescription,
-  parsePng,
-  sourceReadSize,
-} from './png-metadata.ts'
+import { type PngDescription, parsePng } from './png-metadata.ts'
+import { getPaethOffsets, paethByte } from './png-paeth.ts'
 
-const idatType = Uint8Array.of(73, 68, 65, 84)
 interface Adam7Pass {
   readonly startX: number
   readonly startY: number
@@ -64,17 +64,14 @@ const channelsForColorType = (colorType: PngColorType): number => {
   return 4
 }
 
-const outputFormat = (description: PngDescription): PixelFormat => {
-  if (description.bitDepth === 16) {
-    if (description.colorType === 0 && !description.hasAlpha) return 'gray16'
-    if (description.colorType === 2 && !description.hasAlpha) return 'rgb16'
-    return 'rgba16'
-  }
-  if (description.colorType === 0 && !description.hasAlpha) return 'gray8'
-  if ((description.colorType === 2 || description.colorType === 3) && !description.hasAlpha) {
-    return 'rgb8'
-  }
-  return 'rgba8'
+const grayOnly = (description: PngDescription) =>
+  description.colorType === 0 && !description.hasAlpha
+
+const outputFormat = ({ bitDepth, colorType, hasAlpha }: PngDescription): PixelFormat => {
+  const deep = bitDepth === 16
+  if (hasAlpha) return deep ? 'rgba16' : 'rgba8'
+  if (colorType === 0) return deep ? 'gray16' : 'gray8'
+  return deep ? 'rgb16' : 'rgb8'
 }
 
 const pngRenderingIntents = ['perceptual', 'relative', 'saturation', 'absolute'] as const
@@ -88,7 +85,7 @@ const pngRenderingIntent = (value: number): (typeof pngRenderingIntents)[number]
 const pngColorSemantics = (description: PngDescription): PixelColorSemantics => {
   const signal = description.colorSignal
   const common = {
-    family: outputFormat(description).startsWith('gray') ? ('gray' as const) : ('rgb' as const),
+    family: grayOnly(description) ? ('gray' as const) : ('rgb' as const),
     matrix: 'identity' as const,
     range: 'full' as const,
     alpha: description.hasAlpha ? ('straight' as const) : ('none' as const),
@@ -121,10 +118,24 @@ const pngColorSemantics = (description: PngDescription): PixelColorSemantics => 
     })
   }
   if (signal.kind === 'chromaticities') {
+    // cHRM specifies coordinates only. Without gAMA the transfer curve is unknown.
+    const c = signal.value
+    const point = (x: number, y: number) => Object.freeze({ x, y })
     return Object.freeze({
       ...common,
-      primaries: 'source-profile',
-      transfer: Object.freeze({ kind: 'source-profile' as const }),
+      primaries: 'unspecified',
+      chromaticities: Object.freeze({
+        whitePoint: point(c.whiteX, c.whiteY),
+        primaries: Object.freeze([
+          point(c.redX, c.redY),
+          point(c.greenX, c.greenY),
+          point(c.blueX, c.blueY),
+        ] as const),
+      }),
+      transfer:
+        description.gamma === undefined
+          ? Object.freeze({ kind: 'unspecified' as const })
+          : Object.freeze({ kind: 'gamma' as const, exponent: 1 / description.gamma }),
       provenance: 'container-signaled',
     })
   }
@@ -136,73 +147,16 @@ const pngColorSemantics = (description: PngDescription): PixelColorSemantics => 
       provenance: 'unspecified',
     })
   }
-  const standardizedSrgbCicp =
-    signal.value[1] === 13 &&
-    signal.value[2] === 0 &&
-    signal.value[3] === 1 &&
-    (signal.value[0] === 1 || signal.value[0] === 12)
-  const standardizedLinearSrgbCicp =
-    signal.value[0] === 1 && signal.value[1] === 8 && signal.value[2] === 0 && signal.value[3] === 1
+  // parsePng has already validated the supported full-range cICP combinations.
   return Object.freeze({
     ...common,
-    primaries:
-      standardizedSrgbCicp || standardizedLinearSrgbCicp
-        ? signal.value[0] === 1
-          ? 'srgb'
-          : 'display-p3'
-        : 'source-profile',
-    transfer: standardizedSrgbCicp
-      ? Object.freeze({ kind: 'srgb' as const })
-      : standardizedLinearSrgbCicp
+    primaries: signal.value[0] === 1 ? 'srgb' : 'display-p3',
+    transfer:
+      signal.value[1] === 8
         ? Object.freeze({ kind: 'linear' as const })
-        : Object.freeze({ kind: 'source-profile' as const }),
+        : Object.freeze({ kind: 'srgb' as const }),
     provenance: 'container-signaled',
   })
-}
-
-const readCompressedChunks = async function* (
-  source: ImageSource,
-  chunks: readonly ChunkRange[],
-  reuseInput: boolean,
-): AsyncGenerator<Uint8Array<ArrayBuffer>> {
-  const stable = stableSourceBuffers in source && source[stableSourceBuffers] === true
-  let scratch: Uint8Array<ArrayBuffer> | undefined
-  for (const chunk of chunks) {
-    let crc = chunk.crcSeed ?? updateCrc32(0xffffffff, idatType)
-    let position = 0
-    while (position < chunk.length) {
-      const data = await readExactly(
-        source,
-        chunk.offset + position,
-        Math.min(sourceReadSize, chunk.length - position),
-      )
-      // Concurrent reads may invalidate a custom source's previous view. Check the CRC on
-      // the same bytes the inflater will receive, including when shared memory backs the input.
-      let bytes: Uint8Array<ArrayBuffer>
-      if (!reuseInput) {
-        // The web stream can retain its input after its write promise resolves.
-        bytes = Uint8Array.from(data)
-      } else if (stable && data.buffer instanceof ArrayBuffer) {
-        bytes = new Uint8Array(data.buffer, data.byteOffset, data.byteLength)
-      } else {
-        // The Node adapter drains its write before advancing. A single bounded snapshot
-        // protects caller-owned buffers across concurrent reads, mutations and transfers.
-        if (!scratch || scratch.length < data.length) scratch = new Uint8Array(data.length)
-        bytes = scratch.length === data.length ? scratch : scratch.subarray(0, data.length)
-        bytes.set(data)
-      }
-      crc = updateCrc32(crc, bytes)
-      position += bytes.byteLength
-      yield bytes
-    }
-    if ((crc ^ 0xffffffff) >>> 0 !== chunk.expectedCrc) {
-      throw invalidInput(
-        chunk.crcSeed === undefined
-          ? 'PNG IDAT checksum does not match its data'
-          : 'APNG fdAT checksum does not match its data',
-      )
-    }
-  }
 }
 
 // Consume the entire stream, including the inflater's zlib and IDAT checks,
@@ -223,24 +177,56 @@ const scanlineChunks = async function* (
   }
 }
 
+// Masking the high bits prevents carries across lanes. Restore the high
+// bits modulo 256 using parity, including the carry from the low seven bits.
+const addBytes = (a: number, b: number): number =>
+  ((a & 0x7f7f7f7f) + (b & 0x7f7f7f7f)) ^ ((a ^ b) & 0x80808080)
+
+const unfilterSub4 = (pixels: DataView): void => {
+  let left = pixels.getUint32(0, true)
+  for (let offset = 4; offset < pixels.byteLength; offset += 4) {
+    const delta = pixels.getUint32(offset, true)
+    left = addBytes(left, delta)
+    pixels.setUint32(offset, left, true)
+  }
+}
+
+const unfilterUp = (
+  scanline: Uint8Array,
+  previous: Uint8Array,
+  currentWords?: DataView,
+  previousWords?: DataView,
+): void => {
+  let index = 0
+  if (currentWords && previousWords) {
+    for (; index + 4 <= previous.length; index += 4) {
+      const sum = addBytes(
+        currentWords.getUint32(index, true),
+        previousWords.getUint32(index, true),
+      )
+      currentWords.setUint32(index, sum, true)
+    }
+  }
+  for (; index < previous.byteLength; index += 1) {
+    scanline[index + 1] = ((scanline[index + 1] ?? 0) + (previous[index] ?? 0)) & 0xff
+  }
+}
+
 const unfilter = (
   scanline: Uint8Array,
   previous: Uint8Array,
   filterBytesPerPixel: number,
+  currentWords?: DataView,
+  previousWords?: DataView,
 ): void => {
   const filterType = scanline[0]
   if (filterType === undefined || filterType > 4)
     throw invalidInput(`PNG filter ${filterType ?? -1} is invalid`)
   if (filterType === 0) return
   if (filterType === 1 && filterBytesPerPixel === 4) {
-    // Add four independent byte lanes modulo 256 without carrying into the next lane.
-    const pixels = new DataView(scanline.buffer, scanline.byteOffset + 1, previous.byteLength)
-    let left = pixels.getUint32(0, true)
-    for (let offset = 4; offset < pixels.byteLength; offset += 4) {
-      const delta = pixels.getUint32(offset, true)
-      left = ((left & 0x7f7f7f7f) + (delta & 0x7f7f7f7f)) ^ ((left ^ delta) & 0x80808080)
-      pixels.setUint32(offset, left, true)
-    }
+    const pixels =
+      currentWords ?? new DataView(scanline.buffer, scanline.byteOffset + 1, previous.byteLength)
+    unfilterSub4(pixels)
     return
   }
   if (filterType === 1) {
@@ -251,9 +237,7 @@ const unfilter = (
     return
   }
   if (filterType === 2) {
-    for (let index = 0; index < previous.byteLength; index += 1) {
-      scanline[index + 1] = ((scanline[index + 1] ?? 0) + (previous[index] ?? 0)) & 0xff
-    }
+    unfilterUp(scanline, previous, currentWords, previousWords)
     return
   }
   for (let index = 0; index < filterBytesPerPixel; index += 1) {
@@ -268,6 +252,64 @@ const unfilter = (
       scanline[index + 1] = ((scanline[index + 1] ?? 0) + ((left + up) >>> 1)) & 0xff
     }
     return
+  }
+  // Interleave independent RGB and RGBA histories. The first pixel was
+  // reconstructed above. Keep the scalar predictor for short rows and Adam7.
+  if (currentWords && previous.length >= 192) {
+    if (filterBytesPerPixel === 3) {
+      const table = getPaethOffsets()
+      let left0 = scanline[1] ?? 0
+      let corner0 = previous[0] ?? 0
+      let left1 = scanline[2] ?? 0
+      let corner1 = previous[1] ?? 0
+      let left2 = scanline[3] ?? 0
+      let corner2 = previous[2] ?? 0
+      for (let i = 3; i < previous.length; i += 3) {
+        const up0 = previous[i] ?? 0
+        const up1 = previous[i + 1] ?? 0
+        const up2 = previous[i + 2] ?? 0
+        left0 = ((scanline[i + 1] ?? 0) + paethByte(table, left0, up0, corner0)) & 255
+        corner0 = up0
+        scanline[i + 1] = left0
+        left1 = ((scanline[i + 2] ?? 0) + paethByte(table, left1, up1, corner1)) & 255
+        corner1 = up1
+        scanline[i + 2] = left1
+        left2 = ((scanline[i + 3] ?? 0) + paethByte(table, left2, up2, corner2)) & 255
+        corner2 = up2
+        scanline[i + 3] = left2
+      }
+      return
+    }
+    if (filterBytesPerPixel === 4) {
+      const table = getPaethOffsets()
+      let left0 = scanline[1] ?? 0
+      let corner0 = previous[0] ?? 0
+      let left1 = scanline[2] ?? 0
+      let corner1 = previous[1] ?? 0
+      let left2 = scanline[3] ?? 0
+      let corner2 = previous[2] ?? 0
+      let left3 = scanline[4] ?? 0
+      let corner3 = previous[3] ?? 0
+      for (let i = 4; i < previous.length; i += 4) {
+        const up0 = previous[i] ?? 0
+        const up1 = previous[i + 1] ?? 0
+        const up2 = previous[i + 2] ?? 0
+        const up3 = previous[i + 3] ?? 0
+        left0 = ((scanline[i + 1] ?? 0) + paethByte(table, left0, up0, corner0)) & 255
+        corner0 = up0
+        scanline[i + 1] = left0
+        left1 = ((scanline[i + 2] ?? 0) + paethByte(table, left1, up1, corner1)) & 255
+        corner1 = up1
+        scanline[i + 2] = left1
+        left2 = ((scanline[i + 3] ?? 0) + paethByte(table, left2, up2, corner2)) & 255
+        corner2 = up2
+        scanline[i + 3] = left2
+        left3 = ((scanline[i + 4] ?? 0) + paethByte(table, left3, up3, corner3)) & 255
+        corner3 = up3
+        scanline[i + 4] = left3
+      }
+      return
+    }
   }
   // Within a byte lane the previous iteration already has both left neighbors.
   for (let lane = 0; lane < filterBytesPerPixel; lane += 1) {
@@ -393,6 +435,74 @@ const uint16 = (data: Uint8Array, offset: number): number => {
   return high * 256 + low
 }
 
+// RGB occupies the low 24 bits so adjacent colors can be joined without
+// masking off alpha. Recovery, if enabled, has already padded the palette.
+const packedPalette = ({
+  colorType,
+  bitDepth,
+  palette,
+  transparency,
+}: PngDescription): Uint32Array | undefined => {
+  if (colorType !== 3 || bitDepth !== 8 || !palette) return undefined
+  const colors = new Uint32Array(palette.length / 3)
+  for (let i = 0; i < colors.length; i++) {
+    const p = i * 3
+    const alpha = transparency ? (transparency[i] ?? 255) : 0
+    colors[i] =
+      (palette[p] ?? 0) |
+      ((palette[p + 1] ?? 0) << 8) |
+      ((palette[p + 2] ?? 0) << 16) |
+      (alpha << 24)
+  }
+  return colors
+}
+
+const expandPaletteRow = (
+  row: Uint8Array,
+  colors: Uint32Array,
+  alpha: boolean,
+  start: number,
+  width: number,
+  dest: DataView,
+  offset: number,
+): void => {
+  const end = start + width
+  let x = start
+  if (!alpha) {
+    // Four RGB pixels exactly fill three words. Never store a fourth
+    // byte past a row. On failure restart at the group's first index
+    // so the scalar check reports the first bad pixel in scan order.
+    const count = colors.length
+    for (; x + 4 <= end; x += 4, offset += 12) {
+      const i = row[x] ?? 0
+      const j = row[x + 1] ?? 0
+      const k = row[x + 2] ?? 0
+      const l = row[x + 3] ?? 0
+      if (count < 256 && Math.max(i, j, k, l) >= count) break
+      const a = colors[i] ?? 0
+      const b = colors[j] ?? 0
+      const c = colors[k] ?? 0
+      const d = colors[l] ?? 0
+      dest.setUint32(offset, a | (b << 24), true)
+      dest.setUint32(offset + 4, (b >>> 8) | (c << 16), true)
+      dest.setUint32(offset + 8, (c >>> 16) | (d << 8), true)
+    }
+  }
+  for (; x < end; x++) {
+    const index = row[x] ?? 0
+    const color = colors[index]
+    if (color === undefined) throw invalidInput(`PNG palette index ${index} is out of range`)
+    if (alpha) {
+      dest.setUint32(offset, color, true)
+      offset += 4
+    } else {
+      dest.setUint16(offset, color, true)
+      dest.setUint8(offset + 2, color >>> 16)
+      offset += 3
+    }
+  }
+}
+
 const convertRow = (
   row: Uint8Array,
   description: PngDescription,
@@ -457,8 +567,13 @@ const convertRow = (
     }
     return
   }
-  if (bitDepth === 8 && colorType === 6 && transparency === undefined) {
-    output.set(row.subarray(cropX * 4, (cropX + width) * 4), outputOffset)
+  if (
+    bitDepth === 8 &&
+    transparency === undefined &&
+    (colorType === 0 || colorType === 2 || colorType === 6)
+  ) {
+    const channels = colorType === 0 ? 1 : colorType === 2 ? 3 : 4
+    output.set(row.subarray(cropX * channels, (cropX + width) * channels), outputOffset)
     return
   }
   let target = outputOffset
@@ -548,6 +663,7 @@ const cropRegion = (width: number, height: number, request: DecodeRequest = {}):
 }
 
 class PngDecoder implements ImageDecoder {
+  readonly expandedGrayMax?: number
   readonly width: number
   readonly height: number
   readonly pixelFormat: PixelFormat
@@ -558,6 +674,7 @@ class PngDecoder implements ImageDecoder {
     scaledDecode: false,
     progressive: false,
   })
+  readonly storage?: ScientificPlaneStorage
   readonly #source: ImageSource
   readonly #description: PngDescription
   readonly #limits: ImageLimits
@@ -582,12 +699,26 @@ class PngDecoder implements ImageDecoder {
     this.width = description.width
     this.height = description.height
     this.pixelFormat = outputFormat(description)
+    // Rows are given out in blocks. The last Adam7 pass fills every second row, so no row is
+    // complete before the end.
+    const rows =
+      description.interlace === 1
+        ? this.height
+        : decodeBlockRows(this.width * bytesPerPixel(this.pixelFormat))
+    if (!accelerations.length)
+      this.storage = { tile: [this.width, Math.min(this.height, rows)], forward: true }
+    // Packed gray expands to full-range bytes in both JS and accelerated decoders.
+    if (this.pixelFormat === 'gray8' && description.bitDepth < 8)
+      this.expandedGrayMax = 2 ** description.bitDepth - 1
     this.colorSemantics = pngColorSemantics(description)
   }
 
   #inflatedChunks(scanlineBytes: number): AsyncIterable<Uint8Array> {
+    const { imageData } = this.#description
+    if (!imageData) throw invalidInput('PNG is missing image data')
     const chunks = this.#inflate(
-      readCompressedChunks(this.#source, this.#description.idat, this.#inflate !== inflateWebPng),
+      // The Node adapter drains its write before advancing, so it can share one input buffer.
+      readImageData(this.#source, imageData, this.#description, this.#inflate !== inflateWebPng),
       this.#limits.maxDecodedBytes,
     )
     return this.#maxExtraInflatedBytes > 0
@@ -665,10 +796,15 @@ class PngDecoder implements ImageDecoder {
       }
       break
     }
+    const { counter } = request
+    if (counter) {
+      counter.starts++
+      if (passes) counter.tiles++
+    }
     const chunks = this.#inflatedChunks(Number(inflatedBytes))
     const blocks = passes
       ? this.#decodeAdam7(region, bitsPerPixel, passes, chunks)
-      : this.#decodeRows(region, bitsPerPixel, chunks)
+      : this.#decodeRows(region, bitsPerPixel, chunks, counter)
     yield* firstOutputRow === 0 ? blocks : resumePixelBlocks(blocks, firstOutputRow)
   }
 
@@ -676,27 +812,26 @@ class PngDecoder implements ImageDecoder {
     region: PngRegion,
     bitsPerPixel: number,
     chunks: AsyncIterable<Uint8Array>,
+    counter: DecodeCounter | undefined,
   ): AsyncGenerator<PixelBlock> {
     const rowBytes = Math.ceil((this.width * bitsPerPixel) / 8)
     const filterBytesPerPixel = Math.max(1, Math.ceil(bitsPerPixel / 8))
     const createRow = () => {
       const scanline = new Uint8Array(rowBytes + 1)
-      return { scanline, pixels: scanline.subarray(1) }
+      return { scanline, pixels: scanline.subarray(1), words: new DataView(scanline.buffer, 1) }
     }
     let current = createRow()
     let previous = createRow()
     const outputStride = region.width * bytesPerPixel(this.pixelFormat)
-    // Keep 32-row batches for narrow images. For wide rows, let the consumer
-    // work on up to 64 KiB (at least one row) while more scanlines inflate.
-    const rowsPerBlock = Math.min(
-      region.height,
-      outputStride <= 8192 ? scanlineBlockRows : Math.max(1, Math.floor(65_536 / outputStride)),
-    )
+    const rowsPerBlock = Math.min(region.height, decodeBlockRows(outputStride))
     let block = new Uint8Array(outputStride * rowsPerBlock)
+    const colors = packedPalette(this.#description)
+    let packed = colors ? new DataView(block.buffer) : undefined
     let blockHeight = 0
     let outputY = 0
     let filled = 0
     let row = 0
+    const tileRows = this.storage?.tile[1] ?? 1
 
     const outputBlock = (): PixelBlock => ({
       x: 0,
@@ -719,16 +854,23 @@ class PngDecoder implements ImageDecoder {
         chunkOffset += length
         if (filled !== scanline.byteLength) continue
 
-        unfilter(scanline, previous.pixels, filterBytesPerPixel)
+        unfilter(scanline, previous.pixels, filterBytesPerPixel, current.words, previous.words)
+        if (counter && row % tileRows === 0) counter.tiles++
         if (row >= region.y && row < region.y + region.height) {
-          convertRow(
-            current.pixels,
-            this.#description,
-            region.x,
-            region.width,
-            block,
-            blockHeight * outputStride,
-          )
+          const offset = blockHeight * outputStride
+          if (colors && packed) {
+            expandPaletteRow(
+              current.pixels,
+              colors,
+              this.#description.hasAlpha,
+              region.x,
+              region.width,
+              packed,
+              offset,
+            )
+          } else {
+            convertRow(current.pixels, this.#description, region.x, region.width, block, offset)
+          }
           blockHeight += 1
           if (blockHeight === rowsPerBlock) {
             // A late release must never authorize reuse of a newer block.
@@ -742,8 +884,10 @@ class PngDecoder implements ImageDecoder {
             outputY += blockHeight
             blockHeight = 0
             const remainingRows = region.height - outputY
-            if (remainingRows > 0 && (!released || remainingRows < rowsPerBlock))
+            if (remainingRows > 0 && (!released || remainingRows < rowsPerBlock)) {
               block = new Uint8Array(outputStride * Math.min(rowsPerBlock, remainingRows))
+              if (colors) packed = new DataView(block.buffer)
+            }
           }
         }
         const finished = current
@@ -898,59 +1042,97 @@ class PngDecoder implements ImageDecoder {
 }
 
 /**
- * 16-bit ICC profiles and cHRM plus gAMA convert to sRGB like 8-bit samples. 16-bit gAMA-only,
- * sRGB and cICP samples keep their native values and color signal.
+ * 16-bit ICC profiles and cHRM plus gAMA convert to sRGB like 8-bit samples. gAMA alone also
+ * converts for raw pixels. PNG output keeps the samples with their gAMA value. sRGB and cICP
+ * samples stay native unless the destination needs sRGB pixels.
  */
-const deepPngColorTransform = (description: PngDescription): DeepColorTransform | undefined => {
-  const gray = description.colorType === 0 && !description.hasAlpha
-  const signal = description.colorSignal.kind
-  if (signal === 'icc' && description.iccProfile)
+const deepPngColorTransform = (
+  description: PngDescription,
+  srgb: boolean,
+  raw: boolean,
+): DeepColorTransform | undefined => {
+  const gray = grayOnly(description)
+  const signal = description.colorSignal
+  if (signal.kind === 'icc' && description.iccProfile)
     return gray
       ? { kind: 'gray', table: parseGrayIccTransform16(description.iccProfile) }
       : {
           kind: 'rgb',
           transform:
-            (description.colorType === 0 || description.colorType === 4) &&
-            isGrayProfile(description.iccProfile)
-              ? parseGrayIccAsRgbTransform(description.iccProfile, 65_536)
-              : parseRgbIccTransform16(description.iccProfile),
+            description.colorType & 2
+              ? parseRgbIccTransform16(description.iccProfile)
+              : parseGrayIccAsRgbTransform(description.iccProfile, 65_536),
         }
-  if (signal !== 'chromaticities' || description.gamma === undefined) return undefined
-  return gray
-    ? { kind: 'gray', table: createPngGrayTransform16(description.gamma) }
-    : {
-        kind: 'rgb',
-        transform: createPngColorTransform(description.gamma, description.chromaticities, 65_536),
-      }
+  if (srgb && signal.kind === 'cicp' && signal.value[0] === 12)
+    return { kind: 'rgb', transform: createNclxSrgbTransform(12, 13, 65_536) }
+  if (signal.kind === 'chromaticities' && description.gamma !== undefined && !gray)
+    return {
+      kind: 'rgb',
+      transform: createPngColorTransform(description.gamma, signal.value, 65_536),
+    }
+  // A single curve suffices when no change of RGB primaries is required.
+  let gamma: number | undefined
+  if (signal.kind === 'chromaticities' || ((srgb || raw) && signal.kind === 'gamma'))
+    gamma = description.gamma
+  if (gamma !== undefined && signal.kind === 'gamma' && isSrgbGamma(gamma))
+    return {
+      kind: gray ? 'gray' : 'rgb',
+      table: Uint16Array.from({ length: 65_536 }, (_, value) => value),
+    }
+  if (srgb && signal.kind === 'cicp' && signal.value[1] === 8) gamma = 1
+  return gamma === undefined
+    ? undefined
+    : { kind: gray ? 'gray' : 'rgb', table: createPngGrayTransform16(gamma) }
 }
 
-const rasterDecoder = (
-  source: ImageSource,
+// APNG frames share the same color chunks. Build any conversion tables once per image.
+const pngColorRenderer = (
   description: PngDescription,
-  limits: ImageLimits,
   options: Readonly<DecoderOptions>,
-  decoding: PngDecoding,
-  inflate?: PngInflater,
-): ImageDecoder => {
-  const decoder = new PngDecoder(
-    source,
-    description,
-    limits,
-    decoding.accelerations,
-    inflate,
-    options.tolerantDecoding === false ? 0 : decoding.maxExtraInflatedBytes,
-  )
-  if (options.preserveIcc === true && description.iccProfile) return decoder
+): ((decoder: ImageDecoder) => ImageDecoder) | undefined => {
+  const { outputFormat } = options
+  const signal = description.colorSignal
+  const keep = options.preserveIcc && description.iccProfile
+  const raw = outputFormat === 'raw'
+  if (keep && signal.kind === 'cicp' && outputFormat && outputFormat !== 'png' && !raw)
+    throw unsupportedOperation(
+      'Only PNG output can keep both PNG cICP and its fallback ICC profile',
+    )
+  if (keep || (options.displayWindow && grayOnly(description))) return
+  const srgb = renderSrgb(options)
   if (description.bitDepth === 16) {
-    const deep = deepPngColorTransform(description)
-    return deep ? new ColorManagedDecoder16(decoder, deep) : decoder
+    const deep = deepPngColorTransform(description, srgb, raw && options.colorOutput !== 'preserve')
+    return deep && ((decoder) => new ColorManagedDecoder16(decoder, deep))
   }
-  if (description.colorTransform)
-    return new ColorManagedDecoder(decoder, description.colorTransform)
-  return description.grayTransform
-    ? new GrayColorManagedDecoder(decoder, description.grayTransform)
-    : decoder
+  let rgb = description.colorTransform
+  let gray = description.grayTransform
+  if (srgb && signal.kind === 'cicp' && signal.value[1] === 8) {
+    if (grayOnly(description)) gray = createPngGrayTransform(1)
+    else rgb = createPngColorTransform(1)
+  }
+  if (rgb) return (decoder) => new ColorManagedDecoder(decoder, rgb)
+  if (gray) return (decoder) => new GrayColorManagedDecoder(decoder, gray)
 }
+
+const rasterReader =
+  (
+    source: ImageSource,
+    limits: ImageLimits,
+    options: Readonly<DecoderOptions>,
+    decoding: PngDecoding,
+    inflate?: PngInflater,
+  ) =>
+  (raster: PngDescription, render?: (decoder: ImageDecoder) => ImageDecoder): ImageDecoder => {
+    const decoder = new PngDecoder(
+      source,
+      raster,
+      limits,
+      decoding.accelerations,
+      inflate,
+      options.tolerantDecoding === false ? 0 : decoding.maxExtraInflatedBytes,
+    )
+    return render ? render(decoder) : decoder
+  }
 
 const animationDecoder = async (
   source: ImageSource,
@@ -962,12 +1144,17 @@ const animationDecoder = async (
   lastIndex?: number,
 ): Promise<ImageAnimationDecoder> => {
   const { animation, width, height } = description
+  if (animation && lastIndex === undefined)
+    validateAnimationPixels(width, height, animation.frames.length, limits)
+  const read = rasterReader(source, limits, options, decoding, inflate)
+  const render = pngColorRenderer(description, options)
   if (!animation) {
-    const still = rasterDecoder(source, description, limits, options, decoding, inflate)
+    const still = read(description, render)
     return {
       width,
       height,
       pixelFormat: still.pixelFormat,
+      ...(still.colorSemantics && { colorSemantics: still.colorSemantics }),
       frameCount: 1,
       isStill: true,
       loop: 1,
@@ -976,9 +1163,13 @@ const animationDecoder = async (
       },
     }
   }
-  if (lastIndex === undefined)
-    validateAnimationPixels(width, height, animation.frames.length, limits)
   const { composePngAnimation } = await import('./png-animation.ts')
+  // OVER needs the previous pixel in the source color space. For replacement-only
+  // frames we can still convert just the changed rectangles as they arrive.
+  const renderCanvas =
+    render && description.hasAlpha && animation.frames.some((frame) => frame.over)
+      ? render
+      : undefined
   return composePngAnimation(
     width,
     height,
@@ -986,21 +1177,18 @@ const animationDecoder = async (
     animation,
     limits,
     (frame) =>
-      rasterDecoder(
-        source,
+      read(
         {
           ...description,
           width: frame.width,
           height: frame.height,
-          idat: frame.data,
+          imageData: frame.data,
           frames: 1,
           animation: undefined,
         },
-        limits,
-        options,
-        decoding,
-        inflate,
+        renderCanvas ? undefined : render,
       ),
+    renderCanvas,
     lastIndex,
   )
 }
@@ -1017,7 +1205,7 @@ export const createPngAnimationDecoder = async (
     await parsePng(
       source,
       limits,
-      true,
+      'decode',
       decoding.recoverPalette && options.tolerantDecoding !== false,
     ),
     limits,
@@ -1036,7 +1224,7 @@ export const createPngDecoder = async (
   const description = await parsePng(
     source,
     limits,
-    true,
+    'decode',
     decoding.recoverPalette && options.tolerantDecoding !== false,
   )
   const { frame } = options
@@ -1052,5 +1240,8 @@ export const createPngDecoder = async (
     }
   }
   // Without a selection, retain the default image even when it is a separate poster.
-  return rasterDecoder(source, description, limits, options, decoding, inflate)
+  const read = rasterReader(source, limits, options, decoding, inflate)
+  // Scientific measurements must retain the original 16-bit sample values.
+  if (decoding.native16 && description.bitDepth === 16) return read(description)
+  return read(description, pngColorRenderer(description, options))
 }

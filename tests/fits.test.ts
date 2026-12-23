@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import type { RasterSampleType } from '../src/raster.ts'
 import { openFits } from '../src/scientific/formats/fits.ts'
-import { ScientificReaderRegistry } from '../src/scientific/index.ts'
+import { nearestSpectralChannel, ScientificReaderRegistry } from '../src/scientific/index.ts'
 import { fitsReader } from '../src/scientific/readers/fits.ts'
 import { readRasterSample } from '../src/scientific/samples.ts'
-import { MemorySource, type ImageSource } from '../src/source.ts'
+import { encodeFitsCompressed } from '../src/scientific/writers/fits.ts'
+import { type ImageSource, MemorySource } from '../src/source.ts'
 
 type FixtureValue = string | boolean | number
 
@@ -141,10 +142,184 @@ class RecordingSource implements ImageSource {
 }
 
 describe('FITS scientific image arrays', () => {
+  it('preserves undefined value cards and comments without inventing a metadata value', async () => {
+    const raw =
+      'PDC_VAR =                      / PDC variability goodness metric for target'.padEnd(80)
+    const bytes = documentBytes({
+      primary: true,
+      bitpix: 8,
+      dimensions: [1],
+      values: [5],
+      extraCards: [raw, 'MISSING = '.padEnd(80), card('EMPTY', '')],
+    })
+    const document = await openFits(bytes)
+    const cards = document.hdus[0]?.cards
+    expect(cards?.find((card) => card.keyword === 'PDC_VAR')).toEqual({
+      kind: 'value',
+      keyword: 'PDC_VAR',
+      raw,
+      comment: 'PDC variability goodness metric for target',
+    })
+    const dataset = await document.openImage(0)
+    expect(dataset.metadata).not.toHaveProperty('PDC_VAR')
+    expect(dataset.metadata).not.toHaveProperty('MISSING')
+    expect(dataset.metadata).toHaveProperty('EMPTY', '')
+    expect(await readValues(dataset)).toEqual([5])
+  })
+
+  it('reads repeated record values, such as those of Hubble files, by their field names', async () => {
+    const records = ['EXTVER: 1', 'NAXES: 2', 'AXIS.1: 1', 'AXIS.2: 2']
+    const bytes = documentBytes({
+      primary: true,
+      bitpix: 16,
+      dimensions: [2],
+      values: [3, 4],
+      extraCards: records.map((record) => card('D2IM1', record)),
+    })
+    const document = await openFits(bytes)
+    // The cards keep the text of the file. Astropy 8.0.3 gives the same names and values.
+    const cards = document.hdus[0]?.cards.filter(({ keyword }) => keyword === 'D2IM1')
+    expect(cards?.map(({ value }) => value)).toEqual(records)
+    const image = await document.openImage(0)
+    expect(image.metadata).toMatchObject({
+      'D2IM1.EXTVER': '1',
+      'D2IM1.NAXES': '2',
+      'D2IM1.AXIS.1': '1',
+      'D2IM1.AXIS.2': '2',
+    })
+    expect(await readValues(image)).toEqual([3, 4])
+  })
+
+  it('keeps both ORIGIN strings in order and reports the first', async () => {
+    const first = card('ORIGIN', 'STScI-STSDAS', 'original pipeline')
+    const second = card('ORIGIN', 'NOAO-IRAF', 'later export')
+    const bytes = documentBytes({
+      primary: true,
+      bitpix: -32,
+      dimensions: [2, 1, 2],
+      values: [1, 2, 3, 4],
+      extraCards: [first, card('BSCALE', 2), second],
+    })
+    const document = await openFits(bytes)
+    const origins = document.hdus[0]?.cards.filter((entry) => entry.keyword === 'ORIGIN')
+    expect(origins?.map((entry) => entry.raw)).toEqual([first, second])
+    const image = await document.openImage(0)
+    expect(image.metadata).toMatchObject({ ORIGIN: 'STScI-STSDAS', BSCALE: '2' })
+    expect(await readValues(image, { z: 1 })).toEqual([6, 8])
+  })
+
+  it('reports the first of several origins in each HDU', async () => {
+    const first = card('ORIGIN', 'original')
+    const second = card('ORIGIN', 'export')
+    const image = { bitpix: 8, dimensions: [1], values: [7] }
+    const document = await openFits(
+      documentBytes(
+        { ...image, primary: true, extraCards: [first, second, first] },
+        { ...image, primary: false, extraCards: [second, second] },
+      ),
+    )
+    expect((await document.openImage(0)).metadata).toHaveProperty('ORIGIN', 'original')
+    expect((await document.openImage(1)).metadata).toHaveProperty('ORIGIN', 'export')
+  })
+
+  it.each([
+    ['NAXIS1', [card('NAXIS1', 2)]],
+    ['BITPIX', [card('BITPIX', 16)]],
+    ['BSCALE', [card('BSCALE', 1), card('BSCALE', 2)]],
+    ['BZERO', [card('BZERO', 1), card('BZERO', 'one')]],
+    ['BLANK', [card('BLANK', 1), card('BLANK', 2)]],
+    ['ZBITPIX', [card('ZBITPIX', 8), card('ZBITPIX', 16)]],
+    ['TFORM1', [card('TFORM1', '1J'), card('TFORM1', '1K')]],
+  ] as const)('rejects a second, different %s value', async (keyword, extraCards) => {
+    const bytes = documentBytes({
+      primary: true,
+      bitpix: 8,
+      dimensions: [1],
+      values: [1],
+      extraCards,
+    })
+    await expect(openFits(bytes)).rejects.toMatchObject({
+      code: 'INVALID_INPUT',
+      message: `FITS header repeats ${keyword}`,
+    })
+  })
+
+  it('takes the first value of a repeated keyword that does not describe the array', async () => {
+    const extraCards = [
+      ...[card('EXPTIME', 1.5), card('EXPTIME', 2.5), card('FILTER', 'F657N'), card('FILTER', 7)],
+      // An equal value decides nothing.
+      ...[card('NAXIS1', 1), card('BITPIX', 8), card('BSCALE', 2), card('BSCALE', 2)],
+    ]
+    const image = { primary: true, bitpix: 8, dimensions: [1], values: [4], extraCards }
+    const dataset = await (await openFits(documentBytes(image))).openImage(0)
+    // Astropy 8.0.3 reads 1.5 and F657N too.
+    expect(dataset.metadata).toMatchObject({ EXPTIME: '1.5', FILTER: 'F657N' })
+    expect(await readValues(dataset)).toEqual([8])
+  })
+
+  it('keeps an axis scale that is repeated with the same value, and drops a conflict', async () => {
+    const axis = async (second: number) => {
+      const extraCards = [
+        ...[card('CRPIX1', 1), card('CRVAL1', 10), card('CDELT1', 2), card('CDELT1', second)],
+      ]
+      const bytes = documentBytes({
+        primary: true,
+        bitpix: 8,
+        dimensions: [1],
+        extraCards,
+        values: [4],
+      })
+      const primary = { id: 'fits', source: new MemorySource(bytes) }
+      return (await fitsReader.open({ primary })).datasets[0]?.descriptor.axes[0]?.coordinates
+    }
+    expect(await axis(2)).toEqual({ type: 'linear', origin: 10, step: 2 })
+    expect(await axis(3)).toEqual({ type: 'index' })
+  })
+
+  it('reads regions of a file larger than the default input limit', async () => {
+    const [width, height] = [40_000, 20_000]
+    const header = hduBytes({ primary: true, bitpix: 16, dimensions: [width, height] })
+    let bytesRead = 0
+    // Every sample holds the low bits of its number. The file has 1.6 GB.
+    const source: ImageSource = {
+      size: header.length + Math.ceil((width * height * 2) / 2_880) * 2_880,
+      async read(offset, length) {
+        bytesRead += length
+        if (offset + length <= header.length) return header.subarray(offset, offset + length)
+        const at = offset - header.length
+        return Uint8Array.from({ length }, (_, i) => {
+          const sample = Math.floor((at + i) / 2) % 32_768
+          return (at + i) % 2 ? sample & 255 : sample >> 8
+        })
+      },
+    }
+    const document = await fitsReader.open({ primary: { id: 'mosaic', source } })
+    const dataset = await document.openDataset('hdu-0')
+    const at = { x: 39_998, y: 19_999, width: 2, height: 1 }
+    const blocks = dataset.readPlane({ displayAxes: ['x', 'y'], fixedIndices: [], ...at })
+    const values: number[] = []
+    for await (const { data } of blocks)
+      for (let i = 0; i < data.length; i += 2)
+        values.push((data[i] ?? 0) * 256 + (data[i + 1] ?? 0))
+    const first = (at.y * width + at.x) % 32_768
+    expect(values).toEqual([first, first + 1])
+    expect(bytesRead).toBeLessThan(10_000)
+    // A limit that the caller sets still counts.
+    await expect(openFits(source, { maxInputBytes: 1_000_000 })).rejects.toMatchObject({
+      code: 'LIMIT_EXCEEDED',
+    })
+    await expect(
+      openFits(source, { maxPixels: 1_000_000 }).then((d) => d.openImage(0)),
+    ).rejects.toMatchObject({
+      code: 'LIMIT_EXCEEDED',
+    })
+  })
+
   it.each([
     [8, 'uint8', [0, 127, 255]],
     [16, 'int16', [-32_768, 0, 32_767]],
     [32, 'int32', [-2_000_000_000, 0, 2_000_000_000]],
+    [64, 'int64', [-Number.MAX_SAFE_INTEGER, 0, Number.MAX_SAFE_INTEGER]],
     [-32, 'float32', [-1.5, 0.25, 100.5]],
     [-64, 'float64', [-1.25, Math.PI, 1e100]],
   ] as const)('decodes BITPIX=%i big-endian samples as %s', async (bitpix, sampleType, values) => {
@@ -212,6 +387,21 @@ describe('FITS scientific image arrays', () => {
       comment: 'slash / remains in comment',
     })
     expect(await readValues(await document.openImage(1))).toEqual([1, 2, 3, 4])
+  })
+
+  it('preserves bytes when BLANK is outside the stored domain', async () => {
+    const fits = await openFits(
+      documentBytes({
+        primary: true,
+        bitpix: 8,
+        dimensions: [3],
+        values: [0, 255, 123],
+        extraCards: [card('BLANK', -9999)],
+      }),
+    )
+    const image = await fits.openImage(0)
+    expect(image.sampleType).toBe('uint8')
+    expect(await readValues(image)).toEqual([0, 255, 123])
   })
 
   it('applies BSCALE/BZERO, preserves unsigned conventions, and maps integer BLANK to NaN', async () => {
@@ -283,6 +473,24 @@ describe('FITS scientific image arrays', () => {
     expect(source.reads.every(({ length }) => length < bytes.byteLength)).toBe(true)
   })
 
+  it('shares the header budget across extensions without counting image data', async () => {
+    const bytes = documentBytes(
+      { primary: true, bitpix: 8, dimensions: [1], values: [3] },
+      {
+        primary: false,
+        bitpix: 8,
+        dimensions: [1],
+        values: [7],
+        extraCards: Array.from({ length: 36 }, () => card('HISTORY', undefined, 'data reduction')),
+      },
+    )
+    await expect(openFits(bytes, { maxHeaderBlocks: 2 })).rejects.toMatchObject({
+      code: 'LIMIT_EXCEEDED',
+    })
+    const doc = await openFits(bytes, { maxHeaderBlocks: 3 })
+    expect(await readValues(await doc.openImage(1))).toEqual([7])
+  })
+
   it('enumerates image HDUs and preserves arbitrary FITS rank in ScientificDataset', async () => {
     const values = Array.from({ length: 2 * 2 * 2 * 2 }, (_, index) => index)
     const bytes = documentBytes({
@@ -305,7 +513,7 @@ describe('FITS scientific image arrays', () => {
     expect(document.datasets.map(({ id }) => id)).toEqual(['hdu-0'])
     expect(document.datasets[0]?.identity).toMatchObject({
       kind: 'scientific-dataset',
-      reader: { id: 'purejsimage/fits', version: '1.0.0' },
+      reader: { id: 'purejsimage/fits', version: '1.1.0' },
       datasetId: 'hdu-0',
       resources: [{ id: 'ranked', identity: { size: bytes.byteLength } }],
     })
@@ -333,8 +541,8 @@ describe('FITS scientific image arrays', () => {
     for await (const block of dataset.readPlane({
       displayAxes: ['x', 'y'],
       fixedIndices: [
-        { axisId: 'axis-3', index: 1 },
         { axisId: 'axis-4', index: 1 },
+        { axisId: 'axis-3', index: 0 },
       ],
     })) {
       blocks.push(block)
@@ -342,10 +550,148 @@ describe('FITS scientific image arrays', () => {
     const block = blocks[0]
     if (block === undefined) throw new Error('FITS scientific block is missing')
     const view = new DataView(block.data.buffer, block.data.byteOffset, block.data.byteLength)
-    expect([0, 2, 4, 6].map((offset) => view.getInt16(offset, false))).toEqual([12, 13, 14, 15])
+    expect([0, 2, 4, 6].map((offset) => view.getInt16(offset, false))).toEqual([8, 9, 10, 11])
 
     const direct = await openFits(bytes)
     await expect(direct.openImage(0)).rejects.toMatchObject({ code: 'UNSUPPORTED_OPERATION' })
+  })
+
+  const skyAxes = async (header: Record<string, number | string>) => {
+    const sky = { CTYPE1: 'RA---TAN', CTYPE2: 'DEC--TAN', CRVAL1: 10, CRVAL2: 20, CRPIX1: 3 }
+    const bytes = hduBytes({
+      primary: true,
+      bitpix: 8,
+      dimensions: [4, 3],
+      values: new Array<number>(12).fill(0),
+      extraCards: Object.entries({ ...sky, CRPIX2: 1.5, ...header }).map(([key, value]) =>
+        card(key, value),
+      ),
+    })
+    const doc = await fitsReader.open({ primary: { id: 'sky', source: new MemorySource(bytes) } })
+    return (await doc.openDataset('hdu-0')).descriptor
+  }
+
+  const wavelengthCube = async (matrix: Record<string, number | string>) => {
+    const bytes = await encodeFitsCompressed({
+      compression: 'RICE_1',
+      dimensions: [1, 1, 3],
+      values: Uint8Array.of(5, 50, 100),
+      header: { CTYPE3: 'WAVE', CUNIT3: 'nm', CRPIX3: 2, CRVAL3: 540, CDELT3: 10, ...matrix },
+    })
+    const document = await fitsReader.open({
+      primary: { id: 'cube', source: new MemorySource(bytes) },
+    })
+    return document.openDataset('hdu-1')
+  }
+
+  it('selects the correct wavelength on separable descending PC and CD axes', async () => {
+    for (const matrix of [
+      { PC3_3: -1, PC3_1: 0 },
+      { CD3_3: -10, CD1_1: 1, CD2_2: 1 },
+    ] as const) {
+      const dataset = await wavelengthCube(matrix)
+      expect(dataset.descriptor.axes[2]?.coordinates).toEqual({
+        type: 'linear',
+        origin: 550,
+        step: -10,
+      })
+      expect(dataset.descriptor.axes[2]?.calibration).toMatchObject({
+        locator: expect.stringContaining('PC3_3' in matrix ? 'PC3_3' : 'CD3_3'),
+      })
+      expect(nearestSpectralChannel(dataset, 530, 'axis-3')).toMatchObject({
+        channel: 2,
+        selected: 530,
+      })
+    }
+  })
+
+  it.each(['VRAD', 'VOPT'])('selects %s channels at the default linear FITS step', async (type) => {
+    const bytes = hduBytes({
+      primary: true,
+      bitpix: 8,
+      dimensions: [1, 1, 3],
+      values: [5, 50, 100],
+      extraCards: [
+        card('CTYPE3', type),
+        card('CUNIT3', 'km/s'),
+        card('CRPIX3', 2),
+        card('CRVAL3', 10),
+      ],
+    })
+    const doc = await fitsReader.open({ primary: { id: 'cube', source: new MemorySource(bytes) } })
+    const dataset = await doc.openDataset('hdu-0')
+    expect(dataset.descriptor.axes[2]?.kind).toBe('spectral')
+    expect(nearestSpectralChannel(dataset, 11, 'axis-3')).toMatchObject({
+      channel: 2,
+      selected: 11,
+      unit: 'km/s',
+    })
+  })
+
+  it('omits linear calibration for coupled axes without rejecting the cube', async () => {
+    for (const key of ['PC3_1', 'PC1_3', 'CD3_1', 'CD1_3']) {
+      const dataset = await wavelengthCube({
+        [key.startsWith('CD') ? 'CD3_3' : 'PC3_3']: -1,
+        [key]: 0.25,
+      })
+      expect(dataset.descriptor.axes[2]?.coordinates).toEqual({ type: 'index' })
+      expect(dataset.descriptor.axes[2]?.calibration).toBeUndefined()
+      expect(() => nearestSpectralChannel(dataset, 530, 'axis-3')).toThrow(/calibration/)
+    }
+  })
+
+  // Expected steps are `proj_plane_pixel_scales` of Astropy 8.
+  it.each([
+    [
+      'a turned CD matrix beside CDELT',
+      { CDELT1: 1, CDELT2: 1, CD1_1: -9.0786e-6, CD1_2: 6.4e-6, CD2_1: 6.4e-6, CD2_2: 9.0786e-6 },
+      [1.1107699039855195e-5, 1.1107699039855195e-5],
+      'deg',
+    ],
+    [
+      'a PC matrix',
+      { CDELT1: -2e-3, CDELT2: 3e-3, PC1_1: 0.6, PC1_2: -0.8, PC2_1: 0.8, PC2_2: 0.6 },
+      [0.002683281572999748, 0.002408318915758459],
+      'deg',
+    ],
+    ['CROTA', { CDELT1: -2e-3, CDELT2: 3e-3, CROTA2: 30 }, [2e-3, 3e-3], 'deg'],
+    ['arcseconds', { CDELT1: -2, CDELT2: 3, CUNIT1: 'arcsec', CUNIT2: 'arcsec' }, [2, 3], 'arcsec'],
+  ] as const)('states the pixel size on the sky for %s', async (_, header, steps, unit) => {
+    const { axes } = await skyAxes(header)
+    for (const [i, reference] of [3, 1.5].entries()) {
+      const { coordinates, ...axis } = axes[i] ?? {}
+      expect(axis).toMatchObject({ unit, name: i ? 'Y offset' : 'X offset' })
+      if (coordinates?.type !== 'linear') throw new Error('The axis has no step')
+      expect(coordinates.step).toBeCloseTo(steps[i] ?? 0, 16)
+      expect(coordinates.origin).toBeCloseTo((1 - reference) * (steps[i] ?? 0), 15)
+    }
+  })
+
+  it('gives no unit to a pixel whose size on the sky is unknown', async () => {
+    for (const header of [
+      { CUNIT1: 'deg', CUNIT2: 'deg' },
+      { CDELT1: 1, CDELT2: 1, CUNIT1: 'deg', CUNIT2: 'arcsec', PC1_2: 0.1, PC2_1: 0.1 },
+    ])
+      for (const { coordinates, unit } of (await skyAxes(header)).axes)
+        expect([coordinates, unit]).toEqual([{ type: 'index' }, undefined])
+  })
+
+  it('does not fall back to CDELT for invalid or unsupported WCS', async () => {
+    for (const cards of [
+      { PC003003: -1 },
+      { PC03_3: -1 },
+      { PC3_3: 0 },
+      { PC3_3: 'unknown' },
+      { PC3_3: -1, CD3_3: 10 },
+      { CD1_1: 1, CD2_2: 1 },
+      { WCSAXES: 2 },
+      { CTYPE3: 'WAVE-LOG' },
+      { CROTA3: 10 },
+    ] as const) {
+      const dataset = await wavelengthCube(cards)
+      expect(dataset.descriptor.axes[2]?.coordinates).toEqual({ type: 'index' })
+      expect(dataset.descriptor.axes[2]?.calibration).toBeUndefined()
+    }
   })
 
   it('rejects malformed headers, unsafe arrays, unsupported HDUs, and truncated data', async () => {
@@ -375,7 +721,13 @@ describe('FITS scientific image arrays', () => {
     })
 
     const int64 = await openFits(
-      documentBytes({ primary: true, bitpix: 64, dimensions: [1], values: [1] }),
+      documentBytes({
+        primary: true,
+        bitpix: 64,
+        dimensions: [1],
+        values: [1],
+        extraCards: [card('BSCALE', 2)],
+      }),
     )
     await expect(int64.openImage(0)).rejects.toMatchObject({ code: 'UNSUPPORTED_OPERATION' })
 

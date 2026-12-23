@@ -1,7 +1,9 @@
 import type { AbortOptions } from './abort.ts'
 import { throwIfAborted } from './abort.ts'
 import { invalidInput } from './errors.ts'
+import { halfFloat } from './float16.ts'
 import type { PixelBlock } from './pixel.ts'
+import type { ScientificPlaneStorage } from './scientific/dataset.ts'
 
 export type RasterSampleType =
   | 'uint8'
@@ -38,14 +40,23 @@ export interface RasterBlock {
   readonly release?: () => void
 }
 
+/** What a decoder raises while it works. `ScientificStorageCounts` says what the numbers mean. */
+export interface DecodeCounter {
+  tiles: number
+  starts: number
+}
+
 export interface RasterDecoder {
   readonly width: number
   readonly height: number
   readonly format: RasterFormat
+  /** How the file stores the pixels. A decoder that states it also raises `counter`. */
+  readonly storage?: ScientificPlaneStorage
   decode(request?: RasterDecodeRequest): AsyncIterable<RasterBlock>
 }
 
 export interface RasterDecodeRequest extends AbortOptions {
+  readonly counter?: DecodeCounter
   readonly x?: number
   readonly y?: number
   readonly width?: number
@@ -69,15 +80,6 @@ export const rasterSampleBytes = (sampleType: RasterSampleType): 1 | 2 | 4 | 8 =
     return 4
   }
   return 8
-}
-
-const halfFloat = (bits: number): number => {
-  const sign = (bits & 0x8000) === 0 ? 1 : -1
-  const exponent = (bits >>> 10) & 0x1f
-  const fraction = bits & 0x03ff
-  if (exponent === 0) return sign * 2 ** -14 * (fraction / 1024)
-  if (exponent === 0x1f) return fraction === 0 ? sign * Number.POSITIVE_INFINITY : Number.NaN
-  return sign * 2 ** (exponent - 15) * (1 + fraction / 1024)
 }
 
 const readSample = (

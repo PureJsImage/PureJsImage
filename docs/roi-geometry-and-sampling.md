@@ -4,6 +4,8 @@
 applications. They do not depend on DOM, Canvas, SVG, React, or application state, and they do not
 read dataset pixels. The API is provisional while the package remains alpha.
 
+For a worked example across two frames, see [registered EDS spectra](measurement-registered.md). The same pixel boundaries define [patch ownership](measurement-patches.md).
+
 ## Coordinate semantics
 
 An ROI names exactly two ordered display axes: horizontal then vertical. Every other non-singleton
@@ -22,10 +24,10 @@ pixelCoordinate = (physical - origin) / step + 0.5
 Numeric lookup calibration is linearly interpolated between sample centers and may ascend or
 descend, but it must be strictly monotonic for physical-to-pixel conversion. Index, labeled,
 repeated-value, and non-monotonic axes reject physical ROI geometry. Units must match the axis units
-exactly; PureJsImage does not silently convert `nm` to `um` or otherwise guess compatibility.
+exactly; PureJsImage does not silently convert `nm` to `µm` or otherwise guess compatibility.
 
-For example, an `x` axis with `{ origin: 10, step: 2, unit: 'um' }` maps pixel centers `0.5`, `1.5`,
-and `2.5` to `10`, `12`, and `14 um`.
+For example, an `x` axis with `{ origin: 10, step: 2, unit: 'µm' }` maps pixel centers `0.5`, `1.5`,
+and `2.5` to `10`, `12`, and `14 µm`.
 
 ## Geometry and canonical data
 

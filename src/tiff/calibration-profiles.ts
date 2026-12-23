@@ -1,5 +1,6 @@
 import { invalidInput } from '../errors.ts'
 import type { ScientificCalibrationEvidenceKind } from '../scientific/dataset.ts'
+import { plainUnit } from '../units.ts'
 import type { TiffProfile, TiffProfileContext } from './profiles.ts'
 import type { TiffDirectory, TiffDocument, TiffTagValue } from './types.ts'
 
@@ -101,6 +102,13 @@ export interface TiffAcquisitionMetadata {
 export interface TiffCalibrationProfileValue {
   readonly profileId: string
   readonly directories: readonly TiffDirectoryCalibration[]
+  readonly imageJStack?: {
+    readonly channels: number
+    readonly slices: number
+    readonly frames: number
+    readonly interval?: number
+    readonly timeUnit?: string
+  }
   readonly pageAxis?: TiffPageAxisCalibration
   readonly acquisition?: TiffAcquisitionMetadata
   readonly rawMetadata: {
@@ -154,17 +162,8 @@ const readNumber = async (directory: TiffDirectory, tag: number): Promise<number
 
 const normalizedUnit = (value: string): string => {
   const normalized = value.trim()
-  const lowercase = normalized.toLowerCase().replaceAll('μ', 'µ')
-  if (
-    lowercase === 'um' ||
-    lowercase === 'µm' ||
-    lowercase === 'micron' ||
-    lowercase === 'microns' ||
-    lowercase === 'micrometer' ||
-    lowercase === 'micrometers'
-  ) {
-    return 'µm'
-  }
+  const lowercase = plainUnit(normalized.toLowerCase())
+  if (lowercase === 'µm') return lowercase
   if (lowercase === 'nanometer' || lowercase === 'nanometers') return 'nm'
   if (lowercase === 'millimeter' || lowercase === 'millimeters') return 'mm'
   if (lowercase === 'centimeter' || lowercase === 'centimeters') return 'cm'
@@ -369,7 +368,11 @@ const parseImageJDescription = (description: string): ReadonlyMap<string, string
     const separator = line.indexOf('=')
     if (separator < 1) continue
     const key = line.slice(0, separator).trim().toLowerCase()
-    const value = line.slice(separator + 1).trim()
+    // ImageJ reads and writes these lines as Java properties, with escapes such as \\u00B5.
+    const value = line
+      .slice(separator + 1)
+      .trim()
+      .replace(/\\u([\da-f]{4})/giu, (_, code: string) => String.fromCharCode(parseInt(code, 16)))
     if (key.length !== 0 && value.length !== 0 && !entries.has(key)) entries.set(key, value)
   }
   return entries
@@ -494,19 +497,18 @@ const openImageJTiffCalibration = async (
   const frames = parsedPositiveInteger(values, 'frames', 1)
   const spacing = parsedFinite(values, 'spacing')
   const zOriginPixels = parsedFinite(values, 'zorigin') ?? 0
+  const stack =
+    images === document.topLevelDirectories.length &&
+    images === channels * slices * frames &&
+    !['images', 'channels', 'slices', 'frames'].some((key) =>
+      invalidPositiveIntegerEntry(values, key),
+    )
+  const interval = parsedFinite(values, 'finterval')
   let pageAxis: TiffPageAxisCalibration | undefined
   if (images !== channels * slices * frames) {
     warnings.push('ImageJ images does not equal channels*slices*frames')
   }
-  if (
-    unit !== 'px' &&
-    spacing !== undefined &&
-    spacing > 0 &&
-    slices === document.topLevelDirectories.length &&
-    images === slices &&
-    channels === 1 &&
-    frames === 1
-  ) {
+  if (unit !== 'px' && spacing !== undefined && spacing > 0 && stack && slices > 1) {
     pageAxis = Object.freeze({
       axisId: 'z',
       length: slices,
@@ -520,13 +522,25 @@ const openImageJTiffCalibration = async (
     })
   } else if (spacing !== undefined || slices > 1) {
     warnings.push(
-      'ImageJ Z calibration was not applied because the page count is not a simple single-channel Z stack',
+      'ImageJ Z calibration needs consistent dimensions, physical units and positive spacing',
     )
   }
   const raw: Record<string, TiffCalibrationMetadataValue> = {}
   for (const [key, value] of values) raw[key] = value
   return Object.freeze({
     profileId: 'imagej-tiff-calibration',
+    ...(stack && images > 1
+      ? {
+          imageJStack: Object.freeze({
+            channels,
+            slices,
+            frames,
+            ...(interval !== undefined && interval > 0
+              ? { interval, timeUnit: values.get('tunit') || 's' }
+              : {}),
+          }),
+        }
+      : {}),
     directories: Object.freeze(directories),
     ...(pageAxis === undefined ? {} : { pageAxis }),
     ...(await acquisitionMetadata(directory).then((value) =>

@@ -8,6 +8,7 @@ This document defines the implemented boundary of the first-party QOI codec.
 - [x] QOI Specification v1 header and end marker
 - [x] Three-channel RGB and four-channel RGBA files
 - [x] sRGB with linear alpha and all-channels-linear colorspace fields
+- [x] Keep linear samples on a default QOI round trip and convert them for sRGB output.
 - [x] `QOI_OP_INDEX`
 - [x] `QOI_OP_DIFF`
 - [x] `QOI_OP_LUMA`
@@ -15,6 +16,8 @@ This document defines the implemented boundary of the first-party QOI codec.
 - [x] `QOI_OP_RGB`
 - [x] `QOI_OP_RGBA`
 - [x] Sequential bounded-row output
+- [x] Region decode. Every row up to the end of the file is still read, because each pixel
+  depends on the ones before it.
 
 ## Encode
 

@@ -1,5 +1,5 @@
 import { throwIfAborted } from '../../abort.ts'
-import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { checkFileEnd, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import type { RasterSampleType } from '../../raster.ts'
 import { rasterSampleBytes } from '../../raster.ts'
 import { readExactly, type ImageSource } from '../../source.ts'
@@ -33,7 +33,7 @@ export interface NiftiReaderOptions {
 const defaults: Readonly<NiftiReaderLimits> = Object.freeze({
   maxInputBytes: 1_073_741_824,
   maxDecodedBytes: 2_147_483_648,
-  maxElements: 1_000_000_000,
+  maxElements: Number.MAX_SAFE_INTEGER,
   maxRegionBytes: 67_108_864,
   maxReadOperations: 1_048_576,
   rowsPerBlock: 32,
@@ -219,6 +219,7 @@ const parseNifti = (
     bytes.subarray(detected.version === 1 ? 148 : 240, detected.version === 1 ? 228 : 320),
   )
   const payloadBytes = elements * rasterSampleBytes(type)
+  checkFileEnd(dataOffset + payloadBytes, sourceSize)
   if (!Number.isSafeInteger(payloadBytes) || dataOffset + payloadBytes !== sourceSize) {
     throw invalidInput('NIfTI payload size does not match its dimensions')
   }
@@ -496,6 +497,9 @@ export const niftiReaderDescriptor: ScientificReaderDescriptor = Object.freeze({
 
 export const createNiftiReader = (options: Readonly<NiftiReaderOptions> = {}): ScientificReader => {
   const limits = resolveLimits(options.limits)
+  // Only a gzip file is held in memory, so only that has a default size limit.
+  const { maxInputBytes = Number.MAX_SAFE_INTEGER, maxDecodedBytes = Number.MAX_SAFE_INTEGER } =
+    options.limits ?? {}
   return Object.freeze({
     descriptor: niftiReaderDescriptor,
     async probe(context: Readonly<ScientificOpenContext>) {
@@ -540,14 +544,14 @@ export const createNiftiReader = (options: Readonly<NiftiReaderOptions> = {}): S
     },
     async open(context: Readonly<ScientificOpenContext>): Promise<ScientificDocument> {
       throwIfAborted(context.signal)
-      if (context.primary.source.size > limits.maxInputBytes)
-        throw limitExceeded('NIfTI input exceeds maxInputBytes')
       const prefix = await context.primary.source.read(
         0,
         2,
         context.signal === undefined ? {} : { signal: context.signal },
       )
       const compressed = prefix[0] === gzipMagic[0] && prefix[1] === gzipMagic[1]
+      if (context.primary.source.size > (compressed ? limits.maxInputBytes : maxInputBytes))
+        throw limitExceeded('NIfTI input exceeds maxInputBytes')
       const source: ImageSource = compressed
         ? await boundedGzipSource(
             context.primary.source,
@@ -556,7 +560,7 @@ export const createNiftiReader = (options: Readonly<NiftiReaderOptions> = {}): S
             context.signal,
           )
         : context.primary.source
-      if (source.size > limits.maxDecodedBytes)
+      if (source.size > (compressed ? limits.maxDecodedBytes : maxDecodedBytes))
         throw limitExceeded('NIfTI decoded input exceeds maxDecodedBytes')
       const bytes = await readExactly(
         source,

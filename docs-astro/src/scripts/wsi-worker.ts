@@ -225,12 +225,8 @@ const decodeTile = async (job: TileJob): Promise<void> => {
         block.release?.()
       }
     }
-    const bitmap = await createImageBitmap(new ImageData(rgba, width, height))
     controllers.delete(requestId)
-    if (job.openSerial !== openSerial || controller.signal.aborted) {
-      bitmap.close()
-      return
-    }
+    if (job.openSerial !== openSerial || controller.signal.aborted) return
     tilesDecoded += 1
     post(
       {
@@ -242,10 +238,10 @@ const decodeTile = async (job: TileJob): Promise<void> => {
         width,
         height,
         decodeMilliseconds: performance.now() - started,
-        bitmap,
+        pixels: rgba,
         stats: currentStats(),
       },
-      [bitmap],
+      [rgba.buffer],
     )
   } catch (cause) {
     controllers.delete(requestId)

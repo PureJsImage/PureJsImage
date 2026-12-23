@@ -1,31 +1,23 @@
 import { throwIfAborted } from '../../abort.ts'
+import { enviPlace } from '../../envi-map.ts'
 import { invalidInput } from '../../errors.ts'
 import { normalizeScientificMetadataObject } from '../dataset.ts'
 import { toScientificDataset } from '../dataset-adapters.ts'
 import { openEnvi } from '../formats/envi.ts'
+
 export {
-  renderEnviClassification,
   type EnviClassificationRenderedImage,
   type EnviClassificationRenderOptions,
+  renderEnviClassification,
 } from '../classification.ts'
-import type {
-  ScientificDocument,
-  ScientificOpenContext,
-  ScientificReader,
-  ScientificReaderDescriptor,
-} from '../reader.ts'
+
+import type { ScientificDocument, ScientificOpenContext, ScientificReader } from '../reader.ts'
+import { enviReaderDescriptor } from './envi-descriptor.ts'
 import { descriptorWithFormatMetadata, resourceHasHint, singleDatasetDocument } from './shared.ts'
 
 const enviProbeBytes = 1_024
 
-export const enviReaderDescriptor: ScientificReaderDescriptor = Object.freeze({
-  id: 'purejsimage/envi',
-  version: '1.0.0',
-  format: 'ENVI',
-  extensions: Object.freeze(['hdr', 'img', 'dat', 'raw']),
-  mediaTypes: Object.freeze(['application/x-envi']),
-  capabilities: Object.freeze({ resources: 'header-data-pair', datasets: 'single', axes: 'xyc' }),
-})
+export { enviReaderDescriptor }
 
 const isEnviHeader = (bytes: Uint8Array): boolean => {
   let text: string
@@ -57,16 +49,31 @@ const resolvePair = async (context: Readonly<ScientificOpenContext>, primaryProb
     throw invalidInput('ENVI requires a companion resolver for its header/data pair')
   }
   if (headerPrimary) {
-    const data = await context.companions.resolve(
-      {
-        kind: 'role',
-        role: 'data',
-        ...(primaryName?.toLowerCase().endsWith('.hdr') === true
-          ? { relativeName: primaryName.slice(0, -4) }
-          : {}),
-      },
-      { ...(context.signal === undefined ? {} : { signal: context.signal }) },
-    )
+    const base = primaryName?.toLowerCase().endsWith('.hdr') ? primaryName.slice(0, -4) : undefined
+    const resolve = (relativeName?: string) =>
+      context.companions?.resolve(
+        { kind: 'role', role: 'data', ...(relativeName === undefined ? {} : { relativeName }) },
+        context.signal === undefined ? {} : { signal: context.signal },
+      )
+    let data = await resolve(base)
+    // A .bin sibling can match an ENVI header. On its own .bin needs full reader discovery.
+    // Files named after their sample order count only when none of the usual names exists.
+    for (const suffixes of [
+      ['.raw', '.img', '.dat', '.bin'],
+      ['.bsq', '.bil', '.bip', '.sli'],
+    ]) {
+      if (!base || (data && data.name !== base)) break
+      let found: typeof data
+      for (const suffix of suffixes) {
+        const candidate = await resolve(base + suffix)
+        if (!candidate) continue
+        if ((found && candidate.id !== found.id) || (data && candidate.id !== data.id))
+          throw invalidInput('ENVI binary companion is ambiguous')
+        found = candidate
+      }
+      data = found ?? data
+      if (data) break
+    }
     if (data === undefined) throw invalidInput('ENVI binary companion is missing')
     return Object.freeze({ header: context.primary, data })
   }
@@ -115,18 +122,7 @@ export const enviReader: ScientificReader = Object.freeze({
       return Object.freeze({ confidence: 0, reason: 'ENVI header/data pairing is unavailable' })
     }
     if (headerPrimary) {
-      const dataName = context.primary.name?.toLowerCase().endsWith('.hdr')
-        ? context.primary.name.slice(0, -4)
-        : undefined
-      const data = await context.companions.resolve(
-        {
-          kind: 'role',
-          role: 'data',
-          ...(dataName === undefined ? {} : { relativeName: dataName }),
-        },
-        { ...(context.signal === undefined ? {} : { signal: context.signal }) },
-      )
-      if (data === undefined) throw invalidInput('ENVI binary companion is missing')
+      await resolvePair(context, primaryProbe)
     } else {
       const primaryName = context.primary.name
       if (primaryName === undefined) {
@@ -165,8 +161,8 @@ export const enviReader: ScientificReader = Object.freeze({
     const pair = await resolvePair(context)
     const legacy = await openEnvi({
       header: pair.header.source,
+      ...(context.signal === undefined ? {} : { signal: context.signal }),
       data: pair.data.source,
-      maxInputBytes: Math.max(pair.header.source.size, pair.data.source.size),
     })
     const mapInfo = mapInfoMetadata(legacy.metadata['map info'])
     const formatMetadata = normalizeScientificMetadataObject({
@@ -182,10 +178,23 @@ export const enviReader: ScientificReader = Object.freeze({
       ...(mapInfo === undefined ? {} : { mapInfo }),
       fields: legacy.metadata,
     })
+    const place = enviPlace(legacy.metadata)
     const dataset = descriptorWithFormatMetadata(
-      toScientificDataset(legacy, { semanticSingletonAxes: ['channel'] }),
+      toScientificDataset(legacy, {
+        semanticSingletonAxes: ['channel'],
+        calibrationEvidence: {
+          channel: {
+            kind: 'sidecar',
+            resourceId: pair.header.id,
+            locator: legacy.channels[0]?.spectral?.unit
+              ? 'wavelength, wavelength units'
+              : 'wavelength',
+          },
+        },
+      }),
       'purejsimage:envi',
       formatMetadata,
+      place,
     )
     return singleDatasetDocument({
       context,

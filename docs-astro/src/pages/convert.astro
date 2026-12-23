@@ -1,0 +1,34 @@
+---
+import ImageApp from '../components/app/ImageApp.astro'
+import SiteLayout from '../layouts/SiteLayout.astro'
+---
+
+<SiteLayout
+  title="Convert images in the browser, with a size limit | PureJsImage"
+  description="Convert photos, TIFF and scientific files to WebP, JPEG, PNG, AVIF or GIF. Set a size in pixels or bytes and see what the new file no longer holds."
+  canonical="https://purejsimage.com/convert/"
+  current="convert/"
+>
+  <main id="main">
+    <ImageApp state="convert" title="Convert an image" />
+    <div class="container app-page">
+      <h2>What it reads and writes</h2>
+      <table>
+        <thead><tr><th>You want</th><th>Choose</th></tr></thead>
+        <tbody>
+          <tr><td>A small photo for a website</td><td>WebP or AVIF, with a largest width</td></tr>
+          <tr><td>A photo that opens everywhere</td><td>JPEG</td></tr>
+          <tr><td>A screenshot or a drawing</td><td>PNG or WebP with every pixel kept</td></tr>
+          <tr><td>A file under a limit, such as 200 KB</td><td>Any picture format, with a largest file size</td></tr>
+          <tr><td>The measured values of a scientific image</td><td>TIFF, COG or NPY</td></tr>
+        </tbody>
+      </table>
+      <p>It opens JPEG, PNG, WebP, AVIF, GIF, TIFF, JPEG XL and many <a href="/scientific-formats/">scientific formats</a>. HEIC photos need a separate decoder that you add yourself, so this page does not open them.</p>
+      <h2>What can be lost</h2>
+      <p>The list next to the picture names every change. Common ones are camera details, transparency in a JPEG, frames of an animation, and measured values that became colors.</p>
+      <h2>Do the same in code</h2>
+      <p>The Code tab shows the call for your settings. To convert files on your computer, run <code>npx purejsimage convert photo.png photo.webp --width 1200</code>.</p>
+      <p>For a folder of photos, <a href="/docs/agents/#skill">give your coding agent the image skill</a> and ask it to check the size of every copy.</p>
+    </div>
+  </main>
+</SiteLayout>

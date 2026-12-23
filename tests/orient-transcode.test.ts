@@ -3,6 +3,7 @@ import { once } from 'node:events'
 import { mkdtemp, open, readdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { getDefaultHighWaterMark } from 'node:stream'
 import { createDeflate, inflateSync } from 'node:zlib'
 import { PNG } from 'pngjs'
 import { expect, it } from 'vitest'
@@ -12,11 +13,11 @@ import { wasmWebpAccelerator } from '../src/accelerator-entries/wasm-webp-node.t
 import { jpegCodec } from '../src/codec-entries/jpeg.ts'
 import { pngCodec } from '../src/codec-entries/png.ts'
 import { webpCodec } from '../src/codec-entries/webp.ts'
-import type { DeflateEncoder } from '../src/runtime.ts'
 import { createNodeImageLibrary } from '../src/node-image.ts'
 import { createNodeRuntime, NodeTemporaryStore } from '../src/node-runtime.ts'
 import { createOrientationTransform } from '../src/orient.ts'
 import type { PixelBlock } from '../src/pixel.ts'
+import type { DeflateEncoder } from '../src/runtime.ts'
 
 const codecs = [jpegCodec, pngCodec, webpCodec]
 const reference = createNodeImageLibrary(codecs)
@@ -44,7 +45,7 @@ it('preserves the complete oriented JPEG on partial tiles', async () => {
     expect((await image.metadata()).orientation).toBe(6)
     const output = await image.autoOrient().jpeg({ quality: 80 }).toBuffer()
     expect(createHash('sha256').update(output).digest('hex')).toBe(
-      '5774cf57e70080b15d261447b1f6d5166816a9d4c6ce0cbae89da0cfb870a4f3',
+      '2bb3cd95b43ca0e27ee443a0ee44aa8d46540da63cc51f4a1939819c76bfc699',
     )
   }
 })
@@ -71,7 +72,7 @@ it('keeps the final IDAT boundary for a short, high-entropy RGBA image', async (
   for (const library of [reference, accelerated]) {
     const png = await (await library.open(webp)).png({ compressionLevel: 6 }).toBuffer()
     expect(createHash('sha256').update(png).digest('hex')).toBe(
-      '01c21958af8230038e8ed14ed9d5f29f02773dd6c006c2d3efb7b5fdfcb96b17',
+      'b66956f6e4574c5548821a4afbd69731d22e8360a9ec7bc5cbec8f3850f8453c',
     )
   }
 })
@@ -241,15 +242,18 @@ it('preserves native deflate chunk boundaries when owned input writes overlap', 
   expect(Buffer.concat(chunks).equals(Buffer.concat(expected))).toBe(true)
 })
 
-it('recycles large filter blocks within the lookahead limit and preserves their bytes', async () => {
-  for (const length of [154144, 256 * 1024, 256 * 1024 + 1]) {
+it('recycles filter blocks after a real drain and preserves their bytes', async () => {
+  const limit = 512 * 1024 + 32
+  // Two short writes together reach the high-water mark.
+  const short = Math.ceil(getDefaultHighWaterMark(false) / 2)
+  for (const length of [short, 154144, 256 * 1024, (3992 * 4 + 1) * 32, limit, limit + 1]) {
     const chunks: Uint8Array[] = []
     const encoder = createNodeRuntime().createDeflateEncoder(
       { level: 6, strategy: 'default' },
       async (chunk) => {
         chunks.push(chunk)
       },
-      length,
+      Math.max(length, 128 * 1024),
     )
     const owned = encoder.ownedInput
     if (!owned) throw new Error('Expected an owned-input writer')
@@ -264,7 +268,7 @@ it('recycles large filter blocks within the lookahead limit and preserves their 
       await owned.write(block)
     }
     await owned.finish()
-    expect(recycled).toBe(length <= 256 * 1024)
+    expect(recycled).toBe(length <= limit)
     expect(inflateSync(Buffer.concat(chunks)).equals(expected)).toBe(true)
   }
 })

@@ -1,29 +1,16 @@
-import type { ImageDecoder } from '../codec.ts'
 import { invalidInput, unsupportedOperation } from '../errors.ts'
-import type { ImageLimits } from '../limits.ts'
 import type { PixelBlock } from '../pixel.ts'
-import { type ImageSource, readExactly } from '../source.ts'
-import { ColorManagedDecoder, parseRgbIccTransform } from './icc.ts'
-import {
-  type Jp2PaletteColumn,
-  type Jp2Header,
-  describeContainer,
-  type ComponentSpec,
-  type QuantStep,
-  type Quantization,
-  type Jp2DisplayLayout,
-  displayLayout,
-  validateContainerSize,
+import type {
+  ComponentSpec,
+  Jp2DisplayLayout,
+  Jp2Header,
+  Jp2PaletteColumn,
+  Quantization,
+  QuantStep,
 } from './jpeg2000-metadata.ts'
+import type { ParsedCodestream, Subband, Tile } from './jpeg2000-packets.ts'
 import { decodeJpeg2000CodeBlock, type Jpeg2000Subband } from './jpeg2000-tier1.ts'
 import { inverseJpeg2000Wavelet, type Jpeg2000ResolutionCoefficients } from './jpeg2000-wavelet.ts'
-import {
-  parseCodestream,
-  type ParsedCodestream,
-  type Subband,
-  type Tile,
-} from './jpeg2000-packets.ts'
-import { Jpeg2000Decoder } from './jpeg2000-codestream.ts'
 
 const blockRows = 32
 
@@ -113,8 +100,10 @@ const decodeBand = (
         const magnitude = decoded.magnitude[coefficient] ?? 0
         if (magnitude !== 0) {
           const planes = decoded.decodedBitPlanes[coefficient] ?? 0
+          // Even a reversible wavelet can have missing low bits in a truncated quality layer.
           let coefficientMagnitude =
-            (magnitude + (reversible ? 0 : 0.5)) * 2 ** (magnitudeBits - planes)
+            (magnitude + (reversible && planes >= magnitudeBits ? 0 : 0.5)) *
+            2 ** (magnitudeBits - planes)
           if (roiShift > 0 && coefficientMagnitude >= 2 ** roiShift) {
             coefficientMagnitude /= 2 ** roiShift
           }
@@ -142,7 +131,7 @@ const reconstructComponent = (
   tile: Tile,
   componentIndex: number,
   specification: ComponentSpec,
-  scaleDenominator: 1 | 2 | 4 | 8,
+  scaleDenominator: number,
 ): ReconstructedComponent => {
   const component = tile.components[componentIndex]
   if (!component) throw invalidInput('JPEG 2000 tile component is missing')
@@ -217,12 +206,20 @@ const ycbcrTables = (() => {
   return Object.freeze({ redFromCr, greenFromCb, greenFromCr, blueFromCb })
 })()
 
-const clampByte = (value: number): number => Math.max(0, Math.min(255, Math.round(value)))
+const clampTo = (white: number, value: number): number =>
+  Math.max(0, Math.min(white, Math.round(value)))
 
-const normalizedSample = (value: number, specification: ComponentSpec): number => {
+export const nativeGraySample = (value: number, { precision, signed }: ComponentSpec): number => {
+  const half = 2 ** (precision - 1)
+  const minimum = signed ? -half : 0
+  const sample = roundHalfAwayFromZero(signed ? value : value + half)
+  return Math.max(minimum, Math.min(minimum + 2 * half - 1, sample))
+}
+
+const normalizedSample = (value: number, specification: ComponentSpec, white: number): number => {
   const shifted = specification.signed ? value : value + 2 ** (specification.precision - 1)
   const maximum = 2 ** specification.precision - 1
-  return clampByte((shifted * 255) / maximum)
+  return clampTo(white, (shifted * white) / maximum)
 }
 
 export const componentValueAt = (
@@ -238,9 +235,9 @@ export const componentValueAt = (
   return component.values[clampedY * component.width + clampedX] ?? 0
 }
 
-const paletteSample = (value: number, column: Jp2PaletteColumn): number => {
+const paletteSample = (value: number, column: Jp2PaletteColumn, white: number): number => {
   const shifted = column.signed ? value + 2 ** (column.bitDepth - 1) : value
-  return clampByte((shifted * 255) / (2 ** column.bitDepth - 1))
+  return clampTo(white, (shifted * white) / (2 ** column.bitDepth - 1))
 }
 
 const channelSampleAt = (
@@ -250,6 +247,8 @@ const channelSampleAt = (
   channel: number,
   referenceX: number,
   referenceY: number,
+  white: number,
+  native = false,
 ): number => {
   const mapping = container.channelMappings[channel]
   if (!mapping) throw invalidInput(`JP2 channel mapping ${channel} is missing`)
@@ -257,7 +256,10 @@ const channelSampleAt = (
   const specification = parsed.size.components[mapping.component]
   if (!component || !specification) throw invalidInput('JP2 mapped component is missing')
   const value = componentValueAt(component, specification, referenceX, referenceY)
-  if (mapping.paletteColumn === undefined) return normalizedSample(value, specification)
+  if (mapping.paletteColumn === undefined)
+    return native
+      ? nativeGraySample(value, specification)
+      : normalizedSample(value, specification, white)
   const palette = container.palette
   const column = palette?.columns[mapping.paletteColumn]
   if (!palette || !column) throw invalidInput('JP2 mapped palette column is missing')
@@ -265,7 +267,8 @@ const channelSampleAt = (
     ? Math.round(value)
     : Math.round(value + 2 ** (specification.precision - 1))
   const index = Math.max(0, Math.min(palette.entries - 1, rawIndex))
-  return paletteSample(column.values[index] ?? 0, column)
+  const entry = column.values[index] ?? 0
+  return native ? entry : paletteSample(entry, column, white)
 }
 
 interface ReconstructedTile {
@@ -277,7 +280,7 @@ export const reconstructTile = (
   codestream: Uint8Array,
   parsed: ParsedCodestream,
   tile: Tile,
-  scaleDenominator: 1 | 2 | 4 | 8,
+  scaleDenominator: number,
 ): ReconstructedTile => {
   const components = parsed.size.components.map((specification, index) =>
     reconstructComponent(codestream, tile, index, specification, scaleDenominator),
@@ -310,6 +313,7 @@ const transformedColorAt = (
   rendered: ReconstructedTile,
   referenceX: number,
   referenceY: number,
+  white: number,
 ): readonly [number, number, number] => {
   const first = rendered.components[0]
   const second = rendered.components[1]
@@ -327,13 +331,17 @@ const transformedColorAt = (
   const maximum = 2 ** specification.precision - 1
   if (rendered.tile.style.reversible) {
     const green = y + offset - Math.floor((u + v) / 4)
-    return [((green + v) * 255) / maximum, (green * 255) / maximum, ((green + u) * 255) / maximum]
+    return [
+      ((green + v) * white) / maximum,
+      (green * white) / maximum,
+      ((green + u) * white) / maximum,
+    ]
   }
   const luminance = y + offset
   return [
-    ((luminance + 1.402 * v) * 255) / maximum,
-    ((luminance - 0.34413 * u - 0.71414 * v) * 255) / maximum,
-    ((luminance + 1.772 * u) * 255) / maximum,
+    ((luminance + 1.402 * v) * white) / maximum,
+    ((luminance - 0.34413 * u - 0.71414 * v) * white) / maximum,
+    ((luminance + 1.772 * u) * white) / maximum,
   ]
 }
 
@@ -347,15 +355,20 @@ const writeRenderedPixel = (
   referenceX: number,
   referenceY: number,
 ): void => {
-  if (layout.format === 'gray8') {
-    output[target] = channelSampleAt(
+  const { white } = layout
+  if (layout.outputChannels === 1) {
+    const gray = channelSampleAt(
       container,
       parsed,
       rendered.components,
       layout.colorChannels[0] ?? 0,
       referenceX,
       referenceY,
+      white,
+      !!layout.nativeGrayBytes,
     )
+    if (layout.nativeGrayBytes === 2 || white === 65535) output[target++] = gray >> 8
+    output[target] = gray
     return
   }
   let red: number
@@ -369,6 +382,7 @@ const writeRenderedPixel = (
       layout.colorChannels[0] ?? 0,
       referenceX,
       referenceY,
+      white,
     )
     green = red
     blue = red
@@ -382,7 +396,7 @@ const writeRenderedPixel = (
     ) {
       throw unsupportedOperation('JP2 transformed color channels use an unsupported mapping')
     }
-    ;[red, green, blue] = transformedColorAt(parsed, rendered, referenceX, referenceY)
+    ;[red, green, blue] = transformedColorAt(parsed, rendered, referenceX, referenceY, white)
   } else {
     const first = channelSampleAt(
       container,
@@ -391,6 +405,7 @@ const writeRenderedPixel = (
       layout.colorChannels[0] ?? 0,
       referenceX,
       referenceY,
+      white,
     )
     const second = channelSampleAt(
       container,
@@ -399,6 +414,7 @@ const writeRenderedPixel = (
       layout.colorChannels[1] ?? 1,
       referenceX,
       referenceY,
+      white,
     )
     const third = channelSampleAt(
       container,
@@ -407,8 +423,15 @@ const writeRenderedPixel = (
       layout.colorChannels[2] ?? 2,
       referenceX,
       referenceY,
+      white,
     )
-    if (container.colorSpace === 'sycc') {
+    if (container.colorSpace === 'sycc' && white === 65535) {
+      const u = second - (layout.centerCb ?? 32768)
+      const v = third - (layout.centerCr ?? 32768)
+      red = first + 1.402 * v
+      green = first - 0.344136 * u - 0.714136 * v
+      blue = first + 1.772 * u
+    } else if (container.colorSpace === 'sycc') {
       red = first + (ycbcrTables.redFromCr[third] ?? 0)
       green =
         first +
@@ -420,7 +443,7 @@ const writeRenderedPixel = (
       blue = third
     }
   }
-  let alpha = 255
+  let alpha: number = white
   if (layout.alphaChannel !== undefined) {
     alpha = channelSampleAt(
       container,
@@ -429,20 +452,36 @@ const writeRenderedPixel = (
       layout.alphaChannel,
       referenceX,
       referenceY,
+      white,
     )
-    if (layout.premultiplied && alpha > 0 && alpha < 255) {
-      red = (red * 255) / alpha
-      green = (green * 255) / alpha
-      blue = (blue * 255) / alpha
+    if (layout.premultiplied && alpha > 0 && alpha < white) {
+      red = (red * white) / alpha
+      green = (green * white) / alpha
+      blue = (blue * white) / alpha
     } else if (layout.premultiplied && alpha === 0) {
       red = 0
       green = 0
       blue = 0
     }
   }
-  output[target] = clampByte(red)
-  output[target + 1] = clampByte(green)
-  output[target + 2] = clampByte(blue)
+  red = clampTo(white, red)
+  green = clampTo(white, green)
+  blue = clampTo(white, blue)
+  if (white === 65535) {
+    output[target++] = red >> 8
+    output[target++] = red
+    output[target++] = green >> 8
+    output[target++] = green
+    output[target++] = blue >> 8
+    output[target++] = blue
+    if (layout.outputChannels === 3) return
+    output[target++] = alpha >> 8
+    output[target] = alpha
+    return
+  }
+  output[target] = red
+  output[target + 1] = green
+  output[target + 2] = blue
   if (layout.outputChannels === 4) output[target + 3] = alpha
 }
 
@@ -457,8 +496,10 @@ export const reconstructPixelBlocks = async function* (
     readonly height: number
   },
   scaleDenominator: 1 | 2 | 4 | 8,
+  layout: Jp2DisplayLayout,
 ): AsyncGenerator<PixelBlock> {
-  const layout = displayLayout(container)
+  const pixelBytes =
+    layout.nativeGrayBytes ?? layout.outputChannels * (layout.white === 65535 ? 2 : 1)
   const regionEndX = region.x + region.width
   const regionEndY = region.y + region.height
   let tileIndex = 0
@@ -488,7 +529,7 @@ export const reconstructPixelBlocks = async function* (
       .map((tile) => reconstructTile(codestream, parsed, tile, scaleDenominator))
     for (let outputY = rowStart; outputY < rowEnd; outputY += blockRows) {
       const rows = Math.min(blockRows, rowEnd - outputY)
-      const stride = region.width * layout.outputChannels
+      const stride = region.width * pixelBytes
       const data = new Uint8Array(stride * rows)
       for (const rendered of renderedTiles) {
         const tileX0 = Math.ceil((rendered.tile.x0 - parsed.size.xOrigin) / scaleDenominator)
@@ -500,7 +541,7 @@ export const reconstructPixelBlocks = async function* (
           const referenceY = parsed.size.yOrigin + scaledY * scaleDenominator
           for (let scaledX = outputX0; scaledX < outputX1; scaledX += 1) {
             const referenceX = parsed.size.xOrigin + scaledX * scaleDenominator
-            const target = localY * stride + (scaledX - region.x) * layout.outputChannels
+            const target = localY * stride + (scaledX - region.x) * pixelBytes
             writeRenderedPixel(
               data,
               target,
@@ -525,24 +566,4 @@ export const reconstructPixelBlocks = async function* (
       }
     }
   }
-}
-
-export const createJpeg2000Decoder = async (
-  source: ImageSource,
-  limits: ImageLimits,
-): Promise<ImageDecoder> => {
-  const container = await describeContainer(source, limits)
-  const codestream = await readExactly(
-    source,
-    container.codestreamOffset,
-    container.codestreamLength,
-  )
-  const parsed = parseCodestream(codestream, limits)
-  validateContainerSize(container, parsed.size)
-  const decoder = new Jpeg2000Decoder({ container, codestream, parsed })
-  const colorTransform =
-    container.icc && container.colorSpace !== 'gray'
-      ? parseRgbIccTransform(container.icc)
-      : undefined
-  return colorTransform ? new ColorManagedDecoder(decoder, colorTransform) : decoder
 }

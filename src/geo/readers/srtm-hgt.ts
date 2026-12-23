@@ -22,6 +22,7 @@ import type { GeoAffineTransform, GeoRasterDataset, GeoSpatialReference } from '
 import { geoRasterSchemaVersion, normalizeGeoSpatialReference } from '../contracts.ts'
 import type { GeoRasterDocument, GeoRasterReader } from './index.ts'
 import { createGeoDatasetFromScientific } from './shared.ts'
+import { oneTileShape } from '../../scientific/plane-storage.ts'
 
 export interface SrtmHgtLocation {
   /** Integer latitude of the tile's southwest corner. */
@@ -85,11 +86,18 @@ class HgtScientificDataset implements ScientificDataset {
   readonly #source: ImageSource
   readonly #dimension: number
   readonly #maxRegionBytes: number
+  readonly storage: ReturnType<typeof oneTileShape>
 
-  constructor(source: ImageSource, dimension: number, maximum: number) {
+  constructor(
+    source: ImageSource,
+    dimension: number,
+    maximum: number,
+    [stepX, , west, , stepY, north]: GeoAffineTransform,
+  ) {
     this.#source = source
     this.#dimension = dimension
     this.#maxRegionBytes = maximum
+    this.storage = oneTileShape(dimension, 1)
     this.descriptor = normalizeScientificDatasetDescriptor({
       schemaVersion: 1,
       axes: [
@@ -99,7 +107,8 @@ class HgtScientificDataset implements ScientificDataset {
           kind: 'space',
           length: dimension,
           unit: 'degree',
-          coordinates: { type: 'index' },
+          direction: 'east',
+          coordinates: { type: 'linear', origin: west, step: stepX },
         },
         {
           id: 'y',
@@ -107,7 +116,8 @@ class HgtScientificDataset implements ScientificDataset {
           kind: 'space',
           length: dimension,
           unit: 'degree',
-          coordinates: { type: 'index' },
+          direction: 'north',
+          coordinates: { type: 'linear', origin: north, step: stepY },
         },
       ],
       sampleType: 'int16',
@@ -141,6 +151,7 @@ class HgtScientificDataset implements ScientificDataset {
         )
         data.set(bytes, row * rowBytes)
       }
+      this.storage.counts.tiles += height
       yield Object.freeze({
         x: selected.x,
         y: selected.y + localY,
@@ -156,7 +167,7 @@ class HgtScientificDataset implements ScientificDataset {
 
 export const srtmHgtReaderDescriptor: ScientificReaderDescriptor = Object.freeze({
   id: 'purejsimage/geo/srtm-hgt',
-  version: '1.0.0',
+  version: '1.1.0',
   format: 'SRTM HGT',
   extensions: Object.freeze(['hgt']),
   mediaTypes: Object.freeze(['application/x-srtm-hgt']),
@@ -219,12 +230,22 @@ export const createSrtmHgtReader = (
     async probe(context: Readonly<ScientificOpenContext>) {
       throwIfAborted(context.signal)
       const dimension = dimensionForSize(context.primary.source.size)
-      if (dimension === undefined)
+      const location = override ?? locationFromName(context.primary.name)
+      if (dimension === undefined) {
+        // An unknown square resolution may be a valid variant. A truncated
+        // square of signed 16-bit samples cannot be a complete tile.
+        const side = Math.sqrt(context.primary.source.size / 2)
+        if (
+          context.readerId === srtmHgtReaderDescriptor.id &&
+          location &&
+          (side === 0 || !Number.isInteger(side))
+        )
+          throw invalidInput('HGT file size cannot hold a square of 16-bit samples')
         return Object.freeze({
           confidence: 0,
           reason: 'HGT file size is not a supported square tile',
         })
-      const location = override ?? locationFromName(context.primary.name)
+      }
       return location === undefined
         ? Object.freeze({ confidence: 0, reason: 'HGT tile location is unavailable' })
         : Object.freeze({
@@ -249,7 +270,12 @@ export const createSrtmHgtReader = (
         -interval,
         location.latitude + 1,
       ])
-      const scientific = new HgtScientificDataset(context.primary.source, dimension, maximum)
+      const scientific = new HgtScientificDataset(
+        context.primary.source,
+        dimension,
+        maximum,
+        affine,
+      )
       identifyScientificDataset(
         scientific,
         await createScientificDatasetIdentity({

@@ -1,6 +1,7 @@
 ---
 import ApiMethod from '../components/ApiMethod.astro'
 import RecipeCode from '../components/RecipeCode.astro'
+import { docsVersion, methodById, versionPath } from '../data/docs/catalog.ts'
 import SiteLayout from '../layouts/SiteLayout.astro'
 
 const thumbnail = `import { createImageLibrary } from 'purejsimage'
@@ -109,6 +110,7 @@ try {
           <p>Register the <a href="#codec-imports">codecs</a> for your input and output, then call <a href="#open"><code>open()</code></a>. For phone photos, call <a href="#auto-orient"><code>autoOrient()</code></a> before <a href="#resize"><code>resize()</code></a>. Finish with <a href="#jpeg"><code>jpeg()</code></a> and <a href="#to-uint8-array"><code>toUint8Array()</code></a> to get the bytes.</p>
           <nav aria-label="Common image tasks">
             <ul class="api-tasks">
+              <li><a href="#editing">Try editing and output methods</a></li>
               <li><a href="#metadata">Check dimensions and metadata</a></li>
               <li><a href="#smart-crop">Crop around a subject</a></li>
               <li><a href="#resize-options">Choose a resize mode</a></li>
@@ -121,6 +123,17 @@ try {
               <li><a href="#scientific">Read a scientific dataset</a></li>
             </ul>
           </nav>
+        </section>
+
+        <section id="one-call" data-search-item>
+          <h2>One call for a file</h2>
+          <p>These functions choose the codec or reader by themselves. They need version 0.29.0 or newer.</p>
+          <div class="table-wrap"><table><thead><tr><th>Task</th><th>Import</th><th>Guide</th></tr></thead><tbody>
+            <tr><td>Resize, shrink or change the format</td><td><code>convert</code> from <code>purejsimage</code></td><td><a href="https://github.com/PureJsImage/PureJsImage/blob/main/docs/convert.md">Options and limits</a>, <a href="/convert/">try it</a></td></tr>
+            <tr><td>Say what a file is</td><td><code>inspect</code> from <code>purejsimage</code></td><td><a href="/docs/image-inspector/">Inspect a file</a></td></tr>
+            <tr><td>View a file or read original values</td><td><code>preview</code>, <code>readPoint</code>, <code>extract</code> from <code>purejsimage/inspect</code></td><td><a href="/docs/image-inspector/">Previews and values</a></td></tr>
+            <tr><td>Find, count and measure objects</td><td><code>openImage</code> from <code>purejsimage</code></td><td><a href="/docs/blocks/">Every step with an example</a></td></tr>
+          </tbody></table></div>
         </section>
 
         <section id="library" data-search-item>
@@ -161,8 +174,9 @@ try {
               <p><a href="/resize-image-nodejs/#file">Open a local file</a> · <a href="/resize-image-nodejs/#buffer">Read a Node.js Buffer</a> · <a href="/guides/#browser">Preview a browser File</a></p>
               <h4>Choose a frame</h4>
               <ul>
-                <li>For a single composited frame of an APNG, GIF or WebP, pass <code>&#123; frame: 0 &#125;</code> for the first frame, <code>&#123; frame: 1 &#125;</code> for the second and so on.</li>
-                <li>To process the whole animation, pass <code>&#123; animated: true &#125;</code> and omit <code>frame</code>. You can crop, resize, rotate, flip or flop each frame and write APNG, GIF or WebP. Formats without animation support ignore <code>animated</code>.</li>
+                <li>For a single composited frame of an APNG, GIF, AVIF or WebP, pass <code>&#123; frame: 0 &#125;</code> for the first frame, <code>&#123; frame: 1 &#125;</code> for the second and so on.</li>
+                <li>In 0.24.0, <a href="#experimental-heic">timed HEIC sequences</a> also support <code>frame</code> and <code>animated</code>. For APNG, GIF, WebP, AVIF and timed HEIC, combine <code>animated: true</code> with <code>frameRange</code> to select a clip or <code>delayMs</code> to change timing.</li>
+                <li>To process the whole animation, pass <code>&#123; animated: true &#125;</code> and omit <code>frame</code>. You can crop, resize, rotate, flip or flop each frame and write APNG, GIF, AVIF or WebP. Formats without animation support ignore <code>animated</code>.</li>
                 <li>Without either option, PNG returns its default image, which can be a separate preview. Static GIFs open directly. Animated GIF and WebP require a selection.</li>
               </ul>
               <h4>Read a TIFF page or a smaller preview</h4>
@@ -197,7 +211,116 @@ try {
 <span class="tok-key">const</span> images = createImageLibrary(&#123;
   codecs: [...allCodecs, experimentalHeicCodec],
 &#125;)</code></pre></div>
-          <div class="callout warning"><strong>Experimental and opt-in.</strong> HEIC commonly contains HEVC/H.265 image data that may be subject to third-party patent rights. PureJsImage's MIT license covers this implementation's copyright and grants no third-party patent rights. Users and distributors are responsible for determining whether their use requires additional licenses, particularly for commercial products, services, or high-volume distribution. The codec is shipped in the package but is never loaded by the root entry, <code>allCodecs</code>, or the default browser demo. See the <a href="https://github.com/a-r-d/PureJsImage/blob/main/docs/codecs/heif-codec-support.md" target="_blank" rel="noreferrer">experimental HEIF/HEIC contract</a>.</div>
+          <p><strong>PureJsImage 0.24.0.</strong> For a still photo, <code>const photo = await images.open(input)</code> selects the primary image. If <code>(await photo.metadata()).resolutionLevels</code> is greater than 1, use <code>images.open(input, &#123; resolutionLevel: 1 &#125;)</code> for the largest linked thumbnail. Call <code>autoOrient()</code> before resizing the photo.</p>
+          <p>A timed HEIC file opens on its cover photo if present, otherwise on its first visible frame. Use <code>frame</code> to select a visible frame in presentation order, starting at zero. Use <code>animated: true</code> to export the sequence. With either option, <code>resolutionLevel: 1</code> selects a linked thumbnail track when available.</p>
+          <p>In Node.js, use the library above with a supported sequence of at least two frames. This writes a two-frame APNG with delays of 100 ms and 250 ms.</p>
+          <div class="code-window"><div class="window-bar"><span class="window-title">TypeScript</span></div><pre><code><span class="tok-key">const</span> clip = <span class="tok-key">await</span> images.open(<span class="tok-string">'burst.heic'</span>, &#123;
+  animated: true,
+  frameRange: &#123; start: 0, count: 2 &#125;,
+  delayMs: [100, 250],
+&#125;)
+<span class="tok-key">await</span> clip.resize(&#123; width: 320 &#125;).png().toFile(<span class="tok-string">'clip.apng'</span>)</code></pre></div>
+          <p>Both controls require <code>animated: true</code>. In animation mode, <code>metadata().frames</code> counts frames after playback edits and range selection. Set <code>frameRange.start</code> to 0 for the first frame. Set <code>count</code> to a positive number of frames or omit it to continue through the last frame. Omit <code>delayMs</code> to keep the source timing, or supply one integer from 0 to 655,350 for all selected frames or an array with one value per selected frame. GIF rounds to 10 ms steps.</p>
+          <p>The decoder handles intra pictures and some single-reference P pictures. Hidden references count toward <a href="#limits">decode limits</a> and stay out of the output. B pictures and complex edits remain unsupported.</p>
+          <div class="callout warning"><strong>Experimental and opt-in.</strong> HEIC commonly contains HEVC/H.265 image data that may be subject to third-party patent rights. PureJsImage's MIT license covers this implementation's copyright and grants no third-party patent rights. Users and distributors are responsible for determining whether their use requires additional licenses, particularly for commercial products, services, or high-volume distribution. The codec is shipped in the package but is never loaded by the root entry, <code>allCodecs</code>, or the default browser demo. See the <a href="https://github.com/PureJsImage/PureJsImage/blob/main/docs/codecs/heif-codec-support.md" target="_blank" rel="noreferrer">experimental HEIF/HEIC contract</a>.</div>
+        </section>
+
+        <section id="editing" data-search-item>
+          <h2>Editing and output methods</h2>
+          <p>See the <a href={`${versionPath}api.md`}>{docsVersion} API reference</a>.</p>
+          <p>See the new options for <a href="/docs/api/open/#options">animation frames</a>, <a href="/docs/api/resize/#options">resize kernels and size bounds</a>, <a href="/docs/api/smart-crop/#options">entropy cropping</a>, <a href="/docs/api/composite/#options">overlays</a>, <a href="/docs/api/text/#options">text</a>, <a href="/docs/api/rasterize-svg/#options">SVG</a>, <a href="/docs/api/to-buffer/#options">encoded buffers</a>, <a href="/docs/api/to-sink/#options">stream output</a> and <a href="/docs/api/to-file/#options">file output</a>.</p>
+          <article class="api-item" data-search-item>
+            <ApiMethod id="create">create()</ApiMethod>
+            <p>{methodById('create').summary}</p>
+          </article>
+          <article class="api-item" data-search-item>
+            <ApiMethod id="filter">filter()</ApiMethod>
+            <p>{methodById('filter').summary}</p>
+          </article>
+          <article class="api-item" data-search-item>
+            <ApiMethod id="adjust">adjust()</ApiMethod>
+            <p>{methodById('adjust').summary}</p>
+          </article>
+          <article class="api-item" data-search-item>
+            <ApiMethod id="warp">warp()</ApiMethod>
+            <p>{methodById('warp').summary}</p>
+          </article>
+          <article class="api-item" data-search-item>
+            <ApiMethod id="trim">trim()</ApiMethod>
+            <p>{methodById('trim').summary}</p>
+          </article>
+          <article class="api-item" data-search-item>
+            <ApiMethod id="stats">stats()</ApiMethod>
+            <p>{methodById('stats').summary}</p>
+          </article>
+          <article class="api-item" data-search-item>
+            <ApiMethod id="normalize">normalize()</ApiMethod>
+            <p>{methodById('normalize').summary}</p>
+          </article>
+          <article class="api-item" data-search-item>
+            <ApiMethod id="otsu">otsu()</ApiMethod>
+            <p>{methodById('otsu').summary}</p>
+          </article>
+          <article class="api-item" data-search-item>
+            <ApiMethod id="to-8-bit">to8Bit()</ApiMethod>
+            <p>{methodById('to-8-bit').summary}</p>
+          </article>
+          <article class="api-item" data-search-item>
+            <ApiMethod id="ensure-alpha">ensureAlpha()</ApiMethod>
+            <p>{methodById('ensure-alpha').summary}</p>
+          </article>
+          <article class="api-item" data-search-item>
+            <ApiMethod id="remove-alpha">removeAlpha()</ApiMethod>
+            <p>{methodById('remove-alpha').summary}</p>
+          </article>
+          <article class="api-item" data-search-item>
+            <ApiMethod id="flatten">flatten()</ApiMethod>
+            <p>{methodById('flatten').summary}</p>
+          </article>
+          <article class="api-item" data-search-item>
+            <ApiMethod id="extract-channel">extractChannel()</ApiMethod>
+            <p>{methodById('extract-channel').summary}</p>
+          </article>
+          <article class="api-item" data-search-item>
+            <ApiMethod id="layers">layers()</ApiMethod>
+            <p>{methodById('layers').summary}</p>
+          </article>
+          <article class="api-item" data-search-item>
+            <ApiMethod id="linear-gradient">linearGradient()</ApiMethod>
+            <p>{methodById('linear-gradient').summary}</p>
+          </article>
+          <article class="api-item" data-search-item>
+            <ApiMethod id="flood-fill">floodFill()</ApiMethod>
+            <p>{methodById('flood-fill').summary}</p>
+          </article>
+          <article class="api-item" data-search-item>
+            <ApiMethod id="decode-blur-hash">decodeBlurHash()</ApiMethod>
+            <p>{methodById('decode-blur-hash').summary}</p>
+          </article>
+          <article class="api-item" data-search-item>
+            <ApiMethod id="stream-source">streamSource()</ApiMethod>
+            <p>{methodById('stream-source').summary}</p>
+          </article>
+          <article class="api-item" data-search-item>
+            <ApiMethod id="web-sink">webSink()</ApiMethod>
+            <p>{methodById('web-sink').summary}</p>
+          </article>
+          <article class="api-item" data-search-item>
+            <ApiMethod id="node-sink">nodeSink()</ApiMethod>
+            <p>{methodById('node-sink').summary}</p>
+          </article>
+          <article class="api-item" data-search-item>
+            <ApiMethod id="to-data-url">toDataURL()</ApiMethod>
+            <p>{methodById('to-data-url').summary}</p>
+          </article>
+          <article class="api-item" data-search-item>
+            <ApiMethod id="write-photo-metadata">writePhotoMetadata()</ApiMethod>
+            <p>{methodById('write-photo-metadata').summary}</p>
+          </article>
+          <article class="api-item" data-search-item>
+            <ApiMethod id="read-xmp">readXmp()</ApiMethod>
+            <p>{methodById('read-xmp').summary}</p>
+          </article>
         </section>
 
         <section id="raw-pixels" data-search-item>
@@ -232,18 +355,18 @@ try {
         </section>
 
         <section id="image-tools" data-search-item>
-          <h2>Image helpers <span class="pill">development build</span></h2>
-          <p><strong>Unreleased.</strong> The helpers in this section are unavailable in 0.21.0. For the npm package, see <a href="#raw-pixels">raw pixels and Canvas</a>, <a href="#text">text()</a> and <a href="#composite">composite()</a>.</p>
-          <ApiMethod id="perceptual-hash">perceptualHash(image, options?) (unreleased)</ApiMethod>
+          <h2>Image helpers</h2>
+          <p>These helpers are available in PureJsImage 0.22.0. See also <a href="#raw-pixels">raw pixels and Canvas</a>, <a href="#text">text()</a> and <a href="#composite">composite()</a>.</p>
+          <ApiMethod id="perceptual-hash">perceptualHash(image, options?)</ApiMethod>
           <p>Import from <code>purejsimage/similarity</code>. Call <code>await perceptualHash(image.autoOrient())</code> on a still image or selected frame. It makes a 32 × 32 grayscale preview over white and returns 16 lowercase hex digits. Pass an optional <code>signal</code> to cancel. <a href="/guides/find-duplicate-images/">Try two JPEGs</a>.</p>
-          <ApiMethod id="hamming-distance">hammingDistance(first, second) (unreleased)</ApiMethod>
+          <ApiMethod id="hamming-distance">hammingDistance(first, second)</ApiMethod>
           <p>Pass two 16-digit hex hashes from <code>purejsimage/similarity</code>. The result is the number of different bits, from 0 to 64. Two solid colors can score zero. Check the photos before removing a file. Hashes from Jimp use a different algorithm.</p>
-          <ApiMethod id="measure-text">measureText(value, options) (unreleased)</ApiMethod>
+          <ApiMethod id="measure-text">measureText(value, options)</ApiMethod>
           <p>Import from <code>purejsimage/text</code>. Pass the same <code>font</code>, <code>size</code> and optional <code>maxWidth</code> and <code>lineHeight</code> you use for <a href="#text">text()</a>. Read <code>width</code> for the longest line, <code>boxWidth</code> for alignment, <code>height</code> for line boxes and <code>lineCount</code> for wrapped lines. It measures advances before drawing or clipping. An empty string returns four zeroes.</p>
-          <ApiMethod id="create-png-codec">createPngCodec(options?) (unreleased)</ApiMethod>
+          <ApiMethod id="create-png-codec">createPngCodec(options?)</ApiMethod>
           <p>Import from <code>purejsimage/codecs/png</code>. To recover a missing palette entry, register <code>createPngCodec(&#123; invalidPaletteIndex: 'opaque-black' &#125;)</code> instead of <code>pngCodec</code>. This replaces invalid PNG and APNG indices with opaque black during pixel decoding. The default codec and <code>tolerantDecoding: false</code> reject those pixels. A metadata check alone does not inspect the indices.</p>
           <p>To allow extra bytes after the last declared scanline, set <code>maxExtraInflatedBytes</code> to an integer from 0 to 65,536 per raster. The default is 0. A positive allowance still requires complete rows and a valid checksum. Exceeding the allowance raises <code>LIMIT_EXCEEDED</code>. Strict decoding disables both recovery options.</p>
-          <h3 id="rgba">Raw layers and masks <span class="pill">unreleased</span></h3>
+          <h3 id="rgba">Raw layers and masks</h3>
           <p>Import <code>rawOverlay</code>, <code>pixelMask</code> and <code>circleMask</code> from <code>purejsimage/rgba</code>. Pass the layer to <code>image.composite(layer, options)</code>. The base image goes through the layer one row at a time. Calling <code>composite()</code> copies any supplied overlay or mask pixels, so size the layer first.</p>
           <ul>
             <li><code>rawOverlay(label)</code> blends gray8, rgb8 or straight rgba8 pixels. It defaults to the bottom right. Use <code>&#123; left: 8, top: 8 &#125;</code> as the second argument to <code>composite()</code> to move the label.</li>
@@ -268,13 +391,13 @@ try {
             <li><code>trimBounds(pixels, &#123; tolerance: 4, padding: 2 &#125;)</code> finds a crop against the top left pixel or a supplied <code>color</code> in <code>0xRRGGBBAA</code> order. Pass the returned <code>region</code> to <code>image.crop()</code>. When the whole image matches, <code>empty</code> is true and the region covers the full frame.</li>
             <li><code>diff(before, after, &#123; tolerance: 4 &#125;)</code> requires equal dimensions. It returns <code>mismatches</code>, the changed <code>fraction</code> and a bounding <code>region</code> or <code>null</code> for a match. Supply a separate <code>output</code> buffer for red changes on a transparent background.</li>
           </ul>
-          <ApiMethod id="create-placeholder">createPlaceholder(image, options?) (unreleased)</ApiMethod>
+          <ApiMethod id="create-placeholder">createPlaceholder(image, options?)</ApiMethod>
           <p>Import from <code>purejsimage/placeholder</code>. Await a CSS hex <code>dominantColor</code> and a <code>blurHash</code> from a 32 × 32 sample. Use a still image or selected frame before encoding. Set <code>background</code> to a six-digit hex color for transparent pixels. White is the default.</p>
-          <ApiMethod id="keep-photo-credits">keepPhotoCredits(image, fields?) (unreleased)</ApiMethod>
+          <ApiMethod id="keep-photo-credits">keepPhotoCredits(image, fields?)</ApiMethod>
           <p>Import from <code>purejsimage/codecs/jpeg</code>. For JPEG input, copy printable ASCII <code>artist</code> and <code>copyright</code> strings to fresh EXIF. Supply an array such as <code>['copyright']</code> to keep only one. Other EXIF tags are discarded even with <code>keepExif()</code>. ICC is independent.</p>
-          <ApiMethod id="rasterize-svg">rasterizeSvg(source, options?) (unreleased)</ApiMethod>
-          <p>Import from <code>purejsimage/svg</code>. Convert simple static SVG text into straight RGBA8 pixels. Pass the result to <code>images.fromRaw(icon.data, icon)</code>. Solid shapes and basic paths work. Labels require a supplied font. Strokes, gradients, scripts and external references are unsupported. The helper allocates a full canvas of up to 16,777,216 pixels and accepts up to 1 MiB of SVG.</p>
-          <ApiMethod id="encode-png-animation">encodePngAnimation(frames, options) (unreleased)</ApiMethod>
+          <ApiMethod id="rasterize-svg">rasterizeSvg(source, options?)</ApiMethod>
+          <p>Import from <code>purejsimage/svg</code>. Convert simple static SVG text into straight RGBA8 pixels. Pass the result to <code>images.fromRaw(icon.data, icon)</code>. Labels require a supplied font. Use local styles, strokes, gradients, symbols, masks, clips and simple filters. Scripts and external references are unsupported. The helper allocates a full canvas of up to 16,777,216 pixels and accepts up to 1 MiB of SVG.</p>
+          <ApiMethod id="encode-png-animation">encodePngAnimation(frames, options)</ApiMethod>
           <p>Import from <code>purejsimage/apng</code>. Supply <code>width</code>, <code>height</code> and an exact <code>frameCount</code>. Each frame contains tightly packed RGBA8 <code>data</code> and <code>durationMs</code>. Read the output chunks with <code>for await</code>. The encoder keeps one canvas and queues the current frame's compressed chunks. Discard partial output on failure.</p>
         </section>
 
@@ -282,12 +405,12 @@ try {
           <h2><code>purejsimage/worker</code></h2>
           <p>Run crop, resize and encode jobs in a dedicated browser worker. Register codecs with <code>serveImageWorker(library)</code> inside the worker. On the page, call <code>createImageWorker(factory)</code> and reuse the client.</p>
           <p>Pass a File, Blob, ArrayBuffer or Uint8Array to <code>client.run(input, job, options)</code>. It returns a promise for a Uint8Array. Byte inputs are copied by default. With <code>transfer: true</code>, the full buffer detaches when the queue accepts it. Pass <code>signal</code> to cancel and <code>onProgress</code> for updates. Call <code>client.close()</code> when finished.</p>
-          <p><a href="https://github.com/a-r-d/PureJsImage/blob/main/docs/browser-support.md#run-a-thumbnail-in-a-web-worker">Try the two-file worker example</a> or <a href="../performance/#image-jobs">compare worker and main-thread timings</a>.</p>
-          <h3>Worker options in the development build</h3>
-          <p>These options are unavailable in 0.21.0. Set <code>autoOrient: true</code> to apply EXIF orientation before crop and resize. For JPEG or lossy WebP, set <code>sizeTarget: &#123; maxBytes: 100_000 &#125;</code> to cap the entire output. If no attempt fits, the job fails with <code>LIMIT_EXCEEDED</code>.</p>
+          <p><a href="https://github.com/PureJsImage/PureJsImage/blob/main/docs/browser-support.md#run-a-thumbnail-in-a-web-worker">Try the two-file worker example</a> or <a href="../performance/#image-jobs">compare worker and main-thread timings</a>.</p>
+          <h3>Worker options</h3>
+          <p>Set <code>autoOrient: true</code> to apply EXIF orientation before crop and resize. For JPEG or lossy WebP, set <code>sizeTarget: &#123; maxBytes: 100_000 &#125;</code> to cap the entire output. If no attempt fits, the job fails with <code>LIMIT_EXCEEDED</code>.</p>
           <p>Use <code>createImageWorker(factory, &#123; maxQueuedBytes: 8 * 1024 * 1024 &#125;)</code> to cap waiting inputs at 8 MiB. A job over that cap fails before transfer. The active job is separate. Supply both resize dimensions when setting <code>fit</code>.</p>
           <p>Set <code>serveImageWorker(library, &#123; maxCacheBytes: 0 &#125;)</code> to disable the quality search cache and trade memory for repeated work.</p>
-          <p><a href="/compress-image-before-upload/#worker">Cap a JPEG upload in a worker with the development build</a>.</p>
+          <p><a href="/compress-image-before-upload/#worker">Cap a JPEG upload in a worker</a>.</p>
         </section>
 
         <section id="entry-hdr" data-search-item>
@@ -304,9 +427,9 @@ try {
             <article class="api-item" data-search-item><h3>render(&#123; displayBoost &#125;)</h3><p>Applies gain in linear light and emits ordered <code>rgbf32</code> or <code>rgbaf32</code> blocks. Base alpha is copied unchanged.</p><span class="returns">returns AsyncIterable&lt;GainMapRenderedBlock&gt;</span></article>
             <article class="api-item" data-search-item><h3>autoOrient(), crop(), flipHorizontal(), flipVertical(), rotate(), resize()</h3><p>Returns a fluent view whose base and encoded gain map receive the same normalized geometry.</p><span class="returns">returns OpenedGainMapImage</span></article>
             <article class="api-item" data-search-item><h3>jpeg(options?)</h3><p>Writes dual, ISO-only, or Ultra-HDR-only compound JPEG output with independent base and map quality. The sRGB primary carries the generated PureJsImage sRGB ICC profile. Adapted Float32 rendering remains block-bounded.</p><span class="returns">returns Promise&lt;Uint8Array&gt;</span></article>
-            <article class="api-item" data-search-item><h3>avif(options?)</h3><p>Writes the first constrained ISO gain-map AVIF subset: opaque sRGB SDR base, one-channel map, and no grids or animation.</p><span class="returns">returns Promise&lt;Uint8Array&gt;</span></article>
+            <article class="api-item" data-search-item><h3>avif(options?)</h3><p>Writes an ISO gain-map AVIF still with one or three gain channels and optional straight alpha. The 8-bit SDR or HDR base and alternate rendition must share sRGB or Display P3 primaries.</p><span class="returns">returns Promise&lt;Uint8Array&gt;</span></article>
           </div>
-          <p>See the <a href="https://github.com/a-r-d/PureJsImage/blob/main/docs/hdr-surgery.md" target="_blank" rel="noreferrer">gain-map HDR guide</a> and the <a href="../hdr-surgery/">local browser workbench</a>.</p>
+          <p>See the <a href="https://github.com/PureJsImage/PureJsImage/blob/main/docs/hdr-surgery.md" target="_blank" rel="noreferrer">gain-map HDR guide</a> and the <a href="../hdr-surgery/">local browser workbench</a>.</p>
         </section>
 
         <section id="entry-evidence" data-search-item>
@@ -318,13 +441,26 @@ try {
           <p>Run <code>node trace.mjs</code> beside the <a href="/fixtures/exif/orientation-1.jpg" download="photo.jpg">sample photo.jpg</a>. This prints the area the decoder needs, the output size in bytes and the memory tracked by the library.</p>
           <RecipeCode id="trace-code" label="trace.mjs" code={trace} />
           <p>Summary mode records counts, byte ranges and memory totals. Trace mode also records individual events and cache use. Reports can be saved as JSON and omit source names by default. Measure total process or browser memory separately.</p>
-          <p><a href="../xray/">Inspect a report in Raster X-Ray</a> · <a href="https://github.com/a-r-d/PureJsImage/blob/main/docs/execution-evidence.md">Read the report field guide</a></p>
+          <p><a href="../xray/">Inspect a report in Raster X-Ray</a> · <a href="https://github.com/PureJsImage/PureJsImage/blob/main/docs/execution-evidence.md">Read the report field guide</a></p>
         </section>
 
         <section id="application-entrypoints" data-search-item>
           <h2>Scientific datasets and analysis</h2>
           <p>To read measurements, use <a href="#entry-scientific">scientific readers</a>. To calculate statistics or label regions, see the <a href="/scientific/platform/#example">TypeScript analysis example</a>. These separate imports are alpha APIs. Providers and extensions are experimental.</p>
+          <p>To save the calculation and its source identity, see the <a href="#entry-measurements">measurement APIs</a>.</p>
           <div class="callout warning"><strong>Release resources when finished.</strong> Release each <code>NumericTile</code> and execution result, dispose of prepared plans and tile runtimes, then close the document. To cancel work, pass an <code>AbortSignal</code> through reads, planning and execution.</div>
+        </section>
+
+        <section id="entry-measurements" data-search-item>
+          <h2>Measurement jobs and stack exports</h2>
+          <p>Run <code>npm install purejsimage@{docsVersion}</code> to use the JavaScript APIs and the <a href="/cli/">measurement CLI</a>.</p>
+          <ul>
+            <li>Import <code>openMeasurement</code> and <code>verifyMeasurement</code> from <code>purejsimage/analysis/measurements</code>. <a href="/scientific/measurements/">Inspect an input and plan a job</a>, then <a href="/scientific/reproducibility/">verify the saved bundle</a>. For Node file paths use <code>openMeasurementFile</code> from <code>purejsimage/analysis/measurements/node</code>.</li>
+            <li>Use <code>openRegisteredMeasurement</code>, <code>fitRegistration</code>, <code>planPatches</code> and <code>readPatches</code> from <code>purejsimage/analysis/measurements/registered</code> to <a href="/scientific/registered/">measure a region across two grids</a> or <a href="/scientific/registered/#patches">try a patch predictor</a>.</li>
+            <li>Calculate a <a href="/scientific/raman/">WDF Raman ratio</a>, compare a <a href="/scientific/eds/">Bruker BCF map with its EDS spectrum</a> or check <a href="/scientific/measurements/#ndvi">Sentinel-2 NDVI</a> with its mask.</li>
+            <li>Use <a href="/scientific/spectral-windows/"><code>prepareSpectralWindows()</code></a> from <code>purejsimage/scientific</code> for calibrated windows on an open dataset, including ENVI. For repeated HDF5 reads, set a <a href="/scientific/hdf5/">decoded chunk cache limit</a>.</li>
+            <li>Import <code>preflightOmeZarrStack</code> and <code>writeOmeZarrStack</code> from <code>purejsimage/scientific/writers/ome-zarr</code>. <a href="/scientific/ome-zarr-writing/">Check a Leica LIF stack</a> before exporting one regular calibrated CZYX image as uncompressed NGFF 0.4 on Zarr v2.</li>
+          </ul>
         </section>
 
         <section id="entry-scientific" data-search-item>
@@ -345,15 +481,76 @@ try {
         <section id="entry-scientific-readers" data-search-item>
           <h2>Scientific reader imports <span class="pill">alpha</span></h2>
           <p><a href="/scientific-formats/">Find a reader by file type</a> and register just the formats you need. You can import the full set from <code>purejsimage/scientific/readers/all</code>. It excludes experimental HEIC. No import registers a reader globally.</p>
+          <h3>Numeric arrays and microscope files</h3>
+          <p>For MATLAB v7.3 use <code>purejsimage/scientific/readers/mat</code>. Select a dense real variable by name and display columns horizontally and rows vertically. For BigDataViewer use <code>purejsimage/scientific/readers/bdv</code> to read native views by time point, setup and level.</p>
+          <p>Use <code>purejsimage/scientific/readers/delmic</code> for Delmic Odemis HDF5 signals with a single Z plane. Select an acquisition by path. Read a spot spectrum as a series or fix X and Y to inspect wavelength against time. Angle-resolved scans expose a detector plane at each stage position.</p>
+          <p>Read <a href="/scientific/tofwerk/">Tofwerk fibTOF peak intensities</a> with <code>purejsimage/scientific/readers/tofwerk</code>. Select a mass and sputter slice or inspect a depth profile at fixed X and Y.</p>
+          <p>Read MLA spectra and sparse positions with <a href="/scientific/mla-xpoints/"><code>purejsimage/scientific/readers/mla-xpoints</code></a>. Select a JKF X-Ray companion with <code>createMlaXpointsReader</code> to resolve frame and grain.</p>
+          <p>Import <code>purejsimage/scientific/readers/edax</code> for <a href="/scientific/edax/">native SPD count grids and SPC spectra</a>. Supply the SPC and IPR explicitly for energy and pixel spacing. Use <code>purejsimage/analysis/measurements/registered</code> for directed alignment and patches.</p>
+          <p>Use <code>purejsimage/scientific/readers/hspy</code> or <code>purejsimage/scientific/readers/zspy</code> for dense HyperSpy experiments with uniform axes. Use <code>purejsimage/scientific/readers/bcf</code> for embedded Bruker images, summed EDS spectra and supported spatial maps.</p>
+          <p>Open a regular Raman map with <code>purejsimage/scientific/readers/wdf</code>. Use <code>reduceSpectralRange</code> to sum or average channels between two calibrated coordinates. Use <code>integrateSpectralRange</code> for a trapezoidal integral.</p>
+          <p>Use <code>purejsimage/scientific/readers/empad</code> with an XML header and its RAW companion to select a detector pattern. Use <code>purejsimage/scientific/readers/gaussian-cube</code> for a scalar field with atoms and grid vectors.</p>
+          <p>OME-TIFF time axes use consistent timestamps for each time point, a positive <code>TimeIncrement</code> or frame indices, in that order. Velox EMD exposes dense spectra with one shared metadata column. For sparse counts, choose a <code>SpectrumStream</code> detector, frame and energy bin.</p>
+          <p>Use <code>purejsimage/scientific/readers/hdf5</code> for numeric datasets. Its <code>openHdf5File(source)</code> API also lists groups and attributes. Call <code>readDataset(path, &#123; start, shape &#125;)</code> for a rectangular selection in file order. Blocks use the file's byte order. Call <code>close()</code> when finished.</p>
+          <p>Choose <code>purejsimage/scientific/readers/npz</code> for NumPy archives, <code>purejsimage/scientific/readers/netcdf4</code> for raw variables or <code>purejsimage/scientific/readers/nexus</code> for NXdata signals.</p>
+          <p>For NetCDF-4 coordinates and physical values, use <code>createNetcdf4Reader(&#123; decodeCF: true &#125;)</code>. It checks missing values in the stored units before applying scale and offset. Masked samples become NaN.</p>
+          <p>Choose <code>purejsimage/scientific/readers/ims</code> for Imaris pyramids, <code>purejsimage/scientific/readers/lif</code> for planar or interleaved channels and <code>purejsimage/scientific/readers/nd2</code> for raw or lossless Nikon frames. Use <code>purejsimage/scientific/readers/czi</code> for tiled scenes and <code>purejsimage/scientific/readers/ndpi</code> for JPEG strips or indexed slide regions. Check the <a href="/scientific-formats/">supported layouts</a> before opening an acquisition.</p>
+          <p>Use <code>readRegionSpectrum</code> to get the sum or mean at each spectral coordinate in a rectangle. Open continuous ion maps with <code>purejsimage/scientific/readers/imzml</code> and the matching IBD file. For processed scans, use <code>createImzmlReader</code> with a mass window or a single point. Choose <code>purejsimage/scientific/readers/nanonis-3ds</code> for grid spectra and bias maps.</p>
+          <p>Use <code>purejsimage/scientific/readers/lsm</code> for Zeiss stacks with channel and time metadata. Use <code>purejsimage/scientific/readers/scn</code> for separate Leica regions, pyramid levels and macro images.</p>
+          <p>Use <code>purejsimage/scientific/readers/pds4</code> with a detached Mars image label and its data file. The default returns stored samples. Use <code>purejsimage/scientific/readers/eiger</code> with an NXmx master and its data files. For a partial run select a numbered segment with <code>createEigerReader</code>.</p>
+          <p>Use <code>purejsimage/scientific/readers/flir</code> to read the detector plane separately from the JPEG preview and visible camera. The numbers are detector counts. Temperature conversion requires camera calibration and environmental assumptions.</p>
+          <p>Use <code>purejsimage/scientific/readers/edf</code> for uncompressed ESRF frames and <code>purejsimage/scientific/readers/smv</code> for unsigned 16-bit ADSC images. Each EDF frame has its own dimensions and sample type.</p>
+          <p>Use <code>purejsimage/scientific/readers/sdt</code> for supported SPC-730 acquisitions. Select a delay bin or pass a time gate in nanoseconds to <code>createSdtReader</code>.</p>
+          <p>Use <code>purejsimage/scientific/readers/scanimage</code> to read supported single-field TIFF stacks in acquisition order. Check the saved detector IDs before choosing a channel.</p>
+          <p>Use <code>purejsimage/scientific/readers/h5oina</code> to read rectangular EBSD maps. If the file includes diffraction patterns, choose processed or unprocessed values and select the corresponding map position.</p>
+          <p>Use <code>purejsimage/scientific/readers/philips-tiff</code> to read the main pyramid and available macro and label images. Missing tiles have zero alpha.</p>
+          <p>Use <code>purejsimage/scientific/readers/ptu</code> to reconstruct supported PicoHarp T3 frames and read decay bins. Opening scans the event records once. Choose <code>purejsimage/scientific/readers/spe</code> for SPE 3 regions, binning and available wavelength coordinates.</p>
+          <p>Use <code>purejsimage/scientific/readers/mgh</code> for FreeSurfer volumes. Plain MGH reads row ranges. MGZ keeps the decompressed volume in memory.</p>
+          <p>Use <code>purejsimage/scientific/readers/odim-h5</code> to select a sweep and quantity. Read raw codes with gain, offset and separate flags for missing and undetected signals.</p>
+          <p>Use <code>purejsimage/scientific/readers/mat5</code> for dense real matrices, including supported zlib-compressed elements. Select <code>column</code> horizontally and <code>row</code> vertically.</p>
+          <p>Use <code>purejsimage/scientific/readers/sif</code> for the primary float32 sequence. Choose a frame and check the wavelength calibration on supported single-region files.</p>
+          <p>Use <code>purejsimage/scientific/readers/afni</code> to open a HEAD with its BRIK or BRIK.gz. Select a labeled sub-brick. The default preserves raw values. Use <code>createAfniReader</code> to apply each scale factor in float64.</p>
+          <p>Use <code>purejsimage/scientific/readers/minc2</code> for full-resolution MINC volumes. Select <code>image</code> for stored values and <code>scaled</code> for supported integer volumes with global or per-slice calibration.</p>
+          <p>Use <code>purejsimage/scientific/readers/chgcar</code> for stored VASP values, lattice and the charge integral. Choose a named grid in <code>purejsimage/scientific/readers/xsf</code> or use <code>purejsimage/scientific/readers/opendx</code> for regular scalar grids. These text formats keep the decoded volume in memory.</p>
+          <p>Use <code>purejsimage/scientific/readers/vti</code> for scalar point and cell arrays in a single axis-aligned piece. Grid coordinates include the extent offset. Cell centers are half a step from the corner points.</p>
+          <p>Use <code>purejsimage/scientific/readers/ebsp</code> to select a logical pattern from an uncompressed Oxford v2 file. Missing positions keep their index. Read the beam coordinates from <code>metadata.ebsp</code>.</p>
+          <p>Open the PAR header and its matching REC file with <code>purejsimage/scientific/readers/par-rec</code>. Select a slice, echo and dynamic. <code>createParRecReader</code> accepts <code>values</code> of <code>dv</code> for console values or <code>fp</code> for floating-point values. The default preserves stored integers.</p>
+          <p>Use <code>purejsimage/scientific/readers/nanoscope</code> for signed scan counts and trace direction. A channel named Height still contains counts. Use <code>purejsimage/scientific/readers/gwy</code> to select a measured field or its mask independently.</p>
+          <p>Use <code>purejsimage/scientific/readers/segy</code> to read fixed-length SEG-Y traces by inline and crossline. For ambiguous grid labels choose <code>createSegyReader(&#123; geometry: "trace-order" &#125;)</code>.</p>
+          <p>Use <code>purejsimage/scientific/readers/micro-manager</code> to select a position and read its recorded channels, slices and frames. An indexed acquisition can also contain OME XML. Explicit reader selection lets you use that interpretation.</p>
+          <p>Select a dataset folder and use <code>purejsimage/scientific/readers/n5</code> with <code>attributes.json</code> or <code>purejsimage/scientific/readers/neuroglancer</code> with <code>info</code>. Keep the chunk paths relative to that file. The first two axes define the image plane.</p>
+          <p>Open <code>purejsimage/scientific/readers/dv</code> to select a channel, slice and time. XY planes keep the stored row order.</p>
+          <p>Use <code>purejsimage/scientific/readers/evt3</code> for Prophesee change events. Opening scans the recording once. Use <code>selectEvt3Window</code> to count ON, OFF or all events between two sensor timestamps in microseconds.</p>
+          <p>Use <code>purejsimage/scientific/readers/grib2</code> for simple-packed latitude and longitude grids. The reader applies the bitmap, reports missing cells as <code>NaN</code> and preserves forecast and level information.</p>
+          <p>Use <code>purejsimage/scientific/readers/pds3</code> to follow an attached or detached IMAGE pointer. The default keeps stored data. Pass <code>values: "physical"</code> to <code>createPds3Reader</code> for masking and scaling.</p>
+          <p>Use <code>purejsimage/scientific/readers/vicar</code> to read byte, integer or IEEE floating-point images with binary headers and record prefixes. Select a band and read a rectangular region.</p>
+          <p>Use <code>purejsimage/scientific/readers/dsn6</code> for DSN6 or BRIX density blocks. Grid starts and the unit cell place each sample.</p>
+          <p>Use <code>purejsimage/scientific/readers/nid</code> to compare paired forward and backward scans. Use <code>purejsimage/scientific/readers/jpk</code> to compare signed counts with the values produced by the channel’s scaling chain.</p>
+          <p>Use <code>purejsimage/scientific/readers/zarr</code> to read an array from <code>.zarray</code> or <code>zarr.json</code>. Choose both display axes and fix other dimensions. Use <code>createZarrReader</code> with <code>arrayPaths</code> to list specific children of a group.</p>
+          <p>Use <code>purejsimage/scientific/readers/nexrad-level2</code> for the first reflectivity sweep in AR2V0006 archives. Code 0 means missing, and code 1 marks a range-folded gate. The polar view leaves gaps between missing rays.</p>
+          <p>Open <code>purejsimage/scientific/readers/isis3</code> for the pixels and a separate <code>special</code> dataset of invalid and saturated sample codes. Use physical mode to apply the base and multiplier.</p>
+          <p>Use <code>purejsimage/scientific/readers/mar345</code> for PCK v1 data with HIGH table corrections, or <code>purejsimage/scientific/readers/sfrm</code> for Bruker FORMAT 100 VERSION 18 underflow and overflow tables. A small crop can still require a long scan.</p>
+          <p>Use <code>purejsimage/scientific/readers/metropro</code> to select intensity, phase counts or calibrated height in metres. Reserved phase codes produce <code>NaN</code> in the height dataset.</p>
+          <p>Use <code>purejsimage/scientific/readers/oir</code> for indexed Olympus 16-bit images. Choose a channel, Z index and time. The reader uses the acquisition identifiers and fragment positions to assemble each plane.</p>
+          <p>Use <code>purejsimage/scientific/readers/dicom</code> for complete TILED_FULL slide volumes. Select the optical path and focal plane. For a CT or MR series, register <code>createDicomSeriesReader(&#123; fileNames &#125;)</code> with the other slice names and select it explicitly. Series assembly uses patient positions. These readers have no diagnostic validation.</p>
+          <p>Use <code>purejsimage/scientific/readers/ventana</code> for a single DP 200 brightfield area with horizontal LEFT overlaps and unshifted UP joints. Use <code>purejsimage/scientific/readers/mirax</code> for level-zero MIRAX 1.9 JPEG tiles with an uncompressed position table. Open the <code>.mrxs</code> file and its matching folder together. Missing regions are transparent.</p>
+          <p>Use <code>purejsimage/scientific/readers/eer</code> for stripped Falcon 4 movies with TIFF compression 65001. Set <code>framesPerGroup</code> and <code>superResolution</code> with <code>createEerReader</code> for counts per group at native, 2× or 4× sampling.</p>
+          <p>Use <code>purejsimage/scientific/readers/sentinel1</code> for an extracted Sentinel-1 GRD folder. Choose <code>manifest.safe</code> and keep the original annotation and measurement paths. Each polarization exposes raw uint16 digital numbers without geocoding or radiometric correction.</p>
+          <p>Use <code>reduceVirtualDetector</code> from <code>purejsimage/scientific</code> to sum or average a rectangular detector region over an EMPAD or H5OINA scan. The derived plane uses float64 samples and preserves the scan axes. Non-finite and declared missing samples do not contribute.</p>
+          <p>Use <code>exportScientificNpy</code> from <code>purejsimage/scientific</code> for a native numeric crop and its JSON sidecar. Use <code>createVirtualOmeZarrStore</code> to supply one regular scalar XY plane or XYZ volume to a Zarr v2 reader as NGFF 0.4. Keep the original document open until the viewer finishes.</p>
           <h3>Interchange and detector files</h3>
           <p><code>purejsimage/scientific/readers/rpl</code>, <code>purejsimage/scientific/readers/emsa</code>, <code>purejsimage/scientific/readers/nrrd</code>, <code>purejsimage/scientific/readers/meta-image</code>, <code>purejsimage/scientific/readers/nifti</code>, <code>purejsimage/scientific/readers/npy</code>, <code>purejsimage/scientific/readers/blockfile</code>, <code>purejsimage/scientific/readers/mib</code>, and <code>purejsimage/scientific/readers/ebsd-text</code>.</p>
-          <h3>DICOM grayscale images</h3>
-          <p><code>purejsimage/scientific/readers/dicom</code> reads DICOM Part 10 grayscale images. It is not validated for diagnostic use.</p>
+          <p><strong>Spectra and scans.</strong> <code>purejsimage/scientific/readers/jobin-yvon</code>, <code>purejsimage/scientific/readers/trivista</code>, <code>purejsimage/scientific/readers/spx</code>, <code>purejsimage/scientific/readers/elid</code>, <code>purejsimage/scientific/readers/semper</code>, <code>purejsimage/scientific/readers/panta-rhei</code>.</p>
+          <p><strong>Cameras and diffraction.</strong> <code>purejsimage/scientific/readers/tvips</code>, <code>purejsimage/scientific/readers/hamamatsu-img</code>, <code>purejsimage/scientific/readers/kcd</code>, <code>purejsimage/scientific/readers/ge-detector</code>, <code>purejsimage/scientific/readers/fit2d</code>, <code>purejsimage/scientific/readers/fit2d-mask</code>, <code>purejsimage/scientific/readers/mpa</code>, <code>purejsimage/scientific/readers/arina</code>.</p>
+          <p><strong>Height maps and profiles.</strong> <code>purejsimage/scientific/readers/al3d</code>, <code>purejsimage/scientific/readers/bcrf</code>, <code>purejsimage/scientific/readers/frt</code>, <code>purejsimage/scientific/readers/mdt</code>, <code>purejsimage/scientific/readers/mi</code>, <code>purejsimage/scientific/readers/opd</code>, <code>purejsimage/scientific/readers/plu</code>, <code>purejsimage/scientific/readers/plux</code>, <code>purejsimage/scientific/readers/vk</code>, <code>purejsimage/scientific/readers/sdf</code>, <code>purejsimage/scientific/readers/lext</code>, <code>purejsimage/scientific/readers/opdx</code>, <code>purejsimage/scientific/readers/datx</code>.</p>
+          <p><strong>Volumes and weather grids.</strong> <code>purejsimage/scientific/readers/minc1</code>, <code>purejsimage/scientific/readers/grib1</code>.</p>
+          <h3>DICOM stored samples</h3>
+          <p><code>purejsimage/scientific/readers/dicom</code> reads DICOM Part 10 grayscale images and single-frame native 8-bit palette indices. Palette lookup is unavailable. It is not validated for diagnostic use.</p>
           <ul>
             <li>Transfer syntaxes include native uncompressed MONOCHROME1/2 Implicit or Explicit VR Little Endian, Encapsulated Uncompressed Explicit VR Little Endian, RLE Lossless, JPEG Baseline 8-bit, JPEG Lossless Process 14 Selection Value 1 and JPEG 2000 grayscale (lossless or lossy).</li>
             <li>Samples can be signed or unsigned, with 8-bit or 16-bit allocation as the syntax permits. The reader normalizes 12-bit values in 16-bit storage and can select frames in homogeneous multi-frame files.</li>
             <li>Pixel Spacing, linear rescale slope and intercept, and Window Center/Width are metadata. Stored samples are not rescaled, windowed or inverted.</li>
-            <li>Unsupported cases include color, LUT presentation, other JPEG Lossless selection values, JPEG-LS, HTJ2K, DICOMweb and series discovery.</li>
+            <li>Unsupported cases include color outside the slide profile, LUT presentation, other JPEG Lossless selection values, JPEG-LS, HTJ2K, DICOMweb and series discovery.</li>
           </ul>
           <h3>Electron microscopy</h3>
           <p><code>purejsimage/scientific/readers/ncem-emd</code> and <code>purejsimage/scientific/readers/velox-emd</code> both read <code>.emd</code> files. They distinguish the two formats by their HDF5 structure.</p>
@@ -369,12 +566,13 @@ try {
           <h3>Height maps, spectra and diffraction</h3>
           <p><code>purejsimage/scientific/readers/gsf</code>, <code>purejsimage/scientific/readers/envi</code>, <code>purejsimage/scientific/readers/fits</code>, <code>purejsimage/scientific/readers/mrc</code> and <code>purejsimage/scientific/readers/cbf</code>. <a href="#scientific">Read and display samples</a>.</p>
           <h3>TIFF, slides and OME-Zarr</h3>
-          <p>Use <code>purejsimage/scientific/readers/ome-tiff</code> for OME-TIFF and <code>purejsimage/scientific/readers/aperio-svs</code> for Aperio slides. Both take priority over the general TIFF reader.</p>
+          <p>Use <code>purejsimage/scientific/readers/ome-tiff</code> for OME-TIFF and <code>purejsimage/scientific/readers/aperio-svs</code> for Aperio slides. Both take priority over the general TIFF reader. Supply named OME-TIFF companions together. The reader verifies each external UUID before opening a plane.</p>
           <p>Aperio exposes a calibrated <code>pyramid</code> dataset and separate associated images. ICC data loads separately. Use <code>createAperioSvsReader(&#123; limits &#125;)</code> to limit the source, dimensions, directories, regions, decoded bytes and associated images.</p>
-          <p><code>purejsimage/scientific/readers/tiff</code> preserves native signed, floating-point, planar and multichannel samples. Compatible pages share a page axis. Incompatible series stay separate. SubIFDs become levels. The reader does not infer depth, time or RGB from arbitrary bands.</p>
-          <p><code>purejsimage/scientific/readers/ome-zarr</code> reads OME-Zarr 0.4 and 0.5 from Zarr v2 and v3 directories or ZIP files. The root must contain <code>zarr.json</code>, <code>.zgroup</code> or <code>.zattrs</code>. Image scales, labels and plate wells map to datasets. The reader fetches only intersecting regular or sharded chunks, including Blosc 1 LZ4 payloads.</p>
+          <p><code>purejsimage/scientific/readers/tiff</code> preserves native signed, floating-point, planar and multichannel samples. ImageJ hyperstacks with matching page counts expose channel, depth and time axes. Other compatible pages share a page axis. Incompatible series stay separate. SubIFDs become levels. The reader does not infer depth, time or RGB from arbitrary bands.</p>
+          <p><code>purejsimage/scientific/readers/ome-zarr</code> reads OME-Zarr 0.4 and 0.5 from Zarr v2 and v3 directories or ZIP files. The root must contain <code>zarr.json</code>, <code>.zgroup</code> or <code>.zattrs</code>. Image scales, labels and plate wells map to datasets. OME-Zarr 0.6 reads Zarr v3 images, labels, scenes and named transforms. Images keep their native pixels. Scene metadata describes their placement. The reader fetches only intersecting regular or sharded chunks, including Blosc 1 LZ4 payloads.</p>
+          <p>The <a href="/ome-zarr/">OME-Zarr viewer</a> is read-only. The separate <a href="/scientific/ome-zarr-writing/">OME-Zarr writer</a> excludes pyramids, labels, plates and Zarr v3.</p>
           <h3>Photos as datasets</h3>
-          <p>For 8-bit samples, use <code>purejsimage/scientific/readers/png</code>, <code>purejsimage/scientific/readers/jpeg</code>, <code>purejsimage/scientific/readers/webp</code>, <code>purejsimage/scientific/readers/bmp</code> or <code>purejsimage/scientific/readers/jp2</code>. More specific scientific readers take priority.</p>
+          <p>For 8-bit samples, use <code>purejsimage/scientific/readers/png</code>, <code>purejsimage/scientific/readers/jpeg</code>, <code>purejsimage/scientific/readers/webp</code>, <code>purejsimage/scientific/readers/bmp</code> or <code>purejsimage/scientific/readers/jp2</code>. PNG also preserves 16-bit grayscale, RGB and RGBA samples without display color conversion. More specific scientific readers take priority.</p>
           <p>To supply a codec yourself, use <code>createImageCodecScientificReader(&#123; descriptor, codec, limits &#125;)</code> from <code>purejsimage/scientific</code>. Each selectable frame becomes a dataset with its own declared resolution levels. Frame counts from metadata alone and scaled decoding do not create axes.</p>
         </section>
 
@@ -448,7 +646,7 @@ try {
 
 <span class="tok-key">const</span> registry = createTiffProfileRegistry([vendorProfile])
 <span class="tok-key">const</span> dataset = <span class="tok-key">await</span> registry.openWith(document, vendorProfile)</code></pre></div>
-          <div class="callout"><strong>Limit metadata reads.</strong> Use <code>getTag(tag, &#123; maxBytes &#125;)</code> or <code>readBytes(offset, length, &#123; maxBytes &#125;)</code>. Validate directory mappings before decoding and report ambiguous layouts as unsupported. The reader checks limits even for cached tags. Byte-valued tags and raw reads return copies. See the <a href="https://github.com/a-r-d/PureJsImage/blob/main/examples/tiff-profile-leica/index.ts">Leica profile example</a>.</div>
+          <div class="callout"><strong>Limit metadata reads.</strong> Use <code>getTag(tag, &#123; maxBytes &#125;)</code> or <code>readBytes(offset, length, &#123; maxBytes &#125;)</code>. Validate directory mappings before decoding and report ambiguous layouts as unsupported. The reader checks limits even for cached tags. Byte-valued tags and raw reads return copies. See the <a href="https://github.com/PureJsImage/PureJsImage/blob/main/examples/tiff-profile-leica/index.ts">Leica profile example</a>.</div>
           <p><a href="../tiff/">Read the TIFF guide for formats, examples and memory limits</a>.</p>
         </section>
         <section id="zstandard" data-search-item>
@@ -566,17 +764,19 @@ try {
   chromaSubsampling?: <span class="tok-string">'400'</span> | <span class="tok-string">'411'</span> | <span class="tok-string">'420'</span> | <span class="tok-string">'422'</span> | <span class="tok-string">'440'</span> | <span class="tok-string">'444'</span>
   codecProfile?: number
   frames?: number
+  auxiliaryImages?: number
 &#125;</code></pre></div>
-              <p>Optional fields depend on what the container and registered codec can determine safely. HEIF and AVIF expose validated ICC descriptions when present or the numeric nclx primaries, transfer characteristics, matrix coefficients, and range. Animated formats may report frame counts even when the current pixel decoder handles only a still subset.</p>
+              <p>Optional fields depend on what the container and registered codec can determine safely. HEIF and AVIF expose validated ICC descriptions when present or the numeric nclx primaries, transfer characteristics, matrix coefficients, and range. Animated formats may report frame counts even when the current pixel decoder handles only a still subset. A JPEG or ICO file always has one frame. <code>auxiliaryImages</code> counts the pictures that <code>frame</code> cannot select: the extra pictures of a JPEG, the gain map of an AVIF or JPEG XL file, or the smaller sizes of an icon. Use <a href="#entry-hdr"><code>purejsimage/hdr</code></a> to read a gain map.</p>
             </article>
             <article class="api-item" data-search-item>
               <ApiMethod id="auto-orient">autoOrient()</ApiMethod>
-              <p>Applies EXIF orientations 1–8 when present. Call this before <a href="#resize"><code>resize()</code></a> so the requested dimensions match the upright photo.</p>
+              <p>{methodById('auto-orient').summary} Call this before <a href="#resize"><code>resize()</code></a> so the requested dimensions match the upright photo.</p>
               <p><a href="/blog/sideways-phone-photos/#resize">Turn a phone photo upright before resizing</a></p>
               <span class="returns">returns Image</span>
             </article>
             <article class="api-item" data-search-item><ApiMethod id="keep-exif">keepExif()</ApiMethod><p>Keeps EXIF metadata in a compatible output. By default the encoder removes it. Reorienting the pixels resets a retained orientation tag to 1. <a href="/guides/#metadata">Keep EXIF when resizing</a>.</p><span class="returns">returns Image</span></article>
             <article class="api-item" data-search-item><ApiMethod id="keep-icc">keepIcc()</ApiMethod><p>Keeps the original color profile and tagged colors in a <a href="#preservation">compatible format</a>. <a href="/guides/#metadata">Keep ICC when resizing</a>.</p><span class="returns">returns Image</span></article>
+            <article class="api-item" data-search-item><ApiMethod id="keep-xmp">keepXmp()</ApiMethod><p>{methodById('keep-xmp').summary} The packet can include private data. Omit this call for public copies.</p><span class="returns">returns Image</span></article>
             <article class="api-item" data-search-item>
               <ApiMethod id="smart-crop">smartCrop(image, options)</ApiMethod>
               <p>Make a crop with the requested width and height. Start with a still image or a selected frame before calling <code>autoOrient()</code> or other transforms. The helper handles orientation and resizing.</p>
@@ -652,9 +852,16 @@ try {
               <p><a href="/compress-image-before-upload/#node">Fit a JPEG into 500 KB</a> · <a href="/compress-image-before-upload/#webp">Limit a WebP upload</a></p>
               <span class="returns">returns Promise&lt;SizeTargetResult&gt;</span>
             </article>
-            <article class="api-item" data-search-item><ApiMethod id="avif">avif(options?)</ApiMethod><p>Writes an 8-bit YUV 4:2:0 still image. Nonopaque RGBA input adds a lossless alpha item. Set <code>background</code> to a solid color such as <code>#ffffff</code> to flatten transparency. Before encoding, <code>metadata().hasAlpha</code> reports whether the input can carry alpha. Reopen the encoded file to check whether a nonopaque pixel required an alpha item.</p><span class="returns">returns Image</span></article>
+            <article class="api-item" data-search-item>
+              <ApiMethod id="avif">avif(options?)</ApiMethod>
+              <p>Choose <code>bitDepth: 10</code> or <code>bitDepth: 12</code> for higher precision. Use <code>tileSize: 512</code> for a still grid. For sequences opened with <code>animated: true</code>, set <code>keyFrameInterval</code> above 1 to predict frames from earlier pictures.</p>
+              <p>Writes 8-bit, 10-bit or 12-bit stills, grids and animations. Color input uses YUV 4:2:0 by default. Nonopaque RGBA input adds a separate alpha item, lossless by default. Set <code>background</code> to a solid color such as <code>#ffffff</code> to flatten transparency. Reopen the encoded file to check whether it contains an alpha item.</p>
+              <p>Use <code>avif(&#123; lossless: 'rgb' &#125;)</code> to keep exact RGB and alpha at the chosen bit depth, including colors under fully transparent pixels. This mode uses 4:4:4 color. Omit <code>quality</code>, <code>effort</code>, <code>alpha</code> and <code>background</code>. The older <code>lossless: true</code> preserves the converted 4:2:0 planes, so RGB can change.</p>
+              <span class="returns">returns Image</span>
+            </article>
             <article class="api-item" data-search-item>
               <ApiMethod id="jpegxl">jpegxl(options?)</ApiMethod>
+              <p>Compatible stills keep their HDR gain map by default. Set <code>gainMap: false</code> to remove it or <code>gainMap: true</code> to require it. Use the helpers in <code>purejsimage/jpegxl</code> to read, embed or render a map.</p>
               <p>Choose JPEG XL output. See <a href="/codecs/#jpegxl">JPEG XL format support</a> and <a href="/jpeg-xl/convert/">try the converter</a>.</p>
               <span class="returns">returns Image</span>
             </article>
@@ -673,7 +880,7 @@ try {
               <p><a href="/raw-pixels/#rgba-to-png">Save RGBA bytes as a PNG</a> · <a href="/raw-pixels/#canvas-to-png">Export a canvas</a> · <a href="/guides/#contain">Pad a logo</a></p>
               <p><strong>Lossless compression.</strong> On a still image, <code>optimize: true</code> compares three filters with up to 16 MiB of additional storage per candidate.</p>
               <p><strong>Smaller palette.</strong> For lossy 8-bit PNG or APNG, set <code>quantize: &#123; colors: 256, dither: 0 &#125;</code>. Choose 2 to 256 colors and a dithering strength from 0 to 1. Alpha may change. Omit <code>optimize</code> and <code>palette: false</code> when quantizing. The shared palette needs all frames. By default <code>quantize.maxWorkingBytes</code> allows 64 MiB for samples and quantizer buffers, excluding codec and output storage.</p>
-              <p><strong>Animation.</strong> Open APNG, GIF or WebP with <a href="#open"><code>animated: true</code></a> to write APNG. The first frame becomes the default image. The encoder keeps one canvas to find changes and preserves alpha, play counts and fractional delays.</p>
+              <p><strong>Animation.</strong> Open a supported animation with <a href="#open"><code>animated: true</code></a> to write APNG. Inputs include APNG, GIF, WebP and <a href="#experimental-heic">timed HEIC</a>. The first frame becomes the default image. The encoder keeps one canvas to find changes and preserves alpha, play counts and fractional delays.</p>
               <span class="returns">returns Image</span>
             </article>
             <article class="api-item" data-search-item>
@@ -833,16 +1040,32 @@ try {
             <tr><td><strong>JPEG</strong></td><td>EXIF and RGB ICC</td><td>EXIF and RGB ICC</td></tr>
             <tr><td><strong>PNG</strong></td><td>EXIF and compatible ICC</td><td>EXIF and compatible ICC</td></tr>
             <tr><td><strong>WebP</strong></td><td>EXIF and RGB ICC</td><td>EXIF and RGB ICC</td></tr>
+            <tr><td><strong>AVIF and JPEG XL stills</strong></td><td>EXIF and compatible ICC</td><td>EXIF and compatible ICC</td></tr>
             <tr><td><strong>HEIF / HEIC (experimental)</strong></td><td>EXIF and RGB ICC</td><td>Not implemented</td></tr>
             <tr><td><strong>TIFF</strong></td><td>Compatible ICC only</td><td>Compatible ICC only</td></tr>
             <tr><td><strong>Other formats</strong></td><td>Not implemented</td><td>Not implemented</td></tr>
           </tbody></table></div>
-          <p>With <code>keepIcc()</code>, tagged samples remain in their source color space and the original profile is embedded in the output, avoiding a double conversion. The profile must match the output pixel model. With <code>keepExif()</code>, <code>autoOrient()</code>, <code>rotate()</code>, <code>flip()</code>, and <code>flop()</code> normalize a retained EXIF orientation to 1 because the pixels have already moved.</p>
+          <p><code>keepIcc()</code> keeps the original samples and profile together. The profile must match the output pixel model. For a PNG with both a supported <code>cICP</code> signal and a fallback ICC profile, use <code>keepIcc().png()</code> to keep both. Omit <code>keepIcc()</code> when converting that PNG to JPEG, WebP, AVIF or GIF.</p>
+          <p>With <code>keepExif()</code>, <code>autoOrient()</code>, <code>flip()</code>, <code>flop()</code> and rotations that move the pixels reset the orientation tag to 1. A rotation of zero degrees or a whole number of turns keeps the original orientation.</p>
           <div class="callout warning"><strong>Check both formats.</strong> If either the input or output format cannot preserve the requested metadata, the operation throws an <a href="#errors"><code>ImageError</code></a>.</div>
         </section>
 
         <section id="scientific" data-search-item>
           <h2>Scientific raster API</h2>
+          <article class="api-item" data-search-item id="astronomy">
+            <h3>Read astronomical images, cubes and tables</h3>
+            <p>See the <a href="/scientific/astronomy/">astronomy guide</a>. Build the current branch to try the new processing APIs.</p>
+            <ul>
+              <li><code>purejsimage/scientific/readers/fits</code> exports <code>fitsReader</code> and <code>createFitsReader(options)</code>. Use <code>openFits(bytes)</code> for headers, table row windows and numeric images.</li>
+              <li><code>purejsimage/scientific/writers/fits</code> exports <code>encodeFits(options)</code> for bytes and <code>writeFits(options, sink)</code> for image and table HDUs. Use <code>encodeFitsCompressed</code>, <code>encodeFitsCutout</code> and <code>verifyFitsChecksums</code> for tiled images, standalone regions and integrity checks.</li>
+              <li><code>purejsimage/scientific/astronomy</code> exports <code>astroPlane</code>, <code>createCelestialWcs</code>, <code>reprojectSky</code>, <code>mosaicSky</code>, <code>calibrateFrame</code>, <code>detectStars</code>, <code>registerStars</code>, <code>stackTiles</code>, <code>aperturePhotometry</code>, <code>extractSpectrum</code> and <code>spectralMoments</code>.</li>
+              <li>Use the same opt-in entry for <code>openSer</code>, <code>stackSerFrames</code>, <code>openHealpixMap</code> and <code>openHips</code>. See <a href="https://github.com/PureJsImage/PureJsImage/blob/main/docs/astronomy.md">examples, units and limitations</a>.</li>
+              <li>Use <code>encodeAsdf</code> and <code>encodeXisf</code> from the individual <code>purejsimage/scientific/writers/asdf</code> and <code>purejsimage/scientific/writers/xisf</code> entries.</li>
+              <li><code>purejsimage/scientific/fits-tan</code> exports <code>createFitsTanProjection(hdu)</code> for undistorted RA and Dec in degrees.</li>
+              <li>Register <code>asdfReader</code> from <code>purejsimage/scientific/readers/asdf</code> for internal numeric arrays or <code>xisfReader</code> from <code>purejsimage/scientific/readers/xisf</code> for monolithic images.</li>
+              <li>Register <code>astroZarrReader</code> from <code>purejsimage/scientific/readers/astro-zarr</code> and set <code>readerId</code> to <code>purejsimage/astro-zarr</code> for a labeled sky cube.</li>
+            </ul>
+          </article>
           <p><a href="/guides/#scientific-browser">Display a height map in the browser</a> or <a href="/scientific/platform/#example">measure a region in TypeScript</a>. Import the <a href="#entry-scientific-readers">reader for your format</a> separately. Use <code>purejsimage/scientific</code> for the registry, display, volume, statistics and spectral functions. Each <code>ScientificDataset</code> has labeled axes and returns native samples in <code>RasterBlock</code> values.</p>
           <div class="api-list">
             <article class="api-item" data-search-item><h3>createScientificLibrary(&#123; readers &#125;)</h3><p>Creates an immutable local reader registry. <code>open(context)</code> returns a <code>ScientificDocument</code>; each summary has a stable ID, labeled descriptor, and structured source identity.</p><span class="returns">returns ScientificLibrary</span></article>
@@ -860,8 +1083,9 @@ console.log(report.likelyCog, report.directories, report.issues)</code></pre></d
             <article class="api-item" data-search-item><h3>createScientificPathContext(path)</h3><p>Node-only helper from <code>purejsimage/scientific/node</code> that creates a source and constrained companion resolver.</p><span class="returns">returns Promise&lt;ScientificOpenContext&gt;</span></article>
             <article class="api-item" data-search-item><h3>sliceScientificVolume(dataset, options)</h3><p>Returns a lazy cross-section over caller-selected labeled display axes without materializing the source volume.</p><span class="returns">returns ScientificDataset</span></article>
             <article class="api-item" data-search-item><h3>projectScientificVolume(dataset, options)</h3><p>Returns a lazy labeled-axis minimum, maximum, or mean projection. It keeps only bounded output-row accumulators and uses float64 accumulation for means.</p><span class="returns">returns ScientificDataset</span></article>
-            <article class="api-item" data-search-item><h3>measureScientificPlane(dataset, options)</h3><p>Resolves an explicit, dataset min/max, or bounded approximate percentile range. The result includes the range, finite sample count, sampled value count, ROI, and channel. Dataset and percentile modes scan the selected source plane once; explicit mode does not.</p><span class="returns">returns Promise&lt;ScientificPlaneMeasurement&gt;</span></article>
-            <article class="api-item" data-search-item><h3>measureScientificPlane(dataset, &#123; statistics: ... &#125;)</h3><p>Optionally computes minimum, maximum, mean, population standard deviation, finite and invalid counts, bounded sampled percentiles, and a bounded histogram. Statistics ignore NaN, infinity, and the dataset no-data sentinel.</p><span class="returns">returns Promise&lt;ScientificPlaneMeasurement&gt;</span></article>
+            <article class="api-item" data-search-item><h3>measureScientificPlane(dataset, options)</h3><p>Resolves an explicit, dataset min/max, or bounded approximate percentile range. The result includes the range, finite sample count, sampled value count, ROI, and channel. Dataset and percentile modes scan the selected source plane once; explicit mode does not. The range is for display: when every usable value is the same, a dataset or percentile range is widened so its width is not zero.</p><span class="returns">returns Promise&lt;ScientificPlaneMeasurement&gt;</span></article>
+            <article class="api-item" data-search-item><h3>measureScientificPlane(dataset, &#123; statistics: ... &#125;)</h3><p>Optionally computes the mean, population standard deviation, finite and invalid counts, bounded sampled percentiles, and a bounded histogram. Use <code>range: &#123; mode: 'dataset' &#125;</code> for the minimum and maximum. Statistics ignore NaN, infinity, and the dataset no-data sentinel.</p><span class="returns">returns Promise&lt;ScientificPlaneMeasurement&gt;</span></article>
+            <article class="api-item" data-search-item><ApiMethod id="read-scientific-value">readScientificValue(dataset, &#123; x, y, plane?, signal? &#125;)</ApiMethod><p>Needs version 0.29.0 or newer. Reads the one value stored at <code>(x, y)</code> with a single 1 × 1 plane read. The value has the same scaling as <code>readPlane()</code> plus <code>rasterBlockToNumericTile()</code>, and no-data values are returned as stored. A two-axis dataset that can be read in one order needs no <code>plane</code>; other datasets take the same <code>plane</code> selection as <code>measureScientificPlane()</code>. Datasets with more than one component and 64-bit integers that do not fit a number are rejected with <code>INVALID_INPUT</code>. To read many values, read a region instead.</p><span class="returns">returns Promise&lt;number&gt;</span></article>
             <article class="api-item" data-search-item><h3>renderScientificPlane(dataset, options)</h3><p>Selects a supported ordered pair from <code>descriptor.capabilities.planeReads</code>, fixes every remaining axis explicitly, and maps native samples to bounded RGB blocks. Dataset and percentile ranges scan before the returned pixel iterator reads the plane again. Reuse a measured explicit range to avoid that repeat scan when palette, transfer, or relief changes.</p><span class="returns">returns Promise&lt;ScientificRenderedPlane&gt;</span></article>
             <article class="api-item" data-search-item><h3>nearestSpectralChannel() and renderSpectralBand()</h3><p>Select the nearest metadata wavelength and expose both the requested and actual channel center before producing display pixels.</p></article>
             <article class="api-item" data-search-item><h3>renderSpectralComposite()</h3><p>Maps requested red, green, and blue wavelengths to actual channels and returns bounded false-color RGB blocks.</p></article>
@@ -898,14 +1122,15 @@ console.log(report.likelyCog, report.directories, report.issues)</code></pre></d
             <tr><td><code>maxWidth</code></td><td>100,000</td><td>Declared and transformed width</td></tr>
             <tr><td><code>maxHeight</code></td><td>100,000</td><td>Declared and transformed height</td></tr>
             <tr><td><code>maxPixels</code></td><td>268,435,456</td><td>Width × height using overflow-safe arithmetic</td></tr>
-            <tr><td><code>maxInputBytes</code></td><td>134,217,728 (128 MiB)</td><td>Before source contents are read</td></tr>
+            <tr><td><code>maxInputBytes</code></td><td>256 MiB (128 MiB in 0.28.0)</td><td>Before source contents are read</td></tr>
             <tr><td><code>maxFrames</code></td><td>1,000</td><td>Declared frame count</td></tr>
-            <tr><td><code>maxAnimationPixels</code> (development build)</td><td>Unset</td><td>Source canvas width × height × frame count during whole-animation processing, before cropping or resizing</td></tr>
+            <tr><td><code>maxAnimationPixels</code></td><td>Unset</td><td>Source canvas width × height × frame count during whole-animation processing, before cropping or resizing</td></tr>
             <tr><td><code>maxDecodedBytes</code></td><td>1,073,741,824 (1 GiB)</td><td>Worst-case dimensions and streaming expansion</td></tr>
-            <tr><td><code>maxWebpHuffmanBytes</code> (development build)</td><td>8,388,608 (8 MiB)</td><td>Huffman groups and lookup tables per frame for lossless WebP or compressed alpha</td></tr>
+            <tr><td><code>maxWebpHuffmanBytes</code></td><td>8,388,608 (8 MiB)</td><td>Huffman groups and lookup tables per frame for lossless WebP or compressed alpha</td></tr>
           </tbody></table></div>
-          <h3>Limits in the development build</h3>
-          <p>These two limits are unavailable in 0.21.0. Use <code>maxAnimationPixels</code> with <code>animated: true</code>. GIF and WebP count at least one canvas. PNG counts only APNG frames and excludes a separate preview. The same limit applies to <code>openGifAnimation</code>, <code>openWebpAnimation</code> and <code>encodePngAnimation</code>. Metadata and individual frame selection skip the total. Selecting a late frame can still require earlier frames.</p>
+          <h3>Animation and WebP limits</h3>
+          <p>Use <code>maxAnimationPixels</code> with <code>animated: true</code>. GIF and WebP count at least one canvas. APNG excludes a separate preview. In 0.24.0, an explicit range or delay counts a still PNG or HEIC as one frame. The same limit applies to <code>openGifAnimation</code>, <code>openWebpAnimation</code> and <code>encodePngAnimation</code>. Metadata skips the pixel total. Selecting a late frame can still require earlier frames.</p>
+          <p>For timed HEIC, <code>maxFrames</code> limits both the encoded sample count, including hidden references, and the playback frame count. A partial final repeat can expand playback beyond the sample count. A stored loop count adds no frames. <code>maxAnimationPixels</code> uses the larger count before range selection, cropping or resizing. Reconstructing references also counts toward the pixel limit during out-of-order playback or a seek to a dependent frame.</p>
           <p><code>maxWebpHuffmanBytes</code> charges 2 KiB per group plus the lookup storage built during decoding, including temporary tables. The decoder checks the budget before allocating each group set or table. <a href="/guides/upgrade-from-0-17/#checkout">Test the limit in a local Worker</a>.</p>
           <div class="callout"><strong>Check your memory budget.</strong> A small compressed file can expand to many pixels. Set separate limits for input bytes, decoded bytes and frame count.</div>
         </section>
@@ -918,13 +1143,20 @@ console.log(report.likelyCog, report.directories, report.issues)</code></pre></d
   | <span class="tok-string">'LIMIT_EXCEEDED'</span>
   | <span class="tok-string">'TRUNCATED_INPUT'</span>
   | <span class="tok-string">'UNSUPPORTED_FORMAT'</span>
-  | <span class="tok-string">'UNSUPPORTED_OPERATION'</span></code></pre></div>
+  | <span class="tok-string">'UNSUPPORTED_OPERATION'</span>
+  | <span class="tok-string">'CHOOSE_DATASET'</span>
+  | <span class="tok-string">'CHOOSE_PLANE'</span>
+  | <span class="tok-string">'CHOOSE_COMPONENT'</span>
+  | <span class="tok-string">'CHOOSE_READER'</span>
+  | <span class="tok-string">'NOT_AN_IMAGE'</span></code></pre></div>
           <div class="table-wrap"><table><thead><tr><th>Code</th><th>Meaning</th></tr></thead><tbody>
             <tr><td><code>INVALID_INPUT</code></td><td>Malformed image structure, invalid options, dimensions, or source contract.</td></tr>
             <tr><td><code>LIMIT_EXCEEDED</code></td><td>A configured input, dimension, frame, decoded-byte, or temporary-storage budget was exceeded.</td></tr>
             <tr><td><code>TRUNCATED_INPUT</code></td><td>The source ended before the codec could read required bytes or pixels.</td></tr>
             <tr><td><code>UNSUPPORTED_FORMAT</code></td><td>The format is unknown or its codec was not registered.</td></tr>
             <tr><td><code>UNSUPPORTED_OPERATION</code></td><td>The format is recognized, but the requested coding feature, decode subset, or encoder is not implemented.</td></tr>
+            <tr><td><code>CHOOSE_DATASET</code>, <code>CHOOSE_PLANE</code>, <code>CHOOSE_COMPONENT</code>, <code>CHOOSE_READER</code></td><td><code>convert</code> or <code>openImage</code> found several images. The error lists the choices and suggests a recipe.</td></tr>
+            <tr><td><code>NOT_AN_IMAGE</code></td><td><code>convert</code> or <code>openImage</code> opened the file, but it holds no image, such as a single spectrum.</td></tr>
           </tbody></table></div>
         </section>
 
@@ -937,7 +1169,7 @@ console.log(report.likelyCog, report.directories, report.issues)</code></pre></d
             <li>Process pixels with <code>ImageDecoder</code>, <code>ImageEncoder</code>, <code>PixelBlock</code>, <code>PixelFormat</code> and <code>BufferPool</code>.</li>
             <li>Write output with <code>ImageSink</code> or <code>Uint8ArraySink</code>. Node.js also exports <code>BufferSink</code>, <code>FileSink</code> and <code>FileSource</code>.</li>
           </ul>
-          <p><a class="text-link" href="https://github.com/a-r-d/PureJsImage/blob/main/src/index.ts" target="_blank" rel="noreferrer">View public exports on GitHub →</a></p>
+          <p><a class="text-link" href="https://github.com/PureJsImage/PureJsImage/blob/main/src/index.ts" target="_blank" rel="noreferrer">View public exports on GitHub →</a></p>
         </section>
         <div class="empty-search" data-search-empty>No API entries match that filter.</div>
       </article>
@@ -951,7 +1183,7 @@ console.log(report.likelyCog, report.directories, report.issues)</code></pre></d
         <a href="#preservation">EXIF and ICC</a>
         <a href="#limits">Safety limits</a>
         <a href="#errors">ImageError</a>
-        <a href="#image-tools">Unreleased helpers</a>
+        <a href="#image-tools">Image helpers</a>
         <strong>Processing</strong>
         <a href="#entry-worker">Browser workers</a>
         <a href="#wasm-acceleration">WASM acceleration</a>

@@ -1,30 +1,46 @@
 import type { AbortOptions } from '../../abort.ts'
 import { throwIfAborted, waitForPromise } from '../../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
-import type { ImageSource } from '../../source.ts'
+import type { EvidenceContext } from '../../evidence.ts'
+import type { DecodeCounter } from '../../raster.ts'
 import {
-  readHdf5Attributes,
+  type ImageSource,
+  isSessionManagedSource,
+  localPageBytes,
+  localPageReads,
+  sourceSessionEnd,
+  sourceSessionStart,
+} from '../../source.ts'
+import { type Hdf5FileLayer, type Hdf5MetadataPageCacheOptions, openHdf5FileLayer } from './hdf5.ts'
+import {
   type Hdf5Attribute,
   type Hdf5AttributeLimits,
+  readHdf5Attributes,
 } from './hdf5-attributes.ts'
+import type { Hdf5ChunkCache } from './hdf5-chunk-cache.ts'
 import {
+  type Hdf5ChunkReadLimits,
+  type Hdf5ChunkReadOptions,
+  type Hdf5HyperslabSelection,
+  type Hdf5PlannedChunk,
+  planHdf5ChunkHyperslab,
+} from './hdf5-chunks.ts'
+import {
+  type Hdf5DatasetMetadata,
+  type Hdf5DatasetMetadataLimits,
   materializeHdf5FillBytes,
   readHdf5DatasetElementRange,
   readHdf5DatasetMetadata,
-  type Hdf5DatasetMetadata,
-  type Hdf5DatasetMetadataLimits,
 } from './hdf5-dataset.ts'
-import type { Hdf5ChunkReadLimits, Hdf5HyperslabSelection } from './hdf5-chunks.ts'
-import { readHdf5DecodedChunkBlocks } from './hdf5-filters.ts'
-import { readHdf5GlobalHeapCollection, type Hdf5GlobalHeapLimits } from './hdf5-global-heap.ts'
+import { readHdf5DecodedChunk } from './hdf5-filters.ts'
+import { type Hdf5GlobalHeapLimits, readHdf5GlobalHeapCollection } from './hdf5-global-heap.ts'
 import {
-  openHdf5ObjectGraph,
   type Hdf5GraphObject,
   type Hdf5ObjectGraph,
   type Hdf5ObjectGraphLimits,
+  openHdf5ObjectGraph,
 } from './hdf5-graph.ts'
-import type { Hdf5Link, Hdf5ObjectHeader } from './hdf5-object.ts'
-import { openHdf5FileLayer, type Hdf5FileLayer, type Hdf5MetadataPageCacheOptions } from './hdf5.ts'
+import { type Hdf5Link, type Hdf5ObjectHeader, readHdf5ObjectHeader } from './hdf5-object.ts'
 
 export interface Hdf5Selection extends Hdf5HyperslabSelection {}
 
@@ -51,6 +67,13 @@ export interface Hdf5DatasetObject extends Hdf5ObjectBase {
   readonly metadata: Hdf5DatasetMetadata
 }
 
+// Metadata is cached by dataset address for one open file. An instrument reader
+// can reject gaps for one array without changing other datasets' fill values.
+export const rejectMissingChunk = new WeakMap<
+  Hdf5DatasetMetadata,
+  (start: readonly number[]) => never
+>()
+
 export interface Hdf5OtherObject extends Hdf5ObjectBase {
   readonly kind: 'other'
 }
@@ -69,11 +92,18 @@ export interface Hdf5ScalarStringReadOptions extends AbortOptions, Hdf5GlobalHea
 
 export interface Hdf5OpenOptions extends AbortOptions {
   readonly knownSignatureOffset?: number
+  /** Expose external link names and targets through list(). The graph never follows them. */
+  readonly allowExternalLinkMetadata?: boolean
   readonly metadataCache?: Readonly<Hdf5MetadataPageCacheOptions>
   readonly graph?: Readonly<Hdf5ObjectGraphLimits>
   readonly dataset?: Readonly<Hdf5DatasetMetadataLimits>
   readonly attributes?: Readonly<Hdf5AttributeLimits>
   readonly reads?: Readonly<Hdf5DatasetReadLimits>
+}
+
+export interface Hdf5DatasetReadOptions extends AbortOptions {
+  /** Raised for every decoded chunk, and for every row that is read without chunks. */
+  readonly counter?: DecodeCounter
 }
 
 export interface Hdf5File {
@@ -91,7 +121,7 @@ export interface Hdf5File {
   readDataset(
     path: string,
     selection: Readonly<Hdf5Selection>,
-    options?: Readonly<AbortOptions>,
+    options?: Readonly<Hdf5DatasetReadOptions>,
   ): AsyncIterable<Hdf5Block>
   close(): void
 }
@@ -187,9 +217,10 @@ const safeProduct = (values: readonly number[], maximum: number, label: string):
   return Number(product)
 }
 
+// A committed datatype (for example Delmic StateEnumeration) can have a
+// datatype message on its own. A dataspace or layout identifies a dataset.
 const isDatasetHeader = (header: Hdf5ObjectHeader): boolean =>
   header.messages.some((message) => message.type === 0x0001) ||
-  header.messages.some((message) => message.type === 0x0003) ||
   header.messages.some((message) => message.type === 0x0008)
 
 const isGroupHeader = (header: Hdf5ObjectHeader): boolean =>
@@ -267,18 +298,24 @@ const selectedChunkBytes = (
   outputBytes: number,
 ): Uint8Array<ArrayBuffer> => {
   const output = new Uint8Array(outputBytes)
-  const rank = chunkDimensions.length
-  const rowElements = selectionShape[rank - 1] ?? 0
-  const rowBytes = rowElements * elementBytes
-  const outerShape = selectionShape.slice(0, -1)
+  // Axes at the end that are selected completely lie in one piece.
+  let last = chunkDimensions.length - 1
+  while (last > 0 && selectionShape[last] === chunkDimensions[last]) last -= 1
+  const outerShape = selectionShape.slice(0, Math.max(0, last))
+  const rowBytes =
+    elementBytes *
+    safeProduct(selectionShape.slice(outerShape.length), outputBytes, 'HDF5 selected chunk row')
   const rows = safeProduct(outerShape, Number.MAX_SAFE_INTEGER, 'HDF5 selected chunk rows')
   const rowCoordinates = new Array<number>(outerShape.length).fill(0)
   for (let row = 0; row < rows; row += 1) {
-    const sourceCoordinates = selectionStart.map(
-      (start, axis) => start + (rowCoordinates[axis] ?? 0),
-    )
-    const sourceElement = rowMajorOffset(sourceCoordinates, chunkDimensions)
-    const sourceByte = sourceElement * elementBytes
+    // The chunk is in memory, so its offsets are small numbers.
+    let element = 0
+    for (let axis = 0; axis < chunkDimensions.length; axis += 1)
+      element =
+        element * (chunkDimensions[axis] ?? 0) +
+        (selectionStart[axis] ?? 0) +
+        (axis < outerShape.length ? (rowCoordinates[axis] ?? 0) : 0)
+    const sourceByte = element * elementBytes
     output.set(decoded.subarray(sourceByte, sourceByte + rowBytes), row * rowBytes)
     incrementCoordinates(rowCoordinates, outerShape)
   }
@@ -286,26 +323,36 @@ const selectedChunkBytes = (
 }
 
 class Hdf5FileImplementation implements Hdf5File {
+  readonly #source: ImageSource
   readonly #layer: Hdf5FileLayer
   readonly #graph: Hdf5ObjectGraph
   readonly #datasetLimits: Readonly<Hdf5DatasetMetadataLimits>
   readonly #attributeLimits: Readonly<Hdf5AttributeLimits>
   readonly #readLimits: ResolvedReadLimits
+  readonly #chunkCache: Hdf5ChunkCache | undefined
+  readonly #evidence: EvidenceContext | undefined
   readonly #datasets = new Map<bigint, Promise<Hdf5DatasetMetadata>>()
+  readonly #pausedReads = new Set<() => void>()
   #closed = false
 
   constructor(
+    source: ImageSource,
     layer: Hdf5FileLayer,
     graph: Hdf5ObjectGraph,
     datasetLimits: Readonly<Hdf5DatasetMetadataLimits>,
     attributeLimits: Readonly<Hdf5AttributeLimits>,
     readLimits: ResolvedReadLimits,
+    cache: Hdf5ChunkCache | undefined,
+    evidence: EvidenceContext | undefined,
   ) {
+    this.#source = source
     this.#layer = layer
     this.#graph = graph
     this.#datasetLimits = datasetLimits
     this.#attributeLimits = attributeLimits
     this.#readLimits = readLimits
+    this.#chunkCache = cache
+    this.#evidence = evidence
   }
 
   async get(path: string, options: Readonly<AbortOptions> = {}): Promise<Hdf5Object | undefined> {
@@ -427,7 +474,7 @@ class Hdf5FileImplementation implements Hdf5File {
   async *readDataset(
     path: string,
     requestedSelection: Readonly<Hdf5Selection>,
-    options: Readonly<AbortOptions> = {},
+    options: Readonly<Hdf5DatasetReadOptions> = {},
   ): AsyncIterable<Hdf5Block> {
     this.#assertOpen()
     throwIfAborted(options.signal)
@@ -441,21 +488,48 @@ class Hdf5FileImplementation implements Hdf5File {
     const selection = normalizeSelection(metadata, requestedSelection)
     if (selection.shape.some((value) => value === 0)) return
     if (metadata.layout.kind === 'chunked') {
-      yield* this.#readChunked(object, selection, options.signal)
+      yield* this.#readChunked(object, selection, options)
       return
     }
-    yield* this.#readLinear(object, selection, options.signal)
+    yield* this.#readLinear(object, selection, options)
   }
 
   close(): void {
     if (this.#closed) return
     this.#closed = true
+    for (const stop of this.#pausedReads) stop()
     this.#datasets.clear()
     this.#layer.close()
+    this.#chunkCache?.close()
   }
 
   #assertOpen(): void {
     if (this.#closed) throw invalidInput('HDF5 file is closed')
+  }
+
+  #startSelection(signal: AbortSignal | undefined) {
+    const source = this.#source
+    if (!isSessionManagedSource(source)) return
+    throwIfAborted(signal)
+    this.#assertOpen()
+    source[sourceSessionStart]()
+    // An iterator can be left at a yield indefinitely. Close and abort must
+    // release its handle even if the consumer never requests another block.
+    let ending: Promise<void> | undefined
+    const release = () => {
+      if (!ending) {
+        this.#pausedReads.delete(stop)
+        signal?.removeEventListener('abort', stop)
+        ending = source[sourceSessionEnd]()
+      }
+      return ending
+    }
+    // These notifications are synchronous. The iterator awaits the same
+    // promise on exit and reports cleanup failures after a successful read.
+    const stop = () => void release().catch(() => undefined)
+    this.#pausedReads.add(stop)
+    signal?.addEventListener('abort', stop, { once: true })
+    return release
   }
 
   async #describeObject(
@@ -496,8 +570,9 @@ class Hdf5FileImplementation implements Hdf5File {
   async *#readLinear(
     object: Hdf5DatasetObject,
     selection: Hdf5Selection,
-    signal: AbortSignal | undefined,
+    options: Readonly<Hdf5DatasetReadOptions>,
   ): AsyncIterable<Hdf5Block> {
+    const { signal, counter } = options
     const { metadata } = object
     const rank = metadata.dataspace.rank
     if (rank === 0) {
@@ -516,7 +591,7 @@ class Hdf5FileImplementation implements Hdf5File {
     }
     const dimensions = metadata.dataspace.dimensions
     if (rank === 2) {
-      yield* this.#readRankTwoLinear(object, selection, signal)
+      yield* this.#readRankTwoLinear(object, selection, options)
       return
     }
     let contiguousAxis = rank - 1
@@ -540,29 +615,60 @@ class Hdf5FileImplementation implements Hdf5File {
       'HDF5 dataset output block elements',
     )
     const prefixCoordinates = new Array<number>(prefixShape.length).fill(0)
-    for (let operation = 0; operation < operations; operation += 1) {
-      throwIfAborted(signal)
-      const start = selection.start.map((value, axis) => value + (prefixCoordinates[axis] ?? 0))
-      const elementOffset = rowMajorOffset(start, dimensions)
-      const data = await readHdf5DatasetElementRange(
-        this.#layer,
-        metadata,
-        { offset: elementOffset, count: blockElements },
-        {
-          maxReadBytes: this.#readLimits.maxOutputBlockBytes,
-          objectPath: object.path,
-          ...(signal === undefined ? {} : { signal }),
-        },
-      )
-      yield Object.freeze({ start: Object.freeze(start), shape: Object.freeze(blockShape), data })
-      incrementCoordinates(prefixCoordinates, prefixShape)
+    // A fixed detector channel can require one tiny range per pixel. Keep
+    // the span within the local cache size and average at most 1 KiB per range.
+    const elementBytes = metadata.datatype.byteLength
+    let nearby = false
+    if (
+      operations >= 4 &&
+      metadata.layout.kind === 'contiguous' &&
+      this.#readLimits.maxInputBlockBytes >= localPageBytes &&
+      blockElements * elementBytes <= 64
+    ) {
+      const last = selection.shape.map((length) => length - 1)
+      const span = (rowMajorOffset(last, dimensions) + 1) * elementBytes
+      nearby = span <= Math.min(4 * localPageBytes, operations * 1024)
+    }
+    const readOptions = {
+      maxReadBytes: this.#readLimits.maxOutputBlockBytes,
+      objectPath: object.path,
+      ...(signal === undefined ? {} : { signal }),
+      ...(nearby ? { [localPageReads]: true } : {}),
+    }
+    const release =
+      operations > 1 && metadata.layout.kind === 'contiguous'
+        ? this.#startSelection(signal)
+        : undefined
+    let failed = false
+    try {
+      for (let operation = 0; operation < operations; operation += 1) {
+        throwIfAborted(signal)
+        const start = selection.start.map((value, axis) => value + (prefixCoordinates[axis] ?? 0))
+        const elementOffset = rowMajorOffset(start, dimensions)
+        const data = await readHdf5DatasetElementRange(
+          this.#layer,
+          metadata,
+          { offset: elementOffset, count: blockElements },
+          readOptions,
+        )
+        if (counter) counter.tiles += blockElements / (blockShape[rank - 1] ?? blockElements)
+        yield Object.freeze({ start: Object.freeze(start), shape: Object.freeze(blockShape), data })
+        incrementCoordinates(prefixCoordinates, prefixShape)
+      }
+    } catch (error) {
+      failed = true
+      throw error
+    } finally {
+      // Keep the original read error if cleanup also fails.
+      if (failed) await release?.().catch(() => undefined)
+      else if (release) await release()
     }
   }
 
   async *#readRankTwoLinear(
     object: Hdf5DatasetObject,
     selection: Hdf5Selection,
-    signal: AbortSignal | undefined,
+    { signal, counter }: Readonly<Hdf5DatasetReadOptions>,
   ): AsyncIterable<Hdf5Block> {
     const { metadata } = object
     const columns = metadata.dataspace.dimensions[1]
@@ -615,6 +721,7 @@ class Hdf5FileImplementation implements Hdf5File {
           ...(signal === undefined ? {} : { signal }),
         },
       )
+      if (counter) counter.tiles += rows
       const rowBytes = selectedColumns * elementBytes
       const sourceRowBytes = columns * elementBytes
       const data =
@@ -636,45 +743,30 @@ class Hdf5FileImplementation implements Hdf5File {
   async *#readChunked(
     object: Hdf5DatasetObject,
     selection: Hdf5Selection,
-    signal: AbortSignal | undefined,
+    { signal, counter }: Readonly<Hdf5DatasetReadOptions>,
   ): AsyncIterable<Hdf5Block> {
     if (object.metadata.layout.kind !== 'chunked') {
       throw invalidInput('HDF5 chunked reader received a non-chunked dataset')
     }
+    const { chunkDimensions } = object.metadata.layout
     const selectedChunkLimit = Math.min(
       this.#readLimits.maxSelectedChunks ?? defaultReadOperations,
       this.#readLimits.maxReadOperations,
     )
-    let operations = 0
-    for await (const chunk of readHdf5DecodedChunkBlocks(this.#layer, object.metadata, selection, {
+    const options: Hdf5ChunkReadOptions = {
       ...this.#readLimits,
       maxSelectedChunks: selectedChunkLimit,
       objectPath: object.path,
+      ...(this.#evidence ? { evidence: this.#evidence } : {}),
+      ...(counter === undefined ? {} : { counter }),
       ...(signal === undefined ? {} : { signal }),
-    })) {
+    }
+    // The planner checks both operation limits before the first chunk read.
+    for (const chunk of planHdf5ChunkHyperslab(object.metadata, selection, options)) {
+      const data = await this.#selectedBytes(object, chunk, chunkDimensions, options)
       throwIfAborted(signal)
-      operations += 1
-      if (operations > this.#readLimits.maxReadOperations) {
-        throw limitExceeded(
-          `HDF5 dataset read operations exceed ${this.#readLimits.maxReadOperations}`,
-        )
-      }
+      this.#assertOpen()
       const start = selection.start.map((value, axis) => value + (chunk.outputStart[axis] ?? 0))
-      const data =
-        chunk.decoded === undefined
-          ? materializeHdf5FillBytes(
-              object.metadata,
-              chunk.outputBytes,
-              `HDF5 dataset ${JSON.stringify(object.path)}`,
-            )
-          : selectedChunkBytes(
-              chunk.decoded,
-              object.metadata.layout.chunkDimensions,
-              chunk.selectionStart,
-              chunk.selectionShape,
-              object.metadata.datatype.byteLength,
-              chunk.outputBytes,
-            )
       yield Object.freeze({
         start: Object.freeze(start),
         shape: chunk.selectionShape,
@@ -682,30 +774,118 @@ class Hdf5FileImplementation implements Hdf5File {
       })
     }
   }
+
+  // Never yield a view into cached storage. Consumers may swap byte order or
+  // retain blocks, and a suspended iterator must not pin an evicted chunk.
+  async #selectedBytes(
+    object: Hdf5DatasetObject,
+    chunk: Hdf5PlannedChunk,
+    chunkDimensions: readonly number[],
+    options: Hdf5ChunkReadOptions,
+  ) {
+    const { metadata } = object
+    const decoded = this.#chunkCache
+      ? await this.#chunkCache.read(this.#layer, object, chunk, options)
+      : (await readHdf5DecodedChunk(this.#layer, metadata, chunk, options)).decoded
+    throwIfAborted(options.signal)
+    this.#assertOpen()
+    if (decoded === undefined) {
+      rejectMissingChunk.get(metadata)?.(chunk.chunkStart)
+      return materializeHdf5FillBytes(
+        metadata,
+        chunk.outputBytes,
+        `HDF5 dataset ${JSON.stringify(object.path)}`,
+      )
+    }
+    return selectedChunkBytes(
+      decoded,
+      chunkDimensions,
+      chunk.selectionStart,
+      chunk.selectionShape,
+      metadata.datatype.byteLength,
+      chunk.outputBytes,
+    )
+  }
+}
+
+// Read-only access does not use persisted allocator state. Accept only the
+// H5O_FSINFO v1 layout with 64-bit sizes, never a driver message.
+// V1 object headers pad this 125-byte message to eight bytes. V2 has
+// a header checksum and records the unpadded size.
+const validateSuperblockExtension = async (
+  file: Hdf5FileLayer,
+  address: bigint,
+  options: AbortOptions,
+) => {
+  const header = await readHdf5ObjectHeader(file, address, {
+    ...options,
+    objectPath: 'superblock extension',
+    maxHeaderBytes: 4096,
+    maxMessages: 8,
+    maxContinuationBlocks: 2,
+  })
+  const messages = header.messages.filter(({ type }) => type !== 0 && type !== 0x10)
+  const info = messages[0]
+  if (
+    messages.length !== 1 ||
+    info?.type !== 0x17 ||
+    (info.flags & ~0x14) !== 0 ||
+    file.superblock.offsetSize !== 8 ||
+    file.superblock.lengthSize !== 8 ||
+    info.dataBytes !== (header.version === 1 ? 128 : 125)
+  )
+    throw unsupportedOperation('Unsupported HDF5 superblock extension')
+  const bytes = await file.readMetadata(info.dataAddress, info.dataBytes, options)
+  if (header.version === 1 && (bytes[125] !== 0 || bytes[126] !== 0 || bytes[127] !== 0))
+    throw invalidInput('Invalid padding in HDF5 free-space manager message')
+  if (bytes[0] !== 1 || bytes[1] !== 0 || bytes[2] !== 1)
+    throw unsupportedOperation('Unsupported HDF5 free-space manager version or strategy')
+  // Allocator end-of-address followed by twelve optional manager addresses.
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.length)
+  file.resolveAddress(view.getBigUint64(21, true), 0n, 'free-space manager end')
+  for (let offset = 29; offset < 125; offset += 8) {
+    const manager = view.getBigUint64(offset, true)
+    if (manager !== 0xffff_ffff_ffff_ffffn) file.resolveAddress(manager, 1n, 'free-space manager')
+  }
 }
 
 export const openHdf5File = async (
   source: ImageSource,
   options: Readonly<Hdf5OpenOptions> = {},
+  cache?: Hdf5ChunkCache,
+  evidence?: EvidenceContext,
 ): Promise<Hdf5File> => {
   throwIfAborted(options.signal)
   const { knownSignatureOffset } = options
-  const layer = await openHdf5FileLayer(source, {
-    ...(knownSignatureOffset === undefined ? {} : { knownSignatureOffset }),
-    ...(options.metadataCache ?? {}),
-    ...(options.signal === undefined ? {} : { signal: options.signal }),
-  })
+  const layer = await openHdf5FileLayer(
+    source,
+    {
+      ...(knownSignatureOffset === undefined ? {} : { knownSignatureOffset }),
+      ...(options.metadataCache ?? {}),
+      ...(options.signal === undefined ? {} : { signal: options.signal }),
+    },
+    validateSuperblockExtension,
+  )
   try {
     const graph = await openHdf5ObjectGraph(layer, {
       ...(options.graph ?? {}),
+      ...(options.allowExternalLinkMetadata === true
+        ? {
+            objectHeaderLimits: { allowExternalLinkMetadata: true },
+            denseGroupLimits: { allowExternalLinkMetadata: true },
+          }
+        : {}),
       ...(options.signal === undefined ? {} : { signal: options.signal }),
     })
     return new Hdf5FileImplementation(
+      source,
       layer,
       graph,
       Object.freeze({ ...(options.dataset ?? {}) }),
       Object.freeze({ ...(options.attributes ?? {}) }),
       resolveReadLimits(options.reads ?? {}),
+      cache,
+      evidence,
     )
   } catch (error) {
     layer.close()

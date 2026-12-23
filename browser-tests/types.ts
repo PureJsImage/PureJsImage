@@ -37,7 +37,7 @@ export interface BrowserCompatibilityHarness {
   avifResidualIntrabc(): Promise<BrowserWorkflowResult>
   avifStillPictureEntropy(): Promise<BrowserWorkflowResult>
   avifSvtSkippedTransform(): Promise<BrowserWorkflowResult>
-  avifMonochrome(): Promise<BrowserWorkflowResult>
+  avifMonochrome(compareNative: boolean): Promise<BrowserWorkflowResult>
   avifQuantizationMatrix(): Promise<BrowserWorkflowResult>
   avifRec2020(): Promise<BrowserWorkflowResult>
   avifNonstillSequence(): Promise<BrowserWorkflowResult>
@@ -51,11 +51,17 @@ export interface BrowserCompatibilityHarness {
   geoZarrRaster(): Promise<BrowserWorkflowResult>
   geoNetCdfRaster(): Promise<BrowserWorkflowResult>
   worldFileRaster(): Promise<BrowserWorkflowResult>
+  heifPreview(): Promise<BrowserWorkflowResult>
   heifPqDisplay(): Promise<BrowserWorkflowResult>
+  heifSequence(): Promise<BrowserWorkflowResult>
+  netcdf4CF(bytes: readonly number[]): Promise<BrowserWorkflowResult>
   hdf5DatasetBlocks(): Promise<BrowserWorkflowResult>
+  hdf5StridedPlane(): Promise<BrowserWorkflowResult>
   hdf5Filters(): Promise<BrowserWorkflowResult>
   dicomParserFileSmoke(): Promise<BrowserWorkflowResult>
-  dicomReaderFileSmoke(): Promise<BrowserWorkflowResult>
+  dicomReaderFileSmoke(
+    transferSyntax?: 'explicit-vr-le' | 'implicit-vr-le',
+  ): Promise<BrowserWorkflowResult>
   dicomEncapsulatedFileSmoke(): Promise<BrowserWorkflowResult>
   dicomJpegBaselineFileSmoke(): Promise<BrowserWorkflowResult>
   dicomJpegLosslessFileSmoke(): Promise<BrowserWorkflowResult>
@@ -81,7 +87,7 @@ export interface BrowserCompatibilityHarness {
   wasmResize(): Promise<BrowserWorkflowResult>
   wasmAvif(): Promise<BrowserWorkflowResult>
   wasmWebp(): Promise<BrowserWorkflowResult>
-  progressiveJpeg(): Promise<BrowserWorkflowResult>
+  progressiveJpeg(exactNative: boolean): Promise<BrowserWorkflowResult>
   jpegCoefficientOrientation(): Promise<BrowserWorkflowResult>
   orientation(): Promise<BrowserWorkflowResult>
   apngPipeline(): Promise<BrowserWorkflowResult>

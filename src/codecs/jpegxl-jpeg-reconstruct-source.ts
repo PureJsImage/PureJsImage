@@ -6,6 +6,7 @@ import type { ImageSink } from '../sink.ts'
 import { createImageSource, type ImageInput, readExactly } from '../source.ts'
 import type { JpegCoefficientComponent, JpegCoefficientImage } from './jpeg-coefficients.ts'
 import {
+  decodedMetadataBoxes,
   inspectJpegXlSource,
   type JpegXlBoxSummary,
   JpegXlCodestreamSource,
@@ -524,18 +525,23 @@ const decodeJpegXlJpegCoefficientData = async (
     reconstruction?.markerOrder.includes(0xc2) ?? false,
     frame.colorTransform,
   )
-  const exifBox = structure.metadataBoxes.find(({ type }) => type === 'Exif')
-  const xmpBox = structure.metadataBoxes.find(({ type }) => type === 'xml ')
-  const metadata = {
-    ...(exifBox ? { exif: await payloadForBox(source, exifBox, options) } : {}),
-    ...(xmpBox ? { xmp: await payloadForBox(source, xmpBox, options) } : {}),
-  }
+  // Reconstruction needs the original box bytes, including the Exif offset and orientation.
+  const boxes =
+    reconstruction &&
+    (await decodedMetadataBoxes(source, structure, jpegXlLimits, {
+      ...options,
+      icc: false,
+      exif: reconstruction.appMarkers.some((marker) => marker.type === 'exif'),
+      xmp: reconstruction.appMarkers.some((marker) => marker.type === 'xmp'),
+    }))
+  const exif = boxes?.get('Exif')
+  const xmp = boxes?.get('xml ')
   return Object.freeze({
     reconstruction,
     blobs,
     image,
     colorMaps,
-    metadata: Object.freeze(metadata),
+    metadata: Object.freeze({ ...(exif && { exif }), ...(xmp && { xmp }) }),
     maximumOutputBytes: jpegXlLimits.maxReconstructedJpegBytes,
   })
 }

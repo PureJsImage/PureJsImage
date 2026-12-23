@@ -10,7 +10,12 @@ import type {
 import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
 import type { ImageLimits } from '../limits.ts'
 import { validateImageDimensions } from '../limits.ts'
-import type { PixelBlock, PixelFormat, PixelSampleDisplayRange } from '../pixel.ts'
+import {
+  type PixelBlock,
+  type PixelFormat,
+  type PixelSampleDisplayRange,
+  pixelBytesPerPixel,
+} from '../pixel.ts'
 import type { ImageSource } from '../source.ts'
 import { readExactly } from '../source.ts'
 import {
@@ -1223,7 +1228,8 @@ export type JpegXlModularNode = JpegXlModularLeaf | JpegXlModularBranch
 type ModularLeaf = JpegXlModularLeaf
 type ModularNode = JpegXlModularNode
 
-const unpackSigned = (packed: number): number => (packed % 2 === 0 ? packed / 2 : -(packed + 1) / 2)
+// Hybrid integers are unsigned 32-bit values. The low bit encodes the sign.
+const unpackSigned = (packed: number): number => (packed >>> 1) ^ -(packed & 1)
 
 const readTree = (
   reader: JpegXlBitReader,
@@ -1373,7 +1379,6 @@ interface ModularProgram {
   readonly residualBitPosition: number
   readonly pixelCode: JpegXlEntropyCode
   readonly weightedPredictor: WeightedPredictorParameters
-  readonly usesWeightedPrediction: boolean
   readonly channelLayouts: readonly ModularChannelLayout[]
   readonly transforms: readonly ModularTransform[]
   readonly inverseTransformBytes?: bigint
@@ -1680,16 +1685,6 @@ const readJpegXlModularProgram = (
   if (!tree) throw invalidJpegXlInput('Modular tree is missing')
   const pixelCode = useGlobalTree ? globalPixelCode : readJpegXlEntropyCode(reader, tree.leaves)
   if (!pixelCode) throw invalidJpegXlInput('Modular entropy code is missing')
-  for (const node of tree.nodes) {
-    if (node.kind === 'leaf' && node.predictor > 13) {
-      throw unsupportedOperation(`JPEG XL Modular predictor ${node.predictor} is not supported`)
-    }
-  }
-  const usesWeightedPrediction = tree.nodes.some(
-    (node) =>
-      (node.kind === 'leaf' && node.predictor === 6) ||
-      (node.kind === 'branch' && node.property === 15),
-  )
   return Object.freeze({
     frameFeatures,
     ...(globalTree && globalPixelCode
@@ -1701,7 +1696,6 @@ const readJpegXlModularProgram = (
     residualBitPosition: reader.bitPosition,
     pixelCode,
     weightedPredictor,
-    usesWeightedPrediction,
     channelLayouts: Object.freeze(channelLayouts.map((layout) => Object.freeze(layout))),
     transforms: Object.freeze(transforms),
     inverseTransformBytes,
@@ -1780,18 +1774,12 @@ const readStandaloneModularProgram = (
   if (!tree) throw invalidJpegXlInput('standalone Modular tree is missing')
   const pixelCode =
     useGlobalTree && globalCode ? globalCode.pixelCode : readJpegXlEntropyCode(reader, tree.leaves)
-  const usesWeightedPrediction = tree.nodes.some(
-    (node) =>
-      (node.kind === 'leaf' && node.predictor === 6) ||
-      (node.kind === 'branch' && node.property === 15),
-  )
   const program = Object.freeze({
     nodes: tree.nodes,
     section,
     residualBitPosition: reader.bitPosition,
     pixelCode,
     weightedPredictor,
-    usesWeightedPrediction,
     channelLayouts: Object.freeze(channelLayouts.map((layout) => Object.freeze(layout))),
     transforms,
     metaChannelCount,
@@ -1821,6 +1809,46 @@ export const decodeJpegXlStandaloneModular = (
     planes: Object.freeze(inverseModularTransforms(decoded.planes, program, bitDepth)),
     endingBitPosition: decoded.endingBitPosition,
   })
+}
+
+/** One unshifted alpha channel with independent AC groups needs no canvas-sized plane. */
+export const prepareJpegXlBandAlpha = (
+  section: Uint8Array,
+  position: number,
+  frame: Readonly<JpegXlFrameStructure>,
+  globalCode?: Readonly<JpegXlModularGlobalCode>,
+) => {
+  const global = readStandaloneModularProgram(
+    section,
+    position,
+    [{ width: frame.width, height: frame.height, hshift: 0, vshift: 0 }],
+    0,
+    globalCode,
+  )
+  if (global.transforms.length || frame.height <= frame.groupDimension)
+    throw unsupportedOperation('VarDCT band alpha requires independent untransformed groups')
+  return {
+    endingBitPosition: global.residualBitPosition,
+    decode(section: Uint8Array, position: number, groupId: number, width: number, height: number) {
+      const program = readStandaloneModularProgram(
+        section,
+        position,
+        [{ width, height }],
+        groupId,
+        globalCode,
+      )
+      if (
+        program.channelLayouts.reduce((sum, layout) => sum + layout.width * layout.height, 0) >
+        frame.groupDimension * frame.groupDimension * 2
+      )
+        throw limitExceeded('VarDCT alpha group exceeds bounded band scratch')
+      const { planes } = decodeModularPlanesWithPosition(program, 0)
+      const [plane] = inverseModularTransforms(planes, program, frame.alphaBitDepth ?? 8)
+      if (!plane || plane.length !== width * height)
+        throw invalidJpegXlInput('Expected a complete alpha group')
+      return plane
+    },
+  }
 }
 
 /** Retains transformed extra-channel planes while their group payloads arrive. */
@@ -2137,16 +2165,6 @@ const readModularGroup = (
   const pixelCode = useGlobalTree
     ? foundation.globalProgram.pixelCode
     : readJpegXlEntropyCode(reader, (tree.length + 1) >> 1)
-  for (const node of tree) {
-    if (node.kind === 'leaf' && node.predictor > 13) {
-      throw unsupportedOperation(`JPEG XL Modular predictor ${node.predictor} is not supported`)
-    }
-  }
-  const usesWeightedPrediction = tree.some(
-    (node) =>
-      (node.kind === 'leaf' && node.predictor === 6) ||
-      (node.kind === 'branch' && node.property === 15),
-  )
   return Object.freeze({
     x,
     y,
@@ -2161,7 +2179,6 @@ const readModularGroup = (
       residualBitPosition: reader.bitPosition,
       pixelCode,
       weightedPredictor,
-      usesWeightedPrediction,
       channelLayouts: Object.freeze(channelLayouts.map((layout) => Object.freeze(layout))),
       transforms: Object.freeze(
         implicit ? [...foundation.globalProgram.transforms, ...transforms] : transforms,
@@ -2351,7 +2368,8 @@ export class JpegXlWeightedPredictor {
     const shift = Math.max(0, error === 0xffffffff ? 27 : 26 - Math.clz32(error + 1))
     const divisor = weightedDivision[error >>> shift]
     if (divisor === undefined) throw invalidJpegXlInput('weighted predictor state is invalid')
-    return 4 + Math.floor((maximumWeight * divisor) / 2 ** shift)
+    // A four-bit weight times a 24-bit scale fits in 28 bits. The largest shift is 27.
+    return 4 + ((maximumWeight * divisor) >>> shift)
   }
 
   predict(
@@ -2530,10 +2548,16 @@ const modularPrediction = (
   }
 }
 
+const reconstructSample = (leaf: ModularLeaf, predicted: number, residual: number): number => {
+  const sample = predicted + leaf.offset + residual * leaf.multiplier
+  if (!Number.isSafeInteger(sample))
+    throw invalidJpegXlInput('Modular sample is outside the signed 32-bit range')
+  // Integer Modular predictions wrap to signed 32 bits.
+  return sample | 0
+}
+
 const setModularProperties = (
   properties: Int32Array,
-  channel: number,
-  group: number,
   x: number,
   y: number,
   previousGradient: number,
@@ -2545,8 +2569,6 @@ const setModularProperties = (
   leftLeft: number,
 ): number => {
   const gradient = left + top - topLeft
-  properties[0] = channel
-  properties[1] = group
   properties[2] = y
   properties[3] = x
   properties[4] = Math.abs(top)
@@ -2626,15 +2648,25 @@ function* decodeModularPlaneSteps(
   ) {
     throw invalidJpegXlInput('empty Modular residual ANS state is invalid')
   }
-  const propertyCount = program.nodes.reduce(
-    (maximum, node) => (node.kind === 'branch' ? Math.max(maximum, node.property + 1) : maximum),
-    16,
-  )
+  let propertyCount = 16
+  let usesWeightedPrediction = false
+  // A tree testing only channel and group selects a single leaf for the plane.
+  let fixedPerChannel = true
+  for (const node of program.nodes) {
+    if (node.kind === 'branch') {
+      propertyCount = Math.max(propertyCount, node.property + 1)
+      if (node.property > 1) fixedPerChannel = false
+      if (node.property === 15) usesWeightedPrediction = true
+    } else if (node.predictor === 6) usesWeightedPrediction = true
+  }
   const properties = new Int32Array(propertyCount)
+  properties[1] = program.groupId
   for (let channel = firstChannel; channel < program.channelLayouts.length; channel += 1) {
     const layout = program.channelLayouts[channel]
     if (!layout) throw invalidJpegXlInput('channel layout is missing')
-    const weightedPredictor = program.usesWeightedPrediction
+    properties[0] = channel - firstChannel
+    const singleLeaf = fixedPerChannel ? treeLeaf(program.nodes, properties) : undefined
+    const weightedPredictor = (singleLeaf ? singleLeaf.predictor === 6 : usesWeightedPrediction)
       ? new JpegXlWeightedPredictor(layout.width, program.weightedPredictor)
       : undefined
     const plane = planes[channel]
@@ -2663,6 +2695,18 @@ function* decodeModularPlaneSteps(
       let previousGradient = 0
       const row = y * layout.width
       const previous = row - layout.width
+      // The clamped gradient needs only the left, top, and top-left samples.
+      if (singleLeaf?.predictor === 5) {
+        let left = y > 0 ? (plane[previous] ?? 0) : 0
+        for (let x = 0; x < layout.width; x++) {
+          const top = y > 0 ? (plane[previous + x] ?? 0) : left
+          const topLeft = x > 0 && y > 0 ? (plane[previous + x - 1] ?? 0) : left
+          const residual = unpackSigned(symbols.readHybridUint(singleLeaf.context, reader))
+          left = reconstructSample(singleLeaf, clampedGradient(left, top, topLeft), residual)
+          plane[row + x] = left
+        }
+        continue
+      }
       const beforePrevious = previous - layout.width
       for (let x = 0; x < layout.width; x += 1) {
         const left = x > 0 ? (plane[row + x - 1] ?? 0) : y > 0 ? (plane[previous + x] ?? 0) : 0
@@ -2675,8 +2719,6 @@ function* decodeModularPlaneSteps(
         const leftLeft = x > 1 ? (plane[row + x - 2] ?? 0) : left
         previousGradient = setModularProperties(
           properties,
-          channel - firstChannel,
-          program.groupId,
           x,
           y,
           previousGradient,
@@ -2713,27 +2755,20 @@ function* decodeModularPlaneSteps(
           properties[property + 2] = Math.abs(residual)
           properties[property + 3] = residual
         }
-        const leaf = treeLeaf(program.nodes, properties)
+        const leaf = singleLeaf ?? treeLeaf(program.nodes, properties)
         const residual = unpackSigned(symbols.readHybridUint(leaf.context, reader))
-        const reconstructedWide =
-          modularPrediction(
-            leaf.predictor,
-            left,
-            top,
-            topTop,
-            topLeft,
-            topRight,
-            topRightRight,
-            leftLeft,
-            weightedPrediction,
-          ) +
-          leaf.offset +
-          residual * leaf.multiplier
-        if (!Number.isSafeInteger(reconstructedWide)) {
-          throw invalidJpegXlInput('Modular sample is outside the signed 32-bit range')
-        }
-        const unsigned = ((reconstructedWide % 2 ** 32) + 2 ** 32) % 2 ** 32
-        const reconstructed = unsigned >= 2 ** 31 ? unsigned - 2 ** 32 : unsigned
+        const predicted = modularPrediction(
+          leaf.predictor,
+          left,
+          top,
+          topTop,
+          topLeft,
+          topRight,
+          topRightRight,
+          leftLeft,
+          weightedPrediction,
+        )
+        const reconstructed = reconstructSample(leaf, predicted, residual)
         plane[row + x] = reconstructed
         weightedPredictor?.update(reconstructed, x, y)
       }
@@ -2805,6 +2840,7 @@ const inverseRct = (
 }
 
 const toByte = (sample: number, bitDepth: number): number => {
+  if (bitDepth === 8) return Math.max(0, Math.min(255, sample))
   const maximum = 2 ** bitDepth - 1
   return Math.round((Math.max(0, Math.min(maximum, sample)) * 255) / maximum)
 }
@@ -2933,7 +2969,7 @@ const inversePalette = (
   return restored
 }
 
-const smoothSqueezeTendency = (previous: number, average: number, next: number): number => {
+export const smoothSqueezeTendency = (previous: number, average: number, next: number): number => {
   let difference = 0
   if (previous >= average && average >= next) {
     difference = Math.trunc((4 * previous - 3 * next - average + 6) / 12)
@@ -3559,6 +3595,46 @@ export const decodeJpegXlMultiGroupModularDcFrameSections = (
 ): readonly [Float64Array, Float64Array, Float64Array] =>
   decodeProgressiveModularDc(sections, frame, signal)
 
+const integerPixelFormat = (
+  frame: Readonly<JpegXlFrameStructure>,
+): 'gray8' | 'gray16' | 'rgb8' | 'rgb16' | 'rgba8' | 'rgba16' => {
+  const highDepth = Math.max(frame.bitDepth, frame.alphaBitDepth ?? 0) > 8
+  if (frame.alphaBitDepth !== undefined) return highDepth ? 'rgba16' : 'rgba8'
+  if (frame.colorChannels === 1) return highDepth ? 'gray16' : 'gray8'
+  return highDepth ? 'rgb16' : 'rgb8'
+}
+
+const modularDecodeRequest = (
+  header: Readonly<JpegXlHeader>,
+  request: Readonly<DecodeRequest>,
+  decoderSignal?: AbortSignal,
+) => {
+  const signal = combineAbortSignals(decoderSignal, request.signal)
+  throwIfAborted(signal)
+  if ((request.scaleDenominator ?? 1) !== 1) {
+    throw unsupportedOperation('JPEG XL subset decoder does not support scaled decode')
+  }
+  const regionX = request.x ?? 0
+  const regionY = request.y ?? 0
+  const regionWidth = request.width ?? header.width - regionX
+  const regionHeight = request.height ?? header.height - regionY
+  if (
+    !Number.isSafeInteger(regionX) ||
+    !Number.isSafeInteger(regionY) ||
+    !Number.isSafeInteger(regionWidth) ||
+    !Number.isSafeInteger(regionHeight) ||
+    regionX < 0 ||
+    regionY < 0 ||
+    regionWidth < 1 ||
+    regionHeight < 1 ||
+    regionX + regionWidth > header.width ||
+    regionY + regionHeight > header.height
+  ) {
+    throw invalidJpegXlInput('decode region is invalid')
+  }
+  return { signal, regionX, regionY, regionWidth, regionHeight }
+}
+
 class JpegXlModularDecoder implements ImageDecoder {
   readonly width: number
   readonly height: number
@@ -3573,32 +3649,21 @@ class JpegXlModularDecoder implements ImageDecoder {
   readonly #signal: AbortSignal | undefined
   readonly #header: JpegXlHeader
   readonly #program: ModularProgram
-  readonly #loadPlanes: ((signal?: AbortSignal) => Promise<readonly Int32Array[]>) | undefined
+  readonly #loadPlanes:
+    | ((signal?: AbortSignal) => Promise<readonly Int32Array[] | undefined>)
+    | undefined
   readonly #displayRanges: readonly PixelSampleDisplayRange[] | undefined
 
   constructor(
     header: JpegXlHeader,
     program: ModularProgram,
     signal?: AbortSignal,
-    loadPlanes?: (signal?: AbortSignal) => Promise<readonly Int32Array[]>,
+    loadPlanes?: (signal?: AbortSignal) => Promise<readonly Int32Array[] | undefined>,
   ) {
     this.#signal = signal
     this.width = header.width
     this.height = header.height
-    const highDepth =
-      header.bitDepth > 8 || (header.alphaBitDepth !== undefined && header.alphaBitDepth > 8)
-    this.pixelFormat =
-      header.colorChannels === 1 && header.alphaBitDepth === undefined
-        ? highDepth
-          ? 'gray16'
-          : 'gray8'
-        : header.alphaBitDepth === undefined
-          ? highDepth
-            ? 'rgb16'
-            : 'rgb8'
-          : highDepth
-            ? 'rgba16'
-            : 'rgba8'
+    this.pixelFormat = integerPixelFormat(header)
     this.colorSemantics = jpegXlPixelColorSemantics(header)
     this.#header = header
     this.#program = program
@@ -3623,37 +3688,20 @@ class JpegXlModularDecoder implements ImageDecoder {
   }
 
   async *decode(request: DecodeRequest = {}): AsyncGenerator<PixelBlock> {
-    const signal = combineAbortSignals(this.#signal, request.signal)
-    if (signal) request = { ...request, signal }
-    throwIfAborted(request.signal)
-    if ((request.scaleDenominator ?? 1) !== 1) {
-      throw unsupportedOperation('JPEG XL subset decoder does not support scaled decode')
-    }
-    const regionX = request.x ?? 0
-    const regionY = request.y ?? 0
-    const regionWidth = request.width ?? this.width - regionX
-    const regionHeight = request.height ?? this.height - regionY
-    if (
-      !Number.isSafeInteger(regionX) ||
-      !Number.isSafeInteger(regionY) ||
-      !Number.isSafeInteger(regionWidth) ||
-      !Number.isSafeInteger(regionHeight) ||
-      regionX < 0 ||
-      regionY < 0 ||
-      regionWidth < 1 ||
-      regionHeight < 1 ||
-      regionX + regionWidth > this.width ||
-      regionY + regionHeight > this.height
-    ) {
-      throw invalidJpegXlInput('decode region is invalid')
-    }
-    const planes = this.#loadPlanes
-      ? await this.#loadPlanes(request.signal)
-      : inverseModularTransforms(
-          decodeModularPlanes(this.#program, this.#program.prefixPlanes.length, request.signal),
-          this.#program,
-          this.#header.bitDepth,
-        )
+    const { signal, regionX, regionY, regionWidth, regionHeight } = modularDecodeRequest(
+      this.#header,
+      request,
+      this.#signal,
+    )
+    const loaded = this.#loadPlanes ? await this.#loadPlanes(signal) : undefined
+    throwIfAborted(signal)
+    const planes =
+      loaded ??
+      inverseModularTransforms(
+        decodeModularPlanes(this.#program, this.#program.prefixPlanes.length, signal),
+        this.#program,
+        this.#header.bitDepth,
+      )
 
     const splines = this.#program.frameFeatures?.splines ?? []
     if (splines.length > 0) {
@@ -3689,7 +3737,7 @@ class JpegXlModularDecoder implements ImageDecoder {
     if (this.#header.colorChannels === 1 && this.#header.alphaBitDepth === undefined) {
       const highDepth = this.pixelFormat === 'gray16'
       for (let y = regionY; y < regionY + regionHeight; y += 1) {
-        throwIfAborted(request.signal)
+        throwIfAborted(signal)
         const output = new Uint8Array(regionWidth * (highDepth ? 2 : 1))
         for (let localX = 0; localX < regionWidth; localX += 1) {
           const sample = firstPlane[y * this.width + regionX + localX] ?? 0
@@ -3727,7 +3775,7 @@ class JpegXlModularDecoder implements ImageDecoder {
     const alphaMaximum =
       this.#header.alphaBitDepth === undefined ? 65_535 : 2 ** this.#header.alphaBitDepth - 1
     for (let y = regionY; y < regionY + regionHeight; y += 1) {
-      throwIfAborted(request.signal)
+      throwIfAborted(signal)
       if (this.pixelFormat === 'rgb16' || this.pixelFormat === 'rgba16') {
         const hasAlpha = this.pixelFormat === 'rgba16'
         const bytesPerPixel = hasAlpha ? 8 : 6
@@ -3803,6 +3851,44 @@ type ModularGroupLoader = (
   options?: Readonly<{ readonly signal?: AbortSignal }>,
 ) => Promise<ModularGroup>
 
+const modularGroupBytes = ({ program }: ModularGroup): bigint =>
+  program.channelLayouts
+    .slice(program.prefixPlanes.length)
+    .reduce(
+      (sum, layout) => sum + BigInt(layout.width) * BigInt(layout.height) * 4n,
+      program.inverseTransformBytes ?? 0n,
+    )
+
+// A 1024² RGBA group needs 16 MiB of int32 samples. Bound the extra
+// transform planes and choose the serial path for complex channel layouts.
+const fitsModularWorker = (group: ModularGroup): boolean =>
+  group.program.nodes.length <= 4096 &&
+  group.program.channelLayouts.length <= 8 &&
+  group.program.channelLayouts.every((layout) => layout.width <= 4096) &&
+  modularGroupBytes(group) <= 24n * 1024n * 1024n
+
+/** Rebuild the entropy tables inside the worker. Huffman readers are not cloneable. */
+export const decodeJpegXlModularTile = (
+  frame: Readonly<JpegXlFrameStructure>,
+  limits: Readonly<ImageLimits>,
+  global: Uint8Array,
+  section: Uint8Array,
+  groupId: number,
+) => {
+  const foundation = readMultiGroupFoundation(global, frame, limits)
+  if (foundation.kind !== 'grouped' || foundation.firstGroupedChannel !== 0)
+    throw unsupportedOperation('JPEG XL worker needs independent Modular groups')
+  const group = readModularGroup(section, frame, foundation, groupId)
+  if (!fitsModularWorker(group))
+    throw limitExceeded('JPEG XL worker group exceeds its memory budget')
+  const { program } = group
+  return inverseModularTransforms(decodeModularPlanes(program, 0), program, frame.bitDepth)
+}
+
+type ModularWorkers = Awaited<
+  ReturnType<typeof import('./jpegxl-parallel-modular.ts').openJpegXlModularWorkers>
+>
+
 class JpegXlMultiGroupModularDecoder implements ImageDecoder {
   readonly width: number
   readonly height: number
@@ -3818,6 +3904,8 @@ class JpegXlMultiGroupModularDecoder implements ImageDecoder {
   readonly #header: JpegXlHeader
   readonly #loadGroup: ModularGroupLoader
   readonly #limits: ImageLimits
+  readonly #threads: number
+  readonly #global: Uint8Array | undefined
   readonly #globalImplicitPalette: ModularPaletteTransform | undefined
 
   constructor(
@@ -3826,25 +3914,16 @@ class JpegXlMultiGroupModularDecoder implements ImageDecoder {
     limits: ImageLimits,
     signal?: AbortSignal,
     globalImplicitPalette?: ModularPaletteTransform,
+    threads = 1,
+    global?: Uint8Array,
   ) {
     this.#globalImplicitPalette = globalImplicitPalette
+    this.#threads = threads
+    this.#global = global
     this.#signal = signal
     this.width = header.width
     this.height = header.height
-    const highDepth =
-      header.bitDepth > 8 || (header.alphaBitDepth !== undefined && header.alphaBitDepth > 8)
-    this.pixelFormat =
-      header.colorChannels === 1 && header.alphaBitDepth === undefined
-        ? highDepth
-          ? 'gray16'
-          : 'gray8'
-        : header.alphaBitDepth === undefined
-          ? highDepth
-            ? 'rgb16'
-            : 'rgb8'
-          : highDepth
-            ? 'rgba16'
-            : 'rgba8'
+    this.pixelFormat = integerPixelFormat(header)
     this.colorSemantics = jpegXlPixelColorSemantics(header)
     this.#header = header
     this.#loadGroup = loadGroup
@@ -3970,32 +4049,11 @@ class JpegXlMultiGroupModularDecoder implements ImageDecoder {
   }
 
   async *decode(request: DecodeRequest = {}): AsyncGenerator<PixelBlock> {
-    const signal = combineAbortSignals(this.#signal, request.signal)
-    if (signal) request = { ...request, signal }
-    throwIfAborted(request.signal)
-    if ((request.scaleDenominator ?? 1) !== 1) {
-      throw unsupportedOperation('JPEG XL subset decoder does not support scaled decode')
-    }
-    const regionX = request.x ?? 0
-    const regionY = request.y ?? 0
-    const regionWidth = request.width ?? this.width - regionX
-    const regionHeight = request.height ?? this.height - regionY
-    if (
-      !Number.isSafeInteger(regionX) ||
-      !Number.isSafeInteger(regionY) ||
-      !Number.isSafeInteger(regionWidth) ||
-      !Number.isSafeInteger(regionHeight) ||
-      regionX < 0 ||
-      regionY < 0 ||
-      regionWidth < 1 ||
-      regionHeight < 1 ||
-      regionX + regionWidth > this.width ||
-      regionY + regionHeight > this.height
-    ) {
-      throw invalidJpegXlInput('decode region is invalid')
-    }
-    const regionRight = regionX + regionWidth
-    const regionBottom = regionY + regionHeight
+    const { signal, regionX, regionY, regionWidth, regionHeight } = modularDecodeRequest(
+      this.#header,
+      request,
+      this.#signal,
+    )
     if (this.#globalImplicitPalette) {
       yield* this.#decodeImplicitPalette(
         this.#globalImplicitPalette,
@@ -4007,18 +4065,42 @@ class JpegXlMultiGroupModularDecoder implements ImageDecoder {
       )
       return
     }
-    const bytesPerPixel =
-      this.pixelFormat === 'gray8'
-        ? 1
-        : this.pixelFormat === 'gray16'
-          ? 2
-          : this.pixelFormat === 'rgb8'
-            ? 3
-            : this.pixelFormat === 'rgb16'
-              ? 6
-              : this.pixelFormat === 'rgba8'
-                ? 4
-                : 8
+    let pool: ModularWorkers
+    if (
+      this.#threads > 1 &&
+      this.#global &&
+      request.runtime?.createJpegXlWorker &&
+      regionWidth === this.width &&
+      regionHeight === this.height
+    ) {
+      const { openJpegXlModularWorkers } = await import('./jpegxl-parallel-modular.ts')
+      pool = await openJpegXlModularWorkers(
+        this.#header,
+        this.#limits,
+        request.runtime,
+        this.#threads,
+        this.#global,
+        signal,
+      )
+    }
+    try {
+      yield* this.#decodeBands(regionX, regionY, regionWidth, regionHeight, pool, signal)
+    } finally {
+      await pool?.close()
+    }
+  }
+
+  async *#decodeBands(
+    regionX: number,
+    regionY: number,
+    regionWidth: number,
+    regionHeight: number,
+    pool: ModularWorkers,
+    signal?: AbortSignal,
+  ): AsyncGenerator<PixelBlock> {
+    const regionRight = regionX + regionWidth
+    const regionBottom = regionY + regionHeight
+    const bytesPerPixel = pixelBytesPerPixel(this.pixelFormat)
 
     for (let bandY = 0; bandY < this.height; bandY += this.#header.groupDimension) {
       const bandBottom = Math.min(this.height, bandY + this.#header.groupDimension)
@@ -4031,12 +4113,7 @@ class JpegXlMultiGroupModularDecoder implements ImageDecoder {
       const activeGroups: ModularGroup[] = []
       for (let groupX = firstGroupX; groupX <= lastGroupX; groupX += 1) {
         const groupId = groupY * this.#header.groupsAcross + groupX
-        activeGroups.push(
-          await this.#loadGroup(
-            groupId,
-            request.signal === undefined ? {} : { signal: request.signal },
-          ),
-        )
+        activeGroups.push(await this.#loadGroup(groupId, signal === undefined ? {} : { signal }))
       }
       const prefixPlanes =
         activeGroups[0]?.program.globalInverse?.prefixPlanes ??
@@ -4044,27 +4121,31 @@ class JpegXlMultiGroupModularDecoder implements ImageDecoder {
         []
       const workingBytes =
         prefixPlanes.reduce((sum, plane) => sum + BigInt(plane.byteLength), 0n) +
-        activeGroups.reduce(
-          (sum, group) =>
-            sum +
-            (group.program.inverseTransformBytes ?? 0n) +
-            group.program.channelLayouts
-              .slice(group.program.prefixPlanes.length)
-              .reduce(
-                (groupSum, layout) => groupSum + BigInt(layout.width) * BigInt(layout.height) * 4n,
-                0n,
-              ),
-          0n,
-        )
+        activeGroups.reduce((sum, group) => sum + modularGroupBytes(group), 0n)
       if (workingBytes > BigInt(this.#limits.maxDecodedBytes)) {
         throw limitExceeded(
           `JPEG XL intersecting Modular groups require ${workingBytes} bytes; maxDecodedBytes is ${this.#limits.maxDecodedBytes}`,
         )
       }
-      const active = activeGroups.map((group) => {
+      const active = activeGroups.map((group, index) => {
         const intersectionX = Math.max(regionX, group.x)
         const intersectionRight = Math.min(regionRight, group.x + group.width)
-        const decoder = new JpegXlModularDecoder(groupHeader(this.#header, group), group.program)
+        const program = group.program
+        const remote =
+          pool && fitsModularWorker(group)
+            ? pool.schedule(
+                groupY * this.#header.groupsAcross + firstGroupX + index,
+                program.section,
+                group.width * group.height,
+                workingBytes,
+              )
+            : undefined
+        const decoder = new JpegXlModularDecoder(
+          groupHeader(this.#header, group),
+          program,
+          signal,
+          remote ? () => remote : undefined,
+        )
         return {
           targetX: intersectionX - regionX,
           width: intersectionRight - intersectionX,
@@ -4074,14 +4155,14 @@ class JpegXlMultiGroupModularDecoder implements ImageDecoder {
               y: rowStart - group.y,
               width: intersectionRight - intersectionX,
               height: rowEnd - rowStart,
-              ...(request.signal === undefined ? {} : { signal: request.signal }),
+              ...(signal === undefined ? {} : { signal }),
             })
             [Symbol.asyncIterator](),
         }
       })
       try {
         for (let y = rowStart; y < rowEnd; y += 1) {
-          throwIfAborted(request.signal)
+          throwIfAborted(signal)
           const output = new Uint8Array(regionWidth * bytesPerPixel)
           let displayRanges: readonly PixelSampleDisplayRange[] | undefined
           for (const source of active) {
@@ -4546,6 +4627,14 @@ export interface JpegXlDecodedDescription {
   readonly fullFrameFallback?: true
 }
 
+export const jpegXlHasNativeModularColor = (frame: Readonly<JpegXlFrameStructure>): boolean =>
+  frame.encoding === 'modular' &&
+  frame.colorTransform === 'none' &&
+  frame.upsampling === 1 &&
+  (frame.frameFlags & 19) === 0 &&
+  !frame.gaborish &&
+  frame.epfIterations === 0
+
 export const jpegXlXybOutputIsLinear = (header: Readonly<JpegXlFrameStructure>): boolean =>
   header.colorTransform === 'xyb' &&
   (header.colorSemanticsTransfer.kind === 'pq' ||
@@ -4589,12 +4678,9 @@ export const jpegXlSourceColorSemantics = (header: JpegXlFrameStructure): PixelC
 export const jpegXlDecodedPixelFormat = (
   frame: Readonly<JpegXlFrameStructure>,
 ): 'gray8' | 'gray16' | 'rgb8' | 'rgb16' | 'rgba8' | 'rgba16' | 'rgbf32' | 'rgbaf32' => {
-  const linear = jpegXlXybOutputIsLinear(frame)
-  const highDepth = Math.max(frame.bitDepth, frame.alphaBitDepth ?? 0) > 8
-  if (frame.alphaBitDepth !== undefined) return linear ? 'rgbaf32' : highDepth ? 'rgba16' : 'rgba8'
-  if (linear) return 'rgbf32'
-  if (frame.colorChannels === 1) return highDepth ? 'gray16' : 'gray8'
-  return highDepth ? 'rgb16' : 'rgb8'
+  if (jpegXlXybOutputIsLinear(frame))
+    return frame.alphaBitDepth === undefined ? 'rgbf32' : 'rgbaf32'
+  return integerPixelFormat(frame)
 }
 
 export const jpegXlPixelColorSemantics = (header: JpegXlFrameStructure): PixelColorSemantics => {
@@ -4770,6 +4856,7 @@ export const readJpegXlSourceMetadata = async (
 }
 
 export interface JpegXlInspectionMetadata {
+  readonly frames: readonly JpegXlFrameStructure[]
   readonly needsFrameComposition: boolean
   readonly metadata: ImageMetadata
   readonly encoding: 'modular' | 'vardct'
@@ -4794,6 +4881,7 @@ export const readJpegXlSourceInspectionMetadata = async (
   const displayFrame = frames.at(-1)
   if (!displayFrame) throw invalidJpegXlInput('display frame is missing')
   return Object.freeze({
+    frames,
     needsFrameComposition: frames.some(
       (frame) =>
         !frame.isPreview &&
@@ -4987,6 +5075,10 @@ export const decodeJpegXlFrameSource = async (
       limits,
       options.signal,
       foundation.globalImplicitPalette,
+      options.threads,
+      foundation.firstGroupedChannel === 0 && foundation.globalProgram.nodes.length <= 4096
+        ? globalData
+        : undefined,
     ),
   })
 }

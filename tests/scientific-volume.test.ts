@@ -8,12 +8,15 @@ import type {
 import type {
   NormalizedScientificDatasetDescriptor,
   ScientificDataset,
+  ScientificDatasetDescriptor,
   ScientificPlaneReadRequest,
+  ScientificSpatialReference,
 } from '../src/scientific/dataset.ts'
 import {
   normalizeScientificDatasetDescriptor,
   normalizeScientificPlaneReadRequest,
 } from '../src/scientific/dataset.ts'
+import { measureScientificPlane } from '../src/scientific/render.ts'
 import { readRasterSample, writeRasterSample } from '../src/scientific/samples.ts'
 import { projectScientificVolume, sliceScientificVolume } from '../src/scientific/volume.ts'
 
@@ -104,7 +107,7 @@ class ArbitraryAxisVolumeDataset implements ScientificDataset {
   readonly descriptor: NormalizedScientificDatasetDescriptor
   readonly requests: ScientificPlaneReadRequest[] = []
 
-  constructor() {
+  constructor(extra: Partial<ScientificDatasetDescriptor> = {}) {
     this.descriptor = normalizeScientificDatasetDescriptor({
       schemaVersion: 1,
       axes: [
@@ -131,6 +134,7 @@ class ArbitraryAxisVolumeDataset implements ScientificDataset {
         resolutionLevels: false,
         planeReads: { kind: 'any-axis-pair' },
       },
+      ...extra,
     })
   }
 
@@ -168,6 +172,113 @@ const collectScientific = async (dataset: ScientificDataset): Promise<number[]> 
   }
   return values
 }
+
+const mapReference: ScientificSpatialReference = {
+  crs: { kind: 'projected', authority: 'EPSG', code: 32_618 },
+  pixelInterpretation: 'pixel-is-point',
+  pixelToModel: [2, 0, 10, 0, -3, 20],
+}
+
+describe('missing samples of labeled volumes', () => {
+  // Sample values are energy * 10 + index, so 21 is stored once, at energy 2 and scanX 1.
+  it.each([
+    { name: 'dataset', extra: { noDataValue: 21 } },
+    {
+      name: 'map metadata',
+      extra: { spatialReference: { ...mapReference, noData: { kind: 'scalar', value: '21' } } },
+    },
+    {
+      name: 'component',
+      extra: {
+        spatialReference: { ...mapReference, noData: { kind: 'components', values: [21] } },
+      },
+    },
+  ] satisfies readonly { name: string; extra: Partial<ScientificDatasetDescriptor> }[])(
+    'leaves the $name marker out of projections and keeps it on slices',
+    async ({ extra }) => {
+      const source = new ArbitraryAxisVolumeDataset(extra)
+      const project = (mode: 'max' | 'mean') =>
+        projectScientificVolume(source, {
+          displayAxes: ['scanX', 'scanY'],
+          axis: 'energy',
+          fixedIndices: [],
+          mode,
+        })
+      expect(await collectScientific(project('mean'))).toEqual([10, 6, 12, 13])
+      const plane = { displayAxes: ['scanX', 'scanY'] as const, fixedIndices: [] }
+      expect(await measureScientificPlane(project('max'), { plane })).toMatchObject({
+        finiteSamples: 4,
+        range: { min: 11, max: 23 },
+      })
+      const slice = sliceScientificVolume(source, {
+        displayAxes: ['scanX', 'scanY'],
+        fixedIndices: [{ axisId: 'energy', index: 2 }],
+      })
+      expect(slice.descriptor.noDataValue).toBe(source.descriptor.noDataValue)
+      expect(slice.descriptor.spatialReference).toEqual(source.descriptor.spatialReference)
+      expect(await measureScientificPlane(slice, { plane })).toMatchObject({
+        finiteSamples: 3,
+        range: { min: 20, max: 23 },
+      })
+    },
+  )
+
+  it('keeps the transform of each level only while both map axes remain', () => {
+    const lengths = (x: number, y: number) => [
+      { axisId: 'scanX', length: x },
+      { axisId: 'scanY', length: y },
+      { axisId: 'energy', length: 3 },
+    ]
+    const overview: ScientificSpatialReference = {
+      ...mapReference,
+      pixelToModel: [4, 0, 11, 0, -6, 18.5],
+      noData: { kind: 'scalar', value: 21 },
+    }
+    const source = new ArbitraryAxisVolumeDataset({
+      spatialReference: mapReference,
+      levels: [
+        { level: 0, axisLengths: lengths(2, 2) },
+        { level: 1, axisLengths: lengths(1, 1), spatialReference: overview },
+      ],
+      capabilities: {
+        regionReads: true,
+        resolutionLevels: true,
+        planeReads: { kind: 'any-axis-pair' },
+      },
+    })
+    const kept = sliceScientificVolume(source, {
+      displayAxes: ['scanX', 'scanY'],
+      fixedIndices: [{ axisId: 'energy', index: 2 }],
+    }).descriptor
+    expect(kept.spatialReference).toEqual(mapReference)
+    expect(kept.levels.map(({ spatialReference }) => spatialReference)).toEqual([
+      undefined,
+      overview,
+    ])
+    const { pixelToModel: _removed, ...marker } = overview
+    const cut = sliceScientificVolume(source, {
+      displayAxes: ['scanX', 'energy'],
+      fixedIndices: [{ axisId: 'scanY', index: 0 }],
+    }).descriptor
+    expect(cut.spatialReference).toBeUndefined()
+    expect(cut.levels.map(({ spatialReference }) => spatialReference)).toEqual([undefined, marker])
+  })
+
+  it('keeps the marker of a 64-bit float volume on its slices', () => {
+    const slice = (extra: Partial<ScientificDatasetDescriptor>) =>
+      sliceScientificVolume(new ArbitraryAxisVolumeDataset({ sampleType: 'float64', ...extra }), {
+        displayAxes: ['scanX', 'scanY'],
+        fixedIndices: [{ axisId: 'energy', index: 2 }],
+      }).descriptor.noDataValue
+    expect(slice({ noDataValue: -9999 })).toBe(-9999)
+    expect(slice({})).toBeNaN()
+  })
+
+  it('compares a decimal marker at the precision of the stored samples', async () => {
+    const source = new LegacyVolumeDataset(1, 1, 2, [-9999.1, 4], 'float32', -9999.1)
+    expect(await collect(projectScientificVolume(source, { mode: 'mean' }))).toEqual([4])
+  })
+})
 
 describe('generic scientific volume operations', () => {
   it('preserves labeled display-axis calibration and projects an explicit reduction axis', async () => {

@@ -1,3 +1,4 @@
+import { measurementGuides } from '../measurement-guides.ts'
 import {
   chapters,
   chapterUrl,
@@ -10,6 +11,7 @@ import {
   linksFor,
   methods,
   methodUrl,
+  nodeSetup,
   pageFor,
   sample,
   sampleFor,
@@ -17,6 +19,7 @@ import {
   versionPath,
   workflowSetup,
 } from './catalog.ts'
+import { optionNotes } from './editing.ts'
 import type { Method } from './types.ts'
 
 const fence = (code: string, language = 'js') =>
@@ -31,6 +34,7 @@ function methodBody(method: Method, pinned: boolean) {
   const sampleText = sampleFor(method)
   const lines = [
     fence(method.signature, 'ts'),
+    optionNotes[method.id] && `## Additional options\n\n${optionNotes[method.id]}`,
     '## Example',
     exampleSetup(method),
     sampleText && `${link(sample, 'Download the sample JPEG')}. ${sampleText}`,
@@ -69,7 +73,7 @@ export function pageMarkdown(page: DocPage, pinned = false): string {
       lines.push(`## ${section.title}`, section.text)
       if (data.id === 'index' && section.code) {
         lines.push(
-          `Use Node.js 22 or newer. Run \`npm install purejsimage@${docsVersion}\`. Save the ${link(lake, 'sample JPEG')} as lake.jpg. Save the code as avatar.mjs and run \`node avatar.mjs\`.`,
+          `${nodeSetup} Run \`npm install purejsimage@${docsVersion}\`. Save the ${link(lake, 'sample JPEG')} as lake.jpg. Save the code as avatar.mjs and run \`node avatar.mjs\`.`,
         )
       }
       if (section.code && isWorkflow(data)) {
@@ -105,8 +109,16 @@ export function pageMarkdown(page: DocPage, pinned = false): string {
 export function reference(pinned = false) {
   return {
     version: docsVersion,
-    scope: pinned ? 'published' : 'published and unreleased',
+    scope: 'published',
+    packageGuide: `https://unpkg.com/purejsimage@${docsVersion}/AGENTS.md`,
+    optionNotes,
+    measurementGuides,
     ...(!pinned && {
+      imageInspector: {
+        version: docsVersion,
+        href: '/docs/image-inspector/',
+        markdown: '/docs/image-inspector.md',
+      },
       versions: [
         {
           version: docsVersion,
@@ -120,6 +132,7 @@ export function reference(pinned = false) {
         href: chapterUrl(data.id),
         markdown: pageFor(data).markdown,
       })),
+      troubleshooting: '/troubleshooting/index.json',
       capabilities: '/capabilities.json',
     }),
     methods: methods

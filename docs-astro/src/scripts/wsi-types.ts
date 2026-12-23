@@ -60,7 +60,8 @@ export type WsiWorkerResponse =
       readonly width: number
       readonly height: number
       readonly decodeMilliseconds: number
-      readonly bitmap: ImageBitmap
+      /** RGBA. WebKit can crash or mix up tiles when a worker sends an `ImageBitmap`. */
+      readonly pixels: Uint8ClampedArray<ArrayBuffer>
       readonly stats: WsiStats
     }
   | {

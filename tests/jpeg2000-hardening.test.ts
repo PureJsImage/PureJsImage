@@ -2,10 +2,16 @@ import { readFile } from 'node:fs/promises'
 import { describe, expect, it } from 'vitest'
 
 import { jpeg2000Codec } from '../src/codecs/jpeg2000.ts'
+import { decodeJpeg2000NativeGrayFrame } from '../src/codecs/jpeg2000-native.ts'
 import { pngCodec } from '../src/codecs/png.ts'
 import { ImageError } from '../src/errors.ts'
 import { createImageLibrary } from '../src/image.ts'
 import { defaultImageLimits } from '../src/limits.ts'
+import {
+  jpeg2000WithIrreversibleComponentCoc,
+  jpeg2000WithScalarQuantization,
+  jpeg2000WithTruncatedCodingPasses,
+} from './dicom/jpeg2000-qualify-fixtures.ts'
 
 const images = createImageLibrary([jpeg2000Codec, pngCodec])
 const smallFixture = (): Promise<Buffer> =>
@@ -204,6 +210,49 @@ describe('JPEG 2000 container hardening', () => {
   })
 })
 
+describe('JPEG 2000 terminal packet header byte', () => {
+  // OpenJPEG 2.5.4, one reversible grayscale packet, no wavelet decomposition.
+  // Its header ends exactly on 0xff. The following byte contains the stuffed bit.
+  async function packet() {
+    const input = await readFile('tests/fixtures/jpeg2000/terminal-ff.jp2')
+    const box = findBox(input, 'jp2c')
+    const stream = input.subarray(box.offset + box.headerBytes, box.end)
+    const tile = findMarker(stream, 0x90, 0)
+    const plt = findMarker(stream, 0x58, tile)
+    const sod = findMarker(stream, 0x93, plt)
+    expect(stream.subarray(sod + 2, sod + 6)).toEqual(Buffer.from([0xcf, 0xb6, 0xff, 0]))
+    const plain = Buffer.concat([stream.subarray(0, plt), stream.subarray(sod)])
+    plain.writeUInt32BE(stream.readUInt32BE(tile + 6) - (sod - plt), tile + 6)
+    return { stream, plain, tile, sod, plt }
+  }
+
+  it('starts the body at the same byte with and without PLT', async () => {
+    const { stream, plain } = await packet()
+    let seed = 4
+    const expected = Uint8Array.from({ length: 17 * 16 }, () => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+      return 64 + (seed >>> 25)
+    })
+    for (const data of [stream, plain]) {
+      const result = decodeJpeg2000NativeGrayFrame(data)
+      expect(result.bitPreserving).toBe(true)
+      expect(result.samplesLittleEndian).toEqual(expected)
+    }
+  })
+
+  it('requires the stuffing bit, enough header bytes and an accurate PLT', async () => {
+    const { stream, plain, tile, sod, plt } = await packet()
+    const invalidBit = Buffer.from(stream)
+    invalidBit[sod + 5] = 0x80
+    expect(() => decodeJpeg2000NativeGrayFrame(invalidBit)).toThrow(/stuffing bit/)
+    const short = Buffer.concat([plain.subarray(0, plt + 5), Buffer.from([0xff, 0xd9])])
+    short.writeUInt32BE(plt + 5 - tile, tile + 6)
+    expect(() => decodeJpeg2000NativeGrayFrame(short)).toThrow(/packet header exceeds/)
+    stream[sod - 1] = 2
+    expect(() => decodeJpeg2000NativeGrayFrame(stream)).toThrow(/PLT length/)
+  })
+})
+
 describe('JPEG 2000 allocation limits', () => {
   it('rejects the large real photograph at input and decoded-size gates', async () => {
     const input = await largeFixture()
@@ -221,5 +270,54 @@ describe('JPEG 2000 allocation limits', () => {
       code: 'LIMIT_EXCEEDED',
       message: expect.stringContaining('maxDecodedBytes'),
     })
+  })
+})
+
+describe('JPEG 2000 native gray bit-preserving requirement', () => {
+  const message = 'Requires complete reversible coding'
+
+  it('rejects lossy coding only when requested and keeps lossless output unchanged', async () => {
+    const lossless = await readFile('tests/fixtures/dicom/lossless-gray8.j2k')
+    const plain = decodeJpeg2000NativeGrayFrame(lossless)
+    expect(plain.bitPreserving).toBe(true)
+    expect(
+      decodeJpeg2000NativeGrayFrame(lossless, { requireBitPreserving: message }),
+    ).toStrictEqual(plain)
+    for (const lossy of [
+      jpeg2000WithIrreversibleComponentCoc(lossless),
+      jpeg2000WithScalarQuantization(lossless),
+      jpeg2000WithTruncatedCodingPasses(lossless),
+    ]) {
+      expect(decodeJpeg2000NativeGrayFrame(lossy).bitPreserving).toBe(false)
+      expect(() => decodeJpeg2000NativeGrayFrame(lossy, { requireBitPreserving: message })).toThrow(
+        expect.objectContaining({ code: 'UNSUPPORTED_OPERATION', message }),
+      )
+    }
+  })
+})
+
+describe('JPEG 2000 native gray layout requirement', () => {
+  const message = 'Layout disagrees with the container'
+
+  it('rejects a layout mismatch at the SIZ marker and keeps matching output unchanged', async () => {
+    const lossless = await readFile('tests/fixtures/dicom/lossless-gray8.j2k')
+    const plain = decodeJpeg2000NativeGrayFrame(lossless)
+    const { width, height, precision, signed } = plain
+    const layout = { width, height, precision, signed, message }
+    expect(decodeJpeg2000NativeGrayFrame(lossless, { requireLayout: layout })).toStrictEqual(plain)
+    // SOC and the SIZ segment only. A matching layout fails later on the missing headers.
+    const header = lossless.subarray(0, 4 + lossless.readUInt16BE(4))
+    expect(() => decodeJpeg2000NativeGrayFrame(header, { requireLayout: layout })).toThrow(
+      expect.objectContaining({ message: expect.not.stringContaining(message) }),
+    )
+    for (const change of [
+      { width: width + 1 },
+      { height: height - 1 },
+      { precision: precision + 1 },
+      { signed: !signed },
+    ])
+      expect(() =>
+        decodeJpeg2000NativeGrayFrame(header, { requireLayout: { ...layout, ...change } }),
+      ).toThrow(expect.objectContaining({ code: 'INVALID_INPUT', message }))
   })
 })

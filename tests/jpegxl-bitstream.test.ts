@@ -6,6 +6,7 @@ import {
   JpegXlHuffmanCode,
   jpegXlMaxHfEntropyContexts,
   readJpegXlEntropyCode,
+  readJpegXlHybridUint,
 } from '../src/codecs/jpegxl-bitstream.ts'
 import { JpegXlEncoderMemory } from '../src/codecs/jpegxl-encoder-memory.ts'
 import {
@@ -41,6 +42,21 @@ const literalThenRunCode = (): JpegXlEntropyCode => ({
 })
 
 describe('JPEG XL entropy decoding', () => {
+  it('preserves the unsigned high bit and rejects overflowing hybrid integers', () => {
+    const config = { splitExponent: 4, splitToken: 16, msbInToken: 2, lsbInToken: 2 }
+    const input = new Uint8Array(4).fill(255)
+    const token = 16 + 27 * 16 + 15
+    const reader = new JpegXlBitReader(input, 5)
+    expect(readJpegXlHybridUint(reader, config, token)).toBe(0xffff_ffff)
+    expect(reader.remainingBits).toBe(0)
+    expect(() => readJpegXlHybridUint(new JpegXlBitReader(input), config, token + 16)).toThrow(
+      /exceeds the supported range/,
+    )
+    expect(() => readJpegXlHybridUint(new JpegXlBitReader(input, 6), config, token)).toThrow(
+      /truncated/,
+    )
+  })
+
   it('appends exact entropy bits at every section alignment without padding', () => {
     const bytes = Uint8Array.from([253, 65, 207, 9, 21])
     for (let offset = 0; offset < 8; offset++)
@@ -135,6 +151,21 @@ describe('JPEG XL entropy decoding', () => {
       }
     }
   })
+  it('round-trips prefix tokens at the literal boundary and every larger bit width', () => {
+    const values = [255]
+    const frequencies = new Uint32Array(280)
+    frequencies[255] = 1
+    for (let bits = 8; bits <= 31; bits++) {
+      values.push(2 ** bits, 2 ** (bits + 1) - 1)
+      frequencies[248 + bits] = 2
+    }
+    const writer = new JpegXlBitWriter()
+    const encoding = writePrefixCode(writer, 1, frequencies)
+    for (const value of values) writeHybridUint(writer, value, encoding)
+    const reader = new JpegXlBitReader(writer.finish())
+    const symbols = new JpegXlEntropySymbolReader(readJpegXlEntropyCode(reader, 1))
+    for (const value of values) expect(symbols.readHybridUint(0, reader)).toBe(value)
+  })
   it('keeps skewed prefix models bounded without making frequent symbols nine bits', () => {
     const frequencies = new Uint32Array(32)
     for (let symbol = 0; symbol < frequencies.length; symbol++)
@@ -202,7 +233,7 @@ describe('JPEG XL entropy decoding', () => {
     ]
     const contextMap = Uint8Array.from([1, 0, 2, 1])
     const values = Uint32Array.from({ length: 1024 }, (_, index) =>
-      index % 7 === 0 ? 262143 : index % 5 === 0 ? 0 : (index * 37) & 65535,
+      index % 7 === 0 ? 0xf_ffff : index % 5 === 0 ? 0 : (index * 37) & 65535,
     )
     const contexts = Uint16Array.from(values, (_, index) => index & 3)
     const frequencies = configs.map(() => new Uint32Array(256))

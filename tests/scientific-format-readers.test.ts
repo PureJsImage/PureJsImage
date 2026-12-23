@@ -303,13 +303,13 @@ describe('first-party scientific reader adapters', () => {
     expect(gsfDataset.descriptor.axes.map(({ id }) => id)).toEqual(['x', 'y'])
     expect(await collect(gsfDataset)).toEqual([1.25, -2.5])
     expect(gsfDataset.descriptor.axes.find(({ id }) => id === 'x')).toMatchObject({
-      coordinates: { type: 'linear', step: 2 },
+      coordinates: { type: 'linear', origin: 1, step: 2 },
       unit: 'm',
       calibration: {
         kind: 'derived',
         resourceId: 'gsf',
         locator: 'gsf:header:XReal,XRes,XOffset,XYUnits',
-        formula: 'gsf-extent-per-sample-v1',
+        formula: 'gsf-pixel-center-v2',
       },
     })
     expect(directBlocks).toHaveLength(1)

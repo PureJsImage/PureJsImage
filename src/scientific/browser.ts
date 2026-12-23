@@ -7,7 +7,7 @@ import type {
   ScientificProbeLimitOptions,
   ScientificResource,
 } from './reader.ts'
-import { normalizeScientificRelativeName } from './reader.ts'
+import { foldersIn, normalizeScientificRelativeName, storeContentOf } from './reader.ts'
 
 export type {
   NormalizedOmeZarrStoreUrl,
@@ -74,6 +74,8 @@ export const createScientificFileCompanionResolver = (
       }
       return resources.get(normalizeScientificRelativeName(name))
     },
+    storeContent: async () => storeContentOf(resources.keys(), 'not-supplied'),
+    folders: async (path: string) => foldersIn(resources.keys(), path),
   })
 }
 

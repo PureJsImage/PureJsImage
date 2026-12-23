@@ -4,6 +4,7 @@
 import { spawnSync } from 'node:child_process'
 import {
   existsSync,
+  globSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -15,8 +16,12 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
+import { PNG } from 'pngjs'
 import { docsVersion, lake, pages, sample } from '../docs-astro/src/data/docs/catalog.ts'
+import { gsfHeights, gsfHeightsBrowser, gsfHeightsOutput } from '../docs-astro/src/data/recipes.ts'
+import { problems, problemUrl } from '../docs-astro/src/data/troubleshooting/index.ts'
+import { syntheticAnimatedGif, syntheticPhotoPng } from '../tests/helpers/animated-fixtures.ts'
 import { textFontFixture } from '../tests/text-font-fixture.ts'
 
 const root = resolve(import.meta.dirname, '..')
@@ -40,16 +45,55 @@ if (published) {
     throw new Error(`Expected an independent install of purejsimage@${docsVersion} in ${consumer}`)
 }
 
-const inputs = new Map([
+// An upcoming release can update docs before its npm tarball exists. Report stale
+// pins without requiring an unpublished version in the example lockfiles.
+for (const file of globSync('examples/**/{package,deno}.json', {
+  cwd: root,
+  exclude: ['**/node_modules/**', '**/dist/**', '**/.*/**'],
+})) {
+  const manifest: unknown = JSON.parse(readFileSync(join(root, file), 'utf8'))
+  if (!manifest || typeof manifest !== 'object') continue
+  const pins =
+    'devDependencies' in manifest
+      ? manifest.devDependencies
+      : 'imports' in manifest
+        ? manifest.imports
+        : undefined
+  if (!pins || typeof pins !== 'object' || !('purejsimage' in pins)) continue
+  const expected = file.endsWith('deno.json') ? `npm:purejsimage@${docsVersion}` : docsVersion
+  if (pins.purejsimage !== expected)
+    console.warn(`Check ${file} against PureJsImage ${docsVersion} and refresh its lockfile.`)
+}
+
+const inputs = new Map<string, Uint8Array>([
   ['photo.jpg', readFileSync(join(root, 'docs-astro/public', sample))],
   ['lake.jpg', readFileSync(join(root, 'docs-astro/public', lake))],
   ['caption.ttf', textFontFixture()],
 ])
 const temp = mkdtempSync(join(tmpdir(), 'purejsimage-docs-'))
+
+// The pages promise sizes and other measured results without naming a version. A changed encoder
+// or decoder must update them. Shorter numbers are often settings, so check four digits and more.
+const stale: string[] = []
+const checkPromise = (label: string, promise: string | undefined, stdout: string) => {
+  const printed = stdout.replaceAll(',', '')
+  for (const quoted of promise?.match(/`[^`]+`/gu) ?? [])
+    for (const number of quoted.replaceAll(',', '').match(/\d{4,}/gu) ?? [])
+      if (!printed.includes(number))
+        stale.push(
+          `${label} promises ${quoted}. The example prints ${JSON.stringify(stdout.trim())}`,
+        )
+}
 let count = 0
 let development = 0
 try {
-  const run = (label: string, code: string, unreleased = false) => {
+  const run = (
+    label: string,
+    code: string,
+    unreleased = false,
+    file = 'example.mjs',
+    args: readonly string[] = [],
+  ) => {
     const cwd = join(temp, String(++count))
     if (unreleased) development++
     mkdirSync(join(cwd, 'node_modules'), { recursive: true })
@@ -58,10 +102,13 @@ try {
       join(cwd, 'node_modules/purejsimage'),
       'junction',
     )
-    for (const [name, bytes] of inputs) writeFileSync(join(cwd, name), bytes)
-    writeFileSync(join(cwd, 'example.mjs'), code)
+    for (const [name, bytes] of inputs) {
+      mkdirSync(dirname(join(cwd, name)), { recursive: true })
+      writeFileSync(join(cwd, name), bytes)
+    }
+    writeFileSync(join(cwd, file), code)
 
-    const result = spawnSync(process.execPath, ['example.mjs'], {
+    const result = spawnSync(process.execPath, [file, ...args], {
       cwd,
       encoding: 'utf8',
       timeout: 60_000,
@@ -69,24 +116,134 @@ try {
     if (result.error || result.status !== 0)
       throw new Error(`${label} failed\n${result.error?.message ?? result.stderr}`)
     const outputs = readdirSync(cwd).filter(
-      (name) => name !== 'node_modules' && name !== 'example.mjs' && !inputs.has(name),
+      (name) => !['node_modules', 'scan', file].includes(name) && !inputs.has(name),
     )
     if (!result.stdout.trim() && outputs.length === 0)
       throw new Error(`${label} produced no output`)
     for (const name of outputs)
       if (!statSync(join(cwd, name)).size) throw new Error(`${label} wrote an empty ${name}`)
+    return { cwd, stdout: result.stdout }
   }
+  // The GSF examples, including the unreleased readScientificValue() page, read this scan.
+  inputs.set(
+    'hela-z.gsf',
+    readFileSync(join(root, 'docs-astro/public/demo-data/scientific/hela/hela-z.gsf')),
+  )
+  const samples = [
+    ['ct-phantom.dcm', 'docs-astro/public/demo-data/scientific/ct-phantom.dcm'],
+    ['red.tif', 'docs-astro/public/demo-data/app/vegetation/red.tif'],
+    ['nir.tif', 'docs-astro/public/demo-data/app/vegetation/nir.tif'],
+    ...['slice-a.dcm', 'slice-b.dcm', 'slice-c.dcm'].map(
+      (name) => [`scan/${name}`, `tests/fixtures/scientific-containers/${name}`] as const,
+    ),
+  ] as const
+  for (const [name, path] of samples) inputs.set(name, readFileSync(join(root, path)))
   for (const { data, path } of pages) {
     if (data.runtime !== 'Node.js') continue
     if ('example' in data) {
-      run(path, data.example, data.unreleased)
+      const { stdout } = run(path, data.example, data.unreleased)
+      checkPromise(path, data.expected, stdout)
+      if (data.id === 'read-scientific-value' && stdout.trim() !== gsfHeightsOutput)
+        throw new Error(`${path} printed ${JSON.stringify(stdout)}`)
       continue
     }
-    for (const { id, code } of data.sections) {
-      if (code !== undefined) run(`${path}#${id}`, code)
+    for (const { id, code, expected } of data.sections) {
+      if (code === undefined) continue
+      const { stdout } = run(`${path}#${id}`, code)
+      checkPromise(`${path}#${id}`, expected, stdout)
+      // The guides for medical images and maps state every line that their code prints.
+      if (data.id !== 'medical-images' && data.id !== 'maps') continue
+      for (const line of stdout.trim().split('\n'))
+        if (!expected?.includes(`\`${line}\``))
+          throw new Error(`${path}#${id} does not mention ${JSON.stringify(line)}`)
     }
   }
+  for (const [name] of samples) inputs.delete(name)
+  for (const problem of problems) {
+    if (problem.runtime !== 'Node.js') continue
+    if (problem.id === 'heic-to-jpeg') {
+      inputs.set(
+        'phone.heic',
+        readFileSync(join(root, 'benchmark/corpus/files/iphone12-greyhounds-4032x3024.heic')),
+      )
+    }
+    const { stdout } = run(problemUrl(problem.id), problem.code)
+    checkPromise(problemUrl(problem.id), problem.check, stdout)
+    if (problem.id === 'heic-to-jpeg') inputs.delete('phone.heic')
+  }
+  // The compression page prints one result for each of these two limits.
+  const upload = readFileSync(join(root, 'examples/jpeg-upload/upload.ts'), 'utf8')
+  const uploadPage = readFileSync(
+    join(root, 'docs-astro/src/pages/compress-image-before-upload.astro'),
+    'utf8',
+  )
+  for (const code of [upload, upload.replace('500_000', '100_000')]) {
+    const { stdout } = run('/compress-image-before-upload/', code, false, 'upload.mjs', [
+      'photo.jpg',
+    ])
+    if (!uploadPage.includes(`<code>${stdout.trim()}</code>`))
+      stale.push(`/compress-image-before-upload/ does not have the result ${stdout.trim()}`)
+  }
+  run('FITS channel cutout', readFileSync(join(root, 'examples/recipes/fits-channel.ts'), 'utf8'))
+  const preview = readFileSync(join(root, 'examples/recipes/fits-preview.ts'), 'utf8')
+  for (const [file, width, height] of [
+    ['demo-data/scientific/synthetic-cube.fits', 128, 96],
+    ['fixtures/astronomy/m51-f555w.fits', 384, 320],
+  ] as const) {
+    inputs.set('observation.fits', readFileSync(join(root, 'docs-astro/public', file)))
+    const { cwd } = run(`FITS preview of ${file}`, preview)
+    const png = PNG.sync.read(readFileSync(join(cwd, 'preview.png')))
+    if (png.width !== width || png.height !== height)
+      throw new Error(`Wrong FITS preview dimensions for ${file}`)
+  }
   if (!count) throw new Error('Missing Node.js examples')
+
+  // docs/scientific-datasets.md and the GSF page show gsfHeights. The homepage shows its browser form,
+  // run here with fetch reading the local file.
+  const gsfRuns = [
+    run('GSF heights', gsfHeights, false, 'heights.mts'),
+    run(
+      'GSF heights in the browser form',
+      `import { readFileSync } from 'node:fs'
+globalThis.fetch = async () => new Response(readFileSync('hela-z.gsf'))
+${gsfHeightsBrowser}`,
+    ),
+  ]
+  for (const { stdout } of gsfRuns)
+    if (stdout.trim() !== gsfHeightsOutput)
+      throw new Error(`GSF heights printed ${JSON.stringify(stdout)}`)
+  inputs.delete('hela-z.gsf')
+
+  // Run each standalone editing recipe exactly as copied from the guide.
+  const guide = readFileSync(join(root, 'docs/image-pipeline.md'), 'utf8')
+    .replaceAll('\r\n', '\n')
+    .split(/^### /mu)
+  const png = syntheticPhotoPng(96, 64)
+  for (const name of ['logo.png', 'scan.png', 'photo.png']) inputs.set(name, png)
+  inputs.set('clip.gif', syntheticAnimatedGif())
+  inputs.set(
+    'galaxy.jpg',
+    readFileSync(join(root, 'docs-astro/public/assets/readme/hubble-galaxy.jpg')),
+  )
+  for (const title of [
+    'Make a JPEG thumbnail',
+    'Create a canvas and add a border',
+    'Trim a background and export a channel',
+    'Get encoded output details or a data URL',
+    'Resize without enlarging small uploads and write a stream',
+    'Draw a badge and place several overlays',
+    'Warp an image',
+    'Clean up a scan or mask',
+    'Measure an image and choose a threshold',
+    'Adjust color and opacity',
+    'Edit a range of animation frames',
+  ]) {
+    const section = guide.find((part) => part.startsWith(`${title}\n`))
+    const code = section?.match(/^```[jt]s\n([\s\S]+?)\n```$/mu)?.[1]
+    if (!code) throw new Error(`docs/image-pipeline.md has no example for ${title}`)
+    run(`Image pipeline: ${title}`, code)
+  }
+  if (stale.length) throw new Error(`Update these results:\n${stale.join('\n')}`)
   const target = published ? `npm ${docsVersion}` : 'checkout'
   console.log(
     `Passed ${count} Node.js docs examples (${count - development} on ${target}, ${development} unreleased on checkout).`,

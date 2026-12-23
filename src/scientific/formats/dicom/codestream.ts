@@ -1,4 +1,5 @@
-import { jpegCodec, inspectJpegCodestream } from '../../../codecs/jpeg.ts'
+import { inspectJpegCodestream } from '../../../codecs/jpeg-codestream.ts'
+import { decodeJpeg } from '../../../codecs/jpeg-decoder-entry.ts'
 import { decodeJpegLosslessFrame } from '../../../codecs/jpeg-lossless.ts'
 import { decodeJpeg2000NativeGrayFrame } from '../../../codecs/jpeg2000-native.ts'
 import { invalidInput, unsupportedOperation } from '../../../errors.ts'
@@ -7,7 +8,7 @@ import { MemorySource } from '../../../source.ts'
 import type { DicomLimits } from './limits.ts'
 import type { DicomPixelDescription } from './pixel-description.ts'
 
-const jpegLimits = (limits: Readonly<DicomLimits>) =>
+export const jpegLimits = (limits: Readonly<DicomLimits>) =>
   resolveLimits({
     maxWidth: limits.maxColumns,
     maxHeight: limits.maxRows,
@@ -16,7 +17,7 @@ const jpegLimits = (limits: Readonly<DicomLimits>) =>
     maxFrames: 1,
   })
 
-const requireDicomJpegCodestream = (
+export const requireDicomJpegCodestream = (
   encoded: Uint8Array,
   options: {
     readonly sofMarker: number
@@ -39,7 +40,11 @@ const requireDicomJpegCodestream = (
     )
   }
   if (inspection.componentCount !== (options.componentCount ?? 1)) {
-    throw invalidInput(`${options.label} requires exactly one component`)
+    throw invalidInput(
+      options.componentCount === 3
+        ? `${options.label} requires exactly three components`
+        : `${options.label} requires exactly one component`,
+    )
   }
   if (inspection.width !== options.columns || inspection.height !== options.rows) {
     throw invalidInput(
@@ -81,16 +86,23 @@ const storedBitMask = (bitsStored: number, bitsAllocated: 8 | 16): number => {
   return (1 << bitsStored) - 1
 }
 
+const checkPrecision = (precision: number, description: DicomPixelDescription): void => {
+  if (precision === description.bitsStored) return
+  // Archives that repack images often code all allocated bits. The unused ones are masked away.
+  const lossless =
+    description.encoding === 'jpeg-lossless-sv1' || description.encoding === 'jpeg2000-lossless'
+  if (lossless && precision === description.bitsAllocated) return
+  throw invalidInput(
+    `DICOM compressed precision ${precision} does not match Bits Stored ${description.bitsStored}`,
+  )
+}
+
 export const packDicomCodecSamples = (
   samplesLittleEndian: Uint8Array,
   precision: number,
   description: DicomPixelDescription,
 ): Uint8Array => {
-  if (precision !== description.bitsStored) {
-    throw invalidInput(
-      `DICOM compressed precision ${precision} does not match Bits Stored ${description.bitsStored}`,
-    )
-  }
+  checkPrecision(precision, description)
   const sourceBytes = precision <= 8 ? 1 : 2
   const sampleCount = description.rows * description.columns
   if (samplesLittleEndian.byteLength !== sampleCount * sourceBytes) {
@@ -145,9 +157,7 @@ export const decodeDicomJpegBaselineFrame = async (
   if (description.pixelRepresentation !== 'unsigned') {
     throw unsupportedOperation('DICOM JPEG Baseline signed samples are unsupported')
   }
-  const createDecoder = jpegCodec.createDecoder
-  if (createDecoder === undefined) throw unsupportedOperation('JPEG decoder is unavailable')
-  const decoder = await createDecoder(new MemorySource(trimmed), jpegLimits(limits), {
+  const decoder = await decodeJpeg(new MemorySource(trimmed), jpegLimits(limits), {
     preserveIcc: true,
   })
   if (decoder.width !== description.columns || decoder.height !== description.rows) {
@@ -187,15 +197,17 @@ export const decodeDicomJpegLosslessFrame = (
   description: DicomPixelDescription,
   limits: Readonly<DicomLimits>,
 ): Uint8Array => {
-  const { codestream } = requireDicomJpegCodestream(encoded, {
+  const { codestream, inspection } = requireDicomJpegCodestream(encoded, {
     sofMarker: 0xc3,
     label: 'DICOM JPEG Lossless',
     columns: description.columns,
     rows: description.rows,
-    precision: description.bitsStored,
   })
+  checkPrecision(inspection.precision, description)
+  // Some 12-bit files labelled SV1 carry 16-bit samples with predictor 6.
+  const wide = inspection.precision === 16 && description.bitsStored === 12
   const decoded = decodeJpegLosslessFrame(codestream, {
-    requiredSelection: 1,
+    requiredSelection: wide ? [1, 6] : 1,
     requiredPointTransform: 0,
     limits: {
       expectedWidth: description.columns,
@@ -206,11 +218,6 @@ export const decodeDicomJpegLosslessFrame = (
       maxDecodedBytes: limits.maxDecodedFrameBytes,
     },
   })
-  if (decoded.width !== description.columns || decoded.height !== description.rows) {
-    throw invalidInput(
-      `DICOM JPEG Lossless ${decoded.width}x${decoded.height} does not match ${description.columns}x${description.rows}`,
-    )
-  }
   return packDicomCodecSamples(decoded.samplesLittleEndian, decoded.precision, description)
 }
 

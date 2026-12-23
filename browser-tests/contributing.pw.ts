@@ -5,6 +5,8 @@ test('contributors can copy the first test and rerun checks without reinstalling
 }) => {
   await page.clock.install()
   await page.goto('/contributing/')
+  // Stop the clock, so that a busy machine does not miss the short "Copied".
+  await page.clock.pauseAt(Date.now() + 60_000)
   await page.evaluate(() => {
     Object.defineProperty(navigator, 'clipboard', {
       value: {

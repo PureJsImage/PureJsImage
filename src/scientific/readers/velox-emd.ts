@@ -1,33 +1,40 @@
-import type { AbortOptions } from '../../abort.ts'
 import { throwIfAborted } from '../../abort.ts'
+import { openZipArchive } from '../../archive/zip.ts'
 import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
-import { rasterSampleBytes, type RasterBlock, type RasterSampleType } from '../../raster.ts'
+import { type RasterBlock, type RasterSampleType, rasterSampleBytes } from '../../raster.ts'
+import { MemorySource, readExactly } from '../../source.ts'
 import {
-  normalizeScientificDatasetDescriptor,
-  normalizeScientificMetadataObject,
-  normalizeScientificPlaneReadRequest,
-  normalizeScientificSeriesReadRequest,
   type NormalizedScientificDatasetDescriptor,
+  normalizeScientificDatasetDescriptor,
+  normalizeScientificPlaneReadRequest,
+  type ScientificAxisDescriptor,
   type ScientificDataset,
-  type ScientificPlaneReadRequest,
   type ScientificMetadataObject,
+  type ScientificPlaneReadRequest,
   type ScientificSeriesBlock,
   type ScientificSeriesReadRequest,
 } from '../dataset.ts'
-import {
-  createScientificDatasetIdentity,
-  identifyScientificDataset,
-  type ScientificDatasetIdentity,
-  type ScientificDocument,
-  type ScientificOpenContext,
-  type ScientificReader,
-  type ScientificReaderDescriptor,
-} from '../reader.ts'
-import type { Hdf5CompoundDatatype, Hdf5Datatype } from '../formats/hdf5-dataset.ts'
-import { openHdf5File, type Hdf5File, type Hdf5OpenOptions } from '../formats/hdf5-file.ts'
 import { probeHdf5Signature } from '../formats/hdf5.ts'
-import { readVeloxJsonColumns, type VeloxJsonByteBudget } from '../formats/velox-emd.ts'
-import { resourceHasHint } from './shared.ts'
+import type { Hdf5CompoundDatatype, Hdf5Datatype } from '../formats/hdf5-dataset.ts'
+import { type Hdf5File, type Hdf5OpenOptions, openHdf5File } from '../formats/hdf5-file.ts'
+import {
+  inspectVeloxDenseSpectrum,
+  inspectVeloxSpectrumStream,
+  readVeloxEnergyRows,
+  readVeloxJsonColumns,
+  readVeloxPointSpectrum,
+  type VeloxDenseSpectrumEntry,
+  type VeloxJsonByteBudget,
+  type VeloxSpectrumStreamEntry,
+} from '../formats/velox-emd.ts'
+import type {
+  ScientificDocument,
+  ScientificOpenContext,
+  ScientificReader,
+  ScientificReaderDescriptor,
+} from '../reader.ts'
+import { normalizeScientificSeriesReadRequest } from '../series.ts'
+import { arrayDocument, resourceHasHint } from './shared.ts'
 
 export interface VeloxEmdReaderLimits {
   readonly maxDatasets: number
@@ -37,6 +44,8 @@ export interface VeloxEmdReaderLimits {
 }
 
 export interface VeloxEmdReaderOptions {
+  /** ZIP entry to read. Defaults to the first EMD member in directory order. */
+  readonly archiveMember?: string
   readonly hdf5?: Readonly<Hdf5OpenOptions>
   readonly limits?: Readonly<Partial<VeloxEmdReaderLimits>>
 }
@@ -58,8 +67,6 @@ interface VeloxSampleLayout {
 interface VeloxDatasetEntry {
   readonly id: string
   readonly name: string
-  readonly identity: ScientificDatasetIdentity
-  readonly descriptor: NormalizedScientificDatasetDescriptor
   readonly dataset: ScientificDataset
 }
 
@@ -271,6 +278,7 @@ class VeloxScientificDataset implements ScientificDataset {
   readonly #path: string
   readonly #layout: VeloxSampleLayout
   readonly #maxOutputBytes: number
+  readonly #storageAxes: readonly string[]
 
   constructor(
     file: Hdf5File,
@@ -278,12 +286,14 @@ class VeloxScientificDataset implements ScientificDataset {
     layout: VeloxSampleLayout,
     descriptor: NormalizedScientificDatasetDescriptor,
     maxOutputBytes: number,
+    storageAxes: readonly ['y', 'x', 'frame'] | readonly ['energy', 'series'],
   ) {
     this.#file = file
     this.#path = path
     this.#layout = layout
     this.descriptor = descriptor
     this.#maxOutputBytes = maxOutputBytes
+    this.#storageAxes = storageAxes
   }
 
   async *readPlane(request: Readonly<ScientificPlaneReadRequest>): AsyncIterable<RasterBlock> {
@@ -293,17 +303,17 @@ class VeloxScientificDataset implements ScientificDataset {
       this.#maxOutputBytes,
       'Velox EMD selected plane',
     )
-    const horizontal = this.descriptor.axes.findIndex(({ id }) => id === normalized.displayAxes[0])
-    const vertical = this.descriptor.axes.findIndex(({ id }) => id === normalized.displayAxes[1])
+    const horizontal = this.#storageAxes.indexOf(normalized.displayAxes[0])
+    const vertical = this.#storageAxes.indexOf(normalized.displayAxes[1])
     const fixed = new Map(normalized.fixedIndices.map(({ axisId, index }) => [axisId, index]))
-    const start = this.descriptor.axes.map((axis, index) =>
+    const start = this.#storageAxes.map((axisId, index) =>
       index === horizontal
         ? normalized.x
         : index === vertical
           ? normalized.y
-          : (fixed.get(axis.id) ?? 0),
+          : (fixed.get(axisId) ?? 0),
     )
-    const shape = this.descriptor.axes.map((_axis, index) =>
+    const shape = this.#storageAxes.map((_axis, index) =>
       index === horizontal ? normalized.width : index === vertical ? normalized.height : 1,
     )
     for await (const block of this.#file.readDataset(
@@ -339,17 +349,17 @@ class VeloxScientificDataset implements ScientificDataset {
     request: Readonly<ScientificSeriesReadRequest>,
   ): AsyncIterable<ScientificSeriesBlock> {
     const normalized = normalizeScientificSeriesReadRequest(this.descriptor, request)
-    const selected = this.descriptor.axes.findIndex(({ id }) => id === normalized.axisId)
+    const selected = this.#storageAxes.indexOf(normalized.axisId)
     checkedProduct(
       [normalized.length, this.#layout.elementBytes],
       this.#maxOutputBytes,
       'Velox EMD selected series',
     )
     const fixed = new Map(normalized.fixedIndices.map(({ axisId, index }) => [axisId, index]))
-    const start = this.descriptor.axes.map((axis, index) =>
-      index === selected ? normalized.start : (fixed.get(axis.id) ?? 0),
+    const start = this.#storageAxes.map((axisId, index) =>
+      index === selected ? normalized.start : (fixed.get(axisId) ?? 0),
     )
-    const shape = this.descriptor.axes.map((_axis, index) =>
+    const shape = this.#storageAxes.map((_axis, index) =>
       index === selected ? normalized.length : 1,
     )
     for await (const block of this.#file.readDataset(
@@ -378,66 +388,27 @@ class VeloxScientificDataset implements ScientificDataset {
 
 export const veloxEmdReaderDescriptor: ScientificReaderDescriptor = Object.freeze({
   id: 'purejsimage/velox-emd',
-  version: '1.0.0',
+  version: '1.1.0',
   format: 'FEI/Thermo Velox EMD',
   extensions: Object.freeze(['emd']),
   mediaTypes: Object.freeze(['application/x-hdf5']),
   capabilities: Object.freeze({
-    datasets: 'image-arrays',
-    axes: 'x-y-frame',
+    datasets: 'image-arrays-and-dense-or-streamed-spectra',
+    axes: 'x-y-frame-or-energy-series-or-x-y-frame-energy',
     nativePrecision: true,
     rangeReads: true,
   }),
 })
 
-const imageEntry = async (
-  file: Hdf5File,
+const frameAxes = (
   context: Readonly<ScientificOpenContext>,
   id: string,
-  limits: ResolvedLimits,
-  jsonBudget: VeloxJsonByteBudget,
-): Promise<VeloxDatasetEntry> => {
-  const groupPath = `/Data/Image/${id}`
-  const dataPath = `${groupPath}/Data`
-  const metadataPath = `${groupPath}/Metadata`
-  const data = await file.get(
-    dataPath,
-    context.signal === undefined ? {} : { signal: context.signal },
-  )
-  const metadataObject = await file.get(
-    metadataPath,
-    context.signal === undefined ? {} : { signal: context.signal },
-  )
-  if (data?.kind !== 'dataset' || metadataObject?.kind !== 'dataset') {
-    throw invalidInput(`Velox EMD image ${JSON.stringify(id)} lacks Data or Metadata`)
-  }
-  const dimensions = data.metadata.dataspace.dimensions
-  if (data.metadata.dataspace.rank !== 3 || dimensions.some((length) => length < 1)) {
-    throw unsupportedOperation(
-      `Velox EMD image ${JSON.stringify(id)} is not a rank-3 numeric array`,
-    )
-  }
-  const layout = sampleLayout(data.metadata.datatype)
-  const frameMetadata = await readVeloxJsonColumns(
-    file,
-    metadataObject,
-    metadataPath,
-    limits.maxJsonBytes,
-    limits.maxTotalJsonBytes,
-    jsonBudget,
-    context.signal,
-  )
-  const width = dimensions[0]
-  const height = dimensions[1]
-  const frames = dimensions[2]
-  if (width === undefined || height === undefined || frames === undefined) {
-    throw invalidInput(`Velox EMD image ${JSON.stringify(id)} has incomplete dimensions`)
-  }
-  if (frameMetadata.length !== frames) {
-    throw invalidInput(
-      `Velox EMD image ${JSON.stringify(id)} has ${frames} frames but ${frameMetadata.length} metadata columns`,
-    )
-  }
+  metadataPath: string,
+  frameMetadata: readonly ScientificMetadataObject[],
+  width: number,
+  height: number,
+  frames: number,
+) => {
   const metadata = frameMetadata[0]
   if (metadata === undefined) {
     throw invalidInput(`Velox EMD image ${JSON.stringify(id)} has no frame metadata`)
@@ -556,6 +527,66 @@ const imageEntry = async (
       ...(calibratedFrame ? { calibration: evidence(`${metadataPath}[*] Scan.FrameTime`) } : {}),
     }),
   ]
+  return { metadata, axes, calibrationInvariant, calibrationWarnings }
+}
+
+const imageEntry = async (
+  file: Hdf5File,
+  context: Readonly<ScientificOpenContext>,
+  id: string,
+  limits: ResolvedLimits,
+  jsonBudget: VeloxJsonByteBudget,
+): Promise<VeloxDatasetEntry> => {
+  const groupPath = `/Data/Image/${id}`
+  const dataPath = `${groupPath}/Data`
+  const metadataPath = `${groupPath}/Metadata`
+  const data = await file.get(
+    dataPath,
+    context.signal === undefined ? {} : { signal: context.signal },
+  )
+  const metadataObject = await file.get(
+    metadataPath,
+    context.signal === undefined ? {} : { signal: context.signal },
+  )
+  if (data?.kind !== 'dataset' || metadataObject?.kind !== 'dataset') {
+    throw invalidInput(`Velox EMD image ${JSON.stringify(id)} lacks Data or Metadata`)
+  }
+  const dimensions = data.metadata.dataspace.dimensions
+  if (data.metadata.dataspace.rank !== 3 || dimensions.some((length) => length < 1)) {
+    throw unsupportedOperation(
+      `Velox EMD image ${JSON.stringify(id)} is not a rank-3 numeric array`,
+    )
+  }
+  const layout = sampleLayout(data.metadata.datatype)
+  const frameMetadata = await readVeloxJsonColumns(
+    file,
+    metadataObject,
+    metadataPath,
+    limits.maxJsonBytes,
+    limits.maxTotalJsonBytes,
+    jsonBudget,
+    context.signal,
+  )
+  // Velox stores /Data/Image as [row, column, frame], including complex images.
+  // Keep the public order X, Y, frame and the corresponding PixelSize and Offset fields.
+  const [height, width, frames] = dimensions
+  if (width === undefined || height === undefined || frames === undefined) {
+    throw invalidInput(`Velox EMD image ${JSON.stringify(id)} has incomplete dimensions`)
+  }
+  if (frameMetadata.length !== frames) {
+    throw invalidInput(
+      `Velox EMD image ${JSON.stringify(id)} has ${frames} frames but ${frameMetadata.length} metadata columns`,
+    )
+  }
+  const { metadata, axes, calibrationInvariant, calibrationWarnings } = frameAxes(
+    context,
+    id,
+    metadataPath,
+    frameMetadata,
+    width,
+    height,
+    frames,
+  )
   const descriptor = normalizeScientificDatasetDescriptor({
     schemaVersion: 1,
     axes,
@@ -586,28 +617,223 @@ const imageEntry = async (
       seriesReads: { kind: 'axes', axes: ['x', 'y', 'frame'] },
     },
   })
-  const identity = await createScientificDatasetIdentity({
-    reader: veloxEmdReaderDescriptor,
-    datasetId: id,
-    resources: [context.primary],
-  })
-  const dataset = identifyScientificDataset(
-    new VeloxScientificDataset(file, dataPath, layout, descriptor, limits.maxOutputBytes),
-    identity,
-  )
   const detector = optionalString(nestedValue(metadata, ['BinaryResult', 'Detector']))
-  return Object.freeze({ id, name: detector ?? id, identity, descriptor, dataset })
+  return {
+    id,
+    name: detector ?? id,
+    dataset: new VeloxScientificDataset(file, dataPath, layout, descriptor, limits.maxOutputBytes, [
+      'y',
+      'x',
+      'frame',
+    ]),
+  }
 }
 
-const hasPrunedSpectrumImages = async (
+const energyAxis = (
+  spectrum: VeloxDenseSpectrumEntry | VeloxSpectrumStreamEntry,
+  resourceId: string,
+): ScientificAxisDescriptor => {
+  const calibration = spectrum.energyCalibration
+  return {
+    id: 'energy',
+    name: 'Energy',
+    kind: 'spectral',
+    length: spectrum.energyBins,
+    ...(calibration === undefined
+      ? { coordinates: { type: 'index' } }
+      : {
+          unit: calibration.unit,
+          coordinates: { type: 'linear', origin: calibration.origin, step: calibration.step },
+          calibration: {
+            kind: 'embedded',
+            resourceId,
+            locator: `${spectrum.metadataPath}[${'frameMetadata' in spectrum ? '*' : '0'}] Detectors Dispersion and OffsetEnergy`,
+          },
+        }),
+  }
+}
+
+const spectrumEntry = async (
   file: Hdf5File,
-  signal: AbortSignal | undefined,
-): Promise<boolean> => {
-  const options = signal === undefined ? {} : { signal }
-  const spectrumImages = await file.list('/Data/SpectrumImage', options)
-  if (spectrumImages === undefined || spectrumImages.length === 0) return false
-  const streams = await file.list('/Data/SpectrumStream', options)
-  return streams === undefined || streams.length === 0
+  context: Readonly<ScientificOpenContext>,
+  id: string,
+  limits: ResolvedLimits,
+  jsonBudget: VeloxJsonByteBudget,
+): Promise<VeloxDatasetEntry> => {
+  const spectrum = await inspectVeloxDenseSpectrum(file, id, limits, jsonBudget, context.signal)
+  const layout = primitiveSampleLayout(spectrum.datatype)
+  const descriptor = normalizeScientificDatasetDescriptor({
+    schemaVersion: 1,
+    axes: [
+      energyAxis(spectrum, context.primary.id),
+      {
+        id: 'series',
+        name: 'Series',
+        kind: 'index',
+        length: spectrum.storedSeries,
+        coordinates: { type: 'index' },
+      },
+    ],
+    sampleType: layout.sampleType,
+    components: [{ id: 'value', name: 'Value', kind: 'scalar' }],
+    metadata: {
+      veloxEmd: { spectrumId: id, metadataScope: 'shared', detectorMetadata: spectrum.metadata },
+    },
+    capabilities: {
+      regionReads: true,
+      resolutionLevels: false,
+      planeReads: { kind: 'any-axis-pair' },
+      seriesReads: { kind: 'axes', axes: ['energy', 'series'] },
+    },
+  })
+  // Keep existing image IDs stable even if a spectrum uses the very same detector UUID.
+  return {
+    id: `Spectrum/${id}`,
+    name: spectrum.detector,
+    dataset: new VeloxScientificDataset(
+      file,
+      spectrum.dataPath,
+      layout,
+      descriptor,
+      limits.maxOutputBytes,
+      ['energy', 'series'],
+    ),
+  }
+}
+
+const eventFormat = Object.freeze({ sampleType: 'uint32', channels: 1, planar: false })
+
+const streamEntry = (
+  file: Hdf5File,
+  context: Readonly<ScientificOpenContext>,
+  stream: VeloxSpectrumStreamEntry,
+  maxOutputBytes: number,
+): VeloxDatasetEntry => {
+  const { id, metadataPath, frameMetadata, width, height, detector, frameOffsets } = stream
+  const { axes, calibrationInvariant, calibrationWarnings } = frameAxes(
+    context,
+    id,
+    metadataPath,
+    frameMetadata,
+    width,
+    height,
+    frameOffsets.length,
+  )
+  const descriptor = normalizeScientificDatasetDescriptor({
+    schemaVersion: 1,
+    axes: [...axes, energyAxis(stream, context.primary.id)],
+    sampleType: eventFormat.sampleType,
+    components: [{ id: 'counts', kind: 'intensity', unit: 'counts' }],
+    metadata: {
+      veloxEmd: {
+        streamId: id,
+        detector,
+        eventCount: stream.eventCount,
+        metadataScope: frameMetadata.length === 1 ? 'shared' : 'per-frame',
+        frameMetadata,
+        calibrationInvariant,
+        ...(calibrationWarnings.length ? { warnings: calibrationWarnings } : {}),
+      },
+    },
+    capabilities: {
+      regionReads: true,
+      resolutionLevels: false,
+      planeReads: {
+        kind: 'ordered-axis-pairs',
+        pairs: [
+          ['x', 'y'],
+          ['energy', 'x'],
+        ],
+      },
+      seriesReads: { kind: 'axes', axes: ['energy'] },
+    },
+  })
+  return {
+    id: `SpectrumStream/${id}`,
+    name: `${detector} spectrum image`,
+    dataset: Object.freeze({
+      descriptor,
+      async *readPlane(request: Readonly<ScientificPlaneReadRequest>): AsyncIterable<RasterBlock> {
+        const plane = normalizeScientificPlaneReadRequest(descriptor, request)
+        checkedProduct([plane.width, plane.height, 4], maxOutputBytes, 'Velox EMD stream plane')
+        if (plane.width > 1_048_576)
+          throw limitExceeded('Velox EMD stream row exceeds 1048576 pixels')
+        const frame = plane.fixedIndices.find((a) => a.axisId === 'frame')?.index ?? 0
+        const energy = plane.fixedIndices.find((a) => a.axisId === 'energy')?.index ?? 0
+        let y = plane.y
+        for await (const data of readVeloxEnergyRows(file, stream, frame, energy, plane)) {
+          throwIfAborted(plane.signal)
+          yield {
+            x: plane.x,
+            y: y++,
+            width: plane.width,
+            height: 1,
+            stride: data.length,
+            format: eventFormat,
+            data,
+          }
+        }
+      },
+      async *readSeries(
+        request: Readonly<ScientificSeriesReadRequest>,
+      ): AsyncIterable<ScientificSeriesBlock> {
+        const { start, length, fixedIndices, signal } = normalizeScientificSeriesReadRequest(
+          descriptor,
+          request,
+        )
+        const x = fixedIndices.find((a) => a.axisId === 'x')?.index ?? 0
+        const y = fixedIndices.find((a) => a.axisId === 'y')?.index ?? 0
+        const frame = fixedIndices.find((a) => a.axisId === 'frame')?.index ?? 0
+        const { data } = await readVeloxPointSpectrum(file, stream, {
+          frame,
+          x,
+          y,
+          start,
+          length,
+          maxOutputBytes,
+          ...(signal ? { signal } : {}),
+        })
+        throwIfAborted(signal)
+        yield { start, length, format: eventFormat, data }
+      },
+    }),
+  }
+}
+
+async function looksLikeEmdArchive(context: ScientificOpenContext, options: VeloxEmdReaderOptions) {
+  const { source } = context.primary
+  if (!options.archiveMember && !resourceHasHint(context.primary, ['zip'], ['application/zip']))
+    return undefined
+  if (source.size < 30) return undefined
+  const header = await readExactly(source, 0, 30, context)
+  if (header[0] !== 80 || header[1] !== 75 || header[2] !== 3 || header[3] !== 4) return undefined
+  const len = new DataView(header.buffer, header.byteOffset).getUint16(26, true)
+  if (len < 5 || len > 4096 || 30 + len > source.size) return undefined
+  if (
+    !options.archiveMember &&
+    new TextDecoder().decode(await readExactly(source, 30 + len - 4, 4, context)).toLowerCase() !==
+      '.emd'
+  )
+    return undefined
+  return true
+}
+
+async function archiveInput(context: ScientificOpenContext, options: VeloxEmdReaderOptions) {
+  if (!(await looksLikeEmdArchive(context, options))) {
+    if (options.archiveMember !== undefined) throw invalidInput('Expected a Velox EMD archive')
+    return undefined
+  }
+  const zip = await openZipArchive(
+    context.primary.source,
+    { maxMemberBytes: 67108864, maxTotalDecodedBytes: 134217728, maxEntries: 256 },
+    context.signal,
+  )
+  const member = zip.entries.find(
+    (e) => /\.emd$/iu.test(e.path) && (!options.archiveMember || options.archiveMember === e.path),
+  )
+  if (!member) throw invalidInput('Missing Velox EMD archive member')
+  if (member.compressedBytes > 67108864) throw limitExceeded('Compressed EMD exceeds 64 MiB')
+  return { zip, member }
 }
 
 const openDocument = async (
@@ -615,62 +841,98 @@ const openDocument = async (
   options: Readonly<VeloxEmdReaderOptions>,
   limits: ResolvedLimits,
 ): Promise<ScientificDocument> => {
-  const file = await openHdf5File(context.primary.source, {
+  const archived = await archiveInput(context, options)
+  const source = archived
+    ? new MemorySource(await archived.zip.read(archived.member.path, context))
+    : context.primary.source
+  const file = await openHdf5File(source, {
     ...(options.hdf5 ?? {}),
     ...(context.signal === undefined ? {} : { signal: context.signal }),
   })
   try {
-    const links = await file.list(
-      '/Data/Image',
-      context.signal === undefined ? {} : { signal: context.signal },
-    )
-    const imageIds = (links ?? []).filter(({ kind }) => kind === 'hard').map(({ name }) => name)
-    const prunedSpectrumImages = await hasPrunedSpectrumImages(file, context.signal)
-    if (imageIds.length === 0 && prunedSpectrumImages) {
+    const readOptions = context.signal === undefined ? {} : { signal: context.signal }
+    const ids = async (path: string) =>
+      (await file.list(path, readOptions))
+        .filter(({ kind }) => kind === 'hard')
+        .map(({ name }) => name)
+        .sort()
+    const imageIds = await ids('/Data/Image')
+    const spectrumIds = await ids('/Data/Spectrum')
+    const streamIds = await ids('/Data/SpectrumStream')
+    const prunedSpectrumImages =
+      streamIds.length === 0 && (await ids('/Data/SpectrumImage')).length > 0
+    const total = imageIds.length + spectrumIds.length + streamIds.length
+    if (total === 0 && prunedSpectrumImages) {
       throw unsupportedOperation(
         'Velox EMD pruned spectrum image has no SpectrumStream event data and cannot be decoded',
       )
     }
-    if (imageIds.length === 0) throw unsupportedOperation('Velox EMD contains no supported images')
-    if (imageIds.length > limits.maxDatasets) {
-      throw limitExceeded(`Velox EMD has ${imageIds.length} images; limit is ${limits.maxDatasets}`)
+    if (total === 0) throw unsupportedOperation('Velox EMD contains no supported images or spectra')
+    if (total > limits.maxDatasets) {
+      throw limitExceeded(`Velox EMD has ${total} datasets; limit is ${limits.maxDatasets}`)
     }
     const entries: VeloxDatasetEntry[] = []
     const jsonBudget: VeloxJsonByteBudget = { bytes: 0 }
-    for (const id of imageIds.sort()) {
+    for (const id of imageIds) {
       throwIfAborted(context.signal)
       entries.push(await imageEntry(file, context, id, limits, jsonBudget))
     }
-    return Object.freeze({
-      reader: Object.freeze({
-        id: veloxEmdReaderDescriptor.id,
-        version: veloxEmdReaderDescriptor.version,
-      }),
-      format: veloxEmdReaderDescriptor.format,
-      metadata: normalizeScientificMetadataObject({
-        imageCount: entries.length,
+    for (const id of spectrumIds) {
+      throwIfAborted(context.signal)
+      entries.push(await spectrumEntry(file, context, id, limits, jsonBudget))
+    }
+    // Optional streams must not hide usable images or dense spectra. Preserve
+    // their order and IDs, and report streams whose headers cannot be mapped.
+    const skipped: string[] = []
+    let firstError: ImageError | undefined
+    let streamFrames = 0
+    for (const id of streamIds) {
+      throwIfAborted(context.signal)
+      try {
+        const stream = await inspectVeloxSpectrumStream(
+          file,
+          id,
+          limits,
+          jsonBudget,
+          context.signal,
+        )
+        streamFrames += stream.frameOffsets.length
+        if (streamFrames > 1_048_576)
+          throw limitExceeded('Velox EMD exceeds 1048576 indexed stream frames')
+        entries.push(streamEntry(file, context, stream, limits.maxOutputBytes))
+      } catch (error) {
+        throwIfAborted(context.signal)
+        if (
+          !(error instanceof ImageError) ||
+          (error.code !== 'UNSUPPORTED_OPERATION' && error.code !== 'INVALID_INPUT')
+        )
+          throw error
+        firstError ??= error
+        skipped.push(id)
+      }
+    }
+    if (!entries.length && firstError) throw firstError
+    return await arrayDocument(
+      context,
+      veloxEmdReaderDescriptor,
+      entries,
+      {
+        ...(archived
+          ? {
+              archiveMember: archived.member.path,
+              archiveMembers: archived.zip.entries
+                .filter((e) => /\.emd$/iu.test(e.path))
+                .map((e) => e.path),
+            }
+          : {}),
+        imageCount: imageIds.length,
+        spectrumCount: spectrumIds.length,
         prunedSpectrumImages,
-      }),
-      datasets: Object.freeze(
-        entries.map((entry) =>
-          Object.freeze({
-            id: entry.id,
-            name: entry.name,
-            descriptor: entry.descriptor,
-            identity: entry.identity,
-          }),
-        ),
-      ),
-      async openDataset(id: string, openOptions: Readonly<AbortOptions> = {}) {
-        throwIfAborted(openOptions.signal ?? context.signal)
-        const entry = entries.find((candidate) => candidate.id === id)
-        if (entry === undefined) throw invalidInput(`Unknown Velox EMD dataset ${id}`)
-        return entry.dataset
+        ...(streamIds.length ? { spectrumStreamCount: streamIds.length - skipped.length } : {}),
+        ...(skipped.length ? { skippedSpectrumStreams: skipped } : {}),
       },
-      close() {
-        file.close()
-      },
-    })
+      () => file.close(),
+    )
   } catch (error: unknown) {
     file.close()
     throw error
@@ -680,6 +942,8 @@ const openDocument = async (
 export const createVeloxEmdReader = (
   options: Readonly<VeloxEmdReaderOptions> = {},
 ): ScientificReader => {
+  if (options.archiveMember !== undefined && !/\.emd$/iu.test(options.archiveMember))
+    throw invalidInput('Expected a Velox EMD member path')
   const limits = resolveLimits(options.limits)
   return Object.freeze({
     descriptor: veloxEmdReaderDescriptor,
@@ -694,7 +958,10 @@ export const createVeloxEmdReader = (
         ...(context.signal === undefined ? {} : { signal: context.signal }),
       })
       if (signatureOffset === undefined) {
-        return Object.freeze({ confidence: 0, reason: 'HDF5 signature is absent' })
+        const archive = await looksLikeEmdArchive(context, options)
+        return archive
+          ? { confidence: 0.8, reason: 'ZIP with EMD member' }
+          : Object.freeze({ confidence: 0, reason: 'HDF5 signature is absent' })
       }
       let file: Hdf5File | undefined
       try {
@@ -711,25 +978,20 @@ export const createVeloxEmdReader = (
           '/Data',
           context.signal === undefined ? {} : { signal: context.signal },
         )
-        const image = await file.get(
-          '/Data/Image',
-          context.signal === undefined ? {} : { signal: context.signal },
-        )
-        const spectrumImage = await file.get(
-          '/Data/SpectrumImage',
-          context.signal === undefined ? {} : { signal: context.signal },
-        )
         const matches =
           version?.kind === 'dataset' &&
           version.metadata.dataspace.elementCount === 1 &&
           (version.metadata.datatype.kind === 'fixed-string' ||
             version.metadata.datatype.kind === 'variable-string') &&
           data?.kind === 'group' &&
-          (image?.kind === 'group' || spectrumImage?.kind === 'group')
+          ((await file.get('/Data/Image', context))?.kind === 'group' ||
+            (await file.get('/Data/Spectrum', context))?.kind === 'group' ||
+            (await file.get('/Data/SpectrumImage', context))?.kind === 'group' ||
+            (await file.get('/Data/SpectrumStream', context))?.kind === 'group')
         return Object.freeze({
           confidence: matches ? 0.995 : 0,
           reason: matches
-            ? 'HDF5 contains Velox Version and Data image hierarchy'
+            ? 'HDF5 contains Velox Version and image or spectrum hierarchy'
             : 'Velox EMD hierarchy is absent',
         })
       } catch (error: unknown) {

@@ -1,5 +1,5 @@
 import { throwIfAborted } from '../../abort.ts'
-import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { invalidInput, limitExceeded, truncatedInput, unsupportedOperation } from '../../errors.ts'
 import type { RasterBlock, RasterSampleType } from '../../raster.ts'
 import { rasterSampleBytes } from '../../raster.ts'
 import { readExactly, type ImageSource } from '../../source.ts'
@@ -23,6 +23,7 @@ import type {
 } from '../reader.ts'
 import { createScientificDatasetIdentity, identifyScientificDataset } from '../reader.ts'
 import { resourceHasHint } from './shared.ts'
+import { oneTileShape } from '../plane-storage.ts'
 
 export interface MibReaderLimits {
   readonly maxFrames?: number
@@ -190,6 +191,7 @@ class MibDataset implements ScientificDataset {
   readonly #scanX: number
   readonly #scanY: number
   readonly #limits: Readonly<ResolvedLimits>
+  readonly storage: ReturnType<typeof oneTileShape>
 
   constructor(
     source: ImageSource,
@@ -205,6 +207,7 @@ class MibDataset implements ScientificDataset {
     this.#scanX = scanX
     this.#scanY = scanY
     this.#limits = limits
+    this.storage = oneTileShape(header.width, 1)
     const navigationAxes =
       scanY > 1
         ? [
@@ -325,6 +328,7 @@ class MibDataset implements ScientificDataset {
           row * rowBytes,
         )
       }
+      this.storage.counts.tiles += height
       yield {
         x: selected.x,
         y: selected.y + localY,
@@ -390,7 +394,7 @@ export const createMibReader = (options: Readonly<MibReaderOptions> = {}): Scien
         throw limitExceeded(`MIB frame pixels exceed ${limits.maxFramePixels}`)
       const recordBytes = header.headerBytes + framePixels * rasterSampleBytes(header.sampleType)
       if (context.primary.source.size % recordBytes !== 0)
-        throw invalidInput('MIB file ends with an incomplete frame')
+        throw truncatedInput('MIB file ends with an incomplete frame')
       const frameCount = context.primary.source.size / recordBytes
       if (!Number.isSafeInteger(frameCount) || frameCount < 1 || frameCount > limits.maxFrames)
         throw limitExceeded(`MIB frame count exceeds ${limits.maxFrames}`)

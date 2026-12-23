@@ -1,3 +1,5 @@
+import { docsVersion } from './docs/version.ts'
+
 export type ComparisonStatus = 'yes' | 'partial' | 'no' | 'unknown'
 
 export interface ComparisonValue {
@@ -135,19 +137,19 @@ export const comparisonEvidence: readonly ComparisonEvidence[] = Object.freeze([
     id: 'cross-library-conformance',
     kind: 'conformance',
     label: 'Pinned 154-file cross-library TIFF conformance report',
-    url: 'https://github.com/a-r-d/PureJsImage/blob/main/benchmark/results/tiff-competitor-conformance.md',
+    url: 'https://github.com/PureJsImage/PureJsImage/blob/main/benchmark/results/tiff-competitor-conformance.md',
   },
   {
     id: 'purejsimage-manifest',
     kind: 'source',
     label: 'PureJsImage generated TIFF capability contract and focused evidence',
-    url: 'https://github.com/a-r-d/PureJsImage/blob/main/docs/codecs/tiff-codec-support.md',
+    url: 'https://github.com/PureJsImage/PureJsImage/blob/main/docs/codecs/tiff-codec-support.md',
   },
   {
     id: 'purejsimage-tiff-source',
     kind: 'source',
     label: 'PureJsImage TIFF document, raster, source, and profile APIs',
-    url: 'https://github.com/a-r-d/PureJsImage/tree/main/src/tiff',
+    url: 'https://github.com/PureJsImage/PureJsImage/tree/main/src/tiff',
   },
   {
     id: 'geotiff-readme',
@@ -194,8 +196,8 @@ export const comparisonEvidence: readonly ComparisonEvidence[] = Object.freeze([
   {
     id: 'jimp-source',
     kind: 'source',
-    label: 'Jimp 1.7.0 TIFF adapter backed by utif2',
-    url: 'https://github.com/jimp-dev/jimp/tree/v1.7.0/plugins/js-tiff',
+    label: 'Jimp 2.3.1 TIFF adapter backed by utif2',
+    url: 'https://registry.npmjs.org/@jimp/js-tiff/-/js-tiff-2.3.1.tgz',
   },
   {
     id: 'sharp-docs',
@@ -232,9 +234,9 @@ export const libraryComparisons: readonly LibraryComparison[] = Object.freeze([
   {
     id: 'purejsimage',
     name: 'PureJsImage',
-    version: '0.21.0',
+    version: docsVersion,
     packageName: 'purejsimage',
-    url: 'https://github.com/a-r-d/PureJsImage',
+    url: 'https://github.com/PureJsImage/PureJsImage',
     implementation: 'pure-javascript',
     runtime: pureRuntime,
     conformanceEngine: 'purejsimage',
@@ -603,7 +605,7 @@ export const libraryComparisons: readonly LibraryComparison[] = Object.freeze([
   {
     id: 'jimp',
     name: 'Jimp',
-    version: '1.7.0',
+    version: '2.3.1',
     packageName: 'jimp',
     url: 'https://github.com/jimp-dev/jimp',
     implementation: 'pure-javascript',
@@ -615,7 +617,10 @@ export const libraryComparisons: readonly LibraryComparison[] = Object.freeze([
       strips: yes('jimp-source'),
       tiles: yes('utif-source'),
       planar: no('utif-source'),
-      multiPage: no('jimp-source', 'The adapter returns only the first page.'),
+      multiPage: yes(
+        'jimp-source',
+        'Jimp.readFrames() reads multiple pages. Jimp.read() returns the first page.',
+      ),
       subIfds: no('jimp-source'),
       pyramids: no('jimp-source'),
       regionDecode: no('jimp-source'),
@@ -632,7 +637,7 @@ export const libraryComparisons: readonly LibraryComparison[] = Object.freeze([
       rgb: yes('utif-readme'),
       rgba: yes('jimp-source'),
       palette: yes('utif-readme'),
-      cmyk: partial('utif-source', 'Only conversion to RGBA8.'),
+      cmyk: partial('jimp-source', 'Only conversion to RGBA8.'),
       ycbcr: partial('utif-source', 'Only conversion to RGBA8.'),
       cieLab: partial('utif-source', 'Only conversion to RGBA8.'),
       icc: no('jimp-source'),
@@ -651,19 +656,19 @@ export const libraryComparisons: readonly LibraryComparison[] = Object.freeze([
       jpeg2000: no('utif-readme'),
       webp: no('utif-readme'),
       logLuv: no('utif-readme'),
-      omeTiffPixels: partial('jimp-source', 'First displayable page only.'),
+      omeTiffPixels: partial('jimp-source', 'Reads displayable pages as RGBA8.'),
       omeTiffSemantics: no('jimp-source'),
-      geoTiffPixels: partial('jimp-source', 'First displayable page only.'),
+      geoTiffPixels: partial('jimp-source', 'Reads displayable pages as RGBA8.'),
       geoTiffSemantics: no('jimp-source'),
       remoteCog: no('jimp-source'),
-      wholeSlidePixels: partial('jimp-source', 'First displayable page only.'),
+      wholeSlidePixels: partial('jimp-source', 'Reads displayable pages as RGBA8.'),
       wholeSlideSemantics: no('jimp-source'),
       aperioSvs: no('jimp-source'),
       vendorProfiles: no('jimp-source'),
       boundedRegionDecode: no('jimp-source'),
       malformedInputBounds: partial(
         'cross-library-conformance',
-        'The broad isolated run contains timeouts and process crashes; malformed inputs are not all rejected.',
+        'Three of four malformed files were rejected. Two display files timed out.',
       ),
     },
   },

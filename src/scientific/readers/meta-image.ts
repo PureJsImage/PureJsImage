@@ -12,7 +12,7 @@ import type {
   ScientificReaderDescriptor,
   ScientificResource,
 } from '../reader.ts'
-import { createContiguousArrayDataset, type ContiguousArrayLimits } from './interchange-shared.ts'
+import { type ContiguousArrayLimits, createContiguousArrayDataset } from './interchange-shared.ts'
 import { resourceHasHint, singleDatasetDocument } from './shared.ts'
 
 export interface MetaImageReaderLimits extends ContiguousArrayLimits {
@@ -29,7 +29,7 @@ export interface MetaImageReaderOptions {
 const defaults: Readonly<MetaImageReaderLimits> = Object.freeze({
   maxHeaderBytes: 1_048_576,
   maxDimensions: 8,
-  maxElements: 1_000_000_000,
+  maxElements: Number.MAX_SAFE_INTEGER,
   maxChannels: 16,
   maxRegionBytes: 67_108_864,
   maxReadOperations: 1_048_576,
@@ -233,6 +233,8 @@ export const createMetaImageReader = (
   const limits = resolveLimits(options.limits)
   return Object.freeze({
     descriptor: metaImageReaderDescriptor,
+    // Even ObjectType=Image needs 16 bytes. A longer prefix may contain binary LOCAL pixels.
+    matchesHeader: (prefix: Uint8Array) => !prefix.subarray(0, 16).includes(0),
     async probe(context: Readonly<ScientificOpenContext>) {
       const bytes = await context.primary.source.read(
         0,

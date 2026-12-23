@@ -26,7 +26,7 @@ const markdown = (report: ScientificCompetitorBrowserReport): string => {
 test('runs the separate Chromium scientific competitor smoke', async ({ browserName, page }) => {
   test.setTimeout(180_000)
   expect(browserName).toBe('chromium')
-  await page.goto('/')
+  await page.goto('/scientific-competitors.html')
   await page.waitForFunction(() => typeof window.pureJsImageScientificCompetitors === 'object')
   const report = await page.evaluate(() => window.pureJsImageScientificCompetitors.run())
   const requiredEngines = [

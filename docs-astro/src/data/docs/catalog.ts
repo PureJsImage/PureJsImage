@@ -1,19 +1,23 @@
 import { basics } from './basics.ts'
-import { development } from './development.ts'
+import { maps, medical } from './domains.ts'
+import { editing } from './editing.ts'
 import { encoders } from './encoders.ts'
 import { formats } from './formats.ts'
 import { geometry } from './geometry.ts'
+import { helpers } from './helpers.ts'
 import { integrations } from './integrations.ts'
 import { io } from './io.ts'
 import { introduction, science } from './overview.ts'
 import { pixels } from './pixels.ts'
+import { methodPrograms, playgroundLink } from './playground.ts'
 import { production } from './production.ts'
+import { scientific } from './scientific.ts'
 import type { Chapter, Method } from './types.ts'
+import { docsVersion, previousVersion, versionPath } from './version.ts'
 import { workflows } from './workflows.ts'
 
-// The examples target a published package, even when main has newer exports.
-export const docsVersion = '0.21.0'
-export const versionPath = `/docs/v/${docsVersion}/`
+export { docsVersion, versionPath }
+export const nodeSetup = 'Use Node.js 26 LTS for new projects. Node.js 22 and 24 also work.'
 export const sample = '/assets/readme/whole-slide-viewer.jpg'
 export const lake = '/fixtures/exif/orientation-1.jpg'
 export const site = 'https://purejsimage.com'
@@ -26,7 +30,9 @@ export const methodGroups = [
   { label: 'Pixels and effects', items: pixels },
   { label: 'Encoding', items: [...encoders, ...formats] },
   { label: 'Output', items: io.filter((item) => item.id.startsWith('to-')) },
-  { label: 'Unreleased', items: development },
+  { label: 'Image helpers', items: helpers },
+  { label: 'Editing and output', items: editing },
+  { label: 'Scientific files', items: scientific },
 ]
 export const methods = methodGroups.flatMap((group) => group.items)
 export function methodById(id: string): Method {
@@ -35,26 +41,34 @@ export function methodById(id: string): Method {
   return method
 }
 export const sourceUrl = (method: Method) =>
-  `https://github.com/a-r-d/PureJsImage/blob/${method.unreleased ? 'main' : `v${docsVersion}`}/${method.source}`
+  `https://github.com/PureJsImage/PureJsImage/blob/${method.unreleased ? 'main' : `v${docsVersion}`}/${method.source}`
 
 const api: Chapter = {
   id: 'api',
   title: 'API reference',
   summary:
     'Open a file or a byte array, choose your changes, then write the result. Select a method for its options, defaults, return value and a complete example.',
-  sections: methodGroups.map(({ label, items }) => ({
-    id: label.toLowerCase().replaceAll(' ', '-'),
-    title: label,
-    text:
-      label === 'Unreleased'
-        ? `These helpers require a source build. They are unavailable in npm ${docsVersion}.`
-        : '',
-    links: items.map(({ id, name, summary }) => ({
-      href: methodUrl(id),
-      label: `${name}()`,
-      summary,
+  sections: [
+    ...methodGroups.map(({ label, items }) => ({
+      id: label.toLowerCase().replaceAll(' ', '-'),
+      title: label,
+      text: '',
+      links: items.map(({ id, name, summary }) => ({
+        href: methodUrl(id),
+        label: `${name}()`,
+        summary,
+      })),
     })),
-  })),
+    {
+      id: 'measurements',
+      title: 'Scientific measurements',
+      text: 'Use the measurement API or CLI to inspect local files, save results and verify a calculation.',
+      links: [
+        { href: '/api/#entry-measurements', label: 'Measurement and stack writer imports' },
+        { href: '/scientific/measurements/', label: 'Inspect a file, plan a job and verify it' },
+      ],
+    },
+  ],
   related: [],
 }
 
@@ -62,44 +76,105 @@ const agents: Chapter = {
   id: 'agents',
   title: 'Documentation for AI agents',
   summary:
-    'Start with the version installed in your project. Run `npm ls purejsimage`, then retrieve the smallest example that answers your question.',
+    'In an existing project, run `npm ls purejsimage` first. Match the installed version before copying code.',
   sections: [
     {
-      id: 'find',
-      title: 'Find a page',
-      text: 'Every page under /docs/ has a Markdown link. For example, use `/docs/api/resize.md` for the resize method. Resolve paths against `https://purejsimage.com/`. The index includes links to tutorials, methods and their Markdown files.',
+      id: 'package',
+      title: 'Read the guide in the package',
+      text: 'From 0.29.0 on, start with `node_modules/purejsimage/AGENTS.md`. It has the shortest calls and always matches the installed version. `docs/index.md` beside it lists every block, option and format. Older versions do not have these files.',
       links: [
-        { href: '/docs/index.md', label: 'Start here in Markdown' },
-        { href: '/docs/index.json', label: 'Documentation index (JSON)' },
-        { href: '/llms.txt', label: 'Implementation guide and format notes' },
+        {
+          href: `https://unpkg.com/purejsimage@${docsVersion}/AGENTS.md`,
+          label: `The same guide for ${docsVersion} on unpkg`,
+        },
+        { href: '/convert/', label: 'Convert, resize or shrink an image' },
+        { href: '/docs/blocks/', label: 'Count and measure objects' },
+      ],
+    },
+    {
+      id: 'skill',
+      title: 'Install the image processing skill',
+      text: 'Run `npx skills add PureJsImage/skills` in your project and choose your coding agent. The skill teaches the agent how to inspect files and check the results. Install the library separately with `npm install purejsimage`. Try asking “Make an upright WebP copy of photo.jpg under 100,000 bytes. Keep the original and check the result.”',
+      links: [
+        {
+          href: 'https://github.com/PureJsImage/skills',
+          label: 'Skill instructions and supported clients',
+        },
+        { href: '/compress-image-before-upload/', label: 'Try a byte limit in the browser' },
       ],
     },
     {
       id: 'versions',
       title: 'Check the package version',
-      text: 'The versioned reference includes published methods only. Read the signature and parameter defaults, then check the format table for your input and output. Some formats can only be read.',
+      text: `These recipes use \`purejsimage@${docsVersion}\`. For older versions look for \`/docs/v/<version>/index.json\` or check the installed types. Main can be ahead of npm.`,
       links: [
-        {
-          href: `${versionPath}index.json`,
-          label: `PureJsImage ${docsVersion} signatures and defaults (JSON)`,
-        },
-        {
-          href: `${versionPath}api.md`,
-          label: `PureJsImage ${docsVersion} method reference (Markdown)`,
-        },
-        { href: '/capabilities.json', label: 'Format support (JSON)' },
+        { href: `${versionPath}index.json`, label: `${docsVersion} signatures and defaults` },
+        { href: `${versionPath}api.md`, label: `${docsVersion} methods (Markdown)` },
+        { href: `/docs/v/${previousVersion}/index.json`, label: `${previousVersion} reference` },
       ],
     },
     {
       id: 'run',
       title: 'Run one example',
-      text: 'Use Node.js paths or buffers on the server. In the browser, import the browser entry and pass files, blobs or bytes. Check the output dimensions and file size against the expected result. Set input limits before accepting uploads.',
+      text: 'Import `createImageLibrary` from `purejsimage` for Node.js paths or buffers, or `purejsimage/browser` for a File or Blob. In the browser, use a bundler, or an import map that points `purejsimage/` at unpkg when you can only write one HTML file. Register `jpegCodec` from `purejsimage/codecs/jpeg` for JPEGs.',
       links: [
-        { href: '/recipes/thumbnail.md', label: 'Node.js thumbnail' },
-        { href: '/recipes/upload.md', label: 'Browser upload under 500 KB' },
-        { href: '/recipes/lambda.md', label: 'Local Lambda handler' },
-        { href: '/recipes/jimp.md', label: 'Jimp avatar' },
-        { href: '/recipes/sharp.md', label: 'Sharp preview' },
+        { href: '/recipes/thumbnail.md', label: 'Node.js JPEG inside 320 × 320, no enlargement' },
+        { href: '/recipes/upload.md', label: 'Browser JPEG to FormData, 100 KB file limit' },
+        { href: '/recipes/lambda.md', label: 'Lambda base64 thumbnail, test locally' },
+        { href: '/recipes/jimp.md', label: 'Jimp avatar crop to JPEG' },
+        { href: '/recipes/sharp.md', label: 'Sharp preview to Buffer and dimensions' },
+        { href: '/recipes/html-jpeg.md', label: 'One HTML file, no build step: JPEG under 100 KB' },
+      ],
+    },
+    {
+      id: 'inspect',
+      title: 'Identify an unknown file',
+      text: 'Import `inspect` from `purejsimage/inspect`. It takes a File in a browser and also a path in Node.js. Check `status` and `datasets[].operations` before choosing `preview`, `readPoint` or `extract`. Use `scan` for related files and `openInspection` for repeated reads.',
+      links: [
+        { href: '/tools/image-inspector/', label: 'Open a local file and copy JavaScript' },
+        {
+          href: '/docs/image-inspector.md',
+          label: 'Use the inspection API and CLI',
+        },
+      ],
+    },
+    {
+      id: 'samples',
+      title: 'Read measurements, medical images or maps',
+      text: 'An image codec gives colors for display. A scientific or geographic reader gives the original numbers with their units and positions. Each format has a reader of its own.',
+      links: [
+        { href: '/docs/science.md', label: 'Read numbers from a scientific file, by format' },
+        { href: '/docs/medical-images.md', label: 'DICOM and NIfTI: Hounsfield units and windows' },
+        { href: '/docs/maps.md', label: 'GeoTIFF: read a window and calculate NDVI' },
+        { href: '/recipes/gsf.md', label: 'Measure 7.81 nm from GSF heights in metres' },
+        { href: '/recipes/html-gsf.md', label: 'The same GSF heights in one HTML file' },
+        {
+          href: '/recipes/html-fits.md',
+          label: 'FITS cube plane min, max and mean in one HTML file',
+        },
+      ],
+    },
+    {
+      id: 'find',
+      title: 'Find a page',
+      text: 'Check `read.status`, `write.status` and `boundary` separately. JPEG 2000 (JP2) is read-only. Keep Sharp for required libvips operations or Jimp for its plugins.',
+      links: [
+        { href: '/capabilities.json', label: 'Current format support' },
+        { href: '/troubleshooting/index.json', label: 'Troubleshooting by symptom' },
+        { href: '/docs/index.json', label: 'Topics and methods with Markdown links' },
+        { href: '/scientific/measurements/index.md', label: 'Measurements and CLI' },
+        { href: '/llms-full.txt', label: 'Full implementation guide' },
+      ],
+    },
+    {
+      id: 'projects',
+      title: 'Choose a PureJsImage repository',
+      text: 'The corpus includes files the library cannot read.',
+      links: [
+        { href: 'https://github.com/PureJsImage', label: 'Organization' },
+        { href: 'https://github.com/PureJsImage/PureJsImage', label: 'Library' },
+        { href: 'https://github.com/PureJsImage/PureJsImage-LabViewer', label: 'Browser apps' },
+        { href: 'https://github.com/PureJsImage/PureJsImage-corpus', label: 'Test corpus' },
       ],
     },
   ],
@@ -111,7 +186,7 @@ export const chapterGroups = [
   { label: 'Working with images', items: workflows },
   { label: 'Production', items: production },
   { label: 'Integrations and migration', items: integrations },
-  { label: 'Scientific imaging', items: [science] },
+  { label: 'Scientific imaging', items: [science, medical, maps] },
 ]
 export const chapters: readonly Chapter[] = [
   ...chapterGroups.flatMap((group) => group.items),
@@ -136,7 +211,7 @@ export type DocPage = ReturnType<typeof pageFor>
 
 export function exampleSetup(method: Method) {
   if (method.unreleased)
-    return 'Use a local checkout of the main branch. Run `npm ci` and `npm run build`, then save this module in the repository root as `example.mjs` and run `node example.mjs`.'
+    return 'Use a source checkout containing this method. Run `npm ci` and `npm run build`, then save this module in the repository root as `example.mjs` and run `node example.mjs`.'
   const install = `npm install purejsimage@${docsVersion}`
   return method.runtime === 'Browser'
     ? `Run \`${install}\` in a browser project with an ES module bundler.`
@@ -159,6 +234,9 @@ export function linksFor(data: Method | Chapter) {
     }
   })
   if ('signature' in data) {
+    const program = methodPrograms[data.id]
+    if (program)
+      links.push({ href: playgroundLink(program), label: 'Open this example in the playground' })
     if (data.guide) links.push(data.guide)
     links.push({ href: `/api/#${data.id}`, label: 'Full API reference' })
   }

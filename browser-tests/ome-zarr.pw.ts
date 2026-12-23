@@ -5,10 +5,24 @@ import compatibilityReport from '../benchmark/generated/ome-zarr-compatibility.j
 import conformanceReport from '../benchmark/generated/ome-zarr-conformance.json' with {
   type: 'json',
 }
+import { tabKey } from './mac-webkit.ts'
+
+// Chrome moves a canvas from the GPU to the CPU after a few reads, and the two scale tiles a little
+// differently. Start on the CPU, so the same view gives the same digest.
+test.use({
+  launchOptions: ({ browserName, launchOptions }, use) =>
+    use(
+      browserName === 'chromium'
+        ? { ...launchOptions, args: ['--disable-accelerated-2d-canvas'] }
+        : launchOptions,
+    ),
+})
 
 const canvasDigest = async (page: import('@playwright/test').Page): Promise<number> =>
-  page.locator('#ome-zarr-canvas').evaluate((element) => {
+  page.locator('#ome-zarr-canvas').evaluate(async (element) => {
     if (!(element instanceof HTMLCanvasElement)) throw new Error('OME-Zarr canvas is missing')
+    // The last tile hides the loading indicator before the next canvas paint.
+    await new Promise((resolve) => requestAnimationFrame(resolve))
     const context = element.getContext('2d')
     if (context === null) throw new Error('OME-Zarr canvas has no 2D context')
     const data = context.getImageData(0, 0, element.width, element.height).data
@@ -101,7 +115,60 @@ test('defaults to Quick WSI and keeps the viewer prominent at desktop and phone 
   await expect(page.getByRole('button', { name: 'Open store' })).toBeVisible()
 })
 
+test('rejects signed launches and suppresses analytics and referrers on the production hostname', async ({
+  page,
+  baseURL,
+}) => {
+  if (baseURL === undefined) throw new Error('Playwright baseURL is required')
+  const origin = 'https://purejsimage.com'
+  const blocked: string[] = []
+  // Serve the local build under the analytics hostname. No traffic goes to the deployed site.
+  await page.context().route('**/*', async (route) => {
+    const request = route.request()
+    const url = new URL(request.url())
+    if (url.origin !== origin || url.search || request.headers().referer) {
+      blocked.push(request.url())
+      await route.abort()
+      return
+    }
+    const response = await page.request.get(baseURL + url.pathname)
+    await route.fulfill({ response })
+  })
+  const signed = 'https://public.example/slide.zarr?X-Amz-Signature=test-secret'
+  await page.goto(`${origin}/ome-zarr/#url=${encodeURIComponent(signed)}`)
+  const input = page.getByLabel('OME-Zarr store URL')
+  await expect(page.locator('#ome-zarr-status')).toHaveAttribute('data-error', 'true')
+  await expect(input).toHaveValue('')
+  await expect(page).toHaveURL(`${origin}/ome-zarr/`)
+  for (const invalid of [
+    signed,
+    'https://user:test-secret@public.example/slide.zarr',
+    'https://public.example/slide.zarr#test-secret',
+  ]) {
+    await input.fill(invalid)
+    await input.press('Enter')
+    await expect(input).toHaveValue('')
+    await expect(page).toHaveURL(`${origin}/ome-zarr/`)
+  }
+  const privacy = await page.evaluate(() => ({
+    analytics: 'gtag' in window || 'dataLayer' in window,
+    local: localStorage.length,
+    session: sessionStorage.length,
+    cookies: document.cookie,
+    textContainsSecret: document.body.textContent?.includes('test-secret'),
+  }))
+  expect(privacy).toEqual({
+    analytics: false,
+    local: 0,
+    session: 0,
+    cookies: '',
+    textContainsSecret: false,
+  })
+  expect(blocked).toEqual([])
+})
+
 test('opens the same-origin Feature Tour and exposes multidimensional authored metadata', async ({
+  browserName,
   page,
   baseURL,
 }) => {
@@ -153,17 +220,29 @@ test('opens the same-origin Feature Tour and exposes multidimensional authored m
   await expect(channelControls.nth(0).locator('input[title="Display minimum"]')).toHaveValue('10')
   await expect(channelControls.nth(2).locator('input[title="Display maximum"]')).toHaveValue('220')
 
-  const initialDigest = await canvasDigest(page)
-  await page.locator('[data-axis-id="t"]').fill('1')
-  await page.locator('[data-axis-id="t"]').dispatchEvent('change')
-  await expect(page.locator('.wsi-request-state.pending')).toHaveCount(0, { timeout: 30_000 })
-  await expect.poll(() => canvasDigest(page)).not.toBe(initialDigest)
-  const timeDigest = await canvasDigest(page)
-  await page.locator('[data-axis-id="z"]').fill('0')
-  await page.locator('[data-axis-id="z"]').dispatchEvent('change')
-  await expect(page.locator('.wsi-request-state.pending')).toHaveCount(0, { timeout: 30_000 })
-  await expect.poll(() => canvasDigest(page)).not.toBe(timeDigest)
-  await expect(page).toHaveURL(/axes=/)
+  // An empty request strip can also mean the previous plane is still on screen.
+  const renderedPlane = async (t: number, z: number) => {
+    await expect(page).toHaveURL(
+      (url) => new URLSearchParams(url.hash.slice(1)).get('axes') === JSON.stringify({ t, z }),
+    )
+    await expect(page.locator('#ome-zarr-loading')).toBeHidden({ timeout: 30_000 })
+    await expect(page.locator('#ome-zarr-stat-failed')).toHaveText('0')
+    return canvasDigest(page)
+  }
+  const initialDigest = await renderedPlane(0, 1)
+  await page.locator('[data-axis-id="t"]').press('ArrowRight')
+  const timeDigest = await renderedPlane(1, 1)
+  expect(timeDigest).not.toBe(initialDigest)
+  await page.locator('[data-axis-id="z"]').press('ArrowLeft')
+  const depthDigest = await renderedPlane(1, 0)
+  expect(depthDigest).not.toBe(timeDigest)
+  const shared = new URL(page.url())
+  expect(shared.search).toBe('')
+  expect(new URLSearchParams(shared.hash.slice(1)).get('url')).toBe(featureUrl)
+  await page.reload()
+  await expect(page.locator('[data-axis-id="t"]')).toHaveValue('1')
+  await expect(page.locator('[data-axis-id="z"]')).toHaveValue('0')
+  expect(await renderedPlane(1, 0)).toBe(depthDigest)
 
   await expect(page.locator('#ome-zarr-label option')).toHaveCount(2)
   await page.getByLabel('Label overlay').selectOption('labels/segmentation')
@@ -194,7 +273,9 @@ test('opens the same-origin Feature Tour and exposes multidimensional authored m
   )
   await expect(page.locator('#ome-zarr-support-title')).toBeVisible()
   await expect(page.locator('.ome-zarr-support-grid')).toContainText('OME-NGFF 0.4 and 0.5')
-  await expect(page.locator('.ome-zarr-support-grid')).toContainText('OME-Zarr 0.6rc0')
+  await expect(page.locator('.ome-zarr-support-grid')).toContainText(
+    '0.6 images, scenes, labels and named coordinate systems',
+  )
   await expect(page.locator('.ome-zarr-trust-line')).toHaveText(
     'Read-only technical demonstration. Not validated for diagnostic use.',
   )
@@ -203,7 +284,7 @@ test('opens the same-origin Feature Tour and exposes multidimensional authored m
   const quickButton = publicGroup.getByRole('button', { name: /Quick WSI/ })
   await quickButton.focus()
   await expect(quickButton).toBeFocused()
-  await page.keyboard.press('Tab')
+  await page.keyboard.press(tabKey(browserName))
   await expect(publicGroup.getByRole('button', { name: /Square WSI/ })).toBeFocused()
   await featureButton.focus()
   await expect(featureButton).toBeFocused()
@@ -226,17 +307,25 @@ test('opens, measures, navigates, cancels, and resets a local sharded OME-Zarr W
   // Keep full-resolution tiles in flight while Fit and Reset interrupt their respective zooms.
   const fixturePath = '/fixtures/ome-zarr-wsi-compatible'
   const gateId = crypto.randomUUID()
-  const fixtureUrl = (gate: string): string =>
-    `${baseURL}${fixturePath}?rangeDelay=200&rangeGate=${gate}&rangeGatePrefix=${fixturePath}/0/c/`
+  const fixtureUrl = `${baseURL}${fixturePath}`
   const fitGate = `fit-${gateId}`
   const resetGate = `reset-${gateId}`
+  let gate = fitGate
+  // Apply server-only test controls after the viewer has validated the public store URL.
+  await page.route(`${fixtureUrl}/**`, async (route) => {
+    const url = new URL(route.request().url())
+    url.searchParams.set('rangeDelay', '200')
+    url.searchParams.set('rangeGate', gate)
+    url.searchParams.set('rangeGatePrefix', `${fixturePath}/0/c/`)
+    await route.continue({ url: url.href })
+  })
   const malformedChannels = JSON.stringify([
     { index: 0, enabled: true, color: 0xff0000, minimum: 0, maximum: 255, gamma: 1 },
     { index: 0, enabled: true, color: 0x00ff00, minimum: 0, maximum: 255, gamma: 1 },
     { index: 2, enabled: true, color: 0x0000ff, minimum: 0, maximum: 255, gamma: 1 },
   ])
   await page.goto(
-    `/ome-zarr/?url=${encodeURIComponent(fixtureUrl(fitGate))}&channels=${encodeURIComponent(malformedChannels)}`,
+    `/ome-zarr/?url=${encodeURIComponent(fixtureUrl)}&channels=${encodeURIComponent(malformedChannels)}`,
   )
   await page.waitForFunction(() => window.pureJsImageOmeZarrReady === true)
   const loading = page.locator('#ome-zarr-loading')
@@ -384,7 +473,8 @@ test('opens, measures, navigates, cancels, and resets a local sharded OME-Zarr W
 
   const reset = page.locator('#ome-zarr-reset')
   const beforeReopen = Number(await reset.getAttribute('data-measurement-epoch'))
-  await page.getByLabel('OME-Zarr store URL').fill(fixtureUrl(resetGate))
+  gate = resetGate
+  await page.getByLabel('OME-Zarr store URL').fill(fixtureUrl)
   await page.locator('#ome-zarr-label-opacity').fill('70')
   const disabledLabelControls = await page.locator('#ome-zarr-open').evaluate((button) => {
     if (!(button instanceof HTMLButtonElement)) throw new Error('Open control is not a button')
@@ -464,7 +554,7 @@ test('opens, measures, navigates, cancels, and resets a local sharded OME-Zarr W
   await page.mouse.up()
   await expect(page.locator('#ome-zarr-stat-bytes')).not.toHaveText('0 B', { timeout: 30_000 })
   await expect(decoded).not.toHaveText('0', { timeout: 30_000 })
-  expect(new URL(page.url()).searchParams.get('opacity')).not.toBe('0.63')
+  expect(new URLSearchParams(new URL(page.url()).hash.slice(1)).get('opacity')).not.toBe('0.63')
   expect(externalRequests).toEqual([])
 })
 
@@ -473,3 +563,22 @@ declare global {
     pureJsImageOmeZarrReady?: boolean
   }
 }
+
+test('opens an OME-Zarr 0.6 scene and selects native tiles and labels', async ({ page }) => {
+  await page.goto('/scientific/')
+  await page.getByRole('tab', { name: 'All package readers' }).click()
+  await page
+    .locator('#scientific-generic-files')
+    .setInputFiles('tests/fixtures/scientific-containers/scene06.ozx')
+  await page.locator('#scientific-open-generic').click()
+  await expect(page.locator('#scientific-metric-physical')).toContainText('purejsimage/ome-zarr')
+  const dataset = page.locator('#scientific-dataset')
+  await expect(dataset.locator('option')).toHaveCount(3)
+  const range = page.locator('#scientific-metric-range')
+  await page.locator('#scientific-range-mode').selectOption('dataset')
+  await expect(range).toHaveText('1.00000–4.00000')
+  await dataset.selectOption('right')
+  await expect(range).toHaveText('101.000–104.000')
+  await dataset.selectOption('left/labels/cells')
+  await expect(range).toHaveText('0.00000–1.00000')
+})
