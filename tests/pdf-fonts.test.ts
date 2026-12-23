@@ -388,3 +388,21 @@ it('reads glyph names for math and falls back to the font cmap when reading text
   expect(font.missingMap).toBe(true)
   expect(font.glyphs(Uint8Array.of(0, 2))[0]).toEqual({ code: 2, bytes: 2, width: 0.5, text: 'A' })
 })
+
+it('does not infer printed digits from private codes in an embedded subset', async () => {
+  const font = await openPageFont(
+    new File(new Uint8Array()),
+    dict({
+      BaseFont: name('ABCDEF+Example'),
+      Subtype: name('TrueType'),
+      Encoding: name('WinAnsiEncoding'),
+      FontDescriptor: dict({ FontFile2: stream(textFontFixture()) }),
+      ToUnicode: stream('1 beginbfchar <41> <0039> endbfchar'),
+    }),
+    {},
+    true,
+  )
+  const [letter] = font.glyphs(bytes('A'))
+  expect(letter?.text).toBe('9')
+  expect(letter?.issue).toBeUndefined()
+})

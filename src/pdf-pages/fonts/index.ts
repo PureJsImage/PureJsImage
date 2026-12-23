@@ -288,8 +288,10 @@ export async function openPageFont(
         ? decoded
         : (character ?? direct ?? (cp ? String.fromCharCode(cp) : undefined))
     if (direct && typeof decoded === 'string' && decoded !== direct) unreliable = true
-    // ToUnicode supplies the reading. The PDF encoding still selects the printed digit.
+    // An embedded subset can use private codes. Only compare digits we substitute.
     const digitConflict =
+      !embedded &&
+      !type3 &&
       typeof decoded === 'string' &&
       character !== undefined &&
       character !== decoded &&
