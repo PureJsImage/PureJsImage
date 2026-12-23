@@ -69,3 +69,21 @@ test('reads just the selected amount in an ActualText span', async ({ page }) =>
   )
   expect(lines).toEqual([[['200', 0, 2, 18, 10]]])
 })
+
+test('keeps amounts together and citations separate in a table', async ({ page }) => {
+  const input = pageFile(
+    'BT /F 6 Tf 2 70 Td [(+1A234,5) -165 (%)] TJ 55 0 Td (10) Tj /F 4 Tf 7.2 2 Td (2) Tj ET',
+    '/Font<</F<</BaseFont/Courier/Encoding<</Differences[65 /uni2009]>>>>>>',
+  )
+  const result = await page.evaluate(
+    async (bytes) => {
+      const doc = await pageReader.openPdfPages(Uint8Array.from(bytes))
+      const { lines, notes } = await doc.text(1)
+      doc.close()
+      return { rows: lines.map((row) => row.map((w) => w[0])), notes }
+    },
+    [...input],
+  )
+  expect(result.rows).toEqual([['+1234,5%', '10', '2']])
+  expect(result.notes.join()).toContain('raised')
+})

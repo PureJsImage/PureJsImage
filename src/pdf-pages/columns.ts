@@ -1,17 +1,38 @@
 import type { Letter } from './words.ts'
 
+const value = /[\d✓✔✗∼…]/u
+
+// A narrow table can share a baseline with ordinary prose in the next column.
+function besideText(cells: Letter[], text: Letter[]) {
+  return (
+    text.length >= 3 &&
+    cells.length >= 3 &&
+    !text.some((w) => value.test(w.text)) &&
+    cells.filter((w) => value.test(w.text)).length >= 3
+  )
+}
+
 // Find a gutter shared by several lines. A heading across it ends the current columns.
 export function columns(rows: Letter[][], depth = 0): Letter[][] {
   if (rows.length < 2 || depth === 3) return rows
-  // Keep rows of numbers together, including invoice lines and their headings.
+  // Keep values together even when a long cell makes the row mostly words.
   const table = new Set<Letter[]>()
   for (const [i, row] of rows.entries()) {
-    let numbers = 0
-    for (const word of row) if (/\d/u.test(word.text)) numbers++
-    if (numbers >= 2 && numbers * 3 >= row.length) {
+    let count = 0
+    for (const word of row) if (value.test(word.text)) count++
+    const header = rows[i - 1]
+    const aligned =
+      header &&
+      table.has(header) &&
+      row[0] &&
+      header[0] &&
+      Math.abs(row[0].start - header[0].start) < row[0].size
+    if (
+      (count >= 2 && (count * 3 >= row.length || count >= 4 || aligned)) ||
+      (row.length >= 3 && row.every((w) => /^[A-Z]$/u.test(w.text)))
+    ) {
       table.add(row)
-      const header = rows[i - 1]
-      if (header && row.length === header.length && row.length > 2) table.add(header)
+      if (header && row.length === header.length) table.add(header)
     }
   }
   let left = Infinity,
@@ -84,7 +105,10 @@ export function columns(rows: Letter[][], depth = 0): Letter[][] {
     const gap = (r[0]?.start ?? Infinity) - (l.at(-1)?.end ?? -Infinity)
     if (
       (isolated && (!l.length || !r.length)) ||
-      (l.length && r.length && (table.has(row) || gap < 0.84 * (r[0]?.size ?? 0))) ||
+      (l.length &&
+        r.length &&
+        ((table.has(row) && !besideText(l, r) && !besideText(r, l)) ||
+          gap < 0.84 * (r[0]?.size ?? 0))) ||
       row.some((w) => w.start < x && w.end > x)
     ) {
       flush()

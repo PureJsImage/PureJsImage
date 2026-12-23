@@ -72,7 +72,8 @@ function parts(a: Letter) {
   if (!/\s/u.test(text)) return [a]
   let offset = 0
   const unit = (a.end - a.start) / text.length
-  const chunks = text.split(/(\s+)/u)
+  // Count the thin space when locating later words, then omit it from the number.
+  const chunks = text.match(/\s+|(?:\S|(?<=[+−\d-])[\u2009\u202f](?=[\d%]))+/gu) ?? []
   // A replacement already has logical order. Place its words in visual order.
   if (rtl.test(text)) logical(chunks)
   return chunks.map((part) => {
@@ -80,7 +81,7 @@ function parts(a: Letter) {
     offset += part.length
     if (!part || /^\s/u.test(part)) return undefined
     const end = a.start + offset * unit
-    const b = { ...a, text: part, start, end }
+    const b = { ...a, text: part.replace(/[\u2009\u202f]/gu, ''), start, end }
     if (a.dx === 1) {
       b.left = Math.max(a.left, start)
       b.right = Math.min(a.right, end)
@@ -103,8 +104,22 @@ function words(letters: Letter[], warn: (message: string) => void, mixed = false
   for (let i = 0; i < letters.length; i++) {
     const a = letters[i]
     if (!a) continue
-    // TeX can place a spacing accent over the following letter.
     const next = letters[i + 1]
+    if (
+      last &&
+      next &&
+      (a.text === '\u2009' || a.text === '\u202f') &&
+      /[+−\d-]$/u.test(last.text) &&
+      /^[\d%]/u.test(next.text) &&
+      Math.abs(a.start - last.end) < 0.1 * a.size &&
+      Math.abs(next.start - a.end) < 0.1 * a.size &&
+      Math.abs(a.base - last.base) < 0.1 * a.size &&
+      Math.abs(next.base - a.base) < 0.1 * a.size
+    ) {
+      last.end = a.end
+      continue
+    }
+    // TeX can place a spacing accent over the following letter.
     const accent = a.text.length === 1 ? '´¨ˇˆ˜˙˘˚`¸¯˝'.indexOf(a.text) : -1
     if (
       accent >= 0 &&
@@ -167,13 +182,17 @@ function words(letters: Letter[], warn: (message: string) => void, mixed = false
             Math.abs(next.start - b.end - gap) < 0.02 * b.size &&
             /^\p{L}$/u.test(next.text)) ||
             (last.text.length > 1 && Math.abs(tracking - gap) < 0.02 * b.size))
+        // Half-width type can be set on a 0.6 em grid. Keep punctuation too.
+        const close =
+          gap < 0.1 * b.size ||
+          (gap < 0.11 * b.size && Math.abs(b.end - b.start - 0.5 * b.size) < 0.001 * b.size) ||
+          (gap < 0.21 * b.size &&
+            ((b.text === '%' && /\d$/u.test(last.text)) ||
+              (/^[+−-]$/u.test(last.text) && /^\d/u.test(b.text) && gap < 0.18 * b.size)))
         if (
           (small && b.raised) ||
           caps ||
-          (same &&
-            rise < 0.15 * b.size &&
-            (gap < 0.1 * b.size || tracked || curved) &&
-            gap > -0.2 * b.size)
+          (same && rise < 0.15 * b.size && (close || tracked || curved) && gap > -0.2 * b.size)
         ) {
           if (small)
             warn('Joined raised or lowered text. Check formulas and footnotes in the drawing.')
@@ -236,12 +255,15 @@ export function lines(
   for (const [, group] of [...groups].sort(
     ([a, u], [b, v]) => weight(b, v) - weight(a, u) || Math.abs(a) - Math.abs(b),
   )) {
-    for (const w of group) if (w.rowBase !== undefined) w.base = w.rowBase
-    group.sort((a, b) => a.base - b.base || a.start - b.start)
+    group.sort((a, b) => (a.rowBase ?? a.base) - (b.rowBase ?? b.base) || a.start - b.start)
     const rows: Letter[][] = []
     let first: Letter | undefined
     for (const w of group) {
-      if (!first || Math.abs(w.base - first.base) > 0.5 * Math.max(first.size, w.size)) {
+      if (
+        !first ||
+        Math.abs((w.rowBase ?? w.base) - (first.rowBase ?? first.base)) >
+          0.5 * Math.max(first.size, w.size)
+      ) {
         rows.push([w])
         first = w
       } else rows.at(-1)?.push(w)

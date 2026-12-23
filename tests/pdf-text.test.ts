@@ -416,3 +416,56 @@ it('uses painted distances in an invisible OCR layer with changing letter spacin
   expect(strings(page)).toEqual(['a b'])
   expect(page.notes.join()).toContain('OCR')
 })
+
+it('keeps thin spaces inside values and leaves gaps between cells', async () => {
+  const page = await read(
+    'BT /F 6 Tf 2 60 Td [(A) -160 (1B234,56) -165 (%) -600 (+2) -600 (4)] TJ ET',
+    '/Font<</F<</BaseFont/Courier/Encoding<</Differences[65 /minus /uni202F]>>>>>>',
+  )
+  expect(strings(page)).toEqual(['−1234,56% +2 4'])
+  expect(page.lines[0]?.[0]?.[3]).toBe(38)
+  const span = await read(
+    `/Span <</ActualText <FEFF003120090032003300340025>>> BDC ${show('1234%')} EMC`,
+  )
+  expect(strings(span)).toEqual(['1234%'])
+})
+
+it('keeps punctuation in half-width code and separates neighboring cells', async () => {
+  const page = await read(
+    'BT /F 10 Tf 5 50 Td [(2) -102 (:) -102 (6) -500 (0) -102 (.) -102 (5)] TJ ET',
+    '/Font<</F<</BaseFont/Courier/FirstChar 46/Widths[500 500 500 500 500 500 500 500 500 500 500 500 500]>>>>',
+  )
+  expect(strings(page)).toEqual(['2:6 0.5'])
+})
+
+it('reads short truth values and check marks by row', async () => {
+  const page = await read(
+    [80, 65, 50]
+      .map((y) =>
+        [5, 30, 56, 85].map((x, i) => show(y === 50 ? 'X' : i % 2 ? 'T' : 'F', x, y)).join(' '),
+      )
+      .join(' '),
+    font.replace('/Courier', '/Courier/Encoding<</Differences[88 /uni2713]>>'),
+  )
+  expect(strings(page)).toEqual(['F T F T', 'F T F T', '✓ ✓ ✓ ✓'])
+})
+
+it('reads a table in one column separately from prose beside it', async () => {
+  const line = (s: string, x: number, y: number) => show(s, x, y).replace('/F 10', '/F 5')
+  const page = await read(
+    [80, 70, 60, 50, 40]
+      .map(
+        (y) =>
+          `${line(y > 60 ? 'this is text' : 'A 1 2 3 4', 5, y)} ${line('over in prose', 55, y)}`,
+      )
+      .join(' '),
+  )
+  expect(strings(page)).toEqual([
+    'this is text',
+    'this is text',
+    'A 1 2 3 4',
+    'A 1 2 3 4',
+    'A 1 2 3 4',
+    ...Array<string>(5).fill('over in prose'),
+  ])
+})
