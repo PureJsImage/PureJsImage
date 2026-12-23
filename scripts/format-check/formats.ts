@@ -47,7 +47,7 @@ export const formats: Record<string, Format> = {
     required: ['ImageMagick psd', 'ImageMagick layer'],
     guide: 'docs/psd.md',
     manifest: ['psd'],
-    claims: '6516e90f051a64d6c85790e072426c31398a2a270bc65c736ab48a8b20ebab02',
+    claims: '40752ec80caaaeaed046b6f4c720155f53c1bbc88d78be416f522e16d92740a8',
     review: pending,
     async *read(file) {
       const source = new MemorySource(file)
