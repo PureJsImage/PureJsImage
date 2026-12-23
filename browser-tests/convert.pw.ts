@@ -1,3 +1,5 @@
+declare const library: typeof import('../src/browser.ts')
+
 import { basename } from 'node:path'
 import { expect, type Page, test } from '@playwright/test'
 import { build } from 'esbuild'
@@ -262,4 +264,40 @@ test('keeps unchanged pixels opaque between filled frames', async ({ baseURL, pa
     expect(await animation.metadata()).toMatchObject({ pages: 2, hasAlpha: false })
     expect(await animation.raw().toBuffer()).toEqual(expected)
   }
+})
+
+test('replays a 16-bit PNG program with a byte limit', async ({ page }) => {
+  const { outputFiles } = await build({
+    entryPoints: ['src/browser.ts'],
+    platform: 'browser',
+    format: 'iife',
+    globalName: 'library',
+    bundle: true,
+    write: false,
+  })
+  await page.addScriptTag({ content: outputFiles[0]?.text ?? '' })
+  const input = await sharp(Uint16Array.of(1000, 51000, 700, 32768), {
+    raw: { width: 1, height: 1, channels: 4 },
+  })
+    .toColourspace('rgb16')
+    .png()
+    .toBuffer()
+  const bytes = await page.evaluate(async (data) => {
+    const file = Uint8Array.from(data)
+    const { program } = await library.convert(file, {
+      accept: ['png'],
+      background: '#000000',
+      maxBytes: 1024,
+    })
+    if (!program) throw Error('Missing program')
+    const { picture } = await library.run(file, program).results()
+    return Array.from(picture?.bytes ?? [])
+  }, Array.from(input))
+  const output = await sharp(Buffer.from(bytes))
+    .toColourspace('rgb16')
+    .raw({ depth: 'ushort' })
+    .toBuffer()
+  expect([...new Uint16Array(output.buffer, output.byteOffset, output.length / 2)]).toEqual([
+    500, 25500, 350,
+  ])
 })

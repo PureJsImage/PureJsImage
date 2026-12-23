@@ -35,7 +35,7 @@ import { type Address, type CopyOptions, type CopyReport, type Entry, entryLimit
 export interface Input extends CollectionSource {
   file: string
   stamp: string
-  listed?: Listed
+  listed?: Listed | string
   only?: Address[]
 }
 export function checkInput(files: unknown, options: CopyOptions & { of?: unknown }) {
@@ -313,7 +313,7 @@ async function scanInputs(
             platform,
             limit,
             messages,
-            only,
+            only?.slice(unfinished.get(file) ?? 0, limit),
             false,
             only
               ? undefined
@@ -336,6 +336,7 @@ async function scanInputs(
                 },
           )
           for (const result of results) await add(complete(result))
+          if (only && only.length > limit) catalog.notes.push(cut(file, limit))
         }
       } catch (error) {
         throwIfAborted(options.signal)
@@ -404,7 +405,7 @@ async function scanInputs(
         load,
         prepared,
         (file) => {
-          const message = `The frames of ${file} show one scene, so only some were compared with each other. Equal frames are linked.`
+          const message = `In ${file}, 12 pairs looked similar but did not qualify as copies. The search stopped comparing frames within this file. Equal frames are linked.`
           if (catalog.notes.some((note) => note.message === message)) return
           catalog.notes.push({ file, message })
           report.notes.push(message)
