@@ -56,6 +56,8 @@ For contributors:
 - [Add a format](docs/architecture/add-a-format.md) in one place, and [check it](docs/architecture/format-check.md) against other
   readers, real files, damaged files and three browsers with `node scripts/format-check.ts`.
 - [CI runs the tests of the changed files](docs/ci.md) and lists which file selected each check.
+- Check `locate`, `findCopies`, `compare` and `openView` against recorded numbers with [one command](benchmark/image-relations/README.md) and
+  public pictures. The report lists every miss.
 
 ### Changed
 

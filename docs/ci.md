@@ -54,6 +54,16 @@ programs instead.
 Every run checks generated files, types, style and the built website. An edit in `src/` or `tests/`
 runs its tests on Node.js 22 and 24 too.
 
+## Checks that run once a week
+
+Two workflows never run for a pull request. Start them by hand under **Actions** when a change
+concerns them.
+
+| Workflow | What it checks |
+| --- | --- |
+| Find, compare and view | [About 3,800 questions](../benchmark/image-relations/README.md) to `locate`, `findCopies`, `compare` and `openView`, against recorded numbers |
+| OME-Zarr external compatibility | OME-Zarr 0.5 attributes and public stores |
+
 ## Keep the list current
 
 Only a push to main saves the list. It replaces the records of the tests that ran, and keeps the
