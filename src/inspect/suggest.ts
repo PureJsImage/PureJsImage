@@ -4,6 +4,7 @@ import { mainDatasetIndex } from '../scientific/names.ts'
 import { planeIndices, previewLevel } from './describe.ts'
 import type { Opened, ReaderGuide } from './discover.ts'
 import { displayPlane } from './limits.ts'
+import { pdfHint } from './pdf-hint.ts'
 import { discoveryBytes } from './source.ts'
 import type { InspectedDataset, Inspection, InspectionOptions } from './types.ts'
 
@@ -147,7 +148,9 @@ export function suggest(
       hint.push(`For the scan on page ${scan.page}, use openImage({ file, page: ${scan.page} }).`)
       if (dataset === undefined)
         step.next = ['convert', 'INPUT', 'page.png', '--page', String(scan.page)]
-    } else hint.push('Rendering a page needs a PDF program.')
+    }
+    const whole = selected ?? pages.find((p) => !p.scan)
+    if (whole && !whole.scan) hint.push(pdfHint(whole.page))
     const broken = pages.filter((p) => p.unsupported === 'damaged' || p.unsupported === 'complex')
     if (broken[0])
       hint.push(

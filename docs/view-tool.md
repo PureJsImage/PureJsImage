@@ -18,7 +18,8 @@ smaller than 10 pixels in the overview. At 8 pixels, Claude Haiku 5.5 misread 6%
 codes without warning in [our test](https://github.com/PureJsImage/PureJsImage/blob/main/docs/view.md). At 10 pixels it and Claude Sonnet 5.6
 read every code in the test.
 
-Choose a supported scan or a figure in a PDF. Text and drawings are not rendered.
+Choose a PDF page or figure. Zoom to draw small text again at a larger scale.
+Check the notes for missing fonts and other changes.
 A PSD can show the saved picture or a layer. You can also open OpenEXR, DNG and GeoTIFF.
 
 ## Run it in Node.js

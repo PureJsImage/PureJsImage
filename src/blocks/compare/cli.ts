@@ -4,10 +4,9 @@ import { writeFiles } from '../../cli/files.ts'
 import { invalidInput } from '../../errors.ts'
 import { commandInput, selectionOptions } from '../../inspect/cli.ts'
 import { nodeFormats } from '../../inspect/node-formats.ts'
-import { fileInfo, localInput } from '../../inspect/node-input.ts'
+import { fileInfo } from '../../inspect/node-input.ts'
 import { checkProgram } from '../check.ts'
 import { runTogether, type Want } from '../session.ts'
-import type { FileInput } from '../sources.ts'
 import { Table } from '../table.ts'
 
 const string = { type: 'string' } as const
@@ -15,6 +14,7 @@ const options = {
   output: string,
   reader: string,
   limits: string,
+  fonts: string,
   page: string,
   dataset: string,
   axes: string,
@@ -67,10 +67,14 @@ export async function compareCommand(args: string[], signal: AbortSignal) {
   if (output !== undefined && sheet !== undefined && resolve(output) === resolve(sheet))
     throw invalidInput('Choose two names for --output and --sheet.')
   const select = await selectionOptions(flags, signal)
-  const input = (path: string): FileInput => ({
-    resolve: (given) => localInput(commandInput(path), given),
-    select,
-  })
+  const { commandPage } = await import('../../cli/pdf.ts')
+  const { nodeInput } = await import('../../view/node.ts')
+  async function input(path: string) {
+    const file = commandInput(path)
+    const page = await commandPage(file, select, values.fonts)
+    const { page: _page, reader: _reader, ...rest } = select
+    return { resolve: nodeInput(page?.drawn ?? file).resolve, select: page ? rest : select }
+  }
   const steps = checkProgram([
     {
       compare: {
@@ -80,14 +84,14 @@ export async function compareCommand(args: string[], signal: AbortSignal) {
       },
     },
   ])
-  const inputs = new Map([['before', input(before)]])
+  const inputs = new Map([['before', await input(before)]])
   const pictures = [
     ...(output ? [{ path: output, want: { kind: 'file' } as const }] : []),
     ...(sheet ? [{ path: sheet, want: { kind: 'look', sheet: true } as const }] : []),
   ]
   const wants: Want[] = [{ kind: 'table' }, ...pictures.map(({ want }) => want)]
   const { answers } = await runTogether(
-    { ...input(after), select, platform: async () => nodeFormats },
+    { ...(await input(after)), platform: async () => nodeFormats },
     wants.map((want) => ({ steps, inputs, want })),
     { signal },
   )

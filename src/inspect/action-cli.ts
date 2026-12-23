@@ -19,6 +19,7 @@ const options = {
   output: string,
   reader: string,
   limits: string,
+  fonts: string,
   page: string,
   dataset: string,
   level: string,
@@ -42,7 +43,7 @@ const common = [
   ...['input', 'output', 'reader', 'limits', 'page', 'dataset'],
   ...['axes', 'at', 'level', 'channel', 'frame', 'region'],
 ]
-const drawing = ['width', 'height', 'quality', 'palette', 'range', 'contact-sheet']
+const drawing = ['fonts', 'width', 'height', 'quality', 'palette', 'range', 'contact-sheet']
 const sheet = ['axis', 'count']
 
 function palette(value: string): ScientificPalette {
@@ -108,8 +109,11 @@ export async function selectionCommand(
       return { ...result, output, sidecar: json, byteLength: npy.length }
     }
     if (!/\.(?:png|jpe?g)$/iu.test(output)) throw invalidInput('Choose a new .png or .jpg file')
-    const { bytes, ...result } = await preview(input, {
-      ...selection,
+    const { commandPage } = await import('../cli/pdf.ts')
+    const page = await commandPage(input, selection, values.fonts)
+    const { page: _page, reader: _reader, ...rest } = selection
+    const { bytes, ...result } = await preview(page?.drawn ?? input, {
+      ...(page ? rest : selection),
       format: /\.png$/iu.test(output) ? 'png' : 'jpeg',
       ...(values.width !== undefined ? { width: indexArgument(values.width, '--width') } : {}),
       ...(values.height !== undefined ? { height: indexArgument(values.height, '--height') } : {}),

@@ -1,7 +1,8 @@
 # Read the fonts of a PDF page
 
 The page renderer can read a string of PDF character codes and get a shape and an advance
-for each glyph. This part is available in the source checkout only. It has no npm export yet.
+for each glyph. Use [openPdfPages](draw-pdf-pages.md) to supply font files when drawing a page.
+The example below uses the internal font reader in a source checkout.
 
 ## Try one string
 

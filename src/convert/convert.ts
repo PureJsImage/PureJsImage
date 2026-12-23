@@ -11,7 +11,7 @@ import type { InspectionError, Session } from '../inspect/inspect.ts'
 import { imageLimits, inspectionLimits } from '../inspect/limits.ts'
 import type { InspectionOptions } from '../inspect/types.ts'
 import { resolveLimits, validateInputSize } from '../limits.ts'
-import { splitPicture } from '../picture.ts'
+import { type DrawnPage, isDrawnPage, splitPicture } from '../picture.ts'
 import type { SinkOptions } from '../programs/types.ts'
 import { type ImageSink, sinkSignal } from '../sink.ts'
 import {
@@ -235,7 +235,7 @@ export function createSingleConvert<Source>(host: ConvertHost<Source>) {
     cancellable(openInput(...input), input[2].signal)
 
   async function openInput<T>(
-    input: Source | URL,
+    input: DrawnPage | Source | URL,
     recipes: readonly ConvertRecipe[],
     { codecs, sink: _sink, ...options }: ConvertOptions & Partial<SinkOptions>,
     use: (place: Place) => Promise<T>,
@@ -243,6 +243,15 @@ export function createSingleConvert<Source>(host: ConvertHost<Source>) {
     const { signal, reader } = options
     const abort = signal ? { signal } : {}
     const { formats } = await host.platform()
+    if (isDrawnPage(input)) {
+      const { withInput } = await import('../inspect/inspect.ts')
+      return withInput(
+        (await import('../inspect/drawn-page.ts')).pageInput(input),
+        options,
+        (session) => use({ session, stored: true }),
+        await formats.discover(),
+      )
+    }
     const remote = input instanceof URL ? await host.resolve(input, options) : undefined
     const values = recipes.some(needsValues)
     if (!values && reader === undefined) {
@@ -347,10 +356,10 @@ export function createSingleConvert<Source>(host: ConvertHost<Source>) {
     ): Promise<Output> {
       const sink = options.sink && endOnce(options.sink)
       try {
-        const { file, options: merged } = splitPicture<Source | URL | Chain, ConvertRecipe>(
-          input,
-          raw,
-        )
+        const { file, options: merged } = splitPicture<
+          DrawnPage | Source | URL | Chain,
+          ConvertRecipe
+        >(input, raw)
         const recipe = checkRecipe(merged)
         const job = await start(sink ? { ...options, sink } : options, true)
         if (isChain(file))
@@ -379,7 +388,7 @@ export function createConvert<Source>(host: ConvertHost<Source>) {
       for (const [name, recipe] of Object.entries<ConvertRecipe>(raw)) {
         try {
           recipes[name] = checkRecipe(
-            splitPicture<Source | URL | Chain, ConvertRecipe>(input, recipe).options,
+            splitPicture<DrawnPage | Source | URL | Chain, ConvertRecipe>(input, recipe).options,
           )
         } catch (error) {
           throw error instanceof ImageError ? invalidInput(`${name}: ${error.message}`) : error
@@ -394,7 +403,7 @@ export function createConvert<Source>(host: ConvertHost<Source>) {
         for (const [i, output] of made.entries()) outputs[names[i] ?? ''] = output
       } else {
         await open(
-          splitPicture<Source | URL, ConvertRecipe>(input, {}).file,
+          splitPicture<DrawnPage | Source | URL, ConvertRecipe>(input, {}).file,
           Object.values(recipes),
           options,
           async (place) => {
@@ -434,10 +443,10 @@ export function createConvert<Source>(host: ConvertHost<Source>) {
       raw: ConvertRecipe,
       options: ConvertOptions = {},
     ): Promise<ConvertPlan> {
-      const { file, options: merged } = splitPicture<Source | URL | Chain, ConvertRecipe>(
-        input,
-        raw,
-      )
+      const { file, options: merged } = splitPicture<
+        DrawnPage | Source | URL | Chain,
+        ConvertRecipe
+      >(input, raw)
       const recipe = checkRecipe(merged)
       const job = await start(options, false)
       const { explainData } = await import('./data.ts')

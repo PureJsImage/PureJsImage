@@ -29,6 +29,7 @@ const string = { type: 'string' } as const
 const options = {
   reader: string,
   limits: string,
+  fonts: string,
   page: string,
   dataset: string,
   axes: string,
@@ -147,19 +148,32 @@ export async function convertCommand(args: string[], signal: AbortSignal) {
     throw invalidInput('Use purejsimage convert INPUT OUTPUT [options].')
   if (output.length > 1024) throw invalidInput('Choose a shorter output name.')
   try {
-    const recipe = readRecipe(values, formatsOf(output)?.[0])
-    if (recipe.format) checkName(output, recipe.format)
+    const requested = readRecipe(values, formatsOf(output)?.[0])
+    if (requested.format) checkName(output, requested.format)
     if (await fileInfo(output))
       throw invalidInput('The output file exists already. Choose a new name.')
     // The recipe names the dataset.
-    const { dataset: _dataset, page: _page, ...flags } = values
-    const options = await inspectionOptions(flags, signal)
+    const selection = await inspectionOptions(values, signal)
+    const { dataset: _dataset, page: _page, ...settings } = selection
+    const { commandPage } = await import('../cli/pdf.ts')
+    const source = commandInput(input)
+    const page = await commandPage(
+      source,
+      selection,
+      values.fonts,
+      undefined,
+      requested.region || requested.height ? undefined : requested.width,
+    )
+    const file = page?.drawn ?? source
+    const { page: _number, ...drawn } = requested
+    const { reader: _reader, ...rest } = settings
+    const recipe = page ? drawn : requested
+    const options = page ? rest : settings
     if (recipe.format && !isPictureFormat(recipe.format)) {
-      const file = commandInput(input)
       const facts = await convertToDisk(file, output, recipe, options)
       return { schemaVersion: 1, output, ...facts }
     }
-    const { bytes, ...facts } = await convert(commandInput(input), recipe, options)
+    const { bytes, ...facts } = await convert(file, recipe, options)
     checkName(output, facts.mimeType.slice('image/'.length))
     await writeNewFiles([{ path: output, data: bytes }], signal)
     return { schemaVersion: 1, output, ...facts }

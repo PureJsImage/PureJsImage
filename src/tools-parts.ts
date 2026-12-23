@@ -71,6 +71,7 @@ import * as photo from './convert/single-photo.ts'
 import * as storedPicture from './convert/stored-picture.ts'
 import * as executor from './executor.ts'
 import * as describeDataset from './inspect/describe-dataset.ts'
+import * as drawnPage from './inspect/drawn-page.ts'
 import * as inspect from './inspect/inspect.ts'
 import * as projection from './inspect/projection.ts'
 import * as jpegxlWorker from './jpegxl-worker.ts'
@@ -95,6 +96,7 @@ import * as tiff from './writers/tiff.ts'
  * has nowhere to load them from, so `createTools` imports them as usual. A test names a missing part.
  */
 export const parts: readonly object[] = [
+  drawnPage,
   storedPicture,
   blurBlock,
   calculateBlock,

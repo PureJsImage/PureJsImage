@@ -10,6 +10,7 @@ import {
   type ImageLibrary,
   type ImagePlatform,
 } from '../image-core.ts'
+import { type DrawnPage, isDrawnPage } from '../picture.ts'
 import { rasterSampleBytes } from '../raster.ts'
 import { swapSampleBytes } from '../sample-bytes.ts'
 import { resolveScientificPlaneComponents } from '../scientific/dataset.ts'
@@ -24,6 +25,7 @@ import { selectedSamples } from './component.ts'
 import { axisKey, unitField } from './describe.ts'
 import { discover } from './discover.ts'
 import { displayPicture } from './display-picture.ts'
+import { pageInput } from './drawn-page.ts'
 import {
   checkComponent,
   checkedRegion,
@@ -95,6 +97,7 @@ export interface PreviewPanel extends SheetCell {
 }
 
 export interface PreviewResult {
+  readonly notes?: readonly string[]
   readonly schemaVersion: 1
   readonly width: number
   readonly height: number
@@ -585,13 +588,13 @@ async function nativePreview(
 }
 
 export async function previewWithPlatform(
-  input: ImageInput,
+  input: DrawnPage | ImageInput,
   options: PreviewOptions,
   platform: PreviewPlatform,
 ): Promise<PreviewResult> {
   const bounds = outputBounds(options)
   const execute = (session: Session) => previewIn(session, options, platform, bounds)
-  return withInput(input, options, execute, discover)
+  return withInput(isDrawnPage(input) ? pageInput(input) : input, options, execute, discover)
 }
 
 export async function previewIn(
@@ -605,6 +608,8 @@ export async function previewIn(
   const { image, ...result } = await previewImage(session, options, platform, bounds, codec)
   return {
     schemaVersion: 1,
+    ...(session.opened.kind === 'native' &&
+      session.opened.sampleNote && { notes: [session.opened.sampleNote] }),
     reader: inspection.reader?.id ?? '',
     ...result,
     ...(await encode(image, options)),

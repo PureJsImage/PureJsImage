@@ -1,6 +1,7 @@
 import { throwIfAborted } from '../abort.ts'
 import { invalidInput } from '../errors.ts'
 import type { FormatPlatform } from '../inspect/formats.ts'
+import type { SessionInput } from '../inspect/inspect.ts'
 import { InspectionError, type Session, withInput } from '../inspect/inspect.ts'
 import type { SelectionOptions } from '../inspect/selection.ts'
 import type { InspectionOptions } from '../inspect/types.ts'
@@ -25,7 +26,9 @@ import { eachPlane, failureAt, type Step } from './step.ts'
 
 /** What is needed to open an input again. A chain keeps this and never keeps a file open. */
 export interface Input {
-  resolve(options: SelectionOptions): Promise<{ input: ImageInput; options: InspectionOptions }>
+  resolve(
+    options: SelectionOptions,
+  ): Promise<{ input: ImageInput | SessionInput; options: InspectionOptions }>
   platform(): Promise<FormatPlatform>
 }
 

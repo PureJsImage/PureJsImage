@@ -1,8 +1,9 @@
 # Pictures in a PDF
 
 Use `dataset` for a figure and `page` for a scan. Page 1 is the first page.
-Dataset 0 is the first picture drawn in the file. A page with text or
-drawings needs a PDF program to render it. You can still read its figures.
+Dataset 0 is the first picture drawn in the file. For text and drawings, [draw the whole page](draw-pdf-pages.md).
+Import `openPdfPages` from `purejsimage/pdf-pages`, open the file and pass
+`await paper.draw(3, { width: 952 })` to `convert` or `openView`.
 
 This feature needs a version after 0.29.0.
 
@@ -46,7 +47,9 @@ PNG keeps a figure's mask by default. The last command fills transparent parts w
 In code, use `convert(file, { dataset: 4, format: 'png', background: '#ffffff' })`.
 
 `view`, `preview`, `extract`, `run`, `look` and `compare` take the same two flags. For example,
-`purejsimage compare old.pdf new.pdf --page 3 --align auto` compares page 3 of two scans.
+`purejsimage compare old.pdf new.pdf --page 3 --align auto` compares page 3 of two files.
+The commands `view`, `convert`, `preview` and `compare` draw pages with text or graphics
+automatically. Check the notes. Use `purejsimage text paper.pdf --page 3 --json` for word boxes.
 
 ## Read the report
 
@@ -101,7 +104,7 @@ page on a 64 by 64 sampling grid. Hidden OCR text in render mode 3 is allowed.
 With no choice, a single page opens if it qualifies as a scan. Several pages need a
 choice. The scan flag describes page layout. Decoding can still fail, for example
 on an unsupported color space. Stencils on scans can use DeviceGray, DeviceRGB or
-DeviceCMYK fill colors. Pattern fills need a PDF program.
+DeviceCMYK fill colors. Draw the page to see pattern fills.
 
 For JPEG figures, the reader repeats the last visible chroma sample at the edge.
 For three or four components, the Adobe marker takes precedence over the PDF
@@ -112,7 +115,7 @@ The reader uses the declared white point to convert Lab colors to sRGB.
 
 JPEG rounding, JPEG 2000 reconstruction, color profiles and the way a viewer
 samples image edges can change the pixel values. Keep the PDF for the original
-samples. Skewed scans, tilted clips and general page graphics need a PDF program.
+samples. Draw the page for skewed scans, tilted clips and page graphics.
 So do scans and ink figures with preblended masks, and JPEG or JPEG 2000 pictures
 with a color key.
 

@@ -148,6 +148,8 @@ export function viewCode(
   area: Area,
   overview: string,
   part: string,
+  width: number | undefined,
+  draw: PictureCalls['detail']['give']['draw'],
 ) {
   const { file, ...flags } = path(address)
   const cmd = [
@@ -158,23 +160,54 @@ export function viewCode(
     ...Object.entries(flags).map(([key, n]) => `--${key} ${n}`),
   ].join(' ')
   element('command').textContent = `${cmd}\n${cmd} --zoom ${fields.map((f) => area[f]).join(',')}`
+  const options = `{ for: '${model}' }`
+  const start = width
+    ? `import { openPdfPages } from 'purejsimage/pdf-pages'
+const paper = await openPdfPages(${JSON.stringify(file)})
+const page = await paper.draw(${address.page}, { width: ${width} })
+const view = await openView(page, ${options})
+console.log(view.notes)`
+    : `const view = await openView(${JSON.stringify(path(address))}, ${options})`
+  const detail = draw
+    ? `const zoom = await openView(await paper.draw(${address.page}, ${JSON.stringify(draw)}), ${options})
+console.log(zoom.notes)
+const part = zoom.overview
+await zoom.close()`
+    : `const part = await view.zoom(${JSON.stringify(area)})`
   element('code').textContent = `import { openView } from 'purejsimage'
 import { writeFile } from 'node:fs/promises'
 
-const view = await openView(${JSON.stringify(path(address))}, { for: '${model}' })
+${start}
 console.log(view.hidden, view.overview.tokens, view.overview.scale)
-const part = await view.zoom(${JSON.stringify(area)})
+${detail}${width ? '\npaper.close()' : ''}
 await writeFile('${overview}', view.overview.bytes, { flag: 'wx' })
 await writeFile('${part}', part.bytes, { flag: 'wx' })
 await view.close()`
 }
 
-export function comparisonCode({ before, after, options }: PictureCalls['changes']['ask']) {
+export function comparisonCode(
+  { before, after, options }: PictureCalls['changes']['ask'],
+  drawing: PictureCalls['changes']['give']['drawing'],
+) {
+  const helper =
+    drawing.before || drawing.after
+      ? `import { openPdfPages } from 'purejsimage/pdf-pages'
+async function draw(file, page, width) {
+  const paper = await openPdfPages(file)
+  try { return await paper.draw(page, { width }) } finally { paper.close() }
+}
+`
+      : ''
+  const chosen = (input: Address, width?: number) =>
+    width
+      ? `await draw(${JSON.stringify(path(input).file)}, ${input.page}, ${width})`
+      : JSON.stringify(path(input))
   const code = `import { openImage } from 'purejsimage'
 import { writeFile } from 'node:fs/promises'
 
-const after = ${JSON.stringify(path(after))}
-const changes = openImage(after).compare(${JSON.stringify({ with: path(before), ...options }, null, 2)})
+${helper}const before = ${chosen(before, drawing.before)}
+const after = ${chosen(after, drawing.after)}
+const changes = openImage(after).compare({ with: before, ...${JSON.stringify(options, null, 2)} })
 const [table, picture] = await Promise.all([changes.table(), changes.file()])
 console.log(table.report)
 await writeFile('comparison.png', picture.bytes, { flag: 'wx' })

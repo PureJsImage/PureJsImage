@@ -212,6 +212,9 @@ describe('an app in one file', () => {
       import { ${name} } from './${start}'
       Object.assign(globalThis, { made: ${name}() })`)
     expect(outputFiles[0]?.text).not.toMatch(/\bimport\(/u)
+    expect(
+      Object.keys(metafile.inputs).filter((path) => path.startsWith('src/pdf-pages/')),
+    ).toEqual([])
     const [output] = Object.values(metafile.outputs)
     const used = (path: string) => (output?.inputs[path]?.bytesInOutput ?? 0) > 0
     if (name === 'createTools' || name === 'createConvert') {

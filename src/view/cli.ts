@@ -23,6 +23,7 @@ import { type OpenViewOptions, Viewer, type ViewPicture } from './open-view.ts'
 const string = { type: 'string' } as const
 /** Flags that say which image of the file to read. They belong to the next command too. */
 const selection = {
+  fonts: string,
   page: string,
   dataset: string,
   axes: string,
@@ -211,13 +212,39 @@ export async function viewCommand(args: string[], signal: AbortSignal) {
   const format = values.output === undefined ? undefined : formatOf(values.output)
   const name = nameOf(file)
   try {
-    const input = nodeInput(commandInput(file))
-    const viewer = await Viewer.open(input, await viewOptions(values, name, signal), false)
+    const options = await viewOptions(values, name, signal)
+    const source = commandInput(file)
+    const { commandPage } = await import('../cli/pdf.ts')
+    const page = await commandPage(source, options, values.fonts, { zoom, size: options })
+    const { page: _page, reader: _reader, ...rest } = options
+    const input = nodeInput(page?.drawn ?? source)
+    const viewer = await Viewer.open(
+      input,
+      page ? { ...rest, name: `${name} page ${page.number}` } : options,
+      false,
+    )
     try {
-      const picture = await viewer.picture(zoom, format)
+      const picture = await viewer.picture(page?.detail ? undefined : zoom, format)
       const output = values.output ?? outputName(name, values, picture)
       await write(output, picture.bytes, values.overwrite === true, signal)
-      return report(file, output, picture, viewer, values)
+      const facts = report(file, output, picture, viewer, values)
+      if (!page) return facts
+      facts.zoomHelp =
+        'Use x,y,width,height from text --json or the page grid in fileSize. Small parts are drawn again at a larger scale.'
+      if (!page.detail) return facts
+      const { grid, area, times } = page.detail
+      const position = {
+        x: `${area.x} + floor((px + 0.5) / ${times})`,
+        y: `${area.y} + floor((py + 0.5) / ${times})`,
+      }
+      return {
+        ...facts,
+        fileSize: grid,
+        region: area,
+        position,
+        hidden: 'Only the requested area is shown. Check notes for drawing differences.',
+        shows: `Page ${page.number} of ${name} at ${area.x},${area.y}, drawn at ${times} times the page scale. Note boxes use this larger scale.`,
+      }
     } finally {
       await viewer.close()
     }

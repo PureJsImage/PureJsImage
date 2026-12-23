@@ -87,6 +87,7 @@ await build({
   entryPoints: [
     'src/text/index.ts',
     'src/svg/index.ts',
+    'src/pdf-pages/index.ts',
     'src/placeholder.ts',
     'src/similarity.ts',
     'src/output.ts',
@@ -246,3 +247,26 @@ for (const [input, metadata] of Object.entries(acceleratorResult.metafile.inputs
 console.log(
   `Browser bundle OK (${output.length.toLocaleString()} bytes, 10 default codecs; scientific reader, optional JPEG/PNG/WebP/AVIF WASM, and experimental HEIF/HEIC entries remain explicit)`,
 )
+
+// Inspect every input, including dynamic imports that would ship as separate chunks.
+for (const platform of ['browser', 'node'] as const) {
+  const { metafile } = await build({
+    entryPoints: [
+      'src/browser.ts',
+      'src/blocks/index.ts',
+      'src/tools.ts',
+      'src/readers/pdf.ts',
+      ...(platform === 'node' ? ['src/index.ts', 'src/blocks/node.ts'] : []),
+    ],
+    platform,
+    bundle: true,
+    format: 'esm',
+    splitting: true,
+    outdir: 'dist',
+    write: false,
+    metafile: true,
+  })
+  for (const path of Object.keys(metafile.inputs))
+    if (path.startsWith('src/pdf-pages/'))
+      throw new Error(`${platform} library imports the PDF renderer: ${path}`)
+}

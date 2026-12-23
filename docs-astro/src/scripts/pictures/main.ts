@@ -146,7 +146,11 @@ export function start() {
 
   async function overview(client: Client, address: Address) {
     const model = byId('model', HTMLSelectElement).value
-    const { image, side } = await client.call('overview', { address, model }, { part: say })
+    const { image, side, notes, pageWidth } = await client.call(
+      'overview',
+      { address, model },
+      { part: say },
+    )
     size = image.region
     async function zoom(request: PictureCalls['detail']['ask']) {
       say('Reading the selected part…')
@@ -159,6 +163,8 @@ export function start() {
       element('summary').append(
         h('strong', {}, `${image.width} × ${image.height} pixels for the model`),
         h('p', {}, image.hidden),
+        ...notes.map((note) => h('p', {}, note)),
+        ...(detail.notes ?? []).map((note) => h('p', {}, `Detail at the larger scale. ${note}`)),
       )
       element('places').append(
         h(
@@ -167,7 +173,15 @@ export function start() {
           `Enter file pixels. X and Y start at zero. A drag larger than ${side} × ${side} shows the center at full resolution.`,
         ),
       )
-      viewCode(address, model, detail.image.region, left.filename, right.filename)
+      viewCode(
+        address,
+        model,
+        detail.image.region,
+        left.filename,
+        right.filename,
+        pageWidth,
+        detail.draw,
+      )
       answer.hidden = false
       say(`Showing detail at X ${detail.image.region.x}, Y ${detail.image.region.y}.`)
     }
@@ -224,7 +238,8 @@ export function start() {
       ignore.splice(i, 1)
       void job(render)
     })
-    comparisonCode(request)
+    for (const note of new Set(result.notes)) element('summary').append(h('p', {}, note))
+    comparisonCode(request, result.drawing)
     answer.hidden = false
     say(
       request.options.align
@@ -262,7 +277,7 @@ export function start() {
       const other = second ? await read(second) : info
       pending = undefined
       selections.push(selector(first, info, view ? 'File' : 'Before', false, pair?.[0]))
-      if (!view && !second && info.choices.length < 2 && !info.pages) {
+      if (!view && !second && info.choices.length < 2 && info.pages <= 1) {
         pending = first
         addresses.append(button('Choose a second file', () => files.click()))
         say('Choose or drop the second file to compare it with this one.')

@@ -38,6 +38,7 @@ import * as convertSize from '../convert/size.ts'
 import * as storedPicture from '../convert/stored-picture.ts'
 import * as executor from '../executor.ts'
 import * as inspectDescribeDataset from '../inspect/describe-dataset.ts'
+import * as drawnPage from '../inspect/drawn-page.ts'
 import * as inspectInspect from '../inspect/inspect.ts'
 import * as inspectPlanes from '../inspect/planes.ts'
 import * as inspectProjection from '../inspect/projection.ts'
@@ -56,6 +57,7 @@ import * as writersTiff from '../writers/tiff.ts'
 
 /** What `createConvert` loads when it needs it. An app in one file has nowhere to load it from. */
 export const convertParts: readonly object[] = [
+  drawnPage,
   storedPicture,
   blocksChoice,
   blocksColorPlanes,

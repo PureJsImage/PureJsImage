@@ -1,4 +1,4 @@
-import { type PictureInput, splitPicture } from '../picture.ts'
+import { type DrawnPage, isDrawnPage, type PictureInput, splitPicture } from '../picture.ts'
 import type { ImageInput } from '../source.ts'
 import { discover } from './discover.ts'
 import { acquire } from './inspect.ts'
@@ -60,12 +60,17 @@ export async function extract(
 
 /** Create a bounded display image. For original values use readPoint or extract. */
 export async function preview(
-  input: PictureInput<ImageInput | URL, SelectionOptions>,
+  input: PictureInput<DrawnPage | ImageInput | URL, SelectionOptions>,
   options: PreviewOptions = {},
 ) {
-  const address = splitPicture<ImageInput | URL, PreviewOptions & SelectionOptions>(input, options)
+  const address = splitPicture<DrawnPage | ImageInput | URL, PreviewOptions & SelectionOptions>(
+    input,
+    options,
+  )
   checkOptions('preview', address.options)
-  const source = await inspectionInput(address.file, address.options)
+  const source = isDrawnPage(address.file)
+    ? { input: address.file, options: address.options }
+    : await inspectionInput(address.file, address.options)
   const { previewWithPlatform } = await import('./preview.ts')
   const { browserPlatform } = await import('../browser-platform.ts')
   return previewWithPlatform(source.input, source.options, browserPlatform)

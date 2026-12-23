@@ -1,20 +1,21 @@
 import type { AbortOptions } from '../abort.ts'
 import { invalidInput } from '../errors.ts'
 import { checkKeys } from '../input-keys.ts'
+import { pageInput } from '../inspect/drawn-page.ts'
 import type { FormatPlatform } from '../inspect/formats.ts'
 import { withInput } from '../inspect/inspect.ts'
 import { checkOptions } from '../inspect/options.ts'
 import { previewImage } from '../inspect/preview.ts'
 import { type SelectionOptions, selectedDataset, selectPlane } from '../inspect/selection.ts'
-import { type PictureInput, splitPicture } from '../picture.ts'
-import type { ImageInput } from '../source.ts'
+import { type DrawnPage, isDrawnPage, type PictureInput, splitPicture } from '../picture.ts'
+import type { Source } from '../sheet/read.ts'
 import { negativeOf, normalize } from './features.ts'
 import { isolated, uncertain } from './isolated.ts'
 import { type Location, match, type Result, result } from './match.ts'
 import { judge, type Shift, shift, unsettled } from './shift.ts'
 import { rescale, verify } from './verify.ts'
 
-export type LocateInput<Input> = PictureInput<Input, SelectionOptions>
+export type LocateInput<Input> = PictureInput<DrawnPage | Input, SelectionOptions>
 export interface LocateOptions<Input> extends AbortOptions {
   /** The picture to search. */
   in: LocateInput<Input>
@@ -29,7 +30,6 @@ export interface LocateOptions<Input> extends AbortOptions {
   sheet?: boolean
 }
 
-type Source = { input: ImageInput; options: SelectionOptions }
 async function picture({ input, options }: Source, platform: FormatPlatform, natural = false) {
   return withInput(
     input,
@@ -55,6 +55,10 @@ async function picture({ input, options }: Source, platform: FormatPlatform, nat
         values[i] = channels === 4 ? opaque + ((v - opaque) * Number(data[j + 3])) / opaque : v
       }
       return {
+        note:
+          session.inspection.reader?.id === 'purejsimage/pdf-pages'
+            ? session.inspection.message
+            : undefined,
         width,
         // Recover the gray before contrast normalization. On a retry,
         // replace white behind transparent pixels with the paper gray.
@@ -87,15 +91,25 @@ export async function locateWith<Input>(
   if (options.sheet !== undefined && typeof options.sheet !== 'boolean')
     throw invalidInput('Set "sheet" to true or false.')
   const both = options.signal ? { signal: options.signal } : {}
-  const first = splitPicture<Input, SelectionOptions>(part, { ...both, ...options.part })
-  const second = splitPicture<Input, SelectionOptions>(options.in, { ...both, ...options.whole })
+  const first = splitPicture<DrawnPage | Input, SelectionOptions>(part, {
+    ...both,
+    ...options.part,
+  })
+  const second = splitPicture<DrawnPage | Input, SelectionOptions>(options.in, {
+    ...both,
+    ...options.whole,
+  })
   checkOptions('extract', first.options)
   checkOptions('extract', second.options)
-  const own = await open(first.file, first.options)
+  const resolve = (input: Input | DrawnPage, options: SelectionOptions) =>
+    isDrawnPage(input) ? { input: pageInput(input), options } : open(input, options)
+  const own = await resolve(first.file, first.options)
   const p = await picture(own, platform)
-  const source = await open(second.file, second.options)
+  const source = await resolve(second.file, second.options)
   const w = await picture(source, platform)
-  if (!options.sheet) return placeOf(p, w, source, platform)
+  const notes = [p.note, w.note].flatMap((note) => (note ? [note] : []))
+  const report = (result: Result) => (notes.length ? { ...result, notes } : result)
+  if (!options.sheet) return report(await placeOf(p, w, source, platform))
   const tried: { place: Location; quality: number }[] = []
   const found = await placeOf(p, w, source, platform, (place, quality) =>
     tried.push({ place, quality }),
@@ -110,7 +124,7 @@ export async function locateWith<Input>(
     found.answer === 'unclear' ? best.map(({ place }) => place) : [],
     platform,
   )
-  return { ...found, sheet }
+  return report({ ...found, sheet })
 }
 
 /** Find the place, and measure it again with more pixels if that can help. */
