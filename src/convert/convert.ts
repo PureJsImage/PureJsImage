@@ -232,7 +232,7 @@ async function storedPicture(
     )
     const { format } = codec
     try {
-      const metadata = await codec.metadata(source, imageLimits(limits, codec), signal)
+      const metadata: PhotoMetadata = await codec.metadata(source, imageLimits(limits, codec), signal)
       const id = metadata.displayId ?? format
       return {
         whole: true,
