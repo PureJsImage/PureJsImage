@@ -57,6 +57,7 @@ test('find copies on a phone with keys, reuse the index, zoom and compare a PDF 
   await expect(page.getByRole('dialog')).toContainText('185 × 137 pixels')
   await expect(page.locator('dialog img')).toBeVisible()
   await page.keyboard.press('Escape')
+  await expect(pdf.getByText('Zoom')).toBeFocused()
   const popup = page.waitForEvent('popup', { timeout: 8000 })
   await pdf.getByText('Compare').press('Enter')
   const tab = await popup
