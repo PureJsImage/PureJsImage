@@ -60,7 +60,7 @@ export interface Page {
   /** Pixels for one PDF unit when `page` opens the scan. */
   scale: number
 }
-function multiply([a, b, c, d, e, f]: Matrix, v: number[]): Matrix {
+export function multiply([a, b, c, d, e, f]: Matrix, v: readonly number[]): Matrix {
   const [x = 1, y = 0, z = 0, w = 1, h = 0, k = 0] = v
   const result: Matrix = [
     x * a + y * c,
@@ -101,7 +101,7 @@ const keys = new Map(
     I: 'Interpolate',
   }),
 )
-function inline(l: Lexer, file: File) {
+export function inline(l: Lexer, file: File) {
   const d: Dict = new Map()
   for (;;) {
     const v = l.value()
@@ -185,7 +185,7 @@ function visible(s: State) {
   return r > x && b > y
 }
 
-async function joined(file: File, sources: Stream[]) {
+export async function joined(file: File, sources: Stream[]) {
   const [only] = sources
   if (only && sources.length === 1) return file.program(only)
   const parts: Uint8Array[] = []
@@ -364,7 +364,7 @@ async function content(
 export function pageSize(page: Page) {
   const width = Math.max(1, Math.round(page.width * page.scale)),
     height = Math.max(1, Math.round(page.height * page.scale))
-  bound(width <= 100000 && height <= 100000 && width * height <= 24000000)
+  bound(width <= 100000 && height <= 100000)
   return { width, height }
 }
 /** Can this annotation change how the page looks? Links without a border and closed notes cannot. */
@@ -413,7 +413,8 @@ function classify(file: File, page: Page, figures: Figure[]) {
     }
   }
   if (covered < 0.9 * grid.length) return
-  pageSize(page)
+  const { width, height } = pageSize(page)
+  if (page.count > 1) bound(width * height * 3 <= file.workingBytes)
   page.scan = true
 }
 function pageBox(file: File, value: Value | undefined): Box {
@@ -421,9 +422,19 @@ function pageBox(file: File, value: Value | undefined): Box {
   return [Math.min(x, r), Math.min(y, b), Math.max(x, r), Math.max(y, b)]
 }
 
-export async function readPages(file: File, root: Dict) {
-  const pages: Page[] = [],
-    figures: Figure[] = []
+export async function visitPages(
+  file: File,
+  root: Dict,
+  leaf: (
+    node: Dict,
+    attrs: Dict,
+    matrix: Matrix,
+    width: number,
+    height: number,
+    rotation: number,
+  ) => Promise<void>,
+) {
+  let count = 0
   const seen = new Set<Dict>()
   async function visit(node: Dict, parent: Dict, depth: number) {
     bound(depth <= 48 && seen.size < 20000)
@@ -437,7 +448,7 @@ export async function readPages(file: File, root: Dict) {
       for (const child of kids) await visit(dict(file.get(child)), attrs, depth + 1)
       return
     }
-    bound(pages.length < 10000)
+    bound(++count <= 10000)
     const media = pageBox(file, attrs.get('MediaBox') ?? attrs.get('CropBox'))
     const crop = attrs.has('CropBox') ? pageBox(file, attrs.get('CropBox')) : media
     const x = Math.max(media[0], crop[0]),
@@ -459,6 +470,15 @@ export async function readPages(file: File, root: Dict) {
     bound(Number.isFinite((r - x) * (b - y)) && r - x <= 10000000 && b - y <= 10000000)
     const width = rotation % 180 ? b - y : r - x,
       height = rotation % 180 ? r - x : b - y
+    await leaf(node, attrs, matrix, width, height, rotation)
+  }
+  await visit(dict(file.get(root.get('Pages'))), new Map(), 0)
+  if (!count) bad()
+}
+export async function readPages(file: File, root: Dict) {
+  const pages: Page[] = [],
+    figures: Figure[] = []
+  await visitPages(file, root, async (node, attrs, matrix, width, height, rotation) => {
     const page: Page = {
       page: pages.length + 1,
       width,
@@ -504,8 +524,6 @@ export async function readPages(file: File, root: Dict) {
       page.unsupported = error.code === 'LIMIT_EXCEEDED' ? 'complex' : 'damaged'
     }
     budget.tokens = left - (allowed - Math.max(0, budget.tokens))
-  }
-  await visit(dict(file.get(root.get('Pages'))), new Map(), 0)
-  if (!pages.length) bad()
+  })
   return { pages, figures }
 }

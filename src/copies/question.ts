@@ -3,6 +3,7 @@ import { invalidInput } from '../errors.ts'
 import { compareNames } from '../inspect/collection.ts'
 import type { FormatPlatform } from '../inspect/formats.ts'
 import { features } from '../locate/features.ts'
+import { around } from '../locate/fit.ts'
 import { label } from '../picture-label.ts'
 import { hammingDistance } from '../similarity.ts'
 import type { ImageInput, ImageSource } from '../source.ts'
@@ -90,15 +91,15 @@ function kindOf(a: Entry, b: Entry, { kind, corners, same, turn, mirrored }: Cop
 
 export function place(a: Entry, b: Entry, found: CopyLink): Place {
   const { from: _, to: __, ...link } = found
-  const xs = link.corners.map((p) => p.x)
-  const ys = link.corners.map((p) => p.y)
-  const x = Math.max(0, Math.floor(Math.min(...xs)))
-  const y = Math.max(0, Math.floor(Math.min(...ys)))
-  const width = Math.min(b.facts.width, Math.ceil(Math.max(...xs))) - x
-  const height = Math.min(b.facts.height, Math.ceil(Math.max(...ys))) - y
   const kind = kindOf(a, b, found)
   const { picture, page } = b.facts
-  return { ...link, kind, picture, ...(page ? { page } : {}), box: { x, y, width, height } }
+  return {
+    ...link,
+    kind,
+    picture,
+    ...(page ? { page } : {}),
+    box: around(link.corners, 0, b.facts),
+  }
 }
 
 export async function shortlist(
@@ -172,6 +173,12 @@ export async function lookup(
     misses = 0
   const expanded: string[] = []
   let uncertain = 0
+  // A collection too large for thumbnail matching can have many
+  // scans with the same layout, and the right page can rank below 60 others.
+  // The index has saved page views, so a check is cheap. Before the answer is
+  // "found nowhere", check every candidate up to the limit. After a find,
+  // check strong leads through the first 32.
+  const scans = !hints && catalog.blocks.some((block) => block.views)
   let settled = false
   while (done.size < limit) {
     throwIfAborted(options.signal)
@@ -183,7 +190,9 @@ export async function lookup(
     if (
       preferred === undefined &&
       options.maxChecks === undefined &&
-      ((count > 32 && misses >= (places.length >= 5 ? 10 : places.length ? 2 : 20)) ||
+      ((count > 32 &&
+        misses >= (places.length >= 5 ? 10 : places.length ? 2 : 20) &&
+        !(scans && (!places.length || (done.size < 32 && Number(scores[id]) >= 100)))) ||
         // In a larger collection, a few chance corner matches give little evidence.
         (!places.length &&
           catalog.count - removed.size >= 128 &&
@@ -310,14 +319,14 @@ export async function lookup(
   }
   if (uncertain)
     notes.push(
-      `${uncertain} other ${uncertain === 1 ? 'picture has' : 'pictures have'} similar details, but the pixels do not agree. If you expected one of them, try a larger crop.`,
+      `${uncertain} other ${uncertain === 1 ? 'picture has' : 'pictures have'} similar details, but the pixels do not agree. A larger crop can settle it.`,
     )
   const unchecked = Math.max(0, count - done.size)
   if (unchecked) {
     const left = `${unchecked} ${settled ? 'weaker ' : ''}${unchecked === 1 ? 'candidate was' : 'candidates were'} not checked.`
     notes.push(
       settled
-        ? `The search stopped after ${misses} candidates in a row did not match. ${left} Set maxChecks to ${Math.min(1024, count)} to check more.`
+        ? `The search stopped after ${misses} misses in a row. ${left} Set maxChecks to ${Math.min(1024, count)} for more.`
         : `The search reached its limit of ${limit} checks. ${left} ${limit < 1024 ? `Set maxChecks to ${Math.min(1024, count)} to check more.` : 'Search a smaller collection.'}`,
     )
   }

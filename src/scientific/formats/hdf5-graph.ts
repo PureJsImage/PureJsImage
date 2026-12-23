@@ -1,15 +1,16 @@
 import type { AbortOptions } from '../../abort.ts'
 import { throwIfAborted, waitForPromise } from '../../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
-import { readHdf5DenseGroup, type Hdf5DenseGroupLimits } from './hdf5-dense-group.ts'
-import { readHdf5LegacyGroup, type Hdf5LegacyGroupLimits } from './hdf5-legacy-group.ts'
+import type { Hdf5FileLayer } from './hdf5.ts'
+import { type Hdf5DenseGroupLimits, readHdf5DenseGroup } from './hdf5-dense-group.ts'
+import { type Hdf5LegacyGroupLimits, readHdf5LegacyGroup } from './hdf5-legacy-group.ts'
 import {
-  readHdf5ObjectHeader,
   type Hdf5Link,
   type Hdf5ObjectHeader,
   type Hdf5ObjectHeaderLimits,
+  readHdf5ObjectHeader,
 } from './hdf5-object.ts'
-import type { Hdf5FileLayer } from './hdf5.ts'
+import { numericLimits } from './hdf5-values.ts'
 
 export interface Hdf5ObjectGraphLimits {
   readonly maxObjects?: number
@@ -77,40 +78,8 @@ const defaultLimits: ResolvedGraphLimits = Object.freeze({
   maxMetadataBytes: 67_108_864,
 })
 
-const positiveSafeInteger = (name: string, value: number): number => {
-  if (!Number.isSafeInteger(value) || value < 1) {
-    throw invalidInput(`${name} must be a positive safe integer`)
-  }
-  return value
-}
-
 const resolveLimits = (options: Readonly<Hdf5ObjectGraphLimits>): ResolvedGraphLimits =>
-  Object.freeze({
-    maxObjects: positiveSafeInteger(
-      'HDF5 graph maxObjects',
-      options.maxObjects ?? defaultLimits.maxObjects,
-    ),
-    maxLinks: positiveSafeInteger(
-      'HDF5 graph maxLinks',
-      options.maxLinks ?? defaultLimits.maxLinks,
-    ),
-    maxLinkDepth: positiveSafeInteger(
-      'HDF5 graph maxLinkDepth',
-      options.maxLinkDepth ?? defaultLimits.maxLinkDepth,
-    ),
-    maxSoftLinkTraversals: positiveSafeInteger(
-      'HDF5 graph maxSoftLinkTraversals',
-      options.maxSoftLinkTraversals ?? defaultLimits.maxSoftLinkTraversals,
-    ),
-    maxPathBytes: positiveSafeInteger(
-      'HDF5 graph maxPathBytes',
-      options.maxPathBytes ?? defaultLimits.maxPathBytes,
-    ),
-    maxMetadataBytes: positiveSafeInteger(
-      'HDF5 graph maxMetadataBytes',
-      options.maxMetadataBytes ?? defaultLimits.maxMetadataBytes,
-    ),
-  })
+  numericLimits('HDF5 graph', defaultLimits, options)
 
 const pathBytes = (value: string): number => new TextEncoder().encode(value).byteLength
 

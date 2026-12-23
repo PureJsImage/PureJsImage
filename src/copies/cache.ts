@@ -11,7 +11,7 @@ import {
 } from '../scientific/input-values.ts'
 import { selection } from './address.ts'
 import { damaged, type Store } from './lists.ts'
-import { maxScan, packedView, unpack, whole } from './pack.ts'
+import { maxScan, pack, packedView, unpack, whole } from './pack.ts'
 import type { CopyFile, CopyLink, Entry } from './types.ts'
 
 const maxViews = 128 * 160 * 160
@@ -45,8 +45,15 @@ export function save(batch: Entry[], views: Uint8Array[]) {
       entries: entries.map(({ gray, ...rest }, i) => {
         const original = batch[i]
         const item = { ...rest, w: gray.width, h: gray.height }
-        if (original?.facts.format !== 'PDF' || !original.facts.reduced) return item
-        const view = packedView(original.gray)
+        if (original?.facts.format !== 'PDF') return item
+        // Figures can cost more to reopen than to index. Keep their gray
+        // view losslessly when it fits the same limit as a page.
+        const { gray: image, facts } = original
+        let view = packedView(image)
+        if (!facts.reduced) {
+          if (Math.max(facts.width, facts.height) < 512) return item
+          if (!view && Math.max(image.width, image.height) === 512) view = pack(image)
+        }
         if (!view) return { ...item, scan: null }
         const { width, height, bits, shift = 0 } = view
         if (Math.max(width, height) !== 512 || bits.length > maxScan) return { ...item, scan: null }
@@ -264,7 +271,7 @@ export function load(
     // An older block may have ranked the page with a different ink layer.
     if (details.format === 'PDF' && details.reduced && item.scan === undefined) bad()
     if (item.scan != null) {
-      if (!details.reduced || details.format !== 'PDF') bad()
+      if (details.format !== 'PDF' || Math.max(details.width, details.height) < 512) bad()
       const scan = pageView(item.scan, store, start, end)
       view = scan.read
       start += scan.size

@@ -14,20 +14,14 @@ This needs a version after 0.29.0. In Node.js, put two copies of a photo in
 ```js
 import { findCopies } from 'purejsimage'
 
-const report = await findCopies('photos', {
-  index: 'photos.index',
-  onProgress({ phase, completed, total }) {
-    if (completed === total) console.error(phase, completed)
-  },
-})
+const report = await findCopies('photos', { index: 'photos.index' })
 console.log(report.groups, report.failed, report.notes)
 console.log('Reused', report.reused)
 ```
 
-The two names should appear in one group with a `bytes` link. Run it again.
-Expect two reused files. A list can contain paths or named paths such as
+The two names should appear in one group with a `bytes` link. A second run reuses both. A list can contain paths or named paths such as
 `{ name: 'a.jpg', input: '/photos/a.jpg' }`.
-Pass an `AbortSignal` as `signal` to cancel.
+Pass an `AbortSignal` as `signal` to stop.
 
 ## Find one picture
 
@@ -37,39 +31,41 @@ outside `photos` and search the originals in that folder.
 ```js
 import { findCopies } from 'purejsimage'
 
-const { places, failed, notes } = await findCopies('photos', {
+const { places, truncated, failed, unchecked } = await findCopies('photos', {
   of: 'detail.jpg',
   index: 'photos.index',
 })
 for (const { picture, box, kind, share } of places) {
   console.log(picture, box, kind, share)
 }
-console.log(failed, notes)
+console.log(truncated, failed, unchecked)
 ```
 
-For JSON, run
-`purejsimage copies photos --of detail.jpg --index photos.index`.
-Add `--max-checks 200` when a note says that candidates were not checked. Add `--sheet NEW.png`,
-or `sheet: true` in code for `report.sheet.bytes`, to see up to 20 places next to your picture.
+For JSON, run `purejsimage copies photos --of detail.jpg --index photos.index`.
+Add `--sheet NEW.png`, or `sheet: true` for `report.sheet.bytes`. A sheet shows up to 20 places.
 
 `places` starts with the closest agreement. Each `picture` is a [picture address](https://github.com/PureJsImage/PureJsImage/blob/main/docs/picture-addresses.md).
 A folder gives absolute paths. A list gives back the paths, bytes or files you passed.
-For PDFs, `page` gives the page number.
+`page` is the page of a PDF.
 The `corners` trace the query in pixels from the top left. The integer `box`
-stops at the picture edges.
-Check [`kind`](#read-the-links) before acting.
+stops at the picture edges. Check [`kind`](#read-the-links) before acting.
 
 With `of`, the search follows links and lists matches in `files`.
 `groups` and `links` stay empty.
 
-**An empty list can mean the search stopped early.** Check `unchecked` and
-`notes`. The search can stop after several different pictures fail to match
-or at 128 candidates. Set `maxChecks` to 1 through 1024 to keep checking up
-to that limit. A tiny crop or a repeated pattern can still escape the search.
-Try a larger crop with distinctive details.
+**An empty `places` proves nothing until these are empty or 0:**
 
-Use [`locate`](locate.md) for a cutout on plain paper. On `unclear`, crop one object
-from the page. Search for that crop in the original with `of`.
+| Field | What was left out | What to do |
+| --- | --- | --- |
+| `truncated` | Pictures of `file` after the first `read` | Raise `maxEntriesPerFile` |
+| `failed` | A `file`, or one picture (`name`) | Read `message` |
+| `unchecked` | Candidates after 128 or several misses | Set `maxChecks`, up to 1024 |
+
+Also read `notes`. The search can miss tiny crops, repeated patterns or a small
+part of a big picture. Try a larger one or [`locate`](locate.md).
+
+Use `locate` for a cutout on plain paper. On `unclear`, search for a crop
+of one object with `of`.
 
 ## Zoom into a figure in a PDF
 
@@ -99,8 +95,8 @@ if (first) {
 }
 ```
 
-In a browser pass PDFs and a crop as Files. A visual match estimates the edges. In a test with
-a 1024 by 768 crop of a PDF figure, the box was one pixel off on each axis.
+In a browser pass PDFs and a crop as Files. A visual match estimates the edges,
+so the box can be a pixel off.
 
 ## Pictures in a file
 
@@ -117,22 +113,21 @@ appears once, as its page. DNG files use the camera preview or developed photo.
 
 Every entry in `files` has a `picture` and a `name` such as `paper.pdf#dataset=0`.
 Links use the names. A group has `names` and the addresses in `pictures`.
-Use an address in `of` or in the input list to select a particular picture.
+Use an address in `of` or in the input list to select a picture.
 For example, `findCopies([{ file, dataset: 2 }], { of: crop })` checks just
 that figure. A bare PDF includes its scanned pages and the figures on other pages.
-Group and link names stay relative to the folder.
 
-A note names a file with more than 4096 entries. Set `maxEntriesPerFile` or
-`--max-entries` up to 65536. JPEGs over four megapixels and PDF pages over one
+The search reads up to 4096 entries per file. Raise `maxEntriesPerFile` or
+`--max-entries` up to 65536. A lower limit keeps the entries of an index.
+JPEGs over four megapixels and PDF pages over one
 are read smaller and have `reduced: true`. They match by bytes or view, not
 exact pixels.
 
 ## Read the links
 
-Check `failed` and `notes` first. Other files still get compared. `files` has
-the dimensions, `format` and `byteLength`. A standard JPEG quantization table can
+`files` has the dimensions, `format` and `byteLength`. A standard JPEG quantization table can
 give an estimate in `jpegQuality`. When known, `exifDate` gives the original,
-digitized or modified time, in that order. No time zone is assumed.
+digitized or modified time, in that order.
 
 Each entry in `links` names two files. Its `foundBy` says what found the pair.
 
@@ -162,24 +157,26 @@ starting at the top left of `from`. A scale of 2 doubles the length of a side.
 the turn. `same` is the fraction of blocks with detail that agree. `share` is
 the fraction of the whole source view covered by agreeing blocks.
 
-A group contains files connected by copy links. Its name is the first file
-name in sort order. Two group members can be connected through another file.
+Copy links join a group, sometimes through another file. Its first name in sort order names it.
 `shared` and `variant` links do not join groups. A common crop cannot join two such pages.
 When crops on one sheet have no common area, their positions stay in `links` only.
 Visual matches use brightness and can miss color changes, tiny crops and pictures
 with little unique detail.
+
+After 12 pairs look like separate shots or share at least 65% of the view without grouping,
+the search stops comparing frames within that file. Exact copies still count.
 
 ### Separate shots
 
 A `separate-shot` link has a `reason` and keeps the pair apart. The check looks
 for different capture times, camera image numbers or raw picture dimensions. In
 another photo of a scene, near and far things also move by different amounts.
-The search measures this at any size, in a crop, a turned picture or a page. For
+The search measures this in crops, turned pictures and pages. For
 photos of the same size it compares up to 64 patches of 24 by 24 pixels too.
 
 Edits and changed metadata can trigger this warning. Two shots from the same spot
 can still end up together. A copy has a `reason` when it is too small to tell, or
-when its parts moved a little. Keep the originals until you have seen the files.
+when its parts moved a little. Keep the originals until you check.
 
 ## Scientific files
 
@@ -193,17 +190,22 @@ If the reader needs a choice, extract the desired plane first.
 ## Reuse an index
 
 Give each collection its own private index. Open only indexes you made.
-Use one writer at a time. Give each sheet a new name outside the folder. The index holds names, facts, hashes,
+Give each sheet a new name outside the folder. The index holds names, facts, hashes,
 links, corner lists and thumbnails.
 
-For a large PDF scan or figure, it can also hold a compressed gray view
-with a long side of 512 pixels. Photos outside PDFs add no such data.
-[Search](https://github.com/PureJsImage/PureJsImage/blob/main/docs/pdf.md#limits) can use fewer shades and a smaller JPEG 2000
-ink layer. It opens the PDF for larger checks or if the view exceeds
-100 KiB. Check fine marks with `openView`.
+The first search reads every picture. Later questions take seconds. To follow a long
+search, pass `onProgress({ phase, completed, total, file, page })`. It runs per picture.
+The command reports to stderr every ten seconds, or every second in a terminal.
+If you stop it, run the same command again. It continues from the last save, about
+ten seconds back.
 
-Updates append new parts. Eight parts of one level merge. An interrupted
-write can leave the previous version readable. For damage or an older
+Node waits while another search writes the same index. It makes a hidden lock folder beside
+the index, so keep the index on a local disk. Use one writer at a time in the browser.
+
+For a large PDF scan or figure, the index also keeps a gray view with a long side of up to 512 pixels.
+[Search uses fewer shades](https://github.com/PureJsImage/PureJsImage/blob/main/docs/pdf.md#limits) for scans. Check fine marks with `openView`.
+
+An interrupted write can leave the previous version readable. For damage or an older
 format, check `notes` for a rebuild. If the signature is gone, use a new path.
 
 In a browser import `findCopies` from `purejsimage/browser`. Pass the selected
@@ -224,14 +226,14 @@ reads the query and can reopen candidates to check the pixels.
 ## Space
 
 A test index used 1.62 GB for 1,000 photos and 99,000 modified copies of
-their descriptions. Size depends on the corner count. Old parts
-can remain in the file after updates. A fresh index reclaims that space.
+their descriptions. Old parts can remain in the file after updates. A fresh index
+reclaims that space.
 
 A lookup uses a 4 MiB score table, a 1 MiB directory per active part read in
 turn, and up to 32 read buffers of 48 KiB each. Allow extra memory for decoding,
 the catalog and results. Building or updating the index and listing all groups
 also need the file inventory. For 1,000 photos and 200 copies the first group
-search used about 644 MiB of process memory. Browser byte indexes have a
+search used about 500 MiB of process memory. Browser byte indexes have a
 384 MiB limit and an update can hold both versions. Use a file handle for
 large collections. Split the collection before the index reaches 1,048,576
 entries including removed entries, or 16 MiB of catalog data.

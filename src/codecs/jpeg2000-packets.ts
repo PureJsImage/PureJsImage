@@ -1003,7 +1003,8 @@ export function* codestreamSteps(
       if (partIndex === undefined || partCount === undefined) {
         throw truncatedInput('JPEG 2000 tile-part index is truncated')
       }
-      if (partCount !== 0 && (partCount < 1 || partIndex >= partCount)) {
+      // Some Adobe files have one part more than they declare.
+      if (partCount !== 0 && partIndex > partCount) {
         throw invalidInput('JPEG 2000 tile-part index exceeds its declared count')
       }
       if (tilePartLength === 0) {
@@ -1130,13 +1131,6 @@ export function* codestreamSteps(
         throw invalidInput(`JPEG 2000 tile ${tileIndex} has unconsumed packet data`)
       }
       tile.nextPart += 1
-      if (tile.partCount !== undefined && tile.nextPart === tile.partCount) {
-        if (tile.nextPacket !== tile.packets.length) {
-          throw truncatedInput(
-            `JPEG 2000 tile ${tileIndex} contains ${tile.nextPacket} of ${tile.packets.length} packets`,
-          )
-        }
-      }
       tiles.set(tileIndex, tile)
       position = tileEnd
       continue
@@ -1179,7 +1173,7 @@ export function* codestreamSteps(
     throw invalidInput(`JPEG 2000 contains ${tiles.size} of ${expectedTiles} required tiles`)
   }
   for (const tile of tiles.values()) {
-    if (tile.partCount !== undefined && tile.nextPart !== tile.partCount) {
+    if (tile.partCount !== undefined && tile.nextPart < tile.partCount) {
       throw truncatedInput(
         `JPEG 2000 tile ${tile.index} contains ${tile.nextPart} of ${tile.partCount} tile-parts`,
       )

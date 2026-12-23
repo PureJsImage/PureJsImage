@@ -14,7 +14,13 @@ import { measurementGuideForReader } from '../docs-astro/src/data/measurement-gu
 import { GET as searchIndex } from '../docs-astro/src/pages/search.json.ts'
 import { compare } from '../src/blocks/compare/block.ts'
 import type { Options as BrowserCopiesOptions } from '../src/copies/browser.ts'
-import type { CopyFile, CopyLink, CopyReport, Place } from '../src/copies/types.ts'
+import {
+  type CopyFile,
+  type CopyLink,
+  type CopyReport,
+  entryLimit,
+  type Place,
+} from '../src/copies/types.ts'
 import type { SelectionOptions } from '../src/inspect/selection.ts'
 import type { LocateOptions } from '../src/locate/input.ts'
 import type { Location } from '../src/locate/match.ts'
@@ -103,6 +109,7 @@ const documented: Record<string, { parameters: string[]; fields?: string[] }> = 
         links: true,
         files: true,
         failed: true,
+        truncated: true,
         unchecked: true,
         notes: true,
         reused: true,
@@ -330,6 +337,20 @@ describe('documentation index', () => {
       expect(measurementGuideForReader(`purejsimage/${reader}`)?.href).toBe(`/scientific/${slug}/`)
     }
     expect(measurementGuideForReader('purejsimage/ome-tiff')).toBeUndefined()
+  })
+
+  it('states the default limit of findCopies in every guide', () => {
+    const limit = entryLimit({})
+    const option = methodById('find-copies').parameters?.find(
+      (p) => p.name === 'options.maxEntriesPerFile',
+    )
+    expect(option?.default).toBe(String(limit))
+    expect(readFileSync('docs/find-copies.md', 'utf8')).toContain(`up to ${limit} entries per file`)
+    const tool = readFileSync('docs/copies-tool.md', 'utf8')
+    expect(Array.from(tool.matchAll(/up to ([\d,]+) pictures/g), (m) => m[1])).toEqual([
+      limit.toLocaleString('en-US'),
+      limit.toLocaleString('en-US'),
+    ])
   })
 
   it('separates source-only methods from the published reference', () => {

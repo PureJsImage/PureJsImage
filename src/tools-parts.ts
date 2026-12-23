@@ -66,21 +66,20 @@ import * as pngEncode from './codecs/png-encode.ts'
 import * as pngMetadata from './codecs/png-metadata.ts'
 import * as deflate from './compression/deflate.ts'
 import * as choice from './convert/choice.ts'
-import * as data from './convert/data.ts'
-import * as photo from './convert/photo.ts'
+import * as data from './convert/single-data.ts'
+import * as photo from './convert/single-photo.ts'
 import * as storedPicture from './convert/stored-picture.ts'
 import * as executor from './executor.ts'
-import * as explain from './explain.ts'
 import * as describeDataset from './inspect/describe-dataset.ts'
+import * as drawnPage from './inspect/drawn-page.ts'
 import * as inspect from './inspect/inspect.ts'
 import * as projection from './inspect/projection.ts'
 import * as jpegxlWorker from './jpegxl-worker.ts'
-import * as cf from './netcdf/cf.ts'
-import * as flirFff from './scientific/formats/flir-fff.ts'
+import * as cfProjection from './netcdf/cf-projection.ts'
+import * as flirProbe from './scientific/formats/flir-probe.ts'
 import * as palettes from './scientific/palettes.ts'
 import * as sourceIdentity from './source-identity.ts'
 import * as httpRange from './sources/http-range.ts'
-import * as variants from './variants.ts'
 import * as answers from './view/answers.ts'
 import * as openFile from './view/open-file.ts'
 import * as trace from './view/trace.ts'
@@ -97,6 +96,7 @@ import * as tiff from './writers/tiff.ts'
  * has nowhere to load them from, so `createTools` imports them as usual. A test names a missing part.
  */
 export const parts: readonly object[] = [
+  drawnPage,
   storedPicture,
   blurBlock,
   calculateBlock,
@@ -169,17 +169,15 @@ export const parts: readonly object[] = [
   data,
   photo,
   executor,
-  explain,
   describeDataset,
   inspect,
   projection,
   jpegxlWorker,
-  cf,
-  flirFff,
+  cfProjection,
+  flirProbe,
   palettes,
   sourceIdentity,
   httpRange,
-  variants,
   answers,
   openFile,
   trace,

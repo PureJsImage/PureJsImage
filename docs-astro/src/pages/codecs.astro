@@ -62,7 +62,8 @@ const outputCodecCount = stableCodecs.filter(
             <strong>Why does a recognized file fail to open?</strong>
             <code>open()</code> can identify a file even if the matching codec is missing
             or the file uses an unsupported feature. It also recognizes PDF, SVG and CUR
-            without decoding them. For simple static SVGs, use
+            without decoding them. To draw a PDF page, use
+            <a href="../pdf/"><code>openPdfPages()</code></a>. For simple static SVGs, use
             <a href="../api/#rasterize-svg"><code>rasterizeSvg()</code></a>
             from <code>purejsimage/svg</code> in the repository build.
           </div>

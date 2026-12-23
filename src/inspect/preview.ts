@@ -10,6 +10,7 @@ import {
   type ImageLibrary,
   type ImagePlatform,
 } from '../image-core.ts'
+import { type DrawnPage, isDrawnPage } from '../picture.ts'
 import { rasterSampleBytes } from '../raster.ts'
 import { swapSampleBytes } from '../sample-bytes.ts'
 import { resolveScientificPlaneComponents } from '../scientific/dataset.ts'
@@ -24,6 +25,7 @@ import { selectedSamples } from './component.ts'
 import { axisKey, unitField } from './describe.ts'
 import { discover } from './discover.ts'
 import { displayPicture } from './display-picture.ts'
+import { pageInput } from './drawn-page.ts'
 import {
   checkComponent,
   checkedRegion,
@@ -95,6 +97,7 @@ export interface PreviewPanel extends SheetCell {
 }
 
 export interface PreviewResult {
+  readonly notes?: readonly string[]
   readonly schemaVersion: 1
   readonly width: number
   readonly height: number
@@ -153,10 +156,12 @@ const outputCodec = async (format: 'png' | 'jpeg') =>
 export const previewLibrary = async (platform: PreviewPlatform, format: 'png' | 'jpeg') =>
   createImageLibraryForPlatform([await outputCodec(format)], platform)
 
-const fitPreview = (image: DisplayImage, bounds: Bounds, target?: Bounds) =>
+const fitPreview = (image: DisplayImage, bounds: Bounds, target?: Bounds, size?: Bounds) =>
   target
     ? image.resize({ ...target, fit: 'fill' })
-    : image.resize({ ...bounds, fit: 'inside', withoutEnlargement: true })
+    : size && size.width <= bounds.width && size.height <= bounds.height
+      ? image
+      : image.resize({ ...bounds, fit: 'inside', withoutEnlargement: true })
 
 async function encode(image: DisplayImage, options: PreviewOptions) {
   const jpeg = options.format === 'jpeg'
@@ -257,10 +262,7 @@ async function ordinary(
   }
   const display: DisplayPolicy = { method: 'image', orientation, alpha: alpha(options) }
   const oriented = image.autoOrient()
-  let fitted =
-    region.width <= bounds.width && region.height <= bounds.height
-      ? oriented
-      : fitPreview(oriented, bounds)
+  let fitted = fitPreview(oriented, bounds, undefined, region)
   // Preview pixels are display values. JPEG XL can carry non-byte-aligned color and alpha ranges.
   if (opened.codec[sourceFacts]?.normalizeDepth)
     fitted = fitted.convertPixelFormat({ format: opened.metadata.hasAlpha ? 'rgba8' : 'rgb8' })
@@ -503,7 +505,7 @@ async function nativePreview(
     const layout = planeLayout(native, bounds, limit)
     const { image, display } = await scientificImage(session, library, native, options, layout)
     return {
-      image: fitPreview(image, bounds, native.previewSize),
+      image: fitPreview(image, bounds, native.previewSize, layout),
       selection: native.selection,
       display,
     }
@@ -585,13 +587,13 @@ async function nativePreview(
 }
 
 export async function previewWithPlatform(
-  input: ImageInput,
+  input: DrawnPage | ImageInput,
   options: PreviewOptions,
   platform: PreviewPlatform,
 ): Promise<PreviewResult> {
   const bounds = outputBounds(options)
   const execute = (session: Session) => previewIn(session, options, platform, bounds)
-  return withInput(input, options, execute, discover)
+  return withInput(isDrawnPage(input) ? pageInput(input) : input, options, execute, discover)
 }
 
 export async function previewIn(
@@ -605,6 +607,8 @@ export async function previewIn(
   const { image, ...result } = await previewImage(session, options, platform, bounds, codec)
   return {
     schemaVersion: 1,
+    ...(session.opened.kind === 'native' &&
+      session.opened.sampleNote && { notes: [session.opened.sampleNote] }),
     reader: inspection.reader?.id ?? '',
     ...result,
     ...(await encode(image, options)),

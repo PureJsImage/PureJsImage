@@ -30,7 +30,7 @@ function markText({ noise, more }: Changes, resized: boolean) {
   const mark = noise?.mark
   if (!mark) return 'How small a change can be and still be listed could not be measured here'
   const { side, levels, edge } = mark
-  return `A solid mark of ${side} x ${side} pixels${resized ? ' of this picture' : ''}${edge ? `, at least ${edge} pixels from the edge,` : ''} that is ${levels} of 255 levels darker or lighter would be listed in at least 95 of 100 places. Thin lines, weaker marks and changes of color alone can be missed`
+  return `A solid mark of ${side} x ${side} pixels${resized ? ' of this picture' : ''}${edge ? `, at least ${edge} pixels from the edge,` : ''} that is ${levels} of 255 levels darker or lighter should show at about 95 of 100 places in the area compared. This estimate excludes ignored regions. Thin lines, weaker marks and changes of color alone can be missed`
 }
 
 /** Where the changes are when most pixels differ. Empty when every difference counts. */

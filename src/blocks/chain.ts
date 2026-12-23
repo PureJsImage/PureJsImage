@@ -1,7 +1,7 @@
 import { measurementBuild } from '../analysis/measurements/build-id.generated.ts'
 import { invalidInput } from '../errors.ts'
 import { normalizeOperationJsonObject, type OperationJsonObject } from '../json-value.ts'
-import type { PictureInput } from '../picture.ts'
+import { type DrawnPage, isDrawnPage, type PictureInput } from '../picture.ts'
 import type {
   FileFacts,
   FileResult,
@@ -106,7 +106,7 @@ export interface Opening extends Chain, Promise<Chain> {}
 
 /** Everything that a chain knows. */
 export interface ChainState extends ChainValue {
-  readonly other?: (value: PictureInput<ImageInput | string | URL>) => ChainValue
+  readonly other?: (value: PictureInput<DrawnPage | ImageInput | string | URL>) => ChainValue
   /** Runs the results. It loads with the first one. */
   readonly host: () => Promise<Host>
   readonly blocks: ReadonlyMap<string, Block>
@@ -144,12 +144,13 @@ interface Asked {
   readonly want: Want
 }
 
-function picture(value: unknown): value is PictureInput<ImageInput | string | URL> {
+function picture(value: unknown): value is PictureInput<DrawnPage | ImageInput | string | URL> {
   if (typeof value === 'string') return true
   return (
     typeof value === 'object' &&
     value !== null &&
-    ('file' in value ||
+    (isDrawnPage(value) ||
+      'file' in value ||
       'read' in value ||
       value instanceof Blob ||
       value instanceof Uint8Array ||

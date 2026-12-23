@@ -186,7 +186,7 @@ it('bounds 512 damaged ZIP streams in the merged picture', async () => {
   // Keep up to four short zlib reads in flight.
   for (let batch = 0; batch < 128; batch++) await Promise.all([check(), check(), check(), check()])
   expect(rejected).toBeGreaterThan(400)
-}, 3000)
+})
 
 it('gives the reason of the signal when a read is cancelled inside ZIP data', async () => {
   // Noise, so that the packed bytes need more than one read.

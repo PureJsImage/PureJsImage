@@ -19,6 +19,12 @@ export interface CopyOptions extends AbortOptions {
     file: string
     completed: number
     total: number
+    /** Pictures visited in the current file, including those from a previous run. */
+    entries?: number
+    /** A different process is updating this index. */
+    waiting?: true
+    /** PDF page number, from 1. */
+    page?: number
   }) => void
 }
 export const entryLimit = (options: CopyOptions) => options.maxEntriesPerFile ?? 4096
@@ -105,11 +111,18 @@ export interface CopyReport<T = string> {
    */
   groups: { name: string; pictures: PictureAddress<T>[]; names: string[]; links: CopyLink[] }[]
   links: CopyLink[]
-  /** Files that could not be read. The search went on without them. */
-  failed: { file: string; message: string }[]
+  /**
+   * Files that could not be read, and pictures in a file that could not. `name` is the picture, such
+   * as `paper.pdf#dataset=3`. The search went on without them.
+   */
+  failed: { file: string; name?: string; message: string }[]
+  /**
+   * Files with more pictures than the first `read`. Raise `maxEntriesPerFile` to read them all.
+   */
+  truncated: { file: string; read: number }[]
   /** Possible places that were not checked. Raise `maxChecks` to check them. 0 without `of`. */
   unchecked: number
-  /** Limits that were reached and other reasons why a copy can be missing. */
+  /** What else can explain a missing copy, and what to set to search further. */
   notes: string[]
   /** With `sheet: true`, when a place was found. */
   sheet?: SheetPicture

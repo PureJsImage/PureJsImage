@@ -4,6 +4,15 @@ import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.
 import type { ImageSourceReadOptions } from '../../source.ts'
 import type { Hdf5FileLayer } from './hdf5.ts'
 import type { Hdf5LegacyLinkStorage, Hdf5Link } from './hdf5-object.ts'
+import {
+  allZero,
+  boundedNumber,
+  hasSignature,
+  littleEndianUint16,
+  littleEndianUint32,
+  littleEndianUnsigned,
+  numericLimits,
+} from './hdf5-values.ts'
 
 export interface Hdf5LegacyGroupLimits {
   readonly maxHeapBytes?: number
@@ -79,93 +88,12 @@ const defaultLimits: ResolvedLimits = Object.freeze({
   maxSoftLinkBytes: 65_536,
 })
 
-const positiveSafeInteger = (name: string, value: number): number => {
-  if (!Number.isSafeInteger(value) || value < 1) {
-    throw invalidInput(`${name} must be a positive safe integer`)
-  }
-  return value
-}
-
 const resolveLimits = (options: Readonly<Hdf5LegacyGroupLimits>): ResolvedLimits =>
-  Object.freeze({
-    maxHeapBytes: positiveSafeInteger(
-      'HDF5 legacy group maxHeapBytes',
-      options.maxHeapBytes ?? defaultLimits.maxHeapBytes,
-    ),
-    maxMetadataBytes: positiveSafeInteger(
-      'HDF5 legacy group maxMetadataBytes',
-      options.maxMetadataBytes ?? defaultLimits.maxMetadataBytes,
-    ),
-    maxBtreeNodes: positiveSafeInteger(
-      'HDF5 legacy group maxBtreeNodes',
-      options.maxBtreeNodes ?? defaultLimits.maxBtreeNodes,
-    ),
-    maxBtreeDepth: positiveSafeInteger(
-      'HDF5 legacy group maxBtreeDepth',
-      options.maxBtreeDepth ?? defaultLimits.maxBtreeDepth,
-    ),
-    maxSymbolTableNodes: positiveSafeInteger(
-      'HDF5 legacy group maxSymbolTableNodes',
-      options.maxSymbolTableNodes ?? defaultLimits.maxSymbolTableNodes,
-    ),
-    maxLinks: positiveSafeInteger(
-      'HDF5 legacy group maxLinks',
-      options.maxLinks ?? defaultLimits.maxLinks,
-    ),
-    maxNameBytes: positiveSafeInteger(
-      'HDF5 legacy group maxNameBytes',
-      options.maxNameBytes ?? defaultLimits.maxNameBytes,
-    ),
-    maxSoftLinkBytes: positiveSafeInteger(
-      'HDF5 legacy group maxSoftLinkBytes',
-      options.maxSoftLinkBytes ?? defaultLimits.maxSoftLinkBytes,
-    ),
-  })
-
-const littleEndianUnsigned = (bytes: Uint8Array, offset: number, width: number): bigint => {
-  let value = 0n
-  for (let index = width - 1; index >= 0; index -= 1) {
-    value = (value << 8n) | BigInt(bytes[offset + index] ?? 0)
-  }
-  return value
-}
-
-const littleEndianUint16 = (bytes: Uint8Array, offset: number): number =>
-  (bytes[offset] ?? 0) | ((bytes[offset + 1] ?? 0) << 8)
-
-const littleEndianUint32 = (bytes: Uint8Array, offset: number): number =>
-  ((bytes[offset] ?? 0) |
-    ((bytes[offset + 1] ?? 0) << 8) |
-    ((bytes[offset + 2] ?? 0) << 16) |
-    ((bytes[offset + 3] ?? 0) << 24)) >>>
-  0
+  numericLimits('HDF5 legacy group', defaultLimits, options)
 
 const optionalUnsigned = (bytes: Uint8Array, offset: number, width: number): bigint | undefined => {
   const value = littleEndianUnsigned(bytes, offset, width)
   return value === (1n << BigInt(width * 8)) - 1n ? undefined : value
-}
-
-const boundedNumber = (value: bigint, maximum: number, label: string): number => {
-  if (value > BigInt(maximum)) throw limitExceeded(`${label} ${value} exceeds limit ${maximum}`)
-  if (value > BigInt(Number.MAX_SAFE_INTEGER)) {
-    throw invalidInput(`${label} ${value} exceeds the safe integer range`)
-  }
-  return Number(value)
-}
-
-const hasSignature = (bytes: Uint8Array, signature: string): boolean => {
-  if (bytes.byteLength < signature.length) return false
-  for (let index = 0; index < signature.length; index += 1) {
-    if (bytes[index] !== signature.charCodeAt(index)) return false
-  }
-  return true
-}
-
-const allZero = (bytes: Uint8Array, start: number, end = bytes.byteLength): boolean => {
-  for (let index = start; index < end; index += 1) {
-    if (bytes[index] !== 0) return false
-  }
-  return true
 }
 
 const accountMetadata = (

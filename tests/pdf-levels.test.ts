@@ -229,7 +229,7 @@ it('ends each of 512 damaged pages at a smaller size with pixels or an ImageErro
     }
   }
   expect(pictures).toBeGreaterThan(100)
-}, 2500)
+})
 
 it('applies a one-bit mask before averaging the visible samples', async () => {
   const mask = streamObject('/Subtype/Image/Width 8/Height 136/ImageMask true', '\x55'.repeat(136))

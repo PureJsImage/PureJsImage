@@ -404,6 +404,8 @@ try {
     'dist/analysis/four-d-stem.js',
     'dist/inspect/index.js',
     'dist/inspect/node.js',
+    'dist/pdf-pages/index.js',
+    'dist/pdf-pages/node.js',
     'dist/blocks/index.js',
     'dist/blocks/node.js',
     'dist/convert/index.js',
@@ -461,6 +463,7 @@ try {
     './filters',
     './rgba',
     './svg',
+    './pdf-pages',
     './smart-crop',
     './encode-to-size',
     './variants',
@@ -784,6 +787,15 @@ export { createFourDStemAnalysisBundle, fourDStemOperationParameters, scanDiffra
 export type { DetectorRoi, FourDStemAxisRoles, NavigationRoi } from 'purejsimage/analysis/4d-stem'
 export { inspect } from 'purejsimage/inspect'
 export { inspect as inspectPath } from 'purejsimage/inspect/node'
+import { openPdfPages, type DrawnPage } from 'purejsimage/pdf-pages'
+export async function drawPage(file: string | File) {
+  const paper = await openPdfPages(file)
+  const page: DrawnPage = await paper.draw(1, { width: 1200 })
+  paper.close()
+  await openImage(page).compare({ with: page }).table()
+  await (await openView(page)).close()
+  return convert(page, { format: 'png' })
+}
 import { defineBlock, describeBlocks, openImage, run, StepError } from 'purejsimage/blocks'
 import type { Chain, FileResult, Opening, Program, ProgramPlan, Step, Table, TableRow } from 'purejsimage/blocks'
 export { openImage as openBlocksPath, run as runBlocksPath } from 'purejsimage/blocks/node'

@@ -25,9 +25,10 @@ export function tintRows(
     left: number,
     width: number,
     alpha?: Uint8Array,
+    target?: Uint8Array,
   ) => {
     if (!(data instanceof Uint8Array) || data.length < stride * height) bad()
-    const out = new Uint8Array(width * height * 3)
+    const out = target ?? new Uint8Array(width * height * 3)
     let p = 0
     for (let y = 0; y < height; y++) {
       let bit = y * stride * 8 + left * bits * channels

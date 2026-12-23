@@ -65,6 +65,38 @@ function graySamples(data: Uint8Array, channels: number, bytes: number, line: Fl
   }
 }
 
+function grayBoxes(width: number, height: number, edge: number) {
+  const scale = Math.min(1, edge / Math.max(width, height))
+  const w = Math.max(1, Math.round(width * scale)),
+    h = Math.max(1, Math.round(height * scale))
+  const sums = new Float32Array(w * h)
+  if (width > 8_388_608) throw invalidInput('Choose a picture with rows up to 8388608 pixels wide.')
+  const columns = Uint16Array.from({ length: width }, (_, x) => Math.floor(((x + 0.5) * w) / width))
+  const across = new Uint32Array(w),
+    down = new Uint32Array(h)
+  for (const column of columns) across[column] = Number(across[column]) + 1
+  const line = new Float64Array(width)
+
+  return {
+    line,
+    add(y: number) {
+      const top = Math.floor(((y + 0.5) * h) / height),
+        row = top * w
+      down[top] = Number(down[top]) + 1
+      for (let x = 0; x < width; x++) {
+        const i = row + Number(columns[x])
+        sums[i] = Number(sums[i]) + Number(line[x])
+      }
+    },
+    finish() {
+      for (let y = 0, i = 0; y < h; y++)
+        for (let x = 0; x < w; x++, i++)
+          sums[i] = Number(sums[i]) / (Number(across[x]) * Number(down[y]))
+      return { width: w, height: h, data: normalize(sums) }
+    },
+  }
+}
+
 /**
  * `true` reads a picture again for a comparison, without the digest of its pixels. `detail` never
  * uses a reduced JPEG. A number is the longest side of the gray view, for a closer look.
@@ -99,20 +131,9 @@ async function photograph(
   let type = ''
   let gray: (Gray & { detail?: Uint8Array }) | undefined
   await image[readPixels](options, async (blocks, width, height, format) => {
-    const scale = Math.min(1, edge / Math.max(width, height))
-    const w = Math.max(1, Math.round(width * scale)),
-      h = Math.max(1, Math.round(height * scale))
+    const boxes = grayBoxes(width, height, edge)
+    const { line } = boxes
     const detail = !reduced && width >= 192 && height >= 192 ? new Uint8Array(64 * 576) : undefined
-    const sums = new Float32Array(w * h)
-    if (width > 8_388_608)
-      throw invalidInput('Choose a picture with rows up to 8388608 pixels wide.')
-    const columns = Uint16Array.from({ length: width }, (_, x) =>
-      Math.floor(((x + 0.5) * w) / width),
-    )
-    const across = new Uint32Array(w),
-      down = new Uint32Array(h)
-    for (const column of columns) across[column] = Number(across[column]) + 1
-    const line = new Float64Array(width)
     const { channels, bytesPerSample } = pixelStorage(format)
     const size = channels * bytesPerSample
     type = `${(format.includes('f') ? 'float' : 'uint') + String(bytesPerSample * 8)}/${channels}`
@@ -124,13 +145,7 @@ async function photograph(
           if (!reduced && !verify) digest.update(bytes)
           if (bytesPerSample === 1) grayBytes(bytes, channels, line)
           else graySamples(bytes, channels, bytesPerSample, line)
-          const top = Math.floor(((block.y + y + 0.5) * h) / height),
-            row = top * w
-          down[top] = Number(down[top]) + 1
-          for (let x = 0; x < width; x++) {
-            const i = row + Number(columns[x])
-            sums[i] = Number(sums[i]) + Number(line[x])
-          }
+          boxes.add(block.y + y)
           const patch = detail ? patchRow(block.y + y, height) : -1
           if (patch >= 0 && detail)
             for (let band = 0; band < 8; band++) {
@@ -147,10 +162,7 @@ async function photograph(
         block.release?.()
       }
     }
-    for (let y = 0, i = 0; y < h; y++)
-      for (let x = 0; x < w; x++, i++)
-        sums[i] = Number(sums[i]) / (Number(across[x]) * Number(down[y]))
-    gray = { width: w, height: h, ...(detail ? { detail } : {}), data: normalize(sums) }
+    gray = { ...boxes.finish(), ...(detail ? { detail } : {}) }
   })
   if (!gray) throw invalidInput('The decoder returned no pixels.')
   const { width, height } = selection?.region ?? size
@@ -161,6 +173,50 @@ async function photograph(
     reduced,
     pixels: reduced || verify ? '' : `${type}/${digest.digest()}`,
   }
+}
+
+// A reduced scan already has one RGB sample per cell. Average brightness
+// directly into the search view, without a second color image or an alpha plane.
+async function scanGray(session: Session, selection: SelectionOptions, edge: number) {
+  const options = { ...selection, [searchView]: true }
+  const dataset = await selectedDataset(session, options)
+  const { request } = selectPlane(session, dataset, options, { width: edge, height: edge })
+  const { width, height } = request
+  if (width * height > 1_048_576 || !request.resolutionLevel) return
+  const data = new Uint8Array(width * height)
+  let at = 0
+  for await (const block of dataset.readPlane(request)) {
+    try {
+      if (block.width !== width || block.format.channels !== 3 || block.y * width !== at)
+        throw invalidInput('Incomplete PDF page. Check the file with inspect.')
+      const rgb = block.data
+      for (let y = 0; y < block.height; y++) {
+        for (let p = y * block.stride, end = p + width * 3; p < end; p += 3)
+          data[at++] =
+            (77 * Number(rgb[p]) + 150 * Number(rgb[p + 1]) + 29 * Number(rgb[p + 2]) + 128) >> 8
+      }
+    } finally {
+      block.release?.()
+    }
+  }
+  if (at !== data.length) throw invalidInput('Incomplete PDF page. Check the file with inspect.')
+  const gray = reduce({ width, height, data }, edge)
+  // Most scans already cover the full range. Only stretch the others.
+  let low = 255,
+    high = 0
+  const values = gray.data
+  for (let i = 0; i < values.length && (low || high < 255); i++) {
+    low = Math.min(low, Number(values[i]))
+    high = Math.max(high, Number(values[i]))
+  }
+  if (low === high) values.fill(0)
+  else if (low || high < 255) {
+    const table = new Uint8Array(256)
+    for (let i = low; i <= high; i++) table[i] = Math.round(((i - low) * 255) / (high - low))
+    for (let i = 0; i < values.length; i++) values[i] = Number(table[Number(values[i])])
+  }
+  scanView(gray)
+  return gray
 }
 
 async function plane(
@@ -219,6 +275,15 @@ async function plane(
       ? Math.min(height, Math.max(1, Math.floor(4194304 / (row + 4))))
       : height
     const bytes = new Uint8Array(band * row)
+    // A PDF figure already passes through here in bands. Make the
+    // same boxes as for a photo while all the samples are in hand.
+    const boxes =
+      session.opened.kind === 'native' &&
+      session.opened.pdf &&
+      !capabilities.resolutionLevels &&
+      typeof verify === 'boolean'
+        ? grayBoxes(width, height, edge)
+        : undefined
     const component = new Uint8Array(packed ? band * width * size : 0)
     const digest = platform.sha256?.() ?? new IncrementalSha256()
     for (let y = 0; y < height; y += band) {
@@ -236,8 +301,14 @@ async function plane(
         await copyNativePlane(dataset, plane.request, bytes, width)
       }
       digest.update(bytes.subarray(0, lines * row))
+      if (boxes)
+        for (let j = 0; j < lines; j++) {
+          grayBytes(bytes.subarray(j * row, (j + 1) * row), channels, boxes.line)
+          boxes.add(y + j)
+        }
     }
     pixels = `${sampleType}/${channels}/${digest.digest()}`
+    if (boxes) return { width, height, pixels, gray: boxes.finish(), multi, reduced, note: '' }
   }
   try {
     const scan =
@@ -245,6 +316,10 @@ async function plane(
       typeof verify === 'boolean' &&
       session.opened.kind === 'native' &&
       session.opened.pdf
+    if (scan && options.page !== undefined && options.component === undefined) {
+      const gray = await scanGray(session, selection, edge)
+      if (gray) return { width, height, pixels, gray, multi, reduced, note: '' }
+    }
     const view = scan ? { ...selection, [searchView]: true } : selection
     const { image } = await previewImage(session, view, platform, {
       width: edge,
@@ -294,7 +369,7 @@ function* selections({ inspection, opened }: Session): Generator<Omit<Address, '
   } else if (opened.kind === 'image' && opened.metadata.pictures) {
     for (let dataset = 0; dataset < opened.metadata.pictures.count; dataset++) yield { dataset }
   } else if (
-    inspection.format === 'tiff' ||
+    inspection.reader?.id === 'purejsimage/tiff' ||
     (opened.kind === 'image' && opened.codec[sourceFacts]?.frameGeometry)
   ) {
     if (inspection.datasetCount > 1) {
@@ -339,7 +414,7 @@ export async function describe(
   options: InspectionOptions,
   platform: FormatPlatform,
   limit: number,
-  notes: string[],
+  skipped: { name: string; message: string }[],
   only?: Address | Address[],
   verify: Reading = false,
   stream?: Stream,
@@ -438,9 +513,10 @@ export async function describe(
           throwIfAborted(options.signal)
           if (only || file === name) throw error
           if (error instanceof ImageError && error.code === 'LIMIT_EXCEEDED') meter.beginExecution()
-          notes.push(
-            `${name}${page ? ` on page ${page}` : ''} was skipped. ${error instanceof Error ? error.message : 'Check its format.'}`,
-          )
+          skipped.push({
+            name,
+            message: `${page ? `On page ${page}. ` : ''}${error instanceof Error ? error.message : 'Check its format.'}`,
+          })
           continue
         }
         // Report a read that failed. Then give the next picture the full read budget.

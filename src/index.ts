@@ -8,6 +8,7 @@ export type {
 } from './accelerator.ts'
 export type { CompositeBlend } from './blend.ts'
 export { openImage, run, runMany } from './blocks/open-node.ts'
+export { BufferPool } from './buffer-pool.ts'
 export type {
   BuiltInFormat,
   ChromaSubsampling,
@@ -132,7 +133,7 @@ export type {
   PixelSampleDisplayRange,
   PixelStorageDescriptor,
 } from './pixel.ts'
-export { BufferPool, pixelBytesPerPixel, pixelStorage } from './pixel.ts'
+export { pixelBytesPerPixel, pixelStorage } from './pixel.ts'
 export type { RawData, RawInputOptions } from './raw-input.ts'
 export type { RawPixels } from './raw-output.ts'
 export type { ResizeBoxSession, ResizeFilterRequest, ResizeFilterSession } from './resize.ts'

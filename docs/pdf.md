@@ -1,8 +1,9 @@
 # Pictures in a PDF
 
 Use `dataset` for a figure and `page` for a scan. Page 1 is the first page.
-Dataset 0 is the first picture drawn in the file. A page with text or
-drawings needs a PDF program to render it. You can still read its figures.
+Dataset 0 is the first picture drawn in the file. For text and drawings, [draw the whole page](draw-pdf-pages.md).
+Import `openPdfPages` from `purejsimage/pdf-pages`, open the file and pass
+`await paper.draw(3, { width: 952 })` to `convert` or `openView`.
 
 This feature needs a version after 0.29.0.
 
@@ -46,7 +47,9 @@ PNG keeps a figure's mask by default. The last command fills transparent parts w
 In code, use `convert(file, { dataset: 4, format: 'png', background: '#ffffff' })`.
 
 `view`, `preview`, `extract`, `run`, `look` and `compare` take the same two flags. For example,
-`purejsimage compare old.pdf new.pdf --page 3 --align auto` compares page 3 of two scans.
+`purejsimage compare old.pdf new.pdf --page 3 --align auto` compares page 3 of two files.
+The commands `view`, `convert`, `preview` and `compare` draw pages with text or graphics
+automatically. Check the notes. Use `purejsimage text paper.pdf --page 3 --json` for word boxes.
 
 ## Read the report
 
@@ -101,16 +104,18 @@ page on a 64 by 64 sampling grid. Hidden OCR text in render mode 3 is allowed.
 With no choice, a single page opens if it qualifies as a scan. Several pages need a
 choice. The scan flag describes page layout. Decoding can still fail, for example
 on an unsupported color space. Stencils on scans can use DeviceGray, DeviceRGB or
-DeviceCMYK fill colors. Pattern fills need a PDF program.
+DeviceCMYK fill colors. Draw the page to see pattern fills.
 
 For JPEG figures, the reader repeats the last visible chroma sample at the edge.
-For three-component JPEGs, it honors an explicit PDF ColorTransform when the JPEG
-has no Adobe transform marker. It applies the PDF decode values to gray JPEGs and
-uses the declared white point to convert Lab colors to sRGB.
+For three or four components, the Adobe marker takes precedence over the PDF
+ColorTransform. With four components, Adobe 0 keeps the inks and Adobe 2 converts
+YCCK to CMYK. Without a marker, ColorTransform 1 selects YCCK. The default keeps
+the inks. The PDF can invert all four with `Decode [1 0 1 0 1 0 1 0]`.
+The reader uses the declared white point to convert Lab colors to sRGB.
 
 JPEG rounding, JPEG 2000 reconstruction, color profiles and the way a viewer
 samples image edges can change the pixel values. Keep the PDF for the original
-samples. Skewed scans, tilted clips and general page graphics need a PDF program.
+samples. Draw the page for skewed scans, tilted clips and page graphics.
 So do scans and ink figures with preblended masks, and JPEG or JPEG 2000 pictures
 with a color key.
 
@@ -130,11 +135,18 @@ how a particular ink will look on paper.
 | Type 2 and Type 3 | An exponential curve or a series of functions on successive intervals of one tint. |
 | Type 4 | PDF calculator operators, including conditions. A program may use 64 KiB, 4,096 tokens, 32 levels of braces and 128 stack entries. |
 
+An 8-bit JPEG can carry DeviceCMYK, a four-component ICCBased profile or
+DeviceN inks. More than four inks need separate scans in the JPEG. Some PDF
+viewers show a blank image for these files. DeviceCMYK uses the same conversion
+as other PDF pictures. It interpolates between the 16 solid ink combinations
+measured with `pdfimages`. Viewers can choose different colors.
+
 The reader applies the image's Decode array before the tint function. A color
 key uses the original samples. JPEG 2000 uses the precision in the codestream
 and ignores Decode except on stencils. For JPEG 2000 inks and indices, use
-unsigned components of the same depth, up to 16 components, 3 million pixels
-and 12 million samples. Embedded palettes and channel maps need a PDF program.
+unsigned components of the same depth, up to 16 components. The packed samples,
+RGB result and a tile must fit in memory. Embedded palettes and channel maps
+need a PDF program.
 
 The reader stores the result for each single ink value it sees, up to 256 KiB
 for 16-bit samples. For several inks it keeps 1,024 combinations and checks all
@@ -162,9 +174,10 @@ A figure with a mask has four values per pixel and prints 4096.
 Inspection reads the file into memory. The default metadata budget for
 `inspect` is 64 MiB. For direct reads, set `openPdf(bytes, { maxMetadataBytes })`
 to limit how many bytes the reader can load.
-The reader limits input to 256 MiB, pages to 10,000, figures to 20,000 and a
-decoded image to 24 million pixels. It can read smaller JPEG and JPEG 2000
-levels and small regions of single pictures.
+The reader limits input to 256 MiB, pages to 10,000 and figures to 20,000.
+`maxPixels` counts the original pixels. `maxDecodedBytes` limits the requested
+pixels in bytes. The reader checks the space for rows, tiles or whole pictures
+against `maxWorkingBytes`, up to 110 MiB. The file and the output take extra space.
 
 `preview` can read a scanned page 2, 4 or 8 times smaller. Each
 pixel averages the visible samples under it. The last row and column can
@@ -183,9 +196,12 @@ If a reduced PDF view exceeds 100 KiB compressed, search tries 128 then
 reopens the PDF for checks. Fine strokes and small color changes can be
 harder to find. Use a larger clipping with distinctive detail.
 
-Without a mask, the reader can decode a smaller JPEG or JPEG 2000 picture.
-This is an approximation. Differences can be large near sharp edges.
-Use the full size to check fine marks.
+For a JPEG figure, the reader can decode at half, quarter or eighth size.
+At eighth size it produces about one pixel per 64 source pixels. It reads a
+matching raw, Flate or JPEG mask in bands at its original size. For a scan
+it applies the mask before averaging. Progressive JPEGs and separate scans
+also need space for coefficients. Small JPEG and JPEG 2000 previews can
+differ near sharp edges. Use the full size to check fine marks.
 
 For uncompressed and Flate pictures, the reader converts only the requested
 columns and rows. It also reads whole pictures in bands. This works for a
@@ -207,6 +223,16 @@ For large scans, pass an `ImageSink` as `{ sink }` in the third argument of
 `convert`. Collecting a PNG in memory can take more than 128 MiB above
 the input file. With a sink, the result gives the file size and report
 and the sink receives the bytes as the encoder produces them.
+
+To export a large JPEG figure in bands, save this as `export.mjs` and run
+`node export.mjs paper.pdf`. It replaces `picture.jpg` if it exists.
+
+```js
+import { convert, FileSink } from 'purejsimage'
+
+const sink = new FileSink('picture.jpg')
+await convert(process.argv[2], { dataset: 0, format: 'jpeg' }, { sink })
+```
 
 ## Check a collection
 

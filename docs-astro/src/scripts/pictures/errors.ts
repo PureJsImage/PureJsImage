@@ -40,14 +40,6 @@ export function explainError(text: string, reading: string | undefined) {
     return {
       message: `${reading ?? 'The file'} contains ${text.includes('JSON') ? 'JSON text' : 'a web page'}. Check the download and choose the picture itself.`,
     }
-  if (
-    /PDF program|not a supported scan|no figures|0 figures/u.test(text) &&
-    !/incomplete/u.test(text)
-  )
-    return {
-      message:
-        'This tool can only show PDF scans and figures. To see text or drawings, save the page as a picture in a PDF app and open it here.',
-    }
   if (/working memory|too large|exceeds .*limit|too many pixels/iu.test(text))
     return {
       message:

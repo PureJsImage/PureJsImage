@@ -93,7 +93,15 @@ for (const [name, path] of Object.entries(cdns)) {
       )
       expect(recipe).toEqual(['image/webp', 64])
       const converted = cdn.requests.length
-      expect(cdn.requests.filter((file) => file.includes('/dist/inspect/'))).toEqual([])
+      // Four small files with limits and picture choice are shared. Finding the format of a
+      // scientific file stays out.
+      const inspection = cdn.requests.filter((file) => file.includes('/dist/inspect/'))
+      expect(inspection.map((file) => file.split('/').at(-1)).sort()).toEqual([
+        'describe.js',
+        'geometry.js',
+        'limits.js',
+        'pictures.js',
+      ])
       const reader = await page.evaluate(
         async (bytes) => {
           const { api } = window as unknown as { api: typeof import('purejsimage/browser') }

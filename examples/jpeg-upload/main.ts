@@ -26,4 +26,5 @@ if (picker && status) {
       picker.disabled = false
     }
   }
+  picker.disabled = false
 }

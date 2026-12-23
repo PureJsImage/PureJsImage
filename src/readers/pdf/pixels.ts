@@ -1,5 +1,4 @@
 import { applyRgbIcc, parseRgbIccTransform } from '../../codecs/icc.ts'
-import { integerIdct } from '../../codecs/jpeg-integer-idct.ts'
 import {
   ccittGroup3Steps,
   ccittGroup4Steps,
@@ -8,7 +7,7 @@ import {
 import { invalidInput, unsupportedOperation } from '../../errors.ts'
 import { resolveLimits } from '../../limits.ts'
 import { MemorySource } from '../../source.ts'
-import { inTurns, type Turns } from '../../turns.ts'
+import { inTurns } from '../../turns.ts'
 import { paint, rgb, spaceOf, unsupported } from './colors.ts'
 import type { File } from './file.ts'
 import { bounds, compressedColorKey, type Figure, info, type Page, pageSize } from './pages.ts'
@@ -23,16 +22,15 @@ export interface Area {
   height: number
 }
 async function* compressed(
-  turns: Turns,
+  file: File,
   data: Uint8Array,
   fig: Figure,
   scale: Scale,
   region?: Area,
   stripHeight?: number,
-  color?: string,
-  pdfColorTransform?: 0 | 1,
 ) {
-  const limits = resolveLimits({ maxPixels: 24000000, maxDecodedBytes: 96 << 20 })
+  const turns = file.budget.turns
+  const limits = resolveLimits({ maxPixels: file.maxPixels, maxDecodedBytes: file.workingBytes })
   if (
     fig.encoding === 'JPXDecode' &&
     data[20] === 106 &&
@@ -43,18 +41,9 @@ async function* compressed(
     data = (await import('./jpx.ts')).codestream(data)
   const source = new MemorySource(data)
   const decoder =
-    fig.encoding === 'DCTDecode'
-      ? await (await import('../../codecs/jpeg-decode.ts')).createJpegDecoder(source, limits, {
-          clampChroma: true,
-          ...(pdfColorTransform !== undefined && { pdfColorTransform }),
-          ...(color === 'Lab' && { fullSizeTransform: integerIdct }),
-        })
-      : data[0] === 255 && data[1] === 79
-        ? (await import('../../codecs/jpeg2000-codestream.ts')).codestreamDecoder(data, limits)
-        : await (await import('../../codecs/jpeg2000-file.ts')).createJpeg2000Decoder(
-            source,
-            limits,
-          )
+    data[0] === 255 && data[1] === 79
+      ? (await import('../../codecs/jpeg2000-codestream.ts')).codestreamDecoder(data, limits)
+      : await (await import('../../codecs/jpeg2000-file.ts')).createJpeg2000Decoder(source, limits)
   if (decoder.width !== fig.width || decoder.height !== fig.height) bad()
   const width = region?.width ?? Math.ceil(fig.width / scale),
     height = region?.height ?? Math.ceil(fig.height / scale)
@@ -66,9 +55,7 @@ async function* compressed(
         : decoder.pixelFormat === 'rgba8'
           ? 4
           : unsupported(decoder.pixelFormat)
-  // The JPEG decoder expands a gray frame into three equal components.
-  const single = color === 'gray' && fig.encoding === 'DCTDecode' && channels === 3
-  const count = single ? 1 : channels === 4 ? 3 : channels
+  const count = channels === 4 ? 3 : channels
   const step = stripHeight ?? height
   let result = new Uint8Array(width * Math.min(step, height) * count)
   let rows = 0
@@ -87,13 +74,7 @@ async function* compressed(
           result = new Uint8Array(width * Math.min(step, height - rows) * count)
         }
         let to = (rows++ % step) * width * count
-        if (single) {
-          for (let p = from; p < from + 3 * width; p += 3) {
-            if (block.data[p] !== block.data[p + 1] || block.data[p] !== block.data[p + 2])
-              unsupported('JPEG with unequal gray components')
-            result[to++] = block.data[p] ?? 0
-          }
-        } else if (channels === 4) {
+        if (channels === 4) {
           for (let p = from; p < from + 4 * width; p += 4) {
             if (block.data[p + 3] !== 255) unsupported('JPEG 2000 with alpha')
             result[to++] = block.data[p] ?? 0
@@ -115,49 +96,56 @@ export async function* compressedRgb(
   scale: Scale,
   region?: Area,
   stripHeight?: number,
+  colorKey?: { ranges: number[]; alpha: Uint8Array },
 ) {
   const { source: s, resources, encoding, width, height } = fig
   const d = s.dict
-  bound(width * height <= 24000000)
+  bound(width * height <= file.maxPixels)
   if (d.has('SMaskInData') && d.get('SMaskInData') !== 0)
     unsupported('JPEG 2000 with embedded mask')
   let space = await spaceOf(file, d, resources)
+  if (encoding === 'DCTDecode') {
+    yield* (await import('./jpeg.ts')).jpegRgb(
+      file,
+      fig,
+      space,
+      scale,
+      region,
+      stripHeight,
+      undefined,
+      colorKey,
+    )
+    return
+  }
   const data = await file.data(s, true)
-  // The JPEG Adobe marker takes precedence over this PDF instruction.
-  const transform =
-    encoding === 'DCTDecode'
-      ? file.params(d, file.filters(d).length - 1).get('ColorTransform')
-      : undefined
-  if (transform !== undefined && transform !== 0 && transform !== 1)
-    throw unsupportedOperation('Use a PDF program for this JPEG color transform.')
   const label = space.label ?? space.kind
-  const jpx = encoding === 'JPXDecode'
   // Keep the original indices and inks, including the low byte of a 16-bit tint.
-  if (jpx && (space.channels === 4 || space.tint || space.palette)) {
+  if (space.channels === 4 || space.tint || space.palette) {
     const image = await (await import('./jpx.ts')).componentJpx(
       data,
       width,
       height,
       space.channels,
       label,
-      resolveLimits({ maxDecodedBytes: 96 << 20 }),
+      resolveLimits({ maxPixels: file.maxPixels, maxDecodedBytes: file.workingBytes }),
       file.budget.turns,
     )
-    yield rgb(image.result, width, height, image.bits, space)
+    if (colorKey && colorKey.ranges.length !== image.count * 2) bad()
+    yield rgb(
+      image.result,
+      width,
+      height,
+      image.bits,
+      space,
+      undefined,
+      colorKey?.ranges,
+      colorKey?.alpha,
+    )
     return
   }
-  const images = compressed(
-    file.budget.turns,
-    data,
-    fig,
-    scale,
-    region,
-    stripHeight,
-    space.channels === 1 ? 'gray' : space.kind,
-    transform,
-  )
+  const images = compressed(file, data, fig, scale, region, stripHeight)
   // ISO 32000-1 table 89 ignores Decode for JPX except for stencils.
-  const hasDecode = d.has('Decode') && (!jpx || fig.stencil)
+  const hasDecode = d.has('Decode') && fig.stencil
   const profile =
     space.kind === 'rgb' && space.profile && !hasDecode
       ? parseRgbIccTransform(space.profile)
@@ -168,7 +156,19 @@ export async function* compressedRgb(
     if (image.count !== space.channels)
       unsupported(`${label} with ${image.count} compressed components`)
     const decode = hasDecode ? file.nums(d.get('Decode'), space.channels * 2) : undefined
-    if (image.count === 3 && space.kind === 'rgb' && !decode) {
+    if (colorKey) {
+      if (colorKey.ranges.length !== image.count * 2 || stripHeight || scale !== 1) bad()
+      yield rgb(
+        image.result,
+        image.width,
+        image.height,
+        8,
+        space,
+        decode,
+        colorKey.ranges,
+        colorKey.alpha,
+      )
+    } else if (image.count === 3 && space.kind === 'rgb' && !decode) {
       if (profile) applyRgbIcc(image.result, profile)
       yield image.result
     } else yield rgb(image.result, image.width, image.height, 8, space, decode)
@@ -198,6 +198,7 @@ async function stored(file: File, fig: Figure) {
   const { channels } = space
   const row = Math.ceil((width * bits * channels) / 8)
   const expected = row * height
+  bound(expected <= file.workingBytes)
   const decode = d.has('Decode') ? file.nums(d.get('Decode'), channels * 2) : undefined
   let data: Uint8Array
   if (encoding === 'JBIG2Decode') {
@@ -226,7 +227,10 @@ async function stored(file: File, fig: Figure) {
 /** The samples of a figure with one bit for each pixel, eight in a byte. */
 export async function packedBits(file: File, fig: Figure) {
   if (fig.bits !== 1 || fig.encoding === 'DCTDecode' || fig.encoding === 'JPXDecode') return
-  bound(fig.width * fig.height <= 24000000)
+  bound(
+    fig.width * fig.height <= file.maxPixels &&
+      Math.ceil(fig.width / 8) * fig.height <= file.workingBytes,
+  )
   const bits = await stored(file, fig)
   if (bits.space.channels !== 1) return
   if (bits.data.length < bits.row * fig.height) bad()
@@ -245,7 +249,7 @@ export async function decode(
   const width = fig.width,
     height = fig.height,
     n = width * height
-  bound(n <= 24000000)
+  bound(n <= file.maxPixels)
   const mask = layer && !stream(file.get(d.get('SMask'))) ? file.get(d.get('Mask')) : null
   if (encoding === 'DCTDecode' || encoding === 'JPXDecode') {
     if (Array.isArray(mask)) throw unsupportedOperation(compressedColorKey)
@@ -253,12 +257,13 @@ export async function decode(
       return { pixels, alpha: undefined }
     bad()
   }
+  bound(n * 3 <= file.workingBytes)
   const { data, row, space, decode } = await stored(file, fig)
   const { channels } = space
   const key = Array.isArray(mask) ? file.nums(mask, channels * 2) : undefined
-  const alpha = key ? new Uint8Array(n).fill(255) : undefined
   const expected = row * height
-  bound(expected + n * 3 <= 96 << 20)
+  bound(expected + n * (key ? 4 : 3) <= file.workingBytes)
+  const alpha = key ? new Uint8Array(n).fill(255) : undefined
   if (
     bits === 1 &&
     channels === 1 &&
@@ -322,8 +327,8 @@ export async function withOpacity(file: File, fig: Figure, scale: Scale) {
   const step = plain ? 1 : 3
   // A wide picture with a tall mask reads each opacity many times.
   bound(
-    across * down <= 24000000 &&
-      pixels.length + step * across * down <= 110 << 20 &&
+    across * down <= file.maxPixels &&
+      pixels.length + width * height + step * across * down <= file.workingBytes &&
       Math.max(width, across) * Math.max(height, down) <= 120000000,
   )
   const opacity = plain
@@ -383,6 +388,7 @@ export function plain(page: Page, fig: Figure, allowMask = false) {
 }
 export async function compose(file: File, page: Page, layers: Figure[]) {
   const { width, height } = pageSize(page)
+  bound(width * height * 3 <= file.workingBytes)
   const out = new Uint8Array(width * height * 3).fill(255)
   const sx = width / page.width,
     sy = height / page.height
@@ -418,7 +424,7 @@ export async function compose(file: File, page: Page, layers: Figure[]) {
     const stride = Math.ceil(mw / 8)
     bound(
       work <= 120000000 &&
-        out.length + 4 * w * h + (packed ? stride * mh : 4 * mw * mh) <= 110 << 20,
+        out.length + 4 * w * h + (packed ? stride * mh : 4 * mw * mh) <= file.workingBytes,
     )
     const { pixels, alpha } = await decode(file, fig, true)
     const opacity =

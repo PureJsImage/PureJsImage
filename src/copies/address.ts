@@ -52,7 +52,7 @@ export function selection(value: unknown): Selection {
 export function refuseUrl(file: unknown) {
   if (file instanceof URL || (typeof file === 'string' && /^https?:/iu.test(file)))
     throw invalidInput(
-      'findCopies does not take URLs. Pass a folder, paths, bytes or File objects. Download files from the web first.',
+      'findCopies does not take URLs. Download the files first and pass their folder, paths or bytes.',
     )
 }
 export function split<T>(item: Question<T>) {

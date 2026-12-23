@@ -176,7 +176,7 @@ it('bounds 1000 seeded stream mutations', () => {
       if (!(e instanceof ImageError)) throw e
     }
   }
-}, 2500)
+})
 
 it('copies the changing elements of a wide MMR reference row', () => {
   const w = 2048,

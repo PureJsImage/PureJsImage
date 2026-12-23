@@ -313,20 +313,22 @@ console.log(all.rowCount, all.failed.length)`,
     name: 'locate',
     runtime: 'Node.js',
     unreleased: true,
-    signature: 'locate(part: ImageInput | URL, options: LocateOptions): Promise<LocateResult>',
+    signature:
+      'locate(part: ImageInput | URL | PictureAddress | DrawnPage, options: LocateOptions): Promise<LocateResult>',
     summary:
       'Find a picture inside another one, also when it was resized, turned, mirrored or saved again.',
     parameters: [
       {
         name: 'part',
-        type: 'ImageInput | URL | PictureAddress',
+        type: 'ImageInput | URL | PictureAddress | DrawnPage',
         description:
           'The crop or copy to look for. An address such as `{ file, page: 2 }` names one picture of a file.',
       },
       {
         name: 'options.in',
-        type: 'ImageInput | URL | PictureAddress',
-        description: 'The picture to search.',
+        type: 'ImageInput | URL | PictureAddress | DrawnPage',
+        description:
+          'The picture to search. For a whole PDF page, pass the result of `await paper.draw(3)`.',
       },
       {
         name: 'options.part, options.whole',
@@ -546,8 +548,15 @@ if (found.answer === 'yes') {
       },
       {
         name: 'failed',
-        type: '{ file, message }[]',
-        description: 'Files that could not be read. The other files are still compared.',
+        type: '{ file, name?, message }[]',
+        description:
+          'Files that could not be read, and single pictures of a file with their `name`. The others are still compared.',
+      },
+      {
+        name: 'truncated',
+        type: '{ file, read }[]',
+        description:
+          'Files with more pictures than the first `read`. Raise `maxEntriesPerFile` to read them all.',
       },
       {
         name: 'unchecked',
@@ -558,7 +567,7 @@ if (found.answer === 'yes') {
       {
         name: 'notes',
         type: 'string[]',
-        description: 'What was skipped or rebuilt, and what to set to check more.',
+        description: 'What else can explain a missing copy, and what to set to check more.',
       },
       {
         name: 'reused',
@@ -602,16 +611,87 @@ for (const place of places) console.log(place.picture, place.box)`,
     },
   },
   {
+    id: 'open-pdf-pages',
+    name: 'openPdfPages',
+    runtime: 'Node.js',
+    unreleased: true,
+    signature: 'openPdfPages(input: ImageInput, options?: OpenOptions): Promise<PdfPages>',
+    summary:
+      'Draw a PDF page or read its words and their boxes. Import from `purejsimage/pdf-pages` in Node.js and browsers.',
+    parameters: [
+      {
+        name: 'input',
+        type: 'ImageInput',
+        description:
+          'A File, Blob, ArrayBuffer, Uint8Array or ImageSource. Node.js also takes a path.',
+      },
+      {
+        name: 'options.fonts',
+        type: "Record<string, Uint8Array> | 'system'",
+        description:
+          'Fonts for a PDF without its own: font bytes by name, or `system` in Node.js for the fonts of the computer.',
+      },
+      {
+        name: 'options.limits',
+        type: 'InspectionLimits',
+        description: 'Limit input bytes, working memory, pixels and decoded bytes.',
+      },
+      signal,
+    ],
+    returns: 'An open PDF. Page numbers start at one.',
+    fields: [
+      { name: 'pages', type: 'array', description: 'Page numbers, rotations and sizes in points.' },
+      {
+        name: 'draw(page, options)',
+        type: 'Promise<DrawnPage>',
+        description:
+          'Choose width, height or scale and an optional region in scaled pixels. Pass the result to convert, openView or openImage.',
+      },
+      {
+        name: 'text(page, options)',
+        type: 'Promise<{ width, height, lines, notes }>',
+        description:
+          'Use the same size as draw. Each word in lines has the form [text, x, y, width, height] in pixels of the result.',
+      },
+      {
+        name: 'close()',
+        type: 'void',
+        description: 'Release the document. A drawn page stays readable.',
+      },
+    ],
+    example: `import { openPdfPages } from 'purejsimage/pdf-pages'
+import { convert } from 'purejsimage'
+import { writeFile } from 'node:fs/promises'
+
+const paper = await openPdfPages('paper.pdf')
+try {
+  const page = await paper.draw(1, { width: 952 })
+  console.log(page.notes)
+  await writeFile('page.png', (await convert(page, { format: 'png' })).bytes)
+} finally {
+  paper.close()
+}`,
+    expected:
+      'With paper.pdf in the working directory, this writes page.png at 952 pixels wide and prints any drawing notes.',
+    pitfall:
+      'Check notes for missing fonts or skipped details. A scan without a text layer needs OCR.',
+    memory:
+      'The reader holds the PDF in memory and draws RGB bands. Pass a region to draw just a detail.',
+    related: ['inspect', 'convert', 'open-view'],
+    source: 'src/pdf-pages/index.ts',
+    guide: { href: packageGuide('draw-pdf-pages'), label: 'Zoom, fonts and word boxes' },
+  },
+  {
     id: 'open-view',
     name: 'openView',
     runtime: 'Node.js',
     unreleased: true,
     signature:
-      'openView(input: ImageInput | URL | PictureAddress, options?: OpenViewOptions): Promise<OpenView>',
+      'openView(input: ImageInput | URL | PictureAddress | DrawnPage, options?: OpenViewOptions): Promise<OpenView>',
     summary:
       'Show a large image to a vision model. Gives an overview, says what is too small to read in it, and zooms.',
     parameters: [
-      { ...input, type: 'ImageInput | URL | PictureAddress' },
+      { ...input, type: 'ImageInput | URL | PictureAddress | DrawnPage' },
       {
         name: 'options.for',
         type: 'string',
@@ -768,7 +848,7 @@ await view.close()`,
       'A position that a model reads from a picture counts pixels of that picture. Convert it with `toFile()`.',
     memory:
       "Check `view.notes` for repeated reads if smaller copies exceed the memory limit. In code only, `store: 'disk'` can use temporary storage until `close()`. Allow up to 4/3 of the decoded image size on disk. Reads can be slower and cached pages can still count as memory.",
-    related: ['find-copies', 'preview', 'open-image'],
+    related: ['find-copies', 'preview', 'open-image', 'open-pdf-pages'],
     source: 'src/view/open-view.ts',
     guide: {
       href: packageGuide('view'),
@@ -786,9 +866,9 @@ await view.close()`,
     parameters: [
       {
         name: 'with',
-        type: 'ImageInput | URL | PictureAddress | Chain',
+        type: 'ImageInput | URL | PictureAddress | DrawnPage | Chain',
         description:
-          'The earlier picture. Pass a file, an address such as `{ file, page: 2 }`, or steps from `openImage()`.',
+          'The earlier picture. Pass a file, a drawn page, an address such as `{ file, page: 2 }` or steps from `openImage()`.',
       },
       {
         name: 'align',

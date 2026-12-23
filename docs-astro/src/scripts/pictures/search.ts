@@ -1,5 +1,5 @@
 // Worker calls. Keep the index as an in-memory File so a new question can read slices.
-import { findCopies, inspect, openImage, openView } from 'purejsimage/browser'
+import { findCopies, openImage, openView } from 'purejsimage/browser'
 import type { Area, LocalFile } from '../app/protocol.ts'
 import type { Address } from './work.ts'
 
@@ -80,6 +80,7 @@ function csv(report: Report) {
   const row = (...values: (string | number | undefined)[]) => rows.push(values.map(cell).join(','))
   row(
     'file',
+    'page',
     'group',
     'width',
     'height',
@@ -94,11 +95,27 @@ function csv(report: Report) {
   )
   const groups = new Map<string, string>()
   for (const group of report.groups) for (const name of group.names) groups.set(name, group.name)
+  const pages = new Map(report.files.map((f) => [f.name, f.page]))
   for (const f of report.files)
-    row(f.name, groups.get(f.name), f.width, f.height, f.byteLength, '', '', '', '', '', '', f.note)
+    row(
+      f.name,
+      f.page,
+      groups.get(f.name),
+      f.width,
+      f.height,
+      f.byteLength,
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+      f.note,
+    )
   for (const link of report.links)
     row(
       link.from,
+      pages.get(link.from),
       groups.get(link.from),
       '',
       '',
@@ -111,7 +128,7 @@ function csv(report: Report) {
       '',
       link.reason,
     )
-  for (const { picture, box, kind, reason } of report.places) {
+  for (const { picture, page: at, box, kind, reason } of report.places) {
     const { file, page, dataset, frame } = picture
     const name =
       page !== undefined
@@ -121,16 +138,32 @@ function csv(report: Report) {
           : frame !== undefined
             ? `${file}#frame=${frame}`
             : file
-    row(name, '', '', '', '', kind, '', box.x, box.y, box.width, box.height, reason)
+    row(name, at, '', '', '', '', kind, '', box.x, box.y, box.width, box.height, reason)
   }
-  for (const { file, message } of report.failed)
-    row(file, '', '', '', '', 'failed', '', '', '', '', '', message)
-  for (const note of report.notes) row('', '', '', '', '', 'note', '', '', '', '', '', note)
+  for (const { file, name = file, message } of report.failed)
+    row(name, '', '', '', '', '', 'failed', '', '', '', '', '', message)
+  for (const { file, read } of report.truncated)
+    row(
+      file,
+      '',
+      '',
+      '',
+      '',
+      '',
+      'truncated',
+      '',
+      '',
+      '',
+      '',
+      '',
+      `Read the first ${read} pictures.`,
+    )
+  for (const note of report.notes) row('', '', '', '', '', '', 'note', '', '', '', '', '', note)
   return new Blob([rows.join('\r\n')], { type: 'text/csv;charset=utf-8' })
 }
 
 export async function previewCopy(
-  { address, area, pdf }: { address: Address; area?: Area; pdf?: boolean },
+  { address, area }: { address: Address; area?: Area },
   signal: AbortSignal,
 ) {
   const view = await openView(address, {
@@ -141,10 +174,6 @@ export async function previewCopy(
   try {
     const part = area ? await view.zoom(area) : view.overview
     if (area && part.scale > 1) throw new Error('Choose a smaller part to see it at full size.')
-    const page =
-      pdf && address.dataset !== undefined
-        ? (await inspect(address.file)).datasets.find((d) => d.index === address.dataset)?.pdf?.page
-        : undefined
     // A model can read a long picture in strips. A box needs a continuous preview.
     const image =
       part.position.length > 1
@@ -155,7 +184,7 @@ export async function previewCopy(
     const first = part.toFile(0, 0),
       last = part.toFile(part.width - 1, part.height - 1)
     const blob = new Blob([Uint8Array.from(image.bytes)], { type: image.mimeType })
-    return { blob, page, flipY: first.y > last.y, flipX: first.x > last.x }
+    return { blob, flipY: first.y > last.y, flipX: first.x > last.x }
   } finally {
     await view.close()
   }

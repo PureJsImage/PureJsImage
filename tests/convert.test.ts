@@ -454,6 +454,15 @@ describe('a background in every picture format', () => {
       1,
     )
     expect([...actual]).toEqual([62, 513, 26728, 10, 30, 40, 64512, 129, 65534])
+    const limited = await convert(input, {
+      accept: ['png'],
+      background: '#000000',
+      maxBytes: 1024,
+    })
+    if (!limited.program) throw Error('Missing program')
+    const again = await replay(input, limited.program).results()
+    if (!again.picture?.bytes) throw Error('Missing picture')
+    expect(await raw16(sharp(again.picture.bytes))).toEqual(actual)
   })
 
   it('checks opacity before passing through a fitting file and ignores pixels outside the region', async () => {

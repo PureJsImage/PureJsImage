@@ -14,11 +14,20 @@ interface Block {
   length: number
   views?: number
   count: number
+  /** The longest side in pixels, if it is over `largeSide`. */
+  large?: number
 }
+
+// A view of 512 pixels shows such a picture at less than 1/16 of its size.
+const largeSide = 8192
+
+const notSearched = 'Text and drawings of a PDF are not searched.'
 
 interface CutNote {
   file: string
   message: string
+  /** Just this picture of the file could not be read. */
+  name?: string
   limit?: number
 }
 
@@ -35,8 +44,6 @@ export interface Catalog {
   links: CopyLink[]
   linked: [string, number][]
   grouped: boolean
-  /** All files were read once. Before that nobody reads the index, and it can still be made smaller. */
-  complete: boolean
 }
 
 export function empty(): Catalog {
@@ -52,28 +59,35 @@ export function empty(): Catalog {
     links: [],
     linked: [],
     grouped: false,
-    complete: false,
   }
 }
 /** Files without pictures were read, so they are no failures. The index keeps them with those. */
-export function outcome({ failed }: Catalog) {
+export function outcome({ failed, notes }: Catalog) {
   const bare = failed.filter((f) => f.message === noPictures).map((f) => f.file)
   const more = bare.length > 10 ? ` and ${bare.length - 10} more` : ''
   return {
-    failed: failed
-      .filter((f) => f.message !== noPictures)
-      .map(({ file, message }) => ({ file, message })),
-    notes: bare.length
-      ? [
-          `No pictures in ${bare.slice(0, 10).join(', ')}${more}. Text and drawings of a PDF are not searched.`,
-        ]
-      : [],
+    failed: [
+      ...failed
+        .filter((f) => f.message !== noPictures)
+        .map(({ file, message }) => ({ file, message })),
+      ...notes.flatMap(({ file, name, message }) => (name ? [{ file, name, message }] : [])),
+    ],
+    truncated: notes.flatMap(({ file, limit }) => (limit ? [{ file, read: limit }] : [])),
+    notes: [
+      ...notes.flatMap((n) => (n.name ? [] : [n.message])),
+      ...(bare.length
+        ? [`No pictures in ${bare.slice(0, 10).join(', ')}${more}. ${notSearched}`]
+        : []),
+    ],
   }
 }
 
-export function nothingFound({ count, removed }: Catalog) {
+export function nothingFound({ count, removed, blocks }: Catalog) {
   const pictures = count - removed.length
-  return `No place was confirmed. The search covered ${pictures} ${pictures === 1 ? 'picture' : 'pictures'}. Text and drawings of a PDF are not searched. If you expected a match, check the selected files or try a larger crop with more detail.`
+  const side = Math.max(...blocks.map((b) => b.large ?? 0))
+  const large =
+    side > 0 ? ` Search the picture of ${side} pixels with \`locate\` for small parts.` : ''
+  return `No place was confirmed in ${pictures} ${pictures === 1 ? 'picture' : 'pictures'}. ${notSearched} Check the selected files or try a larger crop with more detail.${large}`
 }
 
 /** Files with more pictures that this limit lets us read, and how many the index has. */
@@ -84,7 +98,7 @@ export function cutShort({ notes }: Catalog, limit: number) {
 }
 
 // Another number for every change of the fields, so that an index of an earlier version is rebuilt.
-const magic = 0x35595043
+const magic = 0x37595043
 const header = 64
 const maxManifest = 16 * 1024 * 1024
 
@@ -110,7 +124,8 @@ function parse(bytes: Uint8Array, generation: number, offset: number): Catalog {
       length = index(item.length),
       views = index(item.views ?? 0),
       count = index(item.count),
-      start = index(item.start)
+      start = index(item.start),
+      large = index(item.large ?? 0)
     if (
       start !== next ||
       !count ||
@@ -122,7 +137,14 @@ function parse(bytes: Uint8Array, generation: number, offset: number): Catalog {
     )
       damaged()
     next += count
-    return { offset: position, length, count, start, ...(views && { views }) }
+    return {
+      offset: position,
+      length,
+      count,
+      start,
+      ...(views && { views }),
+      ...(large && { large }),
+    }
   })
   const count = index(raw.count)
   if (parts.length > 64 || count !== next || count > capacity || typeof raw.inventory !== 'string')
@@ -140,6 +162,7 @@ function parse(bytes: Uint8Array, generation: number, offset: number): Catalog {
       return {
         file: requiredString(item.file, 'file'),
         message: requiredString(item.message, 'message'),
+        ...(item.name === undefined ? {} : { name: requiredString(item.name, 'name') }),
         ...(item.limit === undefined ? {} : { limit: index(item.limit) }),
       }
     }),
@@ -150,7 +173,6 @@ function parse(bytes: Uint8Array, generation: number, offset: number): Catalog {
     }),
     links: arrayValue(raw.links, 'links').map(readLink),
     grouped: raw.grouped === true,
-    complete: raw.complete === true,
   }
 }
 
@@ -187,11 +209,10 @@ export async function openCatalog(store: Store) {
   }
   return newest ?? damaged()
 }
-// Before the first complete index there are no readers. Close the gaps left by
-// intermediate merges in file order, so a write never overtakes a read.
-// Later commits can only append and publish a root.
+// Compact only before the first saved root. Moving its blocks would
+// make a checkpoint unreadable if the process stopped during this copy.
 async function pack(store: Store, catalog: Catalog, signal?: AbortSignal) {
-  if (catalog.complete || !store.truncate || !catalog.parts.some((p) => p.level)) return
+  if (catalog.generation || !store.truncate || !catalog.parts.some((p) => p.level)) return
   const ranges = [...catalog.blocks, ...catalog.parts]
   const from = (r: Block | Part) => ('offset' in r ? r.offset : r.start)
   ranges.sort((a, b) => from(a) - from(b))
@@ -227,7 +248,6 @@ export async function saveProgress(store: Store, catalog: Catalog, unfinished: C
 
 export async function commit(store: Store, catalog: Catalog, signal?: AbortSignal) {
   await pack(store, catalog, signal)
-  catalog.complete = true
   await write(store, catalog, signal)
 }
 
@@ -267,12 +287,14 @@ export async function append(
     const views: Uint8Array[] = []
     const data = save(entries, views)
     const size = views.reduce((n, v) => n + v.length, 0)
+    const large = Math.max(...entries.map(({ facts }) => Math.max(facts.width, facts.height)))
     catalog.blocks.push({
       start: catalog.count,
       count: entries.length,
       offset: store.size,
       length: data.length,
       ...(size && { views: size }),
+      ...(large > largeSide && { large }),
     })
     catalog.count += entries.length
     await store.write(store.size, data)

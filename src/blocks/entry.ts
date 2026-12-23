@@ -2,7 +2,13 @@ import { invalidInput } from '../errors.ts'
 import type { SelectionOptions } from '../inspect/selection.ts'
 import type { InspectionLimits, InspectionOptions } from '../inspect/types.ts'
 import { normalizeOperationJsonObject } from '../json-value.ts'
-import { chosenPicture, type PictureInput, splitPicture } from '../picture.ts'
+import {
+  chosenPicture,
+  type DrawnPage,
+  isDrawnPage,
+  type PictureInput,
+  splitPicture,
+} from '../picture.ts'
 import type { Program } from '../programs/types.ts'
 import type { ImageInput } from '../source.ts'
 import type { OpenInput } from '../view/open-file.ts'
@@ -116,18 +122,23 @@ export function createEntry<Source>(
   pathInput?: (path: string) => Source,
 ) {
   /** One `resolve` stands for one file, however often a program names it. */
-  function fileOf(source: Source | URL | ImageInput, what: string): FileInput {
+  function fileOf(source: DrawnPage | Source | URL | ImageInput, what: string): FileInput {
     if (isChain(source))
       throw invalidInput(
         `This is an image that is open already. Use its methods, or pass the file as ${what}.`,
       )
     if (source === undefined || source === null) throw invalidInput(`Pass a file as ${what}.`)
     const input = source instanceof URL ? new URL(source.href) : source
-    return { resolve: (options) => resolve(input, options) }
+    return {
+      resolve: async (options) =>
+        isDrawnPage(input)
+          ? { input: (await import('../inspect/drawn-page.ts')).pageInput(input), options }
+          : resolve(input, options),
+    }
   }
 
   function start(
-    source: Source | URL,
+    source: DrawnPage | Source | URL,
     options: InspectionOptions & KeepOptions,
     open: ReturnType<typeof checkedOpen>,
     program: Pick<Parameters<typeof createOpening>[0], 'steps' | 'blocks' | 'inputs' | 'outputs'>,
@@ -151,7 +162,10 @@ export function createEntry<Source>(
       host,
       file: { resolve, select: file },
       other(value) {
-        const { file, options } = splitPicture<ImageInput | string | URL, OpenOptions>(value, {})
+        const { file, options } = splitPicture<DrawnPage | ImageInput | string | URL, OpenOptions>(
+          value,
+          {},
+        )
         const source = typeof file === 'string' ? pathInput?.(file) : file
         if (source === undefined) throw invalidInput('Pass bytes, a File or a URL in the browser.')
         return {
@@ -166,19 +180,25 @@ export function createEntry<Source>(
   }
 
   return {
-    openImage(input: PictureInput<Source | URL>, given: OpenOptions = {}): Opening {
-      const { file: source, options } = splitPicture<Source | URL, OpenOptions>(input, given)
+    openImage(input: PictureInput<DrawnPage | Source | URL>, given: OpenOptions = {}): Opening {
+      const { file: source, options } = splitPicture<DrawnPage | Source | URL, OpenOptions>(
+        input,
+        given,
+      )
       if (!isObject(options)) throw invalidInput('Pass the options as an object.')
       const { name: _name, companions, limits, signal, cacheBytes, ...open } = options
       return start(source, options, checkedOpen(open), { steps: [], blocks: new Map() })
     },
 
     run(
-      input: PictureInput<Source | URL>,
+      input: PictureInput<DrawnPage | Source | URL>,
       program: Program,
       options: RunOptions<Source | URL> = {},
     ): Opening {
-      const { file: source, options: choice } = splitPicture<Source | URL, OpenOptions>(input, {})
+      const { file: source, options: choice } = splitPicture<DrawnPage | Source | URL, OpenOptions>(
+        input,
+        {},
+      )
       if (!isObject(options)) throw invalidInput('Pass the options as an object.')
       checkKeys(options, [...inputOptions, 'reader', 'inputs', 'blocks'], 'run option')
       if (!isObject(program)) throw invalidInput('Pass a program object. Parse JSON text first.')

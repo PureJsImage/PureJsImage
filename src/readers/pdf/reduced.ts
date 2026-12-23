@@ -1,11 +1,12 @@
 import { throwIfAborted } from '../../abort.ts'
 import { Turns } from '../../turns.ts'
-import { paint, rgb, spaceOf } from './colors.ts'
+import { paint, rgb } from './colors.ts'
 import type { File } from './file.ts'
 import { bounds, type Figure, info, type Page, pageSize } from './pages.ts'
-import { compose, compressedRgb, decode, packedBits, type Scale } from './pixels.ts'
+import { compose, compressedRgb, decode, packedBits, plain, type Scale } from './pixels.ts'
 import { placeRgb, rgbRow } from './place.ts'
 import type { openRows } from './rows.ts'
+import { decodedScale, faxView, inkView, ones } from './search.ts'
 import { bad, bound, stream } from './syntax.ts'
 
 /** The samples `from` up to `to` along one side of a layer, for each pixel of the smaller page. */
@@ -39,23 +40,38 @@ function cells(samples: number, start: number, end: number, at: (edge: number) =
 /** Writes the mean color of each cell in one row of cells. */
 type Row = (row: number, out: Float64Array) => void
 
-const ones = Uint8Array.from({ length: 256 }, (_, byte) => {
-  let count = 0
-  for (let rest = byte; rest; rest >>= 1) count += rest & 1
-  return count
-})
-
 /** Means of a layer with one bit a sample, from the number of set bits in each cell. */
 function bitMeans(data: Uint8Array, stride: number, colors: Uint8Array, u: Cells, v: Cells): Row {
   const before = new Uint32Array(stride + 1)
   const n = u.from.length
   const counts = new Uint32Array(n)
+  // A cropped fax usually has four or eight bits per cell. Each run
+  // fits in two adjacent bytes even when the crop starts within a byte.
+  const narrow = u.to.every((end, i) => end - Number(u.from[i]) <= 8)
+  const shifts = new Uint8Array(n)
+  const masks = new Uint8Array(n)
+  if (narrow)
+    for (let k = 0; k < n; k++) {
+      const a = Number(u.from[k]),
+        size = Number(u.to[k]) - a
+      shifts[k] = 16 - (a & 7) - size
+      masks[k] = (1 << size) - 1
+    }
   return (row, out) => {
     counts.fill(0)
     const first = Number(v.from[row]),
       stop = Number(v.to[row])
     for (let y = first; y < stop; y++) {
       const at = y * stride
+      if (narrow) {
+        for (let k = 0; k < n; k++) {
+          const i = at + (Number(u.from[k]) >> 3)
+          const pair = (Number(data[i]) << 8) | (data[i + 1] ?? 0)
+          const bits = (pair >> Number(shifts[k])) & Number(masks[k])
+          counts[k] = Number(counts[k]) + Number(ones[bits])
+        }
+        continue
+      }
       let sum = 0
       for (let i = 0; i < stride; i++) {
         before[i] = sum
@@ -110,7 +126,7 @@ function colorMeans(pixels: Uint8Array, width: number, u: Cells, v: Cells): Row 
 }
 
 /** The mean of each square of pixels. The squares at the right and the bottom can be cut. */
-async function shrink(
+export async function shrink(
   pixels: Uint8Array,
   width: number,
   height: number,
@@ -141,11 +157,12 @@ export async function reduceRows(
   rows: Awaited<ReturnType<typeof openRows>>,
   { width, height }: Pick<Figure, 'width' | 'height'>,
   scale: Scale,
+  workingBytes: number,
   signal?: AbortSignal,
 ) {
   try {
-    bound(width * height <= 24000000)
     const across = Math.ceil(width / scale)
+    bound(across * Math.ceil(height / scale) * 3 + width * Math.min(height, 32) * 8 <= workingBytes)
     const out = new Uint8Array(across * Math.ceil(height / scale) * 3)
     const turns = new Turns(signal)
     for (let y = 0; y < height; y += 32) {
@@ -159,16 +176,6 @@ export async function reduceRows(
   } finally {
     await rows.close()
   }
-}
-
-/** The smallest decoded size of a layer that still has a sample for each pixel of the page. */
-async function decodedScale(file: File, fig: Figure, across: number, down: number): Promise<Scale> {
-  if (fig.encoding !== 'DCTDecode' && fig.encoding !== 'JPXDecode') return 1
-  const { kind } = await spaceOf(file, fig.source.dict, fig.resources)
-  // The mean of two entries of a palette is another color.
-  if (kind === 'palette' || kind === 'tint' || kind === 'cmyk') return 1
-  const fits = (by: number) => fig.width >= by * across && fig.height >= by * down
-  return fits(8) ? 8 : fits(4) ? 4 : fits(2) ? 2 : 1
 }
 
 // Apply the mask at the center of each full-size page pixel, just as in compose.
@@ -196,17 +203,6 @@ async function inkRows(
   const mask = stream(file.get(fig.source.dict.get('Mask'))) ?? bad()
   const cover = { ...fig, ...info(file, mask), source: mask }
   const bits = (await packedBits(file, cover)) ?? bad()
-  const sx = width / page.width,
-    sy = height / page.height
-  const background = paper
-    ? rgbRow((await decode(file, paper, true)).pixels, paper, sx, sy, 0, width)
-    : undefined
-  const line = new Uint8Array(3 * width).fill(255)
-  const out = new Uint8Array(length)
-  const sums = new Uint16Array(3 * across)
-  const [a, , , e, tx, ty] = fig.matrix
-  const det = a * e
-  if (!Number.isFinite(det) || !det) bad()
   // For search only, sample the ink color at a smaller wavelet level.
   // Each original mask bit still counts, including repeats on a stretched page.
   const by =
@@ -218,6 +214,30 @@ async function inkRows(
           Math.max(1, fig.height / scale),
         )
       : 1
+  if (
+    paper &&
+    paper.encoding === 'JPXDecode' &&
+    by === scale &&
+    scale >= 2 &&
+    [paper, fig].every(
+      ({ matrix: [a, , , e, x, y] }) =>
+        a === page.width && e === -page.height && x === 0 && y === page.height,
+    ) &&
+    Math.abs(width - fig.width) <= 2 &&
+    Math.abs(height - fig.height) <= 2
+  )
+    return inkView(file, fig, paper, page, scale, bits, rows)
+  const sx = width / page.width,
+    sy = height / page.height
+  const background = paper
+    ? rgbRow((await decode(file, paper, true)).pixels, paper, sx, sy, 0, width)
+    : undefined
+  const line = new Uint8Array(3 * width).fill(255)
+  const out = new Uint8Array(length)
+  const sums = new Uint16Array(3 * across)
+  const [a, , , e, tx, ty] = fig.matrix
+  const det = a * e
+  if (!Number.isFinite(det) || !det) bad()
   const inkWidth = Math.ceil(fig.width / by)
   const shift = Math.log2(by)
   const columns = new Uint32Array(width)
@@ -286,17 +306,34 @@ export async function composeReduced(
   const { width, height } = pageSize(page)
   const across = Math.ceil(width / scale),
     down = Math.ceil(height / scale)
+  bound(across * down * 3 <= file.workingBytes)
   // Place partial layers and apply masks before averaging. Otherwise a strip
   // can disappear, or a hidden color can show through. Keep the smaller JPEG
   // levels and packed JBIG2 text for scans with full-page layers.
   const maskedLayer = layers.find((f) => f.mask)
-  const placeFirst = layers.some((f) => {
+  // Some scans have solid rectangles painted over them. Place each
+  // rectangle on the smaller grid if it spans at least one cell.
+  const rectangles =
+    search &&
+    !maskedLayer &&
+    layers.length > 1 &&
+    (layers[0]?.encoding === 'CCITTFaxDecode' || layers[0]?.encoding === 'DCTDecode') &&
+    layers.slice(1).every((f) => {
+      if (!f.stencil || f.encoding !== 'raw' || f.width !== 1 || f.height !== 1) return false
+      const [x, y, r, b] = bounds(f)
+      return (r - x) * width >= scale * page.width && (b - y) * height >= scale * page.height
+    })
+  const placeFirst = layers.some((f, i) => {
+    if (rectangles && i > 0) return false
     const [x, y, r, bottom] = bounds(f)
     if (x > 0 || y > 0 || r < page.width || bottom < page.height) return true
     const d = f.source.dict
     if (Array.isArray(file.get(d.get('Mask')))) return true
-    if (f.encoding !== 'DCTDecode' && f.encoding !== 'JPXDecode')
-      return layers.length > 1 || f.mask || f.width * f.height !== width * height
+    if (f.encoding !== 'DCTDecode' && f.encoding !== 'JPXDecode') {
+      if (f.mask || (layers.length > 1 && !rectangles)) return true
+      if (search && f.bits === 1 && f.encoding === 'CCITTFaxDecode') return false
+      return f.width * f.height !== width * height
+    }
     if (!maskedLayer) return false
     // Stream a single ink layer over white or one upright background.
     const [a, b, c, e] = f.matrix
@@ -309,7 +346,7 @@ export async function composeReduced(
     return !spec.stencil || spec.width !== f.width || spec.height !== f.height
   })
   if (placeFirst) {
-    bound((width * height + across * down) * 3 <= maxWorkingBytes)
+    bound((width * height + across * down) * 3 <= file.workingBytes)
     return shrink(await compose(file, page, layers), width, height, scale, file.budget.turns)
   }
   if (maskedLayer)
@@ -322,6 +359,15 @@ export async function composeReduced(
       maxWorkingBytes,
       search,
     )
+  const first = layers[0]
+  if (
+    search &&
+    scale > 1 &&
+    layers.length === 1 &&
+    first?.encoding === 'CCITTFaxDecode' &&
+    plain(page, first)
+  )
+    return faxView(file, first, scale)
   const out = new Uint8Array(across * down * 3).fill(255)
   const sx = width / page.width,
     sy = height / page.height
@@ -355,7 +401,7 @@ export async function composeReduced(
       const { width: w, height: h } = layer
       const wide = Math.ceil(w / by),
         high = Math.ceil(h / by)
-      work += w * h
+      work += wide * high
       bound(work <= 120000000)
       const { u, v } = cellsOf(w / by, h / by)
       const bits = await packedBits(file, layer)
@@ -363,7 +409,7 @@ export async function composeReduced(
         const colors = rgb(Uint8Array.of(64), 2, 1, 1, bits.space, bits.decode)
         return bitMeans(bits.data, bits.row, colors, u, v)
       }
-      bound(out.length + 4 * wide * high <= 110 << 20)
+      bound(out.length + 4 * wide * high <= file.workingBytes)
       return colorMeans((await decode(file, layer, true, by)).pixels, wide, u, v)
     }
     if (!fig.stencil && upright && a > 0 && e < 0 && fig.width < n) {

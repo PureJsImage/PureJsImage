@@ -32,23 +32,22 @@ import * as codecsPngMetadata from '../codecs/png-metadata.ts'
 import * as compressionDeflate from '../compression/deflate.ts'
 import * as convertChoice from '../convert/choice.ts'
 import * as convertChoiceError from '../convert/choice-error.ts'
-import * as convertData from '../convert/data.ts'
-import * as convertPhoto from '../convert/photo.ts'
+import * as convertData from '../convert/single-data.ts'
+import * as convertPhoto from '../convert/single-photo.ts'
 import * as convertSize from '../convert/size.ts'
 import * as storedPicture from '../convert/stored-picture.ts'
 import * as executor from '../executor.ts'
-import * as explain from '../explain.ts'
 import * as inspectDescribeDataset from '../inspect/describe-dataset.ts'
+import * as drawnPage from '../inspect/drawn-page.ts'
 import * as inspectInspect from '../inspect/inspect.ts'
 import * as inspectPlanes from '../inspect/planes.ts'
 import * as inspectProjection from '../inspect/projection.ts'
 import * as inspectSource from '../inspect/source.ts'
 import * as jpegxlWorker from '../jpegxl-worker.ts'
-import * as netcdfCf from '../netcdf/cf.ts'
-import * as scientificFormatsFlirFff from '../scientific/formats/flir-fff.ts'
+import * as cfProjection from '../netcdf/cf-projection.ts'
+import * as flirProbe from '../scientific/formats/flir-probe.ts'
 import * as scientificPalettes from '../scientific/palettes.ts'
 import * as sourcesHttpRange from '../sources/http-range.ts'
-import * as variants from '../variants.ts'
 import * as writersCog from '../writers/cog.ts'
 import * as writersEntries from '../writers/entries.ts'
 import * as writersNpy from '../writers/npy.ts'
@@ -58,6 +57,7 @@ import * as writersTiff from '../writers/tiff.ts'
 
 /** What `createConvert` loads when it needs it. An app in one file has nowhere to load it from. */
 export const convertParts: readonly object[] = [
+  drawnPage,
   storedPicture,
   blocksChoice,
   blocksColorPlanes,
@@ -97,18 +97,16 @@ export const convertParts: readonly object[] = [
   convertPhoto,
   convertSize,
   executor,
-  explain,
   inspectDescribeDataset,
   inspectInspect,
   inspectPlanes,
   inspectProjection,
   inspectSource,
   jpegxlWorker,
-  netcdfCf,
-  scientificFormatsFlirFff,
+  cfProjection,
+  flirProbe,
   scientificPalettes,
   sourcesHttpRange,
-  variants,
   writersCog,
   writersEntries,
   writersNpy,

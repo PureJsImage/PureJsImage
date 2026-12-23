@@ -81,8 +81,7 @@ export async function ask(
   throwIfAborted(options.signal)
   options.onProgress?.({ phase: 'search', file: query.facts.name, completed: 1, total: 1 })
   throwIfAborted(options.signal)
-  const told = outcome(catalog)
-  const notes = [...catalog.notes.map((n) => n.message), ...told.notes]
+  const { failed, truncated, notes } = outcome(catalog)
   const load = loader(sources, options, platform)
   async function more(entries: Entry[]) {
     const names = new Set<string>()
@@ -103,7 +102,8 @@ export async function ask(
     ...result,
     links: [],
     groups: [],
-    failed: told.failed,
+    failed,
+    truncated,
     notes,
     reused: count,
   }

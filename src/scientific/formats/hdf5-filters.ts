@@ -14,6 +14,7 @@ import {
 import type { Hdf5DatasetMetadata } from './hdf5-dataset.ts'
 import type { Hdf5Filter, Hdf5FilterPipeline } from './hdf5-filter-message.ts'
 import { decodeHdf5Lz4 } from './hdf5-lz4.ts'
+import { positiveSafeInteger } from './hdf5-values.ts'
 
 export interface Hdf5FilterDecodeLimits {
   readonly maxDecodedChunkBytes?: number
@@ -31,13 +32,6 @@ export interface Hdf5DecodedChunkBlock extends Hdf5PlannedChunk, Hdf5LocatedChun
 }
 
 const defaultMaximumBytes = 268_435_456
-
-const positiveSafeInteger = (label: string, value: number): number => {
-  if (!Number.isSafeInteger(value) || value < 1) {
-    throw invalidInput(`${label} must be a positive safe integer`)
-  }
-  return value
-}
 
 const filterName = (filter: Hdf5Filter): string => {
   if (filter.id === 1) return 'Deflate'

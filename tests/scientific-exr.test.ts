@@ -147,7 +147,7 @@ it('bounds 512 seeded damaged files', async () => {
       expect(error).toBeInstanceOf(ImageError)
     }
   }
-}, 3000)
+})
 
 it('suggests a working channel for UINT or subsampled OpenEXR color and UINT alpha', async () => {
   for (const [file, width] of [

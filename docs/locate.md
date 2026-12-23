@@ -4,8 +4,7 @@
 
 Use `locate(part, { in: whole })` to find a crop, a copy at a different size or a picture on a page.
 It returns `yes`, `no` or `unclear`. Read `reason` before acting on the result.
-A match can cover only part of the two pictures. On `yes`, read `kind` before treating the files
-as copies.
+On `yes`, read `kind` before treating the files as copies.
 
 | Kind | What matched |
 | --- | --- |
@@ -14,8 +13,7 @@ as copies.
 | `shared` | The pictures have a region in common. For example, two different pages may contain the same photo. |
 
 This needs a version after 0.29.0. Put a photo `galaxy.jpg` and a part of it, `crop.jpg`, in a
-folder. Save this there as `find.mjs` and run `node find.mjs`. You can try the same detailed photo
-twice first. Its top left should map to (0, 0).
+folder. Save this there as `find.mjs` and run `node find.mjs`.
 
 ```js
 import { locate } from 'purejsimage'
@@ -31,7 +29,7 @@ if (found.answer === 'yes') {
 
 The shell command `purejsimage locate cutout.png poster.tif` prints JSON. To check the match, add
 `--sheet NEW.png`, or `sheet: true` in code for `found.sheet.bytes`. This PNG shows the part, the
-same place in the whole and the difference, also on `unclear`.
+match and difference. On `unclear`, it can show rejected matches.
 In a browser, import from `purejsimage/browser` and pass files or bytes.
 For measured data, choose a plane on each side with the selections of `extract`,
 for example `locate(a, { in: b, part: { at: { z: 1 } }, whole: { at: { z: 2 } } })`.
@@ -45,21 +43,21 @@ The first pixel has its center at (0.5, 0.5). An explicit crop or level has its 
 
 - `corners` gives the four corners of the part in the whole, starting at the part's top left
   and going clockwise before the transform. They can lie outside the whole.
-- `mirrored` means a horizontal reflection before rotation. `turn` is clockwise in degrees.
+- `mirrored` means reflected before the turn. `turn` is clockwise in degrees.
   `scale` is the length of the transformed horizontal unit vector before perspective division.
   For stretch or perspective use the point methods. `inverted` records reversed brightness.
 - `inside` estimates the fraction of the part inside the whole. `same` is the fraction of blocks
   with detail in the overlap that agree. `share` estimates the fraction of the whole area of
   the part with matching detail. Blank areas contribute nothing to this last number.
 - `regions` gives runs of matching blocks in part pixels. Map their corners with `toWhole`.
-  They are approximate and can include margins. A variant can have few or no matching blocks.
+  They are approximate. A variant can have few or none.
 - `matrix` survives JSON. For a point (x, y), divide both `a*x + b*y + tx` and
   `c*x + d*y + ty` by `1 + g*x + h*y`. The point methods are available on the live result.
 
-The search uses views up to 800 pixels per side and can read the area of the whole again.
-With few matching corners it needs a connected patch of matching blocks.
-A repeated pattern can fit in several places. On `unclear`, include more
-of the surroundings or a distinctive mark. Tiny crops, smooth pictures and
+The search starts with views of up to 800 pixels per side. If nothing fits in a larger picture, it
+reads `in` again with up to 20 megapixels. This takes some seconds and finds copies down to about
+1/40 of the long side, but no small negatives. `reason` names the limit. Below it, search a part
+with `whole: { region }`. On `unclear`, include more of the surroundings. Tiny crops, smooth pictures and
 large changes of perspective can give wrong positions even when `same` is high.
 
 In another photo of a subject, near and far things move by different amounts. `locate` measures
@@ -105,8 +103,8 @@ The rows and the difference panel show the blocks that stand out from a small ov
 shift and from the usual error at sharp edges. Blocks start at 8 by 8 pixels and grow for pictures
 that need more than 262,144 blocks. With no sign of noise, a single changed pixel still counts.
 
-The report names a solid mark, such as 8 by 8 pixels and 40 of 255 levels, that would be listed
-in at least 95 of 100 places of these pictures. Weaker marks, thin lines and changes of color alone
+When possible, the report estimates the solid square likely to show at 95 of 100 places
+in the area compared. Weaker marks, thin lines and changes of color alone
 can be missed. `look({ sheet: true })`, or `--sheet NEW.png` in the shell, draws each place large in
 both pictures, or the strongest rejected differences.
 
@@ -143,4 +141,4 @@ The first row still gives `different`, `mean`, `largest` and `similarity` before
 RGB tables include `ciede2000`, the mean CIEDE2000 difference assuming sRGB and D65 white.
 Pixels within tolerance contribute zero. Structural similarity uses the original samples in
 complete 7 by 7 windows outside ignored regions, even with a tolerance. Without
-a complete window, similarity is undefined. Leave some pixels outside `ignore`.
+a complete window, equal pixels with zero tolerance give 1. Otherwise similarity is undefined. Leave some pixels outside `ignore`.

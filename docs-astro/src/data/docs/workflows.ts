@@ -59,7 +59,7 @@ await photo.autoOrient()
       'Find where a picture occurs, see what changed between two versions, take the figures out of a PDF, and show a large image to a vision model.',
     runtime: 'Node.js',
     unreleased: true,
-    related: ['find-copies', 'locate', 'open-view', 'convert', 'inspect'],
+    related: ['find-copies', 'locate', 'open-view', 'open-pdf-pages', 'convert', 'inspect'],
     sections: [
       {
         id: 'find',
@@ -110,12 +110,13 @@ await writeFile('changes.png', picture.bytes)`,
           { href: '/demo-data/app/before.png', label: 'Save before.png' },
           { href: '/demo-data/app/after.png', label: 'Save after.png' },
           { href: '/compare/', label: 'Compare two pictures in your browser' },
+          { href: '/compare/#sheets', label: 'See three sheets and the commands that made them' },
         ],
       },
       {
         id: 'pdf',
         title: 'Take the pictures out of a PDF',
-        text: 'Inspect the file first. `datasets` lists the figures, and `pdf.pages` says which pages are scans. Pass `dataset` for a figure or `page` for a scanned page. Pages with text or drawings need a PDF program, but their figures can be read.',
+        text: 'Inspect the file first. `datasets` lists the figures, and `pdf.pages` says which pages are scans. Pass `dataset` for a figure or `page` for a scanned page. To include text and drawings, use `openPdfPages` and pass the result of `await paper.draw(1)` to `convert`.',
         code: `import { writeFile } from 'node:fs/promises'
 import { convert, inspect } from 'purejsimage'
 
@@ -131,6 +132,7 @@ await writeFile('figure.png', bytes)`,
             href: 'https://github.com/PureJsImage/PureJsImage/blob/main/docs/pdf.md',
             label: 'Scans, masks and limits of the PDF reader',
           },
+          { href: '/pdf/', label: 'Draw a whole page and read its words' },
         ],
       },
       {

@@ -1,4 +1,5 @@
-import { mkdir, mkdtemp, readFile, rename, rm, utimes, writeFile } from 'node:fs/promises'
+import { utimesSync, writeFileSync } from 'node:fs'
+import { mkdir, mkdtemp, readFile, rename, rm, stat, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { crc32 } from 'node:zlib'
@@ -16,6 +17,7 @@ import { extract, inspect, preview, scan } from '../src/inspect/node.ts'
 import { nodeRuntime } from '../src/node-runtime.ts'
 import { Uint8ArraySink } from '../src/sink.ts'
 import { figureCrop } from './helpers/copy-figure.ts'
+import { bits } from './helpers/jbig2.ts'
 import { editedPair } from './helpers/locate.ts'
 import { gray, objects, parts, pdf, streamObject } from './helpers/pdf.ts'
 import { maskedScan } from './helpers/pdf-ink.ts'
@@ -242,7 +244,7 @@ it('rebuilds 500 damaged indexes without trusting the saved bounds', async () =>
     const result = await browserCopies([], { index: copy })
     expect(result.notes).toHaveLength(1)
   }
-}, 1200)
+})
 
 it('keeps all the samples of a color TIFF exported to NumPy', async () => {
   const tiff = smallTiff({ width: 14, height: 9, channels: 3, bytesPerSample: 1 })
@@ -363,6 +365,23 @@ it('places a cutout in the pixels of the source and skips unrelated files', asyn
   const missing = await browserCopies([], { index: result.index, of: small })
   expect(missing.places).toEqual([])
   expect(missing.notes.join(' ')).toContain('No place was confirmed')
+  expect(missing.notes.join(' ')).not.toContain('locate')
+})
+
+it('names locate when nothing was found and a picture is very large', async () => {
+  const wide = await sharp({
+    create: { width: 9000, height: 40, channels: 3, background: '#c96' },
+  })
+    .png()
+    .toBuffer()
+  const files = [new File([wide.slice()], 'scan.png')]
+  const of = await photo(texture(5)).png().toBuffer({})
+  const first = await browserCopies(files, { of })
+  expect(first.places).toEqual([])
+  expect(first.notes.join(' ')).toMatch(/9000 pixels with `locate`/)
+  // The saved index still knows it.
+  const again = await browserCopies(files, { index: first.index, of })
+  expect(again.notes.join(' ')).toContain('9000 pixels')
 })
 
 it('says that a file holds a part of the picture that was asked for', async () => {
@@ -391,8 +410,8 @@ it('rebuilds an index of an earlier version', async () => {
   const data = smallTiff({ width: 4, height: 3, bytesPerSample: 1 })
   const files = ['a.tif', 'b.tif'].map((name) => new File([data.slice()], name))
   const { index } = await browserCopies(files)
-  expect(String.fromCharCode(...index.subarray(0, 4))).toBe('CPY5')
-  index[3] = 52
+  expect(String.fromCharCode(...index.subarray(0, 4))).toBe('CPY7')
+  index[3] = 53
   const result = await browserCopies(files, { index })
   expect(result.reused).toBe(0)
   expect(result.notes).toEqual([expect.stringContaining('out of date')])
@@ -485,6 +504,7 @@ it('reads the list of frames of a stack once', async () => {
   ])
   expect(report.failed).toEqual([])
   expect(report.files).toHaveLength(120)
+  expect(report.notes[0]).toContain('other frames were not compared')
   // The parts that hold one frame, and not the list of all frames again.
   expect(bytes / report.files.length / input.length).toBeLessThan(1)
 })
@@ -492,6 +512,10 @@ it('reads the list of frames of a stack once', async () => {
 it('opens a stack with more pages than an animation can have frames', async () => {
   const input = stackTiff(1500, 16, (frame, samples) => samples.fill(frame & 255))
   expect((await inspect(input)).datasets[0]?.frames).toBe(1500)
+  const result = await findCopies([named('large.tif', input)], { maxEntriesPerFile: 2 })
+  expect(result.files.map((entry) => entry.picture.frame)).toEqual([0, 1])
+  expect(result.notes[0]).toContain('maxEntriesPerFile')
+  expect(result.truncated).toEqual([{ file: 'large.tif', read: 2 }])
   const { npy } = await extract(input, { frame: 1499 })
   expect(npy.at(-1)).toBe(1499 & 255)
 })
@@ -503,7 +527,7 @@ it('compares the frames of a stack only until they show one scene', async () => 
   const report = await findCopies(files)
   const shots = report.links.filter((l) => l.kind === 'separate-shot')
   expect(shots).toHaveLength(12)
-  expect(report.notes).toEqual([expect.stringContaining('The frames of stack.tif show one scene')])
+  expect(report.notes).toEqual([expect.stringContaining('In stack.tif, 12 pairs looked similar')])
 })
 
 it('keeps a PDF without pictures apart from the files that it cannot read', async () => {
@@ -519,10 +543,36 @@ it('keeps a PDF without pictures apart from the files that it cannot read', asyn
     const first = await findCopies(photos, { index, of: b })
     expect(first.failed.map((f) => f.file)).toEqual(['broken.pdf'])
     expect(first.notes).toContainEqual(expect.stringMatching(/^No pictures in letter\.pdf\./))
-    expect(first.notes).toContainEqual(expect.stringContaining('covered 1 picture.'))
+    expect(first.notes).toContainEqual(expect.stringContaining('confirmed in 1 picture.'))
     const again = await findCopies(photos, { index, of: b })
     expect({ ...again, reused: 0 }).toEqual({ ...first, reused: 0 })
     expect(again.reused).toBe(3)
+  } finally {
+    await rm(folder, { recursive: true, force: true })
+  }
+})
+
+it('lists a figure that it cannot read, also from the index', async () => {
+  const folder = await mkdtemp(join(tmpdir(), 'copies-'))
+  try {
+    const index = join(folder, '.index')
+    const code = 'q .5 0 0 .5 0 0 cm /X Do Q q .5 0 0 .5 1 0 cm /Y Do Q'
+    const damaged = gray('ab', '/Filter/DCTDecode')
+    await writeFile(join(folder, 'paper.pdf'), pdf(code, gray('xy'), '', [damaged]))
+    const of = await photo(texture(5)).png().toBuffer({})
+    const failed = [
+      {
+        file: 'paper.pdf',
+        name: 'paper.pdf#dataset=1',
+        message: expect.stringMatching(/^On page 1\. ./),
+      },
+    ]
+    for (const reused of [0, 1]) {
+      const report = await findCopies(folder, { index, of })
+      expect(report).toMatchObject({ places: [], truncated: [], unchecked: 0, failed, reused })
+      expect(report.notes.join()).not.toContain('dataset=1')
+    }
+    expect(await findCopies(folder, { index })).toMatchObject({ failed, files: [{ page: 1 }] })
   } finally {
     await rm(folder, { recursive: true, force: true })
   }
@@ -557,7 +607,13 @@ it('goes on after a killed run, and reads only the cut files again for a higher 
     expect(report.reused).toBe(2)
     expect(report.files).toHaveLength(4)
     expect(report.notes).toEqual([expect.stringContaining('maxEntriesPerFile')])
+    const cut = [{ file: 'd.pdf', read: 1 }]
+    expect(report.truncated).toEqual(cut)
+    const of = await photo(texture(99)).png().toBuffer({})
+    const nowhere = await findCopies(folder, { index, of, maxEntriesPerFile: 1 })
+    expect(nowhere).toMatchObject({ places: [], failed: [], unchecked: 0, truncated: cut })
     const all = await findCopies(folder, { index })
+    expect(all.truncated).toEqual([])
     expect(all.reused).toBe(3)
     expect(all.notes).toEqual([])
     expect(all.files.length).toBeGreaterThan(4)
@@ -566,26 +622,30 @@ it('goes on after a killed run, and reads only the cut files again for a higher 
     await rm(index)
     clock = vi.spyOn(performance, 'now').mockImplementation(() => (now += 60_000))
     const half = new AbortController()
-    let inside = 0
+    const inside: number[] = []
     await expect(
       findCopies(folder, {
         index,
         signal: half.signal,
-        onProgress: ({ file, completed }) => {
-          if (file === 'd.pdf' && completed === 3 && ++inside === 2) half.abort()
+        onProgress: ({ file, entries }) => {
+          if (file === 'd.pdf' && entries) {
+            inside.push(entries)
+            if (entries === 2) half.abort()
+          }
         },
       }),
     ).rejects.toThrow()
     clock.mockRestore()
-    let read = 0
+    expect(inside).toEqual([1, 2])
+    const read: number[] = []
     const rest = await findCopies(folder, {
       index,
-      onProgress: ({ phase, completed }) => {
-        if (phase === 'read' && completed === 3) read++
+      onProgress: ({ file, entries }) => {
+        if (file === 'd.pdf' && entries !== undefined) read.push(entries)
       },
     })
     expect(rest).toEqual({ ...all, reused: 3 })
-    expect(read).toBe(2)
+    expect(read).toEqual([2, 3])
   } finally {
     clock.mockRestore()
     await rm(folder, { recursive: true })
@@ -1196,4 +1256,299 @@ it('gives no warning about pages when grouping ordinary photos', async () => {
   const report = await findCopies(images)
   expect(report.failed).toEqual([])
   expect(report.notes).toEqual([])
+})
+
+it('does not combine pages of two paths with the same name', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'copies-'))
+  try {
+    const a = join(root, 'a.tif')
+    const b = join(root, 'b.tif')
+    await writeFile(
+      a,
+      stackTiff(2, 16, (i, data) => data.fill(i)),
+    )
+    await writeFile(
+      b,
+      stackTiff(2, 24, (i, data) => data.fill(i)),
+    )
+    const page = (input: string, frame: number) => ({ file: { name: 'same.tif', input }, frame })
+    await expect(findCopies([page(a, 0), page(b, 1)])).rejects.toThrow('different name')
+    expect((await findCopies([page(a, 0), page(a, 1)])).files).toHaveLength(2)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+it('rejects stale matches when a path changes during a search', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'copies-'))
+  const path = join(root, 'a.tif')
+  const query = join(root, '.query.tif')
+  const index = join(root, '.index')
+  const before = stackTiff(2, 16, (i, data) => data.fill(i))
+  const after = stackTiff(2, 16, (i, data) => data.fill(i + 10))
+  try {
+    for (const mode of ['cached', 'list', 'query']) {
+      await writeFile(path, before)
+      await writeFile(query, before)
+      if (mode === 'cached') await findCopies(root, { index })
+      let changed = false
+      const result = findCopies(mode === 'list' ? [path] : root, {
+        index,
+        of: { file: query, frame: 0 },
+        onProgress({ phase }) {
+          if (changed || phase !== (mode === 'cached' ? 'search' : 'read')) return
+          changed = true
+          writeFileSync(mode === 'query' ? query : path, after)
+        },
+      })
+      await expect(result).rejects.toThrow('changed')
+      expect(changed).toBe(true)
+    }
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+it('keeps comparing pages with a common margin after twelve partial matches', async () => {
+  const input = stackTiff(6, 80, (frame, data) => {
+    let seed = frame + 3
+    for (let i = 0; i < data.length; i++) {
+      const x = i % 80
+      const y = Math.floor(i / 80)
+      if (x < 39)
+        data[i] =
+          (Math.floor(x / 3) * 37 + Math.floor(y / 3) * 179 + Math.floor((y * x) / 133)) % 255
+      else {
+        seed = (seed * 48271) % 2147483647
+        data[i] = seed % 256
+      }
+    }
+  })
+  const report = await findCopies([named('pages.tif', input)])
+  expect(report.links.length).toBeGreaterThan(12)
+  expect(report.notes).toEqual([])
+})
+
+it('finishes verification progress when one chain connects all frames', async () => {
+  const paint = movingCells(96)
+  const input = stackTiff(4, 96, (i, data) => {
+    paint(0, data)
+    data[197 * i] = 120 + i
+  })
+  let last = 0
+  const report = await findCopies([named('chain.tif', input)], {
+    onProgress(event) {
+      if (event.phase === 'verify') last = event.completed
+    },
+  })
+  expect(report.groups[0]?.names).toHaveLength(4)
+  expect(report.links).toHaveLength(3)
+  expect(last).toBe(6)
+})
+
+it('reports a limit on selected pages and reads the rest when it goes up', async () => {
+  const file = new File([stackTiff(5, 16, (i, data) => data.fill(i))], 'pages.tif')
+  const pages = [1, 3, 4].map((frame) => ({ file, frame }))
+  const first = await browserCopies(pages, { maxEntriesPerFile: 1 })
+  expect(first.notes[0]).toContain('maxEntriesPerFile')
+  const next = await browserCopies(pages, { index: first.index, maxEntriesPerFile: 3 })
+  expect(next.files.map((e) => e.picture.frame)).toEqual([1, 3, 4])
+})
+
+it('counts ink over a separate paper layer', async () => {
+  const { file, of } = maskedScan(true)
+  const events: number[] = []
+  const first = await browserCopies([file], {
+    onProgress({ page, entries }) {
+      if (page && entries === 1) events.push(page)
+    },
+  })
+  expect(events).toEqual([1])
+  const again = await browserCopies([file], { of, index: first.index })
+  expect(again.places).toMatchObject([{ picture: { page: 1 }, same: 1, scale: 2 }])
+  expect(again.reused).toBe(1)
+})
+
+it('finds the black bars on a fax page with short cells on both edges', async () => {
+  const width = 515,
+    height = 2051
+  const pixels = Buffer.alloc(width * height, 255)
+  const data: number[] = []
+  for (let y = 0; y < height; y++) {
+    let row = ''
+    for (let i = 0; i < 8; i++) {
+      const long = (Math.floor(y / 33) * 137 + i * 431) % 719 < 313
+      // Modified Huffman runs of 32 white and 32 black, or 56 white and 8 black.
+      row += long ? '00011011000001101010' : '01011001000101'
+      const end = y * width + (i + 1) * 64
+      pixels.fill(0, end - (long ? 32 : 8), end)
+    }
+    data.push(...bits(`${row}1000`))
+  }
+  const image = streamObject(
+    '/Subtype/Image/Width 515/Height 2051/BitsPerComponent 1/ColorSpace/DeviceGray/Filter/CCITTFaxDecode/DecodeParms<</Columns 515/EncodedByteAlign true>>',
+    Buffer.from(data).toString('latin1'),
+  )
+  const bytes = pdf('515 0 0 2051 0 0 cm /X Do', image, '/MediaBox[0 0 515 2051]')
+  const of = Buffer.concat([Buffer.from('P5\n515 2051\n255\n'), pixels])
+  const result = await browserCopies([new File([Uint8Array.from(bytes)], 'fax.pdf')], { of })
+  expect(result.failed).toEqual([])
+  expect(result.places).toMatchObject([{ picture: { page: 1 } }])
+})
+
+it('takes over the lock of a killed container whose process number is in use again', async () => {
+  const folder = await mkdtemp(join(tmpdir(), 'copies-'))
+  const index = join(folder, '.index')
+  const lock = join(folder, '..index.lock')
+  const marker = join(lock, `${process.ppid}-00000000-0000-4000-8000-000000000000`)
+  try {
+    await writeFile(join(folder, 'a.png'), await photo(texture(3)).png().toUint8Array())
+    await mkdir(marker, { recursive: true })
+    const waited: string[] = []
+    const search = findCopies(folder, {
+      index,
+      onProgress(event) {
+        if (!event.waiting) return
+        waited.push(event.file)
+        // The other writer stops touching its marker.
+        const past = new Date(Date.now() - 180_000)
+        utimesSync(marker, past, past)
+      },
+    })
+    expect((await search).files).toHaveLength(1)
+    expect(waited).toEqual([index])
+    await expect(stat(lock)).rejects.toMatchObject({ code: 'ENOENT' })
+  } finally {
+    await rm(folder, { recursive: true, force: true })
+  }
+})
+
+it('tells a second writer why it has to wait and lets it cancel', async () => {
+  const folder = await mkdtemp(join(tmpdir(), 'copies-'))
+  const index = join(folder, 'copies.index')
+  const bytes = pdf()
+  const waiting: string[] = []
+  let tried = false
+  try {
+    const result = await findCopies(
+      [
+        {
+          name: 'paper.pdf',
+          input: {
+            size: bytes.length,
+            async read(offset: number, length: number) {
+              if (!tried) {
+                tried = true
+                const stop = new AbortController()
+                await expect(
+                  findCopies(folder, {
+                    index,
+                    signal: stop.signal,
+                    onProgress(event) {
+                      if (event.waiting) waiting.push(event.file)
+                      stop.abort()
+                    },
+                  }),
+                ).rejects.toMatchObject({ name: 'AbortError' })
+              }
+              return bytes.subarray(offset, offset + length)
+            },
+          },
+        },
+      ],
+      { index },
+    )
+    expect(waiting).toEqual([index])
+    expect(result.failed).toEqual([])
+    expect((await findCopies(folder, { index })).failed).toEqual([])
+  } finally {
+    await rm(folder, { recursive: true, force: true })
+  }
+})
+
+it('reports the page on stderr and estimates a second search only after building an index', async () => {
+  const folder = await mkdtemp(join(tmpdir(), 'copies-'))
+  const path = join(folder, 'paper.pdf')
+  const args = [folder, '--of', path, '--index', join(folder, '.index')]
+  let now = 0,
+    reading = false
+  const clock = vi.spyOn(performance, 'now')
+  const status = vi.spyOn(console, 'error').mockImplementation((line: unknown) => {
+    if (typeof line === 'string' && line.includes('0 pictures read')) {
+      reading = true
+      now += 600_000
+    }
+  })
+  try {
+    await writeFile(path, pdf())
+    clock.mockImplementation(() => {
+      if (!reading) now += 10_000
+      return now
+    })
+    const scan = await copiesCommand(args, new AbortController().signal)
+    expect(status).toHaveBeenCalledWith(expect.stringContaining('page 1'))
+    expect(scan.notes.join(' ')).toContain('similar question')
+    const next = await copiesCommand(args, new AbortController().signal)
+    expect(next.notes.join(' ')).not.toContain('similar question')
+  } finally {
+    clock.mockRestore()
+    status.mockRestore()
+    await rm(folder, { recursive: true, force: true })
+  }
+})
+
+it('checks a saved figure without reopening the PDF or dropping its pixel digest', async () => {
+  const data = Buffer.from(
+    Uint8Array.from({ length: 512 * 96 }, (_, i) => {
+      const x = (i % 512) >> 3,
+        y = i >> 12
+      return (x * 17 + y * 41 + x * y * 37) & 255
+    }),
+  )
+  const image = streamObject(
+    '/Subtype/Image/Width 512/Height 96/BitsPerComponent 8/ColorSpace/DeviceGray',
+    data.toString('latin1'),
+  )
+  const bytes = pdf('1 0 0 1 0 0 cm /X Do', image)
+  const file = new File([Uint8Array.from(bytes)], 'paper.pdf')
+  const of = Buffer.concat([Buffer.from('P5\n512 96\n255\n'), data])
+  const first = await browserCopies([file], { of })
+  expect(first.places).toMatchObject([{ picture: { dataset: 0 }, same: 1 }])
+  const read = vi.spyOn(file, 'slice')
+  const again = await browserCopies([file], { of, index: first.index })
+  expect(again.places).toEqual(first.places)
+  expect(read).not.toHaveBeenCalled()
+  const rgb = Buffer.from(
+    Uint8Array.from({ length: data.length * 3 }, (_, i) => Number(data[Math.floor(i / 3)])),
+  )
+  const exact = await browserCopies([file], {
+    of: Buffer.concat([Buffer.from('P6\n512 96\n255\n'), rgb]),
+    index: first.index,
+  })
+  expect(exact.places[0]?.foundBy).toBe('pixels')
+})
+
+it('checks every candidate among scans before it says that a picture is nowhere', async () => {
+  const strip = streamObject(
+    '/Subtype/Image/Width 512/Height 4/BitsPerComponent 8/ColorSpace/DeviceGray',
+    '\xff'.repeat(2048),
+  )
+  const paper = pdf('1 0 0 1 0 0 cm /X Do', strip)
+  // Different samples give the same gray pattern. Copies of one file count once, so 36 differ.
+  const tiny = (light: number) =>
+    Buffer.from(`P5\n2 1\n255\n\0${String.fromCharCode(light)}`, 'latin1')
+  const inputs = Array.from({ length: 512 }, (_, i) => ({
+    name: `${i.toString().padStart(3, '0')}.pgm`,
+    input: tiny(70 + Math.min(i, 35)),
+  }))
+  let checks = 0
+  const result = await findCopies([...inputs, { name: 'scan.pdf', input: paper }], {
+    of: tiny(180),
+    onProgress({ phase }) {
+      if (phase === 'verify') checks++
+    },
+  })
+  expect(result.failed).toEqual([])
+  expect(result.places).toEqual([])
+  expect(checks).toBe(36)
 })

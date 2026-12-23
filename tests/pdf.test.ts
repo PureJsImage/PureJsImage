@@ -18,6 +18,7 @@ import {
   twoPages,
 } from './helpers/pdf.ts'
 import { encrypted } from './helpers/pdf-encrypted.ts'
+import { jpegPdf, solidJpeg } from './helpers/pdf-jpeg.ts'
 
 async function samples(
   file: Uint8Array | Awaited<ReturnType<typeof openPdf>>,
@@ -28,6 +29,26 @@ async function samples(
     return [...b.data]
   throw new Error('Missing picture')
 }
+it('previews a CMYK JPEG and writes the same color to a JPEG sink', async () => {
+  const file = jpegPdf(solidJpeg([255, 0, 0, 0]))
+  const result = await preview(file, { dataset: 0, width: 4, height: 4, format: 'png' })
+  expect([...(await sharp(result.bytes).removeAlpha().raw().toBuffer())].slice(0, 3)).toEqual([
+    0, 173, 239,
+  ])
+  const chunks: Uint8Array[] = []
+  const sink = {
+    async write(bytes: Uint8Array) {
+      chunks.push(bytes.slice())
+    },
+    async close() {},
+    async abort() {},
+  }
+  await convert(file, { dataset: 0, format: 'jpeg' }, { sink })
+  const rgb = await sharp(Buffer.concat(chunks)).raw().toBuffer()
+  expect(rgb.length).toBe(8 * 8 * 3)
+  for (const [i, value] of [0, 173, 239].entries())
+    expect(Math.abs(Number(rgb[i]) - value)).toBeLessThanOrEqual(2)
+})
 const blackWhite = [0, 0, 0, 255, 255, 255]
 it('shares the PDF choice across public readers and preserves rotation and hidden OCR', async () => {
   const input = pdf(`${draw} BT 3 Tr (hidden) Tj ET`, undefined, '/Rotate 90')
@@ -71,10 +92,16 @@ it('lists eight at a time and refuses visible marks without losing the figures',
   expect((await inspect(file, { dataset: 8 })).datasets).toHaveLength(4)
   expect(await samples(file, { dataset: 11 })).toEqual(blackWhite)
   await expect(convert(file, { page: 1, format: 'png' })).rejects.toThrow(
-    /text and drawings.*dataset.*0 through 11.*PDF program/,
+    /text and drawings.*dataset.*0 through 11.*openPdfPages/,
   )
   const text = pdf('BT (text) Tj ET')
-  expect(await inspect(text)).toMatchObject({ status: 'open', datasetCount: 0 })
+  expect(await inspect(text)).toMatchObject({
+    message: expect.stringMatching(
+      /purejsimage\/pdf-pages.*draw.*purejsimage view paper.pdf --page 1/,
+    ),
+    status: 'open',
+    datasetCount: 0,
+  })
   await expect(convert(text, { page: 1, format: 'png' })).rejects.toThrow(/no figures/)
 })
 it('composes strips, nested forms, inline images and masks', async () => {
@@ -289,7 +316,7 @@ it('says that there is nothing to choose in a PDF without figures', async () => 
   ])
   items[1] = (items[1] ?? '').replace('3 0 R', '3 0 R 6 0 R').replace('/Count 1', '/Count 2')
   await expect(convert(objects(items), { format: 'png' })).rejects.toThrow(
-    /2 pages and no figures\. Rendering a page needs a PDF program/,
+    /2 pages and no figures\. .*openPdfPages.*--page 1/,
   )
 })
 it('stops page, form and trailer cycles', async () => {
@@ -318,7 +345,7 @@ it('bounds 512 seeded mutations through the public PDF entry', async () => {
       expect(e).toBeInstanceOf(ImageError)
     }
   }
-}, 2500)
+})
 
 it('checks an empty user password and returns permission flags for revisions 2 through 6', async () => {
   const fromHex = (s: string) => Buffer.from(s, 'hex').toString('latin1')
@@ -517,7 +544,7 @@ it('refuses scans that depend on optional layer visibility', async () => {
     items[0] = '<</Type/Catalog/Pages 2 0 R/OCProperties<</OCGs[7 0 R]/D<</OFF[7 0 R]>>>>>>'
     items[1] = items[1]?.replace('/Resources<<', '/Resources<</Properties<</Hidden 7 0 R>>') ?? ''
     const input = objects(items)
-    await expect(samples(input)).rejects.toThrow(/PDF program/)
+    await expect(samples(input)).rejects.toThrow(/openPdfPages/)
     expect(await samples(input, { dataset: 1 })).toEqual(Array(6).fill(0))
   }
 })
@@ -545,7 +572,10 @@ it('refuses a JPEG color key instead of showing the hidden pixels', async () => 
 it('rejects a short soft mask instead of turning missing pixels white', async () => {
   const file = pdf(draw, gray('\0\0', '/SMask 6 0 R'), '', [gray('\xff')])
   await expect(samples(file, { dataset: 0 })).rejects.toMatchObject({ code: 'INVALID_INPUT' })
-  const large = gray('', '/Width 5000/Height 5000')
+  // A 25 MP mask fits in memory. An empty stream is still short.
+  const empty = pdf(draw, gray('\0\0', '/SMask 6 0 R'), '', [gray('', '/Width 5000/Height 5000')])
+  await expect(samples(empty, { dataset: 0 })).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+  const large = gray('', '/Width 60000/Height 60000')
   const oversized = pdf(draw, gray('\0\0', '/SMask 6 0 R'), '', [large])
   await expect(samples(oversized, { dataset: 0 })).rejects.toMatchObject({ code: 'LIMIT_EXCEEDED' })
 })
@@ -581,10 +611,10 @@ it('refuses a tilted clip even if the image itself is upright', async () => {
     '',
     [gray('\0\0')],
   )
-  await expect(samples(file)).rejects.toThrow(/PDF program/)
+  await expect(samples(file)).rejects.toThrow(/openPdfPages/)
   const form = streamObject('/Subtype/Form/BBox[0 0 1 1]', `${back} 2 0 0 1 0 0 cm /Y Do`)
   await expect(samples(pdf(`${turn} /X Do`, form, '', [gray('\0\0')]))).rejects.toThrow(
-    /PDF program/,
+    /openPdfPages/,
   )
 })
 

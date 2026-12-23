@@ -20,6 +20,11 @@ import { dirname, join, resolve } from 'node:path'
 import { PNG } from 'pngjs'
 import { docsVersion, lake, pages, sample } from '../docs-astro/src/data/docs/catalog.ts'
 import { homeExample, homeExampleOutput } from '../docs-astro/src/data/home-example.ts'
+import {
+  pdfNodeExample,
+  pdfNodeOutput,
+  pdfShellExample,
+} from '../docs-astro/src/data/pdf-examples.ts'
 import { gsfHeights, gsfHeightsBrowser, gsfHeightsOutput } from '../docs-astro/src/data/recipes.ts'
 import { problems, problemUrl } from '../docs-astro/src/data/troubleshooting/index.ts'
 import { syntheticAnimatedGif, syntheticPhotoPng } from '../tests/helpers/animated-fixtures.ts'
@@ -188,6 +193,33 @@ try {
   const found = run('Homepage, find a picture', homeExample, true).stdout.trim()
   if (found !== homeExampleOutput)
     throw new Error(`The homepage example printed ${JSON.stringify(found)}`)
+  inputs.set(
+    'sample.pdf',
+    readFileSync(join(root, 'docs-astro/public/demo-data/app/pdf/sample.pdf')),
+  )
+  const pdf = run('/pdf/', pdfNodeExample, true)
+  if (pdf.stdout.trim() !== pdfNodeOutput)
+    throw new Error(`/pdf/ printed ${JSON.stringify(pdf.stdout)}`)
+  for (const line of pdfShellExample.split('\n')) {
+    const [npx, name, ...args] = line.split(' ')
+    if (npx !== 'npx' || name !== 'purejsimage') throw new Error(`Cannot run ${line}`)
+    const cli = join(root, 'dist/analysis/measurements/cli.js')
+    const file = args[0] === 'convert' ? 'command.png' : undefined
+    const result = spawnSync(
+      process.execPath,
+      [cli, ...args.map((arg) => (file && arg === 'page-2.png' ? file : arg))],
+      { cwd: pdf.cwd, encoding: 'utf8', timeout: 60_000 },
+    )
+    if (result.status !== 0) throw new Error(`${line} failed\n${result.stderr}`)
+    if (
+      file &&
+      !readFileSync(join(pdf.cwd, file)).equals(readFileSync(join(pdf.cwd, 'page-2.png')))
+    )
+      throw new Error('The command and the script draw another page.')
+    if (!file && !result.stdout.startsWith('{"page":2,"width":952,'))
+      throw new Error(`${line} printed ${result.stdout.slice(0, 80)}`)
+  }
+  inputs.delete('sample.pdf')
   for (const [name] of samples) inputs.delete(name)
   for (const problem of problems) {
     if (problem.runtime !== 'Node.js') continue

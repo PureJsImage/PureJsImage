@@ -331,17 +331,19 @@ export async function acquire(input: ImageInput, options: InspectionOptions, dis
   return { ...session, raw }
 }
 
+export interface SessionInput {
+  openSession(options: InspectionOptions): Promise<Session>
+}
+
 export async function withInput<T>(
-  input: ImageInput,
+  input: ImageInput | SessionInput,
   options: InspectionOptions,
   execute: (session: Session) => Promise<T>,
   discover: Discover,
   advise = false,
 ): Promise<T> {
   throwIfAborted(options.signal)
-  const raw = await sourceFor(input, options.signal)
-  return withSourceSession(raw, async () => {
-    const session = await prepare(input, raw, options, discover, advise)
+  async function run(session: Session) {
     try {
       session.meter.beginExecution()
       const value = await execute(session)
@@ -351,5 +353,11 @@ export async function withInput<T>(
     } finally {
       if (session.opened.kind === 'native') await session.opened.document.close?.()
     }
-  })
+  }
+  if (input && typeof input === 'object' && 'openSession' in input)
+    return run(await input.openSession(options))
+  const raw = await sourceFor(input, options.signal)
+  return withSourceSession(raw, async () =>
+    run(await prepare(input, raw, options, discover, advise)),
+  )
 }

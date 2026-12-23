@@ -20,6 +20,7 @@ import {
   thumbnailSelection,
 } from 'purejsimage/inspect'
 import { scientificPaletteTable } from '../../../../src/scientific/palettes.ts'
+import { paperAnswers } from '../pdf/paper.ts'
 import { pictureAnswers } from '../pictures/work.ts'
 import { endingOf, fromJson, isValues, toJson, type Values } from './program.ts'
 import type {
@@ -209,6 +210,7 @@ const plain = ['dataset', 'axes', 'at', 'channel', 'frame', 'stored']
 
 export const answers: Answers = {
   ...pictureAnswers,
+  ...paperAnswers,
   async describe() {
     return { blocks: describeBlocks() }
   },

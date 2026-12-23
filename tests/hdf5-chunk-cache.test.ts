@@ -3,6 +3,7 @@ import { mkdtemp, rename, rm, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { ImageError } from '../src/errors.ts'
 import {
   createEvidenceSession,
   type ExecutionEvidenceReport,
@@ -22,6 +23,30 @@ import { imageSourceIdentity } from '../src/source-identity.ts'
 const bytes = readFileSync('tests/fixtures/scientific-containers/signal.nxs')
 const path = '/entry/data/counts'
 const shape = [1, 1, 1]
+
+it('bounds reads of 512 damaged HDF5 files', async () => {
+  let seed = 71
+  function next() {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    return seed
+  }
+  for (let i = 0; i < 512; i++) {
+    const input = Uint8Array.from(bytes)
+    const at = next() % (i % 2 ? 1024 : input.length)
+    input[at] = (input[at] ?? 0) ^ (1 << (next() >>> 29))
+    const source = new MemorySource(i % 3 ? input : input.subarray(0, next() % input.length))
+    try {
+      const file = await openHdf5File(source)
+      try {
+        await file.get(path)
+      } finally {
+        file.close()
+      }
+    } catch (error) {
+      expect(error).toBeInstanceOf(ImageError)
+    }
+  }
+})
 
 async function sample(file: Hdf5File, k: number, column: number, signal?: AbortSignal) {
   const request = { start: [k, 2, column], shape }

@@ -3,7 +3,7 @@ import { createEntry, type OpenOptions, type RunOptions } from './blocks/entry.t
 import * as host from './blocks/host.ts'
 import { loadStep } from './blocks/kernels.ts'
 import * as source from './inspect/source.ts'
-import type { PictureInput } from './picture.ts'
+import type { DrawnPage, PictureInput } from './picture.ts'
 import type { Program } from './programs/types.ts'
 import type { ImageInput } from './source.ts'
 import { convertWith } from './tools/convert.ts'
@@ -40,8 +40,10 @@ export function createTools(formats: ToolsOptions = {}) {
     async () => host,
     async () => disk.browserDisk(),
   )
-  const openImage: (input: PictureInput<ImageInput | URL>, options?: OpenOptions) => Opening =
-    blocks.openImage
+  const openImage: (
+    input: PictureInput<DrawnPage | ImageInput | URL>,
+    options?: OpenOptions,
+  ) => Opening = blocks.openImage
   const run: (
     input: ImageInput | URL,
     program: Program,

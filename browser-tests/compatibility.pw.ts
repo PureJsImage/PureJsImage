@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { expect, type Page, test } from '@playwright/test'
 import { heifSequence } from '../tests/fixtures/heif-sequence.ts'
+import { isMacWebKit } from './mac-webkit.ts'
 
 const harness = async (page: Page): Promise<void> => {
   await page.goto('/')
@@ -240,9 +241,13 @@ test('selects SIMD and preserves scalar WebP decode and encode fallback in a rea
   expect(result.detail).toContain('Scalar and SIMD WebP')
 })
 
-test('encodes and decodes a refinement-based progressive JPEG', async ({ page }) => {
+test('encodes and decodes a refinement-based progressive JPEG', async ({ browserName, page }) => {
   await harness(page)
-  const result = await page.evaluate(() => window.pureJsImageBrowserTests.progressiveJpeg())
+  // The decoder of macOS gives baseline and progressive files slightly different pixels.
+  const result = await page.evaluate(
+    (exactNative) => window.pureJsImageBrowserTests.progressiveJpeg(exactNative),
+    !isMacWebKit(browserName),
+  )
   expect(result.outputBytes).toBeGreaterThan(100)
   expect(result.detail).toContain('matched baseline pixels')
 })
@@ -729,11 +734,16 @@ for (const variant of ['default', 'without Uint8Array.fromBase64']) {
   })
 }
 
-test('decodes an 8-bit monochrome AVIF', async ({ page }) => {
+test('decodes an 8-bit monochrome AVIF', async ({ browserName, page }) => {
   await harness(page)
-  const result = await page.evaluate(() => window.pureJsImageBrowserTests.avifMonochrome())
+  // The decoder of macOS does not expand the limited range of this file to full range.
+  const compareNative = !isMacWebKit(browserName)
+  const result = await page.evaluate(
+    (compareNative) => window.pureJsImageBrowserTests.avifMonochrome(compareNative),
+    compareNative,
+  )
   expect(result.outputBytes).toBeGreaterThan(100)
-  expect(result.detail).toContain('matched Chromium at')
+  expect(result.detail).toContain(compareNative ? 'matched Chromium at' : 'pinned portable RGBA')
 })
 
 test('decodes an 8-bit YUV 4:2:2 AVIF', async ({ page }) => {

@@ -620,12 +620,35 @@ where two new parts meet. So this milestone checks and hardens what is there.
 6. **The front door.** The homepage shows the three new tools and one example that uses several functions together,
    and links the results of milestone 8.
 
-Rendering whole PDF pages and reading frames of a video stay out. Each is a cycle of its own, and milestone 11 has to
-come first.
+Reading frames of a video stays out. Rendering whole PDF pages has its own plan, `docs/architecture/pdf-pages.md`. The maintainer
+approved its start on 23 December 2026 and decided the same day that it ships in this release, because each release takes long.
+It stays an import of its own, so an app that draws no pages carries none of it.
 
 **State on 23 December 2026.**
 
 - *Reviews.* Every confirmed defect of the reviews by area and of two more outside reviews is fixed or written down here.
+- *What slows agents down.* In one run of all 20 new tasks with one line in the project notes, 19 were right, and one ran out
+  of time after 30 minutes. The six slowest tasks were read step by step, and their causes were fixed. Repeated once each, all six were right:
+
+  | Task | Before | After |
+  | --- | ---: | ---: |
+  | What changed between two scans | 293 s | 276 s |
+  | Find the old drawing and compare it with the new one | 847 s | 210 s |
+  | From which layer is each seed | 1,525 s | 122 s |
+  | Which poster used this photo | 153 s | 76 s |
+  | What changed on a map | 105 s | 60 s |
+  | Where are these cutouts from | out of time | 1,050 s |
+
+  Agents spent most of the time on checking answers by eye, one picture at a time. `locate`, `compare` and `findCopies` now make a sheet
+  that shows each answer next to the question, and all six runs used it. One run for each task shows the direction, not
+  an exact gain.
+- *First search in PDFs.* 38 reports with 1,064 pages and about 2,200 pictures need 117 seconds of processor time for the first
+  question, before 193 (each measured once), and 1 to 13 seconds for a later one. All five answers are right. The new, smaller views first lost one of the four finds, because
+  the right page ranked below 60 others. So a search among scans now checks all 128 candidates before it says that a picture is nowhere.
+- *Long TIFF stacks.* Each frame read the list of all frames again, and 900 frames failed after four. The list is now read once
+  for each open file. Grouping 60 frames takes 4.5 seconds, before 40.
+- *Transparent parts.* `background` in `convert` now fills them in every output format, before only in JPEG.
+- *Printing inks.* PDF pictures in Separation and DeviceN colors open with every kind of tint function and up to 32 inks.
 - *Damaged files.* 1,800,000 files with random damage in six formats ended in a result or an `ImageError`.
 - *Names.* Done, with the promise for saved programs.
 - *Repeatable numbers.* [One command](../../benchmark/image-relations/README.md) asks 3,761 fixed questions about `locate`,
@@ -647,6 +670,25 @@ come first.
   for each later one, before 176 seconds. All five answers are right. On 304 public pages the search finds 9 of 10 clippings, before 3,
   with 103 seconds of processor time for the first question, before 293. The index keeps a small gray view of each scan, so it grew
   from 10 to 29 MB there. Photos add nothing.
+
+**Small parts of very large pictures, 23 December 2026.** `locate` compared views of 800 pixels, so a detail of a map or
+a slide was too small to find. When the first look finds nothing, it now reads the whole once more with up to 20
+megapixels, in bands, and searches that in tiles. The check has 38 pictures of 6,900 to 18,400 pixels: surfaces, aerial and
+satellite pictures, maps, scans, panoramas and tissue. Half of the pictures were kept apart and looked at once.
+
+| Pictures kept apart | There: found | Wrong no | Unclear | Not there: right no | Wrong yes | Unclear |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Large, before (84 questions) | 1 of 42 | 41 | 0 | 42 of 42 | 0 | 0 |
+| Large, after (the same 84) | 39 of 42 | 0 | 3 | 21 of 42 | 0 | 21 |
+| Large, after (all 181) | 85 of 91 | 0 | 6 | 47 of 90 | 0 | 43 |
+| 1,600 to 7,680 pixels, before (63) | 8 of 35 | 26 | 1 | 28 of 28 | 0 | 0 |
+| 1,600 to 7,680 pixels, after (63) | 34 of 35 | 0 | 1 | 28 of 28 | 0 | 0 |
+
+In the pictures used for writing it, 1 of 264 large answers was 56 pixels off on a part of 1,022 pixels and 4 were a wrong `no`, two of them above
+the size that the answer names. A part below that size gets `unclear`, also when it is not there. The second look costs about
+12 processor seconds on a slide and up to 160 MiB more memory there, 242 MiB more for a progressive JPEG. The aim was 96 MiB.
+It does not look for negatives. `findCopies` does not do it, because it would cost seconds for every pair. Its note names
+`locate` when a picture has more than 8,192 pixels on a side.
 
 ### 11. Grow without weight
 
@@ -675,6 +717,21 @@ With one creator for each function and JPEG only, the same day:
 
 Since then `locate` and `findCopies` leave out the PNG and JPEG writers of `preview`. They take 404 kB (147 kB) and
 447 kB (166 kB).
+
+On 23 December 2026 ten bundles were over their limits. Nine are below them again, without a raised limit or a removed
+feature: helpers that several files repeated are shared, and code that a bundle cannot reach is no longer in it.
+
+| Bundle, minified | Limit | 0.29.0 | Before | Now |
+| --- | ---: | ---: | ---: | ---: |
+| Olympus LEXT reader | 293 kB | 288 kB | 296 kB | 65 kB |
+| DNG reader | none | | 639 kB | 477 kB |
+| JPEG XL specialized APIs | 784 kB | 784 kB | 785 kB | 771 kB |
+| All geo readers | 1,019 kB | 1,014 kB | 1,026 kB | 1,018 kB |
+| Core execution | 104.0 kB | 104.0 kB | 104.7 kB | 103.7 kB |
+| One file with `createTools`, map reader and PNG, gzip | 332 kB | 306 kB | 349 kB | 339 kB |
+
+The last one stayed over 332 kB. It contains `run`, so it needs every step, among them the new comparison, alignment and
+sheet. It holds PNG, the map reader and no other format decoder. The maintainer raised its limit to 344 kB the same day.
 
 A bundler that splits files already does the right thing, because formats load on first use. Three things do not scale:
 
@@ -1007,7 +1064,7 @@ submission or a reason to leave it out.
 - Running or calling a model, text recognition, and an MCP server beyond the notes in the package.
 - Depth maps and other extras of HEIC. HEIC stays experimental and opt-in.
 - Removing print that shows through from the back of a page.
-- A renderer for PDF or SVG, a layer editor, and GPU code across the library.
+- A layer editor, and GPU code across the library.
 - Finding the same person, or the same object from another side. `locate` finds the same picture.
 
 ## Risks

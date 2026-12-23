@@ -3,6 +3,7 @@ import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from '.
 import { pdfStart, recognizeInputFormat } from '../input-format.ts'
 import type { FileOpener } from '../inspect/formats.ts'
 import { inspectionLimits } from '../inspect/limits.ts'
+import { pdfHint } from '../inspect/pdf-hint.ts'
 import type { InspectionLimits } from '../inspect/types.ts'
 import { resolveLimits } from '../limits.ts'
 import {
@@ -18,9 +19,10 @@ import { Turns } from '../turns.ts'
 import { noInk, sameOnEachPage } from './pdf/colors.ts'
 import { File } from './pdf/file.ts'
 import { bounds, type Figure, type Page, type Picture, pageSize, readPages } from './pdf/pages.ts'
-import { compose, compressedRgb, decode, masked, plain, withOpacity } from './pdf/pixels.ts'
+import { compose, decode, masked, plain, withOpacity } from './pdf/pixels.ts'
 import { composeReduced, reduceRows } from './pdf/reduced.ts'
-import { canReadRows, openRows } from './pdf/rows.ts'
+import { canReadMask, canReadRows, openRows } from './pdf/rows.ts'
+import type { Strip } from './pdf/strips.ts'
 import { bad, bound, name } from './pdf/syntax.ts'
 
 export type { Page as PdfPage, Picture as PdfPicture }
@@ -68,9 +70,7 @@ function refuse(page: Page): never {
         : page.drawings
           ? 'has drawings'
           : 'is not a supported scan'
-  throw unsupportedOperation(
-    `Page ${page.page} ${reason}. ${choice} Rendering this page needs a PDF program.`,
-  )
+  throw unsupportedOperation(`Page ${page.page} ${reason}. ${choice} ${pdfHint(page.page)}`)
 }
 interface Cache {
   stream?: { owner: ScientificDataset; next: number; rows: Awaited<ReturnType<typeof openRows>> }
@@ -79,7 +79,7 @@ interface Cache {
   resources?: Figure['resources']
   level?: number
   top?: number
-  strips?: { nextRow: number; height: number; rows: ReturnType<typeof compressedRgb> }
+  strips?: Strip
   data?: Uint8Array
   /** The opacity of a figure with a mask, for the same pixels as `data`. */
   alpha?: Uint8Array | undefined
@@ -98,9 +98,15 @@ function dataset(
   const direct = !page || (layers.length === 1 && plain(page, first))
   const mask = !page && masked(first)
   const { width, height } = page ? pageSize(page) : first
-  const byRow =
-    canReadRows(file, first) && (!page || (layers.length === 1 && plain(page, first, true)))
-  const forward = first.encoding === 'FlateDecode' || first.mask === 'FlateDecode'
+  const upright = !page || (layers.length === 1 && plain(page, first, true))
+  const byRow = upright && canReadRows(file, first)
+  const bands =
+    first.encoding === 'DCTDecode' &&
+    !first.scanIssue &&
+    !first.stencil &&
+    upright &&
+    canReadMask(file, first)
+  const forward = bands || first.encoding === 'FlateDecode' || first.mask === 'FlateDecode'
   const rowStorage = oneTileShape(width, 1, forward)
   const storage = byRow
     ? {
@@ -149,7 +155,17 @@ function dataset(
 
   return {
     descriptor,
-    ...(storage && { storage }),
+    ...(bands
+      ? {
+          storage: {
+            counts: rowStorage.counts,
+            plane: async ({ resolutionLevel = 0 }) => ({
+              tile: [Math.ceil(width / 2 ** resolutionLevel), 1] as const,
+              forward: true,
+            }),
+          },
+        }
+      : storage && { storage }),
     async *readPlane(request) {
       const area = normalizeScientificPlaneReadRequest(descriptor, request)
       const { x, y, width: w, height: h, resolutionLevel: level, signal } = area
@@ -162,8 +178,7 @@ function dataset(
       const { maxPixels, maxWorkingBytes, maxDecodedBytes } = limits
       const max = Math.min(maxPixels, maxWorkingBytes / samples, maxDecodedBytes / samples)
       const byRows = scale === 1 ? storage : undefined
-      if (byRows)
-        bound(width * height <= Math.min(maxPixels, 24000000) && w * h * samples <= maxDecodedBytes)
+      bound(width * height <= maxPixels && w * h * samples <= maxDecodedBytes)
       const saved = cache.stream
       delete cache.stream
       const resume = byRows && saved?.owner === this && w === across && y >= saved.next
@@ -208,6 +223,30 @@ function dataset(
         }
         return
       }
+      if (bands) {
+        delete cache.data
+        delete cache.alpha
+        try {
+          yield* (await import('./pdf/strips.ts')).readStrips(
+            cache,
+            file,
+            first,
+            page,
+            scale,
+            area,
+            samples,
+            rowStorage.counts,
+            signal,
+          )
+        } catch (e) {
+          throwIfAborted(signal)
+          if (e instanceof ImageError) throw e
+          bad()
+        }
+        return
+      }
+      if (cache.strips) await cache.strips.rows.return()
+      delete cache.strips
       bound((crop ? w * h : across * down) <= max)
       const top = cache.top ?? 0
       let data =
@@ -224,26 +263,12 @@ function dataset(
         delete cache.data
         delete cache.alpha
         // Image programs visit adjacent tiles from left to right. Read one
-        // strip at a time and continue the JPEG while requests stay in order.
+        // strip of JPEG 2000 tiles at a time.
         const strip = crop && x === 0 && w >= 128 && across * h <= Math.min(max, (4 << 20) / 3)
         const region = strip ? { x, y, width: across, height: h } : crop ? area : undefined
-        const previous = cache.strips
-        let next: Cache['strips']
-        delete cache.strips
-        // Later calls continue the strips, and each call can have its own signal.
-        const own = file.forRead(strip ? undefined : signal)
+        const own = file.forRead(signal)
         try {
-          const resume =
-            strip && mine() && previous?.nextRow === y && h === Math.min(previous.height, down - y)
-          if (previous && !resume) await previous.rows.return()
-          if (resume || (strip && y === 0 && first.encoding === 'DCTDecode')) {
-            const rows = resume ? previous.rows : compressedRgb(own, first, 1, undefined, h)
-            const part = await rows.next()
-            if (part.done || part.value.length !== across * h * 3) bad()
-            data = part.value
-            if (y + h < down) next = { nextRow: y + h, height: h, rows }
-            else await rows.return()
-          } else if (mask) {
+          if (mask) {
             const { pixels, alpha } = await withOpacity(own, first, scale)
             data = pixels
             cache.alpha = alpha
@@ -254,7 +279,13 @@ function dataset(
                 : scale === 1
                   ? await compose(own, page ?? bad(), layers)
                   : storage && (first.bits > 1 || masked(first))
-                    ? await reduceRows(await openRows(own, first, true), first, scale, signal)
+                    ? await reduceRows(
+                        await openRows(own, first, true),
+                        first,
+                        scale,
+                        own.workingBytes,
+                        signal,
+                      )
                     : await composeReduced(
                         own,
                         page ?? bad(),
@@ -272,8 +303,6 @@ function dataset(
         if (crop && !strip) {
           stride = w * 3
         } else {
-          if (next) cache.strips = next
-          else delete cache.strips
           cache.top = crop ? y : 0
           cache.owner = owner
           cache.resources = first.resources
@@ -316,6 +345,8 @@ export async function readPdf(context: ScientificOpenContext, limits: Required<I
   const { signal } = context
   throwIfAborted(signal)
   const file = new File(await readExactly(source, 0, source.size, context), signal)
+  file.maxPixels = limits.maxPixels
+  file.workingBytes = Math.min(file.workingBytes, limits.maxWorkingBytes)
   throwIfAborted(signal)
   try {
     const { pages, figures } = await readPages(file, await file.open())
@@ -372,14 +403,14 @@ export async function readPdf(context: ScientificOpenContext, limits: Required<I
           if (page !== undefined) throw invalidInput('Choose either "page" or "dataset".')
           if (!Number.isSafeInteger(index) || !figures[index])
             throw invalidInput(
-              `This PDF has ${figures.length} figures. Use an index listed by inspect.`,
+              `This PDF has ${figures.length === 1 ? '1 figure' : `${figures.length} figures`}. Use an index listed by inspect.`,
             )
           return document.openDataset(String(index))
         }
         const number = page ?? (pages.length === 1 ? 1 : undefined)
         if (number === undefined && !figures.length)
           throw unsupportedOperation(
-            `This PDF has ${pages.length} pages and no figures. Rendering a page needs a PDF program.`,
+            `This PDF has ${pages.length} pages and no figures. ${pdfHint(1)}`,
           )
         if (number === undefined)
           throw new ImageError(
@@ -391,10 +422,10 @@ export async function readPdf(context: ScientificOpenContext, limits: Required<I
           throw invalidInput(`Set "page" to a number from 1 through ${pages.length}.`)
         if (selected.unsupported === 'complex')
           throw limitExceeded(
-            `Page ${number} is too large or has too many drawings. Use a PDF program to render it.`,
+            `Page ${number} is too large or has too many drawings. ${pdfHint(number)}`,
           )
         if (selected.unsupported === 'damaged')
-          throw invalidInput(`Page ${number} is damaged. Try a PDF program to render it.`)
+          throw invalidInput(`Page ${number} is damaged. ${pdfHint(number)}`)
         if (selected.text || selected.drawings) refuse(selected)
         let layers = figures
           .slice(selected.firstDataset, selected.firstDataset + selected.count)

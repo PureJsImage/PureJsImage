@@ -35,7 +35,7 @@ import { type Address, type CopyOptions, type CopyReport, type Entry, entryLimit
 export interface Input extends CollectionSource {
   file: string
   stamp: string
-  listed?: Listed
+  listed?: Listed | string
   only?: Address[]
 }
 export function checkInput(files: unknown, options: CopyOptions & { of?: unknown }) {
@@ -73,7 +73,7 @@ export function checkInput(files: unknown, options: CopyOptions & { of?: unknown
 }
 
 export const fileReuseNote =
-  'Reused results based on file name, size and modification time. Use a fresh index if a replacement or edit could keep all three.'
+  'Reused results by file name, size and time of change. Use a fresh index if an edit can keep them.'
 
 export type Listed = ImageInput | NamedInput
 export async function browserInput(item: Listed, i = 0) {
@@ -104,12 +104,12 @@ async function prior(store: Store, notes: string[], rebuild: boolean) {
       const saved = await openCatalog(store)
       if (!rebuild) return saved
       notes.push('The index is damaged. Rebuilt it from the selected files.')
-      return { ...empty(), generation: saved.generation, complete: saved.complete }
+      return { ...empty(), generation: saved.generation }
     } catch {
       notes.push('The index is damaged or out of date. Rebuilt it from the selected files.')
     }
   }
-  await store.write(0, Uint8Array.of(67, 80, 89, 53, ...new Uint8Array(60)))
+  await store.write(0, Uint8Array.of(67, 80, 89, 54, ...new Uint8Array(60)))
   return empty()
 }
 
@@ -279,7 +279,12 @@ async function scanInputs(
   const pause = 10_000
   let saved = performance.now()
   async function keep(unfinished: () => Parameters<typeof saveProgress>[2] = () => []) {
-    if (!persist || !store.truncate || performance.now() - saved < pause) return
+    if (
+      !persist ||
+      !store.truncate ||
+      (!options.signal?.aborted && performance.now() - saved < pause)
+    )
+      return
     await flush()
     await saveProgress(store, catalog, unfinished())
     saved = performance.now()
@@ -288,7 +293,17 @@ async function scanInputs(
     await nextTurn()
     throwIfAborted(options.signal)
     if (!reused.has(file)) {
-      const messages: string[] = []
+      options.onProgress?.({
+        phase: 'read',
+        file,
+        entries: unfinished.get(file) ?? 0,
+        completed: i,
+        total: inputs.length,
+      })
+      throwIfAborted(options.signal)
+      const skipped: { name: string; message: string }[] = []
+      let visited = 0
+      const partial = () => [...skipped.map((s) => ({ file, ...s })), cut(file, visited)]
       try {
         const sha256 = platform.sha256?.() ?? new IncrementalSha256()
         const { digest } = await withSourceSession(source, () =>
@@ -312,8 +327,8 @@ async function scanInputs(
             { ...abort, name, companions },
             platform,
             limit,
-            messages,
-            only,
+            skipped,
+            only?.slice(unfinished.get(file) ?? 0, limit),
             false,
             only
               ? undefined
@@ -321,23 +336,26 @@ async function scanInputs(
                   skip: unfinished.get(file) ?? 0,
                   async take(result, read) {
                     await add(complete(result))
+                    visited = read
                     options.onProgress?.({
                       phase: 'read',
+                      entries: read,
+                      ...(result.facts.page ? { page: result.facts.page } : {}),
                       file,
                       completed: i,
                       total: inputs.length,
                     })
-                    await keep(() => [
-                      ...messages.map((message) => ({ file, message })),
-                      cut(file, read),
-                    ])
+                    if (!options.signal?.aborted) await keep(partial)
+                    throwIfAborted(options.signal)
                   },
                   more: () => catalog.notes.push(cut(file, limit)),
                 },
           )
           for (const result of results) await add(complete(result))
+          if (only && only.length > limit) catalog.notes.push(cut(file, limit))
         }
       } catch (error) {
+        if (options.signal?.aborted && visited) await keep(partial)
         throwIfAborted(options.signal)
         catalog.failed.push({
           file,
@@ -351,7 +369,7 @@ async function scanInputs(
               : 'Cannot read this file. Check its format and permissions.',
         })
       }
-      for (const message of messages) catalog.notes.push({ file, message })
+      for (const s of skipped) catalog.notes.push({ file, ...s })
       await keep()
     }
     options.onProgress?.({ phase: 'read', file, completed: i + 1, total: inputs.length })
@@ -374,13 +392,16 @@ async function scanInputs(
     files: [],
     groups: [],
     links: [],
-    notes: [...notes, ...catalog.notes.map((n) => n.message), ...told.notes],
+    notes: [...notes, ...told.notes],
     failed: told.failed,
+    truncated: told.truncated,
     unchecked: 0,
     reused: reused.size,
   }
   const publish = changed || (!question && !catalog.grouped)
   if (question) {
+    options.onProgress?.({ phase: 'search', file: question.facts.name, completed: 0, total: 1 })
+    throwIfAborted(options.signal)
     const list = await shortlist(store, catalog, question, options, true)
     for (const [i, entry] of recent.entries()) list.entries.set(start + i, entry)
     Object.assign(report, await lookup(question, options, load, list, report.notes))
@@ -404,7 +425,7 @@ async function scanInputs(
         load,
         prepared,
         (file) => {
-          const message = `The frames of ${file} show one scene, so only some were compared with each other. Equal frames are linked.`
+          const message = `In ${file}, 12 pairs looked similar but are not copies. Its other frames were not compared. Equal frames are linked.`
           if (catalog.notes.some((note) => note.message === message)) return
           catalog.notes.push({ file, message })
           report.notes.push(message)

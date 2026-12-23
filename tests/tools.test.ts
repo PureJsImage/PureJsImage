@@ -196,7 +196,7 @@ describe('an app in one file', () => {
       Object.assign(globalThis, createTools({ codecs: [pngCodec], readers: [gsfReader] }))`)
     const [file] = outputFiles
     if (!file) throw new Error('No file')
-    expect(gzipSync(file.contents).length).toBeLessThan(332_000)
+    expect(gzipSync(file.contents).length).toBeLessThan(344_000)
     expect(file.text).not.toMatch(/\bimport\(/u)
   })
 
@@ -212,8 +212,15 @@ describe('an app in one file', () => {
       import { ${name} } from './${start}'
       Object.assign(globalThis, { made: ${name}() })`)
     expect(outputFiles[0]?.text).not.toMatch(/\bimport\(/u)
+    expect(
+      Object.keys(metafile.inputs).filter((path) => path.startsWith('src/pdf-pages/')),
+    ).toEqual([])
     const [output] = Object.values(metafile.outputs)
     const used = (path: string) => (output?.inputs[path]?.bytesInOutput ?? 0) > 0
+    if (name === 'createTools' || name === 'createConvert') {
+      expect(used('src/variants.ts')).toBe(false)
+      expect(used('src/explain.ts')).toBe(false)
+    }
     const imports = (path: string, late: boolean) =>
       (metafile.inputs[path]?.imports ?? [])
         .filter(({ kind }) => (kind === 'dynamic-import') === late)

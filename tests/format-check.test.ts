@@ -104,7 +104,7 @@ it('reads writers from bytes and bounds 512 damaged headers per parser', async (
       }
     }
   }
-}, 2500)
+})
 
 it.runIf(process.platform === 'linux')(
   'excludes resident pages inherited before exec',

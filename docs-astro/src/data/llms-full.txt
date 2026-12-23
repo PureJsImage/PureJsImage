@@ -98,6 +98,9 @@ console.log(table.report)
 
 `findCopies` also takes a folder, and without `of` it groups all copies in it. `compare` counts differing pixels in the overlap. It can filter compression noise from the list of changed places. `openView` says what is too small to read, and `toFile()` turns positions in its pictures into pixels of the file.
 
+`openPdfPages` from `purejsimage/pdf-pages` draws a whole PDF page and reads its words. `paper.draw(1, { width: 1600 })` gives a page for `convert`, and `paper.text(1)` gives lines of `[word, x, y, width, height]`. Read `notes` for missing fonts and skipped parts. A scan without a text layer needs OCR.
+
+- [PDF page to PNG and words with coordinates](https://purejsimage.com/pdf.md) and [openPdfPages()](https://purejsimage.com/docs/api/open-pdf-pages.md)
 - [Four tasks with files to try](https://purejsimage.com/docs/find-and-compare.md)
 - [findCopies()](https://purejsimage.com/docs/api/find-copies.md), [locate()](https://purejsimage.com/docs/api/locate.md) and [openView()](https://purejsimage.com/docs/api/open-view.md)
 
