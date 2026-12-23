@@ -641,3 +641,41 @@ it('detects an edit that preserves size and modification time in both index path
     await rm(root, { recursive: true, force: true })
   }
 })
+
+it('keeps photos in disjoint parts of one sheet in separate groups', async () => {
+  const a = texture(1, 128, 128)
+  const b = texture(2, 128, 128)
+  const page = new Uint8Array(256 * 128)
+  for (let y = 0; y < 128; y++) {
+    page.set(a.subarray(y * 128, y * 128 + 128), y * 256)
+    page.set(b.subarray(y * 128, y * 128 + 128), y * 256 + 128)
+  }
+  const pictures = await Promise.all(
+    [a, b, page].map((data) =>
+      photo(data, data.length / 128, 128)
+        .png()
+        .toBuffer({}),
+    ),
+  )
+  const result = await findCopies(pictures)
+  expect(result.links).toHaveLength(2)
+  expect(result.groups).toEqual([])
+})
+
+it('does not join two pages through a picture they share', async () => {
+  const crop = texture(1, 128, 128)
+  const page = (seed: number) => {
+    const data = texture(seed, 256, 256)
+    for (let y = 0; y < 128; y++) data.set(crop.subarray(y * 128, y * 128 + 128), y * 256)
+    return photo(data, 256, 256).png().toBuffer({})
+  }
+  const result = await findCopies([
+    await photo(crop, 128, 128).png().toBuffer({}),
+    await page(4),
+    await page(5),
+  ])
+  expect(result.links.some((l) => l.kind === 'shared')).toBe(true)
+  expect(
+    result.groups.some((g) => g.files.includes('input-2') && g.files.includes('input-3')),
+  ).toBe(false)
+})

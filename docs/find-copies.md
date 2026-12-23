@@ -157,7 +157,9 @@ the fraction of the whole source view covered by agreeing blocks.
 A group contains files connected by copy links. Its name is the first file
 name in sort order. Two group members can be connected through another file.
 A `shared` region, such as one photo on two pages, and a `variant`, where details
-line up but pixels differ, appear only in `links`. Neither connects groups.
+line up but pixels differ, appear only in `links`. Neither connects groups. A common crop cannot join two pages with a shared or
+variant link. When crops on one sheet have no common area, their positions
+stay in `links` only.
 Check visual matches before acting. They use brightness and can miss color
 changes, tiny crops and pictures with little unique detail.
 
