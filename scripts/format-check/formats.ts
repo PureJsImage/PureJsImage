@@ -191,7 +191,7 @@ export const formats: Record<string, Format> = {
     required: ['OpenJPEG reversible', 'OpenJPEG irreversible'],
     guide: 'docs/htj2k.md',
     manifest: ['purejsimage/jp2', 'jpeg2000'],
-    claims: '8c0389f7aea5b88e3641a475ea1a1e251d4d2092fb7475de65d7ea74b9d4bb8c',
+    claims: '3fde3e1e43e0cea4be55a3ac1ca5b6b19226695b82307efa6b7ad5c052c75d8c',
     review: pending,
     read: (file) => scientific(jp2Reader, file),
     missing: /Part 2|mixed blocks/i,

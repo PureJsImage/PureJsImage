@@ -3561,7 +3561,7 @@
         },
         {
           "status": "supported",
-          "text": "Check one packet length table (`PLT`) per tile part against the inline packets, without SOP or EPH markers"
+          "text": "Check the packet length tables (`PLT`) of each tile part against the inline packets, without SOP or EPH markers"
         },
         {
           "status": "planned",
