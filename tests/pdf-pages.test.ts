@@ -282,3 +282,72 @@ it('checks a JPEG color key before mapping the decoded colors', async () => {
   expect(p.notes).toEqual([])
   expect(p.at(0, 0)).toBe(0x141e28)
 })
+it('covers horizontal and vertical edges at all byte levels', async () => {
+  const steps = Array.from({ length: 256 }, (_, i) => `${i} 0 1 ${(i / 255).toFixed(8)} re f`)
+  const p = await read(pageFile(steps.join(' '), '', [], '', '', '256 1'))
+  for (let i = 0; i < 256; i++) expect(p.data[3 * i]).toBe(255 - i)
+})
+it('adjusts a thin rule to a pixel and keeps its dash phase after scaling', async () => {
+  const p = await read(
+    pageFile(
+      '2 0 0 2 0 0 cm /Pen gs 0 20 m 40 20 l S',
+      '/ExtGState<</Pen<</D[[5 5] 2]/SA true/LW .6>>>>',
+    ),
+  )
+  expect([p.at(4, 60), p.at(4, 59), p.at(8, 60), p.at(17, 60)]).toEqual([0, white, white, 0])
+})
+it('uses the default view of a layer expression on a form', async () => {
+  const p = await read(
+    pageFile(
+      '/X Do',
+      '/XObject<</X 5 0 R>>',
+      [
+        streamObject(
+          '/Subtype/Form/BBox[0 0 100 100]/OC<</Type/OCMD/VE[/Not 6 0 R]>>',
+          '0 0 100 100 re f',
+        ),
+        '<</Type/OCG/Name(Test)>>',
+      ],
+      '',
+      '/OCProperties<</OCGs[6 0 R]/D<</BaseState/OFF/ON[6 0 R]>>>>',
+    ),
+  )
+  expect(p.at(50, 50)).toBe(white)
+})
+it('reads the font from gs and uses a vertical origin and rotated text matrix', async () => {
+  const p = await read(
+    pageFile(
+      'BT /G gs 0 1 -1 0 20 20 Tm [<0001> 100 <0002>] TJ ET',
+      '/ExtGState<</G<</Font[<</Encoding/Identity-V/BaseFont/V>> 10]>>>>',
+    ),
+  )
+  expect([p.at(25, 80), p.at(36, 80), p.at(30, 80)]).toEqual([0, 0, white])
+  expect(p.notes[0]?.count).toBe(2)
+})
+it('keeps screen annotations upright at the original size and skips NoView', async () => {
+  const appearance = streamObject('/Subtype/Form/BBox[0 0 1 1]', '0 0 1 1 re f')
+  const page = await read(
+    pageFile(
+      '',
+      '',
+      [
+        appearance,
+        '<</Rect[10 20 30 30]/F 24/AP<</N 5 0 R>>>>',
+        '<</Rect[0 0 100 100]/F 32/AP<</N 5 0 R>>>>',
+      ],
+      '/Annots[6 0 R 7 0 R]/Rotate 90',
+    ),
+    { scale: 2 },
+  )
+  expect([page.at(60, 20), page.at(79, 29), page.at(60, 30), page.at(59, 29)]).toEqual([
+    0,
+    0,
+    white,
+    white,
+  ])
+})
+it('replicates samples to whole cells at a noninteger enlargement', async () => {
+  const p = await read(pdf(), { width: 11 })
+  expect(p.at(4, 2)).toBe(0)
+  expect(p.at(5, 2)).toBe(white)
+})

@@ -17,7 +17,7 @@ import {
 import { openPageFont } from './boxes.ts'
 import type { PageFont, PageFontOptions } from './font.ts'
 import { type Edges, identity, inverse, Path, point, type Room, rectangle } from './path.ts'
-import { loadPicture, type Picture, prepare } from './pictures.ts'
+import { loadPicture, type Picture, place, prepare } from './pictures.ts'
 import type { Mark } from './scan.ts'
 import {
   graphics,
@@ -58,12 +58,12 @@ export async function program(
 ) {
   const marks: Mark[] = []
   const notes = new Map<string, Note>()
+  file.budget.tokens = 4_000_000
   const visible = layers(file, root)
   const fonts = new Map<Dict, PageFont>()
   const images = new Map<Stream, Map<Dict, Map<string, Picture>>>()
   const active = new Set<Stream>()
   const { budget } = file
-  budget.tokens = 4_000_000
   function note(kind: string, edges?: Edges) {
     const left = Math.max(region.x, Math.floor(edges?.left ?? region.x)),
       top = Math.max(region.y, Math.floor(edges?.top ?? region.y))
@@ -119,14 +119,14 @@ export async function program(
     if (!inverse(m)) return
     // A picture on the device axes covers whole samples up to its outer edge.
     const [a, b, c, d, e, f] = m
-    if (!b && !c) {
-      const x = a > 0 ? Math.floor(e) : Math.ceil(e),
-        y = d > 0 ? Math.floor(f) : Math.ceil(f)
+    if (!b && !c && Math.abs(a) > 1e-7 && Math.abs(d) > 1e-7) {
+      const x = a > 0 ? Math.floor(e + 1e-8) : Math.ceil(e - 1e-8),
+        y = d > 0 ? Math.floor(f + 1e-8) : Math.ceil(f - 1e-8)
       m = [
-        (a > 0 ? Math.ceil(e + a) : Math.floor(e + a)) - x,
+        (a > 0 ? Math.ceil(e + a - 1e-8) : Math.floor(e + a + 1e-8)) - x,
         0,
         0,
-        (d > 0 ? Math.ceil(f + d) : Math.floor(f + d)) - y,
+        (d > 0 ? Math.ceil(f + d - 1e-8) : Math.floor(f + d + 1e-8)) - y,
         x,
         y,
       ]
@@ -156,7 +156,7 @@ export async function program(
       entries.set(resources, cache)
       images.set(obj, entries)
     }
-    add(s, shape, false, { ...pic, back: inverse(m) ?? bad() })
+    add(s, shape, false, place(pic, m))
   }
   async function form(obj: Stream, parent: State, resources: Dict, depth: number) {
     const d = obj.dict
@@ -164,6 +164,7 @@ export async function program(
       ? multiply(parent.matrix, file.nums(d.get('Matrix'), 6))
       : parent.matrix
     const child = { ...parent, matrix }
+    room.take(256)
     if (d.has('BBox'))
       child.clip = { shape: boxPath(file, matrix, d.get('BBox')).fill(room), parent: parent.clip }
     else note('Form has no bounding box', parent.clip?.shape)
@@ -204,7 +205,7 @@ export async function program(
           'Cannot draw text without a PDF font. Save a copy with embedded fonts.',
         )
       }
-      room.take(v.length * 80)
+      room.take(v.length * (s.mode >= 4 ? 480 : 96))
       for (const glyph of s.font.glyphs(v)) {
         const space = glyph.bytes === 1 && glyph.code === 32
         if (shown && s.mode !== 3 && !space) {
@@ -516,18 +517,30 @@ export async function program(
         continue
       const sx = (rect.right - rect.left) / (bounds.right - bounds.left),
         sy = (rect.bottom - rect.top) / (bounds.bottom - bounds.top)
-      if (flags & 24) note('Annotation follows the page zoom and rotation', box)
+      // NoZoom and NoRotate keep the upper left corner fixed.
+      let view = matrix
+      if (flags & 24) {
+        const unit = numeric(file.get(node.get('UserUnit')) ?? 1)
+        const zoom = Math.hypot(matrix[0], matrix[1])
+        const scale = flags & 8 ? unit : zoom
+        const anchor = point(matrix, rect.left, rect.bottom)
+        const linear: Matrix =
+          flags & 16
+            ? [scale, 0, 0, -scale, anchor.x, anchor.y]
+            : [
+                (matrix[0] * scale) / zoom,
+                (matrix[1] * scale) / zoom,
+                (matrix[2] * scale) / zoom,
+                (matrix[3] * scale) / zoom,
+                anchor.x,
+                anchor.y,
+              ]
+        view = translate(linear, -rect.left, -rect.bottom)
+      }
       await form(
         obj,
         initial(
-          multiply(matrix, [
-            sx,
-            0,
-            0,
-            sy,
-            rect.left - sx * bounds.left,
-            rect.top - sy * bounds.top,
-          ]),
+          multiply(view, [sx, 0, 0, sy, rect.left - sx * bounds.left, rect.top - sy * bounds.top]),
         ),
         res,
         0,

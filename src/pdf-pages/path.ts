@@ -19,6 +19,11 @@ export function point([a, b, c, d, e, f]: Matrix, x: number, y: number) {
 
 export class Room {
   left = 128 << 20
+  remaining = 6_000_000
+  spend(count: number) {
+    this.remaining -= count
+    bound(this.remaining >= 0)
+  }
   take(bytes: number) {
     this.left -= bytes
     bound(this.left >= 0)
@@ -127,29 +132,32 @@ export class Path {
     const back = inverse(pen.matrix)
     if (!back || !scale) return edges
     const thin = pen.width * scale < 1
-    const width = thin ? 1 : pen.width
-    const paths = thin
+    const device = thin || (a * a + b * b === c * c + d * d && a * c + b * d === 0)
+    const adjust = thin || (pen.adjust && device)
+    let width = thin ? 1 : device ? pen.width * scale : pen.width
+    if (adjust) width = Math.max(1, Math.round(width))
+    const paths = device
       ? this.parts
       : this.parts.map((part) => part.map((p) => point(back, p.x, p.y)))
-    // Axis-aligned hairlines occupy one device pixel.
-    if (thin || pen.adjust) {
+    // Snap the center of an adjusted rule so both edges land between pixels.
+    if (adjust) {
+      const shift = (n: number) => Math.round(n - width / 2) + width / 2
       for (const part of paths) {
         const p = part[0],
           q = part[1]
         if (!p || !q || part.length !== 2) continue
-        const shift = (n: number) => Math.floor(n) + 0.5
-        if (thin && p.x === q.x) {
+        if (p.x === q.x) {
           part[0] = { x: shift(p.x), y: p.y }
           part[1] = { x: shift(p.x), y: q.y }
-        } else if (thin && p.y === q.y) {
+        } else if (p.y === q.y) {
           part[0] = { x: p.x, y: shift(p.y) }
           part[1] = { x: q.x, y: shift(p.y) }
         }
       }
     }
     try {
-      strokeContours(paths, width, this.closed, pen, thin ? scale : 1, undefined, (part) =>
-        edges.contour(part, thin ? identity : pen.matrix, room),
+      strokeContours(paths, width, this.closed, pen, device ? scale : 1, room, (part) =>
+        edges.contour(part, device ? identity : pen.matrix, room),
       )
     } catch (error) {
       if (error instanceof ImageError && error.message.includes('SVG')) bad()

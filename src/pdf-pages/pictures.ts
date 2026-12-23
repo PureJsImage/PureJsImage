@@ -206,13 +206,23 @@ export function prepare(pic: Picture) {
   for (let i = 0; i < pixels.length; i++)
     pixels[i] = Math.round((Number(pixels[i]) * Number(alpha[Math.floor(i / 3)])) / 255)
 }
-export function sample(pic: Picture, x: number, y: number, paint: number) {
-  const base = sampleAt(pic, pic.back, x, y, paint)
-  if (!pic.mask) return base
-  return (base & 0xffffff) | (sampleAt(pic.mask, pic.back, x, y, 0) & 0xff000000)
+// Replicate each sample up to floor((i + 1) * zoom). Look just inside
+// the far edge of each destination pixel to choose its source cell.
+export function place(pic: Picture, m: Matrix): Picture {
+  let back = inverse(m) ?? bad()
+  if (!pic.smooth && !back[1] && !back[2]) {
+    const [a, b, c, d, x, y] = back
+    back = [a, b, c, d, x + Math.abs(a) * 0.49999999, y - Math.abs(d) * 0.49999999]
+  }
+  return { ...pic, back, ...(pic.mask ? { mask: place(pic.mask, m) } : {}) }
 }
-function sampleAt(pic: Picture, back: Matrix, x: number, y: number, paint: number) {
-  const { width, height, pixels, alpha, stencil, smooth } = pic
+export function sample(pic: Picture, x: number, y: number, paint: number) {
+  const base = sampleAt(pic, x, y, paint)
+  if (!pic.mask) return base
+  return (base & 0xffffff) | (sampleAt(pic.mask, x, y, 0) & 0xff000000)
+}
+function sampleAt(pic: Picture, x: number, y: number, paint: number) {
+  const { width, height, pixels, alpha, stencil, smooth, back } = pic
   const u = Math.max(0, Math.min(width - 1, (x * back[0] + y * back[2] + back[4]) * width))
   const v = Math.max(0, Math.min(height - 1, (1 - x * back[1] - y * back[3] - back[5]) * height))
   const i = Math.floor(u),

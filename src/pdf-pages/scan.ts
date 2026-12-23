@@ -49,6 +49,28 @@ export class Scanner {
     if (width <= 0 || height <= 0) return
     const n = length / 5
     this.spend(n + width * height)
+    // A rectangle has exactly two opposite vertical edges. Integrating
+    // them directly preserves all 256 levels even on a horizontal rule.
+    if (
+      n === 2 &&
+      data[2] === 0 &&
+      data[7] === 0 &&
+      data[1] === data[6] &&
+      data[3] === data[8] &&
+      data[4] !== data[9]
+    ) {
+      for (let j = 0; j < height; j++) {
+        const dy = Math.min(y + j + 1, shape.bottom) - Math.max(y + j, shape.top)
+        const start = j * width
+        mask.fill(Math.round(255 * dy), start, start + width)
+        mask[start] = Math.round(
+          255 * dy * (Math.min(x + 1, shape.right) - Math.max(x, shape.left)),
+        )
+        if (width > 1)
+          mask[start + width - 1] = Math.round(255 * dy * Math.min(1, shape.right - x - width + 1))
+      }
+      return { x, y, width, height }
+    }
     if (this.links.length < n) {
       this.links = new Int32Array(n)
       this.active = new Int32Array(n)
