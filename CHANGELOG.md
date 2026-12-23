@@ -6,7 +6,7 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Added
 
-- [Find copies](docs/find-copies.md) in a folder, PDF, PSD or TIFF. Ask where a picture occurs with `findCopies(folder, { of, index })`. Save the index and make a contact sheet with `purejsimage copies`.
+- [Find copies](docs/find-copies.md) in a folder, PDF, PSD or TIFF. Ask where a picture occurs with `findCopies(folder, { of, index })`. Open a match with `openView(place.picture)`. Check `notes` for skipped candidates and `links` for likely separate shots. Make a contact sheet with `purejsimage copies`.
 - `purejsimage view FILE`, and `openView` in code, for coding agents and models that look at
   pictures. It writes an overview that the model gets without further shrinking. The JSON says what
   is too small to see, gives the formula from the picture to pixels of the file, and names the

@@ -45,16 +45,58 @@ for (const { picture, box, kind, share } of places) {
 console.log(failed, notes)
 ```
 
-`places` starts with the closest agreement. Each `picture` gives a file name
-relative to the folder. With a list of paths it gives the path you passed.
+`places` starts with the closest agreement. Each `picture` is a [picture address](picture-addresses.md).
+A folder search gives an absolute path. A list gives back the path, bytes or
+File you passed. Pass the address straight to `convert` or `openView`.
 The four `corners` trace the query in that picture's pixels. The integer
 `box` bounds them and stops at the picture edges. The origin is the top left.
-A shared region or a variant can appear here. Check `kind` before acting.
+Shared regions, variants and likely separate shots can appear here. Check `kind` before acting.
 
 A question returns matching entries in `files` and leaves `groups` and
-`links` empty. The index ranks up to 20 candidates. Exact matches need no
-pixel check. Up to four distinct candidates get a visual check. An empty
-list can mean the crop has too few details. Try a larger crop.
+`links` empty. Exact matches need no pixel check. After a match the search
+also checks its group and links. A crop can lead to a whole photo with many
+more corners. The search can use those to find other versions.
+
+**Read `notes` before treating the list as complete.** The search stops after
+several misses or 128 candidates. If it skips candidates, the note gives
+the count and a value for `maxChecks`. Set it to an integer from 1 to 1024
+to keep checking up to that limit, even after misses. More checks can reopen
+more files. The count covers candidates the index identified. A tiny crop,
+a repeated pattern or an edit can escape the index or fail the pixel check.
+Try a larger crop with distinctive details.
+
+## Zoom into a figure in a PDF
+
+Put the PDFs in `papers` and a crop of a figure in `crop.png`. The box uses
+pixels of the figure when the address selects a figure. A page address uses
+pixels of the page.
+
+```js
+import { writeFile } from 'node:fs/promises'
+import { findCopies, openView } from 'purejsimage'
+
+const { places, notes, failed } = await findCopies('papers', {
+  of: 'crop.png',
+  index: 'papers.index',
+})
+console.log(notes, failed)
+const [first] = places
+if (first) {
+  console.log(first.picture, first.kind, first.box)
+  const view = await openView(first.picture, { maxEdge: 1024 })
+  try {
+    const detail = await view.zoom(first.box)
+    await writeFile(detail.mimeType === 'image/png' ? 'detail.png' : 'detail.jpg', detail.bytes)
+  } finally {
+    await view.close()
+  }
+}
+```
+
+In a browser pass the PDF files and a crop File. The same `openView` and
+`zoom` calls work there. A visual match estimates the edges. In a test with
+three JOSS papers, the box of a 1024 by 768 crop from figure index 2 of
+`joss-06775.pdf` was one pixel off on each axis in both Node and Firefox.
 
 ## Pictures in a file
 
@@ -72,8 +114,10 @@ the camera preview or developed photo.
 
 Every file entry has a `picture`. Groups give the addresses in `pictures`.
 Names such as `paper.pdf#dataset=0` identify entries in `files` and links.
-Pass the address in `of` to ask about one of them. Use a path relative to
-your working directory or put the browser File in `file`.
+Use an address in `of` or in the input list to select a particular picture.
+For example, `findCopies([{ file, dataset: 2 }], { of: crop })` checks just
+that figure. A bare PDF includes its readable figures and scanned pages.
+Group and link names stay relative to the folder.
 
 Each file has a limit of 64 entries. Set `maxEntriesPerFile` from 1 to 256.
 Check `notes` for skipped entries. For JPEGs above four megapixels,
@@ -109,6 +153,21 @@ A `shared` region, such as one photo on two pages, and a `variant`, where detail
 line up but pixels differ, appear only in `links`. Neither connects groups.
 Check visual matches before acting. They use brightness and can miss color
 changes, tiny crops and pictures with little unique detail.
+
+### Separate shots
+
+A `separate-shot` link has a `reason` and keeps the pair out of the same
+group. The check looks for different original capture times, camera image
+numbers or raw picture dimensions. For aligned photos of the same size it
+also checks fine detail in up to 64 patches of 24 by 24 pixels. Movement
+in different directions can give away a second shot even when the camera
+recorded the same second. Large JPEGs can need a second decode at full
+resolution for this check.
+
+This is a warning based on evidence. Edits and changed metadata can trigger
+it. Two exposures can still end up together if the scene was still or the
+movement fell between patches. Small pictures and resized photos can lack
+comparable details. Keep the originals until you have inspected the files.
 
 ## Scientific files
 
@@ -158,7 +217,7 @@ A lookup uses a 4 MiB score table, a 1 MiB directory per active part read in
 turn, and up to 32 read buffers of 48 KiB each. Allow extra memory for decoding,
 the catalog and results. Building or updating the index and listing all groups
 also need the file inventory. For 1,000 photos and 200 copies the first group
-search used about 618 MiB of process memory. Browser byte indexes have a
+search used about 644 MiB of process memory. Browser byte indexes have a
 384 MiB limit and an update can hold both versions. Use a file handle for
 large collections. Split the collection before the index reaches 1,048,576
 entries including removed entries, or 16 MiB of catalog data.
