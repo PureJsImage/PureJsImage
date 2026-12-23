@@ -5,6 +5,13 @@ export const blogDescription =
 
 export const blogPosts = [
   {
+    href: '/blog/two-wrong-answers/',
+    topic: 'Coding agents',
+    title: 'The two wrong answers in our coding agent benchmark',
+    description:
+      'Claude Code got 16 more answers right with PureJsImage installed. Both wrong answers came from one image. Reproduce the bug with a 32-pixel file.',
+  },
+  {
     href: '/blog/animated-logo/',
     topic: 'Animation',
     title: 'I used PureJsImage to animate its own logo',
