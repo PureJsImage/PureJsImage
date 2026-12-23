@@ -682,3 +682,11 @@ it('clips a Separation tint to the function range', async () => {
   )
   expect(await samples(pdf(draw, image))).toEqual([51, 51, 51, 204, 204, 204])
 })
+
+it('clips decoded CMYK components before mixing the inks', async () => {
+  const image = streamObject(
+    '/Subtype/Image/Width 2/Height 1/BitsPerComponent 8/ColorSpace/DeviceCMYK/Decode[-1 2 0 1 0 1 0 1]',
+    '\x00\xff\x00\x00\xff\xff\x00\x00',
+  )
+  expect(await samples(pdf(draw, image))).toEqual([236, 0, 140, 46, 49, 146])
+})

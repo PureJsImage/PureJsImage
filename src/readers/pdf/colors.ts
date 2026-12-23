@@ -70,6 +70,10 @@ const corners = Uint8Array.of(
   0,
 )
 function ink(c: number, m: number, y: number, k: number) {
+  c = Math.max(0, Math.min(1, c))
+  m = Math.max(0, Math.min(1, m))
+  y = Math.max(0, Math.min(1, y))
+  k = Math.max(0, Math.min(1, k))
   let r = 0,
     g = 0,
     b = 0
