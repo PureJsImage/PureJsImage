@@ -40,3 +40,28 @@ it('keeps the list name and reopens its path in Node', async () => {
     await rm(dir, { recursive: true, force: true })
   }
 })
+
+it('counts identical misses once before trying the next picture', async () => {
+  const tiny = (light: number) =>
+    sharp(Uint8Array.of(0, light, 0, light), { raw: { width: 2, height: 2, channels: 1 } })
+      .png()
+      .toBuffer()
+  const a = await tiny(150),
+    b = await tiny(220)
+  const checked: string[] = []
+  const result = await findCopies(
+    Array.from({ length: 36 }, (_, i) => ({
+      name: `${String(i).padStart(2, '0')}.png`,
+      input: i < 30 ? a : b,
+    })),
+    {
+      of: await tiny(180),
+      onProgress(e) {
+        if (e.phase === 'verify') checked.push(e.file)
+      },
+    },
+  )
+  expect(checked).toEqual(['00.png', '30.png'])
+  expect(result.unchecked).toBe(0)
+  expect(result.places).toEqual([])
+})

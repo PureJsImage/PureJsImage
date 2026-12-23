@@ -202,8 +202,11 @@ export async function lookup(
       a.facts.height === b.facts.height
     )
       found = equal(a, b, 'pixels')
-    else if (verified.has(b.digest)) found = verified.get(b.digest)
-    else {
+    else if (verified.has(b.digest)) {
+      found = verified.get(b.digest)
+      // Another name for the same file adds no evidence against a match.
+      if (!found) continue
+    } else {
       const hash = hammingDistance(a.hash, b.hash) <= 10
       options.onProgress?.({
         phase: 'verify',
