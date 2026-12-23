@@ -180,3 +180,26 @@ it('rejects Part 2 transforms and mixed blocks within one component', async () =
   mixed[mixed.indexOf(hex('ff52')) + 12] = 0xc0
   await expect(pixels(mixed)).rejects.toMatchObject({ code: 'UNSUPPORTED_OPERATION' })
 })
+
+it('uses the entire signed range for display while keeping native measurements', async () => {
+  const stream = fixture('signed.jhc')
+  expect([...(await pixels(stream))]).toEqual(
+    Array.from({ length: 31 * 32 }, (_, i) => Math.round((((i * 121) % 4096) * 255) / 4095)),
+  )
+})
+
+it('checks 512 seeded mutations of a JPH container and its packets', async () => {
+  const source = fixture('yuv.jph')
+  let seed = 25
+  for (let i = 0; i < 512; i++) {
+    const data = Buffer.from(source)
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    const pos = seed % data.length
+    data[pos] = (data[pos] ?? 0) ^ (1 << (seed >>> 29))
+    try {
+      await pixels(data)
+    } catch (error) {
+      expect(error).toBeInstanceOf(ImageError)
+    }
+  }
+}, 3000)

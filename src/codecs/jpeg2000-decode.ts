@@ -255,7 +255,8 @@ export const nativeGraySample = (value: number, { precision, signed }: Component
 }
 
 const normalizedSample = (value: number, specification: ComponentSpec, white: number): number => {
-  const shifted = specification.signed ? value : value + 2 ** (specification.precision - 1)
+  // Both signed and level-shifted unsigned coefficients are centered on zero.
+  const shifted = value + 2 ** (specification.precision - 1)
   const maximum = 2 ** specification.precision - 1
   return clampTo(white, (shifted * white) / maximum)
 }
@@ -365,7 +366,7 @@ const transformedColorAt = (
   const y = componentValueAt(first, specification, referenceX, referenceY)
   const u = componentValueAt(second, secondSpec, referenceX, referenceY)
   const v = componentValueAt(third, thirdSpec, referenceX, referenceY)
-  const offset = specification.signed ? 0 : 2 ** (specification.precision - 1)
+  const offset = 2 ** (specification.precision - 1)
   const maximum = 2 ** specification.precision - 1
   if (rendered.tile.style.reversible) {
     const green = y + offset - Math.floor((u + v) / 4)
