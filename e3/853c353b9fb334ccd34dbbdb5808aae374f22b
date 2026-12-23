@@ -1,0 +1,19 @@
+src/pdf-pages/fonts/alphabet.ts
+  s_65b09198d4dfca::t_12a7ea10eef522 136,159,163
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e3853c353b9fb334ccd34dbbdb5808aae374f22b",
+  "prompts": {},
+  "sessions": {
+    "s_65b09198d4dfca": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a388-b137-7031-bbb7-4796ba876d89",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
