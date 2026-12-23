@@ -40,17 +40,21 @@ await writeFile('picture.webp', result.bytes)
 The default uses the largest single-strip JPEG preview with matching dimensions in its JPEG
 header. Its aspect ratio must be within 1% of the default crop. It must cover the requested
 size and give the same output dimensions. A region requires a preview the size of the crop.
-A smaller preview can serve a thumbnail. If none qualifies, the reader develops the raw image.
+A smaller preview can serve a thumbnail. These checks use dimensions. They cannot
+tell whether the camera stored the right photo. If no preview qualifies, the reader
+develops the raw image.
 
 A smaller JPEG can still guide brightness. The reader compares light and dark areas in
 an 8 by 8 grid. If the patterns agree, it adjusts exposure by up to three stops. This
 keeps the detail of the raw image and follows the brightness the camera chose. It
 costs an extra pass over the raw data. The reader samples rows and keeps only the
 grid for the comparison. It considers previews of at least 32 pixels on each side and
-at most 2,097,152 pixels in all.
+at most 2,097,152 pixels in all. Two different pictures with a similar pattern of
+light and dark can pass this check. The report says when a preview is available to
+guide brightness. It does not give the gain applied.
 
-For consistent exposure across a series, use the raw reader. It uses the exposure
-recorded in each file and ignores previews. For example, add this to the Node.js
+To ignore previews across a series, use the raw reader. It uses the exposure
+recorded in each file. For example, add this to the Node.js
 example above.
 
 ```js
@@ -97,8 +101,8 @@ more than 24 MiB of rows stops conversion.
 ## Limits
 
 Use classic TIFF DNG 1.x with one primary CFA or LinearRaw image. Development supports
-rectangular RGB Bayer patterns, monochrome and three-channel linear images. Color needs
-AsShotNeutral. Separate planes, interleaved rows and subtiles are unsupported.
+the four rectangular 2 by 2 RGB Bayer patterns, monochrome LinearRaw and three-channel
+LinearRaw. Color needs AsShotNeutral. Separate planes, interleaved rows and subtiles are unsupported.
 
 The reader handles uncompressed samples, interleaved lossless JPEG, Deflate including the
 floating point predictor, 8-bit baseline lossy JPEG and JPEG XL tiles that the built-in

@@ -420,3 +420,25 @@ it('bounds 512 damaged radial corrections', async () => {
     }
   }
 }, 3000)
+
+it('ignores a split preview when both halves have the same alternating levels', async () => {
+  const data = Buffer.from(
+    Uint8Array.from({ length: 32 * 32 * 3 }, (_, i) => (i % 96 < 48 ? 94 : 169)),
+  )
+  const preview = await sharp(data, { raw: { width: 32, height: 32, channels: 3 } })
+    .jpeg()
+    .toBuffer()
+  for (const axis of ['x', 'y']) {
+    const pixels = Uint8Array.from({ length: 256 * 256 }, (_, i) => {
+      const x = i % 256
+      const position = axis === 'x' ? x : i >> 8
+      return x < 128 === (position % 2 === 0) ? 8 : 32
+    })
+    const input = makeDng({ linear: 1, width: 256, height: 256, bits: 8, pixels, preview })
+    const tags = new DataView(input.buffer)
+    tags.setUint32(534, 32, true)
+    tags.setUint32(546, 32, true)
+    const result = await openImage(input).pixels()
+    expect([result.data[0], result.data[384]]).toEqual([50, 99])
+  }
+})

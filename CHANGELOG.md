@@ -53,6 +53,9 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Fixed
 
+- [DNG](docs/dng.md) checks both even and odd rows and columns before using a smaller preview for brightness.
+- [PDF](docs/pdf.md) pictures respect JPEG color transforms, Lab tints, tint ranges, CMYK limits and device colors on stencils.
+
 - [DNG development](docs/dng.md) clips sensor values before demosaicing and corrects dark corners. A matching smaller preview can guide brightness.
 - [PDF figures](docs/pdf.md) use the declared Lab white point and keep JPEG padding out of the picture. Gray JPEGs honor the PDF decode values.
 - A runtime without `DecompressionStream` now reports an `ImageError` for ZIP in PSD and PSB files and suggests PackBits.

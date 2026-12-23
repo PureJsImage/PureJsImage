@@ -663,3 +663,57 @@ it('adapts Lab figures from the declared white point', async () => {
   )
   expect(await samples(pdf(draw, image), { dataset: 0 })).toEqual([198, 79, 68, 0, 120, 170])
 })
+
+it('keeps Lab units in a one-ink DeviceN tint', async () => {
+  const image = streamObject(
+    '/Subtype/Image/Width 2/Height 1/BitsPerComponent 8/ColorSpace [/DeviceN [/Spot] ' +
+      '[/Lab <</WhitePoint[.9642 1 .82491]/Range[-128 127 -128 127]>>] ' +
+      '<</FunctionType 2/Domain[0 1]/N 1/C0[100 0 0]/C1[0 0 0]>>]',
+    '\0\xff',
+  )
+  expect(await samples(pdf(draw, image), { dataset: 0 })).toEqual([255, 255, 255, 0, 0, 0])
+})
+
+it('clips a Separation tint to the function range', async () => {
+  const image = streamObject(
+    '/Subtype/Image/Width 2/Height 1/BitsPerComponent 8/ColorSpace [/Separation /Spot ' +
+      '/DeviceGray <</FunctionType 2/Domain[0 1]/Range[.2 .8]/N 1>>]',
+    '\0\xff',
+  )
+  expect(await samples(pdf(draw, image))).toEqual([51, 51, 51, 204, 204, 204])
+})
+
+it('clips decoded CMYK components before mixing the inks', async () => {
+  const image = streamObject(
+    '/Subtype/Image/Width 2/Height 1/BitsPerComponent 8/ColorSpace/DeviceCMYK/Decode[-1 2 0 1 0 1 0 1]',
+    '\x00\xff\x00\x00\xff\xff\x00\x00',
+  )
+  expect(await samples(pdf(draw, image))).toEqual([236, 0, 140, 46, 49, 146])
+})
+
+it('honors ColorTransform zero for baseline and progressive PDF JPEGs', async () => {
+  for (const progressive of [false, true]) {
+    const jpeg = await sharp({ create: { width: 2, height: 1, channels: 3, background: 'black' } })
+      .jpeg({ progressive, quality: 100, chromaSubsampling: '4:4:4' })
+      .toBuffer()
+    const image = streamObject(
+      '/Subtype/Image/Width 2/Height 1/BitsPerComponent 8/ColorSpace/DeviceRGB' +
+        '/Filter/DCTDecode/DecodeParms<</ColorTransform 0>>',
+      jpeg.toString('latin1'),
+    )
+    expect(await samples(pdf(draw, image))).toEqual([0, 128, 128, 0, 128, 128])
+  }
+})
+
+it('paints a stencil with the selected DeviceRGB fill', async () => {
+  const stencil = streamObject('/Subtype/Image/Width 2/Height 1/ImageMask true', '\x40')
+  expect(await samples(pdf(`/DeviceRGB cs 1 0 0 sc ${draw}`, stencil))).toEqual([
+    255, 0, 0, 255, 255, 255,
+  ])
+})
+
+it('does not recommend a scan that needs a pattern to color a stencil', async () => {
+  const stencil = streamObject('/Subtype/Image/Width 2/Height 1/ImageMask true', '\x40')
+  const input = pdf(`/Pattern cs /P scn ${draw}`, stencil)
+  expect((await openPdf(input)).report.pages[0]?.scan).toBe(false)
+})
