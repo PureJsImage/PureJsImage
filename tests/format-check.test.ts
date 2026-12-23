@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { formats } from '../scripts/format-check/formats.ts'
 import { distance, Oracle } from '../scripts/format-check/oracle.ts'
 import { checkRegions, regions, scan } from '../scripts/format-check/pixels.ts'
@@ -89,3 +89,20 @@ it('reads writers from bytes and bounds 512 damaged headers per parser', async (
     }
   }
 }, 2500)
+
+it.runIf(process.platform === 'linux')(
+  'excludes resident pages inherited before exec',
+  async () => {
+    const { peakBytes } = await import('../scripts/format-check/peak.ts')
+    const own = process.resourceUsage()
+    const inherited = vi
+      .spyOn(process, 'resourceUsage')
+      .mockReturnValue({ ...own, maxRSS: 2 ** 34 })
+    try {
+      expect(peakBytes()).toBeGreaterThan(0)
+      expect(peakBytes()).toBeLessThan(2 ** 44)
+    } finally {
+      inherited.mockRestore()
+    }
+  },
+)
