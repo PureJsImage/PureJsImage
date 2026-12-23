@@ -307,7 +307,12 @@ export class File {
       }
     return out
   }
-  async data(s: Stream, image = false, expected?: number, max = image ? 48 << 20 : 8 << 20) {
+  async data(
+    s: Stream,
+    image: boolean | 'rows' = false,
+    expected?: number,
+    max = image ? 48 << 20 : 8 << 20,
+  ) {
     const { dict: d, start } = s
     if (d.has('F')) throw unsupportedOperation('Export the external PDF stream into the file.')
     let b: Uint8Array
@@ -328,7 +333,12 @@ export class File {
     const filters = this.filters(d)
     if (this.security && !s.inline) b = await this.security.decrypt(s, b)
     for (const [i, filter] of filters.entries()) {
-      if (image && i === filters.length - 1 && imageFilters.includes(filter)) break
+      if (
+        image &&
+        i === filters.length - 1 &&
+        (imageFilters.includes(filter) || (image === 'rows' && filter === 'FlateDecode'))
+      )
+        break
       b = await decodeFilter(b, filter, this.params(d, i), max, expected)
       this.budget.charge(b.length)
     }
