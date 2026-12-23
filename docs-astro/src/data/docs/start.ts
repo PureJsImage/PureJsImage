@@ -969,7 +969,7 @@ await writeFile('changes.png', picture.bytes)`,
     expected:
       'Save https://purejsimage.com/demo-data/app/before.png and https://purejsimage.com/demo-data/app/after.png beside the script. It prints `0.0171 3`, then the places `100 308 84 33`, `532 215 40 44` and `305 43 30 30`, and writes changes.png.',
     pitfall:
-      'The first row is the whole picture, so skip it when you list the changes. With an estimate of the noise, weak edits can be missing from the list. `table.report` names the smallest solid mark that would be listed. Add `changes.look({ sheet: true })` to see each place large, and set `tolerance: 0` to count every difference. Numbered objects take no `align`, `ignore` or `tolerance`.',
+      'The first row is the whole picture, so skip it when you list the changes. With an estimate of the noise, weak edits can be missing from the list. When it can, `table.report` estimates how large a solid mark must be to show at about 95 of 100 places. Add `changes.look({ sheet: true })` to see each place large, and set `tolerance: 0` to count every difference. Numbered objects take no `align`, `ignore` or `tolerance`.',
     memory:
       'Works in tiles, up to `limits.maxWorkingBytes`. Lining up uses views of up to 800 pixels a side.',
     related: ['locate', 'find-copies', 'open-image'],

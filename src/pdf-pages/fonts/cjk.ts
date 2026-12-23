@@ -73,8 +73,12 @@ export function predefined(name: string): CodeMap | undefined {
       (lead >= 254 && base === 'KSCpc-EUC')
     return size === (single ? 1 : 2)
   }
+  // In these legacy maps byte 5C prints a currency sign. TextDecoder gives a backslash.
+  const currency =
+    sjis || base === 'EUC' ? '¥' : base === 'KSC-EUC' || base === 'KSCms-UHC-HW' ? '₩' : undefined
   function character(code: number, size: number) {
     if (!accepts(code, size)) return
+    if (currency && size === 1 && code === 92) return currency
     if (form === 'UTF32')
       return code <= 0x10ffff && (code < 0xd800 || code > 0xdfff)
         ? String.fromCodePoint(code)
@@ -130,7 +134,7 @@ export function predefined(name: string): CodeMap | undefined {
   }
   const half = base.endsWith('-HW')
   function get(code: number, size: number) {
-    const cp = decode(code, size)?.codePointAt(0)
+    const cp = currency && size === 1 && code === 92 ? code : decode(code, size)?.codePointAt(0)
     if (!cp) return
     if (cp >= 32 && cp <= 126) {
       if (jis) {

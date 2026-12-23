@@ -16,14 +16,16 @@ function composite(
   box: Area,
   mask: Uint8Array,
   clip: Uint8Array,
+  clipped: Area,
   out: Uint8Array,
 ) {
   const { picture, color, opacity } = mark
   for (let y = box.y, k = 0; y < box.y + box.height; y++) {
     let p = (y - area.y) * area.width + box.x - area.x
-    for (let x = box.x; x < box.x + box.width; x++, p++, k++) {
+    let c = (y - clipped.y) * clipped.width + box.x - clipped.x
+    for (let x = box.x; x < box.x + box.width; x++, p++, c++, k++) {
       let a = Number(mask[k]) * opacity
-      if (mark.clip) a *= Number(clip[p]) / 255
+      if (mark.clip) a *= Number(clip[c]) / 255
       if (!a) continue
       const rgb = picture ? sample(picture, x + 0.5, y + 0.5, color) : color
       if (picture) a *= (rgb >>> 24) / 255
@@ -105,6 +107,8 @@ export async function bands(
             data[p + 2] = background
           }
         let previous: Clip | undefined
+        // The part of the band that the last clip leaves visible.
+        let visible: Area | undefined
         scanner.spend(list.length)
         for (const mark of list) {
           if (mark.shape.bottom <= area.y || mark.shape.top >= area.y + count) continue
@@ -115,11 +119,13 @@ export async function bands(
             continue
           }
           if (mark.clip && previous !== mark.clip) {
-            clipBand(scanner, mark.clip, area, mask, clip)
+            visible = scanner.within(mark.clip, area)
+            if (visible) clipBand(scanner, mark.clip, visible, mask, clip)
             previous = mark.clip
           }
-          const box = scanner.scan(mark.shape, area, mask)
-          if (box) composite(mark, area, box, mask, clip, data)
+          const inside = mark.clip ? visible : area
+          const box = inside && scanner.scan(mark.shape, inside, mask)
+          if (box) composite(mark, area, box, mask, clip, inside, data)
           if (turns.due) await turns.next()
         }
         yield {

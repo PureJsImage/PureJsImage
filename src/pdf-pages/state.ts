@@ -291,6 +291,12 @@ export function graphics(file: File, s: State, entry: Dict, note: (why: string) 
       case 'RI':
       case 'OPM':
       case 'SM':
+      // Black ink and halftones matter only on a press.
+      case 'BG':
+      case 'BG2':
+      case 'UCR':
+      case 'UCR2':
+      case 'HT':
         break
       default:
         if (!['Default', 'Identity'].includes(name(v) ?? ''))

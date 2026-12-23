@@ -52,6 +52,8 @@ it('finds a word that is split at the end of a line, with and without its hyphen
   expect(found(lines, 'photograph')).toEqual(['photo- graph'])
   expect(found(lines, 'photo-')).toEqual(['photo-'])
   expect(found(lines, 'wellknown')).toEqual(['well- known'])
+  expect(found(lines, 'well-known')).toEqual(['well- known'])
+  expect(found(page('photo‐', 'graph'), 'photograph')).toEqual(['photo‐ graph'])
   // A capital letter or a number after the hyphen starts another word.
   expect(found(page('page 3-', '4 and A-', 'B'), 'ab')).toEqual([])
 })

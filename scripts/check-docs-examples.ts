@@ -18,7 +18,13 @@ import {
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { PNG } from 'pngjs'
-import { docsVersion, lake, pages, sample } from '../docs-astro/src/data/docs/catalog.ts'
+import {
+  docsVersion,
+  lake,
+  methodById,
+  pages,
+  sample,
+} from '../docs-astro/src/data/docs/catalog.ts'
 import { homeExample, homeExampleOutput } from '../docs-astro/src/data/home-example.ts'
 import {
   pdfNodeExample,
@@ -26,6 +32,12 @@ import {
   pdfShellExample,
 } from '../docs-astro/src/data/pdf-examples.ts'
 import { gsfHeights, gsfHeightsBrowser, gsfHeightsOutput } from '../docs-astro/src/data/recipes.ts'
+import {
+  claimExample,
+  claimOutput,
+  nucleiExample,
+  nucleiOutput,
+} from '../docs-astro/src/data/release-examples.ts'
 import { problems, problemUrl } from '../docs-astro/src/data/troubleshooting/index.ts'
 import { syntheticAnimatedGif, syntheticPhotoPng } from '../tests/helpers/animated-fixtures.ts'
 import { textFontFixture } from '../tests/text-font-fixture.ts'
@@ -183,21 +195,25 @@ try {
       if (!printed.includes(text ?? ''))
         throw new Error(`llms-full.txt promises ${JSON.stringify(text)} but prints ${printed}`)
   }
-  const next = llmsFull.split(/^## /mu).find((part) => part.startsWith('In the next version\n'))
+  /** These calls are newer than the package on npm. */
+  const waits = methodById('find-copies').unreleased
+  const next = llmsFull
+    .split(/^## /mu)
+    .find((part) => part.startsWith('Find, compare and read PDFs\n'))
   const code = next?.match(/^```js\n([\s\S]+?)\n```$/mu)?.[1]
-  if (!code) throw new Error('llms-full.txt does not show the unreleased functions')
-  const printed = run('llms-full.txt, next version', code, true).stdout.split('\n')
+  if (!code) throw new Error('llms-full.txt does not show how to find a picture')
+  const printed = run('llms-full.txt, find a picture', code, waits).stdout.split('\n')
   for (const [, text] of code.matchAll(/^console\.log\(.*\) \/\/ (.+)$/gmu))
     if (!printed.includes(text ?? ''))
       throw new Error(`llms-full.txt promises ${JSON.stringify(text)} but prints ${printed}`)
-  const found = run('Homepage, find a picture', homeExample, true).stdout.trim()
+  const found = run('Homepage, find a picture', homeExample, waits).stdout.trim()
   if (found !== homeExampleOutput)
     throw new Error(`The homepage example printed ${JSON.stringify(found)}`)
   inputs.set(
     'sample.pdf',
     readFileSync(join(root, 'docs-astro/public/demo-data/app/pdf/sample.pdf')),
   )
-  const pdf = run('/pdf/', pdfNodeExample, true)
+  const pdf = run('/pdf/', pdfNodeExample, waits)
   if (pdf.stdout.trim() !== pdfNodeOutput)
     throw new Error(`/pdf/ printed ${JSON.stringify(pdf.stdout)}`)
   for (const line of pdfShellExample.split('\n')) {
@@ -219,7 +235,17 @@ try {
     if (!file && !result.stdout.startsWith('{"page":2,"width":952,'))
       throw new Error(`${line} printed ${result.stdout.slice(0, 80)}`)
   }
-  inputs.delete('sample.pdf')
+  for (const name of ['harbor.png', 'nuclei.tif'])
+    inputs.set(name, readFileSync(join(root, 'docs-astro/public/demo-data/app', name)))
+  for (const [code, output] of [
+    [claimExample, claimOutput],
+    [nucleiExample, nucleiOutput],
+  ] as const) {
+    const { stdout } = run('/blog/purejsimage-0-30/', code, waits)
+    if (stdout.trim() !== output)
+      throw new Error(`/blog/purejsimage-0-30/ printed ${JSON.stringify(stdout)}`)
+  }
+  for (const name of ['sample.pdf', 'harbor.png', 'nuclei.tif']) inputs.delete(name)
   for (const [name] of samples) inputs.delete(name)
   for (const problem of problems) {
     if (problem.runtime !== 'Node.js') continue

@@ -65,9 +65,9 @@ A browser takes a File, Blob, Uint8Array or URL instead of a path. `convert` tur
 - [openImage()](https://purejsimage.com/docs/api/open-image.md), [run()](https://purejsimage.com/docs/api/run.md) for saved steps and [runMany()](https://purejsimage.com/docs/api/run-many.md) for folders
 - [Guide to every step, result and error](https://purejsimage.com/docs/blocks.md)
 
-## In the next version
+## Find, compare and read PDFs
 
-Find a picture, compare two versions, read the pictures of a PDF and show a large image to a vision model. npm {{version}} does not have these calls. They need a [source checkout](https://github.com/PureJsImage/PureJsImage). If the installed `AGENTS.md` names `findCopies`, you have them. Try this with the galaxy photo, [paper.pdf](https://purejsimage.com/demo-data/app/copies/paper.pdf) and [crop.jpg](https://purejsimage.com/demo-data/app/copies/crop.jpg).
+Find a picture, compare two pictures, read a PDF and show a large image to a vision model. These calls need a version after 0.29.0. If the installed `AGENTS.md` names `findCopies`, you have them. Try this with the galaxy photo, [paper.pdf](https://purejsimage.com/demo-data/app/copies/paper.pdf) and [crop.jpg](https://purejsimage.com/demo-data/app/copies/crop.jpg).
 
 ```js
 import { writeFile } from 'node:fs/promises'

@@ -1,7 +1,3 @@
----
-unreleased: true
----
-
 # Choose a picture once
 
 ## Quick Answer
@@ -11,8 +7,8 @@ scanned page and `{ file, channel: 'R' }` selects the red channel of an OpenEXR 
 Pass the same address to `inspect`, `preview`, `convert`, `openView`, `openImage` or either
 side of `locate` and `compare`. `run` takes one, and `runMany` takes a list of them. Use `readPoint` and `extract` for the original numbers in a dataset.
 
-This needs a version after 0.29.0. Run this example in Node.js from the built repository.
-The [sample file](../tests/fixtures/exr/rgb.exr) has two pixels.
+This needs a version after 0.29.0. The example is for Node.js and reads [a picture with two
+pixels](../tests/fixtures/exr/rgb.exr) of the repository.
 
 ```js
 import { convert, inspect, openImage } from 'purejsimage'

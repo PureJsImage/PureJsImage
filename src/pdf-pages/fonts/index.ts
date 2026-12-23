@@ -21,6 +21,7 @@ import { family, metric } from './metrics.ts'
 import { encoding, gid, glyphName, standard, symbolText, unicode } from './names.ts'
 import type { Program } from './program.ts'
 import { program } from './sfnt.ts'
+import { turn, turns, verticalForm } from './vertical.ts'
 import { number, widths } from './widths.ts'
 
 const regular: Type3Procedure['matrix'] = [0.001, 0, 0, 0.001, 0, 0]
@@ -145,6 +146,14 @@ export async function openPageFont(
     (!style.includes('sans') &&
       /times|serif|georgia|garamond|baskerville|cambria|palatino|bookman|nimbusroman/u.test(style))
   const symbolic = !!(flags & 4) || (!base && !(flags & 32))
+  const embedded =
+    stream(get('FontFile', desc)) ??
+    stream(get('FontFile2', desc)) ??
+    stream(get('FontFile3', desc))
+  // A substitute can have different advances from the standard PDF fonts.
+  const useMetrics =
+    !embedded &&
+    /^(?:(?:courier|helvetica|times)(?:bold)?(?:italic)?|symbol|zapfdingbats)$/u.test(style)
   const pdfWidths = get('Widths')
   const first = number(get('FirstChar'), 0)
   room?.take(
@@ -158,10 +167,6 @@ export async function openPageFont(
   const [vy = 880, dy = -1000] = vertical && defaults ? file.nums(defaults, 2) : []
   const dw = get('DW', font)
   const missingWidth = get('MissingWidth', desc)
-  const embedded =
-    stream(get('FontFile', desc)) ??
-    stream(get('FontFile2', desc)) ??
-    stream(get('FontFile3', desc))
   let face: Program | undefined, mapping: Uint8Array | undefined
   if (!type3) {
     let length = 0
@@ -271,7 +276,7 @@ export async function openPageFont(
     // code 51 is a check mark in ZapfDingbats, not the digit 3.
     const symbols =
       !composite &&
-      !(base && face) &&
+      !(base && embedded && face) &&
       !changes[code] &&
       (style === 'symbol' || style === 'zapfdingbats')
     const latin = symbols && !base ? undefined : unicode(n)
@@ -284,6 +289,15 @@ export async function openPageFont(
         ? decoded
         : (character ?? direct ?? (cp ? String.fromCharCode(cp) : undefined))
     if (direct && typeof decoded === 'string' && decoded !== direct) unreliable = true
+    // An embedded subset can use private codes. Only compare digits we substitute.
+    const digitConflict =
+      !embedded &&
+      !type3 &&
+      typeof decoded === 'string' &&
+      character !== undefined &&
+      character !== decoded &&
+      (/^\d$/u.test(character) || /^\d$/u.test(decoded))
+    if (textOnly && digitConflict) unreliable = true
     if (textOnly && typeof decoded !== 'string') {
       if (toUnicode && !toUnicode.missing && !changes[code]) unreliable = true
       if (math && !changes[code]) {
@@ -305,6 +319,15 @@ export async function openPageFont(
     )
       text = String.fromCharCode(decoded)
     let shape: Shape | undefined, procedure: Type3Procedure | undefined
+    const letter = character ?? text ?? ''
+    // Another font needs the vertical form of a mark, or a quarter turn. A code that
+    // names the horizontal form keeps it.
+    const upright =
+      vertical && !embedded && !!letter && cjk?.chars.indexOf(letter.codePointAt(0) ?? 0) !== cid
+    // Traditional Chinese keeps commas and full stops in the middle.
+    const middle = language === 'tc' && /[，、。]/u.test(letter)
+    const form = upright && !middle ? verticalForm(letter) : undefined
+    let sideways = upright && turns(letter)
     if (type3 && charProcs instanceof Map) {
       const requested = stream(get(n, charProcs))
       if (!requested) damaged = unreliable = true
@@ -317,20 +340,32 @@ export async function openPageFont(
         }
     } else if (face) {
       let id: number | undefined
-      if (composite) {
-        if (!embedded && face.lookup && text)
-          id = face.unicodeId?.(text.codePointAt(0) ?? 0) ?? face.lookup(code, '', text, false)
-        else if (cmap?.collection && !cid)
+      if (!embedded) {
+        // A supplied face has its own character codes and glyph numbers.
+        if (form) id = face.unicodeId?.(form.charCodeAt(0))
+        if (id) sideways = false
+        else if (letter) {
+          const key = glyphName(letter)
+          id = face.names?.get(key) ?? face.post?.get(key)
+          const cp = letter.codePointAt(0)
+          if (!id && cp !== undefined && letter.length === (cp > 65535 ? 2 : 1))
+            id = face.unicodeId?.(cp)
+        }
+        // A symbol font has only the codes that the PDF uses.
+        if (!id && !composite && symbolic && !face.unicodeId)
+          id = face.lookup?.(code, n, letter, !changes[code])
+        if (!id) id = undefined
+      } else if (composite) {
+        if (cmap?.collection && !cid)
           id = text ? face.unicodeId?.(text.codePointAt(0) ?? 0) : undefined
         else if (mapping) id = (mapping[cid * 2] ?? 0) * 256 + (mapping[cid * 2 + 1] ?? 0)
         else id = face.cids ? face.cids[cid] : cid
       } else {
-        const lookupChar = character ?? text ?? ''
         id =
           face.names?.get(n) ??
           gid(n) ??
-          face.names?.get(glyphName(lookupChar)) ??
-          face.lookup?.(code, n, lookupChar, symbolic && !changes[code])
+          face.names?.get(glyphName(letter)) ??
+          face.lookup?.(code, n, letter, symbolic && !changes[code])
       }
       if (
         id !== undefined &&
@@ -339,7 +374,7 @@ export async function openPageFont(
         (id !== 0 || face.names?.get(n) === 0 || cid === 0)
       ) {
         if (textOnly && text === undefined && !cjk) text = fromFont(id)
-        const needWidth = !composite && !Array.isArray(pdfWidths)
+        const needWidth = !composite && !useMetrics && !Array.isArray(pdfWidths)
         if (!textOnly || needWidth) {
           shape = shapes.get(id)
           if (!shape) {
@@ -367,7 +402,7 @@ export async function openPageFont(
         ? number(stated, 0) * transform[0]
         : Array.isArray(pdfWidths) && missingWidth !== null
           ? number(missingWidth, 0) / 1000
-          : (shape?.width ??
+          : ((useMetrics ? undefined : shape?.width) ??
             type3Widths.get(n) ??
             // A character that a Type 3 font does not list has no width.
             (type3 ? 0 : metric(style, character ? glyphName(character) : n, code)))
@@ -375,21 +410,23 @@ export async function openPageFont(
     let unknown = false
     // Raw character codes and glyph numbers are private to the original font.
     // Only a Unicode character can select a glyph in a different font.
-    const chosen =
-      substitute && local && (!unreliable || direct)
-        ? local(character ?? text ?? '', symbols ? code : undefined)
-        : undefined
+    const find = substitute && (!unreliable || direct) ? local : undefined
+    let chosen = form && find?.(form)
+    if (chosen) sideways = false
+    else chosen = find?.(letter, symbols ? code : undefined)
     if (chosen) {
       points += chosen.outline.length
       shape = { outline: chosen.outline, width }
     } else if (substitute) {
       damaged = true
-      const replacement = text && strokes(text, width, style, serif)
+      const printed = digitConflict ? character : text
+      const replacement = printed && strokes(printed, width, style, serif)
       unknown = !replacement
       const outline = replacement || strokes('□', width, style) || bad()
       points += outline.length
       shape = { outline, width }
     }
+    if (shape && sideways) shape = { width, outline: turn(shape.outline, letter) }
     room?.take(320 + (points - before) * 17)
     bound(points <= 450000)
     bound(Math.abs(width) <= 100)

@@ -65,6 +65,14 @@ export class Scanner {
     if (width <= 0 || height <= 0) return
     return { x, y, width, height }
   }
+  within(clip: Clip | undefined, area: Area) {
+    let box: Area | undefined = area
+    for (let c = clip; c && box; c = c.parent) {
+      this.spend(1)
+      box = this.bounds(c.shape, box)
+    }
+    return box
+  }
   scan(shape: Edges, area: Area, mask: Uint8Array) {
     const box = this.bounds(shape, area)
     if (!box) return

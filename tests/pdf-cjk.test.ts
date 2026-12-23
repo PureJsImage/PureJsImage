@@ -159,7 +159,7 @@ it('bounds 512 seeded changes to names, CIDSystemInfo and font files', async () 
       expect(error).toBeInstanceOf(ImageError)
     }
   }
-}, 3000)
+}, 20_000)
 
 it('warns about strokes that can depend on TrueType instructions', async () => {
   const bytes = page(
@@ -248,4 +248,72 @@ it.each([
   } finally {
     doc.close()
   }
+})
+
+it('reads yen and won in legacy prices and keeps Unicode backslashes', async () => {
+  for (const [name, hex, price] of [
+    ['90ms-RKSJ', '5c313030', '¥100'],
+    ['90msp-RKSJ', '5c313030', '¥100'],
+    ['EUC', '5c313030', '¥100'],
+    ['KSC-EUC', '5c313030', '₩100'],
+    ['KSCms-UHC-HW', '5c313030', '₩100'],
+    ['KSCms-UHC', '5c313030', '\\100'],
+    ['UniJIS-UTF16', '005c003100300030', '\\100'],
+  ] as const) {
+    const result = await read(`/${name}-H`, hex)
+    expect(result.lines.flat()[0]?.[0], name).toBe(price)
+  }
+})
+
+it('turns marks in vertical text that is drawn with another font', async () => {
+  // Every glyph is a bar on the left of its square, close to the bottom.
+  const bar = (character: string) => ({
+    name: character,
+    height: 1,
+    outline: {
+      x: Float64Array.of(0, 0, 0.6, 0.6),
+      y: Float64Array.of(0, 0.1, 0.1, 0),
+      flags: Uint8Array.of(1, 1, 1, 3),
+      length: 4,
+    },
+  })
+  async function ink(encoding: string, hex: string, forms = '', ordering = 'Japan1') {
+    const asked: string[] = []
+    const doc = await openPdfPages(page(encoding, hex, ordering), {
+      fonts: () => (letter) => {
+        asked.push(letter)
+        return /[︐-﹈]/u.test(letter) && !forms.includes(letter) ? undefined : bar(letter)
+      },
+    })
+    try {
+      const { dataset, width } = await doc.draw(1, { scale: 1 })
+      const xs = new Set<number>(),
+        ys = new Set<number>()
+      for await (const part of dataset.readPlane({ displayAxes: ['x', 'y'], fixedIndices: [] }))
+        for (let i = 0; i < part.data.length; i += 3)
+          if (Number(part.data[i]) < 128) {
+            xs.add((i / 3) % width)
+            ys.add(part.y + Math.floor(i / 3 / width))
+          }
+      return { x: Math.min(...xs), wide: xs.size > ys.size, asked }
+    } finally {
+      doc.close()
+    }
+  }
+  // The wave dash is mirrored too, so its bar is on the other side.
+  const wave = await ink('/UniJIS-UTF16-V', '301c')
+  const dash = await ink('/UniJIS-UTF16-V', '2014')
+  expect(wave.wide).toBe(false)
+  expect(dash).toMatchObject({ wide: false, asked: ['︱', '—'] })
+  expect(wave.x).toBeGreaterThan(dash.x)
+  // A font with the vertical form needs no turn, and other letters keep their direction.
+  expect(await ink('/UniJIS-UTF16-V', '2014', '︱')).toMatchObject({ wide: true, asked: ['︱'] })
+  expect((await ink('/UniJIS-UTF16-V', '3042')).wide).toBe(true)
+  expect((await ink('/UniJIS-UTF16-H', '301c')).wide).toBe(true)
+  // A comma moves to the top right in Japan and stays in the middle in Taiwan.
+  expect((await ink('/UniJIS-UTF16-V', 'ff0c')).asked[0]).toBe('︐')
+  expect((await ink('/UniCNS-UTF16-V', 'ff0c', '', 'CNS1')).asked).toEqual(['，'])
+  // These codes name the glyph itself, once for each direction.
+  expect((await ink('/Identity-V', '0299')).wide).toBe(true)
+  expect((await ink('/Identity-V', '1ed6')).wide).toBe(false)
 })

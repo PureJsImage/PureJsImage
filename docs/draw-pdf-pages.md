@@ -42,7 +42,7 @@ try {
 
 In a browser pass a File, Blob, bytes or an ImageSource and import `convert` from
 `purejsimage/browser`. Only the separate `purejsimage/pdf-pages` import loads the renderer.
-In a one-file browser build, `openPdfPages` took 379 kB minified or 145 kB gzip.
+In a one-file browser build, `openPdfPages` took 411 kB minified or 159 kB gzip.
 Including `convert` and all its optional chunks brought the totals to 4.77 MB and 1.67 MB.
 See the [measurements](architecture/pdf-pages.md#milestones).
 
@@ -194,7 +194,9 @@ Digits and Latin text keep their left to right order. Check mixed lines and
 punctuation against the page. A replacement supplied by the PDF in ActualText
 takes precedence. Its words share the available space by character count on a
 horizontal line. Cropping keeps each word at its original position on that line.
-For other angles the words can share one box.
+For other angles the words can share one box. When ActualText covers several lines,
+the words share a box and a note asks you to check the full drawing. A crop can
+include words from another line in the same span.
 
 Invisible scan text counts. Unknown letters appear as � with a count and font in
 `notes`. Complex clips use bounds and can leave extra words. Missing character maps,

@@ -885,3 +885,30 @@ it('knocks out overlapping transparent letters unless TK is false', async () => 
     expect(page.at(18, 45)).toBe(setting === '/TK false' ? 0x404040 : single)
   }
 })
+
+it('draws thousands of small clips on a large page', async () => {
+  const clips = Array.from(
+    { length: 3000 },
+    (_, i) => `q ${(i % 60) * 30} ${Math.floor(i / 60) * 30} 10 10 re W n 0 0 1800 1500 re f Q`,
+  )
+  const page = await read(pageFile(clips.join(' '), '', [], '', '', '1800 1500'), { scale: 1 })
+  expect([page.at(5, 1495), page.at(15, 1495), page.at(1775, 25)]).toEqual([0, white, 0])
+})
+
+it('releases painted paths and shapes outside the drawn part', async () => {
+  // The lines of 40,000 large dots on the right take more than the limit if they stay.
+  const dots = Array.from({ length: 40_000 }, (_, i) => {
+    const place = `${1000 + (i % 200) * 5} ${Math.floor(i / 200) * 3}`
+    return `${place} m ${place} l S`
+  })
+  const input = pageFile(`1 J 500 w ${dots.join(' ')} 0 0 20 20 re f`, '', [], '', '', '2000 600')
+  const page = await read(input, { region: { x: 0, y: 580, width: 50, height: 20 }, scale: 1 })
+  expect([page.at(5, 5), page.at(30, 5)]).toEqual([0, white])
+})
+
+it('says nothing about settings that only a printing press uses', async () => {
+  const settings = '/ExtGState<</S<</BG 5 0 R/UCR 5 0 R/HT 5 0 R/TR 5 0 R>>>>'
+  const code = [streamObject('/FunctionType 4/Domain[0 1]/Range[0 1]', '{}')]
+  const page = await read(pageFile('/S gs 0 0 50 50 re f', settings, code))
+  expect(page.notes.map((note) => note.kind)).toEqual(['Graphics setting /TR skipped'])
+})

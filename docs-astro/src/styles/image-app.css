@@ -1165,9 +1165,10 @@
     position: static;
     height: auto;
   }
+  /* Not static: the canvas behind them is positioned and would take every tap. */
   .app-picture:has(#start:not([hidden])) .start,
   .app-picture:has(#gallery:not([hidden])) .gallery {
-    position: static;
+    position: relative;
   }
   .app-tabs {
     position: sticky;

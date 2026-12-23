@@ -159,15 +159,17 @@ export async function program(
     }
     return found
   }
-  function add(s: State, shape: Edges, stroke = false, picture?: Picture, group?: Mark['group']) {
-    if (
+  function outside(shape: Edges) {
+    return (
       !shape.length ||
       shape.right <= region.x ||
       shape.left >= region.x + region.width ||
       shape.bottom <= region.y ||
       shape.top >= region.y + region.height
     )
-      return
+  }
+  function add(s: State, shape: Edges, stroke = false, picture?: Picture, group?: Mark['group']) {
+    if (outside(shape)) return
     if (stroke && s.negativeOddDash)
       note('Viewers can reverse dashes with a negative phase and an odd pattern length.', shape)
     const ink = stroke ? s.stroke : s.fill
@@ -371,7 +373,6 @@ export async function program(
     let lex = new Lexer(code || large ? new Uint8Array() : await joined(file, sources), budget)
     let size = 0
     const contour = large ? new Contour() : undefined
-    let transient = 0
     lex.room = 128 << 20
     const args: Value[] = [],
       stack: State[] = [],
@@ -581,17 +582,14 @@ export async function program(
           lineStyle(s, op, op === 'd' ? args : a, file)
           break
         case 'm':
-          room.take(128)
+          path.take(room, 128)
           path.move(at(0))
           break
         case 'l':
           if (contour && args.length === 2) {
-            if (contour.line(path, at(0))) {
-              room.take(64)
-              transient += 64
-            }
+            if (contour.line(path, at(0))) path.take(room, 64)
           } else {
-            room.take(64)
+            path.take(room, 64)
             path.line(at(0))
           }
           break
@@ -608,7 +606,7 @@ export async function program(
           path.close()
           break
         case 're': {
-          room.take(320)
+          path.take(room, 320)
           const part = rectangle(m, numeric(a), numeric(b), numeric(args[2]), numeric(args[3]))
           path.closed.add(path.parts.length)
           path.parts.push(...part.parts)
@@ -633,16 +631,20 @@ export async function program(
             if (op !== 'n' && op !== 'S' && op !== 's') {
               const shape = path.fill(room, op.endsWith('*'))
               if (shape.rectangle && !pending) shape.snapRule()
-              add(s, shape)
+              if (outside(shape)) room.left += shape.taken
+              else add(s, shape)
             }
-            if ('BbSs'.includes(op[0] ?? '')) add(s, path.stroke(room, s), true)
+            if ('BbSs'.includes(op[0] ?? '')) {
+              const shape = path.stroke(room, s)
+              if (outside(shape)) room.left += shape.taken
+              else add(s, shape, true)
+            }
           }
           if (pending) {
             room.take(256)
             s.clip = { shape: path.fill(room, pending === 'W*'), parent: s.clip }
           }
-          room.left += transient
-          transient = 0
+          room.left += path.taken
           path = new Path()
           pending = undefined
           break

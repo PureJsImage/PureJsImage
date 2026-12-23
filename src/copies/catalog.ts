@@ -21,8 +21,6 @@ interface Block {
 // A view of 512 pixels shows such a picture at less than 1/16 of its size.
 const largeSide = 8192
 
-const notSearched = 'Text and drawings of a PDF are not searched.'
-
 interface CutNote {
   file: string
   message: string
@@ -76,7 +74,7 @@ export function outcome({ failed, notes }: Catalog) {
     notes: [
       ...notes.flatMap((n) => (n.name ? [] : [n.message])),
       ...(bare.length
-        ? [`No pictures in ${bare.slice(0, 10).join(', ')}${more}. ${notSearched}`]
+        ? [`No pictures in ${bare.slice(0, 10).join(', ')}${more}, only text or drawings.`]
         : []),
     ],
   }
@@ -86,8 +84,10 @@ export function nothingFound({ count, removed, blocks }: Catalog) {
   const pictures = count - removed.length
   const side = Math.max(...blocks.map((b) => b.large ?? 0))
   const large =
-    side > 0 ? ` Search the picture of ${side} pixels with \`locate\` for small parts.` : ''
-  return `No place was confirmed in ${pictures} ${pictures === 1 ? 'picture' : 'pictures'}. ${notSearched} Check the selected files or try a larger crop with more detail.${large}`
+    side > 0
+      ? `Search the picture of ${side} pixels with \`locate\` for small parts.`
+      : 'A photo or scan with enough detail is probably not in these files.'
+  return `No place was confirmed in ${pictures} ${pictures === 1 ? 'picture' : 'pictures'}. ${large} Charts and text drawn by a PDF are not searched.`
 }
 
 /** Files with more pictures that this limit lets us read, and how many the index has. */

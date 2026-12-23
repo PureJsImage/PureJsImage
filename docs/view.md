@@ -99,7 +99,7 @@ Chinese characters needed 8 and 10 pixels.
 | A page more than about 3.5 times as high as wide | It is cut into strips next to each other. Each strip has its own line in `position`. |
 | A small picture | It is enlarged by a whole number, so that single pixels can be seen. |
 | Transparent parts | They become white. Black or gray is used when much of the picture would disappear on white. |
-| A PDF | `view paper.pdf --page 3` draws text too. Use `text paper.pdf --page 3 --json` for zoom boxes. In code pass [a drawn page](https://github.com/PureJsImage/PureJsImage/blob/main/docs/draw-pdf-pages.md) to `openView`. Use `dataset` for a figure. |
+| A PDF | `view paper.pdf --page 3` draws text too. Use `text paper.pdf --page 3 --json` for zoom boxes. In code pass [a drawn page](pdf-pages.md) to `openView`. Use `dataset` for a figure. |
 | OpenEXR and DNG | The color picture. `channel: 'R'` or `dataset: 0` shows the stored values. |
 | Several images, planes or values | The first one, and `hidden` says what else there is. If the file leaves it open which one is meant, the command prints a choice with a command that works. |
 

@@ -12,6 +12,10 @@ The two `nuclei` files, the satellite files and the screenshot are examples for 
 - Changes: written again as Deflate TIFF without the microscope metadata. Every pixel value is the same.
   The 72 pixels per inch of the original file is left out, because it is not the scale of the microscope.
 
+## nuclei-outlined.webp
+
+`nuclei.tif` with the outlines that the chain in `/blog/purejsimage-0-30/` found, saved as WebP. CC0 1.0, as above.
+
 ## satellite.tif
 
 - Source: Landsat 7 Collection 2 Level-2, path 44, row 34, 29 June 2002,
@@ -70,11 +74,13 @@ Run `node scripts/copies-samples.ts` to make the files in `copies/`.
   The JPEGs show a smaller copy, a crop and a quarter turn. The PDF embeds the smaller copy.
 - The left and right views are overlapping crops of `satellite.tif` above.
   Landsat image courtesy of the U.S. Geological Survey, public domain.
+- `sheet.webp` is what `npx purejsimage copies papers --of crop.jpg --sheet found.png` wrote for a folder
+  with the galaxy, `paper.pdf`, `left.jpg` and `harbor.png`, saved as WebP.
 
 ## Draw and read a PDF page
 
-Run `node scripts/pdf-sample.ts` to make `pdf/sample.pdf` and a small picture of each page. The script needs
-Chrome and the Lato fonts.
+Run `node scripts/pdf-sample.ts` to make `pdf/sample.pdf`, a small picture of each page and
+`pdf/table.webp`. The script needs Chrome and the Lato fonts.
 
 - The text, the table and the chart are original and use the MIT license of PureJsImage. The script
   measures the numbers with the encoder and the comparison of this library.

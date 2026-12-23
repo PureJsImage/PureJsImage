@@ -117,4 +117,13 @@ for (const { page } of paper.pages) {
   const { bytes } = await convert(drawn, { width: 176, format: 'webp', quality: 80 })
   await writeFile(`${folder}/page-${page}.webp`, bytes)
 }
+// The table in /blog/purejsimage-0-30/.
+const table = await paper.draw(2, {
+  width: 1600,
+  region: { x: 130, y: 120, width: 1340, height: 700 },
+})
+await writeFile(
+  `${folder}/table.webp`,
+  (await convert(table, { format: 'webp', quality: 84 })).bytes,
+)
 paper.close()

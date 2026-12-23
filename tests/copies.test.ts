@@ -542,8 +542,10 @@ it('keeps a PDF without pictures apart from the files that it cannot read', asyn
     await writeFile(join(photos, 'letter.pdf'), pdf('BT ET'))
     const first = await findCopies(photos, { index, of: b })
     expect(first.failed.map((f) => f.file)).toEqual(['broken.pdf'])
-    expect(first.notes).toContainEqual(expect.stringMatching(/^No pictures in letter\.pdf\./))
-    expect(first.notes).toContainEqual(expect.stringContaining('confirmed in 1 picture.'))
+    expect(first.notes).toContain('No pictures in letter.pdf, only text or drawings.')
+    expect(first.notes).toContainEqual(
+      expect.stringMatching(/confirmed in 1 picture\. A photo .* probably not .* not searched\.$/),
+    )
     const again = await findCopies(photos, { index, of: b })
     expect({ ...again, reused: 0 }).toEqual({ ...first, reused: 0 })
     expect(again.reused).toBe(3)
@@ -628,7 +630,8 @@ it('goes on after a killed run, and reads only the cut files again for a higher 
         index,
         signal: half.signal,
         onProgress: ({ file, entries }) => {
-          if (file === 'd.pdf' && entries) {
+          // Long work repeats its last event every second.
+          if (file === 'd.pdf' && entries && entries !== inside.at(-1)) {
             inside.push(entries)
             if (entries === 2) half.abort()
           }
@@ -641,7 +644,7 @@ it('goes on after a killed run, and reads only the cut files again for a higher 
     const rest = await findCopies(folder, {
       index,
       onProgress: ({ file, entries }) => {
-        if (file === 'd.pdf' && entries !== undefined) read.push(entries)
+        if (file === 'd.pdf' && entries !== undefined && entries !== read.at(-1)) read.push(entries)
       },
     })
     expect(rest).toEqual({ ...all, reused: 3 })

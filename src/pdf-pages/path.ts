@@ -37,6 +37,8 @@ export class Edges {
   mask: Uint8Array | undefined
   data = new Float64Array(10)
   length = 0
+  /** Bytes that the lines took from the page's room. */
+  taken = 0
   left = Infinity
   right = -Infinity
   top = Infinity
@@ -78,6 +80,7 @@ export class Edges {
         const i = this.length
         if (i === this.data.length) {
           room.take(i * 8)
+          this.taken += i * 8
           const more = new Float64Array(i * 2)
           more.set(this.data)
           this.data = more
@@ -96,6 +99,14 @@ export class Edges {
       last = p
     }
   }
+  /** Give back the spare end of the lines. Maps can have 100,000 small shapes. */
+  trim(room: Room) {
+    const spare = 8 * (this.data.length - this.length)
+    if (!this.taken || spare < 64) return
+    this.data = this.data.slice(0, this.length)
+    this.taken -= spare
+    room.left += spare
+  }
 }
 export type Pen = { -readonly [K in keyof StrokeStyle]: StrokeStyle[K] } & {
   width: number
@@ -105,6 +116,12 @@ export type Pen = { -readonly [K in keyof StrokeStyle]: StrokeStyle[K] } & {
 export class Path {
   parts: PathPoint[][] = []
   closed = new Set<number>()
+  /** Bytes of the points. They are free again after the path is painted. */
+  taken = 0
+  take(room: Room, bytes: number) {
+    room.take(bytes)
+    this.taken += bytes
+  }
   current() {
     return this.parts.at(-1)?.at(-1) ?? bad()
   }
@@ -133,7 +150,7 @@ export class Path {
       Math.abs(b.y - 2 * c.y + d.y),
     )
     if (bend <= error) {
-      room.take(64)
+      this.take(room, 64)
       this.line(d)
       return
     }
@@ -150,6 +167,7 @@ export class Path {
     const edges = new Edges()
     edges.odd = odd
     for (const part of this.parts) edges.contour(part, identity, room)
+    edges.trim(room)
     return edges
   }
   stroke(room: Room, pen: Pen, text = false) {
@@ -244,6 +262,7 @@ export class Path {
       }
       throw error
     }
+    edges.trim(room)
     return edges
   }
 }
