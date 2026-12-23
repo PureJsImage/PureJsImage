@@ -54,6 +54,8 @@ It considers previews of at least 32 pixels on each side and
 at most 2,097,152 pixels in all. Two different pictures with a similar pattern of
 light and dark can pass this check. The report says when a preview is available to
 guide brightness. It does not say whether the check passed or give the gain applied.
+The reader prepares this message before it reads the pixels. It can calculate
+the gain only after it has sampled both pictures.
 
 To ignore previews across a series, use the raw reader. It uses the exposure
 recorded in each file. For example, add this to the Node.js

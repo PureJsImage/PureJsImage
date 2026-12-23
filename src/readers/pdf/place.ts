@@ -14,6 +14,18 @@ export function placeRgb(
   x1: number,
   y1: number,
 ) {
+  const row = rgbRow(pixels, fig, sx, sy, x0, x1)
+  for (let j = y0; j < y1; j++) row(j, out, (j * width + x0) * 3)
+}
+
+export function rgbRow(
+  pixels: Uint8Array,
+  fig: Figure,
+  sx: number,
+  sy: number,
+  x0: number,
+  x1: number,
+) {
   const [a, , , d, x, y] = fig.matrix
   const left = Math.floor(x * sx + 1e-8),
     top = Math.floor((y + d) * sy + 1e-8)
@@ -46,7 +58,7 @@ export function placeRgb(
     lower = new Float64Array(samples)
   let upperRow = -1,
     lowerRow = -1
-  for (let j = y0; j < y1; j++) {
+  return (j: number, out: Uint8Array, at: number) => {
     const pos = Math.min(h - 1, Math.max(0, (j - top) * stepY))
     const low = Math.floor(pos),
       next = Math.min(h - 1, low + 1),
@@ -59,7 +71,6 @@ export function placeRgb(
     upperRow = low
     if (next !== lowerRow) spread(next * row, lower)
     lowerRow = next
-    const at = (j * width + x0) * 3
     for (let i = 0; i < samples; i++)
       out[at + i] = Math.round(Number(upper[i]) * (1 - v) + Number(lower[i]) * v)
   }
