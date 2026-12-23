@@ -20,6 +20,8 @@ import {
   abortableSink,
   type DecodeScaleDenominator,
   type ExecutionContext,
+  type PipelineExecutionOptions,
+  planFill,
   planOutput,
   readOrientation,
   readPreserved,
@@ -123,7 +125,7 @@ const encoderOperation = (request: ImageVariant) => {
 const prepare = (
   context: ExecutionContext,
   prefix: readonly PipelineOperation[],
-  requests: Requests,
+  requests: Readonly<Record<string, ImageVariant & PipelineExecutionOptions>>,
 ) => {
   if (
     !requests ||
@@ -173,6 +175,7 @@ const prepare = (
       format,
       key,
       codec: binding.codec,
+      settings: request,
       create,
       operations: [...prefix, operation, encode],
     }
@@ -237,6 +240,8 @@ const planVariant = (
       quantizeLayout({ width, height, pixelFormat, limits: context.limits }, quantize, 1, false)
   }
   const { pixelFormat: sourceFormat, colorSemantics, execution, opaqueRgba8 } = decoder
+  const fill = planFill(pixelFormat, request.settings, precision.outputColorSemantics)
+  const outputColor = fill?.colorSemantics ?? precision.outputColorSemantics
   const apply = (input: AsyncIterable<PixelBlock>) => {
     let blocks = input
     let w = inputWidth
@@ -268,7 +273,8 @@ const planVariant = (
         h = turn.height
       }
     }
-    return pixels === pixelFormat ? blocks : normalizePixelBlocks(blocks, pixels)
+    if (pixels !== pixelFormat) blocks = normalizePixelBlocks(blocks, pixels)
+    return fill ? fill.apply(blocks) : blocks
   }
   return {
     name,
@@ -278,7 +284,8 @@ const planVariant = (
     scaleDenominator,
     inputWidth,
     apply,
-    key: request.key + pixelFormat,
+    // A fill also records whether this output used transparency.
+    key: request.key + pixelFormat + (fill ? name : ''),
     operations,
     stages,
     bytes: width * height * Math.max(4, pixelBytesPerPixel(pixelFormat)),
@@ -287,9 +294,9 @@ const planVariant = (
     encoding: {
       width,
       height,
-      pixelFormat,
+      pixelFormat: fill?.pixelFormat ?? pixelFormat,
       options: encoderOptions,
-      ...(precision.outputColorSemantics && { colorSemantics: precision.outputColorSemantics }),
+      ...(outputColor && { colorSemantics: outputColor }),
     },
   }
 }

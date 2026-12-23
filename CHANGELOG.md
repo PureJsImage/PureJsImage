@@ -67,6 +67,8 @@ For contributors:
 
 ### Changed
 
+- `convert` now fills transparent parts with `background` in PNG, WebP, GIF and AVIF, including animations. In 0.29.0 these formats ignored it.
+
 - `preview`, `extract` and `openImage` take the first page of a TIFF with several gray pages of one
   size when none is named, as they do for time and depth. The result says which page it is.
 - `inspect` says how many pages an ordinary TIFF has and how to open the second one.

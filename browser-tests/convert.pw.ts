@@ -203,3 +203,63 @@ test('writes OME-Zarr into a folder of private storage', async ({
     chunk: [3, 3, 3, 3, 3, 3, 0],
   })
 })
+
+test('fills transparent PNG pixels on request in a browser', async ({ baseURL, page }) => {
+  await serve(page, new URL('/convert.html', baseURL).href)
+  const input = await sharp(Uint8Array.of(0, 0, 0, 128, 255, 0, 0, 0), {
+    raw: { width: 2, height: 1, channels: 4 },
+  })
+    .png()
+    .toBuffer()
+  const result = await page.evaluate(
+    async ({ path, data }) => {
+      const { convert }: typeof import('purejsimage/convert') = await import(path)
+      const { bytes, changes } = await convert(Uint8Array.from(data), {
+        accept: ['png'],
+        background: '#ffffff',
+      })
+      return { bytes: [...bytes], changes }
+    },
+    { path: '/convert/index.js', data: [...input] },
+  )
+  expect(result.changes).toEqual([
+    { code: 'ALPHA_FLATTENED', message: 'Transparent parts were filled with #ffffff.' },
+  ])
+  expect(await sharp(Buffer.from(result.bytes)).raw().toBuffer()).toEqual(
+    await sharp(input).flatten({ background: '#ffffff' }).raw().toBuffer(),
+  )
+})
+
+test('keeps unchanged pixels opaque between filled frames', async ({ baseURL, page }) => {
+  await serve(page, new URL('/convert.html', baseURL).href)
+  const frame = await sharp(Uint8Array.of(0, 0, 0, 0, 0, 0, 0, 128, 0, 0, 0, 255), {
+    raw: { width: 3, height: 1, channels: 4 },
+  })
+    .png()
+    .toBuffer()
+  const input = await sharp([frame, await sharp(frame).flop().png().toBuffer()], {
+    join: { animated: true },
+  })
+    .webp({ lossless: true, delay: [100, 200] })
+    .toBuffer()
+  const outputs = await page.evaluate(
+    async ({ path, data }) => {
+      const { convert }: typeof import('purejsimage/convert') = await import(path)
+      const bytes = Uint8Array.from(data)
+      const background = '#ffffff'
+      const gif = await convert(bytes, { format: 'gif', background })
+      const webp = await convert(bytes, { format: 'webp', lossless: true, background })
+      return [[...gif.bytes], [...webp.bytes]]
+    },
+    { path: '/convert/index.js', data: [...input] },
+  )
+  const expected = await sharp(input, { animated: true })
+    .flatten({ background: '#ffffff' })
+    .raw()
+    .toBuffer()
+  for (const output of outputs) {
+    const animation = sharp(Buffer.from(output), { animated: true })
+    expect(await animation.metadata()).toMatchObject({ pages: 2, hasAlpha: false })
+    expect(await animation.raw().toBuffer()).toEqual(expected)
+  }
+})

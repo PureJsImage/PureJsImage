@@ -5,6 +5,7 @@ import type {
   ImageEncoder,
 } from '../codec.ts'
 import { invalidInput } from '../errors.ts'
+import { fillAlpha } from '../execution-plan-contract.ts'
 import type { PixelBlock, PixelFormat } from '../pixel.ts'
 import type { ImageSink } from '../sink.ts'
 import { GifByteWriter, GifLzwEncoder, gifMinimumCodeSize } from './gif-lzw.ts'
@@ -12,6 +13,8 @@ import { exactGifPalette, gifAlphaThreshold, mapGifPalette, wuGifPalette } from 
 import { RgbaFrameStager } from './rgba-frame.ts'
 
 export interface GifEncoderSettings {
+  /** Keep unchanged pixels opaque inside the changed rectangle. */
+  readonly opaque?: boolean
   /** Floyd-Steinberg strength from 0 (off) to 1. Used only when a frame has over 256 colors. */
   readonly dither: number
   /** Animation repeat count. 0 repeats forever. Ignored for one frame. */
@@ -246,7 +249,7 @@ export class GifAnimationWriter {
         const alpha = frame[source + 3] ?? 0
         const draw =
           alpha >= gifAlphaThreshold &&
-          (first ||
+          (this.#settings.opaque ||
             (display[source + 3] ?? 0) === 0 ||
             previous === undefined ||
             (previous[source + 3] ?? 0) < gifAlphaThreshold ||
@@ -528,7 +531,10 @@ export const createGifAnimationEncoder = async (
     request.loop ?? 0,
     request.loopIncludesFirstPlay,
   )
-  const writer = new GifAnimationWriter(sink, request.width, request.height, settings)
+  const writer = new GifAnimationWriter(sink, request.width, request.height, {
+    ...settings,
+    opaque: fillAlpha in request,
+  })
   return new GifAnimationEncoder(
     writer,
     new RgbaFrameStager(request.width, request.height, request.pixelFormat),

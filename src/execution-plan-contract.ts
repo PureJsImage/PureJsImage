@@ -5,6 +5,9 @@ import type { PipelineOperation } from './pipeline.ts'
 import type { ImageRuntime } from './runtime.ts'
 import type { ImageSource } from './source.ts'
 
+/** A conversion can request an opaque output and learn if a pixel needed the fill. */
+export const fillAlpha = Symbol('fillAlpha')
+
 // smart-crop and variants may be loaded separately from the core browser bundle.
 export const imageExecutionPlanInput = Symbol.for('purejsimage.imageExecutionPlanInput')
 export const directImageExecutionPlan = Symbol('purejsimage.directImageExecutionPlan')

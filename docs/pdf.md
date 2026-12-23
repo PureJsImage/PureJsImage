@@ -39,12 +39,11 @@ purejsimage inspect paper.pdf
 purejsimage inspect paper.pdf --page 3
 purejsimage convert paper.pdf scan.png --page 3
 purejsimage convert paper.pdf figure.png --dataset 4
-purejsimage convert paper.pdf figure.jpg --dataset 4 --background '#ffffff'
+purejsimage convert paper.pdf white.png --dataset 4 --background '#ffffff'
 ```
 
-A figure with a mask is transparent around its drawing, and a PNG keeps that. Some programs show
-that on black. For a figure on white, save a JPEG as in the last line, or in code with
-`convert(file, { dataset: 4, format: 'jpeg', background: '#ffffff' })`. A PNG ignores `background`.
+PNG keeps a figure's mask by default. The last command fills transparent parts with white.
+In code, use `convert(file, { dataset: 4, format: 'png', background: '#ffffff' })`.
 
 `view`, `preview`, `extract`, `run`, `look` and `compare` take the same two flags. For example,
 `purejsimage compare old.pdf new.pdf --page 3 --align auto` compares page 3 of two scans.
@@ -94,7 +93,7 @@ blocks it returns. A block can hold just a band of rows. Its `y` gives the
 first row and its `stride` gives the number of bytes between rows.
 
 Figures give 8-bit RGB at their stored size. A figure with a mask gives RGBA, and
-its hidden pixels are white. PNG and WebP keep the transparency. JPEG goes on white and
+its hidden pixels are white. By default PNG and WebP keep transparency. JPEG fills with white and
 `changes` says so. A scan uses a white background
 and the sharpest layer. It includes page rotation, rectangular clips, strips,
 stencils, color keys and image masks. A scan must cover at least 90% of the

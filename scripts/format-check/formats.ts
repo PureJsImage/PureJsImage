@@ -258,7 +258,7 @@ export const formats: Record<string, Format> = {
         scan: 'shares the PDF choice across public readers and preserves rotation and hidden OCR',
         layers: 'composes strips, nested forms, inline images and masks',
         alpha: 'keeps the transparency of a figure with a mask',
-        background: 'puts a figure with a mask on a color in a JPEG only',
+        background: 'puts a figure with a mask on a color in JPEG and PNG',
         streams: 'unpacks samples, indexed color, tints and PDF stream filters',
         updates: 'honors the last update and recovers damaged tables',
         encryption:
