@@ -110,7 +110,7 @@ test('rejects invalid file selections even when reusing an index', async ({ page
 })
 
 test('checks a page with a JPEG 2000 ink layer from a saved index', async ({ page }) => {
-  const { file, of } = maskedScan()
+  const { file, of } = maskedScan(true)
   const result = await page.evaluate(
     async ({ bytes, clip }) => {
       const scan = new File([Uint8Array.from(bytes)], 'scan.pdf')

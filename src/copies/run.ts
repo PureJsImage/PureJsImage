@@ -109,7 +109,7 @@ async function prior(store: Store, notes: string[], rebuild: boolean) {
       notes.push('The index is damaged or out of date. Rebuilt it from the selected files.')
     }
   }
-  await store.write(0, Uint8Array.of(67, 80, 89, 53, ...new Uint8Array(60)))
+  await store.write(0, Uint8Array.of(67, 80, 89, 54, ...new Uint8Array(60)))
   return empty()
 }
 

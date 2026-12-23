@@ -16,6 +16,7 @@ import { extract, inspect, preview, scan } from '../src/inspect/node.ts'
 import { nodeRuntime } from '../src/node-runtime.ts'
 import { Uint8ArraySink } from '../src/sink.ts'
 import { figureCrop } from './helpers/copy-figure.ts'
+import { bits } from './helpers/jbig2.ts'
 import { editedPair } from './helpers/locate.ts'
 import { gray, objects, parts, pdf, streamObject } from './helpers/pdf.ts'
 import { maskedScan } from './helpers/pdf-ink.ts'
@@ -391,8 +392,8 @@ it('rebuilds an index of an earlier version', async () => {
   const data = smallTiff({ width: 4, height: 3, bytesPerSample: 1 })
   const files = ['a.tif', 'b.tif'].map((name) => new File([data.slice()], name))
   const { index } = await browserCopies(files)
-  expect(String.fromCharCode(...index.subarray(0, 4))).toBe('CPY5')
-  index[3] = 52
+  expect(String.fromCharCode(...index.subarray(0, 4))).toBe('CPY6')
+  index[3] = 53
   const result = await browserCopies(files, { index })
   expect(result.reused).toBe(0)
   expect(result.notes).toEqual([expect.stringContaining('out of date')])
@@ -1196,4 +1197,39 @@ it('gives no warning about pages when grouping ordinary photos', async () => {
   const report = await findCopies(images)
   expect(report.failed).toEqual([])
   expect(report.notes).toEqual([])
+})
+
+it('counts ink over a separate paper layer', async () => {
+  const { file, of } = maskedScan(true)
+  const first = await browserCopies([file])
+  const again = await browserCopies([file], { of, index: first.index })
+  expect(again.places).toMatchObject([{ picture: { page: 1 }, same: 1, scale: 2 }])
+  expect(again.reused).toBe(1)
+})
+
+it('finds the black bars on a fax page with short cells on both edges', async () => {
+  const width = 515,
+    height = 2051
+  const pixels = Buffer.alloc(width * height, 255)
+  const data: number[] = []
+  for (let y = 0; y < height; y++) {
+    let row = ''
+    for (let i = 0; i < 8; i++) {
+      const long = (Math.floor(y / 33) * 137 + i * 431) % 719 < 313
+      // Modified Huffman runs of 32 white and 32 black, or 56 white and 8 black.
+      row += long ? '00011011000001101010' : '01011001000101'
+      const end = y * width + (i + 1) * 64
+      pixels.fill(0, end - (long ? 32 : 8), end)
+    }
+    data.push(...bits(`${row}1000`))
+  }
+  const image = streamObject(
+    '/Subtype/Image/Width 515/Height 2051/BitsPerComponent 1/ColorSpace/DeviceGray/Filter/CCITTFaxDecode/DecodeParms<</Columns 515/EncodedByteAlign true>>',
+    Buffer.from(data).toString('latin1'),
+  )
+  const bytes = pdf('515 0 0 2051 0 0 cm /X Do', image, '/MediaBox[0 0 515 2051]')
+  const of = Buffer.concat([Buffer.from('P5\n515 2051\n255\n'), pixels])
+  const result = await browserCopies([new File([Uint8Array.from(bytes)], 'fax.pdf')], { of })
+  expect(result.failed).toEqual([])
+  expect(result.places).toMatchObject([{ picture: { page: 1 } }])
 })

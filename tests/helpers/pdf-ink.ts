@@ -40,7 +40,7 @@ export async function thinInk(mode: 'plain' | 'stretch' | 'paper' = 'plain') {
   return objects(items)
 }
 
-export function maskedScan() {
+export function maskedScan(paper = false) {
   // A solid black layer made with imagecodecs.jpeg2k_encode(numpy.zeros((1024,1024),numpy.uint8),codecformat='J2K').
   const black = Buffer.from(
     '/0//UQApAAAAAAQAAAAEAAAAAAAAAAAAAAAEAAAABAAAAAAAAAAAAAABBwEB/1IADAAAAAEABQQEAAH/XAATQEBISFBISFBISFBISFBISFD/ZAAlAAFDcmVhdGVkIGJ5IE9wZW5KUEVHIHZlcnNpb24gMi41LjT/kAAKAAAAAAAeAAH/k9+AQBFQVK//b4+NgICAgID/2Q==',
@@ -64,7 +64,13 @@ export function maskedScan() {
     `${size}/Filter/JBIG2Decode/ImageMask true`,
     Buffer.from(cover).toString('latin1'),
   )
-  const items = parts('1024 0 0 1024 0 0 cm /X Do', image, '', [mask])
+  const draw = '1024 0 0 1024 0 0 cm'
+  const items = paper
+    ? parts(`q ${draw} /X Do Q ${draw} /Y Do`, image.replace('/Mask 6 0 R', '/Decode[1 0]'), '', [
+        image.replace('/Mask 6', '/Mask 7'),
+        mask,
+      ])
+    : parts(`${draw} /X Do`, image, '', [mask])
   items[1] = items[1]?.replace('[0 0 2 1]', '[0 0 1024 1024]') ?? ''
   const file = new File([Uint8Array.from(objects(items))], 'scan.pdf')
   const of = Buffer.concat([Buffer.from('P5\n512 512\n255\n'), samples])

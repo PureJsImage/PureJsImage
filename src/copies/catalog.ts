@@ -84,7 +84,7 @@ export function cutShort({ notes }: Catalog, limit: number) {
 }
 
 // Another number for every change of the fields, so that an index of an earlier version is rebuilt.
-const magic = 0x35595043
+const magic = 0x36595043
 const header = 64
 const maxManifest = 16 * 1024 * 1024
 
