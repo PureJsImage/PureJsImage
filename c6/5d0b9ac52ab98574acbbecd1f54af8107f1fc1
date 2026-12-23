@@ -1,0 +1,21 @@
+CHANGELOG.md
+  s_5929b63100a662::t_56cc93f418be54 9
+docs/picture-addresses.md
+  s_5929b63100a662::t_56cc93f418be54 1-58
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c65d0b9ac52ab98574acbbecd1f54af8107f1fc1",
+  "prompts": {},
+  "sessions": {
+    "s_5929b63100a662": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a05e-e499-7620-b523-90c1bd98d70a",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
