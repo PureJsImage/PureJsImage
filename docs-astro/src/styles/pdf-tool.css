@@ -251,6 +251,10 @@
     flex: 1 1 100%;
     justify-content: space-between;
   }
+  /* The longest word, transparency, fits. */
+  .app-page tbody th {
+    width: 37%;
+  }
   .app-page .others {
     min-width: 640px;
   }
