@@ -1,0 +1,25 @@
+CHANGELOG.md
+  s_9b260d06dee16b::t_7db6c11efa36e9 9-10
+docs/inspect.md
+  s_9b260d06dee16b::t_1512e48bea525d 40-57
+docs/psd.md
+  s_9b260d06dee16b::t_c97900f89aea7e 81,107-110
+tests/psd-layers.test.ts
+  s_9b260d06dee16b::t_5b61247a7d352a 153-154,166-167
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8ec319f439497349034dc4b3651e3544903e2c56",
+  "prompts": {},
+  "sessions": {
+    "s_9b260d06dee16b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a16c-940d-75c2-8288-6307fc66e081",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
