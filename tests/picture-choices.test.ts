@@ -57,6 +57,14 @@ it('says which choices a figure has', async () => {
 it('keeps the color picture with kind color and refuses a kind that has no effect', async () => {
   const [plain, color] = [await preview(dng), await preview({ file: dng, kind: 'color' })]
   expect(Buffer.from(color.bytes).equals(Buffer.from(plain.bytes))).toBe(true)
+  for (const file of [dng, 'tests/fixtures/exr/rgb.exr', jpeg]) {
+    const picture = await convert(file, { format: 'png' })
+    const same = await convert(file, { format: 'png', kind: 'color' })
+    expect(Buffer.from(same.bytes).equals(Buffer.from(picture.bytes))).toBe(true)
+  }
+  await expect(
+    convert({ file: dng, dataset: 0, kind: 'color' }, { format: 'png' }),
+  ).rejects.toThrow('This image has no colors, so leave out "kind"')
   for (const kind of ['mask', 'labels'] as const) {
     const reason = `Set "kind" to "${kind}" in openImage or openView`
     await expect(preview(dng, { kind })).rejects.toThrow(reason)

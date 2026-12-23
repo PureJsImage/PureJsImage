@@ -24,7 +24,10 @@ export interface ConvertRecipe extends OutputOptions {
   readonly axes?: readonly [string, string]
   /** One index for each other axis. `all` for the colors, or for every plane of an OME file. */
   readonly at?: Readonly<Record<string, number | 'all'>>
-  /** The positions along one axis are red, green and blue, and perhaps opacity. */
+  /**
+   * The picture is in color. With `all` in `at`, the positions along that axis are red, green and blue,
+   * and perhaps opacity.
+   */
   readonly kind?: 'color'
   /** Use the numbers that the file stores, not the values that they stand for. */
   readonly stored?: boolean
@@ -272,7 +275,7 @@ export function checkRecipe(input: unknown): ConvertRecipe {
 function checkCombination(recipe: ConvertRecipe) {
   const { format, accept, quality, lossless, fit = 'inside', width, height } = recipe
   const all = Object.values(recipe.at ?? {}).filter((index) => index === 'all').length
-  if (recipe.kind ? all !== 1 : all > 0 && !holdsPlanes(recipe))
+  if (recipe.kind ? all > 1 : all > 0 && !holdsPlanes(recipe))
     throw invalidInput(
       'To read an axis as colors, set "kind" to "color" and the position of that axis in "at" to "all".',
     )

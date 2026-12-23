@@ -160,6 +160,11 @@ function smallestLevel(
 const turnedChange = (orientation: number) =>
   change('TURNED', `Turned upright. The file stores the picture with orientation ${orientation}.`)
 
+const noColors = () =>
+  invalidInput(
+    'This image has no colors, so leave out "kind". To read an axis as colors, set its position in "at" to "all".',
+  )
+
 async function placeIn(session: Session, request: DataRequest): Promise<Place> {
   const { recipe, show, signal } = request
   const { dataset, axes, at, kind, stored, channel, frame, component, region } = recipe
@@ -193,6 +198,7 @@ async function placeIn(session: Session, request: DataRequest): Promise<Place> {
   const photo = usesCodec(session, select)
   if (photo) {
     const { codec, source, metadata, native } = photo
+    if (kind && isGray(metadata)) throw noColors()
     const missing = await metadata.notDrawn?.()
     const limits = imageLimits(inspection.limits, codec)
     const page =
@@ -232,6 +238,7 @@ async function placeIn(session: Session, request: DataRequest): Promise<Place> {
         ? undefined
         : opened.metadata.orientation
   const [first] = descriptor.components
+  if (kind && !all.length && first?.kind !== 'red') throw noColors()
   const color = (first?.kind === 'red' && component === undefined) || kind === 'color'
   const gray = !color && descriptor.sampleType === 'uint8'
   const measured = !stored && descriptor.components.some(({ conversion }) => conversion)
