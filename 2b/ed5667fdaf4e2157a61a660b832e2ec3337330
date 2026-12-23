@@ -1,0 +1,19 @@
+src/pdf-pages/shade.ts
+  s_5cefe422e803cf::t_de060709e2117a 24,50-55,90-100,145
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2bed5667fdaf4e2157a61a660b832e2ec3337330",
+  "prompts": {},
+  "sessions": {
+    "s_5cefe422e803cf": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a39a-57b5-7142-82bc-f7fb3e8ea41e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
