@@ -44,7 +44,7 @@ import * as inspectPlanes from '../inspect/planes.ts'
 import * as inspectProjection from '../inspect/projection.ts'
 import * as inspectSource from '../inspect/source.ts'
 import * as jpegxlWorker from '../jpegxl-worker.ts'
-import * as netcdfCf from '../netcdf/cf.ts'
+import * as cfProjection from '../netcdf/cf-projection.ts'
 import * as scientificFormatsFlirFff from '../scientific/formats/flir-fff.ts'
 import * as scientificPalettes from '../scientific/palettes.ts'
 import * as sourcesHttpRange from '../sources/http-range.ts'
@@ -104,7 +104,7 @@ export const convertParts: readonly object[] = [
   inspectProjection,
   inspectSource,
   jpegxlWorker,
-  netcdfCf,
+  cfProjection,
   scientificFormatsFlirFff,
   scientificPalettes,
   sourcesHttpRange,

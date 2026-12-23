@@ -4,7 +4,7 @@ import { readTiffDocument, TiffEncodedCacheSource } from '../../codecs/tiff-read
 import { isTiff } from '../../codecs/tiff-signature.ts'
 import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import { type GeoTiffKey, type GeoTiffProfile, openGeoTiffDirectory } from '../../geotiff.ts'
-import { storedUnit } from '../../netcdf/cf.ts'
+import { storedUnit } from '../../netcdf/stored-unit.ts'
 import {
   type RasterBlock,
   type RasterDecoder,
