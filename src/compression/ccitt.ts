@@ -427,6 +427,10 @@ const decodeFax2dRow = (
   let codingCount = 0
   let atLineStart = true
   let modes = 0
+  // a0 never decreases. Keep the next change of each color so a row
+  // of alternating pixels takes linear work even on wide JBIG2 planes.
+  let white = 0
+  let black = 1
 
   while (a0 < width) {
     modes += 1
@@ -459,12 +463,14 @@ const decodeFax2dRow = (
       continue
     }
 
-    let referenceIndex = codingColor === 0 ? 0 : 1
+    let referenceIndex = codingColor === 0 ? white : black
     while (referenceIndex < referenceCount) {
       const change = referenceChanges[referenceIndex] ?? width
       if (change > a0 || (atLineStart && change === a0)) break
       referenceIndex += 2
     }
+    if (codingColor === 0) white = referenceIndex
+    else black = referenceIndex
     const b1 = referenceChanges[referenceIndex] ?? width
     const b2 = referenceChanges[referenceIndex + 1] ?? width
     if (mode === 5) {
@@ -499,8 +505,9 @@ export const decodeCcittGroup4 = (
   rowBytes: number,
   fillOrder: number,
   byteAligned = false,
+  plane?: { output: Uint8Array; consumed: number },
 ): Uint8Array => {
-  const output = new Uint8Array(rowBytes * rows)
+  const output = plane?.output ?? new Uint8Array(rowBytes * rows)
   const reader = new FaxBitReader(encoded, fillOrder, 'TIFF CCITT Group 4')
   let referenceChanges = new Int32Array(width + 2)
   let codingChanges = new Int32Array(width + 2)
@@ -525,6 +532,7 @@ export const decodeCcittGroup4 = (
     codingChanges = previousReference
   }
 
+  if (plane) plane.consumed = encoded.length * 8 - reader.remaining
   return output
 }
 
