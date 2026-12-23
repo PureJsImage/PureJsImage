@@ -13,23 +13,13 @@ export const dimensions = ({ width, height }: { width: number; height: number })
   `${count(width)} x ${count(height)}`
 
 const names: Readonly<Record<string, string>> = {
-  jpeg: 'JPEG',
-  png: 'PNG',
   webp: 'WebP',
-  avif: 'AVIF',
-  gif: 'GIF',
-  tiff: 'TIFF',
   'ome-tiff': 'OME-TIFF',
   'ome-zarr': 'OME-Zarr',
-  bmp: 'BMP',
-  ico: 'ICO',
   jp2: 'JPEG 2000',
   jpegxl: 'JPEG XL',
-  heif: 'HEIF',
   hdr: 'Radiance HDR',
   netpbm: 'Netpbm',
-  tga: 'TGA',
-  qoi: 'QOI',
 }
 /** Readers of scientific files give a name that is written out already. */
 export const formatName = (format: string) =>

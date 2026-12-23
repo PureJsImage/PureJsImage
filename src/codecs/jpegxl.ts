@@ -76,6 +76,10 @@ export const jpegxlCodec: ImageCodec = Object.freeze({
     return preserveJpegXlCodecMetadata(source, limits, options)
   },
   [sourceFacts]: {
+    limitMessage: (message: string) =>
+      message.includes('maxCodestreamBytes')
+        ? 'The JPEG XL codestream exceeds 256 MiB. Use a smaller file or the JPEG XL API with an explicit maxCodestreamBytes.'
+        : undefined,
     separateDecoderBudget: true,
     normalizeDepth: true,
     deepColor: true,

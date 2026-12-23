@@ -268,6 +268,9 @@ export const sourceFacts: unique symbol = Symbol('sourceFacts')
 
 /** @internal */
 export interface SourceFacts {
+  readonly cameraMetadata?: boolean
+  readonly limitMessage?: (message: string) => string | undefined
+  readonly decodedBytes?: (metadata: ImageMetadata, header: Uint8Array) => number
   readonly streamsRows?: boolean
   readonly separateDecoderBudget?: boolean
   readonly deepSamples?: boolean

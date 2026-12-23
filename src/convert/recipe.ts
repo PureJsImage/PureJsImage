@@ -1,6 +1,6 @@
 import { type ImageError, invalidInput } from '../errors.ts'
 import type { CropOptions } from '../pipeline.ts'
-import { holdsPlanes } from '../programs/planes.ts'
+import { holdsPlanes, sampleTypes } from '../programs/planes.ts'
 import type {
   Output,
   OutputFormat,
@@ -45,8 +45,7 @@ export interface ConvertRecipe extends OutputOptions {
 type Field = keyof ConvertRecipe
 
 const pictures = ['jpeg', 'png', 'webp', 'avif', 'gif'] as const
-const values = ['npy', 'tiff', 'cog', 'ome-tiff', 'ome-zarr'] as const
-const formats: readonly OutputFormat[] = [...pictures, ...values]
+const formats = [...pictures, ...Object.keys(sampleTypes)]
 const fits = ['inside', 'cover', 'contain', 'fill'] as const
 const palettes = ['grayscale', 'viridis', 'magma', 'plasma', 'inferno'] as const
 

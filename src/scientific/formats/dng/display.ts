@@ -108,7 +108,7 @@ export function dngDisplay(
   }
   return {
     format: 'dng',
-    [sourceFacts]: { display: 'camera' },
+    [sourceFacts]: { cameraMetadata: true, display: 'camera' },
     mimeTypes: ['image/x-adobe-dng'],
     minimumBytes: 8,
     detect: isTiff,

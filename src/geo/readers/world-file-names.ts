@@ -29,3 +29,6 @@ export const worldFileNames = (name: string): readonly string[] => {
   if (conventional === undefined) return Object.freeze([])
   return Object.freeze([...new Set([conventional, `${stem}.${extension}w`, `${stem}.wld`])])
 }
+
+/** The file names for which discovery looks for a world file. */
+export const hasWorldFileName = (name: string) => /^.+\.(?:jpe?g?|tiff?|png)$/iu.test(name)

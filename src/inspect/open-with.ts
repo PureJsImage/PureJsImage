@@ -34,19 +34,14 @@ export async function image(
       version: '1',
     }
   const options = context.signal ? { signal: context.signal } : {}
-  const facts = codec[sourceFacts]?.picture
+  const description = codec[sourceFacts]
+  if (description?.limitMessage) state.limitMessage = description.limitMessage
+  const facts = description?.picture
   if (facts) return { kind: 'image', source, codec, metadata: await facts(source, limits, options) }
   const metadata = await codec.metadata(source, limits, options)
-  if (codec.format === 'png') {
-    // The validated IHDR distinguishes stored alpha from tRNS. Allow a filter byte per
-    // scanline, including up to four passes through a single row in Adam7.
-    const type = header[25]
-    const channels = type === 6 ? 4 : type === 2 ? 3 : type === 4 ? 2 : 1
-    const stride = Math.ceil((metadata.width * channels * (metadata.bitDepth ?? 8)) / 8)
-    const filters = header[28] === 1 ? Math.min(metadata.width, 4) : 1
-    const decodedBytes = (stride + filters) * metadata.height
+  const decodedBytes = codec[sourceFacts]?.decodedBytes?.(metadata, header)
+  if (decodedBytes !== undefined)
     return { kind: 'image', source, codec, metadata: { ...metadata, decodedBytes } }
-  }
   return { kind: 'image', source, codec, metadata }
 }
 

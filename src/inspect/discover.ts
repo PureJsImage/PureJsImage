@@ -3,8 +3,8 @@ import type { ImageCodec, ImageMetadata } from '../codec.ts'
 import { isTiff } from '../codecs/tiff-signature.ts'
 import { ImageError, limitExceeded, unsupportedFormat } from '../errors.ts'
 import type { GeoRasterDocument } from '../geo/readers/index.ts'
-import { worldFileNames } from '../geo/readers/world-file-names.ts'
-import { type RecognizedInputFormat, recognizeInputFormat } from '../input-format.ts'
+import { hasWorldFileName, worldFileNames } from '../geo/readers/world-file-names.ts'
+import { type RecognizedInputFormat, recognizeInputFormat, requiresOptIn } from '../input-format.ts'
 import type { ReaderIndexEntry } from '../scientific/browser-reader-index.ts'
 import type {
   ScientificDocument,
@@ -60,6 +60,7 @@ export type Opened =
     }
 
 export interface Discovery {
+  limitMessage?: (message: string) => string | undefined
   /** Only a report needs it, so a table or a picture does not load it. */
   suggest?: (...input: Parameters<typeof suggest>) => Promise<ReturnType<typeof suggest>>
   limits: Required<InspectionLimits>
@@ -210,7 +211,8 @@ export async function discover(
   }
   state.headerOnly = async (context) => (await import('./envi-header.ts')).enviHeader(context)
   const format = recognized?.registeredFormat
-  if (format === 'heif') throw unsupportedFormat('HEIF needs explicit opt-in outside inspection')
+  if (requiresOptIn(format))
+    throw unsupportedFormat('HEIF needs explicit opt-in outside inspection')
   if (readerId?.startsWith('purejsimage/codecs/')) {
     const name = readerId.slice('purejsimage/codecs/'.length)
     const entry = entryOf(name.split('-')[0] ?? '')
@@ -278,7 +280,7 @@ export async function discover(
   if (
     !readerId &&
     name &&
-    /^.+\.(?:jpe?g?|tiff?|png)$/iu.test(name) &&
+    hasWorldFileName(name) &&
     entryOf(reader.id.slice('purejsimage/'.length))?.worldFile
   ) {
     for (const candidate of worldFileNames(name)) {

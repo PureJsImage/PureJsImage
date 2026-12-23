@@ -3,7 +3,7 @@ import type { Chain } from '../blocks/chain.ts'
 import { asPicture, type ImageCodec, sourceFacts } from '../codec.ts'
 import { ImageError, invalidInput, unsupportedFormat } from '../errors.ts'
 import { worldFileNames } from '../geo/readers/world-file-names.ts'
-import { ftypProbeLength, recognizeInputFormat } from '../input-format.ts'
+import { ftypProbeLength, recognizeInputFormat, requiresOptIn } from '../input-format.ts'
 import { checkKeys } from '../input-keys.ts'
 import type { PhotoMetadata } from '../inspect/discover.ts'
 import type { FormatPlatform, Formats } from '../inspect/formats.ts'
@@ -121,6 +121,7 @@ async function hasBeside(
 }
 
 const headerBytes = 2048
+
 /** Gray with more than 8 bits is measured data. As a picture it would come out almost black. */
 const holdsValues = (metadata: PhotoMetadata, codec: ImageCodec) =>
   isGray(metadata) && (metadata.bitDepth ?? 8) > 8 && !codec[sourceFacts]?.grayIsPicture
@@ -157,7 +158,7 @@ async function quickPhoto(
   )
   const format = recognizeInputFormat(header)?.registeredFormat
   if (!supplied) {
-    if (format === 'heif')
+    if (requiresOptIn(format))
       throw unsupportedFormat(
         'HEIC needs an explicit choice, because it can be covered by patents. Import experimentalHeicCodec from purejsimage/codecs/experimental/heic and pass it in "codecs".',
       )

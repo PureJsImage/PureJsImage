@@ -1,7 +1,6 @@
 import { mainDatasetIndex } from '../scientific/names.ts'
 import { nextStep } from './describe.ts'
 import type { Opened } from './discover.ts'
-
 import type { Inspection, InspectionOptions } from './types.ts'
 
 /** Give a call and a command for the pictures that the full library can open. */
@@ -65,12 +64,10 @@ export function suggest(
       hint.push(`For the first listed figure, use openImage({ file, dataset: ${first.index} }).`)
     step.message = hint.join(' ')
   }
-  if (opened.kind === 'native' && opened.namedChannels && !reader && dataset === undefined) {
-    if (opened.namedChannels.rgb) {
-      step.next = ['preview', 'INPUT', '--output', 'preview.png']
-      step.message =
-        'Use openImage(file) for RGB or openImage({ file, channel: "R" }) for red samples.'
-    }
+  if (opened.kind === 'native' && opened.namedChannels?.rgb && !reader && dataset === undefined) {
+    step.next = ['preview', 'INPUT', '--output', 'preview.png']
+    step.message =
+      'Use openImage(file) for RGB or openImage({ file, channel: "R" }) for red samples.'
   }
   const layer = reports.layers?.items.find(
     (item) => item.dataset !== undefined && (dataset === undefined || dataset === item.dataset),
