@@ -1,7 +1,8 @@
 # Image programs: the next development cycle
 
 Status: approved on 21 December 2026 and being built on the branch `image-programs`. The
-[progress list](#progress) says what is finished.
+[progress list](#progress) says what is finished. [Find, compare and read](find-compare-read.md) is
+the cycle after it.
 Prototypes and measurements behind it are listed in [the evidence](image-programs-evidence.md).
 It extends [convert](convert.md) and [blocks](blocks.md), and lists every approved point it would
 change under [Changes to approved plans](#changes-to-approved-plans).
