@@ -830,7 +830,7 @@ it('joins two crops that overlap when the whole photo is there too', async () =>
   expect(without.links).toMatchObject([{ kind: 'shared' }])
   expect(without.groups).toEqual([])
   const result = await findCopies([...crops, await photo(whole, 256, 192).png().toBuffer({})])
-  expect(result.groups.map(({ files }) => files)).toEqual([['input-1', 'input-2', 'input-3']])
+  expect(result.groups.map(({ names }) => names)).toEqual([['input-1', 'input-2', 'input-3']])
 })
 
 it('keeps pages apart when they agree in all of their overlap', async () => {
@@ -848,18 +848,21 @@ it('keeps pages apart when they agree in all of their overlap', async () => {
     await page(5, 0),
   ])
   expect(
-    result.groups.some((g) => g.files.includes('input-2') && g.files.includes('input-3')),
+    result.groups.some((g) => g.names.includes('input-2') && g.names.includes('input-3')),
   ).toBe(false)
 })
 
 it('puts a small copy with the shot it agrees with best', () => {
-  const entry = (file: string) => ({
-    ...{ stamp: '', members: [], digest: file, pixels: file, hash: '' },
-    facts: { file, picture: { file }, width: 100, height: 100, format: 'jpeg', bytes: 1 },
+  const entry = (name: string) => ({
+    ...{ stamp: '', members: [], digest: name, pixels: name, hash: '' },
+    facts: {
+      ...{ name, picture: { file: name }, width: 100, height: 100 },
+      ...{ format: 'jpeg', byteLength: 1 },
+    },
     gray: { width: 1, height: 1, data: new Uint8Array(1) },
   })
   const link = (from: string, to: string, kind: CopyLink['kind'], same: number): CopyLink => ({
-    ...{ from, to, kind, same, step: 'hash', share: 0.8, scale: 1, turn: 0 },
+    ...{ from, to, kind, same, foundBy: 'hash', share: 0.8, scale: 1, turn: 0 },
     ...{ mirrored: false, inverted: false, corners: [] },
   })
   const names = ['first.jpg', 'second.jpg', 'small.jpg']
@@ -869,7 +872,7 @@ it('puts a small copy with the shot it agrees with best', () => {
     link(small, first, 'resized', 0.93),
     link(small, second, 'resized', 1),
   ])
-  expect(found.map(({ files }) => files)).toEqual([[second, small]])
+  expect(found.map(({ names }) => names)).toEqual([[second, small]])
 })
 
 it('opens the actual spelling of a name in both fresh and cached searches', async () => {

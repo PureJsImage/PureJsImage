@@ -350,7 +350,7 @@ export function groups(entries: Entry[], links: CopyLink[]) {
     if (file !== name) parent.set(file, name)
     return name
   }
-  const pictures = new Map(entries.map(({ facts }) => [facts.file, facts]))
+  const pictures = new Map(entries.map(({ facts }) => [facts.name, facts]))
   const wholes = new Map<string, Set<string>>()
   for (const { from, to, kind, corners } of links) {
     const whole = pictures.get(to)

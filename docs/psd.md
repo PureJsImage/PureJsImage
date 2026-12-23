@@ -82,6 +82,18 @@ opacity, fill opacity, blend mode, clipping, effects and a soft edge of the mask
 have the code `PARTS_NOT_DRAWN`, and the message names each part. Text comes as the pixels that
 Photoshop stored. The library does not put layers together.
 
+Run this in Node.js from the built checkout. It needs a version after 0.29.0.
+
+```js
+import { convert, inspect } from 'purejsimage'
+
+const file = 'tests/fixtures/psd/layer-name-emoji.psd'
+const [layer] = (await inspect(file)).layers.items
+const png = await convert(file, { format: 'png', dataset: layer.dataset })
+console.log(layer.opacity, png.width, png.height) // 0.5 4 4
+console.log(png.report) // Lists the opacity left out of the PNG.
+```
+
 ## Use it as a codec
 
 `inspect`, `convert`, `preview` and `openImage` load the PSD code when they meet such a file. A library
