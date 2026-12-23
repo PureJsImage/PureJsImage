@@ -600,9 +600,9 @@ const semantics = (
 export async function readPalette(source: ImageSource, file: PsdFile): Promise<PsdPalette> {
   const { offset, length } = file.modeData
   if (length < 768) throw invalidInput('This indexed PSD has no complete palette')
-  const stored = await source.read(offset, 768)
   const entry = await readResource(source, file, resource.transparentIndex, 64)
   const clear = entry && entry.length >= 2 ? read16(entry, 0) : -1
+  const stored = await source.read(offset, 768)
   const colors = new Uint8Array(1024)
   for (let i = 0; i < 256; i++) {
     colors[4 * i] = stored[i] ?? 0

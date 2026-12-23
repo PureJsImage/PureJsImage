@@ -59,6 +59,7 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Fixed
 
+- Keep indexed colors and later bands of raw and PackBits PSD pictures when the input reuses a read buffer.
 - `openView` no longer reads a JPEG 2000 file again for every wavelet level.
 - Stop PSD and OpenEXR output when a caller cancels during a read.
 - Read empty JPEG 2000 packets with EPH and later quality layers that add coding passes without new bytes. Cancelling a JPEG 2000 decode stops the next block.
