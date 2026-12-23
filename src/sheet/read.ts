@@ -1,4 +1,5 @@
 import type { FormatPlatform } from '../inspect/formats.ts'
+import type { SessionInput } from '../inspect/inspect.ts'
 import { withInput } from '../inspect/inspect.ts'
 import { previewImage } from '../inspect/preview.ts'
 import type { SelectionOptions } from '../inspect/selection.ts'
@@ -7,7 +8,7 @@ import type { Area, Patch, Size } from './types.ts'
 
 /** A picture that was opened before, and the choices for it. */
 export interface Source {
-  readonly input: ImageInput
+  readonly input: ImageInput | SessionInput
   readonly options: SelectionOptions
 }
 

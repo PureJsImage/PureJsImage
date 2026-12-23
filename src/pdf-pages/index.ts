@@ -14,10 +14,12 @@ import { Room } from './path.ts'
 import { type Leaf, program } from './program.ts'
 import { numeric } from './state.ts'
 
-interface OpenOptions extends PageFontOptions {
+export type { DrawnPage } from '../picture.ts'
+
+export interface OpenOptions extends PageFontOptions {
   limits?: InspectionLimits
 }
-interface DrawOptions {
+export interface DrawOptions {
   width?: number
   height?: number
   scale?: number

@@ -361,6 +361,13 @@ const staticPureJsImageTargets = (): readonly BundleTarget[] => [
     splitOutput: 'entry',
   }),
   sourceTarget({
+    id: 'pdf-pages',
+    implementation: 'package-core',
+    name: 'PDF pages and text',
+    packageExport: 'purejsimage/pdf-pages',
+    sourceEntries: ['./src/pdf-pages/index.ts'],
+  }),
+  sourceTarget({
     id: 'blocks',
     implementation: 'package-core',
     name: 'Blocks API initial chunk',

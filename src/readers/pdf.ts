@@ -3,6 +3,7 @@ import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from '.
 import { pdfStart, recognizeInputFormat } from '../input-format.ts'
 import type { FileOpener } from '../inspect/formats.ts'
 import { inspectionLimits } from '../inspect/limits.ts'
+import { pdfHint } from '../inspect/pdf-hint.ts'
 import type { InspectionLimits } from '../inspect/types.ts'
 import { resolveLimits } from '../limits.ts'
 import {
@@ -69,9 +70,7 @@ function refuse(page: Page): never {
         : page.drawings
           ? 'has drawings'
           : 'is not a supported scan'
-  throw unsupportedOperation(
-    `Page ${page.page} ${reason}. ${choice} Rendering this page needs a PDF program.`,
-  )
+  throw unsupportedOperation(`Page ${page.page} ${reason}. ${choice} ${pdfHint(page.page)}`)
 }
 interface Cache {
   stream?: { owner: ScientificDataset; next: number; rows: Awaited<ReturnType<typeof openRows>> }
@@ -411,7 +410,7 @@ export async function readPdf(context: ScientificOpenContext, limits: Required<I
         const number = page ?? (pages.length === 1 ? 1 : undefined)
         if (number === undefined && !figures.length)
           throw unsupportedOperation(
-            `This PDF has ${pages.length} pages and no figures. Rendering a page needs a PDF program.`,
+            `This PDF has ${pages.length} pages and no figures. ${pdfHint(1)}`,
           )
         if (number === undefined)
           throw new ImageError(
@@ -423,10 +422,10 @@ export async function readPdf(context: ScientificOpenContext, limits: Required<I
           throw invalidInput(`Set "page" to a number from 1 through ${pages.length}.`)
         if (selected.unsupported === 'complex')
           throw limitExceeded(
-            `Page ${number} is too large or has too many drawings. Use a PDF program to render it.`,
+            `Page ${number} is too large or has too many drawings. ${pdfHint(number)}`,
           )
         if (selected.unsupported === 'damaged')
-          throw invalidInput(`Page ${number} is damaged. Try a PDF program to render it.`)
+          throw invalidInput(`Page ${number} is damaged. ${pdfHint(number)}`)
         if (selected.text || selected.drawings) refuse(selected)
         let layers = figures
           .slice(selected.firstDataset, selected.firstDataset + selected.count)

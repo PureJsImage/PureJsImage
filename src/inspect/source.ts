@@ -278,6 +278,12 @@ export async function discoverySource(source: ImageSource, signal?: AbortSignal)
 export class SessionMeter extends ReadMeter {
   observe: ((source: ImageSource, offset: number, length: number) => void) | undefined
 
+  /** Charge borrowed samples without retaining them as file ranges in the tile cache. */
+  async band(data: Uint8Array) {
+    const source = super.measure({ size: data.byteLength, read: async () => data })
+    await source.read(0, data.byteLength)
+  }
+
   override measure(source: ImageSource): ImageSource {
     const measured = super.measure(source)
     return Object.freeze({

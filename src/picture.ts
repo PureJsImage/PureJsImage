@@ -67,3 +67,26 @@ export function splitPicture<Input, Options extends object>(
     )
   return { file, options: first ? { ...options, ...selection } : options }
 }
+
+/** A picture whose RGB samples are available by region, even after the document closes. */
+export interface DrawnPage {
+  readonly width: number
+  readonly height: number
+  readonly dataset: import('./scientific/dataset.ts').ScientificDataset
+  readonly notes: readonly {
+    readonly kind: string
+    readonly count: number
+    readonly box: import('./pipeline.ts').CropOptions
+  }[]
+}
+
+export function isDrawnPage(value: unknown): value is DrawnPage {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'dataset' in value &&
+    typeof value.dataset === 'object' &&
+    value.dataset !== null &&
+    'readPlane' in value.dataset
+  )
+}

@@ -38,7 +38,8 @@ interface WithSheet {
   /** With `sheet: true`: the part, its place in the whole, and the difference. */
   sheet?: SheetPicture
 }
-export type Result = (Location | { answer: 'no' | 'unclear'; reason: string }) & WithSheet
+export type Result = (Location | { answer: 'no' | 'unclear'; reason: string }) &
+  WithSheet & { readonly notes?: readonly string[] }
 export interface Picture extends Gray {
   originalWidth?: number
   originalHeight?: number

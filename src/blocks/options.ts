@@ -1,7 +1,7 @@
 import type { ImageKind } from '../engine/types.ts'
 import type { SelectionOptions } from '../inspect/selection.ts'
 import type { OperationJsonObject } from '../operations/descriptor.ts'
-import type { PictureInput } from '../picture.ts'
+import type { DrawnPage, PictureInput } from '../picture.ts'
 import type { ImageInput } from '../source.ts'
 import type { BlockDefinition } from './block.ts'
 import type { builtIn } from './check.ts'
@@ -122,10 +122,20 @@ export type BlockMethods<Chain> = {
   readonly [K in BuiltIn]: (
     ...options: Record<never, never> extends BlockOptions<
       K,
-      PictureInput<string | URL | ImageInput> | NestedProgram | Chain
+      PictureInput<DrawnPage | string | URL | ImageInput> | NestedProgram | Chain
     >
-      ? [options?: BlockOptions<K, PictureInput<string | URL | ImageInput> | NestedProgram | Chain>]
-      : [options: BlockOptions<K, PictureInput<string | URL | ImageInput> | NestedProgram | Chain>]
+      ? [
+          options?: BlockOptions<
+            K,
+            PictureInput<DrawnPage | string | URL | ImageInput> | NestedProgram | Chain
+          >,
+        ]
+      : [
+          options: BlockOptions<
+            K,
+            PictureInput<DrawnPage | string | URL | ImageInput> | NestedProgram | Chain
+          >,
+        ]
   ) => Chain
 }
 
