@@ -44,6 +44,14 @@ it('does not suggest links or arbitrary files with a matching name', async () =>
   expect((await inspect(path)).message).not.toContain('instead')
 })
 
+it('does not choose between two main files', async () => {
+  const path = join(folder, 'heights.hdr')
+  await writeFile(path, new Uint8Array(100))
+  await writeFile(join(folder, 'heights.bil'), 'data')
+  await writeFile(join(folder, 'heights.bip'), 'data')
+  expect((await inspect(path)).message).not.toContain('instead')
+})
+
 it('names the missing data for an ENVI header and opens a complete pair', async () => {
   const path = join(folder, 'scene.hdr')
   const header =

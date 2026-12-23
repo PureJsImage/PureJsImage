@@ -1,0 +1,142 @@
+---
+import sample from '../../../../tests/fixtures/scientific-containers/detector.mar3450?url'
+import RecipeCode from '../../components/RecipeCode.astro'
+import TableWrap from '../../components/TableWrap.astro'
+import SiteLayout from '../../layouts/SiteLayout.astro'
+
+const title = 'The two wrong answers in our coding agent benchmark'
+const description =
+  'Claude Code got 16 more answers right with PureJsImage installed. Both wrong answers came from one image. Reproduce the bug with a 32-pixel file.'
+const repo = 'https://github.com/PureJsImage/PureJsImage'
+// Keep the reproduction on the version used for these trials as the site advances.
+const testedVersion = '0.29.0'
+const release = `${repo}/blob/v${testedVersion}`
+const study = `${repo}/blob/5e0e41abd4eecaa94d01e24eab49ee5c55aba56c`
+const example = `import { readFileSync } from 'node:fs'
+import { openImage } from 'purejsimage'
+
+const bytes = readFileSync('detector.mar3450')
+async function check() {
+  const { data } = await openImage(bytes).pixels()
+  console.log(data[8], data[9], data.reduce((sum, n) => sum + n, 0))
+}
+
+await check()
+// Change only the two addresses in this file's HIGH table.
+for (const offset of [4096, 4104]) {
+  bytes.writeUInt32LE(bytes.readUInt32LE(offset) - 1, offset)
+}
+await check()`
+---
+
+<SiteLayout
+  title={`${title} | PureJsImage`}
+  description={description}
+  canonical="https://purejsimage.com/blog/two-wrong-answers/"
+  current="blog/"
+>
+  <script type="application/ld+json" set:html={JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'BlogPosting',
+    headline: title,
+    description,
+    datePublished: '2026-12-23',
+    url: 'https://purejsimage.com/blog/two-wrong-answers/',
+    author: { '@type': 'Organization', name: 'PureJsImage', url: 'https://purejsimage.com/' },
+  })} />
+  <main id="main">
+    <header class="page-hero"><div class="container">
+      <p class="eyebrow"><a href="/blog/">PureJsImage blog</a> · December 23, 2026</p>
+      <h1>The two wrong answers in our coding agent benchmark</h1>
+      <p class="page-lede">Six times we asked Claude Code to add up the pixel values in the same detector image. Four times it got the right total. The other two times it used our library.</p>
+    </div></header>
+    <div class="container docs-layout">
+      <nav class="side-nav" aria-label="Coding agent benchmark"><div class="nav-group">
+        <strong>On this page</strong>
+        <a href="#results">All 240 attempts</a>
+        <a href="#plate">One detector image</a>
+        <a href="#reproduce">Try it on 32 pixels</a>
+        <a href="#check">Check the total</a>
+        <a href="#next">The next experiment</a>
+      </div></nav>
+      <article class="content">
+        <section id="results">
+          <h2>What happens if we just install the package?</h2>
+          <p>When you ask a coding agent to convert a folder of phone photos or measure something in a microscope image, does it help to have PureJsImage sitting in <code>node_modules</code>?</p>
+          <p>On December 22 we gave Claude Sonnet 5.6 in Claude Code 40 image tasks. We ran each task three times in each of two environments. Both had Node.js, Sharp, Jimp and other image tools. One also had PureJsImage {testedVersion}. Each attempt started fresh, offline. We pointed the agent at the installed packages and let it choose.</p>
+          <TableWrap>
+            <table>
+              <thead><tr><th scope="col">Result</th><th scope="col">Common tools</th><th scope="col">Same tools plus PureJsImage</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Correct</th><td>99</td><td>115</td></tr>
+                <tr><th scope="row">No answer</th><td>21</td><td>3</td></tr>
+                <tr><th scope="row">Wrong</th><td>0</td><td><strong>2</strong></td></tr>
+                <tr><th scope="row">Total cost</th><td>$30.22</td><td>$29.69</td></tr>
+              </tbody>
+            </table>
+          </TableWrap>
+          <p>A separate script checked the outputs against reference results. Ten tasks asked for something the files couldn’t tell us. Correctly pointing that out counted as a right answer. “No answer” means the agent left work unfinished and said so. The costs are what Claude Code reported for all 120 attempts in each group.</p>
+          <p>With PureJsImage installed, the agent actually ran it in 55 of 120 attempts. Seven tasks got more correct answers. For example, converting three iPhone photos to upright JPEGs went from zero successes in three tries to three out of three.</p>
+          <p>One task got worse. It accounts for every wrong answer in the table. That distinction matters if you’re filling in a spreadsheet with one measurement per file. You know which files to revisit when the agent leaves a cell blank. How do you find the two bad numbers?</p>
+        </section>
+
+        <section id="plate">
+          <h2>Does the first pixel have address 0 or 1?</h2>
+          <p>The file was a MAR345 image plate scan. In all three runs without PureJsImage, the agent wrote its own reader and got the right total. In the other group, it got the total right once, on the run where it didn’t use PureJsImage. Both runs that called our reader returned a plausible number without a warning.</p>
+          <p>Here’s how we got it wrong. A MAR345 file stores each pixel in 16 bits. The largest value that fits is 65,535. For a brighter spot, the files we checked put 65,535 in the image and record the pixel’s address and full intensity in a separate table called <code>HIGH</code>.</p>
+          <p>The <a href="https://marxperts.com/man/html/mar345_formats.html">MAR345 manual</a> numbers the pixels starting at 1. So did the file we made with FabIO for our <a href={`${release}/tests/scientific-mar345.test.ts#L54-L79`}>original test</a>. Our reader <a href={`${release}/src/scientific/readers/mar345.ts#L123-L126`}>subtracted one</a> from each address to get a JavaScript array index. The test passed.</p>
+          <p>In the <a href={`${study}/CHANGELOG.md#L89-L91`}>three scanner files we checked</a>, the addresses started at 0.</p>
+          <p>You might expect a spot to move over one pixel and the total to stay the same. Look at what happens to two neighboring pixels from our small test image when the table says to put 100,000 at address 9, counting from zero.</p>
+          <TableWrap>
+            <table>
+              <thead><tr><th scope="col">After unpacking</th><th scope="col">Index 8</th><th scope="col">Index 9</th><th scope="col">Sum</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Before applying HIGH</th><td>8</td><td>65,535</td><td>65,543</td></tr>
+                <tr><th scope="row">Correct</th><td>8</td><td><strong>100,000</strong></td><td>100,008</td></tr>
+                <tr><th scope="row">Our old reader</th><td><strong>100,000</strong></td><td>65,535</td><td>165,535</td></tr>
+              </tbody>
+            </table>
+          </TableWrap>
+          <p>We overwrote the 8 and left the 65,535 in place. That one pixel added <strong>65,527 extra counts</strong> to the image. A check on the brightest value would still pass.</p>
+        </section>
+
+        <section id="reproduce">
+          <h2>Try it on 32 pixels</h2>
+          <p>Download <a href={sample} download="detector.mar3450">detector.mar3450</a>. This is our synthetic 8 × 4 test image. It has two bright pixels. We can reproduce the bug by changing just their addresses in memory, leaving every intensity alone.</p>
+          <p>In an empty directory with Node.js 26, put the file next to a script called <code>check.mjs</code>. Install the version used in the experiment.</p>
+          <RecipeCode id="install" label="Terminal" code={`npm install purejsimage@${testedVersion}`} />
+          <RecipeCode id="check-plate" label="check.mjs" code={example} />
+          <p>Run <code>node check.mjs</code>. The first two numbers on each line are the neighbors above. The last is the sum of all 32 pixels.</p>
+          <RecipeCode id="totals" label={`Output with PureJsImage ${testedVersion}`} code={`8 100000 1133213
+100000 65535 1264253`} />
+          <p>For address 9, the <a href={`${study}/src/scientific/readers/mar345.ts#L221-L233`}>revised reader</a> checks whether index 8 holds the 65,535 placeholder. Here it holds an 8, so the reader counts from zero. We ran the example against that development version and got <code>8 100000 1133213</code> twice. The <a href={`${study}/tests/scientific-mar345.test.ts#L81-L128`}>new tests</a> also put bright pixels at row boundaries and at both ends of the image.</p>
+        </section>
+
+        <section id="check">
+          <h2>Can we check the sum without knowing the addresses?</h2>
+          <p>Yes. In our sample the unpacked 16-bit pixels add up to 164,284. That already includes 65,535 for each bright spot. Subtract those two placeholders and add the two full values from <code>HIGH</code>.</p>
+          <p><strong>164,284 − 2 × 65,535 + 100,000 + 999,999 = 1,133,213</strong></p>
+          <p>We didn’t have to decide where either spot belongs. This works as long as each bright pixel has a 65,535 placeholder in the unpacked image.</p>
+          <p>This check catches the extra counts. It would miss two bright spots trading places, so we’d still check individual coordinates before using the image to locate a peak.</p>
+          <p>Asking a second agent to sum the output of the same decoder buys us very little here. It could write a completely different program to add up the numbers and still start with the same bad pixels.</p>
+        </section>
+
+        <section id="next">
+          <h2>What would a second agent catch?</h2>
+          <p>We wrote the tasks, and we’d already used earlier attempts to improve the library. Several tasks involve formats the other installed tools struggle to open. We tried one model, and the agent chose when to use our code. Six runs on one scan can’t tell us how often a custom reader would beat a library.</p>
+          <p>You can inspect <a href={`${study}/benchmark/agent-tasks/results/2026-12-22-${testedVersion}.json`}>all 240 results</a> and the <a href={`${study}/docs/architecture/image-programs-evidence.md#all-40-tasks-with-0290`}>benchmark notes</a>. Search for <code>s04-powder</code> and compare <code>used</code> with <code>result</code>. The original prompts and inputs are private, so the small example above reproduces the decoder error only.</p>
+          <p>We’d like to try this on fresh scans with known answers. Give one reviewer the original file and ask it to check the result however it likes. Give another the same file and the same budget, but ask it to use a different reader or find a check like the one above. Count how many wrong totals each catches, how many right ones it rejects and what the extra review costs.</p>
+          <p>Until then, there’s a question worth asking whenever two agents agree on a measurement. <strong>At what point did they start doing different work?</strong></p>
+        </section>
+      </article>
+    </div>
+  </main>
+</SiteLayout>
+
+<style>
+  table { font-variant-numeric: tabular-nums; }
+  td, th[scope="col"]:not(:first-child) { text-align: right; }
+  @media (max-width: 420px) {
+    th, td { padding-inline: 6px; }
+  }
+</style>

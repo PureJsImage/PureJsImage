@@ -916,6 +916,10 @@ const jpegPipeline = async (): Promise<BrowserWorkflowResult> => {
   if (result.format !== 'jpeg' || result.width !== 100 || result.height !== 120) {
     throw new Error(`JPEG pipeline output was ${result.format} ${result.width}x${result.height}`)
   }
+  const large = await fetchBytes('/demo-data/hdr-surgery-synthetic-12mp.jpg')
+  const thumbnail = await (await images.open(new Blob([large]))).resize({ width: 500 }).toRaw()
+  if (thumbnail.format !== 'rgb8' || crc32(thumbnail.data) !== 0x0aea4595)
+    throw new Error('Browser JPEG thumbnail pixels changed')
   return {
     detail: 'JPEG crop + resize + rotate + JPEG encode -> 100x120',
     outputBytes: output.size,
@@ -1875,7 +1879,7 @@ const wasmWebp = async (): Promise<BrowserWorkflowResult> => {
   }
 }
 
-const progressiveJpeg = async (): Promise<BrowserWorkflowResult> => {
+const progressiveJpeg = async (exactNative: boolean): Promise<BrowserWorkflowResult> => {
   const bytes = await fetchBytes('/fixtures/benchmark-input.png')
   const resized = (await images.open(bytes)).resize({ width: 160 })
   const baseline = await resized.jpeg({ quality: 86, chromaSubsampling: '420' }).toUint8Array()
@@ -1914,10 +1918,24 @@ const progressiveJpeg = async (): Promise<BrowserWorkflowResult> => {
   if (baselinePixels.length !== progressivePixels.length) {
     throw new Error('Progressive browser decode changed pixel dimensions')
   }
-  for (let offset = 0; offset < baselinePixels.length; offset += 1) {
-    if (baselinePixels[offset] !== progressivePixels[offset]) {
-      throw new Error(`Progressive browser decode changed pixel ${offset}`)
+  const { data: baselineRgb } = await (await images.open(baseline)).toRaw()
+  const { data: progressiveRgb } = await (await images.open(progressive)).toRaw()
+  if (
+    baselineRgb.length !== 160 * 120 * 3 ||
+    baselineRgb.length !== progressiveRgb.length ||
+    baselineRgb.some((value, i) => value !== progressiveRgb[i])
+  ) {
+    throw new Error('Progressive JPEG changed the pixels of our decoder')
+  }
+  if (exactNative) {
+    for (let offset = 0; offset < baselinePixels.length; offset += 1) {
+      if (baselinePixels[offset] !== progressivePixels[offset]) {
+        throw new Error(`Progressive browser decode changed pixel ${offset}`)
+      }
     }
+  } else {
+    const psnr = rgbPsnr(baselinePixels, progressivePixels)
+    if (psnr < 40) throw new Error(`Progressive browser RGB PSNR was ${psnr.toFixed(2)} dB`)
   }
   const acScan = scanOffsets[2]
   if (acScan === undefined) throw new Error('Progressive browser JPEG is missing its AC scan')
@@ -2607,7 +2625,8 @@ interface BrowserImagePixels {
 const browserImagePixels = async (bytes: Uint8Array, type: string): Promise<BrowserImagePixels> => {
   const bitmap = await createImageBitmap(new Blob([Uint8Array.from(bytes)], { type }))
   const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
-  const context = canvas.getContext('2d')
+  // A canvas on the GPU rounds translucent pixels differently from the pinned CPU output.
+  const context = canvas.getContext('2d', { willReadFrequently: true })
   if (!context) throw new Error('2D OffscreenCanvas context is unavailable')
   context.drawImage(bitmap, 0, 0)
   bitmap.close()
@@ -5888,7 +5907,7 @@ const avifQuantizationMatrix = async (): Promise<BrowserWorkflowResult> => {
   }
 }
 
-const avifMonochrome = async (): Promise<BrowserWorkflowResult> => {
+const avifMonochrome = async (compareNative: boolean): Promise<BrowserWorkflowResult> => {
   const input = await fetchBytes('/fixtures/fox.profile0.8bpc.yuv420.monochrome.avif')
   const output = await (await images.open(input)).png().toUint8Array()
   const metadata = await outputMetadata(output)
@@ -5896,6 +5915,15 @@ const avifMonochrome = async (): Promise<BrowserWorkflowResult> => {
     throw new Error(
       `Monochrome AVIF output was ${metadata.format} ${metadata.width}x${metadata.height}`,
     )
+  }
+  const hash = await sha256(await portablePngPixels(output))
+  if (hash !== '207521f4de944619a5f14b107d39b2a4dab7aafe8fae3082ea6bbb4ba27b38bc')
+    throw new Error(`Monochrome AVIF portable RGBA hash was ${hash}`)
+  if (!compareNative) {
+    return {
+      detail: '8-bit monochrome AVIF matched the pinned portable RGBA output',
+      outputBytes: output.byteLength,
+    }
   }
   const [oraclePixels, outputPixels] = await Promise.all([
     browserPixels(input, 'image/avif'),

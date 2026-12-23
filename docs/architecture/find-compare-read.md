@@ -698,6 +698,20 @@ With one creator for each function and JPEG only, the same day:
 Since then `locate` and `findCopies` leave out the PNG and JPEG writers of `preview`. They take 404 kB (147 kB) and
 447 kB (166 kB).
 
+On 23 December 2026 ten bundles were over their limits. Nine are below them again, without a raised limit or a removed
+feature: helpers that several files repeated are shared, and code that a bundle cannot reach is no longer in it.
+
+| Bundle, minified | Limit | 0.29.0 | Before | Now |
+| --- | ---: | ---: | ---: | ---: |
+| Olympus LEXT reader | 293 kB | 288 kB | 296 kB | 65 kB |
+| DNG reader | none | | 639 kB | 477 kB |
+| JPEG XL specialized APIs | 784 kB | 784 kB | 785 kB | 771 kB |
+| All geo readers | 1,019 kB | 1,014 kB | 1,026 kB | 1,018 kB |
+| Core execution | 104.0 kB | 104.0 kB | 104.7 kB | 103.7 kB |
+| One file with `createTools`, map reader and PNG, gzip | 332 kB | 306 kB | 349 kB | 339 kB |
+
+The last one is still over. It contains `run`, so it needs every step, among them the new comparison, alignment and sheet.
+
 A bundler that splits files already does the right thing, because formats load on first use. Three things do not scale:
 
 - An app built as one file can choose formats for `convert`, `openImage` and `run` only. The other functions bring every format.

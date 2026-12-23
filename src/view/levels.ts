@@ -514,7 +514,8 @@ export async function openLevels(
           range,
           { jump, ...(level ? { made: () => whenSmall() } : {}) },
         )
-        if (!level && own.has(eighth) && reduced) whenSmall = () => copies.start()
+        // Give the caller the preview before starting the full-resolution pass
+        if (!level && own.has(eighth) && reduced) whenSmall = () => copies.start(true)
       }
     }
     return finished(alone)

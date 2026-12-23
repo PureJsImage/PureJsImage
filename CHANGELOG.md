@@ -78,7 +78,6 @@ For contributors:
 
 - [Single-file apps](docs/browser-support.md#choose-one-function) with `createTools` or `createConvert` leave out the code for `convertMany` and `explainConvert`.
 - `convert` now fills transparent parts with `background` in PNG, WebP, GIF and AVIF, including animations. In 0.29.0 these formats ignored it.
-
 - `preview`, `extract` and `openImage` take the first page of a TIFF with several gray pages of one
   size when none is named, as they do for time and depth. The result says which page it is.
 - `inspect` says how many pages an ordinary TIFF has and how to open the second one.
@@ -90,6 +89,10 @@ For contributors:
 - A URL as text, or a `file:` URL, gives a message that says what to pass.
 - `crop()` with a missing or wrong number names its options: `x`, `y`, `width` and `height`.
 - `console.log` of an unfinished chain in Node.js lists its steps and names the call that gives a result.
+- Speed up large baseline JPEG thumbnails that decode at 1/8 scale. The decoder
+  still processes the image a few rows at a time.
+- Document the first run of the JPEG upload starter with a sample photo and its
+  expected result.
 
 ### Fixed
 
@@ -112,6 +115,12 @@ For contributors:
   stayed at 65,535. The table of these values counts from zero in the three scanner files we have.
   Files written by FabIO count from one. Both are read correctly now.
 - Errors in fax data say `CCITT` without `TIFF`, because PDF and NITF files hold fax data too.
+- Keep the photo picker in the JPEG upload starter turned off until its code has loaded. The page
+  ignored a photo picked before that, and picking the same photo again did nothing.
+- Name the file to open on a Mac too, when the input is one part of a pair such as `moon.IMG` and
+  `moon.LBL`. On a disk that ignores upper and lower case, the error gave only a general message.
+- Play an animated AVIF once in browsers when it is written with `loop: 1`, or made from an animation
+  that plays once. Chrome and Firefox repeated these files forever.
 
 ## [0.29.0] - 2026-12-22
 
