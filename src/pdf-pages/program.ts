@@ -57,7 +57,7 @@ export async function program(
   options: PageFontOptions,
   onTextBox?: (box: Area) => void,
 ) {
-  const marks: Mark[] = []
+  let marks: Mark[] = []
   const notes = new Map<string, Note>()
   file.budget.tokens = 4_000_000
   const visible = layers(file, root)
@@ -97,7 +97,7 @@ export async function program(
     }
     return found
   }
-  function add(s: State, shape: Edges, stroke = false, picture?: Picture) {
+  function add(s: State, shape: Edges, stroke = false, picture?: Picture, group?: Mark['group']) {
     if (
       !shape.length ||
       shape.right <= region.x ||
@@ -107,14 +107,18 @@ export async function program(
     )
       return
     const ink = stroke ? s.stroke : s.fill
-    if (ink.none && (!picture || picture.stencil)) return
-    if (ink.issue && (!picture || picture.stencil)) note(ink.issue, shape)
+    if (!group && ink.none && (!picture || picture.stencil)) return
+    if (!group && ink.issue && (!picture || picture.stencil)) note(ink.issue, shape)
     room.take(384)
     marks.push({
       shape,
       color: ink.rgb,
       opacity: stroke ? s.CA : s.ca,
       clip: s.clip,
+      ...(s.blend && { blend: s.blend }),
+      ...(s.soft && { soft: s.soft }),
+      ...(s.ais && { ais: true }),
+      ...(group && { group }),
       ...(picture ? { picture } : {}),
     })
   }
@@ -162,18 +166,61 @@ export async function program(
     }
     add(s, shape, false, place(pic, m))
   }
-  async function form(obj: Stream, parent: State, resources: Dict, depth: number) {
+  async function form(
+    obj: Stream,
+    parent: State,
+    resources: Dict,
+    depth: number,
+    mask?: Dict,
+    appearance = false,
+  ) {
     const d = obj.dict
     const matrix = d.has('Matrix')
       ? multiply(parent.matrix, file.nums(d.get('Matrix'), 6))
       : parent.matrix
     const child = { ...parent, matrix }
+    const local = dict(file.get(d.get('Resources')) ?? resources)
     room.take(256)
-    if (d.has('BBox'))
-      child.clip = { shape: boxPath(file, matrix, d.get('BBox')).fill(room), parent: parent.clip }
+    const shape = d.has('BBox') ? boxPath(file, matrix, d.get('BBox')).fill(room) : undefined
+    if (
+      shape &&
+      (shape.right <= region.x ||
+        shape.left >= region.x + region.width ||
+        shape.bottom <= region.y ||
+        shape.top >= region.y + region.height) &&
+      !mask
+    )
+      return
+    const g = file.get(d.get('Group'))
+    if (g || mask || appearance) {
+      if (!shape) bad()
+      const entry = g ? dict(g) : new Map<string, Value>()
+      const { group } = await import('./layers.ts')
+      const outer = marks
+      marks = []
+      child.ca = child.CA = 1
+      child.blend = 0
+      child.ais = false
+      child.soft = undefined
+      child.clip = mask ? { shape, parent: undefined } : undefined
+      await run([obj], local, child, depth + 1)
+      const layer = group(
+        marks,
+        file.get(entry.get('I')) === true,
+        file.get(entry.get('K')) === true,
+      )
+      marks = outer
+      const cs = name(file.get(entry.get('CS')))
+      if (cs === 'DeviceCMYK') note('CMYK group blended in RGB', shape)
+      if (mask) {
+        const { maskOptions } = await import('./mask.ts')
+        parent.soft = { shape, group: layer, ...(await maskOptions(file, mask, entry, local)) }
+      } else add(parent, shape, false, undefined, layer)
+      return
+    }
+    if (shape) child.clip = { shape, parent: parent.clip }
     else note('Form has no bounding box', parent.clip?.shape)
-    if (d.has('Group')) note('Form group drawn without isolation', child.clip?.shape)
-    await run([obj], dict(file.get(d.get('Resources')) ?? resources), child, depth + 1)
+    await run([obj], local, child, depth + 1)
   }
   async function run(sources: Stream[], resources: Dict, start: State, depth: number) {
     bound(depth <= 24)
@@ -265,6 +312,16 @@ export async function program(
         case 'gs': {
           const entry = dict(resource(file, resources, 'ExtGState', a))
           graphics(file, s, entry, warn)
+          if (entry.has('SMask')) {
+            const mask = file.get(entry.get('SMask'))
+            s.soft = undefined
+            if (name(mask) !== 'None') {
+              const d = dict(mask)
+              const obj = stream(file.get(d.get('G')))
+              if (obj) await form(obj, s, resources, depth, d)
+              else warn('Invalid graphics soft mask skipped')
+            }
+          }
           if (entry.has('Font')) {
             const [id, size] = list(file.get(entry.get('Font')))
             s.font = await font(file.get(id))
@@ -541,15 +598,28 @@ export async function program(
               ]
         view = translate(linear, -rect.left, -rect.bottom)
       }
-      await form(
-        obj,
-        initial(
-          multiply(view, [sx, 0, 0, sy, rect.left - sx * bounds.left, rect.top - sy * bounds.top]),
-        ),
-        res,
-        0,
+      const state = initial(
+        multiply(view, [sx, 0, 0, sy, rect.left - sx * bounds.left, rect.top - sy * bounds.top]),
       )
+      if (d.has('BM'))
+        graphics(file, state, new Map([['BM', file.get(d.get('BM'))]]), (why) => note(why, box))
+      await form(obj, state, res, 0, undefined, !!state.blend)
     }
+  const pageGroup = file.get(node.get('Group'))
+  if (pageGroup) {
+    const g = dict(pageGroup)
+    const { group } = await import('./layers.ts')
+    const layer = group(marks, true, file.get(g.get('K')) === true)
+    marks = []
+    if (name(file.get(g.get('CS'))) === 'DeviceCMYK') note('CMYK page blended in RGB')
+    add(
+      initial(matrix),
+      rectangle(identity, region.x, region.y, region.width, region.height).fill(room),
+      false,
+      undefined,
+      layer,
+    )
+  }
   if (file.rebuilt || file.repaired) note('Repaired PDF. Check the page number and contents.')
   return { marks, notes: [...notes.values()] }
 }

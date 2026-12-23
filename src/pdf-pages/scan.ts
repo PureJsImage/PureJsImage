@@ -6,7 +6,23 @@ export interface Clip {
   shape: Edges
   parent: Clip | undefined
 }
+export interface Group {
+  marks: Mark[]
+  isolated: boolean
+  knockout: boolean
+  scratch: number
+}
+export interface SoftMask {
+  shape: Edges
+  group: Group
+  background: number | undefined
+  transfer: Uint8Array | undefined
+}
 export interface Mark {
+  blend?: number
+  ais?: boolean
+  soft?: SoftMask
+  group?: Group
   shape: Edges
   clip: Clip | undefined
   color: number
@@ -40,13 +56,19 @@ export class Scanner {
   }
   // Return a tightly bounded mask within a band. Each edge enters the
   // active set once and leaves it after its last sample.
-  scan(shape: Edges, area: Area, mask: Uint8Array) {
-    const { data, length, odd } = shape
+  bounds(shape: Edges, area: Area) {
     const x = Math.max(area.x, Math.floor(shape.left)),
       y = Math.max(area.y, Math.floor(shape.top))
     const width = Math.min(area.x + area.width, Math.ceil(shape.right)) - x,
       height = Math.min(area.y + area.height, Math.ceil(shape.bottom)) - y
     if (width <= 0 || height <= 0) return
+    return { x, y, width, height }
+  }
+  scan(shape: Edges, area: Area, mask: Uint8Array) {
+    const box = this.bounds(shape, area)
+    if (!box) return
+    const { x, y, width, height } = box
+    const { data, length, odd } = shape
     const n = length / 5
     this.spend(n + width * height)
     // A rectangle has exactly two opposite vertical edges. Integrating
@@ -69,7 +91,7 @@ export class Scanner {
         if (width > 1)
           mask[start + width - 1] = Math.round(255 * dy * Math.min(1, shape.right - x - width + 1))
       }
-      return { x, y, width, height }
+      return box
     }
     if (this.links.length < n) {
       this.links = new Int32Array(n)
@@ -129,6 +151,36 @@ export class Scanner {
         mask[j * width + k] = Math.round(sum * (255 / samples))
       }
     }
-    return { x, y, width, height }
+    return box
+  }
+}
+
+export function clipBand(
+  scanner: Scanner,
+  clip: Clip,
+  area: Area,
+  mask: Uint8Array,
+  coverage: Uint8Array,
+) {
+  const n = area.width * area.height
+  coverage.fill(255, 0, n)
+  for (let entry: Clip | undefined = clip; entry; entry = entry.parent) {
+    scanner.spend(n)
+    const box = scanner.scan(entry.shape, area, mask)
+    if (!box) {
+      coverage.fill(0, 0, n)
+      return
+    }
+    const left = box.x - area.x,
+      top = box.y - area.y
+    coverage.fill(0, 0, top * area.width)
+    for (let j = 0, k = 0; j < box.height; j++) {
+      const start = (top + j) * area.width
+      coverage.fill(0, start, start + left)
+      for (let i = start + left; i < start + left + box.width; i++, k++)
+        coverage[i] = Math.round((Number(coverage[i]) * Number(mask[k])) / 255)
+      coverage.fill(0, start + left + box.width, start + area.width)
+    }
+    coverage.fill(0, (top + box.height) * area.width, n)
   }
 }

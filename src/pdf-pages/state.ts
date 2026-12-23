@@ -3,9 +3,10 @@ import { noInk, paint, rowColors, type Space, spaceOf } from '../readers/pdf/col
 import type { File } from '../readers/pdf/file.ts'
 import type { Matrix } from '../readers/pdf/pages.ts'
 import { bad, bound, type Dict, dict, integer, name, type Value } from '../readers/pdf/syntax.ts'
+import { modes } from './blend.ts'
 import type { PageFont } from './font.ts'
 import type { Pen } from './path.ts'
-import type { Clip } from './scan.ts'
+import type { Clip, SoftMask } from './scan.ts'
 
 export const numeric = (x: Value | undefined) =>
   typeof x === 'number' && Number.isFinite(x) ? x : bad()
@@ -94,6 +95,9 @@ export interface State extends Pen {
   flat: number
   fill: Ink
   stroke: Ink
+  blend: number
+  ais: boolean
+  soft: SoftMask | undefined
   ca: number
   CA: number
   font: PageFont | undefined
@@ -119,6 +123,9 @@ export function initial(matrix: Matrix): State {
     clip: undefined,
     fill: { space: 'DeviceGray', rgb: 0 },
     stroke: { space: 'DeviceGray', rgb: 0 },
+    blend: 0,
+    ais: false,
+    soft: undefined,
     ca: 1,
     CA: 1,
     font: undefined,
@@ -225,22 +232,31 @@ export function graphics(file: File, s: State, entry: Dict, note: (why: string) 
       case 'SA':
         s.adjust = v === true
         break
-      case 'BM':
-        if (!['Normal', 'Compatible'].includes(name(Array.isArray(v) ? v[0] : v) ?? ''))
-          note('Blend mode replaced with Normal')
+      case 'BM': {
+        s.blend = 0
+        for (const item of Array.isArray(v) ? v : [v]) {
+          bound(--file.budget.tokens >= 0)
+          const id = name(file.get(item))
+          const m = id === 'Compatible' ? 0 : modes.indexOf(id ?? '')
+          if (m >= 0) {
+            s.blend = m
+            break
+          }
+          if (!Array.isArray(v)) note('Blend mode replaced with Normal')
+        }
         break
-      case 'SMask':
-        if (name(v) !== 'None') note('Graphics soft mask skipped')
+      }
+      case 'AIS':
+        s.ais = v === true
         break
+      // Preview on an RGB device. There are no separate plates to overprint.
       case 'OP':
       case 'op':
-        if (v === true) note('Overprint skipped')
-        break
+      case 'SMask':
       case 'Type':
       case 'Font':
       case 'RI':
       case 'OPM':
-      case 'AIS':
       case 'TK':
       case 'SM':
         break

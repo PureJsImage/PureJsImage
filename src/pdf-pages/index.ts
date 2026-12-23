@@ -140,7 +140,7 @@ export async function openPdfPages(input: ImageInput, options: OpenOptions = {})
         return {
           width: region.width,
           height: region.height,
-          dataset: bands(marks, { ...region }, color, room.left, signal),
+          dataset: await bands(marks, { ...region }, color, room.left, signal),
           notes,
         }
       } catch (e) {

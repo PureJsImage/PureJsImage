@@ -2,6 +2,7 @@ import { expect, it } from 'vitest'
 import { openPdfPages } from '../src/pdf-pages/index.ts'
 import { streamObject } from './helpers/pdf.ts'
 import { pageFile } from './helpers/pdf-page.ts'
+import { transparency } from './helpers/pdf-paint.ts'
 
 type Paper = Awaited<ReturnType<typeof openPdfPages>>
 async function read(input: Uint8Array, options?: Parameters<Paper['draw']>[1]) {
@@ -54,4 +55,60 @@ it('uses floating point Separation and DeviceN inks for paths and leaves None cl
     )
     expect([p.at(10), p.at(75), p.at(90, 90), p.notes]).toEqual([0x800000, 0x800000, 0xffffff, []])
   }
+})
+
+it('matches Poppler within one level on all sixteen blend modes', async () => {
+  const page = await read(transparency.blends)
+  const expected =
+    'cc6633 283d28 d7c2d7 5185ae 336633 cc99cc ffffff 000000 ae7a51 588db4 993399 ae85ae cd6734 3399cc cd6734 3298cb'.split(
+      ' ',
+    )
+  for (const [i, rgb] of expected.entries()) {
+    const actual = page.at(12 + 25 * (i % 4), 12 + 25 * Math.floor(i / 4))
+    for (const shift of [0, 8, 16])
+      expect(
+        Math.abs(((actual >> shift) & 255) - ((Number.parseInt(rgb, 16) >> shift) & 255)),
+      ).toBeLessThanOrEqual(1)
+  }
+})
+it('separates shape from opacity, honors group backdrops, mask transfer and appearance blend', async () => {
+  for (const [name, value] of Object.entries({
+    isolated: 0xff0000,
+    shared: 0,
+    knockout: 0x00807f,
+    shape: 0x808000,
+    groupAlpha: 0x008080,
+    luminosity: 0xa5a5a5,
+    alphaMask: 0x7f7f7f,
+    highlight: 0x404000,
+  })) {
+    const data = Object.entries(transparency).find(([key]) => key === name)?.[1]
+    if (!data) throw Error(name)
+    const p = await read(data)
+    expect(p.at(75), name).toBe(value)
+    expect(p.notes).toEqual([])
+    if (name === 'luminosity' || name === 'alphaMask') expect(p.at(90)).toBe(0xffffff)
+  }
+  expect((await read(transparency.page, { background: [0, 0, 255] })).at()).toBe(0xff0000)
+})
+it('uses the default screen preview when overprint is enabled', async () => {
+  const p = await read(
+    pageFile(`/O gs 1 0 0 rg ${full}`, '/ExtGState<</O<</OP true/op true/OPM 1>>>>'),
+  )
+  expect(p.at()).toBe(0xff0000)
+  expect(p.notes).toEqual([])
+})
+it('applies an annotation blend to the whole appearance', async () => {
+  const p = await read(
+    pageFile(
+      `.25 g ${full}`,
+      '',
+      [
+        streamObject('/Subtype/Form/BBox[0 0 1 1]', '1 1 0 rg 0 0 1 1 re f'),
+        '<</Rect[0 0 100 100]/BM/Multiply/AP<</N 5 0 R>>>>',
+      ],
+      '/Annots[6 0 R]',
+    ),
+  )
+  expect(p.at()).toBe(0x404000)
 })
