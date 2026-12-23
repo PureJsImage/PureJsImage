@@ -108,6 +108,8 @@ A crop reads only its rows, except in files with ZIP, where the rows above it ar
 
 ## Not supported
 
+- A merged picture with one ZIP stream per channel, as ImageMagick writes it. Save with
+  `-compress RLE` instead. ZIP with one stream for the whole picture works.
 - Writing PSD files.
 - Putting layers together, and drawing effects, adjustments, or text that has no stored pixels.
 - Smart objects open as the pixels that Photoshop drew. The file inside is not read.
