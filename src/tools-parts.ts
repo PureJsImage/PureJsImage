@@ -55,6 +55,7 @@ import * as straightenBlock from './blocks/straighten/kernel.ts'
 import * as subtractBackgroundBlock from './blocks/subtractBackground/kernel.ts'
 import * as textKernel from './blocks/text/kernel.ts'
 import * as thresholdBlock from './blocks/threshold/kernel.ts'
+import * as localThreshold from './blocks/threshold/local.ts'
 import * as turnPhoto from './blocks/turn-photo.ts'
 import * as browserTemporaryStore from './browser-temporary-store.ts'
 import * as pngAnimation from './codecs/png-animation.ts'
@@ -152,6 +153,7 @@ export const parts: readonly object[] = [
   subtractBackgroundBlock,
   textKernel,
   thresholdBlock,
+  localThreshold,
   turnPhoto,
   browserTemporaryStore,
   pngAnimationEncode,
