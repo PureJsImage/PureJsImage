@@ -55,7 +55,7 @@ Formats:
 
 - Read figures and scanned pages from [PDF](docs/pdf.md) files with `inspect`, `convert`, `preview` and `openImage`. This covers
   JPEG, JPEG 2000, fax, [JBIG2](docs/pdf.md#jbig2-scans), Flate and uncompressed pictures, masks with transparency, and
-  smaller sizes of a page. It does not draw text or lines.
+  smaller sizes of a page. To draw a whole page with its text, use `purejsimage/pdf-pages`.
 - Read [PSD and PSB](docs/psd.md) files. You get the finished picture that Photoshop stores, a list of the layers, and each layer
   with its transparency and mask. A file saved without "Maximize Compatibility" holds a blank picture. The library says so
   and names the small preview and the layers instead. `allCodecs` contains the codec.
