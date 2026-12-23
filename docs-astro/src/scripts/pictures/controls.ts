@@ -21,15 +21,40 @@ export function selector(
   info: PictureCalls['pictures']['give'],
   label: string,
   second: boolean,
+  selected?: Address,
 ) {
-  const { choices, pages, frames, datasets } = info
+  const { pages, frames, datasets } = info
+  const choices = [...info.choices]
+  let initial = second && choices.length > 1 ? 1 : 0
   const select = h('select', { 'aria-label': `${label} picture` })
+  // A match may be past the first 100 frames or outside the list from inspect.
+  if (selected) {
+    initial = choices.findIndex(
+      ({ choice }) =>
+        choice.page === selected.page &&
+        choice.frame === selected.frame &&
+        choice.dataset === selected.dataset,
+    )
+    if (initial < 0) {
+      initial = choices.length
+      const { file: _, ...choice } = selected
+      const name =
+        choice.page !== undefined
+          ? `Page ${choice.page}`
+          : choice.frame !== undefined
+            ? `Frame ${choice.frame}`
+            : choice.dataset !== undefined
+              ? `Dataset ${choice.dataset}`
+              : 'Default picture'
+      choices.push({ label: name, choice })
+    }
+  }
   for (const [i, item] of choices.entries()) select.add(option(String(i), item.label))
   if (pages) select.add(option('page', 'Page number…'))
   if (datasets > 1) select.add(option('dataset', 'Dataset number…'))
   if (frames > 1) select.add(option('frame', 'Frame number…'))
   select.hidden = select.options.length < 2
-  if (second && choices.length > 1) select.selectedIndex = 1
+  select.selectedIndex = initial
   const number = h('input', { type: 'number', required: true, 'aria-label': `${label} number` })
   const update = () => {
     const key = select.value
@@ -116,7 +141,7 @@ export function draw(frame: HTMLElement, done: (start: Point, end: Point, click:
 
 // Use a relative path even when the name starts with a dash. Quote for a POSIX shell.
 const path = ({ file, ...choice }: Address) => ({ file: `./${file.name}`, ...choice })
-const quote = (s: string) => `'${s.replaceAll("'", "'\\''")}'`
+export const quote = (s: string) => `'${s.replaceAll("'", "'\\''")}'`
 export function viewCode(
   address: Address,
   model: string,
