@@ -1,0 +1,24 @@
+scripts/ci-browser.ts
+  s_257571a9ee7956::t_2907b4e5e39056 14-49,54-58,60-80
+  s_257571a9ee7956::t_0ad702cf79193d 9-12,50-53,59
+  s_257571a9ee7956::t_7386ebd391a78c 1-8,13
+playwright.config.ts
+  s_257571a9ee7956::t_2907b4e5e39056 5-6,10-11
+  s_257571a9ee7956::t_da220157b90676 4,12-15,20,53
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2814bb8b16a0bdb7dfd1c7702ad418a97432fc4c",
+  "prompts": {},
+  "sessions": {
+    "s_257571a9ee7956": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a11b-2907-72d2-8372-f28caa401333",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
