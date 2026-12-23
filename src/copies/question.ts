@@ -79,6 +79,7 @@ export async function lookup(
 ) {
   const places: Place[] = []
   const files = []
+  const verified = new Map<string, CopyLink | undefined>()
   let checked = 0
   let bestVisual = 0
   for (const { id, score } of ranked) {
@@ -94,6 +95,7 @@ export async function lookup(
       a.facts.height === b.facts.height
     )
       found = equal(a, b, 'pixels')
+    else if (verified.has(b.digest)) found = verified.get(b.digest)
     else {
       if (checked >= 4 || (places.length && score < bestVisual * 0.6)) continue
       if (!checked) bestVisual = score
@@ -104,7 +106,9 @@ export async function lookup(
         completed: ++checked,
         total: Math.min(4, ranked.length),
       })
+      throwIfAborted(options.signal)
       found = verify(a, await load(b), { hash, ...(hash ? { mode: 0 } : {}) }, true)
+      verified.set(b.digest, found)
     }
     if (found) {
       files.push(b.facts)

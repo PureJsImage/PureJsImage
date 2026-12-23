@@ -3,7 +3,7 @@ import { invalidInput } from '../errors.ts'
 import { collectionInput } from '../inspect/collection.ts'
 import type { PreviewPlatform } from '../inspect/preview.ts'
 import { openCatalog } from './catalog.ts'
-import type { Store } from './lists.ts'
+import { DamagedIndex, type Store } from './lists.ts'
 import { describe } from './picture.ts'
 import { lookup, shortlist } from './question.ts'
 import type { Input } from './run.ts'
@@ -58,7 +58,10 @@ export async function ask(
 ) {
   const catalog = await openCatalog(store).catch(() => undefined)
   if (!catalog?.inventory || catalog.limit !== (options.maxEntriesPerFile ?? 64)) return
-  const list = await shortlist(store, catalog, query, options)
+  const list = await shortlist(store, catalog, query, options).catch((error) => {
+    if (!(error instanceof DamagedIndex)) throw error
+  })
+  if (!list) return
   const wanted = new Set<string>()
   for (const entry of list.entries.values()) {
     wanted.add(entry.facts.picture.file)
@@ -67,6 +70,8 @@ export async function ask(
   const { inventory, count, sources } = await snapshot(wanted)
   if (inventory !== catalog.inventory) return
   throwIfAborted(options.signal)
+  options.onProgress?.({ phase: 'search', file: query.facts.file, completed: 1, total: 1 })
+  throwIfAborted(options.signal)
   const result = await lookup(query, options, loader(sources, options, platform), list)
   throwIfAborted(options.signal)
   const report: CopyReport = {
@@ -74,7 +79,7 @@ export async function ask(
     links: [],
     groups: [],
     failed: catalog.failed.map(({ file, message }) => ({ file, message })),
-    notes: catalog.notes,
+    notes: catalog.notes.map((n) => n.message),
     reused: count,
   }
   return { report, cache: { entries: [] } }

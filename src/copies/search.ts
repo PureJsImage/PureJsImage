@@ -106,6 +106,7 @@ export async function search(
   unchanged: Set<string>,
   options: CopyOptions,
   load: (entry: Entry) => Promise<Entry>,
+  find?: (entry: Entry) => Promise<{ file: string; score: number }[]>,
 ) {
   const links: CopyLink[] = []
   const bytes = new Map<string, Entry>(),
@@ -134,7 +135,8 @@ export async function search(
     if ((l.step === 'hash' || l.step === 'locate') && keep(l.from) && keep(l.to)) links.push(l)
   if (distinct.length > 1 && distinct.some((e) => !keep(e.facts.file))) {
     const pairs = new Map<number, Candidate>()
-    const small = distinct.map((e) => reduce(e.gray, 48))
+    const small = find ? [] : distinct.map((e) => reduce(e.gray, 48))
+    const positions = new Map(distinct.map((e, i) => [e.facts.file, i]))
     const n = distinct.length
     const index = new PictureIndex()
     // The DCT hash ranks whole pictures. A tiny preview also checks right
@@ -144,6 +146,21 @@ export async function search(
       if (i % 8 === 7) await pause()
       options.onProgress?.({ phase: 'index', file: e.facts.file, completed: i, total: n })
       throwIfAborted(options.signal)
+      if (find) {
+        if (keep(e.facts.file)) continue
+        const matches = await find(await load(e))
+        let count = 0
+        for (const { file, score } of matches) {
+          const j = positions.get(file)
+          const other = j === undefined ? undefined : distinct[j]
+          if (j === undefined || i === j || !other) continue
+          if (n > 12 && (score < 120 || count++ >= 4)) break
+          const hash = hammingDistance(e.hash, other.hash) <= 10
+          const key = Math.min(i, j) * n + Math.max(i, j)
+          pairs.set(key, { hash, ...(hash ? { mode: 0 } : {}) })
+        }
+        continue
+      }
       const f = features(e.gray)
       if (f.count >= 3) index.addFeatures(i, f)
       if (keep(e.facts.file)) continue

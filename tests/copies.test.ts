@@ -288,3 +288,21 @@ it('joins eight parts and recovers when the newest root is cut short', async () 
   expect(afterCrash.reused).toBe(7)
   expect(afterCrash.places).toEqual(query.places)
 })
+
+it('checks a new crop against the stored corners and reads only the candidate', async () => {
+  const width = 210,
+    height = 190
+  const data = texture(51, width, height)
+  const full = await photo(data, width, height).png().toBuffer({})
+  const original = new File([full.slice()], 'full.png', { lastModified: 2 })
+  const small = Uint8Array.from({ length: 130 * 126 }, (_, i) =>
+    Number(data[(12 + Math.floor(i / 130)) * width + 19 + (i % 130)]),
+  )
+  const part = new File([(await photo(small, 130, 126).png().toBuffer({})).slice()], 'crop.png')
+  const saved = await browserCopies([original])
+  const result = await browserCopies([original, part], { index: saved.index })
+  expect(result.groups[0]?.files).toEqual(['crop.png', 'full.png'])
+  const next = await browserCopies([original, part], { index: result.index, of: part })
+  expect(next.reused).toBe(2)
+  expect(next.places.find((p) => p.picture.file === 'full.png')?.box.x).toBeCloseTo(19, 0)
+})

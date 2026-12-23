@@ -10,7 +10,7 @@ import { features, reduce } from '../locate/features.ts'
 import { withSourceSession } from '../source.ts'
 import { hashImageSource, IncrementalSha256 } from '../source-identity.ts'
 import { append, type Catalog, commit, empty, openCatalog, readBlock } from './catalog.ts'
-import { capacity, type Store, signatures } from './lists.ts'
+import { capacity, DamagedIndex, type Store, signatures } from './lists.ts'
 import { describe } from './picture.ts'
 import { lookup, shortlist } from './question.ts'
 import { groups, search } from './search.ts'
@@ -43,19 +43,22 @@ export async function browserInput(item: File | NamedInput) {
   return { file: name, source: await sourceFor(input), stamp }
 }
 
-async function prior(store: Store, limit: number, notes: string[]) {
+async function prior(store: Store, limit: number, notes: string[], rebuild: boolean) {
   if (store.size) {
     try {
       const saved = await openCatalog(store)
-      if (saved.limit === limit) return saved
-      notes.push('The entry limit changed. Rebuilt the copies index.')
+      if (!rebuild && saved.limit === limit) return saved
+      notes.push(
+        rebuild
+          ? 'The index is damaged. Rebuilt it from the selected files.'
+          : 'The entry limit changed. Rebuilt the copies index.',
+      )
       return { ...empty(limit), generation: saved.generation }
     } catch {
       notes.push('The index is damaged or out of date. Rebuilt it from the selected files.')
     }
   }
-  if (!store.size || store.size < 64)
-    await store.write(0, Uint8Array.of(67, 80, 89, 52, ...new Uint8Array(60)))
+  await store.write(0, Uint8Array.of(67, 80, 89, 52, ...new Uint8Array(60)))
   return empty(limit)
 }
 
@@ -91,7 +94,17 @@ async function reuse(
   return reused
 }
 
-export async function run(
+export async function run(...args: Parameters<typeof scanInputs>) {
+  try {
+    return await scanInputs(...args)
+  } catch (error) {
+    if (!(error instanceof DamagedIndex)) throw error
+    const [inputs, store, options, platform, question, verify, persist, snapshot] = args
+    return scanInputs(inputs, store, options, platform, question, verify, persist, snapshot, true)
+  }
+}
+
+async function scanInputs(
   inputs: Input[],
   store: Store,
   options: CopyOptions,
@@ -100,6 +113,7 @@ export async function run(
   verify?: () => Promise<void>,
   persist = true,
   snapshot?: Snapshot,
+  rebuild = false,
 ) {
   const notes: string[] = []
   const abort = options.signal ? { signal: options.signal } : {}
@@ -109,15 +123,16 @@ export async function run(
   inputs.sort((a, b) => compareNames(a.file, b.file))
   const sources = new Map(inputs.map((i) => [i.file, i]))
   if (sources.size !== inputs.length) throw invalidInput('Use a different name for each file.')
-  const digest = new IncrementalSha256()
-  const encoder = new TextEncoder()
-  for (const { file, stamp } of inputs) digest.update(encoder.encode(JSON.stringify([file, stamp])))
-  const inventory = snapshot
-    ? (await snapshot(new Set(), sources)).inventory
-    : inputs.every((i) => i.stamp)
-      ? digest.digest()
-      : ''
-  const catalog = await prior(store, limit, notes)
+  function inputDigest() {
+    if (inputs.some((i) => !i.stamp)) return ''
+    const digest = new IncrementalSha256()
+    const encoder = new TextEncoder()
+    for (const { file, stamp } of inputs)
+      digest.update(encoder.encode(JSON.stringify([file, stamp])))
+    return digest.digest()
+  }
+  const inventory = snapshot ? (await snapshot(new Set(), sources)).inventory : inputDigest()
+  const catalog = await prior(store, limit, notes, rebuild)
   const same = !!inventory && catalog.inventory === inventory
   const entries: Entry[] = []
   const reused =
@@ -125,12 +140,7 @@ export async function run(
       ? new Set(sources.keys())
       : await reuse(store, catalog, sources, entries, !!question)
   const changed = !same || reused.size !== inputs.length
-  if (changed)
-    catalog.notes = catalog.notes.filter((note) =>
-      reused.has(
-        note.split(/(?:#(?:dataset|page|frame)=\d+)? (?:has more pictures|was skipped)/)[0] ?? '',
-      ),
-    )
+  if (changed) catalog.notes = catalog.notes.filter((note) => reused.has(note.file))
   const unchanged = new Set<string>()
   const keys = new Set<string>()
   const byBytes = new Map<string, Entry>()
@@ -154,6 +164,7 @@ export async function run(
     throwIfAborted(options.signal)
     let added: Entry[] = []
     if (!reused.has(file)) {
+      const messages: string[] = []
       try {
         const digest = (await withSourceSession(source, () => hashImageSource(source, abort)))
           .digest
@@ -168,7 +179,7 @@ export async function run(
             { ...abort, name, companions },
             platform,
             limit,
-            catalog.notes,
+            messages,
           )
           const members = Array.from(
             used,
@@ -195,8 +206,9 @@ export async function run(
               : 'Cannot read this file. Check its format and permissions.',
         })
       }
+      for (const message of messages) catalog.notes.push({ file, message })
       for (const e of added) {
-        if (persist || question) {
+        if (persist || question || large) {
           const id = catalog.count + batch.length
           const f = features(e.gray)
           points.set(id, f.bits.subarray(0, f.count * 4))
@@ -226,7 +238,7 @@ export async function run(
     files: [],
     groups: [],
     links: [],
-    notes: [...notes, ...catalog.notes],
+    notes: [...notes, ...catalog.notes.map((n) => n.message)],
     failed: catalog.failed.map(({ file, message }) => ({ file, message })),
     reused: reused.size,
   }
@@ -239,7 +251,23 @@ export async function run(
     if (changed) catalog.grouped = false
   } else {
     if (publish) {
-      catalog.links = await search(entries, catalog.links, unchanged, options, load)
+      async function find(entry: Entry) {
+        const list = await shortlist(store, catalog, entry, options)
+        return list.ranked.map(({ id, score }) => ({
+          file: list.entries.get(id)?.facts.file ?? '',
+          score,
+        }))
+      }
+      // A thumbnail has too few corners to stand in for a cached photo.
+      const disk = large || (persist && (reused.size > 0 || entries.length > 1280))
+      catalog.links = await search(
+        entries,
+        catalog.links,
+        unchanged,
+        options,
+        load,
+        disk ? find : undefined,
+      )
       catalog.grouped = true
     }
     report.files = entries.map((e) => e.facts)
@@ -250,7 +278,7 @@ export async function run(
   throwIfAborted(options.signal)
   if (publish && persist) {
     catalog.inventory = inventory
-    await commit(store, catalog)
+    await commit(store, catalog, options.signal)
   }
   return { report, cache: { entries } }
 }
