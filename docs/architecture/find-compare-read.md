@@ -174,8 +174,9 @@ The version number and the release are decided separately.
 | 7 | [Three website tools](#7-three-website-tools) | Do 3, 4 and 5 in a browser tab with their own files |
 | 8 | [Proof](#8-proof) | Read honest numbers for all of it |
 | 9 | [Everything works with everything](#9-everything-works-with-everything) | Use any operation on any picture in any file |
+| 10 | [Polish before the release](#10-polish-before-the-release) | Rely on it from the first day |
 
-2 has to come before 4. 3, 5 and 6 run next to the others. 9 comes before 7, and 7 follows the parts that it shows.
+2 has to come before 4. 3, 5 and 6 run next to the others. 9 comes before 7, and 7 follows the parts that it shows. 10 runs next to 8 and adds no new format or function.
 
 ### 1. Right answers and findable functions
 
@@ -590,6 +591,27 @@ the question which file and page it comes from, plus the same part in full quali
   them now. It helps only agents that look, and two of the later runs did not.
 - Milestone 8 needs tasks where a decoder written on the spot is not enough: many files, scans, layers and turned copies.
 
+### 10. Polish before the release
+
+Approved on 22 December 2026. The branch adds about 37,800 lines, and each outside review found its worst defects
+where two new parts meet. So this milestone checks and hardens what is there.
+
+1. **What slows agents down.** Read every run of milestone 8, fix the most common causes of trouble in messages, guides and
+   defaults, and repeat with fresh tasks. Done when a round brings no new cause that two runs share.
+2. **Reviews by area.** Finding and comparing, PDF, the four new formats, views and addresses, the website, and
+   one reviewer who only has the packed file. Done when every confirmed defect is fixed or written down here.
+3. **Damaged files.** The release fuzz run covers the registered codecs only. PDF, JBIG2, PSD, OpenEXR, DNG and HTJ2K join it,
+   and a long run with more kinds of damage is part of the nightly scripts. Done when 1,000,000 damaged files end in a
+   result or an `ImageError`, within the limits for time and memory.
+4. **Names and defaults.** They are easy to change now and hard to change after the release. One look at every new name, option
+   and default, together with the promise for saved programs in milestone 8.
+5. **Speed and memory.** A lookup that finds nothing takes 2 seconds or less among 100,000 entries. Grouping 1,000
+   photos needs less than 512 MiB.
+6. **The front door.** The homepage shows the three new tools and one example that uses several functions together,
+   and links the results of milestone 8.
+
+Rendering whole PDF pages and reading frames of a video stay out. Each is a cycle of its own.
+
 ## Changes to earlier plans
 
 - "PDF input" is listed under what [image programs](image-programs.md) leaves out. It is reopened for
@@ -636,3 +658,4 @@ the question which file and page it comes from, plus the same part in full quali
 - [x] 7: three website tools
 - [ ] 8: proof
 - [x] 9: everything works with everything. Agents solve the example with the packed guides, but three of seven did not notice the library
+- [ ] 10: polish before the release
