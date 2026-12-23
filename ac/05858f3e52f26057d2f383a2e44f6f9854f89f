@@ -1,0 +1,53 @@
+src/codec.ts
+  s_1894f6c6ca4906::t_68a98811e37a8e 277
+src/scientific/readers/ndpi.ts
+  s_1894f6c6ca4906::t_68a98811e37a8e 196-197
+src/scientific/readers/czi.ts
+  s_1894f6c6ca4906::t_68a98811e37a8e 341
+tests/tools.test.ts
+  s_1894f6c6ca4906::t_68a98811e37a8e 273-282,321
+src/copies/picture.ts
+  s_1894f6c6ca4906::t_68a98811e37a8e 55,57
+  s_1894f6c6ca4906::t_06a680a6ac10d2 56
+src/view/levels.ts
+  s_1894f6c6ca4906::t_68a98811e37a8e 15,454,475,506,515
+src/readers/pdf.ts
+  s_1894f6c6ca4906::t_68a98811e37a8e 281
+src/inspect/discover.ts
+  s_1894f6c6ca4906::t_68a98811e37a8e 66-67
+  s_1894f6c6ca4906::t_18c8e8615dbb90 18,204-212,222-224,262
+src/inspect/sampling.ts
+  s_1894f6c6ca4906::t_68a98811e37a8e 58-59
+src/scientific/readers/scn.ts
+  s_1894f6c6ca4906::t_68a98811e37a8e 178
+src/scientific/readers/ventana.ts
+  s_1894f6c6ca4906::t_68a98811e37a8e 134
+src/scientific/readers/aperio-svs.ts
+  s_1894f6c6ca4906::t_68a98811e37a8e 3,6,61
+src/codecs/jpeg.ts
+  s_1894f6c6ca4906::t_68a98811e37a8e 170
+src/scientific/readers/ome-tiff.ts
+  s_1894f6c6ca4906::t_68a98811e37a8e 194
+src/convert/convert.ts
+  s_1894f6c6ca4906::t_c6100005bc6203 5,171
+src/geo/readers/world-file-names.ts
+  s_1894f6c6ca4906::t_818f9a53aec870 34-35
+src/inspect/image-codec.ts
+  s_1894f6c6ca4906::t_1697332b18a393 83-84
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ac05858f3e52f26057d2f383a2e44f6f9854f89f",
+  "prompts": {},
+  "sessions": {
+    "s_1894f6c6ca4906": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a131-2abd-79f0-ae58-a0722b8c6002",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
