@@ -204,6 +204,7 @@ export function connect(whole: Step, values: OperationJsonObject, context: Conte
     key,
     drawn(a),
     drawn(b),
+    pair,
     panels,
     scale,
     filter,

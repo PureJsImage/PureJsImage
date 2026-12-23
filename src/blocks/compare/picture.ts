@@ -5,7 +5,7 @@ import type { Matrix } from '../../locate/fit.ts'
 import { type Reading, readWindow, scratch } from '../shared/window.ts'
 import { type Component, type Context, given, isWide, ownImage, type Range } from '../step.ts'
 import { Alignment, outside } from './align.ts'
-import { exactDifferences } from './difference.ts'
+import { exactDifferences, type Pair } from './difference.ts'
 import { type Filter, ignored } from './filter.ts'
 import type { Noise } from './noise.ts'
 
@@ -200,6 +200,7 @@ export function pictureOf(
   key: string,
   a: Drawn,
   b: Drawn,
+  pair: Pair,
   panels: Panels,
   scale: EngineValue<Scale>,
   filter: Filter,
@@ -295,14 +296,20 @@ export function pictureOf(
         }
         const gray = buffers.gray(pixels).fill(0)
         const apart = buffers.apart(pixels).fill(0)
-        const count = Math.max(a.readings.length, b.readings.length)
-        for (let c = 0; c < count; c++) {
-          const first = a.readings[c] ?? a.readings[0]
-          const second = b.readings[c] ?? b.readings[0]
-          if (!first || !second) continue
-          const p = read(one, first, buffers.a)
-          shrink(p, from, part, factor, range, a.gray, small)
-          const q = read(two, second, buffers.b)
+        for (let c = 0; c < pair.a.length; c++) {
+          const first = pair.a[c]
+          const second = pair.b[c]
+          const p = first
+            ? read(one, first, buffers.a)
+            : buffers.a(from.width * from.height).fill(pair.opaque)
+          const q = second
+            ? read(two, second, buffers.b)
+            : buffers.b(from.width * from.height).fill(pair.opaque)
+          if (c < pair.colors) {
+            shrink(p, from, part, factor, range, a.gray, small)
+            for (let i = 0; i < pixels; i++)
+              gray[i] = (gray[i] ?? 0) + (small[i] ?? 0) / pair.colors
+          }
           if (wide && kind !== 'labels')
             exactDifferences(cut(one, from), cut(two, from), first, second, p, q, 0, from.width)
           strongest(
@@ -317,7 +324,6 @@ export function pictureOf(
             other,
             noise,
           )
-          for (let i = 0; i < pixels; i++) gray[i] = (gray[i] ?? 0) + (small[i] ?? 0) / count
         }
         // A small change in a picture must be visible. In measured values it is often noise.
         const faintest = kind === 'values' ? 0.05 : 0.35
