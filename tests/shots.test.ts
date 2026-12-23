@@ -82,12 +82,12 @@ it('says when a part is too small to tell', async () => {
 
 it('keeps another photo on a page out of the group', async () => {
   // The search sees this wide page at 512 pixels. The photo is 117 pixels wide there, too few to
-  // measure half a pixel, so it reads both files again.
-  const placed = poster(scene(0.5), 1)
+  // measure a pixel, so it reads both files again.
+  const placed = poster(scene(0.8), 1)
   const page: Draw = (x, y) => (x < 460 && y < 330 ? placed(x, y) : (3 * Math.floor(x / 40)) % 200)
   const report = await findCopies([
     { name: 'one.png', input: await png(scene(0)) },
-    { name: 'two.png', input: await png(scene(0.5)) },
+    { name: 'two.png', input: await png(scene(0.8)) },
     { name: 'page.png', input: await png(page, 1400, 330) },
   ])
   expect(report.links).toMatchObject([

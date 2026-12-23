@@ -92,9 +92,9 @@ export async function settle(
     seen = shift(view(p), w.gray, fit.m)
     // What moves in the larger view also moves in the smaller one. Otherwise the place is wrong.
     if (overview.blocks >= 9)
-      seen.moved = Math.min(seen.moved, (1.5 * overview.moved * best) / compared)
+      seen.moved = Math.min(seen.moved, (1.1 * overview.moved * best) / compared)
   }
-  const said = judge(seen, !partial)
+  const said = judge(seen, found.same, !partial)
   if (said === 'apart')
     return {
       ...found,

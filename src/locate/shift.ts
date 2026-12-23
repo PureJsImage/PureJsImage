@@ -309,11 +309,17 @@ export const unsettled = (seen: Shift, gain: number) =>
   gain > 1.25 && (seen.blocks < 20 || seen.moved > Math.max(0.06, 0.2 / gain))
 
 /**
- * What the moves say about the pair. With `little`, there are too few blocks. A match of a small
- * share of the blocks needs stronger proof, because some of them fit by chance.
+ * What the moves say about a pair with this share of equal blocks. With `little`, there are too few
+ * blocks. If only a region matches, some blocks fit by chance, so that needs stronger proof.
  */
-export function judge(seen: Shift, whole = true): 'copy' | 'little' | 'doubtful' | 'apart' {
-  if (seen.blocks >= (whole ? 9 : 20) && seen.moved > (whole ? 0.28 : 0.35)) return 'apart'
-  if (seen.blocks < 12) return 'little'
-  return seen.moved > 0.15 ? 'doubtful' : 'copy'
+export function judge(
+  { blocks, moved }: Shift,
+  same: number,
+  whole = true,
+): 'copy' | 'little' | 'doubtful' | 'apart' {
+  // A copy that was turned without smoothing moves by up to 0.4 pixels, but its blocks still agree.
+  const limit = same > 0.9 ? 0.4 : whole ? 0.32 : 0.35
+  if (blocks >= (whole ? 9 : 20) && moved > limit) return 'apart'
+  if (blocks < 12) return 'little'
+  return moved > 0.15 ? 'doubtful' : 'copy'
 }

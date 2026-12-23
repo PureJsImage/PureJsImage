@@ -139,7 +139,7 @@ export async function locateWith<Input>(
 
 /** Adds what the moves of small blocks say: a copy, or another photo of the same subject. */
 function describe(found: Location, seen: Shift): Location {
-  const view = judge(seen, found.kind !== 'shared')
+  const view = judge(seen, found.same, found.kind !== 'shared')
   if (view === 'apart')
     return {
       ...found,
