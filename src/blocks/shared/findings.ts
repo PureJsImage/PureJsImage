@@ -244,21 +244,9 @@ const named: Readonly<Record<string, string>> = {
 export const rowNumbers = (context: Context, table: EngineValue<Table>): EngineValue<Finding> =>
   derived(context, `${table.key}:numbers`, [table], ([made]) => {
     const result = given(made, Table)
-    if (context.block === 'compare' && result.columns.some(({ name }) => name === 'noise')) {
-      const [whole, ...changes] = result.rows()
-      const boxes = changes.map(({ x, y, width, height }) => `${width} x ${height} at (${x}, ${y})`)
-      const places = boxes.length
-      const summary = places
-        ? `Likely changes in ${places === 5 ? 'at least ' : ''}${places} ${places === 1 ? 'place' : 'places'}. Check ${boxes.join(', ')}`
-        : 'No local change stands out from compression, resizing or a small brightness shift'
-      const warning =
-        places && whole?.scale !== undefined && whole.scale !== 1
-          ? ' Sharp edges can look changed after resizing.'
-          : ''
-      return new Finding(
-        `${summary}. Estimated noise level ${whole?.noise} out of 255.${warning} Small edits can be lost. Set tolerance to 0 to see weaker differences`,
-      )
-    }
+    // Then most pixels differ, and `compare` has its own words for that.
+    if (context.block === 'compare' && result.columns.some(({ name }) => name === 'noise'))
+      return new Finding('')
     const text = result.columns.flatMap(({ name, values, unit }) => {
       const value = values[0] ?? Number.NaN
       if (name === 'different') return [`${percent(value)} of the pixels differ`]

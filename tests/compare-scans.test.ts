@@ -1,0 +1,192 @@
+import sharp from 'sharp'
+import { describe, expect, it } from 'vitest'
+import { openImage } from '../src/index.ts'
+
+const width = 440
+const height = 360
+const raw = { width, height, channels: 3 as const }
+
+/** The same numbers in each run. */
+function numbers(seed: number) {
+  let state = seed
+  return () => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0
+    return state / 2 ** 32
+  }
+}
+
+interface Box {
+  readonly x: number
+  readonly y: number
+  readonly width: number
+  readonly height: number
+}
+type Page = Float64Array
+
+function fill(page: Page, { x, y, width: w, height: h }: Box, color: readonly number[]) {
+  for (let v = y; v < y + h; v++)
+    for (let u = x; u < x + w; u++) page.set(color, 3 * (v * width + u))
+}
+const paper = [250, 250, 250] as const
+const ink = [30, 30, 34] as const
+
+/** One word of letters with 5 x 7 dots of 2 x 2 pixels. */
+function word(page: Page, x: number, y: number, letters: number, next: () => number) {
+  for (let letter = 0; letter < letters; letter++)
+    for (let dot = 0; dot < 35; dot++)
+      if (next() < 0.5 || dot % 5 === 0)
+        fill(
+          page,
+          {
+            x: x + 12 * letter + 2 * (dot % 5),
+            y: y + 2 * Math.floor(dot / 5),
+            width: 2,
+            height: 2,
+          },
+          ink,
+        )
+}
+/** Lines of text, a table and a red mark. */
+function text(): Page {
+  const page = new Float64Array(3 * width * height)
+  fill(page, { x: 0, y: 0, width, height }, paper)
+  const next = numbers(7)
+  for (let y = 30; y < 230; y += 26)
+    for (let x = 30; x < 350; x += 70 + 10 * Math.floor(3 * next())) word(page, x, y, 5, next)
+  for (let y = 250; y <= 340; y += 30) fill(page, { x: 30, y, width: 370, height: 2 }, [90, 90, 90])
+  fill(page, { x: 290, y: 260, width: 60, height: 14 }, [190, 60, 50])
+  return page
+}
+
+const edits = {
+  removed: { x: 24, y: 80, width: 72, height: 18 },
+  added: { x: 120, y: 290, width: 58, height: 14 },
+  mark: { x: 380, y: 150, width: 40, height: 40 },
+} as const
+function edited(page: Page): Page {
+  const copy = page.slice()
+  fill(copy, edits.removed, paper)
+  word(copy, edits.added.x, edits.added.y, 5, numbers(3))
+  const { x, y } = edits.mark
+  for (let i = 0; i < 40; i++) fill(copy, { x: x + i, y: y + i, width: 3, height: 1 }, ink)
+  for (let i = 0; i < 40; i++) fill(copy, { x: x + i, y: y + 39 - i, width: 3, height: 1 }, ink)
+  return copy
+}
+
+/** Another paper, lamp and scanner: darker, yellow, softer, less contrast, noise and a small shift. */
+function scanned(page: Page, gray = false): Page {
+  const next = numbers(11)
+  const copy = page.slice()
+  for (let y = 0, i = 0; y < height - 1; y++)
+    for (let x = 0; x < width; x++) {
+      const light = 1 - (0.14 * x) / width
+      const noise = 5 * (next() - 0.5)
+      for (let c = 0; c < 3; c++, i++) {
+        const mean = (at: number) =>
+          gray
+            ? (Number(page[at - c]) + Number(page[at - c + 1]) + Number(page[at - c + 2])) / 3
+            : Number(page[at])
+        const right = x + 1 < width ? i + 3 : i
+        const below = i + 3 * width
+        const soft = 0.5 * mean(i) + 0.35 * mean(right) + 0.15 * mean(below)
+        const tint = gray ? 0.8 : Number([0.84, 0.8, 0.68][c])
+        copy[i] = (40 + 0.8 * soft) * light * tint + noise
+      }
+    }
+  return copy
+}
+const png = (page: Page) =>
+  sharp(Uint8ClampedArray.from(page), { raw }).png({ compressionLevel: 1 }).toBuffer()
+
+const touches = (a: Box, b: Box) =>
+  a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
+
+describe('two scans of one page', () => {
+  const page = text()
+
+  it('lists the changes and leaves out paper, light and sharpness', async () => {
+    const comparison = openImage(await png(scanned(edited(page)))).compare({
+      with: await png(page),
+    })
+    const [table, picture] = await Promise.all([comparison.table(), comparison.pixels()])
+    const [whole, ...places] = table.rows()
+    expect(whole?.different).toBeGreaterThan(0.99)
+    const boxes = places.map(({ x = 0, y = 0, width = 0, height = 0 }) => ({ x, y, width, height }))
+    expect(boxes).toHaveLength(3)
+    for (const edit of Object.values(edits)) {
+      const found = boxes.filter((box) => touches(box, edit))
+      expect(found).toHaveLength(1)
+      expect(found[0]?.width).toBeLessThan(edit.width + 24)
+      expect(found[0]?.height).toBeLessThan(edit.height + 24)
+    }
+    expect(table.report).toContain('This picture is darker, warmer in color')
+    expect(table.report).toContain('it has less contrast')
+    expect(table.report).toContain('The light also differs from one part to another')
+    expect(table.report).toContain('leaves this out')
+    expect(table.report).toContain('Likely changes in 3 places')
+    // The difference picture shows the same places without the darker paper.
+    const apart = (x: number, y: number) => {
+      const at = 3 * (y * picture.width + 2 * (width + 8) + x)
+      return Math.abs(Number(picture.data[at]) - Number(picture.data[at + 2]))
+    }
+    const { x, y } = edits.mark
+    expect(apart(x + 21, y + 20)).toBeGreaterThan(40)
+    expect(apart(x + 20, y + 5)).toBeLessThan(25)
+    expect(apart(200, 240)).toBe(0)
+  })
+
+  it('counts every difference in the first row and with a tolerance', async () => {
+    const input = openImage(await png(scanned(edited(page))))
+    const other = await png(page)
+    const [table, exact] = await Promise.all([
+      input.compare({ with: other }).table(),
+      input.compare({ with: other, tolerance: 0 }).table(),
+    ])
+    expect(table.row(0)).toMatchObject(exact.row(0))
+    expect(exact.row(1).width).toBe(width)
+    expect(exact.report).not.toContain('This picture')
+  })
+
+  it('finds no change between two scans of the same page', async () => {
+    const table = await openImage(await png(page))
+      .compare({ with: await png(scanned(page)) })
+      .table()
+    expect(table.rowCount).toBe(1)
+    expect(table.report).toContain('This picture is brighter and cooler in color than "with"')
+    expect(table.report).toContain('it has more contrast')
+    expect(table.report).toContain('No local change stands out')
+  })
+
+  it('says that a gray scan cannot show a change of color', async () => {
+    const colored = page.slice()
+    for (let i = 0; i < 6; i++)
+      fill(colored, { x: 380, y: 40 + 40 * i, width: 40, height: 16 }, [240, 150, 140])
+    const table = await openImage(await png(scanned(colored, true)))
+      .compare({ with: await png(colored) })
+      .table()
+    expect(table.rowCount).toBe(1)
+    expect(table.report).toContain(
+      'This picture has no colors, so a change of color alone is not listed',
+    )
+  })
+
+  it('does not explain away two different pictures', async () => {
+    const other = page.map((_, i) => Number(page[page.length - 1 - i]))
+    const table = await openImage(await png(scanned(page)))
+      .compare({ with: await png(other) })
+      .table()
+    expect(table.report).not.toContain('leaves this out')
+    expect(table.row(1).width).toBeGreaterThan(width / 2)
+  })
+})
+
+it('lists eight small changes of one clean page', async () => {
+  const page = text()
+  const copy = page.slice()
+  for (let i = 0; i < 8; i++)
+    fill(copy, { x: 40 + 40 * i, y: 40 + 20 * i, width: 6, height: 6 }, [200, 40, 40])
+  const table = await openImage(await png(copy))
+    .compare({ with: await png(page) })
+    .table()
+  expect(table.rowCount).toBe(9)
+})

@@ -134,7 +134,7 @@ function similarity(
  * similarity of its colors. The first is infinite when only one image has a sample, and NaN when
  * both miss the whole pixel. The mean is over the components that both images have, and NaN when
  * there is none. The similarity is NaN at the edge and near missing samples.
- * The automatic filter also reads mean brightness and signed differences.
+ * The automatic filter also reads the colors of both images.
  */
 export function differenceImage(
   context: Context,
@@ -150,8 +150,8 @@ export function differenceImage(
   automatic: boolean,
 ): EngineImage {
   const { width, height, place } = a
-  // Keep signed color differences only for the current tile.
-  const channels = automatic ? 5 + pair.colors : 4
+  // Keep the colors only for the current tile.
+  const channels = automatic ? 4 + 2 * pair.colors : 4
   const [first, second, sums, likeness] = [scratch(), scratch(), scratch(), scratch()]
   const both = scratch()
   const wide = isWide(a.type) || isWide(b.type)
@@ -310,14 +310,14 @@ function subtract(
   component: number,
 ) {
   const { width, height, stride, start } = a
-  const weight = channels === 6 ? 1 : component === 0 ? 0.299 : component === 1 ? 0.587 : 0.114
+  const colors = (channels - 4) / 2
   for (let y = 0, pixel = 0, to = 0; y < height; y++)
     for (let x = 0, i = start + y * stride; x < width; x++, i++, pixel++, to += channels) {
       const p = a.samples[i] ?? 0
       const q = b.samples[i] ?? 0
-      if (component + 5 < channels) {
-        output[to + 5 + component] = p - q
-        output[to + 4] = Number(output[to + 4]) + weight * (p + q) * 0.5
+      if (component < colors) {
+        output[to + 4 + component] = p
+        output[to + 4 + colors + component] = q
       }
       const apart = Math.abs(p - q)
       if (component === 0) output[to] = Number.NaN

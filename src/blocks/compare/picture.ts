@@ -128,6 +128,7 @@ function strongest(
   source: EngineImage,
   noise: Noise | undefined,
 ) {
+  const light = noise?.scans?.light
   for (let row = 0, to = 0; row < part.height; row++)
     for (let column = 0; column < part.width; column++, to++) {
       const left = (part.x + column) * factor - x
@@ -144,8 +145,14 @@ function strongest(
             ]
           )
             continue
-          const p = a[i] ?? 0
+          let p = a[i] ?? 0
           const q = b[i] ?? 0
+          if (light) {
+            // The other lamp or paper is not a change.
+            const cell =
+              Math.floor((y + v) / light.side) * light.across + Math.floor((x + u) / light.side)
+            p = p * Number(light.gain[cell]) + Number(light.offset[cell])
+          }
           if (ignored(filter.ignore, x + u, y + v) || (m && outside(m, source, x + u, y + v)))
             continue
           const apart = p - q

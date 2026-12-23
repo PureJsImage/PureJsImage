@@ -1,4 +1,7 @@
 import { lessDetail } from './align.ts'
+import { cellMeans, contrastOf, type LightMap, middle } from './light.ts'
+import { compareScans, type Everywhere } from './scan.ts'
+import type { Small } from './small.ts'
 
 /** The picture and table use the same decision for each cell. */
 export interface Noise {
@@ -6,6 +9,15 @@ export interface Noise {
   readonly across: number
   readonly keep: Uint8Array
   readonly level: number
+  /** Set when paper, light or contrast differ in the whole picture. */
+  readonly scans?: Scans
+}
+
+export interface Scans {
+  readonly everywhere: Everywhere
+  readonly light: LightMap
+  /** The number of the place that each cell belongs to, from 1. */
+  readonly place: Uint32Array
 }
 
 function quantile(bins: Uint32Array, rank: number) {
@@ -30,6 +42,8 @@ const red = 6,
   small = 9,
   missing = 10
 const quarters = 11
+/** Fewer cells do not show what the light does. */
+const fewest = 200
 const fields = quarters + 4
 
 /** Compression changes individual pixels around edges. Over a small area
@@ -57,14 +71,20 @@ export class Evidence {
     cell: number,
     x: number,
     y: number,
-    mean: number,
     apart: number,
-    r: number,
-    g: number,
-    b: number,
+    red1: number,
+    green1: number,
+    blue1: number,
+    red2: number,
+    green2: number,
+    blue2: number,
   ) {
     const a = this.sums,
       i = cell * fields
+    const r = red1 - red2,
+      g = green1 - green2,
+      b = blue1 - blue2
+    const mean = 0.1495 * (red1 + red2) + 0.2935 * (green1 + green2) + 0.057 * (blue1 + blue2)
     const l = 0.299 * r + 0.587 * g + 0.114 * b
     const u = r - l,
       v = b - l
@@ -97,10 +117,62 @@ export class Evidence {
     a[quarter] = Number(a[quarter]) + l
   }
 
+  /**
+   * Cells that differ more than the rest of the picture does, or nothing when there is no sign of
+   * noise. The counts of all other cells become 0.
+   */
+  noise(count: Uint32Array, scale: number | undefined, small: Small): Noise | undefined {
+    if (scale === undefined && !this.#varies) return
+    const a = this.sums
+    const shifts = new Float32Array(count.length)
+    let cells = 0
+    let differ = 0
+    for (let i = 0; i < a.length; i += fields) {
+      if (!a[i + pixels] || a[i + missing]) continue
+      const shift = Number(a[i + luma]) / Number(a[i + pixels])
+      if (Math.abs(shift) > 1) differ++
+      shifts[cells++] = shift
+    }
+    const known = shifts.subarray(0, cells)
+    const usual = middle(known)
+    for (let i = 0; i < cells; i++) known[i] = Math.abs(Number(known[i]) - usual)
+    // Compression and a small brightness shift leave the mean and the contrast of most cells alone.
+    const everywhere = cells >= fewest && differ > cells / 2
+    const contrast = everywhere ? contrastOf(small, cellMeans(small, small.a, small.b)) : 1
+    const other =
+      Math.abs(usual) > 14 || middle(known, 0.9) > 7.5 || Math.abs(Math.log(contrast)) > 0.13
+    return (
+      (everywhere && other && this.#scans(count, small)) ||
+      this.#select(count, scale) ||
+      (everywhere && !other ? this.#scans(count, small) : undefined)
+    )
+  }
+
+  /**
+   * Two scans or two versions of a photo differ in most cells. Leave out what differs everywhere
+   * and keep the cells that still differ, or nothing when the pictures do not fit each other.
+   */
+  #scans(count: Uint32Array, small: Small): Noise | undefined {
+    const { sums: a, size, across } = this
+    const place = new Uint32Array(count.length)
+    const { level, match, everywhere, light } = compareScans(small, (found, x, y) => {
+      place[
+        Math.floor((y * small.factor) / size) * across + Math.floor((x * small.factor) / size)
+      ] = found + 1
+    })
+    if (match > 0.5) return
+    const keep = new Uint8Array(count.length)
+    for (let cell = 0; cell < count.length; cell++) {
+      if (!count[cell]) continue
+      if (place[cell] || a[cell * fields + missing]) keep[cell] = 1
+      else count[cell] = 0
+    }
+    return { size, across, keep, level: Math.round(level), scans: { everywhere, light, place } }
+  }
+
   /** Only suppress differences when small errors occur across the picture.
    * A single patch, even one close to the background color, stays exact. */
-  select(count: Uint32Array, scale: number | undefined): Noise | undefined {
-    if (scale === undefined && !this.#varies) return
+  #select(count: Uint32Array, scale: number | undefined): Noise | undefined {
     const { sums: a, size, across } = this
     const levels = new Uint32Array(256),
       shifts = new Uint32Array(511)
