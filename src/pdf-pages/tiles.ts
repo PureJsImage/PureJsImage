@@ -15,6 +15,42 @@ function copy(src: Target, q: number, dst: Target, p: number) {
   put(dst, p, rgb, a / 255, Number(src.shape[q]) / 255, 0)
 }
 
+// A continuous tile wraps at the opposite edge. Interpolate premultiplied
+// colors so transparent samples do not add a border to the next tile.
+function smooth(src: Target, u: number, v: number, dst: Target, p: number) {
+  const { width, height } = src.area
+  const left = Math.floor(u),
+    top = Math.floor(v)
+  let alpha = 0,
+    shape = 0,
+    r = 0,
+    g = 0,
+    b = 0
+  for (let j = 0; j < 2; j++) {
+    const y = (height + top + j) % height
+    const wy = j ? v - top : 1 - (v - top)
+    for (let i = 0; i < 2; i++) {
+      const q = y * width + ((width + left + i) % width)
+      const weight = wy * (i ? u - left : 1 - (u - left)),
+        a = Number(src.alpha[q]) * weight
+      shape += Number(src.shape[q]) * weight
+      alpha += a
+      r += Number(src.rgb[3 * q]) * a
+      g += Number(src.rgb[3 * q + 1]) * a
+      b += Number(src.rgb[3 * q + 2]) * a
+    }
+  }
+  if (alpha)
+    put(
+      dst,
+      p,
+      (Math.round(r / alpha) << 16) | (Math.round(g / alpha) << 8) | Math.round(b / alpha),
+      alpha / 255,
+      shape / 255,
+      0,
+    )
+}
+
 export async function tile(
   file: File,
   d: Dict,
@@ -82,8 +118,32 @@ export async function tile(
           src.rgb[3 * k + 2] = Math.round(blue / total)
         }
     }
-    layer.paint = (painter, dst) => {
+    const continuous = sx === w && sy === h && !tinyX && !tinyY
+    // Fast constant spacing permits a small change of scale. A whole
+    // number of device pixels keeps every copy on the same sample grid.
+    const fixed = continuous && file.get(d.get('TilingType')) === 3 && !m[1] && !m[2]
+    layer.paint = (painter, dst, _space, bounds) => {
       const area = dst.area
+      // Start at the first full cell origin in pattern order. Use the
+      // complete fill bounds so the phase stays the same across bands.
+      if (fixed && bounds) {
+        const left = m[0] > 0 ? bounds.left : bounds.right
+        const top = m[3] > 0 ? bounds.top : bounds.bottom
+        const col = Math.floor((left * back[0] + back[4] - x) / sx)
+        const row = Math.floor((top * back[3] + back[5] - y) / sy)
+        const x0 = Math.round((x + col * sx) * m[0] + m[4])
+        const y0 = Math.round((y + row * sy) * m[3] + m[5])
+        painter.scanner.spend(area.width * area.height)
+        for (let j = 0, p = 0; j < area.height; j++) {
+          const v = Math.floor((area.y + j + 0.5 - y0) * Math.sign(m[3]))
+          const at = (v - height * Math.floor(v / height)) * width
+          for (let i = 0; i < area.width; i++, p++) {
+            const u = Math.floor((area.x + i + 0.5 - x0) * Math.sign(m[0]))
+            copy(src, at + u - width * Math.floor(u / width), dst, p)
+          }
+        }
+        return
+      }
       painter.scanner.spend(area.width * area.height * overlap)
       for (let j = 0, p = 0; j < area.height; j++) {
         const top = area.y + j + 0.5
@@ -93,6 +153,10 @@ export async function tile(
           const v = left * back[1] + top * back[3] + back[5] - y
           const first = tinyX && overlap === 1 ? 0 : u - sx * Math.floor(u / sx)
           const second = tinyY && overlap === 1 ? 0 : v - sy * Math.floor(v / sy)
+          if (continuous && (m[1] || m[2])) {
+            smooth(src, first * a - 0.5, second * b - 0.5, dst, p)
+            continue
+          }
           for (let k = down - 1; k >= 0; k--) {
             const row = Math.floor((second + k * sy) * b)
             if (row < 0 || row >= height) continue
