@@ -1,5 +1,6 @@
 import { invalidInput, unsupportedOperation } from '../errors.ts'
 import type { PixelBlock } from '../pixel.ts'
+import { HtDecoder } from './jpeg2000-ht.ts'
 import type {
   ComponentSpec,
   Jp2DisplayLayout,
@@ -57,6 +58,7 @@ const decodeBand = (
   roiShift: number,
   segmentationSymbols: boolean,
   verticalCausal: boolean,
+  ht: HtDecoder | undefined,
 ): void => {
   const bandWidth = band.x1 - band.x0
   const horizontalHigh = band.type === 'HL' || band.type === 'HH' ? 1 - (levelX0 & 1) : levelX0 & 1
@@ -64,6 +66,40 @@ const decodeBand = (
     (band.type === 'LH' || band.type === 'HH' ? 1 - (levelY0 & 1) : levelY0 & 1) * levelWidth
   for (const block of band.blocks) {
     if (block.chunks.length === 0) continue
+    if (ht) {
+      const width = block.clippedX1 - block.clippedX0
+      const height = block.clippedY1 - block.clippedY0
+      const plane = ht.decode(
+        block.chunks,
+        width,
+        height,
+        // A one-bit LL band can have a zero exponent and one guard bit.
+        Math.max(1, magnitudeBits),
+        block.zeroBitPlanes,
+        verticalCausal,
+      )
+      if (plane < 0) continue
+      const scale = 2 ** plane
+      const roiScale = 2 ** roiShift
+      const bias = reversible && !plane ? 0 : 0.5
+      const stride = band.type === 'LL' ? 1 : 2
+      const base =
+        (block.clippedX0 - band.x0 + (block.clippedY0 - band.y0) * levelWidth) * stride +
+        (stride === 1 ? 0 : horizontalHigh + verticalHigh)
+      let pos = 0
+      for (let y = 0; y < height; y++) {
+        let out = base + y * levelWidth * stride
+        for (let x = 0; x < width; x++, out += stride) {
+          const m = ht.samples[pos++] ?? 0
+          if (!m) continue
+          const midpoint = ht.onlyPropagation && Math.abs(m) > 1 ? 0 : bias
+          let value = (m > 0 ? m + midpoint : m - midpoint) * scale
+          if (roiShift && Math.abs(value) >= roiScale) value /= roiScale
+          target[out] = value * delta
+        }
+      }
+      continue
+    }
     let byteLength = 0
     let codingPasses = 0
     for (const chunk of block.chunks) {
@@ -139,6 +175,7 @@ const reconstructComponent = (
   const selectedLevel = Math.max(0, component.style.decompositionLevels - requestedReduction)
   const componentScale = 2 ** (component.style.decompositionLevels - selectedLevel)
   const levels: Jpeg2000ResolutionCoefficients[] = []
+  const ht = component.style.ht ? new HtDecoder(codestream) : undefined
   let sequentialStep = 0
   for (const resolution of component.resolutions) {
     const width = resolution.x1 - resolution.x0
@@ -173,6 +210,7 @@ const reconstructComponent = (
         component.roiShift,
         component.style.segmentationSymbols,
         component.style.verticalCausal,
+        ht,
       )
     }
     levels.push({ x0: resolution.x0, y0: resolution.y0, width, height, values })
@@ -431,6 +469,13 @@ const writeRenderedPixel = (
       red = first + 1.402 * v
       green = first - 0.344136 * u - 0.714136 * v
       blue = first + 1.772 * u
+    } else if (container.colorSpace === 'sycc' && rendered.tile.style.ht) {
+      // OpenJPEG truncates each chroma correction before adding luminance.
+      const u = second - 128
+      const v = third - 128
+      red = first + Math.trunc(1.402 * v)
+      green = first + Math.trunc(-0.344 * u - 0.714 * v)
+      blue = first + Math.trunc(1.772 * u)
     } else if (container.colorSpace === 'sycc') {
       red = first + (ycbcrTables.redFromCr[third] ?? 0)
       green =

@@ -1,0 +1,24 @@
+# HTJ2K test pictures
+
+I made these pictures from integer sequences for this repository. They use
+the repository's MIT license. No external images are included.
+
+To reproduce them, pass the arrays below to imagecodecs htj2k_encode
+with OpenJPH 0.33.0. Indices start at zero. The arrays are in row order.
+
+- tiny is 2 by 2, unsigned bytes 1 through 4, with two resolutions.
+- signed is 31 by 32, signed shorts with value (121i mod 4096) - 2048.
+  Set bitspersample to 12.
+- tiles and lossy are 37 by 35 RGB with three resolutions. Byte i is
+  (17i + 53 floor(i / 111) + floor(i² / 173)) mod 256. For tiles use
+  24 by 24 tiles and tlm=True. For lossy use level=0.02.
+- gray-lossy is 16 by 16, bytes 0 through 255, three resolutions and
+  level=0.02.
+
+The raw files are the bytes returned by imagecodecs jpeg2k_decode
+with OpenJPEG 2.5.4. The lossless pictures gave the original arrays.
+
+For yuv.jph I combined three one-resolution grayscale packets in a JPH
+file with the unknown color flag set. Y is [10,40,201,255,23,50,160,40]
+in two rows. Cb is [128,129] and Cr is [129,125]. Both have sampling
+factors of two on each axis. OpenJPEG 2.5.4 supplied the expected RGB.
