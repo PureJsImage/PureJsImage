@@ -45,6 +45,10 @@ for (const { picture, box, kind, share } of places) {
 console.log(failed, notes)
 ```
 
+The shell command prints the same report as JSON:
+`purejsimage copies photos --of detail.jpg --index photos.index`.
+Add `--max-checks 200` when a note says that candidates were not checked.
+
 `places` starts with the closest agreement. Each `picture` is a [picture address](picture-addresses.md).
 A folder search gives an absolute path. A list gives back the path, bytes or
 File you passed. Pass the address straight to `convert` or `openView`.

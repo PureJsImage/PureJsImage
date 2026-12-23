@@ -22,9 +22,9 @@ const options = {
   frame: string,
   level: string,
   region: string,
+  align: string,
+  tolerance: string,
 } as const
-
-const program = [{ compare: { with: { open: { file: 'before' } } } }]
 
 /** `purejsimage compare BEFORE AFTER [--output NEW.png]`. Images that differ are not an error. */
 export async function compareCommand(args: string[], signal: AbortSignal) {
@@ -33,7 +33,10 @@ export async function compareCommand(args: string[], signal: AbortSignal) {
   const [before, after, ...more] = positionals
   if (!before || !after || more.length)
     throw invalidInput('Use purejsimage compare BEFORE AFTER [--output NEW.png].')
-  const { output, ...flags } = values
+  const { output, align, tolerance, ...flags } = values
+  if (align !== undefined && align !== 'auto') throw invalidInput('Use --align auto.')
+  if (tolerance !== undefined && !/^\d+(?:\.\d+)?$/u.test(tolerance))
+    throw invalidInput('Use a number from 0 for --tolerance.')
   if (output !== undefined) {
     if (extname(output).toLowerCase() !== '.png' || output.length > 1024)
       throw invalidInput('Choose a short new .png name for --output.')
@@ -45,7 +48,15 @@ export async function compareCommand(args: string[], signal: AbortSignal) {
     resolve: (given) => localInput(commandInput(path), given),
     select,
   })
-  const steps = checkProgram(program)
+  const steps = checkProgram([
+    {
+      compare: {
+        with: { open: { file: 'before' } },
+        ...(align ? { align } : {}),
+        ...(tolerance === undefined ? {} : { tolerance: Number(tolerance) }),
+      },
+    },
+  ])
   const inputs = new Map([['before', input(before)]])
   const wants: Want[] = [{ kind: 'table' }, ...(output ? [{ kind: 'file' } as const] : [])]
   const { answers } = await runTogether(

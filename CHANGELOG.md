@@ -7,8 +7,8 @@ All notable changes to PureJsImage are documented in this file.
 ### Added
 
 - See [what a model sees](docs/view-tool.md) and [what changed](docs/compare-tool.md) in your browser. Save the pictures and comparison table locally.
-- [Compare pictures](docs/locate.md#compare-after-alignment) to find local edits after resizing or compression. Set `tolerance: 0` to see every pixel difference.
-- [Find copies](docs/find-copies.md) in a folder, PDF, PSD or TIFF. Ask where a picture occurs with `findCopies(folder, { of, index })`. Open a match with `openView(place.picture)`. Check `notes` for skipped candidates and `links` for likely separate shots. Make a contact sheet with `purejsimage copies`.
+- [Compare pictures](docs/locate.md#compare-after-alignment) to find local edits after resizing or compression. Set `tolerance: 0` to see every pixel difference. `purejsimage compare` takes `--align auto` and `--tolerance`.
+- [Find copies](docs/find-copies.md) in a folder, PDF, PSD or TIFF. Ask where a picture occurs with `findCopies(folder, { of, index })`. Open a match with `openView(place.picture)`. Check `notes` for skipped candidates and `links` for likely separate shots. `purejsimage copies FOLDER --of PICTURE` answers the same question in a shell, and `--sheet` writes a contact sheet.
 - `purejsimage view FILE`, and `openView` in code, for coding agents and models that look at
   pictures. It writes an overview that the model gets without further shrinking. The JSON says what
   is too small to see, gives the formula from the picture to pixels of the file, and names the

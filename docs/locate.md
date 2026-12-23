@@ -84,6 +84,9 @@ console.log(table.report)
 for (const place of table.rows().slice(1)) console.log(place)
 ```
 
+The shell command `purejsimage compare after.png before.jpg --align auto --output changes.png`
+prints the same numbers and writes the difference panel.
+
 Try saving the same photo as a JPEG. The first row can show differences at almost every pixel.
 If no local change stands out, the table has just that row. Add a solid square to the photo and
 save it again. Look for its position in the next row and in the difference panel of `changes.look()`.

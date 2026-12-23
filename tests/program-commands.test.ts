@@ -249,6 +249,20 @@ describe('compare command', () => {
     expect(facts).not.toHaveProperty('changes')
   })
 
+  it('lines up a smaller copy, and takes a tolerance', async () => {
+    const small = join(folder, 'small.png')
+    const photo = 'docs-astro/public/demo-data/app/harbor.png'
+    await convertCommand([photo, small, '--width', '480'], signal)
+    await expect(run(photo, small)).rejects.toThrow('align')
+    const facts = await run(photo, small, '--align', 'auto')
+    expect(facts).toMatchObject({ similarity: expect.closeTo(1, 1) })
+    expect(facts).not.toHaveProperty('changes')
+    const loose = await run(before, after, '--tolerance', '255')
+    expect(loose).toMatchObject({ different: 0 })
+    await expect(run(before, after, '--align', 'yes')).rejects.toThrow('Use --align auto')
+    await expect(run(before, after, '--tolerance', 'few')).rejects.toThrow('--tolerance')
+  })
+
   it('says what it needs', async () => {
     await expect(run(before)).rejects.toThrow('Use purejsimage compare BEFORE AFTER')
     await expect(run(before, after, '--output', 'a.jpg')).rejects.toThrow('new .png name')

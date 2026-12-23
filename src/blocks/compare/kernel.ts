@@ -233,7 +233,9 @@ export function connect(whole: Step, values: OperationJsonObject, context: Conte
               scale < lessDetail
                 ? ` "with" is ${Number((1 / scale).toPrecision(3))} times smaller, so detail that it cannot hold is left out of the comparison.`
                 : ''
-            return new Finding(`${kind}. ${reason}${less}`)
+            return new Finding(
+              `${kind === 'copy' ? 'One picture is a copy of the other. ' : ''}${reason}${less}`,
+            )
           }),
         }
       : {}),

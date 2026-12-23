@@ -125,6 +125,16 @@ it('updates a folder index, reports failures and makes a sheet', async () => {
       new AbortController().signal,
     )
     expect(report.notes[0]).toContain('Rebuilt')
+    const ask = (...args: string[]) =>
+      copiesCommand([folder, ...args], new AbortController().signal)
+    const asked = await ask('--of', path('a.png'), '--index', index, '--max-checks', '5')
+    expect(asked.places.map((p) => [p.picture, p.kind])).toEqual([
+      [{ file: path('a.png') }, 'identical'],
+      [{ file: path('c.png') }, 'identical'],
+    ])
+    expect(asked.groups).toEqual([])
+    await expect(ask('--of', path('a.png'), '--sheet', path('b.png'))).rejects.toThrow('--sheet')
+    await expect(ask('--max-checks', '5')).rejects.toThrow('--of PICTURE')
     expect((await (await library.open(await readFile(path('out.png')))).metadata()).width).toBe(320)
     await writeFile(path('a.png'), await photo(texture(7)).png().toBuffer({}))
     expect((await findCopies(folder, { index })).groups).toEqual([])

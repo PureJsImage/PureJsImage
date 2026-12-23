@@ -2,6 +2,7 @@ import { resolve } from 'node:path'
 import { commandArguments, onceEach } from '../cli/arguments.ts'
 import { checkNewFile, writeFiles } from '../cli/files.ts'
 import { invalidInput } from '../errors.ts'
+import { indexArgument } from '../inspect/cli.ts'
 import { previewLibrary } from '../inspect/preview.ts'
 import { reduce } from '../locate/features.ts'
 import { nodePlatform } from '../node-platform.ts'
@@ -46,12 +47,20 @@ export async function copiesCommand(args: string[], signal: AbortSignal) {
   const { values, positionals, tokens } = commandArguments('copies', args, {
     index: { type: 'string' },
     sheet: { type: 'string' },
+    of: { type: 'string' },
+    'max-checks': { type: 'string' },
   })
   onceEach(tokens, [])
   const [folder] = positionals
-  const { index, sheet: path } = values
+  const { index, sheet: path, of, 'max-checks': checks } = values
   if (!folder || positionals.length !== 1)
-    throw invalidInput('Use purejsimage copies FOLDER [--index FILE] [--sheet NEW.png].')
+    throw invalidInput(
+      'Use purejsimage copies FOLDER [--of PICTURE] [--index FILE] [--sheet NEW.png].',
+    )
+  if (of !== undefined && path !== undefined)
+    throw invalidInput('Use --sheet without --of. The sheet shows groups of copies.')
+  if (checks !== undefined && of === undefined)
+    throw invalidInput('Use --max-checks together with --of PICTURE.')
   if (path !== undefined) {
     if (!/\.png$/i.test(path) || (index && resolve(index) === resolve(path)))
       throw invalidInput('Choose a separate .png file for the contact sheet.')
@@ -60,6 +69,8 @@ export async function copiesCommand(args: string[], signal: AbortSignal) {
   const { cache, report } = await scan(folder, {
     signal,
     ...(index !== undefined ? { index } : {}),
+    ...(of !== undefined ? { of } : {}),
+    ...(checks !== undefined ? { maxChecks: indexArgument(checks, '--max-checks') } : {}),
   })
   if (path)
     await writeFiles([{ path, data: await sheet(report.groups, cache.entries, signal) }], signal)

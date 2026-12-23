@@ -99,11 +99,17 @@ const usage = {
     about: ['measurement', 'inspection'],
   },
   copies: {
-    line: 'copies FOLDER: group copies and list shared parts',
-    commands: ['copies FOLDER [--index FILE] [--sheet NEW.png]'],
-    examples: ['purejsimage copies photos --index photos.index --sheet groups.png'],
+    line: 'copies FOLDER: group copies, or find every place of one picture',
+    commands: [
+      'copies FOLDER [--index FILE] [--sheet NEW.png]',
+      'copies FOLDER --of PICTURE [--index FILE] [--max-checks N]',
+    ],
+    examples: [
+      'purejsimage copies photos --index photos.index --sheet groups.png',
+      'purejsimage copies papers --of figure.png --index papers.index',
+    ],
     result:
-      'Print file facts, links, groups and failures. Reuse the index for this folder. Each group starts on a new row of the sheet.',
+      'Print file facts, links, groups and failures. Reuse the index for this folder. Each group starts on a new row of the sheet. With --of, print places: the file, the page or figure in it, and the box. Read notes for candidates that were not checked.',
   },
   locate: {
     line: 'locate PART WHOLE: find one picture in another',
@@ -114,10 +120,15 @@ const usage = {
   },
   compare: {
     line: 'compare BEFORE AFTER: how much of an image changed, and where',
-    commands: [`compare BEFORE AFTER [--output NEW.png] ${selectionFlags} [--region X,Y,W,H]`],
-    examples: ['purejsimage compare before.png after.png --output difference.png'],
+    commands: [
+      `compare BEFORE AFTER [--output NEW.png] [--align auto] [--tolerance N] ${selectionFlags} [--region X,Y,W,H]`,
+    ],
+    examples: [
+      'purejsimage compare before.png after.png --output difference.png',
+      'purejsimage compare original.png small.jpg --align auto',
+    ],
     result:
-      'Print the share of pixels that differ, the mean and largest difference, the similarity and up to five changed rectangles. The picture shows BEFORE, AFTER and the difference. Images that differ exit 0. The selection applies to both files.',
+      'Print the share of pixels that differ, the mean and largest difference, the similarity and up to five changed rectangles. The picture shows BEFORE, AFTER and the difference. Images that differ exit 0. The selection applies to both files. Use --align auto for a resized, cropped or turned copy. Compression noise is not listed as a change. Use --tolerance 0 to count every difference.',
   },
   blocks: {
     line: 'blocks [NAME]: the steps for a program, or everything about one of them',
