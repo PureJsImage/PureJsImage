@@ -171,7 +171,7 @@ it('bounds 512 damaged ZIP streams in the merged picture', async () => {
   })
   let seed = 152
   let rejected = 0
-  for (let i = 0; i < 512; i++) {
+  const check = async () => {
     seed = (Math.imul(1664525, seed) + 1013904223) >>> 0
     const input = sample.slice()
     const at = 40 + (seed % (input.length - 40))
@@ -183,5 +183,7 @@ it('bounds 512 damaged ZIP streams in the merged picture', async () => {
       rejected++
     }
   }
+  // Keep up to four short zlib reads in flight.
+  for (let batch = 0; batch < 128; batch++) await Promise.all([check(), check(), check(), check()])
   expect(rejected).toBeGreaterThan(400)
 }, 3000)
