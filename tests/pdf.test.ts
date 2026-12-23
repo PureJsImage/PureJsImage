@@ -89,24 +89,53 @@ it('composes strips, nested forms, inline images and masks', async () => {
   expect(await samples(pdf(draw, gray('\0\0', '/Mask 6 0 R'), '', [stencil]))).toEqual(blackWhite)
   expect(await samples(pdf(draw, gray('\0\x11', '/Mask [17 17]')))).toEqual(blackWhite)
 })
-it('shows a figure with a mask on white, like a page', async () => {
+it('keeps the transparency of a figure with a mask', async () => {
   const figure = (dict: string, mask?: Parameters<typeof pdf>[1], bytes = '\0\0') =>
     samples(pdf(`${draw} BT (text) Tj ET`, gray(bytes, dict), '', mask ? [mask] : []), {
       dataset: 0,
     })
-  const half = [127, 127, 127, 255, 255, 255]
-  expect(await figure('/SMask 6 0 R', gray('\x80\0'))).toEqual(half)
-  // The color is mixed with black already, so only white is added.
-  expect(await figure('/SMask 6 0 R', gray('\x80\0', '/Matte [0]'))).toEqual(half)
+  // What cannot be seen at all is white, for programs that ignore the opacity.
+  const hidden = [255, 255, 255, 0]
+  expect(await figure('/SMask 6 0 R', gray('\x80\0'))).toEqual([0, 0, 0, 128, ...hidden])
+  // The stored color is mixed with black already: 64 at half opacity was 128.
+  expect(await figure('/SMask 6 0 R', gray('\x80\0', '/Matte [0]'), '\x40\0')).toEqual([
+    128,
+    128,
+    128,
+    128,
+    ...hidden,
+  ])
   const stencil = streamObject('/Subtype/Image/Width 2/Height 1/ImageMask true', '\x40')
-  expect(await figure('/Mask 6 0 R', stencil)).toEqual(blackWhite)
-  expect(await figure('/Mask [17 17]', undefined, '\0\x11')).toEqual(blackWhite)
+  expect(await figure('/Mask 6 0 R', stencil)).toEqual([0, 0, 0, 255, ...hidden])
+  expect(await figure('/Mask [17 17]', undefined, '\0\x11')).toEqual([0, 0, 0, 255, ...hidden])
   // A mask of another size covers the same rectangle. Two of its samples share one pixel here.
   const wide = streamObject(
     '/Subtype/Image/Width 4/Height 1/BitsPerComponent 8/ColorSpace/DeviceGray',
     '\xff\xff\xff\0',
   )
-  expect(await figure('/SMask 6 0 R', wide)).toEqual([0, 0, 0, 128, 128, 128])
+  expect(await figure('/SMask 6 0 R', wide)).toEqual([0, 0, 0, 255, 0, 0, 0, 128])
+})
+it('saves a logo with its transparency and says when the format has none', async () => {
+  const file = pdf(`${draw} BT (text) Tj ET`, gray('\0\0', '/SMask 6 0 R'), '', [gray('\x80\0')])
+  const png = await convert(file, { dataset: 0, format: 'png' })
+  expect(png).toMatchObject({ width: 2, height: 1, changes: [] })
+  expect([...(await sharp(png.bytes).raw().toBuffer())]).toEqual([0, 0, 0, 128, 255, 255, 255, 0])
+  const jpeg = await convert(file, { dataset: 0, format: 'jpeg', quality: 100 })
+  expect(jpeg.changes.map(({ code }) => code)).toContain('ALPHA_FLATTENED')
+  expect((await sharp(jpeg.bytes).raw().toBuffer())[0]).toBeGreaterThan(110)
+  // Two reads of one column each come from the same decoded figure.
+  const dataset = await (await openPdf(file)).select({ dataset: 0 })
+  for (const [x, expected] of [
+    [0, [0, 0, 0, 128]],
+    [1, [255, 255, 255, 0]],
+  ] as const)
+    for await (const { data } of dataset.readPlane({
+      displayAxes: ['x', 'y'],
+      fixedIndices: [],
+      x,
+      width: 1,
+    }))
+      expect([...data]).toEqual(expected)
 })
 it('unpacks samples, indexed color, tints and PDF stream filters', async () => {
   for (const [bits, bytes] of [
@@ -471,7 +500,7 @@ it('refuses scans that depend on optional layer visibility', async () => {
 it('lets a soft mask override a color key on a page and a figure', async () => {
   const file = pdf(draw, gray('\0\0', '/SMask 6 0 R /Mask[0 0]'), '', [gray('\xff\0')])
   expect(await samples(file)).toEqual(blackWhite)
-  expect(await samples(file, { dataset: 0 })).toEqual(blackWhite)
+  expect(await samples(file, { dataset: 0 })).toEqual([0, 0, 0, 255, 255, 255, 255, 0])
 })
 
 it('refuses a JPEG color key instead of showing the hidden pixels', async () => {
@@ -499,7 +528,7 @@ it('rejects a short soft mask instead of turning missing pixels white', async ()
 it('clamps the result when a preblended white pixel rounds above white', async () => {
   const file = pdf(draw, gray('\x81\x80', '/SMask 6 0 R'), '', [gray('\x80\x80', '/Matte [0]')])
   expect((await inspect(file)).pdf?.pages[0]?.scan).toBe(false)
-  expect(await samples(file, { dataset: 0 })).toEqual(Array(6).fill(255))
+  expect(await samples(file, { dataset: 0 })).toEqual(Array(2).fill([255, 255, 255, 128]).flat())
 })
 
 it('clips the crop box to the physical page before rotating it', async () => {

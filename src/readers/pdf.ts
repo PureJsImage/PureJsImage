@@ -14,7 +14,7 @@ import { arrayDocument, type ScientificOpenContext } from '../scientific/reader.
 import { createImageSource, type ImageInput, readExactly, withSourceSession } from '../source.ts'
 import { File } from './pdf/file.ts'
 import { bounds, type Figure, type Page, type Picture, pageSize, readPages } from './pdf/pages.ts'
-import { compose, compressedRgb, decode, masked, onWhite, plain } from './pdf/pixels.ts'
+import { compose, compressedRgb, decode, masked, plain, withOpacity } from './pdf/pixels.ts'
 import { bad, bound, name } from './pdf/syntax.ts'
 
 export type { Page as PdfPage, Picture as PdfPicture }
@@ -69,6 +69,8 @@ interface Cache {
   top?: number
   strips?: { nextRow: number; height: number; rows: ReturnType<typeof compressedRgb> }
   data?: Uint8Array
+  /** The opacity of a figure with a mask, for the same pixels as `data`. */
+  alpha?: Uint8Array | undefined
 }
 function dataset(
   cache: Cache,
@@ -99,6 +101,7 @@ function dataset(
       { id: 'r', name: 'Red', kind: 'red' },
       { id: 'g', name: 'Green', kind: 'green' },
       { id: 'b', name: 'Blue', kind: 'blue' },
+      ...(mask ? [{ id: 'a', name: 'Alpha', kind: 'alpha' } as const] : []),
     ],
     ...(jpeg
       ? {
@@ -127,7 +130,9 @@ function dataset(
       const across = Math.ceil(width / scale),
         down = Math.ceil(height / scale)
       const crop = jpeg && !mask && scale === 1 && w * h < (across * down) / 8
-      const max = Math.min(limits.maxPixels, limits.maxWorkingBytes / 3, limits.maxDecodedBytes / 3)
+      const samples = mask ? 4 : 3
+      const { maxPixels, maxWorkingBytes, maxDecodedBytes } = limits
+      const max = Math.min(maxPixels, maxWorkingBytes / samples, maxDecodedBytes / samples)
       bound((crop ? w * h : across * down) <= max)
       const top = cache.top ?? 0
       let data =
@@ -142,6 +147,7 @@ function dataset(
         stride = across * 3
       if (!data) {
         delete cache.data
+        delete cache.alpha
         // Image programs visit adjacent tiles from left to right. Read one
         // strip at a time and continue the JPEG while requests stay in order.
         const strip = crop && x === 0 && w >= 128 && across * h <= Math.min(max, (4 << 20) / 3)
@@ -164,12 +170,14 @@ function dataset(
             data = part.value
             if (y + h < down) next = { nextRow: y + h, height: h, rows }
             else await rows.return()
+          } else if (mask) {
+            const { pixels, alpha } = await withOpacity(file, first, scale)
+            data = pixels
+            cache.alpha = alpha
           } else
-            data = mask
-              ? await onWhite(file, first, scale)
-              : direct
-                ? (await decode(file, first, false, scale, region)).pixels
-                : await compose(file, page, layers)
+            data = direct
+              ? (await decode(file, first, false, scale, region)).pixels
+              : await compose(file, page, layers)
         } catch (e) {
           if (e instanceof ImageError) throw e
           bad()
@@ -187,6 +195,20 @@ function dataset(
         }
       }
       throwIfAborted(signal)
+      const { alpha } = cache
+      if (mask && alpha) {
+        const part = new Uint8Array(w * h * 4)
+        for (let row = 0, to = 0; row < h; row++)
+          for (let i = offset + row * across, end = i + w; i < end; i++) {
+            part[to++] = data[i * 3] ?? 0
+            part[to++] = data[i * 3 + 1] ?? 0
+            part[to++] = data[i * 3 + 2] ?? 0
+            part[to++] = alpha[i] ?? 0
+          }
+        const format = { sampleType: 'uint8', channels: 4, planar: false } as const
+        yield { x, y, width: w, height: h, stride: w * 4, format, data: part }
+        return
+      }
       yield {
         x,
         y,

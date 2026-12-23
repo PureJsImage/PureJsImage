@@ -18,19 +18,19 @@ const totals = {
   within: 0,
   differentFiles: 0,
 }
-/** Lay the reference on white with its mask, which pdfimages writes as the next picture. */
-async function onWhite(picture: Buffer, path: string, width: number, height: number) {
-  const mask = await sharp(path)
-    .resize(width, height, { fit: 'fill' })
+/** Lay a picture on white. `opacity` has one byte for each pixel. */
+const onWhite = (picture: Uint8Array, opacity: Uint8Array) =>
+  picture.map((value, i) => {
+    const share = (opacity[Math.floor(i / 3)] ?? 0) / 255
+    return Math.round(value * share + 255 * (1 - share))
+  })
+/** The mask that pdfimages writes as the next picture. White is visible in both kinds of mask. */
+const maskOf = (path: string, width: number, height: number, hard: boolean) =>
+  sharp(path)
+    .resize(width, height, hard ? { fit: 'fill', kernel: 'nearest' } : { fit: 'fill' })
     .toColourspace('b-w')
     .raw()
     .toBuffer()
-  for (let i = 0; i < picture.length; i++) {
-    const share = (mask[Math.floor(i / 3)] ?? 0) / 255
-    picture[i] = Math.round((picture[i] ?? 0) * share + 255 * (1 - share))
-  }
-  return picture
-}
 const command = (tool: string, args: string[]) =>
   execFileSync(tool, args, {
     stdio: ['ignore', 'pipe', 'ignore'],
@@ -128,9 +128,20 @@ for (const [index, path] of files.entries()) {
                 .raw()
                 .toBuffer()
               const next = rowsOf[rowsOf.indexOf(row) + 1]
-              const reference =
-                next?.[2] === 'smask' ? await onWhite(stored, at(seq + 1), width, height) : stored
-              const why = difference(data, reference, false)
+              const kind = next?.[2]
+              const mask =
+                kind === 'smask' || kind === 'mask'
+                  ? await maskOf(at(seq + 1), width, height, kind === 'mask')
+                  : undefined
+              const seen = data.length === width * height * 4
+              if (mask && !seen) fail(`dataset ${dataset} has no opacity`)
+              const own = seen
+                ? onWhite(
+                    data.filter((_, i) => i % 4 < 3),
+                    data.filter((_, i) => i % 4 === 3),
+                  )
+                : data
+              const why = difference(own, mask ? onWhite(stored, mask) : stored, false)
               if (why) fail(`dataset ${dataset} ${why}`)
               else totals.exact++
             } catch (e) {
