@@ -50,7 +50,7 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Fixed
 
-- PSD ZIP errors suggest another compression. A separate ZIP stream for each channel can cause this error even when the file is intact.
+- Keep pale colors in single-layer [PSD and PSB](docs/psd.md) exports from ImageMagick. The report warns when the reader has to guess whether the writer mixed in white.
 - DNG previews and region reads use the default crop even when the embedded JPEG is larger.
 - PSD reports distinguish faint layers from transparent ones and nearly full opacity from full opacity.
 - Reduced JPEG 2000 and HTJ2K images keep the correct rows and columns when the image starts between samples of the smaller grid.

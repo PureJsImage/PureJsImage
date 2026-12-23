@@ -119,3 +119,35 @@ test('reads a merged PSD with a ZIP stream per channel', async ({ page }) => {
   )
   expect([...PNG.sync.read(Buffer.from(value)).data]).toEqual([1, 2, 3, 255, 254, 253, 252, 255])
 })
+
+test('keeps straight color in a pale layer and its merged ZIP picture', async ({ page }) => {
+  await loadBundles(page, { convertPsd: 'src/convert/index.ts' })
+  const planes = [200, 190, 180, 127].map((value) => Uint8Array.of(value))
+  const file = makePsd({
+    width: 1,
+    height: 1,
+    compression: 2,
+    separate: true,
+    transparent: true,
+    planes,
+    layers: [
+      {
+        name: 'L1',
+        width: 1,
+        height: 1,
+        channels: planes.map((p, i) => [i === 3 ? -1 : i, p] as const),
+      },
+    ],
+  })
+  const result = await page.evaluate(
+    async (bytes) => {
+      const { bytes: png, report } = await convertPsd.convert(Uint8Array.from(bytes), {
+        format: 'png',
+      })
+      return { png: [...png], report }
+    },
+    [...file],
+  )
+  expect([...PNG.sync.read(Buffer.from(result.png)).data]).toEqual([200, 190, 180, 127])
+  expect(result.report).toContain('mixed with white')
+})
