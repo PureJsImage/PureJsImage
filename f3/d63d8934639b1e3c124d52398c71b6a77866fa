@@ -1,0 +1,65 @@
+.github/workflows/image-relations.yml
+  s_2e5ebeda0985de::t_6a18730d7456c3 1-102
+CHANGELOG.md
+  s_2e5ebeda0985de::t_94eb6d9ffb8664 59-60
+benchmark/image-relations/README.md
+  s_2e5ebeda0985de::t_52e65f7a8802b1 1-149
+benchmark/image-relations/check.ts
+  s_2e5ebeda0985de::t_685cc343f7816c 1-225
+benchmark/image-relations/check/compare.ts
+  s_2e5ebeda0985de::t_451c0dd8f01374 1-206
+benchmark/image-relations/check/copies.ts
+  s_2e5ebeda0985de::t_e0435202825fe8 1-394
+benchmark/image-relations/check/draw.ts
+  s_2e5ebeda0985de::t_f8259b0b1d3cc1 1-192
+benchmark/image-relations/check/edits.ts
+  s_2e5ebeda0985de::t_483d27aa1bb035 1-370
+benchmark/image-relations/check/fetch.ts
+  s_2e5ebeda0985de::t_6a853000174b9a 1-47
+benchmark/image-relations/check/inputs.ts
+  s_2e5ebeda0985de::t_813f7c5ef02104 1-77
+benchmark/image-relations/check/locate.ts
+  s_2e5ebeda0985de::t_1db1a34a728dfe 1-209
+benchmark/image-relations/check/npy.ts
+  s_2e5ebeda0985de::t_096250d6ba128e 1-9
+benchmark/image-relations/check/parts.ts
+  s_2e5ebeda0985de::t_42367314a19ffe 1-17
+benchmark/image-relations/check/random.ts
+  s_2e5ebeda0985de::t_39fecd9f743916 1-35
+benchmark/image-relations/check/scans.ts
+  s_2e5ebeda0985de::t_595503b08100b0 1-151
+benchmark/image-relations/check/score.ts
+  s_2e5ebeda0985de::t_797d33d4f201f8 1-145
+benchmark/image-relations/check/small-edits.ts
+  s_2e5ebeda0985de::t_0cf3af84c1ecba 1-118
+benchmark/image-relations/check/sources.json
+  s_2e5ebeda0985de::t_a3fddb130b8c4c 1-928
+benchmark/image-relations/check/task.ts
+  s_2e5ebeda0985de::t_1b85de7fc71620 1-15
+benchmark/image-relations/check/view.ts
+  s_2e5ebeda0985de::t_3341f273946bfa 1-339
+benchmark/image-relations/check/worker.ts
+  s_2e5ebeda0985de::t_7f9aa7e9942468 1-30
+benchmark/image-relations/expected.json
+  s_2e5ebeda0985de::t_9dd9d254ea02dd 1-939
+docs/ci.md
+  s_2e5ebeda0985de::t_8202400a39281c 57-66
+tests/image-relations-check.test.ts
+  s_2e5ebeda0985de::t_a0a694d4bc2c9e 1-58
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f3d63d8934639b1e3c124d52398c71b6a77866fa",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
