@@ -14,13 +14,13 @@ read only. Import it from `purejsimage/codecs/psd`. It is not part of `allCodecs
 - [x] 1, 8, 16 and 32 bits for each sample, with 32-bit light changed to sRGB
 - [x] Raw, PackBits, ZIP and ZIP with prediction
 - [x] Transparency of the picture, told apart from saved selections
-- [x] White taken out of partly transparent pixels when the program mixed it in
+- [x] White removed from partly transparent Photoshop pixels. For other writers the reader estimates whether white was mixed in
 - [x] ICC profile, resolution, EXIF and XMP
 - [x] A message in place of the blank picture of a file saved without "Maximize Compatibility"
 - [x] Region decode in bands of rows
 - [ ] Colors of duotone inks and spot colors
 - [ ] Values above white in 32-bit files for display output
-- [ ] ZIP data with a separate stream for each channel, as ImageMagick writes it
+- [x] ZIP data with a separate stream for each channel, as ImageMagick writes it
 
 ## Layers
 

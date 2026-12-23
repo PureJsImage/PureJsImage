@@ -6001,8 +6001,8 @@
         "label": "No"
       },
       "boundary": "The merged picture and single layers with pixels. No blending of layers, no layer effects, no drawing of text or adjustments, and no writing. Excluded from allCodecs.",
-      "description": "Reads PSD and PSB with 1, 8, 16 and 32 bits for each sample in bitmap, gray, duotone (as gray), indexed, RGB, CMYK and Lab. Handles raw, PackBits, ZIP and ZIP with prediction. inspect lists the layers with name, kind, place, opacity, blend mode, groups and effects. The dataset option of inspect, convert, preview and openImage opens one layer with its transparency and mask. A file without a merged picture is reported, and its blank stored picture is never returned. Multichannel files open one channel at a time.",
-      "memory": "Rows are read and decoded in bands of up to 64 rows. The list of layers is read in one pass and keeps a few numbers and the name of each layer. A crop in a ZIP picture unpacks the rows above it.",
+      "description": "Reads PSD and PSB with 1, 8, 16 and 32 bits for each sample in bitmap, gray, duotone (as gray), indexed, RGB, CMYK and Lab. Handles raw and PackBits. ZIP with or without prediction needs DecompressionStream with deflate. inspect lists the layers with name, kind, place, opacity, blend mode, groups and effects. The dataset option of inspect, convert, preview and openImage opens one layer with its transparency and mask. A file without a merged picture is reported, and its blank stored picture is never returned. Multichannel files open one channel at a time.",
+      "memory": "Rows are read and decoded in bands of up to 64 rows. The list of layers is read in one pass and keeps a few numbers and the name of each layer. The check for white can sample rows outside a crop. A crop in a ZIP picture unpacks the rows above it. A scan with a 64 KiB buffer locates separate channel streams.",
       "recommendation": "Thumbnails and web copies of Photoshop files, and reading what the layers hold. Use an image editor to change or write PSD files.",
       "evidence": [
         "tests/psd.test.ts",
@@ -6045,7 +6045,7 @@
         },
         {
           "status": "supported",
-          "text": "White taken out of partly transparent pixels when the program mixed it in"
+          "text": "White removed from partly transparent Photoshop pixels. For other writers the reader estimates whether white was mixed in"
         },
         {
           "status": "supported",
@@ -6068,7 +6068,7 @@
           "text": "Values above white in 32-bit files for display output"
         },
         {
-          "status": "planned",
+          "status": "supported",
           "text": "ZIP data with a separate stream for each channel, as ImageMagick writes it"
         },
         {
@@ -8309,7 +8309,7 @@
       "resourceModel": "single",
       "datasetKinds": ["image"],
       "directRangeReads": true,
-      "boundary": "Experimental. Read stored Bayer or LinearRaw samples from classic DNG strips and tiles. Supports uncompressed, lossless JPEG, Deflate with floating point prediction, baseline lossy JPEG and selected JPEG XL data. Conversion uses a matching JPEG preview or develops the raw image with a simple sRGB curve. Camera edits and some opcodes are omitted. No writing or proprietary camera formats.",
+      "boundary": "Experimental. Read stored Bayer or LinearRaw samples from classic DNG strips and tiles. Supports uncompressed, lossless JPEG, Deflate with floating point prediction, baseline lossy JPEG and selected JPEG XL data. Conversion uses a matching JPEG preview or develops the raw image with an sRGB curve. A smaller preview can guide brightness. Development handles radial shading. Camera edits and some opcodes are omitted. No writing or proprietary camera formats.",
       "evidence": ["tests/scientific-dng.test.ts", "browser-tests/scientific-dng.pw.ts"],
       "fixtures": [
         "tests/fixtures/dng/generate.ts",
