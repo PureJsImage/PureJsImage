@@ -2,6 +2,8 @@
 
 ## Quick Answer
 
+`findCopies` finds a picture that was resized, cropped, recolored, mirrored or turned by any angle, also as
+a small part of another one. It reads photos, PDF scans and figures, PSD layers and TIFF pages.
 [Try it in your browser](https://purejsimage.com/copies/), or run
 `purejsimage copies photos --index photos.index --sheet groups.png`.
 The command prints JSON. Each group starts on a new row of the gray contact sheet.
@@ -26,8 +28,7 @@ console.log('Reused', report.reused)
 The two names should appear in one group with a `bytes` link. Run it again.
 Expect two reused files. A list can contain paths or named paths such as
 `{ name: 'a.jpg', input: '/photos/a.jpg' }`.
-Pass an `AbortSignal` as `signal` to cancel. The phases are `read`, `index`,
-`search` and `verify`.
+Pass an `AbortSignal` as `signal` to cancel.
 
 ## Find one picture
 
@@ -59,9 +60,8 @@ The four `corners` trace the query in that picture's pixels. The integer
 Check [`kind`](#read-the-links) before acting.
 
 A question returns matches in `files` and leaves `groups` and `links` empty.
-It follows links to other versions. For up to 512 entries, it also searches
-the thumbnails of pictures over 512 pixels on the long side for small photos,
-upright or turned 90 degrees.
+It follows links to other versions. If a page shows several objects, cut out
+each one and ask for each.
 
 **An empty list can mean the search stopped early.** Check `unchecked` and
 `notes`. The search can stop after several different pictures fail to match

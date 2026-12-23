@@ -12,7 +12,7 @@ GWY, GSF, X3P, SUR, OPD, PLUX and [more](docs/index.md#scientific-formats).
 | Say what a file is | `inspect` from `purejsimage` | [docs/inspect.md](docs/inspect.md) |
 | View it or read original values | `preview`, `readPoint`, `extract` from `purejsimage/inspect` | [docs/inspect.md](docs/inspect.md) |
 | Look at a large picture, zoom, find a place in it | `openView` from `purejsimage` | [docs/view.md](docs/view.md) |
-| Find where a picture occurs: in another one, a folder, PDFs | `locate`, `findCopies` from `purejsimage` | [docs/find-copies.md](docs/find-copies.md) |
+| Find where a picture occurs, also resized, cropped or turned: in another one, a folder, PDFs, PSD layers | `locate`, `findCopies` from `purejsimage` | [docs/find-copies.md](docs/find-copies.md) |
 | See what changed between two pictures | `openImage(a).compare({ with: b })` | [docs/locate.md](docs/locate.md) |
 | Resize, shrink or change format | `convert` from `purejsimage` | [docs/convert.md](docs/convert.md) |
 | Filter, turn, draw, keep EXIF | `createImageLibrary` from `purejsimage` | [docs/convert.md](docs/convert.md) |
