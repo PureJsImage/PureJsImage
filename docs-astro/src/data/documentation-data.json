@@ -6,12 +6,13 @@
   },
   "support": {
     "experimentalCodecs": ["HEIF / HEIC (experimental)", "PSD / PSB (experimental)"],
-    "scientificReaderCount": 139,
+    "scientificReaderCount": 140,
     "scientificReaderFamilies": [
       {
         "id": "common-raster-whole-slide",
         "label": "Common raster and whole-slide",
         "readerIds": [
+          "purejsimage/dng",
           "purejsimage/exr",
           "purejsimage/png",
           "purejsimage/jpeg",
@@ -216,44 +217,44 @@
   },
   "sizes": {
     "allGeoReaders": {
-      "brotliBytes": 257138,
-      "gzipBytes": 318350,
-      "minifiedBytes": 1013827
+      "brotliBytes": 258798,
+      "gzipBytes": 319772,
+      "minifiedBytes": 1017340
     },
     "allReaders": {
-      "brotliBytes": 503025,
-      "gzipBytes": 640214,
-      "minifiedBytes": 1998186
+      "brotliBytes": 597891,
+      "gzipBytes": 763121,
+      "minifiedBytes": 2351805
     },
     "allStableCodecs": {
-      "brotliBytes": 527597,
-      "gzipBytes": 657027,
-      "minifiedBytes": 1822473
+      "brotliBytes": 532466,
+      "gzipBytes": 663255,
+      "minifiedBytes": 1837146
     },
     "commonWebCodecs": {
-      "brotliBytes": 303541,
-      "gzipBytes": 367826,
-      "minifiedBytes": 964462
+      "brotliBytes": 303752,
+      "gzipBytes": 368020,
+      "minifiedBytes": 965096
     },
     "core": {
-      "brotliBytes": 22039,
-      "gzipBytes": 24518,
-      "minifiedBytes": 68718
+      "brotliBytes": 22711,
+      "gzipBytes": 25265,
+      "minifiedBytes": 71362
     },
     "geoPlatform": {
-      "brotliBytes": 39424,
-      "gzipBytes": 46017,
-      "minifiedBytes": 160756
+      "brotliBytes": 39385,
+      "gzipBytes": 46039,
+      "minifiedBytes": 160811
     },
     "installedPackage": {
-      "bytes": 20767139,
+      "bytes": 22032328,
       "productionPackageCount": 1
     },
     "packageVersion": "0.29.0",
     "scientificPlatform": {
-      "brotliBytes": 81138,
-      "gzipBytes": 95680,
-      "minifiedBytes": 286316
+      "brotliBytes": 81363,
+      "gzipBytes": 95938,
+      "minifiedBytes": 286917
     }
   },
   "ordinary": {
@@ -602,6 +603,25 @@
     }
   },
   "scientificFormats": [
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["image"],
+      "directRangeReads": true,
+      "extensions": ["dng"],
+      "family": "common-raster-whole-slide",
+      "format": "DNG",
+      "id": "purejsimage/dng",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/dng",
+      "resourceModel": "single",
+      "supportBoundary": "Experimental. Read stored Bayer or LinearRaw samples from classic DNG strips and tiles. Supports uncompressed, lossless JPEG, Deflate with floating point prediction, baseline lossy JPEG and selected JPEG XL data. Conversion uses a matching JPEG preview or develops the raw image with a simple sRGB curve. Camera edits and some opcodes are omitted. No writing or proprietary camera formats."
+    },
     {
       "benchmarkCoverage": {
         "baselineFailed": 0,

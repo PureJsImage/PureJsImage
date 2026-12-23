@@ -329,7 +329,7 @@ describe('package contract', () => {
       'node scripts/render-documentation.ts --check',
     )
     expect(packageJson.scripts.size).toContain('npm run build')
-    expect(pureJsImageEntryTargets.find(({ id }) => id === 'core')?.maxMinifiedBytes).toBe(69_000)
+    expect(pureJsImageEntryTargets.find(({ id }) => id === 'core')?.maxMinifiedBytes).toBe(72_000)
     expect(
       pureJsImageEntryTargets.find(({ id }) => id === 'core-execution')?.maxMinifiedBytes,
     ).toBe(104_000)
@@ -381,7 +381,7 @@ describe('package contract', () => {
           maxMinifiedBytes,
         ]),
     ).toEqual([
-      ['analysis-measurements', 433_580, 496_000],
+      ['analysis-measurements', 433_580, 501_000],
       ['analysis-registered', undefined, undefined],
       ['analysis-results', 55_713, 72_427],
       ['analysis-roi', 32_622, 42_409],

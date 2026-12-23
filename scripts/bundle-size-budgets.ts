@@ -14,7 +14,9 @@ export interface BundleSizeBudget {
 export const bundleSizeBudgets: Readonly<Record<string, BundleSizeBudget>> = {
   // 2026-12-22, owner approved: chains check the five new figure blocks and
   // suggest valid keys immediately. Their kernels still load on first use.
-  core: { maxMinifiedBytes: 69_000 },
+  // Owner approved for find, compare and read: raised by 3,000 bytes for the checks of the page
+  // steps, picture addresses, and the short functions locate, openView and findCopies.
+  core: { maxMinifiedBytes: 72_000 },
   // 2026-11-24: raised from 73 KiB to 74 KiB, owner approved, for the opaque RGBA resize path
   // that filters RGB only when the decoder reports every pixel is opaque.
   // 2026-11-24: raised from 74 KiB to 76 KiB, owner approved. A single-file bundle inlines the
@@ -81,7 +83,8 @@ export const bundleSizeBudgets: Readonly<Record<string, BundleSizeBudget>> = {
   // Include gain map edits, parallel Modular and VarDCT groups and the fast color model.
   // 2026-12-22, owner approved: raised by 4,000 bytes for resize, sinks, short root functions
   // and JPEG XL metadata. The single file includes the metadata code loaded on demand.
-  'codec-jpegxl': { baselineMinifiedBytes: 233_093, maxMinifiedBytes: 722_000 },
+  // Owner approved for find, compare and read: raised by 2,000 bytes for the growth of the core.
+  'codec-jpegxl': { baselineMinifiedBytes: 233_093, maxMinifiedBytes: 724_000 },
   // The specialized entry includes the same effort-9 searches and the same encoder input handling.
   // 2026-11-23: raised by 1,000 bytes for the GRAY ICC profile on grayscale JPEG input in
   // lossless keepIcc() output and the effort-7 search conditions, owner approved.
@@ -131,7 +134,9 @@ export const bundleSizeBudgets: Readonly<Record<string, BundleSizeBudget>> = {
   // 2026-12-22, owner approved: raised by 26,000 bytes for ENVI map coordinates, PNG chunks,
   // uncompressed TIFF rows, map coordinates of derived grids, CF scale and offset, swapped plane
   // axes, missing values, JPEG 2000 metadata and decoders that continue at the next row.
-  'geo-readers-all': { baselineMinifiedBytes: 626_956, maxMinifiedBytes: 1_014_000 },
+  // Owner approved for find, compare and read: raised by 5,000 bytes for HTJ2K in the JPEG 2000
+  // reader.
+  'geo-readers-all': { baselineMinifiedBytes: 626_956, maxMinifiedBytes: 1_019_000 },
   'scientific-reader-gsf': { baselineMinifiedBytes: 37_864, maxMinifiedBytes: 50_000 },
   // 2026-12-22, owner approved: the reader checks the coordinate system in
   // the ENVI header and uses it to interpret map positions.
@@ -223,7 +228,9 @@ export const bundleSizeBudgets: Readonly<Record<string, BundleSizeBudget>> = {
   'scientific-reader-plux': { maxMinifiedBytes: 78000 },
   'scientific-reader-vk': { maxMinifiedBytes: 78000 },
   'scientific-reader-sdf': { maxMinifiedBytes: 60000 },
-  'scientific-readers-all': { baselineMinifiedBytes: 844_813, maxMinifiedBytes: 2_300_000 },
+  // Owner approved for find, compare and read: raised by 56,000 bytes for OpenEXR, HTJ2K and DNG,
+  // which brings the JPEG XL decoder.
+  'scientific-readers-all': { baselineMinifiedBytes: 844_813, maxMinifiedBytes: 2_356_000 },
   operations: { baselineMinifiedBytes: 44_252, maxMinifiedBytes: 58_000 },
   analysis: { baselineMinifiedBytes: 270_789, maxMinifiedBytes: 353_000 },
   // The single-file measurement build includes the lazy ENVI reader, pair
@@ -233,7 +240,9 @@ export const bundleSizeBudgets: Readonly<Record<string, BundleSizeBudget>> = {
   // swapped plane axes, larger joined reads, sample conversions and missing ranges.
   // 2026-12-22, owner approved: raised by another 1,000 bytes for the smaller copies in
   // Sentinel-2 products, which make a preview 50 times faster.
-  'analysis-measurements': { baselineMinifiedBytes: 433_580, maxMinifiedBytes: 496_000 },
+  // Owner approved for find, compare and read: raised by 5,000 bytes for HTJ2K in the JPEG 2000
+  // reader.
+  'analysis-measurements': { baselineMinifiedBytes: 433_580, maxMinifiedBytes: 501_000 },
   'analysis-results': { baselineMinifiedBytes: 55_713, maxMinifiedBytes: 72_427 },
   'analysis-roi': { baselineMinifiedBytes: 32_622, maxMinifiedBytes: 42_409 },
   'analysis-runtime': { baselineMinifiedBytes: 57_784, maxMinifiedBytes: 75_120 },
