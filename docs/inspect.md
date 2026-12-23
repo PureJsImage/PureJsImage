@@ -52,7 +52,7 @@ These calls need version 0.29.0 or newer.
 
 ## The report from inspect
 
-A missing path throws an `ImageError`. Otherwise check `status`.
+If a path does not exist, `inspect` throws an `ImageError`. Otherwise check `status`.
 
 | `status` | Meaning |
 | --- | --- |
