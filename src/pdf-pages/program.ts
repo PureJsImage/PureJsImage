@@ -107,6 +107,13 @@ export async function program(
     )
       return
     const ink = stroke ? s.stroke : s.fill
+    if (!group && ink.pattern && (!picture || picture.stencil)) {
+      group = ink.pattern
+      if (ink.settings) {
+        s = { ...s }
+        graphics(file, s, ink.settings, (why) => note(why, shape))
+      }
+    }
     if (!group && ink.none && (!picture || picture.stencil)) return
     if (!group && ink.issue && (!picture || picture.stencil)) note(ink.issue, shape)
     room.take(384)
@@ -405,9 +412,32 @@ export async function program(
           const field = op === op.toLowerCase() ? 'fill' : 'stroke'
           const code = op.toLowerCase()
           if (code === 'cs') s[field] = await inkSpace(file, resources, name(a) ?? bad())
-          else if (code === 'scn' && name(args.at(-1)))
-            s[field] = { rgb: 0, space: 'Pattern', issue: 'Pattern replaced with black' }
-          else {
+          else if (code === 'scn' && name(args.at(-1))) {
+            const value = resource(file, resources, 'Pattern', args.pop())
+            if (!value) {
+              s[field] = { rgb: 0, space: 'Pattern', issue: 'Pattern replaced with black' }
+              break
+            }
+            const obj = stream(value)
+            const d = obj?.dict ?? dict(value)
+            const base = d.has('Matrix')
+              ? multiply(start.matrix, file.nums(d.get('Matrix'), 6))
+              : start.matrix
+            const type = integer(file.get(d.get('PatternType')))
+            if (type === 2) {
+              const { shading } = await import('./shade.ts')
+              const pattern = await shading(
+                file,
+                resources,
+                file.get(d.get('Shading')),
+                base,
+                true,
+                room,
+              )
+              const ext = file.get(d.get('ExtGState'))
+              s[field] = { rgb: 0, space: 'Pattern', pattern, ...(ext && { settings: dict(ext) }) }
+            } else bad()
+          } else {
             const base = code.startsWith('sc')
               ? s[field]
               : await inkSpace(
@@ -419,9 +449,24 @@ export async function program(
           }
           break
         }
-        case 'sh':
-          if (shown) warn('Shading skipped')
+        case 'sh': {
+          if (!shown) break
+          const value = resource(file, resources, 'Shading', a)
+          if (!value) {
+            warn('Shading skipped')
+            break
+          }
+          const { shading } = await import('./shade.ts')
+          const layer = await shading(file, resources, value, m, false, room)
+          add(
+            s,
+            rectangle(identity, region.x, region.y, region.width, region.height).fill(room),
+            false,
+            undefined,
+            layer,
+          )
           break
+        }
         case 'BI':
         case 'Do': {
           const obj =

@@ -2,7 +2,7 @@ import { expect, it } from 'vitest'
 import { openPdfPages } from '../src/pdf-pages/index.ts'
 import { streamObject } from './helpers/pdf.ts'
 import { pageFile } from './helpers/pdf-page.ts'
-import { transparency } from './helpers/pdf-paint.ts'
+import { shadings, transparency } from './helpers/pdf-paint.ts'
 
 type Paper = Awaited<ReturnType<typeof openPdfPages>>
 async function read(input: Uint8Array, options?: Parameters<Paper['draw']>[1]) {
@@ -111,4 +111,31 @@ it('applies an annotation blend to the whole appearance', async () => {
     ),
   )
   expect(p.at()).toBe(0x404000)
+})
+it('evaluates all shading and function types in shading coordinates', async () => {
+  for (const [name, data] of Object.entries(shadings)) {
+    const page = await read(data)
+    expect(page.notes, name).toEqual([])
+    const g = (x: number, y = 50) => page.at(x, y) & 255
+    switch (name) {
+      case 'axial':
+        expect([g(10), g(50), g(90)]).toEqual([0, 130, 255])
+        break
+      case 'radial':
+        expect([g(50), g(99), g(0, 0)]).toEqual([4, 252, 255])
+        break
+      case 'shadingPattern':
+        expect([g(1), g(10), g(50), g(90)]).toEqual([255, 77, 130, 77])
+        break
+      case 'calculator':
+        expect(g(0)).toBe(254)
+        break
+      case 'stitched':
+        expect([g(2), g(97)]).toEqual([13, 13])
+        break
+      default:
+        for (const x of [3, 37, 88])
+          for (const y of [7, 68, 94]) expect(g(x, y), name).toBe(Math.round((x + 0.5) * 2.55))
+    }
+  }
 })

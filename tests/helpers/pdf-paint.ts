@@ -60,3 +60,53 @@ export const transparency = {
     '/Group<</S/Transparency/CS/DeviceRGB>>',
   ),
 }
+
+export function shade(body: string, extras: string[] = [], pattern = false) {
+  return pageFile(
+    pattern ? `/Pattern cs /P scn ${full}` : '/S sh',
+    pattern ? '/Pattern<</P<</PatternType 2/Shading 5 0 R>>>>' : '/Shading<</S 5 0 R>>',
+    [body, ...extras],
+  )
+}
+export const gray = '/ColorSpace/DeviceGray'
+export const linear = '<</FunctionType 2/Domain[0 1]/N 1>>'
+export const axial = `/ShadingType 2${gray}/Coords[25 0 75 0]/Function${linear}`
+export const fields = `${gray}/BitsPerCoordinate 8/BitsPerComponent 8/Decode[0 100 0 100 0 1]`
+const boundary = [
+  0, 0, 85, 0, 170, 0, 255, 0, 255, 85, 255, 170, 255, 255, 170, 255, 85, 255, 0, 255, 0, 170, 0,
+  85,
+]
+const inner = [85, 85, 170, 85, 170, 170, 85, 170]
+export function meshFile(type: number, data: number[], pattern = false) {
+  return shade(
+    streamObject(
+      `/ShadingType ${type}${fields}${type === 5 ? '/VerticesPerRow 2' : '/BitsPerFlag 8'}`,
+      String.fromCharCode(...data),
+    ),
+    [],
+    pattern,
+  )
+}
+export const shadings = {
+  sampled: shade(`<</ShadingType 1${gray}/Matrix[100 0 0 100 0 0]/Function 6 0 R>>`, [
+    streamObject(
+      '/FunctionType 0/Domain[0 1 0 1]/Range[0 1]/Size[2 2]/BitsPerSample 8',
+      '\0\xff\0\xff',
+    ),
+  ]),
+  axial: shade(`<<${axial}/Extend[true false]/Background[.3]>>`),
+  radial: shade(
+    `<</ShadingType 3${gray}/Coords[50 50 0 50 50 50]/Extend[false true]/Function${linear}>>`,
+  ),
+  free: meshFile(4, [0, 0, 0, 0, 0, 255, 0, 255, 0, 0, 255, 0, 1, 255, 255, 255]),
+  lattice: meshFile(5, [0, 0, 0, 255, 0, 255, 0, 255, 0, 255, 255, 255]),
+  coons: meshFile(6, [0, ...boundary, 0, 255, 255, 0]),
+  tensor: meshFile(7, [0, ...boundary, ...inner, 0, 255, 255, 0], true),
+  shadingPattern: shade(`<<${axial}/BBox[5 0 95 100]/Background[.3]>>`, [], true),
+  calculator: shade(`<</ShadingType 2${gray}/Coords[0 0 100 0]/Function 6 0 R>>`, [
+    streamObject('/FunctionType 4/Domain[0 1]/Range[0 1]', '{ 1 exch sub }'),
+  ]),
+  stitched: shade(
+    `<</ShadingType 2${gray}/Coords[0 0 100 0]/Function<</FunctionType 3/Domain[0 1]/Functions[${linear} ${linear}]/Bounds[.5]/Encode[0 1 1 0]>>>>`,
+  ),
+}

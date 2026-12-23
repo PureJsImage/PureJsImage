@@ -35,7 +35,7 @@ function backdrop(s: Surface, p: number) {
   )
 }
 
-function put(s: Surface, p: number, rgb: number, a: number, f: number, mode: number) {
+export function put(s: Surface, p: number, rgb: number, a: number, f: number, mode: number) {
   const i = p * 3
   let r = (rgb >> 16) & 255,
     g = (rgb >> 8) & 255,
@@ -60,6 +60,12 @@ function put(s: Surface, p: number, rgb: number, a: number, f: number, mode: num
   dst[i + 1] = Math.round((Number(dst[i + 1]) * old + g * 255 * a) / total)
   dst[i + 2] = Math.round((Number(dst[i + 2]) * old + b * 255 * a) / total)
 }
+
+export interface Target extends Surface {
+  alpha: Uint8Array
+  shape: Uint8Array
+}
+export type Paint = (painter: Painter, target: Target, space: Uint8Array) => void
 
 export function scratch(marks: Mark[]) {
   let bytes = 0
@@ -91,7 +97,7 @@ export class Painter {
       alpha = space.subarray(n * 3, n * 4),
       shape = space.subarray(n * 4, n * 5)
     space.fill(0, 0, n * 5)
-    const result: Surface = { area, rgb, alpha, shape, knockout }
+    const result: Target = { area, rgb, alpha, shape, knockout }
     if (!isolated) {
       const back = space.subarray(n * 5, n * 9)
       result.back = back
@@ -113,6 +119,7 @@ export class Painter {
       }
     }
     const rest = space.subarray(n * (isolated ? 5 : 9))
+    group.paint?.(this, result, rest)
     this.scanner.spend(group.marks.length)
     for (const m of group.marks) this.draw(m, result, rest)
     return result

@@ -6,7 +6,7 @@ import { bad, bound, type Dict, dict, integer, name, type Value } from '../reade
 import { modes } from './blend.ts'
 import type { PageFont } from './font.ts'
 import type { Pen } from './path.ts'
-import type { Clip, SoftMask } from './scan.ts'
+import type { Clip, Group, SoftMask } from './scan.ts'
 
 export const numeric = (x: Value | undefined) =>
   typeof x === 'number' && Number.isFinite(x) ? x : bad()
@@ -83,6 +83,8 @@ export function colorConverter(spec: Space) {
 }
 
 export interface Ink {
+  pattern?: Group
+  settings?: Dict
   none?: boolean
   rgb: number
   space: string
@@ -154,9 +156,14 @@ export async function inkSpace(file: File, res: Dict, space: string): Promise<In
   const custom = standard && table instanceof Map && table.has(defaultName)
   if (standard && !custom) return { space, rgb: space === 'DeviceCMYK' ? paint([0, 0, 0, 1]) : 0 }
   try {
+    const value = file.get(table instanceof Map ? table.get(space) : undefined)
+    const base =
+      Array.isArray(value) && name(file.get(value[0])) === 'Pattern' ? file.get(value[1]) : null
+    if (space === 'Pattern' || name(value) === 'Pattern')
+      return { space, rgb: 0, issue: 'Pattern has no paint' }
     const spec = await spaceOf(
       file,
-      new Map([['ColorSpace', { name: custom ? defaultName : space }]]),
+      new Map([['ColorSpace', base ?? { name: custom ? defaultName : space }]]),
       res,
     )
     const values = Array<number>(spec.channels).fill(0)
@@ -167,7 +174,7 @@ export async function inkSpace(file: File, res: Dict, space: string): Promise<In
         rgb: 0,
         channels: spec.channels,
         convert: colorConverter(spec),
-        none: noInk(file, res, { name: space }),
+        none: noInk(file, res, base ?? { name: space }),
       },
       values,
     )

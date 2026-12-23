@@ -7,6 +7,7 @@ export interface Clip {
   parent: Clip | undefined
 }
 export interface Group {
+  paint?: import('./layers.ts').Paint
   marks: Mark[]
   isolated: boolean
   knockout: boolean
