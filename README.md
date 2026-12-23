@@ -23,7 +23,7 @@ The same library reads microscopy, astronomy and satellite data in the browser.<
 
 <p>
   <a href="https://purejsimage.com/docs/"><strong>Docs</strong></a> · <a href="https://purejsimage.com/demo/"><strong>Demo</strong></a> · <a href="https://purejsimage.com/tools/image-inspector/">Inspector</a> ·
-  <a href="https://purejsimage.com/docs/api/">API</a> · <a href="https://purejsimage.com/docs/agents.md">Agent guide</a><br>
+  <a href="https://purejsimage.com/docs/api/">API</a> · <a href="https://purejsimage.com/docs/agents.md">Agent guide</a> · <a href="https://github.com/PureJsImage/skills">Agent skill</a><br>
   <a href="#supported-formats">Formats</a> · <a href="#performance">Performance</a> · <a href="#components">Components</a> ·
   <a href="#guides-and-examples">Guides</a> · <a href="#integrations">Integrations</a> · <a href="#research-references">References</a> · <a href="#citation">Citation</a>
 </p>
@@ -70,11 +70,17 @@ console.log(photo.report)
 
 ## Quickstart with agents
 
-Paste this into your coding agent and add your task.
+Run `npm install purejsimage`, then tell your agent about it. Agents seldom look into packages by themselves.
+
+| For | Do this |
+| --- | --- |
+| Every image task | Add the [skill](https://github.com/PureJsImage/skills): `npx skills add PureJsImage/skills` |
+| The same without a skill | Put this line in `AGENTS.md` or `CLAUDE.md`: "For images, use purejsimage and read node_modules/purejsimage/AGENTS.md first." |
+| One task | Paste the text below and add your task |
 
 ```text
-Use purejsimage for the images in this project (npm install purejsimage). It reads, converts
-and measures images in Node.js and browsers, with no native code.
+Use purejsimage for the images in this project. It reads, converts and measures images in
+Node.js and browsers, with no native code.
 
 First check the installed version with "npm ls purejsimage". From 0.29.0 on, start with
 node_modules/purejsimage/AGENTS.md, because it matches that version. Then read the guide for
@@ -89,12 +95,6 @@ the task before you write code:
 - Satellite images and maps, GeoTIFF: https://purejsimage.com/docs/maps.md
 
 My task:
-```
-
-Agents seldom look into packages by themselves. For every later task, put this line in the project's `AGENTS.md` or `CLAUDE.md`:
-
-```text
-For images, use purejsimage and read node_modules/purejsimage/AGENTS.md first.
 ```
 
 ### Benchmarked with coding agents

@@ -950,6 +950,29 @@ Before, each of these edits also ran every browser spec in three browsers. A sec
 recording inside the browser containers and the first list on `main`. These need a real run on GitHub. The first pull
 request and the first push to `main` still run everything.
 
+### 13. Agents find the library
+
+Agents that have the package installed often do not open it. In one attempt the agent saw `purejsimage` in `package.json`, wrote
+that no matcher was installed, and built its own. Four places now lead to the same guide:
+
+| Place | Who meets it | What it does |
+| --- | --- | --- |
+| [Skill](https://github.com/PureJsImage/skills) | An agent with an image task | Says when to use the library, then sends the agent to the guide of the installed version |
+| Line in `AGENTS.md` or `CLAUDE.md` | An agent in a project without the skill | The same in one sentence |
+| `AGENTS.md` in the npm package | An agent that has opened the package | The calls of exactly this version |
+| README, agent guide, `llms.txt`, homepage | People, and agents that read the web | Name the skill, the line and a prompt for one task |
+
+- The skill holds the reasons to use the library and a few short recipes. Facts that change with a version stay in the package, so there
+  is one place to correct.
+- In Claude Code with Sonnet 5.6, the skill opened for 27 of 30 fitting requests and for 2 of 30 others. All three misses are one
+  request about scanned pages. Both wrong ones ask to keep an existing Sharp pipeline. Codex is not measured yet.
+- The recipes of the skill pass with the package of this branch, in Node.js and Chrome.
+- The skill learns to find copies, compare, look and read PDF pictures after these functions are on npm.
+- [Issue 118](https://github.com/PureJsImage/PureJsImage/issues/118) has the rollout plan and the state of each directory.
+
+Done when: the agent test has a group with the skill, the skill has the tasks of this release, and each directory of the plan has a
+submission or a reason to leave it out.
+
 ## Changes to earlier plans
 
 - "PDF input" is listed under what [image programs](image-programs.md) leaves out. It is reopened for
@@ -999,3 +1022,4 @@ request and the first push to `main` still run everything.
 - [ ] 10: polish before the release
 - [ ] 11: grow without weight, and the stable check for four formats
 - [ ] 12: checks that follow the change
+- [ ] 13: agents find the library

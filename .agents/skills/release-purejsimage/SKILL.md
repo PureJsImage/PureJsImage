@@ -137,6 +137,14 @@ After publication, independently confirm:
 7. Examples with their own lockfile use the new version where they need it. `docs:examples` lists
    the older ones.
 
+Then bring the public agent skill in `PureJsImage/skills` to the new version. It is a separate
+repository with its own version and tag, and it never blocks a library release:
+
+1. Run its recipe checks against a clean install of the registry version.
+2. Add the new tasks to the skill only now. Its examples must work with the version on npm.
+3. Raise the version in every manifest, tag the commit, and update the listings in its
+   `SUBMISSIONS.md` that keep a fixed commit or an uploaded file.
+
 Conclude with a compact release record: version, commit, tag, npm status, GitHub release status,
 provenance status, checks run, release-fuzz seed and case count, fixture or benchmark evidence, and
 any remaining manual action.

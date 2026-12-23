@@ -96,9 +96,21 @@ const agents: Chapter = {
       ],
     },
     {
+      id: 'skill',
+      title: 'Install the image processing skill',
+      text: 'An agent sees `purejsimage` in `package.json` and seldom looks inside. A skill tells it when to. Run `npx skills add PureJsImage/skills` in your project and choose your coding agent. Install the library separately with `npm install purejsimage`. The skill sends the agent to the guide of the installed version. Then try: "Make an upright WebP copy of photo.jpg under 100,000 bytes. Keep the original and check the result."',
+      links: [
+        {
+          href: 'https://github.com/PureJsImage/skills',
+          label: 'Skill instructions and supported clients',
+        },
+        { href: '/compress-image-before-upload/', label: 'Try a byte limit in the browser' },
+      ],
+    },
+    {
       id: 'project-note',
-      title: 'Add a line to the notes of your project',
-      text: 'An agent sees `purejsimage` in `package.json` and seldom looks inside. Put this line in the `AGENTS.md` or `CLAUDE.md` of the project: "For images, use purejsimage and read node_modules/purejsimage/AGENTS.md first." Then the agent reads the guide before it writes code of its own.',
+      title: 'Or add a line to the notes of your project',
+      text: 'This works without a skill. Put this line in the `AGENTS.md` or `CLAUDE.md` of the project: "For images, use purejsimage and read node_modules/purejsimage/AGENTS.md first." Then the agent reads the guide before it writes code of its own.',
     },
     {
       id: 'versions',
