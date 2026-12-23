@@ -65,7 +65,12 @@ export interface Target extends Surface {
   alpha: Uint8Array
   shape: Uint8Array
 }
-export type Paint = (painter: Painter, target: Target, space: Uint8Array) => void
+export type Paint = (
+  painter: Painter,
+  target: Target,
+  space: Uint8Array,
+  shape?: Mark['shape'],
+) => void
 
 export function scratch(marks: Mark[]) {
   let bytes = 0
@@ -88,7 +93,14 @@ export class Painter {
     this.mask = mask
     this.clip = clip
   }
-  layer(group: Group, area: Area, space: Uint8Array, parent?: Surface, background?: number) {
+  layer(
+    group: Group,
+    area: Area,
+    space: Uint8Array,
+    parent?: Surface,
+    background?: number,
+    bounds?: Mark['shape'],
+  ) {
     const n = area.width * area.height
     const { isolated, knockout } = group
     this.scanner.spend(n)
@@ -119,7 +131,7 @@ export class Painter {
       }
     }
     const rest = space.subarray(n * (isolated ? 5 : 9))
-    group.paint?.(this, result, rest)
+    group.paint?.(this, result, rest, bounds)
     this.scanner.spend(group.marks.length)
     for (const m of group.marks) this.draw(m, result, rest)
     return result
@@ -143,7 +155,7 @@ export class Painter {
         space = space.subarray(part.width * part.height * soft.group.scratch)
       }
     }
-    const src = group ? this.layer(group, box, space, dst) : undefined
+    const src = group ? this.layer(group, box, space, dst, undefined, m.shape) : undefined
     if (m.clip) clipBand(scanner, m.clip, box, mask, clip)
     scanner.scan(m.shape, box, mask)
     for (let y = box.y, k = 0; y < box.y + box.height; y++) {

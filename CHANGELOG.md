@@ -8,11 +8,13 @@ All notable changes to PureJsImage are documented in this file.
 
 Find, compare and look:
 
+- [Draw PDF pages](docs/draw-pdf-pages.md) with text, scans and graphics in RGB bands from the source checkout. Check the count and location of letters drawn with a substitute font.
 - [Find PDF words and their boxes](docs/draw-pdf-pages.md#find-a-word-and-draw-its-surroundings) with `paper.text()` in the source preview.
   Search Hebrew and Arabic in typing order. Raised and lowered letters can join the word they touch.
 - The [PDF page preview](docs/draw-pdf-pages.md#colors-patterns-and-transparency) draws gradients,
   meshes, tiling patterns, printing inks and transparency in RGB bands.
-- [Draw PDF scans and graphics](docs/draw-pdf-pages.md) in RGB bands from the source checkout. This preview shows boxes for text.
+- The [PDF page preview](docs/draw-pdf-pages.md#large-maps) draws larger maps, adds serifs to
+  substitute letters and reports damaged details it skips.
 - Read [PDF pictures with printing inks](docs/pdf.md#printing-inks) in Separation, DeviceN and NChannel color spaces.
 - [Find copies](docs/find-copies.md) of a picture in a folder, PDF, PSD or TIFF with `findCopies(folder, { of, index })`, or
   group the pictures that belong together. It finds resized, cropped, turned and recolored copies, parts of a picture, and

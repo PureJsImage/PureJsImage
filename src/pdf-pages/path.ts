@@ -34,6 +34,7 @@ export class Room {
 
 // Edges run from top to bottom. Keep their original direction for the winding rule.
 export class Edges {
+  mask: Uint8Array | undefined
   data = new Float64Array(10)
   length = 0
   left = Infinity
@@ -41,6 +42,30 @@ export class Edges {
   top = Infinity
   bottom = -Infinity
   odd = false
+  // Tables often use narrow filled rectangles for their borders.
+  // Match the same rule drawn with a pen. The rectangle scanner only
+  // reads the bounds, so leave the original path for strokes and clips.
+  snapRule() {
+    const w = this.right - this.left,
+      h = this.bottom - this.top
+    if (Math.min(w, h) > 4 || Math.max(w, h) < 8) return
+    this.left = Math.round(this.left)
+    this.top = Math.round(this.top)
+    this.right = Math.max(this.left + 1, Math.round(this.right))
+    this.bottom = Math.max(this.top + 1, Math.round(this.bottom))
+  }
+  get rectangle() {
+    const d = this.data
+    return (
+      !this.mask &&
+      this.length === 10 &&
+      d[2] === 0 &&
+      d[7] === 0 &&
+      d[1] === d[6] &&
+      d[3] === d[8] &&
+      d[4] !== d[9]
+    )
+  }
   contour(points: PathPoint[], matrix: Matrix, room: Room) {
     let last = points.at(-1) ?? bad()
     if (matrix !== identity) last = point(matrix, last.x, last.y)
@@ -127,23 +152,74 @@ export class Path {
     for (const part of this.parts) edges.contour(part, identity, room)
     return edges
   }
-  stroke(room: Room, pen: Pen) {
+  stroke(room: Room, pen: Pen, text = false) {
     const edges = new Edges()
     const [a, b, c, d] = pen.matrix
     const scale = Math.max(Math.hypot(a, b), Math.hypot(c, d))
     const back = inverse(pen.matrix)
     if (!back || !scale) return edges
-    const thin = pen.width * scale < 1
+    // Stroke adjustment aligns horizontal and vertical runs. Rounding a
+    // whole sloping contour to one pixel can obscure the map below it.
+    const align = !pen.adjust || orthogonal(this.parts)
+    const thin = !pen.width || (!text && pen.width * scale < 1 && align)
     const device = thin || (a * a + b * b === c * c + d * d && a * c + b * d === 0)
-    const adjust = thin || (pen.adjust && device)
+    const segment = this.parts.length === 1 ? this.parts[0] : undefined
+    const rule =
+      !text &&
+      segment?.length === 2 &&
+      (segment[0]?.x === segment[1]?.x || segment[0]?.y === segment[1]?.y)
+    const adjust = thin || (((pen.adjust && align) || rule) && device)
     let width = thin ? 1 : device ? pen.width * scale : pen.width
-    if (adjust) width = Math.max(1, Math.round(width))
+    if (rule && device && !thin && !pen.adjust) {
+      const [p, q] = segment
+      if (p && q) {
+        const center = p.x === q.x ? p.x : p.y
+        width = Math.max(1, Math.round(center + width / 2) - Math.round(center - width / 2))
+      }
+    } else if (adjust) width = Math.max(1, Math.round(width))
+    // Opposite sides of a thin frame can cover different numbers of pixels.
+    if (
+      !text &&
+      device &&
+      (!thin || pen.adjust) &&
+      width < 2 &&
+      !pen.dash.length &&
+      pen.join === 'miter' &&
+      pen.miterLimit >= Math.SQRT2 &&
+      segment &&
+      this.closed.has(0) &&
+      isRectangle(segment)
+    ) {
+      const p = segment[0] ?? bad(),
+        q = segment[2] ?? bad()
+      const x = Math.min(p.x, q.x),
+        y = Math.min(p.y, q.y)
+      const r = Math.max(p.x, q.x),
+        t = Math.max(p.y, q.y)
+      if (r - x > 2 && t - y > 2) {
+        const side = (inset: number) => {
+          const left = Math.round(x + inset)
+          const top = Math.round(y + inset)
+          return rectangle(
+            identity,
+            left,
+            top,
+            Math.round(r - inset) - left,
+            Math.round(t - inset) - top,
+          )
+        }
+        const frame = side(-width / 2)
+        frame.parts.push(...side(width / 2).parts)
+        return frame.fill(room, true)
+      }
+    }
     const paths = device
       ? this.parts
       : this.parts.map((part) => part.map((p) => point(back, p.x, p.y)))
     // Snap the center of an adjusted rule so both edges land between pixels.
     if (adjust) {
-      const shift = (n: number) => Math.round(n - width / 2) + width / 2
+      const edge = thin && pen.width ? pen.width * scale : width
+      const shift = (n: number) => Math.round(n - edge / 2) + width / 2
       for (const part of paths) {
         const p = part[0],
           q = part[1]
@@ -162,7 +238,10 @@ export class Path {
         edges.contour(part, device ? identity : pen.matrix, room),
       )
     } catch (error) {
-      if (error instanceof ImageError && error.message.includes('SVG')) bad()
+      if (error instanceof ImageError && error.message.includes('SVG')) {
+        bound(error.code !== 'LIMIT_EXCEEDED')
+        bad()
+      }
       throw error
     }
     return edges
@@ -179,4 +258,25 @@ export function rectangle(matrix: Matrix, x: number, y: number, w: number, h: nu
   path.line(point(matrix, x, y + h))
   path.close()
   return path
+}
+
+function orthogonal(parts: PathPoint[][]) {
+  for (const points of parts) {
+    let last = points[0]
+    for (let i = 1; i < points.length; i++) {
+      const p = points[i]
+      if (last && p && p.x !== last.x && p.y !== last.y) return false
+      last = p
+    }
+  }
+  return true
+}
+function isRectangle(points: PathPoint[]) {
+  if (points.length < 5 || points.length > 6) return false
+  const [a, b, c, d, e] = points
+  if (!a || !b || !c || !d || !e || e.x !== a.x || e.y !== a.y) return false
+  return (
+    (a.x === b.x && b.y === c.y && c.x === d.x && d.y === a.y) ||
+    (a.y === b.y && b.x === c.x && c.y === d.y && d.x === a.x)
+  )
 }

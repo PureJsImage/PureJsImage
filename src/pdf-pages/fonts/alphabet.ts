@@ -1,4 +1,5 @@
 import { emptyOutline } from '../../text/outlines.ts'
+import { roundLetter } from './round.ts'
 
 // Each pair gives x and y on a ten-step cap height. A space lifts the pen.
 // Lowercase starts at 3. Descenders go below A.
@@ -183,10 +184,55 @@ const accents: Record<string, string> = {
   '\u0327': '405222',
   '\u030c': '104270',
 }
-export function strokes(text: string, width: number, style: string) {
+// Coordinates of the feet and caps on the same grid as the stems.
+const terminals: Record<string, string> = {
+  A: '0A8A',
+  B: '000A',
+  D: '000A',
+  E: '000A',
+  F: '000A',
+  H: '000A808A',
+  K: '000A808A',
+  L: '000A',
+  M: '000A808A',
+  N: '000A80',
+  P: '000A',
+  R: '000A8A',
+  T: '4A',
+  U: '0080',
+  V: '0080',
+  W: '0080',
+  X: '000A808A',
+  Y: '00804A',
+  b: '00',
+  d: '808A',
+  f: '1A',
+  h: '000A8A',
+  i: '030A',
+  j: '43',
+  k: '000A838A',
+  l: '001A',
+  m: '030A4A8A',
+  n: '030A8A',
+  p: '030D',
+  q: '838D',
+  r: '030A',
+  u: '03838A',
+  v: '0383',
+  w: '0383',
+  x: '030A838A',
+  y: '0383',
+}
+export function strokes(text: string, width: number, style: string, serif = false) {
   const [ch = '□', mark] = (text === 'fi' ? 'ﬁ' : text === 'fl' ? 'ﬂ' : text).normalize('NFD')
   const letter = ch === 'i' && mark ? 'ı' : (aliases.get(ch) ?? ch)
   if (/^\s$/u.test(ch)) return emptyOutline(0)
+  const slant = style.includes('italic') ? 0.2 : 0
+  if (!mark && !style.includes('bold') && !style.startsWith('courier') && ch === letter) {
+    const round = roundLetter(ch, width, slant, serif ? 0.91 : 1)
+    if (round) return round
+  }
+  if (!letters[letter]) return
   const parts = [...(letters[letter] ?? letters['□'] ?? '').split(' ')]
   const accent = mark ? accents[mark] : undefined
   const body = parts.length
@@ -199,12 +245,13 @@ export function strokes(text: string, width: number, style: string) {
     segments += part.length / 2 - 1
     for (let i = 0; i < part.length; i += 2) right = Math.max(right, Number(part[i]))
   }
-  const out = emptyOutline(segments * 8)
-  const weight = style.includes('bold') ? 0.074 : 0.049
-  const slant = style.includes('italic') ? 0.2 : 0
+  const ends = serif ? (terminals[letter] ?? '') : ''
+  const out = emptyOutline(segments * 8 + ends.length * 3)
+  const weight = (style.includes('bold') ? 0.074 : 0.049) * (serif ? 0.82 : 1)
+  const step = serif ? 0.064 : 0.071
   const scale = Math.min(
     0.105,
-    Math.max(0.1, Math.abs(width) - 2 * weight - 0.065) / Math.max(right, 1),
+    Math.max(0.1, Math.abs(width) - 2 * weight - (serif ? 0.092 : 0.065)) / Math.max(right, 1),
   )
   const left = (Math.abs(width) - right * scale) / 2
   let at = 0
@@ -220,11 +267,11 @@ export function strokes(text: string, width: number, style: string) {
       y = 0
     for (let j = 0; j < part.length; j += 2) {
       const u = Number(part[j]) * scale,
-        v = (10 - offset - Number.parseInt(part[j + 1] ?? '', 16)) * 0.071
+        v = (10 - offset - Number.parseInt(part[j + 1] ?? '', 16)) * step
       if (j) {
         const dx = u - x,
           dy = v - y,
-          k = weight / (Math.hypot(dx, dy) || 1)
+          k = (weight * (serif && !dy && dx ? 0.55 : 1)) / (Math.hypot(dx, dy) || 1)
         const a = dx || dy ? dx * k : weight,
           b = dy * k
         point(x - b, y + a)
@@ -239,6 +286,19 @@ export function strokes(text: string, width: number, style: string) {
       x = u
       y = v
     }
+  }
+  for (let i = 0; i < ends.length; i += 2) {
+    const x = Number(ends[i]) * scale,
+      row = Number.parseInt(ends[i + 1] ?? '', 16)
+    const y = (10 - row) * step
+    const tip = Math.min(weight + 0.026, Math.abs(width) * 0.32)
+    const sign = row < 5 ? 1 : -1
+    point(x - tip * sign, y + 0.6 * weight * sign)
+    point(x + tip * sign, y + 0.6 * weight * sign)
+    point(x + tip * sign, y - 0.1 * weight * sign)
+    point(x + weight * sign, y - weight * sign)
+    point(x - weight * sign, y - weight * sign)
+    point(x - tip * sign, y - 0.1 * weight * sign, true)
   }
   return out
 }

@@ -68,6 +68,9 @@ interface PageGlyph {
   /** The character code in the string, and how many bytes it takes. Word spacing applies to the single byte 32. */
   readonly code: number
   readonly bytes: number
+  /** A replacement or uncertain character mapping. */
+  readonly issue?: string
+  readonly unknown?: boolean
   /** The advance in text units, where 1 is the font size. */
   readonly width: number
   /** Where vertical writing starts. */
@@ -79,7 +82,7 @@ interface PageGlyph {
   readonly procedure?: Type3Procedure
 }
 
-function openPageFont(file: File, font: Dict, options: PageFontOptions): Promise<PageFont>
+function openPageFont(file: File, font: Dict, options?: PageFontOptions, room?: Room): Promise<PageFont>
 ```
 
 **Drawing** (`src/pdf-pages/`): the content stream with all operators, graphics state, paths, clips, strokes, pictures,
@@ -96,6 +99,37 @@ accents, digits, punctuation, Greek capitals and the usual symbols. Each letter 
 so each word is where it belongs. It is readable and it looks plain. `notes` names the font. A caller can give real fonts
 with `fonts: { Helvetica: bytes }`.
 
+## Proposed input for the short functions
+
+Keep the result of `draw` together. A caller should be able to check its notes once and
+use its RGB bands in several places. These calls are a proposal for milestone 5.
+
+```js
+const page = await paper.draw(3, { width: 1200 })
+console.log(page.notes)
+const image = openImage(page)
+const png = await convert(image, { format: 'png' })
+const changes = await image.compare({ with: openImage(previousPage) }).table()
+const view = await openView(page)
+```
+
+Today `openImage` and `openView` take a file, URL, bytes or source with an optional
+picture selection. Neither accepts a dataset. Both paths can use an open session.
+`convert` already takes a chain, and `compare` can take one for the other picture.
+Only the two opening functions need a new input.
+
+Add one adapter in the portable opening code for a result with `dataset`, `width`,
+`height` and `notes`. Check the descriptor and dimensions. Present the dataset as
+one already selected RGB picture through the session shared by `RunInput` and
+`OpenInput`. Use the existing scientific region reader and release each band.
+Keep the limits, cancellation and usage meter on the session. Carry the notes into
+the inspection warnings and keep the dataset out of saved program JSON. Closing a
+view releases its cache. The drawn page remains usable after the PDF closes.
+
+This needs no intermediate PNG or whole page buffer. The adapter can use dataset
+types alone, so opening an ordinary picture will not import the PDF renderer.
+The choice to draw a PDF automatically stays with milestone 5.
+
 ## Memory and speed
 
 Part 1a returns a `ScientificDataset` as `dataset`, with `width`, `height` and `notes`. A dataset
@@ -110,7 +144,10 @@ bytes. A caller that keeps all bands pays for the entire output.
 
 - A page of 1,200 x 1,600 pixels with text takes less than 60 MB above the PDF file itself, and less than one second in
   Node.js on this machine. A page of 5,000 x 7,000 pixels takes the same memory within 10 MB plus its output.
-- Glyph masks are kept for the page by font, glyph, size and quarter pixel, with a limit.
+- Small filled glyphs share masks up to 128 by 128 pixels, with a 4 MiB budget per page.
+  The key includes the outline, transform and horizontal position within a pixel.
+  Strokes and clipping paths keep the original coordinates. A Type 3 glyph reuses parsed
+  instructions. Each use pays for all the operands, including those inside arrays.
 - Inner loops work on typed arrays, one function for each kind of paint.
 
 ## Milestones
@@ -158,19 +195,38 @@ content follows the default state of the file.
   pages and 34 real pages without visible text passed. The sample used the first three pages
   where available from each of 27 files. The other 35 pages had visible text. All 35 failed
   with the temporary boxes. The 2,000 damaged content streams completed within the test limit.
-- [ ] 1a Check the additional open pages when available. The open folder was empty on 23 December.
+- [x] 1a Include the additional open files in the complete page check below.
 - [x] 1b [Fonts](../pdf-page-fonts.md). Compared 395 distinct programs with unhinted FreeType. All 314,285 glyph slots
   agreed within 0.001 em per coordinate. Advances agreed to floating-point precision. Page drawing is part 2.
-- [ ] 2 Complete pages
+- [x] 2 Check the open sample before adding paint. At 1,200 pixels across, 614 of 701 pages
+  from 77 files passed, counting up to 40 pages per file. All 85 drawings outside the limits
+  had notes. Two maps exceeded the stream or picture limit. All 201,444 scored word boxes
+  with ink in Poppler had ink here. Other ink can hide missing form values.
+- [x] 2 Check text speed and memory. In three fresh Node 26 processes per case, the median
+  was 55 ms for 1,728 painted letters and 66 ms for 10,000 digits at 1,200 by 1,600.
+  Peak RSS rose by at most 11.1 MB and 23.5 MB respectively. The 5,000 by 7,000 version
+  of the first page used at most 12.1 MB extra when each band was released.
+- [ ] 2 Complete pages. The held sample and command remain unchecked. Before adding paint,
+  the renderer added 37,561 gzip bytes to the reader, above the 35 kB aim.
 - [x] 3 Drawing tests for shading types 1 through 7, tiling patterns, transparency and inks.
-  At 1,200 pixels across, 25 of 29 generated pages passed against Poppler and 27 against
+  At 1,200 pixels across, 26 of 29 generated pages passed against Poppler and 27 against
   Ghostscript. Each page passed against at least one. Poppler timed out on the tiny grid.
   Run `PAINT=1 node benchmark/pdf-pages/compare.ts OUT`. Add `GS=1` for Ghostscript.
-- [x] 3 Measure drawing outside text on the first three available pages of 77 open files.
-  With `MASK_TEXT=1 COUNT=3`, 137 of 154 passed against Poppler, up from 117. The mask
-  covers temporary letters and Poppler word boxes with a four-pixel margin. This test
-  cannot check letters or the drawings behind them.
-- [ ] 3 Check complete pages against the 97% target on the held set after fonts land.
+- [x] 2 and 3 Compare complete pages with text and paint. The default passed on 641 of 701
+  open pages from 77 documents. Of 510 pages without a replacement font, 508 passed.
+  Of 191 pages with a replacement, 133 passed by default and 189 with local fonts.
+  Supplying the same font files as Poppler raised the total to 697 of 701.
+  All 204,906 word boxes with ink in Poppler had ink in both runs. Four pages still
+  differed with supplied fonts. Two had form fields, one had a negative dash phase
+  and one had shading edge differences. Each had notes. The default result of 91.44%
+  falls short of 97%. The combined preview adds 53,158 gzip bytes to the reader.
+  Run `COUNT=40 NOTES=1 node benchmark/pdf-pages/compare.ts OUT FILE.pdf` on each file.
+  Add `SUBSTITUTES=1` for the placement check with the local fonts from `pdffonts -subst`.
+- [x] 3 Measure the combined preview in fresh Node 26 processes. The median of three
+  runs was 67 ms for the same 1,728 letters and 78 ms for 10,000 digits. Peak RSS
+  rose by at most 11.4 MB and 24.7 MB. The larger page took 309 ms and at most
+  11.3 MB extra. The two large maps now draw and pass at 1,200 pixels across.
+- [ ] 3 Check complete pages against the 97% target on the held set.
 - [x] 4 Measure [text with places](../draw-pdf-pages.md#find-a-word-and-draw-its-surroundings)
   on all 1,388 pages of 77 open files. At one pixel per point, 412,970 of 427,532 words
   matched Poppler with the same crop and at least 0.5 intersection over union. That is

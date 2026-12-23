@@ -216,3 +216,35 @@ it('applies CA to patterned strokes and clips before shading a region', async ()
   )
   expect(p.at(50)).toBe(0xc0c0c0)
 })
+
+it('wraps a rotated tile when filtering the edge of a stripe', async () => {
+  const pattern =
+    '/PatternType 1/PaintType 1/TilingType 1/BBox[0 0 10 10]/XStep 10/YStep 10/Matrix[.8 .6 -.6 .8 0 0]'
+  const solid = await read(tiled(pattern, '1 0 0 rg 0 0 10 10 re f'))
+  for (let i = 0; i < solid.pixels.length; i += 3)
+    if (solid.pixels[i + 1] || solid.pixels[i + 2]) throw Error('A seam crossed a red cell')
+  const stripe = await read(tiled(pattern, '0 0 4 10 re f'))
+  const row = stripe.pixels.slice(0, 300)
+  expect(row.some((v) => v > 0 && v < 255)).toBe(true)
+})
+it('keeps a fixed device period for fast constant spacing tiles', async () => {
+  const p = await read(
+    tiled(
+      '/PatternType 1/PaintType 1/TilingType 3/BBox[0 0 10.6 10.6]/XStep 10.6/YStep 10.6',
+      '0 0 3 10.6 re f',
+    ),
+  )
+  expect(p.at(0, 50)).toBe(0)
+  for (let i = 0; i < 89; i++) expect(p.at(i + 11, 50)).toBe(p.at(i, 50))
+})
+
+it('leaves no line on the edge of an inverted solid alpha mask', async () => {
+  const mask = streamObject(
+    '/Subtype/Form/BBox[0 0 100 99.8]/Group<</S/Transparency/I true>>',
+    '0 0 100 99.8 re f',
+  )
+  const res =
+    '/ExtGState<</M<</SMask<</S/Alpha/G 5 0 R/TR<</FunctionType 2/C0[1]/C1[0]/Domain[0 1]/N 1>>>>>>>>'
+  const p = await read(pageFile('/M gs 0 0 100 99.8 re f', res, [mask]))
+  expect(p.at(20, 0)).toBe(0xffffff)
+})

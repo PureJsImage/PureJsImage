@@ -1,4 +1,5 @@
 import { throwIfAborted } from '../../abort.ts'
+import { ImageError } from '../../errors.ts'
 import type { File } from '../../readers/pdf/file.ts'
 import {
   bad,
@@ -11,6 +12,7 @@ import {
   type Value,
 } from '../../readers/pdf/syntax.ts'
 import type { PageFont, PageFontOptions, PageGlyph, Type3Procedure } from '../font.ts'
+import type { Room } from '../path.ts'
 import { strokes } from './alphabet.ts'
 import { type CodeMap, readMap } from './cmap.ts'
 import { family, metric } from './metrics.ts'
@@ -56,6 +58,7 @@ export async function openPageFont(
   d: Dict,
   options: PageFontOptions = {},
   textOnly = false,
+  room?: Room,
 ): Promise<PageFont> {
   throwIfAborted(options.signal)
   const get = (key: string, obj = d) => file.get(obj.get(key))
@@ -79,12 +82,14 @@ export async function openPageFont(
       const result = await readMap(file, value)
       if (result.missing) damaged = true
       return result
-    } catch {
+    } catch (error) {
+      if (error instanceof ImageError && error.code === 'LIMIT_EXCEEDED') throw error
       damaged = true
       return readMap(file, null)
     }
   }
   const cmap = composite ? await map(enc) : undefined
+  const unknownMap = damaged
   const toUnicode = get('ToUnicode') ? await map(get('ToUnicode')) : undefined
   const vertical = !!cmap?.vertical
   const charProcs = get('CharProcs')
@@ -93,9 +98,18 @@ export async function openPageFont(
   const changes = composite ? [] : differences(file, enc)
   const base = name(enc) ?? (enc instanceof Map ? name(get('BaseEncoding', enc)) : undefined)
   const flags = number(get('Flags', desc), 0)
+  const serif =
+    !!(flags & 2) ||
+    (!style.includes('sans') &&
+      /times|serif|georgia|garamond|baskerville|cambria|palatino|bookman|nimbusroman/u.test(style))
   const symbolic = !!(flags & 4) || (!base && !(flags & 32))
   const pdfWidths = get('Widths')
   const first = number(get('FirstChar'), 0)
+  room?.take(
+    2048 +
+      (composite && get('W', font) ? 65536 * 8 : 0) +
+      (vertical && get('W2', font) ? 65536 * 24 : 0),
+  )
   const w = composite ? widths(file, font, 'W') : undefined
   const w2 = vertical ? widths(file, font, 'W2') : undefined
   const defaults = get('DW2', font)
@@ -108,20 +122,27 @@ export async function openPageFont(
     stream(get('FontFile3', desc))
   let face: Program | undefined, mapping: Uint8Array | undefined
   if (!type3) {
+    let length = 0
     try {
       const bytes = embedded ? await file.data(embedded) : supplied(options, label)
-      if (bytes) face = program(bytes)
+      if (bytes) {
+        length = bytes.length
+        face = program(bytes)
+      }
       const ids = stream(get('CIDToGIDMap', font))
       if (ids) mapping = await file.data(ids, false, undefined, 131072)
-    } catch {
+    } catch (error) {
+      if (error instanceof ImageError && error.code === 'LIMIT_EXCEEDED') throw error
       damaged = true
       face = undefined
     }
     if (!face) damaged = true
+    else room?.take(length + face.count * 20 + (mapping?.length ?? 0))
   }
   throwIfAborted(options.signal)
   const vector = encoding(base) ?? face?.encoding ?? standard
-  if (!composite && base && !encoding(base)) damaged = true
+  const uncertain = unknownMap || (!composite && base && !encoding(base))
+  if (uncertain) damaged = true
   const type3Widths = new Map<string, number>()
   if (type3 && !pdfWidths && charProcs instanceof Map) {
     // A Type 3 procedure starts with wx wy d0 or wx wy llx lly urx ury d1.
@@ -141,7 +162,8 @@ export async function openPageFont(
           if (!op || typeof op !== 'object' || !('op' in op) || op.op !== 'd1') bad()
         } else if (!op || typeof op !== 'object' || !('op' in op) || op.op !== 'd0') bad()
         type3Widths.set(key, number(advance, 0) * transform[0])
-      } catch {
+      } catch (error) {
+        if (error instanceof ImageError && error.code === 'LIMIT_EXCEEDED') throw error
         damaged = true
       }
     }
@@ -173,7 +195,13 @@ export async function openPageFont(
   let points = 0
   function resolve(code: number, bytes: number): PageGlyph {
     const mapped = cmap?.get(code, bytes) ?? (composite ? undefined : code)
-    if (typeof mapped !== 'number' || mapped > 65535) damaged = true
+    let unreliable =
+      uncertain ||
+      typeof mapped !== 'number' ||
+      mapped > 65535 ||
+      (cmap !== undefined && !cmap.accepts(code, bytes))
+    if (unreliable) damaged = true
+    const before = points
     const cid = typeof mapped === 'number' && mapped <= 65535 ? mapped : 0
     const decoded = toUnicode?.get(code, bytes)
     const n = composite ? '' : (changes[code] ?? vector[code] ?? '')
@@ -192,7 +220,7 @@ export async function openPageFont(
     let shape: Shape | undefined, procedure: Type3Procedure | undefined
     if (type3 && charProcs instanceof Map) {
       const requested = stream(get(n, charProcs))
-      if (!requested) damaged = true
+      if (!requested) damaged = unreliable = true
       const content = requested ?? stream(get('.notdef', charProcs))
       if (content)
         procedure = {
@@ -231,7 +259,8 @@ export async function openPageFont(
               shape = result
               shapes.set(id, shape)
               points += shape.outline.length
-            } catch {
+            } catch (error) {
+              if (error instanceof ImageError && error.code === 'LIMIT_EXCEEDED') throw error
               damaged = true
             }
           }
@@ -253,12 +282,17 @@ export async function openPageFont(
           : (shape?.width ??
             type3Widths.get(n) ??
             metric(style, character ? glyphName(character) : n, code))
-    if (!textOnly && !shape && !procedure) {
+    const substitute = !textOnly && !shape && !procedure
+    let unknown = false
+    if (substitute) {
       damaged = true
-      const outline = strokes(text ?? '□', width, style)
+      const replacement = text && strokes(text, width, style, serif)
+      unknown = !replacement
+      const outline = replacement || strokes('□', width, style) || bad()
       points += outline.length
       shape = { outline, width }
     }
+    room?.take(320 + (points - before) * 17)
     bound(points <= 450000)
     bound(Math.abs(width) <= 100)
     const pos = cid * 3
@@ -272,6 +306,12 @@ export async function openPageFont(
       bytes,
       width: vertical ? (explicit ? (w2?.[pos] ?? 0) : dy / 1000) : width,
       ...(vertical ? { origin } : {}),
+      ...(substitute
+        ? { issue: `Font ${label} replaced` }
+        : unreliable
+          ? { issue: `Check the character mapping of font ${label}` }
+          : {}),
+      ...(unknown && { unknown }),
       ...(text ? { text } : {}),
       ...(shape ? { outline: shape.outline } : {}),
       ...(procedure ? { procedure } : {}),
@@ -282,6 +322,7 @@ export async function openPageFont(
   const resultFont: PageFont & { substitute?: string } = {
     vertical,
     label,
+    ...(face?.height && { height: face.height }),
     missingMap: !!(cmap?.missing || toUnicode?.missing),
     ascent: typeof ascent === 'number' && ascent > 0 && ascent < 3000 ? ascent / 1000 : 0.8,
     descent:

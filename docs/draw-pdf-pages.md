@@ -1,7 +1,8 @@
 # Draw a PDF page in bands
 
-Use this preview in the source checkout to inspect scans and drawings. It needs a version
-after 0.29.0. There is no package export yet. Read `notes` before relying on a drawing.
+Use this preview in the source checkout to draw text, scans and graphics. There is no
+package export yet. **Read `notes` before relying on a page**, especially for numbers
+in a table or values in a form.
 Use [paper.text](#find-a-word-and-draw-its-surroundings) to read words and find their positions.
 
 ## Write a page to a file
@@ -46,14 +47,32 @@ Copy any bytes you need to keep first. A dataset stays readable after the docume
 
 Pass an abort signal as `signal` when opening, drawing or reading. Use `limits.maxInputBytes`
 when opening. Set `limits.maxPixels` and `limits.maxDecodedBytes` for the output region.
-`limits.maxWorkingBytes` bounds the drawing budget for paths, picture samples and bands.
+`limits.maxWorkingBytes` sets a budget for paths, font data, picture samples and bands.
+Small letters can share up to 4 MiB of masks per page. Type 3 letters reuse the instructions
+in the file and draw them again with the current position, color and clip.
 The PDF object cache, decoder scratch space and buffers kept by the caller cost extra.
 
 ## Check what changed
 
-Each drawing note gives a kind, a count and a box in scaled page pixels. The box covers all occurrences.
-For an unknown operator it can cover the entire clip or page. A missing font resource for visible
-text stops the draw. A [substitute font](pdf-page-fonts.md) can change how letters look.
+Each note gives a kind, a count and a box in scaled page pixels. The box covers all occurrences.
+For an unknown operator it can cover the entire clip or page.
+
+For example, `Font Helvetica replaced` counts the glyphs drawn with the built-in alphabet
+in the requested area. Spaces with no ink do not count. The reader uses the widths in the PDF
+when available. A box in a word marks a shape it could not find. Check the original before
+quoting that word. If the reader cannot identify any visible letters, the draw can fail.
+Try saving the PDF with embedded fonts and character maps.
+
+To supply a missing font, pass its bytes when opening the document, as in
+`openPdfPages(bytes, { fonts: { Helvetica: fontBytes } })`. See [PDF page fonts](pdf-page-fonts.md)
+for the formats and limits. The reader never looks up fonts on your computer.
+
+If a form, annotation, shading, pattern or font is damaged, the preview can skip it and
+draw the rest. Check the box in a PDF viewer before using the result. A note can cover
+the whole page when the file gives no bounds. A page with only unreadable content
+can still fail. Cancellation and work limits stop the draw.
+
+A form shows its saved appearance. Check the value in a viewer if a note says it may be out of date.
 
 ## Colors, patterns and transparency
 
@@ -77,7 +96,21 @@ RGB screen preview in Poppler. Turning on overprint alone adds no note. For a pr
 check the separate inks in a viewer with overprint simulation. CMYK blending can give
 different colors. The preview flags DeviceCMYK groups in `notes`.
 
+## Large maps
+
+The preview can read a large map one content stream at a time. It can replace several
+short lines with one segment when the intermediate points stay within an eighth of
+a pixel. Check the map at a larger scale if a note mentions dense paths.
+
+A large spot color JPEG can be read at a reduced size. The preview reads the rows of
+a compressed gray mask separately. This avoids keeping a second full size picture.
+For pictures above 24 million pixels, draw at most a quarter of the source width
+and height. The upper limit is 160 million pixels. These limits apply to supported
+8-bit images that can be reduced during decoding.
+
 Complex pages can reach a work limit when reading bands. Try a smaller region or scale.
+A smaller region still needs the page instructions. Split a map into sheets if the
+instructions alone exceed the limit.
 
 ## Find a word and draw its surroundings
 

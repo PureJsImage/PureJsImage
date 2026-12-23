@@ -12,6 +12,7 @@ import {
 import { reduceRows } from '../readers/pdf/reduced.ts'
 import { canReadRows, openRows } from '../readers/pdf/rows.ts'
 import { bad, bound, type Dict, type Stream, stream } from '../readers/pdf/syntax.ts'
+import { inkPicture } from './inks.ts'
 import { inverse, type Room } from './path.ts'
 
 interface Samples {
@@ -34,27 +35,42 @@ async function shrink(
   src: Samples,
   w: number,
   h: number,
+  edges: number,
   stride = 0,
   table?: Uint8Array,
+  fractional = false,
 ) {
   const { width, height, pixels, alpha } = src
+  // Keep the last samples in the last visible cell, even when the grid
+  // includes a sample on the right or bottom edge of the picture.
+  const columns = edges & 1 && width % w !== 0 ? w + 1 : w
+  const rows = edges & 2 && height % h !== 0 ? h + 1 : h
   const out = new Uint8Array(w * h * 3),
     matte = alpha && new Uint8Array(w * h)
   for (let j = 0, p = 0; j < h; j++) {
     if (file.budget.turns.due) await file.budget.turns.next()
-    const top = Math.floor((j * height) / h),
-      bottom = Math.floor(((j + 1) * height) / h)
+    const y0 = (j * height) / rows,
+      y1 = ((j + 1) * height) / rows
+    const top = Math.floor(y0),
+      bottom = j + 1 === h ? height : fractional ? Math.ceil(y1) : Math.floor(y1)
     for (let i = 0; i < w; i++, p++) {
-      const left = Math.floor((i * width) / w),
-        right = Math.floor(((i + 1) * width) / w)
+      const x0 = (i * width) / columns,
+        x1 = ((i + 1) * width) / columns
+      const left = Math.floor(x0),
+        right = i + 1 === w ? width : fractional ? Math.ceil(x1) : Math.floor(x1)
       let r = 0,
         g = 0,
         b = 0,
         sum = 0
       for (let y = top; y < bottom; y++) {
+        const dy = fractional ? Math.min(y + 1, y1) - Math.max(y, y0) : 1
         for (let x = left; x < right; x++) {
           const at = y * width + x
-          const a = alpha ? Number(alpha[at]) : 1
+          const a = fractional
+            ? dy * (Math.min(x + 1, x1) - Math.max(x, x0))
+            : alpha
+              ? Number(alpha[at])
+              : 1
           sum += a
           const k = table
             ? 3 * ((Number(pixels[y * stride + (x >> 3)]) >> (7 - (x & 7))) & 1)
@@ -66,12 +82,63 @@ async function shrink(
         }
       }
       if (matte) matte[p] = Math.round(sum / ((bottom - top) * (right - left)))
-      out[p * 3] = Math.round(r / sum)
-      out[p * 3 + 1] = Math.round(g / sum)
-      out[p * 3 + 2] = Math.round(b / sum)
+      out[p * 3] = r / sum
+      out[p * 3 + 1] = g / sum
+      out[p * 3 + 2] = b / sum
     }
   }
   return { pixels: out, alpha: matte, width: w, height: h }
+}
+// The height covered by one output pixel can be the entire image. Keep
+// one source row and one row of sums even in that case.
+async function averageRows(
+  file: File,
+  fig: Figure,
+  w: number,
+  h: number,
+  edges: number,
+  room: Room,
+) {
+  const { width, height } = fig
+  const columns = edges & 1 && width % w !== 0 ? w + 1 : w
+  bound(3 * width + 24 * w <= Math.min(room.left, 4 << 20))
+  const samples = await openRows(file, fig, false)
+  const sums = new Float64Array(3 * w)
+  const pixels = new Uint8Array(w * h * 3)
+  try {
+    for (let j = 0, p = 0; j < h; j++) {
+      const top = Math.floor((j * height) / h),
+        bottom = Math.floor(((j + 1) * height) / h)
+      sums.fill(0)
+      for (let y = top; y < bottom; y++) {
+        if (file.budget.turns.due) await file.budget.turns.next()
+        const row = await samples.read(0, y, width, 1, file.budget.turns.signal)
+        for (let i = 0, k = 0; i < w; i++) {
+          const end = 3 * (i + 1 === w ? width : Math.floor(((i + 1) * width) / columns))
+          let r = 0,
+            g = 0,
+            b = 0
+          while (k < end) {
+            r += Number(row[k++])
+            g += Number(row[k++])
+            b += Number(row[k++])
+          }
+          sums[i * 3] = Number(sums[i * 3]) + r
+          sums[i * 3 + 1] = Number(sums[i * 3 + 1]) + g
+          sums[i * 3 + 2] = Number(sums[i * 3 + 2]) + b
+        }
+      }
+      for (let i = 0, left = 0; i < w; i++) {
+        const right = i + 1 === w ? width : Math.floor(((i + 1) * width) / columns)
+        const count = (bottom - top) * (right - left)
+        for (let c = 0; c < 3; c++) pixels[p++] = Number(sums[3 * i + c]) / count
+        left = right
+      }
+    }
+  } finally {
+    await samples.close()
+  }
+  return pixels
 }
 export async function loadPicture(
   file: File,
@@ -79,6 +146,8 @@ export async function loadPicture(
   resources: Dict,
   matrix: Matrix,
   room: Room,
+  edges: number,
+  opacityGrid = false,
 ): Promise<Picture> {
   const fig: Figure = {
     source,
@@ -102,9 +171,18 @@ export async function loadPicture(
   const smooth =
     file.get(source.dict.get('Interpolate')) === true ||
     (across < 4 * w && down < 4 * h && (across > w + 1 || down > h + 1))
-  bound(width * height <= 24000000)
+  const large = width * height > 24000000
+  if (large)
+    bound(
+      width * height <= 160000000 &&
+        w * h <= 24000000 &&
+        width >= w * 4 &&
+        height >= h * 4 &&
+        fig.bits === 8 &&
+        !stencil,
+    )
   room.take(w * h * 4)
-  file.budget.charge(width * height)
+  if (!large) file.budget.charge(width * height)
   const reducing = w < width || h < height
   if (reducing && fig.bits === 1 && !masked(fig)) {
     const bits = await packedBits(file, fig)
@@ -116,12 +194,14 @@ export async function loadPicture(
         { width, height, pixels: bits.data, alpha: undefined },
         w,
         h,
+        edges,
         bits.row,
         table,
       )
       return { ...small, stencil, back, smooth }
     }
   }
+  const inks = encoding === 'DCTDecode' ? await spaceOf(file, source.dict, resources) : undefined
   const soft = stream(file.get(source.dict.get('SMask')))
   const value = soft ?? file.get(source.dict.get('Mask'))
   const mask = stream(value)
@@ -129,6 +209,7 @@ export async function loadPicture(
     mask &&
     !mask.dict.has('Matte') &&
     (reducing ||
+      inks?.kind === 'cmyk' ||
       file.get(mask.dict.get('Width')) !== width ||
       file.get(mask.dict.get('Height')) !== height ||
       (file.get(mask.dict.get('Interpolate')) === true) !==
@@ -141,8 +222,8 @@ export async function loadPicture(
     dict.delete('SMask')
     dict.delete('Mask')
     room.left += w * h * 4
-    const base = await loadPicture(file, { ...source, dict }, resources, matrix, room)
-    const opacity = await loadPicture(file, mask, resources, matrix, room)
+    const base = await loadPicture(file, { ...source, dict }, resources, matrix, room, edges)
+    const opacity = await loadPicture(file, mask, resources, matrix, room, edges, !!soft)
     if (!soft && !opacity.stencil)
       for (let i = 0; i < opacity.pixels.length; i++)
         opacity.pixels[i] = 255 - Number(opacity.pixels[i])
@@ -151,6 +232,20 @@ export async function loadPicture(
     return base
   }
   const rows = !masked(fig) && canReadRows(file, fig)
+  const ratio = Math.min(width / w, height / h)
+  if (large || (ratio >= 4 && !masked(fig) && (rows || inks?.kind === 'tint') && fig.bits === 8)) {
+    bound(!masked(fig))
+    if (rows) {
+      const pixels = await averageRows(file, fig, w, h, edges, room)
+      return { pixels, width: w, height: h, alpha: undefined, stencil, back, smooth }
+    }
+    if (inks?.channels !== 1) bad()
+    const scale = ratio >= 8 ? 8 : 4
+    bound(Math.ceil(width / scale) * Math.ceil(height / scale) * 3 <= room.left)
+    if (large) file.budget.charge(width * height)
+    const small = await inkPicture(file, fig, inks, scale)
+    return { ...(await shrink(file, small, w, h, edges)), stencil, back, smooth }
+  }
   const compressed = encoding === 'DCTDecode' || encoding === 'JPXDecode'
   if (compressed && Array.isArray(value)) {
     bound(width * height * 8 <= room.left + 4 * w * h)
@@ -160,18 +255,23 @@ export async function loadPicture(
       alpha,
     })) {
       const src = { width, height, pixels, alpha }
-      return { ...(reducing ? await shrink(file, src, w, h) : src), stencil, back, smooth }
+      return {
+        ...(reducing ? await shrink(file, src, w, h, edges) : src),
+        stencil,
+        back,
+        smooth,
+      }
     }
     bad()
   }
-  const ratio = Math.min(width / w, height / h)
   let scale: Scale = ratio >= 8 ? 8 : ratio >= 4 ? 4 : ratio >= 2 ? 2 : 1
-  if (
-    !rows &&
-    (!compressed ||
-      ['palette', 'tint', 'cmyk'].includes((await spaceOf(file, source.dict, resources)).kind))
-  )
-    scale = 1
+  // A mask with diagonal edges needs the fraction of each sample covered
+  // by the output pixel. Rounding twice leaves steps on printed stripes.
+  const fractional = opacityGrid && rows && width * height <= 2_000_000 && fig.bits === 8
+  if (fractional) scale = 1
+  const space =
+    inks ?? (!rows && compressed ? await spaceOf(file, source.dict, resources) : undefined)
+  if (!rows && (!space || ['palette', 'tint', 'cmyk'].includes(space.kind))) scale = 1
   const sw = Math.ceil(width / scale),
     sh = Math.ceil(height / scale)
   bound(sw * sh * 3 <= room.left + 4 * w * h)
@@ -188,9 +288,18 @@ export async function loadPicture(
         }
       : masked(fig)
         ? await withOpacity(file, fig, scale)
-        : await decode(file, fig, false, scale)
+        : encoding === 'DCTDecode' && space?.kind === 'cmyk'
+          ? await inkPicture(file, fig, space)
+          : await decode(file, fig, false, scale)
   const src = { ...samples, width: sw, height: sh }
-  return { ...(sw > w || sh > h ? await shrink(file, src, w, h) : src), stencil, back, smooth }
+  return {
+    ...(sw > w || sh > h
+      ? await shrink(file, src, w, h, fractional ? 0 : edges, 0, undefined, fractional)
+      : src),
+    stencil,
+    back,
+    smooth,
+  }
 }
 
 function mix(data: Uint8Array, at: number, dx: number, dy: number, u: number, v: number) {
@@ -210,6 +319,10 @@ export function prepare(pic: Picture) {
 // the far edge of each destination pixel to choose its source cell.
 export function place(pic: Picture, m: Matrix): Picture {
   let back = inverse(m) ?? bad()
+  if (pic.smooth && !back[1] && !back[2]) {
+    const [a, b, c, d, x, y] = back
+    back = [a, b, c, d, x - Math.abs(a) * 0.5, y + Math.abs(d) * 0.5]
+  }
   if (!pic.smooth && !back[1] && !back[2]) {
     const [a, b, c, d, x, y] = back
     back = [a, b, c, d, x + Math.abs(a) * 0.49999999, y - Math.abs(d) * 0.49999999]
