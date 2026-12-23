@@ -172,32 +172,26 @@ class LosslessBitReader {
   }
 
   readBits(length: number): number {
-    let value = 0
-    for (let index = 0; index < length; index += 1) value = (value << 1) | this.readBit()
-    return value
+    while (this.#bitCount < length) this.#fillBits()
+    this.#bitCount -= length
+    return (this.#bits >>> this.#bitCount) & ((1 << length) - 1)
   }
 
-  peekBits(length: number): number | undefined {
-    if (length <= 0) return 0
-    if (this.#bitCount >= length) {
-      return (this.#bits >>> (this.#bitCount - length)) & ((1 << length) - 1)
+  peekByte(): number | undefined {
+    if (this.#bitCount < 8) {
+      // Do not consume a restart marker or EOI. The last code may be shorter than 8 bits.
+      if (
+        this.#offset >= this.#data.length ||
+        (this.#data[this.#offset] === 255 && this.#data[this.#offset + 1] !== 0)
+      )
+        return
+      this.#fillBits()
     }
-    const savedOffset = this.#offset
-    const savedBits = this.#bits
-    const savedCount = this.#bitCount
-    try {
-      return this.readBits(length)
-    } catch {
-      return undefined
-    } finally {
-      this.#offset = savedOffset
-      this.#bits = savedBits
-      this.#bitCount = savedCount
-    }
+    return (this.#bits >>> (this.#bitCount - 8)) & 255
   }
 
   skipBits(length: number): void {
-    for (let index = 0; index < length; index += 1) this.readBit()
+    this.#bitCount -= length
   }
 
   receiveAndExtend(length: number): number {
@@ -212,7 +206,7 @@ class LosslessBitReader {
 }
 
 const decodeHuffman = (reader: LosslessBitReader, table: HuffmanTable): number => {
-  const prefix = reader.peekBits(8)
+  const prefix = reader.peekByte()
   if (prefix !== undefined) {
     const length = byte(table.fastLengths, prefix)
     if (length !== 0) {
