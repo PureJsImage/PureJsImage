@@ -3,13 +3,19 @@ import type { ImageDecoder } from '../../../codec.ts'
 import { linearToSrgb, nclxToLinear } from '../../../codecs/icc.ts'
 import { ImageError } from '../../../errors.ts'
 
+// An even step can sample only one phase of alternating rows or columns.
+export function meterStep(size: number) {
+  const step = Math.floor(size / 128)
+  return step % 2 === 0 ? step + 1 : step
+}
+
 // Small previews can guide exposure even when the requested picture needs more detail.
 // Compare the layout first. An unrelated thumbnail must not set the exposure.
 async function meter(width: number, height: number, blocks: ReturnType<ImageDecoder['decode']>) {
   const sums = new Float64Array(64),
     counts = new Uint32Array(64)
-  const stepX = Math.max(1, Math.floor(width / 128)),
-    stepY = Math.max(1, Math.floor(height / 128))
+  const stepX = meterStep(width),
+    stepY = meterStep(height)
   for await (const block of blocks) {
     try {
       for (let y = 0; y < block.height; y++) {

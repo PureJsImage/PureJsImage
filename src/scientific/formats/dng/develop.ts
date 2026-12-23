@@ -2,7 +2,7 @@ import type { AbortOptions } from '../../../abort.ts'
 import type { ImageDecoder } from '../../../codec.ts'
 import { linearToSrgb } from '../../../codecs/icc.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../../errors.ts'
-import { exposure } from './brightness.ts'
+import { exposure, meterStep } from './brightness.ts'
 import { camera } from './color.ts'
 import { type Dng, numbers, one } from './header.ts'
 import { correct, correctShading, type Opcodes, opcodes } from './opcodes.ts'
@@ -279,8 +279,13 @@ export async function* develop(d: Dng, options: AbortOptions, guide?: () => Prom
   const s = await setup(d, [])
   if (guide) {
     const { width, height } = d.info.crop
-    const meterStep = Math.max(1, Math.floor(height / 128))
-    const gain = await exposure(guide, width, height, render(s, options, meterStep), options)
+    const gain = await exposure(
+      guide,
+      width,
+      height,
+      render(s, options, meterStep(height)),
+      options,
+    )
     for (let i = 0; i < s.matrix.length; i++) s.matrix[i] = (s.matrix[i] ?? 0) * gain
   }
   yield* render(s, options, 1)
