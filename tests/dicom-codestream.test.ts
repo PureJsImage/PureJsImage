@@ -4,6 +4,7 @@ import jpeg from 'jpeg-js'
 import { describe, expect, it } from 'vitest'
 import { inspectJpegCodestream, jpegCodec } from '../src/codecs/jpeg.ts'
 import { decodeJpeg2000NativeGrayFrame } from '../src/codecs/jpeg2000-native.ts'
+import { ImageError } from '../src/errors.ts'
 import { rasterSampleBytes } from '../src/raster.ts'
 import type { ScientificDataset } from '../src/scientific/dataset.ts'
 import { packDicomCodecSamples } from '../src/scientific/formats/dicom/codestream.ts'
@@ -1098,6 +1099,27 @@ describe('DICOM HTJ2K', () => {
     for (const suffix of [201, 202])
       await expect(planeSamples(await open(suffix))).rejects.toThrow(/irreversible/)
   })
+
+  it('finishes 512 damaged HTJ2K instances with data or an ImageError', async () => {
+    const source = encapsulated('1.2.840.10008.1.2.4.201', {
+      rows: 2,
+      columns: 2,
+      bitsAllocated: 8,
+      frame: readFileSync('tests/fixtures/htj2k/tiny.jhc'),
+    })
+    let seed = 807
+    for (let i = 0; i < 512; i++) {
+      const bytes = Uint8Array.from(source)
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+      const pos = 132 + (seed % (bytes.length - 132))
+      bytes[pos] = (bytes[pos] ?? 0) ^ (1 << (seed >>> 29))
+      try {
+        await planeSamples(await openBytes(bytes))
+      } catch (error) {
+        expect(error).toBeInstanceOf(ImageError)
+      }
+    }
+  }, 3000)
 
   it('checks HT coding and RPCL before accepting a .202 frame', async () => {
     const read = async (frame: Buffer) =>
