@@ -12,6 +12,12 @@ import type {
   Hdf5ExtensibleArrayChunkIndex,
   Hdf5FixedArrayChunkIndex,
 } from './hdf5-layout.ts'
+import {
+  allZero,
+  encodedWidthForMaximum,
+  hasSignature,
+  positiveSafeInteger,
+} from './hdf5-values.ts'
 
 export interface Hdf5HyperslabSelection {
   readonly start: readonly number[]
@@ -100,13 +106,6 @@ const defaults: ResolvedLimits = Object.freeze({
   maxOutputBlockBytes: 268_435_456,
 })
 
-const positiveSafeInteger = (label: string, value: number): number => {
-  if (!Number.isSafeInteger(value) || value < 1) {
-    throw invalidInput(`${label} must be a positive safe integer`)
-  }
-  return value
-}
-
 const resolveLimits = (value: Readonly<Hdf5ChunkReadLimits>): ResolvedLimits =>
   Object.freeze({
     maxSelectedChunks: positiveSafeInteger(
@@ -172,31 +171,6 @@ const boundedNumber = (value: bigint, maximum: number, label: string): number =>
 const optionalAddress = (bytes: Uint8Array, offset: number, width: number): bigint | undefined => {
   const value = littleEndianUnsigned(bytes, offset, width)
   return value === (1n << BigInt(width * 8)) - 1n ? undefined : value
-}
-
-const hasSignature = (bytes: Uint8Array, signature: string): boolean => {
-  if (bytes.byteLength < signature.length) return false
-  for (let index = 0; index < signature.length; index += 1) {
-    if (bytes[index] !== signature.charCodeAt(index)) return false
-  }
-  return true
-}
-
-const allZero = (bytes: Uint8Array, start: number): boolean => {
-  for (let index = start; index < bytes.byteLength; index += 1) {
-    if (bytes[index] !== 0) return false
-  }
-  return true
-}
-
-const encodedWidthForMaximum = (value: bigint): number => {
-  let width = 1
-  let maximum = 0xffn
-  while (value > maximum) {
-    width += 1
-    maximum = (maximum << 8n) | 0xffn
-  }
-  return width
 }
 
 const verifyChecksum = (bytes: Uint8Array, checksumOffset: number, label: string): void => {

@@ -1,4 +1,4 @@
-import { storedUnit } from '../../netcdf/cf.ts'
+import { storedUnit } from '../../netcdf/stored-unit.ts'
 import type { ZarrArrayMetadata } from '../../zarr/core.ts'
 
 export const finite = (value: unknown) =>

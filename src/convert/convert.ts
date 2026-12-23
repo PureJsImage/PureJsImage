@@ -159,7 +159,7 @@ async function quickPhoto(
   }
   if (format === 'jpeg') {
     if (/\.mrxs$/iu.test(name)) return
-    const { probeFlir } = await import('../scientific/formats/flir-fff.ts')
+    const { probeFlir } = await import('../scientific/formats/flir-probe.ts')
     if ((await probeFlir({ primary: { id: 'primary', source }, ...signal })).confidence) return
   }
   const codec = supplied ?? (format ? await formats.codec(format, 'picture') : undefined)
@@ -228,8 +228,8 @@ export const anySize = resolveLimits({ maxInputBytes: Number.MAX_SAFE_INTEGER })
 export const sourceOf = (input: ImageInput, options: AbortOptions) =>
   createImageSource(input, anySize, options)
 
-/** Build the functions for one platform. */
-export function createConvert<Source>(host: ConvertHost<Source>) {
+/** A single conversion and the input handling shared by all three commands. */
+export function createSingleConvert<Source>(host: ConvertHost<Source>) {
   /** Open the input once, decide its route and close it again after `use`. */
   const open = <T>(...input: Parameters<typeof openInput<T>>): Promise<T> =>
     cancellable(openInput(...input), input[2].signal)
@@ -321,9 +321,9 @@ export function createConvert<Source>(host: ConvertHost<Source>) {
 
   async function run(place: Place, recipe: ConvertRecipe, job: Job): Promise<Output> {
     if (place.photo && takesPicture(place.photo, recipe))
-      return (await import('./photo.ts')).convertPhoto(place.photo, recipe, photoJob(job))
+      return (await import('./single-photo.ts')).convertPhoto(place.photo, recipe, photoJob(job))
     const request = await dataRequest(place, recipe, job)
-    return (await import('./data.ts')).runData(request)
+    return (await import('./single-data.ts')).runData(request)
   }
 
   const chainRequest = (chain: Chain, recipe: ConvertRecipe, job: Job): DataRequest => {
@@ -336,6 +336,10 @@ export function createConvert<Source>(host: ConvertHost<Source>) {
   }
 
   return {
+    start,
+    open,
+    dataRequest,
+    chainRequest,
     async convert(
       input: ConvertInput<Source>,
       raw: ConvertRecipe,
@@ -350,14 +354,20 @@ export function createConvert<Source>(host: ConvertHost<Source>) {
         const recipe = checkRecipe(merged)
         const job = await start(sink ? { ...options, sink } : options, true)
         if (isChain(file))
-          return await (await import('./data.ts')).runData(chainRequest(file, recipe, job))
+          return await (await import('./single-data.ts')).runData(chainRequest(file, recipe, job))
         return await open(file, [recipe], options, (place) => run(place, recipe, job))
       } catch (error) {
         await sink?.abort(error)
         throw error
       }
     },
+  }
+}
 
+export function createConvert<Source>(host: ConvertHost<Source>) {
+  const { convert, start, open, dataRequest, chainRequest } = createSingleConvert(host)
+  return {
+    convert,
     async convertMany<K extends string>(
       input: ConvertInput<Source>,
       raw: Readonly<Record<K, ConvertRecipe>>,

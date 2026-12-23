@@ -26,7 +26,7 @@ import * as inspectDescribeDataset from '../inspect/describe-dataset.ts'
 import * as inspectPlanes from '../inspect/planes.ts'
 import * as inspectProjection from '../inspect/projection.ts'
 import * as jpegxlWorker from '../jpegxl-worker.ts'
-import * as netcdfCf from '../netcdf/cf.ts'
+import * as cfProjection from '../netcdf/cf-projection.ts'
 import * as sourcesHttpRange from '../sources/http-range.ts'
 
 /** What `createOpenView` loads when it needs it. An app in one file has nowhere to load it from. */
@@ -59,6 +59,6 @@ export const viewParts: readonly object[] = [
   inspectPlanes,
   inspectProjection,
   jpegxlWorker,
-  netcdfCf,
+  cfProjection,
   sourcesHttpRange,
 ]

@@ -131,7 +131,7 @@ async function selectReader(
         ['purejsimage/jpeg', 'purejsimage/flir', 'purejsimage/mirax'].includes(id),
       )
     ) {
-      const { probeFlir } = await import('../scientific/formats/flir-fff.ts')
+      const { probeFlir } = await import('../scientific/formats/flir-probe.ts')
       direct = (await probeFlir(context)).confidence === 0
     }
     if (direct) {

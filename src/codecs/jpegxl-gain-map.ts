@@ -10,12 +10,12 @@ import {
 import { decodeTransfer, gainMapLinearOutputSemantics, gainMultipliers } from '../hdr/math.ts'
 import { type GainMapMetadata, normalizeGainMapMetadata } from '../hdr/model.ts'
 import { resolveLimits } from '../limits.ts'
-import { createResizeTransform } from '../resize.ts'
+import { resizeGainRows } from '../resize.ts'
 import { createImageSource, type ImageInput, MemorySource } from '../source.ts'
-import { findGainMap, validatePair, readBundle } from './jpegxl-gain-box.ts'
 import { createJpegXlCodecDecoder } from './jpegxl-codec-decoder.ts'
 import { jpegXlContainerSignature } from './jpegxl-container.ts'
 import { invalidJpegXlInput } from './jpegxl-errors.ts'
+import { findGainMap, readBundle, validatePair } from './jpegxl-gain-box.ts'
 import {
   type InspectJpegXlOptions,
   inspectJpegXl,
@@ -301,12 +301,7 @@ export const renderJpegXlGainMap = async (
     throw unsupportedOperation('Unsupported JPEG XL gain sample format')
   let rows = gain.decode(abort)
   if (gain.width !== width || gain.height !== height)
-    rows = createResizeTransform(gain.width, gain.height, gain.pixelFormat, {
-      width,
-      height,
-      fit: 'fill',
-      kernel: 'bilinear',
-    }).apply(rows)
+    rows = resizeGainRows(rows, gain.width, gain.height, gain.pixelFormat, width, height)
   for await (const block of rows) {
     try {
       throwIfAborted(options.signal)

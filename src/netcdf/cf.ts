@@ -2,20 +2,19 @@ import type {
   ScientificAffineTransform,
   ScientificAxisCoordinates,
   ScientificAxisDescriptor,
-  ScientificComponentDescriptor,
   ScientificCoordinateReferenceSystem,
 } from '../scientific/dataset.ts'
 import { wktAuthority } from '../wkt.ts'
 
-/** The unit belongs to the samples only when CF attributes do not pack them. */
-export const storedUnit = (
-  unit: string | undefined,
-  scale = 1,
-  offset = 0,
-): Pick<ScientificComponentDescriptor, 'unit' | 'conversion'> => {
-  const named = unit ? { unit } : {}
-  return scale === 1 && offset === 0 ? named : { conversion: { scale, offset, ...named } }
-}
+import { type CfProjection, cfGridMappings } from './cf-projection.ts'
+
+export {
+  type CfProjection,
+  cfGridMappings,
+  cfProjection,
+  gridMappingAttributes,
+} from './cf-projection.ts'
+export { storedUnit } from './stored-unit.ts'
 
 /** What the values of a coordinate vector mean, by its CF attributes. */
 export const cfAxisMeaning = (
@@ -34,87 +33,6 @@ export const cfAxisMeaning = (
   if (towards('e', /^(?:grid_)?longitude$|^projection_x/u, 'X'))
     return { kind: 'space', direction: 'east' }
   return { kind: kind === 'X' || kind === 'Y' || kind === 'Z' ? 'space' : 'other' }
-}
-
-const mapping = (
-  name: string,
-  coordinateSystemType: 'geographic' | 'projected',
-  requiresCoordinateTransformer = true,
-) => Object.freeze({ name, coordinateSystemType, requiresCoordinateTransformer })
-
-/** Grid mappings of CF appendix F. */
-export const cfGridMappings = Object.freeze([
-  mapping('latitude_longitude', 'geographic', false),
-  mapping('rotated_latitude_longitude', 'geographic'),
-  ...[
-    'albers_conical_equal_area',
-    'azimuthal_equidistant',
-    'geostationary',
-    'lambert_azimuthal_equal_area',
-    'lambert_conformal_conic',
-    'lambert_cylindrical_equal_area',
-    'mercator',
-    'oblique_mercator',
-    'orthographic',
-    'polar_stereographic',
-    'sinusoidal',
-    'stereographic',
-    'transverse_mercator',
-    'vertical_perspective',
-  ].map((name) => mapping(name, 'projected')),
-])
-
-const numericParameters = [
-  'azimuth_of_central_line',
-  'earth_radius',
-  'false_easting',
-  'false_northing',
-  'grid_north_pole_latitude',
-  'grid_north_pole_longitude',
-  'inverse_flattening',
-  'latitude_of_projection_origin',
-  'longitude_of_central_meridian',
-  'longitude_of_prime_meridian',
-  'longitude_of_projection_origin',
-  'north_pole_grid_longitude',
-  'perspective_point_height',
-  'scale_factor_at_central_meridian',
-  'scale_factor_at_projection_origin',
-  'semi_major_axis',
-  'semi_minor_axis',
-  'standard_parallel',
-  'straight_vertical_longitude_from_pole',
-]
-const axisParameters = ['sweep_angle_axis', 'fixed_angle_axis']
-
-/** Attributes that define a CF grid mapping. */
-export const gridMappingAttributes = ['grid_mapping_name', ...numericParameters, ...axisParameters]
-
-export interface CfProjection {
-  /** CF `grid_mapping_name`. */
-  readonly name: string
-  readonly parameters: Readonly<Record<string, number | string | readonly number[]>>
-}
-
-/** Keep only known names and numbers, so that no free text of a file gets through. */
-export const cfProjection = (read: (name: string) => unknown): CfProjection | undefined => {
-  const declared = read('grid_mapping_name')
-  const name = cfGridMappings.find((entry) => entry.name === declared)?.name
-  if (!name) return undefined
-  const parameters: Record<string, number | string | readonly number[]> = {}
-  for (const key of numericParameters) {
-    const value = read(key)
-    const list = (Array.isArray(value) ? value : [value]).filter(
-      (item): item is number => typeof item === 'number' && Number.isFinite(item),
-    )
-    const [first] = list
-    if (first !== undefined && list.length <= 2) parameters[key] = list.length === 1 ? first : list
-  }
-  for (const key of axisParameters) {
-    const value = read(key)
-    if (value === 'x' || value === 'y') parameters[key] = value
-  }
-  return { name, parameters }
 }
 
 /** WKT decides about the coordinate system. A CF name alone still tells its kind. */

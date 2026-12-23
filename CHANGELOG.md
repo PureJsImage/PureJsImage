@@ -75,6 +75,7 @@ For contributors:
 
 ### Changed
 
+- [Single-file apps](docs/browser-support.md#choose-one-function) with `createTools` or `createConvert` leave out the code for `convertMany` and `explainConvert`.
 - `convert` now fills transparent parts with `background` in PNG, WebP, GIF and AVIF, including animations. In 0.29.0 these formats ignored it.
 
 - `preview`, `extract` and `openImage` take the first page of a TIFF with several gray pages of one

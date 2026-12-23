@@ -3,6 +3,12 @@ import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import type { ImageSourceReadOptions } from '../../source.ts'
 import type { Hdf5FileLayer } from './hdf5.ts'
+import {
+  littleEndianUint16,
+  littleEndianUint32,
+  littleEndianUnsigned,
+  positiveSafeInteger,
+} from './hdf5-values.ts'
 
 export interface Hdf5GlobalHeapLimits {
   readonly maxGlobalHeapCollectionBytes?: number
@@ -30,13 +36,6 @@ const defaultLimits: ResolvedLimits = Object.freeze({
   maxObjectBytes: 1_048_576,
 })
 
-const positiveSafeInteger = (label: string, value: number): number => {
-  if (!Number.isSafeInteger(value) || value < 1) {
-    throw invalidInput(`${label} must be a positive safe integer`)
-  }
-  return value
-}
-
 const resolveLimits = (options: Readonly<Hdf5GlobalHeapLimits>): ResolvedLimits =>
   Object.freeze({
     maxCollectionBytes: positiveSafeInteger(
@@ -52,24 +51,6 @@ const resolveLimits = (options: Readonly<Hdf5GlobalHeapLimits>): ResolvedLimits 
       options.maxGlobalHeapObjectBytes ?? defaultLimits.maxObjectBytes,
     ),
   })
-
-const littleEndianUnsigned = (bytes: Uint8Array, offset: number, width: number): bigint => {
-  let value = 0n
-  for (let index = width - 1; index >= 0; index -= 1) {
-    value = (value << 8n) | BigInt(bytes[offset + index] ?? 0)
-  }
-  return value
-}
-
-const littleEndianUint16 = (bytes: Uint8Array, offset: number): number =>
-  (bytes[offset] ?? 0) | ((bytes[offset + 1] ?? 0) << 8)
-
-const littleEndianUint32 = (bytes: Uint8Array, offset: number): number =>
-  ((bytes[offset] ?? 0) |
-    ((bytes[offset + 1] ?? 0) << 8) |
-    ((bytes[offset + 2] ?? 0) << 16) |
-    ((bytes[offset + 3] ?? 0) << 24)) >>>
-  0
 
 const paddedToEight = (value: number): number => Math.ceil(value / 8) * 8
 

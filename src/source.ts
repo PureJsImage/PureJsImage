@@ -84,19 +84,19 @@ export const withSourceSession = async <Result>(
 ): Promise<Result> => {
   if (!isSessionManagedSource(source)) return operation()
   source[sourceSessionStart]()
-  const outcome = await Promise.resolve()
-    .then(operation)
-    .then(
-      (value) => ({ kind: 'success' as const, value }),
-      (error: unknown) => ({ kind: 'failure' as const, error }),
-    )
+  let result: Result
   try {
-    await source[sourceSessionEnd]()
-  } catch (releaseError) {
-    if (outcome.kind === 'success') throw releaseError
+    result = await Promise.resolve().then(operation)
+  } catch (error) {
+    try {
+      await source[sourceSessionEnd]()
+    } catch {
+      // Keep the original error if both the operation and the release failed.
+    }
+    throw error
   }
-  if (outcome.kind === 'failure') throw outcome.error
-  return outcome.value
+  await source[sourceSessionEnd]()
+  return result
 }
 
 export type ImageInput = ArrayBuffer | Blob | ImageSource | Uint8Array
@@ -263,33 +263,37 @@ class ValidatedSource implements ImageSource {
     return data
   }
 }
+
 class SignalBoundSource implements ImageSource {
+  declare readonly [stableSourceBuffers]?: true
   readonly size: number
   readonly [openFile]: object | undefined
-  protected readonly source: ImageSource
+  readonly #source: ImageSource
   readonly #signal: AbortSignal
 
   constructor(source: ImageSource, signal: AbortSignal) {
-    this.source = source
+    // Binding a signal does not change the lifetime of the returned buffers.
+    if (hasStableSourceBuffers(source)) this[stableSourceBuffers] = true
+    this.#source = source
     this.size = source.size
     this[openFile] = openFileOf(source)
     this.#signal = signal
   }
 
   [imageSourceIdentity](): Promise<SourceIdentity> {
-    return inheritImageSourceIdentity(this.source)
+    return inheritImageSourceIdentity(this.#source)
   }
 
   [sourceSessionStart](): void {
-    if (isSessionManagedSource(this.source)) this.source[sourceSessionStart]()
+    if (isSessionManagedSource(this.#source)) this.#source[sourceSessionStart]()
   }
 
   async [sourceSessionEnd](): Promise<void> {
-    if (isSessionManagedSource(this.source)) await this.source[sourceSessionEnd]()
+    if (isSessionManagedSource(this.#source)) await this.#source[sourceSessionEnd]()
   }
 
   [drainSourceEvidenceDependencies](): readonly string[] {
-    return this.source[drainSourceEvidenceDependencies]?.() ?? []
+    return this.#source[drainSourceEvidenceDependencies]?.() ?? []
   }
 
   read(
@@ -299,29 +303,7 @@ class SignalBoundSource implements ImageSource {
   ): Promise<Uint8Array> {
     const signal = combineAbortSignals(this.#signal, options.signal)
     throwIfAborted(signal)
-    return this.source.read(offset, length, { ...options, signal })
-  }
-}
-
-class StableSignalBoundSource extends SignalBoundSource implements StableBufferSource {
-  readonly [stableSourceBuffers] = true
-  readonly #stableSource: StableBufferSource
-  readonly #signal: AbortSignal
-
-  constructor(source: StableBufferSource, signal: AbortSignal) {
-    super(source, signal)
-    this.#stableSource = source
-    this.#signal = signal
-  }
-
-  override read(
-    offset: number,
-    length: number,
-    options: Readonly<ImageSourceReadOptions> = {},
-  ): Promise<Uint8Array<ArrayBuffer>> {
-    const signal = combineAbortSignals(this.#signal, options.signal)
-    throwIfAborted(signal)
-    return this.#stableSource.read(offset, length, { ...options, signal })
+    return this.#source.read(offset, length, { ...options, signal })
   }
 }
 
@@ -330,9 +312,7 @@ export const bindImageSourceSignal = (
   signal: AbortSignal | undefined,
 ): ImageSource => {
   if (signal === undefined) return source
-  return hasStableSourceBuffers(source)
-    ? new StableSignalBoundSource(source, signal)
-    : new SignalBoundSource(source, signal)
+  return new SignalBoundSource(source, signal)
 }
 
 export class BufferedSource implements ImageSource {

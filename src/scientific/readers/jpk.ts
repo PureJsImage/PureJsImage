@@ -1,8 +1,7 @@
 import { throwIfAborted } from '../../abort.ts'
-import { readTiffDocument } from '../../codecs/tiff-read.ts'
+import { readTiffTags, type TiffTagDocument, type TiffTags } from '../../codecs/tiff-read.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import { bindImageSourceSignal, readExactly } from '../../source.ts'
-import type { TiffDirectory, TiffDocument } from '../../tiff/types.ts'
 import type { ScientificAxisDescriptor } from '../dataset.ts'
 import type { ScientificOpenContext, ScientificReader } from '../reader.ts'
 import { createContiguousArrayDataset } from './interchange-shared.ts'
@@ -48,13 +47,13 @@ const thumbnailSignature = async (context: ScientificOpenContext) => {
   return new TextDecoder().decode(await readExactly(source, offset, 10, context)) === 'thumbnail\0'
 }
 
-const text = async (page: TiffDirectory, tag: number) => {
+const text = async (page: TiffTags, tag: number) => {
   const value = await page.getTag(tag, { maxBytes: 512 })
   if (value?.kind !== 'ascii' || !value.value.trim())
     throw invalidInput(`Missing JPK text tag ${tag}`)
   return value.value.trim()
 }
-const scalar = async (page: TiffDirectory, tag: number, fallback?: number) => {
+const scalar = async (page: TiffTags, tag: number, fallback?: number) => {
   const value = await page.getTag(tag, { maxBytes: 8 })
   if (value === undefined && fallback !== undefined) return fallback
   if (value?.kind !== 'numbers' || value.values.length !== 1)
@@ -64,7 +63,7 @@ const scalar = async (page: TiffDirectory, tag: number, fallback?: number) => {
   return n
 }
 
-const calibration = async (page: TiffDirectory) => {
+const calibration = async (page: TiffTags) => {
   const count = await scalar(page, 0x8080)
   if (!Number.isInteger(count) || count < 2 || count > 16)
     throw limitExceeded('JPK requires 2 to 16 calibration slots')
@@ -115,7 +114,7 @@ const calibration = async (page: TiffDirectory) => {
 // JPK 2 places each page's external tag values between its directory
 // and its first strip. A pointer into the next page would silently apply
 // another channel's calibration.
-const checkMetadata = async (doc: TiffDocument, page: TiffDirectory, dataOffset: number) => {
+const checkMetadata = async (doc: TiffTagDocument, page: TiffTags, dataOffset: number) => {
   const count = viewOf(await doc.readBytes(page.offset, 2, { maxBytes: 2 })).getUint16(0)
   if (count > 512) throw limitExceeded('JPK exceeds 512 TIFF tags per page')
   const start = page.offset + 6 + count * 12
@@ -131,7 +130,7 @@ const checkMetadata = async (doc: TiffDocument, page: TiffDirectory, dataOffset:
   }
 }
 
-const strips = async (doc: TiffDocument, page: TiffDirectory, end: number, thumbnail: boolean) => {
+const strips = async (doc: TiffTagDocument, page: TiffTags, end: number, thumbnail: boolean) => {
   const bits = thumbnail ? 8 : 32
   if (
     page.samplesPerPixel !== 1 ||
@@ -177,7 +176,7 @@ const strips = async (doc: TiffDocument, page: TiffDirectory, end: number, thumb
 }
 
 const axis = async (
-  page: TiffDirectory,
+  page: TiffTags,
   id: 'x' | 'y',
   resourceId: string,
 ): Promise<ScientificAxisDescriptor> => {
@@ -212,7 +211,7 @@ export const jpkReader: ScientificReader = Object.freeze({
     if (!(await thumbnailSignature(context)))
       throw unsupportedOperation('Expected a JPK image TIFF')
     const { source, id: resourceId } = context.primary
-    const doc = await readTiffDocument(bindImageSourceSignal(source, context.signal), {
+    const doc = await readTiffTags(bindImageSourceSignal(source, context.signal), {
       maxFrames: 65,
       maxSegmentCount: 16384,
     })

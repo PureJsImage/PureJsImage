@@ -1,6 +1,6 @@
 import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded } from '../../errors.ts'
-import { storedUnit } from '../../netcdf/cf.ts'
+import { storedUnit } from '../../netcdf/stored-unit.ts'
 import { rasterSampleBytes } from '../../raster.ts'
 import { normalizeScientificMetadataObject } from '../../scientific/dataset.ts'
 import {

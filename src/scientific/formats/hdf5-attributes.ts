@@ -19,6 +19,15 @@ import {
   readHdf5GlobalHeapCollection,
 } from './hdf5-global-heap.ts'
 import type { Hdf5ObjectHeader } from './hdf5-object.ts'
+import {
+  allZero,
+  littleEndianUint16,
+  littleEndianUint32,
+  littleEndianUnsigned,
+  numericLimits,
+  paddedToEight,
+  requireBytes,
+} from './hdf5-values.ts'
 
 export interface Hdf5AttributeLimits extends Hdf5DatasetMetadataLimits, Hdf5GlobalHeapLimits {
   readonly maxAttributes?: number
@@ -82,85 +91,8 @@ const defaults: ResolvedAttributeLimits = Object.freeze({
   maxGlobalHeapObjectBytes: 1_048_576,
 })
 
-const positiveSafeInteger = (label: string, value: number): number => {
-  if (!Number.isSafeInteger(value) || value < 1) {
-    throw invalidInput(`${label} must be a positive safe integer`)
-  }
-  return value
-}
-
 const resolveLimits = (options: Readonly<Hdf5AttributeLimits>): ResolvedAttributeLimits =>
-  Object.freeze({
-    maxMessageBytes: positiveSafeInteger(
-      'HDF5 attribute maxMessageBytes',
-      options.maxMessageBytes ?? defaults.maxMessageBytes,
-    ),
-    maxAttributes: positiveSafeInteger(
-      'HDF5 attribute maxAttributes',
-      options.maxAttributes ?? defaults.maxAttributes,
-    ),
-    maxAttributeNameBytes: positiveSafeInteger(
-      'HDF5 attribute maxAttributeNameBytes',
-      options.maxAttributeNameBytes ?? defaults.maxAttributeNameBytes,
-    ),
-    maxAttributeValueBytes: positiveSafeInteger(
-      'HDF5 attribute maxAttributeValueBytes',
-      options.maxAttributeValueBytes ?? defaults.maxAttributeValueBytes,
-    ),
-    maxAttributeMetadataBytes: positiveSafeInteger(
-      'HDF5 attribute maxAttributeMetadataBytes',
-      options.maxAttributeMetadataBytes ?? defaults.maxAttributeMetadataBytes,
-    ),
-    maxAttributeReadOperations: positiveSafeInteger(
-      'HDF5 attribute maxAttributeReadOperations',
-      options.maxAttributeReadOperations ?? defaults.maxAttributeReadOperations,
-    ),
-    maxGlobalHeapCollectionBytes: positiveSafeInteger(
-      'HDF5 attribute maxGlobalHeapCollectionBytes',
-      options.maxGlobalHeapCollectionBytes ?? defaults.maxGlobalHeapCollectionBytes,
-    ),
-    maxGlobalHeapObjects: positiveSafeInteger(
-      'HDF5 attribute maxGlobalHeapObjects',
-      options.maxGlobalHeapObjects ?? defaults.maxGlobalHeapObjects,
-    ),
-    maxGlobalHeapObjectBytes: positiveSafeInteger(
-      'HDF5 attribute maxGlobalHeapObjectBytes',
-      options.maxGlobalHeapObjectBytes ?? defaults.maxGlobalHeapObjectBytes,
-    ),
-  })
-
-const requireBytes = (bytes: Uint8Array, offset: number, length: number, label: string): void => {
-  if (offset < 0 || length < 0 || offset + length > bytes.byteLength) {
-    throw invalidInput(`${label} is truncated`)
-  }
-}
-
-const allZero = (bytes: Uint8Array, start: number): boolean => {
-  for (let index = start; index < bytes.byteLength; index += 1) {
-    if (bytes[index] !== 0) return false
-  }
-  return true
-}
-
-const littleEndianUint16 = (bytes: Uint8Array, offset: number): number =>
-  (bytes[offset] ?? 0) | ((bytes[offset + 1] ?? 0) << 8)
-
-const littleEndianUint32 = (bytes: Uint8Array, offset: number): number =>
-  ((bytes[offset] ?? 0) |
-    ((bytes[offset + 1] ?? 0) << 8) |
-    ((bytes[offset + 2] ?? 0) << 16) |
-    ((bytes[offset + 3] ?? 0) << 24)) >>>
-  0
-
-const littleEndianUnsigned = (bytes: Uint8Array, offset: number, width: number): bigint => {
-  let value = 0n
-  for (let index = width - 1; index >= 0; index -= 1) {
-    value = (value << 8n) | BigInt(bytes[offset + index] ?? 0)
-  }
-  return value
-}
-
-const paddedToEight = (value: number): number => (value + 7) & ~7
+  numericLimits('HDF5 attribute', defaults, options)
 
 const decodeName = (bytes: Uint8Array, characterSet: 'ascii' | 'utf-8', label: string): string => {
   if (bytes.byteLength < 1 || bytes[bytes.byteLength - 1] !== 0) {

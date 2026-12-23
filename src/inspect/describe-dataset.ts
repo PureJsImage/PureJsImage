@@ -84,7 +84,8 @@ async function spatial(descriptor: Descriptor, geo?: GeoRasterDescriptor) {
     ...(geo?.spatialReference.evidence ?? []).map(({ metadata }) => metadata?.attributes),
   ].find(isFields)
   const projection =
-    (mapping && (await import('../netcdf/cf.ts')).cfProjection((name) => mapping[name])) ??
+    (mapping &&
+      (await import('../netcdf/cf-projection.ts')).cfProjection((name) => mapping[name])) ??
     (code === undefined
       ? (await import('./projection.ts')).projectionOf(
           ref?.metadata?.wkt,
