@@ -1,0 +1,21 @@
+tests/pdf-fonts.test.ts
+  s_65b09198d4dfca::t_b61efd9eb0c611 1-366
+browser-tests/pdf-fonts.pw.ts
+  s_65b09198d4dfca::t_27b4dad33cd14d 1-54
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "86ccee0c0dadf312eaae3cf0c4528cc12bb16541",
+  "prompts": {},
+  "sessions": {
+    "s_65b09198d4dfca": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a388-b137-7031-bbb7-4796ba876d89",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
