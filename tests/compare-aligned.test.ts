@@ -3,6 +3,7 @@ import { deltaE2000 } from '../src/blocks/compare/color.ts'
 import { pngCodec } from '../src/codec-entries/png.ts'
 import { createImageLibrary, locate, openImage } from '../src/index.ts'
 import { encodeGsf } from '../src/scientific/formats/gsf.ts'
+import { editedPair } from './helpers/locate.ts'
 
 const width = 176,
   height = 152
@@ -23,8 +24,17 @@ it('maps the changed pixel back to both files and draws the aligned image', asyn
     .compare({ with: openImage(before), align: 'auto' })
   const [table, picture] = await Promise.all([comparison.table(), comparison.pixels()])
   expect(picture.width).toBeGreaterThan(120)
-  expect(table.row(0)).toMatchObject({ shiftX: 20, shiftY: 18, mirrored: 0 })
+  expect(table.row(0)).toMatchObject({ shiftX: 20, shiftY: 18, mirrored: 0, variant: 0 })
   expect(table.row(1)).toMatchObject({ x: 70, y: 50, withX: 70, withY: 50, width: 1, withWidth: 1 })
+})
+it('aligns different versions and explains the result in the report', async () => {
+  const { part, whole } = editedPair(160, 30)
+  const table = await openImage(part)
+    .compare({ with: openImage(whole), align: 'auto' })
+    .table()
+  expect(table.report).toContain('different versions')
+  expect(table.row(0)).toMatchObject({ variant: 1, shiftX: 0, shiftY: 0 })
+  expect(table.row(0).different).toBeCloseTo(0.436, 2)
 })
 it('stops when the images have too little detail', async () => {
   const plain = await png(new Uint8Array(samples.length))

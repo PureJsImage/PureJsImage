@@ -4,6 +4,7 @@ import { expect, test } from '@playwright/test'
 import { build } from 'esbuild'
 import { locate } from '../src/index.ts'
 import { encodeGsf } from '../src/scientific/formats/gsf.ts'
+import { editedPair } from '../tests/helpers/locate.ts'
 
 test('locates a mirrored measured plane in the browser as in Node', async ({ page }) => {
   const width = 180,
@@ -43,4 +44,24 @@ test('locates a mirrored measured plane in the browser as in Node', async ({ pag
     [Array.from(part), Array.from(whole)],
   )
   expect(actual).toEqual({ json: JSON.stringify(expected), mirrored: 1 })
+  const edited = editedPair(160, 30)
+  const variant = await page.evaluate(
+    async ({ a, b }) => {
+      const part = Uint8Array.from(a)
+      const whole = Uint8Array.from(b)
+      const found = await library.locate(part, { in: whole })
+      const table = await library
+        .openImage(part)
+        .compare({ with: library.openImage(whole), align: 'auto' })
+        .table()
+      return {
+        kind: found.answer === 'yes' && found.kind,
+        flag: table.row(0).variant,
+        report: table.report,
+      }
+    },
+    { a: Array.from(edited.part), b: Array.from(edited.whole) },
+  )
+  expect(variant).toMatchObject({ kind: 'variant', flag: 1 })
+  expect(variant.report).toContain('different versions')
 })

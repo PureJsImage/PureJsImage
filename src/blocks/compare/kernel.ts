@@ -3,6 +3,7 @@ import { invalidInput } from '../../errors.ts'
 import type { OperationJsonObject } from '../../operations/descriptor.ts'
 import { shared } from '../shared/align.ts'
 import { objectsOf } from '../shared/drawn.ts'
+import { Finding } from '../shared/findings.ts'
 import { rangeOf } from '../shared/histogram.ts'
 import { digitsNote } from '../shared/measured.ts'
 import { Runs } from '../shared/runs.ts'
@@ -212,6 +213,14 @@ export function connect(whole: Step, values: OperationJsonObject, context: Conte
       scaleY: a.layout.scaleY,
     },
     table,
+    ...(fit
+      ? {
+          found: derived(context, `${key}:position`, [fit], ([aligned]) => {
+            const position = given(aligned, Alignment).found
+            return new Finding(`${position.kind}. ${position.reason}`)
+          }),
+        }
+      : {}),
     notes,
   }
 }

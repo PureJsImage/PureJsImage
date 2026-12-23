@@ -268,6 +268,7 @@ export function changeTable(
       turn: fit?.turn ?? 0,
       scale: fit?.scale ?? 1,
       mirrored: Number(fit?.mirrored ?? false),
+      variant: Number(fit?.kind === 'variant'),
       same: fit?.same ?? 0,
       inside: fit?.inside ?? 0,
       shiftX: fit?.matrix.tx ?? 0,
@@ -304,6 +305,7 @@ export function changeTable(
             column('turn', 'degree'),
             column('scale'),
             column('mirrored'),
+            column('variant'),
             column('same'),
             column('inside'),
           ]
