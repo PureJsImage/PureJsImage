@@ -84,6 +84,12 @@ import { findCopies, openView } from 'purejsimage'
 const { places, notes, failed } = await findCopies('papers', {
   of: 'crop.png',
   index: 'papers.index',
+  onProgress({ phase, file, completed, total, entries, page, waiting }) {
+    if (waiting) console.error('Waiting for the writer of', file)
+    else if (phase === 'read' && entries) {
+      console.error(completed, 'of', total, 'files done.', { file, entries, page })
+    }
+  },
 })
 console.log(notes, failed)
 const [first] = places
@@ -193,13 +199,29 @@ If the reader needs a choice, extract the desired plane first.
 ## Reuse an index
 
 Give each collection its own private index. Open only indexes you made.
-Use one writer at a time. Give each sheet a new name outside the folder. The index holds names, facts, hashes,
-links, corner lists and thumbnails.
+Give each sheet a new name outside the folder. The index holds names,
+facts, hashes, links, corner lists and thumbnails.
 
-For a large PDF scan or figure, it can also hold a compressed gray view
+On one computer, Node waits if another search is writing the same index.
+It needs permission to create a hidden lock folder beside the index. Keep
+the index on a local disk. Use one writer at a time in the browser.
+
+The first search reads the pictures. During a long read, Node reports
+progress about once a second or more often. Counts can repeat while one
+page is being decoded. The command writes progress to stderr. After a
+long first read with `--of` and `--index`, it can estimate the time for a
+similar question from the time spent reading the question and checking
+matches. A different picture can take more checks.
+
+If you stop a long search, run the same command again. Node saves progress
+about every ten seconds, even partway through a PDF. It can repeat work
+since the last save. Changing a file makes the search read it again.
+
+For a large PDF scan or figure, the index can hold a compressed gray view
 with a long side of 512 pixels. Photos outside PDFs add no such data.
-[Search](https://github.com/PureJsImage/PureJsImage/blob/main/docs/pdf.md#limits) can use fewer shades and a smaller JPEG 2000
-ink layer. It opens the PDF for larger checks or if the view exceeds
+[Search](https://github.com/PureJsImage/PureJsImage/blob/main/docs/pdf.md#limits) can use fewer shades and smaller
+JPEG 2000 layers for the paper and ink. The mask still supplies the
+shape of the text. It opens the PDF for larger checks or if the view exceeds
 100 KiB. Check fine marks with `openView`.
 
 Updates append new parts. Eight parts of one level merge. An interrupted
