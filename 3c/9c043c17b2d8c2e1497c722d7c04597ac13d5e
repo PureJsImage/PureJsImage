@@ -1,0 +1,28 @@
+tests/fixtures/exr/hashes.json
+  s_c793be16976fa8::t_07bcdf9d32aa1a 1-26
+tests/fixtures/exr/generate.ts
+  s_c793be16976fa8::t_07bcdf9d32aa1a 1-29
+  s_c793be16976fa8::t_b6897df29f0e32 30-33
+browser-tests/scientific-exr.pw.ts
+  s_c793be16976fa8::t_b12abb19938af0 1-30
+tests/scientific-exr.test.ts
+  s_c793be16976fa8::t_af3d3216f8214c 1-134
+tests/support/exr.ts
+  s_c793be16976fa8::t_f65f22fd108b05 1-105
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3c9c043c17b2d8c2e1497c722d7c04597ac13d5e",
+  "prompts": {},
+  "sessions": {
+    "s_c793be16976fa8": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a032-5a5a-7ca2-ab7d-c2944dd5ce7a",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
