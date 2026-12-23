@@ -113,7 +113,15 @@ export async function tintFunction(
     const s = stream(v)
     const d = s?.dict ?? dict(v)
     const type = integer(file.get(d.get('FunctionType')))
+    const single = type === 2 || type === 3
+    if (single ? inputs !== 1 : type !== 0 && type !== 4)
+      throw unsupportedOperation(
+        `Cannot use tint function type ${type} with ${inputs} inputs. Export the picture again.`,
+      )
     const domain = intervals(file, d.get('Domain') ?? (type === 2 ? [0, 1] : undefined), inputs)
+    if (type === 0) {
+      for (let i = 0; i < inputs; i++) if (domain[2 * i] === domain[2 * i + 1]) bad()
+    }
     const range = d.has('Range') ? intervals(file, d.get('Range'), channels) : undefined
     const x = new Float64Array(inputs)
     let evaluate: Tint
@@ -123,8 +131,8 @@ export async function tintFunction(
     } else if (type === 0) {
       if (!s || !range) bad()
       evaluate = await sampled(file, s, inputs, channels, range, room)
-    } else if (type === 2 && inputs === 1) evaluate = exponential(file, d, channels)
-    else if (type === 3 && inputs === 1) {
+    } else if (type === 2) evaluate = exponential(file, d, channels)
+    else {
       const parts = file.get(d.get('Functions'))
       if (!Array.isArray(parts) || !parts.length) bad()
       bound(parts.length <= 32)
@@ -153,17 +161,14 @@ export async function tintFunction(
         const child = children[i] ?? bad()
         child(arg, out)
       }
-    } else
-      throw unsupportedOperation(
-        `Cannot use tint function type ${type} with ${inputs} inputs. Export the picture again.`,
-      )
+    }
     return (input, out) => {
       file.budget.charge(inputs + channels)
       for (let i = 0; i < inputs; i++) {
         const a = Number(domain[2 * i]),
           b = Number(domain[2 * i + 1])
         const t = clip(Number(input[i]), a, b)
-        x[i] = type === 0 && a !== b ? (t - a) / (b - a) : t
+        x[i] = type === 0 ? (t - a) / (b - a) : t
       }
       evaluate(x, out)
       for (let i = 0; i < channels; i++) {

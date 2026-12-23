@@ -270,3 +270,9 @@ it('uses the PDF tint for a boxed 16-bit JP2 and for a gray JPEG', async () => {
     ),
   ).toEqual(Array(6).fill(255))
 })
+it('refuses to undo a preblended mask in the wrong color space', async () => {
+  const image = gray('\0\xff', `/ColorSpace [/Separation /Spot /DeviceGray ${unit}]/SMask 6 0 R`)
+  await expect(pixels(pdf(draw, image, '', [gray('\x80\xff', '/Matte[1]')]))).rejects.toThrow(
+    /Separation with 1 ink, tint function type 2.*preblended/,
+  )
+})

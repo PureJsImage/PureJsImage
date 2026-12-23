@@ -202,7 +202,12 @@ async function color(file: File, v: Value, res: Dict, depth = 0): Promise<Space>
     const type = params instanceof Map ? file.get(params.get('FunctionType')) : null
     const inks = kind === 'DeviceN' ? (Array.isArray(d) ? d : bad()) : [d]
     const channels = inks.length
-    const label = `${kind} with ${channels} ink${channels === 1 ? '' : 's'}, tint function ${Array.isArray(fn) ? 'array' : typeof type === 'number' ? `type ${type}` : 'of unknown type'}`
+    const description = Array.isArray(fn)
+      ? 'array'
+      : typeof type === 'number'
+        ? `type ${type}`
+        : 'of unknown type'
+    const label = `${kind} with ${channels} ink${channels === 1 ? '' : 's'}, tint function ${description}`
     try {
       bound(channels <= 32)
       if (!channels) bad()
@@ -253,7 +258,12 @@ export async function spaceOf(file: File, d: Dict, res: Dict) {
   if (file.get(d.get('ImageMask')) === true) return { kind: 'gray', channels: 1 }
   const cs = file.get(d.get('ColorSpace'))
   if (!cs && file.filters(d).at(-1) === 'JPXDecode') return { kind: 'embedded', channels: 3 }
-  return color(file, cs, res)
+  const space = await color(file, cs, res)
+  // A matte must be removed in the original ink space before applying
+  // the function. Doing it on RGB can show a different color.
+  if (space.tint && stream(file.get(d.get('SMask')))?.dict.has('Matte'))
+    unsupported(`${space.label} with a preblended mask`)
+  return space
 }
 function unlab(t: number) {
   return t > 6 / 29 ? t * t * t : ((116 * t - 16) * 27) / 24389
@@ -319,12 +329,12 @@ export function rowColors(
         return out
       }
       if (bits < 8 && kind === 'gray') {
-        const scale = 255 / max
+        const scale = Math.trunc(255 / max)
         let p = 0
         for (let y = 0; y < height; y++) {
           let bit = y * row * 8 + left * bits
           for (let x = 0; x < width; x++, bit += bits) {
-            const g = (((data[bit >>> 3] ?? 0) >>> (8 - bits - (bit & 7))) & max) * scale
+            const g = ((Number(data[bit >>> 3]) >>> (8 - bits - (bit & 7))) & max) * scale
             out[p++] = g
             out[p++] = g
             out[p++] = g
