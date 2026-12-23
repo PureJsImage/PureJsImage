@@ -105,6 +105,8 @@ For contributors:
 - The PDF preview keeps cropped words in place and uses the page’s color defaults for pictures and gradients.
 - `findCopies` checks TIFF stacks opened by the scientific reader and reports limits on selected pages.
   It rejects different paths with the same name and detects changes to local files during a search.
+- Files that the command writes have the usual access rights. Pictures from `purejsimage convert` were readable only for the
+  user who made them, so a web server of another user could not serve them.
 - Saved conversion programs can fill a 16-bit PNG background under a byte limit.
 - TIFF files with up to 16,384 pages open in `inspect`, `openImage` and the other short functions. The limit was 1,000 pages.
   Each page no longer reads the list of all pages again.

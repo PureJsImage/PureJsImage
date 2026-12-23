@@ -1,10 +1,10 @@
-import { mkdir, mkdtemp, readdir, rm, symlink, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, readdir, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, expect, it } from 'vitest'
 import { convert } from '../src/convert/node.ts'
 import { inspect, readPoint, scanDirectory } from '../src/inspect/node.ts'
-import { writeNewFiles } from '../src/inspect/output.ts'
+import { replaceManaged, writeNewFiles } from '../src/inspect/output.ts'
 
 const pixel = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
@@ -54,6 +54,17 @@ it('scans a linked folder and writes to one', async () => {
   await expect(writeNewFiles([{ path: join(folder, 'no', 'a.png'), data: pixel }])).rejects.toThrow(
     'There is no folder at',
   )
+})
+
+it('gives a new file the usual access rights and keeps those of a file it replaces', async () => {
+  const rights = async (name: string) => (await stat(join(folder, 'real', name))).mode & 0o777
+  const path = join(folder, 'real', 'made.png')
+  await writeNewFiles([{ path, data: pixel }])
+  expect(await rights('made.png')).toBe(await rights('a.png'))
+  await chmod(path, 0o600)
+  const before = await rights('made.png')
+  await replaceManaged(path, pixel)
+  expect(await rights('made.png')).toBe(before)
 })
 
 it('says which file does not exist', async () => {

@@ -30,7 +30,7 @@ export async function writeNewFiles(files: readonly NewFile[], signal?: AbortSig
       throwIfAborted(signal)
       const path = join(staging, String(parts.length))
       parts.push(path)
-      await writeFile(path, file.data, { mode: 0o600, flag: 'wx', ...(signal ? { signal } : {}) })
+      await writeFile(path, file.data, { flag: 'wx', ...(signal ? { signal } : {}) })
     }
     for (const [index, path] of parts.entries()) {
       throwIfAborted(signal)
@@ -89,7 +89,9 @@ export async function replaceManaged(
   const dir = await mkdtemp(join(dirname(path), '.purejsimage-'))
   const temp = join(dir, 'next')
   try {
-    await writeFile(temp, data, { flag: 'wx', mode: 0o600, ...(signal ? { signal } : {}) })
+    // The new file keeps the access rights of the old one.
+    const mode = Number(before.mode) & 0o777
+    await writeFile(temp, data, { flag: 'wx', mode, ...(signal ? { signal } : {}) })
     const current = await fileInfo(path)
     if (
       current?.nlink !== 1n ||
