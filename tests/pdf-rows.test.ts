@@ -279,3 +279,13 @@ it('discards a paused Flate stream when the last requested band is cancelled', a
   expect(await read(d, 0, 1, 13, 1)).toEqual(expected.subarray(39, 78))
   expect(d.storage?.counts.starts).toBe(2)
 })
+
+it('keeps the current row when a request exceeds the output limit', async () => {
+  const { file, expected } = grid(8, 15)
+  const doc = await openPdf(file, { maxDecodedBytes: 39 })
+  const d = await doc.select({ dataset: 0 })
+  await read(d, 0, 0, 13, 1)
+  await expect(read(d, 0, 1, 13, 2)).rejects.toMatchObject({ code: 'LIMIT_EXCEEDED' })
+  expect(await read(d, 0, 1, 13, 1)).toEqual(expected.subarray(39, 78))
+  expect(d.storage?.counts.starts).toBe(1)
+})

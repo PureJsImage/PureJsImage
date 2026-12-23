@@ -159,13 +159,14 @@ function dataset(
       const samples = mask ? 4 : 3
       const { maxPixels, maxWorkingBytes, maxDecodedBytes } = limits
       const max = Math.min(maxPixels, maxWorkingBytes / samples, maxDecodedBytes / samples)
+      const byRows = scale === 1 ? storage : undefined
+      if (byRows)
+        bound(width * height <= Math.min(maxPixels, 24000000) && w * h * samples <= maxDecodedBytes)
       const saved = cache.stream
       delete cache.stream
-      const byRows = scale === 1 ? storage : undefined
       const resume = byRows && saved?.owner === this && w === across && y >= saved.next
       if (saved && !resume) await saved.rows.close()
       if (byRows) {
-        bound(width * height <= Math.min(maxPixels, 24000000) && w * h * samples <= maxDecodedBytes)
         const step = Math.min(128, Math.floor(Math.min(1 << 20, maxWorkingBytes) / (width * 8)))
         bound(step >= 1)
         delete cache.data
