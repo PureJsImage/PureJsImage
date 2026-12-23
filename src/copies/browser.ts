@@ -10,8 +10,8 @@ import { browserInput, checkOptions, type Input, run } from './run.ts'
 import { ask, type Snapshot } from './snapshot.ts'
 import type { CopyOptions } from './types.ts'
 
-type Index = Uint8Array | File | FileSystemFileHandle
-type Options = CopyOptions & { index?: Index; of?: Question }
+export type Index = Uint8Array | File | FileSystemFileHandle
+export type Options = CopyOptions & { index?: Index; of?: Question }
 
 async function handleStore(handle: FileSystemFileHandle) {
   let file = await handle.getFile()
@@ -90,14 +90,12 @@ export async function findCopies(files: Iterable<File | NamedInput>, options: Op
     const store = await handleStore(index)
     try {
       const { report } = await collect(store)
-      return { ...report, index: new Uint8Array(), indexFile: await index.getFile() }
+      return { ...report, index }
     } finally {
       await store.abort()
     }
   }
   const store = new MemoryStore(index)
   const { report } = await collect(store)
-  return index instanceof File
-    ? { ...report, index: new Uint8Array(), indexFile: store.file() }
-    : { ...report, index: store.bytes() }
+  return { ...report, index: index instanceof File ? store.file() : store.bytes() }
 }

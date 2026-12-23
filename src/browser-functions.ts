@@ -2,6 +2,8 @@
 // They stay in a file of their own so that bundlers drop the ones an app does not call.
 
 import type { ConvertInput, ConvertOptions, ConvertRecipe } from './convert/index.ts'
+import type { Options as CopyOptions, Index } from './copies/browser.ts'
+import type { CopyReport } from './copies/types.ts'
 import type { ImageInput } from './source.ts'
 
 type Convert = typeof import('./convert/index.ts')
@@ -35,6 +37,25 @@ export async function locate(
   return locateWith(part, options, inspectionInput, browserPlatform)
 }
 
-/** Find copies and report shared regions separately. */
-export const findCopies: typeof import('./copies/browser.ts').findCopies = async (files, options) =>
-  (await import('./copies/browser.ts')).findCopies(files, options)
+type Files = Iterable<File | import('./inspect/types.ts').NamedInput>
+
+/** Find copies and report shared regions separately. Pass the returned index to the next call. */
+export function findCopies(
+  files: Files,
+  options?: CopyOptions & { index?: Uint8Array },
+): Promise<CopyReport & { index: Uint8Array }>
+export function findCopies(
+  files: Files,
+  options: CopyOptions & { index: File },
+): Promise<CopyReport & { index: File }>
+export function findCopies(
+  files: Files,
+  options: CopyOptions & { index: FileSystemFileHandle },
+): Promise<CopyReport & { index: FileSystemFileHandle }>
+export function findCopies(
+  files: Files,
+  options: CopyOptions,
+): Promise<CopyReport & { index: Index }>
+export async function findCopies(files: Files, options?: CopyOptions) {
+  return (await import('./copies/browser.ts')).findCopies(files, options)
+}
