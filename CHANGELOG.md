@@ -4,6 +4,14 @@ All notable changes to PureJsImage are documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- Read PSD and PSB files with `inspect`, `convert`, `preview` and `openImage`. Without a `dataset` they
+  use the finished picture that Photoshop stores. `inspect` lists the layers with name, kind, place,
+  opacity and blend mode, and `dataset` opens one layer with its transparency and mask. A file saved
+  without "Maximize Compatibility" holds a blank picture. The library says so and names the small
+  preview and the layers instead. Experimental and read only. See the [PSD guide](docs/psd.md).
+
 ### Changed
 
 - `inspect`, `convert` and `openImage` say what a file is when it is no image: empty, a Git LFS
