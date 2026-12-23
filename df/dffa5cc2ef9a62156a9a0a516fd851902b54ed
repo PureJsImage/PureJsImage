@@ -1,0 +1,19 @@
+src/codecs/jpeg-lossless.ts
+  s_146920d18cd1af::t_711e8ad38e45b6 175-177,180-188,190,194,209
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "dfdffa5cc2ef9a62156a9a0a516fd851902b54ed",
+  "prompts": {},
+  "sessions": {
+    "s_146920d18cd1af": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a045-6af5-7422-bb98-5794bdb73828",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
