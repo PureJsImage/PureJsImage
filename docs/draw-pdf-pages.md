@@ -159,7 +159,7 @@ Boxes use the font's advances and height. They can include white space or miss s
   Line breaks keep their hyphens. Latin ligatures such as ﬁ become separate letters.
 - Search `lines.flat()` for consecutive words across lines. For the enclosing box use
   the smallest x and y and the largest x + width and y + height of the matches.
-- To read cells in a row, filter words by their vertical centers and sort by x.
+- To read a table, [check the row and the column](#read-a-table).
   To select whole words inside a rectangle, check both corners of each word.
 
 PDFs often give only letter positions. The reader starts with the main direction
@@ -167,9 +167,17 @@ of the page. It favors horizontal text over short labels at other angles. It loo
 for gaps between columns and reads rows of numbers across. Check the drawing when
 a caption, table or heading could belong to more than one column.
 
-A small raised or lowered character that touches a word joins it. For example,
-water reads as `H2O`. A footnote number can also join the word before it. Check
-the drawing for formulas. Both a subscript and a superscript can give `x2`.
+A separately positioned citation or exponent can have its own box on the same
+line. When the PDF uses text rise to lift or lower a letter, it can join the word
+it touches. Water can read as `H2O`. Check the drawing for formulas. Both a
+subscript and a superscript can give `x2`. Some TeX fonts have no character map.
+The reader tries glyph names and known Computer Modern slots. Check signs and
+stacked fractions before using a formula.
+
+For a search across a hyphenated line break, try both the printed form and
+`last.slice(0, -1) + first` when the last word ends in `-` and the next line starts
+with a letter. Keep both boxes. Check that the lines belong to the same paragraph.
+The hyphen in a name or a part number can be part of the spelling.
 
 Hebrew and Arabic letters follow their positions from right to left. Search in
 typing order with `word.includes('العربية')` to allow for a trailing comma.
@@ -185,35 +193,59 @@ Invisible scan text counts. Unknown letters appear as � with a count and font 
 unusual sizes and approximate clips also give notes. An empty `lines` array means
 the area has no readable text. A scan without a text layer needs a separate OCR tool.
 
+## Read a table
+
+Start with `paper.text(page)`. Check `notes` before quoting a number. Invisible
+text can come from OCR and can have a different decimal point or sign from the scan.
+Compare the word box with the same region of `paper.draw(page)`.
+
+This prints the rows of a table with the amounts right of x = 640. Find that position in the
+heading: `npx purejsimage text report.pdf --page 3 --json` shows the box of each word.
+
+```js
+import { openPdfPages } from 'purejsimage/pdf-pages'
+
+const paper = await openPdfPages('report.pdf')
+try {
+  const { lines, notes } = await paper.text(3)
+  console.log(notes)
+  for (const line of lines) {
+    const label = line.filter(([, x]) => x < 640).map(([word]) => word)
+    const amount = line.filter(([, x]) => x >= 640).map(([word]) => word)
+    console.log(label.join(' '), '|', amount.join(' '))
+  }
+} finally {
+  paper.close()
+}
+```
+
+Each line holds words in reading order. A cell can contain several words. Use
+column positions from the heading to group them. Blank cells have no word, so
+counting words can put a value in the wrong column. Thin spaces between digits
+drop out of a number. Decimal commas stay in the text. Check the units and the
+decimal convention before converting to a number.
+
+Rows come from letter positions. A wrapped heading can occupy two lines. Nearby
+tables or prose can share a line. Use `region` to limit the result to one table,
+including a little space around the outer letters.
+
 ## Read a filled form or a comment
 
 Check the drawing notes before using a number. A PDF can store a field value and a
-separate picture of that field. When there is no picture, the preview draws the value.
+separate picture of that field. When there is no picture, the value is drawn.
 When the form requests new pictures with `NeedAppearances`, the preview keeps a picture
 whose text matches and replaces one whose text differs. Otherwise it keeps the saved
 picture. A note says which version it used when they differ. A single note counts the
 fields drawn from values and gives their combined box. Font and size can vary by viewer.
 
-Run this example in Node.js 26 from the source checkout. It uses a generated form with
-the word `Old` in the picture and `New` in the field. The first line should show `New`
-with its box. The notes should say that the preview drew the value.
+This prints the words of a form, with the values of its fields, and says how the fields were drawn.
 
 ```sh
-node --input-type=module <<'JS'
-import { openPdfPages } from './src/pdf-pages/index.ts'
-import { samples } from './tests/helpers/pdf-annotations.ts'
-
-const paper = await openPdfPages(samples.stale)
-try {
-  const { lines } = await paper.text(1)
-  const { notes } = await paper.draw(1)
-  console.log(lines.flat())
-  console.log(notes)
-} finally {
-  paper.close()
-}
-JS
+npx purejsimage text form.pdf --page 1
+npx purejsimage view form.pdf --page 1 --json
 ```
+
+In code, `paper.text(1)` has the words with their boxes and `paper.draw(1)` has the `notes`.
 
 - Text fields can wrap, align left, center or right, or place one letter in each cell.
   The preview uses dots for passwords in both the picture and the words. It ignores

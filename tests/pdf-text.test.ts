@@ -76,7 +76,7 @@ it('keeps a scan text layer, visible forms and Type 3 text without running paint
   )
   expect(strings(page)).toEqual(['form', 'scan', 'A'])
   expect(page.lines[0]?.[0]?.[1]).toBe(30)
-  expect(page.notes).toEqual([])
+  expect(page.notes.join()).toContain('OCR')
 })
 it('omits off-page, hidden and clipped words and restores the clip', async () => {
   const page = await read(
@@ -204,7 +204,7 @@ it('reads overlaid accents and evenly spaced TJ letters', async () => {
   const page = await read(
     'BT /F 10 Tf 10 80 Td [(A) -220 (B) -220 (C) -220 (D) -220 (E)] TJ 0 -20 Td [(P) <C2> 600 (erez)] TJ ET',
   )
-  expect(strings(page)).toEqual(['ABCDE', 'Pe\u0301rez'])
+  expect(strings(page)).toEqual(['ABCDE', 'Pérez'])
 })
 
 it('keeps numbers and operators apart when their gaps match', async () => {
@@ -368,4 +368,166 @@ it('keeps the positions of ActualText words when a crop cuts the span', async ()
     expect(page.lines).toEqual([[[x === 10 ? '100' : '200', 0, 42, 18, 10]]])
   }
   paper.close()
+})
+
+it('reads TeX names, a Dingbats check and missing Computer Modern encodings', async () => {
+  const page = await read(
+    'BT 5 80 Td /M 8 Tf <0b> Tj /S 8 Tf <1421> Tj /E 8 Tf <5859> Tj /D 8 Tf (3) Tj ET',
+    '/Font<</M<</BaseFont/ABCDEF+CMMI10>>/S<</BaseFont/CMSY8>>/E<</BaseFont/CMEX10>>/D<</BaseFont/Dingbats/Encoding<</Differences[51/a19]>>>>>>',
+  )
+  expect(strings(page)).toEqual(['α≤→∑∏✓'])
+  expect(page.notes.join()).toContain('CMSY8')
+  const mapped = await read(
+    show('ABCDE'),
+    '/Font<</F<</BaseFont/CMSY10/ToUnicode 5 0 R/Encoding<</Differences[65 /prime /lessmuch /therefore /summationtext.1 /phi1]>>>>>>',
+    [streamObject('', '1 beginbfchar <45> <0041> endbfchar')],
+  )
+  expect(strings(mapped)).toEqual(['′≪∴∑A'])
+})
+
+it('finishes 512 seeded damaged Unicode maps within the time limit', async () => {
+  let seed = 851
+  const next = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    return seed
+  }
+  for (let i = 0; i < 512; i++) {
+    const map = [
+      ...'1 begincodespacerange <00> <ff> endcodespacerange 2 beginbfrange <41> <42> [<0061> <0062>] <43> <44> <0063> endbfrange',
+    ]
+    for (let j = 0; j <= i % 5; j++) map[next() % map.length] = String.fromCharCode(next() >>> 24)
+    try {
+      const page = await read(show('ABCD'), font.replace('/Courier', '/Courier/ToUnicode 5 0 R'), [
+        streamObject('', map.join('')),
+      ])
+      expect(page.lines.length + page.notes.length).toBeGreaterThan(0)
+    } catch (error) {
+      expect(error).toBeInstanceOf(ImageError)
+    }
+  }
+}, 2500)
+
+it('keeps separately positioned citations and powers on the row with their own boxes', async () => {
+  const page = await read(
+    'BT /F 10 Tf 2 60 Td (Lin) Tj /F 7 Tf 18 4 Td (12) Tj /F 10 Tf 9 -4 Td (, 10) Tj /F 7 Tf 24 4 Td (3) Tj ET',
+  )
+  expect(strings(page)).toEqual(['Lin 12 , 10 3'])
+  expect(page.lines[0]?.[1]).toEqual(['12', 20, 30, 8, 7])
+  expect(page.notes.join()).toContain('raised')
+})
+
+it('joins small capitals, an accent over a dotless i and repeated strokes', async () => {
+  const page = await read(
+    'BT /F 10 Tf 5 80 Td (S) Tj /F 7 Tf (MALL) Tj /F 10 Tf (S) Tj 0 -20 Td [<c2> 600 <f5>] TJ 0 -20 Td [(A) 590 (A) (B) 590 (B)] TJ ET',
+  )
+  expect(strings(page)).toEqual(['SMALLS', 'í', 'AB'])
+})
+
+it('uses painted distances in an invisible OCR layer with changing letter spacing', async () => {
+  const page = await read('BT /F 10 Tf 3 Tr 5 80 Td .7 Tc (a) Tj 0 Tc [-70 (b)] TJ ET')
+  expect(strings(page)).toEqual(['a b'])
+  expect(page.notes.join()).toContain('OCR')
+})
+
+it('keeps thin spaces inside values and leaves gaps between cells', async () => {
+  const page = await read(
+    'BT /F 6 Tf 2 60 Td [(A) -160 (1B234,56) -165 (%) -600 (+2) -600 (4)] TJ ET',
+    '/Font<</F<</BaseFont/Courier/Encoding<</Differences[65 /minus /uni202F]>>>>>>',
+  )
+  expect(strings(page)).toEqual(['−1234,56% +2 4'])
+  expect(page.lines[0]?.[0]?.[3]).toBe(38)
+  const span = await read(
+    `/Span <</ActualText <FEFF003120090032003300340025>>> BDC ${show('1234%')} EMC`,
+  )
+  expect(strings(span)).toEqual(['1234%'])
+})
+
+it('keeps punctuation in half-width code and separates neighboring cells', async () => {
+  const page = await read(
+    'BT /F 10 Tf 5 50 Td [(2) -102 (:) -102 (6) -500 (0) -102 (.) -102 (5)] TJ ET',
+    '/Font<</F<</BaseFont/Courier/FirstChar 46/Widths[500 500 500 500 500 500 500 500 500 500 500 500 500]>>>>',
+  )
+  expect(strings(page)).toEqual(['2:6 0.5'])
+  expect(page.notes.join()).toContain('word breaks')
+})
+
+it('reads short truth values and check marks by row', async () => {
+  const page = await read(
+    [80, 65, 50]
+      .map((y) =>
+        [5, 30, 56, 85].map((x, i) => show(y === 50 ? 'X' : i % 2 ? 'T' : 'F', x, y)).join(' '),
+      )
+      .join(' '),
+    font.replace('/Courier', '/Courier/Encoding<</Differences[88 /uni2713]>>'),
+  )
+  expect(strings(page)).toEqual(['F T F T', 'F T F T', '✓ ✓ ✓ ✓'])
+})
+
+it('reads a table in one column separately from prose beside it', async () => {
+  const line = (s: string, x: number, y: number) => show(s, x, y).replace('/F 10', '/F 5')
+  const page = await read(
+    [80, 70, 60, 50, 40]
+      .map(
+        (y) =>
+          `${line(y > 60 ? 'this is text' : 'A 1 2 3 4', 5, y)} ${line('over in prose', 55, y)}`,
+      )
+      .join(' '),
+  )
+  expect(strings(page)).toEqual([
+    'this is text',
+    'this is text',
+    'A 1 2 3 4',
+    'A 1 2 3 4',
+    'A 1 2 3 4',
+    ...Array<string>(5).fill('over in prose'),
+  ])
+})
+
+it('reads a mark after a letter and a named ligature', async () => {
+  const page = await read(
+    'BT /F 8 Tf 5 70 Td [(e) 600 <c2> (X) -350 (.) -160 (.) -160 (.)] TJ ET',
+    font.replace('/Courier', '/Courier/Encoding<</Differences[88 /f_f_i]>>'),
+  )
+  expect(strings(page)).toEqual(['éffi . . .'])
+})
+
+it('warns about inferred math signs, private glyphs and control bytes', async () => {
+  const page = await read(
+    show('ABC'),
+    font.replace('/Courier', '/Courier/Encoding<</Differences[65 /equalx /uniE001 /uni0009]>>'),
+  )
+  expect(strings(page)).toEqual(['=��'])
+  expect(page.notes.join()).toContain('character map')
+  expect(page.notes.join()).toContain('Unknown letter')
+})
+
+it('keeps a single amount with its label in a two-column table', async () => {
+  const page = await read(
+    'BT /F 8 Tf 5 80 Td (West) Tj 50 0 Td (-12,5%) Tj -50 -15 Td (East) Tj 50 0 Td (+3,2%) Tj ET',
+  )
+  expect(strings(page)).toEqual(['West -12,5%', 'East +3,2%'])
+})
+
+it('places a zero-width combining mark on the preceding dotless i', async () => {
+  const page = await read(
+    'BT /F 10 Tf 5 80 Td [(GarcX) -150 (Y) 150 (a)] TJ ET',
+    '/Font<</F<</BaseFont/Courier/FirstChar 88/Widths[240 0]/Encoding<</Differences[88 /dotlessi /uni0301]>>>>>>',
+  )
+  expect(strings(page)).toEqual(['García'])
+})
+
+it('reads a page number after leader dots and keeps an infix sign separate', async () => {
+  const page = await read(
+    'BT /F 10 Tf 5 80 Td (....) Tj 2.4 Tc [(.) (1) 240 (2)] TJ 0 Tc 0 -20 Td [(3) -160 (+) -160 (7)] TJ ET',
+  )
+  expect(strings(page)).toEqual(['..... 12', '3 + 7'])
+})
+
+it('flags angled labels and detached accents and expands ligatures within a span', async () => {
+  const page = await read(
+    `BT /F 8 Tf .8 .6 -.6 .8 18 20 Tm (Road) Tj ET /Span <</ActualText <FEFF0061FB0300200062>>> BDC ${show('aaaa b')} EMC BT /F 10 Tf 2 50 Td <C2> Tj ET`,
+  )
+  expect(strings(page)).toContain('affi b')
+  expect(page.notes.join()).toContain('angled')
+  expect(page.notes.join()).toContain('accent')
 })

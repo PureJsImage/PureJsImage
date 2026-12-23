@@ -1,35 +1,8 @@
-# Read the fonts of a PDF page
+# Fonts of a PDF page
 
-The page renderer can read a string of PDF character codes and get a shape and an advance
-for each glyph. Use [openPdfPages](draw-pdf-pages.md) to supply font files when drawing a page.
-The example below uses the internal font reader in a source checkout.
-
-## Try one string
-
-Run this from the repository root with Node.js 26. The example uses a PDF font dictionary
-for Helvetica with no embedded font. It reads the letter A.
-
-```sh
-node --input-type=module <<'JS'
-import { File } from './src/readers/pdf/file.ts'
-import { openPageFont } from './src/pdf-pages/fonts/index.ts'
-
-const file = new File(new Uint8Array())
-const dict = new Map([
-  ['Subtype', { name: 'Type1' }],
-  ['BaseFont', { name: 'Helvetica' }],
-])
-const font = await openPageFont(file, dict)
-const [a] = font.glyphs(Uint8Array.of(65))
-console.log(a.text, a.width, font.substitute)
-JS
-```
-
-The output is `A 0.667 Helvetica`. At a font size of 12 the advance is 8.004 before the
-page applies spacing or a transform. The last value tells you that the shape came from
-the built-in stroke alphabet. To supply your own font, pass a third argument such as
-`{ fonts: { Helvetica: bytes } }` with the font file in a `Uint8Array`. Keep those bytes
-unchanged while using the font.
+Most PDFs carry the fonts they use. For the others, the renderer uses the fonts of your
+computer, font files that you supply, or built-in letters. [Draw PDF pages](draw-pdf-pages.md)
+shows how to open a page and check its notes.
 
 ## Use installed fonts in Node.js
 
@@ -68,6 +41,35 @@ Each search checks up to 256 folders, 16,384 directory entries and 2,048 faces.
 A collection contributes at most 32 faces. The outline reader takes up to
 8 MiB of tables per face and tries up to 32 faces per page. Damaged or larger
 fonts can be skipped. Browsers can use the font bytes you provide.
+
+## Read one string
+
+This part is for work on the renderer. The font reader is internal and has no public import.
+
+Run this from the repository root with Node.js 26. The example uses a PDF font dictionary
+for Helvetica with no embedded font. It reads the letter A.
+
+```sh
+node --input-type=module <<'JS'
+import { File } from './src/readers/pdf/file.ts'
+import { openPageFont } from './src/pdf-pages/fonts/index.ts'
+
+const file = new File(new Uint8Array())
+const dict = new Map([
+  ['Subtype', { name: 'Type1' }],
+  ['BaseFont', { name: 'Helvetica' }],
+])
+const font = await openPageFont(file, dict)
+const [a] = font.glyphs(Uint8Array.of(65))
+console.log(a.text, a.width, font.substitute)
+JS
+```
+
+The output is `A 0.667 Helvetica`. At a font size of 12 the advance is 8.004 before the
+page applies spacing or a transform. The last value tells you that the shape came from
+the built-in stroke alphabet. To supply your own font, pass a third argument such as
+`{ fonts: { Helvetica: bytes } }` with the font file in a `Uint8Array`. Keep those bytes
+unchanged while using the font.
 
 ## Use a font from a page
 

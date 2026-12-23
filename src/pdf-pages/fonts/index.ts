@@ -15,6 +15,7 @@ import type { FontLookup, PageFont, PageFontOptions, PageGlyph, Type3Procedure }
 import type { Room } from '../path.ts'
 import { strokes } from './alphabet.ts'
 import { type CodeMap, readMap } from './cmap.ts'
+import { mathEncoding, mathName } from './math.ts'
 import { family, metric } from './metrics.ts'
 import { encoding, gid, glyphName, standard, symbolText, unicode } from './names.ts'
 import type { Program } from './program.ts'
@@ -157,6 +158,7 @@ export async function openPageFont(
     )
   }
   const vector = encoding(base) ?? face?.encoding ?? standard
+  const math = textOnly && !composite && !base && !face?.encoding ? mathEncoding(style) : undefined
   const uncertain = unknownMap || (!composite && base && !encoding(base))
   if (uncertain) damaged = true
   const type3Widths = new Map<string, number>()
@@ -231,6 +233,18 @@ export async function openPageFont(
     const latin = symbols && !base ? undefined : unicode(n)
     const character = (symbols ? symbolText(style, code) : undefined) ?? latin
     let text = typeof decoded === 'string' ? decoded : character
+    if (textOnly && typeof decoded !== 'string') {
+      if (toUnicode && !toUnicode.missing && !changes[code]) unreliable = true
+      if (math && !changes[code]) {
+        text = math[code]
+        unreliable = true
+      } else if (!text && n) {
+        if (/^f_f(?:_[il])?$|^f_[il]$/u.test(n)) text = n.replaceAll('_', '')
+        else text = style === 'dingbats' && n === 'a19' ? '✓' : mathName(n)
+      }
+      if (text && (n === 'equalx' || (/\p{Sm}/u.test(text) && text.charCodeAt(0) > 127)))
+        unreliable = true
+    }
     if (
       !text?.length &&
       composite &&

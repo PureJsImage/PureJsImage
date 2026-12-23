@@ -13,6 +13,7 @@ Find, compare and look:
 - Read words with `paper.text()` or `purejsimage text paper.pdf --page 3 --json`. Use a word box with `view --zoom` to see it larger.
 - [Read filled forms and comments](docs/draw-pdf-pages.md#read-a-filled-form-or-a-comment) on drawn PDF pages, also without a saved picture of the field.
 - PDF pages without their own fonts [use the fonts of your computer](docs/pdf-page-fonts.md#use-installed-fonts-in-nodejs): always in the command, and with `fonts: 'system'` in Node.js. The notes name the font that was used.
+- [Read PDF tables by row](docs/draw-pdf-pages.md#read-a-table) with signed amounts, check marks and notes about invisible scan text.
 - Read [CMYK and DeviceN JPEGs in PDFs](docs/pdf.md#printing-inks). Preview, crop or export large JPEG figures with matching masks in bands.
 - Read [PDF pictures with printing inks](docs/pdf.md#printing-inks) in Separation, DeviceN and NChannel color spaces.
 - [Find copies](docs/find-copies.md) of a picture in a folder, PDF, PSD or TIFF with `findCopies(folder, { of, index })`, or

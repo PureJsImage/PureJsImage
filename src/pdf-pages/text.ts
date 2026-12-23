@@ -138,11 +138,12 @@ function reader({ file, region, room }: View) {
       if (!actual && (font.missingMap || g.issue))
         warn(`Check the character map in ${label}. Export with ToUnicode.`)
       let text = actual?.text ?? g.text
-      if (!actual && (!text || (/[\p{Cc}\p{Cs}\ufffd]/u.test(text) && !/^\s+$/u.test(text)))) {
+      if (!actual && (!text || /[\p{Cc}\p{Cs}\p{Co}\ufffd]/u.test(text))) {
         warn(`Unknown letter in ${label}. Export with ToUnicode.`)
         text = '�'
       }
       if (!text) return
+      if (s.mode === 3) warn('Invisible text can contain OCR errors. Check the scan.')
       const letter = {
         left,
         right,
@@ -154,7 +155,8 @@ function reader({ file, region, room }: View) {
         end: start + width,
         base: y * dx - x * dy,
         size,
-        space: ((vertical ? -size : scale) * s.char) / s.size,
+        raised: s.rise !== 0,
+        space: s.mode === 3 ? 0 : ((vertical ? -size : scale) * s.char) / s.size,
         text,
       }
       if (actual) actual.first = letter

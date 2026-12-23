@@ -15,6 +15,8 @@ export interface Letter extends Box {
   end: number
   base: number
   size: number
+  raised: boolean
+  rowBase?: number
   space: number
   text: string
 }
@@ -70,7 +72,8 @@ function parts(a: Letter) {
   if (!/\s/u.test(text)) return [a]
   let offset = 0
   const unit = (a.end - a.start) / text.length
-  const chunks = text.split(/(\s+)/u)
+  // Count the thin space when locating later words, then omit it from the number.
+  const chunks = text.match(/\s+|(?:\S|(?<=[+−\d-])[\u2009\u202f](?=[\d%]))+/gu) ?? []
   // A replacement already has logical order. Place its words in visual order.
   if (rtl.test(text)) logical(chunks)
   return chunks.map((part) => {
@@ -78,7 +81,7 @@ function parts(a: Letter) {
     offset += part.length
     if (!part || /^\s/u.test(part)) return undefined
     const end = a.start + offset * unit
-    const b = { ...a, text: part, start, end }
+    const b = { ...a, text: part.replace(/[\u2009\u202f]/gu, ''), start, end }
     if (a.dx === 1) {
       b.left = Math.max(a.left, start)
       b.right = Math.min(a.right, end)
@@ -101,20 +104,58 @@ function words(letters: Letter[], warn: (message: string) => void, mixed = false
   for (let i = 0; i < letters.length; i++) {
     const a = letters[i]
     if (!a) continue
-    // TeX can place a spacing accent over the following letter.
+    if (a.text === ' ') {
+      if (mixed) finish()
+      last = undefined
+      previous = undefined
+      continue
+    }
     const next = letters[i + 1]
-    const accent = a.text.length === 1 ? '´¨ˇˆ˜˙˘˚'.indexOf(a.text) : -1
     if (
-      accent >= 0 &&
+      last &&
+      next &&
+      (a.text === '\u2009' || a.text === '\u202f') &&
+      /[+−\d-]$/u.test(last.text) &&
+      /^[\d%]/u.test(next.text) &&
+      Math.abs(a.start - last.end) < 0.1 * a.size &&
+      Math.abs(next.start - a.end) < 0.1 * a.size &&
+      Math.abs(a.base - last.base) < 0.1 * a.size &&
+      Math.abs(next.base - a.base) < 0.1 * a.size
+    ) {
+      last.end = a.end
+      continue
+    }
+    // The accent can come before or after the letter it covers.
+    const marks = '\u0301\u0308\u030c\u0302\u0303\u0307\u0306\u030a\u0300\u0327\u0304\u030b'
+    const accent = a.text.length === 1 ? '´¨ˇˆ˜˙˘˚`¸¯˝'.indexOf(a.text) : -1
+    const mark =
+      accent >= 0
+        ? marks[accent]
+        : a.text.length === 1 && a.text.charCodeAt(0) >= 768 && marks.includes(a.text) && a.text
+    if (
+      mark &&
+      last &&
+      /\p{L}$/u.test(last.text) &&
+      Math.abs(last.base - a.base) < 0.35 * a.size &&
+      Math.abs(last.end - a.end) < (accent < 0 ? 0.2 : 0.1) * a.size
+    ) {
+      last.text = (last.text.replace(/ı$/u, 'i') + mark).normalize('NFC')
+      bound(last.text.length <= 8192)
+      union(last, a)
+      continue
+    }
+    if (
+      mark &&
       next &&
       /^\p{L}$/u.test(next.text) &&
       Math.abs(next.base - a.base) < 0.35 * a.size &&
       Math.abs(next.start + next.end - a.start - a.end) < 0.4 * a.size
     ) {
-      next.text += '\u0301\u0308\u030c\u0302\u0303\u0307\u0306\u030a'[accent]
+      next.text = ((next.text === 'ı' ? 'i' : next.text) + mark).normalize('NFC')
       union(next, a)
       continue
     }
+    if (mark) warn('Check an unattached accent in the drawing.')
     if (previous && duplicate(previous, a)) continue
     previous = a
     for (const b of parts(a)) {
@@ -128,7 +169,13 @@ function words(letters: Letter[], warn: (message: string) => void, mixed = false
         const dot = last.dx * b.dx + last.dy * b.dy
         const cross = last.dx * b.dy - last.dy * b.dx
         const rise = Math.abs(b.base * dot + b.start * cross - last.base)
-        const gap = b.start * dot - b.base * cross - last.end - last.space
+        const distance = b.start * dot - b.base * cross - last.end
+        // A writer can cancel character spacing with TJ, for example after
+        // the dots before a page number in a table of contents.
+        const gap =
+          last.space && (Math.abs(distance) < 0.1 * b.size || last.text.endsWith('..'))
+            ? distance
+            : distance - last.space
         const same = Math.abs(last.size - b.size) < 0.1 * b.size
         const small =
           b.size < 0.87 * last.size &&
@@ -137,6 +184,19 @@ function words(letters: Letter[], warn: (message: string) => void, mixed = false
           rise < 0.64 * last.size &&
           Math.abs(gap) < 0.065 * last.size &&
           !/\p{Ps}$/u.test(last.text)
+        // A separate baseline can mark a citation or an exponent. Keep its box
+        // on this row without turning 10 to the power 3 into 103.
+        if (small && !b.raised) {
+          b.rowBase = last.rowBase ?? last.base
+          warn('Check raised or lowered words in the drawing.')
+        }
+        const caps =
+          !same &&
+          rise < 0.05 * b.size &&
+          Math.abs(gap) < 0.08 * b.size &&
+          Math.min(b.size, last.size) > 0.65 * Math.max(b.size, last.size) &&
+          /\p{Lu}$/u.test(last.text) &&
+          /^\p{Lu}$/u.test(b.text)
         const curved = Math.abs(cross) > 0.001 && gap < 1.25 * b.size && /^\p{Lu}$/u.test(b.text)
         // A repeated gap between individual letters can be tracking set with TJ.
         const tracked =
@@ -149,15 +209,25 @@ function words(letters: Letter[], warn: (message: string) => void, mixed = false
             Math.abs(next.start - b.end - gap) < 0.02 * b.size &&
             /^\p{L}$/u.test(next.text)) ||
             (last.text.length > 1 && Math.abs(tracking - gap) < 0.02 * b.size))
+        // Half-width type can be set on a 0.6 em grid. Keep punctuation too.
+        const close =
+          gap < 0.1 * b.size ||
+          (gap < 0.11 * b.size && Math.abs(b.end - b.start - 0.5 * b.size) < 0.001 * b.size) ||
+          (gap < 0.21 * b.size &&
+            ((b.text === '%' && /\d$/u.test(last.text)) ||
+              (/^[+−-]$/u.test(last.text) &&
+                /^\d/u.test(b.text) &&
+                gap < 0.18 * b.size &&
+                Math.abs(last.start - (result.at(-2)?.end ?? Infinity)) > 0.25 * b.size)))
         if (
-          small ||
-          (same &&
-            rise < 0.15 * b.size &&
-            (gap < 0.1 * b.size || tracked || curved) &&
-            gap > -0.2 * b.size)
+          (small && b.raised) ||
+          caps ||
+          (same && rise < 0.15 * b.size && (close || tracked || curved) && gap > -0.2 * b.size)
         ) {
           if (small)
             warn('Joined raised or lowered text. Check formulas and footnotes in the drawing.')
+          else if (gap >= 0.1 * b.size || curved)
+            warn('Inferred a word from spaced letters. Check word breaks in the drawing.')
           last.text += b.text
           bound(last.text.length <= 8192)
           if (mixed) clusters.push(b.text)
@@ -196,7 +266,8 @@ export function lines(
   let count = 0,
     mixed = false
   for (const a of letters) {
-    a.text = a.text.replace(/[ﬀ-ﬆ\ufb50-\ufdff\ufe70-\ufefc]/gu, (c) => c.normalize('NFKC'))
+    if (a.text.length > 1 || a.text.charCodeAt(0) >= 0xfb00)
+      a.text = a.text.replace(/[ﬀ-ﬆ\ufb50-\ufdff\ufe70-\ufefc]/gu, (c) => c.normalize('NFKC'))
     count += a.text.length
     bound(count <= 200000 && a.text.length <= 8192)
     mixed ||= rtl.test(a.text)
@@ -205,6 +276,7 @@ export function lines(
   const groups = new Map<number, Letter[]>()
   for (const w of runs) {
     const key = angle(w)
+    if (key % 45) warn('Check word breaks and boxes on angled labels.')
     const group = groups.get(key)
     if (group) group.push(w)
     else groups.set(key, [w])
@@ -217,11 +289,15 @@ export function lines(
   for (const [, group] of [...groups].sort(
     ([a, u], [b, v]) => weight(b, v) - weight(a, u) || Math.abs(a) - Math.abs(b),
   )) {
-    group.sort((a, b) => a.base - b.base || a.start - b.start)
+    group.sort((a, b) => (a.rowBase ?? a.base) - (b.rowBase ?? b.base) || a.start - b.start)
     const rows: Letter[][] = []
     let first: Letter | undefined
     for (const w of group) {
-      if (!first || Math.abs(w.base - first.base) > 0.5 * Math.max(first.size, w.size)) {
+      if (
+        !first ||
+        Math.abs((w.rowBase ?? w.base) - (first.rowBase ?? first.base)) >
+          0.5 * Math.max(first.size, w.size)
+      ) {
         rows.push([w])
         first = w
       } else rows.at(-1)?.push(w)
