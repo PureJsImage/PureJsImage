@@ -77,6 +77,7 @@ it('finds the icon in a smaller WebP with a brightness shift', async () => {
     .compare({ with: other, align: 'auto' })
     .table()
   expect(table.rowCount).toBe(2)
+  expect(table.report).toContain('Sharp edges can look changed after resizing')
   expect(table.row(1)).toMatchObject({ x: 80, y: 48, withX: 40, withY: 24 })
 })
 
