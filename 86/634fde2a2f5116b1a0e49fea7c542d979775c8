@@ -1,0 +1,45 @@
+src/scientific/formats/hdf5-file.ts
+  s_ac299f814ee6da::t_a2decaf23e9e6a 44
+src/scientific/formats/hdf5-filter-message.ts
+  s_ac299f814ee6da::t_a2decaf23e9e6a 2
+src/scientific/formats/hdf5-graph.ts
+  s_ac299f814ee6da::t_a2decaf23e9e6a 4-6,11,13
+src/scientific/formats/hdf5-dense-group.ts
+  s_ac299f814ee6da::t_a2decaf23e9e6a 7-16
+src/scientific/formats/hdf5-layout.ts
+  s_ac299f814ee6da::t_a2decaf23e9e6a 3-11
+src/scientific/formats/hdf5-dataset.ts
+  s_ac299f814ee6da::t_a2decaf23e9e6a 5-6,22-30
+src/scientific/formats/hdf5-attributes.ts
+  s_ac299f814ee6da::t_a2decaf23e9e6a 22-30
+src/scientific/formats/hdf5-legacy-group.ts
+  s_ac299f814ee6da::t_a2decaf23e9e6a 7-15
+src/scientific/formats/hdf5-object.ts
+  s_ac299f814ee6da::t_a2decaf23e9e6a 5-14
+src/scientific/formats/hdf5-filters.ts
+  s_ac299f814ee6da::t_a2decaf23e9e6a 17
+src/scientific/formats/hdf5-global-heap.ts
+  s_ac299f814ee6da::t_a2decaf23e9e6a 6-11
+src/scientific/formats/hdf5-values.ts
+  s_ac299f814ee6da::t_a2decaf23e9e6a 1-72
+src/scientific/formats/hdf5.ts
+  s_ac299f814ee6da::t_a2decaf23e9e6a 14-19
+src/scientific/formats/hdf5-chunks.ts
+  s_ac299f814ee6da::t_a2decaf23e9e6a 15-20
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "86634fde2a2f5116b1a0e49fea7c542d979775c8",
+  "prompts": {},
+  "sessions": {
+    "s_ac299f814ee6da": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a3a0-2b87-74a0-aecf-88c7ebe3a357",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
