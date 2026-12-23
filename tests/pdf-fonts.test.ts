@@ -72,7 +72,7 @@ function type1(lenIV: number, hex: boolean) {
   ])
   return Uint8Array.from([
     ...bytes(
-      '%!PS\n/FontMatrix [.001 0 0 .001 0 0] def /Encoding StandardEncoding def currentfile eexec\n',
+      '%!PS\n/FontMatrix [.001 0 0 .001 0 0] def /Encoding 256 array dup 65 /B put def /Encoding StandardEncoding def currentfile eexec\n',
     ),
     ...(hex ? bytes(body.map((b) => b.toString(16).padStart(2, '0')).join('')) : body),
   ])

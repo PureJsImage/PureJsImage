@@ -43,7 +43,9 @@ export function type1(input: Uint8Array): Program {
     .map(Number) ?? [0.001, 0, 0, 0.001, 0, 0]
   const [a = 0, b = 0, c = 0, d = 0, e = 0, f = 0] = matrix
   if (matrix.length !== 6 || !matrix.every(Number.isFinite)) bad()
-  const enc = header.split('/Encoding')[1] ?? ''
+  // Some subsets redefine the encoding just before eexec.
+  const startEncoding = header.lastIndexOf('/Encoding')
+  const enc = startEncoding < 0 ? '' : header.slice(startEncoding + 9)
   const codes = encoding(enc.trim().split(/\s/u)[0])?.slice() ?? []
   for (const m of enc.matchAll(/\bdup\s+(\d{1,3})\s*\/([^\s/]+)\s+put/gu))
     if (Number(m[1]) < 256) codes[Number(m[1])] = m[2] ?? ''

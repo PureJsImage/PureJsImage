@@ -133,9 +133,13 @@ function concatenate([a, b, c, d, e, f]: Matrix, [g, h, i, j, k, l]: Matrix): Ma
   ]
 }
 
-function privateData(t: Table, dict: Dict, budget: WorkBudget) {
+function privateData(
+  t: Table,
+  dict: Dict,
+  budget: WorkBudget,
+): { local?: CffIndex | undefined; widths?: readonly (number | undefined)[] } {
   const pair = dict.get(18)
-  if (!pair) return { local: undefined, widths: undefined }
+  if (!pair) return {}
   const [size, offset] = pair
   if (pair.length !== 2 || size === undefined || offset === undefined)
     throw badFont('invalid CFF Private DICT')

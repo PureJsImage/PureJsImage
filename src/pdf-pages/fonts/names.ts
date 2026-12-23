@@ -34,6 +34,10 @@ register(
   'Alpha Beta Gamma Delta Epsilon Zeta Eta Theta Iota Kappa Lambda Mu Nu Xi Omicron Pi Rho Sigma Tau Upsilon Phi Chi Psi Omega',
 )
 register(
+  'αβγδεζηθικλνξοπρσςτυχψω',
+  'alpha beta gamma delta epsilon zeta eta theta iota kappa lambda nu xi omicron pi rho sigma sigma1 tau upsilon chi psi omega',
+)
+register(
   '∞≤≥≠π∑∏∂∫√≈◊',
   'infinity lessequal greaterequal notequal pi summation product partialdiff integral radical approxequal lozenge',
 )
