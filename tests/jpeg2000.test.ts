@@ -2,12 +2,11 @@ import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { PNG } from 'pngjs'
 import { describe, expect, it } from 'vitest'
-
-import { jpegCodec } from '../src/codecs/jpeg.ts'
 import { createJpeg2000CodestreamDecoder, jpeg2000Codec } from '../src/codec-entries/jpeg2000.ts'
+import { jpegCodec } from '../src/codecs/jpeg.ts'
 import { pngCodec } from '../src/codecs/png.ts'
-import { createNodeImageLibrary } from '../src/node-image.ts'
 import { defaultImageLimits } from '../src/limits.ts'
+import { createNodeImageLibrary } from '../src/node-image.ts'
 import { MemorySource } from '../src/source.ts'
 import { channelSwappingRgbProfile } from './icc-fixtures.ts'
 
@@ -394,6 +393,24 @@ describe('JPEG 2000 codec', () => {
     closePixel(output, Array.from(oracle), 1)
   })
 
+  it('reads a JPX file that promises JP2, and skips lists of lengths and positions', async () => {
+    const original = await fixture('openjpeg-lossless-rgb16.jp2')
+    const wanted = await (await images.open(original)).png().toUint8Array()
+    const file = Buffer.from(original)
+    file.write('jpx ', asciiOffset(file, 'ftyp') + 4, 'latin1')
+    // After SOC and SIZ: tile lengths, packet lengths and component positions.
+    const box = asciiOffset(file, 'jp2c') - 4
+    const codestream = box + 8
+    const at = codestream + 4 + file.readUInt16BE(codestream + 4)
+    const markers = Buffer.from(
+      'ff550004' + '0050' + 'ff570004' + '0000' + 'ff630006' + '00000000',
+      'hex',
+    )
+    const longer = Buffer.concat([file.subarray(0, at), markers, file.subarray(at)])
+    if (longer.readUInt32BE(box)) longer.writeUInt32BE(file.readUInt32BE(box) + markers.length, box)
+    expect(await (await images.open(longer)).png().toUint8Array()).toEqual(wanted)
+  })
+
   it('rejects raw codestreams, non-JP2 brands, invalid box extents, and contradictory dimensions', async () => {
     const original = await fixture('openjpeg-lossless-rgb16.jp2')
     const codestreamType = asciiOffset(original, 'jp2c')
@@ -407,6 +424,8 @@ describe('JPEG 2000 codec', () => {
     const ftyp = asciiOffset(wrongBrand, 'ftyp')
     expect(ftyp).toBeGreaterThan(0)
     wrongBrand.set(Buffer.from('jpx '), ftyp + 4)
+    // It no longer says that a JP2 reader can open it.
+    wrongBrand.set(Buffer.from('jpx '), ftyp + 12)
     await expect((await images.open(wrongBrand)).metadata()).rejects.toMatchObject({
       code: 'UNSUPPORTED_OPERATION',
     })

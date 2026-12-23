@@ -1,5 +1,6 @@
 import { invalidInput, limitExceeded, truncatedInput, unsupportedOperation } from '../errors.ts'
 import type { ImageLimits } from '../limits.ts'
+import type { HtDecoder } from './jpeg2000-ht.ts'
 import {
   be16,
   be32,
@@ -12,7 +13,6 @@ import {
   type Quantization,
   type SizeMarker,
 } from './jpeg2000-metadata.ts'
-import type { HtDecoder } from './jpeg2000-ht.ts'
 import type { Jpeg2000Subband } from './jpeg2000-tier1.ts'
 
 const maximumPackets = 4_194_304
@@ -1129,18 +1129,13 @@ export const parseCodestream = (
       position = segment.end
       continue
     }
-    if (marker === 0xff64 || (marker === 0xff55 && hasCap)) {
-      const segment = segmentPayload(data, position, data.byteLength)
-      position = segment.end
+    // A comment, the lengths of tiles and packets, and where the components sit on the grid. The pixels
+    // do not depend on them.
+    if (marker === 0xff64 || marker === 0xff55 || marker === 0xff57 || marker === 0xff63) {
+      position = segmentPayload(data, position, data.byteLength).end
       continue
     }
-    if (
-      marker === 0xff55 ||
-      marker === 0xff57 ||
-      marker === 0xff5f ||
-      marker === 0xff60 ||
-      marker === 0xff61
-    ) {
+    if (marker === 0xff5f || marker === 0xff60 || marker === 0xff61) {
       throw unsupportedOperation(`JPEG 2000 marker 0x${marker.toString(16)} is not implemented`)
     }
     throw unsupportedOperation(`JPEG 2000 marker 0x${marker.toString(16)} is unsupported`)

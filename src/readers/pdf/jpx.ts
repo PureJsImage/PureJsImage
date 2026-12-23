@@ -2,6 +2,13 @@ import { unsupportedOperation } from '../../errors.ts'
 import type { ImageLimits } from '../../limits.ts'
 import { ascii, bad, bound } from './syntax.ts'
 
+function box(b: Uint8Array, view: DataView, at: number, end: number): [string, number] {
+  if (at + 8 > end) bad()
+  const n = view.getUint32(at) || end - at
+  if (n < 8 || at + n > end) bad()
+  return [ascii(b, at + 4, at + 8), n]
+}
+
 // A PDF can specify the color space separately from a single JPEG 2000 codestream.
 export function codestream(b: Uint8Array) {
   if (b[0] === 255 && b[1] === 79) return b
@@ -10,22 +17,22 @@ export function codestream(b: Uint8Array) {
   let count = 0
   for (let at = 0; at < b.length; ) {
     bound(++count < 128)
-    if (at + 8 > b.length) bad()
-    const n = view.getUint32(at) || b.length - at
-    const type = ascii(b, at + 4, at + 8)
-    if (n < 8 || at + n > b.length) bad()
+    const [type, n] = box(b, view, at, b.length)
     if (type === 'jp2c') {
       if (result)
         throw unsupportedOperation('Use a PDF program for multiple JPEG 2000 codestreams.')
       result = b.subarray(at + 8, at + n)
     } else if (type === 'jp2h') {
-      if (
-        n !== 45 ||
-        ascii(b, at + 12, at + 16) !== 'ihdr' ||
-        ascii(b, at + 34, at + 38) !== 'colr'
-      )
-        bad()
-    } else if (!['jP  ', 'ftyp', 'rreq', 'free', 'xml ', 'uuid'].includes(type)) bad()
+      for (let part = at + 8; part < at + n; ) {
+        bound(++count < 128)
+        const [name, length] = box(b, view, part, at + n)
+        if (name === 'pclr' || name === 'cmap' || name === 'cdef')
+          throw unsupportedOperation(
+            'Use a PDF program for a JPEG 2000 picture with a palette or named channels.',
+          )
+        part += length
+      }
+    }
     at += n
   }
   return result ?? bad()

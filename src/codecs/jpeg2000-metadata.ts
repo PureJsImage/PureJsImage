@@ -535,9 +535,8 @@ export const describeContainer = async (
       for (let offset = 8; offset < data.byteLength; offset += 4) {
         if (fourcc(data, offset) === 'jp2 ') compatible = true
       }
+      // A JPX file that lists "jp2 " promises that a JP2 reader shows it right.
       if (!compatible) throw unsupportedOperation(`JP2 brand ${brand} is unsupported`)
-      if (brand !== 'jp2 ' && brand !== 'jph ')
-        throw unsupportedOperation(`JPX/JPM brand ${brand} is unsupported`)
       sawFtyp = true
     } else if (box.type === 'jp2h') {
       if (!sawFtyp) throw invalidInput('JP2 header precedes ftyp')
@@ -1233,6 +1232,7 @@ const inspectCodestreamHeader = async (
       marker !== 0xff5f &&
       marker !== 0xff60 &&
       marker !== 0xff61 &&
+      marker !== 0xff63 &&
       marker !== 0xff64
     ) {
       throw unsupportedOperation(

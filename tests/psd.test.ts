@@ -186,7 +186,9 @@ describe('the merged picture of a PSD', () => {
     expect(Buffer.from(png).includes('iCCP')).toBe(true)
     expect(Buffer.from(png).includes('eXIf')).toBe(true)
     const { report } = await convert(real, { format: 'png' })
-    expect(report).toContain('Left out EXIF, the ICC profile and XMP.')
+    expect(report).toContain(
+      'Left out EXIF, the ICC profile and XMP. The colors are sRGB now and need no profile.',
+    )
   })
 
   it('refuses separate channels as one picture and opens each of them', async () => {

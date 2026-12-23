@@ -249,7 +249,7 @@ function plannedChanges(plan: Plan, held: Held): Change[] {
     ...(file.placed
       ? [change('POSITION_DROPPED', 'The file has a place on a map. The output has none.')]
       : []),
-    ...metadataChanges(held),
+    ...metadataChanges(held, true),
   ]
 }
 

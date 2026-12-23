@@ -91,7 +91,11 @@ export function limitChanges({
 export const framesChange = (frames: number, frame: number) =>
   change('FRAMES_DROPPED', `The file has ${count(frames)} frames. The output holds frame ${frame}.`)
 
-export function metadataChanges({ exif, icc, xmp, position }: Held): Change[] {
+export function metadataChanges(
+  { exif, icc, xmp, position }: Held,
+  /** Were the colors converted? Adding the old profile again would change them. */
+  srgb = false,
+): Change[] {
   const dropped = [
     ...(exif ? ['EXIF'] : []),
     ...(position ? ['the GPS position'] : []),
@@ -104,7 +108,14 @@ export function metadataChanges({ exif, icc, xmp, position }: Held): Change[] {
     ...(xmp === undefined ? ['XMP'] : []),
   ]
   return [
-    ...(dropped.length ? [change('METADATA_DROPPED', `Left out ${listed(dropped)}.`)] : []),
+    ...(dropped.length
+      ? [
+          change(
+            'METADATA_DROPPED',
+            `Left out ${listed(dropped)}.${icc && srgb ? ' The colors are sRGB now and need no profile.' : ''}`,
+          ),
+        ]
+      : []),
     ...(open.length
       ? [
           change(
