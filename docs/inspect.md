@@ -77,13 +77,40 @@ An `open` status covers the header only. Damaged pixel data shows up when it is 
 The report leaves out names that the file gives to its channels, because they can identify people.
 `extract` returns them in `sidecar`, as `source.datasetId` and `components[].name`.
 
+## List every figure in a PDF
+
+One call lists up to eight figures. Follow `nextDataset` until it is absent.
+Use `index` from each entry to open that figure. The position in the array starts
+at zero again on each call. PDF page numbers start at one.
+
+In Node.js, save this as `figures.mjs` and run `node figures.mjs paper.pdf`.
+Each line gives the file, figure index, page and size in pixels.
+
+```js
+import { inspect } from 'purejsimage'
+
+const file = process.argv[2]
+let dataset
+do {
+  const report = await inspect(file, { dataset })
+  if (report.status !== 'open') throw new Error(report.message)
+  for (const { index, pdf, width, height } of report.datasets) {
+    if (pdf) console.log(file, index, pdf.page, width, height)
+  }
+  dataset = report.nextDataset
+} while (dataset !== undefined)
+```
+
+In the shell, pass the value of `nextDataset` to the next call, for example
+`npx purejsimage inspect paper.pdf --dataset 8`.
+
 ## Choose a plane
 
 Every call after `inspect` works on one plane of one dataset.
 
 | Option | Meaning |
 | --- | --- |
-| `dataset` | Zero-based index in `datasets` |
+| `dataset` | The zero-based `index` of the dataset in the file |
 | `channel` | A color channel or spectral band |
 | `at` | Index on any other axis, such as `{ z: 3 }` |
 | `frame` | Frame of an animation or time series |
