@@ -45,7 +45,7 @@ const selection = keys<SelectionOptions>({
   region: true,
 })
 const link = {
-  step: true,
+  foundBy: true,
   kind: true,
   reason: true,
   corners: true,
@@ -59,7 +59,7 @@ const link = {
 const documented: Record<string, { parameters: string[]; fields?: string[] }> = {
   locate: {
     parameters: [
-      ...keys<LocateOptions<unknown>>({ in: true, part: true, whole: true }),
+      ...keys<LocateOptions<unknown>>({ in: true, part: true, whole: true, signal: true }),
       ...selection,
     ],
     fields: keys<Location>({
@@ -96,6 +96,7 @@ const documented: Record<string, { parameters: string[]; fields?: string[] }> = 
         links: true,
         files: true,
         failed: true,
+        unchecked: true,
         notes: true,
         reused: true,
         index: true,
@@ -103,17 +104,17 @@ const documented: Record<string, { parameters: string[]; fields?: string[] }> = 
       ...keys<Place>({ ...link, picture: true, box: true }),
       ...keys<CopyLink>({ ...link, from: true, to: true }),
       ...keys<CopyFile>({
-        file: true,
+        name: true,
         picture: true,
         width: true,
         height: true,
         format: true,
-        bytes: true,
+        byteLength: true,
         reduced: true,
         jpegQuality: true,
         exifDate: true,
         originalDate: true,
-        frameNumber: true,
+        imageNumber: true,
         note: true,
       }),
     ],
@@ -142,7 +143,7 @@ const documented: Record<string, { parameters: string[]; fields?: string[] }> = 
         height: true,
         overview: true,
         hidden: true,
-        fullSize: true,
+        fullSizeEdge: true,
         notes: true,
         zoom: true,
         tiles: true,
@@ -150,7 +151,7 @@ const documented: Record<string, { parameters: string[]; fields?: string[] }> = 
         fromFile: true,
         close: true,
       }),
-      ...keys<TilesOptions>({ most: true }),
+      ...keys<TilesOptions>({ maxTiles: true }),
       ...keys<ViewPicture>({
         bytes: true,
         mimeType: true,
@@ -163,6 +164,7 @@ const documented: Record<string, { parameters: string[]; fields?: string[] }> = 
         hidden: true,
         position: true,
         range: true,
+        unit: true,
         background: true,
         toFile: true,
         fromFile: true,

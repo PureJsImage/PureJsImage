@@ -312,13 +312,13 @@ import { findCopies } from 'purejsimage'
 
 const result = await findCopies('photos', { index: 'photos.index' })
 result.groups[0]
-// { files: ['a.jpg', 'a-small.webp', 'poster.png'],
+// { names: ['a-small.webp', 'a.jpg', 'poster.png'],
 //   links: [{ from: 'a-small.webp', to: 'a.jpg', kind: 'resized', scale: 0.25, same: 1 },
 //           { from: 'a.jpg', to: 'poster.png', kind: 'inside', corners: [...], same: 0.98 }] }
 ```
 
 - Four steps from cheap to costly: equal bytes, equal pixels, the hash, then `locate` for the
-  candidates of an index. `kind` names the step and the change.
+  candidates of an index. `foundBy` names the step and `kind` the change.
 - It reports and never deletes, moves or picks "the best". It gives the facts for that choice:
   size, format, bytes and quality.
 - `index` keeps the work, so a second run reads only new and changed files. A browser passes `File`
@@ -641,6 +641,9 @@ With one creator for each function and JPEG only, the same day:
 | `findCopies` | 4,183 kB | 522 kB (191 kB), 657 kB with PDF |
 | `openView` | 4,441 kB | 557 kB (206 kB), 692 kB with PDF |
 | `convert` | 4,553 kB | 710 kB (269 kB) |
+
+Since then `locate` and `findCopies` leave out the PNG and JPEG writers of `preview`. They take 404 kB (147 kB) and
+447 kB (166 kB).
 
 A bundler that splits files already does the right thing, because formats load on first use. Three things do not scale:
 

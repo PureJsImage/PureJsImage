@@ -94,9 +94,9 @@ function csv(report: Report) {
     'note',
   )
   const groups = new Map<string, string>()
-  for (const group of report.groups) for (const file of group.files) groups.set(file, group.name)
+  for (const group of report.groups) for (const name of group.names) groups.set(name, group.name)
   for (const f of report.files)
-    row(f.file, groups.get(f.file), f.width, f.height, f.bytes, '', '', '', '', '', '', f.note)
+    row(f.name, groups.get(f.name), f.width, f.height, f.byteLength, '', '', '', '', '', '', f.note)
   for (const link of report.links)
     row(
       link.from,
