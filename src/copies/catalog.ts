@@ -14,7 +14,12 @@ interface Block {
   length: number
   views?: number
   count: number
+  /** The longest side in pixels, if it is over `largeSide`. */
+  large?: number
 }
+
+// A view of 512 pixels shows such a picture at less than 1/16 of its size.
+const largeSide = 8192
 
 interface CutNote {
   file: string
@@ -77,9 +82,14 @@ export function outcome({ failed, notes }: Catalog) {
   }
 }
 
-export function nothingFound({ count, removed }: Catalog) {
+export function nothingFound({ count, removed, blocks }: Catalog) {
   const pictures = count - removed.length
-  return `No place was confirmed. The search covered ${pictures} ${pictures === 1 ? 'picture' : 'pictures'}. Text and drawings of a PDF are not searched. If you expected a match, check the selected files or try a larger crop with more detail.`
+  const side = Math.max(...blocks.map((b) => b.large ?? 0))
+  const large =
+    side > 0
+      ? ` The largest picture is ${side} pixels long. This search compares views of up to 512 pixels, so it can miss a small part of such a picture. Search that picture with \`locate\`.`
+      : ''
+  return `No place was confirmed. The search covered ${pictures} ${pictures === 1 ? 'picture' : 'pictures'}. Text and drawings of a PDF are not searched. If you expected a match, check the selected files or try a larger crop with more detail.${large}`
 }
 
 /** Files with more pictures that this limit lets us read, and how many the index has. */
@@ -116,7 +126,8 @@ function parse(bytes: Uint8Array, generation: number, offset: number): Catalog {
       length = index(item.length),
       views = index(item.views ?? 0),
       count = index(item.count),
-      start = index(item.start)
+      start = index(item.start),
+      large = index(item.large ?? 0)
     if (
       start !== next ||
       !count ||
@@ -128,7 +139,14 @@ function parse(bytes: Uint8Array, generation: number, offset: number): Catalog {
     )
       damaged()
     next += count
-    return { offset: position, length, count, start, ...(views && { views }) }
+    return {
+      offset: position,
+      length,
+      count,
+      start,
+      ...(views && { views }),
+      ...(large && { large }),
+    }
   })
   const count = index(raw.count)
   if (parts.length > 64 || count !== next || count > capacity || typeof raw.inventory !== 'string')
@@ -271,12 +289,14 @@ export async function append(
     const views: Uint8Array[] = []
     const data = save(entries, views)
     const size = views.reduce((n, v) => n + v.length, 0)
+    const large = Math.max(...entries.map(({ facts }) => Math.max(facts.width, facts.height)))
     catalog.blocks.push({
       start: catalog.count,
       count: entries.length,
       offset: store.size,
       length: data.length,
       ...(size && { views: size }),
+      ...(large > largeSide && { large }),
     })
     catalog.count += entries.length
     await store.write(store.size, data)

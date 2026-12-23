@@ -10,8 +10,10 @@ import { type SelectionOptions, selectedDataset, selectPlane } from '../inspect/
 import { type DrawnPage, isDrawnPage, type PictureInput, splitPicture } from '../picture.ts'
 import type { Source } from '../sheet/read.ts'
 import { negativeOf, normalize } from './features.ts'
-import { isolated, uncertain } from './isolated.ts'
-import { type Location, match, type Result, result } from './match.ts'
+import { around } from './fit.ts'
+import { isolated } from './isolated.ts'
+import { closerView, limited, moved, search } from './large.ts'
+import { type Location, match, type Picture, type Result, result } from './match.ts'
 import { judge, type Shift, shift, unsettled } from './shift.ts'
 import { rescale, verify } from './verify.ts'
 
@@ -72,6 +74,7 @@ async function picture({ input, options }: Source, platform: FormatPlatform, nat
         data: natural && opaque === 255 ? new Uint8Array(values) : normalize(values),
         originalWidth: region.width,
         originalHeight: region.height,
+        ...(result.display && { display: result.display }),
       }
     },
     await platform.formats.discover(),
@@ -146,6 +149,7 @@ async function placeOf(
   const { originalWidth: pageWidth, originalHeight: pageHeight } = w
   const sx = p.width / p.originalWidth,
     sy = p.height / p.originalHeight
+  let whole: Picture = w
   let found = match(p, w, tried)
   const ratio = (pageWidth * pageHeight) / (p.originalWidth * p.originalHeight)
   if ((found.answer !== 'yes' || found.same < 0.3) && ratio > 2) {
@@ -161,26 +165,27 @@ async function placeOf(
         for (let i = 0; i < image.data.length; i++) image.data[i] = image.gray(i, background)
       }
       found = await isolated(p, w, paper, source.options.region ? undefined : crop)
-    } else if (found.answer !== 'yes') {
-      // The view shows a part of this many pixels with enough corners to find it.
-      const zoom = Math.max(pageWidth / w.width, pageHeight / w.height),
-        least = Math.ceil(120 * zoom)
-      if (Math.max(p.originalWidth, p.originalHeight) < least && ratio > 9) found = uncertain()
-      else if (found.answer === 'no' && zoom > 1)
-        found = {
-          ...found,
-          reason: `${found.reason} A copy smaller than ${least} pixels could be missed.`,
-        }
     }
+  }
+  if (found.answer !== 'yes') {
+    const view = await closerView(w, source, platform)
+    const again = view && (await search(p, view, source.options.signal))
+    if (view) whole = view
+    // On plain paper, the search for objects knows better why it found nothing.
+    if (!raw || again?.answer === 'yes') found = again ?? limited(p, whole, found)
   }
   if (found.answer !== 'yes') return found
   const { matrix } = found
   const input = found.inverted ? negativeOf(p) : p
-  const seen = shift(input, w, rescale(matrix, sx, sy, w.width / pageWidth, w.height / pageHeight))
+  const seen = shift(
+    input,
+    whole,
+    rescale(matrix, sx, sy, whole.width / pageWidth, whole.height / pageHeight),
+  )
   // How much larger the area of the whole gets when only that area is read.
   const side = Math.max(p.width, p.height),
     placed = (found.scale * side) / sx
-  const gain = Math.min(side, placed) / Math.min(side, (placed * w.width) / pageWidth)
+  const gain = Math.min(side, placed) / Math.min(side, (placed * whole.width) / pageWidth)
   const closer = found.kind === 'copy' && unsettled(seen, gain)
   // A small placement can be read once at native resolution. A second
   // overview would throw away exactly the pixels needed for refinement.
@@ -188,29 +193,15 @@ async function placeOf(
   if (
     found.kind === 'variant' ||
     !(small || closer) ||
-    (w.width === pageWidth && w.height === pageHeight) ||
+    (whole.width === pageWidth && whole.height === pageHeight) ||
     source.options.region
   )
     return describe(found, seen)
-  const xs = found.corners.map((v) => v.x),
-    ys = found.corners.map((v) => v.y)
-  const x = Math.max(0, Math.floor(Math.min(...xs)) - 6),
-    y = Math.max(0, Math.floor(Math.min(...ys)) - 6)
-  const width = Math.min(pageWidth, Math.ceil(Math.max(...xs)) + 6) - x
-  const height = Math.min(pageHeight, Math.ceil(Math.max(...ys)) + 6) - y
+  const { x, y, width, height } = around(found.corners, 6, { width: pageWidth, height: pageHeight })
   const native = small && width <= 800 && height <= 800
   if (Math.min(width, height) < 36 || !(native || closer)) return describe(found, seen)
   const patch = await crop(x, y, width, height)
-  const { g = 0, h = 0 } = matrix
-  const at = {
-    ...matrix,
-    a: matrix.a - x * g,
-    b: matrix.b - x * h,
-    c: matrix.c - y * g,
-    d: matrix.d - y * h,
-    tx: matrix.tx - x,
-    ty: matrix.ty - y,
-  }
+  const at = moved(matrix, -x, -y)
   const fine = verify(input, patch, rescale(at, sx, sy, patch.width / width, patch.height / height))
   if (fine.matched < 6 || fine.same < found.same * 0.9) return describe(found, seen)
   const again = shift(input, patch, fine.m)

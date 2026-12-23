@@ -1,0 +1,196 @@
+import { throwIfAborted } from '../abort.ts'
+import { nextTurn } from '../engine/turn.ts'
+import { ImageError } from '../errors.ts'
+import type { FormatPlatform } from '../inspect/formats.ts'
+import { withInput } from '../inspect/inspect.ts'
+import { previewImage } from '../inspect/preview.ts'
+import { type SelectionOptions, selectedDataset, selectPlane } from '../inspect/selection.ts'
+import type { ImageInput } from '../source.ts'
+import { features, type Gray, reduce } from './features.ts'
+import { around, type Matrix, placements, point } from './fit.ts'
+import { uncertain } from './isolated.ts'
+import { ambiguous, type Location, type Picture, type Result, result, tooLittle } from './match.ts'
+import { rescale, verify } from './verify.ts'
+
+/** The same map with its results moved. */
+export function moved(m: Matrix, x: number, y: number): Matrix {
+  const { g = 0, h = 0 } = m
+  return {
+    ...m,
+    a: m.a + x * g,
+    b: m.b + x * h,
+    c: m.c + y * g,
+    d: m.d + y * h,
+    tx: m.tx + x,
+    ty: m.ty + y,
+  }
+}
+
+/** Cuts an area out, and gives it a fixed mean and spread of the brightness. */
+function cut(g: Gray, { x, y, width, height }: ReturnType<typeof around>): Gray {
+  const data = new Uint8ClampedArray(width * height)
+  let sum = 0,
+    squares = 0
+  for (let j = 0, k = 0; j < height; j++)
+    for (let i = (y + j) * g.width + x, end = i + width; i < end; i++, k++) {
+      const v = Number(g.data[i])
+      data[k] = v
+      sum += v
+      squares += v * v
+    }
+  const mean = sum / data.length,
+    gain = 50 / (Math.sqrt(squares / data.length - mean * mean) + 8)
+  for (let k = 0; k < data.length; k++) data[k] = (Number(data[k]) - mean) * gain + 128
+  return { width, height, data: new Uint8Array(data.buffer) }
+}
+
+/** Searches the closer view of a large picture for a small part. */
+export async function search(p: Picture, view: Picture, signal?: AbortSignal) {
+  const part = cut(p, { ...p, x: 0, y: 0 })
+  const sizes = []
+  for (let side = Math.max(p.width, p.height); side > 60; side /= 2) {
+    const small = reduce(part, side)
+    sizes.push({ small, own: features(small, 400) })
+  }
+  if (!sizes[0]) return
+  // A place needs three corners.
+  if (sizes[0].own.count < 3) return tooLittle
+  const tries = []
+  for (let y = 0; !y || y < view.height - 96; y += 704)
+    for (let x = 0; !x || x < view.width - 96; x += 704) {
+      await nextTurn()
+      throwIfAborted(signal)
+      const width = Math.min(800, view.width - x),
+        height = Math.min(800, view.height - y)
+      // A small part needs corners as close together as its own.
+      const corners = features(cut(view, { x, y, width, height }), 9000)
+      for (const { small, own } of sizes)
+        for (const mirror of [false, true]) {
+          const { count, scales, affine } = placements(own, corners, mirror).first
+          if (count > 2) tries.push({ rank: scales + count / 1000, small, m: moved(affine, x, y) })
+        }
+    }
+  const places: Location[] = []
+  // The corners of the right place also agree about its size, so it comes first.
+  for (const { small, m } of tries.sort((a, b) => b.rank - a.rank).slice(0, 8)) {
+    const { width: w, height: h } = small
+    const area = around([point(m, 0, 0), point(m, w, 0), point(m, 0, h), point(m, w, h)], 8, view)
+    if (Math.min(area.width, area.height) < 36) continue
+    const near = reduce(part, 1.25 * Math.max(w, h) * Math.hypot(m.a, m.c))
+    const at = rescale(moved(m, -area.x, -area.y), near.width / w, near.height / h, 1, 1)
+    const fit = verify(near, cut(view, area), at)
+    if (fit.same >= 0.5 && fit.connected > 5) {
+      const m = moved(fit.m, area.x, area.y)
+      places.push(result({ ...p, ...near }, view, { ...fit, m }, false))
+    }
+  }
+  const [best] = places.sort((a, b) => b.same - a.same)
+  // Few corners say little. Without a place, chance alone lines up ten corners at most.
+  if (!best)
+    return Number(sizes.at(-1)?.own.count) < 16 || Number(tries[0]?.rank) > 12
+      ? tooLittle
+      : undefined
+  const { x, y } = best.toWhole(0, 0)
+  // A second place with the same pixels.
+  const other = places.some((o) => {
+    const corner = o.toWhole(0, 0)
+    return (
+      o.same > 0.9 * best.same &&
+      Math.hypot(corner.x - x, corner.y - y) > (best.scale * Number(p.originalWidth)) / 4
+    )
+  })
+  // A place that a few blocks decide can be off by a third of the part.
+  return other ? ambiguous : best.share < 0.1 ? tooLittle : best
+}
+
+/** Says how small a part this view could still show, and whether this part can be smaller. */
+export function limited(p: Picture, w: Picture, first: Result): Result {
+  const { originalWidth: width = 0, originalHeight: height = 0 } = p,
+    { originalWidth: W = 0, originalHeight: H = 0 } = w
+  const zoom = Math.max(W / w.width, H / w.height),
+    least = Math.ceil(120 * zoom)
+  const missed = `A copy smaller than ${least} pixels could be missed.`
+  if (Math.max(width, height) < least && W * H > 9 * width * height)
+    return zoom > 1
+      ? {
+          answer: 'unclear',
+          reason: `Searched at 1/${zoom.toFixed(1)} of its size. ${missed} Search a region with \`whole: { region }\`.`,
+        }
+      : uncertain()
+  return first.answer === 'no' ? { ...first, reason: `${first.reason} ${missed}` } : first
+}
+
+// The whole is read once more, into at most this many gray pixels.
+const area = 20_000_000
+
+/**
+ * Reads the whole again with more pixels, if it has more. A photo passes once from top to bottom.
+ * Other pictures are read in bands of whole tiles, from the smallest level that is large enough.
+ */
+export async function closerView(
+  w: Picture,
+  { input, options }: { input: ImageInput; options: SelectionOptions },
+  platform: FormatPlatform,
+): Promise<Picture | undefined> {
+  const { display, originalWidth: W = 0, originalHeight: H = 0 } = w
+  const scale = Math.min(1, Math.sqrt(area / (W * H)))
+  const width = Math.floor(W * scale),
+    height = Math.floor(H * scale)
+  if (!display || width < 1.3 * w.width) return
+  const view = { ...w, width, height, data: new Uint8Array(width * height) }
+  const read = withInput(
+    input,
+    options,
+    async (session) => {
+      let plane = { x: 0, y: 0, width: W, height: H },
+        rows = H
+      let choice = options
+      if (display.method !== 'image') {
+        const dataset = await selectedDataset(session, options)
+        const { request } = selectPlane(session, dataset, options, view)
+        plane = request
+        const row = (await dataset.storage?.plane(request))?.tile[1] ?? 1
+        // Whole tiles, so that none is decoded twice.
+        rows = Math.ceil((1 << 22) / plane.width / row) * row
+        if (Math.min(rows, plane.height) * plane.width > area) return
+        choice = {
+          ...options,
+          level: request.resolutionLevel,
+          // Every band needs the same black and white.
+          ...(display.method === 'percentile' && { range: [display.min, display.max] }),
+        }
+      }
+      const line = (v: number) => Math.round((v * height) / plane.height)
+      for (let y = 0; y < plane.height; y += rows) {
+        throwIfAborted(options.signal)
+        const bottom = Math.min(plane.height, y + rows)
+        const { image } = await previewImage(
+          session,
+          choice === options
+            ? options
+            : {
+                ...choice,
+                region: { x: plane.x, y: plane.y + y, width: plane.width, height: bottom - y },
+              },
+          platform,
+          plane,
+        )
+        const { data } = await image
+          .to8Bit()
+          .flatten({ background: '#ffffff' })
+          .grayscale()
+          .resize({ width, height: line(bottom) - line(y), fit: 'fill', kernel: 'mitchell' })
+          .toRaw(options)
+        const top = 'flipY' in display ? plane.height - bottom : y
+        for (let i = 0; i < data.length; i++) view.data[line(top) * width + i] = Number(data[i])
+      }
+      return true
+    },
+    await platform.formats.discover(),
+  )
+  // The first view was read. If the second one takes too much, the limit of the first is the answer.
+  const complete = await read.catch((error: unknown) => {
+    if (!(error instanceof ImageError) || error.code !== 'LIMIT_EXCEEDED') throw error
+  })
+  return complete ? view : undefined
+}

@@ -1,3 +1,4 @@
+import type { DisplayPolicy } from '../inspect/preview.ts'
 import type { SheetPicture } from '../sheet/pairs.ts'
 import { blur, features, featuresOf, type Gray, negativeOf, reduce } from './features.ts'
 import { inverse, type Matrix, placements, point } from './fit.ts'
@@ -43,12 +44,13 @@ export type Result = (Location | { answer: 'no' | 'unclear'; reason: string }) &
 export interface Picture extends Gray {
   originalWidth?: number
   originalHeight?: number
+  display?: DisplayPolicy
 }
 
 export function result(
   p: Picture,
   w: Picture,
-  fit: Pick<ReturnType<typeof verify>, 'm' | 'inside' | 'same' | 'share' | 'regions'>,
+  fit: Pick<ReturnType<typeof verify>, 'inside' | 'same' | 'share' | 'regions'> & { m: Matrix },
   inverted: boolean,
   variant = false,
 ): Location {
@@ -147,6 +149,14 @@ function checkPosition(
 
   return found
 }
+export const tooLittle = {
+  answer: 'unclear',
+  reason: 'Too little distinct detail. Include a larger area with unique features.',
+} as const
+export const ambiguous = {
+  answer: 'unclear',
+  reason: 'Several places fit. Include more of the surrounding picture.',
+} as const
 
 /** `tried` gets the places that some details fit, when the answer is not yes. */
 export function match(
@@ -156,10 +166,6 @@ export function match(
 ): Result {
   const p = reduce(part),
     w = reduce(whole)
-  const uncertain = {
-    answer: 'unclear',
-    reason: 'Too little distinct detail. Include a larger area with unique features.',
-  } as const
   const done = (found: ReturnType<typeof verify>, inverted: boolean, variant = false) =>
     result(
       {
@@ -176,11 +182,7 @@ export function match(
       inverted,
       variant,
     )
-  const ambiguous = {
-    answer: 'unclear',
-    reason: 'Several places fit. Include more of the surrounding picture.',
-  } as const
-  if (Math.min(p.width, p.height, w.width, w.height) < 36) return uncertain
+  if (Math.min(p.width, p.height, w.width, w.height) < 36) return tooLittle
   if (periodic(p) || periodic(w))
     return {
       answer: 'unclear',
@@ -196,7 +198,7 @@ export function match(
       if (!likely(input, w, m)) continue
       const fit = verify(input, w, m, false)
       if (fit.connected >= 5 && fit.same > 0.64 && fit.strong > fit.matched * 0.22) {
-        if (features(p, 50).count < 3) return uncertain
+        if (features(p, 50).count < 3) return tooLittle
         if (fit.quality < 0.995 * fit.matched) {
           const fine = verify(input, w, m)
           if (fine.quality > fit.quality * 1.01 && fine.same >= fit.same)
@@ -218,7 +220,7 @@ export function match(
   }
   const a = featuresOf(p, 1250),
     b = featuresOf(w, 1250)
-  if (Math.min(a.count, b.count) < 4) return uncertain
+  if (Math.min(a.count, b.count) < 4) return tooLittle
   let possible = false
   for (const inverted of [false, true]) {
     const input = inverted ? negative : p

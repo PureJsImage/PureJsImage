@@ -29,6 +29,24 @@ export function point(m: Matrix, x: number, y: number) {
   return { x: (m.a * x + m.b * y + m.tx) / z, y: (m.c * x + m.d * y + m.ty) / z }
 }
 
+/** The rectangle around some points, with a margin, as far as it lies inside a picture. */
+export function around(
+  points: readonly { x: number; y: number }[],
+  margin: number,
+  picture: { width: number; height: number },
+) {
+  const xs = points.map((p) => p.x),
+    ys = points.map((p) => p.y)
+  const x = Math.max(0, Math.floor(Math.min(...xs)) - margin),
+    y = Math.max(0, Math.floor(Math.min(...ys)) - margin)
+  return {
+    x,
+    y,
+    width: Math.min(picture.width, Math.ceil(Math.max(...xs)) + margin) - x,
+    height: Math.min(picture.height, Math.ceil(Math.max(...ys)) + margin) - y,
+  }
+}
+
 interface Match {
   x: number
   y: number

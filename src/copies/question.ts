@@ -3,6 +3,7 @@ import { invalidInput } from '../errors.ts'
 import { compareNames } from '../inspect/collection.ts'
 import type { FormatPlatform } from '../inspect/formats.ts'
 import { features } from '../locate/features.ts'
+import { around } from '../locate/fit.ts'
 import { label } from '../picture-label.ts'
 import { hammingDistance } from '../similarity.ts'
 import type { ImageInput, ImageSource } from '../source.ts'
@@ -90,15 +91,15 @@ function kindOf(a: Entry, b: Entry, { kind, corners, same, turn, mirrored }: Cop
 
 export function place(a: Entry, b: Entry, found: CopyLink): Place {
   const { from: _, to: __, ...link } = found
-  const xs = link.corners.map((p) => p.x)
-  const ys = link.corners.map((p) => p.y)
-  const x = Math.max(0, Math.floor(Math.min(...xs)))
-  const y = Math.max(0, Math.floor(Math.min(...ys)))
-  const width = Math.min(b.facts.width, Math.ceil(Math.max(...xs))) - x
-  const height = Math.min(b.facts.height, Math.ceil(Math.max(...ys))) - y
   const kind = kindOf(a, b, found)
   const { picture, page } = b.facts
-  return { ...link, kind, picture, ...(page ? { page } : {}), box: { x, y, width, height } }
+  return {
+    ...link,
+    kind,
+    picture,
+    ...(page ? { page } : {}),
+    box: around(link.corners, 0, b.facts),
+  }
 }
 
 export async function shortlist(

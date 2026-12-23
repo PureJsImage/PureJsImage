@@ -156,10 +156,12 @@ const outputCodec = async (format: 'png' | 'jpeg') =>
 export const previewLibrary = async (platform: PreviewPlatform, format: 'png' | 'jpeg') =>
   createImageLibraryForPlatform([await outputCodec(format)], platform)
 
-const fitPreview = (image: DisplayImage, bounds: Bounds, target?: Bounds) =>
+const fitPreview = (image: DisplayImage, bounds: Bounds, target?: Bounds, size?: Bounds) =>
   target
     ? image.resize({ ...target, fit: 'fill' })
-    : image.resize({ ...bounds, fit: 'inside', withoutEnlargement: true })
+    : size && size.width <= bounds.width && size.height <= bounds.height
+      ? image
+      : image.resize({ ...bounds, fit: 'inside', withoutEnlargement: true })
 
 async function encode(image: DisplayImage, options: PreviewOptions) {
   const jpeg = options.format === 'jpeg'
@@ -260,10 +262,7 @@ async function ordinary(
   }
   const display: DisplayPolicy = { method: 'image', orientation, alpha: alpha(options) }
   const oriented = image.autoOrient()
-  let fitted =
-    region.width <= bounds.width && region.height <= bounds.height
-      ? oriented
-      : fitPreview(oriented, bounds)
+  let fitted = fitPreview(oriented, bounds, undefined, region)
   // Preview pixels are display values. JPEG XL can carry non-byte-aligned color and alpha ranges.
   if (opened.codec[sourceFacts]?.normalizeDepth)
     fitted = fitted.convertPixelFormat({ format: opened.metadata.hasAlpha ? 'rgba8' : 'rgb8' })
@@ -506,7 +505,7 @@ async function nativePreview(
     const layout = planeLayout(native, bounds, limit)
     const { image, display } = await scientificImage(session, library, native, options, layout)
     return {
-      image: fitPreview(image, bounds, native.previewSize),
+      image: fitPreview(image, bounds, native.previewSize, layout),
       selection: native.selection,
       display,
     }

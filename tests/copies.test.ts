@@ -365,6 +365,23 @@ it('places a cutout in the pixels of the source and skips unrelated files', asyn
   const missing = await browserCopies([], { index: result.index, of: small })
   expect(missing.places).toEqual([])
   expect(missing.notes.join(' ')).toContain('No place was confirmed')
+  expect(missing.notes.join(' ')).not.toContain('locate')
+})
+
+it('names locate when nothing was found and a picture is very large', async () => {
+  const wide = await sharp({
+    create: { width: 9000, height: 40, channels: 3, background: '#c96' },
+  })
+    .png()
+    .toBuffer()
+  const files = [new File([wide.slice()], 'scan.png')]
+  const of = await photo(texture(5)).png().toBuffer({})
+  const first = await browserCopies(files, { of })
+  expect(first.places).toEqual([])
+  expect(first.notes.join(' ')).toMatch(/9000 pixels long.*locate/)
+  // The saved index still knows it.
+  const again = await browserCopies(files, { index: first.index, of })
+  expect(again.notes.join(' ')).toContain('9000 pixels long')
 })
 
 it('says that a file holds a part of the picture that was asked for', async () => {
