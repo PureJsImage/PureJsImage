@@ -185,7 +185,7 @@ export async function readText(view: View) {
   const text = reader(view)
   const result = await program(file, root, leaf, region, room, settings, undefined, text)
   throwIfAborted(settings.signal)
-  const rows = lines(text.letters, region, text.warn)
+  const rows = lines(text.letters, region, leaf.matrix[0] <= 0, text.warn)
   const notes = [...text.notes, ...result.notes.map((n) => [n.kind, n.count] as const)].map(
     ([message, n]) => `${n} × ${message}`,
   )

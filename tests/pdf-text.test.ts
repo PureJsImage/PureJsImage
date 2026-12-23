@@ -97,7 +97,7 @@ it('keeps column order, line-end hyphens, spaced letters, bold overprints and su
   const page = await read(
     `${show('Bold')} ${show('Bold', 10.2)} BT /F 10 Tf 10 60 Td 4 Tc (ABC) Tj 0 Tc 0 -20 Td (X) Tj 4 Ts /F 6 Tf (2) Tj ET`,
   )
-  expect(strings(page)).toEqual(['Bold', 'ABC', 'X 2'])
+  expect(strings(page)).toEqual(['Bold', 'ABC', 'X2'])
   const row = await read([show('7', 75), show('Item'), show('2', 55)].join(' '))
   expect(strings(row)).toEqual(['Item 2 7'])
   expect(
@@ -119,12 +119,12 @@ it('reads a rotated page, arbitrary transforms and Identity-V in the direction o
   )
   expect(vertical.lines).toEqual([[['日本', 55, 20, 10, 20]]])
 })
-it('orders Hebrew words from the right and preserves the PDF letter sequence', async () => {
+it('orders Hebrew words and letters from the right', async () => {
   const page = await read(
     show('AB CD'),
     '/Font<</F<</BaseFont/Courier/Encoding<</Differences[65 /uni05D0 /uni05D1 /uni05D2 /uni05D3]>>>>>>',
   )
-  expect(strings(page)).toEqual(['גד אב'])
+  expect(strings(page)).toEqual(['דג בא'])
   expect(page.notes.join()).toContain('right-to-left')
 })
 it('bounds repeated letters, long words, extreme scales and Unicode expansion', async () => {
@@ -215,4 +215,119 @@ it('reads successive invoice rows across before moving down', async () => {
     ].join(' '),
   )
   expect(strings(rows)).toEqual(['Part Qty Sum', 'A 1 10', 'B 2 20'])
+})
+
+it('reads Hebrew, Arabic forms, Latin and digits in either drawing order', async () => {
+  const font =
+    '/Font<</F<</BaseFont/Courier/Encoding<</Differences[65 /uni05D1 /uni05D0 /uni05D3 /uni05D2 /uniFE94 /uniFEF4 /uniFE91 /uniFEAE /uniFECC /uniFEDF /uniFE8D]>>>>>>'
+  for (const backwards of [false, true]) {
+    function row(text: string, y: number) {
+      const letters = [...text].map((c, i) => show(c, 1 + 6 * i, y))
+      return (backwards ? letters.reverse() : letters).join(' ')
+    }
+    const page = await read(
+      [
+        row('EFGHIJK', 85),
+        row('AB 123 CD', 65),
+        row('AB xy 45 CD', 45),
+        row('xy AB12CD z', 25),
+        row('AB 45', 10),
+      ].join(' '),
+      font,
+    )
+    expect(strings(page)).toEqual(['العربية', 'גד 123 אב', 'גד xy 45 אב', 'xy גד12אב z', '45 אב'])
+  }
+})
+
+it('joins touching superscripts and subscripts and leaves a margin number and another cell alone', async () => {
+  const page = await read(
+    'BT /F 10 Tf 10 80 Td (H) Tj /F 8 Tf -5 Ts (2) Tj /F 10 Tf 0 Ts (O, x) Tj /F 8 Tf 5 Ts (2) Tj /F 10 Tf 0 Ts (.) Tj 0 -25 Td (note) Tj /F 6 Tf 4 Ts (12) Tj 65 0 Td (7) Tj -74 0 Td (8) Tj ET',
+  )
+  expect(strings(page)).toEqual(['H2O, x2.', '8 note12 7'])
+  expect(page.notes.join()).toContain('footnotes')
+  expect(page.lines[0]?.[0]).toEqual(['H2O,', 10, 12, 23, 15])
+})
+it('keeps the main orientation first and follows a gently curved label', async () => {
+  const short = await read(`BT /F 8 Tf 0 1 -1 0 10 20 Tm (a side label) Tj ET ${show('Title')}`)
+  expect(strings(short)).toEqual(['Title', 'a side label'])
+  const content = `BT /F 8 Tf 1 0 0 1 8 10 Tm (A) Tj .998 .06 -.06 .998 18 10 Tm (B) Tj .993 .12 -.12 .993 28 11 Tm (C) Tj ET ${show('Main title')} ${show('Body', 10, 60)}`
+  for (const rotate of [0, 90, 180, 270]) {
+    const page = await read(content, font, [], `/Rotate ${rotate}`)
+    expect(strings(page)).toEqual(['Main title', 'Body', 'ABC'])
+  }
+})
+
+it('keeps the running header and spanning caption outside both columns', async () => {
+  const line = (s: string, x: number, y: number) => show(s, x, y).replace('/F 10', '/F 5')
+  const page = await read(
+    [
+      line('Header', 72, 95),
+      line('Left', 5, 78),
+      line('Right', 55, 78),
+      line('more', 5, 71),
+      line('end', 55, 71),
+      line('Figure 1. Blue sky', 22, 60),
+      line('A', 5, 45),
+      line('B', 55, 45),
+      line('C', 5, 38),
+      line('D', 55, 38),
+      line('Page 1', 5, 5),
+    ].join(' '),
+  )
+  expect(strings(page)).toEqual([
+    'Header',
+    'Left',
+    'more',
+    'Right',
+    'end',
+    'Figure 1. Blue sky',
+    'A',
+    'C',
+    'B',
+    'D',
+    'Page 1',
+  ])
+})
+
+it('distinguishes a narrow column gap from repeated wide spaces in a scan', async () => {
+  const text = [80, 63, 46]
+  const columns = await read(
+    text.map((y) => `${show('left', 6, y)} ${show('right', 39, y)}`).join(' '),
+  )
+  expect(strings(columns)).toEqual(['left', 'left', 'left', 'right', 'right', 'right'])
+  const scan = await read(
+    text
+      .map((y) => ['A', 'B', 'C', 'D', 'E'].map((w, i) => show(w, 6 + i * 15, y)).join(' '))
+      .join(' '),
+  )
+  expect(strings(scan)).toEqual(text.map(() => 'A B C D E'))
+})
+
+it('keeps the logical order of several Hebrew words in one replacement', async () => {
+  const page = await read(
+    `/Span <</ActualText <FEFF05D005D1002005D205D3>>> BDC ${show('Hello')} EMC`,
+  )
+  expect(strings(page)).toEqual(['אב גד'])
+  expect(page.lines[0]?.[0]?.[1]).toBeGreaterThan(page.lines[0]?.[1]?.[1] ?? 0)
+})
+
+it('keeps stacked digits separate from an opening bracket', async () => {
+  const page = await read('BT /F 10 Tf 10 80 Td ([) Tj /F 6 Tf 4 Ts (3) Tj 6 0 Td -4 Ts (2) Tj ET')
+  expect(page.lines.flat().map((w) => w[0])).toEqual(['[', '3', '2'])
+})
+
+it('bounds Arabic presentation forms after expanding them', async () => {
+  await expect(
+    read(`/Span <</ActualText <FEFF${'FDFA'.repeat(600)}>>> BDC ${show('a')} EMC`),
+  ).rejects.toBeInstanceOf(ImageError)
+})
+
+it('follows the main direction when page rotation makes a margin label horizontal', async () => {
+  const page = await read(
+    `BT /F 8 Tf 0 1 -1 0 10 20 Tm (side) Tj ET ${show('Main title')}`,
+    font,
+    [],
+    '/Rotate 90',
+  )
+  expect(strings(page)).toEqual(['Main title', 'side'])
 })
