@@ -5,7 +5,7 @@ import { expect, it } from 'vitest'
 import { openImage } from '../src/blocks/index.ts'
 import { convert } from '../src/convert/index.ts'
 import { ImageError } from '../src/errors.ts'
-import { extract, inspect, readPoint } from '../src/inspect/index.ts'
+import { extract, inspect, preview, readPoint } from '../src/inspect/index.ts'
 import { dngReader } from '../src/scientific/readers/dng.ts'
 import { MemorySource } from '../src/source.ts'
 import { makeDng, opcode } from './support/dng.ts'
@@ -300,4 +300,27 @@ it.each([{}, { linear: 1 }])('repairs bad samples before gain correction (%j)', 
   })
   const result = await convert(file, { format: 'png' })
   expect(new Set(await sharp(result.bytes).raw().toBuffer())).toEqual(new Set([188]))
+})
+
+it('keeps the default DNG crop when the embedded JPEG is larger', async () => {
+  const file = makeDng({
+    width: 16,
+    height: 12,
+    preview: await sharp({ create: { width: 16, height: 12, channels: 3, background: 'red' } })
+      .jpeg()
+      .toBuffer(),
+    extra: [
+      [50719, 3, [4, 3]],
+      [50720, 3, [8, 6]],
+      [274, 3, [6]],
+    ],
+  })
+  expect(await openImage(file).pixels()).toMatchObject({ width: 6, height: 8 })
+  const region = { x: 1, y: 2, width: 3, height: 3 }
+  expect((await preview(file, { region })).reader).toBe('purejsimage/codecs/dng-raw')
+  const png = await convert(file, { format: 'png', region })
+  const raw = await sharp(png.bytes).raw().toBuffer()
+  expect([...(await openImage(file, { region }).pixels()).data]).toEqual([...raw])
+  const jpeg = await convert(file, { format: 'png' }, { reader: 'purejsimage/codecs/dng-preview' })
+  expect(jpeg).toMatchObject({ width: 12, height: 16 })
 })
