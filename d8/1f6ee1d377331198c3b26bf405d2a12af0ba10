@@ -1,0 +1,61 @@
+CHANGELOG.md
+  s_2e5ebeda0985de::t_3c535aed68b1b5 11
+browser-tests/copies.pw.ts
+  s_2e5ebeda0985de::t_f3f0cb7549834c 5,7,9,22-23,35-37,54-74
+docs/find-copies.md
+  s_2e5ebeda0985de::t_10942895343a2c 48-50,53,56-99,117-120,157-171,220
+src/browser-functions.ts
+  s_2e5ebeda0985de::t_40657c74edff57 44,50,54,58,62
+src/copies/address.ts
+  s_2e5ebeda0985de::t_148252e552b791 1-73
+src/copies/browser.ts
+  s_2e5ebeda0985de::t_a8f74b985a2c39 4,6,9-10,15,47,57-66,77-78,80-81,95-101,113,120
+src/copies/cache.ts
+  s_2e5ebeda0985de::t_7391a64bffd28b 11,66-77,80-81,92-97,107,120,143
+src/copies/catalog.ts
+  s_2e5ebeda0985de::t_70112c9474b86f 27,43,56-57,104-108
+src/copies/detail.ts
+  s_2e5ebeda0985de::t_71b5ef46e04cba 1-76
+src/copies/lists.ts
+  s_2e5ebeda0985de::t_f66681b02c7052 219,237-249,255-256,274,295-296,299-301,304-306,309
+src/copies/metadata.ts
+  s_2e5ebeda0985de::t_6a329d60002326 25-28,31,33,64-89
+src/copies/node.ts
+  s_2e5ebeda0985de::t_de4b388b4401bc 10,15-16,29,70-80,85,107-114,117-118,121,138
+src/copies/patch.ts
+  s_2e5ebeda0985de::t_a101edd960d6e6 14-25,28,30,41,166-200
+src/copies/picture.ts
+  s_2e5ebeda0985de::t_7a6a8f58df4576 5,19-20,48,53-54,65,70,89,111-116,126,144-145,147,154-155,174,268-269,274-275,277,279,288-302,331
+src/copies/question.ts
+  s_2e5ebeda0985de::t_f53c80166e964f 10,14-15,23,30-57,60,70-77,84,89,91,94,96-99,103,105-137,139-157,160-161,178,181-197,200-238,240-267,274-292
+src/copies/run.ts
+  s_2e5ebeda0985de::t_ffb4c9b0e9b1da 10,18,23-24,29-33,35-37,47-54,56-65,93,108-111,138,150-161,174,178,199,201,209,221,252,254,290-296,316,319-320
+src/copies/search.ts
+  s_2e5ebeda0985de::t_4b3c5b442dcb7a 7-8,33-53,57-60,86-87,102,104-109,118-119,143-144,200,285-294,306-309,318-319,323-331,333-336
+src/copies/snapshot.ts
+  s_2e5ebeda0985de::t_24376ee03b065a 28,31,33,45,47,56,62,76-88,95
+src/copies/types.ts
+  s_2e5ebeda0985de::t_f2ea8dd3600915 4-5,8,26-27,45-46,55-56,59-60,75
+tests/copies.test.ts
+  s_2e5ebeda0985de::t_734bbd77a52c8d 4,11,15,268,276,316,333-336,401-553
+tests/helpers/copy-figure.ts
+  s_2e5ebeda0985de::t_55f2eea0dead39 1-26
+tests/picture-address.test.ts
+  s_2e5ebeda0985de::t_e309b95ab82095 55-69
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d81f6ee1d377331198c3b26bf405d2a12af0ba10",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
