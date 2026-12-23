@@ -1,0 +1,19 @@
+src/codecs/jpeg2000-packets.ts
+  s_2e5ebeda0985de::t_c4fc587776c555 797,800,813-817,1128
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "62be9cb032d49006629ad2aea7dd18db6634181e",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
