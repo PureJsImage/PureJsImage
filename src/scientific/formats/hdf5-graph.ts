@@ -1,15 +1,16 @@
 import type { AbortOptions } from '../../abort.ts'
 import { throwIfAborted, waitForPromise } from '../../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
-import { readHdf5DenseGroup, type Hdf5DenseGroupLimits } from './hdf5-dense-group.ts'
-import { readHdf5LegacyGroup, type Hdf5LegacyGroupLimits } from './hdf5-legacy-group.ts'
+import type { Hdf5FileLayer } from './hdf5.ts'
+import { type Hdf5DenseGroupLimits, readHdf5DenseGroup } from './hdf5-dense-group.ts'
+import { type Hdf5LegacyGroupLimits, readHdf5LegacyGroup } from './hdf5-legacy-group.ts'
 import {
-  readHdf5ObjectHeader,
   type Hdf5Link,
   type Hdf5ObjectHeader,
   type Hdf5ObjectHeaderLimits,
+  readHdf5ObjectHeader,
 } from './hdf5-object.ts'
-import type { Hdf5FileLayer } from './hdf5.ts'
+import { positiveSafeInteger } from './hdf5-values.ts'
 
 export interface Hdf5ObjectGraphLimits {
   readonly maxObjects?: number
@@ -76,13 +77,6 @@ const defaultLimits: ResolvedGraphLimits = Object.freeze({
   maxPathBytes: 65_536,
   maxMetadataBytes: 67_108_864,
 })
-
-const positiveSafeInteger = (name: string, value: number): number => {
-  if (!Number.isSafeInteger(value) || value < 1) {
-    throw invalidInput(`${name} must be a positive safe integer`)
-  }
-  return value
-}
 
 const resolveLimits = (options: Readonly<Hdf5ObjectGraphLimits>): ResolvedGraphLimits =>
   Object.freeze({

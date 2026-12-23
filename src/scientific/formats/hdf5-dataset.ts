@@ -2,6 +2,8 @@ import type { AbortOptions } from '../../abort.ts'
 import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import { type ImageSourceReadOptions, localPageReads } from '../../source.ts'
+import type { Hdf5FileLayer, Hdf5IntegerWidth } from './hdf5.ts'
+import { type Hdf5FilterPipeline, parseHdf5FilterPipelineMessage } from './hdf5-filter-message.ts'
 import {
   defaultHdf5FillValue,
   type Hdf5DatasetLayout,
@@ -11,14 +13,21 @@ import {
   parseHdf5LayoutMessage,
   parseHdf5OldFillValueMessage,
 } from './hdf5-layout.ts'
-import type { Hdf5FileLayer, Hdf5IntegerWidth } from './hdf5.ts'
-import { parseHdf5FilterPipelineMessage, type Hdf5FilterPipeline } from './hdf5-filter-message.ts'
 import {
   type Hdf5ObjectHeader,
   type Hdf5ObjectHeaderLimits,
   type Hdf5ObjectHeaderMessage,
   readHdf5ObjectHeader,
 } from './hdf5-object.ts'
+import {
+  allZero,
+  littleEndianUint16,
+  littleEndianUint32,
+  littleEndianUnsigned,
+  paddedToEight,
+  positiveSafeInteger,
+  requireBytes,
+} from './hdf5-values.ts'
 
 export type Hdf5ByteOrder = 'little-endian' | 'big-endian'
 export type Hdf5BitPadding = 0 | 1
@@ -191,13 +200,6 @@ const defaultLimits: ResolvedLimits = Object.freeze({
 })
 const defaultRawReadBytes = 67_108_864
 
-const positiveSafeInteger = (name: string, value: number): number => {
-  if (!Number.isSafeInteger(value) || value < 1) {
-    throw invalidInput(`${name} must be a positive safe integer`)
-  }
-  return value
-}
-
 const resolveLimits = (options: Readonly<Hdf5DatasetMetadataLimits>): ResolvedLimits =>
   Object.freeze({
     maxRank: positiveSafeInteger('HDF5 dataset maxRank', options.maxRank ?? defaultLimits.maxRank),
@@ -235,39 +237,8 @@ const resolveLimits = (options: Readonly<Hdf5DatasetMetadataLimits>): ResolvedLi
     ),
   })
 
-const requireBytes = (bytes: Uint8Array, offset: number, length: number, label: string): void => {
-  if (offset < 0 || length < 0 || offset + length > bytes.byteLength) {
-    throw invalidInput(`${label} is truncated`)
-  }
-}
-
-const allZero = (bytes: Uint8Array, offset: number): boolean => {
-  for (let index = offset; index < bytes.byteLength; index += 1) {
-    if (bytes[index] !== 0) return false
-  }
-  return true
-}
-
-const littleEndianUint16 = (bytes: Uint8Array, offset: number): number =>
-  (bytes[offset] ?? 0) | ((bytes[offset + 1] ?? 0) << 8)
-
 const littleEndianUint24 = (bytes: Uint8Array, offset: number): number =>
   (bytes[offset] ?? 0) | ((bytes[offset + 1] ?? 0) << 8) | ((bytes[offset + 2] ?? 0) << 16)
-
-const littleEndianUint32 = (bytes: Uint8Array, offset: number): number =>
-  ((bytes[offset] ?? 0) |
-    ((bytes[offset + 1] ?? 0) << 8) |
-    ((bytes[offset + 2] ?? 0) << 16) |
-    ((bytes[offset + 3] ?? 0) << 24)) >>>
-  0
-
-const littleEndianUnsigned = (bytes: Uint8Array, offset: number, width: number): bigint => {
-  let value = 0n
-  for (let index = width - 1; index >= 0; index -= 1) {
-    value = (value << 8n) | BigInt(bytes[offset + index] ?? 0)
-  }
-  return value
-}
 
 const boundedNumber = (value: bigint, maximum: number, label: string): number => {
   if (value > BigInt(maximum)) {
@@ -595,8 +566,6 @@ const parseStringDatatype = (
     characterSet: characterSetValue === 0 ? 'ascii' : 'utf-8',
   })
 }
-
-const paddedToEight = (value: number): number => (value + 7) & ~7
 
 const readDatatypeName = (
   bytes: Uint8Array,
