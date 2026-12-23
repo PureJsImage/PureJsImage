@@ -18,6 +18,7 @@ import {
 import type { PageFont, PageFontOptions } from './font.ts'
 import { openPageFont } from './fonts/index.ts'
 import { Glyphs, glyphPath, strokeBounds } from './glyph.ts'
+import { Contour } from './map.ts'
 import { type Edges, identity, inverse, Path, point, type Room, rectangle } from './path.ts'
 import { loadPicture, type Picture, place, prepare } from './pictures.ts'
 import type { Mark } from './scan.ts'
@@ -34,7 +35,6 @@ import {
   setInk,
 } from './state.ts'
 import type { TextReader } from './text.ts'
-
 import { Procedures } from './type3.ts'
 
 export interface Leaf {
@@ -75,6 +75,7 @@ export async function program(
     missing = false
   const fonts = new Map<Dict, PageFont>()
   const images = new Map<Stream, Map<Dict, Map<string, Picture>>>()
+  let mapLines = 6_000_000
   const active = new Set<Stream>()
   const { budget } = file
   function note(kind: string, edges?: Pick<Edges, 'left' | 'top' | 'right' | 'bottom'>) {
@@ -276,7 +277,20 @@ export async function program(
     for (const obj of sources) active.add(obj)
     const code = procedure && (await procedures.read(file, procedure, room))
     let pos = 0
-    const lex = new Lexer(code ? new Uint8Array() : await joined(file, sources), budget)
+    // Ordinary pages can split one array across streams. Only very large
+    // pages need to keep the graphics state across separate lexers.
+    const large =
+      depth === 0 &&
+      sources.reduce((sum, obj) => {
+        const n = file.get(obj.dict.get('Length'))
+        return sum + (typeof n === 'number' ? n : 0)
+      }, 0) >
+        8 << 20
+    let index = large ? 0 : sources.length
+    let lex = new Lexer(code || large ? new Uint8Array() : await joined(file, sources), budget)
+    let size = 0
+    const contour = large ? new Contour() : undefined
+    let transient = 0
     lex.room = 128 << 20
     const args: Value[] = [],
       stack: State[] = [],
@@ -365,7 +379,19 @@ export async function program(
     let steps = 0
     for (;;) {
       if (++steps % 256 === 1 && budget.turns.due) await budget.turns.next()
-      if (!code) lex.skip()
+      if (!code) {
+        lex.skip()
+        while (lex.p >= lex.b.length && index < sources.length) {
+          const obj = sources[index++] ?? bad()
+          const bytes = await file.data(obj, false, undefined, 12 << 20)
+          size += bytes.length
+          bound(size <= 80 << 20)
+          const storage = lex.room
+          lex = new Lexer(bytes, budget)
+          lex.room = storage
+          lex.skip()
+        }
+      }
       if (code ? pos >= code.length : lex.p >= lex.b.length) break
       const v = code ? (code[pos++] ?? null) : lex.value()
       if (!v || typeof v !== 'object' || !('op' in v)) {
@@ -374,6 +400,18 @@ export async function program(
         continue
       }
       const op = v.op
+      if (
+        contour &&
+        op === 'l' &&
+        args.length === 2 &&
+        typeof args[0] === 'number' &&
+        typeof args[1] === 'number'
+      ) {
+        bound(--mapLines >= 0)
+        // Charge literal coordinate pairs against the line budget instead.
+        budget.tokens += 3
+        lex.room += 144
+      }
       if ((stencil && colors.has(op)) || text?.skip(op, args, s, marked.length)) {
         args.length = 0
         continue
@@ -419,8 +457,15 @@ export async function program(
           path.move(at(0))
           break
         case 'l':
-          room.take(64)
-          path.line(at(0))
+          if (contour && args.length === 2) {
+            if (contour.line(path, at(0))) {
+              room.take(64)
+              transient += 64
+            }
+          } else {
+            room.take(64)
+            path.line(at(0))
+          }
           break
         case 'c':
           path.curve(at(0), at(2), at(4), s.flat, room)
@@ -464,6 +509,8 @@ export async function program(
             room.take(256)
             s.clip = { shape: path.fill(room, pending === 'W*'), parent: s.clip }
           }
+          room.left += transient
+          transient = 0
           path = new Path()
           pending = undefined
           break
@@ -669,6 +716,8 @@ export async function program(
     }
     if (args.length || stack.length || marked.length || textClip)
       warn('Incomplete PDF content. Check the page.')
+    if (contour?.simplified)
+      note('Dense paths simplified within 0.16 pixel. Check fine map details.')
     text?.close()
     for (const obj of sources) active.delete(obj)
   }

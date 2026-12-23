@@ -109,9 +109,18 @@ export async function loadPicture(
   const smooth =
     file.get(source.dict.get('Interpolate')) === true ||
     (across < 4 * w && down < 4 * h && (across > w + 1 || down > h + 1))
-  bound(width * height <= 24000000)
+  const large = width * height > 24000000
+  if (large)
+    bound(
+      width * height <= 160000000 &&
+        w * h <= 24000000 &&
+        width >= w * 4 &&
+        height >= h * 4 &&
+        fig.bits === 8 &&
+        !stencil,
+    )
   room.take(w * h * 4)
-  file.budget.charge(width * height)
+  if (!large) file.budget.charge(width * height)
   const reducing = w < width || h < height
   if (reducing && fig.bits === 1 && !masked(fig)) {
     const bits = await packedBits(file, fig)
@@ -161,6 +170,39 @@ export async function loadPicture(
     return base
   }
   const rows = !masked(fig) && canReadRows(file, fig)
+  const ratio = Math.min(width / w, height / h)
+  if (large || (ratio >= 4 && !masked(fig) && (rows || inks?.kind === 'tint') && fig.bits === 8)) {
+    bound(!masked(fig))
+    if (rows) {
+      const samples = await openRows(file, fig, false)
+      const pixels = new Uint8Array(w * h * 3)
+      try {
+        for (let j = 0; j < h; j++) {
+          const y = Math.floor((j * height) / h)
+          const count = Math.floor(((j + 1) * height) / h) - y
+          bound(count * width * 3 <= Math.min(room.left, 4 << 20))
+          const band = await samples.read(0, y, width, count, file.budget.turns.signal)
+          const small = await shrink(
+            file,
+            { pixels: band, width, height: count, alpha: undefined },
+            w,
+            1,
+            edges,
+          )
+          pixels.set(small.pixels, j * w * 3)
+        }
+      } finally {
+        await samples.close()
+      }
+      return { pixels, width: w, height: h, alpha: undefined, stencil, back, smooth }
+    }
+    if (inks?.channels !== 1) bad()
+    const scale = ratio >= 8 ? 8 : 4
+    bound(Math.ceil(width / scale) * Math.ceil(height / scale) * 3 <= room.left)
+    if (large) file.budget.charge(width * height)
+    const small = await inkPicture(file, fig, inks, scale)
+    return { ...(await shrink(file, small, w, h, edges)), stencil, back, smooth }
+  }
   const compressed = encoding === 'DCTDecode' || encoding === 'JPXDecode'
   if (compressed && Array.isArray(value)) {
     bound(width * height * 8 <= room.left + 4 * w * h)
@@ -179,7 +221,6 @@ export async function loadPicture(
     }
     bad()
   }
-  const ratio = Math.min(width / w, height / h)
   let scale: Scale = ratio >= 8 ? 8 : ratio >= 4 ? 4 : ratio >= 2 ? 2 : 1
   const space =
     inks ?? (!rows && compressed ? await spaceOf(file, source.dict, resources) : undefined)

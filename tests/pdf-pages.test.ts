@@ -681,3 +681,30 @@ it('uses the full dash cycle for a negative phase and warns about viewer differe
   expect([p.at(0, 50), p.at(10, 50), p.at(25, 50)]).toEqual([white, 0, white])
   expect(p.notes[0]?.kind).toMatch(/negative phase/)
 })
+
+it('draws dense map contours with a bounded error in page pixels', async () => {
+  const code = `%${' '.repeat(8 << 20)}\n10 10 m 20 10.1 l 40 10 l 80 10 l 80 90 l 10 90 l h f`
+  const p = await read(pageFile(code))
+  expect(p.notes[0]?.kind).toContain('Dense paths')
+  expect([p.at(20, 20), p.at(81, 20)]).toEqual([0, white])
+})
+
+it('reduces a spot color JPEG and reads the opacity rows on their own grid', async () => {
+  const bytes = await sharp({ create: { width: 16, height: 8, channels: 3, background: 'white' } })
+    .toColourspace('b-w')
+    .jpeg()
+    .toBuffer()
+  const base = '/Subtype/Image/Width 16/Height 8/BitsPerComponent 8'
+  const tint =
+    '/ColorSpace[/Separation/Black/DeviceGray<</FunctionType 2/Domain[0 1]/C0[1]/C1[0]/N 1>>]'
+  const picture = streamObject(
+    `${base + tint}/Filter/DCTDecode/SMask 6 0 R`,
+    bytes.toString('latin1'),
+  )
+  const mask = streamObject(
+    `${base}/ColorSpace/DeviceGray`,
+    ('\xff'.repeat(8) + '\0'.repeat(8)).repeat(8),
+  )
+  const p = await read(pdf(undefined, picture, '', [mask]))
+  expect([p.at(0, 0), p.at(1, 0)]).toEqual([0, white])
+})
