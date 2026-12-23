@@ -1,0 +1,23 @@
+CHANGELOG.md
+  s_257571a9ee7956::t_e504d0655e0ec5 9
+CONTRIBUTING.md
+  s_257571a9ee7956::t_e504d0655e0ec5 89-91,168,178-196,219-220
+docs/ci.md
+  s_257571a9ee7956::t_e504d0655e0ec5 1-39
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c8e199d6f8fbf245c80d4e00c66c9e83fd07fb1f",
+  "prompts": {},
+  "sessions": {
+    "s_257571a9ee7956": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a11b-2907-72d2-8372-f28caa401333",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
