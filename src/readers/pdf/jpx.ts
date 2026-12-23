@@ -65,7 +65,12 @@ export async function componentJpx(
       `Use a PDF program for signed, mixed or unusual JPEG 2000 precision in ${label}.`,
     )
   const row = Math.ceil((width * count * bits) / 8)
-  bound(width * height <= 3000000 && width * height * count <= 12000000 && row * height <= 24 << 20)
+  // The packed samples and RGB output coexist. Reconstruction keeps
+  // floating point component planes and wavelet scratch for one tile.
+  const kept = (row + 3 * width) * height
+  bound(kept <= limits.maxDecodedBytes)
+  for (const tile of parsed.tiles)
+    bound(kept + (tile.x1 - tile.x0) * (tile.y1 - tile.y0) * count * 8 <= limits.maxDecodedBytes)
   const result = new Uint8Array(row * height)
   for (const tile of parsed.tiles) {
     const block = await inTurns(tileSteps(b, parsed, tile, 1), turns)

@@ -10,8 +10,12 @@ const byRow = (encoding: string) => encoding === 'raw' || encoding === 'FlateDec
 
 export function canReadRows(file: File, fig: Figure) {
   if (!byRow(fig.encoding)) return false
+  return canReadMask(file, fig)
+}
+
+export function canReadMask(file: File, fig: Figure) {
   if (!fig.mask) return true
-  if (!byRow(fig.mask)) return false
+  if (!byRow(fig.mask) && !(fig.encoding === 'DCTDecode' && fig.mask === 'DCTDecode')) return false
   const d = fig.source.dict
   const mask = stream(file.get(d.get('SMask'))) ?? stream(file.get(d.get('Mask'))) ?? bad()
   return (
@@ -22,13 +26,21 @@ export function canReadRows(file: File, fig: Figure) {
 
 const short = () => invalidInput('The PDF picture ends early. Save a new copy with a PDF program.')
 
-async function samples(file: File, fig: Figure, plainMask: boolean, key?: number[]) {
+export async function samples(
+  file: File,
+  fig: Figure,
+  plainMask: boolean,
+  key?: number[],
+  borrow = false,
+) {
   const { width, height, bits, source, resources } = fig
   const d = source.dict
   const space = plainMask ? { kind: 'gray', channels: 1 } : await spaceOf(file, d, resources)
   const decode = d.has('Decode') ? file.nums(d.get('Decode'), space.channels * 2) : undefined
   if (key && key.length !== space.channels * 2) bad()
-  const colors = rowColors(width, bits, space, decode, key)
+  // A JPEG consumes each mask band before asking for another. Let it
+  // borrow the original bytes instead of making three copies of each gray.
+  const colors = borrow ? (data: Uint8Array) => data : rowColors(width, bits, space, decode, key)
   const row = Math.ceil((width * bits * space.channels) / 8)
   const flate = fig.encoding === 'FlateDecode'
   const filter = flate ? predictor(file.params(d, file.filters(d).length - 1)) : undefined
