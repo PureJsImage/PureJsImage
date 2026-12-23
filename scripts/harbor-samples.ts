@@ -1,9 +1,10 @@
-// Run with node scripts/harbor-samples.ts. All three pictures are original artwork.
+// Run with node scripts/harbor-samples.ts. All pictures are original artwork.
 import { writeFile } from 'node:fs/promises'
+import { jpegCodec } from '../src/codec-entries/jpeg.ts'
 import { pngCodec } from '../src/codec-entries/png.ts'
 import { createNodeImageLibrary } from '../src/node-image.ts'
 
-const library = createNodeImageLibrary([pngCodec])
+const library = createNodeImageLibrary([pngCodec, jpegCodec])
 async function harbor(name: string, scale: number, after: boolean) {
   const width = 640 * scale
   const height = 400 * scale
@@ -73,3 +74,7 @@ async function harbor(name: string, scale: number, after: boolean) {
 await harbor('harbor', 4, false)
 await harbor('before', 1, false)
 await harbor('after', 1, true)
+const folder = 'docs-astro/public/demo-data/app'
+const edited = await library.open(`${folder}/after.png`)
+const jpeg = await edited.resize({ width: 384 }).jpeg({ quality: 60 }).toBuffer()
+await writeFile(`${folder}/after-small.jpg`, jpeg)

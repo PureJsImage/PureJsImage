@@ -87,14 +87,14 @@
 .pictures #sample {
   margin-left: auto;
 }
-.pictures :where(#sample) img {
+.pictures :where(#drop) img {
   border-radius: 4px;
 }
 .pictures #progress {
   color: var(--brand-strong);
 }
 .pictures #progress .problem {
-  color: var(--danger);
+  color: color-mix(in srgb, var(--danger) 76%, var(--text));
 }
 .pictures #summary {
   justify-content: space-between;
@@ -120,6 +120,18 @@
 }
 .pictures figcaption button {
   margin-left: auto;
+}
+@media (max-width: 460px) {
+  .pictures figcaption:has(button) {
+    justify-content: start;
+    gap: 6px;
+  }
+  .pictures figcaption span {
+    flex-basis: 100%;
+  }
+  .pictures figcaption button {
+    margin-left: 0;
+  }
 }
 .pictures .stage {
   display: grid;

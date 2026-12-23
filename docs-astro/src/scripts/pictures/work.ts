@@ -4,7 +4,7 @@ import { layoutOf } from '../../../../src/blocks/compare/picture.ts'
 import type { Area } from '../app/protocol.ts'
 
 export type Address = { file: File; page?: number; frame?: number; dataset?: number }
-export type Options = { align?: 'auto'; tolerance: number; ignore?: Area[] }
+export type Options = { align?: 'auto'; tolerance?: number; ignore?: Area[] }
 export type Point = { x: number; y: number }
 type Selection = { label: string; choice: Omit<Address, 'file'> }
 type Request = { after: Address; before: Address; options: Options }
@@ -47,6 +47,8 @@ async function pictures(file: File) {
         choice: { dataset: d.index },
       })
     }
+  if (info.pdf && !choices.length && pages === info.pdf.pages.length)
+    throw new Error(info.message || 'This PDF has no figures or supported scans.')
   return { choices, pages, frames, datasets: info.datasetCount }
 }
 
@@ -117,10 +119,9 @@ async function changes(
   signal: AbortSignal,
   progress: (message: string) => void,
 ) {
-  progress(
-    options.align ? 'Lining up the pictures and counting differences…' : 'Counting differences…',
-  )
+  progress(options.align ? 'Lining up and comparing the pictures…' : 'Comparing the pictures…')
   const comparison = openImage(after).compare({ with: before, ...options })
+  // Ask for both results together. They share the work and can arrive at the same time.
   const [table, picture] = await Promise.all([
     comparison.table({ signal }),
     comparison.file({ signal }),

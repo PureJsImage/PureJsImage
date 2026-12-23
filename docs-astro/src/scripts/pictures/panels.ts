@@ -23,7 +23,7 @@ function panel(title: string, src: string, width: number, height: number) {
   frame.style.aspectRatio = `${width}/${height}`
   frame.style.setProperty('--fit', `${Math.min(Math.max(width, 280), (380 * width) / height)}px`)
   if (width < 280) frame.classList.add('small')
-  const caption = h('figcaption', {}, title)
+  const caption = h('figcaption', {}, h('span', {}, title))
   const stage = h('div', { class: 'stage' }, frame)
   const figure = h('figure', {}, caption, stage)
   element('panels').append(figure)
@@ -81,13 +81,29 @@ export function showChanges(
   const { width, height } = whole
   const { wide, tall, factor } = panels
   const src = url(result.image)
-  const share = whole.different
-  const text =
-    share === undefined || !Number.isFinite(share)
-      ? 'No pixels to compare. Remove a skipped area.'
-      : `${Number((share * 100).toPrecision(5))}% of pixels changed`
-  element('summary').append(
-    h('strong', {}, text),
+  const { different, noise } = whole
+  const summary = element('summary')
+  if (different === undefined || !Number.isFinite(different)) {
+    summary.append(h('strong', {}, 'No pixels to compare. Remove a skipped area.'))
+  } else {
+    const percent = Number((different * 100).toPrecision(5))
+    const share = different < 1 && percent === 100 ? 'Over 99.999%' : `${percent}%`
+    if (noise === undefined) summary.append(h('strong', {}, `${share} of pixels changed`))
+    else {
+      const headline = places.length
+        ? `${places.length === 5 ? 'At least ' : ''}${places.length} likely change${places.length === 1 ? '' : 's'}`
+        : 'No local change stands out from compression'
+      summary.append(h('strong', {}, headline))
+      summary.append(
+        h(
+          'p',
+          {},
+          `${share} of pixels differ. Compression or resizing can change values across the picture. Estimated noise is ${noise} out of 255. Small edits can be lost. Sharp edges can look changed.`,
+        ),
+      )
+    }
+  }
+  summary.append(
     h(
       'div',
       { class: 'line' },
@@ -136,12 +152,13 @@ export function showChanges(
   })
   list.append(...buttons)
   element('places').append(
-    h('h2', {}, places.length ? 'Largest changes (up to five)' : 'No changed places'),
+    h('h2', {}, places.length ? 'Largest changes (up to five)' : 'No places marked'),
     list,
     h(
       'p',
       {},
-      'Choose a place to mark it in both pictures. Drag on a picture or enter pixels below to skip an area.' +
+      (places.length ? 'Choose a place to mark it in both pictures. ' : '') +
+        'Drag on a picture or enter pixels below to skip an area.' +
         (whole.x || whole.y ? ` Count from the overlap at X ${whole.x}, Y ${whole.y}.` : '') +
         (flip ? ' Count Y from the bottom.' : ''),
     ),

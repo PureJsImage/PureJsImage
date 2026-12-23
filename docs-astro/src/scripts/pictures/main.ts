@@ -12,14 +12,17 @@ import {
   selector,
   viewCode,
 } from './controls.ts'
+import { explainError } from './errors.ts'
 import { centered, clear, showChanges, showPhoto } from './panels.ts'
 import type { Address, PictureCalls } from './work.ts'
 
 export function start() {
   const view = element('main').dataset.mode === 'view'
   const controls = byId('controls', HTMLFieldSetElement)
+  const mode = view ? undefined : byId('mode', HTMLSelectElement)
   const progress = document.querySelector('progress')
   const answer = element('answer')
+  const technical = byId('technical', HTMLDetailsElement)
   const retry = element('without')
   const run = element('run')
   const files = input('files')
@@ -31,12 +34,23 @@ export function start() {
   let worker: Client | undefined
   let loading: AbortController | undefined
   let selections: (() => Address)[] = []
+  let reading: string | undefined
   let pending: File | undefined
   let ignore: Area[] = []
   let canRun = false
   let size = { width: 0, height: 0 }
 
+  // A pair of large photos takes half a minute, so count the seconds. A screen reader skips them.
+  let clock = 0
   function busy(value: boolean) {
+    const from = Date.now()
+    clearInterval(clock)
+    const passed = element('seconds')
+    passed.textContent = ''
+    if (value)
+      clock = window.setInterval(() => {
+        passed.textContent = `${Math.round((Date.now() - from) / 1000)} s`
+      }, 1000)
     controls.disabled = value
     answer.inert = value
     element('stop').hidden = !value
@@ -56,10 +70,13 @@ export function start() {
   function problem(error: unknown) {
     clear()
     const text = error instanceof Error ? error.message : String(error)
-    say(`${text} Check the selection or choose another file.`)
+    const explanation = explainError(text, reading)
+    say(explanation.message)
+    element('original').textContent = text
+    technical.hidden = false
     run.hidden = !canRun
     message.className = 'problem'
-    retry.hidden = view || !text.includes('Cannot align')
+    retry.hidden = view || !explanation.retry
   }
   async function job(task: (client: Client, signal: AbortSignal) => Promise<void>, keep = false) {
     if (controls.disabled) return
@@ -75,6 +92,9 @@ export function start() {
     }
     run.hidden = true
     retry.hidden = true
+    technical.hidden = true
+    technical.open = false
+    reading = undefined
     message.className = ''
     busy(true)
     say('Opening pictures…')
@@ -149,14 +169,15 @@ export function start() {
       first.dataset === after.dataset
     )
       throw new Error('Choose two different pictures in this file.')
-    if (!(input('tolerance').valueAsNumber >= 0))
+    const fixed = mode?.value === 'fixed'
+    if (fixed && !(input('tolerance').valueAsNumber >= 0))
       throw new Error('Enter a tolerance of zero or more.')
     const request: PictureCalls['changes']['ask'] = {
       before: first,
       after,
       options: {
         ...(input('align').checked ? { align: 'auto' } : {}),
-        tolerance: input('tolerance').valueAsNumber,
+        ...(fixed ? { tolerance: input('tolerance').valueAsNumber } : {}),
         ...(ignore.length ? { ignore } : {}),
       },
     }
@@ -197,9 +218,15 @@ export function start() {
       const first = selected[0]?.input
       if (!first) throw new Error('No file selected.')
       const second = selected[1]?.input
-      say('Reading the file headers…')
-      const info = await client.call('pictures', first)
-      const other = second ? await client.call('pictures', second) : info
+      const read = async (file: File) => {
+        reading = file.name
+        say(`Reading ${reading}…`)
+        const info = await client.call('pictures', file)
+        reading = undefined
+        return info
+      }
+      const info = await read(first)
+      const other = second ? await read(second) : info
       pending = undefined
       selections.push(selector(first, info, view ? 'File' : 'Before', false))
       if (!view && !second && info.choices.length < 2 && !info.pages) {
@@ -244,16 +271,17 @@ export function start() {
     const list = Array.from(e.dataTransfer?.files ?? [])
     local(list)
   }
-  element('sample').onclick = () => {
+  function sample(names: string[]) {
     pending = undefined
-    if (!view) {
+    if (mode) {
+      mode.value = 'auto'
+      element('fixed').hidden = true
       input('tolerance').value = '0'
       input('align').checked = true
     }
     open((signal) =>
       Promise.all(
-        (view ? ['harbor'] : ['before', 'after']).map(async (name) => {
-          const file = `${name}.png`
+        names.map(async (file) => {
           const response = await fetch(`/demo-data/app/${file}`, { credentials: 'omit', signal })
           if (!response.ok) throw new Error('The sample could not be loaded. Try again.')
           return { name: file, input: new File([await response.blob()], file) }
@@ -261,9 +289,12 @@ export function start() {
       ),
     )
   }
+  element('sample').onclick = () => sample(view ? ['harbor.png'] : ['before.png', 'after.png'])
+  if (mode) element('jpeg').onclick = () => sample(['before.png', 'after-small.jpg'])
   controls.onchange = (e) => {
+    if (mode && e.target === mode) element('fixed').hidden = mode.value !== 'fixed'
     if (e.target === files || !canRun) return
-    if (e.target !== document.getElementById('tolerance')) ignore = []
+    if (e.target !== mode && e.target !== document.getElementById('tolerance')) ignore = []
     void job(render)
   }
   run.onclick = () => void job(render)

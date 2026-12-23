@@ -41,7 +41,8 @@ A picture of `/docs/api/resize/` on this site, made for this page.
 A small version of `/assets/readme/hubble-galaxy.jpg`: NASA, ESA, S. Beckwith (STScI) and the Hubble
 Heritage Team (STScI/AURA), CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
 
-## harbor.png, before.png and after.png
+## harbor.png, before.png, after.png and after-small.jpg
 
-Original artwork for What a model sees and What changed. The three files use the
+Original artwork for What a model sees and What changed. The four files use the
 MIT license of PureJsImage. Run `node scripts/harbor-samples.ts` to make them.
+The JPEG shows the edits at 60% of the width and height, saved at quality 60.

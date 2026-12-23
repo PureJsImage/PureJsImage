@@ -7,12 +7,21 @@ up Before with After, shows the difference and counts changed pixels in the over
 You can also open one file and select two PDF scans, PSD layers or animation frames.
 PDF pages count from one. Frames and datasets count from zero.
 
+Try the [JPEG copy](https://purejsimage.com/demo-data/app/after-small.jpg) with the original
+[harbor](https://purejsimage.com/demo-data/app/before.png). The copy is 60% as wide and tall.
+Almost every pixel differs, but three changes stand out. Look for the light, window and boat.
+
+**Automatic** estimates noise from compression and resizing in 8-bit color and gray pictures.
+When it finds noise, the list and the difference picture show only the places that stand out.
+The percentage still counts every difference. Sharp edges can look changed and small edits can
+be lost. Choose **Fixed** and enter zero to see every difference.
+
 Choose a changed place to outline it in both pictures. The table lists up to five
 of the largest changes. Red shows a higher value in After and blue a lower one.
 Save the comparison as PNG and the numbers as CSV. The first row covers the whole comparison.
 
 Drag on a picture to skip an area, or enter its X, Y, width and height and choose **Skip area**.
-A pixel counts when any channel differs by more than the tolerance in sample units.
+With a fixed tolerance, a pixel counts when any channel differs by more than that value.
 Turning or resizing a picture can introduce small differences. If the positions are unclear,
 try comparing without alignment when the pictures already match in size and position.
 
@@ -21,6 +30,8 @@ try comparing without alignment when the pictures already match in size and posi
 Save [before.png](https://purejsimage.com/demo-data/app/before.png) and
 [after.png](https://purejsimage.com/demo-data/app/after.png) in the same folder.
 This needs a version after 0.29.0. Expect three places and about 1.71% changed pixels.
+Use `after-small.jpg` in place of `after.png` to see the same three edits with about 99.94%
+of pixels differing. Add `tolerance: 0` to turn off the noise estimate.
 
 ```js
 import { openImage } from 'purejsimage'
