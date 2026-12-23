@@ -1,0 +1,31 @@
+benchmark/agent-tasks/README.md
+  s_2e5ebeda0985de::t_8f454d4c677904 10-13
+benchmark/agent-tasks/results/2026-12-23-earlier-tasks.json
+  s_2e5ebeda0985de::t_50b2a6a85e27e7 1-3029
+docs-astro/src/data/agent-benchmark.ts
+  s_2e5ebeda0985de::t_58840c90bb1afc 1,128,131-132,143-146
+docs-astro/src/pages/agent-benchmarks.astro
+  s_2e5ebeda0985de::t_db59477a2e2d5a 60
+docs-astro/src/pages/agent-benchmarks/index.md.ts
+  s_2e5ebeda0985de::t_39dd1fda3f74fd 47-48
+docs-astro/src/pages/blog/two-wrong-answers.astro
+  s_2e5ebeda0985de::t_64038cd5568642 78
+docs/architecture/image-programs-evidence.md
+  s_2e5ebeda0985de::t_ac8680dce67b34 115-134,137-138
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "81a6784b32ce57b96e0f8f77a4d59d31f3924254",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
