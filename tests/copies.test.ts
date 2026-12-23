@@ -1089,3 +1089,34 @@ it('ranks the requested page first when the scans look alike', async () => {
   })
   expect(report.places).toMatchObject([{ picture: { page: 2 }, foundBy: 'bytes' }])
 })
+
+it('leaves room for a corner match among scans with the same layout', async () => {
+  // Nine scans repeat the same grid. Only the original has the texture inside it.
+  const grid = texture(12, 8, 8)
+  const page = Buffer.alloc(64 * 2048, 255)
+  const crop = texture(19, 64, 64)
+  const source = texture(43, 240, 240)
+  for (let y = 0; y < 64; y++) {
+    for (let x = 0; x < 64; x++) {
+      const i = y * 64 + x
+      const bright = Number(grid[(y >> 3) * 8 + (x >> 3)]) > 127
+      crop[i] = (Number(crop[i]) >> 1) + (bright ? 128 : 0)
+    }
+    source.set(crop.subarray(y * 64, y * 64 + 64), 240 * (y + 72) + 72)
+  }
+  for (let y = 0; y < 256; y++)
+    for (let x = 0; x < 32; x++)
+      page[(320 + y) * 64 + 16 + x] = Number(grid[(y >> 5) * 8 + (x >> 2)]) > 127 ? 255 : 0
+  const size = '/Subtype/Image/Width 512/Height 2048/BitsPerComponent 1/ColorSpace/DeviceGray'
+  const items = parts('512 0 0 2048 0 0 cm /X Do', streamObject(size, page.toString('latin1')))
+  items[1] = items[1]?.replace('[0 0 2 1]', '[0 0 512 2048]') ?? ''
+  const file = Uint8Array.from(objects(items))
+  const scans = Array.from({ length: 9 }, (_, i) => new File([file], `${i}.pdf`))
+  // Add noise to the question.
+  for (let i = 0; i < crop.length; i++) crop[i] = (Number(crop[i]) * 3 + Number(source[i])) >> 2
+  const of = Buffer.concat([Buffer.from('P5\n64 64\n255\n'), crop])
+  const original = new File([Buffer.from('P5\n240 240\n255\n'), source], 'source.pgm')
+  const report = await browserCopies([...scans, original], { of, maxChecks: 9 })
+  expect(report.failed).toEqual([])
+  expect(report.places.map((p) => p.picture.file)).toEqual([original])
+})
