@@ -1,0 +1,238 @@
+import type { AbortOptions } from '../abort.ts'
+import { ImageError, invalidInput } from '../errors.ts'
+import { fingerprint } from '../fingerprint.ts'
+import { discover } from '../inspect/discover.ts'
+import { type Session, withInput } from '../inspect/inspect.ts'
+import { type PreviewPlatform, previewImage } from '../inspect/preview.ts'
+import { type SelectionOptions, selectedDataset, selectPlane } from '../inspect/selection.ts'
+import type { InspectionOptions } from '../inspect/types.ts'
+import { type Gray, normalize, reduce } from '../locate/features.ts'
+import { readPixels } from '../pipeline.ts'
+import { orderedPixelBlocks, pixelStorage } from '../pixel.ts'
+import { rasterSampleBytes } from '../raster.ts'
+import { copyNativePlane } from '../scientific/native-plane.ts'
+import type { ImageSource } from '../source.ts'
+import { IncrementalSha256 } from '../source-identity.ts'
+import { metadata } from './metadata.ts'
+
+const edge = 512
+function hash(gray: Gray) {
+  const small = reduce(gray, 32)
+  const data = new Uint8Array(4096)
+  for (let y = 0; y < 32; y++)
+    for (let x = 0; x < 32; x++) {
+      const at = (y * 32 + x) * 4
+      const v = Number(
+        small.data[
+          Math.floor((y * small.height) / 32) * small.width + Math.floor((x * small.width) / 32)
+        ],
+      )
+      data[at] = data[at + 1] = data[at + 2] = v
+      data[at + 3] = 255
+    }
+  return fingerprint(data)
+}
+
+// Sum each box while the decoder still owns its rows. Hash all channels,
+// including hidden colors under transparency, before making a gray view.
+async function photograph(session: Session, platform: PreviewPlatform, options: AbortOptions) {
+  const info = session.inspection.image
+  if (!info) throw invalidInput('Choose a photo.')
+  const width = info.displayWidth,
+    height = info.displayHeight
+  const scale = Math.min(1, edge / Math.max(width, height))
+  const w = Math.max(1, Math.round(width * scale)),
+    h = Math.max(1, Math.round(height * scale))
+  const sums = new Float32Array(w * h)
+  const counts = new Uint32Array(w * h)
+  if (width > 8_388_608) throw invalidInput('Choose a picture with rows up to 8388608 pixels wide.')
+  const columns = Uint16Array.from({ length: width }, (_, x) => Math.floor(((x + 0.5) * w) / width))
+  const digest = new IncrementalSha256()
+  const { image } = await previewImage(session, options, platform, { width, height })
+  let type = ''
+  await image[readPixels](options, async (blocks, _, __, format) => {
+    const { channels, bytesPerSample } = pixelStorage(format)
+    const size = channels * bytesPerSample
+    type = `${(format.includes('f') ? 'float' : 'uint') + String(bytesPerSample * 8)}/${channels}`
+    for await (const block of orderedPixelBlocks(blocks, width, height, format, options.signal)) {
+      try {
+        const view = new DataView(block.data.buffer, block.data.byteOffset, block.data.length)
+        const sample = (p: number) =>
+          bytesPerSample === 2 ? view.getUint16(p) / 257 : view.getFloat32(p) * 255
+        for (let y = 0; y < block.height; y++) {
+          const start = y * block.stride
+          digest.update(block.data.subarray(start, start + width * size))
+          const row = Math.floor(((block.y + y + 0.5) * h) / height) * w
+          for (let x = 0, p = start; x < width; x++, p += size) {
+            const i = row + Number(columns[x])
+            const d = block.data
+            let v =
+              bytesPerSample === 1
+                ? channels === 1
+                  ? Number(d[p])
+                  : (77 * Number(d[p]) + 150 * Number(d[p + 1]) + 29 * Number(d[p + 2])) / 256
+                : channels === 1
+                  ? sample(p)
+                  : (77 * sample(p) +
+                      150 * sample(p + bytesPerSample) +
+                      29 * sample(p + 2 * bytesPerSample)) /
+                    256
+            if (channels === 4)
+              v =
+                255 +
+                ((v - 255) *
+                  (bytesPerSample === 1 ? Number(d[p + 3]) : sample(p + 3 * bytesPerSample))) /
+                  255
+            sums[i] = Number(sums[i]) + v
+            counts[i] = Number(counts[i]) + 1
+          }
+        }
+      } finally {
+        block.release?.()
+      }
+    }
+  })
+  for (let i = 0; i < sums.length; i++) sums[i] = Number(sums[i]) / Number(counts[i])
+  return {
+    width,
+    height,
+    gray: { width: w, height: h, data: normalize(sums) },
+    pixels: `${type}/${digest.digest()}`,
+  }
+}
+
+async function plane(session: Session, platform: PreviewPlatform, options: AbortOptions) {
+  const dataset = await selectedDataset(session, options)
+  const { sampleType, components, axes, capabilities } = dataset.descriptor
+  const numpy = session.inspection.reader?.id === 'purejsimage/npy'
+  const last = axes.find((a) => a.id === 'axis2')?.length
+  const packed = numpy && axes.length === 3 && last && last <= 4 ? last : 0
+  const selection: SelectionOptions =
+    numpy && (axes.length === 2 || packed)
+      ? { ...options, axes: ['axis1', 'axis0'], ...(packed ? { at: { axis2: 0 } } : {}) }
+      : options
+  const { request } = selectPlane(session, dataset, selection)
+  const { width, height } = request
+  const multi =
+    !packed && axes.some((axis) => !request.displayAxes.includes(axis.id) && axis.length > 1)
+  const channels = packed || components.length
+  const size = rasterSampleBytes(sampleType)
+  const row = width * channels * size
+  const budget = 64 * 1024 * 1024
+  let pixels = ''
+  // Rows arrive in canonical big-endian order, independent of file storage.
+  // A NumPy export has shape [height,width,components]. Keep every component.
+  if (
+    !multi &&
+    row <= budget &&
+    row * height <= session.inspection.limits.maxExecutionBytes &&
+    (capabilities.regionReads || height * (row + 4) <= budget)
+  ) {
+    const band = capabilities.regionReads
+      ? Math.min(height, Math.max(1, Math.floor(4194304 / (row + 4))))
+      : height
+    const bytes = new Uint8Array(band * row)
+    const component = new Uint8Array(packed ? band * width * size : 0)
+    const digest = new IncrementalSha256()
+    for (let y = 0; y < height; y += band) {
+      const lines = Math.min(band, height - y)
+      const region = { x: 0, y, width, height: lines }
+      if (packed) {
+        for (let c = 0; c < packed; c++) {
+          const plane = selectPlane(session, dataset, { ...selection, region, at: { axis2: c } })
+          await copyNativePlane(dataset, plane.request, component, width)
+          for (let i = 0, k = c * size; i < lines * width * size; k += channels * size)
+            for (let b = 0; b < size; b++) bytes[k + b] = Number(component[i++])
+        }
+      } else {
+        const plane = selectPlane(session, dataset, { ...selection, region })
+        await copyNativePlane(dataset, plane.request, bytes, width)
+      }
+      digest.update(bytes.subarray(0, lines * row))
+    }
+    pixels = `${sampleType}/${channels}/${digest.digest()}`
+  }
+  try {
+    const { image } = await previewImage(session, selection, platform, {
+      width: edge,
+      height: edge,
+    })
+    const raw = await image.toRaw({ format: 'rgba8', ...options })
+    const values = new Float32Array(raw.width * raw.height)
+    const d = raw.data
+    for (let i = 0, p = 0; i < values.length; i++, p += 4) {
+      const v = (77 * Number(d[p]) + 150 * Number(d[p + 1]) + 29 * Number(d[p + 2])) / 256
+      values[i] = 255 + ((v - 255) * Number(d[p + 3])) / 255
+    }
+    return {
+      width,
+      height,
+      pixels,
+      gray: { width: raw.width, height: raw.height, data: normalize(values) },
+      multi,
+      note: packed
+        ? 'Interpreted the last array axis as components. The preview shows component zero.'
+        : '',
+    }
+  } catch (error) {
+    if (!pixels || !(error instanceof ImageError) || options.signal?.aborted) throw error
+    return {
+      width,
+      height,
+      pixels,
+      gray: { width: 1, height: 1, data: new Uint8Array(1) },
+      multi,
+      note: 'Only exact samples were compared. This plane has no display preview.',
+    }
+  }
+}
+
+export async function describe(
+  source: ImageSource,
+  file: string,
+  options: InspectionOptions,
+  platform: PreviewPlatform,
+) {
+  return withInput(
+    source,
+    options,
+    async (session) => {
+      const { inspection, opened } = session
+      const abort = options.signal ? { signal: options.signal } : {}
+      const native = opened.kind === 'native' || opened.native
+      const result = native
+        ? await plane(session, platform, abort)
+        : await photograph(session, platform, abort)
+      const { width, height, gray } = result
+      const many =
+        inspection.datasetCount > 1 ||
+        (inspection.datasets[0]?.frames ?? 1) > 1 ||
+        ('multi' in result && result.multi)
+      const pixels = many ? '' : result.pixels
+      const format =
+        opened.kind === 'image' ? opened.codec.format : (inspection.format ?? 'unknown')
+      const times = opened.kind === 'image' ? opened.metadata.timestamps : undefined
+      const exifDate = times?.original ?? times?.digitized ?? times?.modified
+      const facts = {
+        file,
+        width,
+        height,
+        bytes: source.size,
+        format,
+        ...(format === 'jpeg' || format === 'tiff'
+          ? metadata(await source.read(0, Math.min(source.size, 262144), abort))
+          : {}),
+        ...(exifDate ? { exifDate } : {}),
+        ...(many
+          ? { note: 'Only the default plane was read. Compare the other planes separately.' }
+          : 'note' in result && typeof result.note === 'string' && result.note
+            ? { note: result.note }
+            : !pixels
+              ? { note: 'Only a preview fits. Extract a smaller plane to compare exact samples.' }
+              : {}),
+      }
+      return { facts, gray, pixels, hash: hash(gray) }
+    },
+    discover,
+  )
+}
