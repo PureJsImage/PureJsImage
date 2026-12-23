@@ -969,14 +969,14 @@ that no matcher was installed, and built its own. Four places now lead to the sa
 - How often an agent opened the guide for requests that fit. The new tasks are to find copies, compare, look at large pictures and
   read PDF figures. The last set was put aside while the descriptions changed.
 
-  | Requests that fit | Skill 0.1.0 | One skill, new description | Three skills, named by task | The line |
+  | Requests that fit | Skill 0.1.0 | One skill, new description | Three skills | The line |
   | --- | --- | --- | --- | --- |
   | Claude Code, tasks of 0.29.0 | 27 of 30 | 9 of 10 | 8 of 10 | 10 of 10 |
-  | Claude Code, new tasks | 3 of 20 | 20 of 20 | 10 of 10 | 10 of 10 |
-  | Claude Code, new tasks set aside | 8 of 20 | 16 of 20 | 9 of 10 | 10 of 10 |
-  | Codex, tasks of 0.29.0 | 22 of 30 | 7 of 10 | 5 of 10 | 9 of 10 |
-  | Codex, new tasks | 1 of 10 | 2 of 10 | 6 of 10 | 9 of 10 |
-  | Codex, new tasks set aside | 4 of 10 | 4 of 10 | 8 of 10 | 10 of 10 |
+  | Claude Code, new tasks | 3 of 20 | 20 of 20 | 9 of 10 | 10 of 10 |
+  | Claude Code, new tasks set aside | 8 of 20 | 16 of 20 | 8 of 10 | 10 of 10 |
+  | Codex, tasks of 0.29.0 | 22 of 30 | 7 of 10 | 10 of 20 | 9 of 10 |
+  | Codex, new tasks | 1 of 10 | 2 of 10 | 14 of 20 | 9 of 10 |
+  | Codex, new tasks set aside | 4 of 10 | 4 of 10 | 19 of 20 | 10 of 10 |
 
   For requests that do not fit, 0.1.0 opened for 2 of 30 and the new description for 1 of 10, both in Claude Code with the tasks of
   0.29.0. With the line, agents also read the guide for 15 of 30 (Claude Code) and 9 of 30 (Codex) requests that do not need it.
@@ -985,7 +985,8 @@ that no matcher was installed, and built its own. Four places now lead to the sa
 - Decided: version 0.2.0 has three skills in one plugin, `image-processing-with-purejsimage`,
   `find-and-compare-pictures-with-purejsimage` and `extract-pictures-from-pdf-with-purejsimage`. The package name is always part of a
   skill name, so people see which library they get. In Codex the general skill opened for 10 of 20 fitting requests with the
-  package name and for none of 20 as `convert-resize-and-inspect-images`.
+  package name and for none of 20 as `convert-resize-and-inspect-images`. The limit of 27 of 30 is not reached yet: Claude Code 25 of 30,
+  Codex 43 of 60.
 - The recipes of the skill pass with the package of this branch, in Node.js and Chrome.
 - The skill learns to find copies, compare, look and read PDF pictures after these functions are on npm.
 - [Issue 118](https://github.com/PureJsImage/PureJsImage/issues/118) has the rollout plan and the state of each directory.
