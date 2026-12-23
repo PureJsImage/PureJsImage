@@ -12,6 +12,7 @@ import {
 import { reduceRows } from '../readers/pdf/reduced.ts'
 import { canReadRows, openRows } from '../readers/pdf/rows.ts'
 import { bad, bound, type Dict, type Stream, stream } from '../readers/pdf/syntax.ts'
+import { inkPicture } from './inks.ts'
 import { inverse, type Room } from './path.ts'
 
 interface Samples {
@@ -129,6 +130,7 @@ export async function loadPicture(
       return { ...small, stencil, back, smooth }
     }
   }
+  const inks = encoding === 'DCTDecode' ? await spaceOf(file, source.dict, resources) : undefined
   const soft = stream(file.get(source.dict.get('SMask')))
   const value = soft ?? file.get(source.dict.get('Mask'))
   const mask = stream(value)
@@ -136,6 +138,7 @@ export async function loadPicture(
     mask &&
     !mask.dict.has('Matte') &&
     (reducing ||
+      inks?.kind === 'cmyk' ||
       file.get(mask.dict.get('Width')) !== width ||
       file.get(mask.dict.get('Height')) !== height ||
       (file.get(mask.dict.get('Interpolate')) === true) !==
@@ -178,12 +181,9 @@ export async function loadPicture(
   }
   const ratio = Math.min(width / w, height / h)
   let scale: Scale = ratio >= 8 ? 8 : ratio >= 4 ? 4 : ratio >= 2 ? 2 : 1
-  if (
-    !rows &&
-    (!compressed ||
-      ['palette', 'tint', 'cmyk'].includes((await spaceOf(file, source.dict, resources)).kind))
-  )
-    scale = 1
+  const space =
+    inks ?? (!rows && compressed ? await spaceOf(file, source.dict, resources) : undefined)
+  if (!rows && (!space || ['palette', 'tint', 'cmyk'].includes(space.kind))) scale = 1
   const sw = Math.ceil(width / scale),
     sh = Math.ceil(height / scale)
   bound(sw * sh * 3 <= room.left + 4 * w * h)
@@ -200,7 +200,9 @@ export async function loadPicture(
         }
       : masked(fig)
         ? await withOpacity(file, fig, scale)
-        : await decode(file, fig, false, scale)
+        : encoding === 'DCTDecode' && space?.kind === 'cmyk'
+          ? await inkPicture(file, fig, space)
+          : await decode(file, fig, false, scale)
   const src = { ...samples, width: sw, height: sh }
   return {
     ...(sw > w || sh > h ? await shrink(file, src, w, h, edges) : src),

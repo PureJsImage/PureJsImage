@@ -584,3 +584,66 @@ it('counts array entries on each use of a Type 3 glyph', async () => {
   ])
   await expect(read(input)).rejects.toThrow(/work limit/)
 }, 1500)
+async function fourInks() {
+  return sharp({ create: { width: 8, height: 8, channels: 3, background: '#ffffff' } })
+    .toColourspace('cmyk')
+    .jpeg()
+    .toBuffer()
+}
+function inkPage(bytes: Buffer, reverse = false) {
+  return pdf(
+    '2 0 0 1 0 0 cm /X Do',
+    streamObject(
+      '/Subtype/Image/Width 8/Height 8/ColorSpace/DeviceCMYK/BitsPerComponent 8/Filter/DCTDecode' +
+        (reverse ? '/Decode[1 0 1 0 1 0 1 0]' : ''),
+      bytes.toString('latin1'),
+    ),
+  )
+}
+it('applies Decode to the four CMYK or YCCK samples before mixing the inks', async () => {
+  const bytes = await fourInks()
+  expect(bytes.subarray(6, 11).toString()).toBe('Adobe')
+  expect((await read(inkPage(bytes))).at(0, 0)).toBe(0)
+  expect((await read(inkPage(bytes, true))).at(0, 0)).toBe(white)
+  const masked = pdf(
+    '2 0 0 1 0 0 cm /X Do',
+    streamObject(
+      '/Subtype/Image/Width 8/Height 8/ColorSpace/DeviceCMYK/BitsPerComponent 8/Filter/DCTDecode/SMask 6 0 R',
+      bytes.toString('latin1'),
+    ),
+    '',
+    [
+      streamObject(
+        '/Subtype/Image/Width 8/Height 8/ColorSpace/DeviceGray/BitsPerComponent 8',
+        '\x80'.repeat(64),
+      ),
+    ],
+  )
+  expect((await read(masked, { width: 16 })).at(0, 0)).toBe(0x7f7f7f)
+  // Mark the same four constant samples as YCCK. Poppler gives 35, 14, 15
+  // and 25, 112, 69. Its interpolation can differ by one level.
+  bytes[17] = 2
+  for (const [reverse, expected] of [
+    [false, [35, 14, 15]],
+    [true, [25, 112, 69]],
+  ] as const) {
+    const page = await read(inkPage(bytes, reverse))
+    expect(page.notes).toEqual([])
+    for (let i = 0; i < 3; i++)
+      expect(Math.abs(Number(page.data[i]) - Number(expected[i]))).toBeLessThanOrEqual(1)
+  }
+})
+it('bounds 500 damaged four component JPEGs on a page', async () => {
+  const bytes = await fourInks()
+  let seed = 7381
+  for (let i = 0; i < 500; i++) {
+    const copy = Buffer.from(bytes)
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    copy[seed % copy.length] = seed >>> 24
+    try {
+      await read(inkPage(copy))
+    } catch (e) {
+      expect(e).toBeInstanceOf(ImageError)
+    }
+  }
+}, 1500)
