@@ -256,8 +256,12 @@ describe('an app in one file', () => {
     }
     const { used } = await built('createLocate')
     expect(used.filter((path) => /^src\/(?:copies|convert|view)\//u.test(path))).toEqual([])
-    // Every format of the library is 4 MB.
-    expect((await built('createFindCopies')).size).toBeLessThan(700_000)
+    // Every format of the library is 4 MB. A search writes no picture, so it needs no other codec.
+    const copies = await built('createFindCopies')
+    expect(copies.size).toBeLessThan(500_000)
+    expect(
+      [...used, ...copies.used].filter((path) => /codecs\/png|entries\/png/u.test(path)),
+    ).toEqual([])
   })
 })
 

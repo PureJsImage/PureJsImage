@@ -145,20 +145,13 @@ function outputBounds(options: PreviewOptions) {
   return { width, height }
 }
 
-export async function previewLibrary(
-  platform: PreviewPlatform,
-  format: 'png' | 'jpeg',
-  input?: ImageCodec,
-) {
-  const codec =
-    format === 'jpeg'
-      ? (await import('../codec-entries/jpeg.ts')).jpegCodec
-      : (await import('../codec-entries/png.ts')).pngCodec
-  return createImageLibraryForPlatform(
-    input && input !== codec ? [input, codec] : [codec],
-    platform,
-  )
-}
+const outputCodec = async (format: 'png' | 'jpeg') =>
+  format === 'jpeg'
+    ? (await import('../codec-entries/jpeg.ts')).jpegCodec
+    : (await import('../codec-entries/png.ts')).pngCodec
+
+export const previewLibrary = async (platform: PreviewPlatform, format: 'png' | 'jpeg') =>
+  createImageLibraryForPlatform([await outputCodec(format)], platform)
 
 const fitPreview = (image: DisplayImage, bounds: Bounds, target?: Bounds) =>
   target
@@ -604,7 +597,8 @@ export async function previewIn(
   bounds = outputBounds(options),
 ): Promise<PreviewResult> {
   const { inspection } = session
-  const { image, ...result } = await previewImage(session, options, platform, bounds)
+  const codec = await outputCodec(options.format ?? 'png')
+  const { image, ...result } = await previewImage(session, options, platform, bounds, codec)
   return {
     schemaVersion: 1,
     reader: inspection.reader?.id ?? '',
@@ -615,12 +609,16 @@ export async function previewIn(
   }
 }
 
-/** Let pixel consumers use the selected overview before compression. */
+/**
+ * Let pixel consumers use the selected overview before compression. They need no `output` codec, and
+ * without one an app in one file does not carry it.
+ */
 export async function previewImage(
   session: Session,
   options: PreviewOptions,
   platform: PreviewPlatform,
   bounds: Bounds,
+  output?: ImageCodec,
 ) {
   const { inspection, opened } = session
   if (options.page !== undefined && !inspection.pdf) throw invalidInput(pageMessage)
@@ -629,11 +627,9 @@ export async function previewImage(
       ? undefined
       : await displayPicture(session, options)
   const photo = display ?? (opened.kind === 'image' ? opened : undefined)
-  const library = await previewLibrary(
-    platform,
-    options.format ?? 'png',
-    photo && pictureAt(photo, options.dataset).codec,
-  )
+  const input = photo && pictureAt(photo, options.dataset).codec
+  const codecs = new Set([input, output].filter((codec) => codec !== undefined))
+  const library = createImageLibraryForPlatform([...codecs], platform)
   if (!photo) return nativePreview(session, library, options, bounds)
   const result = await ordinary(
     display ? { ...session, opened: display } : session,
