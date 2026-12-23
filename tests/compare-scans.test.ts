@@ -261,3 +261,45 @@ it('checks shadows and highlights against the tone curve of the whole screenshot
   const table = await openImage(after).compare({ with: before }).table()
   expect(table.rowCount).toBe(1)
 })
+
+it.each(['ink', 'paper'])('finds a local change of %s color after a scan', async (kind) => {
+  const raw = { width: 256, height: 192, channels: 3 as const }
+  const data = new Uint8Array(raw.width * raw.height * 3)
+  const copy = data.slice()
+  const gains = [176, 169, 142]
+  const red = [146, 15, 13]
+  for (let y = 0, i = 0; y < raw.height; y++)
+    for (let x = 0; x < raw.width; x++) {
+      const ink = x % 9 < 3 && y % 22 < 12
+      const edit = x >= 86 && x < 157 && y >= 66 && y < 80
+      for (let c = 0; c < 3; c++, i++) {
+        let value = ink ? 50 : 246
+        data[i] = value
+        if (edit && kind === 'ink' && ink) value = Number(red[c])
+        if (edit && kind === 'paper' && c === 2) value -= 36
+        copy[i] = Math.round(28 + Number(gains[c]) * (value / 255) ** 1.24)
+      }
+    }
+  const before = await sharp(data, { raw }).png().toBuffer()
+  const after = await sharp(copy, { raw }).jpeg({ quality: 82 }).toBuffer()
+  const table = await openImage(before).compare({ with: after }).table()
+  expect(table.rowCount).toBeGreaterThan(1)
+  for (const { x, y, width, height } of table.rows().slice(1)) {
+    expect(Number(x)).toBeGreaterThanOrEqual(80)
+    expect(Number(y)).toBeGreaterThanOrEqual(64)
+    expect(Number(x) + Number(width)).toBeLessThanOrEqual(160)
+    expect(Number(y) + Number(height)).toBeLessThanOrEqual(88)
+  }
+})
+
+it('keeps a colored mark on a page that lost other colors', async () => {
+  const original = text()
+  const copy = original.slice()
+  for (let i = 0; i < 6; i++)
+    fill(original, { x: 380, y: 40 + 40 * i, width: 40, height: 16 }, [240, 150, 140])
+  const table = await openImage(await png(scanned(copy)))
+    .compare({ with: await png(original) })
+    .table()
+  expect(table.report).not.toContain('has no colors')
+  expect(table.rowCount).toBeGreaterThan(1)
+})
