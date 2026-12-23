@@ -38,10 +38,12 @@ export function codestream(b: Uint8Array) {
   }
   return result ?? bad()
 }
-export async function cmykJpx(
+export async function componentJpx(
   data: Uint8Array,
   width: number,
   height: number,
+  count: number,
+  label: string,
   limits: ImageLimits,
   turns: Turns,
 ) {
@@ -52,9 +54,19 @@ export async function cmykJpx(
   const b = codestream(data)
   const parsed = await inTurns(codestreamSteps(b, limits), turns)
   const { xOrigin, yOrigin, xSize, ySize, components } = parsed.size
-  if (xSize - xOrigin !== width || ySize - yOrigin !== height || components.length !== 4) bad()
-  bound(width * height <= 3000000)
-  const result = new Uint8Array(width * height * 4)
+  if (xSize - xOrigin !== width || ySize - yOrigin !== height) bad()
+  if (components.length !== count)
+    throw unsupportedOperation(
+      `JPEG 2000 has ${components.length} components for ${label}. Export the picture again.`,
+    )
+  const bits = components[0]?.precision ?? bad()
+  if (![1, 2, 4, 8, 16].includes(bits) || components.some((c) => c.signed || c.precision !== bits))
+    throw unsupportedOperation(
+      `Use a PDF program for signed, mixed or unusual JPEG 2000 precision in ${label}.`,
+    )
+  const row = Math.ceil((width * count * bits) / 8)
+  bound(width * height <= 3000000 && width * height * count <= 12000000 && row * height <= 24 << 20)
+  const result = new Uint8Array(row * height)
   for (const tile of parsed.tiles) {
     const block = await inTurns(tileSteps(b, parsed, tile, 1), turns)
     if (tile.style.transformComponents) {
@@ -67,7 +79,7 @@ export async function cmykJpx(
         l.values.length !== v.values.length
       )
         bad()
-      // The transform covers only C, M and Y. The fourth component stores black.
+      // The transform covers only the first three components.
       if (!tile.style.reversible) {
         for (let j = 0; j < l.values.length; j++) {
           const light = l.values[j] ?? 0,
@@ -90,14 +102,20 @@ export async function cmykJpx(
     }
     for (const [i, spec] of components.entries()) {
       const plane = block.components[i] ?? bad()
-      if (spec.precision !== 8 || spec.signed)
-        throw unsupportedOperation('CMYK JPEG 2000 needs unsigned 8 bit samples.')
       for (let y = Math.max(yOrigin, tile.y0); y < Math.min(ySize, tile.y1); y++) {
-        let at = ((y - yOrigin) * width + Math.max(xOrigin, tile.x0) - xOrigin) * 4 + i
-        for (let x = Math.max(xOrigin, tile.x0); x < Math.min(xSize, tile.x1); x++, at += 4)
-          result[at] = nativeGraySample(componentValueAt(plane, spec, x, y), spec)
+        const start = Math.max(xOrigin, tile.x0)
+        let bit = (y - yOrigin) * row * 8 + ((start - xOrigin) * count + i) * bits
+        for (let x = start; x < Math.min(xSize, tile.x1); x++, bit += bits * count) {
+          const n = nativeGraySample(componentValueAt(plane, spec, x, y), spec)
+          const at = bit >>> 3
+          if (bits === 8) result[at] = n
+          else if (bits === 16) {
+            result[at] = n >>> 8
+            result[at + 1] = n
+          } else result[at] = (result[at] ?? 0) | (n << (8 - bits - (bit & 7)))
+        }
       }
     }
   }
-  return { width, height, result, count: 4 }
+  return { width, height, result, count, bits }
 }

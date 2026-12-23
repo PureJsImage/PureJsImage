@@ -1,3 +1,4 @@
+import sharp from 'sharp'
 import { expect, it } from 'vitest'
 import { ImageError } from '../src/errors.ts'
 import { openPdf } from '../src/readers/pdf.ts'
@@ -219,4 +220,53 @@ it('uses the string filter for palettes inside protected images', async () => {
     const id = '<00000000000000000000000000000000>'
     expect(await pixels(objects(items, `/ID[${id}${id}]/Encrypt 6 0 R`))).toEqual(blackWhite)
   }
+})
+it('reads six ink planes from JPEG 2000 and ignores image Decode for JPX', async () => {
+  // imagecodecs.jpeg2k_encode(numpy.arange(24,dtype='uint8').reshape(2,2,6),
+  // codecformat='J2K', reversible=True, mct=False)
+  const raw = Buffer.from(
+    'ff4fff510038000000000002000000020000000000000000000000020000000200000000000000000006070101070101070101070101070101070101' +
+      'ff52000c00000001000004040001ff5c00044040ff640025000143726561746564206279204f70656e4a5045472076657273696f6e20322e352e34' +
+      'ff90000a00000000003f0001ff93df8030078157686f5fcfb414088170557fcfb414088170529fcfb414088168d7bfcfb414088168d85fcfb4140880ba3bbfffd9',
+    'hex',
+  )
+  const file = tintPicture(
+    6,
+    calc(6, 3, 'pop pop pop'),
+    raw.toString('latin1'),
+    '/DeviceRGB',
+    '/Height 2/Filter/JPXDecode/Decode[1 0 1 0 1 0 1 0 1 0 1 0]',
+  )
+  expect(await pixels(file)).toEqual([0, 1, 2, 6, 7, 8, 12, 13, 14, 18, 19, 20])
+})
+it('uses the PDF tint for a boxed 16-bit JP2 and for a gray JPEG', async () => {
+  // imagecodecs.jpeg2k_encode(numpy.array([[32832,32835]],dtype='uint16'),
+  // codecformat='JP2', reversible=True)
+  const jp2 = Buffer.from(
+    '0000000c6a5020200d0a870a00000014667479706a703220000000006a7032200000002d6a7032680000001669686472000000010000000200010f0700000000000f636f6c7201000000000011000000866a703263' +
+      'ff4fff5100290000000000020000000100000000000000000000000200000001000000000000000000010f0101ff52000c00000001000004040001ff5c00044080' +
+      'ff640025000143726561746564206279204f70656e4a5045472076657273696f6e20322e352e34ff90000a0000000000140001ff93c00fb408027cffd9',
+    'hex',
+  )
+  const fn = calc(1, 1, '.501 gt {1}{0}ifelse')
+  expect(
+    await pixels(
+      tintPicture(
+        1,
+        fn,
+        jp2.toString('latin1'),
+        graySpace,
+        '/Filter/JPXDecode/BitsPerComponent 16',
+      ),
+    ),
+  ).toEqual(blackWhite)
+  const jpeg = await sharp(Buffer.from([60, 60]), { raw: { width: 2, height: 1, channels: 1 } })
+    .toColourspace('b-w')
+    .jpeg({ quality: 100 })
+    .toBuffer()
+  expect(
+    await pixels(
+      tintPicture(0, fn, jpeg.toString('latin1'), graySpace, '/Filter/DCTDecode/Decode[1 0]'),
+    ),
+  ).toEqual(Array(6).fill(255))
 })
