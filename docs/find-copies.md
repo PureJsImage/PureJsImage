@@ -207,7 +207,8 @@ in place and comes back in `report.index`. Both runtimes accept
 named inputs such as `{ name: 'a.png', input: bytes }`. Use distinct names.
 
 Unchanged files reuse their saved results. Removed names disappear. Node checks
-the device, inode, size and modification time. Browser files use name, size and
+the device, inode, size, modification time and status change time.
+Browser files use name, size and
 last modification time. Named byte arrays get read each time. If edits preserve
 these identifiers, use a fresh index. A folder scan skips hidden files and
 symbolic links. A new question reads the query, checks file metadata and can

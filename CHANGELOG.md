@@ -39,6 +39,7 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Fixed
 
+- The Node.js copies index checks the file status change time. It can detect edits that keep the same size and modification time.
 - MAR345 files from scanners: values above 65,535 were one pixel too early, and the pixel next to them
   stayed at 65,535. The table of these values counts from zero in the three scanner files we have.
   Files written by FabIO count from one. Both are read correctly now.

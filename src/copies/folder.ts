@@ -35,7 +35,7 @@ export function folderSnapshot(root: string, index: string, signal?: AbortSignal
           if (item.isDirectory() && depth < maximumDepth) await walk(path, `${file}/`, depth + 1)
           if (!item.isFile()) continue
           const info = lstatSync(path, { bigint: true })
-          const stamp = `${info.dev}/${info.ino}/${info.mtimeNs}/${info.size}`
+          const stamp = `${info.dev}/${info.ino}/${info.mtimeNs}/${info.ctimeNs}/${info.size}`
           if (!info.isFile() || (expected && expected.get(file)?.stamp !== stamp))
             throw invalidInput('The folder changed. Run the search again.')
           hash.update(`${file}\0${stamp}\0`)

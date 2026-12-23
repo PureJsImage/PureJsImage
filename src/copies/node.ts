@@ -1,4 +1,4 @@
-import { open } from 'node:fs/promises'
+import { open, stat } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { throwIfAborted } from '../abort.ts'
 import { invalidInput } from '../errors.ts'
@@ -6,7 +6,7 @@ import { enumerate } from '../inspect/directory.ts'
 import { fileInfo } from '../inspect/node-input.ts'
 import { sourceFor } from '../inspect/source.ts'
 import { nodePlatform } from '../node-platform.ts'
-import { FileSource, type ImageInput, localFiles } from '../node-source.ts'
+import { FileSource, type ImageInput } from '../node-source.ts'
 import { type Question, reopen, split } from './address.ts'
 import { folderSnapshot } from './folder.ts'
 import { capacity, type Store } from './lists.ts'
@@ -17,12 +17,12 @@ import { browserInput, checkInput, type Input, type Listed, run, select } from '
 import { ask } from './snapshot.ts'
 import type { CopyOptions } from './types.ts'
 
-function local(file: string, source: FileSource) {
-  const info = localFiles.get(source)
+async function local(file: string, source: FileSource, index?: string) {
+  const info = index ? await stat(source.path, { bigint: true }) : undefined
   return {
     file,
     source,
-    stamp: info ? [info.dev, info.ino, info.mtimeNs, source.size].join('/') : '',
+    stamp: info ? [info.dev, info.ino, info.mtimeNs, info.ctimeNs, source.size].join('/') : '',
   }
 }
 
@@ -96,7 +96,7 @@ async function collect(files: Files, options: Options, store: Store) {
         item.input instanceof FileSource &&
         (!index || resolve(item.input.path) !== resolve(index))
       )
-        inputs.push(local(item.name, item.input))
+        inputs.push(await local(item.name, item.input, index))
     }
     for (const s of folder.skipped)
       if (s.reason === 'unreadable')
@@ -115,7 +115,7 @@ async function collect(files: Files, options: Options, store: Store) {
           throw invalidInput('Choose an index path outside the input list.')
         try {
           if (file === query?.input && !Object.keys(choice).length) self = file
-          inputs.push(select(local(file, await FileSource.open(file)), choice))
+          inputs.push(select(await local(file, await FileSource.open(file), index), choice))
         } catch {
           failed.push({
             file,

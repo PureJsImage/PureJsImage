@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rename, rm, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import sharp from 'sharp'
@@ -615,5 +615,29 @@ it('checks a crop against all the linked versions in an updated index', async ()
   for (const place of result.places) {
     expect(place.box.x).toBeCloseTo(14, 0)
     expect(place.box.y).toBeCloseTo(21, 0)
+  }
+})
+
+it('detects an edit that preserves size and modification time in both index paths', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'copies-'))
+  try {
+    const path = join(root, 'a.png')
+    const before = await photo(texture(1)).png().toBuffer({})
+    const after = await photo(texture(2)).png().toBuffer({})
+    expect(after.length).toBe(before.length)
+    for (const files of [root, [path]]) {
+      const index = join(root, typeof files === 'string' ? '.folder' : '.list')
+      await writeFile(path, before)
+      await utimes(path, 1, 1)
+      await findCopies(files, { index })
+      await writeFile(path, after)
+      await utimes(path, 1, 1)
+      const changed = await findCopies(files, { index, of: before })
+      expect(changed.places).toEqual([])
+      expect(changed.reused).toBe(0)
+      expect((await findCopies(files, { index, of: after })).reused).toBe(1)
+    }
+  } finally {
+    await rm(root, { recursive: true, force: true })
   }
 })
