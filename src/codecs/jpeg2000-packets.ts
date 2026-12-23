@@ -789,24 +789,15 @@ const readBlocks = (
   }
 }
 
-function join(parts: readonly Uint8Array[]) {
-  const all = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0))
-  let at = 0
-  for (const part of parts) {
-    all.set(part, at)
-    at += part.length
-  }
-  return all
-}
-
 function* parsePacketData(
   data: Uint8Array,
   start: number,
   end: number,
   tile: Tile,
-  plt?: Uint8Array,
+  lengths: Uint8Array[],
 ): Generator<undefined, number> {
   const bits = new PacketBitReader(data, start, end)
+  let plt = lengths.shift()
   let lengthIndex = 0
   let expectedEnd = start
   while (tile.nextPacket < tile.packets.length && bits.position < end) {
@@ -818,6 +809,11 @@ function* parsePacketData(
         if (byte === undefined || i >= 5) throw invalidInput('Invalid JPEG 2000 PLT entry')
         length = length * 128 + (byte & 127)
         if (byte < 128) break
+      }
+      // Every marker ends with a complete length.
+      if (lengthIndex === plt.length && lengths.length) {
+        plt = lengths.shift()
+        lengthIndex = 0
       }
       expectedEnd += length
       if (!length || expectedEnd > end) throw invalidInput('Invalid JPEG 2000 PLT length')
@@ -1129,8 +1125,7 @@ export function* codestreamSteps(
       if (plt.length && (tile.style.sop || tile.style.eph))
         throw unsupportedOperation('JPEG 2000 PLT with SOP or EPH is unsupported')
       yield
-      const lengths = plt.length > 1 ? join(plt) : plt[0]
-      const consumed = yield* parsePacketData(data, headerPosition, tileEnd, tile, lengths)
+      const consumed = yield* parsePacketData(data, headerPosition, tileEnd, tile, plt)
       if (consumed !== tileEnd) {
         throw invalidInput(`JPEG 2000 tile ${tileIndex} has unconsumed packet data`)
       }
