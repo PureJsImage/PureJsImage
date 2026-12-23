@@ -321,38 +321,38 @@ Import only what you use. Sizes are for one import on its own, bundled for brows
 
 | Component | Import | What it is for | Minified | gzip |
 | --- | --- | --- | ---: | ---: |
-| [Core](https://github.com/PureJsImage/PureJsImage/blob/main/docs/index.md) | `purejsimage` | `inspect`, `convert`, `openImage`, `run` and `createImageLibrary` | 69.7&nbsp;KiB | 24.7&nbsp;KiB |
-| [Convert](https://github.com/PureJsImage/PureJsImage/blob/main/docs/convert.md) | `purejsimage/convert` | A new size, format or byte limit in one call | 10.2&nbsp;KiB | 4.5&nbsp;KiB |
-| [Blocks](https://github.com/PureJsImage/PureJsImage/blob/main/docs/blocks.md) | `purejsimage/blocks` | Find, count, measure and draw objects | 3.7&nbsp;KiB | 1.8&nbsp;KiB |
+| [Core](https://github.com/PureJsImage/PureJsImage/blob/main/docs/index.md) | `purejsimage` | `inspect`, `convert`, `openImage`, `run` and `createImageLibrary` | 69.9&nbsp;KiB | 25.1&nbsp;KiB |
+| [Convert](https://github.com/PureJsImage/PureJsImage/blob/main/docs/convert.md) | `purejsimage/convert` | A new size, format or byte limit in one call | 8.7&nbsp;KiB | 3.9&nbsp;KiB |
+| [Blocks](https://github.com/PureJsImage/PureJsImage/blob/main/docs/blocks.md) | `purejsimage/blocks` | Find, count, measure and draw objects | 3.8&nbsp;KiB | 1.9&nbsp;KiB |
 | [Operations](https://github.com/PureJsImage/PureJsImage/blob/main/docs/operations-and-extensions.md) | `purejsimage/operations` | Descriptions of each operation, and your own | 47.7&nbsp;KiB | 13.5&nbsp;KiB |
 
 ### Edit and encode images
 
 | Component | Import | What it is for | Minified | gzip |
 | --- | --- | --- | ---: | ---: |
-| [Web codecs](https://github.com/PureJsImage/PureJsImage/blob/main/docs/formats.md#image-codecs) | `purejsimage/codecs/web` | JPEG, PNG, WebP and AVIF. Each one has its own import too | 942.5&nbsp;KiB | 359.4&nbsp;KiB |
-| [All stable codecs](https://github.com/PureJsImage/PureJsImage/blob/main/docs/formats.md#image-codecs) | `purejsimage/codecs/all` | Every codec in the table above except HEIC | 1794.1&nbsp;KiB | 647.7&nbsp;KiB |
-| [Web Worker](https://github.com/PureJsImage/PureJsImage/blob/main/docs/browser-support.md#run-a-thumbnail-in-a-web-worker) | `purejsimage/worker` | Resize and encode away from the page | 93.4&nbsp;KiB | 34.3&nbsp;KiB |
-| [Byte limits](https://github.com/PureJsImage/PureJsImage/blob/main/docs/image-pipeline.md#fit-a-file-under-a-byte-limit) | `purejsimage/encode-to-size` | JPEG and WebP files under a size you choose | 84.3&nbsp;KiB | 31.2&nbsp;KiB |
-| [Several sizes](https://github.com/PureJsImage/PureJsImage/blob/main/docs/image-pipeline.md#make-several-sizes-from-one-upload) | `purejsimage/variants` | Many outputs from one read of the source | 71.7&nbsp;KiB | 26.0&nbsp;KiB |
-| [Smart crop](https://github.com/PureJsImage/PureJsImage/blob/main/docs/image-pipeline.md#pick-a-crop-or-trim-transparent-borders) | `purejsimage/smart-crop` | Pick a crop or trim transparent borders | 20.7&nbsp;KiB | 8.2&nbsp;KiB |
+| [Web codecs](https://github.com/PureJsImage/PureJsImage/blob/main/docs/formats.md#image-codecs) | `purejsimage/codecs/web` | JPEG, PNG, WebP and AVIF. Each one has its own import too | 944.1&nbsp;KiB | 360.1&nbsp;KiB |
+| [All stable codecs](https://github.com/PureJsImage/PureJsImage/blob/main/docs/formats.md#image-codecs) | `purejsimage/codecs/all` | Every codec in the table above except HEIC | 1841.8&nbsp;KiB | 667.5&nbsp;KiB |
+| [Web Worker](https://github.com/PureJsImage/PureJsImage/blob/main/docs/browser-support.md#run-a-thumbnail-in-a-web-worker) | `purejsimage/worker` | Resize and encode away from the page | 93.5&nbsp;KiB | 34.4&nbsp;KiB |
+| [Byte limits](https://github.com/PureJsImage/PureJsImage/blob/main/docs/image-pipeline.md#fit-a-file-under-a-byte-limit) | `purejsimage/encode-to-size` | JPEG and WebP files under a size you choose | 84.5&nbsp;KiB | 31.3&nbsp;KiB |
+| [Several sizes](https://github.com/PureJsImage/PureJsImage/blob/main/docs/image-pipeline.md#make-several-sizes-from-one-upload) | `purejsimage/variants` | Many outputs from one read of the source | 75.6&nbsp;KiB | 27.3&nbsp;KiB |
+| [Smart crop](https://github.com/PureJsImage/PureJsImage/blob/main/docs/image-pipeline.md#pick-a-crop-or-trim-transparent-borders) | `purejsimage/smart-crop` | Pick a crop or trim transparent borders | 20.6&nbsp;KiB | 8.1&nbsp;KiB |
 | [Text](https://github.com/PureJsImage/PureJsImage/blob/main/docs/image-pipeline.md#add-text) | `purejsimage/text` | Draw text with a TrueType font | 42.9&nbsp;KiB | 18.1&nbsp;KiB |
-| [HDR](https://github.com/PureJsImage/PureJsImage/blob/main/docs/hdr-surgery.md) | `purejsimage/hdr` | Gain maps, PQ and HLG output | 695.7&nbsp;KiB | 263.5&nbsp;KiB |
-| [JPEG XL tools](https://github.com/PureJsImage/PureJsImage/blob/main/docs/jpeg-xl.md) | `purejsimage/jpegxl` | Exact JPEG recovery, 16-bit data and progressive reading | 765.3&nbsp;KiB | 261.5&nbsp;KiB |
+| [HDR](https://github.com/PureJsImage/PureJsImage/blob/main/docs/hdr-surgery.md) | `purejsimage/hdr` | Gain maps, PQ and HLG output | 696.4&nbsp;KiB | 263.8&nbsp;KiB |
+| [JPEG XL tools](https://github.com/PureJsImage/PureJsImage/blob/main/docs/jpeg-xl.md) | `purejsimage/jpegxl` | Exact JPEG recovery, 16-bit data and progressive reading | 753.4&nbsp;KiB | 257.8&nbsp;KiB |
 
 ### Science and maps
 
 | Component | Import | What it is for | Minified | gzip |
 | --- | --- | --- | ---: | ---: |
-| [Scientific datasets](https://github.com/PureJsImage/PureJsImage/blob/main/docs/scientific-datasets.md#scientific-datasets) | `purejsimage/scientific` | Original values with axes and units | 280.2&nbsp;KiB | 93.7&nbsp;KiB |
-| [All scientific readers](https://purejsimage.com/scientific-formats/) | `purejsimage/scientific/readers/all` | Every scientific format. Each one has its own import too | 2296.7&nbsp;KiB | 745.2&nbsp;KiB |
-| [OME-Zarr writer](https://github.com/PureJsImage/PureJsImage/blob/main/docs/ome-zarr-stack.md) | `purejsimage/scientific/writers/ome-zarr` | Calibrated stacks for microscopy | 50.5&nbsp;KiB | 17.6&nbsp;KiB |
-| [Geographic rasters](https://github.com/PureJsImage/PureJsImage/blob/main/docs/scientific-datasets.md#geographic-rasters) | `purejsimage/geo` | Map coordinates, windows and grids | 157.0&nbsp;KiB | 45.0&nbsp;KiB |
-| [All geographic readers](https://purejsimage.com/geo/) | `purejsimage/geo/readers/all` | GeoTIFF, GeoZarr, NetCDF and the rest | 993.5&nbsp;KiB | 312.3&nbsp;KiB |
-| [Analysis](https://github.com/PureJsImage/PureJsImage/blob/main/docs/built-in-analysis-operations.md) | `purejsimage/analysis` | Statistics, profiles, regions and projections | 312.1&nbsp;KiB | 87.3&nbsp;KiB |
-| [Verified measurements](https://purejsimage.com/scientific/measurements/) | `purejsimage/analysis/measurements` | Measure a region and check the saved result later | 487.4&nbsp;KiB | 149.5&nbsp;KiB |
+| [Scientific datasets](https://github.com/PureJsImage/PureJsImage/blob/main/docs/scientific-datasets.md#scientific-datasets) | `purejsimage/scientific` | Original values with axes and units | 280.3&nbsp;KiB | 94.1&nbsp;KiB |
+| [All scientific readers](https://purejsimage.com/scientific-formats/) | `purejsimage/scientific/readers/all` | Every scientific format. Each one has its own import too | 2293.1&nbsp;KiB | 747.4&nbsp;KiB |
+| [OME-Zarr writer](https://github.com/PureJsImage/PureJsImage/blob/main/docs/ome-zarr-stack.md) | `purejsimage/scientific/writers/ome-zarr` | Calibrated stacks for microscopy | 50.0&nbsp;KiB | 17.7&nbsp;KiB |
+| [Geographic rasters](https://github.com/PureJsImage/PureJsImage/blob/main/docs/scientific-datasets.md#geographic-rasters) | `purejsimage/geo` | Map coordinates, windows and grids | 156.6&nbsp;KiB | 45.0&nbsp;KiB |
+| [All geographic readers](https://purejsimage.com/geo/) | `purejsimage/geo/readers/all` | GeoTIFF, GeoZarr, NetCDF and the rest | 994.4&nbsp;KiB | 315.2&nbsp;KiB |
+| [Analysis](https://github.com/PureJsImage/PureJsImage/blob/main/docs/built-in-analysis-operations.md) | `purejsimage/analysis` | Statistics, profiles, regions and projections | 311.8&nbsp;KiB | 87.4&nbsp;KiB |
+| [Verified measurements](https://purejsimage.com/scientific/measurements/) | `purejsimage/analysis/measurements` | Measure a region and check the saved result later | 489.0&nbsp;KiB | 150.8&nbsp;KiB |
 
-The sizes of Core, Convert and Blocks cover the part that loads first. The code for a format or a step loads when a call needs it. The whole package takes 21.0 MiB on disk and installs no other package. The 12 optional WASM files are 1.0 MiB together and load only when you import them.
+The sizes of Core, Convert and Blocks cover the part that loads first. The code for a format or a step loads when a call needs it. The whole package takes 21.5 MiB on disk and installs no other package. The 12 optional WASM files are 1.0 MiB together and load only when you import them.
 <!-- package-metrics:components:end -->
 
 [All package sizes](https://purejsimage.com/performance/#package-footprint) · [Sizes as JSON](https://github.com/PureJsImage/PureJsImage/blob/main/benchmark/generated/package-metrics.json) · [API reference](https://purejsimage.com/docs/api/)
