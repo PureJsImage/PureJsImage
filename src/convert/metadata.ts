@@ -2,25 +2,8 @@ import { throwIfAborted } from '../abort.ts'
 import { type ImageCodec, sourceFacts } from '../codec.ts'
 import { walkJpegMarkers } from '../codecs/jpeg-marker-walk.ts'
 import { truncatedInput } from '../errors.ts'
-import type { PhotoMetadata } from '../inspect/discover.ts'
 import type { ImageLimits } from '../limits.ts'
 import { type ImageSource, MemorySource, SourceReader } from '../source.ts'
-
-/** One value for each pixel, and maybe an opacity. */
-export const isGray = ({
-  colorSpace = '',
-  channels,
-  components,
-  chromaSubsampling,
-}: PhotoMetadata) =>
-  colorSpace !== 'indexed' &&
-  (chromaSubsampling === '400' || /gray/iu.test(colorSpace) || (channels ?? components ?? 3) < 3)
-
-export const headerBytes = 2048
-
-/** Gray with more than 8 bits is measured data. As a picture it would come out almost black. */
-export const holdsValues = (metadata: PhotoMetadata, codec: ImageCodec) =>
-  isGray(metadata) && (metadata.bitDepth ?? 8) > 8 && !codec[sourceFacts]?.grayIsPicture
 
 /** What a file holds beside its pixels. A missing field means that it could not be checked. */
 export interface Held {

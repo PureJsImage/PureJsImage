@@ -42,7 +42,7 @@ import {
   Renderer,
   writeWithinLimit,
 } from './encode.ts'
-import { heldMetadata, isGray } from './metadata.ts'
+import { heldMetadata } from './metadata.ts'
 import { byteLimit, type ConvertRecipe, isPictureFormat, outputOf, toProgram } from './recipe.ts'
 import {
   change,
@@ -54,6 +54,7 @@ import {
   limitChanges,
   metadataChanges,
 } from './report.ts'
+import { isGray } from './samples.ts'
 import { type Box, type OutputSize, outputSize } from './size.ts'
 import type { ConvertFacts, ConvertPlan } from './types.ts'
 
