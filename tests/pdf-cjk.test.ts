@@ -249,3 +249,18 @@ it.each([
     doc.close()
   }
 })
+
+it('reads yen and won in legacy prices and keeps Unicode backslashes', async () => {
+  for (const [name, hex, price] of [
+    ['90ms-RKSJ', '5c313030', '¥100'],
+    ['90msp-RKSJ', '5c313030', '¥100'],
+    ['EUC', '5c313030', '¥100'],
+    ['KSC-EUC', '5c313030', '₩100'],
+    ['KSCms-UHC-HW', '5c313030', '₩100'],
+    ['KSCms-UHC', '5c313030', '\\100'],
+    ['UniJIS-UTF16', '005c003100300030', '\\100'],
+  ] as const) {
+    const result = await read(`/${name}-H`, hex)
+    expect(result.lines.flat()[0]?.[0], name).toBe(price)
+  }
+})
