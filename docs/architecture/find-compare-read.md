@@ -638,10 +638,13 @@ come first.
   far things moved by different amounts. On sources that were set aside, `locate` called 22 of 276 such photos a copy, before
   41, and `findCopies` joined 24, before 51. Frames of one burst did not improve: 18 of 48 pass as copies. One of 180 true
   copies is lost.
-- *Speed.* The aim of 2 seconds for a picture that is not there is not met. It takes about 3 seconds with an index. Comparing
-  candidates is 56% of the time, and fewer candidates lose copies.
-- *Small photos on pages.* `findCopies` can miss a photo that takes less than a quarter of the page width, because the page
-  is ranked below the 20 candidates that it checks. It says how many it did not check. `locate` finds the same photo.
+- *Speed.* A picture that is not among 200 photos takes 1.6 to 1.9 seconds of processor time with an index, before 3.2 to 4.5.
+  Six of nine questions stay under 2 seconds. Among 100,100 entries it took 5 seconds on a busy machine.
+- *Small photos on pages.* In folders with up to 512 pictures, `findCopies` also looks at a small view of each page. On 60 posters it
+  finds 6 of 8 photos, before 2. On 120 pages from sources that were set aside it finds 3 of 8, before 1. A photo that takes about
+  a tenth of the page width is still missed.
+- *Scanned PDFs.* 38 reports with 2,275 pictures, 770 of them full scans, need more than five minutes for the first question. Each
+  check decodes the page again, so later questions take minutes too.
 
 ### 11. Grow without weight
 
