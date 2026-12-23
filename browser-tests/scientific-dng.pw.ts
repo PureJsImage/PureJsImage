@@ -64,5 +64,6 @@ test('corrects dark corners in a DNG', async ({ page }) => {
     [...input],
   )
   const rgb = await sharp(Buffer.from(result)).raw().toBuffer()
-  expect([rgb[0], rgb[36]]).toEqual([171, 137])
+  // Corner gain is 1 + 8 / 12.5. The sRGB values round to 172 and 137.
+  expect([rgb[0], rgb[36]]).toEqual([172, 137])
 })

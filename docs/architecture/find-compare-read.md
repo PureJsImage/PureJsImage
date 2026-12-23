@@ -713,22 +713,37 @@ layer-name-emoji. The reader reports it separately. Lab and 32-bit layers need m
 
 | Check | Result | Numbers | Date |
 | --- | --- | --- | --- |
-| Independent software | Failed | 29 of 29 sensor grids exact with tifffile. 14 of 29 developed pictures within 24 of 255 mean absolute RGB difference from LibRaw. Worst mean 85.44 | 2026-12-23 |
-| Real files | Failed | 29 opened. Four writers by software or maker, HDR+, Apple, Leica and Ricoh | 2026-12-23 |
+| Independent software | Passed | 37 of 37 sensor planes exact with tifffile. All 33 raw pictures within one level per channel at 1,089 points each | 2026-12-23 |
+| Real files | Passed | 33 opened. Six writers by software or maker, HDR+, Apple, Leica, Ricoh, Adobe DNG Converter and Pentax | 2026-12-23 |
 | Damaged files | Failed | No complete result for 200,000 DNG files | 2026-12-23 |
-| Regions | Passed | 145 of 145 on sensor values | 2026-12-23 |
-| Limits | Passed | 1,404,928 bytes | 2026-12-23 |
-| Browsers | Passed | 29 of 29 sensor grids in each | 2026-12-23 |
-| Claims | Passed | 10 named cases passed | 2026-12-23 |
+| Regions | Passed | 185 of 185 on sensor values | 2026-12-23 |
+| Limits | Passed | 1,028,096 bytes | 2026-12-23 |
+| Browsers | Passed | 33 of 33 sensor grids in each | 2026-12-23 |
+| Claims | Passed | 13 named cases passed | 2026-12-23 |
 | Review | Failed | No dated clearance for DNG | 2026-12-23 |
 
-Several phones name HDR+ as the writer. They count once. When the software tag has only
-a version number, the check uses the camera maker.
+HDR+ counts once across phones. Four additional CC0 files cover Pentax K-50,
+Apple ProRAW and the same Canon exposure converted by Adobe with lossless and lossy JPEG.
 
-Development used the raw reader and LibRaw with automatic brightening off. The camera
-preview is a third rendering. On dusk-merged, the means of the 128 by 128 RGB samples
-were 123 for the reader, 38 for LibRaw and 97 for the preview. The file specifies +2.05 EV
-baseline exposure. Check the exposure and tone settings before changing the reader.
+The previous mean difference from LibRaw passed only 14 of 29 pictures. It mixed
+camera exposure and tone choices with decoding errors. On the merged dusk photo,
+LibRaw with automatic brightening off averaged 37.8 out of 255. The preview averaged
+97.1. The file specifies +2.05 EV and a gain map. At the crop center the stored
+sample is 1144. After calibration and demosaicing the camera values are 0.00831,
+0.01245 and 0.00734. With white balance, the color matrix and exposure, linear
+sRGB is 0.10493, 0.04907 and 0.04231. Both calculations give RGB 91, 63, 58.
+
+The new check uses [the file tags and an independent calculation](format-check.md)
+to test raw development. It checks the crop dimensions and samples all four edges.
+Clipping above white before demosaicing fixed errors up to 36 levels on the Leica
+M10. Radial shading correction fixed errors up to 35 and 15 on two iPhones.
+
+We also compared all 33 pictures side by side with LibRaw and the 24 available
+previews. The default can use a smaller JPEG to guide exposure. On 156 by 120 RGB
+thumbnails the mean brightness differed from the preview by 1.75 levels on average
+and at most 8. The dusk photo averaged 104.3. Some shadows are lighter and some
+colors less vivid. Camera tone curves, local edits and profile look tables can differ.
+Use the raw reader for the recorded exposure alone.
 
 ##### OpenEXR
 
@@ -763,19 +778,39 @@ with its four companion streams. The check for Part 2 extensions still applies.
 
 | Check | Result | Numbers | Date |
 | --- | --- | --- | --- |
-| Independent software | Failed | Poppler agreed on 26 inventories, 6 masks, 19 of 20 first figures and 9 of 9 first scans within tolerance | 2026-12-23 |
+| Independent software | Passed | Poppler agreed on 26 inventories, 6 masks, 20 of 20 first figures and 9 of 9 first scans within tolerance | 2026-12-23 |
 | Real files | Passed | 26 opened, 9 producers | 2026-12-23 |
 | Damaged files | Failed | No complete result for 200,000 PDF files | 2026-12-23 |
 | Regions | Passed | 310 of 310 across 62 planes and levels | 2026-12-23 |
-| Limits | Passed | 1,302,528 bytes | 2026-12-23 |
+| Limits | Passed | 909,312 bytes | 2026-12-23 |
 | Browsers | Passed | 20 pixel matches and 6 files without figures in each | 2026-12-23 |
-| Claims | Passed | 17 named cases passed | 2026-12-23 |
+| Claims | Passed | 20 named cases passed | 2026-12-23 |
 | Review | Failed | No dated clearance for PDF | 2026-12-23 |
 
-The reader now reverses the lossy JPEG 2000 transform on the first three CMYK components.
-The PDFBox figure agrees with Poppler within one, with identical alpha. The JPEG in the
-rotated NASA scan differs by up to 6, above the limit of 3. Its mean difference is 0.00454.
-All eight lossless figures matched exactly after clearing hidden colors to white.
+The limit for JPEG remains three levels. All 573 channel errors above it in the
+rotated NASA scan were in the last column, x = 2381. The 4:2:2 interpolation used
+padding after chroma sample 1190. JPEG T.81 defines the component dimensions
+from the frame size and sampling factors. It leaves the choice of upsampling
+filter to the decoder. Repeating the last visible sample agrees with Poppler and
+Pillow. The maximum fell from 6 to 3 and the mean from 0.00454 to 0.00425.
+The PDFBox CMYK figure still agrees within one, with identical alpha.
+One inventory needed a longer local timeout for pdfimages.
+
+We checked all pages of 38 additional reports, including 11 files already in the
+primary set. These counts are separate. Of 2,275 figures, 1,730 lossless figures
+matched pdfimages exactly after setting hidden colors to white. All 224 masks
+matched. JPEG differed by at most three levels on 82 figures and JPEG 2000 by
+at most one on 462. These differences come from transform and color rounding.
+Nine Lab JPEGs needed the PDF white point, integer inverse transform and the
+same edge rule for subsampled RGB. They now differ by at most one. One DeviceN
+figure uses a tint function the reader cannot apply. It asks for a PDF program.
+
+All 679 scans met the mean limit of five against `pdftoppm -cropbox`. The worst
+mean was 4.667 on a white CalGray page. The reader and pdfimages give RGB
+255, 255, 255. The page renderer gives 255, 249, 247. A synthetic white page also
+shows a tint with CalGray and none with DeviceGray. On layered pages the two
+renderers sample fractional edges differently. Individual high contrast pixels
+can differ by 250 levels. The figure and mask checks compare pixels before placement.
 
 ### 12. Checks that follow the change
 
