@@ -1,0 +1,61 @@
+CHANGELOG.md
+  s_2e5ebeda0985de::t_76c13b9da77b16 64-68
+browser-tests/jpeg2000-ht.pw.ts
+  s_2e5ebeda0985de::t_8e98ac10539c27 56-147
+browser-tests/psd.pw.ts
+  s_2e5ebeda0985de::t_bedfee9a00f94a 172-235
+browser-tests/scientific-exr.pw.ts
+  s_2e5ebeda0985de::t_a382330e1f51a6 31-62
+docs/htj2k.md
+  s_2e5ebeda0985de::t_5321e6b84c01f4 51-52,58-61
+docs/psd.md
+  s_2e5ebeda0985de::t_d9df43a7f57a6c 36-37
+src/codecs/jpeg2000-decode.ts
+  s_2e5ebeda0985de::t_c0daafc20b9f33 1,685,719-720
+src/codecs/jpeg2000-file.ts
+  s_2e5ebeda0985de::t_8d004249ba824d 4,17,28
+src/codecs/jpeg2000-metadata.ts
+  s_2e5ebeda0985de::t_60af1c329d7c74 6,135-153
+src/codecs/jpeg2000-packets.ts
+  s_2e5ebeda0985de::t_972c3b1d4eda91 766,778-780,823-825,828-829
+src/codecs/psd-pictures.ts
+  s_2e5ebeda0985de::t_140e1773fdfc54 72-90
+src/codecs/psd-pixels.ts
+  s_2e5ebeda0985de::t_26bd98e18cce62 434,439,451,454,605
+src/codecs/psd-planes.ts
+  s_2e5ebeda0985de::t_bd3e4077abdccd 4-10,33-43,45,50,56-57,99,107,123,165,167,204
+src/scientific/formats/exr/blocks.ts
+  s_2e5ebeda0985de::t_198d06dd4e295c 23,27,46,82
+src/scientific/formats/jp2-rows.ts
+  s_2e5ebeda0985de::t_ba5e3b79c42cb6 55
+src/scientific/readers/jp2.ts
+  s_2e5ebeda0985de::t_c3638b3ee72773 5,188
+src/view/levels.ts
+  s_2e5ebeda0985de::t_1c36526dba6733 144-145
+tests/fixtures/htj2k/README.md
+  s_2e5ebeda0985de::t_5edeff90b3defe 41-55
+tests/jpeg2000-ht.test.ts
+  s_2e5ebeda0985de::t_8607f3e801e505 2,7,11,100-104,349-432
+tests/psd.test.ts
+  s_2e5ebeda0985de::t_e95cd0b9fd910a 6-7,368-441
+tests/scientific-exr.test.ts
+  s_2e5ebeda0985de::t_8e5ac9546b3752 167-194
+tests/view-address.test.ts
+  s_2e5ebeda0985de::t_901e579edd9a9c 1,154-173
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "25b8d8bffd6faeaa448a64b68a9a91e3770ab04a",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
