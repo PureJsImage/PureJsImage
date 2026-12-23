@@ -10,7 +10,7 @@ const tasks = [
 
 <nav class="container" aria-label="Tools for one task">
   {tasks.map(([name, question, call, href]) => (
-    <a href={href}><strong>{name}</strong><span>{question}</span><code>{call}()</code></a>
+    <a href={href}><strong>{name}</strong>{' '}<span>{question}</span>{' '}<code>{call}()</code></a>
   ))}
 </nav>
 
@@ -27,7 +27,7 @@ const tasks = [
     a { padding:.7rem .75rem }
   }
   @media (max-width:720px) {
-    nav { grid-template-columns:minmax(0,1fr); gap:0; margin-top:1rem }
+    nav { grid-template-columns:minmax(0,1fr); gap:0; margin-top:.6rem }
     a { display:grid; grid-template-columns:4.9rem minmax(0,1fr) auto; align-items:center; min-height:44px; padding:.2rem .15rem; border-width:1px 0 0; border-color:var(--line); border-radius:0; background:none }
     strong { font-size:1rem }
     span, code { margin:0 }

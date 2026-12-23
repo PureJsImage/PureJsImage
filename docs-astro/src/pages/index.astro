@@ -108,7 +108,7 @@ const faqPage = JSON.stringify({
 ---
 
 <SiteLayout title="PureJsImage | JavaScript image processing for Node.js and browsers"
-  description="Inspect, convert, find, compare and view pictures in Node.js and browsers. Pure JavaScript, low memory. Also reads scientific and geographic files."
+  description="Inspect, convert, find, compare and view pictures in Node.js and browsers. Pure JavaScript with low memory use. Also reads scientific and geographic data."
   canonical="https://purejsimage.com/" bodyClass="home" home>
 <script type="application/ld+json" set:html={JSON.stringify(organization)} />
 <script type="application/ld+json" set:html={JSON.stringify(website)} />
@@ -120,7 +120,7 @@ const faqPage = JSON.stringify({
         <div class="home-hero-copy">
           <p class="eyebrow">MIT · Zero runtime dependencies in core</p>
           <h1>Low-memory image processing in <span>pure JavaScript</span></h1>
-          <p class="hero-lede">Inspect, convert, find, compare and view pictures in Node.js and browsers, without native binaries. The same library reads <a href="#real-files">microscopy, astronomy and satellite data</a> in the browser.</p>
+          <p class="hero-lede">Inspect, convert, find, compare and view pictures in Node.js, browsers and AWS Lambda without native binaries. The same library reads <a href="#real-files">microscopy, astronomy and satellite data</a> in the browser.</p>
           <div class="hero-actions">
             <a class="button" id="open-inspector" href="/tools/image-inspector/">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="17" height="17" rx="3"/><circle cx="9" cy="9" r="1.5"/><path d="m4 18 4-4 3 3 5-6 4 4"/></svg>
@@ -428,13 +428,13 @@ const faqPage = JSON.stringify({
   @media (max-width:720px) {
     .home .home-hero { padding-block:.85rem 1.6rem }
     .home .home-hero-grid { gap:.5rem }
-    .home .home-hero .illustration { grid-row:1; width:clamp(5.5rem,26vw,9rem) }
+    .home .home-hero .illustration { grid-row:1; width:clamp(5rem,21vw,9rem) }
     .home .home-hero .eyebrow { margin-bottom:.7rem; font-size:.68rem; letter-spacing:.04em }
     .home .home-hero h1 { font-size:clamp(2rem,9.65vw,3rem) }
     .home .home-hero .install-pill { font-size:clamp(.75rem,3.5vw,.875rem); gap:6px }
-    .home .home-hero .hero-lede { margin-top:.8rem; font-size:1rem; line-height:1.45 }
+    .home .home-hero .hero-lede { margin-top:.7rem; font-size:1rem; line-height:1.4 }
     .home .home-hero .hero-actions { margin-top:1rem; gap:.55rem }
-    .home .home-hero .hero-install { margin-top:.8rem; gap:.6rem; justify-content:center }
+    .home .home-hero .hero-install { margin-top:.7rem; gap:.5rem; justify-content:center }
   }
   @media (max-width:480px) {
     .home .home-hero .hero-actions .button { font-size:.84rem; padding-inline:12px; gap:6px }
