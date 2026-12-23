@@ -271,7 +271,7 @@ export async function openPageFont(
     // code 51 is a check mark in ZapfDingbats, not the digit 3.
     const symbols =
       !composite &&
-      !(base && face) &&
+      !(base && embedded && face) &&
       !changes[code] &&
       (style === 'symbol' || style === 'zapfdingbats')
     const latin = symbols && !base ? undefined : unicode(n)
@@ -324,10 +324,19 @@ export async function openPageFont(
         }
     } else if (face) {
       let id: number | undefined
-      if (composite) {
-        if (!embedded && face.lookup && text)
-          id = face.unicodeId?.(text.codePointAt(0) ?? 0) ?? face.lookup(code, '', text, false)
-        else if (cmap?.collection && !cid)
+      if (!embedded) {
+        // A supplied face has its own character codes and glyph numbers.
+        const letter = character ?? text
+        if (letter) {
+          const key = glyphName(letter)
+          id = face.names?.get(key) ?? face.post?.get(key)
+          const cp = letter.codePointAt(0)
+          if (!id && cp !== undefined && letter.length === (cp > 65535 ? 2 : 1))
+            id = face.unicodeId?.(cp)
+        }
+        if (!id) id = undefined
+      } else if (composite) {
+        if (cmap?.collection && !cid)
           id = text ? face.unicodeId?.(text.codePointAt(0) ?? 0) : undefined
         else if (mapping) id = (mapping[cid * 2] ?? 0) * 256 + (mapping[cid * 2 + 1] ?? 0)
         else id = face.cids ? face.cids[cid] : cid

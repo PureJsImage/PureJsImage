@@ -196,3 +196,18 @@ it('keeps scan and figure samples, and prints notes for a page with text', async
     await rm(dir, { recursive: true, force: true })
   }
 })
+
+it('does not borrow a different letter from the same byte in a supplied font', async () => {
+  const input = pageFile(
+    'BT /F 10 Tf 10 80 Td (A) Tj ET',
+    '/Font<</F<</Subtype/Type1/BaseFont/Courier/Encoding<</Differences[65 /Z]>>>>>>',
+  )
+  // The supplied face has A but no Z.
+  const paper = await openPdfPages(input, { fonts: { Courier: textFontFixture() } })
+  try {
+    expect((await paper.text(1)).lines.flat()[0]?.[0]).toBe('Z')
+    expect((await paper.draw(1)).notes[0]?.kind).toBe('Font Courier replaced')
+  } finally {
+    paper.close()
+  }
+})
