@@ -3,6 +3,7 @@ import { throwIfAborted } from '../abort.ts'
 import { ImageError, invalidInput, truncatedInput, unsupportedOperation } from '../errors.ts'
 import { type ImageSource, SourceReader } from '../source.ts'
 import { type PsdFile, type Span, uint16, uint32 } from './psd-file.ts'
+import { zipSpans } from './psd-zip.ts'
 
 /** The rows of one channel. Reading on is cheap. An earlier row may start the channel again. */
 export interface Plane {
@@ -159,7 +160,12 @@ class Inflater {
     }
   }
 
-  async #next(): Promise<void> {
+  async finish(): Promise<void> {
+    if (this.#at === this.#chunk.length) await this.#next(true)
+    if (this.#at !== this.#chunk.length) throw invalidInput('Extra ZIP data in a PSD channel')
+  }
+
+  async #next(atEnd = false): Promise<void> {
     let next: ReadableStreamReadResult<Uint8Array>
     try {
       next = await this.#reader.read()
@@ -170,7 +176,10 @@ class Inflater {
         'Cannot read the ZIP data of this PSD. Save with PackBits (RLE) or without compression. Try "dataset" for a different picture.',
       )
     }
-    if (next.done) throw cutOff()
+    if (next.done) {
+      if (atEnd) return
+      throw cutOff()
+    }
     this.#chunk = next.value
     this.#at = 0
   }
@@ -205,6 +214,7 @@ class ZipPlane implements Plane {
   readonly #shape: PlaneShape
   readonly #rowBytes: number
   readonly #predicted: boolean
+  readonly #separate: boolean
   readonly #scratch: Uint8Array
   #stream: Inflater | undefined
   #row = 0
@@ -215,7 +225,9 @@ class ZipPlane implements Plane {
     before: number,
     shape: PlaneShape,
     predicted: boolean,
+    separate = false,
   ) {
+    this.#separate = separate
     this.#open = () => new Inflater(source, span)
     this.#before = before
     this.#shape = shape
@@ -234,6 +246,7 @@ class ZipPlane implements Plane {
     await this.#stream.take((row - this.#row) * this.#rowBytes)
     const bytes = count * this.#rowBytes
     await this.#stream.take(bytes, output)
+    if (this.#separate && row + count === this.#shape.height) await this.#stream.finish()
     if (this.#predicted)
       for (let at = 0; at < bytes; at += this.#rowBytes)
         undoPrediction(
@@ -321,10 +334,23 @@ export async function mergedPlanes(
     })
   }
   if (compression !== 2 && compression !== 3) throw unknownCompression(compression)
-  const span = { offset: start, length: source.size - start }
-  return wanted.map(
-    (channel) => new ZipPlane(source, span, channel * planeBytes, file, compression === 3),
-  )
+  const spans =
+    channels === 1
+      ? [{ offset: start, length: source.size - start }]
+      : await zipSpans(source, start, planeBytes, channels, signal)
+  return wanted.map((channel) => {
+    const shared = spans.length === 1
+    const span = spans[shared ? 0 : channel]
+    if (!span) throw invalidInput('Missing PSD channel')
+    return new ZipPlane(
+      source,
+      span,
+      shared ? channel * planeBytes : 0,
+      file,
+      compression === 3,
+      !shared,
+    )
+  })
 }
 
 /** Open one channel of a layer. It has its own compression. */

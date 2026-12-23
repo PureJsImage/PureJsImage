@@ -160,3 +160,28 @@ it('refuses lengths that go past the file, and too many layers', async () => {
   expect(report.message).toContain('The layers cannot be listed')
   expect((await convert(many, { format: 'png' })).width).toBe(4)
 })
+
+it('bounds 512 damaged ZIP streams in the merged picture', async () => {
+  const sample = makePsd({
+    width: 32,
+    height: 32,
+    compression: 2,
+    separate: true,
+    planes: [1, 2, 3].map((n) => Uint8Array.from({ length: 1024 }, (_, i) => (i >> 5) * n)),
+  })
+  let seed = 152
+  let rejected = 0
+  for (let i = 0; i < 512; i++) {
+    seed = (Math.imul(1664525, seed) + 1013904223) >>> 0
+    const input = sample.slice()
+    const at = 40 + (seed % (input.length - 40))
+    input[at] = (input[at] ?? 0) ^ (1 << (seed >>> 29))
+    try {
+      await decodeFixture(psdCodec, input)
+    } catch (e) {
+      if (!(e instanceof ImageError)) throw e
+      rejected++
+    }
+  }
+  expect(rejected).toBeGreaterThan(400)
+}, 3000)
