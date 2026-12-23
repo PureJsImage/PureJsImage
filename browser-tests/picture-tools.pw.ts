@@ -122,6 +122,9 @@ for (const tool of ['view', 'compare']) {
       for (const name of ['Save overview', 'Save detail']) {
         expect((await save(page, name)).subarray(1, 4).toString()).toBe('PNG')
       }
+      await expect(page.getByRole('button', { name: 'Actual size' }).last()).toHaveAccessibleName(
+        /Full detail/u,
+      )
       await page.getByRole('button', { name: 'Actual size' }).first().click()
       expect(await page.locator('.actual img').evaluate((img) => img.clientWidth)).toBe(1389)
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(

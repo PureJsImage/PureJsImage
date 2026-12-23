@@ -53,6 +53,8 @@ test('find copies on a phone with keys, reuse the index, zoom and compare a PDF 
   await expect(pdf).toContainText('Figure 0 · page 1')
   await expect(pdf.locator('.mark')).toBeVisible()
   await expect(pdf.locator('img')).toBeVisible()
+  await expect(pdf.getByText('Zoom')).toHaveAccessibleName(/Zoom.*paper.pdf.*Figure 0/u)
+  await expect(pdf.getByText('Compare')).toHaveAccessibleName(/Compare.*paper.pdf.*Figure 0/u)
   await pdf.getByText('Zoom').press('Enter')
   await expect(page.getByRole('dialog')).toContainText('185 × 137 pixels')
   await expect(page.locator('dialog img')).toBeVisible()
