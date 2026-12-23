@@ -623,6 +623,26 @@ where two new parts meet. So this milestone checks and hardens what is there.
 Rendering whole PDF pages and reading frames of a video stay out. Each is a cycle of its own, and milestone 11 has to
 come first.
 
+**State on 23 December 2026.**
+
+- *Reviews.* Every confirmed defect of the reviews by area and of two more outside reviews is fixed or written down here.
+- *Damaged files.* 1,800,000 files with random damage in six formats ended in a result or an `ImageError`.
+- *Names.* Done, with the promise for saved programs.
+- *Repeatable numbers.* [One command](../../benchmark/image-relations/README.md) asks 3,761 fixed questions about `locate`,
+  `findCopies`, `compare` and `openView`, lists every miss and compares the result with recorded numbers. It runs once a week on
+  GitHub and never on a pull request. That job and its downloads have not run yet.
+- *Changes between scans and edited pictures.* `compare` finds 140 of 152 changes, before 128, with 2 wrong places, before 22.
+  It misses some single letters and pale marks. Two scans of an almost blank page line up in 3 of 3 tests, before 1.
+- *Another photo of the same scene.* A copy that was turned, cropped or put on a page looked the same as another photo of
+  the scene. Now blocks of 16 pixels are followed, and `locate` says `variant` and `findCopies` says `separate-shot` when near and
+  far things moved by different amounts. On sources that were set aside, `locate` called 22 of 276 such photos a copy, before
+  41, and `findCopies` joined 24, before 51. Frames of one burst did not improve: 18 of 48 pass as copies. One of 180 true
+  copies is lost.
+- *Speed.* The aim of 2 seconds for a picture that is not there is not met. It takes about 3 seconds with an index. Comparing
+  candidates is 56% of the time, and fewer candidates lose copies.
+- *Small photos on pages.* `findCopies` can miss a photo that takes less than a quarter of the page width, because the page
+  is ranked below the 20 candidates that it checks. It says how many it did not check. `locate` finds the same photo.
+
 ### 11. Grow without weight
 
 Requested by the maintainer on 22 December 2026: the library may become very large, but an app includes only what it
@@ -866,7 +886,8 @@ reviewer read those last changes and cleared all five formats on the same day.
   ink that the mask hides. When the finest detail of the ink is empty, a reader could keep it at half size and calculate
   only the visible pixels. That would be exact too, with a quarter of the memory. It is not built.
 - **Extreme values in every field.** Ten small PSD and DNG files got extreme values at each of their first 6,000 bytes. The list has
-  413,659 changes. An even sample of 74,411 was tried, two files completely, and nothing was found.
+  413,659 changes. An even sample of 74,411 was tried first. All values of six of the files, 354,876 changes, were tried
+  afterwards. Nothing was found.
 
 ### 12. Checks that follow the change
 
