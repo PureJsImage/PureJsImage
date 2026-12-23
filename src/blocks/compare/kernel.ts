@@ -156,7 +156,7 @@ export function connect(whole: Step, values: OperationJsonObject, context: Conte
   const clear = [a, b].map(({ components }) => components.at(-1)?.kind === 'alpha')
   if (clear[0] !== clear[1])
     notes.push(
-      `Only ${clear[0] ? 'this image' : 'the image "with"'} has transparency. A pixel that is not opaque there counts as different, also when the colors are equal.`,
+      `Only ${clear[0] ? 'this image' : 'the image "with"'} can have transparent pixels. If it has some, they count as different, also when the colors are equal.`,
     )
   if (panels.factor > 1)
     notes.push(

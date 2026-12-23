@@ -27,16 +27,16 @@ const stored = (samples: readonly number[], width: number, format: 'gray8' | 'rg
 const withFile = (more = {}) => ({ compare: { with: { open: { file: 'b', ...more } } } })
 
 describe('compare', () => {
-  it('says that only one of the images has transparency', async () => {
+  it('says that only one of the images can have transparent pixels', async () => {
     const clear = await stored([9, 9, 9, 255, 9, 9, 9, 0], 2, 'rgba8')
     const solid = await stored([9, 9, 9, 9, 9, 9], 2, 'rgb8')
     const compared = (data: Uint8Array, b: Uint8Array) =>
       table({ data, inputs: files({ b }), steps: [withFile()] })
     const { rows, notes } = await compared(clear, solid)
     expect(rows[0]).toMatchObject({ different: 0.5 })
-    expect(notes.join(' ')).toContain('Only this image has transparency.')
+    expect(notes.join(' ')).toContain('Only this image can have transparent pixels.')
     const other = (await compared(solid, clear)).notes.join(' ')
-    expect(other).toContain('Only the image "with" has transparency.')
+    expect(other).toContain('Only the image "with" can have transparent pixels.')
     expect((await compared(clear, clear)).notes.join(' ')).not.toContain('transparency')
   })
 
