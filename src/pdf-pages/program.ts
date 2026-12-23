@@ -64,7 +64,6 @@ export async function program(
   region: Area,
   room: Room,
   options: PageFontOptions,
-  _unused?: undefined,
   reader?: TextReader,
 ) {
   let marks: Mark[] = []

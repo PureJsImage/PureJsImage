@@ -164,10 +164,10 @@ function pageColor(file: File, res: Dict, value: Value, inline = false) {
   const table = file.get(res.get('ColorSpace'))
   if (!(table instanceof Map)) return value
   if (inline && (key === 'G' || key === 'RGB' || key === 'CMYK'))
-    value = { name: key === 'G' ? 'DeviceGray' : 'Device' + key }
+    value = { name: key === 'G' ? 'DeviceGray' : `Device${key}` }
   else if (!device(key)) value = file.get(table.get(key)) ?? value
   const id = name(value)
-  return id && device(id) ? (file.get(table.get('Default' + id.slice(6))) ?? value) : value
+  return id && device(id) ? (file.get(table.get(`Default${id.slice(6)}`)) ?? value) : value
 }
 
 export function pageColors(file: File, res: Dict, d: Dict, inline = false) {
