@@ -349,7 +349,7 @@ if (found.answer === 'yes') {
       'Read `kind` on a `yes`. A `shared` region or a `variant` is not a copy. Very small crops, repeated patterns and smooth pictures can give `unclear`.',
     memory: 'Compares views of up to 800 pixels a side.',
     related: ['find-copies', 'open-view', 'open-image'],
-    source: 'src/locate/index.ts',
+    source: 'src/locate/input.ts',
     guide: { href: packageGuide('locate'), label: 'Read the position and compare after alignment' },
   },
   {

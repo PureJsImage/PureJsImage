@@ -176,3 +176,8 @@ test('readers can tell which steps need a newer package', async ({ page, request
   await expect(page.locator('article')).toContainText(/scanned pages.*version/u)
   expect(await (await request.get('/docs/blocks.md')).text()).toMatch(/scanned pages.*version/u)
 })
+
+test('the locate source link leads to the pair search', async ({ request }) => {
+  const text = await (await request.get('/docs/api/locate.md')).text()
+  expect(text).toContain('/src/locate/input.ts)')
+})
