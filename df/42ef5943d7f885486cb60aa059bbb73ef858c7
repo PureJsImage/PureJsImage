@@ -1,0 +1,28 @@
+src/pdf-pages/tiles.ts
+  s_5cefe422e803cf::t_50853306e56506 90-91
+  s_5cefe422e803cf::t_1c034f616239d2 1-89,92-150
+src/pdf-pages/layers.ts
+  s_5cefe422e803cf::t_37f49447ce0736 183-187
+src/pdf-pages/program.ts
+  s_5cefe422e803cf::t_c47f76be73765c 110,439-457
+tests/helpers/pdf-paint.ts
+  s_5cefe422e803cf::t_d870e2fc023edc 113-151
+tests/pdf-paint.test.ts
+  s_5cefe422e803cf::t_e720a77d4e5dfe 5,142-167
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "df42ef5943d7f885486cb60aa059bbb73ef858c7",
+  "prompts": {},
+  "sessions": {
+    "s_5cefe422e803cf": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a39a-57b5-7142-82bc-f7fb3e8ea41e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
