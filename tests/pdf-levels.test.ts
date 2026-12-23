@@ -299,3 +299,41 @@ it('keeps hidden JPEG colors out of a page with JBIG2 text', async () => {
   const file = pdf('16 0 0 35 0 0 cm /X Do', color, '/MediaBox[0 0 16 35]', [mask])
   for (const { most } of await apart(file)) expect(most).toBeLessThan(2)
 })
+
+it('keeps ink dark when the picture under the mask holds the whole page', async () => {
+  const [width, height] = [480, 512]
+  // Words of 56 by 32 black pixels, next to the grid of the JPEG blocks.
+  const cover = page(width, height)
+  const words = Buffer.alloc(width * height, 255)
+  const black = bits(`00100110101000000101000${'11'.repeat(31)}`)
+  for (let y = 3, id = 2; y < height; y += 128)
+    for (let x = 3; x < width; x += 160) {
+      cover.push(...segment(id++, 38, [...region(56, 32, x, y), 1, ...black]))
+      for (let row = y; row < y + 32; row++) words.fill(40, row * width + x, row * width + x + 56)
+    }
+  const mask = streamObject(
+    `/Subtype/Image/Width ${width}/Height ${height}/Filter/JBIG2Decode/ImageMask true`,
+    bytes(Uint8Array.from(cover)),
+  )
+  // A smooth ink takes few bytes too, and is read at the smaller size.
+  for (const [ink, limit] of [
+    [words, 2],
+    [words.map((value) => (value === 40 ? 40 : 60)), 6],
+  ] as const) {
+    const jpeg = await sharp(ink, { raw: { width, height, channels: 1 } })
+      .toColourspace('b-w')
+      .jpeg({ quality: 10 })
+      .toBuffer()
+    expect(jpeg.length).toBeLessThan((width * height) / 80)
+    const color = streamObject(
+      picture(width, height, 8, 'DeviceGray', '/Filter/DCTDecode/Mask 6 0 R'),
+      bytes(jpeg),
+    )
+    const box = `/MediaBox[0 0 ${width} ${height}]`
+    const file = pdf(`${width} 0 0 ${height} 0 0 cm /X Do`, color, box, [mask])
+    for (const { most, average } of await apart(file)) {
+      expect(average).toBeGreaterThan(0)
+      expect(most).toBeLessThan(limit)
+    }
+  }
+})
