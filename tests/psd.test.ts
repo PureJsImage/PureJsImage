@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { openImage } from '../src/blocks/open-node.ts'
 import { pngCodec } from '../src/codec-entries/png.ts'
 import { psdCodec } from '../src/codec-entries/psd.ts'
-import { convert, createImageLibrary, inspect } from '../src/index.ts'
+import { convert, createImageLibrary, defaultImageLimits, inspect } from '../src/index.ts'
 import { decodeFixture } from './small-codec-helpers.ts'
 import {
   bytes,
@@ -363,4 +363,28 @@ it('suggests PackBits when the runtime cannot open ZIP streams', async () => {
   } finally {
     vi.unstubAllGlobals()
   }
+})
+
+it('stops before reading another PSD channel when cancelled during a read', async () => {
+  const bytes = made(3)
+  const control = new AbortController()
+  const reason = new Error('Stop reading')
+  let reading = false
+  let reads = 0
+  const source = {
+    size: bytes.length,
+    async read(offset: number, length: number) {
+      if (reading) {
+        reads++
+        control.abort(reason)
+      }
+      return bytes.subarray(offset, offset + length)
+    },
+  }
+  const decoder = await psdCodec.createDecoder?.(source, defaultImageLimits)
+  if (!decoder) throw new Error('Missing PSD decoder')
+  reading = true
+  const blocks = decoder.decode({ signal: control.signal })[Symbol.asyncIterator]()
+  await expect(blocks.next()).rejects.toBe(reason)
+  expect(reads).toBe(1)
 })

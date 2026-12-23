@@ -164,3 +164,31 @@ it('suggests a working channel for UINT or subsampled OpenEXR color and UINT alp
   }
   expect((await inspect(fixture('rgba.exr'))).message).toContain('openImage(file) for RGB')
 })
+
+it('stops when cancelled during the OpenEXR offset lookup or data read', async () => {
+  const bytes = fixture('0-f4.exr')
+  for (const stop of [1, 3]) {
+    const control = new AbortController()
+    const reason = new Error('Stop reading')
+    let reading = false
+    let reads = 0
+    const source = {
+      size: bytes.length,
+      async read(offset: number, length: number) {
+        if (reading && ++reads === stop) control.abort(reason)
+        return bytes.subarray(offset, offset + length)
+      },
+    }
+    const doc = await exrReader.open({ primary: { id: 'image', source } })
+    const ds = await doc.openDataset(doc.datasets[0]?.id ?? '')
+    reading = true
+    const blocks = ds.readPlane({
+      displayAxes: ['x', 'y'],
+      fixedIndices: [],
+      signal: control.signal,
+    })
+    await expect(blocks[Symbol.asyncIterator]().next()).rejects.toBe(reason)
+    expect(reads).toBe(stop)
+    await doc.close?.()
+  }
+})

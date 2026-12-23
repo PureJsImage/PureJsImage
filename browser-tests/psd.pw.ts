@@ -169,3 +169,36 @@ test('suggests PackBits if a browser cannot decompress a ZIP picture', async ({ 
   )
   expect(message).toMatch(/ImageError.*DecompressionStream.*PackBits/)
 })
+
+declare const psd: typeof import('../src/codec-entries/psd.ts')
+declare const limits: typeof import('../src/limits.ts')
+
+test('stops a PSD read before returning the cancelled band', async ({ page }) => {
+  await loadBundles(page, { psd: 'src/codec-entries/psd.ts', limits: 'src/limits.ts' })
+  const file = makePsd({ width: 1, height: 1, planes: [1, 2, 3].map((v) => Uint8Array.of(v)) })
+  const stopped = await page.evaluate(
+    async (input) => {
+      const bytes = Uint8Array.from(input)
+      const control = new AbortController()
+      let reading = false
+      const source = {
+        size: bytes.length,
+        async read(offset: number, length: number) {
+          if (reading) control.abort()
+          return bytes.subarray(offset, offset + length)
+        },
+      }
+      const decoder = await psd.psdCodec.createDecoder?.(source, limits.defaultImageLimits)
+      if (!decoder) throw new Error('Missing PSD decoder')
+      reading = true
+      try {
+        await decoder.decode({ signal: control.signal })[Symbol.asyncIterator]().next()
+        return false
+      } catch (error) {
+        return control.signal.aborted && error === control.signal.reason
+      }
+    },
+    [...file],
+  )
+  expect(stopped).toBe(true)
+})

@@ -28,3 +28,35 @@ test('reads an OpenEXR ZIP block from a browser Blob', async ({ page }) => {
   }, Array.from(data))
   expect(values).toEqual([3750999993, 4167777770, 0])
 })
+
+test('stops when the last OpenEXR read cancels the request', async ({ page }) => {
+  await loadBundles(page, { exr: 'src/scientific/readers/exr.ts' })
+  const stopped = await page.evaluate(
+    async (input) => {
+      const bytes = Uint8Array.from(input)
+      const control = new AbortController()
+      const source = {
+        size: bytes.length,
+        async read(offset: number, length: number, options?: { signal?: AbortSignal }) {
+          if (options?.signal && offset + length === bytes.length) control.abort()
+          return bytes.subarray(offset, offset + length)
+        },
+      }
+      const doc = await exr.exrReader.open({ primary: { id: 'exr', source } })
+      const ds = await doc.openDataset(doc.datasets[0]?.id ?? '')
+      try {
+        const blocks = ds.readPlane({
+          displayAxes: ['x', 'y'],
+          fixedIndices: [{ axisId: 'channel', index: 0 }],
+          signal: control.signal,
+        })
+        await blocks[Symbol.asyncIterator]().next()
+        return false
+      } catch (error) {
+        return control.signal.aborted && error === control.signal.reason
+      }
+    },
+    [...readFileSync('tests/fixtures/exr/rgb.exr')],
+  )
+  expect(stopped).toBe(true)
+})
