@@ -6,6 +6,7 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Added
 
+- [Clean scanned pages](docs/pages.md) with `openImage`. Correct tilt, perspective and shadows, mark ink, remove specks and borders, and find likely blank or double pages.
 - Read [JBIG2 pictures and masks](docs/pdf.md#jbig2-scans) in scanned PDFs, including shared symbol dictionaries.
 - Read figures and scanned pages from PDFs with `inspect`, `convert`, `preview` and `openImage`. See [PDF pictures](docs/pdf.md).
 - Read [HTJ2K](docs/htj2k.md) pictures in JPH files, raw streams and monochrome DICOM frames.
