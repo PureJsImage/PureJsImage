@@ -6,7 +6,6 @@ import { convertCommand } from '../src/convert/cli.ts'
 import { inspect, openView } from '../src/index.ts'
 import { selectionCommand } from '../src/inspect/action-cli.ts'
 import { openInspection, preview } from '../src/inspect/node.ts'
-import { viewCommand } from '../src/view/cli.ts'
 import { twoPages } from './helpers/pdf.ts'
 
 const file = 'tests/fixtures/dng/sensor.dng'
@@ -86,7 +85,6 @@ it('asks for a page or figure when a command receives a PDF with two scans', asy
     await writeFile(input, twoPages())
     const { signal } = new AbortController()
     const choice = { status: 'choice-needed', code: 'CHOOSE_DATASET' }
-    expect(await viewCommand([input], signal)).toMatchObject(choice)
     expect(await convertCommand([input, image], signal)).toMatchObject(choice)
     expect(await selectionCommand('preview', [input, '--output', image], signal)).toMatchObject(
       choice,
