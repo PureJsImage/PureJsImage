@@ -1,3 +1,4 @@
+import { throwIfAborted } from '../abort.ts'
 import { invalidInput, unsupportedOperation } from '../errors.ts'
 import type { PixelBlock } from '../pixel.ts'
 import { atOnce, inTurns, Turns } from '../turns.ts'
@@ -681,6 +682,7 @@ export const reconstructPixelBlocks = async function* (
   const turns = new Turns(signal)
   let tileIndex = 0
   while (tileIndex < parsed.tiles.length) {
+    throwIfAborted(signal)
     const firstTile = parsed.tiles[tileIndex]
     if (!firstTile) throw invalidInput('JPEG 2000 tile row is missing')
     const rowY0 = firstTile.y0
@@ -714,6 +716,8 @@ export const reconstructPixelBlocks = async function* (
       turns,
     )
     for (let outputY = rowStart; outputY < rowEnd; outputY += blockRows) {
+      if (turns.due) await turns.next()
+      throwIfAborted(signal)
       const rows = Math.min(blockRows, rowEnd - outputY)
       const stride = region.width * pixelBytes
       const data = new Uint8Array(stride * rows)

@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
@@ -149,5 +149,25 @@ it('refuses conflicting choices of one axis before writing the output', async ()
     await expect(convertCommand(args, new AbortController().signal)).rejects.toThrow(/once per/)
   } finally {
     await rm(folder, { recursive: true, force: true })
+  }
+})
+
+it('does not reopen the HTJ2K stream for each wavelet level', async () => {
+  const bytes = await readFile('tests/fixtures/htj2k/tiles.jhc')
+  let reads = 0
+  const source = {
+    size: bytes.length,
+    async read(offset: number, length: number) {
+      if (length === bytes.length) reads++
+      return bytes.subarray(offset, offset + length)
+    },
+  }
+  const view = await openView(source, { maxEdge: 64 })
+  try {
+    expect(view.width).toBe(37)
+    // The main reader and the view each need their own forward decoder.
+    expect(reads).toBeLessThanOrEqual(2)
+  } finally {
+    await view.close()
   }
 })

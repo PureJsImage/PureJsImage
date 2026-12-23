@@ -763,7 +763,7 @@ const readBlocks = (
         const length = bits.read(block.lblock + floorLog2(cleanup))
         if (length < 2)
           throw invalidInput(
-            `HTJ2K cleanup needs at least two bytes, and this one has ${length}. The file is damaged`,
+            `HTJ2K cleanup needs at least two bytes, and this one has ${length}. Export the original picture again or ask for a new copy`,
           )
         contributions.push({ block, length, codingPasses: cleanup })
         if (remaining > cleanup) {
@@ -775,7 +775,9 @@ const readBlocks = (
       }
       const lengthBits = block.lblock + floorLog2(passes)
       const length = bits.read(lengthBits)
-      if (length < 1) throw invalidInput('JPEG 2000 code-block contribution is empty')
+      // A later MQ pass can use bytes already included in an earlier layer.
+      if (!length && !block.chunks.length)
+        throw invalidInput('JPEG 2000 code-block contribution is empty')
       contributions.push({ block, length, codingPasses: passes })
     }
   }
@@ -818,10 +820,13 @@ function* parsePacketData(
     if (!packet) throw invalidInput('JPEG 2000 packet sequence is invalid')
     tile.nextPacket += 1
     if (tile.nextPacket % 1024 === 0) yield
-    if (bits.read(1) === 0) continue
+    const present = bits.read(1)
+    // An empty packet still ends with EPH when the marker is enabled.
+    if (!present && !tile.style.eph) continue
     const contributions: Contribution[] = []
     const ht = tile.components[packet.component]?.style.ht === true
-    for (const band of packet.source.bands) readBlocks(bits, band, packet, ht, contributions)
+    if (present)
+      for (const band of packet.source.bands) readBlocks(bits, band, packet, ht, contributions)
     bits.align()
     if (tile.style.eph) {
       if (bits.byte() !== 0xff || bits.byte(1) !== 0x92) {

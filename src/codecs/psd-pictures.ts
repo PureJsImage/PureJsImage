@@ -69,19 +69,25 @@ export async function createMergedDecoder(
     }
   }
   const check = start.count === 1 && (mode === 'rgb' || mode === 'gray') && depth !== 32
-  const onWhite =
-    !!alpha &&
-    (adobe ||
-      (await mayBeOnWhite(
-        lights,
-        alpha,
-        width,
-        height,
-        depth / 8,
-        check ? matchesLayer : undefined,
-      )))
-  const picture = { width, height, mode, color, onWhite, ...(alpha ? { alpha } : {}) }
-  return createPictureDecoder(source, file, picture, options)
+  try {
+    const onWhite =
+      !!alpha &&
+      (adobe ||
+        (await mayBeOnWhite(
+          lights,
+          alpha,
+          width,
+          height,
+          depth / 8,
+          check ? matchesLayer : undefined,
+        )))
+    const picture = { width, height, mode, color, onWhite, ...(alpha ? { alpha } : {}) }
+    options.signal?.throwIfAborted()
+    return await createPictureDecoder(source, file, picture, options)
+  } catch (error) {
+    await Promise.all(planes.map((plane) => plane.close()))
+    throw error
+  }
 }
 
 const hasPixels = ({ mode }: PsdFile, { kind, width, height, channels }: PsdLayer): boolean =>
