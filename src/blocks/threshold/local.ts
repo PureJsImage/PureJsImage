@@ -60,7 +60,7 @@ function sauvola(tile: Tile, area: Area, channel: number, range: number, output:
 }
 
 export function local(
-  { image, channel, step, missing, component }: Measured,
+  { image, channel, step, missing, component, range: levels }: Measured,
   values: OperationJsonObject,
   context: Context,
 ) {
@@ -70,7 +70,8 @@ export function local(
     !['uint8', 'uint16'].includes(image.type) ||
     missing.length ||
     component.whiteIsZero ||
-    image.kind !== 'values'
+    (levels && (levels[0] !== 0 || levels[1] !== (image.type === 'uint8' ? 255 : 65535))) ||
+    (image.kind !== 'values' && image.kind !== 'color')
   )
     throw invalidInput(
       'Local threshold needs an 8 or 16 bit page without missing samples. Use a gray or color scan with dark ink.',

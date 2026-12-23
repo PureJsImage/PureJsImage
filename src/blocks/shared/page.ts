@@ -50,7 +50,7 @@ export function page(context: Context, step: Step): EngineValue<Page> {
   const width = Math.ceil(image.width / scale),
     height = Math.ceil(image.height / scale)
   return ownValue(context, {
-    key: image.key + '/paper',
+    key: `${image.key}/paper`,
     image,
     needs: [],
     block: 256,

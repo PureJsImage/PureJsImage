@@ -1,7 +1,6 @@
 import type { BlockDefinition, BlockText } from '../block.ts'
 export const straighten = {
   parameters: {},
-
   accepts: ['values', 'color'],
   gives: 'same',
   otherNames: ['deskew'],

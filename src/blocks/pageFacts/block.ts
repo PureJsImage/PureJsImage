@@ -1,7 +1,6 @@
 import type { BlockDefinition, BlockText } from '../block.ts'
 export const pageFacts = {
   parameters: {},
-
   table: true,
   accepts: ['values', 'color', 'mask'],
   gives: 'same',

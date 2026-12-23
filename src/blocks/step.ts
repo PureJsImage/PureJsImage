@@ -159,6 +159,7 @@ export interface Advice {
     | 'angle'
     | 'corners'
     | 'light'
+    | 'specks'
   readonly text: string
 }
 

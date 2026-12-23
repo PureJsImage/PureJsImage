@@ -95,12 +95,12 @@ export function warp(input: Step, key: string, context: Context, fit: EngineValu
   const { width, height, type, kind, channels } = image
   const white = paper(input)
   const { map: _map, earlier: _earlier, ...rest } = withoutObjects(input)
-  const found = derived(context, key + '/report', [fit], ([value]) => given(value, Warp).finding)
+  const found = derived(context, `${key}/report`, [fit], ([value]) => given(value, Warp).finding)
   return {
     ...rest,
     layout: pictureLayout(key, width, height),
     counted: [...(input.counted ?? []), { step: context.step, value: () => found }],
-    notes: [...input.notes, 'Positions after ' + context.block + ' count pixels of the new page.'],
+    notes: [...input.notes, `Positions after ${context.block} count pixels of the new page.`],
     image: ownImage(context, {
       key,
       width,

@@ -132,7 +132,7 @@ export const connect: Connect = (input, values, context) => {
     : undefined
   const fit = derived(
     context,
-    key + '/corners',
+    `${key}/corners`,
     supplied ? [] : [page(context, input)],
     ([v]) => {
       const points = supplied ?? detect(given(v, Page))
@@ -151,10 +151,10 @@ export const connect: Connect = (input, values, context) => {
           ]),
         )
       }
-      const text = points.map((p) => '(' + p.x + ', ' + p.y + ')').join(' ')
+      const text = points.map((p) => `(${p.x}, ${p.y})`).join(' ')
       return new Warp(
         new Finding(
-          'Corners clockwise from top left: ' + text,
+          `Corners clockwise from top left: ${text}`,
           supplied
             ? []
             : [

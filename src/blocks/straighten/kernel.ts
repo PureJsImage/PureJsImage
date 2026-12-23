@@ -24,7 +24,7 @@ function angle({ width, height, data }: Page) {
   }
   if (n < Math.max(32, width / 3)) return
   const rows = new Float64Array(height + width + 8)
-  function score(degrees: number) {
+  function score(degrees: number, omitStrongest = false) {
     rows.fill(0)
     const slope = Math.tan(degrees * radians)
     for (let i = 0; i < n; i++) {
@@ -33,12 +33,15 @@ function angle({ width, height, data }: Page) {
       rows[k] = (rows[k] ?? 0) + 1 - (at - k)
       rows[k + 1] = (rows[k + 1] ?? 0) + at - k
     }
-    let sum = 0
+    let sum = 0,
+      strongest = 0
     for (let k = 1; k < rows.length - 1; k++) {
       const v = (rows[k - 1] ?? 0) + 2 * (rows[k] ?? 0) + (rows[k + 1] ?? 0)
       sum += v * v
+      strongest = Math.max(strongest, v)
     }
-    return sum
+    // Ignore the strongest edge when testing whether several lines agree.
+    return omitStrongest ? sum - 1.5 * strongest * strongest : sum
   }
   let best = 0,
     peak = 0
@@ -62,13 +65,17 @@ function angle({ width, height, data }: Page) {
     }
   }
   if (Math.abs(best) > 15.2) return
-  let next = 0
+  let next = 0,
+    runnerUp = 0
   for (let i = 0; i < scores.length; i++)
-    if (Math.abs(i / 4 - 16 - best) > Math.max(1.5, 390 / width))
-      next = Math.max(next, scores[i] ?? 0)
-  const confidence = 1 - next / peak
-  if (confidence < 0.12) return
-  score(best)
+    if (Math.abs(i / 4 - 16 - best) > Math.max(1.5, 390 / width)) {
+      if ((scores[i] ?? 0) > next) {
+        next = scores[i] ?? 0
+        runnerUp = i / 4 - 16
+      }
+    }
+  const confidence = 1 - score(runnerUp, true) / score(best, true)
+  if (!next || !(confidence >= 0.14 && confidence <= 1)) return
   // Require more than a single strong edge, such as the top of a photo.
   let peaks = 0,
     last = -10
@@ -92,7 +99,7 @@ export const connect: Connect = (input, values, context) => {
   const key = stepKey(input, context, values)
   const fit = derived(
     context,
-    key + '/angle',
+    `${key}/angle`,
     [page(context, input)],
     ([v]) => {
       const result = angle(given(v, Page))
@@ -107,11 +114,15 @@ export const connect: Connect = (input, values, context) => {
         )
       const { degrees, confidence } = result
       const finding = new Finding(
-        'Lines at ' +
-          degrees +
-          ' degrees clockwise. Confidence ' +
-          Math.round(confidence * 100) +
-          '%',
+        `Lines at ${degrees} degrees clockwise. Confidence ${Math.round(confidence * 100)}%`,
+        confidence < 0.25
+          ? [
+              {
+                kind: 'angle',
+                text: 'Several angles scored close together. Check the lines after straightening.',
+              },
+            ]
+          : [],
       )
       if (!degrees) return new Warp(finding)
       const a = Math.cos(degrees * radians),

@@ -31,6 +31,19 @@ function measure({ width, height, data, scale }: Page) {
   let split = 0,
     best = 0
   if (width > height * 1.05 && ink > area * 0.005) {
+    // A narrow, solid binding in the middle can divide a broad white gutter.
+    // Exclude its ink before checking the amount of print on either side.
+    for (let x = Math.floor(width * 0.4); x < width * 0.6; ) {
+      const first = x
+      while (x < width && (columns[x] ?? 0) > height * 0.8) x++
+      if (x - first > 0 && x - first <= width * 0.04 && !columns[first - 1] && !columns[x]) {
+        for (let i = first; i < x; i++) {
+          ink -= columns[i] ?? 0
+          columns[i] = 0
+        }
+      }
+      x++
+    }
     let left = 0,
       start = 0
     for (let x = 0; x < width; x++) {
@@ -60,7 +73,7 @@ export const connect: Connect = (input, values, context) => {
   const rectangle = sourceArea(layout, wholeArea(image))
   const table = derived(
     context,
-    key + '/table',
+    `${key}/table`,
     [page(context, input)],
     ([value]) => {
       const { empty, split } = measure(given(value, Page))
@@ -73,14 +86,14 @@ export const connect: Connect = (input, values, context) => {
     },
     image.width > 1024 ? 4096 : 4 * image.width,
   )
-  const found = derived(context, key + '/facts', [table], ([v]) => {
+  const found = derived(context, `${key}/facts`, [table], ([v]) => {
     const { empty, splitX } = given(v, Table).row(0)
     if (empty)
       return new Finding('Likely empty', [
         { kind: 'page', text: 'Check for faint print before discarding this page.' },
       ])
     if (splitX)
-      return new Finding('Possible two pages. Split at column ' + splitX, [
+      return new Finding(`Possible two pages. Split at column ${splitX}`, [
         {
           kind: 'page',
           text: 'Two columns can look like two pages. Inspect the gap before splitting.',

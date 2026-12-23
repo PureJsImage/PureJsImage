@@ -46,9 +46,12 @@ it('levels a shadow without losing ink or turning a color patch gray', async () 
     .pixels()
   expect(p.data[40]).toBeGreaterThan(242)
   expect(p.data[width * 4 * 50]).toBe(0)
-  expect(p.data[(150 * width + 150) * 4]).toBeGreaterThan(
-    Number(p.data[(150 * width + 150) * 4 + 1]) * 2,
-  )
+  const pixel = (150 * width + 150) * 4
+  expect(Array.from(p.data.slice(pixel, pixel + 4), Number)).toEqual([120, 36, 12, 255])
+  const byChannel = await openImage(new Uint8Array(PNG.sync.write(png)))
+    .threshold({ below: 'local', component: 0 })
+    .pixels()
+  expect(byChannel.data[width * 50]).toBe(1)
 })
 it('reports a blank, a single page and a likely spread with its gutter', async () => {
   const blank = await scan(300, 200, () => 255)
@@ -64,6 +67,12 @@ it('reports a blank, a single page and a likely spread with its gutter', async (
     .table()
   expect(spread.row(0)).toMatchObject({ twoPages: 1, splitX: 180 })
   expect(spread.report).toMatch(/CHECK .*columns/u)
+  const binding = await scan(400, 240, (x, y) =>
+    x >= 198 && x < 202 ? 0 : x >= 170 && x < 230 ? 255 : lines(x, y),
+  )
+    .pageFacts()
+    .table()
+  expect(binding.row(0)).toMatchObject({ twoPages: 1, splitX: 200 })
 })
 
 it('finds known line angles and turns the ink back to horizontal', async () => {
@@ -118,15 +127,59 @@ it('rectifies a trapezoid from the edges or from four points', async () => {
       expect(p.data[y * width + 100]).toBeLessThan(40)
       expect(p.data[y * width + 390]).toBeGreaterThan(210)
     }
-    // The rectangle center maps to the intersection of the two diagonals.
-    const ramp = await scan(400, 320, (_, y) => Math.floor(y / 2))
-      .flatten({ corners })
-      .pixels()
-    expect(ramp.data[160 * 400 + 200]).toBe(71)
   }
+  // The rectangle center maps to the intersection of the two diagonals.
+  const ramp = await scan(400, 320, (_, y) => Math.floor(y / 2))
+    .flatten({ corners })
+    .pixels()
+  expect(ramp.data[160 * 400 + 200]).toBe(71)
   await expect(
     sheet()
       .flatten({ corners: [...corners].reverse() })
       .pixels(),
   ).rejects.toThrow('clockwise')
+})
+
+it('does not turn a photo with a strong top edge and scattered detail', async () => {
+  const p = await scan(320, 240, (x, y) =>
+    x < 30 || x > 290 || y < 30 || y > 210 ? 255 : 90 + ((x * 13 + y * x * 31) % 100),
+  )
+    .straighten()
+    .pixels()
+  expect(p.report).toContain('Page unchanged')
+})
+
+it('matches scikit-image threshold_sauvola across tiles and reflected edges', async () => {
+  // Count and sum of one-based pixel numbers from threshold_sauvola(a, window_size=31, k=.2).
+  for (const [width, height, count, sum] of [
+    [517, 333, 78616, 6767780930],
+    [4, 9, 18, 333],
+    [17, 1, 8, 63],
+    [1, 1, 0, 0],
+  ] as const) {
+    const values = Uint8Array.from(
+      { length: width * height },
+      (_, i) => i * 47 + Math.floor(i / 5) * 13 + 7,
+    )
+    for (const samples of [values, Uint16Array.from(values, (x) => 257 * x)]) {
+      const { data } = await openImage(npy(width, samples), plane)
+        .threshold({ below: 'local' })
+        .pixels()
+      let n = 0,
+        total = 0
+      for (let i = 0; i < data.length; i++)
+        if (data[i]) {
+          n++
+          total += i + 1
+        }
+      expect([n, total]).toEqual([count, sum])
+    }
+  }
+})
+it('rejects a global lower bound with local threshold', async () => {
+  await expect(
+    openImage(npy(2, new Uint8Array(4)), plane)
+      .threshold({ below: 'local', above: 2 })
+      .pixels(),
+  ).rejects.toThrow('alone')
 })

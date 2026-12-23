@@ -25,7 +25,7 @@ export const connect: Connect = (input, values, context) => {
     tall = Math.min(8192, Math.floor(height * 0.15) + 1)
   const edges = ownValue(context, {
     image,
-    key: key + '/edges',
+    key: `${key}/edges`,
     needs: [],
     block: 256,
     bytes: 16 * (wide + tall),
@@ -80,10 +80,10 @@ export const connect: Connect = (input, values, context) => {
       }
     },
   )
-  const found = derived(context, key + '/report', [edges], ([v]) => {
+  const found = derived(context, `${key}/report`, [edges], ([v]) => {
     const sides = given(v, Uint32Array)
     return new Finding(
-      'Pixels cleared on the left, top, right and bottom: ' + sides.join(', '),
+      `Pixels cleared on the left, top, right and bottom: ${sides.join(', ')}`,
       sides.some(Boolean)
         ? [{ kind: 'border', text: 'Check for print near the cleared edges.' }]
         : [],

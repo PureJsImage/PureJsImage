@@ -1,7 +1,6 @@
 import type { BlockDefinition, BlockText } from '../block.ts'
 export const evenLight = {
   parameters: {},
-
   accepts: ['values', 'color'],
   gives: 'same',
   otherNames: ['correctLighting'],

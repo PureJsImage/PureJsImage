@@ -1,7 +1,6 @@
 import type { BlockDefinition, BlockText } from '../block.ts'
 export const despeckle = {
   parameters: {},
-
   accepts: ['values', 'color', 'mask'],
   gives: 'same',
   otherNames: [],

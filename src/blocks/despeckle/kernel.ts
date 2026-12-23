@@ -41,9 +41,12 @@ export const connect: Connect = (input, values, context) => {
   return {
     ...withoutObjects(input),
     image: made,
-    notes: [
-      ...input.notes,
-      'Despeckle leaves the outermost pixels alone. Check small punctuation.',
+    advice: [
+      ...(input.advice ?? []),
+      {
+        kind: 'specks',
+        text: 'Check small punctuation after despeckle. Single dots can disappear.',
+      },
     ],
   }
 }
