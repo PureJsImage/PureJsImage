@@ -789,6 +789,16 @@ const readBlocks = (
   }
 }
 
+function join(parts: readonly Uint8Array[]) {
+  const all = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0))
+  let at = 0
+  for (const part of parts) {
+    all.set(part, at)
+    at += part.length
+  }
+  return all
+}
+
 function* parsePacketData(
   data: Uint8Array,
   start: number,
@@ -1014,7 +1024,7 @@ export function* codestreamSteps(
       const tileComponentQuantizations = new Map(componentQuantizations)
       let headerPosition = segment.end
       let sawData = false
-      let plt: Uint8Array | undefined
+      const plt: Uint8Array[] = []
       const existingTile = tiles.get(tileIndex)
       if (partIndex !== (existingTile?.nextPart ?? 0)) {
         throw invalidInput(`JPEG 2000 tile ${tileIndex} part ${partIndex} is out of order`)
@@ -1077,10 +1087,11 @@ export function* codestreamSteps(
         } else if (tileMarker === 0xff64) {
           // COM is bounded opaque metadata and does not alter reconstruction.
         } else if (tileMarker === 0xff58) {
-          if (plt || tileSegment.payload[0] !== 0)
-            throw unsupportedOperation('Expected one JPEG 2000 PLT marker per tile-part')
+          // A long list of packet lengths is split over numbered markers.
+          if (tileSegment.payload[0] !== plt.length)
+            throw unsupportedOperation('JPEG 2000 PLT markers are not in order')
           if (tileSegment.payload.length < 2) throw invalidInput('Empty JPEG 2000 PLT')
-          plt = tileSegment.payload.subarray(1)
+          plt.push(tileSegment.payload.subarray(1))
         } else {
           throw unsupportedOperation(
             `JPEG 2000 tile marker 0x${tileMarker.toString(16)} is unsupported`,
@@ -1115,10 +1126,11 @@ export function* codestreamSteps(
       if (partCount !== 0) tile.partCount = partCount
       if (!hasCap && (size.capabilities & 0x4000 || tile.components.some((c) => c.style.ht)))
         throw invalidInput('HTJ2K requires a Part 15 CAP marker')
-      if (plt && (tile.style.sop || tile.style.eph))
+      if (plt.length && (tile.style.sop || tile.style.eph))
         throw unsupportedOperation('JPEG 2000 PLT with SOP or EPH is unsupported')
       yield
-      const consumed = yield* parsePacketData(data, headerPosition, tileEnd, tile, plt)
+      const lengths = plt.length > 1 ? join(plt) : plt[0]
+      const consumed = yield* parsePacketData(data, headerPosition, tileEnd, tile, lengths)
       if (consumed !== tileEnd) {
         throw invalidInput(`JPEG 2000 tile ${tileIndex} has unconsumed packet data`)
       }

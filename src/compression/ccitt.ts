@@ -513,7 +513,7 @@ export function* ccittGroup4Steps(
   plane?: { output: Uint8Array; consumed: number },
 ): Generator<undefined, Uint8Array> {
   const output = plane?.output ?? new Uint8Array(rowBytes * rows)
-  const reader = new FaxBitReader(encoded, fillOrder, 'TIFF CCITT Group 4')
+  const reader = new FaxBitReader(encoded, fillOrder, 'CCITT Group 4')
   let referenceChanges = new Int32Array(width + 2)
   let codingChanges = new Int32Array(width + 2)
   referenceChanges[0] = width
@@ -553,7 +553,7 @@ const readFaxEol = (reader: FaxBitReader): void => {
       zeros += 1
       continue
     }
-    if (zeros < 11) throw invalidInput('TIFF CCITT Group 3 end-of-line code is invalid')
+    if (zeros < 11) throw invalidInput('CCITT Group 3 end-of-line code is invalid')
     return
   }
 }
@@ -566,7 +566,7 @@ export function* ccittModifiedHuffmanSteps(
   fillOrder: number,
 ): Generator<undefined, Uint8Array> {
   const output = new Uint8Array(rowBytes * rows)
-  const reader = new FaxBitReader(encoded, fillOrder, 'TIFF CCITT Modified Huffman')
+  const reader = new FaxBitReader(encoded, fillOrder, 'CCITT Modified Huffman')
   const changes = new Int32Array(width + 2)
   for (let row = 0; row < rows; row += 1) {
     if (row % faxTurn === faxTurn - 1) yield
@@ -600,11 +600,7 @@ function* decodeCcittGroup3Rows(
 ): Generator<undefined, Uint8Array> {
   const strict2dh = framing === '2dh'
   const output = new Uint8Array(rowBytes * rows)
-  const reader = new FaxBitReader(
-    encoded,
-    fillOrder,
-    strict2dh ? 'NITF C1 2DH' : 'TIFF CCITT Group 3',
-  )
+  const reader = new FaxBitReader(encoded, fillOrder, strict2dh ? 'NITF C1 2DH' : 'CCITT Group 3')
   let referenceChanges = new Int32Array(width + 2)
   let codingChanges = new Int32Array(width + 2)
   referenceChanges[0] = width
@@ -621,7 +617,7 @@ function* decodeCcittGroup3Rows(
       oneDimensional = !twoDimensional || faxBit(reader, 'line mode') === 1
     }
     if (row === 0 && !oneDimensional) {
-      throw invalidInput('TIFF CCITT Group 3 strip must begin with a one-dimensional row')
+      throw invalidInput('CCITT Group 3 strip must begin with a one-dimensional row')
     }
     const codingCount = oneDimensional
       ? decodeFax1dRow(reader, width, output, row * rowBytes, codingChanges)
