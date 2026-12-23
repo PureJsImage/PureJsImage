@@ -388,7 +388,7 @@ test('cleans a page and measures the ink in a browser', async ({ page }) => {
     const file = new File([head, data], 'page.pgm')
     const p = await api
       .openImage(file)
-      .flatten()
+      .rectify()
       .removeBorders()
       .straighten()
       .evenLight()

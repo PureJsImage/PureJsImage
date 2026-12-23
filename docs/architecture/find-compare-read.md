@@ -408,7 +408,7 @@ openImage('scan.pdf', { page: 3 }).straighten().evenLight().threshold({ below: '
 2. **Layered scans.** Background, mask and foreground are put together at the size of the sharpest
    layer. That is one picture per page, as people see it.
 3. **Page clean-up as steps**, for photos of paper too: `straighten` (small angles), `evenLight`,
-   removal of specks and black borders, `flatten` for a page photographed at an angle, empty pages
+   removal of specks and black borders, `rectify` for a page photographed at an angle, empty pages
    and double pages.
 4. **JBIG2**, a decoder of its own that the PDF reader uses. None of the 62 files needs it, but scanned
    books do: two public botany books of 208 pages hold their text as JBIG2 masks over JPEG 2000.

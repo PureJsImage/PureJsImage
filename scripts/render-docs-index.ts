@@ -148,7 +148,8 @@ From \`purejsimage\`. See [convert.md](convert.md).
 ${convertCalls.join('\n')}
 
 For an app that must be one file, \`createTools({ codecs, readers })\` from \`purejsimage/tools\` gives
-\`openImage\`, \`run\` and \`convert\` with only the formats that you pass.
+\`openImage\`, \`run\` and \`convert\` with only the formats that you pass. \`createInspect\`, \`createConvert\`,
+\`createLocate\`, \`createFindCopies\` and \`createOpenView\` make one function each.
 
 Other steps, chained after \`createImageLibrary(codecs).open(file)\`:
 

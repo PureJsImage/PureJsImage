@@ -1,5 +1,5 @@
 import type { BlockDefinition, BlockText } from '../block.ts'
-export const flatten = {
+export const rectify = {
   parameters: {
     corners: {
       type: 'array',
@@ -17,8 +17,8 @@ export const flatten = {
 
   accepts: ['values', 'color'],
   gives: 'same',
-  otherNames: ['rectify'],
-  example: [{ flatten: {} }],
+  otherNames: ['warpPerspective', 'fourPointTransform'],
+  example: [{ rectify: {} }],
 } as const satisfies BlockDefinition
 export const text = {
   purpose:
@@ -27,4 +27,4 @@ export const text = {
     corners:
       'Four { x, y } points in pixels, clockwise from top left. The bottom right edge is at width, height.',
   },
-} as const satisfies BlockText<typeof flatten>
+} as const satisfies BlockText<typeof rectify>
