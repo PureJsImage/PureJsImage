@@ -1,10 +1,12 @@
 import { type Gray, reduce } from '../locate/features.ts'
+import { damaged } from './lists.ts'
 import type { Entry } from './types.ts'
 
 interface Packed {
   readonly width: number
   readonly height: number
   readonly bits: Uint8Array
+  readonly shift?: number
 }
 // A folder of photos keeps one gray picture of up to 800 pixels a side for each file. Packed, it takes
 // about half. The key is the small picture that stands in for it.
@@ -76,7 +78,7 @@ export function pack({ width, height, data }: Gray): Packed {
   return { width, height, bits: out.slice(0, at) }
 }
 
-export function unpack({ width, height, bits }: Packed): Gray {
+export function unpack({ width, height, bits, shift }: Packed): Gray {
   const data = new Uint8Array(width * height)
   let at = 0
   // The last `count` bits of `held` are still to be read.
@@ -89,6 +91,7 @@ export function unpack({ width, height, bits }: Packed): Gray {
       for (; count <= 24; count += 8) held = (held << 8) | Number(bits[at++])
       count -= 4
       const low = (held >>> count) & 15
+      if (low > 8) damaged()
       const mask = (1 << low) - 1
       for (const end = Math.min(width, x + 16); x < end; x++, i++) {
         for (; count <= 24; count += 8) held = (held << 8) | Number(bits[at++])
@@ -97,6 +100,7 @@ export function unpack({ width, height, bits }: Packed): Gray {
           let ones = Math.clz32(~(held << (32 - count)))
           while (ones === count) {
             value += ones
+            if (value > 255) damaged()
             for (count = 0; count <= 24; count += 8) held = (held << 8) | Number(bits[at++])
             ones = Math.clz32(~held)
           }
@@ -106,6 +110,7 @@ export function unpack({ width, height, bits }: Packed): Gray {
         }
         count -= low
         value = (value << low) | ((held >>> count) & mask)
+        if (value > 255) damaged()
         const above = y ? Number(data[i - width]) : 0
         // Even values are up from the guess, and odd ones down.
         left = (guess(left, above, corner) + ((value >>> 1) ^ -(value & 1))) & 255
@@ -114,7 +119,40 @@ export function unpack({ width, height, bits }: Packed): Gray {
       }
     }
   }
+  if (at - (count >> 3) !== bits.length || Number(bits[bits.length - 1]) & ((1 << (count & 7)) - 1))
+    damaged()
+  if (shift)
+    for (let i = 0; i < data.length; i++) {
+      const v = Number(data[i]) << shift
+      if (v > 255) damaged()
+      data[i] = v
+    }
   return { width, height, data }
+}
+
+export const maxScan = 100 * 1024
+
+// A noisy scan may need fewer shades to fit. Use the same samples for
+// the first comparison, the corner lists, and every later question.
+export function scanView(gray: Gray) {
+  const picture = pack(gray)
+  if (picture.bits.length <= maxScan) {
+    shelf.set(gray, { picture })
+    return
+  }
+  const data = gray.data.slice()
+  for (let shift = 1; shift <= 2; shift++) {
+    for (let i = 0; i < data.length; i++) data[i] = Number(data[i]) >> 1
+    const smaller = pack({ ...gray, data })
+    if (smaller.bits.length > maxScan) continue
+    for (let i = 0; i < data.length; i++) gray.data[i] = Number(data[i]) << shift
+    shelf.set(gray, { picture: { ...smaller, shift } })
+    return
+  }
+}
+
+export function packedView(gray: Gray) {
+  return shelf.get(gray)?.picture
 }
 
 type Kept = Entry['gray']
@@ -126,12 +164,13 @@ export function shelve(gray: Kept): Kept {
   const { detail } = gray
   // The patches are 24 samples wide and lie below each other.
   const patches = detail && pack({ width: 24, height: detail.length / 24, data: detail })
-  shelf.set(small, { picture: pack(gray), ...(patches ? { patches } : {}) })
+  shelf.set(small, { picture: packedView(gray) ?? pack(gray), ...(patches ? { patches } : {}) })
   return small
 }
 export function whole(gray: Kept): Kept {
   const packed = shelf.get(gray)
-  if (!packed) return gray
+  if (!packed || (packed.picture.width === gray.width && packed.picture.height === gray.height))
+    return gray
   const { picture, patches } = packed
   return { ...unpack(picture), ...(patches ? { detail: unpack(patches).data } : {}) }
 }
