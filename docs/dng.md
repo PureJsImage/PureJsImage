@@ -92,7 +92,8 @@ mapping and custom profile curves. Underexposed scenes can look much darker than
 
 The reader handles constant bad pixels and lists of single bad pixels, gain maps, polynomial
 maps, radial shading correction and single-plane rectilinear warps. The report names skipped opcodes. A warp that needs
-more than 24 MiB of rows stops conversion.
+more than 24 MiB of rows stops conversion. So do gain maps and polynomials that visit each sample
+more than eight times on average, and lists of more than a million bad pixels.
 
 ## Limits
 

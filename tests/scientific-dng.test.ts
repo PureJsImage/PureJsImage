@@ -420,3 +420,51 @@ it('bounds 512 damaged radial corrections', async () => {
     }
   }
 }, 3000)
+it('limits how often gain maps and polynomials visit the picture', async () => {
+  // Each polynomial of degree 0 covers all 8 x 6 pixels.
+  const polynomial = new Uint8Array(44)
+  const view = new DataView(polynomial.buffer)
+  for (const [i, value] of [0, 0, 6, 8, 0, 1, 1, 1].entries()) view.setUint32(4 * i, value)
+  view.setFloat64(36, 0.5)
+  const list = (count: number) => {
+    const one = opcode(8, polynomial).slice(4)
+    return [0, 0, 0, count, ...Array.from({ length: count }, () => one).flat()]
+  }
+  const file = (count: number) => makeDng({ extra: [[51009, 7, list(count)]] })
+  expect(await convert(file(8), { format: 'png' })).toMatchObject({ width: 8, height: 6 })
+  await expect(convert(file(9), { format: 'png' })).rejects.toMatchObject({
+    code: 'LIMIT_EXCEEDED',
+    message: expect.stringContaining('Export a corrected preview'),
+  })
+})
+it('stops comparing the brightness of a sensor picture when the signal is aborted', async () => {
+  const preview = await sharp({
+    create: { width: 64, height: 32, channels: 3, background: '#808080' },
+  })
+    .jpeg()
+    .toBuffer()
+  const [width, height] = [6144, 3072]
+  const file = makeDng({ width, height, pixels: new Uint8Array(width * height * 2), preview })
+  // The second directory starts at byte 512. Give it the size of the small preview.
+  const view = new DataView(file.buffer)
+  view.setUint32(512 + 2 + 12 + 8, 64, true)
+  view.setUint32(512 + 2 + 24 + 8, 32, true)
+  const control = new AbortController()
+  const reason = new Error('Closed by the person')
+  let read = 0
+  // This source never waits, so the timer needs a turn.
+  const source = {
+    size: file.length,
+    async read(offset: number, length: number) {
+      // Only the pixels. Everything before them can wait for other things.
+      if (offset > 200_000 && length > 100_000) {
+        if (!read) setTimeout(() => control.abort(reason))
+        read += length
+      }
+      return file.subarray(offset, offset + length)
+    },
+  }
+  await expect(convert(source, { format: 'png' }, { signal: control.signal })).rejects.toBe(reason)
+  // The comparison alone reads the whole file.
+  expect(read).toBeLessThan(file.length / 2)
+})
