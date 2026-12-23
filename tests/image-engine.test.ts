@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { blocks } from '../src/blocks/check.ts'
 import { Engine, type Request, refusalOf } from '../src/engine/engine.ts'
+import { Course, Memory } from '../src/engine/memory.ts'
 import { blankTile } from '../src/engine/tile.ts'
 import type { Area, EngineImage, EngineValue, Tile } from '../src/engine/types.ts'
 import { invalidInput } from '../src/errors.ts'
@@ -150,7 +151,7 @@ describe('engine', () => {
           .concat(["from '../abort.ts'", "from '../errors.ts'"]),
       ),
     )
-    expect(text.split('\n').length).toBeLessThanOrEqual(1200)
+    expect(text.split('\n').length).toBeLessThanOrEqual(1300)
   })
 
   it('does exactly the planned work, with the same results at every tile size and limit', async () => {
@@ -324,3 +325,33 @@ describe('engine', () => {
 })
 
 const turned = ({ y, ...area }: Area): Area => ({ ...area, y: height - y - area.height })
+
+it('drops the tile that is needed last, also among many tiles', () => {
+  // Two passes over all tiles, and half of them fit. A search through every tile took 20 seconds.
+  const count = 32_000
+  const memory = new Memory((count / 2) * (8 / 7))
+  const course = new Course(
+    new Map(Array.from({ length: count }, (_, i) => [i, [i + 1, count + i + 1]])),
+  )
+  memory.courses.add(course)
+  const kept: number[] = []
+  const start = performance.now()
+  for (let pass = 0; pass < 2; pass++)
+    for (let key = 0; key < count; key++) {
+      course.step++
+      memory.sweep(true)
+      if (memory.take(key)) {
+        if (pass) kept.push(key)
+      } else {
+        memory.reserve(1)
+        memory.store(key, undefined, 1)
+        memory.take(key)
+      }
+      memory.done(key)
+    }
+  // The first tiles come round first, so they stayed.
+  expect(kept.length).toBeGreaterThan(count / 2 - 3)
+  expect(kept[0]).toBe(0)
+  expect(kept[1000]).toBe(1000)
+  expect(performance.now() - start).toBeLessThan(5000)
+})

@@ -45,7 +45,7 @@ export interface Failure extends Case {
   readonly detail: string
 }
 
-type Random = () => number
+export type Random = () => number
 
 /** mulberry32. Equal seeds give equal programs on every machine. */
 export function seeded(seed: number): Random {

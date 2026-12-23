@@ -253,6 +253,8 @@ export function stepFailure(
   else if (/\bRaise maxBytes\b/u.test(text)) fix = ''
   else if (/^Measurement execution/u.test(text))
     fix = 'Choose a smaller region or raise maxExecutionBytes and maxExecutionReads in "limits".'
+  else if (/\bmax(?:Width|Height)\b/u.test(text))
+    fix = 'Choose a smaller region, or make the result smaller with resize.'
   else if (cause instanceof ImageError && cause.code === 'LIMIT_EXCEEDED')
     fix = 'Choose a smaller region or raise maxWorkingBytes in "limits".'
   else if (/exceeds max(?:Tile|InFlight|Leased|Operation|Total)/u.test(text)) {

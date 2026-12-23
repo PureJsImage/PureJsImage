@@ -175,8 +175,9 @@ The version number and the release are decided separately.
 | 8 | [Proof](#8-proof) | Read honest numbers for all of it |
 | 9 | [Everything works with everything](#9-everything-works-with-everything) | Use any operation on any picture in any file |
 | 10 | [Polish before the release](#10-polish-before-the-release) | Rely on it from the first day |
+| 11 | [Grow without weight](#11-grow-without-weight) | Ship a small app, however large the library gets |
 
-2 has to come before 4. 3, 5 and 6 run next to the others. 9 comes before 7, and 7 follows the parts that it shows. 10 runs next to 8 and adds no new format or function.
+2 has to come before 4. 3, 5 and 6 run next to the others. 9 comes before 7, and 7 follows the parts that it shows. 10 and 11 run next to 8 and add no new format.
 
 ### 1. Right answers and findable functions
 
@@ -610,7 +611,60 @@ where two new parts meet. So this milestone checks and hardens what is there.
 6. **The front door.** The homepage shows the three new tools and one example that uses several functions together,
    and links the results of milestone 8.
 
-Rendering whole PDF pages and reading frames of a video stay out. Each is a cycle of its own.
+Rendering whole PDF pages and reading frames of a video stay out. Each is a cycle of its own, and milestone 11 has to
+come first.
+
+### 11. Grow without weight
+
+Requested by the maintainer on 22 December 2026: the library may become very large, but an app includes only what it
+needs, and formats are proven by our own checks instead of by waiting for users.
+
+Measured on 22 December 2026, minified, for browsers:
+
+| An app that uses | Bundler that splits files: first load | One file |
+| --- | ---: | ---: |
+| `convert` | 112 kB (50 kB gzip), 0.29.0 had 301 kB (133 kB) | 4,553 kB (1,575 kB gzip) |
+| `createTools` with JPEG and PNG | | 923 kB (357 kB) |
+| `createTools` without any format | | 837 kB (324 kB) |
+| `createImageLibrary` with JPEG | | 240 kB (88 kB) |
+| `inspect`, `locate`, `openView` or `findCopies` alone | | 4,004 to 4,441 kB (1,354 to 1,527 kB) |
+
+A bundler that splits files already does the right thing, because formats load on first use. Three things do not scale:
+
+- An app built as one file can choose formats for `convert`, `openImage` and `run` only. The other functions bring every format.
+- Limits for bundles that hold everything have to grow with every format. The file with the limits has 57 notes about raises.
+- About 80 places in shared code name a format. Two agents who add two formats edit the same files.
+
+The rules:
+
+1. **A format that an app does not use costs it nothing.** No start file of a short function may contain a file of a format.
+   A test reads the module graph, so this needs no limit in bytes.
+2. **Apps have limits, collections do not.** Limits stay for the start of an app, the core, and each single format. A bundle
+   with everything in it is the sum of its parts, and its size is reported.
+3. **One-file apps choose functions and formats.** Every short function can be made with given codecs and readers, and a
+   function that the app does not import is left out.
+4. **A format describes itself.** What shared code must know about a format is a property of its codec or reader. A test
+   lists the places that still name a format, and the list can only get shorter.
+5. **Heavy data stays outside.** Fonts, large tables and models never go into the core package. They become a package of
+   their own or a file that the app passes in.
+
+#### When a format is stable
+
+A format leaves the experimental state when a script says so, not after a waiting time. It checks:
+
+| Check | Passes when |
+| --- | --- |
+| Independent software | Pixels agree with another program on every supported variant, or each difference is explained |
+| Real files | At least 20 files from at least 5 different writers open, or end in an error that names the missing feature |
+| Damaged files | 200,000 damaged files end in a result or an `ImageError`, within the limits for time and memory |
+| Regions | Any region has the same pixels as the same part of the full picture |
+| Limits | Sizes from a header are checked before memory is taken |
+| Browsers | The same files give the same pixels in Chromium, Firefox and WebKit |
+| Claims | Every supported variant in the guide has a test |
+| Review | An outside review by area has no open defect |
+
+PSD, DNG, OpenEXR and HTJ2K go through it in this pull request. A format that fails stays experimental, and the plan
+says which check failed. HEIC stays opt-in because of patents, whatever this table says.
 
 ## Changes to earlier plans
 
@@ -659,3 +713,4 @@ Rendering whole PDF pages and reading frames of a video stay out. Each is a cycl
 - [ ] 8: proof
 - [x] 9: everything works with everything. Agents solve the example with the packed guides, but three of seven did not notice the library
 - [ ] 10: polish before the release
+- [ ] 11: grow without weight, and the stable check for four formats
