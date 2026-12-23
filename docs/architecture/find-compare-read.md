@@ -671,6 +671,25 @@ It stays an import of its own, so an app that draws no pages carries none of it.
   with 103 seconds of processor time for the first question, before 293. The index keeps a small gray view of each scan, so it grew
   from 10 to 29 MB there. Photos add nothing.
 
+**Small parts of very large pictures, 23 December 2026.** `locate` compared views of 800 pixels, so a detail of a map or
+a slide was too small to find. When the first look finds nothing, it now reads the whole once more with up to 20
+megapixels, in bands, and searches that in tiles. The check has 38 pictures of 6,900 to 18,400 pixels: surfaces, aerial and
+satellite pictures, maps, scans, panoramas and tissue. Half of the pictures were kept apart and looked at once.
+
+| Pictures kept apart | There: found | Wrong no | Unclear | Not there: right no | Wrong yes | Unclear |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Large, before (84 questions) | 1 of 42 | 41 | 0 | 42 of 42 | 0 | 0 |
+| Large, after (the same 84) | 39 of 42 | 0 | 3 | 21 of 42 | 0 | 21 |
+| Large, after (all 181) | 85 of 91 | 0 | 6 | 47 of 90 | 0 | 43 |
+| 1,600 to 7,680 pixels, before (63) | 8 of 35 | 26 | 1 | 28 of 28 | 0 | 0 |
+| 1,600 to 7,680 pixels, after (63) | 34 of 35 | 0 | 1 | 28 of 28 | 0 | 0 |
+
+In the pictures used for writing it, 1 of 264 large answers was 56 pixels off on a part of 1,022 pixels and 4 were a wrong `no`, two of them above
+the size that the answer names. A part below that size gets `unclear`, also when it is not there. The second look costs about
+12 processor seconds on a slide and up to 160 MiB more memory there, 242 MiB more for a progressive JPEG. The aim was 96 MiB.
+It does not look for negatives. `findCopies` does not do it, because it would cost seconds for every pair. Its note names
+`locate` when a picture has more than 8,192 pixels on a side.
+
 ### 11. Grow without weight
 
 Requested by the maintainer on 22 December 2026: the library may become very large, but an app includes only what it
