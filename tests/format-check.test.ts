@@ -115,3 +115,9 @@ it('checks the color of partly visible PDF pixels and the whole mask', () => {
   expect(distance(opacity, alpha).max).toBe(1)
   expect(() => visibleRgb(rgb, ref, alpha)).toThrow('mask dimensions')
 })
+
+it('compares both bytes of a PSD sample as one number', () => {
+  const a = Uint8Array.of(0, 255, 0, 0)
+  const b = Uint8Array.of(1, 0, 0, 0)
+  expect(distance(a, b, true)).toEqual({ max: 1, mean: 0.5 })
+})

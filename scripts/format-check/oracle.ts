@@ -3,20 +3,25 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import sharp from 'sharp'
+import { readPsdFile, resource } from '../../src/codecs/psd-file.ts'
 import { invalidInput } from '../../src/errors.ts'
+import { defaultImageLimits } from '../../src/limits.ts'
 import { openPdf } from '../../src/readers/pdf.ts'
 import { dngDisplay } from '../../src/scientific/formats/dng/display.ts'
+import { MemorySource } from '../../src/source.ts'
 import { type Plane, picture, rows } from './pixels.ts'
 
+let srgb: Buffer | undefined
 const python =
   process.env.PY ?? '/media/ard/samsung-2tb/projects/PureJsImage-corpus/.cache/oracles/bin/python'
-function run(tool: string, args: string[]) {
+function run(tool: string, args: string[], input?: Buffer) {
   try {
     return execFileSync(tool, args, {
       maxBuffer: 192 << 20,
       timeout: 60000,
       killSignal: 'SIGKILL',
-      stdio: ['ignore', 'pipe', 'pipe'],
+      ...(input ? { input } : {}),
+      stdio: 'pipe',
       env: {
         ...process.env,
         OPENBLAS_NUM_THREADS: '1',
@@ -34,8 +39,21 @@ function run(tool: string, args: string[]) {
     throw error
   }
 }
-export function distance(a: Uint8Array, b: Uint8Array) {
+export function distance(a: Uint8Array, b: Uint8Array, wide = false) {
   if (!a.length || a.length !== b.length) throw Error(`Different sizes ${a.length} and ${b.length}`)
+  if (wide) {
+    if (a.length % 2) throw Error('Incomplete 16-bit sample')
+    const left = new DataView(a.buffer, a.byteOffset, a.length)
+    const right = new DataView(b.buffer, b.byteOffset, b.length)
+    let sum = 0,
+      max = 0
+    for (let i = 0; i < a.length; i += 2) {
+      const d = Math.abs(left.getUint16(i) - right.getUint16(i))
+      max = Math.max(max, d)
+      sum += d
+    }
+    return { max, mean: sum / (a.length / 2) }
+  }
   let max = 0,
     sum = 0
   for (let i = 0; i < a.length; i++) {
@@ -205,20 +223,31 @@ sys.stdout.buffer.write(a.astype(">f4" if a.dtype.kind=="f" else ">u4").tobytes(
     }
   }
   async psd() {
+    const file = await readPsdFile(new MemorySource(this.bytes), defaultImageLimits)
+    // ImageMagick's -colorspace alone does not apply the document's ICC profile.
+    const tagged = file.resources.has(resource.icc)
+    if (tagged)
+      srgb ??= this.python(
+        'from PIL import ImageCms as c; sys.stdout.buffer.write(c.ImageCmsProfile(c.createProfile("sRGB")).tobytes())',
+      )
     this.compare = async (p, data) => {
       const mode = p.type.startsWith('gray') ? 'gray' : p.type.startsWith('rgba') ? 'rgba' : 'rgb'
       const depth = p.type.endsWith('16') ? '16' : '8'
-      const ref = run('magick', [
-        `${this.path}[${p.name === 'layer' ? 1 : 0}]`,
-        '-colorspace',
-        'sRGB',
-        '-depth',
-        depth,
-        '-endian',
-        'MSB',
-        `${mode}:-`,
-      ])
-      this.record(`ImageMagick ${p.name}`, data, ref)
+      const ref = run(
+        'magick',
+        [
+          `${this.path}[${p.name === 'layer' ? 1 : 0}]`,
+          ...(tagged ? ['-profile', 'icc:-'] : ['-colorspace', 'sRGB']),
+          '-depth',
+          depth,
+          '-endian',
+          'MSB',
+          `${mode}:-`,
+        ],
+        tagged ? srgb : undefined,
+      )
+      const d = distance(data, ref, depth === '16')
+      this.results.push({ name: `ImageMagick ${p.name}`, ...d, pass: d.max === 0 })
     }
   }
   pdfInfo() {
