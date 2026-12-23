@@ -1,0 +1,19 @@
+scripts/format-check/formats.ts
+  s_dc41b159a2c0dd::t_cc31044db84ce9 50,168,194
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f7ca8f4013f0cc5f0ab364b281ca5943a5159fb5",
+  "prompts": {},
+  "sessions": {
+    "s_dc41b159a2c0dd": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a191-5386-7b92-afa8-08b51f3560d9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
