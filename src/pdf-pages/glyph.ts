@@ -1,7 +1,8 @@
 import type { Matrix } from '../readers/pdf/pages.ts'
 import type { PathPoint } from '../svg/path.ts'
 import type { Outline } from '../text/outlines.ts'
-import { Path, point, type Room } from './path.ts'
+import { Edges, Path, point, type Room } from './path.ts'
+import { Scanner } from './scan.ts'
 
 const between = (a: PathPoint, b: PathPoint, t: number) => ({
   x: a.x + (b.x - a.x) * t,
@@ -55,4 +56,51 @@ export function glyphPath(outline: Outline, m: Matrix, error: number, room: Room
     from = to + 1
   }
   return path
+}
+
+// A fill can share one mask at each quarter pixel. Keep the exact text matrix
+// for advances and for paths that will be stroked or used as a clip.
+export class Glyphs {
+  private masks = new Map<Outline, Map<string, Edges>>()
+  private scanner = new Scanner(128, 128)
+  private left = 4 << 20
+
+  fill(outline: Outline, [a, b, c, d, x, y]: Matrix, error: number, room: Room) {
+    const px = Math.floor(x),
+      py = Math.floor(y)
+    const fraction = Math.hypot(c, d) > 50 ? 0 : Math.floor((x - px) * 4) / 4
+    const key = [a, b, c, d, fraction, error].join(',')
+    let sizes = this.masks.get(outline)
+    let shape = sizes?.get(key)
+    if (!shape) {
+      const path = glyphPath(outline, [a, b, c, d, px + fraction, py], error, room)
+      shape = path.fill(room)
+      const left = Math.floor(shape.left),
+        top = Math.floor(shape.top)
+      const width = Math.ceil(shape.right) - left,
+        height = Math.ceil(shape.bottom) - top
+      const cost = width * height + 512
+      if (!shape.length || width > 128 || height > 128 || cost > this.left) return shape
+      this.left -= cost
+      room.take(cost)
+      const mask = new Uint8Array(width * height)
+      this.scanner.scan(shape, { x: left, y: top, width, height }, mask)
+      shape.mask = mask
+      shape.left = left - px
+      shape.right = shape.left + width
+      shape.top = top - py
+      shape.bottom = shape.top + height
+      sizes ??= new Map()
+      sizes.set(key, shape)
+      this.masks.set(outline, sizes)
+    }
+    const copy = new Edges()
+    copy.mask = shape.mask
+    copy.length = shape.length
+    copy.left = shape.left + px
+    copy.right = shape.right + px
+    copy.top = shape.top + py
+    copy.bottom = shape.bottom + py
+    return copy
+  }
 }

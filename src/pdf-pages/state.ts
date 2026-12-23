@@ -70,7 +70,7 @@ export function layers(file: File, root: Dict) {
 interface Ink {
   rgb: number
   space: string
-  convert?: ReturnType<typeof rowColors>
+  convert?: (values: Float64Array) => Uint8Array
   channels?: number
   issue?: string
 }
@@ -120,7 +120,7 @@ export function setInk(ink: Ink, values: number[]): Ink {
   if (ink.issue) return ink
   if (ink.convert) {
     if (values.length !== ink.channels) bad()
-    const p = ink.convert(Float64Array.from(values), 1, 0, 1)
+    const p = ink.convert(Float64Array.from(values))
     return { ...ink, rgb: (Number(p[0]) << 16) | (Number(p[1]) << 8) | Number(p[2]) }
   }
   if (values.length !== (ink.space === 'DeviceGray' ? 1 : ink.space === 'DeviceRGB' ? 3 : 4)) bad()
@@ -139,9 +139,21 @@ export async function inkSpace(file: File, res: Dict, space: string): Promise<In
       res,
     )
     const values = Array<number>(spec.channels).fill(0)
-    if (spec.kind === 'tint') values[0] = 1
+    const tint = spec.tint
+    if (tint) values.fill(1)
+    const render = rowColors(1, 8, spec)
     return setInk(
-      { space, rgb: 0, channels: spec.channels, convert: rowColors(1, 8, spec) },
+      {
+        space,
+        rgb: 0,
+        channels: spec.channels,
+        convert(input) {
+          if (!tint) return render(input, 1, 0, 1)
+          const pixel = new Uint8Array(3)
+          tint(input, pixel)
+          return pixel
+        },
+      },
       values,
     )
   } catch (e) {

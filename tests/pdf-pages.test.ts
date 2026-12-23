@@ -375,3 +375,59 @@ it('replicates samples to whole cells at a noninteger enlargement', async () => 
   expect(p.at(4, 2)).toBe(0)
   expect(p.at(5, 2)).toBe(white)
 })
+
+it('places repeated masks on quarter pixels and respects a partial clip', async () => {
+  const p = await read(
+    pageFile('12 0 30 100 re W n BT /A 16 Tf 10.45 39.6 Td (A) Tj 20 0 Td (A) Tj ET', fonts, boxes),
+  )
+  expect([
+    p.at(11, 59),
+    p.at(12, 59),
+    p.at(20, 59),
+    p.at(30, 59),
+    p.at(31, 59),
+    p.at(31, 60),
+  ]).toEqual([white, 0, 0xbfbfbf, 0x404040, 0, white])
+  const part = await read(pageFile('BT /A 16 Tf 10.45 39.6 Td (A) Tj ET', fonts, boxes), {
+    region: { x: 16, y: 58, width: 6, height: 2 },
+  })
+  expect([part.at(3, 1), part.at(4, 1), part.at(5, 1)]).toEqual([0, 0xbfbfbf, white])
+})
+it('keeps thin text strokes narrower than a device pixel', async () => {
+  const p = await read(pageFile('.25 w BT /A 16 Tf 1 Tr 10 10 Td (A) Tj ET', fonts, boxes))
+  expect(p.at(9, 85)).toBe(0xdfdfdf)
+})
+it('draws a visible code 32 and adds word spacing after it', async () => {
+  const p = await read(
+    pageFile('BT /A 16 Tf 5 Tw 10 10 Td ( A) Tj ET', fonts.replace('[65', '[32 /g2 65'), boxes),
+  )
+  expect([p.at(11, 85), p.at(21, 85), p.at(26, 85)]).toEqual([0, white, 0])
+})
+it('counts only the letters drawn with each replacement font', async () => {
+  const p = await read(
+    pageFile(
+      'BT /A 12 Tf 10 60 Td (AZA) Tj /B 12 Tf 0 -20 Td (Hi Hi) Tj ET',
+      fonts.replace('/A<<', '/B<</BaseFont/Helvetica>>/A<<'),
+      boxes,
+    ),
+  )
+  expect(p.notes.map((n) => [n.kind, n.count])).toEqual([
+    ['Font Demo replaced', 1],
+    ['Font Helvetica replaced', 4],
+  ])
+  expect(p.notes[0]?.box.x).toBeGreaterThan(16)
+  expect(p.notes[1]?.box.width).toBeGreaterThan(18)
+})
+it('uses a tint value for solid spot colors', async () => {
+  const p = await read(
+    pageFile(
+      '/Spot cs .5 scn 0 0 20 20 re f',
+      '/ColorSpace<</Spot[/Separation/Ink/DeviceGray<</FunctionType 2/Domain[0 1]/N 1>>]>>',
+    ),
+  )
+  expect(p.at(10, 90)).toBe(0x808080)
+})
+it('rounds both edges of an axis-aligned rule to pixels', async () => {
+  const p = await read(pageFile('1.4 w 0 50 m 90 50 l S'))
+  expect([p.at(10, 48), p.at(10, 49), p.at(10, 50), p.at(10, 51)]).toEqual([white, 0, 0, white])
+})

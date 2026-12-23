@@ -32,6 +32,7 @@ export class Room {
 
 // Edges run from top to bottom. Keep their original direction for the winding rule.
 export class Edges {
+  mask: Uint8Array | undefined
   data = new Float64Array(10)
   length = 0
   left = Infinity
@@ -39,6 +40,18 @@ export class Edges {
   top = Infinity
   bottom = -Infinity
   odd = false
+  get rectangle() {
+    const d = this.data
+    return (
+      !this.mask &&
+      this.length === 10 &&
+      d[2] === 0 &&
+      d[7] === 0 &&
+      d[1] === d[6] &&
+      d[3] === d[8] &&
+      d[4] !== d[9]
+    )
+  }
   contour(points: PathPoint[], matrix: Matrix, room: Room) {
     let last = points.at(-1) ?? bad()
     if (matrix !== identity) last = point(matrix, last.x, last.y)
@@ -125,17 +138,28 @@ export class Path {
     for (const part of this.parts) edges.contour(part, identity, room)
     return edges
   }
-  stroke(room: Room, pen: Pen) {
+  stroke(room: Room, pen: Pen, text = false) {
     const edges = new Edges()
     const [a, b, c, d] = pen.matrix
     const scale = Math.max(Math.hypot(a, b), Math.hypot(c, d))
     const back = inverse(pen.matrix)
     if (!back || !scale) return edges
-    const thin = pen.width * scale < 1
+    const thin = !pen.width || (!text && pen.width * scale < 1)
     const device = thin || (a * a + b * b === c * c + d * d && a * c + b * d === 0)
-    const adjust = thin || (pen.adjust && device)
+    const segment = this.parts.length === 1 ? this.parts[0] : undefined
+    const rule =
+      !text &&
+      segment?.length === 2 &&
+      (segment[0]?.x === segment[1]?.x || segment[0]?.y === segment[1]?.y)
+    const adjust = thin || ((pen.adjust || rule) && device)
     let width = thin ? 1 : device ? pen.width * scale : pen.width
-    if (adjust) width = Math.max(1, Math.round(width))
+    if (rule && device && !thin && !pen.adjust) {
+      const [p, q] = segment
+      if (p && q) {
+        const center = p.x === q.x ? p.x : p.y
+        width = Math.max(1, Math.round(center + width / 2) - Math.round(center - width / 2))
+      }
+    } else if (adjust) width = Math.max(1, Math.round(width))
     const paths = device
       ? this.parts
       : this.parts.map((part) => part.map((p) => point(back, p.x, p.y)))

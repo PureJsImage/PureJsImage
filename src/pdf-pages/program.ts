@@ -16,7 +16,7 @@ import {
 } from '../readers/pdf/syntax.ts'
 import type { PageFont, PageFontOptions } from './font.ts'
 import { openPageFont } from './fonts/index.ts'
-import { glyphPath } from './glyph.ts'
+import { Glyphs, glyphPath } from './glyph.ts'
 import { type Edges, identity, inverse, Path, point, type Room, rectangle } from './path.ts'
 import { loadPicture, type Picture, place, prepare } from './pictures.ts'
 import type { Mark } from './scan.ts'
@@ -63,6 +63,7 @@ export async function program(
   const notes = new Map<string, Note>()
   file.budget.tokens = 4_000_000
   const visible = layers(file, root)
+  const glyphs = new Glyphs()
   const fonts = new Map<Dict, PageFont>()
   const images = new Map<Stream, Map<Dict, Map<string, Picture>>>()
   const active = new Set<Stream>()
@@ -108,12 +109,26 @@ export async function program(
       return
     const ink = stroke ? s.stroke : s.fill
     if (ink.issue && (!picture || picture.stencil)) note(ink.issue, shape)
+    // A whole-page clip around each text run would repaint the band for every run.
+    let clip = s.clip
+    while (clip?.shape.rectangle) {
+      const c = clip.shape
+      if (
+        c.left > Math.floor(shape.left) ||
+        c.top > Math.floor(shape.top) ||
+        c.right < Math.ceil(shape.right) ||
+        c.bottom < Math.ceil(shape.bottom)
+      )
+        break
+      room.spend(1)
+      clip = clip.parent
+    }
     room.take(384)
     marks.push({
       shape,
       color: ink.rgb,
       opacity: stroke ? s.CA : s.ca,
-      clip: s.clip,
+      clip,
       ...(picture ? { picture } : {}),
     })
   }
@@ -211,7 +226,7 @@ export async function program(
       room.take(v.length * (s.mode >= 4 ? 480 : 96))
       for (const glyph of s.font.glyphs(v)) {
         const space = glyph.bytes === 1 && glyph.code === 32
-        if (shown && s.mode !== 3 && !space) {
+        if (shown && s.mode !== 3) {
           const [x, y] = glyph.origin ?? [0, 0]
           const m = multiply(multiply(s.matrix, tm), [
             s.size * s.horizontal,
@@ -228,12 +243,14 @@ export async function program(
             const own = procedure.resources ?? resources
             await run([procedure.content], own, { ...s, matrix }, depth + 1)
           } else if (outline?.length) {
-            const drawn = glyphPath(outline, x || y ? translate(m, -x, -y) : m, s.flat, room)
-            const shape = drawn.fill(room)
-            if (s.font.substitute) note(`Font ${s.font.substitute} replaced`, shape)
+            const at = x || y ? translate(m, -x, -y) : m
+            const drawn = s.mode ? glyphPath(outline, at, s.flat, room) : undefined
+            const shape = drawn ? drawn.fill(room) : glyphs.fill(outline, at, s.flat, room)
+            if (glyph.substitute) note(`Font ${glyph.substitute} replaced`, shape)
             if (s.mode % 4 === 0 || s.mode % 4 === 2) add(s, shape)
-            if (s.mode % 4 === 1 || s.mode % 4 === 2) add(s, drawn.stroke(room, s), true)
-            if (s.mode >= 4) {
+            if (drawn && (s.mode % 4 === 1 || s.mode % 4 === 2))
+              add(s, drawn.stroke(room, s, true), true)
+            if (drawn && s.mode >= 4) {
               textClip ??= new Path()
               textClip.parts.push(...drawn.parts)
             }

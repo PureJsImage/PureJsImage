@@ -227,7 +227,8 @@ export async function openPageFont(
           : (shape?.width ??
             type3Widths.get(n) ??
             metric(style, character ? glyphName(character) : n, code))
-    if (!shape && !procedure) {
+    const substitute = !shape && !procedure
+    if (substitute) {
       damaged = true
       const outline = strokes(text ?? '□', width, style)
       points += outline.length
@@ -246,6 +247,7 @@ export async function openPageFont(
       bytes,
       width: vertical ? (explicit ? (w2?.[pos] ?? 0) : dy / 1000) : width,
       ...(vertical ? { origin } : {}),
+      ...(substitute ? { substitute: label } : {}),
       ...(text ? { text } : {}),
       ...(shape ? { outline: shape.outline } : {}),
       ...(procedure ? { procedure } : {}),
