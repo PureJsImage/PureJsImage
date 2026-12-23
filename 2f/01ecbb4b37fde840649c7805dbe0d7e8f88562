@@ -1,0 +1,31 @@
+tests/pdf.test.ts
+  s_dc41b159a2c0dd::t_800f8907a4b6b5 666-684
+src/readers/pdf/colors.ts
+  s_dc41b159a2c0dd::t_f37303cc33894c 164-176,195,206,226-235
+browser-tests/pdf.pw.ts
+  s_420a5746de2128::t_9f4152bbeffb90 37-44
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2f01ecbb4b37fde840649c7805dbe0d7e8f88562",
+  "prompts": {},
+  "sessions": {
+    "s_420a5746de2128": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "agent-a3ab21338da41f074",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    },
+    "s_dc41b159a2c0dd": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a191-5386-7b92-afa8-08b51f3560d9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
