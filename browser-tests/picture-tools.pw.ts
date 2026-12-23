@@ -290,3 +290,19 @@ test('the outline covers the selected pixels of an enlarged image', async ({ pag
   expect(mark?.width).toBeCloseTo((bounds?.width ?? 0) / 2, 0)
   expect(mark?.x).toBe(bounds?.x)
 })
+
+for (const tool of ['view', 'compare', 'copies']) {
+  test(`${tool} reports a second drop during a slow request`, async ({ page }) => {
+    await page.goto(`/${tool}/`)
+    await page.route('**/demo-data/app/**', () => {})
+    await page.locator('#sample').press('Enter')
+    await page.locator(tool === 'copies' ? '#query' : '#drop').evaluate((area) => {
+      const data = new DataTransfer()
+      data.items.add(new File(['{}'], 'second.json'))
+      area.dispatchEvent(new DragEvent('drop', { dataTransfer: data, bubbles: true }))
+    })
+    await expect(page.locator('#progress')).toContainText('Drop again')
+    await page.locator('#stop').press('Enter')
+    await expect(page.locator('#progress')).not.toContainText('Drop again')
+  })
+}
