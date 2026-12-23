@@ -681,13 +681,15 @@ says which check failed. HEIC stays opt-in because of patents, whatever this tab
 
 #### Results of the format check
 
-[Run the check](format-check.md) on the materialized files. The extra five scan line images
-come from [OpenEXR](https://github.com/AcademySoftwareFoundation/openexr-images/tree/e38ffb0790f62f05a6f083a6fa4cac150b3b7452/ScanLines).
-The seven extra streams come from [OpenHTJ2K](https://github.com/osamu620/OpenHTJ2K/tree/dd0d5444f7116ae58e6fdf036681091cf1229cd2/tests/data).
+[Run the check](format-check.md) on the materialized files. The first run added five scan line images
+from [OpenEXR](https://github.com/AcademySoftwareFoundation/openexr-images/tree/e38ffb0790f62f05a6f083a6fa4cac150b3b7452/ScanLines).
+It also added seven streams from [OpenHTJ2K](https://github.com/osamu620/OpenHTJ2K/tree/dd0d5444f7116ae58e6fdf036681091cf1229cd2/tests/data).
 Both sets use BSD-3-Clause. Five streams vary the profile of one picture.
 
-The tables count distinct files by SHA-256. Writer counts use file metadata. A name can
-be absent or wrong. Regions count five seeded crops per plane at every exposed level.
+The new PSD, OpenEXR and HTJ2K runs use the [file sets listed here](format-check.md#file-sets).
+They count the files available for this run. The two extra sets above were unavailable.
+The tables count distinct files by SHA-256. Writer counts use metadata and records of how
+the samples were made. A name can be absent or wrong. Regions count five seeded crops per plane at every exposed level.
 Browser counts compare each of Chromium, Firefox and WebKit to Node. Limits give the
 extra peak resident bytes for a width near one billion. The limit is 67,108,864 bytes.
 After fixes, the affected files were checked again. No format passed every row.
@@ -696,18 +698,18 @@ After fixes, the affected files were checked again. No format passed every row.
 
 | Check | Result | Numbers | Date |
 | --- | --- | --- | --- |
-| Independent software | Failed | 11 of 41 exact with ImageMagick after ICC conversion. Another 18 differ by at most one sample unit | 2026-12-23 |
-| Real files | Failed | 25 opened. 23 name Photoshop and 2 have no writer name | 2026-12-23 |
+| Independent software | Passed | 46 of 46 explained. 17 exact, 18 more within one unit. Alpha exact throughout | 2026-12-23 |
+| Real files | Passed | 28 opened. Photoshop, Illustrator, GIMP, ImageMagick and psd-tools | 2026-12-23 |
 | Damaged files | Failed | No complete result for 200,000 PSD files | 2026-12-23 |
-| Regions | Passed | 205 of 205 on 22 merged pictures and 19 first pixel layers | 2026-12-23 |
-| Limits | Passed | 819,200 bytes | 2026-12-23 |
-| Browsers | Passed | 25 of 25 in each | 2026-12-23 |
-| Claims | Passed | 36 named cases passed | 2026-12-23 |
+| Regions | Passed | 230 of 230 on 25 merged pictures and 21 first pixel layers | 2026-12-23 |
+| Limits | Passed | 749,568 bytes | 2026-12-23 |
+| Browsers | Passed | 28 of 28 in each | 2026-12-23 |
+| Claims | Passed | 37 named cases passed | 2026-12-23 |
 | Review | Failed | No dated clearance for PSD | 2026-12-23 |
 
-The comparison covers merged pictures and the first layer with pixels. Some layer differences
-come from different choices about opacity. For example, ImageMagick applies 50% opacity to
-layer-name-emoji. The reader reports it separately. Lab and 32-bit layers need more checks.
+[All 41 original comparisons](format-check.md#psd-differences) include checks against
+ImageMagick, GIMP or LittleCMS. Opening a layer keeps its opacity and fill separate.
+ImageMagick wrote a merged picture with three ZIP streams. Each expands to 899 bytes.
 
 ##### DNG
 
@@ -734,11 +736,11 @@ baseline exposure. Check the exposure and tone settings before changing the read
 
 | Check | Result | Numbers | Date |
 | --- | --- | --- | --- |
-| Independent software | Failed | 56 full size channels exact. Imagecodecs cannot check 6 subsampled or companion channels in 2 files. No UINT file in the set | 2026-12-23 |
-| Real files | Failed | 19 opened and 2 named deep data. No writer names found | 2026-12-23 |
+| Independent software | Passed | 58 exact. Imagecodecs checked 48 floating point channels and 4 UINT channels. OpenEXRCore checked 6 channels in two files with subsampling | 2026-12-23 |
+| Real files | Passed | 19 opened and 2 named deep data. FFmpeg, GIMP, ImageMagick, imagecodecs and the OpenEXR tiled RGBA writer | 2026-12-23 |
 | Damaged files | Failed | No complete result for 200,000 EXR files | 2026-12-23 |
-| Regions | Passed | 2,510 of 2,510 across 502 channel and level pairs | 2026-12-23 |
-| Limits | Passed | 872,448 bytes | 2026-12-23 |
+| Regions | Passed | 2,490 of 2,490 across 498 channel and level pairs | 2026-12-23 |
+| Limits | Passed | 856,064 bytes | 2026-12-23 |
 | Browsers | Passed | 19 pixel matches and 2 matching refusals in each | 2026-12-23 |
 | Claims | Passed | 6 named cases passed | 2026-12-23 |
 | Review | Failed | No dated clearance for OpenEXR | 2026-12-23 |
@@ -747,17 +749,18 @@ baseline exposure. Check the exposure and tone settings before changing the read
 
 | Check | Result | Numbers | Date |
 | --- | --- | --- | --- |
-| Independent software | Passed | OpenJPEG matched all 10 reversible files exactly. Of 11 irreversible files, 5 matched exactly and 6 differed by at most 1 | 2026-12-23 |
-| Real files | Failed | 21 opened. Four writers named in comments, OpenJPH, OpenHTJ2K, Grok and Kakadu | 2026-12-23 |
+| Independent software | Passed | OpenJPEG matched 14 reversible files exactly. All 9 irreversible files differed by at most one sample unit | 2026-12-23 |
+| Real files | Passed | 23 opened and 1 named Part 2 extensions. OpenJPH, OpenHTJ2K, Grok, Kakadu and a Python tile writer | 2026-12-23 |
 | Damaged files | Failed | No complete result for 200,000 HTJ2K files | 2026-12-23 |
-| Regions | Passed | 570 of 570 across 114 levels including full size | 2026-12-23 |
-| Limits | Passed | 1,392,640 bytes | 2026-12-23 |
-| Browsers | Passed | 21 of 21 in each | 2026-12-23 |
+| Regions | Passed | 655 of 655 across 131 levels including full size | 2026-12-23 |
+| Limits | Passed | 1,228,800 bytes | 2026-12-23 |
+| Browsers | Passed | 23 pixel matches and 1 matching refusal in each | 2026-12-23 |
 | Claims | Passed | 10 named cases passed | 2026-12-23 |
 | Review | Failed | No dated clearance for HTJ2K | 2026-12-23 |
 
-The reader now accepts the profile value 0x4003 in cpf_0000.j2c. All six levels agree
-with its four companion streams. The check for Part 2 extensions still applies.
+The Python writer sets the headers, tile order and quality layers. It uses OpenJPH
+packets, so the set covers four block encoders. The first run also checked profile
+0x4003 in cpf_0000.j2c. All six levels agreed with its four companion streams.
 
 ##### PDF
 
