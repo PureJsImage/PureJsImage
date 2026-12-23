@@ -50,7 +50,7 @@ console.log(failed, notes)
 For JSON, run
 `purejsimage copies photos --of detail.jpg --index photos.index`.
 Add `--max-checks 200` when a note says that candidates were not checked. Add `--sheet NEW.png`,
-or `sheet: true` in code for `report.sheet.bytes`, to see up to 20 places next to your picture.
+or `sheet: true` for `report.sheet.bytes`. A sheet needs a match and shows up to 20 places.
 
 `places` starts with the closest agreement. Each `picture` is a [picture address](https://github.com/PureJsImage/PureJsImage/blob/main/docs/picture-addresses.md).
 A folder gives absolute paths. A list gives back the paths, bytes or files you passed.
@@ -122,14 +122,14 @@ For example, `findCopies([{ file, dataset: 2 }], { of: crop })` checks just
 that figure. A bare PDF includes its scanned pages and the figures on other pages.
 Group and link names stay relative to the folder.
 
-A note names a file with more than 4096 entries. Set `maxEntriesPerFile` or
-`--max-entries` up to 65536. JPEGs over four megapixels and PDF pages over one
+The search reads up to 4096 entries per file and notes any it skips. Raise
+`maxEntriesPerFile` or `--max-entries` to 65536. A lower limit keeps entries already indexed. JPEGs over four megapixels and PDF pages over one
 are read smaller and have `reduced: true`. They match by bytes or view, not
 exact pixels.
 
 ## Read the links
 
-Check `failed` and `notes` first. Other files still get compared. `files` has
+Check `failed` and `notes` first. `files` has
 the dimensions, `format` and `byteLength`. A standard JPEG quantization table can
 give an estimate in `jpegQuality`. When known, `exifDate` gives the original,
 digitized or modified time, in that order. No time zone is assumed.
@@ -162,24 +162,25 @@ starting at the top left of `from`. A scale of 2 doubles the length of a side.
 the turn. `same` is the fraction of blocks with detail that agree. `share` is
 the fraction of the whole source view covered by agreeing blocks.
 
-A group contains files connected by copy links. Its name is the first file
-name in sort order. Two group members can be connected through another file.
+Copy links join a group, sometimes through another file. The first name in sort order names it.
 `shared` and `variant` links do not join groups. A common crop cannot join two such pages.
 When crops on one sheet have no common area, their positions stay in `links` only.
 Visual matches use brightness and can miss color changes, tiny crops and pictures
 with little unique detail.
+
+After 12 separate shots in one stack, grouping skips further pairs within it. Exact copies still count.
 
 ### Separate shots
 
 A `separate-shot` link has a `reason` and keeps the pair apart. The check looks
 for different capture times, camera image numbers or raw picture dimensions. In
 another photo of a scene, near and far things also move by different amounts.
-The search measures this at any size, in a crop, a turned picture or a page. For
+The search measures this in crops, turned pictures and pages. For
 photos of the same size it compares up to 64 patches of 24 by 24 pixels too.
 
 Edits and changed metadata can trigger this warning. Two shots from the same spot
 can still end up together. A copy has a `reason` when it is too small to tell, or
-when its parts moved a little. Keep the originals until you have seen the files.
+when its parts moved a little. Keep the originals until you check.
 
 ## Scientific files
 
