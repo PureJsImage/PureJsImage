@@ -130,8 +130,8 @@ export function start() {
 
   if (copies) {
     element('stop').onclick = stop
-    dispose = startCopies(job, say, () => {
-      canRun = true
+    dispose = startCopies(job, say, (ready) => {
+      canRun = ready
     })
     return
   }

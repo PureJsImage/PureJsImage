@@ -225,3 +225,22 @@ test('folder picker keeps paths and a new collection lists layers and TIFF pages
   await expect(page.locator('#places')).toContainText('Layer 3')
   await expect(page.locator('#places')).toContainText('TIFF page 2')
 })
+
+test('rejecting a new collection clears the old files and retry action', async ({ page }) => {
+  await page.goto('/copies/')
+  const picker = page.locator('#files')
+  await picker.setInputFiles(`${files}/before.png`)
+  await ready(page)
+  const file = {
+    name: 'same.png',
+    mimeType: 'image/png',
+    buffer: await readFile(`${files}/after.png`),
+  }
+  await picker.setInputFiles([file, file])
+  await expect(page.locator('#message')).toContainText('Two names overlap')
+  await expect(page.locator('#run')).toBeHidden()
+  await expect(page.locator('#addresses')).toBeEmpty()
+  await page.locator('#groups').press('Enter')
+  await expect(page.locator('#message')).toContainText('Choose a folder')
+  await expect(page.locator('#answer')).toBeHidden()
+})

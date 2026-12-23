@@ -36,7 +36,11 @@ async function samples(signal: AbortSignal) {
     }),
   )
 }
-export function startCopies(job: Job, say: (text: string) => void, ready: () => void) {
+export function startCopies(
+  job: Job,
+  say: (text: string) => void,
+  ready: (value: boolean) => void,
+) {
   let files: readonly LocalFile[] = []
   let index = new File([], 'copies.index')
   let of: File | undefined
@@ -87,19 +91,24 @@ export function startCopies(job: Job, say: (text: string) => void, ready: () => 
   }
   function collect(get: (signal: AbortSignal) => Promise<readonly LocalFile[]>, sample = false) {
     void job(async (client, signal) => {
+      ready(false)
+      files = []
+      index = new File([], 'copies.index')
+      if (of === crop || sample) question()
+      crop = undefined
+      element('crop').hidden = true
+      element('addresses').replaceChildren()
       say('Listing files…')
       const selected = await get(signal)
       signal.throwIfAborted()
       if (!selected.length) throw new Error('Choose a folder with pictures in it.')
       files = selected
-      index = new File([], 'copies.index')
       crop = sample ? files.find((f) => f.name === 'crop.jpg')?.input : undefined
       element('crop').hidden = !crop
-      if (sample) question()
       element('addresses').textContent = sample
         ? 'Sample · Galaxy and satellite views'
         : `${files.length} file${files.length === 1 ? '' : 's'} selected`
-      ready()
+      ready(true)
       await run(client)
     })
   }
