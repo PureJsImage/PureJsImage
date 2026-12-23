@@ -134,7 +134,7 @@ function nudged(
   for (let y = (place.top - y0) / part; y < (place.bottom - y0) / part; y++)
     for (let x = (place.left - x0) / part; x < (place.right - x0) / part; x++) {
       const i = y * across + x
-      most = Math.max(most, Number(left[i]) / (still + edge * Number(contrast[i])))
+      most = Math.max(most, Number(left[i]) / expected(still, edge, Number(contrast[i])))
     }
   return most
 }
@@ -142,6 +142,13 @@ function nudged(
 /** The usual difference that is left counts as 1. A change needs more than this. */
 const limit = 1.7
 const tintLimit = 2
+
+// In detailed windows add the variances of grain and edge error. On smooth
+// paper a change in lighting can move the whole window in the same direction.
+function expected(still: number, edge: number, contrast: number) {
+  const detail = edge * contrast
+  return contrast > 15 ? Math.sqrt(still * still + detail * detail) : still + detail
+}
 
 /**
  * Windows that differ more than the others with the same contrast. `mark` gets every pixel of the
@@ -172,7 +179,7 @@ export function findPlaces(
   // A shift of a tenth of a pixel is always possible.
   const usual = { still, edge: Math.max(0.15, 2 * middle(busy, 0.75)) }
   const colors = Math.ceil(width / side)
-  const strength = (i: number) => Number(left[i]) / (usual.still + usual.edge * Number(contrast[i]))
+  const strength = (i: number) => Number(left[i]) / expected(still, usual.edge, Number(contrast[i]))
   const tint = (i: number) =>
     contrast[i] || left[i]
       ? Number(tints[colorCell(colors, (i % across) * part, Math.floor(i / across) * part)])
@@ -198,7 +205,7 @@ export function findPlaces(
         first += (Number(forward[p]) - q) ** 2
         second += (Number(back[q]) - p) ** 2
       }
-    const allowed = limit * (still + usual.edge * Number(contrast[i]))
+    const allowed = limit * expected(still, usual.edge, Number(contrast[i]))
     return Math.max(first, second) < (3 * part * allowed) ** 2
   }
   let found = 0

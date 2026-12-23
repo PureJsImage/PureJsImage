@@ -303,3 +303,23 @@ it('keeps a colored mark on a page that lost other colors', async () => {
   expect(table.report).not.toContain('has no colors')
   expect(table.rowCount).toBeGreaterThan(1)
 })
+
+it('finds a thin line through strokes after blur and compression', async () => {
+  const width = 256
+  const height = 192
+  const raw = { width, height, channels: 3 as const }
+  const data = new Uint8Array(width * height * 3)
+  for (let y = 0, i = 0; y < height; y++)
+    for (let x = 0; x < width; x++, i += 3)
+      data.fill(x % 10 < 3 && y % 22 < 12 ? 30 : 240, i, i + 3)
+  const before = await sharp(data, { raw }).png().toBuffer()
+  data.fill(140, 3 * (69 * width + 84), 3 * (69 * width + 142))
+  const after = await sharp(data, { raw })
+    .blur(0.7)
+    .linear(0.76, 15)
+    .jpeg({ quality: 82 })
+    .toBuffer()
+  const table = await openImage(before).compare({ with: after }).table()
+  expect(table.rowCount).toBe(2)
+  expect(table.row(1)).toMatchObject({ x: 80, y: 64, width: 64, height: 8 })
+})
