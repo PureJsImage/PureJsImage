@@ -5,6 +5,7 @@ import { build } from 'esbuild'
 import sharp from 'sharp'
 import { encodeGsf } from '../src/scientific/formats/gsf.ts'
 import { figureCrop } from '../tests/helpers/copy-figure.ts'
+import { sheet } from '../tests/helpers/cutout.ts'
 import { maskedScan } from '../tests/helpers/pdf-ink.ts'
 
 async function load(page: Page) {
@@ -123,4 +124,21 @@ test('checks a page with a JPEG 2000 ink layer from a saved index', async ({ pag
     { bytes: Array.from(new Uint8Array(await file.arrayBuffer())), clip: Array.from(of) },
   )
   expect(result).toEqual({ page: 1, same: 1, reused: 1 })
+})
+
+test('places a small cutout on dark paper and explains how to search for it', async ({ page }) => {
+  const { part, page: paper } = await sheet('black', 1)
+  const result = await page.evaluate(
+    async ([a, b]) => {
+      const original = Uint8Array.from(a ?? [])
+      const whole = Uint8Array.from(b ?? [])
+      const found = await library.locate(original, { in: whole })
+      const { notes } = await library.findCopies([original, whole])
+      return { center: found.answer === 'yes' ? found.toWhole(72, 122) : undefined, notes }
+    },
+    [Array.from(part), Array.from(paper)],
+  )
+  expect(result.center?.x).toBeCloseTo(158, 0)
+  expect(result.center?.y).toBeCloseTo(240, 0)
+  expect(result.notes.join(' ')).toContain('of:')
 })

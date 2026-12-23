@@ -405,6 +405,13 @@ async function scanInputs(
     report.files = entries.map((e) => e.facts)
     report.links = catalog.links
     report.groups = groups(entries, catalog.links)
+    if (
+      entries.length > 1 &&
+      entries.some(({ facts }) => Math.max(facts.width, facts.height) >= 320)
+    )
+      report.notes.push(
+        'Groups can miss small pictures on a page. Search originals with { of: pageCrop }.',
+      )
   }
   await verify?.()
   throwIfAborted(options.signal)

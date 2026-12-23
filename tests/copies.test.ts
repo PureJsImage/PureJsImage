@@ -16,6 +16,7 @@ import { extract, inspect, preview, scan } from '../src/inspect/node.ts'
 import { nodeRuntime } from '../src/node-runtime.ts'
 import { Uint8ArraySink } from '../src/sink.ts'
 import { figureCrop } from './helpers/copy-figure.ts'
+import { sheet } from './helpers/cutout.ts'
 import { editedPair } from './helpers/locate.ts'
 import { gray, objects, parts, pdf, streamObject } from './helpers/pdf.ts'
 import { maskedScan } from './helpers/pdf-ink.ts'
@@ -1121,4 +1122,10 @@ it('leaves room for a corner match among scans with the same layout', async () =
   const report = await browserCopies([...scans, original], { of, maxChecks: 9 })
   expect(report.failed).toEqual([])
   expect(report.places.map((p) => p.picture.file)).toEqual([original])
+})
+
+it('explains how to search for a small object when grouping pictures', async () => {
+  const { part, page } = await sheet('white', 1)
+  const report = await findCopies([part, page])
+  expect(report.notes.join(' ')).toMatch(/small pictures on a page.*of:/)
 })
