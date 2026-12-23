@@ -4,8 +4,17 @@ All notable changes to PureJsImage are documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- `purejsimage view FILE`, and `openView` in code, for coding agents and models that look at
+  pictures. It writes an overview that the model gets without further shrinking. The JSON says what
+  is too small to see, gives the formula from the picture to pixels of the file, and names the
+  command that shows a part at full size. See [docs/view.md](docs/view.md).
+
 ### Changed
 
+- `preview`, `extract` and `openImage` take the first page of a TIFF with several gray pages of one
+  size when none is named, as they do for time and depth. The result says which page it is.
 - `inspect`, `convert` and `openImage` say what a file is when it is no image: empty, a Git LFS
   pointer, an HTML page or JSON text. Such files often carry the name of an image.
 - `crop()` with a missing or wrong number names its options: `x`, `y`, `width` and `height`.

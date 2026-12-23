@@ -15,12 +15,31 @@ const mimeType = 'application/octet-stream'
 /** Between strips. */
 const between = [128, 128, 128, 255] as const
 
+/** Whether the first value of some pixel is missing. A picture shows it black, like a low one. */
+function hasHoles(tile: ViewTile, part: Area) {
+  const { data, components } = tile.pixels()
+  const [{ missing = [] } = {}] = components
+  const float = data instanceof Float32Array || data instanceof Float64Array
+  if (!float && !missing.length) return false
+  const step = components.length
+  for (let y = part.y; y < part.y + part.height; y++) {
+    const end = step * (y * tile.width + part.x + part.width)
+    for (let i = step * (y * tile.width + part.x); i < end; i += step) {
+      const value = data[i] ?? 0
+      if (float && !Number.isFinite(value)) return true
+      for (let m = 0; m < missing.length; m++) if (value === missing[m]) return true
+    }
+  }
+  return false
+}
+
 /** A rectangle of a level as an image. It reads one row of tiles at a time. */
 function tilesAsImage(
   view: ImageView,
   level: number,
   area: Area,
-  seen: (tile: ViewTile) => void,
+  /** Gets each tile, and the rectangle of it that is drawn. */
+  seen: (tile: ViewTile, part: Area) => void,
 ): ImageCodec {
   const { tileSize } = view
   const { width, height } = area
@@ -35,9 +54,10 @@ function tilesAsImage(
       for (let column = Math.floor(area.x / tileSize); column * tileSize < right; column++) {
         const read = async () => {
           const tile = await view.tile({ level, x: column, y: row })
-          seen(tile)
           const start = Math.max(area.x, column * tileSize)
           const end = Math.min(right, column * tileSize + tile.width)
+          const from = { x: start - column * tileSize, y: top - row * tileSize }
+          seen(tile, { ...from, width: end - start, height: rows })
           for (let y = 0; y < rows; y++) {
             const from = 4 * ((top - row * tileSize + y) * tile.width + start - column * tileSize)
             const line = tile.rgba.subarray(from, from + 4 * (end - start))
@@ -83,6 +103,8 @@ export interface Drawn {
   readonly height: number
   readonly rgba: Uint8Array
   readonly tile: ViewTile | undefined
+  /** Some sample in the picture is missing in the file. */
+  readonly holes: boolean
 }
 
 /**
@@ -98,6 +120,7 @@ export async function drawPieces(
   const level = levelFor(view, scale)
   const size = view.levels[level] ?? { width: view.width, height: view.height, scale: 1 }
   let tile: ViewTile | undefined
+  let holes = false
   let rgba: Uint8Array | undefined
   for (const { area, at } of pieces) {
     const x = Math.floor((area.x - origin.x) / size.scale)
@@ -108,8 +131,9 @@ export async function drawPieces(
       width: Math.min(size.width - x, Math.ceil(area.width / size.scale)),
       height: Math.min(size.height - y, Math.ceil(area.height / size.scale)),
     }
-    const codec = tilesAsImage(view, level, part, (made) => {
+    const codec = tilesAsImage(view, level, part, (made, drawn) => {
       tile ??= made
+      holes ||= hasHoles(made, drawn)
     })
     const library = createImageLibraryForPlatform([codec], platform)
     const opened = await library.open(new Uint8Array(1), { limits })
@@ -134,5 +158,5 @@ export async function drawPieces(
         4 * ((at.y + row) * width + at.x),
       )
   }
-  return { width, height, rgba: rgba ?? new Uint8Array(0), tile }
+  return { width, height, rgba: rgba ?? new Uint8Array(0), tile, holes }
 }

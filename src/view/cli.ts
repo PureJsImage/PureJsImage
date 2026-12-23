@@ -26,6 +26,7 @@ const selection = {
   at: { type: 'string', multiple: true },
   channel: string,
   frame: string,
+  component: string,
   kind: string,
   stored: { type: 'boolean' },
   reader: string,
@@ -77,6 +78,9 @@ async function viewOptions(values: Values, name: string, signal: AbortSignal) {
     name,
     ...(known ? { kind: known } : {}),
     ...(stored ? { stored } : {}),
+    ...(values.component === undefined
+      ? {}
+      : { component: indexArgument(values.component, '--component') }),
     ...(values.for === undefined ? {} : { for: values.for }),
     ...(values['max-edge'] === undefined
       ? {}
@@ -106,6 +110,7 @@ function outputName(file: string, values: Values, { mimeType }: ViewPicture) {
     ...(values.at ?? []).map((text) => text.replace('=', '')),
     ...(values.channel ? [`c${values.channel}`] : []),
     ...(values.frame ? [`f${values.frame}`] : []),
+    ...(values.component ? [`v${values.component}`] : []),
     ...(zoom ?? []),
   ]
   return `${[stem.slice(0, 100), 'view', ...parts].join('-')}.${mimeType === 'image/png' ? 'png' : 'jpg'}`
@@ -181,7 +186,7 @@ const flagMessage = (message: string) =>
       .replace(/"at", such as \{ "([\w-]+)": (\d+) \}/gu, '--at $1=$2')
       .replace(/"range" to \[(\S+), (\S+)\]/gu, '--range $1,$2'),
   )
-    .replace(/"(for|range|background|frame|channel)"/gu, '--$1')
+    .replace(/"(for|range|background|frame|channel|component)"/gu, '--$1')
     .replaceAll('"maxEdge"', '--max-edge')
     .replaceAll('"maxTokens"', '--max-tokens')
 

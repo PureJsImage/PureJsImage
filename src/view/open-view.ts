@@ -1,3 +1,5 @@
+import { checkProgram, type ProgramStep } from '../blocks/check.ts'
+import { connector } from '../blocks/connect.ts'
 import { checkKeys } from '../blocks/definitions.ts'
 import { checkedOpen, inputOf, type OpenOptions } from '../blocks/entry.ts'
 import { northFirst } from '../blocks/shared/turn.ts'
@@ -52,6 +54,8 @@ export interface OpenViewOptions
    * get one range from the whole image, and every part keeps it.
    */
   readonly range?: Range
+  /** Which value of each pixel to show, such as one band of a satellite image. Counts from 0. */
+  readonly component?: number
   /** `#rrggbb` behind transparent pixels. Without it, white, black or gray, whichever shows more. */
   readonly background?: string
 }
@@ -134,7 +138,7 @@ const mostTiles = 40
 const readable = 6
 
 const sizeOptions = ['for', 'maxEdge', 'maxTokens'] as const
-const ownOptions = [...sizeOptions, 'range', 'background', 'store'] as const
+const ownOptions = [...sizeOptions, 'range', 'component', 'background', 'store'] as const
 const openFields = [
   'reader',
   'dataset',
@@ -158,6 +162,17 @@ function usualRange({ image: { kind, type }, components, ranges }: Step): Range 
   if (kind === 'mask' || kind === 'labels') return [0, 1]
   if (kind === 'color') return ranges?.[0]
   return type === 'uint8' && !components[0]?.conversion ? (ranges?.[0] ?? [0, 255]) : undefined
+}
+
+/** What the file holds next to this picture. */
+function othersOf({ advice = [], components, image: { kind } }: Step): readonly string[] {
+  const texts = advice.map(({ text }) => text)
+  const values = components.filter((item) => item.kind !== 'alpha').length
+  if (kind !== 'values' || values < 2) return texts
+  return [
+    ...texts,
+    `Each pixel has ${values} values, and none was chosen. This is number 0. Choose one with "component", from 0 to ${values - 1}.`,
+  ]
 }
 
 /** What a view is told about the range. Colors can have a range for each channel in the file. */
@@ -244,11 +259,13 @@ export class Viewer {
   readonly size: ModelSize
   readonly notes: readonly string[]
   readonly #file: OpenFile
+  /** Takes one value of each pixel, when that was asked for. */
+  readonly #program: readonly ProgramStep[]
   readonly #platform: FormatPlatform
   readonly #name: string
   readonly #store: ViewSettings['store']
-  /** Other images of the file that nobody asked for. */
-  readonly #others: string
+  /** Other images and values of the file that nobody asked for. */
+  readonly #others: readonly string[]
   /** Black and white of the type. Omitted for values that get a range from the whole image. */
   readonly #usual: Range | undefined
   /** How a view gets its range when none was measured or given. */
@@ -264,6 +281,7 @@ export class Viewer {
 
   private constructor(
     file: OpenFile,
+    program: readonly ProgramStep[],
     platform: FormatPlatform,
     step: Step,
     grid: Grid,
@@ -273,13 +291,14 @@ export class Viewer {
   ) {
     const { name = 'the file', store, background } = options
     this.#file = file
+    this.#program = program
     this.#platform = platform
     this.grid = grid
     this.size = modelSize(options)
     this.notes = notes
     this.#name = name
     this.#store = store
-    this.#others = (step.advice ?? []).map(({ text }) => text).join(' ')
+    this.#others = othersOf(step)
     this.#kind = step.image.kind
     this.#usual = usualRange(step)
     this.#natural = naturalRange(step)
@@ -297,7 +316,7 @@ export class Viewer {
   ): Promise<Viewer> {
     if (!isObject(options)) throw invalidInput('Pass the options as an object.')
     checkKeys(options, [...ownOptions, ...openFields, ...inputFields], 'view option')
-    const { store, background } = options
+    const { store, background, component } = options
     // Wrong options fail before the file is read.
     modelSize(options)
     const range = rangeOption(options.range)
@@ -305,13 +324,17 @@ export class Viewer {
       throw invalidInput('Set "background" to a color such as "#ffffff".')
     if (store !== undefined && store !== 'memory' && store !== 'disk')
       throw invalidInput('Set "store" to "memory" or "disk".')
+    if (component !== undefined && (!Number.isSafeInteger(component) || component < 0))
+      throw invalidInput('Set "component" to a whole number from 0.')
+    const program =
+      component === undefined ? [] : checkProgram([{ component: { index: component } }])
     const own = new Set<string>([...ownOptions, ...inputFields])
     const open = Object.fromEntries(Object.entries(options).filter(([key]) => !own.has(key)))
     const { file: named, run } = inputOf(options)
     const select = { ...checkedOpen(open), ...named, ...run }
     const file = await OpenFile.open({ ...input, select })
     try {
-      const step = file.sources.source(file.main).step(1)
+      const step = await connector(file.sources, file.main)({ steps: program })
       const session = await file.sources.session(file.main)
       const photo = usesCodec(session, planeChoice(file.main.select).select)
       const { orientation = 1 } = photo?.metadata ?? {}
@@ -331,14 +354,14 @@ export class Viewer {
         range: range ?? naturalRange(step),
       }
       if (keep)
-        whole = await viewOf(file, { steps: [] }, settings).catch((error) => {
+        whole = await viewOf(file, { steps: program }, settings).catch((error) => {
           if (!isLimit(error) || store === 'disk') throw error
           notes.push(
             'Smaller copies of this image do not fit in memory, so every picture reads the file again. Set "store" to "disk" to keep them in a temporary file.',
           )
           return undefined
         })
-      return new Viewer(file, await input.platform(), step, grid, whole, notes, options)
+      return new Viewer(file, program, await input.platform(), step, grid, whole, notes, options)
     } catch (error) {
       await file.close()
       throw error
@@ -348,7 +371,7 @@ export class Viewer {
   /** The range of a measured image, from the same smaller copy that a view of all of it uses. */
   async #findRange() {
     const settings = { tileSize, scale: Number.POSITIVE_INFINITY, range: 'auto' as const }
-    const view = await viewOf(this.#file, { steps: [] }, settings)
+    const view = await viewOf(this.#file, { steps: this.#program }, settings)
     try {
       this.#learn(await view.tile({ level: view.levels.length - 1, x: 0, y: 0 }))
     } finally {
@@ -374,7 +397,7 @@ export class Viewer {
     const measured = !this.#usual && !this.#range
     if (this.#photo && !measured && piece && !more.length) {
       const { width, height } = plan.scale < 1 ? area : plan
-      const steps = [photoPart({ width, height })]
+      const steps = [photoPart({ width, height }), ...this.#program]
       const settings = { tileSize, range: this.#range ?? this.#natural, scale: 1 }
       const view = await viewOf(this.#file, { steps, ...open }, settings)
       const pieces = [{ area: { x: 0, y: 0, width, height }, at: piece.at }]
@@ -384,7 +407,7 @@ export class Viewer {
     if (!all && measured) await this.#findRange()
     const range = this.#range ?? this.#natural
     const settings = { tileSize, store: this.#store, range, scale: plan.scale }
-    const view = await viewOf(this.#file, { steps: [], ...open }, settings)
+    const view = await viewOf(this.#file, { steps: this.#program, ...open }, settings)
     return { view, origin: area, plan, close: () => view.close() }
   }
 
@@ -392,7 +415,7 @@ export class Viewer {
     const source = await this.#source(area, plan)
     try {
       const { view, origin } = source
-      const { rgba, tile } = await drawPieces(view, origin, source.plan, this.#platform)
+      const { rgba, tile, holes } = await drawPieces(view, origin, source.plan, this.#platform)
       if (tile && !this.#usual) this.#learn(tile)
       const transparent = isTransparent(rgba)
       // Every later picture has the background of the first one.
@@ -400,6 +423,7 @@ export class Viewer {
       const background = this.#background ?? '#ffffff'
       return {
         tile,
+        holes,
         flat: flattened(rgba, background),
         background: transparent ? background : undefined,
       }
@@ -421,7 +445,7 @@ export class Viewer {
     if (!this.#range || !old) return !!this.#range
     const settings = { tileSize, store: this.#store, range: this.#range }
     // The new view takes the copies of the old one, which must still be there.
-    this.#whole = await viewOf(this.#file, { steps: [] }, settings)
+    this.#whole = await viewOf(this.#file, { steps: this.#program }, settings)
     await old.close()
     return true
   }
@@ -446,7 +470,7 @@ export class Viewer {
     }
     // A part that is dark says nothing about the whole image, and the overview does.
     if (!region || this.#range) this.#unsure = false
-    const { tile, flat, background } = drawn
+    const { tile, holes, flat, background } = drawn
     const { bytes, mimeType } = await encodeShown(flat, plan, this.#platform, format)
     const [black, white] = (this.#range && tile?.range) ?? []
     const unit = tile?.range && tile.pixels().components[0]?.unit
@@ -464,7 +488,7 @@ export class Viewer {
       region: Object.freeze(mirrored(grid, area)),
       scale,
       shows: this.#shows(mirrored(grid, area), plan, background),
-      hidden: this.#hidden(area, plan, range, seen),
+      hidden: this.#hidden(area, plan, range, seen, holes),
       position: formulas(grid, pieces),
       ...(range ? { range } : {}),
       ...(background ? { background } : {}),
@@ -508,7 +532,13 @@ export class Viewer {
     return ` It is dark: 99% of the values are at most ${top} of ${white}. Set "range" to ${range} to see more in the dark parts.`
   }
 
-  #hidden(area: Area, { scale }: Arrangement, range: ViewPicture['range'], seen: Span) {
+  #hidden(
+    area: Area,
+    { scale }: Arrangement,
+    range: ViewPicture['range'],
+    seen: Span,
+    holes: boolean,
+  ) {
     const { grid } = this
     const all = area.width === grid.width && area.height === grid.height
     const small =
@@ -523,7 +553,8 @@ export class Viewer {
     const cut = range
       ? ` All values up to ${value(Math.min(black, white))} are ${below}, and all from ${value(Math.max(black, white))} are ${above}.`
       : ''
-    return [small + cut + this.#dark(seen), ...(this.#others ? [this.#others] : [])].join(' ')
+    const missing = holes ? ' Samples that are missing in the file are black too.' : ''
+    return [small + cut + missing + this.#dark(seen), ...this.#others].join(' ')
   }
 
   /** All parts at full size. */

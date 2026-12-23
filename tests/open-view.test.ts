@@ -173,6 +173,47 @@ describe('openView', () => {
     await fixed.close()
   })
 
+  it('says what else the file holds, and that missing samples look black', async () => {
+    const values = tiff({
+      width: 700,
+      height: 500,
+      channels: 5,
+      type: 'float32',
+      sample: (x, y, channel) => (channel ? 1000 + y : x < 100 && y < 100 ? Number.NaN : x),
+    })
+    const view = await openView(values)
+    expect(view.overview.range?.white).toBeCloseTo(693, -1)
+    expect(view.hidden).toMatch(
+      /Samples that are missing in the file are black too. Each pixel has 5 values.*This is number 0/u,
+    )
+    const whole = await view.zoom({ x: 100, y: 100, width: 300, height: 300 })
+    expect(whole.hidden).not.toContain('missing')
+    await view.close()
+    const second = await openView(values, { component: 1 })
+    expect(second.overview.range?.black).toBeCloseTo(1005, -1)
+    expect(second.hidden).not.toMatch(/missing|none was chosen/u)
+    await second.close()
+
+    // Two pages of the same size. The first one is shown, as for positions along time.
+    const page = (background: string) =>
+      sharp({ create: { width: 40, height: 30, channels: 3, background } })
+        .png()
+        .toBuffer()
+    const both = await Promise.all([page('#282828'), page('#a0a0a0')])
+    const pages = await sharp(both, { join: { animated: true } })
+      .extractChannel(0)
+      .toColourspace('grey16')
+      .tiff()
+      .toBuffer()
+    const first = await openView(pages)
+    expect(first.hidden).toContain('The file has 2 positions along frame, and none was chosen.')
+    await first.close()
+    const chosen = await openView(pages, { at: { frame: 1 } })
+    expect(chosen.overview.range?.black).toBe(4 * Number(first.overview.range?.black))
+    expect(chosen.hidden).not.toContain('none was chosen')
+    await chosen.close()
+  })
+
   it('shows small numbers in bytes that would all look black', async () => {
     const classes = tiff({
       width: 900,
