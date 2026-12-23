@@ -838,6 +838,19 @@ reports decoded pixels avoided, runtime, absolute peak RSS, MAE, and PSNR. The
 checked-in result is
 [`jpeg-scaled-idct-2026-08-08.md`](results/jpeg-scaled-idct-2026-08-08.md).
 
+To compare baseline JPEG thumbnails across revisions, run the same worker on
+the two checked-in fixtures. The worker warms up once before timing the resize.
+
+```sh
+for size in 12 24; do
+  node --expose-gc benchmark/jpeg/scaled-idct-worker.ts scaled 256 \
+    "benchmark/corpus/files/hdr-surgery-synthetic-${size}mp.jpg"
+done
+```
+
+Check that `scaleDenominator` is 8 and `outputSha256` matches across revisions
+before comparing `wallMilliseconds` and `maximumRssBytes`.
+
 Measure chroma interpolation quality against Sharp/libvips/libjpeg and compare full versus
 restart-aware crop decoding in isolated cold and warm workers:
 

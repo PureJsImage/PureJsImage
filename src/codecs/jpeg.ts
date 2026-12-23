@@ -15,10 +15,16 @@ import type { PixelBlock } from '../pixel.ts'
 import type { ImageSink } from '../sink.ts'
 import { type ImageSource, SourceReader } from '../source.ts'
 import { uint16BigEndian } from './helpers.ts'
-import type { BaselineJpeg, JpegCoefficientRenderImage, JpegRegion } from './jpeg-baseline.ts'
+import type {
+  BaselineJpeg,
+  JpegCoefficientRenderImage,
+  JpegRegion,
+  ThumbnailDecoder,
+} from './jpeg-baseline.ts'
 import { decodeJpeg } from './jpeg-decoder-entry.ts'
 import { jpegRasterInput, standaloneMarkers } from './jpeg-input.ts'
 import { isJpegExif } from './jpeg-metadata.ts'
+import { decodeThumbnail } from './jpeg-thumbnail.ts'
 
 export interface JpegAccelerationRequest {
   readonly jpeg: BaselineJpeg
@@ -166,17 +172,24 @@ const referenceEncoder = guardPixelEncoder(async (sink, request) => {
   return createBaselineJpegEncoder(sink, request)
 })
 
-export const jpegCodec: ImageCodec = {
-  ...jpegRasterInput,
-  preservedMetadata: jpegPreservedMetadata,
-  async jpegCoefficients(...args) {
-    const { jpegCoefficientPlan } = await import('./jpeg-lossless-plan.ts')
-    return jpegCoefficientPlan(...args)
-  },
-  createEncoder: referenceEncoder.guarded,
+// The JPEG XL examples only need the standard JPEG reader and encoder
+export const createJpegCodec = (thumbnail?: ThumbnailDecoder): ImageCodec => {
+  const codec: ImageCodec = {
+    ...jpegRasterInput,
+    createDecoder: (source, limits, options) => decodeJpeg(source, limits, options, [], thumbnail),
+    preservedMetadata: jpegPreservedMetadata,
+    async jpegCoefficients(...args) {
+      const { jpegCoefficientPlan } = await import('./jpeg-lossless-plan.ts')
+      return jpegCoefficientPlan(...args)
+    },
+    createEncoder: referenceEncoder.guarded,
+  }
+  referenceEncoder.register(codec)
+  referenceJpegCodecs.set(codec, { ...codec })
+  return codec
 }
-referenceEncoder.register(jpegCodec)
-referenceJpegCodecs.set(jpegCodec, { ...jpegCodec })
+
+export const jpegCodec = /* @__PURE__ */ createJpegCodec(decodeThumbnail)
 
 export { inspectJpegCodestream, type JpegCodestreamInspection } from './jpeg-codestream.ts'
 
@@ -196,7 +209,7 @@ export const accelerateJpegCodec = (
       source: ImageSource,
       limits: ImageLimits,
       options?: Readonly<DecoderOptions>,
-    ): Promise<ImageDecoder> => decodeJpeg(source, limits, options, accelerations),
+    ): Promise<ImageDecoder> => decodeJpeg(source, limits, options, accelerations, decodeThumbnail),
     createEncoder: encoder.guarded,
   })
   encoder.register(accelerated)

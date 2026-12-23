@@ -916,6 +916,10 @@ const jpegPipeline = async (): Promise<BrowserWorkflowResult> => {
   if (result.format !== 'jpeg' || result.width !== 100 || result.height !== 120) {
     throw new Error(`JPEG pipeline output was ${result.format} ${result.width}x${result.height}`)
   }
+  const large = await fetchBytes('/demo-data/hdr-surgery-synthetic-12mp.jpg')
+  const thumbnail = await (await images.open(new Blob([large]))).resize({ width: 500 }).toRaw()
+  if (thumbnail.format !== 'rgb8' || crc32(thumbnail.data) !== 0x0aea4595)
+    throw new Error('Browser JPEG thumbnail pixels changed')
   return {
     detail: 'JPEG crop + resize + rotate + JPEG encode -> 100x120',
     outputBytes: output.size,

@@ -1,7 +1,7 @@
 import { throwIfAborted } from '../../../src/abort.ts'
 import { createImageLibrary } from '../../../src/browser.ts'
 import type { ImageCodec } from '../../../src/codec.ts'
-import { jpegCodec } from '../../../src/codecs/jpeg.ts'
+import { createJpegCodec } from '../../../src/codecs/jpeg.ts'
 import { jpegxlCodec } from '../../../src/codecs/jpegxl.ts'
 import { pngCodec } from '../../../src/codecs/png.ts'
 import { tiffCodec } from '../../../src/codecs/tiff.ts'
@@ -33,6 +33,8 @@ import {
   planJpegXlWorkbenchPreview,
 } from './jpegxl-workbench-types.ts'
 import { isDedicatedWorkerMessage } from './worker-message.ts'
+
+const jpegCodec = createJpegCodec()
 
 interface StoredInput {
   readonly generation: number

@@ -4,7 +4,7 @@ import {
   defaultImageLimits,
   type PixelColorSemantics,
 } from '../../../src/browser.ts'
-import { jpegCodec } from '../../../src/codecs/jpeg.ts'
+import { createJpegCodec } from '../../../src/codecs/jpeg.ts'
 import { jpegxlCodec } from '../../../src/codecs/jpegxl.ts'
 import { pngCodec } from '../../../src/codecs/png.ts'
 import { tiffCodec } from '../../../src/codecs/tiff.ts'
@@ -26,6 +26,8 @@ import {
 import { HttpRangeSource } from '../../../src/sources/http-range.ts'
 import { type JxlToolRequest, type JxlToolResponse, option } from './jpegxl-tool-types.ts'
 import { channelCount, nativePixels } from './jpegxl-workbench-pixels.ts'
+
+const jpegCodec = createJpegCodec()
 
 const limits = {
   ...defaultImageLimits,

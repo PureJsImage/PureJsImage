@@ -91,10 +91,9 @@ export function* walkJpegMarkers(
     scanIndex += 1
     while (offset < data.byteLength) {
       throwIfAborted(options.signal)
-      if (byte(data, offset) !== 0xff) {
-        offset += 1
-        continue
-      }
+      // Only 0xff can introduce a marker or a stuffed byte
+      offset = data.indexOf(0xff, offset)
+      if (offset < 0) throw invalidInput('JPEG is missing its end marker')
       if (offset + 1 >= data.byteLength) {
         throw invalidInput('JPEG entropy data is truncated')
       }

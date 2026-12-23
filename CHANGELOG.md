@@ -4,6 +4,11 @@ All notable changes to PureJsImage are documented in this file.
 
 ## [Unreleased]
 
+### Changed
+
+- Speed up large baseline JPEG thumbnails that decode at 1/8 scale. The decoder
+  still processes the image a few rows at a time.
+
 ## [0.29.0] - 2026-12-22
 
 ### Added

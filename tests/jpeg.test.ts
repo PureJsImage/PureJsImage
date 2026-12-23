@@ -661,6 +661,17 @@ describe('JPEG pixel pipeline', () => {
     },
   )
 
+  it('keeps exact 1/8 baseline pixels across entropy buffer refills', async () => {
+    const input = await readFile('benchmark/corpus/files/hdr-surgery-synthetic-12mp.jpg')
+    const { data } = await decodeRgb(input, 8)
+    expect(createHash('sha256').update(data).digest('hex')).toBe(
+      'aa06bf94f3ea2839e426cb75399e4ae5fb494d7b7f550ce2f953c3dfa2c87ad2',
+    )
+    await expect(decodeRgb(input.subarray(0, input.length / 2), 8)).rejects.toMatchObject({
+      code: 'TRUNCATED_INPUT',
+    })
+  })
+
   it('crops past the first restart marker without changing pixels', async () => {
     const input = encodedJpeg(48, 40, (x, y) => [x * 5, y * 6, (x + y) * 3, 255])
     const withRestarts = await (await Image.open(input))

@@ -78,6 +78,11 @@ export class JpegEntropyReader {
     this.#ended = false
   }
 
+  // Borrow the unread bytes until the next refill
+  get window(): Uint8Array {
+    return this.#buffer.subarray(this.#offset, this.#end)
+  }
+
   get available(): number {
     return this.#end - this.#offset
   }

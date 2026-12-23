@@ -9,6 +9,7 @@ import { openImage } from '../src/blocks/node.ts'
 import { runTogether } from '../src/blocks/session.ts'
 import type { SourceOptions } from '../src/blocks/source.ts'
 import { blankTile } from '../src/engine/tile.ts'
+import { nextTurn } from '../src/engine/turn.ts'
 import type { EngineImage, SampleType, Tile } from '../src/engine/types.ts'
 import { nodeFormats } from '../src/inspect/node-formats.ts'
 import { localInput } from '../src/inspect/node-input.ts'
@@ -528,6 +529,15 @@ describe('view', () => {
     const near = half.rgba[4 * (100 * 256 + 100)] ?? 0
     expect(Math.abs(near - (small.rgba[4 * (50 * 256 + 50)] ?? 0))).toBeLessThan(40)
     await view.close()
+
+    // Closing just the preview must also cancel the pending full-size pass
+    const kept = await OpenFile.open(fileInput(data))
+    const preview = await viewOf(kept, { steps: [] }, {})
+    await preview.tile({ level: 3, x: 0, y: 0 })
+    await preview.close()
+    await nextTurn()
+    expect(kept.engine.work.pixels.source).toBe(301 * 226)
+    await kept.close()
   })
 })
 
