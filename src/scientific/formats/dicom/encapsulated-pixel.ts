@@ -10,11 +10,11 @@ import {
 } from './codestream.ts'
 import { dicomTag } from './constants.ts'
 import {
+  collectDicomElements,
   type DicomDataset,
   type DicomFragmentLocator,
   decodeDicomUInt32Values,
   decodeDicomUInt64Values,
-  collectDicomElements,
 } from './elements.ts'
 import { addDicomSafe, type DicomLimits, requireDicomSafeInteger } from './limits.ts'
 import { convertDicomNativeRow } from './native-pixel.ts'
@@ -357,7 +357,11 @@ const nativeFrameBytes = async (
   if (description.encoding === 'jpeg-lossless-sv1') {
     return decodeDicomJpegLosslessFrame(encoded, description, limits)
   }
-  if (description.encoding === 'jpeg2000-lossless' || description.encoding === 'jpeg2000') {
+  if (
+    description.encoding === 'jpeg2000-lossless' ||
+    description.encoding === 'jpeg2000' ||
+    description.encoding.startsWith('htj2k')
+  ) {
     return decodeDicomJpeg2000Frame(encoded, description, limits)
   }
   if (encoded.byteLength === description.frameBytes) return encoded

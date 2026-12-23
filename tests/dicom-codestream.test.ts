@@ -48,9 +48,12 @@ const insertJpegFillBeforeEoi = (data: Uint8Array, fillCount: number): Uint8Arra
   throw new Error('JPEG EOI marker is missing')
 }
 
-const planeSamples = async (dataset: ScientificDataset): Promise<number[]> => {
+const planeSamples = async (dataset: ScientificDataset, frame?: number): Promise<number[]> => {
   const values: number[] = []
-  for await (const block of dataset.readPlane({ displayAxes: ['x', 'y'], fixedIndices: [] })) {
+  for await (const block of dataset.readPlane({
+    displayAxes: ['x', 'y'],
+    fixedIndices: frame === undefined ? [] : [{ axisId: 'frame', index: frame }],
+  })) {
     const sampleBytes = rasterSampleBytes(block.format.sampleType)
     const view = new DataView(block.data.buffer, block.data.byteOffset, block.data.byteLength)
     for (let y = 0; y < block.height; y += 1) {
@@ -81,6 +84,7 @@ const encapsulated = (
     readonly photometric?: 'MONOCHROME1' | 'MONOCHROME2'
     readonly samplesPerPixel?: number
     readonly frame: Uint8Array
+    readonly secondFrame?: Uint8Array
     readonly fragments?: readonly Uint8Array[]
     readonly offsetTable?: 'empty' | 'basic'
   },
@@ -105,6 +109,9 @@ const encapsulated = (
         vr: 'CS',
         value: dicomTextBytes(options.photometric ?? 'MONOCHROME2'),
       },
+      ...(options.secondFrame
+        ? [{ tag: dicomTag.numberOfFrames, vr: 'IS' as const, value: dicomTextBytes('2') }]
+        : []),
       { tag: dicomTag.rows, vr: 'US', value: dicomUInt16Bytes(options.rows) },
       { tag: dicomTag.columns, vr: 'US', value: dicomUInt16Bytes(options.columns) },
       { tag: dicomTag.bitsAllocated, vr: 'US', value: dicomUInt16Bytes(options.bitsAllocated) },
@@ -136,7 +143,10 @@ const encapsulated = (
         tag: dicomTag.pixelData,
         vr: 'OB',
         fragments: dicomEncapsulatedFragments(
-          [options.fragments ?? [options.frame]],
+          [
+            options.fragments ?? [options.frame],
+            ...(options.secondFrame ? [[options.secondFrame]] : []),
+          ],
           options.offsetTable ?? 'empty',
         ),
       },
@@ -1034,5 +1044,76 @@ describe('DICOM JPEG and JPEG 2000 codestreams', () => {
       code: 'INVALID_INPUT',
       message: expect.stringMatching(/Value Length of at least 2/),
     })
+  })
+})
+
+describe('DICOM HTJ2K', () => {
+  it.each([201, 202, 203])('reads signed 12-bit samples with syntax .%i', async (suffix) => {
+    const frame = readFileSync('tests/fixtures/htj2k/signed.jhc')
+    const dataset = await openBytes(
+      encapsulated(`1.2.840.10008.1.2.4.${suffix}`, {
+        frame,
+        rows: 32,
+        columns: 31,
+        bitsAllocated: 16,
+        bitsStored: 12,
+        signed: true,
+      }),
+    )
+    expect(await planeSamples(dataset)).toEqual(
+      Array.from({ length: 31 * 32 }, (_, i) => ((i * 121) % 4096) - 2048),
+    )
+  })
+
+  it('reads only the requested frame from an HTJ2K offset table', async () => {
+    const dataset = await openBytes(
+      encapsulated('1.2.840.10008.1.2.4.201', {
+        frame: Uint8Array.of(0, 0),
+        secondFrame: readFileSync('tests/fixtures/htj2k/tiny.jhc'),
+        offsetTable: 'basic',
+        rows: 2,
+        columns: 2,
+        bitsAllocated: 8,
+      }),
+    )
+    expect(await planeSamples(dataset, 1)).toEqual([1, 2, 3, 4])
+    await expect(planeSamples(dataset, 0)).rejects.toThrow(/SOC/)
+  })
+
+  it('allows irreversible frames only under .203 and matches OpenJPEG within one', async () => {
+    const frame = readFileSync('tests/fixtures/htj2k/gray-lossy.jhc')
+    const expected = readFileSync('tests/fixtures/htj2k/gray-lossy.raw')
+    const open = (suffix: number) =>
+      openBytes(
+        encapsulated(`1.2.840.10008.1.2.4.${suffix}`, {
+          frame,
+          rows: 16,
+          columns: 16,
+          bitsAllocated: 8,
+        }),
+      )
+    const samples = await planeSamples(await open(203))
+    expect(samples.length).toBe(expected.length)
+    expect(samples.every((v, i) => Math.abs(v - (expected[i] ?? 0)) <= 1)).toBe(true)
+    for (const suffix of [201, 202])
+      await expect(planeSamples(await open(suffix))).rejects.toThrow(/irreversible/)
+  })
+
+  it('checks HT coding and RPCL before accepting a .202 frame', async () => {
+    const read = async (frame: Buffer) =>
+      planeSamples(
+        await openBytes(
+          encapsulated('1.2.840.10008.1.2.4.202', {
+            frame,
+            rows: 2,
+            columns: 2,
+            bitsAllocated: 8,
+          }),
+        ),
+      )
+    await expect(read(losslessGray8)).rejects.toThrow(/HT coding/)
+    const frame = readFileSync('tests/fixtures/htj2k/tiny.jhc')
+    frame[frame.indexOf(Buffer.from([255, 82])) + 5] = 0
+    await expect(read(frame)).rejects.toThrow(/RPCL/)
   })
 })

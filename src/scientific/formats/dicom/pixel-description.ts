@@ -32,6 +32,9 @@ export type DicomPixelEncoding =
   | 'jpeg-lossless-sv1'
   | 'jpeg2000-lossless'
   | 'jpeg2000'
+  | 'htj2k-lossless'
+  | 'htj2k-lossless-rpcl'
+  | 'htj2k'
 
 export interface DicomEncapsulatedFrame {
   readonly fragments: readonly DicomFragmentLocator[]
@@ -110,9 +113,12 @@ const pixelEncoding = (transferSyntax: DicomTransferSyntax): DicomPixelEncoding 
   }
   if (transferSyntax.kind === 'jpeg-baseline-8bit') return 'jpeg-baseline'
   if (transferSyntax.kind === 'jpeg-lossless-sv1') return 'jpeg-lossless-sv1'
-  if (transferSyntax.kind === 'jpeg2000-lossless') return 'jpeg2000-lossless'
-  if (transferSyntax.kind === 'jpeg2000') return 'jpeg2000'
-  return 'native'
+  if (
+    transferSyntax.kind === 'implicit-vr-little-endian' ||
+    transferSyntax.kind === 'explicit-vr-little-endian'
+  )
+    return 'native'
+  return transferSyntax.kind
 }
 
 export const describeDicomPixels = async (
