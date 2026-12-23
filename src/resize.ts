@@ -2433,6 +2433,24 @@ const boxShrinkCompletesPlan = (
   plan.background === undefined &&
   outputFormat === sourceFormat
 
+/** Gain maps use bilinear filtering on the stored bytes, without padding or a box pass. */
+export function resizeGainRows(
+  rows: AsyncIterable<PixelBlock>,
+  sourceWidth: number,
+  sourceHeight: number,
+  format: 'gray8' | 'rgb8',
+  width: number,
+  height: number,
+): AsyncIterable<PixelBlock> {
+  const plan = resizePlan(sourceWidth, sourceHeight, {
+    width,
+    height,
+    fit: 'fill',
+    kernel: 'bilinear',
+  })
+  return resizedBlocks(rows, sourceWidth, sourceHeight, format, plan, format, false)
+}
+
 export const createResizeTransform = (
   width: number,
   height: number,
