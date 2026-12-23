@@ -26,7 +26,7 @@ export interface ConvertRecipe extends OutputOptions {
   readonly kind?: 'color'
   /** Use the numbers that the file stores, not the values that they stand for. */
   readonly stored?: boolean
-  readonly channel?: number
+  readonly channel?: number | string
   /** One value of a pixel that holds several, such as the real part of a complex number. */
   readonly component?: number
   readonly frame?: number
@@ -187,7 +187,9 @@ const checks: Readonly<Record<Field, (value: unknown) => void>> = {
   stored(value) {
     if (typeof value !== 'boolean') throw invalidInput('Set "stored" to true or false.')
   },
-  channel: (value) => wholeNumber('channel', value, 0),
+  channel(value) {
+    if (typeof value !== 'string' || !value) wholeNumber('channel', value, 0)
+  },
   component: (value) => wholeNumber('component', value, 0),
   frame: (value) => wholeNumber('frame', value, 0),
   region(value) {

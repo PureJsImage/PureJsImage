@@ -30,7 +30,7 @@ it('keeps sensor coordinates, levels and stored samples', async () => {
   const region = { x: 1, y: 1, width: 2, height: 1 }
   const { npy } = await extract(sensor, { region })
   expect([...Array.from(readNpy(npy).data)]).toEqual([1177, 1194])
-  expect((await openImage(sensor).pixels()).data[1]).toBe(1041)
+  expect((await openImage({ file: sensor, dataset: 0 }).pixels()).data[1]).toBe(1041)
 })
 it('uses a full camera JPEG and lets the caller choose raw development', async () => {
   const preview = await sharp({

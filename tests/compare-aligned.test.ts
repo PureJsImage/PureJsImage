@@ -1,3 +1,4 @@
+import sharp from 'sharp'
 import { expect, it } from 'vitest'
 import { deltaE2000 } from '../src/blocks/compare/color.ts'
 import { pngCodec } from '../src/codec-entries/png.ts'
@@ -36,11 +37,70 @@ it('aligns different versions and explains the result in the report', async () =
   expect(table.row(0)).toMatchObject({ variant: 1, shiftX: 0, shiftY: 0 })
   expect(table.row(0).different).toBeCloseTo(0.436, 2)
 })
-it('stops when the images have too little detail', async () => {
+it('compares identical flat pictures but cannot locate them or align other colors', async () => {
   const plain = await png(new Uint8Array(samples.length))
-  await expect(openImage(plain).compare({ with: 'source', align: 'auto' }).table()).rejects.toThrow(
-    /unclear/,
+  const table = await openImage(plain).compare({ with: plain, align: 'auto' }).table()
+  expect(table.row(0)).toMatchObject({ different: 0, same: 1, scale: 1 })
+  expect((await locate(plain, { in: plain })).answer).toBe('unclear')
+  const solid = (r: number, g: number, a: number, w = 88, h = 76) =>
+    library
+      .fromRaw(
+        Uint8Array.from({ length: w * h * 4 }, (_, i) =>
+          i % 4 === 0 ? r : i % 4 === 1 ? g : i % 4 === 3 ? a : 0,
+        ),
+        { width: w, height: h, format: 'rgba8' },
+      )
+      .png()
+      .toBuffer({})
+  const first = openImage(await solid(150, 0, 255))
+  for (const other of [
+    await solid(0, 77, 255),
+    await solid(0, 77, 255, 44, 38),
+    await solid(150, 0, 254),
+    await solid(150, 0, 255, 70, 76),
+  ]) {
+    await expect(first.compare({ with: other, align: 'auto' }).table()).rejects.toThrow(
+      /Cannot align/,
+    )
+  }
+})
+it('maps a resized gradient to the whole picture', async () => {
+  const ramp = (w: number, h: number, ends = false) =>
+    library
+      .fromRaw(
+        Uint8Array.from({ length: w * h }, (_, i) =>
+          Math.round((255 * ((i % w) + (ends ? 0 : 0.5))) / (ends ? w - 1 : w)),
+        ),
+        { width: w, height: h, format: 'gray8' },
+      )
+      .png()
+      .toBuffer({})
+  for (const ends of [false, true]) {
+    const first = await ramp(128, 100, ends),
+      second = await ramp(64, 50, ends)
+    const table = await openImage(first).compare({ with: second, align: 'auto' }).table()
+    expect(table.row(0)).toMatchObject({ same: 1, scale: 0.5, shiftX: 0, shiftY: 0 })
+  }
+})
+it('compares a picture with a smaller copy at the detail that both can hold', async () => {
+  const picture = { raw: { width: 320, height: 240, channels: 3 as const } }
+  const noise = Buffer.from(
+    Array.from({ length: 320 * 240 * 3 }, (_, i) => ((i * 97) ^ Math.floor((i * i) / 2347)) & 255),
   )
+  // Shapes with some fine detail.
+  const large = await sharp(await sharp(noise, picture).blur(3).normalise().png().toBuffer())
+    .composite([{ input: noise, ...picture, blend: 'soft-light' }])
+    .png()
+    .toBuffer()
+  const small = await sharp(large).resize(80, 60, { kernel: 'cubic' }).png().toBuffer()
+  const [down, up] = await Promise.all([
+    openImage(large).compare({ with: small, align: 'auto' }).table(),
+    openImage(small).compare({ with: large, align: 'auto' }).table(),
+  ])
+  expect(Number(down.row(0).similarity)).toBeGreaterThan(0.95)
+  expect(Number(up.row(0).similarity)).toBeGreaterThan(0.95)
+  expect(down.report).toContain('"with" is 4 times smaller')
+  expect(up.report).not.toContain('times smaller')
 })
 it('filters by component tolerance and rectangles and measures colors in Lab', async () => {
   const a = new Uint8Array(samples.length),

@@ -1,5 +1,6 @@
 import type { SelectionOptions } from '../inspect/selection.ts'
 import type { ImageInput } from '../node-source.ts'
+import type { PictureInput } from '../picture.ts'
 import type { Program } from '../programs/types.ts'
 import type { Chain, Opening } from './chain.ts'
 import { createEntry, type OpenOptions, type RunOptions } from './entry.ts'
@@ -23,7 +24,7 @@ const entry = createEntry<ImageInput>(
  * Choose one image in a local file, Zarr root, URL or bytes. Nothing is read until a result is asked
  * for. Await it to find a bad file early.
  */
-export const openImage: (input: ImageInput | URL, options?: OpenOptions) => Opening =
+export const openImage: (input: PictureInput<ImageInput | URL>, options?: OpenOptions) => Opening =
   entry.openImage
 
 /** Check a saved program and return its chain. Ask it for `results()`, or go on with more steps. */

@@ -11,15 +11,19 @@ interface Named {
 const usualChannel =
   /^(?:[A-Za-z]{1,16}\.)?(?:[RGBAYZNUVXrgbayznuvx]|A[RGB]|[RB]Y|ZBack|red|green|blue)$/u
 
-/** The channel names of an OpenEXR file as a sentence, for messages. */
-export function exrChannels(datasets: readonly Named[]) {
-  const names = new Set(
+export function exrChannelNames(datasets: readonly Named[]) {
+  return new Set(
     datasets.flatMap(({ descriptor }) =>
       (descriptor.axes ?? []).flatMap((axis) =>
         axis.kind === 'channel' ? (axis.entries ?? []).map((entry) => entry.name ?? '') : [],
       ),
     ),
   )
+}
+
+/** The channel names of an OpenEXR file as a sentence, for messages. */
+export function exrChannels(datasets: readonly Named[]) {
+  const names = exrChannelNames(datasets)
   const usual = [...names].filter((name) => usualChannel.test(name))
   const shown = usual.slice(0, 24)
   const others = names.size - shown.length

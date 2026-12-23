@@ -28,7 +28,7 @@ export interface Picture extends Gray {
 export function result(
   p: Picture,
   w: Picture,
-  fit: ReturnType<typeof verify>,
+  fit: Pick<ReturnType<typeof verify>, 'm' | 'inside' | 'same' | 'share' | 'regions'>,
   inverted: boolean,
   variant = false,
 ): Location {

@@ -1,6 +1,5 @@
 import { throwIfAborted } from '../abort.ts'
 import { invalidInput } from '../errors.ts'
-import { mainDatasetIndex } from '../scientific/names.ts'
 import type { ScientificOpenContext } from '../scientific/reader.ts'
 import {
   bindImageSourceSignal,
@@ -8,7 +7,6 @@ import {
   type ImageSource,
   withSourceSession,
 } from '../source.ts'
-import { nextStep } from './describe.ts'
 import type { Discovery, Opened } from './discover.ts'
 import { InspectionError } from './error.ts'
 import { failure } from './failure.ts'
@@ -94,6 +92,8 @@ async function describe(opened: Opened, options: InspectionOptions, limits: Insp
 }
 
 export interface Session {
+  source: ImageSource
+  picture?: import('./discover.ts').Photo
   opened: Opened
   inspection: Inspection
   meter: SessionMeter
@@ -197,21 +197,6 @@ async function prepare(
         opened.kind === 'image' ? pictureIssue(pictureAt(opened, dataset), limits) : undefined
       const reports = await describe(opened, options, limits)
       const skipped = opened.kind === 'native' && opened.document.metadata.skippedSpectrumStreams
-      const main =
-        dataset !== undefined
-          ? undefined
-          : opened.kind === 'native'
-            ? mainDatasetIndex(opened.document.datasets)
-            : opened.metadata.pictures && !issue
-              ? 0
-              : undefined
-      // Several main pictures leave the choice open. The example still skips a thumbnail.
-      const first =
-        reports.datasets.find(({ index, role }) =>
-          main === undefined ? dataset === undefined && role === 'main' && !issue : index === main,
-        ) ??
-        reports.datasets.find(({ operations }) => operations.includes('preview')) ??
-        reports.datasets[0]
       const id = state.selected?.id ?? ''
       const content =
         storeReader.test(id) && /^\s*\{/u.test(prefix)
@@ -220,43 +205,17 @@ async function prepare(
       // An unwritten Zarr chunk has the declared fill value. N5 and Neuroglancer declare none.
       const unwritten = content === 'metadata-only' && id.endsWith('zarr')
       const incomplete = content !== 'data' && !unwritten
-      const step: { next?: readonly string[]; message?: string } =
-        first && !incomplete
-          ? nextStep(first, reports.datasetCount, id, limits, reader, first.index === main)
-          : {}
-      if (opened.kind === 'native' && opened.pdf) {
-        const { pageCount, pages } = opened.pdf.report
-        const selected = options.page === undefined ? undefined : pages[options.page - 1]
-        const scan = selected ?? pages.find((p) => p.scan && !p.unsupported)
-        const hint = [
-          `This PDF has ${pageCount} page${pageCount === 1 ? '' : 's'} and ${count} figure${count === 1 ? '' : 's'}.`,
-        ]
-        if (first) step.next = ['convert', 'INPUT', 'figure.png', '--dataset', String(first.index)]
-        if (scan?.scan && !scan.unsupported) {
-          hint.push(`For the scan on page ${scan.page}, set "page" to ${scan.page}.`)
-          step.next = ['convert', 'INPUT', 'page.png', '--page', String(scan.page)]
-        } else hint.push('Rendering a page needs a PDF program.')
-        const broken = pages.filter(
-          (p) => p.unsupported === 'damaged' || p.unsupported === 'complex',
-        )
-        if (broken[0])
-          hint.push(
-            `${broken.length === 1 ? `Page ${broken[0].page}` : `${broken.length} pages`} could not be read to the end. Figures can be missing.`,
-          )
-        if (first) hint.push(`For the first listed figure, set "dataset" to ${first.index}.`)
-        step.message = hint.join(' ')
-      }
-      const notes = [
-        ...(state.note ? [state.note] : []),
-        ...(unwritten ? ['This store holds no chunks. Every sample has the fill value.'] : []),
-        ...(step.message ? [step.message] : []),
-        ...(opened.kind === 'native' && opened.document.reader.id === 'purejsimage/exr'
-          ? [(await import('./exr-channels.ts')).exrChannels(opened.document.datasets)]
-          : []),
-        ...(opened.kind === 'image' && opened.metadata.note && dataset === undefined
-          ? [opened.metadata.note]
-          : []),
+      const advice = incomplete
+        ? undefined
+        : state.suggest?.(opened, options, { ...reports, limits }, issue)
+      const message = [
+        state.note,
+        unwritten ? 'This store holds no chunks. Every sample has the fill value.' : undefined,
+        advice?.message ?? issue,
+        opened.kind === 'image' && dataset === undefined ? opened.metadata.note : undefined,
       ]
+        .filter(Boolean)
+        .join(' ')
       inspection = {
         ...common(),
         ...reports,
@@ -264,9 +223,8 @@ async function prepare(
         code: 'METADATA_OPEN',
         verified: 'metadata',
         reads: meter.snapshot(),
-        ...(issue
-          ? { message: issue, ...(step.next ? { next: step.next } : {}) }
-          : { ...step, ...(notes.length ? { message: notes.join(' ') } : {}) }),
+        ...(advice?.next ? { next: advice.next } : {}),
+        ...(message ? { message } : {}),
         ...(Array.isArray(skipped) && skipped.length
           ? {
               status: 'partial',
@@ -340,7 +298,7 @@ async function prepare(
       })
     }
     throwIfAborted(signal)
-    return { opened, inspection, meter }
+    return { opened, inspection, meter, source: context.primary.source }
   } catch (error) {
     if (opened?.kind === 'native') await opened.document.close?.()
     throw error
@@ -377,18 +335,4 @@ export async function withInput<T>(
       if (session.opened.kind === 'native') await session.opened.document.close?.()
     }
   })
-}
-
-/** Inspect headers and dataset descriptions. This does not verify every pixel. */
-export async function inspect(
-  input: ImageInput,
-  options: InspectionOptions,
-  discover: Discover,
-): Promise<Inspection> {
-  try {
-    return await withInput(input, options, async (session) => session.inspection, discover)
-  } catch (error) {
-    if (error instanceof InspectionError) return error.inspection
-    throw error
-  }
 }

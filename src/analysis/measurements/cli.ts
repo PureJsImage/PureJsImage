@@ -74,6 +74,7 @@ async function command(args: string[], signal: AbortSignal) {
     return (await import('../../convert/cli.ts')).convertCommand(rest, signal)
   if (action === 'preview' || action === 'extract')
     return (await import('../../inspect/action-cli.ts')).selectionCommand(action, rest, signal)
+  if (action === 'view') return (await import('../../view/cli.ts')).viewCommand(rest, signal)
   if (action === 'look') return (await import('../../blocks/cli/look.ts')).lookCommand(rest, signal)
   if (action === 'blocks') return (await import('../../blocks/cli/blocks.ts')).blocksCommand(rest)
   if (action === 'run' && runsProgram(rest))
@@ -213,7 +214,7 @@ try {
   const json =
     typeof result === 'string'
       ? result
-      : 'commands' in result || 'purpose' in result
+      : 'commands' in result || 'purpose' in result || 'picture' in result
         ? JSON.stringify(result, null, 2)
         : 'answer' in result || 'entries' in result || 'report' in result || 'choices' in result
           ? JSON.stringify(result)

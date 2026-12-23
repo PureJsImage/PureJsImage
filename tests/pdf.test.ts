@@ -6,7 +6,16 @@ import { convert, inspect, openImage } from '../src/index.ts'
 import { preview } from '../src/inspect/node.ts'
 import { openPdf } from '../src/readers/pdf.ts'
 import { sharedPdf } from './helpers/jbig2.ts'
-import { draw, gray, objects, packedPdf, parts, pdf, streamObject } from './helpers/pdf.ts'
+import {
+  draw,
+  gray,
+  objects,
+  packedPdf,
+  parts,
+  pdf,
+  streamObject,
+  twoPages,
+} from './helpers/pdf.ts'
 import { encrypted } from './helpers/pdf-encrypted.ts'
 
 async function samples(
@@ -279,18 +288,13 @@ it('opens object streams with and without a hybrid table', async () => {
   }
 })
 it('selects a later page without renumbering its figures', async () => {
-  const items = parts()
-  items[1] = (items[1] ?? '').replace('3 0 R', '3 0 R 6 0 R').replace('/Count 1', '/Count 2')
-  items.push(
-    '<</Type/Page/Parent 2 0 R/Contents 7 0 R>>',
-    streamObject('', '-2 0 0 1 2 0 cm /X Do'),
-  )
-  const file = objects(items)
+  const file = twoPages()
   const report = await inspect(file, { page: 2 })
   expect(report.pdf?.pages).toMatchObject([{ page: 2, count: 1, firstDataset: 1 }])
   expect(report.datasets.map((d) => d.index)).toEqual([1])
   expect(await samples(file, { page: 2 })).toEqual([255, 255, 255, 0, 0, 0])
   await expect(convert(file, { format: 'png' })).rejects.toThrow(/Choose a scan/)
+  await expect(openImage(file).pixels()).rejects.toThrow(/"dataset" starting at 0\.$/u)
 })
 it('samples a scan over the integer rectangle covered by its outer edges', async () => {
   const file = pdf('2.01 0 0 1 0 0 cm /X Do')

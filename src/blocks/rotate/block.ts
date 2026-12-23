@@ -10,7 +10,7 @@ export const rotate = {
   },
   accepts: everyKind,
   gives: 'same',
-  otherNames: ['turn', 'rot90', 'deskew', 'straighten', 'transpose'],
+  otherNames: ['turn', 'rot90', 'transpose'],
   example: [{ rotate: { degrees: 90 } }],
   load: () => import('./kernel.ts'),
 } as const satisfies BlockDefinition

@@ -234,9 +234,9 @@ import { openView } from 'purejsimage'
 
 const view = await openView('site-plan.tif', { for: 'claude' })
 view.overview                       // { bytes, width, height, tokens }
-view.hidden                         // 'One pixel shows 3.8 pixels of the file.'
+view.hidden                         // 'Letters smaller than about 23 pixels of the file are not readable here …'
 const part = await view.zoom({ x: 2100, y: 900, width: 800, height: 600 })
-part.toFile(412, 230)               // [2415, 1072]: pixels of the file
+part.toFile(412, 230)               // { x: 2512, y: 1130, stored }: pixels of the file
 ```
 
 - The same from a shell, because agents work there: `npx purejsimage view plan.tif` writes the

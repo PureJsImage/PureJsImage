@@ -246,7 +246,7 @@ export function stepFailure(
   const text = cause instanceof Error ? cause.message : ''
   let fix = `Check the parameters of ${block} and the image it receives.`
   // This message already says what helps.
-  if (cause instanceof ImageError && cause.code === 'EXPECT_FAILED') fix = ''
+  if (cause instanceof ImageError && /^(?:EXPECT_FAILED|CHOOSE_\w+)$/u.test(cause.code)) fix = ''
   else if (text.startsWith('There is no input named ')) fix = ''
   else if (/\bSet "\w+" to\b/u.test(text)) fix = ''
   else if (/^(PNG .*chunks\.|Reading the PNG header exceeds)/u.test(text)) fix = ''

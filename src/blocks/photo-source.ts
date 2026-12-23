@@ -238,7 +238,12 @@ export async function photoSource(
         }
       : read
   const missing = await metadata.notDrawn?.()
-  const notes = [...(gray?.notes ?? []), ...(missing ? [missing] : [])]
+  const shown =
+    metadata.dngNote ??
+    (codec.format === 'exr'
+      ? 'OpenEXR picture at 0 EV. Choose a channel for the original values.'
+      : undefined)
+  const notes = [...(gray?.notes ?? []), ...(missing ? [missing] : []), ...(shown ? [shown] : [])]
   const noted = notes.length ? { ...first, notes } : first
   // A mask or numbered objects are no picture, so the pipeline must not blend them.
   const stored =

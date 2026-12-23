@@ -23,7 +23,7 @@ Chained after `openImage(file)` from `purejsimage`. See [blocks.md](blocks.md) a
 - match(with): Resample the image onto the pixels of another image in the same coordinate system.
 - project(method axis): Combine all positions along one axis, such as z or time, into one image: the maximum, the minimum or the mean of each pixel.
 - mask(with): Keep the pixels that a mask or numbered objects mark.
-- threshold(above below component): Mark pixels strictly above or below a value, or between two when both are set. 'otsu', 'li' and 'triangle' find the value from the whole image. { deviations: n } is n noise deviations above the median, or below it for "below".
+- threshold(above below component): Use 'below' with 'local' alone for dark ink on 8 or 16 bit pages.
 - morphology(operation radius): Grow or shrink the marked pixels of a mask with a disc. 'open' removes marks that the disc does not fit in, and 'close' fills narrow gaps.
 - fillHoles(maxArea): Mark the background that is closed in by marked pixels.
 - split(depth): Separate round objects that touch, and number the parts.
@@ -37,6 +37,12 @@ Chained after `openImage(file)` from `purejsimage`. See [blocks.md](blocks.md) a
 - text(text position size color): Label one corner.
 - scaleBar(length position size color): Draw a horizontal scale bar with a length label.
 - compare(with align tolerance ignore size): Show how two images of the same place differ.
+- despeckle(): Replace isolated dark or light pixels with the surrounding color.
+- removeBorders(): Paint solid black scan borders white.
+- evenLight(): Lighten shadows on paper while keeping the colors of photos.
+- pageFacts(): Estimate whether a page is empty or shows a spread.
+- straighten(): Turn lines up to 15 degrees back to horizontal.
+- flatten(corners): Fit the four corners of a page to the image rectangle.
 - expect(rows marked): Fail when a result is not as expected, so that a saved program can check new files.
 - table(), file(), pixels(), look(), results(): Results. explain(), toJSON(): The plan and the program.
 - folderSink(path), zarrStore(view): OME-Zarr in a folder, or calculated chunk by chunk. purejsimage/blocks.
@@ -51,6 +57,15 @@ From `purejsimage/inspect`. See [inspect.md](inspect.md).
 - extract(region): Original values as a NumPy file.
 - All but inspect also take dataset axes at channel frame level to pick a plane.
 - scan(files), scanDirectory(path), openInspection(file): Many files, or many reads of one.
+
+## Look closely
+
+From `purejsimage`, for a model that looks at pictures. See [view.md](view.md).
+
+- openView(file, for maxEdge maxTokens range component background store): An overview that a model gets without further shrinking. Also takes dataset axes at channel frame.
+- overview, hidden: The picture, and what cannot be seen in it.
+- zoom(x y width height): A part at full size. tiles(most): All parts.
+- toFile(x, y), fromFile(x, y): From a pixel of a picture to pixels of the file, and back.
 
 ## Convert
 

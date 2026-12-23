@@ -10,6 +10,7 @@ export type {
   PixelRange,
   PixelTransferFunction,
 } from './color.ts'
+export type { PictureAddress } from './picture.ts'
 
 import type { ImageLibraryRegistration } from './accelerator.ts'
 
@@ -140,6 +141,7 @@ export {
   findCopies,
   inspect,
   locate,
+  openView,
 } from './browser-functions.ts'
 export type {
   CreateImageOptions,
@@ -154,3 +156,11 @@ export type {
 export type { Location as LocatedPicture, Result as LocateResult } from './locate/match.ts'
 export type { RawData, RawInputOptions } from './raw-input.ts'
 export type { RawPixels } from './raw-output.ts'
+export type {
+  OpenView,
+  OpenViewOptions,
+  TilesOptions,
+  ViewPicture,
+  ViewTiles,
+} from './view/open-view.ts'
+export type { FilePosition, PositionFormula } from './view/positions.ts'
