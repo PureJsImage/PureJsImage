@@ -959,5 +959,9 @@ export async function program(
     )
   }
   if (file.rebuilt || file.repaired) note('Repaired PDF. Check the page number and contents.')
+  for (const { box } of notes.values()) {
+    box.x -= pageRegion.x
+    box.y -= pageRegion.y
+  }
   return { marks, notes: [...notes.values()] }
 }

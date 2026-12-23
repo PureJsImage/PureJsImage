@@ -272,7 +272,7 @@ it('uses the initial black ink of named CMYK and resolves short resource names',
   expect(green.at()).toBe(0x00ff00)
 })
 
-it('reports a replacement inside a repeating tile in page coordinates', async () => {
+it('reports a replacement inside a repeating tile in picture coordinates', async () => {
   const cell = streamObject(
     '/Type/Pattern/PatternType 1/PaintType 1/TilingType 1/BBox[0 0 10 10]/XStep 10/YStep 10' +
       '/Resources<</Font<</F<</Type/Font/Subtype/Type1/BaseFont/Courier>>>>>>',
@@ -283,7 +283,9 @@ it('reports a replacement inside a repeating tile in page coordinates', async ()
     pageFile('/Pattern cs /P scn 40 40 30 30 re f', '/Pattern<</P 5 0 R>>', [cell]),
     { region },
   )
-  expect(page.notes).toMatchObject([{ kind: 'Font Courier replaced', box: region }])
+  expect(page.notes).toMatchObject([
+    { kind: 'Font Courier replaced', box: { x: 0, y: 0, width: 30, height: 30 } },
+  ])
 })
 
 it('leaves a vertical path with zero fill area empty', async () => {

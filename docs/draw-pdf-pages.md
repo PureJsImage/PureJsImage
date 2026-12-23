@@ -54,7 +54,10 @@ The PDF object cache, decoder scratch space and buffers kept by the caller cost 
 
 ## Check what changed
 
-Each note gives a kind, a count and a box in scaled page pixels. The box covers all occurrences.
+Each drawing note gives a kind, a count and a box in pixels. The box covers all
+occurrences in the returned picture. Both note boxes and word boxes start at the
+upper left of that picture and stop at its edges. For a region, add its x and y
+to get full page coordinates.
 For an unknown operator it can cover the entire clip or page.
 A note inside a repeating pattern covers the requested region. Its count applies
 to one cell, even when the drawing repeats that cell many times.
