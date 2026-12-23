@@ -249,7 +249,7 @@ export async function openPageFont(
         (id !== 0 || face.names?.get(n) === 0 || cid === 0)
       ) {
         if (textOnly && text === undefined) text = fromFont(id)
-        const needWidth = composite ? !w && dw === null : !Array.isArray(pdfWidths)
+        const needWidth = !composite && !Array.isArray(pdfWidths)
         if (!textOnly || needWidth) {
           shape = shapes.get(id)
           if (!shape) {
@@ -272,9 +272,7 @@ export async function openPageFont(
     const width = composite
       ? horizontal !== undefined && Number.isFinite(horizontal)
         ? horizontal
-        : dw !== null || w
-          ? number(dw, 1000) / 1000
-          : (shape?.width ?? 1)
+        : number(dw, 1000) / 1000
       : typeof stated === 'number'
         ? number(stated, 0) * transform[0]
         : Array.isArray(pdfWidths) && missingWidth !== null

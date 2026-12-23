@@ -857,3 +857,16 @@ it('reports a damaged picture at its own position and rejects it if it is the on
   expect(p.notes[0]?.box).toEqual({ x: 30, y: 70, width: 35, height: 20 })
   await expect(draw('')).rejects.toBeInstanceOf(ImageError)
 })
+
+it('advances a full em when a CID font omits both W and DW', async () => {
+  const resources = `/Font<</F<</Subtype/Type0/Encoding/Identity-H/DescendantFonts[<</Subtype/CIDFontType2${descriptor}>>]/ToUnicode 6 0 R>>>>`
+  const input = pageFile('BT /F 20 Tf 10 50 Td <00020002> Tj ET', resources, [
+    ...boxes,
+    streamObject('', '1 beginbfchar <0002> <0041> endbfchar'),
+  ])
+  const page = await read(input)
+  expect([page.at(25, 45), page.at(38, 45)]).toEqual([white, 0])
+  const paper = await openPdfPages(input)
+  expect((await paper.text(1)).lines[0]?.[0]?.[3]).toBe(40)
+  paper.close()
+})
