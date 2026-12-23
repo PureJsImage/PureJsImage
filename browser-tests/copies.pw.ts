@@ -7,6 +7,7 @@ import { encodeGsf } from '../src/scientific/formats/gsf.ts'
 import { figureCrop } from '../tests/helpers/copy-figure.ts'
 import { sheet } from '../tests/helpers/cutout.ts'
 import { maskedScan } from '../tests/helpers/pdf-ink.ts'
+import { stackTiff } from '../tests/helpers/stack-tiff.ts'
 
 async function load(page: Page) {
   const { outputFiles } = await build({
@@ -141,4 +142,14 @@ test('places a small cutout without a general warning when grouping', async ({ p
   expect(result.center?.x).toBeCloseTo(158, 0)
   expect(result.center?.y).toBeCloseTo(240, 0)
   expect(result.notes.join(' ')).not.toContain('Groups can miss')
+})
+
+test('searches frames beyond the animation limit in a TIFF stack', async ({ page }) => {
+  const stack = stackTiff(1500, 8, (i, data) => data.fill(i))
+  const result = await page.evaluate(async (bytes) => {
+    const file = new File([Uint8Array.from(bytes)], 'stack.tif')
+    const report = await library.findCopies([file], { maxEntriesPerFile: 2 })
+    return report.files.map(({ picture }) => picture.frame)
+  }, Array.from(stack))
+  expect(result).toEqual([0, 1])
 })
