@@ -1,0 +1,27 @@
+src/copies/lists.ts
+  s_45c6dd7f930e1b::t_6ce58f2d2edc09 14-16,19-23,30-32,35-36,39-55,58-66,69-72,74-83,85-93,96-118,122-123,128-139,142-164,167,169-171,173,176,178-181,187-225,227-272,276,278,281-290
+  s_45c6dd7f930e1b::t_cd9b03163cc1bd 1-13,17-18,24-29,33-34,37-38,56-57,67-68,73,84,94-95,119-121,124-127,140-141,165,168,172,174-175,177,182-184,226,273-275,277,279-280,291-294
+  s_45c6dd7f930e1b::t_317465f940d3f4 166,185-186
+src/copies/node-store.ts
+  s_45c6dd7f930e1b::t_6ce58f2d2edc09 2-27
+  s_45c6dd7f930e1b::t_6afda5eb2e6462 1,28-29
+src/copies/memory.ts
+  s_45c6dd7f930e1b::t_134ebe451eb5b4 1-47,49-52
+  s_45c6dd7f930e1b::t_1ccc0b3ffac32f 48
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e151a029fdb6e29cc1e2b482c0234d6cefc58081",
+  "prompts": {},
+  "sessions": {
+    "s_45c6dd7f930e1b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a053-6d41-7293-ba8c-36d1cb068b08",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
