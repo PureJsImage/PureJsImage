@@ -1,0 +1,21 @@
+CHANGELOG.md
+  s_2777d2dedcc6b2::t_91b9961e9d01b8 102
+docs/draw-pdf-pages.md
+  s_2777d2dedcc6b2::t_2ae2126f267b7e 59-60,184-185
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6bbe1acd192a589d7a4a8867b654a2b847813c05",
+  "prompts": {},
+  "sessions": {
+    "s_2777d2dedcc6b2": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a3f7-0597-74f3-a0ae-5ccd41932117",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
