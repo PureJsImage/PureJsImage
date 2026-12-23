@@ -55,18 +55,26 @@ async function command(args: string[], signal: AbortSignal) {
   if (args.length === 1 && (first === '--help' || first === '-h')) return commandList()
   const action = commandOf(first)
   if (rest.length === 1 && (rest[0] === '--help' || rest[0] === '-h')) return commandHelp(action)
-  if (action === 'copies') return (await import('../../copies/cli.ts')).copiesCommand(rest, signal)
+  if (action === 'copies') {
+    const { copiesCommand } = await import('../../copies/cli.ts')
+    const { notes, ...report } = await copiesCommand(rest, signal)
+    const asFlag = (note: string) =>
+      note.replace(/\bSet maxChecks to (\d+)/u, 'Use --max-checks $1')
+    return { schemaVersion: 1, ...report, notes: notes.map(asFlag) }
+  }
   if (action === 'scan')
     return (await import('../../inspect/scan-cli.ts')).scanCommand(rest, signal)
   if (action === 'locate') {
     const { positionals } = commandArguments('locate', rest, {})
     const [part, whole, ...more] = positionals
     if (!part || !whole || more.length) throw invalidInput('Use purejsimage locate PART WHOLE.')
-    return (await import('../../node-functions.ts')).locate(commandInput(part), {
+    const { locate } = await import('../../node-functions.ts')
+    const found = await locate(commandInput(part), {
       in: commandInput(whole),
       part: { signal },
       whole: { signal },
     })
+    return { schemaVersion: 1, ...found }
   }
   if (action === 'compare')
     return (await import('../../blocks/compare/cli.ts')).compareCommand(rest, signal)

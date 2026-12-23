@@ -27,7 +27,7 @@ const calls: Record<string, (address: PictureAddress) => Promise<unknown>> = {
   openView: async (address) => (await openView(address)).close(),
   openImage: (address) => openImage(address).statistics().table(),
 }
-const wrong: readonly [string, PictureAddress, string][] = [
+const wrong: readonly [string, PictureAddress<Uint8Array>, string][] = [
   ['a channel of a photo', { file: jpeg, channel: 0 }, 'Set "component" to 0 for red'],
   ['an axis of a photo', { file: jpeg, at: { z: 1 } }, 'Set "frame" to choose an image'],
   ['a page of a photo', { file: jpeg, page: 2 }, 'set "frame" to its number, from 0'],

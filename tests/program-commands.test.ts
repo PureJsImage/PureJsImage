@@ -12,6 +12,7 @@ import { commandHelp, commandList, commandOf, runsProgram } from '../src/cli/hel
 import { convertCommand } from '../src/convert/cli.ts'
 import { selectionCommand } from '../src/inspect/action-cli.ts'
 import { scanCommand } from '../src/inspect/scan-cli.ts'
+import { twoPages } from './helpers/pdf.ts'
 import { pixels } from './helpers/second-image.ts'
 
 const { signal } = new AbortController()
@@ -119,6 +120,35 @@ describe('commands for programs', () => {
     })
     const each = await run('cells.json', at('bands.hdr'), '--each', 'channel', '--channel', '0')
     expect(each).toMatchObject({ rowCount: 6 })
+  })
+
+  it('takes a page of a PDF in place of the figure in the program', async () => {
+    const figure = { version: 1, open: { dataset: 0 }, steps: [{ statistics: {} }] }
+    await writeFile(at('figure.json'), JSON.stringify(figure))
+    await writeFile(at('two.pdf'), twoPages())
+    const page = await run('figure.json', at('two.pdf'), '--page', '2')
+    expect(page).toMatchObject({ program: { open: { page: 2 } } })
+    expect(page).not.toHaveProperty('program.open.dataset')
+    const looked = await lookCommand(
+      [at('figure.json'), at('two.pdf'), at('page.png'), '--page', '2'],
+      signal,
+    )
+    expect(looked).toMatchObject({ output: at('page.png') })
+    await expect(
+      compareCommand([at('two.pdf'), at('two.pdf'), '--page', '2'], signal),
+    ).resolves.toMatchObject({ different: 0 })
+  })
+
+  it('names flags in the notes of copies and gives the version of the JSON', async () => {
+    await mkdir(at('same'))
+    for (const name of ['a', 'b', 'c']) await writeFile(at(`same/${name}.pgm`), pgm(5))
+    const asked = start('copies', at('same'), '--of', at('same/a.pgm'), '--max-checks', '1')
+    expect(JSON.parse(asked.stdout)).toMatchObject({
+      schemaVersion: 1,
+      notes: [expect.stringContaining('Use --max-checks 3 to check more')],
+    })
+    const found = start('locate', at('two.pgm'), at('twelve.pgm'))
+    expect(JSON.parse(found.stdout)).toMatchObject({ schemaVersion: 1, answer: 'unclear' })
   })
 
   it('draws every step', async () => {
