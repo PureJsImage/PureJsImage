@@ -1,0 +1,21 @@
+tests/format-check.test.ts
+  s_a23309d8c45670::t_75923d0d7e86b2 118-123
+scripts/format-check/oracle.ts
+  s_a23309d8c45670::t_75923d0d7e86b2 6,8,11,14,17,23-24,42,44-56,226-232,236-250
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "13780a029cdd036dfc9c79c74afd861de879ebe0",
+  "prompts": {},
+  "sessions": {
+    "s_a23309d8c45670": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a13f-c19e-7d20-953b-5cfb0fa7030e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
