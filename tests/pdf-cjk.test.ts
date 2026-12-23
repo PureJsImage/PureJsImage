@@ -277,9 +277,9 @@ it('turns marks in vertical text that is drawn with another font', async () => {
       length: 4,
     },
   })
-  async function ink(encoding: string, hex: string, forms = '') {
+  async function ink(encoding: string, hex: string, forms = '', ordering = 'Japan1') {
     const asked: string[] = []
-    const doc = await openPdfPages(page(encoding, hex, 'Japan1'), {
+    const doc = await openPdfPages(page(encoding, hex, ordering), {
       fonts: () => (letter) => {
         asked.push(letter)
         return /[︐-﹈]/u.test(letter) && !forms.includes(letter) ? undefined : bar(letter)
@@ -310,6 +310,9 @@ it('turns marks in vertical text that is drawn with another font', async () => {
   expect(await ink('/UniJIS-UTF16-V', '2014', '︱')).toMatchObject({ wide: true, asked: ['︱'] })
   expect((await ink('/UniJIS-UTF16-V', '3042')).wide).toBe(true)
   expect((await ink('/UniJIS-UTF16-H', '301c')).wide).toBe(true)
+  // A comma moves to the top right in Japan and stays in the middle in Taiwan.
+  expect((await ink('/UniJIS-UTF16-V', 'ff0c')).asked[0]).toBe('︐')
+  expect((await ink('/UniCNS-UTF16-V', 'ff0c', '', 'CNS1')).asked).toEqual(['，'])
   // These codes name the glyph itself, once for each direction.
   expect((await ink('/Identity-V', '0299')).wide).toBe(true)
   expect((await ink('/Identity-V', '1ed6')).wide).toBe(false)

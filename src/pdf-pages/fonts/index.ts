@@ -324,7 +324,9 @@ export async function openPageFont(
     // names the horizontal form keeps it.
     const upright =
       vertical && !embedded && !!letter && cjk?.chars.indexOf(letter.codePointAt(0) ?? 0) !== cid
-    const form = upright ? verticalForm(letter) : undefined
+    // Traditional Chinese keeps commas and full stops in the middle.
+    const middle = language === 'tc' && /[，、。]/u.test(letter)
+    const form = upright && !middle ? verticalForm(letter) : undefined
     let sideways = upright && turns(letter)
     if (type3 && charProcs instanceof Map) {
       const requested = stream(get(n, charProcs))
