@@ -46,3 +46,14 @@ Heritage Team (STScI/AURA), CC BY 4.0, https://creativecommons.org/licenses/by/4
 Original artwork for What a model sees and What changed. The four files use the
 MIT license of PureJsImage. Run `node scripts/harbor-samples.ts` to make them.
 The JPEG shows the edits at 60% of the width and height, saved at quality 60.
+
+## Find copies
+
+Run `node scripts/copies-samples.ts` to make the files in `copies/`.
+
+- The original is [the galaxy photograph](/assets/readme/hubble-galaxy.jpg) credited above
+  to NASA, ESA, S. Beckwith (STScI) and the Hubble Heritage Team (STScI/AURA),
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+  The JPEGs show a smaller copy, a crop and a quarter turn. The PDF embeds the smaller copy.
+- The left and right views are overlapping crops of `satellite.tif` above.
+  Landsat image courtesy of the U.S. Geological Survey, public domain.
