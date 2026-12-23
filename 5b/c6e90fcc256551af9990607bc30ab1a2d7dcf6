@@ -1,0 +1,19 @@
+capabilities/manifest.json
+  s_7a9941cd813a59::t_4dda64034b4e9e 5886-5887,5915
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5bc6e90fcc256551af9990607bc30ab1a2d7dcf6",
+  "prompts": {},
+  "sessions": {
+    "s_7a9941cd813a59": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a18c-76aa-7693-9397-7ab6731a90b8",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
