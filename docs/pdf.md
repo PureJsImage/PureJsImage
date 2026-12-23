@@ -110,15 +110,51 @@ DeviceN and Separation functions, skewed scans, tilted clips and general
 page graphics need a PDF program. So do scans with preblended masks and
 JPEG or JPEG 2000 pictures with a color key.
 
+## Read a region
+
+With Node.js and PureJsImage installed, save this as `region.mjs`. Run
+`node region.mjs scan.pdf` on a file whose first figure is at least 32 by
+32 pixels. The script counts the pixels in its top left corner. It prints 1024.
+
+```js
+import { readFile } from 'node:fs/promises'
+import { openPdf } from 'purejsimage/readers/pdf'
+
+const pdf = await openPdf(await readFile(process.argv[2]))
+const figure = await pdf.select({ dataset: 0 })
+let pixels = 0
+for await (const band of figure.readPlane({
+  displayAxes: ['x', 'y'], fixedIndices: [], x: 0, y: 0, width: 32, height: 32
+})) {
+  pixels += band.width * band.height
+}
+console.log(pixels)
+```
+
+## Limits
+
 Inspection reads the file into memory. The default metadata budget for
 `inspect` is 64 MiB. For direct reads, set `openPdf(bytes, { maxMetadataBytes })`
 to limit how many bytes the reader can load.
 The reader limits input to 256 MiB, pages to 10,000, figures to 20,000 and a
 decoded image to 24 million pixels. It can read smaller JPEG and JPEG 2000
-levels and small regions of single pictures. A small region of a Flate image can
-still require the entire decoded image and an RGB copy. Other scans can need a full RGB
-page, one decoded layer and its mask. The reader caches one decoded plane
-or strip. Split large files into smaller PDFs when a limit is reached.
+levels and small regions of single pictures.
+
+For uncompressed and Flate pictures, the reader converts only the requested
+columns and rows. It also reads whole pictures in bands. This works for a
+single upright picture that fills the page at its original size, including
+a mask of the same size stored uncompressed or with Flate. The old 48 MiB
+limit on inflated samples no longer rules out a 20 million pixel RGB picture.
+Decryption and filters before Flate can still need a copy of the stream.
+
+Flate starts at the top. A region near the bottom costs more time than one
+near the top. Read full rows in order to continue the same stream. A region
+that ends early can miss damage later in the stream. Read through the last
+row to check the checksum.
+
+LZW, CCITT, JBIG2, masks of a different size or encoding, and pages with
+several layers, rotation or clipping can still need a full picture, a page
+and a mask in memory. Split large files into smaller PDFs when a limit is reached.
 
 For large scans, pass an `ImageSink` as `{ sink }` in the third argument of
 `convert`. Collecting a PNG in memory can take more than 128 MiB above
