@@ -1,0 +1,43 @@
+docs/architecture/find-compare-read.md
+  s_ef6011e80e73e9::t_408ffb4da6ec03 969-984
+src/copies/snapshot.ts
+  s_ef6011e80e73e9::t_408ffb4da6ec03 5,84-85,106,110
+tests/copies.test.ts
+  s_ef6011e80e73e9::t_408ffb4da6ec03 466-487
+src/copies/catalog.ts
+  s_ef6011e80e73e9::t_408ffb4da6ec03 8,58-78
+src/copies/picture.ts
+  s_ef6011e80e73e9::t_408ffb4da6ec03 312-314,362-365,434,443
+docs-astro/src/data/docs/start.ts
+  s_ef6011e80e73e9::t_408ffb4da6ec03 462
+src/copies/types.ts
+  s_ef6011e80e73e9::t_408ffb4da6ec03 7
+scripts/format-check/formats.ts
+  s_ef6011e80e73e9::t_408ffb4da6ec03 233
+src/copies/browser.ts
+  s_ef6011e80e73e9::t_408ffb4da6ec03 73-74
+src/copies/node.ts
+  s_ef6011e80e73e9::t_408ffb4da6ec03 80
+src/copies/run.ts
+  s_ef6011e80e73e9::t_408ffb4da6ec03 20,22,62-63,269-271,367,373-374,425
+docs/find-copies.md
+  s_ef6011e80e73e9::t_408ffb4da6ec03 132
+src/copies/question.ts
+  s_ef6011e80e73e9::t_408ffb4da6ec03 332-337,339
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5908733749c7d87fd976ed8aeb8deb1940a9db75",
+  "prompts": {},
+  "sessions": {
+    "s_ef6011e80e73e9": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a312-55b0-75d2-a456-f1b5f50efc5f",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
