@@ -13,8 +13,8 @@ export interface CopyOptions extends AbortOptions {
     total: number
   }) => void
 }
-export interface CopyFile {
-  picture: Address
+export interface CopyFile<T = string> {
+  picture: PictureAddress<T>
   reduced?: boolean
   file: string
   width: number
@@ -58,8 +58,8 @@ export interface Place<T = string> extends Omit<CopyLink, 'from' | 'to'> {
 }
 export interface CopyReport<T = string> {
   places: Place<T>[]
-  files: CopyFile[]
-  groups: { name: string; pictures: Address[]; files: string[]; links: CopyLink[] }[]
+  files: CopyFile<T>[]
+  groups: { name: string; pictures: PictureAddress<T>[]; files: string[]; links: CopyLink[] }[]
   links: CopyLink[]
   failed: { file: string; message: string }[]
   notes: string[]

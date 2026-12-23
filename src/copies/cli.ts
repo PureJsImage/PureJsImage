@@ -7,9 +7,13 @@ import { previewLibrary } from '../inspect/preview.ts'
 import { reduce } from '../locate/features.ts'
 import { nodePlatform } from '../node-platform.ts'
 import { scan } from './node.ts'
-import type { CopyReport, Entry } from './types.ts'
+import type { Entry } from './types.ts'
 
-async function sheet(groups: CopyReport['groups'], entries: Entry[], signal: AbortSignal) {
+async function sheet(
+  groups: readonly { files: string[] }[],
+  entries: Entry[],
+  signal: AbortSignal,
+) {
   const pictures = new Map(entries.map((e) => [e.facts.file, e.gray]))
   const columns = Math.min(8, Math.max(1, ...groups.map((g) => g.files.length)))
   const rows = Math.max(

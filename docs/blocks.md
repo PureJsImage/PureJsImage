@@ -200,8 +200,8 @@ npx purejsimage look spots.json galaxy.jpg check.png
 
 ## Measure many files
 
-`runMany` takes a folder, a list of files or the `File` objects of a page. It gives one table, with
-the file in the first column.
+`runMany` takes a folder, files, pictures from `findCopies` or a page's `File` objects.
+It gives one table. The first column is the file.
 
 ```js continued
 import { runMany } from 'purejsimage'

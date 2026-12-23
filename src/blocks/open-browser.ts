@@ -32,7 +32,7 @@ export const openImage: (input: PictureInput<ImageInput | URL>, options?: OpenOp
 
 /** Check a saved program and return its chain. Ask it for `results()`, or go on with more steps. */
 export const run: (
-  input: ImageInput | URL,
+  input: PictureInput<ImageInput | URL>,
   program: Program,
   options?: RunOptions<ImageInput | URL>,
 ) => Opening = entry.run

@@ -53,21 +53,14 @@ export function split<T>(item: Question<T>) {
   return { file, choice: selection(options) }
 }
 
-export function label({ file, ...choice }: Address) {
-  const fields = Object.entries(choice)
-  return fields.length
-    ? `${file}#${fields.map(([key, value]) => `${key}=${JSON.stringify(value)}`).join('&')}`
-    : file
-}
-
-// The stored name identifies an entry. A place must carry a file the
-// caller can open, even for an unnamed buffer or a browser File.
+// The stored name identifies an entry. Every address in a report must carry a file that the
+// caller can open, whatever the working directory, and for an unnamed buffer or a browser File.
 export function reopen<T>(report: CopyReport, resolve: (name: string) => T): CopyReport<T> {
+  const open = (picture: Address) => ({ ...picture, file: resolve(picture.file) })
   return {
     ...report,
-    places: report.places.map((p) => ({
-      ...p,
-      picture: { ...p.picture, file: resolve(p.picture.file) },
-    })),
+    places: report.places.map((p) => ({ ...p, picture: open(p.picture) })),
+    files: report.files.map((f) => ({ ...f, picture: open(f.picture) })),
+    groups: report.groups.map((g) => ({ ...g, pictures: g.pictures.map(open) })),
   }
 }

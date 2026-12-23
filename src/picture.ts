@@ -37,6 +37,17 @@ function addressed<Input, Options>(
   )
 }
 
+/**
+ * The picture that an address names, over the choices of a saved program. A page and a dataset
+ * exclude each other, so one takes the place of both.
+ */
+export const chosenPicture = (choice: Choice) => ({
+  ...(choice.page === undefined && choice.dataset === undefined
+    ? {}
+    : { page: undefined, dataset: undefined }),
+  ...choice,
+})
+
 export function splitPicture<Input, Options extends object>(
   input: PictureInput<Input, Options>,
   options: Options,

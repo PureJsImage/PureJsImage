@@ -1,6 +1,7 @@
 import { crc32 } from '../codecs/crc32.ts'
 import { invalidInput, limitExceeded } from '../errors.ts'
 import { reduce } from '../locate/features.ts'
+import { label } from '../picture-label.ts'
 import {
   arrayValue,
   finiteNumber,
@@ -8,7 +9,7 @@ import {
   recordValue,
   requiredString,
 } from '../scientific/input-values.ts'
-import { label, selection } from './address.ts'
+import { selection } from './address.ts'
 import type { CopyFile, CopyLink, Entry } from './types.ts'
 
 const maxViews = 128 * 160 * 160

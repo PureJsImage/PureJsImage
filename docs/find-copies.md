@@ -117,7 +117,8 @@ from `inspect`. Dataset zero of a PSD is the finished picture. A scan and
 a figure covering the whole page can refer to the same pixels. DNG files use
 the camera preview or developed photo.
 
-Every file entry has a `picture`. Groups give the addresses in `pictures`.
+Every file entry has a `picture`. Groups give the addresses in `pictures`. All
+of them open from any working directory, like the ones in `places`.
 Names such as `paper.pdf#dataset=0` identify entries in `files` and links.
 Use an address in `of` or in the input list to select a particular picture.
 For example, `findCopies([{ file, dataset: 2 }], { of: crop })` checks just

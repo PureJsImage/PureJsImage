@@ -2,7 +2,7 @@ import { invalidInput } from '../errors.ts'
 import type { SelectionOptions } from '../inspect/selection.ts'
 import type { InspectionLimits, InspectionOptions } from '../inspect/types.ts'
 import { normalizeOperationJsonObject } from '../json-value.ts'
-import { type PictureInput, splitPicture } from '../picture.ts'
+import { chosenPicture, type PictureInput, splitPicture } from '../picture.ts'
 import type { Program } from '../programs/types.ts'
 import type { ImageInput } from '../source.ts'
 import type { OpenInput } from '../view/open-file.ts'
@@ -173,7 +173,12 @@ export function createEntry<Source>(
       return start(source, options, checkedOpen(open), { steps: [], blocks: new Map() })
     },
 
-    run(source: Source | URL, program: Program, options: RunOptions<Source | URL> = {}): Opening {
+    run(
+      input: PictureInput<Source | URL>,
+      program: Program,
+      options: RunOptions<Source | URL> = {},
+    ): Opening {
+      const { file: source, options: choice } = splitPicture<Source | URL, OpenOptions>(input, {})
       if (!isObject(options)) throw invalidInput('Pass the options as an object.')
       checkKeys(options, [...inputOptions, 'reader', 'inputs', 'blocks'], 'run option')
       if (!isObject(program)) throw invalidInput('Pass a program object. Parse JSON text first.')
@@ -191,12 +196,17 @@ export function createEntry<Source>(
         if (name === 'source') throw invalidInput('"source" is the first image. Use another name.')
         return [name, fileOf(input, `"${name}" of "inputs"`)]
       })
-      return start(source, options, checkedOpen({ ...open, ...(reader ? { reader } : {}) }), {
-        blocks,
-        steps: steps.map((step) => normalizeOperationJsonObject(step)),
-        ...(files.length ? { inputs: new Map(files) } : {}),
-        ...(outputs === undefined ? {} : { outputs }),
-      })
+      return start(
+        source,
+        options,
+        checkedOpen({ ...open, ...(reader ? { reader } : {}), ...chosenPicture(choice) }),
+        {
+          blocks,
+          steps: steps.map((step) => normalizeOperationJsonObject(step)),
+          ...(files.length ? { inputs: new Map(files) } : {}),
+          ...(outputs === undefined ? {} : { outputs }),
+        },
+      )
     },
   }
 }

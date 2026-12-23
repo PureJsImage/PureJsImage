@@ -1,6 +1,6 @@
-import { mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import sharp from 'sharp'
 import { expect, it } from 'vitest'
 import { findCopies as browserCopies } from '../src/browser.ts'
@@ -140,6 +140,51 @@ it('updates a folder index, reports failures and makes a sheet', async () => {
     expect((await findCopies(folder, { index })).groups).toEqual([])
   } finally {
     await rm(folder, { recursive: true, force: true })
+  }
+})
+it('gives addresses that open from any directory, for every picture in a report', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'copies-'))
+  const directory = process.cwd()
+  try {
+    const folder = join(root, 'papers')
+    const [other, decoy, wanted] = [3, 5, 9].map((seed) => photo(texture(seed)))
+    // One name everywhere, and a wrong picture under that name in the working directory.
+    for (const [path, picture] of [
+      ['papers/a.png', other],
+      ['papers/2019/new/a.png', wanted],
+      ['papers/2020/a.png', wanted],
+      ['a.png', decoy],
+      ['2019/new/a.png', decoy],
+    ] as const) {
+      await mkdir(dirname(join(root, path)), { recursive: true })
+      await writeFile(join(root, path), (await picture?.png().toBuffer({})) ?? '')
+    }
+    const of = join(root, 'papers/2020/a.png')
+    const expected = [join(folder, '2019/new/a.png'), of]
+    process.chdir(root)
+    const index = join(root, 'copies.index')
+    for (const options of [{}, { index }, { index }])
+      for (const input of ['papers', folder]) {
+        const report = await findCopies(input, options)
+        expect(report.groups[0]?.pictures.map((p) => p.file)).toEqual(expected)
+        expect(report.files.map((f) => f.picture.file)).toEqual([
+          ...expected,
+          join(folder, 'a.png'),
+        ])
+        const asked = await findCopies(input, { of, ...options })
+        expect(asked.places.map((p) => p.picture.file).sort()).toEqual(expected)
+        expect(asked.files.every((f) => expected.includes(String(f.picture.file)))).toBe(true)
+      }
+    const saved = await findCopies(folder, { index })
+    process.chdir(tmpdir())
+    const views = await Promise.all(
+      [saved.groups[0]?.pictures[0] ?? '', of].map((p) => openView(p)),
+    )
+    expect(views[0]?.overview.bytes).toEqual(views[1]?.overview.bytes)
+    await Promise.all(views.map((view) => view.close()))
+  } finally {
+    process.chdir(directory)
+    await rm(root, { recursive: true, force: true })
   }
 })
 it('stops when the progress callback cancels the run', async () => {
@@ -335,10 +380,10 @@ it('finds both instances of a figure inside a scanned PDF', async () => {
   const report = await findCopies(files)
   expect(report.failed).toEqual([])
   expect(report.groups[0]?.pictures).toEqual([
-    { file: name, dataset: 0 },
-    { file: name, dataset: 1 },
+    { file: input, dataset: 0 },
+    { file: input, dataset: 1 },
   ])
-  expect(report.files.map((e) => e.picture)).toContainEqual({ file: name, page: 1 })
+  expect(report.files.map((e) => e.picture)).toContainEqual({ file: input, page: 1 })
   const result = await findCopies(files, { of: { file: input, dataset: 0 } })
   expect(result.places.map((p) => p.picture)).toEqual([
     { file: input, dataset: 0 },
@@ -371,8 +416,8 @@ it('uses the displayed DNG and lists PSD layers as datasets', async () => {
   expect(result.failed).toEqual([])
   expect(result.files[0]).toMatchObject({ format: 'dng', width: 8, height: 6 })
   expect(result.groups[0]?.pictures).toEqual([
-    { file: 'layers.psd', dataset: 1 },
-    { file: 'layers.psd', dataset: 2 },
+    { file: input, dataset: 1 },
+    { file: input, dataset: 2 },
   ])
 })
 
@@ -533,7 +578,7 @@ it('reuses two listed addresses from one browser file', async () => {
     { file, dataset: 1 },
   ]
   const first = await browserCopies(list)
-  expect(first.files.map((f) => f.picture.dataset)).toEqual([0, 1])
+  expect(first.files.map((f) => f.picture)).toEqual(list)
   const next = await browserCopies(list, { of: { file, dataset: 1 }, index: first.index })
   expect(next.reused).toBe(1)
   expect(next.places.map((p) => p.picture)).toEqual([{ file, dataset: 1 }])

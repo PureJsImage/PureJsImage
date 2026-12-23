@@ -14,7 +14,7 @@ All notable changes to PureJsImage are documented in this file.
   is too small to see, gives the formula from the picture to pixels of the file, and names the
   command that shows a part at full size. See [docs/view.md](docs/view.md).
 - [Clean scanned pages](docs/pages.md) with `openImage`. Correct tilt, perspective and shadows, mark ink, remove specks and borders, and find likely blank or double pages.
-- Reuse a [picture address](docs/picture-addresses.md) to open, convert, find and compare a page, layer or channel.
+- Reuse a [picture address](docs/picture-addresses.md) to open, convert, find and compare a page, layer or channel. Every address in a report of `findCopies` opens from any working directory. `run` and `runMany` take addresses, so you can measure all the figures a search found.
 - Read [JBIG2 pictures and masks](docs/pdf.md#jbig2-scans) in scanned PDFs, including shared symbol dictionaries.
 - Read [DNG](docs/dng.md) sensor values and convert camera previews or developed photos. This reader is experimental.
 - Read figures and scanned pages from PDFs with `inspect`, `convert`, `preview` and `openImage`. A figure with a transparent background is shown on white, as on the page. See [PDF pictures](docs/pdf.md).

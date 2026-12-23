@@ -8,8 +8,8 @@ unreleased: true
 
 Put the file and the selection in one object. For example, `{ file, page: 5 }` selects a
 scanned page and `{ file, channel: 'R' }` selects the red channel of an OpenEXR file.
-Pass the same address to `inspect`, `preview`, `convert`, `openImage` or either side of
-`locate` and `compare`. Use `readPoint` and `extract` for the original numbers in a dataset.
+Pass the same address to `inspect`, `preview`, `convert`, `openView`, `openImage` or either
+side of `locate` and `compare`. `run` takes one, and `runMany` takes a list of them. Use `readPoint` and `extract` for the original numbers in a dataset.
 
 This needs a version after 0.29.0. Run this example in Node.js from the built repository.
 The [sample file](../tests/fixtures/exr/rgb.exr) has two pixels.
@@ -47,6 +47,10 @@ one `component` of a pixel. Use `stored` for stored counts and `kind` when a pro
 needs to know what the numbers mean. Each call accepts the same choices it accepts
 in its options. Put all choices in one place. A crop or an output size can still go
 in the options.
+
+A chain or saved program can have choices of its own. In `run` and `runMany` the choices of
+the address take their place, so a program made from one figure runs on another.
+Every address in a report of `findCopies` opens from any working directory.
 
 With a local path in Node.js the address is plain JSON. In a browser use a File, Blob,
 URL or bytes. A second image in a step such as `overlay` can also be an open image.

@@ -182,7 +182,7 @@ programs open it.
 
 ## Many files, or one axis
 
-`runMany(files, program, options)` runs a chain or a saved program on each file and joins the rows.
+`runMany(files, program, options)` runs a chain or a saved program on each file or `{ file, page }` and joins the rows.
 It reads one file at a time and keeps the tables and reports in memory.
 
 ```js
