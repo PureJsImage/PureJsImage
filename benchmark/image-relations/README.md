@@ -12,14 +12,14 @@ node benchmark/image-relations/check.ts
 | --- | --- |
 | `--only locate,copies` | Only some of the parts `locate`, `copies`, `compare` and `view` |
 | `--jobs 4` | Number of processes |
-| `--quick` | A tenth of the questions, in about a minute. It has its own numbers in `expected.json` |
+| `--quick` | About a tenth of the questions. It has its own numbers in `expected.json` |
 | `--write` | Record the numbers of this run in `expected.json` |
 | `--corpus DIR`, `--files DIR` | Folders with the pictures, see below |
 | `--out FILE` | The report. The default is `.tmp/image-relations/report.json` |
 
-The whole check takes about 7 minutes with 4 processes, and `--quick` about 40 seconds. A
-[workflow](../../.github/workflows/image-relations.yml) runs it on Wednesdays and by hand. It never runs
-for a pull request.
+With 4 processes the whole check takes about 7 minutes and up to 3 GB of memory, and `--quick` about
+40 seconds. A [workflow](../../.github/workflows/image-relations.yml) runs it on Wednesdays and by
+hand. It never runs for a pull request.
 
 ## Get the pictures
 
@@ -82,6 +82,16 @@ a wrong position, two different pictures called a match, or a changed place wher
 One third of the sources is set aside by a hash of the file name. When you change the code, use the
 misses of the other sources, and look only at the numbers of this third. Earlier work has already
 used many of these pictures, so this third is no fresh test today. It helps to judge later changes.
+
+The misses with the clearest pattern:
+
+- A resized or cropped copy of a second shot is linked with the first shot. The same two photos stay
+  apart at full size.
+- A photo pasted at a quarter of the width of a page is not linked with the original in any of the
+  three pairs. Turned by 90 degrees and larger, it is missed in two of three.
+- Two checkerboards with fields of 12 and 13 pixels count as copies in some sizes.
+- `compare` lists unchanged areas, such as skin, when the whole second picture has other colors.
+- In the simulated scans `compare` misses words with a new color, light tints and single letters.
 
 ## What the questions are
 
