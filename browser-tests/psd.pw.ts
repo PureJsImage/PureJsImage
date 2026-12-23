@@ -151,3 +151,21 @@ test('keeps straight color in a pale layer and its merged ZIP picture', async ({
   expect([...PNG.sync.read(Buffer.from(result.png)).data]).toEqual([200, 190, 180, 127])
   expect(result.report).toContain('mixed with white')
 })
+
+test('suggests PackBits if a browser cannot decompress a ZIP picture', async ({ page }) => {
+  await loadBundles(page, { convertPsd: 'src/convert/index.ts' })
+  const file = makePsd({
+    width: 1,
+    height: 1,
+    compression: 2,
+    planes: [1, 2, 3].map((value) => Uint8Array.of(value)),
+  })
+  const message = await page.evaluate(
+    async (bytes) => {
+      Object.defineProperty(globalThis, 'DecompressionStream', { value: undefined })
+      return convertPsd.convert(Uint8Array.from(bytes), { format: 'png' }).catch(String)
+    },
+    [...file],
+  )
+  expect(message).toMatch(/ImageError.*DecompressionStream.*PackBits/)
+})

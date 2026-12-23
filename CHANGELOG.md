@@ -50,6 +50,8 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Fixed
 
+- A runtime without `DecompressionStream` now reports an `ImageError` for ZIP in PSD and PSB files and suggests PackBits.
+
 - Keep pale colors in single-layer [PSD and PSB](docs/psd.md) exports from ImageMagick. The report warns when the reader has to guess whether the writer mixed in white.
 - DNG previews and region reads use the default crop even when the embedded JPEG is larger.
 - PSD reports distinguish faint layers from transparent ones and nearly full opacity from full opacity.

@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { openImage } from '../src/blocks/open-node.ts'
 import { pngCodec } from '../src/codec-entries/png.ts'
 import { psdCodec } from '../src/codec-entries/psd.ts'
@@ -347,4 +347,20 @@ it('keeps a near-white gray sample on a faint layer', async () => {
     ],
   })
   expect([...(await pixelsOf(file)).pixels]).toEqual([254, 254, 254, 30])
+})
+
+it('suggests PackBits when the runtime cannot open ZIP streams', async () => {
+  const zip = made(3, { compression: 2 })
+  const packed = made(3, { compression: 1 })
+  vi.stubGlobal('DecompressionStream', undefined)
+  try {
+    await expect(pixelsOf(zip)).rejects.toMatchObject({
+      name: 'ImageError',
+      code: 'UNSUPPORTED_OPERATION',
+      message: expect.stringMatching(/DecompressionStream.*PackBits/),
+    })
+    expect((await pixelsOf(packed)).pixels.length).toBe(count * 3)
+  } finally {
+    vi.unstubAllGlobals()
+  }
 })

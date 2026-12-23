@@ -116,7 +116,10 @@ await writeFile('art.png', await image.keepIcc().png().toUint8Array())
 Rows are read and decoded in bands of up to 64. A thumbnail 400 pixels wide from a picture of 10,000 x
 10,000 pixels needed 13 to 63 MiB of memory above the running program, for files of 43 MB to 1.2 GB.
 In raw and PackBits files a crop normally decodes only its rows.
-The check for white can also sample rows across the picture, even for a small crop. ZIP works with one stream for the whole
+The check for white can also sample rows across the picture, even for a small crop.
+
+ZIP needs `DecompressionStream` with deflate. If it is missing, save with PackBits (RLE) or
+without compression. ZIP works with one stream for the whole
 picture or one per channel, including files from ImageMagick. The reader tries one stream first.
 If it ends after one channel, the reader scans the compressed data with a 64 KiB buffer to
 find the other streams. It unpacks the rows above a crop too.
