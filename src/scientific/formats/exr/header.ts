@@ -29,7 +29,7 @@ export interface Level {
 }
 
 const more = Symbol()
-const utf8 = new TextDecoder('utf-8', { fatal: true })
+const utf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true })
 function text(bytes: Uint8Array) {
   if (bytes.length > 255 || bytes.includes(0)) throw invalidInput('Invalid OpenEXR name')
   try {
@@ -68,18 +68,28 @@ function readChannels(
   tiled: boolean,
 ) {
   const list = new Cursor(bytesOf(data))
-  const names = new Set<string>()
+  let previous: Uint8Array | undefined
   const channels: Channel[] = []
   while (true) {
+    const start = list.pos
     const name = list.name()
     if (!name) break
+    // Pixel data is in bytewise channel order. Reject ambiguous or repeated names.
+    const encoded = list.bytes.subarray(start, list.pos)
+    if (previous) {
+      let i = 0
+      while (i < encoded.length && encoded[i] === previous[i]) i++
+      if ((encoded[i] ?? 0) <= (previous[i] ?? 0))
+        throw invalidInput('OpenEXR channels are out of order')
+    }
+    previous = encoded
     const c = list.take(16)
     const type = types[c.getUint32(0, true)]
     const sx = c.getInt32(8, true),
       sy = c.getInt32(12, true)
     if (
       !type ||
-      names.has(name) ||
+      c.getUint8(4) > 1 ||
       sx < 1 ||
       sy < 1 ||
       width % sx ||
@@ -89,7 +99,6 @@ function readChannels(
       (tiled && (sx !== 1 || sy !== 1))
     )
       throw invalidInput('Invalid OpenEXR channel type, name or sampling')
-    names.add(name)
     channels.push({
       name,
       type,
@@ -142,8 +151,13 @@ function part(cursor: Cursor, flags: number, index: number) {
       `OpenEXR ${kind} stores variable sample counts. Flatten the deep data before reading.`,
     )
   const tiled = kind === 'tiledimage'
+  if (!multi && tiled !== Boolean(flags & 512))
+    throw invalidInput('OpenEXR tile flag disagrees with the part type')
   if (!tiled && kind !== 'scanlineimage') throw unsupportedOperation('Unknown OpenEXR part type')
   const name = multi || attrs.has('name') ? text(bytesOf(get('name', 'string'))) : 'Image'
+  const pixelAspectRatio = get('pixelAspectRatio', 'float', 4).getFloat32(0, true)
+  if (!Number.isFinite(pixelAspectRatio) || pixelAspectRatio <= 0)
+    throw invalidInput('Invalid OpenEXR pixel aspect ratio')
   const dataWindow = box('dataWindow'),
     displayWindow = box('displayWindow')
   const { width, height, x, y } = dataWindow
@@ -194,6 +208,7 @@ function part(cursor: Cursor, flags: number, index: number) {
     channels,
     dataWindow,
     displayWindow,
+    pixelAspectRatio,
     levels,
     chunks,
     multi,
@@ -217,9 +232,13 @@ export async function readHeaders(source: ImageSource, options: AbortOptions) {
           'Deep OpenEXR data has variable sample counts. Flatten it before reading.',
         )
       const parts: Part[] = []
+      const names = new Set<string>()
       let cost = 0
       do {
         const p = part(cursor, flags, parts.length)
+        if (p.multi && (!p.name || names.has(p.name)))
+          throw invalidInput('Missing or repeated OpenEXR part name')
+        names.add(p.name)
         cost += p.channels.length * p.levels.length
         if (parts.length >= 256 || cost > 65536)
           throw limitExceeded('Too many OpenEXR parts, levels or channels')

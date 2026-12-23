@@ -44,6 +44,8 @@ export async function openChoice(
   session: Session,
   { signal, companions: _files, name: _name, limits: _limits, ...select }: SourceOptions,
 ): Promise<OpenChoiceError | number | undefined> {
+  // A name can identify a dataset on its own. Keep the error from that lookup.
+  if (typeof select.channel === 'string') return
   const { chooseImage } = await import('../convert/choice.ts')
   const { ChoiceError } = await import('../convert/choice-error.ts')
   const { at = {}, dataset, axes, channel, frame } = select
