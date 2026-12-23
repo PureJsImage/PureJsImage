@@ -1,0 +1,21 @@
+CHANGELOG.md
+  s_c793be16976fa8::t_bed993c18c8aca 7-10
+docs/openexr.md
+  s_c793be16976fa8::t_5f28f9cff5aa95 1-90
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "80072ee3f064d5fdcaec4525973ca3463ef321ff",
+  "prompts": {},
+  "sessions": {
+    "s_c793be16976fa8": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a032-5a5a-7ca2-ab7d-c2944dd5ce7a",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
