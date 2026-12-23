@@ -224,3 +224,22 @@ it('lists eight small changes of one clean page', async () => {
     .table()
   expect(table.rowCount).toBe(9)
 })
+
+it('leaves out a color cast across a smooth gradient saved as JPEG', async () => {
+  const data = Uint8Array.from({ length: 256 * 192 * 3 }, (_, i) => {
+    const x = Math.floor(i / 3) % 256
+    const y = Math.floor(i / 768)
+    return (
+      Math.round(100 + 70 * Math.sin(x * 0.03) * Math.cos(y * 0.04)) + Number([39, 42, 48][i % 3])
+    )
+  })
+  const copy = data.map((value, i) =>
+    Math.round(10 + Number([234, 243, 218][i % 3]) * (value / 255) ** 1.01),
+  )
+  const raw = { width: 256, height: 192, channels: 3 as const }
+  const before = await sharp(data, { raw }).png().toBuffer()
+  const after = await sharp(copy, { raw }).jpeg({ quality: 82 }).toBuffer()
+  const table = await openImage(after).compare({ with: before }).table()
+  expect(table.rowCount).toBe(1)
+  expect(table.row(0).different).toBeGreaterThan(0.9)
+})

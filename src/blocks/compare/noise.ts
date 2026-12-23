@@ -146,10 +146,16 @@ export class Evidence {
     const shifts: number[] = []
     const levels: number[][] = Array.from({ length: 8 }, () => [])
     let differ = 0
+    let reds = 0
+    let blues = 0
     for (let i = 0; i < a.length; i += fields) {
       const n = Number(a[i + pixels])
       if (!n || a[i + missing]) continue
       const shift = Number(a[i + luma]) / n
+      const u = Number(a[i + red]) / n
+      const v = Number(a[i + blue]) / n
+      if (Math.abs(u) > 2) reds += Math.sign(u)
+      if (Math.abs(v) > 2) blues += Math.sign(v)
       const light = Number(a[i + brightness]) / n
       if (Math.abs(shift) > 1) differ++
       shifts.push(shift)
@@ -157,7 +163,11 @@ export class Evidence {
       const ends = Math.abs(shift) / 2
       if (light + ends < 243 && light - ends > 12) levels[light >> 5]?.push(shift)
     }
-    if (shifts.length < fewest || differ < shifts.length / 4) return
+    if (shifts.length < fewest) return
+    // Compression errors vary in sign. A color cast moves most cells in one direction,
+    // even when the overall brightness hardly changes.
+    if (Math.max(Math.abs(reds), Math.abs(blues)) > 0.6 * shifts.length) return true
+    if (differ < shifts.length / 4) return
     const usual = middle(shifts)
     const enough = Math.max(20, shifts.length * 0.02)
     const steps = levels.filter((list) => list.length >= enough).map((list) => middle(list))
