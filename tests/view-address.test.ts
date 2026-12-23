@@ -30,3 +30,14 @@ it('stops reading cached pictures when the caller cancels the view', async () =>
     await view.close()
   }
 })
+
+it('counts the tokens of the enlarged picture before making a small tile', async () => {
+  const view = await openView(file, { maxEdge: 96 })
+  try {
+    const tiles = view.tiles()
+    expect(tiles.count).toBe(1)
+    for await (const tile of tiles) expect(tiles.tokens).toBe(tile.tokens)
+  } finally {
+    await view.close()
+  }
+})

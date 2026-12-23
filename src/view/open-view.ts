@@ -211,30 +211,45 @@ function widened({ x, y, width, height }: Area, step: number, grid: Grid): Area 
   }
 }
 
-/** Starts of parts that cover a side and share a few pixels. */
-function starts(length: number, part: number) {
-  if (part >= length) return [0]
+/** Parts along one side share a few pixels. */
+function partsAlong(length: number, part: number) {
+  if (part >= length) return 1
   const shared = Math.min(overlap, part >> 2)
-  const count = Math.ceil((length - shared) / (part - shared))
+  return Math.ceil((length - shared) / (part - shared))
+}
+
+function starts(length: number, part: number, count: number) {
+  if (count === 1) return [0]
   return Array.from({ length: count }, (_, i) => Math.round((i * (length - part)) / (count - 1)))
 }
 
-/** The rectangles that cover an image with the fewest parts at full size. */
-function fullSizeParts({ width, height }: Grid, size: ModelSize) {
-  let best: { across: number[]; down: number[]; width: number; height: number } | undefined
+/** Count parts before allocating their rectangles. A large slide can have millions. */
+function fullSizeParts({ width, height }: Grid, size: ModelSize, most: number) {
+  let best: { across: number; down: number; width: number; height: number } | undefined
   for (let side = size.square; side < size.maxEdge + size.square; side += size.square) {
-    const part = { width: Math.min(width, side, size.maxEdge), height: 0 }
-    const rows = Math.floor(size.maxTokens / size.each / Math.ceil(part.width / size.square))
-    part.height = Math.min(height, rows * size.square, size.maxEdge)
-    if (!part.height || !fits(part.width, part.height, size)) continue
-    const next = { ...part, across: starts(width, part.width), down: starts(height, part.height) }
-    const fewer =
-      best && next.across.length * next.down.length < best.across.length * best.down.length
-    if (!best || fewer) best = next
+    const w = Math.min(width, side, size.maxEdge)
+    const rows = Math.floor(size.maxTokens / size.each / Math.ceil(w / size.square))
+    const h = Math.min(height, rows * size.square, size.maxEdge)
+    if (!h || !fits(w, h, size)) continue
+    const across = partsAlong(width, w)
+    const down = partsAlong(height, h)
+    if (!best || across * down < best.across * best.down)
+      best = { width: w, height: h, across, down }
   }
   if (!best) throw invalidInput('Raise "maxTokens". No part fits into it.')
   const { across, down, width: w, height: h } = best
-  return down.flatMap((y) => across.map((x) => ({ x, y, width: w, height: h })))
+  const total = across * down
+  const picture = arrange({ x: 0, y: 0, width: w, height: h }, size)
+  const tokens = total * tokensOf(picture.width, picture.height, size)
+  if (total > most)
+    throw limitExceeded(
+      `All of this image at full size is ${count(total)} parts, about ${count(tokens)} tokens. The limit is ${most}. Use "zoom" for the parts that matter, or raise "most".`,
+    )
+  const columns = starts(width, w, across)
+  const regions = starts(height, h, down).flatMap((y) =>
+    columns.map((x) => ({ x, y, width: w, height: h })),
+  )
+  return { regions, tokens }
 }
 
 function rangeOption(range: Range | undefined) {
@@ -552,12 +567,7 @@ export class Viewer {
     const { grid, size } = this
     if (!Number.isSafeInteger(most) || most < 1)
       throw invalidInput('Set "most" to a whole number above 0.')
-    const regions = fullSizeParts(grid, size)
-    const tokens = regions.reduce((sum, part) => sum + tokensOf(part.width, part.height, size), 0)
-    if (regions.length > most)
-      throw limitExceeded(
-        `All of this image at full size is ${count(regions.length)} parts, about ${count(tokens)} tokens. The limit is ${most}. Use "zoom" for the parts that matter, or raise "most".`,
-      )
+    const { regions, tokens } = fullSizeParts(grid, size, most)
     const pictures = async function* (viewer: Viewer) {
       for (const region of regions) yield await viewer.picture(region)
     }
