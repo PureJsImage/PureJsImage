@@ -73,7 +73,7 @@ Run `node scripts/copies-samples.ts` to make the files in `copies/`.
 
 ## Draw and read a PDF page
 
-Run `node scripts/pdf-sample.ts` to make `pdf/sample.pdf` and its small picture. The script needs
+Run `node scripts/pdf-sample.ts` to make `pdf/sample.pdf` and a small picture of each page. The script needs
 Chrome and the Lato fonts.
 
 - The text, the table and the chart are original and use the MIT license of PureJsImage. The script

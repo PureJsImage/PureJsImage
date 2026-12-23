@@ -74,7 +74,7 @@ const html = `<!doctype html><html lang="en"><title>How small can a JPEG get?</t
     <h2>Question</h2>
     <p>A JPEG encoder has a quality setting. A lower value gives a smaller file and changes more pixels. This report asks how much space one photograph needs at eight settings, and how far the colors move.</p>
     <h2>Method</h2>
-    <p>The photograph was saved eight times with PureJsImage, at quality 90 down to quality 20. Each copy started from the same file. The width and height stayed the same.</p>
+    <p>PureJsImage saved the photograph at eight quality values. Table 1 lists them. Each copy started from the same file. The width and height stayed the same.</p>
     <p>Each copy was then compared with the original. CIEDE2000 gives the color difference of two pixels. A difference below 1 is hard to see. The table on page 2 has the mean of all pixels.</p>
     <h2>Short answer</h2>
     <p>Quality 70 needs ${kB(70)}. Quality 30 needs ${kB(30)}, with a mean color difference of ${at(30).difference.toFixed(2)}.</p>
@@ -109,9 +109,12 @@ try {
   await browser.close()
 }
 
+// The small pictures on the button of the sample.
 const paper = await openPdfPages(`${folder}/sample.pdf`)
-const cover = await paper.draw(1, { width: 480 })
+for (const { page } of paper.pages) {
+  const drawn = await paper.draw(page, { width: 612 })
+  if (drawn.notes.length) throw new Error(`Page ${page} has notes: ${JSON.stringify(drawn.notes)}`)
+  const { bytes } = await convert(drawn, { width: 176, format: 'webp', quality: 80 })
+  await writeFile(`${folder}/page-${page}.webp`, bytes)
+}
 paper.close()
-const thumb = await convert(cover, { width: 88, format: 'webp', quality: 80 })
-await writeFile(`${folder}/sample-thumb.webp`, thumb.bytes)
-console.log(rows, cover.notes)
