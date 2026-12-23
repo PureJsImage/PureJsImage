@@ -94,7 +94,7 @@ quality can drop to 1. If nothing fits, the error gives the smallest size tried.
 
 ## Send a picture to a service or a model
 
-Use the limits of the service.
+Look up the limits of the service first.
 
 ```js
 import { convert } from 'purejsimage'
@@ -108,8 +108,8 @@ const { mimeType, unchanged } = await convert('galaxy.jpg', {
 console.log(mimeType, unchanged) // image/jpeg true
 ```
 
-An accepted upright still without GPS comes back unchanged if it fits and needs no fill. Screenshots, where most pixels
-equal their left neighbour, become PNG or lossless WebP. A photo becomes the first of JPEG, WebP and
+A file that fits comes back unchanged if it has an accepted format, one frame, upright pixels, no GPS
+position and nothing to fill. Screenshots, where most pixels equal their left neighbour, become PNG or lossless WebP. A photo becomes the first of JPEG, WebP and
 AVIF in the list. An animation gives its first frame, unless `accept` has only one format.
 
 ## See what was lost
