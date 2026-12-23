@@ -187,7 +187,7 @@
   "package": {
     "name": "purejsimage",
     "version": "0.29.0",
-    "unpackedPackageBytes": 22971764,
+    "unpackedPackageBytes": 22975484,
     "productionPackageCount": 1
   },
   "schemaVersion": 3,
@@ -1766,13 +1766,13 @@
         "packageExports": ["purejsimage/blocks"],
         "sourceEntries": ["./src/blocks/index.ts"]
       },
-      "gzipBytes": 1899,
+      "gzipBytes": 1898,
       "id": "blocks",
       "implementation": "package-core",
       "minifiedJsBytes": 3934,
       "name": "Blocks API initial chunk",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 1642
+      "brotliBytes": 1656
     },
     {
       "category": "purejsimage-entry",
