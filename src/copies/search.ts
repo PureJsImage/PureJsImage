@@ -277,13 +277,26 @@ export async function search(
       })
     }
     completed = 0
-    for (const [key, candidate] of pairs) {
+    // Corners belong to unpacked samples. Compare all pairs of a picture in a row, and keep the last
+    // few pictures for the next ones.
+    const recent = new Map<Entry, Entry>()
+    async function open(entry: Entry) {
+      const known = recent.get(entry) ?? (await load(entry))
+      recent.delete(entry)
+      recent.set(entry, known)
+      for (const old of recent.keys()) {
+        if (recent.size <= 16) break
+        recent.delete(old)
+      }
+      return known
+    }
+    for (const [key, candidate] of [...pairs].sort(([a], [b]) => a - b)) {
       if (completed % 4 === 3) await nextTurn()
       throwIfAborted(options.signal)
       const a = distinct[Math.floor(key / n)],
         b = distinct[key % n]
       if (!a || !b) continue
-      const found = verify(await load(a), await load(b), candidate)
+      const found = verify(await open(a), await open(b), candidate)
       if (found)
         links.push(
           await checkDetail(
