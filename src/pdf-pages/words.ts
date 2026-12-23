@@ -1,6 +1,5 @@
 import type { Area } from '../readers/pdf/pixels.ts'
 import { bound } from '../readers/pdf/syntax.ts'
-
 import { columns } from './columns.ts'
 
 interface Box {
@@ -28,7 +27,10 @@ export function union(a: Box, b: Box) {
 type Word = [text: string, x: number, y: number, width: number, height: number]
 const rtl = /[\u05d0-\u05f4\u0620-\u064a\u066e-\u06d5\u0750-\u077f\ufb1d-\ufdff\ufe70-\ufefc]/u
 const byPosition = (a: Letter, b: Letter) => a.start - b.start
-const angle = (a: Letter) => Math.round((Math.atan2(a.dy, a.dx) * 90) / Math.PI)
+function angle(a: Letter) {
+  const key = Math.round((Math.atan2(a.dy, a.dx) * 90) / Math.PI)
+  return key === -90 ? 90 : key
+}
 
 // Start in visual order. Reverse the opposite-direction runs before reversing
 // the whole line. Keep a glyph's Unicode sequence (including ligatures) intact.
@@ -64,14 +66,14 @@ function duplicate(a: Letter, b: Letter) {
 
 // A single ActualText span can supply several words. Divide its box along the baseline.
 function parts(a: Letter) {
-  const text = a.text.replace(/[ﬀ-ﬆ\ufb50-\ufdff\ufe70-\ufefc]/gu, (c) => c.normalize('NFKC'))
-  if (!/\s/u.test(text)) {
-    a.text = text
-    return [a]
-  }
+  const text = a.text
+  if (!/\s/u.test(text)) return [a]
   let offset = 0
   const unit = (a.end - a.start) / text.length
-  return text.split(/(\s+)/u).map((part) => {
+  const chunks = text.split(/(\s+)/u)
+  // A replacement already has logical order. Place its words in visual order.
+  if (rtl.test(text)) logical(chunks)
+  return chunks.map((part) => {
     const start = a.start + offset * unit
     offset += part.length
     if (!part || /^\s/u.test(part)) return undefined
@@ -85,7 +87,7 @@ function parts(a: Letter) {
     return b
   })
 }
-function words(letters: Letter[], mixed = false) {
+function words(letters: Letter[], warn: (message: string) => void, mixed = false) {
   let clusters: string[] = []
   function finish() {
     if (!last || !rtl.test(last.text)) return
@@ -133,7 +135,8 @@ function words(letters: Letter[], mixed = false) {
           b.size > 0.35 * last.size &&
           rise > 0.16 * last.size &&
           rise < 0.64 * last.size &&
-          Math.abs(gap) < 0.065 * last.size
+          Math.abs(gap) < 0.065 * last.size &&
+          !/\p{Ps}$/u.test(last.text)
         const curved = Math.abs(cross) > 0.001 && gap < 1.25 * b.size && /^\p{Lu}$/u.test(b.text)
         // A repeated gap between individual letters can be tracking set with TJ.
         const tracked =
@@ -153,6 +156,8 @@ function words(letters: Letter[], mixed = false) {
             (gap < 0.1 * b.size || tracked || curved) &&
             gap > -0.2 * b.size)
         ) {
+          if (small)
+            warn('Joined raised or lowered text. Check formulas and footnotes in the drawing.')
           last.text += b.text
           bound(last.text.length <= 8192)
           if (mixed) clusters.push(b.text)
@@ -182,15 +187,21 @@ function words(letters: Letter[], mixed = false) {
   return result
 }
 
-export function lines(letters: Letter[], region: Area, warn: (message: string) => void) {
+export function lines(
+  letters: Letter[],
+  region: Area,
+  rotated: boolean,
+  warn: (message: string) => void,
+) {
   let count = 0,
     mixed = false
   for (const a of letters) {
+    a.text = a.text.replace(/[ﬀ-ﬆ\ufb50-\ufdff\ufe70-\ufefc]/gu, (c) => c.normalize('NFKC'))
     count += a.text.length
+    bound(count <= 200000 && a.text.length <= 8192)
     mixed ||= rtl.test(a.text)
   }
-  bound(count <= 200000)
-  const runs = mixed ? letters : words(letters)
+  const runs = mixed ? letters : words(letters, warn)
   const groups = new Map<number, Letter[]>()
   for (const w of runs) {
     const key = angle(w)
@@ -198,10 +209,13 @@ export function lines(letters: Letter[], region: Area, warn: (message: string) =
     if (group) group.push(w)
     else groups.set(key, [w])
   }
+  // Favor horizontal titles over short angled labels. A rotated page can
+  // have most of its text along another axis.
+  const weight = (key: number, group: Letter[]) =>
+    group.length + (key || rotated ? 0 : Math.max(4, group.length))
   const result: Word[][] = []
   for (const [, group] of [...groups].sort(
-    ([a, u], [b, v]) =>
-      v.length * (b ? 1 : 2) - u.length * (a ? 1 : 2) || Math.abs(a) - Math.abs(b),
+    ([a, u], [b, v]) => weight(b, v) - weight(a, u) || Math.abs(a) - Math.abs(b),
   )) {
     group.sort((a, b) => a.base - b.base || a.start - b.start)
     const rows: Letter[][] = []
@@ -214,7 +228,7 @@ export function lines(letters: Letter[], region: Area, warn: (message: string) =
     }
     for (const row of rows) row.sort(byPosition)
     for (const row of columns(
-      mixed ? rows.map((r) => words(r, true)).filter((r) => r.length) : rows,
+      mixed ? rows.map((r) => words(r, warn, true)).filter((r) => r.length) : rows,
     )) {
       if (mixed && row.some((a) => rtl.test(a.text))) {
         warn('Check mixed right-to-left text. Word order follows positions.')

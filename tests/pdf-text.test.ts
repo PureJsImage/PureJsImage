@@ -244,9 +244,12 @@ it('joins touching superscripts and subscripts and leaves a margin number and an
     'BT /F 10 Tf 10 80 Td (H) Tj /F 8 Tf -5 Ts (2) Tj /F 10 Tf 0 Ts (O, x) Tj /F 8 Tf 5 Ts (2) Tj /F 10 Tf 0 Ts (.) Tj 0 -25 Td (note) Tj /F 6 Tf 4 Ts (12) Tj 65 0 Td (7) Tj -74 0 Td (8) Tj ET',
   )
   expect(strings(page)).toEqual(['H2O, x2.', '8 note12 7'])
+  expect(page.notes.join()).toContain('footnotes')
   expect(page.lines[0]?.[0]).toEqual(['H2O,', 10, 12, 23, 15])
 })
 it('keeps the main orientation first and follows a gently curved label', async () => {
+  const short = await read(`BT /F 8 Tf 0 1 -1 0 10 20 Tm (a side label) Tj ET ${show('Title')}`)
+  expect(strings(short)).toEqual(['Title', 'a side label'])
   const content = `BT /F 8 Tf 1 0 0 1 8 10 Tm (A) Tj .998 .06 -.06 .998 18 10 Tm (B) Tj .993 .12 -.12 .993 28 11 Tm (C) Tj ET ${show('Main title')} ${show('Body', 10, 60)}`
   for (const rotate of [0, 90, 180, 270]) {
     const page = await read(content, font, [], `/Rotate ${rotate}`)
@@ -298,4 +301,33 @@ it('distinguishes a narrow column gap from repeated wide spaces in a scan', asyn
       .join(' '),
   )
   expect(strings(scan)).toEqual(text.map(() => 'A B C D E'))
+})
+
+it('keeps the logical order of several Hebrew words in one replacement', async () => {
+  const page = await read(
+    `/Span <</ActualText <FEFF05D005D1002005D205D3>>> BDC ${show('Hello')} EMC`,
+  )
+  expect(strings(page)).toEqual(['אב גד'])
+  expect(page.lines[0]?.[0]?.[1]).toBeGreaterThan(page.lines[0]?.[1]?.[1] ?? 0)
+})
+
+it('keeps stacked digits separate from an opening bracket', async () => {
+  const page = await read('BT /F 10 Tf 10 80 Td ([) Tj /F 6 Tf 4 Ts (3) Tj 6 0 Td -4 Ts (2) Tj ET')
+  expect(page.lines.flat().map((w) => w[0])).toEqual(['[', '3', '2'])
+})
+
+it('bounds Arabic presentation forms after expanding them', async () => {
+  await expect(
+    read(`/Span <</ActualText <FEFF${'FDFA'.repeat(600)}>>> BDC ${show('a')} EMC`),
+  ).rejects.toBeInstanceOf(ImageError)
+})
+
+it('follows the main direction when page rotation makes a margin label horizontal', async () => {
+  const page = await read(
+    `BT /F 8 Tf 0 1 -1 0 10 20 Tm (side) Tj ET ${show('Main title')}`,
+    font,
+    [],
+    '/Rotate 90',
+  )
+  expect(strings(page)).toEqual(['Main title', 'side'])
 })
