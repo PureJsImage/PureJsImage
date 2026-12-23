@@ -55,6 +55,7 @@ export async function program(
   region: Area,
   room: Room,
   options: PageFontOptions,
+  onTextBox?: (box: Area) => void,
 ) {
   const marks: Mark[] = []
   const notes = new Map<string, Note>()
@@ -70,6 +71,8 @@ export async function program(
     const right = Math.min(region.x + region.width, Math.ceil(edges?.right ?? Infinity)),
       bottom = Math.min(region.y + region.height, Math.ceil(edges?.bottom ?? Infinity))
     if (right <= left || bottom <= top) return
+    if (onTextBox && kind.startsWith('Boxes replace'))
+      onTextBox({ x: left, y: top, width: right - left, height: bottom - top })
     const old = notes.get(kind)
     if (!old) bound(notes.size < 1024)
     const x = Math.min(left, old?.box.x ?? Infinity),

@@ -21,6 +21,8 @@ if (!files.length)
     writeFileSync(path, bytes)
     files.push(path)
   }
+// MASK_TEXT=1 compares only pixels outside temporary letters and Poppler word boxes plus a blur margin.
+const maskText = process.env.MASK_TEXT === '1'
 const width = 1200
 const worst: { label: string; score: number; tiles: Buffer[] }[] = []
 const gs = process.env.GS === '1'
@@ -30,7 +32,7 @@ function ink(data: Buffer, x: number, y: number, right: number, bottom: number) 
       if (Number(data[p]) < 215) return true
   return false
 }
-function words(path: string, range: string[], a: Buffer, b: Buffer, h: number) {
+function words(path: string, range: string[], a: Buffer, b: Buffer, h: number, mask?: Uint8Array) {
   const xml = execFileSync('pdftotext', ['-cropbox', ...range, '-bbox', path, '-'], {
     encoding: 'utf8',
     timeout: 10000,
@@ -47,16 +49,19 @@ function words(path: string, range: string[], a: Buffer, b: Buffer, h: number) {
       y = Math.max(0, Math.floor(Number(match[2]) * scale))
     const r = Math.min(width, Math.ceil(Number(match[3]) * scale)),
       t = Math.min(h, Math.ceil(Number(match[4]) * scale))
+    if (mask && x < r && y < t)
+      for (let j = Math.max(0, y - 4); j < Math.min(h, t + 4); j++)
+        mask.fill(1, j * width + Math.max(0, x - 4), j * width + Math.min(width, r + 4))
     if (ink(b, x, y, r, t)) {
       total++
       if (!ink(a, x, y, r, t)) missing++
     }
   }
-  return { total, missing }
+  return { total, missing, mask }
 }
 let passed = 0,
   tested = 0
-console.log('page\t% over 48\tmax block\tmissing/ink\tresult\tnotes')
+console.log('page\t% over 48\tmax block\tmissing/ink\tresult\tnotes\tpixels')
 for (const path of files) {
   const label = basename(path)
   try {
@@ -104,7 +109,20 @@ for (const path of files) {
         const height = Number(head[2])
         const raw = { width, height, channels: 3 as const }
         const b = ppm.subarray(head[0].length)
-        const result = await doc.draw(page.page, { width })
+        const boxes = maskText ? new Uint8Array(height * width) : undefined
+        const result = await doc.draw(page.page, {
+          width,
+          ...(boxes && {
+            onTextBox({ x, y, width: w, height: h }) {
+              for (let j = Math.max(0, y - 4); j < Math.min(height, y + h + 4); j++)
+                boxes.fill(
+                  1,
+                  j * width + Math.max(0, x - 4),
+                  j * width + Math.min(width, x + w + 4),
+                )
+            },
+          }),
+        })
         if (Math.abs(result.height - height) > 1)
           throw Error(`Height ${result.height} vs ${height}`)
         const a = Buffer.alloc(width * height * 3, 255)
@@ -116,12 +134,20 @@ for (const path of files) {
           if (pos < a.length) a.set(band.data.subarray(0, a.length - pos), pos)
           band.release?.()
         }
-        const { missing, total } = words(path, range, a, b, height)
+        const { missing, total, mask } = words(
+          path,
+          range,
+          a,
+          b,
+          height,
+          boxes?.includes(1) ? boxes : undefined,
+        )
         const blur = (data: Buffer) => sharp(data, { raw }).blur(1).raw().toBuffer()
         const u = await blur(a),
           v = await blur(b)
         const diff = Buffer.alloc(a.length)
-        let max = 0,
+        let compared = 0,
+          max = 0,
           bad = 0
         // Test every 16 by 16 window, including those between tile boundaries.
         const ring = new Uint8Array(width * 16),
@@ -129,9 +155,11 @@ for (const path of files) {
         for (let y = 0, p = 0; y < height; y++) {
           let sum = 0
           for (let x = 0; x < width; x++) {
+            const skip = mask?.[y * width + x]
+            if (!skip) compared++
             let delta = 0
             for (let c = 0; c < 3; c++, p++) {
-              const d = Math.abs(Number(u[p]) - Number(v[p]))
+              const d = skip ? 0 : Math.abs(Number(u[p]) - Number(v[p]))
               diff[p] = Math.min(255, 4 * d)
               delta = Math.max(d, delta)
             }
@@ -144,8 +172,8 @@ for (const path of files) {
               max = Math.max(max, sum / (16 * Math.min(height, 16)))
           }
         }
-        const percent = (100 * bad) / (width * height)
-        const ok = max <= 40 && percent <= 0.5 && !missing
+        const percent = (100 * bad) / compared
+        const ok = max <= 40 && percent <= 0.5 && (maskText || !missing)
         if (ok) passed++
         console.log(
           [
@@ -155,6 +183,7 @@ for (const path of files) {
             `${missing}/${total}`,
             ok ? 'PASS' : 'FAIL',
             result.notes.map((n) => n.kind).join(', '),
+            compared,
           ].join('\t'),
         )
         const score = percent + max / 80
