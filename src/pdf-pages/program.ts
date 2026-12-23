@@ -1,6 +1,6 @@
 import { throwIfAborted } from '../abort.ts'
 import { ImageError, unsupportedOperation } from '../errors.ts'
-import { paint } from '../readers/pdf/colors.ts'
+import { noInk, paint } from '../readers/pdf/colors.ts'
 import type { File } from '../readers/pdf/file.ts'
 import { inline, joined, type Matrix, multiply } from '../readers/pdf/pages.ts'
 import type { Area } from '../readers/pdf/pixels.ts'
@@ -184,6 +184,7 @@ export async function program(
     })
   }
   async function image(obj: Stream, s: State, resources: Dict) {
+    if (noInk(file, resources, obj.dict.get('ColorSpace'))) return
     let m = s.matrix
     if (!inverse(m)) return
     // A picture on the device axes covers whole samples up to its outer edge.

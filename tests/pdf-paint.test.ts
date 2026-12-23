@@ -248,3 +248,18 @@ it('leaves no line on the edge of an inverted solid alpha mask', async () => {
   const p = await read(pageFile('/M gs 0 0 100 99.8 re f', res, [mask]))
   expect(p.at(20, 0)).toBe(0xffffff)
 })
+
+it('keeps the page visible through a picture with only the None ink', async () => {
+  const picture = streamObject(
+    '/Type/XObject/Subtype/Image/Width 1/Height 1/BitsPerComponent 8/ColorSpace/Spot',
+    '\xff',
+  )
+  const page = await read(
+    pageFile(
+      `1 0 0 rg ${full} 100 0 0 100 0 0 cm /X Do`,
+      `/ColorSpace<</Spot[/Separation/None/DeviceRGB ${red}]>>/XObject<</X 5 0 R>>`,
+      [picture],
+    ),
+  )
+  expect(page.at()).toBe(0xff0000)
+})
