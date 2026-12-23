@@ -73,7 +73,7 @@ export function compact(t: Table, advance?: (id: number) => number): Program {
       const fd = data.font(id)
       const width =
         advance?.(id) ??
-        fd.a * (delta === undefined ? (fd.defaultWidth ?? 0) : (fd.nominal ?? 0) + delta)
+        fd.a * (delta === undefined ? (fd.widths?.[0] ?? 0) : (fd.widths?.[1] ?? 0) + delta)
       return { outline, width }
     },
   }

@@ -98,7 +98,7 @@ function appendSimple(
   }
 }
 
-function* components(t: Table, glyphs: number) {
+function* components(t: Table, glyphs: number, reserved: number) {
   let at = 10
   let flags = 0
   let instructions = false
@@ -108,7 +108,7 @@ function* components(t: Table, glyphs: number) {
     flags = t.u16(at)
     const child = t.u16(at + 2)
     at += 4
-    if (child >= glyphs || flags & 0xe010) throw badFont('invalid component record')
+    if (child >= glyphs || flags & reserved) throw badFont('invalid component record')
     const words = (flags & 1) !== 0
     const xy = (flags & 2) !== 0
     const arg = () => {
@@ -262,6 +262,7 @@ export function glyfFace(
   ascent: number,
   descent: number,
   gap: number,
+  reserved = 0xe010,
 ) {
   const pointCounts = new Uint32Array(glyphs)
   const metricIds = new Uint16Array(glyphs)
@@ -287,7 +288,7 @@ export function glyfFace(
         if (count > maxp.u16(6) || contours > maxp.u16(8))
           throw badFont('simple glyph exceeds maxp counts')
       } else {
-        for (const { child, flags, xy, a, b } of components(t, glyphs)) {
+        for (const { child, flags, xy, a, b } of components(t, glyphs, reserved)) {
           inspect(child, level + 1)
           const childPoints = pointCounts[child] ?? 0
           if (!xy && (a >= count || b >= childPoints)) {
@@ -339,7 +340,11 @@ export function glyfFace(
         return
       }
       const start = written
-      for (const { flags, child, xy, a, b, xx, yy, yx, xFromY } of components(t, glyphs)) {
+      for (const { flags, child, xy, a, b, xx, yy, yx, xFromY } of components(
+        t,
+        glyphs,
+        reserved,
+      )) {
         const first = written
         append(child)
         budget.spend(1 + written - first)
@@ -373,6 +378,7 @@ export function glyfFace(
     ascent,
     descent,
     gap,
+    metricIds,
     bounds,
     outline,
     advance: (id: number) => hmtx.u16(Math.min(metricIds[id] ?? id, metrics - 1) * 4),

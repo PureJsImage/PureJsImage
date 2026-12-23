@@ -130,6 +130,8 @@ export function program(bytes: Uint8Array): Program {
     1,
     0,
     0,
+    // Older producers set the obsolete non-overlap flag.
+    0xe000,
   )
   const budget = new WorkBudget()
   return {
@@ -137,7 +139,7 @@ export function program(bytes: Uint8Array): Program {
     lookup: lookup(all.get('cmap'), count),
     draw(id) {
       const outline = face.outline(id, budget)
-      const box = face.bounds(id)
+      const box = face.bounds(face.metricIds[id] ?? id)
       const shift = box ? box.bearing - box.xMin : 0
       for (let i = 0; i < outline.length; i++) {
         outline.x[i] = ((outline.x[i] ?? 0) + shift) / units

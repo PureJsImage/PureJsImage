@@ -133,24 +133,20 @@ function concatenate([a, b, c, d, e, f]: Matrix, [g, h, i, j, k, l]: Matrix): Ma
   ]
 }
 
-function privateData(
-  t: Table,
-  dict: Dict,
-  budget: WorkBudget,
-):
-  | { local: CffIndex | undefined; defaultWidth: number | undefined; nominal: number | undefined }
-  | undefined {
+function privateData(t: Table, dict: Dict, budget: WorkBudget) {
   const pair = dict.get(18)
-  if (!pair) return undefined
+  if (!pair) return { local: undefined, widths: undefined }
   const [size, offset] = pair
   if (pair.length !== 2 || size === undefined || offset === undefined)
     throw badFont('invalid CFF Private DICT')
   const priv = dictionary(t.slice(offset, size), budget)
-  const widths = { defaultWidth: priv.get(20)?.[0], nominal: priv.get(21)?.[0] }
-  if (!priv.has(19)) return { ...widths, local: undefined }
-  const rel = integer(priv, 19)
-  if (rel < size) throw badFont('CFF local subroutines overlap Private DICT')
-  return { ...widths, local: index(t, offset + rel, budget) }
+  let local: CffIndex | undefined
+  if (priv.has(19)) {
+    const rel = integer(priv, 19)
+    if (rel < size) throw badFont('CFF local subroutines overlap Private DICT')
+    local = index(t, offset + rel, budget)
+  }
+  return { local, widths: [priv.get(20)?.[0], priv.get(21)?.[0]] }
 }
 
 function fdSelect(t: Table, glyphs: number, count: number): Uint8Array {
