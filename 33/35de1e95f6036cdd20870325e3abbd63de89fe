@@ -1,0 +1,21 @@
+docs-astro/src/components/SiteHeader.astro
+  s_236702903813a3::t_f897b7c4d2800b 3,143
+docs-astro/src/components/ThemeToggle.astro
+  s_236702903813a3::t_bc024bb16be92a 1-3,8-9,12,17-18,21-37
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3335de1e95f6036cdd20870325e3abbd63de89fe",
+  "prompts": {},
+  "sessions": {
+    "s_236702903813a3": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a085-de64-76b0-9dab-be5e58791a91",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
