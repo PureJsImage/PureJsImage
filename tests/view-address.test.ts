@@ -122,3 +122,22 @@ it('reports the first figure on the selected page in the file numbering', async 
   const address = { file: twoPages(), page: 2 }
   expect((await preview(address)).selection).toMatchObject({ page: 2, dataset: 1 })
 })
+
+it('refuses conflicting choices of one axis before writing the output', async () => {
+  const folder = await mkdtemp(join(tmpdir(), 'view-axis-'))
+  try {
+    const args = [
+      'tests/fixtures/exr/rgb.exr',
+      join(folder, 'red.png'),
+      '--at',
+      'channel=0',
+      '--at',
+      'channel=all',
+      '--kind',
+      'color',
+    ]
+    await expect(convertCommand(args, new AbortController().signal)).rejects.toThrow(/once per/)
+  } finally {
+    await rm(folder, { recursive: true, force: true })
+  }
+})

@@ -28,8 +28,13 @@ export function regionArgument(value: string) {
   return { x, y, width, height }
 }
 
-export function atArgument(values: readonly string[]) {
-  const entries = new Map<string, number>()
+export function atArgument(values: readonly string[]): Record<string, number>
+export function atArgument(
+  values: readonly string[],
+  allowAll: true,
+): Record<string, number | 'all'>
+export function atArgument(values: readonly string[], allowAll = false) {
+  const entries = new Map<string, number | 'all'>()
   for (const value of values) {
     const [axis, index, ...rest] = value.split('=')
     if (
@@ -40,7 +45,7 @@ export function atArgument(values: readonly string[]) {
       !/^[a-z][a-z0-9-]{0,63}$/iu.test(axis)
     )
       throw invalidInput('Use --at AXIS=INDEX once per fixed axis')
-    entries.set(axis, indexArgument(index, '--at'))
+    entries.set(axis, allowAll && index === 'all' ? 'all' : indexArgument(index, '--at'))
   }
   return Object.fromEntries(entries)
 }

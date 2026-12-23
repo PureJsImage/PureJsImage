@@ -101,14 +101,7 @@ function readRecipe(
   ] as const)
     fields[field] = values[field]
   if (axes !== undefined) fields.axes = pair(axes, 'axes')
-  if (at) {
-    const whole = (value: string) => value.endsWith('=all')
-    const colors = at.filter(whole).map((value) => [value.slice(0, -'=all'.length), 'all'])
-    fields.at = {
-      ...atArgument(at.filter((value) => !whole(value))),
-      ...Object.fromEntries(colors),
-    }
-  }
+  if (at) fields.at = atArgument(at, true)
   if (region !== undefined) fields.region = regionArgument(region)
   if (range !== undefined)
     fields.range = range === 'auto' ? range : pair(range, 'range').map(Number)
