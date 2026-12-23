@@ -3,7 +3,7 @@ import type { Matrix } from '../readers/pdf/pages.ts'
 import type { Area } from '../readers/pdf/pixels.ts'
 import { bad, bound, type Dict } from '../readers/pdf/syntax.ts'
 import { group, Painter, put, type Target } from './layers.ts'
-import { inverse, type Room, rectangle } from './path.ts'
+import { inverse, point, type Room, rectangle } from './path.ts'
 import { type Group, type Mark, Scanner } from './scan.ts'
 import { numeric } from './state.ts'
 
@@ -186,13 +186,19 @@ export async function tile(
   layer.scratch += cell.scratch
   layer.paint = (painter, dst, space) => {
     const area = dst.area
-    const visible = rectangle(back, area.x - 1, area.y - 1, area.width + 2, area.height + 2).fill(
-      room,
-    )
-    const i0 = Math.ceil((visible.left - r) / sx),
-      j0 = Math.ceil((visible.top - t) / sy)
-    const cols = Math.floor((visible.right - x) / sx) - i0 + 1,
-      rows = Math.floor((visible.bottom - y) / sy) - j0 + 1
+    // Project the band corners without adding a path to the page budget on each read.
+    const x1 = area.x - 1,
+      x2 = area.x + area.width + 1
+    const y1 = area.y - 1,
+      y2 = area.y + area.height + 1
+    const tl = point(back, x1, y1),
+      tr = point(back, x2, y1)
+    const bl = point(back, x1, y2),
+      br = point(back, x2, y2)
+    const i0 = Math.ceil((Math.min(tl.x, tr.x, bl.x, br.x) - r) / sx),
+      j0 = Math.ceil((Math.min(tl.y, tr.y, bl.y, br.y) - t) / sy)
+    const cols = Math.floor((Math.max(tl.x, tr.x, bl.x, br.x) - x) / sx) - i0 + 1,
+      rows = Math.floor((Math.max(tl.y, tr.y, bl.y, br.y) - y) / sy) - j0 + 1
     bound(Number.isSafeInteger(i0) && Number.isSafeInteger(j0) && rows * cols <= 100000)
     painter.scanner.spend(rows * cols * 32)
     for (let j = 0; j < rows; j++)

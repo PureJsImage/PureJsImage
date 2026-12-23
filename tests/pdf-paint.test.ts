@@ -312,3 +312,18 @@ it('uses DefaultRGB for named paint, pictures and gradients', async () => {
     expect(page.at(), code).toBe(0x0000ff)
   }
 })
+
+it('keeps the same budget across reads of a rotated large tile', async () => {
+  const spec =
+    '/Type/Pattern/PatternType 1/PaintType 1/TilingType 1/BBox[0 0 5000 5000]' +
+    '/XStep 5000/YStep 5000/Matrix[1 .25 -.25 1 0 0]'
+  const paper = await openPdfPages(tiled(spec, '0 0 5000 5000 re f'))
+  const { dataset } = await paper.draw(1, { width: 8, limits: { maxWorkingBytes: 4096 } })
+  paper.close()
+  for (let i = 0; i < 40; i++) {
+    for await (const band of dataset.readPlane({ displayAxes: ['x', 'y'], fixedIndices: [] })) {
+      expect(band.data[0]).toBe(0)
+      band.release?.()
+    }
+  }
+})
