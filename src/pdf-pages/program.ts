@@ -107,6 +107,7 @@ export async function program(
     )
       return
     const ink = stroke ? s.stroke : s.fill
+    if (ink.none && (!picture || picture.stencil)) return
     if (ink.issue && (!picture || picture.stencil)) note(ink.issue, shape)
     room.take(384)
     marks.push({

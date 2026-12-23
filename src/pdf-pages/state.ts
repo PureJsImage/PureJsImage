@@ -1,5 +1,5 @@
 import { ImageError } from '../errors.ts'
-import { paint, rowColors, spaceOf } from '../readers/pdf/colors.ts'
+import { noInk, paint, rowColors, type Space, spaceOf } from '../readers/pdf/colors.ts'
 import type { File } from '../readers/pdf/file.ts'
 import type { Matrix } from '../readers/pdf/pages.ts'
 import { bad, bound, type Dict, dict, integer, name, type Value } from '../readers/pdf/syntax.ts'
@@ -67,10 +67,25 @@ export function layers(file: File, root: Dict) {
   return visible
 }
 
-interface Ink {
+export function colorConverter(spec: Space) {
+  const pixel = new Uint8Array(3)
+  const convert =
+    spec.tint ??
+    (() => {
+      const render = rowColors(1, 8, spec)
+      return (input: Float64Array, out: Uint8Array) => render(input, 1, 0, 1, undefined, out)
+    })()
+  return (input: Float64Array) => {
+    convert(input, pixel)
+    return (Number(pixel[0]) << 16) | (Number(pixel[1]) << 8) | Number(pixel[2])
+  }
+}
+
+export interface Ink {
+  none?: boolean
   rgb: number
   space: string
-  convert?: ReturnType<typeof rowColors>
+  convert?: ReturnType<typeof colorConverter>
   channels?: number
   issue?: string
 }
@@ -120,8 +135,7 @@ export function setInk(ink: Ink, values: number[]): Ink {
   if (ink.issue) return ink
   if (ink.convert) {
     if (values.length !== ink.channels) bad()
-    const p = ink.convert(Float64Array.from(values), 1, 0, 1)
-    return { ...ink, rgb: (Number(p[0]) << 16) | (Number(p[1]) << 8) | Number(p[2]) }
+    return { ...ink, rgb: ink.convert(Float64Array.from(values)) }
   }
   if (values.length !== (ink.space === 'DeviceGray' ? 1 : ink.space === 'DeviceRGB' ? 3 : 4)) bad()
   return { ...ink, rgb: paint(values) }
@@ -139,9 +153,15 @@ export async function inkSpace(file: File, res: Dict, space: string): Promise<In
       res,
     )
     const values = Array<number>(spec.channels).fill(0)
-    if (spec.kind === 'tint') values[0] = 1
+    if (spec.tint) values.fill(1)
     return setInk(
-      { space, rgb: 0, channels: spec.channels, convert: rowColors(1, 8, spec) },
+      {
+        space,
+        rgb: 0,
+        channels: spec.channels,
+        convert: colorConverter(spec),
+        none: noInk(file, res, { name: space }),
+      },
       values,
     )
   } catch (e) {
