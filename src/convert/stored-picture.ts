@@ -9,7 +9,7 @@ import { imageLimits } from '../inspect/limits.ts'
 import type { ImageSource } from '../source.ts'
 import type { PhotoFile } from './photo.ts'
 import type { ConvertRecipe } from './recipe.ts'
-import { headerBytes, holdsValues } from './samples.ts'
+import { headerBytes, holdsValues } from './recipe.ts'
 
 /**
  * A TIFF or JPEG 2000 with a place on a map opens as data. It is still a picture when it holds

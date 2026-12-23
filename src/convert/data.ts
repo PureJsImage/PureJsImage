@@ -43,7 +43,14 @@ import {
   writeWithinLimit,
 } from './encode.ts'
 import { heldMetadata } from './metadata.ts'
-import { byteLimit, type ConvertRecipe, isPictureFormat, outputOf, toProgram } from './recipe.ts'
+import {
+  byteLimit,
+  type ConvertRecipe,
+  isGray,
+  isPictureFormat,
+  outputOf,
+  toProgram,
+} from './recipe.ts'
 import {
   change,
   count,
@@ -54,7 +61,6 @@ import {
   limitChanges,
   metadataChanges,
 } from './report.ts'
-import { isGray } from './samples.ts'
 import { type Box, type OutputSize, outputSize } from './size.ts'
 import type { ConvertFacts, ConvertPlan } from './types.ts'
 

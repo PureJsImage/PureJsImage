@@ -25,8 +25,7 @@ import type { EntrySink } from '../writers/entries.ts'
 import { ChoiceError } from './choice-error.ts'
 import type { DataRequest } from './data.ts'
 import type { PhotoFile, PhotoJob } from './photo.ts'
-import { type ConvertRecipe, checkRecipe, needsValues } from './recipe.ts'
-import { headerBytes, holdsValues } from './samples.ts'
+import { type ConvertRecipe, checkRecipe, headerBytes, holdsValues, needsValues } from './recipe.ts'
 import type {
   ConvertFacts,
   ConvertInput,

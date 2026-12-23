@@ -1,4 +1,6 @@
+import { type ImageCodec, sourceFacts } from '../codec.ts'
 import { type ImageError, invalidInput } from '../errors.ts'
+import type { PhotoMetadata } from '../inspect/discover.ts'
 import type { CropOptions } from '../pipeline.ts'
 import { holdsPlanes, sampleFormatHint, sampleTypes } from '../programs/planes.ts'
 import type {
@@ -303,6 +305,22 @@ function checkCombination(recipe: ConvertRecipe) {
 export function byteLimit({ maxBytes = Infinity, maxBase64Bytes = Infinity }: ConvertRecipe) {
   return Math.min(maxBytes, Math.floor(maxBase64Bytes / 4) * 3)
 }
+
+/** One value for each pixel, and maybe an opacity. */
+export const isGray = ({
+  colorSpace = '',
+  channels,
+  components,
+  chromaSubsampling,
+}: PhotoMetadata) =>
+  colorSpace !== 'indexed' &&
+  (chromaSubsampling === '400' || /gray/iu.test(colorSpace) || (channels ?? components ?? 3) < 3)
+
+export const headerBytes = 2048
+
+/** Gray with more than 8 bits is measured data. As a picture it would come out almost black. */
+export const holdsValues = (metadata: PhotoMetadata, codec: ImageCodec) =>
+  isGray(metadata) && (metadata.bitDepth ?? 8) > 8 && !codec[sourceFacts]?.grayIsPicture
 
 /** Fields that only make sense for measured values. */
 export const needsValues = (recipe: ConvertRecipe) =>
