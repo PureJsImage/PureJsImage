@@ -91,7 +91,7 @@ export function paint(v: number[]) {
   if (v.length === 3) return (byte(v[0] ?? 0) << 16) | (byte(v[1] ?? 0) << 8) | byte(v[2] ?? 0)
   return unsupported()
 }
-interface Space {
+export interface Space {
   channels: number
   kind: string
   palette?: Uint8Array

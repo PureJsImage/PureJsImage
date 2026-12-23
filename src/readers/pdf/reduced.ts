@@ -1,0 +1,250 @@
+import { throwIfAborted } from '../../abort.ts'
+import { paint, rgb, spaceOf } from './colors.ts'
+import type { File } from './file.ts'
+import { bounds, type Figure, info, type Page, pageSize } from './pages.ts'
+import { compose, decode, packedBits, type Scale } from './pixels.ts'
+import { placeRgb } from './place.ts'
+import type { openRows } from './rows.ts'
+import { bound, stream } from './syntax.ts'
+
+/** The samples `from` up to `to` along one side of a layer, for each pixel of the smaller page. */
+interface Cells {
+  from: Uint32Array
+  to: Uint32Array
+}
+
+/** `at` takes an edge between two pixels of the smaller page to its place in the layer, 0 to 1. */
+function cells(samples: number, start: number, end: number, at: (edge: number) => number): Cells {
+  const from = new Uint32Array(end - start),
+    to = new Uint32Array(end - start)
+  const inside = (value: number) => Math.min(1, Math.max(0, value)) * samples
+  const last = Math.ceil(samples)
+  for (let i = start; i < end; i++) {
+    const p = inside(at(i)),
+      q = inside(at(i + 1))
+    let first = Math.round(Math.min(p, q)),
+      stop = Math.round(Math.max(p, q))
+    // A layer with larger samples than the page.
+    if (stop <= first) {
+      first = Math.min(last - 1, Math.floor((p + q) / 2))
+      stop = first + 1
+    }
+    from[i - start] = first
+    to[i - start] = stop
+  }
+  return { from, to }
+}
+
+/** Writes the mean color of each cell in one row of cells. */
+type Row = (row: number, out: Float64Array) => void
+
+const ones = Uint8Array.from({ length: 256 }, (_, byte) => {
+  let count = 0
+  for (let rest = byte; rest; rest >>= 1) count += rest & 1
+  return count
+})
+
+/** Means of a layer with one bit a sample, from the number of set bits in each cell. */
+function bitMeans(data: Uint8Array, stride: number, colors: Uint8Array, u: Cells, v: Cells): Row {
+  const before = new Uint32Array(stride + 1)
+  const n = u.from.length
+  const counts = new Uint32Array(n)
+  return (row, out) => {
+    counts.fill(0)
+    const first = Number(v.from[row]),
+      stop = Number(v.to[row])
+    for (let y = first; y < stop; y++) {
+      const at = y * stride
+      let sum = 0
+      for (let i = 0; i < stride; i++) {
+        before[i] = sum
+        sum += Number(ones[Number(data[at + i])])
+      }
+      before[stride] = sum
+      for (let k = 0; k < n; k++) {
+        const a = Number(u.from[k]),
+          b = Number(u.to[k])
+        const left = Number(before[a >> 3]) + (a & 7 ? part(data, at + (a >> 3), a & 7) : 0),
+          right = Number(before[b >> 3]) + (b & 7 ? part(data, at + (b >> 3), b & 7) : 0)
+        counts[k] = Number(counts[k]) + right - left
+      }
+    }
+    for (let k = 0, p = 0; k < n; k++) {
+      const share = Number(counts[k]) / ((stop - first) * (Number(u.to[k]) - Number(u.from[k])))
+      for (let c = 0; c < 3; c++, p++)
+        out[p] = Number(colors[c]) + share * (Number(colors[3 + c]) - Number(colors[c]))
+    }
+  }
+}
+/** The set bits among the first ones of a byte. */
+const part = (data: Uint8Array, at: number, bits: number) =>
+  Number(ones[Number(data[at]) >> (8 - bits)])
+
+function colorMeans(pixels: Uint8Array, width: number, u: Cells, v: Cells): Row {
+  const n = u.from.length
+  return (row, out) => {
+    out.fill(0)
+    const first = Number(v.from[row]),
+      stop = Number(v.to[row])
+    for (let y = first; y < stop; y++)
+      for (let k = 0, p = 0; k < n; k++, p += 3) {
+        const end = (y * width + Number(u.to[k])) * 3
+        let r = 0,
+          g = 0,
+          b = 0
+        for (let i = (y * width + Number(u.from[k])) * 3; i < end; i += 3) {
+          r += Number(pixels[i])
+          g += Number(pixels[i + 1])
+          b += Number(pixels[i + 2])
+        }
+        out[p] = Number(out[p]) + r
+        out[p + 1] = Number(out[p + 1]) + g
+        out[p + 2] = Number(out[p + 2]) + b
+      }
+    for (let k = 0, p = 0; k < n; k++) {
+      const count = (stop - first) * (Number(u.to[k]) - Number(u.from[k]))
+      for (let c = 0; c < 3; c++, p++) out[p] = Number(out[p]) / count
+    }
+  }
+}
+
+/** The mean of each square of pixels. The squares at the right and the bottom can be cut. */
+function shrink(pixels: Uint8Array, width: number, height: number, scale: Scale) {
+  const across = Math.ceil(width / scale),
+    down = Math.ceil(height / scale)
+  const edge = (length: number) => (at: number) => (at * scale) / length
+  const means = colorMeans(
+    pixels,
+    width,
+    cells(width, 0, across, edge(width)),
+    cells(height, 0, down, edge(height)),
+  )
+  const out = new Uint8Array(across * down * 3),
+    row = new Float64Array(across * 3)
+  for (let y = 0; y < down; y++) {
+    means(y, row)
+    for (let i = 0; i < row.length; i++) out[y * row.length + i] = Math.round(Number(row[i]))
+  }
+  return out
+}
+
+/** The mean of each square of a picture that is read by row, without a copy of the whole picture. */
+export async function reduceRows(
+  rows: Awaited<ReturnType<typeof openRows>>,
+  { width, height }: Pick<Figure, 'width' | 'height'>,
+  scale: Scale,
+  signal?: AbortSignal,
+) {
+  try {
+    bound(width * height <= 24000000)
+    const across = Math.ceil(width / scale)
+    const out = new Uint8Array(across * Math.ceil(height / scale) * 3)
+    for (let y = 0; y < height; y += 32) {
+      throwIfAborted(signal)
+      const count = Math.min(32, height - y)
+      const band = await rows.read(0, y, width, count, signal)
+      out.set(shrink(band, width, count, scale), (y / scale) * across * 3)
+    }
+    return out
+  } finally {
+    await rows.close()
+  }
+}
+
+/** The smallest decoded size of a layer that still has a sample for each pixel of the page. */
+async function decodedScale(file: File, fig: Figure, across: number, down: number): Promise<Scale> {
+  if (fig.encoding !== 'DCTDecode' && fig.encoding !== 'JPXDecode') return 1
+  const { kind } = await spaceOf(file, fig.source.dict, fig.resources)
+  // The mean of two entries of a palette is another color.
+  if (kind === 'palette' || kind === 'tint' || kind === 'cmyk') return 1
+  const fits = (by: number) => fig.width >= by * across && fig.height >= by * down
+  return fits(8) ? 8 : fits(4) ? 4 : fits(2) ? 2 : 1
+}
+
+/**
+ * `compose` for a page with 2, 4 or 8 times fewer pixels on each side. JPEG and JPEG 2000 layers are
+ * decoded smaller. Each pixel gets the mean of the samples that it covers in each layer. A mask can
+ * have more samples than the color under it, so both have their own cells.
+ */
+export async function composeReduced(file: File, page: Page, layers: Figure[], scale: Scale) {
+  const { width, height } = pageSize(page)
+  // A color can stand for "transparent". Means would mix it with the others.
+  if (layers.some((fig) => Array.isArray(file.get(fig.source.dict.get('Mask')))))
+    return shrink(await compose(file, page, layers), width, height, scale)
+  const across = Math.ceil(width / scale),
+    down = Math.ceil(height / scale)
+  const out = new Uint8Array(across * down * 3).fill(255)
+  const sx = width / page.width,
+    sy = height / page.height
+  // Layers that meet inside a pixel share out its row or column.
+  const edge = (at: number, full: number, reduced: number) =>
+    at >= full ? reduced : Math.round(at / scale)
+  let work = 0
+  for (const fig of layers) {
+    const [left, top, right, bottom] = bounds(fig)
+    const x0 = edge(Math.round(left * sx), width, across),
+      x1 = edge(Math.round(right * sx), width, across),
+      y0 = edge(Math.round(top * sy), height, down),
+      y1 = edge(Math.round(bottom * sy), height, down)
+    if (x0 >= x1 || y0 >= y1) continue
+    const [a, b, c, e, tx, ty] = fig.matrix
+    // The layers of a scan are turned by a multiple of 90 degrees.
+    const upright = !b && !c
+    const n = upright ? x1 - x0 : y1 - y0,
+      m = upright ? y1 - y0 : x1 - x0
+    const alongX = (at: number) => (Math.min(width, at * scale) / sx - tx) / (upright ? a : c),
+      alongY = (at: number) => (Math.min(height, at * scale) / sy - ty) / (upright ? e : b)
+    // The rows of a layer go down, and the unit square of a PDF goes up.
+    function cellsOf(w: number, h: number) {
+      return upright
+        ? { u: cells(w, x0, x1, alongX), v: cells(h, y0, y1, (at) => 1 - alongY(at)) }
+        : { u: cells(w, y0, y1, alongY), v: cells(h, x0, x1, (at) => 1 - alongX(at)) }
+    }
+    async function means(layer: Figure, by: Scale): Promise<Row> {
+      const { width: w, height: h } = layer
+      const wide = Math.ceil(w / by),
+        high = Math.ceil(h / by)
+      work += w * h
+      bound(work <= 120000000)
+      const { u, v } = cellsOf(w / by, h / by)
+      const bits = await packedBits(file, layer)
+      if (bits) {
+        const colors = rgb(Uint8Array.of(64), 2, 1, 1, bits.space, bits.decode)
+        return bitMeans(bits.data, bits.row, colors, u, v)
+      }
+      bound(out.length + 4 * wide * high <= 110 << 20)
+      return colorMeans((await decode(file, layer, true, by)).pixels, wide, u, v)
+    }
+    const { dict: d } = fig.source
+    const soft = stream(file.get(d.get('SMask')))
+    const mask = soft ?? stream(file.get(d.get('Mask')))
+    const by = await decodedScale(file, fig, n, m)
+    if (!mask && !fig.stencil && upright && a > 0 && e < 0 && fig.width < n) {
+      // Interpolate a layer with fewer samples than the page, as at full size.
+      const { pixels } = await decode(file, fig, true)
+      placeRgb(out, across, pixels, fig, sx / scale, sy / scale, x0, y0, x1, y1)
+      continue
+    }
+    const color = await means(fig, by)
+    const cover = mask && { ...fig, ...info(file, mask), source: mask }
+    const opacity = cover && (await means(cover, await decodedScale(file, cover, n, m)))
+    const ink = fig.stencil ? paint(fig.color) : 0
+    const row = new Float64Array(3 * n),
+      seen = new Float64Array(3 * n)
+    for (let j = 0; j < m; j++) {
+      color(j, row)
+      opacity?.(j, seen)
+      for (let i = 0; i < n; i++) {
+        const p = 3 * (upright ? (y0 + j) * across + x0 + i : (y0 + i) * across + x0 + j)
+        // A soft mask is white where the color shows. A plain mask and a stencil are black there.
+        const light = Number(fig.stencil ? row[3 * i] : seen[3 * i]) / 255
+        const share = fig.stencil ? 1 - light : !opacity ? 1 : soft ? light : 1 - light
+        for (let k = 0; k < 3; k++) {
+          const value = fig.stencil ? (ink >>> (16 - 8 * k)) & 255 : Number(row[3 * i + k])
+          out[p + k] = Math.round(share * value + (1 - share) * Number(out[p + k]))
+        }
+      }
+    }
+  }
+  return out
+}

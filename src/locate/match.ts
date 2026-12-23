@@ -104,6 +104,8 @@ export function result(
 // eight corners can still line up by chance on independent noise.
 const possibleSupport = 8
 const strongSupport = 36
+// Chance alone rarely gives this many votes. Below it, look at the pixels before adjusting.
+const doubtfulSupport = 16
 
 function checkPosition(
   input: Gray,
@@ -113,9 +115,10 @@ function checkPosition(
 ) {
   // A few agreeing corners in a small part can leave a large error
   // at its edges. Keep perspective only when it also fits the pixels.
-  let found = verify(input, w, first.m)
+  const adjust = first.count < doubtfulSupport ? 'doubtful' : true
+  let found = verify(input, w, first.m, adjust)
   if (first.m !== first.affine) {
-    const flat = verify(input, w, first.affine)
+    const flat = verify(input, w, first.affine, adjust)
     if (flat.quality >= found.quality) found = flat
   }
   // Brightness changes can pull refinement away from the corners.
@@ -241,7 +244,9 @@ export function match(part: Picture, whole: Picture): Result {
       }
       const second = candidates.second
       if (second && second.count >= Math.max(4, first.count * 0.25)) {
-        if (many && second.count >= first.count * 0.8) return ambiguous
+        // Lines of text and grids also fit themselves upside down or reflected.
+        const unusual = (mirror || found.m.a < 0) && found.same < 0.55
+        if ((many || unusual) && second.count >= first.count * 0.8) return ambiguous
         const alt = verify(input, w, second.m)
         if (
           alt.connected >= 6 &&

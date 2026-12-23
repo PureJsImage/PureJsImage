@@ -7,7 +7,7 @@ import { type Location, match } from '../locate/match.ts'
 import { hammingDistance } from '../similarity.ts'
 import { separate } from './detail.ts'
 import { whole } from './pack.ts'
-import { crop, cropScore, frame, repeat, wholeScore } from './patch.ts'
+import { crop, cropScore, frame, repeat, wholeFrame, wholeScore } from './patch.ts'
 import type { CopyLink, CopyOptions, Entry } from './types.ts'
 
 export function equal(a: Entry, b: Entry, foundBy: 'bytes' | 'pixels'): CopyLink {
@@ -65,15 +65,7 @@ function link(a: Entry, b: Entry, found: Location, hash: boolean): CopyLink {
     if (a.facts.note || b.facts.note) return 'variant'
     // Two pages can have the same frame around different pictures.
     // Require agreement across the frame before joining a partial match.
-    if (
-      same < 0.95 &&
-      Math.abs(turn) < 0.5 &&
-      !inverted &&
-      a.facts.width === b.facts.width &&
-      a.facts.height === b.facts.height &&
-      !wholeScore(a.gray, b.gray, Number(mirrored))
-    )
-      return 'shared'
+    if (same < 0.95 && !inverted && !wholeFrame(a, b, found)) return 'shared'
     if (mirrored) return 'mirrored'
     if (Math.abs(turn) > 0.5) return 'turned'
     if (coverage < 0.94) return 'inside'
@@ -198,14 +190,18 @@ export async function search(
         }
         continue
       }
-      const f = prepared.get(e) ?? features(whole(e.gray))
+      let full: ReturnType<typeof whole> | undefined
+      let f = prepared.get(e)
+      if (!f) {
+        full = whole(e.gray)
+        f = features(full)
+      }
       if (f.count >= 3) index.addFeatures(i, f)
       if (keep(e.facts.name)) continue
       if (f.count >= 3) queries.set(i, f)
       const p = small[i]
       if (!p || Math.min(p.width, p.height) < 12) continue
       const sizes = new Map<number, ReturnType<typeof reduce>>()
-      let full: ReturnType<typeof reduce> | undefined
       let bestScore = 0.88,
         bestKey = -1,
         bestRatio = 0
@@ -278,13 +274,26 @@ export async function search(
       })
     }
     completed = 0
-    for (const [key, candidate] of pairs) {
+    // Corners belong to unpacked samples. Compare all pairs of a picture in a row, and keep the last
+    // few pictures for the next ones.
+    const recent = new Map<Entry, Entry>()
+    async function open(entry: Entry) {
+      const known = recent.get(entry) ?? (await load(entry))
+      recent.delete(entry)
+      recent.set(entry, known)
+      for (const old of recent.keys()) {
+        if (recent.size <= 16) break
+        recent.delete(old)
+      }
+      return known
+    }
+    for (const [key, candidate] of [...pairs].sort(([a], [b]) => a - b)) {
       if (completed % 4 === 3) await nextTurn()
       throwIfAborted(options.signal)
       const a = distinct[Math.floor(key / n)],
         b = distinct[key % n]
       if (!a || !b) continue
-      const found = verify(await load(a), await load(b), candidate)
+      const found = verify(await open(a), await open(b), candidate)
       if (found)
         links.push(
           await checkDetail(

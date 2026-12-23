@@ -1,4 +1,4 @@
-import { type Features, pop } from './features.ts'
+import { type Features, pop, pop3 } from './features.ts'
 import { perspective } from './perspective.ts'
 
 export interface Matrix {
@@ -57,17 +57,17 @@ function matches(part: Features, whole: Features, mirror: boolean) {
       b = Number(bits[p + 1]),
       c = Number(bits[p + 2]),
       d = Number(bits[p + 3])
-    let best = 100,
-      next = 100,
+    // A distance above 38 cannot change what is kept below.
+    let best = 39,
+      next = 39,
       index = -1,
       alt = -1
     for (let j = 0; j < whole.count; j++) {
       const k = j * 4
-      const diff =
-        pop(a ^ Number(other[k])) +
-        pop(b ^ Number(other[k + 1])) +
-        pop(c ^ Number(other[k + 2])) +
-        pop(d ^ Number(other[k + 3]))
+      // Most corners are too far apart in three words already.
+      let diff = pop3(a ^ Number(other[k]), b ^ Number(other[k + 1]), c ^ Number(other[k + 2]))
+      if (diff >= next) continue
+      diff += pop(d ^ Number(other[k + 3]))
       if (diff >= next) continue
       if (diff < best) {
         next = best
@@ -154,6 +154,34 @@ function leastSquares(points: Match[], m: Matrix, wide: number) {
   return { a, b, c, d, tx: u - a * x - b * y, ty: v - c * x - d * y }
 }
 
+const bins = 64
+const bin = (scale: number) => Math.min(bins - 1, Math.floor((bins * scale) / (1 + scale)))
+
+/** List the points of one row of `sets` that a map takes near enough to their places across. */
+function reach(
+  { a, b, tx }: Matrix,
+  sets: Uint32Array,
+  row: number,
+  words: number,
+  xs: Float64Array,
+  ys: Float64Array,
+  us: Float64Array,
+  radii: Float64Array,
+  near: Uint16Array,
+) {
+  let n = 0
+  for (let w = 0; w < words; w++) {
+    let rest = Number(sets[row * words + w])
+    while (rest) {
+      const i = 32 * w + 31 - Math.clz32(rest & -rest)
+      rest &= rest - 1
+      const dx = a * Number(xs[i]) + b * Number(ys[i]) + tx - Number(us[i])
+      if (dx * dx < Number(radii[i])) near[n++] = i
+    }
+  }
+  return n
+}
+
 function consensus(points: Match[], sign: number) {
   let count = 0
   const m = { a: 1, b: 0, c: 0, d: 1, tx: 0, ty: 0 }
@@ -162,7 +190,6 @@ function consensus(points: Match[], sign: number) {
   const part = new Uint16Array(10000),
     whole = new Uint16Array(10000)
   // Every hypothesis visits every point, so the points lie in arrays of numbers.
-  const total = points.length
   const xs = Float64Array.from(points, (p) => p.x),
     ys = Float64Array.from(points, (p) => p.y),
     us = Float64Array.from(points, (p) => p.u),
@@ -170,10 +197,39 @@ function consensus(points: Match[], sign: number) {
     radii = Float64Array.from(points, (p) => p.radius * p.radius)
   const partCells = Uint16Array.from(points, (p) => p.partCell),
     wholeCells = Uint16Array.from(points, (p) => p.wholeCell)
+  const near = new Uint16Array(points.length)
   let stamp = 0,
     span = 0,
     scales = 0
-  function support(map: Matrix, scale = 0) {
+  // A map through point p can only fit a point whose distance from p grows by the scale of the map.
+  // Sort the points by that scale for each p, so that a map looks at few of them. The last row has
+  // all points.
+  const words = Math.ceil(points.length / 32)
+  const sets = new Uint32Array((bins + 1) * words)
+  for (let i = 0; i < points.length; i++)
+    sets[bins * words + (i >> 5)] = Number(sets[bins * words + (i >> 5)]) | (1 << (i & 31))
+  function sort(p: Match) {
+    sets.fill(0, 0, bins * words)
+    for (let i = 0; i < points.length; i++) {
+      const x = Number(xs[i]) - p.x,
+        y = Number(ys[i]) - p.y,
+        u = Number(us[i]) - p.u,
+        v = Number(vs[i]) - p.v
+      const from = Math.sqrt(x * x + y * y),
+        to = Math.sqrt(u * u + v * v),
+        // Rounding must not lose a point at the edge.
+        radius = Math.sqrt(Number(radii[i])) + 1e-6
+      const last = from ? bin((to + radius) / from) : bins - 1
+      const word = i >> 5,
+        bit = 1 << (i & 31)
+      for (let k = to <= radius ? 0 : from ? bin((to - radius) / from) : last; k <= last; k++)
+        sets[k * words + word] = Number(sets[k * words + word]) | bit
+    }
+  }
+  function support(map: Matrix, least: number, row = bins, scale = 0) {
+    const n = reach(map, sets, row, words, xs, ys, us, radii, near)
+    // With so few points in reach, the map cannot win.
+    if (n <= least) return 0
     stamp++
     let hits = 0,
       left = Infinity,
@@ -185,19 +241,18 @@ function consensus(points: Match[], sign: number) {
       minV = Infinity,
       maxV = 0
     const { a, b, c, d, tx, ty } = map
-    for (let i = 0; i < total; i++) {
+    for (let j = 0; j < n; j++) {
+      const i = Number(near[j])
       const x = Number(xs[i]),
         y = Number(ys[i]),
         u = Number(us[i]),
-        radius = Number(radii[i])
-      const dx = a * x + b * y + tx - u
-      // Nearly every point is out already.
-      if (dx * dx >= radius) continue
-      const v = Number(vs[i])
-      const dy = c * x + d * y + ty - v
+        v = Number(vs[i])
+      const dx = a * x + b * y + tx - u,
+        dy = c * x + d * y + ty - v
       const from = Number(partCells[i]),
         to = Number(wholeCells[i])
-      if (dx * dx + dy * dy >= radius || part[from] === stamp || whole[to] === stamp) continue
+      if (dx * dx + dy * dy >= Number(radii[i]) || part[from] === stamp || whole[to] === stamp)
+        continue
       part[from] = whole[to] = stamp
       hits++
       const own = scale ? Number(points[i]?.scale) : 0
@@ -220,6 +275,7 @@ function consensus(points: Match[], sign: number) {
   for (let i = 0; i < n; i++) {
     const p = points[i]
     if (!p) continue
+    sort(p)
     for (let j = i + 1; j < n; j++) {
       const q = points[j]
       if (!q) continue
@@ -235,7 +291,7 @@ function consensus(points: Match[], sign: number) {
       m.d = sign * m.a
       m.tx = p.u - m.a * p.x - m.b * p.y
       m.ty = p.v - m.c * p.x - m.d * p.y
-      const hits = support(m)
+      const hits = support(m, count, bin(Math.hypot(m.a, m.b)))
       if (hits > count) {
         count = hits
         best = { ...m }
@@ -245,7 +301,7 @@ function consensus(points: Match[], sign: number) {
     if (count > points.length * 0.8) break
   }
   if (count >= 5) for (const factor of [1, 4, 2, 1, 0.5]) best = leastSquares(points, best, factor)
-  count = support(best, Math.hypot(best.a, best.c))
+  count = support(best, -1, bins, Math.hypot(best.a, best.c))
   return { m: best, count, span, scales }
 }
 
