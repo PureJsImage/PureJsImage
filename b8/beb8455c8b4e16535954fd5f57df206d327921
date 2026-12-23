@@ -1,0 +1,67 @@
+browser-tests/jpeg2000-ht.pw.ts
+  s_2e5ebeda0985de::t_49814c3eed0487 1-25
+capabilities/manifest.json
+  s_2e5ebeda0985de::t_a20c184fb97db9 305-306,310,315,318-321,626,4018,4027-4029,4033,4035-4039,4045-4047,4144-4148,4210,4347
+docs/htj2k.md
+  s_2e5ebeda0985de::t_765c7dbd8b1b42 1-58
+src/codecs/jpeg2000-codestream.ts
+  s_2e5ebeda0985de::t_d3fad99d674f6e 2,9,108-114
+src/codecs/jpeg2000-decode.ts
+  s_2e5ebeda0985de::t_1475fa25b68abd 3,61,69-102,178,213,258-259,369,473-479
+src/codecs/jpeg2000-ht-vlc.ts
+  s_2e5ebeda0985de::t_7c6e90e46d7ef0 1-39
+src/codecs/jpeg2000-ht.ts
+  s_2e5ebeda0985de::t_165c9ccd0780bf 1-345
+src/codecs/jpeg2000-metadata.ts
+  s_2e5ebeda0985de::t_f9fbcc724d9157 7,117,135,172,447-494,501-507,512,532-533,538-539,630-646,653-654,700,732-736,870-873,910,1120-1129,1142,1174-1179,1254-1255,1285
+src/codecs/jpeg2000-native.ts
+  s_2e5ebeda0985de::t_f905b541fc6139 10,12,14-15,49-54,56-58,118,134-141
+src/codecs/jpeg2000-packets.ts
+  s_2e5ebeda0985de::t_1a2c7a9d598e96 7,20,788-813,881,1096-1097,1116-1126
+src/codecs/jpeg2000-signature.ts
+  s_2e5ebeda0985de::t_167aeb3f8c7531 10-19
+src/codecs/jpeg2000.ts
+  s_2e5ebeda0985de::t_d3e7ae9f75f5ab 2,6,8
+src/input-format.ts
+  s_2e5ebeda0985de::t_1da5f9151574e2 1-2,244
+src/scientific/formats/dicom/codestream.ts
+  s_2e5ebeda0985de::t_0f2e09a3e57dfa 89-93,97,233,235-240,253
+src/scientific/formats/dicom/constants.ts
+  s_2e5ebeda0985de::t_da9cbecfdca472 74-76
+src/scientific/formats/dicom/encapsulated-pixel.ts
+  s_2e5ebeda0985de::t_a0a965580a6ad0 13,360-364
+src/scientific/formats/dicom/pixel-description.ts
+  s_2e5ebeda0985de::t_29c6d0739ec8d9 35-37,116-121
+src/scientific/formats/dicom/transfer-syntax.ts
+  s_2e5ebeda0985de::t_51a45698cc17ba 5-7,25-27,176-178
+src/scientific/formats/jp2-map.ts
+  s_2e5ebeda0985de::t_27ca0158337144 160-162
+src/scientific/reader-signatures.ts
+  s_2e5ebeda0985de::t_aed4ddeb2b6738 1,6
+src/scientific/readers/jp2.ts
+  s_2e5ebeda0985de::t_eedf6396bfba33 7,28-29,41,46,49,74-75
+tests/dicom-codestream.test.ts
+  s_2e5ebeda0985de::t_46c37ae2c475f7 7,52,54-57,88,113-115,147-150,1050-1141
+tests/fixtures/htj2k/README.md
+  s_2e5ebeda0985de::t_bc831076c05dd0 1-24
+tests/fixtures/htj2k/gray-lossy.raw
+  s_2e5ebeda0985de::t_9b7d6a4ec06f44 1
+tests/jpeg2000-ht.test.ts
+  s_2e5ebeda0985de::t_37629847e692a2 1-217
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b8beb8455c8b4e16535954fd5f57df206d327921",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
