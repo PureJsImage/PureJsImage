@@ -76,7 +76,6 @@ import * as jpegxlWorker from './jpegxl-worker.ts'
 import * as cf from './netcdf/cf.ts'
 import * as flirFff from './scientific/formats/flir-fff.ts'
 import * as palettes from './scientific/palettes.ts'
-import * as tiffBridge from './scientific/readers/tiff-bridge.ts'
 import * as sourceIdentity from './source-identity.ts'
 import * as httpRange from './sources/http-range.ts'
 import * as variants from './variants.ts'
@@ -174,7 +173,6 @@ export const parts: readonly object[] = [
   cf,
   flirFff,
   palettes,
-  tiffBridge,
   sourceIdentity,
   httpRange,
   variants,

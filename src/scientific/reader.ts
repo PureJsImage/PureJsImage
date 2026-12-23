@@ -288,6 +288,16 @@ export const imageReader: unique symbol = Symbol('imageReader')
 
 /** Executable reader code kept separate from its JSON-safe descriptor. */
 export interface ScientificReader {
+  /** @internal Use all values for the preview range when they fit. */
+  readonly fullRange?: boolean
+  /** @internal Choose between the stored samples and the picture codec. */
+  readonly openPicture?: (
+    context: ScientificOpenContext,
+    header: Uint8Array,
+    state: import('../inspect/discover.ts').Discovery,
+    open: () => Promise<ScientificDocument>,
+    codec?: import('../codec.ts').ImageCodec,
+  ) => Promise<import('../inspect/discover.ts').Opened>
   readonly descriptor: ScientificReaderDescriptor
   /**
    * Optional rejection test on the first 512 bytes (or the entire shorter file).

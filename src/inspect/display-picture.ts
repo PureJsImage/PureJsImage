@@ -22,13 +22,7 @@ export function defaultPicture(session: Session, options: SelectionOptions) {
     stored
   )
     return
-  const { datasets, reader } = opened.document
-  if (
-    reader.id === 'purejsimage/exr' &&
-    datasets.length === 1 &&
-    !datasets[0]?.descriptor.axes.some((axis) => axis.kind === 'channel' && axis.length > 1)
-  )
-    return
+  if (opened.namedChannels?.single) return
   return opened.document[asPicture]
 }
 

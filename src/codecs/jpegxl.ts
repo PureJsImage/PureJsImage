@@ -80,7 +80,7 @@ export const jpegxlCodec: ImageCodec = Object.freeze({
     normalizeDepth: true,
     deepColor: true,
     picture: async (source: ImageSource, limits: ImageLimits, options: Readonly<DecoderOptions>) =>
-      (await import('../inspect/jpegxl.ts')).jpegXlMetadata(source, { limits, ...options }),
+      (await import('./jpegxl-picture.ts')).jpegXlMetadata(source, { limits, ...options }),
   },
   createDecoder: createJpegXlDecoder,
   createEncoder: createJpegXlEncoder,

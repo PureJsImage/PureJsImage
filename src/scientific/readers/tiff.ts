@@ -69,6 +69,7 @@ import {
   setTiffScientificDocumentBridge,
   type TiffScientificDocumentBridge,
 } from './tiff-bridge.ts'
+import { tiffPicture } from './tiff-picture.ts'
 
 const defaultMaximumMetadataBytes = 64 * 1024
 const defaultMaximumMetadataTagBytes = 16 * 1024
@@ -1490,6 +1491,7 @@ const createDocument = async (
 export const createTiffReader = (options: Readonly<TiffReaderOptions> = {}): ScientificReader =>
   Object.freeze({
     descriptor: tiffReaderDescriptor,
+    openPicture: tiffPicture,
     matchesHeader: isTiff,
     async probe(context: Readonly<ScientificOpenContext>) {
       throwIfAborted(context.signal)

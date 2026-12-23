@@ -121,23 +121,6 @@ async function hasBeside(
 }
 
 const headerBytes = 2048
-// Formats that hold only pictures, so their header settles the route without the readers.
-const pictureOnly = [
-  'jpeg',
-  'png',
-  'webp',
-  'bmp',
-  'gif',
-  'ico',
-  'avif',
-  'jpegxl',
-  'hdr',
-  'netpbm',
-  'tga',
-  'qoi',
-  'psd',
-]
-
 /** Gray with more than 8 bits is measured data. As a picture it would come out almost black. */
 const holdsValues = (metadata: PhotoMetadata, codec: ImageCodec) =>
   isGray(metadata) && (metadata.bitDepth ?? 8) > 8 && !codec[sourceFacts]?.grayIsPicture
@@ -178,14 +161,14 @@ async function quickPhoto(
       throw unsupportedFormat(
         'HEIC needs an explicit choice, because it can be covered by patents. Import experimentalHeicCodec from purejsimage/codecs/experimental/heic and pass it in "codecs".',
       )
-    if (!format || !pictureOnly.includes(format)) return
+    if (!format) return
   }
   if (format === 'jpeg') {
     if (/\.mrxs$/iu.test(name)) return
     const { probeFlir } = await import('../scientific/formats/flir-fff.ts')
     if ((await probeFlir({ primary: { id: 'primary', source }, ...signal })).confidence) return
   }
-  const codec = supplied ?? (format ? await formats.codec(format) : undefined)
+  const codec = supplied ?? (format ? await formats.codec(format, 'picture') : undefined)
   if (!codec) return
   validateInputSize(source.size, imageLimits(limits, codec))
   const metadata = await pictureMetadata(codec, source, limits, signal)
@@ -194,8 +177,6 @@ async function quickPhoto(
     /\.(?:jpe?g|png)$/iu.test(name) && (await hasBeside(worldFileNames(name), options, file))
   return { codec, source, metadata, limits, placed }
 }
-
-const mapReaders = ['purejsimage/tiff', 'purejsimage/jp2', 'purejsimage/geo/world-file']
 
 /**
  * A TIFF or JPEG 2000 with a place on a map opens as data. It is still a picture when it holds
@@ -232,7 +213,11 @@ async function storedPicture(
     )
     const { format } = codec
     try {
-      const metadata: PhotoMetadata = await codec.metadata(source, imageLimits(limits, codec), signal)
+      const metadata: PhotoMetadata = await codec.metadata(
+        source,
+        imageLimits(limits, codec),
+        signal,
+      )
       const id = metadata.displayId ?? format
       return {
         whole: true,
@@ -252,8 +237,8 @@ async function storedPicture(
   if (!entry) return
   const header = await source.read(0, Math.min(headerBytes, source.size), signal)
   const format = recognizeInputFormat(header)?.registeredFormat
-  if (format !== 'tiff' && format !== 'jp2') return
-  const codec = await formats.codec(format)
+  if (!format) return
+  const codec = await formats.codec(format, 'samples')
   if (!codec?.createDecoder) return
   const { limits } = inspection
   const codecLimits = imageLimits(limits, codec)
@@ -265,7 +250,11 @@ async function storedPicture(
     return
   }
   if (holdsValues(metadata, codec)) return
-  if (datasets.length > 1 || !mapReaders.includes(reader.id)) return { whole: false }
+  if (
+    datasets.length > 1 ||
+    (reader.id !== `purejsimage/${format}` && reader.id !== 'purejsimage/geo/world-file')
+  )
+    return { whole: false }
   const result = await document.openDataset(entry.id, signal)
   const { descriptor } = 'scientificDataset' in result ? result.scientificDataset : result
   const flat = descriptor.axes.every(

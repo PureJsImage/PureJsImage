@@ -1,11 +1,13 @@
 import { asPicture } from '../../codec.ts'
 import { invalidInput } from '../../errors.ts'
+import type { FileOpener } from '../../inspect/formats.ts'
 import {
   normalizeScientificDatasetDescriptor,
   normalizeScientificPlaneReadRequest,
   type ScientificDataset,
 } from '../dataset.ts'
 import { stripes } from '../formats/exr/blocks.ts'
+import { exrChannelNames, exrChannels } from '../formats/exr/channels.ts'
 import { type Channel, isExr, type Part, readHeaders } from '../formats/exr/header.ts'
 import { oneTileShape } from '../plane-storage.ts'
 import {
@@ -106,9 +108,34 @@ function dataset(context: ScientificOpenContext, p: Part, channels: Channel[]): 
   }
 }
 
-export const exrReader: ScientificReader = Object.freeze({
+export const exrReader: ScientificReader & FileOpener = Object.freeze<
+  ScientificReader & FileOpener
+>({
   descriptor: exrReaderDescriptor,
   matchesHeader: isExr,
+  recognizes: isExr,
+  async display(name) {
+    if (name === 'exr') return (await import('../formats/exr/display.ts')).exrDisplay
+  },
+  async openFile(context) {
+    const document = await exrReader.open(context)
+    const { datasets } = document
+    const channels = exrChannelNames(datasets)
+    const namedChannels = {
+      single:
+        datasets.length === 1 &&
+        !datasets[0]?.descriptor.axes.some((axis) => axis.kind === 'channel' && axis.length > 1),
+      rgb: document.metadata.parts === 1 && ['R', 'G', 'B'].every((name) => channels.has(name)),
+      summary: exrChannels(datasets),
+    }
+    return {
+      kind: 'native',
+      document,
+      namedChannels,
+      fullRange: true,
+      sampleNote: 'OpenEXR channel values before display clipping.',
+    }
+  },
   async probe(context: ScientificOpenContext) {
     return { confidence: isExr(await context.primary.source.read(0, 4, context)) ? 1 : 0 }
   },

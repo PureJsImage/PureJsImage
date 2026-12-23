@@ -5,6 +5,7 @@ import {
   validateContainerSize,
 } from '../../codecs/jpeg2000-metadata.ts'
 import { isJpeg2000 } from '../../codecs/jpeg2000-signature.ts'
+import { image } from '../../inspect/open-with.ts'
 import { defaultImageLimits, validateImageDimensions, validateInputSize } from '../../limits.ts'
 import { type RasterBlock, rasterSampleBytes } from '../../raster.ts'
 import { bindImageSourceSignal, readExactly } from '../../source.ts'
@@ -14,7 +15,7 @@ import {
   normalizeScientificPlaneReadRequest,
   type ScientificDataset,
 } from '../dataset.ts'
-import { jp2Map } from '../formats/jp2-map.ts'
+import { jp2Map, jp2Picture } from '../formats/jp2-map.ts'
 import { ForwardRows } from '../forward-rows.ts'
 import { storageCounter } from '../plane-storage.ts'
 import type { ScientificReader, ScientificReaderDescriptor } from '../reader.ts'
@@ -39,6 +40,21 @@ export const jp2ReaderDescriptor: ScientificReaderDescriptor = Object.freeze({
 export const jp2Reader: ScientificReader = {
   descriptor: jp2ReaderDescriptor,
   matchesHeader: isJpeg2000,
+  async openPicture(context, header, state, open, codec) {
+    if (codec && (await jp2Picture(context))) {
+      const photo = await image(context, header, state, codec)
+      photo.native = {
+        reader: jp2ReaderDescriptor.id,
+        components: photo.metadata.channels ?? 1,
+        open,
+      }
+      return photo
+    }
+    const document = await open()
+    if (document.datasets[0]?.descriptor.spatialReference?.crs.name === 'JP2 map')
+      state.note = 'This JP2 has map information that the reader cannot place on a grid.'
+    return { kind: 'native', document }
+  },
   async probe({ primary, signal }) {
     const { extensions, mediaTypes } = jp2ReaderDescriptor
     const match =

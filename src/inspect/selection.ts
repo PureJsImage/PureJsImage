@@ -17,7 +17,7 @@ import { copyNativePlane } from '../scientific/native-plane.ts'
 import { getScientificDatasetIdentity, identifyScientificDataset } from '../scientific/reader.ts'
 import { axisKey, unitField } from './describe.ts'
 import { orientedDescriptor, xyAxes } from './describe-dataset.ts'
-import { exrChannels } from './exr-channels.ts'
+
 import { checkedRegion, photoGeometry } from './geometry.ts'
 import { InspectionError, type Session } from './inspect.ts'
 import type { InspectionOptions } from './types.ts'
@@ -81,7 +81,7 @@ export function namedDataset(
     options.dataset !== undefined ||
     typeof options.channel !== 'string' ||
     opened.kind !== 'native' ||
-    opened.document.reader.id !== 'purejsimage/exr'
+    !opened.namedChannels
   )
     return
   const name = options.channel
@@ -94,7 +94,7 @@ export function namedDataset(
   )
   if (!matches.length)
     throw invalidInput(
-      `No channel of this OpenEXR file has that name. ${exrChannels(opened.document.datasets)}`,
+      `No channel of this OpenEXR file has that name. ${opened.namedChannels.summary}`,
     )
   if (matches.length > 1)
     choose(

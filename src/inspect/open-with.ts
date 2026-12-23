@@ -1,14 +1,16 @@
 import { throwIfAborted } from '../abort.ts'
 import { type ImageCodec, sourceFacts } from '../codec.ts'
-import { ImageError, invalidInput, unsupportedFormat } from '../errors.ts'
+import { invalidInput, unsupportedFormat } from '../errors.ts'
 import type { GeoRasterReader } from '../geo/readers/index.ts'
 import { resolveLimits, validateInputSize } from '../limits.ts'
 import type {
   ScientificDocument,
   ScientificOpenContext,
   ScientificProbeResult,
+  ScientificReader,
 } from '../scientific/reader.ts'
 import type { Discovery, Opened, Photo } from './discover.ts'
+import type { FileOpener } from './formats.ts'
 
 /** Open a picture with one codec. */
 export async function image(
@@ -106,39 +108,10 @@ export async function bestReader<
   return best
 }
 
-/** An array of samples can be a turned picture too. Maps keep their stored rows. */
-export async function tiffArray(document: ScientificDocument, state: Discovery): Promise<Opened> {
-  const { getTiffScientificDocumentBridge } = await import('../scientific/readers/tiff-bridge.ts')
-  if (document.datasets.some((d) => d.descriptor.metadata?.modisVegetation === true))
-    state.note =
-      'NASA gives a multiplier of 0.0001 for this MODIS vegetation index. The file records the divisor 10000.'
-  const orientations = new Map<string, number>()
-  for (const { datasetId, pages } of getTiffScientificDocumentBridge(document)?.datasets ?? []) {
-    if (document.datasets.find(({ id }) => id === datasetId)?.descriptor.spatialReference) continue
-    const found = new Set<number>()
-    for (const { levels } of pages) {
-      const directory = levels[0]?.directory
-      const tag = directory?.getTagInfo?.(274) && (await directory.getTag(274, { maxBytes: 8 }))
-      const value = tag?.kind === 'numbers' ? (tag.values[0] ?? 1) : 1
-      found.add(value > 1 && value <= 8 ? value : 1)
-    }
-    const [orientation = 1, ...others] = found
-    if (others.length)
-      state.note = 'The pages have different Orientation tags, so pixels are read as stored.'
-    else if (orientation !== 1) orientations.set(datasetId, orientation)
-  }
-  return { kind: 'native', document, ...(orientations.size ? { orientations } : {}) }
-}
-
 /** The arrays of a scientific file, with a note about the ones that are left out. */
 export function openedArrays(document: ScientificDocument, state: Discovery): Opened {
   const { missingArrays, omittedArrays } = document.metadata
   const notes = []
-  if (
-    document.reader.id === 'purejsimage/jp2' &&
-    document.datasets[0]?.descriptor.spatialReference?.crs.name === 'JP2 map'
-  )
-    notes.push('This JP2 has map information that the reader cannot place on a grid.')
   if (typeof missingArrays === 'number')
     notes.push(`Arrays that the group lists but that were not found: ${missingArrays}.`)
   if (typeof omittedArrays === 'number')
@@ -149,70 +122,21 @@ export function openedArrays(document: ScientificDocument, state: Discovery): Op
   return { kind: 'native', document }
 }
 
-export async function tiffPicture(
+/** Let a reader decide whether a picture also gives access to stored samples. */
+export async function openSamples(
+  reader: ScientificReader,
   context: ScientificOpenContext,
   header: Uint8Array,
   state: Discovery,
   open: () => Promise<ScientificDocument>,
-  tiffCodec: ImageCodec,
+  codec?: ImageCodec,
 ): Promise<Opened> {
-  const { getTiffScientificDocumentBridge, picturePage, pictureFailures } = await import(
-    '../scientific/readers/tiff-bridge.ts'
-  )
-  let document: ScientificDocument
-  try {
-    document = await open()
-  } catch (error) {
-    if (!(error instanceof ImageError) || !pictureFailures.get(error)?.every(picturePage))
-      throw error
-    return image(context, header, state, tiffCodec)
-  }
-  const pages = getTiffScientificDocumentBridge(document)?.document.topLevelDirectories
-  const descriptor = document.datasets[0]?.descriptor
-  if (
-    document.datasets.length !== 1 ||
-    !descriptor ||
-    !pages?.every(picturePage) ||
-    descriptor.components.at(-1)?.associatedAlpha ||
-    descriptor.levels.length !== 1 ||
-    descriptor.spatialReference ||
-    descriptor.axes.some((axis) => !['x', 'y', 'page'].includes(axis.id)) ||
-    (document.metadata.calibrationProfile &&
-      document.metadata.calibrationProfile !== 'standard-tiff-calibration') ||
-    document.metadata.calibrationWarning ||
-    document.metadata.calibrationDetectionFailures ||
-    (pages[0]?.photometric !== 5 &&
-      [2, 4].includes(descriptor.components.length) &&
-      descriptor.components.at(-1)?.kind !== 'alpha')
-  )
-    return tiffArray(document, state)
-  const reader = state.selected
-  let photo: Photo
-  try {
-    photo = await image(context, header, state, tiffCodec)
-  } catch (error) {
-    // Color metadata (for example a missing palette) can be unreadable
-    // even when the native samples are intact.
-    throwIfAborted(context.signal)
-    if (!(error instanceof ImageError)) throw error
-    // The samples of a gray or RGB picture can be shown as they are, so read a large one by region.
-    const plain = pages.every(({ photometric }) => photometric === 1 || photometric === 2)
-    if (error.code === 'LIMIT_EXCEEDED' && !plain) throw error
-    if (reader) state.selected = reader
-    return tiffArray(document, state)
-  }
-  for (const page of pages) {
-    // JPEG decoders expand chroma. In byte strips or tiles, the raster
-    // reader requires a complete YCbCr triple per pixel (TIFF defaults to 2x2).
-    if (page.photometric !== 6 || [6, 7, 33003, 33005].includes(page.compression)) continue
-    const sampling = await page.getTag(530, { maxBytes: 8 })
-    if (sampling?.kind !== 'numbers' || sampling.values[0] !== 1 || sampling.values[1] !== 1)
-      return photo
-  }
-  photo.native = {
-    reader: document.reader.id,
-    components: descriptor.components.length,
-    open: async () => document,
-  }
-  return photo
+  if (reader.openPicture) return reader.openPicture(context, header, state, open, codec)
+  return { ...openedArrays(await open(), state), ...(reader.fullRange ? { fullRange: true } : {}) }
+}
+
+export function openFile(reader: FileOpener, context: ScientificOpenContext, state: Discovery) {
+  state.selected = reader.descriptor
+  state.candidates.push(reader.descriptor.id)
+  return reader.openFile(context, state)
 }

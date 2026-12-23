@@ -10,13 +10,17 @@ export type Discover = typeof import('./discover.ts').discover
 /** A reader that knows its files by their first bytes, and opens them on its own. */
 export interface FileOpener {
   readonly descriptor: NonNullable<Discovery['selected']>
-  readonly recognizes: (header: Uint8Array) => boolean
+  readonly recognizes: (
+    header: Uint8Array,
+    context: ScientificOpenContext,
+  ) => boolean | Promise<boolean>
+  readonly display?: (name: string, state: Discovery) => Promise<ImageCodec | undefined>
   readonly openFile: (context: ScientificOpenContext, state: Discovery) => Promise<Opened>
 }
 
 /** The codecs and readers that an entry has. They load when they are needed. */
 export interface Formats {
-  codec(format: string): Promise<ImageCodec | undefined>
+  codec(format: string, route?: 'picture' | 'samples'): Promise<ImageCodec | undefined>
   discover(): Promise<Discover>
 }
 

@@ -334,13 +334,11 @@ async function scientificImage(
       .sort((a, b) => a - b)
     // Channel summaries in programs use every value. Sampling here used to
     // give a different gray for the same OpenEXR pixel.
-    const reader = session.inspection.reader?.id
     const sameRange =
       !range &&
       !sampled &&
-      (reader === 'purejsimage/exr' ||
-        reader === 'purejsimage/dng' ||
-        reader === 'purejsimage/dicom') &&
+      session.opened.kind === 'native' &&
+      session.opened.fullRange &&
       dataset.descriptor.noDataValue === undefined &&
       !dataset.descriptor.validRange &&
       !dataset.descriptor.noDataRange &&

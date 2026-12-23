@@ -1,5 +1,6 @@
 import { asPicture, type PictureOf } from '../../codec.ts'
 import { isTiff } from '../../codecs/tiff-signature.ts'
+import type { FileOpener } from '../../inspect/formats.ts'
 import {
   normalizeScientificDatasetDescriptor,
   normalizeScientificPlaneReadRequest,
@@ -18,9 +19,29 @@ export const dngReaderDescriptor = Object.freeze({
   capabilities: Object.freeze({ resources: 'single', datasets: 'single', axes: 'xyc' }),
 })
 
-export const dngReader: ScientificReader = Object.freeze({
+export const dngReader: ScientificReader & FileOpener = Object.freeze<
+  ScientificReader & FileOpener
+>({
   descriptor: dngReaderDescriptor,
   matchesHeader: isTiff,
+  recognizes: (header, context) => isTiff(header) && isDng(context.primary.source, context),
+  async display(name, state) {
+    if (!['dng', 'dng-raw', 'dng-preview'].includes(name)) return
+    state.selected = { id: `purejsimage/codecs/${name}`, format: 'DNG', version: '1' }
+    const { dngDisplay } = await import('../formats/dng/display.ts')
+    return dngDisplay(name === 'dng-raw' ? 'raw' : name === 'dng-preview' ? 'preview' : 'auto')
+  },
+  async openFile(context, state) {
+    const result = await openDng(context)
+    state.note =
+      'Use openImage(file) for the camera preview or a developed picture. Use openImage({ file, dataset: 0 }) for sensor values.'
+    return {
+      kind: 'native',
+      ...result,
+      fullRange: true,
+      sampleNote: 'DNG sensor values in stored coordinates.',
+    }
+  },
   async probe(context: ScientificOpenContext) {
     return { confidence: (await isDng(context.primary.source, context)) ? 1 : 0 }
   },

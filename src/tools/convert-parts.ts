@@ -46,7 +46,6 @@ import * as jpegxlWorker from '../jpegxl-worker.ts'
 import * as netcdfCf from '../netcdf/cf.ts'
 import * as scientificFormatsFlirFff from '../scientific/formats/flir-fff.ts'
 import * as scientificPalettes from '../scientific/palettes.ts'
-import * as scientificReadersTiffBridge from '../scientific/readers/tiff-bridge.ts'
 import * as sourcesHttpRange from '../sources/http-range.ts'
 import * as variants from '../variants.ts'
 import * as writersCog from '../writers/cog.ts'
@@ -106,7 +105,6 @@ export const convertParts: readonly object[] = [
   netcdfCf,
   scientificFormatsFlirFff,
   scientificPalettes,
-  scientificReadersTiffBridge,
   sourcesHttpRange,
   variants,
   writersCog,

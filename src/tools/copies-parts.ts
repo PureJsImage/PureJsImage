@@ -19,7 +19,6 @@ import * as inspectProjection from '../inspect/projection.ts'
 import * as inspectSampling from '../inspect/sampling.ts'
 import * as jpegxlWorker from '../jpegxl-worker.ts'
 import * as netcdfCf from '../netcdf/cf.ts'
-import * as scientificReadersTiffBridge from '../scientific/readers/tiff-bridge.ts'
 import * as scientificRender from '../scientific/render.ts'
 
 /** What `createFindCopies` loads when it needs it. An app in one file has nowhere to load it from. */
@@ -45,6 +44,5 @@ export const copiesParts: readonly object[] = [
   inspectSampling,
   jpegxlWorker,
   netcdfCf,
-  scientificReadersTiffBridge,
   scientificRender,
 ]

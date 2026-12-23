@@ -9,7 +9,6 @@ import * as inspectProjection from '../inspect/projection.ts'
 import * as inspectSelection from '../inspect/selection.ts'
 import * as jpegxlWorker from '../jpegxl-worker.ts'
 import * as netcdfCf from '../netcdf/cf.ts'
-import * as scientificReadersTiffBridge from '../scientific/readers/tiff-bridge.ts'
 import * as sourcesHttpRange from '../sources/http-range.ts'
 
 /** What `createInspect` loads when it needs it. An app in one file has nowhere to load it from. */
@@ -25,6 +24,5 @@ export const inspectParts: readonly object[] = [
   inspectSelection,
   jpegxlWorker,
   netcdfCf,
-  scientificReadersTiffBridge,
   sourcesHttpRange,
 ]
