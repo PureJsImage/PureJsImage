@@ -37,7 +37,10 @@ export function folderSnapshot(
           const file = /^[a-zA-Z0-9_.-]{1,160}$/.test(item.name)
             ? prefix + item.name
             : relativeName(prefix + item.name)
-          if (item.isDirectory() && depth < maximumDepth) await walk(path, `${file}/`, depth + 1)
+          if (item.isDirectory()) {
+            if (depth >= maximumDepth) throw invalidInput('Search this folder separately.')
+            await walk(path, `${file}/`, depth + 1)
+          }
           if (!item.isFile()) continue
           const info = lstatSync(path, { bigint: true })
           const stamp = `${info.dev}/${info.ino}/${info.mtimeNs}/${info.ctimeNs}/${info.size}`

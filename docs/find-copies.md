@@ -213,7 +213,8 @@ the device, inode, size, modification time and status change time.
 Browser files use name, size and
 last modification time. Named byte arrays get read each time. If edits preserve
 these identifiers, use a fresh index. A folder scan skips hidden files and
-symbolic links. A new question reads the query, checks file metadata and can
+symbolic links. Check `failed` for names the scanner cannot use and folders
+more than 16 levels deep. A new question reads the query, checks file metadata and can
 reopen a few candidates to verify their pixels.
 
 ## Space

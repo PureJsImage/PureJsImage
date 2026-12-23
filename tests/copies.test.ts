@@ -719,3 +719,21 @@ it('never returns a saved address outside the files the caller chose', async () 
     await rm(folder, { recursive: true, force: true })
   }
 })
+
+it('reports folders past the depth limit even on a cached question', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'copies-'))
+  try {
+    const path = join(root, 'x/'.repeat(17))
+    const of = await photo(texture(9)).png().toBuffer({})
+    const index = join(root, '.index')
+    await mkdir(path, { recursive: true })
+    await writeFile(join(path, 'deep.png'), of)
+    await writeFile(join(root, 'top.png'), of)
+    await findCopies(root, { index })
+    const result = await findCopies(root, { index, of })
+    expect(result.places).toHaveLength(1)
+    expect(result.failed).toMatchObject([{ message: expect.stringContaining('folder') }])
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})

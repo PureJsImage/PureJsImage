@@ -104,9 +104,13 @@ async function collect(files: Files, options: Options, store: Store) {
         inputs.push(await local(item.name, item.input, index))
       }
     }
-    for (const s of folder.skipped)
-      if (s.reason === 'unreadable')
-        failed.push({ file: s.path, message: 'Check the file permissions.' })
+    for (const { path: file, reason } of folder.skipped) {
+      if (reason === 'unreadable') failed.push({ file, message: 'Check the file permissions.' })
+      if (reason === 'depth')
+        failed.push({ file, message: 'This folder is too deep. Search it separately.' })
+      if (reason === 'invalid-name')
+        failed.push({ file, message: 'Choose a short, portable name for this file or folder.' })
+    }
   } else
     for (const item of files) {
       throwIfAborted(signal)
