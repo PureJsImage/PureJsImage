@@ -185,7 +185,7 @@ WASM is optional and covers only the work shown. Everything else runs in TypeScr
 - **[BMP](https://github.com/PureJsImage/PureJsImage/blob/main/docs/codecs/bmp-codec-support.md):** Common Windows/OS2 and palette/RLE inputs; 24-bit RGB or 32-bit RGBA output.
 - **[TIFF](https://github.com/PureJsImage/PureJsImage/blob/main/docs/codecs/tiff-codec-support.md):** Classic TIFF/BigTIFF, strips, tiles and pages. Scientific, OME and whole-slide APIs are separate.
 - **[ICO](https://github.com/PureJsImage/PureJsImage/blob/main/docs/codecs/ico-codec-support.md):** One selected PNG or DIB icon on read; multi-size icon output. No CUR.
-- **[JPEG 2000 / JP2](https://github.com/PureJsImage/PureJsImage/blob/main/docs/codecs/jpeg2000-codec-support.md):** Static Part 1 JP2, 1–16-bit samples. No HTJ2K, JPX or encoding.
+- **[JPEG 2000 / JP2](https://github.com/PureJsImage/PureJsImage/blob/main/docs/codecs/jpeg2000-codec-support.md):** Static JP2 and experimental JPH and raw HTJ2K, 1-16 bits. No JPX or encoding.
 - **[Radiance HDR / RGBE](https://github.com/PureJsImage/PureJsImage/blob/main/docs/codecs/hdr-codec-support.md):** RGBE decode to float32 RGB and RGBE output. No XYZE.
 - **[QOI](https://github.com/PureJsImage/PureJsImage/blob/main/docs/codecs/qoi-codec-support.md):** QOI v1 RGB/RGBA still images.
 - **[Netpbm and PFM](https://github.com/PureJsImage/PureJsImage/blob/main/docs/codecs/netpbm-codec-support.md):** PBM, PGM, PPM, PAM and float32 PFM; one image per file.

@@ -570,9 +570,9 @@ This section is generated from `capabilities/manifest.json`. Status and boundary
 - Import: `import { jpeg2000Codec } from 'purejsimage/codecs/jpeg2000'`
 - Decode: Yes (`supported`)
 - Encode: No (`unsupported`)
-- Implemented scope: Decodes common static Part 1 JP2 images with reversible 5/3 or irreversible 9/7 wavelets, all five progression orders, multiple tiles and tile-parts, RCT/ICT, maxshift ROI, restricted RGB matrix/TRC ICC profiles, palettes, channel mapping, and straight or premultiplied alpha.
-- Primary boundary: Static Part 1 JP2 decode for 1-16-bit integer grayscale, RGB, sYCC, palette, and cdef alpha images using the documented MQ-coded wavelet subset; excludes POC, packed packet headers, arithmetic-bypass and pass-termination styles, JPX/JPM, HTJ2K, animation, and encode
-- Memory model: Metadata inspection reads bounded headers only. Decode retains the compressed jp2c plus the selected-resolution component planes for one tile row, emits ordered 32-row pixel blocks and skips unrelated tiles. Large whole-image resizes can use lower wavelet levels. Crops use full-resolution samples. For a single tile this can require full component planes.
+- Implemented scope: Decodes static Part 1 JP2 and experimental Part 15 HTJ2K images with reversible 5/3 or irreversible 9/7 wavelets, all five progression orders, multiple tiles and tile-parts, RCT/ICT, maxshift ROI, restricted RGB matrix/TRC ICC profiles, palettes, channel mapping, and straight or premultiplied alpha.
+- Primary boundary: Static Part 1 JP2 decode for 1-16-bit integer grayscale, RGB, sYCC, palette, and cdef alpha images using the documented MQ-coded wavelet subset. Experimental HTJ2K reads JPH and raw streams with one block coder per tile component. Excludes POC, packed packet headers, arithmetic bypass, pass termination, JPX/JPM, animation and encoding.
+- Memory model: Metadata inspection reads bounded headers only. Decode retains the compressed codestream plus the selected-resolution component planes for one tile row, emits ordered 32-row pixel blocks and skips unrelated tiles. Large whole-image resizes can use lower wavelet levels. Crops use full-resolution samples. For a single tile this can require full component planes.
 - Recommended output use: Static image/jp2 uploads within the documented Part 1 subset, including common lossless and lossy grayscale, RGB, and sYCC files.
 - Full checked capability contract: https://github.com/PureJsImage/PureJsImage/blob/main/docs/codecs/jpeg2000-codec-support.md
 

@@ -329,6 +329,11 @@ see, so it is the default.
 A format is published as supported when at least five real files from different programs open, under a
 license that allows tests. Until then its page says "experimental".
 
+**State of HTJ2K on 22 December 2026:** merged as experimental. 160 random streams from OpenJPH open, and all
+agree with OpenJPH or OpenJPEG: 141 exactly, 16 lossy ones within 1, and three lossy ones within 3 where
+OpenJPH turns the brightest pixels black. The CT slice that stopped ten of ten agents gives the right values.
+Block decoding is 7.3 times as fast as our classic decoder on a 12 megapixel picture.
+
 DDS, KTX2, XCF, ORA, SVG and other camera raw formats wait for someone who needs them.
 
 ### 7. Three website tools

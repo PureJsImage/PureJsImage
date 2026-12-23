@@ -119,7 +119,7 @@ Codecs in `purejsimage/codecs/NAME`.
 - astro-zarr: Astronomy Zarr
 - mrc: MRC/CCP4 .map
 - cbf: CBF/imgCIF
-- jp2: JPEG 2000 / JP2
+- jp2: JPEG 2000 / JP2 .jph .jhc .j2c
 - ome-tiff
 - ome-zarr: .ozx
 - aperio-svs: Aperio SVS
