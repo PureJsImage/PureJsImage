@@ -1,0 +1,84 @@
+---
+import SiteLayout from '../../layouts/SiteLayout.astro'
+import '../../styles/image-app.css'
+import '../../styles/picture-tool.css'
+
+interface Props {
+  mode: 'view' | 'compare'
+}
+const { mode } = Astro.props
+const view = mode === 'view'
+const title = view ? 'What a model sees' : 'What changed'
+const description = view
+  ? 'Preview an image at Claude or GPT size. See the estimated tokens, zoom in to read small details and save both pictures in your browser.'
+  : 'Line up two images, pages, frames or layers in your browser. See where pixels changed, skip areas and save the difference as PNG and the numbers as CSV.'
+---
+<SiteLayout title={`${title} | ${view ? 'Preview an image for Claude or GPT' : 'Compare two images'} | PureJsImage`}
+  description={description} current={mode+'/'} canonical={`https://purejsimage.com/${mode}/`}
+  markdownPath={`/${mode}.md`} analytics={false}>
+  <main class="container picture-tool" id="main" data-mode={mode}>
+    <h1>{title}</h1>
+    <section class="quick-answer" aria-labelledby="quick-answer-title">
+      <h2 id="quick-answer-title">Quick Answer</h2>
+      <p>{view ? 'See the picture you can send to a model and how much detail it loses. Click or drag on the overview to read a small part at full resolution. No model runs here.' : 'Line up two pictures and see which pixels changed. You can also choose two scans, layers or frames from one file.'} Your files stay in this tab.</p>
+    </section>
+    <noscript>Turn on JavaScript to open pictures in this browser.</noscript>
+    <section class="app pictures" aria-label={title}>
+      <fieldset id="controls">
+        <div class="line" id="drop">
+          <input class="visually-hidden" tabindex="-1" type="file" id="files" aria-label="Choose files" multiple={!view} />
+          <button class="primary" id="choose">{view?'Choose a file':'Choose files'}</button>
+          <span>{view?'or drop a file here':'or drop one or two files here'}</span>
+          <button id="sample"><img width="48" height="30" src="/demo-data/app/before.png" alt="" />Try the harbor sample</button>
+        </div>
+        <div class="line" id="settings">
+          {view ? <label>Model <select id="model">
+            <option value="claude">Claude (all models)</option>
+            <option value="claude-opus-5-6">Claude Opus 5.6</option>
+            <option value="gpt">GPT (high detail)</option>
+          </select></label> :
+          <>
+            <label><input id="align" type="checkbox" checked /> Line up automatically</label>
+            <label>Tolerance per channel <input type="number" min="0" step="any" required value="0" id="tolerance" /></label>
+          </>}
+          <button id="run" hidden>{view?'Show overview':'Compare'}</button>
+        </div>
+        <div id="addresses"></div>
+      </fieldset>
+      <div class="line" id="progress">
+        <progress hidden aria-label="Working"></progress>
+        <span id="message" role="status"></span>
+        <button hidden id="stop">Stop</button>
+        <button hidden id="without">Compare without alignment</button>
+      </div>
+      <div id="answer" hidden>
+        <div id="summary" aria-live="polite"></div>
+        <div id="panels"></div>
+        <div id="places"></div>
+        <form id="box" class="line">
+          {['X','Y','Width','Height'].map((label,i)=><label>{label} <input type="number" required min={i<2?0:1} id={label.toLowerCase()} /></label>)}
+          <button class="primary">{view?'Show part':'Skip area'}</button>
+        </form>
+        <div id="skips" class="line"></div>
+        <div id="report"></div>
+        <details>
+          <summary>Run this in Node.js</summary>
+          <p>Use the files in your current folder. This needs a version after 0.29.0.</p>
+          <h3>Command</h3><pre id="command"></pre>
+          <h3>Code</h3><pre id="code"></pre>
+        </details>
+      </div>
+    </section>
+    <div class="app-page">
+      <h2>{view?'What to look for':'How to read the difference'}</h2>
+      {view ? <p>Try reading the number on the middle tower in the overview. Check the detail next to it. The estimate of readable letter size is a guide. The model may miss some letters.</p> :
+        <p>Look for the boat, the window and the light. Red means a higher value in After and blue means a lower one. Alignment compares the overlap. Resizing or turning a picture can change values slightly.</p>}
+      <p>Try a photo, a scanned PDF page, a PSD layer, OpenEXR, DNG or GeoTIFF. For a PDF with text or drawings, choose a figure. The page cannot render text or drawings.</p>
+      <p><a href={`/${mode}.md`}>Markdown guide</a> · <a href="/demo-data/app/SOURCES.md">Sample credits</a> · <a href="/tools/image-inspector/">Image inspector</a></p>
+    </div>
+  </main>
+</SiteLayout>
+<script>
+  import { start } from '../../scripts/pictures/main.ts'
+  start()
+</script>

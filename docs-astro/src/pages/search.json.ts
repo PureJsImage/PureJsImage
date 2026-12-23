@@ -148,6 +148,18 @@ export function GET(): Response {
   }
   entries.push(
     { title: 'Free image tools', href: '/tools/', keywords: 'inspect compare test calculator' },
+    {
+      title: 'What a model sees',
+      href: '/view/',
+      markdown: '/view.md',
+      keywords: 'openView Claude GPT AI zoom tokens overview preview',
+    },
+    {
+      title: 'What changed',
+      href: '/compare/',
+      markdown: '/compare.md',
+      keywords: 'compare images difference align pixels ignore layers frames pages CSV',
+    },
     ...tools.map(({ slug, title, keywords }) => ({ title, href: `/tools/${slug}/`, keywords })),
     {
       title: 'Analyze a scanned TIFF page with image-js',
