@@ -366,7 +366,7 @@ hold except the time of a lookup that finds nothing. The defects below, which no
 
 | Condition | Result |
 | --- | --- |
-| 200 copies among 1,000 photos, on 4 cores | 196 found, no wrong group, 4.4 minutes, 644 MiB |
+| 200 copies among 1,000 photos, on 4 cores | 196 found, no wrong group, 4.4 minutes, 644 MiB. On 23 December 2026: 1.6 to 2.3 minutes, 498 MiB for a folder |
 | Lookup among 100,000 entries | 0.71 to 1.40 s, 149 MiB |
 | The same for a picture that is not there | 2.5 to 4.6 s, 217 MiB, on a busy machine. It checks up to 20 candidates instead of 3, because 3 missed a figure in a folder of papers. This is over the aim of 2 seconds |
 | Adding 100 files to them | 17 s, and the old data stays byte for byte. Needs 412 MiB |
@@ -616,7 +616,7 @@ where two new parts meet. So this milestone checks and hardens what is there.
 4. **Names and defaults.** They are easy to change now and hard to change after the release. One look at every new name, option
    and default, together with the promise for saved programs in milestone 8.
 5. **Speed and memory.** A lookup that finds nothing takes 2 seconds or less among 100,000 entries. Grouping 1,000
-   photos needs less than 512 MiB.
+   photos needs less than 512 MiB. The memory goal is met on 23 December 2026: a folder of 1,000 photos needs 498 MiB.
 6. **The front door.** The homepage shows the three new tools and one example that uses several functions together,
    and links the results of milestone 8.
 
