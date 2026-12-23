@@ -1,0 +1,43 @@
+browser-tests/pdf.pw.ts
+  s_8fd753ee8980e5::t_edaadda6872f6d 8,61
+src/readers/pdf/calculator.ts
+  s_8fd753ee8980e5::t_0e8d9c9c8fe27b 1,3-9,11-22,25,27-256,262-264
+  s_8fd753ee8980e5::t_edaadda6872f6d 23
+  s_8fd753ee8980e5::t_87909497022b42 2,10,24,26,257-261
+src/readers/pdf/functions.ts
+  s_8fd753ee8980e5::t_24f9931b38a62d 1-3,5-23,25-33,35-43,45,60-107,109-133,135-150,152-157,159-188
+  s_8fd753ee8980e5::t_61cbe9b1c0e3f9 4,24,34,44,46-59,108,134,151,158
+tests/helpers/pdf-tint.ts
+  s_8fd753ee8980e5::t_5030b97d60ae7c 2,16,22,51
+  s_8fd753ee8980e5::t_edaadda6872f6d 1,3-15,17-21,23-50
+src/readers/pdf/colors.ts
+  s_8fd753ee8980e5::t_edaadda6872f6d 14,16,18,99-100,119-139,240
+  s_8fd753ee8980e5::t_961cb359ced27d 10,12,140-142,155,199-237,239,241-242,248,281-283,304,308,370
+src/readers/pdf/tints.ts
+  s_8fd753ee8980e5::t_edaadda6872f6d 1-62
+  s_8fd753ee8980e5::t_796a292a105e39 63-80
+src/readers/pdf.ts
+  s_8fd753ee8980e5::t_edaadda6872f6d 18,399,410-414
+  s_8fd753ee8980e5::t_f1ef12e4ff7d4c 415
+tests/pdf-tints.test.ts
+  s_8fd753ee8980e5::t_edaadda6872f6d 1-88,90-103,105-110,112-117,119-169,171-206
+  s_8fd753ee8980e5::t_e8364d2fbb9e31 89,104,111,118,170
+src/readers/pdf/pixels.ts
+  s_8fd753ee8980e5::t_c10c347f6a897d 249
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "381c2b11a9dd07c851b1b5afd1bd633830fc4dd4",
+  "prompts": {},
+  "sessions": {
+    "s_8fd753ee8980e5": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a367-afe2-7af1-806d-35f7898d7dd9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
