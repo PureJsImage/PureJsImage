@@ -24,7 +24,8 @@ if (process.argv[2] === 'size') {
   }
 } else {
   const map = process.argv[2] === 'map'
-  const width = map ? 1200 : Number(process.argv[2] ?? 1200)
+  const dense = process.argv[2] === 'dense'
+  const width = map || dense ? 1200 : Number(process.argv[2] ?? 1200)
   function drawMap() {
     const parts = ['0.4 w']
     for (let j = 0; j < 500; j++) {
@@ -35,7 +36,9 @@ if (process.argv[2] === 'size') {
   }
   const content = map
     ? drawMap()
-    : `0.9 g 0 0 600 800 re f 0 g BT /A 12 Tf 14 TL 30 770 Td ${"(The quick brown fox jumps over the lazy dog.) ' ".repeat(48)} ET`
+    : dense
+      ? `BT /A 7 Tf 7.6 TL 20 790 Td ${`(${'0123456789'.repeat(10)}) ' `.repeat(100)} ET`
+      : `0.9 g 0 0 600 800 re f 0 g BT /A 12 Tf 14 TL 30 770 Td ${"(The quick brown fox jumps over the lazy dog.) ' ".repeat(48)} ET`
   const pdf = pageFile(
     content,
     '/Font<</A<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>>>',
@@ -63,6 +66,7 @@ if (process.argv[2] === 'size') {
   console.log({
     width,
     height: page.height,
+    glyphs: page.notes.find((n) => n.kind.includes('Helvetica'))?.count,
     ms: performance.now() - start,
     compile: compiled - start,
     peak,
