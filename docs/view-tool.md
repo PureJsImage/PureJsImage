@@ -13,6 +13,11 @@ at zero. Positions in a rotated photo count from its upright top left. For a map
 south first, Y starts at the southern row. Choose **Actual size** to see every pixel and
 **Fit picture** to see the whole image.
 
+Check codes and numbers at full size. Models can easily misread them when the font is
+smaller than 10 pixels in the overview. At 8 pixels, Claude Haiku 5.5 misread 6% of the
+codes without warning in [our test](https://github.com/PureJsImage/PureJsImage/blob/main/docs/view.md). At 10 pixels it and Claude Sonnet 5.6
+read every code in the test.
+
 Choose a supported scan or a figure in a PDF. Text and drawings are not rendered.
 A PSD can show the saved picture or a layer. You can also open OpenEXR, DNG and GeoTIFF.
 

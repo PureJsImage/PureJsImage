@@ -30,6 +30,7 @@ const description = view
           <button class="primary" id="choose">{view?'Choose a file':'Choose files'}</button>
           <span>{view?'or drop a file here':'or drop one or two files here'}</span>
           <button id="sample"><img width="48" height="30" src="/demo-data/app/before.png" alt="" />Try the harbor sample</button>
+          {!view && <button id="jpeg"><img width="48" height="30" src="/demo-data/app/after-small.jpg" alt="" />Try a 60% JPEG copy</button>}
         </div>
         <div class="line" id="settings">
           {view ? <label>Model <select id="model">
@@ -39,7 +40,11 @@ const description = view
           </select></label> :
           <>
             <label><input id="align" type="checkbox" checked /> Line up automatically</label>
-            <label>Tolerance per channel <input type="number" min="0" step="any" required value="0" id="tolerance" /></label>
+            <label>Tolerance <select id="mode">
+              <option value="auto">Automatic</option>
+              <option value="fixed">Fixed</option>
+            </select></label>
+            <label hidden id="fixed">Allow per channel <input type="number" min="0" step="any" required value="0" id="tolerance" /></label>
           </>}
           <button id="run" hidden>{view?'Show overview':'Compare'}</button>
         </div>
@@ -71,8 +76,8 @@ const description = view
     </section>
     <div class="app-page">
       <h2>{view?'What to look for':'How to read the difference'}</h2>
-      {view ? <p>Try reading the number on the middle tower in the overview. Check the detail next to it. The estimate of readable letter size is a guide. The model may miss some letters.</p> :
-        <p>Look for the boat, the window and the light. Red means a higher value in After and blue means a lower one. Alignment compares the overlap. Resizing or turning a picture can change values slightly.</p>}
+      {view ? <p>Try reading the number on the middle tower in the overview. Check the detail next to it. Models can easily misread codes and numbers when the font is smaller than 10 pixels in the overview. Check them at full size.</p> :
+        <p>Look for the boat, the window and the light. The JPEG is 60% as wide and tall as the original. Automatic tolerance looks for local edits through noise in 8-bit color and gray pictures. Choose Fixed and enter 0 to see every difference. Red means a higher value in After and blue means a lower one. Alignment compares the overlap. Resizing or turning a picture can change values slightly.</p>}
       <p>Try a photo, a scanned PDF page, a PSD layer, OpenEXR, DNG or GeoTIFF. For a PDF with text or drawings, choose a figure. The page cannot render text or drawings.</p>
       <p><a href={`/${mode}.md`}>Markdown guide</a> · <a href="/demo-data/app/SOURCES.md">Sample credits</a> · <a href="/tools/image-inspector/">Image inspector</a></p>
     </div>

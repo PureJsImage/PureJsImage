@@ -18,6 +18,7 @@ import type { Address, PictureCalls } from './work.ts'
 export function start() {
   const view = element('main').dataset.mode === 'view'
   const controls = byId('controls', HTMLFieldSetElement)
+  const mode = view ? undefined : byId('mode', HTMLSelectElement)
   const progress = document.querySelector('progress')
   const answer = element('answer')
   const retry = element('without')
@@ -149,14 +150,15 @@ export function start() {
       first.dataset === after.dataset
     )
       throw new Error('Choose two different pictures in this file.')
-    if (!(input('tolerance').valueAsNumber >= 0))
+    const fixed = mode?.value === 'fixed'
+    if (fixed && !(input('tolerance').valueAsNumber >= 0))
       throw new Error('Enter a tolerance of zero or more.')
     const request: PictureCalls['changes']['ask'] = {
       before: first,
       after,
       options: {
         ...(input('align').checked ? { align: 'auto' } : {}),
-        tolerance: input('tolerance').valueAsNumber,
+        ...(fixed ? { tolerance: input('tolerance').valueAsNumber } : {}),
         ...(ignore.length ? { ignore } : {}),
       },
     }
@@ -244,16 +246,17 @@ export function start() {
     const list = Array.from(e.dataTransfer?.files ?? [])
     local(list)
   }
-  element('sample').onclick = () => {
+  function sample(names: string[]) {
     pending = undefined
-    if (!view) {
+    if (mode) {
+      mode.value = 'auto'
+      element('fixed').hidden = true
       input('tolerance').value = '0'
       input('align').checked = true
     }
     open((signal) =>
       Promise.all(
-        (view ? ['harbor'] : ['before', 'after']).map(async (name) => {
-          const file = `${name}.png`
+        names.map(async (file) => {
           const response = await fetch(`/demo-data/app/${file}`, { credentials: 'omit', signal })
           if (!response.ok) throw new Error('The sample could not be loaded. Try again.')
           return { name: file, input: new File([await response.blob()], file) }
@@ -261,9 +264,12 @@ export function start() {
       ),
     )
   }
+  element('sample').onclick = () => sample(view ? ['harbor.png'] : ['before.png', 'after.png'])
+  if (mode) element('jpeg').onclick = () => sample(['before.png', 'after-small.jpg'])
   controls.onchange = (e) => {
+    if (mode && e.target === mode) element('fixed').hidden = mode.value !== 'fixed'
     if (e.target === files || !canRun) return
-    if (e.target !== document.getElementById('tolerance')) ignore = []
+    if (e.target !== mode && e.target !== document.getElementById('tolerance')) ignore = []
     void job(render)
   }
   run.onclick = () => void job(render)

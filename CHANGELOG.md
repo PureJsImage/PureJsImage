@@ -6,7 +6,7 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Added
 
-- See [what a model sees](docs/view-tool.md) and [what changed](docs/compare-tool.md) in your browser. Save the pictures and comparison table locally.
+- See [what a model sees](docs/view-tool.md) and [what changed](docs/compare-tool.md) in your browser. Find edits through JPEG noise by default or set a fixed tolerance. Save the pictures and comparison table locally.
 - [Compare pictures](docs/locate.md#compare-after-alignment) to find local edits after resizing or compression. Set `tolerance: 0` to see every pixel difference.
 - `purejsimage view FILE`, and `openView` in code, for coding agents and models that look at
   pictures. It writes an overview that the model gets without further shrinking. The JSON says what

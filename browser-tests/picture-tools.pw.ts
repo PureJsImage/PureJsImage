@@ -90,6 +90,7 @@ for (const tool of ['view', 'compare']) {
     }
     const summary = page.locator('#summary')
     if (tool === 'view') {
+      await expect(page.locator('.app-page')).toContainText('10 pixels')
       await expect(summary).toContainText('1389 × 868')
       await expect(page.locator('.stats').first()).toContainText('1550 tokens')
       for (const name of ['Save overview', 'Save detail']) {
@@ -127,6 +128,8 @@ for (const tool of ['view', 'compare']) {
       await drag(page)
       await expect(page.locator('#places button')).toHaveCount(2)
       await page.locator('#skips button').click()
+      await ready(page)
+      await page.locator('#mode').selectOption('fixed')
       await ready(page)
       await page.locator('#tolerance').fill('200')
       await page.locator('#tolerance').press('Tab')
@@ -183,4 +186,42 @@ test('view local scans, drawings, measurements and maps', async ({ page }) => {
     await ready(page)
     await expect(page.locator('#code')).toContainText(name.split('/')[1] ?? name)
   }
+})
+
+test('the smaller JPEG shows three edits even when almost every pixel differs', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/compare/')
+  const mode = page.getByLabel('Tolerance', { exact: true })
+  const headline = page.locator('#summary strong')
+  const list = page.locator('#places button')
+  await expect(mode).toHaveValue('auto')
+  await expect(page.locator('#tolerance')).toBeHidden()
+  await page.locator('#jpeg').press('Enter')
+  await ready(page)
+  await expect(headline).toHaveText('3 likely changes')
+  await expect(page.locator('#summary p')).toContainText('99.936% of pixels differ')
+  await expect(page.locator('#summary p')).toContainText('Small edits can be lost')
+  await expect(list).toHaveText([/X 56, Y 184/, /X 320, Y 128/, /X 184, Y 24/])
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
+  for (const id of ['code', 'command']) {
+    await expect(page.locator(`#${id}`)).toContainText('after-small.jpg')
+    await expect(page.locator(`#${id}`)).not.toContainText('tolerance')
+  }
+  await mode.selectOption('fixed')
+  await ready(page)
+  await expect(headline).toHaveText('99.936% of pixels changed')
+  for (const id of ['code', 'command'])
+    await expect(page.locator(`#${id}`)).toContainText('"tolerance": 0')
+  await mode.selectOption('auto')
+  await ready(page)
+  for (let n = 2; n >= 0; n--) {
+    await list.first().press('Enter')
+    await page.locator('#box button').press('Enter')
+    await ready(page)
+    await expect(list).toHaveCount(n)
+  }
+  await expect(headline).toHaveText('No local change stands out from compression')
+  await expect(page.locator('#summary p')).toContainText('99.')
 })

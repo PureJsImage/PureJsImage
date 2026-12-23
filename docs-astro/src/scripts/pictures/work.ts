@@ -4,7 +4,7 @@ import { layoutOf } from '../../../../src/blocks/compare/picture.ts'
 import type { Area } from '../app/protocol.ts'
 
 export type Address = { file: File; page?: number; frame?: number; dataset?: number }
-export type Options = { align?: 'auto'; tolerance: number; ignore?: Area[] }
+export type Options = { align?: 'auto'; tolerance?: number; ignore?: Area[] }
 export type Point = { x: number; y: number }
 type Selection = { label: string; choice: Omit<Address, 'file'> }
 type Request = { after: Address; before: Address; options: Options }
