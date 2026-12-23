@@ -33,6 +33,7 @@ Find, compare and look:
 - See the evidence in one picture. `purejsimage compare`, `locate` and `copies --of` take `--sheet NEW.png`, and in code use
   `look({ sheet: true })`, `locate(part, { in, sheet: true })` and `findCopies(files, { of, sheet: true })`. Each row shows a
   place in the first picture, the same place in the second one, turned and scaled to match, and the difference.
+  See [three examples](docs/compare-tool.md#read-a-sheet).
 - The report of `compare` names the smallest solid mark that would be listed in these two pictures.
 - [View a large picture](docs/view.md) as a model sees it with `openView` or `purejsimage view FILE`. It writes an overview that the
   model gets without further shrinking, says what is too small to see, and names the command that shows a part at full size.

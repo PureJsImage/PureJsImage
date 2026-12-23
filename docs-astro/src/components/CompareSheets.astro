@@ -1,0 +1,80 @@
+---
+import examples from '../data/compare-examples.json'
+
+const texts: Record<string, readonly [title: string, text: string, alt: string]> = {
+  settings: [
+    'A screen before and after an edit',
+    'Two screenshots of one settings page, with the same size. The sheet shows a button that became gray, a switch that is off and another price.',
+    'Three columns. A purple button turns gray, a green switch turns off and the price of $12 becomes $21. The last row marks each change in red and blue.',
+  ],
+  map: [
+    'Two editions of a map',
+    'The map of 2026 is a JPEG, 20% smaller on each side than the PNG of 2025. The command lines them up first. A trail is gone, a hut is new and the year changed. The list leaves out the specks that JPEG adds at sharp edges.',
+    'Three columns. A dashed purple trail is gone, a hut named North Hut is new and the year 2025 becomes 2026. The last row marks each change in red and blue.',
+  ],
+  galaxy: [
+    'A photo after strong compression',
+    'JPEG at quality 30 takes the photo from 80 kB to 16 kB. Nearly every pixel differs, but no place stands out from the noise. The sheet then shows the whole photo and the strongest differences in yellow. Faint stars lost light, and blocks appear around them.',
+    'The whole galaxy and five small stars, each in the original, in the JPEG and as a difference. The stars are weaker in the JPEG, with square blocks around them.',
+  ],
+}
+const guide =
+  'https://github.com/PureJsImage/PureJsImage/blob/main/docs/compare-tool.md#read-a-sheet'
+---
+
+<section id="sheets" aria-labelledby="sheets-title">
+  <h2 id="sheets-title">Get every change in one picture</h2>
+  <p>In Node.js, <code>compare</code> can draw a sheet. Each changed place appears three times: in the first picture, in the second picture and as a difference. Red is brighter or another color, and blue is darker. The text above a place gives its position in both pictures and its size. Sheets need a version after 0.29.0. <a href={guide}>Make one with JavaScript</a>.</p>
+  {examples.map(({ id, command, files, sheet, different, similarity, ciede2000, noise, changes }) => {
+    const [title, text, alt] = texts[id] ?? ['', '', '']
+    return (
+      <article>
+        <div>
+          <h3>{title}</h3>
+          <p>{text}</p>
+        </div>
+        <a class="sheet" href={sheet.src}><img src={sheet.src} width={sheet.width} height={sheet.height} loading="lazy" decoding="async" alt={alt} /></a>
+        <div>
+          <div class="code-window">
+            <button class="code-copy" type="button" data-copy={`sheet-${id}`}>Copy</button>
+            <pre><code id={`sheet-${id}`}>{command}</code></pre>
+          </div>
+          <p>Files: {files.map(({ name, href }, i) => <>{i ? ' and ' : ''}<a href={href} download={name}>{name}</a></>)}</p>
+          <table>
+            <tbody>
+              <tr><th scope="row">Pixels that differ</th><td>{(100 * different).toFixed(2)}%</td></tr>
+              <tr><th scope="row">Structural similarity</th><td>{similarity}</td></tr>
+              <tr><th scope="row">Mean color difference (CIEDE2000)</th><td>{ciede2000}</td></tr>
+              <tr><th scope="row">Estimated noise</th><td>{noise === null ? 'none' : `${noise} of 255`}</td></tr>
+              <tr><th scope="row">Places in the second file</th><td>{changes.length ? changes.map(({ x, y, width, height }) => <span>{width} × {height} at ({x}, {y})</span>) : 'none listed'}</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+    )
+  })}
+  <p class="credit">The settings page and the island are invented. Galaxy: NASA, ESA, S. Beckwith and the Hubble Heritage Team (STScI/AURA), <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. <a href="/demo-data/app/SOURCES.md">Sample credits</a></p>
+</section>
+
+<style>
+  section { border-top:1px solid var(--line); padding-top:32px }
+  h2 { font-size:1.5rem; letter-spacing:-.03em }
+  h3 { font-size:1.15rem; letter-spacing:-.02em }
+  p { margin:8px 0 0; max-width:78ch; color:var(--text-soft) }
+  article { display:grid; grid-template-columns:minmax(0,1.35fr) minmax(0,1fr); grid-template-rows:auto 1fr; gap:16px 32px; margin-top:36px }
+  .sheet { grid-column:1; grid-row:1 / 3 }
+  .sheet img { display:block; width:100%; height:auto; border-radius:var(--radius-sm) }
+  .code-window { box-shadow:none }
+  .code-window pre { padding:14px 80px 14px 16px; white-space:pre-wrap; overflow-wrap:anywhere; font-size:.82rem; line-height:1.55 }
+  table { margin-top:12px }
+  th { width:48%; padding-left:0; background:none; font-size:inherit; text-transform:none; letter-spacing:0; font-weight:600 }
+  th, td { padding-block:7px; font-size:.88rem }
+  td { padding-inline:0 }
+  tr:last-child th { border-bottom:0 }
+  td span { display:block }
+  .credit { margin-top:32px; font-size:.8rem }
+  @media (max-width:860px) {
+    article { grid-template-columns:minmax(0,1fr); grid-template-rows:none; gap:14px }
+    .sheet { grid-column:auto; grid-row:auto }
+  }
+</style>

@@ -1,4 +1,5 @@
 ---
+import compareExamples from '../data/compare-examples.json'
 import { homeExample, homeExampleOutput } from '../data/home-example.ts'
 import { highlightTypeScript } from '../utils/highlight-typescript.ts'
 
@@ -17,6 +18,7 @@ const tasks = [
   ['What does a model see of it?', 'openView', '/view/', guide('view.md')],
   ['How many objects are there, and how large?', 'openImage', '/playground/', '/docs/blocks/'],
 ] as const
+const sheet = compareExamples.find(({ id }) => id === 'settings')?.sheet
 ---
 
 <section class="container" id="find-example" aria-labelledby="find-title">
@@ -48,6 +50,15 @@ const tasks = [
       </p>
     </div>
   </div>
+  <div class="changes">
+    <div>
+      <h3>See what changed between two pictures</h3>
+      <p>One sheet shows each changed place before, after and as a difference. Here someone edited a button, a switch and a price.</p>
+      <p><code>npx purejsimage compare before.png after.png --sheet changes.png</code></p>
+      <p><a class="text-link" href="/compare/">Compare two pictures</a> <a class="text-link" href={guide('compare-tool.md#read-a-sheet')}>Guide with three examples</a></p>
+    </div>
+    <a href="/compare/#sheets"><img src={sheet?.src} width={sheet?.width} height={sheet?.height} loading="lazy" decoding="async" alt="A sheet with three changes. A purple button turns gray, a green switch turns off and $12 becomes $21. The last row marks them in red and blue." /></a>
+  </div>
   <div class="table-wrap">
     <table>
       <thead><tr><th scope="col">Question</th><th scope="col">Function</th><th scope="col">Open</th></tr></thead>
@@ -62,7 +73,7 @@ const tasks = [
       </tbody>
     </table>
   </div>
-  <p class="credit"><code>findCopies</code>, <code>locate</code> and <code>openView</code> need a version after 0.29.0, and so does <code>compare</code> with pictures that do not line up. The tools work now, and your files stay on your computer. Galaxy: <a href="https://github.com/PureJsImage/PureJsImage/blob/main/benchmark/astronomy/samples/SOURCES.md">NASA, ESA, S. Beckwith and the Hubble Heritage Team (STScI/AURA)</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+  <p class="credit"><code>findCopies</code>, <code>locate</code> and <code>openView</code> need a version after 0.29.0, and so does <code>compare</code> with a sheet or with pictures that do not line up. The tools work now, and your files stay on your computer. Galaxy: <a href="https://github.com/PureJsImage/PureJsImage/blob/main/benchmark/astronomy/samples/SOURCES.md">NASA, ESA, S. Beckwith and the Hubble Heritage Team (STScI/AURA)</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
 </section>
 
 <style>
@@ -89,6 +100,13 @@ const tasks = [
   .code-window pre.output { padding-top:.4rem }
   .setup { margin:auto 0 0; border-top:1px solid #ffffff22; padding:1rem 1.3rem; font-size:.89rem; color:#c4c9e0; line-height:1.55 }
   .setup a { color:#77eadb; font-weight:600 }
+  .changes { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.2fr); align-items:center; margin-top:1.6rem; border-radius:var(--radius); box-shadow:var(--shadow-lg); background:var(--surface); overflow:hidden }
+  .changes > div { padding:1.3rem }
+  .changes h3 { font-size:1.25rem; letter-spacing:-.03em }
+  .changes p { margin:.7rem 0 0; color:var(--text-soft); line-height:1.55 }
+  .changes code { font-size:.82rem; overflow-wrap:anywhere }
+  .changes .text-link { margin-right:1.2rem }
+  .changes img { display:block; width:100%; height:auto }
   .table-wrap { margin-top:1.6rem }
   tbody th { background:none; font:inherit; color:var(--text); text-transform:none; letter-spacing:0; text-align:left }
   tbody tr:last-child th { border-bottom:0 }
@@ -97,7 +115,7 @@ const tasks = [
   .credit { margin:.9rem 0 0; color:var(--text-soft); font-size:.8rem }
   .credit a { color:inherit }
   @media (max-width:960px) {
-    .workbench { grid-template-columns:minmax(0,1fr) }
+    .workbench, .changes { grid-template-columns:minmax(0,1fr) }
   }
   @media (max-width:520px) {
     figcaption { padding:.9rem 1rem }
