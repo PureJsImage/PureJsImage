@@ -12,6 +12,7 @@ All notable changes to PureJsImage are documented in this file.
 - [Check a format](docs/architecture/format-check.md) against other readers, real files, damaged files and three browsers with `node scripts/format-check.ts`.
 - Use the same DNG preview, OpenEXR channels and JPEG 2000 map reader in one-file apps and the short functions. See [how to add a format](docs/architecture/add-a-format.md).
 - Build an app as one file with one short function and only the formats it needs. `purejsimage/tools` has [`createInspect`, `createConvert`, `createLocate`, `createFindCopies` and `createOpenView`](docs/browser-support.md#choose-one-function). `inspect` with JPEG takes 230 KB in place of 4 MB. Pass `pdfReader` from `purejsimage/readers/pdf` to read PDF.
+- [CI test selection](docs/ci.md) lists which changed files selected each check and estimates how much test time was saved.
 - [Find copies in your browser](docs/copies-tool.md). Search a folder for a picture, zoom into a match and save the list as CSV or JSON.
 - The [API reference](https://purejsimage.com/api/#one-call) has every option and result of `locate`, `findCopies`, `openView` and `compare`, and a page for each function in `purejsimage/tools`. The homepage starts with the five tasks: inspect, convert, find, compare and view.
 - See [what a model sees](docs/view-tool.md) and [what changed](docs/compare-tool.md) in your browser. Find edits through JPEG noise by default or set a fixed tolerance. Save the pictures and comparison table locally.

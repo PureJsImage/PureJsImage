@@ -35,7 +35,7 @@ import {
   createPureJsImageEntryTargets,
 } from '../scripts/bundle-size-config.ts'
 import { parseCapabilityManifest } from '../scripts/capability-manifest.ts'
-import { ciPlan } from '../scripts/ci-scope.ts'
+import { formats, wasmFormats } from '../scripts/ci-select.ts'
 import * as analysisApi from '../src/analysis/index.ts'
 import * as measurementApi from '../src/analysis/measurements/index.ts'
 import * as analysisProjectApi from '../src/analysis/project-entry.ts'
@@ -496,10 +496,9 @@ describe('package contract', () => {
     expect(workflow).toContain('          - scalar')
     expect(workflow).toContain('          - simd')
     expect(workflow).toContain('if: always()')
-    const full = ciPlan([])
-    expect(full.wasmFormats).toEqual(['jpeg', 'png', 'webp'])
-    expect(full.formats).toEqual(['jpeg', 'png', 'webp', 'tiff', 'gif', 'bmp', 'heic'])
-    for (const format of full.formats) {
+    expect(wasmFormats).toEqual(['jpeg', 'png', 'webp'])
+    expect(formats).toEqual(['jpeg', 'png', 'webp', 'tiff', 'gif', 'bmp', 'heic'])
+    for (const format of formats) {
       const baseline = readFileSync(`benchmark/results/imazen-${format}-conformance.json`, 'utf8')
       expect(baseline).toContain(`"codecCorpusGitCommit": "${corpusCommit}"`)
     }
@@ -530,7 +529,7 @@ describe('package contract', () => {
     const ci = readFileSync('.github/workflows/ci.yml', 'utf8')
     expect(version).toMatch(/^26\.\d+\.\d+$/u)
     expect(packageJson.engines.node).toBe('>=22')
-    expect(ci).toContain("&& '[26]' || '[26,22,24]'")
+    expect(ci).toContain("&& '[26,22,24]' || '[26]'")
     expect(ci).toContain('node-version-file: .nvmrc')
     expect(ci).toContain('npm run build && npm run package:types && npm test')
   })
