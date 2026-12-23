@@ -199,6 +199,7 @@ async function content(
     const stack: State[] = [],
       args: Value[] = []
     let rectangles: Box[] = [],
+      winding = 0,
       complex = false
     // The same array of empty content streams can appear on many pages.
     file.budget.tokens -= streams.length
@@ -258,7 +259,10 @@ async function content(
           state.unsafe = true
       } else if (op === 're') {
         bound(rectangles.length < 1024)
-        rectangles.push(rect(state, file.nums(args, 4)))
+        const v = file.nums(args, 4)
+        const [a, b, c, d] = state.matrix
+        winding += Math.sign((a * d - b * c) * (v[2] ?? 0) * (v[3] ?? 0))
+        rectangles.push(rect(state, v))
       } else if (['m', 'l', 'c', 'v', 'y'].includes(op)) complex = true
       else if (op === 'W' || op === 'W*') {
         const [first, second] = rectangles
@@ -270,11 +274,12 @@ async function content(
           rectangles.length === 2 &&
           first.every((x, i) => x === second[i])
         )
-          state.clip = op === 'W*' ? [0, 0, 0, 0] : first
+          state.clip = op === 'W*' || !winding ? [0, 0, 0, 0] : first
         else state.unsafe = true
       } else if (['n', 'S', 's', 'F', 'f', 'f*', 'B', 'B*', 'b', 'b*', 'sh'].includes(op)) {
         if (op !== 'n' && visible(state)) page.drawings = true
         rectangles = []
+        winding = 0
         complex = false
       } else if (op === 'Do' || op === 'BI') {
         const s =

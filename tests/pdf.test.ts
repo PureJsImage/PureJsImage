@@ -496,3 +496,12 @@ it('clips the crop box to the physical page before rotating it', async () => {
   expect(await samples(file)).toEqual(blackWhite)
   expect(await samples(pdf(draw, undefined, '/CropBox[2 1 0 0]'))).toEqual(blackWhite)
 })
+
+it('respects winding when two rectangles clip the same part of a scan', async () => {
+  const clipped = (second: string) =>
+    pdf(`q ${draw} Q 0 0 2 1 re ${second} W n 2 0 0 1 0 0 cm /Y Do`, gray('\xff\xff'), '', [
+      gray('\0\0'),
+    ])
+  expect(await samples(clipped('2 0 -2 1 re'))).toEqual(Array(6).fill(255))
+  expect(await samples(clipped('0 0 2 1 re'))).toEqual(Array(6).fill(0))
+})
