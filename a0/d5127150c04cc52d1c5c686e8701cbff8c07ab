@@ -1,0 +1,43 @@
+CHANGELOG.md
+  s_2e5ebeda0985de::t_dac066bd78240a 12
+browser-tests/pdf-annotations.pw.ts
+  s_2e5ebeda0985de::t_4fe4d39aa0902e 1-36
+docs/draw-pdf-pages.md
+  s_2e5ebeda0985de::t_c7251284a3c06b 77,191-239
+src/pdf-pages/annotations.ts
+  s_2e5ebeda0985de::t_e99b71f936aaae 1-149
+src/pdf-pages/border.ts
+  s_2e5ebeda0985de::t_9c36971519af9a 1-83
+src/pdf-pages/field-text.ts
+  s_2e5ebeda0985de::t_08b9fead94a0fc 1-223
+src/pdf-pages/fields.ts
+  s_2e5ebeda0985de::t_11375425d8a8f9 1-218
+src/pdf-pages/markup.ts
+  s_2e5ebeda0985de::t_437bca2e219c88 1-235
+src/pdf-pages/pdf-string.ts
+  s_2e5ebeda0985de::t_214ca0a718c8ff 1-27
+src/pdf-pages/program.ts
+  s_2e5ebeda0985de::t_b823f22ffeb9a8 3,19-20,77,94,112-113,122-131,338,408-411,413-423,450,470-480,899-929,931-933,935-940
+src/pdf-pages/text.ts
+  s_2e5ebeda0985de::t_60e6297d478dae 8,171-194,202
+tests/helpers/pdf-annotations.ts
+  s_2e5ebeda0985de::t_8bfeb23643db1c 1-82
+tests/pdf-annotations.test.ts
+  s_2e5ebeda0985de::t_2da18540e35cb2 1-268
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a0d5127150c04cc52d1c5c686e8701cbff8c07ab",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
