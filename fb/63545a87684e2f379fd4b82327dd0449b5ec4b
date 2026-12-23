@@ -1,0 +1,19 @@
+scripts/format-check/formats.ts
+  s_2e5ebeda0985de::t_0ec0f29a12c1f9 233
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "fb63545a87684e2f379fd4b82327dd0449b5ec4b",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
