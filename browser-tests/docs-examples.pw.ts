@@ -1,12 +1,12 @@
 import { expect, test } from '@playwright/test'
 import { build } from 'esbuild'
 import { pages, sample } from '../docs-astro/src/data/docs/catalog.ts'
-import { previewJpegBytes } from './docs-preview.ts'
+import { previewJpegBytes, shortFunctionOutput } from './docs-preview.ts'
 
 for (const { path, data } of pages) {
-  if (data.runtime !== 'Browser' || ('unreleased' in data && data.unreleased)) continue
+  if (data.runtime !== 'Browser') continue
 
-  test(`run the published browser example at ${path}`, async ({ page }) => {
+  test(`run the browser example at ${path}`, async ({ page }) => {
     const snippets =
       'example' in data ? [data.example] : data.sections.flatMap(({ code }) => (code ? [code] : []))
     expect(snippets).toHaveLength(1)
@@ -28,6 +28,12 @@ for (const { path, data } of pages) {
       route.fulfill({ body, contentType: 'text/javascript' }),
     )
     await page.route('/photo.jpg', (route) => route.fulfill({ path: `docs-astro/public${sample}` }))
+    await page.route('/galaxy.jpg', (route) =>
+      route.fulfill({ path: 'docs-astro/public/assets/readme/hubble-galaxy.jpg' }),
+    )
+    await page.route('/crop.jpg', (route) =>
+      route.fulfill({ path: 'docs-astro/public/demo-data/app/copies/crop.jpg' }),
+    )
     await page.route('/example.html', (route) =>
       route.fulfill({ body: '<!doctype html><body></body>', contentType: 'text/html' }),
     )
@@ -85,6 +91,7 @@ for (const { path, data } of pages) {
         expect(output).toEqual([['image/jpeg', previewJpegBytes]])
       else if (data.id === 'to-blob')
         expect(output).toEqual([['image/jpeg', previewJpegBytes, true]])
+      else if (shortFunctionOutput[data.id]) expect(output).toEqual(shortFunctionOutput[data.id])
       else throw new Error(`Add an output check for ${path}`)
     }
   })

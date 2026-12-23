@@ -481,7 +481,7 @@ if (found.answer === 'yes') {
         name: 'places',
         type: '{ picture, box, ... }[]',
         description:
-          'Where `of` occurs, the closest agreement first. `box` is `{ x, y, width, height }` in pixels of `picture`, cut at its edges. The other names are those of a link.',
+          'Where `of` occurs, the closest agreement first. `box` is `{ x, y, width, height }` in pixels of `picture`, cut at its edges. The other names are those of a link. When `of` is in the input, it finds itself as `identical`.',
       },
       {
         name: 'links',
