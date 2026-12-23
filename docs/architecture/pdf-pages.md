@@ -228,12 +228,13 @@ content follows the default state of the file.
   11.3 MB extra. The two large maps now draw and pass at 1,200 pixels across.
 - [x] 3 Check complete pages on the held set, up to 14 pages from each of 49 documents, 187 pages. Of the 166 pages
   with all their fonts, 162 pass (97.6%), and no word is missing. The first run had 160. It found three defects, now
-  fixed: the stroke color and the missing widths of Type 3 glyphs, and a page of 20 MB of drawing commands in small
-  compressed parts. The four others: color burn follows PDF 2.0 where Poppler does not, dashes at corners, and pattern
-  lines that Poppler draws from a smaller copy.
-- [ ] 3 The 21 pages with a replaced font: 2 pass. With the font files that Poppler takes, 5 of the 17 pages of the ten
-  documents pass. The others show forms and annotations without a saved appearance, letters that the file does not
-  contain, and one Japanese font.
+  fixed, so this set is no longer unseen for them: the stroke color and the missing widths of Type 3 glyphs, and a page
+  of 20 MB of drawing commands in small compressed parts. The four others have no note: a map and two charts with thin
+  lines (at most 0.7% of the pixels), and a page of patterns whose lines Poppler draws from a smaller copy (13%).
+- [ ] 3 The 21 pages with a replaced font: 2 pass. With the font files that Poppler takes, 5 of 17 pages of ten documents
+  pass. The 12 others: seven pages with forms and annotations, two with the color burn blend mode, one with dashes at
+  corners, one Japanese font, and one page of standard fonts. In one paper the embedded fonts lack letters that four
+  pages use. The renderer draws a replacement there and says so.
 - [x] 4 Measure [text with places](../draw-pdf-pages.md#find-a-word-and-draw-its-surroundings)
   on all 1,388 pages of 77 open files. At one pixel per point, 412,970 of 427,532 words
   matched Poppler with the same crop and at least 0.5 intersection over union. That is
