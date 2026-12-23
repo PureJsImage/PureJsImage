@@ -677,6 +677,104 @@ A format leaves the experimental state when a script says so, not after a waitin
 PSD, DNG, OpenEXR and HTJ2K go through it in this pull request. A format that fails stays experimental, and the plan
 says which check failed. HEIC stays opt-in because of patents, whatever this table says.
 
+#### Results of the format check
+
+[Run the check](format-check.md) on the materialized files. The extra five scan line images
+come from [OpenEXR](https://github.com/AcademySoftwareFoundation/openexr-images/tree/e38ffb0790f62f05a6f083a6fa4cac150b3b7452/ScanLines).
+The seven extra streams come from [OpenHTJ2K](https://github.com/osamu620/OpenHTJ2K/tree/dd0d5444f7116ae58e6fdf036681091cf1229cd2/tests/data).
+Both sets use BSD-3-Clause. Five streams vary the profile of one picture.
+
+The tables count distinct files by SHA-256. Writer counts use file metadata. A name can
+be absent or wrong. Regions count five seeded crops per plane at every exposed level.
+Browser counts compare each of Chromium, Firefox and WebKit to Node. Limits give the
+extra peak resident bytes for a width near one billion. The limit is 67,108,864 bytes.
+After fixes, the affected files were checked again. No format passed every row.
+
+##### PSD and PSB
+
+| Check | Result | Numbers | Date |
+| --- | --- | --- | --- |
+| Independent software | Failed | 11 of 41 exact with ImageMagick after ICC conversion. Another 18 differ by at most one sample unit | 2026-12-23 |
+| Real files | Failed | 25 opened. 23 name Photoshop and 2 have no writer name | 2026-12-23 |
+| Damaged files | Failed | No complete result for 200,000 PSD files | 2026-12-23 |
+| Regions | Passed | 205 of 205 on 22 merged pictures and 19 first pixel layers | 2026-12-23 |
+| Limits | Passed | 819,200 bytes | 2026-12-23 |
+| Browsers | Passed | 25 of 25 in each | 2026-12-23 |
+| Claims | Passed | 36 named cases passed | 2026-12-23 |
+| Review | Failed | No dated clearance for PSD | 2026-12-23 |
+
+The comparison covers merged pictures and the first layer with pixels. Some layer differences
+come from different choices about opacity. For example, ImageMagick applies 50% opacity to
+layer-name-emoji. The reader reports it separately. Lab and 32-bit layers need more checks.
+
+##### DNG
+
+| Check | Result | Numbers | Date |
+| --- | --- | --- | --- |
+| Independent software | Failed | 29 of 29 sensor grids exact with tifffile. 14 of 29 developed pictures within 24 of 255 mean absolute RGB difference from LibRaw. Worst mean 85.44 | 2026-12-23 |
+| Real files | Failed | 29 opened. Four writers by software or maker, HDR+, Apple, Leica and Ricoh | 2026-12-23 |
+| Damaged files | Failed | No complete result for 200,000 DNG files | 2026-12-23 |
+| Regions | Passed | 145 of 145 on sensor values | 2026-12-23 |
+| Limits | Passed | 1,404,928 bytes | 2026-12-23 |
+| Browsers | Passed | 29 of 29 sensor grids in each | 2026-12-23 |
+| Claims | Passed | 10 named cases passed | 2026-12-23 |
+| Review | Failed | No dated clearance for DNG | 2026-12-23 |
+
+Several phones name HDR+ as the writer. They count once. When the software tag has only
+a version number, the check uses the camera maker.
+
+Development used the raw reader and LibRaw with automatic brightening off. The camera
+preview is a third rendering. On dusk-merged, the means of the 128 by 128 RGB samples
+were 123 for the reader, 38 for LibRaw and 97 for the preview. The file specifies +2.05 EV
+baseline exposure. Check the exposure and tone settings before changing the reader.
+
+##### OpenEXR
+
+| Check | Result | Numbers | Date |
+| --- | --- | --- | --- |
+| Independent software | Failed | 56 full size channels exact. Imagecodecs cannot check 6 subsampled or companion channels in 2 files. No UINT file in the set | 2026-12-23 |
+| Real files | Failed | 19 opened and 2 named deep data. No writer names found | 2026-12-23 |
+| Damaged files | Failed | No complete result for 200,000 EXR files | 2026-12-23 |
+| Regions | Passed | 2,510 of 2,510 across 502 channel and level pairs | 2026-12-23 |
+| Limits | Passed | 872,448 bytes | 2026-12-23 |
+| Browsers | Passed | 19 pixel matches and 2 matching refusals in each | 2026-12-23 |
+| Claims | Passed | 6 named cases passed | 2026-12-23 |
+| Review | Failed | No dated clearance for OpenEXR | 2026-12-23 |
+
+##### HTJ2K
+
+| Check | Result | Numbers | Date |
+| --- | --- | --- | --- |
+| Independent software | Passed | OpenJPEG matched all 10 reversible files exactly. Of 11 irreversible files, 5 matched exactly and 6 differed by at most 1 | 2026-12-23 |
+| Real files | Failed | 21 opened. Four writers named in comments, OpenJPH, OpenHTJ2K, Grok and Kakadu | 2026-12-23 |
+| Damaged files | Failed | No complete result for 200,000 HTJ2K files | 2026-12-23 |
+| Regions | Passed | 570 of 570 across 114 levels including full size | 2026-12-23 |
+| Limits | Passed | 1,392,640 bytes | 2026-12-23 |
+| Browsers | Passed | 21 of 21 in each | 2026-12-23 |
+| Claims | Passed | 10 named cases passed | 2026-12-23 |
+| Review | Failed | No dated clearance for HTJ2K | 2026-12-23 |
+
+The reader now accepts the profile value 0x4003 in cpf_0000.j2c. All six levels agree
+with its four companion streams. The check for Part 2 extensions still applies.
+
+##### PDF
+
+| Check | Result | Numbers | Date |
+| --- | --- | --- | --- |
+| Independent software | Failed | Poppler agreed on 26 inventories, 6 masks, 19 of 20 first figures and 9 of 9 first scans within tolerance | 2026-12-23 |
+| Real files | Passed | 26 opened, 9 producers | 2026-12-23 |
+| Damaged files | Failed | No complete result for 200,000 PDF files | 2026-12-23 |
+| Regions | Passed | 310 of 310 across 62 planes and levels | 2026-12-23 |
+| Limits | Passed | 1,302,528 bytes | 2026-12-23 |
+| Browsers | Passed | 20 pixel matches and 6 files without figures in each | 2026-12-23 |
+| Claims | Passed | 17 named cases passed | 2026-12-23 |
+| Review | Failed | No dated clearance for PDF | 2026-12-23 |
+
+The reader now reverses the lossy JPEG 2000 transform on the first three CMYK components.
+The PDFBox figure agrees with Poppler within one, with identical alpha. The JPEG in the
+rotated NASA scan differs by up to 6, above the limit of 3. Its mean difference is 0.00454.
+All eight lossless figures matched exactly after clearing hidden colors to white.
+
 ### 12. Checks that follow the change
 
 Requested by the maintainer on 22 December 2026, to be done before the pull request opens: a change that never touches
