@@ -50,13 +50,15 @@ export async function build(config: AstroInlineConfig) {
       }
       for (const id of this.getModuleIds()) {
         const info = this.getModuleInfo(id)
-        // A page loads its other scripts by address.
-        if (!info || id.includes('type=script')) continue
-        const imports = [...info.importedIds, ...info.dynamicallyImportedIds].map(clean)
+        // A page loads its other scripts by address, and shows an example without running it.
+        if (!info || /type=script|[?&](?:raw|url)\b/u.test(id)) continue
+        const imports = [...info.importedIds, ...info.dynamicallyImportedIds]
         need(`page:${clean(id)}`, [
           clean(id),
           ...readsOf(clean(id)),
-          ...imports.map((file) => `page:${file}`),
+          ...imports.map((file) =>
+            /[?&](?:raw|url)\b/u.test(file) ? clean(file) : `page:${clean(file)}`,
+          ),
         ])
       }
     },

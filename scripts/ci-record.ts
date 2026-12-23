@@ -49,8 +49,11 @@ export function startRecording(
   // tsc mirrors src in dist. The few entries joined by the build have source maps.
   function built(path: string, folder: boolean) {
     const source = path.replace(/^dist\//u, 'src/').replace(/\.js$/u, '.ts')
-    if (folder || !existsSync(resolve(root, source))) return add('src/')
+    if (folder) return add('src/')
     add(source)
+    // Playwright looks for a tsconfig.json beside each module. Nothing builds one.
+    if (!existsSync(resolve(root, path))) return
+    if (!existsSync(resolve(root, source))) return add('src/')
     add('scripts/join-modules.ts')
     const map = resolve(root, `${path}.map`)
     if (!existsSync(map)) return
@@ -124,18 +127,26 @@ export function startRecording(
         /^(readdir|opendir|cp)/u.test(name) || (object(args[1]) && args[1].recursive === true),
       )
   }
+  let searching = false
   function intercept(target: object, name: string, before: (args: unknown[]) => void) {
     const original: unknown = Reflect.get(target, name)
     if (typeof original !== 'function') return
     function capture(fn: unknown) {
       if (typeof fn !== 'function') throw new Error('Invalid function')
       return function (this: unknown, ...args: unknown[]) {
+        if (searching) return Reflect.apply(fn, this, args)
         try {
           before(args)
         } catch {
           everything()
         }
-        return Reflect.apply(fn, this, args)
+        // A search reads folders through these functions. Its pattern already says enough.
+        searching = name === 'globSync'
+        try {
+          return Reflect.apply(fn, this, args)
+        } finally {
+          searching = false
+        }
       }
     }
     const custom: unknown = Reflect.get(original, promisify.custom)
