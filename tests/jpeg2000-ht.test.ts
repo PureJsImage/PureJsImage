@@ -430,3 +430,18 @@ it('keeps unread HTJ2K tiles when another read uses the same buffer', async () =
     await doc.close?.()
   }
 })
+
+it('names a region of interest, which no other program could confirm in HT files', async () => {
+  const [ht, classic] = [
+    fixture('tiny.jhc'),
+    readFileSync('tests/fixtures/dicom/lossless-gray8.j2k'),
+  ]
+  // RGN for component 0 with a shift of 5 bits, in front of the first tile.
+  const marked = (bytes: Buffer) => {
+    const at = bytes.indexOf(Buffer.from([0xff, 0x90]))
+    const region = Buffer.from([0xff, 0x5e, 0, 5, 0, 0, 5])
+    return Buffer.concat([bytes.subarray(0, at), region, bytes.subarray(at)])
+  }
+  await expect(pixels(marked(ht))).rejects.toThrow('stores a region of interest')
+  expect(() => createJpeg2000CodestreamDecoder(marked(classic))).not.toThrow()
+})

@@ -63,4 +63,5 @@ second cleanup to a block, export with one quality layer.
 HT and classic coding can differ by tile or component. If the file switches
 coders within a tile component, export it with one coder per component.
 For Part 2 wavelet extensions, export with the standard 5/3 or 9/7 wavelet.
+If a file stores a region of interest at higher quality, export it without one.
 PureJsImage has no HTJ2K encoder.

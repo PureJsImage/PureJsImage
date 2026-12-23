@@ -405,6 +405,12 @@ const createTile = (options: {
     if (!specification) throw invalidInput('JPEG 2000 component specification is missing')
     const style = options.componentStyles.get(index) ?? options.defaultStyle
     const quantization = options.componentQuantizations.get(index) ?? options.defaultQuantization
+    const roiShift = options.componentRoiShifts.get(index) ?? 0
+    // OpenJPEG, OpenJPH and FFmpeg refuse these files, so nothing could confirm the pixels.
+    if (style.ht && roiShift)
+      throw unsupportedOperation(
+        'This HTJ2K file stores a region of interest at higher quality, which is not supported. Export it without one',
+      )
     const component: TileComponent = {
       x0: Math.ceil(bounds.x0 / specification.xSampling),
       y0: Math.ceil(bounds.y0 / specification.ySampling),
@@ -412,7 +418,7 @@ const createTile = (options: {
       y1: Math.ceil(bounds.y1 / specification.ySampling),
       style,
       quantization,
-      roiShift: options.componentRoiShifts.get(index) ?? 0,
+      roiShift,
       resolutions: [],
     }
     component.resolutions = buildResolutions(component, options.counter)
