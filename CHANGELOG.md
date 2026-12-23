@@ -6,6 +6,7 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Added
 
+- [CI test selection](docs/ci.md) lists which changed files selected each check and estimates how much test time was saved.
 - [Find copies in your browser](docs/copies-tool.md). Search a folder for a picture, zoom into a match and save the list as CSV or JSON.
 - See [what a model sees](docs/view-tool.md) and [what changed](docs/compare-tool.md) in your browser. Find edits through JPEG noise by default or set a fixed tolerance. Save the pictures and comparison table locally.
 - [Compare pictures](docs/locate.md#compare-after-alignment) to find local edits after resizing or compression. Set `tolerance: 0` to see every pixel difference. `purejsimage compare` takes `--align auto` and `--tolerance`.
