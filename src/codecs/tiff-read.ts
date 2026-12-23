@@ -3261,8 +3261,8 @@ const decodeJpeg2000Segment = async (
   rows: number,
 ): Promise<Uint8Array> => {
   const encoded = await readEncodedSegment(source, description, limits, physicalSegment)
-  const { createJpeg2000CodestreamDecoder } = await import('./jpeg2000-codestream.ts')
-  const decoder = createJpeg2000CodestreamDecoder(encoded, {
+  const { codestreamDecoder } = await import('./jpeg2000-codestream.ts')
+  const decoder = codestreamDecoder(encoded, {
     ...limits,
     colorSpace: description.compression === compressionAperioJpeg2000Ycbcr ? 'ycbcr' : 'rgb',
   })

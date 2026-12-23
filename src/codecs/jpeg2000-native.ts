@@ -12,7 +12,7 @@ import {
   reconstructTile,
 } from './jpeg2000-decode.ts'
 import type { SizeMarker } from './jpeg2000-metadata.ts'
-import { type ParsedCodestream, parseCodestream } from './jpeg2000-packets.ts'
+import { type HtBlocks, type ParsedCodestream, parseCodestream } from './jpeg2000-packets.ts'
 
 export interface Jpeg2000LosslessQualification {
   readonly reversibleTransform: boolean
@@ -116,6 +116,7 @@ export const decodeJpeg2000NativeGrayFrame = (
        */
       readonly requireLayout?: Jpeg2000GrayLayout
       readonly requireHt?: 'ht' | 'rpcl'
+      readonly Ht?: HtBlocks
     }
   > = {},
 ): Jpeg2000NativeGrayFrame => {
@@ -130,6 +131,7 @@ export const decodeJpeg2000NativeGrayFrame = (
       ? {}
       : { requireReversible: options.requireBitPreserving }),
     ...(layout === undefined ? {} : { checkSize: (size: SizeMarker) => checkLayout(size, layout) }),
+    ...(options.Ht ? { Ht: options.Ht } : {}),
   })
   if (options.requireHt) {
     for (const tile of parsed.tiles) {
