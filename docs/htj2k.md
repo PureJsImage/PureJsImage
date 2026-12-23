@@ -5,8 +5,7 @@
 Use `jpeg2000Codec` for a JPH file or a raw HTJ2K stream. Use the scientific
 DICOM reader for an encapsulated frame. HTJ2K decoding needs a version after 0.29.0.
 
-This Node.js example reads a small lossless picture from the repository.
-Run it from the root of a built checkout as an ES module.
+This Node.js example reads [a small lossless picture](../tests/fixtures/htj2k/tiny.jhc) of the repository.
 
 ```js
 import { readFile } from 'node:fs/promises'

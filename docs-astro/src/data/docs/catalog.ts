@@ -132,7 +132,7 @@ const agents: Chapter = {
         { href: '/docs/api/run-many.md', label: 'runMany(): one table for many files' },
         {
           href: '/docs/find-and-compare.md',
-          label: 'Find, compare and read pictures, also in PDFs (unreleased)',
+          label: `Find, compare and read pictures, also in PDFs${workflows.some(({ id, unreleased }) => id === 'find-and-compare' && unreleased) ? ' (unreleased)' : ''}`,
         },
         { href: '/recipes/thumbnail.md', label: 'Node.js JPEG inside 320 × 320, no enlargement' },
         { href: '/recipes/upload.md', label: 'Browser JPEG to FormData, 100 KB file limit' },

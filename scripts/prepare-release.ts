@@ -3,10 +3,11 @@
 // website and the guides read the version from package.json. This never commits, tags or publishes.
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { globSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import tiffReport from '../benchmark/results/tiff-competitor-conformance.json' with { type: 'json' }
 import packageJson from '../package.json' with { type: 'json' }
+import { readProse, releasedText, waitingLines } from './release-wording.ts'
 
 const root = resolve(import.meta.dirname, '..')
 process.chdir(root)
@@ -37,6 +38,13 @@ const edit = (path: string, changes: readonly (readonly [string | RegExp, string
   }
   writeFileSync(path, text)
 }
+
+// A guide must not say that a call is missing from the version that has it.
+const left = [...readProse()].flatMap(([path, text]) =>
+  waitingLines(releasedText(text, old, version)).map((line) => `  ${path}:${line}`),
+)
+if (left.length)
+  throw new Error(`These lines would be wrong once ${version} is on npm:\n${left.join('\n')}`)
 
 // The changelog comes first: without entries there is nothing to release.
 const changelog = readFileSync('CHANGELOG.md', 'utf8')
@@ -75,18 +83,20 @@ writeFileSync(
 )
 
 // Methods and sentences that waited for this release.
-for (const path of globSync('docs-astro/src/data/docs/*.ts')) {
-  const text = readFileSync(path, 'utf8')
-  if (path.endsWith('types.ts')) continue
-  const released = text.replace(/^ +unreleased: true,\n/gmu, '')
+for (const [path, text] of readProse()) {
+  const released = releasedText(text, old, version)
   if (released !== text) writeFileSync(path, released)
 }
-const prose = ['README.md', 'npm/*.md', 'docs/**/*.md', 'docs-astro/src/**/*.{astro,ts,txt}']
-for (const path of globSync(prose)) {
-  const text = readFileSync(path, 'utf8')
-  const released = text.replaceAll(`a version after ${old}`, `version ${version} or newer`)
-  if (released !== text) writeFileSync(path, released)
-}
+// The blog post about this version gets the day of the release.
+const post = `docs-astro/src/pages/blog/purejsimage-${major}-${minor}.astro`
+if (patch === 0 && existsSync(post))
+  edit(post, [
+    [/datePublished: '[^']+'/u, `datePublished: '${date}'`],
+    [
+      /(?<=PureJsImage blog<\/a> · )[A-Z][a-z]+ \d+, \d+/u,
+      now.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }),
+    ],
+  ])
 
 const run = (command: string, ...args: string[]) => {
   console.log(`\n> ${command} ${args.join(' ')}`)
@@ -123,16 +133,6 @@ run('npx', 'biome', 'format', '--write', 'docs-astro/src/data/documentation-data
 
 console.log(`\nPrepared ${version}. Nothing is committed.\n`)
 console.log(git('diff', '--stat', 'HEAD'))
-const waiting = globSync(prose).flatMap((path) =>
-  readFileSync(path, 'utf8')
-    .split('\n')
-    .flatMap((line, index) =>
-      /version after \d|not (?:yet )?(?:released|on npm)/iu.test(line)
-        ? [`  ${path}:${index + 1} ${line.trim().slice(0, 120)}`]
-        : [],
-    ),
-)
-if (waiting.length) console.log(`Read these lines about unreleased work:\n${waiting.join('\n')}\n`)
 const measured = tiffReport.purejsimage.gitCommit
 const tiff = git('diff', '--stat', measured, 'HEAD', '--', 'src/codecs')
 if (tiff)

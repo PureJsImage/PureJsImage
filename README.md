@@ -110,7 +110,7 @@ We gave a coding agent (Claude Sonnet 5.6) 40 image tasks, three times each: web
 | Requests that the files cannot answer | 100% | 100% |
 | Cost for each right answer | $0.31 | $0.26 |
 
-The lower result on scientific files comes from a bug that is fixed in the next version. [Every task, the method and its limits](https://purejsimage.com/agent-benchmarks/)
+The lower result on scientific files comes from a bug in 0.29.0. [Every task, the method and its limits](https://purejsimage.com/agent-benchmarks/)
 
 <a id="usage"></a>
 
@@ -132,7 +132,7 @@ The lower result on scientific files comes from a bug that is fixed in the next 
 | Look into medical images | [DICOM and NIfTI](https://purejsimage.com/docs/medical-images/) | [Explorer](https://purejsimage.com/scientific/) |
 | Read satellite images and maps | [GeoTIFF](https://purejsimage.com/docs/maps/) · [All map formats](https://github.com/PureJsImage/PureJsImage/blob/main/docs/scientific-datasets.md#geographic-rasters) | [Sentinel-2 window](https://purejsimage.com/geo/#satellite) |
 
-`inspect`, `convert` and blocks need version 0.29.0 or newer. Finding, comparing with alignment and `view` come with the next version. [Every option in one page](docs/index.md)
+`inspect`, `convert` and blocks need version 0.29.0 or newer. Finding, comparing with alignment and `view` need a version after 0.29.0. [Every option in one page](docs/index.md)
 
 ## Supported formats
 

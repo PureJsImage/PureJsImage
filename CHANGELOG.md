@@ -103,6 +103,7 @@ For contributors:
 ### Fixed
 
 - The website tools for converting, inspecting and the playground switch on when a file is dropped while the page still loads.
+- Preparing a release updates every sentence and label about work that npm did not have yet, and stops when one is left.
 - The buttons of these tools react to a tap on a phone. The empty picture area covered them on screens below 760 pixels.
 - The PDF preview keeps cropped words in place and uses the page’s color defaults for pictures and gradients.
 - `findCopies` checks TIFF stacks opened by the scientific reader and reports limits on selected pages.

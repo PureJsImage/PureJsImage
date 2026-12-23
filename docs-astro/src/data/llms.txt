@@ -29,8 +29,8 @@ Without a bundler, use an import map that points `purejsimage/` at `https://unpk
 - [Format support as JSON](https://purejsimage.com/capabilities.json). Check `read.status`, `write.status` and `boundary` separately. HEIC is experimental, read only and needs its own import.
 - [Fixes by symptom](https://purejsimage.com/troubleshooting/index.md), such as [HTTP 413](https://purejsimage.com/troubleshooting/http-413.md)
 - [Ultra HDR and gain maps](https://purejsimage.com/hdr-surgery/) and [JPEG XL](https://purejsimage.com/jpeg-xl/)
-- Not on npm yet: [find, compare and read pictures, also in PDFs](https://purejsimage.com/docs/find-and-compare.md), with [find a picture in another](https://purejsimage.com/docs/api/locate.md), [find copies in a folder or in PDFs](https://purejsimage.com/docs/api/find-copies.md), [show a large image to a vision model](https://purejsimage.com/docs/api/open-view.md)
-- Not on npm yet: [turn a PDF page into a PNG and read its words with coordinates](https://purejsimage.com/pdf.md), with [openPdfPages()](https://purejsimage.com/docs/api/open-pdf-pages.md)
+- With a version after 0.29.0: [find, compare and read pictures, also in PDFs](https://purejsimage.com/docs/find-and-compare.md), with [find a picture in another](https://purejsimage.com/docs/api/locate.md), [find copies in a folder or in PDFs](https://purejsimage.com/docs/api/find-copies.md), [show a large image to a vision model](https://purejsimage.com/docs/api/open-view.md)
+- With a version after 0.29.0: [turn a PDF page into a PNG and read its words with coordinates](https://purejsimage.com/pdf.md), with [openPdfPages()](https://purejsimage.com/docs/api/open-pdf-pages.md)
 - [Inspect a file in the browser](https://purejsimage.com/tools/image-inspector/) without uploading it, or use the [other tools](https://purejsimage.com/tools/)
 
 ## Measure scientific files

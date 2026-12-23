@@ -74,7 +74,7 @@ export const tasksByKind = kinds.map((kind) => {
 
 /** What the misses with PureJsImage have in common, for the page and its Markdown copy. */
 export const misses = [
-  'Packed image plate scan (MAR345): PureJsImage 0.29.0 puts pixels above 65,535 one position too early and gives no warning. Two of three agents reported its wrong total. All three agents with common tools wrote their own reader and got it right. The next version has the fix.',
+  'Packed image plate scan (MAR345): PureJsImage 0.29.0 puts pixels above 65,535 one position too early and gives no warning. Two of three agents reported its wrong total. All three agents with common tools wrote their own reader and got it right. The fix needs a version after 0.29.0.',
   'Eight CT slices: one slice is compressed with HTJ2K, which neither group could read. All six agents said so and left its values empty.',
 ] as const
 
