@@ -1,0 +1,19 @@
+tests/psd-damaged.test.ts
+  s_9b260d06dee16b::t_8ce993887f06b5 174,186-187
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b7ef8ed2fe42bdd57bb55c400f8a47912394ca9b",
+  "prompts": {},
+  "sessions": {
+    "s_9b260d06dee16b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a16c-940d-75c2-8288-6307fc66e081",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
