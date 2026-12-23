@@ -47,7 +47,7 @@ export const formats: Record<string, Format> = {
     required: ['ImageMagick psd', 'ImageMagick layer'],
     guide: 'docs/psd.md',
     manifest: ['psd'],
-    claims: 'd629630dbf2d93d51af574399999e1b80f220961796cf555a321e20cfd0b0b8f',
+    claims: '40752ec80caaaeaed046b6f4c720155f53c1bbc88d78be416f522e16d92740a8',
     review: pending,
     async *read(file) {
       const source = new MemorySource(file)
@@ -69,7 +69,7 @@ export const formats: Record<string, Format> = {
       }
       if (unsupportedPreview) yield* picture(psdCodec, file)
     },
-    missing: /no merged picture|no colors for them|separate ZIP/i,
+    missing: /no merged picture|no colors for them/i,
     huge: () => resizeHeader('psd/32bit5x5.psb', 18),
     async writer({ bytes }) {
       const source = new MemorySource(bytes)
@@ -92,6 +92,7 @@ export const formats: Record<string, Format> = {
             ),
           ),
         ),
+        'ZIP per channel': 'reads separate ZIP streams in a merged PSD or PSB',
         'bitmap, gray, duotone, indexed':
           'reads black and white, gray, duotone and indexed pictures',
         CMYK: 'reads CMYK, where 0 is the full ink',
@@ -113,10 +114,10 @@ export const formats: Record<string, Format> = {
   dng: {
     extensions: ['dng'],
     family: 'dng',
-    required: ['sensor', 'LibRaw'],
+    required: ['sensor', 'DNG development'],
     guide: 'docs/dng.md',
     manifest: ['purejsimage/dng'],
-    claims: 'f664549241f62dcc44e46ef86f96886adaf6f3a3302a121b12490da41f3898d0',
+    claims: '85f9b4a8191e587c3e6cb66e3f80bd64b467996e85f3104a1dac986dbb6aeed6',
     review: pending,
     read: (file) => scientific(dngReader, file),
     missing: /DNG.*(?:compression|opcode|pattern).*unsupported/i,
@@ -134,6 +135,9 @@ export const formats: Record<string, Format> = {
     compare: (o) => o.dng(),
     tests: {
       'scientific-dng': {
+        exposure: 'uses a smaller matching preview to guide exposure and ignores a reversed one',
+        clipping: 'clips samples above white before interpolating nearby colors',
+        vignette: 'corrects radial shading in linear light before the default crop',
         Bayer: 'keeps sensor coordinates, levels and stored samples',
         preview: 'uses a full camera JPEG and lets the caller choose raw development',
         packed: 'limits reads of large uncompressed strips and preserves packed 12-bit samples',
@@ -152,10 +156,16 @@ export const formats: Record<string, Format> = {
   openexr: {
     extensions: ['exr'],
     family: 'exr',
-    required: ['OpenEXR float32', 'OpenEXR uint32'],
+    required: [
+      'OpenEXR float32',
+      'OpenEXR uint32',
+      'OpenEXRCore BY',
+      'OpenEXRCore RY',
+      'OpenEXRCore Y',
+    ],
     guide: 'docs/openexr.md',
     manifest: ['purejsimage/exr'],
-    claims: 'a41aca0f6574e4a559dc9afd95b604e2c90924e06f0352da253f83c6aa6dd855',
+    claims: 'a9fbde0f4443ddbebb2756cbba7066eb609f861ec2da127ec87249427afd9a4d',
     review: pending,
     read: (file) => scientific(exrReader, file),
     missing: /deep|DWAA|DWAB/i,
@@ -181,7 +191,7 @@ export const formats: Record<string, Format> = {
     required: ['OpenJPEG reversible', 'OpenJPEG irreversible'],
     guide: 'docs/htj2k.md',
     manifest: ['purejsimage/jp2', 'jpeg2000'],
-    claims: '651305c2020527f8d28b06d3b149b77d1a1913d67a6827616c55171a6819d054',
+    claims: '94e5cf5ebd49f0ebd2bdc97e9529c1c3db73ee0bcac0073084350162e925fbf4',
     review: pending,
     read: (file) => scientific(jp2Reader, file),
     missing: /Part 2|mixed blocks/i,
@@ -219,7 +229,7 @@ export const formats: Record<string, Format> = {
     ],
     guide: 'docs/pdf.md',
     manifest: [],
-    claims: '7c757e615d7e47fa09be0d28327778e88053193629f9d9c9fd3f58314f17e05e',
+    claims: 'b5cd017bbbf2498cde79a5e429dfbf898f82464096b746a93adceadbcc9c69db',
     review: pending,
     async *read(file) {
       const pdf = await openPdf(file)
@@ -253,10 +263,19 @@ export const formats: Record<string, Format> = {
           'checks an empty user password and returns permission flags for revisions 2 through 6',
         objects: 'opens object streams with and without a hybrid table',
         'CMYK JPX': 'undoes the lossy JPX transform on three inks and keeps black',
+        Lab: 'adapts Lab figures from the declared white point',
+        gray: 'applies the PDF decode array to a gray JPEG',
+        edges: 'uses the last visible JPEG samples at the right and bottom of a PDF figure',
         JPEG: 'reads adjacent JPEG regions and a smaller level without mixing rows',
         CCITT: 'reads Group 3 fax rows with and without line markers',
         color: 'converts calibrated colors and solid inks and rejects an invalid white point',
         JBIG2: 'uses shared JBIG2 symbols in figures and packed page masks',
+      },
+      'pdf-levels': {
+        mean: 'gives the mean of the full page at each smaller size',
+        layers:
+          'turns a smaller page and keeps JPEG layers, colors for transparent and coarse layers right',
+        copies: 'compares a large scan at a smaller size and still finds a clipping of it',
       },
     },
   },

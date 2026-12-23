@@ -20338,3 +20338,52 @@ The last column is the median of the paired differences.
 | 45 | 30.86 ± 0.76 | 20.27 ± 0.25 | -11.01 |
 | 62 | 202.43 ± 61.43 | 92.87 ± 10.51 | -104.50 |
 | 102 | 147.26 ± 42.21 | 52.07 ± 17.90 | -106.94 |
+
+## Comparing pictures and scanned pages, December 23, 2026
+
+Node 26 on a shared Linux host with a load of 13 to 21 on 16 threads. Processor
+time grows by up to two times at that load, so before and after ran at the
+same moment. `findCopies` and `locate` have no benchmark workload. The local
+scripts in `work/next/pairs` ran `findCopies` on photos and on 1,049 scanned
+pages, and swapped single functions within one process. The base is `015a48fc8`,
+and `inprogress-30` at `90e497d34` for the 400 photos.
+
+| Work | Before | After |
+| --- | ---: | ---: |
+| 400 photos, 196 groups, same report | 152.1 s | 93.0 s |
+| One pair of scanned text pages | 328 ms | 105 ms |
+| Read all pages of 37 reports | 1,454 s | 328 s |
+| Missing picture among 200 photos with an index, elapsed time | 3.4 to 4.2 s | 2.8 to 3.1 s |
+
+- **COPY-01**, material, retained. `src/locate/features.ts`. Slide the window of
+  the corner search, blur two samples in one number, and reduce with three
+  fixed taps. Half the time for `features`, same corners and same bits.
+- **COPY-02**, material, retained. `src/locate/verify.ts`. Share the products of
+  the brightness fit and read the samples around a point once. The adjustment
+  takes half the time. 394 positions gave the same numbers to the last bit.
+- **COPY-03**, material on scans, retained. `src/locate/match.ts`. A position
+  with fewer than 16 agreeing corners gets one comparison of blocks first.
+  With fewer than 6 matching blocks it is not adjusted. A page of text has many
+  such positions. 2,024 made pairs with a known answer gave the same count of
+  finds, and 736 other pairs gave none.
+- **COPY-04**, material on scans, retained. `src/readers/pdf/reduced.ts`. Read a
+  scanned page 2, 4 or 8 times smaller. Count the bits of one-bit layers and
+  decode JPEG and JPEG 2000 layers smaller. Earlier code took single samples of
+  a full page, which broke thin text.
+- **COPY-05**, material, retained. `src/node-sha256.ts`. The SHA-256 of Node.js
+  reads 260 MB/s and the TypeScript one 87 MB/s, up from 61.
+- **COPY-06**, material for many photos, retained. `src/copies/patch.ts`. Take the
+  sums of a crop search from a table and multiply two offsets at once. 646 to
+  268 us for a search. 16,800 cases gave the same score.
+- **COPY-07**, small, retained. `src/copies/pack.ts` and `picture.ts`. Read packed
+  pictures several bits at a time (8.9 to 3.8 ms), and choose the kind of
+  samples once for a row.
+- **COPY-08**, neutral, rejected. Other ways to count the different bits of two
+  corners: signed words, a carry-save adder and a bound from the number of set
+  bits. All took about 10 ns for each pair of corners.
+- **COPY-09**, neutral, rejected. Keep the blurred pyramid of a picture. It saved
+  3 to 5% and needed more memory.
+- **COPY-10**, wrong results, rejected. Skip the adjustment for every position with
+  fewer than 6 matching blocks. One true pair with 31 agreeing corners starts
+  with 3 blocks. Skip pairs by the corners in the index alone. Small true crops
+  looked like pairs without a common part.

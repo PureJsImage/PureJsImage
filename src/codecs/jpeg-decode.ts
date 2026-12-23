@@ -19,6 +19,7 @@ import {
   type BaselineJpeg,
   decodeBaselineJpeg,
   decodeProgressiveJpeg,
+  type InverseDct,
   type JpegCoefficientRenderImage,
   type JpegRegion,
   parseBaselineJpegSource,
@@ -227,16 +228,30 @@ class ProgressiveJpegDecoder implements ImageDecoder {
 export const createJpegDecoder = async (
   source: ImageSource,
   limits: ImageLimits,
-  options: Readonly<DecoderOptions> & DecodeScalePlan = {},
+  options: Readonly<DecoderOptions> &
+    DecodeScalePlan & {
+      clampChroma?: boolean
+      pdfColorTransform?: 0 | 1
+      fullSizeTransform?: InverseDct
+    } = {},
   accelerations: readonly JpegAcceleration[] = [],
 ): Promise<ImageDecoder> => {
   const applyIcc = options.preserveIcc !== true
   const budget = options[jpegWorkingFrame]
-  const baseline = await parseBaselineJpegSource(source, applyIcc, !!budget)
+  const baseline = await parseBaselineJpegSource(
+    source,
+    applyIcc,
+    !!budget,
+    options.pdfColorTransform,
+  )
   if (baseline) {
     validateImageDimensions(baseline.width, baseline.height, 1, limits)
     if (budget) budget.check({ ...baseline, storage: 'bands' })
-    return new JpegDecoder(baseline, accelerations, options.tolerantDecoding === true)
+    const frame = options.clampChroma ? { ...baseline, chromaBounds: baseline } : baseline
+    const input = options.fullSizeTransform
+      ? { ...frame, fullSizeTransform: options.fullSizeTransform }
+      : frame
+    return new JpegDecoder(input, accelerations, options.tolerantDecoding === true)
   }
   for (const acceleration of accelerations) {
     if (!acceleration.progressiveCoefficients) continue
@@ -260,9 +275,13 @@ export const createJpegDecoder = async (
     options.tolerantDecoding === true,
     options[plannedDecodeScale],
     budget,
+    options.pdfColorTransform,
   )
   const header = budget?.header
   if (header) return header
   if (!progressive) throw invalidInput('JPEG coding process is unsupported')
-  return new ProgressiveJpegDecoder(progressive, progressive.progressive)
+  return new ProgressiveJpegDecoder(
+    options.clampChroma ? { ...progressive, chromaBounds: progressive } : progressive,
+    progressive.progressive,
+  )
 }

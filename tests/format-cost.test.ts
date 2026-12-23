@@ -1,5 +1,5 @@
 import { globSync, readFileSync } from 'node:fs'
-import { build } from 'esbuild'
+import { build, type Plugin } from 'esbuild'
 import { expect, it } from 'vitest'
 
 /** Small files that only recognize a format or read its header. */
@@ -93,4 +93,41 @@ it('names formats in shared code no more often than before', () => {
     psd: 0,
     tiff: 3,
   })
+})
+
+/** Leaves out what loads on use, since that part can need the codec itself. */
+const startOnly: Plugin = {
+  name: 'start-only',
+  setup(build) {
+    build.onResolve({ filter: /^\./ }, ({ kind }) =>
+      kind === 'dynamic-import' ? { external: true } : undefined,
+    )
+  },
+}
+
+it('leaves a codec out of an app that uses only another function of its module', async () => {
+  const uses = {
+    detectAvif: ['avif', 'avif'],
+    hasMergedAlpha: ['psd', 'vnd.adobe.photoshop'],
+    inspectJpegXlStructure: ['jpegxl', 'jxl'],
+    openTiffDocument: ['tiff', 'tiff'],
+  }
+  for (const [name, [file, type]] of Object.entries(uses)) {
+    const text = async (names: string) => {
+      const { outputFiles } = await build({
+        stdin: {
+          contents: `export { ${names} } from './src/codecs/${file}.ts'`,
+          resolveDir: process.cwd(),
+        },
+        bundle: true,
+        minify: true,
+        write: false,
+        format: 'esm',
+        plugins: [startOnly],
+      })
+      return outputFiles[0]?.text ?? ''
+    }
+    expect(await text(`${file}Codec`)).toContain(`image/${type}`)
+    expect(await text(name), name).not.toContain(`image/${type}`)
+  }
 })

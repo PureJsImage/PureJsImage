@@ -103,3 +103,18 @@ export function largeTiles() {
     },
   })
 }
+
+export function rgbChannels(type: number, sampling = 1, alpha = type) {
+  const head = header(
+    2,
+    join([channel('A', alpha), ...['B', 'G', 'R'].map((name) => channel(name, type, sampling))]),
+  )
+  return assemble(
+    head,
+    [0, 1].map((y) => {
+      const values = ints(1, 1, ...(sampling === 1 ? [2, 2, 3, 3, 4, 4] : y ? [] : [2, 3, 4]))
+      return join([ints(y - 2, values.length), values])
+    }),
+    true,
+  )
+}

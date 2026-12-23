@@ -7,16 +7,16 @@ import { type Location, match } from '../locate/match.ts'
 import { hammingDistance } from '../similarity.ts'
 import { separate } from './detail.ts'
 import { whole } from './pack.ts'
-import { crop, cropScore, frame, repeat, wholeScore } from './patch.ts'
+import { crop, cropScore, frame, repeat, wholeFrame, wholeScore } from './patch.ts'
 import type { CopyLink, CopyOptions, Entry } from './types.ts'
 
-export function equal(a: Entry, b: Entry, step: 'bytes' | 'pixels'): CopyLink {
+export function equal(a: Entry, b: Entry, foundBy: 'bytes' | 'pixels'): CopyLink {
   const { width, height } = a.facts
   return {
-    from: a.facts.file,
-    to: b.facts.file,
-    step,
-    kind: step === 'bytes' ? 'identical' : 'equal-pixels',
+    from: a.facts.name,
+    to: b.facts.name,
+    foundBy,
+    kind: foundBy === 'bytes' ? 'identical' : 'equal-pixels',
     corners: [
       { x: 0, y: 0 },
       { x: width, y: 0 },
@@ -65,15 +65,7 @@ function link(a: Entry, b: Entry, found: Location, hash: boolean): CopyLink {
     if (a.facts.note || b.facts.note) return 'variant'
     // Two pages can have the same frame around different pictures.
     // Require agreement across the frame before joining a partial match.
-    if (
-      same < 0.95 &&
-      Math.abs(turn) < 0.5 &&
-      !inverted &&
-      a.facts.width === b.facts.width &&
-      a.facts.height === b.facts.height &&
-      !wholeScore(a.gray, b.gray, Number(mirrored))
-    )
-      return 'shared'
+    if (same < 0.95 && !inverted && !wholeFrame(a, b, found)) return 'shared'
     if (mirrored) return 'mirrored'
     if (Math.abs(turn) > 0.5) return 'turned'
     if (coverage < 0.94) return 'inside'
@@ -82,9 +74,9 @@ function link(a: Entry, b: Entry, found: Location, hash: boolean): CopyLink {
     return 'reencoded'
   }
   return {
-    from: a.facts.file,
-    to: b.facts.file,
-    step: hash ? 'hash' : 'locate',
+    from: a.facts.name,
+    to: b.facts.name,
+    foundBy: hash ? 'hash' : 'locate',
     kind: reason ? 'separate-shot' : change(),
     ...(reason ? { reason } : {}),
     turn,
@@ -164,14 +156,15 @@ export async function search(
     if (entry.pixels) pixels.set(key, entry)
     distinct.push(entry)
   }
-  const names = new Set(distinct.map((e) => e.facts.file))
+  const names = new Set(distinct.map((e) => e.facts.name))
   const keep = (file: string) => unchanged.has(file) && names.has(file)
   for (const l of previous)
-    if ((l.step === 'hash' || l.step === 'locate') && keep(l.from) && keep(l.to)) links.push(l)
-  if (distinct.length > 1 && distinct.some((e) => !keep(e.facts.file))) {
+    if ((l.foundBy === 'hash' || l.foundBy === 'locate') && keep(l.from) && keep(l.to))
+      links.push(l)
+  if (distinct.length > 1 && distinct.some((e) => !keep(e.facts.name))) {
     const pairs = new Map<number, Candidate>()
     const small = find ? [] : distinct.map((e) => reduce(whole(e.gray), 48))
-    const positions = new Map(distinct.map((e, i) => [e.facts.file, i]))
+    const positions = new Map(distinct.map((e, i) => [e.facts.name, i]))
     const n = distinct.length
     const index = new PictureIndex()
     // The DCT hash ranks whole pictures. A tiny preview also checks right
@@ -180,10 +173,10 @@ export async function search(
     for (const [i, e] of distinct.entries()) {
       // Let a browser paint the progress, and let a timer or a click cancel.
       if (i % 8 === 7) await nextTurn()
-      options.onProgress?.({ phase: 'index', file: e.facts.file, completed: i, total: n })
+      options.onProgress?.({ phase: 'index', file: e.facts.name, completed: i, total: n })
       throwIfAborted(options.signal)
       if (find) {
-        if (keep(e.facts.file)) continue
+        if (keep(e.facts.name)) continue
         const matches = await find(await load(e))
         let count = 0
         for (const { file, score } of matches) {
@@ -197,14 +190,18 @@ export async function search(
         }
         continue
       }
-      const f = prepared.get(e) ?? features(whole(e.gray))
+      let full: ReturnType<typeof whole> | undefined
+      let f = prepared.get(e)
+      if (!f) {
+        full = whole(e.gray)
+        f = features(full)
+      }
       if (f.count >= 3) index.addFeatures(i, f)
-      if (keep(e.facts.file)) continue
+      if (keep(e.facts.name)) continue
       if (f.count >= 3) queries.set(i, f)
       const p = small[i]
       if (!p || Math.min(p.width, p.height) < 12) continue
       const sizes = new Map<number, ReturnType<typeof reduce>>()
-      let full: ReturnType<typeof reduce> | undefined
       let bestScore = 0.88,
         bestKey = -1,
         bestRatio = 0
@@ -251,7 +248,7 @@ export async function search(
     }
     options.onProgress?.({
       phase: 'index',
-      file: distinct.at(-1)?.facts.file ?? '',
+      file: distinct.at(-1)?.facts.name ?? '',
       completed: n,
       total: n,
     })
@@ -271,19 +268,32 @@ export async function search(
       }
       options.onProgress?.({
         phase: 'search',
-        file: entry.facts.file,
+        file: entry.facts.name,
         completed: ++completed,
         total: queries.size,
       })
     }
     completed = 0
-    for (const [key, candidate] of pairs) {
+    // Corners belong to unpacked samples. Compare all pairs of a picture in a row, and keep the last
+    // few pictures for the next ones.
+    const recent = new Map<Entry, Entry>()
+    async function open(entry: Entry) {
+      const known = recent.get(entry) ?? (await load(entry))
+      recent.delete(entry)
+      recent.set(entry, known)
+      for (const old of recent.keys()) {
+        if (recent.size <= 16) break
+        recent.delete(old)
+      }
+      return known
+    }
+    for (const [key, candidate] of [...pairs].sort(([a], [b]) => a - b)) {
       if (completed % 4 === 3) await nextTurn()
       throwIfAborted(options.signal)
       const a = distinct[Math.floor(key / n)],
         b = distinct[key % n]
       if (!a || !b) continue
-      const found = verify(await load(a), await load(b), candidate)
+      const found = verify(await open(a), await open(b), candidate)
       if (found)
         links.push(
           await checkDetail(
@@ -296,7 +306,7 @@ export async function search(
         )
       options.onProgress?.({
         phase: 'verify',
-        file: a.facts.file,
+        file: a.facts.name,
         completed: ++completed,
         total: pairs.size,
       })
@@ -312,7 +322,7 @@ export function joins(kind: CopyLink['kind']) {
 // A contact sheet can contain several pictures that have nothing in common.
 // If their boxes have no common area, keep the placements only in links.
 function separatePlaces(entries: Entry[], links: CopyLink[]) {
-  const pictures = new Map(entries.map(({ facts }) => [facts.file, facts]))
+  const pictures = new Map(entries.map(({ facts }) => [facts.name, facts]))
   const overlap = new Map<string, { left: number; top: number; right: number; bottom: number }>()
   const parts = new Set<CopyLink>()
   for (const link of links) {
@@ -349,10 +359,27 @@ export function groups(entries: Entry[], links: CopyLink[]) {
     if (file !== name) parent.set(file, name)
     return name
   }
-  // A common crop must not join two pages already known to differ.
+  const pictures = new Map(entries.map(({ facts }) => [facts.name, facts]))
+  const wholes = new Map<string, Set<string>>()
+  for (const { from, to, kind, corners } of links) {
+    const whole = pictures.get(to)
+    if (!whole || !joins(kind)) continue
+    const x = whole.width * 0.02,
+      y = whole.height * 0.02
+    if (
+      corners.some((p) => p.x < -x || p.y < -y || p.x > whole.width + x || p.y > whole.height + y)
+    )
+      continue
+    wholes.set(from, (wholes.get(from) ?? new Set()).add(to))
+  }
+  // A common crop must not join two pages already known to differ. Two crops of one photo that
+  // overlap also share only a part, but both lie inside that photo.
   const apart = new Map<string, Set<string>>()
   for (const { from, to, kind } of links) {
     if (joins(kind)) continue
+    const around = wholes.get(to)
+    if (kind === 'shared' && around && [...(wholes.get(from) ?? [])].some((w) => around.has(w)))
+      continue
     for (const [a, b] of [
       [from, to],
       [to, from],
@@ -366,7 +393,9 @@ export function groups(entries: Entry[], links: CopyLink[]) {
     entries,
     links.filter((l) => joins(l.kind)),
   )
-  merge: for (const l of copies) {
+  // The best agreement goes first. A small copy of one shot also looks like the shot before it.
+  const best = copies.toSorted((a, b) => b.same - a.same || b.share - a.share)
+  merge: for (const l of best) {
     let a = root(l.from),
       b = root(l.to)
     if (a === b) continue
@@ -385,13 +414,13 @@ export function groups(entries: Entry[], links: CopyLink[]) {
     (l) => root(l.from),
   )
   const result = []
-  for (const [id, items] of Map.groupBy(entries, (e) => root(e.facts.file))) {
-    const files = items.map((e) => e.facts.file)
-    const name = files[0]
-    if (name && files.length > 1)
+  for (const [id, items] of Map.groupBy(entries, (e) => root(e.facts.name))) {
+    const names = items.map((e) => e.facts.name)
+    const name = names[0]
+    if (name && names.length > 1)
       result.push({
         name,
-        files,
+        names,
         pictures: items.map((e) => e.facts.picture),
         links: byRoot.get(id) ?? [],
       })

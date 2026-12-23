@@ -149,6 +149,9 @@ vite.config.ts.timestamp-*
 # Repository-local exploratory outputs
 /.tmp/
 
+# The recorded inputs of the tests, see docs/ci.md
+/.ci/
+
 # Reproducible benchmark inputs and temporary outputs
 benchmark/corpus/files/*
 !benchmark/corpus/files/bmpsuite-rgb24.bmp

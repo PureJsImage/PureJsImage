@@ -43,11 +43,13 @@ export function twoPages() {
   return objects(items)
 }
 
-// Store page 3 inside object stream 6. In a hybrid file, only its index is in the stream.
-export function packedPdf(hybrid: boolean) {
+// Store page 3 inside object stream 6. A hybrid file is laid out as Word writes it. The first table
+// marks the page as free, and a later empty table points to the stream with its real place. With
+// `listed`, the first table points to the stream itself and has this other page.
+export function packedPdf(hybrid: boolean, listed?: string) {
   const items = parts()
   const page = items[2] ?? ''
-  items[2] = 'null'
+  items[2] = listed ?? 'null'
   items.push(streamObject('/Type/ObjStm/N 1/First 4', `3 0 ${page}`))
   const file = objects(items)
   const offset = file.indexOf('xref')
@@ -64,14 +66,22 @@ export function packedPdf(hybrid: boolean) {
     entries.toString('latin1'),
   )
   const object = Buffer.from(`7 0 obj\n${xref}\nendobj\n`, 'latin1')
-  const table = hybrid
-    ? file.subarray(offset, file.indexOf('trailer')).toString() +
-      `trailer\n<</Root 1 0 R/Size 8/XRefStm ${offset}>>\n`
-    : ''
+  const entry = `${String(header.indexOf('3 0 obj')).padStart(10, '0')} 00000 `
+  const lines = file.subarray(offset, file.indexOf('trailer')).toString()
+  const start = offset + object.length
+  const trailer = (more: string) => `trailer\n<</Root 1 0 R/Size 8${more}>>\n`
+  const first = listed
+    ? lines + trailer(`/XRefStm ${offset}`)
+    : lines.replace(`${entry}n`, '0000000000 65535 f') + trailer('')
+  const last = listed ? '' : `xref\n0 0\n${trailer(`/Prev ${start}/XRefStm ${offset}`)}`
   return Buffer.concat([
     header,
     object,
-    Buffer.from(`${table}startxref\n${offset + (hybrid ? object.length : 0)}\n%%EOF\n`),
+    Buffer.from(
+      hybrid
+        ? `${first}${last}startxref\n${start + (listed ? 0 : first.length)}\n%%EOF\n`
+        : `startxref\n${offset}\n%%EOF\n`,
+    ),
   ])
 }
 

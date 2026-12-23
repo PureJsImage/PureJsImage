@@ -36,7 +36,7 @@ test('shows a File to a model and leads back to its pixels', async ({ page }) =>
         { file, component: 0 },
         { maxEdge: 64, signal: controller.signal },
       )
-      const black = view.overview.range?.black
+      const black = view.overview.range?.[0]
       const tokens = view.tiles().tokens
       controller.abort()
       const cancelled = await view.zoom(view.overview.region).then(

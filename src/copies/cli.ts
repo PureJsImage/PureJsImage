@@ -11,15 +11,15 @@ import { whole } from './pack.ts'
 import type { Entry } from './types.ts'
 
 async function sheet(
-  groups: readonly { files: string[] }[],
+  groups: readonly { names: string[] }[],
   entries: Entry[],
   signal: AbortSignal,
 ) {
-  const pictures = new Map(entries.map((e) => [e.facts.file, e.gray]))
-  const columns = Math.min(8, Math.max(1, ...groups.map((g) => g.files.length)))
+  const pictures = new Map(entries.map((e) => [e.facts.name, e.gray]))
+  const columns = Math.min(8, Math.max(1, ...groups.map((g) => g.names.length)))
   const rows = Math.max(
     1,
-    groups.reduce((n, g) => n + Math.ceil(g.files.length / columns), 0),
+    groups.reduce((n, g) => n + Math.ceil(g.names.length / columns), 0),
   )
   const side = Math.min(160, Math.floor(Math.sqrt(16000000 / (rows * columns))))
   const width = side * columns,
@@ -27,9 +27,9 @@ async function sheet(
   const data = new Uint8Array(width * height)
   let row = 0
   for (const [i, group] of groups.entries()) {
-    const next = row + Math.ceil(group.files.length / columns)
+    const next = row + Math.ceil(group.names.length / columns)
     data.fill(i % 2 ? 80 : 30, row * side * width, next * side * width)
-    for (const [j, file] of group.files.entries()) {
+    for (const [j, file] of group.names.entries()) {
       signal.throwIfAborted()
       const gray = pictures.get(file)
       if (!gray) continue

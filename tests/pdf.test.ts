@@ -339,6 +339,10 @@ it('opens object streams with and without a hybrid table', async () => {
     expect(await samples(file)).toEqual(blackWhite)
   }
 })
+it('prefers the table of a hybrid file to its stream', async () => {
+  const turned = '<</Type/Page/Parent 2 0 R/Contents 4 0 R/Rotate 180>>'
+  expect(await samples(packedPdf(true, turned))).toEqual([...blackWhite].reverse())
+})
 it('selects a later page without renumbering its figures', async () => {
   const file = twoPages()
   const report = await inspect(file, { page: 2 })
@@ -613,4 +617,107 @@ it('undoes the lossy JPX transform on three inks and keeps black', async () => {
   expect(await samples(inkFigure(), { dataset: 0 })).toEqual([
     69, 175, 218, 7, 72, 117, 49, 51, 116, 223, 232, 10,
   ])
+})
+
+it('uses the last visible JPEG samples at the right and bottom of a PDF figure', async () => {
+  const data = Buffer.alloc(32 * 32 * 3)
+  for (let i = 0; i < 1024; i++) data[i * 3 + (i % 32 >= 26 || i >= 26 * 32 ? 0 : 2)] = 255
+  for (const kind of ['baseline', 'progressive', 'rgb']) {
+    const progressive = kind === 'progressive'
+    const jpeg = await sharp(data, { raw: { width: 32, height: 32, channels: 3 } })
+      .jpeg({ progressive, quality: 98 })
+      .toBuffer()
+    // Keep every encoded block. Move the outer color bars into padding.
+    const frame = jpeg.indexOf(Buffer.from([255, progressive ? 194 : 192]))
+    expect(frame).toBeGreaterThan(0)
+    jpeg.writeUInt16BE(26, frame + 5)
+    jpeg.writeUInt16BE(26, frame + 7)
+    // The RGB identifiers select separate component interpolation.
+    if (kind === 'rgb') {
+      const scan = jpeg.indexOf(Buffer.from([255, 218]))
+      for (let c = 0; c < 3; c++) {
+        jpeg[frame + 10 + 3 * c] = jpeg[scan + 5 + 2 * c] = 'RGB'.charCodeAt(c)
+      }
+    }
+    const figure = streamObject(
+      '/Subtype/Image/Width 26/Height 26/BitsPerComponent 8/ColorSpace/DeviceRGB/Filter/DCTDecode',
+      jpeg.toString('latin1'),
+    )
+    const ref = await sharp(jpeg).raw().toBuffer()
+    const actual = await samples(pdf(draw, figure), { dataset: 0 })
+    expect(actual.length).toBe(ref.length)
+    expect(Math.max(...actual.map((v, i) => Math.abs(v - (ref[i] ?? 0))))).toBeLessThanOrEqual(3)
+  }
+})
+
+it('applies the PDF decode array to a gray JPEG', async () => {
+  const jpeg = await sharp(Buffer.from([60, 60]), { raw: { width: 2, height: 1, channels: 1 } })
+    .toColourspace('b-w')
+    .jpeg({ quality: 100 })
+    .toBuffer()
+  const file = pdf(draw, gray(jpeg.toString('latin1'), '/Filter/DCTDecode/Decode[1 0]'))
+  expect(await samples(file, { dataset: 0 })).toEqual([195, 195, 195, 195, 195, 195])
+})
+
+it('adapts Lab figures from the declared white point', async () => {
+  // pdfimages -png, D50, with a* and b* encoded as offset bytes.
+  const image = gray(
+    '\x80\xb0\xa0\x70\x60\x58',
+    '/ColorSpace [/Lab <</WhitePoint[.9642 1 .82491]/Range[-128 127 -128 127]>>]',
+  )
+  expect(await samples(pdf(draw, image), { dataset: 0 })).toEqual([198, 79, 68, 0, 120, 170])
+})
+
+it('keeps Lab units in a one-ink DeviceN tint', async () => {
+  const image = streamObject(
+    '/Subtype/Image/Width 2/Height 1/BitsPerComponent 8/ColorSpace [/DeviceN [/Spot] ' +
+      '[/Lab <</WhitePoint[.9642 1 .82491]/Range[-128 127 -128 127]>>] ' +
+      '<</FunctionType 2/Domain[0 1]/N 1/C0[100 0 0]/C1[0 0 0]>>]',
+    '\0\xff',
+  )
+  expect(await samples(pdf(draw, image), { dataset: 0 })).toEqual([255, 255, 255, 0, 0, 0])
+})
+
+it('clips a Separation tint to the function range', async () => {
+  const image = streamObject(
+    '/Subtype/Image/Width 2/Height 1/BitsPerComponent 8/ColorSpace [/Separation /Spot ' +
+      '/DeviceGray <</FunctionType 2/Domain[0 1]/Range[.2 .8]/N 1>>]',
+    '\0\xff',
+  )
+  expect(await samples(pdf(draw, image))).toEqual([51, 51, 51, 204, 204, 204])
+})
+
+it('clips decoded CMYK components before mixing the inks', async () => {
+  const image = streamObject(
+    '/Subtype/Image/Width 2/Height 1/BitsPerComponent 8/ColorSpace/DeviceCMYK/Decode[-1 2 0 1 0 1 0 1]',
+    '\x00\xff\x00\x00\xff\xff\x00\x00',
+  )
+  expect(await samples(pdf(draw, image))).toEqual([236, 0, 140, 46, 49, 146])
+})
+
+it('honors ColorTransform zero for baseline and progressive PDF JPEGs', async () => {
+  for (const progressive of [false, true]) {
+    const jpeg = await sharp({ create: { width: 2, height: 1, channels: 3, background: 'black' } })
+      .jpeg({ progressive, quality: 100, chromaSubsampling: '4:4:4' })
+      .toBuffer()
+    const image = streamObject(
+      '/Subtype/Image/Width 2/Height 1/BitsPerComponent 8/ColorSpace/DeviceRGB' +
+        '/Filter/DCTDecode/DecodeParms<</ColorTransform 0>>',
+      jpeg.toString('latin1'),
+    )
+    expect(await samples(pdf(draw, image))).toEqual([0, 128, 128, 0, 128, 128])
+  }
+})
+
+it('paints a stencil with the selected DeviceRGB fill', async () => {
+  const stencil = streamObject('/Subtype/Image/Width 2/Height 1/ImageMask true', '\x40')
+  expect(await samples(pdf(`/DeviceRGB cs 1 0 0 sc ${draw}`, stencil))).toEqual([
+    255, 0, 0, 255, 255, 255,
+  ])
+})
+
+it('does not recommend a scan that needs a pattern to color a stencil', async () => {
+  const stencil = streamObject('/Subtype/Image/Width 2/Height 1/ImageMask true', '\x40')
+  const input = pdf(`/Pattern cs /P scn ${draw}`, stencil)
+  expect((await openPdf(input)).report.pages[0]?.scan).toBe(false)
 })

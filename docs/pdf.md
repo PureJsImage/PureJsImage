@@ -71,7 +71,9 @@ purejsimage convert paper.pdf figure.png --dataset 4
   A damaged page and a page with a very large drawing do not stop the others. Some of
   their figures can be missing from the list.
 - The reader counts visible annotations and optional layers as drawings. Links
-  without a border and closed notes do not count. Open these pages in a PDF viewer to check which marks are visible.
+  without a border or appearance stream and separate Popup annotations do not count.
+  A closed text note can still have a visible icon. Open these pages in a PDF
+  viewer to check which marks are visible.
   A figure can include pixels that are hidden on the page.
 - `pdf.rebuilt` means the reader recovered damaged cross-reference data.
   Check the page and figure numbers before using them.
@@ -90,23 +92,69 @@ its hidden pixels are white. PNG and WebP keep the transparency. JPEG goes on wh
 and the sharpest layer. It includes page rotation, rectangular clips, strips,
 stencils, color keys and image masks. A scan must cover at least 90% of the
 page on a 64 by 64 sampling grid. Hidden OCR text in render mode 3 is allowed.
-With no choice, a single page opens as a scan. Several pages need a choice.
+With no choice, a single page opens if it qualifies as a scan. Several pages need a
+choice. The scan flag describes page layout. Decoding can still fail, for example
+on an unsupported color space. Stencils on scans can use DeviceGray, DeviceRGB or
+DeviceCMYK fill colors. Pattern fills need a PDF program.
+
+For JPEG figures, the reader repeats the last visible chroma sample at the edge.
+For three-component JPEGs, it honors an explicit PDF ColorTransform when the JPEG
+has no Adobe transform marker. It applies the PDF decode values to gray JPEGs and
+uses the declared white point to convert Lab colors to sRGB.
 
 JPEG rounding, JPEG 2000 reconstruction, color profiles and the way a viewer
 samples image edges can change the pixel values. Keep the PDF for the original
-samples. The reader handles one-ink Type 2 tint functions. More complex
+samples. The reader handles one-ink Type 2 tint functions
+with a 256-entry table. It clips the result to the function range when present. More complex
 DeviceN and Separation functions, skewed scans, tilted clips and general
 page graphics need a PDF program. So do scans with preblended masks and
 JPEG or JPEG 2000 pictures with a color key.
+
+## Read a region
+
+With Node.js and PureJsImage installed, save this as `region.mjs`. Run
+`node region.mjs scan.pdf` on a file whose first figure is at least 32 by 32 pixels.
+
+```js
+import { openImage } from 'purejsimage'
+
+const figure = openImage({ file: process.argv[2], dataset: 0 })
+const corner = figure.region({ x: 0, y: 0, width: 32, height: 32 })
+const { width, height, data } = await corner.pixels()
+console.log(width, height, data.length) // 32 32 3072
+```
+
+A figure with a mask has four values per pixel and prints 4096.
+
+## Limits
 
 Inspection reads the file into memory. The default metadata budget for
 `inspect` is 64 MiB. For direct reads, set `openPdf(bytes, { maxMetadataBytes })`
 to limit how many bytes the reader can load.
 The reader limits input to 256 MiB, pages to 10,000, figures to 20,000 and a
 decoded image to 24 million pixels. It can read smaller JPEG and JPEG 2000
-levels and small regions of single pictures. Other scans can need a full RGB
-page, one decoded layer and its mask. The reader caches one decoded plane
-or strip. Split large files into smaller PDFs when a limit is reached.
+levels and small regions of single pictures.
+
+`preview` and `findCopies` can read a scanned page 2, 4 or 8 times smaller. Each
+pixel is the mean of the samples under it, so thin text stays gray and does not
+break up. JPEG and JPEG 2000 layers are decoded at a smaller size, which gives
+values close to the mean.
+
+For uncompressed and Flate pictures, the reader converts only the requested
+columns and rows. It also reads whole pictures in bands. This works for a
+single upright picture that fills the page at its original size, including
+a mask of the same size stored uncompressed or with Flate. A 32 by 32 region of
+a 20 million pixel RGB picture took 114 MiB of memory in Node.js 26, or 97 MiB for a small one.
+Decryption and filters before Flate can still need a copy of the stream.
+
+Flate starts at the top. A region near the bottom costs more time than one
+near the top. Read full rows in order to continue the same stream. A region
+that ends early can miss damage later in the stream. Read through the last
+row to check the checksum.
+
+LZW, CCITT, JBIG2, masks of a different size or encoding, and pages with
+several layers, rotation or clipping can still need a full picture, a page
+and a mask in memory. Split large files into smaller PDFs when a limit is reached.
 
 For large scans, pass an `ImageSink` as `{ sink }` in the third argument of
 `convert`. Collecting a PNG in memory can take more than 128 MiB above

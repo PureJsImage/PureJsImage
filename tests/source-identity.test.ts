@@ -1,11 +1,41 @@
+import { createHash } from 'node:crypto'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { nodeSha256 } from '../src/node-sha256.ts'
 import { FileSource } from '../src/node-source.ts'
-import { getImageSourceIdentity, hashImageSource } from '../src/source-identity.ts'
 import { BlobSource, BufferedSource, MemorySource } from '../src/source.ts'
+import {
+  getImageSourceIdentity,
+  hashImageSource,
+  hashSourceWith,
+  IncrementalSha256,
+} from '../src/source-identity.ts'
 import { HttpRangeSource } from '../src/sources/http-range.ts'
+
+describe('SHA-256', () => {
+  it('gives the digest of node:crypto for every length and every split', async () => {
+    const data = Uint8Array.from({ length: 1000 }, (_, i) => (i * 167 + (i >> 3)) & 255)
+    for (let length = 0; length <= 260; length++) {
+      const part = data.subarray(0, length)
+      const expected = createHash('sha256').update(part).digest('hex')
+      for (const hash of [new IncrementalSha256(), nodeSha256()]) {
+        for (
+          let from = 0, step = 1;
+          from < length;
+          from += step, step = (step * 7 + length) % 90 || 1
+        )
+          hash.update(part.subarray(from, Math.min(length, from + step)))
+        expect(hash.digest()).toBe(expected)
+      }
+    }
+    const source = new MemorySource(data)
+    const expected = createHash('sha256').update(data).digest('hex')
+    expect((await hashImageSource(source, { chunkBytes: 333 })).digest).toBe(expected)
+    expect((await hashSourceWith(nodeSha256(), source, {})).digest).toBe(expected)
+  })
+})
 
 describe('source identity ladder', () => {
   it('uses per-instance memory sessions and propagates explicit identities through wrappers', async () => {

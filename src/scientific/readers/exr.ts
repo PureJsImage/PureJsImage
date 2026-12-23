@@ -121,7 +121,20 @@ export const exrReader: ScientificReader & FileOpener = Object.freeze<
     const document = await exrReader.open(context)
     const { datasets } = document
     const channels = exrChannelNames(datasets)
+    // Display needs RGB and any alpha on the full-size floating point grid.
+    const full = exrChannelNames(
+      datasets.filter(
+        ({ descriptor }) =>
+          descriptor.sampleType === 'float32' &&
+          descriptor.axes.every(
+            (axis) =>
+              axis.kind !== 'space' ||
+              (axis.coordinates?.type === 'linear' && axis.coordinates.step === 1),
+          ),
+      ),
+    )
     const namedChannels = {
+      display: ['R', 'G', 'B', 'A'].every((name) => !channels.has(name) || full.has(name)),
       single:
         datasets.length === 1 &&
         !datasets[0]?.descriptor.axes.some((axis) => axis.kind === 'channel' && axis.length > 1),

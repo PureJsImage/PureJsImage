@@ -1,6 +1,6 @@
 import type { AbortOptions } from '../../../abort.ts'
 import type { DecodeRequest, ImageCodec } from '../../../codec.ts'
-import { sourceFacts } from '../../../codec.ts'
+import { withFacts } from '../../../codec.ts'
 import { linearToSrgb } from '../../../codecs/icc.ts'
 import { invalidInput, unsupportedOperation } from '../../../errors.ts'
 import { type ImageLimits, validateImageDimensions } from '../../../limits.ts'
@@ -60,74 +60,76 @@ function srgb(value: number) {
 }
 
 /** Display adapter for convert. The scientific reader always returns the stored values. */
-export const exrDisplay: ImageCodec = {
-  format: 'exr',
-  [sourceFacts]: { display: 'channels' },
-  mimeTypes: ['image/x-exr'],
-  minimumBytes: 4,
-  detect: isExr,
-  async metadata(source, limits, options) {
-    return (await picture(source, limits, options)).metadata
-  },
-  async createDecoder(source, limits, options) {
-    const { p, level, channels, rgb, alpha } = await picture(source, limits, options)
-    const pixelFormat = alpha ? 'rgba8' : 'rgb8'
-    const bytes = alpha ? 4 : 3
-    return {
-      width: level.width,
-      height: level.height,
-      pixelFormat,
-      capabilities: {
-        sequential: true,
-        regionDecode: true,
-        scaledDecode: false,
-        progressive: false,
-      },
-      async *decode(request: DecodeRequest = {}) {
-        const { x = 0, y = 0, width = level.width - x, height = level.height - y } = request
-        if (
-          ![x, y, width, height].every(Number.isSafeInteger) ||
-          x < 0 ||
-          y < 0 ||
-          width < 1 ||
-          height < 1 ||
-          x + width > level.width ||
-          y + height > level.height ||
-          request.scaleDenominator !== undefined
-        )
-          throw invalidInput('Invalid OpenEXR display region')
-        if (request.counter) request.counter.starts++
-        for await (const row of stripes(
-          source,
-          p,
-          level,
-          channels,
-          { ...request, x, y, width, height },
-          request.counter,
-        )) {
-          const view = new DataView(row.data.buffer, row.data.byteOffset, row.data.byteLength)
-          const data = new Uint8Array(width * row.height * bytes)
-          const step = channels.length * 4
-          for (let i = 0, j = 0; i < view.byteLength; i += step, j += bytes) {
-            const opacity = alpha ? view.getFloat32(i + step - 4) : 1
-            const scale = opacity > 0 ? 1 / opacity : 0
-            const red = srgb(view.getFloat32(i) * scale)
-            data[j] = red
-            data[j + 1] = rgb ? srgb(view.getFloat32(i + 4) * scale) : red
-            data[j + 2] = rgb ? srgb(view.getFloat32(i + 8) * scale) : red
-            if (alpha) data[j + 3] = Math.round(Math.min(1, Math.max(0, opacity)) * 255)
+export const exrDisplay: ImageCodec = /* @__PURE__ */ withFacts(
+  { display: 'channels' },
+  {
+    format: 'exr',
+    mimeTypes: ['image/x-exr'],
+    minimumBytes: 4,
+    detect: isExr,
+    async metadata(source, limits, options) {
+      return (await picture(source, limits, options)).metadata
+    },
+    async createDecoder(source, limits, options) {
+      const { p, level, channels, rgb, alpha } = await picture(source, limits, options)
+      const pixelFormat = alpha ? 'rgba8' : 'rgb8'
+      const bytes = alpha ? 4 : 3
+      return {
+        width: level.width,
+        height: level.height,
+        pixelFormat,
+        capabilities: {
+          sequential: true,
+          regionDecode: true,
+          scaledDecode: false,
+          progressive: false,
+        },
+        async *decode(request: DecodeRequest = {}) {
+          const { x = 0, y = 0, width = level.width - x, height = level.height - y } = request
+          if (
+            ![x, y, width, height].every(Number.isSafeInteger) ||
+            x < 0 ||
+            y < 0 ||
+            width < 1 ||
+            height < 1 ||
+            x + width > level.width ||
+            y + height > level.height ||
+            request.scaleDenominator !== undefined
+          )
+            throw invalidInput('Invalid OpenEXR display region')
+          if (request.counter) request.counter.starts++
+          for await (const row of stripes(
+            source,
+            p,
+            level,
+            channels,
+            { ...request, x, y, width, height },
+            request.counter,
+          )) {
+            const view = new DataView(row.data.buffer, row.data.byteOffset, row.data.byteLength)
+            const data = new Uint8Array(width * row.height * bytes)
+            const step = channels.length * 4
+            for (let i = 0, j = 0; i < view.byteLength; i += step, j += bytes) {
+              const opacity = alpha ? view.getFloat32(i + step - 4) : 1
+              const scale = opacity > 0 ? 1 / opacity : 0
+              const red = srgb(view.getFloat32(i) * scale)
+              data[j] = red
+              data[j + 1] = rgb ? srgb(view.getFloat32(i + 4) * scale) : red
+              data[j + 2] = rgb ? srgb(view.getFloat32(i + 8) * scale) : red
+              if (alpha) data[j + 3] = Math.round(Math.min(1, Math.max(0, opacity)) * 255)
+            }
+            yield {
+              x: 0,
+              y: row.y - y,
+              width,
+              height: row.height,
+              stride: width * bytes,
+              format: pixelFormat,
+              data,
+            }
           }
-          yield {
-            x: 0,
-            y: row.y - y,
-            width,
-            height: row.height,
-            stride: width * bytes,
-            format: pixelFormat,
-            data,
-          }
-        }
-      },
-    }
+        },
+      }
+    },
   },
-}
+)

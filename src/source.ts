@@ -474,7 +474,10 @@ export const createImageSource = async (
     typeof input.read === 'function'
   )
     source = new ValidatedSource(input)
-  else throw invalidInput('Unsupported image input')
+  else
+    throw invalidInput(
+      'Pass a File, Blob, Uint8Array or ArrayBuffer. Open a URL with HttpRangeSource.open(url).',
+    )
 
   validateInputSize(source.size, limits)
   throwIfAborted(options.signal)

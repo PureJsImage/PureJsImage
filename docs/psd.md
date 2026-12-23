@@ -43,6 +43,13 @@ Files with 1, 8, 16 and 32 bits for each sample work. 32-bit samples can be brig
 part is cut off. Transparent parts stay transparent. Saved selections are not part of the picture, and
 `inspect` says how many there are. Spot colors are not drawn.
 
+Photoshop mixes white into partly transparent pixels in the finished picture. The reader takes
+that white out. Other programs can store the color directly. When the file does not name Adobe as
+the writer, the reader estimates which method was used. For a single plain RGB or gray layer that
+covers the canvas at 8 or 16 bits, it can compare a row with the layer. Pale colors can still look
+too dark. Check them against a PNG exported by the original program. The estimate applies only to
+the finished picture.
+
 ## A file without a finished picture
 
 Photoshop asks about "Maximize Compatibility" when it saves. Without it, the stored picture is blank
@@ -77,10 +84,26 @@ a page with no pixel layers has no dataset. The list skips it and the first repo
 file with 5,000 layers stays a short report: one pass reads the list in pieces of 4 KiB and keeps the
 place and name of each layer. The text and the effects are read for the 40 layers of the page.
 
+The first layer has index 0. Use its `dataset` to open it. Dataset 0 refers to the finished picture.
+Opacity and fill opacity run from 0 to 1. A missing fill opacity means 1.
+The report shortens names over 100 characters and text over 500. It lists up to ten enclosing groups.
+
 A layer is drawn alone, with its transparency and its mask. These parts are listed and not applied:
-opacity, blend mode, clipping, effects and a soft edge of the mask. The `changes` of `convert` then
+opacity, fill opacity, blend mode, clipping, effects and a soft edge of the mask. The `changes` of `convert` then
 have the code `PARTS_NOT_DRAWN`, and the message names each part. Text comes as the pixels that
 Photoshop stored. The library does not put layers together.
+
+Run this in Node.js from the built checkout. It needs a version after 0.29.0.
+
+```js
+import { convert, inspect } from 'purejsimage'
+
+const file = 'tests/fixtures/psd/layer-name-emoji.psd'
+const [layer] = (await inspect(file)).layers.items
+const png = await convert(file, { format: 'png', dataset: layer.dataset })
+console.log(layer.opacity, png.width, png.height) // 0.5 4 4
+console.log(png.report) // Lists the opacity left out of the PNG.
+```
 
 ## Use it as a codec
 
@@ -104,12 +127,17 @@ await writeFile('art.png', await image.keepIcc().png().toUint8Array())
 
 Rows are read and decoded in bands of up to 64. A thumbnail 400 pixels wide from a picture of 10,000 x
 10,000 pixels needed 13 to 63 MiB of memory above the running program, for files of 43 MB to 1.2 GB.
-A crop reads only its rows, except in files with ZIP, where the rows above it are unpacked too.
+In raw and PackBits files a crop normally decodes only its rows.
+The check for white can also sample rows across the picture, even for a small crop.
+
+ZIP needs `DecompressionStream` with deflate. If it is missing, save with PackBits (RLE) or
+without compression. ZIP works with one stream for the whole
+picture or one per channel, including files from ImageMagick. The reader tries one stream first.
+If it ends after one channel, the reader scans the compressed data with a 64 KiB buffer to
+find the other streams. It unpacks the rows above a crop too.
 
 ## Not supported
 
-- A merged picture with one ZIP stream per channel, as ImageMagick writes it. Save with
-  `-compress RLE` instead. ZIP with one stream for the whole picture works.
 - Writing PSD files.
 - Putting layers together, and drawing effects, adjustments, or text that has no stored pixels.
 - Smart objects open as the pixels that Photoshop drew. The file inside is not read.

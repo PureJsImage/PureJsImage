@@ -66,36 +66,36 @@ function bad(): never {
 }
 function facts(value: unknown): CopyFile {
   const {
-    file,
+    name,
     width,
     height,
-    bytes,
+    byteLength,
     format,
     jpegQuality,
     exifDate,
     originalDate,
-    frameNumber,
+    imageNumber,
     note,
   } = recordValue(value, 'file')
   const details = recordValue(value, 'file')
   const address = recordValue(details.picture, 'address')
   const { file: path, ...fields } = address
   const picture = { file: requiredString(path, 'file'), ...selection(fields) }
-  if (label(picture) !== file) bad()
+  if (label(picture) !== name) bad()
   return {
     picture,
     ...(details.reduced === true ? { reduced: true } : {}),
-    file: requiredString(file, 'name'),
+    name: requiredString(name, 'name'),
     width: positiveInteger(width, 'width'),
     height: positiveInteger(height, 'height'),
-    bytes: positiveInteger(bytes, 'size'),
+    byteLength: positiveInteger(byteLength, 'size'),
     format: requiredString(format, 'format'),
     ...(jpegQuality !== undefined ? { jpegQuality: positiveInteger(jpegQuality, 'quality') } : {}),
     ...(originalDate !== undefined
       ? { originalDate: requiredString(originalDate, 'original date') }
       : {}),
-    ...(frameNumber !== undefined
-      ? { frameNumber: finiteNumber(frameNumber, 'image number') }
+    ...(imageNumber !== undefined
+      ? { imageNumber: finiteNumber(imageNumber, 'image number') }
       : {}),
     ...(exifDate !== undefined ? { exifDate: requiredString(exifDate, 'date') } : {}),
     ...(note !== undefined ? { note: requiredString(note, 'note') } : {}),
@@ -106,10 +106,10 @@ export function index(value: unknown) {
   return value
 }
 export function readLink(value: unknown): CopyLink {
-  const { from, to, step, kind, reason, mirrored, inverted, scale, turn, same, share, corners } =
+  const { from, to, foundBy, kind, reason, mirrored, inverted, scale, turn, same, share, corners } =
     recordValue(value, 'link')
   if (
-    (step !== 'bytes' && step !== 'pixels' && step !== 'hash' && step !== 'locate') ||
+    (foundBy !== 'bytes' && foundBy !== 'pixels' && foundBy !== 'hash' && foundBy !== 'locate') ||
     (kind !== 'identical' &&
       kind !== 'equal-pixels' &&
       kind !== 'resized' &&
@@ -140,7 +140,7 @@ export function readLink(value: unknown): CopyLink {
   return {
     from: requiredString(from, 'from'),
     to: requiredString(to, 'to'),
-    step,
+    foundBy,
     kind,
     ...(reason !== undefined ? { reason: requiredString(reason, 'reason') } : {}),
     mirrored,

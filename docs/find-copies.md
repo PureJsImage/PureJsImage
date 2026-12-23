@@ -5,7 +5,8 @@
 [Try it in your browser](https://purejsimage.com/copies/), or run
 `purejsimage copies photos --index photos.index --sheet groups.png`.
 The command prints JSON. Each group starts on a new row of the gray contact sheet.
-Files appear in name order. No file gets a score for which one to keep.
+One run covers every pair, so do not compare again.
+Files appear in name order. The report does not pick one to keep.
 
 This needs a version after 0.29.0. In Node.js, put two copies of one image in a
 folder called `photos`. Save this as `copies.mjs` and run `node copies.mjs`.
@@ -24,9 +25,9 @@ console.log('Reused', report.reused)
 ```
 
 The two names should appear in one group with a `bytes` link. Run it again.
-The count of reused files should be two. You can also pass an array of paths.
+The count of reused files should be two. You can also pass a list of paths.
 Pass an `AbortSignal` as `signal` to cancel. The phases are `read`, `index`,
-`search` and `verify`. A run can skip phases.
+`search` and `verify`.
 
 ## Find one picture
 
@@ -63,10 +64,9 @@ also checks its group and links. A crop can lead to a whole photo with many
 more corners. The search can use those to find other versions.
 
 **Read `notes` before treating the list as complete.** The search checks up to
-32 candidates to the end. With more, it stops after several misses or 128
-candidates. If it skips candidates, the note says why, gives the count and a
-value for `maxChecks`. Set it to an integer from 1 to 1024 to keep checking up
-to that limit, even after misses. A tiny crop, a repeated pattern or an edit can
+32 candidates to the end. With more, it stops after several misses or at 128. `unchecked` says how many are left, and a note gives a value for
+`maxChecks`. Set it to 1 to 1024 to keep checking up to that
+limit, even after misses. A tiny crop, a repeated pattern or an edit can
 escape the index or fail the pixel check. Try a larger crop with distinctive
 details.
 
@@ -115,28 +115,28 @@ PDF pages start at one. Figures, layers and frames use the zero-based numbers
 from `inspect`. Dataset zero of a PSD is the finished picture. A scanned page
 appears once, as its page. DNG files use the camera preview or developed photo.
 
-Every file entry has a `picture`. Groups give the addresses in `pictures`.
-Names such as `paper.pdf#dataset=0` identify entries in `files` and links.
+Every entry in `files` has a `picture` and a `name` such as `paper.pdf#dataset=0`.
+Links use the names. A group has `names` and the addresses in `pictures`.
 Use an address in `of` or in the input list to select a particular picture.
 For example, `findCopies([{ file, dataset: 2 }], { of: crop })` checks just
 that figure. A bare PDF includes its scanned pages and the figures on other pages.
 Group and link names stay relative to the folder.
 
 A note names a file with more than 256 entries. Set `maxEntriesPerFile` or
-`--max-entries` up to 1024. For JPEGs above four megapixels, `reduced: true` means the decoder made a smaller picture. Those
-entries support byte and visual matches. Exact pixel matches require a full decode.
+`--max-entries` up to 1024. JPEGs over four megapixels and PDF pages over one
+are read smaller and have `reduced: true`. They match by bytes or view, not
+exact pixels.
 
 ## Read the links
 
-Check `failed` and `notes` first. The other files still get compared. Look in
-`files` for the dimensions, format and byte count. A standard JPEG quantization
-table can give an estimate in `jpegQuality`. When available, `exifDate` gives
-the original, digitized or modified time, in that order of preference. No time
-zone is assumed.
+Check `failed` and `notes` first. Other files still get compared. `files` has
+the dimensions, `format` and `byteLength`. A standard JPEG quantization table can
+give an estimate in `jpegQuality`. When known, `exifDate` gives the original,
+digitized or modified time, in that order. No time zone is assumed.
 
-Each entry in `links` names two files. Its `step` says what found the pair.
+Each entry in `links` names two files. Its `foundBy` says what found the pair.
 
-| Step | Evidence |
+| `foundBy` | Evidence |
 | --- | --- |
 | `bytes` | The files have the same SHA-256 digest. |
 | `pixels` | The dimensions, sample type, channel count and digest of decoded samples match. |
@@ -151,7 +151,8 @@ Its `kind` says how `from` relates to `to`. In `places`, `from` is the picture y
 | `reencoded`, `resized`, `edited` | The whole picture, saved again, at another size or with changes. |
 | `turned`, `mirrored` | Also turned or reflected. It can be a part of `to`. |
 | `inside` | `from` is a part of `to`. |
-| `shared` | Only a region of `from` is in `to`. A photo has this kind for its own crop. |
+| `contains` | Only in `places`: the file is a part of your picture. |
+| `shared` | Only a region of `from` is in `to`. In `links` a photo has it for its crop. |
 | `variant` | Details line up but pixels differ. |
 | `separate-shot` | Probably another photo of the scene. |
 

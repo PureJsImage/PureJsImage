@@ -10,16 +10,11 @@ interface Packed {
 // about half. The key is the small picture that stands in for it.
 const shelf = new WeakMap<Gray, { readonly picture: Packed; readonly patches?: Packed }>()
 
-/** What the samples to the left and above say about the next one. */
-function guess(data: Uint8Array, width: number, x: number, at: number) {
-  const left = data[at - 1] ?? 0
-  if (at < width) return x ? left : 0
-  const above = data[at - width] ?? 0
-  if (!x) return above
-  const corner = data[at - width - 1] ?? 0
-  if (corner >= Math.max(left, above)) return Math.min(left, above)
-  if (corner <= Math.min(left, above)) return Math.max(left, above)
-  return left + above - corner
+/** What the samples to the left, above and between them say about the next one. */
+function guess(left: number, above: number, corner: number) {
+  const most = Math.max(left, above),
+    least = left + above - most
+  return corner >= most ? least : corner <= least ? most : left + above - corner
 }
 
 /** Write each difference from the guess with few bits. Runs of 16 share the number of low bits. */
@@ -44,12 +39,18 @@ export function pack({ width, height, data }: Gray): Packed {
       held &= (1 << count) - 1
     }
   }
-  for (let y = 0, i = 0; y < height; y++)
+  for (let y = 0, i = 0; y < height; y++) {
+    let left = 0,
+      corner = 0
     for (let x = 0; x < width; ) {
       const length = Math.min(16, width - x)
       let sum = 0
       for (let j = 0; j < length; j++, x++, i++) {
-        const apart = (((data[i] ?? 0) - guess(data, width, x, i) + 128) & 255) - 128
+        const above = y ? Number(data[i - width]) : 0,
+          own = Number(data[i])
+        const apart = ((own - guess(left, above, corner) + 128) & 255) - 128
+        left = own
+        corner = above
         const value = apart < 0 ? -2 * apart - 1 : 2 * apart
         run[j] = value
         sum += value
@@ -64,15 +65,13 @@ export function pack({ width, height, data }: Gray): Packed {
         const value = Number(run[j])
         if (plain) write(value, 8)
         else {
-          for (let ones = value >> low; ones; ) {
-            const some = Math.min(ones, 16)
-            write((1 << some) - 1, some)
-            ones -= some
-          }
-          write(value & ((1 << low) - 1), low + 1)
+          let ones = value >> low
+          for (; ones > 15; ones -= 15) write(0x7fff, 15)
+          write((((1 << ones) - 1) << (low + 1)) | (value & ((1 << low) - 1)), ones + low + 1)
         }
       }
     }
+  }
   write(0, 7)
   return { width, height, bits: out.slice(0, at) }
 }
@@ -80,32 +79,41 @@ export function pack({ width, height, data }: Gray): Packed {
 export function unpack({ width, height, bits }: Packed): Gray {
   const data = new Uint8Array(width * height)
   let at = 0
+  // The last `count` bits of `held` are still to be read.
   let held = 0
   let count = 0
-  function read(wanted: number) {
-    while (count < wanted) {
-      held = (held << 8) | (bits[at++] ?? 0)
-      count += 8
-    }
-    count -= wanted
-    const value = held >> count
-    held &= (1 << count) - 1
-    return value
-  }
-  for (let y = 0, i = 0; y < height; y++)
+  for (let y = 0, i = 0; y < height; y++) {
+    let left = 0,
+      corner = 0
     for (let x = 0; x < width; ) {
-      const low = read(4)
+      for (; count <= 24; count += 8) held = (held << 8) | Number(bits[at++])
+      count -= 4
+      const low = (held >>> count) & 15
+      const mask = (1 << low) - 1
       for (const end = Math.min(width, x + 16); x < end; x++, i++) {
+        for (; count <= 24; count += 8) held = (held << 8) | Number(bits[at++])
         let value = 0
-        if (low === 8) value = read(8)
-        else {
-          while (read(1)) value++
-          value = (value << low) | read(low)
+        if (low < 8) {
+          let ones = Math.clz32(~(held << (32 - count)))
+          while (ones === count) {
+            value += ones
+            for (count = 0; count <= 24; count += 8) held = (held << 8) | Number(bits[at++])
+            ones = Math.clz32(~held)
+          }
+          value += ones
+          count -= ones + 1
+          for (; count < low; count += 8) held = (held << 8) | Number(bits[at++])
         }
-        const apart = value & 1 ? -(value + 1) / 2 : value / 2
-        data[i] = guess(data, width, x, i) + apart
+        count -= low
+        value = (value << low) | ((held >>> count) & mask)
+        const above = y ? Number(data[i - width]) : 0
+        // Even values are up from the guess, and odd ones down.
+        left = (guess(left, above, corner) + ((value >>> 1) ^ -(value & 1))) & 255
+        corner = above
+        data[i] = left
       }
     }
+  }
   return { width, height, data }
 }
 

@@ -73,7 +73,7 @@ export async function ask(
   const { inventory, count, sources } = await snapshot(wanted)
   if (inventory !== catalog.inventory) return
   throwIfAborted(options.signal)
-  options.onProgress?.({ phase: 'search', file: query.facts.file, completed: 1, total: 1 })
+  options.onProgress?.({ phase: 'search', file: query.facts.name, completed: 1, total: 1 })
   throwIfAborted(options.signal)
   const notes = catalog.notes.map((n) => n.message)
   const load = loader(sources, options, platform)

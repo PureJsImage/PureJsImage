@@ -350,6 +350,15 @@ export interface ImageCodec {
   ): Promise<ImageAnimationEncoder>
 }
 
+/**
+ * Adds facts to a codec. Bundlers cannot leave out an unused object that has a symbol as a key in its
+ * text. Call this with a PURE comment, so an app that uses another export of the module drops the codec.
+ *
+ * @internal
+ */
+export const withFacts = (facts: SourceFacts, codec: ImageCodec): ImageCodec =>
+  Object.assign(codec, { [sourceFacts]: facts })
+
 type PixelEncoder = NonNullable<ImageCodec['createEncoder']>
 type ResolvePixelEncoder = (current: PixelEncoder) => PixelEncoder
 export const jpegPixelEncoders = new WeakMap<ImageCodec, ResolvePixelEncoder>()

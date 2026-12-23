@@ -98,3 +98,74 @@ test('lists a faint layer after a page ending in empty layers', async ({ page })
   )
   expect(layer).toMatchObject({ index: 40, name: 'faint', opacity: 0.004 })
 })
+
+declare const convertPsd: typeof import('../src/convert/index.ts')
+
+test('reads a merged PSD with a ZIP stream per channel', async ({ page }) => {
+  await loadBundles(page, { convertPsd: 'src/convert/index.ts' })
+  const file = makePsd({
+    width: 2,
+    height: 1,
+    compression: 2,
+    separate: true,
+    planes: [1, 2, 3].map((n) => Uint8Array.of(n, 255 - n)),
+  })
+  const value = await page.evaluate(
+    async (bytes) => {
+      const result = await convertPsd.convert(Uint8Array.from(bytes), { format: 'png' })
+      return [...result.bytes]
+    },
+    [...file],
+  )
+  expect([...PNG.sync.read(Buffer.from(value)).data]).toEqual([1, 2, 3, 255, 254, 253, 252, 255])
+})
+
+test('keeps straight color in a pale layer and its merged ZIP picture', async ({ page }) => {
+  await loadBundles(page, { convertPsd: 'src/convert/index.ts' })
+  const planes = [200, 190, 180, 127].map((value) => Uint8Array.of(value))
+  const file = makePsd({
+    width: 1,
+    height: 1,
+    compression: 2,
+    separate: true,
+    transparent: true,
+    planes,
+    layers: [
+      {
+        name: 'L1',
+        width: 1,
+        height: 1,
+        channels: planes.map((p, i) => [i === 3 ? -1 : i, p] as const),
+      },
+    ],
+  })
+  const result = await page.evaluate(
+    async (bytes) => {
+      const { bytes: png, report } = await convertPsd.convert(Uint8Array.from(bytes), {
+        format: 'png',
+      })
+      return { png: [...png], report }
+    },
+    [...file],
+  )
+  expect([...PNG.sync.read(Buffer.from(result.png)).data]).toEqual([200, 190, 180, 127])
+  expect(result.report).toContain('mixed with white')
+})
+
+test('suggests PackBits if a browser cannot decompress a ZIP picture', async ({ page }) => {
+  await loadBundles(page, { convertPsd: 'src/convert/index.ts' })
+  const file = makePsd({
+    width: 1,
+    height: 1,
+    compression: 2,
+    planes: [1, 2, 3].map((value) => Uint8Array.of(value)),
+  })
+  const message = await page.evaluate(
+    async (bytes) => {
+      Object.defineProperty(globalThis, 'DecompressionStream', { value: undefined })
+      return convertPsd.convert(Uint8Array.from(bytes), { format: 'png' }).catch(String)
+    },
+    [...file],
+  )
+  expect(message).toMatch(/ImageError.*DecompressionStream.*PackBits/)
+})

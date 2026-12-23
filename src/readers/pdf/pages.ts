@@ -254,8 +254,19 @@ async function content(
         if (visible(state) && state.mode !== 3) page.text = true
       } else if (op === 'rg' || op === 'g' || op === 'k')
         state.color = file.nums(args, op === 'g' ? 1 : op === 'rg' ? 3 : 4)
-      else if (op === 'cs' || op === 'sc' || op === 'scn') state.color = []
-      else if (op === 'gs') {
+      else if (op === 'cs') {
+        const space = name(args[0])
+        state.color =
+          space === 'DeviceGray'
+            ? [0]
+            : space === 'DeviceRGB'
+              ? [0, 0, 0]
+              : space === 'DeviceCMYK'
+                ? [0, 0, 0, 1]
+                : []
+      } else if (op === 'sc' || op === 'scn') {
+        if (state.color.length) state.color = file.nums(args, state.color.length)
+      } else if (op === 'gs') {
         const gs = file.get(resources.get('ExtGState'))
         const entry = gs instanceof Map ? file.get(gs.get(name(args[0]) ?? '')) : null
         if (entry instanceof Map) {
@@ -375,6 +386,7 @@ function classify(file: File, page: Page, figures: Figure[]) {
     const [x, y, r, b] = bounds(fig)
     if (x >= r || y >= b) continue
     const [a, c, d, e] = fig.matrix
+    if (fig.stencil && !fig.color.length) return
     if (fig.unsafe || fig.scanIssue || !axisAligned(fig.matrix)) return
     const source = fig.source.dict
     const mask =

@@ -1,6 +1,7 @@
 import { type Gray, reduce } from '../locate/features.ts'
-import { type Picture, result } from '../locate/match.ts'
-import { verify } from '../locate/verify.ts'
+import { type Location, type Picture, result } from '../locate/match.ts'
+import { sample, verify } from '../locate/verify.ts'
+import type { Entry } from './types.ts'
 
 // Find unscaled crops with too few matching corners. At the first level
 // compare the whole template at every offset. Refine only its best position.
@@ -48,9 +49,75 @@ function position(p: Gray, w: Gray, x: number, y: number, radius: number) {
   return { score, x: bx, y: by }
 }
 
+// Working memory for pictures of 48 pixels a side, and 3 more for the edge of the sums.
+const twins = new Float64Array(48 * 48)
+const sums = new Int32Array(51 * 51),
+  squares = new Int32Array(51 * 51)
+const values = new Uint8Array(256),
+  places = new Uint16Array(256)
+const second = 2 ** 25
+
+/**
+ * The best `position` of a small picture anywhere in a picture of at most 48 pixels a side. Many
+ * pairs need it, so the sums of `w` come from a table, and a product serves two offsets at once.
+ */
 export function cropScore(p: Gray, w: Gray) {
   if (Math.min(p.width, p.height) < 7) return 0
-  return position(p, w, 0, 0, 48).score
+  const { width, height, data } = w
+  const step = Math.ceil(Math.max(p.width, p.height) / 16)
+  let n = 0,
+    a = 0,
+    aa = 0
+  for (let j = 0; j < p.height; j += step)
+    for (let i = 0; i < p.width; i += step) {
+      const u = Number(p.data[j * p.width + i])
+      values[n] = u
+      places[n++] = j * width + i
+      a += u
+      aa += u * u
+    }
+  const variance = n * aa - a * a
+  // Each entry holds the samples above and to the left of it in steps of `step`.
+  const line = width + step
+  sums.fill(0)
+  squares.fill(0)
+  for (let y = 0, i = 0; y < height; y++)
+    for (let x = 0, k = (y + step) * line + step; x < width; x++, i++, k++) {
+      const v = Number(data[i])
+      const up = k - step * line
+      twins[i] = v + second * Number(data[i + 1] ?? 0)
+      sums[k] = v + Number(sums[k - step]) + Number(sums[up]) - Number(sums[up - step])
+      squares[k] =
+        v * v + Number(squares[k - step]) + Number(squares[up]) - Number(squares[up - step])
+    }
+  const across = Math.ceil(p.width / step) * step,
+    down = Math.ceil(p.height / step) * step * line
+  let score = 0
+  for (let top = 0; top <= height - p.height; top++)
+    for (let left = 0; left <= width - p.width; left += 2) {
+      const from = top * width + left
+      let both = 0
+      for (let i = 0; i < n; i++)
+        both += Number(values[i]) * Number(twins[from + Number(places[i])])
+      const next = Math.floor(both / second)
+      for (let side = 0; side < 2 && left + side <= width - p.width; side++) {
+        const ab = side ? next : both - next * second
+        const k = top * line + left + side
+        const b =
+          Number(sums[k + down + across]) -
+          Number(sums[k + down]) -
+          Number(sums[k + across]) +
+          Number(sums[k])
+        const bb =
+          Number(squares[k + down + across]) -
+          Number(squares[k + down]) -
+          Number(squares[k + across]) +
+          Number(squares[k])
+        const s = (n * ab - a * b) / Math.sqrt(variance * (n * bb - b * b))
+        if (s > score) score = s
+      }
+    }
+  return score
 }
 
 export function crop(part: Picture, whole: Picture, ratio: number) {
@@ -141,6 +208,30 @@ export function wholeScore(p: Gray, w: Gray, mode: number) {
     if (passed < q) return false
   }
   return passed >= 3
+}
+
+/** Two pictures of the same size, or two scans of it, must also agree in three of their quadrants. */
+export function wholeFrame(a: Entry, b: Entry, { turn, mirrored, toWhole }: Location) {
+  const { width, height } = a.facts,
+    across = b.facts.width,
+    down = b.facts.height
+  if (Math.abs(turn) < 0.5 && width === across && height === down)
+    return wholeScore(a.gray, b.gray, Number(mirrored))
+  // Two scans differ by a small turn and by a few pixels.
+  const near = (p: number, q: number) => Math.abs(p - q) <= 0.02 * q
+  if (mirrored || Math.abs(turn) >= 2 || !near(width, across) || !near(height, down)) return true
+  const p = reduce(a.gray, 96),
+    w = reduce(b.gray, 96)
+  const moved = Uint8Array.from(p.data)
+  for (let y = 0; y < p.height; y++)
+    for (let x = 0; x < p.width; x++) {
+      const at = toWhole(((x + 0.5) * width) / p.width, ((y + 0.5) * height) / p.height)
+      const u = (at.x * w.width) / across - 0.5,
+        v = (at.y * w.height) / down - 0.5
+      if (u >= 0 && v >= 0 && u < w.width - 1 && v < w.height - 1)
+        moved[y * p.width + x] = Math.round(sample(w, u, v))
+    }
+  return wholeScore(p, { ...p, data: moved }, 0)
 }
 
 export function frame(part: Picture, whole: Picture, mode: number) {

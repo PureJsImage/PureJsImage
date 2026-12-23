@@ -10,11 +10,14 @@ import {
   normalizeScientificPlaneReadRequest,
   type ScientificDataset,
 } from '../scientific/dataset.ts'
+import { oneTileShape } from '../scientific/plane-storage.ts'
 import { arrayDocument, type ScientificOpenContext } from '../scientific/reader.ts'
 import { createImageSource, type ImageInput, readExactly, withSourceSession } from '../source.ts'
 import { File } from './pdf/file.ts'
 import { bounds, type Figure, type Page, type Picture, pageSize, readPages } from './pdf/pages.ts'
 import { compose, compressedRgb, decode, masked, plain, withOpacity } from './pdf/pixels.ts'
+import { composeReduced, reduceRows } from './pdf/reduced.ts'
+import { canReadRows, openRows } from './pdf/rows.ts'
 import { bad, bound, name } from './pdf/syntax.ts'
 
 export type { Page as PdfPage, Picture as PdfPicture }
@@ -67,6 +70,7 @@ function refuse(page: Page): never {
   )
 }
 interface Cache {
+  stream?: { owner: ScientificDataset; next: number; rows: Awaited<ReturnType<typeof openRows>> }
   owner?: ScientificDataset
   level?: number
   top?: number
@@ -86,6 +90,18 @@ function dataset(
   const direct = !page || (layers.length === 1 && plain(page, first))
   const mask = !page && masked(first)
   const { width, height } = page ? pageSize(page) : first
+  const byRow =
+    canReadRows(file, first) && (!page || (layers.length === 1 && plain(page, first, true)))
+  const forward = first.encoding === 'FlateDecode' || first.mask === 'FlateDecode'
+  const rowStorage = oneTileShape(width, 1, forward)
+  const storage = byRow
+    ? {
+        counts: rowStorage.counts,
+        // A smaller size is made from all rows at once.
+        plane: async (plane: Parameters<typeof rowStorage.plane>[0]) =>
+          plane.resolutionLevel ? undefined : rowStorage.plane(plane),
+      }
+    : undefined
   const color = file.get(first.source.dict.get('ColorSpace'))
   const jpeg =
     direct &&
@@ -106,7 +122,7 @@ function dataset(
       { id: 'b', name: 'Blue', kind: 'blue' },
       ...(mask ? [{ id: 'a', name: 'Alpha', kind: 'alpha' } as const] : []),
     ],
-    ...(jpeg
+    ...(jpeg || page
       ? {
           levels: [1, 2, 4, 8]
             .filter((n) => n === 1 || Math.max(width, height) >= n)
@@ -118,13 +134,14 @@ function dataset(
       : {}),
     capabilities: {
       regionReads: true,
-      resolutionLevels: jpeg,
+      resolutionLevels: jpeg || !!page,
       planeReads: { kind: 'ordered-axis-pairs', pairs: [['x', 'y']] },
     },
   })
 
   return {
     descriptor,
+    ...(storage && { storage }),
     async *readPlane(request) {
       const area = normalizeScientificPlaneReadRequest(descriptor, request)
       const { x, y, width: w, height: h, resolutionLevel: level, signal } = area
@@ -136,6 +153,49 @@ function dataset(
       const samples = mask ? 4 : 3
       const { maxPixels, maxWorkingBytes, maxDecodedBytes } = limits
       const max = Math.min(maxPixels, maxWorkingBytes / samples, maxDecodedBytes / samples)
+      const saved = cache.stream
+      delete cache.stream
+      const byRows = scale === 1 ? storage : undefined
+      const resume = byRows && saved?.owner === this && w === across && y >= saved.next
+      if (saved && !resume) await saved.rows.close()
+      if (byRows) {
+        bound(width * height <= Math.min(maxPixels, 24000000) && w * h * samples <= maxDecodedBytes)
+        const step = Math.min(128, Math.floor(Math.min(1 << 20, maxWorkingBytes) / (width * 8)))
+        bound(step >= 1)
+        delete cache.data
+        delete cache.alpha
+        if (cache.strips) await cache.strips.rows.return()
+        delete cache.strips
+        file.budget.bytes = 512 << 20
+        let rows = resume ? saved.rows : undefined
+        try {
+          if (!rows) {
+            rows = await openRows(file, first, !!page)
+            if (forward) byRows.counts.starts++
+          }
+          if (forward) byRows.counts.tiles += y - (resume ? saved.next : 0)
+          const format = { sampleType: 'uint8', channels: samples, planar: false } as const
+          for (let top = y; top < y + h; top += step) {
+            throwIfAborted(signal)
+            const count = Math.min(step, y + h - top)
+            const data = await rows.read(x, top, w, count, signal)
+            byRows.counts.tiles += count
+            throwIfAborted(signal)
+            yield { x, y: top, width: w, height: count, stride: w * samples, format, data }
+          }
+          if (forward && w === across && y + h < down && !cache.stream) {
+            cache.stream = { owner: this, next: y + h, rows }
+            rows = undefined
+          }
+        } catch (e) {
+          throwIfAborted(signal)
+          if (e instanceof ImageError) throw e
+          bad()
+        } finally {
+          await rows?.close()
+        }
+        return
+      }
       bound((crop ? w * h : across * down) <= max)
       const top = cache.top ?? 0
       let data =
@@ -178,9 +238,14 @@ function dataset(
             data = pixels
             cache.alpha = alpha
           } else
-            data = direct
-              ? (await decode(file, first, false, scale, region)).pixels
-              : await compose(file, page, layers)
+            data =
+              direct && (jpeg || scale === 1)
+                ? (await decode(file, first, false, scale, region)).pixels
+                : scale === 1
+                  ? await compose(file, page ?? bad(), layers)
+                  : storage && first.bits > 1
+                    ? await reduceRows(await openRows(file, first, true), first, scale, signal)
+                    : await composeReduced(file, page ?? bad(), layers, scale)
         } catch (e) {
           if (e instanceof ImageError) throw e
           bad()

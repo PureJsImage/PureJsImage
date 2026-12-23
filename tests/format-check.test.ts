@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { expect, it, vi } from 'vitest'
+import { checkDevelopment } from '../scripts/format-check/dng.ts'
 import { writerName } from '../scripts/format-check/files.ts'
 import { formats } from '../scripts/format-check/formats.ts'
 import { distance, Oracle, visibleRgb } from '../scripts/format-check/oracle.ts'
@@ -135,4 +136,90 @@ it('compares both bytes of a PSD sample as one number', () => {
   const a = Uint8Array.of(0, 255, 0, 0)
   const b = Uint8Array.of(1, 0, 0, 0)
   expect(distance(a, b, true)).toEqual({ max: 1, mean: 0.5 })
+})
+
+it('checks all PSD alpha bits even when colors can round', async () => {
+  const { alphaMatches } = await import('../scripts/format-check/psd.ts')
+  for (const depth of [4, 8]) {
+    const p = {
+      name: 'layer',
+      width: 1,
+      height: 1,
+      level: 0,
+      depth,
+      type: depth === 4 ? 'rgba8' : 'rgba16',
+      read: async function* () {},
+    }
+    const ref = new Uint8Array(depth)
+    const pixels = ref.slice()
+    pixels[0] = 1
+    expect(alphaMatches(p, pixels, ref)).toBe(true)
+    pixels[depth - 1] = 1
+    expect(alphaMatches(p, pixels, ref)).toBe(false)
+  }
+})
+
+it('compares irreversible HTJ2K at the sample depth and requires exact reversible samples', async () => {
+  const o = new Oracle('', Buffer.alloc(0))
+  await o.ht()
+  const p = {
+    name: 'image',
+    width: 1,
+    height: 1,
+    level: 0,
+    depth: 2,
+    type: 'uint16',
+    read: async function* () {},
+  }
+  for (const reversible of [0, 1]) {
+    vi.spyOn(o, 'python').mockReturnValue(Buffer.from([reversible, 0, 255]))
+    await o.compare?.(p, Uint8Array.of(1, 0))
+  }
+  expect(o.results.map((r) => [r.max, r.pass])).toEqual([
+    [1, true],
+    [1, false],
+  ])
+})
+
+it('counts the programs that wrote the test files by contents', async () => {
+  for (const [family, names] of Object.entries({
+    psd: { 'ordinary_normal.psd': 'psd-tools', 'gimp.psd': 'GIMP', 'im.psd': 'ImageMagick' },
+    openexr: {
+      'ffmpeg.exr': 'lavc',
+      'gimp.exr': 'GIMP',
+      'im.exr': 'ImageMagick',
+      'tiled.exr': 'OpenEXR tiled RGBA',
+      'uint.exr': 'imagecodecs',
+    },
+    htj2k: { 'tiles.jhc': 'Python tile writer' },
+  })) {
+    const f = formats[family]
+    if (!f) throw Error(family)
+    for (const [name, writer] of Object.entries(names)) {
+      const o = new Oracle('untitled', readFileSync(`tests/fixtures/format-check/${name}`))
+      expect(await writerName(f, o)).toBe(writer)
+    }
+  }
+})
+
+it('checks the last cropped DNG sample across row blocks with one level of rounding', async () => {
+  const oracle = new Oracle('camera.dng', Buffer.alloc(0))
+  vi.spyOn(oracle, 'python').mockReturnValue(Buffer.alloc(33 * 33 * 3))
+  for (const change of [1, 2]) {
+    await checkDevelopment(oracle, {
+      name: 'raw',
+      width: 34,
+      height: 2,
+      depth: 3,
+      level: 0,
+      type: 'rgb8',
+      async *read() {
+        const data = new Uint8Array(104)
+        yield { data, width: 34, height: 1, stride: 104 }
+        data[101] = change
+        yield { data, width: 34, height: 1, stride: 104 }
+      },
+    })
+  }
+  expect(oracle.results.map((r) => r.pass)).toEqual([true, false])
 })

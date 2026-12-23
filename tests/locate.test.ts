@@ -30,6 +30,13 @@ it('reports both pixel maps and keeps the matrix in JSON', async () => {
   expect(result.toPart(109, 31).y).toBeCloseTo(12, 0)
   expect(JSON.parse(JSON.stringify(result))).toMatchObject({ matrix: result.matrix, answer: 'yes' })
 })
+it('stops when the caller cancels', async () => {
+  const picture = await png(texture(1))
+  const reason = new Error('No longer needed')
+  const signal = AbortSignal.abort(reason)
+  await expect(locate(picture, { in: picture, signal })).rejects.toBe(reason)
+})
+
 it('reports a variant when the positions agree across an edited picture', async () => {
   const { part, whole } = editedPair(160, 30)
   const found = await locate(part, { in: whole })

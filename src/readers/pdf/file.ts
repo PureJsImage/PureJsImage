@@ -128,7 +128,15 @@ export class File {
         }
         d = dict(l.value())
         const hybrid = d.get('XRefStm')
-        if (hybrid !== undefined) await this.crossStream(integer(hybrid), entries)
+        if (hybrid !== undefined) {
+          // The table marks objects that only newer readers see as free. Its other entries count.
+          const hidden = new Map<number, Location>()
+          await this.crossStream(integer(hybrid), hidden)
+          for (const [id, loc] of hidden) {
+            const listed = entries.get(id)
+            if (!listed || ('offset' in listed && listed.offset < 0)) entries.set(id, loc)
+          }
+        }
       } else d = await this.crossStream(pos, entries)
       for (const [id, loc] of entries) if (!this.locations.has(id)) this.locations.set(id, loc)
       for (const [key, v] of d) if (!this.trailer.has(key)) this.trailer.set(key, v)
@@ -299,7 +307,12 @@ export class File {
       }
     return out
   }
-  async data(s: Stream, image = false, expected?: number, max = image ? 48 << 20 : 8 << 20) {
+  async data(
+    s: Stream,
+    image: boolean | 'rows' = false,
+    expected?: number,
+    max = image ? 48 << 20 : 8 << 20,
+  ) {
     const { dict: d, start } = s
     if (d.has('F')) throw unsupportedOperation('Export the external PDF stream into the file.')
     let b: Uint8Array
@@ -320,7 +333,12 @@ export class File {
     const filters = this.filters(d)
     if (this.security && !s.inline) b = await this.security.decrypt(s, b)
     for (const [i, filter] of filters.entries()) {
-      if (image && i === filters.length - 1 && imageFilters.includes(filter)) break
+      if (
+        image &&
+        i === filters.length - 1 &&
+        (imageFilters.includes(filter) || (image === 'rows' && filter === 'FlateDecode'))
+      )
+        break
       b = await decodeFilter(b, filter, this.params(d, i), max, expected)
       this.budget.charge(b.length)
     }

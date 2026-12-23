@@ -42,7 +42,7 @@ Chained after `openImage(file)` from `purejsimage`. See [blocks.md](blocks.md) a
 - evenLight(): Lighten shadows on paper while keeping the colors of photos.
 - pageFacts(): Estimate whether a page is empty or shows a spread.
 - straighten(): Turn lines up to 15 degrees back to horizontal.
-- flatten(corners): Fit the four corners of a page to the image rectangle.
+- rectify(corners): Fit the four corners of a page to the image rectangle.
 - expect(rows marked): Fail when a result is not as expected, so that a saved program can check new files.
 - table(), file(), pixels(), look(), results(): Results. explain(), toJSON(): The plan and the program.
 - folderSink(path), zarrStore(view): OME-Zarr in a folder, or calculated chunk by chunk. purejsimage/blocks.
@@ -64,7 +64,7 @@ From `purejsimage`, for a model that looks at pictures. See [view.md](view.md).
 
 - openView(file, for maxEdge maxTokens range component background store): An overview that a model gets without further shrinking. Also takes dataset axes at channel frame.
 - overview, hidden: The picture, and what cannot be seen in it.
-- zoom(x y width height): A part at full size. tiles(most): All parts.
+- zoom(x y width height): A part at full size. tiles(maxTiles): All parts.
 - toFile(x, y), fromFile(x, y): From a pixel of a picture to pixels of the file, and back.
 
 ## Find and compare

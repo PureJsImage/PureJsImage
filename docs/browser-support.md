@@ -206,8 +206,8 @@ const findCopies = createFindCopies({ codecs: [jpegCodec], readers: [pdfReader] 
 | One file for a browser, minified | JPEG only | Gzip | All formats |
 | --- | ---: | ---: | ---: |
 | `createInspect` for `inspect` | 230 KB | 84 KB | 4.0 MB |
-| `createLocate` for `locate` | 483 KB | 174 KB | 4.1 MB |
-| `createFindCopies` for `findCopies` | 522 KB | 191 KB | 4.2 MB |
+| `createLocate` for `locate` | 404 KB | 147 KB | 4.1 MB |
+| `createFindCopies` for `findCopies` | 447 KB | 166 KB | 4.2 MB |
 | `createOpenView` for `openView` | 557 KB | 206 KB | 4.4 MB |
 | `createConvert` for `convert` | 710 KB | 269 KB | 4.6 MB |
 

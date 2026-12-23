@@ -75,4 +75,4 @@ export const createTiffCodec = (options: Readonly<TiffCodecOptions> = {}): Image
   }
 }
 
-export const tiffCodec = createTiffCodec()
+export const tiffCodec = /* @__PURE__ */ createTiffCodec()

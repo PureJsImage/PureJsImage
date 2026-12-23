@@ -146,7 +146,7 @@ describe('commands for programs', () => {
     const asked = start('copies', at('same'), '--of', at('same/a.pgm'), '--max-checks', '1')
     expect(JSON.parse(asked.stdout)).toMatchObject({
       schemaVersion: 1,
-      notes: [expect.stringContaining('Use --max-checks 3 to check more')],
+      notes: [expect.stringContaining('Set --max-checks to 3 to check more')],
     })
     const found = start('locate', at('two.pgm'), at('twelve.pgm'))
     expect(JSON.parse(found.stdout)).toMatchObject({ schemaVersion: 1, answer: 'unclear' })

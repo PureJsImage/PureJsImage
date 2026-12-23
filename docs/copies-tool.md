@@ -20,7 +20,7 @@ Check the notes and unreadable files before using the result. **Check more** con
 with a higher limit when the search skips candidates. A tiny crop can be missed.
 Try a larger crop with more detail. Separate shots can look alike even at full size.
 
-The page accepts up to 8,192 files. It checks up to 256 pictures in each file, including
+The page accepts up to 8,192 files. It checks up to 1,024 pictures in each file, including
 PDF scans and figures, PSD layers and TIFF pages. The byte count is for the whole file.
 Save JSON for the full report or CSV for rows of files, links, places and notes.
 

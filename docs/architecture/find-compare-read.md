@@ -312,13 +312,13 @@ import { findCopies } from 'purejsimage'
 
 const result = await findCopies('photos', { index: 'photos.index' })
 result.groups[0]
-// { files: ['a.jpg', 'a-small.webp', 'poster.png'],
+// { names: ['a-small.webp', 'a.jpg', 'poster.png'],
 //   links: [{ from: 'a-small.webp', to: 'a.jpg', kind: 'resized', scale: 0.25, same: 1 },
 //           { from: 'a.jpg', to: 'poster.png', kind: 'inside', corners: [...], same: 0.98 }] }
 ```
 
 - Four steps from cheap to costly: equal bytes, equal pixels, the hash, then `locate` for the
-  candidates of an index. `kind` names the step and the change.
+  candidates of an index. `foundBy` names the step and `kind` the change.
 - It reports and never deletes, moves or picks "the best". It gives the facts for that choice:
   size, format, bytes and quality.
 - `index` keeps the work, so a second run reads only new and changed files. A browser passes `File`
@@ -413,7 +413,7 @@ openImage('scan.pdf', { page: 3 }).straighten().evenLight().threshold({ below: '
 2. **Layered scans.** Background, mask and foreground are put together at the size of the sharpest
    layer. That is one picture per page, as people see it.
 3. **Page clean-up as steps**, for photos of paper too: `straighten` (small angles), `evenLight`,
-   removal of specks and black borders, `flatten` for a page photographed at an angle, empty pages
+   removal of specks and black borders, `rectify` for a page photographed at an angle, empty pages
    and double pages.
 4. **JBIG2**, a decoder of its own that the PDF reader uses. None of the 62 files needs it, but scanned
    books do: two public botany books of 208 pages hold their text as JBIG2 masks over JPEG 2000.
@@ -647,6 +647,9 @@ With one creator for each function and JPEG only, the same day:
 | `openView` | 4,441 kB | 557 kB (206 kB), 692 kB with PDF |
 | `convert` | 4,553 kB | 710 kB (269 kB) |
 
+Since then `locate` and `findCopies` leave out the PNG and JPEG writers of `preview`. They take 404 kB (147 kB) and
+447 kB (166 kB).
+
 A bundler that splits files already does the right thing, because formats load on first use. Three things do not scale:
 
 - An app built as one file can choose formats for `convert`, `openImage` and `run` only. The other functions bring every format.
@@ -686,13 +689,15 @@ says which check failed. HEIC stays opt-in because of patents, whatever this tab
 
 #### Results of the format check
 
-[Run the check](format-check.md) on the materialized files. The extra five scan line images
-come from [OpenEXR](https://github.com/AcademySoftwareFoundation/openexr-images/tree/e38ffb0790f62f05a6f083a6fa4cac150b3b7452/ScanLines).
-The seven extra streams come from [OpenHTJ2K](https://github.com/osamu620/OpenHTJ2K/tree/dd0d5444f7116ae58e6fdf036681091cf1229cd2/tests/data).
+[Run the check](format-check.md) on the materialized files. The first run added five scan line images
+from [OpenEXR](https://github.com/AcademySoftwareFoundation/openexr-images/tree/e38ffb0790f62f05a6f083a6fa4cac150b3b7452/ScanLines).
+It also added seven streams from [OpenHTJ2K](https://github.com/osamu620/OpenHTJ2K/tree/dd0d5444f7116ae58e6fdf036681091cf1229cd2/tests/data).
 Both sets use BSD-3-Clause. Five streams vary the profile of one picture.
 
-The tables count distinct files by SHA-256. Writer counts use file metadata. A name can
-be absent or wrong. Regions count five seeded crops per plane at every exposed level.
+The new PSD, OpenEXR and HTJ2K runs use the [file sets listed here](format-check.md#file-sets).
+They count the files available for this run. The two extra sets above were unavailable.
+The tables count distinct files by SHA-256. Writer counts use metadata and records of how
+the samples were made. A name can be absent or wrong. Regions count five seeded crops per plane at every exposed level.
 Browser counts compare each of Chromium, Firefox and WebKit to Node. Limits give the
 extra peak resident bytes for a width near one billion. The limit is 67,108,864 bytes.
 After fixes, the affected files were checked again. No format passed every row.
@@ -701,49 +706,71 @@ After fixes, the affected files were checked again. No format passed every row.
 
 | Check | Result | Numbers | Date |
 | --- | --- | --- | --- |
-| Independent software | Failed | 11 of 41 exact with ImageMagick after ICC conversion. Another 18 differ by at most one sample unit | 2026-12-23 |
-| Real files | Failed | 25 opened. 23 name Photoshop and 2 have no writer name | 2026-12-23 |
+| Independent software | Passed | 46 of 46 explained. 17 exact, 18 more within one unit. Alpha exact throughout | 2026-12-23 |
+| Real files | Passed | 28 opened. Photoshop, Illustrator, GIMP, ImageMagick and psd-tools | 2026-12-23 |
 | Damaged files | Failed | No complete result for 200,000 PSD files | 2026-12-23 |
-| Regions | Passed | 205 of 205 on 22 merged pictures and 19 first pixel layers | 2026-12-23 |
-| Limits | Passed | 819,200 bytes | 2026-12-23 |
-| Browsers | Passed | 25 of 25 in each | 2026-12-23 |
-| Claims | Passed | 36 named cases passed | 2026-12-23 |
+| Regions | Passed | 230 of 230 on 25 merged pictures and 21 first pixel layers | 2026-12-23 |
+| Limits | Passed | 749,568 bytes | 2026-12-23 |
+| Browsers | Passed | 28 of 28 in each | 2026-12-23 |
+| Claims | Passed | 37 named cases passed | 2026-12-23 |
 | Review | Failed | No dated clearance for PSD | 2026-12-23 |
 
-The comparison covers merged pictures and the first layer with pixels. Some layer differences
-come from different choices about opacity. For example, ImageMagick applies 50% opacity to
-layer-name-emoji. The reader reports it separately. Lab and 32-bit layers need more checks.
+[All 41 original comparisons](format-check.md#psd-differences) include checks against
+ImageMagick, GIMP or LittleCMS. Opening a layer keeps its opacity and fill separate.
+ImageMagick wrote a merged picture with three ZIP streams. Each expands to 899 bytes.
 
 ##### DNG
 
 | Check | Result | Numbers | Date |
 | --- | --- | --- | --- |
-| Independent software | Failed | 29 of 29 sensor grids exact with tifffile. 14 of 29 developed pictures within 24 of 255 mean absolute RGB difference from LibRaw. Worst mean 85.44 | 2026-12-23 |
-| Real files | Failed | 29 opened. Four writers by software or maker, HDR+, Apple, Leica and Ricoh | 2026-12-23 |
+| Independent software | Passed | 37 of 37 sensor planes exact with tifffile. All 33 raw pictures within one level per channel at 1,089 points each | 2026-12-23 |
+| Real files | Passed | 33 opened. Six writers by software or maker, HDR+, Apple, Leica, Ricoh, Adobe DNG Converter and Pentax | 2026-12-23 |
 | Damaged files | Failed | No complete result for 200,000 DNG files | 2026-12-23 |
-| Regions | Passed | 145 of 145 on sensor values | 2026-12-23 |
-| Limits | Passed | 1,404,928 bytes | 2026-12-23 |
-| Browsers | Passed | 29 of 29 sensor grids in each | 2026-12-23 |
-| Claims | Passed | 10 named cases passed | 2026-12-23 |
+| Regions | Passed | 185 of 185 on sensor values | 2026-12-23 |
+| Limits | Passed | 1,028,096 bytes | 2026-12-23 |
+| Browsers | Passed | 33 of 33 sensor grids in each | 2026-12-23 |
+| Claims | Passed | 13 named cases passed | 2026-12-23 |
 | Review | Failed | No dated clearance for DNG | 2026-12-23 |
 
-Several phones name HDR+ as the writer. They count once. When the software tag has only
-a version number, the check uses the camera maker.
+HDR+ counts once across phones. Four additional CC0 files cover Pentax K-50,
+Apple ProRAW and the same Canon exposure converted by Adobe with lossless and lossy JPEG.
 
-Development used the raw reader and LibRaw with automatic brightening off. The camera
-preview is a third rendering. On dusk-merged, the means of the 128 by 128 RGB samples
-were 123 for the reader, 38 for LibRaw and 97 for the preview. The file specifies +2.05 EV
-baseline exposure. Check the exposure and tone settings before changing the reader.
+The previous mean difference from LibRaw passed only 14 of 29 pictures. It mixed
+camera exposure and tone choices with decoding errors. On the merged dusk photo,
+LibRaw with automatic brightening off averaged 37.8 out of 255. The preview averaged
+97.1. The file specifies +2.05 EV and a gain map. At the crop center the stored
+sample is 1144. After calibration and demosaicing the camera values are 0.00831,
+0.01245 and 0.00734. With white balance, the color matrix and exposure, linear
+sRGB is 0.10493, 0.04907 and 0.04231. Both calculations give RGB 91, 63, 58.
+
+The new check uses [the file tags and an independent calculation](format-check.md)
+to test raw development. It checks the crop dimensions and samples all four edges.
+Clipping above white before demosaicing fixed errors up to 36 levels on the Leica
+M10. Radial shading correction fixed errors up to 35 and 15 on two iPhones.
+
+We also compared all 33 pictures side by side with LibRaw and the 24 available
+previews. The default can use a smaller JPEG to guide exposure. On 156 by 120 RGB
+thumbnails the mean brightness differed from the preview by 1.75 levels on average
+and at most 8. The dusk photo averaged 104.3. Some shadows are lighter and some
+colors less vivid. Camera tone curves, local edits and profile look tables can differ.
+Use the raw reader for the recorded exposure alone.
+
+An outside review on 23 December 2026 compared 30,600 developed values of 40 generated pictures with NumPy, SciPy
+and Pillow, and 27,740 stored samples of two real files with tifffile. All agreed. It also built previews of other
+pictures that passed the brightness check. The check now samples even and odd rows, uses a grid of 16 by 16 areas
+and compares their order from dark to light. In 23 files the preview of the photo agreed by at least 0.912. Among 502 wrong
+pairs the highest was 0.726. The limit is 0.9, and a preview that fails leaves the recorded exposure. The report does
+not say how much the brightness changed.
 
 ##### OpenEXR
 
 | Check | Result | Numbers | Date |
 | --- | --- | --- | --- |
-| Independent software | Failed | 56 full size channels exact. Imagecodecs cannot check 6 subsampled or companion channels in 2 files. No UINT file in the set | 2026-12-23 |
-| Real files | Failed | 19 opened and 2 named deep data. No writer names found | 2026-12-23 |
+| Independent software | Passed | 58 exact. Imagecodecs checked 48 floating point channels and 4 UINT channels. OpenEXRCore checked 6 channels in two files with subsampling | 2026-12-23 |
+| Real files | Passed | 19 opened and 2 named deep data. FFmpeg, GIMP, ImageMagick, imagecodecs and the OpenEXR tiled RGBA writer | 2026-12-23 |
 | Damaged files | Failed | No complete result for 200,000 EXR files | 2026-12-23 |
-| Regions | Passed | 2,510 of 2,510 across 502 channel and level pairs | 2026-12-23 |
-| Limits | Passed | 872,448 bytes | 2026-12-23 |
+| Regions | Passed | 2,490 of 2,490 across 498 channel and level pairs | 2026-12-23 |
+| Limits | Passed | 856,064 bytes | 2026-12-23 |
 | Browsers | Passed | 19 pixel matches and 2 matching refusals in each | 2026-12-23 |
 | Claims | Passed | 6 named cases passed | 2026-12-23 |
 | Review | Failed | No dated clearance for OpenEXR | 2026-12-23 |
@@ -752,35 +779,61 @@ baseline exposure. Check the exposure and tone settings before changing the read
 
 | Check | Result | Numbers | Date |
 | --- | --- | --- | --- |
-| Independent software | Passed | OpenJPEG matched all 10 reversible files exactly. Of 11 irreversible files, 5 matched exactly and 6 differed by at most 1 | 2026-12-23 |
-| Real files | Failed | 21 opened. Four writers named in comments, OpenJPH, OpenHTJ2K, Grok and Kakadu | 2026-12-23 |
+| Independent software | Passed | OpenJPEG matched 14 reversible files exactly. All 9 irreversible files differed by at most one sample unit | 2026-12-23 |
+| Real files | Passed | 23 opened and 1 named Part 2 extensions. OpenJPH, OpenHTJ2K, Grok, Kakadu and a Python tile writer | 2026-12-23 |
 | Damaged files | Failed | No complete result for 200,000 HTJ2K files | 2026-12-23 |
-| Regions | Passed | 570 of 570 across 114 levels including full size | 2026-12-23 |
-| Limits | Passed | 1,392,640 bytes | 2026-12-23 |
-| Browsers | Passed | 21 of 21 in each | 2026-12-23 |
+| Regions | Passed | 655 of 655 across 131 levels including full size | 2026-12-23 |
+| Limits | Passed | 1,228,800 bytes | 2026-12-23 |
+| Browsers | Passed | 23 pixel matches and 1 matching refusal in each | 2026-12-23 |
 | Claims | Passed | 10 named cases passed | 2026-12-23 |
 | Review | Failed | No dated clearance for HTJ2K | 2026-12-23 |
 
-The reader now accepts the profile value 0x4003 in cpf_0000.j2c. All six levels agree
-with its four companion streams. The check for Part 2 extensions still applies.
+The Python writer sets the headers, tile order and quality layers. It uses OpenJPH
+packets, so the set covers four block encoders. The first run also checked profile
+0x4003 in cpf_0000.j2c. All six levels agreed with its four companion streams.
 
 ##### PDF
 
 | Check | Result | Numbers | Date |
 | --- | --- | --- | --- |
-| Independent software | Failed | Poppler agreed on 26 inventories, 6 masks, 19 of 20 first figures and 9 of 9 first scans within tolerance | 2026-12-23 |
+| Independent software | Passed | Poppler agreed on 26 inventories, 6 masks, 20 of 20 first figures and 9 of 9 first scans within tolerance | 2026-12-23 |
 | Real files | Passed | 26 opened, 9 producers | 2026-12-23 |
 | Damaged files | Failed | No complete result for 200,000 PDF files | 2026-12-23 |
 | Regions | Passed | 310 of 310 across 62 planes and levels | 2026-12-23 |
-| Limits | Passed | 1,302,528 bytes | 2026-12-23 |
+| Limits | Passed | 909,312 bytes | 2026-12-23 |
 | Browsers | Passed | 20 pixel matches and 6 files without figures in each | 2026-12-23 |
-| Claims | Passed | 17 named cases passed | 2026-12-23 |
+| Claims | Passed | 20 named cases passed | 2026-12-23 |
 | Review | Failed | No dated clearance for PDF | 2026-12-23 |
 
-The reader now reverses the lossy JPEG 2000 transform on the first three CMYK components.
-The PDFBox figure agrees with Poppler within one, with identical alpha. The JPEG in the
-rotated NASA scan differs by up to 6, above the limit of 3. Its mean difference is 0.00454.
-All eight lossless figures matched exactly after clearing hidden colors to white.
+The limit for JPEG remains three levels. All 573 channel errors above it in the
+rotated NASA scan were in the last column, x = 2381. The 4:2:2 interpolation used
+padding after chroma sample 1190. JPEG T.81 defines the component dimensions
+from the frame size and sampling factors. It leaves the choice of upsampling
+filter to the decoder. Repeating the last visible sample agrees with Poppler and
+Pillow. The maximum fell from 6 to 3 and the mean from 0.00454 to 0.00425.
+The PDFBox CMYK figure still agrees within one, with identical alpha.
+One inventory needed a longer local timeout for pdfimages.
+
+We checked all pages of 38 additional reports, including 11 files already in the
+primary set. These counts are separate. Of 2,275 figures, 1,730 lossless figures
+matched pdfimages exactly after setting hidden colors to white. All 224 masks
+matched. JPEG differed by at most three levels on 82 figures and JPEG 2000 by
+at most one on 462. These differences come from transform and color rounding.
+Nine Lab JPEGs needed the PDF white point, integer inverse transform and the
+same edge rule for subsampled RGB. They now differ by at most one. One DeviceN
+figure uses a tint function the reader cannot apply. It asks for a PDF program.
+
+All 679 scans met the mean limit of five against `pdftoppm -cropbox`. The worst
+mean was 4.667 on a white CalGray page. The reader and pdfimages give RGB
+255, 255, 255. The page renderer gives 255, 249, 247. A synthetic white page also
+shows a tint with CalGray and none with DeviceGray. On layered pages the two
+renderers sample fractional edges differently. Individual high contrast pixels
+can differ by 250 levels. The figure and mask checks compare pixels before placement.
+
+An outside review on 23 December 2026 checked 475 pages and 1,814 placements of 11 files with Poppler. All agreed. Of 29
+generated pages, 24 agreed with Poppler. The other five were one-bit strips, an Indexed picture, a tiny picture in an
+object stream, two strips and a hybrid file. Ghostscript matched all five exactly. The hybrid file broke the
+rules for its table. It is now laid out as Word writes it, and Poppler reads it too.
 
 ### 12. Checks that follow the change
 
@@ -806,8 +859,8 @@ The design:
 
 1. **One recorder for every kind of check**: test files, browser test files, codec corpus runs, package and integration checks.
    A check has a name and the list of what it read.
-2. **The list is made on `main`** by the nightly full run, and brought up to date after a merge. It is stored in the
-   cache of Actions, not in the repository. Pull requests only read it, so a pull request from a fork cannot change it.
+2. **The list is made on `main`** by the first full run, and brought up to date after each merge. The nightly run uses larger
+   inputs, so it does not change the list. The list is stored in the cache of Actions, not in the repository. Pull requests only read it, so a pull request from a fork cannot change it.
 3. **A pull request compares itself with the commit of that list** and runs the checks whose files differ. Types, style and
    generated files are always checked, because that takes about a minute.
 4. **Some files select everything**: the lock file when a dependency changed, the test and compiler settings, the Node version, and the
@@ -824,6 +877,22 @@ Done when:
   way round.
 - A pull request with a small change is done in 5 minutes. PR 117 took 7.5 minutes on 38 jobs.
 - Large and shared changes still run everything that they can reach, and the nightly run still covers all of it.
+
+Built on 23 December 2026. The [CI guide](../ci.md) explains it. Measured with 710 recorded test files and 49 of 182 browser specs:
+
+| Edit | Test files | Test time | Browser specs |
+| --- | --- | --- | --- |
+| A word in `docs/pdf.md` | 1 | 1 s | 0 |
+| `src/readers/pdf/pages.ts` | 15 | 110 s | 6 |
+| `src/copies/search.ts` | 14 | 79 s | 4 |
+| `src/codecs/jpegxl-decode.ts` | 123 | 803 s | 14 |
+| Style in the homepage | 4 | 3 s | 1 |
+| `src/errors.ts` | 652 | 2,041 s | 47 |
+
+Before, each of these edits also ran every browser spec in three browsers. A second agent then tried to break the selection with
+28 real edits and repaired seven holes. A damaged, missing or incomplete list runs everything. Not proven yet: the cache, the
+recording inside the browser containers and the first list on `main`. These need a real run on GitHub. The first pull
+request and the first push to `main` still run everything.
 
 ## Changes to earlier plans
 
