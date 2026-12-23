@@ -386,7 +386,9 @@ export async function program(
           } else if (outline?.length) {
             const at = x || y ? translate(m, -x, -y) : m
             const drawn = s.mode ? glyphPath(outline, at, s.flat, room) : undefined
-            const shape = drawn ? drawn.fill(room) : glyphs.fill(outline, at, s.flat, room)
+            const shape = drawn
+              ? drawn.fill(room)
+              : glyphs.fill(outline, at, s.flat, room, s.font.height)
             const stroke =
               drawn && (s.mode % 4 === 1 || s.mode % 4 === 2)
                 ? drawn.stroke(room, s, true)
@@ -540,7 +542,11 @@ export async function program(
         case 's':
           if (op === 's' || op.startsWith('b')) path.close()
           if (shown) {
-            if (op !== 'n' && op !== 'S' && op !== 's') add(s, path.fill(room, op.endsWith('*')))
+            if (op !== 'n' && op !== 'S' && op !== 's') {
+              const shape = path.fill(room, op.endsWith('*'))
+              if (shape.rectangle && !pending) shape.snapRule()
+              add(s, shape)
+            }
             if ('BbSs'.includes(op[0] ?? '')) add(s, path.stroke(room, s), true)
           }
           if (pending) {

@@ -2,6 +2,7 @@ import type { Outline } from '../../text/outlines.ts'
 
 export interface Program {
   readonly count: number
+  readonly height?: number
   readonly encoding?: readonly string[]
   readonly names?: ReadonlyMap<string, number>
   readonly cids?: Uint16Array

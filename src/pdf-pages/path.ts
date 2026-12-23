@@ -42,6 +42,18 @@ export class Edges {
   top = Infinity
   bottom = -Infinity
   odd = false
+  // Tables often use narrow filled rectangles for their borders.
+  // Match the same rule drawn with a pen. The rectangle scanner only
+  // reads the bounds, so leave the original path for strokes and clips.
+  snapRule() {
+    const w = this.right - this.left,
+      h = this.bottom - this.top
+    if (Math.min(w, h) > 4 || Math.max(w, h) < 8) return
+    this.left = Math.round(this.left)
+    this.top = Math.round(this.top)
+    this.right = Math.max(this.left + 1, Math.round(this.right))
+    this.bottom = Math.max(this.top + 1, Math.round(this.bottom))
+  }
   get rectangle() {
     const d = this.data
     return (

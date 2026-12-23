@@ -318,6 +318,7 @@ export async function openPageFont(
   const resultFont: PageFont & { substitute?: string } = {
     vertical,
     label,
+    ...(face?.height && { height: face.height }),
     missingMap: !!(cmap?.missing || toUnicode?.missing),
     ascent: typeof ascent === 'number' && ascent > 0 && ascent < 3000 ? ascent / 1000 : 0.8,
     descent:

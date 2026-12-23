@@ -121,7 +121,9 @@ export function program(bytes: Uint8Array): Program {
   if (t.u8(0) === 1) return compact(t)
   if (t.u32(0) !== 65536 && t.tag(0) !== 'true' && t.tag(0) !== 'OTTO') bad()
   const all = tables(t)
-  const units = all.get('head')?.u16(18) ?? 1000
+  const head = all.get('head')
+  const units = head?.u16(18) ?? 1000
+  const height = head && head.length >= 44 ? (head.i16(42) - head.i16(38)) / units : 0
   const metrics = all.get('hhea')?.u16(34) ?? 0
   const hmtx = all.get('hmtx')
   if (units < 16 || units > 16384) bad()
@@ -131,7 +133,7 @@ export function program(bytes: Uint8Array): Program {
       cff,
       metrics && hmtx ? (id) => hmtx.u16(Math.min(id, metrics - 1) * 4) / units : undefined,
     )
-    return { ...face, ...lookup(all.get('cmap'), face.count) }
+    return { ...face, height, ...lookup(all.get('cmap'), face.count) }
   }
   const maxp = required(all, 'maxp'),
     count = maxp.u16(4)
@@ -174,6 +176,7 @@ export function program(bytes: Uint8Array): Program {
   const budget = new WorkBudget()
   return {
     count,
+    height,
     ...lookup(all.get('cmap'), count, all.get('post')),
     draw(id) {
       const outline = face.outline(id, budget)

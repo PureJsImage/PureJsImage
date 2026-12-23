@@ -30,6 +30,8 @@ export interface PageGlyph {
 /** One font of the resources of a page. */
 export interface PageFont {
   readonly label?: string
+  /** Height of the font box in em units. */
+  readonly height?: number
   readonly ascent?: number
   readonly descent?: number
   readonly missingMap?: boolean

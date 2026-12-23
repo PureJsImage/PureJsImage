@@ -65,11 +65,14 @@ export class Glyphs {
   private scanner = new Scanner(128, 128)
   private left = 4 << 20
 
-  fill(outline: Outline, [a, b, c, d, x, y]: Matrix, error: number, room: Room) {
+  fill(outline: Outline, [a, b, c, d, x, y]: Matrix, error: number, room: Room, height = 0) {
     // Matrix products can put an integral baseline just below the pixel.
     const px = Math.floor(x + 1e-8),
       py = Math.floor(y + 1e-8)
-    const fraction = Math.hypot(c, d) > 32 ? 0 : Math.floor((x - px + 1e-8) * 4) / 4
+    // Large font boxes use a whole pixel origin. A math font can have
+    // ascenders and descenders several times the nominal size.
+    const size = Math.hypot(c, d)
+    const fraction = size > 32 || size * height > 50 ? 0 : Math.floor((x - px + 1e-8) * 4) / 4
     const key = [a, b, c, d, fraction, error].join(',')
     let sizes = this.masks.get(outline)
     let shape = sizes?.get(key)
