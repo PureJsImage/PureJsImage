@@ -20,6 +20,8 @@ describe('CI on pull requests and pushes', () => {
     expect(select(names, undefined, []).skipped).toEqual([])
     expect(select(names, store, [], 'full').skipped).toEqual([])
     expect(otherChecks(['src/readers/pdf/file.ts']).formats).toEqual([])
+    expect(otherChecks(['docs/ci.md']).pack).toBe(false)
+    expect(otherChecks(['docs/locate.md']).pack).toBe(true)
   })
   it('keeps dependency versions and ignores only package versions and scripts', () => {
     expect(settings('package.json', '{"scripts":{"build":"a"},"version":"1"}')).toEqual({})

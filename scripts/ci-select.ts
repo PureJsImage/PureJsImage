@@ -1,5 +1,6 @@
 import { matchesGlob } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
+import packageJson from '../package.json' with { type: 'json' }
 import { record } from './ci-reuse.ts'
 import { git, type Store } from './ci-store.ts'
 
@@ -132,7 +133,8 @@ export function otherChecks(paths: string[], full?: string) {
     'test-fixtures/',
     'examples/',
     'README.md',
-    'docs/',
+    'LICENSE',
+    ...packageJson.files,
     'capabilities/',
   ]
   const integrations = check('Integrations', [...pkg, 'docs-astro/public/'])

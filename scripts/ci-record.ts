@@ -207,7 +207,7 @@ export function startRecording(
   if (streaming) save(0)
   else if (!nested) {
     // Vitest can skip the entire file without running afterAll.
-    write(join(dir, `${id}.json`), JSON.stringify({ test, reads: [test, '/'], ms: 1 }))
+    write(join(dir, `${id}.json`), JSON.stringify({ test, reads: [test, 'src/'], ms: 1 }))
   }
   return { read, reads, save, fallback, usedEsbuild: () => service }
 }
