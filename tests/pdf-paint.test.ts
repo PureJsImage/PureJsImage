@@ -263,3 +263,11 @@ it('keeps the page visible through a picture with only the None ink', async () =
   )
   expect(page.at()).toBe(0xff0000)
 })
+
+it('uses the initial black ink of named CMYK and resolves short resource names', async () => {
+  const resources = '/ColorSpace<</Ink/DeviceCMYK/G/DeviceRGB>>'
+  const black = await read(pageFile(`/Ink cs ${full}`, resources))
+  expect(black.at()).toBe(0x231f20)
+  const green = await read(pageFile(`/G cs 0 1 0 sc ${full}`, resources))
+  expect(green.at()).toBe(0x00ff00)
+})

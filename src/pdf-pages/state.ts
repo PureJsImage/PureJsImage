@@ -158,25 +158,24 @@ export async function inkSpace(file: File, res: Dict, space: string): Promise<In
   const custom = standard && table instanceof Map && table.has(defaultName)
   if (standard && !custom) return { space, rgb: space === 'DeviceCMYK' ? paint([0, 0, 0, 1]) : 0 }
   try {
-    const value = file.get(table instanceof Map ? table.get(space) : undefined)
+    const key = custom ? defaultName : space
+    const value = file.get(table instanceof Map ? table.get(key) : undefined)
     const base =
       Array.isArray(value) && name(file.get(value[0])) === 'Pattern' ? file.get(value[1]) : null
     if (space === 'Pattern' || name(value) === 'Pattern')
       return { space, rgb: 0, issue: 'Pattern has no paint' }
-    const spec = await spaceOf(
-      file,
-      new Map([['ColorSpace', base ?? { name: custom ? defaultName : space }]]),
-      res,
-    )
+    const color = base ?? value ?? { name: key }
+    const spec = await spaceOf(file, new Map([['ColorSpace', color]]), res)
     const values = Array<number>(spec.channels).fill(0)
     if (spec.tint) values.fill(1)
+    else if (spec.kind === 'cmyk' && !spec.profile) values[3] = 1
     return setInk(
       {
         space,
         rgb: 0,
         channels: spec.channels,
         convert: colorConverter(spec),
-        none: noInk(file, res, base ?? { name: space }),
+        none: noInk(file, res, color),
       },
       values,
     )
