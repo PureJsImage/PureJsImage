@@ -21,6 +21,7 @@ function gradient(
   type: number,
   values: Float64Array,
   color: () => number,
+  room: Room,
 ): Paint {
   const back =
     inverse(type === 1 && d.has('Matrix') ? multiply(m, file.nums(d.get('Matrix'), 6)) : m) ?? bad()
@@ -46,6 +47,12 @@ function gradient(
   function valid(t: number) {
     return Number.isFinite(t) && (t >= 0 || before) && (t <= 1 || after) && r0 + t * dr >= 0
   }
+  // Axis-aligned ramps repeat the same input on each row or column.
+  // Keep exact inputs so a sharp transition never moves to a nearby sample.
+  const slots = type === 2 ? 2048 : 0
+  room.take(slots * 12)
+  const keys = new Float64Array(slots).fill(NaN),
+    colors = new Uint32Array(slots)
   return (_, dst) => {
     const { x, y, width, height } = dst.area
     for (let j = 0, k = 0; j < height; j++) {
@@ -80,7 +87,17 @@ function gradient(
           if (!valid(t)) continue
           values[0] = lo + (hi - lo) * Math.min(1, Math.max(0, t))
         }
-        pixel(dst, k, color())
+        if (type === 2) {
+          const key = Number(values[0])
+          const slot =
+            ((dy === 0 && back[0] === 0) || (dx === 0 && back[2] === 0) ? y + j : x + i) &
+            (slots - 1)
+          if (keys[slot] !== key) {
+            colors[slot] = color()
+            keys[slot] = key
+          }
+          pixel(dst, k, Number(colors[slot]))
+        } else pixel(dst, k, color())
       }
     }
   }
@@ -125,7 +142,7 @@ export async function shading(
   const shape = bbox ? rectangle(m, x, y, r - x, t - y).fill(room) : undefined
   const paint =
     type <= 3
-      ? gradient(file, d, m, type, values, color)
+      ? gradient(file, d, m, type, values, color, room)
       : await (await import('./mesh.ts')).mesh(file, obj ?? bad(), m, type, values, color, room)
   layer.paint = (painter, dst, space) => {
     const { width, height, x, y } = dst.area
