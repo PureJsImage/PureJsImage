@@ -620,8 +620,9 @@ where two new parts meet. So this milestone checks and hardens what is there.
 6. **The front door.** The homepage shows the three new tools and one example that uses several functions together,
    and links the results of milestone 8.
 
-Reading frames of a video stays out. Rendering whole PDF pages is a cycle of its own. The maintainer approved its start on 23 December
-2026. It is built on the branch `pdf-pages`, with its own plan `docs/architecture/pdf-pages.md`, and it is not part of this release.
+Reading frames of a video stays out. Rendering whole PDF pages has its own plan, `docs/architecture/pdf-pages.md`. The maintainer
+approved its start on 23 December 2026 and decided the same day that it ships in this release, because each release takes long.
+It stays an import of its own, so an app that draws no pages carries none of it.
 
 **State on 23 December 2026.**
 
@@ -1043,7 +1044,7 @@ submission or a reason to leave it out.
 - Running or calling a model, text recognition, and an MCP server beyond the notes in the package.
 - Depth maps and other extras of HEIC. HEIC stays experimental and opt-in.
 - Removing print that shows through from the back of a page.
-- A layer editor, and GPU code across the library. A renderer for PDF pages follows on its own branch, see milestone 10.
+- A layer editor, and GPU code across the library.
 - Finding the same person, or the same object from another side. `locate` finds the same picture.
 
 ## Risks

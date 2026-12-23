@@ -1,7 +1,7 @@
 # Draw a complete PDF page
 
-Status: approved on 23 December 2026, started on the branch `pdf-pages`. It is not part of the next release unless the
-maintainer decides so. The branch starts from `inprogress-30`.
+Status: approved on 23 December 2026 and merged into `inprogress-30`. It ships in 0.30.0 by decision of the maintainer.
+Milestone 5, the public import and the command, is the last part.
 
 ## Summary
 
