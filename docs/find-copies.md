@@ -2,7 +2,8 @@
 
 ## Quick Answer
 
-Run `purejsimage copies photos --index photos.index --sheet groups.png`.
+[Try it in your browser](https://purejsimage.com/copies/), or run
+`purejsimage copies photos --index photos.index --sheet groups.png`.
 The command prints JSON. Each group starts on a new row of the gray contact sheet.
 Files appear in name order. No file gets a score for which one to keep.
 

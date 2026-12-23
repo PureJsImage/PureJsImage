@@ -12,14 +12,17 @@ import {
   selector,
   viewCode,
 } from './controls.ts'
+import { startCopies } from './copies.ts'
 import { explainError } from './errors.ts'
+import { receivePair } from './pair.ts'
 import { centered, clear, showChanges, showPhoto } from './panels.ts'
 import type { Address, PictureCalls } from './work.ts'
 
 export function start() {
   const view = element('main').dataset.mode === 'view'
   const controls = byId('controls', HTMLFieldSetElement)
-  const mode = view ? undefined : byId('mode', HTMLSelectElement)
+  const copies = element('main').dataset.mode === 'copies'
+  const mode = view || copies ? undefined : byId('mode', HTMLSelectElement)
   const progress = document.querySelector('progress')
   const answer = element('answer')
   const technical = byId('technical', HTMLDetailsElement)
@@ -37,6 +40,7 @@ export function start() {
   let reading: string | undefined
   let pending: File | undefined
   let ignore: Area[] = []
+  let submit: (area: Area) => void = () => {}
   let canRun = false
   let size = { width: 0, height: 0 }
 
@@ -56,7 +60,9 @@ export function start() {
     element('stop').hidden = !value
     if (progress) progress.hidden = !value
   }
+  let dispose = () => {}
   function stop() {
+    dispose()
     loading?.abort()
     worker?.close()
     worker = undefined
@@ -68,6 +74,7 @@ export function start() {
     element('choose').focus({ preventScroll: true })
   }
   function problem(error: unknown) {
+    dispose()
     clear()
     const text = error instanceof Error ? error.message : String(error)
     const explanation = explainError(text, reading)
@@ -82,6 +89,7 @@ export function start() {
     if (controls.disabled) return
     const focused = document.activeElement
     if (!keep) {
+      dispose()
       submit = () => {}
       // Comparisons hold no open file. Keep the loaded readers when a tolerance changes.
       if (view) {
@@ -97,12 +105,14 @@ export function start() {
     reading = undefined
     message.className = ''
     busy(true)
-    say('Opening pictures…')
+    const previous = message.textContent
+    say(copies && keep ? 'Reading the matching area…' : 'Opening pictures…')
     loading = new AbortController()
     const { signal } = loading
     try {
       worker ??= new Client()
       await task(worker, signal)
+      if (copies && keep && !signal.aborted) say(previous ?? '')
     } catch (e) {
       if (!signal.aborted) {
         worker?.close()
@@ -116,6 +126,14 @@ export function start() {
           focused.focus({ preventScroll: true })
       }
     }
+  }
+
+  if (copies) {
+    element('stop').onclick = stop
+    dispose = startCopies(job, say, () => {
+      canRun = true
+    })
+    return
   }
 
   async function overview(client: Client, address: Address) {
@@ -155,7 +173,6 @@ export function start() {
     })
   }
 
-  let submit: (area: Area) => void = () => {}
   async function render(client: Client) {
     const first = selections[0]?.()
     if (!first) throw new Error('Choose a file first.')
@@ -177,7 +194,11 @@ export function start() {
       after,
       options: {
         ...(input('align').checked ? { align: 'auto' } : {}),
-        ...(fixed ? { tolerance: input('tolerance').valueAsNumber } : {}),
+        ...(fixed
+          ? { tolerance: input('tolerance').valueAsNumber }
+          : mode?.value === 'exact'
+            ? { tolerance: 0 }
+            : {}),
         ...(ignore.length ? { ignore } : {}),
       },
     }
@@ -205,7 +226,11 @@ export function start() {
         : 'Compared without automatic alignment.',
     )
   }
-  function open(get: (signal: AbortSignal) => Promise<readonly LocalFile[]>) {
+  if (!view)
+    receivePair((a, b) =>
+      open(async () => [a, b].map(({ file }) => ({ name: file.name, input: file })), [a, b]),
+    )
+  function open(get: (signal: AbortSignal) => Promise<readonly LocalFile[]>, pair?: Address[]) {
     void job(async (client, signal) => {
       canRun = false
       selections = []
@@ -228,14 +253,14 @@ export function start() {
       const info = await read(first)
       const other = second ? await read(second) : info
       pending = undefined
-      selections.push(selector(first, info, view ? 'File' : 'Before', false))
+      selections.push(selector(first, info, view ? 'File' : 'Before', false, pair?.[0]))
       if (!view && !second && info.choices.length < 2 && !info.pages) {
         pending = first
         addresses.append(button('Choose a second file', () => files.click()))
         say('Choose or drop the second file to compare it with this one.')
         return
       }
-      if (!view) selections.push(selector(second ?? first, other, 'After', !second))
+      if (!view) selections.push(selector(second ?? first, other, 'After', !second, pair?.[1]))
       canRun = true
       await render(client)
     })

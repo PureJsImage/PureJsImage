@@ -242,8 +242,9 @@ test('the smaller JPEG shows three edits even when almost every pixel differs', 
     await expect(page.locator(`#${id}`)).toContainText('after-small.jpg')
     await expect(page.locator(`#${id}`)).not.toContainText('tolerance')
   }
-  await mode.selectOption('fixed')
+  await mode.selectOption({ label: 'Every difference' })
   await ready(page)
+  await expect(page.locator('#tolerance')).toBeHidden()
   await expect(headline).toHaveText('99.936% of pixels changed')
   for (const id of ['code', 'command'])
     await expect(page.locator(`#${id}`)).toContainText('"tolerance": 0')

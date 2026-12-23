@@ -6,6 +6,7 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Added
 
+- [Find copies in your browser](docs/copies-tool.md). Search a folder for a picture, zoom into a match and save the list as CSV or JSON.
 - See [what a model sees](docs/view-tool.md) and [what changed](docs/compare-tool.md) in your browser. Find edits through JPEG noise by default or set a fixed tolerance. Save the pictures and comparison table locally.
 - [Compare pictures](docs/locate.md#compare-after-alignment) to find local edits after resizing or compression. Set `tolerance: 0` to see every pixel difference. `purejsimage compare` takes `--align auto` and `--tolerance`.
 - [Find copies](docs/find-copies.md) in a folder, PDF, PSD or TIFF. Ask where a picture occurs with `findCopies(folder, { of, index })`. Open a match with `openView(place.picture)`. Check `notes` for skipped candidates and `links` for likely separate shots. `purejsimage copies FOLDER --of PICTURE` answers the same question in a shell, and `--sheet` writes a contact sheet.

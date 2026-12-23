@@ -14,7 +14,7 @@ Almost every pixel differs, but three changes stand out. Look for the light, win
 **Automatic** estimates noise from compression and resizing in 8-bit color and gray pictures.
 When it finds noise, the list and the difference picture show only the places that stand out.
 The percentage still counts every difference. Sharp edges can look changed and small edits can
-be lost. Choose **Fixed** and enter zero to see every difference.
+be lost. Choose **Every difference** to turn the estimate off, or **Fixed** to set your own limit.
 
 Choose a changed place to outline it in both pictures. The table lists up to five
 of the largest changes. Red shows a higher value in After and blue a lower one.

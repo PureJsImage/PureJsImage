@@ -4,7 +4,7 @@ import { draw, element, mark, setBox } from './controls.ts'
 import type { PictureCalls, Point } from './work.ts'
 
 const urls = new Set<string>()
-function url(blob: Blob) {
+export function url(blob: Blob) {
   const value = URL.createObjectURL(blob)
   urls.add(value)
   return value
@@ -15,7 +15,7 @@ export function clear() {
   element('answer').hidden = true
   for (const id of ['summary', 'panels', 'places', 'skips', 'report']) element(id).replaceChildren()
 }
-const save = (href: string, download: string, label: string) =>
+export const save = (href: string, download: string, label: string) =>
   h('a', { class: 'button', href, download }, icon('download'), label)
 function panel(title: string, src: string, width: number, height: number) {
   const img = h('img', { src, alt: title, draggable: 'false' })

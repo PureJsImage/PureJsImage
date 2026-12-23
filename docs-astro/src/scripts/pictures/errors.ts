@@ -1,5 +1,9 @@
 // The worker sends the reader's full message. Keep it under Error details.
 export function explainError(text: string, reading: string | undefined) {
+  if (/same name|names overlap/u.test(text))
+    return { message: 'Two names overlap. Choose their folder or rename one file and try again.' }
+  if (/index.*(?:limit|too large)|smaller collection/iu.test(text))
+    return { message: 'There are too many pictures for this index. Choose a smaller folder.' }
   if (text.includes('Cannot align these images')) {
     const reason = text.includes('images (no)')
       ? 'These pictures do not seem to show the same thing, so they cannot be lined up.'
