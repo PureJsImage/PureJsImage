@@ -5,24 +5,22 @@ Milestone 5, the public import and the command, is the last part.
 
 ## Summary
 
-PureJsImage reads the figures and the scanned pages of a PDF. A page with text or drawings ends in
-"Rendering this page needs a PDF program." This is the largest gap for coding agents: most PDF files are reports, papers,
-invoices and forms, and an agent wants to look at page 3.
-
-The goal is one call that draws any page as a picture, in Node.js and in browsers, without a PDF program:
+Use `purejsimage view paper.pdf --page 3` to look at a page. In code import the renderer
+separately. This keeps it out of every application that only reads pictures and scans.
 
 ```js
+import { writeFile } from 'node:fs/promises'
+import { convert } from 'purejsimage'
 import { openPdfPages } from 'purejsimage/pdf-pages'
 
 const paper = await openPdfPages('paper.pdf')
-const { image, notes } = await paper.draw(3, { width: 1200 })
-await image.png().toFile('page-3.png')
-console.log(notes) // what could not be drawn exactly, or an empty list
+const page = await paper.draw(3, { width: 952 })
+paper.close()
+console.log(page.notes)
+await writeFile('page-3.png', (await convert(page, { format: 'png' })).bytes)
 ```
 
-The code is a separate import. An app that does not use it carries no byte of it. Whether the short functions (`view`,
-`convert`, `openImage`) load it when they meet such a page is a decision for the maintainer at the end, with measured
-sizes (milestone 5).
+Browsers can use the same renderer with a File, Blob or bytes.
 
 ## What a wrong page costs
 
@@ -99,26 +97,21 @@ accents, digits, punctuation, Greek capitals and the usual symbols. Each letter 
 so each word is where it belongs. It is readable and it looks plain. `notes` names the font. A caller can give real fonts
 with `fonts: { Helvetica: bytes }`.
 
-## Proposed input for the short functions
+## Input for the short functions
 
 Keep the result of `draw` together. A caller should be able to check its notes once and
-use its RGB bands in several places. These calls are a proposal for milestone 5.
+use its RGB bands in several places. These calls use the same drawing.
 
 ```js
 const page = await paper.draw(3, { width: 1200 })
 console.log(page.notes)
 const image = openImage(page)
-const png = await convert(image, { format: 'png' })
-const changes = await image.compare({ with: openImage(previousPage) }).table()
+const png = await convert(page, { format: 'png' })
+const changes = await image.compare({ with: previousPage }).table()
 const view = await openView(page)
 ```
 
-Today `openImage` and `openView` take a file, URL, bytes or source with an optional
-picture selection. Neither accepts a dataset. Both paths can use an open session.
-`convert` already takes a chain, and `compare` can take one for the other picture.
-Only the two opening functions need a new input.
-
-Add one adapter in the portable opening code for a result with `dataset`, `width`,
+Use one adapter in the portable opening code for a result with `dataset`, `width`,
 `height` and `notes`. Check the descriptor and dimensions. Present the dataset as
 one already selected RGB picture through the session shared by `RunInput` and
 `OpenInput`. Use the existing scientific region reader and release each band.
@@ -128,14 +121,13 @@ view releases its cache. The drawn page remains usable after the PDF closes.
 
 This needs no intermediate PNG or whole page buffer. The adapter can use dataset
 types alone, so opening an ordinary picture will not import the PDF renderer.
-The choice to draw a PDF automatically stays with milestone 5.
+Only the command and the website choose to draw a PDF automatically.
 
 ## Memory and speed
 
 Part 1a returns a `ScientificDataset` as `dataset`, with `width`, `height` and `notes`. A dataset
 already supports arbitrary region reads and released RGB bands. It can feed the scientific tools
-without a page bitmap or a new engine input. The Image example above remains the proposed public
-interface. See [the source example](../draw-pdf-pages.md) for the current call.
+without a page bitmap or a new engine input. See [the guide](../draw-pdf-pages.md) for examples.
 
 The display list owns transformed paths and decoded picture samples. A read keeps an RGB band,
 one coverage mask and one clip mask. Their combined size stays below 4 MiB. Edge lists, the active
@@ -206,7 +198,7 @@ content follows the default state of the file.
   was 55 ms for 1,728 painted letters and 66 ms for 10,000 digits at 1,200 by 1,600.
   Peak RSS rose by at most 11.1 MB and 23.5 MB respectively. The 5,000 by 7,000 version
   of the first page used at most 12.1 MB extra when each band was released.
-- [ ] 2 Complete pages. The command remains open (milestone 5). Before adding paint,
+- [ ] 2 Complete pages. The command is part of milestone 5. Before adding paint,
   the renderer added 37,561 gzip bytes to the reader, above the 35 kB aim.
 - [x] 3 Drawing tests for shading types 1 through 7, tiling patterns, transparency and inks.
   At 1,200 pixels across, 26 of 29 generated pages passed against Poppler and 27 against
@@ -247,4 +239,12 @@ content follows the default state of the file.
 - [ ] 4 Reach 99% on the held set. The open result is below the goal. Check math symbols,
   OCR word breaks, small boxes and rotated labels. Poppler can give control characters
   for printed symbols. Check those against the drawing.
-- [ ] 5 Decision about the short functions
+- [x] 5 Use a separate [page import](../draw-pdf-pages.md). The command draws pages
+  with text and keeps original scan pixels. A packed browser bundle of `openPdfPages`
+  took 378,937 bytes minified and 144,703 bytes gzip. With `convert` and all its
+  dynamic imports in one file it took 4,772,739 and 1,669,025 bytes.
+  On page 3 of arXiv 1907.10121 the command took a median 1.83 seconds across five
+  fresh processes, with peak RSS up to 148.3 MiB. The command and the Node example
+  gave identical RGB pixels at 952 by 1,232. Of 689 words from Poppler, 663 matched
+  the text and overlapped by at least half the union of the boxes. All word boxes
+  with ink below 180 out of 255 in Poppler had ink here too.

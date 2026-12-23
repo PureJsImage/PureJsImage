@@ -1,9 +1,7 @@
 # Let a model look at a large picture
 
-A model gets a large picture as a smaller copy, and nothing tells it what the copy cannot show.
-`purejsimage view` makes a copy that the model gets as it is, says what is too small to see in it,
-and shows any part at full size. Every pixel leads back to pixels of the file. It never calls a
-model and needs no key. It needs a version after 0.29.0.
+`purejsimage view` fits a picture to a model, says what is too small to see and shows
+details at full size. It runs locally without a key. It needs a version after 0.29.0.
 
 ## Quick Answer
 
@@ -101,7 +99,7 @@ Chinese characters needed 8 and 10 pixels.
 | A page more than about 3.5 times as high as wide | It is cut into strips next to each other. Each strip has its own line in `position`. |
 | A small picture | It is enlarged by a whole number, so that single pixels can be seen. |
 | Transparent parts | They become white. Black or gray is used when much of the picture would disappear on white. |
-| A PDF | Choose a scanned page with `page` or a figure with `dataset`. `inspect` lists both. Pages are not rendered. |
+| A PDF | `view paper.pdf --page 3` draws text too. Use `text paper.pdf --page 3 --json` for zoom boxes. In code pass [a drawn page](https://github.com/PureJsImage/PureJsImage/blob/main/docs/draw-pdf-pages.md) to `openView`. Use `dataset` for a figure. |
 | OpenEXR and DNG | The color picture. `channel: 'R'` or `dataset: 0` shows the stored values. |
 | Several images, planes or values | The first one, and `hidden` says what else there is. If the file leaves it open which one is meant, the command prints a choice with a command that works. |
 

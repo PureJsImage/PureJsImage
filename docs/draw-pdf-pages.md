@@ -1,38 +1,58 @@
-# Draw a PDF page in bands
+# Draw a PDF page and read its words
 
-Use this preview in the source checkout to draw text, scans and graphics. There is no
-package export yet. **Read `notes` before relying on a page**, especially for numbers
-in a table or values in a form.
-Use [paper.text](#find-a-word-and-draw-its-surroundings) to read words and find their positions.
+## Quick Answer
+
+Run these commands beside a PDF with at least three pages. This needs a version after 0.29.0.
+
+```sh
+npx purejsimage view paper.pdf --page 3
+npx purejsimage text paper.pdf --page 3 --json
+npx purejsimage view paper.pdf --page 3 --zoom 80,90,200,85
+```
+
+Open the picture named in the first reply. **Check the notes before quoting a number or a form value.**
+The second command gives words and boxes. Leave out `--json` to print lines of text.
+The third draws a detail starting 80 pixels from the left and 90 from the top.
+Use a word box from the second reply to choose your own detail.
+
+For a page with text or drawings the commands use a page 952 pixels wide. A US letter
+page is then 1,232 pixels high and fits the default model budget. Use `fileSize` for
+coordinates even when the overview is smaller. A small zoom draws the page again at
+a larger scale. Note boxes on that drawing use the larger scale.
+A [scan or figure](pdf.md) keeps its original pixels. Choose a figure with `--dataset`.
 
 ## Write a page to a file
 
-Run this from the repository root in Node.js 26 with a local `paper.pdf`. It writes the first
-page as an RGB file in PPM format. Check its dimensions with `magick identify page.ppm`.
+Save this as `page.mjs` and run `node page.mjs` in Node.js 22 or later.
 
-```sh
-node --input-type=module <<'JS'
-import { readFileSync, appendFileSync, writeFileSync } from 'node:fs'
-import { openPdfPages } from './src/pdf-pages/index.ts'
+```js
+import { writeFile } from 'node:fs/promises'
+import { convert } from 'purejsimage'
+import { openPdfPages } from 'purejsimage/pdf-pages'
 
-const paper = await openPdfPages(readFileSync('paper.pdf'))
+const paper = await openPdfPages('paper.pdf')
 try {
-  const { width, height, dataset, notes } = await paper.draw(1, { width: 1200 })
-  console.log(notes)
-  writeFileSync('page.ppm', `P6\n${width} ${height}\n255\n`)
-  for await (const band of dataset.readPlane({ displayAxes: ['x', 'y'], fixedIndices: [] })) {
-    appendFileSync('page.ppm', band.data)
-    band.release?.()
-  }
+  const page = await paper.draw(3, { width: 952 })
+  console.log(page.notes)
+  await writeFile('page-3.png', (await convert(page, { format: 'png' })).bytes)
 } finally {
   paper.close()
 }
-JS
 ```
 
-The input can be bytes, a browser File or Blob, or an ImageSource. The reader loads the PDF
-once. `paper.pages` lists page numbers starting at 1, clockwise rotation and the size in points
-after cropping and rotation. By default one point becomes one pixel.
+In a browser pass a File, Blob, bytes or an ImageSource and import `convert` from
+`purejsimage/browser`. Only the separate `purejsimage/pdf-pages` import loads the renderer.
+In a one-file browser build, `openPdfPages` took 379 kB minified or 145 kB gzip.
+Including `convert` and all its optional chunks brought the totals to 4.77 MB and 1.67 MB.
+See the [measurements](architecture/pdf-pages.md#milestones).
+
+The reader loads the PDF once. `paper.pages` lists page numbers starting at 1,
+clockwise rotation and the size in points after cropping and rotation.
+By default one point becomes one pixel.
+
+Pass the same page to `openView(page)`, `openImage(page).look()`, `locate(part, { in: page })`
+or `openImage(a).compare({ with: page })`. The tools read RGB bands from the requested area.
+You can close the document after drawing and still read the page.
 
 ## Choose an area
 
@@ -43,10 +63,10 @@ Use `background: [240, 240, 240]` for light gray.
 
 The dataset starts at the upper left of the chosen region. You can pass `x`, `y`, `width`
 and `height` to `readPlane` for a smaller area. The reader reuses a band after you release it.
-Copy any bytes you need to keep first. A dataset stays readable after the document closes.
+Copy any bytes you need to keep first.
 
 Pass an abort signal as `signal` when opening, drawing or reading. Use `limits.maxInputBytes`
-when opening. Set `limits.maxPixels` and `limits.maxDecodedBytes` for the output region.
+when opening. Split files over 256 MiB. Set `limits.maxPixels` and `limits.maxDecodedBytes` for the output region.
 `limits.maxWorkingBytes` sets a budget for paths, font data, picture samples and bands.
 Small letters can share up to 4 MiB of masks per page. Type 3 letters reuse the instructions
 in the file and draw them again with the current position, color and clip.
@@ -54,7 +74,7 @@ The PDF object cache, decoder scratch space and buffers kept by the caller cost 
 
 ## Check what changed
 
-Each note gives a kind, a count and a box in scaled page pixels. The box covers all occurrences.
+Each drawing note gives a kind, a count and a box in scaled page pixels. The box covers all occurrences.
 For an unknown operator it can cover the entire clip or page.
 
 For example, `Font Helvetica replaced` counts the glyphs drawn with the built-in alphabet
@@ -65,9 +85,12 @@ Try saving the PDF with embedded fonts and character maps.
 
 To supply a missing font, pass its bytes when opening the document, as in
 `openPdfPages(bytes, { fonts: { Helvetica: fontBytes } })`. See [PDF page fonts](pdf-page-fonts.md)
-for the formats and limits. The reader never looks up fonts on your computer.
+for the formats and limits. In the command use `--fonts DIR`. For example, put
+`Helvetica.ttf` in that directory for Helvetica. The command reads up to 128 font files
+totaling 64 MiB from that directory only. It skips subdirectories and symbolic links.
+Without this option it never searches your computer for fonts.
 
-If a form, annotation, shading, pattern or font is damaged, the preview can skip it and
+If a form, annotation, shading, pattern or font is damaged, the renderer can skip it and
 draw the rest. Check the box in a PDF viewer before using the result. A note can cover
 the whole page when the file gives no bounds. A page with only unreadable content
 can still fail. Cancellation and work limits stop the draw.
@@ -76,8 +99,8 @@ A form shows its saved appearance. Check the value in a viewer if a note says it
 
 ## Colors, patterns and transparency
 
-The preview draws all seven PDF shading types. A shading can fill a path as a pattern.
-It can also cover the current clip with `sh`. The preview uses the background color of a
+The renderer draws all seven PDF shading types. A shading can fill a path as a pattern.
+It can also cover the current clip with `sh`. The renderer uses the background color of a
 shading pattern. PDF ignores that color for `sh`. Mesh patches use small triangles, so a
 curved edge can differ from a viewer at high zoom. Sampled functions use linear
 interpolation. Cubic sampled functions are unsupported.
@@ -86,23 +109,23 @@ A tiling pattern can carry its own colors or take the fill or stroke color. Smal
 repeat from a saved sample. Large cells draw only where they meet a band. Fine stripes
 can look different in two viewers because they round the spacing differently.
 
-The preview blends in RGB. It draws all 16 standard blend modes, isolated and knockout
+The renderer blends in RGB. It draws all 16 standard blend modes, isolated and knockout
 groups, alpha and luminosity masks, and saved annotation appearances. When a highlight
-has only corners, the preview draws straight edges and adds a note. Groups share the
+has only corners, the renderer draws straight edges and adds a note. Groups share the
 band budget. More nesting leaves room for fewer rows.
 
 Separation and DeviceN colors use their tint functions. Overprint follows the default
 RGB screen preview in Poppler. Turning on overprint alone adds no note. For a print proof,
 check the separate inks in a viewer with overprint simulation. CMYK blending can give
-different colors. The preview flags DeviceCMYK groups in `notes`.
+different colors. The renderer flags DeviceCMYK groups in `notes`.
 
 ## Large maps
 
-The preview can read a large map one content stream at a time. It can replace several
+The renderer can read a large map one content stream at a time. It can replace several
 short lines with one segment when the intermediate points stay within an eighth of
 a pixel. Check the map at a larger scale if a note mentions dense paths.
 
-A large spot color JPEG can be read at a reduced size. The preview reads the rows of
+A large spot color JPEG can be read at a reduced size. The renderer reads the rows of
 a compressed gray mask separately. This avoids keeping a second full size picture.
 For pictures above 24 million pixels, draw at most a quarter of the source width
 and height. The upper limit is 160 million pixels. These limits apply to supported
@@ -114,42 +137,12 @@ instructions alone exceed the limit.
 
 ## Find a word and draw its surroundings
 
-Use `await paper.text(1, { width: 1200 })` to find words without decoding pictures or
-painting the page. This source preview needs a version after 0.29.0. Run the example in
-Node.js 26 from the repository root. Choose a PDF with the word `Figure` on page one,
-or change the file, page and word on the first line. Open `detail.ppm` to check the result.
-
-```sh
-node --input-type=module - paper.pdf 1 Figure <<'JS'
-import { readFileSync, writeFileSync, appendFileSync } from 'node:fs'
-import { openPdfPages } from './src/pdf-pages/index.ts'
-
-const [, , file, number, target] = process.argv
-const paper = await openPdfPages(readFileSync(file))
-try {
-  const page = Number(number)
-  const text = await paper.text(page, { width: 2400 })
-  console.log(text.notes)
-  const hit = text.lines.flat().find(([word]) => word === target)
-  if (!hit) throw Error('Try another word or check the page number and notes.')
-  const [, left, top, w, h] = hit
-  const x = Math.max(0, left - 160)
-  const y = Math.max(0, top - 80)
-  const width = Math.min(text.width, left + w + 160) - x
-  const height = Math.min(text.height, top + h + 80) - y
-  const region = { x, y, width, height }
-  const { dataset, notes } = await paper.draw(page, { width: 2400, region })
-  console.log(region, notes)
-  writeFileSync('detail.ppm', `P6\n${width} ${height}\n255\n`)
-  for await (const band of dataset.readPlane({ displayAxes: ['x', 'y'], fixedIndices: [] })) {
-    appendFileSync('detail.ppm', band.data)
-    band.release?.()
-  }
-} finally {
-  paper.close()
-}
-JS
-```
+Call `await paper.text(3, { width: 952 })` before closing the PDF. This reads words
+without decoding pictures or painting the page. To draw a word at three times the
+size, multiply the page width and all four numbers in its box by three. For example,
+for a box of `[80, 90, 200, 85]` use
+`await paper.draw(3, { width: 2856, region: { x: 240, y: 270, width: 600, height: 255 } })`.
+Check `notes` on both results. Text notes are strings.
 
 `text` takes the same `width`, `height`, `scale` and `region` as `draw`. It returns
 `{ width, height, lines, notes }`. Each line is an array of words in estimated reading

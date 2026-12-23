@@ -8,13 +8,9 @@ All notable changes to PureJsImage are documented in this file.
 
 Find, compare and look:
 
-- [Draw PDF pages](docs/draw-pdf-pages.md) with text, scans and graphics in RGB bands from the source checkout. Check the count and location of letters drawn with a substitute font.
-- [Find PDF words and their boxes](docs/draw-pdf-pages.md#find-a-word-and-draw-its-surroundings) with `paper.text()` in the source preview.
-  Search Hebrew and Arabic in typing order. Raised and lowered letters can join the word they touch.
-- The [PDF page preview](docs/draw-pdf-pages.md#colors-patterns-and-transparency) draws gradients,
-  meshes, tiling patterns, printing inks and transparency in RGB bands.
-- The [PDF page preview](docs/draw-pdf-pages.md#large-maps) draws larger maps, adds serifs to
-  substitute letters and reports damaged details it skips.
+- [Draw PDF pages](docs/draw-pdf-pages.md) with `purejsimage/pdf-pages`. Pass the page to `convert`, `openImage` or `openView`.
+  The commands `view`, `preview`, `compare` and `convert` draw text and graphics automatically. Check the notes for missing fonts.
+- Read words with `paper.text()` or `purejsimage text paper.pdf --page 3 --json`. Use a word box with `view --zoom` to see it larger.
 - Read [CMYK and DeviceN JPEGs in PDFs](docs/pdf.md#printing-inks). Preview, crop or export large JPEG figures with matching masks in bands.
 - Read [PDF pictures with printing inks](docs/pdf.md#printing-inks) in Separation, DeviceN and NChannel color spaces.
 - [Find copies](docs/find-copies.md) of a picture in a folder, PDF, PSD or TIFF with `findCopies(folder, { of, index })`, or
@@ -48,7 +44,6 @@ Find, compare and look:
 
 Formats:
 
-- The page renderer in the source checkout can now read [PDF fonts](docs/pdf-page-fonts.md) and report substitutions.
 - Read figures and scanned pages from [PDF](docs/pdf.md) files with `inspect`, `convert`, `preview` and `openImage`. This covers
   JPEG, JPEG 2000, fax, [JBIG2](docs/pdf.md#jbig2-scans), Flate and uncompressed pictures, masks with transparency, and
   smaller sizes of a page. It does not draw text or lines.

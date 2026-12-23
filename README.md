@@ -119,14 +119,15 @@ The lower result on scientific files comes from a bug that is fixed in the next 
 | You want to | Read | Try it online |
 | --- | --- | --- |
 | Make a thumbnail in Node.js | [Resize and crop photos](https://purejsimage.com/resize-image-nodejs/) | [Converter](https://purejsimage.com/convert/) |
-| Change the size, format or byte count of an image | [Convert](docs/convert.md) | [Converter](https://purejsimage.com/convert/) |
-| Find out what a file is and read its values | [Inspect](docs/inspect.md) | [Inspector](https://purejsimage.com/tools/image-inspector/) |
-| Find a picture in a folder, a PDF or another picture | [Copies](docs/find-copies.md) · [Locate](docs/locate.md) | [Find copies](https://purejsimage.com/copies/) |
-| See what changed between two pictures | [Compare](docs/locate.md#compare-after-alignment) | [What changed](https://purejsimage.com/compare/) |
-| Show a large picture to a model | [View](docs/view.md) | [What a model sees](https://purejsimage.com/view/) |
+| Resize or convert | [Convert](docs/convert.md) | [Converter](https://purejsimage.com/convert/) |
+| Identify a file and read values | [Inspect](docs/inspect.md) | [Inspector](https://purejsimage.com/tools/image-inspector/) |
+| Draw PDF pages and read words | [PDF](https://github.com/PureJsImage/PureJsImage/blob/main/docs/draw-pdf-pages.md) | [View](https://purejsimage.com/view/) |
+| Find copies or crops | [Copies](docs/find-copies.md) · [Locate](docs/locate.md) | [Find copies](https://purejsimage.com/copies/) |
+| Compare two pictures | [Compare](docs/locate.md#compare-after-alignment) | [What changed](https://purejsimage.com/compare/) |
+| Show a picture to a model | [View](docs/view.md) | [What a model sees](https://purejsimage.com/view/) |
 | Count and measure objects | [Blocks](docs/blocks.md) | [Playground](https://purejsimage.com/playground/) |
-| Crop, draw, add text or animate | [Image pipeline](https://github.com/PureJsImage/PureJsImage/blob/main/docs/image-pipeline.md) | [Save Canvas pixels as PNG](https://purejsimage.com/raw-pixels/) |
-| Zoom into a file of several gigabytes | [Large images](https://github.com/PureJsImage/PureJsImage/blob/main/docs/scientific-datasets.md#viewing-large-images) | [2.12 GB slide](https://purejsimage.com/wsi/) · [OME-Zarr volume](https://purejsimage.com/ome-zarr/) |
+| Crop, draw or animate | [Image pipeline](https://github.com/PureJsImage/PureJsImage/blob/main/docs/image-pipeline.md) | [Save Canvas pixels as PNG](https://purejsimage.com/raw-pixels/) |
+| Zoom into a large file | [Large images](https://github.com/PureJsImage/PureJsImage/blob/main/docs/scientific-datasets.md#viewing-large-images) | [2.12 GB slide](https://purejsimage.com/wsi/) · [OME-Zarr volume](https://purejsimage.com/ome-zarr/) |
 | Read microscopy or astronomy data | [Scientific images](https://purejsimage.com/docs/science/) · [All datasets](https://github.com/PureJsImage/PureJsImage/blob/main/docs/scientific-datasets.md#scientific-datasets) | [Explorer](https://purejsimage.com/scientific/) · [Hubble in FITS](https://purejsimage.com/astronomy/#galaxy) |
 | Look into medical images | [DICOM and NIfTI](https://purejsimage.com/docs/medical-images/) | [Explorer](https://purejsimage.com/scientific/) |
 | Read satellite images and maps | [GeoTIFF](https://purejsimage.com/docs/maps/) · [All map formats](https://github.com/PureJsImage/PureJsImage/blob/main/docs/scientific-datasets.md#geographic-rasters) | [Sentinel-2 window](https://purejsimage.com/geo/#satellite) |

@@ -4,7 +4,7 @@
 
 Drop two pictures on [What changed](https://purejsimage.com/compare/). Your browser lines
 up Before with After, shows the difference and counts changed pixels in the overlap.
-You can also open one file and select two PDF scans, PSD layers or animation frames.
+You can also open one file and select two PDF pages, PSD layers or animation frames.
 PDF pages count from one. Frames and datasets count from zero.
 
 Try the [JPEG copy](https://purejsimage.com/demo-data/app/after-small.jpg) with the original
