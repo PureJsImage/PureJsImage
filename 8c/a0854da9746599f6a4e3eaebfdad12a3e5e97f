@@ -1,0 +1,21 @@
+browser-tests/find-copies-tool.pw.ts
+  s_410500f752570e::t_fb8f99758204db 60
+docs-astro/src/scripts/pictures/previews.ts
+  s_410500f752570e::t_a74ca2deab6eab 102,122
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8ca0854da9746599f6a4e3eaebfdad12a3e5e97f",
+  "prompts": {},
+  "sessions": {
+    "s_410500f752570e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a10e-969f-7d83-af02-68db51135c4f",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
