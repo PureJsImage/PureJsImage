@@ -78,7 +78,7 @@ const usage = {
       'purejsimage convert screenshot.png small.jpg --max-pixels 1200000 --max-base64-bytes 400000',
     ],
     result:
-      'Write one new file and print what it no longer carries. The format comes from the output name. A size limit is never exceeded. Exit code 2 means a choice is needed. For a PDF, use inspect to list the pages and figures. For other files, look for a suggested recipe.',
+      'Write one new file and print what it no longer carries. The format comes from the output name. Use --background "#ffffff" to fill transparent parts with white in any picture format. A size limit is never exceeded. Exit code 2 means a choice is needed. For a PDF, use inspect to list the pages and figures. For other files, look for a suggested recipe.',
   },
   run: {
     line: 'run PROGRAM.json FILE: the steps of a program, on one file, many files or a folder',

@@ -99,6 +99,13 @@ console.log(status, format, datasets[0].width, datasets[0].height)`,
         description: 'How to fill the box when both sides are set. `cover` cuts the edges.',
       },
       {
+        name: 'recipe.background',
+        type: 'string',
+        default: 'white for JPEG and borders, black for missing samples',
+        description:
+          'Use `#ffffff` for white. Fills transparent parts in every frame, `contain` borders and missing samples. PNG, WebP, GIF and AVIF keep transparency by default. Filling it in these formats needs a version after 0.29.0.',
+      },
+      {
         name: 'recipe.quality',
         type: 'number',
         default: '80 for JPEG and WebP, 72 for AVIF',
