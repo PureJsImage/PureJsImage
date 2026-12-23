@@ -55,7 +55,7 @@ All notable changes to PureJsImage are documented in this file.
 - A runtime without `DecompressionStream` now reports an `ImageError` for ZIP in PSD and PSB files and suggests PackBits.
 - Keep pale colors in single-layer [PSD and PSB](docs/psd.md) exports from ImageMagick. The report warns when the reader has to guess whether the writer mixed in white.
 - Small damaged or hostile files no longer take minutes or gigabytes. JPEG 2000 and HTJ2K check the number of packets, tiles and code blocks against the file size, PDF reads damaged objects and repeated forms once, JBIG2 work depends on the page size, and a DNG can list only so many gain maps.
-- A `signal` stops JPEG 2000 tiles, PDF pages, fax and JBIG2 scans, ZIP channels of PSD files and DNG brightness checks within about a second. A cancelled `convert` or `openView` gives the reason of the signal. It no longer says that the file is damaged.
+- A `signal` stops JPEG 2000 tiles, PDF pages, fax and JBIG2 scans, ZIP channels of PSD files, and DNG tiles and brightness checks within about a second. A cancelled `convert` or `openView` gives the reason of the signal. It no longer says that the file is damaged.
 - HTJ2K files with an empty first pass or a second cleanup pass in one code block now fail with a clear message. OpenJPEG and OpenJPH refuse them too.
 - `findCopies` decodes a picture once when several figures of a PDF show it.
 - DNG previews and region reads use the default crop even when the embedded JPEG is larger.

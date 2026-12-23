@@ -468,3 +468,34 @@ it('stops comparing the brightness of a sensor picture when the signal is aborte
   // The comparison alone reads the whole file.
   expect(read).toBeLessThan(file.length / 2)
 })
+
+it('stops decoding a JPEG XL tile when the signal is aborted', async () => {
+  // FFmpeg 8.0 with libjxl, 2048 x 2048 gray pixels without loss.
+  const pixels = Buffer.from(
+    'ff0afa3f014171230802010034000000400004400004400004400004400004400004400004400004' +
+      '40000440000440000440000440000440000440000440000440000440000440000440000440000440' +
+      '0004400004400004400004400004400004400004400004400004400004400004004b2824c64541c2' +
+      '0c142d14e80003030303030303030303030303030303030303030303030303030303030303030303' +
+      '030303030303030303030303030303030303030303030303030303030303',
+    'hex',
+  )
+  const file = makeDng({ width: 2048, height: 2048, bits: 8, compression: 52546, pixels })
+  const control = new AbortController()
+  const reason = new Error('Closed by the person')
+  let reads = 0
+  const source = {
+    size: file.length,
+    async read(offset: number, length: number) {
+      // The first read is for the headers and the second for the tile.
+      if (length === file.length && ++reads === 2) setTimeout(() => control.abort(reason), 100)
+      return file.subarray(offset, offset + length)
+    },
+  }
+  // Loading the decoder waits, and a timer could fire there.
+  await import('../src/codecs/jpegxl-codec-decoder.ts')
+  const start = process.cpuUsage()
+  await expect(convert(source, { format: 'png' }, { signal: control.signal })).rejects.toBe(reason)
+  const { user, system } = process.cpuUsage(start)
+  // The whole tile takes about two seconds.
+  expect(user + system).toBeLessThan(1_000_000)
+})
