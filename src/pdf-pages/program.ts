@@ -67,6 +67,7 @@ export async function program(
   reader?: TextReader,
 ) {
   let marks: Mark[] = []
+  const pageRegion = region
   const notes = new Map<string, Note>()
   file.budget.tokens = 4_000_000
   const visible = layers(file, root)
@@ -80,10 +81,12 @@ export async function program(
   const active = new Set<Stream>()
   const { budget } = file
   function note(kind: string, edges?: Pick<Edges, 'left' | 'top' | 'right' | 'bottom'>) {
-    const left = Math.max(region.x, Math.floor(edges?.left ?? region.x)),
-      top = Math.max(region.y, Math.floor(edges?.top ?? region.y))
-    const right = Math.min(region.x + region.width, Math.ceil(edges?.right ?? Infinity)),
-      bottom = Math.min(region.y + region.height, Math.ceil(edges?.bottom ?? Infinity))
+    // A pattern cell can repeat anywhere in the requested area.
+    if (region !== pageRegion) edges = undefined
+    const left = Math.max(pageRegion.x, Math.floor(edges?.left ?? pageRegion.x)),
+      top = Math.max(pageRegion.y, Math.floor(edges?.top ?? pageRegion.y))
+    const right = Math.min(pageRegion.x + pageRegion.width, Math.ceil(edges?.right ?? Infinity)),
+      bottom = Math.min(pageRegion.y + pageRegion.height, Math.ceil(edges?.bottom ?? Infinity))
     if (right <= left || bottom <= top) return
     const old = notes.get(kind)
     if (!old) bound(notes.size < 1024)

@@ -271,3 +271,17 @@ it('uses the initial black ink of named CMYK and resolves short resource names',
   const green = await read(pageFile(`/G cs 0 1 0 sc ${full}`, resources))
   expect(green.at()).toBe(0x00ff00)
 })
+
+it('reports a replacement inside a repeating tile in page coordinates', async () => {
+  const cell = streamObject(
+    '/Type/Pattern/PatternType 1/PaintType 1/TilingType 1/BBox[0 0 10 10]/XStep 10/YStep 10' +
+      '/Resources<</Font<</F<</Type/Font/Subtype/Type1/BaseFont/Courier>>>>>>',
+    'BT /F 8 Tf 1 2 Td (A) Tj ET',
+  )
+  const region = { x: 40, y: 30, width: 30, height: 30 }
+  const page = await read(
+    pageFile('/Pattern cs /P scn 40 40 30 30 re f', '/Pattern<</P 5 0 R>>', [cell]),
+    { region },
+  )
+  expect(page.notes).toMatchObject([{ kind: 'Font Courier replaced', box: region }])
+})
