@@ -187,7 +187,7 @@
   "package": {
     "name": "purejsimage",
     "version": "0.29.0",
-    "unpackedPackageBytes": 22971551,
+    "unpackedPackageBytes": 22971733,
     "productionPackageCount": 1
   },
   "schemaVersion": 3,
@@ -1751,13 +1751,13 @@
         "packageExports": ["purejsimage/pdf-pages"],
         "sourceEntries": ["./src/pdf-pages/index.ts"]
       },
-      "gzipBytes": 159499,
+      "gzipBytes": 159526,
       "id": "pdf-pages",
       "implementation": "package-core",
-      "minifiedJsBytes": 408623,
+      "minifiedJsBytes": 408672,
       "name": "PDF pages and text",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 134301
+      "brotliBytes": 134328
     },
     {
       "category": "purejsimage-entry",
