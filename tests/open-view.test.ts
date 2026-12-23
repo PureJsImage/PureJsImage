@@ -46,15 +46,16 @@ async function middleOf({ bytes }: Pick<ViewPicture, 'bytes'>, color: Rgb) {
   return { x: sum.x / sum.count, y: sum.y / sum.count, count: sum.count }
 }
 
-/** Do what a reader of the formula does: `2100 + (px - 496) * 1.25`, or `719 - py / 2`. */
+/** Follow the printed formula at a pixel of a strip. */
 function solve(formula: string, pixel: number) {
   const parts =
-    /^(?:(?<first>\d+) (?<sign>[+-]) )?(?:p[xy]|\(p[xy] - (?<start>\d+)\))(?: (?<by>[*/]) (?<scale>[\d.]+))?$/u.exec(
+    /^(?:(?<first>\d+) (?<sign>[+-]) )?(?:floor\(\(|\()?p[xy](?: - (?<start>\d+))?(?: \+ 0\.5\) \* (?<length>\d+) \/ (?<size>\d+))?\)?$/u.exec(
       formula,
     )?.groups
   if (!parts) throw Error(`This is no formula: ${formula}`)
-  const { first = 0, sign, start = 0, by, scale = 1 } = parts
-  const step = (pixel - Number(start)) * (by === '/' ? 1 / Number(scale) : Number(scale))
+  const { first = 0, sign, start = 0, length, size } = parts
+  const local = pixel - Number(start)
+  const step = length ? Math.floor(((local + 0.5) * Number(length)) / Number(size)) : local
   return Number(first) + (sign === '-' ? -step : step)
 }
 function place(position: readonly PositionFormula[], { x, y }: { x: number; y: number }) {
@@ -92,6 +93,20 @@ describe('openView', () => {
     const small = await openView(await blank(900, 600), { maxEdge: 640, maxTokens: 300 })
     expect(small.overview).toMatchObject({ width: 588, height: 392, tokens: 294 })
     await small.close()
+  })
+
+  it('gives the same file pixel in the formula and toFile at both edges', async () => {
+    const view = await openView(await paper(257, 171).png().toBuffer(), { maxEdge: 64 })
+    try {
+      const tiny = await view.zoom({ x: 251, y: 167, width: 6, height: 4 })
+      for (const picture of [view.overview, tiny]) {
+        for (const x of [0, picture.width - 1])
+          for (const y of [0, picture.height - 1])
+            expect(picture.toFile(x, y)).toMatchObject(place(picture.position, { x, y }))
+      }
+    } finally {
+      await view.close()
+    }
   })
 
   it('leads from a picture back to pixels of the file, also through its formula', async () => {

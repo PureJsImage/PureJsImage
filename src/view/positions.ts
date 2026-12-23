@@ -18,7 +18,7 @@ export interface FilePosition extends Point {
 
 /** How to get from a pixel of the picture to a pixel of the file, as formulas for a reader. */
 export interface PositionFormula {
-  /** Such as `2100 + px * 1.25`. */
+  /** Such as `2100 + floor((px + 0.5) * 500 / 400)`. */
   readonly x: string
   readonly y: string
   /** The columns of the picture that this formula is for, when it consists of strips. */
@@ -84,21 +84,18 @@ export function fromFile(
   }
 }
 
-const number = (value: number) => String(Number(value.toPrecision(7)))
-
 function formula(
   name: 'px' | 'py',
   { first, length, start, size }: { first: number; length: number; start: number; size: number },
   flip: number | undefined,
 ) {
-  const from = start ? `(${name} - ${start})` : name
-  const scale = length / size
+  const local = start ? `${name} - ${start}` : name
   const step =
-    scale === 1
-      ? from
-      : Number.isInteger(1 / scale)
-        ? `${from} / ${1 / scale}`
-        : `${from} * ${number(scale)}`
+    length === size
+      ? start
+        ? `(${local})`
+        : local
+      : `floor((${local} + 0.5) * ${length} / ${size})`
   if (flip !== undefined) return `${flip - 1 - first} - ${step}`
   return first ? `${first} + ${step}` : step
 }
@@ -106,10 +103,10 @@ function formula(
 /** One formula for each piece. */
 export const formulas = (grid: Grid, pieces: readonly Piece[]): readonly PositionFormula[] =>
   pieces.map(({ area, at }) => ({
-    ...(pieces.some((other) => other.at.x !== at.x)
+    ...(pieces.some((other) => other.at.x !== at.x || other.at.width > at.width)
       ? { px: [at.x, at.x + at.width - 1] as const }
       : {}),
-    ...(pieces.some((other) => other.at.y !== at.y)
+    ...(pieces.some((other) => other.at.y !== at.y || other.at.height > at.height)
       ? { py: [at.y, at.y + at.height - 1] as const }
       : {}),
     x: formula(
