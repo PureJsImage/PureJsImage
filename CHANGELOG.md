@@ -39,6 +39,8 @@ All notable changes to PureJsImage are documented in this file.
   pointer, an HTML page or JSON text. Such files often carry the name of an image.
 - A `page`, `frame`, `channel` or `component` that a picture does not have gives the same message in
   every call. It names the choice to use, such as `component` 0 for the red of a photo.
+- `run`, `look` and `compare` take `--page` for a scanned page of a PDF. The JSON of `copies` and
+  `locate` has a `schemaVersion`.
 - `crop()` with a missing or wrong number names its options: `x`, `y`, `width` and `height`.
 
 ### Fixed

@@ -33,7 +33,10 @@ export async function enumerate(
   async function walk(path: string, prefix: string, depth: number) {
     throwIfAborted(options.signal)
     const before = await fileInfo(path)
-    if (!before?.isDirectory()) throw invalidInput('Input directory changed')
+    if (!before?.isDirectory())
+      throw invalidInput(
+        depth ? 'Input directory changed' : 'This path is a file. Choose the folder it is in.',
+      )
     checks.set(path, before)
     const names: string[] = []
     try {
