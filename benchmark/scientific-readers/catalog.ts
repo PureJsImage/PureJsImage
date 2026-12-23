@@ -221,6 +221,14 @@ const definitions: readonly FixtureDefinition[] = [
   },
   containerFixture('sfrm', 'detector.sfrm', 'Bruker SFRM first plane.', '-5 and 33'),
   {
+    id: 'exr-zip',
+    realResources: [resource('primary', 'tests/fixtures/exr/3-f2.exr')],
+    realRepresentative: false,
+    provenance: 'OpenEXR ZIP fixture from tests/fixtures/exr/generate.ts.',
+    supportBoundary: 'One HALF channel in scan line blocks.',
+    expectedOracle: 'OpenEXR reads 0 and 0.1300048828125 at the start of row zero.',
+  },
+  {
     id: 'container-mar345',
     realResources: [resource('primary', 'tests/fixtures/scientific-containers/detector.mar3450')],
     realRepresentative: false,
