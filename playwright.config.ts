@@ -22,7 +22,7 @@ export default defineConfig({
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
   workers: suite === 'photos' ? 1 : process.env.CI ? 4 : '50%',
-  reporter: 'line',
+  reporter: process.env.PJI_RECORD ? [['line'], ['./scripts/ci-skipped.ts']] : 'line',
   timeout: 120_000,
   use: {
     baseURL: `http://127.0.0.1:${port}`,
