@@ -11,6 +11,7 @@ import {
   indexArgument,
   isHttpInput,
   pair,
+  readerChoice,
   selectionOptions,
 } from '../inspect/cli.ts'
 import { fileInfo } from '../inspect/node-input.ts'
@@ -178,6 +179,8 @@ function choiceOf(error: unknown, file: string, values: Values) {
       suggested: commandFor(file, chosen, flags),
     }
   }
+  const choice = readerChoice(error)
+  if (choice) return { ...choice, suggested: `npx purejsimage inspect ${quoted(file)}` }
   if (
     error instanceof StepError ||
     (error instanceof ImageError && error.constructor === ImageError)

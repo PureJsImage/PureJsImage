@@ -1,9 +1,11 @@
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
 import { convertCommand } from '../src/convert/cli.ts'
 import { inspect, openView } from '../src/index.ts'
+import { selectionCommand } from '../src/inspect/action-cli.ts'
+import { viewCommand } from '../src/view/cli.ts'
 import { twoPages } from './helpers/pdf.ts'
 
 const file = 'tests/fixtures/dng/sensor.dng'
@@ -70,6 +72,27 @@ it('accepts a named OpenEXR channel in the convert command', async () => {
       new AbortController().signal,
     )
     expect(result).toMatchObject({ recipe: { channel: 'R' } })
+  } finally {
+    await rm(folder, { recursive: true, force: true })
+  }
+})
+
+it('asks for a page or figure when a command receives a PDF with two scans', async () => {
+  const folder = await mkdtemp(join(tmpdir(), 'view-pages-'))
+  try {
+    const input = join(folder, 'scans.pdf')
+    const image = join(folder, 'page.png')
+    await writeFile(input, twoPages())
+    const { signal } = new AbortController()
+    const choice = { status: 'choice-needed', code: 'CHOOSE_DATASET' }
+    expect(await viewCommand([input], signal)).toMatchObject(choice)
+    expect(await convertCommand([input, image], signal)).toMatchObject(choice)
+    expect(await selectionCommand('preview', [input, '--output', image], signal)).toMatchObject(
+      choice,
+    )
+    expect(
+      await selectionCommand('extract', [input, '--output', join(folder, 'page.npy')], signal),
+    ).toMatchObject(choice)
   } finally {
     await rm(folder, { recursive: true, force: true })
   }

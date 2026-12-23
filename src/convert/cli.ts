@@ -9,6 +9,7 @@ import {
   indexArgument,
   inspectionOptions,
   pair,
+  readerChoice,
   regionArgument,
 } from '../inspect/cli.ts'
 import { fileInfo } from '../inspect/node-input.ts'
@@ -181,6 +182,8 @@ export async function convertCommand(args: string[], signal: AbortSignal) {
         ...(suggested ? { suggested } : {}),
       }
     }
+    const choice = readerChoice(error)
+    if (choice) return choice
     if (error instanceof ImageError) throw new ImageError(error.code, flagMessage(error.message))
     throw error
   }

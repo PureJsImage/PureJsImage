@@ -7,6 +7,7 @@ import {
   indexArgument,
   inputArgument,
   pair,
+  readerChoice,
   selectionOptions,
 } from './cli.ts'
 import { extract, InspectionError, preview, readPoint } from './node.ts'
@@ -132,6 +133,8 @@ export async function selectionCommand(
     return { ...result, output, byteLength: bytes.length }
   } catch (error) {
     if (error instanceof InspectionError) return cliReport(error.inspection)
+    const choice = readerChoice(error)
+    if (choice) return choice
     throw error
   }
 }

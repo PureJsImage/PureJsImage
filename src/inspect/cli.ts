@@ -1,4 +1,4 @@
-import { invalidInput } from '../errors.ts'
+import { ImageError, invalidInput } from '../errors.ts'
 import { inspectionLimits } from './limits.ts'
 import type { SelectionOptions } from './selection.ts'
 import type { InspectionOptions } from './types.ts'
@@ -71,6 +71,17 @@ export function cliMessage(message: string) {
     .replaceAll('"point.reference"', '--like')
     .replace(/"at\.([a-z][a-z0-9-]*)"/giu, '--at $1=INDEX')
     .replace(/"(page|dataset|reader|limits|axes|at|region|level|height|point|resume)"/gu, '--$1')
+}
+
+/** A reader can ask for a choice before a program can suggest one. */
+export function readerChoice(error: unknown) {
+  if (!(error instanceof ImageError) || !error.code.startsWith('CHOOSE_')) return
+  return {
+    schemaVersion: 1,
+    status: 'choice-needed' as const,
+    code: error.code,
+    message: cliMessage(error.message),
+  }
 }
 
 export function cliReport<T extends { readonly message?: string }>(report: T) {
