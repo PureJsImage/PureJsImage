@@ -1,6 +1,7 @@
 import { middle } from './light.ts'
-import { side } from './small.ts'
+import { type Small, side } from './small.ts'
 import { colorCell } from './tints.ts'
+import { curveOf } from './tones.ts'
 
 /** Windows start every 4 pixels and cover 12 x 12 of them. */
 const part = 4
@@ -149,11 +150,11 @@ const tintLimit = 2
 export function findPlaces(
   a: Uint8Array,
   b: Uint8Array,
-  width: number,
-  height: number,
+  original: Small,
   tints: Float32Array,
   mark: (place: number, x: number, y: number) => void,
 ) {
+  const { width, height } = original
   const { left, contrast, across, down } = windowsOf(a, b, width, height)
   const flat: number[] = []
   const busy: number[] = []
@@ -177,6 +178,29 @@ export function findPlaces(
       ? Number(tints[colorCell(colors, (i % across) * part, Math.floor(i / across) * part)])
       : 0
   const seen = new Uint8Array(left.length)
+  // The local contrast can overcorrect shadows and highlights. Check the original
+  // pixels against the tone curve of the whole picture. A new solid patch can
+  // explain its own brightness in one direction, so require both directions.
+  let forward: Float32Array | undefined
+  let back: Float32Array | undefined
+  function followsCurve(i: number) {
+    forward ??= curveOf(original.a, original.b, 2, 100)
+    back ??= curveOf(original.b, original.a, 2, 100)
+    const x = (i % across) * part
+    const y = Math.floor(i / across) * part
+    let first = 0
+    let second = 0
+    for (let v = y - part; v < y + 2 * part; v++)
+      for (let j = v * width + x - part, end = j + 3 * part; j < end; j++) {
+        const p = Number(original.a[j])
+        const q = Number(original.b[j])
+        if (!p || !q) return false
+        first += (Number(forward[p]) - q) ** 2
+        second += (Number(back[q]) - p) ** 2
+      }
+    const allowed = limit * (still + usual.edge * Number(contrast[i]))
+    return Math.max(first, second) < (3 * part * allowed) ** 2
+  }
   let found = 0
   for (let from = 0; from < left.length; from++) {
     if (seen[from] || (strength(from) < limit && tint(from) < tintLimit)) continue
@@ -208,6 +232,7 @@ export function findPlaces(
     const recolored = tinted >= 8 && most >= 2
     if (!recolored) {
       if (peak < limit || (windows.length < 3 && peak < 2.5)) continue
+      if (windows.every(followsCurve)) continue
       // A word that lies half a pixel off differs at every edge.
       if (nudged(a, b, width, height, place, usual) < limit) continue
     }
