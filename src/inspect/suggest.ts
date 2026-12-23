@@ -71,9 +71,14 @@ export function suggest(
     step.message = hint.join(' ')
   }
   if (opened.kind === 'native' && opened.namedChannels?.rgb && !reader && dataset === undefined) {
-    step.next = ['preview', 'INPUT', '--output', 'preview.png']
-    step.message =
-      'Use openImage(file) for RGB or openImage({ file, channel: "R" }) for red samples.'
+    if (opened.namedChannels.display) {
+      step.next = ['preview', 'INPUT', '--output', 'preview.png']
+      step.message =
+        'Use openImage(file) for RGB or openImage({ file, channel: "R" }) for red samples.'
+    } else {
+      step.next = ['preview', 'INPUT', '--channel', 'R', '--output', 'preview.png']
+      step.message = 'Choose a channel. Use openImage({ file, channel: "R" }) for red samples.'
+    }
   }
   const layer = reports.layers?.items.find(
     (item) => item.dataset !== undefined && (dataset === undefined || dataset === item.dataset),
