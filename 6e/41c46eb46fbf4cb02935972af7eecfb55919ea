@@ -1,0 +1,19 @@
+docs/architecture/find-compare-read.md
+  s_af5bb89927157f::t_faef368117271c 846,857-864
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6e41c46eb46fbf4cb02935972af7eecfb55919ea",
+  "prompts": {},
+  "sessions": {
+    "s_af5bb89927157f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a237-a141-7ea1-9274-7e7b4b34ddb2",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
