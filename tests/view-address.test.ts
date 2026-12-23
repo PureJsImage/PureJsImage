@@ -49,3 +49,9 @@ it('reports a bad page choice without calling a valid file malformed', async () 
   await expect(inspect({ file: pdf, page: 1, dataset: 0 })).rejects.toThrow(/either/)
   await expect(inspect({ file, page: 1 })).rejects.toThrow(/only for PDF/)
 })
+
+it('checks the requested level before recommending a plane', async () => {
+  const pyramid = 'tests/fixtures/program-checks/levels.tif'
+  await expect(inspect(pyramid, { level: 99 })).rejects.toThrow(/level/iu)
+  expect((await inspect(pyramid, { level: 1 })).selection?.level).toBe(1)
+})

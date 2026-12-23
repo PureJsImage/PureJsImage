@@ -17,9 +17,10 @@ export async function inspect(
       options,
       async (session) => {
         const { inspection, opened } = session
-        const { channel, at, axes, component, frame } = options
+        const { channel, at, axes, component, frame, level } = options
         if (
           channel === undefined &&
+          level === undefined &&
           !at &&
           !axes &&
           component === undefined &&
@@ -34,6 +35,7 @@ export async function inspect(
         if (
           opened.kind === 'image' &&
           channel === undefined &&
+          level === undefined &&
           !at &&
           !axes &&
           (!opened.native || component === undefined)
@@ -66,7 +68,10 @@ export async function inspect(
         return {
           ...facts,
           selection,
-          message: 'Use openImage(address) with the same address to read this plane.',
+          message:
+            level === undefined
+              ? 'Use openImage(address) with the same address to read this plane.'
+              : `Use openImage(address, { level: ${level} }) to read this plane.`,
         }
       },
       discover,
