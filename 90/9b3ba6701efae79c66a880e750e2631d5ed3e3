@@ -1,0 +1,24 @@
+browser-tests/docs.pw.ts
+  s_410500f752570e::t_bcce2440effb27 160-164
+  s_410500f752570e::t_5bc3104c99e259 159
+docs/view.md
+  s_410500f752570e::t_bcce2440effb27 37-38,109,117-121
+docs-astro/src/data/docs/start.ts
+  s_410500f752570e::t_bcce2440effb27 473
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "909b3ba6701efae79c66a880e750e2631d5ed3e3",
+  "prompts": {},
+  "sessions": {
+    "s_410500f752570e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a10e-969f-7d83-af02-68db51135c4f",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": null
+    }
+  }
+}
