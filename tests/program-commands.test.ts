@@ -146,10 +146,22 @@ describe('commands for programs', () => {
     const asked = start('copies', at('same'), '--of', at('same/a.pgm'), '--max-checks', '1')
     expect(JSON.parse(asked.stdout)).toMatchObject({
       schemaVersion: 1,
-      notes: [expect.stringContaining('Set --max-checks to 3 to check more')],
+      notes: [
+        expect.stringContaining('Set --max-checks to 3 to check more'),
+        expect.stringContaining('Use --sheet NEW.png'),
+      ],
     })
     const found = start('locate', at('two.pgm'), at('twelve.pgm'))
-    expect(JSON.parse(found.stdout)).toMatchObject({ schemaVersion: 1, answer: 'unclear' })
+    expect(JSON.parse(found.stdout)).toMatchObject({
+      schemaVersion: 1,
+      answer: 'unclear',
+      reason: expect.stringMatching(/ Use --sheet NEW\.png to check this by eye\.$/u),
+    })
+    const sheet = at('found.png')
+    const seen = start('locate', at('two.pgm'), at('twelve.pgm'), '--sheet', sheet)
+    expect(JSON.parse(seen.stdout)).toMatchObject({ answer: 'unclear', sheet })
+    expect(JSON.parse(seen.stdout).reason).not.toContain('--sheet')
+    await pixels({ data: new Uint8Array(await readFile(sheet)), steps: [] })
   })
 
   it('draws every step', async () => {
@@ -294,6 +306,31 @@ describe('compare command', () => {
       'The second picture is darker than the first, and it has less contrast',
     )
     expect(report).toContain('Use --tolerance 0 to count every difference')
+  })
+
+  it('shows the places on a sheet, and gives the position of the pictures once', async () => {
+    const small = join(folder, 'edited.jpg')
+    const photo = 'docs-astro/public/demo-data/app/before.png'
+    await sharp('docs-astro/public/demo-data/app/after.png').resize(480).jpeg().toFile(small)
+    const plain = await run(photo, small, '--align', 'auto')
+    expect(plain).toMatchObject({ scale: expect.any(Number), noise: expect.any(Number) })
+    const [first, ...others] = 'changes' in plain ? (plain.changes ?? []) : []
+    expect(others).toHaveLength(2)
+    expect(Object.keys(first ?? {})).toEqual([
+      ...['x', 'y', 'width', 'height', 'different', 'mean', 'largest', 'ciede2000'],
+      ...['withX', 'withY', 'withWidth', 'withHeight'],
+    ])
+    expect(plain.report).toContain('of the second picture')
+    expect(plain.report).toMatch(/\nUse --sheet NEW\.png to check this by eye\.$/u)
+    const sheet = join(folder, 'sheet.png')
+    const { report, ...seen } = await run(photo, small, '--align', 'auto', '--sheet', sheet)
+    expect(seen).toMatchObject({ changes: [first, ...others], sheet })
+    expect(report).not.toContain('sheet')
+    expect((await sharp(sheet).metadata()).format).toBe('png')
+    await expect(run(photo, small, '--sheet', sheet)).rejects.toThrow('exists already')
+    await expect(run(photo, small, '--sheet', 'a.jpg')).rejects.toThrow('for --sheet')
+    const both = join(folder, 'both.png')
+    await expect(run(photo, small, '--sheet', both, '--output', both)).rejects.toThrow('two names')
   })
 
   it('compares one selected part, and gives no rectangles for equal images', async () => {
