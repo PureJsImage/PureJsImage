@@ -3,6 +3,7 @@ import { invalidInput } from '../../errors.ts'
 import type { OperationJsonObject } from '../../operations/descriptor.ts'
 import { shared } from '../shared/align.ts'
 import { objectsOf } from '../shared/drawn.ts'
+import { Finding } from '../shared/findings.ts'
 import { rangeOf } from '../shared/histogram.ts'
 import { digitsNote } from '../shared/measured.ts'
 import { Runs } from '../shared/runs.ts'
@@ -23,8 +24,10 @@ import {
   stepKey,
   withoutObjects,
 } from '../step.ts'
+import { Alignment, alignment, warped } from './align.ts'
 import { Changes, changeBytes, changeTable, countChanges } from './changes.ts'
 import { differenceImage, Extent, type Pair } from './difference.ts'
+import { filterOf } from './filter.ts'
 import { matchTable } from './objects.ts'
 import { layoutOf, pictureOf, Scale } from './picture.ts'
 
@@ -105,10 +108,22 @@ function matched(context: Context, key: string, a: Step, b: Step) {
 export function connect(whole: Step, values: OperationJsonObject, context: Context): Step {
   const other = context.others?.get('with')
   if (!other) throw invalidInput('Set "with" to an image.')
-  const [a, b] = shared(context, whole, other, 'with')
   const key = stepKey(whole, context, values)
+  const fit = values.align === 'auto' ? alignment(context, `${key}/align`, whole, other) : undefined
+  const [a, b] = fit
+    ? ([whole, warped(context, `${key}/warped`, whole, other, fit)] as const)
+    : shared(context, whole, other, 'with')
+  const filter = filterOf(values)
+  const color =
+    a.image.kind === 'color' &&
+    b.image.kind === 'color' &&
+    colors(a).length === 3 &&
+    colors(b).length === 3
+
   const kinds = [a.image.kind, b.image.kind]
   const numbered = kinds.filter((kind) => kind === 'labels').length
+  if (numbered && (fit || values.ignore || values.tolerance !== undefined))
+    throw invalidInput('Compare numbered objects without align, ignore or tolerance.')
   if (numbered === 1)
     throw invalidInput(
       `One image holds numbered objects and the other one ${kindNames[kinds[0] === 'labels' ? b.image.kind : a.image.kind]}. Use objects on both, or on none of them.`,
@@ -116,6 +131,10 @@ export function connect(whole: Step, values: OperationJsonObject, context: Conte
   const { image } = a
   const panels = layoutOf(image.width, image.height, Number(values.size), a.southFirst)
   const notes = [...a.notes, ...digitsNote(image, context)]
+  if (fit)
+    notes.push(
+      'Automatic alignment maps this image to "with". See turn, scale, mirrored, same and the other coordinates in the table.',
+    )
   if (panels.factor > 1)
     notes.push(
       `Step ${context.step} (${context.block}) shows the images at 1/${panels.factor} of their size. The numbers count every pixel.`,
@@ -123,7 +142,18 @@ export function connect(whole: Step, values: OperationJsonObject, context: Conte
   const pair = pairOf(a, b)
   const range: Range | undefined = numbered ? [0, 1] : undefined
   const extent = extentOf(context, `${key}:extent`, [a, b])
-  const apart = differenceImage(context, `${key}:difference`, a.image, b.image, pair, extent)
+  const apart = differenceImage(
+    context,
+    `${key}:difference`,
+    a.image,
+    b.image,
+    pair,
+    extent,
+    filter,
+    color,
+    fit,
+    other.image,
+  )
   const changes = ownValue(context, {
     key: `${key}:changes`,
     needs: [],
@@ -134,8 +164,15 @@ export function connect(whole: Step, values: OperationJsonObject, context: Conte
   })
   const table = numbered
     ? matched(context, key, a, b)
-    : derived(context, `${key}:table`, [changes], ([made]) =>
-        changeTable(given(made, Changes), a.layout, a.components[0]?.unit),
+    : derived(context, `${key}:table`, fit ? [changes, fit] : [changes], ([made, aligned]) =>
+        changeTable(
+          given(made, Changes),
+          a.layout,
+          a.components[0]?.unit,
+          color,
+          fit ? given(aligned, Alignment).found : undefined,
+          other,
+        ),
       )
   const scale = range
     ? derived(context, `${key}:scale`, [], () => new Scale(range, 1))
@@ -151,7 +188,17 @@ export function connect(whole: Step, values: OperationJsonObject, context: Conte
     readings: readingsOf(colors({ image, ...step })),
     gray: step.components[0],
   })
-  const picture = pictureOf(context, key, drawn(a), drawn(b), panels, scale)
+  const picture = pictureOf(
+    context,
+    key,
+    drawn(a),
+    drawn(b),
+    panels,
+    scale,
+    filter,
+    fit,
+    other.image,
+  )
   const { planes: _planes, map: _map, earlier: _earlier, ...rest } = withoutObjects(a)
   const byte: Range = [0, 255]
   return {
@@ -166,6 +213,14 @@ export function connect(whole: Step, values: OperationJsonObject, context: Conte
       scaleY: a.layout.scaleY,
     },
     table,
+    ...(fit
+      ? {
+          found: derived(context, `${key}:position`, [fit], ([aligned]) => {
+            const position = given(aligned, Alignment).found
+            return new Finding(`${position.kind}. ${position.reason}`)
+          }),
+        }
+      : {}),
     notes,
   }
 }

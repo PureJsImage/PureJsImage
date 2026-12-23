@@ -206,6 +206,10 @@ function resolve(
       values[key] = value.map((item: OperationJsonValue, index) => {
         if (field.items === 'image')
           return image({ type: 'image' }, [key, String(index)], item, `picture ${index + 1}`)
+        if (typeof field.items === 'object') {
+          checkValue(definition, `${key}[${index}]`, field.items, item)
+          return item
+        }
         if (typeof item !== 'string')
           throw invalidInput(`Set item ${index + 1} of "${key}" to text.`)
         return item

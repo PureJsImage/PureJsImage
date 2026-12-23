@@ -1,7 +1,9 @@
 import type { Area, EngineImage, Scan, Tile } from '../../engine/types.ts'
-import type { Layout } from '../step.ts'
+import type { Location } from '../../locate/match.ts'
+import type { Layout, Step } from '../step.ts'
 import { sourceArea } from '../step.ts'
 import { Table, type TableColumn } from '../table.ts'
+import { mapped } from './align.ts'
 
 /** Changed pixels that lie close together, and the smallest rectangle around them. */
 interface Change {
@@ -10,7 +12,8 @@ interface Change {
   right: number
   bottom: number
   different: number
-  /** Of the mean difference of each pixel. */
+  delta: number
+  /** Sum of the mean difference of each pixel. */
   sum: number
   largest: number
 }
@@ -50,7 +53,7 @@ const bitsOf = ({ width, height }: Pick<Area, 'width' | 'height'>) =>
 /** Memory for the cells of an image. */
 export function changeBytes(image: EngineImage) {
   const { across, down } = cellsOf(image)
-  return across * down * (5 * 4 + 2 * 8)
+  return across * down * (5 * 4 + 3 * 8)
 }
 
 /** Count the differences of all pixels in one pass. */
@@ -62,6 +65,8 @@ export function countChanges(image: EngineImage, grow: (bytes: number) => void):
   const top = new Uint32Array(cells).fill(0xffffffff)
   const right = new Uint32Array(cells)
   const bottom = new Uint32Array(cells)
+  const deltas = new Float64Array(cells)
+  let delta = 0
   const sums = new Float64Array(cells)
   const most = new Float64Array(cells)
   // One bit for each pixel that no image has, and for each pixel without a difference. A rectangle
@@ -116,6 +121,11 @@ export function countChanges(image: EngineImage, grow: (bytes: number) => void):
           bottom[cell] = Math.max(bottom[cell] ?? 0, y + 1)
           if (!Number.isNaN(mean)) {
             tileSum += mean
+            const color = Number(data[i + 3])
+            if (Number.isFinite(color)) {
+              delta += color
+              deltas[cell] = Number(deltas[cell]) + color
+            }
             sums[cell] = (sums[cell] ?? 0) + mean
           }
           // A sample that only one image has gives no number.
@@ -133,7 +143,7 @@ export function countChanges(image: EngineImage, grow: (bytes: number) => void):
       return new Changes({
         whole: {
           ...{ left: 0, top: 0, right: image.width, bottom: image.height },
-          ...{ pixels, measured, different, sum, largest },
+          ...{ pixels, measured, different, sum, largest, delta },
         },
         similarity: different === 0 ? 1 : windows ? similar / windows : Number.NaN,
         rectangles: largestOf(
@@ -143,6 +153,7 @@ export function countChanges(image: EngineImage, grow: (bytes: number) => void):
             right: right[cell] ?? 0,
             bottom: bottom[cell] ?? 0,
             different: count[cell] ?? 0,
+            delta: Number(deltas[cell]),
             sum: sums[cell] ?? 0,
             largest: most[cell] ?? 0,
           })),
@@ -171,6 +182,7 @@ function include(change: Change, other: Readonly<Change>) {
   change.right = Math.max(change.right, other.right)
   change.bottom = Math.max(change.bottom, other.bottom)
   change.different += other.different
+  change.delta += other.delta
   change.sum += other.sum
   change.largest = Math.max(change.largest, other.largest)
 }
@@ -231,11 +243,37 @@ function largestOf(changes: readonly Change[]) {
 }
 
 /** The whole image first, and then its largest changed rectangles. */
-export function changeTable(changes: Changes, layout: Layout, unit?: string) {
+export function changeTable(
+  changes: Changes,
+  layout: Layout,
+  unit: string | undefined,
+  color: boolean,
+  fit: Location | undefined,
+  other: Step,
+) {
   const share = (part: number, all: number) => (all ? part / all : Number.NaN)
   const row = (change: Changes['whole'], similarity: number) => {
     const { left: x, top: y, right, bottom, different, pixels, measured, sum, largest } = change
+    const target = fit
+      ? sourceArea(
+          other.layout,
+          mapped(fit, { x, y, width: right - x, height: bottom - y }, other.image),
+        )
+      : undefined
     return {
+      withX: target?.x ?? 0,
+      withY: target?.y ?? 0,
+      withWidth: target?.width ?? 0,
+      withHeight: target?.height ?? 0,
+      turn: fit?.turn ?? 0,
+      scale: fit?.scale ?? 1,
+      mirrored: Number(fit?.mirrored ?? false),
+      variant: Number(fit?.kind === 'variant'),
+      same: fit?.same ?? 0,
+      inside: fit?.inside ?? 0,
+      shiftX: fit?.matrix.tx ?? 0,
+      shiftY: fit?.matrix.ty ?? 0,
+      ciede2000: share(change.delta, measured),
       ...sourceArea(layout, { x, y, width: right - x, height: bottom - y }),
       different: share(different, pixels),
       mean: share(sum, measured),
@@ -258,6 +296,20 @@ export function changeTable(changes: Changes, layout: Layout, unit?: string) {
       column('mean', unit),
       column('largest', unit),
       column('similarity'),
+      ...(color ? [column('ciede2000')] : []),
+      ...(fit
+        ? [
+            ...(['withX', 'withY', 'withWidth', 'withHeight', 'shiftX', 'shiftY'] as const).map(
+              (name) => column(name, 'pixel'),
+            ),
+            column('turn', 'degree'),
+            column('scale'),
+            column('mirrored'),
+            column('variant'),
+            column('same'),
+            column('inside'),
+          ]
+        : []),
     ],
     [layout.axes[0].id, layout.axes[1].id],
   )

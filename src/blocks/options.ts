@@ -62,7 +62,11 @@ type Value<F, Other> = F extends { readonly anyOf: readonly (infer Item)[] }
         : F extends { readonly type: 'spans'; readonly names: readonly (infer Name)[] }
           ? { readonly [K in Name & string]?: Span }
           : F extends { readonly type: 'array'; readonly items: infer Item }
-            ? readonly (Item extends 'image' ? Other : string)[]
+            ? readonly (Item extends 'image'
+                ? Other
+                : Item extends 'string'
+                  ? string
+                  : NumbersOf<Item>)[]
             : F extends { readonly type: 'image' }
               ? Other
               : F extends { readonly type: 'images' }

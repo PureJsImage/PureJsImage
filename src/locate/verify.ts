@@ -1,0 +1,235 @@
+import { blur, type Gray, reduce } from './features.ts'
+import type { Matrix } from './fit.ts'
+
+export function sample(g: Gray, x: number, y: number) {
+  const i = Math.floor(x),
+    j = Math.floor(y),
+    k = j * g.width + i,
+    u = x - i,
+    v = y - j
+  return (
+    (Number(g.data[k]) * (1 - u) + Number(g.data[k + 1]) * u) * (1 - v) +
+    (Number(g.data[k + g.width]) * (1 - u) + Number(g.data[k + g.width + 1]) * u) * v
+  )
+}
+
+// Solve the normal equations for a small correction to one row of the map.
+function solve(t: Float64Array) {
+  const a = Number(t[0]),
+    b = Number(t[1]),
+    c = Number(t[2]),
+    d = Number(t[3]),
+    e = Number(t[4]),
+    f = Number(t[5])
+  const x = Number(t[6]),
+    y = Number(t[7]),
+    z = Number(t[8])
+  const det = a * (d * f - e * e) - b * (b * f - c * e) + c * (b * e - c * d)
+  if (det < 1e-7 * a * d * f || !det) return [0, 0, 0] as const
+  return [
+    ((d * f - e * e) * x + (c * e - b * f) * y + (b * e - c * d) * z) / det,
+    ((c * e - b * f) * x + (a * f - c * c) * y + (b * c - a * e) * z) / det,
+    ((b * e - c * d) * x + (b * c - a * e) * y + (a * d - b * b) * z) / det,
+  ] as const
+}
+
+function accumulate(t: Float64Array, x: number, y: number, g: number, r: number) {
+  const s = g * g
+  t[0] = Number(t[0]) + s * x * x
+  t[1] = Number(t[1]) + s * x * y
+  t[2] = Number(t[2]) + s * x
+  t[3] = Number(t[3]) + s * y * y
+  t[4] = Number(t[4]) + s * y
+  t[5] = Number(t[5]) + s
+  t[6] = Number(t[6]) + r * g * x
+  t[7] = Number(t[7]) + r * g * y
+  t[8] = Number(t[8]) + r * g
+}
+
+// Iterate on brightness residuals. Bound the influence of edits outside the match.
+function refine(p: Gray, w: Gray, m: Matrix) {
+  const dx = new Float64Array(9),
+    dy = new Float64Array(9)
+  const step = Math.max(1, Math.floor(Math.sqrt((p.width * p.height) / 24000)))
+  for (let pass = 0; pass < 9; pass++) {
+    dx.fill(0)
+    dy.fill(0)
+    for (let j = 3; j < p.height - 3; j += step)
+      for (let i = 3; i < p.width - 3; i += step) {
+        const x = i + 0.5,
+          y = j + 0.5,
+          z = 1 + (m.g ?? 0) * x + (m.h ?? 0) * y,
+          u = (m.a * x + m.b * y + m.tx) / z - 0.5,
+          v = (m.c * x + m.d * y + m.ty) / z - 0.5
+        if (u < 3 || v < 3 || u >= w.width - 4 || v >= w.height - 4) continue
+        const r = Number(p.data[j * p.width + i]) - sample(w, u, v)
+        if (Math.abs(r) > 60 - pass * 5) continue
+        const gx = (sample(w, u + 1, v) - sample(w, u - 1, v)) * 0.5,
+          gy = (sample(w, u, v + 1) - sample(w, u, v - 1)) * 0.5
+        accumulate(dx, x, y, gx, r)
+        accumulate(dy, x, y, gy, r)
+      }
+    const [a, b, tx] = solve(dx),
+      [c, d, ty] = solve(dy)
+    const shift = Math.max(
+      Math.abs(a) * p.width,
+      Math.abs(b) * p.height,
+      Math.abs(c) * p.width,
+      Math.abs(d) * p.height,
+      Math.abs(tx),
+      Math.abs(ty),
+    )
+    if (shift > 48 || shift < 0.002) break
+    const stepSize = Math.min(0.75, 9 / shift)
+    m.a += a * stepSize
+    m.b += b * stepSize
+    m.c += c * stepSize
+    m.d += d * stepSize
+    m.tx += tx * stepSize
+    m.ty += ty * stepSize
+  }
+}
+
+export interface Region {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+// Count a connected patch only if it explains most of the detail in
+// its bounding box. A one-cell border keeps the four neighbors in bounds.
+function connected(blocks: Uint8Array, stride: number) {
+  const queue = new Uint16Array(blocks.length)
+  const steps = [-1, 1, -stride, stride]
+  let largest = 0
+  for (let start = 0; start < blocks.length; start++) {
+    if (blocks[start] !== 2) continue
+    let left = stride,
+      right = 0,
+      end = start,
+      size = 1
+    queue[0] = start
+    blocks[start] = 1
+    for (let head = 0; head < size; head++) {
+      const at = Number(queue[head])
+      left = Math.min(left, at % stride)
+      right = Math.max(right, at % stride)
+      end = Math.max(end, at)
+      for (const step of steps) {
+        const next = at + step
+        if (blocks[next] !== 2) continue
+        blocks[next] = 1
+        queue[size++] = next
+      }
+    }
+    if (size <= largest || left === right || end < start - (start % stride) + stride) continue
+    let detail = 0
+    for (let row = start - (start % stride); row <= end; row += stride)
+      for (let x = left; x <= right; x++) if (blocks[row + x]) detail++
+    if (size * 2 > detail) largest = size
+  }
+  return largest
+}
+
+export function rescale(m: Matrix, px: number, py: number, wx: number, wy: number) {
+  return {
+    g: (m.g ?? 0) / px,
+    h: (m.h ?? 0) / py,
+    a: (m.a * wx) / px,
+    b: (m.b * wx) / py,
+    c: (m.c * wy) / px,
+    d: (m.d * wy) / py,
+    tx: m.tx * wx,
+    ty: m.ty * wy,
+  }
+}
+
+export function verify(part: Gray, whole: Gray, initial: Matrix, adjust = true) {
+  const zoom = Math.hypot(initial.a, initial.c)
+  const p = reduce(part, zoom * Math.max(part.width, part.height)),
+    w = reduce(whole, Math.max(whole.width, whole.height) / zoom)
+  const px = p.width / part.width,
+    py = p.height / part.height,
+    wx = w.width / whole.width,
+    wy = w.height / whole.height
+  const m = rescale(initial, px, py, wx, wy)
+  if (adjust && Math.min(p.width, p.height, w.width, w.height) > 24)
+    refine({ ...p, data: blur(p) }, { ...w, data: blur(w) }, m)
+  const side = Math.max(6, Math.ceil(Math.max(p.width, p.height) / 32))
+  const stride = Math.ceil(p.width / side) + 2
+  const blocks = new Uint8Array(stride * (Math.ceil(p.height / side) + 2))
+  let inside = 0,
+    detail = 0,
+    matched = 0,
+    area = 0,
+    quality = 0,
+    strong = 0
+  const regions: Region[] = []
+  for (let top = 0; top < p.height; top += side) {
+    let run: Region | undefined
+    const bottom = Math.min(top + side, p.height)
+    for (let left = 0; left < p.width; left += side) {
+      const right = Math.min(left + side, p.width)
+      let a = 0,
+        b = 0,
+        aa = 0,
+        bb = 0,
+        ab = 0,
+        n = 0
+      for (let j = top; j < bottom; j++)
+        for (let i = left; i < right; i++) {
+          const x = i + 0.5,
+            y = j + 0.5,
+            z = 1 + (m.g ?? 0) * x + (m.h ?? 0) * y,
+            u = (m.a * x + m.b * y + m.tx) / z,
+            v = (m.c * x + m.d * y + m.ty) / z
+          if (u < 0 || v < 0 || u >= w.width || v >= w.height) continue
+          inside++
+          if (u < 0.5 || v < 0.5 || u >= w.width - 0.5 || v >= w.height - 0.5) continue
+          const q = Number(p.data[j * p.width + i]),
+            r = sample(w, u - 0.5, v - 0.5)
+          n++
+          a += q
+          b += r
+          aa += q * q
+          bb += r * r
+          ab += q * r
+        }
+      const va = aa * n - a * a,
+        vb = bb * n - b * b
+      const textured = n >= 16 && Math.max(va, vb) > 9 * n * n
+      if (textured) detail++
+      const agree =
+        textured && Math.min(va, vb) > n * n && ab * n - a * b > 0.72 * Math.sqrt(va * vb)
+      if (textured) blocks[(1 + top / side) * stride + 1 + left / side] = agree ? 2 : 1
+      if (agree) {
+        if (ab * n - a * b > 0.925 * Math.sqrt(va * vb)) strong++
+        quality += (ab * n - a * b) / Math.sqrt(va * vb)
+        matched++
+        area += n
+        if (run) run.width = right / px - run.x
+        else {
+          run = {
+            x: left / px,
+            y: top / py,
+            width: (right - left) / px,
+            height: (bottom - top) / py,
+          }
+          regions.push(run)
+        }
+      } else run = undefined
+    }
+  }
+  return {
+    m: rescale(m, 1 / px, 1 / py, 1 / wx, 1 / wy),
+    inside: inside / p.data.length,
+    same: matched / Math.max(1, detail),
+    share: area / p.data.length,
+    matched,
+    connected: connected(blocks, stride),
+    quality,
+    strong,
+    regions,
+  }
+}

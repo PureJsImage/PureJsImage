@@ -9,7 +9,13 @@ import {
   runsProgram,
 } from '../../cli/help.ts'
 import { ImageError, invalidInput, unsupportedOperation } from '../../errors.ts'
-import { cliMessage, inputArgument, inspectCommand, isHttpInput } from '../../inspect/cli.ts'
+import {
+  cliMessage,
+  commandInput,
+  inputArgument,
+  inspectCommand,
+  isHttpInput,
+} from '../../inspect/cli.ts'
 import { measurementBuild } from './build-id.generated.ts'
 import type { MeasurementSession } from './index.ts'
 import { measurementJson } from './request.ts'
@@ -51,6 +57,16 @@ async function command(args: string[], signal: AbortSignal) {
   if (rest.length === 1 && (rest[0] === '--help' || rest[0] === '-h')) return commandHelp(action)
   if (action === 'scan')
     return (await import('../../inspect/scan-cli.ts')).scanCommand(rest, signal)
+  if (action === 'locate') {
+    const { positionals } = commandArguments('locate', rest, {})
+    const [part, whole, ...more] = positionals
+    if (!part || !whole || more.length) throw invalidInput('Use purejsimage locate PART WHOLE.')
+    return (await import('../../node-functions.ts')).locate(commandInput(part), {
+      in: commandInput(whole),
+      part: { signal },
+      whole: { signal },
+    })
+  }
   if (action === 'compare')
     return (await import('../../blocks/compare/cli.ts')).compareCommand(rest, signal)
   if (action === 'convert')
@@ -198,7 +214,7 @@ try {
       ? result
       : 'commands' in result || 'purpose' in result
         ? JSON.stringify(result, null, 2)
-        : 'entries' in result || 'report' in result || 'choices' in result
+        : 'answer' in result || 'entries' in result || 'report' in result || 'choices' in result
           ? JSON.stringify(result)
           : measurementJson(result)
   process.stdout.write(`${json}\n`)

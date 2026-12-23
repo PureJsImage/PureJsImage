@@ -1,0 +1,139 @@
+import { expect, it } from 'vitest'
+import { deltaE2000 } from '../src/blocks/compare/color.ts'
+import { pngCodec } from '../src/codec-entries/png.ts'
+import { createImageLibrary, locate, openImage } from '../src/index.ts'
+import { encodeGsf } from '../src/scientific/formats/gsf.ts'
+import { editedPair } from './helpers/locate.ts'
+
+const width = 176,
+  height = 152
+const library = createImageLibrary([pngCodec])
+const samples = Uint8Array.from(
+  { length: width * height * 3 },
+  (_, i) => ((i * 97) ^ Math.floor((i * i) / 2347)) & 255,
+)
+const png = (data: Uint8Array) =>
+  library.fromRaw(data, { width, height, format: 'rgb8' }).png().toBuffer({})
+it('maps the changed pixel back to both files and draws the aligned image', async () => {
+  const before = await png(samples)
+  const copy = samples.slice()
+  copy[3 * (width * 50 + 70)] = 255 - Number(copy[3 * (width * 50 + 70)])
+  const after = await png(copy)
+  const comparison = openImage(after)
+    .region({ x: 20, y: 18, width: 120, height: 110 })
+    .compare({ with: openImage(before), align: 'auto' })
+  const [table, picture] = await Promise.all([comparison.table(), comparison.pixels()])
+  expect(picture.width).toBeGreaterThan(120)
+  expect(table.row(0)).toMatchObject({ shiftX: 20, shiftY: 18, mirrored: 0, variant: 0 })
+  expect(table.row(1)).toMatchObject({ x: 70, y: 50, withX: 70, withY: 50, width: 1, withWidth: 1 })
+})
+it('aligns different versions and explains the result in the report', async () => {
+  const { part, whole } = editedPair(160, 30)
+  const table = await openImage(part)
+    .compare({ with: openImage(whole), align: 'auto' })
+    .table()
+  expect(table.report).toContain('different versions')
+  expect(table.row(0)).toMatchObject({ variant: 1, shiftX: 0, shiftY: 0 })
+  expect(table.row(0).different).toBeCloseTo(0.436, 2)
+})
+it('stops when the images have too little detail', async () => {
+  const plain = await png(new Uint8Array(samples.length))
+  await expect(openImage(plain).compare({ with: 'source', align: 'auto' }).table()).rejects.toThrow(
+    /unclear/,
+  )
+})
+it('filters by component tolerance and rectangles and measures colors in Lab', async () => {
+  const a = new Uint8Array(samples.length),
+    b = a.slice()
+  a[0] = 255
+  b[1] = 255
+  a[3] = 2
+  const first = openImage(await png(a)),
+    other = openImage(await png(b))
+  const table = await first.compare({ with: other, tolerance: 2 }).table()
+  expect(table.row(1).width).toBe(1)
+  expect(table.row(1).ciede2000).toBeCloseTo(86.608, 2)
+  const filtered = await first
+    .compare({ with: other, ignore: [{ x: 0, y: 0, width: 1, height: 1 }], tolerance: 2 })
+    .table()
+  expect(filtered.row(0).different).toBe(0)
+  expect(() =>
+    first.compare({ with: other, ignore: [{ x: 0, y: 0, width: 0, height: 3 }] }),
+  ).toThrow(/ignore/)
+})
+it('finds a height map after a change of units', async () => {
+  const gsf = (scale: number) =>
+    encodeGsf({
+      width,
+      height,
+      values: Array.from(samples.subarray(0, width * height), (v) => v * scale - 400),
+    })
+  expect(await locate(gsf(2), { in: gsf(0.125) })).toMatchObject({
+    answer: 'yes',
+    scale: 1,
+    same: 1,
+  })
+})
+it('matches the CIEDE2000 supplemental test data of Sharma, Wu and Dalal', () => {
+  const rows = [
+    [50, 2.6772, -79.7751, 50, 0, -82.7485, 2.0425],
+    [50, 3.1571, -77.2803, 50, 0, -82.7485, 2.8615],
+    [50, 2.8361, -74.02, 50, 0, -82.7485, 3.4412],
+    [50, -1.3802, -84.2814, 50, 0, -82.7485, 1],
+    [50, -1.1848, -84.8006, 50, 0, -82.7485, 1],
+    [50, -0.9009, -85.5211, 50, 0, -82.7485, 1],
+    [50, 0, 0, 50, -1, 2, 2.3669],
+    [50, -1, 2, 50, 0, 0, 2.3669],
+    [50, 2.49, -0.001, 50, -2.49, 0.0009, 7.1792],
+    [50, 2.49, -0.001, 50, -2.49, 0.001, 7.1792],
+    [50, 2.49, -0.001, 50, -2.49, 0.0011, 7.2195],
+    [50, 2.49, -0.001, 50, -2.49, 0.0012, 7.2195],
+    [50, -0.001, 2.49, 50, 0.0009, -2.49, 4.8045],
+    [50, -0.001, 2.49, 50, 0.001, -2.49, 4.8045],
+    [50, -0.001, 2.49, 50, 0.0011, -2.49, 4.7461],
+    [50, 2.5, 0, 50, 0, -2.5, 4.3065],
+    [50, 2.5, 0, 73, 25, -18, 27.1492],
+    [50, 2.5, 0, 61, -5, 29, 22.8977],
+    [50, 2.5, 0, 56, -27, -3, 31.903],
+    [50, 2.5, 0, 58, 24, 15, 19.4535],
+    [50, 2.5, 0, 50, 3.1736, 0.5854, 1],
+    [50, 2.5, 0, 50, 3.2972, 0, 1],
+    [50, 2.5, 0, 50, 1.8634, 0.5757, 1],
+    [50, 2.5, 0, 50, 3.2592, 0.335, 1],
+    [60.2574, -34.0099, 36.2677, 60.4626, -34.1751, 39.4387, 1.2644],
+    [63.0109, -31.0961, -5.8663, 62.8187, -29.7946, -4.0864, 1.263],
+    [61.2901, 3.7196, -5.3901, 61.4292, 2.248, -4.962, 1.8731],
+    [35.0831, -44.1164, 3.7933, 35.0232, -40.0716, 1.5901, 1.8645],
+    [22.7233, 20.0904, -46.694, 23.0331, 14.973, -42.5619, 2.0373],
+    [36.4612, 47.858, 18.3852, 36.2715, 50.5065, 21.2231, 1.4146],
+    [90.8027, -2.0831, 1.441, 91.1528, -1.6435, 0.0447, 1.4441],
+    [90.9257, -0.5406, -0.9208, 88.6381, -0.8985, -0.7239, 1.5381],
+    [6.7747, -0.2908, -2.4247, 5.8714, -0.0985, -2.2286, 0.6377],
+    [2.0776, 0.0795, -1.135, 0.9033, -0.0636, -0.5514, 0.9082],
+  ] as const
+  for (const [l, a, b, m, c, d, e] of rows) expect(deltaE2000(l, a, b, m, c, d)).toBeCloseTo(e, 4)
+})
+
+it('keeps exact pixels across tiles when a mirror crop uses a smaller overview', async () => {
+  const w = 1000,
+    h = 208,
+    side = 360,
+    offset = 134
+  let seed = 51
+  const grid = Uint8Array.from({ length: (w * h) / 16 }, () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    return seed >>> 24
+  })
+  const whole = Uint8Array.from({ length: w * h }, (_, i) =>
+    Number(grid[Math.floor(i / (w * 4)) * 250 + Math.floor((i % w) / 4)]),
+  )
+  const part = Uint8Array.from({ length: side * h }, (_, i) =>
+    Number(whole[Math.floor(i / side) * w + offset + side - 1 - (i % side)]),
+  )
+  const file = (data: Uint8Array, width: number) =>
+    library.fromRaw(data, { width, height: h, format: 'gray8' }).png().toBuffer({})
+  const before = openImage(await file(whole, w))
+  const after = openImage(await file(part, side))
+  const table = await after.compare({ with: before, align: 'auto' }).table()
+  expect(table.row(0)).toMatchObject({ mirrored: 1, withX: offset, withWidth: side, different: 0 })
+})

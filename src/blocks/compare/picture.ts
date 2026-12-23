@@ -1,10 +1,12 @@
 import { blankTile, part as cut } from '../../engine/tile.ts'
 import type { Area, EngineImage, EngineValue, ImageKind, Tile } from '../../engine/types.ts'
 import { invalidInput } from '../../errors.ts'
+import type { Matrix } from '../../locate/fit.ts'
 import { type Reading, readWindow, scratch } from '../shared/window.ts'
 import { type Component, type Context, given, isWide, ownImage, type Range } from '../step.ts'
-
+import { Alignment, outside } from './align.ts'
 import { exactDifferences } from './difference.ts'
+import { type Filter, ignored } from './filter.ts'
 
 /** White pixels between the images. */
 const gap = 8
@@ -118,6 +120,9 @@ function strongest(
   part: Area,
   factor: number,
   output: Float64Array,
+  filter: Filter,
+  m: Matrix | undefined,
+  source: EngineImage,
 ) {
   for (let row = 0, to = 0; row < part.height; row++)
     for (let column = 0; column < part.width; column++, to++) {
@@ -130,7 +135,10 @@ function strongest(
         for (let u = left, i = v * width + left; u < right; u++, i++) {
           const p = a[i] ?? 0
           const q = b[i] ?? 0
+          if (ignored(filter.ignore, x + u, y + v) || (m && outside(m, source, x + u, y + v)))
+            continue
           const apart = p - q
+          if (Math.abs(apart) <= filter.tolerance) continue
           if (Number.isNaN(apart)) {
             if (!(Number.isNaN(p) && Number.isNaN(q))) most = Number.POSITIVE_INFINITY
           } else if (Math.abs(apart) > Math.abs(most)) most = apart
@@ -183,6 +191,9 @@ export function pictureOf(
   b: Drawn,
   panels: Panels,
   scale: EngineValue<Scale>,
+  filter: Filter,
+  fit: EngineValue<Alignment> | undefined,
+  other: EngineImage,
 ): EngineImage {
   const { factor, width, height } = panels
   const full = a.image
@@ -219,7 +230,7 @@ export function pictureOf(
     keep: false,
     scratch: 24,
     inputs: [a.image, b.image],
-    values: [scale],
+    values: fit ? [scale, fit] : [scale],
     needs(area, input) {
       const parts = partsOf(area)
         .filter((_, panel) => panel === 1 - input || panel === 2)
@@ -234,7 +245,7 @@ export function pictureOf(
       const bottom = Math.max(...parts.map(({ y, height }) => y + height))
       return { x: left, y: top, width: right - left, height: bottom - top }
     },
-    compute(area, [one, two], [made]) {
+    compute(area, [one, two], [made, aligned]) {
       if (!one || !two) throw invalidInput('compare needs two images')
       const { range, full } = given(made, Scale)
       const output = blankTile({ channels: 3, type: 'uint8' }, area)
@@ -283,7 +294,17 @@ export function pictureOf(
           const q = read(two, second, buffers.b)
           if (wide && kind !== 'labels')
             exactDifferences(cut(one, from), cut(two, from), first, second, p, q, 0, from.width)
-          strongest(p, q, from, part, factor, apart)
+          strongest(
+            p,
+            q,
+            from,
+            part,
+            factor,
+            apart,
+            filter,
+            fit ? given(aligned, Alignment).found.matrix : undefined,
+            other,
+          )
           for (let i = 0; i < pixels; i++) gray[i] = (gray[i] ?? 0) + (small[i] ?? 0) / count
         }
         // A small change in a picture must be visible. In measured values it is often noise.

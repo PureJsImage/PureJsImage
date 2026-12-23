@@ -11,6 +11,7 @@ All notable changes to PureJsImage are documented in this file.
 - Read [HTJ2K](docs/htj2k.md) pictures in JPH files, raw streams and monochrome DICOM frames.
   This decoder is experimental.
 - [OpenEXR](docs/openexr.md) reads named channels, parts and levels by region. PNG previews report clipping above white.
+- [Locate](docs/locate.md) finds copies, variants and shared regions. Compare can line up different versions, skip regions, allow small differences and report CIEDE2000 for RGB.
 
 ### Changed
 

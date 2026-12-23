@@ -192,6 +192,22 @@ Done when, on the pictures set aside:
 - a pair takes at most 0.5 s and 64 MiB of buffers for two photos of 12 megapixels, without the
   decoding, in Node.js and in a browser
 
+**State on 22 December 2026:** `locate` is merged. It answers `yes`, `no` or `unclear`, and `yes` says whether the
+picture is a copy, a variant or a shared region.
+
+| Test | Result |
+| --- | --- |
+| 2,024 made pairs in 22 kinds of change | 2,000 placed within 1% |
+| Different photos of the same painting, 43 pairs | 43 found. 19 of them were kept apart until the end |
+| Different paintings, 1,910 pairs | none matched, 80 unclear |
+| Look-alikes, 13 pairs, such as two versions of one painting | none called a copy. Two prints of one woodblock are a variant |
+| Unrelated pictures of that set, 312 pairs | none matched, 4 unclear |
+
+- One comparison takes about 0.5 to 0.6 seconds, so the aim of 500 ms is missed by a little.
+- The Mona Lisa and the copy in the Prado count as pictures with a shared region, 13% of the area. They share
+  their outlines, so this is not simply wrong, but a reader should know that `shared` can mean this.
+- A crop of a scanned PDF page is found in the PDF within half a pixel.
+
 ### 3. Look closely
 
 ```js

@@ -108,6 +108,7 @@ export function createEntry<Source>(
   loadHost: () => Promise<typeof import('./host.ts')>,
   disk?: OpenInput['disk'],
   tileSize?: number,
+  pathInput?: (path: string) => Source,
 ) {
   /** One `resolve` stands for one file, however often a program names it. */
   function fileOf(source: Source | URL, what: string): FileInput {
@@ -144,6 +145,7 @@ export function createEntry<Source>(
     return createOpening({
       host,
       file: { resolve, select: file },
+      ...(pathInput ? { pathFile: (path: string) => fileOf(pathInput(path), 'with') } : {}),
       open: normalizeOperationJsonObject(open),
       ...program,
     })

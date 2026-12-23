@@ -121,7 +121,16 @@ function schemaOf(
 ): OperationJsonObject {
   const text = description ? { description } : {}
   if (field.type === 'array')
-    return { ...field, ...text, items: field.items === 'image' ? image : { type: 'string' } }
+    return {
+      ...field,
+      ...text,
+      items:
+        field.items === 'image'
+          ? image
+          : field.items === 'string'
+            ? { type: 'string' }
+            : schemaOf(field.items),
+    }
   if (field.type === 'image') return { ...text, ...image }
   if (field.type === 'images') return { ...text, type: 'object', additionalProperties: image }
   if (field.type === 'span') return { ...text, ...span }
