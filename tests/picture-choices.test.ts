@@ -65,3 +65,18 @@ it('keeps the color picture with kind color and refuses a kind that has no effec
     await expect(locate(dng, { in: dng, part: { kind } })).rejects.toThrow(reason)
   }
 })
+
+it('says in a view which picture of the file it shows', async () => {
+  const [all, blue, second] = [
+    await openView(jpeg, { name: 'a.jpg' }),
+    await openView({ file: jpeg, component: 2 }, { name: 'a.jpg' }),
+    await openView({ file: gif, frame: 1 }, { name: 'a.gif' }),
+  ]
+  await Promise.all([all, blue, second].map((view) => view.close()))
+  expect(all.overview.shows).toMatch(/^All of a\.jpg, 40 x 30 pixels/u)
+  expect(all.hidden).toMatch(/^Nothing\. Every pixel of the file is shown\./u)
+  expect(blue.overview.shows).toMatch(/^All of a\.jpg, "component" 2 \(blue\), 40 x 30 pixels/u)
+  expect(blue.hidden).toMatch(/^Nothing in this picture\./u)
+  expect(blue.hidden).toContain('Only the blue values are shown, drawn as gray.')
+  expect(second.overview.shows).toMatch(/^All of a\.gif, "frame" 1, 24 x 12 pixels/u)
+})

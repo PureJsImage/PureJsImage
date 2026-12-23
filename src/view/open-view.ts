@@ -159,9 +159,37 @@ function usualRange({ image: { kind, type }, components, ranges }: Step): Range 
   return type === 'uint8' && !components[0]?.conversion ? (ranges?.[0] ?? [0, 255]) : undefined
 }
 
+const colorOf = (component?: Step['components'][number]) =>
+  /^(?:red|green|blue|alpha)$/u.exec(component?.kind ?? '')?.[0]
+
+/** The picture that the caller chose, such as `, "page" 5`. */
+function choiceOf(options: OpenViewOptions, { components: [first] }: Step) {
+  const { page, dataset, frame, channel, component, axes, at = {} } = options
+  const color = colorOf(first)
+  const chosen = {
+    page,
+    dataset,
+    frame,
+    channel,
+    ...at,
+    component: component === undefined || !color ? component : `${component} (${color})`,
+    axes: axes?.join(' and '),
+  }
+  return Object.entries(chosen)
+    .filter(([, value]) => value !== undefined)
+    .map(([name, value]) => `, "${name}" ${value}`)
+    .join('')
+}
+
 /** What the file holds next to this picture. */
-function othersOf({ advice = [], components, image: { kind } }: Step): readonly string[] {
+function othersOf(
+  { advice = [], components, image: { kind } }: Step,
+  { component }: OpenViewOptions,
+): readonly string[] {
   const texts = advice.map(({ text }) => text)
+  const color = colorOf(components[0])
+  if (component !== undefined && color)
+    return [...texts, `Only the ${color} values are shown, drawn as gray.`]
   const values = components.filter((item) => item.kind !== 'alpha').length
   if (kind !== 'values' || values < 2) return texts
   return [
@@ -271,6 +299,8 @@ export class Viewer {
   readonly #file: OpenFile
   readonly #platform: FormatPlatform
   readonly #name: string
+  /** What was chosen in the file, for the text about a picture. */
+  readonly #choice: string
   readonly #store: ViewSettings['store']
   /** Other images and values of the file that nobody asked for. */
   readonly #others: readonly string[]
@@ -304,7 +334,8 @@ export class Viewer {
     this.notes = notes
     this.#name = name
     this.#store = store
-    this.#others = othersOf(step)
+    this.#choice = choiceOf(options, step)
+    this.#others = othersOf(step, options)
     this.#kind = step.image.kind
     this.#usual = usualRange(step)
     this.#natural = naturalRange(step)
@@ -503,10 +534,11 @@ export class Viewer {
 
   #shows(area: Area, { pieces, scale }: Arrangement, background: string | undefined) {
     const { grid } = this
+    const name = this.#name + this.#choice
     const all = area.width === grid.width && area.height === grid.height
     const what = all
-      ? `All of ${this.#name}, ${dimensions(grid)}`
-      : `x ${area.x} to ${area.x + area.width} and y ${area.y} to ${area.y + area.height} of ${this.#name}, which has ${dimensions(grid)}`
+      ? `All of ${name}, ${dimensions(grid)}`
+      : `x ${area.x} to ${area.x + area.width} and y ${area.y} to ${area.y + area.height} of ${name}, which has ${dimensions(grid)}`
     const size =
       scale > 1
         ? `made ${times(scale)} times smaller`
@@ -548,9 +580,11 @@ export class Viewer {
     const small =
       scale > 1
         ? `Letters smaller than about ${count(Math.ceil(readable * scale))} pixels of the file are not readable here, and other small marks can be missing. Codes and numbers below about ${count(Math.ceil(exact * scale))} pixels are easily misread. Zoom to see them.`
-        : all
-          ? 'Nothing. Every pixel of the file is shown.'
-          : 'Nothing in this part. Every pixel of it is shown.'
+        : !all
+          ? 'Nothing in this part. Every pixel of it is shown.'
+          : this.#choice || this.#others.length
+            ? 'Nothing in this picture. Every pixel of it is shown.'
+            : 'Nothing. Every pixel of the file is shown.'
     const { black = 0, white = 0, unit } = range ?? {}
     const value = (number: number) => `${number}${unit ? ` ${unit}` : ''}`
     const [below, above] = black < white ? ['black', 'white'] : ['white', 'black']
