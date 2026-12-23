@@ -1,0 +1,21 @@
+browser-tests/picture-tools.pw.ts
+  s_410500f752570e::t_67cfeb917fac82 277-292
+docs-astro/src/scripts/pictures/work.ts
+  s_410500f752570e::t_f33c7c4ad70503 106-108,110,112-115
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "58768fc1a11cef4accf6c2745c1c362972424c0b",
+  "prompts": {},
+  "sessions": {
+    "s_410500f752570e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a10e-969f-7d83-af02-68db51135c4f",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
