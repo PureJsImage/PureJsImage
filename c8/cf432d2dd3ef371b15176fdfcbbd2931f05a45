@@ -1,0 +1,63 @@
+src/codecs/tiff.ts
+  s_1894f6c6ca4906::t_d86a0636c176de 60
+src/inspect/suggest.ts
+  s_1894f6c6ca4906::t_d86a0636c176de 67
+  s_1894f6c6ca4906::t_14054534d92cf5 68-70
+src/inspect/selection.ts
+  s_1894f6c6ca4906::t_d86a0636c176de 96
+src/inspect/failure.ts
+  s_1894f6c6ca4906::t_d86a0636c176de 10-11
+  s_1894f6c6ca4906::t_5b6efa84606ada 2,46
+src/blocks/results/samples.ts
+  s_1894f6c6ca4906::t_d86a0636c176de 86,134-137
+  s_1894f6c6ca4906::t_fb7bc46791e3fa 5
+src/codec.ts
+  s_1894f6c6ca4906::t_d86a0636c176de 271-273
+src/copies/detail.ts
+  s_1894f6c6ca4906::t_d86a0636c176de 41
+src/copies/picture.ts
+  s_1894f6c6ca4906::t_d86a0636c176de 249,300
+  s_1894f6c6ca4906::t_5770ca86b44d1b 2
+src/convert/convert.ts
+  s_1894f6c6ca4906::t_d86a0636c176de 124
+  s_1894f6c6ca4906::t_91c98acac1768a 6,161
+src/codecs/png-input.ts
+  s_1894f6c6ca4906::t_d86a0636c176de 38-46,48
+  s_1894f6c6ca4906::t_8560d16e56db1a 2,47
+src/programs/planes.ts
+  s_1894f6c6ca4906::t_d86a0636c176de 6-16
+  s_1894f6c6ca4906::t_71e390c1b0be19 1,17
+src/codecs/jpeg.ts
+  s_1894f6c6ca4906::t_d86a0636c176de 170
+src/codecs/jpegxl.ts
+  s_1894f6c6ca4906::t_d86a0636c176de 79-82
+src/inspect/discover.ts
+  s_1894f6c6ca4906::t_d86a0636c176de 63
+  s_1894f6c6ca4906::t_4828475ebb351c 6-7,214-215,283
+src/inspect/open-with.ts
+  s_1894f6c6ca4906::t_d86a0636c176de 37-39,42-43
+src/scientific/formats/dng/display.ts
+  s_1894f6c6ca4906::t_d86a0636c176de 111
+src/convert/recipe.ts
+  s_1894f6c6ca4906::t_8bc91315c03475 3,48
+src/geo/readers/world-file-names.ts
+  s_1894f6c6ca4906::t_1a0afb4917a9e4 32-34
+src/input-format.ts
+  s_1894f6c6ca4906::t_5ef88978cb0fbb 19-20
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c8cf432d2dd3ef371b15176fdfcbbd2931f05a45",
+  "prompts": {},
+  "sessions": {
+    "s_1894f6c6ca4906": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a131-2abd-79f0-ae58-a0722b8c6002",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
