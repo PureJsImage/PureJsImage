@@ -1,17 +1,20 @@
-import { randomUUID } from 'node:crypto'
-import { open, readFile, rename, unlink } from 'node:fs/promises'
+import { open } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { throwIfAborted } from '../abort.ts'
-import { invalidInput, limitExceeded } from '../errors.ts'
-import { recognizeInputFormat } from '../input-format.ts'
+import { invalidInput } from '../errors.ts'
 import { enumerate } from '../inspect/directory.ts'
-import { inspect } from '../inspect/node.ts'
 import { fileInfo } from '../inspect/node-input.ts'
+import { sourceFor } from '../inspect/source.ts'
 import type { NamedInput } from '../inspect/types.ts'
 import { nodePlatform } from '../node-platform.ts'
-import { FileSource, localFiles } from '../node-source.ts'
-import { maxIndex, save } from './cache.ts'
+import { FileSource, type ImageInput, localFiles } from '../node-source.ts'
+import { folderSnapshot } from './folder.ts'
+import { capacity, type Store } from './lists.ts'
+import { MemoryStore } from './memory.ts'
+import { nodeStore } from './node-store.ts'
+import { type Question, question } from './question.ts'
 import { browserInput, checkOptions, type Input, run } from './run.ts'
+import { ask } from './snapshot.ts'
 import type { CopyOptions } from './types.ts'
 
 function local(file: string, source: FileSource) {
@@ -24,7 +27,8 @@ function local(file: string, source: FileSource) {
 }
 
 export type Files = string | Iterable<string | File | NamedInput>
-export async function scan(files: Files, options: CopyOptions & { index?: string }) {
+type Options = CopyOptions & { index?: string; of?: Question<ImageInput> }
+export async function scan(files: Files, options: Options) {
   checkOptions(options)
   const { index, signal } = options
   throwIfAborted(signal)
@@ -32,13 +36,49 @@ export async function scan(files: Files, options: CopyOptions & { index?: string
     throw invalidInput('Choose a path for the copies index.')
   const before = index ? await fileInfo(index) : undefined
   if (before && !before.isFile()) throw invalidInput('Choose a regular index file.')
-  if (before && before.size > maxIndex)
-    throw limitExceeded('Choose a new index path. This file exceeds the index limit.')
-  const bytes = index && before ? await readFile(index, { signal }) : undefined
+  if (!index) return collect(files, options, new MemoryStore())
+  const handle = await open(index, before ? 'r+' : 'wx+', 0o600)
+  try {
+    const stat = await handle.stat({ bigint: true })
+    if (before && (stat.dev !== before.dev || stat.ino !== before.ino || stat.nlink !== 1n))
+      throw invalidInput('Choose an index path with no links.')
+    const store = nodeStore(handle, Number(stat.size))
+    if (store.size) {
+      const head = await store.read(0, Math.min(64, store.size))
+      if (![0, 32].some((i) => head[i] === 67 && head[i + 1] === 80 && head[i + 2] === 89))
+        throw invalidInput(
+          'The index path may point to a picture. Choose a new file for the index.',
+        )
+    }
+    return await collect(files, options, store)
+  } finally {
+    await handle.close()
+  }
+}
+
+async function collect(files: Files, options: Options, store: Store) {
+  const { index, signal } = options
+  const query =
+    options.of === undefined
+      ? undefined
+      : await question<ImageInput>(
+          options.of,
+          (file) => (typeof file === 'string' ? FileSource.open(file) : sourceFor(file)),
+          options,
+          nodePlatform,
+        )
+  const snapshot =
+    typeof files === 'string' && index ? folderSnapshot(files, index, signal) : undefined
+  if (snapshot && query && store.size) {
+    const result = await ask(store, options, query, snapshot, nodePlatform)
+    if (result) return result
+  }
   const inputs: Input[] = []
   const failed = []
   const folder =
-    typeof files === 'string' ? await enumerate(files, signal ? { signal } : {}) : undefined
+    typeof files === 'string'
+      ? await enumerate(files, signal ? { signal } : {}, capacity, index)
+      : undefined
   if (folder) {
     for (const item of folder.files) {
       if (
@@ -67,42 +107,19 @@ export async function scan(files: Files, options: CopyOptions & { index?: string
         }
       }
     }
-  const result = await run(inputs, bytes, options, nodePlatform)
-  await folder?.verify()
+  const result = await run(
+    inputs,
+    store,
+    options,
+    nodePlatform,
+    query,
+    folder?.verify,
+    !!index,
+    snapshot,
+  )
   result.report.failed.push(...failed)
-  if (index && result.changed) {
-    if (
-      bytes?.length &&
-      result.report.notes.length &&
-      !(bytes[0] === 67 && bytes[1] === 80 && bytes[2] === 89)
-    ) {
-      // A mistyped destination must never replace a picture, even in the input folder.
-      const header = bytes.subarray(0, Math.min(65536, bytes.length))
-      if (
-        recognizeInputFormat(header) ||
-        (await inspect(bytes, { name: 'index', ...(signal ? { signal } : {}) })).status === 'open'
-      )
-        throw invalidInput('The index path points to a picture. Choose a new file for the index.')
-    }
-    const temp = `${index}.${randomUUID()}`
-    const file = await open(temp, 'wx', 0o600)
-    try {
-      try {
-        await file.writeFile(save(result.cache), { ...(signal ? { signal } : {}) })
-      } finally {
-        await file.close()
-      }
-      const current = await fileInfo(index)
-      if (before?.ino !== current?.ino || before?.mtimeNs !== current?.mtimeNs)
-        throw invalidInput('The index changed. Run the search again.')
-      throwIfAborted(signal)
-      await rename(temp, index)
-    } finally {
-      await unlink(temp).catch(() => {})
-    }
-  }
   return result
 }
-export async function findCopies(files: Files, options: CopyOptions & { index?: string } = {}) {
+export async function findCopies(files: Files, options: Options = {}) {
   return (await scan(files, options)).report
 }

@@ -7,7 +7,7 @@ import { hammingDistance } from '../similarity.ts'
 import { crop, cropScore, frame, wholeScore } from './patch.ts'
 import type { CopyLink, CopyOptions, Entry } from './types.ts'
 
-function equal(a: Entry, b: Entry, step: 'bytes' | 'pixels'): CopyLink {
+export function equal(a: Entry, b: Entry, step: 'bytes' | 'pixels'): CopyLink {
   const { width, height } = a.facts
   return {
     from: a.facts.file,
@@ -73,8 +73,8 @@ interface Candidate {
   mode?: number
   ratio?: number
 }
-function verify(a: Entry, b: Entry, { hash, mode, ratio }: Candidate) {
-  if (a.facts.width * a.facts.height > b.facts.width * b.facts.height) [a, b] = [b, a]
+export function verify(a: Entry, b: Entry, { hash, mode, ratio }: Candidate, directed = false) {
+  if (!directed && a.facts.width * a.facts.height > b.facts.width * b.facts.height) [a, b] = [b, a]
   const picture = (e: Entry) => ({
     ...e.gray,
     originalWidth: e.facts.width,
@@ -85,7 +85,7 @@ function verify(a: Entry, b: Entry, { hash, mode, ratio }: Candidate) {
   const found = match(p, w)
   if (found.answer === 'yes' && found.kind === 'copy') return link(a, b, found, hash)
   // A large scan of a small cutout can have more pixels than the complete image.
-  if (found.answer === 'yes' && found.kind === 'shared' && found.inside < 0.65) {
+  if (!directed && found.answer === 'yes' && found.kind === 'shared' && found.inside < 0.65) {
     const other = match(w, p)
     if (other.answer === 'yes' && other.kind === 'copy') return link(b, a, other, hash)
   }
@@ -105,6 +105,7 @@ export async function search(
   previous: CopyLink[],
   unchanged: Set<string>,
   options: CopyOptions,
+  load: (entry: Entry) => Promise<Entry>,
 ) {
   const links: CopyLink[] = []
   const bytes = new Map<string, Entry>(),
@@ -227,7 +228,7 @@ export async function search(
       const a = distinct[Math.floor(key / n)],
         b = distinct[key % n]
       if (!a || !b) continue
-      const found = verify(a, b, candidate)
+      const found = verify(await load(a), await load(b), candidate)
       if (found) links.push(found)
       options.onProgress?.({
         phase: 'verify',
@@ -259,7 +260,13 @@ export function groups(entries: Entry[], links: CopyLink[]) {
   for (const [id, items] of Map.groupBy(entries, (e) => root(e.facts.file))) {
     const files = items.map((e) => e.facts.file)
     const name = files[0]
-    if (name && files.length > 1) result.push({ name, files, links: byRoot.get(id) ?? [] })
+    if (name && files.length > 1)
+      result.push({
+        name,
+        files,
+        pictures: items.map((e) => e.facts.picture),
+        links: byRoot.get(id) ?? [],
+      })
   }
   return result
 }
