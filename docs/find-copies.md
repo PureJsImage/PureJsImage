@@ -67,8 +67,8 @@ or at 128 candidates. Set `maxChecks` to 1 through 1024 to keep checking up
 to that limit. A tiny crop or a repeated pattern can still escape the search.
 Try a larger crop with distinctive details.
 
-For a cutout on a page, try `locate` in Node.js. Use a transparent PNG and
-a white or black page. On `unclear`, crop the page and retry.
+Use `locate` for a cutout on plain paper. On `unclear`, crop one object
+from the page. Search for that crop in the original with `of`.
 
 ```js
 import { locate } from 'purejsimage'

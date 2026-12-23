@@ -16,7 +16,7 @@ Find, compare and look:
   smaller, turned, cropped or on a page. `reason` says when the pixels cannot settle it.
 - [Locate](docs/locate.md) one picture in another with `locate(part, { in: whole })` or `purejsimage locate`. The answer has the place,
   size, turn and quality of the match.
-- `locate` checks small cutouts on white or black pages and suggests a crop when too little detail remains.
+- `locate` checks small cutouts on plain paper and reports when a smaller copy could be missed.
 - `compare` can [line up two versions](docs/locate.md#compare-after-alignment) before it compares them, skip regions, allow
   small differences and report CIEDE2000. Set `tolerance: 0` to see every pixel difference. In a shell, use `--align auto`
   and `--tolerance`.
