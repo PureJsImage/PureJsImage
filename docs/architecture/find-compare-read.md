@@ -358,8 +358,8 @@ least 95% of the copies and no wrong group. A lookup among 100,000 entries takes
 adding 100 files to them does not rewrite the index. For 100 pairs of screenshots with known changes, every
 change of at least 8 x 8 pixels is listed, and equal pictures saved again as JPEG give none.
 
-**State on 22 December 2026.** `findCopies` and `compare` with `align: 'auto'` are merged. All conditions
-hold, and the defects below, which no condition named, are fixed.
+**State on 22 December 2026.** `findCopies` and `compare` with `align: 'auto'` are merged. The conditions
+hold except the time of a lookup that finds nothing. The defects below, which no condition named, are fixed.
 
 | Condition | Result |
 | --- | --- |
