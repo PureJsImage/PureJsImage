@@ -9,6 +9,7 @@ import type { ProgramStep } from './check.ts'
 import { OpenChoiceError, openChoice } from './choice.ts'
 import { connect as pickOne } from './component/kernel.ts'
 import type { Inside } from './definitions.ts'
+import type { LoadStep } from './kernels.ts'
 import type { OtherOpen } from './other.ts'
 import { connect as cutRegion } from './region/kernel.ts'
 import {
@@ -161,6 +162,8 @@ export const sessionKey = ({ file, select }: Opening) => `${idOf(file)} ${select
 
 /** The open images of one run. */
 export interface Sources {
+  /** The loops of a step, from what this app has. */
+  readonly load: LoadStep
   /** The first step of a program. `band` is the part of a turned photo that is in memory at once. */
   start(opening: Opening, band: number): Step
   /**
@@ -274,6 +277,8 @@ export class SourceSet implements Sources {
     this.#sessionOf = sessionOf
     this.#nameOf = namer(main.file)
   }
+
+  readonly load: LoadStep = async (block) => (await this.#platform()).steps(block)
 
   /**
    * Open the images that are not open yet. A second image that cannot be opened fails only the

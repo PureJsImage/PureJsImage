@@ -32,7 +32,6 @@ export const threshold = {
   gives: 'mask',
   otherNames: ['binarize', 'segment', 'otsu', 'li', 'inRange'],
   example: [{ threshold: { above: 100 } }],
-  load: () => import('./kernel.ts'),
 } as const satisfies BlockDefinition
 
 export const text = {

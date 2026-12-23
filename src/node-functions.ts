@@ -35,8 +35,8 @@ export async function locate(
 ): Promise<import('./locate/match.ts').Result> {
   const { locateWith } = await import('./locate/input.ts')
   const { localInput } = await import('./inspect/node-input.ts')
-  const { nodePlatform } = await import('./node-platform.ts')
-  return locateWith(part, options, localInput, nodePlatform)
+  const { nodeFormats } = await import('./inspect/node-formats.ts')
+  return locateWith(part, options, localInput, nodeFormats)
 }
 
 /** Find copies and report shared regions separately. */

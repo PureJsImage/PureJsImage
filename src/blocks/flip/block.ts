@@ -11,7 +11,6 @@ export const flip = {
   gives: 'same',
   otherNames: ['mirror', 'flop', 'fliplr', 'flipud', 'reverse'],
   example: [{ flip: { direction: 'horizontal' } }],
-  load: () => import('./kernel.ts'),
 } as const satisfies BlockDefinition
 
 export const text = {

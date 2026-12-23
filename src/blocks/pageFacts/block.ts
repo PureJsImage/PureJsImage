@@ -6,7 +6,6 @@ export const pageFacts = {
   gives: 'same',
   otherNames: ['blankPage'],
   example: [{ pageFacts: {} }],
-  load: () => import('./kernel.ts'),
 } as const satisfies BlockDefinition
 export const text = {
   purpose:

@@ -16,7 +16,6 @@ export const text = {
   gives: 'color',
   otherNames: ['drawText', 'annotate'],
   example: [{ text: { text: 'A' } }],
-  load: () => import('./kernel.ts'),
 } as const satisfies BlockDefinition
 
 export const description = {

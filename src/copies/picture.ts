@@ -1,12 +1,12 @@
 import { throwIfAborted } from '../abort.ts'
 import { ImageError, invalidInput } from '../errors.ts'
 import { fingerprint } from '../fingerprint.ts'
-import { discover } from '../inspect/discover.ts'
 import { displayPicture } from '../inspect/display-picture.ts'
+import type { FormatPlatform } from '../inspect/formats.ts'
 import { photoGeometry } from '../inspect/geometry.ts'
 import { type Session, withInput } from '../inspect/inspect.ts'
 import { pictureAt } from '../inspect/pictures.ts'
-import { type PreviewPlatform, previewImage } from '../inspect/preview.ts'
+import { previewImage } from '../inspect/preview.ts'
 import { type SelectionOptions, selectedDataset, selectPlane } from '../inspect/selection.ts'
 import type { InspectionOptions } from '../inspect/types.ts'
 import { type Gray, normalize, reduce } from '../locate/features.ts'
@@ -43,7 +43,7 @@ function hash(gray: Gray) {
 // including hidden colors under transparency, before making a gray view.
 async function photograph(
   session: Session,
-  platform: PreviewPlatform,
+  platform: FormatPlatform,
   options: SelectionOptions,
   verify: boolean | 'detail' = false,
 ) {
@@ -136,7 +136,7 @@ async function photograph(
   }
 }
 
-async function plane(session: Session, platform: PreviewPlatform, options: SelectionOptions) {
+async function plane(session: Session, platform: FormatPlatform, options: SelectionOptions) {
   const dataset = await selectedDataset(session, options)
   const { sampleType, components, axes, capabilities } = dataset.descriptor
   const numpy = session.inspection.reader?.id === 'purejsimage/npy'
@@ -262,7 +262,7 @@ export async function describe(
   source: ImageSource,
   file: string,
   options: InspectionOptions,
-  platform: PreviewPlatform,
+  platform: FormatPlatform,
   limit: number,
   notes: string[],
   only?: Address | Address[],
@@ -346,6 +346,6 @@ export async function describe(
         throw invalidInput('No pictures could be read. Check the file with inspect.')
       return results
     },
-    discover,
+    await platform.formats.discover(),
   )
 }

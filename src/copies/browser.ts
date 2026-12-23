@@ -1,5 +1,6 @@
-import { browserPlatform } from '../browser-platform.ts'
 import { invalidInput } from '../errors.ts'
+import { browserFormats } from '../inspect/browser-formats.ts'
+import type { FormatPlatform } from '../inspect/formats.ts'
 import { namedInput, sourceFor } from '../inspect/source.ts'
 import type { ImageInput } from '../source.ts'
 import { IncrementalSha256 } from '../source-identity.ts'
@@ -52,15 +53,20 @@ async function handleStore(handle: FileSystemFileHandle) {
   }
 }
 
-export async function findCopies(files: Iterable<Question<Listed>>, options: Options = {}) {
+export const findCopies = (files: Iterable<Question<Listed>>, options?: Options) =>
+  findCopiesWith(browserFormats, files, options)
+
+export async function findCopiesWith(
+  platform: FormatPlatform,
+  files: Iterable<Question<Listed>>,
+  options: Options = {},
+) {
   checkInput(files, options)
   if (typeof files === 'string')
     throw invalidInput('Select files in the browser and pass the File objects.')
 
   const query =
-    options.of === undefined
-      ? undefined
-      : await question(options.of, sourceFor, options, browserPlatform)
+    options.of === undefined ? undefined : await question(options.of, sourceFor, options, platform)
   const { index } = options
   const originals = new Map<string, ImageInput>()
   let self: string | undefined
@@ -100,7 +106,7 @@ export async function findCopies(files: Iterable<Question<Listed>>, options: Opt
           }
         : undefined
     if (snapshot && query && store.size) {
-      const cached = await ask(store, options, query, snapshot, browserPlatform)
+      const cached = await ask(store, options, query, snapshot, platform)
       if (cached?.report.reused) cached.report.notes.push(fileReuseNote)
       if (cached) return cached
     }
@@ -112,7 +118,7 @@ export async function findCopies(files: Iterable<Question<Listed>>, options: Opt
       originals.set(input.file, input.input)
       inputs.push(select(input, choice))
     }
-    return run(inputs, store, options, browserPlatform, query, undefined, true, snapshot)
+    return run(inputs, store, options, platform, query, undefined, true, snapshot)
   }
   if (index !== undefined && !(index instanceof Uint8Array) && !(index instanceof File)) {
     if (

@@ -5,7 +5,6 @@ export const straighten = {
   gives: 'same',
   otherNames: ['deskew'],
   example: [{ straighten: {} }],
-  load: () => import('./kernel.ts'),
 } as const satisfies BlockDefinition
 export const text = {
   purpose:

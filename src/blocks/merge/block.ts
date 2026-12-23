@@ -23,7 +23,6 @@ export const merge = {
     { gray: {}, name: 'gray' },
     { merge: { green: 'gray', magenta: { steps: [{ blur: { sigma: 1 } }] } } },
   ],
-  load: () => import('./kernel.ts'),
 } as const satisfies BlockDefinition
 
 const given = 'Draw one value per pixel in this color.'

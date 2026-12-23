@@ -284,7 +284,7 @@ class Fit {
       values,
       definition: {
         ...definition,
-        load: async () => ({
+        load: async (load) => ({
           connect: async (input, _values, context) => {
             const size = outputSize(full ?? input.image, recipe, background(recipe))
             const { fit = 'inside' } = size.recipe
@@ -298,7 +298,7 @@ class Fit {
               ...(recipe.background && fit === 'contain' ? { background: recipe.background } : {}),
             }
             this.resize = values
-            const { connect } = await definition.load()
+            const { connect } = await load('resize')
             return connect(input, { ...values }, context)
           },
         }),

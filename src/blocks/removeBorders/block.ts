@@ -5,7 +5,6 @@ export const removeBorders = {
   gives: 'same',
   otherNames: ['clearBorders'],
   example: [{ removeBorders: {} }],
-  load: () => import('./kernel.ts'),
 } as const satisfies BlockDefinition
 export const text = {
   purpose:

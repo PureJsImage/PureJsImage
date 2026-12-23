@@ -1,7 +1,7 @@
 import { throwIfAborted } from '../abort.ts'
 import { invalidInput } from '../errors.ts'
 import { collectionInput } from '../inspect/collection.ts'
-import type { PreviewPlatform } from '../inspect/preview.ts'
+import type { FormatPlatform } from '../inspect/formats.ts'
 import { openCatalog } from './catalog.ts'
 import { DamagedIndex, type Store } from './lists.ts'
 import { describe } from './picture.ts'
@@ -23,7 +23,7 @@ export type Snapshot = (
 export function loader(
   sources: Map<string, Input>,
   options: CopyOptions,
-  platform: PreviewPlatform,
+  platform: FormatPlatform,
 ) {
   return async (e: Entry, detail = false) => {
     const { picture } = e.facts
@@ -55,7 +55,7 @@ export async function ask(
   options: CopyOptions,
   query: Entry & { detail: () => Promise<Entry> },
   snapshot: Snapshot,
-  platform: PreviewPlatform,
+  platform: FormatPlatform,
 ) {
   const catalog = await openCatalog(store).catch(() => undefined)
   if (!catalog?.inventory || catalog.limit !== (options.maxEntriesPerFile ?? 64)) return

@@ -11,7 +11,6 @@ export const region = {
   gives: 'same',
   otherNames: ['crop', 'extract', 'roi'],
   example: [{ region: { x: 0, y: 0, width: 64, height: 64 } }],
-  load: () => import('./kernel.ts'),
 } as const satisfies BlockDefinition
 
 export const text = {

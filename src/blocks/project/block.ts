@@ -11,7 +11,6 @@ export const project = {
   planes: true,
   otherNames: ['zProject', 'projection', 'maxProjection', 'mip', 'average'],
   example: [{ project: { axis: 'z', method: 'maximum' } }],
-  load: () => import('./kernel.ts'),
 } as const satisfies BlockDefinition
 
 export const text = {

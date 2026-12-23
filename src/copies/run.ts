@@ -3,7 +3,7 @@ import { invalidInput, limitExceeded } from '../errors.ts'
 import { checkKeys } from '../input-keys.ts'
 import { type CollectionSource, collectionInput, compareNames } from '../inspect/collection.ts'
 import { InspectionError } from '../inspect/error.ts'
-import type { PreviewPlatform } from '../inspect/preview.ts'
+import type { FormatPlatform } from '../inspect/formats.ts'
 import { namedInput, sourceFor } from '../inspect/source.ts'
 import type { NamedInput } from '../inspect/types.ts'
 import { features, reduce } from '../locate/features.ts'
@@ -141,7 +141,7 @@ async function scanInputs(
   inputs: Input[],
   store: Store,
   options: CopyOptions,
-  platform: PreviewPlatform,
+  platform: FormatPlatform,
   question?: Entry & { detail: () => Promise<Entry> },
   verify?: () => Promise<void>,
   persist = true,

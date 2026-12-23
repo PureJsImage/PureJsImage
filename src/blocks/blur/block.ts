@@ -15,7 +15,6 @@ export const blur = {
   gives: 'values',
   otherNames: ['gaussian', 'gaussianBlur', 'smooth'],
   example: [{ blur: { sigma: 1 } }],
-  load: () => import('./kernel.ts'),
 } as const satisfies BlockDefinition
 
 export const text = {

@@ -19,7 +19,6 @@ export const flatten = {
   gives: 'same',
   otherNames: ['rectify'],
   example: [{ flatten: {} }],
-  load: () => import('./kernel.ts'),
 } as const satisfies BlockDefinition
 export const text = {
   purpose:

@@ -1,5 +1,7 @@
 import { throwIfAborted } from '../abort.ts'
 import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
+import { pdfStart, recognizeInputFormat } from '../input-format.ts'
+import type { FileOpener } from '../inspect/formats.ts'
 import { inspectionLimits } from '../inspect/limits.ts'
 import type { InspectionLimits } from '../inspect/types.ts'
 import { resolveLimits } from '../limits.ts'
@@ -274,6 +276,20 @@ export async function readPdf(context: ScientificOpenContext, limits: Required<I
     bad()
   }
 }
+
+/** For the `readers` of the functions in `purejsimage/tools`. */
+export const pdfReader: FileOpener = Object.freeze({
+  descriptor: pdfReaderDescriptor,
+  recognizes: (header: Uint8Array) =>
+    recognizeInputFormat(header)?.name === 'PDF' || pdfStart(header) > 0,
+  async openFile(context, state) {
+    const opened = await readPdf(context, state.limits)
+    if (opened.pdf.report.rebuilt)
+      state.note = 'The reader rebuilt damaged PDF tables. Check the page and figure numbers.'
+    return opened
+  },
+} satisfies FileOpener)
+
 export type PdfSelection = Awaited<ReturnType<typeof readPdf>>['pdf']
 /** Read from bytes, a Blob, or an ImageSource. Page numbers start at one. */
 export async function openPdf(input: ImageInput, limits?: InspectionLimits) {

@@ -1,9 +1,9 @@
 import { invalidInput } from '../errors.ts'
 import { checkKeys } from '../input-keys.ts'
-import { discover } from '../inspect/discover.ts'
+import type { FormatPlatform } from '../inspect/formats.ts'
 import { withInput } from '../inspect/inspect.ts'
 import { checkOptions } from '../inspect/options.ts'
-import { type PreviewPlatform, previewImage } from '../inspect/preview.ts'
+import { previewImage } from '../inspect/preview.ts'
 import { type SelectionOptions, selectedDataset, selectPlane } from '../inspect/selection.ts'
 import { type PictureInput, splitPicture } from '../picture.ts'
 import type { ImageInput } from '../source.ts'
@@ -19,7 +19,7 @@ export interface LocateOptions<Input> {
 }
 
 type Source = { input: ImageInput; options: SelectionOptions }
-async function picture({ input, options }: Source, platform: PreviewPlatform): Promise<Picture> {
+async function picture({ input, options }: Source, platform: FormatPlatform): Promise<Picture> {
   return withInput(
     input,
     options,
@@ -51,7 +51,7 @@ async function picture({ input, options }: Source, platform: PreviewPlatform): P
         originalHeight: region.height,
       }
     },
-    discover,
+    await platform.formats.discover(),
   )
 }
 
@@ -59,7 +59,7 @@ export async function locateWith<Input>(
   part: LocateInput<Input>,
   options: LocateOptions<Input>,
   open: (input: Input, options: SelectionOptions) => Promise<Source>,
-  platform: PreviewPlatform,
+  platform: FormatPlatform,
 ) {
   if (!options || options.in === undefined) throw invalidInput('Set "in" to the picture to search.')
   checkKeys(options, ['in', 'part', 'whole'], 'locate option')

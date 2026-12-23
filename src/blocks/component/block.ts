@@ -11,7 +11,6 @@ export const component = {
   gives: 'values',
   otherNames: ['band', 'extractChannel', 'splitChannels', 'selectChannel'],
   example: [{ component: { index: 0 } }],
-  load: () => import('./kernel.ts'),
 } as const satisfies BlockDefinition
 
 export const text = {

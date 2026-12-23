@@ -5,7 +5,6 @@ export const despeckle = {
   gives: 'same',
   otherNames: [],
   example: [{ despeckle: {} }],
-  load: () => import('./kernel.ts'),
 } as const satisfies BlockDefinition
 export const text = {
   purpose:

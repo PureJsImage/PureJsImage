@@ -18,7 +18,6 @@ export const split = {
     { split: { depth: 1 } },
     { objects: {} },
   ],
-  load: () => import('./kernel.ts'),
 } as const satisfies BlockDefinition
 
 export const text = {

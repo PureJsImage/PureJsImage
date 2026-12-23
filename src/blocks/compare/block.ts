@@ -34,7 +34,6 @@ export const compare = {
   table: true,
   otherNames: ['diff', 'difference', 'ssim', 'pixelmatch', 'visualDiff'],
   example: [{ blur: { sigma: 1 } }, { compare: { with: 'source' } }],
-  load: () => import('./kernel.ts'),
 } as const satisfies BlockDefinition
 
 export const text = {

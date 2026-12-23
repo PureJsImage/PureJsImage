@@ -21,7 +21,6 @@ export const objects = {
     'zonalStatistics',
   ],
   example: [{ threshold: { above: 100 } }, { objects: {} }],
-  load: () => import('./kernel.ts'),
 } as const satisfies BlockDefinition
 
 export const text = {

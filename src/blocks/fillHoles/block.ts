@@ -12,7 +12,6 @@ export const fillHoles = {
   gives: 'mask',
   otherNames: ['binaryFillHoles', 'removeSmallHoles', 'fill'],
   example: [{ threshold: { above: 100 } }, { fillHoles: {} }],
-  load: () => import('./kernel.ts'),
 } as const satisfies BlockDefinition
 
 export const text = {

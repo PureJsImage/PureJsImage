@@ -179,7 +179,7 @@ text of `app.min.js` in the page, because a browser does not load a module file 
 <script type="module">/* the text of app.min.js */</script>
 ```
 
-- `codecs` read and write pictures. `readers` open scientific files and maps. A file of another
+- `codecs` read and write pictures. `readers` open scientific files, maps and PDF. A file of another
   format fails with a message that names what to pass.
 - Some readers recognize a file by its name. For bytes without one, set `name`, as in
   `openImage(bytes, { name: 'air.nc' })`.
@@ -189,6 +189,30 @@ text of `app.min.js` in the page, because a browser does not load a module file 
   parts in the same file. In Vite set `build.rolldownOptions.output.codeSplitting` to `false`. In
   webpack set `module.parser.javascript.dynamicImportMode` to `'eager'`.
 - With `threads`, the JPEG XL codec starts a worker from a second file. Leave `threads` unset here.
+
+### Choose one function
+
+After version 0.29.0, `purejsimage/tools` also makes each short function on its own. The bundle holds that function and
+the formats that you pass, and no other format of the library.
+
+```js
+import { jpegCodec } from 'purejsimage/codecs/jpeg'
+import { pdfReader } from 'purejsimage/readers/pdf'
+import { createFindCopies } from 'purejsimage/tools'
+
+const findCopies = createFindCopies({ codecs: [jpegCodec], readers: [pdfReader] })
+```
+
+| One file for a browser, minified | JPEG only | Gzip | All formats |
+| --- | ---: | ---: | ---: |
+| `createInspect` for `inspect` | 230 KB | 84 KB | 4.0 MB |
+| `createLocate` for `locate` | 483 KB | 174 KB | 4.1 MB |
+| `createFindCopies` for `findCopies` | 522 KB | 191 KB | 4.2 MB |
+| `createOpenView` for `openView` | 557 KB | 206 KB | 4.4 MB |
+| `createConvert` for `convert` | 710 KB | 269 KB | 4.6 MB |
+
+PDF adds 135 KB, with the decoders for scans. `createConvert` makes files from a recipe. For steps such as
+`threshold` use `createTools`. The report of `createInspect` names no next command.
 
 ### Make a smaller page
 

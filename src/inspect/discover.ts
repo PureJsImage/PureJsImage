@@ -217,12 +217,9 @@ export async function discover(
   }
   const pdf = recognized?.name === 'PDF' || (!recognized && !state.stray && pdfStart(header) > 0)
   if (pdf && (!readerId || readerId === 'purejsimage/pdf')) {
-    const { readPdf, pdfReaderDescriptor } = await import('../readers/pdf.ts')
-    state.selected = pdfReaderDescriptor
-    const opened = await readPdf(context, state.limits)
-    if (opened.pdf.report.rebuilt)
-      state.note = 'The reader rebuilt damaged PDF tables. Check the page and figure numbers.'
-    return opened
+    const { pdfReader } = await import('../readers/pdf.ts')
+    state.selected = pdfReader.descriptor
+    return pdfReader.openFile(context, state)
   }
   state.headerOnly = async (context) => (await import('./envi-header.ts')).enviHeader(context)
   const format = recognized?.registeredFormat

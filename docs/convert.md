@@ -19,7 +19,7 @@ npx purejsimage convert galaxy.jpg small.webp --width 480 --max-bytes 12000
 A photo is turned upright and changed to sRGB. Nothing is enlarged. EXIF, XMP and the color profile
 are not copied, so the place where a photo was taken stays private.
 
-It reads the image formats in [index.md](index.md#image-formats), and the FITS, GeoTIFF, NetCDF, microscope and
+It reads these [image formats](index.md#image-formats), and the FITS, GeoTIFF, NetCDF, microscope and
 other files that [`inspect`](inspect.md) opens. A chain of [blocks](blocks.md) can also be the input.
 
 ## Recipe
@@ -57,9 +57,9 @@ console.log((await convert('raman.wdf', plane)).recipe.range) // [ 1, 6 ]
 
 - `range`: the values of black and white. The default is the 1st and 99th percentile.
 - `palette`: `grayscale`, `viridis`, `magma`, `inferno` or `plasma`.
-- `tiff` and `cog` keep the samples, the place on a map and the missing value. `cog` adds tiles and
+- `tiff` and `cog` keep samples, map position and missing value. `cog` adds tiles and
   smaller copies for the web. `npy` keeps only the samples.
-- Numbers with a scale and an offset become the values that they mean. `stored: true` keeps them,
+- Numbers with a scale and an offset become the values they mean. `stored: true` keeps them,
   and `tiff` and `cog` then carry the rule.
 - Missing samples are black or `background`, and left out of averages.
 - Maps get north at the top, except in `npy`. `region` counts from the first row of the file.
@@ -95,7 +95,7 @@ quality can drop to 1. If nothing fits, the error gives the smallest size tried.
 
 ## Send a picture to a service or a model
 
-Say what the receiver takes. The numbers belong to that service, so look them up.
+Say what the receiver takes. Look up the limits of that service.
 
 ```js
 import { convert } from 'purejsimage'
@@ -138,8 +138,7 @@ AVIF in the list. An animation gives its first frame, unless `accept` has only o
 
 HEIC gives no `PICTURES_DROPPED`.
 
-Repeat the pixels and frames with `convert(file, result.recipe)`. If present, `program` also
-works with [`run`](blocks.md#save-a-chain-and-run-it-again). The API and command omit `program`
+Repeat the pixels and frames with `convert(file, result.recipe)`. `program` also works with [`run`](blocks.md#save-a-chain-and-run-it-again). The API and command omit `program`
 for animations and unchanged files that cannot be encoded exactly. Use the recipe for the
 original byte limit. Program output may differ in size.
 
@@ -224,7 +223,7 @@ console.log((await (await images.open('gray.jpg')).metadata()).height) // 326
 ```
 
 - Codecs: `jpegCodec` from `purejsimage/codecs/jpeg` and so on. `purejsimage/codecs/all` has all.
-- Steps run in the order in which they are written: `crop()`, `rotate(90)`, `flip()`, `flop()`,
+- Steps run in the order written: `crop()`, `rotate(90)`, `flip()`, `flop()`,
   `modulate()`, `blur()`, `composite()` for a watermark, `text()`.
 - `resize({ width, height })` fills the box, cuts off the rest and enlarges small images, unlike
   `convert`. `withoutEnlargement: true` stops that.

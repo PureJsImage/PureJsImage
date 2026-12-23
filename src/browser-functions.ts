@@ -37,8 +37,8 @@ export async function locate(
 ): Promise<import('./locate/match.ts').Result> {
   const { locateWith } = await import('./locate/input.ts')
   const { inspectionInput } = await import('./inspect/source.ts')
-  const { browserPlatform } = await import('./browser-platform.ts')
-  return locateWith(part, options, inspectionInput, browserPlatform)
+  const { browserFormats } = await import('./inspect/browser-formats.ts')
+  return locateWith(part, options, inspectionInput, browserFormats)
 }
 
 type Files = Parameters<typeof import('./copies/browser.ts').findCopies>[0]

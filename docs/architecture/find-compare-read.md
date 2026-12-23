@@ -630,6 +630,16 @@ Measured on 22 December 2026, minified, for browsers:
 | `createImageLibrary` with JPEG | | 240 kB (88 kB) |
 | `inspect`, `locate`, `openView` or `findCopies` alone | | 4,004 to 4,441 kB (1,354 to 1,527 kB) |
 
+With one creator for each function and JPEG only, the same day:
+
+| One file | Before | Now |
+| --- | ---: | ---: |
+| `inspect` | 4,004 kB | 230 kB (84 kB gzip) |
+| `locate` | 4,138 kB | 483 kB (174 kB) |
+| `findCopies` | 4,183 kB | 522 kB (191 kB), 657 kB with PDF |
+| `openView` | 4,441 kB | 557 kB (206 kB), 692 kB with PDF |
+| `convert` | 4,553 kB | 710 kB (269 kB) |
+
 A bundler that splits files already does the right thing, because formats load on first use. Three things do not scale:
 
 - An app built as one file can choose formats for `convert`, `openImage` and `run` only. The other functions bring every format.

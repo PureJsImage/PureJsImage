@@ -24,7 +24,6 @@ export const outline = {
   gives: 'color',
   otherNames: ['contour', 'boundaries', 'drawContours'],
   example: [{ threshold: { above: 100 } }, { objects: {} }, { outline: {} }],
-  load: () => import('./kernel.ts'),
 } as const satisfies BlockDefinition
 
 export const text = {

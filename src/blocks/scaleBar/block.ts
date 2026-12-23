@@ -13,7 +13,6 @@ export const scaleBar = {
   gives: 'color',
   otherNames: ['scalebar', 'scaleMarker'],
   example: [{ scaleBar: { position: 'bottom-left' } }],
-  load: () => import('./kernel.ts'),
 } as const satisfies BlockDefinition
 
 export const text = {

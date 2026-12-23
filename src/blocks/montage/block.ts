@@ -20,7 +20,6 @@ export const montage = {
       },
     },
   ],
-  load: () => import('./kernel.ts'),
 } as const satisfies BlockDefinition
 
 export const text = {

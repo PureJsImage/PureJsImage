@@ -3,9 +3,9 @@ import { resolve } from 'node:path'
 import { throwIfAborted } from '../abort.ts'
 import { invalidInput } from '../errors.ts'
 import { enumerate } from '../inspect/directory.ts'
+import { nodeFormats } from '../inspect/node-formats.ts'
 import { fileInfo } from '../inspect/node-input.ts'
 import { sourceFor } from '../inspect/source.ts'
-import { nodePlatform } from '../node-platform.ts'
 import { FileSource, type ImageInput } from '../node-source.ts'
 import { type Question, reopen, split } from './address.ts'
 import { folderSnapshot } from './folder.ts'
@@ -65,7 +65,7 @@ async function collect(files: Files, options: Options, store: Store) {
           options.of,
           (file) => (typeof file === 'string' ? FileSource.open(file) : sourceFor(file)),
           options,
-          nodePlatform,
+          nodeFormats,
         )
   const originals = new Map<string, ImageInput>()
   let self: string | undefined
@@ -84,7 +84,7 @@ async function collect(files: Files, options: Options, store: Store) {
   const snapshot =
     typeof files === 'string' && index ? folderSnapshot(files, index, originals, signal) : undefined
   if (snapshot && query && store.size) {
-    const result = await ask(store, options, query, snapshot, nodePlatform)
+    const result = await ask(store, options, query, snapshot, nodeFormats)
     if (result) return resultOf(result)
     originals.clear()
   }
@@ -139,7 +139,7 @@ async function collect(files: Files, options: Options, store: Store) {
     inputs,
     store,
     options,
-    nodePlatform,
+    nodeFormats,
     query,
     folder?.verify,
     !!index,

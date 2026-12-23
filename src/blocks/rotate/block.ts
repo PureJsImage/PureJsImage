@@ -12,7 +12,6 @@ export const rotate = {
   gives: 'same',
   otherNames: ['turn', 'rot90', 'transpose'],
   example: [{ rotate: { degrees: 90 } }],
-  load: () => import('./kernel.ts'),
 } as const satisfies BlockDefinition
 
 export const text = {

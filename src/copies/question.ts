@@ -1,7 +1,7 @@
 import { throwIfAborted } from '../abort.ts'
 import { invalidInput } from '../errors.ts'
 import { compareNames } from '../inspect/collection.ts'
-import type { PreviewPlatform } from '../inspect/preview.ts'
+import type { FormatPlatform } from '../inspect/formats.ts'
 import { features } from '../locate/features.ts'
 import { label } from '../picture-label.ts'
 import { hammingDistance } from '../similarity.ts'
@@ -19,7 +19,7 @@ export async function question<T extends ImageInput | string>(
   input: Question<T>,
   open: (file: T) => Promise<ImageSource>,
   options: CopyOptions,
-  platform: PreviewPlatform,
+  platform: FormatPlatform,
 ) {
   const { file, choice: selection } = split<T>(input)
   const source = await open(file)

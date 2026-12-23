@@ -75,6 +75,7 @@ export async function levelsOf(
       await Promise.all(all.map((levels) => levels.ready(image, area, signal)))
     },
     at: (level, change = (step) => step) => ({
+      load: file.sources.load,
       start: (opening) => change(levelOf(opening, level)),
       // The largest level equals the result, so a montage takes the same stored copies.
       ...(level ? {} : { panel: (...panel) => file.sources.panel(...panel) }),
