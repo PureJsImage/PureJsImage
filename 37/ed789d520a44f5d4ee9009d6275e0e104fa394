@@ -1,0 +1,103 @@
+CHANGELOG.md
+  s_2e5ebeda0985de::t_c7f065e7de38d1 15
+browser-tests/copies.pw.ts
+  s_2e5ebeda0985de::t_2f758d4d54bef2 1-47
+docs/block-reference.md
+  s_236702903813a3::t_9c256d0bc36fbb 55,59-61,63-64,137-138,164,176-177,198-199,287-288
+docs/blocks.md
+  s_2e5ebeda0985de::t_30b4cf76abac4a 70
+docs/find-copies.md
+  s_2e5ebeda0985de::t_fa518880f5d18a 1-164
+docs/scientific-ome-zarr.md
+  s_2e5ebeda0985de::t_b7b9dc0dfcf093 346-368
+docs/view.md
+  s_2e5ebeda0985de::t_73a53b98c2d23d 57
+src/analysis/measurements/cli.ts
+  s_2e5ebeda0985de::t_118902258b95b4 58
+src/browser-functions.ts
+  s_2e5ebeda0985de::t_4f677b8b627e81 5-6,43-65
+src/browser.ts
+  s_2e5ebeda0985de::t_6522e69af40ea1 141
+src/cli/help.ts
+  s_2e5ebeda0985de::t_f91dfe3ed580b6 101-107
+src/copies/browser.ts
+  s_2e5ebeda0985de::t_ebd300fed81f4f 1-101
+src/copies/cache.ts
+  s_2e5ebeda0985de::t_6e85933092180a 1-224
+src/copies/catalog.ts
+  s_2e5ebeda0985de::t_1a7e01c87a6bea 1-240
+src/copies/cli.ts
+  s_2e5ebeda0985de::t_9c5b5269052b58 1-67
+src/copies/folder.ts
+  s_2e5ebeda0985de::t_ff7752ed943bf5 1-59
+src/copies/lists.ts
+  s_2e5ebeda0985de::t_bdc3b4974ea9ef 1-297
+src/copies/memory.ts
+  s_2e5ebeda0985de::t_25109dea24c191 1-52
+src/copies/metadata.ts
+  s_2e5ebeda0985de::t_70c70b5250a7d9 1-60
+src/copies/node-store.ts
+  s_2e5ebeda0985de::t_a1ee19897922b8 1-33
+src/copies/node.ts
+  s_2e5ebeda0985de::t_25efb6c2ceaec9 1-125
+src/copies/patch.ts
+  s_2e5ebeda0985de::t_b51c8079a7bd94 1-159
+src/copies/picture.ts
+  s_2e5ebeda0985de::t_33c8304b010d73 1-354
+src/copies/question.ts
+  s_2e5ebeda0985de::t_b3aaf49284ec95 1-122
+src/copies/run.ts
+  s_2e5ebeda0985de::t_e982bee70e434d 1-284
+src/copies/search.ts
+  s_2e5ebeda0985de::t_ffb0188133ef99 1-289
+src/copies/snapshot.ts
+  s_2e5ebeda0985de::t_e82675e3ffce1e 1-86
+src/copies/types.ts
+  s_2e5ebeda0985de::t_88d58c4921d186 1-75
+src/fingerprint.ts
+  s_2e5ebeda0985de::t_103e1bee868a80 1-54
+src/index.ts
+  s_2e5ebeda0985de::t_612cce4ac0665d 77
+src/inspect/directory.ts
+  s_2e5ebeda0985de::t_4fa1d4955e9df3 2,20-25,42-43,48,69,78
+src/locate/index.ts
+  s_2e5ebeda0985de::t_d60ebe47e85a9e 2,9,68-71,76,89-91,114
+src/node-functions.ts
+  s_2e5ebeda0985de::t_02a5067f840390 41-44
+src/similarity.ts
+  s_2e5ebeda0985de::t_7eba0939b5de4f 3
+tests/analysis-every-format.test.ts
+  s_236702903813a3::t_a51f851fba3305 110-111
+tests/copies.test.ts
+  s_2e5ebeda0985de::t_4ac018c5db5261 1-396
+tests/package-guides.test.ts
+  s_2e5ebeda0985de::t_c37cb5df31bbbc 30
+tests/picture-address.test.ts
+  s_2e5ebeda0985de::t_e489a5510091b6 146
+tests/program-commands.test.ts
+  s_2e5ebeda0985de::t_a049fd5ee3c2dd 191-192
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "37ed789d520a44f5d4ee9009d6275e0e104fa394",
+  "prompts": {},
+  "sessions": {
+    "s_236702903813a3": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a085-de64-76b0-9dab-be5e58791a91",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    },
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
