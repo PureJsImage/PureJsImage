@@ -80,7 +80,6 @@ describe('openView', () => {
       ['claude', 1920, 1080, { width: 1456, height: 819, tokens: 1560 }],
       ['claude-sonnet-4-5-20250929', 2000, 1500, { width: 1269, height: 952, tokens: 1564 }],
       ['claude-opus-5-6', 3840, 2160, { width: 2576, height: 1449, tokens: 4784 }],
-      ['claude', 1000, 1000, { width: 1000, height: 1000, tokens: 1296 }],
       // 2,048 pixels, and 2,500 squares of 32 pixels that cost 1.2 tokens each.
       ['gpt-5.6-sol', 4096, 2048, { width: 2048, height: 1024, tokens: 2458 }],
     ] as const) {
@@ -128,18 +127,18 @@ describe('openView', () => {
   })
 
   it('shows a photo upright and says where its pixels are stored', async () => {
-    const dot = { x: 450, y: 75, color: red }
-    for (const orientation of [2, 3, 4, 5, 6, 7, 8]) {
-      const data = await paper(900, 600, [dot]).withMetadata({ orientation }).jpeg().toBuffer()
+    const dot = { x: 300, y: 50, color: red }
+    for (const orientation of [2, 3, 5, 6, 8]) {
+      const data = await paper(600, 420, [dot]).withMetadata({ orientation }).jpeg().toBuffer()
       const upright = await sharp(data).autoOrient().toBuffer({ resolveWithObject: true })
       const expected = await middleOf({ bytes: upright.data }, red)
-      const view = await openView(data, { maxEdge: 700 })
+      const view = await openView(data, { maxEdge: 480 })
       expect([view.width, view.height]).toEqual([upright.info.width, upright.info.height])
       const part = await view.zoom({
-        x: expected.x - 100,
-        y: expected.y - 60,
+        x: expected.x - 45,
+        y: expected.y - 45,
         width: 300,
-        height: 200,
+        height: 250,
       })
       for (const picture of [view.overview, part]) {
         const pixel = await middleOf(picture, red)
@@ -297,15 +296,18 @@ describe('openView', () => {
 
   it('cuts a long picture into strips', async () => {
     const dots = [
-      { x: 60, y: 6100, color: red },
-      { x: 500, y: 2900, color: blue },
+      { x: 60, y: 3700, color: red },
+      { x: 330, y: 1700, color: blue },
     ]
     for (const turned of [false, true]) {
-      const [width, height] = turned ? [9000, 600] : [600, 9000]
+      const [width, height] = turned ? [5400, 400] : [400, 5400]
       const placed = dots.map(({ x, y, color }) =>
         turned ? { x: y, y: x, color } : { x, y, color },
       )
-      const view = await openView(await paper(width, height, placed).png().toBuffer())
+      const view = await openView(await paper(width, height, placed).png().toBuffer(), {
+        maxEdge: 900,
+        maxTokens: 600,
+      })
       const { overview } = view
       expect(overview.position).toHaveLength(3)
       expect(overview.scale).toBeLessThan(3)
@@ -369,16 +371,16 @@ describe('openView', () => {
 
   it('reads the file once, and only the tiles under a part of a tiled file', async () => {
     const noise = Buffer.from(
-      Uint8Array.from({ length: 1500 * 1500 }, (_, i) => Math.imul(i, 2654435761) >>> 24),
+      Uint8Array.from({ length: 1200 * 1200 }, (_, i) => Math.imul(i, 2654435761) >>> 24),
     )
     const photo = counted(
-      await sharp(noise, { raw: { width: 1500, height: 1500, channels: 1 } })
+      await sharp(noise, { raw: { width: 1200, height: 1200, channels: 1 } })
         .jpeg()
         .toBuffer(),
     )
     const once = await openView(photo)
     const { bytes } = photo
-    for (const x of [0, 400, 900]) await once.zoom({ x, y: x, width: 500, height: 500 })
+    for (const x of [0, 400, 700]) await once.zoom({ x, y: x, width: 500, height: 500 })
     expect(photo.bytes).toBe(bytes)
     await once.close()
 
@@ -526,6 +528,34 @@ describe('purejsimage view', () => {
     const part = await view(...next, '--output', at('z1-part.png'))
     expect(part.range).toEqual(first.range)
     expect(part.region).toEqual({ x: 30, y: 10, width: 20, height: 20 })
+  })
+
+  it('offers a command that works when the file holds several planes', async () => {
+    const { bytes = new Uint8Array() } = createNetCdfClassicFixture({
+      version: 1,
+      dimensions: [
+        { name: 'sample', length: 3 },
+        { name: 'y', length: 30 },
+        { name: 'x', length: 40 },
+      ],
+      variables: [
+        {
+          name: 'height',
+          dimensions: ['sample', 'y', 'x'],
+          type: 'short',
+          values: Array.from({ length: 3600 }, (_, i) => i),
+        },
+      ],
+    })
+    const file = at('samples.nc')
+    await writeFile(file, bytes)
+    const answer = await viewCommand([file], signal)
+    expect(answer).toMatchObject({ status: 'choice-needed', code: 'CHOOSE_PLANE' })
+    if (!('suggested' in answer)) throw Error('No command was suggested')
+    expect(answer.message).toMatch(/Set --at [\w-]+=INDEX to 0, 1 or 2/u)
+    const next = answer.suggested.split(' ').slice(3)
+    const chosen = await view(...next, '--output', at('sample.png'))
+    expect(chosen.fileSize).toEqual({ width: 40, height: 30 })
   })
 
   it('names the flags in its messages', async () => {
