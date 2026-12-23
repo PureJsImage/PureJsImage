@@ -25,5 +25,9 @@ export function nodeStore(handle: FileHandle, size: number): Store {
       this.size = Math.max(this.size, offset + pos)
     },
     sync: () => handle.sync(),
+    async truncate(size) {
+      await handle.truncate(size)
+      this.size = size
+    },
   }
 }

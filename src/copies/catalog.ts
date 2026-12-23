@@ -1,3 +1,4 @@
+import { throwIfAborted } from '../abort.ts'
 import { crc32 } from '../codecs/crc32.ts'
 import { limitExceeded } from '../errors.ts'
 import { arrayValue, recordValue, requiredString } from '../scientific/input-values.ts'
@@ -21,7 +22,7 @@ export interface Catalog {
   parts: Part[]
   removed: number[]
   failed: Failure[]
-  notes: string[]
+  notes: { file: string; message: string }[]
   links: CopyLink[]
   grouped: boolean
 }
@@ -89,7 +90,13 @@ function parse(bytes: Uint8Array, generation: number, offset: number): Catalog {
     count,
     removed: arrayValue(raw.removed, 'removed').map(index),
     failed: arrayValue(raw.failed, 'failed').map(failure),
-    notes: arrayValue(raw.notes, 'notes').map((v) => requiredString(v, 'note')),
+    notes: arrayValue(raw.notes, 'notes').map((v) => {
+      const item = recordValue(v, 'note')
+      return {
+        file: requiredString(item.file, 'file'),
+        message: requiredString(item.message, 'message'),
+      }
+    }),
     links: arrayValue(raw.links, 'links').map(readLink),
     grouped: raw.grouped === true,
   }
@@ -128,13 +135,45 @@ export async function openCatalog(store: Store) {
   }
   return newest ?? damaged()
 }
-export async function commit(store: Store, catalog: Catalog) {
+// Before the first commit there are no readers. Close the gaps left by
+// intermediate merges in file order, so a write never overtakes a read.
+// Later commits can only append and publish a root.
+async function pack(store: Store, catalog: Catalog, signal?: AbortSignal) {
+  if (catalog.generation || !store.truncate || !catalog.parts.some((p) => p.level)) return
+  const ranges = [...catalog.blocks, ...catalog.parts]
+  const from = (r: Block | Part) => ('offset' in r ? r.offset : r.start)
+  ranges.sort((a, b) => from(a) - from(b))
+  const buffer = new Uint8Array(2 * 1024 * 1024)
+  let offset = header
+  for (const r of ranges) {
+    const start = from(r)
+    const size = 'end' in r ? r.end - r.start + r.length : r.length
+    if (start < offset) damaged()
+    if (start !== offset) {
+      for (let i = 0; i < size; i += buffer.length) {
+        throwIfAborted(signal)
+        const data = await store.read(start + i, Math.min(buffer.length, size - i), buffer)
+        await store.write(offset + i, data)
+      }
+      if ('offset' in r) r.offset = offset
+      else {
+        r.start = offset
+        r.end = offset + size - r.length
+      }
+    }
+    offset += size
+  }
+  await store.truncate(offset)
+}
+export async function commit(store: Store, catalog: Catalog, signal?: AbortSignal) {
+  await pack(store, catalog, signal)
   const bytes = new TextEncoder().encode(JSON.stringify(catalog))
   if (bytes.length > maxManifest)
     throw limitExceeded('Split the collection. The list of groups and files exceeds 16 MiB.')
   const offset = store.size
   await store.write(offset, bytes)
   await store.sync()
+  throwIfAborted(signal)
   const root = new Uint8Array(32)
   const view = new DataView(root.buffer)
   const put = (i: number, value: number) => view.setUint32(i, value, true)
@@ -172,17 +211,26 @@ export async function append(
   }
   if (points.size) await addPart(store, catalog.parts, await buildPart(store, points))
 }
-export async function readBlock(store: Store, block: Block) {
-  const entries = load(await store.read(block.offset, block.length))
-  if (entries.length !== block.count) damaged()
-  return entries
+export async function readBlock(store: Store, block: Block, wanted?: number[]) {
+  const data = await store.read(block.offset, block.length)
+  try {
+    const entries = load(data, wanted)
+    if (entries.length !== block.count) damaged()
+    return entries
+  } catch {
+    damaged()
+  }
 }
 export async function selected(store: Store, catalog: Catalog, ids: number[]) {
   const result = new Map<number, Entry>()
   for (const block of catalog.blocks) {
     const wanted = ids.filter((id) => id >= block.start && id < block.start + block.count)
     if (!wanted.length) continue
-    const entries = await readBlock(store, block)
+    const entries = await readBlock(
+      store,
+      block,
+      wanted.map((id) => id - block.start),
+    )
     for (const id of wanted) {
       const e = entries[id - block.start]
       if (e) result.set(id, e)

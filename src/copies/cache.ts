@@ -20,17 +20,22 @@ export interface Failure {
   stamp: string
   message: string
 }
-export interface Cache {
-  entries: Entry[]
-  links: CopyLink[]
-  failed: Failure[]
+// A small picture retains its full values for verification. For a larger
+// one the sheet needs only 16 shades. It never decides a match.
+function thumbnail(e: Entry) {
+  if (Math.max(e.facts.width, e.facts.height) <= 160) return e
+  const gray = reduce(e.gray, 64)
+  const data = new Uint8Array(Math.ceil(gray.data.length / 2))
+  for (let i = 0; i < data.length; i++) {
+    const a = Math.round(Number(gray.data[i * 2]) / 17)
+    const b = Math.round((gray.data[i * 2 + 1] ?? 0) / 17)
+    data[i] = (a << 4) | b
+  }
+  return { ...e, packed: true, gray: { ...gray, data } }
 }
 
 export function save(batch: Entry[]) {
-  const entries = batch.map((e) => ({
-    ...e,
-    gray: Math.max(e.gray.width, e.gray.height) <= 160 ? e.gray : reduce(e.gray, 64),
-  }))
+  const entries = batch.map(thumbnail)
   const header = new TextEncoder().encode(
     JSON.stringify({
       entries: entries.map(({ gray, ...rest }) => ({ ...rest, w: gray.width, h: gray.height })),
@@ -137,7 +142,7 @@ export function readLink(value: unknown): CopyLink {
     }),
   }
 }
-export function load(bytes: Uint8Array): Entry[] {
+export function load(bytes: Uint8Array, wanted?: number[]): Entry[] {
   if (bytes.length < 12 || bytes.length > maxIndex) bad()
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
   const length = view.getUint32(4, true)
@@ -155,7 +160,7 @@ export function load(bytes: Uint8Array): Entry[] {
   )
   const list = arrayValue(header.entries, 'entries')
   if (list.length > 128) bad()
-  const entries = list.map((value) => {
+  const entries = list.map((value, index) => {
     const item = recordValue(value, 'entry')
     const { stamp, digest, pixels, hash } = item
     const width = positiveInteger(item.w, 'w'),
@@ -175,10 +180,29 @@ export function load(bytes: Uint8Array): Entry[] {
       if (typeof file !== 'string' || typeof id !== 'string') bad()
       return [file, id] as const
     })
-    const data = bytes.subarray(offset, offset + width * height)
-    offset += width * height
+    const count = width * height
+    const details = facts(item.facts)
+    const packed = item.packed === true
+    const length = packed ? Math.ceil(count / 2) : count
+    if (
+      offset + length > bytes.length ||
+      (packed && (width > 64 || height > 64 || Math.max(details.width, details.height) <= 160))
+    )
+      bad()
+    const take = !wanted || wanted.includes(index)
+    const data = !take
+      ? new Uint8Array(0)
+      : packed
+        ? new Uint8Array(count)
+        : bytes.slice(offset, offset + count)
+    if (packed && take)
+      for (let i = 0; i < count; i++) {
+        const value = Number(bytes[offset + (i >> 1)])
+        data[i] = 17 * (i & 1 ? value & 15 : value >> 4)
+      }
+    offset += length
     return {
-      facts: facts(item.facts),
+      facts: details,
       members,
       stamp,
       digest,

@@ -1,6 +1,6 @@
 import { throwIfAborted } from '../abort.ts'
 import { crc32 } from '../codecs/crc32.ts'
-import { invalidInput } from '../errors.ts'
+import { ImageError } from '../errors.ts'
 import { type Features, pop } from '../locate/features.ts'
 
 // Two independent sets of 16 tests select lists. A further 64 tests
@@ -14,6 +14,7 @@ export interface Store {
   read(offset: number, size: number, buffer?: Uint8Array): Promise<Uint8Array>
   write(offset: number, bytes: Uint8Array): Promise<void>
   sync(): Promise<void>
+  truncate?(size: number): Promise<void>
 }
 export interface Part {
   start: number
@@ -23,8 +24,9 @@ export interface Part {
   level: number
 }
 
+export class DamagedIndex extends ImageError {}
 export function damaged(): never {
-  throw invalidInput('The copies index is damaged. Build it again.')
+  throw new DamagedIndex('INVALID_INPUT', 'The copies index is damaged. Build it again.')
 }
 
 function words(bytes: Uint8Array) {
