@@ -1,3 +1,4 @@
+import { atOnce } from '../../turns.ts'
 import { decodeCcittGroup4 } from '../ccitt.ts'
 import { Bitmap, type Budget, bad, type Input, type MQ } from './core.ts'
 
@@ -24,9 +25,10 @@ export function mmr(b: Budget, w: number, h: number, data: Uint8Array, planes?: 
 // With the usual template 0 offsets the three runs of neighbors are
 // contiguous. Shift all three together. Only the incoming bits at
 // positions 0, 4 and 11 need to change. Padding beyond a row is white.
-function standardSymbols(mq: MQ, c: Uint8Array, out: Bitmap) {
+function* standardSymbols(mq: MQ, c: Uint8Array, out: Bitmap) {
   const { w, h, stride, data } = out
   for (let y = 0; y < h; y++) {
+    if (y % 64 === 63) yield
     const start = y * stride
     let mid = y ? (data[start - stride] ?? 0) : 0
     let high = y > 1 ? (data[start - 2 * stride] ?? 0) : 0
@@ -55,7 +57,7 @@ function standardSymbols(mq: MQ, c: Uint8Array, out: Bitmap) {
 
 // Figures 3 to 6. The low bits are the pixels immediately to the left.
 // Shift the fixed rows one bit at a time, then insert the adaptive pixels.
-export function generic(
+export function* genericSteps(
   b: Budget,
   mq: MQ,
   c: Uint8Array,
@@ -65,7 +67,7 @@ export function generic(
   a: Int16Array,
   typical = false,
   skip?: Bitmap,
-) {
+): Generator<undefined, Bitmap> {
   const out = new Bitmap(b, w, h)
   b.spend(w * h)
   const ltp = [0x9b25, 0x0795, 0xe5, 0x195][t] ?? bad()
@@ -95,13 +97,14 @@ export function generic(
     dx === -2 &&
     dy === -2
   )
-    return standardSymbols(mq, c, out)
+    return yield* standardSymbols(mq, c, out)
   for (let i = 0; i < a.length; i += 2) {
     const y = a[i + 1] ?? 0
     if (y > 0 || (!y && (a[i] ?? 0) >= 0)) bad('an adaptive pixel after the current pixel')
   }
   let copy = 0
   for (let y = 0; y < h; y++) {
+    if (y % 64 === 63) yield
     if (typical) copy ^= mq.read(c, ltp)
     if (copy) {
       if (y) out.data.copyWithin(y * out.stride, (y - 1) * out.stride, y * out.stride)
@@ -131,7 +134,9 @@ export function generic(
   return out
 }
 
-export function refine(
+export const generic = (...input: Parameters<typeof genericSteps>) => atOnce(genericSteps(...input))
+
+export function* refineSteps(
   b: Budget,
   mq: MQ,
   c: Uint8Array,
@@ -143,9 +148,10 @@ export function refine(
   dx: number,
   dy: number,
   typical = false,
-) {
+): Generator<undefined, Bitmap> {
   const out = new Bitmap(b, w, h)
-  b.spend(w * h)
+  // Each pixel reads up to 13 others.
+  b.spend(3 * w * h)
   const ax = a[0] ?? -1,
     ay = a[1] ?? -1,
     bx = a[2] ?? -1,
@@ -153,6 +159,7 @@ export function refine(
   if (ay > 0 || (!ay && ax >= 0)) bad('an invalid refinement offset')
   let predict = 0
   for (let y = 0; y < h; y++) {
+    if (y % 64 === 63) yield
     if (typical) predict ^= mq.read(c, t ? 0x80 : 0x100)
     for (let x = 0; x < w; x++) {
       const u = x - dx,
@@ -177,3 +184,4 @@ export function refine(
   }
   return out
 }
+export const refine = (...input: Parameters<typeof refineSteps>) => atOnce(refineSteps(...input))

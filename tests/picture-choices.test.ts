@@ -30,7 +30,7 @@ const calls: Record<string, (address: PictureAddress) => Promise<unknown>> = {
 const wrong: readonly [string, PictureAddress<Uint8Array>, string][] = [
   ['a channel of a photo', { file: jpeg, channel: 0 }, 'Set "component" to 0 for red'],
   ['an axis of a photo', { file: jpeg, at: { z: 1 } }, 'Set "frame" to choose an image'],
-  ['a page of a photo', { file: jpeg, page: 2 }, 'set "frame" to its number, from 0'],
+  ['a page of a photo', { file: jpeg, page: 2 }, 'set "frame" to a page or "dataset" to a layer'],
   ['a second frame of a photo', { file: jpeg, frame: 1 }, 'This file has one frame'],
   ['a missing frame', { file: gif, frame: 3 }, 'Set "frame" to a number from 0 to 2'],
   ['a missing color', { file: jpeg, component: 3 }, 'one of: 0 (red), 1 (green), 2 (blue)'],

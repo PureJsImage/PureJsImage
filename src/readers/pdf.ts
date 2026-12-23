@@ -13,6 +13,8 @@ import {
 import { oneTileShape } from '../scientific/plane-storage.ts'
 import { arrayDocument, type ScientificOpenContext } from '../scientific/reader.ts'
 import { createImageSource, type ImageInput, readExactly, withSourceSession } from '../source.ts'
+import { Turns } from '../turns.ts'
+import { sameOnEachPage } from './pdf/colors.ts'
 import { File } from './pdf/file.ts'
 import { bounds, type Figure, type Page, type Picture, pageSize, readPages } from './pdf/pages.ts'
 import { compose, compressedRgb, decode, masked, plain, withOpacity } from './pdf/pixels.ts'
@@ -71,7 +73,9 @@ function refuse(page: Page): never {
 }
 interface Cache {
   stream?: { owner: ScientificDataset; next: number; rows: Awaited<ReturnType<typeof openRows>> }
-  owner?: ScientificDataset
+  /** The page, or the picture. A thousand figures can show the same picture. */
+  owner?: Page | Figure['source']
+  resources?: Figure['resources']
   level?: number
   top?: number
   strips?: { nextRow: number; height: number; rows: ReturnType<typeof compressedRgb> }
@@ -87,6 +91,8 @@ function dataset(
   page?: Page,
 ): ScientificDataset {
   const first = layers[0] ?? bad()
+  const owner = page ?? first.source
+  const mine = () => cache.owner === owner && cache.resources === first.resources
   const direct = !page || (layers.length === 1 && plain(page, first))
   const mask = !page && masked(first)
   const { width, height } = page ? pageSize(page) : first
@@ -166,17 +172,19 @@ function dataset(
         delete cache.alpha
         if (cache.strips) await cache.strips.rows.return()
         delete cache.strips
-        file.budget.bytes = 512 << 20
+        const turns = new Turns(signal)
         let rows = resume ? saved.rows : undefined
         try {
           if (!rows) {
-            rows = await openRows(file, first, !!page)
+            // Later calls continue the rows, and each call can have its own signal.
+            rows = await openRows(file.forRead(undefined), first, !!page)
             if (forward) byRows.counts.starts++
           }
           if (forward) byRows.counts.tiles += y - (resume ? saved.next : 0)
           const format = { sampleType: 'uint8', channels: samples, planar: false } as const
           for (let top = y; top < y + h; top += step) {
             throwIfAborted(signal)
+            if (turns.due) await turns.next()
             const count = Math.min(step, y + h - top)
             const data = await rows.read(x, top, w, count, signal)
             byRows.counts.tiles += count
@@ -199,7 +207,7 @@ function dataset(
       bound((crop ? w * h : across * down) <= max)
       const top = cache.top ?? 0
       let data =
-        cache.owner === this &&
+        mine() &&
         cache.level === level &&
         y >= top &&
         cache.data &&
@@ -218,35 +226,34 @@ function dataset(
         const previous = cache.strips
         let next: Cache['strips']
         delete cache.strips
-        file.budget.bytes = 512 << 20
+        // Later calls continue the strips, and each call can have its own signal.
+        const own = file.forRead(strip ? undefined : signal)
         try {
           const resume =
-            strip &&
-            cache.owner === this &&
-            previous?.nextRow === y &&
-            h === Math.min(previous.height, down - y)
+            strip && mine() && previous?.nextRow === y && h === Math.min(previous.height, down - y)
           if (previous && !resume) await previous.rows.return()
           if (resume || (strip && y === 0 && first.encoding === 'DCTDecode')) {
-            const rows = resume ? previous.rows : compressedRgb(file, first, 1, undefined, h)
+            const rows = resume ? previous.rows : compressedRgb(own, first, 1, undefined, h)
             const part = await rows.next()
             if (part.done || part.value.length !== across * h * 3) bad()
             data = part.value
             if (y + h < down) next = { nextRow: y + h, height: h, rows }
             else await rows.return()
           } else if (mask) {
-            const { pixels, alpha } = await withOpacity(file, first, scale)
+            const { pixels, alpha } = await withOpacity(own, first, scale)
             data = pixels
             cache.alpha = alpha
           } else
             data =
               direct && (jpeg || scale === 1)
-                ? (await decode(file, first, false, scale, region)).pixels
+                ? (await decode(own, first, false, scale, region)).pixels
                 : scale === 1
-                  ? await compose(file, page ?? bad(), layers)
+                  ? await compose(own, page ?? bad(), layers)
                   : storage && first.bits > 1
-                    ? await reduceRows(await openRows(file, first, true), first, scale, signal)
-                    : await composeReduced(file, page ?? bad(), layers, scale)
+                    ? await reduceRows(await openRows(own, first, true), first, scale, signal)
+                    : await composeReduced(own, page ?? bad(), layers, scale)
         } catch (e) {
+          throwIfAborted(signal)
           if (e instanceof ImageError) throw e
           bad()
         }
@@ -257,7 +264,8 @@ function dataset(
           if (next) cache.strips = next
           else delete cache.strips
           cache.top = crop ? y : 0
-          cache.owner = this
+          cache.owner = owner
+          cache.resources = first.resources
           cache.level = level
           cache.data = data
         }
@@ -294,7 +302,8 @@ export async function readPdf(context: ScientificOpenContext, limits: Required<I
   const source = context.primary.source
   if (source.size > limits.maxInputBytes || source.size > 256 << 20)
     throw limitExceeded('Split the PDF into smaller files.')
-  const file = new File(await readExactly(source, 0, source.size, context))
+  const { signal } = context
+  const file = new File(await readExactly(source, 0, source.size, context), signal)
   try {
     const { pages, figures } = await readPages(file, await file.open())
     const cache: Cache = {}
@@ -314,6 +323,7 @@ export async function readPdf(context: ScientificOpenContext, limits: Required<I
       omittedDatasets: 0,
       ...(file.security ? { permissions: file.security.permissions } : {}),
     }
+    let repeated: Map<number, number> | undefined
     const pdf = {
       report,
       pictures: figures.map(picture),
@@ -326,6 +336,22 @@ export async function readPdf(context: ScientificOpenContext, limits: Required<I
         const [a, b, c, d] = fig.matrix
         const seen = Math.max(0, right - x) * Math.max(0, top - y)
         return seen > 0.9 * Math.max(page.width * page.height, Math.abs(a * d - b * c))
+      },
+      /** The first figure that shows the same picture as this one, when several figures do. */
+      firstOf(index: number) {
+        if (!repeated) {
+          repeated = new Map()
+          const first = new Map<unknown, Map<unknown, number>>()
+          for (const { source, resources, index } of figures) {
+            const all = first.get(source) ?? new Map<unknown, number>()
+            first.set(source, all)
+            const key = sameOnEachPage(file, source.dict.get('ColorSpace')) ? '' : resources
+            const known = all.get(key)
+            if (known === undefined) all.set(key, index)
+            else repeated.set(index, known).set(known, known)
+          }
+        }
+        return repeated.get(index)
       },
       select({ page, dataset: index }: { page?: number; dataset?: number }) {
         if (index !== undefined) {
@@ -372,6 +398,7 @@ export async function readPdf(context: ScientificOpenContext, limits: Required<I
     }
     return { kind: 'native' as const, document, pdf }
   } catch (e) {
+    throwIfAborted(signal)
     if (e instanceof ImageError) throw e
     bad()
   }

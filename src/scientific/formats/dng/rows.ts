@@ -5,6 +5,7 @@ import { invalidInput, limitExceeded, unsupportedOperation } from '../../../erro
 import { halfFloat } from '../../../float16.ts'
 import { defaultImageLimits } from '../../../limits.ts'
 import { MemorySource, readExactly } from '../../../source.ts'
+import { Turns } from '../../../turns.ts'
 import { inflateBlock } from '../deflate-block.ts'
 import { type Dng, numbers, one } from './header.ts'
 
@@ -17,7 +18,8 @@ interface Region extends AbortOptions {
   height: number
 }
 
-async function coded(d: Dng, bytes: Uint8Array, w: number, h: number, options: AbortOptions) {
+async function coded(d: Dng, bytes: Uint8Array, w: number, h: number, turns: Turns) {
+  const { signal } = turns
   const jxl = d.raw.compression === 52546 || d.raw.compression === 50002
   if (!jxl) {
     if (d.float || d.bits !== 8) throw unsupportedOperation('Lossy DNG JPEG needs 8-bit samples.')
@@ -40,6 +42,7 @@ async function coded(d: Dng, bytes: Uint8Array, w: number, h: number, options: A
       undefined,
       integerIdct,
     )) {
+      if (turns.due) await turns.next()
       if (b.format !== (d.channels === 3 ? 'rgb8' : 'gray8'))
         throw unsupportedOperation('Unexpected DNG JPEG color model.')
       data.set(b.data, b.y * w * d.channels)
@@ -57,12 +60,12 @@ async function coded(d: Dng, bytes: Uint8Array, w: number, h: number, options: A
     maxPixels: w * h,
     maxDecodedBytes: 64 * mib,
   }
-  const meta = await readJpegXlCodecMetadata(source, limits, options)
+  const meta = await readJpegXlCodecMetadata(source, limits, signal ? { signal } : {})
   if (!d.float && meta.bitDepth !== d.bits)
     throw invalidInput('JPEG XL sample depth differs from DNG BitsPerSample.')
   const decoder = await createJpegXlCodecDecoder(source, limits, {
     colorOutput: 'preserve',
-    ...(options.signal ? { signal: options.signal } : {}),
+    ...(signal ? { signal } : {}),
   })
   if (decoder.width !== w || decoder.height !== h) throw invalidInput('Wrong DNG tile dimensions.')
   const mode = (d.channels === 1 ? 'gray' : 'rgb') + (d.float ? 'f32' : d.bits <= 8 ? '8' : '16')
@@ -71,7 +74,8 @@ async function coded(d: Dng, bytes: Uint8Array, w: number, h: number, options: A
   const stride = w * d.channels * (d.float ? 4 : d.bits <= 8 ? 1 : 2)
   const data = new Uint8Array(stride * h)
   let y = 0
-  for await (const b of decoder.decode(options.signal ? { signal: options.signal } : {})) {
+  for await (const b of decoder.decode(signal ? { signal } : {})) {
+    if (turns.due) await turns.next()
     if (b.width !== w || b.y !== y || y + b.height > h) throw invalidInput('Invalid DNG tile rows')
     for (let j = 0; j < b.height; j++)
       data.set(b.data.subarray(j * b.stride, j * b.stride + stride), y++ * stride)
@@ -149,6 +153,7 @@ export async function* bands(d: Dng, r: Region) {
   const out = float ? new Float32Array(lines * stride) : new Uint16Array(lines * stride)
   const rowBytes = Math.ceil((tw * c * bits) / 8)
   let budget = 512 * mib
+  const turns = new Turns(r.signal)
   if (tw * th * count > 4 * 268435456)
     throw limitExceeded('DNG tile padding exceeds the decode limit.')
   for (let y0 = Math.floor(r.y / th) * th; y0 < r.y + r.height; y0 += th) {
@@ -159,6 +164,7 @@ export async function* bands(d: Dng, r: Region) {
       const end = Math.min(y + lines, last)
       for (let col = Math.floor(r.x / tw); col * tw < r.x + r.width; col++) {
         throwIfAborted(r.signal)
+        if (turns.due) await turns.next()
         const idx = (y0 / th) * nx + col
         const offset = offsets[idx] ?? -1,
           size = sizes[idx] ?? -1
@@ -214,6 +220,7 @@ export async function* bands(d: Dng, r: Region) {
             throw invalidInput('DNG JPEG precision exceeds BitsPerSample.')
           let j = y0
           for (const row of frame.rows) {
+            if (turns.due) await turns.next()
             if (j >= first && j < last) {
               unpack(
                 row,
@@ -253,7 +260,7 @@ export async function* bands(d: Dng, r: Region) {
               throw unsupportedOperation(
                 'Export DNG with byte-aligned JPEG XL or integer JPEG samples.',
               )
-            data = await coded(d, encoded, tw, h, r)
+            data = await coded(d, encoded, tw, h, turns)
           }
           const decodedBits = deflate ? bits : float ? 32 : bits <= 8 ? 8 : 16
           const decodedStride = deflate ? rowBytes : tw * c * (decodedBits / 8)

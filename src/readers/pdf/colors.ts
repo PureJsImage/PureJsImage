@@ -101,6 +101,17 @@ export interface Space {
   range?: number[]
   lab?: Float64Array
 }
+/** Whether a color space is the same everywhere. Any other name stands for an entry of the page. */
+export function sameOnEachPage(file: File, v: Value | undefined, depth = 0): boolean {
+  const value = file.get(v)
+  if (value === null) return true
+  const [kind, a, b] = Array.isArray(value) ? value : [value]
+  const id = name(file.get(kind)) ?? ''
+  if (/^(?:Device(?:RGB|Gray|CMYK)|RGB|G|CMYK|ICCBased|CalGray|CalRGB|Lab)$/u.test(id)) return true
+  if (depth > 5) return false
+  if (id === 'Indexed' || id === 'I') return sameOnEachPage(file, a, depth + 1)
+  return (id === 'Separation' || id === 'DeviceN') && sameOnEachPage(file, b, depth + 1)
+}
 async function color(file: File, v: Value, res: Dict, depth = 0): Promise<Space> {
   bound(depth < 6)
   const value = file.get(v)

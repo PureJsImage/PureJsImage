@@ -1,5 +1,6 @@
 import { unsupportedOperation } from '../../errors.ts'
 import type { ImageLimits } from '../../limits.ts'
+import { inTurns, type Turns } from '../../turns.ts'
 import { ascii, bad, bound } from './syntax.ts'
 
 function box(b: Uint8Array, view: DataView, at: number, end: number): [string, number] {
@@ -42,19 +43,20 @@ export async function cmykJpx(
   width: number,
   height: number,
   limits: ImageLimits,
+  turns: Turns,
 ) {
-  const { parseCodestream } = await import('../../codecs/jpeg2000-packets.ts')
-  const { componentValueAt, nativeGraySample, reconstructTile } = await import(
+  const { codestreamSteps } = await import('../../codecs/jpeg2000-packets.ts')
+  const { componentValueAt, nativeGraySample, tileSteps } = await import(
     '../../codecs/jpeg2000-decode.ts'
   )
   const b = codestream(data)
-  const parsed = parseCodestream(b, limits)
+  const parsed = await inTurns(codestreamSteps(b, limits), turns)
   const { xOrigin, yOrigin, xSize, ySize, components } = parsed.size
   if (xSize - xOrigin !== width || ySize - yOrigin !== height || components.length !== 4) bad()
   bound(width * height <= 3000000)
   const result = new Uint8Array(width * height * 4)
   for (const tile of parsed.tiles) {
-    const block = reconstructTile(b, parsed, tile, 1)
+    const block = await inTurns(tileSteps(b, parsed, tile, 1), turns)
     if (tile.style.transformComponents) {
       const [l, u, v] = block.components
       if (

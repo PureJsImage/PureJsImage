@@ -187,3 +187,28 @@ it('bounds 512 damaged ZIP streams in the merged picture', async () => {
   for (let batch = 0; batch < 128; batch++) await Promise.all([check(), check(), check(), check()])
   expect(rejected).toBeGreaterThan(400)
 }, 3000)
+
+it('gives the reason of the signal when a read is cancelled inside ZIP data', async () => {
+  // Noise, so that the packed bytes need more than one read.
+  const noise = (seed: number) =>
+    Uint8Array.from({ length: 600 * 600 }, () => {
+      seed = (Math.imul(seed, 1_664_525) + 1_013_904_223) >>> 0
+      return seed >>> 24
+    })
+  const data = makePsd({
+    width: 600,
+    height: 600,
+    compression: 2,
+    planes: [noise(1), noise(2), noise(3)],
+  })
+  const control = new AbortController()
+  const reason = new Error('Closed by the person')
+  const source = {
+    size: data.length,
+    async read(offset: number, length: number) {
+      if (offset > 100_000) control.abort(reason)
+      return data.slice(offset, offset + length)
+    },
+  }
+  await expect(convert(source, { format: 'png' }, { signal: control.signal })).rejects.toBe(reason)
+})

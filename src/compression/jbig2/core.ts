@@ -13,7 +13,9 @@ export function bound(ok: boolean) {
 
 export class Budget {
   bytes = 64 << 20
-  work = 200_000_000
+  /** Pixels to decode and draw. A larger page has more. */
+  work = 16_000_000
+  spent = 0
   symbols = 65536
   area = 32_000_000
   references = 65536
@@ -23,8 +25,8 @@ export class Budget {
     bound(bytes >= 0 && this.bytes >= 0)
   }
   spend(work: number) {
-    this.work -= work
-    bound(work >= 0 && this.work >= 0)
+    this.spent += work
+    bound(work >= 0 && this.spent <= this.work)
   }
 }
 

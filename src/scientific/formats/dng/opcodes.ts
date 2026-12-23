@@ -18,6 +18,9 @@ const names = [
   'ScalePerColumn',
   'WarpRectilinear2',
 ]
+/** Gain maps and polynomials together can visit each sample this often. Phones need one or two. */
+const mostVisits = 8
+const mostPoints = 1_000_000
 function invalid(): never {
   throw invalidInput('Malformed DNG opcode list.')
 }
@@ -109,6 +112,13 @@ export async function opcodes(d: Dng, warnings: string[]) {
   let warp: ReturnType<typeof lens>
   let bad: number | undefined
   const points = new Set<number>()
+  let visits = mostVisits * d.width * d.height * d.channels
+  const visit = <T extends ReturnType<typeof area>>(a: T) => {
+    visits -= Math.ceil((a.bottom - a.y) / a.dy) * Math.ceil((a.right - a.x) / a.dx) * a.planes
+    if (visits < 0)
+      throw limitExceeded('DNG has too many gain maps or polynomials. Export a corrected preview.')
+    return a
+  }
   for (const tag of [51008, 51009, 51022]) {
     const v = await d.raw.getTag(tag)
     if (!v) continue
@@ -125,8 +135,8 @@ export async function opcodes(d: Dng, warnings: string[]) {
       if (length > data.byteLength - offset) invalid()
       const b = new DataView(data.buffer, data.byteOffset + offset, length)
       offset += length
-      if (id === 9 && tag === 51009 && !curves.length) gains.push(gainMap(b, d))
-      else if (id === 8 && tag === 51009) curves.push(polynomial(b, d))
+      if (id === 9 && tag === 51009 && !curves.length) gains.push(visit(gainMap(b, d)))
+      else if (id === 8 && tag === 51009) curves.push(visit(polynomial(b, d)))
       else if (id === 3 && tag === 51022 && !shading) shading = vignette(b, d, !warp)
       else if (id === 1 && tag === 51022 && !warp) {
         warp = lens(b)
@@ -136,6 +146,10 @@ export async function opcodes(d: Dng, warnings: string[]) {
       else if (id === 5 && tag === 51008 && length >= 12 && b.getUint32(8) === 0) {
         const n = b.getUint32(4)
         if (length !== 12 + n * 8) invalid()
+        if (points.size + n > mostPoints)
+          throw limitExceeded(
+            'DNG lists more than a million bad pixels. Export a corrected preview.',
+          )
         for (let j = 0; j < n; j++) {
           const y = b.getUint32(12 + j * 8),
             x = b.getUint32(16 + j * 8)

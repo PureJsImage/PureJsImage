@@ -1,4 +1,5 @@
 import { invalidInput, limitExceeded } from '../../errors.ts'
+import { Turns } from '../../turns.ts'
 
 export type Dict = Map<string, Value>
 export interface Stream {
@@ -74,6 +75,13 @@ export class Budget {
   inline = 16 << 20
   bytes = 512 * 1024 * 1024
   objects = 200_000
+  /** Streams to decompress. A small one costs as much as thousands of bytes. */
+  streams = 100_000
+  /** Long loops ask it when to let other work go first. */
+  turns: Turns
+  constructor(signal?: AbortSignal) {
+    this.turns = new Turns(signal)
+  }
   charge(n: number) {
     this.bytes -= n
     bound(this.bytes >= 0 && n >= 0)
@@ -83,6 +91,8 @@ export class Lexer {
   b: Uint8Array
   p: number
   budget: Budget
+  /** Bytes of memory that the values can take. The sizes are estimates. */
+  room = Infinity
   constructor(b: Uint8Array, budget: Budget, p = 0) {
     this.b = b
     this.p = p
@@ -107,6 +117,7 @@ export class Lexer {
       bound(this.p - start <= 4096)
     }
     if (start === this.p) bad()
+    this.budget.charge(this.p - start)
     return ascii(this.b, start, this.p)
   }
   uint() {
@@ -126,6 +137,7 @@ export class Lexer {
     }
     if (depth) bad()
     this.budget.charge(this.p - start)
+    this.keep(256 + this.p - start)
     const out = new Uint8Array(this.p - start - 1)
     let n = 0
     for (let i = start; i < this.p - 1; i++) {
@@ -150,6 +162,21 @@ export class Lexer {
     }
     return out.subarray(0, n)
   }
+  private keep(bytes: number) {
+    this.room -= bytes
+    bound(this.room >= 0)
+  }
+  /** Most numbers are no reference. Look for the R before making a string of the next bytes. */
+  private reference() {
+    const { b } = this
+    let p = this.p
+    while (b[p] === 32 || space(b[p] ?? 1)) p++
+    const digits = p
+    while ((b[p] ?? 0) >= 48 && (b[p] ?? 0) <= 57) p++
+    if (p === digits) return false
+    while (b[p] === 32 || space(b[p] ?? 1)) p++
+    return b[p] === 82
+  }
   value(depth = 0): Value {
     bound(depth < 48 && --this.budget.tokens >= 0)
     this.skip()
@@ -163,6 +190,8 @@ export class Lexer {
         this.p++
         bound(this.p - s <= 1024)
       }
+      this.budget.charge(this.p - s)
+      this.keep(96 + this.p - s)
       return {
         name: ascii(b, s, this.p).replace(/#([\da-f]{2})/giu, (_: string, h: string) =>
           String.fromCharCode(Number.parseInt(h, 16)),
@@ -177,11 +206,13 @@ export class Lexer {
       }
       if (this.p >= b.length) bad()
       this.budget.charge(this.p - start)
+      this.keep(256 + this.p - start)
       return hex(b, start, this.p++)
     }
     if (c === 60) {
       this.p += 2
       const d: Dict = new Map()
+      this.keep(224)
       for (;;) {
         this.skip()
         if (b[this.p] === 62 && b[this.p + 1] === 62) {
@@ -190,12 +221,14 @@ export class Lexer {
         }
         const key = name(this.value(depth + 1)) ?? bad()
         d.set(key, this.value(depth + 1))
+        this.keep(48)
         bound(d.size <= 16384)
       }
     }
     if (c === 91) {
       this.p++
       const a: Value[] = []
+      this.keep(160)
       for (;;) {
         this.skip()
         if (b[this.p] === 93) {
@@ -207,10 +240,11 @@ export class Lexer {
       }
     }
     const w = this.word()
+    this.keep(48)
     if (/^[+-]?(?:\d+\.?\d*|\.\d+)$/u.test(w)) {
       const n = Number(w)
       if (!Number.isFinite(n)) bad()
-      if (/^\d+$/u.test(w)) {
+      if (this.reference() && /^\d+$/u.test(w)) {
         const match = /^\s+(\d+)\s+R(?=$|[\s/<>[\]()])/u.exec(ascii(b, this.p, this.p + 26))
         if (match) {
           this.p += match[0].length

@@ -36,26 +36,20 @@ export const qualifyJpeg2000Codestream = (
     for (const component of tile.components) {
       if (!component.style.reversible) reversibleTransform = false
       if (component.quantization.style !== 0) unquantized = false
-      let sequentialStep = 0
       for (const resolution of component.resolutions) {
+        let sequentialStep = Math.max(0, 3 * resolution.level - 2)
         for (const band of resolution.bands) {
           const step = quantStep(component.quantization, sequentialStep, resolution.level)
-          if (component.quantization.style !== 1) sequentialStep += 1
+          sequentialStep += 1
           const magnitudeBits = component.quantization.guardBits + step.exponent - 1
           const codedMagnitudeBits = magnitudeBits + component.roiShift
-          for (const block of band.blocks) {
-            if (!block.included) continue
+          for (const block of band.blocks ?? []) {
             let codingPasses = 0
-            let lastCleanup = 0
-            for (const chunk of block.chunks) {
-              if (component.style.ht && codingPasses % 3 === 0 && chunk.end > chunk.start) {
-                lastCleanup = codingPasses + chunk.codingPasses
-              }
-              codingPasses += chunk.codingPasses
-            }
+            for (const chunk of block.chunks) codingPasses += chunk.codingPasses
             const required = expectedJpeg2000CodingPasses(codedMagnitudeBits, block.zeroBitPlanes)
-            if (component.style.ht ? lastCleanup < Math.max(1, required) : codingPasses < required)
-              completeCodingPasses = false
+            // The first chunk of an HT block ends with its cleanup.
+            const coded = component.style.ht ? (block.chunks[0]?.codingPasses ?? 0) : codingPasses
+            if (coded < required) completeCodingPasses = false
           }
         }
       }

@@ -1,4 +1,5 @@
 import { throwIfAborted } from '../../abort.ts'
+import { Turns } from '../../turns.ts'
 import { paint, rgb, spaceOf } from './colors.ts'
 import type { File } from './file.ts'
 import { bounds, type Figure, info, type Page, pageSize } from './pages.ts'
@@ -139,8 +140,10 @@ export async function reduceRows(
     bound(width * height <= 24000000)
     const across = Math.ceil(width / scale)
     const out = new Uint8Array(across * Math.ceil(height / scale) * 3)
+    const turns = new Turns(signal)
     for (let y = 0; y < height; y += 32) {
       throwIfAborted(signal)
+      if (turns.due) await turns.next()
       const count = Math.min(32, height - y)
       const band = await rows.read(0, y, width, count, signal)
       out.set(shrink(band, width, count, scale), (y / scale) * across * 3)
@@ -179,8 +182,10 @@ export async function composeReduced(file: File, page: Page, layers: Figure[], s
   // Layers that meet inside a pixel share out its row or column.
   const edge = (at: number, full: number, reduced: number) =>
     at >= full ? reduced : Math.round(at / scale)
+  const { turns } = file.budget
   let work = 0
   for (const fig of layers) {
+    if (turns.due) await turns.next()
     const [left, top, right, bottom] = bounds(fig)
     const x0 = edge(Math.round(left * sx), width, across),
       x1 = edge(Math.round(right * sx), width, across),
@@ -232,6 +237,7 @@ export async function composeReduced(file: File, page: Page, layers: Figure[], s
     const row = new Float64Array(3 * n),
       seen = new Float64Array(3 * n)
     for (let j = 0; j < m; j++) {
+      if (turns.due) await turns.next()
       color(j, row)
       opacity?.(j, seen)
       for (let i = 0; i < n; i++) {

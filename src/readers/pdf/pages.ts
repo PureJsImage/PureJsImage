@@ -187,11 +187,11 @@ function visible(s: State) {
 
 async function joined(file: File, sources: Stream[]) {
   const [only] = sources
-  if (only && sources.length === 1) return file.data(only)
+  if (only && sources.length === 1) return file.program(only)
   const parts: Uint8Array[] = []
   let size = 0
   for (const src of sources) {
-    const part = await file.data(src)
+    const part = await file.program(src)
     size += part.length + 1
     bound(size <= 16 << 20)
     parts.push(part)
@@ -224,15 +224,19 @@ async function content(
     let rectangles: Box[] = [],
       winding = 0,
       complex = false
-    // The same array of empty content streams can appear on many pages.
-    file.budget.tokens -= streams.length
-    bound(file.budget.tokens >= 0)
+    // The same array of empty content streams can appear on many pages. An empty form can be
+    // drawn many times. Each takes more time than one token.
+    const { budget } = file
+    budget.tokens -= 8 * (1 + streams.length)
+    bound(budget.tokens >= 0)
     const sources = streams.map((item) => stream(file.get(item)) ?? bad())
     if (sources.some((src) => active.has(src))) bad()
     for (const src of sources) active.add(src)
     // The parts of a page are one program. A list can begin in one part and end in the next.
-    const l = new Lexer(await joined(file, sources), file.budget)
+    const l = new Lexer(await joined(file, sources), budget)
+    let steps = 0
     for (;;) {
+      if (++steps % 256 === 1 && budget.turns.due) await budget.turns.next()
       l.skip()
       if (l.p >= l.b.length) break
       const v = l.value()

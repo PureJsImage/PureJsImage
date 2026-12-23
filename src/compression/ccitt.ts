@@ -5,6 +5,7 @@ import {
   truncatedInput,
   unsupportedOperation,
 } from '../errors.ts'
+import { atOnce } from '../turns.ts'
 
 const faxLookupBits = 13
 const faxLookupSize = 1 << faxLookupBits
@@ -498,7 +499,11 @@ const decodeFax2dRow = (
   return finishFaxChanges(codingChanges, codingCount, width)
 }
 
-export const decodeCcittGroup4 = (
+/** Rows between two chances to stop. */
+const faxTurn = 64
+
+/** Decode in short steps, for `inTurns`. */
+export function* ccittGroup4Steps(
   encoded: Uint8Array,
   width: number,
   rows: number,
@@ -506,7 +511,7 @@ export const decodeCcittGroup4 = (
   fillOrder: number,
   byteAligned = false,
   plane?: { output: Uint8Array; consumed: number },
-): Uint8Array => {
+): Generator<undefined, Uint8Array> {
   const output = plane?.output ?? new Uint8Array(rowBytes * rows)
   const reader = new FaxBitReader(encoded, fillOrder, 'TIFF CCITT Group 4')
   let referenceChanges = new Int32Array(width + 2)
@@ -516,6 +521,7 @@ export const decodeCcittGroup4 = (
   let referenceCount = 2
 
   for (let row = 0; row < rows; row += 1) {
+    if (row % faxTurn === faxTurn - 1) yield
     const codingCount = decodeFax2dRow(
       reader,
       width,
@@ -536,6 +542,9 @@ export const decodeCcittGroup4 = (
   return output
 }
 
+export const decodeCcittGroup4 = (...input: Parameters<typeof ccittGroup4Steps>): Uint8Array =>
+  atOnce(ccittGroup4Steps(...input))
+
 const readFaxEol = (reader: FaxBitReader): void => {
   let zeros = 0
   while (true) {
@@ -549,22 +558,27 @@ const readFaxEol = (reader: FaxBitReader): void => {
   }
 }
 
-export const decodeCcittModifiedHuffman = (
+export function* ccittModifiedHuffmanSteps(
   encoded: Uint8Array,
   width: number,
   rows: number,
   rowBytes: number,
   fillOrder: number,
-): Uint8Array => {
+): Generator<undefined, Uint8Array> {
   const output = new Uint8Array(rowBytes * rows)
   const reader = new FaxBitReader(encoded, fillOrder, 'TIFF CCITT Modified Huffman')
   const changes = new Int32Array(width + 2)
   for (let row = 0; row < rows; row += 1) {
+    if (row % faxTurn === faxTurn - 1) yield
     decodeFax1dRow(reader, width, output, row * rowBytes, changes)
     reader.alignByte()
   }
   return output
 }
+
+export const decodeCcittModifiedHuffman = (
+  ...input: Parameters<typeof ccittModifiedHuffmanSteps>
+): Uint8Array => atOnce(ccittModifiedHuffmanSteps(...input))
 
 // The NITF 2DH profile uses an unpadded EOL followed by a K=4 mode bit.
 // Keep the TIFF reader's other Group 3 framing options separate.
@@ -575,7 +589,7 @@ function taggedEol(reader: FaxBitReader, oneDimensional: boolean) {
   reader.skip(13)
 }
 
-const decodeCcittGroup3Rows = (
+function* decodeCcittGroup3Rows(
   encoded: Uint8Array,
   width: number,
   rows: number,
@@ -583,7 +597,7 @@ const decodeCcittGroup3Rows = (
   fillOrder: number,
   twoDimensional: boolean,
   framing: 'eol' | 'no-eol' | '2dh',
-): Uint8Array => {
+): Generator<undefined, Uint8Array> {
   const strict2dh = framing === '2dh'
   const output = new Uint8Array(rowBytes * rows)
   const reader = new FaxBitReader(
@@ -597,6 +611,7 @@ const decodeCcittGroup3Rows = (
   referenceChanges[1] = width
   let referenceCount = 2
   for (let row = 0; row < rows; row += 1) {
+    if (row % faxTurn === faxTurn - 1) yield
     let oneDimensional: boolean
     if (strict2dh) {
       oneDimensional = row % 4 === 0
@@ -640,19 +655,20 @@ export function decodeCcitt2dhBlock(encoded: Uint8Array, width: number, height: 
     throw invalidInput('Invalid 2DH block dimensions')
   if (width > 1024 || height > 1024 || encoded.length > 8_388_608)
     throw limitExceeded('Excessive 2DH block')
-  return decodeCcittGroup3Rows(encoded, width, height, Math.ceil(width / 8), 1, true, '2dh')
+  return atOnce(decodeCcittGroup3Rows(encoded, width, height, Math.ceil(width / 8), 1, true, '2dh'))
 }
 
-export const decodeCcittGroup3 = (
+export function* ccittGroup3Steps(
   encoded: Uint8Array,
   width: number,
   rows: number,
   rowBytes: number,
   fillOrder: number,
   twoDimensional: boolean,
-): Uint8Array => {
+): Generator<undefined, Uint8Array> {
+  const input = [encoded, width, rows, rowBytes, fillOrder] as const
   try {
-    return decodeCcittGroup3Rows(encoded, width, rows, rowBytes, fillOrder, twoDimensional, 'eol')
+    return yield* decodeCcittGroup3Rows(...input, twoDimensional, 'eol')
   } catch (error) {
     if (
       twoDimensional ||
@@ -661,6 +677,9 @@ export const decodeCcittGroup3 = (
     ) {
       throw error
     }
-    return decodeCcittGroup3Rows(encoded, width, rows, rowBytes, fillOrder, false, 'no-eol')
+    return yield* decodeCcittGroup3Rows(...input, false, 'no-eol')
   }
 }
+
+export const decodeCcittGroup3 = (...input: Parameters<typeof ccittGroup3Steps>): Uint8Array =>
+  atOnce(ccittGroup3Steps(...input))
