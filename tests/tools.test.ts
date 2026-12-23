@@ -5,14 +5,20 @@ import sharp from 'sharp'
 import { describe, expect, it } from 'vitest'
 import { openImage } from '../src/blocks/index.ts'
 import { findCopies, inspect, locate, openView } from '../src/browser-functions.ts'
+import type { ImageCodec } from '../src/codec.ts'
 import { jpegCodec } from '../src/codecs/jpeg.ts'
+import { jpeg2000Codec } from '../src/codecs/jpeg2000.ts'
 import { jpegxlCodec } from '../src/codecs/jpegxl.ts'
 import { pngCodec } from '../src/codecs/png.ts'
+import { psdCodec } from '../src/codecs/psd.ts'
 import { tiffCodec } from '../src/codecs/tiff.ts'
 import { convert } from '../src/convert/index.ts'
 import { pdfReader } from '../src/readers/pdf.ts'
 import { encodeGsf } from '../src/scientific/formats/gsf.ts'
+import { dngReader } from '../src/scientific/readers/dng.ts'
+import { exrReader } from '../src/scientific/readers/exr.ts'
 import { gsfReader } from '../src/scientific/readers/gsf.ts'
+import { jp2Reader } from '../src/scientific/readers/jp2.ts'
 import { netcdf4Reader } from '../src/scientific/readers/netcdf4.ts'
 import { tiffReader } from '../src/scientific/readers/tiff.ts'
 import {
@@ -262,4 +268,115 @@ it('opens packed gray TIFF with both the reader and the codec', async () => {
   await expect(both.openImage(file, { reader: 'purejsimage/tiff' })).rejects.toMatchObject({
     code: 'UNSUPPORTED_FORMAT',
   })
+})
+
+const cases = [
+  { paths: ['pdf/rotated.pdf', 'pdf/mirror.pdf'], codecs: [], readers: [pdfReader] },
+  { paths: ['dng/sensor.dng', 'dng/preview.dng'], codecs: [], readers: [dngReader] },
+  { paths: ['exr/rgb.exr', 'exr/rgba.exr'], codecs: [], readers: [exrReader] },
+  {
+    paths: ['psd/layer-name-emoji.psd', 'psd/transparentbg-gimp.psd'],
+    codecs: [psdCodec],
+    readers: [],
+  },
+  { paths: ['htj2k/tiles.jhc', 'htj2k/tiny.jhc'], codecs: [jpeg2000Codec], readers: [jp2Reader] },
+  { paths: ['color/gray.jxl', 'color/gray2.jxl'], codecs: [jpegxlCodec], readers: [] },
+  {
+    paths: ['color/gray2.tif', 'cog/classic-deflate-rgb-nodata.tif'],
+    codecs: [tiffCodec],
+    readers: [tiffReader],
+  },
+]
+
+for (const { paths, codecs, readers } of cases) {
+  it.each(paths)('opens %s the same way in one file and with lazy imports', async (path) => {
+    const formats = { codecs: [...codecs, pngCodec], readers }
+    const file = new File(
+      [await readFile(`tests/fixtures/${path}`)],
+      path.slice(path.indexOf('/') + 1),
+    )
+    // Choose a page when there are two and a layer when there is no merged picture.
+    const choice =
+      path === 'pdf/mirror.pdf'
+        ? { page: 2 }
+        : path === 'psd/layer-name-emoji.psd'
+          ? { dataset: 2 }
+          : {}
+    const input = { file, ...choice }
+    // The CLI suggestions are available only in the full library.
+    const { next: _next, message, ...facts } = await inspect(input)
+    const { message: note, ...local } = await createInspect(formats)(input)
+    expect(local).toEqual(facts)
+    expect(local.status).toBe('open')
+    if (note) expect(message).toContain(note)
+    const recipe = { format: 'png', ...choice } as const
+    expect(await createConvert(formats)(file, recipe)).toEqual(await convert(file, recipe))
+    const made = createTools(formats)
+    expect(await made.openImage(input).pixels()).toEqual(await openImage(input).pixels())
+    const overview = async (open: typeof openView) => {
+      const view = await open(input)
+      try {
+        const { toFile, fromFile, ...picture } = view.overview
+        const origin = toFile(0, 0)
+        return { ...picture, origin, first: fromFile(origin.x, origin.y) }
+      } finally {
+        await view.close()
+      }
+    }
+    expect(await overview(createOpenView(formats))).toEqual(await overview(openView))
+    const copies = await createFindCopies(formats)([file])
+    expect(copies.files.length).toBeGreaterThan(0)
+    expect(copies).toEqual(await findCopies([file]))
+  })
+}
+
+it('uses a new picture format through the public options alone', async () => {
+  const size = { width: 80, height: 80 }
+  const data = Uint8Array.from({ length: 80 * 80 }, (_, i) => (i * 97) ^ Math.floor((i * i) / 2347))
+  const codec: ImageCodec = {
+    format: 'swatch',
+    mimeTypes: ['image/x-swatch'],
+    minimumBytes: 4,
+    detect: (header) => header.length === 4 && header.every((n) => n === 42),
+    metadata: async () => ({
+      ...size,
+      format: 'swatch',
+      mimeType: 'image/x-swatch',
+      hasAlpha: false,
+      channels: 1,
+      bitDepth: 8,
+    }),
+    createDecoder: async () => ({
+      ...size,
+      pixelFormat: 'gray8',
+      capabilities: {
+        sequential: true,
+        regionDecode: false,
+        scaledDecode: false,
+        progressive: false,
+      },
+      async *decode() {
+        yield { ...size, x: 0, y: 0, stride: 80, format: 'gray8', data }
+      },
+    }),
+  }
+  const file = new File([Uint8Array.of(42, 42, 42, 42)], 'sample.swatch')
+  const formats = { codecs: [codec, pngCodec] }
+  const made = createTools(formats)
+  expect(await createInspect(formats)(file)).toMatchObject({ status: 'open', format: 'swatch' })
+  expect((await made.openImage(file).pixels()).data).toEqual(data)
+  expect((await made.run(file, { version: 1, steps: [] }).pixels()).data).toEqual(data)
+  const recipe = { format: 'png' } as const
+  const expected = await convert(file, recipe, formats)
+  expect(await made.convert(file, recipe)).toEqual(expected)
+  expect(await createConvert(formats)(file, recipe)).toEqual(expected)
+  const view = await createOpenView(formats)(file)
+  try {
+    expect(view).toMatchObject(size)
+  } finally {
+    await view.close()
+  }
+  const copies = await createFindCopies(formats)([file])
+  expect(copies.files[0]).toMatchObject({ ...size, format: 'swatch' })
+  expect(await createLocate(formats)(file, { in: file })).toMatchObject({ answer: 'yes' })
 })
