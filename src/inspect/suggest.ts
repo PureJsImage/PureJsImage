@@ -1,3 +1,4 @@
+import { sourceFacts } from '../codec.ts'
 import { mainDatasetIndex } from '../scientific/names.ts'
 import { nextStep } from './describe.ts'
 import type { Opened } from './discover.ts'
@@ -70,6 +71,12 @@ export function suggest(
       )
     step.message = hint.join(' ')
   }
+  // Only the frames of such a file are pictures of their own, not steps of an animation.
+  const pages =
+    opened.kind === 'image' && opened.codec[sourceFacts]?.frameGeometry && opened.metadata.frames
+  if (pages && pages > 1)
+    step.message =
+      `${step.message ?? ''} This file has ${pages} pages. For the second one use openImage({ file, frame: 1 }).`.trim()
   if (opened.kind === 'native' && opened.namedChannels?.rgb && !reader && dataset === undefined) {
     if (opened.namedChannels.display) {
       step.next = ['preview', 'INPUT', '--output', 'preview.png']

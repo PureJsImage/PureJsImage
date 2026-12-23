@@ -146,7 +146,7 @@ export const connect: Connect = (input, values, context) => {
           new Finding('No clear page outline', [
             {
               kind: 'corners',
-              text: 'Page unchanged. Give flatten four corners clockwise from top left.',
+              text: 'Page unchanged. Give rectify four corners clockwise from top left.',
             },
           ]),
         )

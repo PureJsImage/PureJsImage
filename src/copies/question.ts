@@ -31,7 +31,7 @@ export async function question<T extends ImageInput | string>(
   const original = {
     ...e,
     stamp: '',
-    digest: digest + e.facts.file.slice(name.length),
+    digest: digest + e.facts.name.slice(name.length),
     members: [],
   }
   let full: Entry | undefined
@@ -58,14 +58,48 @@ export async function question<T extends ImageInput | string>(
   }
 }
 
-export function place(b: Entry, { from: _, to: __, ...link }: CopyLink): Place {
+// A question can be the larger picture. Then its corners lie around the whole file, and a match of
+// the part that the file has must not look like a region that both happen to share.
+function kindOf(a: Entry, b: Entry, { kind, corners, same, turn, mirrored }: CopyLink) {
+  if (
+    !['shared', 'edited', 'resized', 'reencoded'].includes(kind) ||
+    same < 0.65 ||
+    a.facts.note ||
+    b.facts.note
+  )
+    return kind
+  const { width, height } = b.facts
+  const slack = 0.03 * Math.max(width, height)
+  const sign = mirrored ? -1 : 1
+  let area = 0
+  for (let i = 0; i < 4; i++) {
+    const p = corners[i],
+      q = corners[(i + 1) % 4]
+    if (!p || !q) return kind
+    const dx = q.x - p.x,
+      dy = q.y - p.y
+    area += (sign * (p.x * q.y - q.x * p.y)) / 2
+    // Of the four corners of the file, the one that lies farthest outside this edge.
+    const farthest =
+      sign * (dy * p.x - dx * p.y) +
+      Math.min(0, -sign * dy * width) +
+      Math.min(0, sign * dx * height)
+    if (farthest < -slack * Math.hypot(dx, dy)) return kind
+  }
+  if (area * 0.94 < width * height) return kind
+  return mirrored ? 'mirrored' : Math.abs(turn) > 0.5 ? 'turned' : 'contains'
+}
+
+export function place(a: Entry, b: Entry, found: CopyLink): Place {
+  const { from: _, to: __, ...link } = found
   const xs = link.corners.map((p) => p.x)
   const ys = link.corners.map((p) => p.y)
   const x = Math.max(0, Math.floor(Math.min(...xs)))
   const y = Math.max(0, Math.floor(Math.min(...ys)))
   const width = Math.min(b.facts.width, Math.ceil(Math.max(...xs))) - x
   const height = Math.min(b.facts.height, Math.ceil(Math.max(...ys))) - y
-  return { ...link, picture: b.facts.picture, box: { x, y, width, height } }
+  const kind = kindOf(a, b, found)
+  return { ...link, kind, picture: b.facts.picture, box: { x, y, width, height } }
 }
 
 export async function shortlist(
@@ -176,7 +210,7 @@ export async function lookup(
       const hash = hammingDistance(a.hash, b.hash) <= 10
       options.onProgress?.({
         phase: 'verify',
-        file: b.facts.file,
+        file: b.facts.name,
         completed: ++checked,
         total: Math.min(limit, count),
       })
@@ -208,7 +242,7 @@ export async function lookup(
     misses = 0
     // A group may be a chain. A weak middle link must not hide
     // the far end. Follow other kinds of links just one step.
-    const pending = [b.facts.file]
+    const pending = [b.facts.name]
     for (const name of pending) {
       if (visited.has(name)) continue
       visited.add(name)
@@ -254,15 +288,15 @@ export async function lookup(
         corners: found.corners,
       })
     files.push(b.facts)
-    places.push(place(b, found))
+    places.push(place(a, b, found))
   }
   if (uncertain)
     notes.push(
       `${uncertain} other ${uncertain === 1 ? 'picture has' : 'pictures have'} similar details, but the pixels do not agree. If you expected one of them, try a larger crop.`,
     )
-  const skipped = count - done.size
-  if (skipped > 0) {
-    const left = `${skipped} ${settled ? 'weaker ' : ''}${skipped === 1 ? 'candidate was' : 'candidates were'} not checked.`
+  const unchecked = Math.max(0, count - done.size)
+  if (unchecked) {
+    const left = `${unchecked} ${settled ? 'weaker ' : ''}${unchecked === 1 ? 'candidate was' : 'candidates were'} not checked.`
     notes.push(
       settled
         ? `The search stopped after ${misses} candidates in a row did not match. ${left} Set maxChecks to ${Math.min(1024, count)} to check more.`
@@ -272,7 +306,7 @@ export async function lookup(
   places.sort(
     (a, b) => b.same - a.same || b.share - a.share || compareNames(a.picture.file, b.picture.file),
   )
-  return { places, files }
+  return { places, files, unchecked }
 }
 
 // A channel or a sensor plane is not necessarily a default entry. When
@@ -289,7 +323,7 @@ export function finishQuestion(report: CopyReport, query: Entry, name: string | 
   const picture = { ...query.facts.picture, file: name }
   const file = label(picture)
   if (report.places.some((p) => label(p.picture) === file)) return
-  const self = { ...query, facts: { ...query.facts, picture, file } }
-  report.places.unshift(place(self, equal(query, self, 'bytes')))
+  const self = { ...query, facts: { ...query.facts, picture, name: file } }
+  report.places.unshift(place(query, self, equal(query, self, 'bytes')))
   report.files.unshift(self.facts)
 }

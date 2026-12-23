@@ -326,8 +326,9 @@ console.log(all.rowCount, all.failed.length)`,
         type: 'SelectionOptions',
         default: 'the only image of each file',
         description:
-          'What to read on each side. Choose an image with `dataset`, `page` or `frame`, a plane with `at`, `channel`, `component` or `axes`, and an area with `region` or a stored `level`. `kind` says what the samples mean, and `stored` takes the numbers as they are in the file. `name`, `companions`, `reader` and `limits` work as in `inspect()`. `signal` stops the reading of that side. There is no `signal` next to `in`.',
+          'What to read on each side. Choose an image with `dataset`, `page` or `frame`, a plane with `at`, `channel`, `component` or `axes`, and an area with `region` or a stored `level`. `kind` says what the samples mean, and `stored` takes the numbers as they are in the file. `name`, `companions`, `reader` and `limits` work as in `inspect()`. A `signal` here stops the reading of that side only.',
       },
+      signal,
     ],
     returns:
       'A promise for an object. `no` and `unclear` have only `answer` and `reason`. Positions count pixel edges from the top left, so the first pixel has its center at (0.5, 0.5).',
@@ -473,9 +474,9 @@ if (found.answer === 'yes') {
     fields: [
       {
         name: 'groups',
-        type: '{ name, files, pictures, links }[]',
+        type: '{ name, names, pictures, links }[]',
         description:
-          'Pictures that are copies of each other. `files` has their names, and `pictures` has addresses for `openView()` or `convert()`. Two pictures can be connected through a third.',
+          'Pictures that are copies of each other. `names` has the names of the pictures, `name` is the first of them, and `pictures` has addresses for `openView()` or `convert()`. Two pictures can be connected through a third.',
       },
       {
         name: 'places',
@@ -493,10 +494,10 @@ if (found.answer === 'yes') {
         name: 'kind',
         type: 'string',
         description:
-          'Copies: `identical`, `equal-pixels`, `resized`, `reencoded`, `turned`, `mirrored`, `inside` for a crop, and `edited`. Not copies: `shared` for an area in common, `variant` for another version, and `separate-shot`.',
+          'Copies: `identical`, `equal-pixels`, `resized`, `reencoded`, `turned`, `mirrored`, `inside` for a crop, and `edited`. Only in `places`: `contains` for a file that is a part of your picture. Not copies: `shared` for an area in common, `variant` for another version, and `separate-shot`.',
       },
       {
-        name: 'step',
+        name: 'foundBy',
         type: "'bytes' | 'pixels' | 'hash' | 'locate'",
         description: 'What found the pair.',
       },
@@ -512,14 +513,20 @@ if (found.answer === 'yes') {
       },
       {
         name: 'files',
-        type: '{ file, picture, width, height, format, bytes, ... }[]',
+        type: '{ name, picture, width, height, format, byteLength, ... }[]',
         description:
-          'Each picture that was read. When known, it also has `jpegQuality`, `exifDate`, `originalDate`, `frameNumber` of the camera, a `note`, and `reduced` for a large JPEG that was read at a smaller size.',
+          'Each picture that was read. When known, it also has `jpegQuality`, `exifDate`, `originalDate`, `imageNumber` of the camera, a `note`, and `reduced` for a large JPEG that was read at a smaller size.',
       },
       {
         name: 'failed',
         type: '{ file, message }[]',
         description: 'Files that could not be read. The other files are still compared.',
+      },
+      {
+        name: 'unchecked',
+        type: 'number',
+        description:
+          'How many candidates of `of` were not checked. `maxChecks` sets how many are. 0 without `of`.',
       },
       {
         name: 'notes',
@@ -545,14 +552,14 @@ await writeFile('small.webp', small.bytes)
 
 const report = await findCopies(['galaxy.jpg', 'photo.jpg', 'small.webp'])
 console.log(report.failed, report.notes)
-for (const group of report.groups) console.log(group.files)
+for (const group of report.groups) console.log(group.names)
 
 const { places, failed, notes } = await findCopies(['galaxy.jpg', 'photo.jpg'], { of: 'small.webp' })
 console.log(failed, notes)
 for (const place of places) console.log(place.picture, place.box)`,
     expected: `${galaxy} Use any other picture as \`photo.jpg\`. The code prints the names of the two copies, then \`galaxy.jpg\` with a box that covers all of it.`,
     pitfall:
-      'Read `notes` and `failed` before you treat the list as complete. They tell you how many candidates were skipped and which files could not be read.',
+      'Read `notes` and `failed` before you treat the list as complete. They tell you what was skipped and which files could not be read.',
     memory:
       'Keeps a small description of each picture, not its pixels. A folder of 1,000 photos took 644 MiB in our test.',
     related: ['locate', 'open-view', 'scan-directory'],
@@ -647,7 +654,7 @@ for (const place of places) console.log(place.picture, place.box)`,
           'What cannot be seen in the overview. Give this text to the model with the picture.',
       },
       {
-        name: 'fullSize',
+        name: 'fullSizeEdge',
         type: 'number',
         description: 'The side of the largest square that `zoom` shows at full size.',
       },
@@ -662,10 +669,10 @@ for (const place of places) console.log(place.picture, place.box)`,
         description: 'One part, at full size when it fits. Small parts are enlarged.',
       },
       {
-        name: 'tiles({ most })',
+        name: 'tiles({ maxTiles })',
         type: 'AsyncIterable<ViewPicture>',
         description:
-          'Every part at full size. `count`, `tokens` and `regions` are known before the first one is made. More than 40 parts need a larger `most`.',
+          'Every part at full size. `count`, `tokens` and `regions` are known before the first one is made. More than 40 parts need a larger `maxTiles`.',
       },
       {
         name: 'toFile(x, y), fromFile(x, y)',
@@ -702,10 +709,10 @@ for (const place of places) console.log(place.picture, place.box)`,
           'Formulas for the way back to the file, for a model that calculates. A long page that is cut into strips has one for each strip, and `px` and `py` say where the strip is.',
       },
       {
-        name: 'ViewPicture: range, background',
-        type: '{ black, white, unit? }, string',
+        name: 'ViewPicture: range, unit, background',
+        type: '[number, number], string, string',
         description:
-          'The values that became black and white, and the color behind transparent parts. Left out when there are none.',
+          'The values that became black and white with their unit, and the color behind transparent parts. Each is left out when there is none.',
       },
       {
         name: 'ViewPicture: toFile(x, y), fromFile(x, y)',

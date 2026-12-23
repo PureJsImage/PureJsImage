@@ -60,7 +60,7 @@ await view.close()
 - `shows` names the page, figure or color that you chose. Then `hidden` is about that picture.
 - Each picture has `bytes`, `mimeType`, `width`, `height`, `tokens`, `region`, `shows` and `hidden`.
 - `view.tiles()` makes every part at full size, for a program that cannot ask twice. `count` and
-  `tokens` are known before the first part is made. More than 40 parts need `{ most: 80 }`. Zoom
+  `tokens` are known before the first part is made. More than 40 parts need `{ maxTiles: 80 }`. Zoom
   costs less in most cases.
 - Call `view.close()` when you finish. Passing a signal to `openView` and cancelling it also
   closes the view. You can still read the pictures you already have.
@@ -95,7 +95,7 @@ Chinese characters needed 8 and 10 pixels.
 | Image | What happens |
 | --- | --- |
 | A photo that is stored turned | It is shown upright. `x` and `y` count pixels of the upright photo. `stored`, or `storedPosition` in the JSON, is the place in the stored rows. |
-| Measured values, such as 16-bit samples | They get one range from the whole image: the 1st and 99th percentile. It is in `range` with its unit, and every part keeps it. |
+| Measured values, such as 16-bit samples | They get one range from the whole image: the 1st and 99th percentile. It is in `range`, its unit is in `unit`, and every part keeps it. |
 | 8-bit gray | Shown as it is. When all values are close together, such as the numbers of classes, they are spread, and `range` says so. |
 | A map with its southern row first | North is at the top. `y` still counts rows of the file. |
 | A page more than about 3.5 times as high as wide | It is cut into strips next to each other. Each strip has its own line in `position`. |

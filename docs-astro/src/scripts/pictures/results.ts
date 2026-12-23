@@ -18,7 +18,7 @@ function title({ picture: p, format }: Entry) {
   if (/tiff/i.test(format)) return `TIFF page ${p.dataset + 1}`
   return `Dataset ${p.dataset}`
 }
-function reason(link: Pick<Link, 'kind' | 'scale' | 'reason'>) {
+function reason(link: Pick<Report['places'][number], 'kind' | 'reason'>) {
   const words = {
     identical: 'Same bytes',
     'equal-pixels': 'Same pixels',
@@ -27,6 +27,7 @@ function reason(link: Pick<Link, 'kind' | 'scale' | 'reason'>) {
     turned: 'Turned',
     mirrored: 'Mirrored',
     inside: 'Cropped',
+    contains: 'A part of your picture',
     shared: 'Only part of the picture matches',
     variant: 'Details line up but pixels differ',
     edited: 'Edited',
@@ -34,24 +35,23 @@ function reason(link: Pick<Link, 'kind' | 'scale' | 'reason'>) {
   }
   return words[link.kind] + (link.reason ? ` · ${link.reason}` : '')
 }
-function notes(report: Report, more: (limit: number) => void) {
+function notes(report: Report, more: (() => void) | undefined) {
   const list = element('places')
-  for (const note of report.notes) {
-    const match = /Set maxChecks to (\d+) to check more\./u.exec(note)
-    const row = h(
-      'p',
-      {},
-      match
-        ? note.replace(match[0], '')
-        : note.replace(
-            'Raise maxEntriesPerFile to read past 1024.',
-            'This page checks the first 1,024. Save the rest in another file to check them.',
-          ),
+  const { unchecked } = report
+  // The button takes the place of the note that names the option.
+  const left = more && unchecked ? more : undefined
+  for (const note of report.notes)
+    if (!left || !note.includes('maxChecks')) list.append(h('p', {}, note))
+  if (left)
+    list.append(
+      h(
+        'p',
+        {},
+        `${unchecked.toLocaleString('en-US')} possible ${unchecked === 1 ? 'place was' : 'places were'} not checked. `,
+        button('Check more', left),
+      ),
     )
-    if (match) row.append(button('Check more', () => more(Number(match[1]))))
-    list.append(row)
-  }
-  for (const f of report.files) if (f.note) list.append(h('p', {}, `${f.file} · ${f.note}`))
+  for (const f of report.files) if (f.note) list.append(h('p', {}, `${f.name} · ${f.note}`))
   if (report.failed.length) list.append(h('h2', {}, `Could not read ${report.failed.length}`))
   for (const { file, message } of report.failed)
     list.append(
@@ -66,16 +66,16 @@ export function results(
   files: readonly LocalFile[],
   client: Client,
   job: Job,
-  more: (limit: number) => void,
+  more: (() => void) | undefined,
   of?: File,
 ) {
   const preview = previews(client)
   const source = new Map(files.map((f) => [f.name, f.input]))
-  const facts = new Map(report.files.map((f) => [f.file, f]))
+  const facts = new Map(report.files.map((f) => [f.name, f]))
   const list = element('places')
   notes(report, more)
   function card(entry: Entry, text: string, place?: Report['places'][number]) {
-    const { picture, width, height, bytes } = entry
+    const { picture, width, height, byteLength } = entry
     const file = source.get(picture.file)
     if (!file) throw new Error('Choose the files again.')
     const address: Address = { ...picture, file }
@@ -86,7 +86,7 @@ export function results(
       preview.thumbnail(entry, address, label, place?.box),
       h('strong', {}, picture.file),
       label,
-      h('span', {}, `${width} × ${height} · ${bytes.toLocaleString('en-US')} bytes`),
+      h('span', {}, `${width} × ${height} · ${byteLength.toLocaleString('en-US')} bytes`),
       h('p', {}, text),
     )
     if (place && of) {
@@ -132,25 +132,25 @@ export function results(
         h('p', {}, 'No group of copies was confirmed. Check the notes and any shared parts below.'),
       )
     for (const [i, group] of report.groups.entries()) {
-      const items = group.files
-        .flatMap((file) => facts.get(file) ?? [])
+      const items = group.names
+        .flatMap((name) => facts.get(name) ?? [])
         .sort((a, b) => pixels(b) - pixels(a))
       const first = items[0]
       if (!first) continue
       const links = new Map<string, Link>()
       for (const l of group.links) {
         for (const name of [l.from, l.to])
-          if (!links.has(name) || l.from === first.file || l.to === first.file) links.set(name, l)
+          if (!links.has(name) || l.from === first.name || l.to === first.name) links.set(name, l)
       }
       const row = h('div', { class: 'matches' })
       list.append(h('h2', {}, `Group ${i + 1} · ${items.length} pictures`), row)
       for (const f of items) {
-        const link = links.get(f.file)
-        const other = link?.from === f.file ? link.to : link?.from
+        const link = links.get(f.name)
+        const other = link?.from === f.name ? link.to : link?.from
         const match = other ? facts.get(other) : undefined
         const why =
           link && match && f !== first
-            ? `${link.kind === 'resized' && pixels(f) < pixels(match) ? 'Smaller' : reason(link)} · ${match.picture.file}${match.picture.file === match.file ? '' : ` · ${title(match)}`}`
+            ? `${link.kind === 'resized' && pixels(f) < pixels(match) ? 'Smaller' : reason(link)} · ${match.picture.file}${match.picture.file === match.name ? '' : ` · ${title(match)}`}`
             : ''
         row.append(
           card(

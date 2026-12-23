@@ -22,7 +22,6 @@ import { despeckle } from './despeckle/block.ts'
 import { evenLight } from './evenLight/block.ts'
 import { expect } from './expect/block.ts'
 import { fillHoles } from './fillHoles/block.ts'
-import { flatten } from './flatten/block.ts'
 import { flip } from './flip/block.ts'
 import { gray } from './gray/block.ts'
 import { keep } from './keep/block.ts'
@@ -40,6 +39,7 @@ import { outline } from './outline/block.ts'
 import { overlay } from './overlay/block.ts'
 import { pageFacts } from './pageFacts/block.ts'
 import { project } from './project/block.ts'
+import { rectify } from './rectify/block.ts'
 import { region } from './region/block.ts'
 import { removeBorders } from './removeBorders/block.ts'
 import { resize } from './resize/block.ts'
@@ -89,7 +89,7 @@ export const builtIn = {
   evenLight,
   pageFacts,
   straighten,
-  flatten,
+  rectify,
   expect,
 } as const satisfies Record<string, BlockDefinition>
 export const blocks: ReadonlyMap<string, BlockDefinition> = new Map(Object.entries(builtIn))

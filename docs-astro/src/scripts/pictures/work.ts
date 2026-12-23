@@ -78,12 +78,12 @@ async function overview(
 ) {
   progress('Making the overview…')
   view = await openView(address, { for: model, signal })
-  return { image: photo(view.overview), side: view.fullSize }
+  return { image: photo(view.overview), side: view.fullSizeEdge }
 }
 
 async function detail(request: Zoom) {
   if (!view) throw new Error('Open a picture first.')
-  const { width, height, overview, fullSize } = view
+  const { width, height, overview, fullSizeEdge } = view
   let area: Area
   if ('area' in request) area = request.area
   else {
@@ -92,7 +92,7 @@ async function detail(request: Zoom) {
     const a = pixel(request.start),
       b = pixel(request.end)
     const span = (a: number, b: number, length: number) => {
-      const size = Math.min(length, fullSize, request.click ? 320 : Math.abs(a - b) + 1)
+      const size = Math.min(length, fullSizeEdge, request.click ? 320 : Math.abs(a - b) + 1)
       return {
         start: Math.max(0, Math.min(length - size, Math.floor((a + b - size + 1) / 2))),
         size,

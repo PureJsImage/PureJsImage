@@ -344,7 +344,7 @@ const rectangle = (value: Json): CropOptions => ({
 })
 
 /** Steps that find a page in the image and give it a grid of its own. */
-const pageGrid = ['flatten', 'straighten']
+const pageGrid = ['rectify', 'straighten']
 
 /** The full-resolution rectangle that a program without `resize` covers. */
 function coveredArea({ open, steps }: Case) {

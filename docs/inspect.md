@@ -37,24 +37,6 @@ console.log(status, format, image.width, image.height) // open JPEG 696 472
 
 These calls need version 0.29.0 or newer.
 
-## Read a PSD layer on its own
-
-A [PSD layer](psd.md#layers) keeps its pixel transparency and its enabled mask. The layer
-opacity and fill opacity describe how Photoshop blends it into the picture. Reading a layer
-alone leaves both settings out. For the finished picture, omit `dataset`.
-
-Run this in Node.js from the built checkout. It needs a version after 0.29.0.
-
-```js
-import { convert, inspect } from 'purejsimage'
-
-const file = 'tests/fixtures/psd/layer-name-emoji.psd'
-const [layer] = (await inspect(file)).layers.items
-const png = await convert(file, { format: 'png', dataset: layer.dataset })
-console.log(layer.opacity, png.width, png.height) // 0.5 4 4
-console.log(png.report) // Lists the opacity left out of the PNG.
-```
-
 ## Inputs
 
 | Where | Accepted |

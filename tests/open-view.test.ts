@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import sharp from 'sharp'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { openView, type PositionFormula, type ViewPicture } from '../src/index.ts'
+import { encodeGsf } from '../src/scientific/formats/gsf.ts'
 import { viewCommand } from '../src/view/cli.ts'
 import { createNetCdfClassicFixture } from './helpers/netcdf-classic-fixture.ts'
 import { twoPages } from './helpers/pdf.ts'
@@ -174,8 +175,8 @@ describe('openView', () => {
     const sample = (x: number, y: number) => (x < 5 && y < 5 ? 60_000 : 1000 + 2 * x)
     const view = await openView(tiff({ ...size, type: 'uint16', sample }))
     const { range } = view.overview
-    expect(range?.black).toBeCloseTo(1015, -1)
-    expect(range?.white).toBeCloseTo(2583, -1)
+    expect(range?.[0]).toBeCloseTo(1015, -1)
+    expect(range?.[1]).toBeCloseTo(2583, -1)
     const part = await view.zoom({ x: 400, y: 50, width: 100, height: 50 })
     expect(part.range).toEqual(range)
     const { data } = await sharp(part.bytes).raw().toBuffer({ resolveWithObject: true })
@@ -184,9 +185,16 @@ describe('openView', () => {
     await view.close()
 
     const fixed = await openView(tiff({ ...size, type: 'uint16', sample }), { range: [2000, 1000] })
-    expect(fixed.overview.range).toEqual({ black: 2000, white: 1000 })
+    expect(fixed.overview.range).toEqual([2000, 1000])
     expect(fixed.hidden).toContain('All values up to 1000 are white, and all from 2000 are black.')
+    expect(fixed.overview).not.toHaveProperty('unit')
     await fixed.close()
+
+    const values = Float32Array.from({ length: 64 }, (_, i) => i)
+    const heights = await openView(encodeGsf({ width: 8, height: 8, values, valueUnit: 'nm' }))
+    expect(heights.overview).toMatchObject({ range: [1, 62], unit: 'nm' })
+    expect(heights.hidden).toContain('all from 62 nm are white')
+    await heights.close()
   })
 
   it('says what else the file holds, and that missing samples look black', async () => {
@@ -198,7 +206,7 @@ describe('openView', () => {
       sample: (x, y, channel) => (channel ? 1000 + y : x < 50 && y < 50 ? Number.NaN : x),
     })
     const view = await openView(values)
-    expect(view.overview.range?.white).toBeCloseTo(346, -1)
+    expect(view.overview.range?.[1]).toBeCloseTo(346, -1)
     expect(view.hidden).toMatch(
       /Samples that are missing in the file are black too. Each pixel has 5 values.*This is number 0/u,
     )
@@ -206,7 +214,7 @@ describe('openView', () => {
     expect(whole.hidden).not.toContain('missing')
     await view.close()
     const second = await openView(values, { component: 1 })
-    expect(second.overview.range?.black).toBeCloseTo(1002, -1)
+    expect(second.overview.range?.[0]).toBeCloseTo(1002, -1)
     expect(second.hidden).not.toMatch(/missing|none was chosen/u)
     await second.close()
 
@@ -225,7 +233,7 @@ describe('openView', () => {
     expect(first.hidden).toContain('The file has 2 positions along frame, and none was chosen.')
     await first.close()
     const chosen = await openView(pages, { at: { frame: 1 } })
-    expect(chosen.overview.range?.black).toBe(4 * Number(first.overview.range?.black))
+    expect(chosen.overview.range?.[0]).toBe(4 * Number(first.overview.range?.[0]))
     expect(chosen.hidden).not.toContain('none was chosen')
     await chosen.close()
   })
@@ -239,9 +247,9 @@ describe('openView', () => {
       sample: (x, y) => (x < 150 ? 0 : y < 175 ? 3 : 7),
     })
     const view = await openView(classes)
-    expect(view.overview.range).toEqual({ black: 0, white: 7 })
+    expect(view.overview.range).toEqual([0, 7])
     const part = await view.zoom({ x: 0, y: 0, width: 150, height: 150 })
-    expect(part.range).toEqual({ black: 0, white: 7 })
+    expect(part.range).toEqual([0, 7])
     expect(part.hidden).toContain('All of it has one color.')
     await view.close()
 
@@ -431,7 +439,7 @@ describe('openView', () => {
     }
     expect(tokens).toBe(tiles.tokens)
     expect(covered.every(Boolean)).toBe(true)
-    expect(() => view.tiles({ most: 2 })).toThrow(
+    expect(() => view.tiles({ maxTiles: 2 })).toThrow(
       /is 3 parts, about [\d,]+ tokens. The limit is 2. Use "zoom"/u,
     )
     await view.close()
@@ -552,7 +560,7 @@ describe('purejsimage view', () => {
       '--output',
       at('close.png'),
     )
-    expect(first.range).toMatchObject({ black: 10000001, white: 10000002 })
+    expect(first.range).toMatchObject([10000001, 10000002])
     expect(first.zoom).toContain('--range 10000001,10000002')
   })
 
@@ -560,7 +568,7 @@ describe('purejsimage view', () => {
     const stack = at('stack.npy')
     const planes = ['--axes', 'axis2,axis1']
     const first = await view(stack, ...planes, '--at', 'axis0=1', '--output', at('z1.png'))
-    expect(first.range).toEqual({ black: 100, white: 159 })
+    expect(first.range).toEqual([100, 159])
     expect(first.zoom).toBe(
       `npx purejsimage view ${stack} --axes axis2,axis1 --at axis0=1 --range 100,159 --zoom X,Y,WIDTH,HEIGHT`,
     )

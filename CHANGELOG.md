@@ -16,7 +16,7 @@ All notable changes to PureJsImage are documented in this file.
 - The [API reference](https://purejsimage.com/api/#one-call) has every option and result of `locate`, `findCopies`, `openView` and `compare`, and a page for each function in `purejsimage/tools`. The homepage starts with the five tasks: inspect, convert, find, compare and view.
 - See [what a model sees](docs/view-tool.md) and [what changed](docs/compare-tool.md) in your browser. Find edits through JPEG noise by default or set a fixed tolerance. Save the pictures and comparison table locally.
 - [Compare pictures](docs/locate.md#compare-after-alignment) to find local edits after resizing or compression. Set `tolerance: 0` to see every pixel difference. `purejsimage compare` takes `--align auto` and `--tolerance`.
-- [Find copies](docs/find-copies.md) in a folder, PDF, PSD or TIFF. Ask where a picture occurs with `findCopies(folder, { of, index })`. Open a match with `openView(place.picture)`. Check `notes` for skipped candidates and `links` for likely separate shots. `purejsimage copies FOLDER --of PICTURE` answers the same question in a shell, and `--sheet` writes a contact sheet.
+- [Find copies](docs/find-copies.md) in a folder, PDF, PSD or TIFF. Ask where a picture occurs with `findCopies(folder, { of, index })`. Open a match with `openView(place.picture)`. `kind: 'contains'` marks a file that is a part of your picture. `unchecked` counts skipped candidates, `notes` says why, and `links` has likely separate shots. `purejsimage copies FOLDER --of PICTURE` answers the same question in a shell, and `--sheet` writes a contact sheet.
 - `purejsimage view FILE`, and `openView` in code, for coding agents and models that look at
   pictures. It writes an overview that the model gets without further shrinking. The JSON says what
   is too small to see, gives the formula from the picture to pixels of the file, and names the
@@ -47,6 +47,9 @@ All notable changes to PureJsImage are documented in this file.
 - `run`, `look` and `compare` take `--page` for a scanned page of a PDF. The JSON of `copies` and
   `locate` has a `schemaVersion`.
 - `crop()` with a missing or wrong number names its options: `x`, `y`, `width` and `height`.
+- `inspect` says how many pages an ordinary TIFF has and how to open the second one.
+- `convert` takes `kind: 'color'` alone for a DNG, OpenEXR or ordinary photo, as `preview` does. The picture stays the same.
+- A URL as text, or a `file:` URL, gives a message that says what to pass.
 
 ### Fixed
 

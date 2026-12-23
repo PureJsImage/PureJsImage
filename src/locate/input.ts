@@ -1,3 +1,4 @@
+import type { AbortOptions } from '../abort.ts'
 import { invalidInput } from '../errors.ts'
 import { checkKeys } from '../input-keys.ts'
 import type { FormatPlatform } from '../inspect/formats.ts'
@@ -12,10 +13,10 @@ import { match, type Picture, result } from './match.ts'
 import { verify } from './verify.ts'
 
 export type LocateInput<Input> = PictureInput<Input, SelectionOptions>
-export interface LocateOptions<Input> {
+export interface LocateOptions<Input> extends AbortOptions {
   /** The picture to search. */
   in: LocateInput<Input>
-  /** Choices for the first picture, such as `region` or `signal`. */
+  /** Choices for the first picture, such as `region`. */
   part?: SelectionOptions
   /** Choices for the picture in `in`. */
   whole?: SelectionOptions
@@ -65,9 +66,10 @@ export async function locateWith<Input>(
   platform: FormatPlatform,
 ) {
   if (!options || options.in === undefined) throw invalidInput('Set "in" to the picture to search.')
-  checkKeys(options, ['in', 'part', 'whole'], 'locate option')
-  const first = splitPicture<Input, SelectionOptions>(part, options.part ?? {})
-  const second = splitPicture<Input, SelectionOptions>(options.in, options.whole ?? {})
+  checkKeys(options, ['in', 'part', 'whole', 'signal'], 'locate option')
+  const both = options.signal ? { signal: options.signal } : {}
+  const first = splitPicture<Input, SelectionOptions>(part, { ...both, ...options.part })
+  const second = splitPicture<Input, SelectionOptions>(options.in, { ...both, ...options.whole })
   checkOptions('extract', first.options)
   checkOptions('extract', second.options)
   const p = await picture(await open(first.file, first.options), platform)

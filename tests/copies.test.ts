@@ -50,10 +50,10 @@ it('groups original samples across TIFF and NPY and separates byte matches', asy
   expect(report.groups).toMatchObject([
     {
       name: 'a.npy',
-      files: ['a.npy', 'b.tif', 'c.tif'],
+      names: ['a.npy', 'b.tif', 'c.tif'],
       links: [
-        { step: 'pixels', same: 1 },
-        { step: 'bytes', same: 1 },
+        { foundBy: 'pixels', same: 1 },
+        { foundBy: 'bytes', same: 1 },
       ],
     },
   ])
@@ -71,7 +71,7 @@ it('checks a hash with pixels and reports JPEG quality', async () => {
     width: 144,
     height: 128,
   })
-  expect(report.links).toMatchObject([{ step: 'hash', scale: 1, mirrored: false }])
+  expect(report.links).toMatchObject([{ foundBy: 'hash', scale: 1, mirrored: false }])
 })
 it('finds a mirrored cutout in original coordinates', async () => {
   const a = texture(3)
@@ -83,7 +83,7 @@ it('finds a mirrored cutout in original coordinates', async () => {
     named('b.png', await photo(b, 98, 90).png().toBuffer({})),
   ])
   expect(report.links).toMatchObject([
-    { from: 'b.png', step: 'locate', kind: 'mirrored', mirrored: true },
+    { from: 'b.png', foundBy: 'locate', kind: 'mirrored', mirrored: true },
   ])
   expect(report.links[0]?.corners[0]?.x).toBeCloseTo(117, 0)
 })
@@ -121,7 +121,7 @@ it('updates a folder index, reports failures and makes a sheet', async () => {
     await rename(path('b.png'), path('c.png'))
     const next = await findCopies(folder, { index })
     expect(next.reused).toBe(2)
-    expect(next.groups[0]?.files).toEqual(['a.png', 'c.png'])
+    expect(next.groups[0]?.names).toEqual(['a.png', 'c.png'])
     await writeFile(index, (await readFile(index)).subarray(0, 12))
     const report = await copiesCommand(
       [folder, '--index', index, '--sheet', path('out.png')],
@@ -192,13 +192,26 @@ it('gives addresses that open from any directory, for every picture in a report'
   }
 })
 it('says what to pass for a single file or a URL', async () => {
-  const wrong: unknown[] = [new URL('file:///photos/'), new File([], 'photo.jpg'), undefined]
-  for (const input of wrong)
+  const list = 'Pass a list of files',
+    urls = 'findCopies does not take URLs'
+  const url = 'https://example.com/a.png'
+  const wrong: [string, unknown, object?][] = [
+    [list, new File([], 'photo.jpg')],
+    [list, undefined],
+    [urls, new URL('file:///photos/')],
+    [urls, url],
+    [urls, [new URL(url)]],
+    [urls, [{ file: url }]],
+    [urls, [], { of: url }],
+    ['Use maxChecks together with "of"', [], { maxChecks: 5 }],
+  ]
+  for (const [message, ...input] of wrong)
     for (const find of [findCopies, browserCopies])
-      await expect(Reflect.apply(find, undefined, [input])).rejects.toMatchObject({
+      await expect(Reflect.apply(find, undefined, input)).rejects.toMatchObject({
         code: 'INVALID_INPUT',
-        message: expect.stringContaining('Pass a list of files'),
+        message: expect.stringContaining(message),
       })
+  await expect(findCopies([], { of: 'nothing.png' })).rejects.toThrow('There is no file at')
 })
 
 it('stops when the progress callback cancels the run', async () => {
@@ -229,7 +242,7 @@ it('keeps all the samples of a color TIFF exported to NumPy', async () => {
   const { npy } = await extract(tiff)
   const report = await findCopies([named('color.tif', tiff), named('color.npy', npy)])
   expect(report.failed).toEqual([])
-  expect(report.links).toMatchObject([{ step: 'pixels' }])
+  expect(report.links).toMatchObject([{ foundBy: 'pixels' }])
 })
 it('reads the EXIF date and bounds 500 damaged JPEG headers', async () => {
   const image = await photo(texture(1, 8, 8), 8, 8)
@@ -287,7 +300,7 @@ it('reads the EXIF date and bounds 500 damaged JPEG headers', async () => {
     files.push(named(`b${i}.jpg`, data))
   }
   const result = await findCopies(files)
-  expect(result.files[0]).toMatchObject({ file: 'a.jpg', exifDate: time, jpegQuality: 85 })
+  expect(result.files[0]).toMatchObject({ name: 'a.jpg', exifDate: time, jpegQuality: 85 })
   expect(result.files.length + result.failed.length).toBe(501)
 }, 20_000)
 it('keeps two different photos on a common page out of a group', async () => {
@@ -322,7 +335,7 @@ it('matches a new input without reading the cached file again', async () => {
   const result = await browserCopies([old, fresh], { index: saved.index })
   expect(reads).toBe(0)
   expect(result.reused).toBe(1)
-  expect(result.groups[0]?.files).toEqual(['original.png', 'small.jpg'])
+  expect(result.groups[0]?.names).toEqual(['original.png', 'small.jpg'])
 })
 
 it('places a cutout in the pixels of the source and skips unrelated files', async () => {
@@ -343,6 +356,40 @@ it('places a cutout in the pixels of the source and skips unrelated files', asyn
   const missing = await browserCopies([], { index: result.index, of: small })
   expect(missing.places).toEqual([])
   expect(missing.notes.join(' ')).toContain('No place was confirmed')
+})
+
+it('says that a file holds a part of the picture that was asked for', async () => {
+  const a = texture(51, 210, 190)
+  const crop = (width: number, height: number) =>
+    photo(
+      Uint8Array.from({ length: width * height }, (_, i) =>
+        Number(a[(12 + Math.floor(i / width)) * 210 + 19 + (i % width)]),
+      ),
+      width,
+      height,
+    )
+  const files = [
+    named('part.png', await crop(130, 126).png().toBuffer({})),
+    named('other.png', await photo(texture(8)).png().toBuffer({})),
+  ]
+  const { places } = await findCopies(files, { of: await photo(a, 210, 190).png().toBuffer({}) })
+  expect(places).toMatchObject([
+    { kind: 'contains', foundBy: 'locate', box: { x: 0, y: 0, width: 130, height: 126 } },
+  ])
+  // The corners are those of the whole picture, so they lie outside the file.
+  expect(places[0]?.corners[0]?.x).toBeCloseTo(-19, 0)
+})
+
+it('rebuilds an index of an earlier version', async () => {
+  const data = smallTiff({ width: 4, height: 3, bytesPerSample: 1 })
+  const files = ['a.tif', 'b.tif'].map((name) => new File([data.slice()], name))
+  const { index } = await browserCopies(files)
+  expect(String.fromCharCode(...index.subarray(0, 4))).toBe('CPY5')
+  index[3] = 52
+  const result = await browserCopies(files, { index })
+  expect(result.reused).toBe(0)
+  expect(result.notes).toEqual([expect.stringContaining('out of date')])
+  expect(result.groups).toHaveLength(1)
 })
 
 it('joins eight parts and recovers when the newest root is cut short', async () => {
@@ -379,7 +426,7 @@ it('checks a new crop against the stored corners and reads only the candidate', 
   const part = new File([(await photo(small, 130, 126).png().toBuffer({})).slice()], 'crop.png')
   const saved = await browserCopies([original])
   const result = await browserCopies([original, part], { index: saved.index })
-  expect(result.groups[0]?.files).toEqual(['crop.png', 'full.png'])
+  expect(result.groups[0]?.names).toEqual(['crop.png', 'full.png'])
   const next = await browserCopies([original, part], { index: result.index, of: part })
   expect(next.reused).toBe(2)
   expect(next.places.find((p) => p.picture.file === original)?.box.x).toBeCloseTo(19, 0)
@@ -560,9 +607,11 @@ it('reports omitted candidates and lets the caller check every version', async (
   const first = await browserCopies(files, { of: data, maxChecks: 5 })
   expect(first.places).toHaveLength(5)
   expect(first.notes.join(' ')).toContain('45 candidates were not checked')
+  expect(first.unchecked).toBe(45)
   const second = await browserCopies(files, { of: data, index: first.index, maxChecks: 50 })
   expect(second.places).toHaveLength(50)
   expect(second.notes).toEqual([expect.stringContaining('fresh index')])
+  expect(second.unchecked).toBe(0)
   await expect(browserCopies(files, { of: data, maxChecks: 0 })).rejects.toThrow('maxChecks')
 })
 
@@ -696,7 +745,7 @@ it('checks a crop against all the linked versions in an updated index', async ()
   )
   const initial = await browserCopies(versions.slice(0, 3))
   const grouped = await browserCopies(versions, { index: initial.index })
-  expect(grouped.groups[0]?.files).toHaveLength(6)
+  expect(grouped.groups[0]?.names).toHaveLength(6)
   const result = await browserCopies(versions, { index: grouped.index, of })
   expect(result.reused).toBe(6)
   expect(result.places).toHaveLength(6)
@@ -764,7 +813,7 @@ it('does not join two pages through a picture they share', async () => {
   ])
   expect(result.links.some((l) => l.kind === 'shared')).toBe(true)
   expect(
-    result.groups.some((g) => g.files.includes('input-2') && g.files.includes('input-3')),
+    result.groups.some((g) => g.names.includes('input-2') && g.names.includes('input-3')),
   ).toBe(false)
 })
 
@@ -781,7 +830,7 @@ it('joins two crops that overlap when the whole photo is there too', async () =>
   expect(without.links).toMatchObject([{ kind: 'shared' }])
   expect(without.groups).toEqual([])
   const result = await findCopies([...crops, await photo(whole, 256, 192).png().toBuffer({})])
-  expect(result.groups.map(({ files }) => files)).toEqual([['input-1', 'input-2', 'input-3']])
+  expect(result.groups.map(({ names }) => names)).toEqual([['input-1', 'input-2', 'input-3']])
 })
 
 it('keeps pages apart when they agree in all of their overlap', async () => {
@@ -799,18 +848,21 @@ it('keeps pages apart when they agree in all of their overlap', async () => {
     await page(5, 0),
   ])
   expect(
-    result.groups.some((g) => g.files.includes('input-2') && g.files.includes('input-3')),
+    result.groups.some((g) => g.names.includes('input-2') && g.names.includes('input-3')),
   ).toBe(false)
 })
 
 it('puts a small copy with the shot it agrees with best', () => {
-  const entry = (file: string) => ({
-    ...{ stamp: '', members: [], digest: file, pixels: file, hash: '' },
-    facts: { file, picture: { file }, width: 100, height: 100, format: 'jpeg', bytes: 1 },
+  const entry = (name: string) => ({
+    ...{ stamp: '', members: [], digest: name, pixels: name, hash: '' },
+    facts: {
+      ...{ name, picture: { file: name }, width: 100, height: 100 },
+      ...{ format: 'jpeg', byteLength: 1 },
+    },
     gray: { width: 1, height: 1, data: new Uint8Array(1) },
   })
   const link = (from: string, to: string, kind: CopyLink['kind'], same: number): CopyLink => ({
-    ...{ from, to, kind, same, step: 'hash', share: 0.8, scale: 1, turn: 0 },
+    ...{ from, to, kind, same, foundBy: 'hash', share: 0.8, scale: 1, turn: 0 },
     ...{ mirrored: false, inverted: false, corners: [] },
   })
   const names = ['first.jpg', 'second.jpg', 'small.jpg']
@@ -820,7 +872,7 @@ it('puts a small copy with the shot it agrees with best', () => {
     link(small, first, 'resized', 0.93),
     link(small, second, 'resized', 1),
   ])
-  expect(found.map(({ files }) => files)).toEqual([[second, small]])
+  expect(found.map(({ names }) => names)).toEqual([[second, small]])
 })
 
 it('opens the actual spelling of a name in both fresh and cached searches', async () => {

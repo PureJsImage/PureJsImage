@@ -10,7 +10,6 @@ import * as evenLightBlock from './blocks/evenLight/kernel.ts'
 import * as everyPlane from './blocks/every-plane.ts'
 import * as expectBlock from './blocks/expect/kernel.ts'
 import * as fillHolesBlock from './blocks/fillHoles/kernel.ts'
-import * as flattenBlock from './blocks/flatten/kernel.ts'
 import * as flipBlock from './blocks/flip/kernel.ts'
 import * as grayBlock from './blocks/gray/kernel.ts'
 import * as grayPhoto from './blocks/gray-photo.ts'
@@ -31,6 +30,7 @@ import * as photoSource from './blocks/photo-source.ts'
 import * as pieces from './blocks/pieces.ts'
 import * as plan from './blocks/plan.ts'
 import * as projectBlock from './blocks/project/kernel.ts'
+import * as rectifyBlock from './blocks/rectify/kernel.ts'
 import * as regionBlock from './blocks/region/kernel.ts'
 import * as removeBordersBlock from './blocks/removeBorders/kernel.ts'
 import * as resizeBlock from './blocks/resize/kernel.ts'
@@ -110,7 +110,6 @@ export const parts: readonly object[] = [
   evenLightBlock,
   pageFactsBlock,
   straightenBlock,
-  flattenBlock,
   expectBlock,
   fillHolesBlock,
   flipBlock,
@@ -132,6 +131,7 @@ export const parts: readonly object[] = [
   pieces,
   plan,
   projectBlock,
+  rectifyBlock,
   regionBlock,
   resizeBlock,
   file,

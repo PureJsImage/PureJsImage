@@ -27,6 +27,7 @@ export const subtractBackground = {
   otherNames: [
     'rollingBall',
     'topHat',
+    'flatten',
     'level',
     'levelling',
     'detrend',

@@ -23,13 +23,13 @@ export interface CopyFile<T = string> {
   /** The decoder read a smaller picture. Exact pixels were not compared. */
   reduced?: boolean
   /** Name of the entry in `links` and `groups`, such as `paper.pdf#dataset=0`. Not a path to open. */
-  file: string
+  name: string
   /** Pixels of the displayed picture. */
   width: number
   height: number
   format: string
   /** Size of the file that holds the picture. */
-  bytes: number
+  byteLength: number
   /** Estimate from 1 to 100. */
   jpegQuality?: number
   /** Original, digitized or modified time, the first that the file has. */
@@ -37,7 +37,7 @@ export interface CopyFile<T = string> {
   /** The time the photo was taken. */
   originalDate?: string
   /** Image number that the camera wrote. Not a frame of the file. */
-  frameNumber?: number
+  imageNumber?: number
   /** What was not read or compared. */
   note?: string
 }
@@ -46,7 +46,7 @@ export interface CopyLink {
   from: string
   to: string
   /** What found the pair. */
-  step: 'bytes' | 'pixels' | 'hash' | 'locate'
+  foundBy: 'bytes' | 'pixels' | 'hash' | 'locate'
   /** How `from` relates to `to`. `inside` means that `from` is a part of `to`. */
   kind:
     | 'identical'
@@ -78,7 +78,9 @@ export interface CopyLink {
   share: number
 }
 /** A place of the picture in `of`. The picture in `of` is `from`, and `picture` is `to`. */
-export interface Place<T = string> extends Omit<CopyLink, 'from' | 'to'> {
+export interface Place<T = string> extends Omit<CopyLink, 'from' | 'to' | 'kind'> {
+  /** As in a link, or `contains` when `picture` is a part of the picture in `of`. */
+  kind: CopyLink['kind'] | 'contains'
   picture: PictureAddress<T>
   /** Whole pixels of `picture` around the corners, cut at its edges. */
   box: { x: number; y: number; width: number; height: number }
@@ -87,11 +89,16 @@ export interface CopyReport<T = string> {
   /** Where the picture in `of` occurs, closest agreement first. Empty without `of`. */
   places: Place<T>[]
   files: CopyFile<T>[]
-  /** Pictures joined by copy links. Empty with `of`. */
-  groups: { name: string; pictures: PictureAddress<T>[]; files: string[]; links: CopyLink[] }[]
+  /**
+   * Pictures joined by copy links. Empty with `of`. `names` has the names of the pictures in the
+   * same order, and the first one is also the `name` of the group.
+   */
+  groups: { name: string; pictures: PictureAddress<T>[]; names: string[]; links: CopyLink[] }[]
   links: CopyLink[]
   /** Files that could not be read. The search went on without them. */
   failed: { file: string; message: string }[]
+  /** Possible places that were not checked. Raise `maxChecks` to check them. 0 without `of`. */
+  unchecked: number
   /** Limits that were reached and other reasons why a copy can be missing. */
   notes: string[]
   /** Files whose facts came from the index, with those that could not be read the last time either. */
