@@ -17,7 +17,7 @@ import { nodeRuntime } from '../src/node-runtime.ts'
 import { Uint8ArraySink } from '../src/sink.ts'
 import { figureCrop } from './helpers/copy-figure.ts'
 import { editedPair } from './helpers/locate.ts'
-import { gray, pdf } from './helpers/pdf.ts'
+import { gray, objects, parts, pdf, streamObject } from './helpers/pdf.ts'
 import { maskedScan } from './helpers/pdf-ink.ts'
 import { smallTiff } from './helpers/small-tiff.ts'
 import { makeDng } from './support/dng.ts'
@@ -1070,4 +1070,22 @@ it('checks a masked scan from the index and reopens it if the view is damaged', 
   expect(repaired.places).toEqual(next.places)
   expect(repaired.notes.join(' ')).toMatch(/damaged/)
   expect(read).toHaveBeenCalled()
+})
+
+it('ranks the requested page first when the scans look alike', async () => {
+  const size = '/Subtype/Image/Width 128/Height 8192/BitsPerComponent 1/ColorSpace/DeviceGray'
+  const image = streamObject(size, '\xff'.repeat(1024 * 128))
+  const items = parts('128 0 0 8192 0 0 cm /X Do', image)
+  items[1] =
+    items[1]
+      ?.replace('[0 0 2 1]', '[0 0 128 8192]')
+      .replace('3 0 R', '3 0 R 6 0 R')
+      .replace('/Count 1', '/Count 2') ?? ''
+  items.push(items[2] ?? '')
+  const bytes = objects(items)
+  const report = await browserCopies([new File([Uint8Array.from(bytes)], 'pages.pdf')], {
+    of: { file: bytes, page: 2 },
+    maxChecks: 1,
+  })
+  expect(report.places).toMatchObject([{ picture: { page: 2 }, foundBy: 'bytes' }])
 })
