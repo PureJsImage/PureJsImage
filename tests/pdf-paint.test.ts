@@ -165,3 +165,35 @@ it('reads just the detail of a very large cell', async () => {
   })
   expect([...p.pixels]).toEqual([255, 0, 0, 255, 255, 255])
 })
+it('draws both orders of highlight corners without a saved appearance', async () => {
+  const p = await read(
+    pageFile(
+      `.25 g ${full}`,
+      '',
+      [
+        '<</Subtype/Highlight/Rect[0 0 100 100]/C[1 1 0]/CA .5/QuadPoints[0 70 100 70 0 60 100 60 0 20 100 20 100 30 0 30]>>',
+      ],
+      '/Annots[5 0 R]',
+    ),
+  )
+  expect([p.at(25, 35), p.at(), p.at(25, 75)]).toEqual([0x404020, 0x404040, 0x404020])
+  expect(p.notes[0]?.kind).toMatch(/corners/)
+})
+it('anchors a shading pattern and its soft mask before local transforms', async () => {
+  const pdf = pageFile(
+    '1 0 0 1 10 0 cm /Pattern cs /P scn 10 0 80 100 re f',
+    '/Pattern<</P<</PatternType 2/Shading<</ShadingType 2/ColorSpace/DeviceGray/Coords[0 0 100 0]/Function<</FunctionType 2/Domain[0 1]/N 1>>>>/ExtGState<</SMask<</S/Alpha/G 5 0 R>>>>>>>>',
+    [streamObject('/Subtype/Form/BBox[0 0 50 100]/Group<</S/Transparency/I true>>', full)],
+  )
+  const p = await read(pdf)
+  expect([p.at(15), p.at(40), p.at(55)]).toEqual([0xffffff, 0x676767, 0xffffff])
+})
+it('applies CA to patterned strokes and clips before shading a region', async () => {
+  const p = await read(
+    pageFile(
+      '/S gs /Pattern CS /P SCN 20 w 10 50 m 90 50 l S',
+      '/ExtGState<</S<</CA .5/ca 1>>>>/Pattern<</P<</PatternType 2/Shading<</ShadingType 2/ColorSpace/DeviceGray/Coords[0 0 100 0]/Function<</FunctionType 2/Domain[0 1]/N 1>>>>>>>>',
+    ),
+  )
+  expect(p.at(50)).toBe(0xc0c0c0)
+})

@@ -85,6 +85,7 @@ export function colorConverter(spec: Space) {
 export interface Ink {
   pattern?: Group
   settings?: Dict
+  mask?: SoftMask | undefined
   none?: boolean
   rgb: number
   space: string

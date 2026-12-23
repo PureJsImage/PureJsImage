@@ -127,8 +127,13 @@ export class Painter {
   draw(m: Mark, dst: Surface, space: Uint8Array) {
     const { area } = dst
     const { scanner, mask, clip } = this
-    const box = scanner.bounds(m.shape, area)
+    let box = scanner.bounds(m.shape, area)
     if (!box) return
+    for (let c = m.clip; c; c = c.parent) {
+      scanner.spend(1)
+      box = scanner.bounds(c.shape, box)
+      if (!box) return
+    }
     const { soft, group, picture } = m
     let sm: Surface | undefined
     if (soft) {
@@ -140,7 +145,7 @@ export class Painter {
     }
     const src = group ? this.layer(group, box, space, dst) : undefined
     if (m.clip) clipBand(scanner, m.clip, box, mask, clip)
-    scanner.scan(m.shape, area, mask)
+    scanner.scan(m.shape, box, mask)
     for (let y = box.y, k = 0; y < box.y + box.height; y++) {
       let p = (y - area.y) * area.width + box.x - area.x
       for (let x = box.x; x < box.x + box.width; x++, k++, p++) {

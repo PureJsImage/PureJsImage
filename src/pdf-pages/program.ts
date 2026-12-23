@@ -1,4 +1,5 @@
 import { ImageError, unsupportedOperation } from '../errors.ts'
+import { paint } from '../readers/pdf/colors.ts'
 import type { File } from '../readers/pdf/file.ts'
 import { inline, joined, type Matrix, multiply } from '../readers/pdf/pages.ts'
 import type { Area } from '../readers/pdf/pixels.ts'
@@ -113,6 +114,7 @@ export async function program(
       if (ink.settings) {
         s = { ...s }
         graphics(file, s, ink.settings, (why) => note(why, shape))
+        if (ink.settings.has('SMask')) s.soft = ink.mask
       }
     }
     if (!group && ink.issue && (!picture || picture.stencil)) note(ink.issue, shape)
@@ -248,6 +250,15 @@ export async function program(
       textClip: Path | undefined,
       shown = true
     const warn = (why: string) => note(why, s.clip?.shape)
+    async function setMask(state: State, entry: Dict) {
+      const mask = file.get(entry.get('SMask'))
+      state.soft = undefined
+      if (name(mask) === 'None') return
+      const d = dict(mask)
+      const obj = stream(file.get(d.get('G')))
+      if (obj) await form(obj, state, resources, depth, d)
+      else warn('Invalid graphics soft mask skipped')
+    }
     function next(x: number, y: number) {
       line = tm = translate(line, x, y)
     }
@@ -319,16 +330,7 @@ export async function program(
         case 'gs': {
           const entry = dict(resource(file, resources, 'ExtGState', a))
           graphics(file, s, entry, warn)
-          if (entry.has('SMask')) {
-            const mask = file.get(entry.get('SMask'))
-            s.soft = undefined
-            if (name(mask) !== 'None') {
-              const d = dict(mask)
-              const obj = stream(file.get(d.get('G')))
-              if (obj) await form(obj, s, resources, depth, d)
-              else warn('Invalid graphics soft mask skipped')
-            }
-          }
+          if (entry.has('SMask')) await setMask(s, entry)
           if (entry.has('Font')) {
             const [id, size] = list(file.get(entry.get('Font')))
             s.font = await font(file.get(id))
@@ -435,7 +437,15 @@ export async function program(
                 room,
               )
               const ext = file.get(d.get('ExtGState'))
-              s[field] = { rgb: 0, space: 'Pattern', pattern, ...(ext && { settings: dict(ext) }) }
+              const temp = { ...s, matrix: base }
+              const settings = ext ? dict(ext) : undefined
+              if (settings?.has('SMask')) await setMask(temp, settings)
+              s[field] = {
+                rgb: 0,
+                space: 'Pattern',
+                pattern,
+                ...(settings && { settings, mask: temp.soft }),
+              }
             } else if (type === 1 && obj) {
               const { tile } = await import('./tiles.ts')
               const paint = integer(file.get(d.get('PaintType')))
@@ -616,6 +626,35 @@ export async function program(
         const type = name(file.get(d.get('Subtype'))),
           border = file.get(d.get('Border')),
           style = file.get(d.get('BS'))
+        if (type === 'Highlight' && d.has('QuadPoints')) {
+          const state = initial(matrix)
+          state.fill.rgb = paint(file.nums(d.get('C') ?? [1, 1, 0]))
+          state.ca = Math.max(0, Math.min(1, numeric(file.get(d.get('CA')) ?? 1)))
+          graphics(
+            file,
+            state,
+            new Map([['BM', file.get(d.get('BM')) ?? { name: 'Multiply' }]]),
+            (why) => note(why, box),
+          )
+          const quads = list(file.get(d.get('QuadPoints')))
+          if (!quads.length || quads.length % 8) bad()
+          room.take(64 * quads.length)
+          const path = new Path()
+          for (let i = 0; i < quads.length; i += 8) {
+            const p = (k: number) =>
+              point(matrix, numeric(file.get(quads[i + k])), numeric(file.get(quads[i + k + 1])))
+            const a = p(0),
+              b = p(2),
+              c = p(4),
+              d = p(6)
+            // Both perimeter order and the two text baselines occur in files.
+            const reverse = (b.x - a.x) * (d.x - c.x) + (b.y - a.y) * (d.y - c.y) > 0
+            path.parts.push(reverse ? [a, b, d, c] : [a, b, c, d])
+          }
+          add(state, path.fill(room))
+          note('Highlight drawn from corners without a saved appearance', box)
+          continue
+        }
         if (
           type !== 'Popup' &&
           !(
