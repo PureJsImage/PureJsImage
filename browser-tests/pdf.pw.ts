@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { build } from 'esbuild'
 import { sharedPdf } from '../tests/helpers/jbig2.ts'
-import { draw, gray, pdf } from '../tests/helpers/pdf.ts'
+import { draw, gray, inkFigure, pdf } from '../tests/helpers/pdf.ts'
 
 test('opens a scanned PDF page from a local File', async ({ page, baseURL }) => {
   const { outputFiles } = await build({
@@ -17,6 +17,16 @@ test('opens a scanned PDF page from a local File', async ({ page, baseURL }) => 
     r.fulfill({ contentType: 'text/javascript', body: outputFiles[0]?.text ?? '' }),
   )
   await page.goto(url)
+  const inks = await page.evaluate(
+    async (bytes) => {
+      const path = '/pdf.js'
+      const { openImage }: typeof import('purejsimage/browser') = await import(path)
+      const pixels = await openImage({ file: Uint8Array.from(bytes), dataset: 0 }).pixels()
+      return [...pixels.data]
+    },
+    [...inkFigure()],
+  )
+  expect(inks).toEqual([69, 175, 218, 7, 72, 117, 49, 51, 116, 223, 232, 10])
   for (const input of [
     pdf(),
     sharedPdf(),

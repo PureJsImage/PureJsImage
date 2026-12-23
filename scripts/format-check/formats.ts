@@ -214,7 +214,7 @@ export const formats: Record<string, Format> = {
     ],
     guide: 'docs/pdf.md',
     manifest: [],
-    claims: 'c4d6f9c4d2b5bc69a8fa72f5326e48d516c9d5096daaa29d871cbc5a41a88a76',
+    claims: '7c757e615d7e47fa09be0d28327778e88053193629f9d9c9fd3f58314f17e05e',
     review: pending,
     async *read(file) {
       const pdf = await openPdf(file)
@@ -247,6 +247,7 @@ export const formats: Record<string, Format> = {
         encryption:
           'checks an empty user password and returns permission flags for revisions 2 through 6',
         objects: 'opens object streams with and without a hybrid table',
+        'CMYK JPX': 'undoes the lossy JPX transform on three inks and keeps black',
         JPEG: 'reads adjacent JPEG regions and a smaller level without mixing rows',
         CCITT: 'reads Group 3 fax rows with and without line markers',
         color: 'converts calibrated colors and solid inks and rejects an invalid white point',
