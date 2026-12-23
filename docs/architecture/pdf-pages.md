@@ -161,6 +161,14 @@ content follows the default state of the file.
 - [ ] 1a Check the additional open pages when available. The open folder was empty on 23 December.
 - [ ] 1b Fonts
 - [ ] 2 Complete pages
-- [ ] 3 Shadings, patterns, transparency
+- [x] 3 Drawing tests for shading types 1 through 7, tiling patterns, transparency and inks.
+  At 1,200 pixels across, 25 of 29 generated pages passed against Poppler and 27 against
+  Ghostscript. Each page passed against at least one. Poppler timed out on the tiny grid.
+  Run `PAINT=1 node benchmark/pdf-pages/compare.ts OUT`. Add `GS=1` for Ghostscript.
+- [x] 3 Measure drawing outside text on the first three available pages of 77 open files.
+  With `MASK_TEXT=1 COUNT=3`, 137 of 154 passed against Poppler, up from 117. The mask
+  covers temporary letters and Poppler word boxes with a four-pixel margin. This test
+  cannot check letters or the drawings behind them.
+- [ ] 3 Check complete pages against the 97% target on the held set after fonts land.
 - [ ] 4 Text with places
 - [ ] 5 Decision about the short functions
