@@ -1,0 +1,22 @@
+docs/architecture/find-compare-read.md
+  s_6a4c274ad42c3d::t_702507b50a0fff 716-717,719,721-722,725-746,781,787,790-808
+  s_6a4c274ad42c3d::t_10acc848d6bb33 720,785,809-813
+browser-tests/scientific-dng.pw.ts
+  s_6a4c274ad42c3d::t_2004f9dd287971 67-68
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5f7597e33f74aa8592cd0670df0ae097acda3637",
+  "prompts": {},
+  "sessions": {
+    "s_6a4c274ad42c3d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a16c-948b-7fb3-88d5-fcaa6a21aba9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
