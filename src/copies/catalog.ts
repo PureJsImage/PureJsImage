@@ -4,12 +4,14 @@ import { limitExceeded } from '../errors.ts'
 import { arrayValue, recordValue, requiredString } from '../scientific/input-values.ts'
 import { type Failure, failure, index, load, readLink, save } from './cache.ts'
 import { addPart, buildPart, capacity, damaged, type Part, type Store } from './lists.ts'
+import { maxScan } from './pack.ts'
 import type { CopyLink, Entry } from './types.ts'
 
 interface Block {
   start: number
   offset: number
   length: number
+  views?: number
   count: number
 }
 
@@ -84,6 +86,7 @@ function parse(bytes: Uint8Array, generation: number, offset: number): Catalog {
     const item = recordValue(value, 'block')
     const position = index(item.offset),
       length = index(item.length),
+      views = index(item.views ?? 0),
       count = index(item.count),
       start = index(item.start)
     if (
@@ -91,12 +94,13 @@ function parse(bytes: Uint8Array, generation: number, offset: number): Catalog {
       !count ||
       count > 128 ||
       position < header ||
-      position + length > offset ||
+      position + length + views > offset ||
+      views > count * maxScan ||
       length > 20 * 1024 * 1024
     )
       damaged()
     next += count
-    return { offset: position, length, count, start }
+    return { offset: position, length, count, start, ...(views && { views }) }
   })
   const count = index(raw.count)
   if (parts.length > 64 || count !== next || count > capacity || typeof raw.inventory !== 'string')
@@ -173,7 +177,7 @@ async function pack(store: Store, catalog: Catalog, signal?: AbortSignal) {
   let offset = header
   for (const r of ranges) {
     const start = from(r)
-    const size = 'end' in r ? r.end - r.start + r.length : r.length
+    const size = 'end' in r ? r.end - r.start + r.length : r.length + (r.views ?? 0)
     if (start < offset) damaged()
     if (start !== offset) {
       for (let i = 0; i < size; i += buffer.length) {
@@ -238,22 +242,27 @@ export async function append(
     throw limitExceeded('Split the collection into indexes with at most 1048576 entries each.')
   for (let i = 0; i < batch.length; i += 128) {
     const entries = batch.slice(i, i + 128)
-    const data = save(entries)
+    const views: Uint8Array[] = []
+    const data = save(entries, views)
+    const size = views.reduce((n, v) => n + v.length, 0)
     catalog.blocks.push({
       start: catalog.count,
       count: entries.length,
       offset: store.size,
       length: data.length,
+      ...(size && { views: size }),
     })
     catalog.count += entries.length
     await store.write(store.size, data)
+    for (const view of views) await store.write(store.size, view)
   }
   if (points.size) await addPart(store, catalog.parts, await buildPart(store, points))
 }
 export async function readBlock(store: Store, block: Block, wanted?: number[]) {
   const data = await store.read(block.offset, block.length)
   try {
-    const entries = load(data, wanted)
+    const start = block.offset + block.length
+    const entries = load(data, store, start, start + (block.views ?? 0), wanted)
     if (entries.length !== block.count) damaged()
     return entries
   } catch {

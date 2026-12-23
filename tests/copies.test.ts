@@ -18,6 +18,7 @@ import { Uint8ArraySink } from '../src/sink.ts'
 import { figureCrop } from './helpers/copy-figure.ts'
 import { editedPair } from './helpers/locate.ts'
 import { gray, pdf } from './helpers/pdf.ts'
+import { maskedScan } from './helpers/pdf-ink.ts'
 import { smallTiff } from './helpers/small-tiff.ts'
 import { makeDng } from './support/dng.ts'
 import { makePsd } from './support/make-psd.ts'
@@ -1049,4 +1050,24 @@ it('finds a small turned picture on the first check among similar pages', async 
   expect(found?.corners[0]?.x).toBeCloseTo(160, 0)
   expect(found?.corners[0]?.y).toBeCloseTo(240, 0)
   expect(result.unchecked).toBe(1)
+})
+
+it('checks a masked scan from the index and reopens it if the view is damaged', async () => {
+  const { file, of } = maskedScan()
+  const first = await browserCopies([file])
+  const read = vi.spyOn(file, 'slice')
+  const next = await browserCopies([file], { of, index: first.index })
+  expect(next.places).toMatchObject([{ picture: { page: 1 }, same: 1, scale: 2 }])
+  expect(read).not.toHaveBeenCalled()
+  const bytes = Buffer.from(first.index)
+  const root = bytes.readDoubleLE(8)
+  // The scan follows the block header and one four-bit thumbnail.
+  const start = 76 + bytes.readUInt32LE(68) + (64 * 64) / 2
+  bytes[start] = Number(bytes[start]) ^ 1
+  if (root < 1048576) bytes.writeUInt32LE(crc32(bytes.subarray(64, root)), 24)
+  bytes.writeUInt32LE(crc32(bytes.subarray(0, 28)), 28)
+  const repaired = await browserCopies([file], { of, index: bytes })
+  expect(repaired.places).toEqual(next.places)
+  expect(repaired.notes.join(' ')).toMatch(/damaged/)
+  expect(read).toHaveBeenCalled()
 })

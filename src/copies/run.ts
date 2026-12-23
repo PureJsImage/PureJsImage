@@ -23,7 +23,7 @@ import {
 } from './catalog.ts'
 import type { Look } from './closer.ts'
 import { capacity, DamagedIndex, type Store, signatures } from './lists.ts'
-import { shelve } from './pack.ts'
+import { packedView, shelve } from './pack.ts'
 import { describe } from './picture.ts'
 import { lookup, shortlist } from './question.ts'
 import { groups, search } from './search.ts'
@@ -246,7 +246,13 @@ async function scanInputs(
       if (!question && !large && entries.length < 1280) prepared.set(e, f)
       points.set(id, f.bits.subarray(0, f.count * 4))
       points.set(id + capacity, signatures(e))
-      batch.push(e)
+      // Keep a compressed page until the block is written, even when
+      // a large group keeps only thumbnails in memory.
+      if (e.facts.format === 'PDF' && packedView(e.gray)) {
+        const gray = shelve(e.gray)
+        batch.push({ ...e, gray })
+        if (question) e.gray = gray
+      } else batch.push(e)
     }
     byBytes.set(e.digest, e)
     if (!question) {

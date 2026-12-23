@@ -111,5 +111,6 @@ export interface Entry {
   digest: string
   pixels: string
   hash: string
+  view?: () => Promise<Gray>
   gray: Gray & { detail?: Uint8Array }
 }
