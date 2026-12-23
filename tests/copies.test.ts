@@ -486,6 +486,7 @@ it('reads the list of frames of a stack once', async () => {
   ])
   expect(report.failed).toEqual([])
   expect(report.files).toHaveLength(120)
+  expect(report.notes[0]).toContain('stopped comparing frames')
   // The parts that hold one frame, and not the list of all frames again.
   expect(bytes / report.files.length / input.length).toBeLessThan(1)
 })
@@ -507,9 +508,7 @@ it('compares the frames of a stack only until they show one scene', async () => 
   const report = await findCopies(files)
   const shots = report.links.filter((l) => l.kind === 'separate-shot')
   expect(shots).toHaveLength(12)
-  expect(report.notes).toEqual([
-    expect.stringContaining('12 pairs looked like separate shots in stack.tif'),
-  ])
+  expect(report.notes).toEqual([expect.stringContaining('In stack.tif, 12 pairs looked similar')])
 })
 
 it('keeps a PDF without pictures apart from the files that it cannot read', async () => {

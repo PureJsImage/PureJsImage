@@ -277,7 +277,7 @@ export async function search(
       return known
     }
     // A shared part of two pages says nothing about the other pages of a stack.
-    // Stop only after twelve separate shots. Keep one chain through the copies.
+    // Moving frames can share most of the picture without qualifying as copies.
     const shots = new Map<string, number>()
     const chain = new Map<number, number>()
     const end = (i: number) => {
@@ -317,7 +317,7 @@ export async function search(
         )
         links.push(settled)
         if (stack && joins(settled.kind)) chain.set(end(i), end(j))
-        else if (stack && settled.kind === 'separate-shot') {
+        else if (stack && (settled.kind === 'separate-shot' || settled.share >= 0.65)) {
           shots.set(file, separate + 1)
           if (separate === 11) alike(file)
         }

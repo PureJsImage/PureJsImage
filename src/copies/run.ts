@@ -405,7 +405,7 @@ async function scanInputs(
         load,
         prepared,
         (file) => {
-          const message = `After 12 pairs looked like separate shots in ${file}, the search stopped comparing frames with each other. Equal frames are linked.`
+          const message = `In ${file}, 12 pairs looked similar but did not qualify as copies. The search stopped comparing frames within this file. Equal frames are linked.`
           if (catalog.notes.some((note) => note.message === message)) return
           catalog.notes.push({ file, message })
           report.notes.push(message)
