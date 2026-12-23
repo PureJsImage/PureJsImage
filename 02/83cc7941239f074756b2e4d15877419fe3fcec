@@ -1,0 +1,21 @@
+tests/helpers/pdf-paint.ts
+  s_5cefe422e803cf::t_92d4b6294c6d4d 37-45
+benchmark/pdf-pages/compare.ts
+  s_5cefe422e803cf::t_92d4b6294c6d4d 12,19-20,22
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0283cc7941239f074756b2e4d15877419fe3fcec",
+  "prompts": {},
+  "sessions": {
+    "s_5cefe422e803cf": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a39a-57b5-7142-82bc-f7fb3e8ea41e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
