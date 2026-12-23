@@ -151,7 +151,7 @@ export function verify(part: Gray, whole: Gray, initial: Matrix, adjust = true) 
   // translation off the pixel grid. Check that grid against the pixels.
   const { a, b, c, d, tx, ty, g, h } = fit.m
   if (!adjust || g || h || !fit.matched) return fit
-  const unit = (v: number, length: number) => Math.abs(v - Math.round(v)) * length < 1
+  const unit = (v: number, length: number) => Math.abs(v - Math.round(v)) * length < 2
   if (
     !unit(a, part.width) ||
     !unit(b, part.height) ||
@@ -164,12 +164,20 @@ export function verify(part: Gray, whole: Gray, initial: Matrix, adjust = true) 
     b: Math.round(b),
     c: Math.round(c),
     d: Math.round(d),
-    tx: Math.round(tx),
-    ty: Math.round(ty),
+    tx,
+    ty,
   }
   if (Math.abs(grid.a * grid.d - grid.b * grid.c) !== 1) return fit
+  // Keep the center fixed when removing the small turn or stretch.
+  grid.tx = Math.round(tx + ((a - grid.a) * part.width + (b - grid.b) * part.height) / 2)
+  grid.ty = Math.round(ty + ((c - grid.c) * part.width + (d - grid.d) * part.height) / 2)
   const exact = measure(part, whole, grid, false)
-  return exact.same >= fit.same && exact.quality > fit.quality ? exact : fit
+  // An extra row of partial blocks can inflate the sum for a worse fit.
+  return exact.same >= fit.same &&
+    exact.matched >= fit.matched * 0.95 &&
+    exact.quality * fit.matched > fit.quality * exact.matched
+    ? exact
+    : fit
 }
 
 function measure(part: Gray, whole: Gray, initial: Matrix, adjust: boolean) {
