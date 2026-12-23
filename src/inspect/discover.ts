@@ -4,8 +4,7 @@ import { isTiff } from '../codecs/tiff-signature.ts'
 import { ImageError, limitExceeded, unsupportedFormat } from '../errors.ts'
 import type { GeoRasterDocument } from '../geo/readers/index.ts'
 import { worldFileNames } from '../geo/readers/world-file-names.ts'
-import { type RecognizedInputFormat, recognizeInputFormat } from '../input-format.ts'
-import { pdfStart } from '../readers/pdf/start.ts'
+import { pdfStart, type RecognizedInputFormat, recognizeInputFormat } from '../input-format.ts'
 import type { ReaderIndexEntry } from '../scientific/browser-reader-index.ts'
 import type {
   ScientificDocument,
@@ -23,6 +22,7 @@ import { strayFile } from './stray.ts'
 import type { InspectedDataset, Inspection, InspectionLimits } from './types.ts'
 
 export interface PhotoMetadata extends ImageMetadata {
+  readonly dngNote?: string
   readonly animation?: NonNullable<Inspection['image']>['animation']
   readonly decodedBytes?: number
   readonly decoderBytes?: number
@@ -47,6 +47,7 @@ export type Opened =
   | Photo
   | {
       kind: 'native'
+      dng?: import('../scientific/formats/dng/header.ts').Dng['info']
       pdf?: import('../readers/pdf.ts').PdfSelection
       document: ScientificDocument | GeoRasterDocument
       /** TIFF Orientation tags other than 1, by dataset ID. */
@@ -185,6 +186,32 @@ export async function discover(
   const recognized = recognizeInputFormat(header)
   if (recognized) state.recognized = recognized
   else state.stray = strayFile(header)
+  if (!readerId || readerId === 'purejsimage/dng') {
+    if (
+      readerId ||
+      (isTiff(header) &&
+        (await (
+          await import('../scientific/formats/dng/header.ts')
+        ).isDng(context.primary.source, context)))
+    ) {
+      const { openDng, dngReaderDescriptor } = await import('../scientific/readers/dng.ts')
+      state.selected = dngReaderDescriptor
+      state.candidates = [dngReaderDescriptor.id]
+      const result = await openDng(context)
+      state.note =
+        'The dataset holds stored sensor samples. Use convert for the camera preview or a developed picture.'
+      return { kind: 'native', ...result }
+    }
+    const cr2 = isTiff(header) && header[8] === 67 && header[9] === 82 && header[10] === 2
+    if (
+      cr2 ||
+      (/^(cr2|cr3|nef|nrw|arw|raf|rw2|orf|pef|srw)$/u.test(extension) &&
+        (!recognized || isTiff(header) || extension === 'cr3'))
+    ) {
+      state.missing = `${cr2 ? 'CR2' : extension.toUpperCase()} camera raw files need a camera converter. Export DNG or JPEG first.`
+      throw unsupportedFormat(state.missing)
+    }
+  }
   const pdf = recognized?.name === 'PDF' || (!recognized && !state.stray && pdfStart(header) > 0)
   if (pdf && (!readerId || readerId === 'purejsimage/pdf')) {
     const { readPdf, pdfReaderDescriptor } = await import('../readers/pdf.ts')
@@ -198,6 +225,21 @@ export async function discover(
   const format = recognized?.registeredFormat
   if (format === 'heif') throw unsupportedFormat('HEIF needs explicit opt-in outside inspection')
   if (readerId?.startsWith('purejsimage/codecs/')) {
+    if (
+      readerId === 'purejsimage/codecs/dng' ||
+      readerId === 'purejsimage/codecs/dng-raw' ||
+      readerId === 'purejsimage/codecs/dng-preview'
+    ) {
+      state.selected = { id: readerId, format: 'DNG', version: '1' }
+      return image(
+        context,
+        header,
+        state,
+        (await import('../scientific/formats/dng/display.ts')).dngDisplay(
+          readerId.endsWith('-raw') ? 'raw' : readerId.endsWith('-preview') ? 'preview' : 'auto',
+        ),
+      )
+    }
     if (readerId === 'purejsimage/codecs/exr')
       return image(
         context,

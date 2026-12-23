@@ -11,7 +11,6 @@ import {
 import { nextStep } from './describe.ts'
 import type { Discovery, Opened } from './discover.ts'
 import { InspectionError } from './error.ts'
-import { exrChannels } from './exr-channels.ts'
 import { failure } from './failure.ts'
 import type { Discover } from './formats.ts'
 import { inspectionLimits } from './limits.ts'
@@ -79,6 +78,7 @@ async function describe(opened: Opened, options: InspectionOptions, limits: Insp
   }
   return {
     datasetCount: count,
+    ...(opened.dng ? { dng: opened.dng } : {}),
     ...(opened.pdf
       ? {
           pdf: {
@@ -251,7 +251,7 @@ async function prepare(
         ...(unwritten ? ['This store holds no chunks. Every sample has the fill value.'] : []),
         ...(step.message ? [step.message] : []),
         ...(opened.kind === 'native' && opened.document.reader.id === 'purejsimage/exr'
-          ? [exrChannels(opened.document.datasets)]
+          ? [(await import('./exr-channels.ts')).exrChannels(opened.document.datasets)]
           : []),
         ...(opened.kind === 'image' && opened.metadata.note && dataset === undefined
           ? [opened.metadata.note]

@@ -6,6 +6,24 @@ import type { ScientificBrowserReaderCatalogEntry } from './browser-reader-catal
 const entries: readonly ScientificBrowserReaderCatalogEntry[] =
 [
   {
+    "id": "purejsimage/dng",
+    "version": "1.0.0",
+    "format": "DNG",
+    "packageExport": "purejsimage/scientific/readers/dng",
+    "extensions": [
+      "dng"
+    ],
+    "mediaTypes": [
+      "image/x-adobe-dng"
+    ],
+    "resourceModel": "single",
+    "datasetKinds": [
+      "image"
+    ],
+    "directRangeReads": true,
+    "boundary": "Experimental. Read stored Bayer or LinearRaw samples from classic DNG strips and tiles. Supports uncompressed, lossless JPEG, Deflate with floating point prediction, baseline lossy JPEG and selected JPEG XL data. Conversion uses a matching JPEG preview or develops the raw image with a simple sRGB curve. Camera edits and some opcodes are omitted. No writing or proprietary camera formats."
+  },
+  {
     "id": "purejsimage/exr",
     "version": "1.0.0",
     "format": "OpenEXR",

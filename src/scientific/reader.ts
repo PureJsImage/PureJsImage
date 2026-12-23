@@ -1,5 +1,6 @@
 import type { AbortOptions } from '../abort.ts'
 import { combineAbortSignals, throwIfAborted } from '../abort.ts'
+import type { asPicture, PictureOf } from '../codec.ts'
 import { failureCode, invalidInput, limitExceeded, unsupportedFormat } from '../errors.ts'
 import type { EvidenceContext } from '../evidence.ts'
 import {
@@ -177,6 +178,8 @@ export interface ScientificDocument {
   readonly datasets: readonly ScientificDatasetSummary[]
   openDataset(id: string, options?: Readonly<AbortOptions>): Promise<ScientificDataset>
   close?(): void | Promise<void>
+  /** @internal */
+  readonly [asPicture]?: PictureOf | undefined
 }
 
 const datasetIdentities = new WeakMap<ScientificDataset, ScientificDatasetIdentity>()

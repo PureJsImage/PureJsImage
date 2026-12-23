@@ -245,6 +245,14 @@ function plannedChanges(plan: Plan, held: Held): Change[] {
         ]
       : []),
     ...(frames > 1 && !animated ? [framesChange(frames, frame)] : []),
+    ...(file.codec.format === 'dng' && file.metadata.dngNote
+      ? [
+          change(
+            file.metadata.variant === 'preview' ? 'LEVEL_USED' : 'VALUES_TO_COLORS',
+            file.metadata.dngNote,
+          ),
+        ]
+      : []),
     ...(file.codec.format === 'exr'
       ? [
           change(

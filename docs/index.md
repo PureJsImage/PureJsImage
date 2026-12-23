@@ -108,6 +108,7 @@ Codecs in `purejsimage/codecs/NAME`.
 
 `inspect`, `preview`, `extract` and `openImage` find the reader. Direct use: `purejsimage/scientific/readers/NAME`.
 
+- dng
 - exr: OpenEXR
 - gsf: Gwyddion Simple Field
 - nanonis-sxm: Nanonis SXM

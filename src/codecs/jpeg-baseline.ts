@@ -146,7 +146,7 @@ const idct4b33 = idctBasis4[15] ?? 0
 type JpegScaleDenominator = 1 | 2 | 4 | 8
 type JpegCoefficients = Int16Array | Int32Array
 
-type InverseDct = (
+export type InverseDct = (
   coefficients: JpegCoefficients,
   quantization: Int32Array,
   workspace: Float64Array,
@@ -2527,6 +2527,7 @@ export const decodeBaselineJpeg = async function* (
   nativeChannels?: number,
   additionalScales?: readonly JpegScaleDenominator[],
   counter?: DecodeCounter,
+  fullSizeTransform?: InverseDct,
 ): AsyncGenerator<PixelBlock> {
   if (counter) counter.starts++
   const blockSize = outputSizeForScale(scaleDenominator)
@@ -2575,7 +2576,7 @@ export const decodeBaselineJpeg = async function* (
   const workspace = new Float64Array(64)
   const activeRowIndices = new Uint8Array(8)
   const scaledTables = scaleDenominator === 1 ? jpeg.components.map(prepareIdct) : undefined
-  const inverseBlock = inverseDctForScale(scaleDenominator)
+  const inverseBlock = fullSizeTransform ?? inverseDctForScale(scaleDenominator)
   const lastNeededZigZag = lastZigZagForScale(scaleDenominator)
   const renderer = createBandRenderer(jpeg, region, blockSize, nativeChannels)
   // The largest reconstruction retains every frequency needed by smaller IDCTs.
@@ -2671,7 +2672,7 @@ export const decodeBaselineJpeg = async function* (
                   )
                   continue
                 }
-                if (zigZagEnd <= 10) {
+                if (zigZagEnd <= 10 && !fullSizeTransform) {
                   inverseDctLowFrequencies(
                     coefficients,
                     component.quantization,

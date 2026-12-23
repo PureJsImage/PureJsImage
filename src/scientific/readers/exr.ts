@@ -1,3 +1,4 @@
+import { asPicture } from '../../codec.ts'
 import { invalidInput } from '../../errors.ts'
 import {
   normalizeScientificDatasetDescriptor,
@@ -131,6 +132,13 @@ export const exrReader: ScientificReader = Object.freeze({
         })
       }
     }
-    return arrayDocument(context, exrReaderDescriptor, entries, { parts: parts.length })
+    const document = await arrayDocument(context, exrReaderDescriptor, entries, {
+      parts: parts.length,
+    })
+    if (parts.length > 1) return document
+    return Object.freeze({
+      ...document,
+      [asPicture]: async () => (await import('../formats/exr/display.ts')).exrDisplay,
+    })
   },
 })
