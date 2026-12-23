@@ -1,0 +1,119 @@
+CHANGELOG.md
+  s_2e5ebeda0985de::t_c12223db043fb1 14
+benchmark/image-relations/README.md
+  s_2e5ebeda0985de::t_6391fdb77ad983 1-242
+benchmark/image-relations/color.ts
+  s_2e5ebeda0985de::t_a88ac00bab7e75 1-19
+benchmark/image-relations/cost.ts
+  s_2e5ebeda0985de::t_078060e35b492c 1-96
+benchmark/image-relations/index.ts
+  s_2e5ebeda0985de::t_a5e699b46cc324 1-77
+benchmark/image-relations/measure.ts
+  s_2e5ebeda0985de::t_b1e7a2f60e9bb9 1-49
+benchmark/image-relations/pairs.ts
+  s_2e5ebeda0985de::t_80dd9f49529638 1-221
+benchmark/image-relations/scientific.ts
+  s_2e5ebeda0985de::t_c6d3ebf8b4731e 1-34
+browser-tests/locate.pw.ts
+  s_2e5ebeda0985de::t_f8cb9d1c9b2319 1-67
+docs/architecture/find-compare-read.md
+  s_146920d18cd1af::t_dd2f2d2fb575e2 195-210
+docs/block-reference.md
+  s_146920d18cd1af::t_8882afe3a62e7c 46
+docs/index.md
+  s_2e5ebeda0985de::t_781a1f0459a7d2 39
+docs/locate.md
+  s_2e5ebeda0985de::t_3b47289c85b096 1-98
+src/analysis/measurements/cli.ts
+  s_2e5ebeda0985de::t_683036e8300986 12-18,60-69,217
+src/blocks/block.ts
+  s_2e5ebeda0985de::t_3ad68fcf5013ea 59
+src/blocks/chain.ts
+  s_2e5ebeda0985de::t_52b8aedf19360d 107,172-183
+src/blocks/check.ts
+  s_2e5ebeda0985de::t_068c28d4e7e868 209-212
+src/blocks/compare/align.ts
+  s_2e5ebeda0985de::t_d61786ff532c06 1-190
+src/blocks/compare/block.ts
+  s_146920d18cd1af::t_65d2757da8d102 6-23,31,42,44-46
+src/blocks/compare/changes.ts
+  s_2e5ebeda0985de::t_07e6e15ad2d642 2-3,6,15-16,56,68-69,124-128,146,156,185,246-253,257-262,264-276,299-312
+src/blocks/compare/color.ts
+  s_2e5ebeda0985de::t_a9149330f50765 1-65
+src/blocks/compare/difference.ts
+  s_2e5ebeda0985de::t_08423d46728606 6-8,30,138,148-151,169,171,174-176,190,204-218,236-255
+src/blocks/compare/filter.ts
+  s_2e5ebeda0985de::t_86bddb96a03200 1-27
+src/blocks/compare/kernel.ts
+  s_2e5ebeda0985de::t_b197d68892f1ac 6,27,30,112-122,125-126,134-137,145-156,167-175,191-201,216-223
+src/blocks/compare/picture.ts
+  s_2e5ebeda0985de::t_5c7a847324bf63 4,7,9,123-125,138-139,141,194-196,233,248,297-307
+src/blocks/describe.ts
+  s_2e5ebeda0985de::t_eb7c934c1a374f 124-133
+src/blocks/entry.ts
+  s_2e5ebeda0985de::t_d3d6e6b613e7d7 111,148
+src/blocks/open-node.ts
+  s_2e5ebeda0985de::t_5289ac592ce7d9 18-19
+src/blocks/options.ts
+  s_2e5ebeda0985de::t_b2abe870b09744 65-69
+src/browser-functions.ts
+  s_2e5ebeda0985de::t_11a5c35b282356 27-36
+src/browser.ts
+  s_2e5ebeda0985de::t_f05beea5667da8 136,147
+src/cli/help.ts
+  s_2e5ebeda0985de::t_667ee8c8774ffa 86-92
+src/engine/engine.ts
+  s_2e5ebeda0985de::t_110ba049de8641 431,435,450
+src/engine/types.ts
+  s_2e5ebeda0985de::t_ca3e40d6a093b3 85
+src/index.ts
+  s_2e5ebeda0985de::t_c30d08492ad4f9 72-73
+src/inspect/preview.ts
+  s_2e5ebeda0985de::t_731b5e4d06026e 246,463,539,560-578,587-589
+src/locate/features.ts
+  s_2e5ebeda0985de::t_b69e4ac808bcc1 1-226
+src/locate/fit.ts
+  s_2e5ebeda0985de::t_42dcb052a297cf 1-249
+src/locate/index.ts
+  s_2e5ebeda0985de::t_66cdbebb533018 1-222
+src/locate/input.ts
+  s_2e5ebeda0985de::t_bf694d8128dc51 1-103
+src/locate/match.ts
+  s_2e5ebeda0985de::t_aba4d0ace84e1c 1-296
+src/locate/perspective.ts
+  s_2e5ebeda0985de::t_0102aa05a0b181 1-64
+src/locate/verify.ts
+  s_2e5ebeda0985de::t_8c1812f4faf0f0 1-235
+src/node-functions.ts
+  s_2e5ebeda0985de::t_d28bd94c8470fc 27-36
+tests/compare-aligned.test.ts
+  s_2e5ebeda0985de::t_fbeb5b6abdcff6 1-139
+tests/helpers/locate.ts
+  s_2e5ebeda0985de::t_814f5e9f24c840 1-19
+tests/locate.test.ts
+  s_2e5ebeda0985de::t_1ad1e45f695619 1-111
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "887664ae4c6bedacaaeb66351df881dea7888843",
+  "prompts": {},
+  "sessions": {
+    "s_146920d18cd1af": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a045-6af5-7422-bb98-5794bdb73828",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    },
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
