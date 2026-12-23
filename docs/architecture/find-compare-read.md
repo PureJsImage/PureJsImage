@@ -122,6 +122,23 @@ each way, the two largest three. The overview was at most 1,568 pixels long.
 - **The test favors common packages.** The labels and dots have colors that a script can search for, and that
   is what agents without zoom did. A crack in a wall or a wrong part on a drawing has no such color.
 
+**The finished `purejsimage view`, 22 December 2026.** Six large pictures with one odd thing each, and questions
+that do not say where to look. Claude Sonnet 5.6 had two attempts for each picture:
+
+| What the agent got | Right | Mean cost | Mean time |
+| --- | ---: | ---: | ---: |
+| One shrunken copy | 9 of 12 | $0.022 | 6.5 s |
+| All parts at full size, one attempt each | 6 of 6 | $0.042 | not compared |
+| `purejsimage view`, with its guide | 12 of 12 | $0.048 | 17 s |
+| A ready overview and a small zoom script | 12 of 12 | $0.036 | 10 s |
+| The file and common packages | 12 of 12 | $0.070 | 23 s |
+
+- Positions were within 5 pixels in every way.
+- `view` cost about a third less than common packages and was as accurate. It was not more accurate.
+- The small script was cheaper still. The agent had its overview without a call, and one command to know.
+- The pictures were rather easy. The odd thing was mostly visible in the overview, also at 1,568 pixels. This test
+  can therefore not show whether zooming helps to find something that the overview hides.
+
 ### What real PDFs hold
 
 I looked at 62 PDF files that were at hand, by structure and without reading their content. A
@@ -262,6 +279,16 @@ Done when: on pictures and questions that were not used here, and that no color 
 with `openView` answer at least as many questions right as with every other way we test, positions are within 1% of the longer side,
 and a GeoTIFF or slide of 1 gigapixel gives its overview from stored levels in under 256 MiB.
 
+**State on 22 December 2026.** `openView` and `purejsimage view` are merged and tested in three browsers' engines
+before the last merges.
+
+- Accuracy: 12 of 12, equal to the best other way. Positions are within 1%.
+- A TIFF of 1.08 gigapixels gives its overview in 3.3 seconds. The process needs 206 MiB at most.
+- It opens every [picture address](../picture-addresses.md): a page or figure of a PDF, a PSD layer, an OpenEXR
+  channel, a camera raw file.
+- Still to do: the size of readable letters is the rule of thumb of 6 pixels. The test with letters between 2 and 10
+  pixels, three fonts and two models has not run.
+
 ### 4. Copies and changes
 
 ```js
@@ -318,6 +345,28 @@ least 95% of the copies and no wrong group. A lookup among 100,000 entries takes
 adding 100 files to them does not rewrite the index. For 100 pairs of screenshots with known changes, every
 change of at least 8 x 8 pixels is listed, and equal pictures saved again as JPEG give none.
 
+**State on 22 December 2026.** `findCopies` and `compare` with `align: 'auto'` are merged. Two conditions do not
+hold yet, and work on both goes on.
+
+| Condition | Result |
+| --- | --- |
+| 200 copies among 1,000 photos, on 4 cores | 196 found, no wrong group, 6.2 minutes, 618 MiB |
+| Lookup among 100,000 entries | 0.76 s on average, 1.33 s at most, 211 MiB |
+| Adding 100 files to them | 17 s, and the old data stays byte for byte. Needs 412 MiB |
+| Index file | 16.2 kB for each entry |
+| Photos of paintings, not used while building | all 43 pairs linked, no mixed group |
+| Changes in pairs of screenshots | not met, see below |
+
+- **A question gives too few places.** With ten versions of one photo in a folder, the whole photo finds six and a
+  crop finds one, without a word about the others.
+- **Two photos taken one after the other count as copies.** Two of three such pairs from raw files ended in one group.
+- **`compare` could not judge pictures of different size.** An unchanged map against its own copy at a fifth of the size
+  gave "96.2% of the pixels differ" and a similarity of 0.473. It now leaves out detail that the smaller picture
+  cannot hold. A photo and its copy at 18% have a similarity of 0.991, up from 0.591.
+- **`compare` hides a real change after compression.** One changed patch in photos and screenshots that were saved
+  again was the first listed place in none of 20 pairs. With `tolerance: 48` it was in about 17. A caller cannot
+  know this number, so the default has to be right.
+
 ### 5. Pictures of a PDF
 
 The maintainer asked for this before PSD: more people have PDFs.
@@ -372,7 +421,10 @@ page needs at most 128 MiB. Straightening is within 0.2 degrees on pages turned 
 - Colors of printing inks with complex tint functions are refused with a message: 4 of the 62 files.
 - JBIG2 scans are read since the same day: 242 of 242 pages are within the tolerance, and 115 of the 117 JBIG2 test
   files of SerenityOS that can be compared give their known picture. The other two hold more than 65,536 symbols.
-- Points 3 and 4 are still to do.
+- Points 3 and 4 are merged as [steps of a program](../pages.md). On 23 scanned pages that were not used while
+  building, the angle is within 0.13 degrees on all 17 pages with text at four known angles, and 0.25 on one of
+  them, a title page. The six pages without text stay as they are. Tesseract reads about as many words
+  after the steps as before on 8 clean pages.
 
 ### 6. PSD, HTJ2K, OpenEXR and DNG
 
@@ -407,6 +459,11 @@ and color channels give a gray picture so far. We still need files from several 
 from ImageMagick 149 give the right samples. The other is one half-transparent pixel, where the file does not
 say whether white was mixed in. 24 of the 29 real files give their merged picture, and the other 5 have none.
 Blending, layer effects and writing are left out. Spot colors have no real test file yet.
+
+**State of DNG on 22 December 2026:** merged as experimental. The stored values of all 28 files at hand equal those
+of tifffile and imagecodecs in all 32 sample planes. A photo comes from the preview that the camera stored, or is
+developed from the raw values. Developed photos are on average 10 to 12 of 255 darker than the pictures of the
+camera, because cameras add their own contrast. No color cast was seen by eye.
 
 DDS, KTX2, XCF, ORA, SVG and other camera raw formats wait for someone who needs them.
 
@@ -481,6 +538,12 @@ const detail = await view.zoom(first.box)
 Done when: every place in the table works or has its reason, the example above runs on a real PDF in Node and in a
 browser, and an agent that only has the README solves it.
 
+**State on 22 December 2026.** Picture addresses are merged. The table holds twelve kinds of pictures and seven
+operations, and all places work. Two gaps were closed on the way: an OpenEXR or DNG file opens as a color picture
+unless a channel or the sensor is chosen, and a flat layer matches its own copy. `findCopies` gives such
+addresses already and is the next column. The example above has not run on a real PDF yet, and no agent has tried
+it with the README alone.
+
 ## Changes to earlier plans
 
 - "PDF input" is listed under what [image programs](image-programs.md) leaves out. It is reopened for
@@ -518,12 +581,13 @@ browser, and an agent that only has the README solves it.
 
 ## Progress
 
-- [ ] 1: right answers and findable functions
-- [ ] 2: `locate` and its test set
-- [ ] 3: `openView`
-- [ ] 4: `findCopies` and `compare` with `align`
-- [ ] 5: pictures of a PDF
-- [ ] 6: PSD, HTJ2K, OpenEXR and DNG
+- [x] 1: right answers and findable functions
+- [x] 2: `locate` and its test set. One pair takes 0.5 to 0.6 seconds, a little over the aim
+- [ ] 3: `openView`. Merged. Left: the test of letter sizes
+- [ ] 4: `findCopies` and `compare` with `align`. Merged. Left: all places of a picture, photo bursts, and real
+  changes after compression
+- [x] 5: pictures of a PDF. One title page of 17 was straightened to 0.25 degrees, and large scans as PNG need a sink
+- [x] 6: PSD, HTJ2K, OpenEXR and DNG, all four experimental
 - [ ] 7: three website tools
 - [ ] 8: proof
-- [ ] 9: everything works with everything
+- [ ] 9: everything works with everything. Left: `findCopies` in the table, the example on a real PDF, and an agent
