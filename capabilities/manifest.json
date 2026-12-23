@@ -5884,7 +5884,7 @@
       },
       "boundary": "The merged picture and single layers with pixels. No blending of layers, no layer effects, no drawing of text or adjustments, and no writing. Excluded from allCodecs.",
       "description": "Reads PSD and PSB with 1, 8, 16 and 32 bits for each sample in bitmap, gray, duotone (as gray), indexed, RGB, CMYK and Lab. Handles raw, PackBits, ZIP and ZIP with prediction. inspect lists the layers with name, kind, place, opacity, blend mode, groups and effects. The dataset option of inspect, convert, preview and openImage opens one layer with its transparency and mask. A file without a merged picture is reported, and its blank stored picture is never returned. Multichannel files open one channel at a time.",
-      "memory": "Rows are read and decoded in bands of up to 64 rows. The list of layers is read in one pass and keeps a few numbers and the name of each layer. A crop in a ZIP picture unpacks the rows above it.",
+      "memory": "Rows are read and decoded in bands of up to 64 rows. The list of layers is read in one pass and keeps a few numbers and the name of each layer. A crop in a ZIP picture unpacks the rows above it. A scan with a 64 KiB buffer locates separate channel streams.",
       "recommendation": "Thumbnails and web copies of Photoshop files, and reading what the layers hold. Use an image editor to change or write PSD files.",
       "lossyPixelValidation": {
         "status": "not-applicable",
@@ -5918,7 +5918,7 @@
         "- [x] Region decode in bands of rows",
         "- [ ] Colors of duotone inks and spot colors",
         "- [ ] Values above white in 32-bit files for display output",
-        "- [ ] ZIP data with a separate stream for each channel, as ImageMagick writes it",
+        "- [x] ZIP data with a separate stream for each channel, as ImageMagick writes it",
         "",
         "## Layers",
         "",

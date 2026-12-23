@@ -52,7 +52,7 @@ export type Opened =
       guide?: ReaderGuide | undefined
       fullRange?: boolean
       sampleNote?: string
-      namedChannels?: { summary: string; rgb: boolean; single: boolean }
+      namedChannels?: { summary: string; rgb: boolean; display: boolean; single: boolean }
       dng?: import('../scientific/formats/dng/header.ts').Dng['info']
       pdf?: import('../readers/pdf.ts').PdfSelection
       document: ScientificDocument | GeoRasterDocument

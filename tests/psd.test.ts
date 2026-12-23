@@ -248,11 +248,36 @@ describe('a PSD without a merged picture', () => {
   })
 })
 
-it('suggests another compression for a merged PSD with separate ZIP streams', async () => {
-  const { deflateSync } = await import('node:zlib')
-  const planes = [0, 1, 2].map((i) => Uint8Array.from(samples(i)))
-  const raw = makePsd({ width, height, planes, compression: 0 })
-  const header = raw.subarray(0, raw.length - planes.length * count - 2)
-  const input = bytes(header, u16(2), ...planes.map((p) => deflateSync(p)))
-  await expect(convert(input, { format: 'png' })).rejects.toThrow(/PackBits/)
+it('reads separate ZIP streams in a merged PSD or PSB', async () => {
+  for (const compression of [2, 3] as const)
+    for (const depth of [8, 16, 32] as const) {
+      const input = made(3, { compression, depth, big: depth === 16, separate: true })
+      const expected = made(3, { depth })
+      for (const region of [{}, { x: 1, y: 1, width: 3, height: 2 }])
+        expect((await pixelsOf(input, region)).pixels).toEqual(
+          (await pixelsOf(expected, region)).pixels,
+        )
+      const corrupt = input.slice()
+      corrupt[corrupt.length - 1] = (corrupt.at(-1) ?? 0) ^ 1
+      await expect(pixelsOf(corrupt)).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+      await expect(pixelsOf(input.slice(0, -1))).rejects.toMatchObject({ code: 'TRUNCATED_INPUT' })
+    }
+})
+
+it('finds the next ZIP stream across read boundaries and stored Deflate blocks', async () => {
+  let seed = 11
+  const planes = [0, 1, 2].map((n) =>
+    Uint8Array.from({ length: 512 * 256 }, () => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+      return seed >>> (n === 1 ? 29 : 24)
+    }),
+  )
+  for (const separate of [false, true]) {
+    const input = makePsd({ width: 512, height: 256, planes, compression: 2, separate })
+    const { pixels } = await pixelsOf(input, { x: 511, width: 1 })
+    for (const row of [0, 63, 64, 127, 128, 255])
+      expect([...pixels.subarray(row * 3, row * 3 + 3)]).toEqual(
+        planes.map((p) => p[row * 512 + 511]),
+      )
+  }
 })
