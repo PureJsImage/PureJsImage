@@ -103,15 +103,16 @@ async function detail(request: Zoom) {
     area = { x: across.start, y: down.start, width: across.size, height: down.size }
   }
   const part = await view.zoom(area)
-  const a = overview.fromFile(area.x, area.y),
-    b = overview.fromFile(area.x + area.width - 1, area.y + area.height - 1)
+  // Map pixel edges. fromFile returns a point near the center of an enlarged pixel.
+  const first = overview.toFile(0, 0)
+  const last = overview.toFile(overview.width - 1, overview.height - 1)
   const box =
-    a && b && overview.position.length === 1
+    overview.position.length === 1
       ? {
-          x: Math.min(a.x, b.x) / overview.width,
-          y: Math.min(a.y, b.y) / overview.height,
-          width: (Math.abs(a.x - b.x) + 1) / overview.width,
-          height: (Math.abs(a.y - b.y) + 1) / overview.height,
+          x: (first.x > last.x ? width - area.x - area.width : area.x) / width,
+          y: (first.y > last.y ? height - area.y - area.height : area.y) / height,
+          width: area.width / width,
+          height: area.height / height,
         }
       : undefined
   return { image: photo(part), box }
