@@ -34,16 +34,19 @@ function solve(t: Float64Array) {
 }
 
 function accumulate(t: Float64Array, x: number, y: number, g: number, r: number) {
-  const s = g * g
-  t[0] = Number(t[0]) + s * x * x
-  t[1] = Number(t[1]) + s * x * y
-  t[2] = Number(t[2]) + s * x
-  t[3] = Number(t[3]) + s * y * y
-  t[4] = Number(t[4]) + s * y
+  const s = g * g,
+    sx = s * x,
+    sy = s * y,
+    q = r * g
+  t[0] = Number(t[0]) + sx * x
+  t[1] = Number(t[1]) + sx * y
+  t[2] = Number(t[2]) + sx
+  t[3] = Number(t[3]) + sy * y
+  t[4] = Number(t[4]) + sy
   t[5] = Number(t[5]) + s
-  t[6] = Number(t[6]) + r * g * x
-  t[7] = Number(t[7]) + r * g * y
-  t[8] = Number(t[8]) + r * g
+  t[6] = Number(t[6]) + q * x
+  t[7] = Number(t[7]) + q * y
+  t[8] = Number(t[8]) + q
 }
 
 // Iterate on brightness residuals. Bound the influence of edits outside the match.
@@ -71,17 +74,34 @@ function refine(p: Gray, w: Gray, m: Matrix) {
           v = (c * x + dy_ + ty) / z - 0.5
         if (!(u >= 3 && v >= 3 && u < right && v < bottom)) continue
         const column = Math.floor(u),
-          row = Math.floor(v) * width,
+          line = Math.floor(v),
           s = u - column,
-          t = v - Math.floor(v)
-        const k = row + column
-        const own =
-          (Number(data[k]) * (1 - s) + Number(data[k + 1]) * s) * (1 - t) +
-          (Number(data[k + width]) * (1 - s) + Number(data[k + width + 1]) * s) * t
+          t = v - line
+        const k = line * width + column
+        const v00 = Number(data[k]),
+          v10 = Number(data[k + 1]),
+          v01 = Number(data[k + width]),
+          v11 = Number(data[k + width + 1])
+        const own = (v00 * (1 - s) + v10 * s) * (1 - t) + (v01 * (1 - s) + v11 * s) * t
         const r = Number(p.data[j * p.width + i]) - own
         if (Math.abs(r) > limit) continue
-        const gx = (sample(w, u + 1, v) - sample(w, u - 1, v)) * 0.5,
-          gy = (sample(w, u, v + 1) - sample(w, u, v - 1)) * 0.5
+        // The change of brightness between the samples one pixel to each side.
+        const s1 = u + 1 - (column + 1),
+          s0 = u - 1 - (column - 1),
+          t1 = v + 1 - (line + 1),
+          t0 = v - 1 - (line - 1)
+        const gx =
+            ((v10 * (1 - s1) + Number(data[k + 2]) * s1) * (1 - t) +
+              (v11 * (1 - s1) + Number(data[k + width + 2]) * s1) * t -
+              ((Number(data[k - 1]) * (1 - s0) + v00 * s0) * (1 - t) +
+                (Number(data[k + width - 1]) * (1 - s0) + v01 * s0) * t)) *
+            0.5,
+          gy =
+            ((v01 * (1 - s) + v11 * s) * (1 - t1) +
+              (Number(data[k + 2 * width]) * (1 - s) + Number(data[k + 2 * width + 1]) * s) * t1 -
+              ((Number(data[k - width]) * (1 - s) + Number(data[k - width + 1]) * s) * (1 - t0) +
+                (v00 * (1 - s) + v10 * s) * t0)) *
+            0.5
         accumulate(dx, x, y, gx, r)
         accumulate(dy, x, y, gy, r)
       }
