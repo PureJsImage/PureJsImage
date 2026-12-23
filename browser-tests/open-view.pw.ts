@@ -42,6 +42,7 @@ test('shows a File to a model and leads back to its pixels', async ({ page }) =>
     },
   )
   expect(sensor.black).toBeGreaterThanOrEqual(1024)
+  expect(sensor.next).toContain('--dataset')
 
   // A red square of 40 pixels around column 1,800 and row 320, in a photo that is stored turned.
   const mark = { create: { width: 40, height: 40, channels: 3, background: '#e6141e' } } as const
