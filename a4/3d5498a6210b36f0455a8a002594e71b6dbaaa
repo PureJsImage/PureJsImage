@@ -1,0 +1,35 @@
+README.md
+  s_2e5ebeda0985de::t_034ddfee922222 188
+docs-astro/public/capabilities.json
+  s_2e5ebeda0985de::t_f5289169e3742e 3212-3214,3220-3222,3233,3235-3239,3360-3376,3484,3752,8456-8457,8461,8466,8469-8472,8777
+docs-astro/src/data/llms-full.txt
+  s_2e5ebeda0985de::t_74ec070648b84f 573-575
+docs-astro/src/pages/codecs.astro
+  s_2e5ebeda0985de::t_f76b096a8f0029 50,82,130
+docs/architecture/find-compare-read.md
+  s_2e5ebeda0985de::t_c268e177feddfb 332-336
+docs/codecs/jpeg2000-codec-support.md
+  s_2e5ebeda0985de::t_d0bede948933fc 89-93,155,292
+docs/formats.md
+  s_2e5ebeda0985de::t_6df55c31905821 66
+docs/index.md
+  s_2e5ebeda0985de::t_e28ceb6ae2e895 122
+tests/generated/capability-expectations.json
+  s_2e5ebeda0985de::t_d0281ffe81b593 246-248,259,261-265,984-985,993,996-999
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a43d5498a6210b36f0455a8a002594e71b6dbaaa",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
