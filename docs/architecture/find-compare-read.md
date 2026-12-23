@@ -359,20 +359,23 @@ adding 100 files to them does not rewrite the index. For 100 pairs of screenshot
 change of at least 8 x 8 pixels is listed, and equal pictures saved again as JPEG give none.
 
 **State on 22 December 2026.** `findCopies` and `compare` with `align: 'auto'` are merged. All conditions
-hold. Two defects that no condition named are open, and work on them goes on.
+hold, and the defects below, which no condition named, are fixed.
 
 | Condition | Result |
 | --- | --- |
-| 200 copies among 1,000 photos, on 4 cores | 196 found, no wrong group, 6.2 minutes, 618 MiB |
-| Lookup among 100,000 entries | 0.76 s on average, 1.33 s at most, 211 MiB |
+| 200 copies among 1,000 photos, on 4 cores | 196 found, no wrong group, 4.4 minutes, 644 MiB |
+| Lookup among 100,000 entries | 0.71 to 1.40 s, 149 MiB |
 | Adding 100 files to them | 17 s, and the old data stays byte for byte. Needs 412 MiB |
 | Index file | 16.2 kB for each entry |
 | Photos of paintings, not used while building | all 43 pairs linked, no mixed group |
 | Changes in pairs of screenshots | all 500 changes in 100 pairs, and none in 100 unchanged JPEG copies |
 
-- **A question gives too few places.** With ten versions of one photo in a folder, the whole photo finds six and a
-  crop finds one, without a word about the others.
-- **Two photos taken one after the other count as copies.** Two of three such pairs from raw files ended in one group.
+- **A question gave too few places.** With ten versions of one photo in a folder, the whole photo found six and a
+  crop found one, without a word about the others. Both find all ten now, also inside PDFs, and a note counts the
+  candidates that were not checked.
+- **Two photos taken one after the other counted as copies.** Two of three such pairs from raw files ended in one group.
+  They are now links of the kind `separate-shot`. The capture time or small movements tell them apart, so a
+  burst of a still scene without capture times can still pass as copies.
 - **`compare` could not judge pictures of different size.** An unchanged map against its own copy at a fifth of the size
   gave "96.2% of the pixels differ" and a similarity of 0.473. It now leaves out detail that the smaller picture
   cannot hold. A photo and its copy at 18% have a similarity of 0.991, up from 0.591.
@@ -557,8 +560,8 @@ browser, and an agent that only has the README solves it.
 **State on 22 December 2026.** Picture addresses are merged. The table holds twelve kinds of pictures and seven
 operations, and all places work. Two gaps were closed on the way: an OpenEXR or DNG file opens as a color picture
 unless a channel or the sensor is chosen, and a flat layer matches its own copy. `findCopies` gives such
-addresses already and is the next column. The example above has not run on a real PDF yet, and no agent has tried
-it with the README alone.
+addresses too and is in the table. The example above found the right figure among three real papers, and its zoom gave
+the same pixels in Node and Firefox. No agent has tried it with the README alone yet.
 
 ## Changes to earlier plans
 
@@ -600,9 +603,9 @@ it with the README alone.
 - [x] 1: right answers and findable functions
 - [x] 2: `locate` and its test set. One pair takes 0.5 to 0.6 seconds, a little over the aim
 - [x] 3: `openView`
-- [ ] 4: `findCopies` and `compare` with `align`. Merged. Left: all places of a picture, and photo bursts
+- [x] 4: `findCopies` and `compare` with `align`. Bursts of a still scene without capture times can pass as copies
 - [x] 5: pictures of a PDF. One title page of 17 was straightened to 0.25 degrees, and large scans as PNG need a sink
 - [x] 6: PSD, HTJ2K, OpenEXR and DNG, all four experimental
 - [ ] 7: three website tools. "What a model sees" and "What changed" are merged. Left: "Find copies"
 - [ ] 8: proof
-- [ ] 9: everything works with everything. Left: `findCopies` in the table, the example on a real PDF, and an agent
+- [ ] 9: everything works with everything. Left: an agent that has only the README
