@@ -1,0 +1,21 @@
+src/locate/input.ts
+  s_2e5ebeda0985de::t_9d7f9e8acab027 1,16,19,69-72
+tests/locate.test.ts
+  s_2e5ebeda0985de::t_b6ae500cb5621a 33-39
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "508c40fd9efd156e9755c266cb11f5537415e4c9",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
