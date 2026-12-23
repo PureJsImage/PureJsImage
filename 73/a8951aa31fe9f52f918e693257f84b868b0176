@@ -1,0 +1,21 @@
+docs/convert.md
+  s_af9ac363bad3d3::t_9f82d0cf525970 19,21-22,97,163-164,177
+docs/inspect.md
+  s_af9ac363bad3d3::t_9f82d0cf525970 55,81-83
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "73a8951aa31fe9f52f918e693257f84b868b0176",
+  "prompts": {},
+  "sessions": {
+    "s_af9ac363bad3d3": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a125-f2dd-7b30-bcd7-a7d40f771f5d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
