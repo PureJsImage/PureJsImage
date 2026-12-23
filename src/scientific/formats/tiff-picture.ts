@@ -4,7 +4,11 @@ import { ImageError } from '../../errors.ts'
 import type { Discovery, Opened, Photo } from '../../inspect/discover.ts'
 import { image } from '../../inspect/open-with.ts'
 import type { ScientificDocument, ScientificOpenContext } from '../reader.ts'
-import { getTiffScientificDocumentBridge, pictureFailures, picturePage } from './tiff-bridge.ts'
+import {
+  getTiffScientificDocumentBridge,
+  pictureFailures,
+  picturePage,
+} from '../readers/tiff-bridge.ts'
 
 /** An array of samples can be a turned picture too. Maps keep their stored rows. */
 async function tiffArray(document: ScientificDocument, state: Discovery): Promise<Opened> {

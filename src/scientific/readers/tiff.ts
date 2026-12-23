@@ -52,6 +52,7 @@ import {
   normalizeScientificMetadataObject,
   normalizeScientificPlaneReadRequest,
 } from '../dataset.ts'
+import { tiffPicture } from '../formats/tiff-picture.ts'
 import { storageCounter } from '../plane-storage.ts'
 import type {
   ScientificDocument,
@@ -69,7 +70,6 @@ import {
   setTiffScientificDocumentBridge,
   type TiffScientificDocumentBridge,
 } from './tiff-bridge.ts'
-import { tiffPicture } from './tiff-picture.ts'
 
 const defaultMaximumMetadataBytes = 64 * 1024
 const defaultMaximumMetadataTagBytes = 16 * 1024
