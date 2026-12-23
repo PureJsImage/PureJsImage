@@ -1,0 +1,192 @@
+import { crc32 } from '../codecs/crc32.ts'
+import { limitExceeded } from '../errors.ts'
+import { arrayValue, recordValue, requiredString } from '../scientific/input-values.ts'
+import { type Failure, failure, index, load, readLink, save } from './cache.ts'
+import { addPart, buildPart, capacity, damaged, type Part, type Store } from './lists.ts'
+import type { CopyLink, Entry } from './types.ts'
+
+interface Block {
+  start: number
+  offset: number
+  length: number
+  count: number
+}
+
+export interface Catalog {
+  generation: number
+  inventory: string
+  limit: number
+  count: number
+  blocks: Block[]
+  parts: Part[]
+  removed: number[]
+  failed: Failure[]
+  notes: string[]
+  links: CopyLink[]
+  grouped: boolean
+}
+
+export function empty(limit: number): Catalog {
+  return {
+    generation: 0,
+    inventory: '',
+    limit,
+    count: 0,
+    blocks: [],
+    parts: [],
+    removed: [],
+    failed: [],
+    notes: [],
+    links: [],
+    grouped: false,
+  }
+}
+const magic = 0x34595043
+const header = 64
+const maxManifest = 16 * 1024 * 1024
+
+function parse(bytes: Uint8Array, generation: number, offset: number): Catalog {
+  const raw = recordValue(
+    JSON.parse(new TextDecoder('utf8', { fatal: true }).decode(bytes)),
+    'catalog',
+  )
+  const parts = arrayValue(raw.parts, 'parts').map((value) => {
+    const item = recordValue(value, 'part')
+    const start = index(item.start),
+      end = index(item.end),
+      length = index(item.length)
+    if (start < header || end < start || end + length > offset) damaged()
+    return { start, end, length, crc: index(item.crc), level: index(item.level) }
+  })
+  let next = 0
+  const blocks = arrayValue(raw.blocks, 'blocks').map((value) => {
+    const item = recordValue(value, 'block')
+    const position = index(item.offset),
+      length = index(item.length),
+      count = index(item.count),
+      start = index(item.start)
+    if (
+      start !== next ||
+      !count ||
+      count > 128 ||
+      position < header ||
+      position + length > offset ||
+      length > 20 * 1024 * 1024
+    )
+      damaged()
+    next += count
+    return { offset: position, length, count, start }
+  })
+  const count = index(raw.count)
+  if (parts.length > 64 || count !== next || count > capacity || typeof raw.inventory !== 'string')
+    damaged()
+  return {
+    generation,
+    inventory: raw.inventory,
+    limit: index(raw.limit),
+    parts,
+    blocks,
+    count,
+    removed: arrayValue(raw.removed, 'removed').map(index),
+    failed: arrayValue(raw.failed, 'failed').map(failure),
+    notes: arrayValue(raw.notes, 'notes').map((v) => requiredString(v, 'note')),
+    links: arrayValue(raw.links, 'links').map(readLink),
+    grouped: raw.grouped === true,
+  }
+}
+
+// Publish a root only after every byte it refers to is durable. A torn
+// root leaves the other slot and all the old lists intact.
+export async function openCatalog(store: Store) {
+  if (store.size < header) damaged()
+  const bytes = await store.read(0, header)
+  const view = new DataView(bytes.buffer, bytes.byteOffset, header)
+  let newest: Catalog | undefined
+  for (const at of [0, 32]) {
+    const get = (i: number) => view.getUint32(at + i, true)
+    if (get(0) !== magic || get(28) !== crc32(bytes.subarray(at, at + 28))) continue
+    const generation = get(4),
+      offset = view.getFloat64(at + 8, true),
+      length = get(16)
+    if (
+      !Number.isSafeInteger(offset) ||
+      offset < header ||
+      length > maxManifest ||
+      offset + length > store.size ||
+      generation <= (newest?.generation ?? 0)
+    )
+      continue
+    if (
+      generation === 1 &&
+      offset < 1048576 &&
+      (get(24) !== crc32(await store.read(header, offset - header)) ||
+        (store.size === offset + length && bytes.subarray(32).some((v) => v !== 0)))
+    )
+      continue
+    const data = await store.read(offset, length)
+    if (crc32(data) === get(20)) newest = parse(data, generation, offset)
+  }
+  return newest ?? damaged()
+}
+export async function commit(store: Store, catalog: Catalog) {
+  const bytes = new TextEncoder().encode(JSON.stringify(catalog))
+  if (bytes.length > maxManifest)
+    throw limitExceeded('Split the collection. The list of groups and files exceeds 16 MiB.')
+  const offset = store.size
+  await store.write(offset, bytes)
+  await store.sync()
+  const root = new Uint8Array(32)
+  const view = new DataView(root.buffer)
+  const put = (i: number, value: number) => view.setUint32(i, value, true)
+  put(0, magic)
+  put(4, ++catalog.generation)
+  view.setFloat64(8, offset, true)
+  put(16, bytes.length)
+  put(20, crc32(bytes))
+  if (catalog.generation === 1 && offset < 1048576)
+    put(24, crc32(await store.read(header, offset - header)))
+  put(28, crc32(root.subarray(0, 28)))
+  await store.write((1 - (catalog.generation % 2)) * 32, root)
+  await store.sync()
+}
+
+export async function append(
+  store: Store,
+  catalog: Catalog,
+  batch: Entry[],
+  points: Map<number, Uint32Array>,
+) {
+  if (catalog.count + batch.length > capacity)
+    throw limitExceeded('Split the collection into indexes with at most 1048576 entries each.')
+  for (let i = 0; i < batch.length; i += 128) {
+    const entries = batch.slice(i, i + 128)
+    const data = save(entries)
+    catalog.blocks.push({
+      start: catalog.count,
+      count: entries.length,
+      offset: store.size,
+      length: data.length,
+    })
+    catalog.count += entries.length
+    await store.write(store.size, data)
+  }
+  if (points.size) await addPart(store, catalog.parts, await buildPart(store, points))
+}
+export async function readBlock(store: Store, block: Block) {
+  const entries = load(await store.read(block.offset, block.length))
+  if (entries.length !== block.count) damaged()
+  return entries
+}
+export async function selected(store: Store, catalog: Catalog, ids: number[]) {
+  const result = new Map<number, Entry>()
+  for (const block of catalog.blocks) {
+    const wanted = ids.filter((id) => id >= block.start && id < block.start + block.count)
+    if (!wanted.length) continue
+    const entries = await readBlock(store, block)
+    for (const id of wanted) {
+      const e = entries[id - block.start]
+      if (e) result.set(id, e)
+    }
+  }
+  return result
+}

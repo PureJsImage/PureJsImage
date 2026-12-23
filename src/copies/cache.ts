@@ -1,6 +1,6 @@
 import { crc32 } from '../codecs/crc32.ts'
 import { invalidInput, limitExceeded } from '../errors.ts'
-import { maximumFiles } from '../inspect/collection.ts'
+import { reduce } from '../locate/features.ts'
 import {
   arrayValue,
   finiteNumber,
@@ -8,12 +8,13 @@ import {
   recordValue,
   requiredString,
 } from '../scientific/input-values.ts'
+import { label } from './picture.ts'
 import type { CopyFile, CopyLink, Entry } from './types.ts'
 
-export const maxViews = 320 * 1024 * 1024
+const maxViews = 128 * 160 * 160
 const maxHeader = 16 * 1024 * 1024
-export const maxIndex = maxViews + maxHeader + 12
-const magic = 0x32595043
+const maxIndex = maxViews + maxHeader + 12
+const magic = 0x33595043
 export interface Failure {
   file: string
   stamp: string
@@ -25,12 +26,14 @@ export interface Cache {
   failed: Failure[]
 }
 
-export function save({ entries, links, failed }: Cache) {
+export function save(batch: Entry[]) {
+  const entries = batch.map((e) => ({
+    ...e,
+    gray: Math.max(e.gray.width, e.gray.height) <= 160 ? e.gray : reduce(e.gray, 64),
+  }))
   const header = new TextEncoder().encode(
     JSON.stringify({
       entries: entries.map(({ gray, ...rest }) => ({ ...rest, w: gray.width, h: gray.height })),
-      links,
-      failed,
     }),
   )
   if (header.length > maxHeader)
@@ -59,7 +62,19 @@ function facts(value: unknown): CopyFile {
     value,
     'file',
   )
+  const details = recordValue(value, 'file')
+  const address = recordValue(details.picture, 'address')
+  const { page, frame, dataset } = address
+  const picture = {
+    file: requiredString(address.file, 'file'),
+    ...(page !== undefined ? { page: positiveInteger(page, 'page') } : {}),
+    ...(frame !== undefined ? { frame: index(frame) } : {}),
+    ...(dataset !== undefined ? { dataset: index(dataset) } : {}),
+  }
+  if (label(picture) !== file) bad()
   return {
+    picture,
+    ...(details.reduced === true ? { reduced: true } : {}),
     file: requiredString(file, 'name'),
     width: positiveInteger(width, 'width'),
     height: positiveInteger(height, 'height'),
@@ -70,7 +85,11 @@ function facts(value: unknown): CopyFile {
     ...(note !== undefined ? { note: requiredString(note, 'note') } : {}),
   }
 }
-function readLink(value: unknown): CopyLink {
+export function index(value: unknown) {
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) bad()
+  return value
+}
+export function readLink(value: unknown): CopyLink {
   const { from, to, step, kind, mirrored, inverted, scale, turn, same, share, corners } =
     recordValue(value, 'link')
   if (
@@ -118,7 +137,7 @@ function readLink(value: unknown): CopyLink {
     }),
   }
 }
-export function load(bytes: Uint8Array): Cache {
+export function load(bytes: Uint8Array): Entry[] {
   if (bytes.length < 12 || bytes.length > maxIndex) bad()
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
   const length = view.getUint32(4, true)
@@ -135,17 +154,15 @@ export function load(bytes: Uint8Array): Cache {
     'index',
   )
   const list = arrayValue(header.entries, 'entries')
-  const failures = arrayValue(header.failed, 'failed')
-  const pairs = arrayValue(header.links, 'links')
-  if (list.length + failures.length > maximumFiles || pairs.length > maximumFiles * 16) bad()
+  if (list.length > 128) bad()
   const entries = list.map((value) => {
     const item = recordValue(value, 'entry')
     const { stamp, digest, pixels, hash } = item
     const width = positiveInteger(item.w, 'w'),
       height = positiveInteger(item.h, 'h')
     if (
-      width > 512 ||
-      height > 512 ||
+      width > 160 ||
+      height > 160 ||
       typeof stamp !== 'string' ||
       typeof digest !== 'string' ||
       typeof pixels !== 'string' ||
@@ -171,22 +188,13 @@ export function load(bytes: Uint8Array): Cache {
     }
   })
   if (offset !== bytes.length) bad()
-  const failed = failures.map((value) => {
-    const { file, stamp, message } = recordValue(value, 'failure')
-    return {
-      file: requiredString(file, 'file'),
-      stamp: typeof stamp === 'string' ? stamp : bad(),
-      message: requiredString(message, 'message'),
-    }
-  })
-  const names = new Set(entries.map((e) => e.facts.file))
-  if (names.size !== entries.length) bad()
-  const links = pairs.map(readLink)
-  for (const link of links)
-    if (!names.has(link.from) || !names.has(link.to) || link.from === link.to) bad()
-  for (const error of failed) {
-    if (names.has(error.file)) bad()
-    names.add(error.file)
+  return entries
+}
+export function failure(value: unknown): Failure {
+  const { file, stamp, message } = recordValue(value, 'failure')
+  return {
+    file: requiredString(file, 'file'),
+    stamp: typeof stamp === 'string' ? stamp : bad(),
+    message: requiredString(message, 'message'),
   }
-  return { entries, links, failed }
 }

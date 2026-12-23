@@ -154,6 +154,7 @@ export async function mergeParts(store: Store, parts: Part[]) {
       const begin = pos
       for (const [i, { table: t }] of inputs.entries()) {
         const base = Number(t[first])
+        if (t[k] === t[k + 1]) continue
         const list = data[i]?.subarray(
           (Number(t[k]) - base) * stride,
           (Number(t[k + 1]) - base) * stride,
@@ -163,7 +164,7 @@ export async function mergeParts(store: Store, parts: Part[]) {
         buffer.set(list, pos)
         pos += list.length
       }
-      if (table[k] !== table[k + 1]) table[buckets + 1 + k] = crc32(buffer.subarray(begin, pos))
+      if (pos !== begin) table[buckets + 1 + k] = crc32(buffer.subarray(begin, pos))
       table[k + 1] = total + pos / stride
     }
     await store.write(store.size, buffer)
