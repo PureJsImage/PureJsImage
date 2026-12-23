@@ -283,3 +283,22 @@ it('reports skipped pages that have no dataset and still finds the next picture'
   const last = await listed(input, first.layers?.nextDataset)
   expect(last?.items[0]).toMatchObject({ index: 80, dataset: 1 })
 })
+
+it('keeps low opacity distinct from zero and high fill distinct from full', async () => {
+  const input = withLayers([
+    {
+      name: 'faint',
+      width: 1,
+      height: 1,
+      channels: filled(1, 1, [200, 100, 50]),
+      opacity: 1,
+      blocks: [['iOpa', bytes(254, 0, 0, 0)]],
+    },
+  ])
+  const layer = (await listed(input))?.items[0]
+  expect(Math.round((layer?.opacity ?? 0) * 255)).toBe(1)
+  expect(Math.round((layer?.fillOpacity ?? 1) * 255)).toBe(254)
+  const { report } = await convert(input, { format: 'png', dataset: 1 })
+  expect(report).toContain('opacity of 0.4%')
+  expect(report).toContain('fill opacity of 99.6%')
+})

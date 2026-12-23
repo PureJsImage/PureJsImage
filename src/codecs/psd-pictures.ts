@@ -147,7 +147,11 @@ function clean(value: string, length: number): string {
   return letters.length > length ? `${letters.slice(0, length - 1).join('')}…` : letters.join('')
 }
 
-const share = (value: number): number => Math.round((value / 255) * 100) / 100
+// Use a whole percentage when it rounds back to the stored byte.
+function percent(value: number): number {
+  const whole = Math.round((value * 100) / 255)
+  return Math.round((whole * 255) / 100) === value ? whole : Math.round((value * 1000) / 255) / 10
+}
 
 /** Layers in one page of the list. The others are not described, so a long list costs little. */
 const pageSize = 40
@@ -181,8 +185,8 @@ async function describeLayer(
     ...(groups.length ? { groups } : {}),
     visible: layer.visible && layer.shown,
     ...(width && height ? { x: left, y: top, width, height } : {}),
-    opacity: share(layer.opacity),
-    ...(fill === 255 ? {} : { fillOpacity: share(fill) }),
+    opacity: percent(layer.opacity) / 100,
+    ...(fill === 255 ? {} : { fillOpacity: percent(fill) / 100 }),
     blend: blendName(layer),
     ...(layer.clipped ? { clipped: true } : {}),
     ...(mask || maskOff ? { mask: maskOff ? 'off' : 'on' } : {}),
@@ -196,8 +200,8 @@ async function notDrawn(source: ImageSource, layer: PsdLayer): Promise<string | 
   const { layerEffects } = await import('./psd-descriptor.ts')
   const effects = layer.effects ? await layerEffects(source, layer.effects) : []
   const parts = [
-    ...(layer.opacity < 255 ? [`the opacity of ${Math.round(layer.opacity / 2.55)}%`] : []),
-    ...(layer.fill < 255 ? [`the fill opacity of ${Math.round(layer.fill / 2.55)}%`] : []),
+    ...(layer.opacity < 255 ? [`the opacity of ${percent(layer.opacity)}%`] : []),
+    ...(layer.fill < 255 ? [`the fill opacity of ${percent(layer.fill)}%`] : []),
     ...(layer.blend === 'norm' ? [] : [`the blend mode ${blendName(layer)}`]),
     ...(layer.clipped ? ['the clipping to the layer below'] : []),
     ...(mask?.feather || drawnMask?.feather ? ['the soft edge of the mask'] : []),

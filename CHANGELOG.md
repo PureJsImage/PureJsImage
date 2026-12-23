@@ -39,6 +39,7 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Fixed
 
+- PSD reports distinguish faint layers from transparent ones and nearly full opacity from full opacity.
 - Reduced JPEG 2000 and HTJ2K images keep the correct rows and columns when the image starts between samples of the smaller grid.
 
 - DNG development repairs bad pixels before applying gain maps or polynomial corrections.
