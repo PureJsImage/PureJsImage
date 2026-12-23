@@ -242,6 +242,14 @@ function plannedChanges(plan: Plan, held: Held): Change[] {
         ]
       : []),
     ...(frames > 1 && !animated ? [framesChange(frames, frame)] : []),
+    ...(file.codec.format === 'exr'
+      ? [
+          change(
+            'VALUES_CLIPPED',
+            `OpenEXR uses ${file.metadata.variant} from the data window at 0 EV. Linear values above white (1) are clipped, negatives and NaNs become black. The preview assumes sRGB primaries and leaves out other channels except alpha.`,
+          ),
+        ]
+      : []),
     ...extraPictures(file.metadata),
     ...(file.placed
       ? [change('POSITION_DROPPED', 'The file has a place on a map. The output has none.')]

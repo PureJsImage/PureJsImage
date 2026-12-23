@@ -79,6 +79,19 @@ const selection = [
   'region',
 ] as const
 
+function takesPicture(file: PhotoFile, recipe: ConvertRecipe) {
+  if (
+    file.codec.format === 'exr' &&
+    (recipe.dataset !== undefined ||
+      recipe.channel !== undefined ||
+      recipe.at ||
+      recipe.axes ||
+      recipe.stored)
+  )
+    return false
+  return !needsValues(recipe)
+}
+
 function checkOptions(options: object, sinks: boolean) {
   const allowed = sinks ? [...optionNames, 'sink'] : optionNames
   if (Object.hasOwn(options, 'dataset'))
@@ -191,6 +204,24 @@ async function storedPicture(
   if (opened.kind !== 'native') return
   const { document } = opened
   const { datasets, reader } = document
+  if (reader.id === 'purejsimage/exr' && document.metadata.parts === 1) {
+    const { exrDisplay: codec } = await import('../scientific/formats/exr/display.ts')
+    const { limits } = inspection
+    try {
+      const metadata = await codec.metadata(source, imageLimits(limits, 'exr'), signal)
+      return {
+        whole: true,
+        file: { codec, metadata, source, limits, reader: 'purejsimage/codecs/exr' },
+      }
+    } catch (error) {
+      if (
+        error instanceof ImageError &&
+        (error.code === 'UNSUPPORTED_OPERATION' || error.code === 'LIMIT_EXCEEDED')
+      )
+        return
+      throw error
+    }
+  }
   const [entry] = datasets
   if (!entry) return
   const header = await source.read(0, Math.min(headerBytes, source.size), signal)
@@ -331,7 +362,7 @@ export function createConvert<Source>(host: ConvertHost<Source>) {
           const found = await storedPicture(session, raw, formats, abort)
           return use({
             session,
-            stored: found !== undefined,
+            stored: found !== undefined && found.file?.codec.format !== 'exr',
             ...(found?.file ? { photo: found.file } : {}),
           })
         })
@@ -366,7 +397,7 @@ export function createConvert<Source>(host: ConvertHost<Source>) {
   }
 
   async function run(place: Place, recipe: ConvertRecipe, job: Job): Promise<Output> {
-    if (place.photo && !needsValues(recipe))
+    if (place.photo && takesPicture(place.photo, recipe))
       return (await import('./photo.ts')).convertPhoto(place.photo, recipe, photoJob(job))
     const request = await dataRequest(place, recipe, job)
     return (await import('./data.ts')).runData(request)
@@ -426,7 +457,9 @@ export function createConvert<Source>(host: ConvertHost<Source>) {
         const values = Object.values(recipes).some(needsValues)
         await open(input, values, options, async (place) => {
           const pictures = Object.fromEntries(
-            Object.entries(recipes).filter(([, recipe]) => place.photo && !needsValues(recipe)),
+            Object.entries(recipes).filter(
+              ([, recipe]) => place.photo && takesPicture(place.photo, recipe),
+            ),
           )
           if (place.photo && Object.keys(pictures).length) {
             const { convertPhotos } = await import('./photo.ts')
@@ -463,7 +496,7 @@ export function createConvert<Source>(host: ConvertHost<Source>) {
       const { explainData } = await import('./data.ts')
       if (isChain(input)) return explainData(chainRequest(input, recipe, job))
       return open(input, needsValues(recipe), options, async (place) =>
-        place.photo && !needsValues(recipe)
+        place.photo && takesPicture(place.photo, recipe)
           ? (await import('./photo.ts')).explainPhoto(place.photo, recipe, photoJob(job))
           : explainData(await dataRequest(place, recipe, job)),
       )
