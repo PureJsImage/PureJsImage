@@ -87,7 +87,7 @@ codestream.
 - [ ] Preserve the original Twilio media content type as provenance only; use
   content detection for codec selection
 - [x] Report unsupported raw Part 1 uploads, JPX, JPM and Motion JPEG 2000
-- [x] Read experimental JPH and raw HTJ2K streams with the JPEG 2000 codec
+- [x] Read JPH and raw HTJ2K streams with the JPEG 2000 codec
 - [x] Decode HT cleanup, significance propagation and magnitude refinement
 - [x] Decode HT and MQ in different tiles of one codestream
 - [ ] Switch between HT and MQ within one tile component

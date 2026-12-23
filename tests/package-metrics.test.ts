@@ -57,7 +57,7 @@ describe('generated package metrics contract', () => {
     expect(table).toContain(
       '| [Web images](#image-codecs) | 6 | JPEG, PNG, WebP, AVIF, JPEG XL, GIF |',
     )
-    expect(table).toContain('| [Experimental](#image-codecs) | 2 | HEIF / HEIC, PSD / PSB |')
+    expect(table).toContain('| [Experimental](#image-codecs) | 1 | HEIF / HEIC |')
     // COG is a profile of the GeoTIFF reader.
     const geoFormats = geoManifestJson.formats.filter(({ id }) => id !== 'cog')
     expect(counts).toContain(

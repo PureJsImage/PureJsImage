@@ -5,13 +5,13 @@ What PureJsImage reads and writes. The [index](index.md) has one line for each f
 ## Supported formats
 
 <!-- capabilities:formats:start -->
-PureJsImage reads **14 image formats** and writes 13 of them. It also has **140 scientific readers** and **36 geographic raster readers**. All of them are TypeScript code in this repository. None needs a native binary.
+PureJsImage reads **15 image formats** and writes 13 of them. It also has **140 scientific readers** and **36 geographic raster readers**. All of them are TypeScript code in this repository. None needs a native binary.
 
 | Group | Count | Formats |
 | --- | ---: | --- |
 | [Web images](#image-codecs) | 6 | JPEG, PNG, WebP, AVIF, JPEG XL, GIF |
-| [Other image formats](#image-codecs) | 8 | BMP, TIFF, ICO, JPEG 2000 / JP2, Radiance HDR / RGBE, QOI, Netpbm and PFM, TGA / TARGA |
-| [Experimental](#image-codecs) | 2 | HEIF / HEIC, PSD / PSB |
+| [Other image formats](#image-codecs) | 9 | BMP, TIFF, ICO, JPEG 2000 / JP2, PSD / PSB, Radiance HDR / RGBE, QOI, Netpbm and PFM, TGA / TARGA |
+| [Experimental](#image-codecs) | 1 | HEIF / HEIC |
 | [Common raster and whole-slide](https://purejsimage.com/scientific-formats/#common-raster-whole-slide) | 27 | DNG, OpenEXR, PNG, JPEG, WebP, BMP, JPEG 2000 / JP2, TIFF, OME-TIFF, OME-Zarr, Aperio SVS, Imaris IMS, Leica LIF, Nikon ND2, Zeiss CZI, Hamamatsu NDPI, BigDataViewer HDF5, Zeiss LSM, Leica SCN, FLIR radiometric JPEG, ScanImage TIFF, Philips TIFF, Micro-Manager multipage TIFF, DeltaVision DV, Olympus OIR, Ventana BIF, MIRAX MRXS |
 | [Electron microscopy](https://purejsimage.com/scientific-formats/#electron-microscopy) | 22 | Gatan DigitalMicrograph, FEI/Thermo TIA SER, FEI/Thermo TIA EMI, NCEM EMD 0.2, FEI/Thermo Velox EMD, Delmic Odemis HDF5, HyperSpy HSpy, HyperSpy ZSpy, Oxford H5OINA, Oxford EBSP, Cryo-EM EER, EMPAD XML + RAW, EDAX TEAM / Genesis, FEI / Thermo MLA xpoints, Bruker BCF, NanoMegas ASTAR blockfile, Quantum Detectors Merlin MIB, Phenom ELID EDS, SEMPER UNF, TVIPS recording, Panta Rhei PRZ, Dectris ARINA |
 | [AFM, SPM, and surface metrology](https://purejsimage.com/scientific-formats/#afm-spm-surface-metrology) | 24 | Gwyddion Simple Field, Nanonis SXM, Igor Binary Wave v5, Digital Surf SUR/PRO, X3P surface exchange, Nanonis 3DS, Gwyddion GWY, Bruker NanoScope raw images, Nanosurf NID, JPK image TIFF, Zygo MetroPro DAT, Alicona AL3D, BCR float heights, FRT MicroProf, NT-MDT scanned height, Molecular Imaging MI, Wyko OPD, Sensofar PLU, Sensofar PLU-X, Keyence VK3, VK4 and VK6, ISO 25178 SDF, Zygo DATX, Olympus LEXT, Bruker OPDx |
@@ -41,12 +41,12 @@ The first three rows are codecs for the [image pipeline](image-pipeline.md#ordin
 | [TIFF](codecs/tiff-codec-support.md) | Yes | Yes | No | No |
 | [ICO](codecs/ico-codec-support.md) | Yes | Yes | No | No |
 | [JPEG 2000 / JP2](codecs/jpeg2000-codec-support.md) | Yes | No | No | No |
+| [PSD / PSB](codecs/psd-codec-support.md) | Yes | No | No | No |
 | [Radiance HDR / RGBE](codecs/hdr-codec-support.md) | Yes | Yes | No | No |
 | [QOI](codecs/qoi-codec-support.md) | Yes | Yes | No | No |
 | [Netpbm and PFM](codecs/netpbm-codec-support.md) | Yes | Yes | No | No |
 | [TGA / TARGA](codecs/tga-codec-support.md) | Yes | Yes | No | No |
 | [HEIF / HEIC (experimental)](codecs/heif-codec-support.md) | Yes | No | Read only | No |
-| [PSD / PSB (experimental)](codecs/psd-codec-support.md) | Yes | No | No | No |
 
 Click a format for its full support list, or see the [codec support matrix](https://purejsimage.com/codecs/). Read and write cover the cases listed there. Experimental codecs need a separate import and are excluded from `allCodecs`.
 
@@ -64,13 +64,13 @@ WASM is optional and covers only the work shown. Everything else runs in TypeScr
 - **[BMP](codecs/bmp-codec-support.md):** Common Windows/OS2 and palette/RLE inputs; 24-bit RGB or 32-bit RGBA output.
 - **[TIFF](codecs/tiff-codec-support.md):** Classic TIFF/BigTIFF, strips, tiles and pages. Scientific, OME and whole-slide APIs are separate.
 - **[ICO](codecs/ico-codec-support.md):** One selected PNG or DIB icon on read; multi-size icon output. No CUR.
-- **[JPEG 2000 / JP2](codecs/jpeg2000-codec-support.md):** Static JP2 and experimental JPH and raw HTJ2K, 1-16 bits. No JPX or encoding.
+- **[JPEG 2000 / JP2](codecs/jpeg2000-codec-support.md):** Static JP2, JPH and raw HTJ2K, 1-16 bits. No JPX or encoding.
+- **[PSD / PSB](codecs/psd-codec-support.md):** The finished picture and each layer of Photoshop files. Read only.
 - **[Radiance HDR / RGBE](codecs/hdr-codec-support.md):** RGBE decode to float32 RGB and RGBE output. No XYZE.
 - **[QOI](codecs/qoi-codec-support.md):** QOI v1 RGB/RGBA still images.
 - **[Netpbm and PFM](codecs/netpbm-codec-support.md):** PBM, PGM, PPM, PAM and float32 PFM; one image per file.
 - **[TGA / TARGA](codecs/tga-codec-support.md):** Palette, grayscale and RGB/RGBA inputs, including RLE; RGB/RGBA output.
 - **[HEIF / HEIC (experimental)](codecs/heif-codec-support.md):** Opt-in stills, thumbnails and selected HEVC sequences. Patent notice below.
-- **[PSD / PSB (experimental)](codecs/psd-codec-support.md):** The finished picture and each layer of Photoshop files. Read only.
 
 </details>
 <!-- capabilities:formats:end -->

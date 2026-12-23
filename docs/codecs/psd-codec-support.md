@@ -1,8 +1,8 @@
 <!-- Generated from capabilities/manifest.json by npm run capabilities:generate. Do not edit directly. -->
 # PSD and PSB codec support
 
-PureJsImage reads the merged picture and the layers of Photoshop files. The codec is experimental and
-read only. Import it from `purejsimage/codecs/psd`. It is not part of `allCodecs`. `inspect`, `convert`,
+PureJsImage reads the merged picture and the layers of Photoshop files. It does not write them.
+`allCodecs` contains the codec. To choose it alone, import `purejsimage/codecs/psd`. `inspect`, `convert`,
 `preview` and `openImage` load it when they meet a PSD. The [PSD guide](../psd.md) has examples.
 
 ## Merged picture

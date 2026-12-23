@@ -29,17 +29,16 @@ All notable changes to PureJsImage are documented in this file.
 - [Clean scanned pages](docs/pages.md) with `openImage`. Correct tilt, perspective and shadows, mark ink, remove specks and borders, and find likely blank or double pages.
 - Reuse a [picture address](docs/picture-addresses.md) to open, convert, find and compare a page, layer or channel. `findCopies` gives absolute paths for a folder. For a list it keeps the paths you pass in. `run` and `runMany` take addresses, so you can measure all the figures a search found.
 - Read [JBIG2 pictures and masks](docs/pdf.md#jbig2-scans) in scanned PDFs, including shared symbol dictionaries.
-- Read [DNG](docs/dng.md) sensor values and convert camera previews or developed photos. This reader is experimental.
+- Read [DNG](docs/dng.md) sensor values and convert camera previews or developed photos.
 - Read figures and scanned pages from PDFs with `inspect`, `convert`, `preview` and `openImage`. A figure with a mask keeps its transparency in PNG and WebP. See [PDF pictures](docs/pdf.md).
 - Read [HTJ2K](docs/htj2k.md) pictures in JPH files, raw streams and monochrome DICOM frames.
-  This decoder is experimental.
 - [OpenEXR](docs/openexr.md) reads named channels, parts and levels by region. PNG previews report clipping above white.
 - [Locate](docs/locate.md) finds copies, variants and shared regions. Compare can line up different versions, skip regions, allow small differences and report CIEDE2000 for RGB.
 - Read PSD and PSB files with `inspect`, `convert`, `preview` and `openImage`. Without a `dataset` they
   use the finished picture that Photoshop stores. `inspect` lists the layers with name, kind, place,
   opacity and blend mode, and `dataset` opens one layer with its transparency and mask. A file saved
   without "Maximize Compatibility" holds a blank picture. The library says so and names the small
-  preview and the layers instead. Experimental and read only. See the [PSD guide](docs/psd.md).
+  preview and the layers instead. `allCodecs` contains the codec. See the [PSD guide](docs/psd.md).
 
 ### Changed
 

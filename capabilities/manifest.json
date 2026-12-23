@@ -12,7 +12,7 @@
       "resourceModel": "single",
       "datasetKinds": ["image"],
       "directRangeReads": true,
-      "boundary": "Experimental. Read stored Bayer or LinearRaw samples from classic DNG strips and tiles. Supports uncompressed, lossless JPEG, Deflate with floating point prediction, baseline lossy JPEG and selected JPEG XL data. Conversion uses a matching JPEG preview or develops the raw image with an sRGB curve. A smaller preview can guide brightness. Development handles radial shading. Camera edits and some opcodes are omitted. No writing or proprietary camera formats.",
+      "boundary": "Read stored Bayer or LinearRaw samples from classic DNG strips and tiles. Supports uncompressed, lossless JPEG, Deflate with floating point prediction, baseline lossy JPEG and selected JPEG XL data. Conversion uses a matching JPEG preview or develops the raw image with an sRGB curve. A smaller preview can guide brightness. Development handles radial shading. Camera edits and some opcodes are omitted. No writing or proprietary camera formats.",
       "evidence": ["tests/scientific-dng.test.ts", "browser-tests/scientific-dng.pw.ts"],
       "fixtures": [
         "tests/fixtures/dng/generate.ts",
@@ -30,7 +30,7 @@
       "resourceModel": "single",
       "datasetKinds": ["image", "pyramid"],
       "directRangeReads": true,
-      "boundary": "Experimental. Read HALF, FLOAT and UINT channels by name from scan lines or tiles. Parts, sampling grids, mipmaps and ripmaps retain their own dimensions. Read uncompressed, RLE, ZIPS, ZIP, PIZ, PXR24, B44 and B44A blocks up to 32 MiB decoded. PXR24 loses FLOAT precision. B44 and B44A lose HALF precision. Single-part RGB previews clip above white at 0 EV and assume sRGB primaries. No deep data, DWAA, DWAB or writing.",
+      "boundary": "Read HALF, FLOAT and UINT channels by name from scan lines or tiles. Parts, sampling grids, mipmaps and ripmaps retain their own dimensions. Read uncompressed, RLE, ZIPS, ZIP, PIZ, PXR24, B44 and B44A blocks up to 32 MiB decoded. PXR24 loses FLOAT precision. B44 and B44A lose HALF precision. Single-part RGB previews clip above white at 0 EV and assume sRGB primaries. No deep data, DWAA, DWAB or writing.",
       "evidence": ["tests/scientific-exr.test.ts", "browser-tests/scientific-exr.pw.ts"],
       "fixtures": [
         "tests/fixtures/exr/generate.ts",
@@ -343,7 +343,7 @@
       "resourceModel": "single",
       "datasetKinds": ["image"],
       "directRangeReads": false,
-      "boundary": "Read JP2, experimental JPH and raw HTJ2K components in codestream order after the inverse component transform, including regions and wavelet levels. Unsigned samples up to 8 bits use 0 to 255. Higher precision and signed samples keep their values.",
+      "boundary": "Read JP2, JPH and raw HTJ2K components in codestream order after the inverse component transform, including regions and wavelet levels. Unsigned samples up to 8 bits use 0 to 255. Higher precision and signed samples keep their values.",
       "evidence": [
         "tests/described-values.test.ts",
         "tests/support/programs/file-facts.ts",
@@ -659,7 +659,7 @@
       "resourceModel": "single",
       "datasetKinds": ["image", "volume"],
       "directRangeReads": true,
-      "boundary": "Local DICOM Part 10 image instances using Implicit or Explicit VR Little Endian native uncompressed MONOCHROME1/2 pixels, Encapsulated Uncompressed Explicit VR Little Endian, RLE Lossless, JPEG Baseline 8-bit, JPEG Lossless Process 14 Selection Value 1, JPEG 2000 Lossless, JPEG 2000 and experimental monochrome HTJ2K (transfer syntaxes .201, .202 and .203), with 8-bit or 16-bit allocation as the transfer syntax permits, signed or unsigned stored values, 12-bit-in-16 normalization, frame selection, Pixel Spacing and Window Center/Width presets. The descriptor gives the linear rescale rule for each frame, marks pixel padding as missing and flags MONOCHROME1 for white at the low end. It reports Modality LUTs and real world value mappings without applying them. A single native unsigned 8-bit PALETTE COLOR frame exposes stored indices without palette lookup. Stored samples are not rescaled, windowed, or inverted. Selected encapsulated frames read only their offset table and fragments. Encapsulated Uncompressed and RLE require one fragment per frame. JPEG families may split a frame across fragments only with a valid Basic Offset Table. Empty offset tables with ambiguous multi-fragment frame boundaries remain unsupported; the reader does not scan for JPEG EOI markers to guess frames. For a TILED_FULL VL Whole Slide Microscopy VOLUME instance, read native RGB or baseline JPEG YBR_FULL_422 tiles by optical path and focal plane. No sparse slides, concatenations or pyramid assembly. Call createDicomSeriesReader with matching single-frame native monochrome CT, MR or PET slices. It orders them by patient position. When rescale rules vary by slice, only XY planes are available. No automatic series discovery, DICOMweb, LUT presentation, private-tag interpretation or JPEG-LS. Not validated for diagnostic use.",
+      "boundary": "Local DICOM Part 10 image instances using Implicit or Explicit VR Little Endian native uncompressed MONOCHROME1/2 pixels, Encapsulated Uncompressed Explicit VR Little Endian, RLE Lossless, JPEG Baseline 8-bit, JPEG Lossless Process 14 Selection Value 1, JPEG 2000 Lossless, JPEG 2000 and monochrome HTJ2K (transfer syntaxes .201, .202 and .203), with 8-bit or 16-bit allocation as the transfer syntax permits, signed or unsigned stored values, 12-bit-in-16 normalization, frame selection, Pixel Spacing and Window Center/Width presets. The descriptor gives the linear rescale rule for each frame, marks pixel padding as missing and flags MONOCHROME1 for white at the low end. It reports Modality LUTs and real world value mappings without applying them. A single native unsigned 8-bit PALETTE COLOR frame exposes stored indices without palette lookup. Stored samples are not rescaled, windowed, or inverted. Selected encapsulated frames read only their offset table and fragments. Encapsulated Uncompressed and RLE require one fragment per frame. JPEG families may split a frame across fragments only with a valid Basic Offset Table. Empty offset tables with ambiguous multi-fragment frame boundaries remain unsupported; the reader does not scan for JPEG EOI markers to guess frames. For a TILED_FULL VL Whole Slide Microscopy VOLUME instance, read native RGB or baseline JPEG YBR_FULL_422 tiles by optical path and focal plane. No sparse slides, concatenations or pyramid assembly. Call createDicomSeriesReader with matching single-frame native monochrome CT, MR or PET slices. It orders them by patient position. When rescale rules vary by slice, only XY planes are available. No automatic series discovery, DICOMweb, LUT presentation, private-tag interpretation or JPEG-LS. Not validated for diagnostic use.",
       "evidence": [
         "tests/scientific-dicom-reader.test.ts",
         "tests/scientific-dicom-values.test.ts",
@@ -4051,7 +4051,7 @@
       "name": "JPEG 2000 / JP2",
       "supportFile": "docs/codecs/jpeg2000-codec-support.md",
       "packageFormat": "jp2",
-      "readmeSummary": "Static JP2 and experimental JPH and raw HTJ2K, 1-16 bits. No JPX or encoding.",
+      "readmeSummary": "Static JP2, JPH and raw HTJ2K, 1-16 bits. No JPX or encoding.",
       "read": {
         "status": "supported",
         "label": "Yes"
@@ -4060,8 +4060,8 @@
         "status": "unsupported",
         "label": "No"
       },
-      "boundary": "Static Part 1 JP2 decode for 1-16-bit integer grayscale, RGB, sYCC, palette, and cdef alpha images using the documented MQ-coded wavelet subset. Experimental HTJ2K reads JPH and raw streams with one block coder per tile component. Excludes POC, packed packet headers, arithmetic bypass, pass termination, JPX/JPM, animation and encoding.",
-      "description": "Decodes static Part 1 JP2 and experimental Part 15 HTJ2K images with reversible 5/3 or irreversible 9/7 wavelets, all five progression orders, multiple tiles and tile-parts, RCT/ICT, maxshift ROI, restricted RGB matrix/TRC ICC profiles, palettes, channel mapping, and straight or premultiplied alpha.",
+      "boundary": "Static Part 1 JP2 decode for 1-16-bit integer grayscale, RGB, sYCC, palette, and cdef alpha images using the documented MQ-coded wavelet subset. HTJ2K reads JPH and raw streams with one block coder per tile component. Excludes POC, packed packet headers, arithmetic bypass, pass termination, JPX/JPM, animation and encoding.",
+      "description": "Decodes static Part 1 JP2 and Part 15 HTJ2K images with reversible 5/3 or irreversible 9/7 wavelets, all five progression orders, multiple tiles and tile-parts, RCT/ICT, maxshift ROI, restricted RGB matrix/TRC ICC profiles, palettes, channel mapping, and straight or premultiplied alpha.",
       "memory": "Metadata inspection reads bounded headers only. Decode retains the compressed codestream plus the selected-resolution component planes for one tile row, emits ordered 32-row pixel blocks and skips unrelated tiles. Large whole-image resizes can use lower wavelet levels. Crops use full-resolution samples. For a single tile this can require full component planes.",
       "recommendation": "Static image/jp2 uploads within the documented Part 1 subset, including common lossless and lossy grayscale, RGB, and sYCC files.",
       "lossyPixelValidation": {
@@ -4178,7 +4178,7 @@
         "- [ ] Preserve the original Twilio media content type as provenance only; use",
         "  content detection for codec selection",
         "- [x] Report unsupported raw Part 1 uploads, JPX, JPM and Motion JPEG 2000",
-        "- [x] Read experimental JPH and raw HTJ2K streams with the JPEG 2000 codec",
+        "- [x] Read JPH and raw HTJ2K streams with the JPEG 2000 codec",
         "- [x] Decode HT cleanup, significance propagation and magnitude refinement",
         "- [x] Decode HT and MQ in different tiles of one codestream",
         "- [ ] Switch between HT and MQ within one tile component",
@@ -5868,21 +5868,20 @@
     },
     {
       "id": "psd",
-      "name": "PSD / PSB (experimental)",
+      "name": "PSD / PSB",
       "supportFile": "docs/codecs/psd-codec-support.md",
       "packageFormat": "psd",
       "readmeAvailabilityLabel": "Yes",
       "readmeSummary": "The finished picture and each layer of Photoshop files. Read only.",
-      "experimental": true,
       "read": {
-        "status": "limited",
-        "label": "Experimental"
+        "status": "supported",
+        "label": "Yes"
       },
       "write": {
         "status": "unsupported",
         "label": "No"
       },
-      "boundary": "The merged picture and single layers with pixels. No blending of layers, no layer effects, no drawing of text or adjustments, and no writing. Excluded from allCodecs.",
+      "boundary": "The merged picture and single layers with pixels. No blending of layers, no layer effects, no drawing of text or adjustments, and no writing.",
       "description": "Reads PSD and PSB with 1, 8, 16 and 32 bits for each sample in bitmap, gray, duotone (as gray), indexed, RGB, CMYK and Lab. Handles raw and PackBits. ZIP with or without prediction needs DecompressionStream with deflate. inspect lists the layers with name, kind, place, opacity, blend mode, groups and effects. The dataset option of inspect, convert, preview and openImage opens one layer with its transparency and mask. A file without a merged picture is reported, and its blank stored picture is never returned. Multichannel files open one channel at a time.",
       "memory": "Rows are read and decoded in bands of up to 64 rows. The list of layers is read in one pass and keeps a few numbers and the name of each layer. The check for white can sample rows outside a crop. A crop in a ZIP picture unpacks the rows above it. A scan with a 64 KiB buffer locates separate channel streams.",
       "recommendation": "Thumbnails and web copies of Photoshop files, and reading what the layers hold. Use an image editor to change or write PSD files.",
@@ -5899,8 +5898,8 @@
       "document": [
         "# PSD and PSB codec support",
         "",
-        "PureJsImage reads the merged picture and the layers of Photoshop files. The codec is experimental and",
-        "read only. Import it from `purejsimage/codecs/psd`. It is not part of `allCodecs`. `inspect`, `convert`,",
+        "PureJsImage reads the merged picture and the layers of Photoshop files. It does not write them.",
+        "`allCodecs` contains the codec. To choose it alone, import `purejsimage/codecs/psd`. `inspect`, `convert`,",
         "`preview` and `openImage` load it when they meet a PSD. The [PSD guide](../psd.md) has examples.",
         "",
         "## Merged picture",

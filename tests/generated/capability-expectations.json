@@ -428,7 +428,7 @@
     {
       "id": "psd",
       "format": "psd",
-      "experimental": true,
+      "experimental": false,
       "decoder": true,
       "encoder": false,
       "evidence": [

@@ -76,6 +76,7 @@ export const createCodecFixtures = async (): Promise<readonly CodecFixture[]> =>
     { format: 'hdr', input: await (await Image.open(png)).hdr().toBuffer() },
     { format: 'ico', input: icoFixture(png, 32, 32) },
     { format: 'netpbm', input: await (await Image.open(png)).pam().toBuffer() },
+    { format: 'psd', input: await readFile('tests/fixtures/psd/transparentbg-gimp.psd') },
     { format: 'qoi', input: await (await Image.open(png)).qoi().toBuffer() },
     { format: 'tga', input: await (await Image.open(png)).tga().toBuffer() },
     { format: 'tiff', input: await (await Image.open(png)).tiff().toBuffer() },
