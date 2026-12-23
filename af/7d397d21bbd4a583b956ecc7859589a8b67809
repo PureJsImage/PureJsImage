@@ -1,0 +1,27 @@
+src/pdf-pages/words.ts
+  s_7d53ad90ba5ce2::t_869bbc1c463515 69-70,90,159-160,199,201,204,212-214,218,231
+  s_7d53ad90ba5ce2::t_f5c10852b1af1a 73-76,138-139
+  s_7d53ad90ba5ce2::t_39a781e0d30f5a 30-33,190-195,215
+src/pdf-pages/text.ts
+  s_7d53ad90ba5ce2::t_39a781e0d30f5a 188
+tests/pdf-text.test.ts
+  s_7d53ad90ba5ce2::t_869bbc1c463515 247,251-252
+  s_7d53ad90ba5ce2::t_f5c10852b1af1a 305-323
+  s_7d53ad90ba5ce2::t_39a781e0d30f5a 324-333
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "af7d397d21bbd4a583b956ecc7859589a8b67809",
+  "prompts": {},
+  "sessions": {
+    "s_7d53ad90ba5ce2": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a3af-35d4-7212-91bd-308260e952e1",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
