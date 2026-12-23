@@ -15,6 +15,11 @@
   border: 1px solid var(--line);
   border-radius: 3px;
 }
+.app-page .others th small {
+  display: block;
+  color: var(--text-soft);
+  font-weight: 400;
+}
 .paper #sample small {
   display: block;
   color: var(--text-soft);
@@ -222,11 +227,6 @@
 }
 .app-page tbody tr:last-child th {
   border-bottom: 0;
-}
-.app-page .others th small {
-  display: block;
-  color: var(--text-soft);
-  font-weight: 400;
 }
 .app-page .others tbody th {
   width: 25%;
