@@ -49,6 +49,7 @@ test('reuses a byte index for selected files and removes a missing copy', async 
         p.picture.file instanceof File ? p.picture.file.name : null,
       ),
       reusedFromDisk: saved.reused,
+      warned: saved.notes.some((message) => message.includes('fresh index')),
       files: first.groups[0]?.files,
       step: first.links[0]?.step,
       reused: next.reused,
@@ -59,6 +60,7 @@ test('reuses a byte index for selected files and removes a missing copy', async 
   expect(result).toEqual({
     places: ['a.gsf', 'b.gsf'],
     reusedFromDisk: 2,
+    warned: true,
     files: ['a.gsf', 'b.gsf'],
     step: 'bytes',
     reused: 1,

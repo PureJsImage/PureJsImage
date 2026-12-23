@@ -475,7 +475,7 @@ it('reports omitted candidates and lets the caller check every version', async (
   expect(first.notes.join(' ')).toContain('45 candidates were not checked')
   const second = await browserCopies(files, { of: data, index: first.index, maxChecks: 50 })
   expect(second.places).toHaveLength(50)
-  expect(second.notes).toEqual([])
+  expect(second.notes).toEqual([expect.stringContaining('fresh index')])
   await expect(browserCopies(files, { of: data, maxChecks: 0 })).rejects.toThrow('maxChecks')
 })
 
@@ -736,4 +736,19 @@ it('reports folders past the depth limit even on a cached question', async () =>
   } finally {
     await rm(root, { recursive: true, force: true })
   }
+})
+
+it('warns when browser file dates can hide an edit from a saved index', async () => {
+  const bytes = (value: number) =>
+    Buffer.concat([Buffer.from('P5\n8 8\n255\n'), Buffer.alloc(64, value)])
+  const file = (name: string, value: number) => new File([bytes(value)], name, { lastModified: 1 })
+  const { index } = await browserCopies([file('a', 0), file('b', 0)])
+  const changed = [file('a', 0), file('b', 255)]
+  for (const result of [
+    await browserCopies(changed, { index }),
+    await browserCopies(changed, { index, of: bytes(0) }),
+  ]) {
+    expect(result.notes.join(' ')).toContain('fresh index')
+  }
+  expect((await browserCopies(changed)).groups).toEqual([])
 })

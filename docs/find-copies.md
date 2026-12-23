@@ -157,9 +157,9 @@ the fraction of the whole source view covered by agreeing blocks.
 A group contains files connected by copy links. Its name is the first file
 name in sort order. Two group members can be connected through another file.
 A `shared` region, such as one photo on two pages, and a `variant`, where details
-line up but pixels differ, appear only in `links`. Neither connects groups. A common crop cannot join two pages with a shared or
-variant link. When crops on one sheet have no common area, their positions
-stay in `links` only.
+line up but pixels differ, appear only in `links`. Neither connects groups.
+A common crop cannot join two pages with a `shared` or `variant` link.
+When crops on one sheet have no common area, their positions stay in `links` only.
 Check visual matches before acting. They use brightness and can miss color
 changes, tiny crops and pictures with little unique detail.
 
@@ -210,12 +210,12 @@ named inputs such as `{ name: 'a.png', input: bytes }`. Use distinct names.
 
 Unchanged files reuse their saved results. Removed names disappear. Node checks
 the device, inode, size, modification time and status change time.
-Browser files use name, size and
-last modification time. Named byte arrays get read each time. If edits preserve
-these identifiers, use a fresh index. A folder scan skips hidden files and
+For a `File`, a note says when the search reused results based on the name,
+size and modification time. If edits preserve these identifiers, use a fresh
+index. Named byte arrays get read each time. A folder scan skips hidden files and
 symbolic links. Check `failed` for names the scanner cannot use and folders
-more than 16 levels deep. A new question reads the query, checks file metadata and can
-reopen a few candidates to verify their pixels.
+more than 16 levels deep. A new question reads the query, checks file metadata
+and can reopen a few candidates to verify their pixels.
 
 ## Space
 

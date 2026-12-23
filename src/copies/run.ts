@@ -48,6 +48,9 @@ export function checkInput(files: unknown, options: CopyOptions) {
   throwIfAborted(options.signal)
 }
 
+export const fileReuseNote =
+  'Reused results based on file name, size and modification time. Use a fresh index if a replacement or edit could keep all three.'
+
 export type Listed = ImageInput | NamedInput
 export async function browserInput(item: Listed, i = 0) {
   if (!item || typeof item !== 'object')
@@ -180,6 +183,8 @@ async function scanInputs(
     same && question
       ? new Set(sources.keys())
       : await reuse(store, catalog, sources, entries, !!question, ids)
+  if (reused.size && inputs.some((i) => i.listed instanceof File && reused.has(i.file)))
+    notes.push(fileReuseNote)
   const changed = !same || reused.size !== inputs.length
   if (changed) catalog.notes = catalog.notes.filter((note) => reused.has(note.file))
   const unchanged = new Set<string>()
