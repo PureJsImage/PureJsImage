@@ -104,7 +104,7 @@ async function prior(store: Store, notes: string[], rebuild: boolean) {
       const saved = await openCatalog(store)
       if (!rebuild) return saved
       notes.push('The index is damaged. Rebuilt it from the selected files.')
-      return { ...empty(), generation: saved.generation, complete: saved.complete }
+      return { ...empty(), generation: saved.generation }
     } catch {
       notes.push('The index is damaged or out of date. Rebuilt it from the selected files.')
     }
@@ -279,7 +279,12 @@ async function scanInputs(
   const pause = 10_000
   let saved = performance.now()
   async function keep(unfinished: () => Parameters<typeof saveProgress>[2] = () => []) {
-    if (!persist || !store.truncate || performance.now() - saved < pause) return
+    if (
+      !persist ||
+      !store.truncate ||
+      (!options.signal?.aborted && performance.now() - saved < pause)
+    )
+      return
     await flush()
     await saveProgress(store, catalog, unfinished())
     saved = performance.now()
@@ -288,7 +293,17 @@ async function scanInputs(
     await nextTurn()
     throwIfAborted(options.signal)
     if (!reused.has(file)) {
+      options.onProgress?.({
+        phase: 'read',
+        file,
+        entries: unfinished.get(file) ?? 0,
+        completed: i,
+        total: inputs.length,
+      })
+      throwIfAborted(options.signal)
       const messages: string[] = []
+      let visited = 0
+      const partial = () => [...messages.map((message) => ({ file, message })), cut(file, visited)]
       try {
         const sha256 = platform.sha256?.() ?? new IncrementalSha256()
         const { digest } = await withSourceSession(source, () =>
@@ -321,16 +336,17 @@ async function scanInputs(
                   skip: unfinished.get(file) ?? 0,
                   async take(result, read) {
                     await add(complete(result))
+                    visited = read
                     options.onProgress?.({
                       phase: 'read',
+                      entries: read,
+                      ...(result.facts.page ? { page: result.facts.page } : {}),
                       file,
                       completed: i,
                       total: inputs.length,
                     })
-                    await keep(() => [
-                      ...messages.map((message) => ({ file, message })),
-                      cut(file, read),
-                    ])
+                    if (!options.signal?.aborted) await keep(partial)
+                    throwIfAborted(options.signal)
                   },
                   more: () => catalog.notes.push(cut(file, limit)),
                 },
@@ -338,6 +354,7 @@ async function scanInputs(
           for (const result of results) await add(complete(result))
         }
       } catch (error) {
+        if (options.signal?.aborted && visited) await keep(partial)
         throwIfAborted(options.signal)
         catalog.failed.push({
           file,
@@ -381,6 +398,8 @@ async function scanInputs(
   }
   const publish = changed || (!question && !catalog.grouped)
   if (question) {
+    options.onProgress?.({ phase: 'search', file: question.facts.name, completed: 0, total: 1 })
+    throwIfAborted(options.signal)
     const list = await shortlist(store, catalog, question, options, true)
     for (const [i, entry] of recent.entries()) list.entries.set(start + i, entry)
     Object.assign(report, await lookup(question, options, load, list, report.notes))

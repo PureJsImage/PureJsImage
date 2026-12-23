@@ -567,26 +567,30 @@ it('goes on after a killed run, and reads only the cut files again for a higher 
     await rm(index)
     clock = vi.spyOn(performance, 'now').mockImplementation(() => (now += 60_000))
     const half = new AbortController()
-    let inside = 0
+    const inside: number[] = []
     await expect(
       findCopies(folder, {
         index,
         signal: half.signal,
-        onProgress: ({ file, completed }) => {
-          if (file === 'd.pdf' && completed === 3 && ++inside === 2) half.abort()
+        onProgress: ({ file, entries }) => {
+          if (file === 'd.pdf' && entries) {
+            inside.push(entries)
+            if (entries === 2) half.abort()
+          }
         },
       }),
     ).rejects.toThrow()
     clock.mockRestore()
-    let read = 0
+    expect(inside).toEqual([1, 2])
+    const read: number[] = []
     const rest = await findCopies(folder, {
       index,
-      onProgress: ({ phase, completed }) => {
-        if (phase === 'read' && completed === 3) read++
+      onProgress: ({ file, entries }) => {
+        if (file === 'd.pdf' && entries !== undefined) read.push(entries)
       },
     })
     expect(rest).toEqual({ ...all, reused: 3 })
-    expect(read).toBe(2)
+    expect(read).toEqual([2, 3])
   } finally {
     clock.mockRestore()
     await rm(folder, { recursive: true })
@@ -1201,7 +1205,13 @@ it('gives no warning about pages when grouping ordinary photos', async () => {
 
 it('counts ink over a separate paper layer', async () => {
   const { file, of } = maskedScan(true)
-  const first = await browserCopies([file])
+  const events: number[] = []
+  const first = await browserCopies([file], {
+    onProgress({ page, entries }) {
+      if (page && entries === 1) events.push(page)
+    },
+  })
+  expect(events).toEqual([1])
   const again = await browserCopies([file], { of, index: first.index })
   expect(again.places).toMatchObject([{ picture: { page: 1 }, same: 1, scale: 2 }])
   expect(again.reused).toBe(1)
@@ -1232,4 +1242,79 @@ it('finds the black bars on a fax page with short cells on both edges', async ()
   const result = await browserCopies([new File([Uint8Array.from(bytes)], 'fax.pdf')], { of })
   expect(result.failed).toEqual([])
   expect(result.places).toMatchObject([{ picture: { page: 1 } }])
+})
+
+it('tells a second writer why it has to wait and lets it cancel', async () => {
+  const folder = await mkdtemp(join(tmpdir(), 'copies-'))
+  const index = join(folder, 'copies.index')
+  const bytes = pdf()
+  const waiting: string[] = []
+  let tried = false
+  try {
+    const result = await findCopies(
+      [
+        {
+          name: 'paper.pdf',
+          input: {
+            size: bytes.length,
+            async read(offset: number, length: number) {
+              if (!tried) {
+                tried = true
+                const stop = new AbortController()
+                await expect(
+                  findCopies(folder, {
+                    index,
+                    signal: stop.signal,
+                    onProgress(event) {
+                      if (event.waiting) waiting.push(event.file)
+                      stop.abort()
+                    },
+                  }),
+                ).rejects.toMatchObject({ name: 'AbortError' })
+              }
+              return bytes.subarray(offset, offset + length)
+            },
+          },
+        },
+      ],
+      { index },
+    )
+    expect(waiting).toEqual([index])
+    expect(result.failed).toEqual([])
+    expect((await findCopies(folder, { index })).failed).toEqual([])
+  } finally {
+    await rm(folder, { recursive: true, force: true })
+  }
+})
+
+it('reports the page on stderr and estimates a second search only after building an index', async () => {
+  const folder = await mkdtemp(join(tmpdir(), 'copies-'))
+  const path = join(folder, 'paper.pdf')
+  const args = [folder, '--of', path, '--index', join(folder, '.index')]
+  let now = 0,
+    reading = false
+  const clock = vi.spyOn(performance, 'now')
+  const status = vi.spyOn(console, 'error').mockImplementation((line: unknown) => {
+    if (typeof line === 'string' && line.includes('0 pictures read')) {
+      reading = true
+      now += 60000
+    }
+  })
+  try {
+    await writeFile(path, pdf())
+    clock.mockImplementation(() => {
+      if (!reading) now += 650
+      return now
+    })
+    const scan = await copiesCommand(args, new AbortController().signal)
+    expect(status).toHaveBeenCalledWith(expect.stringContaining('page 1'))
+    expect(status).toHaveBeenLastCalledWith(expect.stringContaining('similar question'))
+    expect(scan.notes.join(' ')).toContain('similar question')
+    const next = await copiesCommand(args, new AbortController().signal)
+    expect(next.notes.join(' ')).not.toContain('similar question')
+  } finally {
+    clock.mockRestore()
+    status.mockRestore()
+    await rm(folder, { recursive: true, force: true })
+  }
 })

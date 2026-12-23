@@ -71,14 +71,34 @@ export async function copiesCommand(args: string[], signal: AbortSignal) {
     await checkNewFile(path)
   }
   // Nobody can tell a long run from a hanging one. The report itself stays alone on stdout.
-  let told = performance.now()
+  const start = performance.now()
+  let told = start,
+    waiting = false
+  let reading: number | undefined, searching: number | undefined
   const { cache, report } = await scan(folder, {
     signal,
-    onProgress({ phase, completed, total }) {
-      if (performance.now() - told < 10_000) return
-      told = performance.now()
+    onProgress({ phase, completed, total, entries, page, file, waiting: busy }) {
+      const now = performance.now()
+      if (phase === 'read') reading ??= now
+      if (phase === 'search') searching ??= now
+      const firstWait = busy && !waiting
+      if (now - told < 600 && !firstWait) return
+      told = now
+      if (busy) {
+        waiting = true
+        console.error(
+          `copies: Waiting for another search to finish writing ${JSON.stringify(file)}.`,
+        )
+        return
+      }
+      const detail =
+        entries === undefined
+          ? ''
+          : ` ${JSON.stringify(file)}, ${entries} pictures read${page ? `, page ${page}` : ''}.`
       console.error(
-        `copies: ${phase} ${completed} of ${total}.${index && phase === 'read' ? ' Stop at any time. The index keeps the files read so far.' : ''}`,
+        total
+          ? `copies: ${phase} ${completed} of ${total}.${detail}`
+          : 'copies: Preparing the search.',
       )
     },
     ...(index !== undefined ? { index } : {}),
@@ -88,6 +108,17 @@ export async function copiesCommand(args: string[], signal: AbortSignal) {
       ? { maxEntriesPerFile: indexArgument(entries, '--max-entries') }
       : {}),
   })
+  // Exclude the time spent building the index. The next question
+  // still has to read its picture, rank the candidates and check them.
+  if (index && of && !waiting && reading !== undefined && searching !== undefined) {
+    const build = searching - reading
+    const question = reading - start + performance.now() - searching
+    if (build > 3000 && question < build / 2) {
+      const estimate = `With this index and unchanged files, allow about ${Math.ceil(question / 1000)} s for a similar question. More checks can take longer.`
+      console.error(`copies: ${estimate}`)
+      report.notes.push(estimate)
+    }
+  }
   const { sheet: places, ...facts } = report
   if (path === undefined) {
     const shown =

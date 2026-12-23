@@ -19,6 +19,12 @@ export interface CopyOptions extends AbortOptions {
     file: string
     completed: number
     total: number
+    /** Pictures visited in the current file, including those from a previous run. */
+    entries?: number
+    /** A different process is updating this index. */
+    waiting?: true
+    /** PDF page number, from 1. */
+    page?: number
   }) => void
 }
 export const entryLimit = (options: CopyOptions) => options.maxEntriesPerFile ?? 4096
