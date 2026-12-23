@@ -1,4 +1,6 @@
+import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
+import { build } from 'esbuild'
 
 test('a JPEG fits the chosen limit and only the sample records a demo event', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 })
@@ -112,4 +114,36 @@ test('Node resize guide copies working code and links to the file size demo', as
   await expect(
     page.locator('#crop').getByRole('link', { name: 'choose a JPEG quality by file size' }),
   ).toHaveAttribute('href', '../compress-image-before-upload/')
+})
+
+test('the upload starter takes a photo only after its code has loaded', async ({ page }) => {
+  const { outputFiles } = await build({
+    entryPoints: ['examples/jpeg-upload/main.ts'],
+    platform: 'browser',
+    format: 'esm',
+    bundle: true,
+    write: false,
+  })
+  const loaded = Promise.withResolvers<void>()
+  await page.route('**/starter/main.ts', async (route) => {
+    await loaded.promise
+    await route.fulfill({ contentType: 'text/javascript', body: outputFiles[0]?.text ?? '' })
+  })
+  await page.route('**/starter/', async (route) =>
+    route.fulfill({
+      contentType: 'text/html',
+      body: await readFile('examples/jpeg-upload/index.html', 'utf8'),
+    }),
+  )
+  await page.goto('/starter/', { waitUntil: 'commit' })
+  const picker = page.getByLabel('Choose a JPEG')
+  await expect(picker).toBeDisabled()
+  loaded.resolve()
+  await expect(picker).toBeEnabled()
+  await picker.setInputFiles('docs-astro/public/assets/readme/whole-slide-viewer.jpg')
+  const status = page.locator('output')
+  await expect(status).toHaveText(/^Ready to upload \d+ bytes$/, { timeout: 20_000 })
+  const bytes = Number((await status.innerText()).match(/\d+/)?.[0])
+  expect(bytes).toBeGreaterThan(300_000)
+  expect(bytes).toBeLessThanOrEqual(500_000)
 })

@@ -13,6 +13,8 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Fixed
 
+- Keep the photo picker in the JPEG upload starter turned off until its code has loaded. The page
+  ignored a photo picked before that, and picking the same photo again did nothing.
 - Name the file to open on a Mac too, when the input is one part of a pair such as `moon.IMG` and
   `moon.LBL`. On a disk that ignores upper and lower case, the error gave only a general message.
 - Play an animated AVIF once in browsers when it is written with `loop: 1`, or made from an animation
