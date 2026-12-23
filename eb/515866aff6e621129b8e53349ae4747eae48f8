@@ -1,0 +1,59 @@
+CHANGELOG.md
+  s_2e5ebeda0985de::t_90c5563d5c2a81 10
+browser-tests/jpeg2000-ht.pw.ts
+  s_2e5ebeda0985de::t_fe1427a2b21c47 40-55
+browser-tests/pdf.pw.ts
+  s_2e5ebeda0985de::t_3c58f2a50b28f5 4,20-29
+docs/architecture/find-compare-read.md
+  s_2e5ebeda0985de::t_ce6cd141fb4e35 682-779
+docs/architecture/format-check.md
+  s_2e5ebeda0985de::t_e54be70de7e34b 1-46
+scripts/format-check.ts
+  s_2e5ebeda0985de::t_4b0217630cb584 1-98
+scripts/format-check/browsers.ts
+  s_2e5ebeda0985de::t_352f67ad472061 1-112
+scripts/format-check/files.ts
+  s_2e5ebeda0985de::t_18c36bbe38bad0 1-87
+scripts/format-check/formats.ts
+  s_2e5ebeda0985de::t_4252b30d7b68f5 1-263
+scripts/format-check/limit.ts
+  s_2e5ebeda0985de::t_b92e180c5c9200 1-18
+scripts/format-check/oracle.ts
+  s_2e5ebeda0985de::t_491f84a56a557e 1-342
+scripts/format-check/peak.ts
+  s_2e5ebeda0985de::t_e75242a6cc50a2 1-11
+scripts/format-check/pixels.ts
+  s_2e5ebeda0985de::t_3655425f67426b 1-155
+scripts/format-check/report.ts
+  s_2e5ebeda0985de::t_26ac022cbc0b7d 1-192
+scripts/format-check/worker.ts
+  s_2e5ebeda0985de::t_66033e1ced212e 1-18
+src/codecs/jpeg2000-metadata.ts
+  s_2e5ebeda0985de::t_18727ecb947ba9 737-738
+src/readers/pdf/jpx.ts
+  s_2e5ebeda0985de::t_4ef82aea93add2 61-79
+tests/format-check.test.ts
+  s_2e5ebeda0985de::t_5eeef6f0a6bb6d 1-138
+tests/helpers/pdf.ts
+  s_2e5ebeda0985de::t_70adb8b3f9cc56 77-96
+tests/jpeg2000-ht.test.ts
+  s_2e5ebeda0985de::t_4f4e46f68d75f1 248-257
+tests/pdf.test.ts
+  s_2e5ebeda0985de::t_2b0e3c867aea58 12,610-616
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "eb515866aff6e621129b8e53349ae4747eae48f8",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
