@@ -96,9 +96,9 @@ export function GET(): Response {
       href: '/contributing/',
       keywords: 'contributors issues pull request test',
     },
-    // These three have an entry with Markdown below.
+    // These have an entry with Markdown below.
     ...imageTasks(documentation.support.stableCodecNames).filter(
-      ({ href }) => !['/copies/', '/compare/', '/view/'].includes(href),
+      ({ href }) => !['/copies/', '/compare/', '/pdf/', '/view/'].includes(href),
     ),
     {
       title: 'Image processing integrations',
@@ -169,6 +169,13 @@ export function GET(): Response {
       markdown: '/copies.md',
       keywords:
         'findCopies duplicate images photos folder search crop PDF figures PSD layers TIFF pages',
+    },
+    {
+      title: 'PDF to image and text',
+      href: '/pdf/',
+      markdown: '/pdf.md',
+      keywords:
+        'openPdfPages convert pdf page to png jpg render draw thumbnail extract read text words coordinates boxes search find pdf.js pdfjs mupdf pdfium poppler font scan ocr form',
     },
     ...tools.map(({ slug, title, keywords }) => ({ title, href: `/tools/${slug}/`, keywords })),
     {
