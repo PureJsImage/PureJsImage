@@ -1,0 +1,25 @@
+CHANGELOG.md
+  s_2e5ebeda0985de::t_99808fb0284b4c 12
+docs-astro/src/components/HomeTasks.astro
+  s_2e5ebeda0985de::t_68a5c12a3f9cea 13,30
+docs-astro/src/pages/index.astro
+  s_2e5ebeda0985de::t_d309c96ec46198 111,123,431,435,437
+tests/project-contract.test.ts
+  s_2e5ebeda0985de::t_1992ec97380fdd 229
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5001af45ac41f6dd5b26bb6860664d8cc5d49460",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
