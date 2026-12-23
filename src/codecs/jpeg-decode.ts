@@ -229,12 +229,21 @@ export const createJpegDecoder = async (
   source: ImageSource,
   limits: ImageLimits,
   options: Readonly<DecoderOptions> &
-    DecodeScalePlan & { clampChroma?: boolean; fullSizeTransform?: InverseDct } = {},
+    DecodeScalePlan & {
+      clampChroma?: boolean
+      pdfColorTransform?: 0 | 1
+      fullSizeTransform?: InverseDct
+    } = {},
   accelerations: readonly JpegAcceleration[] = [],
 ): Promise<ImageDecoder> => {
   const applyIcc = options.preserveIcc !== true
   const budget = options[jpegWorkingFrame]
-  const baseline = await parseBaselineJpegSource(source, applyIcc, !!budget)
+  const baseline = await parseBaselineJpegSource(
+    source,
+    applyIcc,
+    !!budget,
+    options.pdfColorTransform,
+  )
   if (baseline) {
     validateImageDimensions(baseline.width, baseline.height, 1, limits)
     if (budget) budget.check({ ...baseline, storage: 'bands' })
@@ -266,6 +275,7 @@ export const createJpegDecoder = async (
     options.tolerantDecoding === true,
     options[plannedDecodeScale],
     budget,
+    options.pdfColorTransform,
   )
   const header = budget?.header
   if (header) return header

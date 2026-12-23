@@ -715,6 +715,7 @@ export const parseBaselineJpegSource = async (
   source: ImageSource,
   applyIcc = true,
   budgeted = false,
+  pdfColorTransform?: 0 | 1,
 ): Promise<BaselineJpeg | undefined> => {
   const reader = new SourceReader(source)
   const signature = await reader.read(2)
@@ -809,7 +810,10 @@ export const parseBaselineJpegSource = async (
           acTable,
         })
       }
-      const jpegColorTransform = colorTransform(frame, adobeTransform)
+      const jpegColorTransform = colorTransform(
+        frame,
+        adobeTransform ?? (frame.components.length === 3 ? pdfColorTransform : undefined),
+      )
       const iccTransform = applyIcc ? createIccTransform(iccChunks, jpegColorTransform) : undefined
       return {
         source,
@@ -3676,6 +3680,7 @@ export const parseCoefficientJpegSource = async (
   tolerantDecoding = false,
   plannedScale?: DecodeScalePlan[typeof plannedDecodeScale],
   budget?: JpegFrameCheck,
+  pdfColorTransform?: 0 | 1,
 ): Promise<ProgressiveJpeg | undefined> => {
   let reader = new SourceReader(source)
   const signature = await reader.read(2)
@@ -3717,7 +3722,10 @@ export const parseCoefficientJpegSource = async (
         const { compact, ...render } = component
         return { ...render, quantization, coefficientStride: compact?.stride ?? 8 }
       })
-      const jpegColorTransform = colorTransform(frame, adobeTransform)
+      const jpegColorTransform = colorTransform(
+        frame,
+        adobeTransform ?? (frame.components.length === 3 ? pdfColorTransform : undefined),
+      )
       let iccTransform: JpegIccTransform | undefined
       if (applyIcc) {
         try {

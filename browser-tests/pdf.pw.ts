@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test'
 import { build } from 'esbuild'
+import sharp from 'sharp'
 import { sharedPdf } from '../tests/helpers/jbig2.ts'
-import { draw, gray, inkFigure, pdf } from '../tests/helpers/pdf.ts'
+import { draw, gray, inkFigure, pdf, streamObject } from '../tests/helpers/pdf.ts'
 
 test('opens a scanned PDF page from a local File', async ({ page, baseURL }) => {
   const { outputFiles } = await build({
@@ -34,10 +35,31 @@ test('opens a scanned PDF page from a local File', async ({ page, baseURL }) => 
       },
       [...file],
     )
+  const jpeg = await sharp({ create: { width: 2, height: 1, channels: 3, background: 'black' } })
+    .jpeg({ quality: 100, chromaSubsampling: '4:4:4' })
+    .toBuffer()
+  const direct = streamObject(
+    '/Subtype/Image/Width 2/Height 1/BitsPerComponent 8/ColorSpace/DeviceRGB' +
+      '/Filter/DCTDecode/DecodeParms<</ColorTransform 0>>',
+    jpeg.toString('latin1'),
+  )
+  expect(await pixelsOf(pdf(draw, direct))).toEqual([0, 128, 128, 0, 128, 128])
+  const tint = pdf(
+    draw,
+    gray(
+      '\0\xff',
+      '/ColorSpace [/Separation /Spot /DeviceGray <</FunctionType 2/Domain[0 1]/Range[.2 .8]/N 1>>]',
+    ),
+  )
+  expect(await pixelsOf(tint)).toEqual([51, 51, 51, 204, 204, 204])
   expect(await pixelsOf(lab)).toEqual([198, 79, 68, 0, 120, 170])
   expect(await pixelsOf(inkFigure())).toEqual([69, 175, 218, 7, 72, 117, 49, 51, 116, 223, 232, 10])
   for (const input of [
     pdf(),
+    pdf(
+      `/DeviceRGB cs 0 0 0 sc ${draw}`,
+      streamObject('/Subtype/Image/Width 2/Height 1/ImageMask true', '\x40'),
+    ),
     sharedPdf(),
     sharedPdf(true),
     pdf(draw, gray('\0\0', '/SMask 6 0 R /Mask[0 0]'), '', [gray('\xff\0')]),

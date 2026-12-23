@@ -71,7 +71,9 @@ purejsimage convert paper.pdf figure.png --dataset 4
   A damaged page and a page with a very large drawing do not stop the others. Some of
   their figures can be missing from the list.
 - The reader counts visible annotations and optional layers as drawings. Links
-  without a border and closed notes do not count. Open these pages in a PDF viewer to check which marks are visible.
+  without a border or appearance stream and separate Popup annotations do not count.
+  A closed text note can still have a visible icon. Open these pages in a PDF
+  viewer to check which marks are visible.
   A figure can include pixels that are hidden on the page.
 - `pdf.rebuilt` means the reader recovered damaged cross-reference data.
   Check the page and figure numbers before using them.
@@ -90,15 +92,20 @@ its hidden pixels are white. PNG and WebP keep the transparency. JPEG goes on wh
 and the sharpest layer. It includes page rotation, rectangular clips, strips,
 stencils, color keys and image masks. A scan must cover at least 90% of the
 page on a 64 by 64 sampling grid. Hidden OCR text in render mode 3 is allowed.
-With no choice, a single page opens as a scan. Several pages need a choice.
+With no choice, a single page opens if it qualifies as a scan. Several pages need a
+choice. The scan flag describes page layout. Decoding can still fail, for example
+on an unsupported color space. Stencils on scans can use DeviceGray, DeviceRGB or
+DeviceCMYK fill colors. Pattern fills need a PDF program.
 
 For JPEG figures, the reader repeats the last visible chroma sample at the edge.
-It applies the PDF decode values to gray JPEGs and uses the declared white point
-to convert Lab colors to sRGB.
+For three-component JPEGs, it honors an explicit PDF ColorTransform when the JPEG
+has no Adobe transform marker. It applies the PDF decode values to gray JPEGs and
+uses the declared white point to convert Lab colors to sRGB.
 
 JPEG rounding, JPEG 2000 reconstruction, color profiles and the way a viewer
 samples image edges can change the pixel values. Keep the PDF for the original
-samples. The reader handles one-ink Type 2 tint functions. More complex
+samples. The reader handles one-ink Type 2 tint functions
+with a 256-entry table. It clips the result to the function range when present. More complex
 DeviceN and Separation functions, skewed scans, tilted clips and general
 page graphics need a PDF program. So do scans with preblended masks and
 JPEG or JPEG 2000 pictures with a color key.
@@ -108,7 +115,8 @@ Inspection reads the file into memory. The default metadata budget for
 to limit how many bytes the reader can load.
 The reader limits input to 256 MiB, pages to 10,000, figures to 20,000 and a
 decoded image to 24 million pixels. It can read smaller JPEG and JPEG 2000
-levels and small regions of single pictures. Other scans can need a full RGB
+levels and small regions of single pictures. A small region of a Flate image can
+still require the entire decoded image and an RGB copy. Other scans can need a full RGB
 page, one decoded layer and its mask. The reader caches one decoded plane
 or strip. Split large files into smaller PDFs when a limit is reached.
 
