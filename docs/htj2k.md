@@ -47,9 +47,11 @@ or 4:2:2 subsampling as YCbCr in raw three-component streams and in JPH
 when color is marked unknown. Use JPH with explicit channel and color
 information for other layouts.
 
-The [JPEG 2000 limits](codecs/jpeg2000-codec-support.md) apply. A crop
-skips unrelated tiles. A reduced decode skips finer wavelet levels.
-A single large tile can still require full component planes. The HT
+The [JPEG 2000 limits](codecs/jpeg2000-codec-support.md) apply. A crop reads the
+whole compressed stream and its packet headers. The decoder reconstructs only
+the tiles that touch the crop. It keeps their component planes for one tile
+row at a time. A single large tile can still require full component planes
+even for a one-pixel crop. A reduced decode skips finer wavelet levels. The HT
 decoder reuses one block of up to 4,096 coefficients per tile component.
 
 HT and classic coding can differ by tile or component. If the file switches

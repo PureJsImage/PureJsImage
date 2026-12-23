@@ -47,7 +47,7 @@ export const formats: Record<string, Format> = {
     required: ['ImageMagick psd', 'ImageMagick layer'],
     guide: 'docs/psd.md',
     manifest: ['psd'],
-    claims: '398dc34b746ac6999b2441a3584facdddc866f2348ad57c1bc70d6905afdcdd3',
+    claims: '6516e90f051a64d6c85790e072426c31398a2a270bc65c736ab48a8b20ebab02',
     review: pending,
     async *read(file) {
       const source = new MemorySource(file)
@@ -165,7 +165,7 @@ export const formats: Record<string, Format> = {
     ],
     guide: 'docs/openexr.md',
     manifest: ['purejsimage/exr'],
-    claims: 'a41aca0f6574e4a559dc9afd95b604e2c90924e06f0352da253f83c6aa6dd855',
+    claims: 'a9fbde0f4443ddbebb2756cbba7066eb609f861ec2da127ec87249427afd9a4d',
     review: pending,
     read: (file) => scientific(exrReader, file),
     missing: /deep|DWAA|DWAB/i,
@@ -191,7 +191,7 @@ export const formats: Record<string, Format> = {
     required: ['OpenJPEG reversible', 'OpenJPEG irreversible'],
     guide: 'docs/htj2k.md',
     manifest: ['purejsimage/jp2', 'jpeg2000'],
-    claims: '651305c2020527f8d28b06d3b149b77d1a1913d67a6827616c55171a6819d054',
+    claims: '94e5cf5ebd49f0ebd2bdc97e9529c1c3db73ee0bcac0073084350162e925fbf4',
     review: pending,
     read: (file) => scientific(jp2Reader, file),
     missing: /Part 2|mixed blocks/i,

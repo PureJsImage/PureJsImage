@@ -43,9 +43,12 @@ await writeFile('preview.png', picture.bytes)
 Channel names are case sensitive. Use `'Z'` for depth or `'diffuse.R'` for the red channel
 of a layer with that name. A unique name selects its dataset. When several parts have the
 same name for a channel, pass a zero-based `dataset` too. Numeric channel indices are local
-to that dataset.
+to that dataset. Use names when comparing files. A new channel can change both the
+dataset number and the channel index.
 
-Each part has a dataset for each sample type and grid. HALF and FLOAT share a float32
+Each part has a dataset for each sample type and grid. Parts follow the file order. Within
+a part, the first channel of each group in the channel list sets the dataset order.
+HALF and FLOAT share a float32
 dataset when their sampling matches. UINT uses uint32. A channel sampled every other row
 and column has half the width and height. There are no invented samples between them.
 NaNs, infinities and signed zero survive a plane read. A point reports nonfinite samples
@@ -69,7 +72,9 @@ await doc.close?.()
 
 - Pixel (0, 0) starts at the data window. The point's position includes its file coordinates.
   The metadata gives both windows and the pixel aspect ratio. Display output uses square pixels.
-- Level 0 has full resolution. Pass `level` to select a smaller image. For ripmaps, the
+- Level 0 has full resolution. For a smaller level, select a channel and pass `level` in
+  the options, as in `openImage(file, { channel: 'R', level: 1 })`. The default RGB
+  picture uses level 0. For ripmaps, the
   horizontal level changes first. The metadata lists each pair as `[xLevel, yLevel]`.
 - For a small area use `extract(file, { channel: 'R', region: { x: 0, y: 0, width: 256, height: 256 } })`
   on an image at least that large. A URL needs a server that supports HTTP Range. The reader
