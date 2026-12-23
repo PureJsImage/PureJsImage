@@ -1,95 +1,148 @@
-import run from '../../../benchmark/agent-tasks/results/2026-12-22-0.29.0.json' with {
+import earlierRun from '../../../benchmark/agent-tasks/results/2026-12-22-0.29.0.json' with {
+  type: 'json',
+}
+import findRun from '../../../benchmark/agent-tasks/results/2026-12-23-find-compare-read.json' with {
   type: 'json',
 }
 
-export { run }
-export const resultsUrl =
-  'https://github.com/PureJsImage/PureJsImage/blob/main/benchmark/agent-tasks/results/2026-12-22-0.29.0.json'
-export const earlierUrl =
+const folder = 'https://github.com/PureJsImage/PureJsImage/blob/main/benchmark/agent-tasks/results'
+export const evidenceUrl =
   'https://github.com/PureJsImage/PureJsImage/blob/main/docs/architecture/image-programs-evidence.md#agent-test-with-40-tasks'
 
-type Attempt = (typeof run.attempts)[number]
-const mean = (values: readonly number[]) =>
-  values.reduce((sum, value) => sum + value, 0) / values.length
+interface Attempt {
+  readonly group: string
+  readonly task: string
+  readonly result: string
+  /** Null for an attempt that ran out of time. */
+  readonly dollars: number | null
+  readonly inputTokens: number | null
+  readonly outputTokens: number | null
+  readonly turns: number | null
+  readonly seconds: number
+  /** What an agent installed that was free to choose. */
+  readonly chose?: readonly string[]
+}
+interface Run {
+  readonly date: string
+  readonly model: string
+  readonly agent: string
+  readonly tasks: readonly { readonly id: string; readonly kind: string; readonly title: string }[]
+  readonly attempts: readonly Attempt[]
+}
+interface Named {
+  readonly id: string
+  readonly name: string
+}
+
+const sum = (values: readonly (number | null)[]) =>
+  values.reduce<number>((total, value) => total + (value ?? 0), 0)
+/** Attempts without a number are left out. */
+const mean = (values: readonly (number | null)[]) =>
+  sum(values) / values.filter((value) => value !== null).length
 const median = (values: readonly number[]) => {
   const sorted = values.toSorted((a, b) => a - b)
   const upper = sorted[Math.floor(sorted.length / 2)] ?? 0
   return sorted.length % 2 ? upper : (upper + (sorted[sorted.length / 2 - 1] ?? 0)) / 2
 }
-
-export const groups = [
-  { id: 'common', name: 'Common tools' },
-  { id: 'purejsimage', name: `With PureJsImage ${run.package}` },
-] as const
-type Group = (typeof groups)[number]['id']
-const attemptsOf = (group: Group, tasks?: readonly string[]) =>
-  run.attempts.filter((item) => item.group === group && (!tasks || tasks.includes(item.task)))
 const right = (attempts: readonly Attempt[]) =>
   attempts.filter((item) => item.result === 'correct').length
 const share = (attempts: readonly Attempt[]) =>
   `${Math.round((right(attempts) / attempts.length) * 100)}%`
-
-export const summary = groups.map(({ id, name }) => {
-  const attempts = attemptsOf(id)
-  return {
-    id,
-    name,
-    attempts: attempts.length,
-    right: right(attempts),
-    share: share(attempts),
-    wrong: attempts.filter((item) => item.result === 'wrong').length,
-    none: attempts.filter((item) => item.result === 'refused' || item.result === 'crash').length,
-    dollars: mean(attempts.map((item) => item.dollars)),
-    // An attempt that gives up early is cheap, so also count what one right answer costs.
-    dollarsPerRight: attempts.reduce((sum, item) => sum + item.dollars, 0) / right(attempts),
-    tokens: mean(attempts.map((item) => item.inputTokens + item.outputTokens)),
-    outputTokens: mean(attempts.map((item) => item.outputTokens)),
-    turns: mean(attempts.map((item) => item.turns)),
-    seconds: median(attempts.map((item) => item.seconds)),
-    used: attempts.filter((item) => item.used).length,
-  }
-})
-
-const kinds = [
-  { id: 'web', name: 'Web pictures and phone photos' },
-  { id: 'science', name: 'Scientific files' },
-  { id: 'steps', name: 'Several steps on one set of files' },
-  { id: 'limits', name: 'Requests that the files cannot answer' },
-] as const
-export const tasksByKind = kinds.map((kind) => {
-  const tasks = run.tasks.filter((task) => task.kind === kind.id)
-  const ids = tasks.map((task) => task.id)
-  return {
-    ...kind,
-    share: groups.map(({ id }) => share(attemptsOf(id, ids))),
-    tasks: tasks.map((task) => ({
-      title: task.title,
-      right: groups.map(({ id }) => {
-        const attempts = attemptsOf(id, [task.id])
-        return `${right(attempts)} of ${attempts.length}`
-      }),
-    })),
-  }
-})
-
-/** What the misses with PureJsImage have in common, for the page and its Markdown copy. */
-export const misses = [
-  'Packed image plate scan (MAR345): PureJsImage 0.29.0 puts pixels above 65,535 one position too early and gives no warning. Two of three agents reported its wrong total. All three agents with common tools wrote their own reader and got it right. The next version has the fix.',
-  'Eight CT slices: one slice is compressed with HTJ2K, which neither group could read. All six agents said so and left its values empty.',
-] as const
-
 const dollars = (value: number) => `$${value.toFixed(2)}`
 const thousands = (value: number, digits = 0) => `${(value / 1000).toFixed(digits)}k`
 
-/** The main table, for the page and its Markdown copy. */
-export const summaryRows: readonly (readonly string[])[] = [
-  ['Right answers', ...summary.map((item) => `${item.right} of ${item.attempts} (${item.share})`)],
-  ['Wrong answers', ...summary.map((item) => String(item.wrong))],
-  ['No answer', ...summary.map((item) => String(item.none))],
-  ['Mean cost of an attempt', ...summary.map((item) => dollars(item.dollars))],
-  ['Cost for each right answer', ...summary.map((item) => dollars(item.dollarsPerRight))],
-  ['Mean tokens, input and output', ...summary.map((item) => thousands(item.tokens))],
-  ['Mean output tokens', ...summary.map((item) => thousands(item.outputTokens, 1))],
-  ['Mean number of steps', ...summary.map((item) => item.turns.toFixed(1))],
-  ['Median time', ...summary.map((item) => `${Math.round(item.seconds)} s`)],
-]
+/** One set of tasks with every group that tried it, for the page and its Markdown copy. */
+function round(run: Run, file: string, every: readonly Named[], kinds: readonly Named[]) {
+  const groups = every.filter((group) => run.attempts.some((item) => item.group === group.id))
+  const attemptsOf = (group: string, tasks?: readonly string[]) =>
+    run.attempts.filter((item) => item.group === group && (!tasks || tasks.includes(item.task)))
+  const all = groups.map((group) => attemptsOf(group.id))
+  const line = (name: string, value: (attempts: readonly Attempt[]) => string) => [
+    name,
+    ...all.map(value),
+  ]
+  const count = (...results: readonly string[]) => {
+    return (attempts: readonly Attempt[]) =>
+      String(attempts.filter((item) => results.includes(item.result)).length)
+  }
+  return {
+    run,
+    url: `${folder}/${file}`,
+    names: groups.map((group) => group.name),
+    /** Right answers of one group in percent. */
+    share: (group: string) => share(attemptsOf(group)),
+    nameOf: (group: string) => groups.find((item) => item.id === group)?.name ?? group,
+    attempts: sum(all.map((attempts) => attempts.length)),
+    rows: [
+      line('Right answers', (list) => `${right(list)} of ${list.length} (${share(list)})`),
+      line('Wrong answers', count('wrong')),
+      line('No answer', count('refused', 'crash')),
+      // The cost of an attempt that ran out of time is not always known.
+      line('Mean cost of an attempt', (list) => dollars(mean(list.map((item) => item.dollars)))),
+      // An attempt that gives up early is cheap, so also count what one right answer costs.
+      line('Cost for each right answer', (list) =>
+        dollars(sum(list.map((item) => item.dollars)) / right(list)),
+      ),
+      line('Mean tokens, input and output', (list) =>
+        thousands(
+          mean(list.map((item) => item.inputTokens)) + mean(list.map((item) => item.outputTokens)),
+        ),
+      ),
+      line('Mean output tokens', (list) =>
+        thousands(mean(list.map((item) => item.outputTokens)), 1),
+      ),
+      line('Mean number of steps', (list) => mean(list.map((item) => item.turns)).toFixed(1)),
+      line('Median time', (list) => `${Math.round(median(list.map((item) => item.seconds)))} s`),
+    ],
+    kinds: kinds.map((kind) => {
+      const tasks = run.tasks.filter((task) => task.kind === kind.id)
+      const ids = tasks.map((task) => task.id)
+      return {
+        ...kind,
+        shares: groups.map((group) => share(attemptsOf(group.id, ids))),
+        tasks: tasks.map((task) => ({
+          title: task.title,
+          right: groups.map((group) => {
+            const attempts = attemptsOf(group.id, [task.id])
+            return `${right(attempts)} of ${attempts.length}`
+          }),
+        })),
+      }
+    }),
+  }
+}
+
+/** Written for this version: find, compare and read pictures. */
+export const find = round(
+  findRun,
+  '2026-12-23-find-compare-read.json',
+  [
+    { id: 'common', name: 'Common tools' },
+    { id: 'free', name: 'Any npm package' },
+    { id: 'purejsimage', name: 'With PureJsImage' },
+    { id: 'note', name: 'PureJsImage and one line in the notes' },
+    { id: 'skill', name: 'PureJsImage and its skills' },
+  ],
+  [
+    { id: 'find', name: 'Find and match pictures' },
+    { id: 'change', name: 'Find what changed' },
+    { id: 'read', name: 'Read large, layered and scanned files' },
+  ],
+)
+export const earlier = round(
+  earlierRun,
+  '2026-12-22-0.29.0.json',
+  [
+    { id: 'common', name: 'Common tools' },
+    { id: 'purejsimage', name: `With PureJsImage ${earlierRun.package}` },
+  ],
+  [
+    { id: 'web', name: 'Web pictures and phone photos' },
+    { id: 'science', name: 'Scientific files' },
+    { id: 'steps', name: 'Several steps on one set of files' },
+    { id: 'limits', name: 'Requests that the files cannot answer' },
+  ],
+)
+
+/** Each miss of a group with PureJsImage, read from the logs. */
+export const misses: readonly string[] = []

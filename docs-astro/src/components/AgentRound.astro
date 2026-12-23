@@ -1,0 +1,48 @@
+---
+import type { find } from '../data/agent-benchmark.ts'
+import TableWrap from './TableWrap.astro'
+
+/** The tables of one set of tasks. `id` keeps the anchors of two sets apart. */
+interface Props {
+  id: string
+  round: typeof find
+}
+const { id, round } = Astro.props
+---
+
+<TableWrap>
+  <table>
+    <thead><tr><th scope="col">Measured</th>{round.names.map((name) => <th scope="col">{name}</th>)}</tr></thead>
+    <tbody>{round.rows.map(([name, ...values]) => <tr><th scope="row">{name}</th>{values.map((value) => <td>{value}</td>)}</tr>)}</tbody>
+  </table>
+</TableWrap>
+<p>These numbers show how many attempts at each task gave the right answer.</p>
+{round.kinds.map((kind) => <>
+  <h3 id={`${id}-${kind.id}`}>{kind.name}</h3>
+  <TableWrap>
+    <table>
+      <thead><tr><th scope="col">Task</th>{round.names.map((name) => <th scope="col">{name}</th>)}</tr></thead>
+      <tbody>
+        {kind.tasks.map((task) => <tr><th scope="row">{task.title}</th>{task.right.map((value) => <td>{value}</td>)}</tr>)}
+        <tr><th scope="row">All</th>{kind.shares.map((value) => <td><strong>{value}</strong></td>)}</tr>
+      </tbody>
+    </table>
+  </TableWrap>
+</>)}
+
+<style>
+  /* On a phone the table scrolls sideways instead of breaking words. */
+  th,
+  td {
+    min-width: 7.5rem;
+    overflow-wrap: normal;
+    word-break: normal;
+  }
+  tbody th {
+    color: inherit;
+    font-size: inherit;
+    font-weight: 600;
+    letter-spacing: normal;
+    text-transform: none;
+  }
+</style>
