@@ -1200,3 +1200,18 @@ it('gives no warning about pages when grouping ordinary photos', async () => {
   expect(report.failed).toEqual([])
   expect(report.notes).toEqual([])
 })
+
+it('does not combine pages of two paths with the same name', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'copies-'))
+  try {
+    const a = join(root, 'a.tif')
+    const b = join(root, 'b.tif')
+    await writeFile(a, stackTiff(2, 16, (i, data) => data.fill(i)))
+    await writeFile(b, stackTiff(2, 24, (i, data) => data.fill(i)))
+    const page = (input: string, frame: number) => ({ file: { name: 'same.tif', input }, frame })
+    await expect(findCopies([page(a, 0), page(b, 1)])).rejects.toThrow('different name')
+    expect((await findCopies([page(a, 0), page(a, 1)])).files).toHaveLength(2)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})

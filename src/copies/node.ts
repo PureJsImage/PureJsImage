@@ -22,6 +22,7 @@ async function local(file: string, source: FileSource, index?: string) {
   return {
     file,
     source,
+    listed: source.path,
     stamp: info ? [info.dev, info.ino, info.mtimeNs, info.ctimeNs, source.size].join('/') : '',
   }
 }

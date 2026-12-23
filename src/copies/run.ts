@@ -35,7 +35,7 @@ import { type Address, type CopyOptions, type CopyReport, type Entry, entryLimit
 export interface Input extends CollectionSource {
   file: string
   stamp: string
-  listed?: Listed
+  listed?: Listed | string
   only?: Address[]
 }
 export function checkInput(files: unknown, options: CopyOptions & { of?: unknown }) {
