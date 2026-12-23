@@ -70,9 +70,11 @@ test('one HTML file from disk opens a map and asks for no other file', async ({
 test('the examples of the guide work as written', async ({ page }, testInfo) => {
   const guide = await readFile('docs/browser-support.md', 'utf8')
   const [, section = ''] = guide.split('## Build a page that is one file')
-  const [app = '', mapToPng = ''] = [...section.matchAll(/```js\n(.*?)```/gsu)].map(
-    ([, code]) => code,
-  )
+  const examples = [...section.matchAll(/```js\n(.*?)```/gsu)].map(([, code]) => code)
+  const app = examples.find((code) => code?.includes('createTools('))
+  const mapToPng = examples.find((code) => code?.includes('function mapToPng('))
+  const thumbnail = examples.find((code) => code?.includes('function thumbnail('))
+  if (!app || !mapToPng || !thumbnail) throw new Error('Missing example in the browser guide')
   const markup = /```html\n(.*?)```/su.exec(section)?.[1] ?? ''
   const bundle = async (contents: string) => {
     const { outputFiles } = await build({
@@ -120,4 +122,27 @@ test('the examples of the guide work as written', async ({ page }, testInfo) => 
   await page.goto(pathToFileURL(html).href)
   await page.setInputFiles('input', map)
   await expect(page.locator('p')).toHaveText('[60,[255,255,255,255],[0,0,0,255]]')
+
+  const resize = await bundle(`${thumbnail}
+    document.querySelector('input').onchange = async ({ target }) => {
+      const { bytes } = await thumbnail(target.files[0])
+      const picture = await createImageBitmap(new Blob([bytes]))
+      document.querySelector('p').textContent = String(picture.width)
+    }`)
+  await writeFile(
+    html,
+    markup.replace(/\/\*.*?\*\//u, () => resize),
+  )
+  await page.goto(pathToFileURL(html).href)
+  const png = await page.evaluate(async () => {
+    const canvas = new OffscreenCanvas(320, 160)
+    canvas.getContext('2d')?.fillRect(0, 0, 320, 160)
+    return Array.from(new Uint8Array(await (await canvas.convertToBlob()).arrayBuffer()))
+  })
+  await page.setInputFiles('input', {
+    name: 'image.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(png),
+  })
+  await expect(page.locator('p')).toHaveText('160')
 })
