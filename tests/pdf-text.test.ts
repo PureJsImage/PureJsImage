@@ -331,3 +331,13 @@ it('follows the main direction when page rotation makes a margin label horizonta
   )
   expect(strings(page)).toEqual(['Main title', 'side'])
 })
+
+it('charges CID width tables to the working limit when reading text', async () => {
+  const resources =
+    '/Font<</F<</Subtype/Type0/Encoding/Identity-H/DescendantFonts[<</W[2 [600]]>>]>>>>'
+  const paper = await openPdfPages(pageFile('BT /F 12 Tf 10 60 Td <0002> Tj ET', resources))
+  await expect(paper.text(1, { limits: { maxWorkingBytes: 100000 } })).rejects.toMatchObject({
+    code: 'LIMIT_EXCEEDED',
+  })
+  paper.close()
+})

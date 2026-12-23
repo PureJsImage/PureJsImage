@@ -126,7 +126,7 @@ export async function program(
     if (!(value instanceof Map)) return
     let found = fonts.get(value)
     if (!found) {
-      found = await openPageFont(file, value, options, !!reader, reader ? undefined : room)
+      found = await openPageFont(file, value, options, !!reader, room)
       fonts.set(value, found)
     }
     return found
