@@ -175,22 +175,21 @@ Timings never decide which tests run.
 
 ### Which checks will my change run?
 
-Run `node scripts/ci-scope.ts` with Node.js 26. It compares the last recorded
-commit with HEAD. Without a saved list it shows a full run. To use a list from
-another directory, run `node scripts/ci-scope.ts path/to/store.json`.
+Commit your edit and run these commands with Node.js 26:
 
-On main, CI records the files each test reads. A pull request runs tests that
-read a changed file or searched a changed folder. The job summary lists the
-matches, skipped tests and estimated time saved. New tests always run.
-Dependency, compiler, test setting and recorder changes run everything.
-A version or script edit selects tests that read the package file.
-The [guide](docs/ci.md) explains the browser and corpus checks.
+```sh
+gh run download --name check-store --dir .ci
+node scripts/ci-scope.ts
+```
 
-CI always checks generated files, types, style and docs. Changes to the core,
-tests or packages also run selected tests on Node.js 22 and 24. Nightly runs,
-manual runs and version tags check everything. Only main updates the list.
-After a merge, CI can reuse successful checks when the tested tree and both
-parents match. Main records the selected tests again and builds the site itself.
+On main, CI records the files that each test reads. A pull request runs the tests that read a
+changed file or searched a changed folder. The summary of the **Select checks** job names the file
+that selected each test. New tests always run. A change of a dependency, the compiler or the
+selection runs everything. The [guide](docs/ci.md) explains the browser and corpus checks.
+
+CI always checks generated files, types, style and docs. An edit in `src/` or `tests/` also runs
+the selected tests on Node.js 22 and 24. Nightly runs, manual runs and version tags check
+everything. Only a push to main updates the list.
 
 If a packed guide changes size, run `npm run size` and `npm run documentation:write`.
 Commit the generated files with your edit.

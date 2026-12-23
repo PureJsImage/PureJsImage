@@ -2,38 +2,64 @@
 
 ## Quick Answer
 
-Use Node.js 26 in a checkout of the repository. To see the tests for the current commit, run
+Open **Select checks** in the GitHub Actions run of your pull request. Its summary names each test
+that runs and the changed file that selected it. To get the same list before you push, commit your
+edit and run these commands with Node.js 26:
 
 ```sh
+gh run download --name check-store --dir .ci
 node scripts/ci-scope.ts
 ```
 
-Without a saved list, the output includes `No usable store` and every test.
-If you have the main run's cache file, pass its path as the first argument.
-The command compares commits. It ignores uncommitted edits.
+The first command downloads the list that main saved last. Without it, the second command shows
+`No usable store` and every test. It compares commits, so it ignores uncommitted edits.
 
-## Read the job summary
+## How a test is selected
 
-Open **Select checks** on the Actions run. Each line pairs a test with a file that selected it.
-A directory search can select a test when you add a file. A failed lookup can select a test
-when you create the missing file. A rename counts as a deletion and an addition.
-Expand **Skipped checks** to see what did not run. The time estimate adds up the durations
-of the skipped test files. Several workers can run at once, so the pull request usually
-saves less time on the clock.
+On main, CI records the files that each test reads. A pull request runs a test again when one of
+those files changed. This table shows what counts as a read.
 
-Vitest records loaded modules and file reads. The browser list groups requests by spec and
-browser, including requests from workers. A JavaScript bundle can contain several readers.
-Changing one of them selects tests that requested the bundle. If CI cannot map a script to
-its inputs, it includes the test on every change to `src`.
+| The test | A change that selects it |
+| --- | --- |
+| loads a module or reads a file | an edit, a new name or a deletion of that file |
+| lists or searches a folder | also a new file in that folder |
+| looks for a file that does not exist | a new file with that name |
+| starts a Node.js program or a worker | the same rules, for that program |
+| starts another program in the checkout | every change, unless the recorder knows the program |
+| opens a page in a browser | the sources of the page, and the modules that the browser ran |
 
-The corpus programs, integration consumers and benchmark type checks use the folder lists
-in `scripts/ci-select.ts`. Every run checks generated files, types, style and the built guides.
-CodeQL checks source changes.
+New tests always run. A change of a dependency, the compiler, the npm scripts `build`, `test:all` or
+`browser:test`, `ci.yml` or a `scripts/ci-*.ts` file runs everything.
+
+One browser bundle can contain every reader. While main records, each module that loads on use
+writes its name to the console when it runs. So an edit of the PDF reader selects the browser tests
+that opened a PDF, and not each test that loaded the bundle.
+
+## Checks without a record
+
+Some checks do not run in Vitest or Playwright. `scripts/ci-select.ts` follows the imports of their
+programs instead.
+
+| Check | What selects it |
+| --- | --- |
+| Imazen corpus | the codec of that format, or the code that all codecs share |
+| JPEG XL smoke | the JPEG XL codec, its fixtures and its benchmark programs |
+| Integrations | `packages/`, and the sources of the exports that they use |
+| Benchmark types | the harnesses of the two benchmark lanes and the types that they use |
+| Measurement demos | the website, `src/analysis/` and `src/scientific/` |
+| Package on Node 22 and 24 | the programs that build and check the package |
+| CodeQL | any JavaScript, TypeScript or Astro file |
+
+Every run checks generated files, types, style and the built website. An edit in `src/` or `tests/`
+runs its tests on Node.js 22 and 24 too.
 
 ## Keep the list current
 
-Only main in the upstream repository saves the list. A nightly run replaces it.
-After a merge, main records the selected tests again and keeps the other entries.
-Pull requests read the list. A missing or damaged list, an unrelated commit or a change
-to the recorder triggers a full run. If a nightly run catches a failure that selection
-missed, add a regression test for that read before narrowing the selection again.
+Only a push to main saves the list. It replaces the records of the tests that ran, and keeps the
+others. If a job fails or is cancelled, the older list stays, and the next run compares with that
+older commit. Pull requests only read the list. If it is missing or damaged, or if its commit is
+gone, everything runs.
+
+The nightly run, a manual run and a version tag run everything. If the nightly run fails on a test
+that a pull request skipped, the recorder missed a read. Add that read to `tests/ci-record.test.ts`
+or `tests/ci-bundles.test.ts` first, and then repair the recorder.
