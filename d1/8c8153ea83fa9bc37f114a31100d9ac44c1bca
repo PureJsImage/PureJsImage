@@ -1,0 +1,21 @@
+src/pdf-pages/path.ts
+  s_2777d2dedcc6b2::t_8c854a46d23d95 51
+tests/pdf-paint.test.ts
+  s_2777d2dedcc6b2::t_8136d01404d9f0 288-292
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d18c8153ea83fa9bc37f114a31100d9ac44c1bca",
+  "prompts": {},
+  "sessions": {
+    "s_2777d2dedcc6b2": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a3f7-0597-74f3-a0ae-5ccd41932117",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
