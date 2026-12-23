@@ -176,7 +176,7 @@
   "package": {
     "name": "purejsimage",
     "version": "0.29.0",
-    "unpackedPackageBytes": 20781682,
+    "unpackedPackageBytes": 20781983,
     "productionPackageCount": 1
   },
   "schemaVersion": 3,
@@ -1713,7 +1713,7 @@
       "minifiedJsBytes": 9226,
       "name": "Convert API initial chunk",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 3648
+      "brotliBytes": 3649
     },
     {
       "category": "purejsimage-entry",
@@ -1722,13 +1722,13 @@
         "packageExports": ["purejsimage/blocks"],
         "sourceEntries": ["./src/blocks/index.ts"]
       },
-      "gzipBytes": 3073,
+      "gzipBytes": 3074,
       "id": "blocks",
       "implementation": "package-core",
       "minifiedJsBytes": 6754,
       "name": "Blocks API initial chunk",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 2761
+      "brotliBytes": 2733
     },
     {
       "category": "purejsimage-entry",
@@ -4047,13 +4047,13 @@
         "packageExports": ["purejsimage/codecs/avif"],
         "sourceEntries": ["./src/index.ts", "./src/codec-entries/avif.ts"]
       },
-      "gzipBytes": 271744,
+      "gzipBytes": 271740,
       "id": "codec-avif",
       "implementation": "pure-javascript",
-      "minifiedJsBytes": 702507,
+      "minifiedJsBytes": 702501,
       "name": "Core + AVIF",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 227290
+      "brotliBytes": 227437
     },
     {
       "category": "purejsimage-entry",
@@ -4153,13 +4153,13 @@
         "packageExports": ["purejsimage/codecs/web"],
         "sourceEntries": ["./src/index.ts", "./src/codec-entries/web.ts"]
       },
-      "gzipBytes": 369229,
+      "gzipBytes": 369225,
       "id": "codecs-web",
       "implementation": "pure-javascript",
-      "minifiedJsBytes": 967447,
+      "minifiedJsBytes": 967441,
       "name": "Core + common web codecs",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 304542
+      "brotliBytes": 304467
     },
     {
       "category": "purejsimage-entry",
@@ -4184,13 +4184,13 @@
         "packageExports": ["purejsimage/codecs/all"],
         "sourceEntries": ["./src/index.ts", "./src/codec-entries/all.ts"]
       },
-      "gzipBytes": 658506,
+      "gzipBytes": 658503,
       "id": "codecs-all",
       "implementation": "pure-javascript",
-      "minifiedJsBytes": 1825493,
+      "minifiedJsBytes": 1825487,
       "name": "Core + all stable codecs",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 529112
+      "brotliBytes": 528929
     },
     {
       "category": "competitor",
@@ -4229,13 +4229,13 @@
       "entry": {
         "packageExports": ["purejsimage/codecs/all"]
       },
-      "gzipBytes": 658506,
+      "gzipBytes": 658503,
       "id": "purejsimage-all",
       "implementation": "pure-javascript",
-      "minifiedJsBytes": 1825493,
+      "minifiedJsBytes": 1825487,
       "name": "PureJsImage (all stable codecs)",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 529112
+      "brotliBytes": 528929
     },
     {
       "category": "competitor",

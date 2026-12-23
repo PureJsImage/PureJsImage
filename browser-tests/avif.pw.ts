@@ -272,6 +272,35 @@ test('re-encodes an AVIF range that the browser plays with the requested delays'
   }
 })
 
+test('tells the browser how often an AVIF animation repeats', async ({ page, browserName }) => {
+  test.skip(browserName === 'webkit', 'WebKit can leave the count out, and counts plays on a Mac')
+  const bytes = await readFile('test-fixtures/avif/independent.avif')
+  const repeats = await page.evaluate(
+    async (input) => {
+      const images = library.createImageLibrary([avif.avifCodec])
+      const source = await images.open(Uint8Array.from(input), {
+        animated: true,
+        frameRange: { start: 0, count: 2 },
+      })
+      const counts = []
+      for (const loop of [1, 2, 0]) {
+        const data = await source.encode('avif', { loop }).toUint8Array()
+        const decoder = new ImageDecoder({
+          type: 'image/avif',
+          data: Uint8Array.from(data),
+          preferAnimation: true,
+        })
+        await decoder.tracks.ready
+        counts.push(decoder.tracks.selectedTrack?.repetitionCount)
+        decoder.close()
+      }
+      return counts
+    },
+    [...bytes],
+  )
+  expect(repeats).toEqual([0, 1, Number.POSITIVE_INFINITY])
+})
+
 test('seeks a warped AVIF frame and writes a grid across the image edges', async ({ page }) => {
   const bytes = await readFile('test-fixtures/avif/rotation-motion.avif')
   const { pixels, encoded } = await page.evaluate(

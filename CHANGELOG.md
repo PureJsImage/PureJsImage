@@ -13,6 +13,8 @@ All notable changes to PureJsImage are documented in this file.
 
 - Name the file to open on a Mac too, when the input is one part of a pair such as `moon.IMG` and
   `moon.LBL`. On a disk that ignores upper and lower case, the error gave only a general message.
+- Play an animated AVIF once in browsers when it is written with `loop: 1`, or made from an animation
+  that plays once. Chrome and Firefox repeated these files forever.
 
 ## [0.29.0] - 2026-12-22
 
