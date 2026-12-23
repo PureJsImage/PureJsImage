@@ -436,6 +436,7 @@ it('keeps punctuation in half-width code and separates neighboring cells', async
     '/Font<</F<</BaseFont/Courier/FirstChar 46/Widths[500 500 500 500 500 500 500 500 500 500 500 500 500]>>>>',
   )
   expect(strings(page)).toEqual(['2:6 0.5'])
+  expect(page.notes.join()).toContain('word breaks')
 })
 
 it('reads short truth values and check marks by row', async () => {
@@ -470,13 +471,12 @@ it('reads a table in one column separately from prose beside it', async () => {
   ])
 })
 
-it('reads a mark placed after a letter, named ligatures and a spaced ellipsis', async () => {
+it('reads a mark after a letter and a named ligature', async () => {
   const page = await read(
     'BT /F 8 Tf 5 70 Td [(e) 600 <c2> (X) -350 (.) -160 (.) -160 (.)] TJ ET',
     font.replace('/Courier', '/Courier/Encoding<</Differences[88 /f_f_i]>>'),
   )
-  expect(strings(page)).toEqual(['éffi ...'])
-  expect(page.notes.join()).toContain('word breaks')
+  expect(strings(page)).toEqual(['éffi . . .'])
 })
 
 it('warns about inferred math signs, private glyphs and control bytes', async () => {
@@ -487,4 +487,26 @@ it('warns about inferred math signs, private glyphs and control bytes', async ()
   expect(strings(page)).toEqual(['=��'])
   expect(page.notes.join()).toContain('character map')
   expect(page.notes.join()).toContain('Unknown letter')
+})
+
+it('keeps a single amount with its label in a two-column table', async () => {
+  const page = await read(
+    'BT /F 8 Tf 5 80 Td (West) Tj 50 0 Td (-12,5%) Tj -50 -15 Td (East) Tj 50 0 Td (+3,2%) Tj ET',
+  )
+  expect(strings(page)).toEqual(['West -12,5%', 'East +3,2%'])
+})
+
+it('places a zero-width combining mark on the preceding dotless i', async () => {
+  const page = await read(
+    'BT /F 10 Tf 5 80 Td [(GarcX) -150 (Y) 150 (a)] TJ ET',
+    '/Font<</F<</BaseFont/Courier/FirstChar 88/Widths[240 0]/Encoding<</Differences[88 /dotlessi /uni0301]>>>>>>',
+  )
+  expect(strings(page)).toEqual(['García'])
+})
+
+it('reads a page number after leader dots and keeps an infix sign separate', async () => {
+  const page = await read(
+    'BT /F 10 Tf 5 80 Td (....) Tj 2.4 Tc [(.) (1) 240 (2)] TJ 0 Tc 0 -20 Td [(3) -160 (+) -160 (7)] TJ ET',
+  )
+  expect(strings(page)).toEqual(['..... 12', '3 + 7'])
 })

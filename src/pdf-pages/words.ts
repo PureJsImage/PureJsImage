@@ -131,7 +131,7 @@ function words(letters: Letter[], warn: (message: string) => void, mixed = false
       last &&
       /\p{L}$/u.test(last.text) &&
       Math.abs(last.base - a.base) < 0.35 * a.size &&
-      Math.abs(last.end - a.end) < 0.1 * a.size
+      Math.abs(last.end - a.end) < (accent < 0 ? 0.2 : 0.1) * a.size
     ) {
       last.text = (last.text.replace(/ı$/u, 'i') + mark).normalize('NFC')
       bound(last.text.length <= 8192)
@@ -162,7 +162,13 @@ function words(letters: Letter[], warn: (message: string) => void, mixed = false
         const dot = last.dx * b.dx + last.dy * b.dy
         const cross = last.dx * b.dy - last.dy * b.dx
         const rise = Math.abs(b.base * dot + b.start * cross - last.base)
-        const gap = b.start * dot - b.base * cross - last.end - last.space
+        const distance = b.start * dot - b.base * cross - last.end
+        // A writer can cancel character spacing with TJ, for example after
+        // the dots before a page number in a table of contents.
+        const gap =
+          last.space && (Math.abs(distance) < 0.1 * b.size || last.text.endsWith('..'))
+            ? distance
+            : distance - last.space
         const same = Math.abs(last.size - b.size) < 0.1 * b.size
         const small =
           b.size < 0.87 * last.size &&
@@ -202,8 +208,10 @@ function words(letters: Letter[], warn: (message: string) => void, mixed = false
           (gap < 0.11 * b.size && Math.abs(b.end - b.start - 0.5 * b.size) < 0.001 * b.size) ||
           (gap < 0.21 * b.size &&
             ((b.text === '%' && /\d$/u.test(last.text)) ||
-              ((b.text === '.' || b.text === '·') && last.text.endsWith(b.text)) ||
-              (/^[+−-]$/u.test(last.text) && /^\d/u.test(b.text) && gap < 0.18 * b.size)))
+              (/^[+−-]$/u.test(last.text) &&
+                /^\d/u.test(b.text) &&
+                gap < 0.18 * b.size &&
+                Math.abs(last.start - (result.at(-2)?.end ?? Infinity)) > 0.25 * b.size)))
         if (
           (small && b.raised) ||
           caps ||

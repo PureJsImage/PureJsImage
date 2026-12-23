@@ -28,6 +28,12 @@ export function columns(rows: Letter[][], depth = 0): Letter[][] {
       header[0] &&
       Math.abs(row[0].start - header[0].start) < row[0].size
     if (
+      (count === 1 &&
+        row.length === 2 &&
+        row[0] &&
+        row[1] &&
+        row[1].start - row[0].end > 0.84 * row[1].size &&
+        /^[+−-]?\d[\d,.]*%?$/u.test(row[1].text)) ||
       (count >= 2 && (count * 3 >= row.length || count >= 4 || aligned)) ||
       (row.length >= 3 && row.every((w) => /^[A-Z]$/u.test(w.text)))
     ) {
