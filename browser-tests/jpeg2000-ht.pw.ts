@@ -37,3 +37,19 @@ test('reduces an HTJ2K image with an odd origin', async ({ page }) => {
   )
   expect(result).toEqual([25, 32, 52, 59])
 })
+
+test('reads an HT stream with profile 3', async ({ page }) => {
+  await loadBundles(page, { jp2: 'src/codec-entries/jpeg2000.ts' })
+  const input = await readFile('tests/fixtures/htj2k/tiny.jhc')
+  input.writeUInt16BE(0x4003, 6)
+  const result = await page.evaluate(
+    async (bytes) => {
+      const decoder = jp2.createJpeg2000CodestreamDecoder(Uint8Array.from(bytes))
+      const output: number[] = []
+      for await (const block of decoder.decode()) output.push(...block.data)
+      return output
+    },
+    [...input],
+  )
+  expect(result).toEqual([1, 2, 3, 4])
+})

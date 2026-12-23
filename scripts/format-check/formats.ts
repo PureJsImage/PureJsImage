@@ -1,0 +1,263 @@
+import { psdCodec } from '../../src/codec-entries/psd.ts'
+import { openPsd } from '../../src/codecs/psd.ts'
+import { readPsdFile, readResource, resource, unicodeString } from '../../src/codecs/psd-file.ts'
+import { listPictures } from '../../src/codecs/psd-pictures.ts'
+import { defaultImageLimits } from '../../src/limits.ts'
+import { openPdf } from '../../src/readers/pdf.ts'
+import { dngReader } from '../../src/scientific/readers/dng.ts'
+import { exrReader } from '../../src/scientific/readers/exr.ts'
+import { jp2Reader } from '../../src/scientific/readers/jp2.ts'
+import { MemorySource } from '../../src/source.ts'
+import type { Oracle } from './oracle.ts'
+import { picture, planes, type Reader, scientific } from './pixels.ts'
+
+export interface Format {
+  extensions: string[]
+  family: string
+  required: string[]
+  emptyInventory?: string
+  guide: string
+  manifest: string[]
+  claims: string
+  tests: Record<string, Record<string, string>>
+  review: { date: string; plan: string; clear: boolean }
+  read: Reader
+  missing: RegExp
+  huge: () => Promise<Uint8Array>
+  writer: (o: Oracle) => Promise<string>
+  compare: (o: Oracle) => Promise<void>
+}
+const pending = {
+  date: '2026-12-22',
+  plan: 'docs/architecture/find-compare-read.md#10-polish-before-the-release',
+  clear: false,
+}
+
+async function resizeHeader(path: string, at: number, little = false) {
+  const { readFileSync } = await import('node:fs')
+  const bytes = readFileSync(`tests/fixtures/${path}`)
+  new DataView(bytes.buffer, bytes.byteOffset, bytes.length).setUint32(at, 999999999, little)
+  return bytes
+}
+
+export const formats: Record<string, Format> = {
+  psd: {
+    extensions: ['psd', 'psb'],
+    family: 'psd',
+    required: ['ImageMagick psd', 'ImageMagick layer'],
+    guide: 'docs/psd.md',
+    manifest: ['psd'],
+    claims: 'd629630dbf2d93d51af574399999e1b80f220961796cf555a321e20cfd0b0b8f',
+    review: pending,
+    async *read(file) {
+      const source = new MemorySource(file)
+      const opened = await openPsd(source, defaultImageLimits)
+      const { pictures, unsupportedPreview } = await listPictures(
+        source,
+        opened,
+        defaultImageLimits,
+        {},
+      )
+      if (!unsupportedPreview) yield* picture(psdCodec, file)
+      if (pictures) {
+        for (let i = 1; i < pictures.count; i++) {
+          const item = pictures.open(i)
+          if (item.role === 'thumbnail') continue
+          for await (const layer of picture(item.codec, file)) yield { ...layer, name: 'layer' }
+          return
+        }
+      }
+      if (unsupportedPreview) yield* picture(psdCodec, file)
+    },
+    missing: /no merged picture|no colors for them|separate ZIP/i,
+    huge: () => resizeHeader('psd/32bit5x5.psb', 18),
+    async writer({ bytes }) {
+      const source = new MemorySource(bytes)
+      const file = await readPsdFile(source, defaultImageLimits, {})
+      const version = await readResource(source, file, resource.version, 65536)
+      if (version) return unicodeString(version, 5)
+      const xml = await readResource(source, file, resource.xmp, 4 << 20)
+      return new TextDecoder().decode(xml).match(/xmp:CreatorTool[="> ]+([^"<]+)/u)?.[1] ?? ''
+    },
+    compare: (o) => o.psd(),
+    tests: {
+      psd: {
+        ...Object.fromEntries(
+          ['PSD', 'PSB'].flatMap((kind) =>
+            [8, 16, 32].flatMap((bits) =>
+              [0, 1, 2, 3].map((compression) => {
+                const title = `${kind} with ${bits} bits and compression ${compression}`
+                return [title, `reads ${title}`]
+              }),
+            ),
+          ),
+        ),
+        'bitmap, gray, duotone, indexed':
+          'reads black and white, gray, duotone and indexed pictures',
+        CMYK: 'reads CMYK, where 0 is the full ink',
+        Lab: 'reads the Lab colors of Photoshop',
+        multichannel: 'refuses separate channels as one picture and opens each of them',
+        alpha: 'tells transparency apart from a saved selection',
+        metadata: 'gives resolution, profile, EXIF and XMP to the paths of other pictures',
+        preview: 'offers the small preview of a file from Photoshop',
+      },
+      'psd-layers': {
+        groups: 'lists names, places, groups and kinds from the bottom up',
+        masks: 'opens a layer alone with its transparency and its mask',
+        effects: 'reads the effects of old files',
+        pagination: 'lists 5,000 layers in pages and reads little of the file',
+        PSB: 'opens layers of a 32-bit PSB, which use ZIP with prediction',
+      },
+    },
+  },
+  dng: {
+    extensions: ['dng'],
+    family: 'dng',
+    required: ['sensor', 'LibRaw'],
+    guide: 'docs/dng.md',
+    manifest: ['purejsimage/dng'],
+    claims: 'f664549241f62dcc44e46ef86f96886adaf6f3a3302a121b12490da41f3898d0',
+    review: pending,
+    read: (file) => scientific(dngReader, file),
+    missing: /DNG.*(?:compression|opcode|pattern).*unsupported/i,
+    huge: () => resizeHeader('dng/sensor.dng', 18, true),
+    async writer(o) {
+      const [software, maker] = o
+        .python(
+          'import tifffile as t; p=t.TiffFile(path).pages[0]; print(p.software or ""); print(p.tags.valueof(271) or "")',
+        )
+        .toString()
+        .split('\n')
+      // Several phones use the same writer. Some cameras store only a firmware version.
+      return software && !/^\s*v?[\d.]+\s*$/iu.test(software) ? software : (maker ?? '')
+    },
+    compare: (o) => o.dng(),
+    tests: {
+      'scientific-dng': {
+        Bayer: 'keeps sensor coordinates, levels and stored samples',
+        preview: 'uses a full camera JPEG and lets the caller choose raw development',
+        packed: 'limits reads of large uncompressed strips and preserves packed 12-bit samples',
+        lossless: 'reads two interleaved predictors and retains unsigned samples',
+        Deflate: 'undoes a floating point predictor and keeps the raw float',
+        JXL: 'reads JPEG XL at its stored precision',
+        'lossy JPEG': 'keeps all three lossy LinearRaw planes equal to an independent JPEG decode',
+        LinearRaw: 'keeps neutral LinearRaw gray under two illuminants and forward matrices',
+        development:
+          'applies black and white, gain, crop and orientation and reports a skipped correction',
+        opcodes:
+          'linearizes before black subtraction and replaces a flagged pixel before an identity warp',
+      },
+    },
+  },
+  openexr: {
+    extensions: ['exr'],
+    family: 'exr',
+    required: ['OpenEXR float32', 'OpenEXR uint32'],
+    guide: 'docs/openexr.md',
+    manifest: ['purejsimage/exr'],
+    claims: 'a41aca0f6574e4a559dc9afd95b604e2c90924e06f0352da253f83c6aa6dd855',
+    review: pending,
+    read: (file) => scientific(exrReader, file),
+    missing: /deep|DWAA|DWAB/i,
+    huge: () => resizeHeader('exr/rgb.exr', 95, true),
+    writer: async (o) => o.exrWriter(),
+    compare: (o) => o.exr(),
+    tests: {
+      'scientific-exr': {
+        'HALF, FLOAT, UINT, raw, RLE, ZIP, ZIPS, PIZ, PXR24, B44 and B44A':
+          'matches every sample decoded by OpenEXR for eight compression methods and three types',
+        subsampling:
+          'keeps names, data coordinates, UINT, nonfinite FLOAT and the smaller HALF grid',
+        multipart: 'keeps parts distinct and asks for a dataset for repeated names',
+        'tiles, mipmaps and ripmaps': 'reads the requested mipmap or ripmap level',
+        RGB: 'clips at linear white and reports the display choice',
+        alpha: 'unpremultiplies the preview and leaves scientific alpha and color alone',
+      },
+    },
+  },
+  htj2k: {
+    extensions: ['jph', 'jhc', 'j2c', 'j2k'],
+    family: 'htj2k',
+    required: ['OpenJPEG reversible', 'OpenJPEG irreversible'],
+    guide: 'docs/htj2k.md',
+    manifest: ['purejsimage/jp2', 'jpeg2000'],
+    claims: '651305c2020527f8d28b06d3b149b77d1a1913d67a6827616c55171a6819d054',
+    review: pending,
+    read: (file) => scientific(jp2Reader, file),
+    missing: /Part 2|mixed blocks/i,
+    huge: () => resizeHeader('htj2k/tiny.jhc', 8),
+    writer: async (o) => o.htWriter(),
+    compare: (o) => o.ht(),
+    tests: {
+      'jpeg2000-ht': {
+        lossless: 'reconstructs lossless HT tiles and crops across both tile boundaries',
+        JPH: 'reads JPH, a CPF profile and a reduced resolution',
+        lossy: 'matches OpenJPEG 2.5.4 within one on irreversible RGB samples',
+        signed: 'keeps the original 12-bit signed samples',
+        gray: 'decodes the one-bit low band without decomposition',
+        RGBA: 'keeps the fourth component in the raw HTJ2K decoder',
+        YCbCr: 'uses subsampled chroma when the JPH color is unknown',
+        mixed: 'selects MQ or HT coding for each tile',
+      },
+      'dicom-codestream': {
+        RPCL: 'checks HT coding and RPCL before accepting a .202 frame',
+        lossy: 'allows irreversible frames only under .203 and matches OpenJPEG within one',
+      },
+    },
+  },
+  pdf: {
+    extensions: ['pdf'],
+    family: 'pdf',
+    emptyInventory: 'Poppler inventory',
+    required: [
+      'Poppler inventory',
+      'pdfimages lossless',
+      'pdfimages jpeg',
+      'pdfimages jpx',
+      'pdftoppm',
+      'alpha',
+    ],
+    guide: 'docs/pdf.md',
+    manifest: [],
+    claims: '7c757e615d7e47fa09be0d28327778e88053193629f9d9c9fd3f58314f17e05e',
+    review: pending,
+    async *read(file) {
+      const pdf = await openPdf(file)
+      if (!pdf.pictures.length && pdf.report.pages[0]?.unsupported) await pdf.select({ page: 1 })
+      if (pdf.pictures.length) yield* planes(await pdf.select({ dataset: 0 }), 'figure')
+      const scan = pdf.report.pages.find((p) => p.scan)
+      if (scan) yield* planes(await pdf.select({ page: scan.page }), 'scan')
+    },
+    missing: /password|unsupported color space/i,
+    async huge() {
+      const { pdf, gray } = await import('../../tests/helpers/pdf.ts')
+      return pdf(undefined, gray('a').replace('Width 2', 'Width 999999999'))
+    },
+    writer: async (o) => o.pdfInfo().match(/^Producer:[ \t]*(.+)$/mu)?.[1] ?? '',
+    compare: (o) => o.pdf(),
+    tests: {
+      jbig2: {
+        files: 'reads sequential and random access pages and finds the last stripe',
+        refinement: 'matches the Poppler text mask with two arithmetic dictionaries and refinement',
+        Huffman: 'reads Huffman symbols, a custom height table, refinement and aggregation',
+        patterns: 'reconstructs Gray code planes and places patterns on a grid',
+        MMR: 'copies the changing elements of a wide MMR reference row',
+      },
+      pdf: {
+        scan: 'shares the PDF choice across public readers and preserves rotation and hidden OCR',
+        layers: 'composes strips, nested forms, inline images and masks',
+        alpha: 'keeps the transparency of a figure with a mask',
+        streams: 'unpacks samples, indexed color, tints and PDF stream filters',
+        updates: 'honors the last update and recovers damaged tables',
+        encryption:
+          'checks an empty user password and returns permission flags for revisions 2 through 6',
+        objects: 'opens object streams with and without a hybrid table',
+        'CMYK JPX': 'undoes the lossy JPX transform on three inks and keeps black',
+        JPEG: 'reads adjacent JPEG regions and a smaller level without mixing rows',
+        CCITT: 'reads Group 3 fax rows with and without line markers',
+        color: 'converts calibrated colors and solid inks and rejects an invalid white point',
+        JBIG2: 'uses shared JBIG2 symbols in figures and packed page masks',
+      },
+    },
+  },
+}

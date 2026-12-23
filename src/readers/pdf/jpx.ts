@@ -47,8 +47,6 @@ export async function cmykJpx(
   bound(width * height <= 3000000)
   const result = new Uint8Array(width * height * 4)
   for (const tile of parsed.tiles) {
-    if (tile.style.transformComponents && !tile.style.reversible)
-      throw unsupportedOperation('Unsupported CMYK JPEG 2000 transform.')
     const block = reconstructTile(b, parsed, tile, 1)
     if (tile.style.transformComponents) {
       const [l, u, v] = block.components
@@ -60,13 +58,25 @@ export async function cmykJpx(
         l.values.length !== v.values.length
       )
         bad()
-      for (let j = 0; j < l.values.length; j++) {
-        const cb = u.values[j] ?? 0,
-          cr = v.values[j] ?? 0
-        const green = (l.values[j] ?? 0) - Math.floor((cb + cr) / 4)
-        l.values[j] = green + cr
-        u.values[j] = green
-        v.values[j] = green + cb
+      // The transform covers only C, M and Y. The fourth component stores black.
+      if (!tile.style.reversible) {
+        for (let j = 0; j < l.values.length; j++) {
+          const light = l.values[j] ?? 0,
+            cb = u.values[j] ?? 0,
+            cr = v.values[j] ?? 0
+          l.values[j] = light + 1.402 * cr
+          u.values[j] = light - 0.34413 * cb - 0.71414 * cr
+          v.values[j] = light + 1.772 * cb
+        }
+      } else {
+        for (let j = 0; j < l.values.length; j++) {
+          const cb = u.values[j] ?? 0,
+            cr = v.values[j] ?? 0
+          const green = (l.values[j] ?? 0) - Math.floor((cb + cr) / 4)
+          l.values[j] = green + cr
+          u.values[j] = green
+          v.values[j] = green + cb
+        }
       }
     }
     for (const [i, spec] of components.entries()) {

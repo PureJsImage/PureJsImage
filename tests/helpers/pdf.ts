@@ -74,3 +74,23 @@ export function packedPdf(hybrid: boolean) {
     Buffer.from(`${table}startxref\n${offset + (hybrid ? object.length : 0)}\n%%EOF\n`),
   ])
 }
+
+// Four synthetic ink samples. To reproduce the stream, encode these bytes as a 2 x 2 x 4
+// uint8 array with imagecodecs.jpeg2k_encode(codecformat='J2K', reversible=False).
+// [0,128,255,32, 128,0,255,128, 255,32,128,0, 32,255,128,0]. Enable MCT in COD.
+export function inkFigure() {
+  const bytes = Buffer.from(
+    'ff4fff510032000000000002000000020000000000000000000000020000000200000000000000000004070101070101070101070101' +
+      'ff52000c00000001000004040000ff5c0005424000ff640025000143726561746564206279204f70656e4a5045472076657273696f6e20322e352e34' +
+      'ff90000a0000000000290001ff93df8028077006638fdf80280e704df487cfb40803c4df80180c0fa0ffd9',
+    'hex',
+  )
+  bytes[bytes.indexOf(Buffer.of(255, 82)) + 8] = 1
+  return pdf(
+    draw,
+    streamObject(
+      '/Subtype/Image /Width 2 /Height 2 /BitsPerComponent 8 /ColorSpace/DeviceCMYK /Filter/JPXDecode',
+      bytes.toString('latin1'),
+    ),
+  )
+}

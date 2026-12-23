@@ -9,6 +9,7 @@ import { sharedPdf } from './helpers/jbig2.ts'
 import {
   draw,
   gray,
+  inkFigure,
   objects,
   packedPdf,
   parts,
@@ -605,4 +606,11 @@ it('flags a missing mask object instead of revealing the whole image', async () 
     await expect(samples(file)).rejects.toThrow(/damaged/)
     await expect(samples(file, { dataset: 0 })).rejects.toBeInstanceOf(ImageError)
   }
+})
+
+it('undoes the lossy JPX transform on three inks and keeps black', async () => {
+  // Poppler pdfimages on this four-component stream.
+  expect(await samples(inkFigure(), { dataset: 0 })).toEqual([
+    69, 175, 218, 7, 72, 117, 49, 51, 116, 223, 232, 10,
+  ])
 })
