@@ -190,8 +190,9 @@ for (const { primary, format } of entries) console.log(primary, format)
 
 ## Command line
 
-Each command prints one JSON object. Exit code 0 means success, 1 an error and 2 a file that needs a
-choice or a second file.
+Each command prints one JSON object. Exit code 0 means success. Code 1 means the command
+failed. Code 2 means you need to read the report. Check `status` and `message` for a choice,
+a missing companion or a problem with the file.
 
 ```sh
 npx purejsimage inspect hela-z.gsf

@@ -160,7 +160,10 @@ console.log(small.height, square.height) // 271 200
 
 ## When a file holds several images
 
-A slide gives its scan. Otherwise `convert` asks. The error has a `code` that starts with
+For a PDF with several pages, use `page` for a scan or `dataset` for a figure.
+Run `inspect` to see the choices. The PDF reader asks for a choice without suggesting a recipe.
+
+A slide gives its scan. For other files with several images, `convert` asks. The error has a `code` that starts with
 `CHOOSE_`, `choices` and `suggested`, a full recipe. `choose: 'suggested'` runs it.
 For NumPy arrays, see [axes](block-reference.md#arrays-without-axis-names).
 

@@ -60,6 +60,8 @@ await view.close()
 - `view.tiles()` makes every part at full size, for a program that cannot ask twice. `count` and
   `tokens` are known before the first part is made. More than 40 parts need `{ most: 80 }`. Zoom
   costs less in most cases.
+- Call `view.close()` when you finish. Passing a signal to `openView` and cancelling it also
+  closes the view. You can still read the pictures you already have.
 
 ## Size of the pictures
 
