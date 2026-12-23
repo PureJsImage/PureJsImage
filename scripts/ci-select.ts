@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, globSync, readFileSync } from 'node:fs'
 import { dirname, join, matchesGlob } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import packageJson from '../package.json' with { type: 'json' }
@@ -120,6 +120,10 @@ export function imports(files: string[], { types = false, skip = /^$/u } = {}) {
   }
   return [...seen]
 }
+const code = (folder: string) =>
+  globSync(`${folder}/**/*.{ts,mts,js,mjs,astro}`, {
+    exclude: (path) => /(?:^|\/)(?:node_modules|dist)$/u.test(path),
+  })
 const scripts: Record<string, string> = packageJson.scripts
 /** The programs that npm scripts start, and the scripts themselves. */
 function programs(...names: string[]) {
@@ -199,10 +203,8 @@ export function otherChecks(paths: string[], full?: string) {
     'npm/',
     'examples/image-js/',
   ])
-  const packages = git('ls-files', '--', 'packages').split('\n').filter(Boolean)
   const used = new Set<string>()
-  for (const file of packages) {
-    if (!/\.(?:[cm]?[jt]sx?|astro)$/u.test(file) || !existsSync(file)) continue
+  for (const file of code('packages')) {
     for (const [, name = ''] of readFileSync(file, 'utf8').matchAll(
       /['"]purejsimage([\w./-]*)['"]/gu,
     ))
@@ -219,15 +221,15 @@ export function otherChecks(paths: string[], full?: string) {
   ])
   // Compile the harnesses that import packages of their own lanes.
   const lane = 'glob:benchmark/{competitors-js,viewers}/**/!(*.md)'
-  const harnesses = git('ls-files', '--', 'benchmark/competitors-js', 'benchmark/viewers')
+  const harnesses = [...code('benchmark/competitors-js'), ...code('benchmark/viewers')]
   const lanes = check('Benchmark types', [
     lane,
     'types/',
     'package.json#typecheck:lanes',
-    ...imports(['browser-tests/types.ts', ...harnesses.split('\n')], { types: true }),
+    ...imports(['browser-tests/types.ts', ...harnesses], { types: true }),
   ])
   // These tests open the home page and follow links to the measurement pages.
-  const demos = git('ls-files', '--', 'browser-tests/site', 'docs-astro/src/scripts/measurements')
+  const demos = [...code('browser-tests/site'), ...code('docs-astro/src/scripts/measurements')]
   const site = check('Measurement demos', [
     'src/analysis/',
     'src/scientific/',
@@ -235,7 +237,7 @@ export function otherChecks(paths: string[], full?: string) {
     'browser-tests/site/',
     'scripts/build-docs-site.ts',
     'package.json#test:measurement-site',
-    ...imports(demos.split('\n')),
+    ...imports(demos),
   ])
   return {
     reasons,
