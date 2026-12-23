@@ -886,8 +886,7 @@ reviewer read those last changes and cleared all five formats on the same day.
   ink that the mask hides. When the finest detail of the ink is empty, a reader could keep it at half size and calculate
   only the visible pixels. That would be exact too, with a quarter of the memory. It is not built.
 - **Extreme values in every field.** Ten small PSD and DNG files got extreme values at each of their first 6,000 bytes. The list has
-  413,659 changes. An even sample of 74,411 was tried first. All values of six of the files, 354,876 changes, were tried
-  afterwards. Nothing was found.
+  413,659 changes. All of them were tried on 23 December 2026. Nothing was found.
 
 ### 12. Checks that follow the change
 
