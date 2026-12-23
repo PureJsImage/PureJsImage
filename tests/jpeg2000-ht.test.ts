@@ -221,3 +221,27 @@ it('says that a TIFF cannot hold HTJ2K tiles', async () => {
   const rows = codestreamDecoder(fixture('tiny.jhc'), {}).decode()
   await expect(rows[Symbol.asyncIterator]().next()).rejects.toThrow('HTJ2K tiles are read from JP2')
 })
+
+it('reduces a wavelet grid that starts at (1, 1)', async () => {
+  const input = fixture('offset.jhc')
+  const decoder = createJpeg2000CodestreamDecoder(input)
+  const pixels: number[] = []
+  for await (const block of decoder.decode({ scaleDenominator: 2 })) pixels.push(...block.data)
+  // OpenJPEG and OpenJPH with skipres=1.
+  expect(pixels).toEqual([25, 32, 52, 59])
+  for await (const block of decoder.decode({ scaleDenominator: 2, x: 1, y: 1 }))
+    expect([...block.data]).toEqual([59])
+})
+
+it('rounds both ends of an odd HTJ2K image on the reduced grid', async () => {
+  // The offset fixture recipe with np.full((3, 3), 128, 'u1'). OpenJPH
+  // returns one sample. Only (2, 2) lies on the grid inside [1, 4).
+  const input = hex(
+    'ff4fff510029400000000004000000040000000100000001000000030000000300000001000000010001070101ff500008000200000001ff52000c00020001000104044001ff5c00072048484848ff64001700014f70656e4a50482056657220302e33332e302eff90000a0000000000100001ff930000ffd9',
+  )
+  const decoder = createJpeg2000CodestreamDecoder(input)
+  const pixels: number[] = []
+  for await (const block of decoder.decode({ scaleDenominator: 2 })) pixels.push(...block.data)
+  expect(pixels).toEqual([128])
+  expect(() => decoder.decode({ scaleDenominator: 2, x: 1, width: 1 })).toThrow(/region/)
+})

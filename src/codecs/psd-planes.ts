@@ -167,7 +167,7 @@ class Inflater {
       if (this.#sourceError) throw this.#sourceError
       if (error instanceof ImageError) throw error
       throw invalidInput(
-        'The ZIP data of this picture is damaged. Other pictures in the PSD can still be read with "dataset".',
+        'Cannot read the ZIP data of this PSD. Save with PackBits (RLE) or without compression. Try "dataset" for a different picture.',
       )
     }
     if (next.done) throw cutOff()

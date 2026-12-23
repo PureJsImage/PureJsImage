@@ -135,7 +135,10 @@ async function* calibrated(s: Settings, options: AbortOptions) {
   const C = d.channels
   const lineSamples = width * C
   const fix = ops.bad !== undefined || ops.points.size > 0
-  const lag = fix ? 2 : 0
+  // Repair needs neighbors on both sides. Keep them at the same gain until
+  // the last repair that reads them, then apply gain maps and polynomials.
+  const step = mosaic ? 2 : 1
+  const lag = fix ? 2 * step : 0
   const ring = Array.from({ length: 5 + lag }, () => new Float32Array(lineSamples))
   const region = { ...options, x: d.left, y: d.top, width, height }
   for await (const band of bands(d, region)) {
@@ -158,14 +161,15 @@ async function* calibrated(s: Settings, options: AbortOptions) {
               : Math.max(0, (v - level - (black[pos + c] ?? 0)) * (maxima[c] ?? 1))
         }
       }
+      if (fix && y >= step) repair(ring, y - step, height, C, step)
       if (y < lag) continue
-      if (fix) repair(ring, y - lag, height, C, mosaic ? 2 : 1)
       correct(at(ring, y - lag), y - lag, d, ops)
       yield ring
     }
   }
+  if (fix)
+    for (let y = Math.max(0, height - step); y < height; y++) repair(ring, y, height, C, step)
   for (let y = Math.max(0, height - lag); y < height; y++) {
-    repair(ring, y, height, C, mosaic ? 2 : 1)
     correct(at(ring, y), y, d, ops)
     yield ring
   }

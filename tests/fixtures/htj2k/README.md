@@ -22,3 +22,19 @@ For yuv.jph I combined three one-resolution grayscale packets in a JPH
 file with the unknown color flag set. Y is [10,40,201,255,23,50,160,40]
 in two rows. Cb is [128,129] and Cr is [129,125]. Both have sampling
 factors of two on each axis. OpenJPEG 2.5.4 supplied the expected RGB.
+
+For offset.jhc the image and tile start at (1, 1). OpenJPEG and OpenJPH
+both decode the reduced level to 25, 32, 52 and 59 in row order.
+Run this from the repository root to make it again.
+
+```python
+import numpy as np
+import imagecodecs as ic
+
+pixels = np.arange(16, dtype='u1').reshape(4, 4) * 3 + 25
+data = bytearray(ic.htj2k_encode(pixels, resolutions=2))
+for offset in [8, 12, 16, 20, 32, 36]:
+    data[offset + 3] += 1
+with open('tests/fixtures/htj2k/offset.jhc', 'wb') as stream:
+    stream.write(data)
+```

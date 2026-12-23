@@ -147,7 +147,11 @@ function clean(value: string, length: number): string {
   return letters.length > length ? `${letters.slice(0, length - 1).join('')}…` : letters.join('')
 }
 
-const share = (value: number): number => Math.round((value / 255) * 100) / 100
+// Use a whole percentage when it rounds back to the stored byte.
+function percent(value: number): number {
+  const whole = Math.round((value * 100) / 255)
+  return Math.round((whole * 255) / 100) === value ? whole : Math.round((value * 1000) / 255) / 10
+}
 
 /** Layers in one page of the list. The others are not described, so a long list costs little. */
 const pageSize = 40
@@ -181,8 +185,8 @@ async function describeLayer(
     ...(groups.length ? { groups } : {}),
     visible: layer.visible && layer.shown,
     ...(width && height ? { x: left, y: top, width, height } : {}),
-    opacity: share(layer.opacity),
-    ...(fill === 255 ? {} : { fillOpacity: share(fill) }),
+    opacity: percent(layer.opacity) / 100,
+    ...(fill === 255 ? {} : { fillOpacity: percent(fill) / 100 }),
     blend: blendName(layer),
     ...(layer.clipped ? { clipped: true } : {}),
     ...(mask || maskOff ? { mask: maskOff ? 'off' : 'on' } : {}),
@@ -196,8 +200,8 @@ async function notDrawn(source: ImageSource, layer: PsdLayer): Promise<string | 
   const { layerEffects } = await import('./psd-descriptor.ts')
   const effects = layer.effects ? await layerEffects(source, layer.effects) : []
   const parts = [
-    ...(layer.opacity < 255 ? [`the opacity of ${Math.round(layer.opacity / 2.55)}%`] : []),
-    ...(layer.fill < 255 ? [`the fill opacity of ${Math.round(layer.fill / 2.55)}%`] : []),
+    ...(layer.opacity < 255 ? [`the opacity of ${percent(layer.opacity)}%`] : []),
+    ...(layer.fill < 255 ? [`the fill opacity of ${percent(layer.fill)}%`] : []),
     ...(layer.blend === 'norm' ? [] : [`the blend mode ${blendName(layer)}`]),
     ...(layer.clipped ? ['the clipping to the layer below'] : []),
     ...(mask?.feather || drawnMask?.feather ? ['the soft edge of the mask'] : []),
@@ -318,8 +322,9 @@ export async function listPictures(
   const last = first + drawn.length - 1
   const numbers = new Map(drawn.map((layer, i) => [layer, first + i]))
   const listLayers = async (dataset: number): Promise<InspectedLayers> => {
-    // A page starts with the layers above the last one of the page before.
-    const from = dataset > first ? (drawn[dataset - first - 1]?.index ?? -1) + 1 : 0
+    // A dataset selects the page containing its layer. Empty layers count too.
+    const index = drawn[dataset - first]?.index ?? 0
+    const from = index - (index % pageSize)
     const page = layers.slice(from, from + pageSize)
     const items: InspectedLayer[] = []
     for (const layer of page) items.push(await describeLayer(source, layer, numbers.get(layer)))
@@ -352,7 +357,14 @@ export async function listPictures(
       ? [`The file has ${spots} spot color channel${spots === 1 ? '' : 's'}. Not drawn.`]
       : []),
   ]
+  const pages = new Set([0])
+  for (const layer of drawn) pages.add(Math.floor(layer.index / pageSize))
   const notes = [
+    ...(pages.size * pageSize < layers.length
+      ? [
+          'Some pages of the layer list have no pixels and no dataset. Open the file in Photoshop to see those layers.',
+        ]
+      : []),
     ...(drawn.length
       ? [
           drawn.length === 1

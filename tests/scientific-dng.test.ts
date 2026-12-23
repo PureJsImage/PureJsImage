@@ -5,7 +5,7 @@ import { expect, it } from 'vitest'
 import { openImage } from '../src/blocks/index.ts'
 import { convert } from '../src/convert/index.ts'
 import { ImageError } from '../src/errors.ts'
-import { extract, inspect, readPoint } from '../src/inspect/index.ts'
+import { extract, inspect, preview, readPoint } from '../src/inspect/index.ts'
 import { dngReader } from '../src/scientific/readers/dng.ts'
 import { MemorySource } from '../src/source.ts'
 import { makeDng, opcode } from './support/dng.ts'
@@ -132,7 +132,7 @@ it('reads JPEG XL at its stored precision', async () => {
     ).value,
   ).toBe(2340)
 })
-it('applies black and white, gain, crop and orientation and reports a skipped correction', async () => {
+function doubleGain() {
   const gain = new Uint8Array(80),
     v = new DataView(gain.buffer)
   for (const [i, n] of [0, 0, 6, 8, 0, 1, 1, 1, 1, 1].entries()) v.setUint32(4 * i, n)
@@ -140,6 +140,9 @@ it('applies black and white, gain, crop and orientation and reports a skipped co
   v.setFloat64(48, 1)
   v.setUint32(72, 1)
   v.setFloat32(76, 2)
+  return opcode(9, gain)
+}
+it('applies black and white, gain, crop and orientation and reports a skipped correction', async () => {
   const pixels = new Uint8Array(new Uint16Array(48).fill(40).buffer)
   const file = makeDng({
     pixels,
@@ -149,7 +152,7 @@ it('applies black and white, gain, crop and orientation and reports a skipped co
       [50719, 3, [1, 1]],
       [50720, 3, [5, 4]],
       [274, 3, [6]],
-      [51009, 7, opcode(9, gain)],
+      [51009, 7, doubleGain()],
       [51022, 7, opcode(3, new Uint8Array(56))],
     ],
   })
@@ -281,4 +284,43 @@ it('limits reads of large uncompressed strips and preserves packed 12-bit sample
   )
   expect(r.width).toBe(32)
   expect(largest).toBeLessThanOrEqual(262144)
+})
+
+it.each([{}, { linear: 1 }])('repairs bad samples before gain correction (%j)', async (mode) => {
+  const pixels = new Uint8Array(48).fill(64)
+  pixels[19] = pixels[47] = 0
+  const file = makeDng({
+    ...mode,
+    bits: 8,
+    pixels,
+    extra: [
+      [51008, 7, opcode(4, new Uint8Array(8))],
+      [51009, 7, doubleGain()],
+    ],
+  })
+  const result = await convert(file, { format: 'png' })
+  expect(new Set(await sharp(result.bytes).raw().toBuffer())).toEqual(new Set([188]))
+})
+
+it('keeps the default DNG crop when the embedded JPEG is larger', async () => {
+  const file = makeDng({
+    width: 16,
+    height: 12,
+    preview: await sharp({ create: { width: 16, height: 12, channels: 3, background: 'red' } })
+      .jpeg()
+      .toBuffer(),
+    extra: [
+      [50719, 3, [4, 3]],
+      [50720, 3, [8, 6]],
+      [274, 3, [6]],
+    ],
+  })
+  expect(await openImage(file).pixels()).toMatchObject({ width: 6, height: 8 })
+  const region = { x: 1, y: 2, width: 3, height: 3 }
+  expect((await preview(file, { region })).reader).toBe('purejsimage/codecs/dng-raw')
+  const png = await convert(file, { format: 'png', region })
+  const raw = await sharp(png.bytes).raw().toBuffer()
+  expect([...(await openImage(file, { region }).pixels()).data]).toEqual([...raw])
+  const jpeg = await convert(file, { format: 'png' }, { reader: 'purejsimage/codecs/dng-preview' })
+  expect(jpeg).toMatchObject({ width: 12, height: 16 })
 })

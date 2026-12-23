@@ -70,8 +70,9 @@ export class Jpeg2000Decoder implements ImageDecoder {
     if (scale !== 1 && scale !== 2 && scale !== 4 && scale !== 8) {
       throw invalidInput('JPEG 2000 decode scale denominator must be 1, 2, 4, or 8')
     }
-    const scaledWidth = Math.ceil(this.width / scale)
-    const scaledHeight = Math.ceil(this.height / scale)
+    const { size } = this.#description.parsed
+    const scaledWidth = Math.ceil(size.xSize / scale) - Math.ceil(size.xOrigin / scale)
+    const scaledHeight = Math.ceil(size.ySize / scale) - Math.ceil(size.yOrigin / scale)
     const region = decodeRegion(scaledWidth, scaledHeight, request)
     return this.#decodeRegion(region, scale)
   }

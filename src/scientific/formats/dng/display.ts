@@ -76,7 +76,7 @@ export function dngDisplay(
 ): ImageCodec {
   async function picture(source: ImageSource, limits: ImageLimits, options: AbortOptions = {}) {
     const d = await header(source, options)
-    const full = (p: Size) => p.width >= d.info.crop.width && p.height >= d.info.crop.height
+    const full = (p: Size) => p.width === d.info.crop.width && p.height === d.info.crop.height
     const jpeg =
       mode === 'raw'
         ? undefined

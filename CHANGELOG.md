@@ -39,6 +39,12 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Fixed
 
+- PSD ZIP errors suggest another compression. A separate ZIP stream for each channel can cause this error even when the file is intact.
+- DNG previews and region reads use the default crop even when the embedded JPEG is larger.
+- PSD reports distinguish faint layers from transparent ones and nearly full opacity from full opacity.
+- Reduced JPEG 2000 and HTJ2K images keep the correct rows and columns when the image starts between samples of the smaller grid.
+- DNG development repairs bad pixels before applying gain maps or polynomial corrections.
+- PSD layer pages no longer repeat or drop layers when a page ends with a layer without pixels.
 - MAR345 files from scanners: values above 65,535 were one pixel too early, and the pixel next to them
   stayed at 65,535. The table of these values counts from zero in the three scanner files we have.
   Files written by FabIO count from one. Both are read correctly now.

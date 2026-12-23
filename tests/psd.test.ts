@@ -245,3 +245,12 @@ describe('a PSD without a merged picture', () => {
     expect(drawn.report).toContain('Not applied: the opacity of 50%')
   })
 })
+
+it('suggests another compression for a merged PSD with separate ZIP streams', async () => {
+  const { deflateSync } = await import('node:zlib')
+  const planes = [0, 1, 2].map((i) => Uint8Array.from(samples(i)))
+  const raw = makePsd({ width, height, planes, compression: 0 })
+  const header = raw.subarray(0, raw.length - planes.length * count - 2)
+  const input = bytes(header, u16(2), ...planes.map((p) => deflateSync(p)))
+  await expect(convert(input, { format: 'png' })).rejects.toThrow(/PackBits/)
+})

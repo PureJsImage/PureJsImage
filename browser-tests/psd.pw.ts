@@ -4,6 +4,10 @@ import { expect, test } from '@playwright/test'
 import { build } from 'esbuild'
 import { PNG } from 'pngjs'
 import { convert } from '../src/index.ts'
+import { makePsd } from '../tests/support/make-psd.ts'
+import { loadBundles } from './load-bundles.ts'
+
+declare const inspectPsd: typeof import('../src/inspect/index.ts')
 
 test('reads a PSB and its layers in a browser like in Node.js', async ({ baseURL, page }) => {
   const { outputFiles } = await build({
@@ -63,4 +67,34 @@ test('reads a PSB and its layers in a browser like in Node.js', async ({ baseURL
     )
   }
   expect(result.refused).toContain('This PSD has no merged picture')
+})
+
+test('lists a faint layer after a page ending in empty layers', async ({ page }) => {
+  await loadBundles(page, { inspectPsd: 'src/inspect/index.ts' })
+  const planes = [0, 1, 2].map((n) => Uint8Array.of(n))
+  const file = makePsd({
+    width: 1,
+    height: 1,
+    planes,
+    layers: [
+      ...Array.from({ length: 40 }, (_, i) => ({ name: String(i) })),
+      {
+        name: 'faint',
+        width: 1,
+        height: 1,
+        opacity: 1,
+        channels: planes.map((p, i) => [i, p] as const),
+      },
+    ],
+  })
+  const layer = await page.evaluate(
+    async (bytes) => {
+      const file = new Blob([Uint8Array.from(bytes)])
+      const dataset = (await inspectPsd.inspect(file)).layers?.nextDataset
+      if (!dataset) throw new Error('Missing second page')
+      return (await inspectPsd.inspect(file, { dataset })).layers?.items[0]
+    },
+    [...file],
+  )
+  expect(layer).toMatchObject({ index: 40, name: 'faint', opacity: 0.004 })
 })
