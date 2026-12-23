@@ -53,6 +53,7 @@ export function start() {
   let text: Text | undefined
   let found: Found | undefined
   let active = -1
+  let sample = new AbortController()
   let drawing = new AbortController()
   let searching = new AbortController()
   let exporting = new AbortController()
@@ -94,7 +95,7 @@ export function start() {
   }
 
   function disconnect() {
-    for (const work of [drawing, searching, exporting]) work.abort()
+    for (const work of [sample, drawing, searching, exporting]) work.abort()
     worker?.close()
     worker = undefined
     ready = undefined
@@ -139,6 +140,7 @@ export function start() {
       async () => {
         // PDF programs allow a few bytes before the header.
         const head = await input.slice(0, 1024).text()
+        if (signal.aborted) return
         if (!input.size) throw new Error(`Choose another file. ${input.name} is empty.`)
         if (!head.includes('%PDF-'))
           throw new Error(
@@ -162,7 +164,7 @@ export function start() {
 
   /** Marks of the search on this page. The chosen one stands out. */
   function marks() {
-    for (const old of sheet.querySelectorAll('.mark')) old.remove()
+    for (const old of sheet.querySelectorAll('.mark.hit')) old.remove()
     let current: HTMLElement | undefined
     for (const [i, match] of (found?.matches ?? []).entries()) {
       if (match.page !== page) continue
@@ -200,7 +202,12 @@ export function start() {
     const size = pages[page - 1]
     if (!size) return
     const at = page
-    if (shown !== at) stage.scrollTo(0, 0)
+    if (shown !== at) {
+      stage.scrollTo(0, 0)
+      canvas.width = 1
+      canvas.height = 1
+      canvas.setAttribute('aria-label', `Page ${at} has not been drawn yet`)
+    }
     shown = at
     number.value = String(at)
     previous.disabled = at === 1
@@ -230,6 +237,7 @@ export function start() {
     saved.textContent = ''
     element('text-title').textContent = `Text of page ${at}`
     element('notes').replaceChildren()
+    sheet.querySelector('.mark.place')?.remove()
     showCommands(at)
     say(`Drawing page ${at}…`)
     marks()
@@ -416,12 +424,17 @@ export function start() {
     if (first) open(first)
   }
   element('sample').onclick = async () => {
+    sample.abort()
+    sample = new AbortController()
+    const { signal } = sample
     say('Loading the sample…')
     try {
-      const response = await fetch('/demo-data/app/pdf/sample.pdf', { credentials: 'omit' })
+      const response = await fetch('/demo-data/app/pdf/sample.pdf', { credentials: 'omit', signal })
       if (!response.ok) throw new Error()
-      open(new File([await response.blob()], 'sample.pdf', { type: 'application/pdf' }))
+      const blob = await response.blob()
+      if (!signal.aborted) open(new File([blob], 'sample.pdf', { type: 'application/pdf' }))
     } catch {
+      if (signal.aborted) return
       say('The sample could not be loaded. Check your connection and try again.', true)
     }
   }
@@ -450,7 +463,10 @@ export function start() {
   }
   previous.onclick = () => show(page - 1)
   next.onclick = () => show(page + 1)
-  number.onchange = () => show(number.valueAsNumber || page)
+  number.onchange = () => {
+    if (Number.isInteger(number.valueAsNumber)) show(number.valueAsNumber)
+    else number.value = String(page)
+  }
   smaller.onclick = () => {
     zoom--
     show(page)
@@ -463,9 +479,7 @@ export function start() {
     event.preventDefault()
     search()
   }
-  // The clear button of a search field empties it without a submit.
-  query.addEventListener('search', () => {
-    if (query.value) return
+  query.addEventListener('input', () => {
     searching.abort()
     clearFound()
     marks()

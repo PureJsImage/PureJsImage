@@ -356,6 +356,13 @@ describe('JPEG 2000 codec', () => {
     const decoded = PNG.sync.read(await (await images.open(input)).png().toBuffer())
     expect(decoded.data).toEqual(expected.data)
     // A second part beyond the count is damage.
+    const extra = appendEmptyTilePart(input)
+    extra[markerOffset(extra, 0x90) + 11] = 1
+    const last = markerOffset(extra, 0xd9) - 14
+    extra.set([2, 0], last + 10)
+    await expect((await images.open(extra)).png().toBuffer()).rejects.toMatchObject({
+      code: 'INVALID_INPUT',
+    })
     const later = Buffer.from(input)
     later[markerOffset(input, 0x90, markerOffset(input, 0x90) + 2) + 10] = 2
     await expect((await images.open(later)).png().toBuffer()).rejects.toMatchObject({

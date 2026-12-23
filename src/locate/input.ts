@@ -1,4 +1,4 @@
-import type { AbortOptions } from '../abort.ts'
+import { type AbortOptions, combineAbortSignals } from '../abort.ts'
 import { invalidInput } from '../errors.ts'
 import { checkKeys } from '../input-keys.ts'
 import { pageInput } from '../inspect/drawn-page.ts'
@@ -93,15 +93,15 @@ export async function locateWith<Input>(
   checkKeys(options, ['in', 'part', 'whole', 'sheet', 'signal'], 'locate option')
   if (options.sheet !== undefined && typeof options.sheet !== 'boolean')
     throw invalidInput('Set "sheet" to true or false.')
-  const both = options.signal ? { signal: options.signal } : {}
-  const first = splitPicture<DrawnPage | Input, SelectionOptions>(part, {
-    ...both,
-    ...options.part,
-  })
-  const second = splitPicture<DrawnPage | Input, SelectionOptions>(options.in, {
-    ...both,
-    ...options.whole,
-  })
+  function selection(choice?: SelectionOptions) {
+    const signal = combineAbortSignals(options.signal, choice?.signal)
+    return { ...choice, ...(signal && { signal }) }
+  }
+  const first = splitPicture<DrawnPage | Input, SelectionOptions>(part, selection(options.part))
+  const second = splitPicture<DrawnPage | Input, SelectionOptions>(
+    options.in,
+    selection(options.whole),
+  )
   checkOptions('extract', first.options)
   checkOptions('extract', second.options)
   const resolve = (input: Input | DrawnPage, options: SelectionOptions) =>

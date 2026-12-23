@@ -66,8 +66,14 @@ export async function search(p: Picture, view: Picture, signal?: AbortSignal) {
       const corners = features(cut(view, { x, y, width, height }), 9000)
       for (const { small, own } of sizes)
         for (const mirror of [false, true]) {
-          const { count, scales, affine } = placements(own, corners, mirror).first
-          if (count > 2) tries.push({ rank: scales + count / 1000, small, m: moved(affine, x, y) })
+          const candidates = placements(own, corners, mirror)
+          const { count, scales, affine } = candidates.first
+          if (count < 3) continue
+          tries.push({ rank: scales + count / 1000, small, m: moved(affine, x, y) })
+          // Two copies can fall inside the same tile.
+          const other = candidates.second
+          if (other && other.count >= 3)
+            tries.push({ rank: other.scales + other.count / 1000, small, m: moved(other.m, x, y) })
         }
     }
   const places: Location[] = []
@@ -123,6 +129,19 @@ export function limited(p: Picture, w: Picture, first: Result): Result {
 // The whole is read once more, into at most this many gray pixels.
 const area = 20_000_000
 
+/** Round both edges in display order. The last band can be shorter than half a pixel. */
+export function outputBand(
+  y: number,
+  bottom: number,
+  source: number,
+  height: number,
+  flip: boolean,
+) {
+  const top = Math.round(((flip ? source - bottom : y) * height) / source)
+  const end = Math.round(((flip ? source - y : bottom) * height) / source)
+  return end > top ? { top, height: end - top } : undefined
+}
+
 /**
  * Reads the whole again with more pixels, if it has more. A photo passes once from top to bottom.
  * Other pictures are read in bands of whole tiles, from the smallest level that is large enough.
@@ -136,7 +155,7 @@ export async function closerView(
   const scale = Math.min(1, Math.sqrt(area / (W * H)))
   const width = Math.floor(W * scale),
     height = Math.floor(H * scale)
-  if (!display || width < 1.3 * w.width) return
+  if (!display || height < 1 || width < 1.3 * w.width) return
   const view = { ...w, width, height, data: new Uint8Array(width * height) }
   const read = withInput(
     input,
@@ -160,10 +179,11 @@ export async function closerView(
           ...(display.method === 'percentile' && { range: [display.min, display.max] }),
         }
       }
-      const line = (v: number) => Math.round((v * height) / plane.height)
       for (let y = 0; y < plane.height; y += rows) {
         throwIfAborted(options.signal)
         const bottom = Math.min(plane.height, y + rows)
+        const band = outputBand(y, bottom, plane.height, height, 'flipY' in display)
+        if (!band) continue
         const { image } = await previewImage(
           session,
           choice === options
@@ -179,10 +199,9 @@ export async function closerView(
           .to8Bit()
           .flatten({ background: '#ffffff' })
           .grayscale()
-          .resize({ width, height: line(bottom) - line(y), fit: 'fill', kernel: 'mitchell' })
+          .resize({ width, height: band.height, fit: 'fill', kernel: 'mitchell' })
           .toRaw(options)
-        const top = 'flipY' in display ? plane.height - bottom : y
-        for (let i = 0; i < data.length; i++) view.data[line(top) * width + i] = Number(data[i])
+        view.data.set(data, band.top * width)
       }
       return true
     },

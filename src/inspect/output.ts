@@ -1,4 +1,4 @@
-import { link, mkdtemp, rename, rm, rmdir, unlink, writeFile } from 'node:fs/promises'
+import { chmod, link, mkdtemp, rename, rm, rmdir, unlink, writeFile } from 'node:fs/promises'
 import { basename, dirname, join, resolve } from 'node:path'
 import { throwIfAborted } from '../abort.ts'
 import { invalidInput } from '../errors.ts'
@@ -92,6 +92,8 @@ export async function replaceManaged(
     // The new file keeps the access rights of the old one.
     const mode = Number(before.mode) & 0o777
     await writeFile(temp, data, { flag: 'wx', mode, ...(signal ? { signal } : {}) })
+    // A creation mode alone loses permissions masked by the process umask.
+    await chmod(temp, mode)
     const current = await fileInfo(path)
     if (
       current?.nlink !== 1n ||

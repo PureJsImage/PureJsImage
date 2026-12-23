@@ -37,6 +37,10 @@ it('stops when the caller cancels', async () => {
   const reason = new Error('No longer needed')
   const signal = AbortSignal.abort(reason)
   await expect(locate(picture, { in: picture, signal })).rejects.toBe(reason)
+  const selection = { signal: new AbortController().signal }
+  await expect(
+    locate(picture, { in: picture, signal, part: selection, whole: selection }),
+  ).rejects.toBe(reason)
 })
 
 it('reports a variant when the positions agree across an edited picture', async () => {

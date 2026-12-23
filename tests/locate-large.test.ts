@@ -3,7 +3,7 @@ import { expect, it } from 'vitest'
 import { locate } from '../src/index.ts'
 import { nodeFormats } from '../src/inspect/node-formats.ts'
 import type { DisplayPolicy } from '../src/inspect/preview.ts'
-import { closerView, search } from '../src/locate/large.ts'
+import { closerView, outputBand, search } from '../src/locate/large.ts'
 
 const width = 1416,
   height = 360
@@ -55,8 +55,8 @@ it('names the smallest copy that it would have found', async () => {
   })
 })
 
-it('does not choose between two places with the same pixels', async () => {
-  const place = { left: 420, top: 90, width: 104, height: 96 }
+it.each([420, 1110])('does not choose between two places with a copy at %i', async (left) => {
+  const place = { left, top: 90, width: 104, height: 96 }
   const input = await cut(whole, 900, 170, 104, 96).png().toBuffer()
   const large = await sharp(whole, raw)
     .composite([{ input, ...place }])
@@ -109,4 +109,12 @@ it('stops between tiles', async () => {
   const running = search({ width: 200, height: 160, data: picture.data }, picture, stop.signal)
   stop.abort(reason)
   await expect(running).rejects.toBe(reason)
+})
+
+it('skips a final row that rounds away and keeps flipped bands together', () => {
+  // A 4096 by 20481 scan leaves one row after twenty bands of 1024 rows.
+  for (const flip of [false, true])
+    expect(outputBand(20480, 20481, 20481, 10000, flip)).toBeUndefined()
+  expect(outputBand(0, 5, 10, 5, true)).toEqual({ top: 3, height: 2 })
+  expect(outputBand(5, 10, 10, 5, true)).toEqual({ top: 0, height: 3 })
 })

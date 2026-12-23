@@ -1004,7 +1004,8 @@ export function* codestreamSteps(
         throw truncatedInput('JPEG 2000 tile-part index is truncated')
       }
       // Some Adobe files have one part more than they declare.
-      if (partCount !== 0 && partIndex > partCount) {
+      const declared = partCount || tiles.get(tileIndex)?.partCount
+      if (declared !== undefined && partIndex > declared) {
         throw invalidInput('JPEG 2000 tile-part index exceeds its declared count')
       }
       if (tilePartLength === 0) {
