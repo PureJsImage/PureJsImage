@@ -1478,14 +1478,13 @@ it('checks a saved figure without reopening the PDF or dropping its pixel digest
   expect(exact.places[0]?.foundBy).toBe('pixels')
 })
 
-it('checks closely ranked candidates when the collection has too many pictures for a thumbnail search', async () => {
+it('checks every candidate among scans before it says that a picture is nowhere', async () => {
   const strip = streamObject(
     '/Subtype/Image/Width 512/Height 4/BitsPerComponent 8/ColorSpace/DeviceGray',
     '\xff'.repeat(2048),
   )
   const paper = pdf('1 0 0 1 0 0 cm /X Do', strip)
-  // Different samples give the same gray pattern. The first 20 misses
-  // still leave strong candidates, but the search must stop at 32.
+  // Different samples give the same gray pattern. Copies of one file count once, so 36 differ.
   const tiny = (light: number) =>
     Buffer.from(`P5\n2 1\n255\n\0${String.fromCharCode(light)}`, 'latin1')
   const inputs = Array.from({ length: 512 }, (_, i) => ({
@@ -1501,5 +1500,5 @@ it('checks closely ranked candidates when the collection has too many pictures f
   })
   expect(result.failed).toEqual([])
   expect(result.places).toEqual([])
-  expect(checks).toBe(32)
+  expect(checks).toBe(36)
 })
