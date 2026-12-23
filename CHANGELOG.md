@@ -37,6 +37,7 @@ Find, compare and look:
 
 Formats:
 
+- The page renderer in the source checkout can now read [PDF fonts](docs/pdf-page-fonts.md) and report substitutions.
 - Read figures and scanned pages from [PDF](docs/pdf.md) files with `inspect`, `convert`, `preview` and `openImage`. This covers
   JPEG, JPEG 2000, fax, [JBIG2](docs/pdf.md#jbig2-scans), Flate and uncompressed pictures, masks with transparency, and
   smaller sizes of a page. It does not draw text or lines.

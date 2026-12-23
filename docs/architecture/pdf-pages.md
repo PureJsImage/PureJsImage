@@ -145,7 +145,8 @@ content follows the default state of the file.
 
 - [x] Design and interface
 - [ ] 1a Drawing without text
-- [ ] 1b Fonts
+- [x] 1b [Fonts](../pdf-page-fonts.md). Compared 395 distinct programs with unhinted FreeType. All 314,285 glyph slots
+  agreed within 0.001 em per coordinate. Advances agreed to floating-point precision. Page drawing is part 2.
 - [ ] 2 Complete pages
 - [ ] 3 Shadings, patterns, transparency
 - [ ] 4 Text with places
