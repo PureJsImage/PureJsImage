@@ -119,3 +119,11 @@ test('the API and Markdown use the exported OpenView result type', async ({ page
   )
   expect(await (await request.get('/docs/api/open-view.md')).text()).toContain('Promise<OpenView>')
 })
+
+test('the galaxy examples save enlarged PNG details with PNG names', async ({ request }) => {
+  for (const path of ['/docs/api/open-view.md', '/docs/find-and-compare.md', '/llms-full.txt']) {
+    const text = await (await request.get(path)).text()
+    expect(text, path).not.toMatch(/writeFile\('(detail|part)\.jpg'/u)
+    expect(text, path).toMatch(/(detail|part)\.png/u)
+  }
+})

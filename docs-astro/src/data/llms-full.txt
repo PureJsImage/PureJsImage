@@ -78,7 +78,7 @@ console.log(places.length, places[1].picture.dataset, notes.length) // 2 0 0
 
 const view = await openView(places[0].picture)
 const detail = await view.zoom(places[0].box)
-await writeFile('detail.jpg', detail.bytes)
+await writeFile(detail.mimeType === 'image/png' ? 'detail.png' : 'detail.jpg', detail.bytes)
 await view.close()
 
 const figure = await convert('paper.pdf', { dataset: 0, format: 'png' })

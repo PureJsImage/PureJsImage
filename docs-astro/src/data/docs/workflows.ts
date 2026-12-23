@@ -74,7 +74,7 @@ console.log(notes)
 
 const view = await openView(places[0].picture)
 const detail = await view.zoom(places[0].box)
-await writeFile('detail.jpg', detail.bytes)
+await writeFile(detail.mimeType === 'image/png' ? 'detail.png' : 'detail.jpg', detail.bytes)
 await view.close()`,
         expected:
           'It prints galaxy.jpg with a box at (148, 90), and figure 0 of paper.pdf with a box at (74, 45). `notes` is empty, so nothing was skipped.',
@@ -137,7 +137,7 @@ await writeFile('overview.jpg', view.overview.bytes)
 console.log(view.overview.tokens, view.overview.hidden)
 
 const part = await view.zoom({ x: 280, y: 130, width: 160, height: 140 })
-await writeFile('part.jpg', part.bytes)
+await writeFile(part.mimeType === 'image/png' ? 'part.png' : 'part.jpg', part.bytes)
 const { x, y } = part.toFile(100, 50)
 console.log(x, y)
 await view.close()`,

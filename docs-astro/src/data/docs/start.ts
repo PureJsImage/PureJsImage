@@ -454,7 +454,7 @@ const view = await openView('galaxy.jpg', { maxEdge: 480 })
 await writeFile('overview.jpg', view.overview.bytes)
 
 const part = await view.zoom({ x: 280, y: 130, width: 160, height: 140 })
-await writeFile('part.jpg', part.bytes)
+await writeFile(part.mimeType === 'image/png' ? 'part.png' : 'part.jpg', part.bytes)
 const { x, y } = part.toFile(100, 50)
 console.log(x, y)
 await view.close()`,

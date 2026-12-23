@@ -46,7 +46,7 @@ await writeFile('overview.jpg', view.overview.bytes)
 console.log(view.hidden.split('.')[0]) // Letters smaller than about 9 pixels of the file are not readable here, and other small marks can be missing
 
 const part = await view.zoom({ x: 280, y: 130, width: 160, height: 140 })
-await writeFile('part.jpg', part.bytes)
+await writeFile(part.mimeType === 'image/png' ? 'part.png' : 'part.jpg', part.bytes)
 const { x, y } = part.toFile(100, 50)
 console.log(x, y) // 313 146
 await view.close()
@@ -116,5 +116,5 @@ The command takes the same names as flags, such as `--max-edge 1024` and `--rang
 | `dataset`, `page`, `at`, `channel`, `frame`, `axes`, `component` | Which image, plane or value to show. |
 | `store: 'disk'` | Keep the smaller copies in a temporary file. Without it they stay in memory, up to the limits. |
 
-The command writes PNG for drawings and screenshots, and JPEG for photos. `--output NAME.png` sets
+The command chooses PNG or JPEG for each picture. `--output NAME.png` sets the format and
 the name. A file that is there and differs is only replaced with `--overwrite`.
