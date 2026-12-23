@@ -22,10 +22,15 @@ function estimate(table: Uint8Array) {
 }
 
 export function metadata(bytes: Uint8Array) {
-  let jpegQuality: number | undefined, exifDate: string | undefined
+  let originalDate: string | undefined,
+    frameNumber: number | undefined,
+    jpegQuality: number | undefined,
+    exifDate: string | undefined
   function date(tiff: Uint8Array) {
     try {
+      frameNumber = imageNumber(tiff)
       const t = summarizeJpegXlExif(tiff).timestamps
+      originalDate = t?.original
       return t?.original ?? t?.digitized ?? t?.modified
     } catch {
       return
@@ -56,5 +61,30 @@ export function metadata(bytes: Uint8Array) {
       i += length
     }
   } else if (bytes[0] === 73 || bytes[0] === 77) exifDate = date(bytes)
-  return { ...(jpegQuality ? { jpegQuality } : {}), ...(exifDate ? { exifDate } : {}) }
+  return {
+    ...(originalDate ? { originalDate } : {}),
+    ...(frameNumber ? { frameNumber } : {}),
+    ...(jpegQuality ? { jpegQuality } : {}),
+    ...(exifDate ? { exifDate } : {}),
+  }
+}
+
+// ImageNumber (0x9211) can be in IFD0 or its Exif directory.
+function imageNumber(bytes: Uint8Array) {
+  if (bytes.length < 8 || bytes[0] !== bytes[1] || (bytes[0] !== 73 && bytes[0] !== 77)) return
+  const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.length)
+  const le = bytes[0] === 73
+  if (v.getUint16(2, le) !== 42) return
+  let directory = v.getUint32(4, le)
+  for (let depth = 0; depth < 2 && directory >= 8 && directory + 2 <= bytes.length; depth++) {
+    const count = v.getUint16(directory, le)
+    let offset = directory + 2
+    directory = 0
+    for (let i = 0; i < count && offset + 12 <= bytes.length; i++, offset += 12) {
+      const tag = v.getUint16(offset, le)
+      if (v.getUint32(offset + 4, le) !== 1 || v.getUint16(offset + 2, le) !== 4) continue
+      if (tag === 0x9211) return v.getUint32(offset + 8, le)
+      if (tag === 0x8769) directory = v.getUint32(offset + 8, le)
+    }
+  }
 }

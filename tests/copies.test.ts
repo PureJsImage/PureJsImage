@@ -406,3 +406,77 @@ it('reports omitted candidates and lets the caller check every version', async (
   expect(second.notes).toEqual([])
   await expect(browserCopies(files, { of: data, maxChecks: 0 })).rejects.toThrow('maxChecks')
 })
+
+it('keeps photos with local movement apart even without camera metadata', async () => {
+  const a = texture(731, 256, 256)
+  const b = a.slice()
+  for (let k = 0; k < 8; k++) {
+    const shift = k % 2 ? 2 : -2
+    for (let y = k * 32 + 7; y < k * 32 + 25; y++) {
+      const p = y * 256 + k * 32 + 7
+      b.set(a.subarray(p + shift, p + 18 + shift), p)
+    }
+  }
+  const result = await findCopies([
+    named('first.png', await photo(a, 256, 256).png().toBuffer({})),
+    named('next.png', await photo(b, 256, 256).png().toBuffer({})),
+  ])
+  expect(result.links).toMatchObject([
+    { kind: 'separate-shot', reason: expect.stringContaining('shifted') },
+  ])
+  expect(result.groups).toEqual([])
+})
+
+it('keeps different camera frames apart across reencoding', async () => {
+  const image = photo(texture(108))
+  async function shot(n: number, quality: number) {
+    const jpeg = await image.jpeg({ quality }).toBuffer({})
+    const exif = [
+      69,
+      120,
+      105,
+      102,
+      0,
+      0,
+      73,
+      73,
+      42,
+      0,
+      8,
+      0,
+      0,
+      0,
+      1,
+      0,
+      17,
+      146,
+      4,
+      0,
+      1,
+      0,
+      0,
+      0,
+      n,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+    ]
+    return new File(
+      [Uint8Array.of(255, 216, 255, 225, 0, exif.length + 2, ...exif, ...jpeg.subarray(2))],
+      `${n}.jpg`,
+    )
+  }
+  const shots = [await shot(1, 90), await shot(2, 95)]
+  const first = await browserCopies(shots)
+  const next = await browserCopies(shots, { index: first.index })
+  for (const result of [first, next]) {
+    expect(result.groups).toEqual([])
+    expect(result.links).toMatchObject([
+      { kind: 'separate-shot', reason: expect.stringContaining('image numbers') },
+    ])
+  }
+})

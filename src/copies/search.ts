@@ -4,6 +4,7 @@ import { features, reduce } from '../locate/features.ts'
 import { PictureIndex } from '../locate/index.ts'
 import { type Location, match } from '../locate/match.ts'
 import { hammingDistance } from '../similarity.ts'
+import { separate } from './detail.ts'
 import { crop, cropScore, frame, wholeScore } from './patch.ts'
 import type { CopyLink, CopyOptions, Entry } from './types.ts'
 
@@ -29,9 +30,34 @@ export function equal(a: Entry, b: Entry, step: 'bytes' | 'pixels'): CopyLink {
   }
 }
 
+// A reduced JPEG is enough to find a candidate. Only read its full
+// rows if a whole-picture match would join two equal-size photos.
+export async function checkDetail(
+  a: Entry,
+  b: Entry,
+  found: CopyLink,
+  first: () => Promise<Entry>,
+  second: () => Promise<Entry>,
+) {
+  if (
+    !a.facts.reduced ||
+    !b.facts.reduced ||
+    a.facts.width !== b.facts.width ||
+    a.facts.height !== b.facts.height ||
+    !['edited', 'resized', 'reencoded'].includes(found.kind)
+  )
+    return found
+  const reason = separate(await first(), await second())
+  return reason ? { ...found, kind: 'separate-shot' as const, reason } : found
+}
+
 function link(a: Entry, b: Entry, found: Location, hash: boolean): CopyLink {
   const { turn, mirrored, inverted, scale, corners, same, share } = found
   const coverage = (scale ** 2 * a.facts.width * a.facts.height) / (b.facts.width * b.facts.height)
+  const reason =
+    found.kind === 'copy' && !mirrored && !inverted && Math.abs(turn) < 1 && coverage > 0.9
+      ? separate(a, b)
+      : undefined
   function change(): CopyLink['kind'] {
     if (found.kind !== 'copy') return found.kind
     if (a.facts.note || b.facts.note) return 'variant'
@@ -57,7 +83,8 @@ function link(a: Entry, b: Entry, found: Location, hash: boolean): CopyLink {
     from: a.facts.file,
     to: b.facts.file,
     step: hash ? 'hash' : 'locate',
-    kind: change(),
+    kind: reason ? 'separate-shot' : change(),
+    ...(reason ? { reason } : {}),
     turn,
     mirrored,
     inverted,
@@ -105,7 +132,8 @@ export async function search(
   previous: CopyLink[],
   unchanged: Set<string>,
   options: CopyOptions,
-  load: (entry: Entry) => Promise<Entry>,
+  load: (entry: Entry, detail?: boolean) => Promise<Entry>,
+  prepared: Map<Entry, ReturnType<typeof features>>,
   find?: (entry: Entry) => Promise<{ file: string; score: number }[]>,
 ) {
   const links: CopyLink[] = []
@@ -161,7 +189,7 @@ export async function search(
         }
         continue
       }
-      const f = features(e.gray)
+      const f = prepared.get(e) ?? features(e.gray)
       if (f.count >= 3) index.addFeatures(i, f)
       if (keep(e.facts.file)) continue
       if (f.count >= 3) queries.set(i, f)
@@ -246,7 +274,16 @@ export async function search(
         b = distinct[key % n]
       if (!a || !b) continue
       const found = verify(await load(a), await load(b), candidate)
-      if (found) links.push(found)
+      if (found)
+        links.push(
+          await checkDetail(
+            a,
+            b,
+            found,
+            () => load(a, true),
+            () => load(b, true),
+          ),
+        )
       options.onProgress?.({
         phase: 'verify',
         file: a.facts.file,
@@ -266,13 +303,27 @@ export function groups(entries: Entry[], links: CopyLink[]) {
     if (file !== name) parent.set(file, name)
     return name
   }
-  const copies = links.filter((l) => l.kind !== 'shared' && l.kind !== 'variant')
+  const apart = links.filter((l) => l.kind === 'separate-shot')
+  const copies = links.filter(
+    (l) => l.kind !== 'shared' && l.kind !== 'variant' && l.kind !== 'separate-shot',
+  )
   for (const l of copies) {
     const a = root(l.from),
       b = root(l.to)
-    if (a !== b) parent.set(a, b)
+    if (
+      a !== b &&
+      !apart.some((pair) => {
+        const x = root(pair.from),
+          y = root(pair.to)
+        return (a === x && b === y) || (a === y && b === x)
+      })
+    )
+      parent.set(a, b)
   }
-  const byRoot = Map.groupBy(copies, (l) => root(l.from))
+  const byRoot = Map.groupBy(
+    copies.filter((l) => root(l.from) === root(l.to)),
+    (l) => root(l.from),
+  )
   const result = []
   for (const [id, items] of Map.groupBy(entries, (e) => root(e.facts.file))) {
     const files = items.map((e) => e.facts.file)

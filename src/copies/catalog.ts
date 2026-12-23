@@ -105,7 +105,7 @@ function parse(bytes: Uint8Array, generation: number, offset: number): Catalog {
       return [requiredString(name, 'name'), index(id)]
     }),
     links: arrayValue(raw.links, 'links').map(readLink),
-    grouped: raw.grouped === true,
+    grouped: raw.grouped === true && raw.linked !== undefined,
   }
 }
 

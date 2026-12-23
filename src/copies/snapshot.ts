@@ -25,11 +25,12 @@ export function loader(
   options: CopyOptions,
   platform: PreviewPlatform,
 ) {
-  return async (e: Entry) => {
+  return async (e: Entry, detail = false) => {
     const { picture } = e.facts
     if (
+      !detail &&
       Math.max(e.gray.width, e.gray.height) >=
-      Math.min(512, Math.max(e.facts.width, e.facts.height))
+        Math.min(512, Math.max(e.facts.width, e.facts.height))
     )
       return e
     const { input, name, companions } = collectionInput(picture.file, sources)
@@ -41,9 +42,9 @@ export function loader(
       1,
       [],
       picture,
-      true,
+      detail ? 'detail' : true,
     )
-    if (!item || item.hash !== e.hash)
+    if (!item || (!detail && item.hash !== e.hash))
       throw invalidInput('The selected picture changed. Run the search again.')
     return { ...e, gray: item.gray }
   }
@@ -52,7 +53,7 @@ export function loader(
 export async function ask(
   store: Store,
   options: CopyOptions,
-  query: Entry,
+  query: Entry & { detail: () => Promise<Entry> },
   snapshot: Snapshot,
   platform: PreviewPlatform,
 ) {

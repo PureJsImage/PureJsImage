@@ -63,10 +63,18 @@ function bad(): never {
   throw invalidInput('Rebuild the copies index.')
 }
 function facts(value: unknown): CopyFile {
-  const { file, width, height, bytes, format, jpegQuality, exifDate, note } = recordValue(
-    value,
-    'file',
-  )
+  const {
+    file,
+    width,
+    height,
+    bytes,
+    format,
+    jpegQuality,
+    exifDate,
+    originalDate,
+    frameNumber,
+    note,
+  } = recordValue(value, 'file')
   const details = recordValue(value, 'file')
   const address = recordValue(details.picture, 'address')
   const { page, frame, dataset } = address
@@ -86,6 +94,12 @@ function facts(value: unknown): CopyFile {
     bytes: positiveInteger(bytes, 'size'),
     format: requiredString(format, 'format'),
     ...(jpegQuality !== undefined ? { jpegQuality: positiveInteger(jpegQuality, 'quality') } : {}),
+    ...(originalDate !== undefined
+      ? { originalDate: requiredString(originalDate, 'original date') }
+      : {}),
+    ...(frameNumber !== undefined
+      ? { frameNumber: finiteNumber(frameNumber, 'image number') }
+      : {}),
     ...(exifDate !== undefined ? { exifDate: requiredString(exifDate, 'date') } : {}),
     ...(note !== undefined ? { note: requiredString(note, 'note') } : {}),
   }
@@ -95,7 +109,7 @@ export function index(value: unknown) {
   return value
 }
 export function readLink(value: unknown): CopyLink {
-  const { from, to, step, kind, mirrored, inverted, scale, turn, same, share, corners } =
+  const { from, to, step, kind, reason, mirrored, inverted, scale, turn, same, share, corners } =
     recordValue(value, 'link')
   if (
     (step !== 'bytes' && step !== 'pixels' && step !== 'hash' && step !== 'locate') ||
@@ -108,6 +122,7 @@ export function readLink(value: unknown): CopyLink {
       kind !== 'inside' &&
       kind !== 'shared' &&
       kind !== 'variant' &&
+      kind !== 'separate-shot' &&
       kind !== 'edited') ||
     typeof same !== 'number' ||
     same < 0 ||
@@ -130,6 +145,7 @@ export function readLink(value: unknown): CopyLink {
     to: requiredString(to, 'to'),
     step,
     kind,
+    ...(reason !== undefined ? { reason: requiredString(reason, 'reason') } : {}),
     mirrored,
     inverted,
     scale: finiteNumber(scale, 'scale'),

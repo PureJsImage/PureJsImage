@@ -120,7 +120,7 @@ async function scanInputs(
   store: Store,
   options: CopyOptions,
   platform: PreviewPlatform,
-  question?: Entry,
+  question?: Entry & { detail: () => Promise<Entry> },
   verify?: () => Promise<void>,
   persist = true,
   snapshot?: Snapshot,
@@ -171,6 +171,7 @@ async function scanInputs(
     batch.length = 0
     if (question) byBytes.clear()
   }
+  const prepared = new Map<Entry, ReturnType<typeof features>>()
   const large = inputs.length > 1280 || catalog.count - catalog.removed.length > 1280
   for (const [i, { file, stamp, source }] of inputs.entries()) {
     throwIfAborted(options.signal)
@@ -224,6 +225,7 @@ async function scanInputs(
           const id = catalog.count + batch.length
           if (!question) ids.set(e.facts.file, id)
           const f = features(e.gray)
+          if (!question && !large && entries.length < 1280) prepared.set(e, f)
           points.set(id, f.bits.subarray(0, f.count * 4))
           points.set(id + capacity, signatures(e))
           batch.push(e)
@@ -285,6 +287,7 @@ async function scanInputs(
         unchanged,
         options,
         load,
+        prepared,
         disk ? find : undefined,
       )
       const names = new Set(catalog.links.flatMap((l) => [l.from, l.to]))

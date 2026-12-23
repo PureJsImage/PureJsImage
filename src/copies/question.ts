@@ -11,7 +11,7 @@ import { hashImageSource } from '../source-identity.ts'
 import { type Catalog, selected } from './catalog.ts'
 import { candidates, type Store, signatures } from './lists.ts'
 import { describe } from './picture.ts'
-import { equal, verify } from './search.ts'
+import { checkDetail, equal, verify } from './search.ts'
 import type { Address, CopyLink, CopyOptions, Entry, Place } from './types.ts'
 
 export type Question<T = ImageInput> = T | (Omit<Address, 'file'> & { file: T })
@@ -42,7 +42,33 @@ export async function question<T extends ImageInput | string>(
   const name = typeof file === 'string' ? file : file instanceof File ? file.name : 'question'
   const [e] = await describe(source, name, abort, platform, 1, [], { file: name, ...selection })
   if (!e) throw invalidInput('Choose a picture with a page or dataset.')
-  return { ...e, stamp: '', digest: digest + e.facts.file.slice(name.length), members: [] }
+  const original = {
+    ...e,
+    stamp: '',
+    digest: digest + e.facts.file.slice(name.length),
+    members: [],
+  }
+  let full: Entry | undefined
+  return {
+    ...original,
+    async detail() {
+      if (!full) {
+        const [item] = await describe(
+          source,
+          name,
+          abort,
+          platform,
+          1,
+          [],
+          { file: name, ...selection },
+          'detail',
+        )
+        if (!item) throw invalidInput('Cannot read full resolution. Check the question picture.')
+        full = { ...original, gray: item.gray }
+      }
+      return full
+    },
+  }
 }
 
 function place(b: Entry, { from: _, to: __, ...link }: CopyLink): Place {
@@ -79,9 +105,9 @@ export async function shortlist(
   return { ranked, entries, count, scores, store, catalog }
 }
 export async function lookup(
-  a: Entry,
+  a: Entry & { detail: () => Promise<Entry> },
   options: CopyOptions,
-  load: (e: Entry) => Promise<Entry>,
+  load: (e: Entry, detail?: boolean) => Promise<Entry>,
   { ranked, entries, count, scores, store, catalog }: Awaited<ReturnType<typeof shortlist>>,
   notes: string[],
   more?: (entries: Entry[]) => Promise<void>,
@@ -125,7 +151,12 @@ export async function lookup(
     if (id === undefined) break
     priority.delete(id)
     if (done.has(id)) continue
-    if (preferred === undefined && options.maxChecks === undefined && misses >= 3) break
+    if (
+      preferred === undefined &&
+      options.maxChecks === undefined &&
+      misses >= (places.length >= 5 ? 10 : places.length ? 2 : 3)
+    )
+      break
     if (!entries.has(id)) {
       const batch = [id, ...priority, ...queue].filter((n) => !entries.has(n)).slice(0, 20)
       const added = await selected(store, catalog, batch)
@@ -157,6 +188,7 @@ export async function lookup(
       throwIfAborted(options.signal)
       full = await load(b)
       found = verify(a, full, { hash, ...(hash ? { mode: 0 } : {}) }, true)
+      if (found) found = await checkDetail(a, b, found, a.detail, () => load(b, true))
       verified.set(b.digest, found)
     }
     if (!found) {
@@ -189,7 +221,7 @@ export async function lookup(
   const skipped = count - done.size
   if (skipped > 0)
     notes.push(
-      `${skipped} candidates were not checked. ${limit < 1024 ? 'Set maxChecks to ' + Math.min(1024, Math.max(limit + 1, count)) + ' to check more.' : 'Search a smaller collection.'}`,
+      `${skipped} candidates were not checked. ${limit < 1024 ? `Set maxChecks to ${Math.min(1024, Math.max(limit + 1, count))} to check more.` : 'Search a smaller collection.'}`,
     )
   places.sort(
     (a, b) => b.same - a.same || b.share - a.share || compareNames(a.picture.file, b.picture.file),

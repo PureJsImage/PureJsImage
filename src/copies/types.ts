@@ -27,6 +27,8 @@ export interface CopyFile {
   bytes: number
   jpegQuality?: number
   exifDate?: string
+  originalDate?: string
+  frameNumber?: number
   note?: string
 }
 export interface CopyLink {
@@ -44,6 +46,8 @@ export interface CopyLink {
     | 'shared'
     | 'variant'
     | 'edited'
+    | 'separate-shot'
+  reason?: string
   corners: { x: number; y: number }[]
   scale: number
   turn: number
@@ -72,5 +76,5 @@ export interface Entry {
   digest: string
   pixels: string
   hash: string
-  gray: Gray
+  gray: Gray & { detail?: Uint8Array }
 }
