@@ -318,8 +318,9 @@ export async function listPictures(
   const last = first + drawn.length - 1
   const numbers = new Map(drawn.map((layer, i) => [layer, first + i]))
   const listLayers = async (dataset: number): Promise<InspectedLayers> => {
-    // A page starts with the layers above the last one of the page before.
-    const from = dataset > first ? (drawn[dataset - first - 1]?.index ?? -1) + 1 : 0
+    // A dataset selects the page containing its layer. Empty layers count too.
+    const index = drawn[dataset - first]?.index ?? 0
+    const from = index - (index % pageSize)
     const page = layers.slice(from, from + pageSize)
     const items: InspectedLayer[] = []
     for (const layer of page) items.push(await describeLayer(source, layer, numbers.get(layer)))
@@ -352,7 +353,14 @@ export async function listPictures(
       ? [`The file has ${spots} spot color channel${spots === 1 ? '' : 's'}. Not drawn.`]
       : []),
   ]
+  const pages = new Set([0])
+  for (const layer of drawn) pages.add(Math.floor(layer.index / pageSize))
   const notes = [
+    ...(pages.size * pageSize < layers.length
+      ? [
+          'Some pages of the layer list have no pixels and no dataset. Open the file in Photoshop to see those layers.',
+        ]
+      : []),
     ...(drawn.length
       ? [
           drawn.length === 1

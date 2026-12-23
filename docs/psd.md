@@ -72,7 +72,8 @@ bottom of the stack up.
 | `mask`, `clipped`, `effects` | A mask (`on` or `off`), clipping to the layer below, and effects such as `drop-shadow` |
 | `text`, `adjustment` | The words of a text layer, and the type of an adjustment |
 
-When there are more layers, `layers.nextDataset` is the `dataset` for the next call of `inspect`. A
+Pass `layers.nextDataset` as the `dataset` for the next call of `inspect`. After the first page,
+a page with no pixel layers has no dataset. The list skips it and the first report says so. A
 file with 5,000 layers stays a short report: one pass reads the list in pieces of 4 KiB and keeps the
 place and name of each layer. The text and the effects are read for the 40 layers of the page.
 

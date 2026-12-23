@@ -254,3 +254,32 @@ it('lists 5,000 layers in pages and reads little of the file', async () => {
   expect(last?.items.at(-1)).toMatchObject({ index: 4_999, dataset: 2_500 })
   expect(last).not.toHaveProperty('nextDataset')
 })
+
+it('lists every layer once when a page ends with a layer without pixels', async () => {
+  const tile = filled(1, 1, [1, 2, 3])
+  const input = withLayers(
+    Array.from({ length: 80 }, (_, i) => ({
+      name: String(i),
+      ...(i % 2 ? {} : { width: 1, height: 1, channels: tile }),
+    })),
+  )
+  const first = await listed(input)
+  expect(first?.nextDataset).toBe(21)
+  const second = await listed(input, first?.nextDataset)
+  expect(second?.items.map(({ index }) => index)).toEqual(
+    Array.from({ length: 40 }, (_, i) => i + 40),
+  )
+  expect(second?.nextDataset).toBeUndefined()
+})
+
+it('reports skipped pages that have no dataset and still finds the next picture', async () => {
+  const input = withLayers([
+    ...Array.from({ length: 80 }, (_, i) => ({ name: String(i) })),
+    { name: 'last', width: 1, height: 1, channels: filled(1, 1, [1, 2, 3]) },
+  ])
+  const first = await inspect(input)
+  expect(first.message).toContain('no pixels and no dataset')
+  expect(first.layers?.nextDataset).toBe(1)
+  const last = await listed(input, first.layers?.nextDataset)
+  expect(last?.items[0]).toMatchObject({ index: 80, dataset: 1 })
+})

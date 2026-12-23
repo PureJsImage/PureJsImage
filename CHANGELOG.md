@@ -39,6 +39,8 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Fixed
 
+- PSD layer pages no longer repeat or drop layers when a page ends with a layer without pixels.
+
 - MAR345 files from scanners: values above 65,535 were one pixel too early, and the pixel next to them
   stayed at 65,535. The table of these values counts from zero in the three scanner files we have.
   Files written by FabIO count from one. Both are read correctly now.
