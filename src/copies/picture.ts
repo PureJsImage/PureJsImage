@@ -1,11 +1,10 @@
 import { throwIfAborted } from '../abort.ts'
-import { asPicture } from '../codec.ts'
 import { ImageError, invalidInput } from '../errors.ts'
 import { fingerprint } from '../fingerprint.ts'
 import { discover } from '../inspect/discover.ts'
+import { displayPicture } from '../inspect/display-picture.ts'
 import { photoGeometry } from '../inspect/geometry.ts'
 import { type Session, withInput } from '../inspect/inspect.ts'
-import { imageLimits } from '../inspect/limits.ts'
 import { pictureAt } from '../inspect/pictures.ts'
 import { type PreviewPlatform, previewImage } from '../inspect/preview.ts'
 import { type SelectionOptions, selectedDataset, selectPlane } from '../inspect/selection.ts'
@@ -17,6 +16,7 @@ import { rasterSampleBytes } from '../raster.ts'
 import { copyNativePlane } from '../scientific/native-plane.ts'
 import type { ImageSource } from '../source.ts'
 import { IncrementalSha256 } from '../source-identity.ts'
+import { label } from './address.ts'
 import { patchRow } from './detail.ts'
 import { metadata } from './metadata.ts'
 import type { Address } from './types.ts'
@@ -141,15 +141,18 @@ async function plane(session: Session, platform: PreviewPlatform, options: Selec
   const { sampleType, components, axes, capabilities } = dataset.descriptor
   const numpy = session.inspection.reader?.id === 'purejsimage/npy'
   const last = axes.find((a) => a.id === 'axis2')?.length
-  const packed = numpy && axes.length === 3 && last && last <= 4 ? last : 0
+  const packed =
+    !options.at && !options.axes && numpy && axes.length === 3 && last && last <= 4 ? last : 0
   const selection: SelectionOptions =
-    numpy && (axes.length === 2 || packed)
+    numpy && !options.axes && !options.at && (axes.length === 2 || packed)
       ? { ...options, axes: ['axis1', 'axis0'], ...(packed ? { at: { axis2: 0 } } : {}) }
       : options
   const { request } = selectPlane(session, dataset, selection)
   const { width, height } = request
   const multi =
     !packed &&
+    !options.at &&
+    options.channel === undefined &&
     axes.some(
       (axis) =>
         !request.displayAxes.includes(axis.id) &&
@@ -168,6 +171,7 @@ async function plane(session: Session, platform: PreviewPlatform, options: Selec
   // A NumPy export has shape [height,width,components]. Keep every component.
   if (
     !multi &&
+    options.component === undefined &&
     row <= budget &&
     row * height <= session.inspection.limits.maxExecutionBytes &&
     (capabilities.regionReads || height * (row + 4) <= budget)
@@ -254,16 +258,6 @@ function* selections({ inspection, opened }: Session): Generator<Omit<Address, '
   } else yield {}
 }
 
-export function label({ file, page, dataset, frame }: Address) {
-  return page !== undefined
-    ? `${file}#page=${page}`
-    : dataset !== undefined
-      ? `${file}#dataset=${dataset}`
-      : frame !== undefined
-        ? `${file}#frame=${frame}`
-        : file
-}
-
 export async function describe(
   source: ImageSource,
   file: string,
@@ -271,41 +265,18 @@ export async function describe(
   platform: PreviewPlatform,
   limit: number,
   notes: string[],
-  only?: Address,
+  only?: Address | Address[],
   verify: boolean | 'detail' = false,
 ) {
   return withInput(
     source,
     options,
-    async (session) => {
-      const { inspection, opened } = session
-      const abort = options.signal ? { signal: options.signal } : {}
+    async (original) => {
+      let extra: ReturnType<typeof metadata> | undefined
       const results = []
-      const display =
-        opened.kind === 'native' && asPicture in opened.document
-          ? opened.document[asPicture]
-          : undefined
-      if (display) {
-        const codec = await display()
-        const metadata = await codec.metadata(
-          source,
-          imageLimits(inspection.limits, codec.format),
-          abort,
-        )
-        session = { ...session, opened: { kind: 'image', codec, metadata, source } }
-      }
-      const format =
-        session.opened.kind === 'image'
-          ? session.opened.codec.format
-          : (inspection.format ?? 'unknown')
-      const times = opened.kind === 'image' ? opened.metadata.timestamps : undefined
-      const exifDate = times?.original ?? times?.digitized ?? times?.modified
-      const extra =
-        format === 'jpeg' || format === 'tiff' || format === 'dng'
-          ? metadata(await source.read(0, Math.min(source.size, 262144), abort))
-          : {}
+      const abort = options.signal ? { signal: options.signal } : {}
       let count = 0
-      for (const choice of only ? [only] : selections(session)) {
+      for (const choice of only ? (Array.isArray(only) ? only : [only]) : selections(original)) {
         throwIfAborted(options.signal)
         if (count++ >= limit) {
           notes.push(`${file} has more pictures. Raise maxEntriesPerFile to read past ${limit}.`)
@@ -314,6 +285,21 @@ export async function describe(
         const picture = { file, ...choice }
         const name = label(picture)
         try {
+          const { inspection, opened } = original
+
+          const display = await displayPicture(original, { ...abort, ...choice })
+          const session = display ? { ...original, opened: display } : original
+          const format =
+            session.opened.kind === 'image'
+              ? session.opened.codec.format
+              : (inspection.format ?? 'unknown')
+          const times = opened.kind === 'image' ? opened.metadata.timestamps : undefined
+          const exifDate = times?.original ?? times?.digitized ?? times?.modified
+          extra ??=
+            format === 'jpeg' || format === 'tiff' || format === 'dng'
+              ? metadata(await source.read(0, Math.min(source.size, 262144), abort))
+              : {}
+
           const selection = { ...abort, ...choice }
           const native = session.opened.kind === 'native' || session.opened.native
           const result = native

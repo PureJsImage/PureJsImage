@@ -5,15 +5,15 @@ import { invalidInput } from '../errors.ts'
 import { enumerate } from '../inspect/directory.ts'
 import { fileInfo } from '../inspect/node-input.ts'
 import { sourceFor } from '../inspect/source.ts'
-import type { NamedInput } from '../inspect/types.ts'
 import { nodePlatform } from '../node-platform.ts'
 import { FileSource, type ImageInput, localFiles } from '../node-source.ts'
+import { type Question, reopen, split } from './address.ts'
 import { folderSnapshot } from './folder.ts'
 import { capacity, type Store } from './lists.ts'
 import { MemoryStore } from './memory.ts'
 import { nodeStore } from './node-store.ts'
-import { type Question, question } from './question.ts'
-import { browserInput, checkOptions, type Input, run } from './run.ts'
+import { includeSelf, question } from './question.ts'
+import { browserInput, checkOptions, type Input, type Listed, run, select } from './run.ts'
 import { ask } from './snapshot.ts'
 import type { CopyOptions } from './types.ts'
 
@@ -26,7 +26,7 @@ function local(file: string, source: FileSource) {
   }
 }
 
-export type Files = string | Iterable<string | File | NamedInput>
+export type Files = string | Iterable<Question<string | Listed>>
 type Options = CopyOptions & { index?: string; of?: Question<ImageInput> }
 export async function scan(files: Files, options: Options) {
   checkOptions(options)
@@ -67,11 +67,22 @@ async function collect(files: Files, options: Options, store: Store) {
           options,
           nodePlatform,
         )
+  const originals = new Map<string, ImageInput>()
+  let self: string | undefined
+  function resultOf(result: Awaited<ReturnType<typeof run>>) {
+    if (query && self) includeSelf(result.report, query, self)
+    return {
+      ...result,
+      report: reopen(result.report, (name) =>
+        typeof files === 'string' ? resolve(files, name) : (originals.get(name) ?? name),
+      ),
+    }
+  }
   const snapshot =
     typeof files === 'string' && index ? folderSnapshot(files, index, signal) : undefined
   if (snapshot && query && store.size) {
     const result = await ask(store, options, query, snapshot, nodePlatform)
-    if (result) return result
+    if (result) return resultOf(result)
   }
   const inputs: Input[] = []
   const failed = []
@@ -93,15 +104,21 @@ async function collect(files: Files, options: Options, store: Store) {
   } else
     for (const item of files) {
       throwIfAborted(signal)
-      if (typeof item !== 'string') inputs.push(await browserInput(item))
-      else {
-        if (index && resolve(item) === resolve(index))
+      const { file, choice } = split<string | Listed>(item)
+      if (typeof file !== 'string') {
+        const input = await browserInput(file, inputs.length)
+        originals.set(input.file, input.input)
+        if (input.input === query?.input && !Object.keys(choice).length) self = input.file
+        inputs.push(select(input, choice))
+      } else {
+        if (index && resolve(file) === resolve(index))
           throw invalidInput('Choose an index path outside the input list.')
         try {
-          inputs.push(local(item, await FileSource.open(item)))
+          if (file === query?.input && !Object.keys(choice).length) self = file
+          inputs.push(select(local(file, await FileSource.open(file)), choice))
         } catch {
           failed.push({
-            file: item,
+            file,
             message: 'Cannot open the file. Check the path and permissions.',
           })
         }
@@ -118,7 +135,7 @@ async function collect(files: Files, options: Options, store: Store) {
     snapshot,
   )
   result.report.failed.push(...failed)
-  return result
+  return resultOf(result)
 }
 export async function findCopies(files: Files, options: Options = {}) {
   return (await scan(files, options)).report

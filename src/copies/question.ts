@@ -1,6 +1,5 @@
 import { throwIfAborted } from '../abort.ts'
 import { invalidInput } from '../errors.ts'
-import { checkKeys } from '../input-keys.ts'
 import { compareNames } from '../inspect/collection.ts'
 import type { PreviewPlatform } from '../inspect/preview.ts'
 import { features } from '../locate/features.ts'
@@ -8,34 +7,20 @@ import { hammingDistance } from '../similarity.ts'
 import type { ImageInput, ImageSource } from '../source.ts'
 import { withSourceSession } from '../source.ts'
 import { hashImageSource } from '../source-identity.ts'
+import { label, type Question, split } from './address.ts'
 import { type Catalog, selected } from './catalog.ts'
 import { candidates, type Store, signatures } from './lists.ts'
 import { describe } from './picture.ts'
 import { checkDetail, equal, verify } from './search.ts'
-import type { Address, CopyLink, CopyOptions, Entry, Place } from './types.ts'
+import type { CopyLink, CopyOptions, CopyReport, Entry, Place } from './types.ts'
 
-export type Question<T = ImageInput> = T | (Omit<Address, 'file'> & { file: T })
-function addressed<T>(input: Question<T>): input is Omit<Address, 'file'> & { file: T } {
-  return typeof input === 'object' && input !== null && 'file' in input && !('read' in input)
-}
 export async function question<T extends ImageInput | string>(
   input: Question<T>,
   open: (file: T) => Promise<ImageSource>,
   options: CopyOptions,
   platform: PreviewPlatform,
 ) {
-  const choice: Omit<Address, 'file'> & { file: T } = addressed<T>(input) ? input : { file: input }
-  checkKeys(choice, ['file', 'frame', 'page', 'dataset'], 'picture')
-  const { file, ...selection } = choice
-  if (selection.page !== undefined && selection.dataset !== undefined)
-    throw invalidInput('Choose a page or a dataset.')
-  for (const [key, value] of Object.entries(selection))
-    if (
-      typeof value !== 'number' ||
-      !Number.isSafeInteger(value) ||
-      value < (key === 'page' ? 1 : 0)
-    )
-      throw invalidInput('Choose a positive page or a zero-based dataset or frame.')
+  const { file, choice: selection } = split<T>(input)
   const source = await open(file)
   const abort = options.signal ? { signal: options.signal } : {}
   const digest = (await withSourceSession(source, () => hashImageSource(source, abort))).digest
@@ -51,6 +36,7 @@ export async function question<T extends ImageInput | string>(
   let full: Entry | undefined
   return {
     ...original,
+    input: file,
     async detail() {
       if (!full) {
         const [item] = await describe(
@@ -71,7 +57,7 @@ export async function question<T extends ImageInput | string>(
   }
 }
 
-function place(b: Entry, { from: _, to: __, ...link }: CopyLink): Place {
+export function place(b: Entry, { from: _, to: __, ...link }: CopyLink): Place {
   const xs = link.corners.map((p) => p.x)
   const ys = link.corners.map((p) => p.y)
   const x = Math.max(0, Math.floor(Math.min(...xs)))
@@ -227,4 +213,15 @@ export async function lookup(
     (a, b) => b.same - a.same || b.share - a.share || compareNames(a.picture.file, b.picture.file),
   )
   return { places, files }
+}
+
+// A channel or a sensor plane is not necessarily a default entry. When
+// its own file was supplied, we already opened and verified this choice.
+export function includeSelf(report: CopyReport, query: Entry, name: string) {
+  const picture = { ...query.facts.picture, file: name }
+  const file = label(picture)
+  if (report.places.some((p) => label(p.picture) === file)) return
+  const self = { ...query, facts: { ...query.facts, picture, file } }
+  report.places.unshift(place(self, equal(query, self, 'bytes')))
+  report.files.unshift(self.facts)
 }

@@ -1,16 +1,18 @@
 import { mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import sharp from 'sharp'
 import { expect, it } from 'vitest'
 import { findCopies as browserCopies } from '../src/browser.ts'
 import { jpegCodec } from '../src/codec-entries/jpeg.ts'
 import { pngCodec } from '../src/codec-entries/png.ts'
 import { encodeTiffDocument } from '../src/codecs/tiff.ts'
 import { copiesCommand } from '../src/copies/cli.ts'
-import { createImageLibrary, findCopies } from '../src/index.ts'
+import { createImageLibrary, findCopies, openView } from '../src/index.ts'
 import { extract } from '../src/inspect/node.ts'
 import { nodeRuntime } from '../src/node-runtime.ts'
 import { Uint8ArraySink } from '../src/sink.ts'
+import { figureCrop } from './helpers/copy-figure.ts'
 import { editedPair } from './helpers/locate.ts'
 import { gray, pdf } from './helpers/pdf.ts'
 import { smallTiff } from './helpers/small-tiff.ts'
@@ -263,7 +265,7 @@ it('places a cutout in the pixels of the source and skips unrelated files', asyn
   const small = await photo(b, 98, 90).png().toBuffer({})
   const result = await browserCopies([large], { of: small })
   expect(result.places[0]).toMatchObject({
-    picture: { file: 'large.png' },
+    picture: { file: large },
     mirrored: true,
     kind: 'mirrored',
   })
@@ -310,7 +312,7 @@ it('checks a new crop against the stored corners and reads only the candidate', 
   expect(result.groups[0]?.files).toEqual(['crop.png', 'full.png'])
   const next = await browserCopies([original, part], { index: result.index, of: part })
   expect(next.reused).toBe(2)
-  expect(next.places.find((p) => p.picture.file === 'full.png')?.box.x).toBeCloseTo(19, 0)
+  expect(next.places.find((p) => p.picture.file === original)?.box.x).toBeCloseTo(19, 0)
 })
 
 it('finds both instances of a figure inside a scanned PDF', async () => {
@@ -327,7 +329,10 @@ it('finds both instances of a figure inside a scanned PDF', async () => {
   ])
   expect(report.files.map((e) => e.picture)).toContainEqual({ file: name, page: 1 })
   const result = await findCopies(files, { of: { file: input, dataset: 0 } })
-  expect(result.places.map((p) => p.picture)).toEqual(report.groups[0]?.pictures)
+  expect(result.places.map((p) => p.picture)).toEqual([
+    { file: input, dataset: 0 },
+    { file: input, dataset: 1 },
+  ])
   expect(result.places[0]).toMatchObject({
     box: { x: 0, y: 0, width: 2, height: 1 },
     share: 1,
@@ -392,7 +397,7 @@ it('selects TIFF pages by frame and reuses a browser File', async () => {
   const result = await browserCopies([input], { index, of: { file: input, frame: 1 } })
   expect(result.index).toBe(index)
   expect(result.reused).toBe(1)
-  expect(result.places).toMatchObject([{ picture: { file: 'stack.tif', frame: 1 }, same: 1 }])
+  expect(result.places).toMatchObject([{ picture: { file: input, frame: 1 }, same: 1 }])
 })
 
 it('reports omitted candidates and lets the caller check every version', async () => {
@@ -479,4 +484,46 @@ it('keeps different camera frames apart across reencoding', async () => {
       { kind: 'separate-shot', reason: expect.stringContaining('image numbers') },
     ])
   }
+})
+
+it('opens a figure found by a crop and zooms to the same pixels', async () => {
+  const { paper, crop } = await figureCrop()
+  const folder = await mkdtemp(join(tmpdir(), 'papers-'))
+  try {
+    const path = join(folder, 'a.pdf')
+    await writeFile(path, paper)
+    await writeFile(join(folder, 'other.pdf'), pdf())
+    const { places } = await findCopies(folder, { of: crop })
+    const first = places[0]
+    if (!first) throw Error('Missing figure')
+    expect(first.picture).toEqual({ file: path, dataset: 0 })
+    const view = await openView(first.picture, { maxEdge: 128 })
+    try {
+      const part = await view.zoom(first.box)
+      expect(part.region).toEqual({ x: 19, y: 16, width: 128, height: 112 })
+      expect(
+        (await sharp(part.bytes).raw().toBuffer()).equals(await sharp(crop).raw().toBuffer()),
+      ).toBe(true)
+    } finally {
+      await view.close()
+    }
+  } finally {
+    await rm(folder, { recursive: true, force: true })
+  }
+})
+
+it('reuses two listed addresses from one browser file', async () => {
+  const input = pdf('q 1 0 0 1 0 0 cm /X Do Q q 1 0 0 1 1 0 cm /Y Do Q', gray('ab'), '', [
+    gray('cd'),
+  ])
+  const file = new File([Uint8Array.from(input)], 'a.pdf')
+  const list = [
+    { file, dataset: 0 },
+    { file, dataset: 1 },
+  ]
+  const first = await browserCopies(list)
+  expect(first.files.map((f) => f.picture.dataset)).toEqual([0, 1])
+  const next = await browserCopies(list, { of: { file, dataset: 1 }, index: first.index })
+  expect(next.reused).toBe(1)
+  expect(next.places.map((p) => p.picture)).toEqual([{ file, dataset: 1 }])
 })

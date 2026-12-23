@@ -1,12 +1,8 @@
 import type { AbortOptions } from '../abort.ts'
 import type { Gray } from '../locate/features.ts'
 
-export interface Address {
-  file: string
-  dataset?: number
-  page?: number
-  frame?: number
-}
+import type { PictureAddress } from '../picture.ts'
+export type Address = PictureAddress<string>
 export interface CopyOptions extends AbortOptions {
   maxEntriesPerFile?: number
   maxChecks?: number
@@ -56,12 +52,12 @@ export interface CopyLink {
   same: number
   share: number
 }
-export interface Place extends Omit<CopyLink, 'from' | 'to'> {
-  picture: Address
+export interface Place<T = string> extends Omit<CopyLink, 'from' | 'to'> {
+  picture: PictureAddress<T>
   box: { x: number; y: number; width: number; height: number }
 }
-export interface CopyReport {
-  places: Place[]
+export interface CopyReport<T = string> {
+  places: Place<T>[]
   files: CopyFile[]
   groups: { name: string; pictures: Address[]; files: string[]; links: CopyLink[] }[]
   links: CopyLink[]

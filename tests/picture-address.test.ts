@@ -52,7 +52,21 @@ it.concurrent.each(rows)(
       expect(found.answer).toBe('yes')
       if (found.answer === 'yes') expect(found.corners[0]?.x).toBeCloseTo(box.x, 0)
     }
-    const view = await openView(a, { background: '#000000' })
+    const copies = await root.findCopies([a.file], { of: a })
+    const listed = await root.findCopies([a], { of: a })
+    expect(listed.failed).toEqual([])
+    expect(listed.places[0]?.picture).toEqual(a)
+    expect(copies.failed).toEqual([])
+    const place = copies.places.find(
+      (p) =>
+        p.picture.file === a.file &&
+        Object.entries(a).every(([key, value]) => Reflect.get(p.picture, key) === value),
+    )
+    if (!place) throw new Error(`${name} was missing. ${copies.notes.join(' ')}`)
+    expect(place.same).toBe(1)
+    const matched = await convert(place.picture, { format: 'png' })
+    expect((await pixels(matched.bytes)).equals(expected)).toBe(true)
+    const view = await openView(place.picture, { background: '#000000' })
     expect([view.width, view.height]).toEqual([png.width, png.height])
     if (!values && view.overview.mimeType === 'image/png') {
       // A small picture is enlarged by a whole number. Look at the middle of each large pixel.
@@ -143,6 +157,7 @@ it('accounts for every registered reader and public operation', () => {
     'createImageLibrary',
     'defaultImageLimits',
     'explainConvert',
+    'findCopies',
     'inspect',
     'locate',
     'openImage',

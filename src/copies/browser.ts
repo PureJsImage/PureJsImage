@@ -1,17 +1,18 @@
 import { browserPlatform } from '../browser-platform.ts'
 import { invalidInput } from '../errors.ts'
 import { namedInput, sourceFor } from '../inspect/source.ts'
-import type { NamedInput } from '../inspect/types.ts'
+import type { ImageInput } from '../source.ts'
 import { IncrementalSha256 } from '../source-identity.ts'
+import { type Question, reopen, split } from './address.ts'
 import type { Store } from './lists.ts'
 import { MemoryStore } from './memory.ts'
-import { type Question, question } from './question.ts'
-import { browserInput, checkOptions, type Input, run } from './run.ts'
+import { includeSelf, question } from './question.ts'
+import { browserInput, checkOptions, type Input, type Listed, run, select } from './run.ts'
 import { ask, type Snapshot } from './snapshot.ts'
 import type { CopyOptions } from './types.ts'
 
 export type Index = Uint8Array | File | FileSystemFileHandle
-export type Options = CopyOptions & { index?: Index; of?: Question }
+export type Options = CopyOptions & { index?: Index; of?: Question<ImageInput> }
 
 async function handleStore(handle: FileSystemFileHandle) {
   let file = await handle.getFile()
@@ -43,7 +44,7 @@ async function handleStore(handle: FileSystemFileHandle) {
   }
 }
 
-export async function findCopies(files: Iterable<File | NamedInput>, options: Options = {}) {
+export async function findCopies(files: Iterable<Question<Listed>>, options: Options = {}) {
   checkOptions(options)
   if (typeof files === 'string')
     throw invalidInput('Select files in the browser and pass the File objects.')
@@ -53,6 +54,16 @@ export async function findCopies(files: Iterable<File | NamedInput>, options: Op
       ? undefined
       : await question(options.of, sourceFor, options, browserPlatform)
   const { index } = options
+  const originals = new Map<string, ImageInput>()
+  let self: string | undefined
+  function opened({ report }: Awaited<ReturnType<typeof run>>) {
+    if (query && self) includeSelf(report, query, self)
+    return reopen(report, (name) => {
+      const input = originals.get(name)
+      if (!input) throw invalidInput('A selected file is missing. Choose the files again.')
+      return input
+    })
+  }
   async function collect(store: Store) {
     // Arrays and FileLists can be walked again if their stamps changed.
     const snapshot: Snapshot | undefined =
@@ -63,7 +74,11 @@ export async function findCopies(files: Iterable<File | NamedInput>, options: Op
             const sources = new Map<string, Input>()
             let count = 0
             for (const item of files) {
+              if (!(item instanceof File) && !('input' in item))
+                return { sources, count, inventory: '' }
               const { name, input } = namedInput(item)
+              if (input === query?.input) self = name
+              if (wanted.has(name)) originals.set(name, input)
               if (!(input instanceof File)) return { sources, count, inventory: '' }
               digest.update(encoder.encode(JSON.stringify([name, input.size, input.lastModified])))
               if (wanted.has(name)) sources.set(name, await browserInput(item))
@@ -77,7 +92,13 @@ export async function findCopies(files: Iterable<File | NamedInput>, options: Op
       if (cached) return cached
     }
     const inputs = []
-    for (const item of files) inputs.push(await browserInput(item))
+    for (const item of files) {
+      const { file, choice } = split<Listed>(item)
+      const input = await browserInput(file, inputs.length)
+      if (input.input === query?.input && !Object.keys(choice).length) self = input.file
+      originals.set(input.file, input.input)
+      inputs.push(select(input, choice))
+    }
     return run(inputs, store, options, browserPlatform, query, undefined, true, snapshot)
   }
   if (index !== undefined && !(index instanceof Uint8Array) && !(index instanceof File)) {
@@ -89,13 +110,13 @@ export async function findCopies(files: Iterable<File | NamedInput>, options: Op
       throw invalidInput('Pass index bytes, a File or a writable file handle.')
     const store = await handleStore(index)
     try {
-      const { report } = await collect(store)
+      const report = opened(await collect(store))
       return { ...report, index }
     } finally {
       await store.abort()
     }
   }
   const store = new MemoryStore(index)
-  const { report } = await collect(store)
+  const report = opened(await collect(store))
   return { ...report, index: index instanceof File ? store.file() : store.bytes() }
 }

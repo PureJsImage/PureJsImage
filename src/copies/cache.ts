@@ -8,7 +8,7 @@ import {
   recordValue,
   requiredString,
 } from '../scientific/input-values.ts'
-import { label } from './picture.ts'
+import { label, selection } from './address.ts'
 import type { CopyFile, CopyLink, Entry } from './types.ts'
 
 const maxViews = 128 * 160 * 160
@@ -77,13 +77,8 @@ function facts(value: unknown): CopyFile {
   } = recordValue(value, 'file')
   const details = recordValue(value, 'file')
   const address = recordValue(details.picture, 'address')
-  const { page, frame, dataset } = address
-  const picture = {
-    file: requiredString(address.file, 'file'),
-    ...(page !== undefined ? { page: positiveInteger(page, 'page') } : {}),
-    ...(frame !== undefined ? { frame: index(frame) } : {}),
-    ...(dataset !== undefined ? { dataset: index(dataset) } : {}),
-  }
+  const { file: path, ...fields } = address
+  const picture = { file: requiredString(path, 'file'), ...selection(fields) }
   if (label(picture) !== file) bad()
   return {
     picture,
