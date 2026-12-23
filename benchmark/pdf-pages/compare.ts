@@ -68,7 +68,7 @@ for (const path of files) {
       const id = `${label}#${page.page}`
       tested++
       try {
-        const dpi = ((72 * width) / page.width) * (1 - 1e-10)
+        const dpi = (72 * width) / page.width
         const range = ['-f', String(page.page), '-l', String(page.page)]
         if ((page.height * width) / page.width > 6000) throw Error('Too tall for comparison')
         const ppm = gs
@@ -94,7 +94,7 @@ for (const path of files) {
             )
           : execFileSync(
               'pdftoppm',
-              ['-cropbox', ...range, '-singlefile', '-r', String(dpi), path],
+              ['-cropbox', ...range, '-singlefile', '-W', String(width), '-r', String(dpi), path],
               { maxBuffer: 32 << 20, timeout: 15000 },
             )
         const head = /^P6\s+(?:#.*\n)?(\d+)\s+(\d+)\s+255\s/.exec(ppm.toString('ascii', 0, 200))
