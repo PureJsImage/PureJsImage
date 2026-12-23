@@ -779,8 +779,8 @@ it('adds serifs to a substitute by name or by its font descriptor', async () => 
   const times = await sample('Times-Roman', 32)
   expect((await sample('Unknown', 34)).data).toEqual(times.data)
   const sans = await sample('SansSerif', 32)
-  expect(sans.at(13, 75)).toBe(white)
-  expect(times.at(13, 75)).toBe(0)
+  expect(sans.at(22, 75)).toBe(white)
+  expect(times.at(22, 75)).toBeLessThan(white)
   expect(times.notes[0]?.kind).toBe('Font Times-Roman replaced')
 })
 

@@ -251,7 +251,7 @@ export function strokes(text: string, width: number, style: string, serif = fals
   const step = serif ? 0.064 : 0.071
   const scale = Math.min(
     0.105,
-    Math.max(0.1, Math.abs(width) - 2 * weight - 0.065) / Math.max(right, 1),
+    Math.max(0.1, Math.abs(width) - 2 * weight - (serif ? 0.092 : 0.065)) / Math.max(right, 1),
   )
   const left = (Math.abs(width) - right * scale) / 2
   let at = 0
@@ -291,7 +291,7 @@ export function strokes(text: string, width: number, style: string, serif = fals
     const x = Number(ends[i]) * scale,
       row = Number.parseInt(ends[i + 1] ?? '', 16)
     const y = (10 - row) * step
-    const tip = Math.min(weight * 2.6, Math.abs(width) * 0.32)
+    const tip = Math.min(weight + 0.026, Math.abs(width) * 0.32)
     const sign = row < 5 ? 1 : -1
     point(x - tip * sign, y + 0.6 * weight * sign)
     point(x + tip * sign, y + 0.6 * weight * sign)
