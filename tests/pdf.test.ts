@@ -18,6 +18,7 @@ import {
   twoPages,
 } from './helpers/pdf.ts'
 import { encrypted } from './helpers/pdf-encrypted.ts'
+import { jpegPdf, solidJpeg } from './helpers/pdf-jpeg.ts'
 
 async function samples(
   file: Uint8Array | Awaited<ReturnType<typeof openPdf>>,
@@ -28,6 +29,26 @@ async function samples(
     return [...b.data]
   throw new Error('Missing picture')
 }
+it('previews a CMYK JPEG and writes the same color to a JPEG sink', async () => {
+  const file = jpegPdf(solidJpeg([255, 0, 0, 0]))
+  const result = await preview(file, { dataset: 0, width: 4, height: 4, format: 'png' })
+  expect([...(await sharp(result.bytes).removeAlpha().raw().toBuffer())].slice(0, 3)).toEqual([
+    0, 173, 239,
+  ])
+  const chunks: Uint8Array[] = []
+  const sink = {
+    async write(bytes: Uint8Array) {
+      chunks.push(bytes.slice())
+    },
+    async close() {},
+    async abort() {},
+  }
+  await convert(file, { dataset: 0, format: 'jpeg' }, { sink })
+  const rgb = await sharp(Buffer.concat(chunks)).raw().toBuffer()
+  expect(rgb.length).toBe(8 * 8 * 3)
+  for (const [i, value] of [0, 173, 239].entries())
+    expect(Math.abs(Number(rgb[i]) - value)).toBeLessThanOrEqual(2)
+})
 const blackWhite = [0, 0, 0, 255, 255, 255]
 it('shares the PDF choice across public readers and preserves rotation and hidden OCR', async () => {
   const input = pdf(`${draw} BT 3 Tr (hidden) Tj ET`, undefined, '/Rotate 90')
@@ -545,7 +566,10 @@ it('refuses a JPEG color key instead of showing the hidden pixels', async () => 
 it('rejects a short soft mask instead of turning missing pixels white', async () => {
   const file = pdf(draw, gray('\0\0', '/SMask 6 0 R'), '', [gray('\xff')])
   await expect(samples(file, { dataset: 0 })).rejects.toMatchObject({ code: 'INVALID_INPUT' })
-  const large = gray('', '/Width 5000/Height 5000')
+  // A 25 MP mask fits in memory. An empty stream is still short.
+  const empty = pdf(draw, gray('\0\0', '/SMask 6 0 R'), '', [gray('', '/Width 5000/Height 5000')])
+  await expect(samples(empty, { dataset: 0 })).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+  const large = gray('', '/Width 60000/Height 60000')
   const oversized = pdf(draw, gray('\0\0', '/SMask 6 0 R'), '', [large])
   await expect(samples(oversized, { dataset: 0 })).rejects.toMatchObject({ code: 'LIMIT_EXCEEDED' })
 })
