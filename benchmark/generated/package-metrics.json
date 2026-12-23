@@ -187,7 +187,7 @@
   "package": {
     "name": "purejsimage",
     "version": "0.29.0",
-    "unpackedPackageBytes": 22927448,
+    "unpackedPackageBytes": 22953050,
     "productionPackageCount": 1
   },
   "schemaVersion": 3,
@@ -1742,7 +1742,7 @@
       "minifiedJsBytes": 9095,
       "name": "Convert API initial chunk",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 3597
+      "brotliBytes": 3604
     },
     {
       "category": "purejsimage-entry",
@@ -1751,13 +1751,13 @@
         "packageExports": ["purejsimage/pdf-pages"],
         "sourceEntries": ["./src/pdf-pages/index.ts"]
       },
-      "gzipBytes": 153747,
+      "gzipBytes": 158564,
       "id": "pdf-pages",
       "implementation": "package-core",
-      "minifiedJsBytes": 396877,
+      "minifiedJsBytes": 406692,
       "name": "PDF pages and text",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 129686
+      "brotliBytes": 133503
     },
     {
       "category": "purejsimage-entry",
@@ -1766,13 +1766,13 @@
         "packageExports": ["purejsimage/blocks"],
         "sourceEntries": ["./src/blocks/index.ts"]
       },
-      "gzipBytes": 1899,
+      "gzipBytes": 1900,
       "id": "blocks",
       "implementation": "package-core",
       "minifiedJsBytes": 3934,
       "name": "Blocks API initial chunk",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 1643
+      "brotliBytes": 1648
     },
     {
       "category": "purejsimage-entry",
