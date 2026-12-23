@@ -6,8 +6,12 @@ unreleased: true
 
 ## Quick Answer
 
-For a single part with RGB channels, `convert`, `preview`, `openImage`, `locate` and `compare`
-use the color picture by default. It clips linear light above 1 at 0 EV. Choose a channel
+For a single part with full-resolution HALF or FLOAT RGB channels, `convert`, `preview`,
+`openImage`, `locate` and `compare` use the color picture by default. Alpha, when present,
+also needs to be full-resolution HALF or FLOAT. For UINT or subsampled color, choose a
+channel such as `{ file, channel: 'R' }` to read its samples.
+
+The color picture clips linear light above 1 at 0 EV. Choose a channel
 by name to work with its original values. With a single channel, `openImage` keeps its
 numbers. `readPoint` and `extract` always read the original samples.
 
