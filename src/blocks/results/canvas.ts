@@ -8,13 +8,14 @@ export interface Colors {
 }
 
 // The library ships no font. Seven base-32 digits hold the rows of one 5 by 7 letter.
-// The last but one is the Greek letter that an uppercase micro sign becomes.
-const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.,:-+/_? ()\u00b2"\u039c%'
+// \u039c is the Greek letter that an uppercase micro sign becomes.
+const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.,:-+/_? ()\u00b2"\u039c%#='
 const shapes =
   'ehhvhhhuhhuhhuehgggheuhhhhhuvgguggvvggugggehgnhhfhhhvhhhe44444e72222ichikokihggggggvhrllhhh' +
   'hpljhhhehhhhheuhhugggehhhliduhhukihfgge11uv444444hhhhhhehhhhha4hhhllrhhha4ahhhha4444v1248gv' +
   'ehjlphe4c4444eeh168gvu11e11u26aiv22vgu11he68guhhev124888ehhehheehhf12c00000cc0000c480cc0cc0' +
-  '000v000044v44011248gg000000veh12404000000024888428422248c24e000aa000000hhhjtgoo248jj'
+  '000v000044v44011248gg000000veh12404000000024888428422248c24e000aa000000hhhjtgoo248jj' +
+  'aavavaa00v0v00'
 
 const around = [
   [-1, 0],
