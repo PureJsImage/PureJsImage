@@ -170,3 +170,9 @@ test('the comparison guide distinguishes differing pixels from local edits', asy
   expect(text).toContain('different')
   expect(text).not.toContain('do not count as changes')
 })
+
+test('readers can tell which steps need a newer package', async ({ page, request }) => {
+  await page.goto('/docs/blocks/')
+  await expect(page.locator('article')).toContainText(/scanned pages.*version/u)
+  expect(await (await request.get('/docs/blocks.md')).text()).toMatch(/scanned pages.*version/u)
+})
