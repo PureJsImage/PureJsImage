@@ -161,6 +161,10 @@ console.log(small.height, square.height) // 271 200
 ## When a file holds several images
 
 For a PDF, use `page` for a scan or `dataset` for a figure. `inspect` lists them.
+Check `datasets[].pdf.mask` before exporting a logo. A figure with a soft mask can
+come out on white even in a PNG. The PDF reader applies the mask before conversion,
+so `changes` can be empty. Keep the PDF if you need the original transparency.
+
 A slide gives its scan. For other files `convert` asks. The error has a `code` that starts with
 `CHOOSE_`, `choices` and `suggested`, a full recipe. `choose: 'suggested'` runs it.
 For NumPy arrays, see [axes](block-reference.md#arrays-without-axis-names).
