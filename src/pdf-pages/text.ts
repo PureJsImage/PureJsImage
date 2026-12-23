@@ -5,25 +5,11 @@ import type { Area } from '../readers/pdf/pixels.ts'
 import { bad, bound, type Dict, name, type Value } from '../readers/pdf/syntax.ts'
 import type { PageFontOptions, PageGlyph } from './font.ts'
 import { Edges, type Room } from './path.ts'
+import { replacement } from './pdf-string.ts'
 import { type Leaf, program } from './program.ts'
 import { resource, type State } from './state.ts'
 import { TextClip } from './text-clip.ts'
 import { type Letter, lines, union } from './words.ts'
-
-function replacement(bytes: Uint8Array) {
-  bound(bytes.length <= 8192)
-  if (bytes[0] === 254 && bytes[1] === 255) return new TextDecoder('utf-16be').decode(bytes)
-  if (bytes[0] === 239 && bytes[1] === 187 && bytes[2] === 191)
-    return new TextDecoder().decode(bytes)
-  // PDFDocEncoding differs from Latin-1 at these positions.
-  let text = ''
-  for (const c of bytes) {
-    text +=
-      (c >= 128 ? '•†‡…—–ƒ⁄‹›−‰„“”‘’‚™ﬁﬂŁŒŠŸŽıłœšž�€'[c - 128] : '˘ˇˆ˙˝˛˚˜'[c - 24]) ??
-      String.fromCharCode(c)
-  }
-  return text
-}
 
 interface View {
   file: File
@@ -182,7 +168,30 @@ function reader({ file, region, room }: View) {
       },
     }
   }
-  return { stream, letters, notes, warn }
+  // A popup has no word positions. Give each word the visible annotation box.
+  const comments: ReturnType<typeof lines> = []
+  function comment(text: string, box: Edges) {
+    const x = Math.max(0, Math.floor(box.left) - region.x),
+      y = Math.max(0, Math.floor(box.top) - region.y)
+    const w = Math.min(region.width, Math.ceil(box.right) - region.x) - x,
+      h = Math.min(region.height, Math.ceil(box.bottom) - region.y) - y
+    const words = text.trim().split(/\s+/u).filter(Boolean)
+    if (words.length) {
+      warn('Comment words share the annotation box.')
+      comments.push(words.map((word) => [word, x, y, w, h]))
+    }
+  }
+  return {
+    stream,
+    letters,
+    notes,
+    warn,
+    comments,
+    comment,
+    reset() {
+      actual = undefined
+    },
+  }
 }
 export async function readText(view: View) {
   const { file, root, leaf, region, room, settings } = view
@@ -190,6 +199,7 @@ export async function readText(view: View) {
   const result = await program(file, root, leaf, region, room, settings, text)
   throwIfAborted(settings.signal)
   const rows = lines(text.letters, region, leaf.matrix[0] <= 0, text.warn)
+  for (const row of text.comments) rows.push(row)
   const notes = [...text.notes, ...result.notes.map((n) => [n.kind, n.count] as const)].map(
     ([message, n]) => `${n} × ${message}`,
   )
