@@ -1,3 +1,4 @@
+import { writeFileSync } from 'node:fs'
 import { mkdir, mkdtemp, readFile, rename, rm, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -1206,11 +1207,47 @@ it('does not combine pages of two paths with the same name', async () => {
   try {
     const a = join(root, 'a.tif')
     const b = join(root, 'b.tif')
-    await writeFile(a, stackTiff(2, 16, (i, data) => data.fill(i)))
-    await writeFile(b, stackTiff(2, 24, (i, data) => data.fill(i)))
+    await writeFile(
+      a,
+      stackTiff(2, 16, (i, data) => data.fill(i)),
+    )
+    await writeFile(
+      b,
+      stackTiff(2, 24, (i, data) => data.fill(i)),
+    )
     const page = (input: string, frame: number) => ({ file: { name: 'same.tif', input }, frame })
     await expect(findCopies([page(a, 0), page(b, 1)])).rejects.toThrow('different name')
     expect((await findCopies([page(a, 0), page(a, 1)])).files).toHaveLength(2)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+it('rejects stale matches when a path changes during a search', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'copies-'))
+  const path = join(root, 'a.tif')
+  const query = join(root, '.query.tif')
+  const index = join(root, '.index')
+  const before = stackTiff(2, 16, (i, data) => data.fill(i))
+  const after = stackTiff(2, 16, (i, data) => data.fill(i + 10))
+  try {
+    for (const mode of ['cached', 'list', 'query']) {
+      await writeFile(path, before)
+      await writeFile(query, before)
+      if (mode === 'cached') await findCopies(root, { index })
+      let changed = false
+      const result = findCopies(mode === 'list' ? [path] : root, {
+        index,
+        of: { file: query, frame: 0 },
+        onProgress({ phase }) {
+          if (changed || phase !== (mode === 'cached' ? 'search' : 'read')) return
+          changed = true
+          writeFileSync(mode === 'query' ? query : path, after)
+        },
+      })
+      await expect(result).rejects.toThrow('changed')
+      expect(changed).toBe(true)
+    }
   } finally {
     await rm(root, { recursive: true, force: true })
   }

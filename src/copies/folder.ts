@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { lstatSync, opendirSync } from 'node:fs'
+import { type BigIntStats, lstatSync, opendirSync } from 'node:fs'
 import { resolve, sep } from 'node:path'
 import { throwIfAborted } from '../abort.ts'
 import { invalidInput } from '../errors.ts'
@@ -9,12 +9,16 @@ import { FileSource, type ImageInput } from '../node-source.ts'
 import type { Input } from './run.ts'
 import type { Snapshot } from './snapshot.ts'
 
+export const fileStamp = (info: BigIntStats) =>
+  `${info.dev}/${info.ino}/${info.mtimeNs}/${info.ctimeNs}/${info.size}`
+
 // Directory order is stable on an unchanged volume. A different order
 // costs one inventory pass and never authorizes reuse of a changed file.
 export function folderSnapshot(
   root: string,
   index: string,
   originals: Map<string, ImageInput>,
+  checks: Map<string, string>,
   signal?: AbortSignal,
 ): Snapshot {
   const excluded = resolve(index)
@@ -43,13 +47,14 @@ export function folderSnapshot(
           }
           if (!item.isFile()) continue
           const info = lstatSync(path, { bigint: true })
-          const stamp = `${info.dev}/${info.ino}/${info.mtimeNs}/${info.ctimeNs}/${info.size}`
+          const stamp = fileStamp(info)
           if (!info.isFile() || (expected && expected.get(file)?.stamp !== stamp))
             throw invalidInput('The folder changed. Run the search again.')
           hash.update(`${file}\0${stamp}\0`)
           if (wanted.has(file)) {
             sources.set(file, { file, stamp, source: await FileSource.open(path) })
             originals.set(file, path)
+            checks.set(path, stamp)
           }
           if (++count % 4096 === 0) await new Promise<void>((done) => setImmediate(done))
         }
