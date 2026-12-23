@@ -1,0 +1,33 @@
+src/pdf-pages/fonts/names.ts
+  s_65b09198d4dfca::t_e523e822432d7d 1-13,15-17,19-21,23-25,27-29,31-33,35-37,39-48,51-69,71,78,84,93,97-145,148,150
+  s_65b09198d4dfca::t_788cc602215e11 14,18,22,26,30,34,38,49-50,70,72-77,79-83,85-92,94-96,146-147,149
+src/pdf-pages/fonts/type1.ts
+  s_65b09198d4dfca::t_0af156b15edbae 174
+  s_65b09198d4dfca::t_0205aadb7bbe84 1-42,44-157,159-173,175-278,280-281
+  s_65b09198d4dfca::t_c25580df9c2cca 43,158,279
+src/pdf-pages/fonts/program.ts
+  s_65b09198d4dfca::t_0205aadb7bbe84 1-8,10
+  s_65b09198d4dfca::t_c0186a9a14c2a2 9
+src/pdf-pages/fonts/cff.ts
+  s_65b09198d4dfca::t_66bd5317e45867 1-16,18-37,39-75,77,79-80
+  s_65b09198d4dfca::t_1b2294bf3b1eb1 17,38,76,78
+src/pdf-pages/fonts/sfnt.ts
+  s_65b09198d4dfca::t_66bd5317e45867 1-12,14-16,18-97,99-116,119-121,123-131,133-146,148-149
+  s_65b09198d4dfca::t_ba55d75f59fe47 13,17,98,117-118,122,132,147
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "958972ed1d058892bc52439cea99ca22facfbadc",
+  "prompts": {},
+  "sessions": {
+    "s_65b09198d4dfca": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a388-b137-7031-bbb7-4796ba876d89",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
