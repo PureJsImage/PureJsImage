@@ -1,0 +1,25 @@
+tests/jpeg2000-ht.test.ts
+  s_bcbf00c4788d35::t_c1cf209ed1c3c2 383,388-390
+  s_bcbf00c4788d35::t_af34bd1ea64d76 2,371-382,384-387,391-402
+  s_bcbf00c4788d35::t_8620db8f08e36b 403
+src/codecs/jpeg2000-decode.ts
+  s_bcbf00c4788d35::t_c1cf209ed1c3c2 719
+src/scientific/formats/jp2-rows.ts
+  s_bcbf00c4788d35::t_c1cf209ed1c3c2 55
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d39f1287840f3c9409ed3ef573c5e541aecbc69f",
+  "prompts": {},
+  "sessions": {
+    "s_bcbf00c4788d35": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a200-0421-7363-8b27-e55cb835c3a7",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
