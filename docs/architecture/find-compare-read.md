@@ -719,8 +719,12 @@ With one creator for each function and JPEG only, the same day:
 | `openView` | 4,441 kB | 557 kB (206 kB), 692 kB with PDF |
 | `convert` | 4,553 kB | 710 kB (269 kB) |
 
-Since then `locate` and `findCopies` leave out the PNG and JPEG writers of `preview`. They take 404 kB (147 kB) and
+Since then `locate` and `findCopies` leave out the PNG and JPEG writers of `preview`. They took 404 kB (147 kB) and
 447 kB (166 kB).
+
+The finished branch on 23 December 2026, one file with JPEG, gzip: `inspect` 87 kB, `locate` 166 kB, `findCopies` 190 kB, `openView`
+211 kB and `convert` 260 kB. The sheet with the answers and the second look at large pictures added about 20 kB to
+`locate` and `findCopies`. PDF adds 67 to 70 kB to each. Drawing whole pages is in none of them.
 
 On 23 December 2026 ten bundles were over their limits. Nine are below them again, without a raised limit or a removed
 feature: helpers that several files repeated are shared, and code that a bundle cannot reach is no longer in it.
@@ -1102,6 +1106,6 @@ submission or a reason to leave it out.
 - [ ] 8: proof
 - [x] 9: everything works with everything. Agents solve the example with the packed guides, but three of seven did not notice the library
 - [ ] 10: polish before the release
-- [ ] 11: grow without weight, and the stable check for four formats
-- [ ] 12: checks that follow the change
-- [ ] 13: agents find the library
+- [x] 11: grow without weight, and the stable check. PSD, DNG, OpenEXR, HTJ2K and PDF passed every row
+- [ ] 12: checks that follow the change. Built and tried with 28 edits. The cache and the first list on `main` need a real run on GitHub
+- [ ] 13: agents find the library. The three skills are drafted. They can go out after these functions are on npm
