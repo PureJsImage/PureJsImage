@@ -1,4 +1,3 @@
-import { checkProgram, type ProgramStep } from '../blocks/check.ts'
 import { connector } from '../blocks/connect.ts'
 import { checkKeys } from '../blocks/definitions.ts'
 import { checkedOpen, inputOf, type OpenOptions } from '../blocks/entry.ts'
@@ -143,7 +142,7 @@ const readable = 6
 const exact = 10
 
 const sizeOptions = ['for', 'maxEdge', 'maxTokens'] as const
-const ownOptions = [...sizeOptions, 'range', 'component', 'background', 'store'] as const
+const ownOptions = [...sizeOptions, 'range', 'background', 'store'] as const
 const openFields = ['reader', ...choices] as const
 const inputFields = ['name', 'companions', 'limits', 'signal'] as const
 
@@ -255,8 +254,6 @@ export class Viewer {
   readonly size: ModelSize
   readonly notes: readonly string[]
   readonly #file: OpenFile
-  /** Takes one value of each pixel, when that was asked for. */
-  readonly #program: readonly ProgramStep[]
   readonly #platform: FormatPlatform
   readonly #name: string
   readonly #store: ViewSettings['store']
@@ -277,7 +274,6 @@ export class Viewer {
 
   private constructor(
     file: OpenFile,
-    program: readonly ProgramStep[],
     platform: FormatPlatform,
     step: Step,
     grid: Grid,
@@ -287,7 +283,6 @@ export class Viewer {
   ) {
     const { name = 'the file', store, background } = options
     this.#file = file
-    this.#program = program
     this.#platform = platform
     this.grid = grid
     this.size = modelSize(options)
@@ -312,7 +307,7 @@ export class Viewer {
   ): Promise<Viewer> {
     if (!isObject(options)) throw invalidInput('Pass the options as an object.')
     checkKeys(options, [...new Set([...ownOptions, ...openFields, ...inputFields])], 'view option')
-    const { store, background, component } = options
+    const { store, background } = options
     // Wrong options fail before the file is read.
     modelSize(options)
     const range = rangeOption(options.range)
@@ -320,17 +315,13 @@ export class Viewer {
       throw invalidInput('Set "background" to a color such as "#ffffff".')
     if (store !== undefined && store !== 'memory' && store !== 'disk')
       throw invalidInput('Set "store" to "memory" or "disk".')
-    if (component !== undefined && (!Number.isSafeInteger(component) || component < 0))
-      throw invalidInput('Set "component" to a whole number from 0.')
-    const program =
-      component === undefined ? [] : checkProgram([{ component: { index: component } }])
     const own = new Set<string>([...ownOptions, ...inputFields])
     const open = Object.fromEntries(Object.entries(options).filter(([key]) => !own.has(key)))
     const { file: named, run } = inputOf(options)
     const select = { ...checkedOpen(open), ...named, ...run }
     const file = await OpenFile.open({ ...input, select })
     try {
-      const step = await connector(file.sources, file.main)({ steps: program })
+      const step = await connector(file.sources, file.main)({ steps: [] })
       const session = await file.sources.session(file.main)
       const photo = usesCodec(session, planeChoice(file.main.select).select)
       const { orientation = 1 } = photo?.metadata ?? {}
@@ -350,14 +341,14 @@ export class Viewer {
         range: range ?? naturalRange(step),
       }
       if (keep)
-        whole = await viewOf(file, { steps: program }, settings).catch((error) => {
+        whole = await viewOf(file, { steps: [] }, settings).catch((error) => {
           if (!isLimit(error) || store === 'disk') throw error
           notes.push(
             'Smaller copies of this image do not fit in memory, so every picture reads the file again. Set "store" to "disk" to keep them in a temporary file.',
           )
           return undefined
         })
-      return new Viewer(file, program, await input.platform(), step, grid, whole, notes, options)
+      return new Viewer(file, await input.platform(), step, grid, whole, notes, options)
     } catch (error) {
       await file.close()
       throw error
@@ -367,7 +358,7 @@ export class Viewer {
   /** The range of a measured image, from the same smaller copy that a view of all of it uses. */
   async #findRange() {
     const settings = { tileSize, scale: Number.POSITIVE_INFINITY, range: 'auto' as const }
-    const view = await viewOf(this.#file, { steps: this.#program }, settings)
+    const view = await viewOf(this.#file, { steps: [] }, settings)
     try {
       this.#learn(await view.tile({ level: view.levels.length - 1, x: 0, y: 0 }))
     } finally {
@@ -393,7 +384,7 @@ export class Viewer {
     const measured = !this.#usual && !this.#range
     if (this.#photo && !measured && piece && !more.length) {
       const { width, height } = plan.scale < 1 ? area : plan
-      const steps = [photoPart({ width, height }), ...this.#program]
+      const steps = [photoPart({ width, height })]
       const settings = { tileSize, range: this.#range ?? this.#natural, scale: 1 }
       const view = await viewOf(this.#file, { steps, ...open }, settings)
       const pieces = [{ area: { x: 0, y: 0, width, height }, at: piece.at }]
@@ -403,7 +394,7 @@ export class Viewer {
     if (!all && measured) await this.#findRange()
     const range = this.#range ?? this.#natural
     const settings = { tileSize, store: this.#store, range, scale: plan.scale }
-    const view = await viewOf(this.#file, { steps: this.#program, ...open }, settings)
+    const view = await viewOf(this.#file, { steps: [], ...open }, settings)
     return { view, origin: area, plan, close: () => view.close() }
   }
 
@@ -441,7 +432,7 @@ export class Viewer {
     if (!this.#range || !old) return !!this.#range
     const settings = { tileSize, store: this.#store, range: this.#range }
     // The new view takes the copies of the old one, which must still be there.
-    this.#whole = await viewOf(this.#file, { steps: this.#program }, settings)
+    this.#whole = await viewOf(this.#file, { steps: [] }, settings)
     await old.close()
     return true
   }
