@@ -129,7 +129,7 @@ From \`purejsimage\`, for a model that looks at pictures. See [view.md](view.md)
 
 - openView(file, ${options<OpenViewOptions>('for', 'maxEdge', 'maxTokens', 'range', 'component', 'background', 'store')}): An overview that a model gets without further shrinking. Also takes dataset axes at channel frame.
 - overview, hidden: The picture, and what cannot be seen in it.
-- zoom(x y width height): A part at full size. tiles(most): All parts.
+- zoom(x y width height): A part at full size. tiles(maxTiles): All parts.
 - toFile(x, y), fromFile(x, y): From a pixel of a picture to pixels of the file, and back.
 
 ## Find and compare
