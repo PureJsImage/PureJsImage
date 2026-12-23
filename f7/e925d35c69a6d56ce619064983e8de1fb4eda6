@@ -1,0 +1,20 @@
+tests/hdf5-chunk-cache.test.ts
+  s_ac299f814ee6da::t_a19dd498364c14 6,27-49
+  s_ac299f814ee6da::t_fbc45a10f06764 50
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f7e925d35c69a6d56ce619064983e8de1fb4eda6",
+  "prompts": {},
+  "sessions": {
+    "s_ac299f814ee6da": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a3a0-2b87-74a0-aecf-88c7ebe3a357",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
