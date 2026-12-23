@@ -1,0 +1,27 @@
+src/pdf-pages/fonts/index.ts
+  s_1d17399318410c::t_30a75b908543da 107,246
+  s_1d17399318410c::t_7ccbf13f4ac81d 109
+src/pdf-pages/fonts/cid.ts
+  s_1d17399318410c::t_7ccbf13f4ac81d 1-187
+src/pdf-pages/fonts/cjk.ts
+  s_1d17399318410c::t_30a75b908543da 21,70,72-73,140,153-156,160
+  s_1d17399318410c::t_7ccbf13f4ac81d 1-2,6
+tests/pdf-cjk.test.ts
+  s_1d17399318410c::t_30a75b908543da 204-222
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8818c0f47a78aafb6660af390f77c9ac3745eb71",
+  "prompts": {},
+  "sessions": {
+    "s_1d17399318410c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a425-7ef5-7633-876c-9b3cf539f09e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
