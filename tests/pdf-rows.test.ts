@@ -1,7 +1,8 @@
 import { deflateSync } from 'node:zlib'
 import { expect, it } from 'vitest'
 import { ImageError } from '../src/errors.ts'
-import { openPdf } from '../src/readers/pdf.ts'
+import { inspectionLimits } from '../src/inspect/limits.ts'
+import { openPdf, pdfReader } from '../src/readers/pdf.ts'
 import type { ScientificDataset } from '../src/scientific/dataset.ts'
 import { objects, parts, streamObject } from './helpers/pdf.ts'
 
@@ -123,6 +124,7 @@ it('checks the trailer on a complete read and stops before a damaged tail on a c
   const d = await figure(image(1024, 256, cut, zip))
   expect(await read(d, 2, 1, 1, 1)).toEqual(Buffer.of(47, 47, 47))
   await expect(read(d)).rejects.toBeInstanceOf(ImageError)
+  expect(await read(d, 2, 1, 1, 1)).toEqual(Buffer.of(47, 47, 47))
   const padded = await figure(
     image(1024, 256, Buffer.concat([compressed, Buffer.from('\r\n')]), zip),
   )
@@ -195,4 +197,85 @@ it('applies a color key before Decode at an unaligned column', async () => {
   )
   const d = await doc.select({ dataset: 0 })
   expect([...(await read(d, 1, 0, 2, 1))]).toEqual([255, 255, 255, 0, 85, 85, 85, 255])
+})
+
+it('stops opening a PDF without figures when the source read is cancelled', async () => {
+  const bytes = objects(parts('BT (text) Tj ET'))
+  const control = new AbortController()
+  let reads = 0
+  const source = {
+    size: bytes.length,
+    async read() {
+      reads++
+      control.abort(new Error('Stop opening'))
+      return bytes
+    },
+  }
+  const open = () =>
+    pdfReader.openFile(
+      { primary: { id: 'primary', source }, signal: control.signal },
+      { limits: inspectionLimits(undefined), candidates: [] },
+    )
+  await expect(open()).rejects.toThrow('Stop opening')
+  await expect(open()).rejects.toThrow('Stop opening')
+  expect(reads).toBe(1)
+})
+
+it('keeps two live Flate reads separate through cancellation and retry', async () => {
+  const layer = (n: number) =>
+    streamObject(
+      `/Subtype/Image/Width 13/Height 269/ColorSpace/DeviceGray/BitsPerComponent 8${zip}`,
+      deflateSync(Uint8Array.from({ length: 13 * 269 }, (_, i) => n + Math.floor(i / 13))).toString(
+        'latin1',
+      ),
+    )
+  const doc = await openPdf(objects(parts('/X Do /Y Do', layer(7), '', [layer(42)])))
+  const a = await doc.select({ dataset: 0 })
+  const b = await doc.select({ dataset: 1 })
+  const control = new AbortController()
+  const rows = a.readPlane({ ...request, signal: control.signal })[Symbol.asyncIterator]()
+  const first = await rows.next()
+  if (first.done) throw Error('Missing row')
+  expect(first.value.data[0]).toBe(7)
+  expect((await read(b, 0, 0, 13, 128))[0]).toBe(42)
+  control.abort(new Error('Cancel the first reader'))
+  await expect(rows.next()).rejects.toBe(control.signal.reason)
+  expect((await read(b, 0, 128, 13, 1))[0]).toBe(170)
+  expect(b.storage?.counts.starts).toBe(1)
+  expect((await read(a, 0, 128, 13, 1))[0]).toBe(135)
+})
+
+it('keeps page color names separate when the same picture is drawn again', async () => {
+  const source = streamObject(
+    '/Subtype/Image/Width 2/Height 1/ColorSpace/Tone/BitsPerComponent 8/Filter/RunLengthDecode',
+    '\x01\0\x01\x80',
+  )
+  const items = parts('/X Do /X Do', source)
+  items[1] = '<</Type/Pages/Count 2/Kids[3 0 R 6 0 R]/MediaBox[0 0 2 1]>>'
+  const page = (color: string) =>
+    '<</Type/Page/Parent 2 0 R/Contents 4 0 R/Resources<</XObject<</X 5 0 R>>/ColorSpace<</Tone[/Indexed/DeviceRGB 1<000000' +
+    color +
+    '>]>>>>>>'
+  items[2] = page('ff0000')
+  items.push(page('00ff00'))
+  const doc = await openPdf(objects(items))
+  expect([0, 1, 2, 3].map((i) => doc.firstOf(i))).toEqual([0, 0, 2, 2])
+  for (const dataset of [0, 1, 3, 2, 0]) {
+    const data = await read(await doc.select({ dataset }))
+    expect([...data.subarray(3)]).toEqual(dataset < 2 ? [255, 0, 0] : [0, 255, 0])
+  }
+})
+
+it('discards a paused Flate stream when the last requested band is cancelled', async () => {
+  const { file, expected } = grid(8, 15)
+  const d = await figure(file)
+  const control = new AbortController()
+  const rows = d
+    .readPlane({ ...request, height: 1, signal: control.signal })
+    [Symbol.asyncIterator]()
+  expect((await rows.next()).done).toBe(false)
+  control.abort(new Error('Cancel the band'))
+  await expect(rows.next()).rejects.toBe(control.signal.reason)
+  expect(await read(d, 0, 1, 13, 1)).toEqual(expected.subarray(39, 78))
+  expect(d.storage?.counts.starts).toBe(2)
 })

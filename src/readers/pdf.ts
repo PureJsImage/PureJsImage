@@ -191,6 +191,7 @@ function dataset(
             throwIfAborted(signal)
             yield { x, y: top, width: w, height: count, stride: w * samples, format, data }
           }
+          throwIfAborted(signal)
           if (forward && w === across && y + h < down && !cache.stream) {
             cache.stream = { owner: this, next: y + h, rows }
             rows = undefined
@@ -303,7 +304,9 @@ export async function readPdf(context: ScientificOpenContext, limits: Required<I
   if (source.size > limits.maxInputBytes || source.size > 256 << 20)
     throw limitExceeded('Split the PDF into smaller files.')
   const { signal } = context
+  throwIfAborted(signal)
   const file = new File(await readExactly(source, 0, source.size, context), signal)
+  throwIfAborted(signal)
   try {
     const { pages, figures } = await readPages(file, await file.open())
     const cache: Cache = {}
@@ -396,6 +399,7 @@ export async function readPdf(context: ScientificOpenContext, limits: Required<I
         return Promise.resolve(dataset(cache, file, limits, layers, selected))
       },
     }
+    throwIfAborted(signal)
     return { kind: 'native' as const, document, pdf }
   } catch (e) {
     throwIfAborted(signal)
