@@ -67,8 +67,8 @@ purejsimage convert paper.pdf figure.png --dataset 4
 - A page with `unsupported` set to `damaged` or `complex` cannot be read as a scan.
   A damaged page and a page with a very large drawing do not stop the others. Some of
   their figures can be missing from the list.
-- The reader counts annotations without the Hidden flag and optional layers
-  as drawings. Open these pages in a PDF viewer to check which marks are visible.
+- The reader counts visible annotations and optional layers as drawings. Links
+  without a border and closed notes do not count. Open these pages in a PDF viewer to check which marks are visible.
   A figure can include pixels that are hidden on the page.
 - `pdf.rebuilt` means the reader recovered damaged cross-reference data.
   Check the page and figure numbers before using them.

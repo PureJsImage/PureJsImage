@@ -440,6 +440,16 @@ it('refuses a scan with a visible annotation but keeps its figure', async () => 
   await expect(samples(annotated(4))).rejects.toThrow(/drawings/)
   expect(await samples(annotated(4), { dataset: 0 })).toEqual(blackWhite)
   expect(await samples(annotated(2))).toEqual(blackWhite)
+  // Many scans carry links and closed notes, which paint nothing.
+  const linked = (rest: string) => {
+    const items = parts()
+    items[2] = `<</Type/Page/Parent 2 0 R/Contents 4 0 R/Annots[<</Rect[0 0 2 1]${rest}>>]>>`
+    return objects(items)
+  }
+  for (const rest of ['/Subtype/Link/Border[0 0 0]', '/Subtype/Link/BS<</W 0>>', '/Subtype/Popup'])
+    expect(await samples(linked(rest))).toEqual(blackWhite)
+  for (const rest of ['/Subtype/Link', '/Subtype/Link/Border[0 0 1]', '/Subtype/Text'])
+    await expect(samples(linked(rest))).rejects.toThrow(/drawings/)
 })
 
 it('refuses scans that depend on optional layer visibility', async () => {

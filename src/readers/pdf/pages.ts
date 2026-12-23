@@ -345,6 +345,19 @@ export function pageSize(page: Page) {
   bound(width <= 100000 && height <= 100000 && width * height <= 24000000)
   return { width, height }
 }
+/** Can this annotation change how the page looks? Links without a border and closed notes cannot. */
+function paints(file: File, annotation: Dict) {
+  // Hidden, or not for the screen.
+  if (integer(file.get(annotation.get('F')) ?? 0) & 34) return false
+  const type = name(file.get(annotation.get('Subtype')))
+  if (type === 'Popup') return false
+  if (type !== 'Link' || annotation.has('AP')) return true
+  const style = file.get(annotation.get('BS'))
+  const border = file.get(annotation.get('Border'))
+  const width =
+    style instanceof Map ? style.get('W') : Array.isArray(border) ? border[2] : undefined
+  return file.get(width) !== 0
+}
 // Measure the union, so repeated logos cannot add up to a scan.
 function classify(file: File, page: Page, figures: Figure[]) {
   if (page.text || page.drawings) return
@@ -457,8 +470,7 @@ export async function readPages(file: File, root: Dict) {
         budget.tokens -= annotations.length
         bound(budget.tokens >= 0)
         for (const item of annotations) {
-          const annotation = dict(file.get(item))
-          if (integer(file.get(annotation.get('F')) ?? 0) & 2) continue
+          if (!paints(file, dict(file.get(item)))) continue
           page.drawings = true
           break
         }
