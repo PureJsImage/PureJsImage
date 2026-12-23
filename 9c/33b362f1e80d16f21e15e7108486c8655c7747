@@ -1,0 +1,21 @@
+docs/dng.md
+  s_146920d18cd1af::t_a4b15da614e65a 1-93
+CHANGELOG.md
+  s_146920d18cd1af::t_a4b15da614e65a 9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9c33b362f1e80d16f21e15e7108486c8655c7747",
+  "prompts": {},
+  "sessions": {
+    "s_146920d18cd1af": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a045-6af5-7422-bb98-5794bdb73828",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
