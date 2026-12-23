@@ -107,6 +107,7 @@ export async function program(
     )
       return
     const ink = stroke ? s.stroke : s.fill
+    if (!group && ink.none && (!picture || picture.stencil)) return
     if (!group && ink.pattern && (!picture || picture.stencil)) {
       group = ink.pattern
       if (ink.settings) {
@@ -114,7 +115,6 @@ export async function program(
         graphics(file, s, ink.settings, (why) => note(why, shape))
       }
     }
-    if (!group && ink.none && (!picture || picture.stencil)) return
     if (!group && ink.issue && (!picture || picture.stencil)) note(ink.issue, shape)
     room.take(384)
     marks.push({
@@ -436,6 +436,25 @@ export async function program(
               )
               const ext = file.get(d.get('ExtGState'))
               s[field] = { rgb: 0, space: 'Pattern', pattern, ...(ext && { settings: dict(ext) }) }
+            } else if (type === 1 && obj) {
+              const { tile } = await import('./tiles.ts')
+              const paint = integer(file.get(d.get('PaintType')))
+              if (paint !== 1 && paint !== 2) bad()
+              const ink = paint === 2 ? setInk(s[field], file.nums(args)) : undefined
+              const pattern = await tile(file, d, base, room, async (matrix, area) => {
+                const outer = marks,
+                  previous = region
+                marks = []
+                region = area
+                const child = initial(matrix)
+                if (ink) child.fill = child.stroke = { space: 'DeviceRGB', rgb: ink.rgb }
+                await run([obj], dict(file.get(d.get('Resources')) ?? resources), child, depth + 1)
+                const cell = marks
+                marks = outer
+                region = previous
+                return cell
+              })
+              s[field] = ink ? { ...ink, pattern } : { space: 'Pattern', pattern, rgb: 0 }
             } else bad()
           } else {
             const base = code.startsWith('sc')

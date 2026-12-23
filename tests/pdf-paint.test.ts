@@ -2,7 +2,7 @@ import { expect, it } from 'vitest'
 import { openPdfPages } from '../src/pdf-pages/index.ts'
 import { streamObject } from './helpers/pdf.ts'
 import { pageFile } from './helpers/pdf-page.ts'
-import { shadings, transparency } from './helpers/pdf-paint.ts'
+import { shadings, tiles, transparency } from './helpers/pdf-paint.ts'
 
 type Paper = Awaited<ReturnType<typeof openPdfPages>>
 async function read(input: Uint8Array, options?: Parameters<Paper['draw']>[1]) {
@@ -138,4 +138,30 @@ it('evaluates all shading and function types in shading coordinates', async () =
           for (const y of [7, 68, 94]) expect(g(x, y), name).toBe(Math.round((x + 0.5) * 2.55))
     }
   }
+})
+it('tiles rotated, colored, nested and uncolored patterns with gaps and overlaps', async () => {
+  const results = {
+    gaps: [0xff0000, 0xffffff, 0xff0000],
+    rotated: [0xffffff, 0xff0000, 0xffffff],
+    stencilTile: [0xff00, 0xffffff, 0xff00],
+    overlapping: [0xff0000, 0xff0000, 0xff0000],
+    nested: [255, 0xffffff, 0xffffff],
+    large: [0xff0000, 0xffffff, 0xffffff],
+    tiny: [0xbfbfbf, 0xbfbfbf, 0xbfbfbf],
+  }
+  for (const [key, values] of Object.entries(results)) {
+    const data = Object.entries(tiles).find(([name]) => name === key)?.[1]
+    if (!data) throw Error(key)
+    const p = await read(data)
+    expect(p.notes, key).toEqual([])
+    expect([p.at(1, 98), p.at(14, 98), p.at(24, 98)], key).toEqual(values)
+  }
+})
+it('reads just the detail of a very large cell', async () => {
+  const p = await read(tiles.large, {
+    width: 1000000,
+    region: { x: 99999, y: 12345, width: 2, height: 1 },
+    limits: { maxWorkingBytes: 65536 },
+  })
+  expect([...p.pixels]).toEqual([255, 0, 0, 255, 255, 255])
 })

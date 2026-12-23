@@ -110,3 +110,42 @@ export const shadings = {
     `<</ShadingType 2${gray}/Coords[0 0 100 0]/Function<</FunctionType 3/Domain[0 1]/Functions[${linear} ${linear}]/Bounds[.5]/Encode[0 1 1 0]>>>>`,
   ),
 }
+
+export const grid = '/PatternType 1/PaintType 1/TilingType 1/BBox[0 0 10 10]/XStep 20/YStep 20'
+export function tiled(
+  spec: string,
+  code: string,
+  op = `/Pattern cs /P scn ${full}`,
+  extra: string[] = [],
+) {
+  return pageFile(op, '/Pattern<</P 5 0 R>>/ColorSpace<</T[/Pattern/DeviceRGB]>>', [
+    streamObject(spec.includes('/Resources') ? spec : `${spec}/Resources<<>>`, code),
+    ...extra,
+  ])
+}
+export const tiles = {
+  gaps: tiled(grid, '1 0 0 rg 0 0 15 15 re f'),
+  rotated: tiled(`${grid}/Matrix[0 1 -1 0 0 0]`, '1 0 0 rg 0 0 10 10 re f'),
+  stencilTile: tiled(
+    grid.replace('PaintType 1', 'PaintType 2'),
+    '0 0 10 10 re f',
+    `/T cs 0 1 0 /P scn ${full}`,
+  ),
+  overlapping: tiled(grid.replace('XStep 20', 'XStep 6'), '1 0 0 rg 0 0 10 10 re f'),
+  nested: tiled(
+    `${grid}/Resources<</Pattern<</Q 6 0 R>>>>`,
+    '/Pattern cs /Q scn 0 0 10 10 re f',
+    undefined,
+    [
+      streamObject(
+        `${grid.replaceAll('20', '5').replaceAll('10', '3')}/Resources<<>>`,
+        '0 0 1 rg 0 0 3 3 re f',
+      ),
+    ],
+  ),
+  large: tiled(
+    '/PatternType 1/PaintType 1/TilingType 1/BBox[0 0 100000 100000]/XStep 100000/YStep 100000',
+    '1 0 0 rg 0 0 10 100000 re f',
+  ),
+  tiny: tiled(`${grid}/Matrix[.001 0 0 .001 0 0]`, '0 0 10 10 re f'),
+}

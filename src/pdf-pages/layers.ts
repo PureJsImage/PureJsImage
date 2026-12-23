@@ -180,6 +180,11 @@ export class Painter {
             (Number(src.rgb[3 * k]) << 16) |
             (Number(src.rgb[3 * k + 1]) << 8) |
             Number(src.rgb[3 * k + 2])
+          if (picture?.stencil) {
+            const stencil = (sample(picture, x + 0.5, y + 0.5, 0) >>> 24) / 255
+            a *= stencil
+            f *= stencil
+          }
         } else if (picture) {
           rgb = sample(picture, x + 0.5, y + 0.5, rgb)
           const opacity = (rgb >>> 24) / 255
