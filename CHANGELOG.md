@@ -39,6 +39,7 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Fixed
 
+- [PDF scans](docs/pdf.md) respect page and clip boundaries. The reader flags missing masks and skips pages where annotations or optional layers could change the picture. Preview reports the first figure on the selected page.
 - MAR345 files from scanners: values above 65,535 were one pixel too early, and the pixel next to them
   stayed at 65,535. The table of these values counts from zero in the three scanner files we have.
   Files written by FabIO count from one. Both are read correctly now.

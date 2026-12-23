@@ -50,6 +50,9 @@ purejsimage convert paper.pdf figure.png --dataset 4
 - `datasetCount` counts placements. Repeated pictures count each time.
   A mask attached to a picture stays with it. A stencil drawn separately
   gets its own index.
+- For a scan, `preview` reports the page number in `selection.page`.
+  Its `selection.dataset` gives the first figure on that page. Use only
+  `page` to read the whole scan again.
 - `datasets` lists up to eight figures. `pdf.omittedDatasets` counts the
   others. Pass `{ dataset: report.nextDataset }` to `inspect` when
   `nextDataset` is present. All indices work for conversion.
@@ -64,6 +67,9 @@ purejsimage convert paper.pdf figure.png --dataset 4
 - A page with `unsupported` set to `damaged` or `complex` cannot be read as a scan.
   A damaged page and a page with a very large drawing do not stop the others. Some of
   their figures can be missing from the list.
+- The reader counts annotations without the Hidden flag and optional layers
+  as drawings. Open these pages in a PDF viewer to check which marks are visible.
+  A figure can include pixels that are hidden on the page.
 - `pdf.rebuilt` means the reader recovered damaged cross-reference data.
   Check the page and figure numbers before using them.
 
@@ -85,10 +91,13 @@ With no choice, a single page opens as a scan. Several pages need a choice.
 JPEG rounding, JPEG 2000 reconstruction, color profiles and the way a viewer
 samples image edges can change the pixel values. Keep the PDF for the original
 samples. The reader handles one-ink Type 2 tint functions. More complex
-DeviceN and Separation functions, skewed scans, preblended masks and
-general page graphics need a PDF program.
+DeviceN and Separation functions, skewed scans, tilted clips and general
+page graphics need a PDF program. So do scans with preblended masks and
+JPEG or JPEG 2000 pictures with a color key.
 
-Inspection reads the file into memory. The default metadata budget is 64 MiB.
+Inspection reads the file into memory. The default metadata budget for
+`inspect` is 64 MiB. For direct reads, set `openPdf(bytes, { maxMetadataBytes })`
+to limit how many bytes the reader can load.
 The reader limits input to 256 MiB, pages to 10,000, figures to 20,000 and a
 decoded image to 24 million pixels. It can read smaller JPEG and JPEG 2000
 levels and small regions of single pictures. Other scans can need a full RGB
@@ -108,7 +117,9 @@ each line. The first file has index 0. The report uses indices and counts
 so it can be shared without file names or document text.
 
 The check compares every RGB channel of a figure to `pdfimages -png`.
-It lays a figure with a soft mask on white, as the reader does. For a scan it asks
+It lays a figure with a soft mask on white, as the reader does. For a hard mask,
+the check compares against the picture underneath. This can flag a difference
+even when the scan is correct. For a scan it asks
 `pdftoppm` for the same crop and pixel dimensions. It flags a mean absolute
 channel difference above 5 on a scale of 0 to 255. This allows for differences
 in calibrated whites and fractional image edges. A mean can hide a local
