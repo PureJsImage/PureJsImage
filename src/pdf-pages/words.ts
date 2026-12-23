@@ -1,0 +1,245 @@
+import type { Area } from '../readers/pdf/pixels.ts'
+import { bound } from '../readers/pdf/syntax.ts'
+
+interface Box {
+  left: number
+  right: number
+  top: number
+  bottom: number
+}
+export interface Letter extends Box {
+  dx: number
+  dy: number
+  start: number
+  end: number
+  base: number
+  size: number
+  space: number
+  text: string
+}
+export function union(a: Box, b: Box) {
+  a.left = Math.min(a.left, b.left)
+  a.top = Math.min(a.top, b.top)
+  a.right = Math.max(a.right, b.right)
+  a.bottom = Math.max(a.bottom, b.bottom)
+}
+type Word = [text: string, x: number, y: number, width: number, height: number]
+const rtl = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]/u
+
+function duplicate(a: Letter, b: Letter) {
+  return (
+    Math.abs(a.start - b.start) < 0.08 * b.size &&
+    Math.abs(a.base - b.base) < 0.08 * b.size &&
+    Math.abs(a.end - b.end) < 0.08 * b.size &&
+    a.text === b.text
+  )
+}
+
+// A single ActualText span can supply several words. Divide its box along the baseline.
+function parts(a: Letter) {
+  const text = a.text.replace(/[ﬀ-ﬆ]/gu, (c) => c.normalize('NFKD'))
+  if (!/\s/u.test(text)) {
+    a.text = text
+    return [a]
+  }
+  let offset = 0
+  const unit = (a.end - a.start) / text.length
+  return text.split(/(\s+)/u).map((part) => {
+    const start = a.start + offset * unit
+    offset += part.length
+    if (!part || /^\s/u.test(part)) return undefined
+    const end = a.start + offset * unit
+    const b = { ...a, text: part, start, end }
+    if (a.dx === 1) {
+      b.left = Math.max(a.left, start)
+      b.right = Math.min(a.right, end)
+      if (b.right <= b.left) return undefined
+    }
+    return b
+  })
+}
+function words(letters: Letter[]) {
+  const result: Letter[] = []
+  let last: Letter | undefined, previous: Letter | undefined
+  let remaining = 200000,
+    tracking = 0
+  for (let i = 0; i < letters.length; i++) {
+    const a = letters[i]
+    if (!a) continue
+    // TeX can place a spacing accent over the following letter.
+    const next = letters[i + 1]
+    const accent = a.text.length === 1 ? '´¨ˇˆ˜˙˘˚'.indexOf(a.text) : -1
+    if (
+      accent >= 0 &&
+      next &&
+      /^\p{L}$/u.test(next.text) &&
+      Math.abs(next.base - a.base) < 0.35 * a.size &&
+      Math.abs(next.start + next.end - a.start - a.end) < 0.4 * a.size
+    ) {
+      next.text += '\u0301\u0308\u030c\u0302\u0303\u0307\u0306\u030a'[accent]
+      union(next, a)
+      continue
+    }
+    remaining -= a.text.length
+    bound(remaining >= 0)
+    if (previous && duplicate(previous, a)) continue
+    previous = a
+    for (const b of parts(a)) {
+      if (!b) {
+        last = undefined
+        continue
+      }
+      if (
+        last &&
+        Math.abs(last.base - b.base) < 0.15 * b.size &&
+        last.dx * b.dx + last.dy * b.dy > 0.9999 &&
+        Math.abs(last.size - b.size) < b.size * 0.1
+      ) {
+        const backwards = b.start < last.start && rtl.test(b.text)
+        const gap = backwards ? last.start - b.end : b.start - last.end - last.space
+        // A repeated gap between individual letters can be tracking set with TJ.
+        const tracked =
+          gap >= 0.1 * b.size &&
+          gap < 0.4 * b.size &&
+          /^\p{L}$/u.test(b.text) &&
+          ((/^\p{L}$/u.test(last.text) &&
+            next &&
+            Math.abs(next.base - b.base) < 0.05 * b.size &&
+            Math.abs(next.start - b.end - gap) < 0.02 * b.size &&
+            /^\p{L}$/u.test(next.text)) ||
+            (last.text.length > 1 && Math.abs(tracking - gap) < 0.02 * b.size))
+        if ((gap < 0.1 * b.size || tracked) && gap > -0.2 * b.size) {
+          last.text += b.text
+          bound(last.text.length <= 8192)
+          if (backwards) last.start = b.start
+          else last.end = b.end
+          tracking = tracked ? gap : 0
+          last.space = b.space
+          union(last, b)
+          continue
+        }
+      }
+      tracking = 0
+      result.push(b)
+      last = b
+    }
+  }
+  return result
+}
+
+// Find a gutter shared by several lines. A heading across it ends the current columns.
+function columns(rows: Letter[][], depth = 0): Letter[][] {
+  if (rows.length < 2 || depth === 3) return rows
+  // Keep rows of numbers together, including invoice lines and their headings.
+  let numericRows = 0
+  for (const row of rows) {
+    let numbers = 0
+    for (const word of row) if (/\d/u.test(word.text)) numbers++
+    if (numbers >= 2 && numbers * 3 >= row.length) numericRows++
+  }
+  if (numericRows >= rows.length * 0.4) return rows
+  let left = Infinity,
+    right = -Infinity
+  for (const row of rows)
+    for (const w of row) {
+      left = Math.min(left, w.start)
+      right = Math.max(right, w.end)
+    }
+  const unit = (right - left) / 128
+  if (!(unit > 0)) return rows
+  const votes = new Int32Array(129)
+  for (const row of rows) {
+    let end = -Infinity
+    for (const w of row) {
+      if (end !== -Infinity && w.start - end > 1.1 * w.size) {
+        const i = Math.ceil((end - left) / unit),
+          j = Math.floor((w.start - left) / unit)
+        if (i <= j) {
+          votes[i] = (votes[i] ?? 0) + 1
+          votes[j + 1] = (votes[j + 1] ?? 0) - 1
+        }
+      }
+      end = Math.max(end, w.end)
+    }
+  }
+  let best = 0,
+    cut = 0,
+    n = 0
+  for (let i = 0; i < 128; i++) {
+    n += votes[i] ?? 0
+    if (
+      i >= 20 &&
+      i <= 108 &&
+      (n > best || (n === best && Math.abs(i - 64) < Math.abs(cut - 64)))
+    ) {
+      best = n
+      cut = i
+    }
+  }
+  if (best < Math.max(2, rows.length * 0.18)) return rows
+  const x = left + unit * cut
+  const out: Letter[][] = []
+  let a: Letter[][] = [],
+    b: Letter[][] = []
+  function flush() {
+    for (const side of [a, b]) for (const row of columns(side, depth + 1)) out.push(row)
+    a = []
+    b = []
+  }
+  for (const row of rows) {
+    if (row.some((w) => w.start < x && w.end > x)) {
+      flush()
+      out.push(row)
+    } else {
+      const l = row.filter((w) => w.start < x),
+        r = row.slice(l.length)
+      if (l.length) a.push(l)
+      if (r.length) b.push(r)
+    }
+  }
+  flush()
+  return out
+}
+
+export function lines(letters: Letter[], region: Area, warn: (message: string) => void) {
+  const runs = words(letters)
+  const angle = (a: Letter) => Math.round((Math.atan2(a.dy, a.dx) * 90) / Math.PI)
+  runs.sort((a, b) => angle(a) - angle(b) || a.base - b.base || a.start - b.start)
+  const rows: Letter[][] = []
+  let first: Letter | undefined
+  for (const w of runs) {
+    if (
+      !first ||
+      angle(first) !== angle(w) ||
+      Math.abs(w.base - first.base) > 0.5 * Math.max(first.size, w.size)
+    ) {
+      rows.push([w])
+      first = w
+    } else rows.at(-1)?.push(w)
+  }
+  for (const row of rows) row.sort((a, b) => a.start - b.start)
+  const result: Word[][] = []
+  for (const row of columns(rows)) {
+    const line: Word[] = []
+    let last: Letter | undefined,
+      reverse = 0
+    for (const w of row) {
+      if (last && duplicate(last, w)) continue
+      last = w
+      if (rtl.test(w.text)) reverse++
+      const x = Math.min(region.x + region.width - 1, Math.round(w.left)),
+        y = Math.min(region.y + region.height - 1, Math.round(w.top))
+      line.push([
+        w.text,
+        x - region.x,
+        y - region.y,
+        Math.max(1, Math.round(w.right) - x),
+        Math.max(1, Math.round(w.bottom) - y),
+      ])
+    }
+    if (reverse) warn('Check right-to-left text. Letters follow PDF order.')
+    if (reverse > line.length / 2) line.reverse()
+    result.push(line)
+  }
+  return result
+}

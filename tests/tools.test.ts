@@ -214,6 +214,10 @@ describe('an app in one file', () => {
     expect(outputFiles[0]?.text).not.toMatch(/\bimport\(/u)
     const [output] = Object.values(metafile.outputs)
     const used = (path: string) => (output?.inputs[path]?.bytesInOutput ?? 0) > 0
+    if (name === 'createTools' || name === 'createConvert') {
+      expect(used('src/variants.ts')).toBe(false)
+      expect(used('src/explain.ts')).toBe(false)
+    }
     const imports = (path: string, late: boolean) =>
       (metafile.inputs[path]?.imports ?? [])
         .filter(({ kind }) => (kind === 'dynamic-import') === late)

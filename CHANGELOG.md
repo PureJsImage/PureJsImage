@@ -9,11 +9,16 @@ All notable changes to PureJsImage are documented in this file.
 Find, compare and look:
 
 - [Draw PDF pages](docs/draw-pdf-pages.md) with text, scans and graphics in RGB bands from the source checkout. Check the count and location of letters drawn with a substitute font.
+- [Find PDF words and their boxes](docs/draw-pdf-pages.md#find-a-word-and-draw-its-surroundings) with `paper.text()` in the source preview.
+- The [PDF page preview](docs/draw-pdf-pages.md#colors-patterns-and-transparency) draws gradients,
+  meshes, tiling patterns, printing inks and transparency in RGB bands.
 - Read [PDF pictures with printing inks](docs/pdf.md#printing-inks) in Separation, DeviceN and NChannel color spaces.
 - [Find copies](docs/find-copies.md) of a picture in a folder, PDF, PSD or TIFF with `findCopies(folder, { of, index })`, or
   group the pictures that belong together. It finds resized, cropped, turned and recolored copies, parts of a picture, and
   figures inside of larger ones. The report counts what it skipped and says why. In a shell, use
   `purejsimage copies FOLDER --of PICTURE`. `--sheet` writes a contact sheet.
+- `findCopies` builds a PDF index faster. In Node it reports progress within a PDF, waits for other writers
+  and resumes from the last save. Earlier indexes rebuild on first use.
 - `locate` and `findCopies` tell a copy from [another photo of the same scene](docs/find-copies.md#separate-shots), also when it is
   smaller, turned, cropped or on a page. `reason` says when the pixels cannot settle it.
 - [Locate](docs/locate.md) one picture in another with `locate(part, { in: whole })` or `purejsimage locate`. The answer has the place,
@@ -70,6 +75,7 @@ For contributors:
 
 ### Changed
 
+- [Single-file apps](docs/browser-support.md#choose-one-function) with `createTools` or `createConvert` leave out the code for `convertMany` and `explainConvert`.
 - `convert` now fills transparent parts with `background` in PNG, WebP, GIF and AVIF, including animations. In 0.29.0 these formats ignored it.
 
 - `preview`, `extract` and `openImage` take the first page of a TIFF with several gray pages of one

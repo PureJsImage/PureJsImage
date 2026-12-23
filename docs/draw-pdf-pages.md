@@ -3,6 +3,7 @@
 Use this preview in the source checkout to draw text, scans and graphics. There is no
 package export yet. **Read `notes` before relying on a page**, especially for numbers
 in a table or values in a form.
+Use [paper.text](#find-a-word-and-draw-its-surroundings) to read words and find their positions.
 
 ## Write a page to a file
 
@@ -66,8 +67,92 @@ To supply a missing font, pass its bytes when opening the document, as in
 `openPdfPages(bytes, { fonts: { Helvetica: fontBytes } })`. See [PDF page fonts](pdf-page-fonts.md)
 for the formats and limits. The reader never looks up fonts on your computer.
 
-Pictures can have masks and constant opacity. Blending, transparency groups, graphics state
-soft masks, overprint, patterns and shadings can change the result. Check the notes for these
-effects and for annotations without a saved appearance. A form shows the appearance saved
-in the PDF. When a note warns that a value may be out of date, check it in a PDF viewer.
+A form shows its saved appearance. Check the value in a viewer if a note says it may be out of date.
+
+## Colors, patterns and transparency
+
+The preview draws all seven PDF shading types. A shading can fill a path as a pattern.
+It can also cover the current clip with `sh`. The preview uses the background color of a
+shading pattern. PDF ignores that color for `sh`. Mesh patches use small triangles, so a
+curved edge can differ from a viewer at high zoom. Sampled functions use linear
+interpolation. Cubic sampled functions are unsupported.
+
+A tiling pattern can carry its own colors or take the fill or stroke color. Small cells
+repeat from a saved sample. Large cells draw only where they meet a band. Fine stripes
+can look different in two viewers because they round the spacing differently.
+
+The preview blends in RGB. It draws all 16 standard blend modes, isolated and knockout
+groups, alpha and luminosity masks, and saved annotation appearances. When a highlight
+has only corners, the preview draws straight edges and adds a note. Groups share the
+band budget. More nesting leaves room for fewer rows.
+
+Separation and DeviceN colors use their tint functions. Overprint follows the default
+RGB screen preview in Poppler. Turning on overprint alone adds no note. For a print proof,
+check the separate inks in a viewer with overprint simulation. CMYK blending can give
+different colors. The preview flags DeviceCMYK groups in `notes`.
+
 Complex pages can reach a work limit when reading bands. Try a smaller region or scale.
+
+## Find a word and draw its surroundings
+
+Use `await paper.text(1, { width: 1200 })` to find words without decoding pictures or
+painting the page. This source preview needs a version after 0.29.0. Run the example in
+Node.js 26 from the repository root. Choose a PDF with the word `Figure` on page one,
+or change the file, page and word on the first line. Open `detail.ppm` to check the result.
+
+```sh
+node --input-type=module - paper.pdf 1 Figure <<'JS'
+import { readFileSync, writeFileSync, appendFileSync } from 'node:fs'
+import { openPdfPages } from './src/pdf-pages/index.ts'
+
+const [, , file, number, target] = process.argv
+const paper = await openPdfPages(readFileSync(file))
+try {
+  const page = Number(number)
+  const text = await paper.text(page, { width: 2400 })
+  console.log(text.notes)
+  const hit = text.lines.flat().find(([word]) => word === target)
+  if (!hit) throw Error('Try another word or check the page number and notes.')
+  const [, left, top, w, h] = hit
+  const x = Math.max(0, left - 160)
+  const y = Math.max(0, top - 80)
+  const width = Math.min(text.width, left + w + 160) - x
+  const height = Math.min(text.height, top + h + 80) - y
+  const region = { x, y, width, height }
+  const { dataset, notes } = await paper.draw(page, { width: 2400, region })
+  console.log(region, notes)
+  writeFileSync('detail.ppm', `P6\n${width} ${height}\n255\n`)
+  for await (const band of dataset.readPlane({ displayAxes: ['x', 'y'], fixedIndices: [] })) {
+    appendFileSync('detail.ppm', band.data)
+    band.release?.()
+  }
+} finally {
+  paper.close()
+}
+JS
+```
+
+`text` takes the same `width`, `height`, `scale` and `region` as `draw`. It returns
+`{ width, height, lines, notes }`. Each line is an array of words in estimated reading
+order. Each word is `[text, x, y, width, height]` in whole pixels from the upper left of
+the returned picture. Add the region's x and y to go back to full page coordinates.
+Boxes use the font's advances and height. They can include white space or miss some ink.
+
+- Read the page with `lines.map(line => line.map(w => w[0]).join(' ')).join('\n')`.
+  Line breaks keep their hyphens. Latin ligatures such as ﬁ become separate letters.
+- Search `lines.flat()` for consecutive words across lines. For the enclosing box use
+  the smallest x and y and the largest x + width and y + height of the matches.
+- To read cells in a row, filter words by their vertical centers and sort by x.
+  To select whole words inside a rectangle, check both corners of each word.
+
+PDFs often give only letter positions. Check the drawing for columns, equations,
+superscripts and tables. On a line with mostly Hebrew or Arabic words, words run
+from right to left. Letters inside each word keep the order in the PDF. Mixed
+directions can read incorrectly. A replacement supplied by the PDF in ActualText
+takes precedence. Its words share the available space by character count on a
+horizontal line. For other angles they can share one box.
+
+Invisible scan text counts. Unknown letters appear as � with a count and font in
+`notes`. Complex clips use bounds and can leave extra words. Missing character maps,
+unusual sizes and approximate clips also give notes. An empty `lines` array means
+the area has no readable text. A scan without a text layer needs a separate OCR tool.

@@ -62,6 +62,7 @@ export interface ImageLibrary extends RuntimeImageLibrary<ImageInput, Uint8Array
   fromCanvas(input: BrowserCanvas, options?: Omit<BrowserPixelOptions, 'ownership'>): Image
 }
 export type { BrowserPixelOptions } from './browser-pixels.ts'
+export { BufferPool } from './buffer-pool.ts'
 export type {
   Change,
   ChangeCode,
@@ -122,7 +123,7 @@ export type {
   PixelSampleDisplayRange,
   PixelStorageDescriptor,
 } from './pixel.ts'
-export { BufferPool, pixelBytesPerPixel, pixelStorage } from './pixel.ts'
+export { pixelBytesPerPixel, pixelStorage } from './pixel.ts'
 export type { ImageSink } from './sink.ts'
 export { Uint8ArraySink } from './sink.ts'
 export type { ImageInput, ImageSource, ImageSourceReadOptions } from './source.ts'

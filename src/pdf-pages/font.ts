@@ -29,6 +29,10 @@ export interface PageGlyph {
 
 /** One font of the resources of a page. */
 export interface PageFont {
+  readonly label?: string
+  readonly ascent?: number
+  readonly descent?: number
+  readonly missingMap?: boolean
   /** The glyphs of one shown string, in order. */
   glyphs(text: Uint8Array): readonly PageGlyph[]
   /** The name of the font that the file does not contain, or that is damaged. */

@@ -41,6 +41,13 @@ register(
   '∞≤≥≠π∑∏∂∫√≈◊',
   'infinity lessequal greaterequal notequal pi summation product partialdiff integral radical approxequal lozenge',
 )
+register(
+  '∈∉∅∩∪⊂⊆⊄∧∨∀∃≡∗∼∇→←↔⇔ĳ■◦',
+  'element nelement emptyset intersection union propersubset reflexsubset notsubset logicaland logicalor universal existential equivalence asteriskmath similar gradient arrowright arrowleft arrowboth arrowdblboth ij squaresolid openbullet',
+)
+byName.set('equalx', '=')
+byName.set('nequal', '≠')
+byName.set('barex', '|')
 const marks = '\u0300\u0301\u0302\u0303\u0308\u030a\u0327\u030c'
 for (const c of 'ÀÁÂÃÄÅÇÈÉÊËÌÍÎÏÑÒÓÔÕÖÙÚÛÜÝàáâãäåçèéêëìíîïñòóôõöùúûüýÿŠšŽžŸ') {
   const [base, mark] = c.normalize('NFD')
@@ -68,7 +75,7 @@ export function unicode(n: string): string | undefined {
     const cp = Number.parseInt(key.slice(1), 16)
     if (cp <= 0x10ffff) return String.fromCodePoint(cp)
   }
-  const base = key.replace(/(small|oldstyle|superior|inferior)$/u, '')
+  const base = key.replace(/(small|oldstyle|superior|inferior|[Bb]igg?|display)$/u, '')
   return byName.get(key) ?? (base.length === 1 ? base : byName.get(base))
 }
 export function glyphName(c: string) {

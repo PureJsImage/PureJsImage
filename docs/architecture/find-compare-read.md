@@ -641,6 +641,9 @@ Reading frames of a video stays out. Rendering whole PDF pages is a cycle of its
   Agents spent most of the time on checking answers by eye, one picture at a time. `locate`, `compare` and `findCopies` now make a sheet
   that shows each answer next to the question, and all six runs used it. One run for each task shows the direction, not
   an exact gain.
+- *First search in PDFs.* 38 reports with 1,064 pages and about 2,200 pictures need 117 seconds of processor time for the first
+  question, before 193 (each measured once), and 1 to 13 seconds for a later one. All five answers are right. The new, smaller views first lost one of the four finds, because
+  the right page ranked below 60 others. So a search among scans now checks all 128 candidates before it says that a picture is nowhere.
 - *Long TIFF stacks.* Each frame read the list of all frames again, and 900 frames failed after four. The list is now read once
   for each open file. Grouping 60 frames takes 4.5 seconds, before 40.
 - *Transparent parts.* `background` in `convert` now fills them in every output format, before only in JPEG.

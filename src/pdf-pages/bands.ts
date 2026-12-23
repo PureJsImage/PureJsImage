@@ -8,37 +8,7 @@ import {
 } from '../scientific/dataset.ts'
 import { Turns } from '../turns.ts'
 import { sample } from './pictures.ts'
-import { type Clip, type Mark, Scanner } from './scan.ts'
-
-function clipBand(
-  scanner: Scanner,
-  clip: Clip,
-  area: Area,
-  mask: Uint8Array,
-  coverage: Uint8Array,
-) {
-  const n = area.width * area.height
-  coverage.fill(255, 0, n)
-  for (let entry: Clip | undefined = clip; entry; entry = entry.parent) {
-    scanner.spend(n)
-    const box = scanner.scan(entry.shape, area, mask)
-    if (!box) {
-      coverage.fill(0, 0, n)
-      return
-    }
-    const left = box.x - area.x,
-      top = box.y - area.y
-    coverage.fill(0, 0, top * area.width)
-    for (let j = 0, k = 0; j < box.height; j++) {
-      const start = (top + j) * area.width
-      coverage.fill(0, start, start + left)
-      for (let i = start + left; i < start + left + box.width; i++, k++)
-        coverage[i] = Math.round((Number(coverage[i]) * Number(mask[k])) / 255)
-      coverage.fill(0, start + left + box.width, start + area.width)
-    }
-    coverage.fill(0, (top + box.height) * area.width, n)
-  }
-}
+import { type Clip, clipBand, type Mark, Scanner } from './scan.ts'
 
 function composite(
   mark: Mark,
@@ -72,13 +42,13 @@ function composite(
   }
 }
 
-export function bands(
+export async function bands(
   list: Mark[],
   region: Area,
   background: number,
   space: number,
   signal?: AbortSignal,
-): ScientificDataset {
+): Promise<ScientificDataset> {
   const descriptor = normalizeScientificDatasetDescriptor({
     schemaVersion: 1,
     axes: [
@@ -97,8 +67,12 @@ export function bands(
       planeReads: { kind: 'ordered-axis-pairs', pairs: [['x', 'y']] },
     },
   })
+  const layers = list.some((m) => m.group || m.soft || m.blend)
+    ? await import('./layers.ts')
+    : undefined
+  const extra = layers?.scratch(list) ?? 0
   const bytes = Math.min(4 << 20, space - 8 * (region.width + 2))
-  bound(bytes >= region.width * 5 + 4)
+  bound(bytes >= region.width * (5 + extra) + 4)
   return {
     descriptor,
     async *readPlane(request) {
@@ -107,10 +81,12 @@ export function bands(
       const abort = combineAbortSignals(signal, read.signal)
       throwIfAborted(abort)
       const turns = new Turns(abort)
-      const rows = Math.min(height, Math.floor(bytes / (width * 5 + 4)))
+      const rows = Math.min(height, Math.floor(bytes / (width * (5 + extra) + 4)))
       const scanner = new Scanner(width, rows)
       const mask = new Uint8Array(width * rows),
         clip = new Uint8Array(width * rows)
+      const painter = layers && new layers.Painter(scanner, mask, clip)
+      const space = new Uint8Array(width * rows * extra)
       let reusable: Uint8Array | undefined
       for (let start = 0; start < height; start += rows) {
         throwIfAborted(abort)
@@ -132,6 +108,12 @@ export function bands(
         scanner.spend(list.length)
         for (const mark of list) {
           if (mark.shape.bottom <= area.y || mark.shape.top >= area.y + count) continue
+          if (painter && (mark.group || mark.soft || mark.blend)) {
+            painter.draw(mark, { area, rgb: data }, space)
+            previous = undefined
+            if (turns.due) await turns.next()
+            continue
+          }
           if (mark.clip && previous !== mark.clip) {
             clipBand(scanner, mark.clip, area, mask, clip)
             previous = mark.clip

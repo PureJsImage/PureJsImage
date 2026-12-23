@@ -1,6 +1,6 @@
 import type { LoadStep } from '../blocks/kernels.ts'
 import { browserHost } from '../convert/browser-host.ts'
-import { createConvert as createEntry } from '../convert/convert.ts'
+import { createSingleConvert } from '../convert/convert.ts'
 import type { ConvertRecipe } from '../convert/recipe.ts'
 import type { ConvertFacts, ConvertInput, ConvertOptions, ConvertResult } from '../convert/types.ts'
 import { invalidInput } from '../errors.ts'
@@ -17,7 +17,7 @@ const recipeSteps: LoadStep = async (block) => {
 }
 
 export function convertWith(platform: () => Promise<ReturnType<typeof platformOf>>) {
-  const entry = createEntry<ImageInput>({ ...browserHost, platform })
+  const entry = createSingleConvert<ImageInput>({ ...browserHost, platform })
   function convert(
     input: ConvertInput<ImageInput>,
     recipe: ConvertRecipe,

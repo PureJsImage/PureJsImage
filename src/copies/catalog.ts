@@ -35,8 +35,6 @@ export interface Catalog {
   links: CopyLink[]
   linked: [string, number][]
   grouped: boolean
-  /** All files were read once. Before that nobody reads the index, and it can still be made smaller. */
-  complete: boolean
 }
 
 export function empty(): Catalog {
@@ -52,7 +50,6 @@ export function empty(): Catalog {
     links: [],
     linked: [],
     grouped: false,
-    complete: false,
   }
 }
 /** Files without pictures were read, so they are no failures. The index keeps them with those. */
@@ -84,7 +81,7 @@ export function cutShort({ notes }: Catalog, limit: number) {
 }
 
 // Another number for every change of the fields, so that an index of an earlier version is rebuilt.
-const magic = 0x35595043
+const magic = 0x36595043
 const header = 64
 const maxManifest = 16 * 1024 * 1024
 
@@ -150,7 +147,6 @@ function parse(bytes: Uint8Array, generation: number, offset: number): Catalog {
     }),
     links: arrayValue(raw.links, 'links').map(readLink),
     grouped: raw.grouped === true,
-    complete: raw.complete === true,
   }
 }
 
@@ -187,11 +183,10 @@ export async function openCatalog(store: Store) {
   }
   return newest ?? damaged()
 }
-// Before the first complete index there are no readers. Close the gaps left by
-// intermediate merges in file order, so a write never overtakes a read.
-// Later commits can only append and publish a root.
+// Compact only before the first saved root. Moving its blocks would
+// make a checkpoint unreadable if the process stopped during this copy.
 async function pack(store: Store, catalog: Catalog, signal?: AbortSignal) {
-  if (catalog.complete || !store.truncate || !catalog.parts.some((p) => p.level)) return
+  if (catalog.generation || !store.truncate || !catalog.parts.some((p) => p.level)) return
   const ranges = [...catalog.blocks, ...catalog.parts]
   const from = (r: Block | Part) => ('offset' in r ? r.offset : r.start)
   ranges.sort((a, b) => from(a) - from(b))
@@ -227,7 +222,6 @@ export async function saveProgress(store: Store, catalog: Catalog, unfinished: C
 
 export async function commit(store: Store, catalog: Catalog, signal?: AbortSignal) {
   await pack(store, catalog, signal)
-  catalog.complete = true
   await write(store, catalog, signal)
 }
 

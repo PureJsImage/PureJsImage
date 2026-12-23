@@ -1,4 +1,5 @@
 import { ImageError, unsupportedOperation } from '../errors.ts'
+import { paint } from '../readers/pdf/colors.ts'
 import type { File } from '../readers/pdf/file.ts'
 import { inline, joined, type Matrix, multiply } from '../readers/pdf/pages.ts'
 import type { Area } from '../readers/pdf/pixels.ts'
@@ -32,6 +33,7 @@ import {
   type State,
   setInk,
 } from './state.ts'
+import type { TextReader } from './text.ts'
 
 import { Procedures } from './type3.ts'
 
@@ -60,8 +62,10 @@ export async function program(
   region: Area,
   room: Room,
   options: PageFontOptions,
+  _unused?: undefined,
+  reader?: TextReader,
 ) {
-  const marks: Mark[] = []
+  let marks: Mark[] = []
   const notes = new Map<string, Note>()
   file.budget.tokens = 4_000_000
   const visible = layers(file, root)
@@ -98,12 +102,12 @@ export async function program(
     if (!(value instanceof Map)) return
     let found = fonts.get(value)
     if (!found) {
-      found = await openPageFont(file, value, options, room)
+      found = await openPageFont(file, value, options, !!reader, reader ? undefined : room)
       fonts.set(value, found)
     }
     return found
   }
-  function add(s: State, shape: Edges, stroke = false, picture?: Picture) {
+  function add(s: State, shape: Edges, stroke = false, picture?: Picture, group?: Mark['group']) {
     if (
       !shape.length ||
       shape.right <= region.x ||
@@ -115,7 +119,16 @@ export async function program(
     if (stroke && s.negativeOddDash)
       note('Viewers can reverse dashes with a negative phase and an odd pattern length.', shape)
     const ink = stroke ? s.stroke : s.fill
-    if (ink.issue && (!picture || picture.stencil)) note(ink.issue, shape)
+    if (!group && ink.none && (!picture || picture.stencil)) return
+    if (!group && ink.pattern && (!picture || picture.stencil)) {
+      group = ink.pattern
+      if (ink.settings) {
+        s = { ...s }
+        graphics(file, s, ink.settings, (why) => note(why, shape))
+        if (ink.settings.has('SMask')) s.soft = ink.mask
+      }
+    }
+    if (!group && ink.issue && (!picture || picture.stencil)) note(ink.issue, shape)
     // A whole-page clip around each text run would repaint the band for every run.
     let clip = s.clip
     while (clip?.shape.rectangle) {
@@ -136,6 +149,10 @@ export async function program(
       color: ink.rgb,
       opacity: stroke ? s.CA : s.ca,
       clip,
+      ...(s.blend && { blend: s.blend }),
+      ...(s.soft && { soft: s.soft }),
+      ...(s.ais && { ais: true }),
+      ...(group && { group }),
       ...(picture ? { picture } : {}),
     })
   }
@@ -189,18 +206,61 @@ export async function program(
     }
     add(s, shape, false, place(pic, m))
   }
-  async function form(obj: Stream, parent: State, resources: Dict, depth: number) {
+  async function form(
+    obj: Stream,
+    parent: State,
+    resources: Dict,
+    depth: number,
+    mask?: Dict,
+    appearance = false,
+  ) {
     const d = obj.dict
     const matrix = d.has('Matrix')
       ? multiply(parent.matrix, file.nums(d.get('Matrix'), 6))
       : parent.matrix
     const child = { ...parent, matrix }
+    const local = dict(file.get(d.get('Resources')) ?? resources)
     room.take(256)
-    if (d.has('BBox'))
-      child.clip = { shape: boxPath(file, matrix, d.get('BBox')).fill(room), parent: parent.clip }
+    const shape = d.has('BBox') ? boxPath(file, matrix, d.get('BBox')).fill(room) : undefined
+    if (
+      shape &&
+      (shape.right <= region.x ||
+        shape.left >= region.x + region.width ||
+        shape.bottom <= region.y ||
+        shape.top >= region.y + region.height) &&
+      !mask
+    )
+      return
+    const g = file.get(d.get('Group'))
+    if (!reader && (g || mask || appearance)) {
+      if (!shape) bad()
+      const entry = g ? dict(g) : new Map<string, Value>()
+      const { group } = await import('./layers.ts')
+      const outer = marks
+      marks = []
+      child.ca = child.CA = 1
+      child.blend = 0
+      child.ais = false
+      child.soft = undefined
+      child.clip = mask ? { shape, parent: undefined } : undefined
+      await run([obj], local, child, depth + 1)
+      const layer = group(
+        marks,
+        file.get(entry.get('I')) === true,
+        file.get(entry.get('K')) === true,
+      )
+      marks = outer
+      const cs = name(file.get(entry.get('CS')))
+      if (cs === 'DeviceCMYK') note('CMYK group blended in RGB', shape)
+      if (mask) {
+        const { maskOptions } = await import('./mask.ts')
+        parent.soft = { shape, group: layer, ...(await maskOptions(file, mask, entry, local)) }
+      } else add(parent, shape, false, undefined, layer)
+      return
+    }
+    if (shape) child.clip = { shape, parent: parent.clip }
     else note('Form has no bounding box', parent.clip?.shape)
-    if (d.has('Group')) note('Form group drawn without isolation', child.clip?.shape)
-    await run([obj], dict(file.get(d.get('Resources')) ?? resources), child, depth + 1)
+    await run([obj], local, child, depth + 1)
   }
   async function run(
     sources: Stream[],
@@ -228,7 +288,17 @@ export async function program(
       line = identity,
       textClip: Path | undefined,
       shown = true
+    const text = reader?.stream(resources)
     const warn = (why: string) => note(why, s.clip?.shape)
+    async function setMask(state: State, entry: Dict) {
+      const mask = file.get(entry.get('SMask'))
+      state.soft = undefined
+      if (name(mask) === 'None') return
+      const d = dict(mask)
+      const obj = stream(file.get(d.get('G')))
+      if (obj) await form(obj, state, resources, depth, d)
+      else warn('Invalid graphics soft mask skipped')
+    }
     function next(x: number, y: number) {
       line = tm = translate(line, x, y)
     }
@@ -239,15 +309,17 @@ export async function program(
       if (!(v instanceof Uint8Array)) bad()
       if (!v.length) return
       if (!s.font) {
-        if (!shown || s.mode === 3) return
+        if (!shown || (!text && s.mode === 3)) return
         throw unsupportedOperation(
-          'Cannot draw text without a PDF font. Save a copy with embedded fonts.',
+          'Cannot read text without a PDF font. Save a copy with embedded fonts.',
         )
       }
-      room.take(v.length * (s.mode >= 4 ? 480 : 96))
+      room.take(v.length * (text ? 768 : s.mode >= 4 ? 480 : 96))
       for (const glyph of s.font.glyphs(v)) {
         const space = glyph.bytes === 1 && glyph.code === 32
-        if (shown && s.mode !== 3) {
+        if (text) {
+          if (shown) text.glyph(s, tm, glyph)
+        } else if (shown && s.mode !== 3) {
           const [x, y] = glyph.origin ?? [0, 0]
           const m = multiply(multiply(s.matrix, tm), [
             s.size * s.horizontal,
@@ -302,7 +374,7 @@ export async function program(
         continue
       }
       const op = v.op
-      if (stencil && colors.has(op)) {
+      if ((stencil && colors.has(op)) || text?.skip(op, args, s, marked.length)) {
         args.length = 0
         continue
       }
@@ -323,7 +395,10 @@ export async function program(
           break
         case 'gs': {
           const entry = dict(resource(file, resources, 'ExtGState', a))
-          graphics(file, s, entry, warn)
+          if (!text) {
+            graphics(file, s, entry, warn)
+            if (entry.has('SMask')) await setMask(s, entry)
+          }
           if (entry.has('Font')) {
             const [id, size] = list(file.get(entry.get('Font')))
             s.font = await font(file.get(id))
@@ -407,9 +482,59 @@ export async function program(
           const field = op === op.toLowerCase() ? 'fill' : 'stroke'
           const code = op.toLowerCase()
           if (code === 'cs') s[field] = await inkSpace(file, resources, name(a) ?? bad())
-          else if (code === 'scn' && name(args.at(-1)))
-            s[field] = { rgb: 0, space: 'Pattern', issue: 'Pattern replaced with black' }
-          else {
+          else if (code === 'scn' && name(args.at(-1))) {
+            const value = resource(file, resources, 'Pattern', args.pop())
+            if (!value) {
+              s[field] = { rgb: 0, space: 'Pattern', issue: 'Pattern replaced with black' }
+              break
+            }
+            const obj = stream(value)
+            const d = obj?.dict ?? dict(value)
+            const base = d.has('Matrix')
+              ? multiply(start.matrix, file.nums(d.get('Matrix'), 6))
+              : start.matrix
+            const type = integer(file.get(d.get('PatternType')))
+            if (type === 2) {
+              const { shading } = await import('./shade.ts')
+              const pattern = await shading(
+                file,
+                resources,
+                file.get(d.get('Shading')),
+                base,
+                true,
+                room,
+              )
+              const ext = file.get(d.get('ExtGState'))
+              const temp = { ...s, matrix: base }
+              const settings = ext ? dict(ext) : undefined
+              if (settings?.has('SMask')) await setMask(temp, settings)
+              s[field] = {
+                rgb: 0,
+                space: 'Pattern',
+                pattern,
+                ...(settings && { settings, mask: temp.soft }),
+              }
+            } else if (type === 1 && obj) {
+              const { tile } = await import('./tiles.ts')
+              const paint = integer(file.get(d.get('PaintType')))
+              if (paint !== 1 && paint !== 2) bad()
+              const ink = paint === 2 ? setInk(s[field], file.nums(args)) : undefined
+              const pattern = await tile(file, d, base, room, async (matrix, area) => {
+                const outer = marks,
+                  previous = region
+                marks = []
+                region = area
+                const child = initial(matrix)
+                if (ink) child.fill = child.stroke = { space: 'DeviceRGB', rgb: ink.rgb }
+                await run([obj], dict(file.get(d.get('Resources')) ?? resources), child, depth + 1)
+                const cell = marks
+                marks = outer
+                region = previous
+                return cell
+              })
+              s[field] = ink ? { ...ink, pattern } : { space: 'Pattern', pattern, rgb: 0 }
+            } else bad()
+          } else {
             const base = code.startsWith('sc')
               ? s[field]
               : await inkSpace(
@@ -421,9 +546,24 @@ export async function program(
           }
           break
         }
-        case 'sh':
-          if (shown) warn('Shading skipped')
+        case 'sh': {
+          if (!shown) break
+          const value = resource(file, resources, 'Shading', a)
+          if (!value) {
+            warn('Shading skipped')
+            break
+          }
+          const { shading } = await import('./shade.ts')
+          const layer = await shading(file, resources, value, m, false, room)
+          add(
+            s,
+            rectangle(identity, region.x, region.y, region.width, region.height).fill(room),
+            false,
+            undefined,
+            layer,
+          )
           break
+        }
         case 'BI':
         case 'Do': {
           const obj =
@@ -435,8 +575,9 @@ export async function program(
           if (!shown || !visible(obj.dict.get('OC'))) break
           const kind = op === 'BI' ? 'Image' : name(file.get(obj.dict.get('Subtype')))
           if (kind === 'Form') await form(obj, s, resources, depth)
-          else if (kind === 'Image') await image(obj, s, resources)
-          else warn('Unknown external object skipped')
+          else if (kind === 'Image') {
+            if (!text) await image(obj, s, resources)
+          } else warn('Unknown external object skipped')
           break
         }
         case 'BT':
@@ -528,6 +669,7 @@ export async function program(
     }
     if (args.length || stack.length || marked.length || textClip)
       warn('Incomplete PDF content. Check the page.')
+    text?.close()
     for (const obj of sources) active.delete(obj)
   }
   const contents = file.get(node.get('Contents'))
@@ -554,12 +696,42 @@ export async function program(
       const obj = stream(
         normal instanceof Map ? file.get(normal.get(name(file.get(d.get('AS'))) ?? 'Off')) : normal,
       )
+      if (reader && !obj) continue
       const rect = boxPath(file, identity, d.get('Rect')).fill(room)
       const box = boxPath(file, matrix, d.get('Rect')).fill(room)
       if (!obj) {
         const type = name(file.get(d.get('Subtype'))),
           border = file.get(d.get('Border')),
           style = file.get(d.get('BS'))
+        if (type === 'Highlight' && d.has('QuadPoints')) {
+          const state = initial(matrix)
+          state.fill.rgb = paint(file.nums(d.get('C') ?? [1, 1, 0]))
+          state.ca = Math.max(0, Math.min(1, numeric(file.get(d.get('CA')) ?? 1)))
+          graphics(
+            file,
+            state,
+            new Map([['BM', file.get(d.get('BM')) ?? { name: 'Multiply' }]]),
+            (why) => note(why, box),
+          )
+          const quads = list(file.get(d.get('QuadPoints')))
+          if (!quads.length || quads.length % 8) bad()
+          room.take(64 * quads.length)
+          const path = new Path()
+          for (let i = 0; i < quads.length; i += 8) {
+            const p = (k: number) =>
+              point(matrix, numeric(file.get(quads[i + k])), numeric(file.get(quads[i + k + 1])))
+            const a = p(0),
+              b = p(2),
+              c = p(4),
+              d = p(6)
+            // Both perimeter order and the two text baselines occur in files.
+            const reverse = (b.x - a.x) * (d.x - c.x) + (b.y - a.y) * (d.y - c.y) > 0
+            path.parts.push(reverse ? [a, b, d, c] : [a, b, c, d])
+          }
+          add(state, path.fill(room))
+          note('Highlight drawn from corners without a saved appearance', box)
+          continue
+        }
         if (
           type !== 'Popup' &&
           !(
@@ -615,19 +787,32 @@ export async function program(
               ]
         view = translate(linear, -rect.left, -rect.bottom)
       }
-      await form(
-        obj,
-        initial(
-          multiply(view, [sx, 0, 0, sy, rect.left - sx * bounds.left, rect.top - sy * bounds.top]),
-        ),
-        res,
-        0,
+      const state = initial(
+        multiply(view, [sx, 0, 0, sy, rect.left - sx * bounds.left, rect.top - sy * bounds.top]),
       )
+      if (d.has('BM'))
+        graphics(file, state, new Map([['BM', file.get(d.get('BM'))]]), (why) => note(why, box))
+      await form(obj, state, res, 0, undefined, !!state.blend)
     }
   if (missing && !readable)
     throw unsupportedOperation(
       'Cannot identify the text. Save the PDF with embedded fonts and character maps.',
     )
+  const pageGroup = file.get(node.get('Group'))
+  if (!reader && pageGroup) {
+    const g = dict(pageGroup)
+    const { group } = await import('./layers.ts')
+    const layer = group(marks, true, file.get(g.get('K')) === true)
+    marks = []
+    if (name(file.get(g.get('CS'))) === 'DeviceCMYK') note('CMYK page blended in RGB')
+    add(
+      initial(matrix),
+      rectangle(identity, region.x, region.y, region.width, region.height).fill(room),
+      false,
+      undefined,
+      layer,
+    )
+  }
   if (file.rebuilt || file.repaired) note('Repaired PDF. Check the page number and contents.')
   return { marks, notes: [...notes.values()] }
 }

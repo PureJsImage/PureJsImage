@@ -68,6 +68,65 @@ export async function openPdfPages(input: ImageInput, options: OpenOptions = {})
   } catch (e) {
     recover(e, options.signal)
   }
+  function viewport(number: number, draw: DrawOptions) {
+    if (!file || !root) throw invalidInput('Open the PDF again before reading another page.')
+    const page = pages[number - 1],
+      leaf = leaves[number - 1]
+    if (!Number.isSafeInteger(number) || !page || !leaf)
+      throw invalidInput(`Choose a PDF page from 1 through ${pages.length}.`)
+    const signal = combineAbortSignals(options.signal, draw.signal)
+    throwIfAborted(signal)
+    const { width: w, height: h, background = [255, 255, 255] } = draw
+    if (
+      [w, h, draw.scale].filter((x) => x !== undefined).length > 1 ||
+      [w, h].some((x) => x !== undefined && (!Number.isSafeInteger(x) || x <= 0))
+    )
+      throw invalidInput('Choose one positive width, height or scale. Use whole pixels.')
+    const scale =
+      w !== undefined ? w / page.width : h !== undefined ? h / page.height : (draw.scale ?? 1)
+    if (!Number.isFinite(scale) || scale <= 0) throw invalidInput('Choose a positive PDF scale.')
+    const width = w ?? Math.ceil(page.width * scale - 1e-9),
+      height = h ?? Math.ceil(page.height * scale - 1e-9)
+    const max = inspectionLimits({ ...options.limits, ...draw.limits })
+    const region = draw.region ?? { x: 0, y: 0, width, height }
+    if (
+      ![region.x, region.y, region.width, region.height].every(Number.isSafeInteger) ||
+      region.x < 0 ||
+      region.y < 0 ||
+      region.width < 1 ||
+      region.height < 1 ||
+      region.x + region.width > width ||
+      region.y + region.height > height
+    )
+      throw invalidInput('Choose a region in whole pixels inside the drawn PDF page.')
+    if (
+      width > 1e7 ||
+      height > 1e7 ||
+      region.width > 100000 ||
+      region.height > 100000 ||
+      region.width * region.height > Math.min(max.maxPixels, max.maxDecodedBytes / 3)
+    )
+      throw limitExceeded('Use a smaller PDF scale or draw a smaller region.')
+    if (
+      !Array.isArray(background) ||
+      background.length !== 3 ||
+      background.some((x) => !Number.isInteger(x) || x < 0 || x > 255)
+    )
+      throw invalidInput('Give the background as three RGB bytes.')
+    const room = new Room()
+    room.left = Math.min(room.left, max.maxWorkingBytes)
+    const matrix = multiply([scale, 0, 0, scale, 0, 0], leaf.matrix)
+    return {
+      file: file.forRead(signal),
+      root,
+      leaf: { ...leaf, matrix },
+      region: { ...region },
+      room,
+      settings: { ...options, ...(signal && { signal }) },
+      signal,
+      background,
+    }
+  }
   return {
     pages: pages.map((p) => ({ ...p })),
     close() {
@@ -75,69 +134,28 @@ export async function openPdfPages(input: ImageInput, options: OpenOptions = {})
       root = undefined
       leaves.length = 0
     },
-    async draw(number: number, draw: DrawOptions = {}) {
-      if (!file || !root) throw invalidInput('Open the PDF again before drawing another page.')
-      const page = pages[number - 1],
-        leaf = leaves[number - 1]
-      if (!Number.isSafeInteger(number) || !page || !leaf)
-        throw invalidInput(`Choose a PDF page from 1 through ${pages.length}.`)
-      const signal = combineAbortSignals(options.signal, draw.signal)
-      throwIfAborted(signal)
-      const { width: w, height: h, background = [255, 255, 255] } = draw
-      if (
-        [w, h, draw.scale].filter((x) => x !== undefined).length > 1 ||
-        [w, h].some((x) => x !== undefined && (!Number.isSafeInteger(x) || x <= 0))
-      )
-        throw invalidInput('Choose one positive width, height or scale. Use whole pixels.')
-      const scale =
-        w !== undefined ? w / page.width : h !== undefined ? h / page.height : (draw.scale ?? 1)
-      if (!Number.isFinite(scale) || scale <= 0) throw invalidInput('Choose a positive PDF scale.')
-      const width = w ?? Math.ceil(page.width * scale - 1e-9),
-        height = h ?? Math.ceil(page.height * scale - 1e-9)
-      const max = inspectionLimits({ ...options.limits, ...draw.limits })
-      const region = draw.region ?? { x: 0, y: 0, width, height }
-      if (
-        ![region.x, region.y, region.width, region.height].every(Number.isSafeInteger) ||
-        region.x < 0 ||
-        region.y < 0 ||
-        region.width < 1 ||
-        region.height < 1 ||
-        region.x + region.width > width ||
-        region.y + region.height > height
-      )
-        throw invalidInput('Choose a region in whole pixels inside the drawn PDF page.')
-      if (
-        width > 1e7 ||
-        height > 1e7 ||
-        region.width > 100000 ||
-        region.height > 100000 ||
-        region.width * region.height > Math.min(max.maxPixels, max.maxDecodedBytes / 3)
-      )
-        throw limitExceeded('Use a smaller PDF scale or draw a smaller region.')
-      if (
-        !Array.isArray(background) ||
-        background.length !== 3 ||
-        background.some((x) => !Number.isInteger(x) || x < 0 || x > 255)
-      )
-        throw invalidInput('Give the background as three RGB bytes.')
-      const room = new Room()
-      room.left = Math.min(room.left, max.maxWorkingBytes)
-      const matrix = multiply([scale, 0, 0, scale, 0, 0], leaf.matrix)
+    async text(number: number, options: Omit<DrawOptions, 'background'> = {}) {
+      const view = viewport(number, options)
+      const { readText } = await import('./text.ts')
       try {
-        const { marks, notes } = await program(
-          file.forRead(signal),
-          root,
-          { ...leaf, matrix },
-          region,
-          room,
-          { ...options, ...(signal && { signal }) },
-        )
+        return await readText(view)
+      } catch (e) {
+        return recover(e, view.signal)
+      }
+    },
+    async draw(number: number, draw: DrawOptions = {}) {
+      const { file, root, leaf, region, room, settings, signal, background } = viewport(
+        number,
+        draw,
+      )
+      try {
+        const { marks, notes } = await program(file, root, leaf, region, room, settings)
         throwIfAborted(signal)
         const color = (background[0] << 16) | (background[1] << 8) | background[2]
         return {
           width: region.width,
           height: region.height,
-          dataset: bands(marks, { ...region }, color, room.left, signal),
+          dataset: await bands(marks, { ...region }, color, room.left, signal),
           notes,
         }
       } catch (e) {

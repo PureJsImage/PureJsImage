@@ -1,11 +1,12 @@
 import { ImageError } from '../errors.ts'
-import { paint, rowColors, spaceOf } from '../readers/pdf/colors.ts'
+import { noInk, paint, rowColors, type Space, spaceOf } from '../readers/pdf/colors.ts'
 import type { File } from '../readers/pdf/file.ts'
 import type { Matrix } from '../readers/pdf/pages.ts'
 import { bad, bound, type Dict, dict, integer, name, type Value } from '../readers/pdf/syntax.ts'
+import { modes } from './blend.ts'
 import type { PageFont } from './font.ts'
 import type { Pen } from './path.ts'
-import type { Clip } from './scan.ts'
+import type { Clip, Group, SoftMask } from './scan.ts'
 
 export const numeric = (x: Value | undefined) =>
   typeof x === 'number' && Number.isFinite(x) ? x : bad()
@@ -67,10 +68,28 @@ export function layers(file: File, root: Dict) {
   return visible
 }
 
-interface Ink {
+export function colorConverter(spec: Space) {
+  const pixel = new Uint8Array(3)
+  const convert =
+    spec.tint ??
+    (() => {
+      const render = rowColors(1, 8, spec)
+      return (input: Float64Array, out: Uint8Array) => render(input, 1, 0, 1, undefined, out)
+    })()
+  return (input: Float64Array) => {
+    convert(input, pixel)
+    return (Number(pixel[0]) << 16) | (Number(pixel[1]) << 8) | Number(pixel[2])
+  }
+}
+
+export interface Ink {
+  pattern?: Group
+  settings?: Dict
+  mask?: SoftMask | undefined
+  none?: boolean
   rgb: number
   space: string
-  convert?: (values: Float64Array) => Uint8Array
+  convert?: ReturnType<typeof colorConverter>
   channels?: number
   issue?: string
 }
@@ -80,6 +99,9 @@ export interface State extends Pen {
   flat: number
   fill: Ink
   stroke: Ink
+  blend: number
+  ais: boolean
+  soft: SoftMask | undefined
   ca: number
   CA: number
   font: PageFont | undefined
@@ -105,6 +127,9 @@ export function initial(matrix: Matrix): State {
     clip: undefined,
     fill: { space: 'DeviceGray', rgb: 0 },
     stroke: { space: 'DeviceGray', rgb: 0 },
+    blend: 0,
+    ais: false,
+    soft: undefined,
     ca: 1,
     CA: 1,
     font: undefined,
@@ -121,8 +146,7 @@ export function setInk(ink: Ink, values: number[]): Ink {
   if (ink.issue) return ink
   if (ink.convert) {
     if (values.length !== ink.channels) bad()
-    const p = ink.convert(Float64Array.from(values))
-    return { ...ink, rgb: (Number(p[0]) << 16) | (Number(p[1]) << 8) | Number(p[2]) }
+    return { ...ink, rgb: ink.convert(Float64Array.from(values)) }
   }
   if (values.length !== (ink.space === 'DeviceGray' ? 1 : ink.space === 'DeviceRGB' ? 3 : 4)) bad()
   return { ...ink, rgb: paint(values) }
@@ -134,26 +158,25 @@ export async function inkSpace(file: File, res: Dict, space: string): Promise<In
   const custom = standard && table instanceof Map && table.has(defaultName)
   if (standard && !custom) return { space, rgb: space === 'DeviceCMYK' ? paint([0, 0, 0, 1]) : 0 }
   try {
+    const value = file.get(table instanceof Map ? table.get(space) : undefined)
+    const base =
+      Array.isArray(value) && name(file.get(value[0])) === 'Pattern' ? file.get(value[1]) : null
+    if (space === 'Pattern' || name(value) === 'Pattern')
+      return { space, rgb: 0, issue: 'Pattern has no paint' }
     const spec = await spaceOf(
       file,
-      new Map([['ColorSpace', { name: custom ? defaultName : space }]]),
+      new Map([['ColorSpace', base ?? { name: custom ? defaultName : space }]]),
       res,
     )
     const values = Array<number>(spec.channels).fill(0)
-    const tint = spec.tint
-    if (tint) values.fill(1)
-    const render = rowColors(1, 8, spec)
+    if (spec.tint) values.fill(1)
     return setInk(
       {
         space,
         rgb: 0,
         channels: spec.channels,
-        convert(input) {
-          if (!tint) return render(input, 1, 0, 1)
-          const pixel = new Uint8Array(3)
-          tint(input, pixel)
-          return pixel
-        },
+        convert: colorConverter(spec),
+        none: noInk(file, res, base ?? { name: space }),
       },
       values,
     )
@@ -219,22 +242,31 @@ export function graphics(file: File, s: State, entry: Dict, note: (why: string) 
       case 'SA':
         s.adjust = v === true
         break
-      case 'BM':
-        if (!['Normal', 'Compatible'].includes(name(Array.isArray(v) ? v[0] : v) ?? ''))
-          note('Blend mode replaced with Normal')
+      case 'BM': {
+        s.blend = 0
+        for (const item of Array.isArray(v) ? v : [v]) {
+          bound(--file.budget.tokens >= 0)
+          const id = name(file.get(item))
+          const m = id === 'Compatible' ? 0 : modes.indexOf(id ?? '')
+          if (m >= 0) {
+            s.blend = m
+            break
+          }
+          if (!Array.isArray(v)) note('Blend mode replaced with Normal')
+        }
         break
-      case 'SMask':
-        if (name(v) !== 'None') note('Graphics soft mask skipped')
+      }
+      case 'AIS':
+        s.ais = v === true
         break
+      // Preview on an RGB device. There are no separate plates to overprint.
       case 'OP':
       case 'op':
-        if (v === true) note('Overprint skipped')
-        break
+      case 'SMask':
       case 'Type':
       case 'Font':
       case 'RI':
       case 'OPM':
-      case 'AIS':
       case 'TK':
       case 'SM':
         break
