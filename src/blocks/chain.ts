@@ -169,7 +169,7 @@ class Steps implements Omit<Chain, keyof BlockMethods<Chain>> {
     if (state.outputs) checkOutputs(state.outputs, this.#checked)
   }
 
-  static lastParameters(chain: Chain) {
+  static lastParameters(chain: object) {
     return #checked in chain ? chain.#checked.at(-1)?.values : undefined
   }
 
