@@ -11,6 +11,7 @@ Find, compare and look:
 - [Draw PDF pages](docs/draw-pdf-pages.md) with `purejsimage/pdf-pages`. Pass the page to `convert`, `openImage` or `openView`.
   The commands `view`, `preview`, `compare` and `convert` draw text and graphics automatically. Check the notes for missing fonts.
 - Read [Chinese, Japanese and Korean PDF text](docs/pdf-page-fonts.md#chinese-japanese-and-korean) with common character maps and draw missing fonts with regional system faces.
+- The package has a short [guide to PDF pages](docs/pdf-pages.md) that coding agents can read without GitHub.
 - Read words with `paper.text()` or `purejsimage text paper.pdf --page 3 --json`. Use a word box with `view --zoom` to see it larger.
 - [Read filled forms and comments](docs/draw-pdf-pages.md#read-a-filled-form-or-a-comment) on drawn PDF pages, also without a saved picture of the field.
 - PDF pages without their own fonts [use the fonts of your computer](docs/pdf-page-fonts.md#use-installed-fonts-in-nodejs): always in the command, and with `fonts: 'system'` in Node.js. The notes name the font that was used.
@@ -39,7 +40,7 @@ Find, compare and look:
   `look({ sheet: true })`, `locate(part, { in, sheet: true })` and `findCopies(files, { of, sheet: true })`. Each row shows a
   place in the first picture, the same place in the second one, turned and scaled to match, and the difference.
   See [three examples](docs/compare-tool.md#read-a-sheet).
-- The report of `compare` names the smallest solid mark that would be listed in these two pictures.
+- The report of `compare` estimates how large a solid mark must be to show at about 95 of 100 places in these two pictures.
 - [View a large picture](docs/view.md) as a model sees it with `openView` or `purejsimage view FILE`. It writes an overview that the
   model gets without further shrinking, says what is too small to see, and names the command that shows a part at full size.
 - [Clean scanned pages](docs/pages.md) with `openImage`. Correct tilt, perspective and shadows, mark ink, remove specks and

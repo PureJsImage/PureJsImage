@@ -106,8 +106,8 @@ const nuclei = playgroundLink({
     <div class="container docs-layout">
       <nav class="side-nav" aria-label="New in 0.29 and 0.30"><div class="nav-group">
         <strong>On this page</strong>
-        <a href="#tools">Eight tools to try</a>
         <a href="#claim">Check a number in a PDF</a>
+        <a href="#tools">Eight questions to try</a>
         <a href="#find">Find a picture</a>
         <a href="#changed">See what changed</a>
         <a href="#model">What a model can read</a>
@@ -119,9 +119,25 @@ const nuclei = playgroundLink({
         <a href="#limits">What it can’t do</a>
       </div></nav>
       <article class="content">
-        <section class="quick-answer" aria-labelledby="quick-answer-title" id="tools">
+        <section class="quick-answer" aria-labelledby="quick-answer-title">
           <h2 id="quick-answer-title">Quick Answer</h2>
-          <p>Version 0.29.0 gave each common job one short call, such as <code>inspect</code> and <code>convert</code>. Version 0.30.0 adds PDF pages, picture search and a visual comparison. {released ? <>Both are on npm.</> : <>Version 0.29.0 is on npm, and 0.30.0 comes next.</>} You can try all of it here without installing anything. Your files stay in your browser.</p>
+          <p>Version 0.29.0 gave each common job one short call, such as <code>inspect</code> and <code>convert</code>. Version 0.30.0 adds PDF pages, picture search and a visual comparison. {released ? <>Both are on npm.</> : <>Version 0.29.0 is on npm, and 0.30.0 comes next.</>} <a href="#tools">Try it in your browser</a> without installing anything. Your files stay on your computer.</p>
+        </section>
+
+        <section id="claim">
+          <h2>Can you check a number in a PDF?</h2>
+          <p>Here is part of page 2 of our <a href="/demo-data/app/pdf/sample.pdf" download="sample.pdf">sample report</a>. PureJsImage drew this picture from the PDF. It has its own PDF renderer in JavaScript, without a canvas, WebAssembly or another package.</p>
+          <figure><img src="/demo-data/app/pdf/table.webp" width="1340" height="700" loading="lazy" decoding="async" alt="Table 1 of the report with file size, bits per pixel and mean CIEDE2000 for quality 90 to 30. The last row says 30, 15.8, 0.38 and 2.57." /></figure>
+          <p>The last column is the mean color difference from the original photo. This script reads the row for quality 30. Then it looks for the photo behind Figure 1, saves that photo at the same quality and measures the difference again.</p>
+          <RecipeCode id="claim-code" label="check.mjs" code={claimExample} />
+          <RecipeCode id="claim-output" label="It prints" code={claimOutput} />
+          <p>Both numbers agree. We expected that, because we made this report with the same library. Another JPEG encoder would give another file size. To run it yourself, put <a href="/demo-data/app/pdf/sample.pdf" download="sample.pdf">sample.pdf</a>, <a href="/assets/readme/hubble-galaxy.jpg" download="galaxy.jpg">galaxy.jpg</a> and <a href="/demo-data/app/harbor.png" download="harbor.png">harbor.png</a> beside the script. It needs Node.js and version 0.30.0.</p>
+          <p>Every word comes with its box, so you can draw that part of the page larger and look at it. <a href="/pdf/">Try it with your own PDF</a>. Read the notes that come with a page before you quote a number. They say when a font was missing or something was skipped.</p>
+        </section>
+
+        <section id="tools">
+          <h2>What can you try right now?</h2>
+          <p>Each question has a page where you can use your own file or a sample.</p>
           <TableWrap>
             <table>
               <thead><tr><th scope="col">Your question</th><th scope="col">Try it</th><th scope="col">In code</th><th scope="col">Since</th></tr></thead>
@@ -137,17 +153,6 @@ const nuclei = playgroundLink({
               </tbody>
             </table>
           </TableWrap>
-        </section>
-
-        <section id="claim">
-          <h2>Can you check a number in a PDF?</h2>
-          <p>Here is part of page 2 of our <a href="/demo-data/app/pdf/sample.pdf" download="sample.pdf">sample report</a>. PureJsImage drew this picture from the PDF. It has its own PDF renderer in JavaScript, without a canvas, WebAssembly or another package.</p>
-          <figure><img src="/demo-data/app/pdf/table.webp" width="1340" height="700" loading="lazy" decoding="async" alt="Table 1 of the report with file size, bits per pixel and mean CIEDE2000 for quality 90 to 30. The last row says 30, 15.8, 0.38 and 2.57." /></figure>
-          <p>The last column is the mean color difference from the original photo. This script reads the row for quality 30. Then it looks for the photo behind Figure 1, saves that photo at the same quality and measures the difference again.</p>
-          <RecipeCode id="claim-code" label="check.mjs" code={claimExample} />
-          <RecipeCode id="claim-output" label="It prints" code={claimOutput} />
-          <p>Both numbers agree. We expected that, because we made this report with the same library. Another JPEG encoder would give another file size. To run it yourself, put <a href="/demo-data/app/pdf/sample.pdf" download="sample.pdf">sample.pdf</a>, <a href="/assets/readme/hubble-galaxy.jpg" download="galaxy.jpg">galaxy.jpg</a> and <a href="/demo-data/app/harbor.png" download="harbor.png">harbor.png</a> beside the script. It needs Node.js and version 0.30.0.</p>
-          <p>Every word comes with its box, so you can draw that part of the page larger and look at it. <a href="/pdf/">Try it with your own PDF</a>. Read the notes that come with a page before you quote a number. They say when a font was missing or something was skipped.</p>
         </section>
 
         <section id="find">
@@ -169,7 +174,7 @@ const nuclei = playgroundLink({
             <figure><a href="/compare/#sheets"><img src={settings.sheet.src} width={settings.sheet.width} height={settings.sheet.height} loading="lazy" decoding="async" alt="A sheet with three changes on a settings page. A purple button turns gray, a green switch turns off and $12 becomes $21." /></a></figure>
             <RecipeCode id="compare-code" label="Terminal" code="npx purejsimage compare before.png after.png --sheet changes.png" />
           </>}
-          <p>Add <code>--align auto</code> when the second picture was resized, turned or scanned again. The comparison then lines up the two first. It separates local changes from JPEG noise, and it tells you the smallest solid mark it would have noticed. <a href="/compare/">Compare your own pictures</a>.</p>
+          <p>Add <code>--align auto</code> when the second picture was resized, turned or scanned again. The comparison then lines up the two first. It separates local changes from JPEG noise. When it can, it also estimates how large a solid square must be to show at 95 of 100 places. Thin lines, faint marks and changes of color alone can still be missed. <a href="/compare/">Compare your own pictures</a>.</p>
         </section>
 
         <section id="model">

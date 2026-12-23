@@ -23,6 +23,7 @@ const samples = {
   'scans/hela-z.gsf': 'docs-astro/public/demo-data/scientific/hela/hela-z.gsf',
   'photos/first.jpg': 'docs-astro/public/assets/readme/hubble-galaxy.jpg',
   'photos/second.jpg': 'docs-astro/public/assets/readme/hubble-galaxy.jpg',
+  'report.pdf': 'docs-astro/public/demo-data/app/pdf/sample.pdf',
   'papers/paper.pdf': 'docs-astro/public/demo-data/app/copies/paper.pdf',
 }
 
