@@ -110,6 +110,7 @@ await writeFile('changes.png', picture.bytes)`,
           { href: '/demo-data/app/before.png', label: 'Save before.png' },
           { href: '/demo-data/app/after.png', label: 'Save after.png' },
           { href: '/compare/', label: 'Compare two pictures in your browser' },
+          { href: '/compare/#sheets', label: 'See three sheets and the commands that made them' },
         ],
       },
       {
