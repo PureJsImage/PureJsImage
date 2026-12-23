@@ -140,6 +140,7 @@ export interface InspectedDataset {
 }
 
 export interface Inspection {
+  readonly dng?: import('../scientific/formats/dng/header.ts').Dng['info']
   readonly pdf?: import('../readers/pdf.ts').PdfReport
   readonly schemaVersion: 1
   readonly status: InspectionStatus

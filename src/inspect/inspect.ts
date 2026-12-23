@@ -82,6 +82,7 @@ async function describe(opened: Opened, options: InspectionOptions, available: b
   }
   return {
     datasetCount: count,
+    ...(opened.dng ? { dng: opened.dng } : {}),
     ...(opened.pdf
       ? {
           pdf: {

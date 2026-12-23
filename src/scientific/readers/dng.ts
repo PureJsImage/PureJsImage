@@ -24,79 +24,85 @@ export const dngReader: ScientificReader = Object.freeze({
     return { confidence: (await isDng(context.primary.source, context)) ? 1 : 0 }
   },
   async open(context: ScientificOpenContext) {
-    const d = await header(context.primary.source, context)
-    const { width, height, channels, float, info } = d
-    const axes = [
-      {
-        id: 'x',
-        kind: 'space' as const,
-        coordinates: { type: 'linear', origin: 0, step: 1 },
-        length: width,
-      },
-      {
-        id: 'y',
-        kind: 'space' as const,
-        coordinates: { type: 'linear', origin: 0, step: 1 },
-        length: height,
-      },
-    ]
-    const descriptor = normalizeScientificDatasetDescriptor({
-      schemaVersion: 1,
-      sampleType: float ? 'float32' : 'uint16',
-      components: [{ id: 'value', kind: 'scalar' }],
-      axes:
-        channels === 1
-          ? axes
-          : [
-              ...axes,
-              {
-                id: 'channel',
-                kind: 'channel',
-                length: 3,
-                coordinates: { type: 'labels', values: ['R', 'G', 'B'] },
-              },
-            ],
-      levels: [
-        {
-          level: 0,
-          axisLengths: [
-            { axisId: 'x', length: width },
-            { axisId: 'y', length: height },
-            ...(channels === 1 ? [] : [{ axisId: 'channel', length: 3 }]),
-          ],
-        },
-      ],
-      metadata: { 'purejsimage:dng': info },
-      capabilities: {
-        regionReads: true,
-        resolutionLevels: false,
-        planeReads: { kind: 'ordered-axis-pairs', pairs: [['x', 'y']] },
-      },
-    })
-    const format = { sampleType: descriptor.sampleType, channels: 1, planar: false }
-    const dataset: ScientificDataset = {
-      descriptor,
-      async *readPlane(request) {
-        const r = normalizeScientificPlaneReadRequest(descriptor, request)
-        const { width, x } = r
-        const channel = r.fixedIndices[0]?.index ?? 0
-        const stride = width * (float ? 4 : 2)
-        for await (const { out, y, height } of bands(d, r)) {
-          const data = new Uint8Array(stride * height)
-          const view = new DataView(data.buffer)
-          for (let i = 0, k = channel; i < height * width; i++, k += channels) {
-            if (float) view.setFloat32(i * 4, out[k] ?? 0)
-            else view.setUint16(i * 2, out[k] ?? 0)
-          }
-          yield { data, format, x, y, width, height, stride }
-        }
-      },
-    }
-    return arrayDocument(
-      context,
-      dngReaderDescriptor,
-      [{ id: 'raw', name: 'Raw samples', dataset }],
-      { dng: info },
-    )
+    return (await openDng(context)).document
   },
 })
+
+export async function openDng(context: ScientificOpenContext) {
+  const d = await header(context.primary.source, context)
+  const { width, height, channels, float, info } = d
+  const axes = [
+    {
+      id: 'x',
+      kind: 'space' as const,
+      coordinates: { type: 'linear', origin: 0, step: 1 },
+      length: width,
+    },
+    {
+      id: 'y',
+      kind: 'space' as const,
+      coordinates: { type: 'linear', origin: 0, step: 1 },
+      length: height,
+    },
+  ]
+  const descriptor = normalizeScientificDatasetDescriptor({
+    schemaVersion: 1,
+    sampleType: float ? 'float32' : 'uint16',
+    components: [{ id: 'value', kind: 'scalar' }],
+    axes:
+      channels === 1
+        ? axes
+        : [
+            ...axes,
+            {
+              id: 'channel',
+              kind: 'channel',
+              length: 3,
+              coordinates: { type: 'labels', values: ['R', 'G', 'B'] },
+              entries: ['R', 'G', 'B'].map((name) => ({ name })),
+            },
+          ],
+    levels: [
+      {
+        level: 0,
+        axisLengths: [
+          { axisId: 'x', length: width },
+          { axisId: 'y', length: height },
+          ...(channels === 1 ? [] : [{ axisId: 'channel', length: 3 }]),
+        ],
+      },
+    ],
+    metadata: { 'purejsimage:dng': info },
+    capabilities: {
+      regionReads: true,
+      resolutionLevels: false,
+      planeReads: { kind: 'ordered-axis-pairs', pairs: [['x', 'y']] },
+    },
+  })
+  const format = { sampleType: descriptor.sampleType, channels: 1, planar: false }
+  const dataset: ScientificDataset = {
+    descriptor,
+    async *readPlane(request) {
+      const r = normalizeScientificPlaneReadRequest(descriptor, request)
+      const { width, x } = r
+      const channel = r.fixedIndices[0]?.index ?? 0
+      const stride = width * (float ? 4 : 2)
+      for await (const { out, y, height } of bands(d, r)) {
+        const data = new Uint8Array(stride * height)
+        const view = new DataView(data.buffer)
+        for (let i = 0, k = channel; i < height * width; i++, k += channels) {
+          if (float) view.setFloat32(i * 4, out[k] ?? 0)
+          else view.setUint16(i * 2, out[k] ?? 0)
+        }
+        yield { data, format, x, y, width, height, stride }
+      }
+    },
+  }
+  const document = await arrayDocument(
+    context,
+    dngReaderDescriptor,
+    [{ id: 'raw', name: 'Raw samples', dataset }],
+    { dng: info },
+  )
+  return { document, dng: info }
+}
