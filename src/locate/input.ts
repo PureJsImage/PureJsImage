@@ -9,6 +9,8 @@ import { type SelectionOptions, selectedDataset, selectPlane } from '../inspect/
 import { type PictureInput, splitPicture } from '../picture.ts'
 import type { ImageInput } from '../source.ts'
 import { negativeOf, normalize } from './features.ts'
+import { around } from './fit.ts'
+import { moved, searchCloser } from './large.ts'
 import { type Location, match, type Picture, result } from './match.ts'
 import { judge, type Shift, shift, unsettled } from './shift.ts'
 import { rescale, verify } from './verify.ts'
@@ -54,6 +56,7 @@ async function picture({ input, options }: Source, platform: FormatPlatform): Pr
         data: normalize(values),
         originalWidth: region.width,
         originalHeight: region.height,
+        ...(result.display && { display: result.display }),
       }
     },
     await platform.formats.discover(),
@@ -75,8 +78,9 @@ export async function locateWith<Input>(
   checkOptions('extract', second.options)
   const p = await picture(await open(first.file, first.options), platform)
   const source = await open(second.file, second.options)
-  const w = await picture(source, platform)
-  const found = match(p, w)
+  let w = await picture(source, platform)
+  let found = match(p, w)
+  if (found.answer !== 'yes') ({ found, w } = await searchCloser(p, w, found, source, platform))
   if (found.answer !== 'yes') return found
   const { matrix } = found
   const sx = p.width / Number(p.originalWidth),
@@ -104,27 +108,15 @@ export async function locateWith<Input>(
     source.options.region
   )
     return describe(found, seen)
-  const xs = found.corners.map((v) => v.x),
-    ys = found.corners.map((v) => v.y)
-  const x = Math.max(0, Math.floor(Math.min(...xs)) - 6),
-    y = Math.max(0, Math.floor(Math.min(...ys)) - 6)
-  const width = Math.min(w.originalWidth, Math.ceil(Math.max(...xs)) + 6) - x
-  const height = Math.min(w.originalHeight, Math.ceil(Math.max(...ys)) + 6) - y
+  const area = around(found.corners, 6, { width: w.originalWidth, height: w.originalHeight })
+  const { x, y, width, height } = area
   const native = small && width <= 800 && height <= 800
   if (Math.min(width, height) < 36 || !(native || closer)) return describe(found, seen)
   const patch = await picture(
-    { input: source.input, options: { ...source.options, region: { x, y, width, height } } },
+    { input: source.input, options: { ...source.options, region: area } },
     platform,
   )
-  const at = {
-    ...matrix,
-    a: matrix.a - x * (matrix.g ?? 0),
-    b: matrix.b - x * (matrix.h ?? 0),
-    c: matrix.c - y * (matrix.g ?? 0),
-    d: matrix.d - y * (matrix.h ?? 0),
-    tx: matrix.tx - x,
-    ty: matrix.ty - y,
-  }
+  const at = moved(matrix, -x, -y)
   const fine = verify(input, patch, rescale(at, sx, sy, patch.width / width, patch.height / height))
   if (fine.matched < 6 || fine.same < found.same * 0.9) return describe(found, seen)
   const again = shift(input, patch, fine.m)

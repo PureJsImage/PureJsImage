@@ -1,3 +1,4 @@
+import type { DisplayPolicy } from '../inspect/preview.ts'
 import { blur, features, featuresOf, type Gray, negativeOf, reduce } from './features.ts'
 import { inverse, type Matrix, placements, point } from './fit.ts'
 import { type Region, rescale, verify } from './verify.ts'
@@ -36,12 +37,13 @@ export type Result = Location | { answer: 'no' | 'unclear'; reason: string }
 export interface Picture extends Gray {
   originalWidth?: number
   originalHeight?: number
+  display?: DisplayPolicy
 }
 
 export function result(
   p: Picture,
   w: Picture,
-  fit: Pick<ReturnType<typeof verify>, 'm' | 'inside' | 'same' | 'share' | 'regions'>,
+  fit: Pick<ReturnType<typeof verify>, 'inside' | 'same' | 'share' | 'regions'> & { m: Matrix },
   inverted: boolean,
   variant = false,
 ): Location {
@@ -141,13 +143,18 @@ function checkPosition(
   return found
 }
 
+export const uncertain = {
+  answer: 'unclear',
+  reason: 'Too little distinct detail. Include a larger area with unique features.',
+} as const
+export const ambiguous = {
+  answer: 'unclear',
+  reason: 'Several places fit. Include more of the surrounding picture.',
+} as const
+
 export function match(part: Picture, whole: Picture): Result {
   const p = reduce(part),
     w = reduce(whole)
-  const uncertain = {
-    answer: 'unclear',
-    reason: 'Too little distinct detail. Include a larger area with unique features.',
-  } as const
   const done = (found: ReturnType<typeof verify>, inverted: boolean, variant = false) =>
     result(
       {
@@ -164,10 +171,6 @@ export function match(part: Picture, whole: Picture): Result {
       inverted,
       variant,
     )
-  const ambiguous = {
-    answer: 'unclear',
-    reason: 'Several places fit. Include more of the surrounding picture.',
-  } as const
   if (Math.min(p.width, p.height, w.width, w.height) < 36) return uncertain
   if (periodic(p) || periodic(w))
     return {
