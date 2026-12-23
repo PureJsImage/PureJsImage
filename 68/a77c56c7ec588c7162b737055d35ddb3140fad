@@ -1,0 +1,19 @@
+src/blocks/chain.ts
+  s_236702903813a3::t_c9014cd44638f8 172
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "68a77c56c7ec588c7162b737055d35ddb3140fad",
+  "prompts": {},
+  "sessions": {
+    "s_236702903813a3": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a085-de64-76b0-9dab-be5e58791a91",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
