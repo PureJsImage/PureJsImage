@@ -21,6 +21,38 @@ export function mmr(b: Budget, w: number, h: number, data: Uint8Array, planes?: 
   return image
 }
 
+// With the usual template 0 offsets the three runs of neighbors are
+// contiguous. Shift all three together. Only the incoming bits at
+// positions 0, 4 and 11 need to change. Padding beyond a row is white.
+function standardSymbols(mq: MQ, c: Uint8Array, out: Bitmap) {
+  const { w, h, stride, data } = out
+  for (let y = 0; y < h; y++) {
+    const start = y * stride
+    let mid = y ? (data[start - stride] ?? 0) : 0
+    let high = y > 1 ? (data[start - 2 * stride] ?? 0) : 0
+    let context = ((mid >> 5) << 4) | ((high >> 6) << 11)
+    let left = 0
+    for (let j = 0; j < stride; j++) {
+      const next = start + j + 1
+      mid = ((mid & 255) << 8) | (y && j + 1 < stride ? (data[next - stride] ?? 0) : 0)
+      high = ((high & 255) << 8) | (y > 1 && j + 1 < stride ? (data[next - 2 * stride] ?? 0) : 0)
+      let byte = 0
+      const count = Math.min(8, w - 8 * j)
+      for (let i = 0; i < count; i++) {
+        context =
+          ((context << 1) & 0xf7ee) |
+          left |
+          ((mid >> (8 - i)) & 16) |
+          (((high >> (13 - i)) & 1) << 11)
+        left = mq.read(c, context)
+        byte = (byte << 1) | left
+      }
+      data[start + j] = byte << (8 - count)
+    }
+  }
+  return out
+}
+
 // Figures 3 to 6. The low bits are the pixels immediately to the left.
 // Shift the fixed rows one bit at a time, then insert the adaptive pixels.
 export function generic(
@@ -50,6 +82,20 @@ export function generic(
     cy = a[5] ?? 0,
     dx = a[6] ?? 0,
     dy = a[7] ?? 0
+  if (
+    !t &&
+    !typical &&
+    !skip &&
+    ax === 3 &&
+    ay === -1 &&
+    bx === -3 &&
+    by === -1 &&
+    cx === 2 &&
+    cy === -2 &&
+    dx === -2 &&
+    dy === -2
+  )
+    return standardSymbols(mq, c, out)
   for (let i = 0; i < a.length; i += 2) {
     const y = a[i + 1] ?? 0
     if (y > 0 || (!y && (a[i] ?? 0) >= 0)) bad('an adaptive pixel after the current pixel')
