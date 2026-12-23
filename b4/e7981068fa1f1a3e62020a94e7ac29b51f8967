@@ -1,0 +1,22 @@
+docs/htj2k.md
+  s_d25a21fd3566b8::t_2a5ef6f5b1d72a 1-58
+CHANGELOG.md
+  s_d25a21fd3566b8::t_2a5ef6f5b1d72a 7-10
+  s_d25a21fd3566b8::t_41560349a5cb11 11
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b4e7981068fa1f1a3e62020a94e7ac29b51f8967",
+  "prompts": {},
+  "sessions": {
+    "s_d25a21fd3566b8": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a026-9986-75f1-b6cc-6a179a76ccb0",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
