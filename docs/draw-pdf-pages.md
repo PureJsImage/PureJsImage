@@ -72,7 +72,7 @@ draw the rest. Check the box in a PDF viewer before using the result. A note can
 the whole page when the file gives no bounds. A page with only unreadable content
 can still fail. Cancellation and work limits stop the draw.
 
-A form shows its saved appearance. Check the value in a viewer if a note says it may be out of date.
+For a form, [check the field value and its saved picture](#read-a-filled-form-or-a-comment).
 
 ## Colors, patterns and transparency
 
@@ -185,3 +185,52 @@ Invisible scan text counts. Unknown letters appear as � with a count and font 
 `notes`. Complex clips use bounds and can leave extra words. Missing character maps,
 unusual sizes and approximate clips also give notes. An empty `lines` array means
 the area has no readable text. A scan without a text layer needs a separate OCR tool.
+
+## Read a filled form or a comment
+
+Check the drawing notes before using a number. A PDF can store a field value and a
+separate picture of that field. When there is no picture, the preview draws the value.
+When the form requests new pictures with `NeedAppearances`, the preview keeps a picture
+whose text matches and replaces one whose text differs. Otherwise it keeps the saved
+picture. A note says which version it used when they differ. A single note counts the
+fields drawn from values and gives their combined box. Font and size can vary by viewer.
+
+Run this example in Node.js 26 from the source checkout. It uses a generated form with
+the word `Old` in the picture and `New` in the field. The first line should show `New`
+with its box. The notes should say that the preview drew the value.
+
+```sh
+node --input-type=module <<'JS'
+import { openPdfPages } from './src/pdf-pages/index.ts'
+import { samples } from './tests/helpers/pdf-annotations.ts'
+
+const paper = await openPdfPages(samples.stale)
+try {
+  const { lines } = await paper.text(1)
+  const { notes } = await paper.draw(1)
+  console.log(lines.flat())
+  console.log(notes)
+} finally {
+  paper.close()
+}
+JS
+```
+
+- Text fields can wrap, align left, center or right, or place one letter in each cell.
+  The preview uses dots for passwords in both the picture and the words. It ignores
+  saved password pictures. This does not remove the password from the PDF.
+- A combo box shows the selected label. A list shows the visible options. Check the
+  shading in the drawing to see which options are selected. Check boxes and radio
+  buttons use signs. A push button can show its caption.
+- FreeText comments have word boxes. The preview reads simple paragraphs, line
+  breaks, alignment, point size and text color. It uses one style for the comment.
+  Popup comments follow the page text in annotation order. Each word shares the
+  annotation box. Stamps and sticky notes without pictures use small signs.
+- The screen view skips hidden and NoView annotations. The Print flag alone keeps
+  an annotation visible. Highlights multiply the page color by the highlight color.
+  Underlines, strikeouts, squiggles, shapes, ink and link borders can differ by viewer.
+
+The preview compares decoded letters. It cannot verify lettering made of paths,
+a custom button picture or which items a saved list highlights. Check the original
+form for these cases and for text clipped by a small field. The preview does not run
+scripts, calculate values or submit the form.
