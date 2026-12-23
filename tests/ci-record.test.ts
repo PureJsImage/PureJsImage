@@ -22,7 +22,7 @@ it('records failed probes, directory searches, child imports and worker reads', 
     fs.readdirSync('tests/helpers')
     fs.globSync('*.ts',{cwd:'scripts'})
     await promisify(execFile)(process.execPath,['--input-type=module','-e',"import './src/abort.ts'; import {stat} from 'node:fs/promises'; await stat('package.json')"])
-    const worker=new Worker("require('node:fs').readFileSync('README.md')",{eval:true,execArgv:[]})
+    const worker=new Worker(new URL("data:text/javascript,import fs from 'node:fs';fs.readFileSync('README.md')"),{execArgv:[]})
     await new Promise((resolve,reject)=>worker.once('exit',resolve).once('error',reject))
     trace.save(7)
    `,

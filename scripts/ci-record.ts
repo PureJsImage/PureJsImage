@@ -2,11 +2,13 @@ import child from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import fs from 'node:fs'
 import { registerHooks, syncBuiltinESMExports } from 'node:module'
-import { basename, join, relative, resolve } from 'node:path'
+import { basename, dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import threads from 'node:worker_threads'
 
+const exists = fs.existsSync
+const readFile = fs.readFileSync
 const write = fs.writeFileSync
 const append = fs.appendFileSync
 const object = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null
@@ -42,7 +44,25 @@ export function startRecording(
     try {
       const path = relative(root, resolve(pathOf(value)))
       if (path === '..' || path.startsWith('../')) return
-      if (path.startsWith('dist/')) fallback()
+      // tsc mirrors src in dist. The few entries joined by the build have source maps.
+      if (path.startsWith('dist/') && !reads.has(path)) {
+        const source = path.replace(/^dist\//u, 'src/').replace(/\.js$/u, '.ts')
+        if (!exists(resolve(root, source)) || folder) fallback()
+        else {
+          add(source)
+          add('scripts/join-modules.ts')
+          const map = resolve(root, `${path}.map`)
+          if (exists(map)) {
+            const data: unknown = JSON.parse(readFile(map, 'utf8'))
+            if (object(data) && Array.isArray(data.sources)) {
+              for (const file of data.sources) {
+                if (typeof file === 'string') add(relative(root, resolve(dirname(map), file)))
+                else fallback()
+              }
+            } else fallback()
+          }
+        }
+      }
       add(folder ? `${path}/` : path)
     } catch {
       fallback()
@@ -113,6 +133,10 @@ export function startRecording(
   for (const fn of [fs.realpath, fs.realpathSync]) intercept(fn, 'native', (args) => read(args[0]))
   function childOptions(options: unknown, worker: boolean) {
     const opts = object(options) ? options : {}
+    if (object(opts.env) && opts.env.PJI_CHILD) {
+      fallback()
+      return opts
+    }
     const token = randomUUID()
     write(join(dir, `${token}.json`), JSON.stringify({ test, reads: ['src/'], ms: 0 }))
     const env = object(opts.env) ? opts.env : process.env
@@ -154,6 +178,16 @@ export function startRecording(
         fallback()
         return
       }
+      if (
+        Array.isArray(args[1]) &&
+        args[1].some(
+          (arg: unknown) => arg === '--permission' || arg === '--experimental-permission',
+        )
+      ) {
+        // A restricted child cannot load the recorder. Preserve its permissions.
+        fallback()
+        return
+      }
       const index = Array.isArray(args[1]) ? 2 : 1
       if (typeof args[index] === 'function') args.splice(index, 0, {})
       args[index] = childOptions(args[index], false)
@@ -161,7 +195,7 @@ export function startRecording(
   }
   threads.Worker = new Proxy(threads.Worker, {
     construct(target, args: unknown[], newTarget) {
-      read(args[0])
+      if (!object(args[1]) || !args[1].eval) read(args[0])
       if (object(args[1]) && args[1].env === threads.SHARE_ENV) fallback()
       else args[1] = childOptions(args[1], true)
       return Reflect.construct(target, args, newTarget)
@@ -171,6 +205,10 @@ export function startRecording(
   const save = (ms: number) =>
     write(join(dir, `${id}.json`), JSON.stringify({ test, reads: [...reads], ms }))
   if (streaming) save(0)
+  else if (!nested) {
+    // Vitest can skip the entire file without running afterAll.
+    write(join(dir, `${id}.json`), JSON.stringify({ test, reads: [test, '/'], ms: 1 }))
+  }
   return { read, reads, save, fallback, usedEsbuild: () => service }
 }
 
