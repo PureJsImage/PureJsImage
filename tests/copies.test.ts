@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { crc32 } from 'node:zlib'
 import sharp from 'sharp'
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { findCopies as browserCopies } from '../src/browser.ts'
 import { jpegCodec } from '../src/codec-entries/jpeg.ts'
 import { pngCodec } from '../src/codec-entries/png.ts'
@@ -410,6 +410,66 @@ it('finds both instances of a figure inside a scanned PDF', async () => {
   expect(limited.notes[0]).toContain('maxEntriesPerFile')
   expect(limited.files).toHaveLength(1)
   await expect(findCopies(files, { maxEntriesPerFile: 0 })).rejects.toThrow('maxEntriesPerFile')
+})
+
+it('goes on after a killed run, and reads only the cut files again for a higher limit', async () => {
+  const folder = await mkdtemp(join(tmpdir(), 'copies-'))
+  const clock = vi.spyOn(performance, 'now')
+  try {
+    const index = join(folder, '.index')
+    for (const [i, name] of ['a.png', 'b.png', 'c.png'].entries())
+      await writeFile(
+        join(folder, name),
+        await photo(texture(i + 40))
+          .png()
+          .toBuffer({}),
+      )
+    const two = 'q 1 0 0 1 0 0 cm /X Do Q q 1 0 0 1 1 0 cm /Y Do Q'
+    await writeFile(join(folder, 'd.pdf'), pdf(two, gray('xy'), '', [gray('ab')]))
+    // Every look at the clock finds that a minute has passed.
+    let now = 0
+    clock.mockImplementation(() => (now += 60_000))
+    const stop = new AbortController()
+    const killed = findCopies(folder, {
+      index,
+      signal: stop.signal,
+      onProgress: ({ completed }) => completed === 2 && stop.abort(),
+    })
+    await expect(killed).rejects.toThrow()
+    clock.mockRestore()
+    const report = await findCopies(folder, { index, maxEntriesPerFile: 1 })
+    expect(report.reused).toBe(2)
+    expect(report.files).toHaveLength(4)
+    expect(report.notes).toEqual([expect.stringContaining('maxEntriesPerFile')])
+    const all = await findCopies(folder, { index })
+    expect(all.reused).toBe(3)
+    expect(all.notes).toEqual([])
+    expect(all.files.length).toBeGreaterThan(4)
+    expect(await findCopies(folder, { index, maxEntriesPerFile: 1 })).toEqual({ ...all, reused: 4 })
+  } finally {
+    clock.mockRestore()
+    await rm(folder, { recursive: true })
+  }
+})
+
+it('lets a timer cancel a long search in memory', async () => {
+  const files: ReturnType<typeof named>[] = []
+  for (let i = 0; i < 60; i++)
+    files.push(
+      named(
+        `${i}.png`,
+        await photo(texture(i + 100))
+          .png()
+          .toUint8Array(),
+      ),
+    )
+  const stop = new AbortController()
+  let read = 0
+  setTimeout(() => stop.abort(), 20)
+  await expect(
+    browserCopies(files, { signal: stop.signal, onProgress: () => void read++ }),
+  ).rejects.toThrow()
+  expect(read).toBeLessThan(60)
 })
 
 it('uses the displayed DNG and lists PSD layers as datasets', async () => {

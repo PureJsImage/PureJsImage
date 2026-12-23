@@ -16,23 +16,24 @@ interface Block {
 export interface Catalog {
   generation: number
   inventory: string
-  limit: number
   count: number
   blocks: Block[]
   parts: Part[]
   removed: number[]
   failed: Failure[]
-  notes: { file: string; message: string }[]
+  /** With `limit`, the file has more pictures than that and we read the first ones. */
+  notes: { file: string; message: string; limit?: number }[]
   links: CopyLink[]
   linked: [string, number][]
   grouped: boolean
+  /** All files were read once. Before that nobody reads the index, and it can still be made smaller. */
+  complete: boolean
 }
 
-export function empty(limit: number): Catalog {
+export function empty(): Catalog {
   return {
     generation: 0,
     inventory: '',
-    limit,
     count: 0,
     blocks: [],
     parts: [],
@@ -42,8 +43,13 @@ export function empty(limit: number): Catalog {
     links: [],
     linked: [],
     grouped: false,
+    complete: false,
   }
 }
+/** Files with pictures that the index does not have, and that this limit lets us read. */
+export const cutShort = ({ notes }: Catalog, limit: number) =>
+  new Set(notes.filter((note) => limit > (note.limit ?? limit)).map((note) => note.file))
+
 const magic = 0x34595043
 const header = 64
 const maxManifest = 16 * 1024 * 1024
@@ -88,7 +94,6 @@ function parse(bytes: Uint8Array, generation: number, offset: number): Catalog {
   return {
     generation,
     inventory: raw.inventory,
-    limit: index(raw.limit),
     parts,
     blocks,
     count,
@@ -99,6 +104,7 @@ function parse(bytes: Uint8Array, generation: number, offset: number): Catalog {
       return {
         file: requiredString(item.file, 'file'),
         message: requiredString(item.message, 'message'),
+        ...(item.limit === undefined ? {} : { limit: index(item.limit) }),
       }
     }),
     linked: arrayValue(raw.linked ?? [], 'linked').map((pair) => {
@@ -108,6 +114,7 @@ function parse(bytes: Uint8Array, generation: number, offset: number): Catalog {
     }),
     links: arrayValue(raw.links, 'links').map(readLink),
     grouped: raw.grouped === true,
+    complete: raw.complete === true,
   }
 }
 
@@ -144,11 +151,11 @@ export async function openCatalog(store: Store) {
   }
   return newest ?? damaged()
 }
-// Before the first commit there are no readers. Close the gaps left by
+// Before the first complete index there are no readers. Close the gaps left by
 // intermediate merges in file order, so a write never overtakes a read.
 // Later commits can only append and publish a root.
 async function pack(store: Store, catalog: Catalog, signal?: AbortSignal) {
-  if (catalog.generation || !store.truncate || !catalog.parts.some((p) => p.level)) return
+  if (catalog.complete || !store.truncate || !catalog.parts.some((p) => p.level)) return
   const ranges = [...catalog.blocks, ...catalog.parts]
   const from = (r: Block | Part) => ('offset' in r ? r.offset : r.start)
   ranges.sort((a, b) => from(a) - from(b))
@@ -174,8 +181,20 @@ async function pack(store: Store, catalog: Catalog, signal?: AbortSignal) {
   }
   await store.truncate(offset)
 }
+/** Save the files read so far. A run that gets killed can go on from here the next time. */
+export async function saveProgress(store: Store, catalog: Catalog) {
+  const part = { ...catalog, inventory: '', grouped: false, links: [], linked: [] }
+  await write(store, part)
+  catalog.generation = part.generation
+}
+
 export async function commit(store: Store, catalog: Catalog, signal?: AbortSignal) {
   await pack(store, catalog, signal)
+  catalog.complete = true
+  await write(store, catalog, signal)
+}
+
+async function write(store: Store, catalog: Catalog, signal?: AbortSignal) {
   const bytes = new TextEncoder().encode(JSON.stringify(catalog))
   if (bytes.length > maxManifest)
     throw limitExceeded('Split the collection. The list of groups and files exceeds 16 MiB.')

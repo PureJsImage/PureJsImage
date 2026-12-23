@@ -44,8 +44,8 @@ function notes(report: Report, more: (limit: number) => void) {
       match
         ? note.replace(match[0], '')
         : note.replace(
-            'Raise maxEntriesPerFile to read past 256.',
-            'This page checks the first 256. Save the rest in another file to check them.',
+            'Raise maxEntriesPerFile to read past 1024.',
+            'This page checks the first 1,024. Save the rest in another file to check them.',
           ),
     )
     if (match) row.append(button('Check more', () => more(Number(match[1]))))

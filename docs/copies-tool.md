@@ -35,8 +35,8 @@ the folder. Run `npx purejsimage copies photos --of crop.jpg` or save this as
 ```js
 import { findCopies } from 'purejsimage'
 
-const result = await findCopies('photos', { of: 'crop.jpg', maxEntriesPerFile: 256 })
+const result = await findCopies('photos', { of: 'crop.jpg' })
 console.log(result.places, result.failed, result.notes)
 ```
 
-The command checks up to 64 pictures per file. Leave out `--of crop.jpg` to see groups.
+The command checks up to 256 pictures per file. Leave out `--of crop.jpg` to see groups.

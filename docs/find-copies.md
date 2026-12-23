@@ -112,20 +112,18 @@ a 1024 by 768 crop of a PDF figure, the box was one pixel off on each axis.
 | TIFF page | `{ file: 'stack.tif', frame: 0 }` |
 
 PDF pages start at one. Figures, layers and frames use the zero-based numbers
-from `inspect`. Dataset zero of a PSD is the finished picture. A scan and
-a figure covering the whole page can refer to the same pixels. DNG files use
-the camera preview or developed photo.
+from `inspect`. Dataset zero of a PSD is the finished picture. A scanned page
+appears once, as its page. DNG files use the camera preview or developed photo.
 
 Every file entry has a `picture`. Groups give the addresses in `pictures`.
 Names such as `paper.pdf#dataset=0` identify entries in `files` and links.
 Use an address in `of` or in the input list to select a particular picture.
 For example, `findCopies([{ file, dataset: 2 }], { of: crop })` checks just
-that figure. A bare PDF includes its readable figures and scanned pages.
+that figure. A bare PDF includes its scanned pages and the figures on other pages.
 Group and link names stay relative to the folder.
 
-Each file has a limit of 64 entries. Set `maxEntriesPerFile` from 1 to 256.
-For JPEGs above
-four megapixels, `reduced: true` means the decoder made a smaller picture. Those
+A note names a file with more than 256 entries. Set `maxEntriesPerFile` or
+`--max-entries` up to 1024. For JPEGs above four megapixels, `reduced: true` means the decoder made a smaller picture. Those
 entries support byte and visual matches. Exact pixel matches require a full decode.
 
 ## Read the links

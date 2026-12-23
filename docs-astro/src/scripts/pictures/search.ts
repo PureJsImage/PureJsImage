@@ -30,7 +30,7 @@ async function collect(
   } = await findCopies(files, {
     index,
     signal,
-    maxEntriesPerFile: 256,
+    maxEntriesPerFile: 1024,
     ...(of ? { of } : {}),
     ...(maxChecks ? { maxChecks } : {}),
     onProgress({ phase, file, completed, total }) {

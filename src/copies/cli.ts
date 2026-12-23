@@ -54,10 +54,11 @@ export async function copiesCommand(args: string[], signal: AbortSignal) {
     sheet: { type: 'string' },
     of: { type: 'string' },
     'max-checks': { type: 'string' },
+    'max-entries': { type: 'string' },
   })
   onceEach(tokens, [])
   const [folder] = positionals
-  const { index, sheet: path, of, 'max-checks': checks } = values
+  const { index, sheet: path, of, 'max-checks': checks, 'max-entries': entries } = values
   if (!folder || positionals.length !== 1)
     throw invalidInput(
       'Use purejsimage copies FOLDER [--of PICTURE] [--index FILE] [--sheet NEW.png].',
@@ -71,11 +72,23 @@ export async function copiesCommand(args: string[], signal: AbortSignal) {
       throw invalidInput('Choose a separate .png file for the contact sheet.')
     await checkNewFile(path)
   }
+  // Nobody can tell a long run from a hanging one. The report itself stays alone on stdout.
+  let told = performance.now()
   const { cache, report } = await scan(folder, {
     signal,
+    onProgress({ phase, completed, total }) {
+      if (performance.now() - told < 10_000) return
+      told = performance.now()
+      console.error(
+        `copies: ${phase} ${completed} of ${total}.${index && phase === 'read' ? ' Stop at any time. The index keeps the files read so far.' : ''}`,
+      )
+    },
     ...(index !== undefined ? { index } : {}),
     ...(of !== undefined ? { of } : {}),
     ...(checks !== undefined ? { maxChecks: indexArgument(checks, '--max-checks') } : {}),
+    ...(entries !== undefined
+      ? { maxEntriesPerFile: indexArgument(entries, '--max-entries') }
+      : {}),
   })
   if (path)
     await writeFiles([{ path, data: await sheet(report.groups, cache.entries, signal) }], signal)

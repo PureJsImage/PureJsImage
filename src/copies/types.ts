@@ -4,7 +4,7 @@ import type { Gray } from '../locate/features.ts'
 import type { PictureAddress } from '../picture.ts'
 export type Address = PictureAddress<string>
 export interface CopyOptions extends AbortOptions {
-  /** Pages, figures, layers and frames to read from one file, from 1 to 256. Defaults to 64. */
+  /** Pages, figures, layers and frames to read from one file, from 1 to 1024. Defaults to 256. */
   maxEntriesPerFile?: number
   /** Only with `of`. Candidates to check, from 1 to 1024. Without it, a search can stop early. */
   maxChecks?: number
@@ -15,6 +15,8 @@ export interface CopyOptions extends AbortOptions {
     total: number
   }) => void
 }
+export const entryLimit = (options: CopyOptions) => options.maxEntriesPerFile ?? 256
+
 export interface CopyFile<T = string> {
   /** Opens this picture in `openImage`, `openView`, `convert` and the other calls. */
   picture: PictureAddress<T>

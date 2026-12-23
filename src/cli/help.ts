@@ -101,15 +101,15 @@ const usage = {
   copies: {
     line: 'copies FOLDER: group copies, or find every place of one picture',
     commands: [
-      'copies FOLDER [--index FILE] [--sheet NEW.png]',
-      'copies FOLDER --of PICTURE [--index FILE] [--max-checks N]',
+      'copies FOLDER [--index FILE] [--sheet NEW.png] [--max-entries N]',
+      'copies FOLDER --of PICTURE [--index FILE] [--max-checks N] [--max-entries N]',
     ],
     examples: [
       'purejsimage copies photos --index photos.index --sheet groups.png',
       'purejsimage copies papers --of figure.png --index papers.index',
     ],
     result:
-      'Print file facts, links, groups and failures. Reuse the index for this folder. Each group starts on a new row of the sheet. With --of, print places: the file, the page or figure in it, and the box. Read notes for candidates that were not checked.',
+      'Print file facts, links, groups and failures. Every picture is compared with all the others. Reuse the index for this folder. A stopped run goes on from its index. Progress goes to stderr. Each group starts on a new row of the sheet. With --of, print places: the file, the page or figure in it, and the box. Read notes for candidates that were not checked.',
   },
   locate: {
     line: 'locate PART WHOLE: find one picture in another',

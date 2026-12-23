@@ -1,4 +1,5 @@
 import { throwIfAborted } from '../abort.ts'
+import { nextTurn } from '../engine/turn.ts'
 import { invalidInput, limitExceeded } from '../errors.ts'
 import { checkKeys } from '../input-keys.ts'
 import { type CollectionSource, collectionInput, compareNames } from '../inspect/collection.ts'
@@ -9,14 +10,23 @@ import type { NamedInput } from '../inspect/types.ts'
 import { features, reduce } from '../locate/features.ts'
 import { type ImageInput, withSourceSession } from '../source.ts'
 import { hashImageSource, IncrementalSha256 } from '../source-identity.ts'
-import { append, type Catalog, commit, empty, openCatalog, readBlock } from './catalog.ts'
+import {
+  append,
+  type Catalog,
+  commit,
+  cutShort,
+  empty,
+  openCatalog,
+  readBlock,
+  saveProgress,
+} from './catalog.ts'
 import { capacity, DamagedIndex, type Store, signatures } from './lists.ts'
-import { shelve } from './pack.ts'
+import { shelve, whole } from './pack.ts'
 import { describe } from './picture.ts'
 import { lookup, shortlist } from './question.ts'
 import { groups, search } from './search.ts'
 import { loader, type Snapshot } from './snapshot.ts'
-import type { Address, CopyOptions, CopyReport, Entry } from './types.ts'
+import { type Address, type CopyOptions, type CopyReport, type Entry, entryLimit } from './types.ts'
 
 export interface Input extends CollectionSource {
   file: string
@@ -36,12 +46,12 @@ export function checkInput(files: unknown, options: CopyOptions) {
     ['index', 'signal', 'onProgress', 'of', 'maxChecks', 'maxEntriesPerFile'],
     'copies option',
   )
-  const limit = options.maxEntriesPerFile ?? 64
+  const limit = entryLimit(options)
   const checks = options.maxChecks ?? 128
   if (!Number.isSafeInteger(checks) || checks < 1 || checks > 1024)
     throw invalidInput('Set maxChecks to an integer from 1 to 1024.')
-  if (!Number.isSafeInteger(limit) || limit < 1 || limit > 256)
-    throw invalidInput('Set maxEntriesPerFile to an integer from 1 to 256.')
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > 1024)
+    throw invalidInput('Set maxEntriesPerFile to an integer from 1 to 1024.')
   if (options.signal !== undefined && !(options.signal instanceof AbortSignal))
     throw invalidInput('Pass an AbortSignal in "signal".')
   if (options.onProgress !== undefined && typeof options.onProgress !== 'function')
@@ -73,23 +83,19 @@ export function select(input: Input, choice: Omit<Address, 'file'>): Input {
   }
 }
 
-async function prior(store: Store, limit: number, notes: string[], rebuild: boolean) {
+async function prior(store: Store, notes: string[], rebuild: boolean) {
   if (store.size) {
     try {
       const saved = await openCatalog(store)
-      if (!rebuild && saved.limit === limit) return saved
-      notes.push(
-        rebuild
-          ? 'The index is damaged. Rebuilt it from the selected files.'
-          : 'The entry limit changed. Rebuilt the copies index.',
-      )
-      return { ...empty(limit), generation: saved.generation }
+      if (!rebuild) return saved
+      notes.push('The index is damaged. Rebuilt it from the selected files.')
+      return { ...empty(), generation: saved.generation, complete: saved.complete }
     } catch {
       notes.push('The index is damaged or out of date. Rebuilt it from the selected files.')
     }
   }
   await store.write(0, Uint8Array.of(67, 80, 89, 52, ...new Uint8Array(60)))
-  return empty(limit)
+  return empty()
 }
 
 async function reuse(
@@ -99,6 +105,7 @@ async function reuse(
   entries: Entry[],
   question: boolean,
   ids: Map<string, number>,
+  again: Set<string>,
 ) {
   const removed = new Set(catalog.removed)
   const reused = new Set<string>()
@@ -109,6 +116,7 @@ async function reuse(
       const file = e.facts.picture.file
       if (
         e.stamp &&
+        !again.has(file) &&
         sources.get(file)?.stamp === e.stamp &&
         e.members.every(([path, id]) => id && sources.get(path)?.stamp === id)
       ) {
@@ -151,7 +159,7 @@ async function scanInputs(
 ) {
   const notes: string[] = []
   const abort = options.signal ? { signal: options.signal } : {}
-  const limit = options.maxEntriesPerFile ?? 64
+  const limit = entryLimit(options)
   throwIfAborted(options.signal)
   if (inputs.length > capacity) throw limitExceeded('Choose fewer than 1048576 files.')
   inputs.sort((a, b) => compareNames(a.file, b.file))
@@ -176,14 +184,15 @@ async function scanInputs(
     return digest.digest()
   }
   const inventory = snapshot ? (await snapshot(new Set(), sources)).inventory : inputDigest()
-  const catalog = await prior(store, limit, notes, rebuild)
-  const same = !!inventory && catalog.inventory === inventory
+  const catalog = await prior(store, notes, rebuild)
+  const again = cutShort(catalog, limit)
+  const same = !!inventory && catalog.inventory === inventory && !again.size
   const entries: Entry[] = []
   const ids = new Map<string, number>()
   const reused =
     same && question
       ? new Set(sources.keys())
-      : await reuse(store, catalog, sources, entries, !!question, ids)
+      : await reuse(store, catalog, sources, entries, !!question, ids, again)
   if (reused.size && inputs.some((i) => i.listed instanceof File && reused.has(i.file)))
     notes.push(fileReuseNote)
   const changed = !same || reused.size !== inputs.length
@@ -206,9 +215,11 @@ async function scanInputs(
     batch.length = 0
     if (question) byBytes.clear()
   }
+  let saved = performance.now()
   const prepared = new Map<Entry, ReturnType<typeof features>>()
   const large = inputs.length > 1280 || catalog.count - catalog.removed.length > 1280
   for (const [i, { file, stamp, source, only }] of inputs.entries()) {
+    await nextTurn()
     throwIfAborted(options.signal)
     let added: Entry[] = []
     if (!reused.has(file)) {
@@ -229,6 +240,13 @@ async function scanInputs(
             limit,
             messages,
             only,
+            false,
+            () =>
+              catalog.notes.push({
+                file,
+                message: `${file} has more pictures. Raise maxEntriesPerFile to read past ${limit}.`,
+                limit,
+              }),
           )
           const members = Array.from(
             used,
@@ -260,7 +278,7 @@ async function scanInputs(
         if (persist || question || large) {
           const id = catalog.count + batch.length
           if (!question) ids.set(e.facts.file, id)
-          const f = features(e.gray)
+          const f = features(whole(e.gray))
           if (!question && !large && entries.length < 1280) prepared.set(e, f)
           points.set(id, f.bits.subarray(0, f.count * 4))
           points.set(id + capacity, signatures(e))
@@ -272,6 +290,12 @@ async function scanInputs(
           e.gray = large || entries.length > 1280 ? reduce(e.gray, 64) : shelve(e.gray)
         }
         if (batch.length >= 512) await flush()
+      }
+      // A killed run loses at most this much work.
+      if (persist && store.truncate && performance.now() - saved > 10_000) {
+        await flush()
+        await saveProgress(store, catalog)
+        saved = performance.now()
       }
     }
     options.onProgress?.({ phase: 'read', file, completed: i + 1, total: inputs.length })

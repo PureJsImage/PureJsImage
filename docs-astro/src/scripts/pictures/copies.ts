@@ -14,7 +14,7 @@ export type Job = (
 function example(folder: string, of?: File, maxChecks?: number) {
   const name = of && `./${of.name}`
   const options = {
-    maxEntriesPerFile: 256,
+    maxEntriesPerFile: 1024,
     ...(name ? { of: name } : {}),
     ...(maxChecks ? { maxChecks } : {}),
   }

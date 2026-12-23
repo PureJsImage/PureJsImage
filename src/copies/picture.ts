@@ -1,5 +1,6 @@
 import { throwIfAborted } from '../abort.ts'
 import { sourceFacts } from '../codec.ts'
+import { nextTurn } from '../engine/turn.ts'
 import { ImageError, invalidInput } from '../errors.ts'
 import { fingerprint } from '../fingerprint.ts'
 import { displayPicture } from '../inspect/display-picture.ts'
@@ -20,7 +21,8 @@ import type { ImageSource } from '../source.ts'
 import { IncrementalSha256 } from '../source-identity.ts'
 import { patchRow } from './detail.ts'
 import { metadata } from './metadata.ts'
-import type { Address } from './types.ts'
+import { shelve } from './pack.ts'
+import type { Address, Entry } from './types.ts'
 
 const edge = 512
 function hash(gray: Gray) {
@@ -272,6 +274,7 @@ export async function describe(
   notes: string[],
   only?: Address | Address[],
   verify: boolean | 'detail' = false,
+  onMore?: () => void,
 ) {
   return withInput(
     source,
@@ -282,11 +285,12 @@ export async function describe(
       const abort = options.signal ? { signal: options.signal } : {}
       let count = 0
       for (const choice of only ? (Array.isArray(only) ? only : [only]) : selections(original)) {
-        throwIfAborted(options.signal)
         if (count++ >= limit) {
-          notes.push(`${file} has more pictures. Raise maxEntriesPerFile to read past ${limit}.`)
+          onMore?.()
           break
         }
+        await nextTurn()
+        throwIfAborted(options.signal)
         const picture = { file, ...choice }
         const name = label(picture)
         try {
@@ -338,7 +342,9 @@ export async function describe(
             ...(reduced ? { reduced: true } : {}),
             ...(note ? { note } : {}),
           }
-          results.push({ facts, gray, pixels, hash: hash(gray) })
+          // A book of a thousand pages would hold 200 MB of gray pictures before the caller sees one.
+          const kept: Entry['gray'] = results.length < 32 ? gray : shelve(gray)
+          results.push({ facts, gray: kept, pixels, hash: hash(gray) })
         } catch (error) {
           throwIfAborted(options.signal)
           if (only || file === name) throw error

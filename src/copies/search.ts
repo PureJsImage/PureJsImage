@@ -1,4 +1,5 @@
 import { throwIfAborted } from '../abort.ts'
+import { nextTurn } from '../engine/turn.ts'
 import { compareNames } from '../inspect/collection.ts'
 import { features, reduce } from '../locate/features.ts'
 import { PictureIndex } from '../locate/index.ts'
@@ -133,9 +134,6 @@ export function verify(
   if (patch) return link(a, b, patch, false)
 }
 
-// Give the browser time to paint progress and deliver cancellation.
-const pause = () => new Promise<void>((resolve) => setTimeout(resolve, 0))
-
 export async function search(
   entries: Entry[],
   previous: CopyLink[],
@@ -180,7 +178,8 @@ export async function search(
     // angles and searches crops that keep the original aspect ratio.
     const queries = new Map<number, ReturnType<typeof features>>()
     for (const [i, e] of distinct.entries()) {
-      if (i % 8 === 7) await pause()
+      // Let a browser paint the progress, and let a timer or a click cancel.
+      if (i % 8 === 7) await nextTurn()
       options.onProgress?.({ phase: 'index', file: e.facts.file, completed: i, total: n })
       throwIfAborted(options.signal)
       if (find) {
@@ -258,7 +257,7 @@ export async function search(
     })
     let completed = 0
     for (const [i, f] of queries) {
-      if (completed % 16 === 15) await pause()
+      if (completed % 16 === 15) await nextTurn()
       throwIfAborted(options.signal)
       const entry = distinct[i]
       if (!entry) continue
@@ -279,7 +278,7 @@ export async function search(
     }
     completed = 0
     for (const [key, candidate] of pairs) {
-      if (completed % 4 === 3) await pause()
+      if (completed % 4 === 3) await nextTurn()
       throwIfAborted(options.signal)
       const a = distinct[Math.floor(key / n)],
         b = distinct[key % n]

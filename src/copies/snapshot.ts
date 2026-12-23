@@ -2,13 +2,13 @@ import { throwIfAborted } from '../abort.ts'
 import { invalidInput } from '../errors.ts'
 import { collectionInput } from '../inspect/collection.ts'
 import type { FormatPlatform } from '../inspect/formats.ts'
-import { openCatalog } from './catalog.ts'
+import { cutShort, openCatalog } from './catalog.ts'
 import { DamagedIndex, type Store } from './lists.ts'
 import { whole } from './pack.ts'
 import { describe } from './picture.ts'
 import { lookup, shortlist } from './question.ts'
 import type { Input } from './run.ts'
-import type { CopyOptions, CopyReport, Entry } from './types.ts'
+import { type CopyOptions, type CopyReport, type Entry, entryLimit } from './types.ts'
 
 // Check the inventory without retaining a source or a file name for
 // every picture. Only caller-selected files may be opened for a match.
@@ -60,7 +60,7 @@ export async function ask(
   platform: FormatPlatform,
 ) {
   const catalog = await openCatalog(store).catch(() => undefined)
-  if (!catalog?.inventory || catalog.limit !== (options.maxEntriesPerFile ?? 64)) return
+  if (!catalog?.inventory || cutShort(catalog, entryLimit(options)).size) return
   const list = await shortlist(store, catalog, query, options, true).catch((error) => {
     if (!(error instanceof DamagedIndex)) throw error
   })
