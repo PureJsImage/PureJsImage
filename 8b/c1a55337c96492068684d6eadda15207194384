@@ -1,0 +1,43 @@
+docs-astro/src/components/docs/Method.astro
+  s_2e5ebeda0985de::t_58aaa60f367aa9 40-49
+docs-astro/src/data/docs/catalog.ts
+  s_1894f6c6ca4906::t_836cc061df8738 2,31,213-217
+docs-astro/src/data/docs/creators.ts
+  s_2e5ebeda0985de::t_96460a92c7d7d2 1-190
+docs-astro/src/data/docs/markdown.ts
+  s_2e5ebeda0985de::t_e8588dd968b8c2 53-55,151
+docs-astro/src/data/docs/start.ts
+  s_2e5ebeda0985de::t_d10d0843b35dae 315-317,321,329,333-397,416,432,434,438,440-441,445,448,453-455,463-469,472-539,580-581,587-588,591,594-626,631-715,739-862
+docs-astro/src/data/docs/types.ts
+  s_2e5ebeda0985de::t_a618b2d484c10a 8-10,18-19
+docs-astro/src/pages/api.astro
+  s_1894f6c6ca4906::t_d0fba3d13746f2 136-138,149,156-165
+docs-astro/src/pages/docs/[...path].astro
+  s_2e5ebeda0985de::t_a5684d23748e4a 72
+tests/docs-reference.test.ts
+  s_2e5ebeda0985de::t_4f3cdd0ca3b724 5,15-178,189-203
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8bc1a55337c96492068684d6eadda15207194384",
+  "prompts": {},
+  "sessions": {
+    "s_1894f6c6ca4906": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a131-2abd-79f0-ae58-a0722b8c6002",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    },
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
