@@ -5,7 +5,8 @@
 [Try it in your browser](https://purejsimage.com/copies/), or run
 `purejsimage copies photos --index photos.index --sheet groups.png`.
 The command prints JSON. Each group starts on a new row of the gray contact sheet.
-Files appear in name order. No file gets a score for which one to keep.
+One run covers every pair, so do not compare again.
+Files appear in name order. The report does not pick one to keep.
 
 This needs a version after 0.29.0. In Node.js, put two copies of one image in a
 folder called `photos`. Save this as `copies.mjs` and run `node copies.mjs`.
@@ -26,7 +27,7 @@ console.log('Reused', report.reused)
 The two names should appear in one group with a `bytes` link. Run it again.
 The count of reused files should be two. You can also pass a list of paths.
 Pass an `AbortSignal` as `signal` to cancel. The phases are `read`, `index`,
-`search` and `verify`. A run can skip phases.
+`search` and `verify`.
 
 ## Find one picture
 
@@ -63,9 +64,8 @@ also checks its group and links. A crop can lead to a whole photo with many
 more corners. The search can use those to find other versions.
 
 **Read `notes` before treating the list as complete.** The search checks up to
-32 candidates to the end. With more, it stops after several misses or 128
-candidates. `unchecked` says how many are left, and a note gives a value for
-`maxChecks`. Set it to an integer from 1 to 1024 to keep checking up to that
+32 candidates to the end. With more, it stops after several misses or at 128. `unchecked` says how many are left, and a note gives a value for
+`maxChecks`. Set it to 1 to 1024 to keep checking up to that
 limit, even after misses. A tiny crop, a repeated pattern or an edit can
 escape the index or fail the pixel check. Try a larger crop with distinctive
 details.
