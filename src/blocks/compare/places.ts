@@ -1,0 +1,230 @@
+import { middle } from './light.ts'
+import { side } from './small.ts'
+import { colorCell } from './tints.ts'
+
+/** Windows start every 4 pixels and cover 12 x 12 of them. */
+const part = 4
+const fields = 6
+
+/** What is left in each window, and the contrast of the pictures there. */
+function windowsOf(a: Uint8Array, b: Uint8Array, width: number, height: number) {
+  const across = Math.ceil(width / part)
+  const down = Math.ceil(height / part)
+  // For each part: pixels, both pictures, their squares and the squared differences.
+  const parts = new Float32Array(across * down * fields)
+  for (let y = 0, i = 0; y < height; y++)
+    for (let x = 0; x < width; x++, i++) {
+      const p = Number(a[i])
+      const q = Number(b[i])
+      if (!p || !q) continue
+      const k = ((y >> 2) * across + (x >> 2)) * fields
+      parts[k] = Number(parts[k]) + 1
+      parts[k + 1] = Number(parts[k + 1]) + p
+      parts[k + 2] = Number(parts[k + 2]) + p * p
+      parts[k + 3] = Number(parts[k + 3]) + q
+      parts[k + 4] = Number(parts[k + 4]) + q * q
+      parts[k + 5] = Number(parts[k + 5]) + (p - q) * (p - q)
+    }
+  const left = new Float32Array(across * down)
+  const contrast = new Float32Array(across * down)
+  /** A missing pixel changes the sharpness and the light next to it. */
+  const near = (x: number, y: number) => {
+    for (let v = Math.max(0, y - 3); v <= Math.min(down - 1, y + 3); v++)
+      for (let u = Math.max(0, x - 3); u <= Math.min(across - 1, x + 3); u++) {
+        const all = Math.min(part, width - part * u) * Math.min(part, height - part * v)
+        if (Number(parts[(v * across + u) * fields]) < all) return true
+      }
+    return false
+  }
+  for (let y = 2; y < down - 2; y++)
+    for (let x = 2; x < across - 2; x++) {
+      if (near(x, y)) continue
+      let n = 0
+      let p = 0
+      let pp = 0
+      let q = 0
+      let qq = 0
+      let apart = 0
+      for (let v = y - 1; v <= y + 1; v++)
+        for (let k = (v * across + x - 1) * fields, end = k + 3 * fields; k < end; k += fields) {
+          n += Number(parts[k])
+          p += Number(parts[k + 1])
+          pp += Number(parts[k + 2])
+          q += Number(parts[k + 3])
+          qq += Number(parts[k + 4])
+          apart += Number(parts[k + 5])
+        }
+      const i = y * across + x
+      left[i] = Math.sqrt(apart / n)
+      contrast[i] = Math.sqrt(Math.max(0, pp / n - (p / n) ** 2, qq / n - (q / n) ** 2))
+    }
+  return { left, contrast, across, down }
+}
+
+/** What every window has left: `still` on flat paper, and `edge` for each unit of contrast. */
+export interface Usual {
+  readonly still: number
+  readonly edge: number
+}
+
+/** Windows that belong together, in pixels of the small copies. */
+interface Place {
+  left: number
+  top: number
+  right: number
+  bottom: number
+}
+
+/** The largest difference in a place after moving it alone to where it fits best. */
+function nudged(
+  a: Uint8Array,
+  b: Uint8Array,
+  width: number,
+  height: number,
+  place: Place,
+  { still, edge }: Usual,
+) {
+  const border = 8
+  const x0 = Math.max(0, place.left - border)
+  const y0 = Math.max(0, place.top - border)
+  const wide = Math.min(width, place.right + border) - x0
+  const tall = Math.min(height, place.bottom + border) - y0
+  if (wide * tall > 250_000) return Number.POSITIVE_INFINITY
+  const p = new Uint8Array(wide * tall)
+  const q = new Uint8Array(wide * tall)
+  for (let y = 0, from = y0 * width + x0; y < tall; y++, from += width)
+    q.set(b.subarray(from, from + wide), y * wide)
+  const move = (dx: number, dy: number) => {
+    const right = dx - Math.floor(dx)
+    const low = dy - Math.floor(dy)
+    let error = 0
+    for (let y = 0, k = 0; y < tall; y++) {
+      const line = Math.max(0, Math.min(height - 2, y0 + y + Math.floor(dy))) * width
+      for (let x = 0; x < wide; x++, k++) {
+        const at = line + Math.max(0, Math.min(width - 2, x0 + x + Math.floor(dx)))
+        const value =
+          (Number(a[at]) * (1 - right) + Number(a[at + 1]) * right) * (1 - low) +
+          (Number(a[at + width]) * (1 - right) + Number(a[at + width + 1]) * right) * low
+        p[k] = Math.round(value)
+        error += (value - Number(q[k])) ** 2
+      }
+    }
+    return error
+  }
+  let bestX = 0
+  let bestY = 0
+  let least = move(0, 0)
+  for (const step of [1, 0.5, 0.25]) {
+    const reach = step === 1 ? 2 : 1
+    const [x, y] = [bestX, bestY]
+    for (let v = -reach; v <= reach; v++)
+      for (let u = -reach; u <= reach; u++) {
+        const error = move(x + u * step, y + v * step)
+        if (error >= least) continue
+        least = error
+        bestX = x + u * step
+        bestY = y + v * step
+      }
+  }
+  move(bestX, bestY)
+  const { left, contrast, across } = windowsOf(p, q, wide, tall)
+  let most = 0
+  // Leave out the border, which only helped to find the position.
+  for (let y = (place.top - y0) / part; y < (place.bottom - y0) / part; y++)
+    for (let x = (place.left - x0) / part; x < (place.right - x0) / part; x++) {
+      const i = y * across + x
+      most = Math.max(most, Number(left[i]) / (still + edge * Number(contrast[i])))
+    }
+  return most
+}
+
+/** The usual difference that is left counts as 1. A change needs more than this. */
+const limit = 1.7
+const tintLimit = 2
+
+/**
+ * Windows that differ more than the others with the same contrast. `mark` gets every pixel of the
+ * small copies that belongs to a change, and the number of its place.
+ */
+export function findPlaces(
+  a: Uint8Array,
+  b: Uint8Array,
+  width: number,
+  height: number,
+  tints: Float32Array,
+  mark: (place: number, x: number, y: number) => void,
+) {
+  const { left, contrast, across, down } = windowsOf(a, b, width, height)
+  const flat: number[] = []
+  const busy: number[] = []
+  const all: number[] = []
+  for (let i = 0; i < left.length; i += 3) {
+    const rest = Number(left[i])
+    const detail = Number(contrast[i])
+    if (!rest && !detail) continue
+    all.push(rest)
+    if (detail < 5) flat.push(rest)
+    else if (detail > 15) busy.push(rest / detail)
+  }
+  const usual = { still: middle(flat, 0.9) + 2, edge: 2 * middle(busy, 0.75) }
+  const colors = Math.ceil(width / side)
+  const strength = (i: number) => Number(left[i]) / (usual.still + usual.edge * Number(contrast[i]))
+  const tint = (i: number) =>
+    contrast[i] || left[i]
+      ? Number(tints[colorCell(colors, (i % across) * part, Math.floor(i / across) * part)])
+      : 0
+  const seen = new Uint8Array(left.length)
+  let found = 0
+  for (let from = 0; from < left.length; from++) {
+    if (seen[from] || (strength(from) < limit && tint(from) < tintLimit)) continue
+    seen[from] = 1
+    const windows = [from]
+    const place = { left: width, top: height, right: 0, bottom: 0 }
+    let peak = 0
+    let most = 0
+    let tinted = 0
+    // Windows that are added here are visited too.
+    for (const i of windows) {
+      const x = i % across
+      const y = Math.floor(i / across)
+      place.left = Math.min(place.left, x * part)
+      place.top = Math.min(place.top, y * part)
+      place.right = Math.max(place.right, Math.min(width, (x + 1) * part))
+      place.bottom = Math.max(place.bottom, Math.min(height, (y + 1) * part))
+      peak = Math.max(peak, strength(i))
+      most = Math.max(most, Number(left[i]))
+      if (tint(i) >= tintLimit) tinted++
+      for (let v = Math.max(0, y - 2); v <= Math.min(down - 1, y + 2); v++)
+        for (let u = Math.max(0, x - 2); u <= Math.min(across - 1, x + 2); u++) {
+          const j = v * across + u
+          if (seen[j] || (strength(j) < limit && tint(j) < tintLimit)) continue
+          seen[j] = 1
+          windows.push(j)
+        }
+    }
+    const recolored = tinted >= 8 && most >= 2
+    if (!recolored) {
+      if (peak < limit || (windows.length < 3 && peak < 2.5)) continue
+      // A word that lies half a pixel off differs at every edge.
+      if (nudged(a, b, width, height, place, usual) < limit) continue
+    }
+    for (const i of windows) {
+      const x = (i % across) * part
+      const y = Math.floor(i / across) * part
+      if (recolored && tint(i) >= tintLimit) {
+        mark(found, x, y)
+        continue
+      }
+      const least = 0.8 * Number(left[i])
+      for (let v = Math.max(0, y - part); v < Math.min(height, y + 2 * part); v++)
+        for (let u = Math.max(0, x - part); u < Math.min(width, x + 2 * part); u++) {
+          const p = Number(a[v * width + u])
+          const q = Number(b[v * width + u])
+          if (p && q && Math.abs(p - q) > least) mark(found, u, v)
+        }
+    }
+    found++
+  }
+  // Without the changes this is what the two pictures still differ by.
+  return { level: middle(all, 0.8), match: middle(busy, 0.75) }
+}
