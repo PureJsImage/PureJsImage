@@ -734,7 +734,8 @@ export const parseSizeMarker = (payload: Uint8Array, limits: ImageLimits): SizeM
     throw unsupportedOperation(
       'HTJ2K with Part 2 extensions is unsupported. Use the standard 5/3 or 9/7 wavelet.',
     )
-  if ((capabilities & ~0x4000) > 2) {
+  // The HT stream can declare the 2K cinema profile. It uses the same block coder.
+  if (capabilities !== 0x4003 && (capabilities & ~0x4000) > 2) {
     throw unsupportedOperation(`JPEG 2000 capabilities value ${capabilities} is unsupported`)
   }
   if (payload.byteLength !== 36 + count * 3) {

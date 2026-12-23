@@ -245,3 +245,13 @@ it('rounds both ends of an odd HTJ2K image on the reduced grid', async () => {
   expect(pixels).toEqual([128])
   expect(() => decoder.decode({ scaleDenominator: 2, x: 1, width: 1 })).toThrow(/region/)
 })
+
+it('reads HT profile 3 with a zero CPF and still checks the coding flags', async () => {
+  const b = fixture('tiny.jhc')
+  b.writeUInt16BE(0x4003, 6)
+  const at = b.indexOf(hex('ff52'))
+  const stream = Buffer.concat([b.subarray(0, at), hex('ff5900040000'), b.subarray(at)])
+  expect([...(await pixels(stream))]).toEqual([1, 2, 3, 4])
+  stream.writeUInt16BE(0xc003, 6)
+  await expect(pixels(stream)).rejects.toMatchObject({ code: 'UNSUPPORTED_OPERATION' })
+})
