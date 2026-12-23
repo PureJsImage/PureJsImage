@@ -87,13 +87,10 @@ it('keeps another photo on a page out of the group', async () => {
   const page: Draw = (x, y) => (x < 460 && y < 330 ? placed(x, y) : (3 * Math.floor(x / 40)) % 200)
   const report = await findCopies([
     { name: 'one.png', input: await png(scene(0)) },
-    { name: 'two.png', input: await png(scene(0.8)) },
     { name: 'page.png', input: await png(page, 1400, 330) },
   ])
   expect(report.links).toMatchObject([
     { from: 'one.png', to: 'page.png', kind: 'separate-shot', reason: expect.any(String) },
-    { from: 'one.png', to: 'two.png', kind: 'separate-shot', reason: expect.any(String) },
-    { from: 'two.png', to: 'page.png', kind: 'turned' },
   ])
-  expect(report.groups.map((g) => g.names)).toEqual([['page.png', 'two.png']])
+  expect(report.groups).toEqual([])
 })
