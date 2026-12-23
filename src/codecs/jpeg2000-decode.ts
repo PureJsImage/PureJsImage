@@ -551,6 +551,10 @@ export const reconstructPixelBlocks = async function* (
 ): AsyncGenerator<PixelBlock> {
   const pixelBytes =
     layout.nativeGrayBytes ?? layout.outputChannels * (layout.white === 65535 ? 2 : 1)
+  // Wavelet samples lie on the reference grid. Round each boundary before
+  // subtracting the reduced origin, including at the last partial tile.
+  const left = Math.ceil(parsed.size.xOrigin / scaleDenominator)
+  const top = Math.ceil(parsed.size.yOrigin / scaleDenominator)
   const regionEndX = region.x + region.width
   const regionEndY = region.y + region.height
   let tileIndex = 0
@@ -566,15 +570,15 @@ export const reconstructPixelBlocks = async function* (
       rowTiles.push(tile)
       tileIndex += 1
     }
-    const outputRowY0 = Math.ceil((rowY0 - parsed.size.yOrigin) / scaleDenominator)
-    const outputRowY1 = Math.ceil((rowY1 - parsed.size.yOrigin) / scaleDenominator)
+    const outputRowY0 = Math.ceil(rowY0 / scaleDenominator) - top
+    const outputRowY1 = Math.ceil(rowY1 / scaleDenominator) - top
     const rowStart = Math.max(region.y, outputRowY0)
     const rowEnd = Math.min(regionEndY, outputRowY1)
     if (rowStart >= rowEnd) continue
     const renderedTiles = rowTiles
       .filter((tile) => {
-        const x0 = Math.ceil((tile.x0 - parsed.size.xOrigin) / scaleDenominator)
-        const x1 = Math.ceil((tile.x1 - parsed.size.xOrigin) / scaleDenominator)
+        const x0 = Math.ceil(tile.x0 / scaleDenominator) - left
+        const x1 = Math.ceil(tile.x1 / scaleDenominator) - left
         return x0 < regionEndX && x1 > region.x
       })
       .map((tile) => reconstructTile(codestream, parsed, tile, scaleDenominator))
@@ -583,15 +587,15 @@ export const reconstructPixelBlocks = async function* (
       const stride = region.width * pixelBytes
       const data = new Uint8Array(stride * rows)
       for (const rendered of renderedTiles) {
-        const tileX0 = Math.ceil((rendered.tile.x0 - parsed.size.xOrigin) / scaleDenominator)
-        const tileX1 = Math.ceil((rendered.tile.x1 - parsed.size.xOrigin) / scaleDenominator)
+        const tileX0 = Math.ceil(rendered.tile.x0 / scaleDenominator) - left
+        const tileX1 = Math.ceil(rendered.tile.x1 / scaleDenominator) - left
         const outputX0 = Math.max(region.x, tileX0)
         const outputX1 = Math.min(regionEndX, tileX1)
         for (let localY = 0; localY < rows; localY += 1) {
           const scaledY = outputY + localY
-          const referenceY = parsed.size.yOrigin + scaledY * scaleDenominator
+          const referenceY = (top + scaledY) * scaleDenominator
           for (let scaledX = outputX0; scaledX < outputX1; scaledX += 1) {
-            const referenceX = parsed.size.xOrigin + scaledX * scaleDenominator
+            const referenceX = (left + scaledX) * scaleDenominator
             const target = localY * stride + (scaledX - region.x) * pixelBytes
             writeRenderedPixel(
               data,

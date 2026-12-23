@@ -23,3 +23,17 @@ test('decodes a crop across four HTJ2K tiles', async ({ page }) => {
   const p = (23 * 37 + 23) * 3
   expect(result).toEqual([...source.slice(p, p + 6), ...source.slice(p + 111, p + 117)])
 })
+
+test('reduces an HTJ2K image with an odd origin', async ({ page }) => {
+  await loadBundles(page, { jp2: 'src/codec-entries/jpeg2000.ts' })
+  const result = await page.evaluate(
+    async (bytes) => {
+      const decoder = jp2.createJpeg2000CodestreamDecoder(Uint8Array.from(bytes))
+      const output: number[] = []
+      for await (const block of decoder.decode({ scaleDenominator: 2 })) output.push(...block.data)
+      return output
+    },
+    [...(await readFile('tests/fixtures/htj2k/offset.jhc'))],
+  )
+  expect(result).toEqual([25, 32, 52, 59])
+})
