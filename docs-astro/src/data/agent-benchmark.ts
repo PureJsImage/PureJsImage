@@ -13,6 +13,8 @@ interface Attempt {
   readonly group: string
   readonly task: string
   readonly result: string
+  /** Whether the agent ran PureJsImage. It was free to use anything that was installed. */
+  readonly used: boolean
   /** Null for an attempt that ran out of time. */
   readonly dollars: number | null
   readonly inputTokens: number | null
@@ -72,6 +74,10 @@ function round(run: Run, file: string, every: readonly Named[], kinds: readonly 
       line('Right answers', (list) => `${right(list)} of ${list.length} (${share(list)})`),
       line('Wrong answers', count('wrong')),
       line('No answer', count('refused', 'crash')),
+      line('Attempts that ran PureJsImage', (list) => {
+        const used = list.filter((item) => item.used).length
+        return used > 0 ? `${used} of ${list.length}` : '-'
+      }),
       // The cost of an attempt that ran out of time is not always known.
       line('Mean cost of an attempt', (list) => dollars(mean(list.map((item) => item.dollars)))),
       // An attempt that gives up early is cheap, so also count what one right answer costs.

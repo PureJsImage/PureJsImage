@@ -69,7 +69,8 @@ const { run } = find
           <li>All groups got the same request, files and limits. The request did not mention PureJsImage. It pointed to <code>package.json</code> and the installed packages.</li>
           <li>All groups had Node.js and common command-line tools. The packages sharp, jimp, geotiff, utif, pngjs and jpeg-js were installed.</li>
           <li>“{find.nameOf('free')}” began without packages. The agent could install any package from npm, also PureJsImage 0.29.0.</li>
-          <li>“{find.nameOf('note')}” had this line in the notes of the project: “For images, use purejsimage and read node_modules/purejsimage/AGENTS.md first.”</li>
+          <li>“{find.nameOf('note')}” had one line in the file <code>CLAUDE.md</code> of the project: “For images, use purejsimage and read node_modules/purejsimage/AGENTS.md first.”</li>
+          <li>“{find.nameOf('skill')}” had the three <a href="https://github.com/PureJsImage/skills">skills of PureJsImage</a> in the project, as drafted for the next version. The agent decided if it opened one.</li>
           <li>Each attempt began with a new agent in a closed box: 3 GB of memory, 4 processor cores, at most 30 minutes and $2. Only the group that could install packages reached the npm registry.</li>
           <li>A script checked the files that the agent left. It compares numbers and pixels with reference results from other software. The agent never saw the checks.</li>
           <li>For ten of the earlier tasks the right answer is that the files cannot answer the question, for example when a picture has no scale.</li>

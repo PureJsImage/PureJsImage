@@ -60,8 +60,9 @@ files and limits, and the request did not mention PureJsImage. Each attempt bega
 in a closed box. A script checked the files that the agent left.
 
 "${find.nameOf('free')}" began without packages and could install any package from npm.
-"${find.nameOf('note')}" had this line in the notes of the project: "For images, use
-purejsimage and read node_modules/purejsimage/AGENTS.md first."
+"${find.nameOf('note')}" had one line in the file CLAUDE.md of the project: "For images, use
+purejsimage and read node_modules/purejsimage/AGENTS.md first." "${find.nameOf('skill')}" had
+the three [skills of PureJsImage](https://github.com/PureJsImage/skills), as drafted for the next version.
 
 ## Correction of the first results
 
