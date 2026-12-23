@@ -8,6 +8,7 @@ import type {
   ImageEncoder,
 } from '../codec.ts'
 import { invalidInput } from '../errors.ts'
+import { fillAlpha } from '../execution-plan-contract.ts'
 import {
   type ImageLimitOptions,
   type ImageLimits,
@@ -137,6 +138,8 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null
 
 export interface WebpAnimationSettings {
+  /** Keep unchanged pixels opaque inside the changed rectangle. */
+  readonly opaque?: boolean
   /** Settings for each frame's still encoder. */
   readonly frame: Readonly<Record<string, unknown>>
   /** Total plays including the first. Zero repeats forever. */
@@ -300,7 +303,7 @@ export class WebpAnimationWriter {
     top &= ~1
     const rectWidth = right - left + 1
     const rectHeight = bottom - top + 1
-    const blend = before !== undefined && opaque
+    const blend = before !== undefined && opaque && !this.#settings.opaque
 
     const area = rectWidth * rectHeight * 4
     if (this.#region.byteLength < area) this.#region = new Uint8Array(area)
@@ -337,23 +340,14 @@ export class WebpAnimationWriter {
     for await (const block of rectBlocks(region, rectWidth, rectHeight)) await encoder.write(block)
     await encoder.finish()
     const still = output.toUint8Array()
-    const parsed = await parseWebp(still)
-    if (!parsed.image) throw invalidInput('WebP frame encoder wrote no bitstream')
+    const { image, alpha: mask } = await parseWebp(still)
+    if (!image) throw invalidInput('WebP frame encoder wrote no bitstream')
     const parts: Uint8Array[] = []
-    if (parsed.alpha) {
-      parts.push(
-        chunkBytes(
-          'ALPH',
-          still.subarray(parsed.alpha.offset, parsed.alpha.offset + parsed.alpha.length),
-        ),
-      )
-    }
-    parts.push(
-      chunkBytes(
-        parsed.image.type,
-        still.subarray(parsed.image.offset, parsed.image.offset + parsed.image.length),
-      ),
-    )
+    if (mask) parts.push(chunkBytes('ALPH', still.subarray(mask.offset, mask.offset + mask.length)))
+    const payload = still.subarray(image.offset, image.offset + image.length)
+    // The still encoder saw RGBA rows. Clear its VP8L alpha hint for filled frames.
+    if (this.#settings.opaque && image.type === 'VP8L') payload[4] = Number(payload[4]) & 0xef
+    parts.push(chunkBytes(image.type, payload))
     let payloadLength = 16
     for (const part of parts) payloadLength += part.byteLength
     const anmf = new Uint8Array(8 + payloadLength)
@@ -476,7 +470,10 @@ export const createWebpAnimationEncoder = async (
   request: AnimationEncodeRequest,
 ): Promise<ImageAnimationEncoder> => {
   const settings = webpAnimationSettings(request.options, animationPlayCount(request))
-  const writer = new WebpAnimationWriter(sink, request.width, request.height, settings)
+  const writer = new WebpAnimationWriter(sink, request.width, request.height, {
+    ...settings,
+    opaque: fillAlpha in request,
+  })
   return new WebpAnimationEncoder(
     writer,
     new RgbaFrameStager(request.width, request.height, request.pixelFormat),
