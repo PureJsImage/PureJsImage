@@ -66,9 +66,9 @@ async function shrink(
         }
       }
       if (matte) matte[p] = Math.round(sum / ((bottom - top) * (right - left)))
-      out[p * 3] = Math.round(r / sum)
-      out[p * 3 + 1] = Math.round(g / sum)
-      out[p * 3 + 2] = Math.round(b / sum)
+      out[p * 3] = r / sum
+      out[p * 3 + 1] = g / sum
+      out[p * 3 + 2] = b / sum
     }
   }
   return { pixels: out, alpha: matte, width: w, height: h }
@@ -210,6 +210,10 @@ export function prepare(pic: Picture) {
 // the far edge of each destination pixel to choose its source cell.
 export function place(pic: Picture, m: Matrix): Picture {
   let back = inverse(m) ?? bad()
+  if (pic.smooth && !back[1] && !back[2]) {
+    const [a, b, c, d, x, y] = back
+    back = [a, b, c, d, x - Math.abs(a) * 0.5, y + Math.abs(d) * 0.5]
+  }
   if (!pic.smooth && !back[1] && !back[2]) {
     const [a, b, c, d, x, y] = back
     back = [a, b, c, d, x + Math.abs(a) * 0.49999999, y - Math.abs(d) * 0.49999999]

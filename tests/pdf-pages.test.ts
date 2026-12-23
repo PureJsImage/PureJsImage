@@ -64,7 +64,7 @@ it('draws individual features at page coordinates', async () => {
       [26, 65, 0],
       [63, 50, 0x444444],
     ],
-    smooth: [[29, 50, 0x7c7c7c]],
+    smooth: [[29, 50, 0x797979]],
     key: [
       [60, 50, 0xff0000],
       [20, 50, 0],
@@ -430,4 +430,10 @@ it('uses a tint value for solid spot colors', async () => {
 it('rounds both edges of an axis-aligned rule to pixels', async () => {
   const p = await read(pageFile('1.4 w 0 50 m 90 50 l S'))
   expect([p.at(10, 48), p.at(10, 49), p.at(10, 50), p.at(10, 51)]).toEqual([white, 0, 0, white])
+})
+it('starts interpolation at the first sample and truncates a reduced pixel mean', async () => {
+  const smooth = await read(examples.smooth)
+  expect(smooth.at(10, 50)).toBe(0)
+  const tiny = await read(pageFile('1 0 0 1 0 0 cm BI /W 2 /H 1 /CS /G /BPC 8 ID \0\xff EI'))
+  expect(tiny.at(0, 99)).toBe(0x7f7f7f)
 })
