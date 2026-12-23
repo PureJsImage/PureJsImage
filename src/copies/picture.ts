@@ -1,8 +1,12 @@
-import type { AbortOptions } from '../abort.ts'
+import { throwIfAborted } from '../abort.ts'
+import { asPicture } from '../codec.ts'
 import { ImageError, invalidInput } from '../errors.ts'
 import { fingerprint } from '../fingerprint.ts'
 import { discover } from '../inspect/discover.ts'
+import { photoGeometry } from '../inspect/geometry.ts'
 import { type Session, withInput } from '../inspect/inspect.ts'
+import { imageLimits } from '../inspect/limits.ts'
+import { pictureAt } from '../inspect/pictures.ts'
 import { type PreviewPlatform, previewImage } from '../inspect/preview.ts'
 import { type SelectionOptions, selectedDataset, selectPlane } from '../inspect/selection.ts'
 import type { InspectionOptions } from '../inspect/types.ts'
@@ -14,6 +18,7 @@ import { copyNativePlane } from '../scientific/native-plane.ts'
 import type { ImageSource } from '../source.ts'
 import { IncrementalSha256 } from '../source-identity.ts'
 import { metadata } from './metadata.ts'
+import type { Address } from './types.ts'
 
 const edge = 512
 function hash(gray: Gray) {
@@ -35,22 +40,38 @@ function hash(gray: Gray) {
 
 // Sum each box while the decoder still owns its rows. Hash all channels,
 // including hidden colors under transparency, before making a gray view.
-async function photograph(session: Session, platform: PreviewPlatform, options: AbortOptions) {
-  const info = session.inspection.image
-  if (!info) throw invalidInput('Choose a photo.')
-  const width = info.displayWidth,
-    height = info.displayHeight
-  const scale = Math.min(1, edge / Math.max(width, height))
-  const w = Math.max(1, Math.round(width * scale)),
-    h = Math.max(1, Math.round(height * scale))
-  const sums = new Float32Array(w * h)
-  const counts = new Uint32Array(w * h)
-  if (width > 8_388_608) throw invalidInput('Choose a picture with rows up to 8388608 pixels wide.')
-  const columns = Uint16Array.from({ length: width }, (_, x) => Math.floor(((x + 0.5) * w) / width))
+async function photograph(
+  session: Session,
+  platform: PreviewPlatform,
+  options: SelectionOptions,
+  verify = false,
+) {
+  if (session.opened.kind !== 'image') throw invalidInput('Choose a photo.')
+  const photo = pictureAt(session.opened, options.dataset)
+  const size = photoGeometry(photo.metadata)
+  const reduced = photo.codec.format === 'jpeg' && size.width * size.height > 4000000
+  const { image, selection } = await previewImage(
+    session,
+    options,
+    platform,
+    reduced
+      ? { width: edge, height: edge }
+      : { width: Math.max(size.width, size.height), height: Math.max(size.width, size.height) },
+  )
   const digest = new IncrementalSha256()
-  const { image } = await previewImage(session, options, platform, { width, height })
   let type = ''
-  await image[readPixels](options, async (blocks, _, __, format) => {
+  let gray: Gray | undefined
+  await image[readPixels](options, async (blocks, width, height, format) => {
+    const scale = Math.min(1, edge / Math.max(width, height))
+    const w = Math.max(1, Math.round(width * scale)),
+      h = Math.max(1, Math.round(height * scale))
+    const sums = new Float32Array(w * h)
+    const counts = new Uint32Array(w * h)
+    if (width > 8_388_608)
+      throw invalidInput('Choose a picture with rows up to 8388608 pixels wide.')
+    const columns = Uint16Array.from({ length: width }, (_, x) =>
+      Math.floor(((x + 0.5) * w) / width),
+    )
     const { channels, bytesPerSample } = pixelStorage(format)
     const size = channels * bytesPerSample
     type = `${(format.includes('f') ? 'float' : 'uint') + String(bytesPerSample * 8)}/${channels}`
@@ -61,7 +82,7 @@ async function photograph(session: Session, platform: PreviewPlatform, options: 
           bytesPerSample === 2 ? view.getUint16(p) / 257 : view.getFloat32(p) * 255
         for (let y = 0; y < block.height; y++) {
           const start = y * block.stride
-          digest.update(block.data.subarray(start, start + width * size))
+          if (!reduced && !verify) digest.update(block.data.subarray(start, start + width * size))
           const row = Math.floor(((block.y + y + 0.5) * h) / height) * w
           for (let x = 0, p = start; x < width; x++, p += size) {
             const i = row + Number(columns[x])
@@ -91,17 +112,21 @@ async function photograph(session: Session, platform: PreviewPlatform, options: 
         block.release?.()
       }
     }
+    for (let i = 0; i < sums.length; i++) sums[i] = Number(sums[i]) / Number(counts[i])
+    gray = { width: w, height: h, data: normalize(sums) }
   })
-  for (let i = 0; i < sums.length; i++) sums[i] = Number(sums[i]) / Number(counts[i])
+  if (!gray) throw invalidInput('The decoder returned no pixels.')
+  const { width, height } = selection?.region ?? size
   return {
     width,
     height,
-    gray: { width: w, height: h, data: normalize(sums) },
-    pixels: `${type}/${digest.digest()}`,
+    gray,
+    reduced,
+    pixels: reduced || verify ? '' : `${type}/${digest.digest()}`,
   }
 }
 
-async function plane(session: Session, platform: PreviewPlatform, options: AbortOptions) {
+async function plane(session: Session, platform: PreviewPlatform, options: SelectionOptions) {
   const dataset = await selectedDataset(session, options)
   const { sampleType, components, axes, capabilities } = dataset.descriptor
   const numpy = session.inspection.reader?.id === 'purejsimage/npy'
@@ -114,7 +139,16 @@ async function plane(session: Session, platform: PreviewPlatform, options: Abort
   const { request } = selectPlane(session, dataset, selection)
   const { width, height } = request
   const multi =
-    !packed && axes.some((axis) => !request.displayAxes.includes(axis.id) && axis.length > 1)
+    !packed &&
+    axes.some(
+      (axis) =>
+        !request.displayAxes.includes(axis.id) &&
+        axis.length > 1 &&
+        !(
+          options.frame !== undefined &&
+          (axis.id === 'frame' || axis.id === 'page' || axis.kind === 'time')
+        ),
+    )
   const channels = packed || components.length
   const size = rasterSampleBytes(sampleType)
   const row = width * channels * size
@@ -187,11 +221,48 @@ async function plane(session: Session, platform: PreviewPlatform, options: Abort
   }
 }
 
+function* selections({ inspection, opened }: Session): Generator<Omit<Address, 'file'>> {
+  if (opened.kind === 'native' && opened.pdf) {
+    for (const page of opened.pdf.report.pages) {
+      if (page.scan) yield { page: page.page }
+      for (let i = 0; i < page.count; i++) yield { dataset: page.firstDataset + i }
+    }
+  } else if (opened.kind === 'image' && opened.metadata.pictures) {
+    for (let dataset = 0; dataset < opened.metadata.pictures.count; dataset++) yield { dataset }
+  } else if (
+    inspection.format === 'tiff' ||
+    (opened.kind === 'image' && opened.codec.format === 'tiff')
+  ) {
+    if (inspection.datasetCount > 1) {
+      for (let dataset = 0; dataset < inspection.datasetCount; dataset++) yield { dataset }
+    } else {
+      const frames =
+        opened.kind === 'image' ? opened.metadata.frames : inspection.datasets[0]?.frames
+      if (frames && frames > 1) for (let frame = 0; frame < frames; frame++) yield { frame }
+      else yield {}
+    }
+  } else yield {}
+}
+
+export function label({ file, page, dataset, frame }: Address) {
+  return page !== undefined
+    ? `${file}#page=${page}`
+    : dataset !== undefined
+      ? `${file}#dataset=${dataset}`
+      : frame !== undefined
+        ? `${file}#frame=${frame}`
+        : file
+}
+
 export async function describe(
   source: ImageSource,
   file: string,
   options: InspectionOptions,
   platform: PreviewPlatform,
+  limit: number,
+  notes: string[],
+  only?: Address,
+  verify = false,
 ) {
   return withInput(
     source,
@@ -199,39 +270,84 @@ export async function describe(
     async (session) => {
       const { inspection, opened } = session
       const abort = options.signal ? { signal: options.signal } : {}
-      const native = opened.kind === 'native' || opened.native
-      const result = native
-        ? await plane(session, platform, abort)
-        : await photograph(session, platform, abort)
-      const { width, height, gray } = result
-      const many =
-        inspection.datasetCount > 1 ||
-        (inspection.datasets[0]?.frames ?? 1) > 1 ||
-        ('multi' in result && result.multi)
-      const pixels = many ? '' : result.pixels
+      const results = []
+      const display =
+        opened.kind === 'native' && asPicture in opened.document
+          ? opened.document[asPicture]
+          : undefined
+      if (display) {
+        const codec = await display()
+        const metadata = await codec.metadata(
+          source,
+          imageLimits(inspection.limits, codec.format),
+          abort,
+        )
+        session = { ...session, opened: { kind: 'image', codec, metadata, source } }
+      }
       const format =
-        opened.kind === 'image' ? opened.codec.format : (inspection.format ?? 'unknown')
+        session.opened.kind === 'image'
+          ? session.opened.codec.format
+          : (inspection.format ?? 'unknown')
       const times = opened.kind === 'image' ? opened.metadata.timestamps : undefined
       const exifDate = times?.original ?? times?.digitized ?? times?.modified
-      const facts = {
-        file,
-        width,
-        height,
-        bytes: source.size,
-        format,
-        ...(format === 'jpeg' || format === 'tiff'
+      const extra =
+        format === 'jpeg' || format === 'tiff'
           ? metadata(await source.read(0, Math.min(source.size, 262144), abort))
-          : {}),
-        ...(exifDate ? { exifDate } : {}),
-        ...(many
-          ? { note: 'Only the default plane was read. Compare the other planes separately.' }
-          : 'note' in result && typeof result.note === 'string' && result.note
-            ? { note: result.note }
-            : !pixels
-              ? { note: 'Only a preview fits. Extract a smaller plane to compare exact samples.' }
-              : {}),
+          : {}
+      let count = 0
+      for (const choice of only ? [only] : selections(session)) {
+        throwIfAborted(options.signal)
+        if (count++ >= limit) {
+          notes.push(`${file} has more pictures. Raise maxEntriesPerFile to read past ${limit}.`)
+          break
+        }
+        const picture = { file, ...choice }
+        const name = label(picture)
+        try {
+          const selection = { ...abort, ...choice }
+          const native = session.opened.kind === 'native' || session.opened.native
+          const result = native
+            ? await plane(session, platform, selection)
+            : await photograph(session, platform, selection, verify)
+          const { width, height, gray } = result
+          const many =
+            ('multi' in result && result.multi) ||
+            (name === file &&
+              !display &&
+              (inspection.datasetCount > 1 || (inspection.datasets[0]?.frames ?? 1) > 1))
+          const pixels = many ? '' : result.pixels
+          const reduced = 'reduced' in result && result.reduced
+          const note = many
+            ? 'Only the default plane was read. Compare the other planes separately.'
+            : 'note' in result && result.note
+              ? result.note
+              : !pixels && !reduced
+                ? 'Only a preview fits. Extract a smaller plane to compare exact samples.'
+                : ''
+          const facts = {
+            file: name,
+            picture,
+            width,
+            height,
+            bytes: source.size,
+            format,
+            ...extra,
+            ...(exifDate ? { exifDate } : {}),
+            ...(reduced ? { reduced: true } : {}),
+            ...(note ? { note } : {}),
+          }
+          results.push({ facts, gray, pixels, hash: hash(gray) })
+        } catch (error) {
+          throwIfAborted(options.signal)
+          if (only || file === name) throw error
+          notes.push(
+            `${name} was skipped. ${error instanceof Error ? error.message : 'Check its format.'}`,
+          )
+        }
       }
-      return { facts, gray, pixels, hash: hash(gray) }
+      if (!results.length)
+        throw invalidInput('No pictures could be read. Check the file with inspect.')
+      return results
     },
     discover,
   )
