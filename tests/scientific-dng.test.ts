@@ -391,6 +391,7 @@ it('uses a smaller matching preview to guide exposure and ignores a reversed one
   const result = await sharp(auto.bytes).raw().toBuffer()
   expect(auto.width).toBe(64)
   expect(auto.report).toContain('guides brightness')
+  expect(auto.report).toContain('A different picture can pass')
   expect(Math.abs((result[0] ?? 0) + (result[63 * 3] ?? 0) - 263)).toBeLessThanOrEqual(3)
   const base = await convert(file, { format: 'png' }, { reader: 'purejsimage/codecs/dng-raw' })
   const other = await convert(await camera(169, 94), { format: 'png' })
