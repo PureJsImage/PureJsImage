@@ -10,6 +10,7 @@ All notable changes to PureJsImage are documented in this file.
   pictures. It writes an overview that the model gets without further shrinking. The JSON says what
   is too small to see, gives the formula from the picture to pixels of the file, and names the
   command that shows a part at full size. See [docs/view.md](docs/view.md).
+- [Clean scanned pages](docs/pages.md) with `openImage`. Correct tilt, perspective and shadows, mark ink, remove specks and borders, and find likely blank or double pages.
 - Read [JBIG2 pictures and masks](docs/pdf.md#jbig2-scans) in scanned PDFs, including shared symbol dictionaries.
 - Read [DNG](docs/dng.md) sensor values and convert camera previews or developed photos. This reader is experimental.
 - Read figures and scanned pages from PDFs with `inspect`, `convert`, `preview` and `openImage`. See [PDF pictures](docs/pdf.md).

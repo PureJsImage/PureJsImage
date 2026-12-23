@@ -13,7 +13,7 @@ export const median = {
   optional: ['component'],
   accepts: everyKind,
   gives: 'values',
-  otherNames: ['medianFilter', 'medianBlur', 'despeckle'],
+  otherNames: ['medianFilter', 'medianBlur'],
   example: [{ median: { radius: 2 } }],
   load: () => import('./kernel.ts'),
 } as const satisfies BlockDefinition

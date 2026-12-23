@@ -154,6 +154,12 @@ export interface Advice {
     | 'gray'
     | 'missing'
     | 'rough'
+    | 'border'
+    | 'page'
+    | 'angle'
+    | 'corners'
+    | 'light'
+    | 'specks'
   readonly text: string
 }
 

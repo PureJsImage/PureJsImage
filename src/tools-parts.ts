@@ -5,9 +5,12 @@ import * as compareBlock from './blocks/compare/kernel.ts'
 import * as componentBlock from './blocks/component/kernel.ts'
 import * as customBlock from './blocks/custom/kernel.ts'
 import * as described from './blocks/described.ts'
+import * as despeckleBlock from './blocks/despeckle/kernel.ts'
+import * as evenLightBlock from './blocks/evenLight/kernel.ts'
 import * as everyPlane from './blocks/every-plane.ts'
 import * as expectBlock from './blocks/expect/kernel.ts'
 import * as fillHolesBlock from './blocks/fillHoles/kernel.ts'
+import * as flattenBlock from './blocks/flatten/kernel.ts'
 import * as flipBlock from './blocks/flip/kernel.ts'
 import * as grayBlock from './blocks/gray/kernel.ts'
 import * as grayPhoto from './blocks/gray-photo.ts'
@@ -23,11 +26,13 @@ import * as nativeSource from './blocks/native-source.ts'
 import * as objectsBlock from './blocks/objects/kernel.ts'
 import * as outlineBlock from './blocks/outline/kernel.ts'
 import * as overlayKernel from './blocks/overlay/kernel.ts'
+import * as pageFactsBlock from './blocks/pageFacts/kernel.ts'
 import * as photoSource from './blocks/photo-source.ts'
 import * as pieces from './blocks/pieces.ts'
 import * as plan from './blocks/plan.ts'
 import * as projectBlock from './blocks/project/kernel.ts'
 import * as regionBlock from './blocks/region/kernel.ts'
+import * as removeBordersBlock from './blocks/removeBorders/kernel.ts'
 import * as resizeBlock from './blocks/resize/kernel.ts'
 import * as file from './blocks/results/file.ts'
 import * as look from './blocks/results/look.ts'
@@ -46,6 +51,7 @@ import * as sharpenBlock from './blocks/sharpen/kernel.ts'
 import * as smallerPhoto from './blocks/smaller-photo.ts'
 import * as splitBlock from './blocks/split/kernel.ts'
 import * as statisticsBlock from './blocks/statistics/kernel.ts'
+import * as straightenBlock from './blocks/straighten/kernel.ts'
 import * as subtractBackgroundBlock from './blocks/subtractBackground/kernel.ts'
 import * as textKernel from './blocks/text/kernel.ts'
 import * as thresholdBlock from './blocks/threshold/kernel.ts'
@@ -97,6 +103,12 @@ export const parts: readonly object[] = [
   customBlock,
   described,
   everyPlane,
+  despeckleBlock,
+  removeBordersBlock,
+  evenLightBlock,
+  pageFactsBlock,
+  straightenBlock,
+  flattenBlock,
   expectBlock,
   fillHolesBlock,
   flipBlock,

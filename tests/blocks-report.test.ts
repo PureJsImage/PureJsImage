@@ -4,6 +4,7 @@ import { builtIn } from '../src/blocks/check.ts'
 import { type Chain, openImage, run } from '../src/blocks/index.ts'
 import { encodeGsf } from '../src/scientific/formats/gsf.ts'
 import { answerOf, npyFile, npyPlane } from './helpers/engine-job.ts'
+import { pageExample } from './support/page-example.ts'
 import { type Raster, tiff } from './support/programs/files.ts'
 
 const width = 70
@@ -29,7 +30,11 @@ const programOf = (name: string, steps: Steps) =>
 
 /** The report of each result, asked for on its own. */
 async function reports(name: string, steps: Steps) {
-  const chain = () => run(name === 'project' ? stack : file, JSON.parse(programOf(name, steps)))
+  const chain = () =>
+    run(
+      name === 'project' ? stack : (pageExample(name) ?? file),
+      JSON.parse(programOf(name, steps)),
+    )
   const [last] = Object.keys(steps.at(-1) ?? {})
   const table = Object.entries(builtIn).some(([id, item]) => id === last && 'table' in item)
   const { report, changes } = await chain().file({ format: 'npy' })
