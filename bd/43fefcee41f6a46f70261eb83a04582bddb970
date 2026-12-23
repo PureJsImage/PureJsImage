@@ -1,0 +1,70 @@
+src/inspect/display-picture.ts
+  s_1894f6c6ca4906::t_119c8405b928ca 25
+src/inspect/selection.ts
+  s_1894f6c6ca4906::t_119c8405b928ca 20,84,97
+src/scientific/readers/dicom.ts
+  s_1894f6c6ca4906::t_119c8405b928ca 229
+src/scientific/readers/tiff-picture.ts
+  s_1894f6c6ca4906::t_119c8405b928ca 1-6,8-96
+  s_1894f6c6ca4906::t_5dcf3dfa66f5c2 7
+src/scientific/readers/tiff.ts
+  s_1894f6c6ca4906::t_119c8405b928ca 1494
+  s_1894f6c6ca4906::t_f27b9d66939050 72
+src/inspect/preview.ts
+  s_1894f6c6ca4906::t_119c8405b928ca 340-341
+src/inspect/image-codec.ts
+  s_1894f6c6ca4906::t_3980824da4f3b8 2-6,8-21,23-26,28-30,32-36,38-40,42-44,46-59,61-65,67-68,71-78
+  s_1894f6c6ca4906::t_444009d2029378 22,27,31,37,41,45,60,66,69-70
+src/inspect/open-with.ts
+  s_1894f6c6ca4906::t_119c8405b928ca 3,10,13,125-127,132,134-135
+  s_1894f6c6ca4906::t_3980824da4f3b8 136-141
+src/blocks/native-source.ts
+  s_1894f6c6ca4906::t_119c8405b928ca 447-448
+src/inspect/discover.ts
+  s_1894f6c6ca4906::t_119c8405b928ca 52-54
+  s_1894f6c6ca4906::t_4bce3977ac7930 7,18-19,89,112,136-137,139-141,193-200,215-218,228,246-251,282,300-305
+src/scientific/readers/dng.ts
+  s_1894f6c6ca4906::t_3980824da4f3b8 22-24,27-29,31-41,43-44
+  s_1894f6c6ca4906::t_bb8722208d3970 3,30,42
+src/scientific/reader.ts
+  s_1894f6c6ca4906::t_119c8405b928ca 291-300
+src/inspect/formats.ts
+  s_1894f6c6ca4906::t_3980824da4f3b8 13-14,16-17,23
+  s_1894f6c6ca4906::t_6ff5ca9458a3ad 15
+src/inspect/given-formats.ts
+  s_1894f6c6ca4906::t_3980824da4f3b8 1,7,28-35,37-39,50-53,65-69,71
+  s_1894f6c6ca4906::t_b87278a43d4cdd 70
+src/inspect/suggest.ts
+  s_1894f6c6ca4906::t_119c8405b928ca 4,68-69,85
+src/scientific/readers/exr.ts
+  s_1894f6c6ca4906::t_3980824da4f3b8 111-113,116-126,129-135,137-138
+  s_1894f6c6ca4906::t_b9b11b2e00e1dc 3,10,127-128,136
+src/codecs/jpegxl-picture.ts
+  s_1894f6c6ca4906::t_119c8405b928ca 4-70
+  s_1894f6c6ca4906::t_7f25d0893b7c45 1,3
+src/scientific/readers/jp2.ts
+  s_1894f6c6ca4906::t_119c8405b928ca 18,43,45-48,50-57
+  s_1894f6c6ca4906::t_d586d887a9d382 8,44,49
+tests/scientific-exr.test.ts
+  s_1894f6c6ca4906::t_e556e169a54553 8
+src/codecs/jpegxl.ts
+  s_1894f6c6ca4906::t_119c8405b928ca 83
+src/convert/convert.ts
+  s_1894f6c6ca4906::t_f2fb1e99796e28 164,171,216-220,240-241,253-257
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "bd43fefcee41f6a46f70261eb83a04582bddb970",
+  "prompts": {},
+  "sessions": {
+    "s_1894f6c6ca4906": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a131-2abd-79f0-ae58-a0722b8c6002",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
