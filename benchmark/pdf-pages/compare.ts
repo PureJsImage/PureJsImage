@@ -123,25 +123,27 @@ for (const path of files) {
         const diff = Buffer.alloc(a.length)
         let max = 0,
           bad = 0
-        for (let y = 0; y < height; y += 16)
-          for (let x = 0; x < width; x += 16) {
-            let sum = 0,
-              n = 0
-            for (let j = y; j < Math.min(y + 16, height); j++)
-              for (let i = x; i < x + 16; i++) {
-                const p = 3 * (j * width + i)
-                let delta = 0
-                for (let k = p; k < p + 3; k++) {
-                  const d = Math.abs(Number(u[k]) - Number(v[k]))
-                  diff[k] = Math.min(255, 4 * d)
-                  delta = Math.max(d, delta)
-                }
-                if (delta > 48) bad++
-                sum += delta
-                n++
-              }
-            max = Math.max(max, sum / n)
+        // Test every 16 by 16 window, including those between tile boundaries.
+        const ring = new Uint8Array(width * 16),
+          sums = new Uint16Array(width)
+        for (let y = 0, p = 0; y < height; y++) {
+          let sum = 0
+          for (let x = 0; x < width; x++) {
+            let delta = 0
+            for (let c = 0; c < 3; c++, p++) {
+              const d = Math.abs(Number(u[p]) - Number(v[p]))
+              diff[p] = Math.min(255, 4 * d)
+              delta = Math.max(d, delta)
+            }
+            if (delta > 48) bad++
+            const i = (y % 16) * width + x
+            sums[x] = Number(sums[x]) + delta - Number(ring[i])
+            ring[i] = delta
+            sum += Number(sums[x]) - (x < 16 ? 0 : Number(sums[x - 16]))
+            if (x >= 15 && y >= Math.min(height, 16) - 1)
+              max = Math.max(max, sum / (16 * Math.min(height, 16)))
           }
+        }
         const percent = (100 * bad) / (width * height)
         const ok = max <= 40 && percent <= 0.5 && !missing
         if (ok) passed++
