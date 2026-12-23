@@ -40,6 +40,20 @@ const usage = {
     result: 'Check datasets, calibration, raw reads, missing companions and available operations.',
     about: ['urls', 'readers', 'measurement', 'inspection'],
   },
+  view: {
+    line: 'view FILE: a picture for a model to look at, what it hides, and the way back to pixels of the file',
+    commands: [
+      'view FILE|URL [--zoom X,Y,W,H] [--for MODEL | --max-edge N --max-tokens N] [--range MIN,MAX] [--background #RRGGBB] [--output NEW.png|NEW.jpg] [--overwrite] [--dataset N] [--at AXIS=N] [--channel N] [--frame N] [--axes X,Y] [--kind mask|labels] [--stored] [--reader ID] [--limits FILE]',
+    ],
+    examples: [
+      'purejsimage view plan.tif',
+      'purejsimage view plan.tif --zoom 2100,900,800,600',
+      'purejsimage view slide.svs --for claude-opus-5-6',
+    ],
+    result:
+      'Write plan-view.png or plan-view.jpg to the current folder, small enough that a model gets every pixel of it. Print its name, what cannot be seen in it, the formula from its pixels to pixels of the file, and the command that shows a part at full size. --for takes claude, gpt or a full model name, and newer models take larger pictures. An existing file is replaced only with --overwrite.',
+    about: ['inspection'],
+  },
   look: {
     line: 'look PROGRAM.json FILE NEW.png: one picture of what each step of a program made',
     commands: [

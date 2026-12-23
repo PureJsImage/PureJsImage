@@ -1,0 +1,594 @@
+import { checkKeys } from '../blocks/definitions.ts'
+import { checkedOpen, inputOf, type OpenOptions } from '../blocks/entry.ts'
+import { northFirst } from '../blocks/shared/turn.ts'
+import { count, short } from '../blocks/shared/words.ts'
+import { planeChoice, usesCodec } from '../blocks/source.ts'
+import type { Range, Step } from '../blocks/step.ts'
+import type { Area, ImageKind } from '../engine/types.ts'
+import { ImageError, invalidInput, limitExceeded } from '../errors.ts'
+import type { FormatPlatform } from '../inspect/formats.ts'
+import { photoGeometry } from '../inspect/geometry.ts'
+import type { CropOptions } from '../pipeline.ts'
+import { type Arrangement, arrange } from './arrange.ts'
+import { drawPieces } from './draw.ts'
+import {
+  chooseBackground,
+  encodeShown,
+  flattened,
+  isTransparent,
+  type Span,
+  spanOf,
+} from './encode-shown.ts'
+import {
+  fits,
+  largestSquare,
+  type ModelSize,
+  modelSize,
+  type SizeOptions,
+  tokensOf,
+} from './model-sizes.ts'
+import { OpenFile, type OpenInput } from './open-file.ts'
+import { decodesParts, photoPart } from './photo-part.ts'
+import { placeOf } from './place.ts'
+import {
+  type FilePosition,
+  formulas,
+  fromFile,
+  type Grid,
+  mirrored,
+  type Point,
+  type PositionFormula,
+  storedFormula,
+  toFile,
+} from './positions.ts'
+import { type ImageView, type ViewSettings, viewOf } from './view.ts'
+
+export interface OpenViewOptions
+  extends SizeOptions,
+    Omit<OpenOptions, 'region' | 'level' | 'cacheBytes'>,
+    Pick<ViewSettings, 'store'> {
+  /**
+   * The values that become black and white, in the unit of the samples. Without it, measured values
+   * get one range from the whole image, and every part keeps it.
+   */
+  readonly range?: Range
+  /** `#rrggbb` behind transparent pixels. Without it, white, black or gray, whichever shows more. */
+  readonly background?: string
+}
+
+/** A picture for a model, and what it leaves out. */
+export interface ViewPicture {
+  readonly bytes: Uint8Array
+  readonly mimeType: 'image/png' | 'image/jpeg'
+  readonly width: number
+  readonly height: number
+  /** What the picture costs, by the rule of the model. This is an estimate. */
+  readonly tokens: number
+  /**
+   * The part of the file that it shows, in full-size pixels of the upright picture. It can be a
+   * little larger than asked.
+   */
+  readonly region: Readonly<CropOptions>
+  /** Pixels of the file under one pixel of the picture. Below 1 the picture is enlarged. */
+  readonly scale: number
+  /** What the picture shows, as sentences. */
+  readonly shows: string
+  /** What cannot be seen in it, as sentences. */
+  readonly hidden: string
+  /** The way back to pixels of the file. More than one for a long image that is cut into strips. */
+  readonly position: readonly PositionFormula[]
+  /** The values that became black and white. Omitted for colors that are shown as they are. */
+  readonly range?: { readonly black: number; readonly white: number; readonly unit?: string }
+  /** What lies behind transparent pixels. Omitted when there are none. */
+  readonly background?: string
+  /** The pixel of the file under a pixel of this picture. */
+  toFile(x: number, y: number): FilePosition
+  /** The pixel of this picture that shows a pixel of the file, or nothing when none does. */
+  fromFile(x: number, y: number): Point | undefined
+}
+
+/** All parts of an image at full size. They are made one after the other. */
+export interface ViewTiles extends AsyncIterable<ViewPicture> {
+  readonly count: number
+  /** The estimate for all of them. */
+  readonly tokens: number
+  readonly regions: readonly Readonly<CropOptions>[]
+}
+
+export interface TilesOptions {
+  /** Refuse to make more parts than this. Default 40. */
+  readonly most?: number
+}
+
+/** An open image that a model can look at. */
+export interface OpenView {
+  /** Size of the upright picture in the file. */
+  readonly width: number
+  readonly height: number
+  /** All of it, as large as the model takes. */
+  readonly overview: ViewPicture
+  /** What cannot be seen in the overview. Give this to the model together with it. */
+  readonly hidden: string
+  /** Side of the largest square that `zoom` gives at full size. */
+  readonly fullSize: number
+  /** What was decided about the file, as sentences. */
+  readonly notes: readonly string[]
+  /** A part, at full size when it fits. Positions are pixels of the file, as `toFile` gives them. */
+  zoom(region: Readonly<CropOptions>): Promise<ViewPicture>
+  /** Every part at full size, for a caller that cannot ask twice. It costs much more than `zoom`. */
+  tiles(options?: TilesOptions): ViewTiles
+  /** The pixel of the file under a pixel of the overview. */
+  toFile(x: number, y: number): FilePosition
+  /** The pixel of the overview that shows a pixel of the file. */
+  fromFile(x: number, y: number): Point | undefined
+  /** Close the file. */
+  close(): Promise<void>
+}
+
+const context = { step: 0, block: 'view', images: new Map() }
+const tileSize = 512
+/** Neighboring parts share this many pixels, so that a word at an edge is whole in one of them. */
+const overlap = 92
+const mostTiles = 40
+/** The font size in pixels that models read each time in our tests. At 3 pixels they read nothing. */
+const readable = 6
+
+const sizeOptions = ['for', 'maxEdge', 'maxTokens'] as const
+const ownOptions = [...sizeOptions, 'range', 'background', 'store'] as const
+const openFields = [
+  'reader',
+  'dataset',
+  'axes',
+  'at',
+  'channel',
+  'frame',
+  'kind',
+  'stored',
+] as const
+const inputFields = ['name', 'companions', 'limits', 'signal'] as const
+
+/** A picture that uses less than this share of all shades shows little. */
+const leastSpan = 0.15
+
+/**
+ * Black and white of a type that says how bright a number is: 8 bits, or a color of any depth. A
+ * gray image of more bits often holds counts that use a small part of them, so it is measured.
+ */
+function usualRange({ image: { kind, type }, ranges }: Step): Range | undefined {
+  if (kind === 'mask' || kind === 'labels') return [0, 1]
+  return kind === 'color' || type === 'uint8' ? ranges?.[0] : undefined
+}
+
+const isObject = (value: unknown): value is object => typeof value === 'object' && value !== null
+const isLimit = (error: unknown) => error instanceof ImageError && error.code === 'LIMIT_EXCEEDED'
+const dimensions = ({ width, height }: Pick<Area, 'width' | 'height'>) =>
+  `${count(width)} x ${count(height)} pixels`
+const times = (value: number) => String(Number(value.toPrecision(3)))
+
+/** A rectangle that a model read off a picture. It can have fractions or reach over the edge. */
+function partOf(region: Readonly<CropOptions>, { width, height }: Grid): Area {
+  const none = { x: Number.NaN, y: 0, width: 0, height: 0 }
+  const { x, y, width: across, height: down } = isObject(region) ? region : none
+  if (![x, y, across, down].every(Number.isFinite) || across <= 0 || down <= 0)
+    throw invalidInput('Zoom needs { x, y, width, height } in pixels of the file.')
+  const left = Math.max(0, Math.floor(x))
+  const top = Math.max(0, Math.floor(y))
+  const right = Math.min(width, Math.ceil(x + across))
+  const lower = Math.min(height, Math.ceil(y + down))
+  if (right <= left || lower <= top)
+    throw invalidInput(
+      `This part lies outside the image, which has ${dimensions({ width, height })}. Zoom takes pixels of the file. Convert a position in a smaller picture first.`,
+    )
+  return { x: left, y: top, width: right - left, height: lower - top }
+}
+
+/** Take in whole pixels of a level, so that a part can be read from it. */
+function widened({ x, y, width, height }: Area, step: number, grid: Grid): Area {
+  const left = Math.floor(x / step) * step
+  const top = Math.floor(y / step) * step
+  return {
+    x: left,
+    y: top,
+    width: Math.min(grid.width, Math.ceil((x + width) / step) * step) - left,
+    height: Math.min(grid.height, Math.ceil((y + height) / step) * step) - top,
+  }
+}
+
+/** Starts of parts that cover a side and share a few pixels. */
+function starts(length: number, part: number) {
+  if (part >= length) return [0]
+  const shared = Math.min(overlap, part >> 2)
+  const count = Math.ceil((length - shared) / (part - shared))
+  return Array.from({ length: count }, (_, i) => Math.round((i * (length - part)) / (count - 1)))
+}
+
+/** The rectangles that cover an image with the fewest parts at full size. */
+function fullSizeParts({ width, height }: Grid, size: ModelSize) {
+  let best: { across: number[]; down: number[]; width: number; height: number } | undefined
+  for (let side = size.square; side < size.maxEdge + size.square; side += size.square) {
+    const part = { width: Math.min(width, side, size.maxEdge), height: 0 }
+    const rows = Math.floor(size.maxTokens / size.each / Math.ceil(part.width / size.square))
+    part.height = Math.min(height, rows * size.square, size.maxEdge)
+    if (!part.height || !fits(part.width, part.height, size)) continue
+    const next = { ...part, across: starts(width, part.width), down: starts(height, part.height) }
+    const fewer =
+      best && next.across.length * next.down.length < best.across.length * best.down.length
+    if (!best || fewer) best = next
+  }
+  if (!best) throw invalidInput('Raise "maxTokens". No part fits into it.')
+  const { across, down, width: w, height: h } = best
+  return down.flatMap((y) => across.map((x) => ({ x, y, width: w, height: h })))
+}
+
+function rangeOption(range: Range | undefined) {
+  if (range === undefined) return
+  const [low, high] = Array.isArray(range) && range.length === 2 ? range : []
+  if (!Number.isFinite(low) || !Number.isFinite(high) || low === high)
+    throw invalidInput('Set "range" to two different numbers, such as [0, 4095].')
+  return range
+}
+
+/**
+ * An open file that gives pictures. With `keep`, the smaller copies stay in memory and each picture
+ * is quick. Without it only what one picture needs is read, for a command that runs once.
+ */
+export class Viewer {
+  readonly grid: Grid
+  readonly size: ModelSize
+  readonly notes: readonly string[]
+  readonly #file: OpenFile
+  readonly #platform: FormatPlatform
+  readonly #name: string
+  readonly #store: ViewSettings['store']
+  /** Other images of the file that nobody asked for. */
+  readonly #others: string
+  /** Black and white of the type. Omitted for values that get a range from the whole image. */
+  readonly #usual: Range | undefined
+  /** Set when the decoder gives any part of the image at the size of a picture. */
+  readonly #photo: boolean
+  readonly #kind: ImageKind
+  #whole: ImageView | undefined
+  #range: Range | undefined
+  /** Set until it is known whether the usual range shows anything. */
+  #unsure: boolean
+  #background: string | undefined
+
+  private constructor(
+    file: OpenFile,
+    platform: FormatPlatform,
+    step: Step,
+    grid: Grid,
+    whole: ImageView | undefined,
+    notes: readonly string[],
+    options: OpenViewOptions,
+  ) {
+    const { name = 'the file', store, background } = options
+    this.#file = file
+    this.#platform = platform
+    this.grid = grid
+    this.size = modelSize(options)
+    this.notes = notes
+    this.#name = name
+    this.#store = store
+    this.#others = (step.advice ?? []).map(({ text }) => text).join(' ')
+    this.#kind = step.image.kind
+    this.#usual = usualRange(step)
+    this.#photo = decodesParts(step)
+    this.#whole = whole
+    this.#range = options.range
+    this.#unsure = !options.range && !!this.#usual && this.#kind === 'values'
+    this.#background = background
+  }
+
+  static async open(
+    input: Omit<OpenInput, 'select'>,
+    options: OpenViewOptions = {},
+    keep = true,
+  ): Promise<Viewer> {
+    if (!isObject(options)) throw invalidInput('Pass the options as an object.')
+    checkKeys(options, [...ownOptions, ...openFields, ...inputFields], 'view option')
+    const { store, background } = options
+    // Wrong options fail before the file is read.
+    modelSize(options)
+    const range = rangeOption(options.range)
+    if (background !== undefined && !/^#[\da-f]{6}$/iu.test(background))
+      throw invalidInput('Set "background" to a color such as "#ffffff".')
+    if (store !== undefined && store !== 'memory' && store !== 'disk')
+      throw invalidInput('Set "store" to "memory" or "disk".')
+    const own = new Set<string>([...ownOptions, ...inputFields])
+    const open = Object.fromEntries(Object.entries(options).filter(([key]) => !own.has(key)))
+    const { file: named, run } = inputOf(options)
+    const select = { ...checkedOpen(open), ...named, ...run }
+    const file = await OpenFile.open({ ...input, select })
+    try {
+      const step = file.sources.source(file.main).step(1)
+      const session = await file.sources.session(file.main)
+      const photo = usesCodec(session, planeChoice(file.main.select).select)
+      const { orientation = 1 } = photo?.metadata ?? {}
+      const { area, flipX, flipY } = placeOf(northFirst(context, step))
+      const grid: Grid = {
+        width: area.width,
+        height: area.height,
+        ...(flipX ? { flipX } : {}),
+        ...(flipY ? { flipY } : {}),
+        ...(photo && orientation > 1 ? { geometry: photoGeometry(photo.metadata) } : {}),
+      }
+      const notes = [...step.notes]
+      let whole: ImageView | undefined
+      const settings: ViewSettings = {
+        tileSize,
+        store,
+        range: range ?? (usualRange(step) ? undefined : 'auto'),
+      }
+      if (keep)
+        whole = await viewOf(file, { steps: [] }, settings).catch((error) => {
+          if (!isLimit(error) || store === 'disk') throw error
+          notes.push(
+            'Smaller copies of this image do not fit in memory, so every picture reads the file again. Set "store" to "disk" to keep them in a temporary file.',
+          )
+          return undefined
+        })
+      return new Viewer(file, await input.platform(), step, grid, whole, notes, options)
+    } catch (error) {
+      await file.close()
+      throw error
+    }
+  }
+
+  /** The range of a measured image, from the same smaller copy that a view of all of it uses. */
+  async #findRange() {
+    const settings = { tileSize, scale: Number.POSITIVE_INFINITY, range: 'auto' as const }
+    const view = await viewOf(this.#file, { steps: [] }, settings)
+    try {
+      this.#learn(await view.tile({ level: view.levels.length - 1, x: 0, y: 0 }))
+    } finally {
+      await view.close()
+    }
+  }
+
+  /** Every later picture has the range of the first one. */
+  #learn({ range }: { readonly range?: Range }) {
+    if (range) this.#range ??= [Math.min(...range), Math.max(...range)]
+  }
+
+  /**
+   * What to draw a picture from: a view, the place of its first pixel in the image, and the pieces
+   * that it has. Without a view of the whole image, only what this picture needs is read.
+   */
+  async #source(area: Area, plan: Arrangement) {
+    const { grid } = this
+    if (this.#whole) return { view: this.#whole, origin: { x: 0, y: 0 }, plan, async close() {} }
+    const all = area.width === grid.width && area.height === grid.height
+    const open = all ? {} : { open: { region: mirrored(grid, area) } }
+    const [piece, ...more] = plan.pieces
+    const measured = !this.#usual && !this.#range
+    if (this.#photo && !measured && piece && !more.length) {
+      const { width, height } = plan.scale < 1 ? area : plan
+      const steps = [photoPart({ width, height })]
+      const settings = { tileSize, range: this.#range, scale: 1 }
+      const view = await viewOf(this.#file, { steps, ...open }, settings)
+      const pieces = [{ area: { x: 0, y: 0, width, height }, at: piece.at }]
+      const drawn = { ...plan, pieces, scale: Math.min(1, plan.scale) }
+      return { view, origin: { x: 0, y: 0 }, plan: drawn, close: () => view.close() }
+    }
+    if (!all && measured) await this.#findRange()
+    const settings: ViewSettings = {
+      tileSize,
+      store: this.#store,
+      range: this.#range ?? (measured ? 'auto' : undefined),
+      scale: plan.scale,
+    }
+    const view = await viewOf(this.#file, { steps: [], ...open }, settings)
+    return { view, origin: area, plan, close: () => view.close() }
+  }
+
+  async #draw(area: Area, plan: Arrangement) {
+    const source = await this.#source(area, plan)
+    try {
+      const { view, origin } = source
+      const { rgba, tile } = await drawPieces(view, origin, source.plan, this.#platform)
+      if (tile && !this.#usual) this.#learn(tile)
+      const transparent = isTransparent(rgba)
+      // Every later picture has the background of the first one.
+      if (transparent) this.#background ??= chooseBackground(rgba)
+      const background = this.#background ?? '#ffffff'
+      return {
+        tile,
+        flat: flattened(rgba, background),
+        background: transparent ? background : undefined,
+      }
+    } finally {
+      await source.close()
+    }
+  }
+
+  /**
+   * Small numbers in a file of bytes, such as the classes of a mask, are all black in the usual
+   * range. When that holds for the whole image, it gets a measured range.
+   */
+  async #spread() {
+    await this.#findRange()
+    const [low = 0, high = 0] = this.#range ?? []
+    const [black, white] = this.#usual ?? [0, 1]
+    if (high - low >= leastSpan * (white - black)) this.#range = undefined
+    const old = this.#whole
+    if (!this.#range || !old) return !!this.#range
+    const settings = { tileSize, store: this.#store, range: this.#range }
+    // The new view takes the copies of the old one, which must still be there.
+    this.#whole = await viewOf(this.#file, { steps: [] }, settings)
+    await old.close()
+    return true
+  }
+
+  /** A picture of a part, or of all of the image. The format depends on the pixels without `format`. */
+  async picture(region?: Readonly<CropOptions>, format?: 'png' | 'jpeg'): Promise<ViewPicture> {
+    const { grid, size } = this
+    const { width, height } = grid
+    const wanted = region ? partOf(region, grid) : { x: 0, y: 0, width, height }
+    let area = mirrored(grid, wanted)
+    let plan = arrange(area, size)
+    if (plan.scale > 1) {
+      const step = 2 ** Math.floor(Math.log2(plan.scale))
+      area = widened(area, step, grid)
+      plan = arrange(area, size, step)
+    }
+    let drawn = await this.#draw(area, plan)
+    let seen = spanOf(drawn.flat)
+    if (this.#unsure && seen.high - seen.low < 255 * leastSpan && (await this.#spread())) {
+      drawn = await this.#draw(area, plan)
+      seen = spanOf(drawn.flat)
+    }
+    // A part that is dark says nothing about the whole image, and the overview does.
+    if (!region || this.#range) this.#unsure = false
+    const { tile, flat, background } = drawn
+    const { bytes, mimeType } = await encodeShown(flat, plan, this.#platform, format)
+    const [black, white] = tile?.range ?? []
+    const unit = tile?.range && tile.pixels().components[0]?.unit
+    const range =
+      black === undefined || white === undefined
+        ? undefined
+        : { black, white, ...(unit ? { unit } : {}) }
+    const { pieces, scale } = plan
+    return Object.freeze({
+      bytes,
+      mimeType,
+      width: plan.width,
+      height: plan.height,
+      tokens: tokensOf(plan.width, plan.height, size),
+      region: Object.freeze(mirrored(grid, area)),
+      scale,
+      shows: this.#shows(mirrored(grid, area), plan, background),
+      hidden: this.#hidden(area, plan, range, seen),
+      position: formulas(grid, pieces),
+      ...(range ? { range } : {}),
+      ...(background ? { background } : {}),
+      toFile: (x: number, y: number) => toFile(grid, pieces, x, y),
+      fromFile: (x: number, y: number) => fromFile(grid, pieces, x, y),
+    })
+  }
+
+  #shows(area: Area, { pieces, scale }: Arrangement, background: string | undefined) {
+    const { grid } = this
+    const all = area.width === grid.width && area.height === grid.height
+    const what = all
+      ? `All of ${this.#name}, ${dimensions(grid)}`
+      : `x ${area.x} to ${area.x + area.width} and y ${area.y} to ${area.y + area.height} of ${this.#name}, which has ${dimensions(grid)}`
+    const size =
+      scale > 1
+        ? `made ${times(scale)} times smaller`
+        : scale < 1
+          ? `enlarged ${times(1 / scale)} times`
+          : 'at full size'
+    const wide = area.width > area.height
+    const strips =
+      pieces.length > 1
+        ? ` It is long, so it is cut into ${pieces.length} strips. Read them from ${wide ? 'top to bottom' : 'left to right'}.`
+        : ''
+    const north = grid.flipY ? ' North is at the top, so y of the file runs upwards.' : ''
+    const turned = grid.geometry
+      ? ` The photo is upright, as its EXIF orientation ${grid.geometry.orientation} says.`
+      : ''
+    const clear = background ? ` Transparent parts are ${background} here.` : ''
+    return `${what}, ${size}.${strips}${north}${turned}${clear}`
+  }
+
+  /** Say so when a picture is nearly one color, because then it shows less than the file holds. */
+  #flat({ low, high, least, most }: Span) {
+    if (least === most) return ' All of it has one color.'
+    if (this.#kind !== 'color' || this.#range || high - low >= 255 * leastSpan) return ''
+    const [black, white] = this.#usual ?? [0, 255]
+    const at = (byte: number) => Math.round(black + (byte / 255) * (white - black))
+    return ` It is nearly one color: most values lie from ${at(low)} to ${at(high)} of ${white}. Set "range" to spread them.`
+  }
+
+  #hidden(area: Area, { scale }: Arrangement, range: ViewPicture['range'], seen: Span) {
+    const { grid } = this
+    const all = area.width === grid.width && area.height === grid.height
+    const small =
+      scale > 1
+        ? `Letters smaller than about ${count(Math.ceil(readable * scale))} pixels of the file are not readable here, and other small marks can be missing. Zoom to see them.`
+        : all
+          ? 'Nothing. Every pixel of the file is shown.'
+          : 'Nothing in this part. Every pixel of it is shown.'
+    const { black = 0, white = 0, unit } = range ?? {}
+    const value = (number: number) => `${short(number)}${unit ? ` ${unit}` : ''}`
+    const [below, above] = black < white ? ['black', 'white'] : ['white', 'black']
+    const cut = range
+      ? ` All values up to ${value(Math.min(black, white))} are ${below}, and all from ${value(Math.max(black, white))} are ${above}.`
+      : ''
+    return [small + cut + this.#flat(seen), ...(this.#others ? [this.#others] : [])].join(' ')
+  }
+
+  /** All parts at full size. */
+  tiles({ most = mostTiles }: TilesOptions = {}): ViewTiles {
+    const { grid, size } = this
+    if (!Number.isSafeInteger(most) || most < 1)
+      throw invalidInput('Set "most" to a whole number above 0.')
+    const regions = fullSizeParts(grid, size)
+    const tokens = regions.reduce((sum, part) => sum + tokensOf(part.width, part.height, size), 0)
+    if (regions.length > most)
+      throw limitExceeded(
+        `All of this image at full size is ${count(regions.length)} parts, about ${count(tokens)} tokens. The limit is ${most}. Use "zoom" for the parts that matter, or raise "most".`,
+      )
+    const pictures = async function* (viewer: Viewer) {
+      for (const region of regions) yield await viewer.picture(region)
+    }
+    return {
+      count: regions.length,
+      tokens,
+      regions,
+      [Symbol.asyncIterator]: () => pictures(this),
+    }
+  }
+
+  get fullSize() {
+    return largestSquare(this.size)
+  }
+
+  /** The range that later pictures keep, for a caller that opens the file again. */
+  get range() {
+    return this.#range
+  }
+
+  /** Where a pixel lies in the stored rows of a photo that is turned. */
+  get stored() {
+    return storedFormula(this.grid)
+  }
+
+  async close() {
+    await this.#whole?.close()
+    await this.#file.close()
+  }
+}
+
+/** Open an image, and make the first picture of it. */
+export async function openViewOf(
+  input: Omit<OpenInput, 'select'>,
+  options?: OpenViewOptions,
+): Promise<OpenView> {
+  const viewer = await Viewer.open(input, options)
+  try {
+    const overview = await viewer.picture()
+    const { grid, fullSize, notes } = viewer
+    return Object.freeze({
+      width: grid.width,
+      height: grid.height,
+      overview,
+      hidden: overview.hidden,
+      fullSize,
+      notes,
+      zoom: async (region: Readonly<CropOptions>) => {
+        if (region === undefined)
+          throw invalidInput('Zoom needs { x, y, width, height } in pixels of the file.')
+        return viewer.picture(region)
+      },
+      tiles: (options?: TilesOptions) => viewer.tiles(options),
+      toFile: overview.toFile,
+      fromFile: overview.fromFile,
+      close: () => viewer.close(),
+    })
+  } catch (error) {
+    await viewer.close()
+    throw error
+  }
+}
