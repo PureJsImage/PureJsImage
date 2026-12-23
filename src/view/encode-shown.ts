@@ -1,5 +1,5 @@
-import { jpegCodec } from '../codecs/jpeg.ts'
-import { pngCodec } from '../codecs/png.ts'
+import { jpegCodec } from '../codec-entries/jpeg.ts'
+import { pngCodec } from '../codec-entries/png.ts'
 import { SeenRows } from '../convert/rows.ts'
 import { createImageLibraryForPlatform } from '../image-core.ts'
 import type { FormatPlatform } from '../inspect/formats.ts'
@@ -104,9 +104,9 @@ export async function encodeShown(
 }
 
 export interface Span {
-  /** The shades that 1% of the pixels are below, and above. */
-  readonly low: number
+  /** The shade that 1% of the pixels are above. */
   readonly high: number
+  /** All shades, but for a few pixels in ten thousand on each side. */
   readonly least: number
   readonly most: number
 }
@@ -127,5 +127,5 @@ export function spanOf({ data, channels }: Flat): Span {
       shade++
     return shade
   }
-  return { low: at(0.01 * all), high: at(0.99 * all), least: at(0), most: at(all - 1) }
+  return { high: at(0.99 * all), least: at(0.0002 * all), most: at(0.9998 * all - 1) }
 }

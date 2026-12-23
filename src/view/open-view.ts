@@ -147,16 +147,23 @@ const openFields = [
 ] as const
 const inputFields = ['name', 'companions', 'limits', 'signal'] as const
 
-/** A picture that uses less than this share of all shades shows little. */
+/** Shades that lie within this share of all of them are hard to tell apart. */
 const leastSpan = 0.15
 
 /**
  * Black and white of a type that says how bright a number is: 8 bits, or a color of any depth. A
  * gray image of more bits often holds counts that use a small part of them, so it is measured.
  */
-function usualRange({ image: { kind, type }, ranges }: Step): Range | undefined {
+function usualRange({ image: { kind, type }, components, ranges }: Step): Range | undefined {
   if (kind === 'mask' || kind === 'labels') return [0, 1]
-  return kind === 'color' || type === 'uint8' ? ranges?.[0] : undefined
+  if (kind === 'color') return ranges?.[0]
+  return type === 'uint8' && !components[0]?.conversion ? (ranges?.[0] ?? [0, 255]) : undefined
+}
+
+/** What a view is told about the range. Colors can have a range for each channel in the file. */
+function naturalRange(step: Step): ViewSettings['range'] {
+  const usual = usualRange(step)
+  return usual && step.ranges ? undefined : (usual ?? 'auto')
 }
 
 const isObject = (value: unknown): value is object => typeof value === 'object' && value !== null
@@ -244,6 +251,8 @@ export class Viewer {
   readonly #others: string
   /** Black and white of the type. Omitted for values that get a range from the whole image. */
   readonly #usual: Range | undefined
+  /** How a view gets its range when none was measured or given. */
+  readonly #natural: ViewSettings['range']
   /** Set when the decoder gives any part of the image at the size of a picture. */
   readonly #photo: boolean
   readonly #kind: ImageKind
@@ -273,6 +282,7 @@ export class Viewer {
     this.#others = (step.advice ?? []).map(({ text }) => text).join(' ')
     this.#kind = step.image.kind
     this.#usual = usualRange(step)
+    this.#natural = naturalRange(step)
     this.#photo = decodesParts(step)
     this.#whole = whole
     this.#range = options.range
@@ -318,7 +328,7 @@ export class Viewer {
       const settings: ViewSettings = {
         tileSize,
         store,
-        range: range ?? (usualRange(step) ? undefined : 'auto'),
+        range: range ?? naturalRange(step),
       }
       if (keep)
         whole = await viewOf(file, { steps: [] }, settings).catch((error) => {
@@ -365,19 +375,15 @@ export class Viewer {
     if (this.#photo && !measured && piece && !more.length) {
       const { width, height } = plan.scale < 1 ? area : plan
       const steps = [photoPart({ width, height })]
-      const settings = { tileSize, range: this.#range, scale: 1 }
+      const settings = { tileSize, range: this.#range ?? this.#natural, scale: 1 }
       const view = await viewOf(this.#file, { steps, ...open }, settings)
       const pieces = [{ area: { x: 0, y: 0, width, height }, at: piece.at }]
       const drawn = { ...plan, pieces, scale: Math.min(1, plan.scale) }
       return { view, origin: { x: 0, y: 0 }, plan: drawn, close: () => view.close() }
     }
     if (!all && measured) await this.#findRange()
-    const settings: ViewSettings = {
-      tileSize,
-      store: this.#store,
-      range: this.#range ?? (measured ? 'auto' : undefined),
-      scale: plan.scale,
-    }
+    const range = this.#range ?? this.#natural
+    const settings = { tileSize, store: this.#store, range, scale: plan.scale }
     const view = await viewOf(this.#file, { steps: [], ...open }, settings)
     return { view, origin: area, plan, close: () => view.close() }
   }
@@ -434,7 +440,7 @@ export class Viewer {
     }
     let drawn = await this.#draw(area, plan)
     let seen = spanOf(drawn.flat)
-    if (this.#unsure && seen.high - seen.low < 255 * leastSpan && (await this.#spread())) {
+    if (this.#unsure && seen.most - seen.least < 255 * leastSpan && (await this.#spread())) {
       drawn = await this.#draw(area, plan)
       seen = spanOf(drawn.flat)
     }
@@ -442,7 +448,7 @@ export class Viewer {
     if (!region || this.#range) this.#unsure = false
     const { tile, flat, background } = drawn
     const { bytes, mimeType } = await encodeShown(flat, plan, this.#platform, format)
-    const [black, white] = tile?.range ?? []
+    const [black, white] = (this.#range && tile?.range) ?? []
     const unit = tile?.range && tile.pixels().components[0]?.unit
     const range =
       black === undefined || white === undefined
@@ -492,13 +498,14 @@ export class Viewer {
     return `${what}, ${size}.${strips}${north}${turned}${clear}`
   }
 
-  /** Say so when a picture is nearly one color, because then it shows less than the file holds. */
-  #flat({ low, high, least, most }: Span) {
+  /** Say so when a picture has one color or is dark, because then it shows less than the file holds. */
+  #dark({ high, least, most }: Span) {
     if (least === most) return ' All of it has one color.'
-    if (this.#kind !== 'color' || this.#range || high - low >= 255 * leastSpan) return ''
+    if (this.#range || high >= 255 * leastSpan) return ''
     const [black, white] = this.#usual ?? [0, 255]
-    const at = (byte: number) => Math.round(black + (byte / 255) * (white - black))
-    return ` It is nearly one color: most values lie from ${at(low)} to ${at(high)} of ${white}. Set "range" to spread them.`
+    const top = Number((black + (high / 255) * (white - black)).toPrecision(3))
+    const range = `[${black}, ${Math.max(top, black + (white - black) / 255)}]`
+    return ` It is dark: 99% of the values are at most ${top} of ${white}. Set "range" to ${range} to see more in the dark parts.`
   }
 
   #hidden(area: Area, { scale }: Arrangement, range: ViewPicture['range'], seen: Span) {
@@ -516,7 +523,7 @@ export class Viewer {
     const cut = range
       ? ` All values up to ${value(Math.min(black, white))} are ${below}, and all from ${value(Math.max(black, white))} are ${above}.`
       : ''
-    return [small + cut + this.#flat(seen), ...(this.#others ? [this.#others] : [])].join(' ')
+    return [small + cut + this.#dark(seen), ...(this.#others ? [this.#others] : [])].join(' ')
   }
 
   /** All parts at full size. */

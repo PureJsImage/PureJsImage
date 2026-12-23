@@ -19,8 +19,13 @@ export interface Arrangement {
 /** Pixels between two strips. */
 const gap = 16
 const mostStrips = 12
-/** Strips are harder to read than one picture, so they must show this much more. */
-const worthStrips = 1.3
+/**
+ * Strips must show this much more than one picture. A tall image is often a page, which reads well
+ * in columns from a height of about 3.5 times its width. A wide one is often a panorama or a swath,
+ * where a cut hides more, so it stays whole up to about 8 times its height.
+ */
+const worthTall = 1.3
+const worthWide = 2
 /** A picture whose longer side is at most this long is enlarged up to twice this length. */
 const small = 400
 
@@ -57,7 +62,7 @@ const turned = ({ x, y, width, height }: Area): Area => ({
  */
 export function arrange(area: Area, limits: ModelSize, grid = 1): Arrangement {
   if (area.width > area.height) {
-    const { width, height, pieces, scale } = arrangeTall(turned(area), limits, grid)
+    const { width, height, pieces, scale } = arrangeTall(turned(area), limits, grid, worthWide)
     return {
       width: height,
       height: width,
@@ -65,10 +70,10 @@ export function arrange(area: Area, limits: ModelSize, grid = 1): Arrangement {
       scale,
     }
   }
-  return arrangeTall(area, limits, grid)
+  return arrangeTall(area, limits, grid, worthTall)
 }
 
-function arrangeTall(area: Area, limits: ModelSize, grid: number): Arrangement {
+function arrangeTall(area: Area, limits: ModelSize, grid: number, worth: number): Arrangement {
   const { x, y, width, height } = area
   const whole = largest(width, height, 1, limits)
   const one = (size: typeof whole, scale: number): Arrangement => ({
@@ -90,7 +95,7 @@ function arrangeTall(area: Area, limits: ModelSize, grid: number): Arrangement {
     // A strip more must show clearly more.
     if (next < best.scale / 1.05) best = { count, strip, length, scale: next }
   }
-  if (best.scale * worthStrips > scale) return one(whole, scale)
+  if (best.scale * worth > scale) return one(whole, scale)
   const { strip, length } = best
   const pieces: Piece[] = []
   for (let from = 0; from < height; from += length) {

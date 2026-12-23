@@ -176,7 +176,11 @@ function choiceOf(error: unknown, file: string, values: Values) {
 
 /** Messages name options. Show them as flags. */
 const flagMessage = (message: string) =>
-  cliMessage(message.replace(/"at", such as \{ "([\w-]+)": (\d+) \}/gu, '--at $1=$2'))
+  cliMessage(
+    message
+      .replace(/"at", such as \{ "([\w-]+)": (\d+) \}/gu, '--at $1=$2')
+      .replace(/"range" to \[(\S+), (\S+)\]/gu, '--range $1,$2'),
+  )
     .replace(/"(for|range|background|frame|channel)"/gu, '--$1')
     .replaceAll('"maxEdge"', '--max-edge')
     .replaceAll('"maxTokens"', '--max-tokens')
