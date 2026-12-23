@@ -1,0 +1,35 @@
+README.md
+  s_67e75d3a8a9bbf::t_8a9d439df8c69a 124
+docs-astro/src/pages/pdf.astro
+  s_67e75d3a8a9bbf::t_20898ccf453821 42,223,226
+docs/architecture/pdf-pages.md
+  s_2e5ebeda0985de::t_4598146e796d5f 254-255
+src/pdf-pages/fonts/index.ts
+  s_2e5ebeda0985de::t_876bf28f30b7ae 137-139,143
+tests/pdf-cjk.test.ts
+  s_2e5ebeda0985de::t_1a1f582b306e82 235-251
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c2a9542d774661601a5ba321cf4561b745aede24",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    },
+    "s_67e75d3a8a9bbf": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a44b-efdb-7622-b4e4-f2698d4c4c4b",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
