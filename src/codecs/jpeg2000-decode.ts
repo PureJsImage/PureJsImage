@@ -64,7 +64,7 @@ const decodeBand = (
   const horizontalHigh = band.type === 'HL' || band.type === 'HH' ? 1 - (levelX0 & 1) : levelX0 & 1
   const verticalHigh =
     (band.type === 'LH' || band.type === 'HH' ? 1 - (levelY0 & 1) : levelY0 & 1) * levelWidth
-  for (const block of band.blocks) {
+  for (const block of band.blocks ?? []) {
     if (block.chunks.length === 0) continue
     if (ht) {
       const width = block.clippedX1 - block.clippedX0
@@ -78,7 +78,6 @@ const decodeBand = (
         block.zeroBitPlanes,
         verticalCausal,
       )
-      if (plane < 0) continue
       const scale = 2 ** plane
       const roiScale = 2 ** roiShift
       const bias = reversible && !plane ? 0 : 0.5
@@ -119,7 +118,7 @@ const decodeBand = (
       data: encoded,
       width: blockWidth,
       height: blockHeight,
-      band: block.band,
+      band: band.type,
       zeroBitPlanes: block.zeroBitPlanes,
       codingPasses,
       resetContexts,
@@ -180,16 +179,22 @@ const reconstructComponent = (
     throw unsupportedOperation(
       'HTJ2K tiles are read from JP2, JPH, raw stream and DICOM files, and not inside this kind of file.',
     )
-  const ht = component.style.ht && Ht ? new Ht(codestream) : undefined
-  let sequentialStep = 0
+  // A file can have many small tiles without any data. They need no decoder.
+  const ht =
+    component.style.ht &&
+    Ht &&
+    component.resolutions.some(({ bands }) => bands.some(({ blocks }) => blocks))
+      ? new Ht(codestream)
+      : undefined
   for (const resolution of component.resolutions) {
+    let sequentialStep = Math.max(0, 3 * resolution.level - 2)
     const width = resolution.x1 - resolution.x0
     const height = resolution.y1 - resolution.y0
     if (resolution.level > selectedLevel) break
     const values = new Float32Array(width * height)
     for (const band of resolution.bands) {
       const step = quantStep(component.quantization, sequentialStep, resolution.level)
-      if (component.quantization.style !== 1) sequentialStep += 1
+      sequentialStep += 1
       const delta = component.style.reversible
         ? 1
         : 2 ** (specification.precision + gainLog2(band.type) - step.exponent) *

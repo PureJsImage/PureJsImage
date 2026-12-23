@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { createJpeg2000CodestreamDecoder, jpeg2000Codec } from '../src/codec-entries/jpeg2000.ts'
 import { codestreamDecoder } from '../src/codecs/jpeg2000-codestream.ts'
 import { ImageError } from '../src/errors.ts'
@@ -88,14 +88,79 @@ it('decodes significance signs, reverse refinement bits and empty segments', asy
   expect(await signed(packet('c001c400ea0ad300'))).toEqual([5, 0, 0, -7])
   // The same refinement bytes split after the first pass.
   expect(await signed(packet('c0019080ea0ad30001c202', 2))).toEqual([4, 0, 1, -7])
-  expect(await signed(packet('c00100'))).toEqual([0, 0, 0, 0])
 })
 
-it('uses the final cleanup after placeholder passes or an earlier HT set', async () => {
+it('uses the cleanup after placeholder passes', async () => {
   expect(await signed(packet('c001d100ea0ad300'))).toEqual([2, 0, 0, -3])
+})
+
+it('refuses an empty cleanup and a second cleanup, which no other decoder confirms', async () => {
+  await expect(signed(packet('c00100'))).rejects.toThrow('this one has 0. The file is damaged')
   // The first set ends with two empty refinement passes. The next
   // layer adds a cleanup at plane zero.
-  expect(await signed(packet('c001c400ea0ad300c8ea0ad300', 2))).toEqual([2, 0, 0, -3])
+  await expect(signed(packet('c001c400ea0ad300c8ea0ad300', 2))).rejects.toMatchObject({
+    code: 'UNSUPPORTED_OPERATION',
+    message: expect.stringContaining('Export it with one quality layer'),
+  })
+})
+
+describe('small files that ask for much work', () => {
+  const u16 = (...n: number[]) => n.flatMap((x) => [x >> 8, x & 255])
+  const u32 = (...n: number[]) => n.flatMap((x) => u16(x >>> 16, x & 65535))
+  const segment = (marker: number, ...data: number[]) => [
+    ...[255, marker],
+    ...u16(data.length + 2),
+    ...data,
+  ]
+  /** Code blocks of 4 by 4 samples. Open it, which reads all packet headers. */
+  const open = (
+    [width, height, tileWidth, tileHeight]: [number, number, number, number],
+    { components = 1, layers = 1, precinct = [] as number[] },
+    ...tiles: Uint8Array[]
+  ) => {
+    const samples = Array.from({ length: components }, () => [7, 1, 1]).flat()
+    const file = Buffer.concat([
+      hex('ff4f'),
+      Buffer.from([
+        ...segment(
+          0x51,
+          ...[64, 0, ...u32(width, height, 0, 0, tileWidth, tileHeight, 0, 0)],
+          ...[...u16(components), ...samples],
+        ),
+        ...segment(0x50, 0, 2, 0, 0, 0, 0),
+        ...segment(0x52, precinct.length, 0, ...u16(layers), 0, 0, 0, 0, 64, 1, ...precinct),
+        ...segment(0x5c, 64, 64),
+      ]),
+      ...tiles.flatMap((body, i) => [
+        Buffer.from([255, 0x90, 0, 10, ...u16(i), ...u32(14 + body.length), 0, 1, 255, 0x93]),
+        body,
+      ]),
+      hex('ffd9'),
+    ])
+    const { width: columns, height: rows } = createJpeg2000CodestreamDecoder(file)
+    return { bytes: file.length, columns, rows }
+  }
+  const small = { precinct: [0x22] }
+
+  it('needs a byte for each packet before it makes any', () => {
+    expect(() => open([8192, 8192, 8192, 8192], small, Buffer.alloc(1))).toThrow(
+      'tile 0 needs 4194304 packets, and the data has 93 bytes',
+    )
+  })
+  it('does not search all blocks for each precinct', () => {
+    const result = open([1024, 1024, 1024, 1024], small, Buffer.alloc(65_536))
+    expect(result).toMatchObject({ columns: 1024, rows: 1024 })
+  })
+  it('does not visit each block that one bit leaves out', () => {
+    // The first packet has the first of 262,144 blocks. The later ones leave out all others.
+    const first = [0xff, 0x7f, 0xfc, 0x40, 0, 0, 0, 0, 0]
+    const rest = Array.from({ length: 16_383 }, () => [0x80, 0, 0, 0]).flat()
+    open([2048, 2048, 2048, 2048], { layers: 16_384 }, Uint8Array.from([...first, ...rest]))
+  })
+  it('opens 65,535 tiles of three components', () => {
+    const tiles = new Array<Uint8Array>(65_535).fill(Buffer.alloc(3))
+    expect(open([65_535, 1, 1, 1], { components: 3 }, ...tiles).columns).toBe(65_535)
+  })
 })
 
 it('selects MQ or HT coding for each tile', async () => {

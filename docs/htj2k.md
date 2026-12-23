@@ -54,6 +54,9 @@ row at a time. A single large tile can still require full component planes
 even for a one-pixel crop. A reduced decode skips finer wavelet levels. The HT
 decoder reuses one block of up to 4,096 coefficients per tile component.
 
+A block can have one cleanup pass and its refinement. For a file with a
+second cleanup in a later quality layer, export it with one quality layer.
+
 HT and classic coding can differ by tile or component. If the file switches
 coders within a tile component, export it with one coder per component.
 For Part 2 wavelet extensions, export with the standard 5/3 or 9/7 wavelet.
