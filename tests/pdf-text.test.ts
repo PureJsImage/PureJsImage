@@ -357,3 +357,40 @@ it('keeps the positions of ActualText words when a crop cuts the span', async ()
   }
   paper.close()
 })
+
+it('reads TeX names, a Dingbats check and missing Computer Modern encodings', async () => {
+  const page = await read(
+    'BT 5 80 Td /M 8 Tf <0b> Tj /S 8 Tf <1421> Tj /E 8 Tf <5859> Tj /D 8 Tf (3) Tj ET',
+    '/Font<</M<</BaseFont/ABCDEF+CMMI10>>/S<</BaseFont/CMSY8>>/E<</BaseFont/CMEX10>>/D<</BaseFont/Dingbats/Encoding<</Differences[51/a19]>>>>>>',
+  )
+  expect(strings(page)).toEqual(['α≤→∑∏✓'])
+  expect(page.notes.join()).toContain('CMSY8')
+  const mapped = await read(
+    show('ABCDE'),
+    '/Font<</F<</BaseFont/CMSY10/ToUnicode 5 0 R/Encoding<</Differences[65 /prime /lessmuch /therefore /summationtext.1 /phi1]>>>>>>',
+    [streamObject('', '1 beginbfchar <45> <0041> endbfchar')],
+  )
+  expect(strings(mapped)).toEqual(['′≪∴∑A'])
+})
+
+it('finishes 512 seeded damaged Unicode maps within the time limit', async () => {
+  let seed = 851
+  const next = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    return seed
+  }
+  for (let i = 0; i < 512; i++) {
+    const map = [
+      ...'1 begincodespacerange <00> <ff> endcodespacerange 2 beginbfrange <41> <42> [<0061> <0062>] <43> <44> <0063> endbfrange',
+    ]
+    for (let j = 0; j <= i % 5; j++) map[next() % map.length] = String.fromCharCode(next() >>> 24)
+    try {
+      const page = await read(show('ABCD'), font.replace('/Courier', '/Courier/ToUnicode 5 0 R'), [
+        streamObject('', map.join('')),
+      ])
+      expect(page.lines.length + page.notes.length).toBeGreaterThan(0)
+    } catch (error) {
+      expect(error).toBeInstanceOf(ImageError)
+    }
+  }
+}, 2500)

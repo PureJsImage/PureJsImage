@@ -15,6 +15,7 @@ import type { PageFont, PageFontOptions, PageGlyph, Type3Procedure } from '../fo
 import type { Room } from '../path.ts'
 import { strokes } from './alphabet.ts'
 import { type CodeMap, readMap } from './cmap.ts'
+import { mathEncoding, mathName } from './math.ts'
 import { family, metric } from './metrics.ts'
 import { encoding, gid, glyphName, standard, symbolText, unicode } from './names.ts'
 import type { Program } from './program.ts'
@@ -141,6 +142,7 @@ export async function openPageFont(
   }
   throwIfAborted(options.signal)
   const vector = encoding(base) ?? face?.encoding ?? standard
+  const math = textOnly && !composite && !base && !face?.encoding ? mathEncoding(style) : undefined
   const uncertain = unknownMap || (!composite && base && !encoding(base))
   if (uncertain) damaged = true
   const type3Widths = new Map<string, number>()
@@ -209,6 +211,15 @@ export async function openPageFont(
       !composite && !base && !changes[code] && (style === 'symbol' || style === 'zapfdingbats')
     const character = symbols ? symbolText(style, code) : unicode(n)
     let text = typeof decoded === 'string' ? decoded : character
+    if (textOnly && typeof decoded !== 'string') {
+      if (toUnicode && !changes[code]) unreliable = true
+      if (math && !changes[code]) {
+        text = math[code]
+        unreliable = true
+      } else if (!text && n) {
+        text = style === 'dingbats' && n === 'a19' ? '✓' : mathName(n)
+      }
+    }
     if (
       !text?.length &&
       composite &&
