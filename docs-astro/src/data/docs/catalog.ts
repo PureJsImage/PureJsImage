@@ -96,6 +96,11 @@ const agents: Chapter = {
       ],
     },
     {
+      id: 'project-note',
+      title: 'Add a line to the notes of your project',
+      text: 'An agent sees `purejsimage` in `package.json` and seldom looks inside. Put this line in the `AGENTS.md` or `CLAUDE.md` of the project: "For images, use purejsimage and read node_modules/purejsimage/AGENTS.md first." Then the agent reads the guide before it writes code of its own.',
+    },
+    {
       id: 'versions',
       title: 'Check the package version',
       text: `These recipes use \`purejsimage@${docsVersion}\`. For older versions look for \`/docs/v/<version>/index.json\` or check the installed types. Main can be ahead of npm.`,

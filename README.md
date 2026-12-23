@@ -91,6 +91,12 @@ the task before you write code:
 My task:
 ```
 
+Agents seldom look into packages by themselves. For every later task, put this line in the project's `AGENTS.md` or `CLAUDE.md`:
+
+```text
+For images, use purejsimage and read node_modules/purejsimage/AGENTS.md first.
+```
+
 ### Benchmarked with coding agents
 
 We gave a coding agent (Claude Sonnet 5.6) 40 image tasks, three times each: web images, unusual formats and scientific data.
