@@ -164,7 +164,7 @@ export function start() {
 
   /** Marks of the search on this page. The chosen one stands out. */
   function marks() {
-    for (const old of sheet.querySelectorAll('.mark')) old.remove()
+    for (const old of sheet.querySelectorAll('.mark.hit')) old.remove()
     let current: HTMLElement | undefined
     for (const [i, match] of (found?.matches ?? []).entries()) {
       if (match.page !== page) continue
@@ -237,6 +237,7 @@ export function start() {
     saved.textContent = ''
     element('text-title').textContent = `Text of page ${at}`
     element('notes').replaceChildren()
+    sheet.querySelector('.mark.place')?.remove()
     showCommands(at)
     say(`Drawing page ${at}…`)
     marks()
@@ -478,9 +479,7 @@ export function start() {
     event.preventDefault()
     search()
   }
-  // The clear button of a search field empties it without a submit.
-  query.addEventListener('search', () => {
-    if (query.value) return
+  query.addEventListener('input', () => {
     searching.abort()
     clearFound()
     marks()

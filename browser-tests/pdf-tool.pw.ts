@@ -315,3 +315,24 @@ test('keep navigation working after a fractional page number', async ({ page }) 
   await page.locator('#next').click()
   await ready(page, 'Page 2 of 2 in paper.pdf.')
 })
+
+test('clear old hits as the query changes and keep the note marker', async ({ page }) => {
+  await page.goto('/pdf/')
+  await choose(
+    page,
+    pageFile('BT /A 20 Tf 10 40 Td (0110) Tj ET', '/Font<</A<</BaseFont/Helvetica>>>>'),
+  )
+  await ready(page, 'Page 1 of 1 in paper.pdf.')
+  const phrase = page.locator('#phrase')
+  await phrase.fill('0110')
+  await phrase.press('Enter')
+  await expect(page.locator('.mark.hit')).toHaveCount(1)
+  const where = page.getByRole('button', { name: 'Show where' })
+  await where.click()
+  await phrase.fill('different')
+  await expect(page.locator('#hits')).toBeEmpty()
+  await phrase.press('Enter')
+  await expect(page.locator('#hits')).toContainText('No match')
+  await expect(where).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('.mark.place')).toHaveCount(1)
+})
