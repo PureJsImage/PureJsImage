@@ -1,4 +1,4 @@
-import { atOnce } from '../../engine/turn.ts'
+import { atOnce } from '../../turns.ts'
 import { decodeCcittGroup4 } from '../ccitt.ts'
 import { Bitmap, type Budget, bad, type Input, type MQ } from './core.ts'
 

@@ -1,6 +1,6 @@
-import { atOnce } from '../engine/turn.ts'
 import { invalidInput, limitExceeded, truncatedInput, unsupportedOperation } from '../errors.ts'
 import type { ImageLimits } from '../limits.ts'
+import { atOnce } from '../turns.ts'
 import type { HtDecoder } from './jpeg2000-ht.ts'
 import {
   be16,

@@ -5,10 +5,10 @@ import {
   ccittGroup4Steps,
   ccittModifiedHuffmanSteps,
 } from '../../compression/ccitt.ts'
-import { inTurns, type Turns } from '../../engine/turn.ts'
 import { invalidInput, unsupportedOperation } from '../../errors.ts'
 import { resolveLimits } from '../../limits.ts'
 import { MemorySource } from '../../source.ts'
+import { inTurns, type Turns } from '../../turns.ts'
 import { paint, rgb, spaceOf, unsupported } from './colors.ts'
 import type { File } from './file.ts'
 import { bounds, compressedColorKey, type Figure, info, type Page, pageSize } from './pages.ts'

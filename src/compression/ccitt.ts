@@ -1,4 +1,3 @@
-import { atOnce } from '../engine/turn.ts'
 import {
   ImageError,
   invalidInput,
@@ -6,6 +5,7 @@ import {
   truncatedInput,
   unsupportedOperation,
 } from '../errors.ts'
+import { atOnce } from '../turns.ts'
 
 const faxLookupBits = 13
 const faxLookupSize = 1 << faxLookupBits

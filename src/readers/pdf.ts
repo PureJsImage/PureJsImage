@@ -1,5 +1,4 @@
 import { throwIfAborted } from '../abort.ts'
-import { Turns } from '../engine/turn.ts'
 import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
 import { pdfStart, recognizeInputFormat } from '../input-format.ts'
 import type { FileOpener } from '../inspect/formats.ts'
@@ -14,6 +13,7 @@ import {
 import { oneTileShape } from '../scientific/plane-storage.ts'
 import { arrayDocument, type ScientificOpenContext } from '../scientific/reader.ts'
 import { createImageSource, type ImageInput, readExactly, withSourceSession } from '../source.ts'
+import { Turns } from '../turns.ts'
 import { sameOnEachPage } from './pdf/colors.ts'
 import { File } from './pdf/file.ts'
 import { bounds, type Figure, type Page, type Picture, pageSize, readPages } from './pdf/pages.ts'

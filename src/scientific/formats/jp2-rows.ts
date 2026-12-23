@@ -1,7 +1,7 @@
 import { componentValueAt, roundHalfAwayFromZero, tileSteps } from '../../codecs/jpeg2000-decode.ts'
 import type { ParsedCodestream } from '../../codecs/jpeg2000-packets.ts'
-import { inTurns, Turns } from '../../engine/turn.ts'
 import { type RasterBlock, rasterSampleBytes } from '../../raster.ts'
+import { inTurns, Turns } from '../../turns.ts'
 
 /** Undo the component transform before adding each unsigned component's midpoint.
  * Keep at most one tile row between reads. */

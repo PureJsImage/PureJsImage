@@ -1,5 +1,5 @@
 import { throwIfAborted } from '../../abort.ts'
-import { Turns } from '../../engine/turn.ts'
+import { Turns } from '../../turns.ts'
 import { paint, rgb, spaceOf } from './colors.ts'
 import type { File } from './file.ts'
 import { bounds, type Figure, info, type Page, pageSize } from './pages.ts'

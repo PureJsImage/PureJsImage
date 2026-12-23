@@ -1,6 +1,6 @@
-import { atOnce, inTurns, Turns } from '../engine/turn.ts'
 import { invalidInput, unsupportedOperation } from '../errors.ts'
 import type { PixelBlock } from '../pixel.ts'
+import { atOnce, inTurns, Turns } from '../turns.ts'
 import type { HtDecoder } from './jpeg2000-ht.ts'
 import type {
   ComponentSpec,

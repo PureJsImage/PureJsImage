@@ -1,4 +1,4 @@
-import { atOnce } from '../engine/turn.ts'
+import { atOnce } from '../turns.ts'
 import { arithmetic, Bitmap, Budget, bad, bound, Input, unsupported } from './jbig2/core.ts'
 import { halftone, type Patterns, patterns } from './jbig2/halftone.ts'
 import { customTable, type Table } from './jbig2/huffman.ts'

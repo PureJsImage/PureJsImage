@@ -1,11 +1,11 @@
 import { type AbortOptions, throwIfAborted } from '../../../abort.ts'
 import { jpegLosslessRows } from '../../../codecs/jpeg-lossless.ts'
 import { reverseFloatingPredictor } from '../../../codecs/tiff-read.ts'
-import { Turns } from '../../../engine/turn.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../../errors.ts'
 import { halfFloat } from '../../../float16.ts'
 import { defaultImageLimits } from '../../../limits.ts'
 import { MemorySource, readExactly } from '../../../source.ts'
+import { Turns } from '../../../turns.ts'
 import { inflateBlock } from '../deflate-block.ts'
 import { type Dng, numbers, one } from './header.ts'
 

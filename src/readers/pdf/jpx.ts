@@ -1,6 +1,6 @@
-import { inTurns, type Turns } from '../../engine/turn.ts'
 import { unsupportedOperation } from '../../errors.ts'
 import type { ImageLimits } from '../../limits.ts'
+import { inTurns, type Turns } from '../../turns.ts'
 import { ascii, bad, bound } from './syntax.ts'
 
 function box(b: Uint8Array, view: DataView, at: number, end: number): [string, number] {

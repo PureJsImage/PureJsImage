@@ -5,11 +5,11 @@ import {
   validateContainerSize,
 } from '../../codecs/jpeg2000-metadata.ts'
 import { isJpeg2000 } from '../../codecs/jpeg2000-signature.ts'
-import { inTurns, Turns } from '../../engine/turn.ts'
 import { image } from '../../inspect/open-with.ts'
 import { defaultImageLimits, validateImageDimensions, validateInputSize } from '../../limits.ts'
 import { type RasterBlock, rasterSampleBytes } from '../../raster.ts'
 import { bindImageSourceSignal, readExactly } from '../../source.ts'
+import { inTurns, Turns } from '../../turns.ts'
 import {
   normalizeScientificDatasetDescriptor,
   normalizeScientificMetadataObject,
