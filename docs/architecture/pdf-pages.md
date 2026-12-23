@@ -172,11 +172,15 @@ content follows the default state of the file.
   cannot check letters or the drawings behind them.
 - [ ] 3 Check complete pages against the 97% target on the held set after fonts land.
 - [x] 4 Measure [text with places](../draw-pdf-pages.md#find-a-word-and-draw-its-surroundings)
-  on all 1,388 pages of 77 open files. At one pixel per point, 417,402 of 427,532 words
+  on all 1,388 pages of 77 open files. At one pixel per point, 412,970 of 427,532 words
   matched Poppler with the same crop and at least 0.5 intersection over union. That is
-  97.63%. Of 426,195 neighboring pairs, 383,587 stayed together in order. The count
-  includes 2,539 missed words on a map over the stream limit. On 11 papers, 49,391 of
-  49,703 words matched. After the first page, the median on papers was 13.5 ms.
+  96.59%, down from 97.63%. The reader now joins touching superscripts and subscripts
+  and reads Arabic and Hebrew by position. Poppler can split these words or reverse them.
+  The count includes 2,539 missed words on a map over the stream limit.
+  Of 426,195 neighboring pairs, 380,253 stayed together in order. Among the 405,482
+  pairs with both words matched in both runs, this rose from 93.56% to 93.78%.
+  After the first page the median was 9.0 ms overall and 17.5 ms on 11 papers.
+  Text added 6,145 bytes gzip across browser chunks.
 - [ ] 4 Reach 99% on the held set. The open result is below the goal. Check math symbols,
   OCR word breaks, small boxes and rotated labels. Poppler can give control characters
   for printed symbols. Check those against the drawing.

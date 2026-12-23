@@ -131,10 +131,20 @@ Boxes use the font's advances and height. They can include white space or miss s
 - To read cells in a row, filter words by their vertical centers and sort by x.
   To select whole words inside a rectangle, check both corners of each word.
 
-PDFs often give only letter positions. Check the drawing for columns, equations,
-superscripts and tables. On a line with mostly Hebrew or Arabic words, words run
-from right to left. Letters inside each word keep the order in the PDF. Mixed
-directions can read incorrectly. A replacement supplied by the PDF in ActualText
+PDFs often give only letter positions. The reader starts with the main direction
+of the page. It favors horizontal text over short labels at other angles. It looks
+for gaps between columns and reads rows of numbers across. Check the drawing when
+a caption, table or heading could belong to more than one column.
+
+A small raised or lowered character that touches a word joins it. For example,
+water reads as `H2O`. A footnote number can also join the word before it. Check
+the drawing for formulas. Both a subscript and a superscript can give `x2`.
+
+Hebrew and Arabic letters follow their positions from right to left. Search in
+typing order with `word.includes('العربية')` to allow for a trailing comma.
+Arabic presentation forms become ordinary letters.
+Digits and Latin text keep their left to right order. Check mixed lines and
+punctuation against the page. A replacement supplied by the PDF in ActualText
 takes precedence. Its words share the available space by character count on a
 horizontal line. For other angles they can share one box.
 
