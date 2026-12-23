@@ -3,18 +3,27 @@ export function explainError(text: string, reading: string | undefined) {
   if (text.includes('Cannot align these images')) {
     const reason = text.includes('images (no)')
       ? 'These pictures do not seem to show the same thing, so they cannot be lined up.'
-      : 'There are too few clear matches to line up these pictures reliably.'
+      : text.includes('Several places fit')
+        ? 'These pictures line up in several places. Try a wider view with more detail.'
+        : 'There are too few clear matches to line up these pictures reliably.'
     return {
       message: `${reason} Choose another pair. If the pictures already match in size and position, compare without alignment.`,
       retry: true,
     }
   }
+  if (/pixels of the two images (have different sizes|are shifted)/u.test(text))
+    return {
+      message:
+        'The pixels do not line up. Turn on automatic alignment or choose pictures with the same pixel spacing and position.',
+    }
   if (/different sizes|sizes differ/u.test(text))
     return {
       message:
         'The pictures have different sizes. Turn on automatic alignment or choose pictures of the same size.',
     }
-  if (/different coordinate systems|do not overlap|cannot be laid over/u.test(text))
+  if (
+    /different coordinate systems|do not overlap|different places|cannot be laid over/u.test(text)
+  )
     return {
       message:
         'These pictures do not cover the same area in the same coordinates. Choose two views of the same place.',
@@ -40,9 +49,11 @@ export function explainError(text: string, reading: string | undefined) {
       message:
         'This picture is too large to process here. Try a smaller copy or crop the part you need first.',
     }
-  if (/empty|cut off|incomplete|damaged|truncated/iu.test(text))
+  if (text.includes('The file is empty'))
+    return { message: `${reading ?? 'The file'} is empty. Choose a copy that contains a picture.` }
+  if (/cut off|incomplete|damaged|truncated/iu.test(text))
     return {
-      message: `${reading ?? 'The file'} seems empty or damaged. Save a fresh copy and try again.`,
+      message: `${reading ?? 'The file'} seems incomplete or damaged. Save a fresh copy and try again.`,
     }
   if (reading)
     return {

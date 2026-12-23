@@ -60,8 +60,9 @@ for (const tool of ['view', 'compare']) {
     await expect(details.locator('p')).toContainText('No reader confirmed')
     const bad = [
       ['error.json', Buffer.from('{"error":true}'), 'JSON text'],
-      ['empty.jpg', Buffer.alloc(0), 'empty or damaged'],
-      ['cut.png', Buffer.from('89504e470d0a1a0a', 'hex'), 'cut.png seems empty or damaged'],
+      ['page.html', Buffer.from('<html></html>'), 'contains a web page'],
+      ['empty.jpg', Buffer.alloc(0), 'empty.jpg is empty'],
+      ['cut.png', Buffer.from('89504e470d0a1a0a', 'hex'), 'cut.png seems incomplete or damaged'],
       ['drawing.pdf', pdf('1 0 0 1 re f'), 'save the page as a picture'],
     ] as const
     for (const [name, buffer, reason] of bad) {
@@ -109,6 +110,13 @@ for (const tool of ['view', 'compare']) {
     const summary = page.locator('#summary')
     if (tool === 'view') {
       await expect(page.locator('.app-page')).toContainText('10 pixels')
+      for (const caption of await page.locator('figcaption').all())
+        expect(
+          await caption.evaluate(
+            (item) =>
+              item.querySelector('button')?.offsetTop === item.querySelector('a')?.offsetTop,
+          ),
+        ).toBe(true)
       await expect(summary).toContainText('1389 × 868')
       await expect(page.locator('.stats').first()).toContainText('1550 tokens')
       for (const name of ['Save overview', 'Save detail']) {

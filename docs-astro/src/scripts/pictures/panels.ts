@@ -23,7 +23,7 @@ function panel(title: string, src: string, width: number, height: number) {
   frame.style.aspectRatio = `${width}/${height}`
   frame.style.setProperty('--fit', `${Math.min(Math.max(width, 280), (380 * width) / height)}px`)
   if (width < 280) frame.classList.add('small')
-  const caption = h('figcaption', {}, title)
+  const caption = h('figcaption', {}, h('span', {}, title))
   const stage = h('div', { class: 'stage' }, frame)
   const figure = h('figure', {}, caption, stage)
   element('panels').append(figure)
