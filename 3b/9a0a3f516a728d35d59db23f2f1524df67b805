@@ -1,0 +1,46 @@
+docs/compare-tool.md
+  s_bd87d185c46c9a::t_e51e0b86633983 7
+docs/pdf-page-fonts.md
+  s_bd87d185c46c9a::t_b8fc0c67a16959 4-5
+docs/architecture/pdf-pages.md
+  s_bd87d185c46c9a::t_418232d507a5ab 8-9,12-13,17-20,23,100,103,109-110,114,124,130,201,242-247
+  s_bd87d185c46c9a::t_f4dc0b76b9903b 248-250
+README.md
+  s_bd87d185c46c9a::t_5384d6a5da562a 122-127,129-130
+docs/draw-pdf-pages.md
+  s_bd87d185c46c9a::t_fd87bd8f20c2f3 1,3-22,26,28-31,33,35-37,43-44,49-55,66,69,88-91,93,102-103,112,114,120,124,128,140-144
+  s_bd87d185c46c9a::t_0b4a5a75287aa9 45-48,77,145
+CHANGELOG.md
+  s_bd87d185c46c9a::t_60ebfd7a8bc8b0 11-13
+scripts/render-docs-index.ts
+  s_bd87d185c46c9a::t_117f3680b42e11 139
+docs-astro/src/data/docs/start.ts
+  s_bd87d185c46c9a::t_9a0699e443c9fa 850
+  s_bd87d185c46c9a::t_f482fdacab108a 316-317,323,329-331,613-682,689,693,868,870
+docs-astro/src/data/docs/workflows.ts
+  s_bd87d185c46c9a::t_5a93dd60c8636e 62,118
+docs/pdf.md
+  s_bd87d185c46c9a::t_3077687b3f353a 4-6,50-52,107,118
+docs/view-tool.md
+  s_bd87d185c46c9a::t_2a8e8f7045be0e 21-22
+docs/view.md
+  s_bd87d185c46c9a::t_c7a114f9dc9402 3-4,102
+npm/AGENTS.md
+  s_bd87d185c46c9a::t_39ea6e105c8f05 15
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3b9a0a3f516a728d35d59db23f2f1524df67b805",
+  "prompts": {},
+  "sessions": {
+    "s_bd87d185c46c9a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a3f7-02cb-70f3-b2d9-aeeffa5b2399",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
