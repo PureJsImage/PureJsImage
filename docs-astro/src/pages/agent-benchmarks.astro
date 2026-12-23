@@ -9,7 +9,7 @@ const { run } = find
 
 <SiteLayout
   title="Benchmark with AI coding agents | PureJsImage"
-  description="AI coding agents solved 60 image tasks with common tools, with any npm package and with PureJsImage. Compare right answers, cost, tokens and time."
+  description="AI coding agents solved 60 image tasks with common tools, with any npm package and with PureJsImage. Compare right answers, cost and tokens."
   canonical="https://purejsimage.com/agent-benchmarks/"
   markdownPath="/agent-benchmarks/index.md"
   current="agent-benchmarks/"
@@ -53,8 +53,7 @@ const { run } = find
         <p>
           “No answer” means that the agent said it could not finish, left out a file and said so, or
           ran out of time. For some attempts that ran out of time we do not know the cost and tokens,
-          and left them out. Tokens include text that the service had cached, which costs less. The
-          time includes waiting for the model.
+          and left them out. Tokens include text that the service had cached, which costs less.
         </p>
 
         <h2 id="earlier">Convert, measure and combine pictures</h2>
@@ -91,12 +90,13 @@ const { run } = find
           <li>We read earlier attempts at these tasks while we built this version, and improved it where agents got stuck. New tasks would be a harder test.</li>
           <li>It covers one model and one agent program. Others can do better or worse.</li>
           <li>Each task ran only a few times, so a difference of one or two right answers can be chance.</li>
+          <li>We do not compare times. The groups ran on the same computer at different hours, and it was sometimes busy.</li>
           <li>The tasks and files are not public, so that no model learns them. You can read each result but cannot repeat the test.</li>
         </ul>
 
         <h2 id="data">Data</h2>
         <ul>
-          <li>Every attempt in JSON, with its result, cost, tokens, steps and time: <a href={find.url}>find, compare and read</a>, <a href={earlier.url}>convert, measure and combine</a></li>
+          <li>Every attempt in JSON, with its result, cost, tokens and steps: <a href={find.url}>find, compare and read</a>, <a href={earlier.url}>convert, measure and combine</a></li>
           <li><a href={evidenceUrl}>Notes on the earlier rounds</a></li>
           <li><a href="/docs/agents/">Guide for coding agents</a></li>
         </ul>

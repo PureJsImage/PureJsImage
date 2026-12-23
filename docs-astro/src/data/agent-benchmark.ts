@@ -39,11 +39,6 @@ const sum = (values: readonly (number | null)[]) =>
 /** Attempts without a number are left out. */
 const mean = (values: readonly (number | null)[]) =>
   sum(values) / values.filter((value) => value !== null).length
-const median = (values: readonly number[]) => {
-  const sorted = values.toSorted((a, b) => a - b)
-  const upper = sorted[Math.floor(sorted.length / 2)] ?? 0
-  return sorted.length % 2 ? upper : (upper + (sorted[sorted.length / 2 - 1] ?? 0)) / 2
-}
 const right = (attempts: readonly Attempt[]) =>
   attempts.filter((item) => item.result === 'correct').length
 const share = (attempts: readonly Attempt[]) =>
@@ -92,7 +87,6 @@ function round(run: Run, file: string, every: readonly Named[], kinds: readonly 
         thousands(mean(list.map((item) => item.outputTokens)), 1),
       ),
       line('Mean number of steps', (list) => mean(list.map((item) => item.turns)).toFixed(1)),
-      line('Median time', (list) => `${Math.round(median(list.map((item) => item.seconds)))} s`),
     ],
     kinds: kinds.map((kind) => {
       const tasks = run.tasks.filter((task) => task.kind === kind.id)
