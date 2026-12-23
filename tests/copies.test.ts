@@ -378,10 +378,10 @@ it('names locate when nothing was found and a picture is very large', async () =
   const of = await photo(texture(5)).png().toBuffer({})
   const first = await browserCopies(files, { of })
   expect(first.places).toEqual([])
-  expect(first.notes.join(' ')).toMatch(/9000 pixels long.*locate/)
+  expect(first.notes.join(' ')).toMatch(/9000 pixels with `locate`/)
   // The saved index still knows it.
   const again = await browserCopies(files, { index: first.index, of })
-  expect(again.notes.join(' ')).toContain('9000 pixels long')
+  expect(again.notes.join(' ')).toContain('9000 pixels')
 })
 
 it('says that a file holds a part of the picture that was asked for', async () => {
@@ -504,7 +504,7 @@ it('reads the list of frames of a stack once', async () => {
   ])
   expect(report.failed).toEqual([])
   expect(report.files).toHaveLength(120)
-  expect(report.notes[0]).toContain('stopped comparing frames')
+  expect(report.notes[0]).toContain('other frames were not compared')
   // The parts that hold one frame, and not the list of all frames again.
   expect(bytes / report.files.length / input.length).toBeLessThan(1)
 })
@@ -543,7 +543,7 @@ it('keeps a PDF without pictures apart from the files that it cannot read', asyn
     const first = await findCopies(photos, { index, of: b })
     expect(first.failed.map((f) => f.file)).toEqual(['broken.pdf'])
     expect(first.notes).toContainEqual(expect.stringMatching(/^No pictures in letter\.pdf\./))
-    expect(first.notes).toContainEqual(expect.stringContaining('covered 1 picture.'))
+    expect(first.notes).toContainEqual(expect.stringContaining('confirmed in 1 picture.'))
     const again = await findCopies(photos, { index, of: b })
     expect({ ...again, reused: 0 }).toEqual({ ...first, reused: 0 })
     expect(again.reused).toBe(3)

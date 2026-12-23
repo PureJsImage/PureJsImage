@@ -73,7 +73,7 @@ export function checkInput(files: unknown, options: CopyOptions & { of?: unknown
 }
 
 export const fileReuseNote =
-  'Reused results based on file name, size and modification time. Use a fresh index if a replacement or edit could keep all three.'
+  'Reused results by file name, size and time of change. Use a fresh index if an edit can keep them.'
 
 export type Listed = ImageInput | NamedInput
 export async function browserInput(item: Listed, i = 0) {
@@ -425,7 +425,7 @@ async function scanInputs(
         load,
         prepared,
         (file) => {
-          const message = `In ${file}, 12 pairs looked similar but did not qualify as copies. The search stopped comparing frames within this file. Equal frames are linked.`
+          const message = `In ${file}, 12 pairs looked similar but are not copies. Its other frames were not compared. Equal frames are linked.`
           if (catalog.notes.some((note) => note.message === message)) return
           catalog.notes.push({ file, message })
           report.notes.push(message)

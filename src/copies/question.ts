@@ -319,14 +319,14 @@ export async function lookup(
   }
   if (uncertain)
     notes.push(
-      `${uncertain} other ${uncertain === 1 ? 'picture has' : 'pictures have'} similar details, but the pixels do not agree. If you expected one of them, try a larger crop.`,
+      `${uncertain} other ${uncertain === 1 ? 'picture has' : 'pictures have'} similar details, but the pixels do not agree. A larger crop can settle it.`,
     )
   const unchecked = Math.max(0, count - done.size)
   if (unchecked) {
     const left = `${unchecked} ${settled ? 'weaker ' : ''}${unchecked === 1 ? 'candidate was' : 'candidates were'} not checked.`
     notes.push(
       settled
-        ? `The search stopped after ${misses} candidates in a row did not match. ${left} Set maxChecks to ${Math.min(1024, count)} to check more.`
+        ? `The search stopped after ${misses} misses in a row. ${left} Set maxChecks to ${Math.min(1024, count)} for more.`
         : `The search reached its limit of ${limit} checks. ${left} ${limit < 1024 ? `Set maxChecks to ${Math.min(1024, count)} to check more.` : 'Search a smaller collection.'}`,
     )
   }

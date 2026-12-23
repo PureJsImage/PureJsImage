@@ -4,8 +4,8 @@ import { ImageError } from '../errors.ts'
 import type { FormatPlatform } from '../inspect/formats.ts'
 import { withInput } from '../inspect/inspect.ts'
 import { previewImage } from '../inspect/preview.ts'
-import { type SelectionOptions, selectedDataset, selectPlane } from '../inspect/selection.ts'
-import type { ImageInput } from '../source.ts'
+import { selectedDataset, selectPlane } from '../inspect/selection.ts'
+import type { Source } from '../sheet/read.ts'
 import { features, type Gray, reduce } from './features.ts'
 import { around, type Matrix, placements, point } from './fit.ts'
 import { uncertain } from './isolated.ts'
@@ -129,7 +129,7 @@ const area = 20_000_000
  */
 export async function closerView(
   w: Picture,
-  { input, options }: { input: ImageInput; options: SelectionOptions },
+  { input, options }: Source,
   platform: FormatPlatform,
 ): Promise<Picture | undefined> {
   const { display, originalWidth: W = 0, originalHeight: H = 0 } = w

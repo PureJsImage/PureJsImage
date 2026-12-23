@@ -61,11 +61,11 @@ With `of`, the search follows links and lists matches in `files`.
 | `failed` | A `file`, or one picture (`name`) | Read `message` |
 | `unchecked` | Candidates after 128 or several misses | Set `maxChecks`, up to 1024 |
 
-Also read `notes`. The search can miss a tiny crop, a repeated pattern or a small part of a
-very large picture. Try a larger crop or [`locate`](locate.md).
+Also read `notes`. The search can miss a tiny crop, a repeated pattern or a small
+part of a big picture. Try a larger crop or [`locate`](locate.md).
 
-Use `locate` for a cutout on plain paper. On `unclear`, crop one object
-from the page. Search for that crop in the original with `of`.
+Use `locate` for a cutout on plain paper. On `unclear`, search for a crop
+of one object with `of`.
 
 ## Zoom into a figure in a PDF
 
