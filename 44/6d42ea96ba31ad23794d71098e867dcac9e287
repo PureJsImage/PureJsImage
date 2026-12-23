@@ -1,0 +1,40 @@
+tests/blocks-pages.test.ts
+  s_d2750c08c81ddb::t_611989de3038a8 150-185
+  s_d2750c08c81ddb::t_a9864128e25096 49-54,70-75,131-135,142-149
+src/blocks/despeckle/kernel.ts
+  s_d2750c08c81ddb::t_7831f91917048a 44-49
+src/blocks/evenLight/kernel.ts
+  s_d2750c08c81ddb::t_b51decfc250ed8 31-32,49,77-91,99,102
+src/blocks/flatten/kernel.ts
+  s_d2750c08c81ddb::t_84492dff728cf7 135,154,157
+src/blocks/pageFacts/kernel.ts
+  s_d2750c08c81ddb::t_475b4913bb33bb 34-46,76,89,96
+src/blocks/removeBorders/kernel.ts
+  s_d2750c08c81ddb::t_2780db24561845 28,83,86
+src/blocks/shared/page-warp.ts
+  s_d2750c08c81ddb::t_8be03d062145e9 98,103
+src/blocks/shared/page.ts
+  s_d2750c08c81ddb::t_ba1d5d9d7d16d4 53
+src/blocks/step.ts
+  s_d2750c08c81ddb::t_d65858826f107e 162
+src/blocks/straighten/kernel.ts
+  s_d2750c08c81ddb::t_e63edc3c72c9c7 27,36-37,41,43-44,68-69,71-78,102,117-125
+src/blocks/threshold/local.ts
+  s_d2750c08c81ddb::t_4dbc50c97d83a2 63,73-74
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "446d42ea96ba31ad23794d71098e867dcac9e287",
+  "prompts": {},
+  "sessions": {
+    "s_d2750c08c81ddb": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a055-52b5-70c1-9485-db75bf4b711c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
