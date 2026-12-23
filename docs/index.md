@@ -71,8 +71,8 @@ From `purejsimage`, for a model that looks at pictures. See [view.md](view.md).
 
 From `purejsimage`. See [find-copies.md](find-copies.md) and [locate.md](locate.md).
 
-- locate(part, in part whole): Where one picture lies in another: corners, scale, turn, share. Answers yes, no or unclear.
-- findCopies(folder or files, of index maxChecks maxEntriesPerFile onProgress signal): Groups of copies in photos, PDF pages and figures, PSD layers and TIFF pages. With `of`, every place of one picture.
+- locate(part, in part whole sheet): Where one picture lies in another: corners, scale, turn, share. Answers yes, no or unclear.
+- findCopies(folder or files, of index sheet maxChecks maxEntriesPerFile onProgress signal): Groups of copies in photos, PDF pages and figures, PSD layers and TIFF pages. With `of`, every place of one picture.
 - openImage(a).compare(with align tolerance): What changed between two pictures, and where. `align: 'auto'` for another size, crop or turn.
 - { file, page }, { file, dataset }, { file, at }: The address of a picture in a file. All functions take it and results give it.
 

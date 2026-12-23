@@ -49,7 +49,8 @@ console.log(failed, notes)
 
 The shell command prints the same report as JSON:
 `purejsimage copies photos --of detail.jpg --index photos.index`.
-Add `--max-checks 200` when a note says that candidates were not checked.
+Add `--max-checks 200` when a note says that candidates were not checked. Add `--sheet NEW.png`,
+or `sheet: true` in code for `report.sheet.bytes`, to see up to 20 places next to your picture.
 
 `places` starts with the closest agreement. Each `picture` is a [picture address](https://github.com/PureJsImage/PureJsImage/blob/main/docs/picture-addresses.md).
 A folder gives absolute paths. A list gives back the paths, bytes or files you passed.
