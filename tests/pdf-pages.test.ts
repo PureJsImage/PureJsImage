@@ -5,7 +5,7 @@ import { openPdfPages } from '../src/pdf-pages/index.ts'
 import { pdf, streamObject, twoPages } from './helpers/pdf.ts'
 import { examples, pageFile } from './helpers/pdf-page.ts'
 
-import { textFontFixture } from './text-font-fixture.ts'
+import { tableOffset, textFontFixture } from './text-font-fixture.ts'
 
 const plane = { displayAxes: ['x', 'y'], fixedIndices: [] } as const
 type Doc = Awaited<ReturnType<typeof openPdfPages>>
@@ -449,3 +449,83 @@ it('distinguishes substitute digits and letters at the same origin', async () =>
   }
   expect(seen.size).toBe(13)
 })
+
+const type3 =
+  '/Font<</A<</Type/Font/Subtype/Type3/FontMatrix[.001 0 0 .001 0 0]/FontBBox[0 0 600 700]/Encoding<</Differences[65 /A]>>/FirstChar 65/LastChar 65/Widths[600]/CharProcs<</A 5 0 R>>>>>>'
+it('replays a Type 3 stencil with the current color and position', async () => {
+  const p = await read(
+    pageFile('BT /A 20 Tf 10 20 Td (A) Tj 0 0 1 rg (A) Tj ET', type3, [
+      streamObject('', '600 0 0 0 600 700 d1 1 0 0 rg 0 0 400 700 re f'),
+    ]),
+  )
+  expect([p.at(11, 75), p.at(20, 75), p.at(23, 75)]).toEqual([0, white, 255])
+  expect(p.notes).toEqual([])
+})
+it('replays an inline image in a Type 3 glyph', async () => {
+  const p = await read(
+    pageFile('BT /A 20 Tf 10 20 Td (AA) Tj ET', type3, [
+      streamObject('', '600 0 d0 400 0 0 700 0 0 cm BI /W 1 /H 1 /CS /G /BPC 8 ID \x22 EI'),
+    ]),
+  )
+  expect([p.at(11, 75), p.at(23, 75)]).toEqual([0x222222, 0x222222])
+})
+it('warns when a form value may be missing from the saved appearance', async () => {
+  const p = await read(
+    pageFile(
+      '',
+      '',
+      [
+        streamObject('/Subtype/Form/BBox[0 0 20 20]', '/Tx BMC EMC'),
+        '<</Subtype/Widget/FT/Tx/Rect[0 0 20 20]/V(Alice)/AP<</N 5 0 R>>>>',
+      ],
+      '/Annots[6 0 R]',
+    ),
+  )
+  expect(p.notes[0]?.kind).toMatch(/form value/)
+  expect(p.notes[0]?.box).toEqual({ x: 0, y: 80, width: 20, height: 20 })
+})
+it('bounds long strings, recursive Type 3 text and huge glyphs', async () => {
+  const inputs = [
+    pageFile(`BT /A 10 Tf (${'A'.repeat(1000000)}) Tj ET`, fonts, boxes),
+    pageFile('BT /A 20 Tf (A) Tj ET', type3, [streamObject('', '600 0 d0 BT /A 12 Tf (A) Tj ET')]),
+    pageFile('BT /A 1000000000 Tf (A) Tj ET', fonts, boxes),
+  ]
+  for (const input of inputs) {
+    try {
+      expect((await read(input)).data.length).toBe(30000)
+    } catch (e) {
+      expect(e).toBeInstanceOf(ImageError)
+    }
+  }
+}, 1500)
+it('bounds a composite with 25 copies of a 4000 point contour', async () => {
+  const parts = [65535, 0, 0, 8, 8]
+  for (let i = 0; i < 25; i++) parts.push(i === 24 ? 3 : 35, 2, 0, 0)
+  const bytes = textFontFixture({
+    square: [Array.from({ length: 4000 }, (_, i) => [i % 8, i % 7] as const)],
+    composite: parts.flatMap((n) => [n >> 8, n & 255]),
+  })
+  new DataView(bytes.buffer).setUint16(tableOffset(bytes, 'maxp') + 6, 4000)
+  const page = await read(
+    pageFile('BT /A 16 Tf 10 20 Td (C) Tj ET', fonts, [
+      streamObject('', Buffer.from(bytes).toString('latin1')),
+    ]),
+  )
+  expect(page.notes[0]?.kind).toBe('Font Demo replaced')
+}, 1000)
+it('finishes 500 seeded changes to a cached Type 3 program', async () => {
+  let seed = 73829
+  for (let j = 0; j < 500; j++) {
+    const code = Array.from('600 0 d0 0 0 300 700 re f BI /W 1 /H 1 /CS /G /BPC 8 ID x EI')
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    code[seed % code.length] = String.fromCharCode(seed >>> 24)
+    try {
+      await read(
+        pageFile('BT /A 16 Tf 10 20 Td (AA) Tj ET', type3, [streamObject('', code.join(''))]),
+        { width: 8, limits: { maxWorkingBytes: 1 << 20 } },
+      )
+    } catch (e) {
+      if (!(e instanceof ImageError)) throw e
+    }
+  }
+}, 1500)

@@ -33,6 +33,8 @@ import {
   setInk,
 } from './state.ts'
 
+import { Procedures } from './type3.ts'
+
 export interface Leaf {
   node: Dict
   res: Dict
@@ -63,6 +65,7 @@ export async function program(
   const notes = new Map<string, Note>()
   file.budget.tokens = 4_000_000
   const visible = layers(file, root)
+  const procedures = new Procedures()
   const glyphs = new Glyphs()
   const fonts = new Map<Dict, PageFont>()
   const images = new Map<Stream, Map<Dict, Map<string, Picture>>>()
@@ -189,13 +192,21 @@ export async function program(
     if (d.has('Group')) note('Form group drawn without isolation', child.clip?.shape)
     await run([obj], dict(file.get(d.get('Resources')) ?? resources), child, depth + 1)
   }
-  async function run(sources: Stream[], resources: Dict, start: State, depth: number) {
+  async function run(
+    sources: Stream[],
+    resources: Dict,
+    start: State,
+    depth: number,
+    procedure?: Stream,
+  ) {
     bound(depth <= 24)
     budget.tokens -= 8 * (1 + sources.length)
     bound(budget.tokens > 0)
     if (sources.some((obj) => active.has(obj))) bad()
     for (const obj of sources) active.add(obj)
-    const lex = new Lexer(await joined(file, sources), budget)
+    const code = procedure && (await procedures.read(file, procedure, room))
+    let pos = 0
+    const lex = new Lexer(code ? new Uint8Array() : await joined(file, sources), budget)
     lex.room = 128 << 20
     const args: Value[] = [],
       stack: State[] = [],
@@ -241,7 +252,7 @@ export async function program(
             // A glyph of a Type 3 font paints with its own small program. Text modes do not apply.
             const matrix = multiply(m, procedure.matrix)
             const own = procedure.resources ?? resources
-            await run([procedure.content], own, { ...s, matrix }, depth + 1)
+            await run([procedure.content], own, { ...s, matrix }, depth + 1, procedure.content)
           } else if (outline?.length) {
             const at = x || y ? translate(m, -x, -y) : m
             const drawn = s.mode ? glyphPath(outline, at, s.flat, room) : undefined
@@ -264,9 +275,9 @@ export async function program(
     let steps = 0
     for (;;) {
       if (++steps % 256 === 1 && budget.turns.due) await budget.turns.next()
-      lex.skip()
-      if (lex.p >= lex.b.length) break
-      const v = lex.value()
+      if (!code) lex.skip()
+      if (code ? pos >= code.length : lex.p >= lex.b.length) break
+      const v = code ? (code[pos++] ?? null) : lex.value()
       if (!v || typeof v !== 'object' || !('op' in v)) {
         bound(args.length < 512)
         args.push(v)
@@ -399,7 +410,9 @@ export async function program(
         case 'Do': {
           const obj =
             op === 'BI'
-              ? inline(lex, file)
+              ? code
+                ? (stream(code[pos++]) ?? bad())
+                : inline(lex, file)
               : (stream(resource(file, resources, 'XObject', a)) ?? bad())
           if (!shown || !visible(obj.dict.get('OC'))) break
           const kind = op === 'BI' ? 'Image' : name(file.get(obj.dict.get('Subtype')))
@@ -538,6 +551,15 @@ export async function program(
         continue
       }
       if (!visible(obj.dict.get('OC'))) continue
+      if (name(file.get(d.get('Subtype'))) === 'Widget') {
+        const parent = file.get(d.get('Parent'))
+        const value = file.get(d.get('V') ?? (parent instanceof Map ? parent.get('V') : undefined))
+        if (value instanceof Uint8Array && value.length)
+          note(
+            'Check the form value in a PDF viewer. The saved appearance may be out of date.',
+            box,
+          )
+      }
       const fm = obj.dict.has('Matrix')
         ? multiply(identity, file.nums(obj.dict.get('Matrix'), 6))
         : identity
