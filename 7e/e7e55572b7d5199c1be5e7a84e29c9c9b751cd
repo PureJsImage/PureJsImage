@@ -1,0 +1,23 @@
+src/locate/features.ts
+  s_2e5ebeda0985de::t_e397619992dd38 383-397,403-404
+src/locate/fit.ts
+  s_2e5ebeda0985de::t_e28da14b73d4e0 1,67-68
+src/locate/index.ts
+  s_2e5ebeda0985de::t_12a2749f1d319a 2,110-113,121-122,125-132
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7ee7e55572b7d5199c1be5e7a84e29c9c9b751cd",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
