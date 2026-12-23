@@ -133,7 +133,13 @@ function concatenate([a, b, c, d, e, f]: Matrix, [g, h, i, j, k, l]: Matrix): Ma
   ]
 }
 
-function privateData(t: Table, dict: Dict, budget: WorkBudget) {
+function privateData(
+  t: Table,
+  dict: Dict,
+  budget: WorkBudget,
+):
+  | { local: CffIndex | undefined; defaultWidth: number | undefined; nominal: number | undefined }
+  | undefined {
   const pair = dict.get(18)
   if (!pair) return undefined
   const [size, offset] = pair
