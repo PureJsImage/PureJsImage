@@ -4,6 +4,7 @@ import {
   be16,
   be32,
   type CodingStyle,
+  checkHtMarker,
   parseCodingStyle,
   parseQuantization,
   parseRoiShift,
@@ -16,7 +17,7 @@ import type { Jpeg2000Subband } from './jpeg2000-tier1.ts'
 const maximumPackets = 4_194_304
 const maximumCodeBlocks = 4_194_304
 
-interface CodeBlockChunk {
+export interface CodeBlockChunk {
   readonly start: number
   readonly end: number
   readonly codingPasses: number
@@ -784,6 +785,32 @@ const parsePacketData = (
         block.lblock += 1
         if (block.lblock > 31) throw limitExceeded('JPEG 2000 Lblock exceeds safe packet length')
       }
+      if (tile.components[packet.component]?.style.ht) {
+        let prior = 0
+        for (const chunk of block.chunks) prior += chunk.codingPasses
+        if (prior + passes > 94)
+          throw invalidInput('HTJ2K pass count exceeds the coefficient precision')
+        // Finish any refinement segment begun in an earlier layer.
+        let remaining = passes
+        if (prior % 3) {
+          const count = Math.min(3 - (prior % 3), remaining)
+          const length = bits.read(block.lblock + floorLog2(count))
+          contributions.push({ block, length, codingPasses: count })
+          remaining -= count
+        }
+        if (!remaining) continue
+        // Leading placeholder sets share the cleanup length field.
+        const cleanup = remaining - ((remaining - 1) % 3)
+        const length = bits.read(block.lblock + floorLog2(cleanup))
+        if (length === 1) throw invalidInput('HTJ2K cleanup needs at least two bytes')
+        contributions.push({ block, length, codingPasses: cleanup })
+        if (remaining > cleanup) {
+          const refinement = remaining - cleanup
+          const length = bits.read(block.lblock + floorLog2(refinement))
+          contributions.push({ block, length, codingPasses: refinement })
+        }
+        continue
+      }
       const lengthBits = block.lblock + floorLog2(passes)
       const length = bits.read(lengthBits)
       if (length < 1) throw invalidInput('JPEG 2000 code-block contribution is empty')
@@ -851,6 +878,7 @@ export const parseCodestream = (
   const componentQuantizations = new Map<number, Quantization>()
   const tiles = new Map<number, Tile>()
   const blockCounter = { value: 0 }
+  let hasCap = false
   let sawEnd = false
 
   while (position + 2 <= data.byteLength) {
@@ -1065,6 +1093,8 @@ export const parseCodestream = (
           blockCounter,
         })
       if (partCount !== 0) tile.partCount = partCount
+      if (!hasCap && (size.capabilities & 0x4000 || tile.components.some((c) => c.style.ht)))
+        throw invalidInput('HTJ2K requires a Part 15 CAP marker')
       if (plt && (tile.style.sop || tile.style.eph))
         throw unsupportedOperation('JPEG 2000 PLT with SOP or EPH is unsupported')
       const consumed = parsePacketData(data, headerPosition, tileEnd, tile, plt)
@@ -1083,7 +1113,17 @@ export const parseCodestream = (
       position = tileEnd
       continue
     }
-    if (marker === 0xff64) {
+    if (marker === 0xff50 || marker === 0xff59) {
+      const segment = segmentPayload(data, position, data.byteLength)
+      checkHtMarker(marker, segment.payload)
+      if (marker === 0xff50) {
+        if (hasCap) throw invalidInput('Duplicate JPEG 2000 CAP marker')
+        hasCap = true
+      }
+      position = segment.end
+      continue
+    }
+    if (marker === 0xff64 || (marker === 0xff55 && hasCap)) {
       const segment = segmentPayload(data, position, data.byteLength)
       position = segment.end
       continue

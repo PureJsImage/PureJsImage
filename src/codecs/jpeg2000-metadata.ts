@@ -4,7 +4,7 @@ import { type ImageLimits, validateImageDimensions } from '../limits.ts'
 import { iccColorSpace } from '../metadata.ts'
 import { type ImageSource, readExactly } from '../source.ts'
 import { MAX_ICC_PROFILE_BYTES } from './icc-limits.ts'
-import { isJp2, signature } from './jpeg2000-signature.ts'
+import { isJp2, isRawHt, signature } from './jpeg2000-signature.ts'
 
 const maximumBoxes = 4096
 const maximumComponents = 16
@@ -114,6 +114,7 @@ interface Jp2Resolution {
 }
 
 export interface Jp2Header {
+  readonly mimeType?: 'image/jph' | 'image/jphc'
   readonly width: number
   readonly height: number
   readonly components: number
@@ -131,6 +132,7 @@ export interface Jp2Header {
 }
 
 interface MutableJp2Header {
+  unknownColor?: boolean
   width?: number
   height?: number
   components?: number
@@ -167,6 +169,7 @@ const parseImageHeaderBox = (data: Uint8Array, header: MutableJp2Header): void =
   if (view.getUint8(13) > 1) {
     throw invalidInput('JP2 intellectual-property flag is invalid')
   }
+  header.unknownColor = view.getUint8(12) === 1
   header.width = width
   header.height = height
   header.components = components
@@ -441,16 +444,72 @@ const parseJp2Header = async (
   if (!sawIhdr) throw invalidInput('JP2 header is missing ihdr')
 }
 
+// For an unspecified color space, follow the common 4:2:2 and 4:2:0
+// convention. Only the second and third components may be subsampled.
+const subsampledChroma = ({ components }: SizeMarker): boolean => {
+  const [y, u, v] = components
+  return (
+    components.length === 3 &&
+    y?.xSampling === 1 &&
+    y.ySampling === 1 &&
+    u?.xSampling === 2 &&
+    (u.ySampling === 1 || u.ySampling === 2) &&
+    v?.xSampling === 2 &&
+    v.ySampling === u.ySampling
+  )
+}
+
+export const rawCodestreamHeader = (
+  size: SizeMarker,
+  codestreamLength: number,
+  colorSpace?: Jp2ColorSpace,
+): Jp2Header => {
+  const count = size.components.length
+  const ht = (size.capabilities & 0x4000) !== 0
+  const space =
+    colorSpace ?? (count === 1 ? 'gray' : ht && subsampledChroma(size) ? 'sycc' : 'srgb')
+  const rgba = ht && count === 4 && colorSpace === undefined
+  if (!rgba && count !== (space === 'gray' ? 1 : 3))
+    throw unsupportedOperation(
+      `JPEG 2000 ${space} decoding does not support ${count} components. Use a container with channel definitions.`,
+    )
+  return {
+    ...(ht ? { mimeType: 'image/jphc' as const } : {}),
+    width: size.xSize - size.xOrigin,
+    height: size.ySize - size.yOrigin,
+    components: count,
+    bitDepths: size.components.map((c) => c.precision),
+    signed: size.components.map((c) => c.signed),
+    colorSpace: space,
+    channelMappings: size.components.map((_, component) => ({ component })),
+    channelDefinitions: size.components.map((_, channel) =>
+      channel === 3
+        ? { channel, type: 1, association: 0 }
+        : { channel, type: 0, association: channel + 1 },
+    ),
+    codestreamOffset: 0,
+    codestreamLength,
+  }
+}
+
 export const describeContainer = async (
   source: ImageSource,
   limits: ImageLimits,
 ): Promise<Jp2Header> => {
   if (source.size < signature.byteLength) throw truncatedInput('JP2 signature box is truncated')
   const signatureBytes = await readExactly(source, 0, signature.byteLength)
+  if (isRawHt(signatureBytes)) {
+    const length = be16(signatureBytes, 4)
+    if (length < 38 || length > 38 + maximumComponents * 3)
+      throw invalidInput('Invalid HTJ2K SIZ length')
+    const size = parseSizeMarker(await readExactly(source, 6, length - 2), limits)
+    return rawCodestreamHeader(size, source.size)
+  }
   if (!isJp2(signatureBytes)) throw invalidInput('JP2 signature box is invalid')
   const mutable: MutableJp2Header = { colors: [] }
   const boxCounter = { value: 1 }
   let position = signature.byteLength
+  let jph = false
   let sawFtyp = false
   let sawHeader = false
   let codestreamOffset: number | undefined
@@ -470,12 +529,14 @@ export const describeContainer = async (
         throw invalidInput('JP2 ftyp box has an invalid length')
       }
       const brand = fourcc(data, 0)
-      let compatible = brand === 'jp2 '
+      jph = brand === 'jph '
+      let compatible = brand === 'jp2 ' || jph
       for (let offset = 8; offset < data.byteLength; offset += 4) {
         if (fourcc(data, offset) === 'jp2 ') compatible = true
       }
       if (!compatible) throw unsupportedOperation(`JP2 brand ${brand} is unsupported`)
-      if (brand !== 'jp2 ') throw unsupportedOperation(`JPX/JPM brand ${brand} is unsupported`)
+      if (brand !== 'jp2 ' && brand !== 'jph ')
+        throw unsupportedOperation(`JPX/JPM brand ${brand} is unsupported`)
       sawFtyp = true
     } else if (box.type === 'jp2h') {
       if (!sawFtyp) throw invalidInput('JP2 header precedes ftyp')
@@ -566,13 +627,31 @@ export const describeContainer = async (
       throw invalidInput(`JP2 opacity channel association ${definition.association} is invalid`)
     }
   }
+  let colorSpace = color.colorSpace
+  if (
+    jph &&
+    mutable.unknownColor &&
+    components === 3 &&
+    !color.icc &&
+    !mutable.palette &&
+    codestreamLength >= 51
+  ) {
+    const header = await readExactly(source, codestreamOffset, 51)
+    if (
+      isRawHt(header) &&
+      be16(header, 4) === 47 &&
+      subsampledChroma(parseSizeMarker(header.subarray(6), limits))
+    )
+      colorSpace = 'sycc'
+  }
   return {
     width,
     height,
     components,
     bitDepths,
     signed,
-    colorSpace: color.colorSpace,
+    ...(jph ? { mimeType: 'image/jph' as const } : {}),
+    colorSpace,
     ...(color.icc ? { icc: color.icc } : {}),
     ...(mutable.palette ? { palette: mutable.palette } : {}),
     channelMappings,
@@ -618,6 +697,7 @@ export interface CodingStyle {
   readonly decompositionLevels: number
   readonly codeBlockWidthExponent: number
   readonly codeBlockHeightExponent: number
+  readonly ht: boolean
   readonly resetContexts: boolean
   readonly verticalCausal: boolean
   readonly segmentationSymbols: boolean
@@ -649,7 +729,11 @@ export const parseSizeMarker = (payload: Uint8Array, limits: ImageLimits): SizeM
   const tileXOrigin = view.getUint32(26)
   const tileYOrigin = view.getUint32(30)
   const count = view.getUint16(34)
-  if (capabilities > 2) {
+  if ((capabilities & 0xc000) === 0xc000)
+    throw unsupportedOperation(
+      'HTJ2K with Part 2 extensions is unsupported. Use the standard 5/3 or 9/7 wavelet.',
+    )
+  if ((capabilities & ~0x4000) > 2) {
     throw unsupportedOperation(`JPEG 2000 capabilities value ${capabilities} is unsupported`)
   }
   if (payload.byteLength !== 36 + count * 3) {
@@ -783,7 +867,10 @@ export const parseCodingStyle = (
   ) {
     throw unsupportedOperation('JPEG 2000 code-block dimensions are unsupported')
   }
-  if ((blockStyle & 0xc0) !== 0) throw invalidInput('JPEG 2000 reserved code-block flags are set')
+  if ((blockStyle & 0x80) !== 0)
+    throw unsupportedOperation(
+      'This decoder cannot switch block coders within one HTJ2K tile component. Use one coder per component.',
+    )
   if ((blockStyle & 0x15) !== 0) {
     throw unsupportedOperation(
       'JPEG 2000 arithmetic bypass, pass termination, and predictable termination styles are not implemented',
@@ -820,6 +907,7 @@ export const parseCodingStyle = (
       decompositionLevels,
       codeBlockWidthExponent,
       codeBlockHeightExponent,
+      ht: (blockStyle & 64) !== 0,
       resetContexts: (blockStyle & 0x02) !== 0,
       verticalCausal: (blockStyle & 0x08) !== 0,
       segmentationSymbols: (blockStyle & 0x20) !== 0,
@@ -1029,6 +1117,16 @@ export const validateContainerSize = (container: Jp2Header, size: SizeMarker): v
   }
 }
 
+export const checkHtMarker = (marker: number, payload: Uint8Array): void => {
+  if (marker === 0xff59) {
+    if (!payload.length || payload.length % 2)
+      throw invalidInput('Invalid JPEG 2000 CPF profile list')
+    return
+  }
+  if (payload.length !== 6 || be32(payload, 0) !== 0x20000)
+    throw unsupportedOperation('Expected a JPEG 2000 CAP marker for Part 15 alone')
+}
+
 const inspectCodestreamHeader = async (
   source: ImageSource,
   container: Jp2Header,
@@ -1041,6 +1139,7 @@ const inspectCodestreamHeader = async (
     throw invalidInput('JPEG 2000 SOC marker is missing')
   }
   let position = start + 2
+  let hasCap = false
   let markerCount = 1
   let size: SizeMarker | undefined
   let defaultStyle: CodingStyle | undefined
@@ -1072,6 +1171,12 @@ const inspectCodestreamHeader = async (
     if (marker === 0xff51) {
       if (size) throw invalidInput('JPEG 2000 contains duplicate SIZ markers')
       size = parseSizeMarker(payload, limits)
+    } else if (marker === 0xff50 || marker === 0xff59) {
+      checkHtMarker(marker, payload)
+      if (marker === 0xff50) {
+        if (hasCap) throw invalidInput('Duplicate JPEG 2000 CAP marker')
+        hasCap = true
+      }
     } else if (marker === 0xff52) {
       if (!size) throw invalidInput('JPEG 2000 COD precedes SIZ')
       if (defaultStyle) throw invalidInput('JPEG 2000 contains duplicate main COD markers')
@@ -1146,6 +1251,8 @@ const inspectCodestreamHeader = async (
   const quantizations = size.components.map(
     (_, component) => componentQuantizations.get(component) ?? defaultQuantization,
   )
+  if (!hasCap && (size.capabilities & 0x4000 || styles.some((style) => style.ht)))
+    throw invalidInput('HTJ2K requires a Part 15 CAP marker')
   const reversibleTransform = styles.every((style) => style.reversible)
   const unquantized = quantizations.every((quantization) => quantization.style === 0)
   return {
@@ -1175,7 +1282,7 @@ export const jpeg2000MetadataFor = (inspection: Jpeg2000Inspection): ImageMetada
     width: inspection.container.width,
     height: inspection.container.height,
     format: 'jp2',
-    mimeType: 'image/jp2',
+    mimeType: inspection.container.mimeType ?? 'image/jp2',
     hasAlpha: layout.alphaChannel !== undefined,
     colorSpace:
       inspection.container.colorSpace === 'gray'

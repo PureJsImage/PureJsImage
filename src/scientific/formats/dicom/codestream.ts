@@ -86,11 +86,15 @@ const storedBitMask = (bitsStored: number, bitsAllocated: 8 | 16): number => {
   return (1 << bitsStored) - 1
 }
 
+const losslessJ2k = ({ encoding }: DicomPixelDescription): boolean =>
+  encoding === 'jpeg2000-lossless' ||
+  encoding === 'htj2k-lossless' ||
+  encoding === 'htj2k-lossless-rpcl'
+
 const checkPrecision = (precision: number, description: DicomPixelDescription): void => {
   if (precision === description.bitsStored) return
   // Archives that repack images often code all allocated bits. The unused ones are masked away.
-  const lossless =
-    description.encoding === 'jpeg-lossless-sv1' || description.encoding === 'jpeg2000-lossless'
+  const lossless = description.encoding === 'jpeg-lossless-sv1' || losslessJ2k(description)
   if (lossless && precision === description.bitsAllocated) return
   throw invalidInput(
     `DICOM compressed precision ${precision} does not match Bits Stored ${description.bitsStored}`,
@@ -226,7 +230,14 @@ export const decodeDicomJpeg2000Frame = (
   description: DicomPixelDescription,
   limits: Readonly<DicomLimits>,
 ): Uint8Array => {
+  const ht = description.encoding.startsWith('htj2k')
   const decoded = decodeJpeg2000NativeGrayFrame(encoded, {
+    ...(ht
+      ? {
+          requireHt:
+            description.encoding === 'htj2k-lossless-rpcl' ? ('rpcl' as const) : ('ht' as const),
+        }
+      : {}),
     ...jpegLimits(limits),
     allowTrailingBytes: true,
   })
@@ -239,7 +250,7 @@ export const decodeDicomJpeg2000Frame = (
   if (decoded.signed !== (description.pixelRepresentation === 'signed')) {
     throw invalidInput('DICOM JPEG 2000 signedness does not match Pixel Representation')
   }
-  if (description.encoding === 'jpeg2000-lossless') {
+  if (losslessJ2k(description)) {
     if (!decoded.reversibleTransform) {
       throw invalidInput(
         'DICOM JPEG 2000 Lossless transfer syntax contains an irreversible component transform',

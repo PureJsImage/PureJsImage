@@ -71,6 +71,9 @@ export const rleLosslessUid = '1.2.840.10008.1.2.5'
 export const jpegBaseline8BitUid = '1.2.840.10008.1.2.4.50'
 export const jpegLosslessSv1Uid = '1.2.840.10008.1.2.4.70'
 export const jpeg2000LosslessUid = '1.2.840.10008.1.2.4.90'
+export const htj2kLosslessUid = '1.2.840.10008.1.2.4.201'
+export const htj2kLosslessRpclUid = '1.2.840.10008.1.2.4.202'
+export const htj2kUid = '1.2.840.10008.1.2.4.203'
 export const jpeg2000Uid = '1.2.840.10008.1.2.4.91'
 
 export const dicomValueRepresentations = Object.freeze([

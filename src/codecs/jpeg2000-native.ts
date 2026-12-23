@@ -5,14 +5,14 @@ import {
   validateImageDimensions,
   validateInputSize,
 } from '../limits.ts'
-import type { SizeMarker } from './jpeg2000-metadata.ts'
-import { parseCodestream, type ParsedCodestream } from './jpeg2000-packets.ts'
 import {
-  nativeGraySample,
   componentValueAt,
-  reconstructTile,
+  nativeGraySample,
   quantStep,
+  reconstructTile,
 } from './jpeg2000-decode.ts'
+import type { SizeMarker } from './jpeg2000-metadata.ts'
+import { type ParsedCodestream, parseCodestream } from './jpeg2000-packets.ts'
 
 export interface Jpeg2000LosslessQualification {
   readonly reversibleTransform: boolean
@@ -46,12 +46,16 @@ export const qualifyJpeg2000Codestream = (
           for (const block of band.blocks) {
             if (!block.included) continue
             let codingPasses = 0
-            for (const chunk of block.chunks) codingPasses += chunk.codingPasses
-            if (
-              codingPasses < expectedJpeg2000CodingPasses(codedMagnitudeBits, block.zeroBitPlanes)
-            ) {
-              completeCodingPasses = false
+            let lastCleanup = 0
+            for (const chunk of block.chunks) {
+              if (component.style.ht && codingPasses % 3 === 0 && chunk.end > chunk.start) {
+                lastCleanup = codingPasses + chunk.codingPasses
+              }
+              codingPasses += chunk.codingPasses
             }
+            const required = expectedJpeg2000CodingPasses(codedMagnitudeBits, block.zeroBitPlanes)
+            if (component.style.ht ? lastCleanup < Math.max(1, required) : codingPasses < required)
+              completeCodingPasses = false
           }
         }
       }
@@ -111,6 +115,7 @@ export const decodeJpeg2000NativeGrayFrame = (
        * with `message` at its SIZ marker, before any tile is read.
        */
       readonly requireLayout?: Jpeg2000GrayLayout
+      readonly requireHt?: 'ht' | 'rpcl'
     }
   > = {},
 ): Jpeg2000NativeGrayFrame => {
@@ -126,6 +131,14 @@ export const decodeJpeg2000NativeGrayFrame = (
       : { requireReversible: options.requireBitPreserving }),
     ...(layout === undefined ? {} : { checkSize: (size: SizeMarker) => checkLayout(size, layout) }),
   })
+  if (options.requireHt) {
+    for (const tile of parsed.tiles) {
+      if (!tile.components[0]?.style.ht)
+        throw invalidInput('DICOM HTJ2K requires HT coding in every tile')
+      if (options.requireHt === 'rpcl' && tile.style.progression !== 2)
+        throw invalidInput('DICOM HTJ2K Lossless RPCL requires RPCL progression')
+    }
+  }
   const specification = parsed.size.components[0]
   if (parsed.size.components.length !== 1 || specification === undefined) {
     throw unsupportedOperation(

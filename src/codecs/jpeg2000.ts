@@ -1,11 +1,11 @@
 import type { ImageCodec } from '../codec.ts'
-import { isJp2 } from './jpeg2000-signature.ts'
+import { isJpeg2000 } from './jpeg2000-signature.ts'
 
 export const jpeg2000Codec: ImageCodec = {
   format: 'jp2',
-  mimeTypes: ['image/jp2'],
+  mimeTypes: ['image/jp2', 'image/jph', 'image/jphc'],
   minimumBytes: 12,
-  detect: isJp2,
+  detect: isJpeg2000,
   async metadata(source, limits) {
     const { readJpeg2000Metadata } = await import('./jpeg2000-metadata.ts')
     return readJpeg2000Metadata(source, limits)

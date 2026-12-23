@@ -2,6 +2,9 @@ import { invalidInput, unsupportedOperation } from '../../../errors.ts'
 import {
   encapsulatedUncompressedExplicitVrLittleEndianUid,
   explicitVrLittleEndianUid,
+  htj2kLosslessRpclUid,
+  htj2kLosslessUid,
+  htj2kUid,
   implicitVrLittleEndianUid,
   jpeg2000LosslessUid,
   jpeg2000Uid,
@@ -19,6 +22,9 @@ export type DicomTransferSyntaxKind =
   | 'jpeg-lossless-sv1'
   | 'jpeg2000-lossless'
   | 'jpeg2000'
+  | 'htj2k-lossless'
+  | 'htj2k-lossless-rpcl'
+  | 'htj2k'
 
 export interface DicomTransferSyntax {
   readonly uid: string
@@ -167,5 +173,8 @@ export const resolveDicomTransferSyntax = (uid: string): DicomTransferSyntax => 
   if (uid === jpegLosslessSv1Uid) return jpegLosslessSv1
   if (uid === jpeg2000LosslessUid) return jpeg2000Lossless
   if (uid === jpeg2000Uid) return jpeg2000
+  if (uid === htj2kLosslessUid) return { ...jpeg2000Lossless, uid, kind: 'htj2k-lossless' }
+  if (uid === htj2kLosslessRpclUid) return { ...jpeg2000Lossless, uid, kind: 'htj2k-lossless-rpcl' }
+  if (uid === htj2kUid) return { ...jpeg2000, uid, kind: 'htj2k' }
   throw unsupportedOperation(`DICOM transfer syntax ${uid} is unsupported`)
 }

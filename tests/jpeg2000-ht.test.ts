@@ -1,0 +1,217 @@
+import { readFileSync } from 'node:fs'
+import { expect, it } from 'vitest'
+import { createJpeg2000CodestreamDecoder, jpeg2000Codec } from '../src/codec-entries/jpeg2000.ts'
+import { ImageError } from '../src/errors.ts'
+import { createNodeImageLibrary } from '../src/node-image.ts'
+import { jp2Reader } from '../src/scientific/readers/jp2.ts'
+import { MemorySource } from '../src/source.ts'
+
+const fixture = (name: string) => readFileSync(`tests/fixtures/htj2k/${name}`)
+const images = createNodeImageLibrary([jpeg2000Codec])
+const pixels = async (data: Uint8Array) => (await (await images.open(data)).toRaw()).data
+const hex = (s: string) => Buffer.from(s, 'hex')
+
+it('reconstructs lossless HT tiles and crops across both tile boundaries', async () => {
+  const input = fixture('tiles.jhc')
+  const picture = await images.open(input)
+  expect(await picture.metadata()).toMatchObject({ width: 37, height: 35, mimeType: 'image/jphc' })
+  const source = Uint8Array.from(
+    { length: 37 * 35 * 3 },
+    (_, i) => 17 * i + 53 * Math.floor(i / 111) + Math.floor((i * i) / 173),
+  )
+  expect([...(await picture.toRaw()).data]).toEqual([...source])
+  const crop = await picture.crop({ x: 23, y: 23, width: 2, height: 2 }).toRaw()
+  const p = (23 * 37 + 23) * 3
+  expect([...crop.data]).toEqual([...source.slice(p, p + 6), ...source.slice(p + 111, p + 117)])
+})
+
+it('reads JPH, a CPF profile and a reduced resolution', async () => {
+  const input = fixture('tiny.jhc')
+  const header = hex(
+    '0000000c6a5020200d0a870a00000014667479706a706820000000006a7068200000002d6a703268000000166968647200000002000000020001070700000000000f636f6c7201000000000011000000006a703263',
+  )
+  const jph = Buffer.concat([header, input])
+  expect(await (await images.open(jph)).metadata()).toMatchObject({ mimeType: 'image/jph' })
+  expect([...(await pixels(jph))]).toEqual([1, 2, 3, 4])
+  const cod = input.indexOf(hex('ff52'))
+  const raw = Buffer.concat([input.subarray(0, cod), hex('ff5900040000'), input.subarray(cod)])
+  expect([...(await pixels(raw))]).toEqual([1, 2, 3, 4])
+  const output: number[] = []
+  for await (const block of createJpeg2000CodestreamDecoder(raw).decode({ scaleDenominator: 2 }))
+    output.push(...block.data)
+  expect(output).toEqual([3])
+})
+
+it('matches OpenJPEG 2.5.4 within one on irreversible RGB samples', async () => {
+  const expected = fixture('lossy.raw')
+  const data = await pixels(fixture('lossy.jhc'))
+  expect(data.length).toBe(expected.length)
+  let error = 0
+  for (let i = 0; i < data.length; i++)
+    error = Math.max(error, Math.abs((data[i] ?? 0) - (expected[i] ?? 0)))
+  expect(error).toBeLessThanOrEqual(1)
+})
+
+const signed = async (input: Buffer) => {
+  const doc = await jp2Reader.open({ primary: { id: 'primary', source: new MemorySource(input) } })
+  const dataset = await doc.openDataset('image')
+  const result: number[] = []
+  for await (const block of dataset.readPlane({ displayAxes: ['x', 'y'], fixedIndices: [] })) {
+    const view = new DataView(block.data.buffer, block.data.byteOffset, block.data.byteLength)
+    for (let i = 0; i < view.byteLength; i += 2) result.push(view.getInt16(i))
+  }
+  return result
+}
+
+it('keeps the original 12-bit signed samples', async () => {
+  expect(await signed(fixture('signed.jhc'))).toEqual(
+    Array.from({ length: 31 * 32 }, (_, i) => ((i * 121) % 4096) - 2048),
+  )
+})
+
+// OpenJPH, signed 2 by 2 with no decomposition. The cleanup for
+// [2, 0, 0, -3] is ea0ad300. Start it one bit plane higher to exercise
+// refinement. The two and three pass outputs were checked with OpenJPEG.
+const packet = (payload: string, layers = 1) => {
+  const header = hex(
+    'ff4fff5100294000000000020000000200000000000000000000000200000002000000000000000000018f0101ff500008000200000007ff52000c00020001000004044001ff5c00042078ff90000a0000000000000001ff93',
+  )
+  header.writeUInt16BE(layers, header.indexOf(hex('ff52')) + 6)
+  header.writeUInt32BE(14 + payload.length / 2, header.length - 8)
+  return Buffer.concat([header, hex(payload), hex('ffd9')])
+}
+
+it('decodes significance signs, reverse refinement bits and empty segments', async () => {
+  expect(await signed(packet('c0019080ea0ad30007'))).toEqual([5, 1, -1, -7])
+  expect(await signed(packet('c001c420ea0ad3000102'))).toEqual([4, 0, 1, -7])
+  expect(await signed(packet('c001c400ea0ad300'))).toEqual([5, 0, 0, -7])
+  // The same refinement bytes split after the first pass.
+  expect(await signed(packet('c0019080ea0ad30001c202', 2))).toEqual([4, 0, 1, -7])
+  expect(await signed(packet('c00100'))).toEqual([0, 0, 0, 0])
+})
+
+it('uses the final cleanup after placeholder passes or an earlier HT set', async () => {
+  expect(await signed(packet('c001d100ea0ad300'))).toEqual([2, 0, 0, -3])
+  // The first set ends with two empty refinement passes. The next
+  // layer adds a cleanup at plane zero.
+  expect(await signed(packet('c001c400ea0ad300c8ea0ad300', 2))).toEqual([2, 0, 0, -3])
+})
+
+it('selects MQ or HT coding for each tile', async () => {
+  const ht = fixture('tiny.jhc')
+  ht.writeUInt32BE(4, 8)
+  const classic = readFileSync('tests/fixtures/dicom/lossless-gray8.j2k')
+  const sot = classic.indexOf(hex('ff90'))
+  const tile = classic.subarray(sot, sot + 12)
+  const styles = classic.subarray(classic.indexOf(hex('ff52')), classic.indexOf(hex('ff64')))
+  tile.writeUInt16BE(1, 4)
+  tile.writeUInt32BE(tile.readUInt32BE(6) + styles.length, 6)
+  const mixed = Buffer.concat([ht.subarray(0, -2), tile, styles, classic.subarray(sot + 12)])
+  expect([...(await pixels(mixed))]).toEqual([1, 2, 0, 127, 3, 4, 128, 255])
+})
+
+it('rejects a missing CAP and a cleanup shorter than its suffix', async () => {
+  const b = fixture('tiny.jhc')
+  b[b.indexOf(hex('ff50')) + 1] = 0x64
+  await expect(pixels(b)).rejects.toThrow(/CAP/)
+  await expect(signed(packet('c00120ea0ad3ff'))).rejects.toThrow(/cleanup/)
+})
+
+it('finishes 512 seeded damaged streams with pixels or an ImageError', async () => {
+  const inputs = [
+    fixture('tiny.jhc'),
+    fixture('signed.jhc'),
+    packet('c001c420ea0ad3000102'),
+    fixture('lossy.jhc'),
+  ]
+  let seed = 991
+  const random = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    return seed
+  }
+  for (let i = 0; i < 512; i++) {
+    const input = Buffer.from(inputs[i % inputs.length] ?? [])
+    const pos = random() % input.length
+    input[pos] = (input[pos] ?? 0) ^ (1 << (random() >>> 29))
+    try {
+      const decoder = createJpeg2000CodestreamDecoder(
+        i % 7 === 0 ? input.subarray(0, pos) : input,
+        { maxWidth: 128, maxHeight: 128 },
+      )
+      for await (const block of decoder.decode()) block.release?.()
+    } catch (error) {
+      expect(error).toBeInstanceOf(ImageError)
+    }
+  }
+}, 3000)
+
+it('uses subsampled chroma when the JPH color is unknown', async () => {
+  const data = fixture('yuv.jph')
+  expect((await (await images.open(data)).metadata()).colorSpace).toBe('sYCC')
+  expect([...(await pixels(data))]).toEqual([
+    11, 10, 10, 41, 40, 40, 197, 202, 202, 251, 255, 255, 24, 23, 23, 51, 50, 50, 156, 161, 161, 36,
+    41, 41,
+  ])
+  const raw = data.subarray(data.indexOf(hex('ff4fff51')))
+  expect(await pixels(raw)).toEqual(await pixels(data))
+})
+
+it('decodes the one-bit low band without decomposition', async () => {
+  // OpenJPH 0.33.0 with bitspersample=1 and resolutions=1.
+  const stream = hex(
+    'ff4fff510029400000000003000000020000000000000000000000030000000200000000000000000001000101ff500008000200000000ff52000c00020001000004044001ff5c00042000ff90000a0000000000130001ff93e40097b400ffd9',
+  )
+  expect([...(await pixels(stream))]).toEqual([255, 0, 255, 0, 0, 255])
+})
+
+it('identifies raw HT photos and signed arrays without a filename', async () => {
+  const { inspect } = await import('../src/inspect/index.ts')
+  expect(await inspect(fixture('tiles.jhc'))).toMatchObject({
+    reader: { id: 'purejsimage/codecs/jp2' },
+  })
+  expect(await inspect(fixture('signed.jhc'))).toMatchObject({ reader: { id: 'purejsimage/jp2' } })
+})
+
+it('rejects Part 2 transforms and mixed blocks within one component', async () => {
+  const part2 = fixture('tiny.jhc')
+  part2.writeUInt16BE(0xc0a0, 6)
+  await expect(pixels(part2)).rejects.toMatchObject({ code: 'UNSUPPORTED_OPERATION' })
+  const mixed = fixture('tiny.jhc')
+  mixed[mixed.indexOf(hex('ff52')) + 12] = 0xc0
+  await expect(pixels(mixed)).rejects.toMatchObject({ code: 'UNSUPPORTED_OPERATION' })
+})
+
+it('uses the entire signed range for display while keeping native measurements', async () => {
+  const stream = fixture('signed.jhc')
+  expect([...(await pixels(stream))]).toEqual(
+    Array.from({ length: 31 * 32 }, (_, i) => Math.round((((i * 121) % 4096) * 255) / 4095)),
+  )
+})
+
+it('checks 512 seeded mutations of a JPH container and its packets', async () => {
+  const source = fixture('yuv.jph')
+  let seed = 25
+  for (let i = 0; i < 512; i++) {
+    const data = Buffer.from(source)
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    const pos = seed % data.length
+    data[pos] = (data[pos] ?? 0) ^ (1 << (seed >>> 29))
+    try {
+      await pixels(data)
+    } catch (error) {
+      expect(error).toBeInstanceOf(ImageError)
+    }
+  }
+}, 3000)
+
+it('keeps the fourth component in the raw HTJ2K decoder', async () => {
+  // OpenJPH 0.33.0, 3 by 2 RGBA, bytes 0 through 23, one resolution.
+  const stream = hex(
+    'ff4fff510032400000000003000000020000000000000000000000030000000200000000000000000004070101070101070101070101ff500008000200000000ff52000c00020001010004044001ff5c00042040ff64001700014f70656e4a50482056657220302e33332e302eff90000a0000000000390001ff93c05600fdf2fa6ebbfa000000f9b600c04ac002fdb400c04802fdb400c05600f9f0f86c3afa000000f9b600ffd9',
+  )
+  const result: number[] = []
+  for await (const block of createJpeg2000CodestreamDecoder(stream).decode())
+    result.push(...block.data)
+  expect(result).toEqual(Array.from({ length: 24 }, (_, i) => i))
+  expect([...(await pixels(stream))]).toEqual(result)
+})

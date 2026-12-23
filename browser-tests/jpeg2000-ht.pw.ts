@@ -1,0 +1,25 @@
+import { readFile } from 'node:fs/promises'
+import { expect, test } from '@playwright/test'
+import { loadBundles } from './load-bundles.ts'
+
+declare const browserImages: typeof import('../src/browser.ts')
+declare const jp2: typeof import('../src/codec-entries/jpeg2000.ts')
+
+test('decodes a crop across four HTJ2K tiles', async ({ page }) => {
+  await loadBundles(page, { browserImages: 'src/browser.ts', jp2: 'src/codec-entries/jpeg2000.ts' })
+  const result = await page.evaluate(
+    async (bytes) => {
+      const images = browserImages.createImageLibrary([jp2.jpeg2000Codec])
+      const image = await images.open(Uint8Array.from(bytes))
+      const crop = await image.crop({ x: 23, y: 23, width: 2, height: 2 }).toRaw()
+      return [...crop.data]
+    },
+    [...(await readFile('tests/fixtures/htj2k/tiles.jhc'))],
+  )
+  const source = Uint8Array.from(
+    { length: 37 * 35 * 3 },
+    (_, i) => 17 * i + 53 * Math.floor(i / 111) + Math.floor((i * i) / 173),
+  )
+  const p = (23 * 37 + 23) * 3
+  expect(result).toEqual([...source.slice(p, p + 6), ...source.slice(p + 111, p + 117)])
+})

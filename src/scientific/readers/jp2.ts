@@ -4,7 +4,7 @@ import {
   jpeg2000MetadataFor,
   validateContainerSize,
 } from '../../codecs/jpeg2000-metadata.ts'
-import { isJp2 } from '../../codecs/jpeg2000-signature.ts'
+import { isJpeg2000 } from '../../codecs/jpeg2000-signature.ts'
 import { defaultImageLimits, validateImageDimensions, validateInputSize } from '../../limits.ts'
 import { type RasterBlock, rasterSampleBytes } from '../../raster.ts'
 import { bindImageSourceSignal, readExactly } from '../../source.ts'
@@ -25,8 +25,8 @@ export const jp2ReaderDescriptor: ScientificReaderDescriptor = Object.freeze({
   id: 'purejsimage/jp2',
   version: '1.2.0',
   format: 'JPEG 2000 / JP2',
-  extensions: Object.freeze(['jp2']),
-  mediaTypes: Object.freeze(['image/jp2']),
+  extensions: Object.freeze(['jp2', 'jph', 'jhc', 'j2c']),
+  mediaTypes: Object.freeze(['image/jp2', 'image/jph', 'image/jphc']),
   capabilities: Object.freeze({
     resources: 'single',
     datasets: 'single',
@@ -38,15 +38,15 @@ export const jp2ReaderDescriptor: ScientificReaderDescriptor = Object.freeze({
 
 export const jp2Reader: ScientificReader = {
   descriptor: jp2ReaderDescriptor,
-  matchesHeader: isJp2,
+  matchesHeader: isJpeg2000,
   async probe({ primary, signal }) {
     const { extensions, mediaTypes } = jp2ReaderDescriptor
     const match =
       primary.source.size >= 12 &&
-      isJp2(await readExactly(bindImageSourceSignal(primary.source, signal), 0, 12))
+      isJpeg2000(await readExactly(bindImageSourceSignal(primary.source, signal), 0, 12))
     return {
       confidence: match ? (resourceHasHint(primary, extensions, mediaTypes) ? 0.6 : 0.5) : 0,
-      reason: match ? 'JP2 signature' : 'No JP2 signature',
+      reason: match ? 'JPEG 2000 signature' : 'No JPEG 2000 signature',
     }
   },
   async open(context) {
@@ -71,7 +71,8 @@ export const jp2Reader: ScientificReader = {
         : 'uint8'
     const pixelBytes = channels * rasterSampleBytes(sampleType)
     validateImageDimensions(width, height, 1, limits, pixelBytes)
-    const reference = await jp2Map(input, width, height)
+    const reference =
+      container.codestreamOffset === 0 ? undefined : await jp2Map(input, width, height)
     const colors = ['red', 'green', 'blue'] as const
     const grayBits = bitDepths[0] ?? 8
     const deepColor =

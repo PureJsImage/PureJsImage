@@ -7,6 +7,8 @@ All notable changes to PureJsImage are documented in this file.
 ### Added
 
 - Read figures and scanned pages from PDFs with `inspect`, `convert`, `preview` and `openImage`. See [PDF pictures](docs/pdf.md).
+- Read [HTJ2K](docs/htj2k.md) pictures in JPH files, raw streams and monochrome DICOM frames.
+  This decoder is experimental.
 
 ### Changed
 
