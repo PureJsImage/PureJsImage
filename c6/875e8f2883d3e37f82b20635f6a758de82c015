@@ -1,0 +1,47 @@
+browser-tests/picture-tools.pw.ts
+  s_2e5ebeda0985de::t_b7ac475d172291 242-244
+docs-astro/src/scripts/pictures/panels.ts
+  s_2e5ebeda0985de::t_3a35b6263431df 105-109,119
+docs/block-reference.md
+  s_2e5ebeda0985de::t_59b01dc953bc75 46
+src/blocks/compare/block.ts
+  s_2e5ebeda0985de::t_283d6ea07015dd 41
+src/blocks/compare/marks.ts
+  s_2e5ebeda0985de::t_808310de37701b 1-55
+src/blocks/compare/near.ts
+  s_cf597d37beeb63::t_cceba5da9b4ddd 1-39
+src/blocks/compare/noise.ts
+  s_2e5ebeda0985de::t_dd698e899fdfa7 1,4-5,15-18,56-77,234,241-246,288,291,318,334-348,350-447,449
+src/blocks/compare/places.ts
+  s_2e5ebeda0985de::t_96e5f486509b67 2-3,155-207,220-221,267,270-276,278,284,299,304-314,316,334-339
+src/blocks/compare/report.ts
+  s_2e5ebeda0985de::t_1153c5ec4a57a5 27-35,37-38,44,51-53
+src/blocks/compare/scan.ts
+  s_2e5ebeda0985de::t_b327d0ec68dacd 44,54-56
+tests/compare-marks.test.ts
+  s_2e5ebeda0985de::t_29da0d1773f6f7 1-121
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c6875e8f2883d3e37f82b20635f6a758de82c015",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    },
+    "s_cf597d37beeb63": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a309-6fdd-7a43-ab33-55d5ebe9b104",
+        "model": "gpt-6.1-terra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
