@@ -172,6 +172,11 @@ export async function lookup(
     misses = 0
   const expanded: string[] = []
   let uncertain = 0
+  // A collection too large for thumbnail matching can have many
+  // scans with the same layout. Their corner scores can be close
+  // around the usual cutoff. Check strong leads through the first
+  // 32 candidates when the index has saved page views.
+  const scans = !hints && catalog.blocks.some((block) => block.views)
   let settled = false
   while (done.size < limit) {
     throwIfAborted(options.signal)
@@ -183,7 +188,9 @@ export async function lookup(
     if (
       preferred === undefined &&
       options.maxChecks === undefined &&
-      ((count > 32 && misses >= (places.length >= 5 ? 10 : places.length ? 2 : 20)) ||
+      ((count > 32 &&
+        misses >= (places.length >= 5 ? 10 : places.length ? 2 : 20) &&
+        !(scans && done.size < 32 && Number(scores[id]) >= 100)) ||
         // In a larger collection, a few chance corner matches give little evidence.
         (!places.length &&
           catalog.count - removed.size >= 128 &&
