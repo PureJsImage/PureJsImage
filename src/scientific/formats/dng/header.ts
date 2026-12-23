@@ -14,7 +14,13 @@ export async function isDng(source: ImageSource, options: AbortOptions) {
   if (view.getUint16(2, le) !== 42) return false
   const offset = view.getUint32(4, le)
   if (offset < 8 || offset + 2 > source.size) return false
-  const bytes = await source.read(offset, Math.min(16384, source.size - offset), options)
+  const count = await source.read(offset, 2, options)
+  const entries = new DataView(count.buffer, count.byteOffset, 2).getUint16(0, le)
+  const bytes = await source.read(
+    offset,
+    Math.min(16384, 2 + 12 * entries, source.size - offset),
+    options,
+  )
   const d = new DataView(bytes.buffer, bytes.byteOffset, bytes.length)
   const end = 2 + 12 * d.getUint16(0, le)
   for (let i = 2; i + 12 <= Math.min(end, bytes.length); i += 12)
@@ -124,7 +130,7 @@ export async function header(source: ImageSource, options: AbortOptions) {
   )
     throw invalidInput('Invalid DNG active area, default crop or orientation.')
   const cfa = await numbers(raw, 33422)
-  const blackLevel = await numbers(raw, 50714, [0], 4096)
+  const blackLevel = await numbers(raw, 50714, channels === 3 ? [0, 0, 0] : [0], 4096)
   const whiteLevel = await numbers(raw, 50717, [float ? 1 : 2 ** bits - 1], 3)
   const blackRepeat = await numbers(raw, 50713, [1, 1], 2)
   const cfaRepeat = await numbers(raw, 33421, [], 2)

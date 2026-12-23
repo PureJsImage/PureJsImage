@@ -18,7 +18,7 @@ interface Region extends AbortOptions {
 }
 
 async function coded(d: Dng, bytes: Uint8Array, w: number, h: number, options: AbortOptions) {
-  const jxl = d.raw.compression === 52546
+  const jxl = d.raw.compression === 52546 || d.raw.compression === 50002
   if (!jxl) {
     if (d.float || d.bits !== 8) throw unsupportedOperation('Lossy DNG JPEG needs 8-bit samples.')
     const { parseBaselineJpeg, decodeBaselineJpeg } = await import(
@@ -55,6 +55,9 @@ async function coded(d: Dng, bytes: Uint8Array, w: number, h: number, options: A
     maxPixels: w * h,
     maxDecodedBytes: 64 * mib,
   }
+  const meta = await codec.metadata(source, limits, options)
+  if (!d.float && meta.bitDepth !== d.bits)
+    throw invalidInput('JPEG XL sample depth differs from DNG BitsPerSample.')
   const decoder = await codec.createDecoder?.(source, limits, {
     colorOutput: 'preserve',
     ...(options.signal ? { signal: options.signal } : {}),
@@ -109,7 +112,7 @@ function unpack(
 export async function* bands(d: Dng, r: Region) {
   const { raw, width, height, channels: c, float, bits, source } = d
   const { compression, tiled } = raw
-  if (![1, 7, 8, 32946, 34892, 52546].includes(compression))
+  if (![1, 7, 8, 32946, 34892, 50002, 52546].includes(compression))
     throw unsupportedOperation(
       `DNG compression ${compression} is unsupported. Export uncompressed DNG.`,
     )
@@ -145,6 +148,8 @@ export async function* bands(d: Dng, r: Region) {
   const out = float ? new Float32Array(lines * stride) : new Uint16Array(lines * stride)
   const rowBytes = Math.ceil((tw * c * bits) / 8)
   let budget = 512 * mib
+  if (tw * th * count > 4 * 268435456)
+    throw limitExceeded('DNG tile padding exceeds the decode limit.')
   for (let y0 = Math.floor(r.y / th) * th; y0 < r.y + r.height; y0 += th) {
     const h = tiled ? th : Math.min(th, height - y0)
     const first = Math.max(r.y, y0),
@@ -170,6 +175,10 @@ export async function* bands(d: Dng, r: Region) {
           n = (right - left) * c,
           dst = (left - r.x) * c
         if (compression === 1) {
+          const length = rowBytes * (end - y)
+          budget -= length
+          if (length > 24 * mib || budget < 0)
+            throw limitExceeded('DNG uncompressed strip or read budget exceeded.')
           if (size < rowBytes * h) throw invalidInput('Short DNG strip.')
           const data = await readExactly(
             source,
@@ -239,20 +248,22 @@ export async function* bands(d: Dng, r: Region) {
                 d.t.littleEndian,
               )
           } else {
-            if (compression === 7 || ![8, 16, 32].includes(bits))
+            if (compression === 7)
               throw unsupportedOperation(
                 'Export DNG with byte-aligned JPEG XL or integer JPEG samples.',
               )
             data = await coded(d, encoded, tw, h, r)
           }
+          const decodedBits = deflate ? bits : float ? 32 : bits <= 8 ? 8 : 16
+          const decodedStride = deflate ? rowBytes : tw * c * (decodedBits / 8)
           for (let j = first; j < last; j++) {
             unpack(
-              data.subarray((j - y0) * rowBytes),
+              data.subarray((j - y0) * decodedStride),
               out,
               ((j - first) % lines) * stride + dst,
               start,
               n,
-              bits,
+              decodedBits,
               deflate && d.t.littleEndian,
               float,
             )
