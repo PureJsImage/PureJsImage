@@ -1,0 +1,29 @@
+src/convert.ts
+  s_21c8fa87cf73ca::t_9850cd5618eafc 122,182-183,205
+  s_21c8fa87cf73ca::t_66cbff1917fbe1 184-188,190,218-262,267-276
+src/executor.ts
+  s_21c8fa87cf73ca::t_66cbff1917fbe1 33,123-126,128,133-142
+  s_21c8fa87cf73ca::t_9850cd5618eafc 118-121,127,129-131,143,145
+  s_21c8fa87cf73ca::t_6d6f59b8644cd9 122,132,144,739-744,755-756,1035-1040
+src/execution-plan-contract.ts
+  s_21c8fa87cf73ca::t_9850cd5618eafc 9
+  s_21c8fa87cf73ca::t_7b9e5d767bcf57 8,10
+src/variants.ts
+  s_21c8fa87cf73ca::t_8da676dcb620a7 23-24,128,178,243-244,276-277,287-288,297,299
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4a2c68c013dbf90e42f563bd5211e152a60b6e00",
+  "prompts": {},
+  "sessions": {
+    "s_21c8fa87cf73ca": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a34f-2b20-7753-a87b-a546b655fa8f",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
