@@ -1,0 +1,39 @@
+src/scientific/formats/dicom/transfer-syntax.ts
+  s_d25a21fd3566b8::t_48c45ae947e51c 6-7,25-27,176-178
+  s_d25a21fd3566b8::t_24167b8750f940 5
+src/scientific/formats/dicom/encapsulated-pixel.ts
+  s_d25a21fd3566b8::t_48c45ae947e51c 13,360-364
+src/scientific/formats/dicom/pixel-description.ts
+  s_d25a21fd3566b8::t_48c45ae947e51c 116-120
+  s_d25a21fd3566b8::t_e01ce1055ae845 35-37,121
+tests/dicom-codestream.test.ts
+  s_d25a21fd3566b8::t_881d5738e16e34 1054-1088
+  s_d25a21fd3566b8::t_7b648a0a186432 51,53-56,87,112-114,146-149,1049-1053,1089-1119
+src/codecs/jpeg2000-native.ts
+  s_d25a21fd3566b8::t_48c45ae947e51c 10,12,14-15,118,134-138
+  s_d25a21fd3566b8::t_0c0ad5f6d97604 49-54,56-57
+  s_d25a21fd3566b8::t_b40a0ba70ccd81 58,139-141
+src/scientific/formats/dicom/codestream.ts
+  s_d25a21fd3566b8::t_48c45ae947e51c 89-93,97,233,235-240
+  s_d25a21fd3566b8::t_1a935c563da5cd 253
+src/scientific/formats/dicom/constants.ts
+  s_d25a21fd3566b8::t_02a41b7cf94f47 74-76
+tests/fixtures/htj2k/gray-lossy.raw
+  s_d25a21fd3566b8::t_a00b12f3a66661 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "cc474262ba0af902f4f576804c7911e1bb7a7b35",
+  "prompts": {},
+  "sessions": {
+    "s_d25a21fd3566b8": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a026-9986-75f1-b6cc-6a179a76ccb0",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
