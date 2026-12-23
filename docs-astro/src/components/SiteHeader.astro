@@ -1,6 +1,6 @@
 ---
 import SiteSearch from './SiteSearch.astro'
-import { ThemeToggle } from './ThemeToggle'
+import ThemeToggle from './ThemeToggle.astro'
 
 interface Props {
   readonly current?: string
@@ -140,7 +140,7 @@ const siteBase = configuredBase.endsWith('/') ? configuredBase : `${configuredBa
     </nav>
     <div class="header-actions">
       <SiteSearch />
-      <ThemeToggle client:load />
+      <ThemeToggle />
       <a
         class="icon-button github-header"
         href="https://github.com/PureJsImage/PureJsImage"
