@@ -188,7 +188,7 @@ export async function program(
     if (!inverse(m)) return
     // A picture on the device axes covers whole samples up to its outer edge.
     const [a, b, c, d, e, f] = m
-    if (!b && !c && Math.abs(a) > 1e-7 && Math.abs(d) > 1e-7) {
+    if (!b && !c && Math.abs(a) >= 1 / 255 && Math.abs(d) >= 1 / 255) {
       const x = a > 0 ? Math.floor(e + 1e-8) : Math.ceil(e - 1e-8),
         y = d > 0 ? Math.floor(f + 1e-8) : Math.ceil(f - 1e-8)
       m = [
@@ -269,7 +269,8 @@ export async function program(
       child.blend = 0
       child.ais = false
       child.soft = undefined
-      child.clip = mask ? { shape, parent: undefined } : undefined
+      // The painter already limits a rectangular mask to its sample grid.
+      child.clip = mask && !shape.rectangle ? { shape, parent: undefined } : undefined
       await run([obj], local, child, depth + 1)
       const layer = group(
         marks,
@@ -280,6 +281,25 @@ export async function program(
       const cs = name(file.get(entry.get('CS')))
       if (cs === 'DeviceCMYK') note('CMYK group blended in RGB', shape)
       if (mask) {
+        // An opaque rectangle filling the mask must cover its edge samples
+        // too. A transfer function can invert a partly covered edge into ink.
+        const only = layer.marks.length === 1 ? layer.marks[0] : undefined
+        const fill = only?.shape
+        if (
+          shape.rectangle &&
+          fill?.rectangle &&
+          !only?.picture &&
+          !only?.group &&
+          fill.left <= shape.left &&
+          fill.top <= shape.top &&
+          fill.right >= shape.right &&
+          fill.bottom >= shape.bottom
+        ) {
+          fill.left = Math.floor(fill.left)
+          fill.top = Math.floor(fill.top)
+          fill.right = Math.ceil(fill.right)
+          fill.bottom = Math.ceil(fill.bottom)
+        }
         const { maskOptions } = await import('./mask.ts')
         parent.soft = { shape, group: layer, ...(await maskOptions(file, mask, entry, local)) }
       } else add(parent, shape, false, undefined, layer)

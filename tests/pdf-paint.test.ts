@@ -237,3 +237,14 @@ it('keeps a fixed device period for fast constant spacing tiles', async () => {
   expect(p.at(0, 50)).toBe(0)
   for (let i = 0; i < 89; i++) expect(p.at(i + 11, 50)).toBe(p.at(i, 50))
 })
+
+it('leaves no line on the edge of an inverted solid alpha mask', async () => {
+  const mask = streamObject(
+    '/Subtype/Form/BBox[0 0 100 99.8]/Group<</S/Transparency/I true>>',
+    '0 0 100 99.8 re f',
+  )
+  const res =
+    '/ExtGState<</M<</SMask<</S/Alpha/G 5 0 R/TR<</FunctionType 2/C0[1]/C1[0]/Domain[0 1]/N 1>>>>>>>>'
+  const p = await read(pageFile('/M gs 0 0 100 99.8 re f', res, [mask]))
+  expect(p.at(20, 0)).toBe(0xffffff)
+})

@@ -38,6 +38,7 @@ async function shrink(
   edges: number,
   stride = 0,
   table?: Uint8Array,
+  fractional = false,
 ) {
   const { width, height, pixels, alpha } = src
   // Keep the last samples in the last visible cell, even when the grid
@@ -48,19 +49,28 @@ async function shrink(
     matte = alpha && new Uint8Array(w * h)
   for (let j = 0, p = 0; j < h; j++) {
     if (file.budget.turns.due) await file.budget.turns.next()
-    const top = Math.floor((j * height) / rows),
-      bottom = j + 1 === h ? height : Math.floor(((j + 1) * height) / rows)
+    const y0 = (j * height) / rows,
+      y1 = ((j + 1) * height) / rows
+    const top = Math.floor(y0),
+      bottom = j + 1 === h ? height : fractional ? Math.ceil(y1) : Math.floor(y1)
     for (let i = 0; i < w; i++, p++) {
-      const left = Math.floor((i * width) / columns),
-        right = i + 1 === w ? width : Math.floor(((i + 1) * width) / columns)
+      const x0 = (i * width) / columns,
+        x1 = ((i + 1) * width) / columns
+      const left = Math.floor(x0),
+        right = i + 1 === w ? width : fractional ? Math.ceil(x1) : Math.floor(x1)
       let r = 0,
         g = 0,
         b = 0,
         sum = 0
       for (let y = top; y < bottom; y++) {
+        const dy = fractional ? Math.min(y + 1, y1) - Math.max(y, y0) : 1
         for (let x = left; x < right; x++) {
           const at = y * width + x
-          const a = alpha ? Number(alpha[at]) : 1
+          const a = fractional
+            ? dy * (Math.min(x + 1, x1) - Math.max(x, x0))
+            : alpha
+              ? Number(alpha[at])
+              : 1
           sum += a
           const k = table
             ? 3 * ((Number(pixels[y * stride + (x >> 3)]) >> (7 - (x & 7))) & 1)
@@ -86,6 +96,7 @@ export async function loadPicture(
   matrix: Matrix,
   room: Room,
   edges: number,
+  opacityGrid = false,
 ): Promise<Picture> {
   const fig: Figure = {
     source,
@@ -161,7 +172,7 @@ export async function loadPicture(
     dict.delete('Mask')
     room.left += w * h * 4
     const base = await loadPicture(file, { ...source, dict }, resources, matrix, room, edges)
-    const opacity = await loadPicture(file, mask, resources, matrix, room, edges)
+    const opacity = await loadPicture(file, mask, resources, matrix, room, edges, !!soft)
     if (!soft && !opacity.stencil)
       for (let i = 0; i < opacity.pixels.length; i++)
         opacity.pixels[i] = 255 - Number(opacity.pixels[i])
@@ -222,6 +233,10 @@ export async function loadPicture(
     bad()
   }
   let scale: Scale = ratio >= 8 ? 8 : ratio >= 4 ? 4 : ratio >= 2 ? 2 : 1
+  // A mask with diagonal edges needs the fraction of each sample covered
+  // by the output pixel. Rounding twice leaves steps on printed stripes.
+  const fractional = opacityGrid && rows && width * height <= 2_000_000 && fig.bits === 8
+  if (fractional) scale = 1
   const space =
     inks ?? (!rows && compressed ? await spaceOf(file, source.dict, resources) : undefined)
   if (!rows && (!space || ['palette', 'tint', 'cmyk'].includes(space.kind))) scale = 1
@@ -246,7 +261,9 @@ export async function loadPicture(
           : await decode(file, fig, false, scale)
   const src = { ...samples, width: sw, height: sh }
   return {
-    ...(sw > w || sh > h ? await shrink(file, src, w, h, edges) : src),
+    ...(sw > w || sh > h
+      ? await shrink(file, src, w, h, fractional ? 0 : edges, 0, undefined, fractional)
+      : src),
     stencil,
     back,
     smooth,

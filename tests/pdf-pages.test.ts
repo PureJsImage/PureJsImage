@@ -783,3 +783,18 @@ it('adds serifs to a substitute by name or by its font descriptor', async () => 
   expect(times.at(13, 75)).toBe(0)
   expect(times.notes[0]?.kind).toBe('Font Times-Roman replaced')
 })
+
+it('shares a diagonal mask sample between adjacent reduced pixels', async () => {
+  const base = '/Subtype/Image/Width 5/Height 1/BitsPerComponent 8/ColorSpace/DeviceGray'
+  const img = streamObject(`${base}/SMask 6 0 R`, '\0'.repeat(5))
+  const mask = streamObject(base, '\0\0\xff\0\0')
+  const p = await read(pdf(undefined, img, '', [mask]))
+  expect([p.at(0, 0), p.at(1, 0)]).toEqual([0xcccccc, 0xcccccc])
+})
+it('keeps a strip thinner than one alpha step from covering a whole row', async () => {
+  const img = streamObject(
+    '/Subtype/Image/Width 1/Height 1/BitsPerComponent 8/ColorSpace/DeviceGray',
+    '\0',
+  )
+  expect((await read(pdf('2 0 0 .00001 0 0 cm /X Do', img))).at(0, 0)).toBe(white)
+})
