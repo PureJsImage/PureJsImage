@@ -1146,8 +1146,8 @@ it('leaves room for a corner match among scans with the same layout', async () =
   expect(report.places.map((p) => p.picture.file)).toEqual([original])
 })
 
-it('explains how to search for a small object when grouping pictures', async () => {
+it('omits generic search advice when grouping pictures', async () => {
   const { part, page } = await sheet('white', 1)
   const report = await findCopies([part, page])
-  expect(report.notes.join(' ')).toMatch(/small pictures on a page.*of:/)
+  expect(report.notes.join(' ')).not.toMatch(/small pictures on a page.*of:/)
 })

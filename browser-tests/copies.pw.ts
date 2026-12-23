@@ -126,7 +126,7 @@ test('checks a page with a JPEG 2000 ink layer from a saved index', async ({ pag
   expect(result).toEqual({ page: 1, same: 1, reused: 1 })
 })
 
-test('places a small cutout on dark paper and explains how to search for it', async ({ page }) => {
+test('places a small cutout without a general warning when grouping', async ({ page }) => {
   const { part, page: paper } = await sheet('black', 1)
   const result = await page.evaluate(
     async ([a, b]) => {
@@ -140,5 +140,5 @@ test('places a small cutout on dark paper and explains how to search for it', as
   )
   expect(result.center?.x).toBeCloseTo(158, 0)
   expect(result.center?.y).toBeCloseTo(240, 0)
-  expect(result.notes.join(' ')).toContain('of:')
+  expect(result.notes.join(' ')).not.toContain('Groups can miss')
 })
