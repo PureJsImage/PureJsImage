@@ -711,7 +711,8 @@ feature: helpers that several files repeated are shared, and code that a bundle 
 | Core execution | 104.0 kB | 104.0 kB | 104.7 kB | 103.7 kB |
 | One file with `createTools`, map reader and PNG, gzip | 332 kB | 306 kB | 349 kB | 339 kB |
 
-The last one is still over. It contains `run`, so it needs every step, among them the new comparison, alignment and sheet.
+The last one stayed over 332 kB. It contains `run`, so it needs every step, among them the new comparison, alignment and
+sheet. It holds PNG, the map reader and no other format decoder. The maintainer raised its limit to 344 kB the same day.
 
 A bundler that splits files already does the right thing, because formats load on first use. Three things do not scale:
 
