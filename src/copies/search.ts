@@ -190,14 +190,18 @@ export async function search(
         }
         continue
       }
-      const f = prepared.get(e) ?? features(whole(e.gray))
+      let full: ReturnType<typeof whole> | undefined
+      let f = prepared.get(e)
+      if (!f) {
+        full = whole(e.gray)
+        f = features(full)
+      }
       if (f.count >= 3) index.addFeatures(i, f)
       if (keep(e.facts.name)) continue
       if (f.count >= 3) queries.set(i, f)
       const p = small[i]
       if (!p || Math.min(p.width, p.height) < 12) continue
       const sizes = new Map<number, ReturnType<typeof reduce>>()
-      let full: ReturnType<typeof reduce> | undefined
       let bestScore = 0.88,
         bestKey = -1,
         bestRatio = 0

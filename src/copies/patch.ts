@@ -49,9 +49,75 @@ function position(p: Gray, w: Gray, x: number, y: number, radius: number) {
   return { score, x: bx, y: by }
 }
 
+// Working memory for pictures of 48 pixels a side, and 3 more for the edge of the sums.
+const twins = new Float64Array(48 * 48)
+const sums = new Int32Array(51 * 51),
+  squares = new Int32Array(51 * 51)
+const values = new Uint8Array(256),
+  places = new Uint16Array(256)
+const second = 2 ** 25
+
+/**
+ * The best `position` of a small picture anywhere in a picture of at most 48 pixels a side. Many
+ * pairs need it, so the sums of `w` come from a table, and a product serves two offsets at once.
+ */
 export function cropScore(p: Gray, w: Gray) {
   if (Math.min(p.width, p.height) < 7) return 0
-  return position(p, w, 0, 0, 48).score
+  const { width, height, data } = w
+  const step = Math.ceil(Math.max(p.width, p.height) / 16)
+  let n = 0,
+    a = 0,
+    aa = 0
+  for (let j = 0; j < p.height; j += step)
+    for (let i = 0; i < p.width; i += step) {
+      const u = Number(p.data[j * p.width + i])
+      values[n] = u
+      places[n++] = j * width + i
+      a += u
+      aa += u * u
+    }
+  const variance = n * aa - a * a
+  // Each entry holds the samples above and to the left of it in steps of `step`.
+  const line = width + step
+  sums.fill(0)
+  squares.fill(0)
+  for (let y = 0, i = 0; y < height; y++)
+    for (let x = 0, k = (y + step) * line + step; x < width; x++, i++, k++) {
+      const v = Number(data[i])
+      const up = k - step * line
+      twins[i] = v + second * Number(data[i + 1] ?? 0)
+      sums[k] = v + Number(sums[k - step]) + Number(sums[up]) - Number(sums[up - step])
+      squares[k] =
+        v * v + Number(squares[k - step]) + Number(squares[up]) - Number(squares[up - step])
+    }
+  const across = Math.ceil(p.width / step) * step,
+    down = Math.ceil(p.height / step) * step * line
+  let score = 0
+  for (let top = 0; top <= height - p.height; top++)
+    for (let left = 0; left <= width - p.width; left += 2) {
+      const from = top * width + left
+      let both = 0
+      for (let i = 0; i < n; i++)
+        both += Number(values[i]) * Number(twins[from + Number(places[i])])
+      const next = Math.floor(both / second)
+      for (let side = 0; side < 2 && left + side <= width - p.width; side++) {
+        const ab = side ? next : both - next * second
+        const k = top * line + left + side
+        const b =
+          Number(sums[k + down + across]) -
+          Number(sums[k + down]) -
+          Number(sums[k + across]) +
+          Number(sums[k])
+        const bb =
+          Number(squares[k + down + across]) -
+          Number(squares[k + down]) -
+          Number(squares[k + across]) +
+          Number(squares[k])
+        const s = (n * ab - a * b) / Math.sqrt(variance * (n * bb - b * b))
+        if (s > score) score = s
+      }
+    }
+  return score
 }
 
 export function crop(part: Picture, whole: Picture, ratio: number) {
