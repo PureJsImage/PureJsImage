@@ -15,7 +15,7 @@ export interface Everywhere {
   readonly warmer: number
   /** How much the light changes over the picture. */
   readonly uneven: number
-  /** Above 0 the first picture was sharper. */
+  /** How much of its neighbors the first picture needs to be as soft as the second one. */
   readonly sharper: number
   readonly gray: 0 | 1 | 2
 }
@@ -34,8 +34,8 @@ export function compareScans(small: Small, mark: (place: number, x: number, y: n
   const light = lightOf(small, means, contrast)
   const tints = tintsOf(small)
   const followed = follow(small, light, shiftOf(small, light))
-  const { a, b, passes } = evenSharpness(followed, small.b.slice(), width, height)
-  evenTones(small, a, b, tints.group)
+  const { a, b, softened } = evenSharpness(followed, small.b.slice(), width, height)
+  evenTones(small, a, b, tints.strong)
   evenRest(small, a, b, tints.group)
   const { level, match } = findPlaces(a, b, width, height, tints.strength, mark)
   if (match > 0.7) return
@@ -57,7 +57,7 @@ export function compareScans(small: Small, mark: (place: number, x: number, y: n
       contrast,
       warmer: tints.red - tints.blue,
       uneven: middle(lit, 0.95) - middle(lit, 0.05),
-      sharper: passes,
+      sharper: softened,
       gray: tints.gray,
     },
   }

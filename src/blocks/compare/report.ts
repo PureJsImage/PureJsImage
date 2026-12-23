@@ -7,7 +7,7 @@ function wholePicture({ brighter, contrast, warmer, uneven, sharper, gray }: Eve
   const is = [
     ...(Math.abs(brighter) > 5 ? [brighter > 0 ? 'darker' : 'brighter'] : []),
     ...(Math.abs(warmer) > 6 ? [warmer > 0 ? 'cooler in color' : 'warmer in color'] : []),
-    ...(Math.abs(sharper) > 1 ? [sharper > 0 ? 'sharper' : 'less sharp'] : []),
+    ...(Math.abs(sharper) > 0.1 ? [sharper > 0 ? 'sharper' : 'less sharp'] : []),
   ]
   const has = Math.abs(Math.log(contrast)) > 0.1 ? `${contrast > 1 ? 'less' : 'more'} contrast` : ''
   const last = is.length > 1 ? ` and ${is.pop()}` : ''

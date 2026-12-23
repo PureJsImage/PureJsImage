@@ -166,7 +166,10 @@ export function findPlaces(
     if (detail < 5) flat.push(rest)
     else if (detail > 15) busy.push(rest / detail)
   }
-  const usual = { still: middle(flat, 0.9) + 2, edge: 2 * middle(busy, 0.75) }
+  // A large flat change is not what is usual on paper.
+  const still = Math.min(middle(flat, 0.9), 3 * middle(all) + 3) + 2
+  // A shift of a tenth of a pixel is always possible.
+  const usual = { still, edge: Math.max(0.15, 2 * middle(busy, 0.75)) }
   const colors = Math.ceil(width / side)
   const strength = (i: number) => Number(left[i]) / (usual.still + usual.edge * Number(contrast[i]))
   const tint = (i: number) =>

@@ -72,6 +72,8 @@ export interface Tints {
   readonly strength: Float32Array
   /** The same number for cells with the same strong color. Zero for all others. */
   readonly group: Uint32Array
+  /** Cells with a strong color in one of the pictures. */
+  readonly strong: Uint8Array
   /** Red and blue of the second picture minus those of the first, with the same brightness. */
   readonly red: number
   readonly blue: number
@@ -115,7 +117,8 @@ export function tintsOf({ across, down, colors }: Small): Tints {
   }
   const strength = new Float32Array(cells)
   const group = new Uint32Array(cells)
-  if (most < 1) return { strength, group, red: 0, blue: 0, gray: 0 }
+  const strong = new Uint8Array(cells)
+  if (most < 1) return { strength, group, strong, red: 0, blue: 0, gray: 0 }
   // The color of the paper, or of most of a photo.
   const usual = (values: Float32Array) => middle(values.filter((_, i) => present[i]))
   const color = (u: Float32Array, v: Float32Array, l: Float32Array) => {
@@ -132,6 +135,7 @@ export function tintsOf({ across, down, colors }: Small): Tints {
   let plain = 0
   for (let i = 0; i < cells; i++) {
     if (!present[i]) continue
+    if (Number(one.far[i]) > 24 || Number(two.far[i]) > 24) strong[i] = 1
     // Cells with nearly the same color.
     if (Number(one.far[i]) > 24)
       group[i] =
@@ -141,7 +145,10 @@ export function tintsOf({ across, down, colors }: Small): Tints {
         ((Number(v1[i]) + 256) >> 4)
     else plain++
   }
-  if (plain < 200) group.fill(0)
+  if (plain < 200) {
+    group.fill(0)
+    strong.fill(0)
+  }
   // Paper, ink and lamp change each channel in its own way. The cells without a strong color show it.
   const curve = (first: Float32Array, second: Float32Array) => {
     const bytes = (values: Float32Array) =>
@@ -193,7 +200,7 @@ export function tintsOf({ across, down, colors }: Small): Tints {
     one.alone > 4 && other.all < 0.3 * one.alone
   const gray = loses(inSecond, inFirst) ? 1 : loses(inFirst, inSecond) ? 2 : 0
   if (gray) strength.fill(0)
-  return { strength, group, red: two.red - one.red, blue: two.blue - one.blue, gray }
+  return { strength, group, strong, red: two.red - one.red, blue: two.blue - one.blue, gray }
 }
 
 /** Index of the color cell that holds a pixel of the small copies. */

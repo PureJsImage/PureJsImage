@@ -53,9 +53,9 @@ function soften(data: Uint8Array, out: Uint8Array, width: number, height: number
     }
 }
 
-/** Give both pictures the same sharpness. `passes` is above 0 when the first one was sharper. */
+/** Give both pictures the same sharpness. `softened` is above 0 when the first one was sharper. */
 export function evenSharpness(a: Uint8Array, b: Uint8Array, width: number, height: number) {
-  const pair = { a, b, passes: 0 }
+  const pair = { a, b, softened: 0 }
   let spare: Uint8Array = new Uint8Array(a.length)
   for (let i = 0; i < 6; i++) {
     const first = softer(pair.a, pair.b, width, height)
@@ -67,7 +67,7 @@ export function evenSharpness(a: Uint8Array, b: Uint8Array, width: number, heigh
     soften(data, spare, width, height, share)
     pair[sharper] = spare
     spare = data
-    pair.passes += first > second ? 1 : -1
+    pair.softened += first > second ? share : -share
   }
   return pair
 }
@@ -111,12 +111,21 @@ export function curveOf(a: Uint8Array, b: Uint8Array, step: number, enough: numb
   return curve
 }
 
-/** The second picture can be darker in the shadows only. Follow the usual change of each brightness. */
-export function evenTones(small: Small, a: Uint8Array, b: Uint8Array, group: Uint32Array) {
+/**
+ * The second picture can be darker in the shadows only. Follow the usual change of each brightness.
+ * Strong colors have their own, because red ink does not follow gray lines.
+ */
+export function evenTones(small: Small, a: Uint8Array, b: Uint8Array, strong: Uint8Array) {
   const plain = b.slice()
+  const colored = b.slice()
   for (let y = 0, i = 0; y < small.height; y++)
     for (let x = 0, line = (y >> 3) * small.across; x < small.width; x++, i++)
-      if (group[line + (x >> 3)]) plain[i] = 0
-  const curve = Uint8Array.from(curveOf(a, plain, 4, 100), byte)
-  for (let i = 0; i < a.length; i++) if (a[i]) a[i] = Number(curve[Number(a[i])])
+      if (strong[line + (x >> 3)]) plain[i] = 0
+      else colored[i] = 0
+  // The light is even already. What is far from it is a new area, such as a gray box.
+  const near = (value: number, v: number) => byte(Math.max(v - 20, Math.min(v + 20, value)))
+  const curve = curveOf(a, plain, 4, 100).map(near)
+  const colors = curveOf(a, colored, 4, 100).map(near)
+  for (let i = 0; i < a.length; i++)
+    if (a[i]) a[i] = Number((colored[i] ? colors : curve)[Number(a[i])])
 }

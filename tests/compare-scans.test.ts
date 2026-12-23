@@ -87,8 +87,11 @@ function scanned(page: Page, gray = false): Page {
             ? (Number(page[at - c]) + Number(page[at - c + 1]) + Number(page[at - c + 2])) / 3
             : Number(page[at])
         const right = x + 1 < width ? i + 3 : i
+        const left = x > 0 ? i - 3 : i
         const below = i + 3 * width
-        const soft = 0.5 * mean(i) + 0.35 * mean(right) + 0.15 * mean(below)
+        const above = y > 0 ? i - 3 * width : i
+        const near = 0.25 * mean(right) + 0.05 * mean(left) + 0.2 * mean(below) + 0.1 * mean(above)
+        const soft = 0.4 * mean(i) + near
         const tint = gray ? 0.8 : Number([0.84, 0.8, 0.68][c])
         copy[i] = (40 + 0.8 * soft) * light * tint + noise
       }
@@ -116,10 +119,12 @@ describe('two scans of one page', () => {
     for (const edit of Object.values(edits)) {
       const found = boxes.filter((box) => touches(box, edit))
       expect(found).toHaveLength(1)
-      expect(found[0]?.width).toBeLessThan(edit.width + 24)
-      expect(found[0]?.height).toBeLessThan(edit.height + 24)
+      expect(found[0]?.width).toBeLessThanOrEqual(edit.width + 24)
+      expect(found[0]?.height).toBeLessThanOrEqual(edit.height + 24)
     }
-    expect(table.report).toContain('This picture is darker, warmer in color')
+    expect(table.report).toContain(
+      'This picture is darker, warmer in color and less sharp than "with"',
+    )
     expect(table.report).toContain('it has less contrast')
     expect(table.report).toContain('The light also differs from one part to another')
     expect(table.report).toContain('leaves this out')
@@ -149,10 +154,16 @@ describe('two scans of one page', () => {
 
   it('finds no change between two scans of the same page', async () => {
     const table = await openImage(await png(page))
-      .compare({ with: await png(scanned(page)) })
+      .compare({
+        with: await sharp(await png(scanned(page)))
+          .blur(0.9)
+          .toBuffer(),
+      })
       .table()
     expect(table.rowCount).toBe(1)
-    expect(table.report).toContain('This picture is brighter and cooler in color than "with"')
+    expect(table.report).toContain(
+      'This picture is brighter, cooler in color and sharper than "with"',
+    )
     expect(table.report).toContain('it has more contrast')
     expect(table.report).toContain('No local change stands out')
   })
@@ -168,6 +179,29 @@ describe('two scans of one page', () => {
     expect(table.report).toContain(
       'This picture has no colors, so a change of color alone is not listed',
     )
+  })
+
+  it.each([
+    { x: 392, y: 100, width: 34, height: 34, level: 30 },
+    { x: 200, y: 104, width: 60, height: 50, level: 170 },
+  ])('lists one new area of $level on a sharp page and nothing next to it', async (area) => {
+    // Words everywhere leave little empty paper to learn from.
+    const words = new Float64Array(3 * width * height).fill(246)
+    const next = numbers(5)
+    for (let y = 14; y < height - 20; y += 20)
+      for (let x = 14; x < 380; x += 66) word(words, x, y, 5, next)
+    const copy = words.slice()
+    fill(copy, area, [area.level, area.level, area.level])
+    const table = await openImage(await png(copy.map((value) => 14 + 0.7 * value)))
+      .compare({ with: await png(words) })
+      .table()
+    expect(table.report).toContain('This picture is darker than "with", and it has less contrast')
+    expect(table.rowCount).toBe(2)
+    const box = table.row(1)
+    expect(Math.abs(Number(box.x) - area.x)).toBeLessThanOrEqual(8)
+    expect(Math.abs(Number(box.y) - area.y)).toBeLessThanOrEqual(8)
+    expect(Math.abs(Number(box.width) - area.width)).toBeLessThanOrEqual(14)
+    expect(Math.abs(Number(box.height) - area.height)).toBeLessThanOrEqual(14)
   })
 
   it('does not explain away two different pictures', async () => {

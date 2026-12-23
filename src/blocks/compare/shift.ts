@@ -47,7 +47,7 @@ function errorsOf(
   const { width, height } = a
   const wide = 2 * reach + 1
   const errors = new Float64Array(columns * rows * wide * wide)
-  // Every second row is enough for the large blocks.
+  // Every second pixel is enough for the large blocks, like the black fields of a chess board.
   const step = size > 16 ? 2 : 1
   const last = gain.length / across - 1
   for (let row = 0, i = 0, k = 0; row < rows; row++)
@@ -66,13 +66,13 @@ function errorsOf(
       for (let v = -reach; v <= reach; v++)
         for (let u = -reach; u <= reach; u++, k++) {
           let sum = 0
-          for (let line = top; line < bottom; line += step)
+          for (let line = top; line < bottom; line++)
             for (
-              let p = line * width + left,
+              let p = line * width + left + (step - 1) * (line & 1),
                 q = p + (dy + v) * width + dx + u,
-                end = p + right - left;
+                end = line * width + right;
               p < end;
-              p++, q++
+              p += step, q += step
             ) {
               const d = Number(b.data[p]) - slope * Number(a.data[q]) - more
               sum += d * d
@@ -83,35 +83,50 @@ function errorsOf(
   return errors
 }
 
-/** Mean of each block and its neighbors. Blocks that know nothing follow the others. */
-function smooth(values: Float32Array, trust: Float32Array, columns: number, rows: number) {
-  // A block with much detail is right, but not more so than one with enough.
-  const enough = middle(trust, 0.7) / 3 + 1
+/** Mean around each block, with a weight for each. Only a little of the usual value counts too. */
+function around(
+  values: Float32Array,
+  trust: Float32Array,
+  columns: number,
+  rows: number,
+  reach: number,
+  own: number,
+) {
+  const least = 0.02
   let sum = 0
   let all = 1e-9
   for (let i = 0; i < values.length; i++) {
-    const sure = Number(trust[i]) / (Number(trust[i]) + enough)
-    trust[i] = sure
-    sum += Number(values[i]) * sure
-    all += sure
+    sum += Number(values[i]) * Number(trust[i])
+    all += Number(trust[i])
   }
-  const least = 0.02
   const usual = sum / all
   const out = new Float32Array(values.length)
   for (let row = 0, i = 0; row < rows; row++)
     for (let column = 0; column < columns; column++, i++) {
       let sum = least * usual
       let n = least
-      for (let v = Math.max(0, row - 1); v <= Math.min(rows - 1, row + 1); v++)
-        for (let u = Math.max(0, column - 1); u <= Math.min(columns - 1, column + 1); u++) {
+      for (let v = Math.max(0, row - reach); v <= Math.min(rows - 1, row + reach); v++)
+        for (let u = Math.max(0, column - reach); u <= Math.min(columns - 1, column + reach); u++) {
           const j = v * columns + u
-          const sure = Number(trust[j]) * (j === i ? 4 : 1)
+          const sure = Number(trust[j]) * (j === i ? own : 1)
           sum += Number(values[j]) * sure
           n += sure
         }
       out[i] = sum / n
     }
   return out
+}
+
+/** Mean of each block and its neighbors. Blocks that know nothing follow the others. */
+function smooth(values: Float32Array, trust: Float32Array, columns: number, rows: number) {
+  // A block with much detail is right, but not more so than one with enough.
+  const enough = middle(trust, 0.7) / 3 + 1
+  for (let i = 0; i < trust.length; i++) trust[i] = Number(trust[i]) / (Number(trust[i]) + enough)
+  // Paper bends slowly. A block far from the others around it holds something new.
+  const wide = around(values, trust, columns, rows, 3, 0)
+  for (let i = 0; i < trust.length; i++)
+    trust[i] = Number(trust[i]) / (1 + (Number(values[i]) - Number(wide[i])) ** 2) ** 2
+  return around(values, trust, columns, rows, 1, 4)
 }
 
 /** Look for a better position of each block near the known one. */
@@ -129,6 +144,17 @@ function search(
   const wide = 2 * reach + 1
   const tries = wide * wide
   const errors = errorsOf(a, b, size, known, light, across, reach)
+  // Something new in a block fits nowhere. It says nothing about the position.
+  for (let from = 0; from < errors.length; from += tries) {
+    const block = errors.subarray(from, from + tries)
+    let sum = 0
+    let least = Number.POSITIVE_INFINITY
+    for (const error of block) {
+      sum += error
+      if (error < least) least = error
+    }
+    if (least > (0.6 * sum) / tries) block.fill(0)
+  }
   const x = new Float32Array(columns * rows)
   const y = new Float32Array(columns * rows)
   const sureX = new Float32Array(columns * rows)
