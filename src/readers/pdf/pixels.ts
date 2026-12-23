@@ -152,8 +152,9 @@ export async function decode(
     height = fig.height,
     n = width * height
   bound(n <= 24000000)
+  const mask = layer && !stream(file.get(d.get('SMask'))) ? file.get(d.get('Mask')) : null
   if (encoding === 'DCTDecode' || encoding === 'JPXDecode') {
-    if (layer && Array.isArray(file.get(d.get('Mask')))) unsupported()
+    if (Array.isArray(mask)) unsupported()
     for await (const pixels of compressedRgb(file, fig, scale, region))
       return { pixels, alpha: undefined }
     bad()
@@ -163,7 +164,6 @@ export async function decode(
   const row = Math.ceil((width * bits * channels) / 8)
   const expected = row * height
   const decode = d.has('Decode') ? file.nums(d.get('Decode'), channels * 2) : undefined
-  const mask = layer ? file.get(d.get('Mask')) : null
   const key = Array.isArray(mask) ? file.nums(mask, channels * 2) : undefined
   const alpha = key ? new Uint8Array(n).fill(255) : undefined
   let data: Uint8Array

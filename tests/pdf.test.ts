@@ -456,3 +456,9 @@ it('refuses scans that depend on optional layer visibility', async () => {
     expect(await samples(input, { dataset: 1 })).toEqual(Array(6).fill(0))
   }
 })
+
+it('lets a soft mask override a color key on a page and a figure', async () => {
+  const file = pdf(draw, gray('\0\0', '/SMask 6 0 R /Mask[0 0]'), '', [gray('\xff\0')])
+  expect(await samples(file)).toEqual(blackWhite)
+  expect(await samples(file, { dataset: 0 })).toEqual(blackWhite)
+})

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { build } from 'esbuild'
 import { sharedPdf } from '../tests/helpers/jbig2.ts'
-import { pdf } from '../tests/helpers/pdf.ts'
+import { draw, gray, pdf } from '../tests/helpers/pdf.ts'
 
 test('opens a scanned PDF page from a local File', async ({ page, baseURL }) => {
   const { outputFiles } = await build({
@@ -17,7 +17,12 @@ test('opens a scanned PDF page from a local File', async ({ page, baseURL }) => 
     r.fulfill({ contentType: 'text/javascript', body: outputFiles[0]?.text ?? '' }),
   )
   await page.goto(url)
-  for (const input of [pdf(), sharedPdf(), sharedPdf(true)]) {
+  for (const input of [
+    pdf(),
+    sharedPdf(),
+    sharedPdf(true),
+    pdf(draw, gray('\0\0', '/SMask 6 0 R /Mask[0 0]'), '', [gray('\xff\0')]),
+  ]) {
     const answer = await page.evaluate(
       async (bytes) => {
         const path = '/pdf.js'
