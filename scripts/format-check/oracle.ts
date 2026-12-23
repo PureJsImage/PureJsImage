@@ -11,20 +11,28 @@ import { type Plane, picture, rows } from './pixels.ts'
 const python =
   process.env.PY ?? '/media/ard/samsung-2tb/projects/PureJsImage-corpus/.cache/oracles/bin/python'
 function run(tool: string, args: string[]) {
-  return execFileSync(tool, args, {
-    maxBuffer: 192 << 20,
-    timeout: 60000,
-    killSignal: 'SIGKILL',
-    stdio: ['ignore', 'pipe', 'pipe'],
-    env: {
-      ...process.env,
-      OPENBLAS_NUM_THREADS: '1',
-      OMP_NUM_THREADS: '1',
-      MAGICK_THREAD_LIMIT: '1',
-      MAGICK_DISK_LIMIT: '256MiB',
-      MAGICK_MEMORY_LIMIT: '192MiB',
-    },
-  })
+  try {
+    return execFileSync(tool, args, {
+      maxBuffer: 192 << 20,
+      timeout: 60000,
+      killSignal: 'SIGKILL',
+      stdio: ['ignore', 'pipe', 'pipe'],
+      env: {
+        ...process.env,
+        OPENBLAS_NUM_THREADS: '1',
+        OMP_NUM_THREADS: '1',
+        MAGICK_THREAD_LIMIT: '1',
+        MAGICK_DISK_LIMIT: '256MiB',
+        MAGICK_MEMORY_LIMIT: '192MiB',
+      },
+    })
+  } catch (error) {
+    if (error instanceof Error && 'stderr' in error && Buffer.isBuffer(error.stderr)) {
+      const reason = error.stderr.toString().trim().split('\n').at(-1)
+      if (reason) throw Error(`${tool} failed. ${reason}`)
+    }
+    throw error
+  }
 }
 export function distance(a: Uint8Array, b: Uint8Array) {
   if (!a.length || a.length !== b.length) throw Error(`Different sizes ${a.length} and ${b.length}`)
@@ -185,7 +193,8 @@ names=list(info["channels"])
 a=ic.exr_decode(d)
 assert a.shape[:2]==(int(sys.argv[3]),int(sys.argv[4]))
 if a.ndim==3:
- if set("RGB")<=set(names): names=list("RGB")+[x for x in names if x not in "RGB"]
+ if names==list("BGR"): names=list("RGB")
+ if names==list("ABGR"): names=list("RGBA")
  a=a[:,:,names.index(sys.argv[2])]
 sys.stdout.buffer.write(a.astype(">f4" if a.dtype.kind=="f" else ">u4").tobytes())`,
         p.name,
