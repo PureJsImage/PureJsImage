@@ -7,7 +7,7 @@ import type {
   MetadataPreservationOptions,
   PreservedMetadata,
 } from '../codec.ts'
-import { jpegPixelEncoders } from '../codec.ts'
+import { jpegPixelEncoders, sourceFacts } from '../codec.ts'
 import { referenceJpegCodecs } from '../decode-scale.ts'
 import { invalidInput, unsupportedOperation } from '../errors.ts'
 import type { ImageLimits } from '../limits.ts'
@@ -167,6 +167,7 @@ const referenceEncoder = guardPixelEncoder(async (sink, request) => {
 })
 
 export const jpegCodec: ImageCodec = {
+  [sourceFacts]: { cameraMetadata: true, streamsRows: true, decodesEighth: true },
   ...jpegRasterInput,
   preservedMetadata: jpegPreservedMetadata,
   async jpegCoefficients(...args) {

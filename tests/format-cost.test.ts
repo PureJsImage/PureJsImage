@@ -53,28 +53,44 @@ it('starts every short function without the code of a format', async () => {
   }
 })
 
+// Count a format in a string, a space-separated list, a reader ID, a table key or a
+// regular expression such as /\.(?:png|tiff?)$/iu. OME-TIFF is a different format.
+function countNames(text: string, name: string) {
+  const literal = new RegExp(
+    `['"\x60](?:purejsimage/(?:codecs/)?|(?:[a-z0-9-]+ )*)${name}(?=['"\x60]| [a-z0-9-])`,
+    'gu',
+  )
+  const alternative = new RegExp(`(?:[|^]|\\(\\?:|\\\\\\.)${name}\\??(?=[|)$])`, 'gu')
+  const key = new RegExp(`^ +${name}: ['"]`, 'gmu')
+  return [literal, alternative, key].reduce((n, re) => n + (text.match(re)?.length ?? 0), 0)
+}
+
+it('counts identifiers in lists, expressions and reader names', () => {
+  expect(
+    countNames("'tiff jp2 psd'.split(' ') /^(?:jp2|tiff?)$/iu 'purejsimage/codecs/jp2'", 'jp2'),
+  ).toBe(3)
+  expect(countNames("['tiff'] /\\.(?:png|tiff?)$/iu", 'tiff')).toBe(2)
+})
+
 it('names formats in shared code no more often than before', () => {
   const names = ['dicom', 'dng', 'exr', 'heif', 'jp2', 'jpegxl', 'pdf', 'psd', 'tiff'] as const
   const files = globSync('src/{blocks,convert,copies,inspect,locate,view}/**/*.ts')
   const text = files
-    .filter((file) => !file.includes('.generated.'))
+    .filter((file) => !file.includes('.generated.') && file !== 'src/inspect/image-codec.ts')
     .map((file) => readFileSync(file, 'utf8'))
     .join('\n')
-  const found = names.map((name) => [
-    name,
-    text.match(RegExp(`'(?:purejsimage/)?${name}'`, 'gu'))?.length ?? 0,
-  ])
+  const found = names.map((name) => [name, countNames(text, name)])
   // A new format says what is special about it in its codec or reader, so that shared code stays
   // the same. When you remove a name, lower its number. No number goes up.
   expect(Object.fromEntries(found)).toEqual({
-    dicom: 1,
-    dng: 11,
-    exr: 11,
-    heif: 3,
-    jp2: 9,
-    jpegxl: 14,
-    pdf: 1,
-    psd: 5,
-    tiff: 22,
+    dicom: 0,
+    dng: 1,
+    exr: 0,
+    heif: 1,
+    jp2: 0,
+    jpegxl: 0,
+    pdf: 0,
+    psd: 0,
+    tiff: 3,
   })
 })

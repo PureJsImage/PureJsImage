@@ -29,8 +29,8 @@ export function pictureAt(photo: Photo, dataset = 0): Photo {
 }
 
 /** Why the pixels of a picture cannot be shown. */
-export const pictureIssue = ({ metadata }: Photo, limits: Inspection['limits']) =>
-  metadata.unsupportedPreview ?? imageConstraint(metadata, limits)
+export const pictureIssue = ({ metadata, codec }: Photo, limits: Inspection['limits']) =>
+  metadata.unsupportedPreview ?? imageConstraint(metadata, limits, codec)
 
 /** One page of the pictures, and the layers that belong to it. */
 export async function describePictures(

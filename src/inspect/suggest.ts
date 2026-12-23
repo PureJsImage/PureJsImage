@@ -1,7 +1,6 @@
 import { mainDatasetIndex } from '../scientific/names.ts'
 import { nextStep } from './describe.ts'
 import type { Opened } from './discover.ts'
-import { exrChannelNames, exrChannels } from './exr-channels.ts'
 import type { Inspection, InspectionOptions } from './types.ts'
 
 /** Give a call and a command for the pictures that the full library can open. */
@@ -41,6 +40,7 @@ export function suggest(
         reader,
         first.index === main,
         dataset !== undefined,
+        opened.kind === 'native' ? opened.guide : undefined,
       )
     : {}
   if (opened.kind === 'native' && opened.pdf) {
@@ -70,21 +70,10 @@ export function suggest(
       )
     step.message = hint.join(' ')
   }
-  if (
-    opened.kind === 'native' &&
-    opened.document.reader.id === 'purejsimage/exr' &&
-    !reader &&
-    dataset === undefined
-  ) {
-    const channels = exrChannelNames(opened.document.datasets)
-    if (
-      opened.document.metadata.parts === 1 &&
-      ['R', 'G', 'B'].every((name) => channels.has(name))
-    ) {
-      step.next = ['preview', 'INPUT', '--output', 'preview.png']
-      step.message =
-        'Use openImage(file) for RGB or openImage({ file, channel: "R" }) for red samples.'
-    }
+  if (opened.kind === 'native' && opened.namedChannels?.rgb && !reader && dataset === undefined) {
+    step.next = ['preview', 'INPUT', '--output', 'preview.png']
+    step.message =
+      'Use openImage(file) for RGB or openImage({ file, channel: "R" }) for red samples.'
   }
   const layer = reports.layers?.items.find(
     (item) => item.dataset !== undefined && (dataset === undefined || dataset === item.dataset),
@@ -96,9 +85,7 @@ export function suggest(
   const notes = [
     ...(layerCall ? [layerCall] : []),
     ...(step.message ? [step.message] : []),
-    ...(opened.kind === 'native' && opened.document.reader.id === 'purejsimage/exr'
-      ? [exrChannels(opened.document.datasets)]
-      : []),
+    ...(opened.kind === 'native' && opened.namedChannels ? [opened.namedChannels.summary] : []),
   ]
   return { ...step, ...(notes.length ? { message: notes.join(' ') } : {}) }
 }

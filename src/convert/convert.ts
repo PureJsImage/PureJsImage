@@ -2,8 +2,8 @@ import { type AbortOptions, throwIfAborted } from '../abort.ts'
 import type { Chain } from '../blocks/chain.ts'
 import { asPicture, type ImageCodec, sourceFacts } from '../codec.ts'
 import { ImageError, invalidInput, unsupportedFormat } from '../errors.ts'
-import { worldFileNames } from '../geo/readers/world-file-names.ts'
-import { ftypProbeLength, recognizeInputFormat } from '../input-format.ts'
+import { photoMapImage, worldFileNames } from '../geo/readers/world-file-names.ts'
+import { ftypProbeLength, recognizeInputFormat, requiresOptIn } from '../input-format.ts'
 import { checkKeys } from '../input-keys.ts'
 import type { PhotoMetadata } from '../inspect/discover.ts'
 import type { FormatPlatform, Formats } from '../inspect/formats.ts'
@@ -24,9 +24,8 @@ import {
 import type { EntrySink } from '../writers/entries.ts'
 import { ChoiceError } from './choice-error.ts'
 import type { DataRequest } from './data.ts'
-import { isGray } from './metadata.ts'
 import type { PhotoFile, PhotoJob } from './photo.ts'
-import { type ConvertRecipe, checkRecipe, needsValues } from './recipe.ts'
+import { type ConvertRecipe, checkRecipe, headerBytes, holdsValues, needsValues } from './recipe.ts'
 import type {
   ConvertFacts,
   ConvertInput,
@@ -95,9 +94,7 @@ function selectsSamples(recipe: ConvertRecipe) {
 }
 
 function takesPicture(file: PhotoFile, recipe: ConvertRecipe) {
-  return file.codec.format === 'exr' || file.codec.format === 'dng'
-    ? !selectsSamples(recipe)
-    : !needsValues(recipe)
+  return file.codec[sourceFacts]?.display ? !selectsSamples(recipe) : !needsValues(recipe)
 }
 
 function checkOptions(options: object, sinks: boolean) {
@@ -122,28 +119,6 @@ async function hasBeside(
   return false
 }
 
-const headerBytes = 2048
-// Formats that hold only pictures, so their header settles the route without the readers.
-const pictureOnly = [
-  'jpeg',
-  'png',
-  'webp',
-  'bmp',
-  'gif',
-  'ico',
-  'avif',
-  'jpegxl',
-  'hdr',
-  'netpbm',
-  'tga',
-  'qoi',
-  'psd',
-]
-
-/** Gray with more than 8 bits is measured data. As a picture it would come out almost black. */
-const holdsValues = (metadata: PhotoMetadata) =>
-  isGray(metadata) && (metadata.bitDepth ?? 8) > 8 && metadata.format !== 'psd'
-
 async function pictureMetadata(
   codec: ImageCodec,
   source: ImageSource,
@@ -151,8 +126,8 @@ async function pictureMetadata(
   signal: AbortOptions,
 ): Promise<PhotoMetadata> {
   const facts = codec[sourceFacts]?.picture
-  if (facts) return facts(source, imageLimits(limits, codec.format), signal)
-  return codec.metadata(source, imageLimits(limits, codec.format), signal)
+  if (facts) return facts(source, imageLimits(limits, codec), signal)
+  return codec.metadata(source, imageLimits(limits, codec), signal)
 }
 
 /**
@@ -176,115 +151,24 @@ async function quickPhoto(
   )
   const format = recognizeInputFormat(header)?.registeredFormat
   if (!supplied) {
-    if (format === 'heif')
+    if (requiresOptIn(format))
       throw unsupportedFormat(
         'HEIC needs an explicit choice, because it can be covered by patents. Import experimentalHeicCodec from purejsimage/codecs/experimental/heic and pass it in "codecs".',
       )
-    if (!format || !pictureOnly.includes(format)) return
+    if (!format) return
   }
   if (format === 'jpeg') {
     if (/\.mrxs$/iu.test(name)) return
     const { probeFlir } = await import('../scientific/formats/flir-fff.ts')
     if ((await probeFlir({ primary: { id: 'primary', source }, ...signal })).confidence) return
   }
-  const codec = supplied ?? (format ? await formats.codec(format) : undefined)
+  const codec = supplied ?? (format ? await formats.codec(format, 'picture') : undefined)
   if (!codec) return
-  validateInputSize(source.size, imageLimits(limits, codec.format))
+  validateInputSize(source.size, imageLimits(limits, codec))
   const metadata = await pictureMetadata(codec, source, limits, signal)
-  if (holdsValues(metadata)) return
-  const placed =
-    /\.(?:jpe?g|png)$/iu.test(name) && (await hasBeside(worldFileNames(name), options, file))
+  if (holdsValues(metadata, codec)) return
+  const placed = photoMapImage(name) && (await hasBeside(worldFileNames(name), options, file))
   return { codec, source, metadata, limits, placed }
-}
-
-const mapReaders = ['purejsimage/tiff', 'purejsimage/jp2', 'purejsimage/geo/world-file']
-
-/**
- * A TIFF or JPEG 2000 with a place on a map opens as data. It is still a picture when it holds
- * colors, a palette, or gray with 8 bits or fewer. `whole` is false when only its reader can make
- * the picture, for example from the smaller copies of a large slide.
- */
-async function storedPicture(
-  session: Session,
-  recipes: readonly ConvertRecipe[],
-  source: ImageSource,
-  formats: Formats,
-  signal: AbortOptions,
-): Promise<{ readonly whole: boolean; readonly file?: PhotoFile } | undefined> {
-  const { opened, inspection } = session
-  if (opened.kind !== 'native') return
-  const { document } = opened
-  const { datasets, reader } = document
-  const display = asPicture in document ? document[asPicture] : undefined
-  if (display) {
-    const { outputSize } = await import('./size.ts')
-    const { limits } = inspection
-    const codec = await display((copy, whole) =>
-      recipes.every((recipe) => {
-        if (recipe.region) return copy.width === whole.width && copy.height === whole.height
-        const expected = outputSize(whole, recipe, '#ffffff')
-        const actual = outputSize(copy, recipe, '#ffffff')
-        return (
-          copy.width >= expected.width &&
-          copy.height >= expected.height &&
-          actual.width === expected.width &&
-          actual.height === expected.height
-        )
-      }),
-    )
-    const { format } = codec
-    try {
-      const metadata = await codec.metadata(source, imageLimits(limits, format), signal)
-      const id = format === 'dng' ? `dng-${metadata.variant}` : format
-      return {
-        whole: true,
-        file: { codec, metadata, source, limits, reader: `purejsimage/codecs/${id}` },
-      }
-    } catch (error) {
-      if (
-        format !== 'dng' &&
-        error instanceof ImageError &&
-        (error.code === 'UNSUPPORTED_OPERATION' || error.code === 'LIMIT_EXCEEDED')
-      )
-        return
-      throw error
-    }
-  }
-  const [entry] = datasets
-  if (!entry) return
-  const header = await source.read(0, Math.min(headerBytes, source.size), signal)
-  const format = recognizeInputFormat(header)?.registeredFormat
-  if (format !== 'tiff' && format !== 'jp2') return
-  const codec = await formats.codec(format)
-  if (!codec?.createDecoder) return
-  const { limits } = inspection
-  const codecLimits = imageLimits(limits, format)
-  let metadata: PhotoMetadata
-  try {
-    metadata = await codec.metadata(source, codecLimits, signal)
-  } catch {
-    throwIfAborted(signal.signal)
-    return
-  }
-  if (holdsValues(metadata)) return
-  if (datasets.length > 1 || !mapReaders.includes(reader.id)) return { whole: false }
-  const result = await document.openDataset(entry.id, signal)
-  const { descriptor } = 'scientificDataset' in result ? result.scientificDataset : result
-  const flat = descriptor.axes.every(
-    ({ id, length }) => length === 1 || /^(?:x|y|page|frame)$/iu.test(id),
-  )
-  if (!flat) return
-  if (descriptor.levels.length > 1) return { whole: false }
-  try {
-    // The codec may not know the compression that the reader knows.
-    await codec.createDecoder(source, codecLimits, { colorOutput: 'srgb', ...signal })
-  } catch {
-    throwIfAborted(signal.signal)
-    return { whole: false }
-  }
-  const placed = descriptor.spatialReference !== undefined
-  const picture = { codec, source, metadata, limits, placed }
-  return { whole: true, file: { ...picture, reader: `purejsimage/codecs/${format}` } }
 }
 
 /** Translate the errors of `inspect` that ask for a choice. */
@@ -381,11 +265,11 @@ export function createConvert<Source>(host: ConvertHost<Source>) {
       const execute = async (session: Session) => {
         const { opened, inspection } = session
         if (opened.kind === 'image') {
-          const stored = !holdsValues(opened.metadata)
+          const stored = !holdsValues(opened.metadata, opened.codec)
           const photo = {
             ...opened,
             limits: inspection.limits,
-            ...(opened.codec.format === 'dng' && reader ? { reader } : {}),
+            ...(opened.codec[sourceFacts]?.display === 'camera' && reader ? { reader } : {}),
           }
           return use({ session, stored, ...(stored ? { photo } : {}) })
         }
@@ -394,6 +278,7 @@ export function createConvert<Source>(host: ConvertHost<Source>) {
         return withSourceSession(raw, async () => {
           const display = asPicture in opened.document
           if (display && recipes.every(selectsSamples)) return use({ session, stored: false })
+          const { storedPicture } = await import('./stored-picture.ts')
           const found = await storedPicture(session, recipes, raw, formats, abort)
           return use({
             session,

@@ -67,6 +67,7 @@ import * as deflate from './compression/deflate.ts'
 import * as choice from './convert/choice.ts'
 import * as data from './convert/data.ts'
 import * as photo from './convert/photo.ts'
+import * as storedPicture from './convert/stored-picture.ts'
 import * as executor from './executor.ts'
 import * as explain from './explain.ts'
 import * as describeDataset from './inspect/describe-dataset.ts'
@@ -76,7 +77,6 @@ import * as jpegxlWorker from './jpegxl-worker.ts'
 import * as cf from './netcdf/cf.ts'
 import * as flirFff from './scientific/formats/flir-fff.ts'
 import * as palettes from './scientific/palettes.ts'
-import * as tiffBridge from './scientific/readers/tiff-bridge.ts'
 import * as sourceIdentity from './source-identity.ts'
 import * as httpRange from './sources/http-range.ts'
 import * as variants from './variants.ts'
@@ -96,6 +96,7 @@ import * as tiff from './writers/tiff.ts'
  * has nowhere to load them from, so `createTools` imports them as usual. A test names a missing part.
  */
 export const parts: readonly object[] = [
+  storedPicture,
   blurBlock,
   calculateBlock,
   colorPlanes,
@@ -174,7 +175,6 @@ export const parts: readonly object[] = [
   cf,
   flirFff,
   palettes,
-  tiffBridge,
   sourceIdentity,
   httpRange,
   variants,

@@ -1,4 +1,4 @@
-import { asPicture } from '../codec.ts'
+import { asPicture, sourceFacts } from '../codec.ts'
 import { ImageError } from '../errors.ts'
 import type { Photo } from './discover.ts'
 import type { Session } from './inspect.ts'
@@ -22,13 +22,7 @@ export function defaultPicture(session: Session, options: SelectionOptions) {
     stored
   )
     return
-  const { datasets, reader } = opened.document
-  if (
-    reader.id === 'purejsimage/exr' &&
-    datasets.length === 1 &&
-    !datasets[0]?.descriptor.axes.some((axis) => axis.kind === 'channel' && axis.length > 1)
-  )
-    return
+  if (opened.namedChannels?.single) return
   return opened.document[asPicture]
 }
 
@@ -42,16 +36,12 @@ export async function displayPicture(
   const { source, inspection } = session
   const codec = await display()
   try {
-    const metadata = await codec.metadata(
-      source,
-      imageLimits(inspection.limits, codec.format),
-      options,
-    )
+    const metadata = await codec.metadata(source, imageLimits(inspection.limits, codec), options)
     session.picture = { kind: 'image', codec, source, metadata }
     return session.picture
   } catch (error) {
     if (
-      codec.format === 'exr' &&
+      codec[sourceFacts]?.display === 'channels' &&
       error instanceof ImageError &&
       error.code === 'UNSUPPORTED_OPERATION'
     )

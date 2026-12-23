@@ -57,7 +57,7 @@ export const createTiffCodec = (options: Readonly<TiffCodecOptions> = {}): Image
       const { preserveTiffMetadata } = await import('./tiff-read.ts')
       return preserveTiffMetadata(source, limits, preserveOptions, options.openJpegXlSequence)
     },
-    [sourceFacts]: { held },
+    [sourceFacts]: { cameraMetadata: true, frameGeometry: true, measuredReader: true, held },
     async createDecoder(source, limits, decoderOptions) {
       const { createTiffDecoder } = await import('./tiff-read.ts')
       return createTiffDecoder(

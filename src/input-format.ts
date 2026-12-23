@@ -16,6 +16,8 @@ type RegisteredFormat =
   | 'tiff'
   | 'webp'
 
+export const requiresOptIn = (format: string | undefined) => format === 'heif'
+
 export interface RecognizedInputFormat {
   readonly name: string
   readonly registeredFormat?: RegisteredFormat

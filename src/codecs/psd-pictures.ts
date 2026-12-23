@@ -100,7 +100,7 @@ const pictureCodec = (
   ...psdCodec,
   metadata: async () => metadata,
   createDecoder,
-  [sourceFacts]: { picture: async () => metadata },
+  [sourceFacts]: { streamsRows: true, grayIsPicture: true, picture: async () => metadata },
 })
 
 const blendNames: Readonly<Record<string, string>> = {

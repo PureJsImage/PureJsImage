@@ -1,4 +1,5 @@
 import { resolveMeasurementLimits } from '../analysis/measurements/source.ts'
+import { type ImageCodec, sourceFacts } from '../codec.ts'
 import { limitExceeded } from '../errors.ts'
 import { checkKeys } from '../input-keys.ts'
 import { defaultImageLimits, resolveLimits } from '../limits.ts'
@@ -49,9 +50,9 @@ export function inspectionLimits(value: unknown): Limits {
 }
 
 /** JPEG and PSD stream rows. JPEG XL limits the display canvas and the decoder's private storage separately. */
-export function imageLimits(limits: Limits, format: string) {
+export function imageLimits(limits: Limits, codec: ImageCodec) {
   const { maxInputBytes, maxPixels, maxDecodedBytes, maxWorkingBytes } = limits
-  if (format === 'jpeg' || format === 'psd' || format === 'jpegxl')
+  if (codec[sourceFacts]?.streamsRows || codec[sourceFacts]?.separateDecoderBudget)
     return resolveLimits({ maxInputBytes, maxPixels, maxDecodedBytes })
   const bytes = Math.min(maxWorkingBytes, maxDecodedBytes)
   return resolveLimits({
@@ -61,14 +62,14 @@ export function imageLimits(limits: Limits, format: string) {
   })
 }
 
-export function imageConstraint(metadata: PhotoMetadata, limits: Limits) {
-  const { width, height, format, bitDepth = 8, hasAlpha } = metadata
+export function imageConstraint(metadata: PhotoMetadata, limits: Limits, codec: ImageCodec) {
+  const { width, height, bitDepth = 8, hasAlpha } = metadata
   const pixels = width * height
   if (!Number.isSafeInteger(pixels) || pixels > limits.maxPixels)
     return `Image has ${pixels} pixels. Raise maxPixels (${limits.maxPixels}) or use a smaller source.`
   const colors = metadata.colorSpace === 'gray' ? 1 : 3
   const channels = metadata.channels ?? metadata.components ?? colors + Number(hasAlpha)
-  const deep = (format === 'avif' || format === 'netpbm') && bitDepth > 8
+  const deep = codec[sourceFacts]?.deepSamples && bitDepth > 8
   const sampleBytes = metadata.sampleFormat === 'floating-point' ? 4 : deep ? 2 : 1
   const samples = metadata.decodedBytes ?? pixels * channels * sampleBytes
   const bytes = Math.max(4 * pixels, samples)
@@ -76,7 +77,7 @@ export function imageConstraint(metadata: PhotoMetadata, limits: Limits) {
     return `Image needs ${bytes} decoded bytes. Raise maxDecodedBytes (${limits.maxDecodedBytes}) or use a smaller source.`
   if (metadata.decoderBytes && metadata.decoderBytes > limits.maxDecodedBytes)
     return `The decoder needs at least ${metadata.decoderBytes} bytes. Raise maxDecodedBytes (${limits.maxDecodedBytes}) or use a smaller source.`
-  if (format !== 'jpeg' && format !== 'psd' && bytes > limits.maxWorkingBytes) {
+  if (!codec[sourceFacts]?.streamsRows && bytes > limits.maxWorkingBytes) {
     const needed = bytes.toLocaleString('en-US')
     const allowed = limits.maxWorkingBytes.toLocaleString('en-US')
     return `This image needs a preview budget of ${needed} bytes even for a crop. Use a smaller source or raise maxWorkingBytes (currently ${allowed}) in "limits".`

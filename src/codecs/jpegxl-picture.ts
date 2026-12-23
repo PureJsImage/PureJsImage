@@ -1,14 +1,10 @@
-import {
-  colorTableBytes,
-  usesNativeDecoder,
-  usesSequenceDecoder,
-} from '../codecs/jpegxl-codec-decoder.ts'
-import type { JpegXlInspectionMetadata } from '../codecs/jpegxl-decode.ts'
-import { type InspectJpegXlOptions, inspectJpegXlHeader } from '../codecs/jpegxl-inspect.ts'
-import { jpegXlSequenceFrameStorage } from '../codecs/jpegxl-limits.ts'
-import { estimateJpegXlVarDctWorkingMemory } from '../codecs/jpegxl-vardct-memory.ts'
+import type { PhotoMetadata } from '../inspect/discover.ts'
 import type { ImageSource } from '../source.ts'
-import type { PhotoMetadata } from './discover.ts'
+import { colorTableBytes, usesNativeDecoder, usesSequenceDecoder } from './jpegxl-codec-decoder.ts'
+import type { JpegXlInspectionMetadata } from './jpegxl-decode.ts'
+import { type InspectJpegXlOptions, inspectJpegXlHeader } from './jpegxl-inspect.ts'
+import { jpegXlSequenceFrameStorage } from './jpegxl-limits.ts'
+import { estimateJpegXlVarDctWorkingMemory } from './jpegxl-vardct-memory.ts'
 
 /** Check the same sRGB decoder and all frames required even when selecting frame zero. */
 function decoderBytes(header: JpegXlInspectionMetadata, jpegDerived: boolean) {

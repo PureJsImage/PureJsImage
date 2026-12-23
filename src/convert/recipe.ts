@@ -1,6 +1,8 @@
+import { type ImageCodec, sourceFacts } from '../codec.ts'
 import { type ImageError, invalidInput } from '../errors.ts'
+import type { PhotoMetadata } from '../inspect/discover.ts'
 import type { CropOptions } from '../pipeline.ts'
-import { holdsPlanes } from '../programs/planes.ts'
+import { holdsPlanes, sampleFormatHint, sampleTypes } from '../programs/planes.ts'
 import type {
   Output,
   OutputFormat,
@@ -45,8 +47,7 @@ export interface ConvertRecipe extends OutputOptions {
 type Field = keyof ConvertRecipe
 
 const pictures = ['jpeg', 'png', 'webp', 'avif', 'gif'] as const
-const values = ['npy', 'tiff', 'cog', 'ome-tiff', 'ome-zarr'] as const
-const formats: readonly OutputFormat[] = [...pictures, ...values]
+const formats = [...pictures, ...Object.keys(sampleTypes)]
 const fits = ['inside', 'cover', 'contain', 'fill'] as const
 const palettes = ['grayscale', 'viridis', 'magma', 'plasma', 'inferno'] as const
 
@@ -143,14 +144,13 @@ function oneOf(field: string, value: unknown, allowed: readonly string[]) {
   if (typeof value === 'string' && allowed.includes(value)) return
   const plain =
     typeof value === 'string'
-      ? value
-          .toLowerCase()
-          .replace(/^(?:image\/|\.)/u, '')
-          .replace(/^jpe?g$/u, 'jpeg')
-          .replace(/^tif$/u, 'tiff')
-          .replace(/^ome[ ._-]?tiff?$/u, 'ome-tiff')
-          .replace(/^(?:ome[ ._-]?)?zarr$/u, 'ome-zarr')
-          .replace(/^gr[ae]y$/u, 'grayscale')
+      ? sampleFormatHint(
+          value
+            .toLowerCase()
+            .replace(/^(?:image\/|\.)/u, '')
+            .replace(/^jpe?g$/u, 'jpeg')
+            .replace(/^gr[ae]y$/u, 'grayscale'),
+        )
       : ''
   throw invalidInput(
     allowed.includes(plain)
@@ -305,6 +305,22 @@ function checkCombination(recipe: ConvertRecipe) {
 export function byteLimit({ maxBytes = Infinity, maxBase64Bytes = Infinity }: ConvertRecipe) {
   return Math.min(maxBytes, Math.floor(maxBase64Bytes / 4) * 3)
 }
+
+/** One value for each pixel, and maybe an opacity. */
+export const isGray = ({
+  colorSpace = '',
+  channels,
+  components,
+  chromaSubsampling,
+}: PhotoMetadata) =>
+  colorSpace !== 'indexed' &&
+  (chromaSubsampling === '400' || /gray/iu.test(colorSpace) || (channels ?? components ?? 3) < 3)
+
+export const headerBytes = 2048
+
+/** Gray with more than 8 bits is measured data. As a picture it would come out almost black. */
+export const holdsValues = (metadata: PhotoMetadata, codec: ImageCodec) =>
+  isGray(metadata) && (metadata.bitDepth ?? 8) > 8 && !codec[sourceFacts]?.grayIsPicture
 
 /** Fields that only make sense for measured values. */
 export const needsValues = (recipe: ConvertRecipe) =>

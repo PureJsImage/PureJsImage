@@ -268,6 +268,24 @@ export const sourceFacts: unique symbol = Symbol('sourceFacts')
 
 /** @internal */
 export interface SourceFacts {
+  /** Display name when capitalizing the format key is not enough. */
+  readonly name?: string
+  readonly cameraMetadata?: boolean
+  readonly limitMessage?: (message: string) => string | undefined
+  readonly decodedBytes?: (metadata: ImageMetadata, header: Uint8Array) => number
+  readonly streamsRows?: boolean
+  readonly decodesEighth?: boolean
+  readonly separateDecoderBudget?: boolean
+  readonly deepSamples?: boolean
+  readonly deepColor?: boolean
+  /** Display samples may use only part of each byte or word. */
+  readonly normalizeDepth?: boolean
+  readonly frameGeometry?: boolean
+  readonly measuredReader?: boolean
+  readonly grayIsPicture?: boolean
+  readonly iccOnly?: boolean
+  readonly display?: 'camera' | 'channels'
+
   /** The header of a picture with its animation and with what decoding it needs. */
   readonly picture?: (
     source: ImageSource,

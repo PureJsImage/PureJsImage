@@ -1,5 +1,6 @@
 import { animationOptions } from '../animation-options.ts'
 import type { ImageCodec } from '../codec.ts'
+import { sourceFacts } from '../codec.ts'
 import { unsupportedOperation } from '../errors.ts'
 import type { ImageLimits } from '../limits.ts'
 import type { ImageSource } from '../source.ts'
@@ -43,6 +44,7 @@ const gridRequested = (options: unknown) =>
   options.tileSize !== undefined
 
 export const avifCodec: ImageCodec = {
+  [sourceFacts]: { deepSamples: true, deepColor: true },
   format: 'avif',
   mimeTypes: ['image/avif'],
   minimumBytes: 32,

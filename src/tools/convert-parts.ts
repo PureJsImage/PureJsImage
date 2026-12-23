@@ -35,6 +35,7 @@ import * as convertChoiceError from '../convert/choice-error.ts'
 import * as convertData from '../convert/data.ts'
 import * as convertPhoto from '../convert/photo.ts'
 import * as convertSize from '../convert/size.ts'
+import * as storedPicture from '../convert/stored-picture.ts'
 import * as executor from '../executor.ts'
 import * as explain from '../explain.ts'
 import * as inspectDescribeDataset from '../inspect/describe-dataset.ts'
@@ -46,7 +47,6 @@ import * as jpegxlWorker from '../jpegxl-worker.ts'
 import * as netcdfCf from '../netcdf/cf.ts'
 import * as scientificFormatsFlirFff from '../scientific/formats/flir-fff.ts'
 import * as scientificPalettes from '../scientific/palettes.ts'
-import * as scientificReadersTiffBridge from '../scientific/readers/tiff-bridge.ts'
 import * as sourcesHttpRange from '../sources/http-range.ts'
 import * as variants from '../variants.ts'
 import * as writersCog from '../writers/cog.ts'
@@ -58,6 +58,7 @@ import * as writersTiff from '../writers/tiff.ts'
 
 /** What `createConvert` loads when it needs it. An app in one file has nowhere to load it from. */
 export const convertParts: readonly object[] = [
+  storedPicture,
   blocksChoice,
   blocksColorPlanes,
   blocksComponentKernel,
@@ -106,7 +107,6 @@ export const convertParts: readonly object[] = [
   netcdfCf,
   scientificFormatsFlirFff,
   scientificPalettes,
-  scientificReadersTiffBridge,
   sourcesHttpRange,
   variants,
   writersCog,

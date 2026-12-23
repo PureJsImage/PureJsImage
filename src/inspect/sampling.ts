@@ -55,21 +55,8 @@ function storageRows(session: Session, { dataset, request, selection }: NativeSe
   }
   const mirax = metadata?.mirax
   if (isObject(mirax)) return mirax.tileHeight
-  // These slide readers do not expose tile dimensions on the scientific descriptor.
-  switch (opened.document.reader.id) {
-    case 'purejsimage/scn':
-    case 'purejsimage/ventana':
-    case 'purejsimage/aperio-svs':
-      return 1024
-    case 'purejsimage/ndpi':
-      // Indexed NDPI JPEG restart intervals span one eight-row MCU strip.
-      return 8
-    case 'purejsimage/ome-tiff':
-    case 'purejsimage/czi':
-      return dataset.descriptor.capabilities.resolutionLevels ? 1024 : 1
-    default:
-      return 1
-  }
+  const { tileRows, pyramidRows } = opened.guide ?? {}
+  return tileRows ?? (dataset.descriptor.capabilities.resolutionLevels ? pyramidRows : 1)
 }
 
 interface Layout {

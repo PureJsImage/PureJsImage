@@ -1,4 +1,5 @@
 import { ImageError } from '../errors.ts'
+import { requiresOptIn } from '../input-format.ts'
 import type { Discovery } from './discover.ts'
 
 // The message of a reader can include arbitrary data. A limit is reported by its known name only.
@@ -6,11 +7,8 @@ function limitMessage(error: ImageError, state: Discovery) {
   const field = error.message.match(/\b(maxInputBytes|maxPixels|maxDecodedBytes) is \d+$/u)?.[1]
   if (field === 'maxInputBytes' || field === 'maxPixels' || field === 'maxDecodedBytes')
     return `The image exceeds ${field} (${state.limits[field]}). Use a smaller source or raise ${field} in limits.`
-  if (
-    state.selected?.id === 'purejsimage/codecs/jpegxl' &&
-    error.message.includes('maxCodestreamBytes')
-  )
-    return 'The JPEG XL codestream exceeds 256 MiB. Use a smaller file or the JPEG XL API with an explicit maxCodestreamBytes.'
+  const message = state.limitMessage?.(error.message)
+  if (message) return message
   const fixed = error.message.match(/exceeds (maxWidth|maxHeight|maxFrames) (\d+)$/u)
   if (fixed)
     return `The image exceeds ${fixed[1]} (${fixed[2]}). Use a smaller source or a shorter animation.`
@@ -45,7 +43,7 @@ function reasonOf({ message }: ImageError) {
 
 export function failure(error: unknown, state: Discovery) {
   const recognized = state.recognized
-  if (recognized?.registeredFormat === 'heif')
+  if (requiresOptIn(recognized?.registeredFormat))
     return {
       status: 'recognized',
       code: 'EXPLICIT_OPT_IN',

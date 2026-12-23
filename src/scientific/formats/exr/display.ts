@@ -1,5 +1,6 @@
 import type { AbortOptions } from '../../../abort.ts'
 import type { DecodeRequest, ImageCodec } from '../../../codec.ts'
+import { sourceFacts } from '../../../codec.ts'
 import { linearToSrgb } from '../../../codecs/icc.ts'
 import { invalidInput, unsupportedOperation } from '../../../errors.ts'
 import { type ImageLimits, validateImageDimensions } from '../../../limits.ts'
@@ -45,6 +46,11 @@ async function picture(source: ImageSource, limits: ImageLimits, options: AbortO
     sampleFormat: 'floating-point' as const,
     colorSpace: 'linear-rgb',
     variant,
+    displayNote: 'OpenEXR picture at 0 EV. Choose a channel for the original values.',
+    displayChange: {
+      code: 'VALUES_CLIPPED',
+      message: `OpenEXR uses ${variant} from the data window at 0 EV. Linear values above white (1) are clipped, negatives and NaNs become black. The preview assumes sRGB primaries and leaves out other channels except alpha.`,
+    },
   }
   return { p, level, channels, rgb, alpha, metadata }
 }
@@ -56,6 +62,7 @@ function srgb(value: number) {
 /** Display adapter for convert. The scientific reader always returns the stored values. */
 export const exrDisplay: ImageCodec = {
   format: 'exr',
+  [sourceFacts]: { display: 'channels' },
   mimeTypes: ['image/x-exr'],
   minimumBytes: 4,
   detect: isExr,

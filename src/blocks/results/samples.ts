@@ -2,6 +2,7 @@ import { change } from '../../convert/report.ts'
 import type { EngineValue, Scan, Tile } from '../../engine/types.ts'
 import { invalidInput, limitExceeded } from '../../errors.ts'
 import type { PreviewPlatform } from '../../inspect/preview.ts'
+import { needsMissingTag, sampleTypes } from '../../programs/planes.ts'
 import type { Change, OutputFormat, PictureFormat } from '../../programs/types.ts'
 import type { SampleWriter, WrittenAxis, WrittenImage } from '../../programs/writer.ts'
 import { type ImageSink, Uint8ArraySink } from '../../sink.ts'
@@ -79,17 +80,10 @@ class Open {
   }
 }
 
-const mimeTypes: Readonly<Record<SampleFormat, string>> = {
-  npy: 'application/octet-stream',
-  tiff: 'image/tiff',
-  cog: 'image/tiff',
-  'ome-tiff': 'image/tiff',
-  'ome-zarr': 'application/zip',
-}
 /** An OME-Zarr folder has no type of its own. This one is used by catalogs of data. */
 const folderType = 'application/vnd.zarr'
 export const mimeTypeOf = (format: SampleFormat, sink?: Target) =>
-  sink && 'put' in sink ? folderType : mimeTypes[format]
+  sink && 'put' in sink ? folderType : sampleTypes[format]
 
 /** Size of a pixel in a unit of length. */
 function lengthOf({ layout: { axes } }: Step): WrittenImage['pixelSize'] {
@@ -137,8 +131,10 @@ function writtenImage(
   const { image, map } = step
   const { width, height, channels, type, kind, place } = image
   // An empty average is NaN. GDAL needs a tag to mask it in a TIFF.
-  const tiff = format === 'tiff' || format === 'cog' || format === 'ome-tiff'
-  const missing = tiff && isFloat(type) && !image.missing?.length ? [Number.NaN] : image.missing
+  const missing =
+    needsMissingTag(format) && isFloat(type) && !image.missing?.length
+      ? [Number.NaN]
+      : image.missing
   // A turned grid must not look like a straight one, and other units are no coordinate system.
   const straight = map ? map.straight : !step.layout.swapped && lengthUnit(place.space)
   const size = map || straight ? undefined : lengthOf(step)

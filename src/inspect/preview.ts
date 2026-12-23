@@ -1,6 +1,7 @@
 import { throwIfAborted } from '../abort.ts'
 import type { MeasurementReads } from '../analysis/measurements/source.ts'
 import type { ImageCodec } from '../codec.ts'
+import { sourceFacts } from '../codec.ts'
 import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
 import { halfFloat } from '../float16.ts'
 import {
@@ -217,12 +218,12 @@ async function ordinary(
   const { limits } = session.inspection
   if (opened.metadata.unsupportedPreview)
     throw unsupportedOperation(opened.metadata.unsupportedPreview)
-  const issue = imageConstraint(opened.metadata, limits)
+  const issue = imageConstraint(opened.metadata, limits, opened.codec)
   if (issue) throw limitExceeded(issue)
   let image = await library.open(opened.source, {
-    limits: imageLimits(limits, opened.codec.format),
+    limits: imageLimits(limits, opened.codec),
     colorOutput: 'srgb',
-    ...(opened.codec.format === 'jpegxl' && opened.metadata.hasAlpha
+    ...(opened.codec[sourceFacts]?.normalizeDepth && opened.metadata.hasAlpha
       ? { alphaOutput: 'straight' }
       : {}),
     ...(frames > 1 || opened.metadata.animation ? { frame } : {}),
@@ -230,7 +231,9 @@ async function ordinary(
   })
   // TIFF pages may carry different orientation tags.
   const metadata =
-    frame > 0 && opened.codec.format === 'tiff' ? await image.metadata(options) : opened.metadata
+    frame > 0 && opened.codec[sourceFacts]?.frameGeometry
+      ? await image.metadata(options)
+      : opened.metadata
   const { orientation, width, height, stored } = photoGeometry(metadata)
   const region = checkedRegion(options.region) ?? { x: 0, y: 0, width, height }
   if (region.x + region.width > width || region.y + region.height > height)
@@ -257,7 +260,7 @@ async function ordinary(
   const display: DisplayPolicy = { method: 'image', orientation, alpha: alpha(options) }
   let fitted = fitPreview(image.autoOrient(), bounds)
   // Preview pixels are display values. JPEG XL can carry non-byte-aligned color and alpha ranges.
-  if (opened.codec.format === 'jpegxl')
+  if (opened.codec[sourceFacts]?.normalizeDepth)
     fitted = fitted.convertPixelFormat({ format: opened.metadata.hasAlpha ? 'rgba8' : 'rgb8' })
   return { image: fitted, selection, display }
 }
@@ -331,13 +334,11 @@ async function scientificImage(
       .sort((a, b) => a - b)
     // Channel summaries in programs use every value. Sampling here used to
     // give a different gray for the same OpenEXR pixel.
-    const reader = session.inspection.reader?.id
     const sameRange =
       !range &&
       !sampled &&
-      (reader === 'purejsimage/exr' ||
-        reader === 'purejsimage/dng' ||
-        reader === 'purejsimage/dicom') &&
+      session.opened.kind === 'native' &&
+      session.opened.fullRange &&
       dataset.descriptor.noDataValue === undefined &&
       !dataset.descriptor.validRange &&
       !dataset.descriptor.noDataRange &&
@@ -637,9 +638,9 @@ export async function previewImage(
     bounds,
   )
   if (!display) return result
-  const { format, variant } = display.metadata
+  const { format, displayId } = display.metadata
   return {
     ...result,
-    reader: `purejsimage/codecs/${format === 'dng' ? `dng-${variant}` : format}`,
+    reader: `purejsimage/codecs/${displayId ?? format}`,
   }
 }

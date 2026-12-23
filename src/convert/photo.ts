@@ -1,5 +1,6 @@
 import type { AbortOptions } from '../abort.ts'
 import type { ImageCodec } from '../codec.ts'
+import { sourceFacts } from '../codec.ts'
 import { deliver, TrialSink } from '../encode-trials.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
 import { observeVariant } from '../execution-plan-contract.ts'
@@ -118,13 +119,13 @@ async function planPhoto(
   if (metadata.unsupportedPreview) throw unsupportedOperation(metadata.unsupportedPreview)
   // TIFF pages may carry different sizes and orientation tags.
   const page =
-    frame > 0 && codec.format === 'tiff'
-      ? await codec.metadata(source, imageLimits(limits, codec.format), {
+    frame > 0 && codec[sourceFacts]?.frameGeometry
+      ? await codec.metadata(source, imageLimits(limits, codec), {
           frame,
           ...(signal ? { signal } : {}),
         })
       : metadata
-  const issue = imageConstraint(page, limits)
+  const issue = imageConstraint(page, limits, codec)
   if (issue) throw limitExceeded(issue)
   const geometry = photoGeometry(page)
   const { width, height } = geometry
@@ -154,10 +155,7 @@ async function planPhoto(
 
 /** Only a PNG takes more than 8 bits. These decoders give them when no other format is asked for. */
 const keepsDepth = ({ file: { codec, metadata }, animated }: Plan, format: PictureFormat) =>
-  format === 'png' &&
-  !animated &&
-  storedBits(metadata) > 8 &&
-  ['avif', 'jp2', 'jpegxl'].includes(codec.format)
+  format === 'png' && !animated && storedBits(metadata) > 8 && !!codec[sourceFacts]?.deepColor
 
 /** The picture as displayed: the region cut out and turned upright. */
 async function openPicture(plan: Plan, formats: readonly PictureFormat[], job: PhotoJob) {
@@ -168,19 +166,19 @@ async function openPicture(plan: Plan, formats: readonly PictureFormat[], job: P
     others.map((format) => outputCodec(format, job.codecs, job.platform)),
   )
   const library: Library = createImageLibraryForPlatform([codec, ...outputs], job.platform)
-  const jpegXl = codec.format === 'jpegxl'
+  const normalize = codec[sourceFacts]?.normalizeDepth
   const deep = formats.every((format) => keepsDepth(plan, format))
   let image: Picture = await library.open(source, {
-    limits: imageLimits(limits, codec.format),
-    colorOutput: deep && !jpegXl ? 'preserve' : 'srgb',
-    ...(jpegXl && hasAlpha ? { alphaOutput: 'straight' } : {}),
+    limits: imageLimits(limits, codec),
+    colorOutput: deep && !normalize ? 'preserve' : 'srgb',
+    ...(normalize && hasAlpha ? { alphaOutput: 'straight' } : {}),
     ...(animated ? { animated } : frames > 1 || metadata.animation ? { frame } : {}),
     ...signal,
   })
   if (recipe.region) image = image.crop(geometry.stored(recipe.region))
   image = image.autoOrient()
   // JPEG XL samples do not have to fill whole bytes.
-  return jpegXl
+  return normalize
     ? image.convertPixelFormat({ format: `${hasAlpha ? 'rgba' : 'rgb'}${deep ? 16 : 8}` })
     : image
 }
@@ -245,22 +243,7 @@ function plannedChanges(plan: Plan, held: Held): Change[] {
         ]
       : []),
     ...(frames > 1 && !animated ? [framesChange(frames, frame)] : []),
-    ...(file.codec.format === 'dng' && file.metadata.dngNote
-      ? [
-          change(
-            file.metadata.variant === 'preview' ? 'LEVEL_USED' : 'VALUES_TO_COLORS',
-            file.metadata.dngNote,
-          ),
-        ]
-      : []),
-    ...(file.codec.format === 'exr'
-      ? [
-          change(
-            'VALUES_CLIPPED',
-            `OpenEXR uses ${file.metadata.variant} from the data window at 0 EV. Linear values above white (1) are clipped, negatives and NaNs become black. The preview assumes sRGB primaries and leaves out other channels except alpha.`,
-          ),
-        ]
-      : []),
+    ...(file.metadata.displayChange ? [file.metadata.displayChange] : []),
     ...extraPictures(file.metadata),
     ...(missing ? [change('PARTS_NOT_DRAWN', missing)] : []),
     ...(file.placed
@@ -310,7 +293,7 @@ const sourceLine = ({ file, geometry, recipe }: Plan) => {
   const { metadata } = file
   const print = metadata.colorSpace === 'cmyk' || metadata.colorSpace === 'ycck'
   const { region, dataset } = recipe
-  return `From ${formatName(metadata.format)}${dataset ? `, "dataset" ${dataset}` : ''}, ${dimensions(geometry)} pixels${print ? ' in CMYK' : ''}${
+  return `From ${file.codec[sourceFacts]?.name ?? formatName(metadata.format)}${dataset ? `, "dataset" ${dataset}` : ''}, ${dimensions(geometry)} pixels${print ? ' in CMYK' : ''}${
     region ? `, cut to ${dimensions(region)} at ${region.x}, ${region.y}` : ''
   }.`
 }
@@ -368,7 +351,7 @@ async function fittingFile(plan: Plan): Promise<FittingFile | undefined> {
     return
   // The result must not share memory with the input. `slice` of a Node.js Buffer does.
   const bytes = Uint8Array.from(await readExactly(source, 0, source.size, signal))
-  const limits = imageLimits(file.limits, codec.format)
+  const limits = imageLimits(file.limits, codec)
   const kept = await safeToKeep(codec, bytes, limits)
   if (!kept) return
   // Re-encoding may need more bytes. The original budget applies only to the recipe.
@@ -413,13 +396,7 @@ const programNote = ({ animated, frames }: Plan) =>
     : []
 
 const held = ({ file, frame, signal }: Plan) =>
-  heldMetadata(
-    file.codec,
-    file.source,
-    imageLimits(file.limits, file.codec.format),
-    frame,
-    signal.signal,
-  )
+  heldMetadata(file.codec, file.source, imageLimits(file.limits, file.codec), frame, signal.signal)
 
 export async function convertPhoto(
   file: PhotoFile,
@@ -464,7 +441,7 @@ export async function convertPhotos(
       plan.limit === Infinity &&
       !plan.animated &&
       !recipe.region &&
-      file.codec.format !== 'jpegxl' &&
+      !file.codec[sourceFacts]?.normalizeDepth &&
       (shared[0]?.plan.frame ?? plan.frame) === plan.frame &&
       (shared[0]?.plan.recipe.dataset ?? 0) === (recipe.dataset ?? 0)
     )

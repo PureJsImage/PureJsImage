@@ -1,4 +1,5 @@
 import { throwIfAborted } from '../abort.ts'
+import { sourceFacts } from '../codec.ts'
 import { ImageError, invalidInput } from '../errors.ts'
 import { fingerprint } from '../fingerprint.ts'
 import { displayPicture } from '../inspect/display-picture.ts'
@@ -51,7 +52,9 @@ async function photograph(
   const photo = pictureAt(session.opened, options.dataset)
   const size = photoGeometry(photo.metadata)
   const reduced =
-    verify !== 'detail' && photo.codec.format === 'jpeg' && size.width * size.height > 4000000
+    verify !== 'detail' &&
+    !!photo.codec[sourceFacts]?.decodesEighth &&
+    size.width * size.height > 4000000
   const { image, selection } = await previewImage(
     session,
     options,
@@ -247,7 +250,7 @@ function* selections({ inspection, opened }: Session): Generator<Omit<Address, '
     for (let dataset = 0; dataset < opened.metadata.pictures.count; dataset++) yield { dataset }
   } else if (
     inspection.format === 'tiff' ||
-    (opened.kind === 'image' && opened.codec.format === 'tiff')
+    (opened.kind === 'image' && opened.codec[sourceFacts]?.frameGeometry)
   ) {
     if (inspection.datasetCount > 1) {
       for (let dataset = 0; dataset < inspection.datasetCount; dataset++) yield { dataset }
@@ -298,7 +301,7 @@ export async function describe(
           const times = opened.kind === 'image' ? opened.metadata.timestamps : undefined
           const exifDate = times?.original ?? times?.digitized ?? times?.modified
           extra ??=
-            format === 'jpeg' || format === 'tiff' || format === 'dng'
+            session.opened.kind === 'image' && session.opened.codec[sourceFacts]?.cameraMetadata
               ? metadata(await source.read(0, Math.min(source.size, 262144), abort))
               : {}
 

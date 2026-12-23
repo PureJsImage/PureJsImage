@@ -52,6 +52,7 @@ import {
   normalizeScientificMetadataObject,
   normalizeScientificPlaneReadRequest,
 } from '../dataset.ts'
+import { tiffPicture } from '../formats/tiff-picture.ts'
 import { storageCounter } from '../plane-storage.ts'
 import type {
   ScientificDocument,
@@ -1490,6 +1491,7 @@ const createDocument = async (
 export const createTiffReader = (options: Readonly<TiffReaderOptions> = {}): ScientificReader =>
   Object.freeze({
     descriptor: tiffReaderDescriptor,
+    openPicture: tiffPicture,
     matchesHeader: isTiff,
     async probe(context: Readonly<ScientificOpenContext>) {
       throwIfAborted(context.signal)

@@ -1,10 +1,10 @@
-import type { ImageCodec } from '../codec.ts'
+import { type ImageCodec, sourceFacts } from '../codec.ts'
 import { unsupportedFormat } from '../errors.ts'
 import type { GeoRasterReader } from '../geo/readers/index.ts'
 import { recognizeInputFormat } from '../input-format.ts'
 import { forImages, type ScientificReader } from '../scientific/reader.ts'
 import type { Discover, FileOpener, Formats } from './formats.ts'
-import { bestReader, image, openedArrays, openGeo, tiffArray, tiffPicture } from './open-with.ts'
+import { bestReader, image, openFile, openGeo, openSamples } from './open-with.ts'
 
 /** A reader for scientific files, for maps, or for documents such as PDF. */
 export type FileReader = ScientificReader | GeoRasterReader | FileOpener
@@ -25,18 +25,20 @@ export function givenFormats(codecs: readonly ImageCodec[], given: readonly File
     const { readerId } = context
     const recognized = recognizeInputFormat(header)
     if (recognized) state.recognized = recognized
-    const named = readerId?.startsWith('purejsimage/codecs/')
-      ? codecOf(readerId.slice('purejsimage/codecs/'.length))
-      : undefined
-    if (named) return image(context, header, state, named)
-    const opener = openers.find(({ descriptor, recognizes }) =>
-      readerId ? descriptor.id === readerId : recognizes(header),
-    )
-    if (opener) {
-      state.selected = opener.descriptor
-      state.candidates.push(opener.descriptor.id)
-      return opener.openFile(context, state)
+    if (readerId?.startsWith('purejsimage/codecs/')) {
+      const name = readerId.slice('purejsimage/codecs/'.length)
+      const named = codecOf(name)
+      if (named) return image(context, header, state, named)
+      for (const reader of openers) {
+        const display = await reader.display?.(name, state)
+        if (display) return image(context, header, state, display)
+      }
     }
+    for (const reader of openers)
+      if (readerId ? reader.descriptor.id === readerId : await reader.recognizes(header, context)) {
+        state.candidates.push(reader.descriptor.id)
+        return openFile(reader, context, state)
+      }
     const candidates = readers.map((reader) => ({
       id: reader.descriptor.id,
       load: async () => reader,
@@ -47,12 +49,10 @@ export function givenFormats(codecs: readonly ImageCodec[], given: readonly File
     if (reader && isGeo(reader)) return openGeo(reader, context, state)
     if (reader) {
       state.selected = reader.descriptor
-      const tiff = !readerId && reader.descriptor.id === 'purejsimage/tiff' && codecOf('tiff')
-      if (tiff) return tiffPicture(context, header, state, () => reader.open(context), tiff)
-      const document = await reader.open(context)
-      return reader.descriptor.id === 'purejsimage/tiff'
-        ? tiffArray(document, state)
-        : openedArrays(document, state)
+      const codec = readerId
+        ? undefined
+        : codecOf(reader.descriptor.id.slice('purejsimage/'.length))
+      return openSamples(reader, context, header, state, () => reader.open(context), codec)
     }
     const codec = readerId
       ? undefined
@@ -64,5 +64,11 @@ export function givenFormats(codecs: readonly ImageCodec[], given: readonly File
     throw unsupportedFormat(state.missing)
   }
 
-  return { codec: async (format) => codecOf(format), discover: async () => discover }
+  return {
+    codec: async (format, route) => {
+      const codec = codecOf(format)
+      if (!route || !!codec?.[sourceFacts]?.measuredReader === (route === 'samples')) return codec
+    },
+    discover: async () => discover,
+  }
 }

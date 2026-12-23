@@ -408,6 +408,7 @@ const mapDataset = (
 
 export const wdfReader: ScientificReader = Object.freeze({
   descriptor: wdfReaderDescriptor,
+  guide: { verboseAxes: true },
   matchesHeader: signature,
   async probe(context: Readonly<ScientificOpenContext>) {
     return { confidence: signature(await context.primary.source.read(0, 4, context)) ? 1 : 0 }
