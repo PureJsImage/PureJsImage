@@ -48,7 +48,7 @@ export class Edges {
   snapRule() {
     const w = this.right - this.left,
       h = this.bottom - this.top
-    if (Math.min(w, h) > 4 || Math.max(w, h) < 8) return
+    if (!w || !h || Math.min(w, h) > 4 || Math.max(w, h) < 8) return
     this.left = Math.round(this.left)
     this.top = Math.round(this.top)
     this.right = Math.max(this.left + 1, Math.round(this.right))

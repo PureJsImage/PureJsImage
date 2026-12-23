@@ -285,3 +285,8 @@ it('reports a replacement inside a repeating tile in page coordinates', async ()
   )
   expect(page.notes).toMatchObject([{ kind: 'Font Courier replaced', box: region }])
 })
+
+it('leaves a vertical path with zero fill area empty', async () => {
+  const page = await read(pageFile('50 0 m 50 100 l f'))
+  expect(page.at()).toBe(0xffffff)
+})
