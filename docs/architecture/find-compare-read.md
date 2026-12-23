@@ -620,12 +620,31 @@ where two new parts meet. So this milestone checks and hardens what is there.
 6. **The front door.** The homepage shows the three new tools and one example that uses several functions together,
    and links the results of milestone 8.
 
-Rendering whole PDF pages and reading frames of a video stay out. Each is a cycle of its own, and milestone 11 has to
-come first.
+Reading frames of a video stays out. Rendering whole PDF pages is a cycle of its own. The maintainer approved its start on 23 December
+2026. It is built on the branch `pdf-pages`, with its own plan `docs/architecture/pdf-pages.md`, and it is not part of this release.
 
 **State on 23 December 2026.**
 
 - *Reviews.* Every confirmed defect of the reviews by area and of two more outside reviews is fixed or written down here.
+- *What slows agents down.* In one run of all 20 new tasks with one line in the project notes, 19 were right, and one ran out
+  of time after 30 minutes. The six slowest tasks were read step by step, and their causes were fixed. Repeated once each, all six were right:
+
+  | Task | Before | After |
+  | --- | ---: | ---: |
+  | What changed between two scans | 293 s | 276 s |
+  | Find the old drawing and compare it with the new one | 847 s | 210 s |
+  | From which layer is each seed | 1,525 s | 122 s |
+  | Which poster used this photo | 153 s | 76 s |
+  | What changed on a map | 105 s | 60 s |
+  | Where are these cutouts from | out of time | 1,050 s |
+
+  Agents spent most of the time on checking answers by eye, one picture at a time. `locate`, `compare` and `findCopies` now make a sheet
+  that shows each answer next to the question, and all six runs used it. One run for each task shows the direction, not
+  an exact gain.
+- *Long TIFF stacks.* Each frame read the list of all frames again, and 900 frames failed after four. The list is now read once
+  for each open file. Grouping 60 frames takes 4.5 seconds, before 40.
+- *Transparent parts.* `background` in `convert` now fills them in every output format, before only in JPEG.
+- *Printing inks.* PDF pictures in Separation and DeviceN colors open with every kind of tint function and up to 32 inks.
 - *Damaged files.* 1,800,000 files with random damage in six formats ended in a result or an `ImageError`.
 - *Names.* Done, with the promise for saved programs.
 - *Repeatable numbers.* [One command](../../benchmark/image-relations/README.md) asks 3,761 fixed questions about `locate`,
@@ -1007,7 +1026,7 @@ submission or a reason to leave it out.
 - Running or calling a model, text recognition, and an MCP server beyond the notes in the package.
 - Depth maps and other extras of HEIC. HEIC stays experimental and opt-in.
 - Removing print that shows through from the back of a page.
-- A renderer for PDF or SVG, a layer editor, and GPU code across the library.
+- A layer editor, and GPU code across the library. A renderer for PDF pages follows on its own branch, see milestone 10.
 - Finding the same person, or the same object from another side. `locate` finds the same picture.
 
 ## Risks
