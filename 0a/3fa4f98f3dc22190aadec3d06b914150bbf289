@@ -1,0 +1,21 @@
+scripts/format-check/browsers.ts
+  s_a23309d8c45670::t_ebe02a76a99b5c 4,29,70,75-78
+scripts/format-check.ts
+  s_a23309d8c45670::t_97dc28140cd829 7,95
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0a3fa4f98f3dc22190aadec3d06b914150bbf289",
+  "prompts": {},
+  "sessions": {
+    "s_a23309d8c45670": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a13f-c19e-7d20-953b-5cfb0fa7030e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
