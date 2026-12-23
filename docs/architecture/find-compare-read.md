@@ -286,8 +286,21 @@ before the last merges.
 - A TIFF of 1.08 gigapixels gives its overview in 3.3 seconds. The process needs 206 MiB at most.
 - It opens every [picture address](../picture-addresses.md): a page or figure of a PDF, a PSD layer, an OpenEXR
   channel, a camera raw file.
-- Still to do: the size of readable letters is the rule of thumb of 6 pixels. The test with letters between 2 and 10
-  pixels, three fonts and two models has not run.
+- The size of readable letters is measured now. Two models read 1,152 groups each: random words and codes in three
+  fonts, black and light gray, and Chinese characters, as `openView` writes them and as JPEG with quality 60.
+
+  | Font size in the picture | Words, Sonnet 5.6 and Haiku 5.5 | Codes | Codes misread without a warning |
+  | ---: | ---: | ---: | ---: |
+  | 3 | 27%, 4% | 0%, 0% | 0%, 0% |
+  | 4 | 90%, 35% | 23%, 0% | 17%, 0% |
+  | 5 | 96%, 79% | 58%, 15% | 29%, 25% |
+  | 6 | 100%, 96% | 90%, 65% | 10%, 27% |
+  | 7 | 100%, 98% | 100%, 88% | 0%, 13% |
+  | 8 | 100%, 100% | 100%, 94% | 0%, 6% |
+  | 10 | 100%, 100% | 100%, 100% | 0%, 0% |
+
+- 6 pixels hold for words. Codes and numbers need 10, and between 5 and 8 pixels the models gave wrong codes
+  although they were told to write "?". `hidden` now names both sizes. Chinese needs 8 and 10 pixels.
 
 ### 4. Copies and changes
 
@@ -583,11 +596,11 @@ it with the README alone.
 
 - [x] 1: right answers and findable functions
 - [x] 2: `locate` and its test set. One pair takes 0.5 to 0.6 seconds, a little over the aim
-- [ ] 3: `openView`. Merged. Left: the test of letter sizes
+- [x] 3: `openView`
 - [ ] 4: `findCopies` and `compare` with `align`. Merged. Left: all places of a picture, photo bursts, and real
   changes after compression
 - [x] 5: pictures of a PDF. One title page of 17 was straightened to 0.25 degrees, and large scans as PNG need a sink
 - [x] 6: PSD, HTJ2K, OpenEXR and DNG, all four experimental
-- [ ] 7: three website tools
+- [ ] 7: three website tools. "What a model sees" and "What changed" are merged. Left: "Find copies"
 - [ ] 8: proof
 - [ ] 9: everything works with everything. Left: `findCopies` in the table, the example on a real PDF, and an agent
