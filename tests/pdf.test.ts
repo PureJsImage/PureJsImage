@@ -5,6 +5,7 @@ import { ImageError } from '../src/errors.ts'
 import { convert, inspect, openImage } from '../src/index.ts'
 import { preview } from '../src/inspect/node.ts'
 import { openPdf } from '../src/readers/pdf.ts'
+import { sharedPdf } from './helpers/jbig2.ts'
 import { draw, gray, objects, packedPdf, parts, pdf, streamObject } from './helpers/pdf.ts'
 import { encrypted } from './helpers/pdf-encrypted.ts'
 
@@ -321,4 +322,15 @@ it('converts calibrated colors and solid inks and rejects an invalid white point
   await expect(colors('[/CalGray <</WhitePoint[0 1 0]>>]', '\0\xff')).rejects.toBeInstanceOf(
     ImageError,
   )
+})
+
+it('uses shared JBIG2 symbols in figures and packed page masks', async () => {
+  for (const mask of [false, true]) {
+    const input = sharedPdf(mask)
+    const report = await inspect(input)
+    expect(report.pdf?.pages[0]?.unsupported).toBeUndefined()
+    expect(report.message).toContain('For the scan')
+    expect(await samples(input)).toEqual(blackWhite)
+    if (!mask) expect(await samples(input, { dataset: 0 })).toEqual(blackWhite)
+  }
 })

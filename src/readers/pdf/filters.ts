@@ -212,9 +212,7 @@ export async function decodeFilter(
           )
       }
     }
-  } else if (filter === 'JBIG2Decode')
-    throw unsupportedOperation('JBIG2 pictures need a PDF program.')
-  else
+  } else
     throw unsupportedOperation(
       'Unsupported PDF stream filter. Export this picture with a PDF program.',
     )

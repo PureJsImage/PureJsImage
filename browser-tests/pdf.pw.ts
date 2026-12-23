@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { build } from 'esbuild'
+import { sharedPdf } from '../tests/helpers/jbig2.ts'
 import { pdf } from '../tests/helpers/pdf.ts'
 
 test('opens a scanned PDF page from a local File', async ({ page, baseURL }) => {
@@ -16,20 +17,22 @@ test('opens a scanned PDF page from a local File', async ({ page, baseURL }) => 
     r.fulfill({ contentType: 'text/javascript', body: outputFiles[0]?.text ?? '' }),
   )
   await page.goto(url)
-  const answer = await page.evaluate(
-    async (bytes) => {
-      const path = '/pdf.js'
-      const { inspect, convert }: typeof import('purejsimage/browser') = await import(path)
-      const file = new File([Uint8Array.from(bytes)], 'scan.pdf')
-      const header = await inspect(file)
-      const png = await convert(file, { page: 1, format: 'png' })
-      const bitmap = await createImageBitmap(new Blob([Uint8Array.from(png.bytes)]))
-      const ctx = new OffscreenCanvas(2, 1).getContext('2d')
-      if (!ctx) throw new Error('Missing canvas')
-      ctx.drawImage(bitmap, 0, 0)
-      return [header.pdf?.pageCount, ...ctx.getImageData(0, 0, 2, 1).data]
-    },
-    [...pdf()],
-  )
-  expect(answer).toEqual([1, 0, 0, 0, 255, 255, 255, 255, 255])
+  for (const input of [pdf(), sharedPdf(), sharedPdf(true)]) {
+    const answer = await page.evaluate(
+      async (bytes) => {
+        const path = '/pdf.js'
+        const { inspect, convert }: typeof import('purejsimage/browser') = await import(path)
+        const file = new File([Uint8Array.from(bytes)], 'scan.pdf')
+        const header = await inspect(file)
+        const png = await convert(file, { page: 1, format: 'png' })
+        const bitmap = await createImageBitmap(new Blob([Uint8Array.from(png.bytes)]))
+        const ctx = new OffscreenCanvas(2, 1).getContext('2d')
+        if (!ctx) throw new Error('Missing canvas')
+        ctx.drawImage(bitmap, 0, 0)
+        return [header.pdf?.pageCount, ...ctx.getImageData(0, 0, 2, 1).data]
+      },
+      [...input],
+    )
+    expect(answer).toEqual([1, 0, 0, 0, 255, 255, 255, 255, 255])
+  }
 })
