@@ -1,0 +1,27 @@
+browser-tests/open-view.pw.ts
+  s_2e5ebeda0985de::t_8d67d1d24eeacd 1-79
+scripts/check-package-types.ts
+  s_2e5ebeda0985de::t_823f073660ed33 791-792,880-888
+scripts/render-docs-index.ts
+  s_2e5ebeda0985de::t_7e1bf09e0ced95 24,124-132
+src/view/node.ts
+  s_2e5ebeda0985de::t_e42283cc8bb834 5,9-10
+tests/project-contract.test.ts
+  s_2e5ebeda0985de::t_6612ddf40aa548 1416-1419,1424-1426
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d10a1e7cbcee0b7e41b21eaef3149a889c34686d",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
