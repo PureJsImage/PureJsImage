@@ -11,6 +11,7 @@ import { type ImageInput, withSourceSession } from '../source.ts'
 import { hashImageSource, IncrementalSha256 } from '../source-identity.ts'
 import { append, type Catalog, commit, empty, openCatalog, readBlock } from './catalog.ts'
 import { capacity, DamagedIndex, type Store, signatures } from './lists.ts'
+import { shelve } from './pack.ts'
 import { describe } from './picture.ts'
 import { lookup, shortlist } from './question.ts'
 import { groups, search } from './search.ts'
@@ -268,7 +269,7 @@ async function scanInputs(
         byBytes.set(e.digest, e)
         if (!question) {
           entries.push(e)
-          if (large || entries.length > 1280) e.gray = reduce(e.gray, 64)
+          e.gray = large || entries.length > 1280 ? reduce(e.gray, 64) : shelve(e.gray)
         }
         if (batch.length >= 512) await flush()
       }

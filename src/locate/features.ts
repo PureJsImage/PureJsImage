@@ -37,17 +37,29 @@ export function reduce(g: Gray, side = 800): Gray {
     }
     return { width, height, data }
   }
+  // The part of each source column that belongs to a column of the result.
+  const first = new Uint32Array(width),
+    ends = new Uint32Array(width + 1),
+    parts = new Float64Array(width * (Math.ceil(dx) + 2))
+  for (let x = 0, k = 0; x < width; x++) {
+    const right = Math.min(g.width, (x + 1) * dx)
+    first[x] = Math.floor(x * dx)
+    for (let i = Math.floor(x * dx); i < right; i++)
+      parts[k++] = Math.min(i + 1, right) - Math.max(i, x * dx)
+    ends[x + 1] = k
+  }
   for (let y = 0; y < height; y++) {
     sums.fill(0)
     const end = Math.min(g.height, (y + 1) * dy)
     for (let j = Math.floor(y * dy); j < end; j++) {
       const weight = Math.min(j + 1, end) - Math.max(j, y * dy)
-      for (let x = 0; x < width; x++) {
-        const right = Math.min(g.width, (x + 1) * dx)
+      const row = j * g.width
+      for (let x = 0, k = 0; x < width; x++) {
+        const stop = Number(ends[x + 1])
         let sum = 0
-        for (let i = Math.floor(x * dx); i < right; i++)
-          sum += (g.data[j * g.width + i] ?? 0) * (Math.min(i + 1, right) - Math.max(i, x * dx))
-        sums[x] = (sums[x] ?? 0) + weight * sum
+        for (let i = row + Number(first[x]); k < stop; k++, i++)
+          sum += Number(g.data[i]) * Number(parts[k])
+        sums[x] = Number(sums[x]) + weight * sum
       }
     }
     for (let x = 0; x < width; x++) data[y * width + x] = Math.round((sums[x] ?? 0) / (dx * dy))
@@ -200,6 +212,27 @@ export function features(g: Gray, limit = 1000): Features {
     level = reduce(level, Math.round(Math.max(w, h) / 1.25))
   }
   return { x, y, size, angle, bits, flipped, count }
+}
+
+// One picture is often compared with many others. What was found belongs to its samples, so it goes
+// away with them.
+const found = new WeakMap<Uint8Array, Map<string, Features>>()
+/** `features` of a picture that does not change. */
+export function featuresOf(g: Gray, limit: number): Features {
+  const known = found.get(g.data) ?? new Map<string, Features>()
+  const key = `${g.width}/${limit}`
+  const made = known.get(key) ?? features(g, limit)
+  found.set(g.data, known.set(key, made))
+  return made
+}
+const negatives = new WeakMap<Uint8Array, Uint8Array>()
+export function negativeOf(g: Gray): Gray {
+  let data = negatives.get(g.data)
+  if (!data) {
+    data = g.data.map((value) => 255 - value)
+    negatives.set(g.data, data)
+  }
+  return { ...g, data }
 }
 
 export function pop(v: number) {

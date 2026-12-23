@@ -1,4 +1,4 @@
-import { blur, features, type Gray, reduce } from './features.ts'
+import { blur, features, featuresOf, type Gray, negativeOf, reduce } from './features.ts'
 import { inverse, type Matrix, placements, point } from './fit.ts'
 import { type Region, rescale, verify } from './verify.ts'
 
@@ -161,8 +161,7 @@ export function match(part: Picture, whole: Picture): Result {
   // Test full frame changes exactly before estimating a continuous map.
   const normal = { a: w.width / p.width, d: w.height / p.height, b: 0, c: 0, tx: 0, ty: 0 }
   const reflected = { ...normal, a: -normal.a, tx: w.width }
-  const negative = { ...p, data: new Uint8Array(p.data.length) }
-  for (let i = 0; i < p.data.length; i++) negative.data[i] = 255 - Number(p.data[i])
+  const negative = negativeOf(p)
   for (const input of [p, negative]) {
     for (const m of [normal, reflected]) {
       if (!likely(input, w, m)) continue
@@ -188,13 +187,13 @@ export function match(part: Picture, whole: Picture): Result {
       }
     }
   }
-  const a = features(p, 1250),
-    b = features(w, 1250)
+  const a = featuresOf(p, 1250),
+    b = featuresOf(w, 1250)
   if (Math.min(a.count, b.count) < 4) return uncertain
   let possible = false
   for (const inverted of [false, true]) {
     const input = inverted ? negative : p
-    const f = inverted ? features(input, 600) : a
+    const f = inverted ? featuresOf(input, 600) : a
     for (const mirror of [false, true]) {
       const candidates = placements(f, b, mirror)
       const { first } = candidates

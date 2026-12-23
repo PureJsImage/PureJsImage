@@ -161,6 +161,15 @@ function consensus(points: Match[], sign: number) {
   // At most 4005 hypotheses. Stamp cells instead of clearing them each time.
   const part = new Uint16Array(10000),
     whole = new Uint16Array(10000)
+  // Every hypothesis visits every point, so the points lie in arrays of numbers.
+  const total = points.length
+  const xs = Float64Array.from(points, (p) => p.x),
+    ys = Float64Array.from(points, (p) => p.y),
+    us = Float64Array.from(points, (p) => p.u),
+    vs = Float64Array.from(points, (p) => p.v),
+    radii = Float64Array.from(points, (p) => p.radius * p.radius)
+  const partCells = Uint16Array.from(points, (p) => p.partCell),
+    wholeCells = Uint16Array.from(points, (p) => p.wholeCell)
   let stamp = 0,
     span = 0,
     scales = 0
@@ -175,19 +184,32 @@ function consensus(points: Match[], sign: number) {
       maxU = 0,
       minV = Infinity,
       maxV = 0
-    for (const r of points) {
-      if (!agrees(map, r, 1) || part[r.partCell] === stamp || whole[r.wholeCell] === stamp) continue
-      part[r.partCell] = whole[r.wholeCell] = stamp
+    const { a, b, c, d, tx, ty } = map
+    for (let i = 0; i < total; i++) {
+      const x = Number(xs[i]),
+        y = Number(ys[i]),
+        u = Number(us[i]),
+        radius = Number(radii[i])
+      const dx = a * x + b * y + tx - u
+      // Nearly every point is out already.
+      if (dx * dx >= radius) continue
+      const v = Number(vs[i])
+      const dy = c * x + d * y + ty - v
+      const from = Number(partCells[i]),
+        to = Number(wholeCells[i])
+      if (dx * dx + dy * dy >= radius || part[from] === stamp || whole[to] === stamp) continue
+      part[from] = whole[to] = stamp
       hits++
-      if (scale && r.scale * 1.5 >= scale && scale * 1.5 >= r.scale) scales++
-      left = Math.min(left, r.x)
-      right = Math.max(right, r.x)
-      top = Math.min(top, r.y)
-      bottom = Math.max(bottom, r.y)
-      minU = Math.min(minU, r.u)
-      maxU = Math.max(maxU, r.u)
-      minV = Math.min(minV, r.v)
-      maxV = Math.max(maxV, r.v)
+      const own = scale ? Number(points[i]?.scale) : 0
+      if (scale && own * 1.5 >= scale && scale * 1.5 >= own) scales++
+      left = Math.min(left, x)
+      right = Math.max(right, x)
+      top = Math.min(top, y)
+      bottom = Math.max(bottom, y)
+      minU = Math.min(minU, u)
+      maxU = Math.max(maxU, u)
+      minV = Math.min(minV, v)
+      maxV = Math.max(maxV, v)
     }
     if (Math.max(right - left, bottom - top) < 32 || Math.max(maxU - minU, maxV - minV) < 32)
       return 0

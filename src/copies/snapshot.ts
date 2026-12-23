@@ -4,6 +4,7 @@ import { collectionInput } from '../inspect/collection.ts'
 import type { FormatPlatform } from '../inspect/formats.ts'
 import { openCatalog } from './catalog.ts'
 import { DamagedIndex, type Store } from './lists.ts'
+import { whole } from './pack.ts'
 import { describe } from './picture.ts'
 import { lookup, shortlist } from './question.ts'
 import type { Input } from './run.ts'
@@ -25,7 +26,8 @@ export function loader(
   options: CopyOptions,
   platform: FormatPlatform,
 ) {
-  return async (e: Entry, detail = false) => {
+  return async (entry: Entry, detail = false) => {
+    const e = detail ? entry : { ...entry, gray: whole(entry.gray) }
     const { picture } = e.facts
     if (
       !detail &&

@@ -7,6 +7,7 @@ import { previewLibrary } from '../inspect/preview.ts'
 import { reduce } from '../locate/features.ts'
 import { nodePlatform } from '../node-platform.ts'
 import { scan } from './node.ts'
+import { whole } from './pack.ts'
 import type { Entry } from './types.ts'
 
 async function sheet(
@@ -32,7 +33,7 @@ async function sheet(
       signal.throwIfAborted()
       const gray = pictures.get(file)
       if (!gray) continue
-      const p = reduce(gray, side - 6)
+      const p = reduce(whole(gray), side - 6)
       const x = (j % columns) * side + Math.floor((side - p.width) / 2)
       const y = (row + Math.floor(j / columns)) * side + Math.floor((side - p.height) / 2)
       for (let k = 0; k < p.height; k++)

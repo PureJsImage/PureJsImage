@@ -10,6 +10,7 @@ import {
   requiredString,
 } from '../scientific/input-values.ts'
 import { selection } from './address.ts'
+import { whole } from './pack.ts'
 import type { CopyFile, CopyLink, Entry } from './types.ts'
 
 const maxViews = 128 * 160 * 160
@@ -24,7 +25,7 @@ export interface Failure {
 // A small picture retains its full values for verification. For a larger
 // one the sheet needs only 16 shades. It never decides a match.
 function thumbnail(e: Entry) {
-  if (Math.max(e.facts.width, e.facts.height) <= 160) return e
+  if (Math.max(e.facts.width, e.facts.height) <= 160) return { ...e, gray: whole(e.gray) }
   const gray = reduce(e.gray, 64)
   const data = new Uint8Array(Math.ceil(gray.data.length / 2))
   for (let i = 0; i < data.length; i++) {

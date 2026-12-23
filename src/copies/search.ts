@@ -5,6 +5,7 @@ import { PictureIndex } from '../locate/index.ts'
 import { type Location, match } from '../locate/match.ts'
 import { hammingDistance } from '../similarity.ts'
 import { separate } from './detail.ts'
+import { whole } from './pack.ts'
 import { crop, cropScore, frame, repeat, wholeScore } from './patch.ts'
 import type { CopyLink, CopyOptions, Entry } from './types.ts'
 
@@ -171,7 +172,7 @@ export async function search(
     if ((l.step === 'hash' || l.step === 'locate') && keep(l.from) && keep(l.to)) links.push(l)
   if (distinct.length > 1 && distinct.some((e) => !keep(e.facts.file))) {
     const pairs = new Map<number, Candidate>()
-    const small = find ? [] : distinct.map((e) => reduce(e.gray, 48))
+    const small = find ? [] : distinct.map((e) => reduce(whole(e.gray), 48))
     const positions = new Map(distinct.map((e, i) => [e.facts.file, i]))
     const n = distinct.length
     const index = new PictureIndex()
@@ -197,13 +198,14 @@ export async function search(
         }
         continue
       }
-      const f = prepared.get(e) ?? features(e.gray)
+      const f = prepared.get(e) ?? features(whole(e.gray))
       if (f.count >= 3) index.addFeatures(i, f)
       if (keep(e.facts.file)) continue
       if (f.count >= 3) queries.set(i, f)
       const p = small[i]
       if (!p || Math.min(p.width, p.height) < 12) continue
       const sizes = new Map<number, ReturnType<typeof reduce>>()
+      let full: ReturnType<typeof reduce> | undefined
       let bestScore = 0.88,
         bestKey = -1,
         bestRatio = 0
@@ -231,7 +233,8 @@ export async function search(
               const size = Math.round(48 * ratio)
               let part = sizes.get(size)
               if (!part) {
-                part = reduce(e.gray, size)
+                full ??= whole(e.gray)
+                part = reduce(full, size)
                 sizes.set(size, part)
               }
               const score = cropScore(part, w)
