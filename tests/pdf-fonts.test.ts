@@ -365,3 +365,26 @@ describe('PDF page fonts', () => {
     }
   }, 3000)
 })
+
+it('reads glyph names for math and falls back to the font cmap when reading text', async () => {
+  const math = await open({
+    Encoding: dict({
+      Differences: [65, name('equalx'), name('arrowright'), name('parenleftbigg')],
+    }),
+  })
+  expect(math.glyphs(bytes('ABC')).map((g) => g.text)).toEqual(['=', '→', '('])
+  const font = await openPageFont(
+    new File(new Uint8Array()),
+    dict({
+      Encoding: name('Identity-H'),
+      DescendantFonts: [
+        dict({ DW: 500, FontDescriptor: dict({ FontFile2: stream(textFontFixture()) }) }),
+      ],
+      ToUnicode: stream('1 beginbfchar <0002> <12> endbfchar'),
+    }),
+    {},
+    true,
+  )
+  expect(font.missingMap).toBe(true)
+  expect(font.glyphs(Uint8Array.of(0, 2))[0]).toEqual({ code: 2, bytes: 2, width: 0.5, text: 'A' })
+})
