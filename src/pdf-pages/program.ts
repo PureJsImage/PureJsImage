@@ -33,7 +33,6 @@ import {
   type State,
   setInk,
 } from './state.ts'
-
 import type { TextReader } from './text.ts'
 
 export interface Leaf {
@@ -624,6 +623,7 @@ export async function program(
     }
     if (args.length || stack.length || marked.length || textClip)
       warn('Incomplete PDF content. Check the page.')
+    text?.close()
     for (const obj of sources) active.delete(obj)
   }
   const contents = file.get(node.get('Contents'))

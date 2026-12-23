@@ -61,8 +61,25 @@ function parts(a: Letter) {
 function words(letters: Letter[]) {
   const result: Letter[] = []
   let last: Letter | undefined, previous: Letter | undefined
-  let remaining = 200000
-  for (const a of letters) {
+  let remaining = 200000,
+    tracking = 0
+  for (let i = 0; i < letters.length; i++) {
+    const a = letters[i]
+    if (!a) continue
+    // TeX can place a spacing accent over the following letter.
+    const next = letters[i + 1]
+    const accent = a.text.length === 1 ? '´¨ˇˆ˜˙˘˚'.indexOf(a.text) : -1
+    if (
+      accent >= 0 &&
+      next &&
+      /^\p{L}$/u.test(next.text) &&
+      Math.abs(next.base - a.base) < 0.35 * a.size &&
+      Math.abs(next.start + next.end - a.start - a.end) < 0.4 * a.size
+    ) {
+      next.text += '\u0301\u0308\u030c\u0302\u0303\u0307\u0306\u030a'[accent]
+      union(next, a)
+      continue
+    }
     remaining -= a.text.length
     bound(remaining >= 0)
     if (previous && duplicate(previous, a)) continue
@@ -80,16 +97,29 @@ function words(letters: Letter[]) {
       ) {
         const backwards = b.start < last.start && rtl.test(b.text)
         const gap = backwards ? last.start - b.end : b.start - last.end - last.space
-        if (gap < 0.12 * b.size && gap > -0.2 * b.size) {
+        // A repeated gap between individual letters can be tracking set with TJ.
+        const tracked =
+          gap >= 0.1 * b.size &&
+          gap < 0.4 * b.size &&
+          /^\p{L}$/u.test(b.text) &&
+          ((/^\p{L}$/u.test(last.text) &&
+            next &&
+            Math.abs(next.base - b.base) < 0.05 * b.size &&
+            Math.abs(next.start - b.end - gap) < 0.02 * b.size &&
+            /^\p{L}$/u.test(next.text)) ||
+            (last.text.length > 1 && Math.abs(tracking - gap) < 0.02 * b.size))
+        if ((gap < 0.1 * b.size || tracked) && gap > -0.2 * b.size) {
           last.text += b.text
           bound(last.text.length <= 8192)
           if (backwards) last.start = b.start
           else last.end = b.end
+          tracking = tracked ? gap : 0
           last.space = b.space
           union(last, b)
           continue
         }
       }
+      tracking = 0
       result.push(b)
       last = b
     }
@@ -100,6 +130,14 @@ function words(letters: Letter[]) {
 // Find a gutter shared by several lines. A heading across it ends the current columns.
 function columns(rows: Letter[][], depth = 0): Letter[][] {
   if (rows.length < 2 || depth === 3) return rows
+  // Keep rows of numbers together, including invoice lines and their headings.
+  let numericRows = 0
+  for (const row of rows) {
+    let numbers = 0
+    for (const word of row) if (/\d/u.test(word.text)) numbers++
+    if (numbers >= 2 && numbers * 3 >= row.length) numericRows++
+  }
+  if (numericRows >= rows.length * 0.4) return rows
   let left = Infinity,
     right = -Infinity
   for (const row of rows)

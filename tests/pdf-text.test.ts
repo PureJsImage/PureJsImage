@@ -160,3 +160,59 @@ it('finishes 500 seeded damaged content streams with text or an ImageError', asy
     }
   }
 }, 2000)
+
+it('drops words beyond a diagonal or inside a rectangular hole', async () => {
+  const triangle = await read(
+    `0 0 m 100 0 l 0 100 l h W n ${show('hide', 65)} ${show('yes', 10, 10)}`,
+  )
+  expect(strings(triangle)).toEqual(['yes'])
+  expect(triangle.notes.join()).toContain('clip')
+  const hole = await read(
+    `0 0 100 100 re 40 40 40 40 re W* n ${show('hide', 45, 50)} ${show('yes', 10, 10)}`,
+  )
+  expect(strings(hole)).toEqual(['yes'])
+  expect(hole.notes).toEqual([])
+})
+
+it('reports invalid characters and keeps a damaged form from replacing the next line', async () => {
+  const content = streamObject(
+    '/Subtype/Form/BBox[0 0 100 100]',
+    `/Span <</ActualText (ok)>> BDC ${show('A')}`,
+  )
+  const page = await read(
+    `/X Do ${show('AB', 10, 30)}`,
+    '/XObject<</X 5 0 R>>/Font<</F<</BaseFont/Courier/ToUnicode 6 0 R>>>>',
+    [content, streamObject('', '1 beginbfchar <41> <D800> endbfchar')],
+  )
+  expect(strings(page)).toEqual(['ok', '�B'])
+  expect(page.notes.join()).toContain('Courier')
+})
+
+it('reads overlaid accents and evenly spaced TJ letters', async () => {
+  const page = await read(
+    'BT /F 10 Tf 10 80 Td [(A) -220 (B) -220 (C) -220 (D) -220 (E)] TJ 0 -20 Td [(P) <C2> 600 (erez)] TJ ET',
+  )
+  expect(strings(page)).toEqual(['ABCDE', 'Pe\u0301rez'])
+})
+
+it('keeps numbers and operators apart when their gaps match', async () => {
+  const page = await read('BT /F 10 Tf 10 80 Td [(3) -220 (+) -220 (7)] TJ ET')
+  expect(strings(page)).toEqual(['3 + 7'])
+})
+
+it('reads successive invoice rows across before moving down', async () => {
+  const rows = await read(
+    [
+      show('Part'),
+      show('Qty', 50),
+      show('Sum', 75),
+      show('A', 10, 60),
+      show('1', 50, 60),
+      show('10', 75, 60),
+      show('B', 10, 40),
+      show('2', 50, 40),
+      show('20', 75, 40),
+    ].join(' '),
+  )
+  expect(strings(rows)).toEqual(['Part Qty Sum', 'A 1 10', 'B 2 20'])
+})

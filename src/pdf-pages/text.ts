@@ -4,9 +4,10 @@ import { type Matrix, multiply } from '../readers/pdf/pages.ts'
 import type { Area } from '../readers/pdf/pixels.ts'
 import { bad, bound, type Dict, name, type Value } from '../readers/pdf/syntax.ts'
 import type { PageFontOptions, PageGlyph } from './font.ts'
-import { Edges, point, type Room } from './path.ts'
+import { Edges, type Room } from './path.ts'
 import { type Leaf, program } from './program.ts'
-import { numeric, resource, type State } from './state.ts'
+import { resource, type State } from './state.ts'
+import { TextClip } from './text-clip.ts'
 import { type Letter, lines, union } from './words.ts'
 
 function replacement(bytes: Uint8Array) {
@@ -44,12 +45,11 @@ function reader({ file, region, room }: View) {
   let actual: { text: string; first?: Letter } | undefined
   function stream(resources: Dict) {
     let depth = -1
-    let path = new Edges(),
-      pending = false,
-      simple = true
+    let path = new TextClip(),
+      pending = false
     let textClip: Edges | undefined
     function clip(s: State, shape: Edges) {
-      room.take(256)
+      room.take(640)
       s.clip = { shape, parent: s.clip }
     }
     function skip(op: string, args: Value[], s: State, level: number) {
@@ -74,39 +74,22 @@ function reader({ file, region, room }: View) {
       }
       // Keep just the bounds until a path ends. Most paths never become clips.
       if (op === 're' || /^[mlcvy]$/u.test(op)) {
-        const rect = op === 're'
-        const [a, b, c, d] = s.matrix
-        simple &&= rect && path.left === Infinity && ((!b && !c) || (!a && !d))
-        for (let i = 0; i < (rect ? 4 : args.length / 2); i++) {
-          const { x, y } = rect
-            ? point(
-                s.matrix,
-                numeric(args[0]) + (i & 1 ? numeric(args[2]) : 0),
-                numeric(args[1]) + (i & 2 ? numeric(args[3]) : 0),
-              )
-            : point(s.matrix, numeric(args[i * 2]), numeric(args[i * 2 + 1]))
-          path.left = Math.min(path.left, x)
-          path.right = Math.max(path.right, x)
-          path.top = Math.min(path.top, y)
-          path.bottom = Math.max(path.bottom, y)
-        }
+        path.add(op, args, s.matrix)
         return true
       }
       if (op === 'W' || op === 'W*') {
+        path.odd = op === 'W*'
         pending = true
         return true
       }
       if (/^(?:[nfFSs]|[bBf]\*?)$/u.test(op)) {
         if (pending) {
           clip(s, path)
-          if (!simple) warn('A complex clip uses its bounds. Check the drawing.')
-          path = new Edges()
-        } else {
-          path.left = path.top = Infinity
-          path.right = path.bottom = -Infinity
-        }
+          if (path.rectangles > 1 && !(path.rectangles === 2 && path.odd && path.hole))
+            warn('A complex clip uses its bounds. Check the drawing.')
+          path = new TextClip()
+        } else path.clear()
         pending = false
-        simple = true
         return true
       }
       return /^(?:h|sh|[dwijJM]|[gGkK]|rg|RG|cs|CS|scn?|SCN?)$/u.test(op)
@@ -125,11 +108,12 @@ function reader({ file, region, room }: View) {
       const dx = vertical ? -c / size : a / scale,
         dy = vertical ? -d / size : b / scale
       const width = vertical ? -g.width * size : g.width * scale
-      const h = vertical ? -1 : (font.descent ?? -0.2)
-      const top = vertical ? 0 : (font.ascent ?? 0.8)
+      const h = vertical ? -(g.origin?.[1] ?? 0.88) - 0.12 : (font.descent ?? -0.2)
+      const top = vertical ? h + 1 : (font.ascent ?? 0.8)
       const w = vertical ? 1 : g.width || 0.3
-      const u = x - (vertical ? a / 2 : 0),
-        v = y - (vertical ? b / 2 : 0)
+      const origin = g.origin?.[0] ?? 0
+      const u = x - a * origin,
+        v = y - b * origin
       let left = Math.max(region.x, u + Math.min(0, a * w) + Math.min(h * c, top * c))
       let right = Math.min(
         region.x + region.width,
@@ -146,6 +130,7 @@ function reader({ file, region, room }: View) {
         right = Math.min(right, p.shape.right)
         low = Math.max(low, p.shape.top)
         bottom = Math.min(bottom, p.shape.bottom)
+        if (p.shape instanceof TextClip && p.shape.outside(left, low, right, bottom)) right = left
       }
       if (s.mode >= 4) {
         textClip ??= new Edges()
@@ -155,14 +140,14 @@ function reader({ file, region, room }: View) {
       if (right <= left || bottom <= low) return
       if (actual?.first) {
         union(actual.first, { left, right, top: low, bottom })
-        actual.first.end = x * dx + y * dy + width
+        actual.first.end = Math.max(actual.first.end, x * dx + y * dy + width)
         return
       }
       const label = font.label ?? 'unnamed'
       if (!actual && font.missingMap)
         warn(`Check the character map in ${label}. Export with ToUnicode.`)
       let text = actual?.text ?? g.text
-      if (!text && !actual) {
+      if (!actual && (!text || (/[\p{Cc}\p{Cs}\ufffd]/u.test(text) && !/^\s+$/u.test(text)))) {
         warn(`Unknown letter in ${label}. Export with ToUnicode.`)
         text = '�'
       }
@@ -185,7 +170,13 @@ function reader({ file, region, room }: View) {
       if (actual) actual.first = letter
       letters.push(letter)
     }
-    return { skip, glyph }
+    return {
+      skip,
+      glyph,
+      close() {
+        if (depth !== -1) actual = undefined
+      },
+    }
   }
   return { stream, letters, notes, warn }
 }
@@ -198,6 +189,12 @@ export async function readText(view: View) {
   const notes = [...text.notes, ...result.notes.map((n) => [n.kind, n.count] as const)].map(
     ([message, n]) => `${n} × ${message}`,
   )
-  if (!rows.length) notes.push('No text in this area. A scan needs OCR from another tool.')
+  if (!rows.length)
+    return {
+      width: region.width,
+      height: region.height,
+      lines: rows,
+      notes: [['No text in this area. A scan needs OCR from another tool.', ...notes].join(' ')],
+    }
   return { width: region.width, height: region.height, lines: rows, notes }
 }
