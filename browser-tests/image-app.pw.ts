@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { deflateRawSync } from 'node:zlib'
 import { expect, type Page, test } from '@playwright/test'
+import { playgroundLink } from '../docs-astro/src/data/docs/playground.ts'
 
 type Report = {
   status: string
@@ -12,6 +13,19 @@ type Report = {
 }
 
 const galaxy = 'docs-astro/public/assets/readme/hubble-galaxy.jpg'
+/** The link of the blog post about version 0.30: count the nuclei of the sample. */
+const nucleiLink = playgroundLink({
+  sample: 'nuclei',
+  steps: [
+    { subtractBackground: { size: 128 } },
+    { threshold: { above: 'li' } },
+    { fillHoles: {} },
+    { split: {} },
+    { objects: {} },
+    { keep: { area: { min: 50 } } },
+    { outline: {} },
+  ],
+})
 const report = (page: Page) =>
   page.evaluate(() => {
     const { playground } = window as unknown as { playground: { report(): unknown } }
@@ -108,6 +122,37 @@ test('a click before the script is ready is kept', async ({ page }) => {
   await expect(page.locator('[aria-busy="true"]')).toHaveCount(0)
   await expect(page.locator('#open')).toBeEnabled()
 })
+
+for (const width of [360, 759])
+  test(`every button of the start screen can be tapped at ${width} pixels`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 780 })
+    const covered = (box: string) =>
+      page.locator(`${box} :is(button, input, a[href]):visible`).evaluateAll((items) =>
+        items.flatMap((item) => {
+          item.scrollIntoView({ block: 'center', behavior: 'instant' })
+          const { x, y, width, height } = item.getBoundingClientRect()
+          const top = document.elementFromPoint(x + width / 2, y + height / 2)
+          return item.contains(top) ? [] : [`${item.textContent?.trim() || item.id}: ${top?.id}`]
+        }),
+      )
+    for (const path of ['/convert/', '/tools/image-inspector/', nucleiLink]) {
+      await page.goto(path)
+      await loaded(page)
+      await expect(page.locator('#start')).toBeVisible()
+      expect(await covered('#start'), path).toEqual([])
+    }
+    // The link of the blog post holds the steps. One tap opens the sample and counts.
+    await page.locator('#linked button').first().click()
+    await settled(page)
+    expect((await report(page)).table?.rows).toHaveLength(127)
+
+    await page.goto('/tools/image-inspector/')
+    await loaded(page)
+    await page.locator('[data-sample]', { hasText: 'Mixed folder' }).click()
+    await expect(page.locator('#gallery')).toBeVisible()
+    await expect(page.locator('#gallery .cards button').first()).toBeVisible({ timeout: 20_000 })
+    expect(await covered('#gallery')).toEqual([])
+  })
 
 test('a file that comes before the worker has loaded turns the page on', async ({ page }) => {
   let start = () => {}
@@ -406,7 +451,7 @@ test('the inspector reads values, asks for a missing file and lists a folder', a
   // Files that belong to different images become a list.
   expect(requests.filter((path) => /square|hela-z/u.test(path))).toEqual([])
   await page.locator('#open').click()
-  await page.locator('[data-sample="collection"]').click()
+  await page.locator('[data-sample]', { hasText: 'Mixed folder' }).click()
   await expect(page.locator('#gallery .cards button')).toHaveCount(5, { timeout: 30_000 })
   await expect(page.locator('#gallery')).toContainText('4 ready · 1 needs attention')
   await page.locator('#gallery .cards button', { hasText: 'dendrites' }).click()
