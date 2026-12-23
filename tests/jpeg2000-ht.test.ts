@@ -341,3 +341,14 @@ it('stops reading packet headers when the signal is aborted', async () => {
   const region = { x: 0, y: 0, width: 8, height: 8 }
   await expect(extract(source, { region, signal: control.signal })).rejects.toBe(reason)
 })
+
+it.each([0, 1])('honors cancellation after %i HTJ2K blocks', async (count) => {
+  const decoder = createJpeg2000CodestreamDecoder(fixture('tiles.jhc'))
+  const control = new AbortController()
+  const blocks = decoder.decode({ signal: control.signal })[Symbol.asyncIterator]()
+  if (count) expect((await blocks.next()).done).toBe(false)
+  const reason = new Error('Stop decoding')
+  control.abort(reason)
+  await expect(blocks.next()).rejects.toBe(reason)
+  expect((await blocks.next()).done).toBe(true)
+})

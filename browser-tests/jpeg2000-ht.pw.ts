@@ -53,3 +53,26 @@ test('reads an HT stream with profile 3', async ({ page }) => {
   )
   expect(result).toEqual([1, 2, 3, 4])
 })
+
+test('stops HTJ2K output between tile rows', async ({ page }) => {
+  await loadBundles(page, { jp2: 'src/codec-entries/jpeg2000.ts' })
+  const result = await page.evaluate(
+    async (bytes) => {
+      const decoder = jp2.createJpeg2000CodestreamDecoder(Uint8Array.from(bytes))
+      const control = new AbortController()
+      let count = 0
+      try {
+        for await (const _block of decoder.decode({ signal: control.signal })) {
+          count++
+          control.abort()
+        }
+      } catch (error) {
+        if (error === control.signal.reason) return count
+        throw error
+      }
+      return -1
+    },
+    [...(await readFile('tests/fixtures/htj2k/tiles.jhc'))],
+  )
+  expect(result).toBe(1)
+})
