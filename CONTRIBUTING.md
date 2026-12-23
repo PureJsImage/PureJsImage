@@ -178,6 +178,7 @@ Timings never decide which tests run.
 Commit your edit and run these commands with Node.js 26:
 
 ```sh
+rm -f .ci/store.json
 gh run download --name check-store --dir .ci
 node scripts/ci-scope.ts
 ```

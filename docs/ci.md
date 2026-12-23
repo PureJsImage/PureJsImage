@@ -7,12 +7,13 @@ that runs and the changed file that selected it. To get the same list before you
 edit and run these commands with Node.js 26:
 
 ```sh
+rm -f .ci/store.json
 gh run download --name check-store --dir .ci
 node scripts/ci-scope.ts
 ```
 
-The first command downloads the list that main saved last. Without it, the second command shows
-`No usable store` and every test. It compares commits, so it ignores uncommitted edits.
+The download is the list that main saved last. Without it, `ci-scope.ts` shows `No usable store` and
+every test. It compares commits, so it ignores uncommitted edits.
 
 ## How a test is selected
 
