@@ -256,9 +256,8 @@ export async function onWhite(file: File, fig: Figure, scale: Scale) {
         const value = pixels[p + k] ?? 0
         // With a matte color the stored value is mixed with it already.
         const behind = mixed[mixed.length === 3 ? k : 0]
-        pixels[p + k] = Math.round(
-          behind === undefined ? value + (255 - value) * clear : value + (255 - behind) * clear,
-        )
+        const blended = value + (255 - (behind ?? value)) * clear
+        pixels[p + k] = clear === 1 ? 255 : Math.max(0, Math.min(255, Math.round(blended)))
       }
     }
   }

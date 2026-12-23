@@ -483,3 +483,8 @@ it('rejects a short soft mask instead of turning missing pixels white', async ()
   const oversized = pdf(draw, gray('\0\0', '/SMask 6 0 R'), '', [large])
   await expect(samples(oversized, { dataset: 0 })).rejects.toMatchObject({ code: 'LIMIT_EXCEEDED' })
 })
+
+it('clamps the result when a preblended white pixel rounds above white', async () => {
+  const file = pdf(draw, gray('\x81\x80', '/SMask 6 0 R'), '', [gray('\x80\x80', '/Matte [0]')])
+  expect(await samples(file, { dataset: 0 })).toEqual(Array(6).fill(255))
+})
