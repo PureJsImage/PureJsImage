@@ -854,8 +854,8 @@ The design:
 
 1. **One recorder for every kind of check**: test files, browser test files, codec corpus runs, package and integration checks.
    A check has a name and the list of what it read.
-2. **The list is made on `main`** by the nightly full run, and brought up to date after a merge. It is stored in the
-   cache of Actions, not in the repository. Pull requests only read it, so a pull request from a fork cannot change it.
+2. **The list is made on `main`** by the first full run, and brought up to date after each merge. The nightly run uses larger
+   inputs, so it does not change the list. The list is stored in the cache of Actions, not in the repository. Pull requests only read it, so a pull request from a fork cannot change it.
 3. **A pull request compares itself with the commit of that list** and runs the checks whose files differ. Types, style and
    generated files are always checked, because that takes about a minute.
 4. **Some files select everything**: the lock file when a dependency changed, the test and compiler settings, the Node version, and the
@@ -872,6 +872,22 @@ Done when:
   way round.
 - A pull request with a small change is done in 5 minutes. PR 117 took 7.5 minutes on 38 jobs.
 - Large and shared changes still run everything that they can reach, and the nightly run still covers all of it.
+
+Built on 23 December 2026. The [CI guide](../ci.md) explains it. Measured with 710 recorded test files and 49 of 182 browser specs:
+
+| Edit | Test files | Test time | Browser specs |
+| --- | --- | --- | --- |
+| A word in `docs/pdf.md` | 1 | 1 s | 0 |
+| `src/readers/pdf/pages.ts` | 15 | 110 s | 6 |
+| `src/copies/search.ts` | 14 | 79 s | 4 |
+| `src/codecs/jpegxl-decode.ts` | 123 | 803 s | 14 |
+| Style in the homepage | 4 | 3 s | 1 |
+| `src/errors.ts` | 652 | 2,041 s | 47 |
+
+Before, each of these edits also ran every browser spec in three browsers. A second agent then tried to break the selection with
+28 real edits and repaired seven holes. A damaged, missing or incomplete list runs everything. Not proven yet: the cache, the
+recording inside the browser containers and the first list on `main`. These need a real run on GitHub. The first pull
+request and the first push to `main` still run everything.
 
 ## Changes to earlier plans
 
