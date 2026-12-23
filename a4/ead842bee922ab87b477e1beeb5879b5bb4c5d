@@ -1,0 +1,22 @@
+tests/named-paths.test.ts
+  s_8466af6f61825d::t_f568785b4daa04 64
+  s_8466af6f61825d::t_266efe6ba1cfd5 59,61,63,65,67
+src/inspect/output.ts
+  s_8466af6f61825d::t_deab9bfbdb7eb9 1,95-96
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a4ead842bee922ab87b477e1beeb5879b5bb4c5d",
+  "prompts": {},
+  "sessions": {
+    "s_8466af6f61825d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a46c-8fd3-7c03-9f32-37aea747337c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
