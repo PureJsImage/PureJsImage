@@ -1,80 +1,69 @@
-import { randomUUID } from 'node:crypto'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { join, relative } from 'node:path'
-import { test as base } from '@playwright/test'
-import { inputs } from './ci-bundles.ts'
+// Browser specs get this `test` while CI records them. It lists what each spec requested and ran.
+import { readFileSync } from 'node:fs'
+import { basename } from 'node:path'
+import { type BrowserContext, test as base } from '@playwright/test'
+import { closure, entries, mark, need } from './ci-bundles.ts'
+import { trace } from './ci-playwright.ts'
 
-export { type Browser, expect, type Page } from '@playwright/test'
+export * from '@playwright/test'
 
-export function bundleReads(directory: string, url: string): string[] {
-  const path = decodeURIComponent(new URL(url).pathname)
-  if (url.startsWith('blob:')) return ['src/']
-  if (path.endsWith('.wasm')) return ['src/accelerator-entries/']
-  if (!/\.[cm]?js$/u.test(path)) return []
-  const out =
-    process.env.PUREJSIMAGE_BROWSER_SUITE === 'photos' ? 'browser-photos' : 'browser-tests'
-  try {
-    if (path.includes('..')) return ['src/']
-    const list: unknown = JSON.parse(
-      readFileSync(join(directory, 'benchmark/.tmp', out, `${path}.json`), 'utf8'),
-    )
-    if (
-      Array.isArray(list) &&
-      list.length &&
-      list.every((file: unknown) => typeof file === 'string')
-    )
-      return list
-  } catch {
-    // Astro also emits chunks outside esbuild.
-  }
-  return ['src/']
+const reads = (name: string) => {
+  for (const file of closure(name)) trace?.add(file)
 }
-
-const dir = process.env.PJI_RECORD
-export const test = !dir
-  ? base
-  : base.extend<{ requests: undefined }>({
-      requests: [
-        async ({ context }, use, info) => {
-          const start = performance.now()
-          const file = relative(process.cwd(), info.file)
-          const urls = new Set<string>()
-          context.on('request', (request) => urls.add(request.url()))
-          context.on('page', (page) => page.on('worker', (worker) => urls.add(worker.url())))
-          await use(undefined)
-          const reads = new Set([
-            file,
-            ...inputs,
-            'benchmark/',
-            'docs-astro/',
-            'tests/fixtures/',
-            'docs/',
-            'packages/',
-            'examples/',
-            'scripts/',
-            'package.json',
-          ])
-          const code = readFileSync(file, 'utf8')
-          // Extra browser contexts bypass this fixture. A worker may also serve an opaque blob.
-          if (/\bnew(Context|Page)\(/u.test(code) || !urls.size) reads.add('src/')
-          for (const url of urls) {
-            try {
-              if (url.startsWith('http:')) reads.add(`request:${new URL(url).pathname}`)
-              for (const path of bundleReads(`${dir}-bundles`, url)) reads.add(path)
-            } catch {
-              reads.add('src/')
-            }
-          }
-          mkdirSync(dir, { recursive: true })
-          writeFileSync(
-            join(dir, `${randomUUID()}.json`),
-            JSON.stringify({
-              test: `${info.project.name}:${file}`,
-              reads: [...reads],
-              ms: Math.ceil(performance.now() - start),
-            }),
-          )
-        },
-        { auto: true },
-      ],
-    })
+function request(address: string) {
+  const { hostname, pathname } = new URL(address, 'http://127.0.0.1')
+  if (hostname !== '127.0.0.1') return
+  const path = decodeURIComponent(pathname)
+  reads(`request:${path.endsWith('/') ? `${path}index.html` : path}`)
+  reads(`part:${basename(path)}`)
+  // Without this file the server answers 404 or the test sends its own answer.
+  trace?.add(`docs-astro/public${path}`)
+}
+function watch(context: BrowserContext) {
+  context.on('request', (event) => request(event.url()))
+  context.on('page', (page) => page.on('worker', (worker) => request(worker.url())))
+  context.on('console', (message) => {
+    if (message.text().startsWith(mark)) reads(message.text().slice(mark.length))
+  })
+}
+// Some specs open more contexts, or ask the server without a page.
+function wrap(target: object, name: string, before: (args: unknown[]) => void, after = false) {
+  const type: object = Object.getPrototypeOf(target)
+  const original: unknown = Reflect.get(type, name)
+  if (typeof original !== 'function') throw new Error(`Playwright has no ${name}()`)
+  Reflect.set(type, name, async function (this: unknown, ...args: unknown[]) {
+    if (!after) before(args)
+    const result: unknown = await Reflect.apply(original, this, args)
+    if (after) before([result])
+    return result
+  })
+}
+let ms = 0
+let started = false
+const spec = new URL(import.meta.url).searchParams.get('spec') ?? ''
+export const test = base.extend<{ record: undefined }, { spec: string }>({
+  // Playwright starts a new process when a worker option changes. So each process has one spec.
+  spec: [spec, { scope: 'worker', option: true }],
+  record: [
+    async ({ browser, context }, use) => {
+      const start = performance.now()
+      if (!started) {
+        started = true
+        const server: [string, string[]][] = JSON.parse(
+          readFileSync(`${process.env.PJI_RECORD}-server.json`, 'utf8'),
+        )
+        for (const [name, files] of server) need(name, files)
+        const open = ([context]: unknown[]) => watch(context as BrowserContext)
+        wrap(browser, 'newContext', open, true)
+        wrap(browser.browserType(), 'launchPersistentContext', open, true)
+        wrap(context.request, 'fetch', ([address]) => request(String(address)))
+      }
+      watch(context)
+      await use(undefined)
+      for (const entry of entries) reads(entry)
+      ms += performance.now() - start
+      trace?.save(Math.ceil(ms))
+    },
+    { auto: true },
+  ],
+})

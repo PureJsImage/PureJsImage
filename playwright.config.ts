@@ -50,7 +50,7 @@ export default defineConfig({
     },
   ],
   webServer: {
-    env: process.env.PJI_RECORD ? { PJI_SERVER: `${process.env.PJI_RECORD}-bundles` } : {},
+    env: process.env.PJI_RECORD ? { PJI_SERVER: `${process.env.PJI_RECORD}-server.json` } : {},
     command:
       suite === 'photos'
         ? 'node scripts/serve-browser-photos.ts'
