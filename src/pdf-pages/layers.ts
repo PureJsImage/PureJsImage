@@ -139,13 +139,9 @@ export class Painter {
   draw(m: Mark, dst: Surface, space: Uint8Array) {
     const { area } = dst
     const { scanner, mask, clip } = this
-    let box = scanner.bounds(m.shape, area)
+    const own = scanner.bounds(m.shape, area)
+    const box = own && scanner.within(m.clip, own)
     if (!box) return
-    for (let c = m.clip; c; c = c.parent) {
-      scanner.spend(1)
-      box = scanner.bounds(c.shape, box)
-      if (!box) return
-    }
     const { soft, group, picture } = m
     let sm: Surface | undefined
     if (soft) {
