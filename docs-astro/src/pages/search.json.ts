@@ -96,7 +96,10 @@ export function GET(): Response {
       href: '/contributing/',
       keywords: 'contributors issues pull request test',
     },
-    ...imageTasks(documentation.support.stableCodecNames),
+    // These three have an entry with Markdown below.
+    ...imageTasks(documentation.support.stableCodecNames).filter(
+      ({ href }) => !['/copies/', '/compare/', '/view/'].includes(href),
+    ),
     {
       title: 'Image processing integrations',
       href: '/integrations/',
