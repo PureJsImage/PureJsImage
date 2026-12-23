@@ -1,0 +1,45 @@
+src/codecs/jpeg2000-decode.ts
+  s_2e5ebeda0985de::t_3caa904dd6ced8 1,681,714
+src/compression/ccitt.ts
+  s_2e5ebeda0985de::t_e51e9c2c178e3c 1,502-506,514,524,545-547,561,567,572,579-582,592,600,614,658,661,668-669,671,680,683-685
+src/compression/jbig2.ts
+  s_2e5ebeda0985de::t_65b822c7286d12 1,5,18-25,27-31,46,87,125-126,135,160
+src/compression/jbig2/core.ts
+  s_2e5ebeda0985de::t_40b0d2109e3666 16-18,28-29
+src/compression/jbig2/regions.ts
+  s_2e5ebeda0985de::t_c002babb88d16b 1,28,31,60,70,100,107,137-139,151,153-154,162,187
+src/engine/turn.ts
+  s_2e5ebeda0985de::t_42865e7c72036d 15-36,39,43
+src/readers/pdf.ts
+  s_2e5ebeda0985de::t_adf78ae7487717 70-72,88-89,146,165-166,169,172,179,184-185,187,198-199,236-237,315
+src/readers/pdf/file.ts
+  s_2e5ebeda0985de::t_312d6fe09cbfcd 22-28,31,39-46,48,50-56,81,103,200-202,226-231,247,249,256-257,261-263,271,273,280-284,292-319,327,357-374,397
+src/readers/pdf/jpx.ts
+  s_2e5ebeda0985de::t_24a26f1f16f295 1,46,49,59
+src/readers/pdf/pages.ts
+  s_2e5ebeda0985de::t_ad9ea14a81b9c3 190,194,227-231,236-237,239
+src/readers/pdf/pixels.ts
+  s_2e5ebeda0985de::t_fc495709e47bc4 4-6,8,26,76,78,131,134,155-163,205,207,209-211,261-266,274,276,329,332,386,404
+src/readers/pdf/syntax.ts
+  s_2e5ebeda0985de::t_1db9fb0de4a5ba 1,78-84,94-95,120,140,165-179,193-194,209,215,224,231,243,247
+src/scientific/formats/jp2-rows.ts
+  s_2e5ebeda0985de::t_e05e0ee3b4904b 3,20,52
+tests/pdf-hostile.test.ts
+  s_2e5ebeda0985de::t_debfd0d30f2049 1-136
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "13a288ad55bd3f74e220047d5a04dfd4a3b09cb2",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
