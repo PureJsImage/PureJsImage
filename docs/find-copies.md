@@ -61,7 +61,7 @@ With `of`, the search follows links and lists matches in `files`.
 | `failed` | A `file`, or one picture (`name`) | Read `message` |
 | `unchecked` | Candidates after 128 or several misses | Set `maxChecks`, up to 1024 |
 
-Also read `notes`. The search can miss a tiny crop, a repeated pattern or a small
+Also read `notes`. The search can miss tiny crops, repeated patterns or a small
 part of a big picture. Try a larger one or [`locate`](locate.md).
 
 Use `locate` for a cutout on plain paper. On `unclear`, search for a crop
