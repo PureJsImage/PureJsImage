@@ -1,3 +1,4 @@
+import { throwIfAborted } from '../abort.ts'
 import { ImageError, unsupportedOperation } from '../errors.ts'
 import { paint } from '../readers/pdf/colors.ts'
 import type { File } from '../readers/pdf/file.ts'
@@ -99,6 +100,28 @@ export async function program(
       },
     })
   }
+  // A form, tile or appearance can fail after switching display lists.
+  // Discard its marks without refunding the work it did.
+  let failed: ImageError | undefined
+  async function detail(action: () => Promise<void>, skipped: () => void) {
+    const outer = marks,
+      length = marks.length,
+      previous = region,
+      count = active.size
+    try {
+      await action()
+    } catch (error) {
+      throwIfAborted(options.signal)
+      if (reader || !(error instanceof ImageError) || error.code === 'LIMIT_EXCEEDED') throw error
+      failed ??= error
+      marks = outer
+      marks.length = length
+      region = previous
+      let i = 0
+      for (const obj of active) if (++i > count) active.delete(obj)
+      skipped()
+    }
+  }
   async function font(value: Value | undefined) {
     if (!(value instanceof Map)) return
     let found = fonts.get(value)
@@ -120,7 +143,10 @@ export async function program(
     if (stroke && s.negativeOddDash)
       note('Viewers can reverse dashes with a negative phase and an odd pattern length.', shape)
     const ink = stroke ? s.stroke : s.fill
-    if (!group && ink.none && (!picture || picture.stencil)) return
+    if (!group && ink.none && (!picture || picture.stencil)) {
+      if (ink.issue) note(ink.issue, shape)
+      return
+    }
     if (!group && ink.pattern && (!picture || picture.stencil)) {
       group = ink.pattern
       if (ink.settings) {
@@ -320,6 +346,12 @@ export async function program(
       tm = s.font?.vertical ? translate(tm, 0, by) : translate(tm, by * s.horizontal, 0)
     }
     async function show(v: Value | undefined) {
+      await detail(
+        () => showString(v),
+        () => warn('Text skipped. Save a copy with embedded fonts.'),
+      )
+    }
+    async function showString(v: Value | undefined) {
       if (!(v instanceof Uint8Array)) bad()
       if (!v.length) return
       if (!s.font) {
@@ -439,7 +471,13 @@ export async function program(
           }
           if (entry.has('Font')) {
             const [id, size] = list(file.get(entry.get('Font')))
-            s.font = await font(file.get(id))
+            s.font = undefined
+            await detail(
+              async () => {
+                s.font = await font(file.get(id))
+              },
+              () => warn('Damaged font skipped'),
+            )
             s.size = numeric(file.get(size))
           }
           break
@@ -530,57 +568,72 @@ export async function program(
           const code = op.toLowerCase()
           if (code === 'cs') s[field] = await inkSpace(file, resources, name(a) ?? bad())
           else if (code === 'scn' && name(args.at(-1))) {
-            const value = resource(file, resources, 'Pattern', args.pop())
-            if (!value) {
-              s[field] = { rgb: 0, space: 'Pattern', issue: 'Pattern replaced with black' }
-              break
-            }
-            const obj = stream(value)
-            const d = obj?.dict ?? dict(value)
-            const base = d.has('Matrix')
-              ? multiply(start.matrix, file.nums(d.get('Matrix'), 6))
-              : start.matrix
-            const type = integer(file.get(d.get('PatternType')))
-            if (type === 2) {
-              const { shading } = await import('./shade.ts')
-              const pattern = await shading(
-                file,
-                resources,
-                file.get(d.get('Shading')),
-                base,
-                true,
-                room,
-              )
-              const ext = file.get(d.get('ExtGState'))
-              const temp = { ...s, matrix: base }
-              const settings = ext ? dict(ext) : undefined
-              if (settings?.has('SMask')) await setMask(temp, settings)
-              s[field] = {
-                rgb: 0,
-                space: 'Pattern',
-                pattern,
-                ...(settings && { settings, mask: temp.soft }),
-              }
-            } else if (type === 1 && obj) {
-              const { tile } = await import('./tiles.ts')
-              const paint = integer(file.get(d.get('PaintType')))
-              if (paint !== 1 && paint !== 2) bad()
-              const ink = paint === 2 ? setInk(s[field], file.nums(args)) : undefined
-              const pattern = await tile(file, d, base, room, async (matrix, area) => {
-                const outer = marks,
-                  previous = region
-                marks = []
-                region = area
-                const child = initial(matrix)
-                if (ink) child.fill = child.stroke = { space: 'DeviceRGB', rgb: ink.rgb }
-                await run([obj], dict(file.get(d.get('Resources')) ?? resources), child, depth + 1)
-                const cell = marks
-                marks = outer
-                region = previous
-                return cell
-              })
-              s[field] = ink ? { ...ink, pattern } : { space: 'Pattern', pattern, rgb: 0 }
-            } else bad()
+            await detail(
+              async () => {
+                const value = resource(file, resources, 'Pattern', args.pop())
+                if (!value) bad()
+                const obj = stream(value)
+                const d = obj?.dict ?? dict(value)
+                const base = d.has('Matrix')
+                  ? multiply(start.matrix, file.nums(d.get('Matrix'), 6))
+                  : start.matrix
+                const type = integer(file.get(d.get('PatternType')))
+                if (type === 2) {
+                  const { shading } = await import('./shade.ts')
+                  const pattern = await shading(
+                    file,
+                    resources,
+                    file.get(d.get('Shading')),
+                    base,
+                    true,
+                    room,
+                  )
+                  const ext = file.get(d.get('ExtGState'))
+                  const temp = { ...s, matrix: base }
+                  const settings = ext ? dict(ext) : undefined
+                  if (settings?.has('SMask')) await setMask(temp, settings)
+                  s[field] = {
+                    rgb: 0,
+                    space: 'Pattern',
+                    pattern,
+                    ...(settings && { settings, mask: temp.soft }),
+                  }
+                } else if (type === 1 && obj) {
+                  const { tile } = await import('./tiles.ts')
+                  const paint = integer(file.get(d.get('PaintType')))
+                  if (paint !== 1 && paint !== 2) bad()
+                  const ink = paint === 2 ? setInk(s[field], file.nums(args)) : undefined
+                  const pattern = await tile(file, d, base, room, async (matrix, area) => {
+                    const outer = marks,
+                      previous = region
+                    marks = []
+                    region = area
+                    const child = initial(matrix)
+                    if (ink) child.fill = child.stroke = { space: 'DeviceRGB', rgb: ink.rgb }
+                    await run(
+                      [obj],
+                      dict(file.get(d.get('Resources')) ?? resources),
+                      child,
+                      depth + 1,
+                    )
+                    if (!marks.length && failed) throw failed
+                    const cell = marks
+                    marks = outer
+                    region = previous
+                    return cell
+                  })
+                  s[field] = ink ? { ...ink, pattern } : { space: 'Pattern', pattern, rgb: 0 }
+                } else bad()
+              },
+              () => {
+                s[field] = {
+                  rgb: 0,
+                  space: 'Pattern',
+                  none: true,
+                  issue: 'Pattern skipped. Check the fill or stroke.',
+                }
+              },
+            )
           } else {
             const base = code.startsWith('sc')
               ? s[field]
@@ -595,36 +648,45 @@ export async function program(
         }
         case 'sh': {
           if (!shown) break
-          const value = resource(file, resources, 'Shading', a)
-          if (!value) {
-            warn('Shading skipped')
-            break
-          }
-          const { shading } = await import('./shade.ts')
-          const layer = await shading(file, resources, value, m, false, room)
-          add(
-            s,
-            rectangle(identity, region.x, region.y, region.width, region.height).fill(room),
-            false,
-            undefined,
-            layer,
+          await detail(
+            async () => {
+              const value = resource(file, resources, 'Shading', a)
+              if (!value) bad()
+              const { shading } = await import('./shade.ts')
+              const layer = await shading(file, resources, value, m, false, room)
+              add(
+                s,
+                rectangle(identity, region.x, region.y, region.width, region.height).fill(room),
+                false,
+                undefined,
+                layer,
+              )
+            },
+            () => warn('Shading skipped. Check the gradient.'),
           )
           break
         }
         case 'BI':
         case 'Do': {
-          const obj =
-            op === 'BI'
-              ? code
-                ? (stream(code[pos++]) ?? bad())
-                : inline(lex, file)
-              : (stream(resource(file, resources, 'XObject', a)) ?? bad())
-          if (!shown || !visible(obj.dict.get('OC'))) break
-          const kind = op === 'BI' ? 'Image' : name(file.get(obj.dict.get('Subtype')))
-          if (kind === 'Form') await form(obj, s, resources, depth)
-          else if (kind === 'Image') {
-            if (!text) await image(obj, s, resources)
-          } else warn('Unknown external object skipped')
+          let label = 'External object'
+          await detail(
+            async () => {
+              const obj =
+                op === 'BI'
+                  ? code
+                    ? (stream(code[pos++]) ?? bad())
+                    : inline(lex, file)
+                  : (stream(resource(file, resources, 'XObject', a)) ?? bad())
+              if (!shown || !visible(obj.dict.get('OC'))) return
+              const kind = op === 'BI' ? 'Image' : name(file.get(obj.dict.get('Subtype')))
+              label = kind ?? label
+              if (kind === 'Form') await form(obj, s, resources, depth)
+              else if (kind === 'Image') {
+                if (!text) await image(obj, s, resources)
+              } else warn('Unknown external object skipped')
+            },
+            () => warn(`${label} skipped. Check the original PDF.`),
+          )
           break
         }
         case 'BT':
@@ -656,7 +718,13 @@ export async function program(
           s.rise = numeric(a)
           break
         case 'Tf':
-          s.font = await font(resource(file, resources, 'Font', a))
+          s.font = undefined
+          await detail(
+            async () => {
+              s.font = await font(resource(file, resources, 'Font', a))
+            },
+            () => warn('Damaged font skipped'),
+          )
           s.size = numeric(b)
           break
         case 'Tm':
@@ -737,112 +805,137 @@ export async function program(
   if (annots)
     for (const item of list(annots)) {
       bound(--budget.tokens >= 0)
-      const d = dict(file.get(item))
-      const flags = integer(file.get(d.get('F')) ?? 0)
-      if (flags & 34 || !visible(d.get('OC'))) continue
-      const ap = file.get(d.get('AP'))
-      const normal = ap instanceof Map ? file.get(ap.get('N')) : null
-      const obj = stream(
-        normal instanceof Map ? file.get(normal.get(name(file.get(d.get('AS'))) ?? 'Off')) : normal,
-      )
-      if (reader && !obj) continue
-      const rect = boxPath(file, identity, d.get('Rect')).fill(room)
-      const box = boxPath(file, matrix, d.get('Rect')).fill(room)
-      if (!obj) {
-        const type = name(file.get(d.get('Subtype'))),
-          border = file.get(d.get('Border')),
-          style = file.get(d.get('BS'))
-        if (type === 'Highlight' && d.has('QuadPoints')) {
-          const state = initial(matrix)
-          state.fill.rgb = paint(file.nums(d.get('C') ?? [1, 1, 0]))
-          state.ca = Math.max(0, Math.min(1, numeric(file.get(d.get('CA')) ?? 1)))
-          graphics(
-            file,
-            state,
-            new Map([['BM', file.get(d.get('BM')) ?? { name: 'Multiply' }]]),
-            (why) => note(why, box),
+      let where: Edges | undefined
+      await detail(
+        async () => {
+          const d = dict(file.get(item))
+          const flags = integer(file.get(d.get('F')) ?? 0)
+          if (flags & 34 || !visible(d.get('OC'))) return
+          const ap = file.get(d.get('AP'))
+          const normal = ap instanceof Map ? file.get(ap.get('N')) : null
+          const obj = stream(
+            normal instanceof Map
+              ? file.get(normal.get(name(file.get(d.get('AS'))) ?? 'Off'))
+              : normal,
           )
-          const quads = list(file.get(d.get('QuadPoints')))
-          if (!quads.length || quads.length % 8) bad()
-          room.take(64 * quads.length)
-          const path = new Path()
-          for (let i = 0; i < quads.length; i += 8) {
-            const p = (k: number) =>
-              point(matrix, numeric(file.get(quads[i + k])), numeric(file.get(quads[i + k + 1])))
-            const a = p(0),
-              b = p(2),
-              c = p(4),
-              d = p(6)
-            // Both perimeter order and the two text baselines occur in files.
-            const reverse = (b.x - a.x) * (d.x - c.x) + (b.y - a.y) * (d.y - c.y) > 0
-            path.parts.push(reverse ? [a, b, d, c] : [a, b, c, d])
+          if (reader && !obj) return
+          const rect = boxPath(file, identity, d.get('Rect')).fill(room)
+          const box = boxPath(file, matrix, d.get('Rect')).fill(room)
+          where = box
+          if (!obj) {
+            const type = name(file.get(d.get('Subtype'))),
+              border = file.get(d.get('Border')),
+              style = file.get(d.get('BS'))
+            if (type === 'Highlight' && d.has('QuadPoints')) {
+              const state = initial(matrix)
+              state.fill.rgb = paint(file.nums(d.get('C') ?? [1, 1, 0]))
+              state.ca = Math.max(0, Math.min(1, numeric(file.get(d.get('CA')) ?? 1)))
+              graphics(
+                file,
+                state,
+                new Map([['BM', file.get(d.get('BM')) ?? { name: 'Multiply' }]]),
+                (why) => note(why, box),
+              )
+              const quads = list(file.get(d.get('QuadPoints')))
+              if (!quads.length || quads.length % 8) bad()
+              room.take(64 * quads.length)
+              const path = new Path()
+              for (let i = 0; i < quads.length; i += 8) {
+                const p = (k: number) =>
+                  point(
+                    matrix,
+                    numeric(file.get(quads[i + k])),
+                    numeric(file.get(quads[i + k + 1])),
+                  )
+                const a = p(0),
+                  b = p(2),
+                  c = p(4),
+                  d = p(6)
+                // Both perimeter order and the two text baselines occur in files.
+                const reverse = (b.x - a.x) * (d.x - c.x) + (b.y - a.y) * (d.y - c.y) > 0
+                path.parts.push(reverse ? [a, b, d, c] : [a, b, c, d])
+              }
+              add(state, path.fill(room))
+              note('Highlight drawn from corners without a saved appearance', box)
+              return
+            }
+            if (
+              type !== 'Popup' &&
+              !(
+                type === 'Link' &&
+                (style instanceof Map
+                  ? style.get('W') === 0
+                  : Array.isArray(border) && border[2] === 0)
+              )
+            )
+              note('Annotation without a normal appearance skipped', box)
+            return
           }
-          add(state, path.fill(room))
-          note('Highlight drawn from corners without a saved appearance', box)
-          continue
-        }
-        if (
-          type !== 'Popup' &&
-          !(
-            type === 'Link' &&
-            (style instanceof Map ? style.get('W') === 0 : Array.isArray(border) && border[2] === 0)
+          if (!visible(obj.dict.get('OC'))) return
+          if (name(file.get(d.get('Subtype'))) === 'Widget') {
+            const parent = file.get(d.get('Parent'))
+            const value = file.get(
+              d.get('V') ?? (parent instanceof Map ? parent.get('V') : undefined),
+            )
+            if (refresh || (value instanceof Uint8Array && value.length))
+              note(
+                'Check the form value in a PDF viewer. The saved appearance may be out of date.',
+                box,
+              )
+          }
+          const fm = obj.dict.has('Matrix')
+            ? multiply(identity, file.nums(obj.dict.get('Matrix'), 6))
+            : identity
+          const bounds = boxPath(file, fm, obj.dict.get('BBox')).fill(room)
+          if (
+            !(
+              bounds.right > bounds.left &&
+              bounds.bottom > bounds.top &&
+              rect.right > rect.left &&
+              rect.bottom > rect.top
+            )
           )
-        )
-          note('Annotation without a normal appearance skipped', box)
-        continue
-      }
-      if (!visible(obj.dict.get('OC'))) continue
-      if (name(file.get(d.get('Subtype'))) === 'Widget') {
-        const parent = file.get(d.get('Parent'))
-        const value = file.get(d.get('V') ?? (parent instanceof Map ? parent.get('V') : undefined))
-        if (refresh || (value instanceof Uint8Array && value.length))
-          note(
-            'Check the form value in a PDF viewer. The saved appearance may be out of date.',
-            box,
+            return
+          const sx = (rect.right - rect.left) / (bounds.right - bounds.left),
+            sy = (rect.bottom - rect.top) / (bounds.bottom - bounds.top)
+          // NoZoom and NoRotate keep the upper left corner fixed.
+          let view = matrix
+          if (flags & 24) {
+            const unit = numeric(file.get(node.get('UserUnit')) ?? 1)
+            const zoom = Math.hypot(matrix[0], matrix[1])
+            const scale = flags & 8 ? unit : zoom
+            const anchor = point(matrix, rect.left, rect.bottom)
+            const linear: Matrix =
+              flags & 16
+                ? [scale, 0, 0, -scale, anchor.x, anchor.y]
+                : [
+                    (matrix[0] * scale) / zoom,
+                    (matrix[1] * scale) / zoom,
+                    (matrix[2] * scale) / zoom,
+                    (matrix[3] * scale) / zoom,
+                    anchor.x,
+                    anchor.y,
+                  ]
+            view = translate(linear, -rect.left, -rect.bottom)
+          }
+          const state = initial(
+            multiply(view, [
+              sx,
+              0,
+              0,
+              sy,
+              rect.left - sx * bounds.left,
+              rect.top - sy * bounds.top,
+            ]),
           )
-      }
-      const fm = obj.dict.has('Matrix')
-        ? multiply(identity, file.nums(obj.dict.get('Matrix'), 6))
-        : identity
-      const bounds = boxPath(file, fm, obj.dict.get('BBox')).fill(room)
-      if (
-        !(
-          bounds.right > bounds.left &&
-          bounds.bottom > bounds.top &&
-          rect.right > rect.left &&
-          rect.bottom > rect.top
-        )
+          if (d.has('BM'))
+            graphics(file, state, new Map([['BM', file.get(d.get('BM'))]]), (why) => note(why, box))
+          await form(obj, state, res, 0, undefined, !!state.blend)
+        },
+        () => note('Damaged annotation skipped. Check the original PDF.', where),
       )
-        continue
-      const sx = (rect.right - rect.left) / (bounds.right - bounds.left),
-        sy = (rect.bottom - rect.top) / (bounds.bottom - bounds.top)
-      // NoZoom and NoRotate keep the upper left corner fixed.
-      let view = matrix
-      if (flags & 24) {
-        const unit = numeric(file.get(node.get('UserUnit')) ?? 1)
-        const zoom = Math.hypot(matrix[0], matrix[1])
-        const scale = flags & 8 ? unit : zoom
-        const anchor = point(matrix, rect.left, rect.bottom)
-        const linear: Matrix =
-          flags & 16
-            ? [scale, 0, 0, -scale, anchor.x, anchor.y]
-            : [
-                (matrix[0] * scale) / zoom,
-                (matrix[1] * scale) / zoom,
-                (matrix[2] * scale) / zoom,
-                (matrix[3] * scale) / zoom,
-                anchor.x,
-                anchor.y,
-              ]
-        view = translate(linear, -rect.left, -rect.bottom)
-      }
-      const state = initial(
-        multiply(view, [sx, 0, 0, sy, rect.left - sx * bounds.left, rect.top - sy * bounds.top]),
-      )
-      if (d.has('BM'))
-        graphics(file, state, new Map([['BM', file.get(d.get('BM'))]]), (why) => note(why, box))
-      await form(obj, state, res, 0, undefined, !!state.blend)
     }
+  if (failed && !marks.length) throw failed
   if (missing && !readable)
     throw unsupportedOperation(
       'Cannot identify the text. Save the PDF with embedded fonts and character maps.',

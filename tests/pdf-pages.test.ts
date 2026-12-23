@@ -175,7 +175,7 @@ it('reuses released bands and respects cancellation during a read', async () => 
 it('explains skipped and substituted content and bounds its location', async () => {
   const { notes } = await read(
     pageFile(
-      '10 10 50 60 re W n BX Foo Foo EX /G gs /S sh /Pattern cs /P scn 10 10 5 5 re f',
+      '10 10 50 60 re W n 10 10 5 5 re f BX Foo Foo EX /G gs /S sh /Pattern cs /P scn 10 10 5 5 re f',
       '/ExtGState<</G<</BM/Unknown/SMask<<>>/OP true>>>>',
     ),
   )
@@ -504,12 +504,13 @@ it('bounds a composite with 25 copies of a 4000 point contour', async () => {
     composite: parts.flatMap((n) => [n >> 8, n & 255]),
   })
   new DataView(bytes.buffer).setUint16(tableOffset(bytes, 'maxp') + 6, 4000)
-  const page = await read(
-    pageFile('BT /A 16 Tf 10 20 Td (C) Tj ET', fonts, [
-      streamObject('', Buffer.from(bytes).toString('latin1')),
-    ]),
-  )
-  expect(page.notes[0]?.kind).toBe('Font Demo replaced')
+  await expect(
+    read(
+      pageFile('BT /A 16 Tf 10 20 Td (C) Tj ET', fonts, [
+        streamObject('', Buffer.from(bytes).toString('latin1')),
+      ]),
+    ),
+  ).rejects.toMatchObject({ code: 'LIMIT_EXCEEDED' })
 }, 1000)
 it('finishes 500 seeded changes to a cached Type 3 program', async () => {
   let seed = 73829
@@ -707,4 +708,47 @@ it('reduces a spot color JPEG and reads the opacity rows on their own grid', asy
   )
   const p = await read(pdf(undefined, picture, '', [mask]))
   expect([p.at(0, 0), p.at(1, 0)]).toEqual([0, white])
+})
+
+it('keeps good drawing around a damaged detail and names the missing part', async () => {
+  const form = streamObject('/Subtype/Form/Group<</S/Transparency>>', '0 0 90 90 re f')
+  const cases = [
+    ['Form', '/X Do', '/XObject<</X 5 0 R>>', ''],
+    ['Pattern', '/Pattern cs /P scn 30 30 10 10 re f', '/Pattern<</P<</PatternType 9>>>>', ''],
+    ['Shading', '/S sh', '/Shading<</S<</ShadingType 2>>>>', ''],
+    ['annotation', '', '', '/Annots[<</Subtype/Highlight/Rect[30 30 40 40]/QuadPoints[1]>>]'],
+    ['font', 'BT /F 15 Tf (X) Tj ET', '/Font<</F<</Subtype/Type0/DescendantFonts[]>>>>', ''],
+  ] as const
+  for (const [label, code, res, attrs] of cases) {
+    const p = await read(
+      pageFile(
+        `0 0 10 10 re f q 20 20 60 60 re W n ${code} Q 90 90 10 10 re f`,
+        res,
+        [form],
+        attrs,
+      ),
+    )
+    expect([p.at(4, 96), p.at(34, 66), p.at(96, 4)]).toEqual([0, white, 0])
+    const note = p.notes.find((n) => n.kind.includes(label))
+    expect(note?.box, label).toEqual(
+      label === 'Pattern' || label === 'annotation'
+        ? { x: 30, y: 60, width: 10, height: 10 }
+        : { x: 20, y: 20, width: 60, height: 60 },
+    )
+    await expect(read(pageFile(code, res, [form], attrs))).rejects.toBeInstanceOf(ImageError)
+  }
+})
+
+it('discards a partly drawn group and still enforces limits in a nested form', async () => {
+  const input = (code: string) =>
+    pageFile('0 0 10 10 re f /X Do /X Do', '/XObject<</X 5 0 R>>', [
+      streamObject('/Subtype/Form/BBox[0 0 100 100]/Group<</S/Transparency>>', code),
+    ])
+  const p = await read(input('0 0 100 100 re f Q'))
+  expect(p.at(50, 50)).toBe(white)
+  expect(p.notes[0]?.count).toBe(2)
+  await expect(read(input('q '.repeat(1025)))).rejects.toMatchObject({ code: 'LIMIT_EXCEEDED' })
+  const control = new AbortController()
+  control.abort()
+  await expect(read(input('Q'), { signal: control.signal })).rejects.toBe(control.signal.reason)
 })

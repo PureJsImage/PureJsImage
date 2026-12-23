@@ -288,7 +288,7 @@ describe('PDF page fonts', () => {
   it('bounds cycles in UseCMap and repeated CID width ranges', async () => {
     const cyclic = stream('1 begincidchar <01> 2 endcidchar')
     cyclic.dict.set('UseCMap', cyclic)
-    expect((await cid(textFontFixture(), cyclic)).substitute).toBeDefined()
+    await expect(cid(textFontFixture(), cyclic)).rejects.toMatchObject({ code: 'LIMIT_EXCEEDED' })
     await expect(
       cid(textFontFixture(), name('Identity-H'), { W: [0, 65535, 1, 0, 65535, 1, 0, 65535, 1] }),
     ).rejects.toBeInstanceOf(ImageError)

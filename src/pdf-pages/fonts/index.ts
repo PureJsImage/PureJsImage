@@ -1,4 +1,5 @@
 import { throwIfAborted } from '../../abort.ts'
+import { ImageError } from '../../errors.ts'
 import type { File } from '../../readers/pdf/file.ts'
 import {
   bad,
@@ -81,7 +82,8 @@ export async function openPageFont(
       const result = await readMap(file, value)
       if (result.missing) damaged = true
       return result
-    } catch {
+    } catch (error) {
+      if (error instanceof ImageError && error.code === 'LIMIT_EXCEEDED') throw error
       damaged = true
       return readMap(file, null)
     }
@@ -125,7 +127,8 @@ export async function openPageFont(
       }
       const ids = stream(get('CIDToGIDMap', font))
       if (ids) mapping = await file.data(ids, false, undefined, 131072)
-    } catch {
+    } catch (error) {
+      if (error instanceof ImageError && error.code === 'LIMIT_EXCEEDED') throw error
       damaged = true
       face = undefined
     }
@@ -155,7 +158,8 @@ export async function openPageFont(
           if (!op || typeof op !== 'object' || !('op' in op) || op.op !== 'd1') bad()
         } else if (!op || typeof op !== 'object' || !('op' in op) || op.op !== 'd0') bad()
         type3Widths.set(key, number(advance, 0) * transform[0])
-      } catch {
+      } catch (error) {
+        if (error instanceof ImageError && error.code === 'LIMIT_EXCEEDED') throw error
         damaged = true
       }
     }
@@ -251,7 +255,8 @@ export async function openPageFont(
               shape = result
               shapes.set(id, shape)
               points += shape.outline.length
-            } catch {
+            } catch (error) {
+              if (error instanceof ImageError && error.code === 'LIMIT_EXCEEDED') throw error
               damaged = true
             }
           }
