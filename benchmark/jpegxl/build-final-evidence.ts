@@ -162,6 +162,7 @@ export const buildFinalEvidence = async (
   inputDirectory: string,
   revision: string,
   scope: 'pr' | 'extended',
+  workingTreeDiffSha256: string,
 ) => {
   const gates: Partial<
     Record<
@@ -261,7 +262,7 @@ export const buildFinalEvidence = async (
       runId: process.env.GITHUB_RUN_ID ?? null,
       runAttempt: process.env.GITHUB_RUN_ATTEMPT ?? null,
       historical: false,
-      workingTreeDiffSha256: await workingTreeDiffHash(),
+      workingTreeDiffSha256,
       policy:
         'Reports are current executions at the recorded checkout revision. Local uncommitted changes are not proof of a committed SHA. Absolute hosted wall times are observational; reference-machine performance reports are recorded separately.',
     },
@@ -295,7 +296,12 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
   const input = reportArgument('--input-dir', '.tmp/jpegxl-evidence')
   const scope = reportArgument('--scope', 'pr')
   if (scope !== 'pr' && scope !== 'extended') throw new Error('--scope must be pr or extended')
-  const result = await buildFinalEvidence(input, reportRevision(), scope)
+  const result = await buildFinalEvidence(
+    input,
+    reportRevision(),
+    scope,
+    await workingTreeDiffHash(),
+  )
   const output = reportArgument('--output', join(input, 'jpegxl-release-hardening.json'))
   await writeFile(output, `${JSON.stringify(result, null, 2)}\n`)
   const lines = Object.entries(result.capabilities).map(

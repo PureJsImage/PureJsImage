@@ -16,7 +16,6 @@ import {
   validateEvidenceReport,
 } from '../benchmark/jpegxl/evidence-validation.ts'
 import { hashM8PortablePlanes } from '../benchmark/jpegxl/m8-output-digest.ts'
-import { bundleSizeBudgets } from '../scripts/bundle-size-budgets.ts'
 import conformanceManifest from '../benchmark/jpegxl/production-program/corpora/conformance.json' with {
   type: 'json',
 }
@@ -32,9 +31,11 @@ import holdoutManifest from '../benchmark/jpegxl/production-program/pr35-holdout
 import smallJpegManifest from '../benchmark/jpegxl/production-program/pr35-small-jpeg-manifest.json' with {
   type: 'json',
 }
+import { bundleSizeBudgets } from '../scripts/bundle-size-budgets.ts'
 import remediationManifest from './fixtures/jpegxl/remediation/manifest.json' with { type: 'json' }
 
 const revision = 'a'.repeat(40),
+  diff = 'd'.repeat(64),
   hash = 'b'.repeat(64)
 const m9ManifestHash = createHash('sha256')
   .update(readFileSync('benchmark/jpegxl/production-program/m9-gate-manifest.json'))
@@ -578,7 +579,7 @@ describe('JPEG XL evidence admission', () => {
     try {
       for (const gate of gates.filter((gate) => !extendedGates.includes(gate)))
         await writeFile(join(directory, evidenceFiles[gate]), JSON.stringify(fixture(gate)))
-      const report = await buildFinalEvidence(directory, revision, 'pr')
+      const report = await buildFinalEvidence(directory, revision, 'pr', diff)
       expect(report.status).toBe('required-gates-passed')
       expect(report.capabilities.commonStaticDecode?.knownFailures).toEqual([])
       expect(report.capabilities.exactJpegTranscode?.extendedStatus).toBe('not-run')
@@ -586,9 +587,13 @@ describe('JPEG XL evidence admission', () => {
       expect(report.gates.compression7).toMatchObject({ status: 'passed', revision, cases: 156 })
       expect(report.gates.compression7?.sha256).toMatch(/^[0-9a-f]{64}$/)
       expect(JSON.stringify(report)).not.toContain('encoder remains Experimental')
-      await expect(buildFinalEvidence(directory, revision, 'extended')).rejects.toThrow(/missing/)
+      await expect(buildFinalEvidence(directory, revision, 'extended', diff)).rejects.toThrow(
+        /missing/,
+      )
       await rm(join(directory, evidenceFiles.compression7))
-      await expect(buildFinalEvidence(directory, revision, 'pr')).rejects.toThrow(/compression7/)
+      await expect(buildFinalEvidence(directory, revision, 'pr', diff)).rejects.toThrow(
+        /compression7/,
+      )
     } finally {
       await rm(directory, { recursive: true, force: true })
     }
@@ -598,13 +603,13 @@ describe('JPEG XL evidence admission', () => {
     try {
       for (const gate of gates)
         await writeFile(join(directory, evidenceFiles[gate]), JSON.stringify(fixture(gate)))
-      const valid = await buildFinalEvidence(directory, revision, 'extended')
+      const valid = await buildFinalEvidence(directory, revision, 'extended', diff)
       expect(valid.capabilities.commonStaticDecode?.extendedStatus).toBe('passed')
       await writeFile(
         join(directory, evidenceFiles.realJpeg),
         JSON.stringify({ ...fixture('realJpeg'), revision: 'd'.repeat(40) }),
       )
-      await expect(buildFinalEvidence(directory, revision, 'pr')).rejects.toThrow(/realJpeg/)
+      await expect(buildFinalEvidence(directory, revision, 'pr', diff)).rejects.toThrow(/realJpeg/)
     } finally {
       await rm(directory, { recursive: true, force: true })
     }
@@ -614,7 +619,7 @@ describe('JPEG XL evidence admission', () => {
 it('hashes evidence diffs larger than the default process output buffer', async () => {
   const cwd = await mkdtemp(join(tmpdir(), 'jpegxl-evidence-diff-'))
   try {
-    execFileSync('git', ['init', '--quiet', cwd])
+    execFileSync('git', ['init', '--quiet'], { cwd })
     execFileSync(
       'git',
       [

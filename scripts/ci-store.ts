@@ -87,9 +87,8 @@ export function merge(
     const journal = join(directory, file.replace(/\.json$/u, '.log'))
     if (existsSync(journal)) {
       for (const line of readFileSync(journal, 'utf8').trimEnd().split('\n')) {
-        const path: unknown = JSON.parse(line)
-        if (typeof path !== 'string') throw new Error('Invalid worker read')
-        item.reads.add(path)
+        // A killed process can leave half a line. Then its reads are unknown.
+        item.reads.add(/^"[^"\\]*"$/u.test(line) ? line.slice(1, -1) : '/')
       }
     }
     item.ms += row.ms
