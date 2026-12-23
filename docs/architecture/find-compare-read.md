@@ -298,7 +298,7 @@ page needs at most 128 MiB. Straightening is within 0.2 degrees on pages turned 
 | | 13 public files | 62 files at hand, not used while building |
 | --- | ---: | ---: |
 | Opened | 13 | 60. Poppler opens 59 of them and cannot open the other two |
-| Figures found | 831 of 831 | all but 4 |
+| Figures found | 831 of 831 | all but 2, in one file |
 | Scanned pages within the tolerance | 327 of 327 | 5 of 7. One is too large, one holds damaged JPEG 2000 |
 
 - Figures are not always equal pixel for pixel. JPEG and JPEG 2000 pictures differ by rounding, mostly by
