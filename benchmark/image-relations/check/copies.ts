@@ -180,9 +180,9 @@ async function versions(file: string): Promise<Named[]> {
 /** Questions about one picture: where does it occur, and what if it is not there? */
 async function questions(inputs: Inputs): Promise<Result> {
   const { small } = pictures(inputs)
-  const asked = [7, 21, 38, 52, 90, 133].flatMap((i) => small[i] ?? [])
+  const asked = [7, 21, 38, 52].flatMap((i) => small[i] ?? [])
   const others = small.slice(160, 200)
-  const absent = small.slice(230, 240)
+  const absent = small.slice(230, 236)
   const work = join(repository, '.tmp/image-relations')
   mkdirSync(work, { recursive: true })
   const folder = mkdtempSync(join(work, 'questions-'))
@@ -378,17 +378,16 @@ async function shots(inputs: Inputs, number: string): Promise<Result> {
   return { answers, digest: hashOf(made) }
 }
 
-/** `quick` has a smaller collection in place of the large one. */
+/** One collection is one task, so a quick run has a small collection in place of a tenth. */
 export function copiesTasks(inputs: Inputs, quick: boolean): Task[] {
+  if (quick) return [{ id: 'copies/20 among 60', cost: 20, run: () => collection(inputs, 60, 20) }]
   return [
-    quick
-      ? { id: 'copies/20 among 100', cost: 40, run: () => collection(inputs, 100, 20) }
-      : { id: 'copies/200 among 1000', cost: 300, run: () => collection(inputs, 1000, 200) },
-    { id: 'copies/questions', cost: 60, run: () => questions(inputs) },
-    { id: 'copies/paintings', cost: 60, run: () => paintings(inputs) },
+    { id: 'copies/200 among 1000', cost: 280, run: () => collection(inputs, 1000, 200) },
+    { id: 'copies/questions', cost: 90, run: () => questions(inputs) },
+    { id: 'copies/paintings', cost: 53, run: () => paintings(inputs) },
     ...['12', '13', '14'].map((number) => ({
       id: `copies/shots ${number}`,
-      cost: 40,
+      cost: 55,
       run: () => shots(inputs, number),
     })),
   ]

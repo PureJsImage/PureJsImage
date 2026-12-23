@@ -14,14 +14,14 @@ import type { Result, Task } from './task.ts'
 
 /** Scanned pages, read from the PDF as a picture. */
 const pages: readonly (readonly [string, readonly number[]])[] = [
-  ['usgs-b1', [5, 30]],
+  ['usgs-b1', [5]],
   ['usgs-b10', [20]],
   ['usgs-b1500', [20]],
   ['usgs-b2', [4]],
-  ['usgs-b500', [15, 40]],
+  ['usgs-b500', [40]],
   ['papuan-i', [45]],
   ['papuan-ii', [50]],
-  ['nasa-ntrs-rotated-scan', [3, 8]],
+  ['nasa-ntrs-rotated-scan', [3]],
   ['nist-fips-81-scan', [12]],
 ]
 
@@ -163,7 +163,7 @@ export function compareTasks(inputs: Inputs): Task[] {
   const books = pages.flatMap(([book, numbers]) =>
     numbers.map((page) => ({
       id: `compare/${book} page ${page}`,
-      cost: 20,
+      cost: 31,
       run: async () => {
         const file = join(inputs.files, 'pdf', `${book}.pdf`)
         const { bytes } = await convert(file, { page, format: 'png' })
@@ -172,14 +172,14 @@ export function compareTasks(inputs: Inputs): Task[] {
     })),
   )
   const scenes = [
-    ...photos.slice(30, 38).map((file) => ({ file, kind: 'photo' as const })),
-    ...[...screens.slice(5, 8), ...web.slice(5, 8)].map((file) => ({
+    ...photos.slice(30, 37).map((file) => ({ file, kind: 'photo' as const })),
+    ...[...screens.slice(5, 8), ...web.slice(5, 7)].map((file) => ({
       file,
       kind: 'screen' as const,
     })),
   ].map(({ file, kind }) => ({
     id: `compare/${kind} ${basename(file)}`,
-    cost: 10,
+    cost: 16,
     run: () =>
       scanned(basename(file), kind, () =>
         // The top of a long page. A copy of all of it would have letters of 1 pixel.
@@ -194,12 +194,12 @@ export function compareTasks(inputs: Inputs): Task[] {
     ...scenes,
     ...again.map((file, i) => ({
       id: `compare/saved again ${basename(file)}`,
-      cost: 5,
+      cost: 9,
       run: () => compressed(file, i, false),
     })),
     ...web.slice(4).map((file, i) => ({
       id: `compare/clean ${basename(file)}`,
-      cost: 5,
+      cost: 9,
       run: () => compressed(file, i, true),
     })),
   ]

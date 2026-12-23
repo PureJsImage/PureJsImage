@@ -1,4 +1,142 @@
-# Check picture positions
+# Check `locate`, `findCopies`, `compare` and `openView`
+
+One command asks the four functions the same questions every time and compares the answers with
+`expected.json`. It fails when a number got worse. The report has every miss with the names of the
+pictures and the change.
+
+```sh
+node benchmark/image-relations/check.ts
+```
+
+| Option | Use |
+| --- | --- |
+| `--only locate,copies` | Only some of the parts `locate`, `copies`, `compare` and `view` |
+| `--jobs 4` | Number of processes |
+| `--quick` | A tenth of the questions, in about a minute. It has its own numbers in `expected.json` |
+| `--write` | Record the numbers of this run in `expected.json` |
+| `--corpus DIR`, `--files DIR` | Folders with the pictures, see below |
+| `--out FILE` | The report. The default is `.tmp/image-relations/report.json` |
+
+The whole check takes about 7 minutes with 4 processes, and `--quick` about 40 seconds. A
+[workflow](../../.github/workflows/image-relations.yml) runs it on Wednesdays and by hand. It never runs
+for a pull request.
+
+## Get the pictures
+
+The check needs Node 26, `npm ci` and two sets of public pictures. It compares their SHA-256 hashes
+before it starts.
+
+```sh
+git clone --filter=blob:none --no-checkout https://github.com/imazen/codec-corpus .tmp/image-relations/codec-corpus
+cd .tmp/image-relations/codec-corpus
+git sparse-checkout set CID22 clic2025 gb82 gb82-sc kadid10k qoi-benchmark
+git checkout 28205bbc5cf40364d012c462240ba28143373d67
+cd ../../..
+node benchmark/image-relations/check/fetch.ts
+```
+
+The first set has 442 photos and screenshots. `fetch.ts` downloads the second set: 102 files, 225 MB.
+They are scanned books, photos of paintings, raw photos and maps from Wikimedia Commons, the
+Art Institute of Chicago, USGS, NIST, NASA, the University of Cambridge and the HDR+ dataset.
+[`check/sources.json`](check/sources.json) has the address, hash, author and license of each file.
+
+## Current numbers
+
+| Question | Right | Wrong | Set aside: right | Wrong |
+| --- | ---: | ---: | ---: | ---: |
+| locate, crop of a quarter of each side | 12 of 16 | 1 | 10 of 13 | 2 |
+| locate, different paintings | 48 of 48 | 0 | 32 of 32 | 0 |
+| locate, other changes | 288 of 288 | 0 | 234 of 234 | 0 |
+| locate, other pictures | 64 of 64 | 0 | 52 of 52 | 0 |
+| locate, perspective | 16 of 16 | 0 | 13 of 13 | 0 |
+| locate, photo that two pages share | 16 of 16 | 0 | 11 of 13 | 1 |
+| locate, picture on a screenshot | 16 of 16 | 0 | 12 of 13 | 0 |
+| locate, plain pictures and checkerboards | 35 of 37 | 2 | 26 of 26 | 0 |
+| locate, two neighboring halves of a picture | 16 of 16 | 0 | 11 of 13 | 2 |
+| locate, two photos of one painting | 27 of 27 | 0 | 16 of 16 | 0 |
+| locate, versions of one motif are no copies | 8 of 8 | 0 | 5 of 5 | 0 |
+| copies, 200 among 1,000 photos | 118 of 120 | 0 | 78 of 80 | 0 |
+| copies, a picture that is not there | 5 of 5 | 0 | 1 of 1 | 0 |
+| copies, another shot is no copy | 9 of 14 | 5 | 7 of 7 | 0 |
+| copies, ten versions of a crop | 30 of 30 | 0 | 10 of 10 | 0 |
+| copies, ten versions of a whole photo | 30 of 30 | 0 | 10 of 10 | 0 |
+| copies, the same shot changed in the same ways | 8 of 12 | 0 | 5 of 6 | 0 |
+| copies, two photos of one painting linked | 27 of 27 | 0 | 16 of 16 | 0 |
+| compare, clean screenshots: changes | 300 of 300 | 0 | 200 of 200 | 0 |
+| compare, clean screenshots: nothing changed | 60 of 60 | 0 | 40 of 40 | 0 |
+| compare, saved again: changes | 696 of 750 | 13 | 231 of 250 | 0 |
+| compare, saved again: nothing changed | 143 of 150 | 17 | 49 of 50 | 3 |
+| compare, scans and edits of other pictures: changes | 21 of 27 | 15 | 33 of 38 | 0 |
+| compare, scans and edits of other pictures: nothing changed | 6 of 8 | 2 | 5 of 7 | 4 |
+| compare, scans of a page: changes | 50 of 56 | 0 | 24 of 31 | 1 |
+| compare, scans of a page: nothing changed | 4 of 4 | 0 | 5 of 5 | 0 |
+| view, codes in a zoom | 30 of 30 | 0 | 15 of 15 | 0 |
+| view, codes in the overview | 40 of 40 | 0 | 19 of 20 | 0 |
+| view, positions within 1% | 140 of 140 | 0 | 70 of 70 | 0 |
+| view, sizes named in hidden | 10 of 10 | 0 | 5 of 5 | 0 |
+| view, small marks in the overview | 70 of 70 | 0 | 34 of 35 | 0 |
+
+"Right" counts the questions with the expected answer. "Wrong" counts answers that nobody asked for:
+a wrong position, two different pictures called a match, or a changed place where nothing changed.
+
+One third of the sources is set aside by a hash of the file name. When you change the code, use the
+misses of the other sources, and look only at the numbers of this third. Earlier work has already
+used many of these pictures, so this third is no fresh test today. It helps to judge later changes.
+
+## What the questions are
+
+- **`locate`**: 30 photos and screenshots in 22 changed versions each, such as a crop, a turn or a
+  picture on a page. A position counts when each corner is within 1% of the longer side. Then pairs
+  that should not match: four other pictures, a plain area, a checkerboard, and the two halves of the
+  picture. Two halves of a screenshot can repeat a button or a frame, so some of these answers
+  are open to debate. The paintings are real photos by different people.
+- **`findCopies`**: 1,000 photos and a changed copy of 200 of them. Then ten versions of a photo among
+  40 others, asked with the whole photo and with a crop, and photos that are not there. Then three
+  pairs of photos taken one after the other. The second photo is no copy of the first. Both are
+  also resized, cropped and put on a page.
+- **`compare`**: known changes, such as a letter, a word, a stamp or a new color. In one set the
+  picture is only saved again, at another size, quality or brightness. In the other set a second
+  scan is simulated: paper color, light, contrast, blur, noise, a small turn and waves in the paper.
+  A change is found when the listed places cover a fifth of it. A place is wrong when less than half
+  of it lies within 20 pixels of a change.
+- **`openView`**: codes, triangles and gaps in lines on 15 large pictures. A program compares the pixels
+  of the overview with every possible letter. It also checks that a mark is as clear as a good
+  drawing of that size. Smaller codes must be readable in a zoom.
+
+The pictures are made by code with fixed seeds. `expected.json` keeps a hash of all of them. The
+check says so when they differ, for example with another version of Sharp.
+
+## What the check does not show
+
+- The second scans are simulated. No page here was scanned on two real scanners.
+- There are few real photos of prints: 63 photos of 28 paintings.
+- Only three pairs of photos were taken one after the other.
+- The reader of the overview is no model. It knows the letters, their size and their place. A lost
+  mark shows here, but not how well a model reads a picture.
+- Speed and memory are not measured.
+
+## Differences from the plan
+
+[The plan](../../docs/architecture/find-compare-read.md) has numbers from scripts that are not in this
+repository. Some questions differ:
+
+| Number in the plan | Here |
+| --- | --- |
+| 2,000 of 2,024 changed copies placed by `locate` | A fifth of the sources, with those that are set aside. `measure.ts` below asks all of them |
+| 1,910 pairs of different paintings | 80 of these pairs, chosen by a fixed seed |
+| 196 of 200 copies among 1,000 photos | The same photos and changes, made with Sharp instead of Pillow. The result is the same |
+| 927 of 1,000 changes, 13 and 20 wrong places | The same pictures and the same result |
+| 500 of 500 changes in screenshots | The same pictures and the same result |
+| 296 of 333 changes in simulated scans, 28 wrong places | Rewritten in TypeScript with other random numbers, other pages and letters drawn by the script. These are new pairs, so the numbers cannot be compared |
+| Codes and dots that Claude Sonnet 5.6 read | No model runs here |
+
+## Record new numbers
+
+A better number prints the command that records it. Run it with and without `--quick`, look at the
+difference in `expected.json` and commit it with the change that made it better. When a number gets
+worse on purpose, say why in the commit.
+
+# Measure picture positions
 
 Use Node 26 and the pinned development packages. No files are downloaded. Set `C` to the local
 codec corpus root, `S` to the materialized scientific corpus and `D` to an empty work directory.

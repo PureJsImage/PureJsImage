@@ -12,6 +12,7 @@ All notable changes to PureJsImage are documented in this file.
 
 - `console.log` of an unfinished chain in Node.js lists its steps and names the call that gives a result.
 - Programs saved by 0.29.0 or later keep working in later versions, with the same steps, values and defaults. A test runs 114 of them. See [saved chains](docs/blocks.md#save-a-chain-and-run-it-again).
+- Check `locate`, `findCopies`, `compare` and `openView` against recorded numbers with [one command](benchmark/image-relations/README.md) and public pictures. The report lists every miss.
 - [Check a format](docs/architecture/format-check.md) against other readers, real files, damaged files and three browsers with `node scripts/format-check.ts`.
 - Use the same DNG preview, OpenEXR channels and JPEG 2000 map reader in one-file apps and the short functions. See [how to add a format](docs/architecture/add-a-format.md).
 - Build an app as one file with one short function and only the formats it needs. `purejsimage/tools` has [`createInspect`, `createConvert`, `createLocate`, `createFindCopies` and `createOpenView`](docs/browser-support.md#choose-one-function). `inspect` with JPEG takes 230 KB in place of 4 MB. Pass `pdfReader` from `purejsimage/readers/pdf` to read PDF.

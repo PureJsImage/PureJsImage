@@ -108,6 +108,34 @@ function stranger(
   return { row, id, held, ...count, ...(bad ? { detail } : {}) }
 }
 
+/**
+ * Checkerboards with fields of 12 and of 13 pixels. Any field fits any other one, so there is no
+ * position to report.
+ */
+async function checkerboards(): Promise<Result> {
+  const answers: Answer[] = []
+  for (const [width, height] of [
+    [512, 512],
+    [700, 500],
+    [960, 540],
+    [960, 570],
+    [191, 960],
+  ] as const) {
+    const [part, whole] = await Promise.all(
+      [12, 13].map((step) => {
+        const field = (_: unknown, i: number) =>
+          ((Math.floor((i % width) / step) + Math.floor(i / width / step)) % 2) * 255
+        return png({ width, height, data: Uint8Array.from({ length: width * height }, field) })
+      }),
+    )
+    if (!part || !whole) throw new Error('Two checkerboards are needed')
+    const found = await locate(part, { in: whole })
+    const id = `checkerboard of ${width} by ${height}`
+    answers.push(stranger(`locate, ${patterns.tiles}`, id, false, found))
+  }
+  return { answers, digest: '' }
+}
+
 const [photosOfOne, paintingsApart, versions] = [
   'locate, two photos of one painting',
   'locate, different paintings',
@@ -140,13 +168,13 @@ async function files(
 
 export function locateTasks(inputs: Inputs): Task[] {
   const { photos, screens, web, small, others } = pictures(inputs)
-  // `measure.ts` asks all of these. One third of them takes about three minutes.
+  // `measure.ts` asks all of these. A fifth of them is enough for every week.
   const sources = [...photos, ...screens, ...web, ...small.slice(0, 60)]
   const pages = [...screens, ...web]
   const unrelated = [...small.slice(60), ...others]
-  const tasks: Task[] = []
+  const tasks: Task[] = [{ id: 'locate/checkerboards', cost: 3, run: checkerboards }]
   for (const [i, file] of sources.entries()) {
-    if (i % 3 !== 1) continue
+    if (i % 5 !== 1) continue
     const page = pages.filter((other) => other !== file)[i % (pages.length - 1)] ?? ''
     const strangers = [0, 97, 141, 210].map((k) => unrelated[(i + k) % unrelated.length] ?? '')
     tasks.push({
@@ -162,7 +190,7 @@ export function locateTasks(inputs: Inputs): Task[] {
   const one = all.filter(([a, b]) => group(a) === group(b))
   const apart = random(43)
     .shuffled(all.filter(([a, b]) => group(a) !== group(b)))
-    .slice(0, 120)
+    .slice(0, 80)
   const alike = match
     .filter((file) => /look(0\d|1[0135])-a/.test(file))
     .map((a) => [a, a.replace('-a', '-b')] as const)

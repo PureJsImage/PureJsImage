@@ -166,6 +166,18 @@ function readMark(shown: Shown, gray: Float32Array, mark: Mark) {
   if (!middle) return { text: 'not shown', clear: 0 }
   const size = mark.size * s
   const cells = mark.kind.endsWith('code') ? [...mark.text].map((_, i) => i * size) : [0]
+  // Steps of half a pixel give four different drawings of each choice for one place.
+  const masks = new Map<string, Mask>()
+  const drawn = (choice: string, dx: number, dy: number) => {
+    const key = `${choice} ${dx.toFixed(4)} ${dy.toFixed(4)}`
+    const known = masks.get(key)
+    if (known) return known
+    const { lines, thick, width, height } = drawing({ kind: mark.kind, size }, choice)
+    const [w, h] = [Math.ceil(width) + 3, Math.ceil(height) + 3]
+    const mask = strokes(moved(lines, dx, dy), thick, w, h)
+    masks.set(key, mask)
+    return mask
+  }
   let best = { text: '', clear: 0 }
   for (let dy = -2; dy <= 2; dy += 0.5)
     for (let dx = -2; dx <= 2; dx += 0.5) {
@@ -177,13 +189,7 @@ function readMark(shown: Shown, gray: Float32Array, mark: Mark) {
         const [x, y] = [Math.floor(left) - 1, Math.floor(top) - 1]
         let near = { score: -1, choice: '?' }
         for (const choice of choices[mark.kind]) {
-          const { lines, thick, width, height } = drawing({ kind: mark.kind, size }, choice)
-          const mask = strokes(
-            moved(lines, left - x, top - y),
-            thick,
-            Math.ceil(width) + 3,
-            Math.ceil(height) + 3,
-          )
+          const mask = drawn(choice, left - x, top - y)
           const score = agreement(gray, shown.width, x, y, mask)
           if (score > near.score) near = { score, choice }
         }
@@ -327,7 +333,7 @@ export function viewTasks(inputs: Inputs): Task[] {
   ]
   return list.map(([name, load]) => ({
     id: `view/${name}`,
-    cost: 12,
+    cost: 11,
     run: async () => looked(name, isHeld(name.replace(/ page.*|-[ab]\..*/, '')), await load()),
   }))
 }

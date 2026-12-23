@@ -1,4 +1,4 @@
-import { type ChildProcess, fork } from 'node:child_process'
+import { type ChildProcess, execFileSync, fork } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
@@ -99,7 +99,7 @@ const rowsOf = (rows: Rows, parts: readonly Part[]): Rows =>
     Object.entries(rows).filter(([row]) => parts.some((part) => row.startsWith(`${part}, `))),
   )
 
-export function table(rows: Rows): string {
+function table(rows: Rows): string {
   const cells = Object.entries(rows).map(([row, { open, held }]) => [
     row,
     ...[open, held].flatMap(({ asked, right, wrong }) => [
@@ -147,8 +147,7 @@ async function main(): Promise<number> {
   if (problems.length) {
     console.error(problems.slice(0, 5).join('\n'))
     if (problems.length > 5) console.error(`And ${problems.length - 5} more files.`)
-    console.error('Section "Check all four functions" of benchmark/image-relations/README.md says')
-    console.error('how to get the pictures.')
+    console.error('See "Get the pictures" in benchmark/image-relations/README.md.')
     return 2
   }
 
@@ -179,6 +178,8 @@ async function main(): Promise<number> {
     better,
     errors,
     misses,
+    /** Seconds of processor time. */
+    tasks: run.seconds,
   }
   writeFileSync(out, `${JSON.stringify(report, null, 2)}\n`)
 
@@ -198,6 +199,7 @@ async function main(): Promise<number> {
       ),
     }
     writeFileSync(expectedFile, `${JSON.stringify({ ...all, [mode]: recorded }, null, 2)}\n`)
+    execFileSync('npx', ['biome', 'format', '--write', expectedFile], { cwd: repository })
     console.log(`Recorded in ${relative(process.cwd(), expectedFile)}.`)
     return 0
   }
