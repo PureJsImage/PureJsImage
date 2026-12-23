@@ -11,8 +11,7 @@ Use `psd`, `dng`, `openexr`, `htj2k` or `pdf`. Repeat `--files DIR` to add folde
 The command searches subfolders and counts identical bytes once. Use licensed originals.
 It runs up to two Node workers and opens up to three tabs in one browser at a time.
 Install the Playwright browsers. Chromium can also use Google Chrome on Linux.
-Set `PY` to Python with Pillow, tifffile and imagecodecs. PSD and DNG need ImageMagick with
-PSD and LibRaw support. PDF needs Poppler's pdfinfo, pdfimages and pdftoppm.
+Set `PY` to Python with Pillow, tifffile and imagecodecs. PSD needs ImageMagick. DNG needs NumPy and SciPy. PDF needs Poppler's pdfinfo, pdfimages and pdftoppm.
 
 Save the final output of `node scripts/fuzz-formats.ts --cases 200000 --jobs 1` including
 standard error. Pass the file with `--fuzz LOG`. The defaults are `artifacts/fuzz-formats.log`
@@ -25,9 +24,17 @@ The command never changes the manifest. It cannot certify authorship or an outsi
 
 - PSD checks the merged picture when present and the first pixel layer. Alpha must match.
   See [PSD differences](#psd-differences) for color conversions and layer opacity.
-- DNG requires exact sensor values from tifffile. To allow for tone curves, the mean
-  absolute RGB difference from LibRaw at 128 by 128 may reach 24 out of 255.
-  The writer is the software or, if unnamed, the camera maker.
+- DNG requires exact sensor values from tifffile. For the raw picture, check the crop
+  dimensions and 33 by 33 points including all four edges. NumPy and SciPy calculate
+  the linear colors from the file tags and the sensor samples. Apply the same sRGB
+  transfer curve and allow one level per channel for rounding. A correction the
+  calculation cannot check fails the comparison. The writer is the software or,
+  if unnamed, the camera maker.
+- Compare default DNG brightness and framing with the embedded preview when present.
+  Record the mean of each picture and look at them side by side with LibRaw. Use
+  `magick -define dng:no-auto-bright=true -define dng:user-flip=0 file.dng reference.png`.
+  LibRaw brightness alone misses the exposure and gain maps in some merged photos.
+  A global tone curve cannot reproduce local edits or a monochrome camera effect.
 - OpenEXR compares channel bits with imagecodecs or OpenEXRCore. HALF becomes FLOAT.
   UINT stays unsigned. An unavailable reference fails the comparison.
 - HTJ2K compares samples with OpenJPEG. Reversible samples must match exactly.

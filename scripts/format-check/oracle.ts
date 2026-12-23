@@ -12,13 +12,13 @@ import { defaultImageLimits } from '../../src/limits.ts'
 import { openPdf } from '../../src/readers/pdf.ts'
 import { dngDisplay } from '../../src/scientific/formats/dng/display.ts'
 import { MemorySource } from '../../src/source.ts'
+import { checkDevelopment } from './dng.ts'
 import { type Plane, picture, rows } from './pixels.ts'
 import { alphaMatches, psdReference } from './psd.ts'
 import { sampled, yuv } from './references.ts'
 
 let srgb: Buffer | undefined
-const python =
-  process.env.PY ?? '/media/ard/samsung-2tb/projects/PureJsImage-corpus/.cache/oracles/bin/python'
+const python = process.env.PY ?? 'python3'
 function run(tool: string, args: string[], input?: Buffer) {
   try {
     return execFileSync(tool, args, {
@@ -129,26 +129,7 @@ sys.stdout.buffer.write(a.astype(">f4" if a.dtype.kind=="f" else ">u2").tobytes(
       this.record(`sensor ${p.name}`, data, raw)
       if (channel <= 0) {
         for await (const view of picture(dngDisplay('raw'), this.bytes)) {
-          const developed = await rows(view)
-          const small = await sharp(developed, {
-            raw: { width: view.width, height: view.height, channels: 3 },
-          })
-            .resize(128, 128, { fit: 'fill' })
-            .raw()
-            .toBuffer()
-          const ref = run('magick', [
-            '-define',
-            'dng:no-auto-bright=true',
-            '-define',
-            'dng:user-flip=0',
-            this.path,
-            '-resize',
-            '128x128!',
-            '-depth',
-            '8',
-            'rgb:-',
-          ])
-          this.record('LibRaw', small, ref, 255, 24)
+          await checkDevelopment(this, view)
         }
       }
     }

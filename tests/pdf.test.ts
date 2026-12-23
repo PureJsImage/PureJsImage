@@ -614,3 +614,52 @@ it('undoes the lossy JPX transform on three inks and keeps black', async () => {
     69, 175, 218, 7, 72, 117, 49, 51, 116, 223, 232, 10,
   ])
 })
+
+it('uses the last visible JPEG samples at the right and bottom of a PDF figure', async () => {
+  const data = Buffer.alloc(32 * 32 * 3)
+  for (let i = 0; i < 1024; i++) data[i * 3 + (i % 32 >= 26 || i >= 26 * 32 ? 0 : 2)] = 255
+  for (const kind of ['baseline', 'progressive', 'rgb']) {
+    const progressive = kind === 'progressive'
+    const jpeg = await sharp(data, { raw: { width: 32, height: 32, channels: 3 } })
+      .jpeg({ progressive, quality: 98 })
+      .toBuffer()
+    // Keep every encoded block. Move the outer color bars into padding.
+    const frame = jpeg.indexOf(Buffer.from([255, progressive ? 194 : 192]))
+    expect(frame).toBeGreaterThan(0)
+    jpeg.writeUInt16BE(26, frame + 5)
+    jpeg.writeUInt16BE(26, frame + 7)
+    // The RGB identifiers select separate component interpolation.
+    if (kind === 'rgb') {
+      const scan = jpeg.indexOf(Buffer.from([255, 218]))
+      for (let c = 0; c < 3; c++) {
+        jpeg[frame + 10 + 3 * c] = jpeg[scan + 5 + 2 * c] = 'RGB'.charCodeAt(c)
+      }
+    }
+    const figure = streamObject(
+      '/Subtype/Image/Width 26/Height 26/BitsPerComponent 8/ColorSpace/DeviceRGB/Filter/DCTDecode',
+      jpeg.toString('latin1'),
+    )
+    const ref = await sharp(jpeg).raw().toBuffer()
+    const actual = await samples(pdf(draw, figure), { dataset: 0 })
+    expect(actual.length).toBe(ref.length)
+    expect(Math.max(...actual.map((v, i) => Math.abs(v - (ref[i] ?? 0))))).toBeLessThanOrEqual(3)
+  }
+})
+
+it('applies the PDF decode array to a gray JPEG', async () => {
+  const jpeg = await sharp(Buffer.from([60, 60]), { raw: { width: 2, height: 1, channels: 1 } })
+    .toColourspace('b-w')
+    .jpeg({ quality: 100 })
+    .toBuffer()
+  const file = pdf(draw, gray(jpeg.toString('latin1'), '/Filter/DCTDecode/Decode[1 0]'))
+  expect(await samples(file, { dataset: 0 })).toEqual([195, 195, 195, 195, 195, 195])
+})
+
+it('adapts Lab figures from the declared white point', async () => {
+  // pdfimages -png, D50, with a* and b* encoded as offset bytes.
+  const image = gray(
+    '\x80\xb0\xa0\x70\x60\x58',
+    '/ColorSpace [/Lab <</WhitePoint[.9642 1 .82491]/Range[-128 127 -128 127]>>]',
+  )
+  expect(await samples(pdf(draw, image), { dataset: 0 })).toEqual([198, 79, 68, 0, 120, 170])
+})

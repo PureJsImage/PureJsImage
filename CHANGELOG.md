@@ -50,6 +50,9 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Fixed
 
+- [DNG development](docs/dng.md) clips sensor values before demosaicing and corrects dark corners. A matching smaller preview can guide brightness.
+- [PDF figures](docs/pdf.md) use the declared Lab white point and keep JPEG padding out of the picture. Gray JPEGs honor the PDF decode values.
+
 - PSD ZIP errors suggest another compression. A separate ZIP stream for each channel can cause this error even when the file is intact.
 - DNG previews and region reads use the default crop even when the embedded JPEG is larger.
 - PSD reports distinguish faint layers from transparent ones and nearly full opacity from full opacity.

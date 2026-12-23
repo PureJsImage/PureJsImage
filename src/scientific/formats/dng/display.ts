@@ -86,9 +86,26 @@ export function dngDisplay(
       throw unsupportedOperation('DNG has no usable JPEG preview. Choose the raw image.')
     const { width, height } = jpeg?.meta ?? d.info.crop
     validateImageDimensions(width, height, 1, limits)
+    const guide =
+      mode === 'auto' && !jpeg
+        ? await preview(
+            d,
+            limits,
+            options,
+            (p) =>
+              p.width >= 32 &&
+              p.height >= 32 &&
+              p.width < width &&
+              p.height < height &&
+              p.width * p.height <= 2097152,
+          )
+        : undefined
     const variant = jpeg
       ? `Used the ${width} x ${height} embedded JPEG preview in the DNG.`
-      : await developmentNote(d)
+      : (await developmentNote(d)) +
+        (guide
+          ? ' A smaller preview guides brightness if the pictures match. Choose dng-raw for baseline exposure alone.'
+          : '')
     const metadata = {
       format: 'dng',
       mimeType: 'image/x-adobe-dng',
@@ -104,7 +121,7 @@ export function dngDisplay(
       displayId: jpeg ? 'dng-preview' : 'dng-raw',
       displayChange: { code: jpeg ? 'LEVEL_USED' : 'VALUES_TO_COLORS', message: variant },
     }
-    return { d, jpeg, metadata }
+    return { d, jpeg, guide, metadata }
   }
   return {
     format: 'dng',
@@ -116,7 +133,7 @@ export function dngDisplay(
       return (await picture(source, limits, options)).metadata
     },
     async createDecoder(source, limits, options) {
-      const { d, jpeg, metadata } = await picture(source, limits, options)
+      const { d, jpeg, guide, metadata } = await picture(source, limits, options)
       if (jpeg) return jpeg.open()
       const { width, height } = metadata
       return {
@@ -131,7 +148,7 @@ export function dngDisplay(
         },
         async *decode(request = {}) {
           if (request.counter) request.counter.starts++
-          yield* develop(d, request.signal ? { signal: request.signal } : {})
+          yield* develop(d, request.signal ? { signal: request.signal } : {}, guide?.open)
         },
       }
     },

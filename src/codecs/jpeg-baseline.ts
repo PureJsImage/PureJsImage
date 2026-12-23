@@ -187,6 +187,7 @@ interface RenderComponent {
 export type JpegColorTransform = 'cmyk' | 'components' | 'gray' | 'rgb' | 'ycbcr' | 'ycck'
 
 interface RenderJpeg {
+  readonly chromaBounds?: { width: number; height: number }
   readonly components: readonly RenderComponent[]
   readonly colorTransform: JpegColorTransform
   readonly iccTransform?: JpegIccTransform
@@ -204,6 +205,8 @@ interface RenderPlan {
 }
 
 export interface BaselineJpeg {
+  readonly fullSizeTransform?: InverseDct
+  readonly chromaBounds?: { width: number; height: number }
   readonly data?: Uint8Array
   readonly memoryReader?: (tolerant: boolean) => EntropyReader
   readonly source?: ImageSource
@@ -1762,7 +1765,12 @@ const createRenderPlan = (jpeg: RenderJpeg, region: JpegRegion, blockSize: numbe
     const indices = new Int32Array(region.width)
     const rightIndices = new Int32Array(region.width)
     const weights = new Uint16Array(region.width)
-    const maximumX = (componentWidths[componentIndex] ?? 1) - 1
+    const maximumX = jpeg.chromaBounds
+      ? Math.ceil(
+          (jpeg.chromaBounds.width * blockSize * component.horizontalSampling) /
+            (8 * jpeg.maximumHorizontalSampling),
+        ) - 1
+      : (componentWidths[componentIndex] ?? 1) - 1
     for (let x = 0; x < region.width; x += 1) {
       const coordinate =
         ((region.x + x + 0.5) * component.horizontalSampling) / jpeg.maximumHorizontalSampling - 0.5
@@ -1858,7 +1866,12 @@ const writeComponentRow = (
     0.5 +
     plan.haloRows
   const y = Math.floor(position)
-  const yWeight = Math.round((position - y) * 256)
+  const bottom =
+    jpeg.chromaBounds && outputY + 1 === Math.ceil((jpeg.chromaBounds.height * plan.haloRows) / 8)
+  const yWeight =
+    bottom && ((outputY + 1) * component.verticalSampling) % jpeg.maximumVerticalSampling === 0
+      ? 0
+      : Math.round((position - y) * 256)
   const evenRound = 32_767 + (fullWidth ? outputY & 1 : fullHeight ? 0 : 1)
   const oddRound = 32_767 + (fullWidth ? outputY & 1 : fullHeight ? 1 : 0)
   for (let x = 0; x < region.width; x += 1) {
@@ -1962,6 +1975,8 @@ const renderHalfWidthChromaRows = (
   output: Uint8Array,
   luminanceWidth: number,
   chromaWidth: number,
+  visibleWidth: number,
+  visibleHeight: number,
   halfHeight: boolean,
   haloRows: number,
 ): void => {
@@ -1983,7 +1998,8 @@ const renderHalfWidthChromaRows = (
     // 4:2:2 has one chroma row per luma row. Both interpolation taps use that row.
     const chromaY = halfHeight ? Math.floor((localY - 1) / 2) : localY
     const topRow = (haloRows + chromaY) * chromaWidth
-    const bottomRow = topRow + chromaRowStep
+    // PDF extraction repeats edge samples. The last block can contain unrelated padding.
+    const bottomRow = topRow + (localY + 1 === visibleHeight && localY & 1 ? 0 : chromaRowStep)
     const bottomWeight = (localY & 1) === 0 ? 3 : 1
     const topWeight = 4 - bottomWeight
 
@@ -2069,7 +2085,7 @@ const renderHalfWidthChromaRows = (
     }
     // A final unpaired odd x can reach the padded right edge.
     if (source < end) {
-      const last = Math.min(column + 1, chromaWidth - 1)
+      const last = Math.min(column + 1, (visibleWidth - 1) >> 1)
       const blueRight =
         (blueChromaPlane[topRow + last] ?? 0) * topWeight +
         (blueChromaPlane[bottomRow + last] ?? 0) * bottomWeight
@@ -2413,6 +2429,12 @@ const renderRows = (
       data,
       plan.luminanceWidth,
       plan.chromaWidth,
+      jpeg.chromaBounds
+        ? Math.ceil((jpeg.chromaBounds.width * blockSize) / 8)
+        : plan.chromaWidth * 2,
+      jpeg.chromaBounds
+        ? Math.ceil((jpeg.chromaBounds.height * blockSize) / 8) - rowStart
+        : Infinity,
       plan.halfHeight,
       plan.haloRows,
     )
@@ -2527,7 +2549,9 @@ export const decodeBaselineJpeg = async function* (
   nativeChannels?: number,
   additionalScales?: readonly JpegScaleDenominator[],
   counter?: DecodeCounter,
-  fullSizeTransform?: InverseDct,
+  fullSizeTransform: InverseDct | undefined = scaleDenominator === 1
+    ? jpeg.fullSizeTransform
+    : undefined,
 ): AsyncGenerator<PixelBlock> {
   if (counter) counter.starts++
   const blockSize = outputSizeForScale(scaleDenominator)

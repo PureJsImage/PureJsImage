@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { expect, it, vi } from 'vitest'
+import { checkDevelopment } from '../scripts/format-check/dng.ts'
 import { writerName } from '../scripts/format-check/files.ts'
 import { formats } from '../scripts/format-check/formats.ts'
 import { distance, Oracle, visibleRgb } from '../scripts/format-check/oracle.ts'
@@ -199,4 +200,26 @@ it('counts the programs that wrote the test files by contents', async () => {
       expect(await writerName(f, o)).toBe(writer)
     }
   }
+})
+
+it('checks the last cropped DNG sample across row blocks with one level of rounding', async () => {
+  const oracle = new Oracle('camera.dng', Buffer.alloc(0))
+  vi.spyOn(oracle, 'python').mockReturnValue(Buffer.alloc(33 * 33 * 3))
+  for (const change of [1, 2]) {
+    await checkDevelopment(oracle, {
+      name: 'raw',
+      width: 34,
+      height: 2,
+      depth: 3,
+      level: 0,
+      type: 'rgb8',
+      async *read() {
+        const data = new Uint8Array(104)
+        yield { data, width: 34, height: 1, stride: 104 }
+        data[101] = change
+        yield { data, width: 34, height: 1, stride: 104 }
+      },
+    })
+  }
+  expect(oracle.results.map((r) => r.pass)).toEqual([true, false])
 })

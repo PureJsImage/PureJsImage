@@ -6,6 +6,8 @@ import { openImage } from '../src/blocks/index.ts'
 import { convert } from '../src/convert/index.ts'
 import { ImageError } from '../src/errors.ts'
 import { extract, inspect, preview, readPoint } from '../src/inspect/index.ts'
+import { inspectionLimits } from '../src/inspect/limits.ts'
+import { defaultImageLimits } from '../src/limits.ts'
 import { dngReader } from '../src/scientific/readers/dng.ts'
 import { MemorySource } from '../src/source.ts'
 import { makeDng, opcode } from './support/dng.ts'
@@ -153,12 +155,20 @@ it('applies black and white, gain, crop and orientation and reports a skipped co
       [50720, 3, [5, 4]],
       [274, 3, [6]],
       [51009, 7, doubleGain()],
-      [51022, 7, opcode(3, new Uint8Array(56))],
+      [51022, 7, opcode(2, new Uint8Array(56))],
+      [50940, 11, [0, 0, 1, 1]],
+      [50982, 11, [0, 1, 1]],
+      [50938, 11, [0, 1, 1]],
+      [52525, 7, [0]],
     ],
   })
   const r = await convert(file, { format: 'png' })
   expect(r).toMatchObject({ width: 4, height: 5 })
-  expect(r.report).toContain('FixVignetteRadial')
+  expect(r.report).toContain('WarpFisheye')
+  expect(r.report).toContain('profile tone curve')
+  expect(r.report).toContain('profile look table')
+  expect(r.report).toContain('profile hue and saturation map')
+  expect(r.report).toContain('profile gain table')
   expect(new Set(await sharp(r.bytes).raw().toBuffer())).toEqual(new Set([188]))
 })
 it('bounds 512 seeded damaged DNGs', async () => {
@@ -324,3 +334,89 @@ it('keeps the default DNG crop when the embedded JPEG is larger', async () => {
   const jpeg = await convert(file, { format: 'png' }, { reader: 'purejsimage/codecs/dng-preview' })
   expect(jpeg).toMatchObject({ width: 12, height: 16 })
 })
+
+it('corrects radial shading in linear light before the default crop', async () => {
+  const lens = new Uint8Array(56),
+    v = new DataView(lens.buffer)
+  v.setFloat64(0, 1)
+  v.setFloat64(40, 0.5)
+  v.setFloat64(48, 0.5)
+  const file = () =>
+    makeDng({
+      width: 5,
+      height: 5,
+      linear: 1,
+      bits: 8,
+      pixels: new Uint8Array(25).fill(64),
+      extra: [
+        [51022, 7, opcode(3, lens)],
+        [50719, 3, [1, 1]],
+        [50720, 3, [3, 3]],
+      ],
+    })
+  const { data } = await openImage(file()).pixels()
+  // Center 64/255, corner 64/255 times (1 + 2/12.5).
+  expect([data[12], data[0], data[24]]).toEqual([137, 147, 147])
+  v.setFloat64(40, NaN)
+  await expect(convert(file(), { format: 'png' })).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+})
+
+it('clips samples above white before interpolating nearby colors', async () => {
+  const raw = new Uint8Array(48).fill(40)
+  async function develop(value: number) {
+    raw[18] = value
+    const file = makeDng({ bits: 8, pixels: raw, extra: [[50717, 3, [100]]] })
+    return (await openImage(file).pixels()).data
+  }
+  expect(await develop(255)).toEqual(await develop(100))
+})
+
+it('uses a smaller matching preview to guide exposure and ignores a reversed one', async () => {
+  const pixels = Uint8Array.from({ length: 64 * 64 }, (_, i) => (i % 64 < 32 ? 8 : 32))
+  async function camera(left: number, right: number) {
+    const data = Buffer.from(
+      Uint8Array.from({ length: 32 * 32 * 3 }, (_, i) => (i % 96 < 48 ? left : right)),
+    )
+    const preview = await sharp(data, { raw: { width: 32, height: 32, channels: 3 } })
+      .jpeg()
+      .toBuffer()
+    const input = makeDng({ linear: 1, width: 64, height: 64, bits: 8, pixels, preview })
+    const tags = new DataView(input.buffer)
+    tags.setUint32(534, 32, true)
+    tags.setUint32(546, 32, true)
+    return input
+  }
+  const file = await camera(94, 169)
+  const auto = await convert(file, { format: 'png' })
+  const result = await sharp(auto.bytes).raw().toBuffer()
+  expect(auto.width).toBe(64)
+  expect(auto.report).toContain('guides brightness')
+  expect(Math.abs((result[0] ?? 0) + (result[63 * 3] ?? 0) - 263)).toBeLessThanOrEqual(3)
+  const base = await convert(file, { format: 'png' }, { reader: 'purejsimage/codecs/dng-raw' })
+  const other = await convert(await camera(169, 94), { format: 'png' })
+  expect(await sharp(other.bytes).raw().toBuffer()).toEqual(
+    await sharp(base.bytes).raw().toBuffer(),
+  )
+  expect((await sharp(base.bytes).raw().toBuffer())[0]).toBe(50)
+})
+
+it('bounds 512 damaged radial corrections', async () => {
+  const codec = await dngReader.display?.('dng-raw', {
+    limits: inspectionLimits(undefined),
+    candidates: [],
+  })
+  if (!codec) throw Error('Missing raw reader')
+  let seed = 710
+  for (let i = 0; i < 512; i++) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    const bytes = new Uint8Array(i % 2 ? 56 : 4 + (seed % 80))
+    new DataView(bytes.buffer).setUint32(seed % (bytes.length - 3), seed)
+    const file = makeDng({ extra: [[51022, 7, opcode(3, bytes)]] })
+    try {
+      const meta = await codec.metadata(new MemorySource(file), defaultImageLimits)
+      if (meta.width !== 8 || meta.height !== 6) throw Error('Unexpected picture size')
+    } catch (error) {
+      expect(error).toBeInstanceOf(ImageError)
+    }
+  }
+}, 3000)

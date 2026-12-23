@@ -114,10 +114,10 @@ export const formats: Record<string, Format> = {
   dng: {
     extensions: ['dng'],
     family: 'dng',
-    required: ['sensor', 'LibRaw'],
+    required: ['sensor', 'DNG development'],
     guide: 'docs/dng.md',
     manifest: ['purejsimage/dng'],
-    claims: 'f664549241f62dcc44e46ef86f96886adaf6f3a3302a121b12490da41f3898d0',
+    claims: '34ec19a50fbd676548970051bdf0ba0d5f3adec44e73fe199f28fc634e7aa17d',
     review: pending,
     read: (file) => scientific(dngReader, file),
     missing: /DNG.*(?:compression|opcode|pattern).*unsupported/i,
@@ -135,6 +135,9 @@ export const formats: Record<string, Format> = {
     compare: (o) => o.dng(),
     tests: {
       'scientific-dng': {
+        exposure: 'uses a smaller matching preview to guide exposure and ignores a reversed one',
+        clipping: 'clips samples above white before interpolating nearby colors',
+        vignette: 'corrects radial shading in linear light before the default crop',
         Bayer: 'keeps sensor coordinates, levels and stored samples',
         preview: 'uses a full camera JPEG and lets the caller choose raw development',
         packed: 'limits reads of large uncompressed strips and preserves packed 12-bit samples',
@@ -226,7 +229,7 @@ export const formats: Record<string, Format> = {
     ],
     guide: 'docs/pdf.md',
     manifest: [],
-    claims: '7c757e615d7e47fa09be0d28327778e88053193629f9d9c9fd3f58314f17e05e',
+    claims: '92b8817df768ac69bb4ad36a85b9044e3e916ddfca49ef89e446180f041ecae7',
     review: pending,
     async *read(file) {
       const pdf = await openPdf(file)
@@ -260,6 +263,9 @@ export const formats: Record<string, Format> = {
           'checks an empty user password and returns permission flags for revisions 2 through 6',
         objects: 'opens object streams with and without a hybrid table',
         'CMYK JPX': 'undoes the lossy JPX transform on three inks and keeps black',
+        Lab: 'adapts Lab figures from the declared white point',
+        gray: 'applies the PDF decode array to a gray JPEG',
+        edges: 'uses the last visible JPEG samples at the right and bottom of a PDF figure',
         JPEG: 'reads adjacent JPEG regions and a smaller level without mixing rows',
         CCITT: 'reads Group 3 fax rows with and without line markers',
         color: 'converts calibrated colors and solid inks and rejects an invalid white point',
