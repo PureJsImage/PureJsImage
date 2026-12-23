@@ -459,6 +459,16 @@ it('replays a Type 3 stencil with the current color and position', async () => {
   expect([p.at(11, 75), p.at(20, 75), p.at(23, 75)]).toEqual([0, white, 255])
   expect(p.notes).toEqual([])
 })
+it('strokes a Type 3 stencil with the fill color, and a colored glyph with its own', async () => {
+  const draw = (start: string) =>
+    read(
+      pageFile('0 0 1 rg 1 0 0 RG BT /A 20 Tf 10 20 Td (A) Tj ET', type3, [
+        streamObject('', `${start} 200 w 0 350 m 600 350 l S`),
+      ]),
+    )
+  expect((await draw('600 0 0 0 600 700 d1')).at(15, 73)).toBe(255)
+  expect((await draw('600 0 d0')).at(15, 73)).toBe(0xff0000)
+})
 it('replays an inline image in a Type 3 glyph', async () => {
   const p = await read(
     pageFile('BT /A 20 Tf 10 20 Td (AA) Tj ET', type3, [

@@ -804,6 +804,7 @@ export async function program(
           break
         case 'd1':
           stencil = true
+          s.stroke = s.fill
           break
         default:
           if (shown) warn(`Unknown PDF operator ${op} skipped`)
