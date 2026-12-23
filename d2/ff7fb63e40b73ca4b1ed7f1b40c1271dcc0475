@@ -1,0 +1,19 @@
+browser-tests/pdf-text.pw.ts
+  s_2777d2dedcc6b2::t_8eb4a97e540f5b 6,16-18,43-67
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d2ff7fb63e40b73ca4b1ed7f1b40c1271dcc0475",
+  "prompts": {},
+  "sessions": {
+    "s_2777d2dedcc6b2": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a3f7-0597-74f3-a0ae-5ccd41932117",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
