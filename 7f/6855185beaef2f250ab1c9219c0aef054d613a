@@ -1,0 +1,23 @@
+src/readers/pdf/file.ts
+  s_2e5ebeda0985de::t_aa8d612d9b838b 131-139
+tests/helpers/pdf.ts
+  s_2e5ebeda0985de::t_8d384dd6810efc 46-49,52,69-76,80-84
+tests/pdf.test.ts
+  s_2e5ebeda0985de::t_ef1cfd15546225 342-345
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7f6855185beaef2f250ab1c9219c0aef054d613a",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
