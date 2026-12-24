@@ -1,0 +1,31 @@
+src/pdf-pages/fonts/index.ts
+  s_aa06af2361168f::t_e1f260b7b86e1f 214-215,286-290,298-300
+src/pdf-pages/fonts/letters.ts
+  s_aa06af2361168f::t_34f6f8c9330593 1,3,5-7,61-65,90-95,97,99-104,106,108-111,114,116,118,122,124,128-129,132-142,146,151,157-165,167-170,172-173,175-177,183-184,191,195-313
+src/pdf-pages/fonts/looks.ts
+  s_aa06af2361168f::t_49931d660f3e95 1,151,162
+src/pdf-pages/fonts/names.ts
+  s_aa06af2361168f::t_e437ebcd903bf5 49,248-257,260,274-276
+src/pdf-pages/fonts/orders.ts
+  s_aa06af2361168f::t_7dd5d3a4db4e18 5
+src/pdf-pages/fonts/shape.ts
+  s_aa06af2361168f::t_39e49c0922af07 89-90
+src/pdf-pages/text.ts
+  s_aa06af2361168f::t_90a1cf7916b7b5 8,29,177,205,220-231
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "27b52fb8ff596e13b9a9fbf433cadc5650c69ef9",
+  "prompts": {},
+  "sessions": {
+    "s_aa06af2361168f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "890c9e25-1dd2-43d9-84cc-6d850ad8c09b",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
