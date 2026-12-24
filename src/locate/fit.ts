@@ -71,28 +71,12 @@ interface Match {
   distance: number
   scale: number
   radius: number
-  partAngle: number
-  wholeAngle: number
 }
 // Both overviews are at most 800 pixels across. Features from several
 // pyramid levels can describe the same corner.
 function cell(f: Features, i: number) {
   return ((f.x[i] ?? 0) >> 3) + 100 * ((f.y[i] ?? 0) >> 3)
 }
-
-const pair = (part: Features, whole: Features, i: number, j: number, distance: number): Match => ({
-  partAngle: part.angle[i] ?? 0,
-  wholeAngle: whole.angle[j] ?? 0,
-  x: part.x[i] ?? 0,
-  y: part.y[i] ?? 0,
-  u: whole.x[j] ?? 0,
-  v: whole.y[j] ?? 0,
-  partCell: cell(part, i),
-  wholeCell: cell(whole, j),
-  distance,
-  scale: (whole.size[j] ?? 0) / (part.size[i] ?? 0),
-  radius: Math.min(12, 3.8 * (whole.size[j] ?? 0)),
-})
 
 function matches(part: Features, whole: Features, mirror: boolean) {
   const bits = mirror ? part.flipped : part.bits,
@@ -128,8 +112,19 @@ function matches(part: Features, whole: Features, mirror: boolean) {
       }
     }
     if (index < 0 || best > 35 || (best > next * 0.9 && best > 22)) continue
-    out.push(pair(part, whole, i, index, best))
-    if (next <= 22 && alt >= 0) second.push(pair(part, whole, i, alt, next))
+    const make = (j: number, distance: number) => ({
+      x: part.x[i] ?? 0,
+      y: part.y[i] ?? 0,
+      u: whole.x[j] ?? 0,
+      v: whole.y[j] ?? 0,
+      partCell: cell(part, i),
+      wholeCell: cell(whole, j),
+      distance,
+      scale: (whole.size[j] ?? 0) / (part.size[i] ?? 0),
+      radius: Math.min(12, 3.8 * (whole.size[j] ?? 0)),
+    })
+    out.push(make(index, best))
+    if (next <= 22 && alt >= 0) second.push(make(alt, next))
   }
   return out
     .concat(second)
@@ -342,52 +337,6 @@ function consensus(points: Match[], sign: number) {
   return { m: best, count, span, scales }
 }
 
-/**
- * All pairs of corners that look alike and agree about one place. In a pattern each corner has many
- * equal partners, but `points` has at most two of them, so no place gets enough votes. The size and
- * the turn of one pair tell where the partners of the other corners must be.
- */
-function gathered(points: Match[], part: Features, whole: Features, mirror: boolean) {
-  const bits = mirror ? part.flipped : part.bits,
-    other = whole.bits
-  // Corners of the whole in squares of 32 pixels.
-  const squares = new Map<number, number[]>()
-  for (let j = 0; j < whole.count; j++) {
-    const key = ((whole.x[j] ?? 0) >> 5) + 32 * ((whole.y[j] ?? 0) >> 5)
-    const list = squares.get(key)
-    if (list) list.push(j)
-    else squares.set(key, [j])
-  }
-  let best: Match[] = []
-  for (const { x, y, u, v, scale, partAngle, wholeAngle } of points.slice(0, 32)) {
-    const turn = wholeAngle + (mirror ? partAngle - Math.PI : -partAngle)
-    const d = scale * Math.cos(turn),
-      b = -scale * Math.sin(turn)
-    const a = mirror ? -d : d,
-      c = mirror ? b : -b
-    const near: Match[] = []
-    for (let i = 0; i < part.count; i++) {
-      const dx = (part.x[i] ?? 0) - x,
-        dy = (part.y[i] ?? 0) - y
-      // The size and the turn of a corner are rough, so look further than `agrees` does.
-      const left = a * dx + b * dy + u - 16,
-        top = c * dx + d * dy + v - 16
-      for (const key of [0, 1, 32, 33])
-        for (const j of squares.get((left >> 5) + 32 * (top >> 5) + key) ?? []) {
-          const ratio = (whole.size[j] ?? 0) / (part.size[i] ?? 0) / scale
-          if (ratio > 1.3 || ratio < 0.77) continue
-          let distance = 0
-          for (let k = 0; k < 4; k++)
-            distance += pop((bits[4 * i + k] ?? 0) ^ (other[4 * j + k] ?? 0))
-          if (distance <= 14) near.push(pair(part, whole, i, j, distance))
-        }
-    }
-    if (near.length > best.length) best = near
-    if (best.length > 64) break
-  }
-  return best.sort((p, q) => p.distance - q.distance).slice(0, 400)
-}
-
 export function placements(p: Features, w: Features, mirror: boolean) {
   const points = matches(p, w, mirror),
     sign = mirror ? -1 : 1
@@ -405,10 +354,6 @@ export function placements(p: Features, w: Features, mirror: boolean) {
     get second() {
       const rest = points.filter((p) => !agrees(first.m, p, 4))
       return rest.length >= Math.max(3, first.count * 0.25) ? consensus(rest, sign) : undefined
-    },
-    /** A place where each corner can vote for every partner. */
-    get repeated() {
-      return consensus(gathered(points, p, w, mirror), sign)
     },
   }
 }

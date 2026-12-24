@@ -1,6 +1,6 @@
 import { blur, type Gray, reduce } from './features.ts'
 import { around, inverse, type Matrix, moved, point } from './fit.ts'
-import { type Region, rescale, sample, verify } from './verify.ts'
+import { confirm, type Region, rescale, sample, verify } from './verify.ts'
 
 type Fit = Omit<ReturnType<typeof verify>, 'm'> & { m: Matrix }
 
@@ -14,33 +14,93 @@ const cornersOf = (m: Matrix, { width, height }: Gray) => [
 const within = (regions: readonly Region[], x: number, y: number) =>
   regions.some((r) => x >= r.x && y >= r.y && x < r.x + r.width && y < r.y + r.height)
 
-/** Correlates the samples of the part with the view at every offset from `start`. */
-function slide(
-  values: number[],
-  places: number[],
-  { data, width }: Gray,
-  start: number,
-  columns: number,
-  rows: number,
+/** Takes samples of the part where it lies at `m`, in a view of the whole. */
+function samples(
+  p: Gray,
+  w: Gray,
+  m: Matrix,
+  regions: readonly Region[] | undefined,
+  side: number,
+  count: number,
 ) {
-  // The first samples come from everywhere in the part, so that they can rule out most offsets.
+  const area = around(cornersOf(m, p), 0, w),
+    view = reduce(w, side)
+  const sx = view.width / w.width,
+    sy = view.height / w.height
+  const small = reduce(p, Math.hypot(m.a, m.c) * sx * Math.max(p.width, p.height))
+  const px = small.width / p.width,
+    py = small.height / p.height
+  const back = inverse(rescale(m, px, py, sx, sy))
+  const step = Math.ceil((Math.max(area.width, area.height) * sx) / count)
+  const values: number[] = [],
+    places: number[] = []
+  let left = view.width,
+    right = 0,
+    top = view.height,
+    bottom = 0
+  // At even distances, all samples could fall on the same spot of a pattern.
   const mixed = (i: number) => Math.imul(i + 1, 2654435761) >>> 0
+  const endX = Math.min(view.width, (area.x + area.width) * sx),
+    endY = Math.min(view.height, (area.y + area.height) * sy)
+  let cell = 0
+  for (let row = Math.floor(area.y * sy); row < endY; row += step)
+    for (let column = Math.floor(area.x * sx); column < endX; column += step) {
+      const random = mixed(cell++)
+      const x = column + ((random >>> 8) % step),
+        y = row + ((random >>> 20) % step)
+      if (x >= endX || y >= endY) continue
+      const { x: u, y: v } = point(back, x + 0.5, y + 0.5)
+      if (!(u >= 0.5 && v >= 0.5 && u < small.width - 0.5 && v < small.height - 0.5)) continue
+      if (regions && !within(regions, u / px, v / py)) continue
+      values.push(sample(small, u - 0.5, v - 0.5))
+      places.push(y * view.width + x)
+      left = Math.min(left, x)
+      right = Math.max(right, x)
+      top = Math.min(top, y)
+      bottom = Math.max(bottom, y)
+    }
+  // The first samples come from everywhere in the part, so that they can rule out most offsets.
   const order = Uint32Array.from(values.keys()).sort((a, b) => mixed(a) - mixed(b))
-  const n = order.length,
+  return {
+    view,
+    sx,
+    sy,
+    values: Float64Array.from(order, (i) => values[i] ?? 0),
+    places: Int32Array.from(order, (i) => places[i] ?? 0),
+    // How far the samples can move.
+    west: -left,
+    east: view.width - 1 - right,
+    north: -top,
+    south: view.height - 1 - bottom,
+  }
+}
+type Samples = ReturnType<typeof samples>
+
+/** Correlates the samples with the view at every offset in a rectangle, and lists the peaks. */
+function slide(
+  { view, values, places, west, east, north, south }: Samples,
+  least: number,
+  { x, y, reach }: { x: number; y: number; reach: number },
+) {
+  const { data, width } = view,
+    n = values.length,
     few = 32
-  const own = Float64Array.from(order, (i) => values[i] ?? 0),
-    at = Int32Array.from(order, (i) => (places[i] ?? 0) - start)
+  const left = Math.max(west, x - reach),
+    top = Math.max(north, y - reach)
+  const columns = Math.min(east, x + reach) - left + 1,
+    rows = Math.min(south, y + reach) - top + 1
+  if (n < 24 || columns < 1 || rows < 1) return { score: () => 0, peaks: [] }
   const scores = new Float32Array(columns * rows)
   for (let row = 0, k = 0; row < rows; row++)
-    for (let offset = row * width, end = offset + columns; offset < end; offset++, k++) {
+    for (let offset = (top + row) * width + left, end = offset + columns; offset < end; offset++) {
       let a = 0,
         b = 0,
         aa = 0,
         bb = 0,
         ab = 0
       for (let i = 0; i < n; i++) {
-        const q = own[i] ?? 0,
-          r = data[(at[i] ?? 0) + offset] ?? 0
+        const q = values[i] ?? 0,
+          r = data[(places[i] ?? 0) + offset] ?? 0
         a += q
         b += r
         aa += q * q
@@ -52,81 +112,64 @@ function slide(
         if (likeness < 0.5) break
         if (m === n) scores[k] = likeness
       }
+      k++
     }
-  return scores
-}
-
-/**
- * Slides the part over a small view of the whole, with the size and turn that it has at `m`, and
- * lists where it looks most alike. Corners cannot tell: in a pattern each of them has many equal
- * partners, so every place gets only a few of the votes.
- */
-function alike(p: Gray, w: Gray, m: Matrix, regions: readonly Region[] | undefined) {
-  const corners = cornersOf(m, p)
-  const area = around(corners, 0, w)
-  // The part gets at least 20 pixels, and the whole at least 200.
-  const long = Math.max(w.width, w.height)
-  const view = reduce(w, Math.max(200, (20 * long) / Math.max(area.width, area.height)))
-  const sx = view.width / w.width,
-    sy = view.height / w.height
-  const zoom = Math.hypot(m.a, m.c) * sx
-  const small = reduce(p, zoom * Math.max(p.width, p.height))
-  const px = small.width / p.width,
-    py = small.height / p.height
-  const back = inverse(rescale(m, px, py, sx, sy))
-  const step = Math.ceil((Math.max(area.width, area.height) * sx) / 20)
-  const values = [],
-    places = []
-  let left = view.width,
-    right = 0,
-    top = view.height,
-    bottom = 0
-  for (
-    let y = Math.floor(area.y * sy);
-    y < Math.min(view.height, (area.y + area.height) * sy);
-    y += step
-  )
-    for (
-      let x = Math.floor(area.x * sx);
-      x < Math.min(view.width, (area.x + area.width) * sx);
-      x += step
-    ) {
-      const { x: u, y: v } = point(back, x + 0.5, y + 0.5)
-      if (!(u >= 0.5 && v >= 0.5 && u < small.width - 0.5 && v < small.height - 0.5)) continue
-      if (regions && !within(regions, u / px, v / py)) continue
-      values.push(sample(small, u - 0.5, v - 0.5))
-      places.push(y * view.width + x)
-      left = Math.min(left, x)
-      right = Math.max(right, x)
-      top = Math.min(top, y)
-      bottom = Math.max(bottom, y)
-    }
-  const n = values.length
-  if (n < 24) return { own: 0, peaks: [] }
-  const columns = view.width - right + left,
-    rows = view.height - bottom + top
-  const scores = slide(values, places, view, top * view.width + left, columns, rows)
   const score = (x: number, y: number) =>
-    x >= 0 && y >= 0 && x < columns && y < rows ? (scores[y * columns + x] ?? 0) : 0
+    x >= left && y >= top && x < left + columns && y < top + rows
+      ? (scores[(y - top) * columns + x - left] ?? 0)
+      : 0
   const peaks = []
-  for (let y = 0; y < rows; y++)
-    for (let x = 0; x < columns; x++) {
+  for (let y = top; y < top + rows; y++)
+    for (let x = left; x < left + columns; x++) {
       const v = score(x, y)
-      if (v < 0.7) continue
+      if (v < least) continue
       let highest = true
       for (let j = -1; j <= 1; j++)
         for (let i = -1; i <= 1; i++) {
           const other = score(x + i, y + j)
           if (other > v || (other === v && (j < 0 || (j === 0 && i < 0)))) highest = false
         }
-      if (!highest) continue
-      // The top of a parabola through the neighbors is the place between two pixels.
-      const between = (a: number, b: number) => (a && b ? (a - b) / (2 * (a - 2 * v + b)) : 0)
-      const dx = x - left + between(score(x - 1, y), score(x + 1, y)),
-        dy = y - top + between(score(x, y - 1), score(x, y + 1))
-      peaks.push({ v, near: Math.hypot(dx, dy) < 1.5, m: moved(m, dx / sx, dy / sy) })
+      if (highest) peaks.push({ v, x, y })
     }
-  return { own: score(left, top), peaks }
+  return { score, peaks: peaks.sort((a, b) => b.v - a.v) }
+}
+
+/**
+ * Slides the part over the whole, with the size and turn that it has at `m`, and lists where it
+ * looks most alike. Corners cannot tell: in a pattern each of them has many equal partners, so
+ * every place gets only a few of the votes. A small view names the places, and then the pixels of
+ * the whole tell where exactly they are and how much they look alike.
+ */
+function alike(p: Gray, w: Gray, m: Matrix, regions?: readonly Region[]) {
+  const { width, height } = around(cornersOf(m, p), 0, w)
+  const long = Math.max(w.width, w.height)
+  // The part gets at least 20 pixels, and the whole at least 200.
+  const rough = samples(p, w, m, regions, Math.max(200, (20 * long) / Math.max(width, height)), 20),
+    fine = samples(p, w, m, regions, long, 40)
+  const { sx, sy } = rough
+  const reach = Math.ceil(1.5 / sx)
+  const peaks = []
+  for (const { x, y } of slide(rough, 0.6, { x: 0, y: 0, reach: long }).peaks.slice(0, 64)) {
+    const { score, peaks: tops } = slide(fine, 0.7, {
+      x: Math.round(x / sx),
+      y: Math.round(y / sy),
+      reach,
+    })
+    const [top] = tops
+    if (!top) continue
+    const { v } = top
+    // The top of a parabola through the neighbors is the place between two pixels. Equal pixels
+    // need none.
+    const between = (a: number, b: number) =>
+      a && b && v < 0.9999 ? (a - b) / (2 * (a - 2 * v + b)) : 0
+    const dx = top.x + between(score(top.x - 1, top.y), score(top.x + 1, top.y)),
+      dy = top.y + between(score(top.x, top.y - 1), score(top.x, top.y + 1))
+    peaks.push({ v, near: Math.hypot(dx, dy) * sx < 1.5, m: moved(m, dx, dy) })
+  }
+  return {
+    own: slide(fine, 0, { x: 0, y: 0, reach: 0 }).score(0, 0),
+    peaks: peaks.sort((a, b) => b.v - a.v),
+  }
 }
 
 const edge = 2
@@ -275,31 +318,31 @@ function oddness({ a, b, c, d }: Matrix) {
 }
 
 // Measuring a place takes some milliseconds. The part looks most alike at the places that count.
-const most = 6
+const most = 6,
+  // In a pattern, places between the right ones can come first.
+  limit = 16
 
-type Area = ReturnType<typeof around>
-
-function plain({ data, width }: Gray, area: Area): Gray {
+/** Measures one place, cut out of the whole. */
+function look(p: Gray, w: Gray, m: Matrix, adjust: boolean | 'doubtful', enough = 0.97) {
+  const area = around(cornersOf(m, p), 4 + Math.ceil(4 * Math.hypot(m.a, m.c)), w)
+  if (Math.min(area.width, area.height) < 24) return
+  const { x, y } = area
   const cut = { ...area, data: new Uint8Array(area.width * area.height) }
   for (let row = 0; row < area.height; row++) {
-    const from = (area.y + row) * width + area.x
-    cut.data.set(data.subarray(from, from + area.width), row * area.width)
+    const from = (y + row) * w.width + x
+    cut.data.set(w.data.subarray(from, from + area.width), row * area.width)
   }
-  return cut
+  const at = moved(m, -x, -y)
+  // The slide names most places to the pixel.
+  const fit = adjust === 'doubtful' ? confirm(p, cut, at, enough) : verify(p, cut, at, adjust)
+  return { fit: { ...fit, m: moved(fit.m, x, y) }, at: fit.m, cut }
 }
 
 /**
  * Looks for other places with the pixels, also for reflections of the part. Returns the place that
- * fits best, and another one if no visible difference between the two speaks for either. `crop` cuts
- * a place out of the whole, in the brightness of the part.
+ * fits best, and another one if no visible difference between the two speaks for either.
  */
-export function decide(
-  p: Gray,
-  w: Gray,
-  found: Fit,
-  also: readonly Matrix[] = [],
-  crop: (w: Gray, area: Area) => Gray = plain,
-) {
+export function decide(p: Gray, w: Gray, found: Fit, also: readonly Matrix[] = []) {
   const zoom = Math.hypot(found.m.a, found.m.c)
   /** How far the middle of the part is moved, in parts, and whether it is also turned or mirrored. */
   function between(m: Matrix, n: Matrix) {
@@ -311,15 +354,6 @@ export function decide(
     }
   }
   let own: Gray | undefined
-  /** One place, cut out of the whole. */
-  function look(m: Matrix, adjust: boolean | 'doubtful') {
-    const area = around(cornersOf(m, p), 4 + Math.ceil(4 * zoom), w)
-    if (Math.min(area.width, area.height) < 24) return
-    const { x, y } = area
-    const cut = crop(w, area)
-    const fit = verify(p, cut, moved(m, -x, -y), adjust)
-    return { fit: { ...fit, m: moved(fit.m, x, y) }, at: fit.m, cut }
-  }
   type Look = NonNullable<ReturnType<typeof look>>
   function seen({ at, cut }: Look) {
     if (!own) {
@@ -352,7 +386,7 @@ export function decide(
   const places = peaks
     .filter(({ v }) => v > likeness - 0.1)
     .sort((a, b) => b.v - a.v)
-    .slice(0, most)
+    .slice(0, limit)
 
   let best = found,
     other: Fit | undefined,
@@ -360,9 +394,9 @@ export function decide(
   // Measured like the others, because the contrast of a cut decides which blocks have detail.
   let { matched, same: agreed } = found
   const tried = [found.m]
-  for (const [m, adjust] of [
-    ...also.map((m) => [m, true] as const),
-    ...places.map(({ m }) => [m, 'doubtful'] as const),
+  for (const [m, adjust, equal] of [
+    ...also.map((m) => [m, true, false] as const),
+    ...places.map(({ m, v }) => [m, 'doubtful', v > likeness - 0.005] as const),
   ]) {
     // Several searches can name the same place.
     const again = tried.some((t) => {
@@ -370,17 +404,20 @@ export function decide(
       return !turned && distance < 0.05
     })
     if (again) continue
+    if (other && tried.length > most) break
     tried.push(m)
     if (!known) {
-      const first = look(found.m, false)
+      const first = look(p, w, found.m, false)
       if (!first) break
       known = seen(first)
       ;({ matched, same: agreed } = first.fit)
     }
-    const next = look(m, adjust)
+    const next = look(p, w, m, adjust)
     if (!next) continue
     const { fit } = next
-    if (fit.connected < 6 || fit.matched < 0.76 * matched || fit.same < 0.8 * agreed) continue
+    // Where the samples are equal, only visible differences count.
+    if (fit.connected < Math.min(6, found.connected)) continue
+    if (!equal && (fit.matched < 0.76 * matched || fit.same < 0.8 * agreed)) continue
     const { distance, turned } = between(best.m, fit.m)
     if (!turned && distance < 0.02) continue
     const under = seen(next)
@@ -409,4 +446,24 @@ export function decide(
     agreed = fit.same
   }
   return { best, other }
+}
+
+/**
+ * Finds a cut that kept its turn and its size, which is `width` x `height` in the whole, by its
+ * pixels. It can have few corners. Returns the part as it was compared, too.
+ */
+export function unchanged(part: Gray, w: Gray, width: number, height: number) {
+  if (width > w.width || height > w.height) return
+  const near = reduce(part, Math.max(width, height))
+  const own = { a: width / near.width, b: 0, c: 0, d: height / near.height, tx: 0, ty: 0 }
+  for (const { m, v } of alike(near, w, own).peaks.slice(0, most)) {
+    // In a small view, thin lines can look different although the pixels are the same.
+    const enough = v > 0.995 ? 0.7 : 0.9
+    const fit = look(near, w, m, 'doubtful', enough)?.fit
+    if (!fit || fit.same < enough || fit.strong < 0.6 * fit.matched) continue
+    // A single line of text has no blocks above each other.
+    if (fit.connected >= 6 || (v > 0.98 && fit.strong >= 8 && fit.same > 0.95))
+      return { near, ...decide(near, w, fit) }
+  }
+  return
 }

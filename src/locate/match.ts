@@ -1,6 +1,6 @@
 import type { DisplayPolicy } from '../inspect/preview.ts'
 import type { SheetPicture } from '../sheet/pairs.ts'
-import { decide } from './elsewhere.ts'
+import { decide, unchanged } from './elsewhere.ts'
 import { blur, features, featuresOf, type Gray, negativeOf, reduce } from './features.ts'
 import { inverse, type Matrix, placements, point } from './fit.ts'
 import { type Region, rescale, verify } from './verify.ts'
@@ -165,6 +165,15 @@ export const repeating = {
     'The pattern repeats or the picture is plain. Several places fit. Include a distinctive area.',
 } as const
 
+type Fit = Parameters<typeof decide>[2]
+
+/** The size that the part has in a view of the whole, if nobody changed it. */
+export const sizeIn = (view: Gray, p: Picture, w: Picture) =>
+  [
+    ((p.originalWidth ?? p.width) * view.width) / (w.originalWidth ?? w.width),
+    ((p.originalHeight ?? p.height) * view.height) / (w.originalHeight ?? w.height),
+  ] as const
+
 /** An answer with one of several places that fit equally well, by the pixels. */
 type Match = Location | { answer: 'no' | 'unclear'; reason: string; tied?: Location }
 
@@ -176,10 +185,10 @@ export function match(
 ): Match {
   const p = reduce(part),
     w = reduce(whole)
-  const done = (found: Parameters<typeof decide>[2], inverted: boolean, variant = false) =>
+  const done = (found: Fit, inverted: boolean, variant = false, near = p) =>
     result(
       {
-        ...p,
+        ...near,
         originalWidth: part.originalWidth ?? part.width,
         originalHeight: part.originalHeight ?? part.height,
       },
@@ -193,14 +202,21 @@ export function match(
       variant,
     )
   /** One place, unless another one fits as well. */
-  function settled({ best, other }: ReturnType<typeof decide>, inverted = false): Match {
-    const place = done(best, inverted)
+  function settled(
+    { best, other }: ReturnType<typeof decide>,
+    inverted = false,
+    near?: Gray,
+  ): Match {
+    const place = done(best, inverted, false, near)
     if (!other) return place
     tried?.(place, best.quality)
-    tried?.(done(other, inverted), other.quality)
+    tried?.(done(other, inverted, false, near), other.quality)
     return { ...ambiguous, tied: place }
   }
   if (Math.min(p.width, p.height, w.width, w.height) < 36) return tooLittle
+  // A cut that kept its size is found by its pixels, also with few corners.
+  const cut = unchanged(p, w, ...sizeIn(w, part, whole))
+  if (cut) return settled(cut, false, cut.near)
   if (periodic(p) || periodic(w)) return repeating
   // Test full frame changes exactly before estimating a continuous map.
   const normal = { a: w.width / p.width, d: w.height / p.height, b: 0, c: 0, tx: 0, ty: 0 }
@@ -235,14 +251,12 @@ export function match(
     b = featuresOf(w, 1250)
   if (Math.min(a.count, b.count) < 4) return tooLittle
   let possible = false
-  const patterns = []
   for (const inverted of [false, true]) {
     const input = inverted ? negative : p
     const f = inverted ? featuresOf(input, 600) : a
     for (const mirror of [false, true]) {
       const candidates = placements(f, b, mirror)
       const { first } = candidates
-      if (!inverted) patterns.push(candidates)
       if (first.count < 3) continue
       // With few votes, check that the sizes of the corner neighborhoods
       // also predict the scale. Small crops get a second placement check.
@@ -296,16 +310,6 @@ export function match(
       }
       return settled(decide(input, w, found, second && [second.m]), inverted)
     }
-  }
-  for (const candidates of patterns) {
-    const { m, count } = candidates.repeated
-    if (count < possibleSupport) continue
-    const found = verify(p, w, m)
-    if (found.strong < 10) continue
-    // The size and the turn can be right at a place that shows something else.
-    const { best, other } = decide(p, w, found)
-    if (best.connected >= 10 && best.strong >= 10 && best.same >= 0.85)
-      return settled({ best, other })
   }
   if (possible)
     return {
