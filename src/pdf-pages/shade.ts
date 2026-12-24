@@ -6,7 +6,6 @@ import type { Area } from '../readers/pdf/pixels.ts'
 import { bad, type Dict, dict, integer, stream, type Value } from '../readers/pdf/syntax.ts'
 import { group, type Paint, type Target } from './layers.ts'
 import { inverse, type Room, rectangle } from './path.ts'
-import { ramp } from './ramp.ts'
 import { clipBand, covers, type Scanner } from './scan.ts'
 import { colorConverter, pageColors } from './state.ts'
 
@@ -70,15 +69,13 @@ function gradient(
         return line
       }
     }
-  const exact = (t: number) => {
+  const at = (t: number) => {
     values[0] = t
     return color()
   }
-  const length = (Math.hypot(dx, dy) + Math.abs(dr)) * Math.hypot(m[0], m[1], m[2], m[3])
   if (radial)
-    return ({ x, width, height }) => {
+    return ({ x, width }) => {
       const line = new Int32Array(width)
-      const at = ramp(exact, lo, hi, width * height, length)
       // The part of the line with a color. Outside of it, only an extended end has one.
       const valid = (t: number) =>
         (t >= 0 || before) && (t <= 1 || after) && r0 + t * dr >= 0 && Number.isFinite(t)
@@ -112,10 +109,9 @@ function gradient(
   // Ramps along an axis of the page repeat the same input on each row or column.
   const rows = (dy === 0 && xx === 0) || (dx === 0 && xy === 0)
   const columns = (dy === 0 && yx === 0) || (dx === 0 && yy === 0)
-  return ({ x, width, height }) => {
+  return ({ x, width }) => {
     const line = new Int32Array(width),
       known = new Int32Array(columns ? width : 0)
-    const at = ramp(exact, lo, hi, rows || columns ? 0 : width * height, length)
     function find(px: number, py: number) {
       const t = (px * dx + py * dy) / a
       if (!Number.isFinite(t) || (t < 0 && !before) || (t > 1 && !after)) return 0
