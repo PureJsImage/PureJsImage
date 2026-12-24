@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
+import { link, mkdir, mkdtemp, readFile, readlink, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -9,13 +9,15 @@ const cli = resolve('src/analysis/measurements/cli.ts')
 const line = 'For images, use purejsimage and read node_modules/purejsimage/AGENTS.md first.'
 const block = `<!-- purejsimage:start -->\n${line}\n<!-- purejsimage:end -->\n`
 let project = ''
+let root = ''
 
 beforeEach(async () => {
-  project = await mkdtemp(join(tmpdir(), 'purejsimage-setup-'))
+  root = await mkdtemp(join(tmpdir(), 'purejsimage-setup-'))
+  project = join(root, 'project')
   await mkdir(join(project, 'node_modules/purejsimage'), { recursive: true })
   await writeFile(join(project, 'node_modules/purejsimage/AGENTS.md'), '# purejsimage\n')
 })
-afterEach(() => rm(project, { recursive: true, force: true }))
+afterEach(() => rm(root, { recursive: true, force: true }))
 
 const write = (name: string, text: string | Uint8Array) => writeFile(join(project, name), text)
 const read = (name: string) => readFile(join(project, name), 'utf8')
@@ -88,5 +90,83 @@ describe('purejsimage setup', () => {
     await rm(join(project, 'node_modules'), { recursive: true })
     expect(setup()).toMatchObject({ status: 1, answer: { error: { code: 'INVALID_INPUT' } } })
     expect(await read('AGENTS.md')).toBe('# Rules\n')
+  })
+
+  it.each([
+    ['nested markers', `<!-- purejsimage:start -->\nOld line\n## Deployment\n${block}`],
+    ['two blocks', block + block],
+    ['an extra closing marker', `<!-- purejsimage:end -->\n${block}`],
+    ['inline markers', `Example: ${block}`],
+    ['extra instructions', block.replace(line, `${line}\nKeep this rule.`)],
+  ])('rejects %s before editing either file', async (_, text) => {
+    const original = block.replace(line, 'Old line')
+    await write('AGENTS.md', original)
+    await write('CLAUDE.md', text)
+    for (const args of [[], ['--check'], ['--remove']]) {
+      expect(setup(...args)).toMatchObject({
+        status: 1,
+        answer: { error: { code: 'INVALID_INPUT' } },
+      })
+      expect(await read('AGENTS.md')).toBe(original)
+      expect(await read('CLAUDE.md')).toBe(text)
+    }
+  })
+
+  it.each(['AGENTS.md', 'CLAUDE.md', '.claude', 'hard link'])(
+    'refuses a shared file through %s before any edits',
+    async (target) => {
+      const shared = join(root, 'CLAUDE.md')
+      const original = block.replace(line, 'Old line')
+      await writeFile(shared, original)
+      if (target !== 'AGENTS.md') await write('AGENTS.md', original)
+      if (target === 'hard link') await link(shared, join(project, 'CLAUDE.md'))
+      else if (target === '.claude') await symlink(root, join(project, target), 'dir')
+      else await symlink(shared, join(project, target))
+      for (const args of [[], ['--remove']]) {
+        expect(setup(...args)).toMatchObject({
+          status: 1,
+          answer: { error: { code: 'INVALID_INPUT' } },
+        })
+        expect(await read('AGENTS.md')).toBe(original)
+        expect(await readFile(shared, 'utf8')).toBe(original)
+      }
+    },
+  )
+
+  it('leaves an empty AGENTS.md in place when CLAUDE.md links to it', async () => {
+    await write('AGENTS.md', '')
+    const alias = join(project, 'CLAUDE.md')
+    await symlink('AGENTS.md', alias)
+    expect(setup()).toMatchObject(changed('AGENTS.md', 'added'))
+    expect(setup('--remove')).toMatchObject(changed('AGENTS.md', 'removed'))
+    expect(await readlink(alias)).toBe('AGENTS.md')
+    expect(await read('CLAUDE.md')).toBe('')
+    expect(setup()).toMatchObject(changed('AGENTS.md', 'added'))
+  })
+
+  it('resolves imports from the file containing them and matches whole paths', async () => {
+    await mkdir(join(project, '.claude'))
+    await write('AGENTS.md', block)
+    await write('CLAUDE.md', '@../AGENTS.md\n@AGENTS.md.example\n')
+    await write('.claude/CLAUDE.md', '@AGENTS.md\n')
+    expect(setup('--check')).toMatchObject({ status: 1 })
+    expect(setup().status).toBe(0)
+    expect(await read('CLAUDE.md')).toContain(block)
+    expect(await read('.claude/CLAUDE.md')).toContain(block)
+    await write('CLAUDE.md', '@./AGENTS.md\n')
+    await write('.claude/CLAUDE.md', '@../AGENTS.md\n')
+    expect(setup('--check')).toMatchObject(changed('AGENTS.md', 'unchanged'))
+    expect(setup('--remove')).toMatchObject(changed('AGENTS.md', 'removed'))
+    expect(await read('AGENTS.md')).toBe('')
+  })
+
+  it('removes a block even when the file has since imported AGENTS.md', async () => {
+    await write('AGENTS.md', '# Project\n')
+    await write('CLAUDE.md', '# Claude\n')
+    expect(setup().status).toBe(0)
+    await write('CLAUDE.md', `@AGENTS.md\n${await read('CLAUDE.md')}`)
+    expect(setup('--remove').status).toBe(0)
+    expect(await read('CLAUDE.md')).toBe('@AGENTS.md\n# Claude\n')
+    expect(await read('AGENTS.md')).toBe('# Project\n')
   })
 })

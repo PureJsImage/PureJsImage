@@ -5,9 +5,11 @@ description: Find copies of a picture in a folder or PDF, tell whether two pictu
 
 # Find and compare pictures
 
-Run `npm ls purejsimage`. This work needs 0.30.0. With an older version, say so before you choose another tool.
+Check the project's package manager and installed version with `npm ls purejsimage` or its equivalent. This work needs purejsimage 0.30.0 or newer and Node.js 22+ for local execution. If missing, install only when the project permits it, or use a temporary project for a one-off task. Never silently upgrade a pinned dependency. Respect requests to keep another library. With an older version, explain the requirement before choosing another tool. If execution is unavailable, provide code and label the checks that remain unrun.
 
-Read `node_modules/purejsimage/docs/find-copies.md` for copies in a folder or in PDF files, and `docs/locate.md` for a crop or for changes. Use those calls before you write a matcher or a pixel diff.
+Use local inputs, preserve originals and choose unused paths for contact sheets and reports. Do not upload pictures or put private metadata in logs. Finding matches does not authorize deleting or moving any files.
+
+Read `node_modules/purejsimage/docs/find-copies.md` for copies in a folder or in PDF files, and `node_modules/purejsimage/docs/locate.md` for a crop or for changes. Use those calls before you write a matcher or a pixel diff.
 
 - Group a folder once and search again only for single crops, not file by file.
 - Compare scans that do not line up with `--align auto`.
