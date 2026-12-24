@@ -205,11 +205,11 @@ const findCopies = createFindCopies({ codecs: [jpegCodec], readers: [pdfReader] 
 
 | One file for a browser, minified | JPEG only | Gzip | All formats |
 | --- | ---: | ---: | ---: |
-| `createInspect` for `inspect` | 238 KB | 87 KB | 4.2 MB |
-| `createLocate` for `locate` | 448 KB | 166 KB | 4.5 MB |
-| `createFindCopies` for `findCopies` | 497 KB | 186 KB | 4.5 MB |
-| `createOpenView` for `openView` | 567 KB | 211 KB | 4.5 MB |
-| `createConvert` for `convert` | 683 KB | 260 KB | 4.6 MB |
+| `createInspect` for `inspect` | 239 KB | 87 KB | 4.2 MB |
+| `createLocate` for `locate` | 449 KB | 166 KB | 4.5 MB |
+| `createFindCopies` for `findCopies` | 498 KB | 187 KB | 4.5 MB |
+| `createOpenView` for `openView` | 569 KB | 211 KB | 4.5 MB |
+| `createConvert` for `convert` | 686 KB | 260 KB | 4.7 MB |
 
 PDF adds about 185 KB, with the decoders for scans. `createConvert` makes files from a recipe. For steps such as
 `threshold` use `createTools`. The report of `createInspect` names no next command.
