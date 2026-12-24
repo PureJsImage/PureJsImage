@@ -10,6 +10,13 @@ All notable changes to PureJsImage are documented in this file.
   test for it and `--remove` to take it out.
 - The package contains the three [skills for coding agents](https://github.com/PureJsImage/skills). `npx skills sync` and
   TanStack Intent find them in `node_modules`, so they match the installed version.
+- [Install PureJsImage in an agent sandbox](docs/offline-install.md) that has no network later. A script checks the version and
+  the hash, and there are files for Docker, Dev Containers, Copilot, Claude Code, Codex, Daytona and E2B.
+
+### Changed
+
+- The [examples](examples) use version 0.30.0. In Vite, a Web Worker that imports PureJsImage needs `worker: { format: 'es' }` for
+  `vite build`. The [React example](examples/react-upload/vite.config.ts) shows the settings.
 
 ### Fixed
 

@@ -10,6 +10,7 @@ deploy it on a server without installing native libraries. For a phone photo,
 | Task | Where to start |
 | --- | --- |
 | Learn the library from the files in the package | [Inspect](inspect.md) · [Look closely](view.md) · [Convert](convert.md) · [Measure with blocks](blocks.md) · [Every block, option and format](index.md) |
+| Give an agent sandbox or dev container the command without a network | [Offline install](offline-install.md) |
 | Edit, draw on or animate an image | [Image pipeline](image-pipeline.md) with an example for each step |
 | Resize, crop or convert a photo | [Node.js examples](https://purejsimage.com/resize-image-nodejs/) · [API reference](https://purejsimage.com/docs/api/) |
 | Compress a browser upload | [Set a file size limit](https://purejsimage.com/compress-image-before-upload/) · [Run a Web Worker](browser-support.md) |
