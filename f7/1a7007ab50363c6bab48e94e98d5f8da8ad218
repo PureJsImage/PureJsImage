@@ -1,0 +1,57 @@
+package-lock.json
+  s_aa06af2361168f::t_da2b211b851caf 3938-3960,3983-3995,5484-5487,7527-7539,9727-9737,9966-9976,10274-10284,10518-10558,10800-10807,11052-11059,11162-11195,11749-11758,11865-11877,12130-12244,13113-13120,13295-13304,13544-13551,13618-13642,13690-13725,16415-16421,16540-16556,16748-16776,16914-16925,17022-17056,17459-17482,17733-17812,17961-17974,18089-18115,18216-18310,18571-18598,19976-19991,20705-20721
+package.json
+  s_aa06af2361168f::t_c78c2435c9af08 506-508
+packages/just-bash/LICENSE
+  s_aa06af2361168f::t_848ccafd6cfb2f 1-21
+packages/just-bash/examples/shell.ts
+  s_aa06af2361168f::t_4c19f736b64851 1-12
+packages/just-bash/examples/tools.ts
+  s_aa06af2361168f::t_53ca15458e61f5 1-27
+packages/just-bash/index.ts
+  s_aa06af2361168f::t_0c9d15ab2b0118 1-99
+packages/just-bash/package.json
+  s_aa06af2361168f::t_7186be2fb98074 1-73
+packages/just-bash/test/browser.ts
+  s_aa06af2361168f::t_01d26e835d90dd 1-94
+packages/just-bash/test/command.ts
+  s_d8739686f3f850::t_95886fda4a2af7 1-186
+packages/just-bash/test/consumer.ts
+  s_aa06af2361168f::t_91e52af2a684e5 1-42
+packages/just-bash/test/examples.ts
+  s_aa06af2361168f::t_12408b1406a2a6 1-87
+packages/just-bash/test/files.ts
+  s_aa06af2361168f::t_a0a719326696a0 1-29
+packages/just-bash/test/local-core.ts
+  s_aa06af2361168f::t_150c8d06a67b43 1-14
+packages/just-bash/test/sandbox.ts
+  s_d8739686f3f850::t_4133ac91a53fd1 1-118
+packages/just-bash/tsconfig.build.json
+  s_d8739686f3f850::t_a6dae8ce6878e1 1-9
+packages/just-bash/tsconfig.json
+  s_aa06af2361168f::t_3be0cd4f1f50f3 1-9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f71a7007ab50363c6bab48e94e98d5f8da8ad218",
+  "prompts": {},
+  "sessions": {
+    "s_aa06af2361168f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "890c9e25-1dd2-43d9-84cc-6d850ad8c09b",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    },
+    "s_d8739686f3f850": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a611-e78e-7940-b511-a69fb77ae6b4",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
