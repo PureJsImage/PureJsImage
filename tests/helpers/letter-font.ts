@@ -43,7 +43,7 @@ export function contours(text: string) {
 }
 
 function glyph(text: string) {
-  const parts = contours(text)
+  const parts = text === 'point' ? [[[0, 0] as const]] : contours(text)
   if (!parts.length) return []
   const points = parts.flat()
   const xs = points.map(([x]) => x),

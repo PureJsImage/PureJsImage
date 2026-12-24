@@ -54,6 +54,19 @@ it('reads a subset that keeps the glyph order of its font', async () => {
   }
 })
 
+it('reads a space that is a single point', async () => {
+  const letters = ['', 'point', ...'EILNOS']
+  const ids = Array.from({ length: 64 }, (_, i) => letters.indexOf(String.fromCharCode(32 + i)))
+  const map = [3, 0, 0xf020, [1, ...ids.slice(1).map((id) => Math.max(0, id))]] as const
+  const page = await read(
+    show('(LINE NOISE)'),
+    '/Font<</F<</Subtype/TrueType/BaseFont/ABCDEF+Some/FontDescriptor<</Flags 4/MissingWidth 600' +
+      '/FontFile2 5 0 R>>>>>>',
+    [streamObject('', latin1(letterFont(letters, [map])))],
+  )
+  expect(page.text).toBe('LINE NOISE')
+})
+
 it('keeps a letter unknown when its shape does not agree with the order', async () => {
   const texts = inOrder(29)
   // The place of the 3 holds an 8.
@@ -205,6 +218,28 @@ it('reads bullets and check boxes of symbol fonts', async () => {
   const simple = (name: string) =>
     read(show('(l!)'), `/Font<</F<</Subtype/TrueType/BaseFont/${name}/Encoding/WinAnsiEncoding>>>>`)
   expect((await simple('Wingdings')).text).toBe('●�')
+  // A copy inside the PDF can keep the codes or count its own from 33.
+  const copy = async (code: string, first: number, count: number) =>
+    (
+      await read(
+        show(code),
+        '/Font<</F<</Subtype/TrueType/BaseFont/ABCDEF+Wingdings/FirstChar 33/LastChar 35/Widths[600 600 600]' +
+          '/FontDescriptor<</Flags 4/FontFile2 5 0 R>>>>>>',
+        [
+          streamObject(
+            '',
+            latin1(
+              letterFont(
+                ['', ...Array<string>(count).fill('O')],
+                [[3, 0, first, Array.from({ length: count }, (_, i) => i + 1)]],
+              ),
+            ),
+          ),
+        ],
+      )
+    ).text
+  expect(await copy('(l)', 0xf06c, 1)).toBe('●')
+  expect(await copy('(l)', 0xf021, 80)).toBe('�')
   expect((await simple('Arial')).text).toBe('l!')
 })
 

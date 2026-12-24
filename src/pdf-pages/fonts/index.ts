@@ -213,6 +213,16 @@ export async function openPageFont(
   if (uncertain) damaged = true
   // Wingdings has only pictures. The built-in letters cannot draw most of them.
   const wingdings = textOnly && /^wingdings2?$/u.test(style)
+  /** A program that gives new codes counts from 1 or 33. A code behind a gap is an old one. */
+  function keepsCodes() {
+    let gap = false
+    for (let code = 33; code < 256; code++) {
+      if (!face?.lookup?.(code, '', '', true)) gap = true
+      else if (gap) return true
+    }
+    return !gap
+  }
+  const ownCodes = wingdings && embedded && !base && !composite && !keepsCodes()
   const dingbats =
     wingdings || (/^(?:symbol|zapfdingbats)$/u.test(style) && !(base && embedded && face))
   const privateCodes = wingdings || (textOnly && style === 'symbol')
@@ -287,9 +297,7 @@ export async function openPageFont(
     // code 51 is a check mark in ZapfDingbats, not the digit 3.
     const symbols = dingbats && !composite && !changes[code]
     const latin = symbols && (wingdings || !base) ? undefined : unicode(n)
-    // An embedded copy of Wingdings can have its own codes.
-    const coded = symbols && !(wingdings && embedded && !base)
-    const character = (coded ? symbolText(style, code) : undefined) ?? latin
+    const character = (symbols && !ownCodes ? symbolText(style, code) : undefined) ?? latin
     const cp = cjk?.chars[cid]
     const direct = cmap?.decode?.(code, bytes)
     if (cjk && !cid) unreliable = true

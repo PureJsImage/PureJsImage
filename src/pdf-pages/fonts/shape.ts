@@ -82,8 +82,9 @@ let scanner: Scanner | undefined
 export function shapeOf(outline: Outline, room: Room): Shape | undefined {
   if (!outline.length) return blank
   const { left, right, top, bottom } = glyphPath(outline, [1, 0, 0, 1, 0, 0], 0.01, room).fill(room)
-  if (!(right - left > 1e-3 && bottom - top > 1e-3 && right - left < 50 && bottom - top < 50))
-    return
+  // The space of some fonts is a single point.
+  if (right - left <= 1e-3 || bottom - top <= 1e-3) return blank
+  if (!(right - left < 50 && bottom - top < 50)) return
   const x = width / (right - left),
     y = height / (bottom - top)
   // The room also limits how many glyphs one page can compare.
