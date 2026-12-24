@@ -1,0 +1,45 @@
+src/cite/axis.ts
+  s_aa06af2361168f::t_f3679136e82561 1-45
+src/cite/cells.ts
+  s_aa06af2361168f::t_56d034fb4f31fc 45-48,127-134,140-145
+src/cite/find.ts
+  s_aa06af2361168f::t_a9b5d09159aeb8 64-76,116-121,141-142,146
+src/cite/labels.ts
+  s_d8739686f3f850::t_32c67eea7e1c5b 31-37,88,216-218,257-266
+src/cite/table.ts
+  s_aa06af2361168f::t_9036a4e337aa20 2,22,438-439,450-461,574,576-585,589,592,631-633,707-711,781-787,801,805,831-833
+src/cite/title.ts
+  s_aa06af2361168f::t_8f10e7bc79d1d6 12,17,112,114
+src/cite/turned.ts
+  s_aa06af2361168f::t_7c3ebcc38271a6 1-50
+src/cite/zone.ts
+  s_aa06af2361168f::t_8c041161adecc3 121-149,162-165,196,203-205,208,210
+tests/cite-tables.test.ts
+  s_aa06af2361168f::t_dc8b7f0dad8aba 3,208-339
+tests/helpers/cite.ts
+  s_aa06af2361168f::t_0d2c1f4f5c8751 1,20-42
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "60abee9e2b77994340c7604ae57cab7103f25e97",
+  "prompts": {},
+  "sessions": {
+    "s_aa06af2361168f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "890c9e25-1dd2-43d9-84cc-6d850ad8c09b",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    },
+    "s_d8739686f3f850": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a611-e78e-7940-b511-a69fb77ae6b4",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
