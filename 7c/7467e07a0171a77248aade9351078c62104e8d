@@ -1,0 +1,47 @@
+src/codecs/tiff-read.ts
+  s_4acb82ad57214b::t_511467af0fdc57 248,1244,1409,1422-1423,1428,1431-1432,1743-1744,2197,2218,2222,4565,5507,5516-5519,5526,5552,5556
+  s_4acb82ad57214b::t_7851517f0f7209 1424-1427,1429-1430,4393-4398,5510-5514,5520-5525
+src/scientific/formats/tiff-picture.ts
+  s_4acb82ad57214b::t_7851517f0f7209 105-108,110-111,114-118
+  s_4acb82ad57214b::t_500a9750485e44 2,6,14,85,109,112-113,119-129
+  s_4acb82ad57214b::t_eff101e60bfc15 130
+tests/tiff-scans.test.ts
+  s_4acb82ad57214b::t_98df9a1ba7d73e 78-79,81-82,96-97,106,123,126,137
+  s_4acb82ad57214b::t_7851517f0f7209 80,84-95,98,108-122,124-125,129-135
+  s_4acb82ad57214b::t_61b7fb5a031e43 83
+  s_4acb82ad57214b::t_8a55d7e70329a8 6,99-105,107,127-128,136,138
+src/convert/convert.ts
+  s_4acb82ad57214b::t_7851517f0f7209 292-300
+src/inspect/preview.ts
+  s_4acb82ad57214b::t_7851517f0f7209 652
+packages/tiff/test/tiff.ts
+  s_4acb82ad57214b::t_7851517f0f7209 158-163
+src/inspect/inspect.ts
+  s_4acb82ad57214b::t_500a9750485e44 2
+  s_4acb82ad57214b::t_7851517f0f7209 69-71
+src/convert/stored-picture.ts
+  s_4acb82ad57214b::t_7851517f0f7209 58-65
+  s_4acb82ad57214b::t_511467af0fdc57 106-107
+  s_4acb82ad57214b::t_d3cdec0d230049 30
+src/inspect/image-codec.ts
+  s_4acb82ad57214b::t_511467af0fdc57 25
+src/codecs/tiff-input.ts
+  s_4acb82ad57214b::t_7851517f0f7209 27-30,55
+  s_4acb82ad57214b::t_511467af0fdc57 40
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7c7467e07a0171a77248aade9351078c62104e8d",
+  "prompts": {},
+  "sessions": {
+    "s_4acb82ad57214b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a9f3-c8df-7e20-a106-e69abdac07e7",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
