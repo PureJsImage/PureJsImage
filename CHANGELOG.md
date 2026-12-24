@@ -29,6 +29,11 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Fixed
 
+- Open TIFF scans with both 8-bit and 1-bit pages. `inspect` lists page sizes. Repeated conversions of the same
+  TIFF File or Blob can reuse its page directories.
+- Show RGB or CMYK when a TIFF has one extra sample without an alpha tag. The report says which sample was left out.
+- Explain how to retry a cut-off TIFF and name the selected PSD layer in conversion reports.
+
 - Tolerant JPEG decoding now skips up to 64 KiB of repeated restart intervals after the last row.
 - JPEG 2000 pictures now decode when an empty packet comes before a block first appears in a later quality layer.
 - PDF pages show and read visible layers when the file stores their view state in a separate object.
