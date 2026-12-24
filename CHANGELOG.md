@@ -13,6 +13,9 @@ All notable changes to PureJsImage are documented in this file.
 - Let agents look at TIFF, PDF, PSD and scientific files with [@purejsimage/pi](packages/pi/README.md) for the Pi coding agent and
   [@purejsimage/ai-sdk](packages/ai-sdk/README.md) for the Vercel AI SDK. Each package installs separately. The core still has
   no dependencies.
+- Convert pages, images, layers and frames with one small package for each format: [@purejsimage/pdf](packages/pdf/README.md),
+  [@purejsimage/tiff](packages/tiff/README.md), [@purejsimage/psd](packages/psd/README.md) and
+  [@purejsimage/dicom](packages/dicom/README.md). They work in Node.js and browsers.
 - [Install PureJsImage in an agent sandbox](docs/offline-install.md) that has no network later. A script checks the version and
   the hash, and there are files for Docker, Dev Containers, Copilot, Claude Code, Codex, Daytona and E2B.
 

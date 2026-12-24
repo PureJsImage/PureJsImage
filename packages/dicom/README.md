@@ -126,7 +126,7 @@ The file stays in the browser.
 
 ## Size and memory
 
-- The package is 24 kB. PureJsImage, its only dependency, takes 23 MB in `node_modules`.
+- The package is 31 kB. PureJsImage, its only dependency, takes 23 MB in `node_modules`.
 - A browser loads 345 kB of compressed JavaScript for the first picture.
 - Peak memory of the Node.js process for a CT with 200 frames of 512 x 512 pixels (105 MB): 95 MiB for one frame and 150 MiB for all frames. Measured with Node.js 26 and PureJsImage 0.30.0 on Linux.
 

@@ -111,7 +111,7 @@ img.src = URL.createObjectURL(new Blob([bytes], { type: mimeType }))
 
 ## Size and memory
 
-- The package is 14 kB. PureJsImage, its only dependency, takes 23 MB in `node_modules`.
+- The package is 21 kB. PureJsImage, its only dependency, takes 23 MB in `node_modules`.
 - A browser loads 158 kB of compressed JavaScript for the finished picture.
 - Peak memory of the Node.js process: 120 MiB for a PSD of 82 MB with 4000 x 3000 pixels and three layers, saved as a PNG of the same size. A preview with `width: 800` needs 87 MiB. Measured with Node.js 26 and PureJsImage 0.30.0 on Linux.
 

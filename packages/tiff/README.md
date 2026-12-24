@@ -121,7 +121,7 @@ tiff.close()
 
 ## Size and memory
 
-- The package is 22 kB. PureJsImage, its only dependency, takes 23 MB in `node_modules`.
+- The package is 25 kB. PureJsImage, its only dependency, takes 23 MB in `node_modules`.
 - A browser loads 336 kB of compressed JavaScript for a color image, and 404 kB for 16-bit values.
 - Peak memory of the Node.js process for fax scans of 1700 x 2200 pixels: 107 MiB for one page and 231 MiB for 500 pages. Measured with Node.js 26 and PureJsImage 0.30.0 on Linux.
 

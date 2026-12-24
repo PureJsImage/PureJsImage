@@ -129,7 +129,7 @@ Vite, webpack and esbuild load the parts for drawing when you first use them.
 
 ## Size and memory
 
-- The package is 21 kB. PureJsImage, its only dependency, takes 23 MB in `node_modules`.
+- The package is 29 kB. PureJsImage, its only dependency, takes 23 MB in `node_modules`.
 - A browser loads 336 kB of compressed JavaScript until the first page is drawn.
 - Peak memory of the Node.js process at `width: 1200`: 168 MiB for one page and 306 MiB for all 414 pages of a book. Measured with Node.js 26 and PureJsImage 0.30.0 on Linux.
 - The PDF itself stays in memory while it is open.
