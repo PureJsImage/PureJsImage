@@ -50,7 +50,7 @@ Astro thumbnails at 160 × 99 and 320 × 197.
 ## Tools for agents
 
 [Pi](../packages/pi/) and the [Vercel AI SDK](../packages/ai-sdk/) get one tool, `purejsimage_look`.
-Both packages compile the same files into their tarballs, [look.ts](../packages/shared/look.ts) and the
+[just-bash](../packages/just-bash/) gets [a command](#the-command-for-just-bash) instead. The first two packages compile the same files into their tarballs, [look.ts](../packages/shared/look.ts) and the
 `look-*.ts` files next to it. Change what the model sees there, so that both hosts agree.
 
 | File in `packages/shared/` | What it does |
@@ -89,6 +89,33 @@ consumers with `skipLibCheck`.
 
 Pi asks packages to list it as a peer with the range `*`. The peer is optional, so that npm does not
 install a second copy of Pi.
+
+### The command for just-bash
+
+[@purejsimage/just-bash](../packages/just-bash/) hands the files of the shell to `runCommand` from `purejsimage/command`. That
+export and the command line of the core run the same code in `src/view/command.ts`, `src/convert/command.ts` and
+`src/cli/page.ts`, so flags, answers and exit codes agree. `src/cli/node-host.ts` opens files of the computer, and
+`src/command/host.ts` opens files that a shell gives. A new flag in one of these commands reaches the package with the next core.
+A new command needs a line in `src/command/help.ts`.
+
+`purejsimage/command` comes with core 0.31.0. Until npm has that version, three things stand in for it:
+`packages/just-bash/test/local-core.ts` runs the tests on the core of this repository, `paths` in the `tsconfig.json` of the
+package does the same for types, and `overrides` in the root `package.json` lets `npm ci` install 0.30.0. The check runs only the
+local core and says so. Remove these three when 0.31.0 is on npm.
+
+Measured on December 24, 2026 with just-bash 3.6.5 and local core, while other programs used the computer (middle of three runs):
+
+| What | Result |
+| --- | --- |
+| Tarball and installed size | TARBALL and INSTALLED bytes |
+| Workspace tests | 15 |
+| `inspect` of a 24-megapixel JPEG, first command of a process | 75 ms after 95 ms for the imports |
+| `view` of this JPEG | 1.8 s, and 1.0 s without the protection of `Math` |
+| `view` of page 1 of a paper as PDF, 0.9 MB | 1.6 s, and 188 MB at most. `ls` alone needs 105 MB |
+| Browser, first load with `just-bash/browser` | 379 kB gzipped, and 1 kB of it is this package |
+| Browser, first command | 52 kB for `--help`, 253 kB for a JPEG, 324 kB for a PDF page |
+
+The Chrome test leaves `node:zlib` out of the bundle, because `just-bash/browser` imports it for its `gzip` command.
 
 ## First release verification
 
@@ -289,7 +316,7 @@ npmjs.com does. Then allow the workflow for each package that does not have it y
 and can skip it for five minutes:
 
 ```sh
-for name in purejsimage @purejsimage/{ai-sdk,astro,express,jimp-webp,node-red,pi,uppy,vite,webpack}; do
+for name in purejsimage @purejsimage/{ai-sdk,astro,express,jimp-webp,just-bash,node-red,pi,uppy,vite,webpack}; do
   npm trust github "$name" --file release.yml --repo PureJsImage/PureJsImage --env npm --allow-stage-publish --yes
   sleep 2
 done

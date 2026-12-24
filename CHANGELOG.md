@@ -13,6 +13,9 @@ All notable changes to PureJsImage are documented in this file.
 - Let agents look at TIFF, PDF, PSD and scientific files with [@purejsimage/pi](packages/pi/README.md) for the Pi coding agent and
   [@purejsimage/ai-sdk](packages/ai-sdk/README.md) for the Vercel AI SDK. Each package installs separately. The core still has
   no dependencies.
+- Give agents in a [just-bash](https://github.com/vercel-labs/just-bash) sandbox the command `purejsimage` with
+  [@purejsimage/just-bash](packages/just-bash/README.md). `runCommand` from `purejsimage/command` runs `inspect`, `view`, `text`
+  and `convert` on the files of any other shell, also in browsers.
 - [Install PureJsImage in an agent sandbox](docs/offline-install.md) that has no network later. A script checks the version and
   the hash, and there are files for Docker, Dev Containers, Copilot, Claude Code, Codex, Vercel, Daytona and E2B.
 - A guide and a tested example that [draw a PDF page in a Cloudflare Worker](docs/cloudflare-pdf-page.md), with the memory and

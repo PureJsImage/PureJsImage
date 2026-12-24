@@ -64,6 +64,7 @@ Each one installs PureJsImage.
 - [@purejsimage/astro](https://purejsimage.com/integrations/astro.md): serve thumbnails
 - [@purejsimage/pi](https://purejsimage.com/integrations/pi.md): let the Pi agent look at TIFF, PDF, PSD and scientific files
 - [@purejsimage/ai-sdk](https://purejsimage.com/integrations/ai-sdk.md): a tool for the Vercel AI SDK that shows images and PDF pages to a model
+- [@purejsimage/just-bash](https://purejsimage.com/integrations/just-bash.md): the command `purejsimage` for the just-bash sandbox, to inspect, view and convert images and PDF pages
 
 ## Projects
 

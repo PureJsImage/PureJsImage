@@ -389,8 +389,8 @@ The sizes of Core, Convert and Blocks cover the part that loads first. The code 
 | Node.js | 22 and newer. Tested on 22, 24 and 26. We recommend 26. |
 | Browsers | Current Chromium, Firefox and WebKit, with the same imports. `purejsimage/browser` is the explicit browser entry. [Workers and one-file pages](https://github.com/PureJsImage/PureJsImage/blob/main/docs/browser-support.md) |
 | AWS Lambda | No layer or native build. [Run a handler locally](https://purejsimage.com/recipes/lambda.md) · [ZIP example](https://purejsimage.com/blog/sharp-aws-lambda/) |
-| Dependencies | The first-party TypeScript codecs have no runtime dependency tree, native addon or system executable. |
-| Memory | Many operations process rows, strips, tiles or regions to avoid source-sized RGBA buffers. Some need the full image. [How a JPEG resize reuses memory](https://purejsimage.com/#memory-model) |
+| Dependencies | No runtime dependencies, native addons or system programs. |
+| Memory | Many operations keep only rows, strips, tiles or regions. Some need the full image. [How a JPEG resize reuses memory](https://purejsimage.com/#memory-model) |
 | WASM | Optional accelerators. You import and register them yourself. The default TypeScript path never loads them. [Setup](https://purejsimage.com/api/#wasm-acceleration) |
 | Stability | Public APIs are before 1.0 and can still change. [Changelog](https://github.com/PureJsImage/PureJsImage/blob/main/CHANGELOG.md) · [Roadmap](https://github.com/PureJsImage/PureJsImage/blob/main/ROADMAP.md) |
 
@@ -413,7 +413,7 @@ The sizes of Core, Convert and Blocks cover the part that loads first. The code 
 
 ## Integrations
 
-Each [integration](https://purejsimage.com/integrations/) installs PureJsImage automatically.
+Each [integration](https://purejsimage.com/integrations/) installs PureJsImage.
 
 | Guide | Install |
 | --- | --- |
@@ -426,6 +426,7 @@ Each [integration](https://purejsimage.com/integrations/) installs PureJsImage a
 | [Astro · Serve thumbnails](https://purejsimage.com/integrations/astro/) | `npm install astro @astrojs/node @purejsimage/astro` |
 | [Pi · Look at TIFF and PDF](https://purejsimage.com/integrations/pi/) | `pi install npm:@purejsimage/pi` |
 | [AI SDK · Look at TIFF and PDF](https://purejsimage.com/integrations/ai-sdk/) | `npm install ai @purejsimage/ai-sdk` |
+| [just-bash · Open TIFF and PDF](https://purejsimage.com/integrations/just-bash/) | `npm install just-bash @purejsimage/just-bash` |
 
 ## Compared with other libraries
 

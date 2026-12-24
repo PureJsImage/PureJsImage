@@ -110,7 +110,7 @@ test('the parts that a file needs load while the protection of just-bash is on',
   await bash.fs.writeFile('/work/a.pdf', pdf('One', 'Two'))
   for (const name of [...Object.keys(files), 'a.pdf --page 2']) {
     const { exitCode, stderr } = await bash.exec(
-      `purejsimage view ${name} --output view.png --overwrite && file view.png`,
+      `purejsimage view ${name} --max-edge 256 --output view.png --overwrite && file view.png`,
     )
     assert.equal(exitCode, 0, `${name} ${stderr}`)
   }

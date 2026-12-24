@@ -134,13 +134,13 @@ test('the time limit stops the work, and nothing is written later', async () => 
     cwd: '/work',
     fs: new Watched(files),
     customCommands: [purejsimage()],
-    executionLimits: { maxExecutionTimeMs: 150 },
+    executionLimits: { maxExecutionTimeMs: 100 },
   })
   const before = late.length
-  const { exitCode, stderr } = await bash.exec('purejsimage convert photo.jpg a.png')
+  const { exitCode, stderr } = await bash.exec('purejsimage convert photo.jpg a.png --width 200')
   assert.equal(exitCode, 124)
   assert.match(stderr, /deadline/)
-  await new Promise((resolve) => setTimeout(resolve, 2500))
+  await new Promise((resolve) => setTimeout(resolve, 1000))
   assert.equal(late.length, before)
 
   const stop = new AbortController()

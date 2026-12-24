@@ -98,4 +98,15 @@ export const integrations = [
     alternative: 'Draw a PDF page in your own code',
     keywords: 'vercel ai tool agent purejsimage_look imageTools vision multimodal',
   },
+  {
+    slug: 'just-bash',
+    published: false,
+    title: 'Open images and PDF pages in just-bash',
+    description:
+      'Give an agent in the just-bash sandbox a command that inspects, views, crops and converts images and PDF pages. It reads and writes only the files of the sandbox.',
+    runtime: 'just-bash 3.6',
+    guide: '/cli/',
+    alternative: 'Use the command line on your computer',
+    keywords: 'sandbox shell bash agent virtual filesystem bash-tool eve flue command',
+  },
 ] as const

@@ -22,6 +22,7 @@ export const integrations: readonly Chapter[] = [
           { href: '/integrations/astro/', label: 'Serve JPEG thumbnails on demand in Astro' },
           { href: '/integrations/pi/', label: 'Let the Pi agent look at TIFF, PDF and PSD files' },
           { href: '/integrations/ai-sdk/', label: 'Show images and PDF pages with the AI SDK' },
+          { href: '/integrations/just-bash/', label: 'Open images and PDF pages in just-bash' },
         ],
       },
       {
