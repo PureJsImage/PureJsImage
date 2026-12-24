@@ -43,7 +43,7 @@ const usage = {
   view: {
     line: 'view FILE: a picture to look at, what it hides, and the way back to pixels of the file',
     commands: [
-      'view FILE|URL [--fonts DIR|none] [--zoom X,Y,W,H] [--for MODEL | --max-edge N --max-tokens N] [--range MIN,MAX] [--background #RRGGBB] [--output NEW.png|NEW.jpg] [--overwrite] [--dataset N | --page N] [--at AXIS=N] [--channel N|NAME] [--frame N] [--component N] [--axes X,Y] [--kind mask|labels] [--stored] [--reader ID] [--limits FILE]',
+      'view FILE|URL [--fonts DIR|none] [--zoom X,Y,W,H] [--for MODEL | --max-edge N --max-tokens N] [--range auto|MIN,MAX] [--background #RRGGBB] [--output NEW.png|NEW.jpg] [--overwrite] [--dataset N | --page N] [--at AXIS=N] [--channel N|NAME] [--frame N] [--component N] [--axes X,Y] [--kind mask|labels] [--stored] [--reader ID] [--limits FILE]',
     ],
     examples: [
       'purejsimage view plan.tif',
@@ -150,7 +150,7 @@ const usage = {
   preview: {
     line: 'preview FILE --output NEW.png: a small picture of any image or plane',
     commands: [
-      `preview FILE|URL [--fonts DIR|none] --output NEW.png|NEW.jpg ${selectionFlags} [--region X,Y,W,H] [--width W] [--height H] [--palette NAME] [--range MIN,MAX] [--quality Q] [--contact-sheet [--axis ID] [--count N]]`,
+      `preview FILE|URL [--fonts DIR|none] --output NEW.png|NEW.jpg ${selectionFlags} [--region X,Y,W,H] [--width W] [--height H] [--palette NAME] [--range auto|MIN,MAX] [--quality Q] [--contact-sheet [--axis ID] [--count N]]`,
     ],
     examples: [
       'purejsimage preview hela-z.gsf --output surface.png',

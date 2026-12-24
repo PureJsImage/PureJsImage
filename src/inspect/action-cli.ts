@@ -59,6 +59,7 @@ function palette(value: string): ScientificPalette {
 }
 
 function displayRange(value: string) {
+  if (value === 'auto') return value
   const [low, high] = pair(value, 'range')
   return [Number(low), Number(high)] as const
 }

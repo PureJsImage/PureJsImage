@@ -11,6 +11,7 @@ import {
   type Step,
   under,
   wholeArea,
+  windowOf,
   withoutObjects,
 } from '../step.ts'
 import { orient, type Turn } from './orient.ts'
@@ -130,6 +131,7 @@ export function turned(context: Context, step: Step, key: string, turn: Turn): S
   const height = swap ? image.width : image.height
   return {
     ...rest,
+    ...windowOf(step),
     image: ownImage(context, {
       ...withoutTiles(image),
       key,

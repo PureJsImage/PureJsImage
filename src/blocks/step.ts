@@ -10,6 +10,7 @@ import type {
   ScientificComponentKind,
   ScientificConversion,
 } from '../scientific/dataset.ts'
+import type { DisplayWindow } from '../scientific/sample-display.ts'
 import { type Inside, stepFailure } from './definitions.ts'
 import type { LookPicture } from './results/look.ts'
 import type { Finding, Reads } from './shared/findings.ts'
@@ -103,6 +104,8 @@ export interface Step {
   readonly layout: Layout
   /** Known black and white of each component. Omitted for measured samples. */
   readonly ranges?: readonly Range[]
+  /** Black and white of the file for these samples. Pictures use it when no range is chosen. */
+  readonly window?: DisplayWindow
   /** The table of the last step that measures. */
   readonly table?: EngineValue<Table>
   /** What the last step that measures found beside its numbers, for the report. */
@@ -390,8 +393,17 @@ export function withoutObjects(step: Step) {
     runs: _runs,
     measured: _measured,
     smaller: _smaller,
+    window: _window,
     ...rest
   } = step
+  return rest
+}
+
+/** The window of a step, for a step with the same kind of values. */
+export const windowOf = ({ window }: Step): Pick<Step, 'window'> => (window ? { window } : {})
+
+/** Forget the window, because a range was chosen. */
+export function withoutWindow({ window: _window, ...rest }: Step): Step {
   return rest
 }
 
@@ -422,6 +434,7 @@ export function cut(context: Context, step: Step, key: string, area: Area): Step
   const [across, down] = layout.axes
   return {
     ...rest,
+    ...windowOf(step),
     image: {
       ...ownImage(context, {
         ...shape,

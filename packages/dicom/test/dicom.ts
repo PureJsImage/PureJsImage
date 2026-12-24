@@ -7,6 +7,11 @@ import { pixelsOf, same, sha256 } from '../../shared/test/pixels.ts'
 
 const file = (name: string) => new URL(name, import.meta.url).pathname
 const frames = file('frames.dcm')
+/** PureJsImage 0.30.0 reads no color frames, and it uses no windows and no color tables itself. */
+const old = await openDicom(file('color.dcm')).then(
+  (dicom) => dicom.close(),
+  ({ message }) => String(message),
+)
 
 async function open(t: TestContext, ...args: Parameters<typeof openDicom>) {
   const dicom = await openDicom(...args)
@@ -89,9 +94,11 @@ test('a window gives the picture of pydicom', async (t) => {
   assert.equal(bone.notes[0], 'Shown with window center 600 and width 2800.')
 
   const first = await dicom.toImage(2)
-  assert.equal(
-    first.notes[0],
-    'Shown with window center 40 and width 400, the first window of the file.',
+  assert.match(
+    first.notes.join('\n'),
+    old
+      ? /^Shown with window center 40 and width 400, the first window of the file\./
+      : /^Values from -160 to 239 HU are .+ first of 2 windows of the file, with center 40 and width 400\./,
   )
   same(first.bytes, (await dicom.toImage(2, { window: { center: 40, width: 400 } })).bytes)
   const core = await convert(frames, { at: { frame: 2 }, range: [-160, 239], format: 'png' })
@@ -118,20 +125,53 @@ test('a window of width 1 is a step', async (t) => {
 })
 
 test('special files are right or say what is missing', async (t) => {
-  const curve = await (await open(t, file('sigmoid.dcm'))).toImage(0)
-  assert.match(curve.notes.join(), /SIGMOID curve\. The picture uses a straight line/)
+  const sigmoid = await open(t, file('sigmoid.dcm'))
+  const curve = await sigmoid.toImage(0)
+  const straight = /SIGMOID curve\. The picture uses a straight line/
+  if (old) assert.match(curve.notes.join(), straight)
+  else {
+    // make-files.py prints this for apply_windowing of pydicom.
+    const expected = [2.8, 3.41, 4.16, 5.06, 6.15, 7.47, 9.07, 10.99, 13.3, 16.06, 9.07, 10.99]
+    assert(near((await pixelsOf(curve.bytes)).data, expected))
+  }
+  // A window that is chosen is a range for the library.
+  const [window] = sigmoid.windows
+  assert(window)
+  assert.match((await sigmoid.toImage(0, { window })).notes.join(), straight)
   const table = await open(t, file('table.dcm'))
-  assert.equal(table.frames[0]?.window, undefined)
-  const { notes } = await table.toImage(0)
-  assert.match(notes.join(), /has a table for its values\. It is not applied/)
-  assert.doesNotMatch(notes.join(), /window center/)
+  assert.equal(table.frames[0]?.window?.center, old ? undefined : 8)
+  const missing = /has a table for its values\. It is not applied/
+  const applied = /This picture uses the values from the value table of the file/
+  assert.match((await table.toImage(0)).notes.join(), old ? missing : applied)
+  assert.match((await table.toImage(0, { range: [0, 2000] })).notes.join(), missing)
   const own = await open(t, file('own-windows.dcm'))
   assert.deepEqual([own.frames.length, own.windows], [2, []])
-  assert.match((await own.toImage(1)).notes.join(), /Each frame has its own window/)
+  const centers = own.frames.map(({ window }) => window?.center)
+  assert.deepEqual(centers, old ? [undefined, undefined] : [100, 200])
+  assert.match(
+    (await own.toImage(1)).notes.join(),
+    old ? /Each frame has its own window, and .+ Update it/ : /with center 200 and width 100/,
+  )
+})
+
+test('color frames and palettes keep their colors, or the error says why not', async (t) => {
   const palette = await open(t, file('palette.dcm'))
-  await assert.rejects(palette.toImage(0), /color palette that is not read/)
   assert.deepEqual([...(await palette.values(0)).data.slice(0, 5)], [0, 1, 2, 3, 0])
-  await assert.rejects(openDicom(file('color.dcm')), /Samples per Pixel 3 is unsupported/)
+  if (old) {
+    assert.match(old, /Samples per Pixel 3 is unsupported/)
+    await assert.rejects(palette.toImage(0), /color palette that is not read/)
+    return
+  }
+  const { data } = await pixelsOf((await palette.toImage(0)).bytes)
+  assert.deepEqual([...data.slice(0, 12)], [255, 0, 0, 0, 255, 0, 0, 0, 255, 156, 78, 0])
+  const color = await open(t, file('color.dcm'))
+  assert.deepEqual([color.tags.PhotometricInterpretation, color.windows], ['RGB', []])
+  const picture = await color.toImage(0)
+  const ramp = Array.from({ length: 240 }, (_, i) =>
+    i % 3 === 0 ? 25 * ((i / 3) % 10) : i % 3 === 1 ? 30 * Math.floor(i / 30) : 77,
+  )
+  assert.deepEqual([...(await pixelsOf(picture.bytes)).data], ramp)
+  assert.deepEqual([...(await color.values(0)).data], ramp)
 })
 
 test('dicomToImages converts the chosen frames one by one', async () => {

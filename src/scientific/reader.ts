@@ -1,7 +1,13 @@
 import type { AbortOptions } from '../abort.ts'
 import { combineAbortSignals, throwIfAborted } from '../abort.ts'
 import type { asPicture, PictureOf } from '../codec.ts'
-import { failureCode, invalidInput, limitExceeded, unsupportedFormat } from '../errors.ts'
+import {
+  failureCode,
+  ImageError,
+  invalidInput,
+  limitExceeded,
+  unsupportedFormat,
+} from '../errors.ts'
 import type { EvidenceContext } from '../evidence.ts'
 import {
   bindImageSourceSignal,
@@ -708,6 +714,7 @@ export class ScientificReaderRegistry {
       readonly registered: RegisteredReader
       readonly result: ScientificProbeResult
     }[] = []
+    let cutOff: ImageError | undefined
     await withSourceSession(probeContext.primary.source, async () => {
       let candidates = this.#readers
       if (candidates.length > limits.maxReaders) {
@@ -728,15 +735,23 @@ export class ScientificReaderRegistry {
       for (const registered of candidates) {
         throwIfAborted(probeContext.signal)
         budget.admitReader()
-        const result = normalizeProbeResult(
-          await registered.implementation.probe(probeContext),
-          registered.descriptor,
-        )
-        results.push(Object.freeze({ registered, result }))
+        try {
+          const result = normalizeProbeResult(
+            await registered.implementation.probe(probeContext),
+            registered.descriptor,
+          )
+          results.push(Object.freeze({ registered, result }))
+        } catch (error) {
+          // The first bytes of a DICOM file can hold a TIFF header that leads nowhere.
+          if (!(error instanceof ImageError) || error.code !== 'TRUNCATED_INPUT') throw error
+          cutOff ??= error
+        }
       }
     })
     let top = 0
     for (const { result } of results) top = Math.max(top, result.confidence)
+    // Only a reader that is sure makes up for the one that found the end of the file too early.
+    if (cutOff && top < 0.9) throw cutOff
     if (top === 0) throw unsupportedFormat('No registered scientific reader matched the resource')
     const matches = results.filter(({ result }) => result.confidence === top)
     if (matches.length !== 1) {

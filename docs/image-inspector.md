@@ -128,7 +128,9 @@ beside `heights.npy` for the shape, axis order, origin, steps, units and
 missing-value information. The sidecar may include labels from the source.
 
 The display normally uses the first and 99th percentiles of a bounded
-sample. Check `display` for the actual range, method and units. A constant
+sample. With a version after 0.30.0, a gray DICOM frame uses the first window
+of the file, `notes` names it, and `--range auto` measures the values instead.
+Check `display` for the actual range, method and units. A constant
 field gets a wider range. Missing cells display as black. An entirely
 invalid selection has no useful preview. A point with `valid: false`
 must be excluded from calculations. A dataset can state several missing

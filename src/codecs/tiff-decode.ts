@@ -5,4 +5,5 @@ export {
   preserveTiffMetadata,
   readTiffDocument,
   readTiffMetadata,
+  tiffPageSizes,
 } from './tiff-read.ts'

@@ -67,17 +67,20 @@ own = Sequence([own_window(100), own_window(200)])
 enhanced_mr = '1.2.840.10008.5.1.4.1.1.4.1'
 write('own-windows.dcm', stack[:2], 'MONOCHROME2', 'MR', enhanced_mr, PerFrameFunctionalGroupsSequence=own)
 colors = {f'{name}PaletteColorLookupTableDescriptor': [4, 0, 16] for name in ('Red', 'Green', 'Blue')}
-colors |= {f'{name}PaletteColorLookupTableData': bytes(8) for name in ('Red', 'Green', 'Blue')}
+# Red, green, blue and a dark orange.
+shades = {'Red': [65535, 0, 0, 40000], 'Green': [0, 65535, 0, 20000], 'Blue': [0, 0, 65535, 0]}
+colors |= {f'{name}PaletteColorLookupTableData': np.array(table, '<u2').tobytes() for name, table in shades.items()}
 palette = (np.arange(80, dtype='uint8') % 4).reshape(8, 10)
 write('palette.dcm', palette, 'PALETTE COLOR', 'US', '1.2.840.10008.5.1.4.1.1.6.1', **colors)
-write('color.dcm', np.zeros((8, 10, 3), 'uint8'), 'RGB', 'US', '1.2.840.10008.5.1.4.1.1.6.1')
+ramp = np.stack([25 * np.indices((8, 10))[1], 30 * np.indices((8, 10))[0], np.full((8, 10), 77)], axis=2)
+write('color.dcm', ramp.astype('uint8'), 'RGB', 'US', '1.2.840.10008.5.1.4.1.1.6.1')
 
-for name in ('frames.dcm', 'white-is-zero.dcm'):
+for name in ('frames.dcm', 'white-is-zero.dcm', 'sigmoid.dcm'):
     file = dcmread(folder / name)
     values = np.atleast_3d(apply_rescale(file.pixel_array, file))
     print(name, 'values', hashlib.sha256(values.astype('float32').tobytes()).hexdigest())
     for index in range(len(file.WindowCenter) if name == 'frames.dcm' else 1):
         shown = apply_windowing(values, file, index)
-        low, high = {'frames.dcm': (-33792, 31743)}.get(name, (0, 65535))
+        low, high = {'frames.dcm': (-33792, 31743), 'sigmoid.dcm': (-32768, 32767)}.get(name, (0, 65535))
         gray = (shown - low) / (high - low) * 255
         print(name, 'window', index, shown.min(), shown.max(), np.round(gray.reshape(-1)[:30], 2).tolist())

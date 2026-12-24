@@ -114,8 +114,8 @@ await writeFile('spots.webp', outlined.bytes)
 ```
 
 Colors keep their channels in `file()` and `look()`. Any other image shows its first component in
-gray. Measured samples have no fixed black and white, so percentiles 1 and 99 set the range, unless
-you pass `range: [black, white]`.
+gray. Percentiles 1 and 99 of measured samples become black and white, or after 0.30.0 a DICOM
+window. `range: [black, white]` sets them.
 
 ## Check a result
 

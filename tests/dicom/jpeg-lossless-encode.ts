@@ -107,30 +107,37 @@ export const encodeJpegLosslessGray = (
     readonly precision?: number
     readonly selection?: number
     readonly restartInterval?: number
+    /** Interleaved samples of a pixel. */
+    readonly components?: 1 | 3
   }> = {},
 ): Uint8Array => {
+  const components = options.components ?? 1
   const precision = options.precision ?? 8
   const selection = options.selection ?? 1
   const restartInterval = options.restartInterval ?? 0
-  if (samples.length !== width * height) throw new Error('lossless JPEG sample count is invalid')
+  if (samples.length !== width * height * components)
+    throw new Error('lossless JPEG sample count is invalid')
   const header: number[] = [0xff, 0xd8, 0xff, 0xc4]
   const tableBytes = [0, ...losslessDcCounts, ...losslessDcValues]
   writeUint16(header, tableBytes.length + 2)
   header.push(...tableBytes)
   header.push(0xff, 0xc3)
-  writeUint16(header, 11)
+  writeUint16(header, 8 + 3 * components)
   header.push(precision)
   writeUint16(header, height)
   writeUint16(header, width)
-  header.push(1, 1, 0x11, 0)
+  header.push(components)
+  for (let id = 1; id <= components; id++) header.push(id, 0x11, 0)
   if (restartInterval > 0) {
     header.push(0xff, 0xdd)
     writeUint16(header, 4)
     writeUint16(header, restartInterval)
   }
   header.push(0xff, 0xda)
-  writeUint16(header, 8)
-  header.push(1, 1, 0, selection, 0, 0)
+  writeUint16(header, 6 + 2 * components)
+  header.push(components)
+  for (let id = 1; id <= components; id++) header.push(id, 0)
+  header.push(selection, 0, 0)
 
   const codes = huffmanCodes(losslessDcCounts, losslessDcValues)
   const writer = new BitWriter()
@@ -139,24 +146,26 @@ export const encodeJpegLosslessGray = (
   let restart = 0
   let restartLine = true
   for (let index = 0; index < samples.length; index += 1) {
-    const x = index % width
-    const y = Math.floor(index / width)
-    if (restartInterval > 0 && samplesSinceRestart === restartInterval) {
+    const pixel = Math.floor(index / components)
+    const x = pixel % width
+    const y = Math.floor(pixel / width)
+    const above = index - width * components
+    if (restartInterval > 0 && samplesSinceRestart === restartInterval * components) {
       writer.marker(0xd0 + (restart & 7))
       restart += 1
       samplesSinceRestart = 0
       restartLine = true
     }
     let predicted: number
-    if (samplesSinceRestart === 0) predicted = firstPredictor
-    else if (restartLine || y === 0) predicted = samples[index - 1] ?? 0
-    else if (x === 0) predicted = samples[index - width] ?? 0
+    if (samplesSinceRestart < components) predicted = firstPredictor
+    else if (restartLine || y === 0) predicted = samples[index - components] ?? 0
+    else if (x === 0) predicted = samples[above] ?? 0
     else {
       predicted = predict(
         selection,
-        samples[index - 1] ?? 0,
-        samples[index - width] ?? 0,
-        samples[index - width - 1] ?? 0,
+        samples[index - components] ?? 0,
+        samples[above] ?? 0,
+        samples[above - components] ?? 0,
       )
     }
     let diff = (samples[index] ?? 0) - predicted

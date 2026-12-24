@@ -31,6 +31,7 @@ import {
   stepKey,
   under,
   wholeArea,
+  windowOf,
   withoutObjects,
 } from '../step.ts'
 import {
@@ -352,6 +353,7 @@ export function shrink(input: Step, values: OperationJsonObject, context: Contex
   const { ranges, ...rest } = withoutObjects(input)
   const result = {
     ...rest,
+    ...(kind === 'values' ? windowOf(input) : {}),
     layout: newLayout,
     notes: [...input.notes, ...digitsNote(image, context)],
   }

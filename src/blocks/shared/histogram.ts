@@ -219,22 +219,24 @@ export const opaque = (type: EngineImage['type']): Range =>
 
 /**
  * Black and white of each component, one pair after the other. `wanted` is a pair in the unit of
- * the samples, or `auto` to measure them. Without it, measured samples are measured, and all others
- * have the range of their type.
+ * the samples, or `auto` to measure them. Without it, a picture has the window of the file. Other
+ * measured samples are measured, and all others have the range of their type.
  */
 export function rangeOf(
   context: Context,
-  { image, components, ranges }: Step,
+  { image, components, ranges, window }: Step,
   wanted?: OutputOptions['range'],
 ) {
   const { kind, type } = image
-  const key = `${image.key}:range${wanted ? ` ${wanted}` : ''}`
+  const own = !wanted && kind === 'values' ? window : undefined
+  const key = `${image.key}:range${own ? ` of the file ${own.range}` : wanted ? ` ${wanted}` : ''}`
   const fixed = (pairs: readonly Range[]) =>
     derived(context, key, [], () => Float64Array.from(pairs.flat()))
   /** One pair for all components, but not for the opacity. */
   const each = (range: Range) =>
     components.map((item, i) => (item.kind === 'alpha' ? (ranges?.[i] ?? opaque(type)) : range))
   if (wanted && wanted !== 'auto') return fixed(each(wanted))
+  if (own) return fixed(each(own.range))
   // Numbered objects have colors of their own.
   if (kind === 'labels') return fixed([[0, 1]])
   if (ranges && (!wanted || kind === 'mask')) return fixed(ranges)

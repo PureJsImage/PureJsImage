@@ -64,7 +64,7 @@ function paintNumbers({ data, width, height, stride }: Tile, output: Uint8Array)
  * component, or white and black in a file where 0 is white.
  */
 export function painter(step: Step, look: Look = {}) {
-  const { image, components } = step
+  const { image, components, window } = step
   const channels = shownChannels(step, look)
   // The marker of a file is a value, and an opacity can have the same number.
   const missing: readonly Markers[] = components.map(({ kind, missing }) =>
@@ -72,6 +72,7 @@ export function painter(step: Step, look: Look = {}) {
   )
   const plain =
     missing.every((markers) => !markers.length) &&
+    !window?.curve &&
     !components.some((item) => item.whiteIsZero || item.grayCurve)
   const { palette } = look
   const behind = colorOf(look.background ?? '#000000')
@@ -97,7 +98,8 @@ export function painter(step: Step, look: Look = {}) {
     // The colors of a palette follow the numbers.
     const reversed = !palette && components[channel]?.whiteIsZero
     const black = reversed ? high : low
-    const curve = !palette ? components[channel]?.grayCurve : undefined
+    const own = channel ? undefined : window?.curve
+    const curve = palette ? undefined : (own ?? components[channel]?.grayCurve)
     const last = curve ? curve.length - 1 : 255
     const scale = last / (reversed ? low - high : high - low)
     const shown = (value: number) => {

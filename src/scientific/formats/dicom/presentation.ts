@@ -1,4 +1,5 @@
-import { invalidInput } from '../../../errors.ts'
+import { ImageError, invalidInput } from '../../../errors.ts'
+import type { DisplayWindow } from '../../sample-display.ts'
 import { dicomTag } from './constants.ts'
 import {
   type DicomElement,
@@ -6,6 +7,7 @@ import {
   decodeDicomText,
   findDicomElement,
 } from './elements.ts'
+import { type DicomLookupTable, dicomLookupTable } from './lookup-table.ts'
 
 export type DicomVoiLutFunction = 'LINEAR' | 'LINEAR_EXACT' | 'SIGMOID'
 
@@ -22,6 +24,16 @@ export interface DicomVoiPreset {
   readonly explanation?: string
   readonly function: DicomVoiLutFunction
 }
+
+/** What a file says about the grays of its values. */
+export interface DicomVoi {
+  readonly presets?: readonly DicomVoiPreset[]
+  readonly table?: DicomLookupTable
+  /** A window or a table that nobody can use. */
+  readonly damaged?: true
+}
+
+const lutTags = { descriptor: dicomTag.lutDescriptor, data: dicomTag.lutData }
 
 const singleDecimal = (bytes: Uint8Array, label: string): number => {
   const values = decodeDicomDecimalStrings(bytes, label)
@@ -89,18 +101,16 @@ export const parseDicomStoredValueTransform = (
 export const parseDicomVoiPresets = (
   elements: readonly DicomElement[],
 ): readonly DicomVoiPreset[] | undefined => {
-  const centerBytes = findDicomElement(elements, dicomTag.windowCenter)?.value
-  const widthBytes = findDicomElement(elements, dicomTag.windowWidth)?.value
-  const explanationBytes = findDicomElement(elements, dicomTag.windowCenterWidthExplanation)?.value
-  const functionBytes = findDicomElement(elements, dicomTag.voiLutFunction)?.value
-  if (centerBytes === undefined && widthBytes === undefined) {
-    if (explanationBytes !== undefined || functionBytes !== undefined) {
-      throw invalidInput(
-        'DICOM Window explanation or VOI LUT Function is present without Window Center and Width',
-      )
-    }
-    return undefined
+  // A file can hold these attributes without a value.
+  const bytesOf = (tag: number) => {
+    const value = findDicomElement(elements, tag)?.value
+    return value?.length ? value : undefined
   }
+  const centerBytes = bytesOf(dicomTag.windowCenter)
+  const widthBytes = bytesOf(dicomTag.windowWidth)
+  const explanationBytes = bytesOf(dicomTag.windowCenterWidthExplanation)
+  const functionBytes = bytesOf(dicomTag.voiLutFunction)
+  if (centerBytes === undefined && widthBytes === undefined) return undefined
   if (centerBytes === undefined || widthBytes === undefined) {
     throw invalidInput('DICOM Window Center and Window Width must be paired')
   }
@@ -110,11 +120,9 @@ export const parseDicomVoiPresets = (
     throw invalidInput('DICOM Window Center and Window Width counts do not match')
   }
   const voiFunction = parseVoiLutFunction(functionBytes)
-  const explanations =
-    explanationBytes === undefined ? undefined : splitDicomStringValues(explanationBytes)
-  if (explanations !== undefined && explanations.length !== centers.length) {
-    throw invalidInput('DICOM Window Center & Width Explanation count does not match Window Center')
-  }
+  const words = explanationBytes && splitDicomStringValues(explanationBytes)
+  // Nobody can tell which window a missing explanation belongs to.
+  const explanations = words?.length === centers.length ? words : undefined
   const presets: DicomVoiPreset[] = []
   for (let index = 0; index < centers.length; index += 1) {
     const center = centers[index]
@@ -134,6 +142,39 @@ export const parseDicomVoiPresets = (
     )
   }
   return Object.freeze(presets)
+}
+
+/** The windows and the VOI LUT of a file or of one frame. A damaged one never refuses the file. */
+export const parseDicomVoi = (
+  elements: readonly DicomElement[],
+  signed: boolean,
+): DicomVoi | undefined => {
+  let presets: readonly DicomVoiPreset[] | undefined
+  let damaged = false
+  try {
+    presets = parseDicomVoiPresets(elements)
+  } catch (error) {
+    if (!(error instanceof ImageError)) throw error
+    damaged = true
+  }
+  const [item] = findDicomElement(elements, dicomTag.voiLutSequence)?.sequence?.items ?? []
+  const table = item && dicomLookupTable(item.elements, lutTags, signed)
+  if (item && !table) damaged = true
+  if (!presets && !table && !damaged) return
+  return {
+    ...(presets ? { presets } : {}),
+    ...(table ? { table } : {}),
+    ...(damaged ? { damaged } : {}),
+  }
+}
+
+/** The Modality LUT, which gives a value to each stored number. */
+export const parseDicomModalityTable = (
+  elements: readonly DicomElement[],
+  signed: boolean,
+): DicomLookupTable | undefined => {
+  const [item] = findDicomElement(elements, dicomTag.modalityLutSequence)?.sequence?.items ?? []
+  return item && dicomLookupTable(item.elements, lutTags, signed)
 }
 
 export const applyDicomModalityTransform = (
@@ -201,4 +242,93 @@ export const dicomVoiPresetsEqual = (
     }
   }
   return true
+}
+
+const tablesEqual = (left?: DicomLookupTable, right?: DicomLookupTable): boolean =>
+  left === right ||
+  (left?.first === right?.first &&
+    left?.highest === right?.highest &&
+    left?.entries.length === right?.entries.length &&
+    left?.entries.every((entry, i) => entry === right?.entries[i]) === true)
+
+export const dicomVoiEqual = (left?: DicomVoi, right?: DicomVoi): boolean =>
+  left === right ||
+  (left?.damaged === right?.damaged &&
+    dicomVoiPresetsEqual(left?.presets ?? [], right?.presets ?? []) &&
+    tablesEqual(left?.table, right?.table))
+
+/** One for all when they are equal, and all of them otherwise. */
+export const commonDicomVoi = (
+  all: readonly (DicomVoi | undefined)[],
+): readonly (DicomVoi | undefined)[] =>
+  all.every((one) => dicomVoiEqual(one, all[0])) ? all.slice(0, 1) : all
+
+/** Steps of a sigmoid window. They lie closer together than 16 bits of gray need. */
+const curveSteps = 4096
+
+/** The first window of a file, or its VOI LUT, as the range and the grays of a picture. */
+export const dicomDisplayWindow = (
+  { presets = [], table }: DicomVoi,
+  {
+    modality,
+    inverted,
+    of,
+  }: {
+    /** The window is about what this table gives, and the picture is made from stored numbers. */
+    readonly modality: DicomLookupTable | undefined
+    /** MONOCHROME1 shows small values bright. */
+    readonly inverted: boolean
+    /** `the file` or `this frame`. */
+    readonly of: string
+  },
+): DisplayWindow | undefined => {
+  const [preset] = presets
+  if (!preset && !table) return
+  /** Equal steps from the first to the last value. */
+  const curveOf = (steps: number, grayAt: (step: number) => number) => {
+    const curve = Uint8Array.from({ length: steps }, (_, i) => Math.round(grayAt(i)))
+    // The picture counts from white down when small values are bright.
+    return inverted ? curve.reverse().map((gray) => 255 - gray) : curve
+  }
+  const last = (table?.entries.length ?? 1) - 1
+  const grayOf = (value: number) => {
+    if (preset) return applyDicomVoiWindow(value, preset)
+    const { first = 0, entries, highest = 1 } = table ?? {}
+    const entry = entries?.[Math.max(0, Math.min(last, Math.round(value) - first))] ?? 0
+    return (Math.min(entry, highest) / highest) * 255
+  }
+  const text = preset
+    ? `This is the ${presets.length > 1 ? `first of ${presets.length} windows` : 'window'} of ${of}, with center ${preset.center} and width ${preset.width}${preset.function === 'SIGMOID' ? ' and a sigmoid curve' : ''}.`
+    : `The grays come from the lookup table of ${of}.`
+  const whole = ({ first, entries: { length } }: DicomLookupTable) =>
+    [first, first + Math.max(1, length - 1)] as const
+  if (modality)
+    return {
+      range: whole(modality),
+      curve: curveOf(modality.entries.length, (i) => grayOf(modality.entries[i] ?? 0)),
+      text: `${text} This picture uses the values from the value table of the file.`,
+    }
+  if (!preset)
+    return (
+      table && {
+        range: whole(table),
+        curve: curveOf(last + 1, (i) => grayOf(table.first + i)),
+        text,
+      }
+    )
+  const { center, width } = preset
+  if (preset.function === 'SIGMOID') {
+    const reach = 1.6 * width
+    const step = (2 * reach) / (curveSteps - 1)
+    return {
+      range: [center - reach, center + reach],
+      curve: curveOf(curveSteps, (i) => grayOf(center - reach + i * step)),
+      text,
+    }
+  }
+  const exact = preset.function === 'LINEAR_EXACT'
+  const middle = exact ? center : center - 0.5
+  const half = (exact ? width : width - 1) / 2
+  // A width of 1 puts black and white next to each other.
+  return { range: half ? [middle - half, middle + half] : [middle, middle + 0.5], text }
 }
