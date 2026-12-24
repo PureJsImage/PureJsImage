@@ -1,0 +1,48 @@
+sandboxes/install.sh
+  s_aa06af2361168f::t_53d6f632a80901 1-218,221
+  s_aa06af2361168f::t_834488cc9e1f0c 219-220,222-261
+.github/workflows/sandboxes.yml
+  s_aa06af2361168f::t_6f1656482268b0 1-182
+sandboxes/check.sh
+  s_aa06af2361168f::t_c611678808c1ea 1-33
+sandboxes/claude-code/setup.sh
+  s_aa06af2361168f::t_85fd13649ed581 1-18
+sandboxes/codex-cloud/setup.sh
+  s_aa06af2361168f::t_09022e62f32bf4 1-15
+sandboxes/daytona/Dockerfile
+  s_aa06af2361168f::t_db1bf3d37c7608 1-12
+sandboxes/dev-container/devcontainer.json
+  s_aa06af2361168f::t_3562d217bb41d7 1-10
+sandboxes/dev-container/purejsimage/devcontainer-feature.json
+  s_aa06af2361168f::t_61ea5d3d485443 1-21
+sandboxes/dev-container/purejsimage/install.sh
+  s_aa06af2361168f::t_38d6f398c00f9c 1-14
+sandboxes/dev-container/purejsimage/purejsimage.sh
+  s_aa06af2361168f::t_56140bd69bf8a9 1-261
+sandboxes/docker/Dockerfile
+  s_aa06af2361168f::t_bf03490ee4681a 1-12
+sandboxes/e2b/template.ts
+  s_aa06af2361168f::t_22b0af167499dd 1-19
+sandboxes/github-copilot/copilot-setup-steps.yml
+  s_aa06af2361168f::t_e91aff1f8413b6 1-41
+scripts/pin-sandboxes.ts
+  s_aa06af2361168f::t_ce4f2fc2dd7272 1-37
+tests/sandbox-install.test.ts
+  s_aa06af2361168f::t_c20d35838f384a 1-170
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4f7f06328fcad4885c3bed97123a7090a86ab6f7",
+  "prompts": {},
+  "sessions": {
+    "s_aa06af2361168f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "890c9e25-1dd2-43d9-84cc-6d850ad8c09b",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
