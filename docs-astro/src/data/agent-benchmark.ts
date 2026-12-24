@@ -9,6 +9,10 @@ const folder = 'https://github.com/PureJsImage/PureJsImage/blob/main/benchmark/a
 export const evidenceUrl =
   'https://github.com/PureJsImage/PureJsImage/blob/main/docs/architecture/image-programs-evidence.md#agent-test-with-40-tasks'
 
+/** The build that the groups with the new version used. */
+export const tested = 'f7d799040'
+export const testedUrl = `https://github.com/PureJsImage/PureJsImage/commit/${tested}`
+
 interface Attempt {
   readonly group: string
   readonly task: string
@@ -21,6 +25,8 @@ interface Attempt {
   readonly outputTokens: number | null
   readonly turns: number | null
   readonly seconds: number
+  /** The first try ran out of time, and this is the second one. */
+  readonly repeated?: boolean
   /** What an agent installed that was free to choose. */
   readonly chose?: readonly string[]
 }
@@ -45,6 +51,8 @@ const right = (attempts: readonly Attempt[]) =>
   attempts.filter((item) => item.result === 'correct').length
 const share = (attempts: readonly Attempt[]) =>
   `${Math.round((right(attempts) / attempts.length) * 100)}%`
+const used = (attempts: readonly Attempt[]) =>
+  `${attempts.filter((item) => item.used).length} of ${attempts.length}`
 const dollars = (value: number) => `$${value.toFixed(2)}`
 const thousands = (value: number, digits = 0) => `${(value / 1000).toFixed(digits)}k`
 
@@ -68,16 +76,23 @@ function round(run: Run, file: string, every: readonly Named[], kinds: readonly 
     names: groups.map((group) => group.name),
     /** Right answers of one group in percent. */
     share: (group: string) => share(attemptsOf(group)),
+    /** The lowest share of right answers of all groups. */
+    leastShare: `${Math.min(...all.map((attempts) => Number.parseInt(share(attempts), 10)))}%`,
+    used: (group: string) => used(attemptsOf(group)),
+    dollars: (group: string) => dollars(mean(attemptsOf(group).map((item) => item.dollars))),
+    steps: (group: string) => mean(attemptsOf(group).map((item) => item.turns)).toFixed(0),
     nameOf: (group: string) => groups.find((item) => item.id === group)?.name ?? group,
     attempts: sum(all.map((attempts) => attempts.length)),
     rows: [
       line('Right answers', (list) => `${right(list)} of ${list.length} (${share(list)})`),
+      line('Right on the first try', (list) => {
+        return `${right(list.filter((item) => !item.repeated))} of ${list.length}`
+      }),
       line('Wrong answers', count('wrong')),
       line('No answer', count('refused', 'crash')),
-      line('Attempts that ran PureJsImage', (list) => {
-        const used = list.filter((item) => item.used).length
-        return used > 0 ? `${used} of ${list.length}` : '-'
-      }),
+      line('Attempts that ran PureJsImage', (list) =>
+        list.some((item) => item.group !== 'common') ? used(list) : '-',
+      ),
       // The cost of an attempt that ran out of time is not always known.
       line('Mean cost of an attempt', (list) => dollars(mean(list.map((item) => item.dollars)))),
       // An attempt that gives up early is cheap, so also count what one right answer costs.
