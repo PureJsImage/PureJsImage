@@ -175,11 +175,15 @@ it('reads piped bytes and pipes the new file on', async () => {
   expect(JSON.parse(String(inspected.stdout))).toMatchObject({ format: 'PNG' })
   expect((await run(['text', '-'], { stdin: pdf })).stdout).toBe('Figure 3\n')
 
-  // The facts of a conversion say what the file lost, so they go to the error output.
   const piped = await run(['convert', '-', '-', '--format', 'webp'], { stdin: photo })
   expect(piped.exitCode).toBe(0)
   expect(Buffer.from(piped.stdout).subarray(8, 12).toString()).toBe('WEBP')
-  expect(JSON.parse(piped.stderr)).toMatchObject({ output: '-', mimeType: 'image/webp' })
+  expect(piped.stderr).toBe('')
+  // Tell on the error output what the new file lost.
+  const cube = join(fixtures, 'measurement-envi/signal.hdr')
+  const lossy = await run(['convert', cube, '-', '--format', 'png', '--channel', '0'])
+  expect(Buffer.from(lossy.stdout).toString('latin1', 1, 4)).toBe('PNG')
+  expect(JSON.parse(lossy.stderr).changes).not.toHaveLength(0)
   expect([...all.keys()]).toEqual(names)
 
   // A page of a PDF is found by its bytes, because there is no name.

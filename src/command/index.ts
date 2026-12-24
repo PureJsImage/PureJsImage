@@ -103,10 +103,14 @@ export async function runCommand(
     const { answer, notes = [] } = await run(host, args, signal)
     const { stdout, exitCode } = answered(answer, args, host.nameOf)
     const lines = notes.map((note) => `${JSON.stringify(note)}\n`).join('')
-    // Bytes that go to the next command leave no room for the answer.
-    return toPipe()
-      ? { stdout: piped() ?? '', stderr: lines + stdout, exitCode }
-      : { stdout, stderr: lines, exitCode }
+    if (!toPipe()) return { stdout, stderr: lines, exitCode }
+    // The bytes go to the next command. Tell only what the new file lost, or which choice is open.
+    const same =
+      typeof answer === 'object' &&
+      'changes' in answer &&
+      Array.isArray(answer.changes) &&
+      !answer.changes.length
+    return { stdout: piped() ?? '', stderr: same ? '' : lines + stdout, exitCode }
   } catch (error) {
     const unknown =
       'This file cannot be read here. It can be damaged, or need more memory than there is.'
