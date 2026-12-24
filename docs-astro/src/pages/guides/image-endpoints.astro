@@ -97,7 +97,7 @@ curl -fsS -H 'Content-Type: image/jpeg' --data-binary @photo.jpg \\
         <section id="workers">
           <h2>Cloudflare Workers</h2>
           <p>Moving a Sharp resize into a Worker? <a href="/troubleshooting/sharp-cloudflare-workers/">Try the local Worker with a sample JPEG</a>.</p>
-          <p>Already using PureJsImage 0.17.0? <a href="/guides/upgrade-from-0-17/">Compare the same Worker on 0.17.0 and 0.21.0</a> before changing the JPEG size limit.</p>
+          <p>Already using PureJsImage 0.17.0? <a href="/guides/upgrade-from-0-17/">Compare the same Worker on 0.17.0 and newer versions</a> before changing the JPEG size limit.</p>
           <p>Use <code>worker.ts</code> as the <code>main</code> file in <a href="https://github.com/PureJsImage/PureJsImage/blob/main/examples/image-endpoints/wrangler.jsonc">wrangler.jsonc</a>. The <a href="https://developers.cloudflare.com/workers/runtime-apis/handlers/fetch/">fetch handler</a> checks the path and HTTP method before it reads the body.</p>
           <RecipeCode id="endpoint-worker" label="worker.ts" code={worker} />
           <p><a href="https://developers.cloudflare.com/workers/wrangler/commands/workers/">Wrangler runs this example locally</a>. The <a href="https://developers.cloudflare.com/workers/platform/limits/#cpu-time">Workers Free plan allows 10 ms of CPU time per HTTP request</a>. Resizing a photo can exceed that budget. Test the photos and concurrency you expect before choosing a plan.</p>
