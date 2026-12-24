@@ -1,5 +1,5 @@
 import { decide } from './elsewhere.ts'
-import { blur, type Gray, reduce } from './features.ts'
+import { blur, features, type Gray, reduce } from './features.ts'
 import { ambiguous, match, type Result, result, tooLittle } from './match.ts'
 import { verify } from './verify.ts'
 
@@ -172,7 +172,9 @@ export async function isolated(
   if (found?.other) return ambiguous
   if (best && found) return result(p, w, found.best, false)
   if (doubt) return uncertain()
-  if (cutOff(p, paper)) return tooLittle
+  // A piece of an object can be there in another size. With many corners, the search for groups of
+  // corners would have found it.
+  if (cutOff(p, paper) && features(p, 600).count < 100) return tooLittle
   return {
     answer: 'no',
     reason: `No object on the page matches. A copy smaller than ${Math.ceil(28 * zoom)} pixels could be missed.`,

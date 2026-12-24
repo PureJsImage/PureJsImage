@@ -230,7 +230,7 @@ export function rescale(m: Matrix, px: number, py: number, wx: number, wy: numbe
 }
 
 /** The nearest map without a change of size that puts pixels on pixels, if it is close. */
-function snapped({ width, height }: Gray, { a, b, c, d, tx, ty, g, h }: Matrix) {
+export function snapped({ width, height }: Gray, { a, b, c, d, tx, ty, g, h }: Matrix) {
   const unit = (v: number, length: number) => Math.abs(v - Math.round(v)) * length < 2
   if (g || h || !unit(a, width) || !unit(b, height) || !unit(c, width) || !unit(d, height)) return
   const grid = { a: Math.round(a), b: Math.round(b), c: Math.round(c), d: Math.round(d) }
@@ -267,19 +267,6 @@ export function verify(
     exact.quality * fit.matched > fit.quality * exact.matched
     ? exact
     : fit
-}
-
-/**
- * Verifies a position that is probably right to the pixel. An adjustment can bend such a position,
- * so it stays if `enough` blocks are the same, and otherwise the adjustment must fit better. Without
- * `enough`, both pictures have all their pixels, and those of a cut lie on those of the whole.
- */
-export function confirm(part: Gray, whole: Gray, m: Matrix, enough?: number) {
-  const grid = enough ? undefined : snapped(part, m)
-  const fit = verify(part, whole, grid ?? m, false)
-  if (fit.same >= (enough ?? (grid ? 0.97 : 2))) return fit
-  const adjusted = verify(part, whole, m, 'doubtful')
-  return adjusted.quality > fit.quality ? adjusted : fit
 }
 
 // A patch needs six connected blocks. The adjustment moves the edges into place, but it does not turn

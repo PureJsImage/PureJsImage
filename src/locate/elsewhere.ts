@@ -1,6 +1,6 @@
 import { blur, type Gray, reduce } from './features.ts'
 import { around, inverse, type Matrix, moved, point } from './fit.ts'
-import { confirm, type Region, rescale, sample, verify } from './verify.ts'
+import { type Region, rescale, sample, snapped, verify } from './verify.ts'
 
 type Fit = Omit<ReturnType<typeof verify>, 'm'> & { m: Matrix }
 
@@ -13,6 +13,16 @@ const cornersOf = (m: Matrix, { width, height }: Gray) => [
 
 const within = (regions: readonly Region[], x: number, y: number) =>
   regions.some((r) => x >= r.x && y >= r.y && x < r.x + r.width && y < r.y + r.height)
+
+function spread(values: Float64Array) {
+  let a = 0,
+    aa = 0
+  for (const v of values) {
+    a += v
+    aa += v * v
+  }
+  return aa / values.length - (a / values.length) ** 2
+}
 
 /** Takes samples of the part where it lies at `m`, in a view of the whole. */
 function samples(
@@ -61,11 +71,17 @@ function samples(
     }
   // The first samples come from everywhere in the part, so that they can rule out most offsets.
   const order = Uint32Array.from(values.keys()).sort((a, b) => mixed(a) - mixed(b))
+  const first = Float64Array.from(order, (i) => values[i] ?? 0)
+  // On a mostly plain part, they need more samples to see something.
+  const least = spread(first) / 2
+  let few = 32
+  while (few < first.length && spread(first.subarray(0, few)) < least) few *= 2
   return {
     view,
     sx,
     sy,
-    values: Float64Array.from(order, (i) => values[i] ?? 0),
+    values: first,
+    few,
     places: Int32Array.from(order, (i) => places[i] ?? 0),
     // How far the samples can move.
     west: -left,
@@ -78,13 +94,12 @@ type Samples = ReturnType<typeof samples>
 
 /** Correlates the samples with the view at every offset in a rectangle, and lists the peaks. */
 function slide(
-  { view, values, places, west, east, north, south }: Samples,
+  { view, values, few, places, west, east, north, south }: Samples,
   least: number,
   { x, y, reach }: { x: number; y: number; reach: number },
 ) {
   const { data, width } = view,
-    n = values.length,
-    few = 32
+    n = values.length
   const left = Math.max(west, x - reach),
     top = Math.max(north, y - reach)
   const columns = Math.min(east, x + reach) - left + 1,
@@ -106,8 +121,8 @@ function slide(
         aa += q * q
         bb += r * r
         ab += q * r
-        if (i !== few && i !== n - 1) continue
         const m = i + 1
+        if (m !== few && m !== n) continue
         const likeness = (ab * m - a * b) / Math.sqrt((aa * m - a * a) * (bb * m - b * b) + 1)
         if (likeness < 0.5) break
         if (m === n) scores[k] = likeness
@@ -170,6 +185,27 @@ function alike(p: Gray, w: Gray, m: Matrix, regions?: readonly Region[]) {
     own: slide(fine, 0, { x: 0, y: 0, reach: 0 }).score(0, 0),
     peaks: peaks.sort((a, b) => b.v - a.v),
   }
+}
+
+/**
+ * Looks a quarter of the part to each of four sides for the place that looks most like `m`. A part
+ * with only straight edges fits all along them, and those places have no peak.
+ */
+function beside(p: Gray, w: Gray, m: Matrix, regions?: readonly Region[]) {
+  const { width, height } = around(cornersOf(m, p), 0, w)
+  const fine = samples(p, w, m, regions, Math.max(w.width, w.height), 40)
+  const least = slide(fine, 0, { x: 0, y: 0, reach: 0 }).score(0, 0) - 0.005,
+    aside = Math.ceil(Math.min(width, height) / 4),
+    reach = aside >> 1
+  return [
+    { x: aside, y: 0, reach },
+    { x: -aside, y: 0, reach },
+    { x: 0, y: aside, reach },
+    { x: 0, y: -aside, reach },
+  ].flatMap((area) => {
+    const [top] = slide(fine, Math.max(0.7, least), area).peaks
+    return top ? [moved(m, top.x, top.y)] : []
+  })
 }
 
 const edge = 2
@@ -322,6 +358,26 @@ const most = 6,
   // In a pattern, places between the right ones can come first.
   limit = 16
 
+/**
+ * Verifies a position that is probably right to the pixel. An adjustment can bend such a position,
+ * so it stays if `enough` blocks are the same, and otherwise the adjustment must fit better. Without
+ * `enough`, both pictures have all their pixels, and those of a cut lie on those of the whole.
+ */
+export function confirm(part: Gray, whole: Gray, m: Matrix, enough?: number) {
+  let grid = enough ? undefined : snapped(part, m)
+  if (grid) {
+    // A pixel to the side can look the same to the blocks.
+    const all = samples(part, whole, grid, undefined, Math.max(whole.width, whole.height), 128)
+    const { score, peaks } = slide(all, 0, { x: 0, y: 0, reach: 1 })
+    const [top] = peaks
+    if (top && top.v > score(0, 0)) grid = moved(grid, top.x, top.y)
+  }
+  const fit = verify(part, whole, grid ?? m, false)
+  if (fit.same >= (enough ?? (grid ? 0.97 : 2))) return fit
+  const adjusted = verify(part, whole, m, 'doubtful')
+  return adjusted.quality > fit.quality ? adjusted : fit
+}
+
 /** Measures one place, cut out of the whole. */
 function look(p: Gray, w: Gray, m: Matrix, adjust: boolean | 'doubtful', enough = 0.97) {
   const area = around(cornersOf(m, p), 4 + Math.ceil(4 * Math.hypot(m.a, m.c)), w)
@@ -394,10 +450,14 @@ export function decide(p: Gray, w: Gray, found: Fit, also: readonly Matrix[] = [
   // Measured like the others, because the contrast of a cut decides which blocks have detail.
   let { matched, same: agreed } = found
   const tried = [found.m]
-  for (const [m, adjust, equal] of [
-    ...also.map((m) => [m, true, false] as const),
-    ...places.map(({ m, v }) => [m, 'doubtful', v > likeness - 0.005] as const),
-  ]) {
+  type Try = [m: Matrix, adjust: true | 'doubtful', equal: boolean]
+  const sides = (m: Matrix) => beside(p, w, m, regions).map((m): Try => [m, 'doubtful', true])
+  const tries = [
+    ...also.map((m): Try => [m, true, false]),
+    ...places.map(({ m, v }): Try => [m, 'doubtful', v > likeness - 0.005]),
+    ...sides(found.m),
+  ]
+  for (const [m, adjust, equal] of tries) {
     // Several searches can name the same place.
     const again = tried.some((t) => {
       const { distance, turned } = between(t, m)
@@ -441,6 +501,7 @@ export function decide(p: Gray, w: Gray, found: Fit, also: readonly Matrix[] = [
     }
     if (choice < 0) other = undefined
     best = fit
+    if (tries.length < 2 * limit) tries.push(...sides(fit.m))
     known = under
     matched = fit.matched
     agreed = fit.same

@@ -194,6 +194,45 @@ it.each([
   const part = sharp(whole).extract({ left, top, width, height })
   expect(await locate(await part.png().toBuffer(), { in: whole })).toEqual(several)
 })
+// A form with empty rows: straight lines, a switch at the end of each row and a name at the start.
+const form = () => {
+  let body =
+    '<rect width="1200" height="780" fill="#f3f4f8"/><rect width="260" height="780" fill="#1f2845"/>'
+  for (let i = 0; i < 3; i++) {
+    const y = 80 + i * 220
+    body += `<rect x="300" y="${y}" width="860" height="180" fill="#fff" stroke="#d8dbe4"/>
+      <path d="M300 ${y + 90}h860" stroke="#e4e6ee"/><circle cx="${1080 - i * 9}" cy="${y + 45}" r="${10 + i * 5}" fill="#1a9b6c"/>
+      <path d="M330 ${y + 36}h${60 + i * 23}m-20 9h-30m-9 7h${31 - i * 4}" stroke="#222" stroke-width="5"/>`
+  }
+  return sharp(Buffer.from(`<svg width="1200" height="780">${body}</svg>`))
+    .png()
+    .toBuffer()
+}
+it.each([
+  [550, 230, 100, 100],
+  [620, 100, 300, 300],
+  [700, 420, 200, 200],
+  [160, 280, 200, 60],
+])('does not choose one place along straight lines: %i %i %i %i', async (...cut) => {
+  const [left, top, width, height] = cut
+  const whole = await form()
+  const part = sharp(whole).extract({ left, top, width, height })
+  expect(await locate(await part.png().toBuffer(), { in: whole })).toEqual(several)
+  expect(await locate(await part.jpeg().toBuffer(), { in: whole })).toEqual(several)
+})
+it('finds a cut that a switch or a name tells apart, and no photo that the form does not show', async () => {
+  const whole = await form()
+  for (const [left, top] of [
+    [900, 80],
+    [310, 300],
+  ] as const) {
+    const part = sharp(whole).extract({ left, top, width: 230, height: 100 })
+    const found = await locate(await part.png().toBuffer(), { in: whole })
+    expect(found).toMatchObject({ answer: 'yes', kind: 'copy', scale: 1 })
+    if (found.answer === 'yes') expect(found.toWhole(0, 0)).toEqual({ x: left, y: top })
+  }
+  expect((await locate(await png(texture(5, 220, 180)), { in: whole })).answer).toBe('no')
+})
 it.each([
   [120, 90, 60, 60],
   [530, 410, 100, 60],

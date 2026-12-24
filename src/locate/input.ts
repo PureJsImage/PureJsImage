@@ -9,6 +9,7 @@ import { previewImage } from '../inspect/preview.ts'
 import { type SelectionOptions, selectedDataset, selectPlane } from '../inspect/selection.ts'
 import { type DrawnPage, isDrawnPage, type PictureInput, splitPicture } from '../picture.ts'
 import type { Source } from '../sheet/read.ts'
+import { confirm } from './elsewhere.ts'
 import { negativeOf, normalize } from './features.ts'
 import { around, moved } from './fit.ts'
 import { isolated } from './isolated.ts'
@@ -23,7 +24,7 @@ import {
   result,
 } from './match.ts'
 import { judge, type Shift, shift, unsettled } from './shift.ts'
-import { confirm, rescale } from './verify.ts'
+import { rescale } from './verify.ts'
 
 export type LocateInput<Input> = PictureInput<DrawnPage | Input, SelectionOptions>
 export interface LocateOptions<Input> extends AbortOptions {

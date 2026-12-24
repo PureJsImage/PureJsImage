@@ -33,6 +33,8 @@ Find, compare and look:
   smaller, turned, cropped or on a page. `reason` says when the pixels cannot settle it.
 - [Locate](docs/locate.md) one picture in another with `locate(part, { in: whole })` or `purejsimage locate`. The answer has the place,
   size, turn and quality of the match.
+- When a part fits several places, such as one of many equal windows, `locate` answers `unclear` and `findCopies` says in
+  `reason` that it shows one of them.
 - `locate` finds small parts of large pictures, down to about 1/40 of the long side. When it finds nothing, `reason` names
   the smallest copy it would have found.
 - `compare` can [line up two versions](docs/locate.md#compare-after-alignment) before it compares them, skip regions, allow
