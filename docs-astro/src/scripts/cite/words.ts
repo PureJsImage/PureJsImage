@@ -5,7 +5,6 @@ import type {
   PictureChoice,
   ReopenedCitation,
 } from '../../../../src/cite/types.ts'
-import { plain } from '../pdf/find.ts'
 
 export type Tone = 'yes' | 'unclear' | 'no'
 
@@ -74,7 +73,7 @@ export function whereOf({ picture, regions, find }: Citation) {
 
 /** What was compared, as short facts. `undefined` stands for a comparison that was not possible. */
 export function factsOf({ checks, same }: Pick<ReopenedCitation, 'checks' | 'same'>) {
-  const { file, words, pixels } = checks
+  const { file, words, pixels, parts } = checks
   return [
     { good: file, text: file ? 'The same file' : 'Another file' },
     {
@@ -92,18 +91,9 @@ export function factsOf({ checks, same }: Pick<ReopenedCitation, 'checks' | 'sam
               ? 'Nearly the same pixels'
               : 'Other pixels',
     },
+    // The place is the same, but the citation says something else about it.
+    ...(words && parts === false ? [{ good: false, text: 'Not what the citation says' }] : []),
   ] as const
-}
-
-const squeezed = (text: string) => plain(text).replace(/\s+/gu, '')
-
-/**
- * The check compares the place with itself. It does not compare the words that the citation says it
- * looked for, so an edited citation could name another value.
- */
-export function strayQuestion({ find }: Citation, words: string | undefined) {
-  if (find === undefined || !words || squeezed(words).includes(squeezed(find))) return
-  return `The citation says that it looked for ${quoted(find)}, but the place says ${quoted(words)}.`
 }
 
 export const bytesOf = (bytes: number) => `${bytes.toLocaleString('en-US')} bytes`

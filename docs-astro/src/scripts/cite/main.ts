@@ -18,7 +18,6 @@ import {
   roleName,
   savingOf,
   short,
-  strayQuestion,
   type Tone,
   whereOf,
 } from './words.ts'
@@ -301,15 +300,14 @@ export function start() {
   function showChecked(citation: Citation, checked: Checked) {
     if (!doc) return
     showVerdict(checked.same, checkTitles[checked.same], checked.reason)
-    const extra: string[] = []
     if (!checked.checks.file)
-      extra.push(
-        `The citation is about ${citation.file.name ?? 'a file'} with ${bytesOf(citation.file.bytes)}. You opened ${doc.file.name} with ${bytesOf(doc.file.size)}.`,
+      element('extra').append(
+        h(
+          'p',
+          {},
+          `The citation is about ${citation.file.name ?? 'a file'} with ${bytesOf(citation.file.bytes)}. You opened ${doc.file.name} with ${bytesOf(doc.file.size)}.`,
+        ),
       )
-    const stray =
-      checked.same === 'no' ? undefined : strayQuestion(citation, checked.regions[0]?.text)
-    if (stray) extra.push(stray)
-    element('extra').append(...extra.map((words) => h('p', {}, words)))
     element('facts').append(
       ...factsOf(checked).map(({ good, text }) =>
         h('li', { class: good === undefined ? 'none' : good ? 'good' : 'bad' }, text),

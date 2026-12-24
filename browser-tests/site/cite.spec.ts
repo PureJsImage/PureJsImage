@@ -254,7 +254,9 @@ test('a hostile link stays text and is refused when it is broken @smoke', async 
   await page.goto('/cite/')
   await page.goto(linkTo({ ...JSON.parse(json), find: '32.4' }))
   await open(page, report)
-  await expect(page.locator('#extra')).toContainText('looked for “32.4”, but the place says “23.4”')
+  await expect(title(page)).toHaveText('Different')
+  await expect(page.locator('#reason')).toContainText('is for "32.4", and the place says "23.4"')
+  await expect(page.locator('#facts')).toContainText('Not what the citation says')
 })
 
 test('asks before it loads a document from the web @smoke', async ({ page, context }) => {

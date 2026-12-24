@@ -25,7 +25,6 @@ import {
   roleName,
   savingOf,
   short,
-  strayQuestion,
   whereOf,
 } from '../docs-astro/src/scripts/cite/words.ts'
 import { openCitation as openInBrowser } from '../src/cite/index.ts'
@@ -129,12 +128,11 @@ it('names a place, its parts and the result in plain words', async () => {
   expect(factsOf(none)[1]).toEqual({ good: undefined, text: 'No words compared' })
 })
 
-it('warns when a citation looked for something else than its place says', () => {
-  expect(strayQuestion(citation, '23.4')).toBeUndefined()
-  expect(strayQuestion({ ...citation, find: '32.4' }, '23.4')).toBe(
-    'The citation says that it looked for “32.4”, but the place says “23.4”.',
-  )
-  expect(strayQuestion({ ...citation, find: '32.4' }, undefined)).toBeUndefined()
+it('says when a citation is for something else than its place shows', async () => {
+  const other = await openCitation({ ...citation, find: '32.4' }, { file: `${folder}/fans-1.pdf` })
+  expect(other.same).toBe('no')
+  expect(other.reason).toContain('The citation is for "32.4", and the place says "23.4".')
+  expect(factsOf(other).at(-1)).toEqual({ good: false, text: 'Not what the citation says' })
 })
 
 /** Run the code of an example with these names in place of its imports. */
