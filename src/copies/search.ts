@@ -70,6 +70,14 @@ function link(a: Entry, b: Entry, found: Location, hash: boolean): CopyLink {
   }
 }
 
+/** The reason of a link to one of several places. */
+export const several = 'Several places in this picture fit equally well. This is one of them.'
+
+function oneOf(a: Entry, b: Entry, found: { place: Location; tied: boolean }, hash = false) {
+  const place = link(a, b, found.place, hash)
+  return found.tied && !place.reason ? { ...place, reason: several } : place
+}
+
 interface Candidate {
   hash: boolean
   mode?: number
@@ -82,7 +90,7 @@ export function verify(
   b: Entry,
   { hash, mode, ratio, prior, page }: Candidate,
   directed = false,
-) {
+): CopyLink | undefined {
   if (!directed && a.facts.width * a.facts.height > b.facts.width * b.facts.height) [a, b] = [b, a]
   const picture = (e: Entry) => ({
     ...e.gray,
@@ -92,7 +100,7 @@ export function verify(
   const p = picture(a),
     w = picture(b)
   const repeated = prior ? repeat(p, w, prior) : undefined
-  if (repeated) return link(a, b, repeated, false)
+  if (repeated) return oneOf(a, b, repeated)
   const found = match(p, w)
   if (found.answer === 'yes' && found.kind === 'copy') return link(a, b, found, hash)
   // A large scan of a small cutout can have more pixels than the complete image.
@@ -101,13 +109,14 @@ export function verify(
     if (other.answer === 'yes' && other.kind === 'copy') return link(b, a, other, hash)
   }
   if (found.answer === 'yes') return link(a, b, found, hash)
-  if (found.answer === 'unclear') return
+  if (found.answer === 'unclear')
+    return found.tied && oneOf(a, b, { place: found.tied, tied: true }, hash)
   const placed = page && repeat(p, w, page)
-  if (placed) return link(a, b, placed, false)
+  if (placed) return oneOf(a, b, placed)
   const full = mode !== undefined ? frame(p, w, mode) : undefined
   if (full) return link(a, b, full, hash)
   const patch = ratio ? crop(p, w, ratio) : undefined
-  if (patch) return link(a, b, patch, false)
+  if (patch) return oneOf(a, b, patch)
 }
 
 export async function search(
@@ -406,8 +415,12 @@ export function groups(entries: Entry[], links: CopyLink[]) {
     entries,
     links.filter((l) => joins(l.kind)),
   )
-  // The best agreement goes first. A small copy of one shot also looks like the shot before it.
-  const best = copies.toSorted((a, b) => b.same - a.same || b.share - a.share)
+  // The best agreement goes first. A small copy of one shot also looks like the shot before it. A
+  // sheet that shows a picture several times must not take it away from its other copies.
+  const loose = ({ reason }: CopyLink) => Number(reason?.startsWith(several) ?? false)
+  const best = copies.toSorted(
+    (a, b) => loose(a) - loose(b) || b.same - a.same || b.share - a.share,
+  )
   merge: for (const l of best) {
     let a = root(l.from),
       b = root(l.to)

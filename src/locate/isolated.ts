@@ -1,5 +1,6 @@
+import { decide } from './elsewhere.ts'
 import { blur, type Gray, reduce } from './features.ts'
-import { match, type Result, result } from './match.ts'
+import { ambiguous, match, type Result, result } from './match.ts'
 import { verify } from './verify.ts'
 
 export function uncertain(): Result {
@@ -90,7 +91,8 @@ export async function isolated(
   // A drawing can split into several marks when printed small. A plausible
   // piece keeps the answer open even if the complete outline is missing.
   const parts = marks(reduce(p, 90), paper)
-  let best: Result | undefined,
+  let best: ReturnType<typeof verify> | undefined,
+    likely: typeof best,
     doubt = !parts.length
   const zoom = w.originalWidth / w.width
   for (const r of all) {
@@ -143,18 +145,25 @@ export async function isolated(
         f.connected >= 12 &&
         f.strong >= f.matched * 0.45
       ) {
-        if (best) return uncertain()
-        best = result(p, w, f, false)
-      }
+        if (best) return ambiguous
+        best = f
+      } else if (
+        f.same > 0.55 &&
+        f.strong >= 14 &&
+        f.connected >= 12 &&
+        f.quality > (likely?.quality ?? 0)
+      )
+        likely = f
     }
   }
-  return (
-    best ??
-    (doubt
-      ? uncertain()
-      : {
-          answer: 'no',
-          reason: `No object on the page matches. A copy smaller than ${Math.ceil(28 * zoom)} pixels could be missed.`,
-        })
-  )
+  const place = best ?? likely
+  const found = place && decide(p, w, place)
+  if (found?.other) return ambiguous
+  if (best && found) return result(p, w, found.best, false)
+  return doubt
+    ? uncertain()
+    : {
+        answer: 'no',
+        reason: `No object on the page matches. A copy smaller than ${Math.ceil(28 * zoom)} pixels could be missed.`,
+      }
 }

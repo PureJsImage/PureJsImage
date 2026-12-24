@@ -2,6 +2,7 @@ import { utimesSync, writeFileSync } from 'node:fs'
 import { mkdir, mkdtemp, readFile, rename, rm, stat, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { crc32 } from 'node:zlib'
 import sharp from 'sharp'
 import { expect, it, vi } from 'vitest'
@@ -17,6 +18,7 @@ import { extract, inspect, preview, scan } from '../src/inspect/node.ts'
 import { nodeRuntime } from '../src/node-runtime.ts'
 import { Uint8ArraySink } from '../src/sink.ts'
 import { figureCrop } from './helpers/copy-figure.ts'
+import { facade, window } from './helpers/facade.ts'
 import { bits } from './helpers/jbig2.ts'
 import { editedPair } from './helpers/locate.ts'
 import { gray, objects, parts, pdf, streamObject } from './helpers/pdf.ts'
@@ -76,6 +78,34 @@ it('checks a hash with pixels and reports JPEG quality', async () => {
     height: 128,
   })
   expect(report.links).toMatchObject([{ foundBy: 'hash', scale: 1, mirrored: false }])
+})
+it('says when one of several equal places is named', async () => {
+  const change = '<path d="M66 118 v-22 l5 -9 l6 7 h6 l6 -7 l5 9 v22z" fill="#111"/>'
+  const files = [named('equal.jpg', await facade()), named('cat.jpg', await facade(change))]
+  const cut = (whole: Uint8Array) => sharp(whole).extract(window).jpeg().toBuffer()
+  const [equal, cat] = files
+  if (!equal || !cat) return
+  const { places } = await findCopies([equal], { of: await cut(equal.input) })
+  expect(places).toMatchObject([
+    { kind: 'inside', mirrored: false, reason: expect.stringMatching(/^Several places/) },
+  ])
+  const [found] = (await findCopies([cat], { of: await cut(cat.input) })).places
+  expect(found).toMatchObject({ kind: 'inside', mirrored: false })
+  expect(found?.reason ?? '').not.toContain('Several')
+  expect(Math.abs(Number(found?.box.x) - window.left)).toBeLessThan(3)
+  expect(Math.abs(Number(found?.box.y) - window.top)).toBeLessThan(3)
+})
+it('keeps a crop with its copies when a sheet shows it several times', async () => {
+  const report = await findCopies(
+    fileURLToPath(new URL('../docs-astro/public/demo-data/app/copies', import.meta.url)),
+  )
+  expect(report.groups.map((g) => g.names)).toEqual([
+    ['crop.jpg', 'paper.pdf#dataset=0', 'small.jpg', 'turned.jpg'],
+  ])
+  expect(report.links.find((l) => l.from === 'crop.jpg' && l.to === 'sheet.webp')).toMatchObject({
+    kind: 'inside',
+    reason: expect.stringMatching(/^Several places/),
+  })
 })
 it('finds a mirrored cutout in original coordinates', async () => {
   const a = texture(3)
@@ -138,7 +168,10 @@ it('updates a folder index, reports failures and makes a sheet', async () => {
     expect(asked.places.map((p) => [p.picture, p.kind])).toEqual([
       [{ file: path('a.png') }, 'identical'],
       [{ file: path('c.png') }, 'identical'],
+      // The sheet of this group shows the picture twice.
+      [{ file: path('out.png') }, 'inside'],
     ])
+    expect(asked.places[2]?.reason).toContain('Several places')
     expect(asked.groups).toEqual([])
     expect(asked.notes.at(-1)).toContain('Use --sheet NEW.png to see each place')
     const seen = await ask('--of', path('a.png'), '--sheet', path('b.png'))
@@ -152,6 +185,7 @@ it('updates a folder index, reports failures and makes a sheet', async () => {
     const drawn = await (await library.open(await readFile(path('out.png')))).metadata()
     expect([drawn.width, drawn.height]).toEqual([434, 250])
     await writeFile(path('a.png'), await photo(texture(7)).png().toBuffer({}))
+    await rm(path('out.png'))
     expect((await findCopies(folder, { index })).groups).toEqual([])
   } finally {
     await rm(folder, { recursive: true, force: true })

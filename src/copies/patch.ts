@@ -1,3 +1,4 @@
+import { decide } from '../locate/elsewhere.ts'
 import { type Gray, reduce } from '../locate/features.ts'
 import { type Location, type Picture, result } from '../locate/match.ts'
 import { sample, verify } from '../locate/verify.ts'
@@ -162,12 +163,19 @@ export function crop(part: Picture, whole: Picture, ratio: number) {
     false,
   )
   if (
-    fit.same >= 0.78 &&
-    fit.connected >= 10 &&
-    fit.strong > fit.matched * 0.25 &&
-    fit.inside > 0.94
+    fit.same < 0.78 ||
+    fit.connected < 10 ||
+    fit.strong <= fit.matched * 0.25 ||
+    fit.inside <= 0.94
   )
-    return result({ ...part, ...small }, { ...whole, ...large }, fit, false)
+    return
+  return placed({ ...part, ...small }, { ...whole, ...large }, fit)
+}
+
+/** The place, and whether another one fits as well. */
+function placed(part: Picture, whole: Picture, fit: ReturnType<typeof verify>) {
+  const { best, other } = decide(part, whole, fit)
+  return { place: result(part, whole, best, false), tied: other !== undefined }
 }
 
 // Correlate quadrants independently so a caption or sticker can cover one.
@@ -295,6 +303,6 @@ export function repeat(
       fit.strong > fit.matched * 0.3 &&
       fit.inside > 0.95
     )
-      return result(part, whole, fit, false)
+      return placed(part, whole, fit)
   }
 }

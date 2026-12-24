@@ -29,12 +29,12 @@ if (found.answer === 'yes') {
 
 The shell command `purejsimage locate cutout.png poster.tif` prints JSON. To check the match, add
 `--sheet NEW.png`, or `sheet: true` in code for `found.sheet.bytes`. This PNG shows the part, the
-match and difference. On `unclear`, it can show rejected matches.
+match and difference. On `unclear`, it can show other places.
 In a browser, import from `purejsimage/browser` and pass files or bytes.
 For measured data, choose a plane on each side with the selections of `extract`,
 for example `locate(a, { in: b, part: { at: { z: 1 } }, whole: { at: { z: 2 } } })`.
 The comparison uses display brightness.
-Changing the units or reversing the contrast can still give a match.
+Other units or a reversed contrast can still match.
 
 ## Read the position
 
@@ -55,10 +55,12 @@ The first pixel has its center at (0.5, 0.5). An explicit crop or level has its 
   `c*x + d*y + ty` by `1 + g*x + h*y`. The point methods are available on the live result.
 
 The search starts with views of up to 800 pixels per side. If nothing fits in a larger picture, it
-reads `in` again with up to 20 megapixels. This takes some seconds and finds copies down to about
+reads `in` again with up to 20 megapixels. It takes seconds and finds copies down to about
 1/40 of the long side, but no small negatives. `reason` names the limit. Below it, search a part
-with `whole: { region }`. On `unclear`, include more of the surroundings. Tiny crops, smooth pictures and
-large changes of perspective can give wrong positions even when `same` is high.
+with `whole: { region }`. If several places fit equally well, such as equal windows, the answer is
+`unclear`. Include more around it. A second copy of another size is missed.
+Tiny crops, smooth pictures and large changes of perspective can give wrong positions even when
+`same` is high.
 
 In another photo of a subject, near and far things move by different amounts. `locate` measures
 this and says `variant`. `reason` says when the moves or the part are too small to decide.

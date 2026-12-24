@@ -15,7 +15,7 @@ import { type Look, settle } from './closer.ts'
 import { candidates, type Store, signatures } from './lists.ts'
 import { rankPages } from './page.ts'
 import { describe } from './picture.ts'
-import { equal, joins, verify } from './search.ts'
+import { equal, joins, several, verify } from './search.ts'
 import type { CopyLink, CopyOptions, CopyReport, Entry, Place } from './types.ts'
 
 export async function question<T extends ImageInput | string>(
@@ -306,6 +306,7 @@ export async function lookup(
       !fits.some((f) => hammingDistance(f.hash, b.hash) <= 5) &&
       !found.inverted &&
       found.same > 0.8 &&
+      !found.reason?.startsWith(several) &&
       (found.kind === 'inside' || found.kind === 'mirrored' || found.kind === 'turned')
     )
       fits.push({

@@ -98,8 +98,7 @@ if (first) {
 }
 ```
 
-In a browser pass PDFs and a crop as Files. A visual match estimates the edges,
-so the box can be a pixel off.
+In a browser pass PDFs and a crop as Files. The box can be a pixel off.
 
 ## Pictures in a file
 
@@ -162,8 +161,8 @@ the fraction of the whole source view covered by agreeing blocks.
 Copy links join a group, sometimes through another file. Its first name in sort order names it.
 `shared` and `variant` links do not join groups. A common crop cannot join two such pages.
 When crops on one sheet have no common area, their positions stay in `links` only.
-Visual matches use brightness and can miss color changes, tiny crops and pictures
-with little unique detail.
+Visual matches use brightness and can miss color changes, tiny crops and plain
+pictures.
 
 After 12 pairs look like separate shots or share at least 65% of the view without grouping,
 the search stops comparing frames within that file. Exact copies still count.
@@ -177,8 +176,9 @@ The search measures this in crops, turned pictures and pages. For
 photos of the same size it compares up to 64 patches of 24 by 24 pixels too.
 
 Edits and changed metadata can trigger this. Two shots from the same spot
-can end up together. A copy has a `reason` when it is too small to tell, or
-when its parts moved a little. Keep the originals until you check.
+can end up together. A copy has a `reason` when it is too small to tell,
+when its parts moved a little, or when `from` fits at several places in `to`.
+`corners` show one of them. Keep the originals until you check.
 
 ## Scientific files
 
@@ -198,7 +198,7 @@ links, corner lists and thumbnails.
 The first search reads every picture. Later questions take seconds. To follow a long
 search, pass `onProgress({ phase, completed, total, file, page })`. It runs per picture.
 The command reports to stderr every ten seconds, or every second in a terminal.
-If you stop it, run it again. It continues from the last save, about ten seconds back.
+If you stop it, run it again. It continues from the last save.
 
 Node waits while another search writes the same index. It makes a hidden lock folder beside
 the index, so keep the index on a local disk. Use one writer at a time in the browser.
