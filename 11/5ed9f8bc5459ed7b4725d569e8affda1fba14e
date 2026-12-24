@@ -1,0 +1,31 @@
+browser-tests/demo.pw.ts
+  s_2e5ebeda0985de::t_dc1d7e44b54692 41-42
+docs-astro/src/components/FindExample.astro
+  s_2e5ebeda0985de::t_8ce7cb3a352426 14,54,78,105
+docs-astro/src/components/HomeTasks.astro
+  s_2e5ebeda0985de::t_793b8513c50bba 3-7,13,16,20-22,25-27,30,34,36
+docs-astro/src/data/home-example.ts
+  s_2e5ebeda0985de::t_5faadf0b509a4c 1-4,9-11,15-20
+docs-astro/src/pages/blog/purejsimage-0-30.astro
+  s_2e5ebeda0985de::t_5d9664c1625ae3 43,156,183,245
+docs-astro/src/pages/index.astro
+  s_2e5ebeda0985de::t_b2ea3e5fae1adb 142,188,400-401,432
+scripts/check-docs-examples.ts
+  s_2e5ebeda0985de::t_5f2e81b3d516a5 143,212-222
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "115ed9f8bc5459ed7b4725d569e8affda1fba14e",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
