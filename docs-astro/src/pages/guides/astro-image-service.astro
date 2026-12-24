@@ -54,14 +54,14 @@ const usage = [
 
         <section id="run">
           <h2>Run the built Astro server</h2>
-          <p>Use Node.js 24.16 or later and Git in a new folder. The <a href="https://github.com/PureJsImage/PureJsImage/tree/main/examples/astro-image-service">example project</a> uses Astro 7.5.1, <code>@astrojs/node</code> 11.2.0 and PureJsImage 0.22.0.</p>
+          <p>Use Node.js 24.16 or later and Git in a new folder. The <a href="https://github.com/PureJsImage/PureJsImage/tree/main/examples/astro-image-service">example project</a> uses Astro 7.5.1, <code>@astrojs/node</code> 11.2.0 and PureJsImage 0.30.0.</p>
           <RecipeCode id="astro-setup" label="Terminal" code={setup} />
           <p>Open <code>http://127.0.0.1:4321/</code> and follow the links. We tested all three pages with the same <a href="/assets/readme/whole-slide-viewer.jpg">1400 × 864 JPEG</a>.</p>
           <div class="table-wrap"><table>
             <thead><tr><th>Page</th><th>When Astro makes the image</th><th>JPEG dimensions</th><th>Bytes</th></tr></thead>
             <tbody>
-              <tr><td><code>/</code></td><td>On request, with PureJsImage</td><td>320 × 197</td><td>16,784</td></tr>
-              <tr><td><code>/?size=small</code></td><td>On request, with PureJsImage</td><td>160 × 99</td><td>4,734</td></tr>
+              <tr><td><code>/</code></td><td>On request, with PureJsImage</td><td>320 × 197</td><td>16,684</td></tr>
+              <tr><td><code>/?size=small</code></td><td>On request, with PureJsImage</td><td>160 × 99</td><td>4,750</td></tr>
               <tr><td><code>/static/</code></td><td>At build time, with Sharp</td><td>240 × 148</td><td>9,604</td></tr>
             </tbody>
           </table></div>

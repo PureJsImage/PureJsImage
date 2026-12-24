@@ -100,7 +100,7 @@ sharp({ create: { width: 16, height: 8, channels: 3, background: 'red' } })
     ],
     runtime: 'Terminal',
     setup:
-      'Use Git, curl and Node.js 24 in a fresh directory. The example project pins PureJsImage 0.22.0. Run the two blocks separately. Add authentication and rate limits before exposing the endpoint.',
+      'Use Git, curl and Node.js 24 in a fresh directory. The example project pins PureJsImage 0.30.0. Run the two blocks separately. Add authentication and rate limits before exposing the endpoint.',
     code: `# Terminal 1
 git clone --depth 1 --filter=blob:none --sparse https://github.com/PureJsImage/PureJsImage.git
 git -C PureJsImage sparse-checkout set examples/image-endpoints

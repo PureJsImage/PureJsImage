@@ -1,0 +1,10 @@
+// Copy this file to .devcontainer/devcontainer.json, and the folder purejsimage to
+// .devcontainer/purejsimage. The second command lets the code in your project import the library.
+// Leave it out if your package.json lists purejsimage.
+{
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:22",
+  "features": {
+    "./purejsimage": {}
+  },
+  "postCreateCommand": "sh /usr/local/share/purejsimage/install.sh --project ."
+}

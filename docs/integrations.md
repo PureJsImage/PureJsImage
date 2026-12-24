@@ -47,6 +47,49 @@ The README examples used the same 231,879-byte sample JPEG. Both build
 plugins produced a 146,786-byte JPEG at 1400 × 864. Chrome decoded the
 Astro thumbnails at 160 × 99 and 320 × 197.
 
+## Tools for agents
+
+[Pi](../packages/pi/) and the [Vercel AI SDK](../packages/ai-sdk/) get one tool, `purejsimage_look`.
+Both packages compile the same files into their tarballs, [look.ts](../packages/shared/look.ts) and the
+`look-*.ts` files next to it. Change what the model sees there, so that both hosts agree.
+
+| File in `packages/shared/` | What it does |
+| --- | --- |
+| `look-request.ts` | Name, description and JSON schema of the tool. Checks the arguments of a call |
+| `look.ts` | Runs a call: time limit, cancelling, one call at a time, choice of a plane |
+| `look-pdf.ts`, `look-words.ts` | Pages of a PDF, and the search for words |
+| `look-text.ts`, `look-size.ts` | The text of an answer, under 4 kB, and the size of the picture |
+| `look-folder.ts` | Files below the folders that the host allows. Only for Node.js |
+
+There is one tool because each definition is sent with every request. The definition has 1,238 bytes with
+Anthropic. In Pi it adds 1,596 bytes with its lines in the system prompt. That is about 310 and 400 tokens at
+four bytes for a token. `find` is a field and not a second tool, because its answer is a place to look at.
+There is no tool that writes a file. Pi can run `npx purejsimage convert`, and a tool that only reads is
+safer in an app.
+
+The hosts were measured on December 24, 2026 with PureJsImage 0.30.0 from npm and with local core.
+
+| Package | Tested host | Workspace tests | Tarball bytes | Installed bytes |
+| --- | --- | ---: | ---: | ---: |
+| [Pi](../packages/pi/) | Pi 1.11.0 | 2 | 22,206 | 68,640 |
+| [AI SDK](../packages/ai-sdk/) | AI SDK 7.1.20, and 7.0.0 by hand | 15 | 23,453 | 74,160 |
+
+The Pi test installs the package with `pi install` in an empty home and starts the real program with
+`PI_OFFLINE=1`. A server in the test takes the place of the model. The test reads the first request and looks for
+the tool in it, answers with a call, and looks for the picture in the next request. It also passed in a
+network namespace without any connection. No test uses an account or a key.
+
+The AI SDK test uses `MockLanguageModelV4` from `ai/test`. Its Chrome test runs the
+[reference app](../packages/ai-sdk/examples/ask-pdf.ts) and calls the tool inside of the page. The entry
+`@purejsimage/ai-sdk` must not reach a Node.js module. The check script bundles it for browsers and fails
+when it does.
+
+The declarations of both hosts need types that the hosts do not install. The check compiles these two
+consumers with `skipLibCheck`.
+
+Pi asks packages to list it as a peer with the range `*`. The peer is optional, so that npm does not
+install a second copy of Pi.
+
 ## First release verification
 
 On December 15, 2026, all ten clean projects passed strict declaration
@@ -119,7 +162,7 @@ npm install -D vite /path/to/PureJsImage/.tmp/integrations/purejsimage-vite-0.1.
 | --- | --- |
 | `npm run integrations:build` | Build all workspaces from strict TypeScript, including declarations and the Node-RED editor. |
 | `npm run integrations:typecheck` | Check source, tests and examples after building. |
-| `npm run integrations:test` | Run the real hosts. Chrome runs the Uppy worker and the Node-RED editor. |
+| `npm run integrations:test` | Run the real hosts. Chrome runs the Uppy worker, the Node-RED editor and the AI SDK example. |
 | `npm run integrations:pack` | Rebuild integrations, pack them in `.tmp/integrations/` and check the exact file lists. |
 | `npm run integrations:check` | Build core, run all four commands, pack local core and check fresh consumers. |
 

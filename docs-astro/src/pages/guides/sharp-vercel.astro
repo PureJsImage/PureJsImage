@@ -98,7 +98,7 @@ node -p "require('sharp').versions.vips"`} />
         </section>
         <section id="jpeg">
           <h2>Make a JPEG thumbnail without Sharp</h2>
-          <p>If all you need is a smaller JPEG, try this separate route. Install <code>npm install purejsimage@0.22.0</code> to match the <a href="/guides/image-endpoints/#run">tested endpoint project</a>. Put <code>thumbnail.ts</code> next to the <code>app</code> folder. Use an unused route in your test branch.</p>
+          <p>If all you need is a smaller JPEG, try this separate route. Run <code>npm install purejsimage</code>. We tested the route in the <a href="/guides/image-endpoints/#run">endpoint project</a>. Put <code>thumbnail.ts</code> next to the <code>app</code> folder. Use an unused route in your test branch.</p>
           <details>
             <summary>Copy the shared handler into thumbnail.ts</summary>
             <RecipeCode id="vercel-handler" label="thumbnail.ts" code={handler} />
@@ -111,7 +111,7 @@ node -p "require('sharp').versions.vips"`} />
           <p>Restart your server with the new route. Use a fresh folder for this test. The endpoint expects raw JPEG bytes.</p>
           <RecipeCode id="vercel-post" label="Terminal · local request" code={post} />
           <p>Expect HTTP 200, <code>image/jpeg</code> and a 320 × 197 image. For Preview, use the same request with your Preview origin and authorized access. Check the status before opening the file. A login page saved as <code>thumb.jpg</code> will fail to decode.</p>
-          <p>The handler returns 415 for a multipart form, 413 above 2,000,000 bytes or 4 million pixels, and 422 for unreadable JPEG data. Our local production build returned a 16,784-byte thumbnail. We tested locally only.</p>
+          <p>The handler returns 415 for a multipart form, 413 above 2,000,000 bytes or 4 million pixels, and 422 for unreadable JPEG data. Our local production build returned a 16,684-byte thumbnail. We tested locally only.</p>
           <p>Need streams or automatic subject cropping? Check <a href="/guides/migrate-from-sharp/#keep-sharp">when to keep Sharp</a> or <a href="/guides/serverless-image-libraries/">compare the three libraries</a>.</p>
         </section>
       </article>
