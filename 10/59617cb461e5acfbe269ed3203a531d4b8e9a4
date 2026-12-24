@@ -1,0 +1,34 @@
+sandboxes/REQUESTS.md
+  s_aa06af2361168f::t_5f762599ea90b8 1-100
+  s_aa06af2361168f::t_0312d58846b009 101-103
+CHANGELOG.md
+  s_aa06af2361168f::t_15c7df9f064343 13-19
+docs-astro/src/data/llms-full.txt
+  s_aa06af2361168f::t_1541335396072c 916
+docs-astro/src/pages/guides.astro
+  s_aa06af2361168f::t_ce7b4d45fbbbe8 100
+docs-astro/src/pages/guides/offline-install.astro
+  s_aa06af2361168f::t_f933cae4fc4b39 1-146
+docs/README.md
+  s_aa06af2361168f::t_37ed720ae0113f 13
+docs/offline-install.md
+  s_aa06af2361168f::t_ba92b733acdd5e 1-110
+tests/docs-reference.test.ts
+  s_aa06af2361168f::t_b11fd99e614d21 285-286
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1059617cb461e5acfbe269ed3203a531d4b8e9a4",
+  "prompts": {},
+  "sessions": {
+    "s_aa06af2361168f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "890c9e25-1dd2-43d9-84cc-6d850ad8c09b",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
