@@ -1,0 +1,119 @@
+docs-astro/src/data/troubleshooting/deployment.ts
+  s_aa06af2361168f::t_0075b82c1a9170 103
+docs-astro/src/pages/blog/tess-light-curve.astro
+  s_aa06af2361168f::t_091579a97b0be1 53
+docs-astro/src/pages/guides/astro-image-service.astro
+  s_aa06af2361168f::t_dfd0ea845849ad 57,63-64
+docs-astro/src/pages/guides/deno-supabase.astro
+  s_aa06af2361168f::t_2d120a6f8f072e 18,60,67-68,79
+docs-astro/src/pages/guides/image-endpoints.astro
+  s_aa06af2361168f::t_e17cf88b32d30e 52,65,71
+docs-astro/src/pages/guides/image-js.astro
+  s_aa06af2361168f::t_fa38ccbe09286d 12
+docs-astro/src/pages/guides/jimp-webp.astro
+  s_aa06af2361168f::t_7ae33f42495ac4 9
+docs-astro/src/pages/guides/migrate-from-jimp.astro
+  s_aa06af2361168f::t_8df6a2634ef803 74,76-77,112-113,117-118
+docs-astro/src/pages/guides/migrate-from-sharp.astro
+  s_aa06af2361168f::t_219c7c208282d3 54,57,112
+docs-astro/src/pages/guides/nifra.astro
+  s_aa06af2361168f::t_71feb82470f616 47
+docs-astro/src/pages/guides/node-red.astro
+  s_aa06af2361168f::t_4e0986407c2ab2 49,68
+docs-astro/src/pages/guides/react-image-upload.astro
+  s_aa06af2361168f::t_19110ad4efe032 45,49-51,60,71
+docs-astro/src/pages/guides/sharp-vercel.astro
+  s_aa06af2361168f::t_0cf26c8cf97035 101,114
+docs-astro/src/pages/guides/upgrade-from-0-17.astro
+  s_aa06af2361168f::t_b440e26b26c7a8 54,84,124,127
+docs-astro/src/pages/guides/webpack-jpeg-budget.astro
+  s_aa06af2361168f::t_a6af1f468c762f 54,56,67
+examples/astro-image-service/package.json
+  s_aa06af2361168f::t_171afe92fc39c8 14
+examples/astro-image-service/src/jpeg-service.ts
+  s_aa06af2361168f::t_7fa4730add5b80 22
+examples/bun-attachment/README.md
+  s_aa06af2361168f::t_d434f7f8cbb688 40-41
+examples/bun-attachment/package-lock.json
+  s_aa06af2361168f::t_edf2b2e53962b1 9,13-15,18-20
+examples/bun-attachment/package.json
+  s_aa06af2361168f::t_529839c30ea84e 6
+examples/deno-supabase/README.md
+  s_aa06af2361168f::t_4324db3ab57fc3 21,27-28
+examples/deno-supabase/check.ts
+  s_aa06af2361168f::t_9e06b5400e3f60 166-167,173-174,189-190
+examples/deno-supabase/deno.json
+  s_aa06af2361168f::t_06f47087a1eaeb 2
+examples/deno-supabase/deno.lock
+  s_aa06af2361168f::t_2e73309d8a5102 4,7-9,14
+examples/image-endpoints/README.md
+  s_aa06af2361168f::t_f0cf24ca93f887 19
+examples/image-endpoints/package.json
+  s_aa06af2361168f::t_7a6bbc826ee043 17
+examples/image-js/README.md
+  s_aa06af2361168f::t_05a22f4d11873a 3
+examples/image-js/package-lock.json
+  s_aa06af2361168f::t_ba8cd486707cdb 11,466-468,471-473
+examples/image-js/package.json
+  s_aa06af2361168f::t_785255acbd78db 11
+examples/jimp-webp/README.md
+  s_aa06af2361168f::t_b1d3d72aa9b473 28
+examples/jimp-webp/package.json
+  s_aa06af2361168f::t_f83fa0f394cf54 14
+examples/migrations/playground/README.md
+  s_aa06af2361168f::t_cf1440b81778d7 12
+examples/migrations/playground/index.html
+  s_aa06af2361168f::t_223692530d27a5 25
+examples/migrations/playground/package.json
+  s_aa06af2361168f::t_ecadf3ca3625d0 10
+examples/nifra/README.md
+  s_aa06af2361168f::t_c2122f564fb158 4
+examples/nifra/package.json
+  s_aa06af2361168f::t_d85e32410f9b76 13
+examples/node-red/README.md
+  s_aa06af2361168f::t_bfe7cd6383d7c2 5,10,18
+examples/node-red/check.ts
+  s_aa06af2361168f::t_668833d1f42715 59,63
+examples/node-red/flow.json
+  s_aa06af2361168f::t_5923678dd2257c 7
+examples/node-red/package.json
+  s_aa06af2361168f::t_b4c2c09ab45c5f 13
+examples/react-upload/README.md
+  s_aa06af2361168f::t_466075d71eea62 16,22-23
+examples/react-upload/package.json
+  s_aa06af2361168f::t_5fe3d6ecf5a090 12
+examples/react-upload/vite.config.ts
+  s_aa06af2361168f::t_1fe82a3ebdaf73 2-7
+examples/tess-light-curve/package.json
+  s_aa06af2361168f::t_5604f2d5611be3 11
+examples/webpack-jpeg-budget/README.md
+  s_aa06af2361168f::t_8a34aed43cab40 14,21
+examples/webpack-jpeg-budget/jpeg-budget.ts
+  s_aa06af2361168f::t_07355c271405c5 30
+examples/webpack-jpeg-budget/package.json
+  s_aa06af2361168f::t_7f48c4b4be9e21 12
+examples/worker-upgrade/README.md
+  s_aa06af2361168f::t_c30870f6f11de7 4,30,34-38
+examples/worker-upgrade/checkout/check.ts
+  s_aa06af2361168f::t_fb6b05db9e2b67 77,79-80
+examples/worker-upgrade/checkout/worker.ts
+  s_aa06af2361168f::t_dc1929b3f4077c 55
+examples/worker-upgrade/package.json
+  s_aa06af2361168f::t_c8def7a2b22d06 17
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6934f36261206982218e4978b3eb73b53b48bfd9",
+  "prompts": {},
+  "sessions": {
+    "s_aa06af2361168f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "890c9e25-1dd2-43d9-84cc-6d850ad8c09b",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
