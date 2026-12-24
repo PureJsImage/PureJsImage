@@ -15,7 +15,7 @@ import { aboutNumbers, type Cell, cellOf, isValue, isYear, type Line, sameLine }
 import { quoted } from './choose.ts'
 import type { Placed } from './direction.ts'
 import { gridAt } from './grid.ts'
-import { headingsOver, split } from './headings.ts'
+import { goesOn, headingsOver, split } from './headings.ts'
 import { namesIn } from './labels.ts'
 import type { Grid } from './paper.ts'
 import { type Plane, type Rules, styleOf } from './rules.ts'
@@ -35,6 +35,8 @@ export interface Look extends Grid {
   readonly letters: number
   /** The space between lines of running text, in heights of a word. */
   readonly leading: number | undefined
+  /** The space between two words of running text, in heights of a word. */
+  readonly space: number
 }
 
 export interface TableParts {
@@ -82,9 +84,19 @@ function columnsOf(
   const rows = best.length > 2 ? best : complete(0.6)
   const cover = new Uint16Array(Math.ceil(zone.to) + 2)
   for (const { cells } of rows)
-    for (const cell of cells) {
-      const end = Math.min(cover.length, rightOf(cell))
-      for (let x = Math.max(0, Math.floor(cell.x)); x < end; x++) cover[x] = (cover[x] ?? 0) + 1
+    for (const { words } of cells) {
+      let x = Math.max(0, Math.floor(words[0]?.x ?? 0))
+      for (const [i, word] of words.entries()) {
+        // A long name can nearly touch the number behind it. Such a gap counts when other rows have it.
+        const next = words[i + 1]
+        const right = rightOf(word)
+        const end = Math.min(
+          cover.length,
+          next && next.x - right < 0.4 * word.height ? next.x : right,
+        )
+        for (; x < end; x++) cover[x] = (cover[x] ?? 0) + 1
+        if (next) x = Math.max(x, Math.floor(next.x))
+      }
     }
   // Names of several rows can have a line of their own, left of the first values.
   const start = Math.min(
@@ -214,7 +226,7 @@ export class Table {
       if (body.has(line)) return line
       const below = all.slice(i + 1, i + 4).filter((other) => !body.has(other))
       const cells = line.cells.flatMap((cell) =>
-        split(cell, below, { held, letters: look.letters }),
+        split(cell, below, { held, letters: look.letters, space: look.space }),
       )
       return { ...line, cells }
     })
@@ -953,10 +965,12 @@ function namesTable(cell: Cell, { lines, columns, numeric, look: { rules, letter
   )
   // "Output power" over "(dBm)" goes on below.
   const [, next] = lines
-  const goesOn = next?.cells.some(
-    (one) => /^(?:\(|\p{Ll}{2})/u.test(one.text) && shared(spanOf(one), spanOf(cell)) > 0,
+  const further = next?.cells.some(
+    (one) =>
+      (goesOn(cell.text, one.text) || /^\(/u.test(one.text)) &&
+      shared(spanOf(one), spanOf(cell)) > 0,
   )
-  if (goesOn) return false
+  if (further) return false
   const single = columns.find((span, index) => numeric.has(index) && holdsX(span, x))
   if (under || (single && cell.x > single.from && rightOf(cell) < single.to)) return false
   const held = columns.filter((_, column) => numeric.has(column))

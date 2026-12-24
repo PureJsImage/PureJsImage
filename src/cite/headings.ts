@@ -42,7 +42,7 @@ interface Heading {
 const over = (a: Area, b: Area) => shared(spanOf(a), spanOf(b)) > 0.25 * Math.min(a.width, b.width)
 
 /** Whether a line of a heading continues in the next one, as in "Current" and "(mA)". */
-const goesOn = (upper: string, lower: string) =>
+export const goesOn = (upper: string, lower: string) =>
   /^(?:[(%/&]|\p{Ll}{2})/u.test(lower) ||
   /(?:[-\u2010\u00ad,&/]|\b(?:of|and|the|for|to|in|with|per|or|at|by))$/iu.test(upper)
 
@@ -79,7 +79,7 @@ function reachOf(
 export function split(
   cell: Cell,
   below: readonly Line[],
-  { held, letters }: Pick<Columns, 'held' | 'letters'>,
+  { held, letters, space }: Pick<Columns, 'held' | 'letters'> & { readonly space: number },
 ): readonly Cell[] {
   const under = held.filter((span) => shared(span, spanOf(cell)) > 0)
   if (under.length < 2 || cell.words.length < 2) return [cell]
@@ -99,7 +99,7 @@ export function split(
     return at.every((column, i) => !i || column > (at[i - 1] ?? 0))
   }
   // Gaps between headings are wider than the ones in them.
-  const sorted = [0.27 * letters, ...gaps].sort((a, b) => a - b)
+  const sorted = [Math.max(0.27 * letters, space * cell.height), ...gaps].sort((a, b) => a - b)
   const jumps = sorted
     .slice(1)
     .map((gap, i) => ({ gap, ratio: gap / Math.max(sorted[i] ?? 0, 0.2 * letters) }))
@@ -109,9 +109,24 @@ export function split(
     const parts = cut(gaps.flatMap((one, i) => (one >= gap ? [i + 1] : [])))
     if (parts.length <= under.length && isRight(parts)) return parts
   }
+  // Words with the usual space between them are one phrase, unless each one stands exactly at its column.
+  const isPhrase = Math.max(...gaps) < 1.2 * space * cell.height
   const isLowest = !below.some(({ cells }) => cells.some((other) => over(other, cell)))
   const each = isLowest && cell.words.length === under.length ? cut(gaps.map((_, i) => i + 1)) : []
-  return each.length && isRight(each) ? each : [cell]
+  if (!each.length || !isRight(each)) return [cell]
+  const fits = each.every((one) => {
+    const span = under[columnOf(one)]
+    return (
+      span &&
+      Math.min(
+        Math.abs(span.from - one.x),
+        Math.abs(span.to - rightOf(one)),
+        Math.abs(middleOf(span) - middleX(one)),
+      ) <
+        0.15 * letters
+    )
+  })
+  return isPhrase && !fits ? [cell] : each
 }
 
 /** Join the lines of each heading. A heading over several others stays apart from them. */
