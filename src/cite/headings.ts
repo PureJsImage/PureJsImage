@@ -112,6 +112,22 @@ export function split(
   // Words with the usual space between them are one phrase, unless each one stands exactly at its column.
   const isPhrase = Math.max(...gaps) < 1.2 * space * cell.height
   const isLowest = !below.some(({ cells }) => cells.some((other) => over(other, cell)))
+  // Two headings that nearly touch stand exactly over two columns, or over the names below.
+  const names = below[0]?.cells.filter((other) => over(other, cell)) ?? []
+  const pairs = [names.length === 2 ? names.map(spanOf) : [], under.length === 2 ? under : []]
+  for (const two of pairs)
+    for (let i = 1; i < cell.words.length && two.length; i++) {
+      const parts = cut([i])
+      if (!parts.every(({ text }) => /^\p{L}{2}/u.test(text))) continue
+      const off = parts.map((part, k) => {
+        const one = two[k]
+        return one ? [part.x - one.from, rightOf(part) - one.to, middleX(part) - middleOf(one)] : []
+      })
+      const exact = [0, 1, 2].some((edge) =>
+        off.every((all) => Math.abs(all[edge] ?? Infinity) < 0.08 * letters),
+      )
+      if (exact) return parts
+    }
   const each = isLowest && cell.words.length === under.length ? cut(gaps.map((_, i) => i + 1)) : []
   if (!each.length || !isRight(each)) return [cell]
   const fits = each.every((one) => {
@@ -518,6 +534,17 @@ export function headingsOver(
       best.centered || column === best.edge(run) || (cells.length > 1 && lengths.size === 1)
     if (clear && known && best.distance(at, run.from, run.to - 1) < 0.6) found.push(cell)
     else unsure = true
+  }
+  // "Gain Loss" over "(dB)" and "(%)" can be one name or two.
+  const last = found.at(-1)
+  const under = result.filter((one) => !!one && !!last && over(one.cell, last))
+  if (last && leaf && last.words.length === 2 && under.length === 2) {
+    const names = new Set(under.map((one) => one?.cell))
+    const each = last.words.every((word, i) => {
+      const own = [...names][i]
+      return own && over(own, word) && /^(?:\(|\p{Ll}{2})/u.test(own.text)
+    })
+    if (each && !reaching.includes(last)) reaching.push(last)
   }
   if (leaf) found.push(leaf.cell)
   return { cells: found, unsure, open: reaching }

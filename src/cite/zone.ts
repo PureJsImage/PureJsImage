@@ -90,17 +90,18 @@ export function leadingOf(lines: readonly Line[]): number | undefined {
 
 /** The usual space between two words of running text, in heights of a word. */
 export function spaceOf(lines: readonly Line[]): number {
-  const gaps = lines.flatMap(({ cells }) =>
-    cells.flatMap(({ words }) =>
-      words.length < 6
-        ? []
-        : words.slice(1).flatMap((word, i) => {
-            const before = words[i]
-            return before ? [(word.x - rightOf(before)) / before.height] : []
-          }),
-    ),
-  )
-  return median(gaps) ?? 0
+  const inside = (least: number) =>
+    lines.flatMap(({ cells }) =>
+      cells.flatMap(({ words }) =>
+        words.length < least
+          ? []
+          : words.slice(1).flatMap((word, i) => {
+              const before = words[i]
+              return before ? [(word.x - rightOf(before)) / before.height] : []
+            }),
+      ),
+    )
+  return median(inside(6)) ?? median(inside(2)) ?? 0
 }
 
 /** Columns of a page in which a table can lie. */
