@@ -107,5 +107,5 @@ export async function ask(
     notes,
     reused: count,
   }
-  return { report, cache: { entries: [] }, nothing: nothingFound(catalog) }
+  return { report, nothing: nothingFound(catalog) }
 }

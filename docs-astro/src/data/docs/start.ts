@@ -488,7 +488,7 @@ if (found.answer === 'yes') {
         type: 'boolean',
         default: 'false',
         description:
-          'Only with `of`. Also draw a PNG with your picture, each place where it occurs, turned and scaled to match, and the difference. It shows the first 20 places.',
+          'Also draw a PNG. With `of` it shows your picture, each place where it occurs, turned and scaled to match, and the difference, for the first 20 places. Without `of` it shows the groups with their numbers and names, at most 160 pictures.',
       },
       {
         name: 'options.onProgress',
@@ -582,7 +582,7 @@ if (found.answer === 'yes') {
       {
         name: 'sheet',
         type: '{ bytes, mimeType, width, height }',
-        description: 'Only with `sheet: true`, when a place was found.',
+        description: 'Only with `sheet: true`, when a place or a group was found.',
       },
     ],
     example: `import { writeFile } from 'node:fs/promises'

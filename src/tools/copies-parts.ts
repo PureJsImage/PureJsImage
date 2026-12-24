@@ -10,7 +10,6 @@ import * as inspectSampling from '../inspect/sampling.ts'
 import * as jpegxlWorker from '../jpegxl-worker.ts'
 import * as cfProjection from '../netcdf/cf-projection.ts'
 import * as scientificRender from '../scientific/render.ts'
-import * as sourcesHttpRange from '../sources/http-range.ts'
 
 /** What `createFindCopies` loads when it needs it. An app in one file has nowhere to load it from. */
 export const copiesParts: readonly object[] = [
@@ -26,5 +25,4 @@ export const copiesParts: readonly object[] = [
   jpegxlWorker,
   cfProjection,
   scientificRender,
-  sourcesHttpRange,
 ]

@@ -21,7 +21,8 @@ Find, compare and look:
 - [Find copies](docs/find-copies.md) of a picture in a folder, PDF, PSD or TIFF with `findCopies(folder, { of, index })`, or
   group the pictures that belong together. It finds resized, cropped, turned and recolored copies, parts of a picture, and
   figures inside of larger ones. `truncated`, `failed` and `unchecked` list what was not searched. In a shell, use
-  `purejsimage copies FOLDER --of PICTURE`. `--sheet` writes a contact sheet.
+  `purejsimage copies FOLDER --of PICTURE`. `sheet: true` or `--sheet NEW.png` draws the groups in color, with
+  the group number and name of each picture.
 - `findCopies` builds a PDF index faster. In Node it reports progress within a PDF, waits for other writers
   and resumes from the last save. Earlier indexes rebuild on first use.
 - `locate` and `findCopies` tell a copy from [another photo of the same scene](docs/find-copies.md#separate-shots), also when it is

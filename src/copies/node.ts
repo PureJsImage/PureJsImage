@@ -36,7 +36,7 @@ function namedFile(item: Item): item is NamedPath {
   return !!item && typeof item === 'object' && 'input' in item && typeof item.input === 'string'
 }
 export type Options = CopyOptions & { index?: string; of?: Question<ImageInput> }
-export async function scan(files: Files, options: Options) {
+export async function findCopies(files: Files, options: Options = {}) {
   checkInput(files, options)
   const { index, signal } = options
   throwIfAborted(signal)
@@ -151,12 +151,11 @@ async function collect(files: Files, options: Options, store: Store) {
         throw invalidInput('The index names a file outside the selection. Use a fresh index.')
       return input
     })
-    if (!query || !options.sheet) return { ...result, report }
-    const { withSheet } = await import('./sheet.ts')
-    return {
-      ...result,
-      report: await withSheet(report, query, localInput, nodeFormats, signal),
-    }
+    if (!options.sheet) return report
+    const { withGroupSheet, withSheet } = await import('./sheet.ts')
+    return query
+      ? withSheet(report, query, localInput, nodeFormats, signal)
+      : withGroupSheet(report, localInput, nodeFormats, signal)
   }
   const snapshot =
     typeof files === 'string' && index
@@ -236,7 +235,4 @@ async function collect(files: Files, options: Options, store: Store) {
   )
   result.report.failed.push(...failed)
   return resultOf(result)
-}
-export async function findCopies(files: Files, options: Options = {}) {
-  return (await scan(files, options)).report
 }

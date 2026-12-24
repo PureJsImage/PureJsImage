@@ -24,7 +24,7 @@ export interface Failure {
   message: string
 }
 // A small picture retains its full values for verification. For a larger
-// one the sheet needs only 16 shades. It never decides a match.
+// one 16 shades are enough. It never decides a match.
 function thumbnail(e: Entry) {
   if (Math.max(e.facts.width, e.facts.height) <= 160) return { ...e, gray: whole(e.gray) }
   const gray = reduce(e.gray, 64)

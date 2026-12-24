@@ -6,7 +6,8 @@
 a small part of another one. It reads photos, PDF scans and figures, PSD layers and TIFF pages.
 [Try it in your browser](https://purejsimage.com/copies/), or run
 `purejsimage copies photos --index photos.index --sheet groups.png`.
-The command prints JSON and draws each group as rows of `groups.png`.
+The command prints JSON and draws the groups with their names in `groups.png`. In code, set
+`sheet: true` and write `report.sheet.bytes` to a PNG file.
 
 This needs a version after 0.29.0. In Node.js, put two copies of a photo in
 `photos`. Save this as `copies.mjs` and run `node copies.mjs`.
@@ -19,7 +20,7 @@ console.log(report.groups, report.failed, report.notes)
 console.log('Reused', report.reused)
 ```
 
-The two names should appear in one group with a `bytes` link. A second run reuses both. A list can contain paths or named paths such as
+The two names should be in one group with a `bytes` link. A list can contain paths or named paths such as
 `{ name: 'a.jpg', input: '/photos/a.jpg' }`.
 Pass an `AbortSignal` as `signal` to stop.
 
@@ -43,7 +44,7 @@ console.log(truncated, failed, unchecked)
 ```
 
 For JSON, run `purejsimage copies photos --of detail.jpg --index photos.index`.
-Add `--sheet NEW.png`, or `sheet: true` for `report.sheet.bytes`. A sheet shows up to 20 places.
+With `--sheet NEW.png` or `sheet: true` it draws up to 20 places.
 
 `places` starts with the closest agreement. Each `picture` is a [picture address](https://github.com/PureJsImage/PureJsImage/blob/main/docs/picture-addresses.md).
 A folder gives absolute paths. A list gives back the paths, bytes or files you passed.

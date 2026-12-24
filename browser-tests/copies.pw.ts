@@ -42,6 +42,7 @@ test('reuses a byte index for selected files and removes a missing copy', async 
     const files = ['a.gsf', 'b.gsf'].map((name) => new File([Uint8Array.from(bytes)], name))
     const first = await library.findCopies(files)
     const next = await library.findCopies(files.slice(1), { index: first.index })
+    const { sheet } = await library.findCopies(files, { index: first.index, sheet: true })
     const root = await navigator.storage.getDirectory()
     const index = await root.getFileHandle('pictures.idx', { create: true })
     await library.findCopies(files.slice(0, 1), { index })
@@ -54,6 +55,7 @@ test('reuses a byte index for selected files and removes a missing copy', async 
       reusedFromDisk: saved.reused,
       warned: saved.notes.some((message) => message.includes('fresh index')),
       files: first.groups[0]?.names,
+      sheet: [sheet?.width, sheet?.height, sheet?.mimeType],
       foundBy: first.links[0]?.foundBy,
       reused: next.reused,
       groups: next.groups,
@@ -65,6 +67,7 @@ test('reuses a byte index for selected files and removes a missing copy', async 
     reusedFromDisk: 2,
     warned: true,
     files: ['a.gsf', 'b.gsf'],
+    sheet: [434, 250, 'image/png'],
     foundBy: 'bytes',
     reused: 1,
     groups: [],
