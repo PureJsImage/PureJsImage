@@ -22,7 +22,7 @@ describe('packed guides', () => {
       'AGENTS.md': 3,
       'CLAUDE.md': 3,
       // For people: tables, charts and links. Agents start at AGENTS.md.
-      'README.md': 45,
+      'README.md': 46,
       'docs/block-reference.md': 20,
       'docs/blocks.md': 10,
       'docs/convert.md': 10,

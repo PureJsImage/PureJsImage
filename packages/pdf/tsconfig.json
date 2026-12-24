@@ -1,0 +1,10 @@
+{
+  "extends": "../../tsconfig.integration.json",
+  "include": [
+    "*.ts",
+    "../shared/format-file.ts",
+    "../shared/look-words.ts",
+    "../shared/test/browser.ts",
+    "test"
+  ]
+}

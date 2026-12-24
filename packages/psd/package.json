@@ -1,0 +1,55 @@
+{
+  "name": "@purejsimage/psd",
+  "version": "0.1.0",
+  "description": "Convert PSD files and single layers to PNG, JPEG or WebP in Node.js and browsers, and list the layers. No native code.",
+  "license": "MIT",
+  "keywords": [
+    "psd",
+    "psb",
+    "photoshop",
+    "psd-to-png",
+    "psd-to-jpg",
+    "psd-converter",
+    "psd-layers",
+    "psd-parser",
+    "psd-preview",
+    "layers",
+    "browser",
+    "purejsimage"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/PureJsImage/PureJsImage.git",
+    "directory": "packages/psd"
+  },
+  "homepage": "https://purejsimage.com/integrations/psd/",
+  "bugs": {
+    "url": "https://github.com/PureJsImage/PureJsImage/issues"
+  },
+  "type": "module",
+  "main": "./dist/psd/index.js",
+  "types": "./dist/psd/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/psd/index.d.ts",
+      "default": "./dist/psd/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "CHANGELOG.md"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "prepack": "npm run build",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "node --test test/*.ts"
+  },
+  "dependencies": {
+    "purejsimage": ">=0.30.0 <1.0.0"
+  }
+}

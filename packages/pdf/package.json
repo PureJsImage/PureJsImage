@@ -1,0 +1,57 @@
+{
+  "name": "@purejsimage/pdf",
+  "version": "0.1.0",
+  "description": "Convert PDF pages to PNG, JPEG or WebP in Node.js and browsers, and find words with their places. No native code.",
+  "license": "MIT",
+  "keywords": [
+    "pdf",
+    "pdf-to-png",
+    "pdf-to-image",
+    "pdf-to-jpg",
+    "pdf-to-jpeg",
+    "pdf-to-webp",
+    "pdf-converter",
+    "pdf-render",
+    "pdf-page",
+    "pdf-thumbnail",
+    "pdf-text",
+    "pdf-search",
+    "browser",
+    "purejsimage"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/PureJsImage/PureJsImage.git",
+    "directory": "packages/pdf"
+  },
+  "homepage": "https://purejsimage.com/integrations/pdf/",
+  "bugs": {
+    "url": "https://github.com/PureJsImage/PureJsImage/issues"
+  },
+  "type": "module",
+  "main": "./dist/pdf/index.js",
+  "types": "./dist/pdf/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/pdf/index.d.ts",
+      "default": "./dist/pdf/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "CHANGELOG.md"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "prepack": "npm run build",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "node --test test/*.ts"
+  },
+  "dependencies": {
+    "purejsimage": ">=0.30.0 <1.0.0"
+  }
+}
