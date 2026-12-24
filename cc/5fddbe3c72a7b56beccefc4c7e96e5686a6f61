@@ -1,0 +1,59 @@
+.github/workflows/sandboxes.yml
+  s_aa06af2361168f::t_01797db2ba913f 96-124
+CHANGELOG.md
+  s_aa06af2361168f::t_6e8d8c2dc57667 17-19
+docs-astro/src/data/llms-full.txt
+  s_aa06af2361168f::t_353c708ffe88dd 918
+docs-astro/src/data/tasks.ts
+  s_aa06af2361168f::t_d3ef9d61ccaef1 101-107
+docs-astro/src/pages/guides.astro
+  s_aa06af2361168f::t_a7762052b3dea8 100
+docs-astro/src/pages/guides/cloudflare-pdf-page.astro
+  s_aa06af2361168f::t_fe7ed92714f20a 1-127
+docs-astro/src/pages/guides/offline-install.astro
+  s_aa06af2361168f::t_0983ada02ebbf3 10,27,85,111-114
+docs/README.md
+  s_aa06af2361168f::t_75229911458857 14
+docs/cloudflare-pdf-page.md
+  s_aa06af2361168f::t_ff0aa49860ed8a 1-95
+docs/draw-pdf-pages.md
+  s_aa06af2361168f::t_8a82d5037de058 43-44
+docs/offline-install.md
+  s_aa06af2361168f::t_a29be9b532c74d 18,61,66-67,76
+examples/cloudflare-pdf-page/README.md
+  s_aa06af2361168f::t_691a4ea49eeace 1-60
+examples/cloudflare-pdf-page/check.ts
+  s_aa06af2361168f::t_ebeb869807a379 1-127
+examples/cloudflare-pdf-page/local.ts
+  s_aa06af2361168f::t_77cedbb106e6b1 1-36
+examples/cloudflare-pdf-page/memory.ts
+  s_aa06af2361168f::t_f14a0acb2b1d16 1-118
+examples/cloudflare-pdf-page/package.json
+  s_aa06af2361168f::t_7f2052fb94e782 1-20
+examples/cloudflare-pdf-page/tsconfig.json
+  s_aa06af2361168f::t_5ead25694a21c0 1-12
+examples/cloudflare-pdf-page/worker.ts
+  s_aa06af2361168f::t_0a9d7229e4c6fc 1-96
+examples/cloudflare-pdf-page/wrangler.jsonc
+  s_aa06af2361168f::t_26ff7c9193fd5b 1-8
+sandboxes/REQUESTS.md
+  s_aa06af2361168f::t_f5ba031fe2b707 1,3-4,6-9,11-17,19,21,23-26,28,30-34,36,38-42,44,46-49,51,53-57,59,61-63,65,67,69,71-72
+sandboxes/vercel/Dockerfile
+  s_aa06af2361168f::t_0b4c9eef59b798 1-13
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "cc5fddbe3c72a7b56beccefc4c7e96e5686a6f61",
+  "prompts": {},
+  "sessions": {
+    "s_aa06af2361168f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "890c9e25-1dd2-43d9-84cc-6d850ad8c09b",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
