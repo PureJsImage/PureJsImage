@@ -17,6 +17,7 @@ const names = [
   'maxInputBytes',
   'maxPixels',
   'maxDecodedBytes',
+  'maxPageSteps',
   'maxMetadataBytes',
   'maxMetadataReads',
   'maxExecutionBytes',
@@ -33,6 +34,7 @@ export function inspectionLimits(value: unknown): Limits {
     maxInputBytes = defaultImageLimits.maxInputBytes,
     maxPixels = defaultImageLimits.maxPixels,
     maxDecodedBytes = defaultImageLimits.maxDecodedBytes,
+    maxPageSteps = 600_000_000,
     ...reads
   } = given
   const working = positiveInteger(maxWorkingBytes, 'maxWorkingBytes')
@@ -48,6 +50,7 @@ export function inspectionLimits(value: unknown): Limits {
     maxInputBytes: positiveInteger(maxInputBytes, 'maxInputBytes'),
     maxPixels: positiveInteger(maxPixels, 'maxPixels'),
     maxDecodedBytes: positiveInteger(maxDecodedBytes, 'maxDecodedBytes'),
+    maxPageSteps: positiveInteger(maxPageSteps, 'maxPageSteps'),
   })
 }
 

@@ -58,6 +58,25 @@ async function sampled(
     const triple = pair * 256 + Number(bytes[p + 2])
     return bits === 24 ? triple : triple * 256 + Number(bytes[p + 3])
   }
+  if (inputs === 1 && count <= 65536) {
+    // Most gradients have one input and a short table.
+    const table = new Float64Array(count)
+    for (let i = 0; i < count; i++) table[i] = read(i)
+    const from = Number(encode[0]),
+      to = Number(encode[1]),
+      last = Number(size[0]) - 1
+    return (x, out) => {
+      const at = clip(interpolate(Number(x[0]), from, to), 0, last)
+      const f = at - Math.floor(at),
+        start = Math.floor(at) * outputs
+      file.budget.charge((f ? 2 : 1) * (outputs + 1))
+      for (let c = 0; c < outputs; c++) {
+        const a = Number(table[start + c])
+        const sum = f ? a * (1 - f) + Number(table[start + outputs + c]) * f : a
+        out[c] = interpolate(sum / max, Number(decode[2 * c]), Number(decode[2 * c + 1]))
+      }
+    }
+  }
   const offsets = new Uint32Array(1 << dimensions),
     weights = new Float64Array(offsets.length)
   return (x, out) => {
@@ -96,7 +115,7 @@ function exponential(file: File, d: Dict, outputs: number): Tint {
   const a = file.nums(d.get('C0') ?? [0], outputs),
     b = file.nums(d.get('C1') ?? [1], outputs)
   return (x, out) => {
-    const t = Number(x[0]) ** power
+    const t = power === 1 ? Number(x[0]) : Number(x[0]) ** power
     for (let i = 0; i < outputs; i++) out[i] = interpolate(t, Number(a[i]), Number(b[i]))
   }
 }

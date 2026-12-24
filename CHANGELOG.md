@@ -23,14 +23,21 @@ All notable changes to PureJsImage are documented in this file.
   the hash, and there are files for Docker, Dev Containers, Copilot, Claude Code, Codex, Vercel, Daytona and E2B.
 - A guide and a tested example that [draw a PDF page in a Cloudflare Worker](docs/cloudflare-pdf-page.md), with the memory and
   CPU time of public files. Some large maps need more memory than a Worker has.
+- Raise the work limit of a PDF page with [`limits.maxPageSteps`](docs/draw-pdf-pages.md#large-maps). The error names the
+  limit that was reached.
 
 ### Changed
 
+- PDF pages draw faster, most of all pages with color profiles, printing inks, gradients, transparent groups and scans.
+- Dense PDF drawings and large one-bit scans that stopped at a fixed limit now draw.
 - The [examples](examples) use version 0.30.0. In Vite, a Web Worker that imports PureJsImage needs `worker: { format: 'es' }` for
   `vite build`. The [React example](examples/react-upload/vite.config.ts) shows the settings.
 
 ### Fixed
 
+- A damaged color profile or damaged compressed data in a PDF no longer stops the page. The rest is drawn, and
+  a [note](docs/draw-pdf-pages.md#check-what-changed) names the place.
+- JPEG pictures in PDFs now draw when their restart markers have wrong numbers or when rows repeat after the last one.
 - Tolerant JPEG decoding now skips up to 64 KiB of repeated restart intervals after the last row.
 - JPEG 2000 pictures now decode when an empty packet comes before a block first appears in a later quality layer.
 - PDF pages show and read visible layers when the file stores their view state in a separate object.

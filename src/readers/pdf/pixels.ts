@@ -1,4 +1,4 @@
-import { applyRgbIcc, parseRgbIccTransform } from '../../codecs/icc.ts'
+import { applyRgbIcc } from '../../codecs/icc.ts'
 import {
   ccittGroup3Steps,
   ccittGroup4Steps,
@@ -147,10 +147,7 @@ export async function* compressedRgb(
   const images = compressed(file, data, fig, scale, region, stripHeight)
   // ISO 32000-1 table 89 ignores Decode for JPX except for stencils.
   const hasDecode = d.has('Decode') && fig.stencil
-  const profile =
-    space.kind === 'rgb' && space.profile && !hasDecode
-      ? parseRgbIccTransform(space.profile)
-      : undefined
+  const profile = space.profile?.rgb
   for await (const image of images) {
     if (space.kind === 'embedded')
       space = { channels: image.count, kind: image.count === 1 ? 'gray' : 'rgb' }
@@ -208,7 +205,7 @@ async function stored(file: File, fig: Figure) {
     data = await jbig2(file, s, width, height)
     // In PDF a zero sample selects black ink.
     for (let i = 0; i < data.length; i++) data[i] = 255 - (data[i] ?? 0)
-  } else data = await file.data(s, true, expected)
+  } else data = await file.data(s, true, expected, undefined, true)
   if (encoding === 'CCITTFaxDecode') {
     const p = file.params(d, file.filters(d).length - 1)
     if (bits !== 1 || channels !== 1 || integer(p.get('Columns') ?? 1728) !== width) bad()
@@ -340,6 +337,15 @@ export async function withOpacity(file: File, fig: Figure, scale: Scale) {
   const mixed = Array.isArray(matte) ? file.nums(matte, matte.length).map((v) => v * 255) : []
   const alpha = new Uint8Array(width * height)
   const { turns } = file.budget
+  if (across === width && down === height && !mixed.length) {
+    for (let at = 0, p = 0; at < alpha.length; at++, p += 3) {
+      const value = Number(opacity[at * step])
+      const seen = soft ? value : 255 - value
+      alpha[at] = seen
+      if (!seen) pixels[p] = pixels[p + 1] = pixels[p + 2] = 255
+    }
+    return { pixels, alpha }
+  }
   for (let y = 0, at = 0, p = 0; y < height; y++) {
     if (turns.due) await turns.next()
     const top = Math.floor((y * down) / height),

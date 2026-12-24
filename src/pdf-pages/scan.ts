@@ -1,13 +1,45 @@
 import type { Area } from '../readers/pdf/pixels.ts'
-import { bound } from '../readers/pdf/syntax.ts'
-import type { Edges } from './path.ts'
+import { type Edges, tooManySteps } from './path.ts'
 
+export type Extent = Pick<Edges, 'left' | 'top' | 'right' | 'bottom'>
 export interface Clip {
   shape: Edges
   parent: Clip | undefined
+  /** The box that this clip and its parents leave visible. Read it with `extent`. */
+  box?: Extent
+}
+const everything: Extent = { left: -Infinity, top: -Infinity, right: Infinity, bottom: Infinity }
+export const intersect = (a: Extent, b: Extent): Extent => ({
+  left: Math.max(a.left, b.left),
+  top: Math.max(a.top, b.top),
+  right: Math.min(a.right, b.right),
+  bottom: Math.min(a.bottom, b.bottom),
+})
+export function extent(clip: Clip | undefined): Extent {
+  const open: Clip[] = []
+  let c = clip
+  for (; c && !c.box; c = c.parent) open.push(c)
+  let box = c?.box ?? everything
+  for (let next = open.pop(); next; next = open.pop()) {
+    box = intersect(box, next.shape)
+    next.box = box
+  }
+  return box
 }
 export interface Group {
+  /** The box around everything that the group paints, if it is known. */
+  extent?: Extent
   paint?: import('./layers.ts').Paint
+  /**
+   * A gradient that can give its colors row by row. Pixels without cover are not computed.
+   * The first pixel of a row is at `k` in the cover.
+   */
+  rows?: (
+    scanner: Scanner,
+    area: Area,
+    cover: Uint8Array,
+    space: Uint8Array,
+  ) => (y: number, k: number) => Int32Array
   marks: Mark[]
   isolated: boolean
   knockout: boolean
@@ -41,23 +73,30 @@ function endpoint(row: Float64Array, x: number, sign: number) {
 }
 
 export class Scanner {
-  work = 600_000_000
+  work: number
+  private steps: number
   row: Float64Array
   heads: Int32Array
   links = new Int32Array(32)
   active = new Int32Array(32)
   hits = new Float64Array(32)
-  constructor(width: number, rows: number) {
+  /** The covered columns of each row in the last scan. A thin line leaves most of its box empty. */
+  from: Int32Array
+  to: Int32Array
+  constructor(width: number, rows: number, steps = 600_000_000) {
+    this.work = this.steps = steps
     this.row = new Float64Array(width + 2)
     this.heads = new Int32Array(rows)
+    this.from = new Int32Array(rows)
+    this.to = new Int32Array(rows)
   }
   spend(n: number) {
     this.work -= n
-    bound(this.work >= 0)
+    if (this.work < 0) tooManySteps(this.steps, true)
   }
   // Return a tightly bounded mask within a band. Each edge enters the
   // active set once and leaves it after its last sample.
-  bounds(shape: Edges, area: Area) {
+  bounds(shape: Extent, area: Area) {
     const x = Math.max(area.x, Math.floor(shape.left)),
       y = Math.max(area.y, Math.floor(shape.top))
     const width = Math.min(area.x + area.width, Math.ceil(shape.right)) - x,
@@ -65,21 +104,16 @@ export class Scanner {
     if (width <= 0 || height <= 0) return
     return { x, y, width, height }
   }
-  within(clip: Clip | undefined, area: Area) {
-    let box: Area | undefined = area
-    for (let c = clip; c && box; c = c.parent) {
-      this.spend(1)
-      box = this.bounds(c.shape, box)
-    }
-    return box
-  }
   scan(shape: Edges, area: Area, mask: Uint8Array) {
     const box = this.bounds(shape, area)
     if (!box) return
     const { x, y, width, height } = box
     const { data, length, odd } = shape
     const n = length / 5
-    this.spend(n + width * height)
+    // Filling costs little. The sums and the edges of other shapes come on top.
+    this.spend(n + (width * height) / 8)
+    this.from.fill(0, 0, height)
+    this.to.fill(width, 0, height)
     if (shape.mask) {
       const stride = shape.right - shape.left
       let p = (y - shape.top) * stride + x - shape.left
@@ -120,8 +154,15 @@ export class Scanner {
     let count = 0
     for (let j = 0; j < height; j++) {
       for (let i = Number(heads[j]); i >= 0; i = Number(links[i / 5])) active[count++] = i
-      row.fill(0, 0, width + 2)
+      if (!count) {
+        mask.fill(0, j * width, (j + 1) * width)
+        this.to[j] = 0
+        continue
+      }
       this.spend(count * samples)
+      // The columns between the first and the last edge. The cover is 0 before and after them.
+      let first = width,
+        last = 0
       for (let s = 0; s < samples; s++) {
         const at = y + j + (s + 0.5) / samples
         let m = 0,
@@ -148,6 +189,10 @@ export class Scanner {
             }
             hits[k] = v
           }
+        if (m) {
+          first = Math.min(first, Number(hits[0]) / 131072)
+          last = Math.max(last, Number(hits[m - 1]) / 131072)
+        }
         let winding = 0
         for (let i = 0; i < m; i++) {
           const v = Number(hits[i]),
@@ -156,16 +201,40 @@ export class Scanner {
           if (!old || !winding) endpoint(row, Math.floor(v / 2) / 65536, old ? -1 : 1)
         }
       }
-      let sum = 0
-      for (let k = 0; k < width; k++) {
-        sum += Number(row[k])
-        mask[j * width + k] = Math.round(sum * (255 / samples))
+      const start = j * width,
+        from = Math.min(width, Math.floor(first)),
+        to = Math.min(width, Math.floor(last) + 2)
+      mask.fill(0, start, start + from)
+      let sum = 0,
+        level = 0
+      for (let k = from; k < to; k++) {
+        const change = Number(row[k])
+        if (change) {
+          row[k] = 0
+          sum += change
+          level = Math.round(sum * (255 / samples))
+        }
+        mask[start + k] = level
       }
+      // The next row begins with empty sums.
+      row[width] = row[width + 1] = 0
+      if (to < width) mask.fill(level, start + to, start + width)
+      this.from[j] = from
+      this.to[j] = level ? width : to
+      this.spend(to - from)
     }
     return box
   }
 }
 
+export const covers = ({ left, top, right, bottom, rectangle }: Edges, area: Area) =>
+  left <= area.x &&
+  top <= area.y &&
+  right >= area.x + area.width &&
+  bottom >= area.y + area.height &&
+  rectangle
+
+/** Write the coverage of a clip. The result is false when the clip leaves the whole area visible. */
 export function clipBand(
   scanner: Scanner,
   clip: Clip,
@@ -174,13 +243,23 @@ export function clipBand(
   coverage: Uint8Array,
 ) {
   const n = area.width * area.height
-  coverage.fill(255, 0, n)
+  let used = false
   for (let entry: Clip | undefined = clip; entry; entry = entry.parent) {
-    scanner.spend(n)
-    const box = scanner.scan(entry.shape, area, mask)
+    scanner.spend(1)
+    if (covers(entry.shape, area)) continue
+    scanner.spend(n / 2)
+    const first = !used
+    used = true
+    const box = scanner.scan(entry.shape, area, first ? coverage : mask)
     if (!box) {
       coverage.fill(0, 0, n)
-      return
+      return true
+    }
+    // The callers cut the area to the box of the clip, so the first shape fills it.
+    if (first) {
+      if (box.width === area.width && box.height === area.height) continue
+      mask.set(coverage.subarray(0, box.width * box.height))
+      coverage.fill(255, 0, n)
     }
     const left = box.x - area.x,
       top = box.y - area.y
@@ -188,10 +267,13 @@ export function clipBand(
     for (let j = 0, k = 0; j < box.height; j++) {
       const start = (top + j) * area.width
       coverage.fill(0, start, start + left)
-      for (let i = start + left; i < start + left + box.width; i++, k++)
-        coverage[i] = Math.round((Number(coverage[i]) * Number(mask[k])) / 255)
+      for (let i = start + left; i < start + left + box.width; i++, k++) {
+        const cover = Number(mask[k])
+        if (cover !== 255) coverage[i] = Math.round((Number(coverage[i]) * cover) / 255)
+      }
       coverage.fill(0, start + left + box.width, start + area.width)
     }
     coverage.fill(0, (top + box.height) * area.width, n)
   }
+  return used
 }

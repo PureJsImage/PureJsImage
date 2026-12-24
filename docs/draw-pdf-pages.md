@@ -69,7 +69,8 @@ Copy any bytes you need to keep first.
 
 Pass an abort signal as `signal` when opening, drawing or reading. Use `limits.maxInputBytes`
 when opening. Split files over 256 MiB. Set `limits.maxPixels` and `limits.maxDecodedBytes` for the output region.
-`limits.maxWorkingBytes` sets a budget for paths, font data, picture samples and bands.
+`limits.maxWorkingBytes` sets a budget for paths, font data, picture samples and bands. The default is 128 MiB.
+`limits.maxPageSteps` stops a page that needs too much work. See [large maps](#large-maps).
 Small letters can share up to 4 MiB of masks per page. Type 3 letters reuse the instructions
 in the file and draw them again with the current position, color and clip.
 The PDF object cache, decoder scratch space and buffers kept by the caller cost extra.
@@ -101,6 +102,14 @@ If a form, annotation, shading, pattern or font is damaged, the renderer can ski
 draw the rest. Check the box in a PDF viewer before using the result. A note can cover
 the whole page when the file gives no bounds. A page with only unreadable content
 can still fail. Cancellation and work limits stop the draw.
+
+Three more notes name damage in one part of the page:
+
+- `Damaged or unknown color profile replaced. Check the colors.` The renderer uses the alternate color
+  space of the file. Without one it uses gray, RGB or CMYK by the number of channels.
+- `Damaged data. The part after the damage is missing or wrong.` A compressed picture or drawing breaks off.
+  The renderer keeps what comes before the damage and leaves missing picture rows white.
+- `Damaged JPEG data repaired. Check the picture.` The JPEG has wrong restart markers or extra rows at the end.
 
 For a form, [check the field value and its saved picture](#read-a-filled-form-or-a-comment).
 
@@ -138,9 +147,23 @@ For pictures above 24 million pixels, draw at most a quarter of the source width
 and height. The upper limit is 160 million pixels. These limits apply to supported
 8-bit images that can be reduced during decoding.
 
-Complex pages can reach a work limit when reading bands. Try a smaller region or scale.
-A smaller region still needs the page instructions. Split a map into sheets if the
-instructions alone exceed the limit.
+Each draw can use 600 million drawing steps. A step is a small piece of work, such as one pixel of
+a transparent layer. The limit stops a hostile file after several seconds. It lets dense maps through.
+When a page reaches it, the error names the limit. Try a smaller region or scale first. A smaller
+region still needs all the instructions of the page. For a file you trust, raise the limits:
+
+```js
+import { openPdfPages } from 'purejsimage/pdf-pages'
+
+const limits = { maxPageSteps: 2_000_000_000, maxWorkingBytes: 512 * 1024 * 1024 }
+const paper = await openPdfPages('map.pdf', { limits })
+```
+
+In a shell, put them in a JSON file and add `--limits limits.json`:
+
+```json
+{ "maxPageSteps": 2000000000, "maxWorkingBytes": 536870912 }
+```
 
 ## Find a word and draw its surroundings
 

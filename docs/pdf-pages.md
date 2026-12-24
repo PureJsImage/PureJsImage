@@ -76,8 +76,8 @@ the font: `openPdfPages(bytes, { fonts: { Helvetica: fontBytes } })`.
 ## Limits
 
 - A file can be up to 256 MiB. A PDF with a password does not open. Save a copy without it.
-- `limits` holds `maxPixels`, `maxDecodedBytes` and `maxWorkingBytes`. If a page needs too much work,
-  draw a smaller `region` or `scale`.
+- `limits` holds `maxPixels`, `maxDecodedBytes`, `maxWorkingBytes` and `maxPageSteps`. If a page needs too
+  much work or memory, the error names the limit. Draw a smaller `region` or `scale`, or raise that limit.
 - Colors are for a screen. Check printing inks and overprint in a PDF viewer.
 
 [All details](https://github.com/PureJsImage/PureJsImage/blob/main/docs/draw-pdf-pages.md): large maps, forms,

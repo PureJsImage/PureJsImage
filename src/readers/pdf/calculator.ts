@@ -3,12 +3,16 @@ import { ascii, type Budget, bound } from './syntax.ts'
 
 // ISO 32000-1, 7.10.5. Procedures may only be operands of if and ifelse.
 // Compile them to forward jumps. No names or procedures enter the stack.
-const operators = new Set(
-  (
-    'abs add atan ceiling cos cvi cvr div exp floor idiv ln log mod mul neg round sin sqrt sub truncate ' +
-    'and bitshift eq false ge gt le lt ne not or true xor copy dup exch index pop roll'
-  ).split(' '),
-)
+// The place in this list is the number of an operator. A gradient can run millions of them, and a
+// switch on small numbers finds its case at once. The first three come only from the compiler.
+const names = (
+  'push if jump true false pop dup index copy roll exch not eq ne and or xor ' +
+  'abs neg cvi cvr ceiling floor round truncate cos sin sqrt ln log ' +
+  'add sub mul div exp atan lt le gt ge bitshift mod idiv'
+).split(' ')
+const push = 0,
+  branch = 1,
+  jump = 2
 const real = 0,
   int = 1,
   bool = 2
@@ -23,7 +27,7 @@ function compile(bytes: Uint8Array) {
       .replaceAll('\0', ' ')
       .match(/[{}]|[^{}\t\n\f\r ]+/gu) ?? []
   bound(words.length <= 4096)
-  const code: { op: string; value: number; type: number }[] = []
+  const code: { op: number; value: number; type: number }[] = []
   let at = 0
   function block(depth: number) {
     bound(depth <= 32)
@@ -31,27 +35,28 @@ function compile(bytes: Uint8Array) {
     while (words[at] !== '}') {
       const op = words[at] ?? invalid()
       if (op === '{') {
-        const branch = { op: 'if', value: 0, type: 0 }
-        code.push(branch)
+        const test = { op: branch, value: 0, type: 0 }
+        code.push(test)
         block(depth + 1)
         if (words[at] === '{') {
-          const jump = { op: 'jump', value: 0, type: 0 }
-          code.push(jump)
-          branch.value = code.length
+          const skip = { op: jump, value: 0, type: 0 }
+          code.push(skip)
+          test.value = code.length
           block(depth + 1)
           if (words[at++] !== 'ifelse') invalid()
-          jump.value = code.length
+          skip.value = code.length
         } else {
           if (words[at++] !== 'if') invalid()
-          branch.value = code.length
+          test.value = code.length
         }
       } else {
         at++
-        if (operators.has(op)) code.push({ op, value: 0, type: 0 })
+        const known = names.indexOf(op, jump + 1)
+        if (known >= 0) code.push({ op: known, value: 0, type: 0 })
         else if (/^[+-]?(?:\d+\.?\d*|\.\d+)$/u.test(op)) {
           const value = Number(op)
           if (!Number.isFinite(value)) invalid()
-          code.push({ op: 'push', value, type: !op.includes('.') && fits(value) ? int : real })
+          code.push({ op: push, value, type: !op.includes('.') && fits(value) ? int : real })
         } else
           throw unsupportedOperation(
             `Unknown PDF Type 4 tint operator "${op.slice(0, 32)}". Export the picture again.`,
@@ -67,6 +72,10 @@ function compile(bytes: Uint8Array) {
 
 export function calculator(bytes: Uint8Array, budget: Budget) {
   const code = compile(bytes)
+  const count = code.length
+  const ops = Uint8Array.from(code, (c) => c.op),
+    values = Float64Array.from(code, (c) => c.value),
+    kinds = Uint8Array.from(code, (c) => c.type)
   const stack = new Float64Array(128),
     types = new Uint8Array(128)
   const saved = new Float64Array(128),
@@ -86,38 +95,141 @@ export function calculator(bytes: Uint8Array, budget: Budget) {
     if (i < 0 || i >= n) invalid()
     push(Number(stack[n - i - 1]), Number(types[n - i - 1]))
   }
+  function roll(j: number, k: number) {
+    if (k < 0 || k > n) invalid()
+    const shift = ((j % k) + k) % k
+    for (let i = 0; i < k; i++) {
+      const to = (i + shift) % k
+      saved[to] = Number(stack[n - k + i])
+      tags[to] = Number(types[n - k + i])
+    }
+    for (let i = 0; i < k; i++) {
+      stack[n - k + i] = Number(saved[i])
+      types[n - k + i] = Number(tags[i])
+    }
+  }
+  /** Operators with one number. */
+  function single(op: number) {
+    const b = pop(),
+      t = Number(types[n])
+    if (t === bool) invalid()
+    switch (op) {
+      case 17: // abs
+        return push(Math.abs(b), t)
+      case 18: // neg
+        return push(-b, t)
+      case 19: // cvi
+        if (!fits(Math.trunc(b))) invalid()
+        return push(Math.trunc(b), int)
+      case 20: // cvr
+        return push(b, real)
+      case 21: // ceiling
+        return push(Math.ceil(b), t)
+      case 22: // floor
+        return push(Math.floor(b), t)
+      case 23: // round
+        return push(Math.round(b), t)
+      case 24: // truncate
+        return push(Math.trunc(b), t)
+      case 25: // cos
+        return push(Math.cos((b * Math.PI) / 180), real)
+      case 26: // sin
+        return push(Math.sin((b * Math.PI) / 180), real)
+      case 27: // sqrt
+        return push(Math.sqrt(b), real)
+      case 28: // ln
+        return push(Math.log(b), real)
+      default: // log
+        return push(Math.log10(b), real)
+    }
+  }
+  /** Operators with two numbers. */
+  function pair(op: number) {
+    const b = pop(),
+      tb = types[n]
+    if (tb === bool) invalid()
+    const a = pop(),
+      ta = types[n]
+    if (ta === bool) invalid()
+    const t = ta === int && tb === int ? int : real
+    switch (op) {
+      case 30: // add
+        return push(a + b, t)
+      case 31: // sub
+        return push(a - b, t)
+      case 32: // mul
+        return push(a * b, t)
+      case 33: // div
+        return push(a / b, real)
+      case 34: // exp
+        return push(a ** b, real)
+      case 35: {
+        // atan
+        if (!a && !b) invalid()
+        const degrees = (Math.atan2(a, b) * 180) / Math.PI
+        return push(degrees < 0 ? degrees + 360 : degrees, real)
+      }
+      case 36: // lt
+        return push(a < b ? 1 : 0, bool)
+      case 37: // le
+        return push(a <= b ? 1 : 0, bool)
+      case 38: // gt
+        return push(a > b ? 1 : 0, bool)
+      case 39: // ge
+        return push(a >= b ? 1 : 0, bool)
+    }
+    if (t !== int) invalid()
+    if (op === 40) return push(Math.abs(b) >= 32 ? 0 : b < 0 ? (a >>> -b) | 0 : a << b, int) // bitshift
+    if (op === 41) return push(a % b, int) // mod
+    if (!fits(Math.trunc(a / b))) invalid()
+    push(Math.trunc(a / b), int) // idiv
+  }
   return (x: Float64Array, out: Float64Array) => {
     n = x.length
     stack.set(x)
     types.fill(real, 0, n)
     let work = 0
-    for (let pc = 0; pc < code.length; ) {
-      const { op, value, type } = code[pc++] ?? invalid()
+    for (let pc = 0; pc < count; ) {
+      const op = Number(ops[pc]),
+        value = Number(values[pc]),
+        type = Number(kinds[pc])
+      pc++
       work++
+      if (op >= 30) {
+        pair(op)
+        continue
+      }
+      if (op >= 17) {
+        single(op)
+        continue
+      }
       switch (op) {
-        case 'push':
+        case 0: // push
           push(value, type)
-          continue
-        case 'true':
-        case 'false':
-          push(Number(op === 'true'), bool)
-          continue
-        case 'if':
+          break
+        case 1: // if
           if (!pop(bool)) pc = value
-          continue
-        case 'jump':
+          break
+        case 2: // jump
           pc = value
-          continue
-        case 'pop':
+          break
+        case 3: // true
+          push(1, bool)
+          break
+        case 4: // false
+          push(0, bool)
+          break
+        case 5: // pop
           pop()
-          continue
-        case 'dup':
+          break
+        case 6: // dup
           index(0)
-          continue
-        case 'index':
+          break
+        case 7: // index
           index(pop(int))
-          continue
-        case 'copy': {
+          break
+        case 8: {
+          // copy
           const k = pop(int)
           if (k < 0 || k > n) invalid()
           bound(n + k <= stack.length)
@@ -125,133 +237,46 @@ export function calculator(bytes: Uint8Array, budget: Budget) {
           types.copyWithin(n, n - k, n)
           n += k
           work += k
-          continue
+          break
         }
-        case 'roll':
-        case 'exch': {
-          const j = op === 'roll' ? pop(int) : 1
-          const k = op === 'roll' ? pop(int) : 2
-          if (k < 0 || k > n) invalid()
-          const shift = ((j % k) + k) % k
-          for (let i = 0; i < k; i++) {
-            const to = (i + shift) % k
-            saved[to] = Number(stack[n - k + i])
-            tags[to] = Number(types[n - k + i])
-          }
-          for (let i = 0; i < k; i++) {
-            stack[n - k + i] = Number(saved[i])
-            types[n - k + i] = Number(tags[i])
-          }
+        case 9: {
+          // roll
+          const j = pop(int),
+            k = pop(int)
+          roll(j, k)
           work += k
-          continue
-        }
-      }
-      const b = pop(),
-        tb = Number(types[n])
-      if (op === 'not') {
-        if (tb === real) invalid()
-        push(tb === bool ? 1 - b : ~b, tb)
-        continue
-      }
-      if (op === 'eq' || op === 'ne') {
-        const a = pop()
-        const equal = (types[n] === bool) === (tb === bool) && a === b
-        push(Number(equal === (op === 'eq')), bool)
-        continue
-      }
-      if (op === 'and' || op === 'or' || op === 'xor') {
-        if (tb === real) invalid()
-        const a = pop(tb)
-        push(op === 'and' ? a & b : op === 'or' ? a | b : a ^ b, tb)
-        continue
-      }
-      if (tb === bool) invalid()
-      switch (op) {
-        case 'abs':
-          push(Math.abs(b), tb)
-          continue
-        case 'neg':
-          push(-b, tb)
-          continue
-        case 'cvi':
-          if (!fits(Math.trunc(b))) invalid()
-          push(Math.trunc(b), int)
-          continue
-        case 'cvr':
-          push(b, real)
-          continue
-        case 'ceiling':
-          push(Math.ceil(b), tb)
-          continue
-        case 'floor':
-          push(Math.floor(b), tb)
-          continue
-        case 'round':
-          push(Math.round(b), tb)
-          continue
-        case 'truncate':
-          push(Math.trunc(b), tb)
-          continue
-        case 'cos':
-          push(Math.cos((b * Math.PI) / 180), real)
-          continue
-        case 'sin':
-          push(Math.sin((b * Math.PI) / 180), real)
-          continue
-        case 'sqrt':
-          push(Math.sqrt(b), real)
-          continue
-        case 'ln':
-          push(Math.log(b), real)
-          continue
-        case 'log':
-          push(Math.log10(b), real)
-          continue
-      }
-      const a = pop(),
-        ta = types[n]
-      if (ta === bool) invalid()
-      const t = ta === int && tb === int ? int : real
-      switch (op) {
-        case 'add':
-          push(a + b, t)
-          break
-        case 'sub':
-          push(a - b, t)
-          break
-        case 'mul':
-          push(a * b, t)
-          break
-        case 'div':
-          push(a / b, real)
-          break
-        case 'exp':
-          push(a ** b, real)
-          break
-        case 'atan': {
-          if (!a && !b) invalid()
-          const degrees = (Math.atan2(a, b) * 180) / Math.PI
-          push(degrees < 0 ? degrees + 360 : degrees, real)
           break
         }
-        case 'lt':
-          push(Number(a < b), bool)
+        case 10: // exch
+          roll(1, 2)
+          work += 2
           break
-        case 'le':
-          push(Number(a <= b), bool)
+        case 11: {
+          // not
+          const b = pop(),
+            t = Number(types[n])
+          if (t === real) invalid()
+          push(t === bool ? 1 - b : ~b, t)
           break
-        case 'gt':
-          push(Number(a > b), bool)
+        }
+        case 12: // eq
+        case 13: {
+          // ne
+          const b = pop(),
+            boolean = types[n] === bool
+          const a = pop()
+          const equal = (types[n] === bool) === boolean && a === b
+          push(equal === (op === 12) ? 1 : 0, bool)
           break
-        case 'ge':
-          push(Number(a >= b), bool)
-          break
-        default:
-          if (t !== int) invalid()
-          if (op === 'bitshift') push(Math.abs(b) >= 32 ? 0 : b < 0 ? (a >>> -b) | 0 : a << b, int)
-          else if (op === 'mod') push(a % b, int)
-          else if (op === 'idiv' && fits(Math.trunc(a / b))) push(Math.trunc(a / b), int)
-          else invalid()
+        }
+        default: {
+          // and, or, xor
+          const b = pop(),
+            t = Number(types[n])
+          if (t === real) invalid()
+          const a = pop(t)
+          push(op === 14 ? a & b : op === 15 ? a | b : a ^ b, t)
+        }
       }
     }
     budget.charge(work)
