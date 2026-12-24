@@ -1,0 +1,39 @@
+docs-astro/src/pages/blog/tess-light-curve.astro
+  s_aa06af2361168f::t_77181326ae4c51 53
+docs-astro/src/pages/guides/deno-supabase.astro
+  s_aa06af2361168f::t_029446b147f3ce 2,18
+docs-astro/src/pages/guides/image-endpoints.astro
+  s_aa06af2361168f::t_8df8b0c5032f43 71
+docs-astro/src/pages/guides/image-js.astro
+  s_aa06af2361168f::t_76590e8c234f11 12
+docs-astro/src/pages/guides/jimp-webp.astro
+  s_aa06af2361168f::t_ad99d7ed1d4327 9
+docs-astro/src/pages/guides/migrate-from-jimp.astro
+  s_aa06af2361168f::t_2948d2fa575a35 74
+docs-astro/src/pages/guides/migrate-from-sharp.astro
+  s_aa06af2361168f::t_0890e4a0493dc7 57
+docs-astro/src/pages/guides/node-red.astro
+  s_aa06af2361168f::t_d2e7222dfc713e 49
+docs-astro/src/pages/guides/react-image-upload.astro
+  s_aa06af2361168f::t_d0a232ed5bc61e 60
+docs-astro/src/pages/guides/sharp-vercel.astro
+  s_aa06af2361168f::t_3cd2aac7be0400 101
+docs-astro/src/pages/guides/webpack-jpeg-budget.astro
+  s_aa06af2361168f::t_746a89cb268b4f 67
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "524ffaaf28ea17d643abc09f4e15df704d572532",
+  "prompts": {},
+  "sessions": {
+    "s_aa06af2361168f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "890c9e25-1dd2-43d9-84cc-6d850ad8c09b",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
