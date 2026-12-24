@@ -22,7 +22,12 @@ import type { DicomLimits } from './limits.ts'
 import type { DicomPixelDataLocator } from './parser.ts'
 import type { DicomTransferSyntax } from './transfer-syntax.ts'
 
-export type DicomPhotometricInterpretation = 'MONOCHROME1' | 'MONOCHROME2' | 'PALETTE COLOR'
+const grayInterpretations = ['MONOCHROME1', 'MONOCHROME2', 'PALETTE COLOR'] as const
+const colorInterpretations = ['RGB', 'YBR_FULL', 'YBR_FULL_422', 'YBR_RCT', 'YBR_ICT'] as const
+export type DicomColorInterpretation = (typeof colorInterpretations)[number]
+export type DicomPhotometricInterpretation =
+  | (typeof grayInterpretations)[number]
+  | DicomColorInterpretation
 export type DicomPixelRepresentation = 'unsigned' | 'signed'
 export type DicomPixelEncoding =
   | 'native'
@@ -46,7 +51,7 @@ export interface DicomPixelDescription {
   readonly rows: number
   readonly columns: number
   readonly numberOfFrames: number
-  readonly samplesPerPixel: 1
+  readonly samplesPerPixel: 1 | 3
   readonly photometricInterpretation: DicomPhotometricInterpretation
   readonly bitsAllocated: 8 | 16
   readonly bitsStored: number
@@ -54,6 +59,13 @@ export interface DicomPixelDescription {
   readonly pixelRepresentation: DicomPixelRepresentation
   readonly sampleType: RasterSampleType
   readonly bytesPerSample: 1 | 2
+  /**
+   * How a native frame holds its samples: one pixel after another, one color plane after another,
+   * or pairs of pixels that share their chroma (YBR_FULL_422).
+   */
+  readonly layout: 'pixels' | 'planes' | 'pairs'
+  /** The samples are YBR_FULL and become RGB when rows are read. */
+  readonly ybr: boolean
   readonly frameBytes: number
   readonly totalPixelBytes: number
   readonly pixelDataOffset: number
@@ -121,6 +133,61 @@ const pixelEncoding = (transferSyntax: DicomTransferSyntax): DicomPixelEncoding 
   return transferSyntax.kind
 }
 
+/** Color that a transfer syntax can hold, from PS3.5 section 8.2. */
+const colorsOf: Readonly<Record<DicomPixelEncoding, readonly DicomColorInterpretation[]>> = {
+  native: ['RGB', 'YBR_FULL', 'YBR_FULL_422'],
+  'encapsulated-uncompressed': ['RGB', 'YBR_FULL', 'YBR_FULL_422'],
+  rle: ['RGB', 'YBR_FULL'],
+  'jpeg-baseline': ['RGB', 'YBR_FULL', 'YBR_FULL_422'],
+  'jpeg-lossless-sv1': ['RGB', 'YBR_FULL'],
+  'jpeg2000-lossless': ['RGB', 'YBR_FULL', 'YBR_RCT'],
+  jpeg2000: ['RGB', 'YBR_FULL', 'YBR_RCT', 'YBR_ICT'],
+  'htj2k-lossless': ['RGB', 'YBR_FULL', 'YBR_RCT'],
+  'htj2k-lossless-rpcl': ['RGB', 'YBR_FULL', 'YBR_RCT'],
+  htj2k: ['RGB', 'YBR_FULL', 'YBR_RCT', 'YBR_ICT'],
+}
+
+/** Where the three samples of a pixel are in an uncompressed frame. */
+const layoutOf = (
+  { elements }: DicomDataset,
+  photometric: DicomPhotometricInterpretation,
+  columns: number,
+): DicomPixelDescription['layout'] => {
+  const planar = requiredUInt16(elements, dicomTag.planarConfiguration, 'Planar Configuration')
+  if (planar > 1) throw invalidInput(`DICOM Planar Configuration ${planar} is invalid`)
+  if (photometric !== 'YBR_FULL_422') return planar ? 'planes' : 'pixels'
+  if (planar || columns % 2)
+    throw invalidInput('DICOM YBR_FULL_422 requires Planar Configuration 0 and even Columns')
+  return 'pairs'
+}
+
+const oneOf = <T extends string>(names: readonly T[], value: string): T | undefined =>
+  names.find((name) => name === value)
+
+/** What the photometric interpretation says about the samples of a pixel. */
+const interpretationOf = (
+  text: string,
+  samplesPerPixel: number,
+  encoding: DicomPixelEncoding,
+): DicomPhotometricInterpretation => {
+  if (samplesPerPixel !== 1 && samplesPerPixel !== 3)
+    throw unsupportedOperation(`DICOM Samples per Pixel ${samplesPerPixel} is unsupported`)
+  const gray = oneOf(grayInterpretations, text)
+  const color = oneOf(colorInterpretations, text)
+  if (!gray && !color)
+    throw unsupportedOperation(`DICOM Photometric Interpretation ${text} is unsupported`)
+  const found = samplesPerPixel === 1 ? gray : color
+  if (!found)
+    throw invalidInput(
+      `DICOM Photometric Interpretation ${text} does not fit Samples per Pixel ${samplesPerPixel}`,
+    )
+  if (color && !colorsOf[encoding].includes(color))
+    throw unsupportedOperation(
+      `DICOM Photometric Interpretation ${text} is unsupported in this transfer syntax`,
+    )
+  return found
+}
+
 export const describeDicomPixels = async (
   source: ImageSource,
   dataset: DicomDataset,
@@ -160,23 +227,18 @@ export const describeDicomPixels = async (
     dicomTag.samplesPerPixel,
     'Samples per Pixel',
   )
-  if (samplesPerPixel !== 1) {
-    throw unsupportedOperation(`DICOM Samples per Pixel ${samplesPerPixel} is unsupported`)
-  }
-  const photometric = decodeDicomText(
-    requiredValue(
-      dataset.elements,
-      dicomTag.photometricInterpretation,
-      'Photometric Interpretation',
+  const photometric = interpretationOf(
+    decodeDicomText(
+      requiredValue(
+        dataset.elements,
+        dicomTag.photometricInterpretation,
+        'Photometric Interpretation',
+      ),
     ),
+    samplesPerPixel,
+    encoding,
   )
-  if (
-    photometric !== 'MONOCHROME1' &&
-    photometric !== 'MONOCHROME2' &&
-    photometric !== 'PALETTE COLOR'
-  ) {
-    throw unsupportedOperation(`DICOM Photometric Interpretation ${photometric} is unsupported`)
-  }
+  const color = samplesPerPixel === 3
   const rows = requiredUInt16(dataset.elements, dicomTag.rows, 'Rows')
   const columns = requiredUInt16(dataset.elements, dicomTag.columns, 'Columns')
   if (rows > limits.maxRows) {
@@ -185,10 +247,11 @@ export const describeDicomPixels = async (
   if (columns > limits.maxColumns) {
     throw limitExceeded(`DICOM Columns ${columns} exceeds maxColumns ${limits.maxColumns}`)
   }
-  const bitsAllocated = requiredUInt16(dataset.elements, dicomTag.bitsAllocated, 'Bits Allocated')
-  if (bitsAllocated !== 8 && bitsAllocated !== 16) {
-    throw unsupportedOperation(`DICOM Bits Allocated ${bitsAllocated} is unsupported`)
+  const allocated = requiredUInt16(dataset.elements, dicomTag.bitsAllocated, 'Bits Allocated')
+  if (allocated !== 8 && allocated !== 16) {
+    throw unsupportedOperation(`DICOM Bits Allocated ${allocated} is unsupported`)
   }
+  const bitsAllocated: 8 | 16 = allocated
   if (encoding === 'native') {
     const vr = pixelData.vr
     if (vr === undefined) {
@@ -204,8 +267,9 @@ export const describeDicomPixels = async (
     } else if (vr !== 'OB' && vr !== 'OW') {
       throw invalidInput('DICOM native 8-bit Pixel Data must use VR OB or OW')
     }
-  } else if (pixelData.vr !== 'OB') {
-    throw invalidInput('DICOM encapsulated Pixel Data must use VR OB')
+  } else if (pixelData.vr !== 'OB' && pixelData.vr !== 'OW') {
+    // PS3.5 A.4 asks for OB. Some archives write OW for 16-bit samples, and the fragments are the same.
+    throw invalidInput('DICOM encapsulated Pixel Data must use VR OB or OW')
   }
   const bitsStored = requiredUInt16(dataset.elements, dicomTag.bitsStored, 'Bits Stored')
   if (bitsStored < 1 || bitsStored > bitsAllocated) {
@@ -227,6 +291,11 @@ export const describeDicomPixels = async (
   if (representationCode !== 0 && representationCode !== 1) {
     throw invalidInput(`DICOM Pixel Representation ${representationCode} is invalid`)
   }
+  const ybr = photometric === 'YBR_FULL' || photometric === 'YBR_FULL_422'
+  if (color && representationCode !== 0)
+    throw unsupportedOperation('DICOM signed color samples are unsupported')
+  if (ybr && (bitsAllocated !== 8 || bitsStored !== 8))
+    throw unsupportedOperation(`DICOM ${photometric} requires 8-bit stored samples`)
   if (encoding === 'jpeg-baseline') {
     if (bitsAllocated !== 8 || bitsStored !== 8) {
       throw unsupportedOperation('DICOM JPEG Baseline requires 8-bit stored samples')
@@ -247,31 +316,19 @@ export const describeDicomPixels = async (
   if (!Number.isSafeInteger(numberOfFrames) || numberOfFrames < 1) {
     throw invalidInput('DICOM Number of Frames is invalid')
   }
-  if (
-    photometric === 'PALETTE COLOR' &&
-    (encoding !== 'native' ||
-      representationCode !== 0 ||
-      bitsAllocated !== 8 ||
-      bitsStored !== 8 ||
-      numberOfFrames !== 1)
-  ) {
-    throw unsupportedOperation('DICOM palette indices require one native unsigned 8-bit frame')
+  if (photometric === 'PALETTE COLOR') {
+    if (representationCode !== 0)
+      throw unsupportedOperation('DICOM palette indices must be unsigned')
+    if (encoding === 'jpeg-baseline' || encoding === 'jpeg2000' || encoding === 'htj2k')
+      throw unsupportedOperation('DICOM palette indices cannot use a lossy transfer syntax')
   }
   if (numberOfFrames > limits.maxFrames) {
     throw limitExceeded(
       `DICOM Number of Frames ${numberOfFrames} exceeds maxFrames ${limits.maxFrames}`,
     )
   }
-  const planar = optionalValue(
-    dataset.elements,
-    dicomTag.planarConfiguration,
-    'Planar Configuration',
-  )
-  if (planar !== undefined) {
-    throw unsupportedOperation(
-      'DICOM Planar Configuration is unsupported for this grayscale subset',
-    )
-  }
+  const uncompressed = encoding === 'native' || encoding === 'encapsulated-uncompressed'
+  const layout = color && uncompressed ? layoutOf(dataset, photometric, columns) : 'pixels'
   const signed = representationCode === 1
   const sampleType: RasterSampleType =
     bitsAllocated === 8 ? (signed ? 'int8' : 'uint8') : signed ? 'int16' : 'uint16'
@@ -279,18 +336,35 @@ export const describeDicomPixels = async (
   if (rasterSampleBytes(sampleType) !== bytesPerSample) {
     throw invalidInput('DICOM sample type does not match Bits Allocated')
   }
-  const frameBytes = checkedProduct(
+  const decodedBytes = checkedProduct(
     [rows, columns, samplesPerPixel, bytesPerSample],
     'DICOM frame bytes',
   )
-  const totalPixelBytes = checkedProduct([frameBytes, numberOfFrames], 'DICOM pixel bytes')
-  if (totalPixelBytes > limits.maxDecodedFrameBytes * numberOfFrames) {
-    throw limitExceeded('DICOM decoded frame limit exceeded')
-  }
-  if (frameBytes > limits.maxDecodedFrameBytes) {
+  if (decodedBytes > limits.maxDecodedFrameBytes) {
     throw limitExceeded(
-      `DICOM frame is ${frameBytes} bytes; maxDecodedFrameBytes is ${limits.maxDecodedFrameBytes}`,
+      `DICOM frame is ${decodedBytes} bytes; maxDecodedFrameBytes is ${limits.maxDecodedFrameBytes}`,
     )
+  }
+  const frameBytes = layout === 'pairs' ? rows * columns * 2 : decodedBytes
+  const totalPixelBytes = checkedProduct([frameBytes, numberOfFrames], 'DICOM pixel bytes')
+  const described = {
+    rows,
+    columns,
+    numberOfFrames,
+    samplesPerPixel: color ? (3 as const) : (1 as const),
+    photometricInterpretation: photometric,
+    bitsAllocated,
+    bitsStored,
+    highBit,
+    pixelRepresentation: signed ? ('signed' as const) : ('unsigned' as const),
+    sampleType,
+    bytesPerSample,
+    layout,
+    ybr,
+    frameBytes,
+    totalPixelBytes,
+    pixelDataOffset: pixelData.valueOffset,
+    encoding,
   }
   if (encoding === 'native') {
     const available = pixelData.valueLength
@@ -316,24 +390,7 @@ export const describeDicomPixels = async (
         throw invalidInput('DICOM native Pixel Data padding byte must be zero')
       }
     }
-    return Object.freeze({
-      rows,
-      columns,
-      numberOfFrames,
-      samplesPerPixel: 1 as const,
-      photometricInterpretation: photometric,
-      bitsAllocated,
-      bitsStored,
-      highBit,
-      pixelRepresentation: signed ? ('signed' as const) : ('unsigned' as const),
-      sampleType,
-      bytesPerSample,
-      frameBytes,
-      totalPixelBytes,
-      pixelDataOffset: pixelData.valueOffset,
-      pixelDataLength: available,
-      encoding,
-    })
+    return Object.freeze({ ...described, pixelDataLength: available })
   }
   const encapsulatedFrames = await indexDicomEncapsulatedFrames(
     source,
@@ -344,23 +401,5 @@ export const describeDicomPixels = async (
     dicomEncapsulatedFragmentPolicy(encoding),
     options.signal,
   )
-  return Object.freeze({
-    rows,
-    columns,
-    numberOfFrames,
-    samplesPerPixel: 1 as const,
-    photometricInterpretation: photometric,
-    bitsAllocated,
-    bitsStored,
-    highBit,
-    pixelRepresentation: signed ? ('signed' as const) : ('unsigned' as const),
-    sampleType,
-    bytesPerSample,
-    frameBytes,
-    totalPixelBytes,
-    pixelDataOffset: pixelData.valueOffset,
-    pixelDataLength: 0,
-    encoding,
-    encapsulatedFrames,
-  })
+  return Object.freeze({ ...described, pixelDataLength: 0, encapsulatedFrames })
 }

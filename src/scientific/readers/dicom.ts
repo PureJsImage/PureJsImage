@@ -67,6 +67,12 @@ export interface DicomReaderOptions {
 
 const rowsPerBlock = 32
 
+const colorComponents = Object.freeze([
+  Object.freeze({ id: 'red', kind: 'red' as const }),
+  Object.freeze({ id: 'green', kind: 'green' as const }),
+  Object.freeze({ id: 'blue', kind: 'blue' as const }),
+])
+
 class DicomScientificDataset implements ScientificDataset {
   readonly descriptor: NormalizedScientificDatasetDescriptor
   readonly #source: ImageSource
@@ -155,15 +161,18 @@ class DicomScientificDataset implements ScientificDataset {
       schemaVersion: 1,
       axes,
       sampleType: pixels.sampleType,
-      components: Object.freeze([
-        pixels.photometricInterpretation === 'PALETTE COLOR'
-          ? Object.freeze({
-              id: 'palette-index',
-              name: 'Stored palette index',
-              kind: 'scalar' as const,
-            })
-          : dicomIntensity(conversion, metadata.monochromeInverted, valueTable),
-      ]),
+      components:
+        pixels.samplesPerPixel === 3
+          ? colorComponents
+          : Object.freeze([
+              pixels.photometricInterpretation === 'PALETTE COLOR'
+                ? Object.freeze({
+                    id: 'palette-index',
+                    name: 'Stored palette index',
+                    kind: 'scalar' as const,
+                  })
+                : dicomIntensity(conversion, metadata.monochromeInverted, valueTable),
+            ]),
       ...dicomNoData(pixelPadding),
       metadata: normalizeScientificMetadataObject({
         photometricInterpretation: pixels.photometricInterpretation,
@@ -275,7 +284,7 @@ export const createDicomReader = (options: Readonly<DicomReaderOptions> = {}): S
       const conversion = dicomConversion(parsed.dataset, facts.technical.sopClassUid)
       // A Modality LUT takes the place of linear rescale. A separate real world mapping does not.
       const transforms =
-        facts.modalityLut || pixels.photometricInterpretation === 'PALETTE COLOR'
+        facts.modalityLut || !pixels.photometricInterpretation.startsWith('MONOCHROME')
           ? []
           : facts.transforms
       const dataset = descriptorWithFormatMetadata(

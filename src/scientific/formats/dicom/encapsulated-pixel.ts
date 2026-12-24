@@ -2,7 +2,7 @@ import type { AbortOptions } from '../../../abort.ts'
 import { throwIfAborted } from '../../../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../../errors.ts'
 import type { RasterBlock } from '../../../raster.ts'
-import { type ImageSource, readExactly } from '../../../source.ts'
+import { type ImageSource, MemorySource, readExactly } from '../../../source.ts'
 import {
   decodeDicomJpeg2000Frame,
   decodeDicomJpegBaselineFrame,
@@ -17,7 +17,7 @@ import {
   decodeDicomUInt64Values,
 } from './elements.ts'
 import { addDicomSafe, type DicomLimits, requireDicomSafeInteger } from './limits.ts'
-import { convertDicomNativeRow } from './native-pixel.ts'
+import { readDicomNativePlane } from './native-pixel.ts'
 import type { DicomPixelDataLocator } from './parser.ts'
 import type {
   DicomEncapsulatedFrame,
@@ -405,41 +405,17 @@ export async function* readDicomEncapsulatedPlane(
     request.signal,
   )
   const native = await nativeFrameBytes(encoded, description, request.limits)
-  const rowBytes = description.columns * description.bytesPerSample
-  const selectedRowBytes = request.width * description.bytesPerSample
-  if (selectedRowBytes > request.maxRegionBytes) {
-    throw limitExceeded('DICOM selected row exceeds maxDecodedFrameBytes')
-  }
-  const blockRows = Math.max(
-    1,
-    Math.min(request.rowsPerBlock, Math.floor(request.maxRegionBytes / selectedRowBytes)),
+  // Codecs give whole pixels. The JPEG decoder has also changed their color.
+  const decoded =
+    description.encoding === 'encapsulated-uncompressed'
+      ? {}
+      : {
+          layout: 'pixels' as const,
+          ybr: description.ybr && description.encoding !== 'jpeg-baseline',
+        }
+  yield* readDicomNativePlane(
+    new MemorySource(native),
+    { ...description, ...decoded, pixelDataOffset: 0 },
+    { ...request, frame: 0 },
   )
-  const format = Object.freeze({
-    sampleType: description.sampleType,
-    channels: 1,
-    planar: false,
-  })
-  for (let localY = 0; localY < request.height; localY += blockRows) {
-    throwIfAborted(request.signal)
-    const height = Math.min(blockRows, request.height - localY)
-    const output = new Uint8Array(selectedRowBytes * height)
-    for (let row = 0; row < height; row += 1) {
-      const sourceRow = request.y + localY + row
-      const rowOffset = sourceRow * rowBytes + request.x * description.bytesPerSample
-      convertDicomNativeRow(
-        native.subarray(rowOffset, rowOffset + selectedRowBytes),
-        output.subarray(row * selectedRowBytes, (row + 1) * selectedRowBytes),
-        description,
-      )
-    }
-    yield Object.freeze({
-      x: request.x,
-      y: request.y + localY,
-      width: request.width,
-      height,
-      stride: selectedRowBytes,
-      format,
-      data: output,
-    })
-  }
 }
