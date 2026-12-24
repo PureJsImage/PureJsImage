@@ -1,0 +1,39 @@
+src/analysis/measurements/cli.ts
+  s_aa06af2361168f::t_223354fcc31cdc 3,13-14,214-216,218-222
+src/cli/answer.ts
+  s_aa06af2361168f::t_d4a6b045b64ae8 1-50
+src/cli/help.ts
+  s_aa06af2361168f::t_38c63aacd0d5b9 231-233,288
+src/command/companions.ts
+  s_aa06af2361168f::t_585ac5b68790dd 1-51
+src/command/help.ts
+  s_aa06af2361168f::t_16d187d0afc9ee 1-47
+src/command/host.ts
+  s_aa06af2361168f::t_56793450ec0541 1-195
+src/command/index.ts
+  s_aa06af2361168f::t_94580a47eafddb 1-115
+src/command/types.ts
+  s_aa06af2361168f::t_d23906e389d685 1-34
+src/view/browser-input.ts
+  s_aa06af2361168f::t_bb17ebd1ff922b 1-15
+src/view/browser.ts
+  s_aa06af2361168f::t_f132964731a359 1,3,14
+tests/command.test.ts
+  s_aa06af2361168f::t_70c1ec800cc886 1-317
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "88cd755180bf41301db00386f74cd66ea332653c",
+  "prompts": {},
+  "sessions": {
+    "s_aa06af2361168f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "890c9e25-1dd2-43d9-84cc-6d850ad8c09b",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
