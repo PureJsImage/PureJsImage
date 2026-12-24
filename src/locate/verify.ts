@@ -8,22 +8,22 @@ export function sample(g: Gray, x: number, y: number) {
     u = x - i,
     v = y - j
   return (
-    (Number(g.data[k]) * (1 - u) + Number(g.data[k + 1]) * u) * (1 - v) +
-    (Number(g.data[k + g.width]) * (1 - u) + Number(g.data[k + g.width + 1]) * u) * v
+    ((g.data[k] ?? 0) * (1 - u) + (g.data[k + 1] ?? 0) * u) * (1 - v) +
+    ((g.data[k + g.width] ?? 0) * (1 - u) + (g.data[k + g.width + 1] ?? 0) * u) * v
   )
 }
 
 // Solve the normal equations for a small correction to one row of the map.
 function solve(t: Float64Array) {
-  const a = Number(t[0]),
-    b = Number(t[1]),
-    c = Number(t[2]),
-    d = Number(t[3]),
-    e = Number(t[4]),
-    f = Number(t[5])
-  const x = Number(t[6]),
-    y = Number(t[7]),
-    z = Number(t[8])
+  const a = t[0] ?? 0,
+    b = t[1] ?? 0,
+    c = t[2] ?? 0,
+    d = t[3] ?? 0,
+    e = t[4] ?? 0,
+    f = t[5] ?? 0
+  const x = t[6] ?? 0,
+    y = t[7] ?? 0,
+    z = t[8] ?? 0
   const det = a * (d * f - e * e) - b * (b * f - c * e) + c * (b * e - c * d)
   if (det < 1e-7 * a * d * f || !det) return [0, 0, 0] as const
   return [
@@ -38,15 +38,15 @@ function accumulate(t: Float64Array, x: number, y: number, g: number, r: number)
     sx = s * x,
     sy = s * y,
     q = r * g
-  t[0] = Number(t[0]) + sx * x
-  t[1] = Number(t[1]) + sx * y
-  t[2] = Number(t[2]) + sx
-  t[3] = Number(t[3]) + sy * y
-  t[4] = Number(t[4]) + sy
-  t[5] = Number(t[5]) + s
-  t[6] = Number(t[6]) + q * x
-  t[7] = Number(t[7]) + q * y
-  t[8] = Number(t[8]) + q
+  t[0] = (t[0] ?? 0) + sx * x
+  t[1] = (t[1] ?? 0) + sx * y
+  t[2] = (t[2] ?? 0) + sx
+  t[3] = (t[3] ?? 0) + sy * y
+  t[4] = (t[4] ?? 0) + sy
+  t[5] = (t[5] ?? 0) + s
+  t[6] = (t[6] ?? 0) + q * x
+  t[7] = (t[7] ?? 0) + q * y
+  t[8] = (t[8] ?? 0) + q
 }
 
 // Iterate on brightness residuals. Bound the influence of edits outside the match.
@@ -78,12 +78,12 @@ function refine(p: Gray, w: Gray, m: Matrix) {
           s = u - column,
           t = v - line
         const k = line * width + column
-        const v00 = Number(data[k]),
-          v10 = Number(data[k + 1]),
-          v01 = Number(data[k + width]),
-          v11 = Number(data[k + width + 1])
+        const v00 = data[k] ?? 0,
+          v10 = data[k + 1] ?? 0,
+          v01 = data[k + width] ?? 0,
+          v11 = data[k + width + 1] ?? 0
         const own = (v00 * (1 - s) + v10 * s) * (1 - t) + (v01 * (1 - s) + v11 * s) * t
-        const r = Number(p.data[j * p.width + i]) - own
+        const r = (p.data[j * p.width + i] ?? 0) - own
         if (Math.abs(r) > limit) continue
         // The change of brightness between the samples one pixel to each side.
         const s1 = u + 1 - (column + 1),
@@ -91,15 +91,15 @@ function refine(p: Gray, w: Gray, m: Matrix) {
           t1 = v + 1 - (line + 1),
           t0 = v - 1 - (line - 1)
         const gx =
-            ((v10 * (1 - s1) + Number(data[k + 2]) * s1) * (1 - t) +
-              (v11 * (1 - s1) + Number(data[k + width + 2]) * s1) * t -
-              ((Number(data[k - 1]) * (1 - s0) + v00 * s0) * (1 - t) +
-                (Number(data[k + width - 1]) * (1 - s0) + v01 * s0) * t)) *
+            ((v10 * (1 - s1) + (data[k + 2] ?? 0) * s1) * (1 - t) +
+              (v11 * (1 - s1) + (data[k + width + 2] ?? 0) * s1) * t -
+              (((data[k - 1] ?? 0) * (1 - s0) + v00 * s0) * (1 - t) +
+                ((data[k + width - 1] ?? 0) * (1 - s0) + v01 * s0) * t)) *
             0.5,
           gy =
             ((v01 * (1 - s) + v11 * s) * (1 - t1) +
-              (Number(data[k + 2 * width]) * (1 - s) + Number(data[k + 2 * width + 1]) * s) * t1 -
-              ((Number(data[k - width]) * (1 - s) + Number(data[k - width + 1]) * s) * (1 - t0) +
+              ((data[k + 2 * width] ?? 0) * (1 - s) + (data[k + 2 * width + 1] ?? 0) * s) * t1 -
+              (((data[k - width] ?? 0) * (1 - s) + (data[k - width + 1] ?? 0) * s) * (1 - t0) +
                 (v00 * (1 - s) + v10 * s) * t0)) *
             0.5
         accumulate(dx, x, y, gx, r)
@@ -149,7 +149,7 @@ function connected(blocks: Uint8Array, stride: number) {
     queue[0] = start
     blocks[start] = 1
     for (let head = 0; head < size; head++) {
-      const at = Number(queue[head])
+      const at = queue[head] ?? 0
       left = Math.min(left, at % stride)
       right = Math.max(right, at % stride)
       end = Math.max(end, at)
@@ -304,10 +304,10 @@ function compare(p: Gray, w: Gray, m: Matrix) {
             s = u - 0.5 - column,
             t = v - 0.5 - row,
             k = row * pitch + column
-          const q = Number(data[j * width + i]),
+          const q = data[j * width + i] ?? 0,
             r =
-              (Number(other[k]) * (1 - s) + Number(other[k + 1]) * s) * (1 - t) +
-              (Number(other[k + pitch]) * (1 - s) + Number(other[k + pitch + 1]) * s) * t
+              ((other[k] ?? 0) * (1 - s) + (other[k + 1] ?? 0) * s) * (1 - t) +
+              ((other[k + pitch] ?? 0) * (1 - s) + (other[k + pitch + 1] ?? 0) * s) * t
           n++
           a += q
           b += r

@@ -38,8 +38,8 @@ function under({ width, height }: Gray, w: Gray, m: Matrix) {
         t = v - line,
         at = line * pitch + column
       out[k] =
-        (Number(data[at]) * (1 - s) + Number(data[at + 1]) * s) * (1 - t) +
-        (Number(data[at + pitch]) * (1 - s) + Number(data[at + pitch + 1]) * s) * t
+        ((data[at] ?? 0) * (1 - s) + (data[at + 1] ?? 0) * s) * (1 - t) +
+        ((data[at + pitch] ?? 0) * (1 - s) + (data[at + pitch + 1] ?? 0) * s) * t
     }
   }
   return out
@@ -52,10 +52,10 @@ function covered(r: Float32Array, width: number, left: number, top: number) {
     const row = (top + i) * width + left,
       column = top * width + left + i
     if (
-      Number(r[row]) < 0 ||
-      Number(r[row + size - 1]) < 0 ||
-      Number(r[column]) < 0 ||
-      Number(r[column + (size - 1) * width]) < 0
+      (r[row] ?? 0) < 0 ||
+      (r[row + size - 1] ?? 0) < 0 ||
+      (r[column] ?? 0) < 0 ||
+      (r[column + (size - 1) * width] ?? 0) < 0
     )
       return false
   }
@@ -85,8 +85,8 @@ function moves(p: Gray, r: Float32Array, rows: number, columns: number) {
         left = margin + side * (cell % columns)
       let from = across ? cell - Math.sign(across) : cell
       if (!out[from * fields + 6]) from = cell - Math.sign(down) * columns
-      const startX = Math.round(Number(out[from * fields + 2])),
-        startY = Math.round(Number(out[from * fields + 3]))
+      const startX = Math.round(out[from * fields + 2] ?? 0),
+        startY = Math.round(out[from * fields + 3] ?? 0)
       if (!covered(r, width, left + startX - margin, top + startY - margin)) continue
       let sum = 0,
         squares = 0,
@@ -99,9 +99,9 @@ function moves(p: Gray, r: Float32Array, rows: number, columns: number) {
         py = 0
       for (let y = top; y < top + side; y++)
         for (let k = y * width + left, end = k + side; k < end; k++) {
-          const v = Number(data[k]),
-            dx = (Number(data[k + 1]) - Number(data[k - 1])) / 2,
-            dy = (Number(data[k + width]) - Number(data[k - width])) / 2
+          const v = data[k] ?? 0,
+            dx = ((data[k + 1] ?? 0) - (data[k - 1] ?? 0)) / 2,
+            dy = ((data[k + width] ?? 0) - (data[k - width] ?? 0)) / 2
           sum += v
           squares += v * v
           gx += dx
@@ -146,16 +146,16 @@ function moves(p: Gray, r: Float32Array, rows: number, columns: number) {
           for (let k = y * width + left, end = k + side; k < end; k++) {
             const at = k + line * width + column
             const q =
-              Number(r[at]) * w00 +
-              Number(r[at + 1]) * w10 +
-              Number(r[at + width]) * w01 +
-              Number(r[at + width + 1]) * w11
-            const v = Number(data[k])
+              (r[at] ?? 0) * w00 +
+              (r[at + 1] ?? 0) * w10 +
+              (r[at + width] ?? 0) * w01 +
+              (r[at + width + 1] ?? 0) * w11
+            const v = data[k] ?? 0
             other += q
             otherSquares += q * q
             both += q * v
-            ex += (Number(data[k + 1]) - Number(data[k - 1])) * q
-            ey += (Number(data[k + width]) - Number(data[k - width])) * q
+            ex += ((data[k + 1] ?? 0) - (data[k - 1] ?? 0)) * q
+            ey += ((data[k + width] ?? 0) - (data[k - width] ?? 0)) * q
           }
         const energy2 = otherSquares - (other * other) / n,
           joint = both - (sum * other) / n
@@ -204,51 +204,51 @@ function distances(list: Float64Array, count: number, width: number, height: num
     weight = new Float64Array(count),
     out = new Float64Array(count)
   for (let i = 0; i < count; i++) {
-    const x = (2 * Number(list[i * fields])) / width - 1,
-      y = (2 * Number(list[i * fields + 1])) / height - 1
+    const x = (2 * (list[i * fields] ?? 0)) / width - 1,
+      y = (2 * (list[i * fields + 1] ?? 0)) / height - 1
     const row = [1, x, y, x * x, x * y, y * y, x * x * x, x * x * y, x * y * y, y * y * y]
-    for (let k = 0; k < terms; k++) powers[i * terms + k] = Number(row[k])
+    for (let k = 0; k < terms; k++) powers[i * terms + k] = row[k] ?? 0
   }
   for (const axis of [2, 3]) {
-    const spread = (i: number) => Number(list[i * fields + axis + 2]) + 0.0025
+    const spread = (i: number) => (list[i * fields + axis + 2] ?? 0) + 0.0025
     for (let i = 0; i < count; i++) weight[i] = 1 / spread(i)
     for (let pass = 0; pass < 6; pass++) {
       system.fill(0)
       for (let i = 0; i < count; i++)
         for (let r = 0; r < terms; r++) {
-          const v = Number(weight[i]) * Number(powers[i * terms + r])
+          const v = (weight[i] ?? 0) * (powers[i * terms + r] ?? 0)
           for (let c = 0; c < terms; c++)
             system[r * stride + c] =
-              Number(system[r * stride + c]) + v * Number(powers[i * terms + c])
+              (system[r * stride + c] ?? 0) + v * (powers[i * terms + c] ?? 0)
           system[r * stride + terms] =
-            Number(system[r * stride + terms]) + v * Number(list[i * fields + axis])
+            (system[r * stride + terms] ?? 0) + v * (list[i * fields + axis] ?? 0)
         }
       // The matrix is symmetric and positive. Elimination needs no exchange of rows.
       for (let r = 0; r < terms; r++) {
-        const pivot = Number(system[r * stride + r]) * (1 + 1e-6) || 1
+        const pivot = (system[r * stride + r] ?? 0) * (1 + 1e-6) || 1
         for (let c = r; c <= terms; c++)
-          system[r * stride + c] = Number(system[r * stride + c]) / pivot
+          system[r * stride + c] = (system[r * stride + c] ?? 0) / pivot
         for (let q = 0; q < terms; q++) {
           if (q === r) continue
-          const f = Number(system[q * stride + r])
+          const f = system[q * stride + r] ?? 0
           for (let c = r; c <= terms; c++)
             system[q * stride + c] =
-              Number(system[q * stride + c]) - f * Number(system[r * stride + c])
+              (system[q * stride + c] ?? 0) - f * (system[r * stride + c] ?? 0)
         }
       }
       for (let i = 0; i < count; i++) {
-        let v = Number(list[i * fields + axis])
+        let v = list[i * fields + axis] ?? 0
         for (let k = 0; k < terms; k++)
-          v -= Number(powers[i * terms + k]) * Number(system[k * stride + terms])
+          v -= (powers[i * terms + k] ?? 0) * (system[k * stride + terms] ?? 0)
         left[i] = v
       }
       const scaled = left.map((v, i) => Math.abs(v) / Math.sqrt(spread(i))).sort()
-      const usual = 2.5 * Math.max(1, Number(scaled[count >> 1]))
+      const usual = 2.5 * Math.max(1, scaled[count >> 1] ?? 0)
       for (let i = 0; i < count; i++)
         weight[i] =
-          1 / spread(i) / Math.max(1, Math.abs(Number(left[i])) / Math.sqrt(spread(i)) / usual)
+          1 / spread(i) / Math.max(1, Math.abs(left[i] ?? 0) / Math.sqrt(spread(i)) / usual)
     }
-    for (let i = 0; i < count; i++) out[i] = Number(out[i]) + Number(left[i]) ** 2
+    for (let i = 0; i < count; i++) out[i] = (out[i] ?? 0) + (left[i] ?? 0) ** 2
   }
   return out.map((v) => Math.sqrt(v)).sort()
 }
@@ -292,13 +292,11 @@ export function shift(part: Gray, whole: Gray, position: Matrix): Shift {
   const measured = moves(p, under(p, blurred, m), rows, columns)
   const { list, count: blocks } = supported(measured, columns)
   if (blocks < 4) return { blocks, moved: 0 }
-  const likeness = Float64Array.from({ length: blocks }, (_, i) =>
-    Number(list[i * fields + 6]),
-  ).sort()
+  const likeness = Float64Array.from({ length: blocks }, (_, i) => list[i * fields + 6] ?? 0).sort()
   // Two scans of a page agree less in each block than two sizes of a file. That noise moves the
   // blocks too. The numbers come from pairs of real and made photos and from copies of them.
-  const noise = 6 * Math.max(0, 0.98 - Number(likeness[blocks >> 1]))
-  return { blocks, moved: Number(distances(list, blocks, width, height)[blocks >> 1]) - noise }
+  const noise = 6 * Math.max(0, 0.98 - (likeness[blocks >> 1] ?? 0))
+  return { blocks, moved: (distances(list, blocks, width, height)[blocks >> 1] ?? 0) - noise }
 }
 
 /**
