@@ -27,8 +27,9 @@ export const pdfNodeOutput = `{ page: 1, word: 'CIEDE2000', x: 829, y: 1467, wid
 { page: 2, word: 'CIEDE2000', x: 1293, y: 289, width: 127, height: 30 }
 [] []`
 
-export const pdfShellExample = `npx purejsimage convert sample.pdf page-2.png --page 2 --width 1600
-npx purejsimage text sample.pdf --page 2 --json`
+// The boxes of the first line fit the picture of the second only if both have the same width.
+export const pdfShellExample = `npx purejsimage text sample.pdf --page 2 --json
+npx purejsimage convert sample.pdf page-2-952.png --page 2 --width 952`
 
 export const pdfBrowserExample = `import { convert } from 'purejsimage/browser'
 import { openPdfPages } from 'purejsimage/pdf-pages'

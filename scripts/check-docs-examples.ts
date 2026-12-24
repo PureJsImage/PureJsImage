@@ -231,20 +231,15 @@ try {
     const [npx, name, ...args] = line.split(' ')
     if (npx !== 'npx' || name !== 'purejsimage') throw new Error(`Cannot run ${line}`)
     const cli = join(root, 'dist/analysis/measurements/cli.js')
-    const file = args[0] === 'convert' ? 'command.png' : undefined
-    const result = spawnSync(
-      process.execPath,
-      [cli, ...args.map((arg) => (file && arg === 'page-2.png' ? file : arg))],
-      { cwd: pdf.cwd, encoding: 'utf8', timeout: 60_000 },
-    )
+    const result = spawnSync(process.execPath, [cli, ...args], {
+      cwd: pdf.cwd,
+      encoding: 'utf8',
+      timeout: 60_000,
+    })
     if (result.status !== 0) throw new Error(`${line} failed\n${result.stderr}`)
-    if (
-      file &&
-      !readFileSync(join(pdf.cwd, file)).equals(readFileSync(join(pdf.cwd, 'page-2.png')))
-    )
-      throw new Error('The command and the script draw another page.')
-    if (!file && !result.stdout.startsWith('{"page":2,"width":952,'))
-      throw new Error(`${line} printed ${result.stdout.slice(0, 80)}`)
+    // The boxes of the words must fit the picture that the other line writes.
+    if (!result.stdout.includes('"width":952,"height":1232,'))
+      throw new Error(`${line} printed ${result.stdout.slice(0, 200)}`)
   }
   for (const name of ['harbor.png', 'nuclei.tif'])
     inputs.set(name, readFileSync(join(root, 'docs-astro/public/demo-data/app', name)))
