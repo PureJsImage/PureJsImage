@@ -14,6 +14,7 @@ import {
   type DicomReaderOptions,
   dicomReader,
 } from '../src/scientific/readers/dicom.ts'
+import { sampleDisplay } from '../src/scientific/sample-display.ts'
 import { type ImageSource, MemorySource } from '../src/source.ts'
 import {
   type DicomWriteElement,
@@ -178,6 +179,26 @@ describe('Explicit DICOM series', () => {
       ['slice/2', 'session'],
     ])
     expect(JSON.stringify(doc)).not.toMatch(/SYNTHETIC|PRIVATE|1\.2\.3\.9|1\.2\.826|\.dcm|Uid/u)
+  })
+
+  it('keeps the window of each slice, and uses one for other planes only when all agree', async () => {
+    const windowOf = async (doc: Awaited<ReturnType<typeof open>>, axis: string) => {
+      const { descriptor } = await doc.openDataset('volume')
+      return sampleDisplay.get(descriptor)?.window?.([{ axisId: axis, index: 1 }])
+    }
+    const same = await open()
+    for (const axis of ['z', 'y'])
+      expect(await windowOf(same, axis)).toEqual({
+        range: [0, 199],
+        text: 'This is the window of the series, with center 100 and width 200.',
+      })
+    const width = { tag: dicomTag.windowWidth, vr: 'DS', value: dicomDecimalBytes(50) } as const
+    const other = await open(slice(2), slice(1, [width]), slice(0))
+    expect(await windowOf(other, 'z')).toMatchObject({
+      range: [75, 124],
+      text: 'This is the window of this slice, with center 100 and width 50.',
+    })
+    expect(await windowOf(other, 'y')).toBeUndefined()
   })
 
   it('reads only requested rows on the correct physical slices for XY, XZ and YZ', async () => {

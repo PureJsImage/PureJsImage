@@ -74,20 +74,23 @@ export async function open(input: FileInput, options: OpenOptions = {}, openPath
   const { width = 0, height = 0, components = [] } = dataset
   const [component] = components
   const tags = tagsOf(metadata)
-  const windows = windowsOf(metadata)
-  // A window counts in the values behind this table, and the library shows those before it.
+  const { windows, firstOf } = windowsOf(metadata)
+  // PureJsImage 0.30.0 has no such field, because it does not use windows. This package gives it the
+  // range of one, except when the window counts in the values behind a table.
+  const { shownWith } = metadata
   const table = component?.valueTable === 'not-applied'
-  const [window] = table ? [] : windows
+  const usesWindow = shownWith === undefined ? !table : shownWith === 'window'
   const planes = planesOf(dataset, 'DICOM')
-  const frames = planes.map(
-    ({ frame: _, ...at }, frame): DicomFrame => ({
+  const frames = planes.map(({ frame: own, ...at }, frame): DicomFrame => {
+    const window = usesWindow ? firstOf(own ?? 0) : undefined
+    return {
       frame,
       width,
       height,
       ...(window ? { window } : {}),
       ...(Object.keys(at).length ? { at } : {}),
-    }),
-  )
+    }
+  })
   const unit = component?.conversion?.unit ?? component?.unit
   const limits = options.limits ? { limits: options.limits } : {}
 
@@ -113,14 +116,16 @@ export async function open(input: FileInput, options: OpenOptions = {}, openPath
     async toImage(frame: number, options: DicomImageOptions = {}): Promise<Picture> {
       const { signal: own, window: chosen, ...recipe } = options
       const address = addressOf(frame, recipe)
-      if (tags.PhotometricInterpretation === 'PALETTE COLOR')
+      if (tags.PhotometricInterpretation === 'PALETTE COLOR' && shownWith !== 'color-table')
         throw new ImageError(
           'UNSUPPORTED_OPERATION',
           'This DICOM has a color palette that is not read, so a picture would have wrong colors. "values" gives the palette numbers.',
         )
       if (chosen && (recipe.range !== undefined || recipe.stored))
         throw new ImageError('INVALID_INPUT', 'Set "window" without "range" and "stored".')
-      const shown = chosen ?? (recipe.range === undefined && !recipe.stored ? window : undefined)
+      const plain = !chosen && recipe.range === undefined
+      const old = shownWith === undefined && plain && !recipe.stored
+      const shown = chosen ?? (old ? frames[frame]?.window : undefined)
       const picture = await pictureOf(
         file,
         { ...recipe, ...address, ...(shown ? { range: rangeOf(shown) } : {}) },
@@ -133,9 +138,11 @@ export async function open(input: FileInput, options: OpenOptions = {}, openPath
         )
       if (shown?.function === 'SIGMOID')
         notes.push('The window has a SIGMOID curve. The picture uses a straight line.')
-      if (!chosen && recipe.range === undefined && metadata.voiPresetConflict !== undefined)
-        notes.push('Each frame has its own window. They are not read. Set "window" to use one.')
-      if (table)
+      if (old && metadata.voiPresetConflict !== undefined)
+        notes.push(
+          'Each frame has its own window, and PureJsImage 0.30.0 does not read them. Update it, or set "window".',
+        )
+      if (table && !(plain && shownWith === 'window'))
         notes.push(
           'The file has a table for its values. It is not applied. These are stored numbers.',
         )

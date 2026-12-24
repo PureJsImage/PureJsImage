@@ -21,6 +21,7 @@ import {
 } from '../src/scientific/formats/dicom/presentation.ts'
 import { createScientificLibrary } from '../src/scientific/library.ts'
 import { createDicomReader, dicomReader } from '../src/scientific/readers/dicom.ts'
+import { sampleDisplay } from '../src/scientific/sample-display.ts'
 import { readRasterSample } from '../src/scientific/samples.ts'
 import { BlobSource, type ImageSource, type ImageSourceReadOptions } from '../src/source.ts'
 import { readDicomOraclePixels } from './dicom/oracle.ts'
@@ -207,7 +208,7 @@ const planeSamples = async (
 }
 
 describe('DICOM scientific reader', () => {
-  it('preserves PALETTE COLOR indices and rejects unsupported 16-bit palettes', async () => {
+  it('gives the stored numbers of PALETTE COLOR images', async () => {
     const pixels = Uint8Array.of(17, 0, 255, 5)
     const fields = { photometric: 'PALETTE COLOR' as const, rows: 2, columns: 2 }
     const { document, dataset } = await open(
@@ -216,9 +217,14 @@ describe('DICOM scientific reader', () => {
     expect(document.metadata.photometricInterpretation).toBe('PALETTE COLOR')
     expect(dataset.descriptor.components[0]).toMatchObject({ id: 'palette-index', kind: 'scalar' })
     expect((await planeSamples(dataset)).values).toEqual([17, 0, 255, 5])
+    const deep = dicomUInt16Bytes(0, 1, 256, 65535)
+    const wide = await open(
+      part10(grayscaleDataset({ ...fields, bitsAllocated: 16, pixels: deep })),
+    )
+    expect((await planeSamples(wide.dataset)).values).toEqual([0, 1, 256, 65535])
     await expect(
-      open(part10(grayscaleDataset({ ...fields, bitsAllocated: 16, pixels: new Uint8Array(8) }))),
-    ).rejects.toThrow('palette indices')
+      open(part10(grayscaleDataset({ ...fields, bitsAllocated: 8, signed: true, pixels }))),
+    ).rejects.toThrow('palette indices must be unsigned')
   })
 
   it('reads unsigned 8-bit MONOCHROME2 stored samples and Pixel Spacing', async () => {
@@ -563,7 +569,7 @@ describe('DICOM scientific reader', () => {
     expect(same.document.metadata.storedValueTransformConflict).toBeUndefined()
   })
 
-  it('rejects VOI LUT sequences', async () => {
+  it('opens a file whose VOI LUT has no table', async () => {
     const voiLut = part10(
       grayscaleDataset({
         bitsAllocated: 8,
@@ -579,9 +585,10 @@ describe('DICOM scientific reader', () => {
         ],
       }),
     )
-    await expect(open(voiLut)).rejects.toMatchObject({
-      code: 'UNSUPPORTED_OPERATION',
-      message: expect.stringContaining('VOI LUT Sequence'),
+    const { dataset } = await open(voiLut)
+    expect((await planeSamples(dataset)).values).toEqual([1, 2])
+    expect(sampleDisplay.get(dataset.descriptor)).toEqual({
+      note: 'The window of the file is damaged. Pictures do not use it.',
     })
   })
 
@@ -602,7 +609,7 @@ describe('DICOM scientific reader', () => {
     expect((await planeSamples(dataset)).values).toEqual([0, 255])
   })
 
-  it('rejects color and compressed transfer syntaxes with explicit unsupported errors', async () => {
+  it('rejects color without a layout and other transfer syntaxes with explicit errors', async () => {
     const color = part10([
       { tag: dicomTag.sopClassUid, vr: 'UI', value: dicomTextBytes('1.2.840.10008.5.1.4.1.1.7') },
       {
@@ -621,8 +628,8 @@ describe('DICOM scientific reader', () => {
       { tag: dicomTag.pixelData, vr: 'OB', value: Uint8Array.of(1, 2, 3) },
     ])
     await expect(open(color)).rejects.toMatchObject({
-      code: 'UNSUPPORTED_OPERATION',
-      message: expect.stringMatching(/Samples per Pixel|Photometric/),
+      code: 'INVALID_INPUT',
+      message: expect.stringMatching(/Planar Configuration is missing/),
     })
     const jpeg = writeDicomPart10({
       transferSyntax: 'explicit-vr-le',
@@ -1023,7 +1030,7 @@ describe('DICOM scientific reader', () => {
     })
   })
 
-  it('rejects encapsulated Pixel Data that is not undefined-length OB', async () => {
+  it('rejects encapsulated Pixel Data without fragments and reads those marked OW', async () => {
     await expect(
       open(
         part10(
@@ -1044,30 +1051,26 @@ describe('DICOM scientific reader', () => {
       code: 'INVALID_INPUT',
       message: expect.stringMatching(/undefined length/),
     })
-    await expect(
-      open(
-        part10(
-          [
-            ...grayscaleDataset({
-              bitsAllocated: 8,
-              rows: 2,
-              columns: 2,
-              pixels: Uint8Array.of(1, 2, 3, 4),
-            }).filter((element) => element.tag !== dicomTag.pixelData),
-            {
-              tag: dicomTag.pixelData,
-              vr: 'OW',
-              fragments: dicomEncapsulatedFragments([[Uint8Array.of(1, 2, 3, 4)]], 'empty'),
-            },
-          ],
-          'explicit-vr-le',
-          encapsulatedUncompressedExplicitVrLittleEndianUid,
-        ),
+    const { dataset } = await open(
+      part10(
+        [
+          ...grayscaleDataset({
+            bitsAllocated: 8,
+            rows: 2,
+            columns: 2,
+            pixels: Uint8Array.of(1, 2, 3, 4),
+          }).filter((element) => element.tag !== dicomTag.pixelData),
+          {
+            tag: dicomTag.pixelData,
+            vr: 'OW',
+            fragments: dicomEncapsulatedFragments([[Uint8Array.of(1, 2, 3, 4)]], 'empty'),
+          },
+        ],
+        'explicit-vr-le',
+        encapsulatedUncompressedExplicitVrLittleEndianUid,
       ),
-    ).rejects.toMatchObject({
-      code: 'INVALID_INPUT',
-      message: expect.stringMatching(/must use VR OB/),
-    })
+    )
+    expect((await planeSamples(dataset)).values).toEqual([1, 2, 3, 4])
   })
 
   it('requires Bits Stored, High Bit, and Pixel Representation', async () => {
@@ -1352,7 +1355,7 @@ describe('DICOM scientific reader', () => {
             [[Uint8Array.of(1, 2, 3, 4)]],
             'empty',
           ).map((element) =>
-            element.tag === dicomTag.pixelData ? { ...element, vr: 'OW' as const } : element,
+            element.tag === dicomTag.pixelData ? { ...element, vr: 'UN' as const } : element,
           ),
           'explicit-vr-le',
           encapsulatedUncompressedExplicitVrLittleEndianUid,
@@ -1360,7 +1363,7 @@ describe('DICOM scientific reader', () => {
       ),
     ).rejects.toMatchObject({
       code: 'INVALID_INPUT',
-      message: expect.stringMatching(/encapsulated Pixel Data must use VR OB/),
+      message: expect.stringMatching(/encapsulated Pixel Data must use VR OB or OW/),
     })
   })
 

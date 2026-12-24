@@ -37,7 +37,7 @@ export const dicomPixelPadding = (
   >,
 ): DicomPixelPadding | undefined => {
   // PS3.3 C.7.5.1.1.2 defines padding for grayscale images only.
-  if (pixels.photometricInterpretation === 'PALETTE COLOR') return
+  if (!pixels.photometricInterpretation.startsWith('MONOCHROME')) return
   const { bitsStored } = pixels
   const signed = pixels.pixelRepresentation === 'signed'
   const sample = (tag: number, label: string) => {

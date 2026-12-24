@@ -147,7 +147,7 @@ export const integrations = [
     published: false,
     title: 'Convert DICOM frames to PNG, JPEG or WebP',
     description:
-      'Turn CT, MR and X-ray frames into pictures with the window center and width of the file, and read values such as HU. Not for diagnosis.',
+      'Turn CT, MR, X-ray and ultrasound frames into pictures with the window center and width of the file, and read values such as HU. Not for diagnosis.',
     runtime: 'Node.js and browsers',
     guide: '/scientific-formats/',
     alternative: 'Read DICOM with the core library',

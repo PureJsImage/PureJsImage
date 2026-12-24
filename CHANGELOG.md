@@ -31,6 +31,21 @@ All notable changes to PureJsImage are documented in this file.
 
 - PDF pages draw faster, most of all pages with color profiles, printing inks, gradients, transparent groups and scans.
 - Dense PDF drawings and large one-bit scans that stopped at a fixed limit now draw.
+- Read color frames in DICOM files, such as most ultrasound: `RGB` and `YBR_FULL` without compression or with RLE, JPEG with
+  8 bits, JPEG Lossless, JPEG 2000 and HTJ2K. The colors match pydicom. Lossy frames differ by at most 2 of 255.
+- `openView`, `purejsimage view` and `preview` take `range: 'auto'`, which measures black and white from the values.
+- **Pictures of DICOM files use the window of the file.** `convert`, `openView`, `purejsimage view`, `preview` and the
+  pictures of programs show a gray frame with its first window, `SIGMOID` curve or lookup table (VOI LUT). The report names
+  the center, the width and the share of samples outside. Before, percentiles 1 and 99 of the values became black and white.
+  Set `range: 'auto'` for the picture that you got before. `pixels()` and the numbers of programs did not change. The gray
+  views that `copies`, `locate` and contact sheets make also use the window now.
+- `convert`, `openView`, `purejsimage view` and `preview` show a DICOM file with a color palette (`PALETTE COLOR`) in its
+  colors, in every output format. Before, they showed the palette positions as gray and did not say so. `stored: true`,
+  `component`, `range` and `palette` still show the positions. Programs and `pixels()` still read them, and
+  `kind: 'color'` gives the colors there.
+- DICOM files whose frames have different windows keep the window of each frame. The reader dropped them before.
+- A JPEG 2000 Lossless DICOM file (1.2.840.10008.1.2.4.90) that leaves out some coding passes opens, as in pydicom. A file
+  that was cut short can look the same, so it opens too.
 - The [examples](examples) use version 0.30.0. In Vite, a Web Worker that imports PureJsImage needs `worker: { format: 'es' }` for
   `vite build`. The [React example](examples/react-upload/vite.config.ts) shows the settings.
 
@@ -43,6 +58,9 @@ All notable changes to PureJsImage are documented in this file.
   TIFF File or Blob can reuse its page directories.
 - Show RGB or CMYK when a TIFF has one extra sample without an alpha tag. The report says which sample was left out.
 - Explain how to retry a cut-off TIFF and name the selected PSD layer in conversion reports.
+- DICOM files with a VOI LUT open. The reader refused them.
+- JPEG 2000 DICOM files whose pixel data has the type `OW` open.
+- Open DICOM files that start with an old TIFF header when they come as bytes or as a File without the `.dcm` ending.
 - Tolerant JPEG decoding now skips up to 64 KiB of repeated restart intervals after the last row.
 - JPEG 2000 pictures now decode when an empty packet comes before a block first appears in a later quality layer.
 - PDF pages show and read visible layers when the file stores their view state in a separate object.

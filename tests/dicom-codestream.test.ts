@@ -167,6 +167,8 @@ const grayContainer16 = (overrides: Partial<DicomPixelDescription> = {}): DicomP
     pixelRepresentation: 'unsigned',
     sampleType: 'uint16',
     bytesPerSample: 2,
+    layout: 'pixels',
+    ybr: false,
     frameBytes: 8,
     totalPixelBytes: 8,
     pixelDataOffset: 0,
@@ -993,8 +995,9 @@ describe('DICOM JPEG and JPEG 2000 codestreams', () => {
       unquantized: true,
       bitPreserving: false,
     })
-    await expect(
-      planeSamples(
+    // GDCM leaves out the last passes of lossless files, and other readers open them.
+    expect(
+      await planeSamples(
         await openBytes(
           encapsulated(jpeg2000LosslessUid, {
             bitsAllocated: 16,
@@ -1005,10 +1008,7 @@ describe('DICOM JPEG and JPEG 2000 codestreams', () => {
           }),
         ),
       ),
-    ).rejects.toMatchObject({
-      code: 'INVALID_INPUT',
-      message: expect.stringMatching(/rate-truncated/),
-    })
+    ).toEqual([...truncatedNative.samplesLittleEndian])
     expect(
       await planeSamples(
         await openBytes(

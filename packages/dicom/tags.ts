@@ -67,9 +67,17 @@ export function tagsOf(metadata: Metadata): DicomTags {
   return Object.fromEntries(Object.entries(tags).filter(([, value]) => value !== undefined))
 }
 
-export function windowsOf({ voiPresets }: Metadata): readonly DicomWindow[] {
-  if (!Array.isArray(voiPresets)) return []
-  return voiPresets.flatMap((preset: unknown) => {
+/** The windows for all frames, and the first one of a single frame. */
+export function windowsOf({ voiPresets, voiPresetsByFrame }: Metadata) {
+  const windows = windowsIn(voiPresets)
+  const firstOf = (frame: number) =>
+    (Array.isArray(voiPresetsByFrame) ? windowsIn(voiPresetsByFrame[frame]) : windows)[0]
+  return { windows, firstOf }
+}
+
+function windowsIn(presets: unknown): readonly DicomWindow[] {
+  if (!Array.isArray(presets)) return []
+  return presets.flatMap((preset: unknown) => {
     if (!isObject(preset)) return []
     const center = number(preset.center)
     const width = number(preset.width)

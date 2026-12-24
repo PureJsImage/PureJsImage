@@ -1,4 +1,4 @@
-import { invalidInput, unsupportedOperation } from '../../../errors.ts'
+import { invalidInput } from '../../../errors.ts'
 import { dicomTag } from './constants.ts'
 import {
   collectDicomElements,
@@ -25,12 +25,13 @@ import {
 import { dicomPixelPadding } from './meaning.ts'
 import type { DicomPixelDescription } from './pixel-description.ts'
 import {
+  commonDicomVoi,
   type DicomStoredValueTransform,
   type DicomVoiPreset,
   dicomStoredValueTransformsEqual,
-  dicomVoiPresetsEqual,
+  parseDicomModalityTable,
   parseDicomStoredValueTransform,
-  parseDicomVoiPresets,
+  parseDicomVoi,
 } from './presentation.ts'
 import { decodeDicomUid } from './transfer-syntax.ts'
 
@@ -54,6 +55,14 @@ export interface DicomTechnicalMetadata {
   readonly storedValueTransformConflict?: 'inhomogeneous'
   readonly voiPresets?: readonly DicomVoiPreset[]
   readonly voiPresetConflict?: 'inhomogeneous'
+  /** The windows of every frame, when they differ. */
+  readonly voiPresetsByFrame?: readonly (readonly DicomVoiPreset[])[]
+  /**
+   * What pictures take their colors or grays from. `window` is a window or a lookup table of the
+   * file, and `values` a range that is measured. Version 0.30.0 has no such field, because it used
+   * neither windows nor color tables.
+   */
+  readonly shownWith?: 'colors' | 'color-table' | 'window' | 'values'
   readonly monochromeInverted: boolean
   readonly imagePositionPatient?: DicomImagePositionPatient
   readonly imageOrientationPatient?: DicomImageOrientationPatient
@@ -103,12 +112,6 @@ const datasetContainsTag = (elements: readonly DicomElement[], tag: number): boo
   return false
 }
 
-const rejectUnsupportedLuts = (dataset: DicomDataset): void => {
-  if (datasetContainsTag(dataset.elements, dicomTag.voiLutSequence)) {
-    throw unsupportedOperation('DICOM VOI LUT Sequence is unsupported')
-  }
-}
-
 const resolvedValue = <T>(
   resolution: ReturnType<typeof resolveDicomHomogeneousValue<T>>,
 ): T | undefined => (resolution.status === 'value' ? resolution.value : undefined)
@@ -136,7 +139,6 @@ export const createDicomTechnicalMetadata = (
   dataset: DicomDataset,
   pixels: DicomPixelDescription,
 ) => {
-  rejectUnsupportedLuts(dataset)
   const { sopClassUid, sopInstanceUid } = dicomIdentity(fileMeta, dataset)
   const modality = optionalText(dataset, dicomTag.modality, 'Modality')
   const frameOfReferenceUid = optionalUid(
@@ -145,8 +147,9 @@ export const createDicomTechnicalMetadata = (
     'Frame of Reference UID',
   )
   const pixelPadding = dicomPixelPadding(dataset, pixels)
-  const shared = parseDicomSharedFunctionalGroup(dataset)
-  const perFrame = parseDicomPerFrameFunctionalGroups(dataset, pixels.numberOfFrames)
+  const signed = pixels.pixelRepresentation === 'signed'
+  const shared = parseDicomSharedFunctionalGroup(dataset, signed)
+  const perFrame = parseDicomPerFrameFunctionalGroups(dataset, pixels.numberOfFrames, signed)
   const top = parseDicomStoredValueTransform(dataset.elements)
   const storedValueTransform = resolveDicomHomogeneousValue(
     top,
@@ -154,12 +157,11 @@ export const createDicomTechnicalMetadata = (
     perFrame.map((group) => group.storedValueTransform),
     dicomStoredValueTransformsEqual,
   )
-  const voiPresets = resolveDicomHomogeneousValue(
-    parseDicomVoiPresets(dataset.elements),
-    shared?.voiPresets,
-    perFrame.map((group) => group.voiPresets),
-    dicomVoiPresetsEqual,
-  )
+  // PS3.3 C.7.6.16: a frame overrides the shared group, which overrides the top level.
+  const voiOfAll = shared?.voi ?? parseDicomVoi(dataset.elements, signed)
+  const voi = perFrame.length
+    ? commonDicomVoi(perFrame.map((group) => group.voi ?? voiOfAll))
+    : [voiOfAll]
   const pixelSpacingTopLevel = parseDicomPixelSpacing(dataset.elements)
   const pixelSpacingShared = shared?.pixelSpacingMm
   const pixelSpacingPerFrame = perFrame.map((group) => group.pixelSpacingMm)
@@ -194,7 +196,7 @@ export const createDicomTechnicalMetadata = (
   const position = resolvedValue(imagePositionPatient)
   const orientation = resolvedValue(imageOrientationPatient)
   const transform = resolvedValue(storedValueTransform)
-  const presets = resolvedValue(voiPresets)
+  const presets = voi.length === 1 ? voi[0]?.presets : undefined
   const technical: DicomTechnicalMetadata = Object.freeze({
     sopClassUid,
     ...(sopInstanceUid === undefined ? {} : { sopInstanceUid }),
@@ -215,7 +217,12 @@ export const createDicomTechnicalMetadata = (
       ? { storedValueTransformConflict: 'inhomogeneous' as const }
       : {}),
     ...(presets === undefined ? {} : { voiPresets: presets }),
-    ...(voiPresets.status === 'conflict' ? { voiPresetConflict: 'inhomogeneous' as const } : {}),
+    ...(voi.length > 1 && voi.some((one) => one?.presets)
+      ? {
+          voiPresetConflict: 'inhomogeneous' as const,
+          voiPresetsByFrame: voi.map((one) => one?.presets ?? []),
+        }
+      : {}),
     monochromeInverted: pixels.photometricInterpretation === 'MONOCHROME1',
     ...(position === undefined ? {} : { imagePositionPatient: position }),
     ...(orientation === undefined ? {} : { imageOrientationPatient: orientation }),
@@ -231,5 +238,6 @@ export const createDicomTechnicalMetadata = (
     storedValueTransform.status === 'conflict' && perFrame.length
       ? perFrame.map((group) => group.storedValueTransform ?? common)
       : [common ?? transform]
-  return { technical, pixelPadding, modalityLut, valueTable, transforms }
+  const modalityTable = parseDicomModalityTable(dataset.elements, signed)
+  return { technical, pixelPadding, modalityLut, modalityTable, valueTable, transforms, voi }
 }

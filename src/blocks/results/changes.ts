@@ -52,7 +52,7 @@ export function pictureChanges(
     background,
   }: Pick<OutputOptions, 'palette' | 'background'> & { readonly format: PictureFormat },
 ): Change[] {
-  const { image, components, map } = step
+  const { image, components, map, window } = step
   const { stored = image.type } = step
   const { kind } = image
   const changes: Change[] = []
@@ -60,16 +60,18 @@ export function pictureChanges(
   if (range) {
     const [low, high] = range.map(short)
     const unit = components[0]?.unit ? ` ${components[0].unit}` : ''
-    const colors =
-      palette && palette !== 'grayscale'
-        ? `the colors of ${palette}`
-        : components[0]?.whiteIsZero
-          ? 'white to black'
-          : 'black to white'
+    const colored = palette && palette !== 'grayscale'
+    const colors = colored
+      ? `the colors of ${palette}`
+      : components[0]?.whiteIsZero
+        ? 'white to black'
+        : 'black to white'
     changes.push(
       change(
         'VALUES_TO_COLORS',
         `Values from ${low} to ${high}${unit} are shown as ${colors}. ${
+          window ? `${window.text} ` : ''
+        }${colored && window?.curve ? 'The colors follow the values in equal steps. ' : ''}${
           painted.clipped
             ? `${upper(percent(painted.clipped, painted.present))} of the samples lie outside.`
             : 'No sample lies outside.'

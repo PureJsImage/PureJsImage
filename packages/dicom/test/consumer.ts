@@ -67,7 +67,7 @@ test('a frame becomes a PNG with the window of the file', async (t) => {
     pictures.map(({ width, height, mimeType }) => [width, height, mimeType]),
     [[4, 2, 'image/png']],
   )
-  assert.match(String(pictures[0]?.notes[0]), /window center -624 and width 801/)
+  assert.match(String(pictures[0]?.notes[0]), /window .*center -624 and width 801/)
   const dicom = await openDicom(path)
   t.after(() => dicom.close())
   const [frame]: readonly DicomFrame[] = dicom.frames

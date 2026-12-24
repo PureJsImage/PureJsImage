@@ -151,7 +151,7 @@ try {
     {
       id: 'limits',
       title: 'Limits',
-      text: 'The DICOM reader takes uncompressed, RLE, JPEG Baseline, JPEG Lossless and JPEG 2000 grayscale images. It does not read JPEG-LS, HTJ2K, DICOMweb or color images, except whole-slide files. It does not apply a stored window or remove patient data from a file. Do not use the results for diagnosis.',
+      text: 'The DICOM reader takes uncompressed, RLE, JPEG Baseline, JPEG Lossless, JPEG 2000 and HTJ2K images. Color frames need a version after 0.30.0. From that version on, pictures also use the window and the color palette of the file. The reader does not read JPEG-LS, JPEG with 12 bits or DICOMweb. It does not remove patient data from a file. Do not use the results for diagnosis.',
       links: [
         { href: '/scientific-formats/', label: 'Format support' },
         { href: '/api/#scientific', label: 'Scientific reader reference' },

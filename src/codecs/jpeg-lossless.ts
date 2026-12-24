@@ -554,11 +554,13 @@ export function jpegLosslessRows(
   }
 }
 
+/** Width counts samples, so three components make a frame three times as wide. */
 export const decodeJpegLosslessFrame = (
   encoded: Uint8Array,
   options: Readonly<JpegLosslessDecodeOptions> = {},
+  components: 1 | 3 = 1,
 ): JpegLosslessFrame => {
-  const { rows, ...header } = jpegLosslessRows(encoded, options, [1])
+  const { rows, ...header } = jpegLosslessRows(encoded, options, [components])
   const { width, height, precision } = header
   let output: Uint8Array
   try {

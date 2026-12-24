@@ -14,6 +14,11 @@ runtime dependencies.
 
 The fixture writer is not a public DICOM writer.
 
+`make.py` writes the color frames in `color/`, and `make-display.py` the windows, lookup tables and
+color palettes in `display/`. They need Python with pydicom, numpy, Pillow and imagecodecs. Each
+folder has a `pydicom.json` with the pixels or grays that pydicom gives. These files carry the made-up
+patient `Doe^Jane`, so that a test can look for the name in every answer.
+
 Pinned raw JPEG 2000 codestreams used by D5 are extracted from development encoder outputs and contain no patient-identifying values:
 
 - `lossless-gray16.j2k` is the `jp2c` payload of `benchmark/corpus/files/jp2/openjpeg-lossless-gray16.jp2` (ImageMagick 7.1.2-3 / OpenJPEG 2.5.3, 9×7 lossless gray).

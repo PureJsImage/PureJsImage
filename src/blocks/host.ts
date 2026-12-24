@@ -121,7 +121,7 @@ export class Host {
     checkView(options)
     const { file, end } = await this.#take(options.signal)
     try {
-      return await viewOf(file, program, options, end)
+      return await viewOf(file, await file.pictured(program), options, end)
     } catch (error) {
       await end()
       throw error

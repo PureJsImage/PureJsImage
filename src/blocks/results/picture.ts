@@ -8,7 +8,7 @@ import { rangeOf } from '../shared/histogram.ts'
 import { onlyDown } from '../shared/north-up.ts'
 import { type Painted, painter, shownChannels } from '../shared/paint.ts'
 import { northFirst } from '../shared/turn.ts'
-import { type Context, given, ownValue, type Range, type Step } from '../step.ts'
+import { type Context, given, ownValue, type Range, type Step, withoutWindow } from '../step.ts'
 
 export interface LookOptions extends Pick<OutputOptions, 'range' | 'palette' | 'background'> {
   /** Keep the 16 bits of colors that have them. Only for formats that can hold them. */
@@ -73,7 +73,8 @@ export async function drawingOf(
     )
   const turned = input.southFirst === true
   const backwards = turned && onlyDown(input.image)
-  const step = turned && !backwards ? northFirst(context, input) : input
+  const upright = turned && !backwards ? northFirst(context, input) : input
+  const step = range ? withoutWindow(upright) : upright
   const { image, components, ranges } = step
   const look = {
     ...(colored
@@ -114,6 +115,8 @@ export class Painting {
   readonly seen: SeenRows
   /** Black and white in the unit of the samples. */
   readonly range: Range | undefined
+  /** The option that gives this picture again. A curve of the file is more than two numbers. */
+  readonly chosen: Pick<OutputOptions, 'range'>
   data: Uint8Array
   readonly #drawing: Drawing
   readonly #levels: Float64Array
@@ -126,6 +129,7 @@ export class Painting {
     this.#levels = levels
     this.#rows = rows
     this.range = ranged ? [levels[0] ?? 0, levels[1] ?? 1] : undefined
+    this.chosen = this.range && !step.window?.curve ? { range: this.range } : {}
     this.seen = new SeenRows({ width, height, pixelFormat: format }, false)
     this.data = new Uint8Array(rows * stride)
   }

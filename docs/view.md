@@ -92,16 +92,17 @@ Chinese characters needed 8 and 10 pixels.
 
 | Image | What happens |
 | --- | --- |
-| A photo that is stored turned | It is shown upright. `x` and `y` count pixels of the upright photo. `stored`, or `storedPosition` in the JSON, is the place in the stored rows. |
-| Measured values, such as 16-bit samples | They get one range from the whole image: the 1st and 99th percentile. It is in `range`, its unit is in `unit`, and every part keeps it. |
-| 8-bit gray | Shown as it is. When all values are close together, such as the numbers of classes, they are spread, and `range` says so. |
-| A map with its southern row first | North is at the top. `y` still counts rows of the file. |
-| A page more than about 3.5 times as high as wide | It is cut into strips next to each other. Each strip has its own line in `position`. |
-| A small picture | It is enlarged by a whole number, so that single pixels can be seen. |
-| Transparent parts | They become white. Black or gray is used when much of the picture would disappear on white. |
+| A photo that is stored turned | Shown upright. `x` and `y` count pixels of the upright photo. `stored`, or `storedPosition` in the JSON, is the place in the stored rows. |
+| Measured values, such as 16-bit samples | One range for the whole image: the 1st and 99th percentile. It is in `range`, its unit in `unit`, and every part keeps it. |
+| DICOM, after 0.30.0 | The first window or lookup table of the frame, named in `hidden`, or the colors of the palette. `range: 'auto'` ignores them. |
+| 8-bit gray | Shown as it is. Values that are close together, such as the numbers of classes, are spread, and `range` says so. |
+| A map with its southern row first | North is on top. `y` still counts rows of the file. |
+| A page more than about 3.5 times as high as wide | Cut into strips next to each other, each with a line in `position`. |
+| A small picture | Enlarged by a whole number, so that single pixels can be seen. |
+| Transparent parts | White. Black or gray when much of the picture would disappear on white. |
 | A PDF | `view paper.pdf --page 3` draws text too. Use `text paper.pdf --page 3 --json` for zoom boxes. In code pass [a drawn page](pdf-pages.md) to `openView`. Use `dataset` for a figure. |
 | OpenEXR and DNG | The color picture. `channel: 'R'` or `dataset: 0` shows the stored values. |
-| Several images, planes or values | The first one, and `hidden` says what else there is. If the file leaves it open which one is meant, the command prints a choice with a command that works. |
+| Several images, planes or values | The first one, and `hidden` says what else there is. If the file does not say which one is meant, the command prints a choice with a command that works. |
 
 A GeoTIFF or slide with stored smaller copies gives its overview from them, and a zoom reads only
 the tiles under it.
@@ -113,7 +114,7 @@ Except for `store`, the command takes these options as flags, such as `--max-edg
 | Option | Meaning |
 | --- | --- |
 | `for`, `maxEdge`, `maxTokens` | The size of the pictures. |
-| `range` | The values that become black and white. |
+| `range` | The values that become black and white. After 0.30.0, `auto` measures them. |
 | `background` | A color such as `#ffffff` behind transparent parts. |
 | `dataset`, `page`, `at`, `channel`, `frame`, `axes`, `component` | Which image, plane or value to show. |
 | `store: 'disk'` | In code only. Try a temporary file for smaller copies. The default is memory. |
