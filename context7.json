@@ -33,12 +33,14 @@
     "purejsimage-scientific-roadmap.md",
     "readme-editorial-review.md",
     "real-scientific-demos.md",
+    "registered-scientific-measurements.md",
     "release-notes-0.10.0.md",
     "research-references.md",
     "scientific-corpus-expansion.md",
     "scientific-dicom-roadmap.md",
     "scientific-measurement-site.md",
-    "scientific-roadmap-progress.md"
+    "scientific-roadmap-progress.md",
+    "verified-scientific-measurements.md"
   ],
   "rules": [
     "Requires Node.js 22 or newer, or a modern browser. In Node.js, the package needs no native module.",
