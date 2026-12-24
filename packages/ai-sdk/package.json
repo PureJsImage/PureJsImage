@@ -55,7 +55,7 @@
     "example": "node examples/ask-pdf.ts"
   },
   "dependencies": {
-    "purejsimage": "^0.30.0 || ^0.31.0"
+    "purejsimage": ">=0.30.0 <1.0.0"
   },
   "peerDependencies": {
     "ai": "^7.0.0"

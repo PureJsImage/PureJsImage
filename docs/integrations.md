@@ -197,7 +197,7 @@ before adding external packages.
 
 ### Core compatibility
 
-Every package accepts `>=0.24.0 <1.0.0`. A caret range such as `^0.30.0`
+Every package accepts `>=0.24.0 <1.0.0`, or a later minimum when it needs one. A caret range such as `^0.30.0`
 stops before the next minor of a 0.x version. Core has released only minors,
 so each release locked the integrations out until they got a new version too.
 The open range lets npm keep one copy of core without a new integration release.
@@ -206,12 +206,15 @@ The cost is that a breaking core release reaches the published integrations
 at once, except where a lockfile holds the old version. So test first:
 
 - CI runs `npm run integrations:check` when a pull request changes core code
-  that they use. It installs all seven with the local core and runs their hosts.
+  that they use. It installs each one with the local core and runs its host.
   Run it before every core release too.
 - If it fails, fix core so that the old call keeps working. Changing only the
   integration does not help people who have its published version.
 - The registry check fails when an integration does not get the newest core
   from npm.
+
+A new version of the core is no reason to release an integration. `npm run integrations:status` packs them, compares
+each one with npm, and says which are new, changed or have nothing to do.
 
 Raise the minimum only when an integration needs an API or fix that earlier
 versions lack, and record any dropped versions. Test the oldest version after

@@ -84,7 +84,8 @@ release commit in any case.
 
 Run `npm run integrations:check` as well. The published packages in `packages/` accept every core
 version before 1.0, so a breaking change reaches them on the day of the release. If it fails, fix
-core. See `docs/integrations.md`.
+core. See `docs/integrations.md`. `npm run integrations:status` says which of them need a
+release of their own. Most releases of the core need none.
 
 Also:
 
