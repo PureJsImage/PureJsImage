@@ -611,13 +611,14 @@ describe('purejsimage view', () => {
     await writeFile(scan, twoPages())
     const page = await view(scan, '--page', '2', '--output', at('page.png'))
     expect(page).toMatchObject({ fileSize: { width: 2, height: 1 } })
+    expect(page.shows).toMatch(/^All of scan\.pdf, page 2, 2 x 1 pixels/u)
     expect(page.zoom).toBe(`npx purejsimage view ${scan} --page 2 --zoom X,Y,WIDTH,HEIGHT`)
     const choice = await viewCommand([scan, '--output', at('none.png')], signal)
     expect(choice).toMatchObject({
       status: 'choice-needed',
       code: 'CHOOSE_DATASET',
       message: expect.stringMatching(
-        /Choose a scan with --page starting at 1 or a figure with --dataset starting at 0\.$/u,
+        /Choose any page with --page starting at 1 or a figure with --dataset starting at 0\.$/u,
       ),
       suggested: `npx purejsimage inspect ${scan}`,
     })

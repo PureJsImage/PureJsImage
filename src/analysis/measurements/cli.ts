@@ -9,7 +9,13 @@ import {
   runsProgram,
 } from '../../cli/help.ts'
 import { ImageError, invalidInput, unsupportedOperation } from '../../errors.ts'
-import { cliMessage, inputArgument, inspectCommand, isHttpInput } from '../../inspect/cli.ts'
+import {
+  cliMessage,
+  inputArgument,
+  inspectCommand,
+  isHttpInput,
+  typedPath,
+} from '../../inspect/cli.ts'
 import { measurementBuild } from './build-id.generated.ts'
 import type { MeasurementSession } from './index.ts'
 import { measurementJson } from './request.ts'
@@ -59,7 +65,10 @@ async function command(args: string[], signal: AbortSignal) {
   if (action === 'scan')
     return (await import('../../inspect/scan-cli.ts')).scanCommand(rest, signal)
   if (action === 'locate') {
-    return (await import('../../locate/cli.ts')).locateCommand(rest, signal)
+    const { locateCommand } = await import('../../locate/cli.ts')
+    return locateCommand(rest, signal).catch(async (error: unknown) => {
+      throw (await import('../../cli/pdf.ts')).savedFirst(error, rest)
+    })
   }
   if (action === 'compare')
     return (await import('../../blocks/compare/cli.ts')).compareCommand(rest, signal)
@@ -204,7 +213,11 @@ const stop = () => cancellation.abort()
 process.once('SIGINT', stop)
 process.once('SIGTERM', stop)
 try {
-  const result = await command(args, cancellation.signal)
+  const answer = await command(args, cancellation.signal)
+  const result =
+    typeof answer !== 'string' && 'message' in answer && typeof answer.message === 'string'
+      ? { ...answer, message: typedPath(answer.message, args) }
+      : answer
   const json =
     typeof result === 'string'
       ? result
@@ -213,7 +226,7 @@ try {
         : 'answer' in result || 'entries' in result || 'report' in result || 'choices' in result
           ? JSON.stringify(result)
           : measurementJson(result)
-  process.stdout.write(`${json}\n`)
+  if (json) process.stdout.write(`${json}\n`)
   if (typeof result !== 'string') {
     if ('verified' in result && result.verified === false) process.exitCode = 1
     // A registered measurement may successfully report MISSING_ALIGNMENT.
@@ -229,7 +242,7 @@ try {
       ? // The message of a step names its parameters, and these are no flags.
         error.name === 'StepError'
         ? error.message
-        : cliMessage(error.message)
+        : typedPath(cliMessage(error.message), args)
       : 'Cannot read or write the requested files'
   // Node filesystem exceptions include absolute paths. Do not dump the exception,
   // the command line, a stack or an unbounded user-supplied string.

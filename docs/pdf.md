@@ -48,14 +48,16 @@ In code, use `convert(file, { dataset: 4, format: 'png', background: '#ffffff' }
 
 `view`, `preview`, `extract`, `run`, `look` and `compare` take the same two flags. For example,
 `purejsimage compare old.pdf new.pdf --page 3 --align auto` compares page 3 of two files.
-The commands `view`, `convert`, `preview` and `compare` draw pages with text or graphics
-automatically. Check the notes. Use `purejsimage text paper.pdf --page 3 --json` for word boxes.
+In `view`, `convert`, `preview` and `compare`, `--page` draws any page. Check the notes. In the
+other commands it opens a scan only. A larger `--width` does not enlarge a scan or a figure.
+Use `purejsimage text paper.pdf --page 3 --json` for word boxes.
 
 ## Read the report
 
 - `pdf.pageCount` counts all pages. Each entry in `pdf.pages` gives the
   page number, rotation, width and height in PDF user units, and whether
-  the page has a scan, visible text or drawings. `firstDataset` and
+  the page has a scan, visible text or drawings. `hiddenText` means invisible
+  words, such as those that OCR adds to a scan. `purejsimage text` reads them. `firstDataset` and
   `count` give its range of figures. Pass `{ page: 3 }` to inspect one page.
 - `datasetCount` counts placements. Repeated pictures count each time.
   A mask attached to a picture stays with it. A stencil drawn separately

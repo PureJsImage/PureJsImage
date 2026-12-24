@@ -49,7 +49,10 @@ export interface Page {
   height: number
   /** Degrees clockwise. */
   rotation: number
+  /** Letters that show on the page. */
   text: boolean
+  /** Invisible letters, such as the words that text recognition (OCR) adds to a scan. */
+  hiddenText: boolean
   drawings: boolean
   /** One or more pictures make up the page, so `page` can open it. */
   scan: boolean
@@ -180,6 +183,11 @@ export function info(file: File, s: Stream) {
     ...(mask ? { mask: file.filters(mask.dict).at(-1) ?? 'raw' } : {}),
   }
 }
+/** Does this operand hold a letter? Spaces take one or two bytes. */
+const lettered = (v: Value): boolean =>
+  v instanceof Uint8Array
+    ? v.some((byte) => byte !== 0 && byte !== 32)
+    : Array.isArray(v) && v.some(lettered)
 function visible(s: State) {
   const [x, y, r, b] = s.clip
   return r > x && b > y
@@ -255,7 +263,10 @@ async function content(
       else if (op === 'cm') state.matrix = multiply(state.matrix, file.nums(args, 6))
       else if (op === 'Tr') state.mode = integer(args[0])
       else if (op === 'Tj' || op === 'TJ' || op === "'" || op === '"') {
-        if (visible(state) && state.mode !== 3) page.text = true
+        if (visible(state)) {
+          if (state.mode !== 3) page.text = true
+          else page.hiddenText ||= args.some(lettered)
+        }
       } else if (op === 'rg' || op === 'g' || op === 'k')
         state.color = file.nums(args, op === 'g' ? 1 : op === 'rg' ? 3 : 4)
       else if (op === 'cs') {
@@ -485,6 +496,7 @@ export async function readPages(file: File, root: Dict) {
       height,
       rotation,
       text: false,
+      hiddenText: false,
       drawings: false,
       scan: false,
       firstDataset: figures.length,

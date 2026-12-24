@@ -455,16 +455,24 @@ interface Made {
 }
 
 /** What was read, and what its samples mean. */
-function sourceLines({ place, fit, request: { recipe, note } }: Job) {
+function sourceLines({ place, fit, request }: Job) {
+  const { from: file, recipe, note } = request
   const { from, full } = place
-  const { region } = recipe
+  const { region, width = 0, height = 0 } = recipe
   const { meaning } = fit.input ?? {}
+  // A drawn page gets any size. Say why a scan or a figure of the same file does not.
+  const size = 'session' in file && file.session.inspection.pdf && !fit.size?.resize && fit.size
+  const larger =
+    size &&
+    ((width > size.width && `width of ${count(width)}`) ||
+      (height > size.height && `height of ${count(height)}`))
   return [
     `From ${from}${full ? `, ${dimensions(full)} pixels` : ''}${
       region ? `, cut to ${dimensions(region)} at ${region.x}, ${region.y}` : ''
     }.`,
     ...(note ? [note] : []),
     ...(meaning ? [meaning] : []),
+    ...(larger ? [`A ${larger} would enlarge the picture, so it was not used.`] : []),
   ]
 }
 

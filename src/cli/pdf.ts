@@ -1,8 +1,9 @@
 import { stat } from 'node:fs/promises'
 import type { Area } from '../engine/types.ts'
-import { invalidInput } from '../errors.ts'
+import { ImageError, invalidInput } from '../errors.ts'
 import { commandInput, inspectionOptions } from '../inspect/cli.ts'
 import { inspect } from '../inspect/node.ts'
+import { pdfCounts, quoted } from '../inspect/pdf-hint.ts'
 import { inspectionInput } from '../inspect/source.ts'
 import type { InspectionOptions } from '../inspect/types.ts'
 import type { SizeOptions } from '../view/model-sizes.ts'
@@ -49,14 +50,20 @@ export async function commandPage(
   )
     return
   const { page: number, limits, signal, reader } = options
-  const { pdf } = await inspect(input, {
+  const { pdf, datasetCount } = await inspect(input, {
     ...(number !== undefined && { page: number }),
     ...(limits && { limits }),
     ...(signal && { signal }),
     ...(reader && { reader }),
   })
   const page = pdf?.pages[0]
-  if (!page || (options.page === undefined && pdf.pageCount !== 1) || page.scan) return
+  if (!page) return
+  if (number === undefined && pdf.pageCount !== 1)
+    throw new ImageError(
+      datasetCount ? 'CHOOSE_DATASET' : 'UNSUPPORTED_OPERATION',
+      `${pdfCounts(pdf.pageCount, datasetCount)} Choose any page with "page" starting at 1${datasetCount ? ' or a figure with "dataset" starting at 0' : ''}.`,
+    )
+  if (page.scan) return
   const paper = await document(input, options, fonts)
   try {
     const { drawDetail, pageWidth } = await import('../pdf-pages/detail.ts')
@@ -68,6 +75,19 @@ export async function commandPage(
   } finally {
     paper.close()
   }
+}
+
+/** `locate` takes no flags for a page or a figure, so tell how to save one. */
+export function savedFirst(error: unknown, args: readonly string[]) {
+  if (!(error instanceof ImageError)) return error
+  const [facts] = /^(?:This PDF has|Page \d+ (?:has|is)) [^.]+\./u.exec(error.message) ?? []
+  if (!facts) return error
+  const files = args.filter((arg) => /\.pdf$/iu.test(arg))
+  const file = files.length === 1 ? quoted(files[0] ?? '') : 'FILE'
+  return new ImageError(
+    error.code,
+    `${facts} locate takes one picture and has no flags for a page or a figure. Save the one you want with purejsimage convert ${file} NEW.png and --page N or --dataset N, and use NEW.png here. To search every scan and figure of the PDF files in a folder, use purejsimage copies FOLDER --of PICTURE.`,
+  )
 }
 
 const string = { type: 'string' } as const
@@ -93,8 +113,14 @@ export async function textCommand(args: string[], signal: AbortSignal) {
       ? Math.max(1, Math.round(scan.width * scan.scale))
       : pageWidth(paper, number)
     const result = await paper.text(number, { width })
-    if (values.json) return JSON.stringify({ page: number, ...result })
-    for (const note of result.notes) process.stderr.write(`${JSON.stringify(note)}\n`)
+    const pageCount = paper.pages.length
+    if (values.json) return JSON.stringify({ page: number, pageCount, ...result })
+    const notes = result.notes.map((note) =>
+      note.replace('No text in this area.', `Page ${number} has no stored words to print.`),
+    )
+    if (options.page === undefined && pageCount > 1)
+      notes.push(`This is page 1 of ${pageCount}. Use --page 2 for the next one.`)
+    for (const note of notes) process.stderr.write(`${JSON.stringify(note)}\n`)
     return result.lines
       .map((line) => line.map((word) => word[0]).join(' '))
       .join('\n')

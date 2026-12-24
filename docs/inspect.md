@@ -24,7 +24,7 @@ await writeFile('heights.npy', npy)
 ```
 
 The sample is a [height map of a HeLa cell](https://purejsimage.com/demo-data/scientific/hela/hela-z.gsf)
-in metres. `purejsimage` itself also exports `inspect`, for code that needs nothing else.
+in metres.
 
 A photo has its size in `image`:
 
@@ -34,8 +34,6 @@ import { inspect } from 'purejsimage'
 const { status, format, image } = await inspect('galaxy.jpg')
 console.log(status, format, image.width, image.height) // open JPEG 696 472
 ```
-
-These calls need version 0.29.0 or newer.
 
 ## Inputs
 
@@ -76,11 +74,18 @@ An `open` status covers the header only. Damaged pixel data shows up when it is 
 The report leaves out names that the file gives to its channels, because they can identify people.
 `extract` returns them in `sidecar`, as `source.datasetId` and `components[].name`.
 
-## List every figure in a PDF
+## PDF files
 
-Use each entry's `index` and `pdf.page`. Pages start at 1.
-If `nextDataset` is 8, run `npx purejsimage inspect paper.pdf --dataset 8`.
-Repeat until there is no `nextDataset`.
+`pdf.pages` has an entry for each page.
+
+| Field | Meaning |
+| --- | --- |
+| `scan` | Pictures cover the page. `page` opens it. |
+| `text`, `drawings` | It shows letters, or lines and shapes. [Draw it](pdf-pages.md). |
+| `hiddenText` | It has invisible words, such as those OCR adds to a scan. `purejsimage text` reads them. |
+| `count`, `firstDataset` | Number of figures, and the `dataset` of the first |
+
+`datasets[].pdf.page` is the page of a figure. If `nextDataset` is 8, add `--dataset 8` for more.
 
 ## Choose a plane
 
@@ -151,19 +156,13 @@ patient data. PureJsImage is not validated for diagnostic use.
 - `readPoint(file, { x, y })` returns `value`, `unit`, `valid` and `position`. When the file stores
   counts, `described` is the value they stand for, by the rule in `conversion`. A point with
   `valid: false` is missing. 64-bit integers and non-finite values are strings.
-- `extract(file, { region })` returns `npy`, `sidecar`, `sampleType` and `unit`. `npy` holds a
-  NumPy file with little-endian samples and the shape `[height, width]`, or
+- `extract(file, { region })` returns `npy`, `sidecar`, `sampleType` and `unit`. `npy` is a file
+  for `numpy.load()`, with little-endian samples and the shape `[height, width]`, or
   `[height, width, components]`. `sidecar` is JSON text with the axes, units and source.
 - `extract` writes no file. One call covers up to 64 MiB.
-- For numbers in JavaScript, use `openImage(file, { channel, at }).pixels()`. It gives a typed array.
-  See [results](blocks.md#results).
+- For a typed array in JavaScript, use [`openImage(file, { channel, at }).pixels()`](blocks.md#results).
 - Photos have `preview` only. For their pixels, use [`toRaw()`](index.md#convert) or
   [`pixels()`](blocks.md#results).
-
-```py
-import numpy
-heights = numpy.load("heights.npy")  # float32, shape (2, 3)
-```
 
 ## Many reads of one file
 
@@ -196,9 +195,8 @@ for (const { primary, format } of entries) console.log(primary, format)
 
 ## Command line
 
-Each command prints one JSON object. Exit code 0 means success. Code 1 means the command
-failed. Code 2 means you need to read the report. Check `status` and `message` for a choice,
-a missing companion or a problem with the file.
+Each command prints one JSON object. Exit code 0 means success and code 1 failure. With code 2,
+check `status` and `message` for a choice, a missing companion or a problem with the file.
 
 ```sh
 npx purejsimage inspect hela-z.gsf
@@ -212,7 +210,7 @@ npx purejsimage extract raman.wdf --at shift=2 --point 1,1
 
 ## In a browser
 
-The same import works in a browser bundle. `preview` returns bytes for an `<img>`.
+The same import works in a browser bundle.
 
 ```js
 import { inspect, preview } from 'purejsimage/inspect'

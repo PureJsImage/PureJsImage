@@ -4,7 +4,7 @@ import { mainDatasetIndex } from '../scientific/names.ts'
 import { planeIndices, previewLevel } from './describe.ts'
 import type { Opened, ReaderGuide } from './discover.ts'
 import { displayPlane } from './limits.ts'
-import { pdfHint } from './pdf-hint.ts'
+import { hiddenTextHint, pdfCounts, pdfHint } from './pdf-hint.ts'
 import { discoveryBytes } from './source.ts'
 import type { InspectedDataset, Inspection, InspectionOptions } from './types.ts'
 
@@ -140,9 +140,7 @@ export function suggest(
     const { pageCount, pages } = opened.pdf.report
     const selected = options.page === undefined ? undefined : pages[options.page - 1]
     const scan = selected ?? pages.find((p) => p.scan && !p.unsupported)
-    const hint = [
-      `This PDF has ${pageCount} page${pageCount === 1 ? '' : 's'} and ${count} figure${count === 1 ? '' : 's'}.`,
-    ]
+    const hint = [pdfCounts(pageCount, count)]
     if (first) step.next = ['convert', 'INPUT', 'figure.png', '--dataset', String(first.index)]
     if (scan?.scan && !scan.unsupported) {
       hint.push(`For the scan on page ${scan.page}, use openImage({ file, page: ${scan.page} }).`)
@@ -150,7 +148,9 @@ export function suggest(
         step.next = ['convert', 'INPUT', 'page.png', '--page', String(scan.page)]
     }
     const whole = selected ?? pages.find((p) => !p.scan)
-    if (whole && !whole.scan) hint.push(pdfHint(whole.page))
+    if (whole && !whole.scan) hint.push(pdfHint(whole.page, options.name))
+    const hidden = selected ?? pages.find((p) => p.hiddenText)
+    if (hidden?.hiddenText) hint.push(hiddenTextHint(hidden.page, options.name))
     const broken = pages.filter((p) => p.unsupported === 'damaged' || p.unsupported === 'complex')
     if (broken[0])
       hint.push(

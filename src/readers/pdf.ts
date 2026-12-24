@@ -3,7 +3,7 @@ import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from '.
 import { pdfStart, recognizeInputFormat } from '../input-format.ts'
 import type { FileOpener } from '../inspect/formats.ts'
 import { inspectionLimits } from '../inspect/limits.ts'
-import { pdfHint } from '../inspect/pdf-hint.ts'
+import { pdfCounts, pdfHint } from '../inspect/pdf-hint.ts'
 import type { InspectionLimits } from '../inspect/types.ts'
 import { resolveLimits } from '../limits.ts'
 import {
@@ -57,7 +57,7 @@ function picture(fig: Figure): Picture {
     ...(fig.mask ? { mask: fig.mask } : {}),
   }
 }
-function refuse(page: Page): never {
+function refuse(page: Page, hint: string): never {
   const { firstDataset: first, count } = page
   const choice = count
     ? `For a figure, set "dataset" to ${first}${count > 1 ? ` through ${first + count - 1}` : ''}.`
@@ -70,7 +70,7 @@ function refuse(page: Page): never {
         : page.drawings
           ? 'has drawings'
           : 'is not a supported scan'
-  throw unsupportedOperation(`Page ${page.page} ${reason}. ${choice} ${pdfHint(page.page)}`)
+  throw unsupportedOperation(`Page ${page.page} ${reason}. ${choice} ${hint}`)
 }
 interface Cache {
   stream?: { owner: ScientificDataset; next: number; rows: Awaited<ReturnType<typeof openRows>> }
@@ -367,6 +367,7 @@ export async function readPdf(context: ScientificOpenContext, limits: Required<I
       omittedDatasets: 0,
       ...(file.security ? { permissions: file.security.permissions } : {}),
     }
+    const hint = (page: number) => pdfHint(page, context.primary.name)
     let repeated: Map<number, number> | undefined
     const pdf = {
       report,
@@ -409,24 +410,25 @@ export async function readPdf(context: ScientificOpenContext, limits: Required<I
         }
         const number = page ?? (pages.length === 1 ? 1 : undefined)
         if (number === undefined && !figures.length)
-          throw unsupportedOperation(
-            `This PDF has ${pages.length} pages and no figures. ${pdfHint(1)}`,
-          )
-        if (number === undefined)
+          throw unsupportedOperation(`${pdfCounts(pages.length, 0)} ${hint(1)}`)
+        if (number === undefined) {
+          const scan = pages.some((p) => p.scan) ? 'a scan with "page" starting at 1 or ' : ''
+          const other = pages.find((p) => !p.scan)
           throw new ImageError(
             'CHOOSE_DATASET',
-            `This PDF has ${pages.length} pages and ${figures.length} figures. Choose a scan with "page" starting at 1 or a figure with "dataset" starting at 0.`,
+            `${pdfCounts(pages.length, figures.length)} Choose ${scan}a figure with "dataset" starting at 0.${other ? ` ${hint(other.page)}` : ''}`,
           )
+        }
         const selected = pages[number - 1]
         if (!Number.isSafeInteger(number) || !selected)
           throw invalidInput(`Set "page" to a number from 1 through ${pages.length}.`)
         if (selected.unsupported === 'complex')
           throw limitExceeded(
-            `Page ${number} is too large or has too many drawings. ${pdfHint(number)}`,
+            `Page ${number} is too large or has too many drawings. ${hint(number)}`,
           )
         if (selected.unsupported === 'damaged')
-          throw invalidInput(`Page ${number} is damaged. ${pdfHint(number)}`)
-        if (selected.text || selected.drawings) refuse(selected)
+          throw invalidInput(`Page ${number} is damaged. ${hint(number)}`)
+        if (selected.text || selected.drawings) refuse(selected, hint(number))
         let layers = figures
           .slice(selected.firstDataset, selected.firstDataset + selected.count)
           .filter((f) => {
@@ -436,7 +438,7 @@ export async function readPdf(context: ScientificOpenContext, limits: Required<I
         if (!selected.scan) {
           const issue = layers.find((fig) => fig.scanIssue)?.scanIssue
           if (issue) throw unsupportedOperation(issue)
-          refuse(selected)
+          refuse(selected, hint(number))
         }
         if (layers.length > 1) {
           const visible = layers.filter(

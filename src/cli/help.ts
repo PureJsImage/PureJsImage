@@ -52,7 +52,7 @@ const usage = {
       'purejsimage view scan.pdf --page 5',
     ],
     result:
-      'Write plan-view.png or plan-view.jpg to the current folder, small enough that a model gets every pixel of it. Print its name, what cannot be seen in it, the formula from its pixels to pixels of the file, and the command that shows a part at full size. --for takes claude, gpt or a full model name, and newer models take larger pictures. An existing file is replaced only with --overwrite.',
+      'Write plan-view.png or plan-view.jpg to the current folder, small enough that a model gets every pixel of it. Print its name, what cannot be seen in it, the formula from its pixels to pixels of the file, and the command that shows a part at full size. --for takes claude, gpt or a full model name, and newer models take larger pictures. An existing file is replaced only with --overwrite. In a PDF, --page draws any page and --dataset shows a figure.',
     about: ['inspection'],
   },
   text: {
@@ -60,7 +60,7 @@ const usage = {
     commands: ['text FILE|URL [--page N] [--json] [--fonts DIR|none] [--limits FILE]'],
     examples: ['purejsimage text paper.pdf --page 3 --json'],
     result:
-      'Print lines from the text layer of page 1 or the chosen page. With --json each word is [text,x,y,width,height] in the page pixels of view. A scan without text needs OCR.',
+      'Print lines from the text layer of page 1 or the chosen page. With --json each word is [text,x,y,width,height] in the page pixels of view, and pageCount is the number of pages. A page without stored words prints only a note on stderr. A scan without text needs OCR.',
   },
   look: {
     line: 'look PROGRAM.json FILE NEW.png: one picture of what each step of a program made',
@@ -85,7 +85,7 @@ const usage = {
       'purejsimage convert screenshot.png small.jpg --max-pixels 1200000 --max-base64-bytes 400000',
     ],
     result:
-      'Write one new file and print what it no longer carries. The format comes from the output name. Use --background "#ffffff" to fill transparent parts with white in any picture format. A size limit is never exceeded. Exit code 2 means a choice is needed. For a PDF, use inspect to list the pages and figures. For other files, look for a suggested recipe.',
+      'Write one new file and print what it no longer carries. The format comes from the output name. Use --background "#ffffff" to fill transparent parts with white in any picture format. A size limit is never exceeded. Exit code 2 means a choice is needed. In a PDF, --page draws any page and --dataset takes a figure. Use inspect to list them. A scan or a figure is never enlarged. For other files, look for a suggested recipe.',
   },
   run: {
     line: 'run PROGRAM.json FILE: the steps of a program, on one file, many files or a folder',
@@ -126,7 +126,7 @@ const usage = {
       'purejsimage locate cutout.png poster.tif --sheet match.png',
     ],
     result:
-      'Print yes, no or unclear with a reason. A match includes the corners, transform and matching regions. The sheet shows PART, the same place in WHOLE, turned and scaled to match, and the difference.',
+      'Print yes, no or unclear with a reason. A match includes the corners, transform and matching regions. The sheet shows PART, the same place in WHOLE, turned and scaled to match, and the difference. For a page or a figure of a PDF, save it with convert first, or search a folder with copies FOLDER --of PART.',
   },
   compare: {
     line: 'compare BEFORE AFTER: how much of an image changed, and where',
