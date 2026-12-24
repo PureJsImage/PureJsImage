@@ -1,0 +1,21 @@
+src/pdf-pages/program.ts
+  s_aa06af2361168f::t_f5a67adc78c4d3 398-400,406,414
+tests/pdf-page-limits.test.ts
+  s_aa06af2361168f::t_72a98f05c01a4f 44-46
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4679a906aa617d653cb66010dd75c068739f45a9",
+  "prompts": {},
+  "sessions": {
+    "s_aa06af2361168f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "890c9e25-1dd2-43d9-84cc-6d850ad8c09b",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
