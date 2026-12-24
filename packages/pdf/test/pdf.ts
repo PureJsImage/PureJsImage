@@ -6,6 +6,7 @@ import { openPdf, pdfToImages } from '@purejsimage/pdf'
 import { convert, openImage } from 'purejsimage'
 import { openPdfPages } from 'purejsimage/pdf-pages'
 import { gray, objects, pdf as onePicture, streamObject } from '../../../tests/helpers/pdf.ts'
+import { same } from '../../shared/test/pixels.ts'
 
 const root = new URL('../../../', import.meta.url)
 const path = new URL('docs-astro/public/demo-data/app/pdf/sample.pdf', root).pathname
@@ -16,9 +17,6 @@ async function open(t: TestContext, ...args: Parameters<typeof openPdf>) {
   t.after(() => pdf.close())
   return pdf
 }
-
-/** A failed `deepEqual` of long arrays can take all memory. */
-const same = (a: Uint8Array, b: Uint8Array) => assert(Buffer.compare(a, b) === 0)
 
 /** An option that TypeScript would refuse. */
 const unknown = (options: object) => options

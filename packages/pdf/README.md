@@ -24,7 +24,7 @@
 npm install @purejsimage/pdf
 ```
 
-npm installs [PureJsImage](https://www.npmjs.com/package/purejsimage) with it, and nothing else.
+npm also installs [PureJsImage](https://www.npmjs.com/package/purejsimage) 0.30.0 or newer, below 1.0, and nothing else.
 
 ## Usage
 

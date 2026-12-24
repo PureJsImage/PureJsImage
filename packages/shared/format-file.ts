@@ -1,12 +1,16 @@
 import {
+  BlobSource,
   type ConvertInput,
   type ConvertOptions,
   type ConvertRecipe,
   convert,
   ImageError,
   type ImageInput,
+  type ImageSource,
   type Inspection,
+  type InspectionOptions,
   inspect,
+  MemorySource,
 } from 'purejsimage'
 import { HttpRangeSource } from 'purejsimage/sources/http-range'
 
@@ -83,6 +87,47 @@ export async function sourceOf(input: FileInput, { signal }: OpenOptions) {
     await inspect(input)
     throw error
   }
+}
+
+/** Opens a path. Only the entry for Node.js can supply it. */
+export type OpenPath = (path: string) => Promise<ImageSource>
+
+/** Some readers of the library take a source and no other input. */
+export async function readerSource(input: ImageInput, openPath?: OpenPath): Promise<ImageSource> {
+  if (typeof input === 'string') {
+    if (openPath) return openPath(input)
+    throw new ImageError('INVALID_INPUT', 'A browser cannot open a path. Pass a File or Blob.')
+  }
+  if (input instanceof Blob) return new BlobSource(input)
+  if (input instanceof ArrayBuffer) return new MemorySource(new Uint8Array(input))
+  return input instanceof Uint8Array ? new MemorySource(input) : input
+}
+
+/** The inspection lists 40 pictures or layers at a time. */
+export async function inspectAll(
+  input: ImageInput,
+  options: InspectionOptions,
+): Promise<Inspection> {
+  const first = await inspect(input, options)
+  const datasets = [...first.datasets]
+  for (let next = first.nextDataset; next !== undefined; ) {
+    const more = await inspect(input, { ...options, dataset: next })
+    datasets.push(...more.datasets)
+    next = more.nextDataset
+  }
+  return { ...first, datasets }
+}
+
+/** What chooses one picture of a file. The first argument of a call does that here. */
+const choosing = ['dataset', 'frame', 'at', 'page', 'axes', 'version']
+
+export function refuseChoice(options: object, name: string) {
+  const other = choosing.find((key) => key in options)
+  if (other)
+    throw new ImageError(
+      'INVALID_INPUT',
+      `Remove "${other}". The first argument chooses the ${name}.`,
+    )
 }
 
 /** The signals of one open file. `close` ends reads that still run and refuses later ones. */
