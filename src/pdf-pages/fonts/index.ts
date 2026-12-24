@@ -16,6 +16,7 @@ import type { Room } from '../path.ts'
 import { strokes } from './alphabet.ts'
 import type { Language } from './cid.ts'
 import { type CodeMap, readMap } from './cmap.ts'
+import type { Inside } from './letters.ts'
 import { mathEncoding, mathName } from './math.ts'
 import { family, metric } from './metrics.ts'
 import { encoding, gid, glyphName, standard, symbolText, unicode } from './names.ts'
@@ -55,6 +56,8 @@ function supplied(options: PageFontOptions, label: string) {
   for (const key of Object.keys(fonts)) if (family(key) === match) return fonts[key]
 }
 type Shape = ReturnType<Program['draw']>
+/** What a font still knows, for letters that the file does not name. */
+export const insides = new WeakMap<PageFont, Inside>()
 
 export async function openPageFont(
   file: File,
@@ -208,6 +211,7 @@ export async function openPageFont(
   const math = textOnly && !composite && !base && !face?.encoding ? mathEncoding(style) : undefined
   const uncertain = unknownMap || (!composite && base && !encoding(base))
   if (uncertain) damaged = true
+  const inside: Inside = { face, composite, mapping, used: new Map(), guessed: new Set() }
   const type3Widths = new Map<string, number>()
   if (type3 && !pdfWidths && charProcs instanceof Map) {
     // A Type 3 procedure starts with wx wy d0 or wx wy llx lly urx ury d1.
@@ -318,7 +322,7 @@ export async function openPageFont(
       decoded <= 65535
     )
       text = String.fromCharCode(decoded)
-    let shape: Shape | undefined, procedure: Type3Procedure | undefined
+    let shape: Shape | undefined, procedure: Type3Procedure | undefined, own: number | undefined
     const letter = character ?? text ?? ''
     // Another font needs the vertical form of a mark, or a quarter turn. A code that
     // names the horizontal form keeps it.
@@ -373,6 +377,7 @@ export async function openPageFont(
         id < face.count &&
         (id !== 0 || face.names?.get(n) === 0 || cid === 0)
       ) {
+        own = id
         if (textOnly && text === undefined && !cjk) text = fromFont(id)
         const needWidth = !composite && !useMetrics && !Array.isArray(pdfWidths)
         if (!textOnly || needWidth) {
@@ -436,7 +441,7 @@ export async function openPageFont(
       explicit ? (w2?.[pos + 1] ?? 0) : width / 2,
       explicit ? (w2?.[pos + 2] ?? 0) : vy / 1000,
     ]
-    return {
+    const glyph: PageGlyph = {
       code,
       bytes,
       width: vertical ? (explicit ? (w2?.[pos] ?? 0) : dy / 1000) : width,
@@ -462,6 +467,21 @@ export async function openPageFont(
       ...(shape ? { outline: shape.outline } : {}),
       ...(procedure ? { procedure } : {}),
     }
+    if (textOnly && ((embedded && face) || procedure)) {
+      inside.used.set(glyph, { key: composite ? cid : code, id: own, name: n })
+      if (
+        face &&
+        !composite &&
+        !base &&
+        !face.encoding &&
+        !math &&
+        !symbols &&
+        text === latin &&
+        text
+      )
+        if (typeof decoded !== 'string' && !changes[code]) inside.guessed.add(glyph)
+    }
+    return glyph
   }
   const ascent = textOnly && get('Ascent', desc),
     descent = textOnly && get('Descent', desc)
@@ -506,5 +526,6 @@ export async function openPageFont(
       return result
     },
   }
+  insides.set(resultFont, inside)
   return resultFont
 }
