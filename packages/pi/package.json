@@ -1,7 +1,7 @@
 {
   "name": "@purejsimage/pi",
   "version": "0.1.0",
-  "description": "Let Pi look at TIFF, PDF, PSD, DICOM and other image files, and zoom into large pictures",
+  "description": "View PDF pages, TIFF, PSD, DICOM and microscopy images in Pi, find text in a PDF, and crop and zoom into large photos",
   "license": "MIT",
   "keywords": [
     "pi-package",
@@ -10,11 +10,22 @@
     "purejsimage",
     "coding-agent",
     "agent-tools",
-    "image",
     "vision",
-    "tiff",
+    "image",
+    "image viewer",
+    "view image",
+    "crop image",
+    "zoom image",
     "pdf",
+    "view pdf",
+    "pdf to image",
+    "pdf search",
+    "tiff",
+    "psd",
+    "photoshop",
     "dicom",
+    "geotiff",
+    "fits",
     "microscopy"
   ],
   "repository": {
@@ -38,7 +49,8 @@
   "pi": {
     "extensions": [
       "./dist/pi/index.js"
-    ]
+    ],
+    "image": "https://purejsimage.com/assets/pi-gallery.png"
   },
   "files": [
     "dist",
@@ -55,7 +67,7 @@
     "test": "node --test test/*.ts"
   },
   "dependencies": {
-    "purejsimage": "^0.30.0 || ^0.31.0"
+    "purejsimage": ">=0.30.0 <1.0.0"
   },
   "peerDependencies": {
     "@earendil-works/pi-coding-agent": "*"

@@ -67,7 +67,8 @@ export interface Subband {
   readonly blockHeight: number
   /** Only the blocks that a packet includes. */
   blocks: CodeBlock[] | undefined
-  precincts: Map<number, PrecinctState> | undefined
+  /** Before the first inclusion, keep just the lower bound of the root. */
+  precincts: Map<number, PrecinctState | number> | undefined
 }
 
 interface Resolution {
@@ -443,7 +444,8 @@ interface TreeLevel {
   cursor: number
 }
 
-const included = 0xffff
+// The high bit marks a known value. Siblings inherit the minimum of their parent.
+const included = 0x8000
 const maximumZeroPlanes = 255
 
 class ValueTree {
@@ -509,6 +511,13 @@ class ValueTree {
   }
 }
 
+// T.800 B.10. An empty packet sends no tag bits. The next nonempty
+// packet codes every missing threshold, starting at the last lower bound.
+function firstInclusion(bits: PacketBitReader, low: number, layer: number): number {
+  while (low <= layer && bits.read(1) === 0) low++
+  return low
+}
+
 /** Which blocks are in a layer. A node with `included` has been in one, for all layers after it. */
 class InclusionTree {
   readonly #levels: TreeLevel[] = []
@@ -518,7 +527,7 @@ class InclusionTree {
   constructor(width: number, height: number, initial: number) {
     while (true) {
       const top = width === 1 && height === 1
-      const values = new Uint16Array(width * height).fill(top ? included : initial + 1)
+      const values = new Uint16Array(width * height).fill(top ? included + initial : initial)
       this.#levels.push({ width, values, cursor: 0 })
       if (top) break
       width = Math.ceil(width / 2)
@@ -534,11 +543,14 @@ class InclusionTree {
       const cursor = y * level.width + x
       level.cursor = cursor
       const stored = level.values[cursor] ?? 0
-      if (stored === included) {
+      if (stored >= included) {
+        const child = this.#levels[levelIndex - 1]
+        if (child)
+          child.values[child.cursor] = Math.max(child.values[child.cursor] ?? 0, stored - included)
         this.#level = levelIndex - 1
         return levelIndex
       }
-      if (stored - 1 > threshold) {
+      if (stored > threshold) {
         this.#level = levelIndex
         return -1
       }
@@ -554,20 +566,19 @@ class InclusionTree {
     return size - (position % size)
   }
 
-  exclude(threshold: number): void {
+  read(bits: PacketBitReader, layer: number): boolean {
     const level = this.#levels[this.#level]
     if (!level) throw invalidInput('JPEG 2000 inclusion tree state is invalid')
-    level.values[level.cursor] = threshold + 2
-  }
-
-  descend(): void {
-    const level = this.#levels[this.#level]
-    if (!level) throw invalidInput('JPEG 2000 inclusion tree state is invalid')
-    const value = level.values[level.cursor] ?? 0
-    level.values[level.cursor] = included
+    const value = firstInclusion(bits, level.values[level.cursor] ?? 0, layer)
+    if (value > layer) {
+      level.values[level.cursor] = value
+      return false
+    }
+    level.values[level.cursor] = included + value
     this.#level -= 1
     const next = this.#levels[this.#level]
     if (next) next.values[next.cursor] = value
+    return true
   }
 }
 
@@ -663,20 +674,27 @@ const readBlocks = (
   band: Subband,
   packet: Packet,
   ht: boolean,
+  lastLayer: boolean,
   contributions: Contribution[],
 ): void => {
   const { layer, precinct } = packet
   let state = band.precincts?.get(precinct)
-  if (!state) {
+  if (state === undefined || typeof state === 'number') {
     const grid = gridOf(band, packet.source, precinct)
-    // The first bit tells whether any block is in the packet. Without one there is nothing to keep.
-    if (!grid || bits.read(1) === 0) return
+    if (!grid) return
+    const root = firstInclusion(bits, state ?? 0, layer)
+    if (root > layer) {
+      if (lastLayer) return
+      band.precincts ??= new Map()
+      band.precincts.set(precinct, root)
+      return
+    }
     const { columns, rows } = grid
     state = {
       ...grid,
       ...(columns * rows > 1
         ? {
-            inclusion: new InclusionTree(columns, rows, layer),
+            inclusion: new InclusionTree(columns, rows, root),
             zeroPlanes: new ValueTree(columns, rows),
           }
         : {}),
@@ -698,13 +716,7 @@ const readBlocks = (
       } else {
         let open = inclusion?.reset(x, y, layer) ?? 0
         while (inclusion && open > 0) {
-          if (bits.read(1) === 1) {
-            inclusion.descend()
-            open -= 1
-          } else {
-            inclusion.exclude(layer)
-            open = -1
-          }
+          open = inclusion.read(bits, layer) ? open - 1 : -1
         }
         if (inclusion && open < 0) {
           nextRow = Math.min(nextRow, y + inclusion.span(y))
@@ -836,9 +848,11 @@ function* parsePacketData(
     // An empty packet still ends with EPH when the marker is enabled.
     if (!present && !tile.style.eph) continue
     const contributions: Contribution[] = []
-    const ht = tile.components[packet.component]?.style.ht === true
+    const style = tile.components[packet.component]?.style
+    const lastLayer = packet.layer + 1 === style?.layers
     if (present)
-      for (const band of packet.source.bands) readBlocks(bits, band, packet, ht, contributions)
+      for (const band of packet.source.bands)
+        readBlocks(bits, band, packet, style?.ht === true, lastLayer, contributions)
     bits.align()
     if (tile.style.eph) {
       if (bits.byte() !== 0xff || bits.byte(1) !== 0x92) {

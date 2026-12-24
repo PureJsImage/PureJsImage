@@ -1,0 +1,93 @@
+name: Release
+
+# Give npm the packages that need a release. They wait there until the release manager approves
+# them with a second factor, so nothing is public after this workflow. See docs/integrations.md.
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  pack:
+    name: Pack
+    if: github.repository_id == '1325931495' && github.ref == 'refs/heads/main' && github.actor == 'a-r-d'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      count: ${{ steps.pack.outputs.count }}
+    steps:
+      - name: Require the checks of this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          result=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --commit "$GITHUB_SHA" --event push \
+            --limit 1 --json conclusion --jq '.[0].conclusion')
+          test "$result" = success || { echo "::error::CI on $GITHUB_SHA is not green (${result:-no run})"; exit 1; }
+
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      - run: npm ci
+
+      - name: Pack what npm does not have
+        id: pack
+        run: |
+          set -o pipefail
+          mkdir release
+          npm run release:status -- --out release | tee pack.log
+          echo "count=$(find release -name '*.tgz' | wc -l)" >> "$GITHUB_OUTPUT"
+          { echo '```'; grep -E '^@?purejsimage.*: ' pack.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the tarballs
+        if: steps.pack.outputs.count != '0'
+        uses: actions/upload-artifact@v7
+        with:
+          name: release
+          path: release/*.tgz
+          if-no-files-found: error
+
+  # Only this job can talk to npm. It installs nothing and runs no code of the repository.
+  stage:
+    name: Stage on npm
+    needs: pack
+    if: needs.pack.outputs.count != '0'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: npm
+    permissions:
+      id-token: write
+    steps:
+      - name: Get the tarballs
+        uses: actions/download-artifact@v8
+        with:
+          name: release
+          path: release
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26.15.0
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+
+      - name: Stage each package
+        run: |
+          for tarball in ./release/*.tgz; do
+            npm stage publish "$tarball" --access public --ignore-scripts
+          done
+          echo 'Approve them at npmjs.com under Staged Packages.' >> "$GITHUB_STEP_SUMMARY"

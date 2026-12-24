@@ -36,6 +36,11 @@ describe('CI on pull requests and pushes', () => {
       expect(checks(path)).toEqual([])
     // The tools for agents draw and search PDF pages.
     expect(checks('src/readers/pdf/pages.ts')).toEqual(['Integrations'])
+    // They open scientific files too, but one of these readers alone does not select the check.
+    // The nightly run, a tag, and the new sizes in a release do.
+    expect(checks('src/scientific/readers/gsf.ts')).not.toContain('Integrations')
+    expect(checks('benchmark/generated/package-metrics.json')).toEqual(['Integrations'])
+    expect(otherChecks([], 'Full run').integrations).toBe(true)
     expect(checks('src/codecs/webp-lossless.ts')).toEqual([
       'Imazen webp',
       'Imazen tiff',

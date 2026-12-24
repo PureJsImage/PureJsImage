@@ -36,7 +36,7 @@ export default function purejsimage(pi: ExtensionAPI) {
   pi.registerTool({
     ...lookTool,
     label: 'Look at image',
-    description: `${lookTool.description} For a small JPEG, PNG, GIF or WebP, read is enough.`,
+    description: `${lookTool.description} For a small JPEG, PNG, GIF, WebP or BMP, read is enough.`,
     promptSnippet:
       'Show TIFF, PSD, DICOM, microscopy, GeoTIFF and FITS images, PDF pages and figures, and small details in large photos',
     promptGuidelines: [

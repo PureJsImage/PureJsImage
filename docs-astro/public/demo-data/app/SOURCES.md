@@ -16,6 +16,10 @@ The two `nuclei` files, the satellite files and the screenshot are examples for 
 
 `nuclei.tif` with the outlines that the chain in `/blog/purejsimage-0-30/` found, saved as WebP. CC0 1.0, as above.
 
+`/assets/pi-gallery.png` shows `nuclei.tif` as the Pi coding agent gets it from `@purejsimage/pi`. It is for the
+gallery at https://pi.dev/packages. `node scripts/pi-gallery-picture.ts` records it from a real run of Pi, in which
+a script takes the place of the model.
+
 ## satellite.tif
 
 - Source: Landsat 7 Collection 2 Level-2, path 44, row 34, 29 June 2002,

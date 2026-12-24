@@ -54,14 +54,23 @@ async function collect(blocks: AsyncIterable<PixelBlock>): Promise<Uint8Array> {
 export async function decodeTerminalFixture(
   input: Uint8Array,
   buffered: boolean,
+  tolerantDecoding = false,
 ): Promise<Uint8Array> {
   if (buffered) {
     const jpeg = parseBaselineJpeg(input)
     if (!jpeg) throw new Error('Expected baseline JPEG')
-    return collect(decodeBaselineJpeg(jpeg, { x: 0, y: 0, width: 32, height: 32 }))
+    return collect(
+      decodeBaselineJpeg(
+        jpeg,
+        { x: 0, y: 0, width: 32, height: 32 },
+        1,
+        undefined,
+        tolerantDecoding,
+      ),
+    )
   }
   const decoder = await jpegCodec.createDecoder?.(new MemorySource(input), defaultImageLimits, {
-    tolerantDecoding: false,
+    tolerantDecoding,
   })
   if (!decoder) throw new Error('JPEG decoder missing')
   return collect(decoder.decode())
@@ -91,6 +100,15 @@ export async function verifyJpegTerminalRestart(): Promise<{ checks: number; che
     for (const value of expected) checksum = (Math.imul(checksum, 31) + value) >>> 0
   }
   const original = await createTerminalRestartFixture()
+  // Keep the header height and append two more restart intervals.
+  const padded = paddedRestartFixture(original)
+  for (const buffered of [false, true]) {
+    const actual = await decodeTerminalFixture(padded, buffered, true)
+    const expected = await decodeTerminalFixture(original, buffered)
+    if (actual.some((value, i) => value !== expected[i]))
+      throw new Error('Extra rows changed pixels')
+    checks++
+  }
   const invalid = [
     [0xff, 0xd2, 0xff, 0xd9],
     [0xff, 0xd3, 0xff, 0xd3, 0xff, 0xd9],
@@ -133,4 +151,20 @@ export async function verifyJpegTerminalRestart(): Promise<{ checks: number; che
     }
   }
   return { checks, checksum }
+}
+
+export function paddedRestartFixture(original: Uint8Array): Uint8Array {
+  const last = original.findIndex((value, i) => value === 0xff && original[i + 1] === 0xd2)
+  if (last < 0) throw new Error('Fixture RST2 missing')
+  const interval = original.subarray(last + 2, -2)
+  return withJpegTerminalSuffix(original, [
+    0xff,
+    0xd3,
+    ...interval,
+    0xff,
+    0xd4,
+    ...interval,
+    0xff,
+    0xd9,
+  ])
 }
