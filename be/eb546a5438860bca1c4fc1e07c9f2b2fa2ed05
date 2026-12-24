@@ -1,0 +1,19 @@
+README.md
+  s_2e5ebeda0985de::t_3f3cfe51dd3dba 18-20,60,74-100,103,105-111,114-116,118,120-136,141-143,145-146,155,157,400,405,407,409-410
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "beeb546a5438860bca1c4fc1e07c9f2b2fa2ed05",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
