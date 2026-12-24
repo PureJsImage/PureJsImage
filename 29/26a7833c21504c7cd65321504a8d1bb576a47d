@@ -1,0 +1,24 @@
+tests/inspect-routing.test.ts
+  s_4acb82ad57214b::t_12af6e455c86a1 183,188,193
+  s_4acb82ad57214b::t_7851517f0f7209 191-192,231-234
+src/codecs/tiff-read.ts
+  s_4acb82ad57214b::t_12af6e455c86a1 1263-1267,3656-3662,3666
+  s_4acb82ad57214b::t_7851517f0f7209 1386
+  s_4acb82ad57214b::t_47dd1badf10fd8 1387-1389,3663-3665,3667,3806,3894
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2926a7833c21504c7cd65321504a8d1bb576a47d",
+  "prompts": {},
+  "sessions": {
+    "s_4acb82ad57214b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a9f3-c8df-7e20-a106-e69abdac07e7",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
