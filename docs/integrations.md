@@ -213,7 +213,7 @@ at once, except where a lockfile holds the old version. So test first:
 - The registry check fails when an integration does not get the newest core
   from npm.
 
-A new version of the core is no reason to release an integration. `npm run integrations:status` packs them, compares
+A new version of the core is no reason to release an integration. `npm run release:status` packs them, compares
 each one with npm, and says which are new, changed or have nothing to do.
 
 Raise the minimum only when an integration needs an API or fix that earlier
@@ -255,14 +255,14 @@ checks and authorization. Never publish the development version.
 4. Follow the approved release process on synchronized main and verify hosted
    checks on that commit. Use package-specific tags such as
    `@purejsimage/express@<version>` only when authorized. Core tags stay
-   separate. Prefer trusted publishing with provenance when configured.
-5. For the selected workspace, give npm the **one verified tarball**. From
-   outside the checkout the command for Aaron is
-   `npm publish /absolute/path/to/purejsimage-express-<version>.tgz --access public`
-   with the approved version and path substituted. Never use a wildcard,
-   `--workspaces` or a bare `npm publish` from the repository root. Do not
-   publish a rebuilt artifact. See [npm pack](https://docs.npmjs.com/cli/v11/commands/npm-pack/)
-   and [npm publish](https://docs.npmjs.com/cli/v11/commands/npm-publish/).
+   separate.
+5. Aaron starts the [Release workflow](../.github/workflows/release.yml) on
+   GitHub. It packs the core and each integration that npm does not have in
+   this version, prints their SHA-512, and stages them. Nothing is public yet.
+   Compare the hashes with the verified tarballs, then Aaron approves them on
+   npmjs.com under Staged Packages. The next section has the setup and the
+   first release of a new package. See
+   [staged publishing](https://docs.npmjs.com/staged-publishing/).
 6. Compare `npm view @purejsimage/express@<version> version dist.integrity repository dependencies peerDependencies engines`
    with the recorded artifact and manifest. Verify public access, dist-tag,
    publication time and provenance. Install that exact registry version in a
@@ -274,6 +274,29 @@ checks and authorization. Never publish the development version.
    Update the adoption log. Submit directory entries only with separate
    approval. See the [Jimp listing steps](../packages/jimp-webp/COMMUNITY.md)
    and [Node-RED Flow Library steps](../packages/node-red/LISTING.md).
+
+### Set up staged releases
+
+npm accepts a workflow only for a package that exists. So a new package is staged once from Aaron's computer, after
+`npm login`:
+
+```sh
+npm run release:stage
+```
+
+This stages everything that `npm run release:status` lists, also the core. It asks for no one-time password. The approval on
+npmjs.com does. Then allow the workflow for each package that does not have it yet. `npm trust` asks for the second factor once
+and can skip it for five minutes:
+
+```sh
+for name in purejsimage @purejsimage/{ai-sdk,astro,express,jimp-webp,node-red,pi,uppy,vite,webpack}; do
+  npm trust github "$name" --file release.yml --repo PureJsImage/PureJsImage --env npm --allow-stage-publish --yes
+  sleep 2
+done
+```
+
+The workflow can stage a version. It cannot publish one, and it runs only on main, only for Aaron, and only when CI passed on
+that commit. The job that talks to npm installs nothing and runs no code of this repository.
 
 Start with Jimp because it adds a single format to an existing workflow.
 Next try Express with a real upload service. Follow with Uppy after checking
