@@ -41,6 +41,9 @@ it('reads long lists of drawing commands within the memory limit', async () => {
   await expect(drawn(file, { limits: { maxWorkingBytes: 8 << 20 } })).rejects.toThrow(
     /8,388,608 working bytes.*maxWorkingBytes/,
   )
+  // Up to an eighth of the limit is free. The drawing itself needs almost all of it here.
+  const full = pageFile(`${'1 1 2 2 re f '.repeat(20000)}${' '.repeat(700_000)}`)
+  expect((await drawn(full, { limits: { maxWorkingBytes: 8 << 20 } })).at(1, 98)).toBe(0)
 })
 
 it('draws a scan of 25 million bits, and skips a picture that is too large with a note', async () => {

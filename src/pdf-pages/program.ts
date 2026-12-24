@@ -395,13 +395,15 @@ export async function program(
         2 << 20
     let index = large ? 0 : sources.length
     let held = 0
-    // The commands of a dense page can be larger than its picture. They count as memory in use.
+    // The commands of a dense page can be larger than its picture. What is over 12 MiB counts as
+    // memory in use. The rest does not, like the file itself.
+    const free = Math.min(12 << 20, room.bytes / 8)
     async function commands(read: (max: number) => Promise<Uint8Array>) {
       room.left += held
       held = 0
       let bytes: Uint8Array
       try {
-        const [data, damage] = await file.damages(() => read(room.left))
+        const [data, damage] = await file.damages(() => read(room.left + free))
         for (const why of damage) note(why, extent(start.clip))
         if (damage.length) damaged = incomplete = true
         bytes = data
@@ -409,7 +411,7 @@ export async function program(
         if (!(e instanceof ImageError) || e.code !== 'LIMIT_EXCEEDED' || budget.bytes < 0) throw e
         return room.full()
       }
-      held = bytes.length
+      held = Math.max(0, bytes.length - free)
       room.take(held)
       return bytes
     }
