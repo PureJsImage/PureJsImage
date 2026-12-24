@@ -1,0 +1,51 @@
+CHANGELOG.md
+  s_aa06af2361168f::t_52e23bbd7a0756 16-18
+README.md
+  s_aa06af2361168f::t_357f94bd4698e5 429-432
+docs-astro/src/data/docs/integrations.ts
+  s_aa06af2361168f::t_0e6176ac2a2688 25-28
+docs-astro/src/data/integrations.ts
+  s_aa06af2361168f::t_9ac2f3f1f4da80 101-144
+docs-astro/src/data/llms-full.txt
+  s_aa06af2361168f::t_55c3133e665082 168-171
+docs-astro/src/data/llms.txt
+  s_aa06af2361168f::t_856a58ab5daa09 67-70
+docs-astro/src/pages/integrations/index.astro
+  s_aa06af2361168f::t_c8f50081690cae 7,17
+docs/integrations.md
+  s_d8739686f3f850::t_60bc5ff73c1ea4 93-129,202
+packages/dicom/README.md
+  s_aa06af2361168f::t_dfeea3e6f9dbf0 129
+packages/pdf/README.md
+  s_aa06af2361168f::t_bdfb8fcfe29467 132
+packages/psd/README.md
+  s_aa06af2361168f::t_3c036757453aab 114
+packages/tiff/README.md
+  s_aa06af2361168f::t_29895c4f0ff3d3 124
+scripts/integrations.ts
+  s_aa06af2361168f::t_6e89d26a7d3e8b 14,18,20-21,28-31,97-102,215,281-284,321
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "22f1312fa3f5508f34a5f59621ed5fdca3edc19a",
+  "prompts": {},
+  "sessions": {
+    "s_aa06af2361168f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "890c9e25-1dd2-43d9-84cc-6d850ad8c09b",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    },
+    "s_d8739686f3f850": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a611-e78e-7940-b511-a69fb77ae6b4",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
