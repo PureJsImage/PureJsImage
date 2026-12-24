@@ -68,6 +68,7 @@ function outlines({ face, composite, mapping, used }: Inside, room: Room): Entri
   return entries
 }
 
+const extra = 96
 /** A Type 3 font has a small program for each glyph. Its name can hold a number, as in a37 or g1F. */
 async function programs(font: PageFont, { used }: Inside, painter: Painter) {
   const entries: Entries = new Map()
@@ -75,8 +76,9 @@ async function programs(font: PageFont, { used }: Inside, painter: Painter) {
   font.glyphs(Uint8Array.from({ length: 256 }, (_, i) => i))
   const size = Math.max(...[...used.keys()].map((glyph) => (glyph.issue ? 0 : glyph.width)))
   for (const [i, [{ procedure, issue }, { key, name }]] of [...used].entries()) {
-    if (!procedure || (i >= shown && (issue || i > 96))) continue
-    const shape = await painter(procedure, size)
+    if (!procedure) continue
+    // Glyphs that the page does not show help to prove an order. A part of them is enough.
+    const shape = i < shown || (!issue && i <= extra) ? await painter(procedure, size) : undefined
     entries.set(key, {
       numbers: [
         key,
@@ -318,11 +320,15 @@ export async function identify(
     if (!inside) continue
     keep(font, pictures(font, inside), order)
     if (!lost.get(font)?.size) continue
-    const entries = inside.face ? outlines(inside, room) : await programs(font, inside, painter)
-    const { letters, family } = derive(font, inside, entries, trusted)
-    if (family && families.includes(family)) trusted.add(family)
-    if (family) keep(font, letters, order)
-    else waiting.push([font, inside, entries])
+    try {
+      const entries = inside.face ? outlines(inside, room) : await programs(font, inside, painter)
+      const { letters, family } = derive(font, inside, entries, trusted)
+      if (family && families.includes(family)) trusted.add(family)
+      if (family) keep(font, letters, order)
+      else waiting.push([font, inside, entries])
+    } catch {
+      // The letters of this font stay unknown. The page is still good.
+    }
   }
   for (const [font, inside, entries] of waiting) {
     const { letters, family } = derive(font, inside, entries, trusted)

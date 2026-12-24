@@ -166,7 +166,7 @@ it('finds equal letters in another font of the page', async () => {
 const strange = 'жлдицф'
 
 /** A Type 3 font with one small program for each letter. */
-function type3(texts: readonly string[], name: (code: number) => string, first = 1) {
+function type3(texts: readonly string[], name: (code: number) => string, first = 1, object = 5) {
   const programs = texts.map((text) =>
     streamObject(
       '',
@@ -180,7 +180,7 @@ function type3(texts: readonly string[], name: (code: number) => string, first =
     `/Font<</F<</Subtype/Type3/Name/T1/FontMatrix[.001 0 0 .001 0 0]/FontBBox[0 -300 1000 1000]` +
     `/FirstChar ${first}/LastChar ${first + texts.length - 1}/Widths[${texts.map(() => 600).join(' ')}]` +
     `/Encoding<</Differences[${first}${names.map((n) => `/${n}`).join('')}]>>` +
-    `/CharProcs<<${names.map((n, i) => `/${n} ${5 + i} 0 R`).join('')}>>>>>>`
+    `/CharProcs<<${names.map((n, i) => `/${n} ${object + i} 0 R`).join('')}>>>>>>`
   return { font, programs }
 }
 
@@ -207,6 +207,21 @@ it('reads Type 3 glyphs from the number in their names', async () => {
   expect((await read(show(code), other.font, other.programs)).text).toBe(
     sentence.replace(/[^ ]/g, '�'),
   )
+})
+
+it('keeps the page when the search for letters runs out of steps', async () => {
+  // Every font has its own glyph programs. The later ones are read after the steps are gone.
+  const letters = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ']
+  const fonts = [0, 1, 2, 3, 4].map((k) => type3(letters, (i) => `g${i}`, 1, 5 + k * 26))
+  const dicts = fonts.map(({ font }, k) => `/F${k}${font.slice('/Font<</F'.length, -'>>'.length)}`)
+  const page = await read(
+    `${fonts.map((_, k) => show('<010203>', 10 + k * 60, 80, `F${k}`)).join(' ')} ${show('(Power)', 10, 10, 'H')}`,
+    `/Font<<${dicts.join('')}/H<</Subtype/Type1/BaseFont/Helvetica>>>>`,
+    fonts.flatMap(({ programs }) => programs),
+    6_000_000,
+  )
+  // The first alphabet is complete. The other fonts keep unknown letters.
+  expect(page.text).toBe('ABC ��� ��� ��� ���\nPower')
 })
 
 it('reads bullets and check boxes of symbol fonts', async () => {

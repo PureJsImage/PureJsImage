@@ -9,7 +9,7 @@ import { program } from '../program.ts'
 import { blank, height, measure, type Shape, width } from './shape.ts'
 
 /** Steps for all glyphs together. A whole page can take 600 million. */
-const most = 160_000_000
+const most = 80_000_000
 const across = 200
 const down = 640
 const x0 = 50
@@ -27,6 +27,8 @@ export function procedures(
   let left = Math.min(most, steps)
   async function paint(glyph: Type3Procedure, to: Matrix, width: number, height: number) {
     const room = new Room(left, bytes)
+    const { budget } = file
+    const { tokens, bytes: unread } = budget
     const region = { x: 0, y: 0, width, height }
     const leaf = {
       node: new Map([['Contents', glyph.content]]),
@@ -47,7 +49,10 @@ export function procedures(
       return mask
     } finally {
       // A glyph that fails has used its steps too. Room counts 40 for a token and 50 for a line.
-      left = Math.min(file.budget.tokens * 40, room.remaining * 50) - 80_000
+      left = Math.min(budget.tokens * 40, room.remaining * 50) - 80_000
+      // The page goes on with its own budget.
+      budget.tokens = tokens
+      budget.bytes = unread
     }
   }
   /** The size is the widest advance of the font. It gives the scale of a first look. */

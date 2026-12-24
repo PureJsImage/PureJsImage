@@ -246,6 +246,7 @@ export async function readText(view: View) {
     const { procedures } = await import('./fonts/procedure.ts')
     const painter = procedures(file, root, leaf.res, settings, room)
     await identify(text.open, text.fonts, insides, painter, text.warn)
+    throwIfAborted(settings.signal)
     letters = letters.filter((letter) => letter.text)
   }
   const rows = lines(letters, region, leaf.matrix[0] <= 0, text.warn)
