@@ -18,7 +18,7 @@ function position(p: Gray, w: Gray, x: number, y: number, radius: number) {
     n = 0
   for (let j = 0; j < p.height; j += step)
     for (let i = 0; i < p.width; i += step) {
-      const u = Number(p.data[j * p.width + i])
+      const u = p.data[j * p.width + i] ?? 0
       a += u
       aa += u * u
       n++
@@ -32,8 +32,8 @@ function position(p: Gray, w: Gray, x: number, y: number, radius: number) {
       for (let j = 0; j < p.height; j += step) {
         let k = (j + top) * w.width + left
         for (let i = 0; i < p.width; i += step, k += step) {
-          const u = Number(p.data[j * p.width + i]),
-            v = Number(w.data[k])
+          const u = p.data[j * p.width + i] ?? 0,
+            v = w.data[k] ?? 0
           b += v
           bb += v * v
           ab += u * v
@@ -70,7 +70,7 @@ export function cropScore(p: Gray, w: Gray, at?: { x: number; y: number; step: n
     aa = 0
   for (let j = 0; j < p.height; j += step)
     for (let i = 0; i < p.width; i += step) {
-      const u = Number(p.data[j * p.width + i])
+      const u = p.data[j * p.width + i] ?? 0
       values[n] = u
       places[n++] = j * width + i
       a += u
@@ -86,12 +86,12 @@ export function cropScore(p: Gray, w: Gray, at?: { x: number; y: number; step: n
     squares.fill(0)
     for (let y = 0, i = 0; y < height; y++)
       for (let x = 0, k = (y + step) * line + step; x < width; x++, i++, k++) {
-        const v = Number(data[i])
+        const v = data[i] ?? 0
         const up = k - step * line
-        twins[i] = v + second * Number(data[i + 1] ?? 0)
-        sums[k] = v + Number(sums[k - step]) + Number(sums[up]) - Number(sums[up - step])
+        twins[i] = v + second * (data[i + 1] ?? 0)
+        sums[k] = v + (sums[k - step] ?? 0) + (sums[up] ?? 0) - (sums[up - step] ?? 0)
         squares[k] =
-          v * v + Number(squares[k - step]) + Number(squares[up]) - Number(squares[up - step])
+          v * v + (squares[k - step] ?? 0) + (squares[up] ?? 0) - (squares[up - step] ?? 0)
       }
   }
   const across = Math.ceil(p.width / step) * step,
@@ -101,22 +101,21 @@ export function cropScore(p: Gray, w: Gray, at?: { x: number; y: number; step: n
     for (let left = 0; left <= width - p.width; left += 2) {
       const from = top * width + left
       let both = 0
-      for (let i = 0; i < n; i++)
-        both += Number(values[i]) * Number(twins[from + Number(places[i])])
+      for (let i = 0; i < n; i++) both += (values[i] ?? 0) * (twins[from + (places[i] ?? 0)] ?? 0)
       const next = Math.floor(both / second)
       for (let side = 0; side < 2 && left + side <= width - p.width; side++) {
         const ab = side ? next : both - next * second
         const k = top * line + left + side
         const b =
-          Number(sums[k + down + across]) -
-          Number(sums[k + down]) -
-          Number(sums[k + across]) +
-          Number(sums[k])
+          (sums[k + down + across] ?? 0) -
+          (sums[k + down] ?? 0) -
+          (sums[k + across] ?? 0) +
+          (sums[k] ?? 0)
         const bb =
-          Number(squares[k + down + across]) -
-          Number(squares[k + down]) -
-          Number(squares[k + across]) +
-          Number(squares[k])
+          (squares[k + down + across] ?? 0) -
+          (squares[k + down] ?? 0) -
+          (squares[k + across] ?? 0) +
+          (squares[k] ?? 0)
         const s = (n * ab - a * b) / Math.sqrt(variance * (n * bb - b * b))
         if (s > score) {
           score = s
@@ -195,7 +194,7 @@ export function wholeScore(p: Gray, w: Gray, mode: number) {
       top = (q >> 1) * (height >> 1)
     for (let y = top; y < top + (height >> 1); y += 2)
       for (let x = left; x < left + (width >> 1); x += 2) {
-        const u = Number(p.data[y * p.width + x])
+        const u = p.data[y * p.width + x] ?? 0
         const k =
           mode === 0
             ? y * w.width + x
@@ -204,7 +203,7 @@ export function wholeScore(p: Gray, w: Gray, mode: number) {
               : mode === 2
                 ? x * w.width + w.width - 1 - y
                 : (w.height - 1 - x) * w.width + y
-        const v = Number(w.data[k])
+        const v = w.data[k] ?? 0
         a += u
         b += v
         aa += u * u

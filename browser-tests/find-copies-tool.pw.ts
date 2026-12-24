@@ -1,7 +1,8 @@
-import { readFile } from 'node:fs/promises'
-import { resolve } from 'node:path'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { expect, type Page, test } from '@playwright/test'
+import { PNG } from 'pngjs'
 import { encodeTiffDocument } from '../src/codecs/tiff.ts'
 import { nodeRuntime } from '../src/node-runtime.ts'
 import { Uint8ArraySink } from '../src/sink.ts'
@@ -87,6 +88,7 @@ test('stop and recover, report a damaged file and accept a dropped question', as
   await page.locator('#sample').press('Enter')
   await page.locator('#stop').press('Enter')
   await expect(page.locator('#message')).toContainText('Stopped')
+  await page.unroute('**/copies/*.jpg')
   const data = await readFile(`${files}/before.png`)
   await page.locator('#files').setInputFiles([
     { name: '=example.png', mimeType: 'image/png', buffer: data },
@@ -171,6 +173,21 @@ test('folder picker keeps paths and a new collection lists layers and TIFF pages
   page,
   browserName,
 }) => {
+  // Three plain pictures show the names. The phone test searches the realistic sample.
+  const album = test.info().outputPath('album')
+  await mkdir(join(album, 'more'), { recursive: true })
+  const plain = new PNG({ width: 16, height: 16 })
+  await writeFile(join(album, 'other.png'), PNG.sync.write(plain))
+  plain.data.fill(255)
+  for (const name of ['one.png', 'more/two.png'])
+    await writeFile(join(album, name), PNG.sync.write(plain))
+  async function listed() {
+    await ready(page)
+    await expect(page.locator('#message')).toContainText('3 files')
+    await expect(page.locator('#places')).toContainText('album/one.png')
+    await expect(page.locator('#places')).toContainText('album/more/two.png')
+    await expect(page.locator('#code')).toContainText('./album')
+  }
   await page.goto('/copies/')
   if (browserName === 'chromium') {
     // A synthetic File in DataTransfer has no directory entry. Drop a real folder.
@@ -182,18 +199,18 @@ test('folder picker keeps paths and a new collection lists layers and TIFF pages
         type,
         x: box.x + 60,
         y: box.y + 15,
-        data: { items: [], files: [resolve(files, 'copies')], dragOperationsMask: 1 },
+        data: { items: [], files: [album], dragOperationsMask: 1 },
       })
-    await ready(page)
-    await expect(page.locator('#places')).toContainText('copies/paper.pdf')
+    await listed()
     await session.detach()
+    await page.goto('/copies/')
   }
   const event = page.waitForEvent('filechooser')
   await page.locator('#directory').press('Enter')
-  await (await event).setFiles(`${files}/copies`)
-  await ready(page)
-  await expect(page.locator('#places')).toContainText('copies/paper.pdf')
-  await expect(page.locator('#code')).toContainText('./copies')
+  // With a folder, setFiles sometimes never returns in WebKit on a busy computer, although the page
+  // has the files. The answer on the page shows that they arrived.
+  void (await event).setFiles(album).catch(() => {})
+  await listed()
   const psb = await readFile('tests/fixtures/psd/32bit5x5.psb')
   const tiff = new Uint8ArraySink()
   await encodeTiffDocument(tiff, {

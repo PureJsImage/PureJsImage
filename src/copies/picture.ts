@@ -32,11 +32,10 @@ export function hash(gray: Gray) {
   for (let y = 0; y < 32; y++)
     for (let x = 0; x < 32; x++) {
       const at = (y * 32 + x) * 4
-      const v = Number(
+      const v =
         small.data[
           Math.floor((y * small.height) / 32) * small.width + Math.floor((x * small.width) / 32)
-        ],
-      )
+        ] ?? 0
       data[at] = data[at + 1] = data[at + 2] = v
       data[at + 3] = 255
     }
@@ -48,10 +47,10 @@ function grayBytes(data: Uint8Array, channels: number, line: Float64Array) {
   if (channels === 1) line.set(data)
   else
     for (let x = 0, p = 0; x < line.length; x++, p += channels)
-      line[x] = (77 * Number(data[p]) + 150 * Number(data[p + 1]) + 29 * Number(data[p + 2])) / 256
+      line[x] = (77 * (data[p] ?? 0) + 150 * (data[p + 1] ?? 0) + 29 * (data[p + 2] ?? 0)) / 256
   if (channels === 4)
     for (let x = 0, p = 3; x < line.length; x++, p += 4)
-      line[x] = 255 + ((Number(line[x]) - 255) * Number(data[p])) / 255
+      line[x] = 255 + (((line[x] ?? 0) - 255) * (data[p] ?? 0)) / 255
 }
 function graySamples(data: Uint8Array, channels: number, bytes: number, line: Float64Array) {
   const view = new DataView(data.buffer, data.byteOffset, data.length)
@@ -74,7 +73,7 @@ function grayBoxes(width: number, height: number, edge: number) {
   const columns = Uint16Array.from({ length: width }, (_, x) => Math.floor(((x + 0.5) * w) / width))
   const across = new Uint32Array(w),
     down = new Uint32Array(h)
-  for (const column of columns) across[column] = Number(across[column]) + 1
+  for (const column of columns) across[column] = (across[column] ?? 0) + 1
   const line = new Float64Array(width)
 
   return {
@@ -82,16 +81,16 @@ function grayBoxes(width: number, height: number, edge: number) {
     add(y: number) {
       const top = Math.floor(((y + 0.5) * h) / height),
         row = top * w
-      down[top] = Number(down[top]) + 1
+      down[top] = (down[top] ?? 0) + 1
       for (let x = 0; x < width; x++) {
-        const i = row + Number(columns[x])
-        sums[i] = Number(sums[i]) + Number(line[x])
+        const i = row + (columns[x] ?? 0)
+        sums[i] = (sums[i] ?? 0) + (line[x] ?? 0)
       }
     },
     finish() {
       for (let y = 0, i = 0; y < h; y++)
         for (let x = 0; x < w; x++, i++)
-          sums[i] = Number(sums[i]) / (Number(across[x]) * Number(down[y]))
+          sums[i] = (sums[i] ?? 0) / ((across[x] ?? 0) * (down[y] ?? 0))
       return { width: w, height: h, data: normalize(sums) }
     },
   }
@@ -152,10 +151,7 @@ async function photograph(
               const left = Math.floor(((band + 0.5) * width) / 8) - 12
               for (let dx = 0; dx < 24; dx++)
                 if (Math.floor(((left + dx) * 8) / width) === band)
-                  detail[patch + band * 576 + dx] = Math.max(
-                    0,
-                    Math.min(255, Number(line[left + dx])),
-                  )
+                  detail[patch + band * 576 + dx] = Math.max(0, Math.min(255, line[left + dx] ?? 0))
             }
         }
       } finally {
@@ -193,7 +189,7 @@ async function scanGray(session: Session, selection: SelectionOptions, edge: num
       for (let y = 0; y < block.height; y++) {
         for (let p = y * block.stride, end = p + width * 3; p < end; p += 3)
           data[at++] =
-            (77 * Number(rgb[p]) + 150 * Number(rgb[p + 1]) + 29 * Number(rgb[p + 2]) + 128) >> 8
+            (77 * (rgb[p] ?? 0) + 150 * (rgb[p + 1] ?? 0) + 29 * (rgb[p + 2] ?? 0) + 128) >> 8
       }
     } finally {
       block.release?.()
@@ -206,14 +202,14 @@ async function scanGray(session: Session, selection: SelectionOptions, edge: num
     high = 0
   const values = gray.data
   for (let i = 0; i < values.length && (low || high < 255); i++) {
-    low = Math.min(low, Number(values[i]))
-    high = Math.max(high, Number(values[i]))
+    low = Math.min(low, values[i] ?? 0)
+    high = Math.max(high, values[i] ?? 0)
   }
   if (low === high) values.fill(0)
   else if (low || high < 255) {
     const table = new Uint8Array(256)
     for (let i = low; i <= high; i++) table[i] = Math.round(((i - low) * 255) / (high - low))
-    for (let i = 0; i < values.length; i++) values[i] = Number(table[Number(values[i])])
+    for (let i = 0; i < values.length; i++) values[i] = table[values[i] ?? 0] ?? 0
   }
   scanView(gray)
   return gray
@@ -294,7 +290,7 @@ async function plane(
           const plane = selectPlane(session, dataset, { ...selection, region, at: { axis2: c } })
           await copyNativePlane(dataset, plane.request, component, width)
           for (let i = 0, k = c * size; i < lines * width * size; k += channels * size)
-            for (let b = 0; b < size; b++) bytes[k + b] = Number(component[i++])
+            for (let b = 0; b < size; b++) bytes[k + b] = component[i++] ?? 0
         }
       } else {
         const plane = selectPlane(session, dataset, { ...selection, region })
@@ -329,8 +325,8 @@ async function plane(
     const values = new Float32Array(raw.width * raw.height)
     const d = raw.data
     for (let i = 0, p = 0; i < values.length; i++, p += 4) {
-      const v = (77 * Number(d[p]) + 150 * Number(d[p + 1]) + 29 * Number(d[p + 2])) / 256
-      values[i] = 255 + ((v - 255) * Number(d[p + 3])) / 255
+      const v = (77 * (d[p] ?? 0) + 150 * (d[p + 1] ?? 0) + 29 * (d[p + 2] ?? 0)) / 256
+      values[i] = 255 + ((v - 255) * (d[p + 3] ?? 0)) / 255
     }
     const gray = { width: raw.width, height: raw.height, data: normalize(values) }
     if (scan) scanView(gray)

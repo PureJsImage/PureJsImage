@@ -9,19 +9,19 @@ const magic = 0x31494a50
 function describe(f: Features) {
   const record = new Uint32Array(f.count * words)
   for (let i = 0; i < f.count; i++) {
-    for (let j = 0; j < 4; j++) record[i * words + j] = Number(f.bits[i * 4 + j])
-    const x = Math.round(Number(f.x[i])),
-      y = Math.round(Number(f.y[i]))
-    const level = Math.round(Math.log(Number(f.size[i])) / Math.log(1.25))
-    const angle = Math.round((Number(f.angle[i]) * 128) / Math.PI) & 255
+    for (let j = 0; j < 4; j++) record[i * words + j] = f.bits[i * 4 + j] ?? 0
+    const x = Math.round(f.x[i] ?? 0),
+      y = Math.round(f.y[i] ?? 0)
+    const level = Math.round(Math.log(f.size[i] ?? 0) / Math.log(1.25))
+    const angle = Math.round(((f.angle[i] ?? 0) * 128) / Math.PI) & 255
     record[i * words + 4] = x | (y << 10) | (level << 20) | (angle << 24)
   }
   return record
 }
 
 function key(data: Uint32Array, i: number, t: number, buckets: number) {
-  const a = Number(data[i + (t & 3)]),
-    b = Number(data[i + ((t + 1) & 3)])
+  const a = data[i + (t & 3)] ?? 0,
+    b = data[i + ((t + 1) & 3)] ?? 0
   const shift = (t >> 2) * 10
   return ((a >>> shift) ^ (b << (32 - shift))) & (buckets - 1)
 }
@@ -39,11 +39,11 @@ function build(entries: Entry[]) {
     for (let i = 0; i < data.length; i += words)
       for (let t = 0; t < tables; t++) {
         const k = t * buckets + key(data, i, t, buckets)
-        start[k] = Number(start[k]) + 1
+        start[k] = (start[k] ?? 0) + 1
       }
   let end = 0
   for (let k = 0; k < start.length; k++) {
-    end += Number(start[k])
+    end += start[k] ?? 0
     start[k] = end
   }
   for (let j = 0; j < entries.length; j++) {
@@ -52,7 +52,7 @@ function build(entries: Entry[]) {
     for (let i = 0; i < data.length; i += words)
       for (let t = 0; t < tables; t++) {
         const k = t * buckets + key(data, i, t, buckets)
-        const at = Number(start[k]) - 1
+        const at = (start[k] ?? 0) - 1
         start[k] = at
         ids[at] = j * limit + i / words
       }
@@ -114,56 +114,52 @@ export class PictureIndex {
       for (let i = 0; i < f.count; i++) {
         let n = 0
         const offset = i * 4
-        const a = Number(bits[offset]),
-          b = Number(bits[offset + 1]),
-          c = Number(bits[offset + 2]),
-          d = Number(bits[offset + 3])
+        const a = bits[offset] ?? 0,
+          b = bits[offset + 1] ?? 0,
+          c = bits[offset + 2] ?? 0,
+          d = bits[offset + 3] ?? 0
         for (let t = 0; t < tables; t++) {
           const k = t * buckets + key(bits, offset, t, buckets),
-            from = Number(start[k]),
-            to = Number(start[k + 1])
+            from = start[k] ?? 0,
+            to = start[k + 1] ?? 0
           if (to - from > maxBucket) continue
           for (let at = from; at < to; at++) {
-            const id = Number(ids[at]),
+            const id = ids[at] ?? 0,
               owner = (id / limit) | 0,
               j = (id - owner * limit) * words
             const data = entries[owner]?.data
             if (!data) continue
             // Three words tell most corners apart.
-            let distance = pop3(
-              a ^ Number(data[j]),
-              b ^ Number(data[j + 1]),
-              c ^ Number(data[j + 2]),
-            )
+            let distance = pop3(a ^ (data[j] ?? 0), b ^ (data[j + 1] ?? 0), c ^ (data[j + 2] ?? 0))
             if (distance > 31) continue
-            distance += pop(d ^ Number(data[j + 3]))
-            if (distance > 31 || distance >= Number(best[owner])) continue
+            distance += pop(d ^ (data[j + 3] ?? 0))
+            if (distance > 31 || distance >= (best[owner] ?? 0)) continue
             if (best[owner] === 255) touched[n++] = owner
             best[owner] = distance
-            where[owner] = Number(data[j + 4])
+            where[owner] = data[j + 4] ?? 0
           }
         }
-        const level = Math.round(Math.log(Number(f.size[i])) / Math.log(1.25))
-        const direction = (Number(f.angle[i]) * 128) / Math.PI
+        const level = Math.round(Math.log(f.size[i] ?? 0) / Math.log(1.25))
+        const direction = ((f.angle[i] ?? 0) * 128) / Math.PI
         for (let j = 0; j < n; j++) {
-          const owner = Number(touched[j]),
-            r = Number(where[owner])
+          const owner = touched[j] ?? 0,
+            r = where[owner] ?? 0
           const u = ((r >>> 20) & 15) - level + 8
           const angle = Math.round(((r >>> 24) + (mirror ? direction - 128 : -direction)) / 16) & 15
           const at = (owner * 17 + u) * 16 + angle
-          const weight = ((36 - Number(best[owner])) / 30) ** 2 / Math.sqrt(n)
+          const weight = ((36 - (best[owner] ?? 0)) / 30) ** 2 / Math.sqrt(n)
           best[owner] = 255
           // Two corners at the same scale and angle should also predict
           // the same shift. Reward agreement across distinct locations.
           let bonus = 1
           if (bins[at]) {
-            const q = Number(last[at]),
-              k = Number(previous[at])
-            const x = (Number(f.x[i]) - Number(f.x[k])) * (mirror ? -1 : 1),
-              y = Number(f.y[i]) - Number(f.y[k])
-            const c = Number(sine[(angle + 4) & 15]),
-              s = Number(sine[angle]),
-              scale = Number(zoom[u])
+            const q = last[at] ?? 0,
+              k = previous[at] ?? 0
+            const x = ((f.x[i] ?? 0) - (f.x[k] ?? 0)) * (mirror ? -1 : 1),
+              y = (f.y[i] ?? 0) - (f.y[k] ?? 0)
+            const c = sine[(angle + 4) & 15] ?? 0,
+              s = sine[angle] ?? 0,
+              scale = zoom[u] ?? 0
             const dx = (r & 1023) - (q & 1023) - scale * (c * x - s * y)
             const dy = ((r >>> 10) & 1023) - ((q >>> 10) & 1023) - scale * (s * x + c * y)
             if (
@@ -174,16 +170,16 @@ export class PictureIndex {
           }
           last[at] = r
           previous[at] = i
-          bins[at] = Number(bins[at]) + weight * bonus
+          bins[at] = (bins[at] ?? 0) + weight * bonus
         }
       }
       for (let i = 0; i < bins.length; i++) {
         const owner = Math.floor(i / 272)
-        if (Number(bins[i]) > Number(scores[owner])) scores[owner] = Number(bins[i])
+        if ((bins[i] ?? 0) > (scores[owner] ?? 0)) scores[owner] = bins[i] ?? 0
       }
     }
     return entries
-      .map(({ id }, i) => ({ id, score: Number(scores[i]) }))
+      .map(({ id }, i) => ({ id, score: scores[i] ?? 0 }))
       .filter((v) => v.score > 0)
       .sort((a, b) => b.score - a.score || a.id - b.id)
       .slice(0, take)

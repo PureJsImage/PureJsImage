@@ -61,7 +61,7 @@ interface Match {
 // Both overviews are at most 800 pixels across. Features from several
 // pyramid levels can describe the same corner.
 function cell(f: Features, i: number) {
-  return (Number(f.x[i]) >> 3) + 100 * (Number(f.y[i]) >> 3)
+  return ((f.x[i] ?? 0) >> 3) + 100 * ((f.y[i] ?? 0) >> 3)
 }
 
 function matches(part: Features, whole: Features, mirror: boolean) {
@@ -71,10 +71,10 @@ function matches(part: Features, whole: Features, mirror: boolean) {
     second: Match[] = []
   for (let i = 0; i < part.count; i++) {
     const p = i * 4
-    const a = Number(bits[p]),
-      b = Number(bits[p + 1]),
-      c = Number(bits[p + 2]),
-      d = Number(bits[p + 3])
+    const a = bits[p] ?? 0,
+      b = bits[p + 1] ?? 0,
+      c = bits[p + 2] ?? 0,
+      d = bits[p + 3] ?? 0
     // A distance above 38 cannot change what is kept below.
     let best = 39,
       next = 39,
@@ -83,9 +83,9 @@ function matches(part: Features, whole: Features, mirror: boolean) {
     for (let j = 0; j < whole.count; j++) {
       const k = j * 4
       // Most corners are too far apart in three words already.
-      let diff = pop3(a ^ Number(other[k]), b ^ Number(other[k + 1]), c ^ Number(other[k + 2]))
+      let diff = pop3(a ^ (other[k] ?? 0), b ^ (other[k + 1] ?? 0), c ^ (other[k + 2] ?? 0))
       if (diff >= next) continue
-      diff += pop(d ^ Number(other[k + 3]))
+      diff += pop(d ^ (other[k + 3] ?? 0))
       if (diff >= next) continue
       if (diff < best) {
         next = best
@@ -99,15 +99,15 @@ function matches(part: Features, whole: Features, mirror: boolean) {
     }
     if (index < 0 || best > 35 || (best > next * 0.9 && best > 22)) continue
     const make = (j: number, distance: number) => ({
-      x: Number(part.x[i]),
-      y: Number(part.y[i]),
-      u: Number(whole.x[j]),
-      v: Number(whole.y[j]),
+      x: part.x[i] ?? 0,
+      y: part.y[i] ?? 0,
+      u: whole.x[j] ?? 0,
+      v: whole.y[j] ?? 0,
       partCell: cell(part, i),
       wholeCell: cell(whole, j),
       distance,
-      scale: Number(whole.size[j]) / Number(part.size[i]),
-      radius: Math.min(12, 3.8 * Number(whole.size[j])),
+      scale: (whole.size[j] ?? 0) / (part.size[i] ?? 0),
+      radius: Math.min(12, 3.8 * (whole.size[j] ?? 0)),
     })
     out.push(make(index, best))
     if (next <= 22 && alt >= 0) second.push(make(alt, next))
@@ -189,12 +189,12 @@ function reach(
 ) {
   let n = 0
   for (let w = 0; w < words; w++) {
-    let rest = Number(sets[row * words + w])
+    let rest = sets[row * words + w] ?? 0
     while (rest) {
       const i = 32 * w + 31 - Math.clz32(rest & -rest)
       rest &= rest - 1
-      const dx = a * Number(xs[i]) + b * Number(ys[i]) + tx - Number(us[i])
-      if (dx * dx < Number(radii[i])) near[n++] = i
+      const dx = a * (xs[i] ?? 0) + b * (ys[i] ?? 0) + tx - (us[i] ?? 0)
+      if (dx * dx < (radii[i] ?? 0)) near[n++] = i
     }
   }
   return n
@@ -225,23 +225,23 @@ function consensus(points: Match[], sign: number) {
   const words = Math.ceil(points.length / 32)
   const sets = new Uint32Array((bins + 1) * words)
   for (let i = 0; i < points.length; i++)
-    sets[bins * words + (i >> 5)] = Number(sets[bins * words + (i >> 5)]) | (1 << (i & 31))
+    sets[bins * words + (i >> 5)] = (sets[bins * words + (i >> 5)] ?? 0) | (1 << (i & 31))
   function sort(p: Match) {
     sets.fill(0, 0, bins * words)
     for (let i = 0; i < points.length; i++) {
-      const x = Number(xs[i]) - p.x,
-        y = Number(ys[i]) - p.y,
-        u = Number(us[i]) - p.u,
-        v = Number(vs[i]) - p.v
+      const x = (xs[i] ?? 0) - p.x,
+        y = (ys[i] ?? 0) - p.y,
+        u = (us[i] ?? 0) - p.u,
+        v = (vs[i] ?? 0) - p.v
       const from = Math.sqrt(x * x + y * y),
         to = Math.sqrt(u * u + v * v),
         // Rounding must not lose a point at the edge.
-        radius = Math.sqrt(Number(radii[i])) + 1e-6
+        radius = Math.sqrt(radii[i] ?? 0) + 1e-6
       const last = from ? bin((to + radius) / from) : bins - 1
       const word = i >> 5,
         bit = 1 << (i & 31)
       for (let k = to <= radius ? 0 : from ? bin((to - radius) / from) : last; k <= last; k++)
-        sets[k * words + word] = Number(sets[k * words + word]) | bit
+        sets[k * words + word] = (sets[k * words + word] ?? 0) | bit
     }
   }
   function support(map: Matrix, least: number, row = bins, scale = 0) {
@@ -260,16 +260,16 @@ function consensus(points: Match[], sign: number) {
       maxV = 0
     const { a, b, c, d, tx, ty } = map
     for (let j = 0; j < n; j++) {
-      const i = Number(near[j])
-      const x = Number(xs[i]),
-        y = Number(ys[i]),
-        u = Number(us[i]),
-        v = Number(vs[i])
+      const i = near[j] ?? 0
+      const x = xs[i] ?? 0,
+        y = ys[i] ?? 0,
+        u = us[i] ?? 0,
+        v = vs[i] ?? 0
       const dx = a * x + b * y + tx - u,
         dy = c * x + d * y + ty - v
-      const from = Number(partCells[i]),
-        to = Number(wholeCells[i])
-      if (dx * dx + dy * dy >= Number(radii[i]) || part[from] === stamp || whole[to] === stamp)
+      const from = partCells[i] ?? 0,
+        to = wholeCells[i] ?? 0
+      if (dx * dx + dy * dy >= (radii[i] ?? 0) || part[from] === stamp || whole[to] === stamp)
         continue
       part[from] = whole[to] = stamp
       hits++
