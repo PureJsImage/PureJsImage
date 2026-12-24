@@ -336,6 +336,15 @@ export async function withOpacity(file: File, fig: Figure, scale: Scale) {
   const mixed = Array.isArray(matte) ? file.nums(matte, matte.length).map((v) => v * 255) : []
   const alpha = new Uint8Array(width * height)
   const { turns } = file.budget
+  if (across === width && down === height && !mixed.length) {
+    for (let at = 0, p = 0; at < alpha.length; at++, p += 3) {
+      const value = Number(opacity[at * step])
+      const seen = soft ? value : 255 - value
+      alpha[at] = seen
+      if (!seen) pixels[p] = pixels[p + 1] = pixels[p + 2] = 255
+    }
+    return { pixels, alpha }
+  }
   for (let y = 0, at = 0, p = 0; y < height; y++) {
     if (turns.due) await turns.next()
     const top = Math.floor((y * down) / height),

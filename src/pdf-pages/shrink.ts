@@ -18,6 +18,39 @@ export function cells(count: number, size: number, edge: number) {
   return starts
 }
 
+/** Add a row of RGB samples to the sums of its cells. `slots` has the place of each sample. */
+function addColors(
+  pixels: Uint8Array,
+  from: number,
+  slots: Int32Array,
+  sums: Uint32Array | Float64Array,
+) {
+  for (let x = 0, k = from; x < slots.length; x++, k += 3) {
+    const s = Number(slots[x])
+    sums[s] = Number(sums[s]) + Number(pixels[k])
+    sums[s + 1] = Number(sums[s + 1]) + Number(pixels[k + 1])
+    sums[s + 2] = Number(sums[s + 2]) + Number(pixels[k + 2])
+  }
+}
+/** The same with opacity as the weight. The sum of the weights comes fourth. */
+function addSeen(
+  pixels: Uint8Array,
+  alpha: Uint8Array,
+  row: number,
+  slots: Int32Array,
+  sums: Float64Array,
+) {
+  for (let x = 0, at = row, k = 3 * row; x < slots.length; x++, at++, k += 3) {
+    const a = Number(alpha[at])
+    if (!a) continue
+    const s = Number(slots[x])
+    sums[s] = Number(sums[s]) + a * Number(pixels[k])
+    sums[s + 1] = Number(sums[s + 1]) + a * Number(pixels[k + 1])
+    sums[s + 2] = Number(sums[s + 2]) + a * Number(pixels[k + 2])
+    sums[s + 3] = Number(sums[s + 3]) + a
+  }
+}
+
 // Average source cells before transforming them. Weight colors by opacity to avoid white fringes.
 export async function shrink(file: File, src: Samples, w: number, h: number, edges: number) {
   const { width, height, pixels, alpha } = src
@@ -27,50 +60,27 @@ export async function shrink(file: File, src: Samples, w: number, h: number, edg
     matte = alpha && new Uint8Array(w * h)
   // One row of sums, so that the source is read in its own order. Whole numbers are faster, as
   // long as a cell of white samples fits.
-  const Sums = !alpha && width * height <= 16_000_000 ? Uint32Array : Float64Array
-  const sums = new Sums(3 * w),
-    weights = new Float64Array(alpha ? w : 0)
+  const step = alpha ? 4 : 3
+  const colors = width * height <= 16_000_000 ? new Uint32Array(3 * w) : new Float64Array(3 * w)
+  const seen = new Float64Array(alpha ? 4 * w : 0)
+  const sums = alpha ? seen : colors
+  const slots = new Int32Array(width)
+  for (let i = 0; i < w; i++) slots.fill(step * i, columns[i], columns[i + 1])
   for (let j = 0, p = 0; j < h; j++) {
     if (file.budget.turns.due) await file.budget.turns.next()
     const top = Number(rows[j]),
       bottom = Number(rows[j + 1])
     sums.fill(0)
-    weights.fill(0)
-    for (let y = top; y < bottom; y++) {
-      let k = y * width * 3
-      for (let i = 0, x = 0; i < w; i++) {
-        const end = Number(columns[i + 1])
-        let r = 0,
-          g = 0,
-          b = 0
-        if (alpha) {
-          let sum = 0
-          for (; x < end; x++, k += 3) {
-            const a = Number(alpha[y * width + x])
-            sum += a
-            r += a * Number(pixels[k])
-            g += a * Number(pixels[k + 1])
-            b += a * Number(pixels[k + 2])
-          }
-          weights[i] = Number(weights[i]) + sum
-        } else
-          for (; x < end; x++, k += 3) {
-            r += Number(pixels[k])
-            g += Number(pixels[k + 1])
-            b += Number(pixels[k + 2])
-          }
-        sums[3 * i] = Number(sums[3 * i]) + r
-        sums[3 * i + 1] = Number(sums[3 * i + 1]) + g
-        sums[3 * i + 2] = Number(sums[3 * i + 2]) + b
-      }
-    }
+    for (let y = top; y < bottom; y++)
+      if (alpha) addSeen(pixels, alpha, y * width, slots, seen)
+      else addColors(pixels, y * width * 3, slots, colors)
     for (let i = 0; i < w; i++, p++) {
       const count = (bottom - top) * (Number(columns[i + 1]) - Number(columns[i]))
-      const sum = matte ? Number(weights[i]) : count
+      const sum = matte ? Number(sums[4 * i + 3]) : count
       if (matte) matte[p] = Math.round(sum / count)
-      out[p * 3] = Number(sums[3 * i]) / sum
-      out[p * 3 + 1] = Number(sums[3 * i + 1]) / sum
-      out[p * 3 + 2] = Number(sums[3 * i + 2]) / sum
+      out[p * 3] = Number(sums[step * i]) / sum
+      out[p * 3 + 1] = Number(sums[step * i + 1]) / sum
+      out[p * 3 + 2] = Number(sums[step * i + 2]) / sum
     }
   }
   return { pixels: out, alpha: matte, width: w, height: h }
