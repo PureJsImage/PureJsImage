@@ -1,0 +1,25 @@
+CHANGELOG.md
+  s_d8739686f3f850::t_0e29aa93804bb3 22-23
+docs/integrations.md
+  s_d8739686f3f850::t_b3b0c309c30f0b 96-97
+packages/just-bash/README.md
+  s_d8739686f3f850::t_11d8d488061860 51,56
+packages/just-bash/test/command.ts
+  s_d8739686f3f850::t_3c70cbfbfcdcee 86
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6c5401062fa65604d71da69a0c0376b17aad056b",
+  "prompts": {},
+  "sessions": {
+    "s_d8739686f3f850": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a611-e78e-7940-b511-a69fb77ae6b4",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
