@@ -18,6 +18,8 @@ export interface Letter extends Box {
   raised: boolean
   rowBase?: number
   sharedBox?: boolean
+  /** A clip hides a part. */
+  cut?: boolean
   space: number
   text: string
 }
@@ -232,6 +234,7 @@ function words(letters: Letter[], warn: (message: string) => void, mixed = false
           else if (gap >= 0.1 * b.size || curved)
             warn('Inferred a word from spaced letters. Check word breaks in the drawing.')
           last.text += b.text
+          if (b.cut) last.cut = true
           bound(last.text.length <= 8192)
           if (mixed) clusters.push(b.text)
           if (cross && !small) {
@@ -291,6 +294,7 @@ export function lines(
   const weight = (key: number, group: Letter[]) =>
     group.length + (key || rotated ? 0 : Math.max(4, group.length))
   const result: Word[][] = []
+  const cut: string[] = []
   for (const [, group] of [...groups].sort(
     ([a, u], [b, v]) => weight(b, v) - weight(a, u) || Math.abs(a) - Math.abs(b),
   )) {
@@ -320,6 +324,7 @@ export function lines(
       for (const w of row) {
         if (last && duplicate(last, w)) continue
         last = w
+        if (w.cut) cut.push(w.text)
         const x = Math.min(region.x + region.width - 1, Math.round(w.left)),
           y = Math.min(region.y + region.height - 1, Math.round(w.top))
         line.push([
@@ -332,6 +337,10 @@ export function lines(
       }
       result.push(line)
     }
+  }
+  if (cut.length) {
+    const more = cut.length > 5 ? ` and ${cut.length - 5} more` : ''
+    warn(`A clip can hide a part of ${cut.slice(0, 5).join(', ')}${more}. Check the drawing.`)
   }
   return result
 }

@@ -51,6 +51,13 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Fixed
 
+- `paper.text()` finds letters that a PDF does not name, for example in Arial or Calibri without a `ToUnicode` table. It uses the
+  order of the glyphs in the font and checks their shapes. [A note names the font](docs/pdf-page-fonts.md#letters-without-a-character-map),
+  and a letter without proof stays �.
+- `paper.text()` reads the bullets, arrows and check boxes of Symbol and Wingdings.
+- The note about a clip on a PDF page appears only when the clip can hide a word, and it names the word.
+- PDF pages draw the right glyphs of a symbolic TrueType font that counts its character codes from 1. A space or a digit could show
+  another letter.
 - A damaged color profile or damaged compressed data in a PDF no longer stops the page. The rest is drawn, and
   a [note](docs/draw-pdf-pages.md#check-what-changed) names the place.
 - JPEG pictures in PDFs now draw when their restart markers have wrong numbers or when rows repeat after the last one.
