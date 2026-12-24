@@ -17,6 +17,15 @@ export function pageFile(
     ...extra,
   ])
 }
+export function layerPage(state: 'ON' | 'OFF') {
+  return pageFile(
+    '/OC /L BDC 0 0 100 100 re f BT /A 12 Tf 10 50 Td (Visible) Tj ET EMC',
+    '/Properties<</L 5 0 R>>/Font<</A<</Subtype/Type1/BaseFont/Helvetica>>>>',
+    ['<</Type/OCG/Name(Test)/Usage<</View<</ViewState 6 0 R>>>>>>', `/${state}`],
+    '',
+    '/OCProperties<</OCGs[5 0 R]/D<</AS[<</Event/View/Category[/View]/OCGs[5 0 R]>>]>>>>',
+  )
+}
 export function sentinelFontPage() {
   const bytes = textFontFixture({ cmap: 4 })
   // The last segment covers only U+FFFF. Its delta is zero instead of one.

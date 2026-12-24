@@ -13,6 +13,7 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Fixed
 
+- PDF pages show and read visible layers when the file stores their view state in a separate object.
 - JPEG pictures in PDFs use the color space set by the PDF. A second profile inside the JPEG could change the colors.
 - PDF pages no longer lose letters or draw the wrong ones when a TrueType character map ends with a zero delta on U+FFFF.
 - PDF pages now draw indexed JPEG 2000 pictures when the PDF and the picture store the same RGB palette.

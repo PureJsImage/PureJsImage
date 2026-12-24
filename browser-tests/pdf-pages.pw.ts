@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { build } from 'esbuild'
 import { indexedJpx } from '../tests/helpers/pdf.ts'
 import { jpegPdf, taggedRedJpeg } from '../tests/helpers/pdf-jpeg.ts'
-import { examples, pageFile, sentinelFontPage } from '../tests/helpers/pdf-page.ts'
+import { examples, layerPage, pageFile, sentinelFontPage } from '../tests/helpers/pdf-page.ts'
 
 import { shadings, tiles, transparency } from '../tests/helpers/pdf-paint.ts'
 
@@ -57,6 +57,7 @@ test('draws PDF pictures, shadings, patterns and transparency in a browser', asy
       indexedJpx(),
       sentinelFontPage(),
       jpegPdf(taggedRedJpeg(), '', '/DeviceRGB'),
+      layerPage('ON'),
     ].map((input) => [...input]),
   )
   expect(pixels).toEqual([
@@ -67,5 +68,6 @@ test('draws PDF pictures, shadings, patterns and transparency in a browser', asy
     [255, 0, 0, 0, 0, 255],
     [0, 0, 0, 255, 255, 255],
     [255, 0, 0, 255, 0, 0],
+    [0, 0, 0, 0, 0, 0],
   ])
 })
