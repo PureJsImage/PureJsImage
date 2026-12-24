@@ -165,7 +165,7 @@ grows by the size of its pictures, often 100 to 500 kB each.
 | Package | Versions |
 | --- | --- |
 | AI SDK | 7.0.0 and 7.1.20 were tested |
-| PureJsImage | 0.30.x and 0.31.x |
+| PureJsImage | 0.30.0 or newer, below 1.0 |
 | Node.js | 22 or later |
 
 The tests use the mock model of the SDK. We have not measured how much better a real model answers with

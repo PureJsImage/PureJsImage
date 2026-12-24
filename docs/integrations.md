@@ -62,7 +62,7 @@ Both packages compile the same files into their tarballs, [look.ts](../packages/
 | `look-folder.ts` | Files below the folders that the host allows. Only for Node.js |
 
 There is one tool because each definition is sent with every request. The definition has 1,238 bytes with
-Anthropic. In Pi it adds 1,596 bytes with its lines in the system prompt. That is about 310 and 400 tokens at
+Anthropic. In Pi it adds 1,601 bytes with its lines in the system prompt. That is about 310 and 400 tokens at
 four bytes for a token. `find` is a field and not a second tool, because its answer is a place to look at.
 There is no tool that writes a file. Pi can run `npx purejsimage convert`, and a tool that only reads is
 safer in an app.
@@ -71,8 +71,8 @@ The hosts were measured on December 24, 2026 with PureJsImage 0.30.0 from npm an
 
 | Package | Tested host | Workspace tests | Tarball bytes | Installed bytes |
 | --- | --- | ---: | ---: | ---: |
-| [Pi](../packages/pi/) | Pi 1.11.0 | 2 | 22,206 | 68,640 |
-| [AI SDK](../packages/ai-sdk/) | AI SDK 7.1.20, and 7.0.0 by hand | 15 | 23,453 | 74,160 |
+| [Pi](../packages/pi/) | Pi 1.11.0 | 2 | 22,330 | 68,986 |
+| [AI SDK](../packages/ai-sdk/) | AI SDK 7.1.20, and 7.0.0 by hand | 15 | 23,546 | 74,368 |
 
 The Pi test installs the package with `pi install` in an empty home and starts the real program with
 `PI_OFFLINE=1`. A server in the test takes the place of the model. The test reads the first request and looks for
@@ -197,7 +197,7 @@ before adding external packages.
 
 ### Core compatibility
 
-Every package accepts `>=0.24.0 <1.0.0`. A caret range such as `^0.30.0`
+Every package accepts `>=0.24.0 <1.0.0`, or a later minimum when it needs one. A caret range such as `^0.30.0`
 stops before the next minor of a 0.x version. Core has released only minors,
 so each release locked the integrations out until they got a new version too.
 The open range lets npm keep one copy of core without a new integration release.
@@ -206,12 +206,15 @@ The cost is that a breaking core release reaches the published integrations
 at once, except where a lockfile holds the old version. So test first:
 
 - CI runs `npm run integrations:check` when a pull request changes core code
-  that they use. It installs all seven with the local core and runs their hosts.
+  that they use. It installs each one with the local core and runs its host.
   Run it before every core release too.
 - If it fails, fix core so that the old call keeps working. Changing only the
   integration does not help people who have its published version.
 - The registry check fails when an integration does not get the newest core
   from npm.
+
+A new version of the core is no reason to release an integration. `npm run release:status` packs them, compares
+each one with npm, and says which are new, changed or have nothing to do.
 
 Raise the minimum only when an integration needs an API or fix that earlier
 versions lack, and record any dropped versions. Test the oldest version after
@@ -252,14 +255,14 @@ checks and authorization. Never publish the development version.
 4. Follow the approved release process on synchronized main and verify hosted
    checks on that commit. Use package-specific tags such as
    `@purejsimage/express@<version>` only when authorized. Core tags stay
-   separate. Prefer trusted publishing with provenance when configured.
-5. For the selected workspace, give npm the **one verified tarball**. From
-   outside the checkout the command for Aaron is
-   `npm publish /absolute/path/to/purejsimage-express-<version>.tgz --access public`
-   with the approved version and path substituted. Never use a wildcard,
-   `--workspaces` or a bare `npm publish` from the repository root. Do not
-   publish a rebuilt artifact. See [npm pack](https://docs.npmjs.com/cli/v11/commands/npm-pack/)
-   and [npm publish](https://docs.npmjs.com/cli/v11/commands/npm-publish/).
+   separate.
+5. Aaron starts the [Release workflow](../.github/workflows/release.yml) on
+   GitHub. It packs the core and each integration that npm does not have in
+   this version, prints their SHA-512, and stages them. Nothing is public yet.
+   Compare the hashes with the verified tarballs, then Aaron approves them on
+   npmjs.com under Staged Packages. The next section has the setup and the
+   first release of a new package. See
+   [staged publishing](https://docs.npmjs.com/staged-publishing/).
 6. Compare `npm view @purejsimage/express@<version> version dist.integrity repository dependencies peerDependencies engines`
    with the recorded artifact and manifest. Verify public access, dist-tag,
    publication time and provenance. Install that exact registry version in a
@@ -271,6 +274,29 @@ checks and authorization. Never publish the development version.
    Update the adoption log. Submit directory entries only with separate
    approval. See the [Jimp listing steps](../packages/jimp-webp/COMMUNITY.md)
    and [Node-RED Flow Library steps](../packages/node-red/LISTING.md).
+
+### Set up staged releases
+
+npm accepts a workflow only for a package that exists. So a new package is staged once from Aaron's computer, after
+`npm login`:
+
+```sh
+npm run release:stage
+```
+
+This stages everything that `npm run release:status` lists, also the core. It asks for no one-time password. The approval on
+npmjs.com does. Then allow the workflow for each package that does not have it yet. `npm trust` asks for the second factor once
+and can skip it for five minutes:
+
+```sh
+for name in purejsimage @purejsimage/{ai-sdk,astro,express,jimp-webp,node-red,pi,uppy,vite,webpack}; do
+  npm trust github "$name" --file release.yml --repo PureJsImage/PureJsImage --env npm --allow-stage-publish --yes
+  sleep 2
+done
+```
+
+The workflow can stage a version. It cannot publish one, and it runs only on main, only for Aaron, and only when CI passed on
+that commit. The job that talks to npm installs nothing and runs no code of this repository.
 
 Start with Jimp because it adds a single format to an existing workflow.
 Next try Express with a real upload service. Follow with Uppy after checking

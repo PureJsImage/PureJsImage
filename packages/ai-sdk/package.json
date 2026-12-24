@@ -1,20 +1,30 @@
 {
   "name": "@purejsimage/ai-sdk",
   "version": "0.1.0",
-  "description": "A Vercel AI SDK tool that shows a model photos, PDF pages, TIFF, PSD, DICOM and other image files",
+  "description": "Show a model PDF pages, photos, TIFF, PSD and DICOM files. A Vercel AI SDK tool that also finds text in PDFs and crops large images",
   "license": "MIT",
   "keywords": [
     "purejsimage",
     "ai-sdk",
     "vercel-ai-sdk",
     "ai",
+    "ai-tools",
     "agent-tools",
     "tool-calling",
-    "image",
     "vision",
+    "multimodal",
+    "image",
+    "crop image",
+    "zoom image",
     "pdf",
+    "view pdf",
+    "pdf to image",
+    "pdf search",
     "tiff",
+    "psd",
     "dicom",
+    "geotiff",
+    "microscopy",
     "browser"
   ],
   "repository": {
@@ -55,7 +65,7 @@
     "example": "node examples/ask-pdf.ts"
   },
   "dependencies": {
-    "purejsimage": "^0.30.0 || ^0.31.0"
+    "purejsimage": ">=0.30.0 <1.0.0"
   },
   "peerDependencies": {
     "ai": "^7.0.0"
