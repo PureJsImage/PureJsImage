@@ -1,3 +1,4 @@
+import { tableOffset, textFontFixture } from '../text-font-fixture.ts'
 import { objects, streamObject } from './pdf.ts'
 
 export function pageFile(
@@ -15,6 +16,16 @@ export function pageFile(
     streamObject('', code),
     ...extra,
   ])
+}
+export function sentinelFontPage() {
+  const bytes = textFontFixture({ cmap: 4 })
+  // The last segment covers only U+FFFF. Its delta is zero instead of one.
+  new DataView(bytes.buffer).setUint16(tableOffset(bytes, 'cmap') + 12 + 32, 0)
+  return pageFile(
+    'BT /A 16 Tf 42 46 Td (A) Tj ET',
+    '/Font<</A<</Subtype/TrueType/BaseFont/Demo/Encoding/WinAnsiEncoding/FontDescriptor<</Flags 32/FontFile2 5 0 R>>>>>>',
+    [streamObject('', Buffer.from(bytes).toString('latin1'))],
+  )
 }
 const image =
   '/Type/XObject/Subtype/Image/Width 2/Height 1/BitsPerComponent 8/ColorSpace/DeviceGray'

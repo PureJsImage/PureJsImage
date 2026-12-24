@@ -3,7 +3,7 @@ import { expect, it } from 'vitest'
 import { ImageError } from '../src/errors.ts'
 import { openPdfPages } from '../src/pdf-pages/index.ts'
 import { pdf, streamObject, twoPages } from './helpers/pdf.ts'
-import { examples, pageFile } from './helpers/pdf-page.ts'
+import { examples, pageFile, sentinelFontPage } from './helpers/pdf-page.ts'
 
 import { tableOffset, textFontFixture } from './text-font-fixture.ts'
 
@@ -29,6 +29,11 @@ async function read(input: Uint8Array, options?: Parameters<Doc['draw']>[1]) {
   }
 }
 const white = 0xffffff
+it('keeps a TrueType character map with a zero delta on the end marker', async () => {
+  const page = await read(sentinelFontPage())
+  expect(page.notes).toEqual([])
+  expect([page.at(42, 46), page.at(49, 53), page.at(50, 50)]).toEqual([0, 0, white])
+})
 it('draws individual features at page coordinates', async () => {
   const samples: Record<keyof typeof examples, number[][]> = {
     winding: [
