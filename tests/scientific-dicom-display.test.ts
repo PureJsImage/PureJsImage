@@ -1,8 +1,12 @@
-import { readFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { allCodecs } from '../src/codec-entries/all.ts'
 import { convert, createImageLibrary, inspect, openImage, openView } from '../src/index.ts'
+import { selectionCommand } from '../src/inspect/action-cli.ts'
 import { preview } from '../src/inspect/index.ts'
+import { viewCommand } from '../src/view/cli.ts'
 
 const folder = 'tests/fixtures/dicom/display'
 const file = (name: string) => new Uint8Array(readFileSync(`${folder}/${name}.dcm`))
@@ -190,6 +194,25 @@ describe('Windows of DICOM', () => {
     const small = await preview(file('window'), { ...size, range: 'auto' })
     expect(small.display).toMatchObject({ method: 'percentile', low: 1, high: 99 })
     expect(small.display).toEqual((await preview(without, size)).display)
+  })
+
+  it('takes --range auto in the commands', async () => {
+    const out = mkdtempSync(join(tmpdir(), 'purejsimage-dicom-range-'))
+    try {
+      const { signal } = new AbortController()
+      const input = `${folder}/window.dcm`
+      const range = ['--range', 'auto', '--output']
+      const plain = await viewCommand([input, '--output', join(out, 'window.png')], signal)
+      expect(plain).toMatchObject({ range: [-160, 239] })
+      const view = await viewCommand([input, ...range, join(out, 'view.png')], signal)
+      expect(view).toMatchObject({ range: [-360, 430] })
+      const small = [input, ...range, join(out, 'preview.png')]
+      expect(await selectionCommand('preview', small, signal)).toMatchObject({
+        display: { method: 'percentile', low: 1, high: 99 },
+      })
+    } finally {
+      rmSync(out, { recursive: true, force: true })
+    }
   })
 
   it('does not change the numbers of programs', async () => {
