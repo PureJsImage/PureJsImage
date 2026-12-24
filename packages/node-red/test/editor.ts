@@ -95,7 +95,10 @@ test('load the sample in the Node-RED editor and inspect the compression dialog'
       if (destination.node.name === 'Expected errors') {
         const error = msg.error
         assert.ok(error && typeof error === 'object' && 'message' in error && 'source' in error)
-        assert.match(String(error.message), /LIMIT_EXCEEDED: Expected a single image frame/)
+        assert.match(
+          String(error.message),
+          /LIMIT_EXCEEDED: Multi-picture JPEG files are unsupported/,
+        )
         const source = error.source
         assert.ok(source && typeof source === 'object' && 'id' in source)
         assert.ok(actions.includes(String(source.id)))
@@ -148,7 +151,7 @@ test('load the sample in the Node-RED editor and inspect the compression dialog'
   assert.deepEqual(await information, {
     inputBytes: 231879,
     maxBytes: 100000,
-    bytes: 87677,
+    bytes: 87611,
     width: 640,
     height: 395,
     quality: 90,

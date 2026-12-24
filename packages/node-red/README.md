@@ -41,7 +41,7 @@ To try this with the included flow, follow these steps.
 
 1. Save the [sample JPEG](https://purejsimage.com/assets/readme/whole-slide-viewer.jpg) on the machine running Node-RED.
 2. Choose **Import → Examples → @purejsimage/node-red → photo**. Import the flow and set **Read photo** to the full path of the JPEG.
-3. Deploy, open the Debug sidebar and click **Send photo**. The sample produced a 640 × 395 JPEG of 87,677 bytes in our test. The flow reads the photo and displays the result without saving a file.
+3. Deploy, open the Debug sidebar and click **Send photo**. The sample produced a 640 × 395 JPEG of 87,611 bytes in our test. The flow reads the photo and displays the result without saving a file.
 4. Set **Output bytes** on **Prepare JPEG** to 1 and redeploy. Send the photo again to see the error in **Reason**.
 
 ## Nodes and settings

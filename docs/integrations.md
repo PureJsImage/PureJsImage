@@ -165,6 +165,12 @@ between the resolved version and npm's latest release. The local check uses
 an npm override in the temporary consumer so a new core minor can be tested
 before changing any published dependency ranges.
 
+On December 24, 2026, the consumer tests of all seven packages passed with
+0.24.0, 0.25.0, 0.26.0, 0.27.0, 0.28.0, 0.29.0 and 0.30.0 from npm.
+From 0.29.0 on, `metadata()` reports one frame for a JPEG with a second
+picture. Express and Node-RED still refuse these files. The Node-RED message
+is now "Multi-picture JPEG files are unsupported".
+
 ## Release one package
 
 Only Aaron Decker (`a-r-d`) publishes. Obtain separate approval for the
