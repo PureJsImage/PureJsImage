@@ -1,0 +1,43 @@
+tests/helpers/jpeg-terminal-restart.ts
+  s_01067f2fd44bd3::t_95deabf1c8cc5f 62-70,108-109,161-168
+  s_01067f2fd44bd3::t_9e3e35a3efc253 57,73,103-107,111,155-160,169
+  s_01067f2fd44bd3::t_739907d0834d26 110
+  s_01067f2fd44bd3::t_e2c60fe4b2ca26 170
+src/codecs/jpeg-baseline.ts
+  s_01067f2fd44bd3::t_3282c986b9f394 1065-1071
+  s_01067f2fd44bd3::t_95deabf1c8cc5f 39
+tests/jpeg.test.ts
+  s_01067f2fd44bd3::t_95deabf1c8cc5f 1321-1323,1334-1336
+  s_01067f2fd44bd3::t_9e3e35a3efc253 24,1311-1320,1324-1326,1329-1333,1337-1338
+  s_01067f2fd44bd3::t_3282c986b9f394 1327-1328
+  s_01067f2fd44bd3::t_739907d0834d26 1288
+  s_01067f2fd44bd3::t_76e78a64b420e4 1339-1340
+src/codecs/jpeg-source.ts
+  s_01067f2fd44bd3::t_95deabf1c8cc5f 6-11,13,15-16,18-21,31-32,34-41,420,423
+  s_01067f2fd44bd3::t_3282c986b9f394 12,14,17,22-30,33,416-419,421-422
+tests/wasm-jpeg.test.ts
+  s_01067f2fd44bd3::t_28828355027aa4 654-658,677,679-683
+  s_01067f2fd44bd3::t_95deabf1c8cc5f 20-23,648-653,659-676,678,684-688
+  s_01067f2fd44bd3::t_12d782917650fa 689
+wasm/jpeg-decoder/src/lib.rs
+  s_01067f2fd44bd3::t_95deabf1c8cc5f 678-679,681-683,689,694,725-730,732-746
+  s_01067f2fd44bd3::t_3282c986b9f394 680,704-721,731
+CHANGELOG.md
+  s_01067f2fd44bd3::t_3282c986b9f394 26
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "675ff6cef5f86e94236a2ae98850635bcc61ac79",
+  "prompts": {},
+  "sessions": {
+    "s_01067f2fd44bd3": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a9b2-6c49-7f93-b40f-64636a0b7390",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
