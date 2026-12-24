@@ -1260,7 +1260,11 @@ const describeTiffIfd = async (
     compression === compressionJpeg2000 ||
     compression === compressionJpegXl ||
     compression === compressionJpeg
-  if (mode === 'raster' && !byteRasterCompression) {
+  const faxCompression =
+    compression === compressionCcittModifiedHuffman ||
+    compression === compressionCcittGroup3 ||
+    compression === compressionCcittGroup4
+  if (mode === 'raster' && !byteRasterCompression && !faxCompression) {
     throw unsupportedCompression(compression, 'native raster decoding')
   }
   const photometric = await singleValue(source, ifd, littleEndian, 262)
@@ -1379,7 +1383,10 @@ const describeTiffIfd = async (
   if (mode === 'raster') {
     const validRasterDepth =
       baseSampleFormat === sampleFormatUnsigned
-        ? [8, 16, 32, 64].includes(baseBitDepth)
+        ? [8, 16, 32, 64].includes(baseBitDepth) ||
+          (baseBitDepth === 1 &&
+            samplesPerPixel === 1 &&
+            (photometric === photometricBlackIsZero || photometric === photometricWhiteIsZero))
         : baseSampleFormat === sampleFormatSigned
           ? [8, 16, 32, 64].includes(baseBitDepth)
           : [16, 32, 64].includes(baseBitDepth)
@@ -1435,10 +1442,6 @@ const describeTiffIfd = async (
   }
 
   const fillOrder = await singleValue(source, ifd, littleEndian, 266, 1)
-  const faxCompression =
-    compression === compressionCcittModifiedHuffman ||
-    compression === compressionCcittGroup3 ||
-    compression === compressionCcittGroup4
   if (fillOrder !== 1 && !(fillOrder === 2 && (faxCompression || byteRasterCompression))) {
     throw unsupportedOperation(`TIFF FillOrder ${fillOrder} is unsupported`)
   }
@@ -3650,6 +3653,18 @@ const writeRawRow = (
 ): void => {
   const separate = description.planarConfiguration === 2
   const { littleEndian } = description
+  if (description.bitsPerPixel === 1) {
+    // A row ends on a byte boundary. Keep the stored bit, including for WhiteIsZero.
+    const plane = planes[0]
+    const start = row * (description.rowBytes[0] ?? 0)
+    if (!plane || start + Math.ceil((x + width) / 8) > plane.length)
+      throw truncatedInput('The TIFF row is cut off. Copy the whole file and try again.')
+    for (let i = 0; i < width; i++) {
+      const bit = x + i
+      output[target + i] = ((plane[start + (bit >>> 3)] ?? 0) >>> (7 - (bit & 7))) & 1
+    }
+    return
+  }
   const pixelBytes = description.bitsPerPixel >>> 3
   const targetStep = outputBytesPerSample * (planeStride === 0 ? channels : 1)
   // Interleaved samples without gaps on both sides are one run.
@@ -3788,7 +3803,7 @@ const rasterSampleType = (description: TiffDescription): RasterSampleType => {
   const bits = description.bitsPerSample[0]
   const format = description.sampleFormats[0]
   if (format === sampleFormatUnsigned) {
-    if (bits === 8) return 'uint8'
+    if (bits === 1 || bits === 8) return 'uint8'
     if (bits === 16) return 'uint16'
     if (bits === 32) return 'uint32'
     if (bits === 64) return 'uint64'
@@ -3876,7 +3891,7 @@ class TiffRasterDecoder implements RasterDecoder {
     this.width = description.width
     this.height = description.height
     const bits = description.bitsPerSample[0] ?? 0
-    this.#bytesPerSample = (bits >>> 3) as 1 | 2 | 4 | 8
+    this.#bytesPerSample = bits === 64 ? 8 : bits === 32 ? 4 : bits === 16 ? 2 : 1
     this.format = Object.freeze({
       sampleType: rasterSampleType(description),
       channels: description.samplesPerPixel,
