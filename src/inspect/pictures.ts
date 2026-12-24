@@ -1,3 +1,4 @@
+import { sourceFacts } from '../codec.ts'
 import { invalidInput } from '../errors.ts'
 import type { ScientificDatasetRole } from '../scientific/reader.ts'
 import { describeImage } from './describe.ts'
@@ -51,9 +52,9 @@ export async function describePictures(
     describeImage(item.metadata, !pictureIssue(item, limits), item.native?.components)
   const first = describe(pictureAt(photo, start))
   const { pictures } = photo.metadata
-  if (!pictures && photo.codec.format === 'tiff' && (photo.metadata.frames ?? 1) > 1) {
-    const { tiffPageSizes } = await import('../codecs/tiff-read.ts')
-    const frameSizes = await tiffPageSizes(photo.source, pageSize)
+  const { pageSizes } = photo.codec[sourceFacts] ?? {}
+  if (!pictures && pageSizes && (photo.metadata.frames ?? 1) > 1) {
+    const frameSizes = await pageSizes(photo.source, pageSize)
     return {
       datasetCount: 1,
       ...first,

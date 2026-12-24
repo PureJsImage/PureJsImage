@@ -43,7 +43,16 @@ export const createTiffInput = (
       const { preserveTiffMetadata } = await import('./tiff-decode.ts')
       return preserveTiffMetadata(source, limits, preserveOptions, options.openJpegXlSequence)
     },
-    [sourceFacts]: { cameraMetadata: true, frameGeometry: true, measuredReader: true, held },
+    [sourceFacts]: {
+      cameraMetadata: true,
+      frameGeometry: true,
+      measuredReader: true,
+      held,
+      async pageSizes(source, count) {
+        const { tiffPageSizes } = await import('./tiff-decode.ts')
+        return tiffPageSizes(source, count)
+      },
+    },
     async createDecoder(source, limits, decoderOptions) {
       const { createTiffDecoder } = await import('./tiff-decode.ts')
       return createTiffDecoder(

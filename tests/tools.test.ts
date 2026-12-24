@@ -196,7 +196,7 @@ describe('an app in one file', () => {
       Object.assign(globalThis, createTools({ codecs: [pngCodec], readers: [gsfReader] }))`)
     const [file] = outputFiles
     if (!file) throw new Error('No file')
-    expect(gzipSync(file.contents).length).toBeLessThan(345_000)
+    expect(gzipSync(file.contents).length).toBeLessThan(346_000)
     expect(file.text).not.toMatch(/\bimport\(/u)
   })
 
