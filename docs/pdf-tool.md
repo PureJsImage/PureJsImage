@@ -56,9 +56,13 @@ try {
 In a terminal:
 
 ```sh
-npx purejsimage convert sample.pdf page-2.png --page 2 --width 1600
 npx purejsimage text sample.pdf --page 2 --json
+npx purejsimage convert sample.pdf page-2-952.png --page 2 --width 952
 ```
+
+The first line prints the words of page 2 with their boxes. Its JSON also gives the `width` that the
+boxes belong to, here 952 pixels. The second line draws the page at that width, so each box marks its
+word in the PNG. A page of another size can give another width. Use the number from your JSON.
 
 ## Show a page in the browser
 
