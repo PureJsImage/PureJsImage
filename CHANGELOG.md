@@ -4,6 +4,13 @@ All notable changes to PureJsImage are documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- `npx purejsimage setup` adds the line for coding agents to the `AGENTS.md` or `CLAUDE.md` of your project. Use `--check` to
+  test for it and `--remove` to take it out.
+- The package contains the three [skills for coding agents](https://github.com/PureJsImage/skills). `npx skills sync` and
+  TanStack Intent find them in `node_modules`, so they match the installed version.
+
 ### Fixed
 
 - `openView` and `purejsimage view` say that a picture has one color only when every pixel shown is the same. A white

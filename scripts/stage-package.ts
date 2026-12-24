@@ -36,6 +36,16 @@ export const packedFiles: Readonly<Record<string, string>> = {
   // The AGENTS.md and CLAUDE.md in the repository root are rules for its contributors.
   'AGENTS.md': 'npm/AGENTS.md',
   'CLAUDE.md': 'npm/AGENTS.md',
+  // `skills sync` and TanStack Intent look for skills in installed packages.
+  ...Object.fromEntries(
+    [
+      'extract-pictures-from-pdf-with-purejsimage/SKILL.md',
+      'find-and-compare-pictures-with-purejsimage/SKILL.md',
+      'image-processing-with-purejsimage/SKILL.md',
+      'image-processing-with-purejsimage/references/photos.md',
+      'image-processing-with-purejsimage/references/samples.md',
+    ].map((path) => [`skills/${path}`, `npm/skills/${path}`]),
+  ),
 }
 
 /** Collect the built library, its guides and a short package.json. Run `npm run build` first. */

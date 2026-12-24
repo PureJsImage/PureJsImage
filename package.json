@@ -71,7 +71,8 @@
     "afm",
     "dicom",
     "scientific-imaging",
-    "whole-slide-image"
+    "whole-slide-image",
+    "tanstack-intent"
   ],
   "license": "MIT",
   "author": "Aaron Decker",
