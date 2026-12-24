@@ -1,5 +1,6 @@
 ---
 import codeMeta from '../../../codemeta.json' with { type: 'json' }
+import AgentSummary from '../components/AgentSummary.astro'
 import BenchmarkGallery from '../components/BenchmarkGallery.astro'
 import BrandIllustration from '../components/BrandIllustration.astro'
 import FeatureFinder from '../components/FeatureFinder.astro'
@@ -147,13 +148,7 @@ const faqPage = JSON.stringify({
 
     <OldFaithful />
     <FindExample />
-    {/* AGENT TEST RESULTS, start. The coordinator puts the numbers here once they are measured.
-        Take them from ../data/agent-benchmark.ts and keep the link to the method. */}
-    <section class="container agent-test" id="agent-test" aria-labelledby="agent-test-title">
-      <h2 id="agent-test-title">Tested with coding agents</h2>
-      <p>We give coding agents the same tasks with common image tools and with PureJsImage, and check every answer. <a href="/agent-benchmarks/">All tasks, results and limits</a></p>
-    </section>
-    {/* AGENT TEST RESULTS, end. */}
+    <AgentSummary />
     <FileExamples />
     <HeightMeasurement />
     <FeatureFinder />
@@ -402,9 +397,6 @@ const faqPage = JSON.stringify({
   .home .home-hero .hero-local { display:inline-flex; align-items:center; gap:6px; font-size:.815rem; color:var(--text-soft) }
   .home .home-hero .hero-install { display:flex; flex-wrap:wrap; align-items:center; gap:1rem; margin-top:1rem }
   .home .home-hero .install-pill { margin:0; font-size:.81rem; gap:.5rem }
-  .agent-test { padding-block:1.6rem; border-block:1px solid var(--line) }
-  .agent-test h2 { font-size:1.35rem; letter-spacing:-.03em }
-  .agent-test p { margin:.4rem 0 0; max-width:72ch; color:var(--text-soft) }
   .thumbnail-example { display:grid; grid-template-columns:minmax(0,.85fr) minmax(480px,1fr); align-items:center; gap:6%; padding-block:clamp(3rem,6vw,5rem); border-bottom:1px solid var(--line) }
   .thumbnail-intro h2 { font-size:clamp(1.85rem,3vw,2.5rem); letter-spacing:-.04em }
   .thumbnail-intro p:not(.section-label) { color:var(--text-soft); margin:1.15rem 0 0; line-height:1.6 }

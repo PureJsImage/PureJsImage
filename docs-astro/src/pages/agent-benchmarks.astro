@@ -1,25 +1,23 @@
 ---
+import AgentRound from '../components/AgentRound.astro'
 import BenchmarkClusterNav from '../components/BenchmarkClusterNav.astro'
-import TableWrap from '../components/TableWrap.astro'
 import {
-  earlierUrl,
-  groups,
+  cutoutTask,
+  earlier,
+  evidenceUrl,
+  find,
   misses,
-  resultsUrl,
-  run,
-  summary,
-  summaryRows,
-  tasksByKind,
+  tested,
+  testedUrl,
 } from '../data/agent-benchmark.ts'
 import SiteLayout from '../layouts/SiteLayout.astro'
 
-const [common, library] = summary
-const attempts = common.attempts + library.attempts
+const { run } = find
 ---
 
 <SiteLayout
   title="Benchmark with AI coding agents | PureJsImage"
-  description="An AI coding agent solved 40 image tasks with common image tools, and again with PureJsImage installed. Compare right answers, cost, tokens and time."
+  description="AI coding agents solved 60 image tasks with common tools, with any npm package and with PureJsImage. Compare right answers, cost and tokens."
   canonical="https://purejsimage.com/agent-benchmarks/"
   markdownPath="/agent-benchmarks/index.md"
   current="agent-benchmarks/"
@@ -31,8 +29,8 @@ const attempts = common.attempts + library.attempts
         <h1>Benchmark with coding agents</h1>
         <p class="page-lede">
           Does an AI coding agent get more image tasks right when PureJsImage is installed? We gave
-          the same {run.tasks.length} requests to an agent with common image tools, and to an agent
-          that had PureJsImage {run.package} as well.
+          the same {run.tasks.length + earlier.run.tasks.length} requests to agents with different
+          tools, and a script checked every answer.
         </p>
       </div>
     </header>
@@ -42,44 +40,48 @@ const attempts = common.attempts + library.attempts
         <div class="quick-answer">
           <h2 id="quick-answer">Quick Answer</h2>
           <p>
-            With PureJsImage installed, the agent gave the right answer in {library.share} of
-            attempts. With common image tools alone it was {common.share}. We counted
-            {' '}{attempts} attempts, three for each task and group.
+            It depends on the task. On {earlier.run.tasks.length} tasks that convert, measure and combine
+            pictures, agents with PureJsImage gave the right answer in {earlier.share('purejsimage')} of attempts,
+            against {earlier.share('common')} with common image tools. On {run.tasks.length} tasks that find,
+            compare and read pictures, every group was right in {find.leastShare} of attempts or more, and
+            PureJsImage made a difference in only one of them.
           </p>
           <ul>
-            <li>The gain came from web pictures, phone photos and jobs with several steps.</li>
-            <li>On scientific files common tools did better, {tasksByKind[1]?.share[0]} against {tasksByKind[1]?.share[1]}, because of a bug in PureJsImage {run.package}.</li>
-            <li>The mean cost was the same. The agent wrote less text with PureJsImage, but read more.</li>
+            <li>Agents often ignore a package that is only installed. In the {run.tasks.length} newer tasks they ran PureJsImage in {find.used('purejsimage')} attempts.</li>
+            <li>With one line about it in the notes of the project they ran it in {find.used('note')}. These attempts took {find.steps('note')} steps on average, against {find.steps('common')} with common tools.</li>
+            <li>We wrote the tasks and we make PureJsImage. Read <a href="#limits">the limits of this test</a>.</li>
           </ul>
         </div>
 
-        <h2 id="results">Results</h2>
-        <TableWrap>
-          <table>
-            <thead><tr><th scope="col">Measured</th>{groups.map((group) => <th scope="col">{group.name}</th>)}</tr></thead>
-            <tbody>{summaryRows.map(([name, ...values]) => <tr><th scope="row">{name}</th>{values.map((value) => <td>{value}</td>)}</tr>)}</tbody>
-          </table>
-        </TableWrap>
+        <h2 id="earlier">Convert, measure and combine pictures</h2>
         <p>
-          “No answer” means that the agent said it could not finish, or left out a file and said
-          so. Tokens include text that the service had cached, which costs less. The time includes
-          waiting for the model.
+          These {earlier.run.tasks.length} tasks are from the test of version 0.29.0. They use web pictures,
+          phone photos and scientific files. We ran them again with common tools, with 0.29.0 and with a
+          later build.
+        </p>
+        <AgentRound id="earlier" round={earlier} />
+        <p>
+          “No answer” means that the agent said it could not finish, left out a file and said so, or
+          ran out of time. For some attempts that ran out of time we do not know the cost and tokens,
+          and left them out. Tokens include text that the service had cached, which costs less.
         </p>
 
-        <h2 id="tasks">Every task</h2>
-        <p>The numbers show how many attempts gave the right answer.</p>
-        {tasksByKind.map((kind) => <>
-          <h3 id={kind.id}>{kind.name}</h3>
-          <TableWrap>
-            <table>
-              <thead><tr><th scope="col">Task</th>{groups.map((group) => <th scope="col">{group.name}</th>)}</tr></thead>
-              <tbody>
-                {kind.tasks.map((task) => <tr><th scope="row">{task.title}</th>{task.right.map((value) => <td>{value}</td>)}</tr>)}
-                <tr><th scope="row">All</th>{kind.share.map((value) => <td><strong>{value}</strong></td>)}</tr>
-              </tbody>
-            </table>
-          </TableWrap>
-        </>)}
+        <h2 id="find">Find, compare and read pictures</h2>
+        <p>
+          These {run.tasks.length} tasks are new. They are about copies in a folder, changes between two
+          scans, the source of a cutout, large maps, layers and scanned PDF files. Common tools can do
+          all of them if the agent writes the search itself.
+        </p>
+        <AgentRound id="find" round={find} />
+        <p>
+          Every attempt that failed here ran out of time. We repeated each of these once, in all groups,
+          because the computer was busy. “Right answers” counts the repeat. “Right on the first try” does not.
+        </p>
+        <p>
+          One task made the difference: find the source of five cutouts in 38 PDF reports with 1,064 pages.
+          {cutoutTask.with} attempts with PureJsImage found it. With other tools it was {cutoutTask.without}, also
+          after the repeat.
+        </p>
 
         <h2 id="misses">What went wrong with PureJsImage</h2>
         <ul>{misses.map((miss) => <li>{miss}</li>)}</ul>
@@ -87,41 +89,43 @@ const attempts = common.attempts + library.attempts
         <h2 id="method">How we tested</h2>
         <ul>
           <li>The agent was <code>{run.model}</code> in {run.agent}, on {run.date}.</li>
-          <li>Both groups got the same request, files and limits. The request did not mention PureJsImage. It pointed to <code>package.json</code> and the installed packages.</li>
-          <li>Both groups had Node.js, common command-line tools and the packages sharp, jimp, geotiff, utif, pngjs and jpeg-js. One group also had PureJsImage {run.package} from npm.</li>
-          <li>Each attempt began with a new agent in a closed box: no network, 3 GB of memory, 4 processor cores, at most 30 minutes and $2.</li>
+          <li>All groups got the same request, files and limits. The request did not mention PureJsImage. It pointed to <code>package.json</code> and the installed packages.</li>
+          <li>All groups had Node.js and common command-line tools. The packages sharp, jimp, geotiff, utif, pngjs and jpeg-js were installed.</li>
+          <li>“{find.nameOf('free')}” began without packages. The agent could install any package from npm. PureJsImage 0.29.0 was there too, and no agent chose it.</li>
+          <li>“{find.nameOf('note')}” had one line in the file <code>CLAUDE.md</code> of the project: “For images, use purejsimage and read node_modules/purejsimage/AGENTS.md first.”</li>
+          <li>“{find.nameOf('skill')}” had a draft of three <a href="https://github.com/PureJsImage/skills">skills for PureJsImage</a> in the project. The agent decided if it opened one.</li>
+          <li>Each attempt began with a new agent in a closed box: 3 GB of memory, 4 processor cores, at most 30 minutes and $2. Only the group that could install packages reached the npm registry.</li>
           <li>A script checked the files that the agent left. It compares numbers and pixels with reference results from other software. The agent never saw the checks.</li>
-          <li>For ten tasks the right answer is that the files cannot answer the question, for example when a picture has no scale.</li>
+          <li>Except for the group with 0.29.0, PureJsImage was a build from the repository, <a href={testedUrl}>commit {tested}</a>.</li>
+          <li>For ten of the earlier tasks the right answer is that the files cannot answer the question, for example when a picture has no scale.</li>
           <li>The cost is what Claude Code reported for each attempt.</li>
         </ul>
 
+        <h2 id="correction">Correction of the first results</h2>
+        <p>
+          The numbers that we published with version 0.29.0 were wrong. Our test box replaced
+          text of the form <code>{'${name}'}</code> in the commands of the agents. This broke scripts in
+          71 of 120 attempts with common tools and in 67 of 120 attempts with PureJsImage. We fixed
+          the box and ran all {earlier.run.tasks.length} tasks again. This page shows only the new results.
+        </p>
+
         <h2 id="limits">Limits of this test</h2>
         <ul>
-          <li>We wrote the tasks, and we also make PureJsImage. Many tasks use formats that PureJsImage reads and the common packages do not. With ordinary JPEG and PNG files, expect a smaller difference.</li>
-          <li>We read earlier attempts at these tasks while we built {run.package}, and improved it where agents got stuck. New tasks would be a harder test.</li>
-          <li>Times are approximate. Other programs ran on the same computer, and half of the attempts with common tools ran some hours before the rest.</li>
+          <li>We wrote the tasks, and we also make PureJsImage. Many tasks use formats or questions that the common packages do not cover. With ordinary JPEG and PNG files, expect a smaller difference.</li>
+          <li>We read earlier attempts at these tasks while we built this version, and improved it where agents got stuck. New tasks would be a harder test.</li>
           <li>It covers one model and one agent program. Others can do better or worse.</li>
-          <li>The box had no network. An agent that may install packages could find another library.</li>
+          <li>Each task ran only a few times, so a difference of one or two right answers can be chance.</li>
+          <li>We do not compare times. The groups ran on the same computer at different hours, and it was sometimes busy.</li>
           <li>The tasks and files are not public, so that no model learns them. You can read each result but cannot repeat the test.</li>
         </ul>
 
         <h2 id="data">Data</h2>
         <ul>
-          <li><a href={resultsUrl}>Every attempt in JSON</a>, with its result, cost, tokens, steps and time</li>
-          <li><a href={earlierUrl}>Earlier rounds</a> with 0.28.0 and with an instruction to use PureJsImage</li>
+          <li>Every attempt in JSON, with its result, cost, tokens and steps: <a href={find.url}>find, compare and read</a>, <a href={earlier.url}>convert, measure and combine</a></li>
+          <li><a href={evidenceUrl}>Notes on the earlier rounds</a></li>
           <li><a href="/docs/agents/">Guide for coding agents</a></li>
         </ul>
       </div>
     </section>
   </main>
 </SiteLayout>
-
-<style>
-  tbody th {
-    color: inherit;
-    font-size: inherit;
-    font-weight: 600;
-    letter-spacing: normal;
-    text-transform: none;
-  }
-</style>

@@ -541,6 +541,17 @@ Their tests pass in the three engines. "What changed" uses the automatic noise l
 
 Done when: the published page has the numbers of this package, with every miss.
 
+**State on 23 December 2026.** Done. The [results](image-programs-evidence.md#all-40-tasks-again-with-a-repaired-test-box) are on the page,
+with every task and every miss.
+
+- The 40 tasks of 0.29.0 ran again because the old test box damaged some commands. There this version is right far
+  more often than common tools.
+- The 20 new tasks hardly separate the groups. Every group is near the top, and every failure ran out of time. Only one task was
+  solved with this library alone: find five cutouts in 38 PDF reports. The next set needs more tasks with many files.
+- Agents that could install anything never chose this library. Installing it was not enough either: most agents did not open it without a hint.
+- Two things differ from the plan. The free choice group ran only the new tasks. Times are not compared,
+  because the groups ran at different hours on a busy computer.
+
 ### 9. Everything works with everything
 
 I took ten kinds of pictures and used each in six ways on the merged branch: `convert`, `preview`, `locate` with a crop of
@@ -646,6 +657,11 @@ It stays an import of its own, so an app that draws no pages carries none of it.
   Agents spent most of the time on checking answers by eye, one picture at a time. `locate`, `compare` and `findCopies` now make a sheet
   that shows each answer next to the question, and all six runs used it. One run for each task shows the direction, not
   an exact gain.
+- *The last round.* The full test of milestone 8 showed two more causes that several runs shared. Agents searched again for
+  each file without a group, although groups already compare every pair. And all six agents that grouped a folder tried `sheet: true`,
+  which only worked together with `of`. The guide now says the first, and the second call draws the groups. Four attempts with
+  the corrected guide were right, three of them in 69 to 96 seconds, and none searched file by file. Four more with the new sheet were right too, in 12 to 18
+  steps, before 18 to 26. One of these still searched file by file, for 157 seconds.
 - *First search in PDFs.* 38 reports with 1,064 pages and about 2,200 pictures need 117 seconds of processor time for the first
   question, before 193 (each measured once), and 1 to 13 seconds for a later one. All five answers are right. The new, smaller views first lost one of the four finds, because
   the right page ranked below 60 others. So a search among scans now checks all 128 candidates before it says that a picture is nowhere.
@@ -1103,9 +1119,9 @@ submission or a reason to leave it out.
 - [x] 5: pictures of a PDF. Figures with a mask, about half of those in papers, are laid on white. One title page of 17 was straightened to 0.25 degrees, and large scans as PNG need a sink
 - [x] 6: PSD, HTJ2K, OpenEXR and DNG. All four are stable since 23 December 2026
 - [x] 7: three website tools
-- [ ] 8: proof
+- [x] 8: proof. Clearly more right answers on the 40 older tasks, and hardly a difference on the 20 new ones
 - [x] 9: everything works with everything. Agents solve the example with the packed guides, but three of seven did not notice the library
-- [ ] 10: polish before the release
+- [x] 10: polish before the release. Known misses are listed there
 - [x] 11: grow without weight, and the stable check. PSD, DNG, OpenEXR, HTJ2K and PDF passed every row
 - [ ] 12: checks that follow the change. Built and tried with 28 edits. The cache and the first list on `main` need a real run on GitHub
 - [ ] 13: agents find the library. The three skills are drafted. They can go out after these functions are on npm

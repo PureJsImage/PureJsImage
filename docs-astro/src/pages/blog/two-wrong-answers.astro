@@ -75,6 +75,7 @@ await check()`
               </tbody>
             </table>
           </TableWrap>
+          <p><strong>Correction, December 23, 2026:</strong> our test box damaged some commands of the agents. It removed text such as <code>{'${name}'}</code> from their scripts in 71 of the 120 attempts with common tools and in 67 of the 120 with PureJsImage. The table shows what we measured then. We fixed the box and <a href="/agent-benchmarks/#correction">ran all the tasks again</a>. The reader bug below is real and did not depend on this.</p>
           <p>A separate script checked the outputs against reference results. Ten tasks asked for something the files couldn’t tell us. Correctly pointing that out counted as a right answer. “No answer” means the agent left work unfinished and said so. The costs are what Claude Code reported for all 120 attempts in each group.</p>
           <p>With PureJsImage installed, the agent actually ran it in 55 of 120 attempts. Seven tasks got more correct answers. For example, converting three iPhone photos to upright JPEGs went from zero successes in three tries to three out of three.</p>
           <p>One task got worse. It accounts for every wrong answer in the table. That distinction matters if you’re filling in a spreadsheet with one measurement per file. You know which files to revisit when the agent leaves a cell blank. How do you find the two bad numbers?</p>
