@@ -57,7 +57,8 @@ test('find copies on a phone with keys, reuse the index, zoom and compare a PDF 
   await expect(pdf.getByText('Zoom')).toHaveAccessibleName(/Zoom.*paper.pdf.*Figure 0/u)
   await expect(pdf.getByText('Compare')).toHaveAccessibleName(/Compare.*paper.pdf.*Figure 0/u)
   await pdf.getByText('Zoom').press('Enter')
-  await expect(page.getByRole('dialog')).toContainText('185 × 137 pixels')
+  // The figure shows the crop of 368 x 274 pixels at half its size.
+  await expect(page.getByRole('dialog')).toContainText('184 × 137 pixels')
   await expect(page.locator('dialog img')).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(pdf.getByText('Zoom')).toBeFocused()
