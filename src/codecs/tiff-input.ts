@@ -14,10 +14,9 @@ export const openTiffDocument = async (
 
 /** Which metadata blocks the tags of a page name. */
 async function held(source: ImageSource, frame: number, options: Readonly<AbortOptions>) {
-  const document = await openTiffDocument(source, options)
-  const page = document.topLevelDirectories[frame]
-  const has = (tag: number) => page?.getTagInfo?.(tag) !== undefined
-  return { exif: has(34665) || has(34853), icc: has(34675), xmp: has(700), position: has(34853) }
+  const { heldTiffTags } = await import('./tiff-decode.ts')
+  options.signal?.throwIfAborted()
+  return heldTiffTags(source, frame, options.signal)
 }
 
 export interface TiffCodecOptions {

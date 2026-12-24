@@ -960,6 +960,111 @@ const tiffGraph = async (source: ImageSource, limits: ImageLimits): Promise<Tiff
   return graph
 }
 
+/** A scan needs only the selected page's decoder. Leave maps, pyramids, extra
+ * channels and calibration profiles to the reader that understands them. */
+const scanTags = new Set([
+  256, 257, 258, 259, 262, 266, 269, 271, 272, 273, 274, 277, 278, 279, 282, 283, 284, 285, 292,
+  293, 296, 297, 305, 306, 315, 317, 322, 323, 324, 325, 339, 347, 34675,
+])
+
+interface Scan {
+  readonly picture: boolean
+  readonly mixed: boolean
+  readonly dpi: boolean
+  readonly reusable: boolean
+  readonly channels: number
+}
+
+// Blobs are immutable. Never share directories across opens of mutable bytes or paths.
+// Keep at most 1024 plain directories per live Blob, with only the tags above.
+const scans = new WeakMap<Blob, { graph: TiffIfdGraph; scan: Scan }>()
+
+export async function tiffScan(source: ImageSource, blob?: Blob): Promise<Scan | undefined> {
+  const key = openFileOf(source)
+  const known = blob && scans.get(blob)
+  if (known && key) {
+    openGraphs.set(key, known.graph)
+    return known.scan
+  }
+  const graph = await tiffGraph(source, resolveLimits({ maxFrames: 16_384 }))
+  const { topLevel, littleEndian } = graph
+  if (topLevel.length < 2) return
+  let first: string | undefined
+  let mixed = false
+  let bilevel = false
+  let deep = false
+  let channels = 0
+  let dpi = false
+  let described = false
+  for (const page of topLevel) {
+    for (const tag of page.entries.keys()) {
+      if (tag === 270) described = true
+      else if (!scanTags.has(tag)) return
+    }
+    const samples = await singleValue(source, page, littleEndian, 277, 1)
+    const color = await singleValue(source, page, littleEndian, 262)
+    if (!(color <= 1 && samples === 1) && !(color === 2 && samples === 3)) return
+    const depths = await optionalValues(source, page, littleEndian, 258, samples)
+    const bits = depths?.[0] ?? 1
+    if (bits !== 8 && bits !== 16 && !(bits === 1 && samples === 1)) return
+    deep ||= bits === 16
+    const formats = await optionalValues(source, page, littleEndian, 339, samples)
+    if (depths && depths.length !== 1 && depths.length !== samples) return
+    if (formats && formats.length !== 1 && formats.length !== samples) return
+    if (depths?.some((n) => n !== bits) || formats?.some((n) => n !== 1)) return
+    const width = await singleValue(source, page, littleEndian, 256)
+    const height = await singleValue(source, page, littleEndian, 257)
+    const planar = await singleValue(source, page, littleEndian, 284, 1)
+    const key = `${width},${height},${bits},${color},${planar}`
+    first ??= key
+    mixed ||= first !== key
+    bilevel ||= bits === 1
+    dpi ||= page.entries.has(282) || page.entries.has(283)
+    channels = samples
+  }
+  // Keep existing dataset addresses for series that the native reader already opens.
+  const reusable = blob !== undefined && topLevel.length <= 1024
+  const scan = {
+    picture: !described && !deep && (!mixed || bilevel),
+    mixed,
+    channels,
+    dpi,
+    reusable,
+  }
+  if (reusable) scans.set(blob, { graph, scan })
+  return scan
+}
+
+export async function tiffPageSizes(source: ImageSource, count: number) {
+  const { topLevel, littleEndian } = await tiffGraph(source, resolveLimits({ maxFrames: 16_384 }))
+  const sizes = []
+  for (const [frame, page] of topLevel.slice(0, count).entries()) {
+    const width = await singleValue(source, page, littleEndian, 256)
+    const height = await singleValue(source, page, littleEndian, 257)
+    const orientation = await singleValue(source, page, littleEndian, 274, 1)
+    const swap = orientation >= 5 && orientation <= 8
+    const bits = await optionalValues(source, page, littleEndian, 258, 65535)
+    if (!width || !height) throw invalidInput('A TIFF page has no width or height.')
+    sizes.push({
+      frame,
+      width: swap ? height : width,
+      height: swap ? width : height,
+      bitDepth: bits?.[0] ?? 1,
+    })
+  }
+  return sizes
+}
+
+export async function heldTiffTags(source: ImageSource, frame: number, signal?: AbortSignal) {
+  const graph = await tiffGraph(
+    bindImageSourceSignal(source, signal),
+    resolveLimits({ maxFrames: 16_384 }),
+  )
+  const tags = graph.topLevel[frame]?.entries
+  const has = (tag: number) => tags?.has(tag) === true
+  return { exif: has(34665) || has(34853), icc: has(34675), xmp: has(700), position: has(34853) }
+}
+
 const selectTiffIfd = async (
   source: ImageSource,
   graph: TiffIfdGraph,

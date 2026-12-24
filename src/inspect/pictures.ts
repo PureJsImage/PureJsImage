@@ -51,6 +51,15 @@ export async function describePictures(
     describeImage(item.metadata, !pictureIssue(item, limits), item.native?.components)
   const first = describe(pictureAt(photo, start))
   const { pictures } = photo.metadata
+  if (!pictures && photo.codec.format === 'tiff' && (photo.metadata.frames ?? 1) > 1) {
+    const { tiffPageSizes } = await import('../codecs/tiff-read.ts')
+    const frameSizes = await tiffPageSizes(photo.source, pageSize)
+    return {
+      datasetCount: 1,
+      ...first,
+      datasets: first.datasets.map((item) => ({ ...item, frameSizes })),
+    }
+  }
   if (!pictures) return { datasetCount: 1, ...first }
   const { count } = pictures
   const datasets: InspectedDataset[] = []

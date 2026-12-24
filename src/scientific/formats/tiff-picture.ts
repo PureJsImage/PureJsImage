@@ -1,8 +1,10 @@
 import { throwIfAborted } from '../../abort.ts'
 import type { ImageCodec } from '../../codec.ts'
+import { tiffScan } from '../../codecs/tiff-read.ts'
 import { ImageError } from '../../errors.ts'
 import type { Discovery, Opened, Photo } from '../../inspect/discover.ts'
 import { image } from '../../inspect/open-with.ts'
+import { openFileOf } from '../../source.ts'
 import type { ScientificDocument, ScientificOpenContext } from '../reader.ts'
 import {
   getTiffScientificDocumentBridge,
@@ -10,14 +12,21 @@ import {
   picturePage,
 } from '../readers/tiff-bridge.ts'
 
+// Match the immutable scan to its reader session without retaining the source.
+export const scanKeys = new WeakMap<object, object>()
+
 /** An array of samples can be a turned picture too. Maps keep their stored rows. */
-async function tiffArray(document: ScientificDocument, state: Discovery): Promise<Opened> {
+async function tiffArray(
+  document: ScientificDocument,
+  state: Discovery,
+): Promise<Extract<Opened, { kind: 'native' }>> {
   if (document.datasets.some((d) => d.descriptor.metadata?.modisVegetation === true))
     state.note =
       'NASA gives a multiplier of 0.0001 for this MODIS vegetation index. The file records the divisor 10000.'
   const orientations = new Map<string, number>()
-  for (const { datasetId, pages } of getTiffScientificDocumentBridge(document)?.datasets ?? []) {
-    if (document.datasets.find(({ id }) => id === datasetId)?.descriptor.spatialReference) continue
+  const series = getTiffScientificDocumentBridge(document)?.datasets ?? []
+  for (const [index, { datasetId, pages }] of series.entries()) {
+    if (document.datasets[index]?.descriptor.spatialReference) continue
     const found = new Set<number>()
     for (const { levels } of pages) {
       const directory = levels[0]?.directory
@@ -42,28 +51,63 @@ export async function tiffPicture(
 ): Promise<Opened> {
   if (state.storedAxes) return { kind: 'native', document: await open() }
   if (!tiffCodec) return tiffArray(await open(), state)
+  const scan = await tiffScan(context.primary.source, state.blob)
+  const key = openFileOf(context.primary.source)
+  if (scan?.reusable && key) scanKeys.set(key, scan)
+  if (scan?.picture && (scan.mixed || !scan.dpi || state.pictureOnly)) {
+    const photo = await image(context, header, state, tiffCodec)
+    if (!scan.mixed) {
+      let native: Promise<ScientificDocument> | undefined
+      photo.native = {
+        reader: 'purejsimage/tiff',
+        components: scan.channels,
+        open: () => (native ??= open()),
+      }
+    }
+    return photo
+  }
   let document: ScientificDocument
   try {
     document = await open()
   } catch (error) {
-    if (!(error instanceof ImageError) || !pictureFailures.get(error)?.every(picturePage))
+    if (
+      !(error instanceof ImageError) ||
+      !pictureFailures.get(error)?.every((page) => picturePage(page))
+    )
       throw error
     return image(context, header, state, tiffCodec)
   }
-  const pages = getTiffScientificDocumentBridge(document)?.document.topLevelDirectories
+  const bridge = getTiffScientificDocumentBridge(document)
+  const pages = bridge?.document.topLevelDirectories
   const descriptor = document.datasets[0]?.descriptor
+  const plain =
+    (!document.metadata.calibrationProfile ||
+      document.metadata.calibrationProfile === 'standard-tiff-calibration') &&
+    !document.metadata.calibrationWarning &&
+    !document.metadata.calibrationDetectionFailures
+  // Scanners also write descriptions and page numbers. Once the reader has
+  // ruled out a stack or a map, scan DPI need not split up a mixed scan.
+  if (
+    plain &&
+    pages?.some((page) => page.bitsPerSample[0] === 1) &&
+    pages.some((page) => page.bitsPerSample[0] === 8) &&
+    pages.every(
+      (page) =>
+        picturePage(page, true) &&
+        (page.samplesPerPixel === 1 || (page.photometric === 2 && page.samplesPerPixel === 3)),
+    )
+  ) {
+    return image(context, header, state, tiffCodec)
+  }
   if (
     document.datasets.length !== 1 ||
     !descriptor ||
-    !pages?.every(picturePage) ||
+    !pages?.every((page) => picturePage(page)) ||
     descriptor.components.at(-1)?.associatedAlpha ||
     descriptor.levels.length !== 1 ||
     descriptor.spatialReference ||
     descriptor.axes.some((axis) => !['x', 'y', 'page'].includes(axis.id)) ||
-    (document.metadata.calibrationProfile &&
-      document.metadata.calibrationProfile !== 'standard-tiff-calibration') ||
-    document.metadata.calibrationWarning ||
-    document.metadata.calibrationDetectionFailures ||
+    !plain ||
     (pages[0]?.photometric !== 5 &&
       [2, 4].includes(descriptor.components.length) &&
       descriptor.components.at(-1)?.kind !== 'alpha')

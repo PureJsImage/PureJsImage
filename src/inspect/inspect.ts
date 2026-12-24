@@ -128,6 +128,7 @@ async function prepare(
   const meter = new SessionMeter(limits)
   const resources = new Map([['primary', { role: 'primary', byteLength: raw.size }]])
   const state: Discovery = { candidates: [], limits }
+  if (input instanceof Blob && !options.limits) state.blob = input
   const common = () => {
     const selected = state.selected
     const format = selected?.format ?? state.recognized?.name

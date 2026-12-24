@@ -299,7 +299,19 @@ export function createSingleConvert<Source>(host: ConvertHost<Source>) {
           })
         })
       }
-      return await withInput(source, settings, execute, discover)
+      return await withInput(source, settings, execute, (context, header, names, state) => {
+        state.pictureOnly = recipes.every(
+          (recipe) =>
+            recipe.frame !== undefined &&
+            !needsValues(recipe) &&
+            !recipe.at &&
+            !recipe.axes &&
+            recipe.channel === undefined &&
+            !recipe.stored &&
+            !recipe.dataset,
+        )
+        return discover(context, header, names, state)
+      })
     } catch (error) {
       throw error instanceof InspectionError ? await readableError(error) : error
     }

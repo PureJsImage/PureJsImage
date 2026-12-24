@@ -9,7 +9,7 @@ import type { InspectionLimits } from './types.ts'
 
 const mib = 1024 * 1024
 /** Pages are read one at a time, so a file can have more of them than an animation has frames. */
-const maxPages = 16_384
+export const maxPages = 16_384
 type Limits = Required<InspectionLimits>
 
 const names = [
