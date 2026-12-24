@@ -1,0 +1,29 @@
+benchmark/agent-tasks/results/2026-12-24-discovery.json
+  s_aa06af2361168f::t_ed68eeee779600 1-1110
+docs-astro/src/data/agent-benchmark.ts
+  s_aa06af2361168f::t_27be1625a3737e 7-9,182-211
+docs-astro/src/pages/agent-benchmarks.astro
+  s_aa06af2361168f::t_73172dc2f3b2d5 7,85-88,108
+docs-astro/src/pages/agent-benchmarks/index.md.ts
+  s_aa06af2361168f::t_872af21cb645dd 4,68-73,94-95
+docs/architecture/image-programs-evidence.md
+  s_aa06af2361168f::t_a9ed2b37ae9c2c 165-187
+sandboxes/REQUESTS.md
+  s_aa06af2361168f::t_528fc1f1659e86 6-10
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "bf232e1b28f5ec1fb02db56531bab3c1d4a2c641",
+  "prompts": {},
+  "sessions": {
+    "s_aa06af2361168f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "890c9e25-1dd2-43d9-84cc-6d850ad8c09b",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
