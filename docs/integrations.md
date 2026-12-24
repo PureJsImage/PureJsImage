@@ -90,6 +90,43 @@ consumers with `skipLibCheck`.
 Pi asks packages to list it as a peer with the range `*`. The peer is optional, so that npm does not
 install a second copy of Pi.
 
+## Packages for one format
+
+[PDF](../packages/pdf/), [TIFF](../packages/tiff/), [PSD](../packages/psd/) and [DICOM](../packages/dicom/) are
+for people who search npm for one job, such as "pdf to png". They have no host. All four have the same shape:
+
+```js
+const file = await openPdf(input, options) // openTiff, openPsd, openDicom
+file.pages // images, layers, frames
+const { bytes, width, height, mimeType, notes } = await file.toImage(1, options)
+file.close()
+```
+
+`pdfToImages`, `tiffToImages` and `dicomToImages` give one picture after another. `psdToImage` gives the finished
+picture. Pages of a PDF start at 1. Images, layers and frames start at 0, as in the core.
+
+They contain no codec. [format-file.ts](../packages/shared/format-file.ts) has what they share: the kinds of
+input, the options of `convert` that make sense for one picture, the notes, `close()`, and the error for a file of
+another format, which names the package to use. Take option names from the core, and leave out a function that would
+only rename one of the core. The TIFF and DICOM packages have a second entry for Node.js, because their
+readers take a source and not a path.
+
+The DICOM package copies only named technical tags. Never return the name, birth date or ID of a patient or the
+UID of a study, also not in an error. A test looks for them in every answer.
+
+Sizes and tests are from December 24, 2026 with Node.js 26.15.1. The last column is the compressed JavaScript that
+Chrome loads until the first picture is there.
+
+| Package | Workspace tests | Tarball bytes | Installed bytes | Browser, gzip |
+| --- | ---: | ---: | ---: | ---: |
+| [PDF](../packages/pdf/) | 11 | 10,018 | 28,886 | 336 kB |
+| [TIFF](../packages/tiff/) | 10 | 8,804 | 25,297 | 336 kB |
+| [PSD](../packages/psd/) | 9 | 7,455 | 20,588 | 158 kB |
+| [DICOM](../packages/dicom/) | 12 | 10,377 | 31,396 | 345 kB |
+
+The tests compare pixels with the core and with Poppler, tifffile, ImageMagick and pydicom. One test for each package
+runs in Chrome. The scripts that made the TIFF and DICOM test files are next to them.
+
 ## First release verification
 
 On December 15, 2026, all ten clean projects passed strict declaration
@@ -162,7 +199,7 @@ npm install -D vite /path/to/PureJsImage/.tmp/integrations/purejsimage-vite-0.1.
 | --- | --- |
 | `npm run integrations:build` | Build all workspaces from strict TypeScript, including declarations and the Node-RED editor. |
 | `npm run integrations:typecheck` | Check source, tests and examples after building. |
-| `npm run integrations:test` | Run the real hosts. Chrome runs the Uppy worker, the Node-RED editor and the AI SDK example. |
+| `npm run integrations:test` | Run the real hosts. Chrome runs the Uppy worker, the Node-RED editor, the AI SDK example and the four format packages. |
 | `npm run integrations:pack` | Rebuild integrations, pack them in `.tmp/integrations/` and check the exact file lists. |
 | `npm run integrations:check` | Build core, run all four commands, pack local core and check fresh consumers. |
 

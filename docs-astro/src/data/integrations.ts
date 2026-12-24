@@ -98,4 +98,48 @@ export const integrations = [
     alternative: 'Draw a PDF page in your own code',
     keywords: 'vercel ai tool agent purejsimage_look imageTools vision multimodal',
   },
+  {
+    slug: 'pdf',
+    published: false,
+    title: 'Convert PDF pages to PNG, JPEG or WebP',
+    description:
+      'Turn every page of a PDF into a picture without native files. Cut out one part of a page, read the words with their places, or find a text.',
+    runtime: 'Node.js and browsers',
+    guide: '/pdf/',
+    alternative: 'Draw a PDF page with the core library',
+    keywords: 'pdf to png pdf to image pdfToImages openPdf render page text search',
+  },
+  {
+    slug: 'tiff',
+    published: false,
+    title: 'Convert TIFF pages to PNG, JPEG or WebP',
+    description:
+      'Turn every page, image or plane of a TIFF into a picture. Read 16-bit and float values as the file stores them.',
+    runtime: 'Node.js and browsers',
+    guide: '/tiff/',
+    alternative: 'Read a TIFF with the core library',
+    keywords: 'tif to png multipage tiffToImages openTiff ome bigtiff values float',
+  },
+  {
+    slug: 'psd',
+    published: false,
+    title: 'Convert PSD files and layers to PNG, JPEG or WebP',
+    description:
+      'Turn a Photoshop file into a picture, list its layers with names and places, and save one layer as a PNG with transparency.',
+    runtime: 'Node.js and browsers',
+    guide: '/docs/api/convert/',
+    alternative: 'Convert a PSD with the core library',
+    keywords: 'photoshop psb psdToImage openPsd layers groups',
+  },
+  {
+    slug: 'dicom',
+    published: false,
+    title: 'Convert DICOM frames to PNG, JPEG or WebP',
+    description:
+      'Turn CT, MR and X-ray frames into pictures with the window center and width of the file, and read values such as HU. Not for diagnosis.',
+    runtime: 'Node.js and browsers',
+    guide: '/scientific-formats/',
+    alternative: 'Read DICOM with the core library',
+    keywords: 'dcm to png dicomToImages openDicom hounsfield window level medical',
+  },
 ] as const

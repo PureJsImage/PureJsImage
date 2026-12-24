@@ -64,6 +64,10 @@ Each one installs PureJsImage.
 - [@purejsimage/astro](https://purejsimage.com/integrations/astro.md): serve thumbnails
 - [@purejsimage/pi](https://purejsimage.com/integrations/pi.md): let the Pi agent look at TIFF, PDF, PSD and scientific files
 - [@purejsimage/ai-sdk](https://purejsimage.com/integrations/ai-sdk.md): a tool for the Vercel AI SDK that shows images and PDF pages to a model
+- [@purejsimage/pdf](https://purejsimage.com/integrations/pdf.md): convert PDF pages to PNG, JPEG or WebP, and find words
+- [@purejsimage/tiff](https://purejsimage.com/integrations/tiff.md): convert every page or plane of a TIFF, and read 16-bit and float values
+- [@purejsimage/psd](https://purejsimage.com/integrations/psd.md): convert a Photoshop file, list its layers and save one of them
+- [@purejsimage/dicom](https://purejsimage.com/integrations/dicom.md): convert DICOM frames with a window, and read values such as HU
 
 ## Projects
 

@@ -165,6 +165,10 @@ Choose the [integration](https://purejsimage.com/integrations/) for your app. Ea
 - [@purejsimage/astro](https://purejsimage.com/integrations/astro.md) serves on-demand JPEG thumbnails on Node.js.
 - [@purejsimage/pi](https://purejsimage.com/integrations/pi.md) gives the Pi coding agent a tool that shows pictures from TIFF, PDF, PSD and scientific files.
 - [@purejsimage/ai-sdk](https://purejsimage.com/integrations/ai-sdk.md) adds the same tool to generateText and streamText of the Vercel AI SDK.
+- [@purejsimage/pdf](https://purejsimage.com/integrations/pdf.md) converts PDF pages to PNG, JPEG or WebP and finds words with their places.
+- [@purejsimage/tiff](https://purejsimage.com/integrations/tiff.md) converts every page, image or plane of a TIFF and reads 16-bit and float values.
+- [@purejsimage/psd](https://purejsimage.com/integrations/psd.md) converts a Photoshop file, lists its layers and saves one layer with transparency.
+- [@purejsimage/dicom](https://purejsimage.com/integrations/dicom.md) converts DICOM frames with the window of the file and reads values such as HU. Not for diagnosis.
 
 ## Make a JPEG thumbnail in Node.js
 
