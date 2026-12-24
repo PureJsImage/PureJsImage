@@ -54,6 +54,18 @@ table.add_new(0x00283002, 'US', [2, 0, 16])
 table.ModalityLUTType = 'OD'
 table.add_new(0x00283006, 'US', [7, 9])
 write('table.dcm', steps(0), 'MONOCHROME2', 'CR', ModalityLUTSequence=Sequence([table]), WindowCenter=8, WindowWidth=2)
+
+
+def own_window(center):
+    window, frame = Dataset(), Dataset()
+    window.WindowCenter, window.WindowWidth = center, 100
+    frame.FrameVOILUTSequence = Sequence([window])
+    return frame
+
+
+own = Sequence([own_window(100), own_window(200)])
+enhanced_mr = '1.2.840.10008.5.1.4.1.1.4.1'
+write('own-windows.dcm', stack[:2], 'MONOCHROME2', 'MR', enhanced_mr, PerFrameFunctionalGroupsSequence=own)
 colors = {f'{name}PaletteColorLookupTableDescriptor': [4, 0, 16] for name in ('Red', 'Green', 'Blue')}
 colors |= {f'{name}PaletteColorLookupTableData': bytes(8) for name in ('Red', 'Green', 'Blue')}
 palette = (np.arange(80, dtype='uint8') % 4).reshape(8, 10)

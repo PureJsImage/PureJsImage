@@ -125,6 +125,9 @@ test('special files are right or say what is missing', async (t) => {
   const { notes } = await table.toImage(0)
   assert.match(notes.join(), /has a table for its values\. It is not applied/)
   assert.doesNotMatch(notes.join(), /window center/)
+  const own = await open(t, file('own-windows.dcm'))
+  assert.deepEqual([own.frames.length, own.windows], [2, []])
+  assert.match((await own.toImage(1)).notes.join(), /Each frame has its own window/)
   const palette = await open(t, file('palette.dcm'))
   await assert.rejects(palette.toImage(0), /color palette that is not read/)
   assert.deepEqual([...(await palette.values(0)).data.slice(0, 5)], [0, 1, 2, 3, 0])
@@ -165,7 +168,11 @@ test('errors say what to do', async (t) => {
   await assert.rejects(dicom.toImage(0, unknown({ at: { frame: 1 } })), /Remove "at"/)
   await assert.rejects(
     dicom.toImage(0, { window: { center: 40, width: 400 }, range: [0, 1] }),
-    /Set "window" or "range", not both/,
+    /Set "window" without "range"/,
+  )
+  await assert.rejects(
+    dicom.toImage(0, { window: { center: 40, width: 400 }, stored: true }),
+    /Set "window" without/,
   )
   for (const width of [0, -5, 0.5, Number.NaN])
     await assert.rejects(

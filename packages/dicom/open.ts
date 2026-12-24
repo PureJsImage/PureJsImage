@@ -118,8 +118,8 @@ export async function open(input: FileInput, options: OpenOptions = {}, openPath
           'UNSUPPORTED_OPERATION',
           'This DICOM has a color palette that is not read, so a picture would have wrong colors. "values" gives the palette numbers.',
         )
-      if (chosen && recipe.range !== undefined)
-        throw new ImageError('INVALID_INPUT', 'Set "window" or "range", not both.')
+      if (chosen && (recipe.range !== undefined || recipe.stored))
+        throw new ImageError('INVALID_INPUT', 'Set "window" without "range" and "stored".')
       const shown = chosen ?? (recipe.range === undefined && !recipe.stored ? window : undefined)
       const picture = await pictureOf(
         file,
@@ -133,6 +133,8 @@ export async function open(input: FileInput, options: OpenOptions = {}, openPath
         )
       if (shown?.function === 'SIGMOID')
         notes.push('The window has a SIGMOID curve. The picture uses a straight line.')
+      if (!chosen && recipe.range === undefined && metadata.voiPresetConflict !== undefined)
+        notes.push('Each frame has its own window. They are not read. Set "window" to use one.')
       if (table)
         notes.push(
           'The file has a table for its values. It is not applied. These are stored numbers.',

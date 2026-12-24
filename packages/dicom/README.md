@@ -105,6 +105,7 @@ Some files have a name written into the picture itself, often in ultrasound. The
 | Values with 32 bits, such as a radiotherapy dose | No |
 | Color frames, such as most ultrasound | No. Uncompressed and JPEG slides from a slide scanner work. |
 | `PALETTE COLOR` | Values only, without the colors |
+| A window of its own for each frame | The range of the values instead. `notes` says so. |
 | Windows with a `SIGMOID` curve | A straight line instead. `notes` says so. |
 | Files with a lookup table for the window (VOI LUT) | No |
 | Many files as one volume | No. [PureJsImage](https://purejsimage.com/scientific-formats/) can join slices of a series. |
