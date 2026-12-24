@@ -1,0 +1,83 @@
+CHANGELOG.md
+  s_aa06af2361168f::t_55c5852e1ec83b 18-19,62-63
+browser-tests/site/cite.spec.ts
+  s_d8739686f3f850::t_e6a616aa5f6b29 1-395
+docs-astro/public/demo-data/app/SOURCES.md
+  s_aa06af2361168f::t_23732feb74ebaf 96-105
+docs-astro/public/demo-data/app/cite/fans-citation.json
+  s_aa06af2361168f::t_f34b7698a4f216 1-92
+docs-astro/src/components/SiteHeader.astro
+  s_aa06af2361168f::t_4df667d9fc037c 23
+docs-astro/src/data/cite-examples.ts
+  s_aa06af2361168f::t_a7f663a379d4dc 1-49
+docs-astro/src/data/integrations.ts
+  s_aa06af2361168f::t_ade87c66acca75 106
+docs-astro/src/data/llms-full.txt
+  s_aa06af2361168f::t_2046b41f09476c 104
+docs-astro/src/data/llms.txt
+  s_aa06af2361168f::t_07182d19b77572 34
+docs-astro/src/data/tasks.ts
+  s_aa06af2361168f::t_aa765a3fe2d8fb 157-162
+docs-astro/src/pages/cite.astro
+  s_aa06af2361168f::t_7b47b80b1c3cc4 1-281
+docs-astro/src/pages/cite.md.ts
+  s_aa06af2361168f::t_67307c41a473b9 1-5
+docs-astro/src/pages/pdf.astro
+  s_aa06af2361168f::t_17c68d93118156 251
+docs-astro/src/pages/search.json.ts
+  s_aa06af2361168f::t_5c31ebfc80f1a9 108,187-193
+docs-astro/src/pages/tools/index.astro
+  s_aa06af2361168f::t_b720f5fdf2bed0 11
+docs-astro/src/scripts/app/library.ts
+  s_aa06af2361168f::t_673f557ffc6a6e 23,215
+docs-astro/src/scripts/app/link.ts
+  s_aa06af2361168f::t_ea442b632c0044 3,88,90
+docs-astro/src/scripts/app/pack.ts
+  s_aa06af2361168f::t_0cf1beebdfd8f7 1-37
+docs-astro/src/scripts/app/protocol.ts
+  s_aa06af2361168f::t_e91feb0279ebfc 5,140
+docs-astro/src/scripts/cite/link.ts
+  s_aa06af2361168f::t_a65501cb6bc898 1-99
+docs-astro/src/scripts/cite/main.ts
+  s_d8739686f3f850::t_954a32700f2dac 1-920
+docs-astro/src/scripts/cite/sheet.ts
+  s_aa06af2361168f::t_944689bb1bba46 1-188
+docs-astro/src/scripts/cite/words.ts
+  s_aa06af2361168f::t_5d9736543881b3 1-115
+docs-astro/src/scripts/cite/work.ts
+  s_aa06af2361168f::t_fb6f897c2e54ab 1-127
+docs-astro/src/styles/cite-tool.css
+  s_aa06af2361168f::t_867c75a37d26fc 1-408
+docs-astro/src/styles/pdf-tool.css
+  s_aa06af2361168f::t_ae8876126ba9d0 106-107
+docs/cite-tool.md
+  s_aa06af2361168f::t_baab173c2e38bc 1-131
+scripts/cite-sample.ts
+  s_aa06af2361168f::t_2cedc02f67dd10 1-108
+tests/cite-tool.test.ts
+  s_aa06af2361168f::t_7efc04864e3077 1-210
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f5677f4af368e6d624c1887545a4f9ba5b368d18",
+  "prompts": {},
+  "sessions": {
+    "s_aa06af2361168f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "890c9e25-1dd2-43d9-84cc-6d850ad8c09b",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    },
+    "s_d8739686f3f850": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a611-e78e-7940-b511-a69fb77ae6b4",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
