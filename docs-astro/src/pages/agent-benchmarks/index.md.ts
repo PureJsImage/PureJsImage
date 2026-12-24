@@ -1,4 +1,11 @@
-import { earlier, evidenceUrl, find, misses, testedUrl } from '../../data/agent-benchmark.ts'
+import {
+  cutoutTask,
+  earlier,
+  evidenceUrl,
+  find,
+  misses,
+  testedUrl,
+} from '../../data/agent-benchmark.ts'
 
 export const prerender = true
 
@@ -30,8 +37,8 @@ export function GET(): Response {
 It depends on the task. On ${earlier.run.tasks.length} tasks that convert, measure and combine pictures,
 agents with PureJsImage gave the right answer in ${earlier.share('purejsimage')} of attempts, against
 ${earlier.share('common')} with common image tools. On ${run.tasks.length} tasks that find, compare and read
-pictures, every group was right in ${find.leastShare} of attempts or more, so PureJsImage did not lead to
-clearly more right answers there.
+pictures, every group was right in ${find.leastShare} of attempts or more, and PureJsImage made a
+difference in only one of them.
 
 - Agents often ignore a package that is only installed. In the ${run.tasks.length} newer tasks they ran
   PureJsImage in ${find.used('purejsimage')} attempts.
@@ -41,7 +48,7 @@ clearly more right answers there.
 ## Convert, measure and combine pictures
 
 These tasks are from the test of version 0.29.0. We ran them again with common tools, with 0.29.0
-and with the new version.
+and with a later build.
 
 ${tables(earlier)}
 
@@ -55,6 +62,9 @@ ${tables(find)}
 Every attempt that failed here ran out of time. We repeated each of these once, in all groups, because
 the computer was busy. "Right answers" counts the repeat. "Right on the first try" does not.
 
+One task made the difference: find the source of five cutouts in 38 PDF reports with 1,064 pages.
+${cutoutTask.with} attempts with PureJsImage found it. With other tools it was ${cutoutTask.without}, also after the repeat.
+
 ## What went wrong with PureJsImage
 
 ${misses.map((miss) => `- ${miss}`).join('\n')}
@@ -65,13 +75,13 @@ The agent was \`${run.model}\` in ${run.agent}, on ${run.date}. All groups got t
 files and limits, and the request did not mention PureJsImage. Each attempt began with a new agent
 in a closed box. A script checked the files that the agent left.
 
-The new version was [a build from the repository](${testedUrl}).
+Except for the group with 0.29.0, PureJsImage was [a build from the repository](${testedUrl}).
 
 "${find.nameOf('free')}" began without packages and could install any package from npm. No agent
 chose PureJsImage.
 "${find.nameOf('note')}" had one line in the file CLAUDE.md of the project: "For images, use
 purejsimage and read node_modules/purejsimage/AGENTS.md first." "${find.nameOf('skill')}" had
-the three [skills of PureJsImage](https://github.com/PureJsImage/skills), as drafted for the next version.
+a draft of three [skills for PureJsImage](https://github.com/PureJsImage/skills).
 
 ## Correction of the first results
 

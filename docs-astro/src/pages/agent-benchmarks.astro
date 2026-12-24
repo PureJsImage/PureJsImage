@@ -1,7 +1,15 @@
 ---
 import AgentRound from '../components/AgentRound.astro'
 import BenchmarkClusterNav from '../components/BenchmarkClusterNav.astro'
-import { earlier, evidenceUrl, find, misses, tested, testedUrl } from '../data/agent-benchmark.ts'
+import {
+  cutoutTask,
+  earlier,
+  evidenceUrl,
+  find,
+  misses,
+  tested,
+  testedUrl,
+} from '../data/agent-benchmark.ts'
 import SiteLayout from '../layouts/SiteLayout.astro'
 
 const { run } = find
@@ -35,8 +43,8 @@ const { run } = find
             It depends on the task. On {earlier.run.tasks.length} tasks that convert, measure and combine
             pictures, agents with PureJsImage gave the right answer in {earlier.share('purejsimage')} of attempts,
             against {earlier.share('common')} with common image tools. On {run.tasks.length} tasks that find,
-            compare and read pictures, every group was right in {find.leastShare} of attempts or more, so
-            PureJsImage did not lead to clearly more right answers there.
+            compare and read pictures, every group was right in {find.leastShare} of attempts or more, and
+            PureJsImage made a difference in only one of them.
           </p>
           <ul>
             <li>Agents often ignore a package that is only installed. In the {run.tasks.length} newer tasks they ran PureJsImage in {find.used('purejsimage')} attempts.</li>
@@ -48,8 +56,8 @@ const { run } = find
         <h2 id="earlier">Convert, measure and combine pictures</h2>
         <p>
           These {earlier.run.tasks.length} tasks are from the test of version 0.29.0. They use web pictures,
-          phone photos and scientific files. We ran them again with common tools, with 0.29.0 and with the
-          new version.
+          phone photos and scientific files. We ran them again with common tools, with 0.29.0 and with a
+          later build.
         </p>
         <AgentRound id="earlier" round={earlier} />
         <p>
@@ -69,6 +77,11 @@ const { run } = find
           Every attempt that failed here ran out of time. We repeated each of these once, in all groups,
           because the computer was busy. “Right answers” counts the repeat. “Right on the first try” does not.
         </p>
+        <p>
+          One task made the difference: find the source of five cutouts in 38 PDF reports with 1,064 pages.
+          {cutoutTask.with} attempts with PureJsImage found it. With other tools it was {cutoutTask.without}, also
+          after the repeat.
+        </p>
 
         <h2 id="misses">What went wrong with PureJsImage</h2>
         <ul>{misses.map((miss) => <li>{miss}</li>)}</ul>
@@ -80,10 +93,10 @@ const { run } = find
           <li>All groups had Node.js and common command-line tools. The packages sharp, jimp, geotiff, utif, pngjs and jpeg-js were installed.</li>
           <li>“{find.nameOf('free')}” began without packages. The agent could install any package from npm. PureJsImage 0.29.0 was there too, and no agent chose it.</li>
           <li>“{find.nameOf('note')}” had one line in the file <code>CLAUDE.md</code> of the project: “For images, use purejsimage and read node_modules/purejsimage/AGENTS.md first.”</li>
-          <li>“{find.nameOf('skill')}” had the three <a href="https://github.com/PureJsImage/skills">skills of PureJsImage</a> in the project, as drafted for the next version. The agent decided if it opened one.</li>
+          <li>“{find.nameOf('skill')}” had a draft of three <a href="https://github.com/PureJsImage/skills">skills for PureJsImage</a> in the project. The agent decided if it opened one.</li>
           <li>Each attempt began with a new agent in a closed box: 3 GB of memory, 4 processor cores, at most 30 minutes and $2. Only the group that could install packages reached the npm registry.</li>
           <li>A script checked the files that the agent left. It compares numbers and pixels with reference results from other software. The agent never saw the checks.</li>
-          <li>The new version was a build from the repository, <a href={testedUrl}>commit {tested}</a>.</li>
+          <li>Except for the group with 0.29.0, PureJsImage was a build from the repository, <a href={testedUrl}>commit {tested}</a>.</li>
           <li>For ten of the earlier tasks the right answer is that the files cannot answer the question, for example when a picture has no scale.</li>
           <li>The cost is what Claude Code reported for each attempt.</li>
         </ul>

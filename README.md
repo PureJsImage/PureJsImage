@@ -107,7 +107,7 @@ We gave a coding agent (Claude Sonnet 5.6) 60 image tasks, twice each. A script 
 | Several steps on one set of files | 70% | 95% |
 | Scientific files | 85% | 100% |
 | Requests that the files cannot answer | 100% | 95% |
-| Find, compare and read pictures | 97% | 100% |
+| Find, compare and read pictures | 95% | 100% |
 | Cost for each right answer | $0.29 | $0.25 |
 
 [Every task, the method and its limits](https://purejsimage.com/agent-benchmarks/)

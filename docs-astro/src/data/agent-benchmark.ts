@@ -9,7 +9,7 @@ const folder = 'https://github.com/PureJsImage/PureJsImage/blob/main/benchmark/a
 export const evidenceUrl =
   'https://github.com/PureJsImage/PureJsImage/blob/main/docs/architecture/image-programs-evidence.md#agent-test-with-40-tasks'
 
-/** The build that the groups with the new version used. */
+/** The build after 0.29.0 that agents used. */
 export const tested = 'f7d799040'
 export const testedUrl = `https://github.com/PureJsImage/PureJsImage/commit/${tested}`
 
@@ -150,7 +150,7 @@ export const earlier = round(
   [
     { id: 'common', name: 'Common tools' },
     { id: 'previous', name: 'With PureJsImage 0.29.0' },
-    { id: 'purejsimage', name: 'With the new version' },
+    { id: 'purejsimage', name: 'With a build after 0.29.0' },
   ],
   [
     { id: 'web', name: 'Web pictures and phone photos' },
@@ -160,11 +160,19 @@ export const earlier = round(
   ],
 )
 
+const cutouts = findRun.attempts.filter((item) => item.task.startsWith('n02'))
+const helped = (item: Attempt) => item.group !== 'common' && item.group !== 'free'
+/** The only new task that some groups never solved, with and without PureJsImage. */
+export const cutoutTask = {
+  with: `${right(cutouts.filter(helped))} of ${cutouts.filter(helped).length}`,
+  without: `${right(cutouts.filter((item) => !helped(item)))} of ${cutouts.filter((item) => !helped(item)).length}`,
+}
+
 /** Each miss of a group with PureJsImage, read from the logs. */
 export const misses: readonly string[] = [
   'Volume in OME-Zarr: one agent imported an internal file of the package and took big-endian numbers for little-endian ones. The other agent used the public functions and got it right.',
   'Two pixel sizes in one microscope file: one agent did not use PureJsImage, took one of the sizes and did not say that they disagree.',
-  'Find, compare and read pictures: two agents did not open PureJsImage, wrote their own search and ran out of time.',
+  'Find, compare and read pictures, first try: two agents did not open PureJsImage, wrote their own search and ran out of time.',
   'Two other agents had the right copies from PureJsImage after half a minute. They then searched again for each of the other files until the time was over. The guide in the package now says that this is not needed.',
   'Three agents had found every picture that was there. They ran out of time while they looked for one more that is in none of the files.',
 ]

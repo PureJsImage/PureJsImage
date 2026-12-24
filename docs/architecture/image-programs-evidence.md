@@ -121,17 +121,17 @@ often. Do not quote those numbers. On 23 December 2026 all 40 tasks ran again in
 
 | | Common tools | With 0.29.0 | With the new version |
 | --- | ---: | ---: | ---: |
-| Right | 63 of 80 (79%) | 75 of 79 (95%) | 78 of 80 (98%) |
-| Right on the first try | 63 of 80 | 75 of 79 | 78 of 80 |
+| Right | 63 of 80 (79%) | 76 of 80 (95%) | 78 of 80 (98%) |
+| Right on the first try | 63 of 80 | 75 of 80 | 78 of 80 |
 | Wrong | 3 | 2 | 2 |
 | No answer | 14 | 2 | 0 |
 | Cost for each right answer | $0.28 | $0.25 | $0.24 |
-| Output tokens | 10.2k | 8.5k | 8.7k |
-| Steps | 13.0 | 15.3 | 15.3 |
-| Ran our code | - | 41 of 79 | 42 of 80 |
+| Output tokens | 10.2k | 8.6k | 8.7k |
+| Steps | 13.0 | 15.4 | 15.3 |
+| Ran our code | - | 42 of 80 | 42 of 80 |
 
 - The MAR345 bug and the CT slices in HTJ2K, which caused four of the five misses with 0.29.0, are fixed. The fifth
-  attempt ran out of time with right files.
+  attempt had right files and ran out of time. Its repeat was right.
 - One miss with the new version imported an internal Zarr file of the package. The other never used the package.
 - The groups ran at different hours on a busy computer, so their times are not compared.
 
@@ -142,17 +142,19 @@ The same day, box and model, with 20 new tasks and two attempts for each group.
 
 | | Common tools | Any npm package | Our package | One line in the notes | Three skills |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Right | 38 of 39 (97%) | 38 of 40 (95%) | 38 of 38 (100%) | 38 of 38 (100%) | 37 of 37 (100%) |
-| Right on the first try | 36 of 39 | 37 of 40 | 38 of 38 | 38 of 38 | 37 of 37 |
+| Right | 38 of 40 (95%) | 38 of 40 (95%) | 40 of 40 (100%) | 39 of 39 (100%) | 40 of 40 (100%) |
+| Right on the first try | 36 of 40 | 37 of 40 | 38 of 40 | 38 of 39 | 37 of 40 |
 | Wrong | 0 | 0 | 0 | 0 | 0 |
-| No answer | 1 | 2 | 0 | 0 | 0 |
+| No answer | 2 | 2 | 0 | 0 | 0 |
 | Cost for each right answer | $0.30 | $0.28 | $0.29 | $0.25 | $0.26 |
-| Output tokens | 10.6k | 10.2k | 9.1k | 7.1k | 6.9k |
-| Steps | 20.1 | 21.0 | 21.8 | 16.7 | 20.1 |
-| Ran our code | - | 0 of 40 | 12 of 38 | 37 of 38 | 35 of 37 |
+| Output tokens | 10.6k | 10.2k | 9.2k | 7.2k | 6.7k |
+| Steps | 20.1 | 21.0 | 21.7 | 17.0 | 20.4 |
+| Ran our code | - | 0 of 40 | 12 of 40 | 38 of 39 | 38 of 40 |
 
-- These tasks do not separate the groups by right answers. Every failure ran out of 30 minutes. Such an attempt was
+- These tasks hardly separate the groups by right answers. Every failure ran out of 30 minutes. Such an attempt was
   repeated once, in every group, because the computer was busy.
+- One task was solved only with our package: find five cutouts in 38 PDF reports with 1,064 pages. 5 of 5 attempts with it were
+  right, and 0 of 4 without it.
 - Installing the package changes little, because most agents never open it. With one line in the notes or with a
   skill they do, and they write fewer tokens.
 - Agents that could install anything never chose PureJsImage. They took `sharp` most often.

@@ -161,6 +161,7 @@
     {"group": "previous", "task": "o12-moving", "attempt": 2, "result": "correct", "used": true, "dollars": 0.295, "inputTokens": 515371, "outputTokens": 9293, "turns": 15, "seconds": 95},
     {"group": "previous", "task": "o18-damaged", "attempt": 1, "result": "correct", "used": false, "dollars": 0.473, "inputTokens": 746234, "outputTokens": 21775, "turns": 26, "seconds": 225},
     {"group": "previous", "task": "o18-damaged", "attempt": 2, "result": "correct", "used": false, "dollars": 0.295, "inputTokens": 290046, "outputTokens": 15464, "turns": 15, "seconds": 117},
+    {"group": "previous", "task": "o22-avif", "attempt": 1, "result": "correct", "used": true, "dollars": 0.427, "inputTokens": 942219, "outputTokens": 17051, "turns": 29, "seconds": 202, "repeated": true},
     {"group": "previous", "task": "o22-avif", "attempt": 2, "result": "correct", "used": true, "dollars": 0.38, "inputTokens": 817358, "outputTokens": 14066, "turns": 30, "seconds": 168},
     {"group": "previous", "task": "o24-small", "attempt": 1, "result": "correct", "used": true, "dollars": 0.33, "inputTokens": 696662, "outputTokens": 10260, "turns": 30, "seconds": 1201},
     {"group": "previous", "task": "o24-small", "attempt": 2, "result": "correct", "used": true, "dollars": 0.234, "inputTokens": 475032, "outputTokens": 6588, "turns": 20, "seconds": 404},
