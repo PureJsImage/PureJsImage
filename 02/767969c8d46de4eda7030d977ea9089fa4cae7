@@ -1,0 +1,31 @@
+src/pdf-pages/fonts/index.ts
+  s_aa06af2361168f::t_9e9c29eb5455f3 19,59-60,214,325,380,444,470-484,529
+src/pdf-pages/fonts/letters.ts
+  s_aa06af2361168f::t_166a3359245740 1-168
+src/pdf-pages/fonts/looks.ts
+  s_aa06af2361168f::t_e23b8678ba0f92 1-173
+src/pdf-pages/fonts/orders.ts
+  s_aa06af2361168f::t_9cb08632ae022f 1-72
+src/pdf-pages/fonts/procedure.ts
+  s_aa06af2361168f::t_7a54409d9dfad7 1-79
+src/pdf-pages/fonts/shape.ts
+  s_aa06af2361168f::t_8a23b4d4032efc 1-99
+src/pdf-pages/text.ts
+  s_aa06af2361168f::t_837a9fc71c92b8 6-8,27-28,153,156,174-175,202,212-240,246
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "02767969c8d46de4eda7030d977ea9089fa4cae7",
+  "prompts": {},
+  "sessions": {
+    "s_aa06af2361168f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "890c9e25-1dd2-43d9-84cc-6d850ad8c09b",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
