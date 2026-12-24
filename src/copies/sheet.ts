@@ -9,6 +9,8 @@ import type { Question } from './address.ts'
 import { position } from './closer.ts'
 import type { CopyFile, CopyReport, Place } from './types.ts'
 
+export { withGroupSheet } from './group-sheet.ts'
+
 /** Opens a picture of the report again. */
 export type Open<T> = (file: T, options: SelectionOptions) => Promise<Source>
 

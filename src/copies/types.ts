@@ -10,8 +10,8 @@ export interface CopyOptions extends AbortOptions {
   /** Only with `of`. Candidates to check, from 1 to 1024. Without it, a search can stop early. */
   maxChecks?: number
   /**
-   * Only with `of`. Also draw a PNG with the picture, each place where it occurs, turned and scaled
-   * to match, and the difference. It shows the first 20 places.
+   * Also draw a PNG. With `of` it shows the picture, each place where it occurs, turned and scaled
+   * to match, and the difference, for the first 20 places. Without it, it shows the groups.
    */
   sheet?: boolean
   onProgress?: (event: {
@@ -124,7 +124,7 @@ export interface CopyReport<T = string> {
   unchecked: number
   /** What else can explain a missing copy, and what to set to search further. */
   notes: string[]
-  /** With `sheet: true`, when a place was found. */
+  /** With `sheet: true`, when a place or a group was found. */
   sheet?: SheetPicture
   /** Files whose facts came from the index, with those that could not be read the last time either. */
   reused: number

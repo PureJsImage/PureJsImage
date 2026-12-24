@@ -148,12 +148,57 @@ it('updates a folder index, reports failures and makes a sheet', async () => {
     await rm(path('b.png'))
     await expect(ask('--max-checks', '5')).rejects.toThrow('--of PICTURE')
     await expect(findCopies(path('a.png'))).rejects.toThrow('This path is a file')
-    expect((await (await library.open(await readFile(path('out.png')))).metadata()).width).toBe(320)
+    // Two pictures side by side, as large as a sheet shows them.
+    const drawn = await (await library.open(await readFile(path('out.png')))).metadata()
+    expect([drawn.width, drawn.height]).toEqual([434, 250])
     await writeFile(path('a.png'), await photo(texture(7)).png().toBuffer({}))
     expect((await findCopies(folder, { index })).groups).toEqual([])
   } finally {
     await rm(folder, { recursive: true, force: true })
   }
+})
+it('draws the groups in color with the same call in Node and a browser', async () => {
+  const made = async (seed: number, red: number) => {
+    const data = new Uint8Array(144 * 128 * 3)
+    for (const [i, value] of texture(seed).entries()) data.set([red, value, value], i * 3)
+    return library.fromRaw(data, { width: 144, height: 128, format: 'rgb8' }).png().toBuffer({})
+  }
+  const [one, two] = [await made(8, 255), await made(9, 0)]
+  const list = [
+    named('folder/a.png', one),
+    named('b.png', one),
+    named('c.png', two),
+    named('d.png', two),
+    named('alone.png', await made(10, 90)),
+  ]
+  const report = await findCopies(list, { sheet: true })
+  expect(report.groups.map((group) => group.names)).toEqual([
+    ['b.png', 'folder/a.png'],
+    ['c.png', 'd.png'],
+  ])
+  const { sheet } = report
+  if (!sheet) throw Error('No sheet')
+  const { data, width, height } = await (await library.open(sheet.bytes)).toRaw()
+  expect([sheet.width, sheet.height]).toEqual([width, height])
+  // The picture that has no copy is not on the sheet.
+  // Each group has its own row. This is the red of one pixel in each picture.
+  const cells = [0, 1, 2, 3].map((i) => {
+    const [x, y] = [110 + (i % 2) * 214, 124 + Math.floor(i / 2) * 226]
+    return data[(y * width + x) * 3]
+  })
+  expect(cells).toEqual([255, 255, 0, 0])
+  const other = (await browserCopies(list, { sheet: true })).sheet
+  if (!other) throw Error('No sheet')
+  expect((await (await library.open(other.bytes)).toRaw()).data).toEqual(data)
+  expect((await findCopies(list.slice(3), { sheet: true })).sheet).toBeUndefined()
+})
+it('says when a sheet has no room for all pictures', async () => {
+  const picture = await photo(texture(8)).png().toBuffer({})
+  const list = Array.from({ length: 200 }, (_, i) => named(`${i}.png`, picture))
+  const { sheet, notes, groups } = await findCopies(list, { sheet: true })
+  expect(groups[0]?.names).toHaveLength(200)
+  expect(Math.max(sheet?.width ?? 0, sheet?.height ?? 0)).toBeLessThanOrEqual(1568)
+  expect(notes.join()).toMatch(/The sheet shows the first \d+ of 200 pictures in groups\./u)
 })
 it('gives addresses that open from any directory, for every picture in a report', async () => {
   const root = await mkdtemp(join(tmpdir(), 'copies-'))

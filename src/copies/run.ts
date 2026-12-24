@@ -61,8 +61,6 @@ export function checkInput(files: unknown, options: CopyOptions & { of?: unknown
     )
   if (options.sheet !== undefined && typeof options.sheet !== 'boolean')
     throw invalidInput('Set "sheet" to true or false.')
-  if (options.sheet && options.of === undefined)
-    throw invalidInput('Use sheet together with "of". It shows each place of that one picture.')
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > 65_536)
     throw invalidInput('Set maxEntriesPerFile to an integer from 1 to 65536.')
   if (options.signal !== undefined && !(options.signal instanceof AbortSignal))
@@ -446,5 +444,5 @@ async function scanInputs(
     catalog.inventory = inventory
     await commit(store, catalog, options.signal)
   }
-  return { report, cache: { entries }, nothing: nothingFound(catalog) }
+  return { report, nothing: nothingFound(catalog) }
 }

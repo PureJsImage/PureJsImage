@@ -3,50 +3,7 @@ import { commandArguments, onceEach } from '../cli/arguments.ts'
 import { checkNewFile, writeFiles } from '../cli/files.ts'
 import { invalidInput } from '../errors.ts'
 import { indexArgument } from '../inspect/cli.ts'
-import { previewLibrary } from '../inspect/preview.ts'
-import { reduce } from '../locate/features.ts'
-import { nodePlatform } from '../node-platform.ts'
-import { scan } from './node.ts'
-import { whole } from './pack.ts'
-import type { Entry } from './types.ts'
-
-async function sheet(
-  groups: readonly { names: string[] }[],
-  entries: Entry[],
-  signal: AbortSignal,
-) {
-  const pictures = new Map(entries.map((e) => [e.facts.name, e.gray]))
-  const columns = Math.min(8, Math.max(1, ...groups.map((g) => g.names.length)))
-  const rows = Math.max(
-    1,
-    groups.reduce((n, g) => n + Math.ceil(g.names.length / columns), 0),
-  )
-  const side = Math.min(160, Math.floor(Math.sqrt(16000000 / (rows * columns))))
-  const width = side * columns,
-    height = side * rows
-  const data = new Uint8Array(width * height)
-  let row = 0
-  for (const [i, group] of groups.entries()) {
-    const next = row + Math.ceil(group.names.length / columns)
-    data.fill(i % 2 ? 80 : 30, row * side * width, next * side * width)
-    for (const [j, file] of group.names.entries()) {
-      signal.throwIfAborted()
-      const gray = pictures.get(file)
-      if (!gray) continue
-      const p = reduce(whole(gray), side - 6)
-      const x = (j % columns) * side + Math.floor((side - p.width) / 2)
-      const y = (row + Math.floor(j / columns)) * side + Math.floor((side - p.height) / 2)
-      for (let k = 0; k < p.height; k++)
-        data.set(p.data.subarray(k * p.width, (k + 1) * p.width), (y + k) * width + x)
-    }
-    row = next
-  }
-  const library = await previewLibrary(nodePlatform, 'png')
-  return library
-    .fromRaw(data, { width, height, format: 'gray8', ownership: 'borrow' })
-    .png()
-    .toBuffer({ signal })
-}
+import { findCopies } from './node.ts'
 
 export async function copiesCommand(args: string[], signal: AbortSignal) {
   const { values, positionals, tokens } = commandArguments('copies', args, {
@@ -77,7 +34,7 @@ export async function copiesCommand(args: string[], signal: AbortSignal) {
   let told = start,
     waiting = false
   let reading: number | undefined, searching: number | undefined
-  const { cache, report } = await scan(folder, {
+  const report = await findCopies(folder, {
     signal,
     onProgress({ phase, completed, total, entries, page, file, waiting: busy }) {
       const now = performance.now()
@@ -104,7 +61,8 @@ export async function copiesCommand(args: string[], signal: AbortSignal) {
       )
     },
     ...(index !== undefined ? { index } : {}),
-    ...(of !== undefined ? { of, sheet: path !== undefined } : {}),
+    ...(of !== undefined ? { of } : {}),
+    sheet: path !== undefined,
     ...(checks !== undefined ? { maxChecks: indexArgument(checks, '--max-checks') } : {}),
     ...(entries !== undefined
       ? { maxEntriesPerFile: indexArgument(entries, '--max-entries') }
@@ -121,7 +79,7 @@ export async function copiesCommand(args: string[], signal: AbortSignal) {
       )
     }
   }
-  const { sheet: places, ...facts } = report
+  const { sheet, ...facts } = report
   if (path === undefined) {
     const shown =
       of === undefined
@@ -131,12 +89,14 @@ export async function copiesCommand(args: string[], signal: AbortSignal) {
       ? { ...facts, notes: [...facts.notes, `Use --sheet NEW.png to see ${shown}.`] }
       : facts
   }
-  if (of !== undefined && !places)
+  if (!sheet)
     return {
       ...facts,
-      notes: [...facts.notes, 'There is no place to show, so no sheet was written.'],
+      notes: [
+        ...facts.notes,
+        `There is no ${of === undefined ? 'group' : 'place'} to show, so no sheet was written.`,
+      ],
     }
-  const data = places?.bytes ?? (await sheet(report.groups, cache.entries, signal))
-  await writeFiles([{ path, data }], signal)
+  await writeFiles([{ path, data: sheet.bytes }], signal)
   return { ...facts, sheet: path }
 }

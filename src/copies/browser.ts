@@ -1,7 +1,7 @@
 import { invalidInput } from '../errors.ts'
 import { browserFormats } from '../inspect/browser-formats.ts'
 import type { FormatPlatform } from '../inspect/formats.ts'
-import { inspectionInput, namedInput, sourceFor } from '../inspect/source.ts'
+import { namedInput, sourceFor } from '../inspect/source.ts'
 import type { ImageInput } from '../source.ts'
 import { IncrementalSha256 } from '../source-identity.ts'
 import { type Question, reopen, split } from './address.ts'
@@ -17,6 +17,7 @@ import {
   run,
   select,
 } from './run.ts'
+import type { Open } from './sheet.ts'
 import { ask, type Snapshot } from './snapshot.ts'
 import type { CopyOptions } from './types.ts'
 
@@ -77,9 +78,13 @@ export async function findCopiesWith(
       if (!input) throw invalidInput('A selected file is missing. Choose the files again.')
       return input
     })
-    if (!query || !options.sheet) return made
-    const { withSheet } = await import('./sheet.ts')
-    return withSheet(made, query, inspectionInput, platform, options.signal)
+    if (!options.sheet) return made
+    const { withGroupSheet, withSheet } = await import('./sheet.ts')
+    // The files were checked before, so none of them is a web address.
+    const open: Open<ImageInput> = async (input, options) => ({ input, options })
+    return query
+      ? withSheet(made, query, open, platform, options.signal)
+      : withGroupSheet(made, open, platform, options.signal)
   }
   async function collect(store: Store) {
     // Arrays and FileLists can be walked again if their stamps changed.

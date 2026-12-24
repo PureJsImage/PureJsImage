@@ -116,7 +116,7 @@ const usage = {
       'purejsimage copies papers --of figure.png --index papers.index',
     ],
     result:
-      'Print file facts, links, groups and failures. Every picture is compared with all the others. Reuse the index for this folder. A stopped run goes on from its index. Progress goes to stderr. Each group starts on a new row of the sheet. With --of, print places: the file, the page or figure in it, and the box. The sheet then shows PICTURE, each place turned and scaled to match, and the difference. Read notes for candidates that were not checked.',
+      'Print file facts, links, groups and failures. Every picture is compared with all the others. Reuse the index for this folder. A stopped run goes on from its index. Progress goes to stderr. The sheet shows the groups with their numbers and names. With --of, print places: the file, the page or figure in it, and the box. The sheet then shows PICTURE, each place turned and scaled to match, and the difference. Read notes for candidates that were not checked.',
   },
   locate: {
     line: 'locate PART WHOLE: find one picture in another',
