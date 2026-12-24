@@ -19,6 +19,22 @@ function plain(pic: Picture, x: number, count: number, paint: number) {
   const upright = !b && !c
   const columns = new Float64Array(count)
   if (upright) for (let i = 0; i < count; i++) columns[i] = across(x + i + 0.5, 0)
+  if (upright && !smooth) {
+    const cells = Int32Array.from(columns, Math.floor)
+    return (y: number, line: Int32Array) => {
+      const start = Math.floor(down(0, y)) * width
+      for (let i = 0; i < count; i++) {
+        const at = start + Number(cells[i]),
+          k = at * 3
+        line[i] = stencil
+          ? (Number(pixels[k]) << 24) | paint
+          : ((alpha ? Number(alpha[at]) : 255) << 24) |
+            (Number(pixels[k]) << 16) |
+            (Number(pixels[k + 1]) << 8) |
+            Number(pixels[k + 2])
+      }
+    }
+  }
   return (y: number, line: Int32Array) => {
     let v = upright ? down(0, y) : 0
     for (let i = 0; i < count; i++) {

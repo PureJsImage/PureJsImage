@@ -10,10 +10,10 @@ import {
   withOpacity,
 } from '../readers/pdf/pixels.ts'
 import { reduceRows } from '../readers/pdf/reduced.ts'
-import { canReadRows, openRows } from '../readers/pdf/rows.ts'
+import { canReadRows, openRows, samples } from '../readers/pdf/rows.ts'
 import { bad, bound, type Dict, type Stream, stream } from '../readers/pdf/syntax.ts'
 import { inverse, type Room } from './path.ts'
-import { type Samples, shrink, shrinkBits, shrinkExactly } from './shrink.ts'
+import { cells, type Samples, shrink, shrinkBits, shrinkExactly } from './shrink.ts'
 
 export interface Picture extends Samples {
   back: Matrix
@@ -33,45 +33,66 @@ async function averageRows(
   room: Room,
 ) {
   const { width, height } = fig
-  const columns = edges & 1 && width % w !== 0 ? w + 1 : w
+  const columns = cells(w, width, edges & 1),
+    rows = cells(h, height, 0)
   bound(3 * width + 24 * w <= Math.min(room.left, 4 << 20))
-  const samples = await openRows(file, fig, false)
-  const sums = new Float64Array(3 * w)
+  // Plain gray samples, such as those of a mask, need one sum and no RGB copy.
+  const { dict } = fig.source
+  const space = await spaceOf(file, dict, fig.resources)
+  const channels =
+    space.kind === 'gray' && !space.profile && fig.bits === 8 && !fig.stencil && !dict.has('Decode')
+      ? 1
+      : 3
+  const { signal } = file.budget.turns
+  const plain = channels === 1 ? await samples(file, fig, true, undefined, true) : undefined
+  const colors = plain ? undefined : await openRows(file, fig, false)
+  const sums = new Float64Array(channels * w)
   const pixels = new Uint8Array(w * h * 3)
   try {
     for (let j = 0, p = 0; j < h; j++) {
-      const top = Math.floor((j * height) / h),
-        bottom = Math.floor(((j + 1) * height) / h)
+      const top = Number(rows[j]),
+        bottom = Number(rows[j + 1])
       sums.fill(0)
       for (let y = top; y < bottom; y++) {
         if (file.budget.turns.due) await file.budget.turns.next()
-        const row = await samples.read(0, y, width, 1, file.budget.turns.signal)
-        for (let i = 0, k = 0; i < w; i++) {
-          const end = 3 * (i + 1 === w ? width : Math.floor(((i + 1) * width) / columns))
-          let r = 0,
-            g = 0,
-            b = 0
-          while (k < end) {
-            r += Number(row[k++])
-            g += Number(row[k++])
-            b += Number(row[k++])
-          }
-          sums[i * 3] = Number(sums[i * 3]) + r
-          sums[i * 3 + 1] = Number(sums[i * 3 + 1]) + g
-          sums[i * 3 + 2] = Number(sums[i * 3 + 2]) + b
-        }
+        const row =
+          (await plain?.read(0, y, width, 1, undefined, signal)) ??
+          (await colors?.read(0, y, width, 1, signal)) ??
+          bad()
+        addRow(row, columns, sums, channels)
       }
-      for (let i = 0, left = 0; i < w; i++) {
-        const right = i + 1 === w ? width : Math.floor(((i + 1) * width) / columns)
-        const count = (bottom - top) * (right - left)
-        for (let c = 0; c < 3; c++) pixels[p++] = Number(sums[3 * i + c]) / count
-        left = right
+      for (let i = 0; i < w; i++) {
+        const count = (bottom - top) * (Number(columns[i + 1]) - Number(columns[i]))
+        for (let c = 0; c < 3; c++)
+          pixels[p++] = Number(sums[channels * i + (channels === 1 ? 0 : c)]) / count
       }
     }
   } finally {
-    await samples.close()
+    await plain?.close()
+    await colors?.close()
   }
   return pixels
+}
+function addRow(row: Uint8Array, columns: Int32Array, sums: Float64Array, channels: number) {
+  for (let i = 0, k = 0; i + 1 < columns.length; i++) {
+    const end = channels * Number(columns[i + 1])
+    let r = 0,
+      g = 0,
+      b = 0
+    if (channels === 1) {
+      while (k < end) r += Number(row[k++])
+      sums[i] = Number(sums[i]) + r
+      continue
+    }
+    while (k < end) {
+      r += Number(row[k++])
+      g += Number(row[k++])
+      b += Number(row[k++])
+    }
+    sums[i * 3] = Number(sums[i * 3]) + r
+    sums[i * 3 + 1] = Number(sums[i * 3 + 1]) + g
+    sums[i * 3 + 2] = Number(sums[i * 3 + 2]) + b
+  }
 }
 export async function loadPicture(
   file: File,
@@ -206,7 +227,7 @@ export async function loadPicture(
   const sw = Math.ceil(width / scale),
     sh = Math.ceil(height / scale)
   bound(sw * sh * 3 <= room.left + 4 * w * h)
-  const samples =
+  const pixels =
     rows && scale > 1
       ? {
           pixels: await reduceRows(
@@ -221,7 +242,7 @@ export async function loadPicture(
       : masked(fig)
         ? await withOpacity(file, fig, scale)
         : await decode(file, fig, false, scale)
-  const src = { ...samples, width: sw, height: sh }
+  const src = { ...pixels, width: sw, height: sh }
   return {
     ...(sw > w || sh > h
       ? fractional

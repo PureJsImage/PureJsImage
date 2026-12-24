@@ -56,14 +56,14 @@ export function put(s: Surface, p: number, rgb: number, a: number, f: number, mo
     g += weight * (((mix >> 8) & 255) - g)
     b += weight * ((mix & 255) - b)
   }
-  const old = (s.alpha?.[p] ?? 255) * (1 - (s.knockout ? f : a))
+  const { rgb: dst, alpha, shape } = s
+  const old = (alpha ? Number(alpha[p]) : 255) * (1 - (s.knockout ? f : a))
   const total = old + 255 * a
-  if (s.shape && s.alpha) {
-    s.shape[p] = Math.round(255 * f + Number(s.shape[p]) * (1 - f))
-    s.alpha[p] = Math.round(total)
+  if (shape && alpha) {
+    shape[p] = Math.round(255 * f + Number(shape[p]) * (1 - f))
+    alpha[p] = Math.round(total)
   }
   if (!total) return
-  const dst = s.rgb
   dst[i] = Math.round((Number(dst[i]) * old + r * 255 * a) / total)
   dst[i + 1] = Math.round((Number(dst[i + 1]) * old + g * 255 * a) / total)
   dst[i + 2] = Math.round((Number(dst[i + 2]) * old + b * 255 * a) / total)
@@ -106,6 +106,66 @@ export function group(marks: Mark[], isolated: boolean, knockout: boolean): Grou
     knockout,
     scratch: (alone ? 5 : 9) + scratch(marks),
     ...(marks.length && { extent: box }),
+  }
+}
+
+const parts = Float64Array.from({ length: 256 }, (_, i) => i / 255)
+/** Put a finished group onto its parent. Most of a group is often empty or solid. */
+function paste(
+  { rgb, alpha, shape }: Target,
+  box: Area,
+  dst: Surface,
+  mask: Uint8Array,
+  clip: Uint8Array | undefined,
+  opacity: number,
+  blend: number,
+) {
+  const { area } = dst
+  for (let y = 0, k = 0; y < box.height; y++) {
+    let p = (box.y + y - area.y) * area.width + box.x - area.x
+    for (let x = 0; x < box.width; x++, k++, p++) {
+      if (!mask[k] || (!shape[k] && !alpha[k])) continue
+      let f = Number(parts[Number(mask[k])])
+      if (clip) f *= Number(parts[Number(clip[k])])
+      const a = f * opacity * Number(parts[Number(alpha[k])])
+      f *= Number(parts[Number(shape[k])])
+      const color =
+        (Number(rgb[3 * k]) << 16) | (Number(rgb[3 * k + 1]) << 8) | Number(rgb[3 * k + 2])
+      put(dst, p, color, a, f, blend)
+    }
+  }
+}
+
+/** Draw a color or a picture that has no soft mask. */
+function stamp(
+  m: Mark,
+  box: Area,
+  dst: Surface,
+  mask: Uint8Array,
+  clip: Uint8Array | undefined,
+  rows: ((y: number) => Int32Array) | undefined,
+) {
+  const { area } = dst
+  const { color, opacity, blend = 0, picture } = m
+  const solid = !m.ais && !picture?.stencil
+  for (let y = 0, k = 0; y < box.height; y++) {
+    const line = rows?.(box.y + y)
+    let p = (box.y + y - area.y) * area.width + box.x - area.x
+    for (let x = 0; x < box.width; x++, k++, p++) {
+      if (!mask[k]) continue
+      let f = Number(parts[Number(mask[k])])
+      if (clip) f *= Number(parts[Number(clip[k])])
+      let a = f * opacity
+      if (m.ais) f *= opacity
+      let rgb = color
+      if (line) {
+        rgb = Number(line[x])
+        const cover = Number(parts[rgb >>> 24])
+        a *= cover
+        if (!solid) f *= cover
+      }
+      put(dst, p, rgb, a, f, blend)
+    }
   }
 }
 
@@ -182,7 +242,15 @@ export class Painter {
     const src = group ? this.layer(group, box, space, dst, undefined, m.shape) : undefined
     const clipped = m.clip && clipBand(scanner, m.clip, box, mask, clip)
     scanner.scan(m.shape, box, mask)
+    if (src && !soft && !ais && !picture) {
+      paste(src, box, dst, mask, clipped ? clip : undefined, opacity, blend)
+      return
+    }
     const rows = picture && pictureRows(picture, box.x, box.width, m.color)
+    if (!src && !soft) {
+      stamp(m, box, dst, mask, clipped ? clip : undefined, rows)
+      return
+    }
     const bg = soft?.background ?? 0,
       dark = 0.3 * (bg >> 16) + 0.59 * ((bg >> 8) & 255) + 0.11 * (bg & 255)
     const at = sm?.area
