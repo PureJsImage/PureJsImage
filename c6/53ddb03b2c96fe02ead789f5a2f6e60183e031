@@ -1,0 +1,35 @@
+.agents/skills/release-purejsimage/SKILL.md
+  s_aa06af2361168f::t_13de8a31f5a6a5 87-88
+docs/integrations.md
+  s_aa06af2361168f::t_24dcb43a31d6e1 200,209,216-218
+package-lock.json
+  s_aa06af2361168f::t_b8b19baae386b5 19336,19948
+package.json
+  s_aa06af2361168f::t_b699886c989519 495
+packages/ai-sdk/README.md
+  s_aa06af2361168f::t_899f7521e448e6 168
+packages/ai-sdk/package.json
+  s_aa06af2361168f::t_09a573ba1e5b40 58
+packages/pi/README.md
+  s_aa06af2361168f::t_b9e5f490fc80e1 117
+packages/pi/package.json
+  s_aa06af2361168f::t_03ab0aa3f23289 58
+scripts/integration-status.ts
+  s_aa06af2361168f::t_affe1e3239d4ab 1-61
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c653ddb03b2c96fe02ead789f5a2f6e60183e031",
+  "prompts": {},
+  "sessions": {
+    "s_aa06af2361168f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "890c9e25-1dd2-43d9-84cc-6d850ad8c09b",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
