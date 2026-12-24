@@ -20,6 +20,8 @@ export const integrations: readonly Chapter[] = [
           { href: '/integrations/webpack/', label: 'Set a JPEG size limit in webpack' },
           { href: '/integrations/vite/', label: 'Compress JPEGs during a Vite build' },
           { href: '/integrations/astro/', label: 'Serve JPEG thumbnails on demand in Astro' },
+          { href: '/integrations/pi/', label: 'Let the Pi agent look at TIFF, PDF and PSD files' },
+          { href: '/integrations/ai-sdk/', label: 'Show images and PDF pages with the AI SDK' },
         ],
       },
       {

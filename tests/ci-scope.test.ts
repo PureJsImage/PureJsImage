@@ -32,8 +32,10 @@ describe('CI on pull requests and pushes', () => {
   })
   it('selects the other checks for the files that they use', () => {
     const checks = (path: string) => [...otherChecks([path]).reasons.keys()]
-    for (const path of ['docs/pdf.md', 'src/readers/pdf/pages.ts', 'benchmark/README.md'])
+    for (const path of ['docs/pdf.md', 'src/svg/layers.ts', 'benchmark/README.md'])
       expect(checks(path)).toEqual([])
+    // The tools for agents draw and search PDF pages.
+    expect(checks('src/readers/pdf/pages.ts')).toEqual(['Integrations'])
     expect(checks('src/codecs/webp-lossless.ts')).toEqual([
       'Imazen webp',
       'Imazen tiff',
