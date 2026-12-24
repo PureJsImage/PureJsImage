@@ -1,0 +1,25 @@
+.github/workflows/sandboxes.yml
+  s_aa06af2361168f::t_827acf31d30b90 96-124
+docs-astro/src/pages/guides/offline-install.astro
+  s_aa06af2361168f::t_e2f413dce505e3 10,27,85,111-114
+docs/offline-install.md
+  s_aa06af2361168f::t_4193d6cf1269e0 18,61,66-67,76
+sandboxes/vercel/Dockerfile
+  s_aa06af2361168f::t_ae3df24711584d 1-13
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c8fc756395fed9131478cdddd73b309942617548",
+  "prompts": {},
+  "sessions": {
+    "s_aa06af2361168f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "890c9e25-1dd2-43d9-84cc-6d850ad8c09b",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
