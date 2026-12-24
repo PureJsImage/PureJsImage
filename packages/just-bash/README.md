@@ -50,7 +50,7 @@ console.log(stdout)
 | `purejsimage text report.pdf --page 5` | Read the text of a PDF page. `--json` adds pixel positions |
 | `purejsimage convert photo.tif photo.webp --width 1024 --max-bytes 100000` | Another format, size or byte limit |
 
-Flags, JSON answers and exit codes are the same as in the [command line](https://purejsimage.com/docs/) of PureJsImage. The
+Flags, JSON answers and exit codes are the same as in the [command line](https://purejsimage.com/cli/) of PureJsImage. The
 [formats](https://purejsimage.com/scientific-formats/) include JPEG, PNG, WebP, AVIF, JPEG XL, TIFF, PSD, PDF, DICOM and FITS.
 HEIC pictures do not open here. `purejsimage --help` lists the commands in 6 lines, and `purejsimage view --help` shows the flags of one command.
 
@@ -171,11 +171,11 @@ const { stdout, stderr, exitCode } = await runCommand(['view', 'plan.tif'], {
 
 ## Speed
 
-On Node.js the first `inspect` of a 24-megapixel JPEG took 80 ms, and `view` of it 1.0 s. `view` of a page of a PDF took 1.5 s,
-and the process needed 190 MB at most, 85 MB more than for `ls`. Another program used the same computer at the time.
+On Node.js 26 the first `inspect` of a 24-megapixel JPEG took 75 ms, and `view` of it 1.8 s. `view` of a PDF page took 1.6 s, and
+the process needed 188 MB at most. With only `ls` it needed 105 MB. Other programs used the computer at the time.
 
-just-bash protects `Math` while a script runs, and this makes `view` of that JPEG take 1.7 s and not 1.0 s. If you trust the
-other commands in your shell, you can leave out this part of the protection:
+just-bash protects `Math` while a script runs, which slows the work on pixels. Without this part `view` of the JPEG took 1.0 s.
+If you trust the other commands in your shell, you can turn it off:
 
 ```js
 new Bash({
