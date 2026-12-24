@@ -159,7 +159,7 @@ The same day, box and model, with 20 new tasks and two attempts for each group.
   skill they do, and they write fewer tokens.
 - Agents that could install anything never chose PureJsImage. They took `sharp` most often.
 - Two agents had the right groups from `findCopies` after half a minute, then searched again for each file without a
-  group. The guide now says that groups already compare every pair.
+  group. The guide now says to group a folder once and to search again only for single crops.
 - An empty answer still costs time. Agents that had every picture went on to look for one that is in none of the files.
 
 ### All 40 tasks with 0.29.0

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { seed } from '../pairs.ts'
@@ -66,10 +66,16 @@ export function wrongInputs(inputs: Inputs): string[] {
   }
   for (const entry of pinned.files) {
     const path = join(inputs.files, entry.file)
-    if (!existsSync(path)) wrong.push(`${path} is missing.`)
-    else if (
-      statSync(path).size !== entry.bytes ||
-      createHash('sha256').update(readFileSync(path)).digest('hex') !== entry.sha256
+    let bytes: Uint8Array
+    try {
+      bytes = readFileSync(path)
+    } catch {
+      wrong.push(`${path} is missing or cannot be read.`)
+      continue
+    }
+    if (
+      bytes.length !== entry.bytes ||
+      createHash('sha256').update(bytes).digest('hex') !== entry.sha256
     )
       wrong.push(`${path} has other bytes than the file in sources.json.`)
   }

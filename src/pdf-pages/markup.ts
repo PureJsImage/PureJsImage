@@ -119,6 +119,29 @@ function ending(
   drawPath(a, path, line, fill)
 }
 
+const named = new Map([
+  ['amp', '&'],
+  ['lt', '<'],
+  ['gt', '>'],
+  ['quot', '"'],
+  ['apos', "'"],
+  ['nbsp', ' '],
+])
+
+/** The text between the tags, read once from start to end. `&lt;b&gt;` gives the text `<b>`. */
+function plain(text: string) {
+  let out = ''
+  const parts = /<(br\b|\/p\b)?[^<>]*>|&(?:(\w+)|#(\d+)|#x([\da-f]+));|[^<&]+|[<&]/giu
+  for (const [part, line, name, decimal, hex] of text.matchAll(parts)) {
+    const code = decimal ? Number(decimal) : hex ? Number.parseInt(hex, 16) : undefined
+    if (code !== undefined) out += code <= 0x10ffff ? String.fromCodePoint(code) : part
+    else if (name) out += named.get(name.toLowerCase()) ?? part
+    else if (line) out += '\n'
+    else if (part.length === 1 || !part.startsWith('<')) out += part
+  }
+  return out.trim()
+}
+
 function rich(text: string, style: Style) {
   const size = /font-size:\s*([\d.]+)pt/iu.exec(text)
   if (size && Number(size[1]) > 0 && Number(size[1]) <= 10000) style.size = Number(size[1])
@@ -126,22 +149,7 @@ function rich(text: string, style: Style) {
   if (rgb?.[1]) style.rgb = Number.parseInt(rgb[1], 16)
   const align = /text-align:\s*(center|right|left)/iu.exec(text)?.[1]?.toLowerCase()
   if (align) style.q = align === 'center' ? 1 : align === 'right' ? 2 : 0
-  return text
-    .replace(/<[^<>]*>/gu, (tag) => (/^<(br\b|\/p\b)/iu.test(tag) ? '\n' : ''))
-    .trim()
-    .replace(/&(?:amp|lt|gt|quot|apos|nbsp);/gu, (s) =>
-      s === '&amp;'
-        ? '&'
-        : s === '&lt;'
-          ? '<'
-          : s === '&gt;'
-            ? '>'
-            : s === '&quot;'
-              ? '"'
-              : s === '&apos;'
-                ? "'"
-                : ' ',
-    )
+  return plain(text)
 }
 export async function markup(a: Annotation) {
   const { page, d, type, state, x, y, w, h, warn } = a

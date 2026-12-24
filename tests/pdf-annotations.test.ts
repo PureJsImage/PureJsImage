@@ -131,6 +131,17 @@ it('draws and reads plain and rich FreeText, comments and small signs', async ()
   const rich = await read(samples.rich)
   expect(rich.words).toEqual(['New', '&', 'red'])
   expect(rich.lines[0]?.[0]?.[1]).toBe(27)
+  // Codes become letters once. Text that looks like a tag stays text.
+  const codes = await read(
+    annotation(
+      'FreeText/DA(/F 6 Tf 0 g)/RC(<body><p>a &lt;b&gt; 1 < 2&#13;&#x41;&amp;lt; &constructor;<br/>end</p></body>)',
+    ),
+  )
+  expect(codes.lines.map((line) => line.map(([word]) => word))).toEqual([
+    ['a', '<b>', '1', '<', '2'],
+    ['A&lt;', '&constructor;'],
+    ['end'],
+  ])
   const note = await read(samples.text)
   expect(note.lines).toEqual([
     [

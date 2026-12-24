@@ -6,8 +6,8 @@
 a small part of another one. It reads photos, PDF scans and figures, PSD layers and TIFF pages.
 [Try it in your browser](https://purejsimage.com/copies/), or run
 `purejsimage copies photos --index photos.index --sheet groups.png`.
-The command prints JSON and draws the groups with their names in `groups.png`. In code, set
-`sheet: true` and write `report.sheet.bytes` to a PNG file.
+The command prints JSON and draws the groups in `groups.png`. `1.2` marks the second name of the
+first group. In code, set `sheet: true` and write `report.sheet.bytes` to a PNG file.
 
 This needs a version after 0.29.0. In Node.js, put two copies of a photo in
 `photos`. Save this as `copies.mjs` and run `node copies.mjs`.
@@ -26,8 +26,9 @@ Pass an `AbortSignal` as `signal` to stop.
 
 ## Find one picture
 
-Groups already compare every picture with all others. Do not repeat that with a search for each file
-that has no group. It takes seconds per file. Groups can miss small pictures on a page.
+Group a folder once, then search for single crops with `of`. Asking for each file without a group
+takes seconds per file. It can still have a copy: groups can miss small pictures on a page, and a
+large folder or reused index checks only likely pairs. Read `failed`, `truncated` and `notes`.
 Save a crop as `detail.jpg` outside `photos` and search the originals in that folder.
 
 ```js
@@ -114,8 +115,8 @@ from `inspect`. Dataset zero of a PSD is the finished picture. A scanned page
 appears once, as its page. DNG files use the camera preview or developed photo.
 
 Every entry in `files` has a `picture` and a `name` such as `paper.pdf#dataset=0`.
-Links use the names. A group has `names` and the addresses in `pictures`.
-Use an address in `of` or in the input list to select a picture.
+Links use the names. A group has `names` and `pictures` with the addresses.
+Use an address in `of` or the input list.
 For example, `findCopies([{ file, dataset: 2 }], { of: crop })` checks just
 that figure. A bare PDF includes its scanned pages and the figures on other pages.
 
@@ -152,8 +153,8 @@ Its `kind` says how `from` relates to `to`. In `places`, `from` is the picture y
 | `variant` | Details line up but pixels differ. |
 | `separate-shot` | Probably another photo of the scene. |
 
-Read `corners` as the four corners of `from` in the displayed pixels of `to`,
-starting at the top left of `from`. A scale of 2 doubles the length of a side.
+`corners` are the four corners of `from` in the displayed pixels of `to`, starting
+at the top left of `from`. A scale of 2 doubles the sides.
 `turn` is in degrees clockwise. `mirrored` means a horizontal reflection before
 the turn. `same` is the fraction of blocks with detail that agree. `share` is
 the fraction of the whole source view covered by agreeing blocks.
@@ -175,8 +176,8 @@ another photo of a scene, near and far things also move by different amounts.
 The search measures this in crops, turned pictures and pages. For
 photos of the same size it compares up to 64 patches of 24 by 24 pixels too.
 
-Edits and changed metadata can trigger this warning. Two shots from the same spot
-can still end up together. A copy has a `reason` when it is too small to tell, or
+Edits and changed metadata can trigger this. Two shots from the same spot
+can end up together. A copy has a `reason` when it is too small to tell, or
 when its parts moved a little. Keep the originals until you check.
 
 ## Scientific files
@@ -197,8 +198,7 @@ links, corner lists and thumbnails.
 The first search reads every picture. Later questions take seconds. To follow a long
 search, pass `onProgress({ phase, completed, total, file, page })`. It runs per picture.
 The command reports to stderr every ten seconds, or every second in a terminal.
-If you stop it, run the same command again. It continues from the last save, about
-ten seconds back.
+If you stop it, run it again. It continues from the last save, about ten seconds back.
 
 Node waits while another search writes the same index. It makes a hidden lock folder beside
 the index, so keep the index on a local disk. Use one writer at a time in the browser.
@@ -206,8 +206,7 @@ the index, so keep the index on a local disk. Use one writer at a time in the br
 For a large PDF scan or figure, the index also keeps a gray view with a long side of up to 512 pixels.
 [Search uses fewer shades](https://github.com/PureJsImage/PureJsImage/blob/main/docs/pdf.md#limits) for scans. Check fine marks with `openView`.
 
-An interrupted write can leave the previous version readable. For damage or an older
-format, check `notes` for a rebuild. If the signature is gone, use a new path.
+After damage or with an older format, `notes` names a rebuild. Without a signature, use a new path.
 
 In a browser import `findCopies` from `purejsimage/browser`. Pass the selected
 `File` objects. Save `report.index` and pass that `Uint8Array` as `index` next

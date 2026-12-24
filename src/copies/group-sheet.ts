@@ -47,7 +47,17 @@ function layout(groups: readonly { readonly names: readonly string[] }[], count:
   return best
 }
 
-/** The report with one picture of its groups. Each number is a group, counted from 1. */
+/** The file name, with as many folders as it takes to tell it from the other names of the group. */
+function shortName(name: string, names: readonly string[]) {
+  const paths = names.map((path) => `/${path.replaceAll('\\', '/')}`)
+  const parts = name.split(/[\\/]/u)
+  let end = parts.pop() ?? ''
+  while (parts.length && paths.filter((path) => path.endsWith(`/${end}`)).length > 1)
+    end = `${parts.pop()}/${end}`
+  return end
+}
+
+/** The report with one picture of its groups. `1.2` is the second name of the first group. */
 export async function withGroupSheet<T>(
   report: CopyReport<T>,
   open: Open<T>,
@@ -64,7 +74,7 @@ export async function withGroupSheet<T>(
   const { side, columns, height, cells } = found
   const canvas = new Canvas(columns * (side + gap) + gap, height)
   const { width } = canvas
-  canvas.text('Each number is a group of the report.', gap, gap, 1, width)
+  canvas.text('1.2 is picture 2 of group 1.', gap, gap, 1, width)
   const files = new Map(report.files.map((file) => [file.name, file]))
   let [i, j] = [0, 0]
   for (const at of cells) {
@@ -79,10 +89,12 @@ export async function withGroupSheet<T>(
     const shade = i % 2 ? 84 : 48
     const area = { x: x - 3, y: y - 2, width: side + gap, height: side + line + 4 }
     canvas.fill(area, shade, shade, shade)
-    // The end of a name says most.
-    const text = `${i + 1} ${name.split(/[\\/]/u).at(-1)}`
-    const room = Math.floor(side / 6)
-    canvas.text(text.length > room ? `${i + 1} ..${text.slice(6 - room)}` : text, x, y, 1, side)
+    // The end of a name says most. The number finds the name in the report when it is cut.
+    const number = `${i + 1}.${j + 1} `
+    const label = shortName(name, group?.names ?? [])
+    const room = Math.floor(side / 6) - number.length
+    const text = label.length > room ? `..${label.slice(2 - room)}` : label
+    canvas.text(`${number}${text}`, x, y, 1, side)
     if (++j === group?.names.length) [i, j] = [i + 1, 0]
     if (!picture || !facts) continue
     try {

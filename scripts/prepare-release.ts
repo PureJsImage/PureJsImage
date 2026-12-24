@@ -70,6 +70,17 @@ const files = {
     .join('\n---\n\n'),
   'index.json': JSON.stringify(reference(true)),
 }
+// The text of an old method can mention something that only the new version has.
+const { exports }: { exports: object } = JSON.parse(git('show', `v${old}:package.json`))
+const patterns = Object.keys(exports).map((path) => path.replace('.', 'purejsimage').split('*'))
+for (const [name, text] of Object.entries(files))
+  for (const [path] of text.matchAll(/(?<=['`])purejsimage\/[\w/-]+(?=['`])/gu))
+    if (
+      !patterns.some(([start = '', end]) =>
+        end === undefined ? path === start : path.startsWith(start) && path.endsWith(end),
+      )
+    )
+      throw new Error(`${name} of ${old} names ${path}, which ${old} does not have`)
 const folder = join('docs-astro/public/docs/v', old)
 mkdirSync(folder)
 const digests: Record<string, string> = {}

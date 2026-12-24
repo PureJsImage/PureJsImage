@@ -658,7 +658,7 @@ It stays an import of its own, so an app that draws no pages carries none of it.
   that shows each answer next to the question, and all six runs used it. One run for each task shows the direction, not
   an exact gain.
 - *The last round.* The full test of milestone 8 showed two more causes that several runs shared. Agents searched again for
-  each file without a group, although groups already compare every pair. And all six agents that grouped a folder tried `sheet: true`,
+  each file without a group, although the groups were already right. And all six agents that grouped a folder tried `sheet: true`,
   which only worked together with `of`. The guide now says the first, and the second call draws the groups. Four attempts with
   the corrected guide were right, three of them in 69 to 96 seconds, and none searched file by file. Four more with the new sheet were right too, in 12 to 18
   steps, before 18 to 26. One of these still searched file by file, for 157 seconds.

@@ -1,4 +1,8 @@
-import { expect, it } from 'vitest'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { expect, it, onTestFinished } from 'vitest'
+import { pinned, wrongInputs } from '../benchmark/image-relations/check/inputs.ts'
 import {
   type Answer,
   covered,
@@ -55,4 +59,16 @@ it('fails for fewer right answers, more wrong ones and other questions', () => {
   ])
   expect(judge({}, rows).worse).toEqual(['locate, crops: no questions'])
   expect(judge(rows, {}).worse).toEqual(['locate, crops: no recorded number'])
+})
+
+it('names each input that is missing or has other bytes', () => {
+  const files = mkdtempSync(join(tmpdir(), 'inputs-'))
+  onTestFinished(() => rmSync(files, { recursive: true, force: true }))
+  const changed = join(files, pinned.files[0]?.file ?? '')
+  mkdirSync(dirname(changed), { recursive: true })
+  writeFileSync(changed, 'other')
+  const wrong = wrongInputs({ corpus: join(files, 'none'), files })
+  expect(wrong).toHaveLength(pinned.files.length + 1)
+  expect(wrong[1]).toBe(`${changed} has other bytes than the file in sources.json.`)
+  expect(wrong[2]).toMatch(/ is missing or cannot be read\.$/u)
 })

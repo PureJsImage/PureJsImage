@@ -192,6 +192,26 @@ it('draws the groups in color with the same call in Node and a browser', async (
   expect((await (await library.open(other.bytes)).toRaw()).data).toEqual(data)
   expect((await findCopies(list.slice(3), { sheet: true })).sheet).toBeUndefined()
 })
+it('writes a folder on the sheet when two files of a group have one name', async () => {
+  const picture = await photo(texture(8)).png().toBuffer({})
+  /** Whether each of the two labels goes on to the right of `1.1 scan.png`. */
+  const longer = async (names: readonly string[]) => {
+    const { sheet } = await findCopies(
+      names.map((name) => named(name, picture)),
+      { sheet: true },
+    )
+    if (!sheet) throw Error('No sheet')
+    const { data, width } = await (await library.open(sheet.bytes)).toRaw()
+    return [0, 1].map((i) => {
+      const labels = new Set<number | undefined>()
+      for (let y = 20; y < 26; y++)
+        for (let x = 80; x < 200; x++) labels.add(data[(y * width + 6 + i * 214 + x) * 3])
+      return labels.size > 1
+    })
+  }
+  expect(await longer(['first/scan.png', 'second/scan.png'])).toEqual([true, true])
+  expect(await longer(['first/scan.png', 'second/copy.png'])).toEqual([false, false])
+})
 it('says when a sheet has no room for all pictures', async () => {
   const picture = await photo(texture(8)).png().toBuffer({})
   const list = Array.from({ length: 200 }, (_, i) => named(`${i}.png`, picture))

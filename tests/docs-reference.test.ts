@@ -339,6 +339,15 @@ describe('documentation index', () => {
     expect(measurementGuideForReader('purejsimage/ome-tiff')).toBeUndefined()
   })
 
+  it('names the same script sizes in the reference and in the guide', () => {
+    const guide = readFileSync('docs/browser-support.md', 'utf8')
+    const rows = [...guide.matchAll(/^\| `(create\w+)` for `\w+` \| (\d+ KB) \| (\d+ KB) \|/gmu)]
+    expect(rows).toHaveLength(5)
+    for (const [, name, minified, gzip] of rows)
+      expect(methods.find((method) => method.name === name)?.memory, name).toContain(
+        `the script is ${minified}, or ${gzip} with gzip`,
+      )
+  })
   it('states the default limit of findCopies in every guide', () => {
     const limit = entryLimit({})
     const option = methodById('find-copies').parameters?.find(
