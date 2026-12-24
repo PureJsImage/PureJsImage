@@ -361,6 +361,14 @@ const staticPureJsImageTargets = (): readonly BundleTarget[] => [
     splitOutput: 'entry',
   }),
   sourceTarget({
+    id: 'command',
+    implementation: 'package-core',
+    name: 'Commands for another shell, initial chunk',
+    packageExport: 'purejsimage/command',
+    sourceEntries: ['./src/command/index.ts'],
+    splitOutput: 'entry',
+  }),
+  sourceTarget({
     id: 'pdf-pages',
     implementation: 'package-core',
     name: 'PDF pages and text',

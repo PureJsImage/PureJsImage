@@ -125,6 +125,7 @@
       "node": "./dist/convert/node.js",
       "default": "./dist/convert/index.js"
     },
+    "./command": "./dist/command/index.js",
     "./blocks": {
       "types": "./dist/blocks/node.d.ts",
       "node": "./dist/blocks/node.js",
