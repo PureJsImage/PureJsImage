@@ -80,8 +80,8 @@ Some PDFs do not say which letter a glyph is. `paper.text()` then asks the font,
 
 The shapes must agree with the order of the glyphs. A digit must also look more like itself
 than like another digit. A letter that stays unknown is � in the text, with a note that
-names the font. This happens when a program numbers the glyphs in the order of their first
-use. Read these words in the drawing: `paper.draw(page)` shows them correctly.
+names the font. This happens when a program gives the glyphs new numbers, for example in the
+order of their first use. Read these words in the drawing of `paper.draw(page)`.
 
 ## Read one string
 

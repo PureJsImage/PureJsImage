@@ -196,7 +196,8 @@ function reader({ file, region, room }: View) {
       if (actual) {
         actual.first = letter
         if (actual.multiline) actual.first.sharedBox = true
-      } else if (text === '�' || guessed?.has(g)) open.set(letter, { font, glyph: g })
+      } else if (text === '�' || (guessed?.size && guessed.has(g)))
+        open.set(letter, { font, glyph: g })
       letters.push(letter)
     }
     return {
