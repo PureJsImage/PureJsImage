@@ -1,0 +1,39 @@
+browser-tests/discovery.pw.ts
+  s_2e5ebeda0985de::t_1af1838c34d90c 362-365
+docs-astro/src/components/docs/Chapter.astro
+  s_2e5ebeda0985de::t_984c1664ce9147 43-48
+docs-astro/src/components/docs/Example.astro
+  s_2e5ebeda0985de::t_d030b41e10e147 9,20
+docs-astro/src/data/docs/catalog.ts
+  s_2e5ebeda0985de::t_c7323d731f80b3 11,83,100-110,112-144,161,168-172,174,232
+docs-astro/src/data/docs/markdown.ts
+  s_2e5ebeda0985de::t_a267c158721250 89-90
+docs-astro/src/data/docs/overview.ts
+  s_2e5ebeda0985de::t_bdc267c6a6bdb4 2-6,50-54,61
+docs-astro/src/data/docs/types.ts
+  s_2e5ebeda0985de::t_a34a55e45fa979 41-49
+docs-astro/src/data/docs/workflows.ts
+  s_2e5ebeda0985de::t_a43fa3c4ba89df 62-70
+docs-astro/src/data/llms.txt
+  s_2e5ebeda0985de::t_88567472102dc3 9,32,68,73
+docs-astro/src/pages/search.json.ts
+  s_2e5ebeda0985de::t_391ee5e70ecaf2 39-45
+docs-astro/src/styles/docs.css
+  s_2e5ebeda0985de::t_3bf12b9ad23f94 197-201,469-470
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9e42b02d34ba2fdf38a3fbfdbac5c58a0cd8379f",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
