@@ -62,7 +62,7 @@ Both packages compile the same files into their tarballs, [look.ts](../packages/
 | `look-folder.ts` | Files below the folders that the host allows. Only for Node.js |
 
 There is one tool because each definition is sent with every request. The definition has 1,238 bytes with
-Anthropic. In Pi it adds 1,596 bytes with its lines in the system prompt. That is about 310 and 400 tokens at
+Anthropic. In Pi it adds 1,601 bytes with its lines in the system prompt. That is about 310 and 400 tokens at
 four bytes for a token. `find` is a field and not a second tool, because its answer is a place to look at.
 There is no tool that writes a file. Pi can run `npx purejsimage convert`, and a tool that only reads is
 safer in an app.
@@ -71,8 +71,8 @@ The hosts were measured on December 24, 2026 with PureJsImage 0.30.0 from npm an
 
 | Package | Tested host | Workspace tests | Tarball bytes | Installed bytes |
 | --- | --- | ---: | ---: | ---: |
-| [Pi](../packages/pi/) | Pi 1.11.0 | 2 | 22,206 | 68,640 |
-| [AI SDK](../packages/ai-sdk/) | AI SDK 7.1.20, and 7.0.0 by hand | 15 | 23,453 | 74,160 |
+| [Pi](../packages/pi/) | Pi 1.11.0 | 2 | 22,330 | 68,986 |
+| [AI SDK](../packages/ai-sdk/) | AI SDK 7.1.20, and 7.0.0 by hand | 15 | 23,546 | 74,368 |
 
 The Pi test installs the package with `pi install` in an empty home and starts the real program with
 `PI_OFFLINE=1`. A server in the test takes the place of the model. The test reads the first request and looks for

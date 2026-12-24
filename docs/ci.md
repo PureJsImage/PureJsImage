@@ -45,7 +45,7 @@ programs instead.
 | --- | --- |
 | Imazen corpus | the codec of that format, or the code that all codecs share |
 | JPEG XL smoke | the JPEG XL codec, its fixtures and its benchmark programs |
-| Integrations | `packages/`, and the sources of the exports that they use |
+| Integrations | `packages/`, the sources of the exports that they use, and the new sizes in a release. A change in a scientific reader alone waits for the nightly run |
 | Benchmark types | the harnesses of the two benchmark lanes and the types that they use |
 | Measurement demos | the website, `src/analysis/` and `src/scientific/` |
 | Package on Node 22 and 24 | the programs that build and check the package |
