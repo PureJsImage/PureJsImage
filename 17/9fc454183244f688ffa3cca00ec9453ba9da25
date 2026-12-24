@@ -1,0 +1,29 @@
+benchmark/cite/places.json
+  s_aa06af2361168f::t_18ed4fa2d44625 1-727
+benchmark/cite/run.ts
+  s_aa06af2361168f::t_e1b00472ba7eb7 1-200
+src/cite/cells.ts
+  s_aa06af2361168f::t_31f8f23c7c5022 121-135
+src/cite/grid.ts
+  s_aa06af2361168f::t_88fd61f800e509 3,227,240-255,271,280,282,376,408-413
+src/cite/table.ts
+  s_aa06af2361168f::t_fd73de122baf4b 13,770-779
+tests/cite-tables.test.ts
+  s_aa06af2361168f::t_27b8102b70dc5e 133-179
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "179fc454183244f688ffa3cca00ec9453ba9da25",
+  "prompts": {},
+  "sessions": {
+    "s_aa06af2361168f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "890c9e25-1dd2-43d9-84cc-6d850ad8c09b",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
