@@ -25,8 +25,9 @@ Pass an `AbortSignal` as `signal` to stop.
 
 ## Find one picture
 
-Groups can miss small pictures on a page. Save a crop as `detail.jpg`
-outside `photos` and search the originals in that folder.
+Groups already compare every picture with all others. Do not repeat that with a search for each file
+that has no group. It takes seconds per file. Groups can miss small pictures on a page.
+Save a crop as `detail.jpg` outside `photos` and search the originals in that folder.
 
 ```js
 import { findCopies } from 'purejsimage'
@@ -126,8 +127,7 @@ exact pixels.
 ## Read the links
 
 `files` has the dimensions, `format` and `byteLength`. A standard JPEG quantization table can
-give an estimate in `jpegQuality`. When known, `exifDate` gives the original,
-digitized or modified time, in that order.
+give an estimate in `jpegQuality`. `exifDate` gives the original, digitized or modified time.
 
 Each entry in `links` names two files. Its `foundBy` says what found the pair.
 
@@ -226,13 +226,10 @@ reads the query and can reopen candidates to check the pixels.
 ## Space
 
 A test index used 1.62 GB for 1,000 photos and 99,000 modified copies of
-their descriptions. Old parts can remain in the file after updates. A fresh index
-reclaims that space.
+their descriptions. A fresh index reclaims the space of old parts.
 
 A lookup uses a 4 MiB score table, a 1 MiB directory per active part read in
-turn, and up to 32 read buffers of 48 KiB each. Allow extra memory for decoding,
-the catalog and results. Building or updating the index and listing all groups
-also need the file inventory. For 1,000 photos and 200 copies the first group
+turn, and up to 32 read buffers of 48 KiB each. Decoding and results need more. For 1,000 photos and 200 copies the first group
 search used about 500 MiB of process memory. Browser byte indexes have a
 384 MiB limit and an update can hold both versions. Use a file handle for
 large collections. Split the collection before the index reaches 1,048,576
