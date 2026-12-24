@@ -1,0 +1,95 @@
+CHANGELOG.md
+  s_aa06af2361168f::t_eba206a19fd990 26-27,31-32,38-40
+docs/draw-pdf-pages.md
+  s_aa06af2361168f::t_8ff6b96f37c935 72-73,106-113,150-166
+docs/image-inspector.md
+  s_aa06af2361168f::t_bf964b0dbccde3 358
+docs/pdf-pages.md
+  s_aa06af2361168f::t_a2df3fee77bfcb 79-80
+src/codecs/icc.ts
+  s_aa06af2361168f::t_b843e82458ab3b 1446-1448,1470-1472,1474,1513-1519,1523-1536,1546-1549,1553-1570,1624-1633,1980-1988,1992-2010
+src/inspect/limits.ts
+  s_aa06af2361168f::t_bf8242b2ab9b8b 20,37,53
+src/inspect/types.ts
+  s_aa06af2361168f::t_fd110a0a5530db 31-32
+src/pdf-pages/bands.ts
+  s_aa06af2361168f::t_3686d58ff4f98f 10-12,18,21,25-41,43-50,52-59,63,70,106,129-131,133,142,144-149,153-165
+src/pdf-pages/index.ts
+  s_aa06af2361168f::t_33d44570e9e5b7 9,13,34,36-38,123-125,151,166,170
+src/pdf-pages/layers.ts
+  s_aa06af2361168f::t_139859c582b5a0 4-5,39,41-47,59-60,62-64,92-183,241-246,248-258,260-261,268,270-284,286,289,291,293,295-308,313,315-316,321-322,326-330,332
+src/pdf-pages/path.ts
+  s_aa06af2361168f::t_35a513ea91f29f 1,3,20-31,33-39,41-53,56,60-65
+src/pdf-pages/pictures.ts
+  s_aa06af2361168f::t_c42df5fae455b3 1,14,17,24-25,39-40,42-52,56-57,61-65,67-70,74-75,79-99,131-142,145-147,152,155,237,252,255-257
+src/pdf-pages/program.ts
+  s_aa06af2361168f::t_58101459f0caf0 5,27-28,61-62,78,84-87,195,263-266,279,358-371,397-421,423,547-552,562-566,585,590,637-639,718-719,734-735,746,803-806,954,961,1017
+src/pdf-pages/sampler.ts
+  s_aa06af2361168f::t_2433d0e671be11 1-92
+src/pdf-pages/scan.ts
+  s_aa06af2361168f::t_468bae3560e2bc 2,4,8-27,30-31,33-42,76-77,83-87,90-91,95,99,113-116,157-161,163-165,192-195,204-217,219-224,230-237,246,248-253,256-262,270-273,278
+src/pdf-pages/segments.ts
+  s_aa06af2361168f::t_21d886b712c057 1-70
+src/pdf-pages/shade.ts
+  s_aa06af2361168f::t_a948525282b3a0 5,9,19-22,30,33,53-63,67,69-101,103-132,134,176-179,182,186-210,212-225
+src/pdf-pages/shrink.ts
+  s_aa06af2361168f::t_368684fc851e27 1-172
+src/pdf-pages/state.ts
+  s_aa06af2361168f::t_a30b6a7e7a508a 2,73,90-91,186-188,199
+src/pdf-pages/tiles.ts
+  s_aa06af2361168f::t_10ff1e04c5c43f 149-150,211-212
+src/readers/pdf/calculator.ts
+  s_aa06af2361168f::t_53d882f16bec3a 6-15,30,38-39,42-44,47,50,54-55,59,75-78,98-186,192-196,198-205,207,209-210,212-213,215-222,224-225,227-228,230-232,240,242-246,250-252,254-259,261-269,271-279
+src/readers/pdf/colors.ts
+  s_aa06af2361168f::t_cb898a22116dd8 4,9,12,15-27,35-37,39-43,48-58,65,70-71,108-135,139-152,159,195-200,234,246,248,266,277-331,333,345,352-353,359,366,368-380,383,385-397,399-429
+src/readers/pdf/file.ts
+  s_aa06af2361168f::t_27ccb1db2f9b38 4-5,28-29,32-33,47-51,60-61,71-72,395,402-406,416-441,447-448,468-474,484,488-495
+src/readers/pdf/filters.ts
+  s_aa06af2361168f::t_fc97bffa552df2 137-138,160-163,188-193,216,227-228,231,236-255,257-264
+src/readers/pdf/functions.ts
+  s_aa06af2361168f::t_1abb3a0b9e01b6 61-79,118
+src/readers/pdf/ink.ts
+  s_aa06af2361168f::t_c6b7305fd361d6 1-67
+src/readers/pdf/jpeg.ts
+  s_aa06af2361168f::t_ae85f55499786a 2,15,33-63,129-130,153,174-181
+src/readers/pdf/jpx.ts
+  s_aa06af2361168f::t_2154088804bd9b 70-71,83,138-142,145-148,150-151,153-156
+src/readers/pdf/pages.ts
+  s_aa06af2361168f::t_2e12e88fff6613 2,196,198,202,204
+src/readers/pdf/pixels.ts
+  s_aa06af2361168f::t_bb7f5480e5f84d 1,150,208,340-348
+src/readers/pdf/rows.ts
+  s_aa06af2361168f::t_94666dfb965be7 5,72-79,86-87,92-93,105,107-109,111,114-122
+src/readers/pdf/syntax.ts
+  s_aa06af2361168f::t_bd670b7a8e46ce 41-47,85,100-104,106-138,278-281,285,287-306
+src/readers/pdf/tints.ts
+  s_aa06af2361168f::t_ff3cfb7c557b94 3-11,15,20,23,32-33,68
+tests/helpers/pdf-read.ts
+  s_aa06af2361168f::t_5b5f553ca25914 1-24
+tests/pdf-page-damage.test.ts
+  s_aa06af2361168f::t_7c9dc956da8a30 1-206
+tests/pdf-page-exact.test.ts
+  s_aa06af2361168f::t_c5ddd7e8cca005 1-148
+tests/pdf-page-limits.test.ts
+  s_aa06af2361168f::t_900654881e7537 1-76
+tests/pdf-pages.test.ts
+  s_aa06af2361168f::t_8d7f4f936e7091 623-625
+tests/tools.test.ts
+  s_aa06af2361168f::t_c099f89cc73371 199
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "bdb485a248950b740676eb2ec438ac9a602c2880",
+  "prompts": {},
+  "sessions": {
+    "s_aa06af2361168f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "890c9e25-1dd2-43d9-84cc-6d850ad8c09b",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
