@@ -1,0 +1,29 @@
+src/pdf-pages/text.ts
+  s_aa06af2361168f::t_01c061776552c4 12,30,41,69,80,82,87,119,126-143,168-172,195,199
+src/pdf-pages/word-clip.ts
+  s_aa06af2361168f::t_a9bf999879bc70 1-152
+src/pdf-pages/words.ts
+  s_aa06af2361168f::t_7e651d04efe38a 21-22,237,297,327,341-344
+tests/helpers/letter-font.ts
+  s_aa06af2361168f::t_61eaf770cdd543 1-114
+tests/pdf-letters.test.ts
+  s_aa06af2361168f::t_3b60f738868701 1-208
+tests/pdf-text.test.ts
+  s_aa06af2361168f::t_232e3efd734d3f 181-182
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4e7c0dcf7e33f045dd20a4237256c9abc024aa2f",
+  "prompts": {},
+  "sessions": {
+    "s_aa06af2361168f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "890c9e25-1dd2-43d9-84cc-6d850ad8c09b",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
