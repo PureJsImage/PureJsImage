@@ -68,6 +68,9 @@ export interface ReaderGuide {
 }
 
 export interface Discovery {
+  /** A conversion that asks only for a picture, without measured values. */
+  pictureOnly?: boolean
+  blob?: Blob
   /** A reader named in the full catalog exposes the axes as stored. */
   storedAxes?: boolean
   limitMessage?: (message: string) => string | undefined

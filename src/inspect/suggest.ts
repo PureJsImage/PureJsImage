@@ -185,7 +185,7 @@ export function suggest(
     (item) => item.dataset !== undefined && (dataset === undefined || dataset === item.dataset),
   )
   const layerCall = layer
-    ? `For the layer at index ${layer.index}, use openImage({ file, dataset: ${layer.dataset} }).`
+    ? `For layer ${layer.index}${layer.name ? ` ${JSON.stringify(layer.name)}` : ''}, use openImage({ file, dataset: ${layer.dataset} }).`
     : undefined
   if (issue) return { ...step, message: layerCall ? `${issue} ${layerCall}` : issue }
   const notes = [

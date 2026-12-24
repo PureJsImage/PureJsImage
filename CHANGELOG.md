@@ -6,6 +6,7 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Added
 
+- TypeScript callers can import `PixelsResult` alongside `openImage` in Node.js and browsers.
 - `npx purejsimage setup` adds the line for coding agents to the `AGENTS.md` or `CLAUDE.md` of your project. Use `--check` to
   test for it and `--remove` to take it out.
 - The package contains the three [skills for coding agents](https://github.com/PureJsImage/skills). `npx skills sync` and
@@ -45,6 +46,10 @@ All notable changes to PureJsImage are documented in this file.
 - A damaged color profile or damaged compressed data in a PDF no longer stops the page. The rest is drawn, and
   a [note](docs/draw-pdf-pages.md#check-what-changed) names the place.
 - JPEG pictures in PDFs now draw when their restart markers have wrong numbers or when rows repeat after the last one.
+- Open TIFF scans with both 8-bit and 1-bit pages. `inspect` lists page sizes. Repeated conversions of the same
+  TIFF File or Blob can reuse its page directories.
+- Show RGB or CMYK when a TIFF has one extra sample without an alpha tag. The report says which sample was left out.
+- Explain how to retry a cut-off TIFF and name the selected PSD layer in conversion reports.
 - Tolerant JPEG decoding now skips up to 64 KiB of repeated restart intervals after the last row.
 - JPEG 2000 pictures now decode when an empty packet comes before a block first appears in a later quality layer.
 - PDF pages show and read visible layers when the file stores their view state in a separate object.

@@ -27,6 +27,7 @@ export async function storedPicture(
   if (opened.kind !== 'native') return
   const { document } = opened
   const { datasets, reader } = document
+  if (reader.id === 'purejsimage/tiff') source = session.source
   const display = asPicture in document ? document[asPicture] : undefined
   if (display) {
     const { outputSize } = await import('./size.ts')
@@ -54,7 +55,14 @@ export async function storedPicture(
       const id = metadata.displayId ?? format
       return {
         whole: true,
-        file: { codec, metadata, source, limits, reader: `purejsimage/codecs/${id}` },
+        file: {
+          codec,
+          metadata,
+          source,
+          limits,
+          reader: `purejsimage/codecs/${id}`,
+          ...(datasets[0]?.descriptor.spatialReference ? { placed: true } : {}),
+        },
       }
     } catch (error) {
       if (
@@ -95,6 +103,8 @@ export async function storedPicture(
   )
   if (!flat) return
   if (descriptor.levels.length > 1) return { whole: false }
+  if (format === 'tiff' && metadata.hasAlpha && descriptor.components.at(-1)?.kind !== 'alpha')
+    return
   try {
     // The codec may not know the compression that the reader knows.
     await codec.createDecoder(source, codecLimits, { colorOutput: 'srgb', ...signal })

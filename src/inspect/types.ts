@@ -114,6 +114,13 @@ export interface InspectedDataset {
     readonly whiteIsZero?: true
   }[]
   readonly frames?: number
+  /** Upright sizes and stored depths of the first eight pages of a TIFF scan. */
+  readonly frameSizes?: readonly {
+    readonly frame: number
+    readonly width: number
+    readonly height: number
+    readonly bitDepth: number
+  }[]
   readonly channels?: number
   readonly regionReads?: boolean
   /** TIFF Orientation tag. The width, height, axes and pixels are already those of the turned picture. */

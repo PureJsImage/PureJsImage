@@ -3366,6 +3366,13 @@ describe('TIFF codec', () => {
     const modifiedPixels = await decodedPng(modifiedHuffman)
     const group3Pixels = await decodedPng(group3)
 
+    const { openImage } = await import('../src/index.ts')
+    const white = new Uint8Array(16)
+    const split = white.slice()
+    split.fill(1, 8)
+    expect((await openImage(modifiedHuffman, { reader: 'tiff' }).pixels()).data).toEqual(split)
+    expect((await openImage(group3, { reader: 'tiff' }).pixels()).data).toEqual(white)
+
     expect(pixel(modifiedPixels, 0, 0)).toEqual([255, 255, 255, 255])
     expect(pixel(modifiedPixels, 7, 0)).toEqual([255, 255, 255, 255])
     expect(pixel(modifiedPixels, 0, 1)).toEqual([0, 0, 0, 255])
@@ -3405,6 +3412,10 @@ describe('TIFF codec', () => {
       hasAlpha: false,
     })
     const decoded = await decodedPng(input)
+    const { openImage } = await import('../src/index.ts')
+    const region = { x: 19, y: 1, width: 2, height: 1 }
+    const bits = await openImage(input, { reader: 'tiff', region }).pixels()
+    expect([...bits.data]).toEqual([0, 1])
     expect(pixel(decoded, 700, 0)).toEqual([255, 255, 255, 255])
     expect(pixel(decoded, 19, 1)).toEqual([255, 255, 255, 255])
     expect(pixel(decoded, 20, 1)).toEqual([0, 0, 0, 255])

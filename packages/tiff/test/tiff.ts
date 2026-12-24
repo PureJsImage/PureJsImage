@@ -155,7 +155,12 @@ test('errors say what to do', async (t) => {
   )
   await assert.rejects(tiff.toImage(0, unknown({ window: 2 })), /Use "range"/)
   const bands = await open(t, file('tests/fixtures/cog/classic-jpeg-rgb-nir.tif'))
-  await assert.rejects(bands.toImage(0), /Set "component" to 0, 1, 2 or 3/)
+  // Core 0.30 asks for a component. A newer core also shows the RGB picture.
+  const rgb = await bands.toImage(0).catch((error: unknown) => {
+    assert(error instanceof Error && /Set "component" to 0, 1, 2 or 3/.test(error.message))
+    return undefined
+  })
+  if (rgb) assert.match(rgb.notes.join(), /RGB.*leaves out one extra sample/)
   assert.equal((await bands.toImage(0, { component: 3 })).width, 20)
 
   await assert.rejects(openTiff('/nowhere/scan.tif'), /There is no file at "\/nowhere\/scan\.tif"/)
