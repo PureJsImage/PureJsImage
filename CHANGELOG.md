@@ -10,6 +10,9 @@ All notable changes to PureJsImage are documented in this file.
   test for it and `--remove` to take it out.
 - The package contains the three [skills for coding agents](https://github.com/PureJsImage/skills). `npx skills sync` and
   TanStack Intent find them in `node_modules`, so they match the installed version.
+- Let agents look at TIFF, PDF, PSD and scientific files with [@purejsimage/pi](packages/pi/README.md) for the Pi coding agent and
+  [@purejsimage/ai-sdk](packages/ai-sdk/README.md) for the Vercel AI SDK. Each package installs separately. The core still has
+  no dependencies.
 
 ### Fixed
 

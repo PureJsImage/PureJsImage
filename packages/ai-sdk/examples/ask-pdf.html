@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Ask a PDF</title>
+    <style>
+      body {
+        font: 16px/1.5 system-ui, sans-serif;
+        max-width: 60rem;
+        margin: 2rem auto;
+        padding: 0 1rem;
+      }
+      form {
+        display: grid;
+        gap: 0.75rem;
+      }
+      input[name="question"] {
+        width: 100%;
+        box-sizing: border-box;
+        padding: 0.5rem;
+        font: inherit;
+      }
+      button {
+        justify-self: start;
+        padding: 0.5rem 1rem;
+        font: inherit;
+      }
+      output {
+        display: block;
+        font-size: 1.25rem;
+        margin: 1.5rem 0;
+      }
+      img {
+        max-width: 100%;
+        border: 1px solid #8888;
+      }
+      pre {
+        white-space: pre-wrap;
+        font-size: 0.8rem;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Ask a PDF</h1>
+    <form>
+      <label>PDF, or leave it empty for a sample <input type="file" name="file" accept=".pdf" /></label>
+      <label>
+        Question
+        <input name="question" value='What is the "output power"?' required />
+      </label>
+      <button type="submit">Ask</button>
+    </form>
+    <output></output>
+    <section></section>
+    <script type="module">
+      const form = document.querySelector('form')
+      const output = document.querySelector('output')
+      const looks = document.querySelector('section')
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault()
+        output.textContent = 'Looking...'
+        looks.replaceChildren()
+        const response = await fetch('/', { method: 'POST', body: new FormData(form) })
+        if (!response.ok) {
+          output.textContent = await response.text()
+          return
+        }
+        const result = await response.json()
+        output.textContent = result.answer
+        for (const { picture, text } of result.looks) {
+          if (picture) {
+            const image = document.createElement('img')
+            image.src = `data:${picture.mediaType};base64,${picture.data}`
+            image.alt = 'The part of the file that the model saw'
+            looks.append(image)
+          }
+          const details = document.createElement('pre')
+          details.textContent = text
+          looks.append(details)
+        }
+      })
+    </script>
+  </body>
+</html>
