@@ -50,11 +50,11 @@ export const families: readonly Family[] = [
   { letters: tex, signs: [tex] },
   { letters: calibri, signs: [calibri] },
 ]
-/** Any other place where the whole of ASCII can start. */
-export const shifted: readonly Family[] = Array.from({ length: 150 }, (_, i) => ({
-  letters: ascii(i - 60),
-  signs: [],
-}))
+/** Any other place where the whole of ASCII can start. Some old programs count backwards. */
+export const shifted: readonly Family[] = [
+  ...Array.from({ length: 150 }, (_, i) => ({ letters: ascii(i - 60), signs: [] })),
+  { letters: (n) => ascii(288 - 2 * n)(n), signs: [] },
+]
 export const highest = 1400
 /** Capital letters, small letters or digits in a row, anywhere in the font. */
 export const alphabets: readonly (readonly Family[])[] = [

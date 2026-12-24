@@ -92,7 +92,6 @@ export const known = (c: string) => byLetter.has(c)
 export const looksLikeSign = (c: string) =>
   c > '\x7f' && byLetter.has(c) && (!/\p{L}/u.test(c) || /[ﬁﬂ]/.test(c))
 
-const printable = 94
 function fits(look: Look, shape: Shape, scale: number) {
   const [, forms, low, bottom, short, top, narrow = 0, wide = Infinity] = look
   const b = shape.bottom / scale,
@@ -138,12 +137,23 @@ export function agrees(shape: Shape, c: string, scale: number) {
   const look = byLetter.get(c)
   return look && fits(look, shape, scale)
 }
-/** How much it says that a shape agrees with one letter: 1 bit if half of all letters agree. */
-export function bits(shape: Shape, scale: number) {
-  let same = 0
-  for (const look of looks)
-    if (look[0].charCodeAt(0) < 127 && fits(look, shape, scale)) same += look[0].length
-  return Math.log2(printable / Math.max(1, Math.min(same, printable)))
+const kinds = [/[A-Z]/, /[a-z]/, /\d/]
+const kindOf = (c: string) => kinds.findIndex((kind) => kind.test(c))
+const lookKinds = looks.map(([letters]) => kindOf(letters))
+/**
+ * How much it says that a shape agrees with one letter: 1 bit if half of all letters agree.
+ * With a letter, only its own kind counts. That tells an A from other capitals.
+ */
+export function bits(shape: Shape, scale: number, c = '') {
+  const kind = c && kindOf(c)
+  let same = 0,
+    all = 0
+  for (const [i, look] of looks.entries()) {
+    if (look[0] > '\x7f' || (c && lookKinds[i] !== kind)) continue
+    all += look[0].length
+    if (fits(look, shape, scale)) same += look[0].length
+  }
+  return Math.log2(all / Math.max(1, same))
 }
 
 const digits = new Map<string, Shape | undefined>()

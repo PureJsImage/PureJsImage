@@ -63,6 +63,42 @@ it('keeps a letter unknown when its shape does not agree with the order', async 
   expect(page.notes.join()).toContain('Unknown letter in ABCDEF+Some. Export with ToUnicode.')
 })
 
+it('gives no letters when a program closed the gaps between its glyphs', async () => {
+  // Without a Q, each later capital moves to the place of the letter before it.
+  for (const text of ['ABCDEFGHIJKLMNOPRSTUVWXYZ', 'abcdefghijklmnopqrstuvwz']) {
+    for (const first of [1, 4, 40]) {
+      const texts = [...Array.from({ length: first }, () => ''), ...text]
+      const codes = [...text].map((_, i) => first + i)
+      const page = await read(show(hex(codes)), `/Font<</F ${composite('Some', 5)}>>`, [
+        fontFile(texts),
+      ])
+      expect(page.text).toBe('�'.repeat(text.length))
+    }
+  }
+})
+
+it('reads a font that counts backwards', async () => {
+  const code = (c: string) => 288 - c.charCodeAt(0)
+  const place = Array.from({ length: 256 }, () => '')
+  for (const c of sentence.replaceAll(' ', '')) place[code(c)] = c
+  const page = await read(
+    show(hex([...sentence].map((c) => (c === ' ' ? 0 : code(c))))),
+    `/Font<</F ${composite('Some', 5)}>>`,
+    [fontFile(place)],
+  )
+  expect(page.text).toBe(sentence)
+  // Capitals alone also fit the alphabet in its usual direction. They prove nothing.
+  const capitals = 'GHIJKLMNOPQRSTUVXYZ'
+  const few = Array.from({ length: 256 }, () => '')
+  for (const c of capitals) few[code(c)] = c
+  const other = await read(
+    show(hex([...capitals].map(code))),
+    `/Font<</F ${composite('Some', 5)}>>`,
+    [fontFile(few)],
+  )
+  expect(other.text).toBe('�'.repeat(capitals.length))
+})
+
 it('gives no letters for glyphs in the order of their first use', async () => {
   const texts = ['', ...new Set(sentence.replaceAll(' ', ''))]
   const codes = [...sentence].map((c) => (c === ' ' ? 0 : texts.indexOf(c)))

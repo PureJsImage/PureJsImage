@@ -52,9 +52,11 @@ function outlines({ face, composite, mapping, used }: Inside, room: Room): Entri
       entries.set(key, { numbers: [id, key], shape: () => shape(id) })
   }
   const last = Math.min(highest, face?.count ?? 0)
-  if (!composite)
+  if (!composite) {
     for (let code = 33; code < 256; code++) add(code, face?.lookup?.(code, '', '', true))
-  else if (mapping)
+    // Glyphs without a code still show the order. No code is negative.
+    for (let i = 1; i < last; i++) add(-i, i)
+  } else if (mapping)
     for (let cid = 1; cid < highest; cid++)
       add(cid, (mapping[cid * 2] ?? 0) * 256 + (mapping[cid * 2 + 1] ?? 0))
   else for (let i = 1; i < (face?.cids ? highest : last); i++) add(i, face?.cids ? face.cids[i] : i)
@@ -104,11 +106,18 @@ function derive(
   const limits = face ? [0.5, 0.9] : []
   const rules: Rule[] = []
   let family: Family | undefined
-  /** Keep the order that explains the most glyphs. */
-  function choose(orders: readonly Family[], list: readonly Entry[], least: number, share: number) {
+  /** Keep the order that explains the most glyphs. At an unknown place, its letters must differ. */
+  function choose(
+    orders: readonly Family[],
+    list: readonly Entry[],
+    least: number,
+    share: number,
+    anywhere = false,
+  ) {
     let best: Rule | undefined
-    for (const order of orders)
-      for (let by = 0; by < 3; by++) {
+    for (let by = 0; by < 3; by++) {
+      const visible = new Set(list.map(({ numbers, shape }) => (plain(shape()) ? numbers[by] : 0)))
+      for (const order of orders) {
         const pairs: [Shape, string][] = []
         for (const { numbers, shape } of list) {
           const c = order.letters(numbers[by] ?? Number.NaN)
@@ -121,13 +130,30 @@ function derive(
           wrong = 0
         // Only one digit has the form of an 8, so its test against the other digits proves nothing.
         for (const [drawn, c] of pairs)
-          if (fits(drawn, c, scale)) value += bits(drawn, scale) + (/[0-79]/.test(c) ? 2 : 0)
+          if (fits(drawn, c, scale))
+            value += bits(drawn, scale, anywhere ? c : '') + (/[0-79]/.test(c) ? 2 : 0)
           else wrong++
         value -= 6 * wrong
         if (value < least || wrong > pairs.length * share || (best && value <= best.value)) continue
+        // A program can close the gaps of the letters that it leaves out. Then all later letters
+        // are wrong. Two gaps show that it does not. Without gaps, the order must be complete.
+        let gaps = 0,
+          end = ''
+        for (let n = 1, open = 0; n < highest; n++) {
+          const c = order.letters(n)
+          if (!c || c > '\x7f') continue
+          if (visible.has(n)) {
+            // At an unknown place, the numbers before the first letter can belong to other signs.
+            if (end || !anywhere) gaps += open
+            open = 0
+            end = c
+          } else open++
+        }
+        if (gaps < 2 && (gaps || wrong > 1 || !/[~Zz9]/.test(end))) continue
         best = { by, letters: order.letters, scale, value }
         family = order
       }
+    }
     if (best) rules.push(best)
     return best
   }
@@ -136,10 +162,10 @@ function derive(
   if (
     !choose(families, list, certain, 1 / 12) &&
     !choose([...trusted], list, 5, 0) &&
-    !choose(shifted, list, 30, 1 / 12)
+    !choose(shifted, list, 20, 1 / 12, true)
   ) {
-    const visible = list.filter(({ shape }) => plain(shape()))
-    for (const runs of alphabets) choose(runs, visible, 24, 0)
+    const drawn = list.filter(({ shape }) => plain(shape()))
+    for (const runs of alphabets) choose(runs, drawn, 22, 0, true)
   }
   const { by, scale } = rules[0] ?? { by: 0, scale: 0 }
   // Signs come in more than one order. Two signs must agree and none may disagree.
