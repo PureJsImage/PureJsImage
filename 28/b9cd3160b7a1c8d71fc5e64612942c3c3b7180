@@ -1,0 +1,111 @@
+CHANGELOG.md
+  s_d8739686f3f850::t_4c7a32b574e1f7 15-17
+README.md
+  s_aa06af2361168f::t_4cd5fc9f67c039 402,406,427-428
+docs-astro/src/data/docs/integrations.ts
+  s_aa06af2361168f::t_c1fbda4586e449 23-24
+docs-astro/src/data/integrations.ts
+  s_aa06af2361168f::t_e9cd1790397d15 79-100
+docs-astro/src/data/llms-full.txt
+  s_aa06af2361168f::t_8bea18bde44abf 166-167
+docs-astro/src/data/llms.txt
+  s_aa06af2361168f::t_2ae7181e6d09a0 65-66
+docs-astro/src/pages/integrations/index.astro
+  s_aa06af2361168f::t_60a10c900f7e0b 7
+docs/integrations.md
+  s_aa06af2361168f::t_0d1339030ff66f 50-92,165
+package-lock.json
+  s_aa06af2361168f::t_80a234c1aac0b1 70-141,633-656,701-703,707-708,710-712,721-723,727-730,738-740,744-749,756-770,772-774,778-789,797-799,803-807,815-817,821-828,830,838-840,844-847,855-857,861-884,892-894,898-934,959-977,979-981,985-991,998-1012,1014-1016,1020-1022,1030-1032,1036-1040,1048-1050,1054,1062-1064,1068,1832-2117,2594-2663,5366-5435,5452-5455,5880-5886,5901-5903,5907,5915-5917,5921-5922,5930-5932,5936-5937,5945-5947,5951-5952,5960-5962,5966-5967,5975-5977,6428-6434,6864-6905,6908-6911,6913,6915-6916,6919,7244-7250,7338-7355,8584-8593,8762-8768,9518-9532,9630-9639,9864-9873,10133-10192,10450-10473,10640-10652,10713-10766,10821-10833,10931-10958,11141-11173,11306-11330,11372-11381,11452-11461,11692-11698,11774-11783,11839-11872,11875-11877,11880,11930-11952,12303-12319,12365-12390,12653-12662,13277-13316,13958-13970,15876-15891,15921-15930,16072-16078,16131-16140,16360-16371,16383-16406,16425-16442,16502-16508,16735-16744,17075-17097,17201-17207,17370-17376,17460-17469,17809-17815,17879-17885,18994-19003,19061-19076,19181-19206,19331-19347,19943-19964
+packages/ai-sdk/CHANGELOG.md
+  s_aa06af2361168f::t_ef796e137ff1ed 1-9
+packages/ai-sdk/LICENSE
+  s_aa06af2361168f::t_fb299562ee0223 1-21
+packages/ai-sdk/README.md
+  s_aa06af2361168f::t_f6c276868012d5 1-174
+packages/ai-sdk/examples/ask-pdf.html
+  s_aa06af2361168f::t_c1197dc9359f1c 1-85
+packages/ai-sdk/examples/ask-pdf.ts
+  s_aa06af2361168f::t_215773cf621f8e 1-74
+packages/ai-sdk/examples/demo-model.ts
+  s_aa06af2361168f::t_45e223537398b0 1-53
+packages/ai-sdk/examples/files.ts
+  s_aa06af2361168f::t_dcce1cb0f18b2a 1-84
+packages/ai-sdk/index.ts
+  s_aa06af2361168f::t_3155d2670ae4a7 1-67
+packages/ai-sdk/node.ts
+  s_aa06af2361168f::t_24fa87b329566c 1-19
+packages/ai-sdk/package.json
+  s_aa06af2361168f::t_ea5f7f12431f5b 1-66
+packages/ai-sdk/test/browser.ts
+  s_aa06af2361168f::t_60e92f2cccdeef 1-52
+packages/ai-sdk/test/consumer.ts
+  s_aa06af2361168f::t_3cbe5b93ec7e89 1-201
+packages/ai-sdk/test/look.ts
+  s_aa06af2361168f::t_4ff0140bc84ce4 1-316
+packages/ai-sdk/tool.ts
+  s_aa06af2361168f::t_48cc392810f314 1-75
+packages/ai-sdk/tsconfig.build.json
+  s_aa06af2361168f::t_ec31d3c026ce94 1-9
+packages/ai-sdk/tsconfig.json
+  s_aa06af2361168f::t_f82b463064e859 1-4
+packages/pi/CHANGELOG.md
+  s_aa06af2361168f::t_435cc853f6ddf4 1-8
+packages/pi/LICENSE
+  s_aa06af2361168f::t_d83a0a84b92078 1-21
+packages/pi/README.md
+  s_aa06af2361168f::t_1287e64da40867 1-122
+packages/pi/index.ts
+  s_aa06af2361168f::t_76410d84b89982 1-72
+packages/pi/package.json
+  s_aa06af2361168f::t_0973b99a17a606 1-71
+packages/pi/test/consumer.ts
+  s_aa06af2361168f::t_7d23966706e5b5 1-194
+packages/pi/tsconfig.build.json
+  s_aa06af2361168f::t_2548584d21de70 1-9
+packages/pi/tsconfig.json
+  s_aa06af2361168f::t_0a6a916b1d325d 1-4
+packages/shared/look-folder.ts
+  s_aa06af2361168f::t_10a134e9601c4b 1-78
+packages/shared/look-pdf.ts
+  s_aa06af2361168f::t_89307d44668eb3 1-322
+packages/shared/look-request.ts
+  s_aa06af2361168f::t_c2c2fa859f43da 1-166
+packages/shared/look-size.ts
+  s_aa06af2361168f::t_4a2f87904536f2 1-29
+packages/shared/look-text.ts
+  s_aa06af2361168f::t_86f41192f979f9 1-110
+packages/shared/look-words.ts
+  s_aa06af2361168f::t_72b6c5565bbc1e 1-78
+packages/shared/look.ts
+  s_aa06af2361168f::t_529e1b3eb225e9 1-481
+scripts/ci-select.ts
+  s_aa06af2361168f::t_7e0537b133902f 214-215
+scripts/integrations.ts
+  s_aa06af2361168f::t_c6044e228c7ff1 12,17,24,26-27,84-89,108-109,122-123,137,173,253-265,273
+tests/ci-scope.test.ts
+  s_aa06af2361168f::t_2e1b15e6e69aa8 35,37-38
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "28b9cd3160b7a1c8d71fc5e64612942c3c3b7180",
+  "prompts": {},
+  "sessions": {
+    "s_aa06af2361168f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "890c9e25-1dd2-43d9-84cc-6d850ad8c09b",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    },
+    "s_d8739686f3f850": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a611-e78e-7940-b511-a69fb77ae6b4",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
