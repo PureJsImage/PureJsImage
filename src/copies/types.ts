@@ -74,7 +74,10 @@ export interface CopyLink {
     | 'variant'
     | 'edited'
     | 'separate-shot'
-  /** Why the pair is a `separate-shot`, or why a copy could also be another photo. */
+  /**
+   * Why the pair is a `separate-shot`, why a copy could also be another photo, or that `from` fits
+   * at several places in `to`. The link has one of them.
+   */
   reason?: string
   /** Corners of `from` in pixels of `to`, from the top left of `from`. They can lie outside `to`. */
   corners: { x: number; y: number }[]

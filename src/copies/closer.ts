@@ -104,11 +104,9 @@ export async function settle(
       reason: 'Parts of the subject are moved by different amounts, as in another photo.',
     }
   if (partial || kind === 'variant' || said === 'copy') return found
-  return {
-    ...found,
-    reason:
-      said === 'little'
-        ? 'There is too little detail to tell a copy from another photo.'
-        : 'Some parts are moved a little. This can be a copy or another photo.',
-  }
+  const doubt =
+    said === 'little'
+      ? 'There is too little detail to tell a copy from another photo.'
+      : 'Some parts are moved a little. This can be a copy or another photo.'
+  return { ...found, reason: found.reason ? `${found.reason} ${doubt}` : doubt }
 }

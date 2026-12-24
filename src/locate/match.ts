@@ -1,5 +1,6 @@
 import type { DisplayPolicy } from '../inspect/preview.ts'
 import type { SheetPicture } from '../sheet/pairs.ts'
+import { decide } from './elsewhere.ts'
 import { blur, features, featuresOf, type Gray, negativeOf, reduce } from './features.ts'
 import { inverse, type Matrix, placements, point } from './fit.ts'
 import { type Region, rescale, verify } from './verify.ts'
@@ -158,15 +159,24 @@ export const ambiguous = {
   reason: 'Several places fit. Include more of the surrounding picture.',
 } as const
 
+export const repeating = {
+  answer: 'unclear',
+  reason:
+    'The pattern repeats or the picture is plain. Several places fit. Include a distinctive area.',
+} as const
+
+/** An answer with one of several places that fit equally well, by the pixels. */
+type Match = Location | { answer: 'no' | 'unclear'; reason: string; tied?: Location }
+
 /** `tried` gets the places that some details fit, when the answer is not yes. */
 export function match(
   part: Picture,
   whole: Picture,
   tried?: (place: Location, quality: number) => void,
-): Result {
+): Match {
   const p = reduce(part),
     w = reduce(whole)
-  const done = (found: ReturnType<typeof verify>, inverted: boolean, variant = false) =>
+  const done = (found: Parameters<typeof decide>[2], inverted: boolean, variant = false) =>
     result(
       {
         ...p,
@@ -182,13 +192,16 @@ export function match(
       inverted,
       variant,
     )
+  /** One place, unless another one fits as well. */
+  function settled({ best, other }: ReturnType<typeof decide>, inverted = false): Match {
+    const place = done(best, inverted)
+    if (!other) return place
+    tried?.(place, best.quality)
+    tried?.(done(other, inverted), other.quality)
+    return { ...ambiguous, tied: place }
+  }
   if (Math.min(p.width, p.height, w.width, w.height) < 36) return tooLittle
-  if (periodic(p) || periodic(w))
-    return {
-      answer: 'unclear',
-      reason:
-        'The pattern repeats or the picture is plain. Several places fit. Include a distinctive area.',
-    }
+  if (periodic(p) || periodic(w)) return repeating
   // Test full frame changes exactly before estimating a continuous map.
   const normal = { a: w.width / p.width, d: w.height / p.height, b: 0, c: 0, tx: 0, ty: 0 }
   const reflected = { ...normal, a: -normal.a, tx: w.width }
@@ -222,12 +235,14 @@ export function match(
     b = featuresOf(w, 1250)
   if (Math.min(a.count, b.count) < 4) return tooLittle
   let possible = false
+  const patterns = []
   for (const inverted of [false, true]) {
     const input = inverted ? negative : p
     const f = inverted ? featuresOf(input, 600) : a
     for (const mirror of [false, true]) {
       const candidates = placements(f, b, mirror)
       const { first } = candidates
+      if (!inverted) patterns.push(candidates)
       if (first.count < 3) continue
       // With few votes, check that the sizes of the corner neighborhoods
       // also predict the scale. Small crops get a second placement check.
@@ -253,29 +268,44 @@ export function match(
           if (other && other.count >= 3) {
             const alt = verify(input, w, other.m)
             if (alt.connected >= 10 && alt.strong >= 10 && alt.same >= 0.85)
-              return done(alt, inverted)
+              return settled(decide(input, w, alt), inverted)
           }
         }
         continue
       }
-      const second = candidates.second
-      if (second && second.count >= Math.max(4, first.count * 0.25)) {
+      const variant =
+        many && (!patch || (found.same < 0.65 && first.span > p.width * p.height * 0.3))
+      let { second } = candidates
+      if (second && second.count < Math.max(4, first.count * 0.25)) second = undefined
+      if (second) {
         // Lines of text and grids also fit themselves upside down or reflected.
         const unusual = (mirror || found.m.a < 0) && found.same < 0.55
-        if ((many || unusual) && second.count >= first.count * 0.8) return ambiguous
-        const alt = verify(input, w, second.m)
-        tried?.(done(alt, inverted), alt.quality)
+        if ((variant || unusual) && second.count >= first.count * 0.8) return ambiguous
+      }
+      if (variant) {
+        const alt = second && verify(input, w, second.m)
+        if (alt) tried?.(done(alt, inverted), alt.quality)
         if (
+          alt &&
           alt.connected >= 6 &&
           alt.matched >= found.matched * 0.76 &&
           alt.same >= found.same * 0.8
         )
           return ambiguous
+        return done(found, inverted, true)
       }
-      const variant =
-        many && (!patch || (found.same < 0.65 && first.span > p.width * p.height * 0.3))
-      return done(found, inverted, variant)
+      return settled(decide(input, w, found, second && [second.m]), inverted)
     }
+  }
+  for (const candidates of patterns) {
+    const { m, count } = candidates.repeated
+    if (count < possibleSupport) continue
+    const found = verify(p, w, m)
+    if (found.strong < 10) continue
+    // The size and the turn can be right at a place that shows something else.
+    const { best, other } = decide(p, w, found)
+    if (best.connected >= 10 && best.strong >= 10 && best.same >= 0.85)
+      return settled({ best, other })
   }
   if (possible)
     return {
