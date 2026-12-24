@@ -14,7 +14,9 @@ All notable changes to PureJsImage are documented in this file.
   [@purejsimage/ai-sdk](packages/ai-sdk/README.md) for the Vercel AI SDK. Each package installs separately. The core still has
   no dependencies.
 - [Install PureJsImage in an agent sandbox](docs/offline-install.md) that has no network later. A script checks the version and
-  the hash, and there are files for Docker, Dev Containers, Copilot, Claude Code, Codex, Daytona and E2B.
+  the hash, and there are files for Docker, Dev Containers, Copilot, Claude Code, Codex, Vercel, Daytona and E2B.
+- A guide and a tested example that [draw a PDF page in a Cloudflare Worker](docs/cloudflare-pdf-page.md), with the memory and
+  CPU time of public files. Some large maps need more memory than a Worker has.
 
 ### Changed
 

@@ -15,7 +15,7 @@ The version is fixed, the hash is checked before the install, and no package scr
 Later, `purejsimage inspect photo.jpg` works for every user and without a network.
 
 [install.sh](../sandboxes/install.sh) does the same with clear error messages. It also lets the code in
-a project import the library. There are [files for seven hosts](#files-for-each-host). No host in this
+a project import the library. There are [files for eight hosts](#files-for-each-host). No host in this
 guide comes with PureJsImage. You add it to your own environment.
 
 If your `package.json` already lists `purejsimage`, run `npm ci --ignore-scripts` in the setup step.
@@ -58,11 +58,13 @@ Each file uses the same version and hash. We read the pages of the hosts on 2026
 | Claude Code on the web | [setup.sh](../sandboxes/claude-code/setup.sh) | The script ran as root, also with a Node.js that is too old. | Not run in a cloud session |
 | Codex cloud | [setup.sh](../sandboxes/codex-cloud/setup.sh) | The script ran as root, also with a Node.js that is too old. | Not run in a Codex environment |
 | Daytona | [Dockerfile](../sandboxes/daytona/Dockerfile) | The script that it runs | No snapshot was made. |
+| Vercel Sandbox | [Dockerfile](../sandboxes/vercel/Dockerfile) | The install step, with the user and the folders that Vercel describes | The image was not built and no sandbox was started. |
 | E2B | [template.ts](../sandboxes/e2b/template.ts) | The types are right, and the E2B SDK turns it into the Dockerfile we expect. | No template was built. |
 
 These tests ran on our own Linux machine, in a separate file system made with `bwrap`. A
 [workflow](../.github/workflows/sandboxes.yml) builds the images for Docker, Dev Containers and E2B, and
-runs the setup files for Claude Code, Codex and Copilot. It has not run so far.
+runs the setup files for Claude Code, Codex and Copilot. The registry of Vercel needs a login, so the workflow
+builds that file on a stand-in image. The workflow has not run so far.
 
 | Host page | Node.js there | What matters for the install |
 | --- | --- | --- |
@@ -71,6 +73,7 @@ runs the setup files for Claude Code, Codex and Copilot. It has not run so far.
 | [Claude Code cloud environments](https://code.claude.com/docs/en/cloud-environments) | 22, and 24 in `/opt/node24` | The setup script runs as root and its result is cached. A script that fails can stop the session, so ours prints a message and succeeds. |
 | [Codex cloud environments](https://learn.chatgpt.com/docs/environments/cloud-environment) | 22 by default, set under "Set package versions" | The setup script has internet access. The agent has none by default. |
 | [Daytona snapshots](https://www.daytona.io/docs/snapshots/) | 24.22.1 in `daytonaio/sandbox:0.11.0` | The base image needs an exact tag. Its layers are 7.7 GB. The smaller Dockerfile for Docker can be the base too. |
+| [Vercel Sandbox images](https://vercel.com/docs/sandbox/concepts/images) | 22, 24 or 26 in their Node.js images, 24 in `universal` | A sandbox starts from an image in the registry of Vercel. `ENTRYPOINT` and `CMD` do not run. Global npm packages go into a folder of the user. |
 | [E2B templates](https://docs.e2b.dev/template/quickstart) | 20.9.0 in the default image, which is too old | The template starts from the Node.js 22 image. |
 
 ## Check the shell of the agent
