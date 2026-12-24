@@ -1,18 +1,18 @@
 import { invalidInput } from '../../../errors.ts'
 import { dicomTag } from './constants.ts'
 import {
+  collectDicomElements,
   type DicomDataset,
   type DicomElement,
   type DicomItem,
-  collectDicomElements,
   decodeDicomDecimalStrings,
   findDicomElement,
 } from './elements.ts'
 import {
   type DicomStoredValueTransform,
-  type DicomVoiPreset,
+  type DicomVoi,
   parseDicomStoredValueTransform,
-  parseDicomVoiPresets,
+  parseDicomVoi,
 } from './presentation.ts'
 
 export interface DicomPixelSpacingMm {
@@ -25,7 +25,7 @@ export type DicomImageOrientationPatient = readonly [number, number, number, num
 
 export interface DicomFunctionalGroupValues {
   readonly storedValueTransform?: DicomStoredValueTransform
-  readonly voiPresets?: readonly DicomVoiPreset[]
+  readonly voi?: DicomVoi
   readonly pixelSpacingMm?: DicomPixelSpacingMm
   readonly imagePositionPatient?: DicomImagePositionPatient
   readonly imageOrientationPatient?: DicomImageOrientationPatient
@@ -134,6 +134,7 @@ export const parseDicomImageOrientationPatient = (
 
 export const parseDicomFunctionalGroupItem = (
   elements: readonly DicomElement[],
+  signed: boolean,
 ): DicomFunctionalGroupValues => {
   const transformElements = singleSequenceItemElements(
     elements,
@@ -162,7 +163,7 @@ export const parseDicomFunctionalGroupItem = (
   )
   const storedValueTransform =
     transformElements === undefined ? undefined : parseDicomStoredValueTransform(transformElements)
-  const voiPresets = voiElements === undefined ? undefined : parseDicomVoiPresets(voiElements)
+  const voi = voiElements === undefined ? undefined : parseDicomVoi(voiElements, signed)
   const pixelSpacingMm =
     measureElements === undefined ? undefined : parseDicomPixelSpacing(measureElements)
   const imagePositionPatient =
@@ -173,7 +174,7 @@ export const parseDicomFunctionalGroupItem = (
       : parseDicomImageOrientationPatient(orientationElements)
   return Object.freeze({
     ...(storedValueTransform === undefined ? {} : { storedValueTransform }),
-    ...(voiPresets === undefined ? {} : { voiPresets }),
+    ...(voi === undefined ? {} : { voi }),
     ...(pixelSpacingMm === undefined ? {} : { pixelSpacingMm }),
     ...(imagePositionPatient === undefined ? {} : { imagePositionPatient }),
     ...(imageOrientationPatient === undefined ? {} : { imageOrientationPatient }),
@@ -182,18 +183,20 @@ export const parseDicomFunctionalGroupItem = (
 
 export const parseDicomSharedFunctionalGroup = (
   dataset: DicomDataset,
+  signed: boolean,
 ): DicomFunctionalGroupValues | undefined => {
   const elements = singleSequenceItemElements(
     dataset.elements,
     dicomTag.sharedFunctionalGroupsSequence,
     'Shared Functional Groups Sequence',
   )
-  return elements === undefined ? undefined : parseDicomFunctionalGroupItem(elements)
+  return elements === undefined ? undefined : parseDicomFunctionalGroupItem(elements, signed)
 }
 
 export const parseDicomPerFrameFunctionalGroups = (
   dataset: DicomDataset,
   numberOfFrames: number,
+  signed: boolean,
 ): readonly DicomFunctionalGroupValues[] => {
   const items = sequenceItems(
     dataset.elements,
@@ -206,7 +209,7 @@ export const parseDicomPerFrameFunctionalGroups = (
       `DICOM Per-frame Functional Groups Sequence item count ${items.length} does not match Number of Frames ${numberOfFrames}`,
     )
   }
-  return Object.freeze(items.map((item) => parseDicomFunctionalGroupItem(item.elements)))
+  return Object.freeze(items.map((item) => parseDicomFunctionalGroupItem(item.elements, signed)))
 }
 
 export const resolveDicomHomogeneousValue = <T>(

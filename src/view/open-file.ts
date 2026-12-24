@@ -1,6 +1,7 @@
 import { combineAbortSignals, throwIfAborted } from '../abort.ts'
 import type { RunInput } from '../blocks/session.ts'
 import {
+  firstOf,
   type Input,
   inputOf,
   keyOf,
@@ -23,7 +24,11 @@ import { type LevelOptions, type Levels, openLevels } from './levels.ts'
 export interface OpenInput extends RunInput {
   /** Resolves to nothing when temporary storage is not available. */
   readonly disk?: (bytes: number) => Promise<TemporaryStore | undefined>
+  /** Show the colors of a file that stores positions in a color table. */
+  readonly colors?: boolean
 }
+
+const colorTables = () => import('../blocks/shared/color-table.ts')
 
 /** Decoded tiles that stay for the next request, when the caller does not choose. */
 export const defaultCacheBytes = 64 * 2 ** 20
@@ -154,10 +159,14 @@ export class OpenFile {
     throwIfAborted(signal)
     const { resolve, session, select } = input
     const file = { resolve, ...(session ? { session } : {}) }
-    const main: Opening = { file, select: { ...select, signal } }
-    const files = new Files(main, input.platform)
+    const first: Opening = { file, select: { ...select, signal } }
+    const files = new Files(first, input.platform)
     try {
-      await files.session(main)
+      const opened = await files.session(first)
+      const main =
+        input.colors && opened.opened.kind === 'native'
+          ? { file, select: await (await colorTables()).shownColors(opened, first.select) }
+          : first
       const sources = new SourceSet(main, input.platform, (opening) => files.session(opening))
       await sources.open(neededBy(main, []))
       // A region outside the image is found here.
@@ -167,6 +176,15 @@ export class OpenFile {
       await files.close()
       throw error
     }
+  }
+
+  /** A program without steps shows the file, so it gets the colors of a color table. */
+  async pictured(program: Request): Promise<Request> {
+    const opening = firstOf(this.main, program)
+    const session = program.steps.length ? undefined : await this.#files.session(opening)
+    if (session?.opened.kind !== 'native') return program
+    const { kind } = await (await colorTables()).shownColors(session, opening.select)
+    return kind ? { ...program, open: { ...program.open, kind } } : program
   }
 
   /** Open the other images that some programs name. */

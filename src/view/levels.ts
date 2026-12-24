@@ -10,6 +10,7 @@ import {
   ownImage,
   ownValue,
   type Step,
+  windowOf,
   withoutObjects,
 } from '../blocks/step.ts'
 import { sourceFacts } from '../codec.ts'
@@ -368,6 +369,7 @@ class LevelMaker {
       this.#copies.set(copy, [copies, i])
       const step: Step = {
         ...source,
+        ...windowOf(rows),
         image: copy,
         layout: base.layout,
         ...(image.kind === 'mask' && i

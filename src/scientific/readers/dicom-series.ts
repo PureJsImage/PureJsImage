@@ -8,6 +8,7 @@ import {
   type ScientificAxisDescriptor,
   type ScientificDataset,
 } from '../dataset.ts'
+import { dicomWindows } from '../formats/dicom/display.ts'
 import {
   collectDicomElements,
   decodeDicomDecimalStrings,
@@ -29,6 +30,7 @@ import {
 import { readDicomNativePlane } from '../formats/dicom/native-pixel.ts'
 import { decodeDicomUid, dicomTag, parseDicomPart10 } from '../formats/dicom/parser.ts'
 import { describeDicomPixels } from '../formats/dicom/pixel-description.ts'
+import { commonDicomVoi } from '../formats/dicom/presentation.ts'
 import { storageCounter } from '../plane-storage.ts'
 import {
   normalizeScientificRelativeName,
@@ -36,6 +38,7 @@ import {
   type ScientificReader,
   type ScientificReaderDescriptor,
 } from '../reader.ts'
+import { sampleDisplay } from '../sample-display.ts'
 import type { DicomReaderOptions } from './dicom.ts'
 import { singleDatasetDocument } from './shared.ts'
 
@@ -88,7 +91,7 @@ const readSlice = async (
     throw unsupportedOperation('DICOM series require monochrome pixels')
   if (pixels.numberOfFrames !== 1)
     throw unsupportedOperation('DICOM series requires single-frame instances')
-  const { technical, pixelPadding, modalityLut, valueTable } = createDicomTechnicalMetadata(
+  const { technical, pixelPadding, modalityLut, valueTable, voi } = createDicomTechnicalMetadata(
     fileMeta,
     dataset,
     pixels,
@@ -171,6 +174,7 @@ const readSlice = async (
     conversion: storedValueTransform && dicomConversion(dataset, sopClassUid)(storedValueTransform),
     padding: pixelPadding,
     valueTable,
+    voi: voi[0],
     // Two PET units without a common name must not look the same.
     units: text(dicomTag.units),
     study: requiredUid(seriesTags.study, 'Study Instance UID'),
@@ -409,6 +413,12 @@ const volumeDataset = (slices: Slice[], limits: Readonly<DicomLimits>) => {
       },
     },
   })
+  const display = dicomWindows(commonDicomVoi(slices.map(({ voi }) => voi)), pixels, {
+    axis: 'z',
+    whole: 'the series',
+    part: 'this slice',
+  })
+  if (display) sampleDisplay.set(descriptor, display)
   const planes = slices.map(({ source, pixels }) => ({ source, pixels }))
   const counts = storageCounter()
   const width = slices[0]?.pixels.columns ?? 0

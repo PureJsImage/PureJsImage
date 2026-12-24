@@ -73,7 +73,8 @@ async function viewOptions(values: Values, name: string, signal: AbortSignal) {
   const { kind, stored, background, range } = values
   const known = kinds.find((item) => item === kind)
   if (kind !== undefined && !known) throw invalidInput(`Set --kind to ${kinds.join(', ')}.`)
-  const [low, high] = range === undefined ? [] : pair(range, 'range').map(Number)
+  const auto = range === 'auto'
+  const [low, high] = range === undefined || auto ? [] : pair(range, 'range').map(Number)
   const {
     region: _region,
     level: _level,
@@ -94,6 +95,7 @@ async function viewOptions(values: Values, name: string, signal: AbortSignal) {
     ...(values['max-tokens'] === undefined
       ? {}
       : { maxTokens: indexArgument(values['max-tokens'], '--max-tokens') }),
+    ...(auto ? { range } : {}),
     ...(low === undefined || high === undefined ? {} : { range: [low, high] as const }),
     ...(background === undefined ? {} : { background }),
   }
@@ -193,7 +195,8 @@ const flagMessage = (message: string) =>
   cliMessage(
     message
       .replace(/"at", such as \{ "([\w-]+)": (\d+) \}/gu, '--at $1=$2')
-      .replace(/"range" to \[(\S+), (\S+)\]/gu, '--range $1,$2'),
+      .replace(/"range" to \[(\S+), (\S+)\]/gu, '--range $1,$2')
+      .replaceAll('"range" to "auto"', '--range auto'),
   )
     .replace(/"(for|range|background|frame|channel|component|page|dataset)"/gu, '--$1')
     .replaceAll('"maxEdge"', '--max-edge')

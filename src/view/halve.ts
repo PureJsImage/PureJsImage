@@ -6,6 +6,7 @@ import {
   movedAxis,
   ownImage,
   type Step,
+  windowOf,
   withoutObjects,
 } from '../blocks/step.ts'
 import { blankTile } from '../engine/tile.ts'
@@ -326,6 +327,7 @@ export function halved(step: Step): Step {
   const markers = components.map(({ missing }) => missing)
   return {
     ...rest,
+    ...windowOf(step),
     components: kind === 'mask' ? components.map((c) => ({ ...c, missing: [] })) : components,
     layout: widerLayout(layout, size, 2),
     ...(kind === 'mask' ? { ranges: [[0, 1]] } : {}),

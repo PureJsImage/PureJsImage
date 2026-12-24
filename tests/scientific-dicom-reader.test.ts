@@ -21,6 +21,7 @@ import {
 } from '../src/scientific/formats/dicom/presentation.ts'
 import { createScientificLibrary } from '../src/scientific/library.ts'
 import { createDicomReader, dicomReader } from '../src/scientific/readers/dicom.ts'
+import { sampleDisplay } from '../src/scientific/sample-display.ts'
 import { readRasterSample } from '../src/scientific/samples.ts'
 import { BlobSource, type ImageSource, type ImageSourceReadOptions } from '../src/source.ts'
 import { readDicomOraclePixels } from './dicom/oracle.ts'
@@ -568,7 +569,7 @@ describe('DICOM scientific reader', () => {
     expect(same.document.metadata.storedValueTransformConflict).toBeUndefined()
   })
 
-  it('rejects VOI LUT sequences', async () => {
+  it('opens a file whose VOI LUT has no table', async () => {
     const voiLut = part10(
       grayscaleDataset({
         bitsAllocated: 8,
@@ -584,9 +585,10 @@ describe('DICOM scientific reader', () => {
         ],
       }),
     )
-    await expect(open(voiLut)).rejects.toMatchObject({
-      code: 'UNSUPPORTED_OPERATION',
-      message: expect.stringContaining('VOI LUT Sequence'),
+    const { dataset } = await open(voiLut)
+    expect((await planeSamples(dataset)).values).toEqual([1, 2])
+    expect(sampleDisplay.get(dataset.descriptor)).toEqual({
+      note: 'The window of the file is damaged. Pictures do not use it.',
     })
   })
 

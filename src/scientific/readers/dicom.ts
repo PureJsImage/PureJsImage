@@ -11,6 +11,7 @@ import {
   normalizeScientificMetadataObject,
   normalizeScientificPlaneReadRequest,
 } from '../dataset.ts'
+import { dicomDisplay } from '../formats/dicom/display.ts'
 import { readDicomEncapsulatedPlane } from '../formats/dicom/encapsulated-pixel.ts'
 import type { DicomFileMetaConformance } from '../formats/dicom/file-meta.ts'
 import type { DicomLimitOptions, DicomLimits } from '../formats/dicom/limits.ts'
@@ -40,6 +41,7 @@ import type {
   ScientificReader,
   ScientificReaderDescriptor,
 } from '../reader.ts'
+import { sampleDisplay } from '../sample-display.ts'
 import { type DicomSeriesReaderOptions, dicomSeriesReader } from './dicom-series.ts'
 import { descriptorWithFormatMetadata, resourceHasHint, singleDatasetDocument } from './shared.ts'
 
@@ -299,6 +301,8 @@ export const createDicomReader = (options: Readonly<DicomReaderOptions> = {}): S
         'purejsimage:dicom',
         formatMetadata,
       )
+      const display = dicomDisplay(parsed.dataset, pixels, facts)
+      if (display) sampleDisplay.set(dataset.descriptor, display)
       return singleDatasetDocument({
         context,
         reader: dicomReaderDescriptor,

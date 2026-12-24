@@ -13,6 +13,7 @@ import {
   type Step,
   sourceArea,
   wholeArea,
+  withoutWindow,
 } from '../blocks/step.ts'
 import { refusalOf } from '../engine/engine.ts'
 import { before, valuesOf } from '../engine/plan.ts'
@@ -55,7 +56,7 @@ export interface ViewOptions {
 export interface ViewSettings extends ViewOptions {
   /**
    * Black and white for all levels, in the unit of the samples, or `auto` to measure them. Without
-   * it only samples that have no usual range are measured.
+   * it a window of the file is used, and only samples that have no usual range are measured.
    */
   readonly range?: Range | 'auto' | undefined
   /**
@@ -422,7 +423,7 @@ export async function viewOf(
   await file.open([program])
   const first = await connector(file.sources, file.main)(program)
   checkFlat(first)
-  const fixed = range ? range !== 'auto' : !!first.ranges
+  const fixed = range ? range !== 'auto' : !!(first.ranges || first.window)
   const { largest, count } = scale
     ? levelsFor(first.image, scale, fixed)
     : { largest: 0, count: levelCount(first.image, tileSize) }
@@ -459,8 +460,8 @@ async function show(
 ): Promise<ImageView> {
   const { engine } = file
   const { memory } = engine
-  const results = shown.map(({ step }) => step)
-  const smaller = results[levelWith(results, rangePixels)]
+  const steps = shown.map(({ step }) => (wanted ? withoutWindow(step) : step))
+  const smaller = steps[levelWith(steps, rangePixels)]
   if (!smaller) throw invalidInput('This image has no pixels')
   const range = rangeOf(context, smaller, wanted)
   let displayed = Float64Array.of()
@@ -468,9 +469,9 @@ async function show(
     probe(image, { x: 0, y: 0, width: image.width, height: Math.min(stripRows, image.height) }),
   )
 
-  const levels = shown.map(({ step: made, exact, source }) => {
+  const levels = shown.map(({ step: made, exact, source }, i) => {
     // A map is drawn with its northern row first.
-    const step = northFirst(context, made)
+    const step = northFirst(context, steps[i] ?? made)
     const { image, layout } = step
     const { tile: _tile, forward: _forward, scratch: _scratch, ...shape } = image
     /** The result, once the range of the display is known. */
@@ -628,7 +629,11 @@ async function show(
 
   const pixelSize = pixelSizeOf(result)
   const { width, height } = result.image
-  const notes = [...new Set(levels.flatMap(({ step }) => step.notes)), ...more]
+  const notes = [
+    ...new Set(levels.flatMap(({ step }) => step.notes)),
+    ...(result.window ? [result.window.text] : []),
+    ...more,
+  ]
   if (sources.memoryBytes() > largeCopies)
     notes.push(
       `Smaller copies of this image take ${Math.ceil(sources.memoryBytes() / 2 ** 20)} MiB of memory. Set "store" to "disk" to keep them in a temporary file.`,
