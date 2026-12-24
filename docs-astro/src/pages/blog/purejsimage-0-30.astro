@@ -40,7 +40,7 @@ const tools = [
   ],
   ['Which files use this picture?', 'Find copies', '/copies/', 'findCopies', 'find-copies', '0.30'],
   ['Where was this cropped from?', 'Find copies', '/copies/', 'locate', 'locate', '0.30'],
-  ['What changed between these two?', 'What changed', '/compare/', 'compare', 'compare', '0.30'],
+  ['What changed between these two?', 'What changed', '/compare/', '.compare()', 'compare', '0.30'],
   ['What can a model read in it?', 'What a model sees', '/view/', 'openView', 'open-view', '0.30'],
 ] as const
 
@@ -153,6 +153,7 @@ const nuclei = playgroundLink({
               </tbody>
             </table>
           </TableWrap>
+          <p>Import <code>openPdfPages</code> from <code>purejsimage/pdf-pages</code> and the other functions from <code>purejsimage</code>. You call <code>.compare()</code> on a picture: <code>openImage(after).compare({"{ with: before, align: 'auto' }"})</code>.</p>
         </section>
 
         <section id="find">
@@ -179,7 +180,7 @@ const nuclei = playgroundLink({
 
         <section id="model">
           <h2>Can the model read that label?</h2>
-          <p>Vision models get a large picture in a smaller size. A label that you can read may be gone in the copy that the model gets, and the model may guess. <code>view</code> makes that copy and says what is too small in it.</p>
+          <p>Vision models get a large picture in a smaller size. A label that you can read may be gone in the copy that the model gets, and the model may guess. The command <code>view</code> makes that copy and says what is too small in it. In code, call <code>openView</code>.</p>
           <RecipeCode id="view-code" label="Terminal" code="npx purejsimage view harbor.png" />
           <blockquote>
             <p>All of harbor.png, 2,560 x 1,600 pixels, made 1.84 times smaller.</p>
@@ -241,7 +242,7 @@ const nuclei = playgroundLink({
         <section id="agents">
           <h2>How do you use it with a coding agent?</h2>
           <p>Ask your agent to read <code>node_modules/purejsimage/AGENTS.md</code>. It is a short guide to the version that you installed, with links to one page per job. The errors help too. They name the option or the call to use next.</p>
-          <p>We give coding agents the same tasks with and without the library and check every answer. <a href="/agent-benchmarks/">See the results</a>, including the <a href="/blog/two-wrong-answers/">two answers that were wrong because of us</a>. There is also <a href="/docs/agents/#skill">a skill for image work</a>.</p>
+          <p>We give coding agents the same tasks with and without the library and check every answer. <a href="/agent-benchmarks/">See the results</a>, including the <a href="/blog/two-wrong-answers/">two answers that were wrong because of us</a>. <a href="/docs/agents/#skill">Set up your agent</a> with one line, a skill or a prompt.</p>
         </section>
 
         <section id="limits">

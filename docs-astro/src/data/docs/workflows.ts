@@ -59,7 +59,15 @@ await photo.autoOrient()
       'Find where a picture occurs, see what changed between two versions, take the figures out of a PDF, and show a large image to a vision model.',
     runtime: 'Node.js',
     unreleased: true,
-    related: ['find-copies', 'locate', 'open-view', 'open-pdf-pages', 'convert', 'inspect'],
+    related: [
+      'find-copies',
+      'locate',
+      'compare',
+      'open-view',
+      'open-pdf-pages',
+      'convert',
+      'inspect',
+    ],
     sections: [
       {
         id: 'find',

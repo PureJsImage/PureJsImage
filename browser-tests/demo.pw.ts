@@ -38,6 +38,8 @@ test('links the homepage examples to recipes, task search and format support', a
   await page.goto('/homepage.html')
 
   await expect(page.locator('.home-hero a[href="/docs/"]')).toBeVisible()
+  await expect(page.locator('.home-hero a[href="/docs/agents/#skill"]')).toBeVisible()
+  await expect(page.locator('.home-hero a[href="/pdf/"]')).toBeVisible()
   await expect(page.locator('.thumbnail-example a[href="/docs/agents.md"]')).toBeVisible()
   await expect(page.locator('#real-files a[href="/demo/#demo-example-title"]')).toBeVisible()
   await expect(page.locator('.upload-example a[href="/recipes/upload.md"]')).toBeVisible()

@@ -140,7 +140,7 @@ try {
       throw new Error(`${label} produced no output`)
     for (const name of outputs)
       if (!statSync(join(cwd, name)).size) throw new Error(`${label} wrote an empty ${name}`)
-    return { cwd, stdout: result.stdout }
+    return { cwd, stdout: result.stdout, stderr: result.stderr }
   }
   // The GSF examples, including the unreleased readScientificValue() page, read this scan.
   inputs.set(
@@ -209,6 +209,17 @@ try {
   const found = run('Homepage, find a picture', homeExample, waits).stdout.trim()
   if (found !== homeExampleOutput)
     throw new Error(`The homepage example printed ${JSON.stringify(found)}`)
+  const partial = run(
+    'Homepage, one file is missing',
+    homeExample.replace('paper.pdf', 'missing.pdf'),
+    waits,
+  )
+  // The box can move by a pixel when the search has fewer files.
+  if (
+    !/^\{ file: 'galaxy\.jpg' \} \{[^\n]+\}\n$/u.test(partial.stdout) ||
+    !partial.stderr.includes('missing.pdf')
+  )
+    throw new Error(`The homepage example hides a missing file: ${JSON.stringify(partial)}`)
   inputs.set(
     'sample.pdf',
     readFileSync(join(root, 'docs-astro/public/demo-data/app/pdf/sample.pdf')),
@@ -220,20 +231,15 @@ try {
     const [npx, name, ...args] = line.split(' ')
     if (npx !== 'npx' || name !== 'purejsimage') throw new Error(`Cannot run ${line}`)
     const cli = join(root, 'dist/analysis/measurements/cli.js')
-    const file = args[0] === 'convert' ? 'command.png' : undefined
-    const result = spawnSync(
-      process.execPath,
-      [cli, ...args.map((arg) => (file && arg === 'page-2.png' ? file : arg))],
-      { cwd: pdf.cwd, encoding: 'utf8', timeout: 60_000 },
-    )
+    const result = spawnSync(process.execPath, [cli, ...args], {
+      cwd: pdf.cwd,
+      encoding: 'utf8',
+      timeout: 60_000,
+    })
     if (result.status !== 0) throw new Error(`${line} failed\n${result.stderr}`)
-    if (
-      file &&
-      !readFileSync(join(pdf.cwd, file)).equals(readFileSync(join(pdf.cwd, 'page-2.png')))
-    )
-      throw new Error('The command and the script draw another page.')
-    if (!file && !result.stdout.startsWith('{"page":2,"width":952,'))
-      throw new Error(`${line} printed ${result.stdout.slice(0, 80)}`)
+    // The boxes of the words must fit the picture that the other line writes.
+    if (!result.stdout.includes('"width":952,"height":1232,'))
+      throw new Error(`${line} printed ${result.stdout.slice(0, 200)}`)
   }
   for (const name of ['harbor.png', 'nuclei.tif'])
     inputs.set(name, readFileSync(join(root, 'docs-astro/public/demo-data/app', name)))

@@ -37,6 +37,13 @@ export function GET(): Response {
       keywords: 'createImageLibrary methods options',
     },
     {
+      title: 'Set up a coding agent',
+      href: '/docs/agents/#skill',
+      markdown: '/docs/agents.md',
+      keywords:
+        'Codex Claude Code CLAUDE.md AGENTS.md AI agent skills skill Cursor prompt line install',
+    },
+    {
       title: 'Set input byte and pixel limits',
       href: '/api/#limits',
       keywords:

@@ -96,12 +96,26 @@ for (const tool of ['view', 'compare']) {
   })
   test(`${tool} sample fits a phone, saves results and works with keys and a drag`, async ({
     page,
+    context,
+    browserName,
   }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto(`/${tool}/`)
     await page.locator('#sample').press('Enter')
     await ready(page)
     await page.getByText('Run this in Node.js').click()
+    if (browserName === 'chromium') {
+      await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+      for (const id of ['command', 'code', 'prompt']) {
+        const copy = page.locator(`[data-copy="${id}"]`)
+        await copy.press('Enter')
+        await expect(copy).toHaveText('Copied')
+        const text = await page.locator(`#${id}`).textContent()
+        expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(text)
+        // The prompt is the same for everyone and never names the opened files.
+        expect(text?.includes('.png')).toBe(id !== 'prompt')
+      }
+    }
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
     for (const frame of await page.locator('.frame').all()) {
       expect(
