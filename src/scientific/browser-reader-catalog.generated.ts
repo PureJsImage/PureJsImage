@@ -6,6 +6,43 @@ import type { ScientificBrowserReaderCatalogEntry } from './browser-reader-catal
 const entries: readonly ScientificBrowserReaderCatalogEntry[] =
 [
   {
+    "id": "purejsimage/dng",
+    "version": "1.0.0",
+    "format": "DNG",
+    "packageExport": "purejsimage/scientific/readers/dng",
+    "extensions": [
+      "dng"
+    ],
+    "mediaTypes": [
+      "image/x-adobe-dng"
+    ],
+    "resourceModel": "single",
+    "datasetKinds": [
+      "image"
+    ],
+    "directRangeReads": true,
+    "boundary": "Read stored Bayer or LinearRaw samples from classic DNG strips and tiles. Supports uncompressed, lossless JPEG, Deflate with floating point prediction, baseline lossy JPEG and selected JPEG XL data. Conversion uses a matching JPEG preview or develops the raw image with an sRGB curve. A smaller preview can guide brightness. Development handles radial shading. Camera edits and some opcodes are omitted. No writing or proprietary camera formats."
+  },
+  {
+    "id": "purejsimage/exr",
+    "version": "1.0.0",
+    "format": "OpenEXR",
+    "packageExport": "purejsimage/scientific/readers/exr",
+    "extensions": [
+      "exr"
+    ],
+    "mediaTypes": [
+      "image/x-exr"
+    ],
+    "resourceModel": "single",
+    "datasetKinds": [
+      "image",
+      "pyramid"
+    ],
+    "directRangeReads": true,
+    "boundary": "Read HALF, FLOAT and UINT channels by name from scan lines or tiles. Parts, sampling grids, mipmaps and ripmaps retain their own dimensions. Read uncompressed, RLE, ZIPS, ZIP, PIZ, PXR24, B44 and B44A blocks up to 32 MiB decoded. PXR24 loses FLOAT precision. B44 and B44A lose HALF precision. Single-part RGB previews clip above white at 0 EV and assume sRGB primaries. No deep data, DWAA, DWAB or writing."
+  },
+  {
     "id": "purejsimage/gsf",
     "version": "1.0.0",
     "format": "Gwyddion Simple Field",
@@ -328,17 +365,22 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
     "format": "JPEG 2000 / JP2",
     "packageExport": "purejsimage/scientific/readers/jp2",
     "extensions": [
-      "jp2"
+      "jp2",
+      "jph",
+      "jhc",
+      "j2c"
     ],
     "mediaTypes": [
-      "image/jp2"
+      "image/jp2",
+      "image/jph",
+      "image/jphc"
     ],
     "resourceModel": "single",
     "datasetKinds": [
       "image"
     ],
     "directRangeReads": false,
-    "boundary": "Read components in codestream order after the inverse component transform, including regions and wavelet levels. Unsigned samples up to 8 bits use 0 to 255. Higher precision and signed samples keep their values."
+    "boundary": "Read JP2, JPH and raw HTJ2K components in codestream order after the inverse component transform, including regions and wavelet levels. Unsigned samples up to 8 bits use 0 to 255. Higher precision and signed samples keep their values."
   },
   {
     "id": "purejsimage/tiff",
@@ -403,7 +445,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
       "pyramid"
     ],
     "directRangeReads": true,
-    "boundary": "OME-NGFF 0.6 on Zarr v3 supports images, labels, scenes and additional named coordinate systems. The base array can specify scale_factor, add_offset, units and _FillValue. Array levels use identity, scale or scale followed by translation. Named transforms support equal-rank 2D to 5D identity, scale, translation, rotation, affine, mapAxis and sequences. Coordinates are exposed without resampling. No deformation fields, dimension changes or 0.6 plates and wells. OME-NGFF 0.4 and 0.5 image multiscales, required 0.5 OMERO channel windows/colors and plate layout/version metadata, image-label colors/properties/source with 0.5 associated-pyramid parity, path-backed scale/translation, preserved pyramid-generation metadata, and rich plates/wells/acquisitions on Zarr v2 and v3 directory stores, range-first bounded public HTTP contexts with v2/v3 root discovery, or a ZIP archive with root-level or a single nested zarr.json/.zgroup (including *.zarr / *.ome.zarr names and ignored __MACOSX/ sidecars), plus explicit OME.series and consecutive bioformats2raw.layout fallback roots. Integer arrays include exact signed/unsigned 64-bit canonical bytes and BigInt access. Regular and sharding_indexed chunk grids; bytes, gzip, zlib, zstd, crc32c, transpose, shuffle, and Blosc 1 with byte shuffle or 8-element-aligned bitshuffle and LZ4/zlib/zstd or memcpy; missing chunks become fill values; selected planes fetch only intersecting chunks. BloscLZ, Snappy, malformed bitshuffle blocks, complex/boolean/structured dtypes, tables, storage_transformers, non-regular chunk grids, RFC-9 zip-comment/jsonFirst requirements and multi-root ZIPs are rejected. This reader is read-only. The separate opt-in writer in the development build exports one regular, calibrated multichannel CZYX image as uncompressed NGFF 0.4 on Zarr v2."
+    "boundary": "OME-NGFF 0.6 on Zarr v3 supports images, labels, scenes and additional named coordinate systems. The base array can specify scale_factor, add_offset, units and _FillValue. Array levels use identity, scale or scale followed by translation. Named transforms support equal-rank 2D to 5D identity, scale, translation, rotation, affine, mapAxis and sequences. Coordinates are exposed without resampling. No deformation fields, dimension changes or 0.6 plates and wells. OME-NGFF 0.4 and 0.5 image multiscales, required 0.5 OMERO channel windows/colors and plate layout/version metadata, image-label colors/properties/source with 0.5 associated-pyramid parity, path-backed scale/translation, preserved pyramid-generation metadata, and rich plates/wells/acquisitions on Zarr v2 and v3 directory stores, range-first bounded public HTTP contexts with v2/v3 root discovery, or a ZIP archive with root-level or a single nested zarr.json/.zgroup (including *.zarr / *.ome.zarr names and ignored __MACOSX/ sidecars), plus explicit OME.series and consecutive bioformats2raw.layout fallback roots. Integer arrays include exact signed/unsigned 64-bit canonical bytes and BigInt access. Regular and sharding_indexed chunk grids; bytes, gzip, zlib, zstd, crc32c, transpose, shuffle, and Blosc 1 with byte shuffle or 8-element-aligned bitshuffle and LZ4/zlib/zstd or memcpy; missing chunks become fill values; selected planes fetch only intersecting chunks. BloscLZ, Snappy, malformed bitshuffle blocks, complex/boolean/structured dtypes, tables, storage_transformers, non-regular chunk grids, RFC-9 zip-comment/jsonFirst requirements and multi-root ZIPs are rejected. This reader is read-only. The separate opt-in writer exports one regular, calibrated multichannel CZYX image as uncompressed NGFF 0.4 on Zarr v2."
   },
   {
     "id": "purejsimage/aperio-svs",
@@ -655,7 +697,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
       "volume"
     ],
     "directRangeReads": true,
-    "boundary": "Local DICOM Part 10 image instances using Implicit or Explicit VR Little Endian native uncompressed MONOCHROME1/2 pixels, Encapsulated Uncompressed Explicit VR Little Endian, RLE Lossless, JPEG Baseline 8-bit, JPEG Lossless Process 14 Selection Value 1, JPEG 2000 Lossless, and JPEG 2000, with 8-bit or 16-bit allocation as the transfer syntax permits, signed or unsigned stored values, 12-bit-in-16 normalization, frame selection, Pixel Spacing and Window Center/Width presets. The descriptor gives the linear rescale rule for each frame, marks pixel padding as missing and flags MONOCHROME1 for white at the low end. It reports Modality LUTs and real world value mappings without applying them. A single native unsigned 8-bit PALETTE COLOR frame exposes stored indices without palette lookup. Stored samples are not rescaled, windowed, or inverted. Selected encapsulated frames read only their offset table and fragments. Encapsulated Uncompressed and RLE require one fragment per frame. JPEG families may split a frame across fragments only with a valid Basic Offset Table. Empty offset tables with ambiguous multi-fragment frame boundaries remain unsupported; the reader does not scan for JPEG EOI markers to guess frames. For a TILED_FULL VL Whole Slide Microscopy VOLUME instance, read native RGB or baseline JPEG YBR_FULL_422 tiles by optical path and focal plane. No sparse slides, concatenations or pyramid assembly. Call createDicomSeriesReader with matching single-frame native monochrome CT, MR or PET slices. It orders them by patient position. When rescale rules vary by slice, only XY planes are available. No automatic series discovery, DICOMweb, LUT presentation, private-tag interpretation, JPEG-LS or HTJ2K. Not validated for diagnostic use."
+    "boundary": "Local DICOM Part 10 image instances using Implicit or Explicit VR Little Endian native uncompressed MONOCHROME1/2 pixels, Encapsulated Uncompressed Explicit VR Little Endian, RLE Lossless, JPEG Baseline 8-bit, JPEG Lossless Process 14 Selection Value 1, JPEG 2000 Lossless, JPEG 2000 and monochrome HTJ2K (transfer syntaxes .201, .202 and .203), with 8-bit or 16-bit allocation as the transfer syntax permits, signed or unsigned stored values, 12-bit-in-16 normalization, frame selection, Pixel Spacing and Window Center/Width presets. The descriptor gives the linear rescale rule for each frame, marks pixel padding as missing and flags MONOCHROME1 for white at the low end. It reports Modality LUTs and real world value mappings without applying them. A single native unsigned 8-bit PALETTE COLOR frame exposes stored indices without palette lookup. Stored samples are not rescaled, windowed, or inverted. Selected encapsulated frames read only their offset table and fragments. Encapsulated Uncompressed and RLE require one fragment per frame. JPEG families may split a frame across fragments only with a valid Basic Offset Table. Empty offset tables with ambiguous multi-fragment frame boundaries remain unsupported; the reader does not scan for JPEG EOI markers to guess frames. For a TILED_FULL VL Whole Slide Microscopy VOLUME instance, read native RGB or baseline JPEG YBR_FULL_422 tiles by optical path and focal plane. No sparse slides, concatenations or pyramid assembly. Call createDicomSeriesReader with matching single-frame native monochrome CT, MR or PET slices. It orders them by patient position. When rescale rules vary by slice, only XY planes are available. No automatic series discovery, DICOMweb, LUT presentation, private-tag interpretation or JPEG-LS. Not validated for diagnostic use."
   },
   {
     "id": "purejsimage/hdf5",
@@ -1815,7 +1857,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
       "image"
     ],
     "directRangeReads": false,
-    "boundary": "Decode one CCP4 PCK v1 detector image with a 4096-byte MAR345 header. Restore uint32 intensities using the documented one-based HIGH table. A crop needs the packed prefix through its last row. No spiral or PCK v2 images."
+    "boundary": "Decode one CCP4 PCK v1 detector image with a 4096-byte MAR345 header. Restore uint32 intensities from the HIGH table, whose addresses count from zero in scanner files and from one in files that FabIO writes. A crop needs the packed prefix through its last row. No spiral or PCK v2 images."
   },
   {
     "id": "purejsimage/sfrm",

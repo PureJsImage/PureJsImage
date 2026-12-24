@@ -29,3 +29,11 @@ export const worldFileNames = (name: string): readonly string[] => {
   if (conventional === undefined) return Object.freeze([])
   return Object.freeze([...new Set([conventional, `${stem}.${extension}w`, `${stem}.wld`])])
 }
+
+// Give these common image names priority over their companions in a folder.
+export const commonMapImage = (name: string) => photoMapImage(name) || /\.tiff?$/iu.test(name)
+export const photoMapImage = (name: string) => /\.(?:png|jpe?g)$/iu.test(name)
+
+/** Discovery also accepts the short JPEG suffixes on a named file. */
+export const hasWorldFileName = (name: string) =>
+  /^.+\.[^.]+$/u.test(name) && (commonMapImage(name) || /\.jpe?$/iu.test(name))

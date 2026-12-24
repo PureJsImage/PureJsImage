@@ -1,4 +1,5 @@
 import { configDefaults, defineConfig } from 'vitest/config'
+import { selectedFiles } from './scripts/ci-files.ts'
 import { TestSequencer } from './scripts/test-sequencer.ts'
 
 // Keep saved experiment sources and agent worktrees out of repository test discovery.
@@ -29,20 +30,36 @@ export const slowTests = [
   'tests/program-random-all.test.ts',
 ]
 
+const files = selectedFiles()
+const alias = process.env.PJI_RECORD
+  ? { esbuild: new URL('./scripts/ci-bundles.ts', import.meta.url).pathname }
+  : {}
+const setupFiles = process.env.PJI_RECORD ? ['./scripts/ci-vitest.ts'] : []
+
 export default defineConfig({
   test: {
     sequence: { sequencer: TestSequencer },
     projects: [
       {
-        resolve: { tsconfigPaths: true },
+        resolve: { tsconfigPaths: true, alias },
         test: {
           name: 'fast',
+          setupFiles,
+          ...(files ? { include: [...files] } : {}),
           exclude: [...exclude, ...slowTests],
           // A full parallel run makes some 1.6 s tests take over 5 s, Vitest's default limit.
           testTimeout: 20_000,
         },
       },
-      { test: { name: 'slow', include: slowTests, exclude } },
+      {
+        resolve: { alias },
+        test: {
+          name: 'slow',
+          setupFiles,
+          include: files ? slowTests.filter((file) => files.has(file)) : slowTests,
+          exclude,
+        },
+      },
     ],
   },
 })

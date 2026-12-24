@@ -1,0 +1,928 @@
+{
+  "codecCorpus": {
+    "repository": "https://github.com/imazen/codec-corpus",
+    "commit": "28205bbc5cf40364d012c462240ba28143373d67",
+    "files": 442,
+    "sha256": "bc5bdb87bc40d12f52b3b662d708069a770bfb43b5f2ca751865f601cf184b79"
+  },
+  "files": [
+    {
+      "file": "match/g000-17.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/c/cd/VanGogh-starry_night.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:VanGogh-starry_night.jpg",
+      "bytes": 780240,
+      "sha256": "6aff8a369d3b52d4844cf8b8b1ed2946dab1311340706fb8b048e72724c97425",
+      "credit": "Vincent van Gogh",
+      "license": "Public domain"
+    },
+    {
+      "file": "match/g000-20.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/d/de/Vincent_van_Gogh_Starry_Night.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Vincent_van_Gogh_Starry_Night.jpg",
+      "bytes": 1262868,
+      "sha256": "61198f7d116b41358711306144fcaa4050bf8e485451d9d4f000b4cb96d78d65",
+      "credit": "Vincent van Gogh",
+      "license": "Public domain"
+    },
+    {
+      "file": "match/g008-00.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/a/ab/Amandelbloesem.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Amandelbloesem.jpg",
+      "bytes": 257397,
+      "sha256": "06b01cf554bfa226bd12217a84f019e6d4b383c80fc4dc2c8f4d5448353c1a91",
+      "credit": "Vincent van Gogh",
+      "license": "Public domain"
+    },
+    {
+      "file": "match/g008-03.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/5/50/Vincent_van_Gogh_-_Almond_Blossom_-_VGM_F671.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Vincent_van_Gogh_-_Almond_Blossom_-_VGM_F671.jpg",
+      "bytes": 2828143,
+      "sha256": "0e2395649be1201b51bf0f9401f59ac0bab229e0954ef1bc3c3ca80af618c6b4",
+      "credit": "Vincent van Gogh",
+      "license": "Public domain"
+    },
+    {
+      "file": "match/g008-05.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/2/2a/Vincent_van_Gogh_-_Branches_of_an_Almond_Tree_in_Blossom_%28F671%29.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Vincent_van_Gogh_-_Branches_of_an_Almond_Tree_in_Blossom_(F671).jpg",
+      "bytes": 558912,
+      "sha256": "46bee9f25c64fb94d8d80e5efdd8ffe8cc98616f8fada51aa6ef7672f746dfe5",
+      "credit": "Vincent van Gogh",
+      "license": "Public domain"
+    },
+    {
+      "file": "match/g023-00.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/9/91/Van_Gogh_-_Seineufer_im_Fr%C3%BChling_an_der_Pont_de_Clichy.jpeg",
+      "page": "https://commons.wikimedia.org/wiki/File:Van_Gogh_-_Seineufer_im_Fr%C3%BChling_an_der_Pont_de_Clichy.jpeg",
+      "bytes": 2938909,
+      "sha256": "e5ef31e59ec0bed77c1450bc95c9b1c802e71024dba2281fd33f60ea7711e631",
+      "credit": "Vincent van Gogh",
+      "license": "Public domain"
+    },
+    {
+      "file": "match/g023-01.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/2/25/Vincent_van_Gogh_-_Banks_of_the_Seine_with_the_Pont_de_Clichy_in_the_Spring_%281887%29.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Vincent_van_Gogh_-_Banks_of_the_Seine_with_the_Pont_de_Clichy_in_the_Spring_(1887).jpg",
+      "bytes": 1144836,
+      "sha256": "ff8d880d4f9359d86dbb00ae426cceeec75260218cdd143f88a8fa0262c684f1",
+      "credit": "Vincent van Gogh",
+      "license": "Public domain"
+    },
+    {
+      "file": "match/g025-00.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/3/3a/Van_Gogh_-_Stillleben_mit_Apfelkorb2.jpeg",
+      "page": "https://commons.wikimedia.org/wiki/File:Van_Gogh_-_Stillleben_mit_Apfelkorb2.jpeg",
+      "bytes": 2223509,
+      "sha256": "7f64be91956b3be4e034ade48f480b2ec8cbf39e66c2e71cd4ceeae60e044865",
+      "credit": "Vincent van Gogh",
+      "license": "Public domain"
+    },
+    {
+      "file": "match/g025-01.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/2/27/Vincent_van_Gogh_-_Basket_of_apples_-_Google_Art_Project.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Vincent_van_Gogh_-_Basket_of_apples_-_Google_Art_Project.jpg",
+      "bytes": 1626741,
+      "sha256": "8d65e1ef66c8d0e9fddb46fec8cc6fd907bde16cfc507340935fcd5af990965d",
+      "credit": "Vincent van Gogh",
+      "license": "Public domain"
+    },
+    {
+      "file": "match/g034-01.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/2/25/Vincent_van_Gogh_-_De_slaapkamer_-_Google_Art_Project_adjusted.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Vincent_van_Gogh_-_De_slaapkamer_-_Google_Art_Project_adjusted.jpg",
+      "bytes": 1386214,
+      "sha256": "440b9f311829c39564ee634e0013abfe751fd35fcf1882ad90187f73703139c7",
+      "credit": "Vincent van Gogh",
+      "license": "Public domain"
+    },
+    {
+      "file": "match/g034-11.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/c/c8/Vincent_Willem_van_Gogh_137.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Vincent_Willem_van_Gogh_137.jpg",
+      "bytes": 210203,
+      "sha256": "a3b7fbffcb0137104d10f47d8924be3f1bc136da022a7a519505f4ca214f76f0",
+      "credit": "Vincent van Gogh",
+      "license": "Public domain"
+    },
+    {
+      "file": "match/g035-01.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/d/d0/The_Bedroom_1889_Vincent_van_Gogh.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:The_Bedroom_1889_Vincent_van_Gogh.jpg",
+      "bytes": 127611,
+      "sha256": "0fd798b4fe4fe89a1a9e7e76e7c66bfc85f03a11d73315a37ab74d3936264caf",
+      "credit": "Vincent van Gogh",
+      "license": "Public domain"
+    },
+    {
+      "file": "match/g035-02.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/6/62/Vincent_Willem_van_Gogh_135.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Vincent_Willem_van_Gogh_135.jpg",
+      "bytes": 752020,
+      "sha256": "4ec1b0ad4ca168333e7013c653c3802116af047a5552897597d5760131b6208a",
+      "credit": "Vincent van Gogh",
+      "license": "Public domain"
+    },
+    {
+      "file": "match/g036-00.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/5/52/Bedroom_of_Van_Gogh_in_Arles.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Bedroom_of_Van_Gogh_in_Arles.jpg",
+      "bytes": 1851238,
+      "sha256": "6e6be6974b1580fbc0eda540ec138444b12c597a09e219ac6eb229ee8951101c",
+      "credit": "Vincent van Gogh",
+      "license": "Public domain"
+    },
+    {
+      "file": "match/g036-01.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/5/52/VanGogh_Bedroom_Arles.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:VanGogh_Bedroom_Arles.jpg",
+      "bytes": 230299,
+      "sha256": "c6a7372742e715bab5f67a8ebab01ff69a5954677c7ee3fa420289c3981a65de",
+      "credit": "Vincent van Gogh",
+      "license": "Public domain"
+    },
+    {
+      "file": "match/g036-02.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/b/b4/VanGogh_Room.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:VanGogh_Room.jpg",
+      "bytes": 325918,
+      "sha256": "8923826efdf16c96ac47457b4149189a1d178f2b8bee79914961b26e015b3cc4",
+      "credit": "Vincent van Gogh",
+      "license": "Public domain"
+    },
+    {
+      "file": "match/g038-01.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/2/2e/Vincent_Van_Gogh_0022.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Vincent_Van_Gogh_0022.jpg",
+      "bytes": 835285,
+      "sha256": "9e1d718e1412311f9cc363bc2a0699ff2c8241da3f39e79a0d440d22b11394a3",
+      "credit": "Vincent van Gogh",
+      "license": "Public domain"
+    },
+    {
+      "file": "match/g038-02.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/6/6c/Vincent_Willem_van_Gogh_074.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Vincent_Willem_van_Gogh_074.jpg",
+      "bytes": 640308,
+      "sha256": "25153c92d2ba95c83bc106304d54636a996a1d3a9eec4392aaee0a6c8854719b",
+      "credit": "Vincent van Gogh",
+      "license": "Public domain"
+    },
+    {
+      "file": "match/g039-00.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/5/5f/Blossoming_Almond_Branch_in_a_Glass_with_a_Book_-_My_Dream.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Blossoming_Almond_Branch_in_a_Glass_with_a_Book_-_My_Dream.jpg",
+      "bytes": 656679,
+      "sha256": "22020974492d7bd64a18acac1d7c22ffca5537c64e3b9576d1d3dbf8f2d14de1",
+      "credit": "Vincent van Gogh",
+      "license": "Public domain"
+    },
+    {
+      "file": "match/g039-01.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/a/a9/Vincent_van_Gogh_-_Blossoming_Almond_Branch_in_a_Glass_with_a_Book.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Vincent_van_Gogh_-_Blossoming_Almond_Branch_in_a_Glass_with_a_Book.jpg",
+      "bytes": 84207,
+      "sha256": "ec821e65a0bcb40769bdd6431541ea0e77dbfbb95414029af1007ffb3feb6d5c",
+      "credit": "Vincent van Gogh",
+      "license": "Public domain"
+    },
+    {
+      "file": "match/g040-00.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/8/8e/Blossoming_Chestnut_Branches.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Blossoming_Chestnut_Branches.jpg",
+      "bytes": 231069,
+      "sha256": "1cf434d08b7efca75d07de0015fd693c3411d2ba11a4e9ef28bfe86a9b7860fd",
+      "credit": "Vincent van Gogh",
+      "license": "Public domain"
+    },
+    {
+      "file": "match/g040-02.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/7/7a/Vincent_van_Gogh_-_Branches_de_marronnier_en_fleur_-_53_-_Foundation_E.G._B%C3%BChrle_Collection.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Vincent_van_Gogh_-_Branches_de_marronnier_en_fleur_-_53_-_Foundation_E.G._B%C3%BChrle_Collection.jpg",
+      "bytes": 445222,
+      "sha256": "87cda9bcf23e2cd223c3deba5aea1493c201ab9a9cb1330ffe93be58626f25e4",
+      "credit": "Vincent van Gogh",
+      "license": "Public domain"
+    },
+    {
+      "file": "match/g046-00.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/1/15/Boulevard_de_Clichy_-_s0094V1962_-_Van_Gogh_Museum.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Boulevard_de_Clichy_-_s0094V1962_-_Van_Gogh_Museum.jpg",
+      "bytes": 1741992,
+      "sha256": "8bc93afbd1d8b777fbd405f247c786e0eb77218675da3e23d2e63fda917f2554",
+      "credit": "Vincent van Gogh",
+      "license": "Public domain"
+    },
+    {
+      "file": "match/g046-02.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/b/b5/Van_Gogh_-_Boulvard_de_Chlichy.jpeg",
+      "page": "https://commons.wikimedia.org/wiki/File:Van_Gogh_-_Boulvard_de_Chlichy.jpeg",
+      "bytes": 2895901,
+      "sha256": "c07456de360aa29d0a7ab1c8be70a5a0a7cc4c29acc4fe93d1f10dbc90fba0f4",
+      "credit": "Vincent van Gogh",
+      "license": "Public domain"
+    },
+    {
+      "file": "match/g047-00.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/7/78/Van_Gogh_-_Vase_mit_Chrysanthemen_und_Feldblumen.jpeg",
+      "page": "https://commons.wikimedia.org/wiki/File:Van_Gogh_-_Vase_mit_Chrysanthemen_und_Feldblumen.jpeg",
+      "bytes": 921477,
+      "sha256": "a133b7af814f2cfa41cc5a31567d7b58d7814e124e4a616680b6b05f8b1489e8",
+      "credit": "Vincent van Gogh",
+      "license": "Public domain"
+    },
+    {
+      "file": "match/g047-01.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/0/03/Bouquet_of_Flowers_in_a_Vase.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Bouquet_of_Flowers_in_a_Vase.jpg",
+      "bytes": 1719089,
+      "sha256": "066298ce2d99f783ac9be5477a3d136bf589534125451f8a2b76d6ba7110ea7e",
+      "credit": "Vincent van Gogh",
+      "license": "Public domain"
+    },
+    {
+      "file": "match/g054-00.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/b/b8/Bridge_in_the_rain_-_KONB11-S0114V-A4-RGB300-080805.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Bridge_in_the_rain_-_KONB11-S0114V-A4-RGB300-080805.jpg",
+      "bytes": 215331,
+      "sha256": "530adc52862da8a81c64deef3e81d58a6910e5ff9299986235c308edbb3b27bc",
+      "credit": "Vincent van Gogh",
+      "license": "Public domain"
+    },
+    {
+      "file": "match/g054-02.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/4/49/Van_Gogh_-_Die_Br%C3%BCcke_im_Regen_%28nach_Hiroshige%29.jpeg",
+      "page": "https://commons.wikimedia.org/wiki/File:Van_Gogh_-_Die_Br%C3%BCcke_im_Regen_(nach_Hiroshige).jpeg",
+      "bytes": 1963390,
+      "sha256": "bf8f03fc16e087a3f371ec02aa4ac993ba43442b9c569374b459b8cb296735af",
+      "credit": "Vincent van Gogh",
+      "license": "Public domain"
+    },
+    {
+      "file": "match/g056-01.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/0/01/Vincent_van_Gogh_-_Bridges_across_the_Seine_at_Asnieres.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Vincent_van_Gogh_-_Bridges_across_the_Seine_at_Asnieres.jpg",
+      "bytes": 477336,
+      "sha256": "c93d35c09de53746bb20bbdc120536d5f72ca0d1d54874a469fdad7ef2fb7b0a",
+      "credit": "Vincent van Gogh",
+      "license": "Public domain"
+    },
+    {
+      "file": "match/g056-02.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/1/1f/Vincent_van_Gogh_-_Les_Ponts_d%27Asni%C3%A8res_-_50_-_Foundation_E.G._B%C3%BChrle_Collection.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Vincent_van_Gogh_-_Les_Ponts_d%27Asni%C3%A8res_-_50_-_Foundation_E.G._B%C3%BChrle_Collection.jpg",
+      "bytes": 441253,
+      "sha256": "41728512fc93eee228d4464288973a1b4f7b32065eb2e773a3f30bcd5ef259c4",
+      "credit": "Vincent van Gogh",
+      "license": "Public domain"
+    },
+    {
+      "file": "match/g056-03.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/b/b6/Vista_Ponte2_Vincent_van_Gogh.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Vista_Ponte2_Vincent_van_Gogh.jpg",
+      "bytes": 384475,
+      "sha256": "7da842556d1700349fe0c9ad4644790b13295ab1ac330b9216e25c58cc73ae8d",
+      "credit": "Vincent van Gogh",
+      "license": "Public domain"
+    },
+    {
+      "file": "match/g058-00.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/b/b6/Gogh4.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Gogh4.jpg",
+      "bytes": 108092,
+      "sha256": "e30f0616826d1a4ffa171acd0b2ffc7ba754ac3a3190a15bf1d075e2c3f42ba6",
+      "credit": "Vincent van Gogh",
+      "license": "Public domain"
+    },
+    {
+      "file": "match/g058-01.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/2/21/Vincent_Willem_van_Gogh_-_Cafe_Terrace_at_Night_%28Yorck%29.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Vincent_Willem_van_Gogh_-_Cafe_Terrace_at_Night_(Yorck).jpg",
+      "bytes": 1088542,
+      "sha256": "fe3eda632206a7d446a0ef178a21374a878a7e064dd19db48917cae4d0b29c50",
+      "credit": "Vincent van Gogh",
+      "license": "Public domain"
+    },
+    {
+      "file": "match/g059-02.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/2/21/Van_Gogh_-_Still_Life_with_Absinthe.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Van_Gogh_-_Still_Life_with_Absinthe.jpg",
+      "bytes": 212834,
+      "sha256": "40f751b7a10b21977b497a15b2325cf71853d9d1ff41ba5cea3ddef9cb829629",
+      "credit": "Vincent van Gogh",
+      "license": "Public domain"
+    },
+    {
+      "file": "match/g059-03.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/1/1a/Vincent_van_Gogh_-_Cafe_Table_with_Absinth.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Vincent_van_Gogh_-_Cafe_Table_with_Absinth.jpg",
+      "bytes": 465132,
+      "sha256": "533e074bbad89d703716f563aa29a99a24dddf37e86f6b6c85febac166af8d3c",
+      "credit": "Vincent van Gogh",
+      "license": "Public domain"
+    },
+    {
+      "file": "match/g067-01.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/d/da/Chiesa_Vincent_van_Gogh.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Chiesa_Vincent_van_Gogh.jpg",
+      "bytes": 70088,
+      "sha256": "e08c8b56e6ecdc3bfc3da464478dd14e9cc3429de3348647be3518127dac83c1",
+      "credit": "Vincent van Gogh",
+      "license": "Public domain"
+    },
+    {
+      "file": "match/g067-02.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/9/9e/L%27%C3%A9glise_d%27Auvers-sur-Oise.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:L%27%C3%A9glise_d%27Auvers-sur-Oise.jpg",
+      "bytes": 224491,
+      "sha256": "2dbf6f74d3705efc847c655c150c18dfb17007931ddf5222ee8c48216c6784a7",
+      "credit": "Vincent van Gogh",
+      "license": "Public domain"
+    },
+    {
+      "file": "match/g067-06.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/1/1f/Van-gogh_church.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Van-gogh_church.jpg",
+      "bytes": 184455,
+      "sha256": "f0b3b7cfd89df40057f22d5a9db0cb9c3ca8c103c294332dcf53276e84ca6609",
+      "credit": "Vincent van Gogh",
+      "license": "Public domain"
+    },
+    {
+      "file": "match/g067-07.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/1/15/Vincent_Willem_van_Gogh_034.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Vincent_Willem_van_Gogh_034.jpg",
+      "bytes": 923842,
+      "sha256": "fe138ef634a975044f1659cdafeb48092cad5794244517913841c87348cce888",
+      "credit": "Vincent van Gogh",
+      "license": "Public domain"
+    },
+    {
+      "file": "match/g090-01.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/4/4b/Les_vaches%2C_d%27apr%C3%A8s_Jacob_Jordaens_et_Van_Ryssel.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Les_vaches,_d%27apr%C3%A8s_Jacob_Jordaens_et_Van_Ryssel.jpg",
+      "bytes": 108489,
+      "sha256": "317dc606b70bf98d190b065bf5ca4a78d064e7b924605d2d41e0128388742774",
+      "credit": "Vincent van Gogh",
+      "license": "Public domain"
+    },
+    {
+      "file": "match/g090-02.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/c/c5/Les_vaches_Van_Gogh.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Les_vaches_Van_Gogh.jpg",
+      "bytes": 1384048,
+      "sha256": "2a43ff34f00593f22be4f24829a79e1e5347a87842f0a6ded7a7bfe6f754c155",
+      "credit": "Vincent van Gogh",
+      "license": "Public domain"
+    },
+    {
+      "file": "match/g092-00.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/c/c1/Crab_on_its_Back_-_My_Dream.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Crab_on_its_Back_-_My_Dream.jpg",
+      "bytes": 2742746,
+      "sha256": "a64038befe8913a76e50ffc53a9507b04ab7947296027d83f6ddec003a709213",
+      "credit": "Vincent van Gogh",
+      "license": "Public domain"
+    },
+    {
+      "file": "match/g092-02.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/a/af/Vincent_van_Gogh_-_A_crab_on_its_back_-_Google_Art_Project.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Vincent_van_Gogh_-_A_crab_on_its_back_-_Google_Art_Project.jpg",
+      "bytes": 2965385,
+      "sha256": "25c470a9374b0c9e30a0d361877e77ac07661c7c90a9785dd7c145eafab943c7",
+      "credit": "Vincent van Gogh",
+      "license": "Public domain"
+    },
+    {
+      "file": "match/g094-02.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/6/6b/Cypresses_%28Van_Gogh%29.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Cypresses_(Van_Gogh).jpg",
+      "bytes": 2343299,
+      "sha256": "86307fe9d1be7a2a0c3cb6e44ba110c1f8f919883faac825a26c07980c72c286",
+      "credit": "Vincent van Gogh",
+      "license": "Public domain"
+    },
+    {
+      "file": "match/g094-03.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/1/16/Vincent_van_Gogh_Cypresses.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Vincent_van_Gogh_Cypresses.jpg",
+      "bytes": 276547,
+      "sha256": "9081ce62598496a791e5bf70627e51855ee2716c9257bd89b4af130879580509",
+      "credit": "Vincent van Gogh",
+      "license": "Public domain"
+    },
+    {
+      "file": "match/g100-00.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/5/50/Van_Gogh_-_Der_Garten_von_Daubigny2.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Van_Gogh_-_Der_Garten_von_Daubigny2.jpg",
+      "bytes": 425971,
+      "sha256": "e6b5721eace835dbf88e32fe19eae5ee6692cd991665be55c341ba2359a428b1",
+      "credit": "Vincent van Gogh",
+      "license": "Public domain"
+    },
+    {
+      "file": "match/g100-01.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/2/2b/Vincent_Willem_van_Gogh_021.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Vincent_Willem_van_Gogh_021.jpg",
+      "bytes": 203642,
+      "sha256": "3a700021d8d7cb035bd8ebfb1a64781292a5613494b0a49ea54599abf81eb5e3",
+      "credit": "Vincent van Gogh",
+      "license": "Public domain"
+    },
+    {
+      "file": "match/g125-00.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/8/8b/Alyscamps_van_gogh.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Alyscamps_van_gogh.jpg",
+      "bytes": 87371,
+      "sha256": "51c767f7b0e8ec4ef2770ea9783b1ce62f42ed1e3c3a1e93e1e08fa81b260350",
+      "credit": "Vincent van Gogh",
+      "license": "Public domain"
+    },
+    {
+      "file": "match/g125-01.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/e/e3/Vincent_van_Gogh%2C_LES_ALYSCAMPS_%28LA_CHUTE_DES_FEUILLES%29.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Vincent_van_Gogh,_LES_ALYSCAMPS_(LA_CHUTE_DES_FEUILLES).jpg",
+      "bytes": 773038,
+      "sha256": "3947fe43ad766d3d92b5fd2f2d281a1f44c3d7c3eb93a17f18e0d2e8dab994de",
+      "credit": "Vincent van Gogh",
+      "license": "Public domain"
+    },
+    {
+      "file": "match/g126-00.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/1/1d/Van_gogh_alyscamps_other.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Van_gogh_alyscamps_other.jpg",
+      "bytes": 41237,
+      "sha256": "ca339e7723b79fda7f43bbaba01866f91d00aae3c18853adccde52e23dfc8e5b",
+      "credit": "Vincent van Gogh",
+      "license": "Public domain"
+    },
+    {
+      "file": "match/g126-01.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/e/e8/Vincent_van_Gogh%2C_LES_ALYSCAMPS_%28LA_CHUTE_DES_FEUILLES%29_2.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Vincent_van_Gogh,_LES_ALYSCAMPS_(LA_CHUTE_DES_FEUILLES)_2.jpg",
+      "bytes": 730799,
+      "sha256": "902ee1f2bbbc80df6b7a77fef06bdc3828af4795d517888ea427d8a94e0966b1",
+      "credit": "Vincent van Gogh",
+      "license": "Public domain"
+    },
+    {
+      "file": "match/g129-00.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/6/6c/Farmhouse_in_Provence.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Farmhouse_in_Provence.jpg",
+      "bytes": 109315,
+      "sha256": "788e4b6165d6fcb2d15e19068090a37d1aad4bc7d4e1ecc8666c248b2fad0816",
+      "credit": "Vincent van Gogh",
+      "license": "Public domain"
+    },
+    {
+      "file": "match/g129-01.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/a/a4/Vincent_van_Gogh_-_Farmhouse_in_Provence.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Vincent_van_Gogh_-_Farmhouse_in_Provence.jpg",
+      "bytes": 52945,
+      "sha256": "7da00ca3c82b9f8be11384675d373f13aeab6b4eac4b9089faea48c600f3f95d",
+      "credit": "Vincent van Gogh",
+      "license": "Public domain"
+    },
+    {
+      "file": "match/g129-02.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/3/3b/Vincent_Willem_van_Gogh_134.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Vincent_Willem_van_Gogh_134.jpg",
+      "bytes": 233386,
+      "sha256": "0be21797cb2637a8361a9d332d2f5c869d0573eee3b0c321babc9526e0165380",
+      "credit": "Vincent van Gogh",
+      "license": "Public domain"
+    },
+    {
+      "file": "match/g142-01.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/e/e3/Fishing_in_the_Spring%2C_Pont_de_Clichy_1887_Vincent_van_Gogh.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Fishing_in_the_Spring,_Pont_de_Clichy_1887_Vincent_van_Gogh.jpg",
+      "bytes": 322021,
+      "sha256": "61f6ce6f7b9c6052caf2dbfe29e50f84591813c773359abb36f11aa294be6538",
+      "credit": "Vincent van Gogh",
+      "license": "Public domain"
+    },
+    {
+      "file": "match/g142-02.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/1/1e/Vincent_van_Gogh_-_Fisherman_and_boats_from_the_Pont_de_Clichy.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Vincent_van_Gogh_-_Fisherman_and_boats_from_the_Pont_de_Clichy.jpg",
+      "bytes": 2174262,
+      "sha256": "836fbbe5f3bef14e81b3e971dff8ba4868c141dba131bcf1dd16853370501b58",
+      "credit": "Vincent van Gogh",
+      "license": "Public domain"
+    },
+    {
+      "file": "match/g152-00.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/1/10/Vincent_Willem_van_Gogh_012.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Vincent_Willem_van_Gogh_012.jpg",
+      "bytes": 378513,
+      "sha256": "f45a6f51f93a195555888e1744ccb8d451a518bed04db3a89f0ec465470a3858",
+      "credit": "Vincent van Gogh",
+      "license": "Public domain"
+    },
+    {
+      "file": "match/g152-01.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/4/4a/Vincent_van_Gogh_-_Orchard_in_Blossom_%28Apricot_Trees%29_-_NG_2217_-_National_Galleries_of_Scotland.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Vincent_van_Gogh_-_Orchard_in_Blossom_(Apricot_Trees)_-_NG_2217_-_National_Galleries_of_Scotland.jpg",
+      "bytes": 74797,
+      "sha256": "4f6128ae91b474dbba725ed49c5665b58d803cb4eb74f6a6ccb0703f1aee4ed8",
+      "credit": "Vincent van Gogh",
+      "license": "Public domain"
+    },
+    {
+      "file": "match/g186-00.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/9/96/Coin_de_jardin_avec_papillons_%28Garden_Corner_with_Butterflies%29_by_Vincent_Van_Goghs.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Coin_de_jardin_avec_papillons_(Garden_Corner_with_Butterflies)_by_Vincent_Van_Goghs.jpg",
+      "bytes": 2701119,
+      "sha256": "aa4d0bdc5c7a700dbeb8e60414c415cc148454b627bd9f41cadbd382ba065fa1",
+      "credit": "Vincent van Gogh",
+      "license": "Public domain"
+    },
+    {
+      "file": "match/g186-01.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/8/86/Van_Gogh_-_Rasenst%C3%BCck_mit_Schmetterlingen.jpeg",
+      "page": "https://commons.wikimedia.org/wiki/File:Van_Gogh_-_Rasenst%C3%BCck_mit_Schmetterlingen.jpeg",
+      "bytes": 302240,
+      "sha256": "543cacf45ce8f226da5625a5ea2b42c1e6ebd5bfaccd29891b7df0a3999e2035",
+      "credit": "Vincent van Gogh",
+      "license": "Public domain"
+    },
+    {
+      "file": "match/g191-00.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/3/39/Van_Gogh_Green_Corn.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Van_Gogh_Green_Corn.jpg",
+      "bytes": 673900,
+      "sha256": "d0def2a9a8938cafc662dad0c19eab159815fb9c5935e73305308205d249f1e8",
+      "credit": "Vincent van Gogh",
+      "license": "Public domain"
+    },
+    {
+      "file": "match/g191-01.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/e/e7/Vincent_van_Gogh_-_Green_Field_-_Google_Art_Project.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Vincent_van_Gogh_-_Green_Field_-_Google_Art_Project.jpg",
+      "bytes": 2271192,
+      "sha256": "47030e5d0cdfe40ce4af41886424b285048432c8d550caa9713b2e1617e8ca67",
+      "credit": "Vincent van Gogh",
+      "license": "Public domain"
+    },
+    {
+      "file": "match/g191-02.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/d/d2/Vincent_van_Gogh_-_Green_Wheat_Field_with_Cypress.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Vincent_van_Gogh_-_Green_Wheat_Field_with_Cypress.jpg",
+      "bytes": 222688,
+      "sha256": "964ab6174599dc1b9fe9157feea39b7714eaf85d7ea36a3b42124dc5de22ad47",
+      "credit": "Vincent van Gogh",
+      "license": "Public domain"
+    },
+    {
+      "file": "match/look01-a.jpg",
+      "url": "https://www.artic.edu/iiif/2/8bd40b36-43ea-8b02-d76a-b325962b86db/full/843,/0/default.jpg",
+      "page": "https://www.artic.edu/artworks/100191",
+      "bytes": 165374,
+      "sha256": "a08564fddc76eb41134706c769bd53cd84e8e3a402b4c945be5b78486f2f8262",
+      "credit": "Claude Monet, Stack of Wheat (Thaw, Sunset), 1890–91, Art Institute of Chicago 1983.166",
+      "license": "CC0 1.0 (public domain work)"
+    },
+    {
+      "file": "match/look01-b.jpg",
+      "url": "https://www.artic.edu/iiif/2/be0d3e50-a600-6f33-ea8f-16a34d892442/full/843,/0/default.jpg",
+      "page": "https://www.artic.edu/artworks/81545",
+      "bytes": 150899,
+      "sha256": "bb2883bbb43924ec7ce1c8c739174dcb8b059e40b7ab7177c53905fc3d93b92b",
+      "credit": "Claude Monet, Stacks of Wheat (Sunset, Snow Effect), 1890–91, Art Institute of Chicago 1922.431",
+      "license": "CC0 1.0 (public domain work)"
+    },
+    {
+      "file": "match/look02-a.jpg",
+      "url": "https://www.artic.edu/iiif/2/a38e2828-ec6f-ece1-a30f-70243449197b/full/843,/0/default.jpg",
+      "page": "https://www.artic.edu/artworks/64818",
+      "bytes": 128785,
+      "sha256": "5dfec50e6a4fb46aae4dde7d40f7f42bcc7cf8ba540ce749adba8c4c81fb4e93",
+      "credit": "Claude Monet, Stacks of Wheat (End of Summer), 1890–91, Art Institute of Chicago 1985.1103",
+      "license": "CC0 1.0 (public domain work)"
+    },
+    {
+      "file": "match/look02-b.jpg",
+      "url": "https://www.artic.edu/iiif/2/4c364c64-2108-4e19-5fc5-1ab26ba924a7/full/843,/0/default.jpg",
+      "page": "https://www.artic.edu/artworks/14624",
+      "bytes": 127415,
+      "sha256": "947194e128cb8a84f149d37c2c11af58e03f145175aa3974edb4f9f46db820fe",
+      "credit": "Claude Monet, Stacks of Wheat (End of Day, Autumn), 1890–91, Art Institute of Chicago 1933.444",
+      "license": "CC0 1.0 (public domain work)"
+    },
+    {
+      "file": "match/look03-a.jpg",
+      "url": "https://www.artic.edu/iiif/2/27c1d720-8ca5-79a4-5e51-530bf75c1591/full/843,/0/default.jpg",
+      "page": "https://www.artic.edu/artworks/111318",
+      "bytes": 215474,
+      "sha256": "65cbe0a1ae7c0198933d76a4a052c1b75b07e7f0e811ace069b8c1e58b474667",
+      "credit": "Claude Monet, Stack of Wheat, 1890–91, Art Institute of Chicago 1983.29",
+      "license": "CC0 1.0 (public domain work)"
+    },
+    {
+      "file": "match/look03-b.jpg",
+      "url": "https://www.artic.edu/iiif/2/db36f74f-47d9-ad08-cdf9-b4b436e6d18c/full/843,/0/default.jpg",
+      "page": "https://www.artic.edu/artworks/16560",
+      "bytes": 185326,
+      "sha256": "dbf0cd4e661432677dfa1fdd45717e72029498992dbf05cd583229d6dd9b2db8",
+      "credit": "Claude Monet, Stack of Wheat (Snow Effect, Overcast Day), 1890–91, Art Institute of Chicago 1933.1155",
+      "license": "CC0 1.0 (public domain work)"
+    },
+    {
+      "file": "match/look04-a.jpg",
+      "url": "https://www.artic.edu/iiif/2/6f61a6fc-dcd8-e801-0ad8-5f7e561d91b6/full/843,/0/default.jpg",
+      "page": "https://www.artic.edu/artworks/103139",
+      "bytes": 138333,
+      "sha256": "8cf96609377dc4d20527c7e8c4128492f983fcd5677e98654557dfb70e5ac3b4",
+      "credit": "Claude Monet, Waterloo Bridge, Gray Weather, 1900, Art Institute of Chicago 1984.1173",
+      "license": "CC0 1.0 (public domain work)"
+    },
+    {
+      "file": "match/look04-b.jpg",
+      "url": "https://www.artic.edu/iiif/2/827d02ef-6765-9728-c07e-52ad22b73fd3/full/843,/0/default.jpg",
+      "page": "https://www.artic.edu/artworks/20701",
+      "bytes": 132911,
+      "sha256": "052f1b472e0486930cc95a1d54e6312e4f3e35b16cbb24ea28e95b2b2f274737",
+      "credit": "Claude Monet, Waterloo Bridge, Sunlight Effect, 1903, Art Institute of Chicago 1933.1163",
+      "license": "CC0 1.0 (public domain work)"
+    },
+    {
+      "file": "match/look05-a.jpg",
+      "url": "https://www.artic.edu/iiif/2/b3974542-b9b4-7568-fc4b-966738f61d78/full/843,/0/default.jpg",
+      "page": "https://www.artic.edu/artworks/24645",
+      "bytes": 238585,
+      "sha256": "e0aa55ad5865f5ffa3e0fb7087e91a1e11ce5d7f13f392ba0f493c513b7f0f56",
+      "credit": "Katsushika Hokusai, Under the Wave off Kanagawa (Kanagawa oki nami ura), also known as The Great Wave, from the series \"Thirty-Six Views of Mount Fuji (Fugaku sanjūrokkei)\", 1830/33, Art Institute of Chicago 1925.3245",
+      "license": "CC0 1.0 (public domain work)"
+    },
+    {
+      "file": "match/look05-b.jpg",
+      "url": "https://www.artic.edu/iiif/2/05cd1ba7-67d1-96c5-0e78-2eb4114b65e7/full/843,/0/default.jpg",
+      "page": "https://www.artic.edu/artworks/77333",
+      "bytes": 217679,
+      "sha256": "30745d3df2485681fa873676e4ab9c9d4fb82a1efdac114b4ce68fd8566041b1",
+      "credit": "Katsushika Hokusai, Under the Wave off Kanagawa (Kanagawa oki nami ura), also known as The Great Wave, from the series \"Thirty-Six Views of Mount Fuji (Fugaku sanjurokkei)\", 1830/33, Art Institute of Chicago 1952.343",
+      "license": "CC0 1.0 (public domain work)"
+    },
+    {
+      "file": "match/look06-a.jpg",
+      "url": "https://www.artic.edu/iiif/2/5bf7744a-20b7-018c-0306-2e09ca626943/full/843,/0/default.jpg",
+      "page": "https://www.artic.edu/artworks/160174",
+      "bytes": 236302,
+      "sha256": "80097f7c3eae761bf4a5e18a2e9b2a3159f018c3cf9b5357a6070649fe13fd92",
+      "credit": "Ancient Greek, Fish Plate, 350-330 BCE, Art Institute of Chicago 2002.545",
+      "license": "CC0 1.0 (public domain work)"
+    },
+    {
+      "file": "match/look06-b.jpg",
+      "url": "https://www.artic.edu/iiif/2/357cfea7-1696-6d00-6907-990308b800bf/full/843,/0/default.jpg",
+      "page": "https://www.artic.edu/artworks/160175",
+      "bytes": 218488,
+      "sha256": "f9dfb9097e6f4dc44fb5edd250a376975dcff0ca638e92370ef2c4527f5e4480",
+      "credit": "Ancient Greek, Fish Plate, 350-325 BCE, Art Institute of Chicago 2002.546",
+      "license": "CC0 1.0 (public domain work)"
+    },
+    {
+      "file": "match/look07-a.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/ec/Mona_Lisa%2C_by_Leonardo_da_Vinci%2C_from_C2RMF_retouched.jpg/1280px-Mona_Lisa%2C_by_Leonardo_da_Vinci%2C_from_C2RMF_retouched.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Mona_Lisa%2C_by_Leonardo_da_Vinci%2C_from_C2RMF_retouched.jpg",
+      "bytes": 980329,
+      "sha256": "8056105c343c16563f8afd4615b4653067e168ec41f344ef5b7e8aaea97463ad",
+      "credit": "see file page",
+      "license": "Public domain"
+    },
+    {
+      "file": "match/look07-b.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/99/Gioconda_%28copia_del_Museo_del_Prado_restaurada%29.jpg/1280px-Gioconda_%28copia_del_Museo_del_Prado_restaurada%29.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Gioconda_%28copia_del_Museo_del_Prado_restaurada%29.jpg",
+      "bytes": 546795,
+      "sha256": "467af59fd2f409e9961761eef04672c706c5542a873c59f0dcbefca4eeded582",
+      "credit": "see file page",
+      "license": "Public domain"
+    },
+    {
+      "file": "match/look08-a.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/46/Vincent_Willem_van_Gogh_127.jpg/1280px-Vincent_Willem_van_Gogh_127.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Vincent_Willem_van_Gogh_127.jpg",
+      "bytes": 738875,
+      "sha256": "faa207bdb29220ba3263045937baeaacccec2acef8342d58bb25d9ddfa9208cd",
+      "credit": "see file page",
+      "license": "Public domain"
+    },
+    {
+      "file": "match/look08-b.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/9d/Vincent_van_Gogh_-_Sunflowers_-_VGM_F458.jpg/1280px-Vincent_van_Gogh_-_Sunflowers_-_VGM_F458.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Vincent_van_Gogh_-_Sunflowers_-_VGM_F458.jpg",
+      "bytes": 922968,
+      "sha256": "0ed650d381ddcb027dd849d4677be4855ed7063158e5146cdad9d287d88e1b25",
+      "credit": "see file page",
+      "license": "Public domain"
+    },
+    {
+      "file": "match/look09-a.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/f/fc/Pieter_Bruegel_the_Elder_-_The_Tower_of_Babel_%28Vienna%29_-_Google_Art_Project_-_edited.jpg/1280px-Pieter_Bruegel_the_Elder_-_The_Tower_of_Babel_%28Vienna%29_-_Google_Art_Project_-_edited.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Pieter_Bruegel_the_Elder_-_The_Tower_of_Babel_%28Vienna%29_-_Google_Art_Project_-_edited.jpg",
+      "bytes": 450162,
+      "sha256": "bf702a51526f068bd981d503666d6db9deed74e9c832d51c9f69a1bcd0d435eb",
+      "credit": "see file page",
+      "license": "Public domain"
+    },
+    {
+      "file": "match/look09-b.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/3a/Pieter_Bruegel_the_Elder_-_The_Tower_of_Babel_%28Rotterdam%29_-_Google_Art_Project_-_edited.jpg/1280px-Pieter_Bruegel_the_Elder_-_The_Tower_of_Babel_%28Rotterdam%29_-_Google_Art_Project_-_edited.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Pieter_Bruegel_the_Elder_-_The_Tower_of_Babel_%28Rotterdam%29_-_Google_Art_Project_-_edited.jpg",
+      "bytes": 555584,
+      "sha256": "49c9718c5526a1ae00262b1c57a492c3322faf5e24296aa1b89ae8114e8f8495",
+      "credit": "see file page",
+      "license": "Public domain"
+    },
+    {
+      "file": "match/look10-a.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/7/7f/Claude_Monet%2C_Rouen_Cathedral%2C_West_Fa%C3%A7ade%2C_Sunlight%2C_1894%2C_NGA_46654.jpg/1280px-Claude_Monet%2C_Rouen_Cathedral%2C_West_Fa%C3%A7ade%2C_Sunlight%2C_1894%2C_NGA_46654.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Claude_Monet%2C_Rouen_Cathedral%2C_West_Fa%C3%A7ade%2C_Sunlight%2C_1894%2C_NGA_46654.jpg",
+      "bytes": 1136040,
+      "sha256": "bd18fa7989da1df406b067850313881443d38d64119e75a260738bf3c6366ecd",
+      "credit": "see file page",
+      "license": "CC0 1.0"
+    },
+    {
+      "file": "match/look10-b.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e2/Claude_Monet_-_Rouen_Cathedral%2C_West_Fa%C3%A7ade_-_Google_Art_Project.jpg/1280px-Claude_Monet_-_Rouen_Cathedral%2C_West_Fa%C3%A7ade_-_Google_Art_Project.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Claude_Monet_-_Rouen_Cathedral%2C_West_Fa%C3%A7ade_-_Google_Art_Project.jpg",
+      "bytes": 1209452,
+      "sha256": "5152e93dbcef3822e368f22816f23ae185aead58e0084e85179fc53890ad5cac",
+      "credit": "see file page",
+      "license": "Public domain"
+    },
+    {
+      "file": "match/look11-a.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/c/c5/Edvard_Munch%2C_1893%2C_The_Scream%2C_oil%2C_tempera_and_pastel_on_cardboard%2C_91_x_73_cm%2C_National_Gallery_of_Norway.jpg/1280px-Edvard_Munch%2C_1893%2C_The_Scream%2C_oil%2C_tempera_and_pastel_on_cardboard%2C_91_x_73_cm%2C_National_Gallery_of_Norway.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Edvard_Munch%2C_1893%2C_The_Scream%2C_oil%2C_tempera_and_pastel_on_cardboard%2C_91_x_73_cm%2C_National_Gallery_of_Norway.jpg",
+      "bytes": 622974,
+      "sha256": "2fcbcc4554496812fe37c4bc9c6da2ee45da98ce9d5c21de271f7ef3b3431a34",
+      "credit": "see file page",
+      "license": "Public domain"
+    },
+    {
+      "file": "match/look11-b.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/f/f7/The_Scream_Pastel.jpg/1280px-The_Scream_Pastel.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:The_Scream_Pastel.jpg",
+      "bytes": 996782,
+      "sha256": "def9cfa0f3f9afd0c0fa16d44a6ac61f4cdfe2afb4b91a8ba6eb93f2b5d161e1",
+      "credit": "see file page",
+      "license": "Public domain"
+    },
+    {
+      "file": "match/look12-a.dng",
+      "url": "https://www.cl.cam.ac.uk/teaching/2425/L314/assignment4b/raw/PXL_20210115_142001751.dng",
+      "page": "https://www.cl.cam.ac.uk/teaching/2425/L314/assignment4b/raw/",
+      "bytes": 13194880,
+      "sha256": "d3f9364df30ee5fa8d51adb82b911c8052b3bb08b81adb02949d70d5226ab4e0",
+      "credit": "Markus Kuhn, University of Cambridge",
+      "license": "CC BY 4.0"
+    },
+    {
+      "file": "match/look12-b.dng",
+      "url": "https://www.cl.cam.ac.uk/teaching/2425/L314/assignment4b/raw/PXL_20210115_142006227.dng",
+      "page": "https://www.cl.cam.ac.uk/teaching/2425/L314/assignment4b/raw/",
+      "bytes": 13287068,
+      "sha256": "8a57e10e4a46a045395c833d6ab5649c2eed139e8dd5bfc1907a5f2f0597a129",
+      "credit": "Markus Kuhn, University of Cambridge",
+      "license": "CC BY 4.0"
+    },
+    {
+      "file": "match/look13-a.dng",
+      "url": "https://www.cl.cam.ac.uk/teaching/2425/L314/assignment4b/raw/PXL_20210115_142817805.dng",
+      "page": "https://www.cl.cam.ac.uk/teaching/2425/L314/assignment4b/raw/",
+      "bytes": 13767434,
+      "sha256": "d1c26150498193d7e5fabd70d990300e1fa188feb3197435e301bfd02a78c45d",
+      "credit": "Markus Kuhn, University of Cambridge",
+      "license": "CC BY 4.0"
+    },
+    {
+      "file": "match/look13-b.dng",
+      "url": "https://www.cl.cam.ac.uk/teaching/2425/L314/assignment4b/raw/PXL_20210115_142033595.dng",
+      "page": "https://www.cl.cam.ac.uk/teaching/2425/L314/assignment4b/raw/",
+      "bytes": 13358274,
+      "sha256": "cbf8a20ebb6042804be17da7713dec291ea5df34e5c0403c40b991d4c228cae5",
+      "credit": "Markus Kuhn, University of Cambridge",
+      "license": "CC BY 4.0"
+    },
+    {
+      "file": "match/look14-a.dng",
+      "url": "https://storage.googleapis.com/hdrplusdata/20171106/bursts/0006_20160721_193344_227/payload_N000.dng",
+      "page": "https://hdrplusdata.org/dataset.html",
+      "bytes": 6281250,
+      "sha256": "8631c518c89c1c20f6228e4d9535ba7f9e7eba2980f50d1d9fc9638784a378a6",
+      "credit": "HDR+ Burst Photography Dataset, Hasinoff et al.",
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "file": "match/look14-b.dng",
+      "url": "https://storage.googleapis.com/hdrplusdata/20171106/bursts/0006_20160721_193344_227/payload_N001.dng",
+      "page": "https://hdrplusdata.org/dataset.html",
+      "bytes": 6281898,
+      "sha256": "4bbfdfeaa00a03bcbed175ad0cb66731d4de686c0b27da91e7569c8e8cd5419e",
+      "credit": "HDR+ Burst Photography Dataset, Hasinoff et al.",
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "file": "match/look15-a.tif",
+      "url": "https://prd-tnm.s3.amazonaws.com/StagedProducts/Maps/HistoricalTopo/GeoTIFF/DC/DC_Washington%20West_256983_1951_24000_geo.tif",
+      "page": "https://www.usgs.gov/programs/national-geospatial-program/historical-topographic-maps-preserving-past",
+      "bytes": 16828366,
+      "sha256": "f1d77daf3b252db3f5a05528f337db75c08178a4b3d1b576f08c96dd7d44d5d8",
+      "credit": "U.S. Geological Survey",
+      "license": "Public domain (US government work)"
+    },
+    {
+      "file": "match/look15-b.tif",
+      "url": "https://prd-tnm.s3.amazonaws.com/StagedProducts/Maps/HistoricalTopo/GeoTIFF/DC/DC_Washington%20West_256984_1956_24000_geo.tif",
+      "page": "https://www.usgs.gov/programs/national-geospatial-program/historical-topographic-maps-preserving-past",
+      "bytes": 15258224,
+      "sha256": "e009166495e0a7bac429d919eab970343d6476ce8a9224842de427d2e2040aed",
+      "credit": "U.S. Geological Survey",
+      "license": "Public domain (US government work)"
+    },
+    {
+      "file": "pdf/nasa-ntrs-rotated-scan.pdf",
+      "url": "https://ntrs.nasa.gov/api/citations/19930081788/downloads/19930081788.pdf",
+      "page": "https://ntrs.nasa.gov/citations/19930081788",
+      "bytes": 10644517,
+      "sha256": "524938a4e4fd5a767f9a55c85043e600d71349b2f120ff375d6c0948c1e29138",
+      "credit": "A. E. McPherson, NACA/NASA",
+      "license": "Public use permitted (US government work)"
+    },
+    {
+      "file": "pdf/nist-fips-81-scan.pdf",
+      "url": "https://nvlpubs.nist.gov/nistpubs/Legacy/FIPS/fipspub81.pdf",
+      "page": "https://nvlpubs.nist.gov/nistpubs/Legacy/FIPS/fipspub81.pdf",
+      "bytes": 1863537,
+      "sha256": "4d9d4e76a8504dc70c79be03c451bab7d48469c5e9bbc0bea06d98b24413e9d8",
+      "credit": "National Bureau of Standards",
+      "license": "Public domain (US government work)"
+    },
+    {
+      "file": "pdf/papuan-i.pdf",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/8/8e/Descriptive_notes_on_Papuan_plants_%28IA_DescriptivenoteIMuel%29.pdf",
+      "page": "https://commons.wikimedia.org/wiki/File:Descriptive_notes_on_Papuan_plants_(IA_DescriptivenoteIMuel).pdf",
+      "bytes": 4703815,
+      "sha256": "0766c919cb957ec0f302a0641d37254a1f860fa2bc4883f8e411a490b36c1294",
+      "credit": "Ferdinand von Mueller, Internet Archive",
+      "license": "Public domain"
+    },
+    {
+      "file": "pdf/papuan-ii.pdf",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/9/9d/Descriptive_notes_on_Papuan_plants_%28IA_DescriptivenoteIIMuel%29.pdf",
+      "page": "https://commons.wikimedia.org/wiki/File:Descriptive_notes_on_Papuan_plants_(IA_DescriptivenoteIIMuel).pdf",
+      "bytes": 2538116,
+      "sha256": "e26e46e2efce0fa4eda528a72ddf621aaea6d941d9c1496edd69683b3fc31c3e",
+      "credit": "Ferdinand von Mueller, Internet Archive",
+      "license": "Public domain"
+    },
+    {
+      "file": "pdf/usgs-b1.pdf",
+      "url": "https://pubs.usgs.gov/bul/0001/report.pdf",
+      "page": "https://pubs.usgs.gov/publication/b1",
+      "bytes": 12264346,
+      "sha256": "fb13f7eac8583693b260f2a19942435801af83237103cbc6d8c0577f45486968",
+      "credit": "Whitman Cross, Samuel Franklin Emmons",
+      "license": "Public domain"
+    },
+    {
+      "file": "pdf/usgs-b10.pdf",
+      "url": "https://pubs.usgs.gov/bul/0010/report.pdf",
+      "page": "https://pubs.usgs.gov/publication/b10",
+      "bytes": 9087831,
+      "sha256": "0c2fe759b55ed12283f1636e1c4967531d135252184f06f8be48dd345d7c943d",
+      "credit": "Charles D. Walcott",
+      "license": "Public domain"
+    },
+    {
+      "file": "pdf/usgs-b1500.pdf",
+      "url": "https://pubs.usgs.gov/bul/1500/report.pdf",
+      "page": "https://pubs.usgs.gov/publication/b1500",
+      "bytes": 4643226,
+      "sha256": "6ba03d7631670a5b08cb1f081f2d9513271d92cefca6e99c4d1e27ee59aa0b9a",
+      "credit": "Charles H. Thorman, Harald Drewes, Michael Lane",
+      "license": "Public domain"
+    },
+    {
+      "file": "pdf/usgs-b2.pdf",
+      "url": "https://pubs.usgs.gov/bul/0002/report.pdf",
+      "page": "https://pubs.usgs.gov/publication/b2",
+      "bytes": 593033,
+      "sha256": "a995af6020ac2223dbcc6b0721bb57da229e33604fb75ab37efc32faba09f522",
+      "credit": "Albert Williams Jr.",
+      "license": "Public domain"
+    },
+    {
+      "file": "pdf/usgs-b500.pdf",
+      "url": "https://pubs.usgs.gov/bul/0500/report.pdf",
+      "page": "https://pubs.usgs.gov/publication/b500",
+      "bytes": 13251886,
+      "sha256": "e59d3aaf18eade90b060697403287773a66f978cce5af599014d77f31f671308",
+      "credit": "George Curtis Martin, Frank James Katz",
+      "license": "Public domain"
+    }
+  ]
+}

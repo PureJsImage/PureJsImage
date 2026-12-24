@@ -6,7 +6,6 @@ export const gray = {
   gives: 'same',
   otherNames: ['grayscale', 'greyscale', 'luminance', 'rgb2gray'],
   example: [{ gray: {} }],
-  load: () => import('./kernel.ts'),
 } as const satisfies BlockDefinition
 
 export const text = {

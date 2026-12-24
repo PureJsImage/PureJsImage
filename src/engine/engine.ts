@@ -9,6 +9,7 @@ import {
   order,
   type Pass,
   type Plan,
+  tooManyTiles,
   usesOf,
   valuesOf,
   Work,
@@ -106,7 +107,17 @@ export class Engine {
   plan(requests: readonly Request[]): Plan {
     return this.#plan(requests.map((request, i) => requestValue(request, i)))
   }
-  #plan(wanted: readonly EngineValue[]) {
+  #plan(wanted: readonly EngineValue[]): Plan {
+    const problem = tooManyTiles(wanted, this.#ready, this.#keys.size)
+    if (problem)
+      return {
+        passes: [],
+        uses: new Map(),
+        work: new Work(this.work),
+        repeated: 0,
+        peakBytes: 0,
+        refusal: { problem, enough: () => undefined },
+      }
     const passes = order(wanted, this.#ready, this.#keys.size)
     return makePlan(passes, this.memory, this.#claims, this.#keys, this.work)
   }
@@ -428,10 +439,11 @@ export class Engine {
     signal?.throwIfAborted()
     const { memory } = this
     const inputs: Lease[] = []
+    const values = this.#values(image.values)
     let scratch = 0
     try {
       for (const [i, input] of image.inputs.entries()) {
-        const needed = image.needs(area, i)
+        const needed = image.needs(area, i, values)
         scratch += needed.width * needed.height * (image.scratch ?? 0)
         inputs.push(
           needed.width && needed.height
@@ -446,7 +458,7 @@ export class Engine {
       try {
         this.work.add(image, area)
         const tiles = inputs.map(({ tile }) => tile)
-        const tile = await image.compute(area, tiles, this.#values(image.values), signal)
+        const tile = await image.compute(area, tiles, values, signal)
         memory.release(scratch)
         return { tile, bytes }
       } catch (error) {

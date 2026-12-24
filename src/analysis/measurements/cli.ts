@@ -25,6 +25,7 @@ const flags = {
   image: string,
   reader: string,
   dataset: string,
+  page: string,
   input: string,
   request: string,
   plan: string,
@@ -48,14 +49,26 @@ async function command(args: string[], signal: AbortSignal) {
   if (args.length === 1 && (first === '--help' || first === '-h')) return commandList()
   const action = commandOf(first)
   if (rest.length === 1 && (rest[0] === '--help' || rest[0] === '-h')) return commandHelp(action)
+  if (action === 'copies') {
+    const { copiesCommand } = await import('../../copies/cli.ts')
+    const { notes, ...report } = await copiesCommand(rest, signal)
+    const asFlag = (note: string) =>
+      note.replace('maxChecks', '--max-checks').replace('maxEntriesPerFile', '--max-entries')
+    return { schemaVersion: 1, ...report, notes: notes.map(asFlag) }
+  }
   if (action === 'scan')
     return (await import('../../inspect/scan-cli.ts')).scanCommand(rest, signal)
+  if (action === 'locate') {
+    return (await import('../../locate/cli.ts')).locateCommand(rest, signal)
+  }
   if (action === 'compare')
     return (await import('../../blocks/compare/cli.ts')).compareCommand(rest, signal)
   if (action === 'convert')
     return (await import('../../convert/cli.ts')).convertCommand(rest, signal)
   if (action === 'preview' || action === 'extract')
     return (await import('../../inspect/action-cli.ts')).selectionCommand(action, rest, signal)
+  if (action === 'text') return (await import('../../cli/pdf.ts')).textCommand(rest, signal)
+  if (action === 'view') return (await import('../../view/cli.ts')).viewCommand(rest, signal)
   if (action === 'look') return (await import('../../blocks/cli/look.ts')).lookCommand(rest, signal)
   if (action === 'blocks') return (await import('../../blocks/cli/blocks.ts')).blocksCommand(rest)
   if (action === 'run' && runsProgram(rest))
@@ -75,10 +88,11 @@ async function command(args: string[], signal: AbortSignal) {
     action === 'inspect' &&
     (!measurementReader ||
       positionals.length === 1 ||
+      values.page !== undefined ||
       values.dataset !== undefined ||
       isHttpInput(values.input ?? ''))
   ) {
-    const accepted = new Set(['input', 'reader', 'limits', 'dataset'])
+    const accepted = new Set(['input', 'reader', 'limits', 'dataset', 'page'])
     for (const token of tokens) {
       if (token.kind === 'option' && !accepted.delete(token.name))
         throw invalidInput(`Unexpected or duplicate --${token.name}`)
@@ -194,9 +208,9 @@ try {
   const json =
     typeof result === 'string'
       ? result
-      : 'commands' in result || 'purpose' in result
+      : 'commands' in result || 'purpose' in result || 'picture' in result
         ? JSON.stringify(result, null, 2)
-        : 'entries' in result || 'report' in result || 'choices' in result
+        : 'answer' in result || 'entries' in result || 'report' in result || 'choices' in result
           ? JSON.stringify(result)
           : measurementJson(result)
   process.stdout.write(`${json}\n`)

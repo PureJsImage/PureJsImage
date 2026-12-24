@@ -5,6 +5,8 @@ import type { ReaderIndexEntry } from './browser-reader-index.ts'
 
 // ID, version, extensions and media types.
 const rows = `
+purejsimage/dng 1.0.0 dng image/x-adobe-dng
+purejsimage/exr 1.0.0 exr image/x-exr
 purejsimage/gsf 1.0.0 gsf application/x-gwyddion-spm
 purejsimage/nanonis-sxm 1.0.0 sxm application/x-nanonis-sxm
 purejsimage/igor-binary-wave 1.1.0 ibw application/x-igor-binary-wave
@@ -21,7 +23,7 @@ purejsimage/png 1.0.0 png image/png
 purejsimage/jpeg 1.1.0 jpg,jpeg,jpe image/jpeg
 purejsimage/webp 1.0.0 webp image/webp
 purejsimage/bmp 1.0.0 bmp,dib image/bmp,image/x-ms-bmp
-purejsimage/jp2 1.2.0 jp2 image/jp2
+purejsimage/jp2 1.2.0 jp2,jph,jhc,j2c image/jp2,image/jph,image/jphc
 purejsimage/tiff 1.2.0 tif,tiff image/tiff,image/x-tiff
 purejsimage/ome-tiff 1.2.0 tif,tiff image/tiff,image/x-tiff
 purejsimage/ome-zarr 1.2.0 zarr,ozx application/vnd.ome.zarr,application/x-zarr
@@ -155,6 +157,8 @@ export const readerIndex: readonly ReaderIndexEntry[] = Object.freeze(
 
 export const importReader = (id: string): Promise<unknown> => {
   switch (id) {
+    case "purejsimage/dng": return import('./readers/dng.ts')
+    case "purejsimage/exr": return import('./readers/exr.ts')
     case "purejsimage/gsf": return import('./readers/gsf.ts')
     case "purejsimage/nanonis-sxm": return import('./readers/nanonis-sxm.ts')
     case "purejsimage/igor-binary-wave": return import('./readers/igor-binary-wave.ts')

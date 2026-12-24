@@ -1,4 +1,5 @@
 import type { ImageKind } from '../engine/types.ts'
+import { invalidInput } from '../errors.ts'
 import { normalizeOperationJsonObject, type OperationJsonObject } from '../json-value.ts'
 import type { BlockDefinition, BlockText, Parameter } from './block.ts'
 import { text as blur } from './blur/block.ts'
@@ -8,6 +9,8 @@ import { text as compare } from './compare/block.ts'
 import { text as component } from './component/block.ts'
 import { customDefinition, customText } from './custom/block.ts'
 import type { Block } from './definitions.ts'
+import { text as despeckle } from './despeckle/block.ts'
+import { text as evenLight } from './evenLight/block.ts'
 import { text as expect } from './expect/block.ts'
 import { text as fillHoles } from './fillHoles/block.ts'
 import { text as flip } from './flip/block.ts'
@@ -23,14 +26,18 @@ import { text as morphology } from './morphology/block.ts'
 import { text as objects } from './objects/block.ts'
 import { text as outline } from './outline/block.ts'
 import { text as overlay } from './overlay/block.ts'
+import { text as pageFacts } from './pageFacts/block.ts'
 import { text as project } from './project/block.ts'
+import { text as rectify } from './rectify/block.ts'
 import { text as region } from './region/block.ts'
+import { text as removeBorders } from './removeBorders/block.ts'
 import { text as resize } from './resize/block.ts'
 import { text as rotate } from './rotate/block.ts'
 import { text as scaleBar } from './scaleBar/block.ts'
 import { text as sharpen } from './sharpen/block.ts'
 import { text as split } from './split/block.ts'
 import { text as statistics } from './statistics/block.ts'
+import { text as straighten } from './straighten/block.ts'
 import { text as subtractBackground } from './subtractBackground/block.ts'
 import { description as text } from './text/block.ts'
 import { text as threshold } from './threshold/block.ts'
@@ -65,6 +72,12 @@ const texts = {
   text,
   scaleBar,
   compare,
+  despeckle,
+  removeBorders,
+  evenLight,
+  pageFacts,
+  straighten,
+  rectify,
   expect,
 } satisfies { readonly [Name in keyof typeof builtIn]: BlockText<(typeof builtIn)[Name]> }
 
@@ -121,7 +134,16 @@ function schemaOf(
 ): OperationJsonObject {
   const text = description ? { description } : {}
   if (field.type === 'array')
-    return { ...field, ...text, items: field.items === 'image' ? image : { type: 'string' } }
+    return {
+      ...field,
+      ...text,
+      items:
+        field.items === 'image'
+          ? image
+          : field.items === 'string'
+            ? { type: 'string' }
+            : schemaOf(field.items),
+    }
   if (field.type === 'image') return { ...text, ...image }
   if (field.type === 'images') return { ...text, type: 'object', additionalProperties: image }
   if (field.type === 'span') return { ...text, ...span }
@@ -179,6 +201,10 @@ export function describeBlocks(blocks: readonly Block[] = []): readonly BlockDes
     const text = known[name]
     return text ? [describe(name, definition, text)] : []
   })
+  if (!Array.isArray(blocks))
+    throw invalidInput(
+      'describeBlocks takes a list of your own blocks. For one step use describeBlocks().find(({ name }) => name === "blur").',
+    )
   const custom = blocks.map((block) =>
     describe(block.name, customDefinition(block), customText(block)),
   )

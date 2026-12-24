@@ -30,7 +30,7 @@ pixels to 0. Use `kind: 'mask'` to read a mask with gaps directly.
 | `match` | Resample the image onto the pixels of another image in the same coordinate system. Values and colors are interpolated, and averaged when the new pixels are larger. Masks and numbered objects take the nearest pixel, so read a file of classes with the kind "labels". Pixels outside the image are missing, and missing pixels stay missing. When only one image has a position and both have the same size, the position is taken over and no sample changes. | `with` |
 | `project` | Combine all positions along one axis, such as z or time, into one image: the maximum, the minimum or the mean of each pixel. Open the file with "at": { "z": "all" }. One plane is in memory at a time. Missing samples are left out, and a pixel that is missing everywhere stays missing. | `method`, `axis` |
 | `mask` | Keep the pixels that a mask or numbered objects mark. All others become missing, so later steps leave them out. In an image that is a mask or numbered objects itself, they become 0. | `with` |
-| `threshold` | Mark pixels strictly above or below a value, or between two when both are set. 'otsu', 'li' and 'triangle' find the value from the whole image. { deviations: n } is n noise deviations above the median, or below it for "below". The deviation is 1.4826 times the median distance from the median. It turns missing samples into background (0), which dilation can mark. | `above`, `below`, `component` |
+| `threshold` | Use 'below' with 'local' alone for dark ink on 8 or 16 bit pages. It uses Sauvola in a reflected 31 by 31 window with k = 0.2. Mark pixels strictly above or below a value, or between two when both are set. 'otsu', 'li' and 'triangle' find the value from the whole image. { deviations: n } is n noise deviations above the median, or below it for "below". The deviation is 1.4826 times the median distance from the median. It turns missing samples into background (0), which dilation can mark. | `above`, `below`, `component` |
 | `morphology` | Grow or shrink the marked pixels of a mask with a disc. 'open' removes marks that the disc does not fit in, and 'close' fills narrow gaps. The disc skips missing and outside pixels. A mask read with kind 'mask' can have gaps. A threshold fills them with 0. | `operation`, `radius` |
 | `fillHoles` | Mark the background that is closed in by marked pixels. A hole is closed when no way over the sides of pixels leads to the edge of the image, so a gap at a corner does not open it. Missing samples count as background. | `maxArea` |
 | `split` | Separate round objects that touch, and number the parts. An object is cut where it is narrow: each part has its own middle, and the cut follows the lowest distance to the edge between them. Works best on round objects of similar size, so check the outline. Holes and rough edges make extra parts: use blur and fillHoles first. Numbered objects are never joined. | `depth` = 1 |
@@ -43,24 +43,24 @@ pixels to 0. Use `kind: 'mask'` to read a mask with gaps directly.
 | `montage` | Center pictures in equal cells. Name the previous image too. Missing values are black. | `images`, `columns`, `labels`, `gap`, `size`, `background` = #ffffff |
 | `text` | Label one corner. Missing pixels are black. | `text`, `position` = top-left, `size`, `color` = #ffffff |
 | `scaleBar` | Draw a horizontal scale bar with a length label. Missing pixels are black. | `length`, `position` = bottom-right, `size`, `color` = #ffffff |
-| `compare` | Find out how two images of the same place differ. The first row of the table describes the whole image: the share of pixels that differ, the mean and the largest difference, and the structural similarity, which is 1 when no pixel differs. For unequal images it is undefined if no complete 7 by 7 window gives a finite result. Rectangle rows have no similarity score. Up to five more rows give the largest changed rectangles. Numbered objects are matched instead: matched, missed and extra objects, and F1. The picture shows "with", this image and the difference, where red is higher and blue is lower than in "with". A pixel that is missing in only one image differs. | `with`, `size` = 1568 |
+| `compare` | Compare two images of the same place. The first row gives the share of pixels that differ, the mean and largest difference, and structural similarity. Similarity is 1 for equal images and undefined if no 7 by 7 window has finite values. For RGB, ciede2000 is the mean color difference. Up to 20 rows give likely changes. In 8-bit pictures, places and picture leave out noise from compression and resizing, and the paper, light and contrast of scans. The report gives this `noise` out of 255 and estimates which marks show. The first row counts every difference. Use `sheet: true` to enlarge places. The picture shows "with", this image and the difference. Red is higher or a new color, blue lower. A pixel missing in only one image differs. For numbered objects the table gives matched, missed and extra objects and F1. | `with`, `align`, `tolerance`, `ignore`, `size` = 1568 |
+| `despeckle` | Replace isolated dark or light pixels with the surrounding color. Use an 8 or 16 bit scan or a mask. |  |
+| `removeBorders` | Paint solid black scan borders white. Each strip must touch an edge and cover at most 15% of the page. |  |
+| `evenLight` | Lighten shadows on paper while keeping the colors of photos. Use an 8 or 16 bit scan. |  |
+| `pageFacts` | Estimate whether a page is empty or shows a spread. Read empty, twoPages and splitX from the table. Check the split before cropping. |  |
+| `straighten` | Turn lines up to 15 degrees back to horizontal. Check the angle and confidence in the report. The page keeps its size. |  |
+| `rectify` | Fit the four corners of a page to the image rectangle. Use a dark background or give the corners in order. | `corners` |
 | `expect` | Fail when a result is not as expected, so that a saved program can check new files. It runs for every kind of result. The image and the table go on unchanged. A missing pixel is not marked. When it fails, a file that goes to a sink is aborted and not closed. | `rows`, `marked` |
 
-With no valid samples, `statistics` gives `finiteCount` 0 and `NaN` for all four measures.
-The mean and deviation can also overflow to `NaN`. JSON writes `NaN` as `null`.
-
-`threshold` needs `above`, `below` or both.
+Without valid samples `statistics` gives `finiteCount` 0 and `NaN`. JSON writes `NaN` as `null`.
 
 ## Figures
 
-Each line after `mask` makes a PNG. Add bars before a montage. Each bar rounds to the
-nearest pixel using the horizontal scale after resizing or turning. Without a length unit
-it counts output pixels (`px`). The report gives the label and pixel count.
+Each line after `mask` makes a PNG. Add bars before a montage. A bar follows the horizontal
+scale, also after resizing or turning. Without a length unit it counts output pixels (`px`).
 
-By default the bar is 1, 2 or 5 times a power of ten, as long as a quarter of the width
-allows. For metric lengths it uses nm, µm, mm, m or km to keep the number at least 1 and
-below 1,000 when possible. A file in cm keeps cm in that range. A file in Å keeps Å below
-10. `length` is in the unit of the file: on a map in meters, `scaleBar({ length: 5000 })`
+By default the bar is 1, 2 or 5 times a power of ten and at most a quarter of the width.
+`length` is in the unit of the file: on a map in meters, `scaleBar({ length: 5000 })`
 reads `5 km`.
 
 ```js
@@ -105,7 +105,6 @@ The report flags each likely mistake once.
 | Slices or channels | The file has several and the program chose none. |
 
 On 60 new programs these limits flagged 29 of 30 mistakes and 3 of 30 correct results.
-Check the channel, slice and threshold yourself.
 
 ## Arrays without axis names
 
@@ -134,9 +133,8 @@ and HDF5 axes are named `axis0`, `axis1` and so on. MATLAB axes are `row`, `colu
 
 ## Maps with the southern row first
 
-Some maps store their southern row first. `file()` and `look()` draw them with north at the top.
-`region`, object positions and `pixels()` still count rows in the order of the file, so row 0 is at
-the bottom of the picture. The caption in `look()` says so.
+`file()` and `look()` draw these maps with north at the top. `region`, object positions and
+`pixels()` still count rows in the order of the file, so row 0 is at the bottom of the picture.
 
 ## Stacks
 
@@ -162,8 +160,7 @@ is refused. Set the number, or choose one plane.
 ## Read a program as OME-Zarr
 
 `zarrStore(view)` gives the files of an OME-Zarr 0.5 image without writing any. Each chunk is
-calculated when somebody asks for it, and holds the exact samples of one tile. Programs that read
-Zarr can then open any file that `openImage` reads, with your steps applied.
+calculated when a program asks for it, and holds the exact samples of one tile.
 
 ```js
 import { openImage, zarrStore } from 'purejsimage/blocks'
@@ -175,24 +172,8 @@ console.log(shape.join()) // 472,696
 await view.close()
 ```
 
-A small server makes the store readable for other programs while the view is open:
-
-```javascript
-import { createServer } from 'node:http'
-
-createServer(async ({ url }, response) => {
-  try {
-    const bytes = await store.get(url.replace('/galaxy.zarr/', ''))
-    response.writeHead(bytes ? 200 : 404, { 'content-length': bytes?.length ?? 0 }).end(bytes)
-  } catch {
-    response.writeHead(500).end()
-  }
-}).listen(8080, '127.0.0.1')
-```
-
-GDAL opens it as `ZARR:"/vsicurl/http://127.0.0.1:8080/galaxy.zarr/0"` when
-`GDAL_DISABLE_READDIR_ON_OPEN` is `EMPTY_DIR`. A reader takes a missing chunk as empty, so answer
-404 only when `get()` gives nothing, and 500 when it fails.
+A [small server](https://github.com/PureJsImage/PureJsImage/blob/main/docs/scientific-ome-zarr.md#serve-a-program-as-ome-zarr) lets GDAL and other
+programs open it.
 
 - Level 0 is the full size. `view.levels[0].exact` is `false` when an automatic number came from a
   smaller level, as for images above about 33 megapixels.
@@ -201,7 +182,7 @@ GDAL opens it as `ZARR:"/vsicurl/http://127.0.0.1:8080/galaxy.zarr/0"` when
 
 ## Many files, or one axis
 
-`runMany(files, program, options)` runs a chain or a saved program on each file and joins the rows.
+`runMany(files, program, options)` runs a chain or a saved program on each file or `{ file, page }` and joins the rows.
 It reads one file at a time and keeps the tables and reports in memory.
 
 ```js
@@ -213,8 +194,8 @@ console.log(spectrum.rowCount) // 4
 console.log(spectrum.report)
 ```
 
-- `files` is a path, a folder, a `File`, a `URL`, bytes, or a list of them. For a name of your own,
-  use `{ name: 'left', input: file }`.
+- `files` is a path, a folder, a `File`, a `URL`, bytes, or a list of them. `{ name: 'left', input: file }`
+  sets a name.
 - Folders include subfolders in name order. `skipped` explains each omission. Named files always run.
 - `each` runs once for every position on an axis, such as `z`, `time` or `frame`. The table has
   a column with that name.
@@ -302,7 +283,7 @@ console.log((await chain.table()).rowCount) // 2177
 
 - A photo is decoded from top to bottom for each pass, and only a band of rows is kept. One that is
   stored sideways or upside down needs more rows, up to the whole picture.
-- A tiled or uncompressed scientific file reads the parts it needs. An image in one compressed part
-  is decoded whole.
+- A tiled or uncompressed scientific file reads the parts it needs. One compressed part is decoded
+  whole.
 - `pixels()` and `file({ maxBytes })` hold the complete result.
 - The process uses more than `limits.maxWorkingBytes`, for decoders, the encoder and JavaScript.

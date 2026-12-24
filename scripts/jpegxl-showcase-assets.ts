@@ -252,7 +252,8 @@ export async function buildJpegXlShowcase(directory: string): Promise<void> {
   // Owner approved scientific format growth in the shared TIFF reader.
   // 2026-12-22, owner approved: raised by 4,000 bytes for JPEG XL metadata,
   // deflate without CompressionStream and the new PNG and TIFF reads.
-  const budgetBytes = 1_244_000
+  // Owner approved for find, compare and read: raised by 4,000 bytes for HTJ2K in the JPEG 2000 reader.
+  const budgetBytes = 1_248_000
   if (total > budgetBytes)
     throw new Error(`JPEG XL tool assets exceed ${budgetBytes} bytes: ${total}`)
   await writeFile(

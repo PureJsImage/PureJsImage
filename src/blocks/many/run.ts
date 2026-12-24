@@ -5,6 +5,8 @@ import { InspectionError, type Session, withInput } from '../../inspect/inspect.
 import { inspectionLimits } from '../../inspect/limits.ts'
 import { planeAxes, type SelectionOptions, selectedDataset } from '../../inspect/selection.ts'
 import { normalizeOperationJsonObject } from '../../json-value.ts'
+import { chosenPicture, type PictureAddress, splitPicture } from '../../picture.ts'
+import { label } from '../../picture-label.ts'
 import type { Program } from '../../programs/types.ts'
 import { resolveScientificAxisAtResolutionLevel } from '../../scientific/dataset.ts'
 import {
@@ -18,7 +20,7 @@ import {
 } from '../chain.ts'
 import { checkProgram } from '../check.ts'
 import { OpenChoiceError } from '../choice.ts'
-import type { RunOptions } from '../entry.ts'
+import { checkedOpen, type OpenOptions, type RunOptions } from '../entry.ts'
 import { runTogether } from '../session.ts'
 import { planeChoice, type SourceOptions, usesCodec } from '../source.ts'
 import type { Input } from '../sources.ts'
@@ -26,11 +28,16 @@ import { Table } from '../table.ts'
 import type { Folder } from './group.ts'
 import { type ManyFailure, type ManySkipped, ManyTable, type Part } from './table.ts'
 
-/** A file. Bytes have no name of their own, so give them one. */
-export type ManyInput<Source> =
-  | Source
-  | URL
-  | { readonly name: string; readonly input: Source | URL }
+/**
+ * A file, or one picture of a file, such as `{ file, page: 5 }`. Bytes have no name of their own, so
+ * give them one.
+ */
+export type ManyInput<Source> = Picture<Source> | NamedPicture<Source>
+type Picture<Source> = Source | URL | PictureAddress<Source | URL>
+interface NamedPicture<Source> {
+  readonly name: string
+  readonly input: Picture<Source>
+}
 
 export interface ManyOptions<Source> extends Omit<RunOptions<Source>, 'name'> {
   /**
@@ -46,6 +53,8 @@ export interface ManyFile {
   readonly resolve: Input['resolve']
   /** Nothing says that this file of a folder is an image. It is left out when it does not open. */
   readonly other?: boolean
+  /** The choices of a picture address. They take the place of those in the program. */
+  readonly open?: object
 }
 
 /** What differs between Node.js and browsers. */
@@ -61,10 +70,22 @@ export interface ManyPlatform<Source> {
   readonly folder?: (input: Source | URL, options: SelectionOptions) => Promise<Folder | undefined>
 }
 
-const isNamed = <Source>(
-  value: ManyInput<Source>,
-): value is { readonly name: string; readonly input: Source | URL } =>
+const isNamed = <Source>(value: ManyInput<Source>): value is NamedPicture<Source> =>
   typeof value === 'object' && value !== null && 'input' in value && 'name' in value
+
+/** The file and the choices of one input, under the name that the table shows. */
+function pictureOf<Source>(item: ManyInput<Source>, index: number) {
+  const given = isNamed(item) ? item.input : item
+  const { file: source, options } = splitPicture<Source | URL, OpenOptions>(given, {})
+  const choice = checkedOpen(options)
+  const name = isNamed(item) ? item.name : undefined
+  return {
+    source,
+    name,
+    file: name ?? label({ ...choice, file: nameOf(source, index) }),
+    ...(Object.keys(choice).length ? { open: chosenPicture(choice) } : {}),
+  }
+}
 
 /** A `File` list of a form, or an array. Bytes and text are one input. */
 const isList = <Source>(
@@ -89,10 +110,12 @@ function nameOf(value: unknown, index: number): string {
 
 /** Two files can have the same name in different folders. */
 function apart(files: readonly ManyFile[]): readonly ManyFile[] {
+  const reserved = new Set(files.map(({ file }) => file))
   const seen = new Map<string, number>()
   return files.map((item) => {
     const { file } = item
-    const times = (seen.get(file) ?? 0) + 1
+    let times = (seen.get(file) ?? 0) + 1
+    while (times > 1 && reserved.has(`${file} (${times})`)) times++
     seen.set(file, times)
     return times > 1 ? { ...item, file: `${file} (${times})` } : item
   })
@@ -210,13 +233,14 @@ export async function runMany<Source>(
   if (each !== undefined && (typeof each !== 'string' || !each))
     throw invalidInput('Set "each" to the name of an axis, such as "z".')
   const list = isList(input) ? [...input] : [input]
-  const [first] = list
+  const pictures = list.map(pictureOf<Source>)
+  const [first] = pictures
   if (first === undefined) throw invalidInput('Pass at least one file.')
 
   // One check for programs and chains. The first file is not opened here.
   const chain = chainState(given)
   const checked = chainState(
-    run(isNamed(first) ? first.input : first, isChain(given) ? given.toJSON() : given, {
+    run(first.source, isChain(given) ? given.toJSON() : given, {
       ...options,
       blocks: [...(chain?.blocks.values() ?? []), ...(options.blocks ?? [])],
     }),
@@ -236,19 +260,15 @@ export async function runMany<Source>(
   const inside =
     chosen.length === list.length
       ? await (await import('./group.ts')).grouped(chosen, plane)
-      : isList(input) || isNamed(first)
+      : isList(input) || first.name !== undefined || first.open
         ? undefined
-        : await folder?.(first, plane)
+        : await folder?.(first.source, plane)
   const files = apart(
     inside?.files ??
-      list.map((item, index) => {
-        const { name, input } = isNamed(item) ? item : { name: nameOf(item, index), input: item }
-        return {
-          file: name,
-          resolve: (options) =>
-            resolve(input, isNamed(item) ? { ...options, name: item.name } : options),
-        }
-      }),
+      pictures.map(({ source, name, ...item }) => ({
+        ...item,
+        resolve: (options) => resolve(source, name === undefined ? options : { ...options, name }),
+      })),
   )
 
   const limit = inspectionLimits(select.limits).maxWorkingBytes
@@ -259,7 +279,7 @@ export async function runMany<Source>(
 
   async function measure(
     session: Session,
-    { file, resolve }: ManyFile,
+    { file, resolve, open: choice }: ManyFile,
     open: object = {},
     position?: number,
   ) {
@@ -267,7 +287,7 @@ export async function runMany<Source>(
     // Each position has the reading limits of a run of its own.
     session.meter.beginExecution()
     const { answers } = await runTogether(
-      { resolve, session, platform, select: { ...select, ...open } },
+      { resolve, session, platform, select: { ...select, ...choice, ...open } },
       [{ steps, want: { kind: 'table' }, inputs }],
     )
     const [answer] = answers
@@ -275,7 +295,10 @@ export async function runMany<Source>(
     const { value: table, exact, report, steps: used } = answer.value
     if (!(table instanceof Table)) throw invalidInput('This program gave no table')
     const { rowCount } = table
-    const saved = programOf(normalizeOperationJsonObject(defined({ ...selected, ...open })), used)
+    const saved = programOf(
+      normalizeOperationJsonObject(defined({ ...selected, ...choice, ...open })),
+      used,
+    )
     bytes += bytesOf(table)
     made.push({ ...place, rowCount, exact, report, table, program: saved })
   }
@@ -290,10 +313,11 @@ export async function runMany<Source>(
     }
     throwIfAborted(signal)
     try {
-      const source = await item.resolve(plane)
+      const picture = { ...select, ...item.open }
+      const source = await item.resolve(planeChoice(picture).select)
       const execute = async (session: Session) => {
         if (each === undefined) return measure(session, item)
-        const { length, open } = await axisOf(session, select, each)
+        const { length, open } = await axisOf(session, picture, each)
         for (let position = 0; position < length; position++)
           try {
             await measure(session, item, open(position), position)

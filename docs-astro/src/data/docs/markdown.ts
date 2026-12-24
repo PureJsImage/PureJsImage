@@ -13,6 +13,7 @@ import {
   methodUrl,
   nodeSetup,
   pageFor,
+  pages,
   sample,
   sampleFor,
   sourceUrl,
@@ -49,6 +50,9 @@ function methodBody(method: Method, pinned: boolean) {
     !method.parameters.length && 'No parameters.',
     '## Returns',
     method.returns,
+    method.fields
+      ?.map(({ name, type, description }) => `- \`${name}\` (\`${type}\`). ${description}`)
+      .join('\n'),
     '## Memory',
     method.memory,
     '## Common mistake',
@@ -62,10 +66,9 @@ function methodBody(method: Method, pinned: boolean) {
 export function pageMarkdown(page: DocPage, pinned = false): string {
   const { data, title, path } = page
   const isMethod = 'signature' in data
-  const version =
-    isMethod && data.unreleased
-      ? 'Unreleased. Requires a build from source.'
-      : `PureJsImage ${docsVersion}`
+  const version = data.unreleased
+    ? 'Unreleased. Requires a build from source.'
+    : `PureJsImage ${docsVersion}`
   const lines: Array<string | false | undefined> = [`# ${title}`, version, data.summary]
   if (isMethod) lines.push(...methodBody(data, pinned))
   else {
@@ -77,12 +80,14 @@ export function pageMarkdown(page: DocPage, pinned = false): string {
         )
       }
       if (section.code && isWorkflow(data)) {
-        lines.push(workflowSetup)
+        lines.push(workflowSetup(data))
         if (section.code.includes('photo.jpg'))
           lines.push(`Save the ${link(sample, 'sample JPEG')} as photo.jpg.`)
       }
       if (section.code) lines.push(fence(section.code))
       if (section.expected) lines.push(section.expected)
+      for (const { title, text, copy, links } of section.copies ?? [])
+        lines.push(`### ${title}`, text, fence(copy, 'text'), links && list(links))
       if (section.links) lines.push(list(section.links))
     }
     if (data.related.length) lines.push('## See also', list(linksFor(data)))
@@ -109,7 +114,7 @@ export function pageMarkdown(page: DocPage, pinned = false): string {
 export function reference(pinned = false) {
   return {
     version: docsVersion,
-    scope: 'published',
+    scope: !pinned && pages.some(({ data }) => data.unreleased) ? 'mixed' : 'published',
     packageGuide: `https://unpkg.com/purejsimage@${docsVersion}/AGENTS.md`,
     optionNotes,
     measurementGuides,
@@ -129,6 +134,7 @@ export function reference(pinned = false) {
       topics: chapters.map((data) => ({
         title: data.title,
         summary: data.summary,
+        version: data.unreleased ? 'unreleased' : docsVersion,
         href: chapterUrl(data.id),
         markdown: pageFor(data).markdown,
       })),
@@ -144,6 +150,7 @@ export function reference(pinned = false) {
         version: data.unreleased ? 'unreleased' : docsVersion,
         parameters: data.parameters,
         returns: data.returns,
+        ...(data.fields && { fields: data.fields }),
         exampleRuntime: data.runtime,
         source: sourceUrl(data),
         href: methodUrl(data.id),

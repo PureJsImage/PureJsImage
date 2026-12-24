@@ -51,7 +51,7 @@ const flat = () => {
 }
 
 describe('MAR345 PCK detector images', () => {
-  it('matches the FabIO 2026.6.0 non-square map, signed predictor and one-based HIGH positions', async () => {
+  it('matches the FabIO 2026.6.0 non-square map, signed predictor and HIGH positions', async () => {
     const image = await open()
     expect(image.descriptor).toMatchObject({
       sampleType: 'uint32',
@@ -76,6 +76,56 @@ describe('MAR345 PCK detector images', () => {
     expect(await read(image, { x: 1, y: 1, width: 2, height: 2 })).toEqual([100000, 10, 17, 32768])
     expect(await read(image, { x: 7, y: 2, width: 1 })).toEqual([999999, 31])
     await expect(read(image, { x: 8 })).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+  })
+
+  it('reads HIGH addresses that count from zero, as in files from scanners', async () => {
+    const bytes = Buffer.from(fixture)
+    for (const offset of [4096, 4104]) bytes.writeUInt32LE(bytes.readUInt32LE(offset) - 1, offset)
+    const image = await open(new MemorySource(bytes))
+    expect(await read(image)).toEqual(await read(await open()))
+    expect(await read(image, { x: 1, y: 1, width: 2, height: 2 })).toEqual([100000, 10, 17, 32768])
+    expect(await read(image, { height: 1 })).toEqual([0, 1, 2, 3, 4, 5, 6, 7])
+  })
+
+  it('finds the first HIGH pixel at the end of a row and at both ends of the image', async () => {
+    // 32 pixels stored as 16-bit differences. Every pixel in the table is stored as 65535.
+    const pack = (listed: readonly number[], addresses: readonly number[]) => {
+      const bytes = Buffer.concat([fixture.subarray(0, payload), Buffer.alloc(65)])
+      addresses.forEach((address, i) => {
+        bytes.writeUInt32LE(address, 4096 + i * 8)
+      })
+      const stored = Array.from({ length: 32 }, (_, i) => (listed.includes(i) ? -1 : 0))
+      let position = payload * 8
+      const put = (value: number, count: number) => {
+        for (let i = 0; i < count; i++, position++)
+          if ((value >>> i) & 1)
+            bytes[position >>> 3] = (bytes[position >>> 3] ?? 0) | (1 << (position & 7))
+      }
+      put(5 + 8 * 6, 6)
+      const at = (i: number) => stored[i] ?? 0
+      for (let i = 0; i < 32; i++) {
+        const near = at(i - 1) + at(i - 7) + at(i - 8) + at(i - 9)
+        put(at(i) - (i <= 8 ? at(i - 1) : Math.trunc((near + 2) / 4)), 16)
+      }
+      return new MemorySource(bytes)
+    }
+    for (const listed of [
+      [7, 20],
+      [8, 31],
+      [0, 31],
+      [0, 1],
+    ] as const) {
+      const expected = new Array<number>(32).fill(0)
+      expected[listed[0]] = 100000
+      expected[listed[1]] = 999999
+      for (const origin of [0, 1]) {
+        const image = await open(pack(listed, [listed[0] + origin, listed[1] + origin]))
+        expect(await read(image), `${listed} from ${origin}`).toEqual(expected)
+        expect(await read(image, { y: 1, height: 1 })).toEqual(expected.slice(8, 16))
+      }
+    }
+    const beyond = await open(pack([4, 31], [4, 32]))
+    await expect(read(beyond)).rejects.toMatchObject({ code: 'INVALID_INPUT' })
   })
 
   it('swaps only the header and HIGH table, and accepts an unpadded table', async () => {
@@ -121,8 +171,9 @@ describe('MAR345 PCK detector images', () => {
         new MemorySource(Buffer.concat([fixture.subarray(0, payload), packed])),
       )
       const expected = new Array<number>(32).fill(0)
-      expected[9] = 100000
-      expected[23] = 999999
+      // No pixel is stored as 65535 here, so the addresses count from zero.
+      expected[10] = 100000
+      expected[24] = 999999
       expect(await read(image)).toEqual(expected)
     }
   })
@@ -133,7 +184,6 @@ describe('MAR345 PCK detector images', () => {
     [12, 2, 'UNSUPPORTED_OPERATION'],
     [20, 8 * 8193, 'LIMIT_EXCEEDED'],
     [24, 110, 'INVALID_INPUT'],
-    [4096, 0, 'INVALID_INPUT'],
     [4096, 33, 'INVALID_INPUT'],
     [4100, 65535, 'INVALID_INPUT'],
     [4104, 10, 'INVALID_INPUT'],

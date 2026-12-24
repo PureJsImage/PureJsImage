@@ -1,7 +1,9 @@
+import { isRawHt } from '../input-format.ts'
 import { photoReaders, readerSignatures } from './browser-reader-signatures.generated.ts'
 
 export function signatureMatches(header: Uint8Array) {
   const matches: string[][] = []
+  if (isRawHt(header)) matches.push(['purejsimage/jp2'])
   for (const [offset, bytes, ids] of readerSignatures) {
     if (offset + bytes.length > header.length) continue
     if (bytes.every((byte, index) => header[offset + index] === byte)) matches.push(ids)

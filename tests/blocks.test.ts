@@ -26,6 +26,7 @@ import { encodeGsf } from '../src/scientific/formats/gsf.ts'
 import type { ImageSource } from '../src/source.ts'
 import { pciBytes } from './helpers/pcidsk.ts'
 import { zarrV3ArrayMetadata, zarrV3GroupMetadata } from './helpers/zarr-metadata-fixtures.ts'
+import { pageExample } from './support/page-example.ts'
 
 const images = createImageLibrary([jpegCodec, pngCodec, webpCodec])
 
@@ -430,6 +431,8 @@ describe('changes to objects outside a chain', () => {
 
   it('checks steps by its own rules after a description or definition is changed', async () => {
     const image = await openImage(data())
+    // @ts-expect-error The command takes a name, so people try it here too.
+    expect(() => describeBlocks('blur')).toThrow('describeBlocks takes a list of your own blocks.')
     const [first] = describeBlocks()
     const text = JSON.stringify(describeBlocks())
     for (const { parameters, example } of describeBlocks()) {
@@ -1055,7 +1058,7 @@ describe('checks and errors', () => {
     [
       'open field',
       { version: 1, open: { chanel: 1 }, steps: [] },
-      'Unknown open field "chanel". Valid open fields: channel, reader, dataset, axes, at, frame, level, region, kind, stored.',
+      'Unknown open field "chanel". Valid open fields: channel, reader, page, dataset, at, component, frame, kind, stored, axes, level, region.',
     ],
   ])('rejects a wrong %s before the file is read', async (_, program, message) => {
     // The program comes from outside, as it would from a file or a model.
@@ -1211,7 +1214,9 @@ describe('descriptions', () => {
     for (const { name, purpose, table, example, parameters } of blocks) {
       expect(purpose).not.toContain('\n')
       const [file, open] =
-        name === 'project' ? [stack, { at: { z: 'all', channel: 0 } }] : [gsf(80, 70)]
+        name === 'project'
+          ? [stack, { at: { z: 'all', channel: 0 } }]
+          : [pageExample(name) ?? gsf(80, 70)]
       const text = JSON.stringify({ version: 1, ...(open ? { open } : {}), steps: example })
       const chain = run(file, JSON.parse(text), { blocks: [block] })
       if (table) expect((await chain.table()).columns.length).toBeGreaterThan(0)

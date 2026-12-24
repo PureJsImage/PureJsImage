@@ -1,4 +1,5 @@
 import { invalidInput, unsupportedOperation } from '../../errors.ts'
+import { littleEndianUint16, littleEndianUint32, requireBytes } from './hdf5-values.ts'
 
 export interface Hdf5Filter {
   readonly id: number
@@ -11,22 +12,6 @@ export interface Hdf5FilterPipeline {
   readonly version: 1 | 2
   readonly filters: readonly Hdf5Filter[]
 }
-
-const requireBytes = (bytes: Uint8Array, offset: number, length: number, label: string): void => {
-  if (offset < 0 || length < 0 || offset + length > bytes.byteLength) {
-    throw invalidInput(`${label} is truncated`)
-  }
-}
-
-const littleEndianUint16 = (bytes: Uint8Array, offset: number): number =>
-  (bytes[offset] ?? 0) | ((bytes[offset + 1] ?? 0) << 8)
-
-const littleEndianUint32 = (bytes: Uint8Array, offset: number): number =>
-  ((bytes[offset] ?? 0) |
-    ((bytes[offset + 1] ?? 0) << 8) |
-    ((bytes[offset + 2] ?? 0) << 16) |
-    ((bytes[offset + 3] ?? 0) << 24)) >>>
-  0
 
 const requireZero = (bytes: Uint8Array, offset: number, length: number, label: string): void => {
   requireBytes(bytes, offset, length, label)

@@ -1,3 +1,5 @@
+declare const library: typeof import('../src/browser.ts')
+
 import { basename } from 'node:path'
 import { expect, type Page, test } from '@playwright/test'
 import { build } from 'esbuild'
@@ -202,4 +204,100 @@ test('writes OME-Zarr into a folder of private storage', async ({
     names: ['0', 'zarr.json'],
     chunk: [3, 3, 3, 3, 3, 3, 0],
   })
+})
+
+test('fills transparent PNG pixels on request in a browser', async ({ baseURL, page }) => {
+  await serve(page, new URL('/convert.html', baseURL).href)
+  const input = await sharp(Uint8Array.of(0, 0, 0, 128, 255, 0, 0, 0), {
+    raw: { width: 2, height: 1, channels: 4 },
+  })
+    .png()
+    .toBuffer()
+  const result = await page.evaluate(
+    async ({ path, data }) => {
+      const { convert }: typeof import('purejsimage/convert') = await import(path)
+      const { bytes, changes } = await convert(Uint8Array.from(data), {
+        accept: ['png'],
+        background: '#ffffff',
+      })
+      return { bytes: [...bytes], changes }
+    },
+    { path: '/convert/index.js', data: [...input] },
+  )
+  expect(result.changes).toEqual([
+    { code: 'ALPHA_FLATTENED', message: 'Transparent parts were filled with #ffffff.' },
+  ])
+  expect(await sharp(Buffer.from(result.bytes)).raw().toBuffer()).toEqual(
+    await sharp(input).flatten({ background: '#ffffff' }).raw().toBuffer(),
+  )
+})
+
+test('keeps unchanged pixels opaque between filled frames', async ({ baseURL, page }) => {
+  await serve(page, new URL('/convert.html', baseURL).href)
+  const frame = await sharp(Uint8Array.of(0, 0, 0, 0, 0, 0, 0, 128, 0, 0, 0, 255), {
+    raw: { width: 3, height: 1, channels: 4 },
+  })
+    .png()
+    .toBuffer()
+  const input = await sharp([frame, await sharp(frame).flop().png().toBuffer()], {
+    join: { animated: true },
+  })
+    .webp({ lossless: true, delay: [100, 200] })
+    .toBuffer()
+  const outputs = await page.evaluate(
+    async ({ path, data }) => {
+      const { convert }: typeof import('purejsimage/convert') = await import(path)
+      const bytes = Uint8Array.from(data)
+      const background = '#ffffff'
+      const gif = await convert(bytes, { format: 'gif', background })
+      const webp = await convert(bytes, { format: 'webp', lossless: true, background })
+      return [[...gif.bytes], [...webp.bytes]]
+    },
+    { path: '/convert/index.js', data: [...input] },
+  )
+  const expected = await sharp(input, { animated: true })
+    .flatten({ background: '#ffffff' })
+    .raw()
+    .toBuffer()
+  for (const output of outputs) {
+    const animation = sharp(Buffer.from(output), { animated: true })
+    expect(await animation.metadata()).toMatchObject({ pages: 2, hasAlpha: false })
+    expect(await animation.raw().toBuffer()).toEqual(expected)
+  }
+})
+
+test('replays a 16-bit PNG program with a byte limit', async ({ page }) => {
+  const { outputFiles } = await build({
+    entryPoints: ['src/browser.ts'],
+    platform: 'browser',
+    format: 'iife',
+    globalName: 'library',
+    bundle: true,
+    write: false,
+  })
+  await page.addScriptTag({ content: outputFiles[0]?.text ?? '' })
+  const input = await sharp(Uint16Array.of(1000, 51000, 700, 32768), {
+    raw: { width: 1, height: 1, channels: 4 },
+  })
+    .toColourspace('rgb16')
+    .png()
+    .toBuffer()
+  const bytes = await page.evaluate(async (data) => {
+    const file = Uint8Array.from(data)
+    const { program } = await library.convert(file, {
+      accept: ['png'],
+      background: '#000000',
+      maxBytes: 1024,
+    })
+    if (!program) throw Error('Missing program')
+    const { picture } = await library.run(file, program).results()
+    return Array.from(picture?.bytes ?? [])
+  }, Array.from(input))
+  const output = await sharp(Buffer.from(bytes))
+    .toColourspace('rgb16')
+    .raw({ depth: 'ushort' })
+    .toBuffer()
+  expect([...new Uint16Array(output.buffer, output.byteOffset, output.length / 2)]).toEqual([
+    500, 25500, 350,
+  ])
 })

@@ -15,12 +15,12 @@ export const diffraction: readonly Reference[] = [
     reader: mar345Reader,
     dataset: 'image',
     oracle:
-      'FabIO 2026.6.0 fabio.open(path).data[100:103,2039:2044] including the first 999999 saturation and adjacent 65535 samples.',
+      'FabIO 2026.6.0 fabio.open(path).data[100:103,2039:2044] for the packed samples. HIGH addresses in this file count from zero: all 246 name a sample stored as 65535. FabIO counts from one, so its values over 65535 are one pixel too early.',
     selection: { displayAxes: ['x', 'y'], fixedIndices: [], x: 2039, y: 100, width: 5, height: 3 },
     sampleType: 'uint32',
     expected: [
-      8476, 10672, 16696, 88804, 65535, 8245, 10264, 999999, 999999, 65535, 7917, 8872, 12210,
-      999999, 65535,
+      8476, 10672, 16696, 32634, 88804, 8245, 10264, 16848, 999999, 999999, 7917, 8872, 12210,
+      24934, 999999,
     ],
   },
   {
@@ -35,10 +35,10 @@ export const diffraction: readonly Reference[] = [
     reader: mar345Reader,
     dataset: 'image',
     oracle:
-      'FabIO 2026.6.0 fabio.open(path).data[2856:2859,667:672] on the 3072 by 2560 detector. The last HIGH entry has address 7314590 counting from one.',
+      'FabIO 2026.6.0 fabio.open(path).data[2856:2859,667:672] on the 3072 by 2560 detector. HIGH addresses count from zero, so the last entry, 7314590, belongs one pixel after the FabIO position.',
     selection: { displayAxes: ['x', 'y'], fixedIndices: [], x: 667, y: 2856, width: 5, height: 3 },
     sampleType: 'uint32',
-    expected: [101, 107, 93, 36980, 100, 102, 102, 258253, 65535, 108, 101, 99, 157, 95, 104],
+    expected: [101, 107, 93, 36980, 100, 102, 102, 36987, 258253, 108, 101, 99, 157, 95, 104],
   },
   {
     folder: 'sfrm',

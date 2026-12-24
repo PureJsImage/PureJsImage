@@ -1,6 +1,6 @@
 # PureJsImage
 
-This is the full guide. Start with the [short agent guide](https://purejsimage.com/docs/agents.md). In an existing project run `npm ls purejsimage` first. From 0.29.0 on, `node_modules/purejsimage/AGENTS.md` has the shortest calls for the installed version. The opening examples use [purejsimage {{version}}](https://purejsimage.com/docs/v/{{version}}/index.json). Check the installed version before using code from main.
+This is the full guide. Start with the [short agent guide](https://purejsimage.com/docs/agents.md), or [set up a project for an agent](https://purejsimage.com/docs/agents/#skill). In an existing project run `npm ls purejsimage` first. From 0.29.0 on, `node_modules/purejsimage/AGENTS.md` has the shortest calls for the installed version. The opening examples use [purejsimage {{version}}](https://purejsimage.com/docs/v/{{version}}/index.json). Check the installed version before using code from main.
 
 ## Short Markdown examples
 
@@ -17,6 +17,92 @@ This is the full guide. Start with the [short agent guide](https://purejsimage.c
 Resize, crop and convert images in Node.js 22+ and modern browsers without native or runtime dependencies. In the browser, import `purejsimage/browser` in a bundled app. Without a bundler, use an import map, as in the HTML examples above. Point `purejsimage/` at `https://unpkg.com/purejsimage@{{version}}/` (`https://esm.sh/purejsimage@{{version}}/` also works). jsDelivr needs explicit `dist/` file paths. Check [format support](https://purejsimage.com/capabilities.json) for both input and output. An image reader may have no encoder.
 
 Keep Sharp if you need a specific libvips operation or your own benchmarks show it meets a speed target that PureJsImage misses. Keep Jimp if your code relies on its plugins or mutable bitmaps.
+
+## Start with these calls
+
+They find the codec or reader by themselves. They need version 0.29.0 or newer. Try them with the [galaxy photo](https://purejsimage.com/assets/readme/hubble-galaxy.jpg).
+
+Resize, shrink or change the format:
+
+```js
+import { writeFile } from 'node:fs/promises'
+import { convert, convertMany } from 'purejsimage'
+
+const small = await convert('galaxy.jpg', { format: 'webp', width: 480, maxBytes: 20_000 })
+await writeFile('small.webp', small.bytes)
+console.log(small.mimeType, small.width, small.height) // image/webp 480 326
+
+const { large, square } = await convertMany('galaxy.jpg', {
+  large: { format: 'webp', width: 600 },
+  square: { format: 'jpeg', width: 200, height: 200, fit: 'cover' },
+})
+console.log(large.height, square.height) // 407 200
+```
+
+Say what a file is, then find, count and measure objects:
+
+```js
+import { writeFile } from 'node:fs/promises'
+import { inspect, openImage, runMany } from 'purejsimage'
+
+const { status, format, datasets } = await inspect('galaxy.jpg')
+console.log(status, format, datasets[0].width, datasets[0].height) // open JPEG 696 472
+
+const bright = openImage('galaxy.jpg').blur({ sigma: 1 }).threshold({ above: 200 })
+const spots = bright.objects().keep({ area: { min: 20 } })
+const [table, steps] = await Promise.all([spots.table(), spots.outline().look()])
+console.log(table.rowCount) // 2
+console.log(table.report)
+await writeFile('steps.png', steps.bytes)
+
+const all = await runMany(['galaxy.jpg'], spots)
+await writeFile('spots.csv', all.toCSV())
+```
+
+A browser takes a File, Blob, Uint8Array or URL instead of a path. `convert` turns photos upright, never enlarges and drops EXIF. Its `changes` lists what the new file lost. `CHECK` lines in `report` name likely mistakes, and `look()` shows every step.
+
+- [convert() options](https://purejsimage.com/docs/api/convert.md) and [conversion guide](https://purejsimage.com/docs/convert.md)
+- [openImage()](https://purejsimage.com/docs/api/open-image.md), [run()](https://purejsimage.com/docs/api/run.md) for saved steps and [runMany()](https://purejsimage.com/docs/api/run-many.md) for folders
+- [Guide to every step, result and error](https://purejsimage.com/docs/blocks.md)
+
+## Find, compare and read PDFs
+
+Find a picture, compare two pictures, read a PDF and show a large image to a vision model. These calls need a version after 0.29.0. If the installed `AGENTS.md` names `findCopies`, you have them. Try this with the galaxy photo, [paper.pdf](https://purejsimage.com/demo-data/app/copies/paper.pdf) and [crop.jpg](https://purejsimage.com/demo-data/app/copies/crop.jpg).
+
+```js
+import { writeFile } from 'node:fs/promises'
+import { convert, findCopies, openImage, openView } from 'purejsimage'
+
+const { places, failed, notes } = await findCopies(['galaxy.jpg', 'paper.pdf'], { of: 'crop.jpg' })
+console.log(places.length, failed.length, notes.length) // 2 0 0
+console.log(failed, notes)
+
+const [first] = places
+if (first) {
+  const view = await openView(first.picture)
+  try {
+    const detail = await view.zoom(first.box)
+    await writeFile(detail.mimeType === 'image/png' ? 'detail.png' : 'detail.jpg', detail.bytes)
+  } finally {
+    await view.close()
+  }
+} else {
+  console.log('No match confirmed. Try a larger crop.')
+}
+
+const figure = await convert('paper.pdf', { dataset: 0, format: 'png' })
+const table = await openImage(figure.bytes).compare({ with: 'galaxy.jpg', align: 'auto' }).table()
+console.log(table.rowCount - 1) // 0
+console.log(table.report)
+```
+
+`findCopies` also takes a folder, and without `of` it groups all copies in it. `compare` counts differing pixels in the overlap. It can filter compression noise from the list of changed places. `openView` says what is too small to read, and `toFile()` turns positions in its pictures into pixels of the file.
+
+`openPdfPages` from `purejsimage/pdf-pages` draws a whole PDF page and reads its words. `paper.draw(1, { width: 1600 })` gives a page for `convert`, and `paper.text(1, { width: 1600 })` gives lines of `[word, x, y, width, height]` in pixels of that drawing. Use the same width in both calls. Without it, the boxes use the points of the PDF, 612 by 792 for US Letter. Read `notes` for missing fonts and skipped parts. A scan without a text layer needs OCR.
+
+- [PDF page to PNG and words with coordinates](https://purejsimage.com/pdf.md) and [openPdfPages()](https://purejsimage.com/docs/api/open-pdf-pages.md)
+- [Four tasks with files to try](https://purejsimage.com/docs/find-and-compare.md)
+- [findCopies()](https://purejsimage.com/docs/api/find-copies.md), [locate()](https://purejsimage.com/docs/api/locate.md), [compare()](https://purejsimage.com/docs/api/compare.md) after `openImage()`, and [openView()](https://purejsimage.com/docs/api/open-view.md)
 
 ## Identify an unknown file
 
@@ -59,11 +145,12 @@ Install `purejsimage@{{version}}` to use the [measurement CLI](https://purejsima
 
 ## Find the right PureJsImage project
 
-The [PureJsImage organization](https://github.com/PureJsImage) maintains three projects. Use the [agent guide](https://purejsimage.com/docs/agents.md) to match an installed package to its documentation.
+The [PureJsImage organization](https://github.com/PureJsImage) maintains these projects. Use the [agent guide](https://purejsimage.com/docs/agents.md) to match an installed package to its documentation.
 
 - [PureJsImage](https://github.com/PureJsImage/PureJsImage) contains the TypeScript library for Node.js and browsers. Check the [versioned API](https://purejsimage.com/docs/agents/#versions) before using code from main.
 - [LabViewer](https://github.com/PureJsImage/PureJsImage-LabViewer) contains the browser applications. Try [Materials Workbench](https://lab.purejsimage.com/) for microscopy or [Atlas](https://geo.purejsimage.com/) for geospatial rasters.
 - [Image test corpus](https://github.com/PureJsImage/PureJsImage-corpus) contains test cases and [independent measurements](https://github.com/PureJsImage/PureJsImage-corpus/blob/main/docs/ORACLES.md). A file in the corpus can cover a format the library cannot read. Check [format support](https://purejsimage.com/capabilities.json) separately.
+- [Skills for coding agents](https://github.com/PureJsImage/skills) tells an agent when to use the library and how to check a result.
 
 ## Integration packages
 
@@ -523,9 +610,9 @@ This section is generated from `capabilities/manifest.json`. Status and boundary
 - Import: `import { jpeg2000Codec } from 'purejsimage/codecs/jpeg2000'`
 - Decode: Yes (`supported`)
 - Encode: No (`unsupported`)
-- Implemented scope: Decodes common static Part 1 JP2 images with reversible 5/3 or irreversible 9/7 wavelets, all five progression orders, multiple tiles and tile-parts, RCT/ICT, maxshift ROI, restricted RGB matrix/TRC ICC profiles, palettes, channel mapping, and straight or premultiplied alpha.
-- Primary boundary: Static Part 1 JP2 decode for 1-16-bit integer grayscale, RGB, sYCC, palette, and cdef alpha images using the documented MQ-coded wavelet subset; excludes POC, packed packet headers, arithmetic-bypass and pass-termination styles, JPX/JPM, HTJ2K, animation, and encode
-- Memory model: Metadata inspection reads bounded headers only. Decode retains the compressed jp2c plus the selected-resolution component planes for one tile row, emits ordered 32-row pixel blocks and skips unrelated tiles. Large whole-image resizes can use lower wavelet levels. Crops use full-resolution samples. For a single tile this can require full component planes.
+- Implemented scope: Decodes static Part 1 JP2 and Part 15 HTJ2K images with reversible 5/3 or irreversible 9/7 wavelets, all five progression orders, multiple tiles and tile-parts, RCT/ICT, maxshift ROI, restricted RGB matrix/TRC ICC profiles, palettes, channel mapping, and straight or premultiplied alpha.
+- Primary boundary: Static Part 1 JP2 decode for 1-16-bit integer grayscale, RGB, sYCC, palette, and cdef alpha images using the documented MQ-coded wavelet subset. HTJ2K reads JPH and raw streams with one block coder per tile component. Excludes POC, packed packet headers, arithmetic bypass, pass termination, JPX/JPM, animation and encoding.
+- Memory model: Metadata inspection reads bounded headers only. Decode retains the compressed codestream plus the selected-resolution component planes for one tile row, emits ordered 32-row pixel blocks and skips unrelated tiles. Large whole-image resizes can use lower wavelet levels. Crops use full-resolution samples. For a single tile this can require full component planes.
 - Recommended output use: Static image/jp2 uploads within the documented Part 1 subset, including common lossless and lossy grayscale, RGB, and sYCC files.
 - Full checked capability contract: https://github.com/PureJsImage/PureJsImage/blob/main/docs/codecs/jpeg2000-codec-support.md
 
@@ -550,6 +637,17 @@ This section is generated from `capabilities/manifest.json`. Status and boundary
 - Memory model: Grid crops read only intersecting tile payloads and hold one row of selected tiles, including matching alpha tiles. Direct HEVC pictures and direct alpha retain full coded sample planes. Animation uses a bounded sample table and retains up to two reference pictures alongside the current picture. Uncompressed stills use a full RGBA buffer.
 - Recommended output use: Evaluate compatibility and applicable HEVC patent licensing obligations before opting in, especially for commercial distribution or services.
 - Full checked capability contract: https://github.com/PureJsImage/PureJsImage/blob/main/docs/codecs/heif-codec-support.md
+
+### PSD / PSB
+
+- Import: `import { psdCodec } from 'purejsimage/codecs/psd'`
+- Decode: Yes (`supported`)
+- Encode: No (`unsupported`)
+- Implemented scope: Reads PSD and PSB with 1, 8, 16 and 32 bits for each sample in bitmap, gray, duotone (as gray), indexed, RGB, CMYK and Lab. Handles raw and PackBits. ZIP with or without prediction needs DecompressionStream with deflate. inspect lists the layers with name, kind, place, opacity, blend mode, groups and effects. The dataset option of inspect, convert, preview and openImage opens one layer with its transparency and mask. A file without a merged picture is reported, and its blank stored picture is never returned. Multichannel files open one channel at a time.
+- Primary boundary: The merged picture and single layers with pixels. No blending of layers, no layer effects, no drawing of text or adjustments, and no writing.
+- Memory model: Rows are read and decoded in bands of up to 64 rows. The list of layers is read in one pass and keeps a few numbers and the name of each layer. The check for white can sample rows outside a crop. A crop in a ZIP picture unpacks the rows above it. A scan with a 64 KiB buffer locates separate channel streams.
+- Recommended output use: Thumbnails and web copies of Photoshop files, and reading what the layers hold. Use an image editor to change or write PSD files.
+- Full checked capability contract: https://github.com/PureJsImage/PureJsImage/blob/main/docs/codecs/psd-codec-support.md
 
 ### JPEG XL
 

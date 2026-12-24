@@ -77,19 +77,62 @@ export const before = ({ needs, image }: EngineValue) => [
 export class Keys {
   /** About the side of a kept tile, in pixels. */
   readonly size: number
-  readonly #images = new Map<string, number>()
+  readonly #images = new Map<
+    string,
+    { first: number; across: number; wide: number; tall: number }
+  >()
+  #next = 0
   constructor(size: number) {
     this.size = size
   }
+  /** Each image has numbers for all of its tiles, so two tiles never share one. */
   tile(image: EngineImage, { x, y }: Area) {
-    let id = this.#images.get(image.key)
-    if (id === undefined) {
-      id = this.#images.size
-      this.#images.set(image.key, id)
+    let grid = this.#images.get(image.key)
+    if (!grid) {
+      const [wide, tall] = gridOf(image, this.size)
+      const across = Math.ceil(image.width / wide)
+      grid = { first: this.#next, across, wide, tall }
+      this.#next += across * Math.ceil(image.height / tall)
+      this.#images.set(image.key, grid)
     }
-    const [wide, tall] = gridOf(image, this.size)
-    return (id * 2 ** 18 + Math.floor(y / tall)) * 2 ** 18 + Math.floor(x / wide)
+    return grid.first + Math.floor(y / grid.tall) * grid.across + Math.floor(x / grid.wide)
   }
+}
+
+/** 34 gigapixels at 256 pixels a side. Planning takes about 10 microseconds and 500 bytes a tile. */
+const mostTiles = 2 ** 19
+
+/** A few bytes in a file can claim any size, so this counts before it makes a list. */
+export function tooManyTiles(
+  wanted: readonly EngineValue[],
+  ready: { has(key: string): boolean },
+  size: number,
+) {
+  const areas = new Set<string>()
+  /** All tiles that an area touches, also in the images below. Two steps can share an input. */
+  const read = (image: EngineImage, area: Area): number => {
+    const id = `${image.key} ${Object.values(area).join()}`
+    if (!area.width || !area.height || areas.has(id)) return 0
+    areas.add(id)
+    const own = image.keep ? countTiles(gridOf(image, size), area) : 0
+    return image.inputs.reduce((sum, input, i) => sum + read(input, image.needs(area, i)), own)
+  }
+  const found = new Set<string>()
+  const count = (values: readonly EngineValue[]): number =>
+    values.reduce((sum, value) => {
+      if (ready.has(value.key) || found.has(value.key)) return sum
+      found.add(value.key)
+      const { image, block } = value
+      const inner = sum + count(before(value))
+      if (!image) return inner
+      const { width, height } = image
+      const area = { x: 0, y: 0, width, height }
+      return inner + Math.max(countTiles([block, block], area), read(image, area))
+    }, 0)
+  const tiles = count(wanted)
+  if (tiles <= mostTiles) return
+  const [has, can] = [tiles, mostTiles].map((n) => n.toLocaleString('en-US'))
+  return `It reads ${has} tiles, and one job can read ${can}.`
 }
 
 /** The complete order of work. A value waits for the pass that finishes what it needs. */
@@ -162,19 +205,24 @@ export function claim(claims: Map<string, number>, passes: readonly Pass[]) {
   return claims
 }
 
+/** With more decodes than this, a job reads the file again for almost every row of tiles. */
+const mostDecodes = 8
+class TooManyDecodes extends Error {}
+
 /**
  * Walk through a job with sizes in place of samples. It takes and gives back memory in the same
- * order as `Engine`, so the same tiles are dropped. Without `uses` it finds out when each tile is
- * needed and drops nothing.
+ * order as `Engine`, so the same tiles are dropped. Without `free` it finds out when each tile is
+ * needed and drops nothing. With it, it stops when the job reads the file too often.
  */
 function rehearse(
   passes: readonly Pass[],
   memory: Memory,
   claims: Map<string, number>,
   keys: Keys,
-  uses?: Uses,
+  free?: { readonly uses: Uses; readonly work: Work },
   after?: Work,
 ) {
+  const uses = free?.uses
   const course = new Course(uses ?? new Map())
   const seen = new Map<number, number[]>()
   const work = new Work(after)
@@ -193,6 +241,9 @@ function rehearse(
     const bytes = pixels * pixelBytes(image)
     memory.reserve(bytes + scratch)
     work.add(image, area)
+    const [now, once] = [work.stored[image.key], free?.work.stored[image.key]]
+    if (now && once && Math.max(now.starts, now.tiles / once.tiles) > mostDecodes)
+      throw new TooManyDecodes()
     memory.release(scratch)
     for (const release of inputs) release()
     return bytes
@@ -257,16 +308,6 @@ export const usesOf = (passes: readonly Pass[], memory: Memory, keys: Keys): Use
 
 const pixelSum = ({ pixels }: Work) => Object.values(pixels).reduce((sum, n) => sum + n, 0)
 
-/** With more decodes than this, a job reads the file again for almost every row of tiles. */
-const mostDecodes = 8
-
-function timesDecoded(work: Work, free: Work) {
-  let times = 0
-  for (const [key, { tiles, starts }] of Object.entries(work.stored))
-    times = Math.max(times, starts, tiles / (free.stored[key]?.tiles ?? tiles))
-  return times
-}
-
 export function makePlan(
   passes: readonly Pass[],
   memory: Memory,
@@ -281,14 +322,15 @@ export function makePlan(
   function attempt(limit: number) {
     const copy = memory.copy(limit)
     try {
-      const { work } = rehearse(passes, copy, claimed(), keys, free.uses, after)
-      const times = timesDecoded(work, free.work)
-      const problem =
-        times > mostDecodes ? `The file would be decoded ${Math.round(times)} times.` : undefined
-      return { work, peakBytes: copy.peak, problem }
+      const { work } = rehearse(passes, copy, claimed(), keys, free, after)
+      return { work, peakBytes: copy.peak }
     } catch (error) {
-      if (!(error instanceof NoRoom)) throw error
-      return { work: free.work, peakBytes: limit, problem: 'The tiles of one step do not fit.' }
+      const often = error instanceof TooManyDecodes
+      if (!often && !(error instanceof NoRoom)) throw error
+      const problem = often
+        ? `The file would be decoded more than ${mostDecodes} times.`
+        : 'The tiles of one step do not fit.'
+      return { work: free.work, peakBytes: limit, problem }
     }
   }
   const { work, peakBytes, problem } = attempt(memory.limit)
@@ -303,9 +345,15 @@ export function makePlan(
           refusal: {
             problem,
             enough() {
-              for (let bytes = memory.limit; bytes < 2 ** 40; bytes *= 1.25)
+              // Room for everything that this job reads. An eighth stays free in every limit.
+              const most = Math.max(memory.limit, endless.peak * (8 / 7))
+              if (most >= 2 ** 40) return
+              // A try of the largest jobs takes seconds, so they get only one.
+              const tries = Math.min(8, Math.max(1, 2 ** 18 / Math.max(1, free.uses.size)))
+              const factor = Math.max(1.25, (most / memory.limit) ** (1 / (tries + 1)))
+              for (let bytes = memory.limit * factor; bytes < most; bytes *= factor)
                 if (!attempt(bytes).problem) return Math.ceil(bytes)
-              return
+              return Math.ceil(most)
             },
           },
         }

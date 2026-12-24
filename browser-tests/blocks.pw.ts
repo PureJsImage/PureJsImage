@@ -376,3 +376,29 @@ test('reads a GSF table and an RGB NRRD without the full reader index', async ({
     'src/scientific/browser-reader-index.ts',
   )
 })
+
+test('cleans a page and measures the ink in a browser', async ({ page }) => {
+  await servedBlocks(page)
+  const result = await page.evaluate(async (path) => {
+    const api: typeof import('purejsimage/blocks') = await import(path)
+    const head = new TextEncoder().encode('P5\n128 128\n255\n')
+    const data = Uint8Array.from({ length: 128 * 128 }, (_, i) =>
+      Math.floor(i / 128) % 16 < 3 ? 0 : 210,
+    )
+    const file = new File([head, data], 'page.pgm')
+    const p = await api
+      .openImage(file)
+      .rectify()
+      .removeBorders()
+      .straighten()
+      .evenLight()
+      .threshold({ below: 'local' })
+      .despeckle()
+      .pageFacts()
+      .table()
+    return { empty: p.row(0).empty, report: p.report }
+  }, '/blocks/index.js')
+  expect(result.empty).toBe(0)
+  expect(result.report).toContain('Sauvola')
+  expect(result.report).toContain('Lines at 0 degrees')
+})

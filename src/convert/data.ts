@@ -15,8 +15,8 @@ import { type Answer, type RunInput, runTogether, type Wanted } from '../blocks/
 import { planeChoice, type SourceOptions, usesCodec } from '../blocks/source.ts'
 import type { Step } from '../blocks/step.ts'
 import type { ImageCodec } from '../codec.ts'
+import { asPicture, sourceFacts } from '../codec.ts'
 import { invalidInput } from '../errors.ts'
-import { createImageLibraryForPlatform } from '../image-core.ts'
 import { axisKey } from '../inspect/describe.ts'
 import type { FormatPlatform } from '../inspect/formats.ts'
 import { photoGeometry } from '../inspect/geometry.ts'
@@ -24,7 +24,6 @@ import type { Session } from '../inspect/inspect.ts'
 import { imageLimits } from '../inspect/limits.ts'
 import { selectedDataset, selectPlane } from '../inspect/selection.ts'
 import { normalizeOperationJsonObject, type OperationJsonObject } from '../operations/descriptor.ts'
-import type { Background } from '../pipeline.ts'
 import type { Change, OutputOptions } from '../programs/types.ts'
 import {
   type NormalizedScientificDatasetDescriptor as Descriptor,
@@ -34,15 +33,22 @@ import type { ImageSink } from '../sink.ts'
 import type { EntrySink } from '../writers/entries.ts'
 import { sampleBytes } from '../writers/tiles.ts'
 import {
+  backgroundOf,
   encodingFor,
   encodings,
   mimeTypes,
-  outputCodec,
-  Renderer,
+  renderPicture,
   writeWithinLimit,
 } from './encode.ts'
-import { heldMetadata, isGray } from './metadata.ts'
-import { byteLimit, type ConvertRecipe, isPictureFormat, outputOf, toProgram } from './recipe.ts'
+import { heldMetadata } from './metadata.ts'
+import {
+  byteLimit,
+  type ConvertRecipe,
+  isGray,
+  isPictureFormat,
+  outputOf,
+  toProgram,
+} from './recipe.ts'
 import {
   change,
   count,
@@ -52,6 +58,7 @@ import {
   framesChange,
   limitChanges,
   metadataChanges,
+  outputLine,
 } from './report.ts'
 import { type Box, type OutputSize, outputSize } from './size.ts'
 import type { ConvertFacts, ConvertPlan } from './types.ts'
@@ -75,9 +82,6 @@ export interface DataRequest extends AbortOptions {
 }
 
 type Output = ConvertFacts & { readonly bytes?: Uint8Array }
-
-const background = ({ background }: ConvertRecipe): Background =>
-  `#${background?.slice(1) ?? 'ffffff'}`
 
 interface Level extends Box {
   readonly level: number
@@ -120,7 +124,7 @@ function smallestLevel(
   }
   const full = sizeAt(0)
   const part = recipe.region ?? full
-  const size = outputSize(part, recipe, background(recipe))
+  const size = outputSize(part, recipe, backgroundOf(recipe))
   if (!size.resize) return
   const across = part.width / size.width
   const down = part.height / size.height
@@ -152,6 +156,11 @@ function smallestLevel(
 const turnedChange = (orientation: number) =>
   change('TURNED', `Turned upright. The file stores the picture with orientation ${orientation}.`)
 
+const noColors = () =>
+  invalidInput(
+    'This image has no colors, so leave out "kind". To read an axis as colors, set its position in "at" to "all".',
+  )
+
 async function placeIn(session: Session, request: DataRequest): Promise<Place> {
   const { recipe, show, signal } = request
   const { dataset, axes, at, kind, stored, channel, frame, component, region } = recipe
@@ -165,7 +174,12 @@ async function placeIn(session: Session, request: DataRequest): Promise<Place> {
     recipe.format !== undefined &&
     !isPictureFormat(recipe.format)
   const open = {
-    ...(dataset === undefined ? {} : { dataset }),
+    ...(recipe.page === undefined ? {} : { page: recipe.page }),
+    ...(dataset !== undefined
+      ? { dataset }
+      : opened.kind === 'native' && asPicture in opened.document
+        ? { dataset: 0 }
+        : {}),
     ...(axes ? { axes } : {}),
     ...(at || two ? { at: at ?? {} } : {}),
     ...(kind ? { kind } : {}),
@@ -179,18 +193,18 @@ async function placeIn(session: Session, request: DataRequest): Promise<Place> {
   const { select, all } = planeChoice(open)
   const photo = usesCodec(session, select)
   if (photo) {
-    if (dataset)
-      throw invalidInput('This file holds one picture. Set "dataset" to 0 or leave it out.')
-    const { codec, source, metadata } = photo
-    const limits = imageLimits(inspection.limits, codec.format)
+    const { codec, source, metadata, native } = photo
+    if (kind && isGray(metadata)) throw noColors()
+    const missing = await metadata.notDrawn?.()
+    const limits = imageLimits(inspection.limits, codec)
     const page =
-      frame && codec.format === 'tiff'
+      frame && codec[sourceFacts]?.frameGeometry
         ? await codec.metadata(source, limits, { frame, ...abort })
         : metadata
     const { orientation } = page
     const { width, height } = photoGeometry(page)
     // The pages of a TIFF are planes of its reader, which counts them.
-    const frames = opened.kind === 'image' && !opened.native ? (metadata.frames ?? 1) : 1
+    const frames = native ? 1 : (metadata.frames ?? 1)
     const gray = isGray(metadata) || component !== undefined
     return {
       open,
@@ -200,9 +214,10 @@ async function placeIn(session: Session, request: DataRequest): Promise<Place> {
         ...(orientation !== undefined && orientation > 1 ? [turnedChange(orientation)] : []),
         ...(frames > 1 ? [framesChange(frames, frame ?? 0)] : []),
         ...extraPictures(metadata),
+        ...(missing ? [change('PARTS_NOT_DRAWN', missing)] : []),
         ...metadataChanges(await heldMetadata(codec, source, limits, frame ?? 0, signal)),
       ],
-      from: formatName(metadata.format),
+      from: codec[sourceFacts]?.name ?? formatName(metadata.format),
     }
   }
   const image = await selectedDataset(session, { ...select, ...abort })
@@ -219,6 +234,7 @@ async function placeIn(session: Session, request: DataRequest): Promise<Place> {
         ? undefined
         : opened.metadata.orientation
   const [first] = descriptor.components
+  if (kind && !all.length && first?.kind !== 'red') throw noColors()
   const color = (first?.kind === 'red' && component === undefined) || kind === 'color'
   const gray = !color && descriptor.sampleType === 'uint8'
   const measured = !stored && descriptor.components.some(({ conversion }) => conversion)
@@ -278,9 +294,9 @@ class Fit {
       values,
       definition: {
         ...definition,
-        load: async () => ({
+        load: async (load) => ({
           connect: async (input, _values, context) => {
-            const size = outputSize(full ?? input.image, recipe, background(recipe))
+            const size = outputSize(full ?? input.image, recipe, backgroundOf(recipe))
             const { fit = 'inside' } = size.recipe
             this.input = input
             this.size = size
@@ -292,7 +308,7 @@ class Fit {
               ...(recipe.background && fit === 'contain' ? { background: recipe.background } : {}),
             }
             this.resize = values
-            const { connect } = await definition.load()
+            const { connect } = await load('resize')
             return connect(input, { ...values }, context)
           },
         }),
@@ -456,7 +472,6 @@ function factsOf(job: Job, answer: Pick<Answer, 'exact' | 'steps' | 'notes'>, ma
   const { request, place, fit } = job
   const { mimeType, length, bytes, size, planes, output } = made
   const { width, height } = size
-  const { format = 'png', quality, lossless } = output
   const changes = [...request.changes, ...place.changes, ...made.changes]
   return {
     ...(bytes ? { bytes } : {}),
@@ -470,9 +485,7 @@ function factsOf(job: Job, answer: Pick<Answer, 'exact' | 'steps' | 'notes'>, ma
     exact: answer.exact,
     changes,
     report: [
-      `${formatName(format)}, ${dimensions(size)} pixels${planes ? `, ${count(planes)} planes` : ''}, ${count(length)} bytes${
-        quality === undefined ? '' : `, quality ${quality}`
-      }${lossless ? ', lossless' : ''}.`,
+      outputLine(output, size, length, planes),
       ...sourceLines(job),
       ...changes.map(({ message }) => message),
       ...answer.notes,
@@ -505,26 +518,19 @@ async function withinLimit(job: Job, answer: Answer): Promise<Output> {
   }
   const { hasAlpha } = value.drawing
   const settings = {
+    recipe,
     animated: false,
     hasAlpha,
-    background: background(recipe),
     signal: signal ? { signal } : {},
   }
   const written = await writeWithinLimit({
     ...settings,
-    recipe,
     limit: byteLimit(recipe),
     size: { ...planned, recipe: job.fit.size?.recipe ?? {} },
     ...(sink ? { sink } : {}),
     async render(format, target) {
       const { picture } = await pictureAt(target)
-      const { width, height, drawing, painting } = picture
-      const codec = await outputCodec(format, codecs, platform)
-      const library = createImageLibraryForPlatform([codec], platform)
-      const pixels = { width, height, format: drawing.format, ownership: 'borrow' as const }
-      const { recipe } = target
-      const size = { width, height, recipe }
-      return new Renderer(settings, library.fromRaw(painting.data, pixels), size)
+      return renderPicture(picture, settings, format, target.recipe, codecs, platform)
     },
   })
   const { encoding, length, bytes, size } = written
@@ -534,7 +540,7 @@ async function withinLimit(job: Job, answer: Answer): Promise<Output> {
   const output = {
     ...kept,
     ...(painting.range ? { range: painting.range } : {}),
-    ...(hasAlpha && encoding.format === 'jpeg' ? { background: settings.background } : {}),
+    ...(hasAlpha && encoding.format === 'jpeg' ? { background: backgroundOf(recipe) } : {}),
     ...encoding,
   }
   return factsOf(found.job, found.answer, {

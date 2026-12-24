@@ -1,0 +1,129 @@
+---
+import compareExamples from '../data/compare-examples.json'
+import { homeExample, homeExampleOutput } from '../data/home-example.ts'
+import { highlightTypeScript } from '../utils/highlight-typescript.ts'
+
+const guide = (path: string) => `https://github.com/PureJsImage/PureJsImage/blob/main/docs/${path}`
+const tasks = [
+  ['What is this file?', 'inspect', '/tools/image-inspector/', '/docs/image-inspector/'],
+  ['Can it be smaller, or another format?', 'convert', '/convert/', '/docs/convert/'],
+  ['Which files use this picture?', 'findCopies', '/copies/', guide('find-copies.md')],
+  ['Where is this crop in the picture?', 'locate', '/copies/', guide('locate.md')],
+  [
+    'What changed between two versions?',
+    '.compare()',
+    '/compare/',
+    guide('locate.md#compare-after-alignment'),
+  ],
+  ['What does a model see of it?', 'openView', '/view/', guide('view.md')],
+  ['What does a page of a PDF say?', 'openPdfPages', '/pdf/', guide('draw-pdf-pages.md')],
+  ['How many objects are there, and how large?', 'openImage', '/playground/', '/docs/blocks/'],
+] as const
+const sheet = compareExamples.find(({ id }) => id === 'settings')?.sheet
+---
+
+<section class="container" id="find-example" aria-labelledby="find-title">
+  <div class="heading">
+    <h2 id="find-title">Find a picture, then look closer</h2>
+    <p>This script finds where a crop comes from, in photos and in the figures of a PDF. Then it saves each place in detail.</p>
+  </div>
+  <div class="workbench">
+    <figure>
+      <div class="frame">
+        <img src="/assets/readme/hubble-galaxy.jpg" width="696" height="472" loading="lazy" decoding="async" alt="A blue spiral galaxy and its smaller companion. A frame marks the place of the crop." />
+        <span class="place" aria-hidden="true"></span>
+      </div>
+      <figcaption>
+        <img src="/demo-data/app/copies/crop.jpg" width="368" height="274" loading="lazy" decoding="async" alt="The crop to look for" />
+        <span><strong>The frame is where the crop was found.</strong> The same picture is a figure in paper.pdf, at half the size.</span>
+      </figcaption>
+    </figure>
+    <div class="code-window">
+      <div class="window-bar">
+        <span class="window-title">find.mjs</span>
+        <button class="code-copy" type="button" data-copy="find-code">Copy JavaScript</button>
+      </div>
+      <pre><code id="find-code" set:html={highlightTypeScript(homeExample)}></code></pre>
+      <p class="label" id="find-output-label">It prints</p>
+      <pre class="output" aria-labelledby="find-output-label"><code id="find-output">{homeExampleOutput}</code></pre>
+      <p class="setup">
+        It needs Node.js and a version after 0.29.0. Save <a href="/assets/readme/hubble-galaxy.jpg" download="galaxy.jpg">galaxy.jpg</a>, <a href="/demo-data/app/copies/paper.pdf" download="paper.pdf">paper.pdf</a> and <a href="/demo-data/app/copies/crop.jpg" download="crop.jpg">crop.jpg</a> beside the script.
+      </p>
+    </div>
+  </div>
+  <p class="try">This script searches two files and finds two places. To try a search without code, open <a href="/copies/">Find copies</a>. Choose “Try seven files”, then “Find the sample crop”. That search finds five places in seven files.</p>
+  <div class="changes">
+    <div>
+      <h3>See what changed between two pictures</h3>
+      <p>One sheet shows each changed place before, after and as a difference. Here someone edited a button, a switch and a price.</p>
+      <p><code>npx purejsimage compare before.png after.png --sheet changes.png</code></p>
+      <p><a class="text-link" href="/compare/">Compare two pictures</a> <a class="text-link" href={guide('compare-tool.md#read-a-sheet')}>Guide with three examples</a></p>
+    </div>
+    <a href="/compare/#sheets"><img src={sheet?.src} width={sheet?.width} height={sheet?.height} loading="lazy" decoding="async" alt="A sheet with three changes. A purple button turns gray, a green switch turns off and $12 becomes $21. The last row marks them in red and blue." /></a>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th scope="col">Question</th><th scope="col">Function</th><th scope="col">Open</th></tr></thead>
+      <tbody>
+        {tasks.map(([question, name, tool, href]) => (
+          <tr>
+            <th scope="row">{question}</th>
+            <td><code>{name}</code></td>
+            <td><a href={tool} aria-label={`Try ${name} in the browser`}>Try it</a> <a href={href} aria-label={`Guide to ${name}`}>Guide</a></td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+  <p class="credit">Import <code>openPdfPages</code> from <code>purejsimage/pdf-pages</code> and the others from <code>purejsimage</code>. <code>findCopies</code>, <code>locate</code>, <code>openView</code> and <code>openPdfPages</code> need a version after 0.29.0. So does a comparison with a sheet, or of pictures that do not line up: <code>openImage(after).compare({"{ with: before, align: 'auto' }"})</code>. The tools work now, and your files stay on your computer. Galaxy: <a href="https://github.com/PureJsImage/PureJsImage/blob/main/benchmark/astronomy/samples/SOURCES.md">NASA, ESA, S. Beckwith and the Hubble Heritage Team (STScI/AURA)</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+</section>
+
+<style>
+  section { padding-block:clamp(2.6rem,5vw,4.5rem) }
+  h2 { font-size:clamp(1.55rem,2.5vw,2.12rem); letter-spacing:-.04em; text-wrap:balance }
+  .heading p { margin:.6rem 0 0; max-width:66ch; color:var(--text-soft) }
+  .workbench { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.2fr); margin-top:1.3rem; border-radius:var(--radius); box-shadow:var(--shadow-lg); background:var(--surface); overflow:hidden }
+  figure { display:flex; flex-direction:column; margin:0; min-width:0 }
+  .frame { position:relative; overflow:hidden }
+  .frame img { display:block; width:100%; height:auto }
+  /* The box of the first place, in parts of the 696 by 472 pixels of the picture. */
+  .place { position:absolute; left:21.26%; top:19.07%; width:53.02%; height:58.26%; border:2px solid #fff; border-radius:3px; box-shadow:0 0 0 2px #6746e8, 0 0 0 100vmax #080d2066; }
+  figcaption { display:flex; align-items:center; gap:1rem; padding:1.1rem 1.3rem; color:var(--text-soft); font-size:.94rem; line-height:1.5 }
+  figcaption img { flex:none; width:6.5rem; height:auto; border-radius:var(--radius-sm); border:2px solid #6746e8 }
+  figcaption strong { display:block; color:var(--text) }
+  .code-window { display:flex; flex-direction:column; border:none; border-radius:0; box-shadow:none; min-width:0 }
+  .code-window .window-bar { border-radius:0; background:#1d2237; justify-content:space-between; padding:.75rem 1.25rem }
+  .window-title { margin:0; color:#e2e6ff; font:.85rem var(--font-mono) }
+  .code-copy { position:static; padding:.45rem .75rem; color:#f3f4ff; font-size:.8rem; font-weight:650; background:#303750; border-color:#ffffff33 }
+  .code-copy:hover { background:#444a73 }
+  .code-window :focus-visible { outline-color:#c4b8ff }
+  .code-window pre { padding:1.15rem 1.3rem; white-space:pre-wrap; overflow-wrap:anywhere; font-size:clamp(.74rem,1vw,.82rem); line-height:1.55 }
+  .label { margin:0; padding:.8rem 1.3rem 0; border-top:1px solid #ffffff22; color:#c4c9e0; font-size:.8rem }
+  .code-window pre.output { padding-top:.4rem }
+  .setup { margin:auto 0 0; border-top:1px solid #ffffff22; padding:1rem 1.3rem; font-size:.89rem; color:#c4c9e0; line-height:1.55 }
+  .setup a { color:#77eadb; font-weight:600 }
+  .try { margin:1.2rem 0 0; max-width:88ch; color:var(--text-soft) }
+  .changes { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.2fr); align-items:center; margin-top:1.6rem; border-radius:var(--radius); box-shadow:var(--shadow-lg); background:var(--surface); overflow:hidden }
+  .changes > div { padding:1.3rem }
+  .changes h3 { font-size:1.25rem; letter-spacing:-.03em }
+  .changes p { margin:.7rem 0 0; color:var(--text-soft); line-height:1.55 }
+  .changes code { font-size:.82rem; overflow-wrap:anywhere }
+  .changes .text-link { margin-right:1.2rem }
+  .changes img { display:block; width:100%; height:auto }
+  .table-wrap { margin-top:1.6rem }
+  tbody th { background:none; font:inherit; color:var(--text); text-transform:none; letter-spacing:0; text-align:left }
+  tbody tr:last-child th { border-bottom:0 }
+  td:last-child { white-space:nowrap }
+  td a + a { margin-left:.9rem }
+  .credit { margin:.9rem 0 0; color:var(--text-soft); font-size:.8rem }
+  .credit a { color:inherit }
+  @media (max-width:960px) {
+    .workbench, .changes { grid-template-columns:minmax(0,1fr) }
+  }
+  @media (max-width:520px) {
+    figcaption { padding:.9rem 1rem }
+    figcaption img { width:5rem }
+    .table-wrap th, .table-wrap td { padding:.65rem .6rem; font-size:.86rem }
+    td a + a { margin-left:.5rem }
+  }
+</style>

@@ -1,0 +1,228 @@
+import { throwIfAborted } from '../abort.ts'
+import type { File } from '../readers/pdf/file.ts'
+import { type Matrix, multiply } from '../readers/pdf/pages.ts'
+import type { Area } from '../readers/pdf/pixels.ts'
+import { bad, bound, type Dict, name, type Value } from '../readers/pdf/syntax.ts'
+import type { PageFontOptions, PageGlyph } from './font.ts'
+import { Edges, type Room } from './path.ts'
+import { replacement } from './pdf-string.ts'
+import { type Leaf, program } from './program.ts'
+import { resource, type State } from './state.ts'
+import { TextClip } from './text-clip.ts'
+import { type Letter, lines, union } from './words.ts'
+
+interface View {
+  file: File
+  root: Dict
+  leaf: Leaf
+  region: Area
+  room: Room
+  settings: PageFontOptions
+}
+export type TextReader = ReturnType<typeof reader>
+
+function reader({ file, region, room }: View) {
+  const letters: Letter[] = []
+  const notes = new Map<string, number>()
+  function warn(message: string) {
+    bound(notes.size < 1024)
+    notes.set(message, (notes.get(message) ?? 0) + 1)
+  }
+  let actual:
+    | { text: string; start?: number; base?: number; multiline?: boolean; first?: Letter }
+    | undefined
+  function stream(resources: Dict) {
+    let depth = -1
+    let path = new TextClip(),
+      pending = false
+    let textClip: Edges | undefined
+    function clip(s: State, shape: Edges) {
+      room.take(640)
+      s.clip = { shape, parent: s.clip }
+    }
+    function skip(op: string, args: Value[], s: State, level: number) {
+      if (op === 'BDC' && !actual) {
+        const id = args[1]
+        const d = name(id) ? resource(file, resources, 'Properties', id) : id
+        const bytes = d instanceof Map && file.get(d.get('ActualText'))
+        if (bytes instanceof Uint8Array) {
+          room.take(bytes.length * 8)
+          actual = { text: replacement(bytes) }
+          depth = level + 1
+        }
+      }
+      if (op === 'EMC' && depth === level) {
+        actual = undefined
+        depth = -1
+      }
+      if (op === 'ET' && textClip) {
+        clip(s, textClip)
+        textClip = undefined
+        warn('Text clips use letter boxes. Check the drawing.')
+      }
+      // Keep just the bounds until a path ends. Most paths never become clips.
+      if (op === 're' || /^[mlcvy]$/u.test(op)) {
+        path.add(op, args, s.matrix)
+        return true
+      }
+      if (op === 'W' || op === 'W*') {
+        path.odd = op === 'W*'
+        pending = true
+        return true
+      }
+      if (/^(?:[nfFSs]|[bBf]\*?)$/u.test(op)) {
+        if (pending) {
+          clip(s, path)
+          if (path.rectangles > 1 && !(path.rectangles === 2 && path.odd && path.hole))
+            warn('A complex clip uses its bounds. Check the drawing.')
+          path = new TextClip()
+        } else path.clear()
+        pending = false
+        return true
+      }
+      return /^(?:h|sh|[dwijJM]|[gGkK]|rg|RG|cs|CS|scn?|SCN?)$/u.test(op)
+    }
+    function glyph(s: State, tm: Matrix, g: PageGlyph) {
+      const font = s.font ?? bad()
+      const m = multiply(s.matrix, tm)
+      const [a, b, c, d, x, y] = multiply(m, [s.size * s.horizontal, 0, 0, s.size, 0, s.rise])
+      const size = Math.hypot(c, d),
+        scale = Math.hypot(a, b)
+      if (Math.min(size, scale) < 1e-5 || Math.max(size, scale) > 1e7 || a * d === b * c) {
+        warn('Skipped a letter at an extreme size. Check the scale.')
+        return
+      }
+      const vertical = font.vertical
+      const dx = vertical ? -c / size : a / scale,
+        dy = vertical ? -d / size : b / scale
+      const width = vertical ? -g.width * size : g.width * scale
+      const h = vertical ? -(g.origin?.[1] ?? 0.88) - 0.12 : (font.descent ?? -0.2)
+      const top = vertical ? h + 1 : (font.ascent ?? 0.8)
+      const w = vertical ? 1 : g.width || 0.3
+      const origin = g.origin?.[0] ?? 0
+      const u = x - a * origin,
+        v = y - b * origin
+      let left = Math.max(region.x, u + Math.min(0, a * w) + Math.min(h * c, top * c))
+      let right = Math.min(
+        region.x + region.width,
+        u + Math.max(0, a * w) + Math.max(h * c, top * c),
+      )
+      let low = Math.max(region.y, v + Math.min(0, b * w) + Math.min(h * d, top * d))
+      let bottom = Math.min(
+        region.y + region.height,
+        v + Math.max(0, b * w) + Math.max(h * d, top * d),
+      )
+      for (let p = s.clip; p; p = p.parent) {
+        room.spend(1)
+        left = Math.max(left, p.shape.left)
+        right = Math.min(right, p.shape.right)
+        low = Math.max(low, p.shape.top)
+        bottom = Math.min(bottom, p.shape.bottom)
+        if (p.shape instanceof TextClip && p.shape.outside(left, low, right, bottom)) right = left
+      }
+      if (s.mode >= 4) {
+        textClip ??= new Edges()
+        if (g.text !== ' ' && right > left && bottom > low)
+          union(textClip, { left, right, top: low, bottom })
+      }
+      // Divide ActualText across the full advance, even when only one word is visible.
+      const start = x * dx + y * dy,
+        base = y * dx - x * dy
+      if (actual) {
+        actual.start ??= start
+        actual.base ??= base
+        // A span across lines gives no way to assign words to individual lines.
+        if (Math.abs(base - actual.base) > size * 0.5) {
+          actual.multiline = true
+          if (actual.first) actual.first.sharedBox = true
+        }
+        if (actual.first) actual.first.end = Math.max(actual.first.end, start + width)
+      }
+      if (right <= left || bottom <= low) return
+      if (actual?.first) {
+        union(actual.first, { left, right, top: low, bottom })
+        return
+      }
+      const label = font.label ?? 'unnamed'
+      if (!actual && (font.missingMap || g.issue))
+        warn(`Check the character map in ${label}. Export with ToUnicode.`)
+      let text = actual?.text ?? g.text
+      if (!actual && (!text || /[\p{Cc}\p{Cs}\p{Co}\ufffd]/u.test(text))) {
+        warn(`Unknown letter in ${label}. Export with ToUnicode.`)
+        text = '�'
+      }
+      if (!text) return
+      if (s.mode === 3) warn('Invisible text can contain OCR errors. Check the scan.')
+      const letter = {
+        left,
+        right,
+        top: low,
+        bottom,
+        dx,
+        dy,
+        start: actual?.start ?? start,
+        end: start + width,
+        base,
+        size,
+        raised: s.rise !== 0,
+        space: s.mode === 3 ? 0 : ((vertical ? -size : scale) * s.char) / s.size,
+        text,
+      }
+      if (actual) {
+        actual.first = letter
+        if (actual.multiline) actual.first.sharedBox = true
+      }
+      letters.push(letter)
+    }
+    return {
+      skip,
+      glyph,
+      close() {
+        if (depth !== -1) actual = undefined
+      },
+    }
+  }
+  // A popup has no word positions. Give each word the visible annotation box.
+  const comments: ReturnType<typeof lines> = []
+  function comment(text: string, box: Edges) {
+    const x = Math.max(0, Math.floor(box.left) - region.x),
+      y = Math.max(0, Math.floor(box.top) - region.y)
+    const w = Math.min(region.width, Math.ceil(box.right) - region.x) - x,
+      h = Math.min(region.height, Math.ceil(box.bottom) - region.y) - y
+    const words = text.trim().split(/\s+/u).filter(Boolean)
+    if (words.length) {
+      warn('Comment words share the annotation box.')
+      comments.push(words.map((word) => [word, x, y, w, h]))
+    }
+  }
+  return {
+    stream,
+    letters,
+    notes,
+    warn,
+    comments,
+    comment,
+    reset() {
+      actual = undefined
+    },
+  }
+}
+export async function readText(view: View) {
+  const { file, root, leaf, region, room, settings } = view
+  const text = reader(view)
+  const result = await program(file, root, leaf, region, room, settings, text)
+  throwIfAborted(settings.signal)
+  const rows = lines(text.letters, region, leaf.matrix[0] <= 0, text.warn)
+  for (const row of text.comments) rows.push(row)
+  const notes = [...text.notes, ...result.notes.map((n) => [n.kind, n.count] as const)].map(
+    ([message, n]) => `${n} × ${message}`,
+  )
+  if (!rows.length)
+    return {
+      width: region.width,
+      height: region.height,
+      lines: rows,
+      notes: [['No text in this area. A scan needs OCR from another tool.', ...notes].join(' ')],
+    }
+  return { width: region.width, height: region.height, lines: rows, notes }
+}

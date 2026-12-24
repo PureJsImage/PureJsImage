@@ -1,7 +1,12 @@
 import type { Area, EngineImage, Scan, Tile } from '../../engine/types.ts'
-import type { Layout } from '../step.ts'
+import { invalidInput } from '../../errors.ts'
+import type { Location } from '../../locate/match.ts'
+import type { Layout, Step } from '../step.ts'
 import { sourceArea } from '../step.ts'
 import { Table, type TableColumn } from '../table.ts'
+import { type Alignment, lessDetail, mapped } from './align.ts'
+import { Evidence, type Noise } from './noise.ts'
+import { Small, smallBytes } from './small.ts'
 
 /** Changed pixels that lie close together, and the smallest rectangle around them. */
 interface Change {
@@ -10,7 +15,8 @@ interface Change {
   right: number
   bottom: number
   different: number
-  /** Of the mean difference of each pixel. */
+  delta: number
+  /** Sum of the mean difference of each pixel. */
   sum: number
   largest: number
 }
@@ -24,16 +30,24 @@ interface Present {
 export class Changes {
   readonly whole: Readonly<Change & Present>
   readonly similarity: number
-  /** The five largest changed rectangles. They do not overlap. */
+  readonly noise: Noise | undefined
+  /** The largest changed rectangles. They do not overlap. */
   readonly rectangles: readonly Readonly<Change & Present>[]
+  /** Changed places that are not in the list. */
+  readonly more: number
   constructor(values: Changes) {
+    this.noise = values.noise
     this.whole = values.whole
     this.similarity = values.similarity
     this.rectangles = values.rectangles
+    this.more = values.more
   }
 }
 
-const shown = 5
+/** Rows with places. A page can have many small changes. */
+const shown = 20
+/** Blur marks more wrong places when the other picture has less detail. */
+const shownSmaller = 5
 /** Changed pixels in one cell or in two that touch belong together. */
 const smallest = 8
 const mostCells = 2 ** 18
@@ -50,18 +64,30 @@ const bitsOf = ({ width, height }: Pick<Area, 'width' | 'height'>) =>
 /** Memory for the cells of an image. */
 export function changeBytes(image: EngineImage) {
   const { across, down } = cellsOf(image)
-  return across * down * (5 * 4 + 2 * 8)
+  return (
+    across * down * (5 * 4 + 3 * 8) +
+    (image.channels > 4 ? Evidence.bytes(across * down) + smallBytes(image) : 0)
+  )
 }
 
 /** Count the differences of all pixels in one pass. */
-export function countChanges(image: EngineImage, grow: (bytes: number) => void): Scan<Changes> {
+export function countChanges(
+  image: EngineImage,
+  grow: (bytes: number) => void,
+  alignment: Alignment | undefined,
+  tolerance: number,
+): Scan<Changes> {
   const { size, across, down } = cellsOf(image)
   const cells = across * down
+  const evidence = image.channels > 4 ? new Evidence(size, across, cells) : undefined
+  const small = evidence && new Small(image)
   const count = new Uint32Array(cells)
   const left = new Uint32Array(cells).fill(0xffffffff)
   const top = new Uint32Array(cells).fill(0xffffffff)
   const right = new Uint32Array(cells)
   const bottom = new Uint32Array(cells)
+  const deltas = new Float64Array(cells)
+  let delta = 0
   const sums = new Float64Array(cells)
   const most = new Float64Array(cells)
   // One bit for each pixel that no image has, and for each pixel without a difference. A rectangle
@@ -76,7 +102,9 @@ export function countChanges(image: EngineImage, grow: (bytes: number) => void):
   let similar = 0
   let windows = 0
   return {
-    add({ data, x: tileX, y: tileY, width, height, stride, channels }: Tile) {
+    add(tile: Tile) {
+      const { data, x: tileX, y: tileY, width, height, stride, channels } = tile
+      const g = channels === 10 ? 1 : 0
       // Sums of one tile first. The tiles of a pass always have the same size.
       let tileSum = 0
       let tileSimilar = 0
@@ -106,9 +134,23 @@ export function countChanges(image: EngineImage, grow: (bytes: number) => void):
             }
           } else measured++
           pixels++
+          const cell = line + Math.floor(x / size)
+          if (evidence) {
+            evidence.add(
+              cell,
+              x,
+              y,
+              apart,
+              Number(data[i + 4]),
+              Number(data[i + 4 + g]),
+              Number(data[i + 4 + 2 * g]),
+              Number(data[i + 5 + 2 * g]),
+              Number(data[i + 5 + 3 * g]),
+              Number(data[i + 5 + 4 * g]),
+            )
+          }
           if (apart === 0) continue
           different++
-          const cell = line + Math.floor(x / size)
           count[cell] = (count[cell] ?? 0) + 1
           left[cell] = Math.min(left[cell] ?? 0, x)
           top[cell] = Math.min(top[cell] ?? 0, y)
@@ -116,6 +158,11 @@ export function countChanges(image: EngineImage, grow: (bytes: number) => void):
           bottom[cell] = Math.max(bottom[cell] ?? 0, y + 1)
           if (!Number.isNaN(mean)) {
             tileSum += mean
+            const color = Number(data[i + 3])
+            if (Number.isFinite(color)) {
+              delta += color
+              deltas[cell] = Number(deltas[cell]) + color
+            }
             sums[cell] = (sums[cell] ?? 0) + mean
           }
           // A sample that only one image has gives no number.
@@ -124,29 +171,42 @@ export function countChanges(image: EngineImage, grow: (bytes: number) => void):
           if (apart > (most[cell] ?? 0)) most[cell] = apart
         }
       }
+      small?.add(tile, 4)
       sum += tileSum
       similar += tileSimilar
     },
     finish: () => {
       const without = (bits: Uint8Array | undefined, change: Change) =>
         areaOf(change) - (bits ? marked(bits, image.width, change) : 0)
+      if (!pixels)
+        throw invalidInput(
+          'No pixels to compare. Check the overlap, missing samples and ignore rectangles.',
+        )
+      const scale = alignment?.found.scale
+      const noise = small && evidence.noise(count, scale, small, grow, alignment?.sparse ?? false)
+      const { found, more } = largestOf(
+        join(across, down, count, noise?.scans?.place, (cell) => ({
+          left: left[cell] ?? 0,
+          top: top[cell] ?? 0,
+          right: right[cell] ?? 0,
+          bottom: bottom[cell] ?? 0,
+          different: count[cell] ?? 0,
+          delta: Number(deltas[cell]),
+          sum: sums[cell] ?? 0,
+          largest: most[cell] ?? 0,
+        })),
+        noise && !noise.scans && (scale ?? 1) < lessDetail ? shownSmaller : shown,
+      )
       return new Changes({
+        noise,
+        more,
         whole: {
           ...{ left: 0, top: 0, right: image.width, bottom: image.height },
-          ...{ pixels, measured, different, sum, largest },
+          ...{ pixels, measured, different, sum, largest, delta },
         },
-        similarity: different === 0 ? 1 : windows ? similar / windows : Number.NaN,
-        rectangles: largestOf(
-          join(across, down, count, (cell) => ({
-            left: left[cell] ?? 0,
-            top: top[cell] ?? 0,
-            right: right[cell] ?? 0,
-            bottom: bottom[cell] ?? 0,
-            different: count[cell] ?? 0,
-            sum: sums[cell] ?? 0,
-            largest: most[cell] ?? 0,
-          })),
-        ).map((change) => ({
+        // Small images have no window. Equal ones are still equal, but a tolerance hides differences.
+        similarity: windows ? similar / windows : different || tolerance ? Number.NaN : 1,
+        rectangles: found.map((change) => ({
           ...change,
           pixels: without(absent, change),
           measured: without(unmeasured, change),
@@ -171,12 +231,20 @@ function include(change: Change, other: Readonly<Change>) {
   change.right = Math.max(change.right, other.right)
   change.bottom = Math.max(change.bottom, other.bottom)
   change.different += other.different
+  change.delta += other.delta
   change.sum += other.sum
   change.largest = Math.max(change.largest, other.largest)
 }
 
-/** Join cells with changes that touch, also at a corner. */
-function join(across: number, down: number, count: Uint32Array, read: (cell: number) => Change) {
+/** Join cells with changes that touch, also at a corner, and those with the same place. */
+function join(
+  across: number,
+  down: number,
+  count: Uint32Array,
+  place: Uint32Array | undefined,
+  read: (cell: number) => Change,
+) {
+  const known = new Map<number, Change>()
   const seen = new Uint8Array(count.length)
   const waiting = new Uint32Array(count.length)
   const changes: Change[] = []
@@ -198,7 +266,11 @@ function join(across: number, down: number, count: Uint32Array, read: (cell: num
           waiting[length++] = next
         }
     }
-    changes.push(change)
+    const number = place?.[from]
+    const same = number && known.get(number)
+    if (same) include(same, change)
+    else changes.push(change)
+    if (number && !same) known.set(number, change)
   }
   return changes
 }
@@ -208,7 +280,7 @@ const overlap = (a: Change, b: Change) =>
   a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
 
 /** The largest rectangles, after those that overlap one of them became part of it. */
-function largestOf(changes: readonly Change[]) {
+function largestOf(changes: readonly Change[], shown: number) {
   let rest = [...changes]
   const found: Change[] = []
   while (rest.length && found.length < shown) {
@@ -227,15 +299,43 @@ function largestOf(changes: readonly Change[]) {
     }
     found.push(next)
   }
-  return found.sort((a, b) => areaOf(b) - areaOf(a) || a.top - b.top || a.left - b.left)
+  found.sort((a, b) => areaOf(b) - areaOf(a) || a.top - b.top || a.left - b.left)
+  return { found, more: rest.length }
 }
 
 /** The whole image first, and then its largest changed rectangles. */
-export function changeTable(changes: Changes, layout: Layout, unit?: string) {
+export function changeTable(
+  changes: Changes,
+  layout: Layout,
+  unit: string | undefined,
+  color: boolean,
+  fit: Location | undefined,
+  other: Step,
+) {
   const share = (part: number, all: number) => (all ? part / all : Number.NaN)
   const row = (change: Changes['whole'], similarity: number) => {
     const { left: x, top: y, right, bottom, different, pixels, measured, sum, largest } = change
+    const target = fit
+      ? sourceArea(
+          other.layout,
+          mapped(fit, { x, y, width: right - x, height: bottom - y }, other.image),
+        )
+      : undefined
     return {
+      withX: target?.x ?? 0,
+      withY: target?.y ?? 0,
+      withWidth: target?.width ?? 0,
+      withHeight: target?.height ?? 0,
+      turn: fit?.turn ?? 0,
+      scale: fit?.scale ?? 1,
+      mirrored: Number(fit?.mirrored ?? false),
+      variant: Number(fit?.kind === 'variant'),
+      same: fit?.same ?? 0,
+      inside: fit?.inside ?? 0,
+      shiftX: fit?.matrix.tx ?? 0,
+      shiftY: fit?.matrix.ty ?? 0,
+      noise: changes.noise?.level ?? 0,
+      ciede2000: share(change.delta, measured),
       ...sourceArea(layout, { x, y, width: right - x, height: bottom - y }),
       different: share(different, pixels),
       mean: share(sum, measured),
@@ -258,6 +358,21 @@ export function changeTable(changes: Changes, layout: Layout, unit?: string) {
       column('mean', unit),
       column('largest', unit),
       column('similarity'),
+      ...(color ? [column('ciede2000')] : []),
+      ...(fit
+        ? [
+            ...(['withX', 'withY', 'withWidth', 'withHeight', 'shiftX', 'shiftY'] as const).map(
+              (name) => column(name, 'pixel'),
+            ),
+            column('turn', 'degree'),
+            column('scale'),
+            column('mirrored'),
+            column('variant'),
+            column('same'),
+            column('inside'),
+          ]
+        : []),
+      ...(changes.noise ? [column('noise')] : []),
     ],
     [layout.axes[0].id, layout.axes[1].id],
   )

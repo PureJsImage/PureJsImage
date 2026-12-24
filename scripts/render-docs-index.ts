@@ -3,6 +3,7 @@ import geoManifest from '../capabilities/geo-manifest.json' with { type: 'json' 
 import manifestJson from '../capabilities/manifest.json' with { type: 'json' }
 import { describeBlocks } from '../src/blocks/index.ts'
 import type { ConvertOptions, ConvertRecipe } from '../src/convert/index.ts'
+import type { CopyOptions } from '../src/copies/types.ts'
 import type { SizeTargetOptions } from '../src/encode-to-size.ts'
 import type { PointOptions, SelectionOptions } from '../src/inspect/index.ts'
 import type { PreviewOptions } from '../src/inspect/preview.ts'
@@ -21,6 +22,7 @@ import type {
   TiffEncodeOptions,
   WebpEncodeOptions,
 } from '../src/pipeline.ts'
+import type { OpenViewOptions } from '../src/view/open-view.ts'
 import { parseCapabilityManifest } from './capability-manifest.ts'
 
 const path = 'docs/index.md'
@@ -35,7 +37,7 @@ const blocks = describeBlocks().map(({ name, purpose, parameters }) => {
 })
 
 const inspectCalls = [
-  `- inspect(${options<InspectionOptions>('reader', 'dataset', 'companions', 'name', 'limits', 'signal')}): Say what a file is.`,
+  `- inspect(${options<InspectionOptions>('reader', 'dataset', 'page', 'companions', 'name', 'limits', 'signal')}): Say what a file is.`,
   `- preview(${options<PreviewOptions>('width', 'height', 'format', 'quality', 'region', 'range', 'palette', 'contactSheet')}): PNG or JPEG for viewing.`,
   `- readPoint(${options<PointOptions>('x', 'y')}): One original value with its unit.`,
   `- extract(${options<SelectionOptions>('region')}): Original values as a NumPy file.`,
@@ -44,7 +46,7 @@ const inspectCalls = [
 ]
 
 const convertCalls = [
-  `- convert(file, recipe): New size, format or byte limit. Recipe: ${options<ConvertRecipe>('version', 'format', 'accept', 'width', 'height', 'fit', 'maxPixels', 'region', 'dataset', 'axes', 'at', 'kind', 'stored', 'channel', 'frame', 'component', 'range', 'palette', 'background', 'quality', 'lossless', 'maxBytes', 'maxBase64Bytes', 'choose')}. Third argument: ${options<ConvertOptions>('limits', 'signal', 'codecs')} sink.`,
+  `- convert(file, recipe): New size, format or byte limit. Recipe: ${options<ConvertRecipe>('version', 'format', 'accept', 'width', 'height', 'fit', 'maxPixels', 'region', 'dataset', 'page', 'axes', 'at', 'kind', 'stored', 'channel', 'frame', 'component', 'range', 'palette', 'background', 'quality', 'lossless', 'maxBytes', 'maxBase64Bytes', 'choose')}. Third argument: ${options<ConvertOptions>('limits', 'signal', 'codecs')} sink.`,
   '- convertMany(file, recipes): Several files from one decode.',
   '- explainConvert(file, recipe): Size, losses and memory without decoding.',
 ]
@@ -73,11 +75,12 @@ const manifest = parseCapabilityManifest(manifestJson)
 const codecs = manifest.codecs.flatMap(({ id, name, experimental, packageFormat, write }) => {
   if (packageFormat === undefined) return []
   const uses = write.status === 'unsupported' ? 'read' : 'read write'
-  return experimental
-    ? [
-        `- experimental/heic: ${uses}. ${name}. Opt-in only. The MIT license grants no patent rights for HEVC.`,
-      ]
-    : [`- ${id}: ${uses}${name.toLowerCase() === id ? '' : `. ${name}`}`]
+  if (id === 'heif')
+    return [
+      `- experimental/heic: ${uses}. ${name}. Opt-in only. The MIT license grants no patent rights for HEVC.`,
+    ]
+  const separate = experimental ? '. Not in `allCodecs`' : ''
+  return [`- ${id}: ${uses}${name.toLowerCase() === id ? '' : `. ${name}`}${separate}`]
 })
 
 const codecIds = new Set(
@@ -120,6 +123,25 @@ From \`purejsimage/inspect\`. See [inspect.md](inspect.md).
 
 ${inspectCalls.join('\n')}
 
+## Look closely
+
+From \`purejsimage\`, for a model that looks at pictures. See [view.md](view.md).
+
+- openView(file, ${options<OpenViewOptions>('for', 'maxEdge', 'maxTokens', 'range', 'component', 'background', 'store')}): An overview that a model gets without further shrinking. Also takes dataset axes at channel frame.
+- overview, hidden: The picture, and what cannot be seen in it.
+- zoom(x y width height): A part at full size. tiles(maxTiles): All parts.
+- toFile(x, y), fromFile(x, y): From a pixel of a picture to pixels of the file, and back.
+
+## Find and compare
+
+From \`purejsimage\`. See [find-copies.md](find-copies.md) and [locate.md](locate.md).
+
+- To [draw PDF pages](pdf-pages.md), import \`openPdfPages\` from \`purejsimage/pdf-pages\`. Pass \`await paper.draw(3)\` to convert or openView. Read word boxes with \`await paper.text(3)\`. Check notes.
+- locate(part, in part whole sheet): Where one picture lies in another: corners, scale, turn, share. Answers yes, no or unclear.
+- findCopies(folder or files, of index ${options<CopyOptions>('sheet', 'maxChecks', 'maxEntriesPerFile', 'onProgress', 'signal')}): Groups of copies in photos, PDF pages and figures, PSD layers and TIFF pages. With \`of\`, every place of one picture. Nothing found counts only when truncated and failed are empty and unchecked is 0.
+- openImage(a).compare(with align tolerance): What changed between two pictures, and where. \`align: 'auto'\` for another size, crop or turn.
+- { file, page }, { file, dataset }, { file, at }: The address of a picture in a file. All functions take it and results give it.
+
 ## Convert
 
 From \`purejsimage\`. See [convert.md](convert.md).
@@ -127,7 +149,8 @@ From \`purejsimage\`. See [convert.md](convert.md).
 ${convertCalls.join('\n')}
 
 For an app that must be one file, \`createTools({ codecs, readers })\` from \`purejsimage/tools\` gives
-\`openImage\`, \`run\` and \`convert\` with only the formats that you pass.
+\`openImage\`, \`run\` and \`convert\` with only the formats that you pass. \`createInspect\`, \`createConvert\`,
+\`createLocate\`, \`createFindCopies\` and \`createOpenView\` make one function each.
 
 Other steps, chained after \`createImageLibrary(codecs).open(file)\`:
 

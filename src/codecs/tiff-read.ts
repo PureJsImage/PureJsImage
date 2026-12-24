@@ -48,6 +48,8 @@ import {
   type ImageSource,
   type ImageSourceReadOptions,
   MemorySource,
+  openFile,
+  openFileOf,
   readExactly,
   sourceSessionEnd,
   sourceSessionStart,
@@ -936,6 +938,22 @@ const readTiffIfdGraph = async (
     descendants.set(root.offset, levels)
   }
   return { littleEndian, layout, topLevel, directories, descendants }
+}
+
+const openGraphs = new WeakMap<object, TiffIfdGraph>()
+
+/** Each page of an open file needs the list of all pages. Read that list once. */
+const tiffGraph = async (source: ImageSource, limits: ImageLimits): Promise<TiffIfdGraph> => {
+  const file = openFileOf(source)
+  const known = file && openGraphs.get(file)
+  if (known) {
+    if (known.directories.size > limits.maxFrames)
+      throw limitExceeded(`TIFF image directory count exceeds maxFrames ${limits.maxFrames}`)
+    return known
+  }
+  const graph = await readTiffIfdGraph(source, limits)
+  if (file) openGraphs.set(file, graph)
+  return graph
 }
 
 const selectTiffIfd = async (
@@ -2073,7 +2091,7 @@ const describeTiff = async (
   limits: TiffLimits,
   options: Readonly<DecoderOptions> = {},
 ): Promise<TiffDescription> => {
-  const graph = await readTiffIfdGraph(source, limits)
+  const graph = await tiffGraph(source, limits)
   const selected = await selectTiffIfd(source, graph, options)
   return describeTiffIfd(source, limits, graph, selected, options, 'pixels')
 }
@@ -2489,7 +2507,7 @@ const reversePredictor = (
 
 export { decodeLzw as decodeTiffLzw, reversePredictor as reverseTiffPredictor }
 
-const reverseFloatingPredictor = (
+export const reverseFloatingPredictor = (
   data: Uint8Array,
   rowBytes: number,
   rows: number,
@@ -2562,6 +2580,7 @@ const isSessionManagedSource = (source: ImageSource): source is SessionManagedSo
 
 class TiffEncodedCacheSource implements ImageSource {
   readonly size: number
+  readonly [openFile]: object | undefined
   readonly #source: ImageSource
   readonly #memory: boolean
   readonly #stable: boolean
@@ -2574,6 +2593,7 @@ class TiffEncodedCacheSource implements ImageSource {
   constructor(source: ImageSource) {
     this.#source = source
     this.size = source.size
+    this[openFile] = openFileOf(source)
     this.#memory = source instanceof MemorySource && source.read === MemorySource.prototype.read
     this.#stable = stableSourceBuffers in source && source[stableSourceBuffers] === true
   }
@@ -3261,8 +3281,8 @@ const decodeJpeg2000Segment = async (
   rows: number,
 ): Promise<Uint8Array> => {
   const encoded = await readEncodedSegment(source, description, limits, physicalSegment)
-  const { createJpeg2000CodestreamDecoder } = await import('./jpeg2000-codestream.ts')
-  const decoder = createJpeg2000CodestreamDecoder(encoded, {
+  const { codestreamDecoder } = await import('./jpeg2000-codestream.ts')
+  const decoder = codestreamDecoder(encoded, {
     ...limits,
     colorSpace: description.compression === compressionAperioJpeg2000Ycbcr ? 'ycbcr' : 'rgb',
   })
@@ -4136,7 +4156,16 @@ class TiffRasterDecoder implements RasterDecoder {
   }
 }
 
-export const readTiffTilePresence = TiffRasterDecoder.tilePresence
+// Reading a static property at module load keeps the entire decoder in tag readers.
+export function readTiffTilePresence(
+  decoder: RasterDecoder,
+  row: number,
+  first: number,
+  last: number,
+  options?: Readonly<AbortOptions>,
+) {
+  return TiffRasterDecoder.tilePresence(decoder, row, first, last, options)
+}
 
 class TiffDecoder implements ImageDecoder {
   readonly expandedGrayMax?: number
@@ -4935,7 +4964,140 @@ const cachedPublicTag = (value: TiffTagValue | undefined): TiffTagValue | undefi
 const publicTagResult = (value: TiffTagValue | undefined): TiffTagValue | undefined =>
   value?.kind === 'bytes' ? Object.freeze({ kind: 'bytes', value: value.value.slice() }) : value
 
-class PublicTiffDirectory implements TiffDirectory {
+interface DirectoryFields {
+  readonly index: number
+  readonly source: ImageSource
+  readonly limits: TiffLimits
+  readonly graph: TiffIfdGraph
+  readonly ifd: TiffIfd
+  readonly embeddedCodecs: readonly ImageCodec[]
+  readonly width: number
+  readonly height: number
+  readonly compression: number
+  readonly photometric: number
+  readonly samplesPerPixel: number
+  readonly bitsPerSample: readonly number[]
+  readonly sampleFormats: readonly number[]
+  readonly planar: boolean
+  readonly tiled: boolean
+  readonly tileWidth?: number
+  readonly tileHeight?: number
+}
+
+async function createDirectory<Directory>(
+  DirectoryType: new (fields: DirectoryFields) => Directory,
+  options: {
+    readonly index: number
+    readonly source: ImageSource
+    readonly limits: TiffLimits
+    readonly graph: TiffIfdGraph
+    readonly ifd: TiffIfd
+    readonly embeddedCodecs: readonly ImageCodec[]
+  },
+): Promise<Directory> {
+  const { source, graph, ifd, limits } = options
+  const width = await singleValue(source, ifd, graph.littleEndian, 256)
+  const height = await singleValue(source, ifd, graph.littleEndian, 257)
+  if (!Number.isSafeInteger(width) || !Number.isSafeInteger(height) || width < 1 || height < 1) {
+    throw invalidInput(`Invalid TIFF directory dimensions: ${width}x${height}`)
+  }
+  if (width > limits.maxWidth || height > limits.maxHeight) {
+    throw limitExceeded(`TIFF directory ${width}x${height} exceeds configured dimensions`)
+  }
+  const samplesPerPixel = await singleValue(source, ifd, graph.littleEndian, 277, 1)
+  if (!Number.isSafeInteger(samplesPerPixel) || samplesPerPixel < 1 || samplesPerPixel > 65_535) {
+    throw invalidInput(`TIFF SamplesPerPixel ${samplesPerPixel} is invalid`)
+  }
+  const rawBits =
+    (await optionalValues(source, ifd, graph.littleEndian, 258, samplesPerPixel)) ??
+    Float64Array.of(1)
+  const bitsPerSample =
+    rawBits.length === 1 && samplesPerPixel > 1
+      ? new Array<number>(samplesPerPixel).fill(rawBits[0] ?? 1)
+      : Array.from(rawBits)
+  if (bitsPerSample.length !== samplesPerPixel) {
+    throw invalidInput('TIFF BitsPerSample is invalid')
+  }
+  const rawFormats =
+    (await optionalValues(source, ifd, graph.littleEndian, 339, samplesPerPixel)) ??
+    Float64Array.of(sampleFormatUnsigned)
+  validateSampleDepths(rawBits, rawFormats)
+  const sampleFormats =
+    rawFormats.length === 1 && samplesPerPixel > 1
+      ? new Array<number>(samplesPerPixel).fill(rawFormats[0] ?? sampleFormatUnsigned)
+      : Array.from(rawFormats)
+  if (sampleFormats.length !== samplesPerPixel) {
+    throw invalidInput('TIFF SampleFormat count does not match SamplesPerPixel')
+  }
+  const tiled = ifd.entries.has(322) || ifd.entries.has(323)
+  const tileWidth = tiled ? await singleValue(source, ifd, graph.littleEndian, 322) : undefined
+  const tileHeight = tiled ? await singleValue(source, ifd, graph.littleEndian, 323) : undefined
+  return new DirectoryType({
+    ...options,
+    width,
+    height,
+    compression: await singleValue(source, ifd, graph.littleEndian, 259, compressionNone),
+    photometric: await singleValue(source, ifd, graph.littleEndian, 262),
+    samplesPerPixel,
+    bitsPerSample: Object.freeze(bitsPerSample),
+    sampleFormats: Object.freeze(sampleFormats),
+    planar: (await singleValue(source, ifd, graph.littleEndian, 284, 1)) === 2,
+    tiled,
+    ...(tileWidth === undefined ? {} : { tileWidth }),
+    ...(tileHeight === undefined ? {} : { tileHeight }),
+  })
+}
+
+function tagInfo(ifd: TiffIfd, tag: number): TiffTagInfo | undefined {
+  if (!Number.isSafeInteger(tag) || tag < 0 || tag > 65_535) {
+    throw invalidInput('TIFF tag number must be an unsigned 16-bit integer')
+  }
+  const entry = ifd.entries.get(tag)
+  if (entry === undefined) return undefined
+  const byteLength = entry.count * tagFieldBytes(entry.fieldType, tag)
+  if (!Number.isSafeInteger(byteLength) || byteLength < 0) {
+    throw invalidInput(`TIFF tag ${tag} byte length is invalid`)
+  }
+  return Object.freeze({ tag, fieldType: entry.fieldType, count: entry.count, byteLength })
+}
+
+async function directoryTag(
+  input: ImageSource,
+  ifd: TiffIfd,
+  littleEndian: boolean,
+  cache: Map<number, Promise<TiffTagValue | undefined>>,
+  tag: number,
+  options: Readonly<TiffTagReadOptions> = {},
+): Promise<TiffTagValue | undefined> {
+  const request = publicTagReadRequest(ifd, tag, options)
+  if (!request) return undefined
+  const source = bindImageSourceSignal(input, options.signal)
+  if (options.signal !== undefined) {
+    return publicTagResult(
+      await readPublicTag(source, ifd, littleEndian, tag, {
+        maxBytes: request.maximumBytes,
+      }),
+    )
+  }
+  let pending = cache.get(tag)
+  if (!pending) {
+    pending = readPublicTag(source, ifd, littleEndian, tag, {
+      maxBytes: request.maximumBytes,
+    }).then(cachedPublicTag)
+    cache.set(tag, pending)
+    pending.catch(() => {
+      if (cache.get(tag) === pending) cache.delete(tag)
+    })
+  }
+  return publicTagResult(await pending)
+}
+
+export type TiffTags = Omit<
+  TiffDirectory,
+  'createImageDecoder' | 'createRasterDecoder' | 'subIfds'
+> & { readonly subIfds: readonly TiffTags[] }
+
+class DirectoryInfo {
   readonly index: number
   readonly offset: number
   readonly width: number
@@ -4949,42 +5111,10 @@ class PublicTiffDirectory implements TiffDirectory {
   readonly tiled: boolean
   readonly tileWidth?: number
   readonly tileHeight?: number
-  #subIfds: readonly TiffDirectory[] = Object.freeze([])
-  readonly #source: ImageSource
-  readonly #limits: TiffLimits
-  readonly #graph: TiffIfdGraph
-  readonly #ifd: TiffIfd
-  readonly #embeddedCodecs: readonly ImageCodec[]
-  readonly #tagCache = new Map<number, Promise<TiffTagValue | undefined>>()
-  #rasterDescription: Promise<TiffDescription> | undefined
-  #pixelDescription: Promise<TiffDescription> | undefined
-
-  private constructor(options: {
-    readonly index: number
-    readonly source: ImageSource
-    readonly limits: TiffLimits
-    readonly graph: TiffIfdGraph
-    readonly ifd: TiffIfd
-    readonly embeddedCodecs: readonly ImageCodec[]
-    readonly width: number
-    readonly height: number
-    readonly compression: number
-    readonly photometric: number
-    readonly samplesPerPixel: number
-    readonly bitsPerSample: readonly number[]
-    readonly sampleFormats: readonly number[]
-    readonly planar: boolean
-    readonly tiled: boolean
-    readonly tileWidth?: number
-    readonly tileHeight?: number
-  }) {
+  #subIfds: readonly this[] = Object.freeze([])
+  constructor(options: DirectoryFields) {
     this.index = options.index
     this.offset = options.ifd.offset
-    this.#source = options.source
-    this.#limits = options.limits
-    this.#graph = options.graph
-    this.#ifd = options.ifd
-    this.#embeddedCodecs = options.embeddedCodecs
     this.width = options.width
     this.height = options.height
     this.compression = options.compression
@@ -4998,117 +5128,72 @@ class PublicTiffDirectory implements TiffDirectory {
     if (options.tileHeight !== undefined) this.tileHeight = options.tileHeight
   }
 
-  static async create(options: {
-    readonly index: number
-    readonly source: ImageSource
-    readonly limits: TiffLimits
-    readonly graph: TiffIfdGraph
-    readonly ifd: TiffIfd
-    readonly embeddedCodecs: readonly ImageCodec[]
-  }): Promise<PublicTiffDirectory> {
-    const { source, graph, ifd, limits } = options
-    const width = await singleValue(source, ifd, graph.littleEndian, 256)
-    const height = await singleValue(source, ifd, graph.littleEndian, 257)
-    if (!Number.isSafeInteger(width) || !Number.isSafeInteger(height) || width < 1 || height < 1) {
-      throw invalidInput(`Invalid TIFF directory dimensions: ${width}x${height}`)
-    }
-    if (width > limits.maxWidth || height > limits.maxHeight) {
-      throw limitExceeded(`TIFF directory ${width}x${height} exceeds configured dimensions`)
-    }
-    const samplesPerPixel = await singleValue(source, ifd, graph.littleEndian, 277, 1)
-    if (!Number.isSafeInteger(samplesPerPixel) || samplesPerPixel < 1 || samplesPerPixel > 65_535) {
-      throw invalidInput(`TIFF SamplesPerPixel ${samplesPerPixel} is invalid`)
-    }
-    const rawBits =
-      (await optionalValues(source, ifd, graph.littleEndian, 258, samplesPerPixel)) ??
-      Float64Array.of(1)
-    const bitsPerSample =
-      rawBits.length === 1 && samplesPerPixel > 1
-        ? new Array<number>(samplesPerPixel).fill(rawBits[0] ?? 1)
-        : Array.from(rawBits)
-    if (bitsPerSample.length !== samplesPerPixel) {
-      throw invalidInput('TIFF BitsPerSample is invalid')
-    }
-    const rawFormats =
-      (await optionalValues(source, ifd, graph.littleEndian, 339, samplesPerPixel)) ??
-      Float64Array.of(sampleFormatUnsigned)
-    validateSampleDepths(rawBits, rawFormats)
-    const sampleFormats =
-      rawFormats.length === 1 && samplesPerPixel > 1
-        ? new Array<number>(samplesPerPixel).fill(rawFormats[0] ?? sampleFormatUnsigned)
-        : Array.from(rawFormats)
-    if (sampleFormats.length !== samplesPerPixel) {
-      throw invalidInput('TIFF SampleFormat count does not match SamplesPerPixel')
-    }
-    const tiled = ifd.entries.has(322) || ifd.entries.has(323)
-    const tileWidth = tiled ? await singleValue(source, ifd, graph.littleEndian, 322) : undefined
-    const tileHeight = tiled ? await singleValue(source, ifd, graph.littleEndian, 323) : undefined
-    return new PublicTiffDirectory({
-      ...options,
-      width,
-      height,
-      compression: await singleValue(source, ifd, graph.littleEndian, 259, compressionNone),
-      photometric: await singleValue(source, ifd, graph.littleEndian, 262),
-      samplesPerPixel,
-      bitsPerSample: Object.freeze(bitsPerSample),
-      sampleFormats: Object.freeze(sampleFormats),
-      planar: (await singleValue(source, ifd, graph.littleEndian, 284, 1)) === 2,
-      tiled,
-      ...(tileWidth === undefined ? {} : { tileWidth }),
-      ...(tileHeight === undefined ? {} : { tileHeight }),
-    })
-  }
-
-  get subIfds(): readonly TiffDirectory[] {
+  get subIfds(): readonly this[] {
     return this.#subIfds
   }
 
-  setSubIfds(subIfds: readonly TiffDirectory[]): void {
+  setSubIfds(subIfds: readonly this[]): void {
     this.#subIfds = Object.freeze([...subIfds])
   }
+}
 
-  getTagInfo(tag: number): TiffTagInfo | undefined {
-    if (!Number.isSafeInteger(tag) || tag < 0 || tag > 65_535) {
-      throw invalidInput('TIFF tag number must be an unsigned 16-bit integer')
-    }
-    const entry = this.#ifd.entries.get(tag)
-    if (entry === undefined) return undefined
-    const byteLength = entry.count * tagFieldBytes(entry.fieldType, tag)
-    if (!Number.isSafeInteger(byteLength) || byteLength < 0) {
-      throw invalidInput(`TIFF tag ${tag} byte length is invalid`)
-    }
-    return Object.freeze({ tag, fieldType: entry.fieldType, count: entry.count, byteLength })
+class TagDirectory extends DirectoryInfo implements TiffTags {
+  readonly #source: ImageSource
+  readonly #ifd: TiffIfd
+  readonly #littleEndian: boolean
+  readonly #tagCache = new Map<number, Promise<TiffTagValue | undefined>>()
+  constructor(options: DirectoryFields) {
+    super(options)
+    this.#source = options.source
+    this.#littleEndian = options.graph.littleEndian
+    this.#ifd = options.ifd
   }
 
-  async getTag(
-    tag: number,
-    options: Readonly<TiffTagReadOptions> = {},
-  ): Promise<TiffTagValue | undefined> {
-    const request = publicTagReadRequest(this.#ifd, tag, options)
-    if (!request) return undefined
-    const source = bindImageSourceSignal(this.#source, options.signal)
-    if (options.signal !== undefined) {
-      return publicTagResult(
-        await readPublicTag(source, this.#ifd, this.#graph.littleEndian, tag, {
-          maxBytes: request.maximumBytes,
-        }),
-      )
-    }
-    let pending = this.#tagCache.get(tag)
-    if (!pending) {
-      pending = readPublicTag(source, this.#ifd, this.#graph.littleEndian, tag, {
-        maxBytes: request.maximumBytes,
-      }).then(cachedPublicTag)
-      this.#tagCache.set(tag, pending)
-      pending.catch(() => {
-        if (this.#tagCache.get(tag) === pending) this.#tagCache.delete(tag)
-      })
-    }
-    return publicTagResult(await pending)
+  getTagInfo(tag: number) {
+    return tagInfo(this.#ifd, tag)
+  }
+
+  getTag(tag: number, options?: Readonly<TiffTagReadOptions>) {
+    return directoryTag(this.#source, this.#ifd, this.#littleEndian, this.#tagCache, tag, options)
+  }
+}
+
+class PublicTiffDirectory extends DirectoryInfo implements TiffDirectory {
+  readonly #source: ImageSource
+  readonly #limits: TiffLimits
+  readonly #graph: TiffIfdGraph
+  readonly #ifd: TiffIfd
+  readonly #embeddedCodecs: readonly ImageCodec[]
+  readonly #tagCache = new Map<number, Promise<TiffTagValue | undefined>>()
+  #rasterDescription: Promise<TiffDescription> | undefined
+  #pixelDescription: Promise<TiffDescription> | undefined
+
+  constructor(options: DirectoryFields) {
+    super(options)
+    this.#source = options.source
+    this.#limits = options.limits
+    this.#graph = options.graph
+    this.#ifd = options.ifd
+    this.#embeddedCodecs = options.embeddedCodecs
+  }
+
+  getTagInfo(tag: number) {
+    return tagInfo(this.#ifd, tag)
+  }
+
+  getTag(tag: number, options?: Readonly<TiffTagReadOptions>) {
+    return directoryTag(
+      this.#source,
+      this.#ifd,
+      this.#graph.littleEndian,
+      this.#tagCache,
+      tag,
+      options,
+    )
   }
 
   #describe(mode: 'pixels' | 'raster', signal: AbortSignal | undefined): Promise<TiffDescription> {
-    const selected = { ifd: this.#ifd, frames: 1, resolutionLevels: this.#subIfds.length + 1 }
+    const selected = { ifd: this.#ifd, frames: 1, resolutionLevels: this.subIfds.length + 1 }
     const source = bindImageSourceSignal(this.#source, signal)
     return describeTiffIfd(source, this.#limits, this.#graph, selected, {}, mode, true)
   }
@@ -5158,20 +5243,20 @@ class PublicTiffDirectory implements TiffDirectory {
   }
 }
 
-class PublicTiffDocument implements TiffDocument {
+class PublicTiffDocument<Directory extends DirectoryInfo> {
   readonly littleEndian: boolean
   readonly bigTiff: boolean
-  readonly directories: readonly TiffDirectory[]
-  readonly topLevelDirectories: readonly TiffDirectory[]
+  readonly directories: readonly Directory[]
+  readonly topLevelDirectories: readonly Directory[]
   readonly #source: ImageSource
-  readonly #byOffset: ReadonlyMap<number, TiffDirectory>
+  readonly #byOffset: ReadonlyMap<number, Directory>
 
   constructor(
     source: ImageSource,
     graph: TiffIfdGraph,
-    directories: readonly TiffDirectory[],
-    topLevelDirectories: readonly TiffDirectory[],
-    byOffset: ReadonlyMap<number, TiffDirectory>,
+    directories: readonly Directory[],
+    topLevelDirectories: readonly Directory[],
+    byOffset: ReadonlyMap<number, Directory>,
   ) {
     this.#source = source
     this.#byOffset = byOffset
@@ -5181,11 +5266,11 @@ class PublicTiffDocument implements TiffDocument {
     this.topLevelDirectories = Object.freeze([...topLevelDirectories])
   }
 
-  getDirectory(index: number): TiffDirectory | undefined {
+  getDirectory(index: number): Directory | undefined {
     return Number.isSafeInteger(index) && index >= 0 ? this.directories[index] : undefined
   }
 
-  getDirectoryByOffset(offset: number): TiffDirectory | undefined {
+  getDirectoryByOffset(offset: number): Directory | undefined {
     return Number.isSafeInteger(offset) && offset >= 0 ? this.#byOffset.get(offset) : undefined
   }
 
@@ -5209,19 +5294,20 @@ class PublicTiffDocument implements TiffDocument {
   }
 }
 
-export const readTiffDocument = async (
+async function directoriesOf<Directory extends DirectoryInfo>(
+  DirectoryType: new (fields: DirectoryFields) => Directory,
   source: ImageSource,
   options: Readonly<TiffDocumentOptions> = {},
-): Promise<TiffDocument> => {
+) {
   throwIfAborted(options.signal)
   const documentSource = bindImageSourceSignal(source, options.signal)
   const limits = resolveTiffLimits(options)
   validateInputSize(documentSource.size, limits)
-  const graph = await readTiffIfdGraph(documentSource, limits)
+  const graph = await tiffGraph(documentSource, limits)
   const ifds = [...graph.directories.values()]
-  const directories = await Promise.all(
+  const directories: Directory[] = await Promise.all(
     ifds.map((ifd, index) =>
-      PublicTiffDirectory.create({
+      createDirectory(DirectoryType, {
         index,
         source: documentSource,
         limits,
@@ -5231,7 +5317,7 @@ export const readTiffDocument = async (
       }),
     ),
   )
-  const byOffset = new Map<number, PublicTiffDirectory>()
+  const byOffset = new Map<number, Directory>()
   for (let index = 0; index < ifds.length; index += 1) {
     throwIfAborted(options.signal)
     const ifd = ifds[index]
@@ -5245,16 +5331,34 @@ export const readTiffDocument = async (
     if (!ifd || !directory) continue
     const offsets = await subIfdOffsets(documentSource, ifd, graph.littleEndian, limits.maxFrames)
     const children = Array.from(offsets, (offset) => byOffset.get(offset)).filter(
-      (child): child is PublicTiffDirectory => child !== undefined,
+      (child): child is Directory => child !== undefined,
     )
     directory.setSubIfds(children)
   }
   const topLevelDirectories = graph.topLevel
     .map((ifd) => byOffset.get(ifd.offset))
-    .filter((directory): directory is PublicTiffDirectory => directory !== undefined)
+    .filter((directory): directory is Directory => directory !== undefined)
   throwIfAborted(options.signal)
   return new PublicTiffDocument(documentSource, graph, directories, topLevelDirectories, byOffset)
 }
+
+export interface TiffTagDocument
+  extends Pick<TiffDocument, 'littleEndian' | 'bigTiff' | 'readBytes'> {
+  readonly directories: readonly TiffTags[]
+  readonly topLevelDirectories: readonly TiffTags[]
+  getDirectory(index: number): TiffTags | undefined
+}
+
+/** Read the directory graph for formats that decode their own strips. */
+export const readTiffTags = (
+  source: ImageSource,
+  options?: Readonly<TiffDocumentOptions>,
+): Promise<TiffTagDocument> => directoriesOf(TagDirectory, source, options)
+
+export const readTiffDocument = (
+  source: ImageSource,
+  options?: Readonly<TiffDocumentOptions>,
+): Promise<TiffDocument> => directoriesOf(PublicTiffDirectory, source, options)
 
 export const readTiffMetadata = async (
   source: ImageSource,

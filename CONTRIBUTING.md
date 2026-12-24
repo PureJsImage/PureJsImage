@@ -86,10 +86,13 @@ Keep core independent of these packages.
 After `npm ci`, run `npm run integrations:check` with Chrome installed.
 This builds the packages, tests each host and installs tarballs in temporary
 projects outside the checkout. Each package README also appears on the website.
-CI checks integrations on workspace, integration tooling, JPEG, PNG, WebP
-and full runs. Other jobs can use `npm ci --workspaces=false` to skip the hosts.
+CI checks the integration packages when their files or the core package change.
+Other jobs can use `npm ci --workspaces=false` to skip the hosts.
+
 
 ## New functionality
+
+For a new codec or reader, follow [Add an image format](docs/architecture/add-a-format.md).
 
 Explain why a new feature belongs in PureJsImage and weigh its value against bundle size, memory,
 maintenance cost, and API surface.
@@ -164,7 +167,7 @@ Summed test time can exceed wall time when workers run together. The runner's CP
 RSS exclude forked workers. Use the shell's `time` for total user and system CPU time.
 Try `--workers 2 --pool threads` to compare with isolated forks.
 
-CI divides the slow files between two runners, each with three workers. Run one half with
+To split a local slow run across two runners, run one half with
 `npm run test:slow -- --shard=1/2 --maxWorkers=3`. Add slow files to `vitest.config.ts`
 once. Run `npm run bench:tests:slow -- --refresh` to update scheduling estimates after a
 complete run. The same flag on `bench:tests` records fast files taking at least five seconds.
@@ -174,42 +177,25 @@ Timings never decide which tests run.
 
 ### Which checks will my change run?
 
-CI checks the files in your pull request or the whole push to main. A README edit
-runs documentation checks and focused tests. It skips the package build, browser
-suites and Pages deployment. CodeQL skips verified Markdown-only changes and
-still runs weekly.
+Commit your edit and run these commands with Node.js 26:
 
-The README, `npm/AGENTS.md` and five pages (`docs/index.md`, `docs/inspect.md`,
-`docs/convert.md`, `docs/blocks.md` and `docs/block-reference.md`) ship in the npm package. If the byte count of one
-changes, run `npm run size` and then `npm run documentation:write`. Include the generated files in your commit.
-The same focused checks apply when only the recorded byte counts change and the
-size displayed on the website stays the same.
+```sh
+rm -f .ci/store.json
+gh run download --name check-store --dir .ci
+node scripts/ci-scope.ts
+```
 
-Adding a test and updating `CHANGELOG.md` runs type, lint and format checks plus the
-edited tests. Vitest runs each file in its usual tier. Playwright runs changed specs
-in the browsers they support. You can include a guide or example README in the same
-pull request. CI will check the documentation too.
+On main, CI records the files that each test reads. A pull request runs the tests that read a
+changed file or searched a changed folder. The summary of the **Select checks** job names the file
+that selected each test. New tests always run. A change of a dependency, the compiler or the
+selection runs everything. The [guide](docs/ci.md) explains the browser and corpus checks.
 
-If you edit an example with a known test, CI runs that test even when you leave
-the test file untouched. An edit to a single Vitest helper can run its direct test consumers.
-New examples, shared helpers and ambiguous imports get full CI.
-A recipe can add a TypeScript alias for an existing public codec. Other compiler
-settings trigger full CI.
+CI always checks generated files, types, style and docs. An edit in `src/` or `tests/` also runs
+the selected tests on Node.js 22 and 24. Nightly runs, manual runs and version tags check
+everything. Only a push to main updates the list.
 
-Website changes run the Node.js 26 check and browser compatibility tests. For a
-codec change or full run, CI also builds and tests the package on Node.js 22 and 24
-and checks the benchmark lane types. Browser tests cover Chromium, Firefox and
-WebKit. CI selects the affected corpus tests on pull requests. For example, a WebP
-change also checks TIFF because TIFF can contain WebP images.
-
-JPEG and JPEG XL changes run both Node test tiers. Shared code, changes
-to dependencies, deletions and unknown files trigger full CI. Nightly runs, manual
-CI runs and version tags include all browser suites and the complete Imazen corpus.
-
-On main, CI can reuse a successful focused, website or codec run when the merge
-has the same files and both parents match the tested merge. If GitHub cannot verify
-the match, CI repeats the selected checks. Pages always builds from main when a
-change affects the site, including examples embedded in the guides.
+If a packed guide changes size, run `npm run size` and `npm run documentation:write`.
+Commit the generated files with your edit.
 
 The compatibility suite, full runs and focused spec runs need the scientific comparison
 harness and pinned fixtures. The pipeline suite needs the package build. The photos suite
@@ -232,10 +218,8 @@ PUREJSIMAGE_JPEGXL_EXHAUSTIVE=1 PUREJSIMAGE_BROWSER_SUITE=pipeline npm run brows
 PUREJSIMAGE_JPEGXL_EXHAUSTIVE=1 PUREJSIMAGE_BROWSER_SUITE=photos npm run browser:test -- --project=webkit
 ```
 
-WebKit divides `compatibility` across three runners. Each runner takes every third test from
-`playwright test --project=webkit --list` with the same suite selected. This distributes the
-scientific readers and JPEG XL tests across runners. To reproduce a single job, pass its lines
-from that list to Playwright with `--test-list <file>`. CI records traces on the first retry.
+To repeat a browser job, set `PJI_FILES` to the JSON array of spec names in the
+job and use its suite and browser. CI records traces on the first retry.
 
 New files run in `compatibility`. The `jpegxl` suite runs the pipeline, luma and photo tests
 together. For full-size runs, CI splits them into `pipeline` and `photos` so the two large

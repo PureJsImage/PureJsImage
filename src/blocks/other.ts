@@ -1,6 +1,7 @@
 import type { ImageKind } from '../engine/types.ts'
 import { invalidInput } from '../errors.ts'
 import type { OperationJsonObject, OperationJsonValue } from '../operations/descriptor.ts'
+import { choices } from '../picture.ts'
 import type { ProgramStep } from './check.ts'
 import { checkKeys, kindNames } from './definitions.ts'
 import type { SourceOptions } from './source.ts'
@@ -10,9 +11,11 @@ export interface OtherOpen
   extends Pick<
     SourceOptions,
     | 'reader'
+    | 'page'
     | 'dataset'
     | 'axes'
     | 'at'
+    | 'component'
     | 'channel'
     | 'frame'
     | 'level'
@@ -52,18 +55,7 @@ const isIndex = (value: OperationJsonValue | undefined): value is number =>
 const isKind = (value: OperationJsonValue | undefined): value is ImageKind =>
   typeof value === 'string' && Object.hasOwn(kindNames, value)
 
-export const selection = [
-  'reader',
-  'dataset',
-  'axes',
-  'at',
-  'channel',
-  'frame',
-  'level',
-  'region',
-  'kind',
-  'stored',
-] as const
+export const selection = ['reader', ...choices, 'level', 'region'] as const
 
 const fields = ['file', ...selection]
 
@@ -83,6 +75,7 @@ function positions(value: OperationJsonValue) {
   for (const [axis, index] of Object.entries(isObject(value) ? value : { '': null })) {
     if (index !== 'all' && !isIndex(index))
       return wrong('at', 'one zero-based index for each axis, such as { "z": 3 }')
+    if (axis === '__proto__') return wrong('at', 'an axis listed by inspect')
     at[axis] = index
   }
   return at
@@ -93,9 +86,13 @@ export function checkOpen(value: OperationJsonValue): OtherOpen {
   if (!isObject(value)) throw invalidInput('Set "open" to an object.')
   checkKeys(value, fields, 'open field')
   const open: { -readonly [K in keyof OtherOpen]: OtherOpen[K] } = {}
-  for (const field of ['dataset', 'channel', 'frame', 'level'] as const) {
+  for (const field of ['page', 'dataset', 'channel', 'frame', 'level', 'component'] as const) {
     const index = value[field]
     if (index === undefined) continue
+    if (field === 'channel' && typeof index === 'string' && index) {
+      open.channel = index
+      continue
+    }
     if (!isIndex(index)) return wrong(field, 'a zero-based index')
     open[field] = index
   }

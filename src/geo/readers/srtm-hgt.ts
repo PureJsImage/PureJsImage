@@ -1,6 +1,7 @@
 import type { AbortOptions } from '../../abort.ts'
 import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, unsupportedFormat } from '../../errors.ts'
+import type { RasterBlock } from '../../raster.ts'
 import type {
   NormalizedScientificDatasetDescriptor,
   ScientificDataset,
@@ -11,18 +12,17 @@ import {
   normalizeScientificMetadataObject,
   normalizeScientificPlaneReadRequest,
 } from '../../scientific/dataset.ts'
+import { oneTileShape } from '../../scientific/plane-storage.ts'
 import type { ScientificOpenContext, ScientificReaderDescriptor } from '../../scientific/reader.ts'
 import {
   createScientificDatasetIdentity,
   identifyScientificDataset,
 } from '../../scientific/reader.ts'
-import type { RasterBlock } from '../../raster.ts'
-import { readExactly, type ImageSource } from '../../source.ts'
+import { type ImageSource, readExactly } from '../../source.ts'
 import type { GeoAffineTransform, GeoRasterDataset, GeoSpatialReference } from '../contracts.ts'
 import { geoRasterSchemaVersion, normalizeGeoSpatialReference } from '../contracts.ts'
 import type { GeoRasterDocument, GeoRasterReader } from './index.ts'
 import { createGeoDatasetFromScientific } from './shared.ts'
-import { oneTileShape } from '../../scientific/plane-storage.ts'
 
 export interface SrtmHgtLocation {
   /** Integer latitude of the tile's southwest corner. */
@@ -227,6 +227,7 @@ export const createSrtmHgtReader = (
   const maximum = maxRegionBytes(options.maxRegionBytes)
   return Object.freeze({
     descriptor: srtmHgtReaderDescriptor,
+    guide: { uncompressedRows: true },
     async probe(context: Readonly<ScientificOpenContext>) {
       throwIfAborted(context.signal)
       const dimension = dimensionForSize(context.primary.source.size)

@@ -1,4 +1,4 @@
-// Every call to PureJsImage is in this file, so that a change of its interface touches one place.
+// The playground and the picture tools run in the same kind of worker.
 import {
   type Chain,
   describeBlocks,
@@ -20,6 +20,8 @@ import {
   thumbnailSelection,
 } from 'purejsimage/inspect'
 import { scientificPaletteTable } from '../../../../src/scientific/palettes.ts'
+import { paperAnswers } from '../pdf/paper.ts'
+import { pictureAnswers } from '../pictures/work.ts'
 import { endingOf, fromJson, isValues, toJson, type Values } from './program.ts'
 import type {
   Calls,
@@ -207,6 +209,8 @@ const checkedRecipe = (recipe: Values): ConvertRecipe => recipe
 const plain = ['dataset', 'axes', 'at', 'channel', 'frame', 'stored']
 
 export const answers: Answers = {
+  ...pictureAnswers,
+  ...paperAnswers,
   async describe() {
     return { blocks: describeBlocks() }
   },

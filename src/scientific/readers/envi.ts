@@ -107,6 +107,7 @@ const mapInfoMetadata = (raw: string | undefined): readonly (string | number)[] 
 
 export const enviReader: ScientificReader = Object.freeze({
   descriptor: enviReaderDescriptor,
+  guide: { uncompressedRows: true, verboseAxes: true },
   async probe(context: Readonly<ScientificOpenContext>) {
     throwIfAborted(context.signal)
     const primaryProbe = await context.primary.source.read(

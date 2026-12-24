@@ -5,7 +5,15 @@ import { rangeOf } from '../blocks/shared/histogram.ts'
 import { blackAndWhite, isGray, painter, shownChannels } from '../blocks/shared/paint.ts'
 import { northFirst } from '../blocks/shared/turn.ts'
 import { firstOf, type Opening, type Request } from '../blocks/sources.ts'
-import { type Context, cut, given, type Step, sourceArea, wholeArea } from '../blocks/step.ts'
+import {
+  type Context,
+  cut,
+  given,
+  type Range,
+  type Step,
+  sourceArea,
+  wholeArea,
+} from '../blocks/step.ts'
 import { refusalOf } from '../engine/engine.ts'
 import { before, valuesOf } from '../engine/plan.ts'
 import { blankTile, copyTile } from '../engine/tile.ts'
@@ -38,9 +46,23 @@ export interface ViewOptions {
    * of it as memory. Reading a tile takes a little longer. Browsers offer this to workers only.
    * Without such storage, or when writing fails, the copies stay in memory.
    */
-  readonly store?: 'memory' | 'disk'
+  readonly store?: 'memory' | 'disk' | undefined
   /** Closes the view. */
   readonly signal?: AbortSignal
+}
+
+/** What a caller inside the library can fix. */
+export interface ViewSettings extends ViewOptions {
+  /**
+   * Black and white for all levels, in the unit of the samples, or `auto` to measure them. Without
+   * it only samples that have no usual range are measured.
+   */
+  readonly range?: Range | 'auto' | undefined
+  /**
+   * For one picture with this many source pixels under each of its pixels. The view starts at the
+   * level that such a picture needs, and copies of larger ones are not kept.
+   */
+  readonly scale?: number
 }
 
 export interface ViewLevel {
@@ -61,7 +83,10 @@ export interface ViewTile {
   readonly height: number
   /** For the screen. */
   readonly rgba: Uint8ClampedArray<ArrayBuffer>
-  /** The values that became black and white. Omitted for colors and numbered objects. */
+  /**
+   * The values that became black and white. Omitted for numbered objects, and for colors that are
+   * shown as they are.
+   */
   readonly range?: readonly [black: number, white: number]
   /** The exact samples. */
   pixels(): PixelsResult
@@ -193,7 +218,16 @@ export async function runOnLevels(
   program: Request,
   main: Opening,
   sources: Pick<ProgramLevels, 'levels' | 'at'>,
-  { count, skip }: { readonly count: number; readonly skip: number },
+  {
+    count,
+    skip,
+    largest = 0,
+  }: {
+    readonly count: number
+    readonly skip: number
+    /** The first level of the answer. */
+    readonly largest?: number
+  },
 ): Promise<readonly Shown[]> {
   const { steps } = program
   const montage = steps.some(({ block }) => block === 'montage')
@@ -217,7 +251,8 @@ export async function runOnLevels(
   const decided = found.some((values) => values.length)
   const shown: Shown[] = []
   for (const [level, { step: source, origin }] of levels.entries()) {
-    const upper = shown[level - 1]
+    if (level < largest) continue
+    const upper = shown.at(-1)
     const adapt = (next: Step, index: number, known: ReadonlySet<EngineImage>) => {
       const own = level === decider ? [] : summariesOf(next, known)
       const other = found[index] ?? []
@@ -362,11 +397,24 @@ export function checkView({ tileSize = 256, store = 'memory' }: ViewOptions) {
 /** Photos above this size are better kept in a file while they are shown. */
 const largeCopies = 160 * 2 ** 20
 
+/** The levels that one picture needs: the last one with enough pixels, and the one of the range. */
+function levelsFor(image: EngineImage, scale: number, fixed: boolean) {
+  const enough = Math.max(0, Math.floor(Math.log2(scale)))
+  if (fixed) return { largest: enough, count: enough + 1 }
+  let measured = 0
+  let { width, height } = image
+  for (; width * height > rangePixels; measured++) {
+    width = halfOf(width)
+    height = halfOf(height)
+  }
+  return { largest: Math.min(enough, measured), count: measured + 1 }
+}
+
 /** Tiles of a program on an open file. `end` runs when the view closes. */
 export async function viewOf(
   file: OpenFile,
   program: Request,
-  { tileSize = 256, store = 'memory', signal }: ViewOptions = {},
+  { tileSize = 256, store = 'memory', signal, range, scale = 0 }: ViewSettings = {},
   end: () => Promise<void> = async () => {},
 ): Promise<ImageView> {
   // Nothing is read for this. It gives the size of the result, and a wrong program fails here.
@@ -374,13 +422,16 @@ export async function viewOf(
   await file.open([program])
   const first = await connector(file.sources, file.main)(program)
   checkFlat(first)
-  const count = levelCount(first.image, tileSize)
+  const fixed = range ? range !== 'auto' : !!first.ranges
+  const { largest, count } = scale
+    ? levelsFor(first.image, scale, fixed)
+    : { largest: 0, count: levelCount(first.image, tileSize) }
   const { region, skip } = startOf(main.select.region, program.steps)
-  const sources = await levelsOf(file, program, { count, store, region })
+  const sources = await levelsOf(file, program, { count, store, region, largest })
   try {
-    const shown = await runOnLevels(program, file.main, sources, { count, skip })
-    const checks = first.checks?.length ? ['A view does not check the conditions of expect.'] : []
-    return await show(file, main, shown, sources, { tileSize, signal, notes: checks }, end)
+    const shown = await runOnLevels(program, file.main, sources, { count, skip, largest })
+    const notes = first.checks?.length ? ['A view does not check the conditions of expect.'] : []
+    return await show(file, main, shown, sources, { tileSize, signal, range, notes }, end)
   } catch (error) {
     await sources.release()
     throw error
@@ -396,10 +447,12 @@ async function show(
   {
     tileSize,
     signal,
+    range: wanted,
     notes: more,
   }: {
     readonly tileSize: number
     readonly signal: AbortSignal | undefined
+    readonly range: ViewSettings['range']
     readonly notes: readonly string[]
   },
   end: () => Promise<void>,
@@ -409,7 +462,7 @@ async function show(
   const results = shown.map(({ step }) => step)
   const smaller = results[levelWith(results, rangePixels)]
   if (!smaller) throw invalidInput('This image has no pixels')
-  const range = rangeOf(context, smaller)
+  const range = rangeOf(context, smaller, wanted)
   let displayed = Float64Array.of()
   const strips = sources.strips.map((image) =>
     probe(image, { x: 0, y: 0, width: image.width, height: Math.min(stripRows, image.height) }),
@@ -488,7 +541,8 @@ async function show(
   const area = sourceArea(whole.layout, wholeArea(whole.image))
   const { step: result } = full
   const { kind } = result.image
-  const gray = isGray(result)
+  // Colors that are measured, or that got a range, do not look as they are stored.
+  const ranged = isGray(result) || (kind === 'color' && (!!wanted || !result.ranges))
 
   type Level = (typeof levels)[number]
 
@@ -547,7 +601,7 @@ async function show(
       width,
       height,
       rgba: toRgba(paint(samples, displayed), shownChannels(step)),
-      ...(gray ? { range: blackAndWhite(step, low, high) } : {}),
+      ...(ranged ? { range: blackAndWhite(step, low, high) } : {}),
       pixels: () => samplesOf(step, samples, area),
     }
   }

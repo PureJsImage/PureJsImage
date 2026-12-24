@@ -1,6 +1,7 @@
 import { measurementBuild } from '../analysis/measurements/build-id.generated.ts'
 import { invalidInput } from '../errors.ts'
 import { normalizeOperationJsonObject, type OperationJsonObject } from '../json-value.ts'
+import { type DrawnPage, isDrawnPage, type PictureInput } from '../picture.ts'
 import type {
   FileFacts,
   FileResult,
@@ -11,10 +12,11 @@ import type {
   ResultOptions,
   SinkOptions,
 } from '../programs/types.ts'
+import type { ImageInput } from '../source.ts'
 import type { StepReport, TraceOptions } from '../view/trace.ts'
 import type { ImageView, ViewOptions } from '../view/view.ts'
 import { blocks, builtIn, type CustomBlocks, checkProgram, type ProgramStep } from './check.ts'
-import { OpenChoiceError } from './choice.ts'
+
 import { customDefinition } from './custom/block.ts'
 import { type Block, type BlockArguments, type BlockParameters, checkKeys } from './definitions.ts'
 import type { Host } from './host.ts'
@@ -23,7 +25,7 @@ import { type ChainValue, nestedProgram } from './nested.ts'
 import type { BlockMethods } from './options.ts'
 import { checkFileOptions, checkOutputs, isTableOutput, stepsFor } from './outputs.ts'
 import type { ProgramPlan } from './plan.ts'
-import { checkLook, type LookOptions, type LookPanel, stepsUpTo } from './results/look-options.ts'
+import type { LookOptions, LookPanel } from './results/look-options.ts'
 import type { ModelNumbers } from './results/model.ts'
 import { type ModelOptions, modelKeys } from './results/model-options.ts'
 import type { PixelsResult as Pixels } from './results/pixels.ts'
@@ -72,8 +74,8 @@ export interface Chain extends BlockMethods<Chain> {
   /** The exact samples of the last step in one typed array. */
   pixels(options?: ResultOptions): Promise<PixelsResult>
   /**
-   * One PNG with a small picture of every step, or one step at full size. It carries the program as
-   * text.
+   * One PNG with a small picture of every step, or one step at full size. With `sheet` after
+   * `compare`, one row for each place that changed. It carries the program as text.
    */
   look(options?: LookOptions & ResultOptions): Promise<LookResult>
   /** The outputs of the program, or the ones given here, all from one read. */
@@ -104,6 +106,7 @@ export interface Opening extends Chain, Promise<Chain> {}
 
 /** Everything that a chain knows. */
 export interface ChainState extends ChainValue {
+  readonly other?: (value: PictureInput<DrawnPage | ImageInput | string | URL>) => ChainValue
   /** Runs the results. It loads with the first one. */
   readonly host: () => Promise<Host>
   readonly blocks: ReadonlyMap<string, Block>
@@ -141,6 +144,21 @@ interface Asked {
   readonly want: Want
 }
 
+function picture(value: unknown): value is PictureInput<DrawnPage | ImageInput | string | URL> {
+  if (typeof value === 'string') return true
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    (isDrawnPage(value) ||
+      'file' in value ||
+      'read' in value ||
+      value instanceof Blob ||
+      value instanceof Uint8Array ||
+      value instanceof ArrayBuffer ||
+      value instanceof URL)
+  )
+}
+
 class Steps implements Omit<Chain, keyof BlockMethods<Chain>> {
   readonly #state: ChainState
   readonly #checked: readonly ProgramStep[]
@@ -156,6 +174,15 @@ class Steps implements Omit<Chain, keyof BlockMethods<Chain>> {
     return typeof value === 'object' && value !== null && #state in value ? value.#state : undefined
   }
 
+  static printed(chain: Steps): string {
+    const steps = chain.#checked
+    const names = ['source', ...steps.map(({ block }) => block)].join(' > ')
+    const calls = steps.some(({ definition }) => definition.table)
+      ? 'table()'
+      : 'file(), look() or pixels()'
+    return `Chain: ${names}. It has no result yet. Await ${calls} to get one.`
+  }
+
   #next(change: Partial<ChainState>): Chain {
     // Outputs belong to a finished program. A chain that goes on has other ones.
     const { outputs: _outputs, ...state } = this.#state
@@ -168,10 +195,18 @@ class Steps implements Omit<Chain, keyof BlockMethods<Chain>> {
       throw invalidInput(`Pass the parameters of ${block} as an object.`)
     let state: ChainState = this.#state
     const program = (id: string, value: unknown): unknown => {
-      const inner = Steps.stateOf(value)
+      const chain = Steps.stateOf(value)
+      const named =
+        typeof value === 'string' &&
+        (value === 'source' || this.#checked.some((step) => step.name === value))
+      const inner = chain ?? (!named && picture(value) ? state.other?.(value) : undefined)
       if (!inner) return value
       const { value: nested, inputs } = nestedProgram(state, id, inner)
-      state = { ...state, inputs, blocks: joined(state.blocks, inner.blocks) }
+      state = {
+        ...state,
+        inputs,
+        blocks: chain ? joined(state.blocks, chain.blocks) : state.blocks,
+      }
       return nested
     }
     const fields = customBlocks(state.blocks).get(block)?.parameters ?? fieldsOf(block)
@@ -215,10 +250,11 @@ class Steps implements Omit<Chain, keyof BlockMethods<Chain>> {
     try {
       return await work
     } catch (error) {
-      throw this.#suggested(error)
+      throw await this.#suggested(error)
     }
   }
-  #suggested(error: unknown) {
+  async #suggested(error: unknown) {
+    const { OpenChoiceError } = await import('./choice.ts')
     return error instanceof OpenChoiceError ? error.within(this.toJSON()) : error
   }
 
@@ -285,8 +321,9 @@ class Steps implements Omit<Chain, keyof BlockMethods<Chain>> {
   }
 
   async look(options: LookOptions & ResultOptions = {}): Promise<LookResult> {
-    checkKeys(options, ['panelSize', 'step', 'region', 'signal'], 'option')
+    checkKeys(options, ['panelSize', 'step', 'region', 'sheet', 'signal'], 'option')
     const { signal, step, ...want } = options
+    const { checkLook, stepsUpTo } = await import('./results/look-options.ts')
     checkLook(options)
     const steps = stepsUpTo(this.#checked, step)
     const single = step !== undefined || want.region !== undefined
@@ -376,7 +413,7 @@ class Steps implements Omit<Chain, keyof BlockMethods<Chain>> {
       const host = await this.#state.host()
       yield* host.trace(this.#request(), options)
     } catch (error) {
-      throw this.#suggested(error)
+      throw await this.#suggested(error)
     }
   }
 
@@ -445,6 +482,14 @@ function installMethods() {
           throw invalidInput(`There is no method ${name}(). Use ${callMeantBy(name)}.`)
         }),
       )
+  // console.log in Node.js asks for this. Without it a chain prints as "Steps {}".
+  Object.defineProperty(
+    Steps.prototype,
+    Symbol.for('nodejs.util.inspect.custom'),
+    method(function (this: Steps) {
+      return Steps.printed(this)
+    }),
+  )
   methodsReady = true
 }
 

@@ -5,14 +5,14 @@ import {
   validateImageDimensions,
   validateInputSize,
 } from '../limits.ts'
-import type { SizeMarker } from './jpeg2000-metadata.ts'
-import { parseCodestream, type ParsedCodestream } from './jpeg2000-packets.ts'
 import {
-  nativeGraySample,
   componentValueAt,
-  reconstructTile,
+  nativeGraySample,
   quantStep,
+  reconstructTile,
 } from './jpeg2000-decode.ts'
+import type { SizeMarker } from './jpeg2000-metadata.ts'
+import { type HtBlocks, type ParsedCodestream, parseCodestream } from './jpeg2000-packets.ts'
 
 export interface Jpeg2000LosslessQualification {
   readonly reversibleTransform: boolean
@@ -36,22 +36,20 @@ export const qualifyJpeg2000Codestream = (
     for (const component of tile.components) {
       if (!component.style.reversible) reversibleTransform = false
       if (component.quantization.style !== 0) unquantized = false
-      let sequentialStep = 0
       for (const resolution of component.resolutions) {
+        let sequentialStep = Math.max(0, 3 * resolution.level - 2)
         for (const band of resolution.bands) {
           const step = quantStep(component.quantization, sequentialStep, resolution.level)
-          if (component.quantization.style !== 1) sequentialStep += 1
+          sequentialStep += 1
           const magnitudeBits = component.quantization.guardBits + step.exponent - 1
           const codedMagnitudeBits = magnitudeBits + component.roiShift
-          for (const block of band.blocks) {
-            if (!block.included) continue
+          for (const block of band.blocks ?? []) {
             let codingPasses = 0
             for (const chunk of block.chunks) codingPasses += chunk.codingPasses
-            if (
-              codingPasses < expectedJpeg2000CodingPasses(codedMagnitudeBits, block.zeroBitPlanes)
-            ) {
-              completeCodingPasses = false
-            }
+            const required = expectedJpeg2000CodingPasses(codedMagnitudeBits, block.zeroBitPlanes)
+            // The first chunk of an HT block ends with its cleanup.
+            const coded = component.style.ht ? (block.chunks[0]?.codingPasses ?? 0) : codingPasses
+            if (coded < required) completeCodingPasses = false
           }
         }
       }
@@ -111,6 +109,8 @@ export const decodeJpeg2000NativeGrayFrame = (
        * with `message` at its SIZ marker, before any tile is read.
        */
       readonly requireLayout?: Jpeg2000GrayLayout
+      readonly requireHt?: 'ht' | 'rpcl'
+      readonly Ht?: HtBlocks
     }
   > = {},
 ): Jpeg2000NativeGrayFrame => {
@@ -125,7 +125,16 @@ export const decodeJpeg2000NativeGrayFrame = (
       ? {}
       : { requireReversible: options.requireBitPreserving }),
     ...(layout === undefined ? {} : { checkSize: (size: SizeMarker) => checkLayout(size, layout) }),
+    ...(options.Ht ? { Ht: options.Ht } : {}),
   })
+  if (options.requireHt) {
+    for (const tile of parsed.tiles) {
+      if (!tile.components[0]?.style.ht)
+        throw invalidInput('DICOM HTJ2K requires HT coding in every tile')
+      if (options.requireHt === 'rpcl' && tile.style.progression !== 2)
+        throw invalidInput('DICOM HTJ2K Lossless RPCL requires RPCL progression')
+    }
+  }
   const specification = parsed.size.components[0]
   if (parsed.size.components.length !== 1 || specification === undefined) {
     throw unsupportedOperation(

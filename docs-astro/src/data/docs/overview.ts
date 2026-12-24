@@ -1,4 +1,9 @@
 import type { Chapter } from './types.ts'
+import { workflows } from './workflows.ts'
+
+const finding = workflows.find(({ id }) => id === 'find-and-compare')
+/** Follows the name of a page about the calls that find and compare pictures. */
+export const upcoming = finding?.unreleased ? ' (unreleased)' : ''
 
 export const introduction: Chapter = {
   id: 'index',
@@ -40,11 +45,20 @@ await photo.autoOrient()
       title: 'Choose a starting point',
       text: 'For phone photos, apply the camera orientation before cropping. For upload limits, check the output bytes. A fixed quality setting gives different sizes for different pictures.',
       links: [
+        { href: '/docs/convert/', label: 'Convert any image with one call' },
+        { href: '/docs/blocks/', label: 'Find, count and measure objects' },
+        {
+          href: '/docs/find-and-compare/',
+          label: `Find a picture in files or PDFs, or see what changed${upcoming}`,
+        },
+        { href: '/pdf/', label: 'Turn a PDF page into a picture and text' },
+        { href: '/docs/api/inspect/', label: 'Find out what a file is' },
         { href: '/docs/orientation/', label: 'Fix a sideways photo' },
         { href: '/docs/compression/', label: 'Fit a JPEG into a byte limit' },
         { href: '/docs/transparency/', label: 'Avoid a black JPEG background' },
         { href: '/raw-pixels/', label: 'Work with Canvas or raw pixels' },
         { href: '/docs/science/', label: 'Read measurements from a scientific image' },
+        { href: '/docs/agents/#skill', label: 'Set up Codex, Claude Code or another agent' },
       ],
     },
     {

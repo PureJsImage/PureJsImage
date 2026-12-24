@@ -1,7 +1,7 @@
 # Find, measure and draw objects in any image
 
-`openImage` opens the files [`inspect`](inspect.md) reads. Chain steps to get a table, pixels or
-a file. Save the chain as JSON. These calls need version 0.29.0 or newer.
+Chain steps with `openImage` to get a table, pixels or a file. This example needs version
+0.29.0 or newer. Cleaning scanned pages, alignment and `findCopies` need a version after 0.29.0.
 
 ```js
 import { writeFile } from 'node:fs/promises'
@@ -58,8 +58,8 @@ Some files store numbers with a scale, an offset and a unit. Steps use the value
 `threshold({ above: 240 })` can mean 240 K. `stored: true` keeps the numbers. Samples that the file
 marks as missing or invalid are left out.
 
-When a file holds several images and none is chosen, the first result fails. The error lists them in
-`choices` with name, size and unit, and `suggested` is a program that runs.
+If a file needs a selection, the error lists `choices` and gives a program in `suggested`.
+Check the report for default selections.
 
 ## Blocks
 
@@ -67,6 +67,7 @@ When a file holds several images and none is chosen, the first result fails. The
 | --- | --- |
 | Choose a part | `region`, `component`, `resize`, `flip`, `rotate`, `project` |
 | Clean | `gray`, `blur`, `median`, `sharpen`, `subtractBackground` |
+| Clean [scanned pages](https://github.com/PureJsImage/PureJsImage/blob/main/docs/pages.md) | `straighten`, `rectify`, `evenLight`, `removeBorders`, `despeckle`, `pageFacts` |
 | Combine two images | `calculate`, `match`, `matchColor`, `mask` |
 | Find objects | `threshold`, `morphology`, `fillHoles`, `split` |
 | Measure | `objects`, `keep`, `statistics` |
@@ -87,7 +88,7 @@ The report says so. Without `keep`, gray gives 7 spots in the galaxy photo and
 | `table()` | Measurements with units. `rows()`, `column(name)` for its values, `columns` with the units, `toCSV()` and `toJSON()`. |
 | `file({ format, quality, maxBytes })` | A picture. PNG unless `format` or `accept` says otherwise. `maxBytes` lowers the JPEG or WebP quality until the file fits, or fails. With `sink`, the file goes there and the result has no `bytes`. |
 | `pixels()` | The exact samples in one typed array, or [numbers for a model](block-reference.md#numbers-for-a-model). |
-| `look()` | One PNG with a small labelled picture of every step. |
+| `look()` | One PNG with a small picture of every step, or of each change with `sheet: true`. |
 | `results({ name: { from, format } })` | Several files from one read, by name. Tables are written as `csv` or `json`. |
 | `explain()` | What will be read, how often and with how much memory. Reads the headers only. |
 
@@ -98,7 +99,7 @@ Each result has these fields:
 - `exact` is `false` when a smaller copy was measured, so counts and areas are estimates.
 - `changes` lists what the output no longer holds, such as units or alpha.
 
-Each call takes a `signal` that stops this result. The others go on.
+Each call takes a `signal` that stops this result only.
 
 ```js continued
 const { objects, outlined } = await spots
@@ -118,7 +119,7 @@ you pass `range: [black, white]`.
 
 ## Check a result
 
-Read the report before you trust a count. Without `keep`:
+Read the report before you trust a count:
 
 ```js continued
 console.log((await bright.table()).report)
@@ -168,7 +169,8 @@ await writeFile('spots.json', text)
 console.log((await run('galaxy.jpg', JSON.parse(text)).table()).rowCount) // 2
 ```
 
-The program holds the choices from `openImage`, the steps and the library version:
+Later versions run it too, with the same defaults. It holds the choices from `openImage`, the steps
+and the library version:
 
 ```json
 {
@@ -185,8 +187,8 @@ The program holds the choices from `openImage`, the steps and the library versio
 
 `outputs` in a program are what `results()` takes. `run(file, program).results()` makes them.
 
-`run` checks the whole program before it opens the file. File names, companions and limits are not
-saved. Pass them to `run`.
+`run` checks the whole program first. Pass file names, companions and limits to `run`. They are not
+saved.
 
 Name a step with `.as('smooth')` to use its image later. `outline({ on: 'smooth' })` draws on it.
 
@@ -199,8 +201,8 @@ npx purejsimage look spots.json galaxy.jpg check.png
 
 ## Measure many files
 
-`runMany` takes a folder, a list of files or the `File` objects of a page. It gives one table, with
-the file in the first column.
+`runMany` takes a folder, files, pictures from `findCopies` or a page's `File` objects.
+It gives one table. The first column is the file.
 
 ```js continued
 import { runMany } from 'purejsimage'

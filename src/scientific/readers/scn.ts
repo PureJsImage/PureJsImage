@@ -175,6 +175,7 @@ const imageDataset = (
 
 export const scnReader: ScientificReader = Object.freeze({
   descriptor: scnReaderDescriptor,
+  guide: { tileRows: 1024 },
   matchesHeader: isTiff,
   async probe(context: Readonly<ScientificOpenContext>) {
     throwIfAborted(context.signal)

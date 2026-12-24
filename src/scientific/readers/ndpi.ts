@@ -193,6 +193,8 @@ export const createNdpiReader = (limits: ImageLimitOptions = {}): ScientificRead
   const resolved = resolveLimits(limits)
   return Object.freeze({
     descriptor: ndpiReaderDescriptor,
+    // Each JPEG restart interval spans one eight-row MCU strip.
+    guide: { tileRows: 8 },
     matchesHeader: isTiff,
     async probe(context: Readonly<ScientificOpenContext>) {
       const header = await context.primary.source.read(0, 12, context)

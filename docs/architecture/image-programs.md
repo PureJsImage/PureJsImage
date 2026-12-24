@@ -1,7 +1,8 @@
 # Image programs: the next development cycle
 
 Status: approved on 21 December 2026 and being built on the branch `image-programs`. The
-[progress list](#progress) says what is finished.
+[progress list](#progress) says what is finished. [Find, compare and read](find-compare-read.md) is
+the cycle after it.
 Prototypes and measurements behind it are listed in [the evidence](image-programs-evidence.md).
 It extends [convert](convert.md) and [blocks](blocks.md), and lists every approved point it would
 change under [Changes to approved plans](#changes-to-approved-plans).
@@ -531,6 +532,7 @@ header twice.
 | `ALPHA_FLATTENED` | Transparency was filled |
 | `FRAMES_DROPPED`, `PLANES_DROPPED`, `DATASETS_DROPPED` | The file holds more than the output |
 | `PICTURES_DROPPED` | A gain map, a second picture or the smaller sizes of an icon were left out |
+| `PARTS_NOT_DRAWN` | Effects, blending or inks of a PSD were left out |
 | `UNITS_DROPPED`, `POSITION_DROPPED` | Pixel size, map position or no-data value was left out |
 | `METADATA_DROPPED`, `METADATA_NOT_CHECKED` | EXIF, ICC and XMP. "Not checked" is used until every codec can say what it holds |
 | `LEVEL_USED`, `QUALITY_CHOSEN`, `TURNED` | What `convert` decided |

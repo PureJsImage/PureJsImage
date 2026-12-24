@@ -1,0 +1,102 @@
+name: Find, compare and view
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '41 5 * * 3'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: locate, findCopies, compare and openView
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Checkout pinned Imazen codec corpus
+        uses: actions/checkout@v7
+        with:
+          repository: imazen/codec-corpus
+          ref: 28205bbc5cf40364d012c462240ba28143373d67
+          path: .tmp/image-relations/codec-corpus
+          sparse-checkout: |
+            CID22
+            clic2025
+            gb82
+            gb82-sc
+            kadid10k
+            qoi-benchmark
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --workspaces=false
+
+      - name: Restore the public files
+        id: files
+        uses: actions/cache/restore@v6
+        with:
+          path: .tmp/image-relations/files
+          key: image-relations-${{ hashFiles('benchmark/image-relations/check/sources.json') }}
+
+      # The script checks the hash of a restored file and downloads the missing ones.
+      - name: Download the public files
+        run: node benchmark/image-relations/check/fetch.ts
+
+      - name: Save the public files
+        if: steps.files.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: .tmp/image-relations/files
+          key: ${{ steps.files.outputs.cache-primary-key }}
+
+      - name: Compare with the recorded numbers
+        run: node benchmark/image-relations/check.ts --jobs 4 --out "$RUNNER_TEMP/image-relations.json"
+
+      - name: Write job summary
+        if: always()
+        run: |
+          node --input-type=module -e '
+            import { existsSync, readFileSync } from "node:fs";
+            const path = process.env.RUNNER_TEMP + "/image-relations.json";
+            console.log("## Find, compare and view");
+            if (!existsSync(path)) {
+              console.log("The job stopped before the report was written.");
+              process.exit(0);
+            }
+            const { rows, worse, better, errors, seconds } = JSON.parse(readFileSync(path, "utf8"));
+            const cell = ({ asked, right, wrong }) => `${right} of ${asked} | ${wrong}`;
+            console.log("| Question | Right | Wrong | Set aside: right | Wrong |");
+            console.log("| --- | ---: | ---: | ---: | ---: |");
+            for (const [row, { open, held }] of Object.entries(rows))
+              console.log(`| ${row} | ${cell(open)} | ${cell(held)} |`);
+            console.log(`\n${seconds} seconds.`);
+            for (const line of worse) console.log(`- Worse: ${line}`);
+            for (const line of better) console.log(`- Better: ${line}`);
+            for (const { id } of errors) console.log(`- Failed: ${id}`);
+          ' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload every miss
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: image-relations-report
+          path: ${{ runner.temp }}/image-relations.json
+          if-no-files-found: warn
+          retention-days: 30

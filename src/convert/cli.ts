@@ -3,11 +3,13 @@ import { endingOf, endings, formatsOf } from '../cli/files.ts'
 import { ImageError, invalidInput } from '../errors.ts'
 import {
   atArgument,
+  channelArgument,
   cliMessage,
   commandInput,
   indexArgument,
   inspectionOptions,
   pair,
+  readerChoice,
   regionArgument,
 } from '../inspect/cli.ts'
 import { fileInfo } from '../inspect/node-input.ts'
@@ -27,6 +29,8 @@ const string = { type: 'string' } as const
 const options = {
   reader: string,
   limits: string,
+  fonts: string,
+  page: string,
   dataset: string,
   axes: string,
   at: { type: 'string', multiple: true },
@@ -53,8 +57,8 @@ const options = {
 } as const
 
 const numbers = {
+  page: 'page',
   dataset: 'dataset',
-  channel: 'channel',
   component: 'component',
   frame: 'frame',
   width: 'width',
@@ -85,7 +89,8 @@ function readRecipe(
     const value = values[flag as keyof typeof numbers]
     if (value !== undefined) fields[field] = indexArgument(value, `--${flag}`)
   }
-  const { axes, at, region, range, accept } = values
+  const { axes, at, region, range, accept, channel } = values
+  if (channel !== undefined) fields.channel = channelArgument(channel)
   for (const field of [
     'kind',
     'stored',
@@ -97,14 +102,7 @@ function readRecipe(
   ] as const)
     fields[field] = values[field]
   if (axes !== undefined) fields.axes = pair(axes, 'axes')
-  if (at) {
-    const whole = (value: string) => value.endsWith('=all')
-    const colors = at.filter(whole).map((value) => [value.slice(0, -'=all'.length), 'all'])
-    fields.at = {
-      ...atArgument(at.filter((value) => !whole(value))),
-      ...Object.fromEntries(colors),
-    }
-  }
+  if (at) fields.at = atArgument(at, true)
   if (region !== undefined) fields.region = regionArgument(region)
   if (range !== undefined)
     fields.range = range === 'auto' ? range : pair(range, 'range').map(Number)
@@ -150,19 +148,32 @@ export async function convertCommand(args: string[], signal: AbortSignal) {
     throw invalidInput('Use purejsimage convert INPUT OUTPUT [options].')
   if (output.length > 1024) throw invalidInput('Choose a shorter output name.')
   try {
-    const recipe = readRecipe(values, formatsOf(output)?.[0])
-    if (recipe.format) checkName(output, recipe.format)
+    const requested = readRecipe(values, formatsOf(output)?.[0])
+    if (requested.format) checkName(output, requested.format)
     if (await fileInfo(output))
       throw invalidInput('The output file exists already. Choose a new name.')
     // The recipe names the dataset.
-    const { dataset: _dataset, ...flags } = values
-    const options = await inspectionOptions(flags, signal)
+    const selection = await inspectionOptions(values, signal)
+    const { dataset: _dataset, page: _page, ...settings } = selection
+    const { commandPage } = await import('../cli/pdf.ts')
+    const source = commandInput(input)
+    const page = await commandPage(
+      source,
+      selection,
+      values.fonts,
+      undefined,
+      requested.region || requested.height ? undefined : requested.width,
+    )
+    const file = page?.drawn ?? source
+    const { page: _number, ...drawn } = requested
+    const { reader: _reader, ...rest } = settings
+    const recipe = page ? drawn : requested
+    const options = page ? rest : settings
     if (recipe.format && !isPictureFormat(recipe.format)) {
-      const file = commandInput(input)
       const facts = await convertToDisk(file, output, recipe, options)
       return { schemaVersion: 1, output, ...facts }
     }
-    const { bytes, ...facts } = await convert(commandInput(input), recipe, options)
+    const { bytes, ...facts } = await convert(file, recipe, options)
     checkName(output, facts.mimeType.slice('image/'.length))
     await writeNewFiles([{ path: output, data: bytes }], signal)
     return { schemaVersion: 1, output, ...facts }
@@ -178,6 +189,8 @@ export async function convertCommand(args: string[], signal: AbortSignal) {
         ...(suggested ? { suggested } : {}),
       }
     }
+    const choice = readerChoice(error)
+    if (choice) return choice
     if (error instanceof ImageError) throw new ImageError(error.code, flagMessage(error.message))
     throw error
   }

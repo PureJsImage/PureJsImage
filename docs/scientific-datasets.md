@@ -163,7 +163,7 @@ shift-and-deposit and Fourier phase-flip method from Küçükoğlu et al. (2026)
 
 ### Scientific readers
 
-Import the **138 scientific readers** from `purejsimage/scientific/readers/*`. The [format table](formats.md#supported-formats) lists them by field.
+Import the **140 scientific readers** from `purejsimage/scientific/readers/*`. The [format table](formats.md#supported-formats) lists them by field.
 
 Find imports and supported variants in the [scientific format reference](https://purejsimage.com/scientific-formats/), the [API reference](https://purejsimage.com/api/#scientific), and the machine-readable [capability manifest](../capabilities/manifest.json).
 

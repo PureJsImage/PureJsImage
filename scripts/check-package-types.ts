@@ -404,6 +404,8 @@ try {
     'dist/analysis/four-d-stem.js',
     'dist/inspect/index.js',
     'dist/inspect/node.js',
+    'dist/pdf-pages/index.js',
+    'dist/pdf-pages/node.js',
     'dist/blocks/index.js',
     'dist/blocks/node.js',
     'dist/convert/index.js',
@@ -461,6 +463,7 @@ try {
     './filters',
     './rgba',
     './svg',
+    './pdf-pages',
     './smart-crop',
     './encode-to-size',
     './variants',
@@ -784,10 +787,21 @@ export { createFourDStemAnalysisBundle, fourDStemOperationParameters, scanDiffra
 export type { DetectorRoi, FourDStemAxisRoles, NavigationRoi } from 'purejsimage/analysis/4d-stem'
 export { inspect } from 'purejsimage/inspect'
 export { inspect as inspectPath } from 'purejsimage/inspect/node'
+import { openPdfPages, type DrawnPage } from 'purejsimage/pdf-pages'
+export async function drawPage(file: string | File) {
+  const paper = await openPdfPages(file)
+  const page: DrawnPage = await paper.draw(1, { width: 1200 })
+  paper.close()
+  await openImage(page).compare({ with: page }).table()
+  await (await openView(page)).close()
+  return convert(page, { format: 'png' })
+}
 import { defineBlock, describeBlocks, openImage, run, StepError } from 'purejsimage/blocks'
 import type { Chain, FileResult, Opening, Program, ProgramPlan, Step, Table, TableRow } from 'purejsimage/blocks'
 export { openImage as openBlocksPath, run as runBlocksPath } from 'purejsimage/blocks/node'
 export { openImage as openRootImage, run as runRootProgram } from 'purejsimage'
+import { openView } from 'purejsimage'
+import type { FilePosition, OpenView, OpenViewOptions, ViewPicture } from 'purejsimage'
 import { ChoiceError, convert, convertMany, explainConvert } from 'purejsimage/convert'
 import type { ConvertFacts, ConvertPlan, ConvertRecipe, ConvertResult } from 'purejsimage/convert'
 import { createTools } from 'purejsimage/tools'
@@ -874,6 +888,15 @@ export const convertPhotos = async (file: File) => {
   // @ts-expect-error There is no such format.
   await convert(file, { format: 'jpg' })
   return [one.bytes, plan.recipe, small.changes] as const
+}
+const forModel: OpenViewOptions = { for: 'claude', at: { z: 3 } }
+export const lookClosely = async (file: File): Promise<FilePosition> => {
+  const view: OpenView = await openView(file, forModel)
+  const part: ViewPicture = await view.zoom({ x: 0, y: 0, width: 100, height: 100 })
+  for await (const { bytes } of view.tiles({ maxTiles: 4 })) part.bytes.set(bytes.subarray(0, 1))
+  // @ts-expect-error A part needs four numbers.
+  await view.zoom({ x: 0, y: 0 })
+  return part.toFile(12, 7)
 }
 export const nextRecipe = (error: unknown): ConvertRecipe | undefined =>
   error instanceof ChoiceError ? error.suggested : undefined

@@ -1,5 +1,6 @@
 import type { AbortOptions } from '../abort.ts'
 import { combineAbortSignals, throwIfAborted } from '../abort.ts'
+import type { asPicture, PictureOf } from '../codec.ts'
 import { failureCode, invalidInput, limitExceeded, unsupportedFormat } from '../errors.ts'
 import type { EvidenceContext } from '../evidence.ts'
 import {
@@ -177,6 +178,8 @@ export interface ScientificDocument {
   readonly datasets: readonly ScientificDatasetSummary[]
   openDataset(id: string, options?: Readonly<AbortOptions>): Promise<ScientificDataset>
   close?(): void | Promise<void>
+  /** @internal */
+  readonly [asPicture]?: PictureOf | undefined
 }
 
 const datasetIdentities = new WeakMap<ScientificDataset, ScientificDatasetIdentity>()
@@ -285,6 +288,18 @@ export const imageReader: unique symbol = Symbol('imageReader')
 
 /** Executable reader code kept separate from its JSON-safe descriptor. */
 export interface ScientificReader {
+  /** @internal Advice for inspection reports. */
+  readonly guide?: import('../inspect/discover.ts').ReaderGuide
+  /** @internal Use all values for the preview range when they fit. */
+  readonly fullRange?: boolean
+  /** @internal Choose between the stored samples and the picture codec. */
+  readonly openPicture?: (
+    context: ScientificOpenContext,
+    header: Uint8Array,
+    state: import('../inspect/discover.ts').Discovery,
+    open: () => Promise<ScientificDocument>,
+    codec?: import('../codec.ts').ImageCodec,
+  ) => Promise<import('../inspect/discover.ts').Opened>
   readonly descriptor: ScientificReaderDescriptor
   /**
    * Optional rejection test on the first 512 bytes (or the entire shorter file).

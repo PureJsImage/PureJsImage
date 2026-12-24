@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process'
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import sharp from 'sharp'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { blocksCommand } from '../src/blocks/cli/blocks.ts'
 import { lookCommand } from '../src/blocks/cli/look.ts'
@@ -12,6 +13,7 @@ import { commandHelp, commandList, commandOf, runsProgram } from '../src/cli/hel
 import { convertCommand } from '../src/convert/cli.ts'
 import { selectionCommand } from '../src/inspect/action-cli.ts'
 import { scanCommand } from '../src/inspect/scan-cli.ts'
+import { twoPages } from './helpers/pdf.ts'
 import { pixels } from './helpers/second-image.ts'
 
 const { signal } = new AbortController()
@@ -121,6 +123,47 @@ describe('commands for programs', () => {
     expect(each).toMatchObject({ rowCount: 6 })
   })
 
+  it('takes a page of a PDF in place of the figure in the program', async () => {
+    const figure = { version: 1, open: { dataset: 0 }, steps: [{ statistics: {} }] }
+    await writeFile(at('figure.json'), JSON.stringify(figure))
+    await writeFile(at('two.pdf'), twoPages())
+    const page = await run('figure.json', at('two.pdf'), '--page', '2')
+    expect(page).toMatchObject({ program: { open: { page: 2 } } })
+    expect(page).not.toHaveProperty('program.open.dataset')
+    const looked = await lookCommand(
+      [at('figure.json'), at('two.pdf'), at('page.png'), '--page', '2'],
+      signal,
+    )
+    expect(looked).toMatchObject({ output: at('page.png') })
+    await expect(
+      compareCommand([at('two.pdf'), at('two.pdf'), '--page', '2'], signal),
+    ).resolves.toMatchObject({ different: 0 })
+  })
+
+  it('names flags in the notes of copies and gives the version of the JSON', async () => {
+    await mkdir(at('same'))
+    for (const name of ['a', 'b', 'c']) await writeFile(at(`same/${name}.pgm`), pgm(5))
+    const asked = start('copies', at('same'), '--of', at('same/a.pgm'), '--max-checks', '1')
+    expect(JSON.parse(asked.stdout)).toMatchObject({
+      schemaVersion: 1,
+      notes: [
+        expect.stringContaining('Set --max-checks to 3 to check more'),
+        expect.stringContaining('Use --sheet NEW.png'),
+      ],
+    })
+    const found = start('locate', at('two.pgm'), at('twelve.pgm'))
+    expect(JSON.parse(found.stdout)).toMatchObject({
+      schemaVersion: 1,
+      answer: 'unclear',
+      reason: expect.stringMatching(/ Use --sheet NEW\.png to check this by eye\.$/u),
+    })
+    const sheet = at('found.png')
+    const seen = start('locate', at('two.pgm'), at('twelve.pgm'), '--sheet', sheet)
+    expect(JSON.parse(seen.stdout)).toMatchObject({ answer: 'unclear', sheet })
+    expect(JSON.parse(seen.stdout).reason).not.toContain('--sheet')
+    await pixels({ data: new Uint8Array(await readFile(sheet)), steps: [] })
+  })
+
   it('draws every step', async () => {
     const output = at('look.png')
     const look = (...args: string[]) =>
@@ -188,8 +231,8 @@ describe('commands for programs', () => {
 
   it('lists the commands in short lines, and the flags of one command', () => {
     const { commands } = commandList()
-    const first = ['inspect', 'look', 'convert', 'run', 'compare', 'blocks']
-    expect(commands.slice(0, 6).map((line) => line.split(' ')[0])).toEqual(first)
+    const first = 'inspect view text look convert run copies locate compare blocks'.split(' ')
+    expect(commands.slice(0, first.length).map((line) => line.split(' ')[0])).toEqual(first)
     for (const line of commands) expect(line.length).toBeLessThan(90)
     expect(commandHelp('run').commands.filter((line) => line.includes('--plan'))).toHaveLength(2)
     expect(commandHelp('run').commands[0]).toMatch(/^run PROGRAM\.json/u)
@@ -242,11 +285,73 @@ describe('compare command', () => {
     expect(await readdir(folder)).toEqual(['difference.png'])
   })
 
+  it('says which of the two pictures is darker', async () => {
+    const page = await sharp({
+      create: { width: 160, height: 160, channels: 3, background: '#f0f0f0' },
+    })
+      .composite([
+        {
+          input: { create: { width: 90, height: 60, channels: 3, background: '#303030' } },
+          left: 40,
+          top: 50,
+        },
+      ])
+      .png()
+      .toBuffer()
+    const [first, second] = [join(folder, 'first.png'), join(folder, 'second.png')]
+    await writeFile(first, page)
+    await writeFile(second, await sharp(page).linear(0.7, 10).png().toBuffer())
+    const { report } = await run(first, second)
+    expect(report).toContain(
+      'The second picture is darker than the first, and it has less contrast',
+    )
+    expect(report).toContain('Use --tolerance 0 to count every difference')
+  })
+
+  it('shows the places on a sheet, and gives the position of the pictures once', async () => {
+    const small = join(folder, 'edited.jpg')
+    const photo = 'docs-astro/public/demo-data/app/before.png'
+    await sharp('docs-astro/public/demo-data/app/after.png').resize(480).jpeg().toFile(small)
+    const plain = await run(photo, small, '--align', 'auto')
+    expect(plain).toMatchObject({ scale: expect.any(Number), noise: expect.any(Number) })
+    const [first, ...others] = 'changes' in plain ? (plain.changes ?? []) : []
+    expect(others).toHaveLength(2)
+    expect(Object.keys(first ?? {})).toEqual([
+      ...['x', 'y', 'width', 'height', 'different', 'mean', 'largest', 'ciede2000'],
+      ...['withX', 'withY', 'withWidth', 'withHeight'],
+    ])
+    expect(plain.report).toContain('of the second picture')
+    expect(plain.report).toMatch(/\nUse --sheet NEW\.png to check this by eye\.$/u)
+    const sheet = join(folder, 'sheet.png')
+    const { report, ...seen } = await run(photo, small, '--align', 'auto', '--sheet', sheet)
+    expect(seen).toMatchObject({ changes: [first, ...others], sheet })
+    expect(report).not.toContain('sheet')
+    expect((await sharp(sheet).metadata()).format).toBe('png')
+    await expect(run(photo, small, '--sheet', sheet)).rejects.toThrow('exists already')
+    await expect(run(photo, small, '--sheet', 'a.jpg')).rejects.toThrow('for --sheet')
+    const both = join(folder, 'both.png')
+    await expect(run(photo, small, '--sheet', both, '--output', both)).rejects.toThrow('two names')
+  })
+
   it('compares one selected part, and gives no rectangles for equal images', async () => {
     const equal = { different: 0, mean: 0, largest: 0, similarity: 1, notes: [] }
     const facts = await run(before, after, '--region', '0,30,50,42')
     expect(facts).toMatchObject({ x: 0, y: 30, width: 50, height: 42, ...equal })
     expect(facts).not.toHaveProperty('changes')
+  })
+
+  it('lines up a smaller copy, and takes a tolerance', async () => {
+    const small = join(folder, 'small.png')
+    const photo = 'docs-astro/public/demo-data/app/harbor.png'
+    await convertCommand([photo, small, '--width', '480'], signal)
+    await expect(run(photo, small)).rejects.toThrow('align')
+    const facts = await run(photo, small, '--align', 'auto')
+    expect(facts).toMatchObject({ similarity: expect.closeTo(1, 1) })
+    expect(facts).not.toHaveProperty('changes')
+    const loose = await run(before, after, '--tolerance', '255')
+    expect(loose).toMatchObject({ different: 0 })
+    await expect(run(before, after, '--align', 'yes')).rejects.toThrow('Use --align auto')
+    await expect(run(before, after, '--tolerance', 'few')).rejects.toThrow('--tolerance')
   })
 
   it('says what it needs', async () => {

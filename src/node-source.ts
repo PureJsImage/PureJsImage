@@ -5,6 +5,7 @@ import { throwIfAborted } from './abort.ts'
 import { invalidInput, truncatedInput } from './errors.ts'
 import type { ImageLimits } from './limits.ts'
 import { validateInputSize } from './limits.ts'
+import { forgottenFiles } from './open-files.ts'
 import {
   BufferedSource,
   createImageSource as createPortableImageSource,
@@ -132,6 +133,7 @@ export class FileSource implements ImageSource {
     if (this.#sessions !== 0 || !this.#handle) return
     const handle = this.#handle
     this.#handle = undefined
+    forgottenFiles.unregister(this)
     await (await handle).close()
   }
 
@@ -150,7 +152,10 @@ export class FileSource implements ImageSource {
 
   async #sharedHandle(): Promise<FileHandle> {
     // Publish the pending open before yielding so concurrent readers share one descriptor.
-    this.#handle ??= this.#openHandle()
+    this.#handle ??= this.#openHandle().then((opened) => {
+      forgottenFiles.register(this, opened, this)
+      return opened
+    })
     const handle = this.#handle
     try {
       return await handle

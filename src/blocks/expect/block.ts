@@ -14,7 +14,6 @@ export const expect = {
     { objects: {} },
     { expect: { rows: { min: 1 }, marked: { max: 60 } } },
   ],
-  load: () => import('./kernel.ts'),
 } as const satisfies BlockDefinition
 
 export const text = {

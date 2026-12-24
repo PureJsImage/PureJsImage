@@ -4,7 +4,7 @@ import { readTiffDocument, TiffEncodedCacheSource } from '../../codecs/tiff-read
 import { isTiff } from '../../codecs/tiff-signature.ts'
 import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import { type GeoTiffKey, type GeoTiffProfile, openGeoTiffDirectory } from '../../geotiff.ts'
-import { storedUnit } from '../../netcdf/cf.ts'
+import { storedUnit } from '../../netcdf/stored-unit.ts'
 import {
   type RasterBlock,
   type RasterDecoder,
@@ -52,6 +52,7 @@ import {
   normalizeScientificMetadataObject,
   normalizeScientificPlaneReadRequest,
 } from '../dataset.ts'
+import { tiffPicture } from '../formats/tiff-picture.ts'
 import { storageCounter } from '../plane-storage.ts'
 import type {
   ScientificDocument,
@@ -1310,6 +1311,7 @@ const createDocument = async (
       ? context.primary.source
       : new TiffEncodedCacheSource(context.primary.source)
   const document = await readTiffDocument(source, {
+    maxFrames: 16_384,
     ...(options.limits ?? {}),
     ...(context.signal === undefined ? {} : { signal: context.signal }),
   })
@@ -1490,6 +1492,7 @@ const createDocument = async (
 export const createTiffReader = (options: Readonly<TiffReaderOptions> = {}): ScientificReader =>
   Object.freeze({
     descriptor: tiffReaderDescriptor,
+    openPicture: tiffPicture,
     matchesHeader: isTiff,
     async probe(context: Readonly<ScientificOpenContext>) {
       throwIfAborted(context.signal)

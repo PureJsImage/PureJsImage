@@ -38,6 +38,8 @@ test('links the homepage examples to recipes, task search and format support', a
   await page.goto('/homepage.html')
 
   await expect(page.locator('.home-hero a[href="/docs/"]')).toBeVisible()
+  await expect(page.locator('.home-hero a[href="/docs/agents/#skill"]')).toBeVisible()
+  await expect(page.locator('.home-hero a[href="/pdf/"]')).toBeVisible()
   await expect(page.locator('.thumbnail-example a[href="/docs/agents.md"]')).toBeVisible()
   await expect(page.locator('#real-files a[href="/demo/#demo-example-title"]')).toBeVisible()
   await expect(page.locator('.upload-example a[href="/recipes/upload.md"]')).toBeVisible()
@@ -63,14 +65,18 @@ test('links the homepage examples to recipes, task search and format support', a
     'The same library reads microscopy, astronomy and satellite data in the browser.',
   )
   await expect(page.locator('.home-hero a[href="#real-files"]')).toBeVisible()
+  const tools = page.getByRole('navigation', { name: 'Tools for one task' }).getByRole('link')
+  await expect(tools).toHaveText([/^Inspect/, /^Convert/, /^Find/, /^Compare/, /^View/])
   expect(
     await page
       .locator('main > section')
       .evaluateAll((sections) =>
-        sections.slice(1, 6).map((section) => section.id || section.className),
+        sections.slice(1, 8).map((section) => section.id || section.className),
       ),
   ).toEqual([
     'old-faithful',
+    'find-example',
+    'agent-test',
     'real-files',
     'measure-heights',
     'features',
@@ -129,6 +135,9 @@ test('links the homepage examples to recipes, task search and format support', a
   )
 
   await page.setViewportSize({ width: 390, height: 844 })
+  // The five tasks are on the first screen of a phone.
+  await page.evaluate(() => window.scrollTo(0, 0))
+  await expect(tools.last()).toBeInViewport({ ratio: 1 })
   const metricBoxes = await page.locator('.headline-metrics > div').evaluateAll((metrics) =>
     metrics.map((metric) => {
       const bounds = metric.getBoundingClientRect()

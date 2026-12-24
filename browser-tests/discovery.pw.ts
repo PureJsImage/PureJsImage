@@ -7,7 +7,7 @@ import { integrations } from '../docs-astro/src/data/integrations.ts'
 test('the homepage loads the YouTube story only on request', async ({ page }) => {
   const playlist = 'https://www.youtube.com/playlist?list=PLBcQMC3bJffc'
   const requests: string[] = []
-  await page.route(/https:\/\/(?:www\.youtube(?:-nocookie)?\.com|i\.ytimg\.com)\//, (route) => {
+  await page.route(/^https:\/\/(?:www\.youtube(?:-nocookie)?\.com|i\.ytimg\.com)\//, (route) => {
     requests.push(route.request().url())
     return route.fulfill({ contentType: 'text/html', body: '' })
   })
@@ -359,6 +359,10 @@ test('finds solutions from symptoms, method names and limit options on a guide',
     ['Sharp', '/guides/migrate-from-sharp/'],
     ['jpeg()', '/docs/api/jpeg/'],
     ['WebP to PNG', '/demo/'],
+    ['Codex', '/docs/agents/#skill'],
+    ['Claude Code', '/docs/agents/#skill'],
+    ['CLAUDE.md', '/docs/agents/#skill'],
+    ['agent skills', '/docs/agents/#skill'],
   ] as const) {
     await dialog.getByRole('searchbox').fill(query)
     await expect(dialog.getByRole('link').first(), query).toHaveAttribute(

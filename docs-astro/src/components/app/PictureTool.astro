@@ -1,0 +1,142 @@
+---
+import SiteLayout from '../../layouts/SiteLayout.astro'
+import '../../styles/image-app.css'
+import '../../styles/picture-tool.css'
+import { entryLimit } from '../../../../src/copies/types.ts'
+
+interface Props {
+  mode: 'view' | 'compare' | 'copies'
+}
+const { mode } = Astro.props
+const view = mode === 'view'
+const copies = mode === 'copies'
+const most = entryLimit({}).toLocaleString('en-US')
+// The same text for every visitor. It never holds a name or anything else of an opened file.
+const prompt = copies
+  ? 'Check the installed PureJsImage guide. Find the copies among the pictures in the folder I name, also inside its PDFs. Save a sheet that shows each group. List the files you couldn’t check. Leave the originals alone.'
+  : view
+    ? 'Check the installed PureJsImage guide. Look at the picture I name at the size that your model gets. Zoom in before you read small text or codes. Give each place in pixels of the original file, and say what you couldn’t read.'
+    : 'Check the installed PureJsImage guide. Line up the two pictures I name and compare them. Save a sheet that shows each changed place before and after. List the pixel boxes, and say what the comparison can miss.'
+const title = copies ? 'Find copies' : view ? 'What a model sees' : 'What changed'
+const description = copies
+  ? 'Find duplicate photos, crops and pictures in PDFs, PSDs and TIFFs. Search a folder for one picture and save the results as CSV or JSON. No uploads.'
+  : view
+    ? 'Preview an image at Claude or GPT size. See the estimated tokens, zoom in to read small details and save both pictures in your browser.'
+    : 'Line up two images, pages, frames or layers in your browser. See where pixels changed, skip areas and save the difference as PNG and the numbers as CSV.'
+---
+<SiteLayout title={`${title} | ${copies ? 'Search a folder for duplicate pictures' : view ? 'Preview an image for Claude or GPT' : 'Compare two images'} | PureJsImage`}
+  description={description} current={mode+'/'} canonical={`https://purejsimage.com/${mode}/`}
+  markdownPath={`/${mode}.md`} analytics={false}>
+  <main class="container picture-tool" id="main" data-mode={mode}>
+    <h1>{title}</h1>
+    <section class="quick-answer" aria-labelledby="quick-answer-title">
+      <h2 id="quick-answer-title">Quick Answer</h2>
+      <p>{copies ? 'Drop a folder to group copies, even if someone cropped, turned or resized them. Add one picture to find where it appears.' : view ? 'See the picture you can send to a model and how much detail it loses. Click or drag on the overview to read a small part at full resolution. No model runs here.' : 'Line up two pictures and see which edits stand out after resizing or compression. You can also choose two scans, layers or frames from one file.'} Your files stay in your browser.</p>
+    </section>
+    <noscript>Turn on JavaScript to open pictures in this browser.</noscript>
+    <section class="app pictures" aria-label={title}>
+      <fieldset id="controls">
+        {copies ? <>
+          <div class="line" id="drop">
+            <input hidden type="file" multiple id="files" aria-label="Files" />
+            <input hidden type="file" multiple webkitdirectory id="folder" aria-label="Folder" />
+            <button class="primary" id="directory">Choose folder</button>
+            <button id="choose">Choose files</button>
+            <span>or drop them here</span>
+            <button id="sample"><img width="44" height="30" alt="" src="/demo-data/app/galaxy-thumb.webp" />Try seven files</button>
+          </div>
+          <div class="line" id="questions">
+            <button aria-pressed="true" id="groups">Which of these are copies?</button>
+            <button aria-pressed="false" id="locate">Where does this picture occur?</button>
+          </div>
+          <div class="line" id="query">
+            <input hidden type="file" id="of" aria-label="Picture to find" />
+            <button id="ask">Choose picture</button><span id="needle">or drop one picture here</span>
+            <button hidden id="crop">Find the sample crop</button>
+          </div>
+          <button hidden id="run">Try again</button>
+        </> : <>
+        <div class="line" id="drop">
+          <input class="visually-hidden" tabindex="-1" type="file" id="files" aria-label="Choose files" multiple={!view} />
+          <button class="primary" id="choose">{view?'Choose a file':'Choose files'}</button>
+          <span>{view?'or drop a file here':'or drop one or two files here'}</span>
+          <button id="sample"><img width="48" height="30" src="/demo-data/app/before.png" alt="" />Try the harbor sample</button>
+          {!view && <button id="jpeg"><img width="48" height="30" src="/demo-data/app/after-small.jpg" alt="" />Try a 60% JPEG copy</button>}
+        </div>
+        <div class="line" id="settings">
+          {view ? <label>Model <select id="model">
+            <option value="claude">Claude (all models)</option>
+            <option value="claude-opus-5-6">Claude Opus 5.6</option>
+            <option value="gpt">GPT (high detail)</option>
+          </select></label> :
+          <>
+            <label><input id="align" type="checkbox" checked /> Line up automatically</label>
+            <label>Tolerance <select id="mode">
+              <option value="auto">Automatic</option>
+              <option value="exact">Every difference</option>
+              <option value="fixed">Fixed</option>
+            </select></label>
+            <label hidden id="fixed">Allow per channel <input type="number" min="0" step="any" required value="0" id="tolerance" /></label>
+          </>}
+          <button id="run" hidden>{view?'Show overview':'Compare'}</button>
+        </div>
+        </>}
+        <div id="addresses"></div>
+      </fieldset>
+      <div class="line" id="progress">
+        <progress hidden aria-label="Working"></progress>
+        <span id="message" role="status"></span>
+        <span id="missed-drop" role="status"></span>
+        <span id="seconds" aria-hidden="true"></span>
+        <button hidden id="stop">Stop</button>
+        <button hidden id="without">Compare without alignment</button>
+      </div>
+      <details hidden id="technical">
+        <summary>Error details</summary>
+        <p id="original"></p>
+      </details>
+      <div id="answer" hidden>
+        <div id="summary" aria-live="polite"></div>
+        <div id="panels"></div>
+        <div id="places"></div>
+        {!copies && <form id="box" class="line">
+          {['X','Y','Width','Height'].map((label,i)=><label>{label} <input type="number" required min={i<2?0:1} id={label.toLowerCase()} /></label>)}
+          <button class="primary">{view?'Show part':'Skip area'}</button>
+        </form>}
+        <div id="skips" class="line"></div>
+        <div id="report"></div>
+        <details>
+          <summary>Run this in Node.js</summary>
+          <p>Use the files in your current folder. This needs a version after 0.29.0.</p>
+          {copies && <p>Put the files in the folder shown below. Keep the picture to find beside it. Both read up to {most} pictures per file. Set <code>--max-entries</code> or <code>maxEntriesPerFile</code> to read more.</p>}
+          <div class="line"><h3>Command</h3><button type="button" data-copy="command">Copy command</button></div>
+          <pre id="command"></pre>
+          <div class="line"><h3>Code</h3><button type="button" data-copy="code">Copy code</button></div>
+          <pre id="code"></pre>
+          <div class="line"><h3>Use with a coding agent</h3><button type="button" data-copy="prompt">Copy prompt</button></div>
+          <pre id="prompt">{prompt}</pre>
+          <p>The prompt needs a project with PureJsImage. <a href="/docs/agents/#skill">Set up your agent</a>.</p>
+        </details>
+      </div>
+    </section>
+    <div class="app-page">
+      {copies ? <>
+        <h2>How to read the groups</h2>
+        <p>Start with the seven files. The galaxy also appears in a PDF. The two satellite views share a strip of land. They are listed separately because each shows land the other leaves out.</p>
+        <p>Check visual matches before acting. Small edits and separate shots can look alike. A group can connect two pictures through a third. The most pixels do not guarantee the most detail.</p>
+        <p>The search reads up to {most} pictures per file, including PDF figures and scans, PSD layers and TIFF pages. Compare opens the two pictures in a new tab. The index stays in memory until you change the collection or close the page. Another question reuses it and may reopen a few files to check matches.</p>
+        <p>To look for words in a PDF instead, open it in <a href="/pdf/">PDF to image and text</a>.</p>
+      </> : <>
+      <h2>{view?'What to look for':'How to read the difference'}</h2>
+      {view ? <p>Try reading the number on the middle tower in the overview. Compare it with the full detail. Models can easily misread codes and numbers when the font is smaller than 10 pixels in the overview. Check them at full size.</p> :
+        <p>Look for the boat, the window and the light. The JPEG is 60% as wide and tall as the original. Automatic tolerance looks for local edits through noise in 8-bit color and gray pictures. Choose Every difference to turn that off. Red means a higher value in After and blue means a lower one. Alignment compares the overlap. Resizing or turning a picture can change values slightly.</p>}
+      <p>Try a photo, a PDF page or figure, a PSD layer, OpenEXR, DNG or GeoTIFF. For a PDF, check the notes for missing fonts or marks. <a href="/pdf/">PDF to image and text</a> shows a whole page, finds words and saves it as PNG.</p></>}
+      <p><a href={`/${mode}.md`}>Markdown guide</a> · <a href="/demo-data/app/SOURCES.md">Sample credits</a> · <a href="/tools/image-inspector/">Image inspector</a></p>
+    </div>
+    <slot />
+  </main>
+</SiteLayout>
+<script>
+  import { start } from '../../scripts/pictures/main.ts'
+  start()
+</script>

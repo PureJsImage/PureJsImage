@@ -1,9 +1,12 @@
 import { invalidInput, limitExceeded, truncatedInput, unsupportedOperation } from '../errors.ts'
 import type { ImageLimits } from '../limits.ts'
+import { atOnce } from '../turns.ts'
+import type { HtDecoder } from './jpeg2000-ht.ts'
 import {
   be16,
   be32,
   type CodingStyle,
+  checkHtMarker,
   parseCodingStyle,
   parseQuantization,
   parseRoiShift,
@@ -15,40 +18,43 @@ import type { Jpeg2000Subband } from './jpeg2000-tier1.ts'
 
 const maximumPackets = 4_194_304
 const maximumCodeBlocks = 4_194_304
+const maximumResolutions = 2_097_152
 
-interface CodeBlockChunk {
+/** What the headers of all tiles so far ask for. */
+interface Counter {
+  blocks: number
+  packets: number
+  resolutions: number
+}
+
+export interface CodeBlockChunk {
   readonly start: number
   readonly end: number
   readonly codingPasses: number
 }
 
+/** The code blocks of one band in one precinct. Made when a packet first has data for it. */
 interface PrecinctState {
+  /** The first block and the size of the grid, in code blocks. */
   readonly minX: number
   readonly minY: number
-  readonly maxX: number
-  readonly maxY: number
-  inclusion?: InclusionTree
-  zeroPlanes?: ValueTree
+  readonly columns: number
+  readonly rows: number
+  /** A grid of one block needs no trees. */
+  readonly inclusion?: InclusionTree
+  readonly zeroPlanes?: ValueTree
+  /** Row by row. A block exists from the packet that first includes it. */
+  readonly blocks: (CodeBlock | undefined)[]
 }
 
 interface CodeBlock {
-  readonly x: number
-  readonly y: number
-  readonly x0: number
-  readonly y0: number
-  readonly x1: number
-  readonly y1: number
   readonly clippedX0: number
   readonly clippedY0: number
   readonly clippedX1: number
   readonly clippedY1: number
-  readonly precinctIndex: number
-  readonly precinct: PrecinctState
-  readonly band: Jpeg2000Subband
   lblock: number
-  included: boolean
-  zeroBitPlanes: number
-  readonly chunks: CodeBlockChunk[]
+  readonly zeroBitPlanes: number
+  chunks: CodeBlockChunk[]
 }
 
 export interface Subband {
@@ -57,7 +63,11 @@ export interface Subband {
   readonly y0: number
   readonly x1: number
   readonly y1: number
-  readonly blocks: readonly CodeBlock[]
+  readonly blockWidth: number
+  readonly blockHeight: number
+  /** Only the blocks that a packet includes. */
+  blocks: CodeBlock[] | undefined
+  precincts: Map<number, PrecinctState> | undefined
 }
 
 interface Resolution {
@@ -70,6 +80,7 @@ interface Resolution {
   readonly precinctHeight: number
   readonly precinctColumns: number
   readonly precinctRows: number
+  /** None when the resolution has no pixels. */
   readonly bands: readonly Subband[]
 }
 
@@ -105,14 +116,18 @@ interface Packet {
   readonly precinct: number
   readonly positionX: number
   readonly positionY: number
-  readonly blocks: readonly CodeBlock[]
+  readonly source: Resolution
 }
+
+/** The decoder for HTJ2K blocks. Files that can hold them pass it, so the others stay small. */
+export type HtBlocks = new (codestream: Uint8Array) => HtDecoder
 
 export interface ParsedCodestream {
   readonly size: SizeMarker
   readonly tiles: readonly Tile[]
   readonly resolutionLevels: number
   readonly endOffset: number
+  readonly Ht?: HtBlocks
 }
 
 const tileBounds = (
@@ -139,106 +154,55 @@ const buildSubband = (
   y0: number,
   x1: number,
   y1: number,
-  resolution: {
-    precinctColumns: number
-    precinctWidth: number
-    precinctHeight: number
-    firstPrecinctX: number
-    firstPrecinctY: number
-  },
-  codeBlockWidthExponent: number,
-  codeBlockHeightExponent: number,
-  nonzeroResolution: boolean,
-  blockCounter: { value: number },
+  blockWidth: number,
+  blockHeight: number,
+  counter: Counter,
 ): Subband => {
-  const bandPrecinctWidth = resolution.precinctWidth >>> (nonzeroResolution ? 1 : 0)
-  const bandPrecinctHeight = resolution.precinctHeight >>> (nonzeroResolution ? 1 : 0)
-  if (bandPrecinctWidth < 1 || bandPrecinctHeight < 1) {
-    throw invalidInput('JPEG 2000 precinct is too small for its resolution')
+  if (x1 > x0 && y1 > y0)
+    counter.blocks +=
+      (Math.ceil(x1 / blockWidth) - Math.floor(x0 / blockWidth)) *
+      (Math.ceil(y1 / blockHeight) - Math.floor(y0 / blockHeight))
+  if (counter.blocks > maximumCodeBlocks)
+    throw limitExceeded('JPEG 2000 code-block count exceeds limit')
+  return { type, x0, y0, x1, y1, blockWidth, blockHeight, blocks: undefined, precincts: undefined }
+}
+
+/** The grid of code blocks of a band in one precinct, or nothing when the band has none there. */
+const gridOf = (
+  band: Subband,
+  { level, x0, y0, precinctWidth, precinctHeight, precinctColumns }: Resolution,
+  index: number,
+): Pick<PrecinctState, 'minX' | 'minY' | 'columns' | 'rows'> | undefined => {
+  // The precinct lattice starts at the image origin. Only the packet
+  // indices restart at a tile boundary, which can bisect a precinct.
+  const width = level ? precinctWidth / 2 : precinctWidth
+  const height = level ? precinctHeight / 2 : precinctHeight
+  const x = (Math.floor(x0 / precinctWidth) + (index % precinctColumns)) * width
+  const y = (Math.floor(y0 / precinctHeight) + Math.floor(index / precinctColumns)) * height
+  const left = Math.max(band.x0, x)
+  const top = Math.max(band.y0, y)
+  const right = Math.min(band.x1, x + width)
+  const bottom = Math.min(band.y1, y + height)
+  if (left >= right || top >= bottom) return
+  const minX = Math.floor(left / band.blockWidth)
+  const minY = Math.floor(top / band.blockHeight)
+  return {
+    minX,
+    minY,
+    columns: Math.ceil(right / band.blockWidth) - minX,
+    rows: Math.ceil(bottom / band.blockHeight) - minY,
   }
-  const blockWidth = 2 ** codeBlockWidthExponent
-  const blockHeight = 2 ** codeBlockHeightExponent
-  const firstBlockX = Math.floor(x0 / blockWidth)
-  const firstBlockY = Math.floor(y0 / blockHeight)
-  const lastBlockX = Math.ceil(x1 / blockWidth)
-  const lastBlockY = Math.ceil(y1 / blockHeight)
-  const precincts = new Map<number, PrecinctState>()
-  const temporary: {
-    x: number
-    y: number
-    x0: number
-    y0: number
-    x1: number
-    y1: number
-    clippedX0: number
-    clippedY0: number
-    clippedX1: number
-    clippedY1: number
-    precinctIndex: number
-  }[] = []
-  for (let blockY = firstBlockY; blockY < lastBlockY; blockY += 1) {
-    for (let blockX = firstBlockX; blockX < lastBlockX; blockX += 1) {
-      const clippedX0 = Math.max(x0, blockX * blockWidth)
-      const clippedY0 = Math.max(y0, blockY * blockHeight)
-      const clippedX1 = Math.min(x1, (blockX + 1) * blockWidth)
-      const clippedY1 = Math.min(y1, (blockY + 1) * blockHeight)
-      if (clippedX0 >= clippedX1 || clippedY0 >= clippedY1) continue
-      // The precinct lattice starts at the image origin. Only the packet
-      // indices restart at a tile boundary, which can bisect a precinct.
-      const precinctX = Math.floor(clippedX0 / bandPrecinctWidth) - resolution.firstPrecinctX
-      const precinctY = Math.floor(clippedY0 / bandPrecinctHeight) - resolution.firstPrecinctY
-      const precinctIndex = precinctY * resolution.precinctColumns + precinctX
-      temporary.push({
-        x: blockX,
-        y: blockY,
-        x0: blockX * blockWidth,
-        y0: blockY * blockHeight,
-        x1: (blockX + 1) * blockWidth,
-        y1: (blockY + 1) * blockHeight,
-        clippedX0,
-        clippedY0,
-        clippedX1,
-        clippedY1,
-        precinctIndex,
-      })
-      const existing = precincts.get(precinctIndex)
-      if (existing) {
-        precincts.set(precinctIndex, {
-          minX: Math.min(existing.minX, blockX),
-          minY: Math.min(existing.minY, blockY),
-          maxX: Math.max(existing.maxX, blockX),
-          maxY: Math.max(existing.maxY, blockY),
-        })
-      } else {
-        precincts.set(precinctIndex, { minX: blockX, minY: blockY, maxX: blockX, maxY: blockY })
-      }
-      blockCounter.value += 1
-      if (blockCounter.value > maximumCodeBlocks)
-        throw limitExceeded('JPEG 2000 code-block count exceeds limit')
-    }
-  }
-  const blocks: CodeBlock[] = temporary.map((block) => {
-    const precinct = precincts.get(block.precinctIndex)
-    if (!precinct) throw invalidInput('JPEG 2000 code-block precinct is missing')
-    return {
-      ...block,
-      precinct,
-      band: type,
-      lblock: 3,
-      included: false,
-      zeroBitPlanes: 0,
-      chunks: [],
-    }
-  })
-  return { type, x0, y0, x1, y1, blocks }
 }
 
 const buildResolutions = (
   component: Omit<TileComponent, 'resolutions'>,
-  blockCounter: { value: number },
+  counter: Counter,
 ): readonly Resolution[] => {
   const levels = component.style.decompositionLevels
   const resolutions: Resolution[] = []
+  counter.resolutions += levels + 1
+  if (counter.resolutions > maximumResolutions)
+    throw limitExceeded('JPEG 2000 has too many tiles, components and wavelet levels')
   for (let level = 0; level <= levels; level += 1) {
     const scale = 2 ** (levels - level)
     const x0 = Math.ceil(component.x0 / scale)
@@ -264,29 +228,13 @@ const buildResolutions = (
     if (blockWidthExponent < 0 || blockHeightExponent < 0) {
       throw invalidInput('JPEG 2000 code-block exponent is incompatible with precinct size')
     }
-    const geometry = {
-      precinctColumns,
-      precinctWidth,
-      precinctHeight,
-      firstPrecinctX: Math.floor(x0 / precinctWidth),
-      firstPrecinctY: Math.floor(y0 / precinctHeight),
-    }
+    const blockWidth = 2 ** blockWidthExponent
+    const blockHeight = 2 ** blockHeightExponent
     const bands: Subband[] = []
-    if (level === 0) {
-      bands.push(
-        buildSubband(
-          'LL',
-          x0,
-          y0,
-          x1,
-          y1,
-          geometry,
-          blockWidthExponent,
-          blockHeightExponent,
-          false,
-          blockCounter,
-        ),
-      )
+    if (precinctColumns * precinctRows === 0) {
+      // Small tiles can have many levels without any pixels.
+    } else if (level === 0) {
+      bands.push(buildSubband('LL', x0, y0, x1, y1, blockWidth, blockHeight, counter))
     } else {
       const bandScale = 2 ** (levels - level + 1)
       bands.push(
@@ -296,11 +244,9 @@ const buildResolutions = (
           Math.ceil(component.y0 / bandScale),
           Math.ceil(component.x1 / bandScale - 0.5),
           Math.ceil(component.y1 / bandScale),
-          geometry,
-          blockWidthExponent,
-          blockHeightExponent,
-          true,
-          blockCounter,
+          blockWidth,
+          blockHeight,
+          counter,
         ),
         buildSubband(
           'LH',
@@ -308,11 +254,9 @@ const buildResolutions = (
           Math.ceil(component.y0 / bandScale - 0.5),
           Math.ceil(component.x1 / bandScale),
           Math.ceil(component.y1 / bandScale - 0.5),
-          geometry,
-          blockWidthExponent,
-          blockHeightExponent,
-          true,
-          blockCounter,
+          blockWidth,
+          blockHeight,
+          counter,
         ),
         buildSubband(
           'HH',
@@ -320,11 +264,9 @@ const buildResolutions = (
           Math.ceil(component.y0 / bandScale - 0.5),
           Math.ceil(component.x1 / bandScale - 0.5),
           Math.ceil(component.y1 / bandScale - 0.5),
-          geometry,
-          blockWidthExponent,
-          blockHeightExponent,
-          true,
-          blockCounter,
+          blockWidth,
+          blockHeight,
+          counter,
         ),
       )
     }
@@ -393,43 +335,50 @@ const comparePackets =
     )
   }
 
-const buildPackets = (tile: Tile, size: SizeMarker): readonly Packet[] => {
+const buildPackets = (
+  tile: Tile,
+  size: SizeMarker,
+  counter: Counter,
+  bytes: number,
+): readonly Packet[] => {
+  let count = 0
+  for (const { resolutions, style } of tile.components)
+    for (const { precinctColumns, precinctRows } of resolutions)
+      count += precinctColumns * precinctRows * style.layers
+  counter.packets += count
+  if (counter.packets > maximumPackets) throw limitExceeded('JPEG 2000 packet count exceeds limit')
+  // An empty packet is one byte. Check this before anything is made for each packet.
+  if (counter.packets > bytes)
+    throw truncatedInput(
+      `JPEG 2000 tile ${tile.index} needs ${count} packets, and the data has ${bytes} bytes. The file is cut off or its header is damaged`,
+    )
   const packets: Packet[] = []
   for (let componentIndex = 0; componentIndex < tile.components.length; componentIndex += 1) {
     const component = tile.components[componentIndex]
     const sampling = size.components[componentIndex]
     if (!component || !sampling) throw invalidInput('JPEG 2000 tile component is missing')
     const levels = component.style.decompositionLevels
-    for (const resolution of component.resolutions) {
-      const scale = 2 ** (levels - resolution.level)
-      const firstPrecinctX = Math.floor(resolution.x0 / resolution.precinctWidth)
-      const firstPrecinctY = Math.floor(resolution.y0 / resolution.precinctHeight)
-      for (let precinctY = 0; precinctY < resolution.precinctRows; precinctY += 1) {
-        for (let precinctX = 0; precinctX < resolution.precinctColumns; precinctX += 1) {
-          const precinct = precinctY * resolution.precinctColumns + precinctX
-          const blocks: CodeBlock[] = []
-          for (const band of resolution.bands) {
-            for (const block of band.blocks) {
-              if (block.precinctIndex === precinct) blocks.push(block)
-            }
-          }
+    for (const source of component.resolutions) {
+      const scale = 2 ** (levels - source.level)
+      const firstPrecinctX = Math.floor(source.x0 / source.precinctWidth)
+      const firstPrecinctY = Math.floor(source.y0 / source.precinctHeight)
+      for (let precinctY = 0; precinctY < source.precinctRows; precinctY += 1) {
+        for (let precinctX = 0; precinctX < source.precinctColumns; precinctX += 1) {
+          const precinct = precinctY * source.precinctColumns + precinctX
           const positionX =
-            (firstPrecinctX + precinctX) * resolution.precinctWidth * scale * sampling.xSampling
+            (firstPrecinctX + precinctX) * source.precinctWidth * scale * sampling.xSampling
           const positionY =
-            (firstPrecinctY + precinctY) * resolution.precinctHeight * scale * sampling.ySampling
-          for (let layer = 0; layer < component.style.layers; layer += 1) {
+            (firstPrecinctY + precinctY) * source.precinctHeight * scale * sampling.ySampling
+          for (let layer = 0; layer < component.style.layers; layer += 1)
             packets.push({
               layer,
-              resolution: resolution.level,
+              resolution: source.level,
               component: componentIndex,
               precinct,
               positionX,
               positionY,
-              blocks,
+              source,
             })
-            if (packets.length > maximumPackets)
-              throw limitExceeded('JPEG 2000 packet count exceeds limit')
-          }
         }
       }
     }
@@ -446,7 +395,8 @@ const createTile = (options: {
   readonly defaultQuantization: Quantization
   readonly componentRoiShifts: ReadonlyMap<number, number>
   readonly componentQuantizations: ReadonlyMap<number, Quantization>
-  readonly blockCounter: { value: number }
+  readonly counter: Counter
+  readonly bytes: number
 }): Tile => {
   const bounds = tileBounds(options.size, options.index)
   const components: TileComponent[] = []
@@ -455,6 +405,12 @@ const createTile = (options: {
     if (!specification) throw invalidInput('JPEG 2000 component specification is missing')
     const style = options.componentStyles.get(index) ?? options.defaultStyle
     const quantization = options.componentQuantizations.get(index) ?? options.defaultQuantization
+    const roiShift = options.componentRoiShifts.get(index) ?? 0
+    // OpenJPEG, OpenJPH and FFmpeg refuse these files, so nothing could confirm the pixels.
+    if (style.ht && roiShift)
+      throw unsupportedOperation(
+        'This HTJ2K file stores a region of interest at higher quality, which is not supported. Export it without one',
+      )
     const component: TileComponent = {
       x0: Math.ceil(bounds.x0 / specification.xSampling),
       y0: Math.ceil(bounds.y0 / specification.ySampling),
@@ -462,10 +418,10 @@ const createTile = (options: {
       y1: Math.ceil(bounds.y1 / specification.ySampling),
       style,
       quantization,
-      roiShift: options.componentRoiShifts.get(index) ?? 0,
+      roiShift,
       resolutions: [],
     }
-    component.resolutions = buildResolutions(component, options.blockCounter)
+    component.resolutions = buildResolutions(component, options.counter)
     components.push(component)
   }
   const tile: Tile = {
@@ -477,7 +433,7 @@ const createTile = (options: {
     nextPacket: 0,
     nextPart: 0,
   }
-  tile.packets = buildPackets(tile, options.size)
+  tile.packets = buildPackets(tile, options.size, options.counter, options.bytes)
   return tile
 }
 
@@ -486,6 +442,9 @@ interface TreeLevel {
   readonly values: Uint16Array
   cursor: number
 }
+
+const included = 0xffff
+const maximumZeroPlanes = 255
 
 class ValueTree {
   readonly #levels: TreeLevel[] = []
@@ -529,6 +488,7 @@ class ValueTree {
     const level = this.#levels[this.#level]
     if (!level) throw invalidInput('JPEG 2000 tag tree state is invalid')
     const value = (level.values[level.cursor] ?? 1) + 1
+    if (value > maximumZeroPlanes) throw invalidInput('JPEG 2000 has too many zero bit planes')
     level.values[level.cursor] = value
     this.value = value - 1
   }
@@ -549,72 +509,65 @@ class ValueTree {
   }
 }
 
+/** Which blocks are in a layer. A node with `included` has been in one, for all layers after it. */
 class InclusionTree {
   readonly #levels: TreeLevel[] = []
   #level = 0
 
+  /** The first bit of a precinct is about all of its blocks, so the caller has already read it. */
   constructor(width: number, height: number, initial: number) {
     while (true) {
-      const values = new Uint16Array(width * height)
-      values.fill(initial + 1)
+      const top = width === 1 && height === 1
+      const values = new Uint16Array(width * height).fill(top ? included : initial + 1)
       this.#levels.push({ width, values, cursor: 0 })
-      if (width === 1 && height === 1) break
+      if (top) break
       width = Math.ceil(width / 2)
       height = Math.ceil(height / 2)
     }
   }
 
-  reset(x: number, y: number, threshold: number): boolean {
+  /** Returns how many nodes are still open for this block, or -1 when the layer leaves it out. */
+  reset(x: number, y: number, threshold: number): number {
     for (let levelIndex = 0; levelIndex < this.#levels.length; levelIndex += 1) {
       const level = this.#levels[levelIndex]
       if (!level) throw invalidInput('JPEG 2000 inclusion tree level is missing')
       const cursor = y * level.width + x
       level.cursor = cursor
-      const stored = level.values[cursor]
-      if (stored === 0xffff) {
+      const stored = level.values[cursor] ?? 0
+      if (stored === included) {
         this.#level = levelIndex - 1
-        return true
+        return levelIndex
       }
-      if ((stored ?? 0) - 1 > threshold) {
+      if (stored - 1 > threshold) {
         this.#level = levelIndex
-        this.#propagate()
-        return false
+        return -1
       }
       x >>>= 1
       y >>>= 1
     }
-    this.#level = this.#levels.length - 1
-    return true
+    throw invalidInput('JPEG 2000 inclusion tree state is invalid')
+  }
+
+  /** The number of blocks from this column or row to the end of the node that was left out. */
+  span(position: number): number {
+    const size = 2 ** this.#level
+    return size - (position % size)
   }
 
   exclude(threshold: number): void {
     const level = this.#levels[this.#level]
     if (!level) throw invalidInput('JPEG 2000 inclusion tree state is invalid')
     level.values[level.cursor] = threshold + 2
-    this.#propagate()
   }
 
-  #propagate(): void {
-    const source = this.#levels[this.#level]
-    if (!source) throw invalidInput('JPEG 2000 inclusion tree state is invalid')
-    const value = source.values[source.cursor] ?? 0
-    for (let levelIndex = this.#level - 1; levelIndex >= 0; levelIndex -= 1) {
-      const level = this.#levels[levelIndex]
-      if (level) level.values[level.cursor] = value
-    }
-  }
-
-  descend(): boolean {
+  descend(): void {
     const level = this.#levels[this.#level]
     if (!level) throw invalidInput('JPEG 2000 inclusion tree state is invalid')
     const value = level.values[level.cursor] ?? 0
-    level.values[level.cursor] = 0xffff
+    level.values[level.cursor] = included
     this.#level -= 1
-    if (this.#level < 0) return false
     const next = this.#levels[this.#level]
-    if (!next) throw invalidInput('JPEG 2000 inclusion tree state is invalid')
-    next.values[next.cursor] = value
-    return true
+    if (next) next.values[next.cursor] = value
   }
 }
 
@@ -698,14 +651,153 @@ const floorLog2 = (value: number): number => {
   return Math.floor(Math.log2(value))
 }
 
-const parsePacketData = (
+interface Contribution {
+  readonly block: CodeBlock
+  readonly length: number
+  readonly codingPasses: number
+}
+
+/** Read which blocks of a precinct a packet holds, and how many passes and bytes of each. */
+const readBlocks = (
+  bits: PacketBitReader,
+  band: Subband,
+  packet: Packet,
+  ht: boolean,
+  contributions: Contribution[],
+): void => {
+  const { layer, precinct } = packet
+  let state = band.precincts?.get(precinct)
+  if (!state) {
+    const grid = gridOf(band, packet.source, precinct)
+    // The first bit tells whether any block is in the packet. Without one there is nothing to keep.
+    if (!grid || bits.read(1) === 0) return
+    const { columns, rows } = grid
+    state = {
+      ...grid,
+      ...(columns * rows > 1
+        ? {
+            inclusion: new InclusionTree(columns, rows, layer),
+            zeroPlanes: new ValueTree(columns, rows),
+          }
+        : {}),
+      blocks: new Array<CodeBlock | undefined>(columns * rows),
+    }
+    band.precincts ??= new Map()
+    band.precincts.set(precinct, state)
+  }
+  const { minX, minY, columns, rows, inclusion, zeroPlanes, blocks } = state
+  // One bit can leave out many blocks. Go to the next row and column that no such bit covers.
+  let nextRow = 0
+  for (let y = 0; y < rows; y = nextRow) {
+    nextRow = rows
+    for (let x = 0; x < columns; x += 1) {
+      let block = blocks[y * columns + x]
+      if (block) {
+        nextRow = y + 1
+        if (bits.read(1) === 0) continue
+      } else {
+        let open = inclusion?.reset(x, y, layer) ?? 0
+        while (inclusion && open > 0) {
+          if (bits.read(1) === 1) {
+            inclusion.descend()
+            open -= 1
+          } else {
+            inclusion.exclude(layer)
+            open = -1
+          }
+        }
+        if (inclusion && open < 0) {
+          nextRow = Math.min(nextRow, y + inclusion.span(y))
+          x += inclusion.span(x) - 1
+          continue
+        }
+        nextRow = y + 1
+        zeroPlanes?.reset(x, y)
+        let zeroBitPlanes = 0
+        if (zeroPlanes) {
+          while (true) {
+            if (bits.read(1) === 0) zeroPlanes.increment()
+            else if (!zeroPlanes.descend()) break
+          }
+          zeroBitPlanes = zeroPlanes.value
+        } else {
+          while (bits.read(1) === 0)
+            if (++zeroBitPlanes >= maximumZeroPlanes)
+              throw invalidInput('JPEG 2000 has too many zero bit planes')
+        }
+        const blockX = (minX + x) * band.blockWidth
+        const blockY = (minY + y) * band.blockHeight
+        block = {
+          clippedX0: Math.max(band.x0, blockX),
+          clippedY0: Math.max(band.y0, blockY),
+          clippedX1: Math.min(band.x1, blockX + band.blockWidth),
+          clippedY1: Math.min(band.y1, blockY + band.blockHeight),
+          lblock: 3,
+          zeroBitPlanes,
+          chunks: [],
+        }
+        blocks[y * columns + x] = block
+        band.blocks ??= []
+        band.blocks.push(block)
+      }
+      const passes = codingPassCount(bits)
+      while (bits.read(1) === 1) {
+        block.lblock += 1
+        if (block.lblock > 31) throw limitExceeded('JPEG 2000 Lblock exceeds safe packet length')
+      }
+      if (ht) {
+        let prior = 0
+        for (const chunk of block.chunks) prior += chunk.codingPasses
+        if (prior + passes > 94)
+          throw invalidInput('HTJ2K pass count exceeds the coefficient precision')
+        // Finish any refinement segment begun in an earlier layer.
+        let remaining = passes
+        if (prior % 3) {
+          const count = Math.min(3 - (prior % 3), remaining)
+          const length = bits.read(block.lblock + floorLog2(count))
+          contributions.push({ block, length, codingPasses: count })
+          remaining -= count
+        }
+        if (!remaining) continue
+        // OpenJPEG and OpenJPH refuse these blocks too, so nothing confirms the pixels.
+        if (prior)
+          throw unsupportedOperation(
+            'This HTJ2K file refines a code block with a second cleanup pass, which is not supported. Export it with one quality layer',
+          )
+        // Leading placeholder sets share the cleanup length field.
+        const cleanup = remaining - ((remaining - 1) % 3)
+        const length = bits.read(block.lblock + floorLog2(cleanup))
+        if (length < 2)
+          throw invalidInput(
+            `HTJ2K cleanup needs at least two bytes, and this one has ${length}. Export the original picture again or ask for a new copy`,
+          )
+        contributions.push({ block, length, codingPasses: cleanup })
+        if (remaining > cleanup) {
+          const refinement = remaining - cleanup
+          const length = bits.read(block.lblock + floorLog2(refinement))
+          contributions.push({ block, length, codingPasses: refinement })
+        }
+        continue
+      }
+      const lengthBits = block.lblock + floorLog2(passes)
+      const length = bits.read(lengthBits)
+      // A later MQ pass can use bytes already included in an earlier layer.
+      if (!length && !block.chunks.length)
+        throw invalidInput('JPEG 2000 code-block contribution is empty')
+      contributions.push({ block, length, codingPasses: passes })
+    }
+  }
+}
+
+function* parsePacketData(
   data: Uint8Array,
   start: number,
   end: number,
   tile: Tile,
-  plt?: Uint8Array,
-): number => {
+  lengths: Uint8Array[],
+): Generator<undefined, number> {
   const bits = new PacketBitReader(data, start, end)
+  let plt = lengths.shift()
   let lengthIndex = 0
   let expectedEnd = start
   while (tile.nextPacket < tile.packets.length && bits.position < end) {
@@ -717,6 +809,11 @@ const parsePacketData = (
         if (byte === undefined || i >= 5) throw invalidInput('Invalid JPEG 2000 PLT entry')
         length = length * 128 + (byte & 127)
         if (byte < 128) break
+      }
+      // Every marker ends with a complete length.
+      if (lengthIndex === plt.length && lengths.length) {
+        plt = lengths.shift()
+        lengthIndex = 0
       }
       expectedEnd += length
       if (!length || expectedEnd > end) throw invalidInput('Invalid JPEG 2000 PLT length')
@@ -734,61 +831,14 @@ const parsePacketData = (
     const packet = tile.packets[tile.nextPacket]
     if (!packet) throw invalidInput('JPEG 2000 packet sequence is invalid')
     tile.nextPacket += 1
-    if (bits.read(1) === 0) continue
-    const contributions: { block: CodeBlock; length: number; codingPasses: number }[] = []
-    for (const block of packet.blocks) {
-      const blockX = block.x - block.precinct.minX
-      const blockY = block.y - block.precinct.minY
-      let included = false
-      let first = false
-      if (block.included) {
-        included = bits.read(1) === 1
-      } else {
-        const width = block.precinct.maxX - block.precinct.minX + 1
-        const height = block.precinct.maxY - block.precinct.minY + 1
-        block.precinct.inclusion ??= new InclusionTree(width, height, packet.layer)
-        block.precinct.zeroPlanes ??= new ValueTree(width, height)
-        const tree = block.precinct.inclusion
-        if (tree.reset(blockX, blockY, packet.layer)) {
-          while (true) {
-            if (bits.read(1) === 1) {
-              if (!tree.descend()) {
-                block.included = true
-                included = true
-                first = true
-                break
-              }
-            } else {
-              tree.exclude(packet.layer)
-              break
-            }
-          }
-        }
-      }
-      if (!included) continue
-      if (first) {
-        const zeroTree = block.precinct.zeroPlanes
-        if (!zeroTree) throw invalidInput('JPEG 2000 zero-plane tree is missing')
-        zeroTree.reset(blockX, blockY)
-        while (true) {
-          if (bits.read(1) === 1) {
-            if (!zeroTree.descend()) break
-          } else {
-            zeroTree.increment()
-          }
-        }
-        block.zeroBitPlanes = zeroTree.value
-      }
-      const passes = codingPassCount(bits)
-      while (bits.read(1) === 1) {
-        block.lblock += 1
-        if (block.lblock > 31) throw limitExceeded('JPEG 2000 Lblock exceeds safe packet length')
-      }
-      const lengthBits = block.lblock + floorLog2(passes)
-      const length = bits.read(lengthBits)
-      if (length < 1) throw invalidInput('JPEG 2000 code-block contribution is empty')
-      contributions.push({ block, length, codingPasses: passes })
-    }
+    if (tile.nextPacket % 1024 === 0) yield
+    const present = bits.read(1)
+    // An empty packet still ends with EPH when the marker is enabled.
+    if (!present && !tile.style.eph) continue
+    const contributions: Contribution[] = []
+    const ht = tile.components[packet.component]?.style.ht === true
+    if (present)
+      for (const band of packet.source.bands) readBlocks(bits, band, packet, ht, contributions)
     bits.align()
     if (tile.style.eph) {
       if (bits.byte() !== 0xff || bits.byte(1) !== 0x92) {
@@ -800,11 +850,11 @@ const parsePacketData = (
       const chunkStart = bits.position
       const chunkEnd = chunkStart + contribution.length
       if (chunkEnd > end) throw truncatedInput('JPEG 2000 code-block data exceeds tile-part')
-      contribution.block.chunks.push({
-        start: chunkStart,
-        end: chunkEnd,
-        codingPasses: contribution.codingPasses,
-      })
+      const { block, codingPasses } = contribution
+      const chunk = { start: chunkStart, end: chunkEnd, codingPasses }
+      // Most blocks have one chunk. The first `push` would reserve room for 17.
+      if (block.chunks.length) block.chunks.push(chunk)
+      else block.chunks = [chunk]
       bits.skip(contribution.length)
     }
   }
@@ -826,7 +876,8 @@ const segmentPayload = (
   return { payload: data.subarray(markerStart + 4, end), end }
 }
 
-export const parseCodestream = (
+/** Read all headers and packets in short steps, for `inTurns`. */
+export function* codestreamSteps(
   data: Uint8Array,
   limits: ImageLimits,
   options: {
@@ -837,8 +888,9 @@ export const parseCodestream = (
     readonly requireReversible?: string
     // Called with the SIZ marker before any tile is read, so a container can reject a mismatch.
     readonly checkSize?: (size: SizeMarker) => void
+    readonly Ht?: HtBlocks
   } = {},
-): ParsedCodestream => {
+): Generator<undefined, ParsedCodestream> {
   if (data.byteLength < 6 || be16(data, 0) !== 0xff4f) {
     throw invalidInput('JPEG 2000 SOC marker is missing')
   }
@@ -850,7 +902,8 @@ export const parseCodestream = (
   const componentStyles = new Map<number, CodingStyle>()
   const componentQuantizations = new Map<number, Quantization>()
   const tiles = new Map<number, Tile>()
-  const blockCounter = { value: 0 }
+  const counter = { blocks: 0, packets: 0, resolutions: 0 }
+  let hasCap = false
   let sawEnd = false
 
   while (position + 2 <= data.byteLength) {
@@ -950,7 +1003,9 @@ export const parseCodestream = (
       if (partIndex === undefined || partCount === undefined) {
         throw truncatedInput('JPEG 2000 tile-part index is truncated')
       }
-      if (partCount !== 0 && (partCount < 1 || partIndex >= partCount)) {
+      // Some Adobe files have one part more than they declare.
+      const declared = partCount || tiles.get(tileIndex)?.partCount
+      if (declared !== undefined && partIndex > declared) {
         throw invalidInput('JPEG 2000 tile-part index exceeds its declared count')
       }
       if (tilePartLength === 0) {
@@ -967,7 +1022,7 @@ export const parseCodestream = (
       const tileComponentQuantizations = new Map(componentQuantizations)
       let headerPosition = segment.end
       let sawData = false
-      let plt: Uint8Array | undefined
+      const plt: Uint8Array[] = []
       const existingTile = tiles.get(tileIndex)
       if (partIndex !== (existingTile?.nextPart ?? 0)) {
         throw invalidInput(`JPEG 2000 tile ${tileIndex} part ${partIndex} is out of order`)
@@ -1030,10 +1085,11 @@ export const parseCodestream = (
         } else if (tileMarker === 0xff64) {
           // COM is bounded opaque metadata and does not alter reconstruction.
         } else if (tileMarker === 0xff58) {
-          if (plt || tileSegment.payload[0] !== 0)
-            throw unsupportedOperation('Expected one JPEG 2000 PLT marker per tile-part')
+          // A long list of packet lengths is split over numbered markers.
+          if (tileSegment.payload[0] !== plt.length)
+            throw unsupportedOperation('JPEG 2000 PLT markers are not in order')
           if (tileSegment.payload.length < 2) throw invalidInput('Empty JPEG 2000 PLT')
-          plt = tileSegment.payload.subarray(1)
+          plt.push(tileSegment.payload.subarray(1))
         } else {
           throw unsupportedOperation(
             `JPEG 2000 tile marker 0x${tileMarker.toString(16)} is unsupported`,
@@ -1062,39 +1118,41 @@ export const parseCodestream = (
           defaultQuantization: tileQuantization,
           componentQuantizations: tileComponentQuantizations,
           componentRoiShifts: tileComponentRoiShifts,
-          blockCounter,
+          counter,
+          bytes: data.byteLength,
         })
       if (partCount !== 0) tile.partCount = partCount
-      if (plt && (tile.style.sop || tile.style.eph))
+      if (!hasCap && (size.capabilities & 0x4000 || tile.components.some((c) => c.style.ht)))
+        throw invalidInput('HTJ2K requires a Part 15 CAP marker')
+      if (plt.length && (tile.style.sop || tile.style.eph))
         throw unsupportedOperation('JPEG 2000 PLT with SOP or EPH is unsupported')
-      const consumed = parsePacketData(data, headerPosition, tileEnd, tile, plt)
+      yield
+      const consumed = yield* parsePacketData(data, headerPosition, tileEnd, tile, plt)
       if (consumed !== tileEnd) {
         throw invalidInput(`JPEG 2000 tile ${tileIndex} has unconsumed packet data`)
       }
       tile.nextPart += 1
-      if (tile.partCount !== undefined && tile.nextPart === tile.partCount) {
-        if (tile.nextPacket !== tile.packets.length) {
-          throw truncatedInput(
-            `JPEG 2000 tile ${tileIndex} contains ${tile.nextPacket} of ${tile.packets.length} packets`,
-          )
-        }
-      }
       tiles.set(tileIndex, tile)
       position = tileEnd
       continue
     }
-    if (marker === 0xff64) {
+    if (marker === 0xff50 || marker === 0xff59) {
       const segment = segmentPayload(data, position, data.byteLength)
+      checkHtMarker(marker, segment.payload)
+      if (marker === 0xff50) {
+        if (hasCap) throw invalidInput('Duplicate JPEG 2000 CAP marker')
+        hasCap = true
+      }
       position = segment.end
       continue
     }
-    if (
-      marker === 0xff55 ||
-      marker === 0xff57 ||
-      marker === 0xff5f ||
-      marker === 0xff60 ||
-      marker === 0xff61
-    ) {
+    // A comment, the lengths of tiles and packets, and where the components sit on the grid. The pixels
+    // do not depend on them.
+    if (marker === 0xff64 || marker === 0xff55 || marker === 0xff57 || marker === 0xff63) {
+      position = segmentPayload(data, position, data.byteLength).end
+      continue
+    }
+    if (marker === 0xff5f || marker === 0xff60 || marker === 0xff61) {
       throw unsupportedOperation(`JPEG 2000 marker 0x${marker.toString(16)} is not implemented`)
     }
     throw unsupportedOperation(`JPEG 2000 marker 0x${marker.toString(16)} is unsupported`)
@@ -1116,7 +1174,7 @@ export const parseCodestream = (
     throw invalidInput(`JPEG 2000 contains ${tiles.size} of ${expectedTiles} required tiles`)
   }
   for (const tile of tiles.values()) {
-    if (tile.partCount !== undefined && tile.nextPart !== tile.partCount) {
+    if (tile.partCount !== undefined && tile.nextPart < tile.partCount) {
       throw truncatedInput(
         `JPEG 2000 tile ${tile.index} contains ${tile.nextPart} of ${tile.partCount} tile-parts`,
       )
@@ -1126,17 +1184,25 @@ export const parseCodestream = (
         `JPEG 2000 tile ${tile.index} contains ${tile.nextPacket} of ${tile.packets.length} packets`,
       )
     }
+    // Decoding needs only the blocks.
+    tile.packets = []
+    for (const { resolutions } of tile.components)
+      for (const { bands } of resolutions) for (const band of bands) band.precincts = undefined
   }
   return {
     size,
     tiles: [...tiles.values()].sort((left, right) => left.index - right.index),
     resolutionLevels:
       1 +
-      Math.max(
-        ...[...tiles.values()].flatMap((tile) =>
-          tile.components.map((component) => component.style.decompositionLevels),
-        ),
+      [...tiles.values()].reduce(
+        (most, { components }) =>
+          components.reduce((n, { style }) => Math.max(n, style.decompositionLevels), most),
+        0,
       ),
     endOffset: position,
+    ...(options.Ht ? { Ht: options.Ht } : {}),
   }
 }
+
+export const parseCodestream = (...input: Parameters<typeof codestreamSteps>): ParsedCodestream =>
+  atOnce(codestreamSteps(...input))

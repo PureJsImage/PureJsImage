@@ -1,6 +1,5 @@
 import { throwIfAborted } from '../abort.ts'
-import { invalidInput } from '../errors.ts'
-import { mainDatasetIndex } from '../scientific/names.ts'
+import { ImageError, invalidInput } from '../errors.ts'
 import type { ScientificOpenContext } from '../scientific/reader.ts'
 import {
   bindImageSourceSignal,
@@ -8,12 +7,13 @@ import {
   type ImageSource,
   withSourceSession,
 } from '../source.ts'
-import { describeImage, nextStep } from './describe.ts'
 import type { Discovery, Opened } from './discover.ts'
 import { InspectionError } from './error.ts'
 import { failure } from './failure.ts'
 import type { Discover } from './formats.ts'
-import { imageConstraint, inspectionLimits } from './limits.ts'
+import { pageMessage } from './geometry.ts'
+import { inspectionLimits } from './limits.ts'
+import { describePictures, pictureAt, pictureIssue } from './pictures.ts'
 import {
   companionSet,
   discoverySource,
@@ -30,19 +30,22 @@ export { InspectionError }
 
 const pageSize = 8
 
-async function describe(opened: Opened, options: InspectionOptions, available: boolean) {
-  const start = options.dataset ?? 0
-  const count = opened.kind === 'native' ? opened.document.datasets.length : 1
-  if (start >= count) throw invalidInput('Dataset index is outside the document')
-  if (opened.kind === 'image')
-    return {
-      datasetCount: 1,
-      ...describeImage(opened.metadata, available, opened.native?.components),
-    }
+/** A bad page choice says nothing about the condition of the file. */
+class PageError extends ImageError {}
+
+async function describe(opened: Opened, options: InspectionOptions, limits: Inspection['limits']) {
+  const pdf = opened.kind === 'native' ? opened.pdf : undefined
+  const selected = options.page !== undefined ? pdf?.report.pages[options.page - 1] : undefined
+  const start = selected?.firstDataset ?? options.dataset ?? 0
+  if (opened.kind === 'image') return describePictures(opened, start, pageSize, limits)
+  const count = opened.document.datasets.length
+  const end = selected ? start + selected.count : count
+  if (!selected && start >= count && count > 0)
+    throw invalidInput('Dataset index is outside the document')
   const { document } = opened
   const { describeDataset, orientedDescriptor } = await import('./describe-dataset.ts')
   const datasets: InspectedDataset[] = []
-  for (let index = start; index < Math.min(count, start + pageSize); index++) {
+  for (let index = start; index < Math.min(end, start + pageSize); index++) {
     throwIfAborted(options.signal)
     const item = document.datasets[index]
     if (!item) throw invalidInput('Dataset is missing')
@@ -62,6 +65,7 @@ async function describe(opened: Opened, options: InspectionOptions, available: b
           orientation ? orientedDescriptor(item.descriptor, orientation) : item.descriptor,
           index,
         )),
+        ...(opened.pdf ? { pdf: opened.pdf.pictures[index] } : {}),
         ...(orientation ? { orientation } : {}),
         ...('role' in item && item.role ? { role: item.role } : {}),
         ...(opaque || cameraRole ? { id: item.id } : {}),
@@ -70,12 +74,24 @@ async function describe(opened: Opened, options: InspectionOptions, available: b
   }
   return {
     datasetCount: count,
+    ...(opened.dng ? { dng: opened.dng } : {}),
+    ...(opened.pdf
+      ? {
+          pdf: {
+            ...opened.pdf.report,
+            ...(selected ? { pages: [selected] } : {}),
+            omittedDatasets: count - datasets.length,
+          },
+        }
+      : {}),
     datasets,
-    ...(start + pageSize < count ? { nextDataset: start + pageSize } : {}),
+    ...(start + pageSize < end ? { nextDataset: start + pageSize } : {}),
   }
 }
 
 export interface Session {
+  source: ImageSource
+  picture?: import('./discover.ts').Photo
   opened: Opened
   inspection: Inspection
   meter: SessionMeter
@@ -88,6 +104,7 @@ async function prepare(
   raw: ImageSource,
   options: InspectionOptions,
   discover: Discover,
+  advise: boolean,
 ): Promise<Session> {
   const limits = inspectionLimits(options.limits)
   const { signal, dataset, reader } = options
@@ -154,8 +171,27 @@ async function prepare(
         },
       }
       opened = await discover(context, header, names, state)
-      const count = opened.kind === 'image' ? 1 : opened.document.datasets.length
-      if (count === 0 || (dataset ?? 0) >= count) {
+      const { page } = options
+      if (page !== undefined) {
+        if (dataset !== undefined)
+          throw new PageError('INVALID_INPUT', 'Choose either "page" or "dataset".')
+        if (opened.kind !== 'native' || !opened.pdf)
+          throw new PageError('INVALID_INPUT', pageMessage)
+        const { pageCount } = opened.pdf.report
+        if (!Number.isSafeInteger(page) || page < 1 || page > pageCount)
+          throw new PageError(
+            'INVALID_INPUT',
+            `Set "page" to a number from 1 through ${pageCount}.`,
+          )
+      }
+      const count =
+        opened.kind === 'image'
+          ? (opened.metadata.pictures?.count ?? 1)
+          : opened.document.datasets.length
+      if (
+        (dataset ?? 0) >= count &&
+        !(count === 0 && dataset === undefined && opened.kind === 'native' && opened.pdf)
+      ) {
         throw new InspectionError({
           ...common(),
           status: 'partial',
@@ -170,22 +206,9 @@ async function prepare(
         })
       }
       const issue =
-        opened.kind === 'image'
-          ? (opened.metadata.unsupportedPreview ?? imageConstraint(opened.metadata, limits))
-          : undefined
-      const reports = await describe(opened, options, !issue)
+        opened.kind === 'image' ? pictureIssue(pictureAt(opened, dataset), limits) : undefined
+      const reports = await describe(opened, options, limits)
       const skipped = opened.kind === 'native' && opened.document.metadata.skippedSpectrumStreams
-      const main =
-        opened.kind === 'native' && dataset === undefined
-          ? mainDatasetIndex(opened.document.datasets)
-          : undefined
-      // Several main pictures leave the choice open. The example still skips a thumbnail.
-      const first =
-        reports.datasets.find(({ index, role }) =>
-          main === undefined ? dataset === undefined && role === 'main' : index === main,
-        ) ??
-        reports.datasets.find(({ operations }) => operations.includes('preview')) ??
-        reports.datasets[0]
       const id = state.selected?.id ?? ''
       const content =
         storeReader.test(id) && /^\s*\{/u.test(prefix)
@@ -194,15 +217,21 @@ async function prepare(
       // An unwritten Zarr chunk has the declared fill value. N5 and Neuroglancer declare none.
       const unwritten = content === 'metadata-only' && id.endsWith('zarr')
       const incomplete = content !== 'data' && !unwritten
-      const step: Pick<Inspection, 'next' | 'message'> =
-        first && !incomplete
-          ? nextStep(first, reports.datasetCount, id, limits, reader, first.index === main)
-          : {}
-      const notes = [
-        ...(state.note ? [state.note] : []),
-        ...(unwritten ? ['This store holds no chunks. Every sample has the fill value.'] : []),
-        ...(step.message ? [step.message] : []),
+      // A program reads the only picture of a file without advice, so it need not load that code.
+      const single =
+        opened.kind === 'image' && !opened.metadata.pictures && (opened.metadata.frames ?? 1) === 1
+      const advice =
+        incomplete || (single && !advise)
+          ? undefined
+          : await state.suggest?.(opened, options, { ...reports, limits }, issue)
+      const message = [
+        state.note,
+        unwritten ? 'This store holds no chunks. Every sample has the fill value.' : undefined,
+        advice?.message ?? issue,
+        opened.kind === 'image' && dataset === undefined ? opened.metadata.note : undefined,
       ]
+        .filter(Boolean)
+        .join(' ')
       inspection = {
         ...common(),
         ...reports,
@@ -210,9 +239,8 @@ async function prepare(
         code: 'METADATA_OPEN',
         verified: 'metadata',
         reads: meter.snapshot(),
-        ...(issue
-          ? { message: issue }
-          : { ...step, ...(notes.length ? { message: notes.join(' ') } : {}) }),
+        ...(advice?.next ? { next: advice.next } : {}),
+        ...(message ? { message } : {}),
         ...(Array.isArray(skipped) && skipped.length
           ? {
               status: 'partial',
@@ -231,7 +259,7 @@ async function prepare(
       }
     } catch (error) {
       throwIfAborted(signal)
-      if (error instanceof InspectionError) throw error
+      if (error instanceof InspectionError || error instanceof PageError) throw error
       let issue = failure(error, state)
       let partial: InspectedDataset | undefined
       if (
@@ -286,7 +314,7 @@ async function prepare(
       })
     }
     throwIfAborted(signal)
-    return { opened, inspection, meter }
+    return { opened, inspection, meter, source: context.primary.source }
   } catch (error) {
     if (opened?.kind === 'native') await opened.document.close?.()
     throw error
@@ -299,20 +327,23 @@ const storeReader = /^purejsimage\/(?:n5|neuroglancer|zspy|(?:geo\/geo|ome-|astr
 export async function acquire(input: ImageInput, options: InspectionOptions, discover: Discover) {
   throwIfAborted(options.signal)
   const raw = await sourceFor(input, options.signal)
-  const session = await withSourceSession(raw, () => prepare(input, raw, options, discover))
+  const session = await withSourceSession(raw, () => prepare(input, raw, options, discover, true))
   return { ...session, raw }
 }
 
+export interface SessionInput {
+  openSession(options: InspectionOptions): Promise<Session>
+}
+
 export async function withInput<T>(
-  input: ImageInput,
+  input: ImageInput | SessionInput,
   options: InspectionOptions,
   execute: (session: Session) => Promise<T>,
   discover: Discover,
+  advise = false,
 ): Promise<T> {
   throwIfAborted(options.signal)
-  const raw = await sourceFor(input, options.signal)
-  return withSourceSession(raw, async () => {
-    const session = await prepare(input, raw, options, discover)
+  async function run(session: Session) {
     try {
       session.meter.beginExecution()
       const value = await execute(session)
@@ -322,19 +353,11 @@ export async function withInput<T>(
     } finally {
       if (session.opened.kind === 'native') await session.opened.document.close?.()
     }
-  })
-}
-
-/** Inspect headers and dataset descriptions. This does not verify every pixel. */
-export async function inspect(
-  input: ImageInput,
-  options: InspectionOptions,
-  discover: Discover,
-): Promise<Inspection> {
-  try {
-    return await withInput(input, options, async (session) => session.inspection, discover)
-  } catch (error) {
-    if (error instanceof InspectionError) return error.inspection
-    throw error
   }
+  if (input && typeof input === 'object' && 'openSession' in input)
+    return run(await input.openSession(options))
+  const raw = await sourceFor(input, options.signal)
+  return withSourceSession(raw, async () =>
+    run(await prepare(input, raw, options, discover, advise)),
+  )
 }

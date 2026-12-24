@@ -1,0 +1,38 @@
+---
+const tasks = [
+  ['Inspect', 'What is this file?', 'inspect()', '/tools/image-inspector/'],
+  ['Convert', 'Can it be smaller?', 'convert()', '/convert/'],
+  ['Find', 'Which files or PDFs use it?', 'findCopies()', '/copies/'],
+  ['Compare', 'What changed?', '.compare()', '/compare/'],
+  ['View', 'What does a model see?', 'openView()', '/view/'],
+] as const
+---
+
+<nav class="container" aria-label="Tools for one task">
+  {tasks.map(([name, question, call, href]) => (
+    <a href={href}><strong>{name}</strong>{' '}<span>{question}</span>{' '}<code>{call}</code></a>
+  ))}
+</nav>
+<p class="container">You can also <a href="/pdf/">turn a PDF page into a picture and text</a> with <code>openPdfPages()</code> from <code>purejsimage/pdf-pages</code>.</p>
+
+<style>
+  nav { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:.75rem; margin-top:1.8rem }
+  nav a { display:block; padding:.85rem 1rem; border:1px solid var(--line-strong); border-radius:var(--radius-sm); background:var(--surface); color:var(--text); text-decoration:none }
+  nav a:hover { border-color:var(--brand) }
+  nav a:hover strong { text-decoration:underline; text-underline-offset:3px }
+  strong { color:var(--brand-strong); font-size:1.05rem; letter-spacing:-.02em }
+  span { display:block; margin-top:.15rem; color:var(--text-soft); font-size:.89rem; line-height:1.4 }
+  code { font:.78rem var(--font-mono); color:var(--text-soft) }
+  nav code { display:block; margin-top:.45rem }
+  p { margin-block:.9rem 0; color:var(--text-soft); font-size:.89rem }
+  @media (max-width:980px) {
+    nav { gap:.5rem; margin-top:1.4rem }
+    nav a { padding:.7rem .75rem }
+  }
+  @media (max-width:720px) {
+    nav { grid-template-columns:minmax(0,1fr); gap:0; margin-top:.6rem }
+    nav a { display:grid; grid-template-columns:4.9rem minmax(0,1fr) auto; align-items:center; min-height:44px; padding:.2rem .15rem; border-width:1px 0 0; border-color:var(--line); border-radius:0; background:none }
+    strong { font-size:1rem }
+    span, nav code { margin:0 }
+  }
+</style>

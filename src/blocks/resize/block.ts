@@ -17,7 +17,6 @@ export const resize = {
   gives: 'smaller',
   otherNames: ['scale', 'downscale', 'downsample', 'shrink', 'thumbnail', 'rescale', 'zoom'],
   example: [{ resize: { width: 1000 } }],
-  load: () => import('./kernel.ts'),
 } as const satisfies BlockDefinition
 
 export const text = {

@@ -16,6 +16,7 @@ import {
 } from '../scientific/scalar-no-data.ts'
 import { readScientificValue } from '../scientific/value.ts'
 import type { ImageInput } from '../source.ts'
+import { selectedSamples } from './component.ts'
 import { componentUnit, nativeNumber } from './describe.ts'
 import { discover } from './discover.ts'
 import { type Session, withInput } from './inspect.ts'
@@ -24,7 +25,6 @@ import {
   type SelectedIndex,
   type Selection,
   type SelectionOptions,
-  selectedDataset,
   selectedIndex,
   selectPlane,
 } from './selection.ts'
@@ -93,7 +93,7 @@ export async function pointIn(session: Session, options: PointOptions): Promise<
     options.y < 0
   )
     throw invalidInput('Use nonnegative integer point coordinates')
-  const dataset = await selectedDataset(session, options)
+  const dataset = await selectedSamples(session, options)
   const native = selectPlane(session, dataset, {
     ...options,
     region: { x: options.x, y: options.y, width: 1, height: 1 },
@@ -132,7 +132,7 @@ export async function extractIn(
   session: Session,
   options: SelectionOptions,
 ): Promise<ExtractResult> {
-  const dataset = await selectedDataset(session, options)
+  const dataset = await selectedSamples(session, options)
   const { request, selection } = selectPlane(session, dataset, options)
   const { descriptor } = dataset
   const components = resolveScientificPlaneComponents(descriptor, request.fixedIndices)

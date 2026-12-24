@@ -20,7 +20,7 @@ const rules = `'otsu' cuts the image into two groups of values that are as far a
 export const threshold = {
   parameters: {
     above: { anyOf: level },
-    below: { anyOf: level },
+    below: { anyOf: [level[0], { enum: [...level[1].enum, 'local'] }, level[2]] },
     component,
   },
   some: ['above', 'below'],
@@ -32,14 +32,14 @@ export const threshold = {
   gives: 'mask',
   otherNames: ['binarize', 'segment', 'otsu', 'li', 'inRange'],
   example: [{ threshold: { above: 100 } }],
-  load: () => import('./kernel.ts'),
 } as const satisfies BlockDefinition
 
 export const text = {
   purpose:
-    "Mark pixels strictly above or below a value, or between two when both are set. 'otsu', 'li' and 'triangle' find the value from the whole image. { deviations: n } is n noise deviations above the median, or below it for \"below\". The deviation is 1.4826 times the median distance from the median. It turns missing samples into background (0), which dilation can mark.",
+    "Use 'below' with 'local' alone for dark ink on 8 or 16 bit pages. It uses Sauvola in a reflected 31 by 31 window with k = 0.2. Mark pixels strictly above or below a value, or between two when both are set. 'otsu', 'li' and 'triangle' find the value from the whole image. { deviations: n } is n noise deviations above the median, or below it for \"below\". The deviation is 1.4826 times the median distance from the median. It turns missing samples into background (0), which dilation can mark.",
   parameters: {
     above: "Mark values greater than this number, 'otsu', 'li', 'triangle' or { deviations: n }.",
-    below: "Mark values less than this number, 'otsu', 'li', 'triangle' or { deviations: n }.",
+    below:
+      "Use 'local' alone for dark ink on uneven paper. Mark values less than this number, 'otsu', 'li', 'triangle' or { deviations: n }.",
   },
 } as const satisfies BlockText<typeof threshold>

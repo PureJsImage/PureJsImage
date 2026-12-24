@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, globSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { linksFor, methods, pages } from '../docs-astro/src/data/docs/catalog.ts'
+import { linksFor, methodById, methods, pages } from '../docs-astro/src/data/docs/catalog.ts'
 import { pageMarkdown, reference } from '../docs-astro/src/data/docs/markdown.ts'
 import {
   docsVersion,
@@ -12,6 +12,188 @@ import {
 import { llms, llmsFull } from '../docs-astro/src/data/llms.ts'
 import { measurementGuideForReader } from '../docs-astro/src/data/measurement-guides.ts'
 import { GET as searchIndex } from '../docs-astro/src/pages/search.json.ts'
+import { compare } from '../src/blocks/compare/block.ts'
+import type { Options as BrowserCopiesOptions } from '../src/copies/browser.ts'
+import {
+  type CopyFile,
+  type CopyLink,
+  type CopyReport,
+  entryLimit,
+  type Place,
+} from '../src/copies/types.ts'
+import type { SelectionOptions } from '../src/inspect/selection.ts'
+import type { LocateOptions } from '../src/locate/input.ts'
+import type { Location } from '../src/locate/match.ts'
+import type { ToolsOptions } from '../src/tools.ts'
+import type { OpenView, OpenViewOptions, TilesOptions, ViewPicture } from '../src/view/open-view.ts'
+
+// The compiler asks for a new name here when a type gets one, and the test asks for its text.
+const keys = <T>(all: Record<keyof T, true>) => Object.keys(all)
+const inspection = {
+  name: true,
+  companions: true,
+  reader: true,
+  limits: true,
+  signal: true,
+  dataset: true,
+  page: true,
+} as const
+const selection = keys<SelectionOptions>({
+  ...inspection,
+  axes: true,
+  at: true,
+  level: true,
+  frame: true,
+  channel: true,
+  component: true,
+  stored: true,
+  kind: true,
+  region: true,
+})
+const link = {
+  foundBy: true,
+  kind: true,
+  reason: true,
+  corners: true,
+  scale: true,
+  turn: true,
+  mirrored: true,
+  inverted: true,
+  same: true,
+  share: true,
+} as const
+const documented: Record<string, { parameters: string[]; fields?: string[] }> = {
+  locate: {
+    parameters: [
+      ...keys<LocateOptions<unknown>>({
+        in: true,
+        part: true,
+        whole: true,
+        sheet: true,
+        signal: true,
+      }),
+      ...selection,
+    ],
+    fields: keys<Location>({
+      answer: true,
+      reason: true,
+      kind: true,
+      corners: true,
+      turn: true,
+      mirrored: true,
+      scale: true,
+      inverted: true,
+      inside: true,
+      same: true,
+      share: true,
+      regions: true,
+      matrix: true,
+      toWhole: true,
+      toPart: true,
+    }),
+  },
+  'find-copies': {
+    parameters: keys<BrowserCopiesOptions>({
+      of: true,
+      index: true,
+      maxChecks: true,
+      maxEntriesPerFile: true,
+      onProgress: true,
+      sheet: true,
+      signal: true,
+    }),
+    fields: [
+      ...keys<CopyReport & { index: unknown }>({
+        groups: true,
+        places: true,
+        links: true,
+        files: true,
+        failed: true,
+        truncated: true,
+        unchecked: true,
+        notes: true,
+        reused: true,
+        index: true,
+        sheet: true,
+      }),
+      ...keys<Place>({ ...link, picture: true, page: true, box: true }),
+      ...keys<CopyLink>({ ...link, from: true, to: true }),
+      ...keys<CopyFile>({
+        name: true,
+        picture: true,
+        page: true,
+        width: true,
+        height: true,
+        format: true,
+        byteLength: true,
+        reduced: true,
+        jpegQuality: true,
+        exifDate: true,
+        originalDate: true,
+        imageNumber: true,
+        note: true,
+      }),
+    ],
+  },
+  compare: { parameters: Object.keys(compare.parameters) },
+  'open-view': {
+    parameters: keys<OpenViewOptions>({
+      ...inspection,
+      for: true,
+      maxEdge: true,
+      maxTokens: true,
+      range: true,
+      background: true,
+      component: true,
+      axes: true,
+      at: true,
+      channel: true,
+      frame: true,
+      kind: true,
+      stored: true,
+      store: true,
+    }),
+    fields: [
+      ...keys<OpenView>({
+        width: true,
+        height: true,
+        overview: true,
+        hidden: true,
+        fullSizeEdge: true,
+        notes: true,
+        zoom: true,
+        tiles: true,
+        toFile: true,
+        fromFile: true,
+        close: true,
+      }),
+      ...keys<TilesOptions>({ maxTiles: true }),
+      ...keys<ViewPicture>({
+        bytes: true,
+        mimeType: true,
+        width: true,
+        height: true,
+        tokens: true,
+        region: true,
+        scale: true,
+        shows: true,
+        hidden: true,
+        position: true,
+        range: true,
+        unit: true,
+        background: true,
+        toFile: true,
+        fromFile: true,
+      }),
+    ],
+  },
+  ...Object.fromEntries(
+    ['tools', 'convert', 'inspect', 'locate', 'open-view', 'find-copies'].map((name) => [
+      `create-${name}`,
+      { parameters: keys<ToolsOptions>({ codecs: true, readers: true }) },
+    ]),
+  ),
+}
 
 describe('documentation index', () => {
   it('offers a dedicated page for every method in the single-page API', () => {
@@ -20,6 +202,21 @@ describe('documentation index', () => {
     expect(ids.sort()).toEqual(
       [...methods.map((m) => m.id), 'crop-options', 'rotate-options', 'resize-options'].sort(),
     )
+  })
+
+  it('names every option and every field of the result of the newest functions', () => {
+    for (const [id, { parameters, fields = [] }] of Object.entries(documented)) {
+      const method = methodById(id)
+      const missing = (names: string[], text: string) =>
+        names.filter((name) => !new RegExp(`\\b${name}\\b`, 'u').test(text))
+      const text = (items: readonly { name: string; type: string; description: string }[] = []) =>
+        items.map(({ name, type, description }) => `${name} ${type} ${description}`).join('\n')
+      expect(missing(parameters, text(method.parameters)), `options of ${id}`).toEqual([])
+      expect(missing(fields, text(method.fields)), `result of ${id}`).toEqual([])
+      const page = pages.find(({ data }) => data.id === id)
+      if (!page) throw new Error(`Missing ${id} page`)
+      for (const { name } of method.fields ?? []) expect(pageMarkdown(page)).toContain(name)
+    }
   })
 
   it('preserves examples, related methods and stable destinations in Markdown', () => {
@@ -140,6 +337,29 @@ describe('documentation index', () => {
       expect(measurementGuideForReader(`purejsimage/${reader}`)?.href).toBe(`/scientific/${slug}/`)
     }
     expect(measurementGuideForReader('purejsimage/ome-tiff')).toBeUndefined()
+  })
+
+  it('names the same script sizes in the reference and in the guide', () => {
+    const guide = readFileSync('docs/browser-support.md', 'utf8')
+    const rows = [...guide.matchAll(/^\| `(create\w+)` for `\w+` \| (\d+ KB) \| (\d+ KB) \|/gmu)]
+    expect(rows).toHaveLength(5)
+    for (const [, name, minified, gzip] of rows)
+      expect(methods.find((method) => method.name === name)?.memory, name).toContain(
+        `the script is ${minified}, or ${gzip} with gzip`,
+      )
+  })
+  it('states the default limit of findCopies in every guide', () => {
+    const limit = entryLimit({})
+    const option = methodById('find-copies').parameters?.find(
+      (p) => p.name === 'options.maxEntriesPerFile',
+    )
+    expect(option?.default).toBe(String(limit))
+    expect(readFileSync('docs/find-copies.md', 'utf8')).toContain(`up to ${limit} entries per file`)
+    const tool = readFileSync('docs/copies-tool.md', 'utf8')
+    expect(Array.from(tool.matchAll(/up to ([\d,]+) pictures/g), (m) => m[1])).toEqual([
+      limit.toLocaleString('en-US'),
+      limit.toLocaleString('en-US'),
+    ])
   })
 
   it('separates source-only methods from the published reference', () => {

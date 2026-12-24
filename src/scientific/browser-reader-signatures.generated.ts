@@ -72,6 +72,7 @@ export const photoReaders: readonly ReaderIndexEntry[] = [
 ]
 
 export const readerSignatures: readonly [number, number[], string[]][] = [
+  [0,[118,47,49,1],["purejsimage/exr"]],
   [0,[147,78,85,77,80,89],["purejsimage/npy"]],
   [0,[137,80,78,71,13,10,26,10],["purejsimage/png"]],
   [0,[255,216,255],["purejsimage/jpeg","purejsimage/flir","purejsimage/mirax"]],
@@ -144,10 +145,10 @@ export const readerSignatures: readonly [number, number[], string[]][] = [
   [4,[110,43,50],["purejsimage/nifti"]],
   [0,[31,139,8],["purejsimage/nifti","purejsimage/fits","purejsimage/mgh"]],
   [0,[80,75,3,4],["purejsimage/npz","purejsimage/x3p","purejsimage/ome-zarr","purejsimage/zspy","purejsimage/velox-emd","purejsimage/panta-rhei","purejsimage/plux"]],
-  [0,[73,73,42,0],["purejsimage/lext","purejsimage/eer","purejsimage/ventana","purejsimage/jpk","purejsimage/micro-manager","purejsimage/philips-tiff","purejsimage/scanimage","purejsimage/lsm","purejsimage/scn","purejsimage/tiff","purejsimage/ome-tiff","purejsimage/aperio-svs","purejsimage/ndpi"]],
-  [0,[77,77,0,42],["purejsimage/lext","purejsimage/eer","purejsimage/ventana","purejsimage/jpk","purejsimage/micro-manager","purejsimage/philips-tiff","purejsimage/scanimage","purejsimage/lsm","purejsimage/scn","purejsimage/tiff","purejsimage/ome-tiff","purejsimage/aperio-svs","purejsimage/ndpi"]],
-  [0,[73,73,43,0],["purejsimage/lext","purejsimage/eer","purejsimage/ventana","purejsimage/jpk","purejsimage/micro-manager","purejsimage/philips-tiff","purejsimage/scanimage","purejsimage/lsm","purejsimage/scn","purejsimage/tiff","purejsimage/ome-tiff","purejsimage/aperio-svs","purejsimage/ndpi"]],
-  [0,[77,77,0,43],["purejsimage/lext","purejsimage/eer","purejsimage/ventana","purejsimage/jpk","purejsimage/micro-manager","purejsimage/philips-tiff","purejsimage/scanimage","purejsimage/lsm","purejsimage/scn","purejsimage/tiff","purejsimage/ome-tiff","purejsimage/aperio-svs","purejsimage/ndpi"]],
+  [0,[73,73,42,0],["purejsimage/dng","purejsimage/lext","purejsimage/eer","purejsimage/ventana","purejsimage/jpk","purejsimage/micro-manager","purejsimage/philips-tiff","purejsimage/scanimage","purejsimage/lsm","purejsimage/scn","purejsimage/tiff","purejsimage/ome-tiff","purejsimage/aperio-svs","purejsimage/ndpi"]],
+  [0,[77,77,0,42],["purejsimage/dng","purejsimage/lext","purejsimage/eer","purejsimage/ventana","purejsimage/jpk","purejsimage/micro-manager","purejsimage/philips-tiff","purejsimage/scanimage","purejsimage/lsm","purejsimage/scn","purejsimage/tiff","purejsimage/ome-tiff","purejsimage/aperio-svs","purejsimage/ndpi"]],
+  [0,[73,73,43,0],["purejsimage/dng","purejsimage/lext","purejsimage/eer","purejsimage/ventana","purejsimage/jpk","purejsimage/micro-manager","purejsimage/philips-tiff","purejsimage/scanimage","purejsimage/lsm","purejsimage/scn","purejsimage/tiff","purejsimage/ome-tiff","purejsimage/aperio-svs","purejsimage/ndpi"]],
+  [0,[77,77,0,43],["purejsimage/dng","purejsimage/lext","purejsimage/eer","purejsimage/ventana","purejsimage/jpk","purejsimage/micro-manager","purejsimage/philips-tiff","purejsimage/scanimage","purejsimage/lsm","purejsimage/scn","purejsimage/tiff","purejsimage/ome-tiff","purejsimage/aperio-svs","purejsimage/ndpi"]],
   [0,[137,72,68,70,13,10,26,10],["purejsimage/arina","purejsimage/datx","purejsimage/minc2","purejsimage/odim-h5","purejsimage/h5oina","purejsimage/eiger","purejsimage/hdf5","purejsimage/bdv","purejsimage/ncem-emd","purejsimage/velox-emd","purejsimage/ims","purejsimage/netcdf4","purejsimage/nexus","purejsimage/hspy","purejsimage/delmic","purejsimage/mat"]],
   [512,[137,72,68,70,13,10,26,10],["purejsimage/arina","purejsimage/datx","purejsimage/minc2","purejsimage/odim-h5","purejsimage/h5oina","purejsimage/eiger","purejsimage/hdf5","purejsimage/bdv","purejsimage/ncem-emd","purejsimage/velox-emd","purejsimage/ims","purejsimage/netcdf4","purejsimage/nexus","purejsimage/hspy","purejsimage/delmic","purejsimage/mat","purejsimage/tofwerk"]],
   [1024,[137,72,68,70,13,10,26,10],["purejsimage/arina","purejsimage/datx","purejsimage/minc2","purejsimage/odim-h5","purejsimage/h5oina","purejsimage/eiger","purejsimage/hdf5","purejsimage/bdv","purejsimage/ncem-emd","purejsimage/velox-emd","purejsimage/ims","purejsimage/netcdf4","purejsimage/nexus","purejsimage/hspy","purejsimage/delmic","purejsimage/mat"]],

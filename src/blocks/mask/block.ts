@@ -11,7 +11,6 @@ export const mask = {
   gives: 'same',
   otherNames: ['maskBy', 'where', 'cutout', 'clip'],
   example: [{ mask: { with: { steps: [{ threshold: { above: 128 } }] } } }],
-  load: () => import('./kernel.ts'),
 } as const satisfies BlockDefinition
 
 export const text = {

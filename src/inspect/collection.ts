@@ -1,5 +1,6 @@
 import { type AbortOptions, throwIfAborted } from '../abort.ts'
 import { invalidInput, limitExceeded } from '../errors.ts'
+import { commonMapImage } from '../geo/readers/world-file-names.ts'
 import {
   foldersIn,
   normalizeScientificCompanionRequest,
@@ -10,7 +11,6 @@ import { type ImageSource, withSourceSession } from '../source.ts'
 import { hashImageSource } from '../source-identity.ts'
 import { planeIndices, previewLevel } from './describe.ts'
 import { discover } from './discover.ts'
-import { inspect } from './inspect.ts'
 import { inspectionLimits } from './limits.ts'
 import { namedInput, relativeName, sourceFor } from './source.ts'
 import type { Inspection, InspectionLimits, NamedInput } from './types.ts'
@@ -118,7 +118,7 @@ function priority(path: string) {
   if (isStoreMarker(path)) return 0
   if (/\.hdr$/iu.test(path)) return 1
   if (/\.(?:imzml|ome\.tiff?)$/iu.test(path)) return 2
-  if (/\.(?:png|jpe?g|tiff?)$/iu.test(path)) return 3
+  if (commonMapImage(path)) return 3
   return 4
 }
 
@@ -227,6 +227,7 @@ async function inspectGroup(
   const { input, name, companions } = collectionInput(primary, sources, used)
   const { signal, limits } = options
   const settings = { name, companions, ...(signal && { signal }), ...(limits && { limits }) }
+  const { inspect } = await import('./address.ts')
   const report = await inspect(input, settings, discover)
   const {
     reader,

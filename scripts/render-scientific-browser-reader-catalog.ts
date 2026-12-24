@@ -32,6 +32,7 @@ const add = (pattern: string | number[], readers: string[], offset = 0) => {
   })
   signatures.push([offset, bytes, ids])
 }
+add([118, 47, 49, 1], ['exr'])
 add([147, 78, 85, 77, 80, 89], ['npy'])
 add([137, 80, 78, 71, 13, 10, 26, 10], ['png'])
 add([255, 216, 255], ['jpeg', 'flir', 'mirax'])
@@ -102,6 +103,7 @@ add('n+2', ['nifti'], 4)
 add([31, 139, 8], ['nifti', 'fits', 'mgh'])
 add([80, 75, 3, 4], ['npz', 'x3p', 'ome-zarr', 'zspy', 'velox-emd', 'panta-rhei', 'plux'])
 const tiff = [
+  'dng',
   'lext',
   'eer',
   'ventana',

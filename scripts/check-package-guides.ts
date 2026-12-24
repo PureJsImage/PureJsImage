@@ -8,11 +8,23 @@ import { type GuideProgram, guideCommands, guidePrograms } from './package-guide
 // The guides name these files.
 const samples = {
   'galaxy.jpg': 'docs-astro/public/assets/readme/hubble-galaxy.jpg',
+  'logo.png': 'tests/fixtures/apng/valid/rgba_8bit.png',
   'photo.jpg': 'docs-astro/public/assets/readme/hubble-galaxy.jpg',
   'hela-z.gsf': 'docs-astro/public/demo-data/scientific/hela/hela-z.gsf',
   'raman.wdf': 'tests/fixtures/scientific-containers/raman.wdf',
   'ct-phantom.dcm': 'docs-astro/public/demo-data/scientific/ct-phantom.dcm',
   'colors.npy': 'tests/fixtures/arrays/colors.npy',
+  'crop.jpg': 'docs-astro/public/demo-data/app/copies/crop.jpg',
+  'crop.png': 'docs-astro/public/demo-data/app/copies/crop.jpg',
+  'detail.jpg': 'docs-astro/public/demo-data/app/copies/crop.jpg',
+  'before.jpg': 'docs-astro/public/demo-data/app/before.png',
+  'after.png': 'docs-astro/public/demo-data/app/after.png',
+  'scans/galaxy.jpg': 'docs-astro/public/assets/readme/hubble-galaxy.jpg',
+  'scans/hela-z.gsf': 'docs-astro/public/demo-data/scientific/hela/hela-z.gsf',
+  'photos/first.jpg': 'docs-astro/public/assets/readme/hubble-galaxy.jpg',
+  'photos/second.jpg': 'docs-astro/public/assets/readme/hubble-galaxy.jpg',
+  'report.pdf': 'docs-astro/public/demo-data/app/pdf/sample.pdf',
+  'papers/paper.pdf': 'docs-astro/public/demo-data/app/copies/paper.pdf',
 }
 
 // Enough of a page for an example that waits for a file from an input element.
@@ -65,11 +77,9 @@ export async function checkPackageGuides(consumerDirectory: string): Promise<voi
   for (const guide of guides) {
     const markdown = await readFile(join(installed, guide), 'utf8')
     const directory = join(consumerDirectory, 'guides', guide)
-    await mkdir(join(directory, 'scans'), { recursive: true })
+    await mkdir(directory, { recursive: true })
     await writeFile(join(directory, 'package.json'), '{ "type": "module" }\n')
     for (const [name, source] of Object.entries(samples)) await cp(source, join(directory, name))
-    for (const name of ['galaxy.jpg', 'hela-z.gsf'])
-      await cp(samples[name as keyof typeof samples], join(directory, 'scans', name))
     for (const program of guidePrograms(guide, markdown)) {
       await runProgram(directory, program)
       examples++

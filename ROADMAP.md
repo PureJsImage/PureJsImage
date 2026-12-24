@@ -505,6 +505,10 @@ The following remain deliberately deferred:
 Aligning two images and splitting touching objects are no longer deferred. They are part of the
 approved [blocks design](docs/architecture/blocks.md).
 
+Finding a picture in others, comparing versions, reading the pictures of a PDF and showing large
+images to a vision model are planned and tracked in
+[Find, compare and read](docs/architecture/find-compare-read.md).
+
 ### Continuing codec and raster work
 
 - Deepen real-world decode compatibility at every checked codec boundary,

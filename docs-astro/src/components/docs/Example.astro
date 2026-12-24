@@ -6,7 +6,7 @@ interface Props {
   code: string
   expected?: string
   id: string
-  lang?: 'js' | 'ts' | 'bash'
+  lang?: 'js' | 'ts' | 'bash' | 'text'
   label: string
 }
 const { code, expected, id, label, lang = 'js' } = Astro.props
@@ -17,7 +17,7 @@ const { code, expected, id, label, lang = 'js' } = Astro.props
       <span class="window-title">{label}</span>
       <button type="button" class="code-copy" data-copy={id} aria-label={`Copy ${label}`}>Copy</button>
     </div>
-    <Code id={id} code={code.trim()} lang={lang} theme="github-dark-default" />
+    <Code id={id} code={code.trim()} lang={lang} wrap={lang === 'text'} theme="github-dark-default" />
   </div>
   {expected && <p class="doc-result"><strong>Result</strong> <Inline text={expected} /></p>}
 </div>

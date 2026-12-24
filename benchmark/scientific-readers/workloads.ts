@@ -190,6 +190,31 @@ export const scientificReaderWorkloads: readonly ScientificWorkload[] = Object.f
     descriptorAssertion: { sampleType: 'int32', componentCount: 1 },
   }),
   workload({
+    id: 'dng-mosaic',
+    title: 'DNG sensor crop',
+    readerId: 'purejsimage/dng',
+    fixtureId: 'dng-mosaic',
+    selection: plane({
+      datasetId: 'raw',
+      displayAxes: ['x', 'y'],
+      region: { x: 1, y: 1, width: 2, height: 1 },
+    }),
+    descriptorAssertion: { sampleType: 'uint16', componentCount: 1 },
+  }),
+  workload({
+    id: 'exr-zip',
+    title: 'OpenEXR ZIP crop',
+    readerId: 'purejsimage/exr',
+    fixtureId: 'exr-zip',
+    selection: plane({
+      datasetId: 'part-0-float-1x1',
+      displayAxes: ['x', 'y'],
+      fixedIndices: [{ axisId: 'channel', index: 0 }],
+      region: { x: 0, y: 0, width: 2, height: 1 },
+    }),
+    descriptorAssertion: { sampleType: 'float32', componentCount: 1 },
+  }),
+  workload({
     id: 'container-mar345',
     title: 'MAR345 crop',
     readerId: 'purejsimage/mar345',

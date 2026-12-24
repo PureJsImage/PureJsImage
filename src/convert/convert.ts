@@ -1,9 +1,9 @@
-import { type AbortOptions, throwIfAborted } from '../abort.ts'
+import { type AbortOptions, cancellable, throwIfAborted } from '../abort.ts'
 import type { Chain } from '../blocks/chain.ts'
-import { type ImageCodec, sourceFacts } from '../codec.ts'
+import { asPicture, type ImageCodec, sourceFacts } from '../codec.ts'
 import { ImageError, invalidInput, unsupportedFormat } from '../errors.ts'
-import { worldFileNames } from '../geo/readers/world-file-names.ts'
-import { ftypProbeLength, recognizeInputFormat } from '../input-format.ts'
+import { photoMapImage, worldFileNames } from '../geo/readers/world-file-names.ts'
+import { ftypProbeLength, recognizeInputFormat, requiresOptIn } from '../input-format.ts'
 import { checkKeys } from '../input-keys.ts'
 import type { PhotoMetadata } from '../inspect/discover.ts'
 import type { FormatPlatform, Formats } from '../inspect/formats.ts'
@@ -11,6 +11,7 @@ import type { InspectionError, Session } from '../inspect/inspect.ts'
 import { imageLimits, inspectionLimits } from '../inspect/limits.ts'
 import type { InspectionOptions } from '../inspect/types.ts'
 import { resolveLimits, validateInputSize } from '../limits.ts'
+import { type DrawnPage, isDrawnPage, splitPicture } from '../picture.ts'
 import type { SinkOptions } from '../programs/types.ts'
 import { type ImageSink, sinkSignal } from '../sink.ts'
 import {
@@ -23,9 +24,8 @@ import {
 import type { EntrySink } from '../writers/entries.ts'
 import { ChoiceError } from './choice-error.ts'
 import type { DataRequest } from './data.ts'
-import { isGray } from './metadata.ts'
 import type { PhotoFile, PhotoJob } from './photo.ts'
-import { type ConvertRecipe, checkRecipe, needsValues } from './recipe.ts'
+import { type ConvertRecipe, checkRecipe, headerBytes, holdsValues, needsValues } from './recipe.ts'
 import type {
   ConvertFacts,
   ConvertInput,
@@ -68,6 +68,7 @@ interface Place {
 
 const optionNames = ['name', 'companions', 'reader', 'limits', 'signal', 'codecs']
 const selection = [
+  'page',
   'dataset',
   'axes',
   'at',
@@ -78,6 +79,23 @@ const selection = [
   'frame',
   'region',
 ] as const
+
+/** Does the recipe name a plane? A `kind` alone asks for the colors that the picture has. */
+function selectsSamples(recipe: ConvertRecipe) {
+  return (
+    needsValues(recipe) ||
+    recipe.dataset !== undefined ||
+    recipe.channel !== undefined ||
+    recipe.at !== undefined ||
+    recipe.axes !== undefined ||
+    !!recipe.stored ||
+    recipe.frame !== undefined
+  )
+}
+
+function takesPicture(file: PhotoFile, recipe: ConvertRecipe) {
+  return file.codec[sourceFacts]?.display ? !selectsSamples(recipe) : !needsValues(recipe)
+}
 
 function checkOptions(options: object, sinks: boolean) {
   const allowed = sinks ? [...optionNames, 'sink'] : optionNames
@@ -101,26 +119,6 @@ async function hasBeside(
   return false
 }
 
-const headerBytes = 2048
-// Formats that hold only pictures, so their header settles the route without the readers.
-const pictureOnly = [
-  'jpeg',
-  'png',
-  'webp',
-  'bmp',
-  'gif',
-  'ico',
-  'avif',
-  'jpegxl',
-  'hdr',
-  'netpbm',
-  'tga',
-  'qoi',
-]
-
-/** Gray with more than 8 bits is measured data. As a picture it would come out almost black. */
-const holdsValues = (metadata: PhotoMetadata) => isGray(metadata) && (metadata.bitDepth ?? 8) > 8
-
 async function pictureMetadata(
   codec: ImageCodec,
   source: ImageSource,
@@ -128,8 +126,8 @@ async function pictureMetadata(
   signal: AbortOptions,
 ): Promise<PhotoMetadata> {
   const facts = codec[sourceFacts]?.picture
-  if (facts) return facts(source, imageLimits(limits, codec.format), signal)
-  return codec.metadata(source, imageLimits(limits, codec.format), signal)
+  if (facts) return facts(source, imageLimits(limits, codec), signal)
+  return codec.metadata(source, imageLimits(limits, codec), signal)
 }
 
 /**
@@ -153,79 +151,24 @@ async function quickPhoto(
   )
   const format = recognizeInputFormat(header)?.registeredFormat
   if (!supplied) {
-    if (format === 'heif')
+    if (requiresOptIn(format))
       throw unsupportedFormat(
         'HEIC needs an explicit choice, because it can be covered by patents. Import experimentalHeicCodec from purejsimage/codecs/experimental/heic and pass it in "codecs".',
       )
-    if (!format || !pictureOnly.includes(format)) return
+    if (!format) return
   }
   if (format === 'jpeg') {
     if (/\.mrxs$/iu.test(name)) return
-    const { probeFlir } = await import('../scientific/formats/flir-fff.ts')
+    const { probeFlir } = await import('../scientific/formats/flir-probe.ts')
     if ((await probeFlir({ primary: { id: 'primary', source }, ...signal })).confidence) return
   }
-  const codec = supplied ?? (format ? await formats.codec(format) : undefined)
+  const codec = supplied ?? (format ? await formats.codec(format, 'picture') : undefined)
   if (!codec) return
-  validateInputSize(source.size, imageLimits(limits, codec.format))
+  validateInputSize(source.size, imageLimits(limits, codec))
   const metadata = await pictureMetadata(codec, source, limits, signal)
-  if (holdsValues(metadata)) return
-  const placed =
-    /\.(?:jpe?g|png)$/iu.test(name) && (await hasBeside(worldFileNames(name), options, file))
+  if (holdsValues(metadata, codec)) return
+  const placed = photoMapImage(name) && (await hasBeside(worldFileNames(name), options, file))
   return { codec, source, metadata, limits, placed }
-}
-
-const mapReaders = ['purejsimage/tiff', 'purejsimage/jp2', 'purejsimage/geo/world-file']
-
-/**
- * A TIFF or JPEG 2000 with a place on a map opens as data. It is still a picture when it holds
- * colors, a palette, or gray with 8 bits or fewer. `whole` is false when only its reader can make
- * the picture, for example from the smaller copies of a large slide.
- */
-async function storedPicture(
-  session: Session,
-  source: ImageSource,
-  formats: Formats,
-  signal: AbortOptions,
-): Promise<{ readonly whole: boolean; readonly file?: PhotoFile } | undefined> {
-  const { opened, inspection } = session
-  if (opened.kind !== 'native') return
-  const { document } = opened
-  const { datasets, reader } = document
-  const [entry] = datasets
-  if (!entry) return
-  const header = await source.read(0, Math.min(headerBytes, source.size), signal)
-  const format = recognizeInputFormat(header)?.registeredFormat
-  if (format !== 'tiff' && format !== 'jp2') return
-  const codec = await formats.codec(format)
-  if (!codec?.createDecoder) return
-  const { limits } = inspection
-  const codecLimits = imageLimits(limits, format)
-  let metadata: PhotoMetadata
-  try {
-    metadata = await codec.metadata(source, codecLimits, signal)
-  } catch {
-    throwIfAborted(signal.signal)
-    return
-  }
-  if (holdsValues(metadata)) return
-  if (datasets.length > 1 || !mapReaders.includes(reader.id)) return { whole: false }
-  const result = await document.openDataset(entry.id, signal)
-  const { descriptor } = 'scientificDataset' in result ? result.scientificDataset : result
-  const flat = descriptor.axes.every(
-    ({ id, length }) => length === 1 || /^(?:x|y|page|frame)$/iu.test(id),
-  )
-  if (!flat) return
-  if (descriptor.levels.length > 1) return { whole: false }
-  try {
-    // The codec may not know the compression that the reader knows.
-    await codec.createDecoder(source, codecLimits, { colorOutput: 'srgb', ...signal })
-  } catch {
-    throwIfAborted(signal.signal)
-    return { whole: false }
-  }
-  const placed = descriptor.spatialReference !== undefined
-  const picture = { codec, source, metadata, limits, placed }
-  return { whole: true, file: { ...picture, reader: `purejsimage/codecs/${format}` } }
 }
 
 /** Translate the errors of `inspect` that ask for a choice. */
@@ -285,19 +228,32 @@ export const anySize = resolveLimits({ maxInputBytes: Number.MAX_SAFE_INTEGER })
 export const sourceOf = (input: ImageInput, options: AbortOptions) =>
   createImageSource(input, anySize, options)
 
-/** Build the functions for one platform. */
-export function createConvert<Source>(host: ConvertHost<Source>) {
+/** A single conversion and the input handling shared by all three commands. */
+export function createSingleConvert<Source>(host: ConvertHost<Source>) {
   /** Open the input once, decide its route and close it again after `use`. */
-  async function open<T>(
-    input: Source | URL,
-    values: boolean,
+  const open = <T>(...input: Parameters<typeof openInput<T>>): Promise<T> =>
+    cancellable(openInput(...input), input[2].signal)
+
+  async function openInput<T>(
+    input: DrawnPage | Source | URL,
+    recipes: readonly ConvertRecipe[],
     { codecs, sink: _sink, ...options }: ConvertOptions & Partial<SinkOptions>,
     use: (place: Place) => Promise<T>,
   ): Promise<T> {
     const { signal, reader } = options
     const abort = signal ? { signal } : {}
     const { formats } = await host.platform()
+    if (isDrawnPage(input)) {
+      const { withInput } = await import('../inspect/inspect.ts')
+      return withInput(
+        (await import('../inspect/drawn-page.ts')).pageInput(input),
+        options,
+        (session) => use({ session, stored: true }),
+        await formats.discover(),
+      )
+    }
     const remote = input instanceof URL ? await host.resolve(input, options) : undefined
+    const values = recipes.some(needsValues)
     if (!values && reader === undefined) {
       const file = remote
         ? { source: await sourceOf(remote.input, abort), name: remote.options.name }
@@ -321,17 +277,24 @@ export function createConvert<Source>(host: ConvertHost<Source>) {
       const execute = async (session: Session) => {
         const { opened, inspection } = session
         if (opened.kind === 'image') {
-          const stored = !holdsValues(opened.metadata)
-          const photo = { ...opened, limits: inspection.limits }
+          const stored = !holdsValues(opened.metadata, opened.codec)
+          const photo = {
+            ...opened,
+            limits: inspection.limits,
+            ...(opened.codec[sourceFacts]?.display === 'camera' && reader ? { reader } : {}),
+          }
           return use({ session, stored, ...(stored ? { photo } : {}) })
         }
         const { sourceFor } = await import('../inspect/source.ts')
         const raw = bindImageSourceSignal(await sourceFor(source, signal), signal)
         return withSourceSession(raw, async () => {
-          const found = await storedPicture(session, raw, formats, abort)
+          const display = asPicture in opened.document
+          if (display && recipes.every(selectsSamples)) return use({ session, stored: false })
+          const { storedPicture } = await import('./stored-picture.ts')
+          const found = await storedPicture(session, recipes, raw, formats, abort)
           return use({
             session,
-            stored: found !== undefined,
+            stored: found !== undefined && !display,
             ...(found?.file ? { photo: found.file } : {}),
           })
         })
@@ -366,10 +329,10 @@ export function createConvert<Source>(host: ConvertHost<Source>) {
   }
 
   async function run(place: Place, recipe: ConvertRecipe, job: Job): Promise<Output> {
-    if (place.photo && !needsValues(recipe))
-      return (await import('./photo.ts')).convertPhoto(place.photo, recipe, photoJob(job))
+    if (place.photo && takesPicture(place.photo, recipe))
+      return (await import('./single-photo.ts')).convertPhoto(place.photo, recipe, photoJob(job))
     const request = await dataRequest(place, recipe, job)
-    return (await import('./data.ts')).runData(request)
+    return (await import('./single-data.ts')).runData(request)
   }
 
   const chainRequest = (chain: Chain, recipe: ConvertRecipe, job: Job): DataRequest => {
@@ -382,6 +345,10 @@ export function createConvert<Source>(host: ConvertHost<Source>) {
   }
 
   return {
+    start,
+    open,
+    dataRequest,
+    chainRequest,
     async convert(
       input: ConvertInput<Source>,
       raw: ConvertRecipe,
@@ -389,17 +356,27 @@ export function createConvert<Source>(host: ConvertHost<Source>) {
     ): Promise<Output> {
       const sink = options.sink && endOnce(options.sink)
       try {
-        const recipe = checkRecipe(raw)
+        const { file, options: merged } = splitPicture<
+          DrawnPage | Source | URL | Chain,
+          ConvertRecipe
+        >(input, raw)
+        const recipe = checkRecipe(merged)
         const job = await start(sink ? { ...options, sink } : options, true)
-        if (isChain(input))
-          return await (await import('./data.ts')).runData(chainRequest(input, recipe, job))
-        return await open(input, needsValues(recipe), options, (place) => run(place, recipe, job))
+        if (isChain(file))
+          return await (await import('./single-data.ts')).runData(chainRequest(file, recipe, job))
+        return await open(file, [recipe], options, (place) => run(place, recipe, job))
       } catch (error) {
         await sink?.abort(error)
         throw error
       }
     },
+  }
+}
 
+export function createConvert<Source>(host: ConvertHost<Source>) {
+  const { convert, start, open, dataRequest, chainRequest } = createSingleConvert(host)
+  return {
+    convert,
     async convertMany<K extends string>(
       input: ConvertInput<Source>,
       raw: Readonly<Record<K, ConvertRecipe>>,
@@ -408,9 +385,11 @@ export function createConvert<Source>(host: ConvertHost<Source>) {
       if (typeof raw !== 'object' || raw === null || Array.isArray(raw) || !Object.keys(raw).length)
         throw invalidInput('Pass named recipes, such as { small: { format: "webp", width: 400 } }.')
       const recipes: Record<string, ConvertRecipe> = {}
-      for (const [name, recipe] of Object.entries(raw)) {
+      for (const [name, recipe] of Object.entries<ConvertRecipe>(raw)) {
         try {
-          recipes[name] = checkRecipe(recipe)
+          recipes[name] = checkRecipe(
+            splitPicture<DrawnPage | Source | URL | Chain, ConvertRecipe>(input, recipe).options,
+          )
         } catch (error) {
           throw error instanceof ImageError ? invalidInput(`${name}: ${error.message}`) : error
         }
@@ -423,25 +402,31 @@ export function createConvert<Source>(host: ConvertHost<Source>) {
         const made = await (await import('./data.ts')).runAll(requests)
         for (const [i, output] of made.entries()) outputs[names[i] ?? ''] = output
       } else {
-        const values = Object.values(recipes).some(needsValues)
-        await open(input, values, options, async (place) => {
-          const pictures = Object.fromEntries(
-            Object.entries(recipes).filter(([, recipe]) => place.photo && !needsValues(recipe)),
-          )
-          if (place.photo && Object.keys(pictures).length) {
-            const { convertPhotos } = await import('./photo.ts')
-            Object.assign(outputs, await convertPhotos(place.photo, pictures, photoJob(job)))
-          }
-          const names = Object.keys(recipes).filter((name) => !outputs[name])
-          const requests: DataRequest[] = []
-          for (const name of names) {
-            const recipe = recipes[name]
-            if (recipe) requests.push(await dataRequest(place, recipe, job))
-          }
-          if (!requests.length) return
-          const made = await (await import('./data.ts')).runAll(requests)
-          for (const [i, output] of made.entries()) outputs[names[i] ?? ''] = output
-        })
+        await open(
+          splitPicture<DrawnPage | Source | URL, ConvertRecipe>(input, {}).file,
+          Object.values(recipes),
+          options,
+          async (place) => {
+            const pictures = Object.fromEntries(
+              Object.entries(recipes).filter(
+                ([, recipe]) => place.photo && takesPicture(place.photo, recipe),
+              ),
+            )
+            if (place.photo && Object.keys(pictures).length) {
+              const { convertPhotos } = await import('./photo.ts')
+              Object.assign(outputs, await convertPhotos(place.photo, pictures, photoJob(job)))
+            }
+            const names = Object.keys(recipes).filter((name) => !outputs[name])
+            const requests: DataRequest[] = []
+            for (const name of names) {
+              const recipe = recipes[name]
+              if (recipe) requests.push(await dataRequest(place, recipe, job))
+            }
+            if (!requests.length) return
+            const made = await (await import('./data.ts')).runAll(requests)
+            for (const [i, output] of made.entries()) outputs[names[i] ?? ''] = output
+          },
+        )
       }
       const results: Partial<Record<K, ConvertResult>> = {}
       for (const name in raw) {
@@ -458,12 +443,16 @@ export function createConvert<Source>(host: ConvertHost<Source>) {
       raw: ConvertRecipe,
       options: ConvertOptions = {},
     ): Promise<ConvertPlan> {
-      const recipe = checkRecipe(raw)
+      const { file, options: merged } = splitPicture<
+        DrawnPage | Source | URL | Chain,
+        ConvertRecipe
+      >(input, raw)
+      const recipe = checkRecipe(merged)
       const job = await start(options, false)
       const { explainData } = await import('./data.ts')
-      if (isChain(input)) return explainData(chainRequest(input, recipe, job))
-      return open(input, needsValues(recipe), options, async (place) =>
-        place.photo && !needsValues(recipe)
+      if (isChain(file)) return explainData(chainRequest(file, recipe, job))
+      return open(file, [recipe], options, async (place) =>
+        place.photo && takesPicture(place.photo, recipe)
           ? (await import('./photo.ts')).explainPhoto(place.photo, recipe, photoJob(job))
           : explainData(await dataRequest(place, recipe, job)),
       )

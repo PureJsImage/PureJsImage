@@ -1,0 +1,259 @@
+---
+import RecipeCode from '../components/RecipeCode.astro'
+import TableWrap from '../components/TableWrap.astro'
+import {
+  pdfBrowserExample,
+  pdfNodeExample,
+  pdfNodeOutput,
+  pdfShellExample,
+} from '../data/pdf-examples.ts'
+import SiteLayout from '../layouts/SiteLayout.astro'
+import '../styles/image-app.css'
+import '../styles/picture-tool.css'
+import '../styles/pdf-tool.css'
+
+const pdfPrompt =
+  'Check the installed PureJsImage guide. Draw page 1 of the PDF I name as a PNG. Read its words with their boxes from the text layer, at the same width as the PNG. Report replaced fonts, skipped parts and a page without a text layer.'
+const guide = (path: string) => `https://github.com/PureJsImage/PureJsImage/blob/main/docs/${path}`
+const drawn = [
+  ['Text with fonts in the file', 'Yes. Type 1, TrueType, OpenType CFF, CID and Type 3 fonts.'],
+  [
+    'Text without its font',
+    'With a note. Plain built-in letters take the widths from the PDF. They cover Latin, Greek capitals, digits and common signs. An unknown letter shows as a box.',
+  ],
+  ['Pictures', 'Yes. JPEG, JPEG 2000, JBIG2, CCITT fax and Flate, with masks.'],
+  [
+    'Lines, charts and maps',
+    'Yes. Very dense maps can reach a work limit. Draw a smaller region then.',
+  ],
+  [
+    'Gradients, patterns and transparency',
+    'Yes. All seven shading types and 16 blend modes. CMYK colors are blended in RGB, so a print proof can differ.',
+  ],
+  [
+    'Filled forms, comments and highlights',
+    'Yes. A field without a saved picture is drawn from its value, with a note. You cannot type into a form, and scripts do not run.',
+  ],
+  ['Layers', 'As the file shows them when it opens. You cannot switch them.'],
+  [
+    'Scans',
+    'Drawn as a picture. Words are found only if the scan has a text layer. There is no text recognition (OCR).',
+  ],
+  [
+    'Chinese, Japanese and Korean',
+    'Yes when the PDF carries the font, also in vertical columns and without a character map. In a browser, supply the font if it is missing. In Node.js, the fonts of the computer can replace it. A rare character that the reader does not know gives a note.',
+  ],
+  ['A PDF that needs a password', 'No. Save a copy without a password first.'],
+  [
+    'Selecting text, following links, editing',
+    'No. You get pixels, words and boxes. The library does not write PDF files.',
+  ],
+] as const
+const unpkg = (path: string) => `https://unpkg.com/browse/${path}/`
+const others = [
+  {
+    name: 'PureJsImage',
+    href: '/docs/api/open-pdf-pages/',
+    version: '',
+    license: ['MIT', 'https://github.com/PureJsImage/PureJsImage/blob/main/LICENSE'],
+    size: '0.41 MB',
+    source: undefined,
+    best: 'Page pictures and words with boxes in an app that also resizes, compares or converts images. No WebAssembly and no other packages.',
+  },
+  {
+    name: 'PDF.js',
+    href: 'https://mozilla.github.io/pdf.js/',
+    version: 'pdfjs-dist 6.5.438',
+    license: ['Apache 2.0', 'https://github.com/mozilla/pdf.js/blob/master/LICENSE'],
+    size: '1.75 MB',
+    source: unpkg('pdfjs-dist@6.5.438/build'),
+    best: 'A viewer for people, with text selection, links, forms and passwords. It has fonts and character maps for files that lack them, and Firefox uses it. To draw pages in Node.js it also needs a canvas package.',
+  },
+  {
+    name: 'PDFium in WebAssembly',
+    href: 'https://www.embedpdf.com/docs/pdfium/introduction',
+    version: '@embedpdf/pdfium 2.15.1',
+    license: [
+      'MIT, with PDFium under Apache 2.0',
+      'https://unpkg.com/@embedpdf/pdfium@2.15.1/README.md',
+    ],
+    size: '4.94 MB',
+    source: unpkg('@embedpdf/pdfium@2.15.1/dist'),
+    best: 'The same engine as in Chrome, when pages must look as they do there. It can fill forms and change PDFs. For Node.js, @hyzyla/pdfium wraps the same engine.',
+  },
+  {
+    name: 'MuPDF.js',
+    href: 'https://mupdf.readthedocs.io/en/latest/reference/javascript/',
+    version: 'mupdf 1.28.6',
+    license: [
+      'AGPL 3.0 or later, or a commercial license',
+      'https://unpkg.com/mupdf@1.28.6/README.md',
+    ],
+    size: '10.55 MB',
+    source: unpkg('mupdf@1.28.6/dist'),
+    best: 'Drawing, text, editing and writing PDFs with one library. Check the license before you use it in a closed product.',
+  },
+] as const
+---
+<SiteLayout
+  title="PDF to image in JavaScript: draw a page as PNG, read its words | PureJsImage"
+  description="Turn PDF pages into PNG in the browser or Node.js and read each word with its coordinates. Try it with your own PDF. The file stays in your browser."
+  current="pdf/"
+  canonical="https://purejsimage.com/pdf/"
+  markdownPath="/pdf.md"
+  analytics={false}
+>
+  <main class="container picture-tool" id="main">
+    <h1>PDF to image and text in JavaScript</h1>
+    <section class="quick-answer" aria-labelledby="quick-answer-title">
+      <h2 id="quick-answer-title">Quick Answer</h2>
+      <p>Open the file with <code>openPdfPages</code>. Then <code>draw(page)</code> gives the page as pixels for a PNG, and <code>text(page)</code> gives each word with its position. Both run in browsers and in Node.js, without WebAssembly or native code. Try it here with your own PDF. It stays in your browser.</p>
+    </section>
+    <noscript>Turn on JavaScript to open a PDF in this browser.</noscript>
+    <section class="app pictures paper" aria-label="Draw and search a PDF">
+      <div id="drop">
+        <input class="visually-hidden" tabindex="-1" type="file" id="files" accept=".pdf,application/pdf" aria-label="Choose a PDF" />
+        <div class="line">
+          <button class="primary" type="button" id="choose">Choose a PDF</button>
+          <span>or drop it here. Nothing is uploaded.</span>
+        </div>
+        <button type="button" id="sample">
+          <img width="44" height="57" alt="" src="/demo-data/app/pdf/page-1.webp" />
+          <img width="44" height="57" alt="" src="/demo-data/app/pdf/page-2.webp" />
+          <span>Try the sample<small>2 pages with a photo, a table and a chart</small></span>
+        </button>
+      </div>
+      <div class="line" id="progress">
+        <span id="message" role="status"></span>
+        <span class="line" id="working" hidden>
+          <progress aria-label="Working"></progress>
+          <button type="button" id="stop">Stop</button>
+        </span>
+      </div>
+      <details hidden id="technical">
+        <summary>Error details</summary>
+        <p id="original"></p>
+      </details>
+      <div id="viewer" hidden>
+        <div id="tools">
+          <div class="line" role="group" aria-label="Page">
+            <button type="button" id="previous">Previous</button>
+            <label>Page <input type="number" id="number" min="1" step="1" value="1" /> <span id="count"></span></label>
+            <button type="button" id="next">Next</button>
+          </div>
+          <div class="line" role="group" aria-label="Zoom">
+            <button type="button" id="smaller" aria-label="Zoom out">−</button>
+            <output id="zoom">Fit</output>
+            <button type="button" id="larger" aria-label="Zoom in">+</button>
+          </div>
+          <form class="line" id="search" role="search">
+            <input type="search" id="phrase" aria-label="Find in this PDF" placeholder="Find in this PDF" autocomplete="off" spellcheck="false" maxlength="200" />
+            <button>Find</button>
+          </form>
+        </div>
+        <p id="hits" role="status"></p>
+        <div class="desk">
+          <div>
+            <div class="stage" id="stage" role="region" aria-label="Drawn page">
+              <div id="sheet"><canvas id="canvas" role="img" width="1" height="1"></canvas></div>
+            </div>
+            <h2>Notes about this page</h2>
+            <ul id="notes"></ul>
+          </div>
+          <div class="side">
+            <section id="results" hidden>
+              <h2>Matches</h2>
+              <ol id="list"></ol>
+            </section>
+            <section>
+              <h2 id="text-title">Text</h2>
+              <p id="copied" role="status"></p>
+              <pre id="words" tabindex="0" aria-labelledby="text-title" hidden></pre>
+              <div class="line">
+                <button type="button" id="copy-text">Copy text</button>
+                <button type="button" id="copy-boxes">Copy words and boxes as JSON</button>
+              </div>
+            </section>
+            <section>
+              <h2>Save this page</h2>
+              <form class="line" id="save" novalidate>
+                <label>Width <input type="number" id="width" min="16" max="10000" step="1" required value="1600" /> pixels</label>
+                <button id="save-button">Save PNG</button>
+              </form>
+              <p id="saved" role="status"></p>
+            </section>
+            <details>
+              <summary>Do this in a terminal</summary>
+              <p>Run these in the folder of the file. They need Node.js 22 or newer and a version after 0.29.0.</p>
+              <pre id="command"></pre>
+              <button type="button" data-copy="command">Copy commands</button>
+            </details>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="app-page">
+      <h2 id="code">Use it in your code</h2>
+      <p>Install <code>purejsimage</code>. This needs a version after 0.29.0. Save <a href="/demo-data/app/pdf/sample.pdf" download="sample.pdf">sample.pdf</a> in the folder of your script to try the examples as they are.</p>
+      <h3 id="nodejs">Save every page as PNG and find a word in Node.js</h3>
+      <p>This writes <code>page-1.png</code> and <code>page-2.png</code>, 1,600 pixels wide. It prints where the word CIEDE2000 stands on both pages, in pixels of those pictures.</p>
+      <RecipeCode id="pdf-node" label="pages.mjs" code={pdfNodeExample} />
+      <p>It prints this. The two empty lists are the notes of the drawing and of the text.</p>
+      <RecipeCode id="pdf-output" label="Output" code={pdfNodeOutput} />
+      <h3 id="browser">Show a page in the browser</h3>
+      <p>The page needs <code>{'<input type="file" id="pdf">'}</code>, <code>{'<img id="page">'}</code> and <code>{'<pre id="text">'}</code>. Bundle the script with Vite, esbuild or webpack. For long files, run it in a worker as the tool above does.</p>
+      <RecipeCode id="pdf-browser" label="page.js" code={pdfBrowserExample} />
+      <h3 id="terminal">Use the command</h3>
+      <p>The first line prints the words of page 2 with their boxes. Its JSON also says how wide the page is that the boxes belong to, here 952 pixels. The second line draws the page at that width, so each box marks its word in the PNG. A page of another size can give another width. Use the number from your JSON.</p>
+      <RecipeCode id="pdf-shell" label="Terminal" code={pdfShellExample} />
+      <p>The <a href={guide('draw-pdf-pages.md')}>guide to PDF pages</a> shows how to draw one part at a larger scale, read a table and read a filled form. See <a href="/api/#open-pdf-pages">openPdfPages in the API</a> for the options.</p>
+      <h3 id="agent">Use with a coding agent</h3>
+      <p>Paste this into your agent in a project with PureJsImage. <a href="/docs/agents/#skill">Set up your agent</a> first if you want it to find the guide by itself.</p>
+      <RecipeCode id="pdf-prompt" label="Prompt" code={pdfPrompt} />
+
+      <h2 id="limits">What is drawn and what is not</h2>
+      <p>Whatever the renderer skips or replaces appears in <code>notes</code>, with the place on the page. Read the notes before you trust a number.</p>
+      <TableWrap>
+        <table>
+          <thead><tr><th scope="col">In the PDF</th><th scope="col">Result</th></tr></thead>
+          <tbody>{drawn.map(([part, result]) => <tr><th scope="row">{part}</th><td>{result}</td></tr>)}</tbody>
+        </table>
+      </TableWrap>
+      <p>One file can have up to 256 MiB and 10,000 pages. The reader keeps the whole file in memory.</p>
+
+      <h2 id="fonts">Fonts</h2>
+      <p>Most PDFs carry their fonts. A browser does not let a page read the fonts of the computer, so a PDF without its fonts gets the plain built-in letters here. In your app you can supply the font file: <code>{'openPdfPages(file, { fonts: { Helvetica: bytes } })'}</code>. In Node.js, <code>{"{ fonts: 'system' }"}</code> uses the fonts of the computer. <a href={guide('pdf-page-fonts.md')}>More about fonts</a>.</p>
+
+      <h2 id="accuracy">How close it is to other programs</h2>
+      <p>We compared 187 pages from 49 documents with Poppler, a widely used PDF program. These pages were kept apart while the code was written. At 1,200 pixels wide, 160 of the 166 pages that carry their fonts matched within our limits, and 162 after we fixed three defects that the test found. No word was missing on them. Of the 21 pages with a replaced font, 2 matched with the built-in letters and 8 with the fonts of a Linux computer. For text, 96.9% of 93,040 words had the same letters at the same place. Poppler splits small capitals and Hebrew or Arabic words that PureJsImage keeps whole, and this causes a large part of the rest. <a href={guide('architecture/pdf-pages.md#milestones')}>Limits and method</a>.</p>
+
+      <h2 id="alternatives">When to use something else</h2>
+      <p>PDF.js, PDFium and MuPDF are much older projects tested on far more files than PureJsImage. All three also open a file with its password.</p>
+      <TableWrap>
+        <table class="others">
+          <thead><tr><th scope="col">Library</th><th scope="col">Good for</th><th scope="col">License</th><th scope="col">Files to load</th></tr></thead>
+          <tbody>
+            {others.map(({ name, href, version, license: [license, terms], size, source, best }) => (
+              <tr>
+                <th scope="row"><a href={href}>{name}</a>{version && <small>{version}</small>}</th>
+                <td>{best}</td>
+                <td><a href={terms}>{license}</a></td>
+                <td>{source ? <a href={source}>{size}</a> : size}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </TableWrap>
+      <p class="small">Files to load is the size of the JavaScript and WebAssembly that opens a PDF and draws a page, before compression, in MB of a million bytes. For PDF.js that is <code>pdf.min.mjs</code> and <code>pdf.worker.min.mjs</code>. Its extra decoders, fonts and character maps load when a file needs them and are not counted. For PDFium and MuPDF.js it is the script and the <code>.wasm</code> file. The sizes come from the file lists on unpkg on 23 December 2026. For PureJsImage we bundled <code>purejsimage/pdf-pages</code> with all its parts into one minified file with esbuild.</p>
+
+      <h2>More tools</h2>
+      <p>To find a picture inside a folder of PDFs, use <a href="/copies/">Find copies</a>. <a href="/compare/">What changed</a> marks the differences between two versions of a page. <a href="/view/">What a model sees</a> shows a page at the size that Claude or GPT gets. To save only the figures or scans of a PDF, read <a href={guide('pdf.md')}>Pictures in a PDF</a>.</p>
+      <p><a href="/pdf.md">Markdown guide</a> · <a href="/demo-data/app/SOURCES.md">Sample credits</a></p>
+    </div>
+  </main>
+</SiteLayout>
+<script>
+  import { start } from '../scripts/pdf/main.ts'
+  start()
+</script>

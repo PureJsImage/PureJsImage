@@ -118,6 +118,11 @@ async function resultOf(
     const { kind: _kind, ...options } = want
     return (await import('./results/file.ts')).fileOf(context, step, options, await platform())
   }
+  if (want.kind === 'look' && want.sheet) {
+    if (!step.sheet)
+      throw invalidInput('"sheet" shows the places of a comparison. Add compare({ with }) first.')
+    return step.sheet(await platform())
+  }
   if (want.kind === 'look')
     return (await import('./results/look.ts')).lookOf(
       context,
@@ -133,6 +138,8 @@ async function resultOf(
 
 const untoldLine =
   'The working memory had no room to find out what each step gave. Raise maxWorkingBytes to see it.'
+/** `compare` in the shell has its own name for it. */
+const sheetLine = 'Use look({ sheet: true }) to check this by eye.'
 const readAgain = 'Read again. Ask for results together to read once.'
 
 const writtenLine = ({ mimeType, width, height, planes, size }: WrittenFile) =>
@@ -206,7 +213,7 @@ type Prepared = Awaited<ReturnType<typeof prepare>>
 
 /** The answer, from what the engine made: the values of the request and then its facts. */
 export function answerOf(
-  request: Pick<Wanted, 'steps' | 'open'>,
+  request: Pick<Wanted, 'steps' | 'open'> & Partial<Pick<Wanted, 'want'>>,
   {
     step,
     trail,
@@ -220,7 +227,8 @@ export function answerOf(
   { sources, main, band, again }: Job,
 ): Answer {
   if (!isAnswer(value)) throw invalidInput('The program gave no result')
-  const { steps } = request
+  const { steps, want } = request
+  const compared = step.sheet && step.sheet !== trail.at(-2)?.sheet
   const used = savedProgram(steps, step, numbers)
   const findings = new Map<number, Finding[]>()
   for (const [at, fact] of facts.entries()) {
@@ -244,6 +252,7 @@ export function answerOf(
       ...('output' in value ? [writtenLine(value)] : []),
       ...changes.map(({ message }) => message),
       ...(untold ? [untoldLine] : []),
+      ...(compared && !(want?.kind === 'look' && want.sheet) ? [sheetLine] : []),
       ...(again ? [readAgain] : []),
     ],
   })
@@ -324,8 +333,11 @@ export async function runTogether(
         for (const way of ways) {
           if (without?.has(way)) continue
           if (best && way.band !== best.way.band) break
-          last = await attempt(group, way, told, after)
-          const { refusal, repeated } = last.plan
+          const next = await attempt(group, way, told, after)
+          const { refusal, repeated, passes } = next.plan
+          // Smaller tiles are more tiles. The first refusal says more than one about their number.
+          if (last && refusal && !passes.length) continue
+          last = next
           // Smaller tiles cost more calls, so they must save a tenth of the pixels.
           if (!refusal && (!best || pixelsOf(last.plan) < 0.9 * pixelsOf(best.plan))) best = last
           if (!refusal && !repeated) break

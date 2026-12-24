@@ -10,7 +10,6 @@ export const calculate = {
   gives: 'values',
   otherNames: ['math', 'expression', 'ratio', 'subtract', 'ndvi'],
   example: [{ calculate: { formula: 'image / 255' } }],
-  load: () => import('./kernel.ts'),
 } as const satisfies BlockDefinition
 
 export const text = {

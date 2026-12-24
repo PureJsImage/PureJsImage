@@ -3209,14 +3209,17 @@
         "status": "unsupported",
         "label": "No"
       },
-      "boundary": "Static Part 1 JP2 decode for 1-16-bit integer grayscale, RGB, sYCC, palette, and cdef alpha images using the documented MQ-coded wavelet subset; excludes POC, packed packet headers, arithmetic-bypass and pass-termination styles, JPX/JPM, HTJ2K, animation, and encode",
-      "description": "Decodes common static Part 1 JP2 images with reversible 5/3 or irreversible 9/7 wavelets, all five progression orders, multiple tiles and tile-parts, RCT/ICT, maxshift ROI, restricted RGB matrix/TRC ICC profiles, palettes, channel mapping, and straight or premultiplied alpha.",
-      "memory": "Metadata inspection reads bounded headers only. Decode retains the compressed jp2c plus the selected-resolution component planes for one tile row, emits ordered 32-row pixel blocks and skips unrelated tiles. Large whole-image resizes can use lower wavelet levels. Crops use full-resolution samples. For a single tile this can require full component planes.",
+      "boundary": "Static Part 1 JP2 decode for 1-16-bit integer grayscale, RGB, sYCC, palette, and cdef alpha images using the documented MQ-coded wavelet subset. HTJ2K reads JPH and raw streams with one block coder per tile component. Excludes POC, packed packet headers, arithmetic bypass, pass termination, JPX/JPM, animation and encoding.",
+      "description": "Decodes static Part 1 JP2 and Part 15 HTJ2K images with reversible 5/3 or irreversible 9/7 wavelets, all five progression orders, multiple tiles and tile-parts, RCT/ICT, maxshift ROI, restricted RGB matrix/TRC ICC profiles, palettes, channel mapping, and straight or premultiplied alpha.",
+      "memory": "Metadata inspection reads bounded headers only. Decode retains the compressed codestream plus the selected-resolution component planes for one tile row, emits ordered 32-row pixel blocks and skips unrelated tiles. Large whole-image resizes can use lower wavelet levels. Crops use full-resolution samples. For a single tile this can require full component planes.",
       "recommendation": "Static image/jp2 uploads within the documented Part 1 subset, including common lossless and lossy grayscale, RGB, and sYCC files.",
       "evidence": [
         "tests/scientific-image-codec-reader.test.ts",
         "tests/support/programs/file-facts.ts",
         "tests/jpeg2000.test.ts",
+        "tests/jpeg2000-ht.test.ts",
+        "tests/dicom-codestream.test.ts",
+        "browser-tests/jpeg2000-ht.pw.ts",
         "tests/codec-equivalence.test.ts",
         "browser-tests/geometry.pw.ts",
         "browser-tests/color-pipeline.pw.ts",
@@ -3227,9 +3230,13 @@
       ],
       "lossyPixelValidation": {
         "status": "independent-oracle",
-        "oracle": "Pinned FFmpeg and OpenJPEG JP2 fixtures",
+        "oracle": "Pinned FFmpeg and OpenJPEG JP2 fixtures and OpenJPEG 2.5.4 HTJ2K samples",
         "tolerance": "Irreversible 9/7 decoded sample error at most 1 for the pinned oracle pixels",
-        "evidence": ["tests/jpeg2000.test.ts", "benchmark/jpeg2000/verify-corpus.ts"]
+        "evidence": [
+          "tests/jpeg2000.test.ts",
+          "tests/jpeg2000-ht.test.ts",
+          "benchmark/jpeg2000/verify-corpus.ts"
+        ]
       },
       "claims": [
         {
@@ -3350,7 +3357,23 @@
         },
         {
           "status": "supported",
-          "text": "Return a clear unsupported-format error for raw J2K codestreams, JPX, JPM, Motion JPEG 2000, and HTJ2K rather than misparsing them as baseline JP2"
+          "text": "Report unsupported raw Part 1 uploads, JPX, JPM and Motion JPEG 2000"
+        },
+        {
+          "status": "supported",
+          "text": "Read JPH and raw HTJ2K streams with the JPEG 2000 codec"
+        },
+        {
+          "status": "supported",
+          "text": "Decode HT cleanup, significance propagation and magnitude refinement"
+        },
+        {
+          "status": "supported",
+          "text": "Decode HT and MQ in different tiles of one codestream"
+        },
+        {
+          "status": "planned",
+          "text": "Switch between HT and MQ within one tile component"
         },
         {
           "status": "supported",
@@ -3458,7 +3481,7 @@
         },
         {
           "status": "supported",
-          "text": "Reconstruct unsigned component sample ranges at 1-16-bit precision and reject signed component display explicitly"
+          "text": "Scale signed and unsigned component ranges at 1-16 bits for display"
         },
         {
           "status": "supported",
@@ -3538,7 +3561,7 @@
         },
         {
           "status": "supported",
-          "text": "Check one packet length table (`PLT`) per tile part against the inline packets, without SOP or EPH markers"
+          "text": "Check the packet length tables (`PLT`) of each tile part against the inline packets, without SOP or EPH markers"
         },
         {
           "status": "planned",
@@ -3646,10 +3669,6 @@
         },
         {
           "status": "planned",
-          "text": "HTJ2K (`image/jph`) high-throughput block coding"
-        },
-        {
-          "status": "planned",
           "text": "JPEG 2000 Part 2 arbitrary wavelets, arbitrary multi-component transforms, and other extended codestream syntax"
         },
         {
@@ -3730,7 +3749,7 @@
         },
         {
           "status": "supported",
-          "text": "Fail closed on unsupported Part 2, HTJ2K, JPSEC, and vendor-private syntax"
+          "text": "Fail closed on unsupported Part 2, JPSEC, and vendor-private syntax"
         },
         {
           "status": "planned",
@@ -5969,6 +5988,152 @@
       ]
     },
     {
+      "id": "psd",
+      "name": "PSD / PSB",
+      "experimental": false,
+      "packageFormat": "psd",
+      "read": {
+        "status": "supported",
+        "label": "Yes"
+      },
+      "write": {
+        "status": "unsupported",
+        "label": "No"
+      },
+      "boundary": "The merged picture and single layers with pixels. No blending of layers, no layer effects, no drawing of text or adjustments, and no writing.",
+      "description": "Reads PSD and PSB with 1, 8, 16 and 32 bits for each sample in bitmap, gray, duotone (as gray), indexed, RGB, CMYK and Lab. Handles raw and PackBits. ZIP with or without prediction needs DecompressionStream with deflate. inspect lists the layers with name, kind, place, opacity, blend mode, groups and effects. The dataset option of inspect, convert, preview and openImage opens one layer with its transparency and mask. A file without a merged picture is reported, and its blank stored picture is never returned. Multichannel files open one channel at a time.",
+      "memory": "Rows are read and decoded in bands of up to 64 rows. The list of layers is read in one pass and keeps a few numbers and the name of each layer. The check for white can sample rows outside a crop. A crop in a ZIP picture unpacks the rows above it. A scan with a 64 KiB buffer locates separate channel streams.",
+      "recommendation": "Thumbnails and web copies of Photoshop files, and reading what the layers hold. Use an image editor to change or write PSD files.",
+      "evidence": [
+        "tests/psd.test.ts",
+        "tests/psd-layers.test.ts",
+        "tests/psd-damaged.test.ts",
+        "browser-tests/psd.pw.ts"
+      ],
+      "lossyPixelValidation": {
+        "status": "not-applicable",
+        "rationale": "Every compression of PSD is lossless"
+      },
+      "claims": [
+        {
+          "status": "supported",
+          "text": "PSD (version 1) and PSB (version 2)"
+        },
+        {
+          "status": "supported",
+          "text": "Bitmap, gray, indexed, RGB, CMYK and Lab"
+        },
+        {
+          "status": "supported",
+          "text": "Duotone as its gray picture, with a message that the inks are not applied"
+        },
+        {
+          "status": "supported",
+          "text": "Each channel of a multichannel file as a gray picture"
+        },
+        {
+          "status": "supported",
+          "text": "1, 8, 16 and 32 bits for each sample, with 32-bit light changed to sRGB"
+        },
+        {
+          "status": "supported",
+          "text": "Raw, PackBits, ZIP and ZIP with prediction"
+        },
+        {
+          "status": "supported",
+          "text": "Transparency of the picture, told apart from saved selections"
+        },
+        {
+          "status": "supported",
+          "text": "White removed from partly transparent Photoshop pixels. For other writers the reader estimates whether white was mixed in"
+        },
+        {
+          "status": "supported",
+          "text": "ICC profile, resolution, EXIF and XMP"
+        },
+        {
+          "status": "supported",
+          "text": "A message in place of the blank picture of a file saved without \"Maximize Compatibility\""
+        },
+        {
+          "status": "supported",
+          "text": "Region decode in bands of rows"
+        },
+        {
+          "status": "planned",
+          "text": "Colors of duotone inks and spot colors"
+        },
+        {
+          "status": "planned",
+          "text": "Values above white in 32-bit files for display output"
+        },
+        {
+          "status": "supported",
+          "text": "ZIP data with a separate stream for each channel, as ImageMagick writes it"
+        },
+        {
+          "status": "supported",
+          "text": "Name in Unicode, place, size, opacity, fill opacity, blend mode, visibility and groups"
+        },
+        {
+          "status": "supported",
+          "text": "Kind: pixels, text, shape, fill, adjustment, smart object or group"
+        },
+        {
+          "status": "supported",
+          "text": "The words of text layers and the names of effects"
+        },
+        {
+          "status": "supported",
+          "text": "Each layer with pixels as its own picture with transparency"
+        },
+        {
+          "status": "supported",
+          "text": "Drawn masks and paths, with their density"
+        },
+        {
+          "status": "supported",
+          "text": "The small preview of a file without a merged picture"
+        },
+        {
+          "status": "planned",
+          "text": "Blending of layers into one picture"
+        },
+        {
+          "status": "planned",
+          "text": "Layer effects, adjustments, clipping and soft mask edges"
+        },
+        {
+          "status": "planned",
+          "text": "Files inside of smart objects"
+        },
+        {
+          "status": "planned",
+          "text": "PSD and PSB output"
+        },
+        {
+          "status": "supported",
+          "text": "Section lengths, layer counts, channel lengths, places and packed rows are checked before use"
+        },
+        {
+          "status": "supported",
+          "text": "512 damaged files in the normal tests end in a picture or an `ImageError`"
+        },
+        {
+          "status": "supported",
+          "text": "Files from Photoshop, Illustrator and GIMP compared with ImageMagick"
+        },
+        {
+          "status": "supported",
+          "text": "Layers put together by a test compared with the picture that Photoshop stored"
+        },
+        {
+          "status": "supported",
+          "text": "Lab colors compared with LittleCMS"
+        }
+      ]
+    },
+    {
       "id": "gsf",
       "name": "Gwyddion Simple Field",
       "experimental": false,
@@ -8135,6 +8300,42 @@
   ],
   "scientificReaders": [
     {
+      "id": "purejsimage/dng",
+      "version": "1.0.0",
+      "format": "DNG",
+      "packageExport": "purejsimage/scientific/readers/dng",
+      "extensions": ["dng"],
+      "mediaTypes": ["image/x-adobe-dng"],
+      "resourceModel": "single",
+      "datasetKinds": ["image"],
+      "directRangeReads": true,
+      "boundary": "Read stored Bayer or LinearRaw samples from classic DNG strips and tiles. Supports uncompressed, lossless JPEG, Deflate with floating point prediction, baseline lossy JPEG and selected JPEG XL data. Conversion uses a matching JPEG preview or develops the raw image with an sRGB curve. A smaller preview can guide brightness. Development handles radial shading. Camera edits and some opcodes are omitted. No writing or proprietary camera formats.",
+      "evidence": ["tests/scientific-dng.test.ts", "browser-tests/scientific-dng.pw.ts"],
+      "fixtures": [
+        "tests/fixtures/dng/generate.ts",
+        "tests/fixtures/dng/sensor.dng",
+        "tests/support/dng.ts"
+      ]
+    },
+    {
+      "id": "purejsimage/exr",
+      "version": "1.0.0",
+      "format": "OpenEXR",
+      "packageExport": "purejsimage/scientific/readers/exr",
+      "extensions": ["exr"],
+      "mediaTypes": ["image/x-exr"],
+      "resourceModel": "single",
+      "datasetKinds": ["image", "pyramid"],
+      "directRangeReads": true,
+      "boundary": "Read HALF, FLOAT and UINT channels by name from scan lines or tiles. Parts, sampling grids, mipmaps and ripmaps retain their own dimensions. Read uncompressed, RLE, ZIPS, ZIP, PIZ, PXR24, B44 and B44A blocks up to 32 MiB decoded. PXR24 loses FLOAT precision. B44 and B44A lose HALF precision. Single-part RGB previews clip above white at 0 EV and assume sRGB primaries. No deep data, DWAA, DWAB or writing.",
+      "evidence": ["tests/scientific-exr.test.ts", "browser-tests/scientific-exr.pw.ts"],
+      "fixtures": [
+        "tests/fixtures/exr/generate.ts",
+        "tests/fixtures/exr/hashes.json",
+        "tests/support/exr.ts"
+      ]
+    },
+    {
       "id": "purejsimage/gsf",
       "version": "1.0.0",
       "format": "Gwyddion Simple Field",
@@ -8434,19 +8635,23 @@
       "version": "1.2.0",
       "format": "JPEG 2000 / JP2",
       "packageExport": "purejsimage/scientific/readers/jp2",
-      "extensions": ["jp2"],
-      "mediaTypes": ["image/jp2"],
+      "extensions": ["jp2", "jph", "jhc", "j2c"],
+      "mediaTypes": ["image/jp2", "image/jph", "image/jphc"],
       "resourceModel": "single",
       "datasetKinds": ["image"],
       "directRangeReads": false,
-      "boundary": "Read components in codestream order after the inverse component transform, including regions and wavelet levels. Unsigned samples up to 8 bits use 0 to 255. Higher precision and signed samples keep their values.",
+      "boundary": "Read JP2, JPH and raw HTJ2K components in codestream order after the inverse component transform, including regions and wavelet levels. Unsigned samples up to 8 bits use 0 to 255. Higher precision and signed samples keep their values.",
       "evidence": [
         "tests/described-values.test.ts",
         "tests/support/programs/file-facts.ts",
         "tests/scientific-image-codec-reader.test.ts",
+        "tests/jpeg2000-ht.test.ts",
         "browser-tests/compatibility.pw.ts"
       ],
-      "fixtures": ["benchmark/corpus/files/jp2/openjpeg-lossless-rgb16.jp2"]
+      "fixtures": [
+        "benchmark/corpus/files/jp2/openjpeg-lossless-rgb16.jp2",
+        "tests/fixtures/htj2k/signed.jhc"
+      ]
     },
     {
       "id": "purejsimage/tiff",
@@ -8508,7 +8713,7 @@
       "resourceModel": "directory-like",
       "datasetKinds": ["image", "volume", "pyramid"],
       "directRangeReads": true,
-      "boundary": "OME-NGFF 0.6 on Zarr v3 supports images, labels, scenes and additional named coordinate systems. The base array can specify scale_factor, add_offset, units and _FillValue. Array levels use identity, scale or scale followed by translation. Named transforms support equal-rank 2D to 5D identity, scale, translation, rotation, affine, mapAxis and sequences. Coordinates are exposed without resampling. No deformation fields, dimension changes or 0.6 plates and wells. OME-NGFF 0.4 and 0.5 image multiscales, required 0.5 OMERO channel windows/colors and plate layout/version metadata, image-label colors/properties/source with 0.5 associated-pyramid parity, path-backed scale/translation, preserved pyramid-generation metadata, and rich plates/wells/acquisitions on Zarr v2 and v3 directory stores, range-first bounded public HTTP contexts with v2/v3 root discovery, or a ZIP archive with root-level or a single nested zarr.json/.zgroup (including *.zarr / *.ome.zarr names and ignored __MACOSX/ sidecars), plus explicit OME.series and consecutive bioformats2raw.layout fallback roots. Integer arrays include exact signed/unsigned 64-bit canonical bytes and BigInt access. Regular and sharding_indexed chunk grids; bytes, gzip, zlib, zstd, crc32c, transpose, shuffle, and Blosc 1 with byte shuffle or 8-element-aligned bitshuffle and LZ4/zlib/zstd or memcpy; missing chunks become fill values; selected planes fetch only intersecting chunks. BloscLZ, Snappy, malformed bitshuffle blocks, complex/boolean/structured dtypes, tables, storage_transformers, non-regular chunk grids, RFC-9 zip-comment/jsonFirst requirements and multi-root ZIPs are rejected. This reader is read-only. The separate opt-in writer in the development build exports one regular, calibrated multichannel CZYX image as uncompressed NGFF 0.4 on Zarr v2.",
+      "boundary": "OME-NGFF 0.6 on Zarr v3 supports images, labels, scenes and additional named coordinate systems. The base array can specify scale_factor, add_offset, units and _FillValue. Array levels use identity, scale or scale followed by translation. Named transforms support equal-rank 2D to 5D identity, scale, translation, rotation, affine, mapAxis and sequences. Coordinates are exposed without resampling. No deformation fields, dimension changes or 0.6 plates and wells. OME-NGFF 0.4 and 0.5 image multiscales, required 0.5 OMERO channel windows/colors and plate layout/version metadata, image-label colors/properties/source with 0.5 associated-pyramid parity, path-backed scale/translation, preserved pyramid-generation metadata, and rich plates/wells/acquisitions on Zarr v2 and v3 directory stores, range-first bounded public HTTP contexts with v2/v3 root discovery, or a ZIP archive with root-level or a single nested zarr.json/.zgroup (including *.zarr / *.ome.zarr names and ignored __MACOSX/ sidecars), plus explicit OME.series and consecutive bioformats2raw.layout fallback roots. Integer arrays include exact signed/unsigned 64-bit canonical bytes and BigInt access. Regular and sharding_indexed chunk grids; bytes, gzip, zlib, zstd, crc32c, transpose, shuffle, and Blosc 1 with byte shuffle or 8-element-aligned bitshuffle and LZ4/zlib/zstd or memcpy; missing chunks become fill values; selected planes fetch only intersecting chunks. BloscLZ, Snappy, malformed bitshuffle blocks, complex/boolean/structured dtypes, tables, storage_transformers, non-regular chunk grids, RFC-9 zip-comment/jsonFirst requirements and multi-root ZIPs are rejected. This reader is read-only. The separate opt-in writer exports one regular, calibrated multichannel CZYX image as uncompressed NGFF 0.4 on Zarr v2.",
       "evidence": [
         "tests/described-values.test.ts",
         "tests/scientific-ome-zarr.test.ts",
@@ -8751,7 +8956,7 @@
       "resourceModel": "single",
       "datasetKinds": ["image", "volume"],
       "directRangeReads": true,
-      "boundary": "Local DICOM Part 10 image instances using Implicit or Explicit VR Little Endian native uncompressed MONOCHROME1/2 pixels, Encapsulated Uncompressed Explicit VR Little Endian, RLE Lossless, JPEG Baseline 8-bit, JPEG Lossless Process 14 Selection Value 1, JPEG 2000 Lossless, and JPEG 2000, with 8-bit or 16-bit allocation as the transfer syntax permits, signed or unsigned stored values, 12-bit-in-16 normalization, frame selection, Pixel Spacing and Window Center/Width presets. The descriptor gives the linear rescale rule for each frame, marks pixel padding as missing and flags MONOCHROME1 for white at the low end. It reports Modality LUTs and real world value mappings without applying them. A single native unsigned 8-bit PALETTE COLOR frame exposes stored indices without palette lookup. Stored samples are not rescaled, windowed, or inverted. Selected encapsulated frames read only their offset table and fragments. Encapsulated Uncompressed and RLE require one fragment per frame. JPEG families may split a frame across fragments only with a valid Basic Offset Table. Empty offset tables with ambiguous multi-fragment frame boundaries remain unsupported; the reader does not scan for JPEG EOI markers to guess frames. For a TILED_FULL VL Whole Slide Microscopy VOLUME instance, read native RGB or baseline JPEG YBR_FULL_422 tiles by optical path and focal plane. No sparse slides, concatenations or pyramid assembly. Call createDicomSeriesReader with matching single-frame native monochrome CT, MR or PET slices. It orders them by patient position. When rescale rules vary by slice, only XY planes are available. No automatic series discovery, DICOMweb, LUT presentation, private-tag interpretation, JPEG-LS or HTJ2K. Not validated for diagnostic use.",
+      "boundary": "Local DICOM Part 10 image instances using Implicit or Explicit VR Little Endian native uncompressed MONOCHROME1/2 pixels, Encapsulated Uncompressed Explicit VR Little Endian, RLE Lossless, JPEG Baseline 8-bit, JPEG Lossless Process 14 Selection Value 1, JPEG 2000 Lossless, JPEG 2000 and monochrome HTJ2K (transfer syntaxes .201, .202 and .203), with 8-bit or 16-bit allocation as the transfer syntax permits, signed or unsigned stored values, 12-bit-in-16 normalization, frame selection, Pixel Spacing and Window Center/Width presets. The descriptor gives the linear rescale rule for each frame, marks pixel padding as missing and flags MONOCHROME1 for white at the low end. It reports Modality LUTs and real world value mappings without applying them. A single native unsigned 8-bit PALETTE COLOR frame exposes stored indices without palette lookup. Stored samples are not rescaled, windowed, or inverted. Selected encapsulated frames read only their offset table and fragments. Encapsulated Uncompressed and RLE require one fragment per frame. JPEG families may split a frame across fragments only with a valid Basic Offset Table. Empty offset tables with ambiguous multi-fragment frame boundaries remain unsupported; the reader does not scan for JPEG EOI markers to guess frames. For a TILED_FULL VL Whole Slide Microscopy VOLUME instance, read native RGB or baseline JPEG YBR_FULL_422 tiles by optical path and focal plane. No sparse slides, concatenations or pyramid assembly. Call createDicomSeriesReader with matching single-frame native monochrome CT, MR or PET slices. It orders them by patient position. When rescale rules vary by slice, only XY planes are available. No automatic series discovery, DICOMweb, LUT presentation, private-tag interpretation or JPEG-LS. Not validated for diagnostic use.",
       "evidence": [
         "tests/scientific-dicom-reader.test.ts",
         "tests/scientific-dicom-values.test.ts",
@@ -9782,7 +9987,7 @@
       "resourceModel": "single",
       "datasetKinds": ["image"],
       "directRangeReads": false,
-      "boundary": "Decode one CCP4 PCK v1 detector image with a 4096-byte MAR345 header. Restore uint32 intensities using the documented one-based HIGH table. A crop needs the packed prefix through its last row. No spiral or PCK v2 images.",
+      "boundary": "Decode one CCP4 PCK v1 detector image with a 4096-byte MAR345 header. Restore uint32 intensities from the HIGH table, whose addresses count from zero in scanner files and from one in files that FabIO writes. A crop needs the packed prefix through its last row. No spiral or PCK v2 images.",
       "evidence": ["tests/scientific-mar345.test.ts", "browser-tests/scientific.pw.ts"],
       "fixtures": ["tests/fixtures/scientific-containers/detector.mar3450"]
     },

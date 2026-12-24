@@ -37,6 +37,13 @@ export function GET(): Response {
       keywords: 'createImageLibrary methods options',
     },
     {
+      title: 'Set up a coding agent',
+      href: '/docs/agents/#skill',
+      markdown: '/docs/agents.md',
+      keywords:
+        'Codex Claude Code CLAUDE.md AGENTS.md AI agent skills skill Cursor prompt line install',
+    },
+    {
       title: 'Set input byte and pixel limits',
       href: '/api/#limits',
       keywords:
@@ -57,6 +64,12 @@ export function GET(): Response {
       title: 'Peak memory, speed and image quality',
       href: '/performance/',
       keywords: 'compare benchmark memory RSS speed quality Jimp Sharp WASM',
+    },
+    {
+      title: 'Benchmark with coding agents',
+      href: '/agent-benchmarks/',
+      markdown: '/agent-benchmarks/index.md',
+      keywords: 'AI agent Claude success rate cost tokens time tasks',
     },
     {
       title: 'Use a browser worker',
@@ -90,7 +103,10 @@ export function GET(): Response {
       href: '/contributing/',
       keywords: 'contributors issues pull request test',
     },
-    ...imageTasks(documentation.support.stableCodecNames),
+    // These have an entry with Markdown below.
+    ...imageTasks(documentation.support.stableCodecNames).filter(
+      ({ href }) => !['/copies/', '/compare/', '/pdf/', '/view/'].includes(href),
+    ),
     {
       title: 'Image processing integrations',
       href: '/integrations/',
@@ -142,6 +158,32 @@ export function GET(): Response {
   }
   entries.push(
     { title: 'Free image tools', href: '/tools/', keywords: 'inspect compare test calculator' },
+    {
+      title: 'What a model sees',
+      href: '/view/',
+      markdown: '/view.md',
+      keywords: 'openView Claude GPT AI zoom tokens overview preview',
+    },
+    {
+      title: 'What changed',
+      href: '/compare/',
+      markdown: '/compare.md',
+      keywords: 'compare images difference align pixels ignore layers frames pages CSV',
+    },
+    {
+      title: 'Find copies',
+      href: '/copies/',
+      markdown: '/copies.md',
+      keywords:
+        'findCopies duplicate images photos folder search crop PDF figures PSD layers TIFF pages',
+    },
+    {
+      title: 'PDF to image and text',
+      href: '/pdf/',
+      markdown: '/pdf.md',
+      keywords:
+        'openPdfPages convert pdf page to png jpg render draw thumbnail extract read text words coordinates boxes search find pdf.js pdfjs mupdf pdfium poppler font scan ocr form',
+    },
     ...tools.map(({ slug, title, keywords }) => ({ title, href: `/tools/${slug}/`, keywords })),
     {
       title: 'Analyze a scanned TIFF page with image-js',

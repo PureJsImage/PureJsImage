@@ -1,8 +1,10 @@
 import type { Area, EngineImage, ImageKind, Place, SampleType, Tile } from '../engine/types.ts'
 import { invalidInput } from '../errors.ts'
 import { halfFloat } from '../float16.ts'
-import { fixedPhotoAxes } from '../inspect/geometry.ts'
+import { defaultPicture, displayPicture } from '../inspect/display-picture.ts'
+import { fixedPhotoAxes, noPhotoPlane, pageMessage } from '../inspect/geometry.ts'
 import type { Session } from '../inspect/inspect.ts'
+import { pictureAt } from '../inspect/pictures.ts'
 import type { PreviewPlatform } from '../inspect/preview.ts'
 import type { SelectionOptions } from '../inspect/selection.ts'
 import type { RasterSampleType } from '../raster.ts'
@@ -198,13 +200,15 @@ function missingNumbers(components: readonly Component[]) {
 }
 
 /** Ordinary pictures of a TIFF or JP2 also open as stored samples when a plane is requested. */
-export function usesCodec({ opened }: Session, { at, axes, channel, level }: SelectionOptions) {
-  if (opened.kind !== 'image') return
+export function usesCodec(session: Session, options: SelectionOptions) {
+  const { opened } = session
+  if (opened.kind !== 'image') return defaultPicture(session, options) ? session.picture : undefined
+  const { dataset, at, axes, channel, level } = options
   const plane = at || axes || channel !== undefined || level !== undefined
-  if (!plane) return opened
+  if (!plane) return pictureAt(opened, dataset)
   if (opened.native) return
   if (axes) throw fixedPhotoAxes()
-  throw invalidInput('Use a frame and an optional crop for an ordinary image')
+  throw noPhotoPlane(options)
 }
 
 export async function openSource(
@@ -213,8 +217,9 @@ export async function openSource(
   settings: SourceSettings,
   decode: PhotoDecode = {},
 ): Promise<Source> {
+  if (options.page !== undefined && !session.inspection.pdf) throw invalidInput(pageMessage)
   const { select, all } = planeChoice(options)
-  const photo = usesCodec(session, select)
+  const photo = usesCodec(session, select) ?? (await displayPicture(session, select))
   if (photo) {
     const { photoSource } = await import('./photo-source.ts')
     return photoSource(session, photo, select, settings, decode)

@@ -5,7 +5,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { allCodecs } from '../src/codec-entries/all.ts'
 import { inspectJpegXlStructure } from '../src/codecs/jpegxl.ts'
 import { ImageError } from '../src/index.ts'
-import { createCodecFixtures, type CodecFixture } from './codec-fixtures.ts'
+import { type CodecFixture, createCodecFixtures } from './codec-fixtures.ts'
 import { persistFailure } from './error-handling-cases.ts'
 import { jpegXlContainerFixture } from './fixtures.ts'
 import { Image } from './image-library.ts'
@@ -104,6 +104,11 @@ const benchmarkSeeds = [
     format: 'netpbm',
     id: 'ffmpeg-pfm-potsdamer',
     path: 'tests/fixtures/small-codecs/potsdamer-8x4-ffmpeg.pfm',
+  },
+  {
+    format: 'psd',
+    id: 'gimp-transparent-background',
+    path: 'tests/fixtures/psd/transparentbg-gimp.psd',
   },
   {
     format: 'qoi',
@@ -274,7 +279,8 @@ describe('deterministic corruption fuzz', () => {
         ({ path }) =>
           path.startsWith('benchmark/corpus/files/') ||
           path.startsWith('benchmark/fixtures/jpegxl/') ||
-          path.startsWith('tests/fixtures/small-codecs/'),
+          path.startsWith('tests/fixtures/small-codecs/') ||
+          path.startsWith('tests/fixtures/psd/'),
       ),
     ).toBe(true)
     await Promise.all(benchmarkSeeds.map(({ path }) => access(path)))

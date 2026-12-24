@@ -1,7 +1,7 @@
 import type { ImageDecoder } from '../codec.ts'
 import { type ImageLimits, validateImageDimensions } from '../limits.ts'
 import { pixelBytesPerPixel } from '../pixel.ts'
-import { type ImageSource, readExactly } from '../source.ts'
+import type { ImageSource } from '../source.ts'
 import {
   ColorManagedDecoder,
   ColorManagedDecoder16,
@@ -9,10 +9,12 @@ import {
   parseRgbIccTransform16,
 } from './icc.ts'
 import { Jpeg2000Decoder } from './jpeg2000-codestream.ts'
+import { HtDecoder } from './jpeg2000-ht.ts'
 import {
   describeContainer,
   displayLayout,
   type Jp2Samples,
+  readJpeg2000Stream,
   validateContainerSize,
 } from './jpeg2000-metadata.ts'
 import { parseCodestream } from './jpeg2000-packets.ts'
@@ -23,12 +25,8 @@ export const createJpeg2000Decoder = async (
   samples?: Jp2Samples,
 ): Promise<ImageDecoder> => {
   const container = await describeContainer(source, limits)
-  const codestream = await readExactly(
-    source,
-    container.codestreamOffset,
-    container.codestreamLength,
-  )
-  const parsed = parseCodestream(codestream, limits)
+  const codestream = await readJpeg2000Stream(source, container)
+  const parsed = parseCodestream(codestream, limits, { Ht: HtDecoder })
   validateContainerSize(container, parsed.size)
   const decoder = new Jpeg2000Decoder(
     { container, codestream, parsed },

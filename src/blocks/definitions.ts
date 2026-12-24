@@ -246,13 +246,15 @@ export function stepFailure(
   const text = cause instanceof Error ? cause.message : ''
   let fix = `Check the parameters of ${block} and the image it receives.`
   // This message already says what helps.
-  if (cause instanceof ImageError && cause.code === 'EXPECT_FAILED') fix = ''
+  if (cause instanceof ImageError && /^(?:EXPECT_FAILED|CHOOSE_\w+)$/u.test(cause.code)) fix = ''
   else if (text.startsWith('There is no input named ')) fix = ''
-  else if (/\bSet "\w+" to\b/u.test(text)) fix = ''
+  else if (/\bSet "\w+" to\b|\bleave (?:it )?out\b|^There is no component\b/iu.test(text)) fix = ''
   else if (/^(PNG .*chunks\.|Reading the PNG header exceeds)/u.test(text)) fix = ''
   else if (/\bRaise maxBytes\b/u.test(text)) fix = ''
   else if (/^Measurement execution/u.test(text))
     fix = 'Choose a smaller region or raise maxExecutionBytes and maxExecutionReads in "limits".'
+  else if (/\bmax(?:Width|Height)\b/u.test(text))
+    fix = 'Choose a smaller region, or make the result smaller with resize.'
   else if (cause instanceof ImageError && cause.code === 'LIMIT_EXCEEDED')
     fix = 'Choose a smaller region or raise maxWorkingBytes in "limits".'
   else if (/exceeds max(?:Tile|InFlight|Leased|Operation|Total)/u.test(text)) {

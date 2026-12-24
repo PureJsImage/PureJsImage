@@ -107,10 +107,10 @@ const readHeader = async (context: ScientificOpenContext) => {
   )
     throw invalidInput('Invalid MAR345 packed payload size')
 
-  // HIGH addresses are one-based in the vendor specification. These values
-  // replace final pixels and must never enter the signed 16-bit predictor.
+  // These values replace final pixels and must never enter the signed 16-bit
+  // predictor. unpack() finds out if the addresses count from zero or one.
   const highs = new Uint32Array(highCount * 2)
-  let previous = 0
+  let previous = -1
   for (let start = 4096; start < tableEnd; start += 65536) {
     throwIfAborted(context.signal)
     const chunk = viewOf(
@@ -122,7 +122,7 @@ const readHeader = async (context: ScientificOpenContext) => {
       const value = chunk.getUint32(i + 4, little)
       if (address <= previous || address > pixels || value <= 65535)
         throw invalidInput('Invalid MAR345 HIGH address or intensity')
-      highs[p] = address - 1
+      highs[p] = address
       highs[p + 1] = value
       previous = address
     }
@@ -158,6 +158,8 @@ async function* unpack(
   let slot = 0
   let index = 0
   let high = 0
+  const first = highs[0] ?? 0
+  let origin: 0 | 1 | undefined = first === 0 ? 0 : undefined
   let y = 0
   let rowStart = plane.y * width + plane.x
   let row = new Uint8Array(plane.width * 4)
@@ -216,9 +218,16 @@ async function* unpack(
         if (remaining > 8 || read(remaining) !== 0)
           throw invalidInput('Unexpected trailing MAR345 data')
       }
+      // Scanners count HIGH addresses from zero, FabIO writes them from one.
+      // Every listed pixel is stored as 65535, so look before the first address.
+      if (origin === undefined && first <= index)
+        origin = history[(first - 1) % history.length] === -1 ? 1 : 0
+      if (origin === 0 && highs[highs.length - 2] === pixels)
+        throw invalidInput('Invalid MAR345 HIGH address or intensity')
       if (y >= plane.y) {
-        while (high < highs.length && (highs[high] ?? 0) < rowStart + plane.width) {
-          const x = (highs[high] ?? 0) - rowStart
+        const start = rowStart + (origin ?? 0)
+        while (high < highs.length && (highs[high] ?? 0) < start + plane.width) {
+          const x = (highs[high] ?? 0) - start
           if (x >= 0) output.setUint32(x * 4, highs[high + 1] ?? 0)
           high += 2
         }

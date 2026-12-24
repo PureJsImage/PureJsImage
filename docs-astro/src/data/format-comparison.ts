@@ -74,6 +74,8 @@ export const otherLibrarySupport: Readonly<Record<string, OtherLibrarySupport>> 
   netpbm: { sharp: none, jimp: none, canvas: none },
   tga: { sharp: none, jimp: none, canvas: none },
   heif: { sharp: customBuild, jimp: none, canvas: safariOnly },
+  // Tried with a file from Photoshop on 2026-12-22. Safari was not tried.
+  psd: { sharp: none, jimp: none, canvas: { tone: 'no', label: 'Not in Chrome or Firefox' } },
 }
 
 export const nativeBinaries = {

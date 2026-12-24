@@ -12,6 +12,7 @@ import {
   type Step,
   withoutObjects,
 } from '../blocks/step.ts'
+import { sourceFacts } from '../codec.ts'
 import { arrays, blankTile, copyTile, part } from '../engine/tile.ts'
 import type { Area, EngineImage, Tile } from '../engine/types.ts'
 import { ImageError, invalidInput, limitExceeded } from '../errors.ts'
@@ -140,6 +141,8 @@ async function storedLevels({ sources }: OpenFile, opening: Opening, base: Step,
   }
   const photo = usesCodec(session, select)
   if (photo) {
+    // A wavelet level in metadata need not be selectable as a separate picture.
+    if (!photo.codec.selection?.resolutionLevels) return found
     const { resolutionLevels = 1 } = photo.metadata
     for (let stored = 1; stored < resolutionLevels; stored++) {
       const source = await sources.another(opening, { level: stored })
@@ -450,7 +453,7 @@ export async function openLevels(
     // A region of a file without levels is read as if it were the whole image.
     const alone = !stored.size && part !== undefined
     const base = alone ? cutTo(full, part) : full
-    const jpeg = photo?.codec.format === 'jpeg'
+    const reduced = photo?.codec[sourceFacts]?.decodesEighth
     // A decoder that only goes down cannot serve two readers. This one belongs to the view.
     const source =
       full.image.forward || main.stored?.image.forward
@@ -471,7 +474,7 @@ export async function openLevels(
     const { width, height } = base.image
     // Halves of a turned photo start at its first stored pixel. That can be the last one shown.
     const even = orientation === 1 || !(width % 8 || height % 8)
-    if (jpeg && !alone && even && width * height > largePhoto && count > eighth) {
+    if (reduced && !alone && even && width * height > largePhoto && count > eighth) {
       const smaller = await sources.another(opening, { smaller: 8 })
       maker.onClose(() => smaller.close())
       own.set(eighth, { ...rowsOf({ source: smaller, step: smaller.step(1) }), origin: 'reduced' })
@@ -483,7 +486,7 @@ export async function openLevels(
       const next = Math.min(count, ...[...own.keys()].filter((other) => other > level))
       const upper = levels[level - 1]
       if (item && !item.rows.image.forward) {
-        const step = level ? stored.get(level)?.step : base
+        const step = level ? stored.get(level)?.step : alone ? cutTo(source.step(1), part) : base
         if (step) levels.push(placed(step, base, level))
       } else if (upper && (next < count || level < largest) && !item) {
         levels.push(placed(halved(upper), base, level))
@@ -502,7 +505,7 @@ export async function openLevels(
           last: next - 1 - start,
         }
         const jump =
-          item && !level && jpeg && !alone && source.regions
+          item && !level && reduced && !alone && source.regions
             ? await sources.another(opening, { jumps: true })
             : undefined
         const copies = await maker.copy(
@@ -512,7 +515,7 @@ export async function openLevels(
           { jump, ...(level ? { made: () => whenSmall() } : {}) },
         )
         // Give the caller the preview before starting the full-resolution pass
-        if (!level && own.has(eighth) && jpeg) whenSmall = () => copies.start(true)
+        if (!level && own.has(eighth) && reduced) whenSmall = () => copies.start(true)
       }
     }
     return finished(alone)

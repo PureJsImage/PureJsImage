@@ -1,11 +1,11 @@
-import { isTiff } from '../../codecs/tiff-signature.ts'
 import { throwIfAborted } from '../../abort.ts'
 import { openTiffDocument } from '../../codecs/tiff.ts'
+import { isTiff } from '../../codecs/tiff-signature.ts'
 import { invalidInput } from '../../errors.ts'
 import {
+  type AperioSvsLimits,
   openAperioSvs,
   resolveAperioSvsLimits,
-  type AperioSvsLimits,
 } from '../../pathology/aperio-svs.ts'
 import { probeTiffTags } from '../formats/slide-tiff-probe.ts'
 import type {
@@ -58,6 +58,7 @@ export const createAperioSvsReader = (
   const documentLimits = tiffLimits(limits)
   return Object.freeze({
     descriptor: aperioSvsReaderDescriptor,
+    guide: { tileRows: 1024 },
     matchesHeader: isTiff,
     async probe(context: Readonly<ScientificOpenContext>) {
       throwIfAborted(context.signal)

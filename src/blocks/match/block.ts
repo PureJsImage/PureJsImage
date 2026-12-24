@@ -8,7 +8,6 @@ export const match = {
   gives: 'same',
   otherNames: ['resample', 'align', 'warp', 'reproject', 'regrid'],
   example: [{ match: { with: 'source' } }],
-  load: () => import('./kernel.ts'),
 } as const satisfies BlockDefinition
 
 export const text = {

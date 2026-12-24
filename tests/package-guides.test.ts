@@ -18,15 +18,19 @@ const bytes = (value = '') => Buffer.byteLength(value)
 describe('packed guides', () => {
   it('stay small enough to read in one go', async () => {
     const limits: Record<string, number> = {
-      'AGENTS.md': 2.5,
-      'CLAUDE.md': 2.5,
+      'AGENTS.md': 3,
+      'CLAUDE.md': 3,
       // For people: tables, charts and links. Agents start at AGENTS.md.
       'README.md': 45,
       'docs/block-reference.md': 20,
       'docs/blocks.md': 10,
       'docs/convert.md': 10,
-      'docs/index.md': 12,
+      'docs/find-copies.md': 11,
+      'docs/index.md': 13,
       'docs/inspect.md': 10,
+      'docs/locate.md': 8,
+      'docs/pdf-pages.md': 5,
+      'docs/view.md': 7,
     }
     expect(guides.toSorted()).toEqual(Object.keys(limits))
     for (const [name, limit] of Object.entries(limits))
@@ -93,6 +97,7 @@ describe('packed guides', () => {
       maxPixels: 1,
       region: 1,
       dataset: 1,
+      page: 1,
       axes: 1,
       at: 1,
       kind: 1,

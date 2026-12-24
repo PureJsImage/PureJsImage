@@ -3,8 +3,8 @@ import type { ImageCodec, ImageMetadata } from '../codec.ts'
 import { isTiff } from '../codecs/tiff-signature.ts'
 import { ImageError, limitExceeded, unsupportedFormat } from '../errors.ts'
 import type { GeoRasterDocument } from '../geo/readers/index.ts'
-import { worldFileNames } from '../geo/readers/world-file-names.ts'
-import { type RecognizedInputFormat, recognizeInputFormat } from '../input-format.ts'
+import { hasWorldFileName, worldFileNames } from '../geo/readers/world-file-names.ts'
+import { type RecognizedInputFormat, recognizeInputFormat, requiresOptIn } from '../input-format.ts'
 import type { ReaderIndexEntry } from '../scientific/browser-reader-index.ts'
 import type {
   ScientificDocument,
@@ -15,15 +15,26 @@ import type {
 import { photoCandidates, signatureMatches } from '../scientific/reader-signatures.ts'
 import type { ImageSource } from '../source.ts'
 import { geoExtensions } from './geo-extensions.generated.ts'
-import { imageCodec } from './image-codec.ts'
-import { bestReader, image, openedArrays, openGeo, tiffPicture } from './open-with.ts'
+import { arrayExtension, entryOf, imageCodec, openers } from './image-codec.ts'
+import { bestReader, image, openFile, openGeo, openSamples } from './open-with.ts'
+import type { Pictures } from './pictures.ts'
+import type { suggest } from './suggest.ts'
 import type { InspectedDataset, Inspection, InspectionLimits } from './types.ts'
 
 export interface PhotoMetadata extends ImageMetadata {
+  readonly displayId?: string
+  readonly displayNote?: string
+  readonly displayChange?: import('../programs/types.ts').Change
   readonly animation?: NonNullable<Inspection['image']>['animation']
   readonly decodedBytes?: number
   readonly decoderBytes?: number
   readonly unsupportedPreview?: string
+  /** What the caller must know about a file that opened. */
+  readonly note?: string
+  /** What the pixels leave out, as one sentence. */
+  readonly notDrawn?: () => Promise<string | undefined>
+  /** Set when the file holds more pictures, such as layers. */
+  readonly pictures?: Pictures
 }
 
 export interface Photo {
@@ -38,12 +49,30 @@ export type Opened =
   | Photo
   | {
       kind: 'native'
+      guide?: ReaderGuide | undefined
+      fullRange?: boolean
+      sampleNote?: string
+      namedChannels?: { summary: string; rgb: boolean; display: boolean; single: boolean }
+      dng?: import('../scientific/formats/dng/header.ts').Dng['info']
+      pdf?: import('../readers/pdf.ts').PdfSelection
       document: ScientificDocument | GeoRasterDocument
       /** TIFF Orientation tags other than 1, by dataset ID. */
       orientations?: ReadonlyMap<string, number>
     }
 
+export interface ReaderGuide {
+  readonly uncompressedRows?: boolean
+  readonly verboseAxes?: boolean
+  readonly tileRows?: number
+  readonly pyramidRows?: number
+}
+
 export interface Discovery {
+  /** A reader named in the full catalog exposes the axes as stored. */
+  storedAxes?: boolean
+  limitMessage?: (message: string) => string | undefined
+  /** Only a report needs it, so a table or a picture does not load it. */
+  suggest?: (...input: Parameters<typeof suggest>) => Promise<ReturnType<typeof suggest>>
   limits: Required<InspectionLimits>
   recognized?: RecognizedInputFormat
   candidates: string[]
@@ -52,6 +81,8 @@ export interface Discovery {
   note?: string
   /** Why nothing opened the input, when only some codecs and readers are there. */
   missing?: string
+  /** What the input is when it is no image at all. */
+  stray?: string | undefined
   /** Describe an ENVI header without its data file. */
   headerOnly?: (context: ScientificOpenContext) => Promise<HeaderOnly>
 }
@@ -66,14 +97,7 @@ export interface HeaderOnly {
 async function arrayReader(header: Uint8Array) {
   const [match, other] = signatureMatches(header)
   if (other || match?.length !== 1) return
-  switch (match[0]) {
-    case 'purejsimage/gsf':
-      return (await import('../scientific/readers/gsf.ts')).gsfReader
-    case 'purejsimage/nrrd':
-      return (await import('../scientific/readers/nrrd.ts')).nrrdReader
-    case 'purejsimage/npy':
-      return (await import('../scientific/readers/npy.ts')).npyReader
-  }
+  return entryOf(match[0]?.slice('purejsimage/'.length) ?? '')?.array?.()
 }
 
 async function indexedReaders(candidates: readonly ReaderIndexEntry[]) {
@@ -96,7 +120,7 @@ async function selectReader(
     recognized &&
     format &&
     !context.readerId &&
-    ['jpeg', 'png', 'bmp', 'webp'].includes(format)
+    entryOf(format)?.reader === 'fallback'
   ) {
     let direct = candidates.length === 1
     if (
@@ -107,7 +131,7 @@ async function selectReader(
         ['purejsimage/jpeg', 'purejsimage/flir', 'purejsimage/mirax'].includes(id),
       )
     ) {
-      const { probeFlir } = await import('../scientific/formats/flir-fff.ts')
+      const { probeFlir } = await import('../scientific/formats/flir-probe.ts')
       direct = (await probeFlir(context)).confidence === 0
     }
     if (direct) {
@@ -120,9 +144,12 @@ async function selectReader(
     array ? [array] : indexedReaders(candidates),
   ])
   throwIfAborted(context.signal)
-  const registry = new ScientificReaderRegistry(readers.map(forImages))
+  const available = readers.map(forImages)
+  const registry = new ScientificReaderRegistry(available)
   const { reader } = await registry.detect(context)
-  return { reader, registry }
+  const implementation = available.find((item) => item.descriptor.id === reader.id)
+  if (!implementation) throw unsupportedFormat('Unknown reader')
+  return { reader, registry, implementation }
 }
 
 // The scientific NetCDF reader opens NetCDF-4 only. MINC files also use the classic container, so
@@ -167,16 +194,44 @@ export async function discover(
   companionNames: string[],
   state: Discovery,
 ): Promise<Opened> {
+  state.suggest = async (...input) => (await import('./suggest.ts')).suggest(...input)
   const { name } = context.primary
   const { readerId } = context
   const extension = name?.match(/\.([^./]+)$/u)?.[1]?.toLowerCase() ?? ''
   const recognized = recognizeInputFormat(header)
   if (recognized) state.recognized = recognized
+  else state.stray = (await import('./stray.ts')).strayFile(header)
+  const tiff = isTiff(header)
+  const cr2 = tiff && header[8] === 67 && header[9] === 82 && header[10] === 2
+  const camera =
+    !readerId &&
+    (cr2 ||
+      (/^(cr2|cr3|nef|nrw|arw|raf|rw2|orf|pef|srw)$/u.test(extension) &&
+        (!recognized || tiff || extension === 'cr3')))
+  // A TIFF tag can confirm a supported camera file even under another extension.
+  for (const [key, entry] of camera && !tiff ? [] : openers) {
+    if (readerId && readerId !== `purejsimage/${key}`) continue
+    if (!entry.matches?.(header, state, !!readerId)) continue
+    const opener = await entry.opener?.(readerId ? undefined : context)
+    if (opener) {
+      // The full catalog lists scientific probes as candidates on failure.
+      if ('probe' in opener) state.candidates.push(opener.descriptor.id)
+      return openFile(opener, context, state)
+    }
+  }
+  if (camera) {
+    state.missing = `${cr2 ? 'CR2' : extension.toUpperCase()} camera raw files need a camera converter. Export DNG or JPEG first.`
+    throw unsupportedFormat(state.missing)
+  }
   state.headerOnly = async (context) => (await import('./envi-header.ts')).enviHeader(context)
   const format = recognized?.registeredFormat
-  if (format === 'heif') throw unsupportedFormat('HEIF needs explicit opt-in outside inspection')
+  if (requiresOptIn(format))
+    throw unsupportedFormat('HEIF needs explicit opt-in outside inspection')
   if (readerId?.startsWith('purejsimage/codecs/')) {
-    const codec = await imageCodec(readerId.slice('purejsimage/codecs/'.length))
+    const name = readerId.slice('purejsimage/codecs/'.length)
+    const entry = entryOf(name.split('-')[0] ?? '')
+    const opener = await entry?.opener?.()
+    const codec = (await opener?.display?.(name, state)) ?? (await imageCodec(name))
     if (!codec) throw unsupportedFormat('Unknown image codec')
     return image(context, header, state, codec)
   }
@@ -186,7 +241,7 @@ export async function discover(
     state.candidates = [readerId]
     return openGeo(await entry.load(), context, state)
   }
-  if (!readerId && format && !['jpeg', 'png', 'bmp', 'webp', 'jp2', 'tiff'].includes(format)) {
+  if (!readerId && format && !entryOf(format)?.reader) {
     const codec = await imageCodec(format)
     if (codec) return image(context, header, state, codec)
   }
@@ -204,10 +259,7 @@ export async function discover(
       ? photoCandidates(header, format, extension)
       : undefined
   const array =
-    !readerId &&
-    !recognized &&
-    !companionNames.length &&
-    (!name || ['gsf', 'nrrd', 'nhdr', 'npy'].includes(extension))
+    !readerId && !recognized && !companionNames.length && (!name || arrayExtension(extension))
       ? await arrayReader(header)
       : undefined
   const candidates = array
@@ -239,8 +291,8 @@ export async function discover(
   if (
     !readerId &&
     name &&
-    /^.+\.(?:jpe?g?|tiff?|png)$/iu.test(name) &&
-    ['purejsimage/jpeg', 'purejsimage/png', 'purejsimage/tiff'].includes(reader.id)
+    hasWorldFileName(name) &&
+    entryOf(reader.id.slice('purejsimage/'.length))?.worldFile
   ) {
     for (const candidate of worldFileNames(name)) {
       const member = await context.companions?.resolve(
@@ -258,24 +310,11 @@ export async function discover(
   // Avoid constructing a decoder (or opening every frame) for a metadata query.
   if (codec) return image(context, header, state, codec)
   const open = () => registry.open({ ...context, readerId: reader.id })
-  if (reader.id === 'purejsimage/tiff') {
-    if (!readerId) {
-      const { tiffCodec } = await import('../codec-entries/tiff.ts')
-      return tiffPicture(context, header, state, open, tiffCodec)
-    }
-  } else if (reader.id === 'purejsimage/jp2') {
-    if (
-      !readerId &&
-      (await (await import('../scientific/formats/jp2-map.ts')).jp2Picture(context))
-    ) {
-      const { jpeg2000Codec } = await import('../codec-entries/jpeg2000.ts')
-      const photo = await image(context, header, state, jpeg2000Codec)
-      photo.native = { reader: reader.id, components: photo.metadata.channels ?? 1, open }
-      return photo
-    }
-  } else {
-    const fallback = await imageCodec(reader.id.replace(/^purejsimage\//u, ''))
-    if (fallback) return image(context, header, state, fallback)
-  }
-  return openedArrays(await open(), state)
+  const key = reader.id.replace(/^purejsimage\//u, '')
+  const fallback =
+    selected.implementation.openPicture && readerId ? undefined : await imageCodec(key)
+  if (fallback && !selected.implementation.openPicture)
+    return image(context, header, state, fallback)
+  if (readerId) state.storedAxes = true
+  return openSamples(selected.implementation, context, header, state, open, fallback)
 }

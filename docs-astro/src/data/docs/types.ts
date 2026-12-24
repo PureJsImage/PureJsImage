@@ -5,6 +5,9 @@ export interface Parameter {
   default?: string
 }
 
+/** One value of the result, or one column of a table. */
+export type Field = Omit<Parameter, 'default'>
+
 export interface Method {
   id: string
   name: string
@@ -12,6 +15,8 @@ export interface Method {
   summary: string
   parameters: readonly Parameter[]
   returns: string
+  /** Every name in the result, where the text of `returns` would get too long. */
+  fields?: readonly Field[]
   example: string
   expected: string
   pitfall: string
@@ -33,8 +38,18 @@ export interface Chapter {
     text: string
     code?: string
     expected?: string
+    /** Exact texts for the reader to copy, such as a prompt. Each has its own copy button. */
+    copies?: readonly {
+      id: string
+      title: string
+      text: string
+      label: string
+      copy: string
+      links?: readonly { href: string; label: string }[]
+    }[]
     links?: readonly { href: string; label: string; summary?: string }[]
   }[]
   runtime?: 'Node.js' | 'Browser'
+  unreleased?: true
   related: readonly string[]
 }

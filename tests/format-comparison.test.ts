@@ -15,7 +15,7 @@ const publicCodecs = manifest.codecs.filter(({ packageFormat }) => packageFormat
 const overviewCodecs = overview.codecGroups.flatMap(({ codecs }) => codecs)
 
 describe('home page format grid and library comparison', () => {
-  it('lists every public codec once, with HEIF only in the experimental group', () => {
+  it('lists every public codec once, with experimental codecs in their own group', () => {
     expect(overviewCodecs.map(({ id }) => id).sort()).toEqual(
       publicCodecs.map(({ id }) => id).sort(),
     )

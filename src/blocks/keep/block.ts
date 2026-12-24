@@ -16,7 +16,6 @@ export const keep = {
     { objects: {} },
     { keep: { area: { min: 50 }, touchingEdge: false } },
   ],
-  load: () => import('./kernel.ts'),
 } as const satisfies BlockDefinition
 
 export const text = {

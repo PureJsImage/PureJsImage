@@ -1,12 +1,9 @@
-import { rasterSampleBytes } from '../raster.ts'
 import type {
   ScientificAxisDescriptor,
   ScientificComponentDescriptor,
 } from '../scientific/dataset.ts'
 import type { PhotoMetadata } from './discover.ts'
 import { photoGeometry } from './geometry.ts'
-import { displayPlane } from './limits.ts'
-import { discoveryBytes } from './source.ts'
 import type { InspectedDataset, Inspection } from './types.ts'
 
 export { photoGeometry } from './geometry.ts'
@@ -101,93 +98,4 @@ export function previewLevel(dataset: InspectedDataset, side: number) {
     }
   }
   return best
-}
-
-export function nextStep(
-  dataset: InspectedDataset,
-  count: number,
-  reader: string,
-  limits: Inspection['limits'],
-  explicitReader?: string,
-  isDefault = false,
-): Pick<Inspection, 'next' | 'message'> {
-  if (dataset.operations.includes('preview')) {
-    const maxBytes = limits.maxWorkingBytes
-    const args = explicitReader ? ['--reader', explicitReader] : []
-    if (count > 1) args.push('--dataset', String(dataset.index))
-    const choices = dataset.axes.filter(
-      (axis) => axis.length > 1 && !dataset.plane?.includes(axis.id),
-    )
-    for (const axis of choices) args.push('--at', `${axis.id}=0`)
-    const { width, height, sampleType, components } = dataset
-    if (width && height && sampleType && components) {
-      const bytes = components.length * rasterSampleBytes(sampleType)
-      const [x, y] = planeIndices(dataset)
-      const level = previewLevel(dataset, 512)
-      const size = displayPlane(
-        { width: level?.lengths[x] ?? width, height: level?.lengths[y] ?? height },
-        { width: 512, height: 512 },
-        bytes,
-        !!dataset.regionReads,
-        maxBytes,
-      )
-      // These uncompressed readers must fetch at least the selected rows outside
-      // the shared header. Decoded size is not a read estimate for compressed tiles.
-      if (
-        size &&
-        ['purejsimage/gsf', 'purejsimage/envi', 'purejsimage/geo/srtm-hgt'].includes(reader)
-      ) {
-        if (width * size.height * bytes - discoveryBytes > limits.maxExecutionBytes)
-          return {
-            message:
-              'The preview exceeds maxExecutionBytes. Choose a smaller "region" or raise the read budget.',
-          }
-        if (
-          size.sampled &&
-          width * bytes > discoveryBytes &&
-          size.height > limits.maxExecutionReads
-        )
-          return {
-            message:
-              'The sampled rows exceed maxExecutionReads. Choose a smaller "height" or raise the read budget.',
-          }
-      }
-      if (!size) {
-        if (!dataset.regionReads)
-          return {
-            message:
-              'The reader needs the full plane. Use a smaller source or increase maxWorkingBytes.',
-          }
-        const edge = Math.min(512, Math.floor(Math.sqrt(maxBytes / (Math.max(4, bytes) + 4))))
-        if (!edge)
-          return { message: 'Increase maxWorkingBytes to hold at least one display sample.' }
-        const w = Math.min(edge, width)
-        const h = Math.min(edge, height)
-        const region = [Math.floor((width - w) / 2), Math.floor((height - h) / 2), w, h].join(',')
-        return {
-          next: ['preview', 'INPUT', ...args, '--region', region, '--output', 'preview.png'],
-          message:
-            'The full plane exceeds the preview budget. The example selects a central region in source pixels.',
-        }
-      }
-    }
-    return {
-      next: ['preview', 'INPUT', ...args, '--output', 'preview.png'],
-      ...(choices.length || count > 1
-        ? {
-            message:
-              count > 1 && isDefault
-                ? `This file has ${count} datasets. "dataset" ${dataset.index} is the main picture and the default.${choices.length ? ' The example uses index 0 on each extra axis.' : ''}`
-                : `This file has ${count} dataset${count === 1 ? '' : 's'}. The example uses "dataset" ${dataset.index} and index 0 on each extra axis.`,
-          }
-        : {}),
-    }
-  }
-  if (['purejsimage/wdf', 'purejsimage/bcf', 'purejsimage/envi'].includes(reader)) {
-    return { next: ['inspect', '--reader', reader.slice(12), '--input', 'INPUT', '--verbose'] }
-  }
-  return {
-    message:
-      'Inspect the axes before choosing a native selection. There is no default image plane.',
-  }
 }

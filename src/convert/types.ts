@@ -1,15 +1,18 @@
 import type { Chain } from '../blocks/chain.ts'
 import type { ImageCodec } from '../codec.ts'
 import type { InspectionOptions } from '../inspect/types.ts'
+import type { DrawnPage, PictureInput } from '../picture.ts'
 import type { FileFacts, Program } from '../programs/types.ts'
 import type { ImageInput } from '../source.ts'
 import type { ConvertRecipe } from './recipe.ts'
 
 /** A file, or a chain of blocks. With a chain, the recipe takes the size, show and write fields. */
-export type ConvertInput<Source = ImageInput> = Source | URL | Chain
+export type ConvertInput<Source = ImageInput> =
+  | PictureInput<DrawnPage | Source | URL, ConvertRecipe>
+  | Chain
 
 /** What is not part of the recipe, because it cannot be saved as JSON. */
-export interface ConvertOptions extends Omit<InspectionOptions, 'dataset'> {
+export interface ConvertOptions extends Omit<InspectionOptions, 'dataset' | 'page'> {
   /** Codecs to use before the built-in ones, such as the experimental HEIC codec. */
   readonly codecs?: readonly ImageCodec[]
 }

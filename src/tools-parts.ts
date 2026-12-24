@@ -2,9 +2,12 @@ import * as blurBlock from './blocks/blur/kernel.ts'
 import * as calculateBlock from './blocks/calculate/kernel.ts'
 import * as colorPlanes from './blocks/color-planes.ts'
 import * as compareBlock from './blocks/compare/kernel.ts'
+import * as compareSheet from './blocks/compare/sheet.ts'
 import * as componentBlock from './blocks/component/kernel.ts'
 import * as customBlock from './blocks/custom/kernel.ts'
 import * as described from './blocks/described.ts'
+import * as despeckleBlock from './blocks/despeckle/kernel.ts'
+import * as evenLightBlock from './blocks/evenLight/kernel.ts'
 import * as everyPlane from './blocks/every-plane.ts'
 import * as expectBlock from './blocks/expect/kernel.ts'
 import * as fillHolesBlock from './blocks/fillHoles/kernel.ts'
@@ -23,11 +26,14 @@ import * as nativeSource from './blocks/native-source.ts'
 import * as objectsBlock from './blocks/objects/kernel.ts'
 import * as outlineBlock from './blocks/outline/kernel.ts'
 import * as overlayKernel from './blocks/overlay/kernel.ts'
+import * as pageFactsBlock from './blocks/pageFacts/kernel.ts'
 import * as photoSource from './blocks/photo-source.ts'
 import * as pieces from './blocks/pieces.ts'
 import * as plan from './blocks/plan.ts'
 import * as projectBlock from './blocks/project/kernel.ts'
+import * as rectifyBlock from './blocks/rectify/kernel.ts'
 import * as regionBlock from './blocks/region/kernel.ts'
+import * as removeBordersBlock from './blocks/removeBorders/kernel.ts'
 import * as resizeBlock from './blocks/resize/kernel.ts'
 import * as file from './blocks/results/file.ts'
 import * as look from './blocks/results/look.ts'
@@ -46,9 +52,11 @@ import * as sharpenBlock from './blocks/sharpen/kernel.ts'
 import * as smallerPhoto from './blocks/smaller-photo.ts'
 import * as splitBlock from './blocks/split/kernel.ts'
 import * as statisticsBlock from './blocks/statistics/kernel.ts'
+import * as straightenBlock from './blocks/straighten/kernel.ts'
 import * as subtractBackgroundBlock from './blocks/subtractBackground/kernel.ts'
 import * as textKernel from './blocks/text/kernel.ts'
 import * as thresholdBlock from './blocks/threshold/kernel.ts'
+import * as localThreshold from './blocks/threshold/local.ts'
 import * as turnPhoto from './blocks/turn-photo.ts'
 import * as browserTemporaryStore from './browser-temporary-store.ts'
 import * as pngAnimation from './codecs/png-animation.ts'
@@ -58,21 +66,20 @@ import * as pngEncode from './codecs/png-encode.ts'
 import * as pngMetadata from './codecs/png-metadata.ts'
 import * as deflate from './compression/deflate.ts'
 import * as choice from './convert/choice.ts'
-import * as data from './convert/data.ts'
-import * as photo from './convert/photo.ts'
+import * as data from './convert/single-data.ts'
+import * as photo from './convert/single-photo.ts'
+import * as storedPicture from './convert/stored-picture.ts'
 import * as executor from './executor.ts'
-import * as explain from './explain.ts'
 import * as describeDataset from './inspect/describe-dataset.ts'
+import * as drawnPage from './inspect/drawn-page.ts'
 import * as inspect from './inspect/inspect.ts'
 import * as projection from './inspect/projection.ts'
 import * as jpegxlWorker from './jpegxl-worker.ts'
-import * as cf from './netcdf/cf.ts'
-import * as flirFff from './scientific/formats/flir-fff.ts'
+import * as cfProjection from './netcdf/cf-projection.ts'
+import * as flirProbe from './scientific/formats/flir-probe.ts'
 import * as palettes from './scientific/palettes.ts'
-import * as tiffBridge from './scientific/readers/tiff-bridge.ts'
 import * as sourceIdentity from './source-identity.ts'
 import * as httpRange from './sources/http-range.ts'
-import * as variants from './variants.ts'
 import * as answers from './view/answers.ts'
 import * as openFile from './view/open-file.ts'
 import * as trace from './view/trace.ts'
@@ -89,14 +96,22 @@ import * as tiff from './writers/tiff.ts'
  * has nowhere to load them from, so `createTools` imports them as usual. A test names a missing part.
  */
 export const parts: readonly object[] = [
+  drawnPage,
+  storedPicture,
   blurBlock,
   calculateBlock,
   colorPlanes,
   compareBlock,
+  compareSheet,
   componentBlock,
   customBlock,
   described,
   everyPlane,
+  despeckleBlock,
+  removeBordersBlock,
+  evenLightBlock,
+  pageFactsBlock,
+  straightenBlock,
   expectBlock,
   fillHolesBlock,
   flipBlock,
@@ -118,6 +133,7 @@ export const parts: readonly object[] = [
   pieces,
   plan,
   projectBlock,
+  rectifyBlock,
   regionBlock,
   resizeBlock,
   file,
@@ -140,6 +156,7 @@ export const parts: readonly object[] = [
   subtractBackgroundBlock,
   textKernel,
   thresholdBlock,
+  localThreshold,
   turnPhoto,
   browserTemporaryStore,
   pngAnimationEncode,
@@ -152,18 +169,15 @@ export const parts: readonly object[] = [
   data,
   photo,
   executor,
-  explain,
   describeDataset,
   inspect,
   projection,
   jpegxlWorker,
-  cf,
-  flirFff,
+  cfProjection,
+  flirProbe,
   palettes,
-  tiffBridge,
   sourceIdentity,
   httpRange,
-  variants,
   answers,
   openFile,
   trace,

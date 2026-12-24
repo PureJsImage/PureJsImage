@@ -1,6 +1,7 @@
 import type { DecoderOptions, ImageCodec, ImageDecoder } from '../codec.ts'
-import { invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
-import { photoGeometry } from '../inspect/geometry.ts'
+import { sourceFacts } from '../codec.ts'
+import { limitExceeded, unsupportedOperation } from '../errors.ts'
+import { checkFrame, photoGeometry } from '../inspect/geometry.ts'
 import type { Session } from '../inspect/inspect.ts'
 import { imageConstraint, imageLimits } from '../inspect/limits.ts'
 import type { ResizeOptions } from '../pipeline.ts'
@@ -52,25 +53,26 @@ export async function photoPlane(
   const { limits } = inspection
   const { frame = 0, signal } = select
   const { frames = 1 } = metadata
-  if (!Number.isSafeInteger(frame) || frame < 0 || frame >= frames)
-    throw invalidInput('Choose a frame listed by inspect')
+  checkFrame(frame, frames)
   if (metadata.unsupportedPreview) throw unsupportedOperation(metadata.unsupportedPreview)
-  const issue = imageConstraint(metadata, limits)
+  const issue = imageConstraint(metadata, limits, codec)
   if (issue) throw limitExceeded(issue)
   const oneChannel = isOneChannel(metadata)
   const decoder: DecoderOptions = {
     colorOutput:
-      codec.format === 'avif' || (codec.format === 'jpegxl' && oneChannel) ? 'preserve' : 'srgb',
+      codec.format === 'avif' || (codec[sourceFacts]?.normalizeDepth && oneChannel)
+        ? 'preserve'
+        : 'srgb',
     ...(oneChannel && grayAvifProfile(metadata) ? { preserveIcc: true, displayWindow: true } : {}),
     ...(codec.format === 'png' && oneChannel ? { displayWindow: true } : {}),
-    ...(codec.format === 'jpegxl' && metadata.hasAlpha ? { alphaOutput: 'straight' } : {}),
+    ...(codec[sourceFacts]?.normalizeDepth && metadata.hasAlpha ? { alphaOutput: 'straight' } : {}),
     ...(frames > 1 || metadata.animation ? { frame } : {}),
     ...(signal ? { signal } : {}),
   }
-  const codecLimits = imageLimits(limits, codec.format)
+  const codecLimits = imageLimits(limits, codec)
   // TIFF pages may carry different sizes and orientation tags.
   const geometry = photoGeometry(
-    frame > 0 && codec.format === 'tiff'
+    frame > 0 && codec[sourceFacts]?.frameGeometry
       ? await codec.metadata(source, codecLimits, decoder)
       : metadata,
   )
@@ -111,14 +113,13 @@ export function smallerFormat(
   { fit }: ResizeOptions,
 ): PixelFormat | undefined {
   // JPEG XL samples do not have to fill whole bytes, so its colors become bytes first.
-  const format =
-    codec.format !== 'jpegxl'
-      ? stored
-      : stored.startsWith('rgba')
-        ? 'rgba8'
-        : stored.startsWith('rgb')
-          ? 'rgb8'
-          : undefined
+  const format = !codec[sourceFacts]?.normalizeDepth
+    ? stored
+    : stored.startsWith('rgba')
+      ? 'rgba8'
+      : stored.startsWith('rgb')
+        ? 'rgb8'
+        : undefined
   if (!format || !plain.test(format)) return
   // The border of `contain` has a color.
   if (fit !== 'contain') return format

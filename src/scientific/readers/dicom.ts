@@ -226,6 +226,7 @@ export const createDicomReader = (options: Readonly<DicomReaderOptions> = {}): S
   const fileMetaConformance = options.fileMetaConformance
   return Object.freeze({
     descriptor: dicomReaderDescriptor,
+    fullRange: true,
     async probe(context: Readonly<ScientificOpenContext>) {
       throwIfAborted(context.signal)
       const signature = await context.primary.source.read(dicomProbeOffset, dicomProbeBytes, {

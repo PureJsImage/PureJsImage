@@ -217,6 +217,22 @@ describe('convert photos', () => {
     expect(info.channels).toBe(4)
     expect([...data]).toEqual([0, 0, 0, 255, 128, 128, 128, 156, 255, 255, 255, 0])
     expect(changes.map(({ code }) => code)).toEqual(['VALUES_TO_COLORS', 'PRECISION_REDUCED'])
+    const background = '#ffffff'
+    const expected = await sharp(bytes).flatten({ background }).raw().toBuffer()
+    for (const maxBytes of [undefined, 1000]) {
+      const made = await convert(file, {
+        format: 'png',
+        range: [0, 65535],
+        background,
+        ...(maxBytes ? { maxBytes } : {}),
+      })
+      expect(codes(made).filter((code) => code === 'ALPHA_FLATTENED')).toHaveLength(1)
+      const actual = await sharp(made.bytes).raw().toBuffer()
+      expect(actual.length).toEqual(expected.length)
+      expect(
+        Math.max(...actual.map((v, i) => Math.abs(v - (expected[i] ?? 0)))),
+      ).toBeLessThanOrEqual(1)
+    }
     const kept = await convert(file, { format: 'tiff' })
     expect(Uint16Array.from(readTiff(kept.bytes ?? new Uint8Array()).data)).toEqual(samples)
     await expect(
@@ -360,6 +376,213 @@ describe('convert to what a receiver accepts', () => {
   })
 })
 
+describe('a background in every picture format', () => {
+  const background = '#ffffff'
+  const alpha = 'ALPHA_FLATTENED'
+  const pixels = (input: Uint8Array) => sharp(input).raw().toBuffer()
+  const edge = async () => {
+    const data = new Uint8Array(48 * 16 * 4)
+    for (let i = 0; i < 48 * 16; i++) data[i * 4 + 3] = i % 48 < 16 ? 0 : i % 48 < 32 ? 128 : 255
+    return sharp(data, { raw: { width: 48, height: 16, channels: 4 } })
+      .png()
+      .toBuffer()
+  }
+  it.each(['jpeg', 'png', 'webp', 'gif', 'avif'] as const)(
+    'fills a partly transparent edge in %s',
+    async (format) => {
+      const input = await edge()
+      const expected = await sharp(input).flatten({ background }).raw().toBuffer()
+      const result = await convert(input, {
+        format,
+        background,
+        ...(format === 'webp' || format === 'avif' ? { lossless: true } : {}),
+      })
+      expect(codes(result)).toEqual([alpha])
+      expect(result.report).toContain(background)
+      expect(result.recipe.background).toBe(background)
+      expect((await sharp(result.bytes).metadata()).hasAlpha).toBe(false)
+      const actual = await pixels(result.bytes)
+      expect(actual.length).toBe(expected.length)
+      expect(
+        Math.max(...actual.map((v, i) => Math.abs(v - (expected[i] ?? 0)))),
+      ).toBeLessThanOrEqual(format === 'jpeg' ? 2 : 0)
+      expect(same((await convert(input, result.recipe)).bytes, result.bytes)).toBe(true)
+      if (!result.program) throw Error('Missing program')
+      const { picture } = await replay(input, result.program).results()
+      if (!picture?.bytes) throw Error('Missing picture')
+      expect(await pixels(picture.bytes)).toEqual(actual)
+    },
+  )
+
+  it('blends all 16 bits of each PNG sample', async () => {
+    const data = Uint16Array.of(
+      123,
+      1025,
+      53456,
+      32768,
+      10,
+      30,
+      40,
+      65535,
+      64513,
+      129,
+      65535,
+      65534,
+    )
+    const input = await sharp(data, { raw: { width: 3, height: 1, channels: 4 } })
+      .toColourspace('rgb16')
+      .png()
+      .toBuffer()
+    const raw16 = async (image: ReturnType<typeof sharp>) => {
+      const bytes = await image.toColourspace('rgb16').raw({ depth: 'ushort' }).toBuffer()
+      return new Uint16Array(bytes.buffer, bytes.byteOffset, bytes.length / 2)
+    }
+    const { bytes, changes, program } = await convert(input, {
+      format: 'png',
+      background: '#000000',
+    })
+    if (!program) throw Error('Missing program')
+    const { picture } = await replay(input, program).results()
+    if (!picture?.bytes) throw Error('Missing picture')
+    expect(await raw16(sharp(picture.bytes))).toEqual(await raw16(sharp(bytes)))
+    expect(changes.map((item) => item.code)).toEqual([alpha])
+    expect(await sharp(bytes).metadata()).toMatchObject({ depth: 'ushort', hasAlpha: false })
+    const expected = await raw16(sharp(input).flatten({ background: '#000000' }))
+    const actual = await raw16(sharp(bytes))
+    // Sharp truncates. Like JPEG we round to the nearest integer.
+    expect(Math.max(...actual.map((v, i) => Math.abs(v - (expected[i] ?? 0))))).toBeLessThanOrEqual(
+      1,
+    )
+    expect([...actual]).toEqual([62, 513, 26728, 10, 30, 40, 64512, 129, 65534])
+    const limited = await convert(input, {
+      accept: ['png'],
+      background: '#000000',
+      maxBytes: 1024,
+    })
+    if (!limited.program) throw Error('Missing program')
+    const again = await replay(input, limited.program).results()
+    if (!again.picture?.bytes) throw Error('Missing picture')
+    expect(await raw16(sharp(again.picture.bytes))).toEqual(actual)
+  })
+
+  it('checks opacity before passing through a fitting file and ignores pixels outside the region', async () => {
+    const input = await edge()
+    const accept = ['png'] as const
+    const made = await convert(input, { accept, background, maxBytes: 1000 })
+    expect(made.unchanged).toBe(false)
+    expect(codes(made)).toEqual([alpha])
+    expect(await pixels(made.bytes)).toEqual(
+      await sharp(input).flatten({ background }).raw().toBuffer(),
+    )
+    const region = { x: 32, y: 0, width: 16, height: 16 }
+    const solid = await sharp(input)
+      .extract({ left: 32, top: 0, width: 16, height: 16 })
+      .png()
+      .toBuffer()
+    expect((await sharp(solid).metadata()).hasAlpha).toBe(true)
+    const cropped = await convert(input, { format: 'png', region, background })
+    expect(codes(cropped)).not.toContain(alpha)
+    for (const file of [files.screen, solid]) {
+      const result = await convert(file, { accept, background, maxBytes: file.length })
+      expect(result.unchanged).toBe(true)
+      expect(result.changes).toEqual([])
+      expect(same(result.bytes, file)).toBe(true)
+    }
+  })
+
+  it('checks a WebP even when the lossless header hints that it is opaque', async () => {
+    const input = await sharp(await edge())
+      .webp({ lossless: true })
+      .toBuffer()
+    expect(input.toString('ascii', 12, 16)).toBe('VP8L')
+    input[24] = (input[24] ?? 0) & 0xef
+    const made = await convert(input, { accept: ['webp'], lossless: true, background })
+    expect(made.unchanged).toBe(false)
+    expect(codes(made)).toEqual([alpha])
+    expect(await pixels(made.bytes)).toEqual(
+      await sharp(await edge())
+        .flatten({ background })
+        .raw()
+        .toBuffer(),
+    )
+    const jpeg = await convert(input, { format: 'jpeg', background: '#000000' })
+    expect((await pixels(jpeg.bytes)).every((value) => value < 3)).toBe(true)
+  })
+
+  it('fills uncovered parts of a GIF canvas even without a transparent palette entry', async () => {
+    const input = await sharp({ create: { width: 8, height: 4, channels: 3, background: 'black' } })
+      .gif()
+      .toBuffer()
+    input.writeUInt16LE(10, 6)
+    const made = await convert(input, { accept: ['gif'], background })
+    expect(codes(made).filter((code) => code === alpha)).toHaveLength(1)
+    expect([...(await pixels(made.bytes)).subarray(21, 30)]).toEqual([
+      0, 0, 0, 255, 255, 255, 255, 255, 255,
+    ])
+  })
+
+  it('uses the filled rows again when a WebP needs a lower quality', async () => {
+    const { size } = await convert(files.clear, { format: 'webp', background })
+    const recipe = { format: 'webp', background, maxBytes: size - 1 } as const
+    const made = await convert(files.clear, recipe)
+    expect(made.size).toBeLessThanOrEqual(recipe.maxBytes)
+    expect(codes(made)).toEqual([alpha, 'QUALITY_CHOSEN'])
+    expect((await sharp(made.bytes).metadata()).hasAlpha).toBe(false)
+    expect(same((await convert(files.clear, made.recipe)).bytes, made.bytes)).toBe(true)
+  })
+
+  it('keeps a transparent copy next to a filled copy and replays contain with no fill', async () => {
+    const input = await edge()
+    const options = { format: 'png', width: 24, height: 24, fit: 'contain' } as const
+    const { clear, solid } = await convertMany(input, {
+      clear: options,
+      solid: { ...options, background: '#ff8800' },
+    })
+    expect((await sharp(clear.bytes).metadata()).hasAlpha).toBe(true)
+    expect(same((await convert(input, clear.recipe)).bytes, clear.bytes)).toBe(true)
+    expect(codes(solid)).toEqual([alpha])
+    const actual = await pixels(solid.bytes)
+    expect([...actual.subarray(0, 3)]).toEqual([255, 136, 0])
+    expect([...actual.subarray(24 * 12 * 3, 24 * 12 * 3 + 3)]).toEqual([255, 136, 0])
+  })
+
+  it('fills each displayed frame and reports the change once', async () => {
+    const frame = await edge()
+    const input = await sharp([frame, await sharp(frame).flop().png().toBuffer()], {
+      join: { animated: true },
+    })
+      .webp({ lossless: true, delay: [100, 200] })
+      .toBuffer()
+    for (const format of ['png', 'gif', 'webp', 'avif'] as const) {
+      const made = await convert(input, {
+        format,
+        background,
+        maxBytes: 2000,
+        ...(format === 'webp' || format === 'avif' ? { lossless: true } : {}),
+      })
+      expect(codes(made)).toEqual([alpha])
+      expect(same((await convert(input, made.recipe)).bytes, made.bytes)).toBe(true)
+      if (format === 'webp' || format === 'gif') {
+        const metadata = await sharp(made.bytes, { animated: true }).metadata()
+        expect(metadata.hasAlpha).toBe(false)
+      }
+      for (const index of [0, 1]) {
+        const png = await convert(made.bytes, { format: 'png', frame: index })
+        const expected = await sharp(input, { page: index })
+          .flatten({ background })
+          .raw()
+          .toBuffer()
+        expect(await sharp(png.bytes).removeAlpha().raw().toBuffer()).toEqual(expected)
+        expect(
+          (await sharp(png.bytes).ensureAlpha().raw().toBuffer()).every(
+            (v, i) => i % 4 !== 3 || v === 255,
+          ),
+        ).toBe(true)
+      }
+    }
+  })
+})
+
 describe('convert animations', () => {
   it('keeps every frame when the format can, and reports the loss when it cannot', async () => {
     const frame = (background: string) =>
@@ -387,7 +610,9 @@ describe('convert animations', () => {
     expect(numbers.report).toContain('The file has 3 frames. The output holds frame 1.')
     const last = await convert(animation, { format: 'png', frame: 2 })
     expect([...(await sharp(last.bytes).raw().toBuffer()).subarray(0, 3)]).toEqual([0, 255, 0])
-    await expect(convert(animation, { format: 'png', frame: 3 })).rejects.toThrow('Use 0 to 2')
+    await expect(convert(animation, { format: 'png', frame: 3 })).rejects.toThrow(
+      'a number from 0 to 2',
+    )
   })
 })
 
@@ -608,6 +833,15 @@ describe('convert command', () => {
   const { signal } = new AbortController()
   const run = (...args: string[]) => convertCommand(args, signal)
 
+  it('uses --background for a PNG', async () => {
+    const input = join(folder, 'logo.png')
+    const output = join(folder, 'white.png')
+    await writeFile(input, files.clear)
+    const result = await run(input, output, '--background', '#ffffff')
+    expect(result).toMatchObject({ changes: [{ code: 'ALPHA_FLATTENED' }] })
+    expect((await sharp(output).metadata()).hasAlpha).toBe(false)
+  })
+
   it('writes a new file and never replaces one', async () => {
     const photo = join(folder, 'photo.jpg')
     const output = join(folder, 'small.webp')
@@ -636,4 +870,18 @@ describe('convert command', () => {
     expect([status, stderr]).toEqual([2, ''])
     expect(JSON.parse(stdout)).toMatchObject({ suggested: { format: 'png' } })
   })
+})
+
+it('refuses a picture with a very long side before it plans the work', async () => {
+  const header = "{'descr': '|u1', 'fortran_order': False, 'shape': (2000000, 1), }".padEnd(117)
+  const file = Buffer.concat([
+    Buffer.from([0x93, 78, 85, 77, 80, 89, 1, 0, 118, 0]),
+    Buffer.from(`${header}\n`),
+    Buffer.alloc(2_000_000, 7),
+  ])
+  await expect(convertPortable(file, { format: 'png' })).rejects.toThrow(
+    /1 x 2000000 pixels, and a side can have 100000\. Choose a smaller region/u,
+  )
+  // Files that keep the values have no such limit.
+  expect((await convertPortable(file, { format: 'npy' })).size).toBe(2_000_128)
 })

@@ -1,0 +1,110 @@
+---
+import AgentRound from '../components/AgentRound.astro'
+import BenchmarkClusterNav from '../components/BenchmarkClusterNav.astro'
+import {
+  answer,
+  cutoutTask,
+  earlier,
+  evidenceUrl,
+  facts,
+  find,
+  limits,
+  method,
+  misses,
+  model,
+} from '../data/agent-benchmark.ts'
+import SiteLayout from '../layouts/SiteLayout.astro'
+
+const { run } = find
+/** Links and code of the texts that the Markdown copy shares. */
+const html = (text: string) =>
+  text
+    .replace(/\[([^\]]+)\]\(([^)]+)\)/gu, '<a href="$2">$1</a>')
+    .replace(/`([^`]+)`/gu, '<code>$1</code>')
+---
+
+<SiteLayout
+  title="Benchmark with AI coding agents | PureJsImage"
+  description="Claude Sonnet 5.6 tried 60 image tasks with and without PureJsImage. See the right answers, the recorded cost, the method and the limits."
+  canonical="https://purejsimage.com/agent-benchmarks/"
+  markdownPath="/agent-benchmarks/index.md"
+  current="agent-benchmarks/"
+>
+  <main id="main">
+    <BenchmarkClusterNav current="agents" />
+    <header class="page-hero">
+      <div class="container">
+        <h1>Benchmark with coding agents</h1>
+        <p class="page-lede">
+          Does an AI coding agent get more image tasks right when PureJsImage is installed?
+          We gave {model} the same {run.tasks.length + earlier.run.tasks.length} requests with and without it,
+          and a script checked every answer.
+        </p>
+      </div>
+    </header>
+
+    <section class="section">
+      <div class="container prose">
+        <div class="quick-answer">
+          <h2 id="quick-answer">Quick Answer</h2>
+          <p>{answer}</p>
+          <ul>{facts.map((fact) => <li set:html={html(fact)} />)}</ul>
+        </div>
+
+        <h2 id="earlier">Convert, measure and combine pictures</h2>
+        <p>
+          These {earlier.run.tasks.length} tasks are from the test of version 0.29.0. They use web pictures,
+          phone photos and scientific files. We ran them again with three groups: common tools, the same
+          tools and 0.29.0, and the same tools and a later build.
+        </p>
+        <AgentRound id="earlier" round={earlier} />
+        <p>
+          “No answer” means that the agent said it could not finish, left out a file and said so, or
+          ran out of time.
+        </p>
+
+        <h2 id="find">Find, compare and read pictures</h2>
+        <p>
+          These {run.tasks.length} tasks are new. They are about copies in a folder, changes between two
+          scans, the source of a cutout, large maps, layers and scanned PDF files. Common tools can do
+          all of them if the agent writes the search itself. Only these tasks had five groups. See
+          <a href="#method">what each group had</a>.
+        </p>
+        <AgentRound id="find" round={find} />
+        <p>
+          Every attempt that failed here ran out of time. We repeated each of these once, in all groups,
+          because the computer was busy. “Right answers” counts the repeat. “Right on the first try” does not.
+        </p>
+        <p>
+          One task made the difference: find the source of five cutouts in 38 PDF reports with 1,064 pages.{' '}
+          {cutoutTask.with} attempts with PureJsImage found it. With other tools it was {cutoutTask.without}, also
+          after the repeat.
+        </p>
+
+        <h2 id="misses">What went wrong with PureJsImage</h2>
+        <ul>{misses.map((miss) => <li>{miss}</li>)}</ul>
+
+        <h2 id="method">How we tested</h2>
+        <ul>{method.map((line) => <li set:html={html(line)} />)}</ul>
+
+        <h2 id="correction">Correction of the first results</h2>
+        <p>
+          The numbers that we published with version 0.29.0 were wrong. Our test box replaced
+          text of the form <code>{'${name}'}</code> in the commands of the agents. This broke scripts in
+          71 of 120 attempts with common tools and in 67 of 120 attempts with PureJsImage. We fixed
+          the box and ran all {earlier.run.tasks.length} tasks again. This page shows only the new results.
+        </p>
+
+        <h2 id="limits">Limits of this test</h2>
+        <ul>{limits.map((limit) => <li>{limit}</li>)}</ul>
+
+        <h2 id="data">Data</h2>
+        <ul>
+          <li>Every attempt in JSON, with its result, cost, tokens and steps: <a href={find.url}>find, compare and read</a>, <a href={earlier.url}>convert, measure and combine</a></li>
+          <li><a href={evidenceUrl}>Notes on this round and the earlier ones</a></li>
+          <li><a href="/docs/agents/#skill">Set up your coding agent</a></li>
+        </ul>
+      </div>
+    </section>
+  </main>
+</SiteLayout>

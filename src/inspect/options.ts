@@ -8,8 +8,18 @@ import type { InspectionOptions } from './types.ts'
 type Names<T> = Readonly<Record<keyof T, true>>
 
 const file = { companions: true, limits: true, name: true, reader: true } as const
-const inspect: Names<InspectionOptions> = { dataset: true, ...file, signal: true }
-const place = { at: true, axes: true, channel: true, frame: true, level: true, ...inspect } as const
+const inspect: Names<InspectionOptions> = { dataset: true, page: true, ...file, signal: true }
+const place = {
+  at: true,
+  axes: true,
+  channel: true,
+  stored: true,
+  component: true,
+  kind: true,
+  frame: true,
+  level: true,
+  ...inspect,
+} as const
 const extract: Names<SelectionOptions> = { region: true, ...place }
 const readPoint: Names<PointOptions> = { x: true, y: true, ...place }
 const preview: Names<PreviewOptions> = {
@@ -22,10 +32,20 @@ const preview: Names<PreviewOptions> = {
   contactSheet: true,
   ...extract,
 }
-const calls = { inspect, openInspection: inspect, extract, readPoint, preview }
+const calls = { inspect: place, openInspection: inspect, extract, readPoint, preview }
 
 /** An option that is ignored gives a wrong answer without a message, or a loop that never ends. */
 export function checkOptions(call: keyof typeof calls, options: object, session = false) {
+  if ('stored' in options && options.stored !== undefined && typeof options.stored !== 'boolean')
+    throw invalidInput('Set "stored" to true or false.')
+  if ('kind' in options && options.kind !== undefined) {
+    const { kind } = options
+    if (kind === 'mask' || kind === 'labels')
+      throw invalidInput(
+        `Set "kind" to "${kind}" in openImage or openView. This call does not use it.`,
+      )
+    if (kind !== 'color' && kind !== 'values') throw invalidInput('Set "kind" to color or values.')
+  }
   const names = Object.keys(calls[call]).filter((name) => !(session && Object.hasOwn(file, name)))
   for (const key of Object.keys(options)) {
     if (names.includes(key)) continue

@@ -9,11 +9,12 @@ deploy it on a server without installing native libraries. For a phone photo,
 
 | Task | Where to start |
 | --- | --- |
-| Learn the library from the files in the package | [Inspect](inspect.md) · [Convert](convert.md) · [Measure with blocks](blocks.md) · [Every block, option and format](index.md) |
+| Learn the library from the files in the package | [Inspect](inspect.md) · [Look closely](view.md) · [Convert](convert.md) · [Measure with blocks](blocks.md) · [Every block, option and format](index.md) |
 | Edit, draw on or animate an image | [Image pipeline](image-pipeline.md) with an example for each step |
 | Resize, crop or convert a photo | [Node.js examples](https://purejsimage.com/resize-image-nodejs/) · [API reference](https://purejsimage.com/docs/api/) |
 | Compress a browser upload | [Set a file size limit](https://purejsimage.com/compress-image-before-upload/) · [Run a Web Worker](browser-support.md) |
 | Build a page that is one file | [Pass only the formats you need](browser-support.md#build-a-page-that-is-one-file) |
+| Open a Photoshop file and its layers | [PSD guide](psd.md) |
 | Work with pixels | [Canvas and raw buffers](https://purejsimage.com/raw-pixels/) · [Sample precision](native-precision.md) |
 | Check a file format | [Format tables](formats.md) · [Read and write support](https://purejsimage.com/codecs/) · [Detailed checklists](codecs/) |
 | Switch libraries | [From ImageScript](migrate-from-imagescript.md) · [From Jimp](https://purejsimage.com/guides/migrate-from-jimp/) · [From Sharp](https://purejsimage.com/guides/migrate-from-sharp/) |

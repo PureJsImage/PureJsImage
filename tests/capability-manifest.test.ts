@@ -16,6 +16,7 @@ import { jpeg2000Codec } from '../src/codecs/jpeg2000.ts'
 import { jpegxlCodec } from '../src/codecs/jpegxl.ts'
 import { netpbmCodec } from '../src/codecs/netpbm.ts'
 import { pngCodec } from '../src/codecs/png.ts'
+import { psdCodec } from '../src/codecs/psd.ts'
 import { qoiCodec } from '../src/codecs/qoi.ts'
 import { tgaCodec } from '../src/codecs/tga.ts'
 import { tiffCodec } from '../src/codecs/tiff.ts'
@@ -40,6 +41,7 @@ import { delmicReaderDescriptor } from '../src/scientific/readers/delmic.ts'
 import { dicomReaderDescriptor } from '../src/scientific/readers/dicom.ts'
 import { digitalMicrographReaderDescriptor } from '../src/scientific/readers/digital-micrograph.ts'
 import { digitalSurfReaderDescriptor } from '../src/scientific/readers/digital-surf.ts'
+import { dngReaderDescriptor } from '../src/scientific/readers/dng.ts'
 import { dsn6ReaderDescriptor } from '../src/scientific/readers/dsn6.ts'
 import { dvReaderDescriptor } from '../src/scientific/readers/dv.ts'
 import { ebsdTextReaderDescriptor } from '../src/scientific/readers/ebsd-text.ts'
@@ -53,6 +55,7 @@ import { empadReaderDescriptor } from '../src/scientific/readers/empad.ts'
 import { emsaReaderDescriptor } from '../src/scientific/readers/emsa.ts'
 import { enviReaderDescriptor } from '../src/scientific/readers/envi.ts'
 import { evt3ReaderDescriptor } from '../src/scientific/readers/evt3.ts'
+import { exrReaderDescriptor } from '../src/scientific/readers/exr.ts'
 import { fit2dReaderDescriptor } from '../src/scientific/readers/fit2d.ts'
 import { fit2dMaskReaderDescriptor } from '../src/scientific/readers/fit2d-mask.ts'
 import { fitsReaderDescriptor } from '../src/scientific/readers/fits.ts'
@@ -179,9 +182,12 @@ const runtimeCodecs: readonly ImageCodec[] = [
   qoiCodec,
   tgaCodec,
   heifCodec,
+  psdCodec,
 ]
 
 const runtimeScientificReaders: readonly ScientificReaderDescriptor[] = [
+  dngReaderDescriptor,
+  exrReaderDescriptor,
   gsfReaderDescriptor,
   enviReaderDescriptor,
   fitsReaderDescriptor,

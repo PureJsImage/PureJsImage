@@ -51,6 +51,7 @@ describe('portable file inspection', () => {
     expect(JSON.stringify(report)).not.toContain('private')
     expect(await inspect(new Blob([Uint8Array.from(encoded)]), { reader: 'gsf' })).toEqual({
       ...report,
+      message: 'Use preview(file, { reader: "gsf" }) for a small picture.',
       next: ['preview', 'INPUT', '--reader', 'gsf', '--output', 'preview.png'],
     })
     expect(await inspect(source, { limits: { maxMetadataBytes: 100 } })).toMatchObject({
@@ -73,7 +74,6 @@ describe('portable file inspection', () => {
     expect((await session.readPoint(point)).value).toBe(0)
     expect(ranges.slice(1)).toEqual([
       [0, 2048],
-      [encoded.length - 4, 4],
       [encoded.length - 4, 4],
     ])
     await session.close()

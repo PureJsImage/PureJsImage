@@ -1,6 +1,7 @@
 import { throwIfAborted } from '../abort.ts'
 import { invalidInput } from '../errors.ts'
 import type { FormatPlatform } from '../inspect/formats.ts'
+import type { SessionInput } from '../inspect/inspect.ts'
 import { InspectionError, type Session, withInput } from '../inspect/inspect.ts'
 import type { SelectionOptions } from '../inspect/selection.ts'
 import type { InspectionOptions } from '../inspect/types.ts'
@@ -9,6 +10,7 @@ import type { ProgramStep } from './check.ts'
 import { OpenChoiceError, openChoice } from './choice.ts'
 import { connect as pickOne } from './component/kernel.ts'
 import type { Inside } from './definitions.ts'
+import type { LoadStep } from './kernels.ts'
 import type { OtherOpen } from './other.ts'
 import { connect as cutRegion } from './region/kernel.ts'
 import {
@@ -24,7 +26,9 @@ import { eachPlane, failureAt, type Step } from './step.ts'
 
 /** What is needed to open an input again. A chain keeps this and never keeps a file open. */
 export interface Input {
-  resolve(options: SelectionOptions): Promise<{ input: ImageInput; options: InspectionOptions }>
+  resolve(
+    options: SelectionOptions,
+  ): Promise<{ input: ImageInput | SessionInput; options: InspectionOptions }>
   platform(): Promise<FormatPlatform>
 }
 
@@ -161,6 +165,8 @@ export const sessionKey = ({ file, select }: Opening) => `${idOf(file)} ${select
 
 /** The open images of one run. */
 export interface Sources {
+  /** The loops of a step, from what this app has. */
+  readonly load: LoadStep
   /** The first step of a program. `band` is the part of a turned photo that is in memory at once. */
   start(opening: Opening, band: number): Step
   /**
@@ -274,6 +280,8 @@ export class SourceSet implements Sources {
     this.#sessionOf = sessionOf
     this.#nameOf = namer(main.file)
   }
+
+  readonly load: LoadStep = async (block) => (await this.#platform()).steps(block)
 
   /**
    * Open the images that are not open yet. A second image that cannot be opened fails only the

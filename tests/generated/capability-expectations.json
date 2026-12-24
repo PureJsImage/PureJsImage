@@ -243,6 +243,9 @@
         "tests/scientific-image-codec-reader.test.ts",
         "tests/support/programs/file-facts.ts",
         "tests/jpeg2000.test.ts",
+        "tests/jpeg2000-ht.test.ts",
+        "tests/dicom-codestream.test.ts",
+        "browser-tests/jpeg2000-ht.pw.ts",
         "tests/codec-equivalence.test.ts",
         "browser-tests/geometry.pw.ts",
         "browser-tests/color-pipeline.pw.ts",
@@ -253,9 +256,13 @@
       ],
       "lossyPixelValidation": {
         "status": "independent-oracle",
-        "oracle": "Pinned FFmpeg and OpenJPEG JP2 fixtures",
+        "oracle": "Pinned FFmpeg and OpenJPEG JP2 fixtures and OpenJPEG 2.5.4 HTJ2K samples",
         "tolerance": "Irreversible 9/7 decoded sample error at most 1 for the pinned oracle pixels",
-        "evidence": ["tests/jpeg2000.test.ts", "benchmark/jpeg2000/verify-corpus.ts"]
+        "evidence": [
+          "tests/jpeg2000.test.ts",
+          "tests/jpeg2000-ht.test.ts",
+          "benchmark/jpeg2000/verify-corpus.ts"
+        ]
       }
     },
     {
@@ -416,6 +423,23 @@
           "tests/hevc-sequence.test.ts",
           "benchmark/heif/compatibility/run.ts"
         ]
+      }
+    },
+    {
+      "id": "psd",
+      "format": "psd",
+      "experimental": false,
+      "decoder": true,
+      "encoder": false,
+      "evidence": [
+        "tests/psd.test.ts",
+        "tests/psd-layers.test.ts",
+        "tests/psd-damaged.test.ts",
+        "browser-tests/psd.pw.ts"
+      ],
+      "lossyPixelValidation": {
+        "status": "not-applicable",
+        "rationale": "Every compression of PSD is lossless"
       }
     },
     {
@@ -690,6 +714,40 @@
     }
   ],
   "scientificReaders": [
+    {
+      "id": "purejsimage/dng",
+      "version": "1.0.0",
+      "format": "DNG",
+      "packageExport": "purejsimage/scientific/readers/dng",
+      "extensions": ["dng"],
+      "mediaTypes": ["image/x-adobe-dng"],
+      "resourceModel": "single",
+      "datasetKinds": ["image"],
+      "directRangeReads": true,
+      "evidence": ["tests/scientific-dng.test.ts", "browser-tests/scientific-dng.pw.ts"],
+      "fixtures": [
+        "tests/fixtures/dng/generate.ts",
+        "tests/fixtures/dng/sensor.dng",
+        "tests/support/dng.ts"
+      ]
+    },
+    {
+      "id": "purejsimage/exr",
+      "version": "1.0.0",
+      "format": "OpenEXR",
+      "packageExport": "purejsimage/scientific/readers/exr",
+      "extensions": ["exr"],
+      "mediaTypes": ["image/x-exr"],
+      "resourceModel": "single",
+      "datasetKinds": ["image", "pyramid"],
+      "directRangeReads": true,
+      "evidence": ["tests/scientific-exr.test.ts", "browser-tests/scientific-exr.pw.ts"],
+      "fixtures": [
+        "tests/fixtures/exr/generate.ts",
+        "tests/fixtures/exr/hashes.json",
+        "tests/support/exr.ts"
+      ]
+    },
     {
       "id": "purejsimage/gsf",
       "version": "1.0.0",
@@ -974,8 +1032,8 @@
       "version": "1.2.0",
       "format": "JPEG 2000 / JP2",
       "packageExport": "purejsimage/scientific/readers/jp2",
-      "extensions": ["jp2"],
-      "mediaTypes": ["image/jp2"],
+      "extensions": ["jp2", "jph", "jhc", "j2c"],
+      "mediaTypes": ["image/jp2", "image/jph", "image/jphc"],
       "resourceModel": "single",
       "datasetKinds": ["image"],
       "directRangeReads": false,
@@ -983,9 +1041,13 @@
         "tests/described-values.test.ts",
         "tests/support/programs/file-facts.ts",
         "tests/scientific-image-codec-reader.test.ts",
+        "tests/jpeg2000-ht.test.ts",
         "browser-tests/compatibility.pw.ts"
       ],
-      "fixtures": ["benchmark/corpus/files/jp2/openjpeg-lossless-rgb16.jp2"]
+      "fixtures": [
+        "benchmark/corpus/files/jp2/openjpeg-lossless-rgb16.jp2",
+        "tests/fixtures/htj2k/signed.jhc"
+      ]
     },
     {
       "id": "purejsimage/tiff",

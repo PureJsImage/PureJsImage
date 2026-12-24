@@ -429,45 +429,33 @@ const enumValue = <Value extends string>(
   return normalized
 }
 
-const normalizeNumericCoordinateValues = (
+function coordinateValues<T>(
   value: unknown,
   length: number,
   mode: ParseMode,
   label: string,
-): readonly number[] => {
-  const input = arrayValue(value, `${label}.values`)
+  check: (entry: unknown, label: string, index: number) => T,
+): readonly T[] {
+  const input = arrayValue(value, label)
   if (input.length !== length) {
-    throw invalidInput(`${label}.values must contain exactly ${length} entries`)
+    throw invalidInput(`${label} must contain exactly ${length} entries`)
   }
-  const numbers: number[] = []
+  const values: T[] = []
   for (let index = 0; index < input.length; index += 1) {
-    if (!(index in input)) throw invalidInput(`${label}.values must not contain holes`)
-    const normalized = finiteNumber(input[index], `${label}.values[${index}]`)
-    if (mode === 'normalize') numbers.push(normalized)
+    if (!(index in input)) throw invalidInput(`${label} must not contain holes`)
+    const entry = check(input[index], label, index)
+    if (mode === 'normalize') values.push(entry)
   }
-  return Object.freeze(numbers)
+  return Object.freeze(values)
 }
 
-const normalizeLabelCoordinateValues = (
-  value: unknown,
-  length: number,
-  mode: ParseMode,
-  label: string,
-): readonly string[] => {
-  const input = arrayValue(value, `${label}.values`)
-  if (input.length !== length) {
-    throw invalidInput(`${label}.values must contain exactly ${length} entries`)
-  }
-  const strings: string[] = []
-  for (let index = 0; index < input.length; index += 1) {
-    if (!(index in input)) throw invalidInput(`${label}.values must not contain holes`)
-    const entry = input[index]
-    if (typeof entry !== 'string') {
-      throw invalidInput(`${label}.values[${index}] must be a string`)
-    }
-    if (mode === 'normalize') strings.push(entry)
-  }
-  return Object.freeze(strings)
+function coordinateNumber(value: unknown, label: string, index: number): number {
+  return finiteNumber(value, `${label}[${index}]`)
+}
+
+function coordinateLabel(value: unknown, label: string, index: number): string {
+  if (typeof value !== 'string') throw invalidInput(`${label}[${index}] must be a string`)
+  return value
 }
 
 const normalizeCoordinates = (
@@ -491,12 +479,12 @@ const normalizeCoordinates = (
   }
   if (type === 'lookup') {
     onlyKeys(input, ['type', 'values'], label)
-    const values = normalizeNumericCoordinateValues(input.values, length, mode, label)
+    const values = coordinateValues(input.values, length, mode, `${label}.values`, coordinateNumber)
     return Object.freeze({ type: 'lookup', values })
   }
   if (type === 'labels') {
     onlyKeys(input, ['type', 'values'], label)
-    const values = normalizeLabelCoordinateValues(input.values, length, mode, label)
+    const values = coordinateValues(input.values, length, mode, `${label}.values`, coordinateLabel)
     return Object.freeze({ type: 'labels', values })
   }
   throw invalidInput(`${label}.type is invalid`)
@@ -1117,16 +1105,18 @@ const parseDescriptor = (
   }
 
   const levels = normalizeLevels(input.levels, axes, components.length, mode)
-  const capabilitiesInput = recordValue(input.capabilities, 'Scientific dataset capabilities')
+  const capabilitiesPath = 'Scientific dataset capabilities'
+  const seriesPath = 'Scientific dataset capabilities.seriesReads'
+  const planePath = 'Scientific dataset capabilities.planeReads'
+  const seriesAxesPath = 'Scientific dataset capabilities.seriesReads.axes'
+  const pairsPath = 'Scientific dataset capabilities.planeReads.pairs'
+  const capabilitiesInput = recordValue(input.capabilities, capabilitiesPath)
   onlyKeys(
     capabilitiesInput,
     ['regionReads', 'resolutionLevels', 'planeReads', 'seriesReads'],
-    'Scientific dataset capabilities',
+    capabilitiesPath,
   )
-  const planeReadsInput = recordValue(
-    capabilitiesInput.planeReads,
-    'Scientific dataset capabilities.planeReads',
-  )
+  const planeReadsInput = recordValue(capabilitiesInput.planeReads, planePath)
   const planeReadKind = enumValue(
     planeReadsInput.kind,
     ['none', 'any-axis-pair', 'ordered-axis-pairs'] as const,
@@ -1134,20 +1124,17 @@ const parseDescriptor = (
   )
   let planeReads: ScientificPlaneReadCapability
   if (planeReadKind === 'none' || planeReadKind === 'any-axis-pair') {
-    onlyKeys(planeReadsInput, ['kind'], 'Scientific dataset capabilities.planeReads')
+    onlyKeys(planeReadsInput, ['kind'], planePath)
     planeReads = Object.freeze({ kind: planeReadKind })
   } else {
-    onlyKeys(planeReadsInput, ['kind', 'pairs'], 'Scientific dataset capabilities.planeReads')
-    const pairInputs = arrayValue(
-      planeReadsInput.pairs,
-      'Scientific dataset capabilities.planeReads.pairs',
-    )
+    onlyKeys(planeReadsInput, ['kind', 'pairs'], planePath)
+    const pairInputs = arrayValue(planeReadsInput.pairs, pairsPath)
     if (pairInputs.length === 0) {
       throw invalidInput('Scientific dataset must support at least one ordered display-axis pair')
     }
     const seenPairs = new Set<string>()
     const pairs = pairInputs.map((value, index) => {
-      const pair = arrayValue(value, `Scientific dataset capabilities.planeReads.pairs[${index}]`)
+      const pair = arrayValue(value, `${pairsPath}[${index}]`)
       if (pair.length !== 2) {
         throw invalidInput('Scientific display-axis capability pairs must contain two axis ids')
       }
@@ -1170,34 +1157,25 @@ const parseDescriptor = (
   }
   let seriesReads: ScientificSeriesReadCapability | undefined
   if (capabilitiesInput.seriesReads !== undefined) {
-    const seriesReadsInput = recordValue(
-      capabilitiesInput.seriesReads,
-      'Scientific dataset capabilities.seriesReads',
-    )
+    const seriesReadsInput = recordValue(capabilitiesInput.seriesReads, seriesPath)
     const seriesReadKind = enumValue(
       seriesReadsInput.kind,
       ['any-axis', 'axes'] as const,
       'Scientific dataset capabilities.seriesReads.kind',
     )
     if (seriesReadKind === 'any-axis') {
-      onlyKeys(seriesReadsInput, ['kind'], 'Scientific dataset capabilities.seriesReads')
+      onlyKeys(seriesReadsInput, ['kind'], seriesPath)
       seriesReads = Object.freeze({ kind: seriesReadKind })
     } else {
-      onlyKeys(seriesReadsInput, ['kind', 'axes'], 'Scientific dataset capabilities.seriesReads')
-      const seriesAxisInputs = arrayValue(
-        seriesReadsInput.axes,
-        'Scientific dataset capabilities.seriesReads.axes',
-      )
+      onlyKeys(seriesReadsInput, ['kind', 'axes'], seriesPath)
+      const seriesAxisInputs = arrayValue(seriesReadsInput.axes, seriesAxesPath)
       if (seriesAxisInputs.length === 0) {
         throw invalidInput('Scientific dataset seriesReads.axes must not be empty')
       }
       const seenSeriesAxes = new Set<string>()
       const seriesAxes: string[] = []
       for (let index = 0; index < seriesAxisInputs.length; index += 1) {
-        const axisId = requiredString(
-          seriesAxisInputs[index],
-          `Scientific dataset capabilities.seriesReads.axes[${index}]`,
-        )
+        const axisId = requiredString(seriesAxisInputs[index], `${seriesAxesPath}[${index}]`)
         if (!axisIds.has(axisId)) {
           throw invalidInput(`Scientific dataset seriesReads names unknown axis ${axisId}`)
         }
@@ -1517,7 +1495,9 @@ export const normalizeScientificPlaneReadRequest = (
       `Scientific fixed index for ${axisId}`,
     )
     if (selectedIndex >= axisLength) {
-      throw invalidInput(`Scientific fixed index for ${axisId} is outside the selected level`)
+      throw invalidInput(
+        `Index ${selectedIndex} for ${axisId} is outside the selected level. Use 0 to ${axisLength - 1}.`,
+      )
     }
     selections.set(axisId, selectedIndex)
   }
@@ -1549,7 +1529,9 @@ export const normalizeScientificPlaneReadRequest = (
     y > verticalLength ||
     height > verticalLength - y
   ) {
-    throw invalidInput('Scientific plane region is outside the selected resolution level')
+    throw invalidInput(
+      `Region ${x},${y},${width},${height} is outside the selected resolution level of ${horizontalLength} x ${verticalLength}`,
+    )
   }
   if (
     !descriptor.capabilities.regionReads &&

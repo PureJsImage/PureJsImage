@@ -17,7 +17,7 @@ export interface OutputOptions {
    */
   readonly range?: 'auto' | readonly [black: number, white: number]
   readonly palette?: 'grayscale' | 'viridis' | 'magma' | 'plasma' | 'inferno'
-  /** `#rrggbb` behind transparent pixels when the format has no transparency. */
+  /** `#rrggbb` fills transparent pixels in every picture format and colors missing samples. */
   readonly background?: string
   readonly format?: OutputFormat
   /** Formats that the receiver takes. A file that already fits comes back unchanged. */
@@ -57,6 +57,7 @@ export type ChangeCode =
   | 'PLANES_DROPPED'
   | 'DATASETS_DROPPED'
   | 'PICTURES_DROPPED'
+  | 'PARTS_NOT_DRAWN'
   | 'UNITS_DROPPED'
   | 'POSITION_DROPPED'
   | 'METADATA_DROPPED'

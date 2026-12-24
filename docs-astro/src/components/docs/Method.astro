@@ -37,6 +37,15 @@ const note = optionNotes[method.id]
     </div>)}
   </dl> : <p>This method takes no parameters.</p>}
 </section>
-<section id="returns"><h2>Returns</h2><p><Inline text={method.returns} /></p></section>
+<section id="returns">
+  <h2>Returns</h2>
+  <p><Inline text={method.returns} /></p>
+  {method.fields && <dl class="doc-params">
+    {method.fields.map(field=><div>
+      <dt><code>{field.name}</code> <span>{field.type}</span></dt>
+      <dd><Inline text={field.description} /></dd>
+    </div>)}
+  </dl>}
+</section>
 <section id="memory"><h2>Memory use</h2><p><Inline text={method.memory} /></p></section>
 <section id="pitfall"><h2>Common mistake</h2><p><Inline text={method.pitfall} /></p></section>

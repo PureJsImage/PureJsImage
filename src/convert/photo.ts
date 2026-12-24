@@ -1,20 +1,24 @@
 import type { AbortOptions } from '../abort.ts'
 import type { ImageCodec } from '../codec.ts'
+import { sourceFacts } from '../codec.ts'
 import { deliver, TrialSink } from '../encode-trials.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
-import { observeVariant } from '../execution-plan-contract.ts'
+import { fillAlpha, observeVariant } from '../execution-plan-contract.ts'
+import type { PipelineExecutionOptions } from '../executor.ts'
 import { createImageLibraryForPlatform, type ImageLibrary } from '../image-core.ts'
 import type { PhotoMetadata } from '../inspect/discover.ts'
 import type { FormatPlatform } from '../inspect/formats.ts'
-import { fixedPhotoAxes, photoGeometry } from '../inspect/geometry.ts'
+import { checkFrame, fixedPhotoAxes, noPhotoPlane, photoGeometry } from '../inspect/geometry.ts'
 import { imageConstraint, imageLimits } from '../inspect/limits.ts'
+import { pictureAt } from '../inspect/pictures.ts'
 import type { InspectionLimits } from '../inspect/types.ts'
-import type { Background, CropOptions } from '../pipeline.ts'
+import type { CropOptions } from '../pipeline.ts'
 import type { Change, PictureFormat, Program } from '../programs/types.ts'
 import type { ImageSink } from '../sink.ts'
 import { type ImageInput, type ImageSource, readExactly } from '../source.ts'
 import type { ImageVariant } from '../variants.ts'
 import {
+  backgroundOf,
   type Encoding,
   encode,
   encoderChoice,
@@ -23,9 +27,12 @@ import {
   mimeTypes,
   outputCodec,
   type Picture,
+  pictureBytes,
   pictureFormat,
   Renderer,
   type Written,
+  writeOptions,
+  writePicture,
   writeWithinLimit,
 } from './encode.ts'
 import { type Held, heldMetadata, safeToKeep } from './metadata.ts'
@@ -41,6 +48,7 @@ import {
   framesChange,
   limitChanges,
   metadataChanges,
+  outputLine,
 } from './report.ts'
 import { SeenRows, watched } from './rows.ts'
 import { type OutputSize, outputSize } from './size.ts'
@@ -79,8 +87,9 @@ interface Plan {
   readonly area: CropOptions
   readonly size: OutputSize
   readonly hasAlpha: boolean
-  readonly background: Background
   readonly limit: number
+  /** What the pixels of the chosen picture leave out. */
+  readonly missing: string | undefined
   readonly signal: { readonly signal?: AbortSignal }
 }
 
@@ -93,36 +102,27 @@ const isAnimated = ({ codec, metadata }: PhotoFile, { format, accept, frame }: C
   (metadata.frames ?? 1) > 1
 
 async function planPhoto(
-  file: PhotoFile,
+  whole: PhotoFile,
   recipe: ConvertRecipe,
   { signal }: AbortOptions,
 ): Promise<Plan> {
-  const { codec, source, metadata, limits } = file
   const { dataset, axes, at, channel, region, frame = 0 } = recipe
-  if (dataset)
-    throw invalidInput('This file holds one picture. Set "dataset" to 0 or leave it out.')
+  const file = { ...whole, ...pictureAt({ kind: 'image', ...whole }, dataset) }
+  const { codec, source, metadata, limits } = file
   if (axes) throw fixedPhotoAxes()
-  if (at || channel !== undefined)
-    throw invalidInput(
-      'This file is a picture, without other axes. Choose with "frame" and "region".',
-    )
+  if (at || channel !== undefined) throw noPhotoPlane(recipe)
   const { frames = 1 } = metadata
-  if (frame >= frames)
-    throw invalidInput(
-      frames === 1
-        ? 'This file has one frame. Set "frame" to 0 or leave it out.'
-        : `"frame" is ${frame}. Use 0 to ${frames - 1}.`,
-    )
+  checkFrame(frame, frames)
   if (metadata.unsupportedPreview) throw unsupportedOperation(metadata.unsupportedPreview)
   // TIFF pages may carry different sizes and orientation tags.
   const page =
-    frame > 0 && codec.format === 'tiff'
-      ? await codec.metadata(source, imageLimits(limits, codec.format), {
+    frame > 0 && codec[sourceFacts]?.frameGeometry
+      ? await codec.metadata(source, imageLimits(limits, codec), {
           frame,
           ...(signal ? { signal } : {}),
         })
       : metadata
-  const issue = imageConstraint(page, limits)
+  const issue = imageConstraint(page, limits, codec)
   if (issue) throw limitExceeded(issue)
   const geometry = photoGeometry(page)
   const { width, height } = geometry
@@ -131,8 +131,6 @@ async function planPhoto(
     throw invalidInput(
       `"region" reaches ${count(area.x + area.width)} x ${count(area.y + area.height)}, outside the picture of ${count(width)} x ${count(height)} upright pixels.`,
     )
-  // `checkRecipe` only lets colors such as "#ffffff" through.
-  const background: Background = `#${recipe.background?.slice(1) ?? 'ffffff'}`
   return {
     file,
     recipe,
@@ -141,20 +139,19 @@ async function planPhoto(
     animated: isAnimated(file, recipe),
     geometry,
     area,
-    size: outputSize(area, recipe, background),
-    hasAlpha: page.hasAlpha,
-    background,
+    size: outputSize(area, recipe, backgroundOf(recipe)),
+    // WebP has an alpha hint. A GIF frame can leave part of the canvas uncovered.
+    hasAlpha:
+      page.hasAlpha || (!!recipe.background && (codec.format === 'webp' || codec.format === 'gif')),
     limit: byteLimit(recipe),
+    missing: await metadata.notDrawn?.(),
     signal: signal ? { signal } : {},
   }
 }
 
 /** Only a PNG takes more than 8 bits. These decoders give them when no other format is asked for. */
 const keepsDepth = ({ file: { codec, metadata }, animated }: Plan, format: PictureFormat) =>
-  format === 'png' &&
-  !animated &&
-  storedBits(metadata) > 8 &&
-  ['avif', 'jp2', 'jpegxl'].includes(codec.format)
+  format === 'png' && !animated && storedBits(metadata) > 8 && !!codec[sourceFacts]?.deepColor
 
 /** The picture as displayed: the region cut out and turned upright. */
 async function openPicture(plan: Plan, formats: readonly PictureFormat[], job: PhotoJob) {
@@ -165,30 +162,31 @@ async function openPicture(plan: Plan, formats: readonly PictureFormat[], job: P
     others.map((format) => outputCodec(format, job.codecs, job.platform)),
   )
   const library: Library = createImageLibraryForPlatform([codec, ...outputs], job.platform)
-  const jpegXl = codec.format === 'jpegxl'
+  const normalize = codec[sourceFacts]?.normalizeDepth
   const deep = formats.every((format) => keepsDepth(plan, format))
   let image: Picture = await library.open(source, {
-    limits: imageLimits(limits, codec.format),
-    colorOutput: deep && !jpegXl ? 'preserve' : 'srgb',
-    ...(jpegXl && hasAlpha ? { alphaOutput: 'straight' } : {}),
+    limits: imageLimits(limits, codec),
+    colorOutput: deep && !normalize ? 'preserve' : 'srgb',
+    ...(normalize && hasAlpha ? { alphaOutput: 'straight' } : {}),
     ...(animated ? { animated } : frames > 1 || metadata.animation ? { frame } : {}),
     ...signal,
   })
   if (recipe.region) image = image.crop(geometry.stored(recipe.region))
   image = image.autoOrient()
   // JPEG XL samples do not have to fill whole bytes.
-  return jpegXl
+  return normalize
     ? image.convertPixelFormat({ format: `${hasAlpha ? 'rgba' : 'rgb'}${deep ? 16 : 8}` })
     : image
 }
 
-async function writePhoto(plan: Plan, job: PhotoJob): Promise<Written> {
+async function writePhoto(plan: Plan, job: PhotoJob, original?: Uint8Array): Promise<Written> {
   const { recipe, limit, size } = plan
   const format = pictureFormat(recipe)
   if (!format || limit < Infinity) {
     const images = new Map<PictureFormat, Picture>()
     return writeWithinLimit({
       ...plan,
+      original,
       ...(job.sink ? { sink: job.sink } : {}),
       async render(format, target) {
         const image = images.get(format) ?? (await openPicture(plan, [format], job))
@@ -199,30 +197,10 @@ async function writePhoto(plan: Plan, job: PhotoJob): Promise<Written> {
   }
   const encoding = encodingFor(format, recipe)
   const rendered = new Renderer(plan, await openPicture(plan, [format], job), size)
-  const output = job.sink ? undefined : job.platform.createCollectedOutput()
-  const sink = job.sink ?? output?.sink
-  if (!sink) throw invalidInput('There is no output')
-  let length = 0
-  await rendered.write(
-    encoding,
-    {
-      write(chunk) {
-        length += chunk.length
-        return sink.write(chunk)
-      },
-      close: () => sink.close(),
-      abort: (reason) => sink.abort(reason),
-    },
-    false,
+  const file = await writePicture(job.platform, job.sink, (sink) =>
+    rendered.write(encoding, sink, false),
   )
-  const bytes = output?.result()
-  return {
-    encoding,
-    size,
-    length,
-    ...(bytes ? { bytes: new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength) } : {}),
-    ...(rendered.seen ? { seen: rendered.seen } : {}),
-  }
+  return { encoding, size, ...file, seen: rendered.seen }
 }
 
 /** Bits of the stored samples. BMP, ICO and TGA give the bits of a whole pixel instead. */
@@ -231,7 +209,7 @@ const storedBits = ({ format, bitDepth = 8, channelBitDepths }: PhotoMetadata) =
 
 /** What the headers alone tell about the loss. */
 function plannedChanges(plan: Plan, held: Held): Change[] {
-  const { file, frame, frames, animated, geometry } = plan
+  const { file, frame, frames, animated, geometry, missing } = plan
   return [
     ...(geometry.orientation > 1
       ? [
@@ -242,16 +220,18 @@ function plannedChanges(plan: Plan, held: Held): Change[] {
         ]
       : []),
     ...(frames > 1 && !animated ? [framesChange(frames, frame)] : []),
+    ...(file.metadata.displayChange ? [file.metadata.displayChange] : []),
     ...extraPictures(file.metadata),
+    ...(missing ? [change('PARTS_NOT_DRAWN', missing)] : []),
     ...(file.placed
       ? [change('POSITION_DROPPED', 'The file has a place on a map. The output has none.')]
       : []),
-    ...metadataChanges(held),
+    ...metadataChanges(held, true),
   ]
 }
 
 function writtenChanges(plan: Plan, { encoding, size, seen }: Written): Change[] {
-  const { file, recipe, background, limit, animated } = plan
+  const { file, recipe, limit, animated } = plan
   const { format } = encoding
   const wanted = encodingFor(format, recipe).quality
   const changes: Change[] = []
@@ -259,27 +239,26 @@ function writtenChanges(plan: Plan, { encoding, size, seen }: Written): Change[]
   const kept = format === 'png' && !animated ? (seen?.bits ?? 8) : 8
   if (bits > kept)
     changes.push(change('PRECISION_REDUCED', `${bits} bits for each sample became ${kept}.`))
-  if (seen) changes.push(...alphaChanges(seen, format, background))
+  if (seen) changes.push(...alphaChanges(seen, format, recipe.background))
   changes.push(...limitChanges({ ...encoding, wanted, limit, size, planned: plan.size }))
-  if (seen) changes.push(...blankChanges(seen))
+  if (seen) changes.push(...blankChanges(seen, format === 'jpeg'))
   return changes
 }
 
 /** The recipe that gives this output again, whatever the pixels decided. */
 function finishedRecipe(plan: Plan, encoding: Encoding, size: OutputSize): ConvertRecipe {
-  const { recipe, frame, frames, animated, background, hasAlpha } = plan
-  const { region, maxBytes, maxBase64Bytes } = recipe
-  const { format, quality, lossless } = encoding
-  const filled = (format === 'jpeg' && hasAlpha) || size.recipe.fit === 'contain'
+  const { recipe, frame, frames, animated, hasAlpha } = plan
+  const { dataset, region, maxBytes, maxBase64Bytes } = recipe
+  const { format } = encoding
+  const filled = (format === 'jpeg' && hasAlpha) || recipe.background
   return {
     version: 1,
+    ...(dataset ? { dataset } : {}),
     ...(frames > 1 && !animated ? { frame } : {}),
     ...(region ? { region } : {}),
     ...size.recipe,
-    ...(filled ? { background } : {}),
-    format,
-    ...(quality === undefined ? {} : { quality }),
-    ...(lossless ? { lossless } : {}),
+    ...(filled ? { background: backgroundOf(recipe) } : {}),
+    ...encoding,
     ...(maxBytes === undefined ? {} : { maxBytes }),
     ...(maxBase64Bytes === undefined ? {} : { maxBase64Bytes }),
   }
@@ -288,15 +267,15 @@ function finishedRecipe(plan: Plan, encoding: Encoding, size: OutputSize): Conve
 const sourceLine = ({ file, geometry, recipe }: Plan) => {
   const { metadata } = file
   const print = metadata.colorSpace === 'cmyk' || metadata.colorSpace === 'ycck'
-  const { region } = recipe
-  return `From ${formatName(metadata.format)}, ${dimensions(geometry)} pixels${print ? ' in CMYK' : ''}${
+  const { region, dataset } = recipe
+  return `From ${file.codec[sourceFacts]?.name ?? formatName(metadata.format)}${dataset ? `, "dataset" ${dataset}` : ''}, ${dimensions(geometry)} pixels${print ? ' in CMYK' : ''}${
     region ? `, cut to ${dimensions(region)} at ${region.x}, ${region.y}` : ''
   }.`
 }
 
 function facts(plan: Plan, written: Written, held: Held): ConvertFacts {
   const { encoding, size, length } = written
-  const { format, quality, lossless } = encoding
+  const { format } = encoding
   const recipe = finishedRecipe(plan, encoding, size)
   const changes = [...plannedChanges(plan, held), ...writtenChanges(plan, written)]
   const { width, height } = size
@@ -312,9 +291,7 @@ function facts(plan: Plan, written: Written, held: Held): ConvertFacts {
     exact: !size.resize,
     changes,
     report: [
-      `${formatName(format)}, ${dimensions(size)} pixels, ${count(length)} bytes${
-        quality === undefined ? '' : `, quality ${quality}`
-      }${lossless ? ', lossless' : ''}${plan.animated ? `, ${count(plan.frames)} frames` : ''}.`,
+      outputLine(encoding, size, length, undefined, plan.animated ? plan.frames : undefined),
       sourceLine(plan),
       ...changes.map(({ message }) => message),
       ...programNote(plan),
@@ -347,7 +324,7 @@ async function fittingFile(plan: Plan): Promise<FittingFile | undefined> {
     return
   // The result must not share memory with the input. `slice` of a Node.js Buffer does.
   const bytes = Uint8Array.from(await readExactly(source, 0, source.size, signal))
-  const limits = imageLimits(file.limits, codec.format)
+  const limits = imageLimits(file.limits, codec)
   const kept = await safeToKeep(codec, bytes, limits)
   if (!kept) return
   // Re-encoding may need more bytes. The original budget applies only to the recipe.
@@ -376,8 +353,8 @@ function unchangedFacts(
     exact: true,
     changes: [],
     report: [
-      `${formatName(codec.format)}, ${dimensions(size)} pixels, ${count(length)} bytes.`,
-      'The file already fits, so it came back unchanged. Its pixels were not decoded.',
+      outputLine(codec, size, length),
+      'The file already fits, so it came back unchanged.',
       ...(program
         ? []
         : ['Use "recipe" to repeat this result. A program would encode the file again.']),
@@ -392,13 +369,7 @@ const programNote = ({ animated, frames }: Plan) =>
     : []
 
 const held = ({ file, frame, signal }: Plan) =>
-  heldMetadata(
-    file.codec,
-    file.source,
-    imageLimits(file.limits, file.codec.format),
-    frame,
-    signal.signal,
-  )
+  heldMetadata(file.codec, file.source, imageLimits(file.limits, file.codec), frame, signal.signal)
 
 export async function convertPhoto(
   file: PhotoFile,
@@ -407,7 +378,7 @@ export async function convertPhoto(
 ): Promise<ConvertFacts & { readonly bytes?: Uint8Array }> {
   const plan = await planPhoto(file, recipe, job)
   const same = await fittingFile(plan)
-  if (same) {
+  if (same && !(recipe.background && plan.hasAlpha)) {
     const result = unchangedFacts(plan, same)
     if (!job.sink) return { ...result, bytes: same.bytes }
     const copy = new TrialSink(Infinity)
@@ -416,8 +387,9 @@ export async function convertPhoto(
     return result
   }
   const metadata = await held(plan)
-  const written = await writePhoto(plan, job)
-  const result = facts(plan, written, metadata)
+  const written = await writePhoto(plan, job, same?.bytes)
+  const result =
+    same && written.unchanged ? unchangedFacts(plan, same) : facts(plan, written, metadata)
   return written.bytes ? { ...result, bytes: written.bytes } : result
 }
 
@@ -443,8 +415,9 @@ export async function convertPhotos(
       plan.limit === Infinity &&
       !plan.animated &&
       !recipe.region &&
-      file.codec.format !== 'jpegxl' &&
-      (shared[0]?.plan.frame ?? plan.frame) === plan.frame
+      !file.codec[sourceFacts]?.normalizeDepth &&
+      (shared[0]?.plan.frame ?? plan.frame) === plan.frame &&
+      (shared[0]?.plan.recipe.dataset ?? 0) === (recipe.dataset ?? 0)
     )
       shared.push({ name, plan, encoding: encodingFor(format, recipe), format })
   }
@@ -455,12 +428,13 @@ export async function convertPhotos(
     const { variants } = await import('../variants.ts')
     const seen = new Map<string, SeenRows>()
     const image = await openPicture(first.plan, [...new Set(group.map((s) => s.format))], job)
-    const requests: Record<string, ImageVariant> = {}
+    const requests: Record<string, ImageVariant & PipelineExecutionOptions> = {}
     for (const { name, plan, encoding, format } of group) {
       const { width, height } = plan.size
       requests[name] = {
         ...(plan.size.resize ?? { width, height, fit: 'fill' }),
         ...encoderChoice({ ...encoding, format }, plan),
+        ...writeOptions(plan.recipe, encoding),
       }
     }
     const files = await variants(image, requests, {
@@ -475,13 +449,14 @@ export async function convertPhotos(
     for (const { name, plan, encoding } of group) {
       const data = files[name]
       const rows = seen.get(name)
+      if (rows && requests[name]?.[fillAlpha]?.transparent) rows.transparent = true
       if (!data) throw invalidInput('An output is missing')
-      const bytes = new Uint8Array(data.buffer, data.byteOffset, data.byteLength)
+      const bytes = pictureBytes(data)
       const written: Written = {
         encoding,
         size: plan.size,
         length: bytes.length,
-        ...(rows ? { seen: rows } : {}),
+        seen: rows,
       }
       results[name] = { ...facts(plan, written, metadata), bytes }
     }
@@ -500,7 +475,8 @@ export async function explainPhoto(
 ): Promise<ConvertPlan> {
   const plan = await planPhoto(file, recipe, job)
   const { size, area, animated } = plan
-  const same = await fittingFile(plan)
+  // Headers alone cannot establish that every alpha sample is solid.
+  const same = recipe.background && plan.hasAlpha ? undefined : await fittingFile(plan)
   const [first] = encodings(plan)
   if (!first) throw invalidInput('Set "format" or "accept".')
   const reads = {

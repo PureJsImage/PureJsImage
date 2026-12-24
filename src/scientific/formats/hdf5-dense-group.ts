@@ -4,6 +4,16 @@ import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.
 import type { ImageSourceReadOptions } from '../../source.ts'
 import { type Hdf5FileLayer, hdf5MetadataChecksum } from './hdf5.ts'
 import { type Hdf5DenseLinkStorage, type Hdf5Link, parseHdf5LinkMessage } from './hdf5-object.ts'
+import {
+  allZero,
+  boundedNumber,
+  encodedWidthForMaximum,
+  hasSignature,
+  littleEndianUint16,
+  littleEndianUint32,
+  littleEndianUnsigned,
+  positiveSafeInteger,
+} from './hdf5-values.ts'
 
 export interface Hdf5DenseGroupLimits {
   readonly maxMetadataBytes?: number
@@ -157,13 +167,6 @@ const defaultLimits: ResolvedLimits = Object.freeze({
   maxHeapSizeBits: 128,
 })
 
-const positiveSafeInteger = (name: string, value: number): number => {
-  if (!Number.isSafeInteger(value) || value < 1) {
-    throw invalidInput(`${name} must be a positive safe integer`)
-  }
-  return value
-}
-
 const resolveLimits = (options: Readonly<Hdf5DenseGroupLimits>): ResolvedLimits => {
   const resolved: ResolvedLimits = {
     maxMetadataBytes: positiveSafeInteger(
@@ -227,50 +230,9 @@ const resolveLimits = (options: Readonly<Hdf5DenseGroupLimits>): ResolvedLimits 
   return Object.freeze(resolved)
 }
 
-const littleEndianUnsigned = (bytes: Uint8Array, offset: number, width: number): bigint => {
-  let value = 0n
-  for (let index = width - 1; index >= 0; index -= 1) {
-    value = (value << 8n) | BigInt(bytes[offset + index] ?? 0)
-  }
-  return value
-}
-
-const littleEndianUint16 = (bytes: Uint8Array, offset: number): number =>
-  (bytes[offset] ?? 0) | ((bytes[offset + 1] ?? 0) << 8)
-
-const littleEndianUint32 = (bytes: Uint8Array, offset: number): number =>
-  ((bytes[offset] ?? 0) |
-    ((bytes[offset + 1] ?? 0) << 8) |
-    ((bytes[offset + 2] ?? 0) << 16) |
-    ((bytes[offset + 3] ?? 0) << 24)) >>>
-  0
-
 const optionalUnsigned = (bytes: Uint8Array, offset: number, width: number): bigint | undefined => {
   const value = littleEndianUnsigned(bytes, offset, width)
   return value === (1n << BigInt(width * 8)) - 1n ? undefined : value
-}
-
-const boundedNumber = (value: bigint, maximum: number, label: string): number => {
-  if (value > BigInt(maximum)) throw limitExceeded(`${label} ${value} exceeds limit ${maximum}`)
-  if (value > BigInt(Number.MAX_SAFE_INTEGER)) {
-    throw invalidInput(`${label} ${value} exceeds the safe integer range`)
-  }
-  return Number(value)
-}
-
-const hasSignature = (bytes: Uint8Array, signature: string): boolean => {
-  if (bytes.byteLength < signature.length) return false
-  for (let index = 0; index < signature.length; index += 1) {
-    if (bytes[index] !== signature.charCodeAt(index)) return false
-  }
-  return true
-}
-
-const allZero = (bytes: Uint8Array, start: number, end = bytes.byteLength): boolean => {
-  for (let index = start; index < end; index += 1) {
-    if (bytes[index] !== 0) return false
-  }
-  return true
 }
 
 const isPowerOfTwo = (value: bigint): boolean => value > 0n && (value & (value - 1n)) === 0n
@@ -284,16 +246,6 @@ const integerLog2 = (value: bigint, label: string): number => {
     result += 1
   }
   return result
-}
-
-const encodedWidthForMaximum = (value: bigint): number => {
-  let width = 1
-  let maximum = 0xffn
-  while (value > maximum) {
-    width += 1
-    maximum = (maximum << 8n) | 0xffn
-  }
-  return width
 }
 
 const verifyTrailingChecksum = (bytes: Uint8Array, label: string): void => {

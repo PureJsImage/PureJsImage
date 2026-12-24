@@ -1,6 +1,7 @@
 import { throwIfAborted } from '../abort.ts'
 import type { MeasurementReads } from '../analysis/measurements/source.ts'
 import type { ImageCodec } from '../codec.ts'
+import { sourceFacts } from '../codec.ts'
 import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
 import { halfFloat } from '../float16.ts'
 import {
@@ -9,6 +10,7 @@ import {
   type ImageLibrary,
   type ImagePlatform,
 } from '../image-core.ts'
+import { type DrawnPage, isDrawnPage } from '../picture.ts'
 import { rasterSampleBytes } from '../raster.ts'
 import { swapSampleBytes } from '../sample-bytes.ts'
 import { resolveScientificPlaneComponents } from '../scientific/dataset.ts'
@@ -19,11 +21,23 @@ import type { ScientificPalette } from '../scientific/palettes.ts'
 import { sampleDisplay } from '../scientific/sample-display.ts'
 import { hasAssociatedAlpha, straighten } from '../scientific/straight-alpha.ts'
 import type { ImageInput } from '../source.ts'
+import { selectedSamples } from './component.ts'
 import { axisKey, unitField } from './describe.ts'
 import { discover } from './discover.ts'
-import { checkedRegion, fixedPhotoAxes, photoGeometry } from './geometry.ts'
+import { displayPicture } from './display-picture.ts'
+import { pageInput } from './drawn-page.ts'
+import {
+  checkComponent,
+  checkedRegion,
+  checkFrame,
+  fixedPhotoAxes,
+  noPhotoPlane,
+  pageMessage,
+  photoGeometry,
+} from './geometry.ts'
 import { InspectionError, type Session, withInput } from './inspect.ts'
 import { displayPlane, imageConstraint, imageLimits } from './limits.ts'
+import { pictureAt } from './pictures.ts'
 import {
   choose,
   fixedChoices,
@@ -31,7 +45,6 @@ import {
   planeAxes,
   type Selection,
   type SelectionOptions,
-  selectedDataset,
   selectPlane,
 } from './selection.ts'
 import { type SheetCell, sheetGrid } from './sheet.ts'
@@ -84,6 +97,7 @@ export interface PreviewPanel extends SheetCell {
 }
 
 export interface PreviewResult {
+  readonly notes?: readonly string[]
   readonly schemaVersion: 1
   readonly width: number
   readonly height: number
@@ -134,25 +148,20 @@ function outputBounds(options: PreviewOptions) {
   return { width, height }
 }
 
-export async function previewLibrary(
-  platform: PreviewPlatform,
-  format: 'png' | 'jpeg',
-  input?: ImageCodec,
-) {
-  const codec =
-    format === 'jpeg'
-      ? (await import('../codec-entries/jpeg.ts')).jpegCodec
-      : (await import('../codec-entries/png.ts')).pngCodec
-  return createImageLibraryForPlatform(
-    input && input !== codec ? [input, codec] : [codec],
-    platform,
-  )
-}
+const outputCodec = async (format: 'png' | 'jpeg') =>
+  format === 'jpeg'
+    ? (await import('../codec-entries/jpeg.ts')).jpegCodec
+    : (await import('../codec-entries/png.ts')).pngCodec
 
-const fitPreview = (image: DisplayImage, bounds: Bounds, target?: Bounds) =>
+export const previewLibrary = async (platform: PreviewPlatform, format: 'png' | 'jpeg') =>
+  createImageLibraryForPlatform([await outputCodec(format)], platform)
+
+const fitPreview = (image: DisplayImage, bounds: Bounds, target?: Bounds, size?: Bounds) =>
   target
     ? image.resize({ ...target, fit: 'fill' })
-    : image.resize({ ...bounds, fit: 'inside', withoutEnlargement: true })
+    : size && size.width <= bounds.width && size.height <= bounds.height
+      ? image
+      : image.resize({ ...bounds, fit: 'inside', withoutEnlargement: true })
 
 async function encode(image: DisplayImage, options: PreviewOptions) {
   const jpeg = options.format === 'jpeg'
@@ -183,37 +192,40 @@ async function ordinary(
   options: PreviewOptions,
   bounds: Bounds,
 ) {
-  const { opened } = session
-  if (opened.kind !== 'image') throw invalidInput('Expected a still image')
-  if (opened.native && (options.range || options.palette)) {
+  if (session.opened.kind !== 'image') throw invalidInput('Expected a still image')
+  const opened = pictureAt(session.opened, options.dataset)
+  if (
+    opened.native &&
+    (options.range ||
+      options.palette ||
+      options.component !== undefined ||
+      options.at ||
+      options.channel !== undefined)
+  ) {
     return {
       reader: opened.native.reader,
       ...(await nativePreview(session, library, options, bounds)),
     }
   }
   if (options.axes) throw fixedPhotoAxes()
-  if (
-    options.at ||
-    options.channel !== undefined ||
-    options.level !== undefined ||
-    options.range ||
-    options.palette ||
-    options.contactSheet
-  )
-    throw invalidInput('Use a frame and an optional crop for an ordinary image')
+  if (options.at || options.channel !== undefined || options.level !== undefined)
+    throw noPhotoPlane(options)
+  if (options.range || options.palette || options.contactSheet)
+    throw invalidInput(
+      'Leave out "range", "palette" and "contactSheet". They are for measured values, and this is an ordinary picture.',
+    )
   const { frames = 1 } = opened.metadata
   const frame = options.frame ?? 0
-  if (!Number.isSafeInteger(frame) || frame < 0 || frame >= frames)
-    throw invalidInput('Choose a frame listed by inspect')
+  checkFrame(frame, frames)
   const { limits } = session.inspection
   if (opened.metadata.unsupportedPreview)
     throw unsupportedOperation(opened.metadata.unsupportedPreview)
-  const issue = imageConstraint(opened.metadata, limits)
+  const issue = imageConstraint(opened.metadata, limits, opened.codec)
   if (issue) throw limitExceeded(issue)
   let image = await library.open(opened.source, {
-    limits: imageLimits(limits, opened.codec.format),
+    limits: imageLimits(limits, opened.codec),
     colorOutput: 'srgb',
-    ...(opened.codec.format === 'jpegxl' && opened.metadata.hasAlpha
+    ...(opened.codec[sourceFacts]?.normalizeDepth && opened.metadata.hasAlpha
       ? { alphaOutput: 'straight' }
       : {}),
     ...(frames > 1 || opened.metadata.animation ? { frame } : {}),
@@ -221,14 +233,24 @@ async function ordinary(
   })
   // TIFF pages may carry different orientation tags.
   const metadata =
-    frame > 0 && opened.codec.format === 'tiff' ? await image.metadata(options) : opened.metadata
+    frame > 0 && opened.codec[sourceFacts]?.frameGeometry
+      ? await image.metadata(options)
+      : opened.metadata
   const { orientation, width, height, stored } = photoGeometry(metadata)
   const region = checkedRegion(options.region) ?? { x: 0, y: 0, width, height }
   if (region.x + region.width > width || region.y + region.height > height)
     throw invalidInput('Crop is outside the displayed image')
   if (options.region) image = image.crop(stored(region))
+  const { component } = options
+  if (component !== undefined) {
+    checkComponent(component, metadata)
+    if (component !== 0 && component !== 1 && component !== 2 && component !== 3)
+      throw invalidInput('Choose a "component" from 0 through 3.')
+    image = image.extractChannel(component)
+  }
   const selection: Selection = {
-    dataset: 0,
+    ...(component === undefined ? {} : { component }),
+    dataset: options.dataset ?? 0,
     level: 0,
     axes: ['x', 'y'],
     region,
@@ -239,11 +261,12 @@ async function ordinary(
     ],
   }
   const display: DisplayPolicy = { method: 'image', orientation, alpha: alpha(options) }
-  let fitted = fitPreview(image.autoOrient(), bounds)
+  const oriented = image.autoOrient()
+  let fitted = fitPreview(oriented, bounds, undefined, region)
   // Preview pixels are display values. JPEG XL can carry non-byte-aligned color and alpha ranges.
-  if (opened.codec.format === 'jpegxl')
+  if (opened.codec[sourceFacts]?.normalizeDepth)
     fitted = fitted.convertPixelFormat({ format: opened.metadata.hasAlpha ? 'rgba8' : 'rgb8' })
-  return { ...(await encode(fitted, options)), selection, display }
+  return { image: fitted, selection, display }
 }
 
 function planeLayout(native: NativeSelection, bounds: Bounds, maxBytes: number) {
@@ -306,12 +329,27 @@ async function scientificImage(
     const { range } = options
     const component = resolveScientificPlaneComponents(dataset.descriptor, request.fixedIndices)[0]
     // The renderer counts in stored numbers. A scale of 0 says nothing about them.
-    const { scale, offset, unit } = component?.conversion?.scale
-      ? component.conversion
-      : { scale: 1, offset: 0, unit: component?.unit }
+    const { scale, offset, unit } =
+      !options.stored && component?.conversion?.scale
+        ? component.conversion
+        : { scale: 1, offset: 0, unit: component?.unit }
     const [min = 0, max = 0] = (range ?? [])
       .map((value) => (value - offset) / scale)
       .sort((a, b) => a - b)
+    // Channel summaries in programs use every value. Sampling here used to
+    // give a different gray for the same OpenEXR pixel.
+    const sameRange =
+      !range &&
+      !sampled &&
+      session.opened.kind === 'native' &&
+      session.opened.fullRange &&
+      dataset.descriptor.noDataValue === undefined &&
+      !dataset.descriptor.validRange &&
+      !dataset.descriptor.noDataRange &&
+      !dataset.descriptor.otherNoDataValues?.length &&
+      maxBytes >= 4 * 1024 * 1024 + width * 16
+        ? await (await import('./display-range.ts')).programRange(dataset, request)
+        : undefined
     const rendered = await renderScientificPlane(dataset, {
       plane: request,
       x,
@@ -319,14 +357,16 @@ async function scientificImage(
       width,
       height,
       palette,
-      range: range
-        ? { mode: 'explicit', min, max }
-        : {
-            mode: 'percentile',
-            low: 1,
-            high: 99,
-            maxSamples: Math.max(2, Math.min(65536, Math.floor(maxBytes / 8))),
-          },
+      range: sameRange
+        ? { mode: 'explicit', min: sameRange.min, max: sameRange.max }
+        : range
+          ? { mode: 'explicit', min, max }
+          : {
+              mode: 'percentile',
+              low: 1,
+              high: 99,
+              maxSamples: Math.max(2, Math.min(65536, Math.floor(maxBytes / 8))),
+            },
     })
     const data = new Uint8Array(pixels * 3)
     let row = 0
@@ -362,7 +402,12 @@ async function scientificImage(
       missing: 'black',
       ...unitField(unit),
       ...(!range
-        ? { low: 1, high: 99, finite: rendered.finiteSamples, samples: rendered.sampledValues }
+        ? {
+            low: 1,
+            high: 99,
+            finite: sameRange?.total ?? rendered.finiteSamples,
+            samples: sameRange?.total ?? rendered.sampledValues,
+          }
         : {}),
     }
     return {
@@ -453,14 +498,14 @@ async function nativePreview(
   options: PreviewOptions,
   bounds: Bounds,
 ) {
-  const dataset = await selectedDataset(session, options)
+  const dataset = await selectedSamples(session, options)
   const limit = session.inspection.limits.maxWorkingBytes
   if (!options.contactSheet) {
     const native = selectPlane(session, dataset, options, bounds)
     const layout = planeLayout(native, bounds, limit)
     const { image, display } = await scientificImage(session, library, native, options, layout)
     return {
-      ...(await encode(fitPreview(image, bounds, native.previewSize), options)),
+      image: fitPreview(image, bounds, native.previewSize, layout),
       selection: native.selection,
       display,
     }
@@ -536,19 +581,19 @@ async function nativePreview(
     throw unsupportedOperation('No selected plane could be displayed')
   const image = library.fromRaw(grid.data, { ...bounds, format: 'rgb8', ownership: 'borrow' })
   return {
-    ...(await encode(image, options)),
+    image,
     sheet: { normalization: options.range ? ('shared' as const) : ('independent' as const), cells },
   }
 }
 
 export async function previewWithPlatform(
-  input: ImageInput,
+  input: DrawnPage | ImageInput,
   options: PreviewOptions,
   platform: PreviewPlatform,
 ): Promise<PreviewResult> {
   const bounds = outputBounds(options)
   const execute = (session: Session) => previewIn(session, options, platform, bounds)
-  return withInput(input, options, execute, discover)
+  return withInput(isDrawnPage(input) ? pageInput(input) : input, options, execute, discover)
 }
 
 export async function previewIn(
@@ -557,21 +602,53 @@ export async function previewIn(
   platform: PreviewPlatform,
   bounds = outputBounds(options),
 ): Promise<PreviewResult> {
-  const { inspection, opened } = session
-  const library = await previewLibrary(
-    platform,
-    options.format ?? 'png',
-    opened.kind === 'image' ? opened.codec : undefined,
-  )
-  const result =
-    opened.kind === 'image'
-      ? await ordinary(session, library, options, bounds)
-      : await nativePreview(session, library, options, bounds)
+  const { inspection } = session
+  const codec = await outputCodec(options.format ?? 'png')
+  const { image, ...result } = await previewImage(session, options, platform, bounds, codec)
   return {
     schemaVersion: 1,
+    ...(session.opened.kind === 'native' &&
+      session.opened.sampleNote && { notes: [session.opened.sampleNote] }),
     reader: inspection.reader?.id ?? '',
     ...result,
+    ...(await encode(image, options)),
     reads: session.meter.snapshot(),
     ...(inspection.reads ? { metadataReads: inspection.reads } : {}),
+  }
+}
+
+/**
+ * Let pixel consumers use the selected overview before compression. They need no `output` codec, and
+ * without one an app in one file does not carry it.
+ */
+export async function previewImage(
+  session: Session,
+  options: PreviewOptions,
+  platform: PreviewPlatform,
+  bounds: Bounds,
+  output?: ImageCodec,
+) {
+  const { inspection, opened } = session
+  if (options.page !== undefined && !inspection.pdf) throw invalidInput(pageMessage)
+  const display =
+    options.range || options.palette || options.contactSheet
+      ? undefined
+      : await displayPicture(session, options)
+  const photo = display ?? (opened.kind === 'image' ? opened : undefined)
+  const input = photo && pictureAt(photo, options.dataset).codec
+  const codecs = new Set([input, output].filter((codec) => codec !== undefined))
+  const library = createImageLibraryForPlatform([...codecs], platform)
+  if (!photo) return nativePreview(session, library, options, bounds)
+  const result = await ordinary(
+    display ? { ...session, opened: display } : session,
+    library,
+    options,
+    bounds,
+  )
+  if (!display) return result
+  const { format, displayId } = display.metadata
+  return {
+    ...result,
+    reader: `purejsimage/codecs/${displayId ?? format}`,
   }
 }

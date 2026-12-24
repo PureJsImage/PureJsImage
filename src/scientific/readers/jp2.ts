@@ -2,19 +2,22 @@ import { throwIfAborted } from '../../abort.ts'
 import {
   inspectJpeg2000,
   jpeg2000MetadataFor,
+  readJpeg2000Stream,
   validateContainerSize,
 } from '../../codecs/jpeg2000-metadata.ts'
-import { isJp2 } from '../../codecs/jpeg2000-signature.ts'
+import { isJpeg2000 } from '../../codecs/jpeg2000-signature.ts'
+import { image } from '../../inspect/open-with.ts'
 import { defaultImageLimits, validateImageDimensions, validateInputSize } from '../../limits.ts'
 import { type RasterBlock, rasterSampleBytes } from '../../raster.ts'
 import { bindImageSourceSignal, readExactly } from '../../source.ts'
+import { inTurns, Turns } from '../../turns.ts'
 import {
   normalizeScientificDatasetDescriptor,
   normalizeScientificMetadataObject,
   normalizeScientificPlaneReadRequest,
   type ScientificDataset,
 } from '../dataset.ts'
-import { jp2Map } from '../formats/jp2-map.ts'
+import { jp2Map, jp2Picture } from '../formats/jp2-map.ts'
 import { ForwardRows } from '../forward-rows.ts'
 import { storageCounter } from '../plane-storage.ts'
 import type { ScientificReader, ScientificReaderDescriptor } from '../reader.ts'
@@ -25,8 +28,8 @@ export const jp2ReaderDescriptor: ScientificReaderDescriptor = Object.freeze({
   id: 'purejsimage/jp2',
   version: '1.2.0',
   format: 'JPEG 2000 / JP2',
-  extensions: Object.freeze(['jp2']),
-  mediaTypes: Object.freeze(['image/jp2']),
+  extensions: Object.freeze(['jp2', 'jph', 'jhc', 'j2c']),
+  mediaTypes: Object.freeze(['image/jp2', 'image/jph', 'image/jphc']),
   capabilities: Object.freeze({
     resources: 'single',
     datasets: 'single',
@@ -38,15 +41,30 @@ export const jp2ReaderDescriptor: ScientificReaderDescriptor = Object.freeze({
 
 export const jp2Reader: ScientificReader = {
   descriptor: jp2ReaderDescriptor,
-  matchesHeader: isJp2,
+  matchesHeader: isJpeg2000,
+  async openPicture(context, header, state, open, codec) {
+    if (codec && (await jp2Picture(context))) {
+      const photo = await image(context, header, state, codec)
+      photo.native = {
+        reader: jp2ReaderDescriptor.id,
+        components: photo.metadata.channels ?? 1,
+        open,
+      }
+      return photo
+    }
+    const document = await open()
+    if (document.datasets[0]?.descriptor.spatialReference?.crs.name === 'JP2 map')
+      state.note = 'This JP2 has map information that the reader cannot place on a grid.'
+    return { kind: 'native', document }
+  },
   async probe({ primary, signal }) {
     const { extensions, mediaTypes } = jp2ReaderDescriptor
     const match =
       primary.source.size >= 12 &&
-      isJp2(await readExactly(bindImageSourceSignal(primary.source, signal), 0, 12))
+      isJpeg2000(await readExactly(bindImageSourceSignal(primary.source, signal), 0, 12))
     return {
       confidence: match ? (resourceHasHint(primary, extensions, mediaTypes) ? 0.6 : 0.5) : 0,
-      reason: match ? 'JP2 signature' : 'No JP2 signature',
+      reason: match ? 'JPEG 2000 signature' : 'No JPEG 2000 signature',
     }
   },
   async open(context) {
@@ -71,7 +89,8 @@ export const jp2Reader: ScientificReader = {
         : 'uint8'
     const pixelBytes = channels * rasterSampleBytes(sampleType)
     validateImageDimensions(width, height, 1, limits, pixelBytes)
-    const reference = await jp2Map(input, width, height)
+    const reference =
+      container.codestreamOffset === 0 ? undefined : await jp2Map(input, width, height)
     const colors = ['red', 'green', 'blue'] as const
     const grayBits = bitDepths[0] ?? 8
     const deepColor =
@@ -163,17 +182,16 @@ export const jp2Reader: ScientificReader = {
         const down = Math.ceil(size.ySize / scale) - Math.ceil(size.yOrigin / scale)
         async function* read(top: number, bottom: number, signal?: AbortSignal) {
           throwIfAborted(signal)
-          const { parseCodestream } = await import('../../codecs/jpeg2000-packets.ts')
+          const { codestreamSteps } = await import('../../codecs/jpeg2000-packets.ts')
+          const { HtDecoder } = await import('../../codecs/jpeg2000-ht.ts')
           const { jp2Rows } = await import('../formats/jp2-rows.ts')
-          const bytes = await readExactly(
-            bindImageSourceSignal(source, signal),
-            container.codestreamOffset,
-            container.codestreamLength,
-          )
-          const parsed = parseCodestream(bytes, limits)
+          const bytes = await readJpeg2000Stream(source, container, signal)
+          const steps = codestreamSteps(bytes, limits, { Ht: HtDecoder })
+          const parsed = await inTurns(steps, new Turns(signal))
           validateContainerSize(container, parsed.size)
           counts.starts++
-          for (const block of jp2Rows(bytes, parsed, sampleType, scale, x, width, top, bottom)) {
+          const area = [scale, x, width, top, bottom] as const
+          for await (const block of jp2Rows(bytes, parsed, sampleType, ...area, signal)) {
             throwIfAborted(signal)
             counts.tiles++
             yield block

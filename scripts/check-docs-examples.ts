@@ -18,8 +18,26 @@ import {
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { PNG } from 'pngjs'
-import { docsVersion, lake, pages, sample } from '../docs-astro/src/data/docs/catalog.ts'
+import {
+  docsVersion,
+  lake,
+  methodById,
+  pages,
+  sample,
+} from '../docs-astro/src/data/docs/catalog.ts'
+import { homeExample, homeExampleOutput } from '../docs-astro/src/data/home-example.ts'
+import {
+  pdfNodeExample,
+  pdfNodeOutput,
+  pdfShellExample,
+} from '../docs-astro/src/data/pdf-examples.ts'
 import { gsfHeights, gsfHeightsBrowser, gsfHeightsOutput } from '../docs-astro/src/data/recipes.ts'
+import {
+  claimExample,
+  claimOutput,
+  nucleiExample,
+  nucleiOutput,
+} from '../docs-astro/src/data/release-examples.ts'
 import { problems, problemUrl } from '../docs-astro/src/data/troubleshooting/index.ts'
 import { syntheticAnimatedGif, syntheticPhotoPng } from '../tests/helpers/animated-fixtures.ts'
 import { textFontFixture } from '../tests/text-font-fixture.ts'
@@ -122,7 +140,7 @@ try {
       throw new Error(`${label} produced no output`)
     for (const name of outputs)
       if (!statSync(join(cwd, name)).size) throw new Error(`${label} wrote an empty ${name}`)
-    return { cwd, stdout: result.stdout }
+    return { cwd, stdout: result.stdout, stderr: result.stderr }
   }
   // The GSF examples, including the unreleased readScientificValue() page, read this scan.
   inputs.set(
@@ -130,6 +148,11 @@ try {
     readFileSync(join(root, 'docs-astro/public/demo-data/scientific/hela/hela-z.gsf')),
   )
   const samples = [
+    ['galaxy.jpg', 'docs-astro/public/assets/readme/hubble-galaxy.jpg'],
+    ['crop.jpg', 'docs-astro/public/demo-data/app/copies/crop.jpg'],
+    ['paper.pdf', 'docs-astro/public/demo-data/app/copies/paper.pdf'],
+    ['before.png', 'docs-astro/public/demo-data/app/before.png'],
+    ['after.png', 'docs-astro/public/demo-data/app/after.png'],
     ['ct-phantom.dcm', 'docs-astro/public/demo-data/scientific/ct-phantom.dcm'],
     ['red.tif', 'docs-astro/public/demo-data/app/vegetation/red.tif'],
     ['nir.tif', 'docs-astro/public/demo-data/app/vegetation/nir.tif'],
@@ -149,15 +172,86 @@ try {
     }
     for (const { id, code, expected } of data.sections) {
       if (code === undefined) continue
-      const { stdout } = run(`${path}#${id}`, code)
+      const { stdout } = run(`${path}#${id}`, code, data.unreleased)
       checkPromise(`${path}#${id}`, expected, stdout)
       // The guides for medical images and maps state every line that their code prints.
-      if (data.id !== 'medical-images' && data.id !== 'maps') continue
+      if (!['medical-images', 'maps'].includes(data.id)) continue
       for (const line of stdout.trim().split('\n'))
         if (!expected?.includes(`\`${line}\``))
           throw new Error(`${path}#${id} does not mention ${JSON.stringify(line)}`)
     }
   }
+  // Each line of llms-full.txt that ends in a comment says what it prints.
+  const llmsFull = readFileSync(join(root, 'docs-astro/src/data/llms-full.txt'), 'utf8')
+  const calls = llmsFull.split(/^## /mu).find((part) => part.startsWith('Start with these calls\n'))
+  const blocks = Array.from(
+    calls?.matchAll(/^```js\n([\s\S]+?)\n```$/gmu) ?? [],
+    ([, code]) => code,
+  )
+  if (blocks.length !== 2) throw new Error('llms-full.txt does not show the new functions')
+  for (const code of blocks) {
+    const printed = run('llms-full.txt', code ?? '').stdout.split('\n')
+    for (const [, text] of (code ?? '').matchAll(/^console\.log\(.*\) \/\/ (.+)$/gmu))
+      if (!printed.includes(text ?? ''))
+        throw new Error(`llms-full.txt promises ${JSON.stringify(text)} but prints ${printed}`)
+  }
+  /** These calls are newer than the package on npm. */
+  const waits = methodById('find-copies').unreleased
+  const next = llmsFull
+    .split(/^## /mu)
+    .find((part) => part.startsWith('Find, compare and read PDFs\n'))
+  const code = next?.match(/^```js\n([\s\S]+?)\n```$/mu)?.[1]
+  if (!code) throw new Error('llms-full.txt does not show how to find a picture')
+  const printed = run('llms-full.txt, find a picture', code, waits).stdout.split('\n')
+  for (const [, text] of code.matchAll(/^console\.log\(.*\) \/\/ (.+)$/gmu))
+    if (!printed.includes(text ?? ''))
+      throw new Error(`llms-full.txt promises ${JSON.stringify(text)} but prints ${printed}`)
+  const found = run('Homepage, find a picture', homeExample, waits).stdout.trim()
+  if (found !== homeExampleOutput)
+    throw new Error(`The homepage example printed ${JSON.stringify(found)}`)
+  const partial = run(
+    'Homepage, one file is missing',
+    homeExample.replace('paper.pdf', 'missing.pdf'),
+    waits,
+  )
+  // The box can move by a pixel when the search has fewer files.
+  if (
+    !/^\{ file: 'galaxy\.jpg' \} \{[^\n]+\}\n$/u.test(partial.stdout) ||
+    !partial.stderr.includes('missing.pdf')
+  )
+    throw new Error(`The homepage example hides a missing file: ${JSON.stringify(partial)}`)
+  inputs.set(
+    'sample.pdf',
+    readFileSync(join(root, 'docs-astro/public/demo-data/app/pdf/sample.pdf')),
+  )
+  const pdf = run('/pdf/', pdfNodeExample, waits)
+  if (pdf.stdout.trim() !== pdfNodeOutput)
+    throw new Error(`/pdf/ printed ${JSON.stringify(pdf.stdout)}`)
+  for (const line of pdfShellExample.split('\n')) {
+    const [npx, name, ...args] = line.split(' ')
+    if (npx !== 'npx' || name !== 'purejsimage') throw new Error(`Cannot run ${line}`)
+    const cli = join(root, 'dist/analysis/measurements/cli.js')
+    const result = spawnSync(process.execPath, [cli, ...args], {
+      cwd: pdf.cwd,
+      encoding: 'utf8',
+      timeout: 60_000,
+    })
+    if (result.status !== 0) throw new Error(`${line} failed\n${result.stderr}`)
+    // The boxes of the words must fit the picture that the other line writes.
+    if (!result.stdout.includes('"width":952,"height":1232,'))
+      throw new Error(`${line} printed ${result.stdout.slice(0, 200)}`)
+  }
+  for (const name of ['harbor.png', 'nuclei.tif'])
+    inputs.set(name, readFileSync(join(root, 'docs-astro/public/demo-data/app', name)))
+  for (const [code, output] of [
+    [claimExample, claimOutput],
+    [nucleiExample, nucleiOutput],
+  ] as const) {
+    const { stdout } = run('/blog/purejsimage-0-30/', code, waits)
+    if (stdout.trim() !== output)
+      throw new Error(`/blog/purejsimage-0-30/ printed ${JSON.stringify(stdout)}`)
+  }
+  for (const name of ['sample.pdf', 'harbor.png', 'nuclei.tif']) inputs.delete(name)
   for (const [name] of samples) inputs.delete(name)
   for (const problem of problems) {
     if (problem.runtime !== 'Node.js') continue

@@ -19,7 +19,6 @@ export const sharpen = {
   gives: 'numbers',
   otherNames: ['unsharp', 'unsharpMask', 'sharpness'],
   example: [{ sharpen: { sigma: 1.5, amount: 0.8 } }],
-  load: () => import('./kernel.ts'),
 } as const satisfies BlockDefinition
 
 export const text = {

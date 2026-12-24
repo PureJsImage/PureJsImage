@@ -112,6 +112,83 @@ Limits: one model, tasks that we wrote, and one attempt per task in the last fou
 group ran 25 of the 40 tasks once, to save cost. The grader of one task was corrected after the first
 run, and all attempts were graded again.
 
+### All 40 tasks again, with a repaired test box
+
+The box of the rounds below replaced text of the form `${name}` in the commands of the agents with nothing. This broke
+scripts in 71 of 120 attempts with common tools and in 67 of 120 with 0.29.0. Both groups were hit about equally
+often. Do not quote those numbers. On 23 December 2026 all 40 tasks ran again in the repaired box, twice for each group.
+[Every attempt](../../benchmark/agent-tasks/results/2026-12-23-earlier-tasks.json).
+
+| | Common tools | With 0.29.0 | With the new version |
+| --- | ---: | ---: | ---: |
+| Right | 63 of 80 (79%) | 76 of 80 (95%) | 78 of 80 (98%) |
+| Right on the first try | 63 of 80 | 75 of 80 | 78 of 80 |
+| Wrong | 3 | 2 | 2 |
+| No answer | 14 | 2 | 0 |
+| Cost for each right answer | $0.28 | $0.25 | $0.24 |
+| Output tokens | 10.2k | 8.6k | 8.7k |
+| Steps | 13.0 | 15.4 | 15.3 |
+| Ran our code | - | 42 of 80 | 42 of 80 |
+
+- The MAR345 bug and the CT slices in HTJ2K, which caused four of the five misses with 0.29.0, are fixed. The fifth
+  attempt had right files and ran out of time. Its repeat was right.
+- One miss with the new version imported an internal Zarr file of the package. The other never used the package.
+- The groups ran at different hours on a busy computer, so their times are not compared.
+
+### 20 new tasks: find, compare and read pictures
+
+The same day, box and model, with 20 new tasks and two attempts for each group.
+[Every attempt](../../benchmark/agent-tasks/results/2026-12-23-find-compare-read.json).
+
+| | Common tools | Any npm package | Our package | One line in the notes | Three skills |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Right | 38 of 40 (95%) | 38 of 40 (95%) | 40 of 40 (100%) | 39 of 40 (98%) | 40 of 40 (100%) |
+| Right on the first try | 36 of 40 | 37 of 40 | 38 of 40 | 38 of 40 | 37 of 40 |
+| Wrong | 0 | 0 | 0 | 0 | 0 |
+| No answer | 2 | 2 | 0 | 1 | 0 |
+| Cost for each right answer | $0.30 | $0.28 | $0.29 | $0.25 | $0.26 |
+| Output tokens | 10.6k | 10.2k | 9.2k | 7.2k | 6.7k |
+| Steps | 20.1 | 21.0 | 21.7 | 17.0 | 20.4 |
+| Ran our code | - | 0 of 40 | 12 of 40 | 39 of 40 | 38 of 40 |
+
+- These tasks hardly separate the groups by right answers. Every failure ran out of 30 minutes. Such an attempt was
+  repeated once, in every group, because the computer was busy.
+- One task was solved only with our package: find five cutouts in 38 PDF reports with 1,064 pages. 5 of 6 attempts with it were
+  right, and 0 of 4 without it.
+- Installing the package changes little, because most agents never open it. With one line in the notes or with a
+  skill they do, and they write fewer tokens.
+- Agents that could install anything never chose PureJsImage. They took `sharp` most often.
+- Two agents had the right groups from `findCopies` after half a minute, then searched again for each file without a
+  group. The guide now says to group a folder once and to search again only for single crops.
+- An empty answer still costs time. Agents that had every picture went on to look for one that is in none of the files.
+
+### All 40 tasks with 0.29.0
+
+These numbers come from the damaged box. They stay here as a record.
+
+Run on 22 December 2026 with the published 0.29.0 from npm, the same model, box and tasks. Each group
+has three attempts at each task. The 59 attempts with common tools from the table above count again,
+and 61 were added. [Every attempt](../../benchmark/agent-tasks/results/2026-12-22-0.29.0.json) and the
+[page for readers](https://purejsimage.com/agent-benchmarks/) have the details.
+
+| | Common tools | With 0.29.0 |
+| --- | ---: | ---: |
+| Right | 99 of 120 (83%) | 115 of 120 (96%) |
+| Wrong | 0 | 2 |
+| No answer | 21 | 3 |
+| Mean cost | $0.25 | $0.25 |
+| Cost for each right answer | $0.31 | $0.26 |
+| Mean tokens, input and output | 290k | 382k |
+| Mean output tokens | 11.3k | 9.4k |
+| Median time | 88 s | 78 s |
+| Ran our code | - | 55 of 120 |
+
+- 0.28.0 had 57 of 59 right, 97%. 0.29.0 is not better than 0.28.0 at these tasks.
+- Both wrong answers are one bug in our MAR345 reader: pixels above 65,535 were one position too early.
+  It was in 0.28.0 too. It is fixed for the next version.
+- The three attempts without an answer are the CT series with an HTJ2K slice.
+- Agents used our code in 46% of the attempts. Nothing in the request named it.
+
 ## Accuracy on labelled nuclei
 
 StarDist `image76`, 209 nuclei drawn by people, matched when overlap is above half. Scored twice

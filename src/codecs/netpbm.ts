@@ -1,4 +1,5 @@
 import type { ImageCodec, ImageMetadata } from '../codec.ts'
+import { withFacts } from '../codec.ts'
 import { invalidInput, truncatedInput, unsupportedOperation } from '../errors.ts'
 import { type ImageLimits, validateImageDimensions } from '../limits.ts'
 import { netpbmMime } from '../netpbm-mime.ts'
@@ -344,19 +345,31 @@ const metadata = (description: NetpbmDescription): ImageMetadata => ({
   ...(description.kind === 'pfm' ? { storageOrientation: 'bottom-to-top' } : {}),
 })
 
-export const netpbmCodec: ImageCodec = {
-  format: 'netpbm',
-  mimeTypes: ['image/x-portable-anymap', ...Object.values(netpbmMime)],
-  minimumBytes: 2,
-  encoderPixelFormats: ['gray8', 'gray16', 'grayf32', 'rgb8', 'rgb16', 'rgbf32', 'rgba8', 'rgba16'],
-  detect: isNetpbm,
-  metadata: async (source, limits) => metadata(await describeNetpbm(source, limits)),
-  async createDecoder(source, limits) {
-    const { createNetpbmDecoder } = await import('./netpbm-pixels.ts')
-    return createNetpbmDecoder(source, limits)
+export const netpbmCodec: ImageCodec = /* @__PURE__ */ withFacts(
+  { deepSamples: true },
+  {
+    format: 'netpbm',
+    mimeTypes: ['image/x-portable-anymap', ...Object.values(netpbmMime)],
+    minimumBytes: 2,
+    encoderPixelFormats: [
+      'gray8',
+      'gray16',
+      'grayf32',
+      'rgb8',
+      'rgb16',
+      'rgbf32',
+      'rgba8',
+      'rgba16',
+    ],
+    detect: isNetpbm,
+    metadata: async (source, limits) => metadata(await describeNetpbm(source, limits)),
+    async createDecoder(source, limits) {
+      const { createNetpbmDecoder } = await import('./netpbm-pixels.ts')
+      return createNetpbmDecoder(source, limits)
+    },
+    async createEncoder(sink, request) {
+      const { createNetpbmEncoder } = await import('./netpbm-pixels.ts')
+      return createNetpbmEncoder(sink, request)
+    },
   },
-  async createEncoder(sink, request) {
-    const { createNetpbmEncoder } = await import('./netpbm-pixels.ts')
-    return createNetpbmEncoder(sink, request)
-  },
-}
+)

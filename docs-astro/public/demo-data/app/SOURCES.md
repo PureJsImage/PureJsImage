@@ -12,6 +12,10 @@ The two `nuclei` files, the satellite files and the screenshot are examples for 
 - Changes: written again as Deflate TIFF without the microscope metadata. Every pixel value is the same.
   The 72 pixels per inch of the original file is left out, because it is not the scale of the microscope.
 
+## nuclei-outlined.webp
+
+`nuclei.tif` with the outlines that the chain in `/blog/purejsimage-0-30/` found, saved as WebP. CC0 1.0, as above.
+
 ## satellite.tif
 
 - Source: Landsat 7 Collection 2 Level-2, path 44, row 34, 29 June 2002,
@@ -40,3 +44,48 @@ A picture of `/docs/api/resize/` on this site, made for this page.
 
 A small version of `/assets/readme/hubble-galaxy.jpg`: NASA, ESA, S. Beckwith (STScI) and the Hubble
 Heritage Team (STScI/AURA), CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+
+## harbor.png, before.png, after.png and after-small.jpg
+
+Original artwork for What a model sees and What changed. The four files use the
+MIT license of PureJsImage. Run `node scripts/harbor-samples.ts` to make them.
+The JPEG shows the edits at 60% of the width and height, saved at quality 60.
+
+## What changed
+
+Run `node scripts/compare-samples.ts` to make the sheets and `galaxy-30.jpg` in `changes/`. Add
+`--draw` to draw the settings page and the map again with Chrome.
+
+- `settings-before.png`, `settings-after.png`, `map-2025.png` and `map-2026.jpg` are original
+  artwork under the MIT license of PureJsImage. The page, the price and the island are invented.
+- `galaxy-30.jpg` is [the galaxy photograph](/assets/readme/hubble-galaxy.jpg) credited above to
+  NASA, ESA, S. Beckwith (STScI) and the Hubble Heritage Team (STScI/AURA),
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), saved as JPEG at quality 30.
+  `galaxy-sheet.webp` shows both.
+- The command writes each sheet as PNG. The `*-sheet.webp` files are the same pictures as WebP at quality 90.
+
+## Find copies
+
+Run `node scripts/copies-samples.ts` to make the files in `copies/`.
+
+- The original is [the galaxy photograph](/assets/readme/hubble-galaxy.jpg) credited above
+  to NASA, ESA, S. Beckwith (STScI) and the Hubble Heritage Team (STScI/AURA),
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+  The JPEGs show a smaller copy, a crop and a quarter turn. The PDF embeds the smaller copy.
+- The left and right views are overlapping crops of `satellite.tif` above.
+  Landsat image courtesy of the U.S. Geological Survey, public domain.
+- `sheet.webp` is what `npx purejsimage copies papers --of crop.jpg --sheet found.png` wrote for a folder
+  with the galaxy, `paper.pdf`, `left.jpg` and `harbor.png`, saved as WebP.
+
+## Draw and read a PDF page
+
+Run `node scripts/pdf-sample.ts` to make `pdf/sample.pdf`, a small picture of each page and
+`pdf/table.webp`. The script needs Chrome and the Lato fonts.
+
+- The text, the table and the chart are original and use the MIT license of PureJsImage. The script
+  measures the numbers with the encoder and the comparison of this library.
+- Figure 1 is [the galaxy photograph](/assets/readme/hubble-galaxy.jpg) credited above to
+  NASA, ESA, S. Beckwith (STScI) and the Hubble Heritage Team (STScI/AURA),
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), at 520 pixels wide.
+- The PDF contains the letters it uses from [Lato](https://www.latofonts.com/) by Łukasz Dziedzic,
+  under the [SIL Open Font License 1.1](https://openfontlicense.org/).

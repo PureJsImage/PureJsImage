@@ -10,10 +10,13 @@ type RegisteredFormat =
   | 'jpegxl'
   | 'netpbm'
   | 'png'
+  | 'psd'
   | 'qoi'
   | 'tga'
   | 'tiff'
   | 'webp'
+
+export const requiresOptIn = (format: string | undefined) => format === 'heif'
 
 export interface RecognizedInputFormat {
   readonly name: string
@@ -47,6 +50,8 @@ const magicFormats: readonly SignatureEntry[] = [
     ],
   ],
   ['QOI', 'qoi', [[0x71, 0x6f, 0x69, 0x66]]],
+  ['PSD', 'psd', [[56, 66, 80, 83, 0, 1]]],
+  ['PSB', 'psd', [[56, 66, 80, 83, 0, 2]]],
   [
     'Netpbm',
     'netpbm',
@@ -239,6 +244,8 @@ const tgaFormat = (data: Uint8Array): RecognizedInputFormat | undefined => {
 }
 
 export const recognizeInputFormat = (data: Uint8Array): RecognizedInputFormat | undefined => {
+  // The same test as isRawHt in the codec, which the root import must not load.
+  if (isRawHt(data)) return { name: 'HTJ2K codestream', registeredFormat: 'jp2' }
   for (const [name, registeredFormat, signatures] of magicFormats) {
     if (!signatures.some((signature) => startsWith(data, signature))) continue
     if (name === 'WebP' && !startsWith(data, [87, 69, 66, 80], 8)) continue
@@ -248,3 +255,29 @@ export const recognizeInputFormat = (data: Uint8Array): RecognizedInputFormat | 
   }
   return isobmffFormat(data) ?? prefixedJpeg(data) ?? tgaFormat(data) ?? svgFormat(data)
 }
+
+/** Where a PDF begins. The format allows up to 1,024 bytes of something else before the header. */
+export function pdfStart(b: Uint8Array): number {
+  const end = Math.min(b.length - 8, 1024)
+  for (let i = 0; i <= end; i++) {
+    if (
+      b[i] === 37 &&
+      b[i + 1] === 80 &&
+      b[i + 2] === 68 &&
+      b[i + 3] === 70 &&
+      b[i + 4] === 45 &&
+      (b[i + 5] === 49 || b[i + 5] === 50) &&
+      b[i + 6] === 46
+    )
+      return i
+  }
+  return -1
+}
+
+// The start of a JPEG 2000 stream with the capability bit of HTJ2K (Part 15) in Rsiz.
+export const isRawHt = (header: Uint8Array): boolean =>
+  header[0] === 255 &&
+  header[1] === 79 &&
+  header[2] === 255 &&
+  header[3] === 81 &&
+  ((header[6] ?? 0) & 64) !== 0

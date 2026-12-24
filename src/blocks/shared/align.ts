@@ -86,7 +86,7 @@ export function shared(
     if (sizeOf(input) === sizeOf(other)) return [input, other]
     if (!samePicture(a, b))
       throw invalidInput(
-        `The two images have different sizes, ${sizeOf(input)} and ${sizeOf(other)}, and no position. Open the same region of both, or use match when both have a position.`,
+        `The two images have different sizes, ${sizeOf(input)} and ${sizeOf(other)}, and no position. ${context.block === 'compare' ? "Set align to 'auto' for a resized, cropped or turned copy, or open" : 'Open'} the same region of both, or use match when both have a position.`,
       )
   }
   const across = common(a.x, a.stepX, input.image.width, b.x, other.image.width)

@@ -8,7 +8,7 @@ const registeredFlags =
   '--reader edax|bcf --registered --input FILE [--image FILE] [--spc FILE] [--ipr FILE [--ipr-sha256 DIGEST]]'
 const exampleInput = '--reader wdf --input raman.wdf'
 const selectionFlags =
-  '[--reader ID] [--dataset N] [--level N] [--axes X,Y] [--at AXIS=N] [--channel N] [--frame N] [--limits FILE]'
+  '[--reader ID] [--dataset N | --page N] [--level N] [--axes X,Y] [--at AXIS=N] [--channel N|NAME] [--frame N] [--limits FILE]'
 const programFlags = `[--input NAME=FILE] ${selectionFlags}`
 
 interface Usage {
@@ -26,8 +26,8 @@ const usage = {
   inspect: {
     line: 'inspect FILE: what is in the file, such as its size, planes and units',
     commands: [
-      'inspect FILE|URL [--reader ID] [--dataset INDEX] [--limits LIMITS.json]',
-      'inspect --input FILE|URL [--reader ID] [--dataset INDEX] [--limits LIMITS.json]',
+      'inspect FILE|URL [--reader ID] [--dataset INDEX | --page N] [--limits LIMITS.json]',
+      'inspect --input FILE|URL [--reader ID] [--dataset INDEX | --page N] [--limits LIMITS.json]',
       `inspect ${sourceFlags} [--verbose]`,
       `inspect ${registeredFlags}`,
       'inspect --reader mla-xpoints --input FILE [--jkf FILE]',
@@ -39,6 +39,28 @@ const usage = {
     ],
     result: 'Check datasets, calibration, raw reads, missing companions and available operations.',
     about: ['urls', 'readers', 'measurement', 'inspection'],
+  },
+  view: {
+    line: 'view FILE: a picture to look at, what it hides, and the way back to pixels of the file',
+    commands: [
+      'view FILE|URL [--fonts DIR|none] [--zoom X,Y,W,H] [--for MODEL | --max-edge N --max-tokens N] [--range MIN,MAX] [--background #RRGGBB] [--output NEW.png|NEW.jpg] [--overwrite] [--dataset N | --page N] [--at AXIS=N] [--channel N|NAME] [--frame N] [--component N] [--axes X,Y] [--kind mask|labels] [--stored] [--reader ID] [--limits FILE]',
+    ],
+    examples: [
+      'purejsimage view plan.tif',
+      'purejsimage view plan.tif --zoom 2100,900,800,600',
+      'purejsimage view slide.svs --for claude-opus-5-6',
+      'purejsimage view scan.pdf --page 5',
+    ],
+    result:
+      'Write plan-view.png or plan-view.jpg to the current folder, small enough that a model gets every pixel of it. Print its name, what cannot be seen in it, the formula from its pixels to pixels of the file, and the command that shows a part at full size. --for takes claude, gpt or a full model name, and newer models take larger pictures. An existing file is replaced only with --overwrite.',
+    about: ['inspection'],
+  },
+  text: {
+    line: 'text FILE: read a PDF page as lines of text or words with pixel positions',
+    commands: ['text FILE|URL [--page N] [--json] [--fonts DIR|none] [--limits FILE]'],
+    examples: ['purejsimage text paper.pdf --page 3 --json'],
+    result:
+      'Print lines from the text layer of page 1 or the chosen page. With --json each word is [text,x,y,width,height] in the page pixels of view. A scan without text needs OCR.',
   },
   look: {
     line: 'look PROGRAM.json FILE NEW.png: one picture of what each step of a program made',
@@ -56,14 +78,14 @@ const usage = {
   convert: {
     line: 'convert INPUT OUTPUT: another format, size or byte limit',
     commands: [
-      'convert INPUT OUTPUT [--format NAME | --accept NAME,NAME] [--width W] [--height H] [--max-pixels N] [--fit inside|cover|contain|fill] [--region X,Y,W,H] [--background #RRGGBB] [--quality Q | --lossless] [--max-bytes N] [--max-base64-bytes N] [--dataset N] [--axes X,Y] [--at AXIS=N] [--kind color] [--stored] [--channel N] [--component N] [--frame N] [--range auto|MIN,MAX] [--palette NAME] [--choose suggested] [--reader ID] [--limits FILE]',
+      'convert INPUT OUTPUT [--fonts DIR|none] [--format NAME | --accept NAME,NAME] [--width W] [--height H] [--max-pixels N] [--fit inside|cover|contain|fill] [--region X,Y,W,H] [--background #RRGGBB] [--quality Q | --lossless] [--max-bytes N] [--max-base64-bytes N] [--dataset N | --page N] [--axes X,Y] [--at AXIS=N] [--kind color] [--stored] [--channel N|NAME] [--component N] [--frame N] [--range auto|MIN,MAX] [--palette NAME] [--choose suggested] [--reader ID] [--limits FILE]',
     ],
     examples: [
       'purejsimage convert photo.jpg photo.webp --width 1024 --max-bytes 100000',
       'purejsimage convert screenshot.png small.jpg --max-pixels 1200000 --max-base64-bytes 400000',
     ],
     result:
-      'Write one new file and print what it no longer carries. The format comes from the output name. A size limit is never exceeded. When the file holds several images, exit code 2 comes with the choices and a suggested recipe.',
+      'Write one new file and print what it no longer carries. The format comes from the output name. Use --background "#ffffff" to fill transparent parts with white in any picture format. A size limit is never exceeded. Exit code 2 means a choice is needed. For a PDF, use inspect to list the pages and figures. For other files, look for a suggested recipe.',
   },
   run: {
     line: 'run PROGRAM.json FILE: the steps of a program, on one file, many files or a folder',
@@ -83,12 +105,40 @@ const usage = {
       'A program is JSON, such as {"version":1,"steps":[{"threshold":{}},{"objects":{}}]}. NAME is an output of the program, the name of a step, table or picture. Without --out the first rows are printed. Several files, a folder or --each give one table, and files that fail are listed. When the file holds several images, exit code 2 comes with the choices and a suggested program. Exit code 3 means that an expect step failed. With --plan the command runs a measurement plan and creates a new result directory.',
     about: ['measurement', 'inspection'],
   },
+  copies: {
+    line: 'copies FOLDER: group copies, or find every place of one picture',
+    commands: [
+      'copies FOLDER [--index FILE] [--sheet NEW.png] [--max-entries N]',
+      'copies FOLDER --of PICTURE [--index FILE] [--sheet NEW.png] [--max-checks N] [--max-entries N]',
+    ],
+    examples: [
+      'purejsimage copies photos --index photos.index --sheet groups.png',
+      'purejsimage copies papers --of figure.png --index papers.index',
+    ],
+    result:
+      'Print file facts, links, groups and failures. Every picture is compared with all the others. Reuse the index for this folder. A stopped run goes on from its index. Progress goes to stderr. The sheet shows the groups with their numbers and names. With --of, print places: the file, the page or figure in it, and the box. The sheet then shows PICTURE, each place turned and scaled to match, and the difference. Read notes for candidates that were not checked.',
+  },
+  locate: {
+    line: 'locate PART WHOLE: find one picture in another',
+    commands: ['locate PART WHOLE [--sheet NEW.png]'],
+    examples: [
+      'purejsimage locate cutout.png poster.tif',
+      'purejsimage locate cutout.png poster.tif --sheet match.png',
+    ],
+    result:
+      'Print yes, no or unclear with a reason. A match includes the corners, transform and matching regions. The sheet shows PART, the same place in WHOLE, turned and scaled to match, and the difference.',
+  },
   compare: {
     line: 'compare BEFORE AFTER: how much of an image changed, and where',
-    commands: [`compare BEFORE AFTER [--output NEW.png] ${selectionFlags} [--region X,Y,W,H]`],
-    examples: ['purejsimage compare before.png after.png --output difference.png'],
+    commands: [
+      `compare BEFORE AFTER [--fonts DIR|none] [--output NEW.png] [--sheet NEW.png] [--align auto] [--tolerance N] ${selectionFlags} [--region X,Y,W,H]`,
+    ],
+    examples: [
+      'purejsimage compare before.png after.png --output difference.png',
+      'purejsimage compare original.png small.jpg --align auto --sheet places.png',
+    ],
     result:
-      'Print the share of pixels that differ, the mean and largest difference, the similarity and up to five changed rectangles. The picture shows BEFORE, AFTER and the difference. Images that differ exit 0. The selection applies to both files.',
+      'Print the share of pixels that differ, the mean and largest difference, the similarity and up to 20 changed rectangles. The picture shows BEFORE, AFTER and the difference. The sheet shows each place large in both, or the strongest differences that were taken for noise when nothing changed. Images that differ exit 0. The selection applies to both files. Use --align auto for a resized, cropped or turned copy. Compression noise is not listed as a change. Another paper, light or contrast is named in the report and left out of the list. Use --tolerance 0 to count every difference.',
   },
   blocks: {
     line: 'blocks [NAME]: the steps for a program, or everything about one of them',
@@ -100,7 +150,7 @@ const usage = {
   preview: {
     line: 'preview FILE --output NEW.png: a small picture of any image or plane',
     commands: [
-      `preview FILE|URL --output NEW.png|NEW.jpg ${selectionFlags} [--region X,Y,W,H] [--width W] [--height H] [--palette NAME] [--range MIN,MAX] [--quality Q] [--contact-sheet [--axis ID] [--count N]]`,
+      `preview FILE|URL [--fonts DIR|none] --output NEW.png|NEW.jpg ${selectionFlags} [--region X,Y,W,H] [--width W] [--height H] [--palette NAME] [--range MIN,MAX] [--quality Q] [--contact-sheet [--axis ID] [--count N]]`,
     ],
     examples: [
       'purejsimage preview hela-z.gsf --output surface.png',
@@ -165,7 +215,7 @@ const usage = {
       `purejsimage verify --bundle result --mode original ${exampleInput}`,
     ],
     result:
-      'Check saved files, recompute embedded samples or compare with the original acquisition.',
+      'Check saved files, recompute embedded samples or compare with the original acquisition. The result says verified: true or false. False exits 1.',
     about: ['readers', 'measurement'],
   },
 } as const satisfies Record<string, Usage>
@@ -205,7 +255,7 @@ export const flagsOf = (command: Command) => [
 ]
 
 const output =
-  'Read one JSON result on stdout. Errors use JSON on stderr. A comparison that differs returns verified=false on stdout.'
+  'Except for text without --json, read one JSON result on stdout. Errors use JSON on stderr.'
 const exitCodes = {
   success: 0,
   errorOrMismatch: 1,

@@ -631,6 +631,8 @@ const targetMetric = async (
 // Family labels in display order, with the reader IDs in each.
 export const scientificReaderFamilies: Readonly<Record<string, readonly string[]>> = {
   'Common raster and whole-slide': [
+    'purejsimage/dng',
+    'purejsimage/exr',
     'purejsimage/png',
     'purejsimage/jpeg',
     'purejsimage/webp',

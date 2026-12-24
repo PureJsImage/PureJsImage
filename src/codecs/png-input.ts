@@ -2,7 +2,7 @@ import type { DecoderOptions, ImageCodec, ImageDecoder } from '../codec.ts'
 import type { ImageLimits } from '../limits.ts'
 import type { ImageSource } from '../source.ts'
 import type { PngAcceleration, PngInflater } from './png.ts'
-import { isPng, signature } from './png-common.ts'
+import { isPng } from './png-common.ts'
 
 export interface PngDecoding {
   readonly accelerations: readonly PngAcceleration[]
@@ -32,7 +32,7 @@ export const decodePng = async (
 export const pngRasterInput: ImageCodec = {
   format: 'png',
   mimeTypes: ['image/png'],
-  minimumBytes: signature.length,
+  minimumBytes: 8,
   detect: isPng,
   async metadata(source, limits, options) {
     const { readPngMetadata } = await import('./png-metadata.ts')

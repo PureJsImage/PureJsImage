@@ -1,11 +1,14 @@
 import type { ImageCodec } from '../../codec.ts'
 import {
+  backgroundOf,
   type Encoding,
   encode,
   encodingFor,
   mimeTypes,
   outputCodec,
-  Renderer,
+  renderPicture,
+  writeOptions,
+  writePicture,
   writeWithinLimit,
 } from '../../convert/encode.ts'
 import {
@@ -18,6 +21,7 @@ import type { EngineValue } from '../../engine/types.ts'
 import { ImageError, invalidInput, limitExceeded } from '../../errors.ts'
 import { createImageLibraryForPlatform } from '../../image-core.ts'
 import type { FormatPlatform } from '../../inspect/formats.ts'
+import { resolveLimits } from '../../limits.ts'
 import type { PixelBlock } from '../../pixel.ts'
 import type { Change, OutputOptions, PictureFormat } from '../../programs/types.ts'
 import type { ImageSink } from '../../sink.ts'
@@ -138,8 +142,6 @@ function checked(options: OutputOptions): ConvertRecipe {
   return lossy && quality === undefined ? { ...recipe, quality: fineQuality } : recipe
 }
 
-const background = (color = '#ffffff') => `#${color.slice(1)}` as const
-
 /** Encode complete rows until the file fits, or until a format is found that the receiver takes. */
 async function fitted(
   drawing: Drawing,
@@ -149,13 +151,13 @@ async function fitted(
   codecs: readonly ImageCodec[],
   platform: FormatPlatform,
 ) {
-  const { step, format, hasAlpha } = drawing
+  const { step, hasAlpha } = drawing
   const { width, height } = step.image
   const size = { width, height, recipe: {} }
   const settings = {
+    recipe,
     animated: false,
     hasAlpha,
-    background: background(recipe.background),
     signal: {},
   }
   return writeWithinLimit({
@@ -165,13 +167,16 @@ async function fitted(
     size,
     limit: byteLimit(recipe),
     ...(sink ? { sink } : {}),
-    async render(wanted) {
-      const codec = await outputCodec(wanted, codecs, platform)
-      const library = createImageLibraryForPlatform([codec], platform)
-      const { data } = painting
-      const pixels = { width, height, format, limits, ownership: 'borrow' as const }
-      return new Renderer(settings, library.fromRaw(data, pixels), size)
-    },
+    render: (wanted) =>
+      renderPicture(
+        { width, height, drawing, painting },
+        settings,
+        wanted,
+        size.recipe,
+        codecs,
+        platform,
+        limits,
+      ),
   }).catch((error: unknown) => {
     throw tooLarge(
       error,
@@ -200,6 +205,12 @@ export async function fileOf(
   const drawing = await drawingOf(context, step, { ...recipe, deep })
   const { image } = drawing.step
   const { width, height } = image
+  // The encoders check this as well, but only after the work is planned.
+  const { maxWidth } = resolveLimits(limits)
+  if (Math.max(width, height) > maxWidth)
+    throw limitExceeded(
+      `The picture would have ${width} x ${height} pixels, and a side can have ${maxWidth}. Choose a smaller region, or make it smaller with resize.`,
+    )
   const { stride, backwards } = drawing
   // Every quality that is tried needs all rows again, so they are kept.
   const whole = !format || backwards || byteLimit(recipe) < Number.POSITIVE_INFINITY
@@ -211,23 +222,11 @@ export async function fileOf(
   async function stream(input: ImageCodec, codec: ImageCodec, encoding: Encoding) {
     const library = createImageLibraryForPlatform([input, codec], platform)
     const opened = await library.open(new Uint8Array(1), { limits })
-    const settings = { hasAlpha: drawing.hasAlpha, background: background(recipe.background) }
+    const settings = { hasAlpha: drawing.hasAlpha, recipe }
     const picture = encode(opened, encoding, settings)
-    const target = open()
-    if (!target) {
-      const bytes = await picture.toBuffer({})
-      return { encoding, length: bytes.length, bytes }
-    }
-    let length = 0
-    await picture.toSink({
-      write(chunk) {
-        length += chunk.length
-        return target.write(chunk)
-      },
-      close: () => target.close(),
-      abort: (reason) => target.abort(reason),
-    })
-    return { encoding, length }
+    const options = writeOptions(recipe, encoding)
+    const file = await writePicture(platform, open(), (sink) => picture.toSink(sink, options))
+    return { encoding, ...file }
   }
 
   return ownValue(context, {
@@ -258,7 +257,7 @@ export async function fileOf(
             ...kept,
             ...(painting.range ? { range: painting.range } : {}),
             ...(drawing.hasAlpha && encoding.format === 'jpeg'
-              ? { background: background(recipe.background) }
+              ? { background: backgroundOf(recipe) }
               : {}),
             ...encoding,
           }

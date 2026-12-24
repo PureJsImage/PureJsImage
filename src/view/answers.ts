@@ -9,6 +9,7 @@ import {
   type SessionOptions,
   type Wanted,
 } from '../blocks/session.ts'
+import type { Sources } from '../blocks/sources.ts'
 import type { Step } from '../blocks/step.ts'
 import type { OpenFile } from './open-file.ts'
 
@@ -31,9 +32,11 @@ export async function answerFrom(
   await file.open(requests)
   const { platform } = file.input
   const job: Job = { sources, main, platform, band: 1, again, signal: file.signal }
-  const connect = connector({ start: (opening) => kept(sources.start(opening, 1)) }, main, {
-    adapt: kept,
-  })
+  const first: Pick<Sources, 'load' | 'start'> = {
+    load: sources.load,
+    start: (opening) => kept(sources.start(opening, 1)),
+  }
+  const connect = connector(first, main, { adapt: kept })
   const programs = await Promise.allSettled(
     requests.map((request) => prepare(request, connect, job)),
   )

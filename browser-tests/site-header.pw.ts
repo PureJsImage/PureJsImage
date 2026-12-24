@@ -162,6 +162,10 @@ test('keeps a one-line desktop header with the grouped navigation', async ({ pag
     'href',
     /\/scientific\/benchmarks\/$/u,
   )
+  await expect(nav.getByRole('link', { name: 'Coding agents' })).toHaveAttribute(
+    'href',
+    /\/agent-benchmarks\/$/u,
+  )
 
   const labels = page.locator('.nav-summary, [data-nav] > a:not(.button)')
   await expect(labels).toHaveText([...desktopPrimaryLabels])

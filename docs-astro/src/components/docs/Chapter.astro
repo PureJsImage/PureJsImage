@@ -35,11 +35,17 @@ const intro = chapter.id === 'index'
     {chapter.id==='resize-and-crop' && index===0 && <ResizeFitDiagram />}
     {chapter.id==='memory' && index===0 && <JpegMemoryDiagram />}
     {section.code && isWorkflow(chapter) && <>
-      <p><Inline text={workflowSetup} /></p>
+      <p><Inline text={workflowSetup(chapter)} /></p>
       {section.code.includes('photo.jpg') && <p>Save the <a href={sample} download="photo.jpg">sample JPEG</a> as <code>photo.jpg</code>.</p>}
     </>}
     {section.code && <Example code={section.code} expected={section.expected} id={`code-${section.id}`} label={intro?'avatar.mjs':chapter.runtime==='Browser'?'Browser · JavaScript':'Node.js · JavaScript'}/>}
     {intro && section.code && <p>Run <code>node avatar.mjs</code> in the same folder.</p>}
+    {section.copies?.map(({ id, title, text, label, copy, links }) => <>
+      <h3 id={id}>{title}</h3>
+      <p><Inline text={text} /></p>
+      <Example code={copy} id={`copy-${id}`} label={label} lang="text" />
+      {links && <ul class="doc-links">{links.map(link=><li><a href={link.href}>{link.label}</a></li>)}</ul>}
+    </>)}
     {section.links && (chapter.id==='api' ? <dl class="doc-directory">{section.links.map(link=><div><dt><a href={link.href}>{link.label}</a></dt><dd><Inline text={link.summary ?? ''}/></dd></div>)}</dl> : <ul class="doc-links">{section.links.map(link=><li><a href={link.href}>{link.label}</a></li>)}</ul>)}
   </section>
 ))}

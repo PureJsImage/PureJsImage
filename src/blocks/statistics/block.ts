@@ -9,7 +9,6 @@ export const statistics = {
   table: true,
   otherNames: ['stats', 'mean', 'describe'],
   example: [{ statistics: {} }],
-  load: () => import('./kernel.ts'),
 } as const satisfies BlockDefinition
 
 export const text = {

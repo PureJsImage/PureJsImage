@@ -1,7 +1,6 @@
 import { limitExceeded, unsupportedFormat } from '../errors.ts'
-import { badFont, required, type Table } from './tables.ts'
-
 import { cffData } from './cff-data.ts'
+import { badFont, required, type Table } from './tables.ts'
 import { type2Glyph } from './type2.ts'
 
 const maxPoints = 65536
@@ -21,6 +20,15 @@ export interface Outline {
   /** Bit 0 marks an on-curve point, bit 1 the end of a contour, bit 2 a cubic control. */
   readonly flags: Uint8Array
   readonly length: number
+}
+
+export function emptyOutline(length: number): Outline {
+  return {
+    length,
+    x: new Float64Array(length),
+    y: new Float64Array(length),
+    flags: new Uint8Array(length),
+  }
 }
 
 const flagsOffset = (t: Table, contours: number) => 12 + 2 * contours + t.u16(10 + 2 * contours)
@@ -90,7 +98,7 @@ function appendSimple(
   }
 }
 
-function* components(t: Table, glyphs: number) {
+function* components(t: Table, glyphs: number, reserved: number) {
   let at = 10
   let flags = 0
   let instructions = false
@@ -100,7 +108,7 @@ function* components(t: Table, glyphs: number) {
     flags = t.u16(at)
     const child = t.u16(at + 2)
     at += 4
-    if (child >= glyphs || flags & 0xe010) throw badFont('invalid component record')
+    if (child >= glyphs || flags & reserved) throw badFont('invalid component record')
     const words = (flags & 1) !== 0
     const xy = (flags & 2) !== 0
     const arg = () => {
@@ -217,12 +225,7 @@ export function readFace(tables: ReadonlyMap<string, Table>) {
       outline(id: number, budget: WorkBudget): Outline {
         const length = counts[id] ?? 0
         budget.spend(length)
-        const out: Outline = {
-          length,
-          x: new Float64Array(length),
-          y: new Float64Array(length),
-          flags: new Uint8Array(length),
-        }
+        const out = emptyOutline(length)
         type2Glyph(data, id, budget, out)
         return out
       },
@@ -246,6 +249,21 @@ export function readFace(tables: ReadonlyMap<string, Table>) {
     const start = offset(id)
     return glyf.slice(start, offset(id + 1) - start)
   }
+  return glyfFace(glyph, glyphs, maxp, hmtx, metrics, units, ascent, descent, gap)
+}
+
+export function glyfFace(
+  glyph: (id: number) => Table,
+  glyphs: number,
+  maxp: Table,
+  hmtx: Table,
+  metrics: number,
+  units: number,
+  ascent: number,
+  descent: number,
+  gap: number,
+  reserved = 0xe010,
+) {
   const pointCounts = new Uint32Array(glyphs)
   const metricIds = new Uint16Array(glyphs)
   // A zero reference count means unvisited. Depth 255 marks the current DFS path.
@@ -270,7 +288,7 @@ export function readFace(tables: ReadonlyMap<string, Table>) {
         if (count > maxp.u16(6) || contours > maxp.u16(8))
           throw badFont('simple glyph exceeds maxp counts')
       } else {
-        for (const { child, flags, xy, a, b } of components(t, glyphs)) {
+        for (const { child, flags, xy, a, b } of components(t, glyphs, reserved)) {
           inspect(child, level + 1)
           const childPoints = pointCounts[child] ?? 0
           if (!xy && (a >= count || b >= childPoints)) {
@@ -309,12 +327,7 @@ export function readFace(tables: ReadonlyMap<string, Table>) {
   const outline = (id: number, budget: WorkBudget): Outline => {
     const length = pointCounts[id] ?? 0
     budget.spend(length)
-    const out: Outline = {
-      length,
-      x: new Float64Array(length),
-      y: new Float64Array(length),
-      flags: new Uint8Array(length),
-    }
+    const out = emptyOutline(length)
     let written = 0
     const append = (index: number) => {
       const t = glyph(index)
@@ -327,7 +340,11 @@ export function readFace(tables: ReadonlyMap<string, Table>) {
         return
       }
       const start = written
-      for (const { flags, child, xy, a, b, xx, yy, yx, xFromY } of components(t, glyphs)) {
+      for (const { flags, child, xy, a, b, xx, yy, yx, xFromY } of components(
+        t,
+        glyphs,
+        reserved,
+      )) {
         const first = written
         append(child)
         budget.spend(1 + written - first)
@@ -361,6 +378,7 @@ export function readFace(tables: ReadonlyMap<string, Table>) {
     ascent,
     descent,
     gap,
+    metricIds,
     bounds,
     outline,
     advance: (id: number) => hmtx.u16(Math.min(metricIds[id] ?? id, metrics - 1) * 4),

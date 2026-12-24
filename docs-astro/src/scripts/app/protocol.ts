@@ -2,6 +2,8 @@
 import type { BlockDescription } from 'purejsimage/blocks'
 import type { Choice } from 'purejsimage/convert'
 import type { Inspection, Inventory, PointResult } from 'purejsimage/inspect'
+import type { PaperCalls } from '../pdf/paper.ts'
+import type { PictureCalls } from '../pictures/work.ts'
 import type { Pixel, toJson, Values } from './program.ts'
 
 /** A program as plain JSON. The worker checks its blocks and values. */
@@ -134,7 +136,7 @@ export interface Opened {
 export type Request = { readonly signal?: AbortSignal }
 
 /** Every call: what the page asks, the parts that arrive before the end, and the answer. */
-export interface Calls {
+export interface Calls extends PictureCalls, PaperCalls {
   describe: { ask: object; part: never; give: { blocks: readonly BlockDescription[] } }
   scan: { ask: Place; part: never; give: Inventory }
   thumbnail: {

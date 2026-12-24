@@ -1,3 +1,4 @@
+import { sourceFacts } from '../codec.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
 import { resolveLimits } from '../limits.ts'
 import type { CropOptions } from '../pipeline.ts'
@@ -16,7 +17,7 @@ import { copyNativePlane } from '../scientific/native-plane.ts'
 import { getScientificDatasetIdentity, identifyScientificDataset } from '../scientific/reader.ts'
 import { axisKey, unitField } from './describe.ts'
 import { orientedDescriptor, xyAxes } from './describe-dataset.ts'
-import { checkedRegion, photoGeometry } from './geometry.ts'
+import { checkedRegion, pageMessage, photoGeometry } from './geometry.ts'
 import { InspectionError, type Session } from './inspect.ts'
 import type { InspectionOptions } from './types.ts'
 
@@ -25,7 +26,14 @@ export interface SelectionOptions extends InspectionOptions {
   readonly at?: Readonly<Record<string, number>>
   readonly level?: number
   readonly frame?: number
-  readonly channel?: number
+  readonly channel?: number | string
+  readonly component?: number
+  readonly stored?: boolean
+  /**
+   * `values` asks for the numbers of a file that also gives a color picture. `mask` and `labels` are
+   * for `openImage` and `openView`.
+   */
+  readonly kind?: import('../engine/types.ts').ImageKind
   /** Zero-based pixels of the displayed photo or full-resolution plane, or of an explicit level. */
   readonly region?: Readonly<CropOptions>
 }
@@ -38,6 +46,9 @@ export interface SelectedIndex {
 }
 
 export interface Selection {
+  readonly component?: number
+  readonly page?: number
+  /** For a PDF scan, the first figure on the page. Use "page" to reopen the whole scan. */
   readonly dataset: number
   readonly level: number
   readonly axes: readonly [string, string]
@@ -64,17 +75,56 @@ export function choose(
   throw new InspectionError({ ...session.inspection, status: 'ambiguous', code, message })
 }
 
+export function namedDataset(
+  session: Session,
+  options: Pick<SelectionOptions, 'dataset' | 'channel'>,
+) {
+  const { opened } = session
+  if (
+    options.dataset !== undefined ||
+    typeof options.channel !== 'string' ||
+    opened.kind !== 'native' ||
+    !opened.namedChannels
+  )
+    return
+  const name = options.channel
+  const matches = opened.document.datasets.flatMap(({ descriptor }, index) =>
+    descriptor.axes.some(
+      (axis) => axis.kind === 'channel' && axis.entries?.some((entry) => entry.name === name),
+    )
+      ? [index]
+      : [],
+  )
+  if (!matches.length)
+    throw invalidInput(
+      `No channel of this ${opened.document.format} file has that name. ${opened.namedChannels.summary}`,
+    )
+  if (matches.length > 1)
+    choose(
+      session,
+      'CHOOSE_DATASET',
+      `Several parts have that channel. Set "dataset" to one of ${matches.join(', ')}.`,
+    )
+  return matches[0]
+}
+
 const defaultDataset = ({ opened, main }: Session) =>
   main ?? (opened.kind === 'native' ? (mainDatasetIndex(opened.document.datasets) ?? 0) : 0)
 
 export async function selectedDataset(session: Session, options: SelectionOptions) {
   const { opened } = session
+  if (opened.kind === 'native' && opened.pdf) return opened.pdf.select(options)
+  if (options.page !== undefined) throw invalidInput(pageMessage)
   const document = opened.kind === 'native' ? opened.document : await opened.native?.open()
   if (!document)
     throw unsupportedOperation(
-      'Use preview for ordinary images. A numeric operation needs a native dataset.',
+      'This is an ordinary picture without measured datasets. Use preview to see it, or convert it to NPY to get the number of every pixel.',
     )
-  const index = options.dataset ?? session.main ?? mainDatasetIndex(document.datasets)
+  const index =
+    options.dataset ??
+    namedDataset(session, options) ??
+    session.main ??
+    mainDatasetIndex(document.datasets)
   if (index === undefined)
     choose(
       session,
@@ -90,7 +140,7 @@ export async function selectedDataset(session: Session, options: SelectionOption
     const orientation = opened.orientations?.get(entry.id)
     return orientation ? orientedTiff(dataset, orientation, budget) : dataset
   }
-  if (opened.codec.format !== 'tiff') return dataset
+  if (!opened.codec[sourceFacts]?.frameGeometry) return dataset
   const frame = options.frame ?? options.at?.frame ?? 0
   const metadata =
     frame === 0
@@ -242,16 +292,22 @@ export function fixedChoices(
 ) {
   const fixed = new Map<string, number>()
   const available = descriptor.axes.filter((axis) => !display.includes(axis.id))
-  const set = (axes: readonly ScientificAxisDescriptor[], index: number) => {
-    const axis = axes[0]
-    if (
-      !axis ||
-      axes.length !== 1 ||
-      fixed.has(axis.id) ||
-      !Number.isSafeInteger(index) ||
-      index < 0
-    )
-      throw invalidInput('Choose one index for each distinct non-display axis listed by inspect')
+  const nameOf = (axis: ScientificAxisDescriptor) => `"${publicKey(descriptor, axis.id)}"`
+  const set = (field: string, axes: readonly ScientificAxisDescriptor[], index: number) => {
+    const [axis, ...more] = axes
+    if (!axis || more.length)
+      throw invalidInput(
+        `"${field}" does not name one axis of this image. ${
+          field === 'channel' && descriptor.components.length > 1
+            ? `Set "component" to a number from 0 to ${descriptor.components.length - 1} for one value of each pixel.`
+            : available.length
+              ? `Set "at" to an index along ${available.map(nameOf).join(', ')}.`
+              : 'The image has one plane, so leave it out.'
+        }`,
+      )
+    if (fixed.has(axis.id)) throw invalidInput(`Choose the index along ${nameOf(axis)} once.`)
+    if (!Number.isSafeInteger(index) || index < 0)
+      throw invalidInput(`Set "${field}" to an index from 0 to ${axis.length - 1}.`)
     fixed.set(axis.id, index)
   }
   if (
@@ -261,16 +317,27 @@ export function fixedChoices(
     throw invalidInput('Expected named axis indices')
   for (const [key, index] of Object.entries(options.at ?? {}))
     set(
+      `at.${key}`,
       available.filter((axis) => publicKey(descriptor, axis.id) === key),
       index,
     )
-  if (options.channel !== undefined)
-    set(
-      available.filter((axis) => axis.kind === 'channel' || axis.kind === 'spectral'),
-      options.channel,
-    )
+  if (options.channel !== undefined) {
+    const axes = available.filter((axis) => axis.kind === 'channel' || axis.kind === 'spectral')
+    if (typeof options.channel === 'string') {
+      const matches =
+        axes[0]?.entries?.flatMap((entry, index) =>
+          entry.name === options.channel ? [index] : [],
+        ) ?? []
+      if (axes[0] && (matches.length !== 1 || matches[0] === undefined))
+        throw invalidInput(
+          `${matches.length ? 'Several channels have' : 'No channel has'} that name. Set "channel" to an index from 0 to ${axes[0].length - 1}.`,
+        )
+      set('channel', axes, matches[0] ?? 0)
+    } else set('channel', axes, options.channel)
+  }
   if (options.frame !== undefined)
     set(
+      'frame',
       available.filter((axis) => axis.id === 'frame' || axis.id === 'page' || axis.kind === 'time'),
       options.frame,
     )
@@ -335,7 +402,7 @@ export function selectPlane(
     const key = publicKey(descriptor, axis.id)
     if (
       axis.length > 1 &&
-      !['frame', 'z', 'time', 't'].includes(axis.id.toLowerCase()) &&
+      !['frame', 'page', 'z', 'time', 't'].includes(axis.id.toLowerCase()) &&
       axis.kind !== 'time'
     )
       choose(
@@ -360,12 +427,22 @@ export function selectPlane(
       : undefined
   const request = reduced?.request ?? source
   const { x, y, width, height, resolutionLevel: level } = request
+  const scan =
+    session.opened.kind === 'native' && options.dataset === undefined
+      ? session.opened.pdf?.report.pages[(options.page ?? 1) - 1]
+      : undefined
   return {
     dataset,
     request,
     ...(reduced && region ? { previewSize: reduced.target } : {}),
     selection: {
-      dataset: options.dataset ?? defaultDataset(session),
+      ...(options.component === undefined ? {} : { component: options.component }),
+      ...(scan ? { page: scan.page } : {}),
+      dataset:
+        scan?.firstDataset ??
+        options.dataset ??
+        namedDataset(session, options) ??
+        defaultDataset(session),
       level,
       axes: [publicKey(descriptor, displayAxes[0]), publicKey(descriptor, displayAxes[1])],
       fixed: request.fixedIndices.map(({ axisId, index }) =>

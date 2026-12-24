@@ -13,7 +13,6 @@ export const overlay = {
   gives: 'color',
   otherNames: ['blend', 'heatmap', 'label2rgb', 'addWeighted', 'drawMask'],
   example: [{ overlay: { with: { steps: [{ threshold: { above: 100 } }] } } }],
-  load: () => import('./kernel.ts'),
 } as const satisfies BlockDefinition
 
 export const text = {

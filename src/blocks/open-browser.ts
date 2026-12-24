@@ -1,4 +1,5 @@
 import type { SelectionOptions } from '../inspect/selection.ts'
+import type { DrawnPage, PictureInput } from '../picture.ts'
 import type { Program } from '../programs/types.ts'
 import type { ImageInput } from '../source.ts'
 import type { Chain, Opening } from './chain.ts'
@@ -26,12 +27,14 @@ const entry = createEntry<ImageInput>(
  * Choose one image in any file that `inspect` opens. Nothing is read until a result is asked for.
  * Await it to find a bad file early.
  */
-export const openImage: (input: ImageInput | URL, options?: OpenOptions) => Opening =
-  entry.openImage
+export const openImage: (
+  input: PictureInput<DrawnPage | ImageInput | URL>,
+  options?: OpenOptions,
+) => Opening = entry.openImage
 
 /** Check a saved program and return its chain. Ask it for `results()`, or go on with more steps. */
 export const run: (
-  input: ImageInput | URL,
+  input: PictureInput<DrawnPage | ImageInput | URL>,
   program: Program,
   options?: RunOptions<ImageInput | URL>,
 ) => Opening = entry.run

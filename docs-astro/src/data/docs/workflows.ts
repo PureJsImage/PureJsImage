@@ -53,6 +53,119 @@ await photo.autoOrient()
     ],
   },
   {
+    id: 'find-and-compare',
+    title: 'Find, compare and read pictures',
+    summary:
+      'Find where a picture occurs, see what changed between two versions, take the figures out of a PDF, and show a large image to a vision model.',
+    runtime: 'Node.js',
+    unreleased: true,
+    related: [
+      'find-copies',
+      'locate',
+      'compare',
+      'open-view',
+      'open-pdf-pages',
+      'convert',
+      'inspect',
+    ],
+    sections: [
+      {
+        id: 'find',
+        title: 'Find a crop in photos and PDFs',
+        text: 'Pass a folder or a list of files, and the picture as `of`. The search reads the figures of a PDF, the layers of a PSD file and the pages of a TIFF. Each place has a `picture` that you can pass to `openView()`, `convert()` or `openImage()`, and a `box` in its pixels. This code finds the crop in a photo and in a PDF, and saves the same part at full size.',
+        code: `import { writeFile } from 'node:fs/promises'
+import { findCopies, openView } from 'purejsimage'
+
+const { places, failed, notes } = await findCopies(['galaxy.jpg', 'paper.pdf'], { of: 'crop.jpg' })
+for (const { picture, box } of places) console.log(picture, box)
+console.log(failed, notes)
+
+const [first] = places
+if (first) {
+  const view = await openView(first.picture)
+  try {
+    const detail = await view.zoom(first.box)
+    await writeFile(detail.mimeType === 'image/png' ? 'detail.png' : 'detail.jpg', detail.bytes)
+  } finally {
+    await view.close()
+  }
+} else {
+  console.log('No match confirmed. Try a larger crop.')
+}`,
+        expected:
+          'It prints galaxy.jpg with a box at (148, 90), and figure 0 of paper.pdf with a box at (74, 45). Both `failed` and `notes` are empty for these files.',
+        links: [
+          { href: '/assets/readme/hubble-galaxy.jpg', label: 'Save as galaxy.jpg' },
+          { href: '/demo-data/app/copies/paper.pdf', label: 'Save paper.pdf' },
+          { href: '/demo-data/app/copies/crop.jpg', label: 'Save crop.jpg' },
+          { href: '/copies/', label: 'Find copies in your browser' },
+        ],
+      },
+      {
+        id: 'compare',
+        title: 'List what changed between two versions',
+        text: "With `align: 'auto'` the two pictures can differ in size, position and rotation. In the first row, `different` is the fraction of pixels that differ in the overlap. In 8-bit color and gray pictures, the list of places can filter out compression noise, and the paper, light and contrast of another scan. When it can, `table.report` estimates how large a solid mark must be to show at about 95 of 100 places. `changes.look({ sheet: true })` draws each place large in both pictures. Set `tolerance: 0` to turn off the filter.",
+        code: `import { writeFile } from 'node:fs/promises'
+import { openImage } from 'purejsimage'
+
+const changes = openImage('after.png').compare({ with: 'before.png', align: 'auto' })
+const [table, picture] = await Promise.all([changes.table(), changes.file()])
+for (const { x, y, width, height } of table.rows().slice(1)) console.log(x, y, width, height)
+await writeFile('changes.png', picture.bytes)`,
+        expected:
+          'It prints three places, the largest one first: 100 308 84 33, then 532 215 40 44 and 305 43 30 30. The first row of the table covers the whole picture, so the code skips it.',
+        links: [
+          { href: '/demo-data/app/before.png', label: 'Save before.png' },
+          { href: '/demo-data/app/after.png', label: 'Save after.png' },
+          { href: '/compare/', label: 'Compare two pictures in your browser' },
+          { href: '/compare/#sheets', label: 'See three sheets and the commands that made them' },
+        ],
+      },
+      {
+        id: 'pdf',
+        title: 'Take the pictures out of a PDF',
+        text: 'Inspect the file first. `datasets` lists the figures, and `pdf.pages` says which pages are scans. Pass `dataset` for a figure or `page` for a scanned page. To include text and drawings, use `openPdfPages` and pass the result of `await paper.draw(1)` to `convert`.',
+        code: `import { writeFile } from 'node:fs/promises'
+import { convert, inspect } from 'purejsimage'
+
+const { pdf, datasets } = await inspect('paper.pdf')
+console.log(pdf.pageCount, pdf.pages[0].scan)
+for (const { index, width, height } of datasets) console.log(index, width, height)
+
+const { bytes } = await convert('paper.pdf', { dataset: 0, format: 'png' })
+await writeFile('figure.png', bytes)`,
+        expected: 'It prints 1 false and 0 348 236, and writes the figure at its stored size.',
+        links: [
+          {
+            href: 'https://github.com/PureJsImage/PureJsImage/blob/main/docs/pdf.md',
+            label: 'Scans, masks and limits of the PDF reader',
+          },
+          { href: '/pdf/', label: 'Draw a whole page and read its words' },
+        ],
+      },
+      {
+        id: 'vision',
+        title: 'Show a large image to a vision model',
+        text: 'A model shrinks a large picture before it looks at it, and small text is lost. `openView()` makes an overview at the size that the model takes, and `hidden` says what cannot be read in it. Let the model name a region, zoom there, and convert its answer to pixels of the file with `toFile()`.',
+        code: `import { writeFile } from 'node:fs/promises'
+import { openView } from 'purejsimage'
+
+const view = await openView('galaxy.jpg', { maxEdge: 480 })
+await writeFile('overview.jpg', view.overview.bytes)
+console.log(view.overview.tokens, view.overview.hidden)
+
+const part = await view.zoom({ x: 280, y: 130, width: 160, height: 140 })
+await writeFile(part.mimeType === 'image/png' ? 'part.png' : 'part.jpg', part.bytes)
+const { x, y } = part.toFile(100, 50)
+console.log(x, y)
+await view.close()`,
+        expected:
+          'It prints about 216 tokens, a warning about letters smaller than 9 pixels, and 313 146.',
+        links: [{ href: '/view/', label: 'See what a model sees in your own picture' }],
+      },
+    ],
+  },
+  {
     id: 'orientation',
     title: 'Fix photo orientation',
     summary:
@@ -97,27 +210,58 @@ await upright.resize({ width: 320, withoutEnlargement: true })
     id: 'convert',
     title: 'Convert image formats',
     summary:
-      'Register the codecs for both ends of the conversion. PureJsImage reads the file contents to identify the input. You pick the encoder that writes the output.',
+      'Call `convert()` with a format. It reads the contents to find out what the input is, turns phone photos upright and returns the new file. It needs version 0.29.0 or newer.',
     runtime: 'Node.js',
-    related: ['open', 'webp', 'png', 'to-file'],
+    related: ['convert', 'convert-many', 'inspect', 'webp', 'png'],
     sections: [
       {
+        id: 'one-call',
+        title: 'Convert an image to WebP',
+        text: 'The input can be a JPEG, PNG, WebP, AVIF, JPEG XL, JPEG 2000, GIF, TIFF or other image, and also a scientific file such as FITS or GeoTIFF. Add `width` to make it smaller. `maxBytes` sets a limit for the file.',
+        code: `import { writeFile } from 'node:fs/promises'
+import { convert } from 'purejsimage'
+
+const { bytes, mimeType, width, height } = await convert('photo.jpg', { format: 'webp', width: 700 })
+await writeFile('photo.webp', bytes)
+console.log(mimeType, width, height)`,
+        expected: 'The sample writes photo.webp and prints image/webp 700 432.',
+        links: [
+          { href: '/convert/', label: 'Try the image converter in your browser' },
+          { href: '/docs/api/convert/', label: 'Options of convert()' },
+        ],
+      },
+      {
+        id: 'accept',
+        title: 'Let the receiver decide the format',
+        text: 'When a service lists the formats and the size it takes, pass them as `accept` and `maxBytes`. A file that already fits comes back unchanged.',
+        code: `import { convert } from 'purejsimage'
+
+const { mimeType, size, unchanged } = await convert('photo.jpg', {
+  accept: ['jpeg', 'png', 'webp'],
+  width: 1024,
+  height: 1024,
+  maxBytes: 100_000,
+})
+console.log(mimeType, size <= 100_000, unchanged)`,
+        expected:
+          'Prints image/jpeg true false. The sample is larger than 1024 pixels, so it becomes a smaller JPEG with a quality that fits the limit.',
+      },
+      {
         id: 'webp',
-        title: 'Convert a JPEG to WebP',
-        text: 'Call `webp()` to encode the photo. Changing a filename alone leaves the bytes untouched. Reopen the saved file to check its format and dimensions.',
+        title: 'Keep metadata or add other edits',
+        text: '`convert()` drops EXIF, XMP and the color profile. To keep them, or to add text, filters and overlays, register the codecs for both ends and call `webp()`. Changing a filename alone leaves the bytes untouched. Reopen the saved file to check its format and dimensions.',
         code: `import { createImageLibrary } from 'purejsimage'
 import { jpegCodec } from 'purejsimage/codecs/jpeg'
 import { webpCodec } from 'purejsimage/codecs/webp'
 
 const images = createImageLibrary([jpegCodec, webpCodec])
 const photo = await images.open('photo.jpg')
-await photo.autoOrient().webp({ quality: 80 }).toFile('photo.webp')
+await photo.autoOrient().keepExif().webp({ quality: 80 }).toFile('photo.webp')
 
 const saved = await images.open('photo.webp')
 const { mimeType, width, height } = await saved.metadata()
 console.log(mimeType, width, height)`,
         expected: 'The sample writes photo.webp and prints image/webp 1400 864.',
-        links: [{ href: '/convert/', label: 'Try the image converter in your browser' }],
       },
       {
         id: 'choose',

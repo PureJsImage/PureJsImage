@@ -4,8 +4,10 @@ import { basename, join } from 'node:path'
 import sharp from 'sharp'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { runMany as runInBrowser } from '../src/blocks/index.ts'
-import { openImage, runMany } from '../src/blocks/node.ts'
+import { openImage, run, runMany } from '../src/blocks/node.ts'
+import { findCopies } from '../src/copies/node.ts'
 import { syntheticAnimatedGif } from './helpers/animated-fixtures.ts'
+import { gray, pdf } from './helpers/pdf.ts'
 import { fixture } from './helpers/second-image.ts'
 
 const [width, height] = [24, 16]
@@ -42,6 +44,43 @@ describe('runMany', () => {
     ])
   })
   afterAll(() => rm(folder, { recursive: true, force: true }))
+
+  it('measures pictures by their address, whatever picture the program was made with', async () => {
+    const path = join(folder, 'odd/figures.bin')
+    const twice = 'q 1 0 0 1 0 0 cm /X Do Q q 1 0 0 1 1 0 cm /Y Do Q'
+    // The first figure has the gray values 0 and 100, the second 200 and 100.
+    await writeFile(path, pdf(twice, gray('\0\x64'), '', [gray('\xc8\x64')]))
+    const addresses = [0, 1].map((dataset) => ({ file: path, dataset }))
+    const mean = openImage(path, { dataset: 1 }).gray().statistics()
+    const table = await runMany([...addresses, { file: path, page: 1 }], mean)
+    expect(table.failed).toEqual([])
+    const names = [0, 1].map((dataset) => `${path}#dataset=${dataset}`)
+    expect(table.rows().map((row) => row.file)).toEqual([...names, `${path}#page=1`])
+    expect(table.rows().map((row) => row.mean)).toEqual([50, 150, 100])
+    // Each file keeps a program that gives the same row again.
+    for (const [index, { program }] of table.results.entries())
+      expect((await run(path, program).table()).row(0).mean).toBe([50, 150, 100][index])
+    // One address, one under a name, and one for a saved program.
+    expect((await runMany(addresses[0] ?? '', mean)).column('mean')).toEqual(Float64Array.of(50))
+    const named = await runMany([{ name: 'first', input: addresses[0] ?? '' }], mean)
+    expect(named.rows()[0]).toMatchObject({ file: 'first', mean: 50 })
+    expect((await run(addresses[0] ?? '', mean.toJSON()).table()).row(0).mean).toBe(50)
+    // What a search finds goes straight on.
+    const { places } = await findCopies([path], { of: addresses[1] ?? '' })
+    const found = await runMany(
+      places.map(({ picture }) => picture),
+      mean,
+    )
+    expect(found.rows().map((row) => row.mean)).toContain(150)
+    await expect(runMany([{ file: path, dataset: -1 }], mean)).rejects.toThrow('dataset')
+    await rm(path)
+  })
+
+  it('keeps file names distinct when a name includes a number', async () => {
+    const images = ['scan', 'scan', 'scan (2)'].map((name, i) => ({ name, input: squares(i) }))
+    const table = await runMany(images, program)
+    expect(table.results.map(({ file }) => file)).toEqual(['scan', 'scan (3)', 'scan (2)'])
+  })
 
   it('makes one table of a folder with 200 files and goes on after a bad one', async () => {
     const table = await runMany(folder, program)

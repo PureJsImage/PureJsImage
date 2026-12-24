@@ -23,7 +23,7 @@ Chained after `openImage(file)` from `purejsimage`. See [blocks.md](blocks.md) a
 - match(with): Resample the image onto the pixels of another image in the same coordinate system.
 - project(method axis): Combine all positions along one axis, such as z or time, into one image: the maximum, the minimum or the mean of each pixel.
 - mask(with): Keep the pixels that a mask or numbered objects mark.
-- threshold(above below component): Mark pixels strictly above or below a value, or between two when both are set. 'otsu', 'li' and 'triangle' find the value from the whole image. { deviations: n } is n noise deviations above the median, or below it for "below".
+- threshold(above below component): Use 'below' with 'local' alone for dark ink on 8 or 16 bit pages.
 - morphology(operation radius): Grow or shrink the marked pixels of a mask with a disc. 'open' removes marks that the disc does not fit in, and 'close' fills narrow gaps.
 - fillHoles(maxArea): Mark the background that is closed in by marked pixels.
 - split(depth): Separate round objects that touch, and number the parts.
@@ -36,7 +36,13 @@ Chained after `openImage(file)` from `purejsimage`. See [blocks.md](blocks.md) a
 - montage(images columns labels gap size background): Center pictures in equal cells.
 - text(text position size color): Label one corner.
 - scaleBar(length position size color): Draw a horizontal scale bar with a length label.
-- compare(with size): Find out how two images of the same place differ.
+- compare(with align tolerance ignore size): Compare two images of the same place.
+- despeckle(): Replace isolated dark or light pixels with the surrounding color.
+- removeBorders(): Paint solid black scan borders white.
+- evenLight(): Lighten shadows on paper while keeping the colors of photos.
+- pageFacts(): Estimate whether a page is empty or shows a spread.
+- straighten(): Turn lines up to 15 degrees back to horizontal.
+- rectify(corners): Fit the four corners of a page to the image rectangle.
 - expect(rows marked): Fail when a result is not as expected, so that a saved program can check new files.
 - table(), file(), pixels(), look(), results(): Results. explain(), toJSON(): The plan and the program.
 - folderSink(path), zarrStore(view): OME-Zarr in a folder, or calculated chunk by chunk. purejsimage/blocks.
@@ -45,23 +51,43 @@ Chained after `openImage(file)` from `purejsimage`. See [blocks.md](blocks.md) a
 
 From `purejsimage/inspect`. See [inspect.md](inspect.md).
 
-- inspect(reader dataset companions name limits signal): Say what a file is.
+- inspect(reader dataset page companions name limits signal): Say what a file is.
 - preview(width height format quality region range palette contactSheet): PNG or JPEG for viewing.
 - readPoint(x y): One original value with its unit.
 - extract(region): Original values as a NumPy file.
 - All but inspect also take dataset axes at channel frame level to pick a plane.
 - scan(files), scanDirectory(path), openInspection(file): Many files, or many reads of one.
 
+## Look closely
+
+From `purejsimage`, for a model that looks at pictures. See [view.md](view.md).
+
+- openView(file, for maxEdge maxTokens range component background store): An overview that a model gets without further shrinking. Also takes dataset axes at channel frame.
+- overview, hidden: The picture, and what cannot be seen in it.
+- zoom(x y width height): A part at full size. tiles(maxTiles): All parts.
+- toFile(x, y), fromFile(x, y): From a pixel of a picture to pixels of the file, and back.
+
+## Find and compare
+
+From `purejsimage`. See [find-copies.md](find-copies.md) and [locate.md](locate.md).
+
+- To [draw PDF pages](pdf-pages.md), import `openPdfPages` from `purejsimage/pdf-pages`. Pass `await paper.draw(3)` to convert or openView. Read word boxes with `await paper.text(3)`. Check notes.
+- locate(part, in part whole sheet): Where one picture lies in another: corners, scale, turn, share. Answers yes, no or unclear.
+- findCopies(folder or files, of index sheet maxChecks maxEntriesPerFile onProgress signal): Groups of copies in photos, PDF pages and figures, PSD layers and TIFF pages. With `of`, every place of one picture. Nothing found counts only when truncated and failed are empty and unchecked is 0.
+- openImage(a).compare(with align tolerance): What changed between two pictures, and where. `align: 'auto'` for another size, crop or turn.
+- { file, page }, { file, dataset }, { file, at }: The address of a picture in a file. All functions take it and results give it.
+
 ## Convert
 
 From `purejsimage`. See [convert.md](convert.md).
 
-- convert(file, recipe): New size, format or byte limit. Recipe: version format accept width height fit maxPixels region dataset axes at kind stored channel frame component range palette background quality lossless maxBytes maxBase64Bytes choose. Third argument: limits signal codecs sink.
+- convert(file, recipe): New size, format or byte limit. Recipe: version format accept width height fit maxPixels region dataset page axes at kind stored channel frame component range palette background quality lossless maxBytes maxBase64Bytes choose. Third argument: limits signal codecs sink.
 - convertMany(file, recipes): Several files from one decode.
 - explainConvert(file, recipe): Size, losses and memory without decoding.
 
 For an app that must be one file, `createTools({ codecs, readers })` from `purejsimage/tools` gives
-`openImage`, `run` and `convert` with only the formats that you pass.
+`openImage`, `run` and `convert` with only the formats that you pass. `createInspect`, `createConvert`,
+`createLocate`, `createFindCopies` and `createOpenView` make one function each.
 
 Other steps, chained after `createImageLibrary(codecs).open(file)`:
 
@@ -97,6 +123,7 @@ Codecs in `purejsimage/codecs/NAME`.
 - jpeg2000: read. JPEG 2000 / JP2
 - avif: read write
 - experimental/heic: read. HEIF / HEIC (experimental). Opt-in only. The MIT license grants no patent rights for HEVC.
+- psd: read. PSD / PSB
 - jpegxl: read write. JPEG XL
 - hdr: read write. Radiance HDR / RGBE
 - qoi: read write
@@ -107,6 +134,8 @@ Codecs in `purejsimage/codecs/NAME`.
 
 `inspect`, `preview`, `extract` and `openImage` find the reader. Direct use: `purejsimage/scientific/readers/NAME`.
 
+- dng
+- exr: OpenEXR
 - gsf: Gwyddion Simple Field
 - nanonis-sxm: Nanonis SXM
 - igor-binary-wave: Igor Binary Wave v5 .ibw
@@ -119,7 +148,7 @@ Codecs in `purejsimage/codecs/NAME`.
 - astro-zarr: Astronomy Zarr
 - mrc: MRC/CCP4 .map
 - cbf: CBF/imgCIF
-- jp2: JPEG 2000 / JP2
+- jp2: JPEG 2000 / JP2 .jph .jhc .j2c
 - ome-tiff
 - ome-zarr: .ozx
 - aperio-svs: Aperio SVS

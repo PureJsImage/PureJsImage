@@ -1,4 +1,5 @@
 import type { ImageDecoder, ImageMetadata } from '../codec.ts'
+import { sourceFacts } from '../codec.ts'
 import {
   isSrgbGamma,
   linearToSrgb,
@@ -141,7 +142,7 @@ export async function grayPhoto(
   limits: ImageLimits,
 ) {
   const reduced =
-    (codec.format === 'avif' || codec.format === 'jpegxl') &&
+    (codec.format === 'avif' || codec[sourceFacts]?.normalizeDepth) &&
     /^rgba?(?:8|16|f32)$/u.test(made.pixelFormat)
   const decoder = reduced ? grayDecoder(made, metadata) : made
   const { expandedGrayMax = 0, whiteIsZero, colorSemantics } = decoder

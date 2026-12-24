@@ -52,8 +52,7 @@ These calls need version 0.29.0 or newer.
 
 ## The report from inspect
 
-If a path does not exist, `inspect` throws an `ImageError` before it can return a report.
-Once the file opens, check `status` for problems reading its contents.
+If a path does not exist, `inspect` throws an `ImageError`. Otherwise check `status`.
 
 | `status` | Meaning |
 | --- | --- |
@@ -70,11 +69,18 @@ Once the file opens, check `status` for problems reading its contents.
 | `image` | Width, height, displayed size, bit depth and alpha of an ordinary image |
 | `datasets` | Size, axes with units, sample type, channels and `operations`, up to eight per call |
 | `datasetCount`, `nextDataset` | The total, and the `dataset` to give for the next page |
+| `layers` | The layers of a PSD: name, kind, place, and the `dataset` that opens each |
 
 An `open` status covers the header only. Damaged pixel data shows up when it is read.
 
 The report leaves out names that the file gives to its channels, because they can identify people.
 `extract` returns them in `sidecar`, as `source.datasetId` and `components[].name`.
+
+## List every figure in a PDF
+
+Use each entry's `index` and `pdf.page`. Pages start at 1.
+If `nextDataset` is 8, run `npx purejsimage inspect paper.pdf --dataset 8`.
+Repeat until there is no `nextDataset`.
 
 ## Choose a plane
 
@@ -82,10 +88,12 @@ Every call after `inspect` works on one plane of one dataset.
 
 | Option | Meaning |
 | --- | --- |
-| `dataset` | Zero-based index in `datasets` |
-| `channel` | A color channel or spectral band |
+| `dataset` | The zero-based `index` of the dataset in the file |
+| `page` | A scanned PDF page, from 1. The others count from 0. |
+| `channel` | A spectral band or stored channel. OpenEXR also takes a name. |
+| `component` | A value of each pixel, such as 0 for red |
 | `at` | Index on any other axis, such as `{ z: 3 }` |
-| `frame` | Frame of an animation or time series |
+| `frame` | Frame of an animation or time series, or a TIFF page |
 | `axes` | The two axes to show, such as `['x', 'z']` |
 | `level` | A smaller stored copy of a large image. 0 is full size. |
 | `reader` | A reader id, when the choice must not be automatic |
@@ -136,20 +144,19 @@ await writeFile('slice.png', tissue.bytes)
 The [sample slice](https://purejsimage.com/demo-data/scientific/ct-phantom.dcm) is computed and holds no
 patient data. PureJsImage is not validated for diagnostic use.
 
-`display` records the range and the palette that were used. A preview is for looking. Its colors are
-not measurements.
+`display` records the range and the palette that were used. Its colors are not measurements.
 
 ## readPoint and extract
 
 - `readPoint(file, { x, y })` returns `value`, `unit`, `valid` and `position`. When the file stores
   counts, `described` is the value they stand for, by the rule in `conversion`. A point with
-  `valid: false` is missing data. 64-bit integers and non-finite values are strings.
+  `valid: false` is missing. 64-bit integers and non-finite values are strings.
 - `extract(file, { region })` returns `npy`, `sidecar`, `sampleType` and `unit`. `npy` holds a
-  complete NumPy file with little-endian samples and the shape `[height, width]`, or
+  NumPy file with little-endian samples and the shape `[height, width]`, or
   `[height, width, components]`. `sidecar` is JSON text with the axes, units and source.
-- `extract` writes no file. One call covers up to 64 MiB of samples.
-- For numbers in JavaScript, use `openImage(file, { channel, at }).pixels()`. It gives a typed array,
-  so there is no NumPy header to read. See [results](blocks.md#results).
+- `extract` writes no file. One call covers up to 64 MiB.
+- For numbers in JavaScript, use `openImage(file, { channel, at }).pixels()`. It gives a typed array.
+  See [results](blocks.md#results).
 - Photos have `preview` only. For their pixels, use [`toRaw()`](index.md#convert) or
   [`pixels()`](blocks.md#results).
 
@@ -161,7 +168,8 @@ heights = numpy.load("heights.npy")  # float32, shape (2, 3)
 ## Many reads of one file
 
 `openInspection` keeps the header in memory between calls. It has `preview`, `readPoint` and
-`extract`, with the options above.
+`extract`, with the options above. A `page` or `dataset` passed to `openInspection` applies to each
+read. Pass either to a read to choose another picture for that call.
 
 ```js
 import { openInspection } from 'purejsimage/inspect'
@@ -188,8 +196,9 @@ for (const { primary, format } of entries) console.log(primary, format)
 
 ## Command line
 
-Each command prints one JSON object. Exit code 0 means success, 1 an error and 2 a file that needs a
-choice or a second file.
+Each command prints one JSON object. Exit code 0 means success. Code 1 means the command
+failed. Code 2 means you need to read the report. Check `status` and `message` for a choice,
+a missing companion or a problem with the file.
 
 ```sh
 npx purejsimage inspect hela-z.gsf

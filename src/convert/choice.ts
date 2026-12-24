@@ -2,6 +2,7 @@ import { type AbortOptions, throwIfAborted } from '../abort.ts'
 import { ImageError, invalidInput, unsupportedFormat } from '../errors.ts'
 import type { GeoRasterDatasetSummary } from '../geo/readers/index.ts'
 import { rowsByColumns, xyAxes } from '../inspect/describe-dataset.ts'
+import { pageMessage } from '../inspect/geometry.ts'
 import type { Session } from '../inspect/inspect.ts'
 import {
   type Axis,
@@ -13,7 +14,7 @@ import {
   type Plane,
   planesOf,
 } from '../inspect/planes.ts'
-import { selectedDataset } from '../inspect/selection.ts'
+import { namedDataset, selectedDataset } from '../inspect/selection.ts'
 import { holdsPlanes } from '../programs/planes.ts'
 import type { Change } from '../programs/types.ts'
 import type { NormalizedScientificDatasetDescriptor as Descriptor } from '../scientific/dataset.ts'
@@ -137,12 +138,16 @@ function openAxes(recipe: ConvertRecipe, { axes }: Listed, plane: Plane) {
             : 'This image has no other axes.'
         }`,
       )
-  const given = (field: string, value: number | undefined, matches: (item: Axis) => boolean) => {
+  const given = (
+    field: string,
+    value: number | string | undefined,
+    matches: (item: Axis) => boolean,
+  ) => {
     if (value === undefined) return
     const [axis, ...more] = others.filter((item) => matches(item) && at[item.key] === undefined)
     if (!axis || more.length)
       throw invalidInput(`This image has no single ${field} axis. Use "at" instead of "${field}".`)
-    if (value >= axis.axis.length)
+    if (typeof value === 'number' && value >= axis.axis.length)
       throw invalidInput(`"${field}" is ${value}. Use ${indices(axis.axis.length)}.`)
     return axis
   }
@@ -288,6 +293,11 @@ export async function chooseImage(
   readonly note?: string
 }> {
   const { opened } = session
+  if (opened.kind === 'native' && opened.pdf) {
+    const { choose: _choose, ...rest } = recipe
+    return { recipe: rest, changes: [] }
+  }
+  if (recipe.page !== undefined) throw invalidInput(pageMessage)
   const document = opened.kind === 'native' ? opened.document : await opened.native?.open()
   if (!document) {
     const { choose, ...rest } = recipe
@@ -302,7 +312,8 @@ export async function chooseImage(
         : `"dataset" is ${recipe.dataset}. This file has ${total} images. Use ${indices(total)}.`,
     )
   // A slide has a scan next to pictures of its label and of the whole glass.
-  let dataset = recipe.dataset ?? mainDatasetIndex(document.datasets)
+  let dataset =
+    recipe.dataset ?? namedDataset(session, recipe) ?? mainDatasetIndex(document.datasets)
   const held = document.datasets.flatMap((entry, index) => (holdsImage(entry) ? [index] : []))
   const all = held.length ? held : document.datasets.map((_, index) => index)
   const pictures = all.length

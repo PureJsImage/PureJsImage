@@ -1,16 +1,22 @@
 import type { ImageKind } from '../engine/types.ts'
 import type { SelectionOptions } from '../inspect/selection.ts'
 import type { OperationJsonObject } from '../operations/descriptor.ts'
+import type { DrawnPage, PictureInput } from '../picture.ts'
+import type { ImageInput } from '../source.ts'
 import type { BlockDefinition } from './block.ts'
 import type { builtIn } from './check.ts'
 
 /** The part of an opening that a saved program keeps. */
 export interface OpenSelection
-  extends Pick<SelectionOptions, 'reader' | 'dataset' | 'axes' | 'channel' | 'frame' | 'level'> {
+  extends Pick<
+    SelectionOptions,
+    'reader' | 'page' | 'dataset' | 'axes' | 'channel' | 'frame' | 'level'
+  > {
   /** Full-resolution pixels of the source, even with an explicit level. */
   readonly region?: NonNullable<SelectionOptions['region']>
   /** One index for each other axis. `all` opens every plane of one axis. */
   readonly at?: Readonly<Record<string, number | 'all'>>
+  readonly component?: number
   /** What the samples mean, when the file does not say it: a mask, or numbered objects. */
   readonly kind?: ImageKind
   /**
@@ -59,7 +65,11 @@ type Value<F, Other> = F extends { readonly anyOf: readonly (infer Item)[] }
         : F extends { readonly type: 'spans'; readonly names: readonly (infer Name)[] }
           ? { readonly [K in Name & string]?: Span }
           : F extends { readonly type: 'array'; readonly items: infer Item }
-            ? readonly (Item extends 'image' ? Other : string)[]
+            ? readonly (Item extends 'image'
+                ? Other
+                : Item extends 'string'
+                  ? string
+                  : NumbersOf<Item>)[]
             : F extends { readonly type: 'image' }
               ? Other
               : F extends { readonly type: 'images' }
@@ -110,9 +120,22 @@ export type BlockOptions<K extends BuiltIn, Other = string | NestedProgram> = Op
 /** One method for each built-in block. Each returns a new chain and reads nothing. */
 export type BlockMethods<Chain> = {
   readonly [K in BuiltIn]: (
-    ...options: Record<never, never> extends BlockOptions<K, string | NestedProgram | Chain>
-      ? [options?: BlockOptions<K, string | NestedProgram | Chain>]
-      : [options: BlockOptions<K, string | NestedProgram | Chain>]
+    ...options: Record<never, never> extends BlockOptions<
+      K,
+      PictureInput<DrawnPage | string | URL | ImageInput> | NestedProgram | Chain
+    >
+      ? [
+          options?: BlockOptions<
+            K,
+            PictureInput<DrawnPage | string | URL | ImageInput> | NestedProgram | Chain
+          >,
+        ]
+      : [
+          options: BlockOptions<
+            K,
+            PictureInput<DrawnPage | string | URL | ImageInput> | NestedProgram | Chain
+          >,
+        ]
   ) => Chain
 }
 

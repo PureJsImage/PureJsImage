@@ -73,7 +73,7 @@ export interface ConnectOptions {
  * Nothing is read here.
  */
 export function connector(
-  sources: Pick<Sources, 'start'> & Partial<Pick<SourceSet, 'panel'>>,
+  sources: Pick<Sources, 'start' | 'load'> & Partial<Pick<SourceSet, 'panel'>>,
   main: Opening,
   { band = 1, skip = 0, adapt, viewScale }: ConnectOptions = {},
 ) {
@@ -130,10 +130,10 @@ export function connector(
     }
 
     async function connect(item: ProgramStep, input: Step, context: Context) {
-      const { definition, values, others = [] } = item
+      const { block, definition, values, others = [] } = item
       try {
         const found = await second(item, context)
-        const { connect } = await definition.load()
+        const { connect } = await (definition.load?.(sources.load) ?? sources.load(block))
         const all = others.length
           ? { ...context, others: found, written: writtenIn(item) }
           : context

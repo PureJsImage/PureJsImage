@@ -179,7 +179,7 @@ text of `app.min.js` in the page, because a browser does not load a module file 
 <script type="module">/* the text of app.min.js */</script>
 ```
 
-- `codecs` read and write pictures. `readers` open scientific files and maps. A file of another
+- `codecs` read and write pictures. `readers` open scientific files, maps and PDF. A file of another
   format fails with a message that names what to pass.
 - Some readers recognize a file by its name. For bytes without one, set `name`, as in
   `openImage(bytes, { name: 'air.nc' })`.
@@ -189,6 +189,47 @@ text of `app.min.js` in the page, because a browser does not load a module file 
   parts in the same file. In Vite set `build.rolldownOptions.output.codeSplitting` to `false`. In
   webpack set `module.parser.javascript.dynamicImportMode` to `'eager'`.
 - With `threads`, the JPEG XL codec starts a worker from a second file. Leave `threads` unset here.
+
+### Choose one function
+
+After version 0.29.0, `purejsimage/tools` also makes each short function on its own. The bundle holds that function and
+the formats that you pass, and no other format of the library.
+
+```js
+import { jpegCodec } from 'purejsimage/codecs/jpeg'
+import { pdfReader } from 'purejsimage/readers/pdf'
+import { createFindCopies } from 'purejsimage/tools'
+
+const findCopies = createFindCopies({ codecs: [jpegCodec], readers: [pdfReader] })
+```
+
+| One file for a browser, minified | JPEG only | Gzip | All formats |
+| --- | ---: | ---: | ---: |
+| `createInspect` for `inspect` | 239 KB | 87 KB | 4.2 MB |
+| `createLocate` for `locate` | 449 KB | 166 KB | 4.5 MB |
+| `createFindCopies` for `findCopies` | 498 KB | 187 KB | 4.5 MB |
+| `createOpenView` for `openView` | 569 KB | 211 KB | 4.5 MB |
+| `createConvert` for `convert` | 686 KB | 260 KB | 4.7 MB |
+
+PDF adds about 185 KB, with the decoders for scans. `createConvert` makes files from a recipe. For steps such as
+`threshold` use `createTools`. The report of `createInspect` names no next command.
+
+For a page that only resizes PNG files, use `createConvert`. Pass a `File` from a file picker to
+`thumbnail`. The result holds the PNG bytes, width and height.
+
+```js
+import { pngCodec } from 'purejsimage/codecs/png'
+import { createConvert } from 'purejsimage/tools'
+
+const convert = createConvert({ codecs: [pngCodec] })
+
+export function thumbnail(file) {
+  return convert(file, { format: 'png', width: 160 })
+}
+```
+
+Both `createConvert` and `createTools` leave out the code for making several outputs at once and
+estimating memory. For those jobs, import `convertMany` or `explainConvert` from `purejsimage/convert`.
 
 ### Make a smaller page
 
@@ -233,8 +274,8 @@ Draw `gray` on a canvas and leave out `createImageLibrary` and `pngCodec` for th
 | --- | ---: | ---: |
 | Reader and canvas | 49 KB | 16 KB |
 | Reader and PNG codec | 268 KB | 95 KB |
-| `createTools` with the reader and the PNG codec | 795 KB | 304 KB |
-| `openImage`, `run` and `convert` from `purejsimage`, all formats | 4.38 MB | 1.50 MB |
+| `createTools` with the reader and the PNG codec | 872 KB | 338 KB |
+| `openImage`, `run` and `convert` from `purejsimage`, all formats | 4.71 MB | 1.64 MB |
 
 ## Compatibility coverage
 

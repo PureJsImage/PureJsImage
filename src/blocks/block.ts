@@ -1,6 +1,7 @@
 import type { ImageKind } from '../engine/types.ts'
 import type { OperationJsonObject } from '../operations/descriptor.ts'
 import type { BlockParameter } from './definitions.ts'
+import type { LoadStep } from './kernels.ts'
 import type { Connect } from './step.ts'
 
 type NumberField = Extract<BlockParameter, { readonly type: 'number' | 'integer' }>
@@ -56,7 +57,7 @@ export interface ColorParameter {
 }
 export interface ListParameter {
   readonly type: 'array'
-  readonly items: 'image' | 'string'
+  readonly items: 'image' | 'string' | NumbersParameter
   readonly minItems: number
   readonly maxItems: number
   readonly description?: string
@@ -104,8 +105,8 @@ export interface BlockDefinition {
   readonly otherNames: readonly string[]
   /** Complete steps for a program that uses the block. Messages about other names show it too. */
   readonly example: readonly OperationJsonObject[]
-  /** Load the loops, when a program uses the block. */
-  readonly load: () => Promise<{ readonly connect: Connect }>
+  /** The loops of a block that is not built in. The built-in ones are in `kernels.ts`. */
+  readonly load?: (builtIn: LoadStep) => Promise<{ readonly connect: Connect }>
 }
 
 /**

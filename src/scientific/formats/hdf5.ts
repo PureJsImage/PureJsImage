@@ -11,6 +11,12 @@ import type { ImageSource, ImageSourceReadOptions } from '../../source.ts'
 import type { SourceIdentity } from '../../source-identity.ts'
 import { getImageSourceIdentity, normalizeSourceIdentity } from '../../source-identity.ts'
 import { inheritImageSourceIdentity, localFileChecks } from '../../source-identity-contract.ts'
+import {
+  littleEndianUint16,
+  littleEndianUint32,
+  littleEndianUnsigned,
+  positiveSafeInteger,
+} from './hdf5-values.ts'
 
 export type Hdf5SuperblockVersion = 0 | 1 | 2 | 3
 export type Hdf5IntegerWidth = 2 | 4 | 8 | 16
@@ -78,13 +84,6 @@ const defaultCacheOptions: ResolvedCacheOptions = Object.freeze({
 })
 const validIntegerWidths: ReadonlySet<number> = new Set([2, 4, 8, 16])
 const defaultSignatureProbeOffsets = 1
-
-const positiveSafeInteger = (name: string, value: number): number => {
-  if (!Number.isSafeInteger(value) || value < 1) {
-    throw invalidInput(`${name} must be a positive safe integer`)
-  }
-  return value
-}
 
 const resolveCacheOptions = (
   options: Readonly<Hdf5MetadataPageCacheOptions>,
@@ -515,29 +514,11 @@ const integerWidth = (value: number, field: string): Hdf5IntegerWidth => {
   throw invalidInput(`HDF5 ${field} width is invalid`)
 }
 
-const littleEndianUnsigned = (bytes: Uint8Array, offset: number, width: number): bigint => {
-  let value = 0n
-  for (let index = width - 1; index >= 0; index -= 1) {
-    value = (value << 8n) | BigInt(bytes[offset + index] ?? 0)
-  }
-  return value
-}
-
 const optionalAddress = (bytes: Uint8Array, offset: number, width: number): bigint | undefined => {
   const value = littleEndianUnsigned(bytes, offset, width)
   const undefinedValue = (1n << BigInt(width * 8)) - 1n
   return value === undefinedValue ? undefined : value
 }
-
-const littleEndianUint16 = (bytes: Uint8Array, offset: number): number =>
-  (bytes[offset] ?? 0) | ((bytes[offset + 1] ?? 0) << 8)
-
-const littleEndianUint32 = (bytes: Uint8Array, offset: number): number =>
-  ((bytes[offset] ?? 0) |
-    ((bytes[offset + 1] ?? 0) << 8) |
-    ((bytes[offset + 2] ?? 0) << 16) |
-    ((bytes[offset + 3] ?? 0) << 24)) >>>
-  0
 
 const rotateLeft = (value: number, bits: number): number =>
   ((value << bits) | (value >>> (32 - bits))) >>> 0

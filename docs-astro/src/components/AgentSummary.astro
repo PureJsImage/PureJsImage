@@ -1,0 +1,122 @@
+---
+import { earlier, find, model, projectLine, tested, testedUrl } from '../data/agent-benchmark.ts'
+
+const right = [
+  ['Common image tools', earlier.share('common')],
+  ['The same tools and PureJsImage', earlier.share('purejsimage')],
+] as const
+const used = [
+  ['Only installed', 'purejsimage'],
+  ['With one line in CLAUDE.md', 'note'],
+  ['With three draft skills', 'skill'],
+] as const
+---
+
+<section class="container agent-test" id="agent-test" aria-labelledby="agent-test-title">
+  <h2 id="agent-test-title">Tested with a coding agent</h2>
+  <p>
+    We gave {model} in Claude Code each task twice with each set of tools. A script checked every
+    answer. PureJsImage was <a href={testedUrl}>build {tested}</a>.
+  </p>
+  <div class="results">
+    <div>
+      <h3>Right answers in {earlier.run.tasks.length} tasks</h3>
+      <p>Web pictures, phone photos and scientific files.</p>
+      <dl>
+        {right.map(([name, share]) => <div>
+          <dt>{name}</dt>
+          <dd><span class="track"><span class="bar" style={`width: ${share}`}></span></span><strong>{share}</strong></dd>
+        </div>)}
+      </dl>
+    </div>
+    <div>
+      <h3>Attempts that ran PureJsImage in {find.run.tasks.length} other tasks</h3>
+      <p>Find, compare and read pictures. The agent chose its own tools.</p>
+      <dl>
+        {used.map(([name, group]) => <div>
+          <dt>{name}</dt>
+          <dd><span class="track"><span class="bar" style={`width: ${find.usedShare(group)}`}></span></span><strong>{find.used(group)}</strong></dd>
+        </div>)}
+      </dl>
+      <p>
+        The answers were about equally good. {find.right('purejsimage')}, {find.right('note')} and{' '}
+        {find.right('skill')} of 40 were right, and {find.right('common')} of 40 with common tools.
+      </p>
+    </div>
+  </div>
+  <p>To use it by default, put this line in the <code>AGENTS.md</code> or <code>CLAUDE.md</code> of your project:</p>
+  <div class="install-pill">
+    <code id="agent-line">{projectLine}</code>
+    <button class="copy-inline" type="button" data-copy="agent-line" aria-label="Copy the line for coding agents">Copy</button>
+  </div>
+  <p><a href="/docs/agents/#skill">Set up your coding agent</a> · <a href="/agent-benchmarks/">All tasks, results and limits</a></p>
+</section>
+
+<style>
+  .agent-test {
+    border-block: 1px solid var(--line);
+    padding-block: 1.6rem;
+  }
+  h2 {
+    font-size: 1.35rem;
+    letter-spacing: -0.03em;
+  }
+  h3 {
+    font-size: 1rem;
+    margin: 0;
+  }
+  p {
+    color: var(--text-soft);
+    margin: 0.4rem 0 0;
+    max-width: 72ch;
+  }
+  .results {
+    display: grid;
+    gap: 1.6rem 3rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin: 1.3rem 0;
+  }
+  dl {
+    display: grid;
+    gap: 0.6rem;
+    margin: 0.8rem 0;
+  }
+  dl div {
+    display: grid;
+    gap: 0.2rem;
+  }
+  dd {
+    align-items: center;
+    display: grid;
+    gap: 0.75rem;
+    grid-template-columns: 1fr 5rem;
+    margin: 0;
+  }
+  .track {
+    background: var(--surface-soft);
+    border-radius: 4px;
+    display: block;
+  }
+  .bar {
+    background: var(--brand);
+    border-radius: 4px;
+    display: block;
+    height: 0.9rem;
+  }
+  .install-pill {
+    margin: 0.6rem 0;
+    max-width: 100%;
+  }
+  .install-pill .copy-inline {
+    flex: none;
+  }
+  @media (max-width: 720px) {
+    .results {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    /* The path has to fit beside the button. */
+    .install-pill {
+      font-size: 12px;
+    }
+  }
+</style>

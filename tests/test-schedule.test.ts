@@ -1,6 +1,5 @@
 import { existsSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { browserShards, ciPlan } from '../scripts/ci-scope.ts'
 import {
   balanceFiles,
   duration,
@@ -43,39 +42,5 @@ describe('test scheduling', () => {
     expect(() => balanceFiles(['a', 'a'], 2, 2)).toThrow(/Duplicate/)
     expect(() => balanceFiles(files, 6, 2)).toThrow(/shards/)
     expect(() => balanceFiles(files, 2, 0)).toThrow(/worker/)
-  })
-
-  it('shares compact photo jobs with the pipeline only when both are selected', () => {
-    const jobs = browserShards(ciPlan([]).matrix, false)
-    expect(jobs).toHaveLength(13)
-    for (const browser of ['chromium', 'firefox', 'webkit']) {
-      expect(jobs.filter((job) => job.browser === browser && job.suite === 'jpegxl')).toEqual([
-        { browser, suite: 'jpegxl', shard: 1, total: 2 },
-        { browser, suite: 'jpegxl', shard: 2, total: 2 },
-      ])
-    }
-    const separate = [
-      { browser: 'webkit', suite: 'photos' },
-      { browser: 'chromium', suite: 'pipeline' },
-    ]
-    expect(browserShards(separate, false)).toEqual(browserShards(separate, true))
-  })
-
-  it('splits compatibility and pipeline but keeps one photo or changed-spec job per browser', () => {
-    const { matrix } = ciPlan([])
-    const jobs = browserShards(matrix, true)
-    expect(jobs).toHaveLength(16)
-    for (const { browser, suite } of matrix) {
-      const total =
-        suite === 'photos' ? 1 : browser === 'webkit' && suite === 'compatibility' ? 3 : 2
-      expect(jobs.filter((j) => j.browser === browser && j.suite === suite)).toEqual(
-        Array.from({ length: total }, (_, i) => ({ browser, suite, shard: i + 1, total })),
-      )
-    }
-    expect(browserShards(ciPlan(['browser-tests/jpegxl-pipeline.pw.ts']).matrix, false)).toEqual([
-      { browser: 'chromium', suite: 'changed', shard: 1, total: 1 },
-      { browser: 'firefox', suite: 'changed', shard: 1, total: 1 },
-      { browser: 'webkit', suite: 'changed', shard: 1, total: 1 },
-    ])
   })
 })

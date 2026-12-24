@@ -6,7 +6,7 @@ import SiteLayout from '../../layouts/SiteLayout.astro'
 
 const title = 'The two wrong answers in our coding agent benchmark'
 const description =
-  'Claude Code got 16 more answers right with PureJsImage installed. Both wrong answers came from one image. Reproduce the bug with a 32-pixel file.'
+  'Our coding agent added up the pixels of one detector image. Two totals were wrong because of our reader. Reproduce the bug with a 32-pixel file.'
 const repo = 'https://github.com/PureJsImage/PureJsImage'
 // Keep the reproduction on the version used for these trials as the site advances.
 const testedVersion = '0.29.0'
@@ -53,6 +53,7 @@ await check()`
     <div class="container docs-layout">
       <nav class="side-nav" aria-label="Coding agent benchmark"><div class="nav-group">
         <strong>On this page</strong>
+        <a href="#correction">Correction</a>
         <a href="#results">All 240 attempts</a>
         <a href="#plate">One detector image</a>
         <a href="#reproduce">Try it on 32 pixels</a>
@@ -60,10 +61,13 @@ await check()`
         <a href="#next">The next experiment</a>
       </div></nav>
       <article class="content">
+        <div class="callout" id="correction">
+          <strong>Correction, December 23, 2026.</strong> The numbers of the 240 attempts below are out of date. Our test box removed text such as <code>{'${name}'}</code> from the scripts of the agents, in 71 of the 120 attempts with common tools and in 67 of the 120 with PureJsImage. We fixed the box and ran all 40 tasks again. With common tools 63 of 80 answers were right, and with PureJsImage {testedVersion} 76 of 80. <a href="/agent-benchmarks/#earlier">See the repaired results</a>. The reader bug in this post is real. Both new attempts with {testedVersion} gave a wrong total for this image again.
+        </div>
         <section id="results">
           <h2>What happens if we just install the package?</h2>
           <p>When you ask a coding agent to convert a folder of phone photos or measure something in a microscope image, does it help to have PureJsImage sitting in <code>node_modules</code>?</p>
-          <p>On December 22 we gave Claude Sonnet 5.6 in Claude Code 40 image tasks. We ran each task three times in each of two environments. Both had Node.js, Sharp, Jimp and other image tools. One also had PureJsImage {testedVersion}. Each attempt started fresh, offline. We pointed the agent at the installed packages and let it choose.</p>
+          <p>On December 22 we gave Claude Sonnet 5.6 in Claude Code 40 image tasks. We ran each task three times in each of two environments. Both had Node.js, Sharp, Jimp and other image tools. One also had PureJsImage {testedVersion}. Each attempt started fresh, offline. We pointed the agent at the installed packages and let it choose. The table shows what we measured then.</p>
           <TableWrap>
             <table>
               <thead><tr><th scope="col">Result</th><th scope="col">Common tools</th><th scope="col">Same tools plus PureJsImage</th></tr></thead>

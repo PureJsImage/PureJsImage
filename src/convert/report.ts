@@ -1,5 +1,5 @@
 import type { ImageMetadata } from '../codec.ts'
-import type { Change, ChangeCode, PictureFormat } from '../programs/types.ts'
+import type { Change, ChangeCode, OutputOptions, PictureFormat } from '../programs/types.ts'
 import type { Held } from './metadata.ts'
 import type { SeenRows } from './rows.ts'
 import type { Box } from './size.ts'
@@ -13,23 +13,11 @@ export const dimensions = ({ width, height }: { width: number; height: number })
   `${count(width)} x ${count(height)}`
 
 const names: Readonly<Record<string, string>> = {
-  jpeg: 'JPEG',
-  png: 'PNG',
   webp: 'WebP',
-  avif: 'AVIF',
-  gif: 'GIF',
-  tiff: 'TIFF',
   'ome-tiff': 'OME-TIFF',
   'ome-zarr': 'OME-Zarr',
-  bmp: 'BMP',
-  ico: 'ICO',
-  jp2: 'JPEG 2000',
-  jpegxl: 'JPEG XL',
-  heif: 'HEIF',
   hdr: 'Radiance HDR',
   netpbm: 'Netpbm',
-  tga: 'TGA',
-  qoi: 'QOI',
 }
 /** Readers of scientific files give a name that is written out already. */
 export const formatName = (format: string) =>
@@ -49,11 +37,25 @@ export function extraPictures({ format, auxiliaryImages = 0 }: ImageMetadata): C
   return [change('PICTURES_DROPPED', message)]
 }
 
-/** Transparency that the format cannot hold. */
-export function alphaChanges(seen: SeenRows, format: PictureFormat, background: string): Change[] {
-  if (seen.transparent && format === 'jpeg')
+export function outputLine(
+  {
+    format = 'png',
+    quality,
+    lossless,
+  }: Pick<OutputOptions, 'quality' | 'lossless'> & { readonly format?: string },
+  size: Box,
+  length: number,
+  planes?: number,
+  frames?: number,
+) {
+  return `${formatName(format)}, ${dimensions(size)} pixels${planes ? `, ${count(planes)} planes` : ''}, ${count(length)} bytes${quality === undefined ? '' : `, quality ${quality}`}${lossless ? ', lossless' : ''}${frames ? `, ${count(frames)} frames` : ''}.`
+}
+
+/** Transparency lost when filling pixels or writing a GIF. */
+export function alphaChanges(seen: SeenRows, format: PictureFormat, background?: string): Change[] {
+  if (seen.transparent && (background || format === 'jpeg'))
     return [
-      change('ALPHA_FLATTENED', `JPEG has no transparency. It was filled with ${background}.`),
+      change('ALPHA_FLATTENED', `Transparent parts were filled with ${background ?? '#ffffff'}.`),
     ]
   return seen.partial && format === 'gif'
     ? [
@@ -65,12 +67,12 @@ export function alphaChanges(seen: SeenRows, format: PictureFormat, background: 
     : []
 }
 
-export const blankChanges = ({ blank, empty }: SeenRows): Change[] =>
+export const blankChanges = ({ blank, empty }: SeenRows, filled = false): Change[] =>
   blank
     ? [
         change(
           'BLANK_OUTPUT',
-          empty ? 'Every pixel is transparent.' : 'Every pixel has the same color.',
+          empty && !filled ? 'Every pixel is transparent.' : 'Every pixel has the same color.',
         ),
       ]
     : []
@@ -103,7 +105,11 @@ export function limitChanges({
 export const framesChange = (frames: number, frame: number) =>
   change('FRAMES_DROPPED', `The file has ${count(frames)} frames. The output holds frame ${frame}.`)
 
-export function metadataChanges({ exif, icc, xmp, position }: Held): Change[] {
+export function metadataChanges(
+  { exif, icc, xmp, position }: Held,
+  /** Were the colors converted? Adding the old profile again would change them. */
+  srgb = false,
+): Change[] {
   const dropped = [
     ...(exif ? ['EXIF'] : []),
     ...(position ? ['the GPS position'] : []),
@@ -116,7 +122,14 @@ export function metadataChanges({ exif, icc, xmp, position }: Held): Change[] {
     ...(xmp === undefined ? ['XMP'] : []),
   ]
   return [
-    ...(dropped.length ? [change('METADATA_DROPPED', `Left out ${listed(dropped)}.`)] : []),
+    ...(dropped.length
+      ? [
+          change(
+            'METADATA_DROPPED',
+            `Left out ${listed(dropped)}.${icc && srgb ? ' The colors are sRGB now and need no profile.' : ''}`,
+          ),
+        ]
+      : []),
     ...(open.length
       ? [
           change(

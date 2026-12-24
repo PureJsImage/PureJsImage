@@ -335,7 +335,7 @@ const srgbEncodeLut = (): Uint8Array => {
   return cachedSrgbEncodeLut
 }
 
-const multiply3x3 = (left: Float64Array, right: Float64Array): Float64Array => {
+export const multiply3x3 = (left: Float64Array, right: Float64Array): Float64Array => {
   const output = new Float64Array(9)
   for (let row = 0; row < 3; row += 1) {
     for (let column = 0; column < 3; column += 1) {
@@ -348,7 +348,7 @@ const multiply3x3 = (left: Float64Array, right: Float64Array): Float64Array => {
   return output
 }
 
-const multiplyMatrixVector = (
+export const multiplyMatrixVector = (
   matrix: Float64Array,
   vector: readonly [number, number, number],
 ): readonly [number, number, number] => [
@@ -357,7 +357,7 @@ const multiplyMatrixVector = (
   (matrix[6] ?? 0) * vector[0] + (matrix[7] ?? 0) * vector[1] + (matrix[8] ?? 0) * vector[2],
 ]
 
-const inverse3x3 = (matrix: Float64Array): Float64Array => {
+export const inverse3x3 = (matrix: Float64Array): Float64Array => {
   const a = matrix[0] ?? 0
   const b = matrix[1] ?? 0
   const c = matrix[2] ?? 0
@@ -773,6 +773,13 @@ const chromaticityMatrix = (chromaticities: RgbChromaticities): Float64Array => 
     green[2] * scales[1],
     blue[2] * scales[2],
   )
+  return adaptedSrgbMatrix(sourceToXyz, white)
+}
+
+export const adaptedSrgbMatrix = (
+  sourceToXyz: Float64Array,
+  white: readonly [number, number, number],
+) => {
   const bradford = Float64Array.of(
     0.8951,
     0.2664,

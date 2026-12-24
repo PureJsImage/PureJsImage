@@ -82,7 +82,7 @@ export interface EngineImage extends ImageShape {
   /** Must be finished before the first tile. */
   readonly values: readonly EngineValue[]
   /** An empty area skips this input and supplies an empty tile. */
-  needs(area: Area, input: number): Area
+  needs(area: Area, input: number, values?: readonly unknown[]): Area
   compute(
     area: Area,
     inputs: readonly Tile[],

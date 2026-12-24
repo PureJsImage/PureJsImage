@@ -2,7 +2,7 @@ import {
   type DecoderOptions,
   type ImageCodec,
   type MetadataPreservationOptions,
-  sourceFacts,
+  withFacts,
 } from '../codec.ts'
 import type { ImageLimitOptions, ImageLimits } from '../limits.ts'
 import type { ImageInput, ImageSource } from '../source.ts'
@@ -41,44 +41,66 @@ export const inspectJpegXlStructure = async (
  * use. Registering this codec, for example through `allCodecs`, then costs little memory when no
  * JPEG XL image is decoded or encoded.
  */
-export const jpegxlCodec: ImageCodec = Object.freeze({
-  format: 'jpegxl',
-  mimeTypes: ['image/jxl'],
-  minimumBytes: jpegXlRawSignature.byteLength,
-  selection: { frames: true, resolutionLevels: false },
-  encoderPixelFormats: [
-    'gray8',
-    'gray16',
-    'rgb8',
-    'rgb16',
-    'rgba8',
-    'rgba16',
-    'grayf32',
-    'rgbf32',
-    'rgbaf32',
-    'gray32',
-    'rgb32',
-  ] as const,
-  acceptsColorSemantics: acceptsJpegXlFloatColorSemantics,
-  detect(header: Uint8Array): boolean {
-    return startsWith(header, jpegXlRawSignature) || startsWith(header, jpegXlContainerSignature)
-  },
-  async metadata(source: ImageSource, limits: ImageLimits, options: Readonly<DecoderOptions> = {}) {
-    const { readJpegXlCodecMetadata } = await import('./jpegxl-codec-decoder.ts')
-    return readJpegXlCodecMetadata(source, limits, options)
-  },
-  async preservedMetadata(
-    source: ImageSource,
-    limits: ImageLimits,
-    options: Readonly<MetadataPreservationOptions> = { exif: true, icc: true },
-  ) {
-    const { preserveJpegXlCodecMetadata } = await import('./jpegxl-codec-decoder.ts')
-    return preserveJpegXlCodecMetadata(source, limits, options)
-  },
-  [sourceFacts]: {
-    picture: async (source: ImageSource, limits: ImageLimits, options: Readonly<DecoderOptions>) =>
-      (await import('../inspect/jpegxl.ts')).jpegXlMetadata(source, { limits, ...options }),
-  },
-  createDecoder: createJpegXlDecoder,
-  createEncoder: createJpegXlEncoder,
-})
+export const jpegxlCodec: ImageCodec = /* @__PURE__ */ Object.freeze(
+  /* @__PURE__ */ withFacts(
+    {
+      name: 'JPEG XL',
+      limitMessage: (message: string) =>
+        message.includes('maxCodestreamBytes')
+          ? 'The JPEG XL codestream exceeds 256 MiB. Use a smaller file or the JPEG XL API with an explicit maxCodestreamBytes.'
+          : undefined,
+      separateDecoderBudget: true,
+      normalizeDepth: true,
+      deepColor: true,
+      picture: async (
+        source: ImageSource,
+        limits: ImageLimits,
+        options: Readonly<DecoderOptions>,
+      ) => (await import('./jpegxl-picture.ts')).jpegXlMetadata(source, { limits, ...options }),
+    },
+    {
+      format: 'jpegxl',
+      mimeTypes: ['image/jxl'],
+      // The length of the short signature, as a number that lets bundlers leave out this codec.
+      minimumBytes: 2,
+      selection: { frames: true, resolutionLevels: false },
+      encoderPixelFormats: [
+        'gray8',
+        'gray16',
+        'rgb8',
+        'rgb16',
+        'rgba8',
+        'rgba16',
+        'grayf32',
+        'rgbf32',
+        'rgbaf32',
+        'gray32',
+        'rgb32',
+      ] as const,
+      acceptsColorSemantics: acceptsJpegXlFloatColorSemantics,
+      detect(header: Uint8Array): boolean {
+        return (
+          startsWith(header, jpegXlRawSignature) || startsWith(header, jpegXlContainerSignature)
+        )
+      },
+      async metadata(
+        source: ImageSource,
+        limits: ImageLimits,
+        options: Readonly<DecoderOptions> = {},
+      ) {
+        const { readJpegXlCodecMetadata } = await import('./jpegxl-codec-decoder.ts')
+        return readJpegXlCodecMetadata(source, limits, options)
+      },
+      async preservedMetadata(
+        source: ImageSource,
+        limits: ImageLimits,
+        options: Readonly<MetadataPreservationOptions> = { exif: true, icc: true },
+      ) {
+        const { preserveJpegXlCodecMetadata } = await import('./jpegxl-codec-decoder.ts')
+        return preserveJpegXlCodecMetadata(source, limits, options)
+      },
+      createDecoder: createJpegXlDecoder,
+      createEncoder: createJpegXlEncoder,
+    },
+  ),
+)

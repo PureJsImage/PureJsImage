@@ -1,5 +1,8 @@
+import { throwIfAborted } from '../abort.ts'
 import { invalidInput, unsupportedOperation } from '../errors.ts'
 import type { PixelBlock } from '../pixel.ts'
+import { atOnce, inTurns, Turns } from '../turns.ts'
+import type { HtDecoder } from './jpeg2000-ht.ts'
 import type {
   ComponentSpec,
   Jp2DisplayLayout,
@@ -43,7 +46,8 @@ export const quantStep = (
   return step
 }
 
-const decodeBand = (
+/** One step for each code block. */
+function* decodeBand(
   codestream: Uint8Array,
   target: Float32Array,
   levelWidth: number,
@@ -57,13 +61,48 @@ const decodeBand = (
   roiShift: number,
   segmentationSymbols: boolean,
   verticalCausal: boolean,
-): void => {
+  ht: HtDecoder | undefined,
+): Generator<undefined, void> {
   const bandWidth = band.x1 - band.x0
   const horizontalHigh = band.type === 'HL' || band.type === 'HH' ? 1 - (levelX0 & 1) : levelX0 & 1
   const verticalHigh =
     (band.type === 'LH' || band.type === 'HH' ? 1 - (levelY0 & 1) : levelY0 & 1) * levelWidth
-  for (const block of band.blocks) {
+  for (const block of band.blocks ?? []) {
     if (block.chunks.length === 0) continue
+    yield
+    if (ht) {
+      const width = block.clippedX1 - block.clippedX0
+      const height = block.clippedY1 - block.clippedY0
+      const plane = ht.decode(
+        block.chunks,
+        width,
+        height,
+        // A one-bit LL band can have a zero exponent and one guard bit.
+        Math.max(1, magnitudeBits),
+        block.zeroBitPlanes,
+        verticalCausal,
+      )
+      const scale = 2 ** plane
+      const roiScale = 2 ** roiShift
+      const bias = reversible && !plane ? 0 : 0.5
+      const stride = band.type === 'LL' ? 1 : 2
+      const base =
+        (block.clippedX0 - band.x0 + (block.clippedY0 - band.y0) * levelWidth) * stride +
+        (stride === 1 ? 0 : horizontalHigh + verticalHigh)
+      let pos = 0
+      for (let y = 0; y < height; y++) {
+        let out = base + y * levelWidth * stride
+        for (let x = 0; x < width; x++, out += stride) {
+          const m = ht.samples[pos++] ?? 0
+          if (!m) continue
+          const midpoint = ht.onlyPropagation && Math.abs(m) > 1 ? 0 : bias
+          let value = (m > 0 ? m + midpoint : m - midpoint) * scale
+          if (roiShift && Math.abs(value) >= roiScale) value /= roiScale
+          target[out] = value * delta
+        }
+      }
+      continue
+    }
     let byteLength = 0
     let codingPasses = 0
     for (const chunk of block.chunks) {
@@ -83,7 +122,7 @@ const decodeBand = (
       data: encoded,
       width: blockWidth,
       height: blockHeight,
-      band: block.band,
+      band: band.type,
       zeroBitPlanes: block.zeroBitPlanes,
       codingPasses,
       resetContexts,
@@ -126,28 +165,40 @@ const decodeBand = (
   }
 }
 
-const reconstructComponent = (
+function* reconstructComponent(
   codestream: Uint8Array,
   tile: Tile,
   componentIndex: number,
   specification: ComponentSpec,
   scaleDenominator: number,
-): ReconstructedComponent => {
+  Ht: ParsedCodestream['Ht'],
+): Generator<undefined, ReconstructedComponent> {
   const component = tile.components[componentIndex]
   if (!component) throw invalidInput('JPEG 2000 tile component is missing')
   const requestedReduction = Math.log2(scaleDenominator)
   const selectedLevel = Math.max(0, component.style.decompositionLevels - requestedReduction)
   const componentScale = 2 ** (component.style.decompositionLevels - selectedLevel)
   const levels: Jpeg2000ResolutionCoefficients[] = []
-  let sequentialStep = 0
+  if (component.style.ht && !Ht)
+    throw unsupportedOperation(
+      'HTJ2K tiles are read from JP2, JPH, raw stream and DICOM files, and not inside this kind of file.',
+    )
+  // A file can have many small tiles without any data. They need no decoder.
+  const ht =
+    component.style.ht &&
+    Ht &&
+    component.resolutions.some(({ bands }) => bands.some(({ blocks }) => blocks))
+      ? new Ht(codestream)
+      : undefined
   for (const resolution of component.resolutions) {
+    let sequentialStep = Math.max(0, 3 * resolution.level - 2)
     const width = resolution.x1 - resolution.x0
     const height = resolution.y1 - resolution.y0
     if (resolution.level > selectedLevel) break
     const values = new Float32Array(width * height)
     for (const band of resolution.bands) {
       const step = quantStep(component.quantization, sequentialStep, resolution.level)
-      if (component.quantization.style !== 1) sequentialStep += 1
+      sequentialStep += 1
       const delta = component.style.reversible
         ? 1
         : 2 ** (specification.precision + gainLog2(band.type) - step.exponent) *
@@ -159,7 +210,7 @@ const reconstructComponent = (
           `JPEG 2000 coefficient magnitude ${codedMagnitudeBits} is unsupported`,
         )
       }
-      decodeBand(
+      yield* decodeBand(
         codestream,
         values,
         width,
@@ -173,10 +224,12 @@ const reconstructComponent = (
         component.roiShift,
         component.style.segmentationSymbols,
         component.style.verticalCausal,
+        ht,
       )
     }
     levels.push({ x0: resolution.x0, y0: resolution.y0, width, height, values })
   }
+  yield
   const reconstructed = inverseJpeg2000Wavelet(levels, component.style.reversible)
   return {
     x0: reconstructed.x0,
@@ -217,7 +270,8 @@ export const nativeGraySample = (value: number, { precision, signed }: Component
 }
 
 const normalizedSample = (value: number, specification: ComponentSpec, white: number): number => {
-  const shifted = specification.signed ? value : value + 2 ** (specification.precision - 1)
+  // Both signed and level-shifted unsigned coefficients are centered on zero.
+  const shifted = value + 2 ** (specification.precision - 1)
   const maximum = 2 ** specification.precision - 1
   return clampTo(white, (shifted * white) / maximum)
 }
@@ -276,15 +330,25 @@ interface ReconstructedTile {
   readonly components: readonly ReconstructedComponent[]
 }
 
-export const reconstructTile = (
+/** Decode one tile. Run it with `inTurns` where a caller can cancel. */
+export function* tileSteps(
   codestream: Uint8Array,
   parsed: ParsedCodestream,
   tile: Tile,
   scaleDenominator: number,
-): ReconstructedTile => {
-  const components = parsed.size.components.map((specification, index) =>
-    reconstructComponent(codestream, tile, index, specification, scaleDenominator),
-  )
+): Generator<undefined, ReconstructedTile> {
+  const components: ReconstructedComponent[] = []
+  for (const [index, specification] of parsed.size.components.entries())
+    components.push(
+      yield* reconstructComponent(
+        codestream,
+        tile,
+        index,
+        specification,
+        scaleDenominator,
+        parsed.Ht,
+      ),
+    )
   if (tile.style.transformComponents) {
     const first = parsed.size.components[0]
     if (!first || components.length < 3) {
@@ -308,6 +372,13 @@ export const reconstructTile = (
   return { tile, components }
 }
 
+export const reconstructTile = (
+  codestream: Uint8Array,
+  parsed: ParsedCodestream,
+  tile: Tile,
+  scaleDenominator: number,
+): ReconstructedTile => atOnce(tileSteps(codestream, parsed, tile, scaleDenominator))
+
 const transformedColorAt = (
   parsed: ParsedCodestream,
   rendered: ReconstructedTile,
@@ -327,7 +398,7 @@ const transformedColorAt = (
   const y = componentValueAt(first, specification, referenceX, referenceY)
   const u = componentValueAt(second, secondSpec, referenceX, referenceY)
   const v = componentValueAt(third, thirdSpec, referenceX, referenceY)
-  const offset = specification.signed ? 0 : 2 ** (specification.precision - 1)
+  const offset = 2 ** (specification.precision - 1)
   const maximum = 2 ** specification.precision - 1
   if (rendered.tile.style.reversible) {
     const green = y + offset - Math.floor((u + v) / 4)
@@ -431,6 +502,13 @@ const writeRenderedPixel = (
       red = first + 1.402 * v
       green = first - 0.344136 * u - 0.714136 * v
       blue = first + 1.772 * u
+    } else if (container.colorSpace === 'sycc' && rendered.tile.style.ht) {
+      // OpenJPEG truncates each chroma correction before adding luminance.
+      const u = second - 128
+      const v = third - 128
+      red = first + Math.trunc(1.402 * v)
+      green = first + Math.trunc(-0.344 * u - 0.714 * v)
+      blue = first + Math.trunc(1.772 * u)
     } else if (container.colorSpace === 'sycc') {
       red = first + (ycbcrTables.redFromCr[third] ?? 0)
       green =
@@ -485,6 +563,100 @@ const writeRenderedPixel = (
   if (layout.outputChannels === 4) output[target + 3] = alpha
 }
 
+/**
+ * The planes of a tile whose pixels need no palette, alpha or YCbCr step and have one sample each.
+ * Most files are like this, and their rows need no decision for each pixel.
+ */
+const plainPlanes = (
+  parsed: ParsedCodestream,
+  container: Jp2Header,
+  layout: Jp2DisplayLayout,
+  { tile, components }: ReconstructedTile,
+  scaleDenominator: number,
+): { readonly values: Float32Array; readonly precision: number }[] | undefined => {
+  const { outputChannels, colorChannels } = layout
+  if (layout.white !== 255 || layout.nativeGrayBytes || layout.alphaChannel !== undefined) return
+  if (outputChannels !== 1 && (outputChannels !== 3 || container.colorSpace === 'sycc')) return
+  if (outputChannels === 3 && container.colorSpace === 'gray') return
+  const x0 = Math.ceil(tile.x0 / scaleDenominator)
+  const y0 = Math.ceil(tile.y0 / scaleDenominator)
+  const width = Math.ceil(tile.x1 / scaleDenominator) - x0
+  const height = Math.ceil(tile.y1 / scaleDenominator) - y0
+  const planes = []
+  for (let index = 0; index < outputChannels; index += 1) {
+    const mapping = container.channelMappings[colorChannels[index] ?? index]
+    if (!mapping || mapping.paletteColumn !== undefined) return
+    if (outputChannels === 3 && tile.style.transformComponents && mapping.component !== index)
+      return
+    const plane = components[mapping.component]
+    const specification = parsed.size.components[mapping.component]
+    if (
+      !plane ||
+      !specification ||
+      specification.xSampling !== 1 ||
+      specification.ySampling !== 1 ||
+      plane.scale !== scaleDenominator ||
+      plane.x0 !== x0 ||
+      plane.y0 !== y0 ||
+      plane.width !== width ||
+      plane.height !== height
+    )
+      return
+    planes.push({ values: plane.values, precision: specification.precision })
+  }
+  return planes
+}
+
+// The clamped view limits each rounded sample to 0 through 255.
+const writePlane = (
+  output: Uint8ClampedArray,
+  target: number,
+  channels: number,
+  { values, precision }: { readonly values: Float32Array; readonly precision: number },
+  from: number,
+  count: number,
+): void => {
+  const offset = 2 ** (precision - 1)
+  const maximum = 2 ** precision - 1
+  for (let x = from; x < from + count; x += 1, target += channels)
+    output[target] = Math.round(((Number(values[x]) + offset) * 255) / maximum)
+}
+
+const writeTransformedColors = (
+  output: Uint8ClampedArray,
+  target: number,
+  first: Float32Array,
+  second: Float32Array,
+  third: Float32Array,
+  precision: number,
+  reversible: boolean,
+  from: number,
+  count: number,
+): void => {
+  const offset = 2 ** (precision - 1)
+  const maximum = 2 ** precision - 1
+  const end = from + count
+  if (reversible) {
+    for (let x = from; x < end; x += 1, target += 3) {
+      const u = Number(second[x])
+      const v = Number(third[x])
+      const green = Number(first[x]) + offset - Math.floor((u + v) / 4)
+      output[target] = Math.round(((green + v) * 255) / maximum)
+      output[target + 1] = Math.round((green * 255) / maximum)
+      output[target + 2] = Math.round(((green + u) * 255) / maximum)
+    }
+    return
+  }
+  for (let x = from; x < end; x += 1, target += 3) {
+    const luminance = Number(first[x]) + offset
+    const u = Number(second[x])
+    const v = Number(third[x])
+    output[target] = Math.round(((luminance + 1.402 * v) * 255) / maximum)
+    output[target + 1] = Math.round(((luminance - 0.34413 * u - 0.71414 * v) * 255) / maximum)
+    output[target + 2] = Math.round(((luminance + 1.772 * u) * 255) / maximum)
+  }
+}
+
 export const reconstructPixelBlocks = async function* (
   codestream: Uint8Array,
   parsed: ParsedCodestream,
@@ -497,13 +669,20 @@ export const reconstructPixelBlocks = async function* (
   },
   scaleDenominator: 1 | 2 | 4 | 8,
   layout: Jp2DisplayLayout,
+  signal?: AbortSignal,
 ): AsyncGenerator<PixelBlock> {
   const pixelBytes =
     layout.nativeGrayBytes ?? layout.outputChannels * (layout.white === 65535 ? 2 : 1)
+  // Wavelet samples lie on the reference grid. Round each boundary before
+  // subtracting the reduced origin, including at the last partial tile.
+  const left = Math.ceil(parsed.size.xOrigin / scaleDenominator)
+  const top = Math.ceil(parsed.size.yOrigin / scaleDenominator)
   const regionEndX = region.x + region.width
   const regionEndY = region.y + region.height
+  const turns = new Turns(signal)
   let tileIndex = 0
   while (tileIndex < parsed.tiles.length) {
+    throwIfAborted(signal)
     const firstTile = parsed.tiles[tileIndex]
     if (!firstTile) throw invalidInput('JPEG 2000 tile row is missing')
     const rowY0 = firstTile.y0
@@ -515,32 +694,67 @@ export const reconstructPixelBlocks = async function* (
       rowTiles.push(tile)
       tileIndex += 1
     }
-    const outputRowY0 = Math.ceil((rowY0 - parsed.size.yOrigin) / scaleDenominator)
-    const outputRowY1 = Math.ceil((rowY1 - parsed.size.yOrigin) / scaleDenominator)
+    const outputRowY0 = Math.ceil(rowY0 / scaleDenominator) - top
+    const outputRowY1 = Math.ceil(rowY1 / scaleDenominator) - top
     const rowStart = Math.max(region.y, outputRowY0)
     const rowEnd = Math.min(regionEndY, outputRowY1)
     if (rowStart >= rowEnd) continue
-    const renderedTiles = rowTiles
-      .filter((tile) => {
-        const x0 = Math.ceil((tile.x0 - parsed.size.xOrigin) / scaleDenominator)
-        const x1 = Math.ceil((tile.x1 - parsed.size.xOrigin) / scaleDenominator)
-        return x0 < regionEndX && x1 > region.x
-      })
-      .map((tile) => reconstructTile(codestream, parsed, tile, scaleDenominator))
+    const renderedTiles = await inTurns(
+      (function* () {
+        const result = []
+        for (const tile of rowTiles) {
+          const x0 = Math.ceil(tile.x0 / scaleDenominator) - left
+          const x1 = Math.ceil(tile.x1 / scaleDenominator) - left
+          if (x0 >= regionEndX || x1 <= region.x) continue
+          yield
+          const rendered = yield* tileSteps(codestream, parsed, tile, scaleDenominator)
+          const plain = plainPlanes(parsed, container, layout, rendered, scaleDenominator)
+          result.push({ rendered, plain })
+        }
+        return result
+      })(),
+      turns,
+    )
     for (let outputY = rowStart; outputY < rowEnd; outputY += blockRows) {
+      if (turns.due) await turns.next()
+      throwIfAborted(signal)
       const rows = Math.min(blockRows, rowEnd - outputY)
       const stride = region.width * pixelBytes
       const data = new Uint8Array(stride * rows)
-      for (const rendered of renderedTiles) {
-        const tileX0 = Math.ceil((rendered.tile.x0 - parsed.size.xOrigin) / scaleDenominator)
-        const tileX1 = Math.ceil((rendered.tile.x1 - parsed.size.xOrigin) / scaleDenominator)
+      const clamped = new Uint8ClampedArray(data.buffer)
+      for (const { rendered, plain } of renderedTiles) {
+        const tileX0 = Math.ceil(rendered.tile.x0 / scaleDenominator) - left
+        const tileX1 = Math.ceil(rendered.tile.x1 / scaleDenominator) - left
         const outputX0 = Math.max(region.x, tileX0)
         const outputX1 = Math.min(regionEndX, tileX1)
         for (let localY = 0; localY < rows; localY += 1) {
           const scaledY = outputY + localY
-          const referenceY = parsed.size.yOrigin + scaledY * scaleDenominator
+          if (plain) {
+            const [first, second, third] = plain
+            const { reversible, transformComponents } = rendered.tile.style
+            const from = (scaledY - outputRowY0) * (tileX1 - tileX0) + outputX0 - tileX0
+            const target = localY * stride + (outputX0 - region.x) * pixelBytes
+            const count = outputX1 - outputX0
+            if (transformComponents && first && second && third)
+              writeTransformedColors(
+                clamped,
+                target,
+                first.values,
+                second.values,
+                third.values,
+                first.precision,
+                reversible,
+                from,
+                count,
+              )
+            else
+              for (const [channel, plane] of plain.entries())
+                writePlane(clamped, target + channel, pixelBytes, plane, from, count)
+            continue
+          }
+          const referenceY = (top + scaledY) * scaleDenominator
           for (let scaledX = outputX0; scaledX < outputX1; scaledX += 1) {
-            const referenceX = parsed.size.xOrigin + scaledX * scaleDenominator
+            const referenceX = (left + scaledX) * scaleDenominator
             const target = localY * stride + (scaledX - region.x) * pixelBytes
             writeRenderedPixel(
               data,

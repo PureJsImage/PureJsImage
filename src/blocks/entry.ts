@@ -2,7 +2,15 @@ import { invalidInput } from '../errors.ts'
 import type { SelectionOptions } from '../inspect/selection.ts'
 import type { InspectionLimits, InspectionOptions } from '../inspect/types.ts'
 import { normalizeOperationJsonObject } from '../json-value.ts'
+import {
+  chosenPicture,
+  type DrawnPage,
+  isDrawnPage,
+  type PictureInput,
+  splitPicture,
+} from '../picture.ts'
 import type { Program } from '../programs/types.ts'
+import type { ImageInput } from '../source.ts'
 import type { OpenInput } from '../view/open-file.ts'
 import { createOpening, defined, isChain, type Opening } from './chain.ts'
 import { type Block, checkKeys } from './definitions.ts'
@@ -24,11 +32,13 @@ export interface KeepOptions {
 
 /** What to read from the file. */
 export interface OpenOptions
-  extends Omit<InspectionOptions, 'dataset'>,
+  extends Omit<InspectionOptions, 'dataset' | 'page'>,
     OpenSelection,
     KeepOptions {}
 
-export interface RunOptions<Source> extends Omit<InspectionOptions, 'dataset'>, KeepOptions {
+export interface RunOptions<Source>
+  extends Omit<InspectionOptions, 'dataset' | 'page'>,
+    KeepOptions {
   /** The other files that the program names in "open.file". */
   readonly inputs?: Readonly<Record<string, Source>>
   /** The custom blocks that the program names. */
@@ -54,7 +64,7 @@ const isObject = (value: unknown): value is object => typeof value === 'object' 
  * The options that belong to a call and not to a program. A result can be asked for much later, so
  * changes to the objects of the caller must not reach it. Image data is shared, not copied.
  */
-function inputOf(options: InspectionOptions & KeepOptions) {
+export function inputOf(options: InspectionOptions & KeepOptions) {
   const { name, companions, limits, signal, cacheBytes: keep } = options
   if (name !== undefined && (typeof name !== 'string' || !name))
     throw invalidInput('Set "name" to the file name, such as "scan.tif".')
@@ -88,7 +98,7 @@ function inputOf(options: InspectionOptions & KeepOptions) {
   }
 }
 
-function checkedOpen(value: object) {
+export function checkedOpen(value: object) {
   if ('file' in value)
     throw invalidInput('"file" belongs to a second image. Pass the first image as the input.')
   checkKeys(value, selection, 'open field')
@@ -101,25 +111,34 @@ function checkedOpen(value: object) {
  * also choose the tile size.
  */
 export function createEntry<Source>(
-  resolve: (input: Source | URL, options: SelectionOptions) => ReturnType<Input['resolve']>,
+  resolve: (
+    input: Source | URL | ImageInput,
+    options: SelectionOptions,
+  ) => ReturnType<Input['resolve']>,
   platform: Input['platform'],
   loadHost: () => Promise<typeof import('./host.ts')>,
   disk?: OpenInput['disk'],
   tileSize?: number,
+  pathInput?: (path: string) => Source,
 ) {
   /** One `resolve` stands for one file, however often a program names it. */
-  function fileOf(source: Source | URL, what: string): FileInput {
+  function fileOf(source: DrawnPage | Source | URL | ImageInput, what: string): FileInput {
     if (isChain(source))
       throw invalidInput(
         `This is an image that is open already. Use its methods, or pass the file as ${what}.`,
       )
     if (source === undefined || source === null) throw invalidInput(`Pass a file as ${what}.`)
     const input = source instanceof URL ? new URL(source.href) : source
-    return { resolve: (options) => resolve(input, options) }
+    return {
+      resolve: async (options) =>
+        isDrawnPage(input)
+          ? { input: (await import('../inspect/drawn-page.ts')).pageInput(input), options }
+          : resolve(input, options),
+    }
   }
 
   function start(
-    source: Source | URL,
+    source: DrawnPage | Source | URL,
     options: InspectionOptions & KeepOptions,
     open: ReturnType<typeof checkedOpen>,
     program: Pick<Parameters<typeof createOpening>[0], 'steps' | 'blocks' | 'inputs' | 'outputs'>,
@@ -142,20 +161,44 @@ export function createEntry<Source>(
     return createOpening({
       host,
       file: { resolve, select: file },
+      other(value) {
+        const { file, options } = splitPicture<DrawnPage | ImageInput | string | URL, OpenOptions>(
+          value,
+          {},
+        )
+        const source = typeof file === 'string' ? pathInput?.(file) : file
+        if (source === undefined) throw invalidInput('Pass bytes, a File or a URL in the browser.')
+        return {
+          file: fileOf(source, 'with'),
+          open: normalizeOperationJsonObject(checkedOpen(options)),
+          steps: [],
+        }
+      },
       open: normalizeOperationJsonObject(open),
       ...program,
     })
   }
 
   return {
-    openImage(source: Source | URL, options: OpenOptions = {}): Opening {
+    openImage(input: PictureInput<DrawnPage | Source | URL>, given: OpenOptions = {}): Opening {
+      const { file: source, options } = splitPicture<DrawnPage | Source | URL, OpenOptions>(
+        input,
+        given,
+      )
       if (!isObject(options)) throw invalidInput('Pass the options as an object.')
-      checkKeys(options, [...selection, ...inputOptions], 'open field')
       const { name: _name, companions, limits, signal, cacheBytes, ...open } = options
       return start(source, options, checkedOpen(open), { steps: [], blocks: new Map() })
     },
 
-    run(source: Source | URL, program: Program, options: RunOptions<Source | URL> = {}): Opening {
+    run(
+      input: PictureInput<DrawnPage | Source | URL>,
+      program: Program,
+      options: RunOptions<Source | URL> = {},
+    ): Opening {
+      const { file: source, options: choice } = splitPicture<DrawnPage | Source | URL, OpenOptions>(
+        input,
+        {},
+      )
       if (!isObject(options)) throw invalidInput('Pass the options as an object.')
       checkKeys(options, [...inputOptions, 'reader', 'inputs', 'blocks'], 'run option')
       if (!isObject(program)) throw invalidInput('Pass a program object. Parse JSON text first.')
@@ -173,12 +216,17 @@ export function createEntry<Source>(
         if (name === 'source') throw invalidInput('"source" is the first image. Use another name.')
         return [name, fileOf(input, `"${name}" of "inputs"`)]
       })
-      return start(source, options, checkedOpen({ ...open, ...(reader ? { reader } : {}) }), {
-        blocks,
-        steps: steps.map((step) => normalizeOperationJsonObject(step)),
-        ...(files.length ? { inputs: new Map(files) } : {}),
-        ...(outputs === undefined ? {} : { outputs }),
-      })
+      return start(
+        source,
+        options,
+        checkedOpen({ ...open, ...(reader ? { reader } : {}), ...chosenPicture(choice) }),
+        {
+          blocks,
+          steps: steps.map((step) => normalizeOperationJsonObject(step)),
+          ...(files.length ? { inputs: new Map(files) } : {}),
+          ...(outputs === undefined ? {} : { outputs }),
+        },
+      )
     },
   }
 }

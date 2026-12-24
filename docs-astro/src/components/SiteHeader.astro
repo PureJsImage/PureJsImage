@@ -1,6 +1,6 @@
 ---
 import SiteSearch from './SiteSearch.astro'
-import { ThemeToggle } from './ThemeToggle'
+import ThemeToggle from './ThemeToggle.astro'
 
 interface Props {
   readonly current?: string
@@ -16,6 +16,10 @@ interface NavLink {
 const { current, skipLabel = 'Skip to content' } = Astro.props
 const demoItems = [
   { href: 'convert/', label: 'Image converter' },
+  { href: 'view/', label: 'What a model sees' },
+  { href: 'compare/', label: 'What changed' },
+  { href: 'copies/', label: 'Find copies' },
+  { href: 'pdf/', label: 'PDF to image and text' },
   { href: 'tools/image-inspector/', label: 'Image inspector' },
   { href: 'playground/', label: 'Image playground' },
   { href: 'tools/', label: 'All image tools' },
@@ -41,6 +45,7 @@ const benchmarkItems = [
   { href: 'performance/', label: 'Web codec charts' },
   { href: 'performance/#scientific-readers', label: 'Scientific reader charts' },
   { href: 'scientific/benchmarks/', label: 'Scientific reader tables' },
+  { href: 'agent-benchmarks/', label: 'Coding agents' },
 ] as const satisfies readonly NavLink[]
 const formatItems = [
   { href: 'codecs/', label: 'Codec support' },
@@ -48,7 +53,10 @@ const formatItems = [
 ] as const satisfies readonly NavLink[]
 const demoIsCurrent = demoItems.some(({ href }) => current === href)
 const formatIsCurrent = current === 'codecs/' || current === 'scientific-formats/'
-const benchmarkIsCurrent = current === 'performance/' || current === 'scientific/benchmarks/'
+const benchmarkIsCurrent =
+  current === 'performance/' ||
+  current === 'scientific/benchmarks/' ||
+  current === 'agent-benchmarks/'
 const configuredBase = import.meta.env.BASE_URL
 const siteBase = configuredBase.endsWith('/') ? configuredBase : `${configuredBase}/`
 ---
@@ -86,7 +94,7 @@ const siteBase = configuredBase.endsWith('/') ? configuredBase : `${configuredBa
       </details>
       <details class="nav-disclosure" data-nav-disclosure>
         <summary class="nav-summary" aria-current={demoIsCurrent ? 'true' : undefined}>Tools</summary>
-        <div class="nav-submenu" role="group" aria-label="Tools">
+        <div class="nav-submenu" role="group" aria-label="Tools" tabindex="-1">
           {
             demoItems.map(({ href, label }) => (
               <a href={`${siteBase}${href}`} aria-current={current === href ? 'page' : undefined}>
@@ -136,7 +144,7 @@ const siteBase = configuredBase.endsWith('/') ? configuredBase : `${configuredBa
     </nav>
     <div class="header-actions">
       <SiteSearch />
-      <ThemeToggle client:load />
+      <ThemeToggle />
       <a
         class="icon-button github-header"
         href="https://github.com/PureJsImage/PureJsImage"

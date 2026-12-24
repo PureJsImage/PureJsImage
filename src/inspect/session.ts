@@ -12,7 +12,7 @@ import {
 import { checkOptions } from './options.ts'
 import type { PreviewOptions, PreviewPlatform, PreviewResult } from './preview.ts'
 import type { SelectionOptions } from './selection.ts'
-import type { Inspection } from './types.ts'
+import type { Inspection, InspectionOptions } from './types.ts'
 
 type Selection<T> = Omit<T, 'name' | 'companions' | 'reader' | 'limits'>
 
@@ -30,8 +30,15 @@ type Active = Awaited<ReturnType<typeof acquire>>
 export function interactive(
   initial: Active,
   platform: () => Promise<PreviewPlatform>,
-  lifetime?: AbortSignal,
+  { signal: lifetime, page, dataset }: InspectionOptions,
 ): InspectionSession {
+  function selected<T extends SelectionOptions>(options: T) {
+    if (options.page !== undefined || options.dataset !== undefined) return options
+    if (page !== undefined) return { ...options, page }
+    if (dataset !== undefined) return { ...options, dataset }
+    return options
+  }
+
   let active: Active | undefined = initial
   let busy = false
   async function run<T>(
@@ -70,16 +77,16 @@ export function interactive(
       checkOptions('preview', options, true)
       return run(options, async (current) => {
         const { previewIn } = await import('./preview.ts')
-        return previewIn(current, options, await platform())
+        return previewIn(current, selected(options), await platform())
       })
     },
     async readPoint(options) {
       checkOptions('readPoint', options, true)
-      return run(options, (current) => pointIn(current, options))
+      return run(options, (current) => pointIn(current, selected(options)))
     },
     async extract(options = {}) {
       checkOptions('extract', options, true)
-      return run(options, (current) => extractIn(current, options))
+      return run(options, (current) => extractIn(current, selected(options)))
     },
     async close() {
       if (!active) return

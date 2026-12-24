@@ -2,12 +2,11 @@ import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { PNG } from 'pngjs'
 import { describe, expect, it } from 'vitest'
-
-import { jpegCodec } from '../src/codecs/jpeg.ts'
 import { createJpeg2000CodestreamDecoder, jpeg2000Codec } from '../src/codec-entries/jpeg2000.ts'
+import { jpegCodec } from '../src/codecs/jpeg.ts'
 import { pngCodec } from '../src/codecs/png.ts'
-import { createNodeImageLibrary } from '../src/node-image.ts'
 import { defaultImageLimits } from '../src/limits.ts'
+import { createNodeImageLibrary } from '../src/node-image.ts'
 import { MemorySource } from '../src/source.ts'
 import { channelSwappingRgbProfile } from './icc-fixtures.ts'
 
@@ -85,6 +84,26 @@ const appendEmptyTilePart = (input: Buffer): Buffer => {
     ]),
     end,
   )
+  return output
+}
+
+/** Moves the end of the tile into a second part, but leaves the declared count at one part. */
+const undeclaredTilePart = (input: Buffer, length: number): Buffer => {
+  const codestreamType = asciiOffset(input, 'jp2c')
+  const tilePart = markerOffset(input, 0x90, codestreamType + 4)
+  const end = tilePart + input.readUInt32BE(tilePart + 6)
+  const start = Buffer.from(input.subarray(tilePart, tilePart + 12))
+  start.writeUInt32BE(14 + length, 6)
+  start.set([1, 1], 10)
+  const output = Buffer.concat([
+    input.subarray(0, end - length),
+    start,
+    Buffer.from([0xff, 0x93]),
+    input.subarray(end - length),
+  ])
+  output.writeUInt32BE(end - length - tilePart, tilePart + 6)
+  output[tilePart + 11] = 1
+  output.writeUInt32BE(input.readUInt32BE(codestreamType - 4) + 14, codestreamType - 4)
   return output
 }
 
@@ -329,6 +348,28 @@ describe('JPEG 2000 codec', () => {
     expect(decoded.data).toEqual(expected.data)
   })
 
+  it('reads one tile-part more than declared, as in some Adobe files', async () => {
+    const source = await fixture('openjpeg-lossless-rgb16.jp2')
+    // The last packet of the tile has 24 bytes.
+    const input = undeclaredTilePart(source, 24)
+    const expected = PNG.sync.read(await (await images.open(source)).png().toBuffer())
+    const decoded = PNG.sync.read(await (await images.open(input)).png().toBuffer())
+    expect(decoded.data).toEqual(expected.data)
+    // A second part beyond the count is damage.
+    const extra = appendEmptyTilePart(input)
+    extra[markerOffset(extra, 0x90) + 11] = 1
+    const last = markerOffset(extra, 0xd9) - 14
+    extra.set([2, 0], last + 10)
+    await expect((await images.open(extra)).png().toBuffer()).rejects.toMatchObject({
+      code: 'INVALID_INPUT',
+    })
+    const later = Buffer.from(input)
+    later[markerOffset(input, 0x90, markerOffset(input, 0x90) + 2) + 10] = 2
+    await expect((await images.open(later)).png().toBuffer()).rejects.toMatchObject({
+      code: 'INVALID_INPUT',
+    })
+  })
+
   it('decodes reset-context and vertical-causal code-block styles', async () => {
     const source = await fixture('openjpeg-lossless-gray16.jp2')
     const cases = [
@@ -394,6 +435,24 @@ describe('JPEG 2000 codec', () => {
     closePixel(output, Array.from(oracle), 1)
   })
 
+  it('reads a JPX file that promises JP2, and skips lists of lengths and positions', async () => {
+    const original = await fixture('openjpeg-lossless-rgb16.jp2')
+    const wanted = await (await images.open(original)).png().toUint8Array()
+    const file = Buffer.from(original)
+    file.write('jpx ', asciiOffset(file, 'ftyp') + 4, 'latin1')
+    // After SOC and SIZ: tile lengths, packet lengths and component positions.
+    const box = asciiOffset(file, 'jp2c') - 4
+    const codestream = box + 8
+    const at = codestream + 4 + file.readUInt16BE(codestream + 4)
+    const markers = Buffer.from(
+      'ff550004' + '0050' + 'ff570004' + '0000' + 'ff630006' + '00000000',
+      'hex',
+    )
+    const longer = Buffer.concat([file.subarray(0, at), markers, file.subarray(at)])
+    if (longer.readUInt32BE(box)) longer.writeUInt32BE(file.readUInt32BE(box) + markers.length, box)
+    expect(await (await images.open(longer)).png().toUint8Array()).toEqual(wanted)
+  })
+
   it('rejects raw codestreams, non-JP2 brands, invalid box extents, and contradictory dimensions', async () => {
     const original = await fixture('openjpeg-lossless-rgb16.jp2')
     const codestreamType = asciiOffset(original, 'jp2c')
@@ -407,6 +466,8 @@ describe('JPEG 2000 codec', () => {
     const ftyp = asciiOffset(wrongBrand, 'ftyp')
     expect(ftyp).toBeGreaterThan(0)
     wrongBrand.set(Buffer.from('jpx '), ftyp + 4)
+    // It no longer says that a JP2 reader can open it.
+    wrongBrand.set(Buffer.from('jpx '), ftyp + 12)
     await expect((await images.open(wrongBrand)).metadata()).rejects.toMatchObject({
       code: 'UNSUPPORTED_OPERATION',
     })

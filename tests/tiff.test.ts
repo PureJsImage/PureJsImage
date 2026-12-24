@@ -3467,7 +3467,7 @@ describe('TIFF codec', () => {
     await expect((await Image.open(unsupportedMode)).png().toBuffer()).rejects.toMatchObject({
       name: 'ImageError',
       code: 'UNSUPPORTED_OPERATION',
-      message: 'TIFF CCITT Group 4 uncompressed mode is unsupported',
+      message: 'CCITT Group 4 uncompressed mode is unsupported',
     })
   })
 

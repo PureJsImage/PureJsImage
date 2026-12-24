@@ -27,7 +27,6 @@ export const morphology = {
     'binaryClosing',
   ],
   example: [{ threshold: { above: 100 } }, { morphology: { operation: 'open', radius: 2 } }],
-  load: () => import('./kernel.ts'),
 } as const satisfies BlockDefinition
 
 export const text = {

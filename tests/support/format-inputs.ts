@@ -7,6 +7,7 @@ import type { ScientificOpenContext } from '../../src/scientific/reader.ts'
 import { MemorySource } from '../../src/source.ts'
 import { heifSequence } from '../fixtures/heif-sequence.ts'
 import { Image } from '../image-library.ts'
+import { makePsd } from './make-psd.ts'
 
 export function resources(
   files: readonly { name: string; bytes: Uint8Array }[],
@@ -66,6 +67,12 @@ export async function photo(format: string) {
       return raw.qoi().toBuffer()
     case 'tga':
       return raw.tga().toBuffer()
+    case 'psd':
+      return makePsd({
+        width: 16,
+        height: 8,
+        planes: [0, 1, 2].map((c) => data.filter((_, i) => i % 3 === c)),
+      })
     default:
       throw Error(`Missing photo builder for ${format}`)
   }
@@ -164,6 +171,7 @@ export const photoPixels: Readonly<Record<string, readonly number[]>> = {
   netpbm: [0, 255],
   qoi: [0, 255],
   tga: [0, 255],
+  psd: [0, 255],
   tiff: [0, 255],
   heif: [0, 0],
 }
@@ -258,6 +266,8 @@ export const scientificPixels: Readonly<Record<string, readonly number[]>> = {
   jpk: [-3, 0],
   zarr: [107, 108],
   metropro: [100, 101],
+  dng: [1177, 1194],
+  exr: [0, 0.1300048828125],
   mar345: [100000, 10],
   sfrm: [-5, 33],
   isis3: [111, 112],

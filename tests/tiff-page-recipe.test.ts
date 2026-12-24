@@ -2,9 +2,10 @@ import sharp from 'sharp'
 import { expect, it } from 'vitest'
 import { saveTiffPageAsPng } from '../examples/recipes/tiff-page-recipe.ts'
 import { encodeTiffDocument } from '../src/codecs/tiff.ts'
+import { inspect, openImage } from '../src/index.ts'
 import { nodeRuntime } from '../src/node-runtime.ts'
-import { Uint8ArraySink } from '../src/sink.ts'
 import type { PixelBlock } from '../src/pixel.ts'
+import { Uint8ArraySink } from '../src/sink.ts'
 
 const red = Uint8Array.of(255, 0, 0, 255, 0, 0, 255, 0, 0, 255, 0, 0)
 const blue = Uint8Array.of(0, 0, 255, 0, 0, 255, 0, 0, 255, 0, 0, 255)
@@ -79,4 +80,17 @@ it('rejects page 3 with INVALID_INPUT', async () => {
     threw = message.includes('INVALID_INPUT') || message.includes('frame')
   }
   expect(threw).toBe(true)
+})
+
+it('says in inspect how to open the second page, and leaves an animation alone', async () => {
+  const file = await createTwoPageTiff()
+  expect((await inspect(file)).message).toContain(
+    'This file has 2 pages. For the second one use openImage({ file, frame: 1 }).',
+  )
+  expect([...(await openImage({ file, frame: 1 }).pixels()).data.subarray(0, 3)]).toEqual([
+    0, 0, 255,
+  ])
+  const animation = await inspect('tests/fixtures/apng/valid/3frame_rgb.png')
+  expect(animation.datasets[0]?.frames).toBe(3)
+  expect(animation.message).not.toContain('pages')
 })

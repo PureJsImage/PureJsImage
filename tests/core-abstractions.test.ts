@@ -13,7 +13,13 @@ import {
   MemorySource,
 } from '../src/index.ts'
 import { createImageSource, FileSource } from '../src/node-source.ts'
-import { BufferedSource, SourceReader, withSourceSession } from '../src/source.ts'
+import {
+  BufferedSource,
+  SourceReader,
+  sourceSessionEnd,
+  sourceSessionStart,
+  withSourceSession,
+} from '../src/source.ts'
 
 vi.mock(import('node:fs/promises'), async (original) => {
   const module = await original()
@@ -119,6 +125,27 @@ describe('core abstractions', () => {
     await expect(createImageSource(path, defaultImageLimits)).resolves.toBeInstanceOf(
       BufferedSource,
     )
+  })
+
+  it('reports a release failure only when the read succeeded', async () => {
+    const read = new Error('read failed')
+    const release = new Error('release failed')
+    const close = vi.fn(async () => {
+      throw release
+    })
+    const source = {
+      size: 1,
+      read: async () => Uint8Array.of(1),
+      [sourceSessionStart]: vi.fn(),
+      [sourceSessionEnd]: close,
+    }
+    await expect(withSourceSession(source, source.read)).rejects.toBe(release)
+    await expect(
+      withSourceSession(source, async () => {
+        throw read
+      }),
+    ).rejects.toBe(read)
+    expect(close).toHaveBeenCalledTimes(2)
   })
 
   it('reuses one open file descriptor for every read in a source session', async () => {

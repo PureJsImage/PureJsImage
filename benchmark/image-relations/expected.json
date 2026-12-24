@@ -1,0 +1,920 @@
+{
+  "full": {
+    "pictures": {
+      "locate": "5e91b8fea6a3ec201bf0d5044cf51e9d7e00538425c6158f3b4c429e68624909",
+      "copies": "44d0585e7c81192f63fcfb1fa39c97173db74bc820b29ff615a29c774bfd9809",
+      "compare": "99b016cc60a7898b4fd9bbdf6590c95cb7bb814e43f7b33b283078a32370b529",
+      "view": "dbae8bd8292059b1c0d5fcd777357ce99e2687cb8120a8f08f8207ab1f42f811"
+    },
+    "rows": {
+      "compare, clean screenshots: changes": {
+        "open": {
+          "asked": 300,
+          "right": 300,
+          "wrong": 0,
+          "misses": []
+        },
+        "held": {
+          "asked": 200,
+          "right": 200,
+          "wrong": 0,
+          "misses": []
+        }
+      },
+      "compare, clean screenshots: nothing changed": {
+        "open": {
+          "asked": 60,
+          "right": 60,
+          "wrong": 0,
+          "misses": []
+        },
+        "held": {
+          "asked": 40,
+          "right": 40,
+          "wrong": 0,
+          "misses": []
+        }
+      },
+      "compare, saved again: changes": {
+        "open": {
+          "asked": 750,
+          "right": 696,
+          "wrong": 13,
+          "misses": [
+            "amazon.com bright 1 80",
+            "amazon.com jpeg 0.37 50",
+            "amazon.com jpeg 0.5 85",
+            "amazon.com jpeg 1 50",
+            "apple.com jpeg 0.37 50",
+            "apple.com jpeg 1 75",
+            "apple.com webp 0.65 70",
+            "c9510efb03d1852c29ecad84cc0558768728681a3b9b04eae0dbbd9be142dd95 jpeg 0.5 85",
+            "c9510efb03d1852c29ecad84cc0558768728681a3b9b04eae0dbbd9be142dd95 webp 0.65 70",
+            "creativecommons.org jpeg 0.37 50",
+            "creativecommons.org jpeg 1 75",
+            "creativecommons.org jpeg 1.6 90",
+            "creativecommons.org webp 0.65 70",
+            "d0208a1e9b4fde642b9752da2907d82d5b530a6e2e6e18ef71d5524a92d1cf9a bright 1 80",
+            "d0208a1e9b4fde642b9752da2907d82d5b530a6e2e6e18ef71d5524a92d1cf9a jpeg 0.37 50",
+            "d0208a1e9b4fde642b9752da2907d82d5b530a6e2e6e18ef71d5524a92d1cf9a jpeg 0.5 85",
+            "d0208a1e9b4fde642b9752da2907d82d5b530a6e2e6e18ef71d5524a92d1cf9a jpeg 1 50",
+            "d0208a1e9b4fde642b9752da2907d82d5b530a6e2e6e18ef71d5524a92d1cf9a webp 1 80",
+            "da52c4f66dc00c2f381e8475fbf8a7aa2c5433a9c59cc175646c62e02892faf7 bright 1 80",
+            "da52c4f66dc00c2f381e8475fbf8a7aa2c5433a9c59cc175646c62e02892faf7 jpeg 0.37 50",
+            "da52c4f66dc00c2f381e8475fbf8a7aa2c5433a9c59cc175646c62e02892faf7 jpeg 0.5 85",
+            "da52c4f66dc00c2f381e8475fbf8a7aa2c5433a9c59cc175646c62e02892faf7 jpeg 1 50",
+            "da52c4f66dc00c2f381e8475fbf8a7aa2c5433a9c59cc175646c62e02892faf7 jpeg 1 75",
+            "da52c4f66dc00c2f381e8475fbf8a7aa2c5433a9c59cc175646c62e02892faf7 jpeg 1 95",
+            "da52c4f66dc00c2f381e8475fbf8a7aa2c5433a9c59cc175646c62e02892faf7 webp 0.65 70",
+            "duckduckgo.com bright 1 80",
+            "duckduckgo.com jpeg 0.5 85",
+            "duckduckgo.com jpeg 1 50",
+            "duckduckgo.com jpeg 1 95",
+            "duckduckgo.com webp 1 80",
+            "e0d8e29cadfc99663c7d1a4a5afe20c454ec54d0d873776ec397c59405c74790 jpeg 0.37 50",
+            "e0d8e29cadfc99663c7d1a4a5afe20c454ec54d0d873776ec397c59405c74790 jpeg 0.5 85",
+            "ebfd571f1c6824316047a29cb5f376eec15f56dd51821119c1842be068a8b950 jpeg 1 75",
+            "ebfd571f1c6824316047a29cb5f376eec15f56dd51821119c1842be068a8b950 jpeg 1.6 90",
+            "ebfd571f1c6824316047a29cb5f376eec15f56dd51821119c1842be068a8b950 webp 0.65 70",
+            "eda6d42794b0d0140628fa90fc0c14a7ba88159b8474d0077027c32ee2ddf6f0 jpeg 0.37 50",
+            "eda6d42794b0d0140628fa90fc0c14a7ba88159b8474d0077027c32ee2ddf6f0 jpeg 0.5 85",
+            "eda6d42794b0d0140628fa90fc0c14a7ba88159b8474d0077027c32ee2ddf6f0 webp 1 80",
+            "f67f11de4ca9ebda3db52c41fd3d26c3105687b2d37571e54631a1e4486d0b30 jpeg 0.37 50",
+            "f67f11de4ca9ebda3db52c41fd3d26c3105687b2d37571e54631a1e4486d0b30 webp 0.65 70",
+            "ff32adfa29d4b5de26293352f53cc983d12d3ededd71fe65ca0ef0d887be65c4 bright 1 80",
+            "ff32adfa29d4b5de26293352f53cc983d12d3ededd71fe65ca0ef0d887be65c4 jpeg 0.37 50",
+            "ff32adfa29d4b5de26293352f53cc983d12d3ededd71fe65ca0ef0d887be65c4 jpeg 0.5 85",
+            "ff32adfa29d4b5de26293352f53cc983d12d3ededd71fe65ca0ef0d887be65c4 jpeg 1 50",
+            "ff32adfa29d4b5de26293352f53cc983d12d3ededd71fe65ca0ef0d887be65c4 webp 0.65 70",
+            "terminal jpeg 0.37 50",
+            "terminal webp 0.65 70",
+            "windows bright 1 80",
+            "windows jpeg 0.37 50",
+            "windows jpeg 0.5 85",
+            "windows95 jpeg 0.37 50",
+            "windows95 webp 0.65 70"
+          ]
+        },
+        "held": {
+          "asked": 250,
+          "right": 231,
+          "wrong": 0,
+          "misses": [
+            "b0b3744cc6b5ad6426b1ac02909b4389ea7fc4140d72a888ccdfb21f573a6db4 bright 1 80",
+            "b0b3744cc6b5ad6426b1ac02909b4389ea7fc4140d72a888ccdfb21f573a6db4 jpeg 0.37 50",
+            "b0b3744cc6b5ad6426b1ac02909b4389ea7fc4140d72a888ccdfb21f573a6db4 jpeg 0.5 85",
+            "b0b3744cc6b5ad6426b1ac02909b4389ea7fc4140d72a888ccdfb21f573a6db4 jpeg 1 50",
+            "b0b3744cc6b5ad6426b1ac02909b4389ea7fc4140d72a888ccdfb21f573a6db4 jpeg 1 75",
+            "b0b3744cc6b5ad6426b1ac02909b4389ea7fc4140d72a888ccdfb21f573a6db4 jpeg 1.6 90",
+            "b0b3744cc6b5ad6426b1ac02909b4389ea7fc4140d72a888ccdfb21f573a6db4 webp 0.65 70",
+            "bb7344a2ba499b2d48b891abee1b903dc17d265437ac57028b5999b6cd5bcdc4 jpeg 0.37 50",
+            "cnn.com bright 1 80",
+            "cnn.com jpeg 0.37 50",
+            "cnn.com jpeg 0.5 85",
+            "imac_g3 jpeg 0.37 50",
+            "imac_g3 jpeg 1 75",
+            "imac_g3 webp 0.65 70",
+            "imessage bright 1 80",
+            "imessage jpeg 0.5 85",
+            "imessage jpeg 1 50",
+            "imessage jpeg 1 95",
+            "imessage webp 1 80"
+          ]
+        }
+      },
+      "compare, saved again: nothing changed": {
+        "open": {
+          "asked": 150,
+          "right": 143,
+          "wrong": 17,
+          "misses": [
+            "amazon.com jpeg 0.37 50",
+            "apple.com jpeg 0.37 50",
+            "creativecommons.org jpeg 0.37 50",
+            "duckduckgo.com jpeg 0.37 50",
+            "f67f11de4ca9ebda3db52c41fd3d26c3105687b2d37571e54631a1e4486d0b30 jpeg 0.37 50",
+            "ff32adfa29d4b5de26293352f53cc983d12d3ededd71fe65ca0ef0d887be65c4 jpeg 0.37 50",
+            "windows95 jpeg 1.6 90"
+          ]
+        },
+        "held": {
+          "asked": 50,
+          "right": 49,
+          "wrong": 3,
+          "misses": ["imessage jpeg 0.37 50"]
+        }
+      },
+      "compare, scans and edits of other pictures: changes": {
+        "open": {
+          "asked": 27,
+          "right": 24,
+          "wrong": 0,
+          "misses": [
+            "097cb426910ba8ce2525dd8bb7fb1777.png 3",
+            "14ab4af28901fbeb1356b06d2d08ae06.png 3"
+          ]
+        },
+        "held": {
+          "asked": 38,
+          "right": 34,
+          "wrong": 0,
+          "misses": [
+            "1e2f9d41529197f10d32bfa68a1e0bcc.png 1",
+            "1e2f9d41529197f10d32bfa68a1e0bcc.png 3",
+            "imac_g3.png 1"
+          ]
+        }
+      },
+      "compare, scans and edits of other pictures: nothing changed": {
+        "open": {
+          "asked": 8,
+          "right": 7,
+          "wrong": 1,
+          "misses": ["terminal.png 2"]
+        },
+        "held": {
+          "asked": 7,
+          "right": 6,
+          "wrong": 1,
+          "misses": ["imac_g3.png 2"]
+        }
+      },
+      "compare, scans of a page: changes": {
+        "open": {
+          "asked": 56,
+          "right": 53,
+          "wrong": 0,
+          "misses": ["nasa-ntrs-rotated-scan page 3 3", "usgs-b10 page 20 1"]
+        },
+        "held": {
+          "asked": 31,
+          "right": 29,
+          "wrong": 0,
+          "misses": ["papuan-ii page 50 3", "usgs-b1 page 5 3"]
+        }
+      },
+      "compare, scans of a page: nothing changed": {
+        "open": {
+          "asked": 4,
+          "right": 4,
+          "wrong": 0,
+          "misses": []
+        },
+        "held": {
+          "asked": 5,
+          "right": 5,
+          "wrong": 0,
+          "misses": []
+        }
+      },
+      "copies, 200 among 1,000 photos": {
+        "open": {
+          "asked": 120,
+          "right": 118,
+          "wrong": 0,
+          "misses": ["b0142-1.jpg of pexels-photo-4210863.png", "b0177-6.jpg of 373965.png"]
+        },
+        "held": {
+          "asked": 80,
+          "right": 78,
+          "wrong": 0,
+          "misses": ["b0045-6.jpg of 2127969.png", "b0073-10.jpg of 3330118.png"]
+        }
+      },
+      "copies, a picture that is not there": {
+        "open": {
+          "asked": 5,
+          "right": 5,
+          "wrong": 0,
+          "misses": []
+        },
+        "held": {
+          "asked": 1,
+          "right": 1,
+          "wrong": 0,
+          "misses": []
+        }
+      },
+      "copies, another shot is no copy": {
+        "open": {
+          "asked": 14,
+          "right": 11,
+          "wrong": 3,
+          "misses": ["look14 at half size", "look14 cropped", "look14 on a page at 50%, turned"]
+        },
+        "held": {
+          "asked": 7,
+          "right": 7,
+          "wrong": 0,
+          "misses": []
+        }
+      },
+      "copies, ten versions of a crop": {
+        "open": {
+          "asked": 30,
+          "right": 30,
+          "wrong": 0,
+          "misses": []
+        },
+        "held": {
+          "asked": 10,
+          "right": 10,
+          "wrong": 0,
+          "misses": []
+        }
+      },
+      "copies, ten versions of a whole photo": {
+        "open": {
+          "asked": 30,
+          "right": 30,
+          "wrong": 0,
+          "misses": []
+        },
+        "held": {
+          "asked": 10,
+          "right": 10,
+          "wrong": 0,
+          "misses": []
+        }
+      },
+      "copies, the same shot changed in the same ways": {
+        "open": {
+          "asked": 12,
+          "right": 8,
+          "wrong": 0,
+          "misses": [
+            "look12 on a page at 30%",
+            "look12 on a page at 50%, turned",
+            "look14 on a page at 30%",
+            "look14 on a page at 50%, turned"
+          ]
+        },
+        "held": {
+          "asked": 6,
+          "right": 5,
+          "wrong": 0,
+          "misses": ["look13 on a page at 30%"]
+        }
+      },
+      "copies, two photos of one painting linked": {
+        "open": {
+          "asked": 27,
+          "right": 27,
+          "wrong": 0,
+          "misses": []
+        },
+        "held": {
+          "asked": 16,
+          "right": 16,
+          "wrong": 0,
+          "misses": []
+        }
+      },
+      "locate, crop of a quarter of each side": {
+        "open": {
+          "asked": 16,
+          "right": 12,
+          "wrong": 1,
+          "misses": [
+            "1277396.png crop25",
+            "1424246.png crop25",
+            "1938351.png crop25",
+            "3140d643a1f57e80ff265507984d95a0.png crop25"
+          ]
+        },
+        "held": {
+          "asked": 13,
+          "right": 10,
+          "wrong": 2,
+          "misses": [
+            "1454804.png crop25",
+            "60430844748882ff66b9a5598ef06dd6.png crop25",
+            "nytimes.com.png crop25"
+          ]
+        }
+      },
+      "locate, different paintings": {
+        "open": {
+          "asked": 48,
+          "right": 48,
+          "wrong": 0,
+          "misses": []
+        },
+        "held": {
+          "asked": 32,
+          "right": 32,
+          "wrong": 0,
+          "misses": []
+        }
+      },
+      "locate, other changes": {
+        "open": {
+          "asked": 288,
+          "right": 288,
+          "wrong": 0,
+          "misses": []
+        },
+        "held": {
+          "asked": 234,
+          "right": 234,
+          "wrong": 0,
+          "misses": []
+        }
+      },
+      "locate, other pictures": {
+        "open": {
+          "asked": 64,
+          "right": 64,
+          "wrong": 0,
+          "misses": []
+        },
+        "held": {
+          "asked": 52,
+          "right": 52,
+          "wrong": 0,
+          "misses": []
+        }
+      },
+      "locate, perspective": {
+        "open": {
+          "asked": 16,
+          "right": 16,
+          "wrong": 0,
+          "misses": []
+        },
+        "held": {
+          "asked": 13,
+          "right": 13,
+          "wrong": 0,
+          "misses": []
+        }
+      },
+      "locate, photo that two pages share": {
+        "open": {
+          "asked": 16,
+          "right": 16,
+          "wrong": 0,
+          "misses": []
+        },
+        "held": {
+          "asked": 13,
+          "right": 11,
+          "wrong": 1,
+          "misses": ["1454804.png shared", "1e2f9d41529197f10d32bfa68a1e0bcc.png shared"]
+        }
+      },
+      "locate, picture on a screenshot": {
+        "open": {
+          "asked": 16,
+          "right": 16,
+          "wrong": 0,
+          "misses": []
+        },
+        "held": {
+          "asked": 13,
+          "right": 12,
+          "wrong": 0,
+          "misses": ["nytimes.com.png screen"]
+        }
+      },
+      "locate, plain pictures and checkerboards": {
+        "open": {
+          "asked": 37,
+          "right": 37,
+          "wrong": 0,
+          "misses": []
+        },
+        "held": {
+          "asked": 26,
+          "right": 26,
+          "wrong": 0,
+          "misses": []
+        }
+      },
+      "locate, two neighboring halves of a picture": {
+        "open": {
+          "asked": 16,
+          "right": 16,
+          "wrong": 0,
+          "misses": []
+        },
+        "held": {
+          "asked": 13,
+          "right": 11,
+          "wrong": 2,
+          "misses": [
+            "1536017106.png strips",
+            "bb7344a2ba499b2d48b891abee1b903dc17d265437ac57028b5999b6cd5bcdc4.png strips"
+          ]
+        }
+      },
+      "locate, two photos of one painting": {
+        "open": {
+          "asked": 27,
+          "right": 27,
+          "wrong": 0,
+          "misses": []
+        },
+        "held": {
+          "asked": 16,
+          "right": 16,
+          "wrong": 0,
+          "misses": []
+        }
+      },
+      "locate, versions of one motif are no copies": {
+        "open": {
+          "asked": 8,
+          "right": 8,
+          "wrong": 0,
+          "misses": []
+        },
+        "held": {
+          "asked": 5,
+          "right": 5,
+          "wrong": 0,
+          "misses": []
+        }
+      },
+      "view, codes in a zoom": {
+        "open": {
+          "asked": 30,
+          "right": 30,
+          "wrong": 0,
+          "misses": []
+        },
+        "held": {
+          "asked": 15,
+          "right": 15,
+          "wrong": 0,
+          "misses": []
+        }
+      },
+      "view, codes in the overview": {
+        "open": {
+          "asked": 40,
+          "right": 40,
+          "wrong": 0,
+          "misses": []
+        },
+        "held": {
+          "asked": 20,
+          "right": 19,
+          "wrong": 0,
+          "misses": ["cnn.com.png code UMHFX at 772,1990"]
+        }
+      },
+      "view, positions within 1%": {
+        "open": {
+          "asked": 140,
+          "right": 140,
+          "wrong": 0,
+          "misses": []
+        },
+        "held": {
+          "asked": 70,
+          "right": 70,
+          "wrong": 0,
+          "misses": []
+        }
+      },
+      "view, sizes named in hidden": {
+        "open": {
+          "asked": 10,
+          "right": 10,
+          "wrong": 0,
+          "misses": []
+        },
+        "held": {
+          "asked": 5,
+          "right": 5,
+          "wrong": 0,
+          "misses": []
+        }
+      },
+      "view, small marks in the overview": {
+        "open": {
+          "asked": 70,
+          "right": 70,
+          "wrong": 0,
+          "misses": []
+        },
+        "held": {
+          "asked": 35,
+          "right": 34,
+          "wrong": 0,
+          "misses": ["en.wikipedia.org.png triangle left at 719,217"]
+        }
+      }
+    }
+  },
+  "quick": {
+    "pictures": {
+      "locate": "ceb08b782004fb7cef9d27221a92a2ad60f7ee41d65ae0d458b7ba864a4d20bc",
+      "copies": "550ba775666804679bdc6347f3ba2866c0cbc628833b3e2915b368d13e2fb050",
+      "compare": "b4c4c8b7f9320f3d8454f964d1db4c282e44c121dc5ab4c6e7656de2c917835a",
+      "view": "d12245749661d6293ff4e99d84c34e0290b6fd3cb09e47f16e568f1f2ec44d2b"
+    },
+    "rows": {
+      "compare, clean screenshots: changes": {
+        "open": {
+          "asked": 0,
+          "right": 0,
+          "wrong": 0,
+          "misses": []
+        },
+        "held": {
+          "asked": 50,
+          "right": 50,
+          "wrong": 0,
+          "misses": []
+        }
+      },
+      "compare, clean screenshots: nothing changed": {
+        "open": {
+          "asked": 0,
+          "right": 0,
+          "wrong": 0,
+          "misses": []
+        },
+        "held": {
+          "asked": 10,
+          "right": 10,
+          "wrong": 0,
+          "misses": []
+        }
+      },
+      "compare, saved again: changes": {
+        "open": {
+          "asked": 100,
+          "right": 92,
+          "wrong": 1,
+          "misses": [
+            "d0208a1e9b4fde642b9752da2907d82d5b530a6e2e6e18ef71d5524a92d1cf9a bright 1 80",
+            "d0208a1e9b4fde642b9752da2907d82d5b530a6e2e6e18ef71d5524a92d1cf9a jpeg 0.37 50",
+            "d0208a1e9b4fde642b9752da2907d82d5b530a6e2e6e18ef71d5524a92d1cf9a jpeg 0.5 85",
+            "d0208a1e9b4fde642b9752da2907d82d5b530a6e2e6e18ef71d5524a92d1cf9a jpeg 1 50",
+            "d0208a1e9b4fde642b9752da2907d82d5b530a6e2e6e18ef71d5524a92d1cf9a webp 1 80",
+            "windows bright 1 80",
+            "windows jpeg 0.37 50",
+            "windows jpeg 0.5 85"
+          ]
+        },
+        "held": {
+          "asked": 0,
+          "right": 0,
+          "wrong": 0,
+          "misses": []
+        }
+      },
+      "compare, saved again: nothing changed": {
+        "open": {
+          "asked": 20,
+          "right": 20,
+          "wrong": 0,
+          "misses": []
+        },
+        "held": {
+          "asked": 0,
+          "right": 0,
+          "wrong": 0,
+          "misses": []
+        }
+      },
+      "compare, scans and edits of other pictures: changes": {
+        "open": {
+          "asked": 7,
+          "right": 6,
+          "wrong": 0,
+          "misses": ["14ab4af28901fbeb1356b06d2d08ae06.png 3"]
+        },
+        "held": {
+          "asked": 0,
+          "right": 0,
+          "wrong": 0,
+          "misses": []
+        }
+      },
+      "compare, scans and edits of other pictures: nothing changed": {
+        "open": {
+          "asked": 1,
+          "right": 1,
+          "wrong": 0,
+          "misses": []
+        },
+        "held": {
+          "asked": 0,
+          "right": 0,
+          "wrong": 0,
+          "misses": []
+        }
+      },
+      "compare, scans of a page: changes": {
+        "open": {
+          "asked": 9,
+          "right": 9,
+          "wrong": 0,
+          "misses": []
+        },
+        "held": {
+          "asked": 0,
+          "right": 0,
+          "wrong": 0,
+          "misses": []
+        }
+      },
+      "compare, scans of a page: nothing changed": {
+        "open": {
+          "asked": 1,
+          "right": 1,
+          "wrong": 0,
+          "misses": []
+        },
+        "held": {
+          "asked": 0,
+          "right": 0,
+          "wrong": 0,
+          "misses": []
+        }
+      },
+      "copies, 20 among 60 photos": {
+        "open": {
+          "asked": 9,
+          "right": 9,
+          "wrong": 0,
+          "misses": []
+        },
+        "held": {
+          "asked": 11,
+          "right": 11,
+          "wrong": 0,
+          "misses": []
+        }
+      },
+      "locate, crop of a quarter of each side": {
+        "open": {
+          "asked": 1,
+          "right": 1,
+          "wrong": 0,
+          "misses": []
+        },
+        "held": {
+          "asked": 2,
+          "right": 2,
+          "wrong": 0,
+          "misses": []
+        }
+      },
+      "locate, different paintings": {
+        "open": {
+          "asked": 4,
+          "right": 4,
+          "wrong": 0,
+          "misses": []
+        },
+        "held": {
+          "asked": 4,
+          "right": 4,
+          "wrong": 0,
+          "misses": []
+        }
+      },
+      "locate, other changes": {
+        "open": {
+          "asked": 18,
+          "right": 18,
+          "wrong": 0,
+          "misses": []
+        },
+        "held": {
+          "asked": 36,
+          "right": 36,
+          "wrong": 0,
+          "misses": []
+        }
+      },
+      "locate, other pictures": {
+        "open": {
+          "asked": 4,
+          "right": 4,
+          "wrong": 0,
+          "misses": []
+        },
+        "held": {
+          "asked": 8,
+          "right": 8,
+          "wrong": 0,
+          "misses": []
+        }
+      },
+      "locate, perspective": {
+        "open": {
+          "asked": 1,
+          "right": 1,
+          "wrong": 0,
+          "misses": []
+        },
+        "held": {
+          "asked": 2,
+          "right": 2,
+          "wrong": 0,
+          "misses": []
+        }
+      },
+      "locate, photo that two pages share": {
+        "open": {
+          "asked": 1,
+          "right": 1,
+          "wrong": 0,
+          "misses": []
+        },
+        "held": {
+          "asked": 2,
+          "right": 2,
+          "wrong": 0,
+          "misses": []
+        }
+      },
+      "locate, picture on a screenshot": {
+        "open": {
+          "asked": 1,
+          "right": 1,
+          "wrong": 0,
+          "misses": []
+        },
+        "held": {
+          "asked": 2,
+          "right": 2,
+          "wrong": 0,
+          "misses": []
+        }
+      },
+      "locate, plain pictures and checkerboards": {
+        "open": {
+          "asked": 2,
+          "right": 2,
+          "wrong": 0,
+          "misses": []
+        },
+        "held": {
+          "asked": 4,
+          "right": 4,
+          "wrong": 0,
+          "misses": []
+        }
+      },
+      "locate, two neighboring halves of a picture": {
+        "open": {
+          "asked": 1,
+          "right": 1,
+          "wrong": 0,
+          "misses": []
+        },
+        "held": {
+          "asked": 2,
+          "right": 1,
+          "wrong": 1,
+          "misses": ["1536017106.png strips"]
+        }
+      },
+      "locate, two photos of one painting": {
+        "open": {
+          "asked": 2,
+          "right": 2,
+          "wrong": 0,
+          "misses": []
+        },
+        "held": {
+          "asked": 2,
+          "right": 2,
+          "wrong": 0,
+          "misses": []
+        }
+      },
+      "locate, versions of one motif are no copies": {
+        "open": {
+          "asked": 1,
+          "right": 1,
+          "wrong": 0,
+          "misses": []
+        },
+        "held": {
+          "asked": 1,
+          "right": 1,
+          "wrong": 0,
+          "misses": []
+        }
+      },
+      "view, codes in a zoom": {
+        "open": {
+          "asked": 3,
+          "right": 3,
+          "wrong": 0,
+          "misses": []
+        },
+        "held": {
+          "asked": 3,
+          "right": 3,
+          "wrong": 0,
+          "misses": []
+        }
+      },
+      "view, codes in the overview": {
+        "open": {
+          "asked": 4,
+          "right": 4,
+          "wrong": 0,
+          "misses": []
+        },
+        "held": {
+          "asked": 4,
+          "right": 4,
+          "wrong": 0,
+          "misses": []
+        }
+      },
+      "view, positions within 1%": {
+        "open": {
+          "asked": 14,
+          "right": 14,
+          "wrong": 0,
+          "misses": []
+        },
+        "held": {
+          "asked": 14,
+          "right": 14,
+          "wrong": 0,
+          "misses": []
+        }
+      },
+      "view, sizes named in hidden": {
+        "open": {
+          "asked": 1,
+          "right": 1,
+          "wrong": 0,
+          "misses": []
+        },
+        "held": {
+          "asked": 1,
+          "right": 1,
+          "wrong": 0,
+          "misses": []
+        }
+      },
+      "view, small marks in the overview": {
+        "open": {
+          "asked": 7,
+          "right": 7,
+          "wrong": 0,
+          "misses": []
+        },
+        "held": {
+          "asked": 7,
+          "right": 7,
+          "wrong": 0,
+          "misses": []
+        }
+      }
+    }
+  }
+}

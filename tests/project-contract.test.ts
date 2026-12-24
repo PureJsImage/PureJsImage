@@ -35,7 +35,7 @@ import {
   createPureJsImageEntryTargets,
 } from '../scripts/bundle-size-config.ts'
 import { parseCapabilityManifest } from '../scripts/capability-manifest.ts'
-import { ciPlan } from '../scripts/ci-scope.ts'
+import { formats, wasmFormats } from '../scripts/ci-select.ts'
 import * as analysisApi from '../src/analysis/index.ts'
 import * as measurementApi from '../src/analysis/measurements/index.ts'
 import * as analysisProjectApi from '../src/analysis/project-entry.ts'
@@ -159,7 +159,7 @@ describe('package contract', () => {
     const roadmap = readFileSync('ROADMAP.md', 'utf8')
 
     expect(packageJson.description).toBe(
-      'Read, convert, measure and draw images in Node.js and browsers: JPEG to DICOM, CZI, Zarr, FITS and GeoTIFF. No native code. Read AGENTS.md first.',
+      'Read, convert, compare and measure images, and find where a picture occurs in a folder or PDF. Node.js and browsers. JPEG, PDF, PSD, DICOM, CZI, FITS, GeoTIFF. No native code. Read AGENTS.md first.',
     )
     expect(readme).toContain('purejsimage/browser')
     expect(readme).toContain('first-party TypeScript codecs')
@@ -226,7 +226,7 @@ describe('package contract', () => {
     const science = `The same library reads ${subjects} in the browser.`
     const scienceLink = `<a href="#real-files">${subjects}</a>`
     expect(docsHome).toContain(
-      `<p class="hero-lede">Resize photos in Node.js, browsers and AWS Lambda without native binaries. ${science.replace(subjects, scienceLink)}</p>`,
+      `<p class="hero-lede">Inspect, convert, find, compare and view pictures in Node.js, browsers and AWS Lambda without native binaries. ${science.replace(subjects, scienceLink)}</p>`,
     )
     expect(docsHome).toContain('id="open-inspector" href="/tools/image-inspector/"')
     expect(docsHome).toContain('Inspect your own image')
@@ -329,7 +329,7 @@ describe('package contract', () => {
       'node scripts/render-documentation.ts --check',
     )
     expect(packageJson.scripts.size).toContain('npm run build')
-    expect(pureJsImageEntryTargets.find(({ id }) => id === 'core')?.maxMinifiedBytes).toBe(69_000)
+    expect(pureJsImageEntryTargets.find(({ id }) => id === 'core')?.maxMinifiedBytes).toBe(72_000)
     expect(
       pureJsImageEntryTargets.find(({ id }) => id === 'core-execution')?.maxMinifiedBytes,
     ).toBe(104_000)
@@ -381,7 +381,7 @@ describe('package contract', () => {
           maxMinifiedBytes,
         ]),
     ).toEqual([
-      ['analysis-measurements', 433_580, 496_000],
+      ['analysis-measurements', 433_580, 501_000],
       ['analysis-registered', undefined, undefined],
       ['analysis-results', 55_713, 72_427],
       ['analysis-roi', 32_622, 42_409],
@@ -496,10 +496,9 @@ describe('package contract', () => {
     expect(workflow).toContain('          - scalar')
     expect(workflow).toContain('          - simd')
     expect(workflow).toContain('if: always()')
-    const full = ciPlan([])
-    expect(full.wasmFormats).toEqual(['jpeg', 'png', 'webp'])
-    expect(full.formats).toEqual(['jpeg', 'png', 'webp', 'tiff', 'gif', 'bmp', 'heic'])
-    for (const format of full.formats) {
+    expect(wasmFormats).toEqual(['jpeg', 'png', 'webp'])
+    expect(formats).toEqual(['jpeg', 'png', 'webp', 'tiff', 'gif', 'bmp', 'heic'])
+    for (const format of formats) {
       const baseline = readFileSync(`benchmark/results/imazen-${format}-conformance.json`, 'utf8')
       expect(baseline).toContain(`"codecCorpusGitCommit": "${corpusCommit}"`)
     }
@@ -530,7 +529,7 @@ describe('package contract', () => {
     const ci = readFileSync('.github/workflows/ci.yml', 'utf8')
     expect(version).toMatch(/^26\.\d+\.\d+$/u)
     expect(packageJson.engines.node).toBe('>=22')
-    expect(ci).toContain("&& '[26]' || '[26,22,24]'")
+    expect(ci).toContain("&& '[26,22,24]' || '[26]'")
     expect(ci).toContain('node-version-file: .nvmrc')
     expect(ci).toContain('npm run build && npm run package:types && npm test')
   })
@@ -1413,11 +1412,17 @@ describe('package contract', () => {
     const input = new File([readFileSync(file)], 'raman.wdf')
     expect(await browserPublicApi.inspect(input)).toMatchObject(expected)
     const photo = new Blob([readFileSync('docs-astro/public/assets/readme/hubble-galaxy.jpg')])
-    for (const { convert, convertMany, explainConvert } of [publicApi, browserPublicApi]) {
+    for (const { convert, convertMany, explainConvert, openView } of [
+      publicApi,
+      browserPublicApi,
+    ]) {
       const recipe = { format: 'png', width: 32 } as const
       expect(await convert(photo, recipe)).toMatchObject({ mimeType: 'image/png', width: 32 })
       expect((await convertMany(photo, { tiny: recipe })).tiny.width).toBe(32)
       expect((await explainConvert(photo, recipe)).width).toBe(32)
+      const view = await openView(photo, { maxEdge: 64 })
+      expect(Math.max(view.overview.width, view.overview.height)).toBe(64)
+      await view.close()
     }
     const { openImage, run } = publicApi
     const chain = openImage('docs-astro/public/assets/readme/hubble-galaxy.jpg').resize({
@@ -1462,6 +1467,7 @@ describe('package contract', () => {
       'png-metadata',
       'png-decode',
       'png-encode',
+      'psd-pictures',
       'qoi-pixels',
       'tga-pixels',
       'tiff-read',
@@ -1511,6 +1517,7 @@ describe('package contract', () => {
       'jpegxlCodec',
       'netpbmCodec',
       'pngCodec',
+      'psdCodec',
       'qoiCodec',
       'tiffCodec',
       'tgaCodec',

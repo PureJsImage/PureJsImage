@@ -166,7 +166,23 @@ export function pathResolver(directory: string, primary: string): LocalCompanion
   }
 }
 
+export function isPathInput(file: unknown) {
+  return (
+    typeof file === 'string' ||
+    (!!file && typeof file === 'object' && 'input' in file && typeof file.input === 'string')
+  )
+}
+
 export async function localInput<T extends InspectionOptions>(input: ImageInput | URL, options: T) {
+  if (
+    Array.isArray(input) ||
+    (input && typeof input === 'object' && 'input' in input && !('read' in input))
+  )
+    throw invalidInput('Pass one path, URL or image at a time. For a folder use scanDirectory.')
+  if (Array.isArray(options.companions) && options.companions.some(isPathInput))
+    throw invalidInput(
+      'Use File objects or named bytes for companions. For a path, leave out companions to use nearby files.',
+    )
   if (typeof input !== 'string') return inspectionInput(input, options)
   throwIfAborted(options.signal)
   if (/^https?:\/\//iu.test(input))

@@ -3,6 +3,8 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { blocks } from '../src/blocks/check.ts'
 import { Engine, type Request, refusalOf } from '../src/engine/engine.ts'
+import { Course, Memory } from '../src/engine/memory.ts'
+import { Keys } from '../src/engine/plan.ts'
 import { blankTile } from '../src/engine/tile.ts'
 import type { Area, EngineImage, EngineValue, Tile } from '../src/engine/types.ts'
 import { invalidInput } from '../src/errors.ts'
@@ -150,7 +152,7 @@ describe('engine', () => {
           .concat(["from '../abort.ts'", "from '../errors.ts'"]),
       ),
     )
-    expect(text.split('\n').length).toBeLessThanOrEqual(1200)
+    expect(text.split('\n').length).toBeLessThanOrEqual(1350)
   })
 
   it('does exactly the planned work, with the same results at every tile size and limit', async () => {
@@ -324,3 +326,64 @@ describe('engine', () => {
 })
 
 const turned = ({ y, ...area }: Area): Area => ({ ...area, y: height - y - area.height })
+
+it('drops the tile that is needed last, also among many tiles', () => {
+  // Two passes over all tiles, and half of them fit. A search through every tile took 20 seconds.
+  const count = 32_000
+  const memory = new Memory((count / 2) * (8 / 7))
+  const course = new Course(
+    new Map(Array.from({ length: count }, (_, i) => [i, [i + 1, count + i + 1]])),
+  )
+  memory.courses.add(course)
+  const kept: number[] = []
+  const start = performance.now()
+  for (let pass = 0; pass < 2; pass++)
+    for (let key = 0; key < count; key++) {
+      course.step++
+      memory.sweep(true)
+      if (memory.take(key)) {
+        if (pass) kept.push(key)
+      } else {
+        memory.reserve(1)
+        memory.store(key, undefined, 1)
+        memory.take(key)
+      }
+      memory.done(key)
+    }
+  // The first tiles come round first, so they stayed.
+  expect(kept.length).toBeGreaterThan(count / 2 - 3)
+  expect(kept[0]).toBe(0)
+  expect(kept[1000]).toBe(1000)
+  expect(performance.now() - start).toBeLessThan(5000)
+})
+
+it('gives every tile its own number, also in a very wide image', () => {
+  const { image: narrow } = source()
+  const wide = { ...narrow, key: 'wide', width: 2 ** 29 }
+  const keys = new Keys(32)
+  const tile = (image: EngineImage, x: number, y: number) =>
+    keys.tile(image, { x, y, width: 32, height: 32 })
+  const last = 2 ** 29 - 32
+  const found = [
+    ...[tile(wide, 0, 0), tile(wide, 2 ** 23, 0), tile(wide, last, 0)],
+    ...[tile(wide, 0, 32), tile(wide, last, 128), tile(narrow, 0, 0), tile(narrow, 128, 128)],
+  ]
+  expect(new Set(found).size).toBe(found.length)
+})
+
+it('refuses more tiles than it can plan, and counts a shared input once', () => {
+  const at = (width: number, height: number) => source({ width, height }).image
+  const plan = (image: EngineImage) => {
+    const engine = new Engine(2 ** 30, { size: 32 })
+    return refusalOf(engine.plan([{ values: [digest(image)] }]), 2 ** 30)?.message
+  }
+  const start = performance.now()
+  expect(plan(at(2 ** 29, 32))).toMatch(/reads 16,777,216 tiles, and one job can read 524,288\./u)
+  let image = at(320, 320)
+  for (let i = 0; i < 12; i++) {
+    const input = image
+    image = { ...input, key: `${i}`, inputs: [input, input] }
+  }
+  expect(plan(image)).toBeUndefined()
+  expect(performance.now() - start).toBeLessThan(2000)
+})

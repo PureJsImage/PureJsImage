@@ -3,6 +3,9 @@ import type { EngineImage, EngineValue, Tile } from '../../engine/types.ts'
 import { invalidInput } from '../../errors.ts'
 import { type Reading, readWindow, scratch, type Window } from '../shared/window.ts'
 import { around, type Context, given, isWide, ownImage } from '../step.ts'
+import { Alignment, outside } from './align.ts'
+import { colorDifference } from './color.ts'
+import { type Filter, ignored } from './filter.ts'
 
 /** Which components of two images belong together. */
 export interface Pair {
@@ -24,7 +27,7 @@ export class Extent {
   }
 }
 
-const any: Reading = { channel: 0, missing: [] }
+const fallback: Reading = { channel: 0, missing: [] }
 
 /** Pixels on each side of the 7 x 7 window of the similarity. */
 const reach = 3
@@ -131,10 +134,8 @@ function similarity(
  * similarity of its colors. The first is infinite when only one image has a sample, and NaN when
  * both miss the whole pixel. The mean is over the components that both images have, and NaN when
  * there is none. The similarity is NaN at the edge and near missing samples.
+ * The automatic filter also reads the colors of both images.
  */
-const channels = 3
-
-/** How each pixel differs, before anything is counted. */
 export function differenceImage(
   context: Context,
   key: string,
@@ -142,8 +143,15 @@ export function differenceImage(
   b: EngineImage,
   pair: Pair,
   extentOf: EngineValue<Extent>,
+  filter: Filter,
+  color: boolean,
+  fit: EngineValue<Alignment> | undefined,
+  source: EngineImage,
+  automatic: boolean,
 ): EngineImage {
   const { width, height, place } = a
+  // Keep the colors only for the current tile.
+  const channels = automatic ? 4 + 2 * pair.colors : 4
   const [first, second, sums, likeness] = [scratch(), scratch(), scratch(), scratch()]
   const both = scratch()
   const wide = isWide(a.type) || isWide(b.type)
@@ -159,11 +167,14 @@ export function differenceImage(
     // Two windows, six sums, the similarity and a count as float64, shared by two images.
     scratch: 40,
     inputs: [a, b],
-    values: [extentOf],
+    values: fit ? [extentOf, fit] : [extentOf],
     needs: (area) => around(a, area, reach),
-    compute(area, [one, two], [made]) {
+    compute(area, [one, two], [made, aligned]) {
       if (!one || !two) throw invalidInput('compare needs two images')
       const extent = given(made, Extent)
+      const transform = fit ? given(aligned, Alignment).found.matrix : undefined
+      const rgb = new Float64Array(6)
+      const span = extent.high - extent.low || 1
       const { x: left, y: top, width: columns, height: rows } = area
       const output = blankTile({ channels, type: 'float64' }, area)
       const { data } = output
@@ -177,7 +188,7 @@ export function differenceImage(
         const { samples, ...window } = readWindow(
           tile,
           area,
-          reading ?? any,
+          reading ?? fallback,
           reach,
           reach,
           buffer,
@@ -191,7 +202,21 @@ export function differenceImage(
       for (let c = 0; c < pair.a.length; c++) {
         const p = read(one, pair.a[c], first)
         const q = read(two, pair.b[c], second)
-        if (c < pair.colors) similarity(p, q, extent, extent.low - Number(origin), work, similar)
+        if (c < pair.colors) {
+          // A window that touches an ignored rectangle has no SSIM score.
+          for (const box of filter.ignore) {
+            const x0 = Math.max(0, box.x - left + reach),
+              x1 = Math.min(p.stride, box.x + box.width - left + reach)
+            const y0 = Math.max(0, box.y - top + reach),
+              y1 = Math.min(rows + 2 * reach, box.y + box.height - top + reach)
+            if (x0 < x1)
+              for (let y = y0; y < y1; y++) {
+                p.samples.fill(Number.NaN, y * p.stride + x0, y * p.stride + x1)
+                q.samples.fill(Number.NaN, y * p.stride + x0, y * p.stride + x1)
+              }
+          }
+          similarity(p, q, extent, extent.low - Number(origin), work, similar)
+        }
         if (wide)
           exactDifferences(
             part(one, area),
@@ -203,12 +228,32 @@ export function differenceImage(
             p.start,
             p.stride,
           )
-        subtract(p, q, data, counts, c === 0)
+        subtract(p, q, data, counts, channels, c)
       }
       for (let y = 0, i = 0; y < rows; y++) {
         const inside = top + y >= reach && top + y < height - reach
         for (let x = 0; x < columns; x++, i++) {
           const to = i * channels
+          if (
+            ignored(filter.ignore, left + x, top + y) ||
+            (transform && outside(transform, source, left + x, top + y))
+          ) {
+            data.fill(Number.NaN, to, to + channels)
+            continue
+          }
+          if (Number(data[to]) <= filter.tolerance) {
+            data[to] = 0
+            data[to + 1] = 0
+          }
+          if (color && Number(data[to]) > 0 && Number.isFinite(data[to])) {
+            const p = (top + y - one.y) * one.stride + (left + x - one.x) * one.channels
+            const q = (top + y - two.y) * two.stride + (left + x - two.x) * two.channels
+            for (let c = 0; c < 3; c++) {
+              rgb[c] = (Number(one.data[p + c]) - extent.low) / span
+              rgb[c + 3] = (Number(two.data[q + c]) - extent.low) / span
+            }
+            data[to + 3] = colorDifference(rgb)
+          }
           data[to + 1] = (data[to + 1] ?? 0) / (counts[i] ?? 0)
           data[to + 2] =
             inside && left + x >= reach && left + x < width - reach
@@ -261,15 +306,21 @@ function subtract(
   b: Window,
   output: Float64Array,
   counts: Float64Array,
-  first: boolean,
+  channels: number,
+  component: number,
 ) {
   const { width, height, stride, start } = a
+  const colors = (channels - 4) / 2
   for (let y = 0, pixel = 0, to = 0; y < height; y++)
     for (let x = 0, i = start + y * stride; x < width; x++, i++, pixel++, to += channels) {
       const p = a.samples[i] ?? 0
       const q = b.samples[i] ?? 0
+      if (component < colors) {
+        output[to + 4 + component] = p
+        output[to + 4 + colors + component] = q
+      }
       const apart = Math.abs(p - q)
-      if (first) output[to] = Number.NaN
+      if (component === 0) output[to] = Number.NaN
       if (Number.isNaN(apart)) {
         if (!(Number.isNaN(p) && Number.isNaN(q))) output[to] = Number.POSITIVE_INFINITY
         continue

@@ -4,8 +4,99 @@ All notable changes to PureJsImage are documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+Find, compare and look:
+
+- [Draw PDF pages](docs/draw-pdf-pages.md) with `purejsimage/pdf-pages`. Pass the page to `convert`, `openImage` or `openView`.
+  The commands `view`, `preview`, `compare` and `convert` draw text and graphics automatically. Check the notes for missing fonts.
+- Read [Chinese, Japanese and Korean PDF text](docs/pdf-page-fonts.md#chinese-japanese-and-korean) with common character maps and draw missing fonts with regional system faces.
+- The package has a short [guide to PDF pages](docs/pdf-pages.md) that coding agents can read without GitHub.
+- Read words with `paper.text()` or `purejsimage text paper.pdf --page 3 --json`. Use a word box with `view --zoom` to see it larger.
+- [Read filled forms and comments](docs/draw-pdf-pages.md#read-a-filled-form-or-a-comment) on drawn PDF pages, also without a saved picture of the field.
+- PDF pages without their own fonts [use the fonts of your computer](docs/pdf-page-fonts.md#use-installed-fonts-in-nodejs): always in the command, and with `fonts: 'system'` in Node.js. The notes name the font that was used.
+- [Read PDF tables by row](docs/draw-pdf-pages.md#read-a-table) with signed amounts, check marks and notes about invisible scan text.
+- Read [CMYK and DeviceN JPEGs in PDFs](docs/pdf.md#printing-inks). Preview, crop or export large JPEG figures with matching masks in bands.
+- Read [PDF pictures with printing inks](docs/pdf.md#printing-inks) in Separation, DeviceN and NChannel color spaces.
+- [Find copies](docs/find-copies.md) of a picture in a folder, PDF, PSD or TIFF with `findCopies(folder, { of, index })`, or
+  group the pictures that belong together. It finds resized, cropped, turned and recolored copies, parts of a picture, and
+  figures inside of larger ones. `truncated`, `failed` and `unchecked` list what was not searched. In a shell, use
+  `purejsimage copies FOLDER --of PICTURE`. `sheet: true` or `--sheet NEW.png` draws the groups in color, with
+  the group number and name of each picture.
+- `findCopies` builds a PDF index faster. In Node it reports progress within a PDF, waits for other writers
+  and resumes from the last save. Earlier indexes rebuild on first use.
+- `locate` and `findCopies` tell a copy from [another photo of the same scene](docs/find-copies.md#separate-shots), also when it is
+  smaller, turned, cropped or on a page. `reason` says when the pixels cannot settle it.
+- [Locate](docs/locate.md) one picture in another with `locate(part, { in: whole })` or `purejsimage locate`. The answer has the place,
+  size, turn and quality of the match.
+- `locate` finds small parts of large pictures, down to about 1/40 of the long side. When it finds nothing, `reason` names
+  the smallest copy it would have found.
+- `compare` can [line up two versions](docs/locate.md#compare-after-alignment) before it compares them, skip regions, allow
+  small differences and report CIEDE2000. Set `tolerance: 0` to see every pixel difference. In a shell, use `--align auto`
+  and `--tolerance`.
+- `compare` lists what changed between [two scans of one page](docs/locate.md#compare-two-scans-or-photos), or between two
+  versions of a photo. The report says when paper, light, contrast, color or sharpness differ in the whole picture, and the
+  places leave that out. The table has up to 20 places instead of five.
+- See the evidence in one picture. `purejsimage compare`, `locate` and `copies --of` take `--sheet NEW.png`, and in code use
+  `look({ sheet: true })`, `locate(part, { in, sheet: true })` and `findCopies(files, { of, sheet: true })`. Each row shows a
+  place in the first picture, the same place in the second one, turned and scaled to match, and the difference.
+  See [three examples](docs/compare-tool.md#read-a-sheet).
+- The report of `compare` estimates how large a solid mark must be to show at about 95 of 100 places in these two pictures.
+- [View a large picture](docs/view.md) as a model sees it with `openView` or `purejsimage view FILE`. It writes an overview that the
+  model gets without further shrinking, says what is too small to see, and names the command that shows a part at full size.
+- [Clean scanned pages](docs/pages.md) with `openImage`. Correct tilt, perspective and shadows, mark ink, remove specks and
+  borders, and find likely blank or double pages.
+- Use a [picture address](docs/picture-addresses.md) such as `{ file, page: 5 }` or `{ file, channel: 'R' }` to open, convert,
+  find and compare a page, layer or channel. `run` and `runMany` take addresses, so you can measure all the figures a search found.
+- Four tools that run in your browser and send nothing: [find copies](docs/copies-tool.md),
+  [what a model sees](docs/view-tool.md), [what changed](docs/compare-tool.md) and
+  [PDF to image and text](docs/pdf-tool.md).
+
+Formats:
+
+- Read figures and scanned pages from [PDF](docs/pdf.md) files with `inspect`, `convert`, `preview` and `openImage`. This covers
+  JPEG, JPEG 2000, fax, [JBIG2](docs/pdf.md#jbig2-scans), Flate and uncompressed pictures, masks with transparency, and
+  smaller sizes of a page. To draw a whole page with its text, use `purejsimage/pdf-pages`.
+- Read [PSD and PSB](docs/psd.md) files. You get the finished picture that Photoshop stores, a list of the layers, and each layer
+  with its transparency and mask. A file saved without "Maximize Compatibility" holds a blank picture. The library says so
+  and names the small preview and the layers instead. `allCodecs` contains the codec.
+- Read [DNG](docs/dng.md) sensor values, and convert the camera preview or the developed photo.
+- Read [HTJ2K](docs/htj2k.md) pictures in JPH files, raw streams and monochrome DICOM frames.
+- Read named channels, parts and levels of [OpenEXR](docs/openexr.md) files by region. PNG previews report clipping above white.
+
+Smaller apps and saved programs:
+
+- Build an app as one file with one short function and only the formats it needs. `purejsimage/tools` has
+  [`createInspect`, `createConvert`, `createLocate`, `createFindCopies` and `createOpenView`](docs/browser-support.md#choose-one-function).
+  `inspect` with JPEG takes 239 KB in place of 4.2 MB. Pass `pdfReader` from `purejsimage/readers/pdf` to read PDF.
+- Programs saved by 0.29.0 or later keep working in later versions, with the same steps, values and defaults. A test runs
+  114 of them. See [saved chains](docs/blocks.md#save-a-chain-and-run-it-again).
+- The [API reference](https://purejsimage.com/api/#one-call) has every option and result of `locate`, `findCopies`, `openView` and
+  `compare`, and a page for each function in `purejsimage/tools`.
+
+For contributors:
+
+- [Add a format](docs/architecture/add-a-format.md) in one place, and [check it](docs/architecture/format-check.md) against other
+  readers, real files, damaged files and three browsers with `node scripts/format-check.ts`.
+- [CI runs the tests of the changed files](docs/ci.md) and lists which file selected each check.
+- Check `locate`, `findCopies`, `compare` and `openView` against recorded numbers with [one command](benchmark/image-relations/README.md) and
+  public pictures. The report lists every miss.
+
 ### Changed
 
+- [Single-file apps](docs/browser-support.md#choose-one-function) with `createTools` or `createConvert` leave out the code for `convertMany` and `explainConvert`.
+- `convert` now fills transparent parts with `background` in PNG, WebP, GIF and AVIF, including animations. In 0.29.0 these formats ignored it.
+- `preview`, `extract` and `openImage` take the first page of a TIFF with several gray pages of one
+  size when none is named, as they do for time and depth. The result says which page it is.
+- `inspect` says how many pages an ordinary TIFF has and how to open the second one.
+- `inspect`, `convert` and `openImage` say what a file is when it is no image: empty, a Git LFS
+  pointer, an HTML page or JSON text. Such files often carry the name of an image.
+- A `page`, `frame`, `channel` or `component` that a picture does not have gives the same message in
+  every call. It names the choice to use, such as `component` 0 for the red of a photo.
+- `convert` takes `kind: 'color'` alone for an ordinary photo, as `preview` does. The picture stays the same.
+- A URL as text, or a `file:` URL, gives a message that says what to pass.
+- `crop()` with a missing or wrong number names its options: `x`, `y`, `width` and `height`.
+- `console.log` of an unfinished chain in Node.js lists its steps and names the call that gives a result.
 - Speed up large baseline JPEG thumbnails that decode at 1/8 scale. The decoder
   still processes the image a few rows at a time.
 - Document the first run of the JPEG upload starter with a sample photo and its
@@ -13,6 +104,32 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Fixed
 
+- The website tools for converting, inspecting and the playground switch on when a file is dropped while the page still loads.
+- Preparing a release updates every sentence and label about work that npm did not have yet, and stops when one is left.
+- The buttons of these tools react to a tap on a phone. The empty picture area covered them on screens below 760 pixels.
+- The PDF preview keeps cropped words in place and uses the page’s color defaults for pictures and gradients.
+- `findCopies` checks TIFF stacks opened by the scientific reader and reports limits on selected pages.
+  It rejects different paths with the same name and detects changes to local files during a search.
+- Files that the command writes have the usual access rights. Pictures from `purejsimage convert` were readable only for the
+  user who made them, so a web server of another user could not serve them.
+- Saved conversion programs can fill a 16-bit PNG background under a byte limit.
+- TIFF files with up to 16,384 pages open in `inspect`, `openImage` and the other short functions. The limit was 1,000 pages.
+  Each page no longer reads the list of all pages again.
+- In Node.js 26, an image or view that was never closed no longer ends the program. The file closes when the object is collected.
+- JPEG 2000:
+  - Reduced sizes keep the correct rows and columns when the image starts between samples of the smaller grid.
+  - Empty packets with an end marker, later quality layers that add coding passes without new bytes, and several packet
+    length markers in one tile part now open.
+  - Pictures from some Adobe PDFs open. Their tiles have one part more than they declare.
+  - Pictures stay correct when the source uses its buffer again for the next read.
+  - Small damaged files no longer take minutes or gigabytes. The number of packets, tiles and code blocks is checked against
+    the file size.
+  - A `signal` stops a decode within about a second. A cancelled `convert` gives the reason of the signal. It no longer says
+    that the file is damaged.
+- MAR345 files from scanners: values above 65,535 were one pixel too early, and the pixel next to them
+  stayed at 65,535. The table of these values counts from zero in the three scanner files we have.
+  Files written by FabIO count from one. Both are read correctly now.
+- Errors in fax data say `CCITT` without `TIFF`, because PDF and NITF files hold fax data too.
 - Keep the photo picker in the JPEG upload starter turned off until its code has loaded. The page
   ignored a photo picked before that, and picking the same photo again did nothing.
 - Name the file to open on a Mac too, when the input is one part of a pair such as `moon.IMG` and

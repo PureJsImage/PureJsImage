@@ -36,10 +36,14 @@ report exactly which gate has passed.
 
    It dates the changelog, sets the version in `package.json`, the lockfile, `CITATION.cff` and
    `codemeta.json`, saves the reference of the previous release with its checksums, removes the
-   `unreleased` labels, turns "a version after <old>" into "version <new> or newer", and regenerates
-   the measurement build identity, package sizes and documentation. It does not commit or tag.
-5. Follow what it prints at the end. It lists text about unreleased work, and tells you when the
-   codecs changed since the TIFF comparison was measured.
+   `unreleased` labels, turns "a version after <old>" into "version <new> or newer", dates the blog
+   post `purejsimage-<major>-<minor>.astro` if there is one, freezes the steps
+   for saved programs in `tests/fixtures/saved-programs`, and regenerates the measurement build
+   identity, package sizes and documentation. It does not commit or tag.
+   It stops before the first change when a line would still call this version unreleased.
+   `tests/release-wording.test.ts` checks the same lines in every pull request.
+5. Follow what it prints at the end. It tells you when the codecs changed since the TIFF comparison
+   was measured.
 6. Update documentation when the release changes public APIs, supported formats, limitations,
    performance claims, compatibility, or security guidance.
 7. Review the complete candidate diff. Exclude benchmark corpora, local results, secrets, temporary
@@ -135,6 +139,14 @@ After publication, independently confirm:
    version in that directory.
 7. Examples with their own lockfile use the new version where they need it. `docs:examples` lists
    the older ones.
+
+Then bring the public agent skill in `PureJsImage/skills` to the new version. It is a separate
+repository with its own version and tag, and it never blocks a library release:
+
+1. Run its recipe checks against a clean install of the registry version.
+2. Add the new tasks to the skill only now. Its examples must work with the version on npm.
+3. Raise the version in every manifest, tag the commit, and update the listings in its
+   `SUBMISSIONS.md` that keep a fixed commit or an uploaded file.
 
 Conclude with a compact release record: version, commit, tag, npm status, GitHub release status,
 provenance status, checks run, release-fuzz seed and case count, fixture or benchmark evidence, and

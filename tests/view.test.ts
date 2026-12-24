@@ -1,8 +1,8 @@
-import { readdir } from 'node:fs/promises'
+import { mkdtemp, readdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import sharp from 'sharp'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { checkProgram } from '../src/blocks/check.ts'
 import { Host } from '../src/blocks/host.ts'
 import { openImage } from '../src/blocks/node.ts'
@@ -475,7 +475,12 @@ describe('view', () => {
 
   it('keeps copies in a temporary file, or in memory when that fails', async () => {
     const data = await photo(600, 700).png().toBuffer()
-    const before = (await readdir(tmpdir())).filter((name) => name.startsWith('purejsimage-view-'))
+    // Other tests write to the shared folder at the same time, so this one has its own.
+    const folder = await mkdtemp(join(tmpdir(), 'purejsimage-test-'))
+    onTestFinished(() => rm(folder, { recursive: true, force: true }))
+    for (const name of ['TMPDIR', 'TMP', 'TEMP']) vi.stubEnv(name, folder)
+    onTestFinished(() => void vi.unstubAllEnvs())
+    expect(tmpdir()).toBe(folder)
     const plain = await show(data)
     const expected = await Promise.all([0, 1, 2].map((level) => together(plain, level)))
     await plain.close()
@@ -507,8 +512,7 @@ describe('view', () => {
     expect(full.reserved).toBe(0)
     expect(full.used).toBeGreaterThan(bytes)
     expect(full.left).toBe(0)
-    const after = (await readdir(tmpdir())).filter((name) => name.startsWith('purejsimage-view-'))
-    expect(after.filter((name) => !before.includes(name))).toEqual([])
+    expect(await readdir(folder)).toEqual([])
   })
 
   it('starts a large JPEG with a small decode and then makes all copies', async () => {
@@ -538,6 +542,49 @@ describe('view', () => {
     await nextTurn()
     expect(kept.engine.work.pixels.source).toBe(301 * 226)
     await kept.close()
+  })
+
+  it('starts a JPEG at the region that is viewed, and makes one picture from one level', async () => {
+    const data = await photo(600, 900).jpeg().toBuffer()
+    const region = { x: 100, y: 800, width: 200, height: 90 }
+    const file = await OpenFile.open(fileInput(data, { region }))
+    const view = await viewOf(file, { steps: [] }, {}, () => file.close())
+    const { data: expected } = await whole(data, [], { region })
+    const tile = await view.tile({ level: 0, x: 0, y: 0 })
+    expect(tile.pixels().data).toEqual(expected)
+    // This decoder starts at the first row, so the view uses one that jumps.
+    expect(file.sources.decoded()).toEqual({ tiles: 0, starts: 0 })
+    await view.close()
+
+    const again = await OpenFile.open(fileInput(data))
+    const one = await viewOf(again, { steps: [] }, { scale: 2.5 }, () => again.close())
+    const all = await viewOf(again, { steps: [] })
+    expect(one.levels).toEqual([all.levels[1]])
+    expect(one.area).toEqual({ x: 0, y: 0, width: 600, height: 900 })
+    const at = { x: 1, y: 1 }
+    expect(await one.tile({ level: 0, ...at }).then(({ rgba }) => rgba)).toEqual(
+      await all.tile({ level: 1, ...at }).then(({ rgba }) => rgba),
+    )
+    await all.close()
+    await one.close()
+  })
+
+  it('takes a range from the caller and keeps it at every level', async () => {
+    const size = { width: 700, height: 700, channels: 1 }
+    const file = tiff({ ...size, type: 'uint16', sample: (_x, y) => y })
+    const view = await show(file, [], {}, { tileSize: 512 })
+    const input = await OpenFile.open(fileInput(file))
+    const fixed = await viewOf(input, { steps: [] }, { tileSize: 512, range: [0, 510] }, () =>
+      input.close(),
+    )
+    for (const level of [0, 1]) {
+      const at = { level, x: 0, y: 0 }
+      expect((await fixed.tile(at)).range).toEqual([0, 510])
+      expect((await view.tile(at)).range).not.toEqual([0, 510])
+    }
+    const { rgba } = await fixed.tile({ level: 0, x: 0, y: 0 })
+    expect(rgba[4 * 512 * 100]).toBe(50)
+    await Promise.all([fixed.close(), view.close()])
   })
 })
 

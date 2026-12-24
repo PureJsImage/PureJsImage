@@ -614,7 +614,7 @@ export const createCropOperation = (options: CropOptions): PipelineOperation => 
   const { x, y, width, height } = options
   for (const [name, value] of Object.entries({ x, y, width, height })) {
     if (!Number.isSafeInteger(value) || (name === 'x' || name === 'y' ? value < 0 : value < 1)) {
-      throw invalidInput(`Crop ${name} is invalid`)
+      throw invalidInput(`Crop ${name} is invalid. Use x, y, width, height`)
     }
   }
   return Object.freeze({ type: 'crop', x, y, width, height })
@@ -624,7 +624,7 @@ export const createRotateOperation = (
   degrees: number,
   options: RotateOptions = {},
 ): PipelineOperation => {
-  if (!Number.isFinite(degrees)) throw invalidInput('Rotate degrees must be a finite number')
+  if (!Number.isFinite(degrees)) throw invalidInput('Rotate degrees must be finite')
   validBackground(options.background)
   return Object.freeze({
     type: 'rotate',
@@ -637,7 +637,7 @@ export const normalizedRotation = (degrees: number): number => ((degrees % 360) 
 export const createWindowOperation = (options: WindowOptions): PipelineOperation => {
   if (!Number.isFinite(options.center)) throw invalidInput('Window center must be finite')
   if (!Number.isFinite(options.width) || options.width <= 0) {
-    throw invalidInput('Window width must be finite and greater than zero')
+    throw invalidInput('Window width must be finite and above zero')
   }
   return Object.freeze({ type: 'window', options: Object.freeze({ ...options }) })
 }

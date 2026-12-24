@@ -7,7 +7,7 @@ import type {
   MetadataPreservationOptions,
   PreservedMetadata,
 } from '../codec.ts'
-import { jpegPixelEncoders } from '../codec.ts'
+import { jpegPixelEncoders, sourceFacts } from '../codec.ts'
 import { referenceJpegCodecs } from '../decode-scale.ts'
 import { invalidInput, unsupportedOperation } from '../errors.ts'
 import type { ImageLimits } from '../limits.ts'
@@ -175,6 +175,7 @@ const referenceEncoder = guardPixelEncoder(async (sink, request) => {
 // The JPEG XL examples only need the standard JPEG reader and encoder
 export const createJpegCodec = (thumbnail?: ThumbnailDecoder): ImageCodec => {
   const codec: ImageCodec = {
+    [sourceFacts]: { cameraMetadata: true, streamsRows: true, decodesEighth: true },
     ...jpegRasterInput,
     createDecoder: (source, limits, options) => decodeJpeg(source, limits, options, [], thumbnail),
     preservedMetadata: jpegPreservedMetadata,

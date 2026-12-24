@@ -4,6 +4,8 @@ import RecipeCode from '../components/RecipeCode.astro'
 import { docsVersion, methodById, versionPath } from '../data/docs/catalog.ts'
 import SiteLayout from '../layouts/SiteLayout.astro'
 
+const waits = (id: string) => (methodById(id).unreleased ? ' (unreleased)' : '')
+
 const thumbnail = `import { createImageLibrary } from 'purejsimage'
 import { jpegCodec } from 'purejsimage/codecs/jpeg'
 
@@ -129,11 +131,42 @@ try {
           <h2>One call for a file</h2>
           <p>These functions choose the codec or reader by themselves. They need version 0.29.0 or newer.</p>
           <div class="table-wrap"><table><thead><tr><th>Task</th><th>Import</th><th>Guide</th></tr></thead><tbody>
-            <tr><td>Resize, shrink or change the format</td><td><code>convert</code> from <code>purejsimage</code></td><td><a href="https://github.com/PureJsImage/PureJsImage/blob/main/docs/convert.md">Options and limits</a>, <a href="/convert/">try it</a></td></tr>
+            <tr><td>Resize, shrink or change the format</td><td><code>convert</code> from <code>purejsimage</code></td><td><a href="/docs/convert/">Convert guide</a>, <a href="/docs/api/convert/">options</a>, <a href="/convert/">try it</a></td></tr>
             <tr><td>Say what a file is</td><td><code>inspect</code> from <code>purejsimage</code></td><td><a href="/docs/image-inspector/">Inspect a file</a></td></tr>
             <tr><td>View a file or read original values</td><td><code>preview</code>, <code>readPoint</code>, <code>extract</code> from <code>purejsimage/inspect</code></td><td><a href="/docs/image-inspector/">Previews and values</a></td></tr>
             <tr><td>Find, count and measure objects</td><td><code>openImage</code> from <code>purejsimage</code></td><td><a href="/docs/blocks/">Every step with an example</a></td></tr>
+            <tr><td>Find a picture or its copies{waits('find-copies')}</td><td><code>locate</code>, <code>findCopies</code> from <code>purejsimage</code></td><td><a href="/docs/api/locate/">One picture</a>, <a href="/docs/api/find-copies/">a folder</a>, <a href="/copies/">try it</a></td></tr>
+            <tr><td>See what changed between two pictures{waits('compare')}</td><td><code>openImage(after).compare(&#123; with: before &#125;)</code></td><td><a href="/docs/api/compare/">Options and columns</a>, <a href="/compare/">try it</a></td></tr>
+            <tr><td>Draw a PDF page or read its words{waits('open-pdf-pages')}</td><td><code>openPdfPages</code> from <code>purejsimage/pdf-pages</code></td><td><a href="/docs/api/open-pdf-pages/">Options</a>, <a href="/pdf/#code">examples</a>, <a href="/pdf/">try it</a></td></tr>
+            <tr><td>Show a large image to a model{waits('open-view')}</td><td><code>openView</code> from <code>purejsimage</code></td><td><a href="/docs/api/open-view/">Overview and zoom</a>, <a href="/view/">try it</a></td></tr>
           </tbody></table></div>
+          <div class="api-list">
+            <article class="api-item" data-search-item><ApiMethod id="inspect">inspect(input, options?)</ApiMethod><p>Say what a file is and what it holds, from its headers. <a href="/docs/api/inspect/">Options and example</a>.</p><span class="returns">returns Promise&lt;Inspection&gt;</span></article>
+            <article class="api-item" data-search-item><ApiMethod id="convert">convert(input, recipe, options?)</ApiMethod><p>Resize, shrink or change the format. <code>maxBytes</code> keeps the file under a limit. <a href="/docs/api/convert/">Options and example</a>.</p><span class="returns">returns Promise&lt;Converted&gt;</span></article>
+            <article class="api-item" data-search-item><ApiMethod id="convert-many">convertMany(input, recipes, options?)</ApiMethod><p>Make several files from one image. <a href="/docs/api/convert-many/">Options and example</a>.</p><span class="returns">returns Promise&lt;Record&lt;string, Converted&gt;&gt;</span></article>
+            <article class="api-item" data-search-item><ApiMethod id="open-image">openImage(input, options?)</ApiMethod><p>Add steps to find, count, measure and draw objects. <a href="/docs/api/open-image/">Options and example</a>.</p><span class="returns">returns Opening</span></article>
+            <article class="api-item" data-search-item><ApiMethod id="run">run(input, program, options?)</ApiMethod><p>Run a saved chain of steps on a file. <a href="/docs/api/run/">Options and example</a>.</p><span class="returns">returns Opening</span></article>
+            <article class="api-item" data-search-item><ApiMethod id="run-many">runMany(input, program, options?)</ApiMethod><p>Run the same steps on a folder or a list of files and get one table. <a href="/docs/api/run-many/">Options and example</a>.</p><span class="returns">returns Promise&lt;ManyTable&gt;</span></article>
+            <article class="api-item" data-search-item><ApiMethod id="locate">locate(part, options)</ApiMethod><p>Find a picture inside another one and get its position. <a href="/docs/api/locate/">Options and example</a>.</p><span class="returns">returns Promise&lt;LocateResult&gt;</span></article>
+            <article class="api-item" data-search-item><ApiMethod id="find-copies">findCopies(input, options?)</ApiMethod><p>Group the copies in a folder, or find where one picture is used, also inside PDFs. <a href="/docs/api/find-copies/">Options and example</a>.</p><span class="returns">returns Promise&lt;CopyReport&gt;</span></article>
+            <article class="api-item" data-search-item><ApiMethod id="compare">compare(options)</ApiMethod><p>A step of <code>openImage()</code>. List what changed between two pictures, also after a resize, crop or turn. <a href="/docs/api/compare/">Options and example</a>.</p><span class="returns">returns Chain</span></article>
+            <article class="api-item" data-search-item><ApiMethod id="open-view">openView(input, options?)</ApiMethod><p>Show a large image to a vision model, zoom, and turn its answers into pixels of the file. <a href="/docs/api/open-view/">Options and example</a>.</p><span class="returns">returns Promise&lt;OpenView&gt;</span></article>
+            <article class="api-item" data-search-item><ApiMethod id="open-pdf-pages">openPdfPages(input, options?)</ApiMethod><p>Draw a PDF page or read its words and their boxes. Import it from <code>purejsimage/pdf-pages</code>. <a href="/docs/api/open-pdf-pages/">Options and example</a>. <a href="/pdf/">Try it with your PDF</a>.</p><span class="returns">returns Promise&lt;PdfPages&gt;</span></article>
+            <article class="api-item" data-search-item><ApiMethod id="preview">preview(input, options?)</ApiMethod><p>Make a small picture of any file. Import it from <code>purejsimage/inspect</code>, like the next three. <a href="/docs/api/preview/">Options and example</a>.</p><span class="returns">returns Promise&lt;PreviewResult&gt;</span></article>
+            <article class="api-item" data-search-item><ApiMethod id="read-point">readPoint(input, options)</ApiMethod><p>Read the original number at one pixel, with its unit. <a href="/docs/api/read-point/">Options and example</a>.</p><span class="returns">returns Promise&lt;PointResult&gt;</span></article>
+            <article class="api-item" data-search-item><ApiMethod id="extract">extract(input, options?)</ApiMethod><p>Save a region of the original numbers for NumPy. <a href="/docs/api/extract/">Options and example</a>.</p><span class="returns">returns Promise&lt;ExtractResult&gt;</span></article>
+            <article class="api-item" data-search-item><ApiMethod id="scan-directory">scanDirectory(path, options?)</ApiMethod><p>List what is in a folder. <a href="/docs/api/scan-directory/">Options and example</a>.</p><span class="returns">returns Promise&lt;Inventory&gt;</span></article>
+          </div>
+          <h3 id="one-file">One function in one file</h3>
+          <p>The functions above load each format when a file needs it. An app that must be a single script cannot do that. Import one of these from <code>purejsimage/tools</code> and pass the formats it needs. They take files, bytes and URLs, but no paths. <a href="https://github.com/PureJsImage/PureJsImage/blob/main/docs/browser-support.md#choose-one-function">The size of each one</a>.</p>
+          <div class="api-list">
+            <article class="api-item" data-search-item><ApiMethod id="create-tools">createTools(formats?)</ApiMethod><p>Make <code>openImage</code>, <code>run</code> and <code>convert</code> with only these codecs and readers. <a href="/docs/api/create-tools/">Options and example</a>.</p><span class="returns">returns &#123; openImage, run, convert &#125;</span></article>
+            <article class="api-item" data-search-item><ApiMethod id="create-convert">createConvert(formats?)</ApiMethod><p>Make <code>convert</code> with only these codecs and readers. <a href="/docs/api/create-convert/">Options and example</a>.</p><span class="returns">returns typeof convert</span></article>
+            <article class="api-item" data-search-item><ApiMethod id="create-inspect">createInspect(formats?)</ApiMethod><p>Make <code>inspect</code> with only these codecs and readers. <a href="/docs/api/create-inspect/">Options and example</a>.</p><span class="returns">returns typeof inspect</span></article>
+            <article class="api-item" data-search-item><ApiMethod id="create-locate">createLocate(formats?)</ApiMethod><p>Make <code>locate</code> with only these codecs and readers. <a href="/docs/api/create-locate/">Options and example</a>.</p><span class="returns">returns typeof locate</span></article>
+            <article class="api-item" data-search-item><ApiMethod id="create-open-view">createOpenView(formats?)</ApiMethod><p>Make <code>openView</code> with only these codecs and readers. <a href="/docs/api/create-open-view/">Options and example</a>.</p><span class="returns">returns typeof openView</span></article>
+            <article class="api-item" data-search-item><ApiMethod id="create-find-copies">createFindCopies(formats?)</ApiMethod><p>Make <code>findCopies</code> with only these codecs and readers. <a href="/docs/api/create-find-copies/">Options and example</a>.</p><span class="returns">returns typeof findCopies</span></article>
+          </div>
         </section>
 
         <section id="library" data-search-item>

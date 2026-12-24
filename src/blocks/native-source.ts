@@ -352,7 +352,7 @@ export async function nativeSource(
       {
         key: keyOf(
           JSON.stringify([
-            selection.dataset,
+            selection.page === undefined ? selection.dataset : `page-${selection.page}`,
             displayAxes,
             fixedIndices,
             resolutionLevel,
@@ -444,6 +444,8 @@ export async function nativeSource(
   }
 
   let { step, known } = await planeStep(request.fixedIndices)
+  if (session.opened.kind === 'native' && session.opened.sampleNote)
+    step = { ...step, notes: [...step.notes, session.opened.sampleNote] }
   if (note) step = { ...step, notes: [...step.notes, note] }
   if (array && !choice.axes) step = { ...step, notes: [...step.notes, rowsByColumns(array)] }
   const keys = request.fixedIndices.map(({ axisId }, i) => selection.fixed[i]?.axis ?? axisId)

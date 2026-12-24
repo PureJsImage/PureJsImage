@@ -1,6 +1,8 @@
+import { type ImageCodec, sourceFacts } from '../codec.ts'
 import { type ImageError, invalidInput } from '../errors.ts'
+import type { PhotoMetadata } from '../inspect/discover.ts'
 import type { CropOptions } from '../pipeline.ts'
-import { holdsPlanes } from '../programs/planes.ts'
+import { holdsPlanes, sampleFormatHint, sampleTypes } from '../programs/planes.ts'
 import type {
   Output,
   OutputFormat,
@@ -16,15 +18,20 @@ export interface ConvertRecipe extends OutputOptions {
   readonly version?: 1
   /** Zero-based index of the image in the file, as `inspect` lists it. */
   readonly dataset?: number
+  /** One-based PDF scan. */
+  readonly page?: number
   /** The axes that run across and down. */
   readonly axes?: readonly [string, string]
   /** One index for each other axis. `all` for the colors, or for every plane of an OME file. */
   readonly at?: Readonly<Record<string, number | 'all'>>
-  /** The positions along one axis are red, green and blue, and perhaps opacity. */
+  /**
+   * The picture is in color. With `all` in `at`, the positions along that axis are red, green and blue,
+   * and perhaps opacity.
+   */
   readonly kind?: 'color'
   /** Use the numbers that the file stores, not the values that they stand for. */
   readonly stored?: boolean
-  readonly channel?: number
+  readonly channel?: number | string
   /** One value of a pixel that holds several, such as the real part of a complex number. */
   readonly component?: number
   readonly frame?: number
@@ -43,8 +50,7 @@ export interface ConvertRecipe extends OutputOptions {
 type Field = keyof ConvertRecipe
 
 const pictures = ['jpeg', 'png', 'webp', 'avif', 'gif'] as const
-const values = ['npy', 'tiff', 'cog', 'ome-tiff', 'ome-zarr'] as const
-const formats: readonly OutputFormat[] = [...pictures, ...values]
+const formats = [...pictures, ...Object.keys(sampleTypes)]
 const fits = ['inside', 'cover', 'contain', 'fill'] as const
 const palettes = ['grayscale', 'viridis', 'magma', 'plasma', 'inferno'] as const
 
@@ -81,7 +87,6 @@ const otherNames: Readonly<Record<string, string>> = {
   rect: 'region',
   bbox: 'region',
   extract: 'region',
-  page: 'frame',
   index: 'dataset',
   image: 'dataset',
   z: 'at',
@@ -142,14 +147,13 @@ function oneOf(field: string, value: unknown, allowed: readonly string[]) {
   if (typeof value === 'string' && allowed.includes(value)) return
   const plain =
     typeof value === 'string'
-      ? value
-          .toLowerCase()
-          .replace(/^(?:image\/|\.)/u, '')
-          .replace(/^jpe?g$/u, 'jpeg')
-          .replace(/^tif$/u, 'tiff')
-          .replace(/^ome[ ._-]?tiff?$/u, 'ome-tiff')
-          .replace(/^(?:ome[ ._-]?)?zarr$/u, 'ome-zarr')
-          .replace(/^gr[ae]y$/u, 'grayscale')
+      ? sampleFormatHint(
+          value
+            .toLowerCase()
+            .replace(/^(?:image\/|\.)/u, '')
+            .replace(/^jpe?g$/u, 'jpeg')
+            .replace(/^gr[ae]y$/u, 'grayscale'),
+        )
       : ''
   throw invalidInput(
     allowed.includes(plain)
@@ -166,6 +170,7 @@ const checks: Readonly<Record<Field, (value: unknown) => void>> = {
     if (value !== 1) throw invalidInput(`Recipe version ${show(value)} is not supported. Use 1.`)
   },
   dataset: (value) => wholeNumber('dataset', value, 0),
+  page: (value) => wholeNumber('page', value, 1),
   axes(value) {
     if (
       !Array.isArray(value) ||
@@ -185,7 +190,9 @@ const checks: Readonly<Record<Field, (value: unknown) => void>> = {
   stored(value) {
     if (typeof value !== 'boolean') throw invalidInput('Set "stored" to true or false.')
   },
-  channel: (value) => wholeNumber('channel', value, 0),
+  channel(value) {
+    if (typeof value !== 'string' || !value) wholeNumber('channel', value, 0)
+  },
   component: (value) => wholeNumber('component', value, 0),
   frame: (value) => wholeNumber('frame', value, 0),
   region(value) {
@@ -268,7 +275,7 @@ export function checkRecipe(input: unknown): ConvertRecipe {
 function checkCombination(recipe: ConvertRecipe) {
   const { format, accept, quality, lossless, fit = 'inside', width, height } = recipe
   const all = Object.values(recipe.at ?? {}).filter((index) => index === 'all').length
-  if (recipe.kind ? all !== 1 : all > 0 && !holdsPlanes(recipe))
+  if (recipe.kind ? all > 1 : all > 0 && !holdsPlanes(recipe))
     throw invalidInput(
       'To read an axis as colors, set "kind" to "color" and the position of that axis in "at" to "all".',
     )
@@ -302,14 +309,32 @@ export function byteLimit({ maxBytes = Infinity, maxBase64Bytes = Infinity }: Co
   return Math.min(maxBytes, Math.floor(maxBase64Bytes / 4) * 3)
 }
 
+/** One value for each pixel, and maybe an opacity. */
+export const isGray = ({
+  colorSpace = '',
+  channels,
+  components,
+  chromaSubsampling,
+}: PhotoMetadata) =>
+  colorSpace !== 'indexed' &&
+  (chromaSubsampling === '400' || /gray/iu.test(colorSpace) || (channels ?? components ?? 3) < 3)
+
+export const headerBytes = 2048
+
+/** Gray with more than 8 bits is measured data. As a picture it would come out almost black. */
+export const holdsValues = (metadata: PhotoMetadata, codec: ImageCodec) =>
+  isGray(metadata) && (metadata.bitDepth ?? 8) > 8 && !codec[sourceFacts]?.grayIsPicture
+
 /** Fields that only make sense for measured values. */
 export const needsValues = (recipe: ConvertRecipe) =>
+  recipe.page !== undefined ||
   recipe.range !== undefined ||
   recipe.palette !== undefined ||
   recipe.component !== undefined ||
   (recipe.format !== undefined && !isPictureFormat(recipe.format))
 
 const openFields = [
+  'page',
   'dataset',
   'axes',
   'at',

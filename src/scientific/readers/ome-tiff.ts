@@ -4,7 +4,7 @@ import { openTiffDocument } from '../../codecs/tiff.ts'
 import { isTiff } from '../../codecs/tiff-signature.ts'
 import { invalidInput, limitExceeded, truncatedInput, unsupportedOperation } from '../../errors.ts'
 import { readGdalValues } from '../../geotiff.ts'
-import { storedUnit } from '../../netcdf/cf.ts'
+import { storedUnit } from '../../netcdf/stored-unit.ts'
 import type { ImageSource } from '../../source.ts'
 import { gdalValues } from '../../tiff/gdal-values.ts'
 import type { ScientificResolutionAxisCoordinates } from '../dataset.ts'
@@ -191,6 +191,7 @@ const firstIfdOmeXml = async (
 
 export const omeTiffReader: ScientificReader = Object.freeze({
   descriptor: omeTiffReaderDescriptor,
+  guide: { pyramidRows: 1024 },
   matchesHeader: isTiff,
   async probe(context: Readonly<ScientificOpenContext>) {
     throwIfAborted(context.signal)

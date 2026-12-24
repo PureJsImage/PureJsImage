@@ -1,15 +1,14 @@
 import type { DecodeRequest, ImageDecoder } from '../codec.ts'
-import { invalidInput, unsupportedOperation } from '../errors.ts'
+import { invalidInput } from '../errors.ts'
 import { type ImageLimitOptions, resolveLimits, validateInputSize } from '../limits.ts'
 import type { PixelBlock, PixelFormat } from '../pixel.ts'
 import {
   displayLayout,
-  type Jp2ChannelDefinition,
-  type Jp2ChannelMapping,
   type Jp2DisplayLayout,
   type Jp2Header,
+  rawCodestreamHeader,
 } from './jpeg2000-metadata.ts'
-import { type ParsedCodestream, parseCodestream } from './jpeg2000-packets.ts'
+import { type HtBlocks, type ParsedCodestream, parseCodestream } from './jpeg2000-packets.ts'
 
 interface Jpeg2000Description {
   readonly container: Jp2Header
@@ -71,15 +70,17 @@ export class Jpeg2000Decoder implements ImageDecoder {
     if (scale !== 1 && scale !== 2 && scale !== 4 && scale !== 8) {
       throw invalidInput('JPEG 2000 decode scale denominator must be 1, 2, 4, or 8')
     }
-    const scaledWidth = Math.ceil(this.width / scale)
-    const scaledHeight = Math.ceil(this.height / scale)
+    const { size } = this.#description.parsed
+    const scaledWidth = Math.ceil(size.xSize / scale) - Math.ceil(size.xOrigin / scale)
+    const scaledHeight = Math.ceil(size.ySize / scale) - Math.ceil(size.yOrigin / scale)
     const region = decodeRegion(scaledWidth, scaledHeight, request)
-    return this.#decodeRegion(region, scale)
+    return this.#decodeRegion(region, scale, request.signal)
   }
 
   async *#decodeRegion(
     region: ReturnType<typeof decodeRegion>,
     scale: 1 | 2 | 4 | 8,
+    signal: AbortSignal | undefined,
   ): AsyncGenerator<PixelBlock> {
     const { reconstructPixelBlocks } = await import('./jpeg2000-decode.ts')
     yield* reconstructPixelBlocks(
@@ -89,6 +90,7 @@ export class Jpeg2000Decoder implements ImageDecoder {
       region,
       scale,
       this.#layout,
+      signal,
     )
   }
 }
@@ -99,44 +101,21 @@ export type Jpeg2000CodestreamOptions = ImageLimitOptions & {
   readonly colorSpace?: Jpeg2000CodestreamColorSpace
 }
 
-export const createJpeg2000CodestreamDecoder = (
+/** `Ht` is left out for streams inside a TIFF or PDF, which do not hold HTJ2K. */
+export const codestreamDecoder = (
   codestream: Uint8Array,
-  options: Readonly<Jpeg2000CodestreamOptions> = {},
+  options: Readonly<Jpeg2000CodestreamOptions>,
+  Ht?: HtBlocks,
 ): ImageDecoder => {
   const limits = resolveLimits(options)
   validateInputSize(codestream.byteLength, limits)
-  const parsed = parseCodestream(codestream, limits)
-  const width = parsed.size.xSize - parsed.size.xOrigin
-  const height = parsed.size.ySize - parsed.size.yOrigin
-  const components = parsed.size.components
-  const requestedColorSpace = options.colorSpace ?? (components.length === 1 ? 'gray' : 'rgb')
-  if (
-    (requestedColorSpace === 'gray' && components.length !== 1) ||
-    (requestedColorSpace !== 'gray' && components.length !== 3)
-  ) {
-    throw unsupportedOperation(
-      `JPEG 2000 ${requestedColorSpace} decoding does not support ${components.length} components`,
-    )
-  }
-  const container: Jp2Header = {
-    width,
-    height,
-    components: components.length,
-    bitDepths: Object.freeze(components.map((component) => component.precision)),
-    signed: Object.freeze(components.map((component) => component.signed)),
-    colorSpace:
-      requestedColorSpace === 'gray' ? 'gray' : requestedColorSpace === 'ycbcr' ? 'sycc' : 'srgb',
-    channelMappings: Object.freeze(
-      components.map((_, component): Jp2ChannelMapping => ({ component })),
-    ),
-    channelDefinitions: Object.freeze(
-      Array.from(
-        { length: requestedColorSpace === 'gray' ? 1 : 3 },
-        (_, channel): Jp2ChannelDefinition => ({ channel, type: 0, association: channel + 1 }),
-      ),
-    ),
-    codestreamOffset: 0,
-    codestreamLength: codestream.byteLength,
-  }
+  const parsed = parseCodestream(codestream, limits, Ht ? { Ht } : {})
+  const colorSpace =
+    options.colorSpace === 'rgb'
+      ? 'srgb'
+      : options.colorSpace === 'ycbcr'
+        ? 'sycc'
+        : options.colorSpace
+  const container = rawCodestreamHeader(parsed.size, codestream.byteLength, colorSpace)
   return new Jpeg2000Decoder({ container, codestream, parsed }, displayLayout(container))
 }

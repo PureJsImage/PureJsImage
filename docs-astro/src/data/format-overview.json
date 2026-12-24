@@ -90,6 +90,14 @@
           "wasm": false
         },
         {
+          "id": "psd",
+          "name": "PSD / PSB",
+          "read": true,
+          "write": false,
+          "animation": "No",
+          "wasm": false
+        },
+        {
           "id": "hdr",
           "name": "Radiance HDR / RGBE",
           "read": true,
@@ -142,6 +150,8 @@
       "label": "Common raster and whole-slide",
       "anchor": "common-raster-whole-slide",
       "formats": [
+        "DNG",
+        "OpenEXR",
         "PNG",
         "JPEG",
         "WebP",

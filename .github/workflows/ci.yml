@@ -13,9 +13,6 @@ on:
   workflow_dispatch:
   schedule:
     - cron: '33 6 * * *'
-    # Use the same calling workflow for the weekly and PR CodeQL baselines.
-    - cron: '17 10 * * 1'
-
 permissions:
   contents: read
 
@@ -23,6 +20,8 @@ permissions:
 # inputs on the nightly, manually dispatched and tag runs across all runtimes.
 env:
   PUREJSIMAGE_JPEGXL_EXHAUSTIVE: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.ref_type == 'tag') && '1' || '0' }}
+  # The nightly run uses larger inputs, so its reads and times do not describe a pull request.
+  RECORD: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository_id == '1325931495' }}
 
 concurrency:
   # Cancel superseded PRs. On main only cancel matching jobs, so a docs push
@@ -32,111 +31,138 @@ concurrency:
 
 jobs:
   changes:
-    if: github.event.schedule != '17 10 * * 1'
-    name: Select checks and verify documentation
+    name: Select checks
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 10
     permissions:
       contents: read
       actions: read
     outputs:
-      scope: ${{ steps.plan.outputs.scope }}
-      browsers: ${{ steps.plan.outputs.matrix }}
-      specs: ${{ steps.plan.outputs.specs }}
-      tests: ${{ steps.plan.outputs.tests }}
-      docsOnly: ${{ steps.plan.outputs.docsOnly }}
-      measurementSite: ${{ steps.plan.outputs.measurementSite }}
-      example: ${{ steps.plan.outputs.example }}
+      cache: ${{ steps.reads.outputs.cache-matched-key }}
+      node: ${{ steps.plan.outputs.node }}
+      browser: ${{ steps.plan.outputs.browser }}
+      selected: ${{ steps.plan.outputs.selected }}
+      full: ${{ steps.plan.outputs.full }}
+      reused: ${{ steps.plan.outputs.reused }}
+      codeql: ${{ steps.plan.outputs.codeql }}
+      pack: ${{ steps.plan.outputs.pack }}
       integrations: ${{ steps.plan.outputs.integrations }}
       formats: ${{ steps.plan.outputs.formats }}
       wasmFormats: ${{ steps.plan.outputs.wasmFormats }}
       smoke: ${{ steps.plan.outputs.smoke }}
-      slow: ${{ steps.plan.outputs.slow }}
-      slowShards: ${{ steps.plan.outputs.slowShards }}
-      slowTests: ${{ steps.plan.outputs.slowTests }}
-      reused: ${{ steps.plan.outputs.reused }}
+      site: ${{ steps.plan.outputs.site }}
+      lanes: ${{ steps.plan.outputs.lanes }}
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 2
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
-          cache: npm
-      - name: Select checks from the full push or pull request diff
-        id: plan
+      - uses: actions/cache/restore@v6
+        id: reads
+        with:
+          path: .ci/store.json
+          key: reads-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: reads-v1-
+      - id: plan
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
           GH_TOKEN: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.token || '' }}
-          FORCED_PUSH: ${{ github.event.forced }}
-        run: |
-          if [[ "$FORCED_PUSH" == true || "$GITHUB_REF_TYPE" == tag ]]; then
-            unset BASE_SHA
-          elif [[ "$GITHUB_EVENT_NAME" == push && "$BASE_SHA" =~ ^[0-9a-f]{40}$ && ! "$BASE_SHA" =~ ^0+$ ]]; then
-            # Multi-commit pushes may start outside the shallow checkout.
-            git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null ||
-              git fetch --no-tags --depth=1 origin "$BASE_SHA" || unset BASE_SHA
-          fi
-          node scripts/ci-scope.ts
+        run: node scripts/ci-scope.ts
 
-      # Documentation-only changes need just this runner.
-      - name: Install dependencies for documentation checks
-        if: steps.plan.outputs.reused != 'true' && (steps.plan.outputs.docs == 'true' || steps.plan.outputs.docsOnly == 'true')
-        run: npm ci --workspaces=false
-      - name: Verify generated documentation
-        if: steps.plan.outputs.reused != 'true' && steps.plan.outputs.docs == 'true'
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: |
-          # Catch stale package sizes without building and packing the library.
-          if git diff --quiet "$BASE_SHA" HEAD -- benchmark/generated/package-metrics.json &&
-            [[ "$(node scripts/ci-scope.ts --guide-bytes "$BASE_SHA")" != "$(node scripts/ci-scope.ts --guide-bytes HEAD)" ]]; then
-            echo "::error::The size of a packed guide changed. Run npm run size and npm run documentation:write, then commit the generated files."
-            exit 1
-          fi
-          npm run capabilities:check
-          npm run comparison:check
-          npm run package-metrics:check
-          npm run documentation:check
-      - name: Check documentation contracts
-        if: steps.plan.outputs.reused != 'true' && steps.plan.outputs.docsOnly == 'true'
-        env:
-          TEST_FILES: ${{ steps.plan.outputs.tests }}
-        run: |
-          read -ra files <<< "$TEST_FILES"
-          npm run test:all -- "${files[@]}"
-
-  # Start CodeQL and any selected browser tests alongside this job.
-  focused:
-    name: Check selected tests and examples
+  check:
     needs: changes
-    if: needs.changes.outputs.scope == 'focused' && needs.changes.outputs.docsOnly != 'true' && needs.changes.outputs.reused != 'true'
+    name: Clean checkout Node ${{ matrix.node-version }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: ${{ fromJSON(needs.changes.outputs.pack == 'true' && needs.changes.outputs.reused != 'true' && '[26,22,24]' || '[26]') }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        if: matrix.node-version == 26
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - uses: actions/setup-node@v7
+        if: matrix.node-version != 26
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: npm
+      - run: npm ci --workspaces=false
+      # The contract checks the generated tables, workflow and documentation.
+      # Other test files run in the timed jobs below.
+      - name: Check generated files, types, style and docs
+        if: matrix.node-version == 26
+        env:
+          PJI_FILES: '["tests/project-contract.test.ts"]'
+        run: npm run check
+      - name: Exercise the built measurement demos in Chrome
+        if: matrix.node-version == 26 && needs.changes.outputs.site == 'true' && needs.changes.outputs.reused != 'true'
+        env:
+          PUREJSIMAGE_SITE_CHROME: '1'
+        run: npm run test:measurement-site -- --project=chromium --grep @smoke
+      # The upstream repository ID survives an owner change and excludes forks.
+      - name: Add IndexNow verification key
+        if: matrix.node-version == 26 && github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository_id == '1325931495'
+        env:
+          INDEXNOW_KEY: ${{ secrets.INDEXNOW_KEY }}
+        run: npm run indexnow:prepare
+
+      - name: Upload validated documentation
+        if: matrix.node-version == 26 && github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository_id == '1325931495'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          include-hidden-files: true
+          path: benchmark/.tmp/docs-site
+
+      - name: Verify the package on older Node versions
+        if: matrix.node-version != 26
+        run: npm run build && npm run package:types && npm test -- tests/project-contract.test.ts
+      - name: Verify the published TIFF to image-js example
+        if: matrix.node-version == 24
+        run: |
+          npm ci --prefix examples/image-js --ignore-scripts --no-audit --no-fund
+          npm test --prefix examples/image-js
+
+  tests:
+    needs: changes
+    if: needs.changes.outputs.node != '[]'
+    runs-on: ubuntu-latest
+    name: Node ${{ matrix.version }} / ${{ matrix.shard }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.changes.outputs.node) }}
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
-          node-version-file: .nvmrc
+          node-version: ${{ matrix.version }}
           cache: npm
       - run: npm ci --workspaces=false
-      - name: Check types and style
-        run: |
-          # Root type checking includes benchmark scripts that import dist.
-          npm run build
-          npm run typecheck
-          npm run lint
-          npm run format:check
-      - name: Run selected Node tests in their configured tiers
-        if: needs.changes.outputs.tests != ''
+      - run: npm run build
+      - run: npm run test:all -- --maxWorkers=3
         env:
-          TEST_FILES: ${{ needs.changes.outputs.tests }}
-        run: |
-          read -ra files <<< "$TEST_FILES"
-          npm run test:all -- "${files[@]}"
+          PJI_FILES: ${{ toJSON(matrix.files) }}
+          PJI_RECORD: ${{ env.RECORD == 'true' && matrix.version == 26 && '.ci/reads' || '' }}
+      - uses: actions/upload-artifact@v7
+        if: env.RECORD == 'true' && matrix.version == 26
+        with:
+          name: reads-node-${{ matrix.shard }}
+          path: .ci/reads
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
 
   # Keep the host frameworks out of the core and corpus jobs.
   integrations:
@@ -160,12 +186,7 @@ jobs:
 
   codeql:
     needs: changes
-    if: >-
-      !cancelled() &&
-      (github.event.schedule == '17 10 * * 1' ||
-       (needs.changes.outputs.docsOnly != 'true' &&
-        ((github.event_name == 'pull_request' && github.base_ref == 'main') ||
-         (github.event_name == 'push' && github.ref == 'refs/heads/main'))))
+    if: needs.changes.outputs.codeql == 'true' && github.ref_type != 'tag'
     permissions:
       contents: read
       security-events: write
@@ -173,7 +194,7 @@ jobs:
 
   imazen:
     needs: changes
-    if: (github.event_name != 'push' || github.ref_type == 'tag') && needs.changes.outputs.formats != '[]'
+    if: (github.event_name != 'push' || github.ref_type == 'tag') && (needs.changes.outputs.formats != '[]' || needs.changes.outputs.wasmFormats != '[]')
     uses: ./.github/workflows/imazen-corpus.yml
     with:
       formats: ${{ needs.changes.outputs.formats }}
@@ -184,152 +205,9 @@ jobs:
     if: (github.event_name != 'push' || github.ref_type == 'tag') && needs.changes.outputs.smoke == 'true'
     uses: ./.github/workflows/jpegxl-corpus.yml
 
-  check:
-    needs: changes
-    if: >-
-      needs.changes.outputs.scope != 'focused' ||
-      (needs.changes.outputs.example == 'true' && github.ref == 'refs/heads/main' && github.event_name == 'push')
-    concurrency:
-      group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}-node-${{ matrix.node-version }}
-      cancel-in-progress: true
-    name: Clean checkout Node ${{ matrix.node-version }}
-    runs-on: ubuntu-latest
-    # `npm run check` runs the fast test tier; the slow-tests job below runs the rest.
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        node-version: ${{ fromJSON((needs.changes.outputs.reused == 'true' || endsWith(needs.changes.outputs.scope, 'site') || needs.changes.outputs.example == 'true') && '[26]' || '[26,22,24]') }}
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-
-      - name: Set up the project Node.js version
-        if: matrix.node-version == 26
-        uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-
-      - name: Set up a supported older Node.js version
-        if: matrix.node-version != 26
-        uses: actions/setup-node@v7
-        with:
-          node-version: ${{ matrix.node-version }}
-          cache: npm
-
-      - name: Install dependencies
-        run: npm ci --workspaces=false
-
-      # Run the generated file, documentation, size, type and style checks once.
-      - name: Run clean-checkout validation
-        if: matrix.node-version == 26 && needs.changes.outputs.reused != 'true' && needs.changes.outputs.example != 'true' && needs.changes.outputs.scope != 'measurement-site'
-        run: npm run check
-
-      - name: Check the measurement demos and their fixtures
-        if: needs.changes.outputs.scope == 'measurement-site' && needs.changes.outputs.reused != 'true'
-        run: |
-          npm run build
-          npm run typecheck
-          npm run lint
-          npm run format:check
-          npm run test:all -- tests/docs-reference.test.ts tests/measurement-{archive,evidence,site-samples,worker-commands}.test.ts
-          npm run docs:build
-
-      - name: Exercise the built measurement demos in Chrome
-        if: matrix.node-version == 26 && needs.changes.outputs.measurementSite == 'true' && needs.changes.outputs.reused != 'true'
-        env:
-          PUREJSIMAGE_SITE_CHROME: '1'
-        run: npm run test:measurement-site -- --project=chromium --grep @smoke
-
-      # Examples are embedded in the guides. Never deploy an artifact from a pull request.
-      - name: Rebuild the site from the trusted main checkout
-        if: needs.changes.outputs.reused == 'true' || needs.changes.outputs.example == 'true'
-        run: npm run build && npm run docs:build && npm run docs:examples
-
-      - name: Test the package and runtime on Node ${{ matrix.node-version }}
-        if: matrix.node-version != 26
-        run: npm run build && npm run package:types && npm test
-
-      - name: Verify the published TIFF to image-js example
-        if: matrix.node-version == 24
-        run: |
-          npm ci --prefix examples/image-js --ignore-scripts --no-audit --no-fund
-          npm test --prefix examples/image-js
-
-      # The upstream repository ID survives an owner change and excludes forks.
-      - name: Add IndexNow verification key
-        if: matrix.node-version == 26 && github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository_id == '1325931495'
-        env:
-          INDEXNOW_KEY: ${{ secrets.INDEXNOW_KEY }}
-        run: npm run indexnow:prepare
-
-      - name: Upload validated documentation
-        if: matrix.node-version == 26 && github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository_id == '1325931495'
-        uses: actions/upload-pages-artifact@v5
-        with:
-          include-hidden-files: true
-          path: benchmark/.tmp/docs-site
-
-  pages:
-    needs: [check, focused, integrations]
-    if: >-
-      !cancelled() && needs.check.result == 'success' &&
-      (needs.focused.result == 'success' || needs.focused.result == 'skipped') &&
-      (needs.integrations.result == 'success' || needs.integrations.result == 'skipped') &&
-      github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository_id == '1325931495'
-    permissions:
-      contents: read
-      pages: write
-      id-token: write
-    uses: ./.github/workflows/pages.yml
-    secrets:
-      INDEXNOW_KEY: ${{ secrets.INDEXNOW_KEY }}
-
-  slow-tests:
-    needs: changes
-    if: needs.changes.outputs.slow == 'true' && needs.changes.outputs.reused != 'true'
-    concurrency:
-      group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}-slow-${{ matrix.shard }}
-      cancel-in-progress: true
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: ${{ fromJSON(needs.changes.outputs.slowShards) }}
-    name: Slow tests Node 26 / ${{ matrix.shard }}
-    runs-on: ubuntu-latest
-    # JPEG XL encoder searches that `npm run check` leaves out; see vitest.config.ts.
-    timeout-minutes: 30
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-
-      - name: Install dependencies
-        run: npm ci --workspaces=false
-
-      - name: Run slow test tier
-        env:
-          TEST_FILES: ${{ needs.changes.outputs.slowTests }}
-        run: |
-          # Without names the whole tier runs.
-          read -ra files <<< "$TEST_FILES"
-          npm run test:slow -- --shard=${{ matrix.shard }} --maxWorkers=3 "${files[@]}"
-
   benchmark-lane-types:
     needs: changes
-    if: (needs.changes.outputs.scope == 'full' || needs.changes.outputs.scope == 'codec') && needs.changes.outputs.reused != 'true'
+    if: needs.changes.outputs.lanes == 'true' && needs.changes.outputs.reused != 'true'
     concurrency:
       group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}-lanes
       cancel-in-progress: true
@@ -368,12 +246,12 @@ jobs:
 
   browser:
     needs: changes
-    if: needs.changes.outputs.browsers != '[]' && needs.changes.outputs.reused != 'true'
+    if: needs.changes.outputs.browser != '[]'
     concurrency:
       group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}-${{ matrix.browser }}-${{ matrix.suite }}-${{ matrix.shard }}
       cancel-in-progress: true
     env:
-      PUREJSIMAGE_SCIENTIFIC_COMPETITORS: ${{ matrix.browser == 'chromium' && (matrix.suite == 'compatibility' || contains(needs.changes.outputs.specs, 'scientific-competitors.pw.ts')) }}
+      PUREJSIMAGE_SCIENTIFIC_COMPETITORS: ${{ matrix.browser == 'chromium' && contains(matrix.files, 'scientific-competitors.pw.ts') }}
     name: Browser ${{ matrix.browser }} / ${{ matrix.suite }} / ${{ matrix.shard }}
     runs-on: ubuntu-latest
     # Use the Ubuntu 26.04 image. WebKit on 24.04 produced inconsistent canvas
@@ -385,7 +263,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(needs.changes.outputs.browsers) }}
+        include: ${{ fromJSON(needs.changes.outputs.browser) }}
 
     steps:
       - name: Checkout repository
@@ -413,7 +291,7 @@ jobs:
 
       # Wikimedia rate-limits shared runners, so keep the checksum-pinned photo in the Actions cache.
       - name: Restore pinned JPEG XL workbench input
-        if: (matrix.suite == 'compatibility' || matrix.suite == 'changed')
+        if: matrix.suite == 'compatibility'
         id: tundra-cache
         uses: actions/cache/restore@v6
         with:
@@ -421,11 +299,11 @@ jobs:
           key: corpus-tundra-4000x3000-af55711534d744a385a805d7c0ff20c7e32c19f9fb886b468b078af24ddb8ab6
 
       - name: Prepare pinned JPEG XL workbench input
-        if: (matrix.suite == 'compatibility' || matrix.suite == 'changed')
+        if: matrix.suite == 'compatibility'
         run: npm run fixtures:prepare -- tundra-4000x3000
 
       - name: Save pinned JPEG XL workbench input
-        if: (matrix.suite == 'compatibility' || matrix.suite == 'changed') && steps.tundra-cache.outputs.cache-hit != 'true'
+        if: env.RECORD == 'true' && matrix.suite == 'compatibility' && steps.tundra-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
           path: benchmark/corpus/files/tundra-4000x3000.jpg
@@ -447,40 +325,24 @@ jobs:
         if: matrix.browser == 'firefox'
         run: echo "HOME=$(mktemp -d)" >> "$GITHUB_ENV"
 
-      # Contiguous shards put almost every scientific reader on the same WebKit runner.
-      - name: Run WebKit compatibility tests in round-robin order
-        if: matrix.browser == 'webkit' && matrix.suite == 'compatibility'
-        shell: bash
-        env:
-          PUREJSIMAGE_BROWSER_SUITE: compatibility
-          SHARD: ${{ matrix.shard }}
-          TOTAL: ${{ matrix.total }}
-        run: |
-          FORCE_COLOR=0 npx --no-install playwright test --project=webkit --list > "$RUNNER_TEMP/all.txt"
-          awk -v shard="$SHARD" -v total="$TOTAL" '
-            /^  \[webkit\] / { if (count++ % total == shard - 1) print }
-            /^Total:/ { expected = $2 }
-            END { if (count < total || count != expected) exit 1 }
-          ' "$RUNNER_TEMP/all.txt" > "$RUNNER_TEMP/specs.txt"
-          npm run browser:test -- --project=webkit --test-list "$RUNNER_TEMP/specs.txt"
-
-      - name: Run browser tests
-        if: matrix.suite != 'changed' && !(matrix.browser == 'webkit' && matrix.suite == 'compatibility')
+      - name: Run selected specs
         env:
           PUREJSIMAGE_BROWSER_SUITE: ${{ matrix.suite }}
-          # The full-size cases at the start of the pipeline need a smaller first shard.
-          PWTEST_SHARD_WEIGHTS: ${{ matrix.suite == 'pipeline' && matrix.total == 2 && '1:2' || '' }}
-        run: npm run browser:test -- --project=${{ matrix.browser }} --shard=${{ matrix.shard }}/${{ matrix.total }}
-
-      - name: Run changed specs in the selected browser
-        if: matrix.suite == 'changed'
-        shell: bash
-        env:
-          SPEC_FILES: ${{ needs.changes.outputs.specs }}
+          PJI_FILES: ${{ toJSON(matrix.files) }}
+          PJI_RECORD: ${{ env.RECORD == 'true' && '.ci/reads' || '' }}
         run: |
-          read -ra files <<< "$SPEC_FILES"
-          printf '%s\n' "${files[@]}" > "$RUNNER_TEMP/specs.txt"
-          npm run browser:test:full -- --project=${{ matrix.browser }} --test-list "$RUNNER_TEMP/specs.txt" --workers=1
+          if [ "$RECORD" = true ]; then
+            export PJI_BROWSER=${{ matrix.browser }} NODE_OPTIONS="--import=$PWD/scripts/ci-playwright.ts"
+          fi
+          npm run browser:test -- --project=${{ matrix.browser }}
+      - uses: actions/upload-artifact@v7
+        if: env.RECORD == 'true'
+        with:
+          name: reads-${{ matrix.browser }}-${{ matrix.suite }}-${{ matrix.shard }}
+          path: .ci/reads
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 1
 
       - name: Upload browser failure traces
         if: failure()
@@ -490,3 +352,61 @@ jobs:
           path: test-results/
           if-no-files-found: ignore
           retention-days: 7
+
+  # Keep the older list if anything failed. Then the next run compares with an older commit.
+  store:
+    needs: [changes, check, tests, browser, integrations, benchmark-lane-types]
+    if: >-
+      !cancelled() && !failure() && !contains(needs.*.result, 'cancelled') &&
+      github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository_id == '1325931495'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/cache/restore@v6
+        if: needs.changes.outputs.full != 'true'
+        with:
+          path: .ci/store.json
+          key: ${{ needs.changes.outputs.cache }}
+          fail-on-cache-miss: true
+      - run: mkdir -p .ci/reads
+      - uses: actions/download-artifact@v8
+        if: needs.changes.outputs.selected != '[]'
+        with:
+          pattern: reads-*
+          merge-multiple: true
+          path: .ci/reads
+      - run: node scripts/ci-store.ts
+        env:
+          SELECTED: ${{ needs.changes.outputs.selected }}
+          FULL: ${{ needs.changes.outputs.full }}
+      - uses: actions/cache/save@v6
+        with:
+          path: .ci/store.json
+          key: reads-v1-${{ github.run_id }}-${{ github.run_attempt }}
+      # A cache cannot be downloaded by hand. The guide uses this copy.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: check-store
+          path: .ci/store.json
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 30
+
+  pages:
+    needs: [check, tests, integrations]
+    if: >-
+      !cancelled() && !failure() && needs.check.result == 'success' &&
+      github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository_id == '1325931495'
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/pages.yml
+    secrets:
+      INDEXNOW_KEY: ${{ secrets.INDEXNOW_KEY }}

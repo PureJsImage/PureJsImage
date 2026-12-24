@@ -88,6 +88,7 @@ export async function connect(
   context: Context,
 ): Promise<Step> {
   const chosen = measured(input, values, context)
+  if (values.below === 'local') return (await import('./local.ts')).local(chosen, values, context)
   const { image, channel, missing } = chosen
   const automatic: Automatic[] = []
   for (const parameter of sides) {

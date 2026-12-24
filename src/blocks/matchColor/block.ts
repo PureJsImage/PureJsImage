@@ -14,7 +14,6 @@ export const matchColor = {
     { blur: { sigma: 20, component: 0 } },
     { matchColor: { with: { steps: [{ component: { index: 0 } }] } } },
   ],
-  load: () => import('./kernel.ts'),
 } as const satisfies BlockDefinition
 
 export const text = {

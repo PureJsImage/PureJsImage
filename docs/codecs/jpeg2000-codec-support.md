@@ -86,8 +86,11 @@ codestream.
   path
 - [ ] Preserve the original Twilio media content type as provenance only; use
   content detection for codec selection
-- [x] Return a clear unsupported-format error for raw J2K codestreams, JPX,
-  JPM, Motion JPEG 2000, and HTJ2K rather than misparsing them as baseline JP2
+- [x] Report unsupported raw Part 1 uploads, JPX, JPM and Motion JPEG 2000
+- [x] Read JPH and raw HTJ2K streams with the JPEG 2000 codec
+- [x] Decode HT cleanup, significance propagation and magnitude refinement
+- [x] Decode HT and MQ in different tiles of one codestream
+- [ ] Switch between HT and MQ within one tile component
 - [x] Allow bounded metadata inspection without starting entropy or wavelet
   decode
 
@@ -149,8 +152,7 @@ both lossless and lossy still images produced by independent encoders.
   images with defined numeric precision and output rounding
 - [x] Handle symmetric wavelet extension at odd image, tile, component, and
   resolution boundaries
-- [x] Reconstruct unsigned component sample ranges at 1-16-bit precision and
-  reject signed component display explicitly
+- [x] Scale signed and unsigned component ranges at 1-16 bits for display
 - [x] Implement the reversible color transform for lossless RGB codestreams
 - [x] Implement the irreversible color transform for lossy RGB codestreams
 - [x] Combine tiles without gaps, overlaps, seams, or incorrect edge samples
@@ -185,7 +187,7 @@ the pinned common corpus does not require them.
 - [ ] Progression-order changes (`POC`)
 - [ ] Packed packet headers in main (`PPM`) and tile-part (`PPT`) headers
 - [x] Start-of-packet (`SOP`) and end-of-packet-header (`EPH`) markers
-- [x] Check one packet length table (`PLT`) per tile part against the inline
+- [x] Check the packet length tables (`PLT`) of each tile part against the inline
   packets, without SOP or EPH markers
 - [ ] Tile-part length (`TLM`), packet length (`PLM`), component
   registration (`CRG`), and comment (`COM`) markers
@@ -238,7 +240,6 @@ absence does not block JP2 v1.
 - [ ] JPM (`image/jpm`) compound documents
 - [ ] Motion JPEG 2000 (`video/mj2`)
 - [ ] JPIP remote and incremental delivery protocols
-- [ ] HTJ2K (`image/jph`) high-throughput block coding
 - [ ] JPEG 2000 Part 2 arbitrary wavelets, arbitrary multi-component transforms,
   and other extended codestream syntax
 - [ ] JPSEC encrypted, authenticated, or protected codestreams
@@ -288,7 +289,7 @@ absence does not block JP2 v1.
 - [x] Bound MQ decoding and packet reads to their declared code-block segments
 - [x] Prevent decompression bombs caused by huge reference grids, tiny tiles,
   excessive components, deep decompositions, many precincts, or many layers
-- [x] Fail closed on unsupported Part 2, HTJ2K, JPSEC, and vendor-private syntax
+- [x] Fail closed on unsupported Part 2, JPSEC, and vendor-private syntax
 - [ ] Add fuzz targets for both the JP2 box parser and raw Part 1 codestream
   parser before declaring the codec production-ready
 

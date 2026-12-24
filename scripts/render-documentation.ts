@@ -881,6 +881,8 @@ const scientificCharts: readonly GeneratedChart[] = [
 
 const readerFamilyIds: Readonly<Record<string, readonly string[]>> = {
   'common-raster-whole-slide': [
+    'purejsimage/dng',
+    'purejsimage/exr',
     'purejsimage/png',
     'purejsimage/jpeg',
     'purejsimage/webp',

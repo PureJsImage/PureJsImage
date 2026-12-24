@@ -45,7 +45,7 @@ export interface Failure extends Case {
   readonly detail: string
 }
 
-type Random = () => number
+export type Random = () => number
 
 /** mulberry32. Equal seeds give equal programs on every machine. */
 export function seeded(seed: number): Random {
@@ -343,10 +343,14 @@ const rectangle = (value: Json): CropOptions => ({
   height: Number(value.height),
 })
 
+/** Steps that find a page in the image and give it a grid of its own. */
+const pageGrid = ['rectify', 'straighten']
+
 /** The full-resolution rectangle that a program without `resize` covers. */
 function coveredArea({ open, steps }: Case) {
   // At a level the edges fall between pixels. `tiles` covers those cases.
   if (open.level || steps.some((step) => blockName(step) === 'montage')) return
+  if (steps.some((step) => pageGrid.includes(blockName(step)))) return
   // Positions count other pixels after a turn by any other angle.
   if (steps.some((step) => blockName(step) === 'rotate' && Number(parametersOf(step).degrees) % 90))
     return
@@ -390,7 +394,10 @@ async function judge(
     if (result.work) {
       const { planned, real } = result.work
       const [expected, done] = [JSON.stringify(planned), JSON.stringify(real)]
-      if (expected !== done)
+      // Only the pictures tell whether compare needs a copy at the size of the smaller one.
+      const aligned = requests.some(({ steps }) => JSON.stringify(steps).includes('"align":"auto"'))
+      const less = Object.entries(real).every(([name, count]) => count <= (planned[name] ?? 0))
+      if (expected !== done && !(aligned && less))
         throw Error(`Planned ${expected}, but did ${done} with ${JSON.stringify(options ?? {})}`)
     }
     return result
@@ -537,10 +544,11 @@ const special: Readonly<
 }
 
 /** Replay geometry in order so the second image covers the same pixels. */
+const geometry = ['resize', 'rotate', 'flip', ...pageGrid]
 export const gridOf = (steps: readonly Json[]) =>
-  steps.some((step) => ['resize', 'rotate', 'flip'].includes(blockName(step)))
+  steps.some((step) => geometry.includes(blockName(step)))
     ? steps
-        .filter((step) => ['region', 'resize', 'rotate', 'flip'].includes(blockName(step)))
+        .filter((step) => ['region', ...geometry].includes(blockName(step)))
         .map(({ name: _, ...step }) => step)
     : []
 
@@ -763,7 +771,11 @@ async function randomCase(
       if (/the step before it gives|Use gray or component on one of them/u.test(error.message))
         return
       // A second image that starts from the file is turned with the first, but only by right angles.
-      const turned = steps.some((step) => Number(parametersOf(step).degrees ?? 0) % 90)
+      // A page is found again in it, and other steps before can move its edges.
+      const turned = steps.some(
+        (step) =>
+          Number(parametersOf(step).degrees ?? 0) % 90 || pageGrid.includes(blockName(step)),
+      )
       if (
         turned &&
         /different (?:sizes|places|coordinate)|has a position|covers? every/u.test(error.message)
@@ -771,6 +783,12 @@ async function randomCase(
         return
       // The program sets one end of a range, and the measured other end lies before it.
       if (/goes from .* Set "min" to less than "max"/u.test(error.message)) return
+      // Page steps take scans, and automatic alignment needs details that a random region may not have.
+      if (/Cannot align these images/u.test(error.message)) return
+      if (/Use a full range 8 or 16 bit/u.test(error.message)) {
+        const { data } = latest ?? (await image(steps))
+        if (!file.color || !(data instanceof Uint8Array)) return
+      }
       // The description allows what the engine refuses. The caller counts these.
       refused.push(`${chosen.name}: ${error.message}`)
     }

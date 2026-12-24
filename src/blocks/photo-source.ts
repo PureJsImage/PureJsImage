@@ -192,7 +192,7 @@ export async function photoSource(
   const place = pixelPlace(file, width, height)
   const read = sourceStep(
     {
-      key: keyOf(JSON.stringify(['photo', select.frame ?? 0])),
+      key: keyOf(JSON.stringify(['photo', select.frame ?? 0, select.dataset ?? 0])),
       inside,
       width: decoder.width,
       height: decoder.height,
@@ -237,7 +237,10 @@ export async function photoSource(
           ],
         }
       : read
-  const noted = gray ? { ...first, notes: gray.notes } : first
+  const missing = await metadata.notDrawn?.()
+  const shown = metadata.displayNote
+  const notes = [...(gray?.notes ?? []), ...(missing ? [missing] : []), ...(shown ? [shown] : [])]
+  const noted = notes.length ? { ...first, notes } : first
   // A mask or numbered objects are no picture, so the pipeline must not blend them.
   const stored =
     kind === 'mask' || kind === 'labels'

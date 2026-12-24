@@ -135,6 +135,31 @@ export const imageTasks = (codecNames: readonly string[]): Task[] => [
   },
   {
     topic: 'Photos',
+    title: 'Find where a picture is used, also in PDFs',
+    href: '/copies/',
+    keywords: 'copies crop figure paper folder reused cutout findCopies locate',
+  },
+  {
+    topic: 'Pixels',
+    title: 'Turn a PDF page into a PNG and read its words',
+    href: '/pdf/',
+    keywords:
+      'pdf to image jpg png convert render page thumbnail text extract coordinates boxes search pdf.js pdfjs mupdf pdfium poppler openPdfPages scan ocr',
+  },
+  {
+    topic: 'Pixels',
+    title: 'See what changed between two pictures',
+    href: '/compare/',
+    keywords: 'compare difference diff before after edit screenshot visual regression ssim',
+  },
+  {
+    topic: 'Pixels',
+    title: 'See what a vision model sees',
+    href: '/view/',
+    keywords: 'claude gpt tokens llm agent zoom overview openView',
+  },
+  {
+    topic: 'Photos',
     title: 'Fix sideways phone photos',
     href: '/blog/sideways-phone-photos/',
     keywords: 'rotate jpeg orientation autoorient exif iphone picture upload rotated',

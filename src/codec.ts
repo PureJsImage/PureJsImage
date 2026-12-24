@@ -27,6 +27,7 @@ export type BuiltInFormat =
   | 'jp2'
   | 'netpbm'
   | 'png'
+  | 'psd'
   | 'qoi'
   | 'tga'
   | 'tiff'
@@ -251,11 +252,40 @@ export interface EncodeRequest extends AbortOptions {
   readonly limits?: Readonly<ImageLimits>
 }
 
+/** Key of a document whose samples also make one color picture. */
+export const asPicture: unique symbol = Symbol('asPicture')
+interface PictureSize {
+  readonly width: number
+  readonly height: number
+}
+/** `fits` accepts a smaller copy inside the file, by its upright size and that of the whole picture. */
+export type PictureOf = (
+  fits?: (copy: PictureSize, whole: PictureSize) => boolean,
+) => Promise<ImageCodec>
+
 /** Key of `ImageCodec` for what `inspect` and `convert` ask about a file, beyond `metadata`. */
 export const sourceFacts: unique symbol = Symbol('sourceFacts')
 
 /** @internal */
 export interface SourceFacts {
+  /** Display name when capitalizing the format key is not enough. */
+  readonly name?: string
+  readonly cameraMetadata?: boolean
+  readonly limitMessage?: (message: string) => string | undefined
+  readonly decodedBytes?: (metadata: ImageMetadata, header: Uint8Array) => number
+  readonly streamsRows?: boolean
+  readonly decodesEighth?: boolean
+  readonly separateDecoderBudget?: boolean
+  readonly deepSamples?: boolean
+  readonly deepColor?: boolean
+  /** Display samples may use only part of each byte or word. */
+  readonly normalizeDepth?: boolean
+  readonly frameGeometry?: boolean
+  readonly measuredReader?: boolean
+  readonly grayIsPicture?: boolean
+  readonly iccOnly?: boolean
+  readonly display?: 'camera' | 'channels'
+
   /** The header of a picture with its animation and with what decoding it needs. */
   readonly picture?: (
     source: ImageSource,
@@ -319,6 +349,15 @@ export interface ImageCodec {
     request: AnimationEncodeRequest,
   ): Promise<ImageAnimationEncoder>
 }
+
+/**
+ * Adds facts to a codec. Bundlers cannot leave out an unused object that has a symbol as a key in its
+ * text. Call this with a PURE comment, so an app that uses another export of the module drops the codec.
+ *
+ * @internal
+ */
+export const withFacts = (facts: SourceFacts, codec: ImageCodec): ImageCodec =>
+  Object.assign(codec, { [sourceFacts]: facts })
 
 type PixelEncoder = NonNullable<ImageCodec['createEncoder']>
 type ResolvePixelEncoder = (current: PixelEncoder) => PixelEncoder

@@ -36,7 +36,6 @@ export const subtractBackground = {
     'removeBackground',
   ],
   example: [{ subtractBackground: { size: 64 } }, { threshold: { above: 'li' } }],
-  load: () => import('./kernel.ts'),
 } as const satisfies BlockDefinition
 
 export const text = {

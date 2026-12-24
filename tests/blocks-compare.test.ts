@@ -27,6 +27,19 @@ const stored = (samples: readonly number[], width: number, format: 'gray8' | 'rg
 const withFile = (more = {}) => ({ compare: { with: { open: { file: 'b', ...more } } } })
 
 describe('compare', () => {
+  it('says that only one of the images can have transparent pixels', async () => {
+    const clear = await stored([9, 9, 9, 255, 9, 9, 9, 0], 2, 'rgba8')
+    const solid = await stored([9, 9, 9, 9, 9, 9], 2, 'rgb8')
+    const compared = (data: Uint8Array, b: Uint8Array) =>
+      table({ data, inputs: files({ b }), steps: [withFile()] })
+    const { rows, notes } = await compared(clear, solid)
+    expect(rows[0]).toMatchObject({ different: 0.5 })
+    expect(notes.join(' ')).toContain('Only this image can have transparent pixels.')
+    const other = (await compared(solid, clear)).notes.join(' ')
+    expect(other).toContain('Only the image "with" can have transparent pixels.')
+    expect((await compared(clear, clear)).notes.join(' ')).not.toContain('transparency')
+  })
+
   it('counts a pixel that only one image has, without a number for it', async () => {
     const data = await fixture('holes.tif')
     const high = { mask: { with: { steps: [{ threshold: { above: 450.03 } }] } } }
@@ -308,4 +321,17 @@ describe('expect', () => {
     await expect(file).rejects.toThrow('The disk is full')
     expect(abort).toHaveBeenCalledTimes(1)
   })
+})
+
+it('marks a change in opacity in the difference panel', async () => {
+  const rgb = await stored([10, 20, 30, 40, 50, 60], 2, 'rgb8')
+  const rgba = await stored([10, 20, 30, 255, 40, 50, 60, 20], 2, 'rgba8')
+  for (const [data, b] of [
+    [rgb, rgba],
+    [rgba, rgb],
+  ] as const) {
+    const picture = await pixels({ data, inputs: files({ b }), steps: [withFile()] })
+    expect(colorAt(picture, 20, 0)).toBe('gray')
+    expect(colorAt(picture, 21, 0)).toBe('red')
+  }
 })

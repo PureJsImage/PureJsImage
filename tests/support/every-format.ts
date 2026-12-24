@@ -133,7 +133,9 @@ export const everyFormat: readonly FormatSample[] = [
       const codec =
         name === 'heif'
           ? (await import('../../src/codec-entries/experimental/heic.ts')).experimentalHeicCodec
-          : allCodecs.find((c) => c.format === name)
+          : name === 'psd'
+            ? (await import('../../src/codec-entries/psd.ts')).psdCodec
+            : allCodecs.find((c) => c.format === name)
       if (!codec) throw Error(this.id)
       const bytes = await photo(name)
       return select(

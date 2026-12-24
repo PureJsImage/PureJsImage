@@ -6,6 +6,49 @@ interface Entry {
   readonly bytes: number
   /** Readers that use the tile at this moment. */
   users: number
+  /** Counts up with every stored tile. */
+  readonly age: number
+}
+
+/** A tile that can be dropped, and the step of the plan that needs it next. */
+interface Waiting {
+  readonly key: number
+  readonly age: number
+  readonly step: number
+}
+
+const dropsFirst = (a: Waiting, b: Waiting) => (a.step === b.step ? a.age < b.age : a.step > b.step)
+
+/** A heap with the tile that is needed last at its start. */
+function push(heap: Waiting[], item: Waiting) {
+  let at = heap.length
+  while (at) {
+    const above = (at - 1) >> 1
+    const parent = heap[above]
+    if (!parent || !dropsFirst(item, parent)) break
+    heap[at] = parent
+    at = above
+  }
+  heap[at] = item
+}
+
+function pop(heap: Waiting[]) {
+  const first = heap[0]
+  const item = heap.pop()
+  if (!item || !heap.length) return first
+  let at = 0
+  for (;;) {
+    let below = at * 2 + 1
+    const [left, right] = [heap[below], heap[below + 1]]
+    if (!left) break
+    if (right && dropsFirst(right, left)) below++
+    const child = heap[below]
+    if (!child || !dropsFirst(child, item)) break
+    heap[at] = child
+    at = below
+  }
+  heap[at] = item
+  return first
 }
 
 /** There is no room. A plan finds this out before the start, except when a result grows. */
@@ -56,6 +99,10 @@ export class Memory {
   readonly courses = new Set<Course>()
   readonly #tiles = new Map<number, Entry>()
   readonly #touched = new Set<number>()
+  #stored = 0
+  /** Tiles of one plan in the order to drop them. Tiles that were used since then stay in it. */
+  #waiting: Waiting[] = []
+  #planned: Course | undefined
 
   constructor(limit: number, keep = 0) {
     this.limit = limit
@@ -82,7 +129,38 @@ export class Memory {
     this.#tiles.delete(key)
   }
 
+  #wait(key: number) {
+    const entry = this.#tiles.get(key)
+    const course = this.#planned
+    if (!entry || entry.users || !course) return
+    push(this.#waiting, { key, age: entry.age, step: course.step + course.next(key) })
+    // Too many old entries. The next drop starts the list again.
+    if (this.#waiting.length > this.#tiles.size * 4 + 64) this.#planned = undefined
+  }
+
+  /** Drop the tile that is needed last. A single plan does not have to look at every tile. */
   #dropLast() {
+    const [course] = this.courses
+    if (!course || this.courses.size > 1) return this.#dropLastOfAll()
+    if (this.#planned !== course) {
+      this.#planned = course
+      this.#waiting = []
+      for (const key of this.#tiles.keys()) this.#wait(key)
+    }
+    for (let item = pop(this.#waiting); item; item = pop(this.#waiting)) {
+      const { key, age, step } = item
+      const entry = this.#tiles.get(key)
+      if (!entry || entry.users || entry.age !== age) continue
+      if (step === course.step + course.next(key)) {
+        this.#drop(key, entry)
+        return true
+      }
+      this.#wait(key)
+    }
+    return false
+  }
+
+  #dropLastOfAll() {
     let last: number | undefined
     let far = -1
     for (const [key, { users }] of this.#tiles) {
@@ -141,9 +219,10 @@ export class Memory {
   store(key: number, tile: Tile | undefined, bytes: number) {
     this.busy -= bytes
     if (this.#tiles.has(key)) return
-    this.#tiles.set(key, { tile, bytes, users: 0 })
+    this.#tiles.set(key, { tile, bytes, users: 0, age: this.#stored++ })
     this.#touched.add(key)
     this.idle += bytes
+    this.#wait(key)
   }
 
   /** Use a stored tile. It cannot be dropped until `done`. */
@@ -163,6 +242,7 @@ export class Memory {
     if (!entry || --entry.users) return
     this.idle += entry.bytes
     this.busy -= entry.bytes
+    this.#wait(key)
   }
 
   /**
@@ -170,6 +250,8 @@ export class Memory {
    * the last step can have lost their use.
    */
   sweep(between = false) {
+    // The step that used these tiles is over, so each has a later use now, or none.
+    if (this.#planned) for (const key of this.#touched) this.#wait(key)
     for (const key of between && !this.keep ? this.#touched : this.#tiles.keys()) {
       if (this.idle <= this.keep) break
       const entry = this.#tiles.get(key)
@@ -185,8 +267,9 @@ export class Memory {
     copy.busy = this.busy
     copy.idle = this.idle
     copy.#grown = this.#grown
-    for (const [key, { bytes, users }] of this.#tiles)
-      copy.#tiles.set(key, { tile: undefined, bytes, users })
+    copy.#stored = this.#stored
+    for (const [key, { bytes, users, age }] of this.#tiles)
+      copy.#tiles.set(key, { tile: undefined, bytes, users, age })
     return copy
   }
 }

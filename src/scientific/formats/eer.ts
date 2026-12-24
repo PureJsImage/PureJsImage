@@ -1,9 +1,8 @@
 import { type AbortOptions, throwIfAborted } from '../../abort.ts'
-import { openTiffDocument } from '../../codecs/tiff.ts'
+import type { TiffTags } from '../../codecs/tiff-read.ts'
 import { isTiff } from '../../codecs/tiff-signature.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import { type ImageSource, readExactly } from '../../source.ts'
-import type { TiffDirectory } from '../../tiff/types.ts'
 
 const view = (bytes: Uint8Array) => new DataView(bytes.buffer, bytes.byteOffset, bytes.length)
 
@@ -34,7 +33,7 @@ export const probeEer = async (source: ImageSource, options: AbortOptions) => {
   return false
 }
 
-const numbers = async (page: TiffDirectory, tag: number, count: number, options: AbortOptions) => {
+const numbers = async (page: TiffTags, tag: number, count: number, options: AbortOptions) => {
   const info = page.getTagInfo?.(tag)
   if (!info || ![3, 4, 16].includes(info.fieldType) || info.count !== count)
     throw invalidInput(`Invalid EER TIFF tag ${tag}`)
@@ -47,12 +46,7 @@ const numbers = async (page: TiffDirectory, tag: number, count: number, options:
   return values
 }
 
-const scalar = async (
-  page: TiffDirectory,
-  tag: number,
-  fallback: number,
-  options: AbortOptions,
-) => {
+const scalar = async (page: TiffTags, tag: number, fallback: number, options: AbortOptions) => {
   if (!page.getTagInfo?.(tag)) return fallback
   return (await numbers(page, tag, 1, options))[0] ?? 0
 }
@@ -65,7 +59,8 @@ export interface EerStrip {
 }
 
 export const openEerFrames = async (source: ImageSource, options: AbortOptions) => {
-  const tiff = await openTiffDocument(source, {
+  const { readTiffTags } = await import('../../codecs/tiff-tags.ts')
+  const tiff = await readTiffTags(source, {
     ...options,
     maxInputBytes: 8 * 1024 ** 3,
     maxWidth: 8192,

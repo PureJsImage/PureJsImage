@@ -32,7 +32,7 @@ const initialHash = Uint32Array.of(
   0x5be0cd19,
 )
 
-const roundConstants = Uint32Array.of(
+const roundConstants = Int32Array.of(
   0x428a2f98,
   0x71374491,
   0xb5c0fbcf,
@@ -99,12 +99,74 @@ const roundConstants = Uint32Array.of(
   0xc67178f2,
 )
 
-const rotateRight = (value: number, bits: number): number =>
-  (value >>> bits) | (value << (32 - bits))
+/** Mix whole blocks of 64 bytes into the state. All sums keep their low 32 bits. */
+function compress(state: Uint32Array, words: Int32Array, bytes: Uint8Array, blocks: number) {
+  let s0 = Number(state[0]) | 0,
+    s1 = Number(state[1]) | 0,
+    s2 = Number(state[2]) | 0,
+    s3 = Number(state[3]) | 0,
+    s4 = Number(state[4]) | 0,
+    s5 = Number(state[5]) | 0,
+    s6 = Number(state[6]) | 0,
+    s7 = Number(state[7]) | 0
+  for (let block = 0, at = 0; block < blocks; block++) {
+    for (let i = 0; i < 16; i++, at += 4)
+      words[i] =
+        (Number(bytes[at]) << 24) |
+        (Number(bytes[at + 1]) << 16) |
+        (Number(bytes[at + 2]) << 8) |
+        Number(bytes[at + 3])
+    for (let i = 16; i < 64; i++) {
+      const x = Number(words[i - 15]),
+        y = Number(words[i - 2])
+      const low = ((x >>> 7) | (x << 25)) ^ ((x >>> 18) | (x << 14)) ^ (x >>> 3)
+      const high = ((y >>> 17) | (y << 15)) ^ ((y >>> 19) | (y << 13)) ^ (y >>> 10)
+      words[i] = (Number(words[i - 16]) + low + Number(words[i - 7]) + high) | 0
+    }
+    let a = s0,
+      b = s1,
+      c = s2,
+      d = s3,
+      e = s4,
+      f = s5,
+      g = s6,
+      h = s7
+    for (let i = 0; i < 64; i++) {
+      const sum1 = ((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7))
+      const choose = g ^ (e & (f ^ g))
+      const one = (h + sum1 + choose + Number(roundConstants[i]) + Number(words[i])) | 0
+      const sum0 = ((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10))
+      const majority = (a & b) | (c & (a | b))
+      h = g
+      g = f
+      f = e
+      e = (d + one) | 0
+      d = c
+      c = b
+      b = a
+      a = (one + sum0 + majority) | 0
+    }
+    s0 = (s0 + a) | 0
+    s1 = (s1 + b) | 0
+    s2 = (s2 + c) | 0
+    s3 = (s3 + d) | 0
+    s4 = (s4 + e) | 0
+    s5 = (s5 + f) | 0
+    s6 = (s6 + g) | 0
+    s7 = (s7 + h) | 0
+  }
+  state.set([s0, s1, s2, s3, s4, s5, s6, s7])
+}
 
-export class IncrementalSha256 {
+export interface Sha256 {
+  update(data: Uint8Array): void
+  /** The hash in hexadecimal digits. Call it once, after the last update. */
+  digest(): string
+}
+
+export class IncrementalSha256 implements Sha256 {
   readonly #state = Uint32Array.from(initialHash)
-  readonly #words = new Uint32Array(64)
+  readonly #words = new Int32Array(64)
   readonly #tail = new Uint8Array(64)
   #tailBytes = 0
   #totalBytes = 0
@@ -118,13 +180,14 @@ export class IncrementalSha256 {
       this.#tailBytes += amount
       offset += amount
       if (this.#tailBytes === 64) {
-        this.#compress(this.#tail, 0)
+        compress(this.#state, this.#words, this.#tail, 1)
         this.#tailBytes = 0
       }
     }
-    while (offset + 64 <= data.byteLength) {
-      this.#compress(data, offset)
-      offset += 64
+    const blocks = Math.floor((data.byteLength - offset) / 64)
+    if (blocks > 0) {
+      compress(this.#state, this.#words, data.subarray(offset), blocks)
+      offset += 64 * blocks
     }
     if (offset < data.byteLength) {
       this.#tail.set(data.subarray(offset), 0)
@@ -141,58 +204,10 @@ export class IncrementalSha256 {
     const view = new DataView(final.buffer)
     view.setUint32(finalBytes - 8, Number((bitLength >> 32n) & 0xffff_ffffn), false)
     view.setUint32(finalBytes - 4, Number(bitLength & 0xffff_ffffn), false)
-    this.#compress(final, 0)
-    if (finalBytes === 128) this.#compress(final, 64)
+    compress(this.#state, this.#words, final, finalBytes / 64)
     let output = ''
     for (const word of this.#state) output += word.toString(16).padStart(8, '0')
     return output
-  }
-
-  #compress(bytes: Uint8Array, offset: number): void {
-    const view = new DataView(bytes.buffer, bytes.byteOffset + offset, 64)
-    for (let index = 0; index < 16; index += 1)
-      this.#words[index] = view.getUint32(index * 4, false)
-    for (let index = 16; index < 64; index += 1) {
-      const earlier = this.#words[index - 15] ?? 0
-      const recent = this.#words[index - 2] ?? 0
-      const sigma0 = rotateRight(earlier, 7) ^ rotateRight(earlier, 18) ^ (earlier >>> 3)
-      const sigma1 = rotateRight(recent, 17) ^ rotateRight(recent, 19) ^ (recent >>> 10)
-      this.#words[index] =
-        ((this.#words[index - 16] ?? 0) + sigma0 + (this.#words[index - 7] ?? 0) + sigma1) >>> 0
-    }
-    let a = this.#state[0] ?? 0
-    let b = this.#state[1] ?? 0
-    let c = this.#state[2] ?? 0
-    let d = this.#state[3] ?? 0
-    let e = this.#state[4] ?? 0
-    let f = this.#state[5] ?? 0
-    let g = this.#state[6] ?? 0
-    let h = this.#state[7] ?? 0
-    for (let index = 0; index < 64; index += 1) {
-      const sum1 = rotateRight(e, 6) ^ rotateRight(e, 11) ^ rotateRight(e, 25)
-      const choose = (e & f) ^ (~e & g)
-      const temporary1 =
-        (h + sum1 + choose + (roundConstants[index] ?? 0) + (this.#words[index] ?? 0)) >>> 0
-      const sum0 = rotateRight(a, 2) ^ rotateRight(a, 13) ^ rotateRight(a, 22)
-      const majority = (a & b) ^ (a & c) ^ (b & c)
-      const temporary2 = (sum0 + majority) >>> 0
-      h = g
-      g = f
-      f = e
-      e = (d + temporary1) >>> 0
-      d = c
-      c = b
-      b = a
-      a = (temporary1 + temporary2) >>> 0
-    }
-    this.#state[0] = ((this.#state[0] ?? 0) + a) >>> 0
-    this.#state[1] = ((this.#state[1] ?? 0) + b) >>> 0
-    this.#state[2] = ((this.#state[2] ?? 0) + c) >>> 0
-    this.#state[3] = ((this.#state[3] ?? 0) + d) >>> 0
-    this.#state[4] = ((this.#state[4] ?? 0) + e) >>> 0
-    this.#state[5] = ((this.#state[5] ?? 0) + f) >>> 0
-    this.#state[6] = ((this.#state[6] ?? 0) + g) >>> 0
-    this.#state[7] = ((this.#state[7] ?? 0) + h) >>> 0
   }
 }
 
@@ -208,7 +223,14 @@ export interface HashImageSourceOptions {
   readonly onProgress?: (progress: Readonly<SourceHashProgress>) => void
 }
 
-export const hashImageSource = async (
+export const hashImageSource = (
+  source: ImageSource,
+  options: Readonly<HashImageSourceOptions> = {},
+): Promise<ContentSourceIdentity> => hashSourceWith(new IncrementalSha256(), source, options)
+
+/** `hashImageSource` with the SHA-256 of a platform. */
+export const hashSourceWith = async (
+  hash: Sha256,
   source: ImageSource,
   options: Readonly<HashImageSourceOptions> = {},
 ): Promise<ContentSourceIdentity> => {
@@ -222,7 +244,6 @@ export const hashImageSource = async (
   if (!Number.isSafeInteger(maxBytes) || maxBytes < 0 || source.size > maxBytes) {
     throw invalidInput('ImageSource exceeds the configured hash byte limit')
   }
-  const hash = new IncrementalSha256()
   let bytesRead = 0
   options.onProgress?.(Object.freeze({ bytesRead, totalBytes: source.size }))
   while (bytesRead < source.size) {

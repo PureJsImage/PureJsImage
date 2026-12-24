@@ -172,32 +172,26 @@ class LosslessBitReader {
   }
 
   readBits(length: number): number {
-    let value = 0
-    for (let index = 0; index < length; index += 1) value = (value << 1) | this.readBit()
-    return value
+    while (this.#bitCount < length) this.#fillBits()
+    this.#bitCount -= length
+    return (this.#bits >>> this.#bitCount) & ((1 << length) - 1)
   }
 
-  peekBits(length: number): number | undefined {
-    if (length <= 0) return 0
-    if (this.#bitCount >= length) {
-      return (this.#bits >>> (this.#bitCount - length)) & ((1 << length) - 1)
+  peekByte(): number | undefined {
+    if (this.#bitCount < 8) {
+      // Do not consume a restart marker or EOI. The last code may be shorter than 8 bits.
+      if (
+        this.#offset >= this.#data.length ||
+        (this.#data[this.#offset] === 255 && this.#data[this.#offset + 1] !== 0)
+      )
+        return
+      this.#fillBits()
     }
-    const savedOffset = this.#offset
-    const savedBits = this.#bits
-    const savedCount = this.#bitCount
-    try {
-      return this.readBits(length)
-    } catch {
-      return undefined
-    } finally {
-      this.#offset = savedOffset
-      this.#bits = savedBits
-      this.#bitCount = savedCount
-    }
+    return (this.#bits >>> (this.#bitCount - 8)) & 255
   }
 
   skipBits(length: number): void {
-    for (let index = 0; index < length; index += 1) this.readBit()
+    this.#bitCount -= length
   }
 
   receiveAndExtend(length: number): number {
@@ -212,7 +206,7 @@ class LosslessBitReader {
 }
 
 const decodeHuffman = (reader: LosslessBitReader, table: HuffmanTable): number => {
-  const prefix = reader.peekBits(8)
+  const prefix = reader.peekByte()
   if (prefix !== undefined) {
     const length = byte(table.fastLengths, prefix)
     if (length !== 0) {
@@ -344,10 +338,12 @@ const allocateJpegLosslessBuffers = (
   }
 }
 
-export const decodeJpegLosslessFrame = (
+/** Interleaved 1:1 components. Width counts samples. Consume a row before requesting the next. */
+export function jpegLosslessRows(
   encoded: Uint8Array,
-  options: Readonly<JpegLosslessDecodeOptions> = {},
-): JpegLosslessFrame => {
+  options: Readonly<JpegLosslessDecodeOptions>,
+  allowedComponents: readonly number[],
+) {
   if (encoded.byteLength < 4 || byte(encoded, 0) !== 0xff || byte(encoded, 1) !== 0xd8) {
     throw invalidInput('JPEG lossless frame is missing SOI')
   }
@@ -363,12 +359,12 @@ export const decodeJpegLosslessFrame = (
   let width = 0
   let height = 0
   let precision = 0
-  let componentId = 1
+  const ids: number[] = []
+  const tables: (HuffmanTable | undefined)[] = []
   let sawFrame = false
   let restartInterval = 0
   let offset = 2
   let scanOffset = -1
-  let tableId = 0
   let selection = 1
   let pointTransform = 0
 
@@ -394,18 +390,20 @@ export const decodeJpegLosslessFrame = (
       if (precision < 2 || precision > 16) {
         throw unsupportedOperation(`JPEG lossless precision ${precision} is unsupported`)
       }
-      if (components !== 1) {
+      if (!allowedComponents.includes(components))
         throw unsupportedOperation('JPEG lossless color scans are unsupported')
+      if (sawFrame || end - start !== 6 + 3 * components)
+        throw invalidInput('JPEG lossless frame header is invalid')
+      for (let i = start + 6; i < end; i += 3) {
+        const id = byte(encoded, i)
+        if (ids.includes(id)) throw invalidInput('Duplicate JPEG lossless component')
+        ids.push(id)
+        if (byte(encoded, i + 1) !== 17)
+          throw unsupportedOperation('JPEG lossless non-1:1 sampling is unsupported')
+        if (byte(encoded, i + 2) !== 0)
+          throw invalidInput('JPEG lossless quantization table selector must be 0')
       }
-      if (end - start !== 9) throw invalidInput('JPEG lossless frame header is invalid')
-      componentId = byte(encoded, start + 6)
-      const sampling = byte(encoded, start + 7)
-      const quantization = byte(encoded, start + 8)
-      if (sampling >>> 4 !== 1 || (sampling & 15) !== 1) {
-        throw unsupportedOperation('JPEG lossless non-1:1 sampling is unsupported')
-      }
-      if (quantization !== 0)
-        throw invalidInput('JPEG lossless quantization table selector must be 0')
+      width *= components
       const header = Object.freeze({ width, height, precision })
       validateJpegLosslessFrameHeader(encoded.byteLength, header, options.limits)
       options.onFrameHeader?.(header)
@@ -419,21 +417,21 @@ export const decodeJpegLosslessFrame = (
       if (!sawFrame) throw invalidInput('JPEG lossless scan precedes SOF3')
       if (end - start < 6) throw truncatedInput('JPEG lossless scan header is truncated')
       const scanComponents = byte(encoded, start)
-      if (scanComponents !== 1) {
-        throw unsupportedOperation('JPEG lossless interleaved scans are unsupported')
+      if (scanComponents !== ids.length)
+        throw unsupportedOperation('JPEG lossless needs one interleaved scan')
+      const tail = start + 1 + 2 * scanComponents
+      if (end !== tail + 3) throw invalidInput('JPEG lossless scan header is invalid')
+      for (let i = 0; i < scanComponents; i++) {
+        if (byte(encoded, start + 1 + i * 2) !== ids[i])
+          throw invalidInput('JPEG lossless scan component does not match SOF3')
+        const selectors = byte(encoded, start + 2 + i * 2)
+        if (selectors & 15) throw invalidInput('JPEG lossless AC table selector must be 0')
+        const table = dcTables.get(selectors >>> 4)
+        tables.push(table)
       }
-      if (end - start !== 6) throw invalidInput('JPEG lossless scan header is invalid')
-      if (byte(encoded, start + 1) !== componentId) {
-        throw invalidInput('JPEG lossless scan component does not match SOF3')
-      }
-      const selectors = byte(encoded, start + 2)
-      tableId = selectors >>> 4
-      if ((selectors & 15) !== 0) {
-        throw invalidInput('JPEG lossless AC table selector must be 0')
-      }
-      selection = byte(encoded, start + 3)
-      const endSpectral = byte(encoded, start + 4)
-      const approximation = byte(encoded, start + 5)
+      selection = byte(encoded, tail)
+      const endSpectral = byte(encoded, tail + 1)
+      const approximation = byte(encoded, tail + 2)
       if (endSpectral !== 0 || approximation >>> 4 !== 0) {
         throw invalidInput('JPEG lossless scan spectral selection is invalid')
       }
@@ -471,89 +469,107 @@ export const decodeJpegLosslessFrame = (
   }
 
   if (!sawFrame || scanOffset < 0) throw invalidInput('JPEG lossless SOF3 scan is missing')
-  const table = dcTables.get(tableId)
-  if (table === undefined) throw invalidInput('JPEG lossless Huffman table is missing')
+  const components = ids.length
+  if (tables.includes(undefined)) throw invalidInput('JPEG lossless Huffman table is missing')
+  restartInterval *= components
   if (pointTransform >= precision) {
     throw invalidInput('JPEG lossless point transform exceeds sample precision')
   }
   validateJpegLosslessFrameHeader(encoded.byteLength, { width, height, precision }, options.limits)
 
-  const reader = new LosslessBitReader(encoded, scanOffset)
-  const sampleCount = width * height
-  const bytesPerSample = precision <= 8 ? 1 : 2
-  const buffers = allocateJpegLosslessBuffers(width, sampleCount, bytesPerSample)
-  const mask = (1 << precision) - 1
-  const firstPredictor = 1 << (precision - pointTransform - 1)
-  let samplesSinceRestart = 0
-  let restart = 0
-  let restartLine = true
-  const previousRow = buffers.previousRow
-  const currentRow = buffers.currentRow
-  const output = buffers.output
+  return { width, height, precision, selection, pointTransform, rows: rows() }
+  function* rows() {
+    const reader = new LosslessBitReader(encoded, scanOffset)
+    const sampleCount = width
+    const bytesPerSample = precision <= 8 ? 1 : 2
+    const buffers = allocateJpegLosslessBuffers(width, sampleCount, bytesPerSample)
+    const mask = (1 << precision) - 1
+    const firstPredictor = 1 << (precision - pointTransform - 1)
+    let samplesSinceRestart = 0
+    let restart = 0
+    let restartLine = true
+    const previousRow = buffers.previousRow
+    const currentRow = buffers.currentRow
+    const output = buffers.output
 
-  for (let y = 0; y < height; y += 1) {
-    for (let x = 0; x < width; x += 1) {
-      if (restartInterval > 0 && samplesSinceRestart === restartInterval) {
-        reader.consumeRestart(0xd0 + (restart & 7))
-        restart += 1
-        samplesSinceRestart = 0
-        restartLine = true
+    for (let y = 0; y < height; y += 1) {
+      for (let x = 0; x < width; x += 1) {
+        if (restartInterval > 0 && samplesSinceRestart === restartInterval) {
+          reader.consumeRestart(0xd0 + (restart & 7))
+          restart += 1
+          samplesSinceRestart = 0
+          restartLine = true
+        }
+        let predicted: number
+        if (samplesSinceRestart < components) {
+          predicted = firstPredictor
+        } else if (restartLine || y === 0) {
+          predicted = currentRow[x - components] ?? 0
+        } else if (x < components) {
+          predicted = previousRow[x] ?? 0
+        } else {
+          predicted = predict(
+            selection,
+            currentRow[x - components] ?? 0,
+            previousRow[x] ?? 0,
+            previousRow[x - components] ?? 0,
+          )
+        }
+        const table = tables[x % components]
+        if (!table) throw invalidInput('Missing JPEG table')
+        const category = decodeHuffman(reader, table)
+        const diff = reader.receiveAndExtend(category)
+        currentRow[x] = (predicted + diff) & mask
+        samplesSinceRestart += 1
+        if (x === width - 1) restartLine = false
       }
-      let predicted: number
-      if (samplesSinceRestart === 0) {
-        predicted = firstPredictor
-      } else if (restartLine || y === 0) {
-        predicted = currentRow[x - 1] ?? 0
-      } else if (x === 0) {
-        predicted = previousRow[x] ?? 0
-      } else {
-        predicted = predict(
-          selection,
-          currentRow[x - 1] ?? 0,
-          previousRow[x] ?? 0,
-          previousRow[x - 1] ?? 0,
-        )
+      for (let x = 0; x < width; x += 1) {
+        const value = (currentRow[x] ?? 0) << pointTransform
+        const index = x
+        if (bytesPerSample === 1) {
+          output[index] = value & 0xff
+        } else {
+          output[index * 2] = value & 0xff
+          output[index * 2 + 1] = (value >> 8) & 0xff
+        }
       }
-      const category = decodeHuffman(reader, table)
-      const diff = reader.receiveAndExtend(category)
-      currentRow[x] = (predicted + diff) & mask
-      samplesSinceRestart += 1
-      if (x === width - 1) restartLine = false
+      previousRow.set(currentRow)
+      yield output
     }
-    for (let x = 0; x < width; x += 1) {
-      const value = (currentRow[x] ?? 0) << pointTransform
-      const index = y * width + x
-      if (bytesPerSample === 1) {
-        output[index] = value & 0xff
-      } else {
-        output[index * 2] = value & 0xff
-        output[index * 2 + 1] = (value >> 8) & 0xff
-      }
+
+    reader.align()
+    let eoiOffset = reader.offset()
+    if (eoiOffset >= encoded.byteLength || byte(encoded, eoiOffset) !== 0xff) {
+      throw invalidInput('JPEG lossless is missing EOI')
     }
-    previousRow.set(currentRow)
+    eoiOffset += 1
+    while (eoiOffset < encoded.byteLength && byte(encoded, eoiOffset) === 0xff) eoiOffset += 1
+    if (eoiOffset >= encoded.byteLength || byte(encoded, eoiOffset) !== 0xd9) {
+      throw invalidInput('JPEG lossless is missing EOI')
+    }
+    eoiOffset += 1
+    if (eoiOffset !== encoded.byteLength) {
+      throw invalidInput('JPEG lossless contains bytes after EOI')
+    }
   }
+}
 
-  reader.align()
-  let eoiOffset = reader.offset()
-  if (eoiOffset >= encoded.byteLength || byte(encoded, eoiOffset) !== 0xff) {
-    throw invalidInput('JPEG lossless is missing EOI')
+export const decodeJpegLosslessFrame = (
+  encoded: Uint8Array,
+  options: Readonly<JpegLosslessDecodeOptions> = {},
+): JpegLosslessFrame => {
+  const { rows, ...header } = jpegLosslessRows(encoded, options, [1])
+  const { width, height, precision } = header
+  let output: Uint8Array
+  try {
+    output = new Uint8Array(width * height * (precision <= 8 ? 1 : 2))
+  } catch {
+    throw limitExceeded('JPEG lossless output exceeds the typed-array allocation limit')
   }
-  eoiOffset += 1
-  while (eoiOffset < encoded.byteLength && byte(encoded, eoiOffset) === 0xff) eoiOffset += 1
-  if (eoiOffset >= encoded.byteLength || byte(encoded, eoiOffset) !== 0xd9) {
-    throw invalidInput('JPEG lossless is missing EOI')
+  let offset = 0
+  for (const row of rows) {
+    output.set(row, offset)
+    offset += row.length
   }
-  eoiOffset += 1
-  if (eoiOffset !== encoded.byteLength) {
-    throw invalidInput('JPEG lossless contains bytes after EOI')
-  }
-
-  return Object.freeze({
-    width,
-    height,
-    precision,
-    selection,
-    pointTransform,
-    samplesLittleEndian: output,
-  })
+  return Object.freeze({ ...header, samplesLittleEndian: output })
 }

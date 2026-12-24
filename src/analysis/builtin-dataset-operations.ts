@@ -405,9 +405,12 @@ const validateSelection = (
   }
   for (const entry of fixedIndices) {
     const selectedAxis = axis(descriptor, entry.axisId)
-    if (selected.has(entry.axisId) || entry.index >= selectedAxis.length) {
-      throw invalidInput(`Invalid fixed index for axis ${entry.axisId}`)
-    }
+    if (selected.has(entry.axisId))
+      throw invalidInput(`Axis ${entry.axisId} is on display already or is given twice`)
+    if (entry.index >= selectedAxis.length)
+      throw invalidInput(
+        `Index ${entry.index} of axis ${entry.axisId} does not exist. Use 0 through ${selectedAxis.length - 1}.`,
+      )
     selected.add(entry.axisId)
   }
   if (selected.size !== descriptor.axes.length) {

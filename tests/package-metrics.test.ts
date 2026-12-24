@@ -79,7 +79,7 @@ describe('generated package metrics contract', () => {
       const page = codec.supportFile.replace('docs/', '')
       let availability = `${codec.read.label} | ${codec.write.label}`
       if (codec.id === 'avif' || codec.id === 'jpegxl') availability = 'Yes | Yes'
-      if (codec.id === 'heif') availability = 'Yes | No'
+      if (codec.experimental) availability = 'Yes | No'
       const support = `| ${availability} | ${codec.readmeAnimation ?? 'No'} |`
       expect(table).toContain(`| [${codec.name}](${page}) ${support}`)
       expect(readme).toContain(`| [${codec.name}](${repository}/${codec.supportFile}) ${support}`)

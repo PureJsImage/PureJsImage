@@ -33,7 +33,7 @@ const typed = (file: string | undefined, set: readonly string[]) =>
   set.includes('types') ? file?.replace(/\.js$/u, '.d.ts') : file
 
 /** One import path for both runtimes. Node.js gets the version that also opens file paths. */
-const oneImport = ['./inspect', './blocks']
+const oneImport = ['./inspect', './blocks', './pdf-pages']
 
 describe('package exports', () => {
   it('leads each of the 257 paths of 0.28.0 to the same file and types', () => {
