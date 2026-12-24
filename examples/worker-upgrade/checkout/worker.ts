@@ -52,7 +52,7 @@ async function thumbnail(input: ArrayBuffer, path: string) {
     // Preserving an ICC profile is outside the planner's supported operations.
     await preview.keepIcc().toSink(sink)
   } else {
-    const maxWorkingBytes = path === '/jpeg/tight' ? 16 * MiB : 64 * MiB
+    const maxWorkingBytes = path === '/jpeg/tight' ? 16 * MiB : 80 * MiB
     const plan = await explainImage(preview, { maxWorkingBytes, destination: 'sink' })
     headers.set('X-Scale-Denominator', String(plan.scaleDenominator))
     headers.set('X-Planned-Bytes', String(plan.workingMemory?.requiredBytes))

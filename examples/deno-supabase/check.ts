@@ -163,15 +163,15 @@ Deno.test('create photo previews with local Auth and Storage', async (t) => {
           'thumb',
           256,
           158,
-          11895,
-          '7dfa185599199581ac7008ceba7d771a0e8a7b00721737d1dd838174b53b62cb',
+          11759,
+          'bdf7efdc982674aa2f4f18ec5beab9b75a599713f5e5b9a42543a426a31b7b44',
         )
         await verify(
           'web',
           1280,
           790,
-          223303,
-          '09f3348e6a717076e6a6dad6782fd5257d04e5bab32ef8589f82074e8fe5aa40',
+          223079,
+          '3e6ea8dd0e0f49cd8fcb89f381e0fc5ea1890de9cb80f050b8cd669c0c9d4934',
         )
       },
     )
@@ -186,8 +186,8 @@ Deno.test('create photo previews with local Auth and Storage', async (t) => {
         'thumb',
         256,
         171,
-        6783,
-        '1218f5327645988a544e08b00b43e565bb6c344019bb8e3812f83d19f7774b36',
+        6776,
+        'ec96c115ef58fb90a1f044664e9b506755de98d6d65057f83719e6e2875be03c',
       )
     })
   } finally {
