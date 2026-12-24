@@ -47,6 +47,8 @@ export interface DicomEncapsulatedPlaneRead extends AbortOptions {
   readonly maxRegionBytes: number
   readonly maxEncodedFrameBytes: number
   readonly limits: Readonly<DicomLimits>
+  /** Gets the number of a frame that calls itself lossless and lost bits of its samples. */
+  readonly shortened?: Set<number>
 }
 
 const frameFromFragments = (
@@ -349,6 +351,7 @@ const nativeFrameBytes = async (
   encoded: Uint8Array,
   description: DicomPixelDescription,
   limits: Readonly<DicomLimits>,
+  onShortened: () => void,
 ): Promise<Uint8Array> => {
   if (description.encoding === 'rle') return decodeDicomRleFrame(encoded, description)
   if (description.encoding === 'jpeg-baseline') {
@@ -362,7 +365,7 @@ const nativeFrameBytes = async (
     description.encoding === 'jpeg2000' ||
     description.encoding.startsWith('htj2k')
   ) {
-    return decodeDicomJpeg2000Frame(encoded, description, limits)
+    return decodeDicomJpeg2000Frame(encoded, description, limits, onShortened)
   }
   if (encoded.byteLength === description.frameBytes) return encoded
   if (
@@ -404,7 +407,9 @@ export async function* readDicomEncapsulatedPlane(
     request.maxEncodedFrameBytes,
     request.signal,
   )
-  const native = await nativeFrameBytes(encoded, description, request.limits)
+  const native = await nativeFrameBytes(encoded, description, request.limits, () => {
+    request.shortened?.add(request.frame)
+  })
   // Codecs give whole pixels. The JPEG decoder has also changed their color.
   const decoded =
     description.encoding === 'encapsulated-uncompressed'

@@ -466,6 +466,7 @@ export async function nativeSource(
   }
 
   let { step, known } = await planeStep(request.fixedIndices)
+  let positions = [request.fixedIndices]
   if (session.opened.kind === 'native' && session.opened.sampleNote)
     step = { ...step, notes: [...step.notes, session.opened.sampleNote] }
   if (note) step = { ...step, notes: [...step.notes, note] }
@@ -500,7 +501,6 @@ export async function nativeSource(
       .sort(
         (a, b) => planeOrder(a.axis) - planeOrder(b.axis) || inFile(a.axis.id) - inFile(b.axis.id),
       )
-    let positions = [request.fixedIndices]
     for (const { axis, i } of axes)
       positions = positions.flatMap((fixed) =>
         Array.from({ length: axis.length }, (_, index) =>
@@ -519,6 +519,8 @@ export async function nativeSource(
     if (steps.some(({ meaning }) => meaning !== step.meaning))
       step = { ...step, meaning: `${step.meaning} Other planes have a rule of their own.` }
   }
+  const { onceRead } = display ?? {}
+  if (onceRead) step = { ...step, onceRead: positions.map((fixed) => () => onceRead(fixed)) }
   return {
     step: () => step,
     levelFor,

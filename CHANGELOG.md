@@ -44,8 +44,10 @@ All notable changes to PureJsImage are documented in this file.
   `component`, `range` and `palette` still show the positions. Programs and `pixels()` still read them, and
   `kind: 'color'` gives the colors there.
 - DICOM files whose frames have different windows keep the window of each frame. The reader dropped them before.
-- A JPEG 2000 Lossless DICOM file (1.2.840.10008.1.2.4.90) that leaves out some coding passes opens, as in pydicom. A file
-  that was cut short can look the same, so it opens too.
+- A JPEG 2000 Lossless DICOM file (1.2.840.10008.1.2.4.90) that leaves out some coding passes opens, as in pydicom. If
+  bits of its values are missing, `changes` gets the code `SOURCE_SHORTENED`, and every report, `hidden` of `openView`,
+  and the notes of `preview`, `view`, `readPoint` and `extract` say that values can differ from the original. The library
+  finds this while it decodes a frame. It cannot find blocks of a frame that are missing as a whole.
 - The [examples](examples) use version 0.30.0. In Vite, a Web Worker that imports PureJsImage needs `worker: { format: 'es' }` for
   `vite build`. The [React example](examples/react-upload/vite.config.ts) shows the settings.
 

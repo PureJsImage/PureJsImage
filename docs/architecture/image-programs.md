@@ -538,6 +538,7 @@ header twice.
 | `LEVEL_USED`, `QUALITY_CHOSEN`, `TURNED` | What `convert` decided |
 | `VALUES_SCALED`, `VALUES_CLIPPED`, `MISSING_SAMPLES` | Only from `pixels` with a `type`: numbers were scaled, cut off at 0 or 255, or filled where no sample exists |
 | `BLANK_OUTPUT` | Every pixel has one value, or all are transparent |
+| `SOURCE_SHORTENED` | A DICOM file calls itself lossless, and its JPEG 2000 data was shortened. Only decoding shows it, so a plan does not say it |
 
 ### When a file needs a choice
 

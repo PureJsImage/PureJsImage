@@ -1,17 +1,20 @@
-"""Write DICOM images with color tables and windows, and what pydicom shows for them. The patient is
-made up. Needs pydicom and numpy.
+"""Write DICOM images with color tables and windows, and what pydicom shows for them. Also lossless
+JPEG 2000 files that miss coding passes. The patient is made up. Needs pydicom, numpy and Pillow.
 
 The colors come from apply_color_lut, and the grays from apply_modality_lut, apply_windowing and
 apply_voi, scaled to 0 to 255. pydicom does not turn MONOCHROME1 around, so this script does.
 """
 
 import base64
+import io
 import json
 from pathlib import Path
 
 import numpy as np
+from PIL import Image
 from pydicom import dcmread
 from pydicom.dataset import Dataset, FileMetaDataset
+from pydicom.encaps import encapsulate
 from pydicom.pixels import apply_color_lut, apply_modality_lut, apply_voi, apply_windowing, pixel_array
 from pydicom.sequence import Sequence
 from pydicom.uid import UID
@@ -22,15 +25,16 @@ expected = {}
 r, c = np.indices((10, 18))
 
 
-def save(name, pixels, interpretation, bits, stored, extra):
+def save(name, pixels, interpretation, bits, stored, extra, jpeg2000=None):
     file = Dataset()
     file.file_meta = FileMetaDataset()
-    file.file_meta.TransferSyntaxUID = UID("1.2.840.10008.1.2.1")
+    file.file_meta.TransferSyntaxUID = UID("1.2.840.10008.1.2" + (".4.90" if jpeg2000 else ".1"))
     sop = "1.2.840.10008.5.1.4.1.1.7"
     file.file_meta.MediaStorageSOPClassUID = file.SOPClassUID = sop
     file.file_meta.MediaStorageSOPInstanceUID = file.SOPInstanceUID = "1.2.3.4"
     file.PatientName, file.PatientID, file.Modality = "Doe^Jane", "SECRET-77", "OT"
-    file.Rows, file.Columns, file.SamplesPerPixel = 10, 18, 1
+    file.Rows, file.Columns = pixels.shape[-2:]
+    file.SamplesPerPixel = 1
     file.PhotometricInterpretation = interpretation
     file.BitsAllocated, file.BitsStored, file.HighBit = bits, stored, stored - 1
     signed = pixels.min() < 0
@@ -40,7 +44,10 @@ def save(name, pixels, interpretation, bits, stored, extra):
     for key, value in extra.items():
         setattr(file, key, value)
     file.PixelData = pixels.astype(f"<{'i' if signed else 'u'}{bits // 8}").tobytes()
-    file["PixelData"].VR = "OW" if bits > 8 else "OB"
+    file["PixelData"].VR = "OW" if bits > 8 and not jpeg2000 else "OB"
+    if jpeg2000:
+        file.PixelData = encapsulate(jpeg2000)
+        file["PixelData"].is_undefined_length = True
     file.save_as(here / f"{name}.dcm", enforce_file_format=True)
     return dcmread(here / f"{name}.dcm")
 
@@ -153,4 +160,37 @@ for window in own:
     file.WindowCenter, file.WindowWidth = window or (-100, 500)
     shades.append(np.floor((apply_windowing(ct, file) + 2048) / 4095 * 255 + 0.5))
 keep("frames", np.stack(shades))
+
+
+def noisy(seed):
+    down, across = np.mgrid[0:32, 0:32]
+    noise = np.random.default_rng(seed).normal(0, 3, (32, 32))
+    return (1000 + 5 * np.sin(across / 19) * np.cos(down / 17) + noise).astype("<u2")
+
+
+def lossless(pixels, share=1.0):
+    """The part of a lossless codestream that fits into this share of its bytes."""
+    def saved(**options):
+        file = io.BytesIO()
+        Image.fromarray(pixels).save(file, "JPEG2000", no_jp2=True, irreversible=False, **options)
+        return file.getvalue()
+    whole = saved()
+    if share == 1:
+        return whole
+    return saved(quality_mode="rates", quality_layers=[pixels.nbytes / (len(whole) * share)])
+
+
+def missing_passes(name, pixels, shares):
+    data = [lossless(frame, share) for frame, share in zip(pixels, shares)]
+    file = save(name, pixels if len(pixels) > 1 else pixels[0], "MONOCHROME2", 16, 16, {}, data)
+    read = pixel_array(file).reshape(pixels.shape)
+    expected[name] = base64.b64encode(read.astype("<u2").tobytes()).decode()
+    return np.abs(read.astype(int) - pixels).max(axis=(1, 2)).tolist()
+
+
+# OpenJPEG leaves out passes here that change no value, as GDCM does in its files.
+assert missing_passes("passes-idle", np.stack([noisy(35)]), [0.999]) == [0]
+# The first frame is whole. The others lost a few passes and many passes.
+frames = np.stack([noisy(1), noisy(2), noisy(3)])
+assert missing_passes("passes-cut", frames, [1, 0.95, 0.3]) == [0, 1, 11]
 (here / "pydicom.json").write_text(json.dumps(expected, indent=1) + "\n")

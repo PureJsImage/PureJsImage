@@ -1,11 +1,9 @@
-import type { sampleDisplay } from '../../sample-display.ts'
+import type { SampleDisplay } from '../../sample-display.ts'
 import type { DicomDataset } from './elements.ts'
 import { type DicomLookupTable, dicomColorTable } from './lookup-table.ts'
 import type { createDicomTechnicalMetadata } from './metadata.ts'
 import type { DicomPixelDescription } from './pixel-description.ts'
 import { type DicomVoi, dicomDisplayWindow } from './presentation.ts'
-
-type Display = Parameters<typeof sampleDisplay.set>[1]
 
 /**
  * The windows along an axis, one for each position, or a single one for all of them. A plane that
@@ -16,7 +14,7 @@ export function dicomWindows(
   { photometricInterpretation }: Pick<DicomPixelDescription, 'photometricInterpretation'>,
   { axis, whole, part }: { readonly axis: string; readonly whole: string; readonly part: string },
   modality?: DicomLookupTable,
-): Display | undefined {
+): SampleDisplay | undefined {
   const inverted = photometricInterpretation === 'MONOCHROME1'
   const [first] = voi
   const single = voi.length === 1
@@ -41,7 +39,7 @@ export function dicomDisplay(
     modalityLut,
     modalityTable,
   }: Pick<ReturnType<typeof createDicomTechnicalMetadata>, 'modalityLut' | 'modalityTable' | 'voi'>,
-): Display | undefined {
+): SampleDisplay | undefined {
   const { photometricInterpretation } = pixels
   if (photometricInterpretation === 'PALETTE COLOR') {
     const colorTable = dicomColorTable(elements)

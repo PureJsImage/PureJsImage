@@ -25,7 +25,11 @@ export async function onEveryPlane(
 }
 
 /** What a step gives for each plane, as one step. The report describes the first plane. */
-function everyPlane({ automatic: known }: Step, steps: readonly Step[], axes: readonly string[]) {
+function everyPlane(
+  { automatic: known, onceRead: before = [] }: Step,
+  steps: readonly Step[],
+  axes: readonly string[],
+) {
   const [first] = steps
   if (!first) throw invalidInput('The image has no planes.')
   // A saved program has room for one number.
@@ -35,6 +39,7 @@ function everyPlane({ automatic: known }: Step, steps: readonly Step[], axes: re
       `Every plane would get its own "${found.parameter}". Set it to a number, or choose one plane.`,
     )
   const checks = steps.flatMap((step) => step.checks ?? [])
+  const onceRead = [...before, ...steps.flatMap((step) => step.onceRead ?? [])]
   const earlier = Array.from(first.earlier ?? [], ([name, one]): [string, Step] => [
     name,
     { ...one, planes: { axes, steps: steps.map((step) => step.earlier?.get(name) ?? one) } },
@@ -42,6 +47,7 @@ function everyPlane({ automatic: known }: Step, steps: readonly Step[], axes: re
   return {
     ...first,
     ...(checks.length ? { checks } : {}),
+    ...(onceRead.length ? { onceRead } : {}),
     ...(earlier.length ? { earlier: new Map(earlier) } : {}),
     planes: { axes, steps },
   }

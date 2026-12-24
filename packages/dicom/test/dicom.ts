@@ -240,3 +240,19 @@ test('a signal and close() end the work', async (t) => {
   await assert.rejects(dicom.toImage(0), /This DICOM is closed/)
   await assert.rejects(dicom.values(0), /This DICOM is closed/)
 })
+
+test('a file that calls itself lossless and was shortened says so', async (t) => {
+  const dicom = await open(t, file('../../../tests/fixtures/dicom/display/passes-cut.dcm'))
+  if (old) {
+    await assert.rejects(dicom.values(1), /rate-truncated codestream/)
+    return
+  }
+  const shortened =
+    /calls itself lossless, but its JPEG 2000 data was shortened\. Values can differ/
+  for (const frame of [0, 1]) {
+    const { report } = await dicom.values(frame)
+    const { notes } = await dicom.toImage(frame)
+    assert.equal(shortened.test(report), frame === 1)
+    assert.equal(notes.filter((note) => shortened.test(note)).length, frame)
+  }
+})

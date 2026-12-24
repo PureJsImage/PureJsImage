@@ -115,25 +115,26 @@ first frame, unless `accept` has only one format.
 
 ## See what was lost
 
-`changes` has a `code` and a `message` for each loss. `report` is the same as text.
+Each of `changes` has a `code` and a `message`. `report` is the same as text.
 
 | Code | Meaning |
 | --- | --- |
-| `TURNED` | The picture was stored on its side, or a map upside down. |
+| `TURNED` | Stored on its side, or a map upside down. |
 | `METADATA_DROPPED` | EXIF, a GPS position, a color profile or XMP. |
-| `METADATA_NOT_CHECKED` | Not checked for them. |
+| `METADATA_NOT_CHECKED` | Not checked. |
 | `ALPHA_FLATTENED` | Transparent parts were filled. |
 | `VALUES_TO_COLORS` | Measured values became colors. |
-| `PRECISION_REDUCED` | The file has more bits for each sample. |
+| `PRECISION_REDUCED` | It has more bits per sample. |
 | `LEVEL_USED` | Made from a smaller copy. |
 | `FRAMES_DROPPED`, `DATASETS_DROPPED`, `PLANES_DROPPED` | The file has more. |
 | `PARTS_NOT_DRAWN` | PSD effects or inks are missing. |
 | `PICTURES_DROPPED` | A gain map, second picture or icon size. |
 | `UNITS_DROPPED` | Units were lost. |
 | `MISSING_SAMPLES` | Missing samples became colors. |
-| `QUALITY_CHOSEN` | A size limit lowered the quality or the size. |
-| `POSITION_DROPPED` | It has a place on a map. |
-| `BLANK_OUTPUT` | Every pixel is the same or transparent. |
+| `QUALITY_CHOSEN` | A size limit lowered quality or size. |
+| `POSITION_DROPPED` | It has a map position. |
+| `SOURCE_SHORTENED` | A lossless DICOM file lost data. |
+| `BLANK_OUTPUT` | All pixels are equal or transparent. |
 
 HEIC gives no `PICTURES_DROPPED`.
 
