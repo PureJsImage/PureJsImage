@@ -59,14 +59,14 @@ export async function* jpegRgb(
   const check = (w: number, h: number) => {
     if (w !== fig.width || h !== fig.height) bad()
   }
-  const applyIcc = kind === 'rgb' || kind === 'gray'
-  const baseline = await parseBaselineJpegSource(source, applyIcc, false, transform, true)
+  // DCTDecode supplies samples. Only the PDF color space selects the profile.
+  const baseline = await parseBaselineJpegSource(source, false, false, transform, true)
   const progressive = baseline
     ? undefined
     : await parseCoefficientJpegSource(
         source,
         check,
-        applyIcc,
+        false,
         room.bytes,
         false,
         () => scale,
