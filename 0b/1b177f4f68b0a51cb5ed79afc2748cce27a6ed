@@ -1,0 +1,165 @@
+CHANGELOG.md
+  s_aa06af2361168f::t_b55ae30b50c8ed 34-48,61-63
+capabilities/manifest.json
+  s_aa06af2361168f::t_ea71af3142c272 663,667-668
+docs-astro/src/data/docs/domains.ts
+  s_aa06af2361168f::t_9ba2ba8690b2c4 154
+docs-astro/src/data/docs/start.ts
+  s_aa06af2361168f::t_f024903afe23e7 714,716-717
+docs-astro/src/data/integrations.ts
+  s_aa06af2361168f::t_74b4a5782359ab 150
+docs-astro/src/data/llms-full.txt
+  s_aa06af2361168f::t_d8e0c23ae07512 1105
+docs-astro/src/pages/api.astro
+  s_aa06af2361168f::t_07a40ec405e807 581,583,585-586
+docs/blocks.md
+  s_aa06af2361168f::t_b15c626c876956 117-118
+docs/convert.md
+  s_aa06af2361168f::t_3287fc19ee2752 45,56-57,59-64,68-69,92-93,112-114,131
+docs/image-inspector.md
+  s_aa06af2361168f::t_e444208949bb48 131-133
+docs/integrations.md
+  s_aa06af2361168f::t_13ef954a3e27d5 152
+docs/scientific-dicom-roadmap.md
+  s_aa06af2361168f::t_06dc702233d125 8-10
+docs/view.md
+  s_aa06af2361168f::t_b80923ae31a3c5 95-102,105,117
+packages/dicom/CHANGELOG.md
+  s_aa06af2361168f::t_3d49e7b07c002f 6-7
+packages/dicom/README.md
+  s_aa06af2361168f::t_1a07496237624f 61,69,73,105-107,129
+packages/dicom/open.ts
+  s_aa06af2361168f::t_3f44ebd4ac9c98 77-80,82,84-86,92-93,119,126-128,141-145
+packages/dicom/tags.ts
+  s_aa06af2361168f::t_78476b29763d67 70-80
+packages/dicom/test/consumer.ts
+  s_aa06af2361168f::t_22575b76bc2e9c 70
+packages/dicom/test/dicom.ts
+  s_aa06af2361168f::t_56eb33f75a7910 10-14,97-101,128-140,142-146,149-157,160-174
+packages/dicom/test/make-files.py
+  s_aa06af2361168f::t_9c5bd2e749c8cd 70-72,75-76,78,84
+src/blocks/host.ts
+  s_aa06af2361168f::t_93216aef5770a0 124
+src/blocks/native-source.ts
+  s_aa06af2361168f::t_deb92a38a4892f 242-245,248-254,315-324,375,393-400,409,412,423-438
+src/blocks/resize/kernel.ts
+  s_aa06af2361168f::t_fdf0f91cc2db97 34,356
+src/blocks/results/changes.ts
+  s_aa06af2361168f::t_d11d0db8062adb 55,63-68,73-74
+src/blocks/results/file.ts
+  s_aa06af2361168f::t_14672c4009a166 258
+src/blocks/results/picture.ts
+  s_aa06af2361168f::t_126e67bd2b278b 11,76-77,118-119,132
+src/blocks/shared/histogram.ts
+  s_aa06af2361168f::t_59182558ecfc5b 222-223,227,231-232,239
+src/blocks/shared/paint.ts
+  s_aa06af2361168f::t_c842503bf0382c 67,75,101-102
+src/blocks/shared/rgb.ts
+  s_aa06af2361168f::t_49a9c039d257e2 13,39
+src/blocks/shared/turn.ts
+  s_aa06af2361168f::t_1dcb46ecba4987 14,134
+src/blocks/step.ts
+  s_aa06af2361168f::t_fd90c0206348ae 13,107-108,396,402-409,437
+src/cli/help.ts
+  s_aa06af2361168f::t_5d98986c6b9002 46,153
+src/codecs/jpeg-lossless.ts
+  s_aa06af2361168f::t_037273e6d47120 557,561,563
+src/codecs/jpeg2000-native.ts
+  s_aa06af2361168f::t_0c434a442ac73e 65,73,98-173,176-182,198,204-208,210,213-216,218-222,237,247-250
+src/convert/data.ts
+  s_aa06af2361168f::t_7609b5b8a78c43 32,238-244,246-248,250-254,266-275,565
+src/inspect/action-cli.ts
+  s_aa06af2361168f::t_b63c570d5b1359 62
+src/inspect/preview.ts
+  s_aa06af2361168f::t_208f558c895c49 59-63,145,151,312-346,353,368-369,376-377,381,399,402,436,444,455-462,553-557,562,637-641,663-672,677
+src/scientific/formats/dicom/codestream.ts
+  s_aa06af2361168f::t_7a3c31b2dba1b7 4,8,75-76,80,99-100,106-130,138,142-144,176-217,223,230,238-240,242,249-251,254,261,265,267-270,272,276,285,291,296-308,310-311,321-322,351-353,355
+src/scientific/formats/dicom/color.ts
+  s_aa06af2361168f::t_0f9c74972e41b7 1-59
+src/scientific/formats/dicom/constants.ts
+  s_aa06af2361168f::t_47ca7e8481e62f 44-52,54-55
+src/scientific/formats/dicom/display.ts
+  s_aa06af2361168f::t_fb5193f5286c01 1-58
+src/scientific/formats/dicom/elements.ts
+  s_aa06af2361168f::t_2f6f7b45314cda 382-390,392-393
+src/scientific/formats/dicom/encapsulated-pixel.ts
+  s_aa06af2361168f::t_e26e271a883f85 5,20,408-419
+src/scientific/formats/dicom/functional-groups.ts
+  s_aa06af2361168f::t_5b40fede8748b3 4,13,15,28,137,166,177,186,193,199,212
+src/scientific/formats/dicom/lookup-table.ts
+  s_aa06af2361168f::t_004ef113cb9bd5 1-161
+src/scientific/formats/dicom/meaning.ts
+  s_aa06af2361168f::t_571c81f3cbb8ec 40
+src/scientific/formats/dicom/metadata.ts
+  s_aa06af2361168f::t_3a1ed79a735368 1,28,32,34,58-65,150-152,160-164,199,220-225,241-242
+src/scientific/formats/dicom/native-pixel.ts
+  s_aa06af2361168f::t_0376c862b42192 6,36,69-111,125-128,138,147,151-167,169-171
+src/scientific/formats/dicom/pixel-description.ts
+  s_aa06af2361168f::t_1bacfda3652bbc 25-30,54,62-68,136-190,230-236,238-239,241,250-252,254,270-272,294-298,319-323,330-331,339,343,345,348-368,393,404
+src/scientific/formats/dicom/presentation.ts
+  s_aa06af2361168f::t_47aa837dcefdb1 1-2,10,28-37,104-107,109-113,123-125,147-179,246-334
+src/scientific/formats/dicom/rle.ts
+  s_aa06af2361168f::t_346b5803b1bcd5 19-24,62-63,110-117,127-134
+src/scientific/reader.ts
+  s_aa06af2361168f::t_0572960cdc82fa 4-10,717,738-748,753-754
+src/scientific/readers/dicom-series.ts
+  s_aa06af2361168f::t_d33fa7428754a5 11,33,41,90,94,177,416-421
+src/scientific/readers/dicom.ts
+  s_aa06af2361168f::t_98cbd9e40708ae 14,44,72-77,166-177,285-294,298,313
+src/scientific/render.ts
+  s_aa06af2361168f::t_ca6a77e3c309e2 62-66,666,674,714,847-848
+src/scientific/sample-display.ts
+  s_aa06af2361168f::t_02da095e429d09 1,4-40,46-49
+src/view/command.ts
+  s_aa06af2361168f::t_5297d3d3d2f84a 71-72,93,194-195
+src/view/halve.ts
+  s_aa06af2361168f::t_4e2873442810a4 9,330
+src/view/levels.ts
+  s_aa06af2361168f::t_80d05d67bc61ad 13,372
+src/view/open-file.ts
+  s_aa06af2361168f::t_c20cf18933e30f 3,5,22,29-42,174-175,177-179,191-198
+src/view/open-view.ts
+  s_aa06af2361168f::t_0c1342a28a51a5 54-56,58,209,290-291,294,316-317,349-352,355-356,379,521,573-574,607,609
+src/view/view.ts
+  s_aa06af2361168f::t_5764bed07e3d82 16,59,426,463-464,472,474,632-636
+tests/dicom-codestream.test.ts
+  s_aa06af2361168f::t_c236b6505660e8 170-171,998-1000,1011
+tests/dicom/jpeg-lossless-encode.ts
+  s_aa06af2361168f::t_6f4ce56ac4d504 110-111,114,118-119,125,129-130,137-140,149-153,160-162,166-168
+tests/fixtures/dicom/README.md
+  s_aa06af2361168f::t_3c61c9166715e6 17-21
+tests/fixtures/dicom/color/pydicom.json
+  s_aa06af2361168f::t_3af2154e28d2c2 1-16
+tests/fixtures/dicom/display/pydicom.json
+  s_aa06af2361168f::t_39a3328382ed60 1-14
+tests/fixtures/dicom/make-display.py
+  s_aa06af2361168f::t_2695582d704682 1-156
+tests/fixtures/dicom/make.py
+  s_aa06af2361168f::t_3c277586931d4a 1-122
+tests/scientific-dicom-color.test.ts
+  s_aa06af2361168f::t_a2d7d8412832c6 1-230
+tests/scientific-dicom-display.test.ts
+  s_aa06af2361168f::t_3425813b8d2bc5 1-273
+tests/scientific-dicom-reader.test.ts
+  s_aa06af2361168f::t_f501cf5a8bb90e 24,211,220-224,226-227,572,588-591,612,631-632,1033,1054-1070,1072-1073,1358,1366
+tests/scientific-dicom-series.test.ts
+  s_aa06af2361168f::t_22c6e94e546e2d 17,184-203
+tests/tools.test.ts
+  s_aa06af2361168f::t_6790b03ee8404b 199
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0b1b177f4f68b0a51cb5ed79afc2748cce27a6ed",
+  "prompts": {},
+  "sessions": {
+    "s_aa06af2361168f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "890c9e25-1dd2-43d9-84cc-6d850ad8c09b",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
