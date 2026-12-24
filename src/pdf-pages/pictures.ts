@@ -13,13 +13,8 @@ import { reduceRows } from '../readers/pdf/reduced.ts'
 import { canReadRows, openRows } from '../readers/pdf/rows.ts'
 import { bad, bound, type Dict, type Stream, stream } from '../readers/pdf/syntax.ts'
 import { inverse, type Room } from './path.ts'
+import { type Samples, shrink, shrinkBits, shrinkExactly } from './shrink.ts'
 
-interface Samples {
-  width: number
-  height: number
-  pixels: Uint8Array
-  alpha: Uint8Array | undefined
-}
 export interface Picture extends Samples {
   back: Matrix
   smooth: boolean
@@ -27,67 +22,6 @@ export interface Picture extends Samples {
   mask?: Picture
 }
 
-// Average source cells before transforming them. A packed scan needs no
-// intermediate RGB bitmap. Weight colors by opacity to avoid white fringes.
-async function shrink(
-  file: File,
-  src: Samples,
-  w: number,
-  h: number,
-  edges: number,
-  stride = 0,
-  table?: Uint8Array,
-  fractional = false,
-) {
-  const { width, height, pixels, alpha } = src
-  // Keep the last samples in the last visible cell, even when the grid
-  // includes a sample on the right or bottom edge of the picture.
-  const columns = edges & 1 && width % w !== 0 ? w + 1 : w
-  const rows = edges & 2 && height % h !== 0 ? h + 1 : h
-  const out = new Uint8Array(w * h * 3),
-    matte = alpha && new Uint8Array(w * h)
-  for (let j = 0, p = 0; j < h; j++) {
-    if (file.budget.turns.due) await file.budget.turns.next()
-    const y0 = (j * height) / rows,
-      y1 = ((j + 1) * height) / rows
-    const top = Math.floor(y0),
-      bottom = j + 1 === h ? height : fractional ? Math.ceil(y1) : Math.floor(y1)
-    for (let i = 0; i < w; i++, p++) {
-      const x0 = (i * width) / columns,
-        x1 = ((i + 1) * width) / columns
-      const left = Math.floor(x0),
-        right = i + 1 === w ? width : fractional ? Math.ceil(x1) : Math.floor(x1)
-      let r = 0,
-        g = 0,
-        b = 0,
-        sum = 0
-      for (let y = top; y < bottom; y++) {
-        const dy = fractional ? Math.min(y + 1, y1) - Math.max(y, y0) : 1
-        for (let x = left; x < right; x++) {
-          const at = y * width + x
-          const a = fractional
-            ? dy * (Math.min(x + 1, x1) - Math.max(x, x0))
-            : alpha
-              ? Number(alpha[at])
-              : 1
-          sum += a
-          const k = table
-            ? 3 * ((Number(pixels[y * stride + (x >> 3)]) >> (7 - (x & 7))) & 1)
-            : at * 3
-          const data = table ?? pixels
-          r += a * Number(data[k])
-          g += a * Number(data[k + 1])
-          b += a * Number(data[k + 2])
-        }
-      }
-      if (matte) matte[p] = Math.round(sum / ((bottom - top) * (right - left)))
-      out[p * 3] = r / sum
-      out[p * 3 + 1] = g / sum
-      out[p * 3 + 2] = b / sum
-    }
-  }
-  return { pixels: out, alpha: matte, width: w, height: h }
-}
 // The height covered by one output pixel can be the entire image. Keep
 // one source row and one row of sums even in that case.
 async function averageRows(
@@ -188,15 +122,7 @@ export async function loadPicture(
     if (bits) {
       const table = rgb(Uint8Array.of(64), 2, 1, 1, bits.space, bits.decode)
       if (stencil) for (let i = 0; i < 6; i++) table[i] = 255 - Number(table[i])
-      const small = await shrink(
-        file,
-        { width, height, pixels: bits.data, alpha: undefined },
-        w,
-        h,
-        edges,
-        bits.row,
-        table,
-      )
+      const small = await shrinkBits(file, { width, height, ...bits }, table, w, h, edges)
       return { ...small, stencil, back, smooth }
     }
   }
@@ -298,7 +224,9 @@ export async function loadPicture(
   const src = { ...samples, width: sw, height: sh }
   return {
     ...(sw > w || sh > h
-      ? await shrink(file, src, w, h, fractional ? 0 : edges, 0, undefined, fractional)
+      ? fractional
+        ? await shrinkExactly(file, src, w, h)
+        : await shrink(file, src, w, h, edges)
       : src),
     stencil,
     back,
@@ -311,12 +239,6 @@ async function compressedPicture(file: File, fig: Figure, scale: Scale) {
   return bad()
 }
 
-function mix(data: Uint8Array, at: number, dx: number, dy: number, u: number, v: number) {
-  return (
-    (Number(data[at]) * (1 - u) + Number(data[at + dx]) * u) * (1 - v) +
-    (Number(data[at + dy]) * (1 - u) + Number(data[at + dy + dx]) * u) * v
-  )
-}
 // Premultiply once for the bilinear sampler.
 export function prepare(pic: Picture) {
   const { pixels, alpha } = pic
@@ -337,39 +259,4 @@ export function place(pic: Picture, m: Matrix): Picture {
     back = [a, b, c, d, x + Math.abs(a) * 0.49999999, y - Math.abs(d) * 0.49999999]
   }
   return { ...pic, back, ...(pic.mask ? { mask: place(pic.mask, m) } : {}) }
-}
-export function sample(pic: Picture, x: number, y: number, paint: number) {
-  const base = sampleAt(pic, x, y, paint)
-  if (!pic.mask) return base
-  return (base & 0xffffff) | (sampleAt(pic.mask, x, y, 0) & 0xff000000)
-}
-function sampleAt(pic: Picture, x: number, y: number, paint: number) {
-  const { width, height, pixels, alpha, stencil, smooth, back } = pic
-  const u = Math.max(0, Math.min(width - 1, (x * back[0] + y * back[2] + back[4]) * width))
-  const v = Math.max(0, Math.min(height - 1, (1 - x * back[1] - y * back[3] - back[5]) * height))
-  const i = Math.floor(u),
-    j = Math.floor(v),
-    at = j * width + i,
-    k = at * 3
-  if (!smooth) {
-    if (stencil) return (Number(pixels[k]) << 24) | paint
-    return (
-      ((alpha?.[at] ?? 255) << 24) |
-      (Number(pixels[k]) << 16) |
-      (Number(pixels[k + 1]) << 8) |
-      Number(pixels[k + 2])
-    )
-  }
-  const dx = i === width - 1 ? 0 : 1,
-    dy = j === height - 1 ? 0 : width
-  const r = mix(pixels, k, 3 * dx, 3 * dy, u - i, v - j)
-  if (stencil) return (Math.round(r) << 24) | paint
-  const opacity = alpha ? mix(alpha, at, dx, dy, u - i, v - j) : 255
-  const factor = 255 / (opacity || 1)
-  return (
-    (Math.round(opacity) << 24) |
-    (Math.round(r * factor) << 16) |
-    (Math.round(mix(pixels, k + 1, 3 * dx, 3 * dy, u - i, v - j) * factor) << 8) |
-    Math.round(mix(pixels, k + 2, 3 * dx, 3 * dy, u - i, v - j) * factor)
-  )
 }

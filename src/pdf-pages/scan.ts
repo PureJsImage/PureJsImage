@@ -2,11 +2,34 @@ import type { Area } from '../readers/pdf/pixels.ts'
 import { bound } from '../readers/pdf/syntax.ts'
 import type { Edges } from './path.ts'
 
+export type Extent = Pick<Edges, 'left' | 'top' | 'right' | 'bottom'>
 export interface Clip {
   shape: Edges
   parent: Clip | undefined
+  /** The box that this clip and its parents leave visible. Read it with `extent`. */
+  box?: Extent
+}
+const everything: Extent = { left: -Infinity, top: -Infinity, right: Infinity, bottom: Infinity }
+export const intersect = (a: Extent, b: Extent): Extent => ({
+  left: Math.max(a.left, b.left),
+  top: Math.max(a.top, b.top),
+  right: Math.min(a.right, b.right),
+  bottom: Math.min(a.bottom, b.bottom),
+})
+export function extent(clip: Clip | undefined): Extent {
+  const open: Clip[] = []
+  let c = clip
+  for (; c && !c.box; c = c.parent) open.push(c)
+  let box = c?.box ?? everything
+  for (let next = open.pop(); next; next = open.pop()) {
+    box = intersect(box, next.shape)
+    next.box = box
+  }
+  return box
 }
 export interface Group {
+  /** The box around all marks. A group with its own paint has none. */
+  extent?: Extent
   paint?: import('./layers.ts').Paint
   marks: Mark[]
   isolated: boolean
@@ -57,21 +80,13 @@ export class Scanner {
   }
   // Return a tightly bounded mask within a band. Each edge enters the
   // active set once and leaves it after its last sample.
-  bounds(shape: Edges, area: Area) {
+  bounds(shape: Extent, area: Area) {
     const x = Math.max(area.x, Math.floor(shape.left)),
       y = Math.max(area.y, Math.floor(shape.top))
     const width = Math.min(area.x + area.width, Math.ceil(shape.right)) - x,
       height = Math.min(area.y + area.height, Math.ceil(shape.bottom)) - y
     if (width <= 0 || height <= 0) return
     return { x, y, width, height }
-  }
-  within(clip: Clip | undefined, area: Area) {
-    let box: Area | undefined = area
-    for (let c = clip; c && box; c = c.parent) {
-      this.spend(1)
-      box = this.bounds(c.shape, box)
-    }
-    return box
   }
   scan(shape: Edges, area: Area, mask: Uint8Array) {
     const box = this.bounds(shape, area)
@@ -166,6 +181,14 @@ export class Scanner {
   }
 }
 
+const covers = ({ left, top, right, bottom, rectangle }: Edges, area: Area) =>
+  left <= area.x &&
+  top <= area.y &&
+  right >= area.x + area.width &&
+  bottom >= area.y + area.height &&
+  rectangle
+
+/** Write the coverage of a clip. The result is false when the clip leaves the whole area visible. */
 export function clipBand(
   scanner: Scanner,
   clip: Clip,
@@ -174,13 +197,17 @@ export function clipBand(
   coverage: Uint8Array,
 ) {
   const n = area.width * area.height
-  coverage.fill(255, 0, n)
+  let used = false
   for (let entry: Clip | undefined = clip; entry; entry = entry.parent) {
+    scanner.spend(1)
+    if (covers(entry.shape, area)) continue
+    if (!used) coverage.fill(255, 0, n)
+    used = true
     scanner.spend(n)
     const box = scanner.scan(entry.shape, area, mask)
     if (!box) {
       coverage.fill(0, 0, n)
-      return
+      return true
     }
     const left = box.x - area.x,
       top = box.y - area.y
@@ -194,4 +221,5 @@ export function clipBand(
     }
     coverage.fill(0, (top + box.height) * area.width, n)
   }
+  return used
 }

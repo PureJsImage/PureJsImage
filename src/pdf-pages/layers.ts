@@ -1,8 +1,8 @@
 import type { Area } from '../readers/pdf/pixels.ts'
 import { bound } from '../readers/pdf/syntax.ts'
 import { blend } from './blend.ts'
-import { sample } from './pictures.ts'
-import { clipBand, type Group, type Mark, type Scanner } from './scan.ts'
+import { pictureRows } from './sampler.ts'
+import { clipBand, extent, type Group, intersect, type Mark, type Scanner } from './scan.ts'
 
 // Store the contribution of the group separately from its initial backdrop.
 // A non-isolated group uses that backdrop for blending, even in a nested group.
@@ -36,7 +36,15 @@ function backdrop(s: Surface, p: number) {
 }
 
 export function put(s: Surface, p: number, rgb: number, a: number, f: number, mode: number) {
+  if (!a && !f) return
   const i = p * 3
+  if (a === 1 && f === 1 && !mode) {
+    s.rgb[i] = rgb >> 16
+    s.rgb[i + 1] = rgb >> 8
+    s.rgb[i + 2] = rgb
+    if (s.shape && s.alpha) s.shape[p] = s.alpha[p] = 255
+    return
+  }
   let r = (rgb >> 16) & 255,
     g = (rgb >> 8) & 255,
     b = rgb & 255
@@ -81,7 +89,24 @@ export function scratch(marks: Mark[]) {
   return bytes
 }
 export function group(marks: Mark[], isolated: boolean, knockout: boolean): Group {
-  return { marks, isolated, knockout, scratch: (isolated ? 5 : 9) + scratch(marks) }
+  // Only a blend mode reads the colors behind a group. Without one the group does not need a copy.
+  const alone = isolated || !marks.some((m) => m.blend || (m.group && !m.group.isolated))
+  const box = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity }
+  for (const m of marks) {
+    let part = intersect(extent(m.clip), m.shape)
+    if (m.group?.extent) part = intersect(part, m.group.extent)
+    box.left = Math.min(box.left, part.left)
+    box.top = Math.min(box.top, part.top)
+    box.right = Math.max(box.right, part.right)
+    box.bottom = Math.max(box.bottom, part.bottom)
+  }
+  return {
+    marks,
+    isolated: alone,
+    knockout,
+    scratch: (alone ? 5 : 9) + scratch(marks),
+    ...(marks.length && { extent: box }),
+  }
 }
 
 export class Painter {
@@ -139,72 +164,76 @@ export class Painter {
   draw(m: Mark, dst: Surface, space: Uint8Array) {
     const { area } = dst
     const { scanner, mask, clip } = this
-    const own = scanner.bounds(m.shape, area)
-    const box = own && scanner.within(m.clip, own)
+    const { soft, group, picture, opacity, ais, blend = 0 } = m
+    if (group && !group.paint && !group.marks.length) return
+    // Outside of the marks of a group nothing changes.
+    let box = scanner.bounds(m.shape, area)
+    if (box && m.clip) box = scanner.bounds(extent(m.clip), box)
+    if (box && group?.extent) box = scanner.bounds(group.extent, box)
     if (!box) return
-    const { soft, group, picture } = m
     let sm: Surface | undefined
-    if (soft) {
-      const part = scanner.bounds(soft.shape, box)
+    if (soft?.group.extent) {
+      const part = scanner.bounds(intersect(soft.shape, soft.group.extent), box)
       if (part) {
         sm = this.layer(soft.group, part, space, undefined, soft.background)
         space = space.subarray(part.width * part.height * soft.group.scratch)
       }
     }
     const src = group ? this.layer(group, box, space, dst, undefined, m.shape) : undefined
-    if (m.clip) clipBand(scanner, m.clip, box, mask, clip)
+    const clipped = m.clip && clipBand(scanner, m.clip, box, mask, clip)
     scanner.scan(m.shape, box, mask)
+    const rows = picture && pictureRows(picture, box.x, box.width, m.color)
+    const bg = soft?.background ?? 0,
+      dark = 0.3 * (bg >> 16) + 0.59 * ((bg >> 8) & 255) + 0.11 * (bg & 255)
+    const at = sm?.area
     for (let y = box.y, k = 0; y < box.y + box.height; y++) {
+      const line = rows?.(y)
       let p = (y - area.y) * area.width + box.x - area.x
       for (let x = box.x; x < box.x + box.width; x++, k++, p++) {
+        if (!mask[k]) continue
         let f = Number(mask[k]) / 255
-        if (m.clip) f *= Number(clip[k]) / 255
+        if (clipped) f *= Number(clip[k]) / 255
         if (!f) continue
-        let factor = m.opacity
+        let factor = opacity
         if (soft) {
-          const a = sm?.area
-          const j =
-            a && x >= a.x && x < a.x + a.width && y >= a.y && y < a.y + a.height
-              ? (y - a.y) * a.width + x - a.x
-              : -1
-          const alpha = j < 0 ? 0 : (sm?.alpha?.[j] ?? 0)
-          let value = alpha
-          if (soft.background !== undefined) {
-            const bg = soft.background
-            const lum = 0.3 * (bg >> 16) + 0.59 * ((bg >> 8) & 255) + 0.11 * (bg & 255)
-            value = Math.round(
-              lum +
-                (alpha / 255) *
-                  (0.3 * (sm?.rgb[3 * j] ?? 0) +
-                    0.59 * (sm?.rgb[3 * j + 1] ?? 0) +
-                    0.11 * (sm?.rgb[3 * j + 2] ?? 0) -
-                    lum),
-            )
-          }
+          let value = 0
+          if (sm && at && x >= at.x && x < at.x + at.width && y >= at.y && y < at.y + at.height) {
+            const j = (y - at.y) * at.width + x - at.x
+            value = sm.alpha?.[j] ?? 0
+            if (soft.background !== undefined)
+              value = Math.round(
+                dark +
+                  (value / 255) *
+                    (0.3 * Number(sm.rgb[3 * j]) +
+                      0.59 * Number(sm.rgb[3 * j + 1]) +
+                      0.11 * Number(sm.rgb[3 * j + 2]) -
+                      dark),
+              )
+          } else if (soft.background !== undefined) value = Math.round(dark)
           factor *= (soft.transfer?.[value] ?? value) / 255
         }
         let rgb = m.color,
           a = f * factor
-        if (m.ais) f *= factor
+        if (ais) f *= factor
         if (src) {
-          a *= (src.alpha?.[k] ?? 0) / 255
-          f *= (src.shape?.[k] ?? 0) / 255
+          a *= Number(src.alpha[k]) / 255
+          f *= Number(src.shape[k]) / 255
           rgb =
             (Number(src.rgb[3 * k]) << 16) |
             (Number(src.rgb[3 * k + 1]) << 8) |
             Number(src.rgb[3 * k + 2])
-          if (picture?.stencil) {
-            const stencil = (sample(picture, x + 0.5, y + 0.5, 0) >>> 24) / 255
+          if (line && picture?.stencil) {
+            const stencil = (Number(line[x - box.x]) >>> 24) / 255
             a *= stencil
             f *= stencil
           }
-        } else if (picture) {
-          rgb = sample(picture, x + 0.5, y + 0.5, rgb)
-          const opacity = (rgb >>> 24) / 255
-          a *= opacity
-          if (picture.stencil || m.ais) f *= opacity
+        } else if (line) {
+          rgb = Number(line[x - box.x])
+          const cover = (rgb >>> 24) / 255
+          a *= cover
+          if (picture?.stencil || ais) f *= cover
         }
-        if (a || dst.shape) put(dst, p, rgb, a, f, m.blend ?? 0)
+        put(dst, p, rgb, a, f, blend)
       }
     }
   }

@@ -24,6 +24,7 @@ import { Contour } from './map.ts'
 import { type Edges, identity, inverse, Path, point, type Room, rectangle } from './path.ts'
 import { loadPicture, type Picture, place, prepare } from './pictures.ts'
 import type { Mark } from './scan.ts'
+import { segments } from './segments.ts'
 import {
   graphics,
   initial,
@@ -80,7 +81,7 @@ export async function program(
     missing = false
   const fonts = new Map<Dict, PageFont>()
   const images = new Map<Stream, Map<Dict, Map<string, Picture>>>()
-  let mapLines = 6_000_000
+  const mapLines = { left: 6_000_000 }
   const active = new Set<Stream>()
   const { budget } = file
   function note(
@@ -497,6 +498,11 @@ export async function program(
       text?.close()
       return
     }
+    const at = (i: number) => point(s.matrix, numeric(args[i]), numeric(args[i + 1]))
+    // Setting the length to 0 would drop the storage of the list, and most of the time goes there.
+    const clear = () => {
+      while (args.length) args.pop()
+    }
     // After d1 a Type 3 glyph has the color of the text.
     let stencil = false
     let steps = 0
@@ -530,19 +536,18 @@ export async function program(
         typeof args[0] === 'number' &&
         typeof args[1] === 'number'
       ) {
-        bound(--mapLines >= 0)
+        bound(--mapLines.left >= 0)
         // Charge literal coordinate pairs against the line budget instead.
         budget.tokens += 3
         lex.room += 144
       }
       if ((stencil && colors.has(op)) || text?.skip(op, args, s, marked.length)) {
-        args.length = 0
+        clear()
         continue
       }
       const a = args[0],
         b = args[1],
         m = s.matrix
-      const at = (i: number) => point(m, numeric(args[i]), numeric(args[i + 1]))
       switch (op) {
         case 'q':
           bound(stack.length < 1024)
@@ -584,6 +589,9 @@ export async function program(
         case 'm':
           path.take(room, 128)
           path.move(at(0))
+          if (code || text) break
+          while (segments(lex, path, m, s.flat, room, mapLines, contour) === 4096)
+            if (budget.turns.due) await budget.turns.next()
           break
         case 'l':
           if (contour && args.length === 2) {
@@ -897,7 +905,7 @@ export async function program(
         default:
           if (shown) warn(`Unknown PDF operator ${op} skipped`)
       }
-      args.length = 0
+      clear()
     }
     if (args.length || stack.length || marked.length || textClip)
       warn('Incomplete PDF content. Check the page.')

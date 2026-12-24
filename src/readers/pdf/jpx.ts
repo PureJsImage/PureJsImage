@@ -38,6 +38,8 @@ export function codestream(b: Uint8Array) {
   }
   return result ?? bad()
 }
+const clamp = (x: number, last: number) => Math.max(0, Math.min(last, x))
+
 export async function componentJpx(
   data: Uint8Array,
   width: number,
@@ -48,9 +50,7 @@ export async function componentJpx(
   turns: Turns,
 ) {
   const { codestreamSteps } = await import('../../codecs/jpeg2000-packets.ts')
-  const { componentValueAt, nativeGraySample, tileSteps } = await import(
-    '../../codecs/jpeg2000-decode.ts'
-  )
+  const { tileSteps } = await import('../../codecs/jpeg2000-decode.ts')
   const b = codestream(data)
   const parsed = await inTurns(codestreamSteps(b, limits), turns)
   const { xOrigin, yOrigin, xSize, ySize, components } = parsed.size
@@ -105,13 +105,25 @@ export async function componentJpx(
         }
       }
     }
+    const half = 2 ** (bits - 1),
+      most = 2 * half - 1
+    const start = Math.max(xOrigin, tile.x0),
+      end = Math.min(xSize, tile.x1)
+    const columns = new Uint32Array(Math.max(0, end - start))
     for (const [i, spec] of components.entries()) {
       const plane = block.components[i] ?? bad()
+      const { values } = plane
+      const last = plane.width - 1
+      for (let x = start; x < end; x++)
+        columns[x - start] = clamp(Math.floor(x / spec.xSampling) - plane.x0, last)
       for (let y = Math.max(yOrigin, tile.y0); y < Math.min(ySize, tile.y1); y++) {
-        const start = Math.max(xOrigin, tile.x0)
+        const line =
+          clamp(Math.floor(y / spec.ySampling) - plane.y0, plane.height - 1) * plane.width
         let bit = (y - yOrigin) * row * 8 + ((start - xOrigin) * count + i) * bits
-        for (let x = start; x < Math.min(xSize, tile.x1); x++, bit += bits * count) {
-          const n = nativeGraySample(componentValueAt(plane, spec, x, y), spec)
+        for (let x = 0; x < columns.length; x++, bit += bits * count) {
+          // Samples are unsigned. Halves round away from zero.
+          const value = (values[line + Number(columns[x])] ?? 0) + half
+          const n = value > 0 ? Math.min(most, Math.floor(value + 0.5)) : 0
           const at = bit >>> 3
           if (bits === 8) result[at] = n
           else if (bits === 16) {
