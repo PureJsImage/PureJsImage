@@ -51,13 +51,13 @@ Art Institute of Chicago, USGS, NIST, NASA, the University of Cambridge and the 
 | locate, perspective | 16 of 16 | 0 | 13 of 13 | 0 |
 | locate, photo that two pages share | 16 of 16 | 0 | 11 of 13 | 1 |
 | locate, picture on a screenshot | 16 of 16 | 0 | 12 of 13 | 0 |
-| locate, plain pictures and checkerboards | 35 of 37 | 2 | 26 of 26 | 0 |
+| locate, plain pictures and checkerboards | 37 of 37 | 0 | 26 of 26 | 0 |
 | locate, two neighboring halves of a picture | 16 of 16 | 0 | 11 of 13 | 2 |
 | locate, two photos of one painting | 27 of 27 | 0 | 16 of 16 | 0 |
 | locate, versions of one motif are no copies | 8 of 8 | 0 | 5 of 5 | 0 |
 | copies, 200 among 1,000 photos | 118 of 120 | 0 | 78 of 80 | 0 |
 | copies, a picture that is not there | 5 of 5 | 0 | 1 of 1 | 0 |
-| copies, another shot is no copy | 9 of 14 | 5 | 7 of 7 | 0 |
+| copies, another shot is no copy | 11 of 14 | 3 | 7 of 7 | 0 |
 | copies, ten versions of a crop | 30 of 30 | 0 | 10 of 10 | 0 |
 | copies, ten versions of a whole photo | 30 of 30 | 0 | 10 of 10 | 0 |
 | copies, the same shot changed in the same ways | 8 of 12 | 0 | 5 of 6 | 0 |
@@ -66,9 +66,9 @@ Art Institute of Chicago, USGS, NIST, NASA, the University of Cambridge and the 
 | compare, clean screenshots: nothing changed | 60 of 60 | 0 | 40 of 40 | 0 |
 | compare, saved again: changes | 696 of 750 | 13 | 231 of 250 | 0 |
 | compare, saved again: nothing changed | 143 of 150 | 17 | 49 of 50 | 3 |
-| compare, scans and edits of other pictures: changes | 21 of 27 | 15 | 33 of 38 | 0 |
-| compare, scans and edits of other pictures: nothing changed | 6 of 8 | 2 | 5 of 7 | 4 |
-| compare, scans of a page: changes | 50 of 56 | 0 | 24 of 31 | 1 |
+| compare, scans and edits of other pictures: changes | 24 of 27 | 0 | 34 of 38 | 0 |
+| compare, scans and edits of other pictures: nothing changed | 7 of 8 | 1 | 6 of 7 | 1 |
+| compare, scans of a page: changes | 53 of 56 | 0 | 29 of 31 | 0 |
 | compare, scans of a page: nothing changed | 4 of 4 | 0 | 5 of 5 | 0 |
 | view, codes in a zoom | 30 of 30 | 0 | 15 of 15 | 0 |
 | view, codes in the overview | 40 of 40 | 0 | 19 of 20 | 0 |
@@ -85,13 +85,11 @@ used many of these pictures, so this third is no fresh test today. It helps to j
 
 The misses with the clearest pattern:
 
-- A resized or cropped copy of a second shot is linked with the first shot. The same two photos stay
-  apart at full size.
+- In one of three pairs, a resized, cropped or turned copy of the second shot is linked with the first
+  shot. The same two photos stay apart at full size.
 - A photo pasted at a quarter of the width of a page is not linked with the original in any of the
   three pairs. Turned by 90 degrees and larger, it is missed in two of three.
-- Two checkerboards with fields of 12 and 13 pixels count as copies in some sizes.
-- `compare` lists unchanged areas, such as skin, when the whole second picture has other colors.
-- In the simulated scans `compare` misses words with a new color, light tints and single letters.
+- In the simulated scans `compare` misses some single letters, light tints and words with a new color.
 
 ## What the questions are
 

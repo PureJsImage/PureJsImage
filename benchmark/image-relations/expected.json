@@ -147,22 +147,18 @@
       "compare, scans and edits of other pictures: changes": {
         "open": {
           "asked": 27,
-          "right": 21,
-          "wrong": 15,
+          "right": 24,
+          "wrong": 0,
           "misses": [
             "097cb426910ba8ce2525dd8bb7fb1777.png 3",
-            "0c49a5cce349020bbba2f97ae41e90ba.png 1",
-            "14ab4af28901fbeb1356b06d2d08ae06.png 1",
-            "14ab4af28901fbeb1356b06d2d08ae06.png 3",
-            "imdb.com.png 3"
+            "14ab4af28901fbeb1356b06d2d08ae06.png 3"
           ]
         },
         "held": {
           "asked": 38,
-          "right": 33,
+          "right": 34,
           "wrong": 0,
           "misses": [
-            "11f2b039b293758398b1a7a8afa64bb2.png 3",
             "1e2f9d41529197f10d32bfa68a1e0bcc.png 1",
             "1e2f9d41529197f10d32bfa68a1e0bcc.png 3",
             "imac_g3.png 1"
@@ -172,35 +168,29 @@
       "compare, scans and edits of other pictures: nothing changed": {
         "open": {
           "asked": 8,
-          "right": 6,
-          "wrong": 2,
-          "misses": ["imdb.com.png 2", "terminal.png 2"]
+          "right": 7,
+          "wrong": 1,
+          "misses": ["terminal.png 2"]
         },
         "held": {
           "asked": 7,
-          "right": 5,
-          "wrong": 4,
-          "misses": ["imac_g3.png 2", "imessage.png 3"]
+          "right": 6,
+          "wrong": 1,
+          "misses": ["imac_g3.png 2"]
         }
       },
       "compare, scans of a page: changes": {
         "open": {
           "asked": 56,
-          "right": 50,
+          "right": 53,
           "wrong": 0,
-          "misses": ["nasa-ntrs-rotated-scan page 3 3", "papuan-i page 45 1", "usgs-b10 page 20 1"]
+          "misses": ["nasa-ntrs-rotated-scan page 3 3", "usgs-b10 page 20 1"]
         },
         "held": {
           "asked": 31,
-          "right": 24,
-          "wrong": 1,
-          "misses": [
-            "nist-fips-81-scan page 12 1",
-            "papuan-ii page 50 1",
-            "papuan-ii page 50 3",
-            "usgs-b1 page 5 3",
-            "usgs-b2 page 4 3"
-          ]
+          "right": 29,
+          "wrong": 0,
+          "misses": ["papuan-ii page 50 3", "usgs-b1 page 5 3"]
         }
       },
       "compare, scans of a page: nothing changed": {
@@ -248,15 +238,9 @@
       "copies, another shot is no copy": {
         "open": {
           "asked": 14,
-          "right": 9,
-          "wrong": 5,
-          "misses": [
-            "look12 at half size",
-            "look12 cropped",
-            "look14 at half size",
-            "look14 cropped",
-            "look14 on a page at 50%, turned"
-          ]
+          "right": 11,
+          "wrong": 3,
+          "misses": ["look14 at half size", "look14 cropped", "look14 on a page at 50%, turned"]
         },
         "held": {
           "asked": 7,
@@ -436,9 +420,9 @@
       "locate, plain pictures and checkerboards": {
         "open": {
           "asked": 37,
-          "right": 35,
-          "wrong": 2,
-          "misses": ["checkerboard of 191 by 960", "checkerboard of 960 by 570"]
+          "right": 37,
+          "wrong": 0,
+          "misses": []
         },
         "held": {
           "asked": 26,
@@ -640,12 +624,9 @@
       "compare, scans and edits of other pictures: changes": {
         "open": {
           "asked": 7,
-          "right": 5,
-          "wrong": 13,
-          "misses": [
-            "14ab4af28901fbeb1356b06d2d08ae06.png 1",
-            "14ab4af28901fbeb1356b06d2d08ae06.png 3"
-          ]
+          "right": 6,
+          "wrong": 0,
+          "misses": ["14ab4af28901fbeb1356b06d2d08ae06.png 3"]
         },
         "held": {
           "asked": 0,
