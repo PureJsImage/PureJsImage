@@ -1,0 +1,23 @@
+src/codecs/jpeg2000-decode.ts
+  s_aa06af2361168f::t_d60ac8f483cc38 49-54,71,138-141,143,187,241,353,365,396-397
+src/codecs/jpeg2000-native.ts
+  s_aa06af2361168f::t_bbbc736f4e5a94 73-74,103-104,242-244,246,282
+src/codecs/jpeg2000-tier1.ts
+  s_aa06af2361168f::t_97bde11a18d62a 10-11,292-299,310-311,323,340-380,382,384-404,406
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "dd4eff0e70ecf27c0b99ea4fdc0667e1ea74363f",
+  "prompts": {},
+  "sessions": {
+    "s_aa06af2361168f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "890c9e25-1dd2-43d9-84cc-6d850ad8c09b",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
