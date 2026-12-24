@@ -1,6 +1,6 @@
 import { decide } from './elsewhere.ts'
 import { blur, type Gray, reduce } from './features.ts'
-import { ambiguous, match, type Result, result } from './match.ts'
+import { ambiguous, match, type Result, result, tooLittle } from './match.ts'
 import { verify } from './verify.ts'
 
 export function uncertain(): Result {
@@ -76,6 +76,17 @@ function marks(image: Gray, paper: number, part = false) {
     })
   }
   return items
+}
+
+/** Whether something in the part goes on past its edge, so that the part is no complete object. */
+function cutOff({ width, height, data }: Gray, paper: number) {
+  let count = 0
+  for (let i = 0; i < data.length; i++) {
+    const x = i % width
+    if (x && x < width - 1 && i >= width && i < data.length - width) continue
+    if (Math.abs((data[i] ?? 0) - paper) > 24) count++
+  }
+  return count > 0.02 * 2 * (width + height)
 }
 
 type Page = Gray & { originalWidth: number; originalHeight: number }
@@ -160,10 +171,10 @@ export async function isolated(
   const found = place && decide(p, w, place)
   if (found?.other) return ambiguous
   if (best && found) return result(p, w, found.best, false)
-  return doubt
-    ? uncertain()
-    : {
-        answer: 'no',
-        reason: `No object on the page matches. A copy smaller than ${Math.ceil(28 * zoom)} pixels could be missed.`,
-      }
+  if (doubt) return uncertain()
+  if (cutOff(p, paper)) return tooLittle
+  return {
+    answer: 'no',
+    reason: `No object on the page matches. A copy smaller than ${Math.ceil(28 * zoom)} pixels could be missed.`,
+  }
 }

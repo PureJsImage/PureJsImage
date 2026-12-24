@@ -23,7 +23,7 @@ import {
   result,
 } from './match.ts'
 import { judge, type Shift, shift, unsettled } from './shift.ts'
-import { rescale, verify } from './verify.ts'
+import { confirm, rescale } from './verify.ts'
 
 export type LocateInput<Input> = PictureInput<DrawnPage | Input, SelectionOptions>
 export interface LocateOptions<Input> extends AbortOptions {
@@ -217,7 +217,11 @@ async function placeOf(
   if (Math.min(width, height) < 36 || !(native || closer)) return describe(found, seen)
   const patch = await crop(x, y, width, height)
   const at = moved(matrix, -x, -y)
-  const fine = verify(input, patch, rescale(at, sx, sy, patch.width / width, patch.height / height))
+  const fine = confirm(
+    input,
+    patch,
+    rescale(at, sx, sy, patch.width / width, patch.height / height),
+  )
   if (fine.matched < 6 || fine.same < found.same * 0.9) return describe(found, seen)
   const again = shift(input, patch, fine.m)
   if (!native) return describe(found, again)

@@ -6,11 +6,11 @@ import { withInput } from '../inspect/inspect.ts'
 import { previewImage } from '../inspect/preview.ts'
 import { selectedDataset, selectPlane } from '../inspect/selection.ts'
 import type { Source } from '../sheet/read.ts'
-import { decide } from './elsewhere.ts'
+import { decide, unchanged } from './elsewhere.ts'
 import { features, type Gray, reduce } from './features.ts'
 import { around, moved, placements, point } from './fit.ts'
 import { uncertain } from './isolated.ts'
-import { ambiguous, type Picture, type Result, result, tooLittle } from './match.ts'
+import { ambiguous, type Picture, type Result, result, sizeIn, tooLittle } from './match.ts'
 import { rescale, verify } from './verify.ts'
 
 /** Cuts an area out, and gives it a fixed mean and spread of the brightness. */
@@ -34,6 +34,9 @@ function cut(g: Gray, { x, y, width, height }: ReturnType<typeof around>): Gray 
 /** Searches the closer view of a large picture for a small part. */
 export async function search(p: Picture, view: Picture, signal?: AbortSignal) {
   const part = cut(p, { ...p, x: 0, y: 0 })
+  const kept = unchanged(part, view, ...sizeIn(view, p, view))
+  if (kept?.other) return ambiguous
+  if (kept) return result({ ...p, ...kept.near }, view, kept.best, false)
   const sizes = []
   for (let side = Math.max(p.width, p.height); side > 60; side /= 2) {
     const small = reduce(part, side)
@@ -89,7 +92,7 @@ export async function search(p: Picture, view: Picture, signal?: AbortSignal) {
   const also = places
     .slice(1)
     .map((o) => rescale(o.found.m, near.width / o.near.width, near.height / o.near.height, 1, 1))
-  const { best, other } = decide(near, view, found, also, cut)
+  const { best, other } = decide(near, view, found, also)
   if (other) return ambiguous
   // A place that a few blocks decide can be off by a third of the part.
   if (best.share < 0.1) return tooLittle
@@ -103,7 +106,7 @@ export function limited(p: Picture, w: Picture, first: Result): Result {
   const zoom = Math.max(W / w.width, H / w.height),
     least = Math.ceil(120 * zoom)
   const missed = `A copy smaller than ${least} pixels could be missed.`
-  if (Math.max(width, height) < least && W * H > 9 * width * height)
+  if (Math.sqrt(width * height) < least && W * H > 9 * width * height)
     return zoom > 1
       ? {
           answer: 'unclear',

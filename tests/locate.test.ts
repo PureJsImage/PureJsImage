@@ -182,6 +182,53 @@ it('does not choose one of many equal windows', async () => {
   expect(await locate(await two.jpeg().toBuffer(), { in: whole })).toEqual(several)
 })
 it.each([
+  [300, 540, 300, 100],
+  [300, 440, 300, 100],
+  [490, 540, 300, 100],
+  [300, 30, 200, 60],
+  [350, 60, 300, 300],
+  [640, 60, 60, 60],
+])('does not choose one place for a cut through equal windows: %i %i %i %i', async (...cut) => {
+  const [left, top, width, height] = cut
+  const whole = await facade()
+  const part = sharp(whole).extract({ left, top, width, height })
+  expect(await locate(await part.png().toBuffer(), { in: whole })).toEqual(several)
+})
+it.each([
+  [120, 90, 60, 60],
+  [530, 410, 100, 60],
+  [310, 642, 200, 60],
+  [752, 130, 100, 300],
+  [421, 335, 300, 300],
+])('finds a cut from a page of small marks again: %i %i %i %i', async (...cut) => {
+  const [left, top, width, height] = cut
+  let words = '<rect width="1000" height="760" fill="#fff"/>',
+    random = 7
+  const next = (n: number) => {
+    random = (random * 48271) % 2147483647
+    return random % n
+  }
+  for (let y = 60; y < 720; y += 18)
+    for (let x = 60; x < 900; x += 12) {
+      const tall = 5 + next(8)
+      if (next(7))
+        words += `<rect x="${x}" y="${y - tall}" width="${2 + next(8)}" height="${tall}"/>`
+    }
+  const page = await sharp(Buffer.from(`<svg width="1000" height="760">${words}</svg>`))
+    .png()
+    .toBuffer()
+  const part = await sharp(page).extract({ left, top, width, height }).png().toBuffer()
+  const found = await locate(part, { in: page })
+  expect(found).toMatchObject({ answer: 'yes', turn: 0, scale: 1, mirrored: false })
+  if (found.answer === 'yes') expect(found.toWhole(0, 0)).toEqual({ x: left, y: top })
+  // Marks that go on past the edge are no complete object, so nothing rules them out.
+  const small = await sharp(part)
+    .resize(Math.round(width * 0.7))
+    .png()
+    .toBuffer()
+  expect((await locate(small, { in: page })).answer).not.toBe('no')
+})
+it.each([
   '<path d="M66 118 v-22 l5 -9 l6 7 h6 l6 -7 l5 9 v22z" fill="#111"/>',
   '<path d="M12 14 l14 18 l-6 10 l18 16" stroke="#dfe7ee" stroke-width="3" fill="none"/>',
 ])('finds the one window that differs, and no single place for the others', async (change) => {
