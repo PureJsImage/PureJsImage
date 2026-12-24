@@ -320,6 +320,8 @@ if (action === 'pack') {
   await mkdir(destination, { recursive: true })
   for (const pkg of workspaces) await pack(pkg)
 } else if (action === 'verify') {
+  // Tarballs of an earlier run would hide what changed since then.
+  execFileSync('npm', ['run', 'integrations:pack'], { stdio: 'inherit' })
   await pack(root)
   const latest = execFileSync('npm', ['view', 'purejsimage', 'version'], {
     encoding: 'utf8',
