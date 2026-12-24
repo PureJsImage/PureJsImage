@@ -24,7 +24,7 @@ Use `@purejsimage/astro` to resize imported JPEGs on a Node.js server with nativ
 npm install astro @astrojs/node @purejsimage/astro
 ```
 
-npm installs PureJsImage 0.24.x or 0.25.x automatically.
+npm installs PureJsImage automatically. Any version from 0.24.0 up to 1.0 works.
 
 ## Usage
 
@@ -95,7 +95,7 @@ Pass these options to `jpegService()`. TypeScript callers can import `JpegServic
 | `maxHeight` | `960` | Maximum thumbnail height in pixels. |
 | `maxInputBytes` | `12_000_000` | Maximum file size in bytes. Astro reads the file before this check. |
 | `maxPixels` | `24_000_000` | Maximum input width times height. |
-| `cacheVersion` | `'2'` | Change this when upgrading the encoder. Use 1 to 64 letters, digits, dots, underscores or hyphens. |
+| `cacheVersion` | `'3'` | Change this after a PureJsImage update to send new thumbnails at once. Visitors and CDNs can otherwise keep the old ones for up to a year. Use 1 to 64 letters, digits, dots, underscores or hyphens. |
 
 Astro sends a one-year cache lifetime. Each URL includes the hashed source path, output dimensions, quality and cache version. Rebuild after changing the originals or the service settings. Keep the query string in your CDN cache key.
 

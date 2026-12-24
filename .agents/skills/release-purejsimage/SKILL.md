@@ -82,6 +82,11 @@ publish it. Always pack and publish that folder.
 `npm run browser:test:full` when the release changes browser-reachable code; CI runs it on the
 release commit in any case.
 
+Run `npm run integrations:check` as well. The published packages in `packages/` accept every core
+version before 1.0, so a breaking change reaches them on the day of the release. If it fails, fix
+core. See `docs/integrations.md`. `npm run integrations:status` says which of them need a
+release of their own. Most releases of the core need none.
+
 Also:
 
 1. Treat the deterministic release fuzz campaign as mandatory. Before running it, resolve any

@@ -25,7 +25,7 @@ npm install -D vite @purejsimage/vite
 ```
 
 Use Node.js 22.12 or later and Vite 8.3.8 or a later 8.x release.
-npm installs PureJsImage 0.24.x or 0.25.x automatically.
+npm installs PureJsImage automatically. Any version from 0.24.0 up to 1.0 works.
 
 ## Usage
 
@@ -103,8 +103,8 @@ later plugin or deployment script can still change files after the check.
 With `build.write: false`, the plugin processes the in-memory bundle only.
 
 For JPEGs above the limit, the plugin adds a fingerprint of the settings
-and encoder revision alongside Vite's source hash. Changing the limit or
-quality settings updates the asset URL in HTML, CSS, JavaScript and the
+and PureJsImage version alongside Vite's source hash. Changing the limit,
+quality settings or PureJsImage version updates the asset URL in HTML, CSS, JavaScript and the
 build manifest. Keep `[hash]` in custom `assetFileNames` patterns for this
 behavior. Explicit filenames stay fixed.
 

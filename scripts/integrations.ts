@@ -187,7 +187,7 @@ async function consumer(
       'Use a temp directory outside this repository',
     )
     const cwd = { cwd: directory, env, stdio: 'inherit' } as const
-    // Let a new local core minor prove compatibility before changing the published range.
+    // Install the local core even when its version is outside the published range, such as 1.0.
     const local =
       core === 'local'
         ? {
@@ -241,9 +241,11 @@ async function consumer(
         `sha512-${hash}`,
         'Consumer did not install the local core tarball',
       )
-    } else if (entry.version !== latest) {
-      console.log(
-        `Resolved ${entry.version} for ${pkg.dependencies.purejsimage}. Check compatibility before adopting ${latest}.`,
+    } else {
+      assert.equal(
+        entry.version,
+        latest,
+        `${pkg.name} accepts ${pkg.dependencies.purejsimage}, which leaves out the newest core`,
       )
     }
     await copyFile(

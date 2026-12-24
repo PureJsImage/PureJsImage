@@ -115,7 +115,7 @@ page. The answer names these pages. Words from text recognition can be wrong, an
 | Package | Versions |
 | --- | --- |
 | Pi | tested with 1.11.0 on Node.js |
-| PureJsImage | 0.30.x and 0.31.x |
+| PureJsImage | 0.30.0 or newer, below 1.0 |
 | Node.js | 22.19 or later |
 
 The standalone Pi program, which runs on Bun, was not tested.
