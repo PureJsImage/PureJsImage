@@ -605,7 +605,9 @@ it('counts array entries on each use of a Type 3 glyph', async () => {
   const input = pageFile(`BT /A 10 Tf (${'A'.repeat(101)}) Tj ET`, type3, [
     streamObject('', `600 0 d0 [${'0 '.repeat(40000)}] d0`),
   ])
-  await expect(read(input)).rejects.toThrow(/work limit/)
+  // One use passes with this limit, 101 uses do not.
+  const limits = { maxPageSteps: 160_000_000 }
+  await expect(read(input, { limits })).rejects.toThrow(/work limit.*maxPageSteps/)
 })
 async function fourInks() {
   return sharp({ create: { width: 8, height: 8, channels: 3, background: '#ffffff' } })

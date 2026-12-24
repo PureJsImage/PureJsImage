@@ -7,6 +7,7 @@ import {
   type ScientificDataset,
 } from '../scientific/dataset.ts'
 import { Turns } from '../turns.ts'
+import type { Room } from './path.ts'
 import { pictureRows } from './sampler.ts'
 import { type Clip, clipBand, extent, type Mark, Scanner } from './scan.ts'
 
@@ -14,6 +15,7 @@ function composite(
   mark: Mark,
   area: Area,
   box: Area,
+  { from, to }: Scanner,
   mask: Uint8Array,
   clip: Uint8Array,
   clipped: Area | undefined,
@@ -24,11 +26,18 @@ function composite(
   let r = color >> 16,
     g = (color >> 8) & 255,
     b = color & 255
-  for (let y = box.y, k = 0; y < box.y + box.height; y++) {
+  let count = 0
+  for (let j = 0; j < box.height; j++) {
+    const y = box.y + j,
+      start = Number(from[j]),
+      end = Number(to[j])
+    if (start >= end) continue
+    count += end - start
     const line = rows?.(y)
-    let at = 3 * ((y - area.y) * area.width + box.x - area.x)
-    let c = clipped ? (y - clipped.y) * clipped.width + box.x - clipped.x : 0
-    for (let i = 0; i < box.width; i++, at += 3, c++, k++) {
+    let k = j * box.width + start
+    let at = 3 * ((y - area.y) * area.width + box.x - area.x + start)
+    let c = clipped ? (y - clipped.y) * clipped.width + box.x - clipped.x + start : 0
+    for (let i = start; i < end; i++, at += 3, c++, k++) {
       if (!mask[k]) continue
       let a = Number(mask[k]) * opacity
       if (clipped) a *= Number(clip[c]) / 255
@@ -51,13 +60,14 @@ function composite(
       }
     }
   }
+  return count
 }
 
 export async function bands(
   list: Mark[],
   region: Area,
   background: number,
-  space: number,
+  { left: space, steps }: Room,
   signal?: AbortSignal,
 ): Promise<ScientificDataset> {
   const descriptor = normalizeScientificDatasetDescriptor({
@@ -93,7 +103,7 @@ export async function bands(
       throwIfAborted(abort)
       const turns = new Turns(abort)
       const rows = Math.min(height, Math.floor(bytes / (width * (5 + extra) + 4)))
-      const scanner = new Scanner(width, rows)
+      const scanner = new Scanner(width, rows, steps)
       const mask = new Uint8Array(width * rows),
         clip = new Uint8Array(width * rows)
       const painter = layers && new layers.Painter(scanner, mask, clip)
@@ -140,8 +150,19 @@ export async function bands(
           }
           const inside = mark.clip ? visible : area
           const box = inside && scanner.scan(mark.shape, inside, mask)
+          let painted = 0
           if (box)
-            composite(mark, area, box, mask, clip, mark.clip && clipped ? inside : undefined, data)
+            painted = composite(
+              mark,
+              area,
+              box,
+              scanner,
+              mask,
+              clip,
+              mark.clip && clipped ? inside : undefined,
+              data,
+            )
+          scanner.spend(painted)
           if (turns.due) await turns.next()
         }
         yield {

@@ -204,7 +204,7 @@ async function stored(file: File, fig: Figure) {
     data = await jbig2(file, s, width, height)
     // In PDF a zero sample selects black ink.
     for (let i = 0; i < data.length; i++) data[i] = 255 - (data[i] ?? 0)
-  } else data = await file.data(s, true, expected)
+  } else data = await file.data(s, true, expected, undefined, true)
   if (encoding === 'CCITTFaxDecode') {
     const p = file.params(d, file.filters(d).length - 1)
     if (bits !== 1 || channels !== 1 || integer(p.get('Columns') ?? 1728) !== width) bad()

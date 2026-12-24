@@ -181,6 +181,12 @@ async function* pieces(b: Uint8Array, end: number) {
   for (let i = 0; i < end; i += step) yield Uint8Array.from(b.subarray(i, Math.min(end, i + step)))
 }
 
+export const damageNote = 'Damaged data. Only the part before the damage is drawn.'
+export const damagedData = () =>
+  invalidInput('A compressed part of the PDF is damaged. Save a new copy with a PDF program.')
+export const isDamage = (error: unknown) =>
+  error instanceof ImageError && error.code === 'INVALID_INPUT'
+
 // Some writers include the line ending in Length. A checksum can also end
 // in whitespace. Retry only on failure and never emit the same prefix twice.
 export async function* inflate(b: Uint8Array, max: number) {
@@ -203,10 +209,7 @@ export async function* inflate(b: Uint8Array, max: number) {
       return
     } catch (error) {
       if (error instanceof ImageError && error.code === 'LIMIT_EXCEEDED') bound(false)
-      if (b.length - end === 2 || !space(b[end - 1] ?? 1))
-        throw invalidInput(
-          'A compressed part of the PDF is damaged. Save a new copy with a PDF program.',
-        )
+      if (b.length - end === 2 || !space(b[end - 1] ?? 1)) throw damagedData()
     }
   }
 }
@@ -217,28 +220,39 @@ export async function decodeFilter(
   d: Dict,
   max: number,
   expected?: number,
+  /** Without it, damaged data is an error. With it, the result is what comes before the damage. */
+  damaged?: () => void,
 ): Promise<Uint8Array> {
   const out = new Output(max)
+  let whole = true
   if (filter === 'ASCIIHexDecode') {
     bound(b.length <= 2 * max)
     return hex(b)
   }
-  if (filter === 'ASCII85Decode') ascii85(b, out)
-  else if (filter === 'RunLengthDecode') runs(b, out)
-  else if (filter === 'LZWDecode') lzw(b, out, integer(d.get('EarlyChange') ?? 1))
-  else if (filter === 'FlateDecode') {
-    if (expected && expected <= max) out.data = new Uint8Array(expected)
-    for await (const chunk of inflate(b, max)) {
-      out.reserve(chunk.length)
-      out.data.set(chunk, out.n)
-      out.n += chunk.length
-    }
-  } else
-    throw unsupportedOperation(
-      'Unsupported PDF stream filter. Export this picture with a PDF program.',
-    )
+  try {
+    if (filter === 'ASCII85Decode') ascii85(b, out)
+    else if (filter === 'RunLengthDecode') runs(b, out)
+    else if (filter === 'LZWDecode') lzw(b, out, integer(d.get('EarlyChange') ?? 1))
+    else if (filter === 'FlateDecode') {
+      if (expected && expected <= max) out.data = new Uint8Array(expected)
+      for await (const chunk of inflate(b, max)) {
+        out.reserve(chunk.length)
+        out.data.set(chunk, out.n)
+        out.n += chunk.length
+      }
+    } else
+      throw unsupportedOperation(
+        'Unsupported PDF stream filter. Export this picture with a PDF program.',
+      )
+  } catch (error) {
+    if (!damaged || !isDamage(error)) throw error
+    whole = false
+    damaged()
+  }
   const data = out.bytes()
-  return filter === 'FlateDecode' || filter === 'LZWDecode'
-    ? (predictor(d)?.undo(data) ?? data)
-    : data
+  if (filter !== 'FlateDecode' && filter !== 'LZWDecode') return data
+  const rows = predictor(d)
+  if (!rows) return data
+  // Damage can end in the middle of a row.
+  return rows.undo(whole ? data : data.subarray(0, data.length - (data.length % rows.stride)))
 }

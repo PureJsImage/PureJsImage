@@ -119,7 +119,7 @@ async function iccSpace(file: File, s: Stream, res: Dict, depth: number): Promis
     if (!file.damage || !(error instanceof ImageError) || error.code === 'LIMIT_EXCEEDED')
       throw error
     // The file can name other colors for this case. If not, the channels say which device it is.
-    const issue = 'Damaged or unknown color profile replaced with plain device colors'
+    const issue = 'Damaged or unknown color profile replaced. Check the colors.'
     const name = file.get(s.dict.get('Alternate'))
     const other = name ? await color(file, name, res, depth + 1) : undefined
     if (other?.channels !== channels || other.palette || other.tint)
@@ -258,6 +258,7 @@ export async function spaceOf(file: File, d: Dict, res: Dict) {
   const cs = file.get(d.get('ColorSpace'))
   if (!cs && file.filters(d).at(-1) === 'JPXDecode') return { kind: 'embedded', channels: 3 }
   const space = await color(file, cs, res)
+  if (space.issue) file.damage?.(space.issue)
   // A matte must be removed in the original ink space before applying
   // the function. Doing it on RGB can show a different color.
   if (space.tint && stream(file.get(d.get('SMask')))?.dict.has('Matte'))

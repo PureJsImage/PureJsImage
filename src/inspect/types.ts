@@ -28,6 +28,8 @@ export interface InspectionLimits extends MeasurementLimits {
   readonly maxInputBytes?: number
   readonly maxPixels?: number
   readonly maxDecodedBytes?: number
+  /** Work for drawing one PDF page. The default of 600 million steps takes a few seconds. */
+  readonly maxPageSteps?: number
 }
 
 export interface InspectionOptions extends AbortOptions {

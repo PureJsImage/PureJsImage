@@ -110,7 +110,9 @@ export function group(marks: Mark[], isolated: boolean, knockout: boolean): Grou
 }
 
 const parts = Float64Array.from({ length: 256 }, (_, i) => i / 255)
-/** Put a finished group onto its parent. Most of a group is often empty or solid. */
+/** Steps for one drawn pixel. A blend mode costs several times as much as a plain color. */
+const drawn = (blend: number) => (blend ? 10 : 2)
+/** Put a finished group onto its parent, and return the number of pixels that changed. */
 function paste(
   { rgb, alpha, shape }: Target,
   box: Area,
@@ -121,10 +123,12 @@ function paste(
   blend: number,
 ) {
   const { area } = dst
+  let count = 0
   for (let y = 0, k = 0; y < box.height; y++) {
     let p = (box.y + y - area.y) * area.width + box.x - area.x
     for (let x = 0; x < box.width; x++, k++, p++) {
       if (!mask[k] || (!shape[k] && !alpha[k])) continue
+      count++
       let f = Number(parts[Number(mask[k])])
       if (clip) f *= Number(parts[Number(clip[k])])
       const a = f * opacity * Number(parts[Number(alpha[k])])
@@ -134,26 +138,34 @@ function paste(
       put(dst, p, color, a, f, blend)
     }
   }
+  return count
 }
 
-/** Draw a color or a picture that has no soft mask. */
+/** Draw a color or a picture that has no soft mask, and return the number of pixels. */
 function stamp(
   m: Mark,
   box: Area,
   dst: Surface,
   mask: Uint8Array,
   clip: Uint8Array | undefined,
+  spans: Scanner | undefined,
   rows: ((y: number, k: number) => Int32Array) | undefined,
 ) {
   const { area } = dst
   const { color, opacity, blend = 0, picture } = m
   // Outside of a stencil or a gradient there is no shape either.
   const solid = !m.ais && !picture?.stencil && !m.group
-  for (let y = 0, k = 0; y < box.height; y++) {
-    const line = rows?.(box.y + y, k)
-    let p = (box.y + y - area.y) * area.width + box.x - area.x
-    for (let x = 0; x < box.width; x++, k++, p++) {
+  let count = 0
+  for (let y = 0; y < box.height; y++) {
+    const start = spans ? Number(spans.from[y]) : 0,
+      end = spans ? Number(spans.to[y]) : box.width
+    if (start >= end) continue
+    const line = rows?.(box.y + y, y * box.width)
+    let k = y * box.width + start
+    let p = (box.y + y - area.y) * area.width + box.x - area.x + start
+    for (let x = start; x < end; x++, k++, p++) {
       if (!mask[k]) continue
+      count++
       let f = Number(parts[Number(mask[k])])
       if (clip) f *= Number(parts[Number(clip[k])])
       let a = f * opacity
@@ -168,6 +180,7 @@ function stamp(
       put(dst, p, rgb, a, f, blend)
     }
   }
+  return count
 }
 
 export class Painter {
@@ -234,11 +247,13 @@ export class Painter {
     if (!box) return
     if (group?.rows && !soft && !ais && !picture) {
       const n = box.width * box.height
-      scanner.spend(n)
+      scanner.spend(n / 4)
       const clipped = m.clip && clipBand(scanner, m.clip, box, mask, clip)
       scanner.scan(m.shape, box, mask)
       if (clipped) for (let k = 0; k < n; k++) if (!clip[k]) mask[k] = 0
-      stamp(m, box, dst, mask, clipped ? clip : undefined, group.rows(scanner, box, mask, space))
+      const rows = group.rows(scanner, box, mask, space)
+      const count = stamp(m, box, dst, mask, clipped ? clip : undefined, undefined, rows)
+      scanner.spend(count * drawn(blend))
       return
     }
     let sm: Surface | undefined
@@ -253,17 +268,20 @@ export class Painter {
     const clipped = m.clip && clipBand(scanner, m.clip, box, mask, clip)
     scanner.scan(m.shape, box, mask)
     if (src && !soft && !ais && !picture) {
-      paste(src, box, dst, mask, clipped ? clip : undefined, opacity, blend)
+      const count = paste(src, box, dst, mask, clipped ? clip : undefined, opacity, blend)
+      scanner.spend(count * drawn(blend))
       return
     }
     const rows = picture && pictureRows(picture, box.x, box.width, m.color)
     if (!src && !soft) {
-      stamp(m, box, dst, mask, clipped ? clip : undefined, rows)
+      const count = stamp(m, box, dst, mask, clipped ? clip : undefined, scanner, rows)
+      scanner.spend(count * drawn(blend))
       return
     }
     const bg = soft?.background ?? 0,
       dark = 0.3 * (bg >> 16) + 0.59 * ((bg >> 8) & 255) + 0.11 * (bg & 255)
     const at = sm?.area
+    scanner.spend(box.width * box.height * drawn(blend))
     for (let y = box.y, k = 0; y < box.y + box.height; y++) {
       const line = rows?.(y)
       let p = (y - area.y) * area.width + box.x - area.x

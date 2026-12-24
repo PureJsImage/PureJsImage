@@ -1,6 +1,6 @@
-import { ImageError } from '../errors.ts'
+import { ImageError, limitExceeded } from '../errors.ts'
 import type { Matrix } from '../readers/pdf/pages.ts'
-import { bad, bound } from '../readers/pdf/syntax.ts'
+import { type Budget, bad, bound } from '../readers/pdf/syntax.ts'
 import type { PathPoint } from '../svg/path.ts'
 import { type StrokeStyle, strokeContours } from '../svg/stroke.ts'
 
@@ -17,18 +17,52 @@ export function point([a, b, c, d, e, f]: Matrix, x: number, y: number) {
   return { x: u, y: v }
 }
 
+const million = 1_000_000
+const count = (n: number) => Math.floor(n).toLocaleString('en-US')
+/** Drawing in parts does not help when the commands of a page are the problem. */
+export function tooManySteps(steps: number, painting: boolean): never {
+  throw limitExceeded(
+    `This page reaches the work limit of ${count(steps)} drawing steps. ${painting ? 'Draw a smaller region or width, or raise' : 'Raise'} maxPageSteps in "limits".`,
+  )
+}
+/**
+ * The work and the memory that one page can use. A step is the time to paint about one pixel of a
+ * shape, 3 to 8 ns. Everything else costs a number of these steps, so one limit bounds the time.
+ */
 export class Room {
-  left = 128 << 20
-  remaining = 6_000_000
+  readonly steps: number
+  readonly bytes: number
+  left: number
+  /** Dashes, segments of strokes, clips and letters. Each costs about 50 steps. */
+  remaining: number
+  /** Lines of a map. */
+  lines: number
   /** Work for painting cached pattern cells. A gradient in a cell can cost 200 steps per pixel. */
-  cells = 100_000_000
+  cells: number
+  constructor(steps = 600 * million, bytes = 128 << 20) {
+    this.steps = steps
+    this.bytes = this.left = bytes
+    this.remaining = steps / 50
+    this.lines = steps / 50
+    this.cells = steps / 6
+  }
+  /** Set the work for reading the commands of the page. */
+  budget(budget: Budget) {
+    budget.tokens = this.steps / 40
+    budget.bytes = Math.max(1, this.steps) * 0.9
+  }
   spend(count: number) {
     this.remaining -= count
-    bound(this.remaining >= 0)
+    if (this.remaining < 0) tooManySteps(this.steps, false)
   }
   take(bytes: number) {
     this.left -= bytes
-    bound(this.left >= 0)
+    if (this.left < 0) this.full()
+  }
+  full(): never {
+    throw limitExceeded(
+      `This page needs more than its limit of ${count(this.bytes)} working bytes. Draw a smaller region or width, or raise maxWorkingBytes in "limits".`,
+    )
   }
 }
 

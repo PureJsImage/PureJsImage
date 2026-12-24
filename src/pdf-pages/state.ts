@@ -87,6 +87,8 @@ export interface Ink {
   convert?: ReturnType<typeof colorConverter>
   channels?: number
   issue?: string
+  /** Damage in the color space or in the pattern. The ink is drawn with what is left. */
+  damage?: string[]
 }
 export interface State extends Pen {
   clip: Clip | undefined
@@ -181,7 +183,9 @@ export async function inkSpace(file: File, res: Dict, space: string): Promise<In
     if (space === 'Pattern' || id === 'Pattern')
       return { space, rgb: 0, issue: 'Pattern has no paint' }
     const color = base ? pageColor(file, res, base) : value
-    const spec = await spaceOf(file, new Map([['ColorSpace', color]]), res)
+    const [spec, damage] = await file.damages(() =>
+      spaceOf(file, new Map([['ColorSpace', color]]), res),
+    )
     const values = Array<number>(spec.channels).fill(0)
     if (spec.tint) values.fill(1)
     else if (spec.kind === 'cmyk' && !spec.profile) values[3] = 1
@@ -192,6 +196,7 @@ export async function inkSpace(file: File, res: Dict, space: string): Promise<In
         channels: spec.channels,
         convert: colorConverter(spec),
         none: noInk(file, res, color),
+        ...(damage.length && { damage }),
       },
       values,
     )

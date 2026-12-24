@@ -16,7 +16,6 @@ sizes[104] = 0 // h
 /**
  * Draw path operators until another one comes, and return how many. Maps have millions of them.
  * This does the same as the main loop of a page, with the same limits, in one small loop.
- * `lines` counts the lines that a map can still have.
  */
 export function segments(
   lex: Lexer,
@@ -24,7 +23,6 @@ export function segments(
   m: Matrix,
   flat: number,
   room: Room,
-  lines: { left: number },
   contour?: Contour,
 ) {
   const { b, budget } = lex
@@ -51,13 +49,12 @@ export function segments(
     budget.charge(1)
     const at = (i: number) => point(m, Number(numbers[i]), Number(numbers[i + 1]))
     if (contour && op === 108) {
-      bound(--lines.left >= 0)
+      bound(--room.lines >= 0)
       if (contour.line(path, at(0))) path.take(room, 64)
       continue
     }
     budget.tokens -= n + 1
-    lex.room -= 48 * (n + 1)
-    bound(budget.tokens >= 0 && lex.room >= 0)
+    bound(budget.tokens >= 0)
     if (op === 104) path.close()
     else if (op === 109) {
       path.take(room, 128)

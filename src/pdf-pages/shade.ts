@@ -183,7 +183,8 @@ export async function shading(
     } finally {
       const spent = available - budget.bytes
       budget.bytes = available
-      scanner.spend(spent)
+      // A color takes about five times as long as its charge for memory says.
+      scanner.spend(spent * 5)
     }
   }
   if (shape) layer.extent = shape

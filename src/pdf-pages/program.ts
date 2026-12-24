@@ -2,6 +2,7 @@ import { throwIfAborted } from '../abort.ts'
 import { ImageError, unsupportedOperation } from '../errors.ts'
 import { noInk } from '../readers/pdf/colors.ts'
 import type { File } from '../readers/pdf/file.ts'
+import { damagedData } from '../readers/pdf/filters.ts'
 import { inline, joined, type Matrix, multiply } from '../readers/pdf/pages.ts'
 import type { Area } from '../readers/pdf/pixels.ts'
 import {
@@ -23,7 +24,7 @@ import { Glyphs, glyphPath, strokeBounds } from './glyph.ts'
 import { Contour } from './map.ts'
 import { type Edges, identity, inverse, Path, point, type Room, rectangle } from './path.ts'
 import { loadPicture, type Picture, place, prepare } from './pictures.ts'
-import type { Mark } from './scan.ts'
+import { extent, type Mark } from './scan.ts'
 import { segments } from './segments.ts'
 import {
   graphics,
@@ -57,6 +58,8 @@ function boxPath(file: File, matrix: Matrix, box: Value | undefined) {
   return rectangle(matrix, x, y, r - x, t - y)
 }
 const translate = (m: Matrix, x: number, y: number) => multiply(m, [1, 0, 0, 1, x, y])
+/** Memory for the values of one operator. */
+const mostOperands = 128 << 20
 const colors = new Set('g G rg RG k K cs CS sc SC scn SCN ri'.split(' '))
 
 export async function program(
@@ -72,16 +75,17 @@ export async function program(
   const pageRegion = region
   type Entry = Note & { sources?: readonly string[] }
   const notes = new Map<string, Entry>()
-  file.budget.tokens = 4_000_000
+  room.budget(file.budget)
   const visible = layers(file, root)
   const procedures = new Procedures()
   const glyphs = new Glyphs()
   let capture: { value: string; previous: Map<string, Entry | undefined> } | undefined
   let readable = false,
-    missing = false
+    missing = false,
+    incomplete = false
+  file.damage = (why) => note(why)
   const fonts = new Map<Dict, PageFont>()
   const images = new Map<Stream, Map<Dict, Map<string, Picture>>>()
-  const mapLines = { left: 6_000_000 }
   const active = new Set<Stream>()
   const { budget } = file
   function note(
@@ -187,6 +191,7 @@ export async function program(
       }
     }
     if (!group && ink.issue && (!picture || picture.stencil)) note(ink.issue, shape)
+    if (ink.damage && (!picture || picture.stencil)) for (const why of ink.damage) note(why, shape)
     // A whole-page clip around each text run would repaint the band for every run.
     let clip = s.clip
     while (clip?.shape.rectangle) {
@@ -254,7 +259,10 @@ export async function program(
         const colors = pageColors(file, resources, obj.dict, !!obj.inline)
         if (noInk(file, resources, colors.get('ColorSpace'))) return
         const source = colors === obj.dict ? obj : { ...obj, dict: colors }
-        pic = await loadPicture(file, source, resources, m, room, edges)
+        const [loaded, damage] = await file.damages(() =>
+          loadPicture(file, source, resources, m, room, edges),
+        )
+        pic = { ...loaded, ...(damage.length && { damage }) }
       } catch (e) {
         throwIfAborted(options.signal)
         if (!(e instanceof ImageError) || e.code === 'LIMIT_EXCEEDED') throw e
@@ -267,6 +275,7 @@ export async function program(
       entries.set(resources, cache)
       images.set(obj, entries)
     }
+    for (const why of pic.damage ?? []) note(why, shape)
     add(s, shape, false, place(pic, m))
   }
   async function form(
@@ -371,10 +380,31 @@ export async function program(
         // Drawing commands often shrink to a quarter or less.
         2 << 20
     let index = large ? 0 : sources.length
-    let lex = new Lexer(code || large ? new Uint8Array() : await joined(file, sources), budget)
-    let size = 0
+    let held = 0
+    // The commands of a dense page can be larger than its picture. They count as memory in use.
+    async function commands(read: (max: number) => Promise<Uint8Array>) {
+      room.left += held
+      held = 0
+      let bytes: Uint8Array
+      try {
+        const [data, damage] = await file.damages(() => read(room.left))
+        for (const why of damage) note(why, extent(start.clip))
+        incomplete ||= damage.length > 0
+        bytes = data
+      } catch (e) {
+        if (!(e instanceof ImageError) || e.code !== 'LIMIT_EXCEEDED' || budget.bytes < 0) throw e
+        return room.full()
+      }
+      held = bytes.length
+      room.take(held)
+      return bytes
+    }
+    let lex = new Lexer(
+      code || large ? new Uint8Array() : await commands((max) => joined(file, sources, max)),
+      budget,
+    )
     const contour = large ? new Contour() : undefined
-    lex.room = 128 << 20
+    lex.room = mostOperands
     const args: Value[] = [],
       stack: State[] = [],
       marked: boolean[] = []
@@ -502,6 +532,7 @@ export async function program(
     // Setting the length to 0 would drop the storage of the list, and most of the time goes there.
     const clear = () => {
       while (args.length) args.pop()
+      lex.room = mostOperands
     }
     // After d1 a Type 3 glyph has the color of the text.
     let stencil = false
@@ -512,12 +543,11 @@ export async function program(
         lex.skip()
         while (lex.p >= lex.b.length && index < sources.length) {
           const obj = sources[index++] ?? bad()
-          const bytes = await file.data(obj, false, undefined, 12 << 20)
-          size += bytes.length
-          bound(size <= 80 << 20)
-          const storage = lex.room
-          lex = new Lexer(bytes, budget)
-          lex.room = storage
+          lex = new Lexer(
+            await commands((max) => file.data(obj, false, undefined, max, true)),
+            budget,
+          )
+          lex.room = mostOperands
           lex.skip()
         }
       }
@@ -536,10 +566,9 @@ export async function program(
         typeof args[0] === 'number' &&
         typeof args[1] === 'number'
       ) {
-        bound(--mapLines.left >= 0)
+        bound(--room.lines >= 0)
         // Charge literal coordinate pairs against the line budget instead.
         budget.tokens += 3
-        lex.room += 144
       }
       if ((stencil && colors.has(op)) || text?.skip(op, args, s, marked.length)) {
         clear()
@@ -590,7 +619,7 @@ export async function program(
           path.take(room, 128)
           path.move(at(0))
           if (code || text) break
-          while (segments(lex, path, m, s.flat, room, mapLines, contour) === 4096)
+          while (segments(lex, path, m, s.flat, room, contour) === 4096)
             if (budget.turns.due) await budget.turns.next()
           break
         case 'l':
@@ -670,6 +699,8 @@ export async function program(
         case 'scn': {
           const field = op === op.toLowerCase() ? 'fill' : 'stroke'
           const code = op.toLowerCase()
+          // Finding a color space takes as long as reading ten numbers.
+          if (code === 'cs') budget.tokens -= 10
           if (code === 'cs') s[field] = await inkSpace(file, resources, name(a) ?? bad())
           else if (code === 'scn' && name(args.at(-1))) {
             await detail(
@@ -684,13 +715,8 @@ export async function program(
                 const type = integer(file.get(d.get('PatternType')))
                 if (type === 2) {
                   const { shading } = await import('./shade.ts')
-                  const pattern = await shading(
-                    file,
-                    resources,
-                    file.get(d.get('Shading')),
-                    base,
-                    true,
-                    room,
+                  const [pattern, damage] = await file.damages(() =>
+                    shading(file, resources, file.get(d.get('Shading')), base, true, room),
                   )
                   const ext = file.get(d.get('ExtGState'))
                   const temp = { ...s, matrix: base }
@@ -701,6 +727,7 @@ export async function program(
                     space: 'Pattern',
                     pattern,
                     ...(settings && { settings, mask: temp.soft }),
+                    ...(damage.length && { damage }),
                   }
                 } else if (type === 1 && obj) {
                   const { tile } = await import('./tiles.ts')
@@ -757,7 +784,10 @@ export async function program(
               const value = resource(file, resources, 'Shading', a)
               if (!value) bad()
               const { shading } = await import('./shade.ts')
-              const layer = await shading(file, resources, value, m, false, room)
+              const [layer, damage] = await file.damages(() =>
+                shading(file, resources, value, m, false, room),
+              )
+              for (const why of damage) note(why, extent(s.clip))
               add(
                 s,
                 rectangle(identity, region.x, region.y, region.width, region.height).fill(room),
@@ -912,6 +942,7 @@ export async function program(
     if (contour?.simplified)
       note('Dense paths simplified within 0.125 pixel. Check fine map details.')
     text?.close()
+    room.left += held
     for (const obj of sources) active.delete(obj)
   }
   const contents = file.get(node.get('Contents'))
@@ -967,6 +998,7 @@ export async function program(
     })
   }
   if (failed && !marks.length) throw failed
+  if (incomplete && !marks.length && !reader) throw damagedData()
   if (missing && !readable)
     throw unsupportedOperation(
       'Cannot identify the text. Save the PDF with embedded fonts and character maps.',

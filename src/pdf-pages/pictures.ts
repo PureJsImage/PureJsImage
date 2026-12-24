@@ -1,3 +1,4 @@
+import { unsupportedOperation } from '../errors.ts'
 import { rgb, spaceOf } from '../readers/pdf/colors.ts'
 import type { File } from '../readers/pdf/file.ts'
 import { type Figure, info, type Matrix } from '../readers/pdf/pages.ts'
@@ -20,6 +21,8 @@ export interface Picture extends Samples {
   smooth: boolean
   stencil: boolean
   mask?: Picture
+  /** What was damaged in the data or the colors. */
+  damage?: string[]
 }
 
 // The height covered by one output pixel can be the entire image. Keep
@@ -125,20 +128,23 @@ export async function loadPicture(
   const smooth =
     file.get(source.dict.get('Interpolate')) === true ||
     (across < 4 * w && down < 4 * h && (across > w + 1 || down > h + 1))
-  const large = width * height > 24000000
-  if (large)
-    bound(
-      width * height <= 160000000 &&
-        w * h <= 24000000 &&
-        width >= w * 4 &&
-        height >= h * 4 &&
-        fig.bits === 8 &&
-        !stencil,
+  const reducing = w < width || h < height
+  const scan = reducing && fig.bits === 1 && !masked(fig)
+  const large = width * height > 24_000_000
+  // A reduction by four reads a large picture in rows. A scan has only one bit for each pixel.
+  if (
+    large &&
+    (width * height > 160_000_000 ||
+      w * h > 24_000_000 ||
+      (!scan && (width < w * 4 || height < h * 4 || fig.bits !== 8 || stencil)))
+  )
+    throw unsupportedOperation(
+      `It has ${width} x ${height} pixels. Draw the page at a smaller width, or take the picture as a figure.`,
     )
   room.take(w * h * 4)
-  if (!large) file.budget.charge(width * height)
-  const reducing = w < width || h < height
-  if (reducing && fig.bits === 1 && !masked(fig)) {
+  if (scan) file.budget.charge(Math.ceil((width * height) / 8))
+  else if (!large) file.budget.charge(width * height)
+  if (scan) {
     const bits = await packedBits(file, fig)
     if (bits) {
       const table = rgb(Uint8Array.of(64), 2, 1, 1, bits.space, bits.decode)
@@ -146,6 +152,7 @@ export async function loadPicture(
       const small = await shrinkBits(file, { width, height, ...bits }, table, w, h, edges)
       return { ...small, stencil, back, smooth }
     }
+    file.budget.charge(width * height)
   }
   const inks = encoding === 'DCTDecode' ? await spaceOf(file, source.dict, resources) : undefined
   const soft = stream(file.get(source.dict.get('SMask')))
