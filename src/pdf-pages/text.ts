@@ -9,7 +9,7 @@ import { Edges, type Room } from './path.ts'
 import { replacement } from './pdf-string.ts'
 import { type Leaf, program } from './program.ts'
 import { resource, type State } from './state.ts'
-import { TextClip } from './text-clip.ts'
+import { WordClip } from './word-clip.ts'
 import { type Letter, lines, union } from './words.ts'
 
 interface View {
@@ -27,6 +27,7 @@ function reader({ file, region, room }: View) {
   // Letters that the file does not name, or that only follow from a standard encoding.
   const open = new Map<Letter, { font: PageFont; glyph: PageGlyph }>()
   const fonts = new Set<PageFont>()
+  let latest: PageFont | undefined, guessed: ReadonlySet<PageGlyph> | undefined
   const notes = new Map<string, number>()
   function warn(message: string) {
     bound(notes.size < 1024)
@@ -37,7 +38,7 @@ function reader({ file, region, room }: View) {
     | undefined
   function stream(resources: Dict) {
     let depth = -1
-    let path = new TextClip(),
+    let path = new WordClip(),
       pending = false
     let textClip: Edges | undefined
     function clip(s: State, shape: Edges) {
@@ -65,7 +66,7 @@ function reader({ file, region, room }: View) {
         warn('Text clips use letter boxes. Check the drawing.')
       }
       // Keep just the bounds until a path ends. Most paths never become clips.
-      if (op === 're' || /^[mlcvy]$/u.test(op)) {
+      if (op === 're' || /^[mlcvyh]$/u.test(op)) {
         path.add(op, args, s.matrix)
         return true
       }
@@ -76,15 +77,14 @@ function reader({ file, region, room }: View) {
       }
       if (/^(?:[nfFSs]|[bBf]\*?)$/u.test(op)) {
         if (pending) {
+          path.finish(s.matrix, room)
           clip(s, path)
-          if (path.rectangles > 1 && !(path.rectangles === 2 && path.odd && path.hole))
-            warn('A complex clip uses its bounds. Check the drawing.')
-          path = new TextClip()
+          path = new WordClip()
         } else path.clear()
         pending = false
         return true
       }
-      return /^(?:h|sh|[dwijJM]|[gGkK]|rg|RG|cs|CS|scn?|SCN?)$/u.test(op)
+      return /^(?:sh|[dwijJM]|[gGkK]|rg|RG|cs|CS|scn?|SCN?)$/u.test(op)
     }
     function glyph(s: State, tm: Matrix, g: PageGlyph) {
       const font = s.font ?? bad()
@@ -116,13 +116,31 @@ function reader({ file, region, room }: View) {
         region.y + region.height,
         v + Math.max(0, b * w) + Math.max(h * d, top * d),
       )
+      let cut = false
       for (let p = s.clip; p; p = p.parent) {
         room.spend(1)
         left = Math.max(left, p.shape.left)
         right = Math.min(right, p.shape.right)
         low = Math.max(low, p.shape.top)
         bottom = Math.min(bottom, p.shape.bottom)
-        if (p.shape instanceof TextClip && p.shape.outside(left, low, right, bottom)) right = left
+        const { shape } = p
+        if (!(shape instanceof WordClip) || right <= left || bottom <= low) continue
+        const seen = shape.outside(left, low, right, bottom)
+          ? 'outside'
+          : shape.look(left, low, right, bottom, room)
+        if (seen === 'outside') right = left
+        if (seen !== 'cut' || cut) continue
+        // A clip often touches the empty space around a letter. Look at the middle of it.
+        const from = h + (top - h) * 0.25,
+          to = h + (top - h) * 0.7
+        cut =
+          shape.look(
+            u + Math.min(0.15 * a * w, 0.85 * a * w) + Math.min(from * c, to * c),
+            v + Math.min(0.15 * b * w, 0.85 * b * w) + Math.min(from * d, to * d),
+            u + Math.max(0.15 * a * w, 0.85 * a * w) + Math.max(from * c, to * c),
+            v + Math.max(0.15 * b * w, 0.85 * b * w) + Math.max(from * d, to * d),
+            room,
+          ) !== 'inside'
       }
       if (s.mode >= 4) {
         textClip ??= new Edges()
@@ -147,6 +165,11 @@ function reader({ file, region, room }: View) {
         union(actual.first, { left, right, top: low, bottom })
         return
       }
+      if (font !== latest) {
+        latest = font
+        guessed = insides.get(font)?.guessed
+        fonts.add(font)
+      }
       const label = font.label ?? 'unnamed'
       if (!actual && (font.missingMap || g.issue))
         warn(`Check the character map in ${label}. Export with ToUnicode.`)
@@ -169,12 +192,11 @@ function reader({ file, region, room }: View) {
         space: s.mode === 3 ? 0 : ((vertical ? -size : scale) * s.char) / s.size,
         text,
       }
+      if (cut) letter.cut = true
       if (actual) {
         actual.first = letter
         if (actual.multiline) actual.first.sharedBox = true
-      } else if (text === '�' || insides.get(font)?.guessed.has(g))
-        open.set(letter, { font, glyph: g })
-      fonts.add(font)
+      } else if (text === '�' || guessed?.has(g)) open.set(letter, { font, glyph: g })
       letters.push(letter)
     }
     return {

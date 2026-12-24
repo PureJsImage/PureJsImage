@@ -1,0 +1,208 @@
+import { expect, it } from 'vitest'
+import { ImageError } from '../src/errors.ts'
+import { openPdfPages } from '../src/pdf-pages/index.ts'
+import { contours, letterFont } from './helpers/letter-font.ts'
+import { streamObject } from './helpers/pdf.ts'
+import { pageFile } from './helpers/pdf-page.ts'
+
+const latin1 = (bytes: Uint8Array) => Buffer.from(bytes).toString('latin1')
+const hex = (ids: readonly number[]) =>
+  `<${ids.map((id) => id.toString(16).padStart(4, '0')).join('')}>`
+const show = (ids: string, x = 10, y = 80, font = 'F') =>
+  `BT /${font} 10 Tf ${x} ${y} Td ${ids} Tj ET`
+async function read(code: string, resources: string, extra: string[] = []) {
+  const paper = await openPdfPages(pageFile(code, resources, extra, '', '', '400 100'))
+  const { lines, notes } = await paper.text(1)
+  paper.close()
+  return { text: lines.map((line) => line.map(([word]) => word).join(' ')).join('\n'), notes }
+}
+/** A Type 0 font whose codes are glyph numbers. The font file is object `file`. */
+const composite = (name: string, file: number, map = '') =>
+  `<</Subtype/Type0/BaseFont/ABCDEF+${name}/Encoding/Identity-H${map}/DescendantFonts[<<` +
+  `/Subtype/CIDFontType2/DW 600/FontDescriptor<</Flags 4/FontFile2 ${file} 0 R>>>>]>>`
+const fontFile = (texts: readonly string[]) => streamObject('', latin1(letterFont(texts)))
+const toUnicode = (codes: readonly (readonly [number, number])[]) =>
+  streamObject(
+    '',
+    `1 begincodespacerange <0000> <ffff> endcodespacerange ${codes.length} beginbfchar ${codes
+      .map((pair) => pair.map((n) => `<${n.toString(16).padStart(4, '0')}>`).join(' '))
+      .join('\n')} endbfchar`,
+  )
+
+const sentence = 'Max output power 23.5 dBm at 2480 MHz, channel 78: see page 16'
+/** The glyphs of a subset keep their numbers. The others are empty, but not missing. */
+const inOrder = (shift: number, text = sentence) =>
+  Array.from({ length: 127 - shift }, (_, id) => {
+    const c = String.fromCharCode(id + shift)
+    return id && text.includes(c) && c !== ' ' ? c : ''
+  })
+const ids = (text: string, shift: number) => [...text].map((c) => c.charCodeAt(0) - shift)
+
+it('reads a subset that keeps the glyph order of its font', async () => {
+  for (const shift of [29, 31, 17]) {
+    const page = await read(
+      show(hex(ids(sentence, shift))),
+      `/Font<</F ${composite('Some', 5)}>>`,
+      [fontFile(inOrder(shift))],
+    )
+    expect(page.text).toBe(sentence)
+    expect(page.notes.join()).toContain(
+      'Letters of ABCDEF+Some come from the glyph order of the font. Check a number in the drawing.',
+    )
+  }
+})
+
+it('keeps a letter unknown when its shape does not agree with the order', async () => {
+  const texts = inOrder(29)
+  // The place of the 3 holds an 8.
+  texts['3'.charCodeAt(0) - 29] = '8'
+  const page = await read(show(hex(ids(sentence, 29))), `/Font<</F ${composite('Some', 5)}>>`, [
+    fontFile(texts),
+  ])
+  expect(page.text).toBe(sentence.replace('3', '�'))
+  expect(page.notes.join()).toContain('Unknown letter in ABCDEF+Some. Export with ToUnicode.')
+})
+
+it('gives no letters for glyphs in the order of their first use', async () => {
+  const texts = ['', ...new Set(sentence.replaceAll(' ', ''))]
+  const codes = [...sentence].map((c) => (c === ' ' ? 0 : texts.indexOf(c)))
+  const page = await read(show(hex(codes)), `/Font<</F ${composite('Some', 5)}>>`, [
+    fontFile(texts),
+  ])
+  // Only the empty glyph is certain. It separates the words.
+  expect(page.text).toBe(sentence.replace(/[^ ]/g, '�'))
+})
+
+it('finds equal letters in another font of the page', async () => {
+  const letters = [...new Set(sentence.replaceAll(' ', ''))]
+  const known = ['', ...letters],
+    lost = ['', ...letters.toReversed()]
+  const map = toUnicode(known.map((c, id) => [id, c.charCodeAt(0) || 32]))
+  const code = (texts: readonly string[], text: string) =>
+    show(hex([...text].map((c) => (c === ' ' ? 0 : texts.indexOf(c)))), 10, 80, 'G')
+  const fonts = `/Font<</F ${composite('Known', 5, '/ToUnicode 7 0 R')}/G ${composite('Lost', 6)}>>`
+  const page = await read(
+    `${show(hex(known.map((_, id) => id)), 10, 40)} ${code(lost, sentence)}`,
+    fonts,
+    [fontFile(known), fontFile(lost), map],
+  )
+  expect(page.text.split('\n')[0]).toBe(sentence)
+  expect(page.notes.join()).toContain(
+    'Letters of ABCDEF+Lost come from equal letters in another font',
+  )
+  // Few equal shapes prove nothing. Cyrillic letters can look like Latin ones.
+  const other = ['', ...'жлдицфaeocp'].map((c) =>
+    strange.includes(c) ? ('#%&@$^'[strange.indexOf(c)] ?? '') : c,
+  )
+  const mixed = await read(
+    `${show(hex(known.map((_, id) => id)), 10, 40)} ${show(hex([1, 2, 3, 4, 5, 6, 7, 8, 9]), 10, 80, 'G')}`,
+    fonts,
+    [fontFile(known), fontFile(other), map],
+  )
+  expect(mixed.text.split('\n')[0]).toBe('�'.repeat(9))
+})
+const strange = 'жлдицф'
+
+/** A Type 3 font with one small program for each letter. */
+function type3(texts: readonly string[], name: (code: number) => string, first = 1) {
+  const programs = texts.map((text) =>
+    streamObject(
+      '',
+      `600 0 d0 ${contours(text)
+        .map((part) => `${part.map(([x, y], i) => `${x} ${y} ${i ? 'l' : 'm'}`).join(' ')} h`)
+        .join(' ')} f`,
+    ),
+  )
+  const names = texts.map((_, i) => name(first + i))
+  const font =
+    `/Font<</F<</Subtype/Type3/Name/T1/FontMatrix[.001 0 0 .001 0 0]/FontBBox[0 -300 1000 1000]` +
+    `/FirstChar ${first}/LastChar ${first + texts.length - 1}/Widths[${texts.map(() => 600).join(' ')}]` +
+    `/Encoding<</Differences[${first}${names.map((n) => `/${n}`).join('')}]>>` +
+    `/CharProcs<<${names.map((n, i) => `/${n} ${5 + i} 0 R`).join('')}>>>>>>`
+  return { font, programs }
+}
+
+it('reads Type 3 glyphs from the number in their names', async () => {
+  const texts = [...new Set(sentence)].sort()
+  const { font, programs } = type3(
+    texts.map((c) => c.trim()),
+    (i) => `a${texts[i - 1]?.charCodeAt(0)}`,
+  )
+  const codes = [...sentence].map((c) => texts.indexOf(c) + 1)
+  const code = `<${codes.map((n) => n.toString(16).padStart(2, '0')).join('')}>`
+  const page = await read(show(code), font, programs)
+  expect(page.text).toBe(sentence)
+  expect(page.notes.join()).toContain('Letters of T1 come from the glyph order of the font.')
+  // Names that count the glyphs say nothing.
+  const other = type3(
+    texts.map((c) => c.trim()),
+    (i) => `g${i}`,
+  )
+  expect((await read(show(code), other.font, other.programs)).text).toBe(
+    sentence.replace(/[^ ]/g, '�'),
+  )
+})
+
+it('reads bullets and check boxes of symbol fonts', async () => {
+  const map = toUnicode([
+    [1, 0xf0b7],
+    [2, 0xf0fe],
+    [3, 0xf0a8],
+    [4, 0xf021],
+  ])
+  const one = (name: string, id: number) =>
+    read(show(hex([id])), `/Font<</F ${composite(name, 5, '/ToUnicode 6 0 R')}>>`, [
+      fontFile(['', 'O', 'O', 'O', 'O']),
+      map,
+    ])
+  expect(await one('SymbolMT', 1)).toEqual({ text: '•', notes: [] })
+  expect(await one('Wingdings-Regular', 2)).toEqual({ text: '☑', notes: [] })
+  expect(await one('Wingdings', 3)).toEqual({ text: '☐', notes: [] })
+  // A picture without a sign stays unknown, also with a Latin encoding.
+  expect((await one('Wingdings', 4)).text).toBe('�')
+  const simple = (name: string) =>
+    read(show('(l!)'), `/Font<</F<</Subtype/TrueType/BaseFont/${name}/Encoding/WinAnsiEncoding>>>>`)
+  expect((await simple('Wingdings')).text).toBe('●�')
+  expect((await simple('Arial')).text).toBe('l!')
+})
+
+it('names the words that a clip can hide', async () => {
+  const font = '/Font<</F<</Subtype/Type1/BaseFont/Courier>>>>'
+  const clip = (path: string, text = 'power') =>
+    read(`${path} W n ${show(`(${text})`, 20, 50)}`, font)
+  // The word lies inside of the shape, or the bounds are the shape.
+  for (const path of [
+    '10 40 m 60 40 l 60 70 l 10 70 l h',
+    '10 40 m 60 40 l 60 70 l 10 70 l 10 40 l',
+    '10 45 m 10 40 60 40 60 45 c 60 70 l 10 70 l h',
+    '10 40 50 30 re 200 40 50 30 re',
+  ])
+    expect(await clip(path)).toEqual({ text: 'power', notes: [] })
+  const cut = await clip('10 40 m 40 40 l 30 70 l 10 70 l h')
+  expect(cut.notes).toEqual(['1 × A clip can hide a part of pow. Check the drawing.'])
+  // Bounds alone would show a word between two far parts.
+  expect((await clip('0 40 10 30 re 200 40 50 30 re')).text).toBe('')
+})
+
+it('ends with a picture error or text for damaged fonts', async () => {
+  let seed = 7
+  const next = () => {
+    seed = (Math.imul(seed, 1103515245) + 12345) >>> 0
+    return seed
+  }
+  const bytes = letterFont(inOrder(29))
+  for (let i = 0; i < 25; i++) {
+    const data = bytes.slice()
+    for (let j = 0; j < 6; j++) data[next() % data.length] = next() % 256
+    try {
+      const page = await read(show(hex(ids(sentence, 29))), `/Font<</F ${composite('Some', 5)}>>`, [
+        streamObject('', latin1(data)),
+      ])
+      // Damage can lose letters. It must not change them.
+      for (const [k, c] of [...page.text].entries())
+        if (page.text.length === sentence.length && c !== '�') expect(c).toBe(sentence[k])
+    } catch (error) {
+      if (!(error instanceof ImageError)) throw error
+    }
+  }
+})
