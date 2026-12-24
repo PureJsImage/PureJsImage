@@ -1,0 +1,55 @@
+package-lock.json
+  s_aa06af2361168f::t_5cb15f6290148b 5460-5463,19956,19984-19994
+packages/pdf/README.md
+  s_aa06af2361168f::t_8e103e22e1b5fd 27
+packages/pdf/package.json
+  s_aa06af2361168f::t_6489adbb352df3 55
+packages/pdf/test/pdf.ts
+  s_aa06af2361168f::t_299b68bdb936a6 9
+packages/shared/format-file.ts
+  s_aa06af2361168f::t_6acbd2f382145e 2,9,11,13,92-132
+packages/shared/test/pixels.ts
+  s_aa06af2361168f::t_a1c556d9f61b37 1-14
+packages/tiff/CHANGELOG.md
+  s_aa06af2361168f::t_2741b28f64db60 1-5
+packages/tiff/LICENSE
+  s_aa06af2361168f::t_43419cd41e9b79 1-21
+packages/tiff/README.md
+  s_aa06af2361168f::t_41972a0d033abc 1-130
+packages/tiff/index.ts
+  s_aa06af2361168f::t_0b711ab69e797e 1-20
+packages/tiff/node.ts
+  s_aa06af2361168f::t_b4a03da11a5848 1-19
+packages/tiff/open.ts
+  s_aa06af2361168f::t_8e1ff13e5861d1 1-204
+packages/tiff/package.json
+  s_aa06af2361168f::t_06f0ec0e4aa7d3 1-58
+packages/tiff/test/browser.ts
+  s_aa06af2361168f::t_c68d14dcd6765e 1-38
+packages/tiff/test/consumer.ts
+  s_aa06af2361168f::t_b7802d08ed4b9e 1-73
+packages/tiff/test/make-pages.py
+  s_aa06af2361168f::t_dfe31f84d3bb19 1-25
+packages/tiff/test/tiff.ts
+  s_aa06af2361168f::t_fa3337f312d6af 1-187
+packages/tiff/tsconfig.build.json
+  s_aa06af2361168f::t_19a03834d9512b 1-9
+packages/tiff/tsconfig.json
+  s_aa06af2361168f::t_899544c4d90163 1-4
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "382546f3545ce09b334f090610dd930434776b7c",
+  "prompts": {},
+  "sessions": {
+    "s_aa06af2361168f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "890c9e25-1dd2-43d9-84cc-6d850ad8c09b",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
