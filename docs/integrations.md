@@ -107,7 +107,7 @@ Measured on December 24, 2026 with just-bash 3.6.5 and local core, while other p
 
 | What | Result |
 | --- | --- |
-| Tarball and installed size | 6,716 and 16,491 bytes |
+| Tarball and installed size | 6,715 and 16,483 bytes |
 | Workspace tests | 15 |
 | `inspect` of a 24-megapixel JPEG, first command of a process | 75 ms after 95 ms for the imports |
 | `view` of this JPEG | 1.8 s, and 1.0 s without the protection of `Math` |
