@@ -116,7 +116,10 @@ function derive(
   ) {
     let best: Rule | undefined
     for (let by = 0; by < 3; by++) {
-      const visible = new Set(list.map(({ numbers, shape }) => (plain(shape()) ? numbers[by] : 0)))
+      // A glyph that cannot be drawn is no gap.
+      const visible = new Set(
+        list.map(({ numbers, shape }) => (shape() === blank ? 0 : numbers[by])),
+      )
       for (const order of orders) {
         const pairs: [Shape, string][] = []
         for (const { numbers, shape } of list) {

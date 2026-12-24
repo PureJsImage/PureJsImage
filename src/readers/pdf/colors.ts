@@ -1,17 +1,30 @@
 import {
   adaptedSrgbMatrix,
   applyRgbIcc,
+  type CmykIccTransform,
   linearToSrgb,
   parseCmykIccTransform,
   parseGrayIccTransform,
   parseRgbIccTransform,
+  type RgbIccTransform,
   writeCmykIcc,
 } from '../../codecs/icc.ts'
-import { ImageError, unsupportedOperation } from '../../errors.ts'
+import { ImageError, invalidInput, unsupportedOperation } from '../../errors.ts'
 import type { File } from './file.ts'
 import { tintFunction } from './functions.ts'
-import { bad, bound, type Dict, dict, integer, name, stream, type Value } from './syntax.ts'
-import { type TintColor, tintRows } from './tints.ts'
+import { ink, inkRows } from './ink.ts'
+import {
+  bad,
+  bound,
+  type Dict,
+  dict,
+  integer,
+  name,
+  type Stream,
+  stream,
+  type Value,
+} from './syntax.ts'
+import { type Rows, type TintColor, tintRows } from './tints.ts'
 
 export function unsupported(kind = 'unknown'): never {
   throw unsupportedOperation(
@@ -19,79 +32,29 @@ export function unsupported(kind = 'unknown'): never {
   )
 }
 const byte = (x: number) => Math.max(0, Math.min(255, Math.round(255 * x)))
-// End points measured with pdfimages on the sixteen combinations of solid inks.
-const corners = Uint8Array.of(
-  255,
-  255,
-  255,
-  0,
-  173,
-  239,
-  236,
-  0,
-  140,
-  46,
-  49,
-  146,
-  255,
-  242,
-  0,
-  0,
-  166,
-  80,
-  237,
-  28,
-  36,
-  54,
-  54,
-  57,
-  35,
-  31,
-  32,
-  0,
-  15,
-  36,
-  36,
-  0,
-  0,
-  0,
-  0,
-  2,
-  28,
-  26,
-  0,
-  0,
-  19,
-  0,
-  34,
-  0,
-  0,
-  0,
-  0,
-  0,
-)
-function ink(c: number, m: number, y: number, k: number) {
-  c = Math.max(0, Math.min(1, c))
-  m = Math.max(0, Math.min(1, m))
-  y = Math.max(0, Math.min(1, y))
-  k = Math.max(0, Math.min(1, k))
-  let r = 0,
-    g = 0,
-    b = 0
-  for (let i = 0; i < 16; i++) {
-    const factor =
-      (i & 1 ? c : 1 - c) * (i & 2 ? m : 1 - m) * (i & 4 ? y : 1 - y) * (i & 8 ? k : 1 - k)
-    r += factor * (corners[i * 3] ?? 0)
-    g += factor * (corners[i * 3 + 1] ?? 0)
-    b += factor * (corners[i * 3 + 2] ?? 0)
-  }
-  return (Math.round(r) << 16) | (Math.round(g) << 8) | Math.round(b)
-}
+const unit = (x: number) => Math.max(0, Math.min(1, x))
+const pack = (out: Uint8Array) => (Number(out[0]) << 16) | (Number(out[1]) << 8) | Number(out[2])
+const one = new Uint8Array(3)
 export function paint(v: number[]) {
-  if (v.length === 4) return ink(v[0] ?? 0, v[1] ?? 0, v[2] ?? 0, v[3] ?? 0)
+  if (v.length === 4) {
+    const [c = 0, m = 0, y = 0, k = 0] = v
+    ink(unit(c), unit(m), unit(y), unit(k), one, 0)
+    return pack(one)
+  }
   if (v.length === 1) return byte(v[0] ?? 0) * 65793
   if (v.length === 3) return (byte(v[0] ?? 0) << 16) | (byte(v[1] ?? 0) << 8) | byte(v[2] ?? 0)
   return unsupported()
+}
+/** A parsed ICC profile. The number of channels says which one. */
+export interface Profile {
+  gray?: Uint8Array
+  rgb?: RgbIccTransform
+  cmyk?: CmykIccTransform
+}
+function parseProfile(data: Uint8Array, channels: number): Profile {
+  if (channels === 1) return { gray: parseGrayIccTransform(data) }
+  if (channels === 3) return { rgb: parseRgbIccTransform(data) }
+  return { cmyk: parseCmykIccTransform(data) }
 }
 export interface Space {
   channels: number
@@ -99,11 +62,13 @@ export interface Space {
   label?: string
   tint?: TintColor
   palette?: Uint8Array
-  profile?: Uint8Array
+  profile?: Profile
   gamma?: number[]
   matrix?: number[]
   range?: number[]
   lab?: Float64Array
+  /** What is wrong with these colors, for a note on the page. */
+  issue?: string
 }
 /** Whether a color space is the same everywhere. Any other name stands for an entry of the page. */
 export function sameOnEachPage(file: File, v: Value | undefined, depth = 0): boolean {
@@ -140,25 +105,58 @@ export function noInk(file: File, res: Dict, v: Value | undefined, depth = 0): b
   return false
 }
 
+async function iccSpace(file: File, s: Stream, res: Dict, depth: number): Promise<Space> {
+  const channels = integer(file.get(s.dict.get('N')))
+  if (![1, 3, 4].includes(channels)) unsupported(`ICCBased with ${channels} channels`)
+  const kind = channels === 1 ? 'gray' : channels === 3 ? 'rgb' : 'cmyk'
+  try {
+    return {
+      channels,
+      kind,
+      profile: await file.profile(s, (data) => parseProfile(data, channels)),
+    }
+  } catch (error) {
+    if (!(error instanceof ImageError) || error.code === 'LIMIT_EXCEEDED') throw error
+    // A figure has no notes, so it cannot say that its colors are not exact.
+    if (!file.damage && error.code !== 'UNSUPPORTED_OPERATION')
+      throw invalidInput(
+        'The color profile of this figure is damaged. Draw the whole page to see it with plain colors.',
+      )
+    if (!file.damage) throw error
+    // The file can name other colors for this case. If not, the channels say which device it is.
+    const issue = 'Damaged or unknown color profile replaced. Check the colors.'
+    const name = file.get(s.dict.get('Alternate'))
+    const other = name ? await color(file, name, res, depth + 1) : undefined
+    if (other?.channels !== channels || other.palette || other.tint)
+      return { channels, kind, issue }
+    return { ...other, issue }
+  }
+}
+/** Spaces that look the same on each page are parsed once for a read. */
 async function color(file: File, v: Value, res: Dict, depth = 0): Promise<Space> {
   bound(depth < 6)
   const value = file.get(v)
+  if (!Array.isArray(value)) return parseSpace(file, value, res, depth)
+  const known = file.spaces.get(value)
+  if (known) return known
+  const before = file.budget.bytes
+  const space = await parseSpace(file, value, res, depth)
+  // Tables of a function can be large. Keep only what the read can afford.
+  const cost = before - file.budget.bytes
+  if (cost <= file.spaceRoom && sameOnEachPage(file, value)) {
+    file.spaceRoom -= cost
+    file.spaces.set(value, space)
+  }
+  return space
+}
+async function parseSpace(file: File, value: Value, res: Dict, depth: number): Promise<Space> {
   const a = Array.isArray(value) ? value : [value]
   const kind = name(file.get(a[0])) ?? unsupported()
   const d = file.get(a[1])
   if (kind === 'DeviceRGB' || kind === 'RGB') return { channels: 3, kind: 'rgb' }
   if (kind === 'DeviceGray' || kind === 'G') return { channels: 1, kind: 'gray' }
   if (kind === 'DeviceCMYK' || kind === 'CMYK') return { channels: 4, kind: 'cmyk' }
-  if (kind === 'ICCBased') {
-    const s = stream(d) ?? bad()
-    const channels = integer(file.get(s.dict.get('N')))
-    if (![1, 3, 4].includes(channels)) unsupported(`ICCBased with ${channels} channels`)
-    return {
-      channels,
-      kind: channels === 1 ? 'gray' : channels === 3 ? 'rgb' : 'cmyk',
-      profile: await file.data(s),
-    }
-  }
+  if (kind === 'ICCBased') return iccSpace(file, stream(d) ?? bad(), res, depth)
   if (kind === 'CalGray' || kind === 'CalRGB' || kind === 'Lab') {
     const params = dict(d)
     const white = file.nums(params.get('WhitePoint'), 3)
@@ -194,7 +192,12 @@ async function color(file: File, v: Value, res: Dict, depth = 0): Promise<Space>
       lookup instanceof Uint8Array
         ? await file.string(lookup)
         : await file.data(stream(lookup) ?? bad())
-    return { channels: 1, kind: 'palette', palette: rgb(table, size, 1, 8, base) }
+    return {
+      channels: 1,
+      kind: 'palette',
+      palette: rgb(table, size, 1, 8, base),
+      ...(base.issue && { issue: base.issue }),
+    }
   }
   if (kind === 'Separation' || kind === 'DeviceN') {
     const fn = file.get(a[3])
@@ -228,7 +231,7 @@ async function color(file: File, v: Value, res: Dict, depth = 0): Promise<Space>
       if (base.tint || base.palette) unsupported(base.kind)
       const evaluate = await tintFunction(file, fn, channels, base.channels)
       const coordinates = new Float64Array(base.channels)
-      const render = rowColors(1, 8, base)
+      const render = colorOf(base)
       return {
         kind: 'tint',
         label,
@@ -240,8 +243,9 @@ async function color(file: File, v: Value, res: Dict, depth = 0): Promise<Space>
               base.range?.[2 * i] ?? 0,
               Math.min(base.range?.[2 * i + 1] ?? 1, Number(coordinates[i])),
             )
-          render(coordinates, 1, 0, 1, undefined, out)
+          render(coordinates, out)
         },
+        ...(base.issue && { issue: base.issue }),
       }
     } catch (error) {
       if (error instanceof ImageError)
@@ -259,6 +263,7 @@ export async function spaceOf(file: File, d: Dict, res: Dict) {
   const cs = file.get(d.get('ColorSpace'))
   if (!cs && file.filters(d).at(-1) === 'JPXDecode') return { kind: 'embedded', channels: 3 }
   const space = await color(file, cs, res)
+  if (space.issue) file.damage?.(space.issue)
   // A matte must be removed in the original ink space before applying
   // the function. Doing it on RGB can show a different color.
   if (space.tint && stream(file.get(d.get('SMask')))?.dict.has('Matte'))
@@ -269,8 +274,63 @@ function unlab(t: number) {
   return t > 6 / 29 ? t * t * t : ((116 * t - 16) * 27) / 24389
 }
 
+/** Makes one sRGB pixel from the coordinates of a color. */
+export function colorOf(space: Space): TintColor {
+  const { channels, kind, palette, profile, gamma, matrix, lab } = space
+  if (space.tint) return space.tint
+  const at = (v: Float64Array, i: number) => v[i] ?? 0
+  if (palette)
+    return (v, out) => {
+      const j = Math.min(palette.length - 3, Math.max(0, Math.round(at(v, 0))) * 3)
+      for (let i = 0; i < 3; i++) out[i] = palette[j + i] ?? 0
+    }
+  if (channels === 1) {
+    const { gray } = profile ?? {}
+    return (v, out) => {
+      const g = byte(gamma ? linearToSrgb(at(v, 0) ** (gamma[0] ?? 0)) : at(v, 0))
+      out.fill(gray ? (gray[g] ?? 0) : g)
+    }
+  }
+  if (profile?.cmyk) {
+    const { cmyk } = profile
+    return (v, out) =>
+      writeCmykIcc(cmyk, byte(at(v, 0)), byte(at(v, 1)), byte(at(v, 2)), byte(at(v, 3)), out, 0)
+  }
+  if (kind === 'cmyk')
+    return (v, out) => ink(unit(at(v, 0)), unit(at(v, 1)), unit(at(v, 2)), unit(at(v, 3)), out, 0)
+  if (lab)
+    return (v, out) => {
+      const fy = (at(v, 0) + 16) / 116
+      const X = unlab(fy + at(v, 1) / 500),
+        Y = unlab(fy),
+        Z = unlab(fy - at(v, 2) / 200)
+      for (let i = 0; i < 3; i++)
+        out[i] = byte(
+          linearToSrgb(
+            X * (lab[3 * i] ?? 0) + Y * (lab[3 * i + 1] ?? 0) + Z * (lab[3 * i + 2] ?? 0),
+          ),
+        )
+    }
+  if (matrix && gamma)
+    return (v, out) => {
+      const u = at(v, 0) ** (gamma[0] ?? 0),
+        s = at(v, 1) ** (gamma[1] ?? 0),
+        t = at(v, 2) ** (gamma[2] ?? 0)
+      const X = (matrix[0] ?? 0) * u + (matrix[3] ?? 0) * s + (matrix[6] ?? 0) * t,
+        Y = (matrix[1] ?? 0) * u + (matrix[4] ?? 0) * s + (matrix[7] ?? 0) * t,
+        Z = (matrix[2] ?? 0) * u + (matrix[5] ?? 0) * s + (matrix[8] ?? 0) * t
+      out[0] = byte(linearToSrgb(3.2404542 * X - 1.5371385 * Y - 0.4985314 * Z))
+      out[1] = byte(linearToSrgb(-0.969266 * X + 1.8760108 * Y + 0.041556 * Z))
+      out[2] = byte(linearToSrgb(0.0556434 * X - 0.2040259 * Y + 1.0572252 * Z))
+    }
+  return (v, out) => {
+    for (let i = 0; i < 3; i++) out[i] = byte(at(v, i))
+    if (profile?.rgb) applyRgbIcc(out, profile.rgb)
+  }
+}
+
 export function rgb(
-  data: Uint8Array | Float64Array,
+  data: Uint8Array,
   width: number,
   height: number,
   bits: number,
@@ -282,140 +342,91 @@ export function rgb(
   return rowColors(width, bits, space, decode, key)(data, height, 0, width, alpha)
 }
 
+/** Converts bands of samples that are `across` pixels wide. Choose the loop before the pixels. */
 export function rowColors(
   across: number,
   bits: number,
   space: Space,
   decode?: number[],
   key?: number[],
-) {
-  const { channels, kind, palette, profile, gamma, matrix, lab } = space
+): Rows {
+  const { channels, kind, profile } = space
   if (![1, 2, 4, 8, 16].includes(bits))
     unsupported(`${space.label ?? kind} with ${bits} bits per sample`)
-  if (space.tint) return tintRows(across, bits, channels, decode, key, space.tint)
   const row = Math.ceil((across * channels * bits) / 8)
   const max = (1 << bits) - 1
-  const shift = 16 - bits
   const table = decode ?? space.range
+  const plain = !table && !key
   const low = new Float64Array(channels),
     step = new Float64Array(channels)
   for (let i = 0; i < channels; i++) {
     low[i] = table?.[2 * i] ?? 0
     step[i] = ((table?.[2 * i + 1] ?? (kind === 'palette' ? max : 1)) - (low[i] ?? 0)) / max
   }
-  const profileRgb = profile && channels === 3 ? parseRgbIccTransform(profile) : undefined
-  const cmyk = channels === 4 && profile ? parseCmykIccTransform(profile) : undefined
-  const gray = channels === 1 && profile ? parseGrayIccTransform(profile) : undefined
-  const v = new Float64Array(4)
-  return (
-    data: Uint8Array | Float64Array,
-    height: number,
-    left: number,
-    width: number,
-    alpha?: Uint8Array,
-    target?: Uint8Array,
-  ) => {
+  const start = (height: number, width: number, data: Uint8Array, target?: Uint8Array) => {
     if (data.length < row * height) bad()
-    const tint = data instanceof Float64Array
-    const out = target ?? new Uint8Array(width * height * 3)
-    if (!tint && !table && !key && !profile) {
-      if (bits === 8 && kind === 'rgb') {
-        if (width === across) out.set(data.subarray(0, out.length))
-        else
+    return target ?? new Uint8Array(width * height * 3)
+  }
+  if (kind === 'gray' && plain && !profile && bits <= 8)
+    return (data, height, left, width, _, target) => {
+      const out = start(height, width, data, target)
+      const scale = Math.trunc(255 / max)
+      for (let y = 0, p = 0; y < height; y++) {
+        let bit = (y * row + (bits === 8 ? left : 0)) * 8 + (bits === 8 ? 0 : left * bits)
+        for (let x = 0; x < width; x++, bit += bits) {
+          const g = (((data[bit >>> 3] ?? 0) >>> (8 - bits - (bit & 7))) & max) * scale
+          out[p++] = g
+          out[p++] = g
+          out[p++] = g
+        }
+      }
+      return out
+    }
+  if (kind === 'cmyk' && !profile && !key && bits === 8) {
+    const levels = new Float64Array(1024)
+    for (let i = 0; i < 1024; i++)
+      levels[i] = unit((low[i >> 8] ?? 0) + (i & 255) * (step[i >> 8] ?? 0))
+    return (data, height, left, width, _, target) => {
+      const out = start(height, width, data, target)
+      for (let y = 0; y < height; y++)
+        inkRows(
+          data.subarray(y * row + left * 4),
+          levels,
+          out.subarray(y * width * 3, (y + 1) * width * 3),
+        )
+      return out
+    }
+  }
+  // A profile for three channels works on whole rows of device colors.
+  const { rgb: transform } = profile ?? {}
+  const rows: Rows =
+    kind === 'rgb' && plain && bits === 8
+      ? (data, height, left, width, _, target) => {
+          const out = start(height, width, data, target)
           for (let y = 0; y < height; y++) {
-            const start = y * row + left * 3
-            out.set(data.subarray(start, start + width * 3), y * width * 3)
+            const from = y * row + left * 3
+            out.set(data.subarray(from, from + width * 3), y * width * 3)
           }
-        return out
-      }
-      if (bits < 8 && kind === 'gray') {
-        const scale = Math.trunc(255 / max)
-        let p = 0
-        for (let y = 0; y < height; y++) {
-          let bit = y * row * 8 + left * bits
-          for (let x = 0; x < width; x++, bit += bits) {
-            const g = ((Number(data[bit >>> 3]) >>> (8 - bits - (bit & 7))) & max) * scale
-            out[p++] = g
-            out[p++] = g
-            out[p++] = g
-          }
+          return out
         }
-        return out
-      }
-      if (bits === 8 && kind === 'gray') {
-        let p = 0
-        for (let y = 0; y < height; y++) {
-          for (let i = y * row + left, end = i + width; i < end; i++) {
-            const g = data[i] ?? 0
-            out[p++] = g
-            out[p++] = g
-            out[p++] = g
-          }
-        }
-        return out
-      }
-    }
-    let p = 0
-    for (let y = 0; y < height; y++) {
-      let bit = y * row * 8 + left * channels * bits
-      for (let x = 0; x < width; x++) {
-        let clear = !!key
-        // Tint functions already return color coordinates, including signed Lab values.
-        if (tint) {
-          for (let i = 0; i < channels; i++) v[i] = data[(y * width + x) * channels + i] ?? 0
-        } else
-          for (let i = 0; i < channels; i++) {
-            const at = bit >>> 3
-            const pair = ((data[at] ?? 0) << 8) | (data[at + 1] ?? 0)
-            const n = (pair >>> (shift - (bit & 7))) & max
-            bit += bits
-            if (key && (n < (key[2 * i] ?? 0) || n > (key[2 * i + 1] ?? 0))) clear = false
-            v[i] = (low[i] ?? 0) + n * (step[i] ?? 0)
-          }
-        const a = v[0] ?? 0,
-          b = v[1] ?? 0,
-          c = v[2] ?? 0
-        let packed = 0
-        if (clear && alpha) alpha[p / 3] = 0
-        if (clear) packed = 0xffffff
-        else if (palette) {
-          const j = Math.min(palette.length - 3, Math.max(0, Math.round(a)) * 3)
-          packed = ((palette[j] ?? 0) << 16) | ((palette[j + 1] ?? 0) << 8) | (palette[j + 2] ?? 0)
-        } else if (channels === 1) {
-          const g = gamma ? byte(linearToSrgb(a ** (gamma[0] ?? 0))) : byte(a)
-          packed = (gray ? (gray[g] ?? 0) : g) * 65793
-        } else if (cmyk) {
-          writeCmykIcc(cmyk, byte(a), byte(b), byte(c), byte(v[3] ?? 0), out, p)
-          p += 3
-          continue
-        } else if (kind === 'cmyk') packed = ink(a, b, c, v[3] ?? 0)
-        else if (lab) {
-          const fy = (a + 16) / 116
-          const X = unlab(fy + b / 500),
-            Y = unlab(fy),
-            Z = unlab(fy - c / 200)
-          for (let i = 0; i < 9; i += 3) {
-            const value = X * (lab[i] ?? 0) + Y * (lab[i + 1] ?? 0) + Z * (lab[i + 2] ?? 0)
-            packed = (packed << 8) | byte(linearToSrgb(value))
-          }
-        } else if (matrix && gamma) {
-          const u = a ** (gamma[0] ?? 0),
-            s = b ** (gamma[1] ?? 0),
-            t = c ** (gamma[2] ?? 0)
-          const X = (matrix[0] ?? 0) * u + (matrix[3] ?? 0) * s + (matrix[6] ?? 0) * t,
-            Y = (matrix[1] ?? 0) * u + (matrix[4] ?? 0) * s + (matrix[7] ?? 0) * t,
-            Z = (matrix[2] ?? 0) * u + (matrix[5] ?? 0) * s + (matrix[8] ?? 0) * t
-          packed =
-            (byte(linearToSrgb(3.2404542 * X - 1.5371385 * Y - 0.4985314 * Z)) << 16) |
-            (byte(linearToSrgb(-0.969266 * X + 1.8760108 * Y + 0.041556 * Z)) << 8) |
-            byte(linearToSrgb(0.0556434 * X - 0.2040259 * Y + 1.0572252 * Z))
-        } else packed = (byte(a) << 16) | (byte(b) << 8) | byte(c)
-        out[p++] = packed >> 16
-        out[p++] = packed >> 8
-        out[p++] = packed
-      }
-    }
-    if (profileRgb) applyRgbIcc(out, profileRgb)
+      : tintRows(
+          across,
+          bits,
+          channels,
+          space.tint
+            ? (i, n) => {
+                const a = decode?.[2 * i] ?? 0,
+                  b = decode?.[2 * i + 1] ?? 1
+                return unit(a + (n / max) * (b - a))
+              }
+            : (i, n) => (low[i] ?? 0) + n * (step[i] ?? 0),
+          key,
+          colorOf(transform ? { channels, kind } : space),
+        )
+  if (!transform) return rows
+  return (...band) => {
+    const out = rows(...band)
+    applyRgbIcc(out, transform)
     return out
   }
 }

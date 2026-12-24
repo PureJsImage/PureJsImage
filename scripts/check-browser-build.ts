@@ -87,6 +87,7 @@ await build({
   entryPoints: [
     'src/text/index.ts',
     'src/svg/index.ts',
+    'src/command/index.ts',
     'src/pdf-pages/index.ts',
     'src/placeholder.ts',
     'src/similarity.ts',

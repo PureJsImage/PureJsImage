@@ -1,0 +1,9 @@
+{
+  "extends": "../../tsconfig.integration.json",
+  "compilerOptions": {
+    "paths": {
+      "purejsimage/command": ["../../dist/command/index.d.ts"]
+    }
+  },
+  "include": ["*.ts", "test", "examples"]
+}

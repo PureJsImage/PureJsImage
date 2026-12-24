@@ -146,7 +146,8 @@ export async function tile(
         }
         return
       }
-      painter.scanner.spend(area.width * area.height * overlap)
+      // Finding the place in the cell takes longer than drawing the pixel.
+      painter.scanner.spend(area.width * area.height * (1 + 4 * overlap))
       for (let j = 0, p = 0; j < area.height; j++) {
         const top = area.y + j + 0.5
         for (let i = 0; i < area.width; i++, p++) {
@@ -207,7 +208,8 @@ export async function tile(
           v = (j + j0) * sy
         const a = area.x - Math.round(m[0] * u + m[2] * v),
           b = area.y - Math.round(m[1] * u + m[3] * v)
-        const box = painter.scanner.bounds(bounds, { ...area, x: a, y: b })
+        let box = painter.scanner.bounds(bounds, { ...area, x: a, y: b })
+        if (box && cell.extent) box = painter.scanner.bounds(cell.extent, box)
         if (!box) continue
         const src = painter.layer(cell, box, space)
         painter.scanner.scan(bounds, box, painter.mask)

@@ -10,8 +10,10 @@ const hex = (ids: readonly number[]) =>
   `<${ids.map((id) => id.toString(16).padStart(4, '0')).join('')}>`
 const show = (ids: string, x = 10, y = 80, font = 'F') =>
   `BT /${font} 10 Tf ${x} ${y} Td ${ids} Tj ET`
-async function read(code: string, resources: string, extra: string[] = []) {
-  const paper = await openPdfPages(pageFile(code, resources, extra, '', '', '400 100'))
+async function read(code: string, resources: string, extra: string[] = [], maxPageSteps?: number) {
+  const paper = await openPdfPages(pageFile(code, resources, extra, '', '', '400 100'), {
+    limits: maxPageSteps ? { maxPageSteps } : {},
+  })
   const { lines, notes } = await paper.text(1)
   paper.close()
   return { text: lines.map((line) => line.map(([word]) => word).join(' ')).join('\n'), notes }
@@ -169,6 +171,10 @@ it('reads Type 3 glyphs from the number in their names', async () => {
   const page = await read(show(code), font, programs)
   expect(page.text).toBe(sentence)
   expect(page.notes.join()).toContain('Letters of T1 come from the glyph order of the font.')
+  // The glyphs share the step limit of the page.
+  const short = await read(show(code), font, programs, 1_000_000)
+  expect(short.text).toContain('�')
+  for (const [i, c] of [...short.text].entries()) if (c !== '�') expect(c).toBe(sentence[i])
   // Names that count the glyphs say nothing.
   const other = type3(
     texts.map((c) => c.trim()),

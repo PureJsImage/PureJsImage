@@ -1,8 +1,8 @@
 import type { Area } from '../readers/pdf/pixels.ts'
 import { bound } from '../readers/pdf/syntax.ts'
 import { blend } from './blend.ts'
-import { sample } from './pictures.ts'
-import { clipBand, type Group, type Mark, type Scanner } from './scan.ts'
+import { pictureRows } from './sampler.ts'
+import { clipBand, extent, type Group, intersect, type Mark, type Scanner } from './scan.ts'
 
 // Store the contribution of the group separately from its initial backdrop.
 // A non-isolated group uses that backdrop for blending, even in a nested group.
@@ -36,7 +36,15 @@ function backdrop(s: Surface, p: number) {
 }
 
 export function put(s: Surface, p: number, rgb: number, a: number, f: number, mode: number) {
+  if (!a && !f) return
   const i = p * 3
+  if (a === 1 && f === 1 && !mode) {
+    s.rgb[i] = rgb >> 16
+    s.rgb[i + 1] = rgb >> 8
+    s.rgb[i + 2] = rgb
+    if (s.shape && s.alpha) s.shape[p] = s.alpha[p] = 255
+    return
+  }
   let r = (rgb >> 16) & 255,
     g = (rgb >> 8) & 255,
     b = rgb & 255
@@ -48,14 +56,14 @@ export function put(s: Surface, p: number, rgb: number, a: number, f: number, mo
     g += weight * (((mix >> 8) & 255) - g)
     b += weight * ((mix & 255) - b)
   }
-  const old = (s.alpha?.[p] ?? 255) * (1 - (s.knockout ? f : a))
+  const { rgb: dst, alpha, shape } = s
+  const old = (alpha ? Number(alpha[p]) : 255) * (1 - (s.knockout ? f : a))
   const total = old + 255 * a
-  if (s.shape && s.alpha) {
-    s.shape[p] = Math.round(255 * f + Number(s.shape[p]) * (1 - f))
-    s.alpha[p] = Math.round(total)
+  if (shape && alpha) {
+    shape[p] = Math.round(255 * f + Number(shape[p]) * (1 - f))
+    alpha[p] = Math.round(total)
   }
   if (!total) return
-  const dst = s.rgb
   dst[i] = Math.round((Number(dst[i]) * old + r * 255 * a) / total)
   dst[i + 1] = Math.round((Number(dst[i + 1]) * old + g * 255 * a) / total)
   dst[i + 2] = Math.round((Number(dst[i + 2]) * old + b * 255 * a) / total)
@@ -81,7 +89,98 @@ export function scratch(marks: Mark[]) {
   return bytes
 }
 export function group(marks: Mark[], isolated: boolean, knockout: boolean): Group {
-  return { marks, isolated, knockout, scratch: (isolated ? 5 : 9) + scratch(marks) }
+  // Only a blend mode reads the colors behind a group. Without one the group does not need a copy.
+  const alone = isolated || !marks.some((m) => m.blend || (m.group && !m.group.isolated))
+  const box = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity }
+  for (const m of marks) {
+    let part = intersect(extent(m.clip), m.shape)
+    if (m.group?.extent) part = intersect(part, m.group.extent)
+    box.left = Math.min(box.left, part.left)
+    box.top = Math.min(box.top, part.top)
+    box.right = Math.max(box.right, part.right)
+    box.bottom = Math.max(box.bottom, part.bottom)
+  }
+  return {
+    marks,
+    isolated: alone,
+    knockout,
+    scratch: (alone ? 5 : 9) + scratch(marks),
+    ...(marks.length && { extent: box }),
+  }
+}
+
+const parts = Float64Array.from({ length: 256 }, (_, i) => i / 255)
+/** Steps for one drawn pixel. A blend mode costs several times as much as a plain color. */
+const drawn = (blend: number) => (blend ? 10 : 2)
+/** Put a finished group onto its parent, and return the number of pixels that changed. */
+function paste(
+  { rgb, alpha, shape }: Target,
+  box: Area,
+  dst: Surface,
+  mask: Uint8Array,
+  clip: Uint8Array | undefined,
+  opacity: number,
+  blend: number,
+) {
+  const { area } = dst
+  let count = 0
+  for (let y = 0, k = 0; y < box.height; y++) {
+    let p = (box.y + y - area.y) * area.width + box.x - area.x
+    for (let x = 0; x < box.width; x++, k++, p++) {
+      if (!mask[k] || (!shape[k] && !alpha[k])) continue
+      count++
+      let f = Number(parts[Number(mask[k])])
+      if (clip) f *= Number(parts[Number(clip[k])])
+      const a = f * opacity * Number(parts[Number(alpha[k])])
+      f *= Number(parts[Number(shape[k])])
+      const color =
+        (Number(rgb[3 * k]) << 16) | (Number(rgb[3 * k + 1]) << 8) | Number(rgb[3 * k + 2])
+      put(dst, p, color, a, f, blend)
+    }
+  }
+  return count
+}
+
+/** Draw a color or a picture that has no soft mask, and return the number of pixels. */
+function stamp(
+  m: Mark,
+  box: Area,
+  dst: Surface,
+  mask: Uint8Array,
+  clip: Uint8Array | undefined,
+  spans: Scanner | undefined,
+  rows: ((y: number, k: number) => Int32Array) | undefined,
+) {
+  const { area } = dst
+  const { color, opacity, blend = 0, picture } = m
+  // Outside of a stencil or a gradient there is no shape either.
+  const solid = !m.ais && !picture?.stencil && !m.group
+  let count = 0
+  for (let y = 0; y < box.height; y++) {
+    const start = spans ? Number(spans.from[y]) : 0,
+      end = spans ? Number(spans.to[y]) : box.width
+    if (start >= end) continue
+    const line = rows?.(box.y + y, y * box.width)
+    let k = y * box.width + start
+    let p = (box.y + y - area.y) * area.width + box.x - area.x + start
+    for (let x = start; x < end; x++, k++, p++) {
+      if (!mask[k]) continue
+      count++
+      let f = Number(parts[Number(mask[k])])
+      if (clip) f *= Number(parts[Number(clip[k])])
+      let a = f * opacity
+      if (m.ais) f *= opacity
+      let rgb = color
+      if (line) {
+        rgb = Number(line[x])
+        const cover = Number(parts[rgb >>> 24])
+        a *= cover
+        if (!solid) f *= cover
+      }
+      put(dst, p, rgb, a, f, blend)
+    }
+  }
+  return count
 }
 
 export class Painter {
@@ -139,72 +238,98 @@ export class Painter {
   draw(m: Mark, dst: Surface, space: Uint8Array) {
     const { area } = dst
     const { scanner, mask, clip } = this
-    const own = scanner.bounds(m.shape, area)
-    const box = own && scanner.within(m.clip, own)
+    const { soft, group, picture, opacity, ais, blend = 0 } = m
+    if (group && !group.paint && !group.marks.length) return
+    // Outside of the marks of a group nothing changes.
+    let box = scanner.bounds(m.shape, area)
+    if (box && m.clip) box = scanner.bounds(extent(m.clip), box)
+    if (box && group?.extent) box = scanner.bounds(group.extent, box)
     if (!box) return
-    const { soft, group, picture } = m
+    if (group?.rows && !soft && !ais && !picture) {
+      const n = box.width * box.height
+      scanner.spend(n / 4)
+      const clipped = m.clip && clipBand(scanner, m.clip, box, mask, clip)
+      scanner.scan(m.shape, box, mask)
+      if (clipped) for (let k = 0; k < n; k++) if (!clip[k]) mask[k] = 0
+      const rows = group.rows(scanner, box, mask, space)
+      const count = stamp(m, box, dst, mask, clipped ? clip : undefined, undefined, rows)
+      scanner.spend(count * drawn(blend))
+      return
+    }
     let sm: Surface | undefined
-    if (soft) {
-      const part = scanner.bounds(soft.shape, box)
+    if (soft?.group.extent) {
+      const part = scanner.bounds(intersect(soft.shape, soft.group.extent), box)
       if (part) {
         sm = this.layer(soft.group, part, space, undefined, soft.background)
         space = space.subarray(part.width * part.height * soft.group.scratch)
       }
     }
     const src = group ? this.layer(group, box, space, dst, undefined, m.shape) : undefined
-    if (m.clip) clipBand(scanner, m.clip, box, mask, clip)
+    const clipped = m.clip && clipBand(scanner, m.clip, box, mask, clip)
     scanner.scan(m.shape, box, mask)
+    if (src && !soft && !ais && !picture) {
+      const count = paste(src, box, dst, mask, clipped ? clip : undefined, opacity, blend)
+      scanner.spend(count * drawn(blend))
+      return
+    }
+    const rows = picture && pictureRows(picture, box.x, box.width, m.color)
+    if (!src && !soft) {
+      const count = stamp(m, box, dst, mask, clipped ? clip : undefined, scanner, rows)
+      scanner.spend(count * drawn(blend))
+      return
+    }
+    const bg = soft?.background ?? 0,
+      dark = 0.3 * (bg >> 16) + 0.59 * ((bg >> 8) & 255) + 0.11 * (bg & 255)
+    const at = sm?.area
+    scanner.spend(box.width * box.height * drawn(blend))
     for (let y = box.y, k = 0; y < box.y + box.height; y++) {
+      const line = rows?.(y)
       let p = (y - area.y) * area.width + box.x - area.x
       for (let x = box.x; x < box.x + box.width; x++, k++, p++) {
+        if (!mask[k]) continue
         let f = Number(mask[k]) / 255
-        if (m.clip) f *= Number(clip[k]) / 255
+        if (clipped) f *= Number(clip[k]) / 255
         if (!f) continue
-        let factor = m.opacity
+        let factor = opacity
         if (soft) {
-          const a = sm?.area
-          const j =
-            a && x >= a.x && x < a.x + a.width && y >= a.y && y < a.y + a.height
-              ? (y - a.y) * a.width + x - a.x
-              : -1
-          const alpha = j < 0 ? 0 : (sm?.alpha?.[j] ?? 0)
-          let value = alpha
-          if (soft.background !== undefined) {
-            const bg = soft.background
-            const lum = 0.3 * (bg >> 16) + 0.59 * ((bg >> 8) & 255) + 0.11 * (bg & 255)
-            value = Math.round(
-              lum +
-                (alpha / 255) *
-                  (0.3 * (sm?.rgb[3 * j] ?? 0) +
-                    0.59 * (sm?.rgb[3 * j + 1] ?? 0) +
-                    0.11 * (sm?.rgb[3 * j + 2] ?? 0) -
-                    lum),
-            )
-          }
+          let value = 0
+          if (sm && at && x >= at.x && x < at.x + at.width && y >= at.y && y < at.y + at.height) {
+            const j = (y - at.y) * at.width + x - at.x
+            value = sm.alpha?.[j] ?? 0
+            if (soft.background !== undefined)
+              value = Math.round(
+                dark +
+                  (value / 255) *
+                    (0.3 * Number(sm.rgb[3 * j]) +
+                      0.59 * Number(sm.rgb[3 * j + 1]) +
+                      0.11 * Number(sm.rgb[3 * j + 2]) -
+                      dark),
+              )
+          } else if (soft.background !== undefined) value = Math.round(dark)
           factor *= (soft.transfer?.[value] ?? value) / 255
         }
         let rgb = m.color,
           a = f * factor
-        if (m.ais) f *= factor
+        if (ais) f *= factor
         if (src) {
-          a *= (src.alpha?.[k] ?? 0) / 255
-          f *= (src.shape?.[k] ?? 0) / 255
+          a *= Number(src.alpha[k]) / 255
+          f *= Number(src.shape[k]) / 255
           rgb =
             (Number(src.rgb[3 * k]) << 16) |
             (Number(src.rgb[3 * k + 1]) << 8) |
             Number(src.rgb[3 * k + 2])
-          if (picture?.stencil) {
-            const stencil = (sample(picture, x + 0.5, y + 0.5, 0) >>> 24) / 255
+          if (line && picture?.stencil) {
+            const stencil = (Number(line[x - box.x]) >>> 24) / 255
             a *= stencil
             f *= stencil
           }
-        } else if (picture) {
-          rgb = sample(picture, x + 0.5, y + 0.5, rgb)
-          const opacity = (rgb >>> 24) / 255
-          a *= opacity
-          if (picture.stencil || m.ais) f *= opacity
+        } else if (line) {
+          rgb = Number(line[x - box.x])
+          const cover = (rgb >>> 24) / 255
+          a *= cover
+          if (picture?.stencil || ais) f *= cover
         }
-        if (a || dst.shape) put(dst, p, rgb, a, f, m.blend ?? 0)
+        put(dst, p, rgb, a, f, blend)
       }
     }
   }

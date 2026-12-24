@@ -6,11 +6,11 @@ import { resolveLimits } from '../limits.ts'
 import { File } from '../readers/pdf/file.ts'
 import { multiply, visitPages } from '../readers/pdf/pages.ts'
 import type { Area } from '../readers/pdf/pixels.ts'
-import { bad, bound, type Dict, dict } from '../readers/pdf/syntax.ts'
+import { type Budget, bad, bound, type Dict, dict } from '../readers/pdf/syntax.ts'
 import { createImageSource, type ImageInput, readExactly, withSourceSession } from '../source.ts'
 import { bands } from './bands.ts'
 import type { PageFontOptions } from './font.ts'
-import { Room } from './path.ts'
+import { Room, tooManySteps } from './path.ts'
 import { type Leaf, program } from './program.ts'
 import { numeric } from './state.ts'
 
@@ -31,8 +31,11 @@ export interface DrawOptions {
   limits?: InspectionLimits
 }
 
-function recover(error: unknown, signal?: AbortSignal): never {
+function recover(error: unknown, signal?: AbortSignal, room?: Room, budget?: Budget): never {
   throwIfAborted(signal)
+  // Many places charge the budget of the file. Say which limit it was in one place.
+  if (room && budget && error instanceof ImageError && error.code === 'LIMIT_EXCEEDED')
+    if (Math.min(budget.tokens, budget.bytes, room.lines) < 0) tooManySteps(room.steps, false)
   if (error instanceof ImageError) throw error
   return bad()
 }
@@ -117,8 +120,9 @@ export async function openPdfPages(input: ImageInput, options: OpenOptions = {})
       background.some((x) => !Number.isInteger(x) || x < 0 || x > 255)
     )
       throw invalidInput('Give the background as three RGB bytes.')
-    const room = new Room()
-    room.left = Math.min(room.left, max.maxWorkingBytes)
+    // The default is lower than that of the inspector. A small server can draw most pages.
+    const memory = draw.limits?.maxWorkingBytes ?? options.limits?.maxWorkingBytes
+    const room = new Room(max.maxPageSteps, memory)
     const matrix = multiply([scale, 0, 0, scale, 0, 0], leaf.matrix)
     return {
       file: file.forRead(signal),
@@ -144,7 +148,7 @@ export async function openPdfPages(input: ImageInput, options: OpenOptions = {})
       try {
         return await readText(view)
       } catch (e) {
-        return recover(e, view.signal)
+        return recover(e, view.signal, view.room, view.file.budget)
       }
     },
     async draw(number: number, draw: DrawOptions = {}) {
@@ -159,11 +163,11 @@ export async function openPdfPages(input: ImageInput, options: OpenOptions = {})
         return {
           width: region.width,
           height: region.height,
-          dataset: await bands(marks, { ...region }, color, room.left, signal),
+          dataset: await bands(marks, { ...region }, color, room, signal),
           notes,
         }
       } catch (e) {
-        return recover(e, signal)
+        return recover(e, signal, room, file.budget)
       }
     },
   }

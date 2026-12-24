@@ -1,0 +1,4 @@
+{
+  "extends": "../../tsconfig.integration.json",
+  "include": ["*.ts", "../shared/format-file.ts", "../shared/test/browser.ts", "test"]
+}

@@ -52,6 +52,7 @@
     "src/blocks/index.ts",
     "src/tools.ts",
     "src/convert/index.ts",
+    "src/command/index.ts",
     "src/scientific/browser.ts",
     "src/scientific/readers/all.ts",
     "src/scientific/writers/asdf.ts",

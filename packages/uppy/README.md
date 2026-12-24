@@ -25,7 +25,8 @@ npm install @uppy/core @purejsimage/uppy
 ```
 
 Use `@uppy/core` 6.4.0 or a later 6.x release. npm installs PureJsImage
-0.24.x or 0.25.x automatically. The package includes TypeScript declarations.
+automatically. Any version from 0.24.0 up to 1.0 works. The package includes
+TypeScript declarations.
 
 ## Usage
 

@@ -1443,10 +1443,9 @@ export const parseCmykIccTransform = (profile: Uint8Array): CmykIccTransform => 
   return transform
 }
 
-const encodeLinear = (value: number, table: Uint8Array): number => {
-  const index = Math.round(Math.max(0, Math.min(1, value)) * SRGB_ENCODE_STEPS)
-  return table[index] ?? 0
-}
+const encodeLinear = (value: number, table: Uint8Array): number =>
+  table[value > 0 ? (value < 1 ? (value * SRGB_ENCODE_STEPS + 0.5) | 0 : SRGB_ENCODE_STEPS) : 0] ??
+  0
 
 export const tiffCieLabToSrgb = (lightness: number, a: number, b: number): number => {
   const fy = (lightness + 16) / 116
@@ -1468,12 +1467,11 @@ export const tiffCieLabToSrgb = (lightness: number, a: number, b: number): numbe
 }
 
 const sampleCurveLut = (curve: Float32Array, input: number): number => {
-  const position = Math.max(0, Math.min(1, input)) * (curve.length - 1)
-  const low = Math.floor(position)
-  const high = Math.min(curve.length - 1, low + 1)
-  const fraction = position - low
+  const last = curve.length - 1
+  const position = (input > 0 ? (input < 1 ? input : 1) : 0) * last
+  const low = position | 0
   const first = curve[low] ?? 0
-  return first + ((curve[high] ?? first) - first) * fraction
+  return low < last ? first + ((curve[low + 1] ?? 0) - first) * (position - low) : first
 }
 
 const applyRgbLutPixels = (
@@ -1512,10 +1510,30 @@ const applyRgbLutPixels = (
   ) {
     throw invalidInput('RGB ICC mAB transform storage is incomplete')
   }
-  const matrix = transform.matrix
+  const { clut, encode, matrix } = transform
+  const greenStep = blueGrid * 3
+  const redStep = greenStep * greenGrid
+  // Most photos repeat a third to two thirds of their colors nearby. Keep the last color of each slot.
+  const slots = width * height < 4096 ? 0 : 16_384
+  const known = new Int32Array(slots).fill(-1)
+  const results = new Int32Array(slots)
   for (let row = 0; row < height; row += 1) {
     const end = row * stride + width * channels
     for (let offset = row * stride; offset < end; offset += channels) {
+      let color = 0
+      let slot = 0
+      if (slots) {
+        color =
+          ((data[offset] ?? 0) << 16) | ((data[offset + 1] ?? 0) << 8) | (data[offset + 2] ?? 0)
+        slot = Math.imul(color, 0x9e3779b1) >>> 18
+        if (known[slot] === color) {
+          const result = results[slot] ?? 0
+          data[offset] = result >>> 16
+          data[offset + 1] = result >>> 8
+          data[offset + 2] = result
+          continue
+        }
+      }
       const redPosition = (inputRed[data[offset] ?? 0] ?? 0) * (redGrid - 1)
       const greenPosition = (inputGreen[data[offset + 1] ?? 0] ?? 0) * (greenGrid - 1)
       const bluePosition = (inputBlue[data[offset + 2] ?? 0] ?? 0) * (blueGrid - 1)
@@ -1525,22 +1543,31 @@ const applyRgbLutPixels = (
       const redFraction = redPosition - redLow
       const greenFraction = greenPosition - greenLow
       const blueFraction = bluePosition - blueLow
+      const w0 = (1 - redFraction) * (1 - greenFraction)
+      const w1 = redFraction * (1 - greenFraction)
+      const w2 = (1 - redFraction) * greenFraction
+      const w3 = redFraction * greenFraction
       let first = 0
       let second = 0
       let third = 0
-      for (let mask = 0; mask < 8; mask += 1) {
-        const useRed = mask & 1
-        const useGreen = (mask >>> 1) & 1
-        const useBlue = (mask >>> 2) & 1
-        const weight =
-          (useRed ? redFraction : 1 - redFraction) *
-          (useGreen ? greenFraction : 1 - greenFraction) *
-          (useBlue ? blueFraction : 1 - blueFraction)
-        const index =
-          (((redLow + useRed) * greenGrid + greenLow + useGreen) * blueGrid + blueLow + useBlue) * 3
-        first += (transform.clut[index] ?? 0) * weight
-        second += (transform.clut[index + 1] ?? 0) * weight
-        third += (transform.clut[index + 2] ?? 0) * weight
+      for (let step = 0; step < 2; step += 1) {
+        const weight = step ? blueFraction : 1 - blueFraction
+        if (weight === 0) continue
+        const a = ((redLow * greenGrid + greenLow) * blueGrid + blueLow + step) * 3
+        const b = a + redStep
+        const c = a + greenStep
+        const d = c + redStep
+        const wa = w0 * weight
+        const wb = w1 * weight
+        const wc = w2 * weight
+        const wd = w3 * weight
+        // Add in this order. Another one changes the last bit of some sums.
+        first = first + (clut[a] ?? 0) * wa + (clut[b] ?? 0) * wb + (clut[c] ?? 0) * wc
+        first += (clut[d] ?? 0) * wd
+        second = second + (clut[a + 1] ?? 0) * wa + (clut[b + 1] ?? 0) * wb
+        second = second + (clut[c + 1] ?? 0) * wc + (clut[d + 1] ?? 0) * wd
+        third = third + (clut[a + 2] ?? 0) * wa + (clut[b + 2] ?? 0) * wb
+        third = third + (clut[c + 2] ?? 0) * wc + (clut[d + 2] ?? 0) * wd
       }
       const middleFirst = sampleCurveLut(middleRed, first / 65_535)
       const middleSecond = sampleCurveLut(middleGreen, second / 65_535)
@@ -1594,18 +1621,16 @@ const applyRgbLutPixels = (
       const d65X = 0.9555766 * x - 0.0230393 * y + 0.0631636 * z
       const d65Y = -0.0282895 * x + 1.0099416 * y + 0.0210077 * z
       const d65Z = 0.0122982 * x - 0.020483 * y + 1.3299098 * z
-      data[offset] = encodeLinear(
-        3.2404542 * d65X - 1.5371385 * d65Y - 0.4985314 * d65Z,
-        transform.encode,
-      )
-      data[offset + 1] = encodeLinear(
-        -0.969266 * d65X + 1.8760108 * d65Y + 0.041556 * d65Z,
-        transform.encode,
-      )
-      data[offset + 2] = encodeLinear(
-        0.0556434 * d65X - 0.2040259 * d65Y + 1.0572252 * d65Z,
-        transform.encode,
-      )
+      const red = encodeLinear(3.2404542 * d65X - 1.5371385 * d65Y - 0.4985314 * d65Z, encode)
+      const green = encodeLinear(-0.969266 * d65X + 1.8760108 * d65Y + 0.041556 * d65Z, encode)
+      const blue = encodeLinear(0.0556434 * d65X - 0.2040259 * d65Y + 1.0572252 * d65Z, encode)
+      data[offset] = red
+      data[offset + 1] = green
+      data[offset + 2] = blue
+      if (slots) {
+        known[slot] = color
+        results[slot] = (red << 16) | (green << 8) | blue
+      }
     }
   }
 }
@@ -1952,21 +1977,37 @@ export const writeCmykIcc = (
   const mf = transform.magenta.fraction[magenta] ?? 0
   const yf = transform.yellow.fraction[yellow] ?? 0
   const kf = transform.black.fraction[black] ?? 0
-  const grid = transform.gridPoints
+  const { clut, gridPoints: grid } = transform
+  const yStep = grid * 3
+  const mStep = yStep * grid
+  const cStep = mStep * grid
+  // Yellow and black choose four squares of the grid. Often two or three of them have no weight.
+  const w0 = (1 - cf) * (1 - mf)
+  const w1 = cf * (1 - mf)
+  const w2 = (1 - cf) * mf
+  const w3 = cf * mf
   let first = 0
   let second = 0
   let third = 0
-  for (let mask = 0; mask < 16; mask += 1) {
-    const useC = mask & 1
-    const useM = (mask >>> 1) & 1
-    const useY = (mask >>> 2) & 1
-    const useK = (mask >>> 3) & 1
-    const weight =
-      (useC ? cf : 1 - cf) * (useM ? mf : 1 - mf) * (useY ? yf : 1 - yf) * (useK ? kf : 1 - kf)
-    const index = ((((c0 + useC) * grid + m0 + useM) * grid + y0 + useY) * grid + k0 + useK) * 3
-    first += (transform.clut[index] ?? 0) * weight
-    second += (transform.clut[index + 1] ?? 0) * weight
-    third += (transform.clut[index + 2] ?? 0) * weight
+  for (let square = 0; square < 4; square += 1) {
+    const yellowWeight = square & 1 ? yf : 1 - yf
+    const blackWeight = square & 2 ? kf : 1 - kf
+    if (yellowWeight === 0 || blackWeight === 0) continue
+    const a = c0 * cStep + m0 * mStep + (y0 + (square & 1)) * yStep + (k0 + (square >>> 1)) * 3
+    const b = a + cStep
+    const c = a + mStep
+    const d = c + cStep
+    const wa = w0 * yellowWeight * blackWeight
+    const wb = w1 * yellowWeight * blackWeight
+    const wc = w2 * yellowWeight * blackWeight
+    const wd = w3 * yellowWeight * blackWeight
+    // Add in this order. Another one changes the last bit of some sums.
+    first = first + (clut[a] ?? 0) * wa + (clut[b] ?? 0) * wb + (clut[c] ?? 0) * wc
+    first += (clut[d] ?? 0) * wd
+    second = second + (clut[a + 1] ?? 0) * wa + (clut[b + 1] ?? 0) * wb + (clut[c + 1] ?? 0) * wc
+    second += (clut[d + 1] ?? 0) * wd
+    third = third + (clut[a + 2] ?? 0) * wa + (clut[b + 2] ?? 0) * wb + (clut[c + 2] ?? 0) * wc
+    third += (clut[d + 2] ?? 0) * wd
   }
   first = outputCurve(transform, 0, first)
   second = outputCurve(transform, 1, second)

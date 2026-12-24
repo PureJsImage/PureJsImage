@@ -1,0 +1,321 @@
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { basename, join } from 'node:path'
+import { afterAll, beforeAll, expect, it } from 'vitest'
+import { answered, refused } from '../src/cli/answer.ts'
+import { textCommand } from '../src/cli/pdf.ts'
+import {
+  type CommandFiles,
+  type CommandOptions,
+  commandNames,
+  runCommand,
+} from '../src/command/index.ts'
+import { convertCommand } from '../src/convert/cli.ts'
+import { openImage } from '../src/index.ts'
+import { inspectCommand } from '../src/inspect/cli.ts'
+import { viewCommand } from '../src/view/cli.ts'
+import { twoPages } from './helpers/pdf.ts'
+import { pageFile } from './helpers/pdf-page.ts'
+import { png, sceneRaster, tiff } from './support/programs/files.ts'
+
+const { signal } = new AbortController()
+let folder = ''
+const inputs = new Map<string, Uint8Array>()
+
+/** A shell with these files. Folders are the parts of the names. */
+function shell(given: Iterable<readonly [string, Uint8Array]> = inputs) {
+  const all = new Map(given)
+  const files: CommandFiles = {
+    async stat(path) {
+      const data = all.get(path)
+      if (data) return { bytes: data.length, folder: false }
+      const inside = path.endsWith('/') ? path : `${path}/`
+      return [...all.keys()].some((name) => name.startsWith(inside))
+        ? { bytes: 0, folder: true }
+        : undefined
+    },
+    async read(path) {
+      const data = all.get(path)
+      if (!data) throw Error(`ENOENT: no such file or directory, open '${path}'`)
+      return data
+    },
+    async list(path) {
+      const names = [...all.keys()].filter((name) => name.startsWith(path))
+      return [
+        ...new Set(names.map((name) => name.slice(path.length).split('/').find(Boolean) ?? '')),
+      ]
+    },
+    async write(path, data) {
+      all.set(path, data)
+    },
+  }
+  const run = (args: readonly string[], options?: CommandOptions) =>
+    runCommand(args, files, options)
+  return { all, files, run }
+}
+
+const fixtures = join(import.meta.dirname, 'fixtures')
+const zarr = join(fixtures, 'scientific-ome-zarr/idr0062-6001240-v0.4')
+
+beforeAll(async () => {
+  folder = await mkdtemp(join(tmpdir(), 'command-'))
+  const words = pageFile(
+    '1 0 0 rg 0 0 20 20 re f BT /F 10 Tf 10 80 Td (Figure 3) Tj ET',
+    '/Font<</F<</Subtype/Type1/BaseFont/Courier>>>>',
+  )
+  for (const [name, data] of [
+    ['photo.png', png(sceneRaster('uint8', 40, 30, 3)).bytes],
+    ['numbers.tif', tiff(sceneRaster('uint16', 40, 30, 1))],
+    ['page.pdf', words],
+    ['paper.pdf', twoPages()],
+  ] as const) {
+    inputs.set(join(folder, name), data)
+    await writeFile(join(folder, name), data)
+  }
+  for (const name of ['signal.hdr', 'signal.bin']) {
+    const path = join(fixtures, 'measurement-envi', name)
+    inputs.set(path, await readFile(path))
+  }
+  for (const entry of await readdir(zarr, { recursive: true, withFileTypes: true }))
+    if (entry.isFile()) {
+      const path = join(entry.parentPath, entry.name)
+      inputs.set(path, await readFile(path))
+    }
+})
+afterAll(() => rm(folder, { recursive: true }))
+
+/** What the command line prints for the same arguments, with the name it has in another shell. */
+async function commandLine([name, ...args]: readonly string[]) {
+  const work = {
+    inspect: () => inspectCommand(args[0] ?? '', {}, signal),
+    view: () => viewCommand(args, signal),
+    text: () => textCommand(args, signal),
+    convert: () => convertCommand(args, signal),
+  }[name ?? '']
+  const named = (text: string) => text.replaceAll('npx purejsimage', 'purejsimage')
+  try {
+    const { stdout, exitCode } = answered((await work?.()) ?? '', args, basename)
+    return { stdout: named(stdout), exitCode }
+  } catch (error) {
+    const { stderr, exitCode } = refused(error, args, basename, false, 'unknown')
+    return { stdout: '', stderr: named(stderr), exitCode }
+  }
+}
+
+it('gives the answers and files of the command line', async () => {
+  const { all, run } = shell()
+  const at = (name: string) => join(folder, name)
+  await mkdir(at('out'))
+  const chosen = ['view', zarr, '--dataset', '0', '--at', 'z=118', '--channel', '1']
+  const cases: [args: string[], output?: string | undefined, exitCode?: number][] = [
+    [['inspect', at('photo.png')]],
+    [['inspect', at('paper.pdf')]],
+    [['inspect', join(fixtures, 'measurement-envi/signal.hdr')]],
+    [['inspect', zarr]],
+    [['view', at('photo.png'), '--output', at('out/photo.png')], at('out/photo.png')],
+    [['view', at('photo.png'), '--zoom', '4,4,10,8', '--output', at('out/z.jpg')], at('out/z.jpg')],
+    [['view', zarr], undefined, 2],
+    [[...chosen, '--output', at('out/zarr.png')], at('out/zarr.png')],
+    [
+      ['view', at('page.pdf'), '--fonts', 'none', '--output', at('out/page.png')],
+      at('out/page.png'),
+    ],
+    [['text', at('page.pdf'), '--fonts', 'none']],
+    [['text', at('page.pdf'), '--fonts', 'none', '--json']],
+    [['convert', at('photo.png'), at('out/a.webp'), '--width', '20'], at('out/a.webp')],
+    [['convert', at('numbers.tif'), at('out/a.npy')], at('out/a.npy')],
+    [['convert', at('numbers.tif'), at('out/a.zarr.zip')], at('out/a.zarr.zip')],
+    [['convert', zarr, at('out/a.png')], undefined, 2],
+    [['convert', at('photo.png'), at('out/a.webp')], undefined, 1],
+    [['convert', at('photo.png'), at('out/b.webp'), '--widht', '20'], undefined, 1],
+    [['view', at('paper.pdf')], undefined, 2],
+    [['view', at('missing.png')], undefined, 1],
+    [['text', at('photo.png')], undefined, 1],
+  ]
+  for (const [args, output, exitCode = 0] of cases) {
+    const theirs = await commandLine(args)
+    const ours = await run(args)
+    if (args[0] === 'inspect') {
+      // The command line suggests commands that are not here.
+      const { next: _next, message: _message, ...facts } = JSON.parse(theirs.stdout)
+      const { next, message: _said, ...found } = JSON.parse(String(ours.stdout))
+      expect(found, args.join(' ')).toEqual(facts)
+      const [name = '', ...flags] = next.map((arg: string) => (arg === 'INPUT' ? args[1] : arg))
+      const output = name === 'convert' ? [] : ['--output', 'next.png']
+      expect((await run([name, ...flags, ...output])).exitCode, next.join(' ')).toBe(0)
+      all.delete('next.png')
+      continue
+    }
+    expect(ours, args.join(' ')).toMatchObject(theirs)
+    expect(ours.exitCode, `${args.join(' ')} ${ours.stderr}`).toBe(exitCode)
+    if (output) {
+      const mine = all.get(output) ?? Buffer.of()
+      const written = await readFile(output)
+      const same = (a: Uint8Array, b: Uint8Array) => expect(Buffer.compare(a, b), output).toBe(0)
+      if (!/png|zip/u.test(output)) same(mine, written)
+      else {
+        // The bytes are packed in another way.
+        const options = { name: basename(output) }
+        const a = await openImage(mine, options).pixels()
+        const b = await openImage(written, options).pixels()
+        expect([a.width, a.height]).toEqual([b.width, b.height])
+        same(new Uint8Array(a.data.buffer), new Uint8Array(b.data.buffer))
+      }
+    }
+  }
+})
+
+it('reads piped bytes and pipes the new file on', async () => {
+  const { all, run } = shell()
+  const photo = inputs.get(join(folder, 'photo.png')) ?? Buffer.of()
+  const pdf = inputs.get(join(folder, 'page.pdf')) ?? Buffer.of()
+  const names = [...all.keys()]
+
+  const inspected = await run(['inspect', '-'], { stdin: photo })
+  expect(JSON.parse(String(inspected.stdout))).toMatchObject({ format: 'PNG' })
+  expect((await run(['text', '-'], { stdin: pdf })).stdout).toBe('Figure 3\n')
+
+  const piped = await run(['convert', '-', '-', '--format', 'webp'], { stdin: photo })
+  expect(piped.exitCode).toBe(0)
+  expect(Buffer.from(piped.stdout).subarray(8, 12).toString()).toBe('WEBP')
+  expect(piped.stderr).toBe('')
+  // Tell on the error output what the new file lost.
+  const cube = join(fixtures, 'measurement-envi/signal.hdr')
+  const lossy = await run(['convert', cube, '-', '--format', 'png', '--channel', '0'])
+  expect(Buffer.from(lossy.stdout).toString('latin1', 1, 4)).toBe('PNG')
+  expect(JSON.parse(lossy.stderr).changes).not.toHaveLength(0)
+  expect([...all.keys()]).toEqual(names)
+
+  // A page of a PDF is found by its bytes, because there is no name.
+  const viewed = await run(['view', '-'], { stdin: pdf })
+  expect(viewed.exitCode, viewed.stderr).toBe(0)
+  expect(String(viewed.stdout)).toContain('purejsimage view -')
+  expect([...all.keys()].slice(names.length)).toEqual(['stdin-view.png'])
+
+  // An open choice must not end up in the file of `> a.png`.
+  const choice = await run(['convert', zarr, '-', '--format', 'png'])
+  expect(choice).toMatchObject({ stdout: '', exitCode: 2 })
+  expect(JSON.parse(choice.stderr)).toMatchObject({ status: 'choice-needed' })
+  const missing = await run(['inspect', '-'])
+  expect(missing).toMatchObject({ stdout: '', exitCode: 1 })
+  expect(missing.stderr).toContain('cat FILE | purejsimage COMMAND -')
+})
+
+const message = ({ stderr }: { stderr: string }): string => JSON.parse(stderr).error.message
+
+it('says what there is when a command, flag or file is not there', async () => {
+  const { run } = shell()
+  const photo = join(folder, 'photo.png')
+  const page = join(folder, 'page.pdf')
+  for (const [args, text] of [
+    [[], 'Choose inspect, view, text, convert. Use purejsimage --help.'],
+    [
+      ['compare', photo, photo],
+      'This shell has no "compare". It has inspect, view, text, convert.',
+    ],
+    [['veiw', photo], 'Unknown command "veiw". Did you mean view?'],
+    [['identify', photo], 'Commands: inspect, view, text, convert.'],
+    [['inspect', photo, '--pge', '1'], 'Unknown flag --pge. Did you mean --page?'],
+    [['inspect', photo, page], 'Unexpected'],
+    [['view', photo, '--limits', 'a.json'], 'There is no --limits here.'],
+    [['text', page, '--fonts', '/usr/share/fonts'], 'There are no font folders here.'],
+    [['view', 'https://example.com/a.png'], 'This command does not use the network.'],
+    [['view', folder], 'is a folder, but not a Zarr store. Select one file.'],
+    [['convert', photo, 'a.zarr'], 'End the output name in .zarr.zip.'],
+    [['convert', photo, `${folder}/`, '--format', 'png'], 'is a folder. Choose a name'],
+  ] as const) {
+    const answer = await run(args)
+    expect(answer, args.join(' ')).toMatchObject({ stdout: '', exitCode: 1 })
+    expect(message(answer)).toContain(text)
+    expect(answer.stderr.trim()).not.toContain('\n')
+  }
+})
+
+it('lists the flags that a command takes, in a few lines', async () => {
+  const { run } = shell()
+  const list = String((await run(['--help'])).stdout)
+  expect(list.split('\n').length).toBeLessThan(9)
+  for (const name of commandNames) {
+    expect(list).toContain(`${name} `)
+    const help = String((await run([name, '--help'])).stdout)
+    expect(help.length, name).toBeLessThan(1800)
+    expect(help).not.toMatch(/URL|--fonts|--limits/u)
+    const flags = new Set(Array.from(help.matchAll(/--[a-z][a-z0-9-]*/gu), String))
+    expect(flags.size).toBeGreaterThan(0)
+    // A flag that is known fails later than at its name.
+    for (const flag of flags)
+      expect((await run([name, 'missing', 'out.png', `${flag}=1`])).stderr).not.toContain('Unknown')
+  }
+  expect((await run(['--version'])).stdout).toMatch(/^\d+\.\d+\.\d+/u)
+})
+
+it('keeps the limits of the host and ends damaged files with one line', async () => {
+  const photo = join(folder, 'photo.png')
+  const { all, files, run } = shell()
+  const small = await run(['inspect', photo], { limits: { maxInputBytes: 100 } })
+  expect(message(small)).toContain('this shell opens files up to 100 bytes')
+  const large = await run(['view', photo], { limits: { maxPixels: 100 } })
+  expect(message(large)).toContain('maxPixels (100)')
+  const full = await run(['convert', photo, 'a.png'], { limits: { maxOutputBytes: 100 } })
+  expect(message(full)).toContain('larger than 100 bytes')
+  const numbers = join(folder, 'numbers.tif')
+  const written = await run(['convert', numbers, 'a.npy'], { limits: { maxOutputBytes: 100 } })
+  expect(message(written)).toContain('larger than 100 bytes')
+  expect(all.has('a.png') || all.has('a.npy')).toBe(false)
+  await expect(run(['--help'], { limits: { maxInputBytes: -1 } })).rejects.toThrow('maxInputBytes')
+  await expect(run(['--help'], { limits: { maxOutputBytes: 0 } })).rejects.toThrow('maxOutputBytes')
+
+  for (const [name, data] of inputs) {
+    if (!name.startsWith(folder)) continue
+    const cut = Buffer.from(data.subarray(0, data.length >> 1))
+    const wrong = Buffer.from(data).fill(0xff, data.length >> 2, data.length >> 1)
+    for (const stdin of [cut, wrong])
+      for (const args of [
+        ['inspect', '-'],
+        ['view', '-', '--output', 'x.png', '--overwrite'],
+      ]) {
+        const answer = await run(args, { stdin })
+        expect([0, 1, 2]).toContain(answer.exitCode)
+        if (answer.exitCode === 1) expect(answer.stderr.trim().split('\n')).toHaveLength(1)
+      }
+  }
+
+  // The words of the system without its paths.
+  const locked: CommandFiles = {
+    ...files,
+    write: async () => {
+      throw Error("EROFS: read-only file system, open '/secret/a.png'")
+    },
+  }
+  const refusal = await runCommand(['view', photo, '--output', 'a.png'], locked)
+  expect(message(refusal)).toBe('"a.png" cannot be written: read-only file system.')
+})
+
+it('stops when it is cancelled, and touches no file after that', async () => {
+  const photo = join(folder, 'photo.png')
+  const { files } = shell()
+  const early = await runCommand(['inspect', photo], files, { signal: AbortSignal.abort() })
+  expect(early).toMatchObject({ stdout: '', exitCode: 130 })
+  const controller = new AbortController()
+  let after = 0
+  const count =
+    <A extends readonly unknown[], T>(work: (...args: A) => Promise<T>) =>
+    async (...args: A) => {
+      if (controller.signal.aborted) after++
+      return work(...args)
+    }
+  const watched: CommandFiles = {
+    stat: count(files.stat),
+    list: count(files.list),
+    write: count(files.write),
+    async read(path) {
+      const data = await files.read(path)
+      controller.abort()
+      return data
+    },
+  }
+  const { signal } = controller
+  const late = await runCommand(['view', photo], watched, { signal })
+  expect(late.exitCode).toBe(130)
+  expect(after).toBe(0)
+})

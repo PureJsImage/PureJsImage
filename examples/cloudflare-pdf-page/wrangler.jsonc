@@ -1,0 +1,8 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "pdf-page",
+  "main": "worker.ts",
+  "compatibility_date": "2026-12-08",
+  // A page took 0.2 to 4.3 s of CPU time in our tests. The Free plan stops a request after 10 ms.
+  "limits": { "cpu_ms": 30000 }
+}

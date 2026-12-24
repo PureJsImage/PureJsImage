@@ -125,6 +125,7 @@
       "node": "./dist/convert/node.js",
       "default": "./dist/convert/index.js"
     },
+    "./command": "./dist/command/index.js",
     "./blocks": {
       "types": "./dist/blocks/node.d.ts",
       "node": "./dist/blocks/node.js",
@@ -253,6 +254,8 @@
     "check": "npm run capabilities:check && npm run scientific:reader-catalog:check && npm run bench:geo:check && npm run comparison:check && npm run analysis:api:check && npm run size:check && npm run package-metrics:check && npm run documentation:check && npm run docs:build && npm run docs:examples && npm run typecheck && npm run package:types && npm run profile:example:check && npm run platform:example:check && npm run browser:check && npm run lint && npm run format:check && npm test",
     "check:full": "npm run check && npm run test:slow",
     "release:prepare": "node scripts/prepare-release.ts",
+    "release:status": "npm run build && npm run integrations:pack && node scripts/release-packages.ts",
+    "release:stage": "npm run release:status -- --stage",
     "compare:release": "node scripts/compare-release.ts",
     "build": "npm run measurement:build-id:check && node scripts/clean-dist.ts && tsc -p tsconfig.build.json && node scripts/join-modules.ts && node scripts/copy-wasm-artifacts.ts && node scripts/prepare-cli.ts && node scripts/build-cdn.ts && node scripts/stage-package.ts",
     "browser:check": "tsc -p tsconfig.browser.json && node scripts/check-browser-build.ts",
@@ -500,6 +503,9 @@
     },
     "image-js": {
       "skia-canvas": "0.0.0"
+    },
+    "@purejsimage/just-bash": {
+      "purejsimage": "0.30.0"
     }
   },
   "devDependencies": {

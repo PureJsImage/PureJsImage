@@ -675,18 +675,23 @@ fn finish_entropy(scratch: &mut Scratch) -> Result<(), u32> {
     if scratch.state.entropy_ended {
         return Ok(());
     }
-    while scratch.state.input_offset < scratch.state.input_length {
+    let mut end = scratch.state.input_length;
+    let mut padding_start = None;
+    let mut first_interval = None;
+    let mut expected = 0xd0 + (scratch.state.restart_index & 7);
+    while scratch.state.input_offset < end {
+        let prefix = scratch.state.input_offset;
         if input_byte(scratch, scratch.state.input_offset)? != 0xff {
             scratch.state.input_offset += 1;
             continue;
         }
         scratch.state.input_offset += 1;
-        while scratch.state.input_offset < scratch.state.input_length
+        while scratch.state.input_offset < end
             && input_byte(scratch, scratch.state.input_offset)? == 0xff
         {
             scratch.state.input_offset += 1;
         }
-        if scratch.state.input_offset >= scratch.state.input_length {
+        if scratch.state.input_offset >= end {
             // Keep the marker prefix when its code lies in the next window.
             scratch.state.input_offset -= 1;
             break;
@@ -696,9 +701,49 @@ fn finish_entropy(scratch: &mut Scratch) -> Result<(), u32> {
         if marker == 0 {
             continue;
         }
+        if let Some(start) = padding_start {
+            let length = prefix - start;
+            if let Some((first, size)) = first_interval {
+                if length != size || length == 0 {
+                    return Err(ERROR_ENTROPY);
+                }
+                for i in 0..length {
+                    if input_byte(scratch, first + i)? != input_byte(scratch, start + i)? {
+                        return Err(ERROR_ENTROPY);
+                    }
+                }
+            } else {
+                if (length == 0) != (marker == 0xd9) {
+                    return Err(ERROR_ENTROPY);
+                }
+                first_interval = Some((start, length));
+            }
+        }
         if marker == 0xd9 {
             return Ok(());
         }
+        if marker != expected
+            || scratch.state.restart_interval == 0
+            || scratch.state.decoded_mcus != scratch.state.next_restart_mcu
+        {
+            return Err(ERROR_ENTROPY);
+        }
+        if padding_start.is_none() {
+            if !scratch.state.tolerant_decoding {
+                return Err(ERROR_ENTROPY);
+            }
+            // Keep the RST prefix and read at most one page, including the marker.
+            let start = scratch.state.input_offset - 2;
+            if !scratch.state.final_window && end - start < PAGE_BYTES {
+                scratch.state.input_offset = start;
+                return Err(STATUS_NEED_INPUT);
+            }
+            end = end.min(start + PAGE_BYTES);
+        }
+        padding_start = Some(scratch.state.input_offset);
+        expected = 0xd0 + ((expected + 1) & 7);
+    }
+    if padding_start.is_some() {
         return Err(ERROR_ENTROPY);
     }
     Err(if scratch.state.final_window {

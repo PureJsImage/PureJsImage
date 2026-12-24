@@ -228,7 +228,9 @@ const usage = {
 } as const satisfies Record<string, Usage>
 export type Command = keyof typeof usage
 
-const isCommand = (name: string): name is Command => Object.hasOwn(usage, name)
+export const usageOf = (command: Command): Usage => usage[command]
+
+export const isCommand = (name: string): name is Command => Object.hasOwn(usage, name)
 
 /** The command that was asked for. */
 export function commandOf(name = ''): Command {
@@ -283,7 +285,7 @@ export const commandList = () => ({
 
 /** `purejsimage COMMAND --help`. */
 export function commandHelp(command: Command) {
-  const { commands, examples, result, about = [] }: Usage = usage[command]
+  const { commands, examples, result, about = [] } = usageOf(command)
   return {
     schemaVersion: 1,
     commands,

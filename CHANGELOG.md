@@ -13,11 +13,23 @@ All notable changes to PureJsImage are documented in this file.
 - Let agents look at TIFF, PDF, PSD and scientific files with [@purejsimage/pi](packages/pi/README.md) for the Pi coding agent and
   [@purejsimage/ai-sdk](packages/ai-sdk/README.md) for the Vercel AI SDK. Each package installs separately. The core still has
   no dependencies.
+- Give agents in a [just-bash](https://github.com/vercel-labs/just-bash) sandbox the command `purejsimage` with
+  [@purejsimage/just-bash](packages/just-bash/README.md). `runCommand` from `purejsimage/command` runs `inspect`, `view`, `text`
+  and `convert` on the files of any other shell, also in browsers.
+- Convert pages, images, layers and frames with one small package for each format: [@purejsimage/pdf](packages/pdf/README.md),
+  [@purejsimage/tiff](packages/tiff/README.md), [@purejsimage/psd](packages/psd/README.md) and
+  [@purejsimage/dicom](packages/dicom/README.md). They work in Node.js and browsers.
 - [Install PureJsImage in an agent sandbox](docs/offline-install.md) that has no network later. A script checks the version and
-  the hash, and there are files for Docker, Dev Containers, Copilot, Claude Code, Codex, Daytona and E2B.
+  the hash, and there are files for Docker, Dev Containers, Copilot, Claude Code, Codex, Vercel, Daytona and E2B.
+- A guide and a tested example that [draw a PDF page in a Cloudflare Worker](docs/cloudflare-pdf-page.md), with the memory and
+  CPU time of public files. Some large maps need more memory than a Worker has.
+- Raise the work limit of a PDF page with [`limits.maxPageSteps`](docs/draw-pdf-pages.md#large-maps). The error names the
+  limit that was reached.
 
 ### Changed
 
+- PDF pages draw faster, most of all pages with color profiles, printing inks, gradients, transparent groups and scans.
+- Dense PDF drawings and large one-bit scans that stopped at a fixed limit now draw.
 - The [examples](examples) use version 0.30.0. In Vite, a Web Worker that imports PureJsImage needs `worker: { format: 'es' }` for
   `vite build`. The [React example](examples/react-upload/vite.config.ts) shows the settings.
 
@@ -30,6 +42,11 @@ All notable changes to PureJsImage are documented in this file.
 - The note about a clip on a PDF page appears only when the clip can hide a word, and it names the word.
 - PDF pages draw the right glyphs of a symbolic TrueType font that counts its character codes from 1. A space or a digit could show
   another letter.
+- A damaged color profile or damaged compressed data in a PDF no longer stops the page. The rest is drawn, and
+  a [note](docs/draw-pdf-pages.md#check-what-changed) names the place.
+- JPEG pictures in PDFs now draw when their restart markers have wrong numbers or when rows repeat after the last one.
+- Tolerant JPEG decoding now skips up to 64 KiB of repeated restart intervals after the last row.
+- JPEG 2000 pictures now decode when an empty packet comes before a block first appears in a later quality layer.
 - PDF pages show and read visible layers when the file stores their view state in a separate object.
 - JPEG pictures in PDFs use the color space set by the PDF. A second profile inside the JPEG could change the colors.
 - PDF pages no longer lose letters or draw the wrong ones when a TrueType character map ends with a zero delta on U+FFFF.

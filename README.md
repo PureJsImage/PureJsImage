@@ -426,6 +426,11 @@ Each [integration](https://purejsimage.com/integrations/) installs PureJsImage a
 | [Astro · Serve thumbnails](https://purejsimage.com/integrations/astro/) | `npm install astro @astrojs/node @purejsimage/astro` |
 | [Pi · Look at TIFF and PDF](https://purejsimage.com/integrations/pi/) | `pi install npm:@purejsimage/pi` |
 | [AI SDK · Look at TIFF and PDF](https://purejsimage.com/integrations/ai-sdk/) | `npm install ai @purejsimage/ai-sdk` |
+| [just-bash · Open TIFF and PDF](https://purejsimage.com/integrations/just-bash/) | `npm install just-bash @purejsimage/just-bash` |
+| [PDF · Pages to PNG or JPEG](https://purejsimage.com/integrations/pdf/) | `npm install @purejsimage/pdf` |
+| [TIFF · Pages to PNG, and values](https://purejsimage.com/integrations/tiff/) | `npm install @purejsimage/tiff` |
+| [PSD · Picture and layers to PNG](https://purejsimage.com/integrations/psd/) | `npm install @purejsimage/psd` |
+| [DICOM · Frames to PNG](https://purejsimage.com/integrations/dicom/) | `npm install @purejsimage/dicom` |
 
 ## Compared with other libraries
 

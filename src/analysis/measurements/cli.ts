@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+import { basename } from 'node:path'
+import { answered, refused } from '../../cli/answer.ts'
 import { commandArguments } from '../../cli/arguments.ts'
 import {
   commandHelp,
@@ -8,14 +10,8 @@ import {
   programFirst,
   runsProgram,
 } from '../../cli/help.ts'
-import { ImageError, invalidInput, unsupportedOperation } from '../../errors.ts'
-import {
-  cliMessage,
-  inputArgument,
-  inspectCommand,
-  isHttpInput,
-  typedPath,
-} from '../../inspect/cli.ts'
+import { invalidInput, unsupportedOperation } from '../../errors.ts'
+import { inputArgument, inspectCommand, isHttpInput } from '../../inspect/cli.ts'
 import { measurementBuild } from './build-id.generated.ts'
 import type { MeasurementSession } from './index.ts'
 import { measurementJson } from './request.ts'
@@ -215,43 +211,15 @@ process.once('SIGINT', stop)
 process.once('SIGTERM', stop)
 try {
   const answer = await command(args, cancellation.signal)
-  const result =
-    typeof answer !== 'string' && 'message' in answer && typeof answer.message === 'string'
-      ? { ...answer, message: typedPath(answer.message, args) }
-      : answer
-  const json =
-    typeof result === 'string'
-      ? result
-      : 'commands' in result || 'purpose' in result || 'picture' in result
-        ? JSON.stringify(result, null, 2)
-        : 'answer' in result || 'entries' in result || 'report' in result || 'choices' in result
-          ? JSON.stringify(result)
-          : measurementJson(result)
-  if (json) process.stdout.write(`${json}\n`)
-  if (typeof result !== 'string') {
-    if ('verified' in result && result.verified === false) process.exitCode = 1
-    // A registered measurement may successfully report MISSING_ALIGNMENT.
-    if ('status' in result && 'code' in result && result.status !== 'open') process.exitCode = 2
-    if ('exitCode' in result) process.exitCode = result.exitCode
-  }
+  const { stdout, exitCode } = answered(answer, args, basename)
+  if (stdout) process.stdout.write(stdout)
+  if (exitCode) process.exitCode = exitCode
 } catch (error) {
-  const aborted = cancellation.signal.aborted
-  const code: string = aborted ? 'ABORTED' : error instanceof ImageError ? error.code : 'IO_ERROR'
-  const message = aborted
-    ? 'Measurement cancelled'
-    : error instanceof ImageError
-      ? // The message of a step names its parameters, and these are no flags.
-        error.name === 'StepError'
-        ? error.message
-        : typedPath(cliMessage(error.message), args)
-      : 'Cannot read or write the requested files'
-  // Node filesystem exceptions include absolute paths. Do not dump the exception,
-  // the command line, a stack or an unbounded user-supplied string.
-  process.stderr.write(
-    `${JSON.stringify({ schemaVersion: 1, error: { code, message: message.slice(0, 4096) } })}\n`,
-  )
-  // A step that checks a result failed, so no file was written.
-  process.exitCode = aborted ? 130 : code === 'EXPECT_FAILED' ? 3 : 1
+  const { aborted } = cancellation.signal
+  const unknown = 'Cannot read or write the requested files'
+  const { stderr, exitCode } = refused(error, args, basename, aborted, unknown)
+  process.stderr.write(stderr)
+  process.exitCode = exitCode
 } finally {
   process.off('SIGINT', stop)
   process.off('SIGTERM', stop)

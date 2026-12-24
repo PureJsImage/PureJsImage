@@ -7,6 +7,7 @@ import e2b from '../../../../sandboxes/e2b/template.ts?raw'
 import copilot from '../../../../sandboxes/github-copilot/copilot-setup-steps.yml?raw'
 import install from '../../../../sandboxes/install.sh?raw'
 import installUrl from '../../../../sandboxes/install.sh?url&no-inline'
+import vercel from '../../../../sandboxes/vercel/Dockerfile?raw'
 import RecipeCode from '../../components/RecipeCode.astro'
 import SiteLayout from '../../layouts/SiteLayout.astro'
 
@@ -23,7 +24,7 @@ const folder = 'https://github.com/PureJsImage/PureJsImage/tree/main/sandboxes'
 ---
 <SiteLayout
   title="Install PureJsImage in an agent sandbox without a network"
-  description="Put the purejsimage command into a Docker image, dev container, Claude Code, Codex, Copilot, E2B or Daytona sandbox. Check the hash, then work offline."
+  description="Put the purejsimage command into a Docker image, dev container, Claude Code, Codex, Copilot, Vercel, E2B or Daytona sandbox. Check the hash, then work offline."
   canonical="https://purejsimage.com/guides/offline-install/"
   current="guides/"
 >
@@ -81,6 +82,7 @@ const folder = 'https://github.com/PureJsImage/PureJsImage/tree/main/sandboxes'
               <tr><td><a href="https://code.claude.com/docs/en/cloud-environments">Claude Code on the web</a></td><td>22</td><td>The setup script</td><td>Not run in a cloud session</td></tr>
               <tr><td><a href="https://learn.chatgpt.com/docs/environments/cloud-environment">Codex cloud</a></td><td>22 by default</td><td>The setup script</td><td>Not run in a Codex environment</td></tr>
               <tr><td><a href="https://www.daytona.io/docs/snapshots/">Daytona</a></td><td>24.22.1 in <code>daytonaio/sandbox:0.11.0</code></td><td>The script that the Dockerfile runs</td><td>No snapshot was made.</td></tr>
+              <tr><td><a href="https://vercel.com/docs/sandbox/concepts/images">Vercel Sandbox</a></td><td>22, 24 or 26 in their Node.js images</td><td>The install step, with the user and the folders that Vercel describes</td><td>The image was not built.</td></tr>
               <tr><td><a href="https://docs.e2b.dev/template/quickstart">E2B</a></td><td>20.9.0 in the default image, which is too old. The template uses 22.</td><td>The types and the Dockerfile that the E2B SDK makes</td><td>No template was built.</td></tr>
             </tbody>
           </table></div>
@@ -105,6 +107,10 @@ const folder = 'https://github.com/PureJsImage/PureJsImage/tree/main/sandboxes'
           <details>
             <summary>Codex cloud</summary>
             <RecipeCode id="offline-codex" label="Setup script" code={codexCloud} />
+          </details>
+          <details>
+            <summary>Vercel Sandbox</summary>
+            <RecipeCode id="offline-vercel" label="Dockerfile" code={vercel} />
           </details>
           <details>
             <summary>E2B</summary>
