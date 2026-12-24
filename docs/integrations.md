@@ -326,7 +326,7 @@ npmjs.com does. Then allow the workflow for each package that does not have it y
 and can skip it for five minutes:
 
 ```sh
-for name in purejsimage @purejsimage/{ai-sdk,astro,express,jimp-webp,node-red,pi,uppy,vite,webpack}; do
+for name in purejsimage @purejsimage/{ai-sdk,astro,dicom,express,jimp-webp,node-red,pdf,pi,psd,tiff,uppy,vite,webpack}; do
   npm trust github "$name" --file release.yml --repo PureJsImage/PureJsImage --env npm --allow-stage-publish --yes
   sleep 2
 done
