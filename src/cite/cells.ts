@@ -209,7 +209,11 @@ function spaced(piece: readonly Placed[]): { readonly inside: number; readonly a
     return before ? (word.x - before.x - before.width) / word.height : 0
   })
   // The gaps of columns are among them when this is no running text.
-  const usual = gaps.sort((a, b) => a - b)[gaps.length >> 2] ?? 0
+  gaps.sort((a, b) => a - b)
+  const usual = gaps[gaps.length >> 2] ?? 0
+  // Wide spaces of running text are as wide as each other. Those between headings are not.
+  if (usual > 0.5 && (gaps[(3 * gaps.length) >> 2] ?? 0) > 1.2 * usual)
+    return { inside: wordGap, after: wordGap }
   const inside = Math.max(wordGap, 1.8 * usual)
   return { inside, after: 1.6 * inside }
 }
