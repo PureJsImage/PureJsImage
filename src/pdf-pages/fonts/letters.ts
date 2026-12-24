@@ -1,7 +1,7 @@
 import type { Outline } from '../../text/outlines.ts'
 import type { PageFont, PageGlyph } from '../font.ts'
 import { Room } from '../path.ts'
-import { agrees, bits, capital, digit, known, looksLikeSign } from './looks.ts'
+import { agrees, bits, boxAgrees, capital, digit, known, looksLikeSign } from './looks.ts'
 import { family as plainName } from './metrics.ts'
 import { symbolText } from './names.ts'
 import { alphabets, arial, type Family, families, highest, type Order, shifted } from './orders.ts'
@@ -49,7 +49,7 @@ function outlines({ face, composite, mapping, used }: Inside, room: Room): Entri
   const entries = new Map<number, Entry>()
   const add = (key: number, id = 0) => {
     if (id && face && id < face.count)
-      entries.set(key, { numbers: [id, key], shape: () => shape(id) })
+      entries.set(key, { numbers: id === key ? [id] : [id, key], shape: () => shape(id) })
   }
   const last = Math.min(highest, face?.count ?? 0)
   if (!composite) {
@@ -106,75 +106,76 @@ function derive(
   const limits = face ? [0.5, 0.9] : []
   const rules: Rule[] = []
   let family: Family | undefined
+  // The glyph with each number, for each kind of number.
+  const places = [0, 1, 2].map((by) => {
+    const place = new Map<number, Entry>()
+    for (const entry of entries.values()) {
+      const n = entry.numbers[by]
+      if (n !== undefined && !place.has(n)) place.set(n, entry)
+    }
+    return place
+  })
   /** Keep the order that explains the most glyphs. At an unknown place, its letters must differ. */
-  function choose(
-    orders: readonly Family[],
-    list: readonly Entry[],
-    least: number,
-    share: number,
-    anywhere = false,
-  ) {
+  function choose(orders: readonly Family[], least: number, share: number, anywhere = false) {
     let best: Rule | undefined
-    for (let by = 0; by < 3; by++) {
-      // A glyph that cannot be drawn is no gap.
-      const visible = new Set(
-        list.map(({ numbers, shape }) => (shape() === blank ? 0 : numbers[by])),
-      )
+    for (const [by, place] of places.entries())
       for (const order of orders) {
         const pairs: [Shape, string][] = []
-        for (const { numbers, shape } of list) {
-          const c = order.letters(numbers[by] ?? Number.NaN)
-          const drawn = c && c < '\x7f' && shape()
-          if (drawn && plain(drawn)) pairs.push([drawn, c])
-        }
-        if (!pairs.length) continue
-        const scale = capital(pairs, ...limits)
-        let value = 0,
-          wrong = 0
-        // Only one digit has the form of an 8, so its test against the other digits proves nothing.
-        for (const [drawn, c] of pairs)
-          if (fits(drawn, c, scale))
-            value += bits(drawn, scale, anywhere ? c : '') + (/[0-79]/.test(c) ? 2 : 0)
-          else wrong++
-        value -= 6 * wrong
-        if (value < least || wrong > pairs.length * share || (best && value <= best.value)) continue
         // A program can close the gaps of the letters that it leaves out. Then all later letters
         // are wrong. A gap shows that it does not. Without a gap, the order must be complete.
         let gaps = 0,
+          open = 0,
           end = ''
-        for (let n = 1, open = 0; n < highest; n++) {
+        for (let n = Math.max(1, order.from); n <= order.to; n++) {
           const c = order.letters(n)
-          if (!c || c > '\x7f') continue
-          if (visible.has(n)) {
-            // At an unknown place, the numbers before the first letter can belong to other signs.
-            if (end || !anywhere) gaps += open
-            open = 0
-            end = c
-          } else open++
+          if (!c || c > '\x7e') continue
+          const entry = place.get(n),
+            drawn = entry?.shape()
+          if (!entry || drawn === blank) {
+            open++
+            continue
+          }
+          // At an unknown place, the numbers before the first letter can belong to other signs.
+          if (end || !anywhere) gaps += open
+          open = 0
+          end = c
+          // A glyph that cannot be drawn is no gap.
+          if (drawn) pairs.push([drawn, c])
         }
-        if (gaps < 2 && (gaps ? wrong : wrong > 1 || !/[~Zz9]/.test(end))) continue
+        if (!pairs.length || (!gaps && !/[~Zz9]/.test(end))) continue
+        const scale = capital(pairs, ...limits)
+        const most = gaps > 1 ? pairs.length * share : Math.min(gaps ? 0 : 1, pairs.length * share)
+        let value = 0,
+          wrong = 0
+        for (const [drawn, c] of pairs) if (!boxAgrees(drawn, c, scale)) wrong++
+        if (wrong > most) continue
+        wrong = 0
+        // Only one digit has the form of an 8, so its test against the other digits proves nothing.
+        for (const [drawn, c] of pairs) {
+          if (fits(drawn, c, scale))
+            value += bits(drawn, scale, anywhere ? c : '') + (/[0-79]/.test(c) ? 2 : 0)
+          else if (++wrong > most) break
+        }
+        value -= 6 * wrong
+        if (value < least || wrong > most || (best && value <= best.value)) continue
         best = { by, letters: order.letters, scale, value }
         family = order
       }
-    }
     if (best) rules.push(best)
     return best
   }
-  const list = [...entries.values()]
   // An order that another font of the page has proven needs fewer letters.
   if (
-    !choose(families, list, certain, 1 / 12) &&
-    !choose([...trusted], list, 5, 0) &&
-    !choose(shifted, list, 20, 1 / 12, true)
-  ) {
-    const drawn = list.filter(({ shape }) => plain(shape()))
-    for (const runs of alphabets) choose(runs, drawn, 22, 0, true)
-  }
+    !choose(families, certain, 1 / 12) &&
+    !choose([...trusted], 5, 0) &&
+    !choose(shifted, 20, 1 / 12, true)
+  )
+    for (const runs of alphabets) choose(runs, 22, 0, true)
   const { by, scale } = rules[0] ?? { by: 0, scale: 0 }
   // Signs come in more than one order. Two signs must agree and none may disagree.
   const above = (family?.signs ?? []).filter((order) => {
     let right = order === arial && /arial|timesnewroman/i.test(font.label ?? '') ? 2 : 0
-    for (const { numbers, shape } of list) {
+    for (const { numbers, shape } of entries.values()) {
       const c = order(numbers[by] ?? Number.NaN)
       const drawn = c && looksLikeSign(c) && shape()
       if (!drawn || !plain(drawn)) continue

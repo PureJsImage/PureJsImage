@@ -92,21 +92,16 @@ export const known = (c: string) => byLetter.has(c)
 export const looksLikeSign = (c: string) =>
   c > '\x7f' && byLetter.has(c) && (!/\p{L}/u.test(c) || /[ﬁﬂ]/.test(c))
 
-function fits(look: Look, shape: Shape, scale: number) {
-  const [, forms, low, bottom, short, top, narrow = 0, wide = Infinity] = look
+function boxFits(look: Look, shape: Shape, scale: number) {
+  const [, , low, bottom, short, top, narrow = 0, wide = Infinity] = look
   const b = shape.bottom / scale,
     t = shape.top / scale,
     w = (shape.right - shape.left) / scale
-  return (
-    b >= low &&
-    b <= bottom &&
-    t >= short &&
-    t <= top &&
-    w >= narrow &&
-    w <= wide &&
-    forms.includes(shape.form)
-  )
+  return b >= low && b <= bottom && t >= short && t <= top && w >= narrow && w <= wide
 }
+// The form needs a picture of the glyph. The box does not.
+const fits = (look: Look, shape: Shape, scale: number) =>
+  boxFits(look, shape, scale) && look[1].includes(shape.form)
 
 /** The height of a capital H that suits most of the pairs. */
 export function capital(pairs: readonly (readonly [Shape, string])[], low = 0, high = Infinity) {
@@ -132,6 +127,11 @@ export function capital(pairs: readonly (readonly [Shape, string])[], low = 0, h
     }
   }
   return (from + to) / 2
+}
+/** A quick test before `agrees`. */
+export function boxAgrees(shape: Shape, c: string, scale: number) {
+  const look = byLetter.get(c)
+  return look && boxFits(look, shape, scale)
 }
 export function agrees(shape: Shape, c: string, scale: number) {
   const look = byLetter.get(c)

@@ -5,6 +5,9 @@ export type Order = (n: number) => string | undefined
 export interface Family {
   /** The printable ASCII letters. */
   readonly letters: Order
+  /** The first and last number of these letters. */
+  readonly from: number
+  readonly to: number
   /** Signs and accents follow in more than one order. */
   readonly signs: readonly Order[]
 }
@@ -43,17 +46,22 @@ const tex: Order = (n) => {
 /** Orders that fonts keep when a program copies only some of their glyphs. */
 export const families: readonly Family[] = [
   // Microsoft TrueType fonts and their relatives. The space is glyph 3.
-  { letters: ascii(29), signs: [arial, macintosh, latin] },
+  { letters: ascii(29), from: 4, to: 97, signs: [arial, macintosh, latin] },
   // Adobe fonts and the Adobe character collections. The space is glyph 1.
-  { letters: ascii(31), signs: [(n) => unicode(sids[n] ?? '')] },
-  { letters: coded, signs: [coded] },
-  { letters: tex, signs: [tex] },
-  { letters: calibri, signs: [calibri] },
+  { letters: ascii(31), from: 2, to: 95, signs: [(n) => unicode(sids[n] ?? '')] },
+  { letters: coded, from: 33, to: 126, signs: [coded] },
+  { letters: tex, from: 33, to: 126, signs: [tex] },
+  { letters: calibri, from: 4, to: 1094, signs: [calibri] },
 ]
 /** Any other place where the whole of ASCII can start. Some old programs count backwards. */
 export const shifted: readonly Family[] = [
-  ...Array.from({ length: 150 }, (_, i) => ({ letters: ascii(i - 60), signs: [] })),
-  { letters: (n) => ascii(288 - 2 * n)(n), signs: [] },
+  ...Array.from({ length: 150 }, (_, i) => ({
+    letters: ascii(i - 60),
+    from: 93 - i,
+    to: 186 - i,
+    signs: [],
+  })),
+  { letters: (n) => ascii(288 - 2 * n)(n), from: 162, to: 255, signs: [] },
 ]
 export const highest = 1400
 /** Capital letters, small letters or digits in a row, anywhere in the font. */
@@ -62,11 +70,10 @@ export const alphabets: readonly (readonly Family[])[] = [
   [97, 122],
   [48, 57],
 ].map(([first = 0, last = 0]) =>
-  Array.from({ length: highest + last - first }, (_, i) => ({
-    letters: (n: number) => {
-      const code = first + n - highest + i
-      return code >= first && code <= last ? String.fromCharCode(code) : undefined
-    },
+  Array.from({ length: highest }, (_, i) => ({
+    letters: (n: number) => String.fromCharCode(first + n - i - 1),
+    from: i + 1,
+    to: i + 1 + last - first,
     signs: [],
   })),
 )

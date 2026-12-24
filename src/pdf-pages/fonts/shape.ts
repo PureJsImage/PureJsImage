@@ -79,24 +79,62 @@ export function measure(mask: Uint8Array, { left, right, bottom, top }: Box): Sh
 }
 
 let scanner: Scanner | undefined
+/** The box is cheap. The picture inside is only made when a letter could have this box. */
+class Drawn implements Shape {
+  private readonly outline: Outline
+  private readonly room: Room
+  private seen: Shape | undefined
+  readonly left: number
+  readonly right: number
+  readonly bottom: number
+  readonly top: number
+  constructor(outline: Outline, room: Room, box: Box) {
+    this.outline = outline
+    this.room = room
+    this.left = box.left
+    this.right = box.right
+    this.bottom = box.bottom
+    this.top = box.top
+  }
+  get form() {
+    return this.look().form
+  }
+  get ink() {
+    return this.look().ink
+  }
+  private look() {
+    this.seen ??= this.picture()
+    return this.seen
+  }
+  private picture() {
+    const { left, right, bottom, top } = this
+    const room = this.room
+    const x = width / (right - left),
+      y = height / (top - bottom)
+    const mask = new Uint8Array(width * height)
+    try {
+      // The room also limits how many glyphs one page can compare.
+      room.take(width * height)
+      scanner ??= new Scanner(width, height)
+      scanner.work = 1 << 24
+      scanner.scan(
+        glyphPath(this.outline, [x, 0, 0, -y, -left * x, top * y], 0.25, room).fill(room),
+        { x: 0, y: 0, width, height },
+        mask,
+      )
+    } catch {
+      // One damaged glyph does not stop the others. An empty picture is like no letter.
+      mask.fill(0)
+    }
+    return measure(mask, this)
+  }
+}
 export function shapeOf(outline: Outline, room: Room): Shape | undefined {
   if (!outline.length) return blank
+  // The page goes down, the font goes up.
   const { left, right, top, bottom } = glyphPath(outline, [1, 0, 0, 1, 0, 0], 0.01, room).fill(room)
   // The space of some fonts is a single point.
   if (right - left <= 1e-3 || bottom - top <= 1e-3) return blank
   if (!(right - left < 50 && bottom - top < 50)) return
-  const x = width / (right - left),
-    y = height / (bottom - top)
-  // The room also limits how many glyphs one page can compare.
-  room.take(width * height)
-  const mask = new Uint8Array(width * height)
-  scanner ??= new Scanner(width, height)
-  scanner.work = 1 << 24
-  scanner.scan(
-    glyphPath(outline, [x, 0, 0, -y, -left * x, bottom * y], 0.25, room).fill(room),
-    { x: 0, y: 0, width, height },
-    mask,
-  )
-  // The page goes down, the font goes up.
-  return measure(mask, { left, right, bottom: top, top: bottom })
+  return new Drawn(outline, room, { left, right, bottom: top, top: bottom })
 }
