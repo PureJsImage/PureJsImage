@@ -26,7 +26,7 @@ The [webpack](../packages/webpack/) and [Vite](../packages/vite/) plugins both
 compile [the JPEG size check](../packages/shared/jpeg-budget.ts) into their
 own tarballs. It uses the public core API. Keep the limits and metadata
 rules in that file so the two hosts agree. When the encoder changes, check
-the Vite filename revision and the Astro service’s cache version.
+the Astro service’s cache version.
 
 The [Astro service](../packages/astro/) uses local imports. Its consumer test
 prerenders a static page, then starts the built server with native addons
@@ -154,16 +154,30 @@ before adding external packages.
 
 ### Core compatibility
 
-Start with `^0.24.0`. This accepts fixes through 0.24.x. For a new minor,
-test the oldest and latest supported patches as well as the proposed local
-tarball. Keep the existing range until the tests pass. To include another
-tested minor, use a union such as `^0.24.0 || ^0.25.0`. Raise a minimum
-only if the integration needs an API or fix that earlier versions lack.
-Record any dropped versions. An existing release can continue to use 0.24.x
-without an integration release. The registry check reports a difference
-between the resolved version and npm's latest release. The local check uses
-an npm override in the temporary consumer so a new core minor can be tested
-before changing any published dependency ranges.
+Every package accepts `>=0.24.0 <1.0.0`. A caret range such as `^0.30.0`
+stops before the next minor of a 0.x version. Core has released only minors,
+so each release locked the integrations out until they got a new version too.
+The open range lets npm keep one copy of core without a new integration release.
+
+The cost is that a breaking core release reaches the published integrations
+at once, except where a lockfile holds the old version. So test first:
+
+- CI runs `npm run integrations:check` when a pull request changes core code
+  that they use. It installs all seven with the local core and runs their hosts.
+  Run it before every core release too.
+- If it fails, fix core so that the old call keeps working. Changing only the
+  integration does not help people who have its published version.
+- The registry check fails when an integration does not get the newest core
+  from npm.
+
+Raise the minimum only when an integration needs an API or fix that earlier
+versions lack, and record any dropped versions. Test the oldest version after
+changing which core API an integration calls. Set a new upper limit when core
+reaches 1.0.
+
+The Vite plugin puts the core version in its filename hash. Astro cannot read
+it in a bundled server, so raise the default `cacheVersion` when the JPEG
+output changes.
 
 On December 24, 2026, the consumer tests of all seven packages passed with
 0.24.0, 0.25.0, 0.26.0, 0.27.0, 0.28.0, 0.29.0 and 0.30.0 from npm.

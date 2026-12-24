@@ -24,7 +24,7 @@
 npm install -D webpack @purejsimage/webpack
 ```
 
-npm installs PureJsImage 0.24.x or 0.25.x automatically.
+npm installs PureJsImage automatically. Any version from 0.24.0 up to 1.0 works.
 
 ## Usage
 
