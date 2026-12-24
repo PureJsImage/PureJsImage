@@ -207,7 +207,11 @@ describe('sheet of a match', () => {
     expect(places).toHaveLength(2)
     if (!sheet) throw new Error('Expected a sheet')
     await pixelsOf(sheet)
-    await expect(findCopies(files, { sheet: true })).rejects.toThrow('together with "of"')
+    // Without a question the sheet shows the groups.
+    const grouped = await findCopies(files, { sheet: true })
+    expect(grouped.groups).toHaveLength(1)
+    if (!grouped.sheet) throw new Error('Expected a sheet')
+    await pixelsOf(grouped.sheet)
   })
 
   it('says when it leaves out places', async () => {
