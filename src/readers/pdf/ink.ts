@@ -40,13 +40,28 @@ export function ink(c: number, m: number, y: number, k: number, out: Uint8Array,
 
 /** Rows of 8-bit inks. `levels` has 256 values from 0 to 1 for each ink. */
 export function inkRows(data: Uint8Array, levels: Float64Array, out: Uint8Array) {
-  for (let i = 0, p = 0; p < out.length; i += 4, p += 3)
+  let last = -1
+  for (let i = 0, p = 0; p < out.length; i += 4, p += 3) {
+    const c = data[i] ?? 0,
+      m = data[i + 1] ?? 0,
+      y = data[i + 2] ?? 0,
+      k = data[i + 3] ?? 0
+    // Paper and solid areas repeat the color of the pixel before.
+    const next = (c << 24) | (m << 16) | (y << 8) | k
+    if (next === last && p) {
+      out[p] = Number(out[p - 3])
+      out[p + 1] = Number(out[p - 2])
+      out[p + 2] = Number(out[p - 1])
+      continue
+    }
+    last = next
     ink(
-      levels[data[i] ?? 0] ?? 0,
-      levels[256 + (data[i + 1] ?? 0)] ?? 0,
-      levels[512 + (data[i + 2] ?? 0)] ?? 0,
-      levels[768 + (data[i + 3] ?? 0)] ?? 0,
+      Number(levels[c]),
+      Number(levels[256 + m]),
+      Number(levels[512 + y]),
+      Number(levels[768 + k]),
       out,
       p,
     )
+  }
 }
