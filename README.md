@@ -26,7 +26,7 @@ or read the <a href="https://purejsimage.com/scientific/gsf/#cell">original valu
 
 <p>
   <a href="https://purejsimage.com/docs/"><strong>Docs</strong></a> · <a href="https://purejsimage.com/demo/"><strong>Demo</strong></a> · <a href="https://purejsimage.com/tools/image-inspector/">Inspector</a> ·
-  <a href="https://purejsimage.com/docs/api/">API</a> · <a href="https://purejsimage.com/docs/agents.md">Agent guide</a> · <a href="https://github.com/PureJsImage/skills">Agent skill</a><br>
+  <a href="https://purejsimage.com/docs/api/">API</a> · <a href="https://purejsimage.com/docs/agents.md">Agent guide</a> · <a href="https://github.com/PureJsImage/skills">Agent skills</a><br>
   <a href="#supported-formats">Formats</a> · <a href="#performance">Performance</a> · <a href="#components">Components</a> ·
   <a href="#guides-and-examples">Guides</a> · <a href="#integrations">Integrations</a> · <a href="#research-references">References</a> · <a href="#citation">Citation</a>
 </p>
@@ -115,7 +115,7 @@ Make an upright WebP copy of each photo in photos/, at most 1024 pixels wide and
 Keep the originals. List the new sizes and every photo that failed.
 ```
 
-The [skill](https://purejsimage.com/docs/agents/#skill) is optional and a separate install. It has recipes for photos, upload limits and some microscope files:
+The [skills](https://purejsimage.com/docs/agents/#skill) are optional and a separate install. There are three: for photos and scientific files, for finding and comparing pictures, and for PDF files:
 
 ```sh
 npx skills add PureJsImage/skills
