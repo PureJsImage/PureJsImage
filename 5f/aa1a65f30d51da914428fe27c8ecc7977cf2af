@@ -1,0 +1,43 @@
+CHANGELOG.md
+  s_aa06af2361168f::t_10f1d522a09949 23-25,29-40,46-47
+capabilities/manifest.json
+  s_aa06af2361168f::t_b3d6a497a3f251 662,666-667
+docs-astro/src/data/docs/domains.ts
+  s_aa06af2361168f::t_5c24a518059260 154
+docs-astro/src/data/docs/start.ts
+  s_aa06af2361168f::t_a628e25624b118 714,716-717
+docs-astro/src/data/integrations.ts
+  s_aa06af2361168f::t_d33cfb891a0076 139
+docs-astro/src/data/llms-full.txt
+  s_aa06af2361168f::t_606e118e2f8307 1104
+docs-astro/src/pages/api.astro
+  s_aa06af2361168f::t_a66d473930c0ac 581,583,585-586
+docs/blocks.md
+  s_aa06af2361168f::t_3f14bea323a342 117-118
+docs/convert.md
+  s_aa06af2361168f::t_545ae8a083554a 45,56-57,59-64,68-69,92-93,112-114,131
+docs/image-inspector.md
+  s_aa06af2361168f::t_d1c8b0f139b7e0 131-133
+docs/scientific-dicom-roadmap.md
+  s_aa06af2361168f::t_f06ca0bde18026 8-10
+docs/view.md
+  s_aa06af2361168f::t_ae46d1f5cfc18c 95-102,105,117
+tests/fixtures/dicom/README.md
+  s_aa06af2361168f::t_cf13f9d508385e 17-21
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5faa1a65f30d51da914428fe27c8ecc7977cf2af",
+  "prompts": {},
+  "sessions": {
+    "s_aa06af2361168f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "890c9e25-1dd2-43d9-84cc-6d850ad8c09b",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
