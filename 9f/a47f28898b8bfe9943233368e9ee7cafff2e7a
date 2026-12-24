@@ -1,0 +1,83 @@
+CHANGELOG.md
+  s_aa06af2361168f::t_b5a0a637b96694 9,42-45
+capabilities/manifest.json
+  s_d8739686f3f850::t_11a7f8564996d2 369,372,3481,3528-3529
+packages/tiff/open.ts
+  s_d8739686f3f850::t_74ff64f5edc80f 60,93
+packages/tiff/test/tiff.ts
+  s_d8739686f3f850::t_359b00c0f08b3e 158-163
+src/browser.ts
+  s_d8739686f3f850::t_63f4f6e00c5748 137
+src/codecs/tiff-decode.ts
+  s_d8739686f3f850::t_fa02fa155e89f9 4
+src/codecs/tiff-input.ts
+  s_d8739686f3f850::t_d015fad62c4c97 17-19,27-30,40,55
+src/codecs/tiff-read.ts
+  s_d8739686f3f850::t_da5f3967464423 248,294-296,877-878,885-886,964-1068,1244,1370-1374,1409,1422-1432,1502-1505,1743-1744,2197,2218,2222,3775-3786,3925,4013,4393-4398,4565,5507,5510-5514,5516-5526,5552,5556
+src/convert/convert.ts
+  s_d8739686f3f850::t_9780a4ccebfd2d 292-300,310-322
+src/convert/photo.ts
+  s_d8739686f3f850::t_4013329cabf5ab 91,117-127,136,159,235-244,289,293
+src/convert/stored-picture.ts
+  s_d8739686f3f850::t_b7d91e6fd41fc4 30,58-65,106-107
+src/index.ts
+  s_d8739686f3f850::t_3717350016e414 10
+src/inspect/address.ts
+  s_d8739686f3f850::t_e9301ca87f8ec7 1,3,7,47,49-56,60
+src/inspect/discover.ts
+  s_d8739686f3f850::t_0ed800b9185244 71-73
+src/inspect/image-codec.ts
+  s_d8739686f3f850::t_faf3f05befeb6a 25
+src/inspect/inspect.ts
+  s_d8739686f3f850::t_9ade4b27ae1a79 2,69-71,135
+src/inspect/limits.ts
+  s_d8739686f3f850::t_473ca04152344b 12
+src/inspect/open-with.ts
+  s_d8739686f3f850::t_c2dd244157a1b4 14,27-34
+src/inspect/pictures.ts
+  s_d8739686f3f850::t_5c8a61cca4a099 24-27,30-33,54-62
+src/inspect/preview.ts
+  s_d8739686f3f850::t_b80b2ec960f233 652
+src/inspect/selection.ts
+  s_d8739686f3f850::t_17f970be709d35 22,149
+src/inspect/suggest.ts
+  s_d8739686f3f850::t_3224505c31ad0f 188
+src/inspect/types.ts
+  s_d8739686f3f850::t_1659cfd9ce2889 117-123
+src/scientific/formats/tiff-picture.ts
+  s_d8739686f3f850::t_5ab17ea7c82bbe 2-3,6,8,14,17-19,21-24,29-31,56-70,75-78,82-83,85-130,134,139
+src/scientific/readers/tiff-bridge.ts
+  s_d8739686f3f850::t_6a2efbb174abeb 48,53
+src/scientific/readers/tiff.ts
+  s_d8739686f3f850::t_4f08e401ad8111 17,56,1205,1215,1293-1322,1349-1356,1460-1493
+tests/inspect-routing.test.ts
+  s_d8739686f3f850::t_66a141a3ec6afb 183,188,191-193,231-234
+tests/tiff-scans.test.ts
+  s_d8739686f3f850::t_563243b7750a1e 1-150
+tests/tiff.test.ts
+  s_d8739686f3f850::t_03fd3ee85a1dac 3369-3375,3415-3418
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9fa47f28898b8bfe9943233368e9ee7cafff2e7a",
+  "prompts": {},
+  "sessions": {
+    "s_aa06af2361168f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "890c9e25-1dd2-43d9-84cc-6d850ad8c09b",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    },
+    "s_d8739686f3f850": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a611-e78e-7940-b511-a69fb77ae6b4",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
