@@ -1,0 +1,57 @@
+package-lock.json
+  s_aa06af2361168f::t_c59af0b2a16042 5440-5443,19382-19392
+packages/dicom/CHANGELOG.md
+  s_aa06af2361168f::t_977da5a8f08c06 1-5
+packages/dicom/LICENSE
+  s_aa06af2361168f::t_f9322c3a0eb9c2 1-21
+packages/dicom/README.md
+  s_aa06af2361168f::t_fb80a409bd0648 1-135
+packages/dicom/index.ts
+  s_aa06af2361168f::t_b627353c2293c6 1-23
+packages/dicom/node.ts
+  s_aa06af2361168f::t_d47e505dcbd216 1-22
+packages/dicom/open.ts
+  s_d8739686f3f850::t_967e8e588fef51 1-172
+packages/dicom/package.json
+  s_aa06af2361168f::t_f83e3962252759 1-58
+packages/dicom/tags.ts
+  s_aa06af2361168f::t_73c910fb923073 1-90
+packages/dicom/test/browser.ts
+  s_aa06af2361168f::t_e0db74dfab8d26 1-37
+packages/dicom/test/consumer.ts
+  s_d8739686f3f850::t_ea26825b354c52 1-82
+packages/dicom/test/dicom.ts
+  s_aa06af2361168f::t_626dab5c6a461c 1-195
+packages/dicom/test/make-files.py
+  s_aa06af2361168f::t_6080670117b570 1-71
+packages/dicom/tsconfig.build.json
+  s_aa06af2361168f::t_36256d2632af11 1-9
+packages/dicom/tsconfig.json
+  s_aa06af2361168f::t_2d3a99f50cff8d 1-4
+packages/dicom/window.ts
+  s_aa06af2361168f::t_9c857255764ce5 1-16
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8608f23847969751ab22d51a1755083207b80068",
+  "prompts": {},
+  "sessions": {
+    "s_aa06af2361168f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "890c9e25-1dd2-43d9-84cc-6d850ad8c09b",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    },
+    "s_d8739686f3f850": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a611-e78e-7940-b511-a69fb77ae6b4",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
