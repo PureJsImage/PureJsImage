@@ -1,0 +1,107 @@
+CHANGELOG.md
+  s_2e5ebeda0985de::t_4b71c4ae304f90 7-8,28-29,122,3277-3278
+CITATION.cff
+  s_2e5ebeda0985de::t_1ae75a62380306 10-11,36
+README.md
+  s_2e5ebeda0985de::t_6b5e7e1f49edb6 93
+benchmark/generated/package-metrics.json
+  s_2e5ebeda0985de::t_689394a11c2f58 189-190,1520,1745,1775,1784,1790,1799,1805
+codemeta.json
+  s_2e5ebeda0985de::t_8f6b8bef47f59f 32-33,38,40-41
+docs-astro/public/docs/v/0.29.0/api.md
+  s_2e5ebeda0985de::t_67c4f8f0a6c760 1-5074
+docs-astro/public/docs/v/0.29.0/index.json
+  s_2e5ebeda0985de::t_eb9fe7381a9aa4 1
+docs-astro/src/components/CompareSheets.astro
+  s_2e5ebeda0985de::t_228659ba9de7b8 27
+docs-astro/src/components/FindExample.astro
+  s_2e5ebeda0985de::t_dd3d330852d370 50,78
+docs-astro/src/components/app/PictureTool.astro
+  s_2e5ebeda0985de::t_885a24f2320cab 110
+docs-astro/src/data/docs/catalog.ts
+  s_2e5ebeda0985de::t_3349a47e91a452 137,161
+docs-astro/src/data/docs/previous-versions.json
+  s_2e5ebeda0985de::t_bcf0f5c1717fa1 33-36
+docs-astro/src/data/docs/start.ts
+  s_2e5ebeda0985de::t_615dee35d1a03f 106
+docs-astro/src/data/documentation-data.json
+  s_2e5ebeda0985de::t_0da85ea2f7b359 241,251,254
+docs-astro/src/data/llms-full.txt
+  s_2e5ebeda0985de::t_7b3cb38cd88593 70
+docs-astro/src/data/llms.txt
+  s_2e5ebeda0985de::t_e1c06b796685dc 32-33
+docs-astro/src/data/package-metrics.json
+  s_2e5ebeda0985de::t_b9a73ac9b092cd 189-190,1520,1745,1775,1784,1790,1799,1805
+docs-astro/src/pages/blog/purejsimage-0-30.astro
+  s_2e5ebeda0985de::t_562d4292d2965d 96,102
+docs-astro/src/pages/docs/blocks.astro
+  s_2e5ebeda0985de::t_3ac9148d7a53a8 45
+docs-astro/src/pages/index.astro
+  s_2e5ebeda0985de::t_6b65395ed33cc3 69
+docs-astro/src/pages/pdf.astro
+  s_2e5ebeda0985de::t_4b6b3f074bd081 187,198
+docs/blocks.md
+  s_2e5ebeda0985de::t_b230e80dbc0112 4
+docs/compare-tool.md
+  s_2e5ebeda0985de::t_cf9ed1ecd098e5 37,95
+docs/convert.md
+  s_2e5ebeda0985de::t_744f94069b1a45 162
+docs/copies-tool.md
+  s_2e5ebeda0985de::t_03bd604be31472 29
+docs/dng.md
+  s_2e5ebeda0985de::t_a4187ca486004b 12
+docs/draw-pdf-pages.md
+  s_2e5ebeda0985de::t_3af51de3a0f858 5
+docs/find-copies.md
+  s_2e5ebeda0985de::t_5cc228831b7fa9 12
+docs/htj2k.md
+  s_2e5ebeda0985de::t_32af973af283ba 6
+docs/locate.md
+  s_2e5ebeda0985de::t_84815c575d610c 15,72
+docs/openexr.md
+  s_2e5ebeda0985de::t_4e7181f125d6a8 14
+docs/pages.md
+  s_2e5ebeda0985de::t_665b2f5e5d1b9e 7
+docs/pdf-pages.md
+  s_2e5ebeda0985de::t_45438a9222b082 15
+docs/pdf-tool.md
+  s_2e5ebeda0985de::t_8ca5866f8e47db 29
+docs/pdf.md
+  s_2e5ebeda0985de::t_5496b539b45e7e 8
+docs/performance-and-size.md
+  s_2e5ebeda0985de::t_92dd2fe312b2c1 62,85
+docs/picture-addresses.md
+  s_2e5ebeda0985de::t_5afe77bc619712 10
+docs/psd.md
+  s_2e5ebeda0985de::t_53a2bf9c518bae 5
+docs/view-tool.md
+  s_2e5ebeda0985de::t_cf5baf1338d5a4 27
+docs/view.md
+  s_2e5ebeda0985de::t_c3f89d7fc9d9e5 4
+examples/jpeg-upload/package.json
+  s_2e5ebeda0985de::t_088d6f556dc908 10
+package-lock.json
+  s_2e5ebeda0985de::t_535f0a12e0d47e 3,9
+package.json
+  s_2e5ebeda0985de::t_6446dbb9b5b54b 3
+src/analysis/measurements/build-id.generated.ts
+  s_2e5ebeda0985de::t_4825348e21aaba 3
+tests/fixtures/saved-programs/0.30.0.json
+  s_2e5ebeda0985de::t_f8ea356b245b1f 1-5372
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0a8d976749fecac8c345e3512ccf261d3af9a3c0",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
