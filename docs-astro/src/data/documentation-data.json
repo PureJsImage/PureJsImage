@@ -238,7 +238,7 @@
       "minifiedBytes": 970294
     },
     "core": {
-      "brotliBytes": 23168,
+      "brotliBytes": 23143,
       "gzipBytes": 25738,
       "minifiedBytes": 71769
     },
@@ -248,10 +248,10 @@
       "minifiedBytes": 160334
     },
     "installedPackage": {
-      "bytes": 23049211,
+      "bytes": 23049212,
       "productionPackageCount": 1
     },
-    "packageVersion": "0.30.0",
+    "packageVersion": "0.31.0",
     "scientificPlatform": {
       "brotliBytes": 81823,
       "gzipBytes": 96356,

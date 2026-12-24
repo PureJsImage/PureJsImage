@@ -186,8 +186,8 @@
   ],
   "package": {
     "name": "purejsimage",
-    "version": "0.30.0",
-    "unpackedPackageBytes": 23049211,
+    "version": "0.31.0",
+    "unpackedPackageBytes": 23049212,
     "productionPackageCount": 1
   },
   "schemaVersion": 3,
@@ -1517,7 +1517,7 @@
       "minifiedJsBytes": 71769,
       "name": "Core API initial chunk",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 23168
+      "brotliBytes": 23143
     },
     {
       "category": "purejsimage-entry",
@@ -1736,13 +1736,13 @@
         "packageExports": ["purejsimage/convert"],
         "sourceEntries": ["./src/convert/index.ts"]
       },
-      "gzipBytes": 4032,
+      "gzipBytes": 4031,
       "id": "convert",
       "implementation": "package-core",
       "minifiedJsBytes": 9095,
       "name": "Convert API initial chunk",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 3593
+      "brotliBytes": 3601
     },
     {
       "category": "purejsimage-entry",
@@ -1766,13 +1766,13 @@
         "packageExports": ["purejsimage/blocks"],
         "sourceEntries": ["./src/blocks/index.ts"]
       },
-      "gzipBytes": 1899,
+      "gzipBytes": 1898,
       "id": "blocks",
       "implementation": "package-core",
       "minifiedJsBytes": 3934,
       "name": "Blocks API initial chunk",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 1645
+      "brotliBytes": 1633
     },
     {
       "category": "purejsimage-entry",
@@ -1781,13 +1781,13 @@
         "packageExports": ["purejsimage/analysis/measurements"],
         "sourceEntries": ["./src/analysis/measurements/index.ts"]
       },
-      "gzipBytes": 154428,
+      "gzipBytes": 154429,
       "id": "analysis-measurements",
       "implementation": "package-core",
       "minifiedJsBytes": 500596,
       "name": "Verified scientific measurements",
       "recordedBaselineMinifiedBytes": 433580,
-      "brotliBytes": 128071
+      "brotliBytes": 128136
     },
     {
       "category": "purejsimage-entry",
@@ -1796,13 +1796,13 @@
         "packageExports": ["purejsimage/analysis/measurements/registered"],
         "sourceEntries": ["./src/analysis/registered/index.ts"]
       },
-      "gzipBytes": 94668,
+      "gzipBytes": 94669,
       "id": "analysis-registered",
       "implementation": "package-core",
       "minifiedJsBytes": 300622,
       "name": "Registered spectra and patches",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 79856
+      "brotliBytes": 79978
     },
     {
       "category": "purejsimage-entry",
