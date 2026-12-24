@@ -290,7 +290,9 @@ const checkedEnd = (offset: number, length: number, size: number, label: string)
   }
   const end = offset + length
   if (!Number.isSafeInteger(end) || end > size) {
-    throw truncatedInput(`TIFF ${label} exceeds the input`)
+    throw truncatedInput(
+      `The TIFF file is cut off at ${label}. Download or copy the whole file and try again.`,
+    )
   }
   return end
 }
@@ -871,14 +873,16 @@ const readTiffIfdGraph = async (
   source: ImageSource,
   limits: ImageLimits,
 ): Promise<TiffIfdGraph> => {
-  if (source.size < 8) throw truncatedInput('TIFF header is truncated')
+  if (source.size < 8)
+    throw truncatedInput('The TIFF header is cut off. Copy the whole file and try again.')
   const header = await readExactly(source, 0, Math.min(source.size, 16))
   if (!isTiff(header)) throw invalidInput('TIFF byte order or version is invalid')
   const littleEndian = header[0] === 0x49
   const version = uint16(header, 2, littleEndian)
   const layout = version === 43 ? bigTiffLayout : classicTiffLayout
   if (layout.bigTiff) {
-    if (header.byteLength < 16) throw truncatedInput('BigTIFF header is truncated')
+    if (header.byteLength < 16)
+      throw truncatedInput('The BigTIFF header is cut off. Copy the whole file and try again.')
     if (uint16(header, 4, littleEndian) !== 8 || uint16(header, 6, littleEndian) !== 0) {
       throw invalidInput('BigTIFF offset size or reserved field is invalid')
     }

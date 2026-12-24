@@ -21,8 +21,16 @@ export interface Pictures {
 export function pictureAt(photo: Photo, dataset = 0): Photo {
   if (!dataset) return photo
   const { pictures } = photo.metadata
+  if (!pictures && photo.codec.format === 'tiff' && (photo.metadata.frames ?? 1) > 1)
+    throw invalidInput(
+      `Choose a TIFF page with "frame" from 0 to ${(photo.metadata.frames ?? 1) - 1}. Leave out "dataset".`,
+    )
   if (!pictures)
     throw invalidInput('This file holds one picture. Set "dataset" to 0 or leave it out.')
+  if (dataset >= pictures.count && pictures.layers)
+    throw invalidInput(
+      `This drawing has no picture at "dataset" ${dataset}. Use 0 to ${pictures.count - 1}. Read the layers from inspect(file) to find their numbers.`,
+    )
   if (dataset >= pictures.count)
     throw invalidInput(`"dataset" is ${dataset}. Use 0 to ${pictures.count - 1}.`)
   return { kind: 'image', ...pictures.open(dataset) }
