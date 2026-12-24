@@ -58,7 +58,7 @@ dicom.close()
 
 ```text
 CT HU [ { center: 40, width: 400, function: 'LINEAR' } ]
-0 128 x 128 Shown with window center 40 and width 400, the first window of the file.
+0 128 x 128 Values from -160 to 239 HU are shown as black to white. This is the window of the file, with center 40 and width 400. 54.7% of the samples lie outside.
 Float32Array(4) [ 0, 1000, 1000, 1000 ]
 ```
 
@@ -66,10 +66,11 @@ Float32Array(4) [ 0, 1000, 1000, 1000 ]
 
 A CT holds values from about -1000 to 3000 HU. A window says which of them become black, gray and white.
 
-- `toImage(0)` uses the first window of the file. `notes` names it.
+- `toImage(0)` uses the first window of the file, or the one of that frame. `notes` names it and says how many samples lie outside.
 - `toImage(0, { window: { center: 600, width: 2800 } })` uses yours.
 - `toImage(0, { range: [-160, 240] })` sets the values for black and white. `range: 'auto'` finds them in the picture.
 - Without a window in the file, the range comes from the values. Two frames can then have different brightness.
+- Your own `window` is always a straight line. A `SIGMOID` curve or a lookup table (VOI LUT) of the file is used when you set no window.
 
 The limits follow the DICOM standard (PS3.3, C.11.2.1.2). `MONOCHROME1` files, where low values are white, come out right.
 
@@ -101,13 +102,11 @@ Some files have a name written into the picture itself, often in ultrasound. The
 | --- | --- |
 | Gray frames of CT, MR, X-ray, PET and others, with 8 or 16 bits | Yes |
 | Uncompressed, RLE, JPEG with 8 bits, JPEG Lossless (1.2.840.10008.1.2.4.70), JPEG 2000 and HTJ2K | Yes |
+| Color frames, such as most ultrasound: `RGB`, `YBR_FULL`, `YBR_FULL_422`, `YBR_ICT` and `YBR_RCT` with 8 bits, and `RGB` with 16 | Yes, with a PureJsImage newer than 0.30.0 |
+| `PALETTE COLOR`, with the colors of the file | Yes, with a PureJsImage newer than 0.30.0 |
+| A window of its own for each frame, a `SIGMOID` curve, a lookup table for the window (VOI LUT) | Yes, with a PureJsImage newer than 0.30.0 |
 | JPEG-LS, JPEG with 12 bits, deflated and big endian files | No |
 | Values with 32 bits, such as a radiotherapy dose | No |
-| Color frames, such as most ultrasound | No. Uncompressed and JPEG slides from a slide scanner work. |
-| `PALETTE COLOR` | Values only, without the colors |
-| A window of its own for each frame | The range of the values instead. `notes` says so. |
-| Windows with a `SIGMOID` curve | A straight line instead. `notes` says so. |
-| Files with a lookup table for the window (VOI LUT) | No |
 | Many files as one volume | No. [PureJsImage](https://purejsimage.com/scientific-formats/) can join slices of a series. |
 | Read other tags | No. Use [dicom-parser](https://www.npmjs.com/package/dicom-parser). |
 | A viewer with tools to measure and scroll | No. Use [Cornerstone](https://www.cornerstonejs.org/) or [DWV](https://github.com/ivmartel/dwv). |
