@@ -1,0 +1,59 @@
+src/codecs/jpeg-lossless.ts
+  s_aa06af2361168f::t_470443d8ef7d62 557,561,563
+src/codecs/jpeg2000-native.ts
+  s_aa06af2361168f::t_0166c2f3ecef84 65,73,98-173,176-182,198,204-208,210,213-216,218-222,237,247-250
+src/scientific/formats/dicom/codestream.ts
+  s_4acb82ad57214b::t_e72b48df7e4893 4,8,75-76,80,99-100,106-130,138,142-144,176-217,223,230,238-240,242,249-251,254,261,265,267-270,272,276,285,291,296-308,310-311,321-322,351-353,355
+src/scientific/formats/dicom/color.ts
+  s_aa06af2361168f::t_a3f222a8733b79 1-59
+src/scientific/formats/dicom/encapsulated-pixel.ts
+  s_4acb82ad57214b::t_67edd479d8b968 5,20,408-419
+src/scientific/formats/dicom/meaning.ts
+  s_aa06af2361168f::t_48df7893624eab 40
+src/scientific/formats/dicom/native-pixel.ts
+  s_aa06af2361168f::t_02121d3acbb0d9 6,36,69-111,125-128,138,147,151-167,169-171
+src/scientific/formats/dicom/pixel-description.ts
+  s_aa06af2361168f::t_7e9f1aa56a448b 25-30,54,62-68,136-190,230-236,238-239,241,250-252,254,270-272,294-298,319-323,330-331,339,343,345,348-368,393,404
+src/scientific/formats/dicom/rle.ts
+  s_aa06af2361168f::t_c61e150624c697 19-24,62-63,110-117,127-134
+src/scientific/readers/dicom-series.ts
+  s_aa06af2361168f::t_611dee70c4c0da 87
+src/scientific/readers/dicom.ts
+  s_aa06af2361168f::t_e5dd0450bd9c84 70-75,164-175,287
+tests/dicom-codestream.test.ts
+  s_aa06af2361168f::t_fdd05b514af5c4 170-171,998-1000,1011
+tests/dicom/jpeg-lossless-encode.ts
+  s_aa06af2361168f::t_3489733e04f6cd 110-111,114,118-119,125,129-130,137-140,149-153,160-162,166-168
+tests/fixtures/dicom/color/pydicom.json
+  s_aa06af2361168f::t_584c17e4cd1288 1-15
+tests/fixtures/dicom/make.py
+  s_aa06af2361168f::t_4c65999883197e 1-116
+tests/scientific-dicom-color.test.ts
+  s_aa06af2361168f::t_c63943e8e75409 1-229
+tests/scientific-dicom-reader.test.ts
+  s_4acb82ad57214b::t_86da5214c2dfcb 210,219-223,225-226,610,629-630,1031,1052-1068,1070-1071,1356,1364
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8eb6409962ccdd382ad0add2000fec12ebc6c3bc",
+  "prompts": {},
+  "sessions": {
+    "s_4acb82ad57214b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a9f3-c8df-7e20-a106-e69abdac07e7",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    },
+    "s_aa06af2361168f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "890c9e25-1dd2-43d9-84cc-6d850ad8c09b",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
