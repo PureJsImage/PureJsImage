@@ -1,5 +1,6 @@
 // Links that hold a program. Reading one runs nothing and fetches nothing.
 import { recipeOfSettings } from './old-settings.ts'
+import { pack, TooLong, unpack } from './pack.ts'
 import {
   emptyProgram,
   fromJson,
@@ -22,41 +23,6 @@ export interface Shared {
 
 const mostText = 32_768
 const mostJson = 262_144
-
-const toBase64 = (bytes: Uint8Array) =>
-  btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join(''))
-    .replaceAll('+', '-')
-    .replaceAll('/', '_')
-    .replace(/=+$/u, '')
-
-const fromBase64 = (text: string) =>
-  Uint8Array.from(atob(text.replaceAll('-', '+').replaceAll('_', '/')), (letter) =>
-    letter.charCodeAt(0),
-  )
-
-const through = (bytes: Uint8Array<ArrayBuffer>, stream: CompressionStream | DecompressionStream) =>
-  new Blob([bytes]).stream().pipeThrough(stream)
-
-async function pack(text: string) {
-  const packed = through(new TextEncoder().encode(text), new CompressionStream('deflate-raw'))
-  return toBase64(new Uint8Array(await new Response(packed).arrayBuffer()))
-}
-
-/** A few letters can hold gigabytes, so stop when the text gets too long. */
-async function unpack(text: string) {
-  const reader = through(fromBase64(text), new DecompressionStream('deflate-raw')).getReader()
-  const decoder = new TextDecoder('utf-8', { fatal: true })
-  let json = ''
-  for (;;) {
-    const { done, value } = await reader.read()
-    if (done) return json + decoder.decode()
-    json += decoder.decode(value, { stream: true })
-    if (json.length > mostJson) {
-      await reader.cancel()
-      throw new Error('This link holds more text than a program needs.')
-    }
-  }
-}
 
 /** The part of the link from the # sign. */
 export async function writeLink({ program, sample, address, recipe }: Shared): Promise<string> {
@@ -119,9 +85,9 @@ export async function readLink(hash: string): Promise<Shared> {
   if (!form) throw new Error('This link holds no program.')
   let json: string
   try {
-    json = form === 'v1' ? await unpack(text) : decodeURIComponent(text)
+    json = form === 'v1' ? await unpack(text, mostJson) : decodeURIComponent(text)
   } catch (error) {
-    if (error instanceof Error && error.message.includes('more text')) throw error
+    if (error instanceof TooLong) throw new Error('This link holds more text than a program needs.')
     throw new Error('This link is damaged. Copy the whole link and try again.')
   }
   return parseShared(json)

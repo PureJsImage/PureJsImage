@@ -156,6 +156,12 @@ export const imageTasks = (codecNames: readonly string[]): Task[] => [
   },
   {
     topic: 'Pixels',
+    title: 'Check an answer against the page it came from',
+    href: '/cite/',
+    keywords: 'citation source evidence verify quote value table row pdf cite openCitation',
+  },
+  {
+    topic: 'Pixels',
     title: 'See what changed between two pictures',
     href: '/compare/',
     keywords: 'compare difference diff before after edit screenshot visual regression ssim',

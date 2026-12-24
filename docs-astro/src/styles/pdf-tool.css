@@ -103,6 +103,8 @@
 }
 .paper .stage {
   display: block;
+  /* A centered page that is wider than the stage hides its left part from scrolling. */
+  place-items: normal;
   padding: 12px;
   border-radius: 10px;
 }

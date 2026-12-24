@@ -103,7 +103,7 @@ export const integrations = [
     published: false,
     title: 'Open images and PDF pages in just-bash',
     description:
-      'Give an agent in the just-bash sandbox a command that inspects, views, crops and converts images and PDF pages. It reads and writes only the files of the sandbox.',
+      'Give an agent in the just-bash sandbox a command that views, cites and converts images and PDF pages. It reaches only the files of the sandbox.',
     runtime: 'just-bash 3.6',
     guide: '/cli/',
     alternative: 'Use the command line on your computer',

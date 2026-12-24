@@ -15,6 +15,8 @@ All notable changes to PureJsImage are documented in this file.
   in a PDF, reads its row and headings, and gives a small picture of them and a citation in JSON. `openCitation` opens it
   again and says whether the file still shows the same. `region` cites a part of any picture. In a shell, use
   `purejsimage cite report.pdf --find 23.4`.
+- [Check a citation](https://purejsimage.com/cite/) in the browser. The page shows the place an answer came from and says
+  whether the document still says the same. It also makes citations, and links to them. No file is uploaded.
 - Let agents look at TIFF, PDF, PSD and scientific files with [@purejsimage/pi](packages/pi/README.md) for the Pi coding agent and
   [@purejsimage/ai-sdk](packages/ai-sdk/README.md) for the Vercel AI SDK. Each package installs separately. The core still has
   no dependencies.
@@ -57,6 +59,8 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Fixed
 
+- On [PDF to image and text](https://purejsimage.com/pdf/), Chrome and Safari could not scroll to the left part of a
+  page drawn larger.
 - `paper.text()` finds letters that a PDF does not name, for example in Arial or Calibri without a `ToUnicode` table. It uses the
   order of the glyphs in the font and checks their shapes. [A note names the font](docs/pdf-page-fonts.md#letters-without-a-character-map),
   and a letter without proof stays �.

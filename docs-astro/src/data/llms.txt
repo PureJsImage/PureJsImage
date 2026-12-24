@@ -31,6 +31,7 @@ Without a bundler, use an import map that points `purejsimage/` at `https://unpk
 - [Ultra HDR and gain maps](https://purejsimage.com/hdr-surgery/) and [JPEG XL](https://purejsimage.com/jpeg-xl/)
 - With version 0.30.0 or newer: [find, compare and read pictures, also in PDFs](https://purejsimage.com/docs/find-and-compare.md), with [find a picture in another](https://purejsimage.com/docs/api/locate.md), [find copies in a folder or in PDFs](https://purejsimage.com/docs/api/find-copies.md), [see what changed between two pictures](https://purejsimage.com/docs/api/compare.md), [show a large image to a vision model](https://purejsimage.com/docs/api/open-view.md)
 - With version 0.30.0 or newer: [turn a PDF page into a PNG and read its words with coordinates](https://purejsimage.com/pdf.md), with [openPdfPages()](https://purejsimage.com/docs/api/open-pdf-pages.md)
+- With a version after 0.30.0: [cite the place of an answer in a PDF or picture, and check it again](https://purejsimage.com/cite.md) with `cite` and `openCitation` from `purejsimage/cite`. People check the citation on [this page](https://purejsimage.com/cite/), without an upload.
 - [Inspect a file in the browser](https://purejsimage.com/tools/image-inspector/) without uploading it, or use the [other tools](https://purejsimage.com/tools/)
 
 ## Measure scientific files

@@ -105,7 +105,7 @@ export function GET(): Response {
     },
     // These have an entry with Markdown below.
     ...imageTasks(documentation.support.stableCodecNames).filter(
-      ({ href }) => !['/copies/', '/compare/', '/pdf/', '/view/'].includes(href),
+      ({ href }) => !['/cite/', '/copies/', '/compare/', '/pdf/', '/view/'].includes(href),
     ),
     {
       title: 'Image processing integrations',
@@ -183,6 +183,13 @@ export function GET(): Response {
       markdown: '/pdf.md',
       keywords:
         'openPdfPages convert pdf page to png jpg render draw thumbnail extract read text words coordinates boxes search find pdf.js pdfjs mupdf pdfium poppler font scan ocr form',
+    },
+    {
+      title: 'Check a citation',
+      href: '/cite/',
+      markdown: '/cite.md',
+      keywords:
+        'cite openCitation verify answer source evidence quote proof pdf table value row heading region page link hallucination tokens crop',
     },
     ...tools.map(({ slug, title, keywords }) => ({ title, href: `/tools/${slug}/`, keywords })),
     {

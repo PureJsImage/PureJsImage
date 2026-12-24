@@ -93,3 +93,13 @@ Run `node scripts/pdf-sample.ts` to make `pdf/sample.pdf`, a small picture of ea
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), at 520 pixels wide.
 - The PDF contains the letters it uses from [Lato](https://www.latofonts.com/) by Łukasz Dziedzic,
   under the [SIL Open Font License 1.1](https://openfontlicense.org/).
+
+## Check a citation
+
+Run `node scripts/cite-sample.ts` to make the files in `cite/`. The script needs Chrome and the Lato fonts.
+
+- The report about two desk fans is original and uses the MIT license of PureJsImage. All its numbers
+  are invented. `fans-2.pdf` is a second revision with one corrected value.
+- `fans-citation.json` is what `cite` wrote for the value 23.4 of `fans-1.pdf`.
+- The PDFs contain the letters they use from [Lato](https://www.latofonts.com/) by Łukasz Dziedzic,
+  under the [SIL Open Font License 1.1](https://openfontlicense.org/).

@@ -101,6 +101,7 @@ console.log(table.report)
 `openPdfPages` from `purejsimage/pdf-pages` draws a whole PDF page and reads its words. `paper.draw(1, { width: 1600 })` gives a page for `convert`, and `paper.text(1, { width: 1600 })` gives lines of `[word, x, y, width, height]` in pixels of that drawing. Use the same width in both calls. Without it, the boxes use the points of the PDF, 612 by 792 for US Letter. Read `notes` for missing fonts and skipped parts. A scan without a text layer needs OCR.
 
 - [PDF page to PNG and words with coordinates](https://purejsimage.com/pdf.md) and [openPdfPages()](https://purejsimage.com/docs/api/open-pdf-pages.md)
+- [Cite the place of an answer and check it again](https://purejsimage.com/cite.md) with `purejsimage/cite`. This needs a version after 0.30.0.
 - [Four tasks with files to try](https://purejsimage.com/docs/find-and-compare.md)
 - [findCopies()](https://purejsimage.com/docs/api/find-copies.md), [locate()](https://purejsimage.com/docs/api/locate.md), [compare()](https://purejsimage.com/docs/api/compare.md) after `openImage()`, and [openView()](https://purejsimage.com/docs/api/open-view.md)
 
