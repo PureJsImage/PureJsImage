@@ -1,0 +1,39 @@
+README.md
+  s_2e5ebeda0985de::t_3b566146dacbc5 110
+benchmark/agent-tasks/results/2026-12-23-earlier-tasks.json
+  s_2e5ebeda0985de::t_29fa5f960681b3 164
+benchmark/agent-tasks/results/2026-12-23-find-compare-read.json
+  s_2e5ebeda0985de::t_a493fac617ec8a 31,133,142,150,188,211,222
+benchmark/generated/package-metrics.json
+  s_2e5ebeda0985de::t_66efe62c78ee46 190
+docs-astro/src/data/agent-benchmark.ts
+  s_2e5ebeda0985de::t_bda9d7fc4ead1c 12,153,163-170,175
+docs-astro/src/data/documentation-data.json
+  s_2e5ebeda0985de::t_be026e94de3325 251
+docs-astro/src/data/package-metrics.json
+  s_2e5ebeda0985de::t_c4dab07c3658f2 190
+docs-astro/src/pages/agent-benchmarks.astro
+  s_2e5ebeda0985de::t_c7090a574c5299 4-12,46-47,59-60,80-84,96,99
+docs-astro/src/pages/agent-benchmarks/index.md.ts
+  s_2e5ebeda0985de::t_7bf170045acf28 1-8,40-41,51,65-67,78,84
+docs/architecture/find-compare-read.md
+  s_2e5ebeda0985de::t_b1e0c9c7f1f989 549-550,660-663,1121
+docs/architecture/image-programs-evidence.md
+  s_2e5ebeda0985de::t_b81ef61b1e5c21 124-125,129-131,134,145-146,148,150-152,154,156-157
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7141d8feb754fddc5786245e6b6d5cc2f4176aba",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
