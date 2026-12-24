@@ -1,0 +1,309 @@
+.agents/skills/release-purejsimage/SKILL.md
+  s_aa06af2361168f::t_f5627131b926b7 142-153
+.github/workflows/sandboxes.yml
+  s_aa06af2361168f::t_51876b3f46523b 1-182
+CHANGELOG.md
+  s_aa06af2361168f::t_f6b6c98851d5c1 13-17,25-26,32-37
+README.md
+  s_aa06af2361168f::t_fd5a6caf961d2f 402,406,427-428
+browser-tests/jpeg2000-ht.pw.ts
+  s_aa06af2361168f::t_d7a0ca421c06ca 3,149-167
+browser-tests/pdf-pages.pw.ts
+  s_aa06af2361168f::t_5a088dc9986de8 3-5,39-42,52-61,68-71
+docs-astro/src/data/docs/integrations.ts
+  s_aa06af2361168f::t_e11111c549a759 23-24
+docs-astro/src/data/integrations.ts
+  s_aa06af2361168f::t_0bb7fb93dd1ec5 79-100
+docs-astro/src/data/llms-full.txt
+  s_aa06af2361168f::t_9c9a12b97ab44f 166-167,915,918
+docs-astro/src/data/llms.txt
+  s_aa06af2361168f::t_fe24d47d277f37 65-66
+docs-astro/src/data/tasks.ts
+  s_aa06af2361168f::t_41d9ad57ca23cd 96,98-99
+docs-astro/src/data/troubleshooting/deployment.ts
+  s_aa06af2361168f::t_40ba6e7b00181b 103
+docs-astro/src/pages/blog/jpeg-file-size.astro
+  s_aa06af2361168f::t_c7137032e8e17c 8-14,45,49,53-56,59,65,67
+docs-astro/src/pages/blog/tess-light-curve.astro
+  s_aa06af2361168f::t_ae556c036143d1 53
+docs-astro/src/pages/guides.astro
+  s_aa06af2361168f::t_e53d62c42b2058 99-100
+docs-astro/src/pages/guides/astro-image-service.astro
+  s_aa06af2361168f::t_3500e534057d58 57,63-64
+docs-astro/src/pages/guides/deno-supabase.astro
+  s_aa06af2361168f::t_276df0cea11453 2,18,59,66-67,78
+docs-astro/src/pages/guides/find-duplicate-images.astro
+  s_aa06af2361168f::t_920164aad442c5 39
+docs-astro/src/pages/guides/image-endpoints.astro
+  s_aa06af2361168f::t_a8c41160b20032 52,65,71,100
+docs-astro/src/pages/guides/image-js.astro
+  s_aa06af2361168f::t_8f0c69e29a1543 12
+docs-astro/src/pages/guides/jimp-webp.astro
+  s_aa06af2361168f::t_e463e271428aa9 9
+docs-astro/src/pages/guides/migrate-from-jimp.astro
+  s_aa06af2361168f::t_30ce6c8a405b67 74,76-77,112-113,117-118
+docs-astro/src/pages/guides/migrate-from-sharp.astro
+  s_aa06af2361168f::t_461813fdeef040 54,57,112
+docs-astro/src/pages/guides/nifra.astro
+  s_aa06af2361168f::t_d637eec7611b02 47
+docs-astro/src/pages/guides/node-red.astro
+  s_aa06af2361168f::t_7351f8602a7ff8 49,68
+docs-astro/src/pages/guides/offline-install.astro
+  s_aa06af2361168f::t_a72578157ff8de 1-146
+docs-astro/src/pages/guides/react-image-upload.astro
+  s_aa06af2361168f::t_9c9df3275f86b9 45,49-51,60,71
+docs-astro/src/pages/guides/sharp-vercel.astro
+  s_aa06af2361168f::t_4374230daac8e4 101,114
+docs-astro/src/pages/guides/text-watermark.astro
+  s_aa06af2361168f::t_0f00d04edc29c5 9,60
+docs-astro/src/pages/guides/upgrade-from-0-17.astro
+  s_aa06af2361168f::t_d670a27df29df2 34-35,42,53,55,60,65,71,84-85,87,89,91-93,103,108-109,113-121,124,126,135,138
+docs-astro/src/pages/guides/webpack-jpeg-budget.astro
+  s_aa06af2361168f::t_e9b67faa741c7b 54,56,67
+docs-astro/src/pages/integrations/index.astro
+  s_aa06af2361168f::t_e1d9de417dcea4 7
+docs/README.md
+  s_aa06af2361168f::t_4012a555fa2d92 13,46
+docs/browser-support.md
+  s_aa06af2361168f::t_c94e9865783342 74-93,96
+docs/developer-adoption.md
+  s_aa06af2361168f::t_9ae748575ab28d 179,184
+docs/integrations.md
+  s_aa06af2361168f::t_84fe6a87efddfb 50-92,165
+docs/offline-install.md
+  s_aa06af2361168f::t_6e231614b8d256 1-110
+examples/astro-image-service/package.json
+  s_aa06af2361168f::t_8f198236302793 14
+examples/astro-image-service/src/jpeg-service.ts
+  s_aa06af2361168f::t_4501e2a0c7a7c6 22
+examples/bun-attachment/README.md
+  s_aa06af2361168f::t_1f6cd57e689750 40-41
+examples/bun-attachment/package-lock.json
+  s_aa06af2361168f::t_b29518de0b6663 9,13-15,18-20
+examples/bun-attachment/package.json
+  s_aa06af2361168f::t_20e47e4a9a108f 6
+examples/deno-supabase/README.md
+  s_aa06af2361168f::t_9c936c5343601d 21,27-28
+examples/deno-supabase/check.ts
+  s_aa06af2361168f::t_992bd09be2fe9a 166-167,173-174,189-190
+examples/deno-supabase/deno.json
+  s_aa06af2361168f::t_5796378e906c1b 2
+examples/deno-supabase/deno.lock
+  s_aa06af2361168f::t_bbdc8c6a0b08f6 4,7-9,14
+examples/image-endpoints/README.md
+  s_aa06af2361168f::t_05297947f65856 19
+examples/image-endpoints/package.json
+  s_aa06af2361168f::t_80c1ed2799b873 17
+examples/image-js/README.md
+  s_aa06af2361168f::t_ac89aaa56fc3ec 3
+examples/image-js/package-lock.json
+  s_aa06af2361168f::t_c04f8a36f6c2dc 11,466-468,471-473
+examples/image-js/package.json
+  s_aa06af2361168f::t_1fd901ca9e4512 11
+examples/jimp-webp/README.md
+  s_aa06af2361168f::t_e937f44cc68512 28
+examples/jimp-webp/package.json
+  s_aa06af2361168f::t_c8ab804ad14a3b 14
+examples/migrations/playground/README.md
+  s_aa06af2361168f::t_bf32a1dfc1f839 12
+examples/migrations/playground/index.html
+  s_aa06af2361168f::t_b8fc51a9a51260 25
+examples/migrations/playground/package.json
+  s_aa06af2361168f::t_e3511ca288b92d 10
+examples/nifra/README.md
+  s_aa06af2361168f::t_c66605a0c5e8da 4
+examples/nifra/package.json
+  s_aa06af2361168f::t_5141cdacb5b590 13
+examples/node-red/README.md
+  s_aa06af2361168f::t_e073b79ab01949 5,10,18
+examples/node-red/check.ts
+  s_aa06af2361168f::t_21bba1ad02b2e2 59,63
+examples/node-red/flow.json
+  s_aa06af2361168f::t_1b17a8a949c7e5 7
+examples/node-red/package.json
+  s_aa06af2361168f::t_b4472bb947d863 13
+examples/react-upload/README.md
+  s_aa06af2361168f::t_a80e39c61ab4a6 16,22-23
+examples/react-upload/package.json
+  s_aa06af2361168f::t_05bb257cd60b1f 12
+examples/react-upload/vite.config.ts
+  s_aa06af2361168f::t_88b72262789bf9 2-7
+examples/tess-light-curve/package.json
+  s_aa06af2361168f::t_0d13b8c07cb3a4 11
+examples/webpack-jpeg-budget/README.md
+  s_aa06af2361168f::t_c33229e4100e88 14,21
+examples/webpack-jpeg-budget/jpeg-budget.ts
+  s_aa06af2361168f::t_ef65e2c66ba80b 30
+examples/webpack-jpeg-budget/package.json
+  s_aa06af2361168f::t_3ef5bc94e7a0ff 12
+examples/worker-upgrade/README.md
+  s_aa06af2361168f::t_48cfac921c6f27 4,30,34-38,84,104-106,108-112,117,119-120,130,139-141
+examples/worker-upgrade/check.ts
+  s_aa06af2361168f::t_b9c5c49a8c202e 2,4,31-38,40,43,46-59,72,95,104,107
+examples/worker-upgrade/checkout/check.ts
+  s_aa06af2361168f::t_1e11b8c09ad625 77,79-80
+examples/worker-upgrade/checkout/worker.ts
+  s_aa06af2361168f::t_3ac0615f4f5e94 55
+examples/worker-upgrade/memory.ts
+  s_aa06af2361168f::t_542ccd0603e116 7-9,16-22,31-36,38-41,44,47,50-56
+examples/worker-upgrade/package.json
+  s_aa06af2361168f::t_67df35c2263f28 17
+package-lock.json
+  s_aa06af2361168f::t_a3106909c7dc7d 70-141,633-656,701-703,707-708,710-712,721-723,727-730,738-740,744-749,756-770,772-774,778-789,797-799,803-807,815-817,821-828,830,838-840,844-847,855-857,861-884,892-894,898-934,959-977,979-981,985-991,998-1012,1014-1016,1020-1022,1030-1032,1036-1040,1048-1050,1054,1062-1064,1068,1832-2117,2594-2663,5366-5435,5452-5455,5880-5886,5901-5903,5907,5915-5917,5921-5922,5930-5932,5936-5937,5945-5947,5951-5952,5960-5962,5966-5967,5975-5977,6428-6434,6864-6905,6908-6911,6913,6915-6916,6919,7244-7250,7338-7355,8584-8593,8762-8768,9518-9532,9630-9639,9864-9873,10133-10192,10450-10473,10640-10652,10713-10766,10821-10833,10931-10958,11141-11173,11306-11330,11372-11381,11452-11461,11692-11698,11774-11783,11839-11872,11875-11877,11880,11930-11952,12303-12319,12365-12390,12653-12662,13277-13316,13958-13970,15876-15891,15921-15930,16072-16078,16131-16140,16360-16371,16383-16406,16425-16442,16502-16508,16735-16744,17075-17097,17201-17207,17370-17376,17460-17469,17809-17815,17879-17885,18994-19003,19061-19076,19181-19206,19331-19347,19943-19964
+packages/ai-sdk/CHANGELOG.md
+  s_aa06af2361168f::t_3568364be6c289 1-9
+packages/ai-sdk/LICENSE
+  s_aa06af2361168f::t_0d956560357dbc 1-21
+packages/ai-sdk/README.md
+  s_aa06af2361168f::t_6af6166c68ebf6 1-174
+packages/ai-sdk/examples/ask-pdf.html
+  s_aa06af2361168f::t_cbfcf2cb521f21 1-85
+packages/ai-sdk/examples/ask-pdf.ts
+  s_aa06af2361168f::t_6f474a15c54cf4 1-74
+packages/ai-sdk/examples/demo-model.ts
+  s_aa06af2361168f::t_33da287af24734 1-53
+packages/ai-sdk/examples/files.ts
+  s_aa06af2361168f::t_70740229bab194 1-84
+packages/ai-sdk/index.ts
+  s_aa06af2361168f::t_de261abdb8500d 1-67
+packages/ai-sdk/node.ts
+  s_aa06af2361168f::t_51ed76e5819f8e 1-19
+packages/ai-sdk/package.json
+  s_aa06af2361168f::t_9e1436b741235e 1-66
+packages/ai-sdk/test/browser.ts
+  s_aa06af2361168f::t_bde0813e07a1ed 1-52
+packages/ai-sdk/test/consumer.ts
+  s_aa06af2361168f::t_1cb15170e3a30e 1-201
+packages/ai-sdk/test/look.ts
+  s_aa06af2361168f::t_97647f408df785 1-316
+packages/ai-sdk/tool.ts
+  s_aa06af2361168f::t_b60c5b738cb311 1-75
+packages/ai-sdk/tsconfig.build.json
+  s_aa06af2361168f::t_9a53e0945d4b6a 1-9
+packages/ai-sdk/tsconfig.json
+  s_aa06af2361168f::t_4ed3d829cfea5a 1-4
+packages/pi/CHANGELOG.md
+  s_aa06af2361168f::t_82455b80bffabb 1-8
+packages/pi/LICENSE
+  s_aa06af2361168f::t_1e12679369043f 1-21
+packages/pi/README.md
+  s_aa06af2361168f::t_3da048ce0fdd8b 1-122
+packages/pi/index.ts
+  s_aa06af2361168f::t_f8a0416e40ec2a 1-72
+packages/pi/package.json
+  s_aa06af2361168f::t_1537365f99ff32 1-71
+packages/pi/test/consumer.ts
+  s_aa06af2361168f::t_5e3423faab98e8 1-194
+packages/pi/tsconfig.build.json
+  s_aa06af2361168f::t_cf0e4283d5bf2d 1-9
+packages/pi/tsconfig.json
+  s_aa06af2361168f::t_ca4fb22f44c15a 1-4
+packages/shared/look-folder.ts
+  s_aa06af2361168f::t_dd9f4dad621cd8 1-78
+packages/shared/look-pdf.ts
+  s_aa06af2361168f::t_faf63a220937da 1-322
+packages/shared/look-request.ts
+  s_aa06af2361168f::t_77a1c78ec8b437 1-166
+packages/shared/look-size.ts
+  s_aa06af2361168f::t_d61047dcbc508b 1-29
+packages/shared/look-text.ts
+  s_aa06af2361168f::t_0dd083805e80b5 1-110
+packages/shared/look-words.ts
+  s_aa06af2361168f::t_cf79faffa00563 1-78
+packages/shared/look.ts
+  s_aa06af2361168f::t_a57e10bea8af09 1-481
+sandboxes/REQUESTS.md
+  s_aa06af2361168f::t_5c2cee8b46d61f 1-103
+sandboxes/check.sh
+  s_aa06af2361168f::t_070f96fc1f29d6 1-33
+sandboxes/claude-code/setup.sh
+  s_aa06af2361168f::t_cc1d6a9ff9fe1b 1-18
+sandboxes/codex-cloud/setup.sh
+  s_aa06af2361168f::t_2592e20d4d610e 1-15
+sandboxes/daytona/Dockerfile
+  s_aa06af2361168f::t_f71dcb43f71271 1-12
+sandboxes/dev-container/devcontainer.json
+  s_aa06af2361168f::t_f61c3674964055 1-10
+sandboxes/dev-container/purejsimage/devcontainer-feature.json
+  s_aa06af2361168f::t_527182fc4f9389 1-21
+sandboxes/dev-container/purejsimage/install.sh
+  s_aa06af2361168f::t_60dc7b6a49eb21 1-14
+sandboxes/dev-container/purejsimage/purejsimage.sh
+  s_aa06af2361168f::t_c7147a67cc96f6 1-261
+sandboxes/docker/Dockerfile
+  s_aa06af2361168f::t_1aeac6ebd816af 1-12
+sandboxes/e2b/template.ts
+  s_aa06af2361168f::t_f7d5264fffe1ca 1-19
+sandboxes/github-copilot/copilot-setup-steps.yml
+  s_aa06af2361168f::t_ac014c9578eaea 1-41
+sandboxes/install.sh
+  s_aa06af2361168f::t_e6ee9c340862ee 1-261
+scripts/ci-select.ts
+  s_aa06af2361168f::t_da9b787d9c5cec 214-215
+scripts/integrations.ts
+  s_aa06af2361168f::t_dddef691cd3334 12,17,24,26-27,84-89,108-109,122-123,137,173,253-265,273
+scripts/pin-sandboxes.ts
+  s_aa06af2361168f::t_1a862fc11d40df 1-37
+src/codecs/jpeg-baseline.ts
+  s_aa06af2361168f::t_445d7ede72282a 39,1065-1071
+src/codecs/jpeg-source.ts
+  s_aa06af2361168f::t_1dcf51ad4e55a0 6-41,416-423
+src/codecs/jpeg2000-packets.ts
+  s_aa06af2361168f::t_8651a9626bd1e4 70-71,447-448,514-520,530,546-549,553,569,572-577,581,677,682,684-691,697,719,851-852,854-855
+src/pdf-pages/state.ts
+  s_aa06af2361168f::t_1c9e6532dcf2b1 42
+src/readers/pdf/jpeg.ts
+  s_aa06af2361168f::t_125c10561e6b76 61-62,68
+src/readers/pdf/jpx.ts
+  s_aa06af2361168f::t_cb8c454efce3c3 14,18,28-31,35-58,60,64,80,84
+src/readers/pdf/pixels.ts
+  s_aa06af2361168f::t_9a878d69b98381 132
+src/text/tables.ts
+  s_aa06af2361168f::t_c36b8f0558b215 133-134
+tests/ci-scope.test.ts
+  s_aa06af2361168f::t_f54c7b9d3e9107 35,37-38
+tests/docs-reference.test.ts
+  s_aa06af2361168f::t_ca2f8a9d82a909 285-286
+tests/helpers/jpeg-terminal-restart.ts
+  s_aa06af2361168f::t_c4bf60b59dc859 57,62-70,73,103-111,155-170
+tests/helpers/jpeg2000-empty-layer.ts
+  s_aa06af2361168f::t_c2965c5d4f3e3b 1-27
+tests/helpers/pdf-jpeg.ts
+  s_aa06af2361168f::t_a1b125ae6cb60c 1,62-73
+tests/helpers/pdf-page.ts
+  s_aa06af2361168f::t_e573f50e23763b 1,20-38
+tests/helpers/pdf.ts
+  s_aa06af2361168f::t_33d4aaae43ef07 107-127
+tests/jpeg.test.ts
+  s_aa06af2361168f::t_243f84202480bd 24,1288,1311-1340
+tests/jpeg2000-hardening.test.ts
+  s_aa06af2361168f::t_c3781838a28c95 16-17,230-241
+tests/pdf-jpeg.test.ts
+  s_aa06af2361168f::t_8cb49a3aa63774 7,9,30-35
+tests/pdf-pages.test.ts
+  s_aa06af2361168f::t_eb626e919b9204 6,32-46
+tests/pdf-tints.test.ts
+  s_aa06af2361168f::t_38484cb3a4de35 5,279-287
+tests/sandbox-install.test.ts
+  s_aa06af2361168f::t_1aa350a4020acb 1-170
+tests/wasm-jpeg.test.ts
+  s_aa06af2361168f::t_0f1b6cc9c479b5 20-23,648-689
+wasm/jpeg-decoder/src/lib.rs
+  s_aa06af2361168f::t_393c9dd29765ad 678-683,689,694,704-721,725-746
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "39515193b249de912d12a997ae830d120377610c",
+  "prompts": {},
+  "sessions": {
+    "s_aa06af2361168f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "890c9e25-1dd2-43d9-84cc-6d850ad8c09b",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
