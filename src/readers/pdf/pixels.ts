@@ -129,6 +129,7 @@ export async function* compressedRgb(
       label,
       resolveLimits({ maxPixels: file.maxPixels, maxDecodedBytes: file.workingBytes }),
       file.budget.turns,
+      space.palette,
     )
     if (colorKey && colorKey.ranges.length !== image.count * 2) bad()
     yield rgb(

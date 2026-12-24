@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
+import { once } from 'node:events'
 import { mkdir, writeFile } from 'node:fs/promises'
+import { type IncomingMessage, request } from 'node:http'
 import sharp from 'sharp'
 import { limits, maxBytes } from './endpoint.ts'
 import { oriented, progressive, sample } from './fixtures.ts'
@@ -26,17 +28,35 @@ const busy = await sharp(noise, { raw: { width: 960, height: 640, channels: 3 } 
   .toBuffer()
 assert(busy.byteLength < limits.maxInputBytes)
 
-let upright: Buffer | undefined
-for (const entry of ['legacy.ts', 'worker.ts']) {
-  // Reproduce the original JPEG comparison even as the migration tests move forward.
-  const mf = await localWorker(entry, { purejsimage: 'purejsimage-021' })
+// Keep the original comparison of 0.17.0 and 0.21.0, and run the installed version after them.
+for (const [version, entry, alias] of [
+  ['0.17.0', 'legacy.ts', {}],
+  ['0.21.0', 'worker.ts', { purejsimage: 'purejsimage-021' }],
+  ['installed', 'worker.ts', {}],
+] as const) {
+  let upright: Buffer | undefined
+  const mf = await localWorker(entry, alias)
   const url = 'http://localhost/preview'
-  const post = (body: Uint8Array, type = 'image/jpeg') =>
+  const post = (body: Uint8Array) =>
     mf.dispatchFetch(url, {
       method: 'POST',
-      headers: { 'Content-Type': type },
+      headers: { 'Content-Type': 'image/jpeg' },
       body,
     })
+  // The handler refuses these uploads by their headers. It closes the connection while a client is
+  // still sending, and then the client can miss the answer. So send the headers and keep the body.
+  const refused = async (length: number, type = 'image/jpeg') => {
+    const upload = request(await mf.ready, {
+      method: 'POST',
+      headers: { 'Content-Type': type, 'Content-Length': length },
+      signal: AbortSignal.timeout(10_000),
+    })
+    upload.flushHeaders()
+    const [response] = (await once(upload, 'response')) as [IncomingMessage]
+    upload.on('error', () => {})
+    upload.destroy()
+    return response.statusCode
+  }
   try {
     for (const [name, input, width, height] of [
       ['photo', photo, 960, 592],
@@ -49,7 +69,7 @@ for (const entry of ['legacy.ts', 'worker.ts']) {
       if (!small && entry === 'legacy.ts') {
         assert.equal(response.status, 413)
         assert.equal(await response.text(), 'Preview too large')
-        console.log(entry, name, '413 Preview too large')
+        console.log(version, name, '413 Preview too large')
         continue
       }
 
@@ -72,7 +92,7 @@ for (const entry of ['legacy.ts', 'worker.ts']) {
       } else {
         assert(quality >= 45 && quality < 80 && attempts > 1 && attempts <= 10)
       }
-      console.log(entry, name, bytes.length, 'bytes, quality', quality, 'attempts', attempts)
+      console.log(version, name, bytes.length, 'bytes, quality', quality, 'attempts', attempts)
       if (name === 'photo') {
         await mkdir('.output', { recursive: true })
         await writeFile('.output/preview.jpg', bytes)
@@ -81,10 +101,10 @@ for (const entry of ['legacy.ts', 'worker.ts']) {
 
     assert.equal((await mf.dispatchFetch(url)).status, 405)
     assert.equal((await post(Buffer.alloc(0))).status, 400)
-    assert.equal((await post(photo, 'image/png')).status, 415)
+    assert.equal(await refused(photo.length, 'image/png'), 415)
     assert.equal((await post(png)).status, 415)
     assert.equal((await post(photo.subarray(0, 50))).status, 422)
-    assert.equal((await post(Buffer.alloc(limits.maxInputBytes + 1))).status, 413)
+    assert.equal(await refused(limits.maxInputBytes + 1), 413)
     assert.equal((await post(overPixels)).status, 413)
     assert.equal((await post(busy)).status, 413)
   } finally {

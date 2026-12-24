@@ -13,6 +13,8 @@ import {
   jpeg2000WithTruncatedCodingPasses,
 } from './dicom/jpeg2000-qualify-fixtures.ts'
 
+import { emptyLayer } from './helpers/jpeg2000-empty-layer.ts'
+
 const images = createImageLibrary([jpeg2000Codec, pngCodec])
 const smallFixture = (): Promise<Buffer> =>
   readFile('benchmark/corpus/files/jp2/openjpeg-lossless-rgb16.jp2')
@@ -225,6 +227,18 @@ describe('JPEG 2000 terminal packet header byte', () => {
     plain.writeUInt32BE(stream.readUInt32BE(tile + 6) - (sod - plt), tile + 6)
     return { stream, plain, tile, sod, plt }
   }
+
+  it.each([false, true])(
+    'keeps inclusion tags across an empty packet (middle = %s)',
+    async (middle) => {
+      const { plain } = await packet()
+      const expected = decodeJpeg2000NativeGrayFrame(plain).samplesLittleEndian
+      const result = decodeJpeg2000NativeGrayFrame(emptyLayer(middle))
+      expect(result.samplesLittleEndian).toEqual(
+        middle ? Uint8Array.from([...expected, ...expected]) : expected,
+      )
+    },
+  )
 
   it('starts the body at the same byte with and without PLT', async () => {
     const { stream, plain } = await packet()

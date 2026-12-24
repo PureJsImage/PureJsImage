@@ -1,3 +1,4 @@
+import { channelSwappingRgbProfile } from '../icc-fixtures.ts'
 import { objects, parts, streamObject } from './pdf.ts'
 import { calc } from './pdf-tint.ts'
 
@@ -58,6 +59,18 @@ export function solidJpeg(values: number[], marker?: number, width = 8, height =
 }
 
 export const inverse = '/Decode[1 0 1 0 1 0 1 0]'
+export function taggedRedJpeg() {
+  const bytes = solidJpeg([255, 0, 0], 0)
+  const profile = channelSwappingRgbProfile()
+  const length = profile.length + 16
+  return Buffer.concat([
+    bytes.subarray(0, 2),
+    Buffer.from([255, 226, length >> 8, length & 255]),
+    Buffer.from('ICC_PROFILE\0\x01\x01'),
+    profile,
+    bytes.subarray(2),
+  ])
+}
 export function jpegPdf(
   bytes: Buffer,
   extra = '',

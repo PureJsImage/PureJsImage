@@ -130,6 +130,8 @@ export function cmap4(
     const delta = t.i16(16 + (2 * count + i) * 2)
     const at = 16 + (3 * count + i) * 2
     const range = t.u16(at)
+    // Some fonts leave the final U+FFFF marker unmapped with a zero delta.
+    if (cp === 65535 && !range && !delta && start(i) === 65535) return 0
     if (!range) return (cp + delta) & 65535
     const address = at + range + (cp - start(i)) * 2
     if (range & 1 || address < 16 + count * 8) throw badFont('invalid cmap glyph array')

@@ -139,6 +139,18 @@ After publication, independently confirm:
    version in that directory.
 7. Examples with their own lockfile use the new version where they need it. `docs:examples` lists
    the older ones.
+8. The offline install for agent sandboxes uses the new version. Run this once npm has it:
+
+   ```sh
+   node scripts/pin-sandboxes.ts <version>
+   npx vitest run tests/sandbox-install.test.ts
+   ```
+
+   It writes the version and its SHA-512 hash from npm into `sandboxes/` and
+   `docs/offline-install.md`. The website guide reads them from `sandboxes/install.sh`. This needs a
+   small commit after publishing, through its own pull request. Merge it before step 5, or deploy the
+   website once more.
+   Raise the `version` in `sandboxes/dev-container/purejsimage/devcontainer-feature.json` by hand.
 
 Then bring the public agent skill in `PureJsImage/skills` to the new version. It is a separate
 repository with its own version and tag, and it never blocks a library release:

@@ -11,14 +11,14 @@ node -p "require('node:fs').statSync('dist/photo.jpg').size"
 npm test
 ```
 
-The 150,000-byte limit produced a 146,786-byte JPEG from the 231,879-byte
+The 150,000-byte limit produced a 146,692-byte JPEG from the 231,879-byte
 sample. Both files display at 1400 × 864. Run `npm run build -- 100000`
 to see the build fail. A failed build can leave old files in `dist`.
 Deploy only after a successful build.
 
 To use the [recipe](https://purejsimage.com/guides/webpack-jpeg-budget/)
 in an existing TypeScript build, install `minimizer-webpack-plugin@5.16.1` and
-`purejsimage@0.22.0` as dev dependencies. Copy [jpeg-budget.ts](./jpeg-budget.ts)
+`purejsimage@0.30.0` as dev dependencies. Copy [jpeg-budget.ts](./jpeg-budget.ts)
 and add `jpegBudget(150_000)` to the minimizers in your production configuration.
 See [build.ts](./build.ts) for the full example. Keep your project's asset
 filenames and entry points.

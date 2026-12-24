@@ -39,7 +39,7 @@ export function layers(file: File, root: Dict) {
           const usage = file.get(group.get('Usage'))
           const view = usage instanceof Map ? file.get(usage.get('View')) : null
           if (view instanceof Map && view.has('ViewState'))
-            enabled.set(group, name(view.get('ViewState')) === 'ON')
+            enabled.set(group, name(file.get(view.get('ViewState'))) === 'ON')
         }
     }
   function visible(v: Value | undefined, depth = 0): boolean {

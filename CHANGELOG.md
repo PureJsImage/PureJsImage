@@ -10,6 +10,11 @@ All notable changes to PureJsImage are documented in this file.
   test for it and `--remove` to take it out.
 - The package contains the three [skills for coding agents](https://github.com/PureJsImage/skills). `npx skills sync` and
   TanStack Intent find them in `node_modules`, so they match the installed version.
+- Let agents look at TIFF, PDF, PSD and scientific files with [@purejsimage/pi](packages/pi/README.md) for the Pi coding agent and
+  [@purejsimage/ai-sdk](packages/ai-sdk/README.md) for the Vercel AI SDK. Each package installs separately. The core still has
+  no dependencies.
+- [Install PureJsImage in an agent sandbox](docs/offline-install.md) that has no network later. A script checks the version and
+  the hash, and there are files for Docker, Dev Containers, Copilot, Claude Code, Codex, Daytona and E2B.
 - Raise the work limit of a PDF page with [`limits.maxPageSteps`](docs/draw-pdf-pages.md#large-maps). The error names the
   limit that was reached.
 
@@ -17,11 +22,19 @@ All notable changes to PureJsImage are documented in this file.
 
 - PDF pages draw faster, most of all pages with color profiles, printing inks, gradients, transparent groups and scans.
 - Dense PDF drawings and large one-bit scans that stopped at a fixed limit now draw.
+- The [examples](examples) use version 0.30.0. In Vite, a Web Worker that imports PureJsImage needs `worker: { format: 'es' }` for
+  `vite build`. The [React example](examples/react-upload/vite.config.ts) shows the settings.
 
 ### Fixed
 
 - A damaged color profile or damaged compressed data in a PDF no longer stops the page. The rest is drawn, and
   a [note](docs/draw-pdf-pages.md#check-what-changed) names the place.
+- Tolerant JPEG decoding now skips up to 64 KiB of repeated restart intervals after the last row.
+- JPEG 2000 pictures now decode when an empty packet comes before a block first appears in a later quality layer.
+- PDF pages show and read visible layers when the file stores their view state in a separate object.
+- JPEG pictures in PDFs use the color space set by the PDF. A second profile inside the JPEG could change the colors.
+- PDF pages no longer lose letters or draw the wrong ones when a TrueType character map ends with a zero delta on U+FFFF.
+- PDF pages now draw indexed JPEG 2000 pictures when the PDF and the picture store the same RGB palette.
 - `openView` and `purejsimage view` say that a picture has one color only when every pixel shown is the same. A white
   page with a small code, or with a pure red mark, got this message too.
 

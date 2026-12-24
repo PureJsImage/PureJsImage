@@ -163,6 +163,8 @@ Choose the [integration](https://purejsimage.com/integrations/) for your app. Ea
 - [@purejsimage/webpack](https://purejsimage.com/integrations/webpack.md) sets a JPEG byte limit in webpack builds.
 - [@purejsimage/vite](https://purejsimage.com/integrations/vite.md) compresses JPEGs in Vite production builds.
 - [@purejsimage/astro](https://purejsimage.com/integrations/astro.md) serves on-demand JPEG thumbnails on Node.js.
+- [@purejsimage/pi](https://purejsimage.com/integrations/pi.md) gives the Pi coding agent a tool that shows pictures from TIFF, PDF, PSD and scientific files.
+- [@purejsimage/ai-sdk](https://purejsimage.com/integrations/ai-sdk.md) adds the same tool to generateText and streamText of the Vercel AI SDK.
 
 ## Make a JPEG thumbnail in Node.js
 
@@ -910,9 +912,10 @@ Before emitting PureJsImage code, an LLM should verify all of the following:
 
 ## Examples for specific environments
 
-- [Run JPEG endpoints in Express, Next.js, Vercel or Cloudflare Workers](https://purejsimage.com/guides/image-endpoints/) or [upgrade a Cloudflare Worker from 0.17.0 to 0.22.0](https://purejsimage.com/guides/upgrade-from-0-17/).
+- [Run JPEG endpoints in Express, Next.js, Vercel or Cloudflare Workers](https://purejsimage.com/guides/image-endpoints/) or [upgrade a Cloudflare Worker from 0.17.0](https://purejsimage.com/guides/upgrade-from-0-17/).
 - [Package a Lambda function without Sharp](https://purejsimage.com/blog/sharp-aws-lambda/) or [resize uploads in Deno and Supabase](https://purejsimage.com/guides/deno-supabase/).
 - [Serve JPEGs in Astro](https://purejsimage.com/guides/astro-image-service/), [set a webpack JPEG budget](https://purejsimage.com/guides/webpack-jpeg-budget/) or [resize JPEG and PNG images in Nifra](https://purejsimage.com/guides/nifra/).
+- [Install PureJsImage in an agent sandbox or dev container](https://purejsimage.com/guides/offline-install/) that has no network later.
 - [Enforce a JPEG size limit in Node-RED](https://purejsimage.com/guides/node-red/) or [find duplicates with perceptual hashes](https://purejsimage.com/guides/find-duplicate-images/).
 - [Resize images in Node.js](https://purejsimage.com/resize-image-nodejs/) or [browse all pages](https://purejsimage.com/sitemap-index.xml).
 
