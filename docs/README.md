@@ -43,7 +43,7 @@ Browse [all guides](https://purejsimage.com/guides/) for framework integrations 
 | Website images | [Set a JPEG byte limit in webpack](https://purejsimage.com/guides/webpack-jpeg-budget/) · [Resize images in Nifra](https://purejsimage.com/guides/nifra/) |
 | Server thumbnails | [Fit a photo inside 320 × 320](https://purejsimage.com/recipes/thumbnail.md) · [Set input limits](https://purejsimage.com/resize-image-nodejs/#buffer) · [Astro image service](https://purejsimage.com/guides/astro-image-service/) · [Deno and Supabase uploads](https://purejsimage.com/guides/deno-supabase/) |
 | Automation | [Import a Node-RED flow to fit a JPEG under 100 KB](https://purejsimage.com/guides/node-red/) |
-| Older PureJsImage versions | [Upgrade a Cloudflare Worker from 0.17.0 to 0.22.0](https://purejsimage.com/guides/upgrade-from-0-17/) |
+| Older PureJsImage versions | [Upgrade a Cloudflare Worker from 0.17.0](https://purejsimage.com/guides/upgrade-from-0-17/) |
 
 For ImageScript, see the [migration guide](migrate-from-imagescript.md) and [watermark example](../examples/migrations/imagescript.ts).
 
