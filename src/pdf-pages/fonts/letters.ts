@@ -136,7 +136,7 @@ function derive(
         value -= 6 * wrong
         if (value < least || wrong > pairs.length * share || (best && value <= best.value)) continue
         // A program can close the gaps of the letters that it leaves out. Then all later letters
-        // are wrong. Two gaps show that it does not. Without gaps, the order must be complete.
+        // are wrong. A gap shows that it does not. Without a gap, the order must be complete.
         let gaps = 0,
           end = ''
         for (let n = 1, open = 0; n < highest; n++) {
@@ -149,7 +149,7 @@ function derive(
             end = c
           } else open++
         }
-        if (gaps < 2 && (gaps || wrong > 1 || !/[~Zz9]/.test(end))) continue
+        if (gaps < 2 && (gaps ? wrong : wrong > 1 || !/[~Zz9]/.test(end))) continue
         best = { by, letters: order.letters, scale, value }
         family = order
       }
