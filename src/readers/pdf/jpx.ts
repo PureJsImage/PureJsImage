@@ -11,10 +11,11 @@ function box(b: Uint8Array, view: DataView, at: number, end: number): [string, n
 }
 
 // A PDF can specify the color space separately from a single JPEG 2000 codestream.
-export function codestream(b: Uint8Array) {
+export function codestream(b: Uint8Array, palette?: Uint8Array) {
   if (b[0] === 255 && b[1] === 79) return b
   const view = new DataView(b.buffer, b.byteOffset, b.byteLength)
   let result: Uint8Array | undefined
+  let header = false
   let count = 0
   for (let at = 0; at < b.length; ) {
     bound(++count < 128)
@@ -24,15 +25,43 @@ export function codestream(b: Uint8Array) {
         throw unsupportedOperation('Use a PDF program for multiple JPEG 2000 codestreams.')
       result = b.subarray(at + 8, at + n)
     } else if (type === 'jp2h') {
+      if (header) bad()
+      header = true
+      let table = false,
+        mapping = false
       for (let part = at + 8; part < at + n; ) {
         bound(++count < 128)
         const [name, length] = box(b, view, part, at + n)
-        if (name === 'pclr' || name === 'cmap' || name === 'cdef')
+        // Some writers repeat the PDF Indexed table in the JP2 header.
+        // Keep the raw indices only if both tables give the same RGB triples.
+        const start = part + 8
+        if (
+          name === 'pclr' &&
+          !table &&
+          palette &&
+          length === 14 + palette.length &&
+          view.getUint16(start) * 3 === palette.length &&
+          view.getUint32(start + 2) === 0x03070707 &&
+          palette.every((value, i) => value === b[start + 6 + i])
+        )
+          table = true
+        else if (
+          name === 'cmap' &&
+          !mapping &&
+          length === 20 &&
+          // All three columns use component zero in RGB order.
+          view.getUint32(start) === 0x100 &&
+          view.getUint32(start + 4) === 0x101 &&
+          view.getUint32(start + 8) === 0x102
+        )
+          mapping = true
+        else if (name === 'pclr' || name === 'cmap' || name === 'cdef')
           throw unsupportedOperation(
-            'Use a PDF program for a JPEG 2000 picture with a palette or named channels.',
+            'Export the JPEG 2000 picture as RGB. Its palette or channel map is unsupported.',
           )
         part += length
       }
+      if (table !== mapping) bad()
     }
     at += n
   }
@@ -46,12 +75,13 @@ export async function componentJpx(
   label: string,
   limits: ImageLimits,
   turns: Turns,
+  palette?: Uint8Array,
 ) {
   const { codestreamSteps } = await import('../../codecs/jpeg2000-packets.ts')
   const { componentValueAt, nativeGraySample, tileSteps } = await import(
     '../../codecs/jpeg2000-decode.ts'
   )
-  const b = codestream(data)
+  const b = codestream(data, palette)
   const parsed = await inTurns(codestreamSteps(b, limits), turns)
   const { xOrigin, yOrigin, xSize, ySize, components } = parsed.size
   if (xSize - xOrigin !== width || ySize - yOrigin !== height) bad()

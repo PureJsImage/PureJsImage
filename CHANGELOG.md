@@ -13,6 +13,7 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Fixed
 
+- PDF pages now draw indexed JPEG 2000 pictures when the PDF and the picture store the same RGB palette.
 - `openView` and `purejsimage view` say that a picture has one color only when every pixel shown is the same. A white
   page with a small code, or with a pure red mark, got this message too.
 

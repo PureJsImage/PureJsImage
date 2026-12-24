@@ -2,7 +2,7 @@ import sharp from 'sharp'
 import { expect, it } from 'vitest'
 import { ImageError } from '../src/errors.ts'
 import { openPdf } from '../src/readers/pdf.ts'
-import { draw, gray, objects, parts, pdf, streamObject } from './helpers/pdf.ts'
+import { draw, gray, indexedJpx, objects, parts, pdf, streamObject } from './helpers/pdf.ts'
 import { encrypted } from './helpers/pdf-encrypted.ts'
 import { calc, inkSamples, tintPicture } from './helpers/pdf-tint.ts'
 
@@ -275,4 +275,13 @@ it('refuses to undo a preblended mask in the wrong color space', async () => {
   await expect(pixels(pdf(draw, image, '', [gray('\x80\xff', '/Matte[1]')]))).rejects.toThrow(
     /Separation with 1 ink, tint function type 2.*preblended/,
   )
+})
+
+it('uses JPEG 2000 indices when the PDF and JP2 agree on each color and channel', async () => {
+  expect(await pixels(indexedJpx())).toEqual([255, 0, 0, 0, 0, 255])
+  for (const file of [
+    indexedJpx('ff00000000fe'),
+    indexedJpx(undefined, '000001020000010100000100'),
+  ])
+    await expect(pixels(file)).rejects.toMatchObject({ code: 'UNSUPPORTED_OPERATION' })
 })

@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { build } from 'esbuild'
+import { indexedJpx } from '../tests/helpers/pdf.ts'
 import { examples, pageFile } from '../tests/helpers/pdf-page.ts'
 
 import { shadings, tiles, transparency } from '../tests/helpers/pdf-paint.ts'
@@ -34,7 +35,10 @@ test('draws PDF pictures, shadings, patterns and transparency in a browser', asy
       const samples: number[][] = []
       for (const bytes of inputs) {
         const doc = await pageReader.openPdfPages(new Blob([Uint8Array.from(bytes)]))
-        const result = await doc.draw(1, { region: { x: 49, y: 50, width: 2, height: 1 } })
+        const result = await doc.draw(
+          1,
+          doc.pages[0]?.width === 2 ? {} : { region: { x: 49, y: 50, width: 2, height: 1 } },
+        )
         doc.close()
         for await (const band of result.dataset.readPlane({
           displayAxes: ['x', 'y'],
@@ -44,12 +48,15 @@ test('draws PDF pictures, shadings, patterns and transparency in a browser', asy
       }
       return samples
     },
-    [examples.key, shadings.tensor, tiles.gaps, transparency.alphaMask].map((input) => [...input]),
+    [examples.key, shadings.tensor, tiles.gaps, transparency.alphaMask, indexedJpx()].map(
+      (input) => [...input],
+    ),
   )
   expect(pixels).toEqual([
     [0, 0, 0, 255, 0, 0],
     [126, 126, 126, 129, 129, 129],
     [255, 0, 0, 255, 255, 255],
     [127, 127, 127, 127, 127, 127],
+    [255, 0, 0, 0, 0, 255],
   ])
 })
