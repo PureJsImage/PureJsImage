@@ -134,6 +134,7 @@ export const createImageLibrary = (registration: ImageLibraryRegistration): Imag
   return Object.freeze({ ...library, ...browserPixels(library) })
 }
 
+export type { PixelsResult } from './blocks/chain.ts'
 export { openImage, run, runMany } from './blocks/open-browser.ts'
 export {
   convert,

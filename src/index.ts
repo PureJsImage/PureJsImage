@@ -7,6 +7,7 @@ export type {
   ImageResizeAccelerator,
 } from './accelerator.ts'
 export type { CompositeBlend } from './blend.ts'
+export type { PixelsResult } from './blocks/chain.ts'
 export { openImage, run, runMany } from './blocks/open-node.ts'
 export { BufferPool } from './buffer-pool.ts'
 export type {

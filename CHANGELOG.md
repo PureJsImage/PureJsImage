@@ -6,6 +6,7 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Added
 
+- TypeScript callers can import `PixelsResult` alongside `openImage` in Node.js and browsers.
 - `npx purejsimage setup` adds the line for coding agents to the `AGENTS.md` or `CLAUDE.md` of your project. Use `--check` to
   test for it and `--remove` to take it out.
 - The package contains the three [skills for coding agents](https://github.com/PureJsImage/skills). `npx skills sync` and
