@@ -36,6 +36,7 @@ import {
   luminanceDcValues,
 } from './jpeg-huffman-tables.ts'
 import {
+  finishRestartPadding,
   indexJpegEntropy,
   JpegEntropyReader,
   JpegUnexpectedRestart,
@@ -1061,6 +1062,13 @@ class EntropyReader implements JpegBitReader {
       if (marker === 0 && !terminalRestartConsumed) continue
       if (marker === 0xd9) return
       if (marker === expectedTerminalRestart && !terminalRestartConsumed) {
+        if (
+          this.#tolerant &&
+          (this.#data[this.#offset] !== 0xff || this.#data[this.#offset + 1] === 0)
+        ) {
+          finishRestartPadding(this.#data, this.#offset, marker)
+          return
+        }
         terminalRestartConsumed = true
         continue
       }
