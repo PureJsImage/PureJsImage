@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
+import { once } from 'node:events'
 import { mkdir, writeFile } from 'node:fs/promises'
+import { type IncomingMessage, request } from 'node:http'
 import sharp from 'sharp'
 import { limits, maxBytes } from './endpoint.ts'
 import { oriented, progressive, sample } from './fixtures.ts'
@@ -31,12 +33,26 @@ for (const entry of ['legacy.ts', 'worker.ts']) {
   // Reproduce the original JPEG comparison even as the migration tests move forward.
   const mf = await localWorker(entry, { purejsimage: 'purejsimage-021' })
   const url = 'http://localhost/preview'
-  const post = (body: Uint8Array, type = 'image/jpeg') =>
+  const post = (body: Uint8Array) =>
     mf.dispatchFetch(url, {
       method: 'POST',
-      headers: { 'Content-Type': type },
+      headers: { 'Content-Type': 'image/jpeg' },
       body,
     })
+  // The handler refuses these uploads by their headers. It closes the connection while a client is
+  // still sending, and then the client can miss the answer. So send the headers and keep the body.
+  const refused = async (length: number, type = 'image/jpeg') => {
+    const upload = request(await mf.ready, {
+      method: 'POST',
+      headers: { 'Content-Type': type, 'Content-Length': length },
+      signal: AbortSignal.timeout(10_000),
+    })
+    upload.flushHeaders()
+    const [response] = (await once(upload, 'response')) as [IncomingMessage]
+    upload.on('error', () => {})
+    upload.destroy()
+    return response.statusCode
+  }
   try {
     for (const [name, input, width, height] of [
       ['photo', photo, 960, 592],
@@ -81,10 +97,10 @@ for (const entry of ['legacy.ts', 'worker.ts']) {
 
     assert.equal((await mf.dispatchFetch(url)).status, 405)
     assert.equal((await post(Buffer.alloc(0))).status, 400)
-    assert.equal((await post(photo, 'image/png')).status, 415)
+    assert.equal(await refused(photo.length, 'image/png'), 415)
     assert.equal((await post(png)).status, 415)
     assert.equal((await post(photo.subarray(0, 50))).status, 422)
-    assert.equal((await post(Buffer.alloc(limits.maxInputBytes + 1))).status, 413)
+    assert.equal(await refused(limits.maxInputBytes + 1), 413)
     assert.equal((await post(overPixels)).status, 413)
     assert.equal((await post(busy)).status, 413)
   } finally {
