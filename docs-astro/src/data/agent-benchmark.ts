@@ -164,4 +164,7 @@ export const earlier = round(
 export const misses: readonly string[] = [
   'Volume in OME-Zarr: one agent imported an internal file of the package and took big-endian numbers for little-endian ones. The other agent used the public functions and got it right.',
   'Two pixel sizes in one microscope file: one agent did not use PureJsImage, took one of the sizes and did not say that they disagree.',
+  'Find, compare and read pictures: two agents did not open PureJsImage, wrote their own search and ran out of time.',
+  'Two other agents had the right copies from PureJsImage after half a minute. They then searched again for each of the other files until the time was over. The guide in the package now says that this is not needed.',
+  'Three agents had found every picture that was there. They ran out of time while they looked for one more that is in none of the files.',
 ]

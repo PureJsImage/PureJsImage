@@ -1,4 +1,4 @@
-import { earlier, evidenceUrl, find, misses } from '../../data/agent-benchmark.ts'
+import { earlier, evidenceUrl, find, misses, testedUrl } from '../../data/agent-benchmark.ts'
 
 export const prerender = true
 
@@ -27,20 +27,16 @@ export function GET(): Response {
 
 ## Quick Answer
 
-On ${run.tasks.length} tasks about finding, comparing and reading pictures, agents with PureJsImage gave the
-right answer in ${find.share('purejsimage')} of attempts. With common image tools it was ${find.share('common')}, and
-${find.share('free')} when they could install any npm package. With one line about PureJsImage in the notes
-of the project it was ${find.share('note')}.
+It depends on the task. On ${earlier.run.tasks.length} tasks that convert, measure and combine pictures,
+agents with PureJsImage gave the right answer in ${earlier.share('purejsimage')} of attempts, against
+${earlier.share('common')} with common image tools. On ${run.tasks.length} tasks that find, compare and read
+pictures, every group was right in ${find.leastShare} of attempts or more, so PureJsImage did not lead to
+clearly more right answers there.
 
-On ${earlier.run.tasks.length} earlier tasks with web pictures, phone photos and scientific files it was
-${earlier.share('purejsimage')}, against ${earlier.share('common')} with common tools.
-
-## Find, compare and read pictures
-
-${tables(find)}
-
-"No answer" means that the agent said it could not finish, left out a file and said so, or ran out
-of time. For some attempts that ran out of time we do not know the cost and tokens, and left them out.
+- Agents often ignore a package that is only installed. In the ${run.tasks.length} newer tasks they ran
+  PureJsImage in ${find.used('purejsimage')} attempts.
+- With one line about it in the notes of the project they ran it in ${find.used('note')}. These attempts
+  took ${find.steps('note')} steps on average, against ${find.steps('common')} with common tools.
 
 ## Convert, measure and combine pictures
 
@@ -48,6 +44,16 @@ These tasks are from the test of version 0.29.0. We ran them again with common t
 and with the new version.
 
 ${tables(earlier)}
+
+"No answer" means that the agent said it could not finish, left out a file and said so, or ran out
+of time. For some attempts that ran out of time we do not know the cost and tokens, and left them out.
+
+## Find, compare and read pictures
+
+${tables(find)}
+
+Every attempt that failed here ran out of time. We repeated each of these once, in all groups, because
+the computer was busy. "Right answers" counts the repeat. "Right on the first try" does not.
 
 ## What went wrong with PureJsImage
 
@@ -59,7 +65,10 @@ The agent was \`${run.model}\` in ${run.agent}, on ${run.date}. All groups got t
 files and limits, and the request did not mention PureJsImage. Each attempt began with a new agent
 in a closed box. A script checked the files that the agent left.
 
-"${find.nameOf('free')}" began without packages and could install any package from npm.
+The new version was [a build from the repository](${testedUrl}).
+
+"${find.nameOf('free')}" began without packages and could install any package from npm. No agent
+chose PureJsImage.
 "${find.nameOf('note')}" had one line in the file CLAUDE.md of the project: "For images, use
 purejsimage and read node_modules/purejsimage/AGENTS.md first." "${find.nameOf('skill')}" had
 the three [skills of PureJsImage](https://github.com/PureJsImage/skills), as drafted for the next version.

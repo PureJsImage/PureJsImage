@@ -541,6 +541,17 @@ Their tests pass in the three engines. "What changed" uses the automatic noise l
 
 Done when: the published page has the numbers of this package, with every miss.
 
+**State on 23 December 2026.** Done. The [results](image-programs-evidence.md#all-40-tasks-again-with-a-repaired-test-box) are on the page,
+with every task and every miss.
+
+- The 40 tasks of 0.29.0 ran again because the old test box damaged some commands. There this version is right far
+  more often than common tools.
+- The 20 new tasks were too easy to separate the groups. Every group is near the top, and every failure ran out of time. Harder tasks need
+  more files or answers that an agent cannot check by eye.
+- Agents that could install anything never chose this library. Installing it was not enough either: most agents did not open it without a hint.
+- Two things differ from the plan. The free choice group ran only the new tasks. Times are not compared,
+  because the groups ran at different hours on a busy computer.
+
 ### 9. Everything works with everything
 
 I took ten kinds of pictures and used each in six ways on the merged branch: `convert`, `preview`, `locate` with a crop of
@@ -1103,9 +1114,9 @@ submission or a reason to leave it out.
 - [x] 5: pictures of a PDF. Figures with a mask, about half of those in papers, are laid on white. One title page of 17 was straightened to 0.25 degrees, and large scans as PNG need a sink
 - [x] 6: PSD, HTJ2K, OpenEXR and DNG. All four are stable since 23 December 2026
 - [x] 7: three website tools
-- [ ] 8: proof
+- [x] 8: proof. Clearly more right answers on the 40 older tasks, no difference on the 20 new ones
 - [x] 9: everything works with everything. Agents solve the example with the packed guides, but three of seven did not notice the library
-- [ ] 10: polish before the release
+- [x] 10: polish before the release. Known misses are listed there
 - [x] 11: grow without weight, and the stable check. PSD, DNG, OpenEXR, HTJ2K and PDF passed every row
 - [ ] 12: checks that follow the change. Built and tried with 28 edits. The cache and the first list on `main` need a real run on GitHub
 - [ ] 13: agents find the library. The three skills are drafted. They can go out after these functions are on npm

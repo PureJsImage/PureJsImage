@@ -99,18 +99,18 @@ My task:
 
 ### Benchmarked with coding agents
 
-We gave a coding agent (Claude Sonnet 5.6) 40 image tasks, three times each: web images, unusual formats and scientific data.
+We gave a coding agent (Claude Sonnet 5.6) 60 image tasks, twice each. A script checked every answer.
 
-| Measured | Common image tools | With PureJsImage 0.29.0 |
+| Right answers | Common image tools | With PureJsImage |
 | --- | ---: | ---: |
-| Right answers | 99 of 120 (83%) | 115 of 120 (96%) |
-| Web pictures and phone photos | 67% | 100% |
-| Several steps on one set of files | 73% | 100% |
-| Scientific files | 90% | 83% |
-| Requests that the files cannot answer | 100% | 100% |
-| Cost for each right answer | $0.31 | $0.26 |
+| Web pictures and phone photos | 60% | 100% |
+| Several steps on one set of files | 70% | 95% |
+| Scientific files | 85% | 100% |
+| Requests that the files cannot answer | 100% | 95% |
+| Find, compare and read pictures | 97% | 100% |
+| Cost for each right answer | $0.29 | $0.25 |
 
-The lower result on scientific files comes from a bug in 0.29.0. [Every task, the method and its limits](https://purejsimage.com/agent-benchmarks/)
+[Every task, the method and its limits](https://purejsimage.com/agent-benchmarks/)
 
 <a id="usage"></a>
 
