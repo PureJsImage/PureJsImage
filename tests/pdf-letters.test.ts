@@ -92,6 +92,17 @@ it('gives no letters when a program closed the gaps between its glyphs', async (
   }
 })
 
+it('reads all ten digits in a row, and not the glyphs around them', async () => {
+  // The E stands at the place of the slash, and the L at the place of a smaller sign.
+  const text = 'HE0123456789CDL'
+  const page = await read(
+    show(hex([...text].map((_, i) => i + 1))),
+    `/Font<</F ${composite('Some', 5)}>>`,
+    [fontFile(['', ...text])],
+  )
+  expect(page.text).toBe('��0123456789���')
+})
+
 it('reads a font that counts backwards', async () => {
   const code = (c: string) => 288 - c.charCodeAt(0)
   const place = Array.from({ length: 256 }, () => '')

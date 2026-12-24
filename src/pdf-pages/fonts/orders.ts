@@ -71,7 +71,8 @@ export const alphabets: readonly (readonly Family[])[] = [
   [48, 57],
 ].map(([first = 0, last = 0]) =>
   Array.from({ length: highest }, (_, i) => ({
-    letters: (n: number) => String.fromCharCode(first + n - i - 1),
+    letters: (n: number) =>
+      n > i && n < i + 2 + last - first ? String.fromCharCode(first + n - i - 1) : undefined,
     from: i + 1,
     to: i + 1 + last - first,
     signs: [],
