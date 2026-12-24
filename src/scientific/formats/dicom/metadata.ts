@@ -57,6 +57,12 @@ export interface DicomTechnicalMetadata {
   readonly voiPresetConflict?: 'inhomogeneous'
   /** The windows of every frame, when they differ. */
   readonly voiPresetsByFrame?: readonly (readonly DicomVoiPreset[])[]
+  /**
+   * What pictures take their colors or grays from. `window` is a window or a lookup table of the
+   * file, and `values` a range that is measured. Version 0.30.0 has no such field, because it used
+   * neither windows nor color tables.
+   */
+  readonly shownWith?: 'colors' | 'color-table' | 'window' | 'values'
   readonly monochromeInverted: boolean
   readonly imagePositionPatient?: DicomImagePositionPatient
   readonly imageOrientationPatient?: DicomImageOrientationPatient

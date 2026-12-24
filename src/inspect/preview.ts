@@ -56,8 +56,11 @@ export interface PreviewOptions extends SelectionOptions {
   readonly format?: 'jpeg' | 'png'
   readonly quality?: number
   readonly palette?: ScientificPalette
-  /** Values of black and white, in the unit of the data. Otherwise sample percentiles 1 and 99. */
-  readonly range?: readonly [number, number]
+  /**
+   * Values of black and white, in the unit of the data. Without it, a window of the file is used, or
+   * percentiles 1 and 99 of a sample. `auto` always takes the percentiles.
+   */
+  readonly range?: readonly [number, number] | 'auto'
   readonly contactSheet?: boolean | { readonly axis?: string; readonly count?: number }
 }
 
@@ -139,12 +142,13 @@ function outputBounds(options: PreviewOptions) {
     throw invalidInput('JPEG quality must be an integer from 1 to 100')
   if (
     options.range !== undefined &&
+    options.range !== 'auto' &&
     (!Array.isArray(options.range) ||
       options.range.length !== 2 ||
       !options.range.every(Number.isFinite) ||
       options.range[0] >= options.range[1])
   )
-    throw invalidInput('Select two increasing finite display endpoints')
+    throw invalidInput('Select two increasing finite display endpoints, or "auto"')
   return { width, height }
 }
 
@@ -361,7 +365,7 @@ async function scientificImage(
   if (components.length === 1) {
     const { renderScientificPlane } = await import('../scientific/render.ts')
     const palette = options.palette ?? 'grayscale'
-    const { range } = options
+    const range = options.range === 'auto' ? undefined : options.range
     const own = fileDisplay(native, options)
     const component = resolveScientificPlaneComponents(dataset.descriptor, request.fixedIndices)[0]
     // The renderer counts in stored numbers. A scale of 0 says nothing about them.
@@ -630,7 +634,11 @@ async function nativePreview(
   const image = library.fromRaw(grid.data, { ...bounds, format: 'rgb8', ownership: 'borrow' })
   return {
     image,
-    sheet: { normalization: options.range ? ('shared' as const) : ('independent' as const), cells },
+    sheet: {
+      normalization:
+        options.range && options.range !== 'auto' ? ('shared' as const) : ('independent' as const),
+      cells,
+    },
   }
 }
 

@@ -1,3 +1,4 @@
+import type { SampleType, Tile } from '../engine/types.ts'
 import type { NormalizedScientificDatasetDescriptor } from './dataset.ts'
 
 /** The colors that the numbers of an image stand for. */
@@ -6,6 +7,21 @@ export interface ColorTable {
   readonly first: number
   /** Red, green and blue of one number after another. Larger numbers have the last color. */
   readonly colors: Uint8Array
+  /** The colors of tiles that hold the stored numbers. */
+  readonly samples: (stored: SampleType) => {
+    readonly type: 'uint8'
+    readonly components: readonly {
+      readonly id: string
+      readonly kind: 'red' | 'green' | 'blue'
+      readonly missing: readonly number[]
+    }[]
+    readonly image: { readonly scratch: number }
+    /** Colors have no missing samples. */
+    readonly cover?: undefined
+    readonly convert: (tile: Tile) => Tile
+  }
+  /** What the colors are, and what the numbers are, as sentences for a report. */
+  readonly meaning: { readonly colors: string; readonly numbers: string }
 }
 
 /** The values that a file shows as black and white. */

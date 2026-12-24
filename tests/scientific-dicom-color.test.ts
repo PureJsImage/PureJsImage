@@ -137,6 +137,7 @@ describe('DICOM color', () => {
     'rle-deep',
     'j2k-rct',
     'j2k-rgb',
+    'ht-rct',
   ])('gives the RGB of pydicom for %s', async (name) => {
     const input = file(name)
     const bytes = pydicom(name)

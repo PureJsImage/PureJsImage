@@ -1,6 +1,7 @@
 """Write DICOM images with color, and what pydicom reads from them. The patient is made up.
 
-Needs pydicom, numpy and Pillow. Colors come from pydicom.pixels.pixel_array, which gives RGB.
+Needs pydicom, numpy, Pillow and imagecodecs. Colors come from pydicom.pixels.pixel_array, which
+gives RGB. It cannot read HTJ2K, so that frame is lossless and compared with what went in.
 """
 
 import base64
@@ -8,6 +9,7 @@ import io
 import json
 from pathlib import Path
 
+import imagecodecs
 import numpy as np
 from PIL import Image
 from pydicom.dataset import Dataset, FileMetaDataset
@@ -21,6 +23,7 @@ here.mkdir(exist_ok=True)
 expected = {}
 native, rle, jpeg = "1.2.840.10008.1.2.1", "1.2.840.10008.1.2.5", "1.2.840.10008.1.2.4.50"
 lossless, lossy = "1.2.840.10008.1.2.4.90", "1.2.840.10008.1.2.4.91"
+ht = "1.2.840.10008.1.2.4.201"
 
 r, c = np.indices((10, 18))
 image = np.stack([14 * c, 25 * r, 255 - 7 * (r + c)], axis=-1).astype(np.uint8)
@@ -47,7 +50,7 @@ def write(name, data, syntax, interpretation, bits=8, stored=None, frames=1, pla
     file["PixelData"].VR = vr or ("OW" if bits > 8 else "OB")
     file["PixelData"].is_undefined_length = isinstance(data, list)
     file.save_as(here / f"{name}.dcm", enforce_file_format=True)
-    pixels = pixel_array(here / f"{name}.dcm")
+    pixels = image if syntax == ht else pixel_array(here / f"{name}.dcm")
     expected[name] = base64.b64encode(pixels.astype(f"<u{bits // 8}").tobytes()).decode()
 
 
@@ -113,4 +116,7 @@ whole = dict(no_jp2=True, num_resolutions=3)
 write("j2k-rct", [coded("JPEG2000", mct=1, irreversible=False, **whole)], lossless, "YBR_RCT", vr="OW")
 write("j2k-ict", [coded("JPEG2000", mct=1, irreversible=True, quality_layers=[4], **whole)], lossy, "YBR_ICT")
 write("j2k-rgb", [coded("JPEG2000", mct=0, irreversible=False, **whole)], lossless, "RGB")
+frame = imagecodecs.htj2k_encode(image, rgb=True, reversible=True, resolutions=3)
+assert np.array_equal(imagecodecs.htj2k_decode(frame), image)
+write("ht-rct", [frame], ht, "YBR_RCT")
 (here / "pydicom.json").write_text(json.dumps(expected, indent=1) + "\n")

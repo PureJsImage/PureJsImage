@@ -241,10 +241,8 @@ export async function nativeSource(
   const tables = descriptor.components.some(({ valueTable }) => valueTable)
   const display = sampleDisplay.get(descriptor)
   const { ranges: colorRanges, note } = display ?? {}
-  const palette =
-    display?.colorTable && !numbers && !all.length && kind === 'color'
-      ? (await import('./shared/color-table.ts')).colorsOf(display.colorTable, engineType(type))
-      : undefined
+  const table = numbers || all.length ? undefined : display?.colorTable
+  const palette = kind === 'color' ? table?.samples(engineType(type)) : undefined
   const rule = scaled || ranged || tables ? await import('./described.ts') : undefined
   const valuesFor = (components: readonly Component[]) =>
     palette
@@ -423,29 +421,21 @@ export async function nativeSource(
           }
         : {}),
       stored: palette ? palette.type : engineType(type),
-      ...(palette
-        ? {
-            meaning:
-              'The file stores positions in a color table. These are the colors of the table. Set "stored" to true for the positions.',
-          }
-        : display?.colorTable && !kind && !numbers
+      ...(table
+        ? { meaning: table.meaning[palette ? 'colors' : 'numbers'] }
+        : rule
           ? {
-              meaning:
-                'These numbers are positions in the color table of the file. Set "kind" to "color" when you open it for the colors.',
+              meaning: rule.meaningOf({
+                components,
+                scaled,
+                numbers: numbers === true,
+                valid: descriptor.validRange,
+                invalid: descriptor.noDataRange,
+                tables,
+                ...(values?.cover === undefined ? {} : { cover: values.cover }),
+              }),
             }
-          : rule
-            ? {
-                meaning: rule.meaningOf({
-                  components,
-                  scaled,
-                  numbers: numbers === true,
-                  valid: descriptor.validRange,
-                  invalid: descriptor.noDataRange,
-                  tables,
-                  ...(values?.cover === undefined ? {} : { cover: values.cover }),
-                }),
-              }
-            : {}),
+          : {}),
       ...(map ? { map } : {}),
       ...(southFirst ? { southFirst } : {}),
     }

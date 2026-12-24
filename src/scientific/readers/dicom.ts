@@ -282,7 +282,16 @@ export const createDicomReader = (options: Readonly<DicomReaderOptions> = {}): S
         context.signal === undefined ? {} : { signal: context.signal },
       )
       const facts = createDicomTechnicalMetadata(parsed.fileMeta, parsed.dataset, pixels)
-      const formatMetadata = normalizeScientificMetadataObject(facts.technical)
+      const display = dicomDisplay(parsed.dataset, pixels, facts)
+      const shownWith: DicomTechnicalMetadata['shownWith'] =
+        pixels.samplesPerPixel === 3
+          ? 'colors'
+          : display?.colorTable
+            ? 'color-table'
+            : display?.window
+              ? 'window'
+              : 'values'
+      const formatMetadata = normalizeScientificMetadataObject({ ...facts.technical, shownWith })
       const conversion = dicomConversion(parsed.dataset, facts.technical.sopClassUid)
       // A Modality LUT takes the place of linear rescale. A separate real world mapping does not.
       const transforms =
@@ -301,7 +310,6 @@ export const createDicomReader = (options: Readonly<DicomReaderOptions> = {}): S
         'purejsimage:dicom',
         formatMetadata,
       )
-      const display = dicomDisplay(parsed.dataset, pixels, facts)
       if (display) sampleDisplay.set(dataset.descriptor, display)
       return singleDatasetDocument({
         context,

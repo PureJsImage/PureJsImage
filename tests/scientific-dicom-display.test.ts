@@ -186,6 +186,10 @@ describe('Windows of DICOM', () => {
     expect(view.overview.range).toEqual(plain.overview.range)
     expect(view.hidden).not.toContain('window')
     await Promise.all([view.close(), plain.close()])
+    const size = { width: 100, height: 100 }
+    const small = await preview(file('window'), { ...size, range: 'auto' })
+    expect(small.display).toMatchObject({ method: 'percentile', low: 1, high: 99 })
+    expect(small.display).toEqual((await preview(without, size)).display)
   })
 
   it('does not change the numbers of programs', async () => {
