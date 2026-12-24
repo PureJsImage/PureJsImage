@@ -1068,6 +1068,9 @@ that no matcher was installed, and built its own. Four places now lead to the sa
   skill name, so people see which library they get. In Codex the general skill opened for 10 of 20 fitting requests with the
   package name and for none of 20 as `convert-resize-and-inspect-images`. The limit of 27 of 30 is not reached yet: Claude Code 25 of 30,
   Codex 43 of 60.
+- In the agent test of milestone 8 with Claude Code, 12 of 40 attempts ran the library when it was only installed, 39 of 40 with the
+  line and 38 of 40 with the three drafts. That is about the tool an agent takes. Right answers were 39 or 40 of 40 in all three.
+- Public today: one skill, version 0.1.0 at `e858cb6b`, for 0.29.0. The three drafts are not public.
 - The recipes of the skill pass with the package of this branch, in Node.js and Chrome.
 - The skill learns to find copies, compare, look and read PDF pictures after these functions are on npm.
 - [Issue 118](https://github.com/PureJsImage/PureJsImage/issues/118) has the rollout plan and the state of each directory.
@@ -1124,4 +1127,4 @@ submission or a reason to leave it out.
 - [x] 10: polish before the release. Known misses are listed there
 - [x] 11: grow without weight, and the stable check. PSD, DNG, OpenEXR, HTJ2K and PDF passed every row
 - [ ] 12: checks that follow the change. Built and tried with 28 edits. The cache and the first list on `main` need a real run on GitHub
-- [ ] 13: agents find the library. The three skills are drafted. They can go out after these functions are on npm
+- [ ] 13: agents find the library. The three skills are drafted and tested in Claude Code. They can go out after these functions are on npm
