@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Support PureJsImage 0.26.x to 0.30.x. A project with version 0.30.0 now keeps one copy of the library.
+
 ## 0.1.1 - 2026-12-16
 
 - Support PureJsImage 0.25.x while keeping support for 0.24.x.
