@@ -134,7 +134,7 @@ const agents: Chapter = {
         {
           id: 'agent-find',
           title: 'A prompt to find a picture in photos and PDFs',
-          text: 'This one needs a version after 0.29.0. Save the three sample files in your project first.',
+          text: 'This one needs version 0.30.0 or newer. Save the three sample files in your project first.',
           label: 'Prompt to find a picture',
           copy: 'Check the installed PureJsImage guide. Find crop.jpg in galaxy.jpg and the figures of paper.pdf. Save a new detail image for each match. Report the source, figure if applicable, and pixel box. Flag anything you couldn’t check. Leave the originals alone.',
           links: [
@@ -158,7 +158,7 @@ const agents: Chapter = {
     {
       id: 'run',
       title: 'Run one example',
-      text: "For a size, format or byte limit call `convert(file, { format, width, maxBytes })` from `purejsimage`. To count or measure objects call `openImage(file)`. With a version after 0.29.0, `findCopies` finds a picture in files and PDFs, `openImage(after).compare({ with: before, align: 'auto' })` shows what changed, and `openPdfPages` from `purejsimage/pdf-pages` draws a PDF page and reads its words. For other edits import `createImageLibrary` from `purejsimage` for Node.js paths or buffers, or `purejsimage/browser` for a File or Blob. In the browser, use a bundler, or an import map that points `purejsimage/` at unpkg when you can only write one HTML file. Register `jpegCodec` from `purejsimage/codecs/jpeg` for JPEGs.",
+      text: "For a size, format or byte limit call `convert(file, { format, width, maxBytes })` from `purejsimage`. To count or measure objects call `openImage(file)`. With version 0.30.0 or newer, `findCopies` finds a picture in files and PDFs, `openImage(after).compare({ with: before, align: 'auto' })` shows what changed, and `openPdfPages` from `purejsimage/pdf-pages` draws a PDF page and reads its words. For other edits import `createImageLibrary` from `purejsimage` for Node.js paths or buffers, or `purejsimage/browser` for a File or Blob. In the browser, use a bundler, or an import map that points `purejsimage/` at unpkg when you can only write one HTML file. Register `jpegCodec` from `purejsimage/codecs/jpeg` for JPEGs.",
       links: [
         { href: '/docs/api/convert.md', label: 'convert(): resize, shrink or change the format' },
         { href: '/docs/api/open-image.md', label: 'openImage(): find, count and measure objects' },

@@ -9,7 +9,7 @@ a small part of another one. It reads photos, PDF scans and figures, PSD layers 
 The command prints JSON and draws the groups in `groups.png`. `1.2` marks the second name of the
 first group. In code, set `sheet: true` and write `report.sheet.bytes` to a PNG file.
 
-This needs a version after 0.29.0. In Node.js, put two copies of a photo in
+This needs version 0.30.0 or newer. In Node.js, put two copies of a photo in
 `photos`. Save this as `copies.mjs` and run `node copies.mjs`.
 
 ```js

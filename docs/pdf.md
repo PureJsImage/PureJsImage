@@ -5,7 +5,7 @@ Dataset 0 is the first picture drawn in the file. For text and drawings, [draw t
 Import `openPdfPages` from `purejsimage/pdf-pages`, open the file and pass
 `await paper.draw(3, { width: 952 })` to `convert` or `openView`.
 
-This feature needs a version after 0.29.0.
+This feature needs version 0.30.0 or newer.
 
 ## Save one picture
 

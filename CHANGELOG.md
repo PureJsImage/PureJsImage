@@ -4,6 +4,8 @@ All notable changes to PureJsImage are documented in this file.
 
 ## [Unreleased]
 
+## [0.30.0] - 2026-12-24
+
 ### Added
 
 Find, compare and look:
@@ -23,8 +25,8 @@ Find, compare and look:
   figures inside of larger ones. `truncated`, `failed` and `unchecked` list what was not searched. In a shell, use
   `purejsimage copies FOLDER --of PICTURE`. `sheet: true` or `--sheet NEW.png` draws the groups in color, with
   the group number and name of each picture.
-- `findCopies` builds a PDF index faster. In Node it reports progress within a PDF, waits for other writers
-  and resumes from the last save. Earlier indexes rebuild on first use.
+- In Node.js, `findCopies` can keep its index in a file. It reports progress within a PDF, waits for other writers, resumes
+  from the last save and notices files that changed during a search.
 - `locate` and `findCopies` tell a copy from [another photo of the same scene](docs/find-copies.md#separate-shots), also when it is
   smaller, turned, cropped or on a page. `reason` says when the pixels cannot settle it.
 - [Locate](docs/locate.md) one picture in another with `locate(part, { in: whole })` or `purejsimage locate`. The answer has the place,
@@ -107,9 +109,6 @@ For contributors:
 - The website tools for converting, inspecting and the playground switch on when a file is dropped while the page still loads.
 - Preparing a release updates every sentence and label about work that npm did not have yet, and stops when one is left.
 - The buttons of these tools react to a tap on a phone. The empty picture area covered them on screens below 760 pixels.
-- The PDF preview keeps cropped words in place and uses the page’s color defaults for pictures and gradients.
-- `findCopies` checks TIFF stacks opened by the scientific reader and reports limits on selected pages.
-  It rejects different paths with the same name and detects changes to local files during a search.
 - Files that the command writes have the usual access rights. Pictures from `purejsimage convert` were readable only for the
   user who made them, so a web server of another user could not serve them.
 - Saved conversion programs can fill a 16-bit PNG background under a byte limit.
@@ -120,7 +119,7 @@ For contributors:
   - Reduced sizes keep the correct rows and columns when the image starts between samples of the smaller grid.
   - Empty packets with an end marker, later quality layers that add coding passes without new bytes, and several packet
     length markers in one tile part now open.
-  - Pictures from some Adobe PDFs open. Their tiles have one part more than they declare.
+  - Pictures from some Adobe files open. Their tiles have one part more than they declare.
   - Pictures stay correct when the source uses its buffer again for the next read.
   - Small damaged files no longer take minutes or gigabytes. The number of packets, tiles and code blocks is checked against
     the file size.
@@ -3275,4 +3274,5 @@ Speeds below are paired medians against 0.20.0 on an idle machine.
 [0.27.0]: https://github.com/PureJsImage/PureJsImage/compare/v0.26.0...v0.27.0
 [0.28.0]: https://github.com/PureJsImage/PureJsImage/compare/v0.27.0...v0.28.0
 [0.29.0]: https://github.com/PureJsImage/PureJsImage/compare/v0.28.0...v0.29.0
-[Unreleased]: https://github.com/PureJsImage/PureJsImage/compare/v0.29.0...HEAD
+[0.30.0]: https://github.com/PureJsImage/PureJsImage/compare/v0.29.0...v0.30.0
+[Unreleased]: https://github.com/PureJsImage/PureJsImage/compare/v0.30.0...HEAD

@@ -12,7 +12,7 @@ npx purejsimage view report.pdf --page 2 --zoom 90,160,770,350
 2. The second reply has `lines`. Each line is a list of `[word, x, y, width, height]`.
 3. Zoom with a box from there. The boxes belong to the `width` and `height` in the same reply.
 
-This needs a version after 0.29.0. Drawing pages is a separate import, `purejsimage/pdf-pages`. For
+This needs version 0.30.0 or newer. Drawing pages is a separate import, `purejsimage/pdf-pages`. For
 stored figures and scans use `convert` or `openView` with `{ file: 'report.pdf', dataset: 0 }`.
 [`inspect`](inspect.md) lists them.
 

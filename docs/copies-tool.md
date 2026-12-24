@@ -26,7 +26,7 @@ Save JSON for the full report or CSV for rows of files, links, places and notes.
 
 ## Run it in Node.js
 
-This needs a version after 0.29.0. Save the [galaxy](https://purejsimage.com/assets/readme/hubble-galaxy.jpg)
+This needs version 0.30.0 or newer. Save the [galaxy](https://purejsimage.com/assets/readme/hubble-galaxy.jpg)
 and [paper](https://purejsimage.com/demo-data/app/copies/paper.pdf) in a folder named
 `photos`. Save [crop.jpg](https://purejsimage.com/demo-data/app/copies/crop.jpg) beside
 the folder. Run `npx purejsimage copies photos --of crop.jpg` or save this as

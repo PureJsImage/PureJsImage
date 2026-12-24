@@ -24,7 +24,7 @@ const guide =
 
 <section id="sheets" aria-labelledby="sheets-title">
   <h2 id="sheets-title">Get every change in one picture</h2>
-  <p>In Node.js, <code>compare</code> can draw a sheet. Each changed place appears three times: in the first picture, in the second picture and as a difference. Red is brighter or another color, and blue is darker. The text above a place gives its position in both pictures and its size. Sheets need a version after 0.29.0. <a href={guide}>Make one with JavaScript</a>.</p>
+  <p>In Node.js, <code>compare</code> can draw a sheet. Each changed place appears three times: in the first picture, in the second picture and as a difference. Red is brighter or another color, and blue is darker. The text above a place gives its position in both pictures and its size. Sheets need version 0.30.0 or newer. <a href={guide}>Make one with JavaScript</a>.</p>
   {examples.map(({ id, command, files, sheet, different, similarity, ciede2000, noise, changes }) => {
     const [title, text, alt] = texts[id] ?? ['', '', '']
     return (

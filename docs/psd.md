@@ -2,7 +2,7 @@
 
 PureJsImage reads Photoshop files (`.psd`) and large ones (`.psb`) in Node.js and in browsers. It
 gives you the finished picture, a list of the layers, and each layer as a picture of its own. It does
-not write PSD files. It needs a version after 0.29.0.
+not write PSD files. It needs version 0.30.0 or newer.
 
 ```js
 import { writeFile } from 'node:fs/promises'

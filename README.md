@@ -90,7 +90,7 @@ console.log(photo.report)
 | Read medical images | [DICOM and NIfTI](https://purejsimage.com/docs/medical-images/) | [Explorer](https://purejsimage.com/scientific/) |
 | Read satellite images and maps | [GeoTIFF](https://purejsimage.com/docs/maps/) | [Sentinel-2 window](https://purejsimage.com/geo/#satellite) |
 
-`inspect`, `convert`, blocks and `AGENTS.md` need version 0.29.0 or newer. These need a version after 0.29.0:
+`inspect`, `convert`, blocks and `AGENTS.md` need version 0.29.0 or newer. These need version 0.30.0 or newer:
 
 - `findCopies`, `locate` and `openImage(after).compare({ with: before, align: 'auto' })`
 - `openView`, or `npx purejsimage view` in a shell

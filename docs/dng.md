@@ -9,7 +9,7 @@ whether the picture came from an embedded JPEG or from the raw samples. The came
 a different tone curve, local contrast, color adjustments and even a monochrome effect to its
 JPEG.
 
-This reader needs a version after 0.29.0. The example is for Node.js and reads [a small test
+This reader needs version 0.30.0 or newer. The example is for Node.js and reads [a small test
 image](../tests/fixtures/dng/sensor.dng) of the repository. Set `file` to your own picture.
 
 ```js

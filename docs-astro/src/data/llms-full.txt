@@ -67,7 +67,7 @@ A browser takes a File, Blob, Uint8Array or URL instead of a path. `convert` tur
 
 ## Find, compare and read PDFs
 
-Find a picture, compare two pictures, read a PDF and show a large image to a vision model. These calls need a version after 0.29.0. If the installed `AGENTS.md` names `findCopies`, you have them. Try this with the galaxy photo, [paper.pdf](https://purejsimage.com/demo-data/app/copies/paper.pdf) and [crop.jpg](https://purejsimage.com/demo-data/app/copies/crop.jpg).
+Find a picture, compare two pictures, read a PDF and show a large image to a vision model. These calls need version 0.30.0 or newer. If the installed `AGENTS.md` names `findCopies`, you have them. Try this with the galaxy photo, [paper.pdf](https://purejsimage.com/demo-data/app/copies/paper.pdf) and [crop.jpg](https://purejsimage.com/demo-data/app/copies/crop.jpg).
 
 ```js
 import { writeFile } from 'node:fs/promises'

@@ -24,7 +24,7 @@ A PSD can show the saved picture or a layer. You can also open OpenEXR, DNG and 
 
 ## Run it in Node.js
 
-Save the sample as `harbor.png`. This needs a version after 0.29.0.
+Save the sample as `harbor.png`. This needs version 0.30.0 or newer.
 The middle of the detail reads 742.
 
 ```js

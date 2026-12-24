@@ -26,7 +26,7 @@ text recognition (OCR) program. A PDF that needs a password does not open here.
 
 ## Run it in Node.js
 
-This needs Node.js 22 or newer and a version after 0.29.0. Save the
+This needs Node.js 22 or newer and version 0.30.0 or newer. Save the
 [sample](https://purejsimage.com/demo-data/app/pdf/sample.pdf) as `sample.pdf`, save this as `pages.mjs`
 and run `node pages.mjs`. It writes `page-1.png` and `page-2.png` and prints the place of the word
 CIEDE2000 on both pages.

@@ -2,7 +2,7 @@
 
 ## Quick Answer
 
-Run these commands beside a PDF with at least three pages. This needs a version after 0.29.0.
+Run these commands beside a PDF with at least three pages. This needs version 0.30.0 or newer.
 
 ```sh
 npx purejsimage view paper.pdf --page 3

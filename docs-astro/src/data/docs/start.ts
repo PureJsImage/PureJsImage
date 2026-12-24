@@ -103,7 +103,7 @@ console.log(status, format, datasets[0].width, datasets[0].height)`,
         type: 'string',
         default: 'white for JPEG and borders, black for missing samples',
         description:
-          'Use `#ffffff` for white. Fills transparent parts in every frame, `contain` borders and missing samples. PNG, WebP, GIF and AVIF keep transparency by default. Filling it in these formats needs a version after 0.29.0.',
+          'Use `#ffffff` for white. Fills transparent parts in every frame, `contain` borders and missing samples. PNG, WebP, GIF and AVIF keep transparency by default. Filling it in these formats needs version 0.30.0 or newer.',
       },
       {
         name: 'recipe.quality',
@@ -312,7 +312,6 @@ console.log(all.rowCount, all.failed.length)`,
     id: 'locate',
     name: 'locate',
     runtime: 'Node.js',
-    unreleased: true,
     signature:
       'locate(part: ImageInput | URL | PictureAddress | DrawnPage, options: LocateOptions): Promise<LocateResult>',
     summary:
@@ -444,7 +443,6 @@ if (found.answer === 'yes') {
     id: 'find-copies',
     name: 'findCopies',
     runtime: 'Node.js',
-    unreleased: true,
     signature:
       'findCopies(input: string | Iterable<ImageInput>, options?: CopyOptions): Promise<CopyReport>',
     summary:
@@ -614,7 +612,6 @@ for (const place of places) console.log(place.picture, place.box)`,
     id: 'open-pdf-pages',
     name: 'openPdfPages',
     runtime: 'Node.js',
-    unreleased: true,
     signature: 'openPdfPages(input: ImageInput, options?: OpenOptions): Promise<PdfPages>',
     summary:
       'Draw a PDF page or read its words and their boxes. Import from `purejsimage/pdf-pages` in Node.js and browsers.',
@@ -685,7 +682,6 @@ try {
     id: 'open-view',
     name: 'openView',
     runtime: 'Node.js',
-    unreleased: true,
     signature:
       'openView(input: ImageInput | URL | PictureAddress | DrawnPage, options?: OpenViewOptions): Promise<OpenView>',
     summary:
@@ -859,7 +855,6 @@ await view.close()`,
     id: 'compare',
     name: 'compare',
     runtime: 'Node.js',
-    unreleased: true,
     signature: 'openImage(after).compare({ with: before, ...options }): Chain',
     summary:
       'List what changed between two pictures and draw it. It can line them up first. 0.29.0 has only `with`, for steps from `openImage()`, and `size`.',
