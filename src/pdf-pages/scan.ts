@@ -28,9 +28,19 @@ export function extent(clip: Clip | undefined): Extent {
   return box
 }
 export interface Group {
-  /** The box around all marks. A group with its own paint has none. */
+  /** The box around everything that the group paints, if it is known. */
   extent?: Extent
   paint?: import('./layers.ts').Paint
+  /**
+   * A gradient that can give its colors row by row. Pixels without cover are not computed.
+   * The first pixel of a row is at `k` in the cover.
+   */
+  rows?: (
+    scanner: Scanner,
+    area: Area,
+    cover: Uint8Array,
+    space: Uint8Array,
+  ) => (y: number, k: number) => Int32Array
   marks: Mark[]
   isolated: boolean
   knockout: boolean
@@ -135,8 +145,15 @@ export class Scanner {
     let count = 0
     for (let j = 0; j < height; j++) {
       for (let i = Number(heads[j]); i >= 0; i = Number(links[i / 5])) active[count++] = i
+      if (!count) {
+        mask.fill(0, j * width, (j + 1) * width)
+        continue
+      }
       row.fill(0, 0, width + 2)
       this.spend(count * samples)
+      // The columns between the first and the last edge. The cover is 0 before and after them.
+      let first = width,
+        last = 0
       for (let s = 0; s < samples; s++) {
         const at = y + j + (s + 0.5) / samples
         let m = 0,
@@ -163,6 +180,10 @@ export class Scanner {
             }
             hits[k] = v
           }
+        if (m) {
+          first = Math.min(first, Number(hits[0]) / 131072)
+          last = Math.max(last, Number(hits[m - 1]) / 131072)
+        }
         let winding = 0
         for (let i = 0; i < m; i++) {
           const v = Number(hits[i]),
@@ -171,17 +192,27 @@ export class Scanner {
           if (!old || !winding) endpoint(row, Math.floor(v / 2) / 65536, old ? -1 : 1)
         }
       }
-      let sum = 0
-      for (let k = 0; k < width; k++) {
-        sum += Number(row[k])
-        mask[j * width + k] = Math.round(sum * (255 / samples))
+      const start = j * width,
+        from = Math.min(width, Math.floor(first)),
+        to = Math.min(width, Math.floor(last) + 2)
+      mask.fill(0, start, start + from)
+      let sum = 0,
+        level = 0
+      for (let k = from; k < to; k++) {
+        const change = Number(row[k])
+        if (change) {
+          sum += change
+          level = Math.round(sum * (255 / samples))
+        }
+        mask[start + k] = level
       }
+      if (to < width) mask.fill(level, start + to, start + width)
     }
     return box
   }
 }
 
-const covers = ({ left, top, right, bottom, rectangle }: Edges, area: Area) =>
+export const covers = ({ left, top, right, bottom, rectangle }: Edges, area: Area) =>
   left <= area.x &&
   top <= area.y &&
   right >= area.x + area.width &&
@@ -201,13 +232,19 @@ export function clipBand(
   for (let entry: Clip | undefined = clip; entry; entry = entry.parent) {
     scanner.spend(1)
     if (covers(entry.shape, area)) continue
-    if (!used) coverage.fill(255, 0, n)
-    used = true
     scanner.spend(n)
-    const box = scanner.scan(entry.shape, area, mask)
+    const first = !used
+    used = true
+    const box = scanner.scan(entry.shape, area, first ? coverage : mask)
     if (!box) {
       coverage.fill(0, 0, n)
       return true
+    }
+    // The callers cut the area to the box of the clip, so the first shape fills it.
+    if (first) {
+      if (box.width === area.width && box.height === area.height) continue
+      mask.set(coverage.subarray(0, box.width * box.height))
+      coverage.fill(255, 0, n)
     }
     const left = box.x - area.x,
       top = box.y - area.y
@@ -215,8 +252,10 @@ export function clipBand(
     for (let j = 0, k = 0; j < box.height; j++) {
       const start = (top + j) * area.width
       coverage.fill(0, start, start + left)
-      for (let i = start + left; i < start + left + box.width; i++, k++)
-        coverage[i] = Math.round((Number(coverage[i]) * Number(mask[k])) / 255)
+      for (let i = start + left; i < start + left + box.width; i++, k++) {
+        const cover = Number(mask[k])
+        if (cover !== 255) coverage[i] = Math.round((Number(coverage[i]) * cover) / 255)
+      }
       coverage.fill(0, start + left + box.width, start + area.width)
     }
     coverage.fill(0, (top + box.height) * area.width, n)

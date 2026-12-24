@@ -143,13 +143,14 @@ function stamp(
   dst: Surface,
   mask: Uint8Array,
   clip: Uint8Array | undefined,
-  rows: ((y: number) => Int32Array) | undefined,
+  rows: ((y: number, k: number) => Int32Array) | undefined,
 ) {
   const { area } = dst
   const { color, opacity, blend = 0, picture } = m
-  const solid = !m.ais && !picture?.stencil
+  // Outside of a stencil or a gradient there is no shape either.
+  const solid = !m.ais && !picture?.stencil && !m.group
   for (let y = 0, k = 0; y < box.height; y++) {
-    const line = rows?.(box.y + y)
+    const line = rows?.(box.y + y, k)
     let p = (box.y + y - area.y) * area.width + box.x - area.x
     for (let x = 0; x < box.width; x++, k++, p++) {
       if (!mask[k]) continue
@@ -231,6 +232,15 @@ export class Painter {
     if (box && m.clip) box = scanner.bounds(extent(m.clip), box)
     if (box && group?.extent) box = scanner.bounds(group.extent, box)
     if (!box) return
+    if (group?.rows && !soft && !ais && !picture) {
+      const n = box.width * box.height
+      scanner.spend(n)
+      const clipped = m.clip && clipBand(scanner, m.clip, box, mask, clip)
+      scanner.scan(m.shape, box, mask)
+      if (clipped) for (let k = 0; k < n; k++) if (!clip[k]) mask[k] = 0
+      stamp(m, box, dst, mask, clipped ? clip : undefined, group.rows(scanner, box, mask, space))
+      return
+    }
     let sm: Surface | undefined
     if (soft?.group.extent) {
       const part = scanner.bounds(intersect(soft.shape, soft.group.extent), box)
