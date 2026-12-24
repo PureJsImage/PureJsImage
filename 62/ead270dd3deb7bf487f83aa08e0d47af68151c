@@ -1,0 +1,27 @@
+package.json
+  s_aa06af2361168f::t_e308197b757710 128
+scripts/bundle-size-config.ts
+  s_aa06af2361168f::t_aa0564aeda9bd8 363-370
+scripts/check-browser-build.ts
+  s_aa06af2361168f::t_05932389f06b14 90
+scripts/check-package-types.ts
+  s_aa06af2361168f::t_af5617976c54ec 413,467,792-797
+tsconfig.browser.json
+  s_aa06af2361168f::t_8519f0cf89a4d7 55
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "62ead270dd3deb7bf487f83aa08e0d47af68151c",
+  "prompts": {},
+  "sessions": {
+    "s_aa06af2361168f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "890c9e25-1dd2-43d9-84cc-6d850ad8c09b",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
