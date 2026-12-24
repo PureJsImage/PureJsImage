@@ -666,6 +666,11 @@ function entryAt(look: Look, place: Area): TableParts | undefined {
 function columnsAt(look: Look, place: Area): Parts | undefined {
   const line = look.lines.findIndex(({ cells }) => cells.some((cell) => holds(cell, place)))
   if (line < 0) return
+  // The letters of a table can be larger than the ones of the text around it.
+  const height = median(
+    (look.lines[line]?.cells ?? []).flatMap(({ words }) => words.map((word) => word.height)),
+  )
+  const tall = { ...look, letters: Math.max(look.letters, height ?? 0) }
   const zone = zoneOf(look, line, place)
   const lines = within(look.lines, zone)
   const at = lines.findIndex(({ cells }) => cells.some((cell) => holds(cell, place)))
@@ -676,11 +681,11 @@ function columnsAt(look: Look, place: Area): Parts | undefined {
   const boxed = !!left && !!right && !!top && !!bottom
   if (!boxed && (isSentence(cell, zone) || isSection(own))) return
   // The caption of a table beside this one is no border, so these are told apart first.
-  const wide = extentOf(lines, at, look, place, zone, false)
+  const wide = extentOf(lines, at, tall, place, zone, false)
   const side = sides(lines.slice(wide.first, wide.last + 1), look, zone, place)
   const near = side === zone ? lines : within(lines, side)
   const now = near.findIndex(({ cells }) => cells.some((cell) => holds(cell, place)))
-  const { first, last } = extentOf(near, now, look, place, side)
+  const { first, last } = extentOf(near, now, tall, place, side)
   const rows = { lines: near.slice(first, last + 1), at: now - first, zone: side }
   if (rows.lines.filter(({ cells }) => cells.length > 1).length < (own.cells.length > 1 ? 1 : 2))
     return

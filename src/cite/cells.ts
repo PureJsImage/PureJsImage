@@ -44,7 +44,9 @@ export function isValue(text: string) {
 
 /** A year or a quarter can be a heading, although it is a number. */
 export const isYear = (text: string) =>
-  /^(?:FY\s?|CY\s?|Q[1-4]\s?)?(?:19|20)\d\d(?:[-/–]\d\d(?:\d\d)?)?[*a-z]?$/iu.test(text.trim()) ||
+  /^(?:FY\s?|CY\s?|Q[1-4]\s?)?(?:19|20)\d\d(?:[-/–]\d\d(?:\d\d)?)?(?:\s?[*†‡]|\s?\(?[\da-z]\)?)?$/iu.test(
+    text.trim(),
+  ) ||
   /^\d{1,4}(?:[-~–〜～]\d{1,4})?(?:年度?|月|日|期|年|월|일|분기|년도?)$/u.test(
     text.normalize('NFKC').replace(/\s/gu, ''),
   )

@@ -119,9 +119,31 @@ function withRest(
     const free = edge - rightOf(whole) > (next.words[0]?.width ?? 0) + letters
     const beside = all[i]?.cells.some((one) => one.x > rightOf(next) && one.x < edge)
     if (free && beside) break
+    if (whole.words.length > 3 && startsHeadings(all, i, next, letters)) break
     whole = cellOf([...whole.words, ...next.words])
   }
   return whole
+}
+
+/**
+ * Whether a short cell below a caption is the first line of a heading. Other headings start beside it
+ * or beside its next line.
+ */
+function startsHeadings(all: readonly Line[], at: number, cell: Cell, letters: number) {
+  if (cell.words.length > 4) return false
+  const isShort = (one: Cell) => one.words.length < 5 && !one.value
+  const near = (all[at]?.cells ?? []).filter(
+    (one) => one !== cell && Math.max(one.x - rightOf(cell), cell.x - rightOf(one)) < 12 * letters,
+  )
+  if (near.length) return near.every(isShort)
+  const next = all[at + 1]
+  return (
+    !!next &&
+    next.y - bottomOf(cell) < 0.3 * letters &&
+    next.cells.length > 1 &&
+    next.cells.every(isShort) &&
+    next.cells.some((one) => one.x < rightOf(cell) && cell.x < rightOf(one))
+  )
 }
 
 /** A short line of bold or large letters right above a table without a caption. */
