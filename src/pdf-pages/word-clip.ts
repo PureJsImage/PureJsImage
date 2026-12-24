@@ -18,7 +18,7 @@ export class WordClip extends TextClip {
   /** Four numbers for each line on the page. Missing if the path is too long. */
   private outline: Float64Array | undefined
   /** The bounds are the clip itself. */
-  private exact = false
+  exact = false
 
   override clear() {
     super.clear()
@@ -112,9 +112,8 @@ export class WordClip extends TextClip {
     return true
   }
 
-  /** Compare a box inside of the bounds with the clip. */
+  /** Compare a box inside of the bounds with a clip that is not exact. */
   look(left: number, top: number, right: number, bottom: number, room: Room) {
-    if (this.exact) return 'inside'
     const lines = this.outline
     if (!lines) return 'cut'
     room.spend(lines.length >> 6)

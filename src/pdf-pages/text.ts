@@ -124,10 +124,10 @@ function reader({ file, region, room }: View) {
         low = Math.max(low, p.shape.top)
         bottom = Math.min(bottom, p.shape.bottom)
         const { shape } = p
-        if (!(shape instanceof WordClip) || right <= left || bottom <= low) continue
-        const seen = shape.outside(left, low, right, bottom)
-          ? 'outside'
-          : shape.look(left, low, right, bottom, room)
+        if (!(shape instanceof WordClip)) continue
+        if (shape.outside(left, low, right, bottom)) right = left
+        if (shape.exact || right <= left || bottom <= low) continue
+        const seen = shape.look(left, low, right, bottom, room)
         if (seen === 'outside') right = left
         if (seen !== 'cut' || cut) continue
         // A clip often touches the empty space around a letter. Look at the middle of it.
@@ -239,18 +239,15 @@ export async function readText(view: View) {
   const text = reader(view)
   const result = await program(file, root, leaf, region, room, settings, text)
   throwIfAborted(settings.signal)
+  let { letters } = text
   if (text.open.size) {
     const { identify } = await import('./fonts/letters.ts')
     const { procedures } = await import('./fonts/procedure.ts')
     const painter = procedures(file, root, leaf.res, settings)
     await identify(text.open, text.fonts, insides, painter, text.warn)
+    letters = letters.filter((letter) => letter.text)
   }
-  const rows = lines(
-    text.letters.filter(({ text }) => text),
-    region,
-    leaf.matrix[0] <= 0,
-    text.warn,
-  )
+  const rows = lines(letters, region, leaf.matrix[0] <= 0, text.warn)
   for (const row of text.comments) rows.push(row)
   const notes = [...text.notes, ...result.notes.map((n) => [n.kind, n.count] as const)].map(
     ([message, n]) => `${n} × ${message}`,
