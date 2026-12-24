@@ -1,0 +1,165 @@
+.github/workflows/sandboxes.yml
+  s_aa06af2361168f::t_77dd15941d1453 1-182
+CHANGELOG.md
+  s_aa06af2361168f::t_4adda1eaf63a87 16-22
+docs-astro/src/data/llms-full.txt
+  s_aa06af2361168f::t_9736c676807c8a 918
+docs-astro/src/data/troubleshooting/deployment.ts
+  s_aa06af2361168f::t_5684bff98c296c 103
+docs-astro/src/pages/blog/tess-light-curve.astro
+  s_aa06af2361168f::t_c3be4c868ab408 53
+docs-astro/src/pages/guides.astro
+  s_aa06af2361168f::t_5488d3991b2d34 100
+docs-astro/src/pages/guides/astro-image-service.astro
+  s_aa06af2361168f::t_c1de71ebcd7fa6 57,63-64
+docs-astro/src/pages/guides/deno-supabase.astro
+  s_aa06af2361168f::t_40846fc6f8fe0f 2,18,59,66-67,78
+docs-astro/src/pages/guides/image-endpoints.astro
+  s_aa06af2361168f::t_ae5c2f35986a76 52,65,71
+docs-astro/src/pages/guides/image-js.astro
+  s_aa06af2361168f::t_bd7dec7a09af35 12
+docs-astro/src/pages/guides/jimp-webp.astro
+  s_aa06af2361168f::t_5cc570a9a3f7d6 9
+docs-astro/src/pages/guides/migrate-from-jimp.astro
+  s_aa06af2361168f::t_e1209badd74225 74,76-77,112-113,117-118
+docs-astro/src/pages/guides/migrate-from-sharp.astro
+  s_aa06af2361168f::t_ebe7ffda29cfbb 54,57,112
+docs-astro/src/pages/guides/nifra.astro
+  s_aa06af2361168f::t_6b5def17e5f724 47
+docs-astro/src/pages/guides/node-red.astro
+  s_aa06af2361168f::t_0efc55b9e17394 49,68
+docs-astro/src/pages/guides/offline-install.astro
+  s_aa06af2361168f::t_c520db2ca291d0 1-146
+docs-astro/src/pages/guides/react-image-upload.astro
+  s_aa06af2361168f::t_2e5943b9bda475 45,49-51,60,71
+docs-astro/src/pages/guides/sharp-vercel.astro
+  s_aa06af2361168f::t_e5823b4827c35f 101,114
+docs-astro/src/pages/guides/upgrade-from-0-17.astro
+  s_aa06af2361168f::t_ec8d575df173ef 54,84,124,127
+docs-astro/src/pages/guides/webpack-jpeg-budget.astro
+  s_aa06af2361168f::t_1b5400f321709c 54,56,67
+docs/README.md
+  s_aa06af2361168f::t_f950e69edc569b 13
+docs/offline-install.md
+  s_aa06af2361168f::t_8033ab31ebdf89 1-110
+examples/astro-image-service/package.json
+  s_aa06af2361168f::t_bc596546e67292 14
+examples/astro-image-service/src/jpeg-service.ts
+  s_aa06af2361168f::t_e714e5e19614a7 22
+examples/bun-attachment/README.md
+  s_aa06af2361168f::t_86d8954263dd6f 40-41
+examples/bun-attachment/package-lock.json
+  s_aa06af2361168f::t_962ce88c615a21 9,13-15,18-20
+examples/bun-attachment/package.json
+  s_aa06af2361168f::t_eb13e38e7039fd 6
+examples/deno-supabase/README.md
+  s_aa06af2361168f::t_3fcc273076345c 21,27-28
+examples/deno-supabase/check.ts
+  s_aa06af2361168f::t_35a80e191afbe7 166-167,173-174,189-190
+examples/deno-supabase/deno.json
+  s_aa06af2361168f::t_cf82dcd670746e 2
+examples/deno-supabase/deno.lock
+  s_aa06af2361168f::t_32c6710090b9c3 4,7-9,14
+examples/image-endpoints/README.md
+  s_aa06af2361168f::t_31f757e0b54dea 19
+examples/image-endpoints/package.json
+  s_aa06af2361168f::t_358000fd3b48a0 17
+examples/image-js/README.md
+  s_aa06af2361168f::t_79b63d1c4aad89 3
+examples/image-js/package-lock.json
+  s_aa06af2361168f::t_c9c32273b9f7aa 11,466-468,471-473
+examples/image-js/package.json
+  s_aa06af2361168f::t_d126a57204fe44 11
+examples/jimp-webp/README.md
+  s_aa06af2361168f::t_8235b7f9f7348f 28
+examples/jimp-webp/package.json
+  s_aa06af2361168f::t_8a7e3502338767 14
+examples/migrations/playground/README.md
+  s_aa06af2361168f::t_dbe1926fc97d3e 12
+examples/migrations/playground/index.html
+  s_aa06af2361168f::t_bd0beb905d1ecc 25
+examples/migrations/playground/package.json
+  s_aa06af2361168f::t_a864a0cc797915 10
+examples/nifra/README.md
+  s_aa06af2361168f::t_87e10e2a723650 4
+examples/nifra/package.json
+  s_aa06af2361168f::t_1917a12d379568 13
+examples/node-red/README.md
+  s_aa06af2361168f::t_f5ef0d9c8667c7 5,10,18
+examples/node-red/check.ts
+  s_aa06af2361168f::t_4333367b5fa3c4 59,63
+examples/node-red/flow.json
+  s_aa06af2361168f::t_a2c29c8edcc31d 7
+examples/node-red/package.json
+  s_aa06af2361168f::t_94aee186216afc 13
+examples/react-upload/README.md
+  s_aa06af2361168f::t_58016edd6abca1 16,22-23
+examples/react-upload/package.json
+  s_aa06af2361168f::t_e42a41a0eb96f3 12
+examples/react-upload/vite.config.ts
+  s_aa06af2361168f::t_7fc7a2a2efc3ca 2-7
+examples/tess-light-curve/package.json
+  s_aa06af2361168f::t_453172cfb9da45 11
+examples/webpack-jpeg-budget/README.md
+  s_aa06af2361168f::t_666f5c871f5ad3 14,21
+examples/webpack-jpeg-budget/jpeg-budget.ts
+  s_aa06af2361168f::t_8875e0f17dd88a 30
+examples/webpack-jpeg-budget/package.json
+  s_aa06af2361168f::t_e5a5d4371d8145 12
+examples/worker-upgrade/README.md
+  s_aa06af2361168f::t_6a5fc50dfd58e0 4,30,34-38
+examples/worker-upgrade/checkout/check.ts
+  s_aa06af2361168f::t_8fba0c95406655 77,79-80
+examples/worker-upgrade/checkout/worker.ts
+  s_aa06af2361168f::t_39be0267ed9aac 55
+examples/worker-upgrade/package.json
+  s_aa06af2361168f::t_8a013e93d9d8b2 17
+sandboxes/REQUESTS.md
+  s_aa06af2361168f::t_0cc08fca99e4a4 1-103
+sandboxes/check.sh
+  s_aa06af2361168f::t_f51c4f25a95d3b 1-33
+sandboxes/claude-code/setup.sh
+  s_aa06af2361168f::t_6b3b16436cfda4 1-18
+sandboxes/codex-cloud/setup.sh
+  s_aa06af2361168f::t_feb55c192890f9 1-15
+sandboxes/daytona/Dockerfile
+  s_aa06af2361168f::t_980e03a54d64b9 1-12
+sandboxes/dev-container/devcontainer.json
+  s_aa06af2361168f::t_c84bfc65b49761 1-10
+sandboxes/dev-container/purejsimage/devcontainer-feature.json
+  s_aa06af2361168f::t_6406ed4e75677c 1-21
+sandboxes/dev-container/purejsimage/install.sh
+  s_aa06af2361168f::t_67c8a5c946752a 1-14
+sandboxes/dev-container/purejsimage/purejsimage.sh
+  s_aa06af2361168f::t_34aff4b28cb0c3 1-261
+sandboxes/docker/Dockerfile
+  s_aa06af2361168f::t_39ec3c285e2a7b 1-12
+sandboxes/e2b/template.ts
+  s_aa06af2361168f::t_3fdfa4baa0c188 1-19
+sandboxes/github-copilot/copilot-setup-steps.yml
+  s_aa06af2361168f::t_0d2ee6d8df4e46 1-41
+sandboxes/install.sh
+  s_aa06af2361168f::t_1327426bf8d797 1-261
+scripts/pin-sandboxes.ts
+  s_aa06af2361168f::t_c04a253dce639f 1-37
+tests/docs-reference.test.ts
+  s_aa06af2361168f::t_3ec1fdae7a9b7d 285-286
+tests/sandbox-install.test.ts
+  s_aa06af2361168f::t_f9ec72b14d9dc0 1-170
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "687be901da01639bd81a46de07503c555162785d",
+  "prompts": {},
+  "sessions": {
+    "s_aa06af2361168f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "890c9e25-1dd2-43d9-84cc-6d850ad8c09b",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
