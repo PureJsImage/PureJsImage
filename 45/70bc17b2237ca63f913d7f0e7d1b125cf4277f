@@ -1,0 +1,39 @@
+package-lock.json
+  s_aa06af2361168f::t_91586a57d66f8c 5460-5463,19988-19998
+packages/psd/CHANGELOG.md
+  s_aa06af2361168f::t_b880cb0abbefe3 1-5
+packages/psd/LICENSE
+  s_aa06af2361168f::t_c666347f6eb104 1-21
+packages/psd/README.md
+  s_aa06af2361168f::t_a70b9c610d981f 1-120
+packages/psd/index.ts
+  s_aa06af2361168f::t_a37f856bc48edb 1-119
+packages/psd/package.json
+  s_aa06af2361168f::t_a583bee8eee255 1-55
+packages/psd/test/browser.ts
+  s_aa06af2361168f::t_a7c402afc2e29c 1-35
+packages/psd/test/consumer.ts
+  s_aa06af2361168f::t_c443fa15245c95 1-51
+packages/psd/test/psd.ts
+  s_aa06af2361168f::t_44de40ff0cb8d6 1-140
+packages/psd/tsconfig.build.json
+  s_aa06af2361168f::t_40cedfceea39ff 1-9
+packages/psd/tsconfig.json
+  s_aa06af2361168f::t_1d04db612236cc 1-4
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4570bc17b2237ca63f913d7f0e7d1b125cf4277f",
+  "prompts": {},
+  "sessions": {
+    "s_aa06af2361168f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "890c9e25-1dd2-43d9-84cc-6d850ad8c09b",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
