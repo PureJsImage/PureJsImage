@@ -1,0 +1,57 @@
+CHANGELOG.md
+  s_aa06af2361168f::t_5c03e7b0ef2bf7 17-19
+docs-astro/src/data/llms-full.txt
+  s_aa06af2361168f::t_20bc79ccbe3881 918
+docs-astro/src/data/tasks.ts
+  s_aa06af2361168f::t_d0beaf5d685720 101-107
+docs-astro/src/pages/guides.astro
+  s_aa06af2361168f::t_3906f9fb759413 100
+docs-astro/src/pages/guides/cloudflare-pdf-page.astro
+  s_aa06af2361168f::t_1dd1a45df9e85c 1-127
+docs/README.md
+  s_aa06af2361168f::t_0f09108923d965 14
+docs/cloudflare-pdf-page.md
+  s_aa06af2361168f::t_0000b2e802835a 1-95
+docs/draw-pdf-pages.md
+  s_aa06af2361168f::t_502d63915584f8 43-44
+examples/cloudflare-pdf-page/README.md
+  s_aa06af2361168f::t_ac3e2305e2c001 1-60
+examples/cloudflare-pdf-page/check.ts
+  s_aa06af2361168f::t_1af2b00d204bb5 1-127
+examples/cloudflare-pdf-page/local.ts
+  s_aa06af2361168f::t_bafe5275336578 1-36
+examples/cloudflare-pdf-page/memory.ts
+  s_aa06af2361168f::t_5af9b9309385c3 1-118
+examples/cloudflare-pdf-page/package.json
+  s_aa06af2361168f::t_735a6903bf4724 1-20
+examples/cloudflare-pdf-page/tsconfig.json
+  s_aa06af2361168f::t_74aa1892e3b2f1 1-12
+examples/cloudflare-pdf-page/worker.ts
+  s_d8739686f3f850::t_3ef1e4659f5f99 1-96
+examples/cloudflare-pdf-page/wrangler.jsonc
+  s_aa06af2361168f::t_d9cdb8abfc6bd2 1-8
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c8398a3ac52ed12c2a370e56ea889b20ed5c9514",
+  "prompts": {},
+  "sessions": {
+    "s_aa06af2361168f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "890c9e25-1dd2-43d9-84cc-6d850ad8c09b",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    },
+    "s_d8739686f3f850": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a611-e78e-7940-b511-a69fb77ae6b4",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
