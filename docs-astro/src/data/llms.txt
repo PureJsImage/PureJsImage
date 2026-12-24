@@ -6,7 +6,7 @@ Run `npm ls purejsimage` first. From 0.29.0 on, start with `node_modules/purejsi
 
 Start with the [short agent guide](https://purejsimage.com/docs/agents.md). The [full guide](https://purejsimage.com/llms-full.txt) (120 KB) has signatures, options, limits, errors and migration notes.
 
-For repeated tasks, the [image processing skill](https://github.com/PureJsImage/skills) includes project setup and verification steps. [Installation guide](https://purejsimage.com/docs/agents/#skill).
+To [set up a project for an agent](https://purejsimage.com/docs/agents/#skill), copy one line, install the [image processing skill](https://github.com/PureJsImage/skills) or use a prompt.
 
 ## Short Markdown examples
 
@@ -29,7 +29,7 @@ Without a bundler, use an import map that points `purejsimage/` at `https://unpk
 - [Format support as JSON](https://purejsimage.com/capabilities.json). Check `read.status`, `write.status` and `boundary` separately. HEIC is experimental, read only and needs its own import.
 - [Fixes by symptom](https://purejsimage.com/troubleshooting/index.md), such as [HTTP 413](https://purejsimage.com/troubleshooting/http-413.md)
 - [Ultra HDR and gain maps](https://purejsimage.com/hdr-surgery/) and [JPEG XL](https://purejsimage.com/jpeg-xl/)
-- With a version after 0.29.0: [find, compare and read pictures, also in PDFs](https://purejsimage.com/docs/find-and-compare.md), with [find a picture in another](https://purejsimage.com/docs/api/locate.md), [find copies in a folder or in PDFs](https://purejsimage.com/docs/api/find-copies.md), [show a large image to a vision model](https://purejsimage.com/docs/api/open-view.md)
+- With a version after 0.29.0: [find, compare and read pictures, also in PDFs](https://purejsimage.com/docs/find-and-compare.md), with [find a picture in another](https://purejsimage.com/docs/api/locate.md), [find copies in a folder or in PDFs](https://purejsimage.com/docs/api/find-copies.md), [see what changed between two pictures](https://purejsimage.com/docs/api/compare.md), [show a large image to a vision model](https://purejsimage.com/docs/api/open-view.md)
 - With a version after 0.29.0: [turn a PDF page into a PNG and read its words with coordinates](https://purejsimage.com/pdf.md), with [openPdfPages()](https://purejsimage.com/docs/api/open-pdf-pages.md)
 - [Inspect a file in the browser](https://purejsimage.com/tools/image-inspector/) without uploading it, or use the [other tools](https://purejsimage.com/tools/)
 
@@ -65,10 +65,11 @@ Each one installs PureJsImage.
 
 ## Projects
 
-The [PureJsImage organization](https://github.com/PureJsImage) has three projects.
+These are the projects of the [PureJsImage organization](https://github.com/PureJsImage).
 
 - [PureJsImage](https://github.com/PureJsImage/PureJsImage): this library
 - [LabViewer](https://github.com/PureJsImage/PureJsImage-LabViewer): browser applications for [microscopy](https://lab.purejsimage.com/) and [maps](https://geo.purejsimage.com/)
 - [Image test corpus](https://github.com/PureJsImage/PureJsImage-corpus): test files, some in formats that the library cannot read
+- [Skills for coding agents](https://github.com/PureJsImage/skills): when to use this library and how to check a result
 
 Keep Sharp when native binaries work and speed matters most. Keep Jimp when the code uses its plugins or edits bitmaps in place.

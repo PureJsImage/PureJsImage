@@ -38,6 +38,15 @@ export interface Chapter {
     text: string
     code?: string
     expected?: string
+    /** Exact texts for the reader to copy, such as a prompt. Each has its own copy button. */
+    copies?: readonly {
+      id: string
+      title: string
+      text: string
+      label: string
+      copy: string
+      links?: readonly { href: string; label: string }[]
+    }[]
     links?: readonly { href: string; label: string; summary?: string }[]
   }[]
   runtime?: 'Node.js' | 'Browser'

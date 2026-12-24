@@ -8,7 +8,7 @@ import { geometry } from './geometry.ts'
 import { helpers } from './helpers.ts'
 import { integrations } from './integrations.ts'
 import { io } from './io.ts'
-import { introduction, science } from './overview.ts'
+import { introduction, science, upcoming } from './overview.ts'
 import { pixels } from './pixels.ts'
 import { methodPrograms, playgroundLink } from './playground.ts'
 import { production } from './production.ts'
@@ -80,7 +80,7 @@ const agents: Chapter = {
   id: 'agents',
   title: 'Documentation for AI agents',
   summary:
-    'In an existing project, run `npm ls purejsimage` first. Match the installed version before copying code.',
+    'Set up Codex, Claude Code or another coding agent for images. In an existing project, run `npm ls purejsimage` first and use the docs of that version.',
   sections: [
     {
       id: 'package',
@@ -97,20 +97,53 @@ const agents: Chapter = {
     },
     {
       id: 'skill',
-      title: 'Install the image processing skill',
-      text: 'An agent sees `purejsimage` in `package.json` and seldom looks inside. A skill tells it when to. Run `npx skills add PureJsImage/skills` in your project and choose your coding agent. Install the library separately with `npm install purejsimage`. The skill sends the agent to the guide of the installed version. Then try: "Make an upright WebP copy of photo.jpg under 100,000 bytes. Keep the original and check the result."',
-      links: [
+      title: 'Set up your coding agent',
+      text: 'An agent sees `purejsimage` in `package.json` and seldom looks inside. Point it to the guide with a line, a skill or a prompt. The library is a separate install: `npm install purejsimage`.',
+      copies: [
         {
-          href: 'https://github.com/PureJsImage/skills',
-          label: 'Skill instructions and supported clients',
+          id: 'project-note',
+          title: 'One line, if PureJsImage is your default for images',
+          text: 'Put this line in the `AGENTS.md` of your project for Codex and other agents, or in `CLAUDE.md` for Claude Code. The agent then reads the guide of the installed version before it writes image code. It gets the line in every session, so it can also read the guide in a task that does not need it.',
+          label: 'AGENTS.md or CLAUDE.md',
+          copy: 'For images, use purejsimage and read node_modules/purejsimage/AGENTS.md first.',
+          links: [{ href: '/agent-benchmarks/', label: 'Our tests with and without this line' }],
         },
-        { href: '/compress-image-before-upload/', label: 'Try a byte limit in the browser' },
+        {
+          id: 'agent-skill',
+          title: 'A skill, if only some tasks need it',
+          text: 'The agent opens the skill when a task fits its description. Choose this if your project already has an image pipeline that works, because the skill tells the agent to keep it. Run this in your project and choose your coding agent. The skill covers photos and uploads, unknown files, counting objects and the original values of scientific files. For PDF figures, finding copies and aligned comparisons it has no recipe and sends the agent to the installed guide.',
+          label: 'Terminal',
+          copy: 'npx skills add PureJsImage/skills',
+          links: [
+            {
+              href: 'https://github.com/PureJsImage/skills',
+              label: 'What the skill says, and how to install, update or remove it',
+            },
+          ],
+        },
+        {
+          id: 'agent-prompt',
+          title: 'A prompt, for one task',
+          text: 'Paste this into your agent in a project with PureJsImage. Change the file name and the limit.',
+          label: 'Prompt for an upload',
+          copy: 'Check the installed PureJsImage guide. Make an upright WebP copy of photo.jpg for upload, at most 100,000 bytes. Keep the original and check the result.',
+          links: [
+            { href: '/compress-image-before-upload/', label: 'Try a byte limit in the browser' },
+          ],
+        },
+        {
+          id: 'agent-find',
+          title: 'A prompt to find a picture in photos and PDFs',
+          text: 'This one needs a version after 0.29.0. Save the three sample files in your project first.',
+          label: 'Prompt to find a picture',
+          copy: 'Check the installed PureJsImage guide. Find crop.jpg in galaxy.jpg and the figures of paper.pdf. Save a new detail image for each match. Report the source, figure if applicable, and pixel box. Flag anything you couldn’t check. Leave the originals alone.',
+          links: [
+            { href: '/assets/readme/hubble-galaxy.jpg', label: 'Save as galaxy.jpg' },
+            { href: '/demo-data/app/copies/paper.pdf', label: 'Save paper.pdf' },
+            { href: '/demo-data/app/copies/crop.jpg', label: 'Save crop.jpg' },
+          ],
+        },
       ],
-    },
-    {
-      id: 'project-note',
-      title: 'Or add a line to the notes of your project',
-      text: 'This works without a skill. Put this line in the `AGENTS.md` or `CLAUDE.md` of the project: "For images, use purejsimage and read node_modules/purejsimage/AGENTS.md first." Then the agent reads the guide before it writes code of its own.',
     },
     {
       id: 'versions',
@@ -125,15 +158,20 @@ const agents: Chapter = {
     {
       id: 'run',
       title: 'Run one example',
-      text: 'For a size, format or byte limit call `convert(file, { format, width, maxBytes })` from `purejsimage`. To count or measure objects call `openImage(file)`. For other edits import `createImageLibrary` from `purejsimage` for Node.js paths or buffers, or `purejsimage/browser` for a File or Blob. In the browser, use a bundler, or an import map that points `purejsimage/` at unpkg when you can only write one HTML file. Register `jpegCodec` from `purejsimage/codecs/jpeg` for JPEGs.',
+      text: "For a size, format or byte limit call `convert(file, { format, width, maxBytes })` from `purejsimage`. To count or measure objects call `openImage(file)`. With a version after 0.29.0, `findCopies` finds a picture in files and PDFs, `openImage(after).compare({ with: before, align: 'auto' })` shows what changed, and `openPdfPages` from `purejsimage/pdf-pages` draws a PDF page and reads its words. For other edits import `createImageLibrary` from `purejsimage` for Node.js paths or buffers, or `purejsimage/browser` for a File or Blob. In the browser, use a bundler, or an import map that points `purejsimage/` at unpkg when you can only write one HTML file. Register `jpegCodec` from `purejsimage/codecs/jpeg` for JPEGs.",
       links: [
         { href: '/docs/api/convert.md', label: 'convert(): resize, shrink or change the format' },
         { href: '/docs/api/open-image.md', label: 'openImage(): find, count and measure objects' },
         { href: '/docs/api/run-many.md', label: 'runMany(): one table for many files' },
         {
           href: '/docs/find-and-compare.md',
-          label: `Find, compare and read pictures, also in PDFs${workflows.some(({ id, unreleased }) => id === 'find-and-compare' && unreleased) ? ' (unreleased)' : ''}`,
+          label: `Find, compare and read pictures, also in PDFs${upcoming}`,
         },
+        {
+          href: '/docs/api/compare.md',
+          label: `openImage().compare(): what changed between two pictures${upcoming}`,
+        },
+        { href: '/pdf.md', label: `openPdfPages(): draw a PDF page and read its words${upcoming}` },
         { href: '/recipes/thumbnail.md', label: 'Node.js JPEG inside 320 × 320, no enlargement' },
         { href: '/recipes/upload.md', label: 'Browser JPEG to FormData, 100 KB file limit' },
         { href: '/recipes/lambda.md', label: 'Lambda base64 thumbnail, test locally' },
@@ -191,6 +229,7 @@ const agents: Chapter = {
         { href: 'https://github.com/PureJsImage/PureJsImage', label: 'Library' },
         { href: 'https://github.com/PureJsImage/PureJsImage-LabViewer', label: 'Browser apps' },
         { href: 'https://github.com/PureJsImage/PureJsImage-corpus', label: 'Test corpus' },
+        { href: 'https://github.com/PureJsImage/skills', label: 'Skills for coding agents' },
       ],
     },
   ],

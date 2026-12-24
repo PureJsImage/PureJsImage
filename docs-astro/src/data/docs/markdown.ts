@@ -86,6 +86,8 @@ export function pageMarkdown(page: DocPage, pinned = false): string {
       }
       if (section.code) lines.push(fence(section.code))
       if (section.expected) lines.push(section.expected)
+      for (const { title, text, copy, links } of section.copies ?? [])
+        lines.push(`### ${title}`, text, fence(copy, 'text'), links && list(links))
       if (section.links) lines.push(list(section.links))
     }
     if (data.related.length) lines.push('## See also', list(linksFor(data)))

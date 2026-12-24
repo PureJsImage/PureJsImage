@@ -194,6 +194,11 @@
   margin: 0;
   line-height: 1.25;
 }
+.doc-text section > h3 {
+  margin: 30px 0 0;
+  font-size: 1.12rem;
+  scroll-margin-top: 1rem;
+}
 .doc-text section {
   margin: 37px 0 0;
   min-width: 0;
@@ -461,7 +466,8 @@
   .doc-text {
     padding-top: 22px;
   }
-  .doc-text section {
+  .doc-text section,
+  .doc-text section > h3 {
     scroll-margin-top: 60px;
   }
   .doc-text header .doc-lede {
