@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { basename } from 'node:path'
 import { commandArguments } from '../../cli/arguments.ts'
 import {
   commandHelp,
@@ -217,7 +218,7 @@ try {
   const answer = await command(args, cancellation.signal)
   const result =
     typeof answer !== 'string' && 'message' in answer && typeof answer.message === 'string'
-      ? { ...answer, message: typedPath(answer.message, args) }
+      ? { ...answer, message: typedPath(answer.message, args, basename) }
       : answer
   const json =
     typeof result === 'string'
@@ -243,7 +244,7 @@ try {
       ? // The message of a step names its parameters, and these are no flags.
         error.name === 'StepError'
         ? error.message
-        : typedPath(cliMessage(error.message), args)
+        : typedPath(cliMessage(error.message), args, basename)
       : 'Cannot read or write the requested files'
   // Node filesystem exceptions include absolute paths. Do not dump the exception,
   // the command line, a stack or an unbounded user-supplied string.
