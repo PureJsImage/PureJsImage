@@ -1,0 +1,455 @@
+.agents/skills/release-purejsimage/SKILL.md
+  s_aa06af2361168f::t_be3523a4aae974 85-89,119-126
+.github/workflows/release.yml
+  s_aa06af2361168f::t_40e30def35eaa9 1-93
+.github/workflows/sandboxes.yml
+  s_aa06af2361168f::t_1f898496da2695 96-124
+CHANGELOG.md
+  s_aa06af2361168f::t_64b31d3a17dc75 16-21,23-27,31-32,45-49
+README.md
+  s_aa06af2361168f::t_f5f85ceabcdf36 429-433
+browser-tests/jpeg2000-ht.pw.ts
+  s_aa06af2361168f::t_28174d0f860449 3,149-167
+docs-astro/public/demo-data/app/SOURCES.md
+  s_aa06af2361168f::t_21e43e41ca0e7e 19-22
+docs-astro/src/data/docs/integrations.ts
+  s_aa06af2361168f::t_0b1b1e42e27ab4 25-29
+docs-astro/src/data/integrations.ts
+  s_aa06af2361168f::t_7959376a5a0083 101-155
+docs-astro/src/data/llms-full.txt
+  s_aa06af2361168f::t_43e29168ef70a1 168-172,923
+docs-astro/src/data/llms.txt
+  s_aa06af2361168f::t_208d31ad3ce785 67-71
+docs-astro/src/data/tasks.ts
+  s_aa06af2361168f::t_7108ba03b36ae9 101-107
+docs-astro/src/pages/guides.astro
+  s_aa06af2361168f::t_96eea821b17dac 100
+docs-astro/src/pages/guides/cloudflare-pdf-page.astro
+  s_aa06af2361168f::t_5110d000ad0607 1-127
+docs-astro/src/pages/guides/offline-install.astro
+  s_aa06af2361168f::t_aabf72a6b9ff8d 10,27,85,111-114
+docs-astro/src/pages/integrations/index.astro
+  s_aa06af2361168f::t_87c969def7ebaf 7,17
+docs/README.md
+  s_aa06af2361168f::t_b5062cab89d94f 14
+docs/architecture/cite-and-agents.md
+  s_aa06af2361168f::t_e11551d22f5ae4 107
+docs/ci.md
+  s_aa06af2361168f::t_292b815903cf10 48
+docs/cloudflare-pdf-page.md
+  s_aa06af2361168f::t_c6eff6e9b2228e 1-95
+docs/draw-pdf-pages.md
+  s_aa06af2361168f::t_290bb2467523ce 43-44,72-73,106-113,150-166
+docs/image-inspector.md
+  s_aa06af2361168f::t_0cd1f45181483e 358
+docs/integrations.md
+  s_aa06af2361168f::t_df67d54ce6d209 29,53,65,74-75,93-156,229,264-290,322-329,342-364
+docs/offline-install.md
+  s_aa06af2361168f::t_39a9633ae223fe 18,61,66-67,76
+docs/pdf-pages.md
+  s_aa06af2361168f::t_df8913824bb8a7 79-80
+examples/cloudflare-pdf-page/README.md
+  s_aa06af2361168f::t_eb35b9a7c186b7 1-60
+examples/cloudflare-pdf-page/check.ts
+  s_aa06af2361168f::t_634e94f04779e4 1-127
+examples/cloudflare-pdf-page/local.ts
+  s_aa06af2361168f::t_f5bc56b21dbb5f 1-36
+examples/cloudflare-pdf-page/memory.ts
+  s_aa06af2361168f::t_772155b0a6bfef 1-118
+examples/cloudflare-pdf-page/package.json
+  s_aa06af2361168f::t_bac9864ca8a984 1-20
+examples/cloudflare-pdf-page/tsconfig.json
+  s_aa06af2361168f::t_ea95c8bf8a1935 1-12
+examples/cloudflare-pdf-page/worker.ts
+  s_aa06af2361168f::t_e93e57545d931c 1-96
+examples/cloudflare-pdf-page/wrangler.jsonc
+  s_aa06af2361168f::t_5547e7e17f76cb 1-8
+package-lock.json
+  s_aa06af2361168f::t_8b69db6e8e0e70 3938-3960,3983-3995,5476-5479,5488-5491,5496-5499,5504-5511,7543-7555,9743-9753,9982-9992,10290-10300,10534-10574,10816-10823,11068-11075,11178-11211,11765-11774,11881-11893,12146-12260,13129-13136,13311-13320,13560-13567,13634-13658,13706-13709,13711-13717,13719-13722,13724-13754,16431-16437,16556-16571,16764-16792,16930-16941,17038-17072,17475-17498,17749-17828,17977-17990,18105-18131,18232-18326,18587-18614,19992-20007,20137,20151,20154,20167-20177,20180,20183,20199,20202,20732-20748,20751,20754,20772-20782,20788,20805-20826,20829,20832,20846,20849,20863,20866
+package.json
+  s_aa06af2361168f::t_1ea0eadd3e65ec 128,257-258,506-508
+packages/ai-sdk/README.md
+  s_aa06af2361168f::t_7a37a82b9a1710 168
+packages/ai-sdk/package.json
+  s_aa06af2361168f::t_32ebe95d17c63d 4,11,15-18,20-22,24,26-27,68
+packages/astro/CHANGELOG.md
+  s_aa06af2361168f::t_bf6564baa48b7e 5-9
+packages/astro/README.md
+  s_aa06af2361168f::t_b65650e445b964 27,98
+packages/astro/package.json
+  s_aa06af2361168f::t_5eceef05461657 3,55
+packages/astro/src/index.ts
+  s_aa06af2361168f::t_b5c0ca3c30018d 45
+packages/astro/test/consumer.ts
+  s_aa06af2361168f::t_f39296b1812756 26
+packages/dicom/CHANGELOG.md
+  s_aa06af2361168f::t_1af57805af1d0e 1-5
+packages/dicom/LICENSE
+  s_aa06af2361168f::t_326708d8a26db3 1-21
+packages/dicom/README.md
+  s_aa06af2361168f::t_80e214662c8d97 1-136
+packages/dicom/index.ts
+  s_aa06af2361168f::t_cb056ec6d5bf21 1-23
+packages/dicom/node.ts
+  s_aa06af2361168f::t_f84a5c810e55f8 1-22
+packages/dicom/open.ts
+  s_aa06af2361168f::t_4c624958fe52f3 1-174
+packages/dicom/package.json
+  s_aa06af2361168f::t_ebec260cfbfe95 1-58
+packages/dicom/tags.ts
+  s_aa06af2361168f::t_08dab42181919a 1-90
+packages/dicom/test/browser.ts
+  s_aa06af2361168f::t_a962b26e1224ba 1-37
+packages/dicom/test/consumer.ts
+  s_aa06af2361168f::t_32925f5f628f42 1-82
+packages/dicom/test/dicom.ts
+  s_aa06af2361168f::t_689557ad23671b 1-202
+packages/dicom/test/make-files.py
+  s_aa06af2361168f::t_691c318173a5ee 1-83
+packages/dicom/tsconfig.build.json
+  s_aa06af2361168f::t_b97678f56e3f2d 1-9
+packages/dicom/tsconfig.json
+  s_aa06af2361168f::t_4c74e93ec536f0 1-4
+packages/dicom/window.ts
+  s_aa06af2361168f::t_9259ecd784181c 1-16
+packages/express/CHANGELOG.md
+  s_aa06af2361168f::t_94c0b3450ad141 5-8
+packages/express/README.md
+  s_aa06af2361168f::t_caf52e249e3b2a 167
+packages/express/package.json
+  s_aa06af2361168f::t_d5c7136623f954 3,55
+packages/jimp-webp/CHANGELOG.md
+  s_aa06af2361168f::t_368f3218877d0b 5-8
+packages/jimp-webp/README.md
+  s_aa06af2361168f::t_73632c67cf7768 116
+packages/jimp-webp/package.json
+  s_aa06af2361168f::t_8860e230f33037 3,57
+packages/just-bash/CHANGELOG.md
+  s_aa06af2361168f::t_e350ad0bec4378 1-8
+packages/just-bash/LICENSE
+  s_aa06af2361168f::t_c04603e876abc0 1-21
+packages/just-bash/README.md
+  s_aa06af2361168f::t_27c4f5ce8d49f6 1-203
+packages/just-bash/examples/shell.ts
+  s_aa06af2361168f::t_ba77e2c1a63b8e 1-12
+packages/just-bash/examples/tools.ts
+  s_aa06af2361168f::t_85f1ccc1d7af1e 1-27
+packages/just-bash/index.ts
+  s_aa06af2361168f::t_7ac7ae78b12577 1-99
+packages/just-bash/package.json
+  s_aa06af2361168f::t_adce6715b7b30f 1-73
+packages/just-bash/test/browser.ts
+  s_aa06af2361168f::t_765bad4eb1a32f 1-94
+packages/just-bash/test/command.ts
+  s_aa06af2361168f::t_6cecd703f0ea86 1-186
+packages/just-bash/test/consumer.ts
+  s_aa06af2361168f::t_37dee6dfe4a266 1-42
+packages/just-bash/test/examples.ts
+  s_aa06af2361168f::t_65f7c0f00a1cc2 1-87
+packages/just-bash/test/files.ts
+  s_aa06af2361168f::t_d3e3482386bd3b 1-29
+packages/just-bash/test/local-core.ts
+  s_aa06af2361168f::t_775c875c4f21d4 1-14
+packages/just-bash/test/sandbox.ts
+  s_aa06af2361168f::t_a94e8db690a43a 1-118
+packages/just-bash/tsconfig.build.json
+  s_aa06af2361168f::t_edeca918a2a831 1-9
+packages/just-bash/tsconfig.json
+  s_aa06af2361168f::t_21a69fa99ba8e8 1-9
+packages/node-red/CHANGELOG.md
+  s_aa06af2361168f::t_db2c3de69fc398 5-8
+packages/node-red/README.md
+  s_aa06af2361168f::t_b8f6d001598de7 31-32
+packages/node-red/package.json
+  s_aa06af2361168f::t_49e2551b6f6b7a 3,54
+packages/pdf/CHANGELOG.md
+  s_aa06af2361168f::t_ede97cbc9e07dd 1-5
+packages/pdf/LICENSE
+  s_aa06af2361168f::t_cea72b04ccc422 1-21
+packages/pdf/README.md
+  s_aa06af2361168f::t_d51370ef95820a 1-150
+packages/pdf/index.ts
+  s_aa06af2361168f::t_d2560ce931ae81 1-196
+packages/pdf/package.json
+  s_aa06af2361168f::t_eaa32561708856 1-57
+packages/pdf/test/browser.ts
+  s_aa06af2361168f::t_641a5bfcb6c19f 1-43
+packages/pdf/test/consumer.ts
+  s_aa06af2361168f::t_9f3e7b6a56dc4e 1-51
+packages/pdf/test/pdf.ts
+  s_aa06af2361168f::t_f97d6585058a73 1-231
+packages/pdf/tsconfig.build.json
+  s_aa06af2361168f::t_dc53142da3f1f6 1-9
+packages/pdf/tsconfig.json
+  s_aa06af2361168f::t_b7cc2e002bb86a 1-10
+packages/pi/README.md
+  s_aa06af2361168f::t_6dfcc0ee72ef50 73-76,100,118
+packages/pi/index.ts
+  s_aa06af2361168f::t_5e3b994a34078b 39
+packages/pi/package.json
+  s_aa06af2361168f::t_0e7ef3e7d0f144 4,14-18,20-25,27-28,52-53,70
+packages/psd/CHANGELOG.md
+  s_aa06af2361168f::t_4377dfd8a62b0a 1-5
+packages/psd/LICENSE
+  s_aa06af2361168f::t_995615b6e4c2ef 1-21
+packages/psd/README.md
+  s_aa06af2361168f::t_032d779b7798f6 1-120
+packages/psd/index.ts
+  s_aa06af2361168f::t_3685960aa54056 1-119
+packages/psd/package.json
+  s_aa06af2361168f::t_5d8399c8bd80eb 1-55
+packages/psd/test/browser.ts
+  s_aa06af2361168f::t_02b2ad86344f0e 1-35
+packages/psd/test/consumer.ts
+  s_aa06af2361168f::t_8c4fb4f301e2b4 1-51
+packages/psd/test/psd.ts
+  s_aa06af2361168f::t_af048d6750fe54 1-140
+packages/psd/tsconfig.build.json
+  s_aa06af2361168f::t_28cb0cf3d35356 1-9
+packages/psd/tsconfig.json
+  s_aa06af2361168f::t_a6199beca74844 1-4
+packages/shared/format-file.ts
+  s_aa06af2361168f::t_eb80227c448bf5 1-190
+packages/shared/look-request.ts
+  s_aa06af2361168f::t_f336317afb363e 1-4
+packages/shared/look-words.ts
+  s_aa06af2361168f::t_c6625c6ab05bd4 2-8
+packages/shared/test/browser.ts
+  s_aa06af2361168f::t_1c6d5cecd393bf 1-54
+packages/shared/test/pixels.ts
+  s_aa06af2361168f::t_12a5a6aae51147 1-14
+packages/tiff/CHANGELOG.md
+  s_aa06af2361168f::t_c049169d8623b1 1-5
+packages/tiff/LICENSE
+  s_aa06af2361168f::t_67a51ee044debb 1-21
+packages/tiff/README.md
+  s_aa06af2361168f::t_36c1a9be317368 1-130
+packages/tiff/index.ts
+  s_aa06af2361168f::t_c2ca7a5108888b 1-21
+packages/tiff/node.ts
+  s_aa06af2361168f::t_c604f17b45c583 1-20
+packages/tiff/open.ts
+  s_aa06af2361168f::t_b5b2f69b863a14 1-183
+packages/tiff/package.json
+  s_aa06af2361168f::t_69d63141761a03 1-58
+packages/tiff/test/browser.ts
+  s_aa06af2361168f::t_3756742935559c 1-38
+packages/tiff/test/consumer.ts
+  s_aa06af2361168f::t_8a360afe17387a 1-83
+packages/tiff/test/make-pages.py
+  s_aa06af2361168f::t_c7836556ca764e 1-25
+packages/tiff/test/tiff.ts
+  s_aa06af2361168f::t_e51243134fdcab 1-187
+packages/tiff/tsconfig.build.json
+  s_aa06af2361168f::t_eb2eb47eea8cc5 1-9
+packages/tiff/tsconfig.json
+  s_aa06af2361168f::t_5792d47de7e205 1-4
+packages/uppy/CHANGELOG.md
+  s_aa06af2361168f::t_cd29b1e8f630bd 5-8
+packages/uppy/README.md
+  s_aa06af2361168f::t_e7274f9f488de8 28-29
+packages/uppy/package.json
+  s_aa06af2361168f::t_251cf2395dcab3 3,58
+packages/vite/CHANGELOG.md
+  s_aa06af2361168f::t_977ce8f9be533c 5-9
+packages/vite/README.md
+  s_aa06af2361168f::t_dc0fb0063eb359 28,106-107
+packages/vite/index.ts
+  s_aa06af2361168f::t_390a9afd8551c2 2,11-13,20,22-31
+packages/vite/package.json
+  s_aa06af2361168f::t_3daef09c48a279 3,52
+packages/webpack/CHANGELOG.md
+  s_aa06af2361168f::t_6b736eb8e39ccd 5-8
+packages/webpack/README.md
+  s_aa06af2361168f::t_96297421547ac1 27
+packages/webpack/package.json
+  s_aa06af2361168f::t_ab291fff61d7fd 3,52
+sandboxes/REQUESTS.md
+  s_aa06af2361168f::t_4329fd276cef50 1,3-4,6-9,11-17,19,21,23-26,28,30-34,36,38-42,44,46-49,51,53-57,59,61-63,65,67,69,71-72
+sandboxes/requests/ai-sdk-registry.md
+  s_aa06af2361168f::t_530c0603adbaf3 1-95
+sandboxes/vercel/Dockerfile
+  s_aa06af2361168f::t_fe68fe14e36a35 1-13
+scripts/bundle-size-config.ts
+  s_aa06af2361168f::t_a9dd95adb02b8a 363-370
+scripts/check-browser-build.ts
+  s_aa06af2361168f::t_d22e30628dd96c 90
+scripts/check-package-types.ts
+  s_aa06af2361168f::t_dd74a49f2b3f09 413,467,792-797
+scripts/ci-select.ts
+  s_aa06af2361168f::t_a2d8f295441287 214
+scripts/integrations.ts
+  s_aa06af2361168f::t_2fd794f45c8a2d 14,17,19,21-22,29-32,35,98-103,204,216,258-262,282-292,329,333-340
+scripts/pi-gallery-picture.ts
+  s_aa06af2361168f::t_467cadc01d2426 1-121
+scripts/release-packages.ts
+  s_aa06af2361168f::t_a765ec0d7ae69c 1-116
+src/analysis/measurements/cli.ts
+  s_aa06af2361168f::t_a7d3c5e20459ca 2-3,13-14,214-216,218-222
+src/cli/answer.ts
+  s_aa06af2361168f::t_9d014eae104199 1-50
+src/cli/arguments.ts
+  s_aa06af2361168f::t_f92ed2bc45d6a0 3-63,107,110,112,116-124,126-131,134,137,142-156,158-159
+src/cli/endings.ts
+  s_aa06af2361168f::t_352e7610dc78cf 1-27
+src/cli/files.ts
+  s_aa06af2361168f::t_638972b1200916 6
+src/cli/help.ts
+  s_aa06af2361168f::t_dc7f5e3087e15a 231-233,288
+src/cli/host.ts
+  s_aa06af2361168f::t_e89382ddb1aca3 1-42
+src/cli/node-host.ts
+  s_aa06af2361168f::t_bb6c0fbb99ce09 1-68
+src/cli/page.ts
+  s_aa06af2361168f::t_bc2a8949122bf5 1-93
+src/cli/pdf.ts
+  s_aa06af2361168f::t_1467d00d33fcfc 2-3,6-7,9-10,16,32-34
+src/codecs/icc.ts
+  s_aa06af2361168f::t_a7904712d06bc7 1446-1448,1470-1472,1474,1513-1519,1523-1536,1546-1549,1553-1570,1624-1633,1980-1988,1992-2010
+src/codecs/jpeg-baseline.ts
+  s_aa06af2361168f::t_daf742df40464b 39,1065-1071
+src/codecs/jpeg-source.ts
+  s_aa06af2361168f::t_590b0a380fa2e4 6-41,416-423
+src/codecs/jpeg2000-packets.ts
+  s_aa06af2361168f::t_8580d252fb5e58 70-71,447-448,514-520,530,546-549,553,569,572-577,581,677,682,684-691,697,719,851-852,854-855
+src/command/companions.ts
+  s_aa06af2361168f::t_b226e259502dfb 1-51
+src/command/help.ts
+  s_aa06af2361168f::t_0427838165583e 1-47
+src/command/host.ts
+  s_aa06af2361168f::t_598890d862018d 1-195
+src/command/index.ts
+  s_aa06af2361168f::t_b2bc4d714cfdb9 1-119
+src/command/types.ts
+  s_aa06af2361168f::t_36aa938e298024 1-34
+src/convert/cli.ts
+  s_aa06af2361168f::t_bfe0e679937091 1-2,4-5
+src/convert/command.ts
+  s_aa06af2361168f::t_a3961cfe64d21f 1-177
+src/inspect/cli.ts
+  s_aa06af2361168f::t_dbbbec1908f9e7 1-8,11,13,17-21,24-25,27-28,30-34
+src/inspect/flags.ts
+  s_aa06af2361168f::t_ae1eb87655bf61 1-153
+src/inspect/limits.ts
+  s_aa06af2361168f::t_c63be295ec3a08 20,37,53
+src/inspect/types.ts
+  s_aa06af2361168f::t_8b37ed28a0877a 31-32
+src/pdf-pages/bands.ts
+  s_aa06af2361168f::t_644acb8233c893 10-12,18,21,25-41,43-50,52-59,63,70,106,129-131,133,142,144-149,153-165
+src/pdf-pages/fonts/letters.ts
+  s_aa06af2361168f::t_f7ab758af2af65 119-122
+src/pdf-pages/fonts/procedure.ts
+  s_aa06af2361168f::t_ec4948b2a8c47a 11-12,20-27,29,36-50,55
+src/pdf-pages/index.ts
+  s_aa06af2361168f::t_87e86ff0de5699 9,13,34,36-38,123-125,151,166,170
+src/pdf-pages/layers.ts
+  s_aa06af2361168f::t_55c177943da6ce 4-5,39,41-47,59-60,62-64,92-183,241-246,248-258,260-261,268,270-284,286,289,291,293,295-308,313,315-316,321-322,326-330,332
+src/pdf-pages/path.ts
+  s_aa06af2361168f::t_245466c5d2856c 1,3,20-31,33-39,41-53,56,60-65
+src/pdf-pages/pictures.ts
+  s_aa06af2361168f::t_64906cdd04db78 1,14,17,24-25,39-40,42-52,56-57,61-65,67-70,74-75,79-99,131-142,145-147,152,155,237,252,255-257
+src/pdf-pages/program.ts
+  s_aa06af2361168f::t_69f50f29de1910 5,27-28,61-62,78,84-87,195,263-266,279,358-371,397-421,423,547-552,562-566,585,590,637-639,718-719,734-735,746,803-806,954,961,1017
+src/pdf-pages/sampler.ts
+  s_aa06af2361168f::t_7b19aee7e17e7d 1-92
+src/pdf-pages/scan.ts
+  s_aa06af2361168f::t_bb08606ecb8ba5 2,4,8-27,30-31,33-42,76-77,83-87,90-91,95,99,113-116,157-161,163-165,192-195,204-217,219-224,230-237,246,248-253,256-262,270-273,278
+src/pdf-pages/segments.ts
+  s_aa06af2361168f::t_c0c8e1a96c062a 1-70
+src/pdf-pages/shade.ts
+  s_aa06af2361168f::t_dd04242ba7157a 5,9,19-22,30,33,53-63,67,69-101,103-132,134,176-179,182,186-210,212-225
+src/pdf-pages/shrink.ts
+  s_aa06af2361168f::t_c925c2086d8166 1-172
+src/pdf-pages/state.ts
+  s_aa06af2361168f::t_a033b02d5ef281 2,73,90-91,186-188,199
+src/pdf-pages/text.ts
+  s_aa06af2361168f::t_0012b46a2ff39b 247
+src/pdf-pages/tiles.ts
+  s_aa06af2361168f::t_139f5a46e39261 149-150,211-212
+src/readers/pdf/calculator.ts
+  s_aa06af2361168f::t_87fef6ea75b9b1 6-15,30,38-39,42-44,47,50,54-55,59,75-78,98-186,192-196,198-205,207,209-210,212-213,215-222,224-225,227-228,230-232,240,242-246,250-252,254-259,261-269,271-279
+src/readers/pdf/colors.ts
+  s_aa06af2361168f::t_e0945f4fafbb6b 4,9,12,15-27,35-37,39-43,48-58,65,70-71,108-135,139-152,159,195-200,234,246,248,266,277-331,333,345,352-353,359,366,368-380,383,385-397,399-429
+src/readers/pdf/file.ts
+  s_aa06af2361168f::t_9ddef5e97f7d74 4-5,28-29,32-33,47-51,60-61,71-72,395,402-406,416-441,447-448,468-474,484,488-495
+src/readers/pdf/filters.ts
+  s_aa06af2361168f::t_868aa42aff589b 137-138,160-163,188-193,216,227-228,231,236-255,257-264
+src/readers/pdf/functions.ts
+  s_aa06af2361168f::t_6befdde8ec18b7 61-79,118
+src/readers/pdf/ink.ts
+  s_aa06af2361168f::t_300c98326f1808 1-67
+src/readers/pdf/jpeg.ts
+  s_aa06af2361168f::t_6aa2fd8fbde514 2,15,33-63,129-130,153,174-181
+src/readers/pdf/jpx.ts
+  s_aa06af2361168f::t_0367df84997d6f 70-71,83,138-142,145-148,150-151,153-156
+src/readers/pdf/pages.ts
+  s_aa06af2361168f::t_67a6a70b0cc1bc 2,196,198,202,204
+src/readers/pdf/pixels.ts
+  s_aa06af2361168f::t_6efc49f6ee4f2f 1,150,208,340-348
+src/readers/pdf/rows.ts
+  s_aa06af2361168f::t_92f561ecf163e2 5,72-79,86-87,92-93,105,107-109,111,114-122
+src/readers/pdf/syntax.ts
+  s_aa06af2361168f::t_ddc62fda52aa60 41-47,85,100-104,106-138,278-281,285,287-306
+src/readers/pdf/tints.ts
+  s_aa06af2361168f::t_ef509ef0bb7d47 3-11,15,20,23,32-33,68
+src/view/browser-input.ts
+  s_aa06af2361168f::t_94d621f6fe2b00 1-15
+src/view/browser.ts
+  s_aa06af2361168f::t_e058f185f20c78 1,3,14
+src/view/cli.ts
+  s_aa06af2361168f::t_133d4e74e216a2 1-2,4
+src/view/command.ts
+  s_aa06af2361168f::t_940c1aa0b01575 1-301
+tests/ci-scope.test.ts
+  s_aa06af2361168f::t_9ab599091d2e95 39-43
+tests/command.test.ts
+  s_aa06af2361168f::t_f9009d6bf095c9 1-321
+tests/helpers/jpeg-terminal-restart.ts
+  s_aa06af2361168f::t_e29de49fa66288 57,62-70,73,103-111,155-170
+tests/helpers/jpeg2000-empty-layer.ts
+  s_aa06af2361168f::t_970abff9821bb2 1-27
+tests/helpers/pdf-read.ts
+  s_aa06af2361168f::t_e45c1f660f19d1 1-24
+tests/jpeg.test.ts
+  s_aa06af2361168f::t_8984a662ce15f9 24,1288,1311-1340
+tests/jpeg2000-hardening.test.ts
+  s_aa06af2361168f::t_37830b83e63bf9 16-17,230-241
+tests/package-guides.test.ts
+  s_aa06af2361168f::t_cb2c13740733aa 25
+tests/pdf-letters.test.ts
+  s_aa06af2361168f::t_3efa6120741f73 13-16,174-177
+tests/pdf-page-damage.test.ts
+  s_aa06af2361168f::t_ab9096c0937c79 1-206
+tests/pdf-page-exact.test.ts
+  s_aa06af2361168f::t_7aa076cace41b4 1-148
+tests/pdf-page-limits.test.ts
+  s_aa06af2361168f::t_e589481df61808 1-76
+tests/pdf-pages.test.ts
+  s_aa06af2361168f::t_c01ed216500277 623-625
+tests/program-commands.test.ts
+  s_aa06af2361168f::t_e150f373e949f6 5,233-264
+tests/tools.test.ts
+  s_aa06af2361168f::t_07be1e8c2de68b 199
+tests/wasm-jpeg.test.ts
+  s_aa06af2361168f::t_2b805c523a92c3 20-23,648-689
+tsconfig.browser.json
+  s_aa06af2361168f::t_1d89a7dde9e3bd 55
+wasm/jpeg-decoder/src/lib.rs
+  s_aa06af2361168f::t_7a7e544fea90e8 678-683,689,694,704-721,725-746
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9c080f35d11228839bed1489168b42a8c6e737e9",
+  "prompts": {},
+  "sessions": {
+    "s_aa06af2361168f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "890c9e25-1dd2-43d9-84cc-6d850ad8c09b",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
