@@ -111,7 +111,7 @@ const agents: Chapter = {
         {
           id: 'agent-skill',
           title: 'Skills, if only some tasks need them',
-          text: 'The agent opens a skill when a task fits its description. Choose this if your project already has an image pipeline that works, because the skills tell the agent to keep it. Run this in your project, then choose the skills and your coding agent. One skill covers photos, uploads, unknown files and the original values of scientific files. One finds copies and shows what changed between two pictures. One takes figures, pages and words from PDF files. The last two need version 0.30.0 or newer.',
+          text: 'The agent opens a skill when a task fits its description. Choose this if your project already has an image pipeline that works, because the skills tell the agent to keep it. Run this in your project and choose your coding agent. It installs three skills. One is for photos, uploads, unknown files, counting objects and the original values of scientific files. One finds copies and crops and lists what changed between two pictures. One takes figures, pages and stored words out of PDF files. The last two need version 0.30.0 or newer. If you have skill 0.1.0, run the command again to get all three.',
           label: 'Terminal',
           copy: 'npx skills add PureJsImage/skills',
           links: [

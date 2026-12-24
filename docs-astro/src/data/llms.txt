@@ -6,7 +6,7 @@ Run `npm ls purejsimage` first. From 0.29.0 on, start with `node_modules/purejsi
 
 Start with the [short agent guide](https://purejsimage.com/docs/agents.md). The [full guide](https://purejsimage.com/llms-full.txt) (120 KB) has signatures, options, limits, errors and migration notes.
 
-To [set up a project for an agent](https://purejsimage.com/docs/agents/#skill), copy one line, install the [skills for images, comparing and PDF files](https://github.com/PureJsImage/skills) or use a prompt.
+To [set up a project for an agent](https://purejsimage.com/docs/agents/#skill), copy one line, install the [three skills](https://github.com/PureJsImage/skills) or use a prompt. The skills are for photos and other image files, for finding and comparing pictures, and for PDF files.
 
 ## Short Markdown examples
 

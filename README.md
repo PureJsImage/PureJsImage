@@ -115,7 +115,7 @@ Make an upright WebP copy of each photo in photos/, at most 1024 pixels wide and
 Keep the originals. List the new sizes and every photo that failed.
 ```
 
-The [three skills](https://purejsimage.com/docs/agents/#skill) are optional and a separate install. They cover photos and scientific files, finding and comparing pictures, and PDF files:
+The [skills](https://purejsimage.com/docs/agents/#skill) are optional and a separate install. There are three: for photos and scientific files, for finding and comparing pictures, and for PDF files:
 
 ```sh
 npx skills add PureJsImage/skills
