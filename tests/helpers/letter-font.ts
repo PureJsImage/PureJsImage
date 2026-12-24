@@ -73,8 +73,21 @@ function glyph(text: string) {
   return data
 }
 
-/** A TrueType font without a character map. An empty text is an empty glyph. */
-export function letterFont(texts: readonly string[]) {
+/** One character map: the platform, its encoding, the first code, and a glyph for each code. */
+type CodeMap = readonly [platform: number, encoding: number, first: number, ids: readonly number[]]
+function characterMap(maps: readonly CodeMap[]) {
+  const head = words(0, maps.length),
+    body: number[] = []
+  for (const [platform, encoding, first, ids] of maps) {
+    head.push(...words(platform, encoding), ...longs(4 + maps.length * 8 + body.length))
+    // Format 6 is a plain list of glyph numbers.
+    body.push(...words(6, 10 + ids.length * 2, 0, first, ids.length, ...ids))
+  }
+  return [...head, ...body]
+}
+
+/** A TrueType font. An empty text is an empty glyph. */
+export function letterFont(texts: readonly string[], maps: readonly CodeMap[] = []) {
   const glyf: number[] = [],
     loca: number[] = []
   for (const text of texts) {
@@ -101,6 +114,7 @@ export function letterFont(texts: readonly string[]) {
     loca: longs(...loca),
     maxp: [...longs(0x10000), ...words(count, 999, 99, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0)],
   }
+  if (maps.length) tables.cmap = characterMap(maps)
   const entries = Object.entries(tables)
   const head = [...longs(0x10000), ...words(entries.length, 64, 2, 32)]
   const body: number[] = []

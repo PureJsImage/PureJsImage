@@ -71,22 +71,31 @@ function lookup(cmap: Table | undefined, count: number, post?: Table) {
   return {
     ...(unicode && { unicodeId: unicode }),
     ...(names.size && { post: names }),
-    lookup(code: number, name: string, character: string, symbolic: boolean) {
+    lookup(code: number, name: string, character: string, symbolic: boolean, named = false) {
       const explicit = gid(name)
       if (explicit !== undefined) return explicit
       const cp = character.codePointAt(0) ?? -1
-      if (!symbolic) {
+      function direct(list: readonly (typeof symbol)[]) {
+        for (const map of list) {
+          if (!map) continue
+          for (const base of [0, 0xf000, 0xf100, 0xf200]) {
+            const id = map(base + code)
+            if (id) return id
+          }
+        }
+        return 0
+      }
+      // The codes of a symbolic font belong to its own map, also when the PDF names them. A
+      // subset can count its codes from 1. The place of a name in another map is then wrong.
+      const own = symbolic && named && direct([symbol, roman])
+      if (own) return own
+      if (!symbolic || named) {
         const id = unicode?.(cp) || roman?.(mac.indexOf(name))
         if (id) return id
+        if (names.has(name)) return names.get(name) ?? 0
       }
-      if (!symbolic && names.has(name)) return names.get(name) ?? 0
-      for (const map of [symbol, roman, unicode]) {
-        if (!map) continue
-        for (const base of [0, 0xf000, 0xf100, 0xf200]) {
-          const id = map(base + code)
-          if (id) return id
-        }
-      }
+      const id = direct([symbol, roman, unicode])
+      if (id) return id
       return unicode?.(cp) || names.get(name) || (!maps.size ? code : 0)
     },
   }

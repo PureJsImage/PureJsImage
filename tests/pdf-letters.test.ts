@@ -206,3 +206,45 @@ it('ends with a picture error or text for damaged fonts', async () => {
     }
   }
 })
+
+it('draws the codes of a symbolic subset with its own map', async () => {
+  const letters = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmn']
+  const texts = ['', '', ...letters]
+  const own = texts.slice(1).map((_, i) => i + 1)
+  async function draw(font: string, code: string, bytes: Uint8Array) {
+    const paper = await openPdfPages(
+      pageFile(`BT /F 20 Tf 10 40 Td ${code} Tj ET`, `/Font<</F ${font}>>`, [
+        streamObject('', latin1(bytes)),
+      ]),
+    )
+    const { dataset } = await paper.draw(1)
+    const rows: number[] = []
+    for await (const { data } of dataset.readPlane({ displayAxes: ['x', 'y'], fixedIndices: [] }))
+      for (const value of data) rows.push(Number(value))
+    paper.close()
+    return rows
+  }
+  const simple = (flags: number) =>
+    `<</Subtype/TrueType/BaseFont/ABCDEF+Some/FirstChar 1/LastChar 41/Widths[${'600 '.repeat(41)}]` +
+    `/Encoding<</BaseEncoding/WinAnsiEncoding/Differences[1/space/${letters.join('/')}]>>` +
+    `/FontDescriptor<</Flags ${flags}/FontFile2 5 0 R>>>>`
+  const right = await draw(composite('Some', 5), hex([2, 3, 1, 4]), letterFont(texts))
+  // The name of code 1 is a space. In another map the space has code 32, which is an e here.
+  for (const maps of [
+    [
+      [1, 0, 1, own],
+      [3, 0, 0xf001, own],
+    ],
+    [[3, 0, 0xf001, own]],
+    [[1, 0, 1, own]],
+  ] as const)
+    expect(await draw(simple(4), '<02030104>', letterFont(texts, maps))).toEqual(right)
+  // Without the symbolic flag the names count, not the codes.
+  const shuffled = [
+    [1, 0, 1, own.toReversed()],
+    [3, 1, 65, own.slice(1, 27)],
+  ] as const
+  expect(await draw(simple(32), '<020304>', letterFont(texts, shuffled))).toEqual(
+    await draw(composite('Some', 5), hex([2, 3, 4]), letterFont(texts)),
+  )
+})

@@ -375,7 +375,7 @@ export async function openPageFont(
           face.names?.get(n) ??
           gid(n) ??
           face.names?.get(glyphName(letter)) ??
-          face.lookup?.(code, n, letter, symbolic && !changes[code])
+          face.lookup?.(code, n, letter, symbolic, !!changes[code])
       }
       if (
         id !== undefined &&
