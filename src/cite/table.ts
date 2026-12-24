@@ -33,6 +33,8 @@ export interface Look extends Grid {
   readonly sideways: readonly Placed[]
   /** The usual height of a word. */
   readonly letters: number
+  /** The space between lines of running text, in heights of a word. */
+  readonly leading: number | undefined
 }
 
 export interface TableParts {
@@ -843,6 +845,7 @@ function partsOf(table: Table, place: Area): Parts {
     align: table.align,
     rules: look.rules,
     letters: look.letters,
+    leading: look.leading,
     width: Math.max(...cells.map(rightOf)) - Math.min(...cells.map(({ x }) => x)),
   })
   const tied = areTied(table, heads, found.cells, middleX(place))

@@ -25,6 +25,8 @@ export interface Columns {
   readonly rules: Rules
   /** The usual height of a word. */
   readonly letters: number
+  /** The space between lines of running text, in heights of a word. */
+  readonly leading: number | undefined
   /** From the left to the right edge of the table. */
   readonly width: number
 }
@@ -166,7 +168,7 @@ function joined(
  * "Low, High, Low, High". Or the lines of one heading stand closer to each other than these two.
  */
 function wideLines(lines: readonly Line[], columns: Columns): ReadonlySet<Line> {
-  const { held, numeric, letters } = columns
+  const { held, numeric, letters, leading = Infinity } = columns
   const found = new Set<Line>()
   const start = held.find((_, i) => numeric.has(i) || !numeric.size)?.from ?? 0
   /** Space between the lines of one heading, where the words say that it goes on. */
@@ -181,7 +183,7 @@ function wideLines(lines: readonly Line[], columns: Columns): ReadonlySet<Line> 
           .find((one) => over(cell, one))
         const gap = next ? next.y - bottomOf(cell) : Infinity
         const cued = !!next && goesOn(cell.text, next.text)
-        if (cued) close = Math.min(close, gap)
+        if (cued) close = Math.min(close, gap / next.height)
         return { cell, next, gap, cued }
       }),
   )
@@ -195,8 +197,8 @@ function wideLines(lines: readonly Line[], columns: Columns): ReadonlySet<Line> 
       own.length > 1 &&
       names.length > own.length &&
       names.some((name, j) => /^\p{L}/u.test(name) && names.indexOf(name) < j)
-    const next = own.flatMap(({ next, gap }) => (next ? [gap] : []))
-    const apart = close < Infinity && next.length > 0 && Math.min(...next) > close + 0.2 * letters
+    const next = own.flatMap(({ next, gap }) => (next ? [gap / next.height] : []))
+    const apart = next.length > 0 && Math.min(...next) > Math.min(close, leading) + 0.15
     if (again || apart) found.add(line)
   }
   return found
