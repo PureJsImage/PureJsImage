@@ -1,0 +1,25 @@
+src/pdf-pages/fonts/letters.ts
+  s_aa06af2361168f::t_509d83a495de3c 71,79-81,323-331
+src/pdf-pages/fonts/procedure.ts
+  s_aa06af2361168f::t_a89028ad3298c6 12,30-31,52-55
+src/pdf-pages/text.ts
+  s_aa06af2361168f::t_64b7d3c071a773 249
+tests/pdf-letters.test.ts
+  s_aa06af2361168f::t_95947da8fcaaa3 169,183,212-226
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "81e7fef1968649842cad1ecfdf52902b8b6f5491",
+  "prompts": {},
+  "sessions": {
+    "s_aa06af2361168f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "890c9e25-1dd2-43d9-84cc-6d850ad8c09b",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
