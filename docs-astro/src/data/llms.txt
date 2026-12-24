@@ -62,8 +62,8 @@ Each one installs PureJsImage.
 - [@purejsimage/node-red](https://purejsimage.com/integrations/node-red.md): process images in a flow
 - [@purejsimage/webpack](https://purejsimage.com/integrations/webpack.md) and [@purejsimage/vite](https://purejsimage.com/integrations/vite.md): limit the size of JPEG files in a build
 - [@purejsimage/astro](https://purejsimage.com/integrations/astro.md): serve thumbnails
-- [@purejsimage/pi](https://purejsimage.com/integrations/pi.md): let the Pi agent look at TIFF, PDF, PSD and scientific files (in development)
-- [@purejsimage/ai-sdk](https://purejsimage.com/integrations/ai-sdk.md): a tool for the Vercel AI SDK that shows images and PDF pages to a model (in development)
+- [@purejsimage/pi](https://purejsimage.com/integrations/pi.md): let the Pi agent look at TIFF, PDF, PSD and scientific files
+- [@purejsimage/ai-sdk](https://purejsimage.com/integrations/ai-sdk.md): a tool for the Vercel AI SDK that shows images and PDF pages to a model
 
 ## Projects
 

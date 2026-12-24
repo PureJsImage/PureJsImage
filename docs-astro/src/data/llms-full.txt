@@ -163,8 +163,8 @@ Choose the [integration](https://purejsimage.com/integrations/) for your app. Ea
 - [@purejsimage/webpack](https://purejsimage.com/integrations/webpack.md) sets a JPEG byte limit in webpack builds.
 - [@purejsimage/vite](https://purejsimage.com/integrations/vite.md) compresses JPEGs in Vite production builds.
 - [@purejsimage/astro](https://purejsimage.com/integrations/astro.md) serves on-demand JPEG thumbnails on Node.js.
-- [@purejsimage/pi](https://purejsimage.com/integrations/pi.md) gives the Pi coding agent a tool that shows pictures from TIFF, PDF, PSD and scientific files. It is in development and not on npm yet.
-- [@purejsimage/ai-sdk](https://purejsimage.com/integrations/ai-sdk.md) adds the same tool to generateText and streamText of the Vercel AI SDK. It is in development and not on npm yet.
+- [@purejsimage/pi](https://purejsimage.com/integrations/pi.md) gives the Pi coding agent a tool that shows pictures from TIFF, PDF, PSD and scientific files.
+- [@purejsimage/ai-sdk](https://purejsimage.com/integrations/ai-sdk.md) adds the same tool to generateText and streamText of the Vercel AI SDK.
 
 ## Make a JPEG thumbnail in Node.js
 
