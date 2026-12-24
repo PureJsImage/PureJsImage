@@ -159,7 +159,7 @@ console.log(small.height, square.height) // 271 200
 
 For a PDF, use `page` for a scan or `dataset` for a figure. `inspect` lists them.
 PNG and WebP keep transparency by default. JPEG fills with white.
-A PNG on white needs a version after 0.29.0.
+A PNG on white needs version 0.30.0 or newer.
 
 ```sh
 npx purejsimage convert logo.png white.png --background=#ffffff

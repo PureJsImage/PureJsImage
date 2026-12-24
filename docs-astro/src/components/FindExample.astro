@@ -47,7 +47,7 @@ const sheet = compareExamples.find(({ id }) => id === 'settings')?.sheet
       <p class="label" id="find-output-label">It prints</p>
       <pre class="output" aria-labelledby="find-output-label"><code id="find-output">{homeExampleOutput}</code></pre>
       <p class="setup">
-        It needs Node.js and a version after 0.29.0. Save <a href="/assets/readme/hubble-galaxy.jpg" download="galaxy.jpg">galaxy.jpg</a>, <a href="/demo-data/app/copies/paper.pdf" download="paper.pdf">paper.pdf</a> and <a href="/demo-data/app/copies/crop.jpg" download="crop.jpg">crop.jpg</a> beside the script.
+        It needs Node.js and version 0.30.0 or newer. Save <a href="/assets/readme/hubble-galaxy.jpg" download="galaxy.jpg">galaxy.jpg</a>, <a href="/demo-data/app/copies/paper.pdf" download="paper.pdf">paper.pdf</a> and <a href="/demo-data/app/copies/crop.jpg" download="crop.jpg">crop.jpg</a> beside the script.
       </p>
     </div>
   </div>
@@ -75,7 +75,7 @@ const sheet = compareExamples.find(({ id }) => id === 'settings')?.sheet
       </tbody>
     </table>
   </div>
-  <p class="credit">Import <code>openPdfPages</code> from <code>purejsimage/pdf-pages</code> and the others from <code>purejsimage</code>. <code>findCopies</code>, <code>locate</code>, <code>openView</code> and <code>openPdfPages</code> need a version after 0.29.0. So does a comparison with a sheet, or of pictures that do not line up: <code>openImage(after).compare({"{ with: before, align: 'auto' }"})</code>. The tools work now, and your files stay on your computer. Galaxy: <a href="https://github.com/PureJsImage/PureJsImage/blob/main/benchmark/astronomy/samples/SOURCES.md">NASA, ESA, S. Beckwith and the Hubble Heritage Team (STScI/AURA)</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+  <p class="credit">Import <code>openPdfPages</code> from <code>purejsimage/pdf-pages</code> and the others from <code>purejsimage</code>. <code>findCopies</code>, <code>locate</code>, <code>openView</code> and <code>openPdfPages</code> need version 0.30.0 or newer. So does a comparison with a sheet, or of pictures that do not line up: <code>openImage(after).compare({"{ with: before, align: 'auto' }"})</code>. The tools work now, and your files stay on your computer. Galaxy: <a href="https://github.com/PureJsImage/PureJsImage/blob/main/benchmark/astronomy/samples/SOURCES.md">NASA, ESA, S. Beckwith and the Hubble Heritage Team (STScI/AURA)</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
 </section>
 
 <style>

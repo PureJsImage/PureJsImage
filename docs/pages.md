@@ -4,7 +4,7 @@
 
 Use `straighten().evenLight()` for dark print on uneven paper. Add
 `threshold({ below: 'local' })` for a mask of the ink. Keep the color copy if the page
-has photos. These steps need a version after 0.29.0.
+has photos. These steps need version 0.30.0 or newer.
 
 Save this as `clean.mjs` and run `node clean.mjs` beside a scan named `scan.png`.
 In Node.js you can also open a [scanned PDF page](pdf.md) with

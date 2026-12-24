@@ -12,7 +12,7 @@ On `yes`, read `kind` before treating the files as copies.
 | `variant` | Many details line up, but the pixels differ, or parts of the subject moved. It can be an edit or another photo. |
 | `shared` | The pictures have a region in common. For example, two different pages may contain the same photo. |
 
-This needs a version after 0.29.0. Put a photo `galaxy.jpg` and a part of it, `crop.jpg`, in a
+This needs version 0.30.0 or newer. Put a photo `galaxy.jpg` and a part of it, `crop.jpg`, in a
 folder. Save this there as `find.mjs` and run `node find.mjs`.
 
 ```js
@@ -69,7 +69,7 @@ A second photo from the same spot can still get `copy`.
 Use `align: 'auto'` when a copy may have changed size or position. Leave out `tolerance` to
 look for local edits through compression noise. Read `table.report` first.
 
-This example needs a version after 0.29.0. In Node, run it with two files named `after.png`
+This example needs version 0.30.0 or newer. In Node, run it with two files named `after.png`
 and `before.jpg`. In a browser pass another open image as `with`.
 
 ```js

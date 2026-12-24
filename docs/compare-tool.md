@@ -34,7 +34,7 @@ try comparing without alignment when the pictures already match in size and posi
 
 In Node.js, one picture can show every changed place: in the first picture, in the second picture
 and as a difference. Red is brighter or another color, and blue is darker. The text above a place
-gives its position in both pictures and its size. This needs a version after 0.29.0.
+gives its position in both pictures and its size. This needs version 0.30.0 or newer.
 
 ### A screen before and after an edit
 
@@ -92,7 +92,7 @@ Galaxy: NASA, ESA, S. Beckwith and the Hubble Heritage Team (STScI/AURA),
 
 Save [before.png](https://purejsimage.com/demo-data/app/before.png) and
 [after.png](https://purejsimage.com/demo-data/app/after.png) in the same folder.
-This needs a version after 0.29.0. Expect three places and about 1.71% changed pixels.
+This needs version 0.30.0 or newer. Expect three places and about 1.71% changed pixels.
 Use `after-small.jpg` in place of `after.png` to see the same three edits with about 99.94%
 of pixels differing. Add `tolerance: 0` to turn off the noise estimate.
 

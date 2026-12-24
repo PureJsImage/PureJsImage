@@ -11,7 +11,7 @@ The color picture clips linear light above 1 at 0 EV. Choose a channel
 by name to work with its original values. With a single channel, `openImage` keeps its
 numbers. `readPoint` and `extract` always read the original samples.
 
-This reader needs a version after 0.29.0. The example is for Node.js and
+This reader needs version 0.30.0 or newer. The example is for Node.js and
 reads [a two-pixel image](../tests/fixtures/exr/rgb.exr) of the repository. Its first red value
 is 2, and the PNG shows it as 255. Set `file` to your own picture.
 

@@ -3,7 +3,7 @@
 ## Quick Answer
 
 Use `jpeg2000Codec` for a JPH file or a raw HTJ2K stream. Use the scientific
-DICOM reader for an encapsulated frame. HTJ2K decoding needs a version after 0.29.0.
+DICOM reader for an encapsulated frame. HTJ2K decoding needs version 0.30.0 or newer.
 
 This Node.js example reads [a small lossless picture](../tests/fixtures/htj2k/tiny.jhc) of the repository.
 

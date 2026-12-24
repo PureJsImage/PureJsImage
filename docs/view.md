@@ -1,7 +1,7 @@
 # Let a model look at a large picture
 
 `purejsimage view` fits a picture to a model, says what is too small to see and shows
-details at full size. It runs locally without a key. It needs a version after 0.29.0.
+details at full size. It runs locally without a key. It needs version 0.30.0 or newer.
 
 ## Quick Answer
 

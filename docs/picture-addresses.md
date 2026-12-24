@@ -7,7 +7,7 @@ scanned page and `{ file, channel: 'R' }` selects the red channel of an OpenEXR 
 Pass the same address to `inspect`, `preview`, `convert`, `openView`, `openImage` or either
 side of `locate` and `compare`. `run` takes one, and `runMany` takes a list of them. Use `readPoint` and `extract` for the original numbers in a dataset.
 
-This needs a version after 0.29.0. The example is for Node.js and reads [a picture with two
+This needs version 0.30.0 or newer. The example is for Node.js and reads [a picture with two
 pixels](../tests/fixtures/exr/rgb.exr) of the repository.
 
 ```js

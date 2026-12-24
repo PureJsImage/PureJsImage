@@ -186,8 +186,8 @@
   ],
   "package": {
     "name": "purejsimage",
-    "version": "0.29.0",
-    "unpackedPackageBytes": 22978683,
+    "version": "0.30.0",
+    "unpackedPackageBytes": 22978691,
     "productionPackageCount": 1
   },
   "schemaVersion": 3,
@@ -1517,7 +1517,7 @@
       "minifiedJsBytes": 71769,
       "name": "Core API initial chunk",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 23158
+      "brotliBytes": 23168
     },
     {
       "category": "purejsimage-entry",
@@ -1742,7 +1742,7 @@
       "minifiedJsBytes": 9095,
       "name": "Convert API initial chunk",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 3602
+      "brotliBytes": 3599
     },
     {
       "category": "purejsimage-entry",
@@ -1772,7 +1772,7 @@
       "minifiedJsBytes": 3934,
       "name": "Blocks API initial chunk",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 1642
+      "brotliBytes": 1637
     },
     {
       "category": "purejsimage-entry",
@@ -1781,13 +1781,13 @@
         "packageExports": ["purejsimage/analysis/measurements"],
         "sourceEntries": ["./src/analysis/measurements/index.ts"]
       },
-      "gzipBytes": 154429,
+      "gzipBytes": 154428,
       "id": "analysis-measurements",
       "implementation": "package-core",
       "minifiedJsBytes": 500596,
       "name": "Verified scientific measurements",
       "recordedBaselineMinifiedBytes": 433580,
-      "brotliBytes": 128186
+      "brotliBytes": 128071
     },
     {
       "category": "purejsimage-entry",
@@ -1796,13 +1796,13 @@
         "packageExports": ["purejsimage/analysis/measurements/registered"],
         "sourceEntries": ["./src/analysis/registered/index.ts"]
       },
-      "gzipBytes": 94670,
+      "gzipBytes": 94668,
       "id": "analysis-registered",
       "implementation": "package-core",
       "minifiedJsBytes": 300622,
       "name": "Registered spectra and patches",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 79921
+      "brotliBytes": 79856
     },
     {
       "category": "purejsimage-entry",

@@ -1,7 +1,7 @@
 # Find, measure and draw objects in any image
 
 Chain steps with `openImage` to get a table, pixels or a file. This example needs version
-0.29.0 or newer. Cleaning scanned pages, alignment and `findCopies` need a version after 0.29.0.
+0.29.0 or newer. Cleaning scanned pages, alignment and `findCopies` need version 0.30.0 or newer.
 
 ```js
 import { writeFile } from 'node:fs/promises'
