@@ -113,7 +113,11 @@ export function split(
 }
 
 /** Join the lines of each heading. A heading over several others stays apart from them. */
-function joined(lines: readonly Line[], columns: Columns): Heading[] {
+function joined(
+  lines: readonly Line[],
+  columns: Columns,
+  wide: ReadonlySet<Line> = new Set(),
+): Heading[] {
   const { rules, letters } = columns
   const chains: Cell[][] = []
   const drawnBetween = (upper: Cell, lower: Cell) => {
@@ -129,6 +133,7 @@ function joined(lines: readonly Line[], columns: Columns): Heading[] {
     const reach = reachOf(upper, beside([upper]), columns)
     return !!reach && cells.filter((one) => holdsX(reach, middleX(one))).length > 1
   }
+  const isWide = (cell: Cell) => [...wide].some(({ cells }) => cells.includes(cell))
   for (const line of lines) {
     for (const cell of line.cells) {
       const chain = chains.findLast((one) => {
@@ -139,6 +144,7 @@ function joined(lines: readonly Line[], columns: Columns): Heading[] {
       const apart =
         !chain ||
         !last ||
+        isWide(last) ||
         cell.y - bottomOf(last) > 0.6 * letters ||
         drawnBetween(last, cell) ||
         Math.abs(cell.height - last.height) > 0.4 * last.height ||
@@ -153,6 +159,47 @@ function joined(lines: readonly Line[], columns: Columns): Heading[] {
     const cell = cellOf(cells.flatMap(({ words }) => words))
     return { cell, reach: reachOf(cell, beside(cells), columns) }
   })
+}
+
+/**
+ * Lines of wide headings, by what the lines below them show. The names below can start again, as in
+ * "Low, High, Low, High". Or the lines of one heading stand closer to each other than these two.
+ */
+function wideLines(lines: readonly Line[], columns: Columns): ReadonlySet<Line> {
+  const { held, numeric, letters } = columns
+  const found = new Set<Line>()
+  const start = held.find((_, i) => numeric.has(i) || !numeric.size)?.from ?? 0
+  /** Space between the lines of one heading, where the words say that it goes on. */
+  let close = Infinity
+  const pairs = lines.map((line, i) =>
+    line.cells
+      .filter((cell) => rightOf(cell) > start - 2 * letters)
+      .map((cell) => {
+        const next = lines
+          .slice(i + 1)
+          .flatMap(({ cells }) => cells)
+          .find((one) => over(cell, one))
+        const gap = next ? next.y - bottomOf(cell) : Infinity
+        const cued = !!next && goesOn(cell.text, next.text)
+        if (cued) close = Math.min(close, gap)
+        return { cell, next, gap, cued }
+      }),
+  )
+  for (const [i, line] of lines.entries()) {
+    const own = pairs[i] ?? []
+    const below = lines[i + 1]
+    const count = held.filter((_, column) => numeric.has(column) || !numeric.size).length
+    if (!below || !own.length || own.length >= count || own.some(({ cued }) => cued)) continue
+    const names = below.cells.map(({ text }) => text.toLowerCase())
+    const again =
+      own.length > 1 &&
+      names.length > own.length &&
+      names.some((name, j) => /^\p{L}/u.test(name) && names.indexOf(name) < j)
+    const next = own.flatMap(({ next, gap }) => (next ? [gap] : []))
+    const apart = close < Infinity && next.length > 0 && Math.min(...next) > close + 0.2 * letters
+    if (again || apart) found.add(line)
+  }
+  return found
 }
 
 /**
@@ -214,6 +261,40 @@ function placed(cells: readonly Cell[], items: readonly Span[], skip: (item: num
     (a, b) => (b.off < Math.min(a.off - 0.12 * cells.length, 0.1 * cells.length) ? b : a),
     all[0] ?? none,
   )
+}
+
+/**
+ * The columns that wide headings hold for when each of them starts or ends exactly with a column. At
+ * the left edge a heading reaches to the next one, and at the right edge from the one before.
+ */
+function fromEdges(
+  cells: readonly Cell[],
+  columns: readonly (readonly Span[])[],
+  { letters, align }: Pick<Columns, 'letters' | 'align'>,
+  open: (column: number) => boolean,
+): readonly { readonly from: number; readonly to: number; readonly edge: number }[] | undefined {
+  const near = 0.13 * letters
+  const found = (side: 'from' | 'to') => {
+    const at = cells.map((cell) =>
+      columns.findIndex((spans) =>
+        spans.some((span) => Math.abs(span[side] - spanOf(cell)[side]) < near),
+      ),
+    )
+    return at.every((column, i) => column > (at[i - 1] ?? -1)) ? at : undefined
+  }
+  const [left, right] = [found('from'), found('to')]
+  if (left && right && align === 'center') return
+  if (left && (!right || align === 'left'))
+    return left.map((from, i) => {
+      let to = left[i + 1] ?? columns.length
+      while (to > from + 1 && !open(to - 1)) to--
+      return { from, to, edge: from }
+    })
+  return right?.map((last, i) => {
+    let from = (right[i - 1] ?? -1) + 1
+    while (from < last && !open(from)) from++
+    return { from, to: last + 1, edge: last }
+  })
 }
 
 /** The cells of columns, which are wider than their numbers. Only the free side is not known. */
@@ -305,11 +386,18 @@ export function headingsOver(
   lines: readonly Line[],
   column: number,
   columns: Columns,
-): { readonly cells: readonly Cell[]; readonly unsure: boolean } {
+): {
+  readonly cells: readonly Cell[]
+  /** Set when a wide heading is left out. */
+  readonly unsure: boolean
+  /** Wide headings at an edge of their columns. Nothing shows how far they reach. */
+  readonly open: readonly Cell[]
+} {
   const { held, numeric, letters } = columns
   const own = held[column]
-  if (!own || held.length > 80) return { cells: [], unsure: false }
-  const all = joined(lines, columns)
+  if (!own || held.length > 80) return { cells: [], unsure: false, open: [] }
+  const wide = wideLines(lines, columns)
+  const all = joined(lines, columns, wide)
   const isAbove = (upper: Heading, lower: Heading) =>
     upper !== lower &&
     lower.cell.y > bottomOf(upper.cell) - 0.4 * letters &&
@@ -340,6 +428,7 @@ export function headingsOver(
   )
   let unsure = false
   const found: Cell[] = []
+  const reaching: Cell[] = []
   for (const level of levelsOf(upper)) {
     const x = leaf ? middleX(leaf.cell) : middleOf(own)
     const drawn = level.find(
@@ -360,6 +449,33 @@ export function headingsOver(
       return alone ? 0.01 : 0.2
     }
     const best = placed(cells, items, skip)
+    const isExact = best.runs.every(
+      ({ from, to }, i) => to - from > 1 && best.distance(i, from, to - 1) < 0.04,
+    )
+    const runs =
+      best.centered && isExact
+        ? undefined
+        : fromEdges(
+            cells,
+            held.map((span, i) => {
+              const one = result[i]?.cell
+              return one ? [span, spanOf(one)] : [span]
+            }),
+            columns,
+            (item) => skip(item) > 0.1,
+          )
+    if (runs) {
+      const i = runs.findIndex(({ from, to }) => column >= from && column < to)
+      const [run, cell] = [runs[i], cells[i]]
+      if (!run || !cell) continue
+      found.push(cell)
+      // The names below start again with each heading, or all headings have as many columns.
+      const firsts = new Set(runs.map(({ from }) => result[from]?.cell.text))
+      const lengths = new Set(runs.map(({ from, to }) => to - from))
+      const known = runs.length > 1 && (firsts.size === 1 || lengths.size === 1)
+      if (!known && column !== run.edge) reaching.push(cell)
+      continue
+    }
     const at = best.runs.findIndex(({ from, to }) => column >= from && column < to)
     const cell = cells[at]
     const run = best.runs[at]
@@ -387,5 +503,5 @@ export function headingsOver(
     else unsure = true
   }
   if (leaf) found.push(leaf.cell)
-  return { cells: found, unsure }
+  return { cells: found, unsure, open: reaching }
 }

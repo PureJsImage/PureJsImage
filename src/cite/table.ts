@@ -12,6 +12,7 @@ import {
   spanOf,
 } from './boxes.ts'
 import { aboutNumbers, type Cell, cellOf, isValue, isYear, type Line, sameLine } from './cells.ts'
+import { quoted } from './choose.ts'
 import type { Placed } from './direction.ts'
 import { gridAt } from './grid.ts'
 import { headingsOver, split } from './headings.ts'
@@ -871,6 +872,10 @@ function partsOf(table: Table, place: Area): Parts {
     else if (found.unsure && !turned)
       notes.push(
         'Which wide heading belongs to this column is not clear, so it is left out. Look at the page.',
+      )
+    else if (found.open.length && !turned)
+      notes.push(
+        `How many columns ${found.open.map(({ text }) => quoted(text)).join(' and ')} stands for is not clear. Look at the page.`,
       )
     else if (heads.guess && !turned)
       notes.push('Nothing marks the headings of this table. The first row is taken for them.')
