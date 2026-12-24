@@ -81,7 +81,7 @@ const jpeg = await image
 Run your own files under concurrent load before removing downstream patches.
 These local checks do not measure deployed Worker memory.
 
-## Compare JPEG previews in 0.17.0 and 0.21.0
+## Compare JPEG previews in 0.17.0, 0.21.0 and 0.30.0
 
 Start with the same JPEG previews at quality 80. If you need a hard file size limit,
 [worker.ts](worker.ts) uses `encodeToSize()` to try lower qualities down to 45.
@@ -101,23 +101,23 @@ npm test
 npm run memory
 ```
 
-[check.ts](check.ts) runs 0.17.0 as `purejsimage-old` and aliases the imports
-in [worker.ts](worker.ts) to `purejsimage-021` (0.21.0). These versions reproduce
-the original comparison. Open `.output/preview.jpg` to inspect the sample result.
+[check.ts](check.ts) runs 0.17.0 as `purejsimage-old`, then [worker.ts](worker.ts) with
+`purejsimage-021` (0.21.0) and with the installed `purejsimage`. Open
+`.output/preview.jpg` to inspect the sample result of the installed version.
 
-| Input | Preview | 0.17.0 fixed quality | 0.21.0 with a 100,000-byte limit |
-| --- | --- | --- | --- |
-| [Sample photo](../../docs-astro/public/assets/readme/whole-slide-viewer.jpg) | 960 × 592 | HTTP 413 | 99,506 bytes at quality 67 |
-| Progressive copy at 4000 × 3000 | 960 × 720 | HTTP 413 | 99,916 bytes at quality 54 |
-| EXIF orientation 6 and 7 | 384 × 256 | 10,320 bytes each | 10,320 bytes each at quality 80 |
+| Input | Preview | 0.17.0 fixed quality | 0.21.0 with a 100,000-byte limit | 0.30.0 with the same limit |
+| --- | --- | --- | --- | --- |
+| [Sample photo](../../docs-astro/public/assets/readme/whole-slide-viewer.jpg) | 960 × 592 | HTTP 413 | 99,506 bytes at quality 67 | 99,549 bytes at quality 67 |
+| Progressive copy at 4000 × 3000 | 960 × 720 | HTTP 413 | 99,916 bytes at quality 54 | 99,095 bytes at quality 55 |
+| EXIF orientation 6 and 7 | 384 × 256 | 10,320 bytes each | 10,320 bytes each at quality 80 | 10,301 bytes each at quality 80 |
 
 ### Use the handler
 
 Copy [worker.ts](worker.ts) and [endpoint.ts](endpoint.ts) into your Worker.
-Install `purejsimage@0.21.0` and add `@cloudflare/workers-types` as a dev dependency.
+Install `purejsimage` and add `@cloudflare/workers-types` as a dev dependency.
 The [sample tsconfig](tsconfig.json) keeps TypeScript's default DOM types for
-the browser entry. Worker-only type libraries can report missing Canvas types
-in the 0.21.0 declarations. The handler runs without Canvas APIs.
+the browser entry. With only Cloudflare's types, TypeScript reports missing Canvas
+and file system types. The handler runs without these APIs.
 
 Send the JPEG as the POST body with `Content-Type: image/jpeg`. Both handlers
 limit uploads to 2,000,000 bytes and 12 million pixels, apply EXIF orientation
@@ -127,7 +127,7 @@ Check `X-Quality` and `X-Attempts` on successful responses. Both large previews
 took ten attempts. If no attempt fits, the handler returns HTTP 413. The tests
 also cover oversized uploads, empty bodies, mislabeled PNGs and truncated JPEGs.
 
-In 0.21.0, keep separate PNG and WebP checks if your app accepts those files. Invalid PNG
+Keep separate PNG and WebP checks if your app accepts those files. Invalid PNG
 palette indices can fail even in tolerant mode. Lossless WebP and compressed
 WebP alpha need decoder tables beyond the pixel bytes counted by `maxDecodedBytes`.
 See the [upgrade guide](https://purejsimage.com/guides/upgrade-from-0-17/) for other formats.
@@ -136,8 +136,9 @@ See the [upgrade guide](https://purejsimage.com/guides/upgrade-from-0-17/) for o
 
 [memory.ts](memory.ts) runs each browser entry in three fresh Node.js processes
 on the same progressive JPEG. Each does one quality 80 encode. On Linux x64
-with Node.js 24.16.0, median peak process RSS was 133.3 MiB for 0.17.0 and
-115.3 MiB for 0.21.0. All six previews matched byte for byte at 155,602 bytes.
+with Node.js 24.22.1, median peak process RSS was 134.2 MiB for 0.17.0,
+115.7 MiB for 0.21.0 and 109.3 MiB for 0.30.0. Versions 0.17.0 and 0.21.0 wrote
+the same 155,602 bytes. Version 0.30.0 wrote 152,851.
 
 This measurement includes Node.js and excludes Sharp, Miniflare and the quality
 search. The search can cache up to 8 MiB of resized samples. Measure your
