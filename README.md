@@ -386,13 +386,13 @@ The sizes of Core, Convert and Blocks cover the part that loads first. The code 
 
 | Topic | Support |
 | --- | --- |
-| Node.js | 22 and newer. Tested on 22, 24 and 26. We recommend 26. |
-| Browsers | Current Chromium, Firefox and WebKit, with the same imports. `purejsimage/browser` is the explicit browser entry. [Workers and one-file pages](https://github.com/PureJsImage/PureJsImage/blob/main/docs/browser-support.md) |
+| Node.js | 22 and newer. Tested on 22, 24 and 26 (recommended). |
+| Browsers | Current Chromium, Firefox and WebKit, with the same imports or from `purejsimage/browser`. [Workers and one-file pages](https://github.com/PureJsImage/PureJsImage/blob/main/docs/browser-support.md) |
 | AWS Lambda | No layer or native build. [Run a handler locally](https://purejsimage.com/recipes/lambda.md) · [ZIP example](https://purejsimage.com/blog/sharp-aws-lambda/) |
-| Dependencies | No runtime dependencies, native addons or system programs. |
-| Memory | Many operations keep only rows, strips, tiles or regions. Some need the full image. [How a JPEG resize reuses memory](https://purejsimage.com/#memory-model) |
+| Dependencies | The first-party TypeScript codecs have no runtime dependency tree, native addon or system executable. |
+| Memory | Many operations process rows, strips, tiles or regions to avoid source-sized RGBA buffers. Some need the full image. [How a JPEG resize works](https://purejsimage.com/#memory-model) |
 | WASM | Optional accelerators. You import and register them yourself. The default TypeScript path never loads them. [Setup](https://purejsimage.com/api/#wasm-acceleration) |
-| Stability | Public APIs are before 1.0 and can still change. [Changelog](https://github.com/PureJsImage/PureJsImage/blob/main/CHANGELOG.md) · [Roadmap](https://github.com/PureJsImage/PureJsImage/blob/main/ROADMAP.md) |
+| Stability | APIs can still change before 1.0. [Changelog](https://github.com/PureJsImage/PureJsImage/blob/main/CHANGELOG.md) · [Roadmap](https://github.com/PureJsImage/PureJsImage/blob/main/ROADMAP.md) |
 
 ## Guides and examples
 
@@ -432,16 +432,16 @@ Each [integration](https://purejsimage.com/integrations/) installs PureJsImage.
 
 | Library | Keep it when | Move or combine |
 | --- | --- | --- |
-| Sharp | Native binaries work in your deployment and speed matters most | [From Sharp](https://purejsimage.com/guides/migrate-from-sharp/) · [Sharp on Vercel](https://purejsimage.com/guides/sharp-vercel/) |
+| Sharp | Native binaries work for you and speed matters most | [From Sharp](https://purejsimage.com/guides/migrate-from-sharp/) · [Sharp on Vercel](https://purejsimage.com/guides/sharp-vercel/) |
 | Jimp | You need its plugins and your photos fit in memory | [From Jimp](https://purejsimage.com/guides/migrate-from-jimp/) · [Add WebP to Jimp](https://purejsimage.com/guides/jimp-webp/) |
 | ImageScript | It already covers your formats | [From ImageScript](https://github.com/PureJsImage/PureJsImage/blob/main/docs/migrate-from-imagescript.md) · [Watermark example](https://github.com/PureJsImage/PureJsImage/blob/main/examples/migrations/imagescript.ts) |
-| image-js | You use its image analysis functions | [PureJsImage and image-js](https://purejsimage.com/guides/image-js/) |
+| image-js | You use its image analysis functions | [Use both](https://purejsimage.com/guides/image-js/) |
 
-[Libraries for serverless functions](https://purejsimage.com/guides/serverless-image-libraries/) · [Upgrade from an older PureJsImage](https://purejsimage.com/guides/upgrade-from-0-17/)
+[Libraries for serverless functions](https://purejsimage.com/guides/serverless-image-libraries/) · [Upgrade an older version](https://purejsimage.com/guides/upgrade-from-0-17/)
 
 ## Research references
 
-Papers that led to changes in the codecs and readers. [What we took from each one](https://github.com/PureJsImage/PureJsImage/blob/main/docs/research-references.md)
+Papers that changed our codecs and readers. [What we took from each one](https://github.com/PureJsImage/PureJsImage/blob/main/docs/research-references.md)
 
 | Area | Papers | Our measurements |
 | --- | --- | --- |
