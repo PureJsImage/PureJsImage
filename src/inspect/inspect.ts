@@ -1,4 +1,5 @@
 import { throwIfAborted } from '../abort.ts'
+import { asPicture } from '../codec.ts'
 import { ImageError, invalidInput } from '../errors.ts'
 import type { ScientificOpenContext } from '../scientific/reader.ts'
 import {
@@ -65,6 +66,9 @@ async function describe(opened: Opened, options: InspectionOptions, limits: Insp
           orientation ? orientedDescriptor(item.descriptor, orientation) : item.descriptor,
           index,
         )),
+        ...(document.reader.id === 'purejsimage/tiff' && asPicture in document
+          ? { operations: ['preview', 'extract'] as const }
+          : {}),
         ...(opened.pdf ? { pdf: opened.pdf.pictures[index] } : {}),
         ...(orientation ? { orientation } : {}),
         ...('role' in item && item.role ? { role: item.role } : {}),

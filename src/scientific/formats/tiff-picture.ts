@@ -1,8 +1,9 @@
 import { throwIfAborted } from '../../abort.ts'
-import type { ImageCodec } from '../../codec.ts'
+import { asPicture, type ImageCodec } from '../../codec.ts'
 import { tiffScan } from '../../codecs/tiff-read.ts'
 import { ImageError } from '../../errors.ts'
 import type { Discovery, Opened, Photo } from '../../inspect/discover.ts'
+import { imageLimits } from '../../inspect/limits.ts'
 import { image } from '../../inspect/open-with.ts'
 import { openFileOf } from '../../source.ts'
 import type { ScientificDocument, ScientificOpenContext } from '../reader.ts'
@@ -10,6 +11,7 @@ import {
   getTiffScientificDocumentBridge,
   pictureFailures,
   picturePage,
+  setTiffScientificDocumentBridge,
 } from '../readers/tiff-bridge.ts'
 
 // Match the immutable scan to its reader session without retaining the source.
@@ -80,6 +82,7 @@ export async function tiffPicture(
   const bridge = getTiffScientificDocumentBridge(document)
   const pages = bridge?.document.topLevelDirectories
   const descriptor = document.datasets[0]?.descriptor
+  const first = pages?.[0]
   const plain =
     (!document.metadata.calibrationProfile ||
       document.metadata.calibrationProfile === 'standard-tiff-calibration') &&
@@ -98,6 +101,32 @@ export async function tiffPicture(
     )
   ) {
     return image(context, header, state, tiffCodec)
+  }
+  if (
+    first &&
+    pages.length === 1 &&
+    descriptor?.components.at(-1)?.kind === 'scalar' &&
+    ((first.photometric === 2 && first.samplesPerPixel === 4) ||
+      (first.photometric === 5 && first.samplesPerPixel === 5))
+  ) {
+    // Ask the codec to check the ink set, sample depths and compression before offering a picture.
+    try {
+      const facts: import('../../inspect/discover.ts').PhotoMetadata = await tiffCodec.metadata(
+        context.primary.source,
+        imageLimits(state.limits, tiffCodec),
+        context,
+      )
+      if (facts.displayNote) {
+        const opened = await tiffArray(document, state)
+        state.note = facts.displayNote
+        const picture = Object.freeze({ ...document, [asPicture]: async () => tiffCodec })
+        if (bridge) setTiffScientificDocumentBridge(picture, bridge)
+        return { ...opened, document: picture }
+      }
+    } catch (error) {
+      throwIfAborted(context.signal)
+      if (!(error instanceof ImageError)) throw error
+    }
   }
   if (
     document.datasets.length !== 1 ||

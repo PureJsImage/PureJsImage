@@ -245,6 +245,7 @@ interface TiffDescription {
   readonly logLuvEncoding: LogLuvEncoding | undefined
   readonly alphaSample: number | undefined
   readonly associatedAlpha: boolean
+  readonly omitExtra: boolean
   readonly orientation: number
   readonly frames: number
   readonly resolutionLevels: number
@@ -1240,6 +1241,7 @@ const describeTiffIfd = async (
   options: Readonly<DecoderOptions>,
   mode: TiffDescriptionMode,
   lazyFullImage = false,
+  display = false,
 ): Promise<TiffDescription> => {
   const { ifd, frames, resolutionLevels } = selected
   const { littleEndian } = graph
@@ -1404,8 +1406,7 @@ const describeTiffIfd = async (
   if (mode === 'pixels' && (samplesPerPixel < baseSamples || samplesPerPixel > baseSamples + 1)) {
     throw unsupportedOperation('TIFF supports at most one alpha sample')
   }
-  const alphaSample =
-    mode === 'pixels' && samplesPerPixel === baseSamples + 1 ? baseSamples : undefined
+  const extra = mode === 'pixels' && samplesPerPixel === baseSamples + 1
   const extraSamples =
     mode === 'pixels'
       ? ((await optionalValues(source, ifd, littleEndian, 338, samplesPerPixel - baseSamples)) ??
@@ -1418,7 +1419,17 @@ const describeTiffIfd = async (
   ) {
     throw unsupportedOperation('TIFF extra sample metadata is unsupported')
   }
-  if (mode === 'pixels' && extraSamples.length > 0 && alphaSample === undefined) {
+  // A fourth scanner band is not opacity. Keep the codec's original layout
+  // for direct callers. Only the picture used by inspect and convert omits it.
+  const omitExtra =
+    display &&
+    extra &&
+    (extraSamples[0] ?? 0) === 0 &&
+    (photometric === photometricRgb || photometric === photometricSeparated) &&
+    baseSampleFormat === sampleFormatUnsigned &&
+    (bitsPerSample[0] === 8 || bitsPerSample[0] === 16)
+  const alphaSample = extra && !omitExtra ? baseSamples : undefined
+  if (mode === 'pixels' && extraSamples.length > 0 && !extra) {
     throw invalidInput('TIFF ExtraSamples does not match SamplesPerPixel')
   }
   if (mode === 'pixels' && baseSampleFormat !== sampleFormatUnsigned && alphaSample !== undefined) {
@@ -1729,7 +1740,8 @@ const describeTiffIfd = async (
       : (samplesPerPixel === 1 && photometric === photometricBlackIsZero) ||
         (samplesPerPixel === 3 &&
           (photometric === photometricRgb || photometric === photometricYCbCr)) ||
-        (samplesPerPixel === 4 && photometric === photometricSeparated)
+        (samplesPerPixel === 4 && photometric === photometricSeparated) ||
+        (omitExtra && compression === compressionJpeg && photometric === photometricRgb)
   if (
     jpegCompression &&
     (baseSampleFormat !== sampleFormatUnsigned ||
@@ -2182,6 +2194,7 @@ const describeTiffIfd = async (
     logLuvEncoding,
     alphaSample,
     associatedAlpha: extraSamples[0] === 1,
+    omitExtra,
     orientation,
     frames,
     lercAdditionalCompression,
@@ -2202,10 +2215,11 @@ const describeTiff = async (
   source: ImageSource,
   limits: TiffLimits,
   options: Readonly<DecoderOptions> = {},
+  display = false,
 ): Promise<TiffDescription> => {
   const graph = await tiffGraph(source, limits)
   const selected = await selectTiffIfd(source, graph, options)
-  return describeTiffIfd(source, limits, graph, selected, options, 'pixels')
+  return describeTiffIfd(source, limits, graph, selected, options, 'pixels', false, display)
 }
 
 class LzwBitReader {
@@ -4376,11 +4390,12 @@ class TiffDecoder implements ImageDecoder {
           ? 2
           : 1
     const outputBytesPerPixel = outputChannels * outputBytesPerSample
-    const directChunkyChannels =
-      this.#description.compression === compressionOldJpeg ||
-      this.#description.compression === compressionJpeg ||
-      this.#description.compression === compressionAperioJpeg2000Ycbcr ||
-      this.#description.compression === compressionAperioJpeg2000Mct
+    const directChunkyChannels = this.#description.omitExtra
+      ? 0
+      : this.#description.compression === compressionOldJpeg ||
+          this.#description.compression === compressionJpeg ||
+          this.#description.compression === compressionAperioJpeg2000Ycbcr ||
+          this.#description.compression === compressionAperioJpeg2000Mct
         ? 3
         : this.#description.planarConfiguration === 1 &&
             this.#description.alphaSample === undefined &&
@@ -4547,7 +4562,7 @@ class TiffDecoder implements ImageDecoder {
           this.#description.compression === compressionJpeg
         ) {
           planes.push(
-            await decodeJpegSegment(
+            await (this.#description.omitExtra ? decodeJpegRasterSegment : decodeJpegSegment)(
               this.#source,
               this.#description,
               this.#limits,
@@ -5489,15 +5504,26 @@ export const readTiffMetadata = async (
   limits: ImageLimits,
   decoderOptions: Readonly<DecoderOptions> = {},
   openJpegXlSequence?: TiffDocumentOptions['openJpegXlSequence'],
+  display = false,
 ): Promise<ImageMetadata> => {
   const boundSource = bindImageSourceSignal(source, decoderOptions.signal)
-  return metadata(
-    await describeTiff(
-      boundSource,
-      withDefaultTiffLimits(limits, openJpegXlSequence),
-      decoderOptions,
-    ),
+  const description = await describeTiff(
+    boundSource,
+    withDefaultTiffLimits(limits, openJpegXlSequence),
+    decoderOptions,
+    display,
   )
+  const facts = metadata(description)
+  if (!description.omitExtra) return facts
+  const sample = description.samplesPerPixel - 1
+  const message = `This picture uses ${sample === 3 ? 'RGB' : 'CMYK'} and leaves out one extra sample per pixel. Set "component" to ${sample} to read it.`
+  const picture = {
+    ...facts,
+    displayNote: message,
+    note: message,
+    displayChange: { code: 'PARTS_NOT_DRAWN', message },
+  }
+  return picture
 }
 
 export const preserveTiffMetadata = async (
@@ -5523,10 +5549,11 @@ export const createTiffDecoder = async (
   decoderOptions: Readonly<DecoderOptions> = {},
   webpCodec?: ImageCodec,
   openJpegXlSequence?: TiffDocumentOptions['openJpegXlSequence'],
+  display = false,
 ): Promise<ImageDecoder> => {
   const boundSource = bindImageSourceSignal(source, decoderOptions.signal)
   const tiffLimits = withDefaultTiffLimits(limits, openJpegXlSequence)
-  const description = await describeTiff(boundSource, tiffLimits, decoderOptions)
+  const description = await describeTiff(boundSource, tiffLimits, decoderOptions, display)
   const applyColorTransform = description.colorTransform && decoderOptions.preserveIcc !== true
   const decoderDescription: TiffDescription =
     applyColorTransform && description.pixelFormat === 'rgb16'

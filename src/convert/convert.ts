@@ -289,7 +289,15 @@ export function createSingleConvert<Source>(host: ConvertHost<Source>) {
         const raw = bindImageSourceSignal(await sourceFor(source, signal), signal)
         return withSourceSession(raw, async () => {
           const display = asPicture in opened.document
-          if (display && recipes.every(selectsSamples)) return use({ session, stored: false })
+          if (
+            display &&
+            recipes.every(selectsSamples) &&
+            !(
+              opened.document.reader.id === 'purejsimage/tiff' &&
+              recipes.some((r) => r.dataset === 0 && !needsValues(r))
+            )
+          )
+            return use({ session, stored: false })
           const { storedPicture } = await import('./stored-picture.ts')
           const found = await storedPicture(session, recipes, raw, formats, abort)
           return use({

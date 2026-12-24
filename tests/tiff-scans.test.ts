@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { expect, it } from 'vitest'
 import type { PixelsResult as BrowserPixels } from '../src/browser.ts'
 import { convert, inspect, openImage, openView, type PixelsResult } from '../src/index.ts'
+import { smallTiff } from './helpers/small-tiff.ts'
 import { stackTiff } from './helpers/stack-tiff.ts'
 
 const pages = 'packages/tiff/test/pages.tif'
@@ -73,6 +74,67 @@ it('keeps the sizes and samples of different series across reads of one Blob', a
   expect((await convert(file, { format: 'png', dataset: 1 })).bytes).toEqual(one.bytes)
   expect((await convert(file, { format: 'png', dataset: 0 })).width).toBe(24)
 })
+
+it('shows RGB from the JPEG scan and keeps the fourth component available', async () => {
+  const file = 'tests/fixtures/cog/classic-jpeg-rgb-nir.tif'
+  const { bytes, report } = await convert(file, { format: 'png', dataset: 0 })
+  expect(report).toMatch(/RGB.*leaves out one extra sample.*"component" to 3/)
+  const picture = await openImage(bytes).pixels()
+  const view = await openView(file, { maxEdge: 64 })
+  expect(view.notes.join()).toContain('leaves out one extra sample')
+  const reference = await openView(bytes, { maxEdge: 64 })
+  expect(view.overview.bytes).toEqual(reference.overview.bytes)
+  await reference.close()
+  await view.close()
+  expect((await inspect(file)).message).toContain('extra sample')
+  const native = await openImage(file, { reader: 'tiff' }).pixels()
+  expect(picture.data).toEqual(native.data.filter((_, i) => i % 4 !== 3))
+  const band = await convert(file, { format: 'png', component: 3, range: [0, 255] })
+  expect((await openImage(band.bytes).pixels()).data).toEqual(
+    native.data.filter((_, i) => i % 4 === 3),
+  )
+})
+
+it.each([
+  [2, 1],
+  [5, 1],
+  [2, 2],
+  [5, 2],
+] as const)(
+  'omits an unmarked sample for photometric %i with %i bytes per sample',
+  async (photo, bytesPerSample) => {
+    const channels = photo === 2 ? 4 : 5
+    const values = [10, 20, 30, 40, 50]
+      .slice(0, channels)
+      .concat([50, 60, 70, 80, 90].slice(0, channels))
+    const samples = Uint8Array.from(
+      bytesPerSample === 1 ? values : values.flatMap((value) => [value, value]),
+    )
+    const file = smallTiff({
+      width: 2,
+      height: 1,
+      channels,
+      bytesPerSample,
+      samples,
+      planar: bytesPerSample === 2,
+    })
+    const tag = new DataView(file.buffer, file.byteOffset)
+    const directory = tag.getUint32(4, true)
+    // Change only PhotometricInterpretation. ExtraSamples is absent.
+    tag.setUint16(directory + 2 + 4 * 12 + 8, photo, true)
+    const { bytes, report } = await convert(file, { format: 'png' })
+    expect(report).toContain('leaves out one extra sample')
+    // Pillow converts the first four CMYK samples of each pixel to these RGB values.
+    const scale = bytesPerSample === 1 ? 1 : 257
+    expect([...(await openImage(bytes).pixels()).data]).toEqual(
+      photo === 2 ? [10, 20, 30, 50, 60, 70].map((n) => n * scale) : [207, 198, 190, 141, 134, 127],
+    )
+    tag.setUint16(directory + 2 + 4 * 12 + 8, 1, true)
+    await expect(convert(file, { format: 'png' })).rejects.toMatchObject({
+      code: 'CHOOSE_COMPONENT',
+    })
+  },
+)
 
 it('explains a short strip and identifies a selected PSD layer', async () => {
   const colors = await readFile('tests/fixtures/program-checks/colors.tif')
