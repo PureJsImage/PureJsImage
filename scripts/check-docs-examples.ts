@@ -140,7 +140,7 @@ try {
       throw new Error(`${label} produced no output`)
     for (const name of outputs)
       if (!statSync(join(cwd, name)).size) throw new Error(`${label} wrote an empty ${name}`)
-    return { cwd, stdout: result.stdout }
+    return { cwd, stdout: result.stdout, stderr: result.stderr }
   }
   // The GSF examples, including the unreleased readScientificValue() page, read this scan.
   inputs.set(
@@ -209,6 +209,17 @@ try {
   const found = run('Homepage, find a picture', homeExample, waits).stdout.trim()
   if (found !== homeExampleOutput)
     throw new Error(`The homepage example printed ${JSON.stringify(found)}`)
+  const partial = run(
+    'Homepage, one file is missing',
+    homeExample.replace('paper.pdf', 'missing.pdf'),
+    waits,
+  )
+  // The box can move by a pixel when the search has fewer files.
+  if (
+    !/^\{ file: 'galaxy\.jpg' \} \{[^\n]+\}\n$/u.test(partial.stdout) ||
+    !partial.stderr.includes('missing.pdf')
+  )
+    throw new Error(`The homepage example hides a missing file: ${JSON.stringify(partial)}`)
   inputs.set(
     'sample.pdf',
     readFileSync(join(root, 'docs-astro/public/demo-data/app/pdf/sample.pdf')),
