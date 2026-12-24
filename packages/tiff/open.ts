@@ -57,7 +57,7 @@ type Address = Pick<ConvertRecipe, 'dataset' | 'frame'> & {
   readonly at?: Readonly<Record<string, number>>
 }
 
-/** Pages of a photo or scan. The inspection knows the size of the first one only. */
+/** Read all pages, including those beyond the list returned by inspection. */
 async function pagesOf({ topLevelDirectories }: Document) {
   const pages: Omit<TiffImage, 'image'>[] = []
   for (const directory of topLevelDirectories) {
@@ -90,7 +90,7 @@ export async function open(input: FileInput, options: OpenOptions = {}, openPath
     ...(options.limits ? { limits: options.limits } : {}),
     ...(await photoReader()),
   }
-  /** The reader for values refuses a scan of color and black-and-white pages. The one for photos reads it. */
+  /** Core 0.30 needs the photo reader for scans with both color and black-and-white pages. */
   async function photoReader() {
     if (found.datasets.length || !document) return {}
     const reader = 'purejsimage/codecs/tiff'

@@ -1,4 +1,5 @@
 import { throwIfAborted } from '../abort.ts'
+import { asPicture } from '../codec.ts'
 import { ImageError, invalidInput } from '../errors.ts'
 import type { ScientificOpenContext } from '../scientific/reader.ts'
 import {
@@ -65,6 +66,9 @@ async function describe(opened: Opened, options: InspectionOptions, limits: Insp
           orientation ? orientedDescriptor(item.descriptor, orientation) : item.descriptor,
           index,
         )),
+        ...(document.reader.id === 'purejsimage/tiff' && asPicture in document
+          ? { operations: ['preview', 'extract'] as const }
+          : {}),
         ...(opened.pdf ? { pdf: opened.pdf.pictures[index] } : {}),
         ...(orientation ? { orientation } : {}),
         ...('role' in item && item.role ? { role: item.role } : {}),
@@ -128,6 +132,7 @@ async function prepare(
   const meter = new SessionMeter(limits)
   const resources = new Map([['primary', { role: 'primary', byteLength: raw.size }]])
   const state: Discovery = { candidates: [], limits }
+  if (input instanceof Blob && !options.limits) state.blob = input
   const common = () => {
     const selected = state.selected
     const format = selected?.format ?? state.recognized?.name

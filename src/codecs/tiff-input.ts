@@ -14,10 +14,9 @@ export const openTiffDocument = async (
 
 /** Which metadata blocks the tags of a page name. */
 async function held(source: ImageSource, frame: number, options: Readonly<AbortOptions>) {
-  const document = await openTiffDocument(source, options)
-  const page = document.topLevelDirectories[frame]
-  const has = (tag: number) => page?.getTagInfo?.(tag) !== undefined
-  return { exif: has(34665) || has(34853), icc: has(34675), xmp: has(700), position: has(34853) }
+  const { heldTiffTags } = await import('./tiff-decode.ts')
+  options.signal?.throwIfAborted()
+  return heldTiffTags(source, frame, options.signal)
 }
 
 export interface TiffCodecOptions {
@@ -25,7 +24,10 @@ export interface TiffCodecOptions {
   readonly embeddedCodecs?: readonly ImageCodec[]
 }
 
-export const createTiffInput = (options: Readonly<TiffCodecOptions> = {}): ImageCodec => {
+export const createTiffInput = (
+  options: Readonly<TiffCodecOptions> = {},
+  display = false,
+): ImageCodec => {
   const webpCodec = options.embeddedCodecs?.find((codec) => codec.format === 'webp')
   return {
     format: 'tiff',
@@ -35,7 +37,7 @@ export const createTiffInput = (options: Readonly<TiffCodecOptions> = {}): Image
     detect: isTiff,
     async metadata(source, limits, decoderOptions) {
       const { readTiffMetadata } = await import('./tiff-decode.ts')
-      return readTiffMetadata(source, limits, decoderOptions, options.openJpegXlSequence)
+      return readTiffMetadata(source, limits, decoderOptions, options.openJpegXlSequence, display)
     },
     async preservedMetadata(source, limits, preserveOptions) {
       const { preserveTiffMetadata } = await import('./tiff-decode.ts')
@@ -50,6 +52,7 @@ export const createTiffInput = (options: Readonly<TiffCodecOptions> = {}): Image
         decoderOptions,
         webpCodec,
         options.openJpegXlSequence,
+        display,
       )
     },
   }

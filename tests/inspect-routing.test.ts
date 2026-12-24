@@ -180,15 +180,17 @@ describe('picture and data inspection', () => {
     expect([...(await extract(input)).npy.slice(-2)]).toEqual([1, 2])
   })
 
-  it.each([1, 2])('opens %i-bit WhiteIsZero through the image codec only', async (bits) => {
+  it.each([1, 2])('shows %i-bit WhiteIsZero through the image codec', async (bits) => {
     const input = tiff(bits, 0, [bits === 1 ? 64 : 48])
     expect(await inspect(input)).toMatchObject({
       status: 'open',
       image: { bitDepth: bits },
-      datasets: [{ operations: ['preview'] }],
+      datasets: [{ operations: bits === 1 ? ['preview', 'point', 'extract'] : ['preview'] }],
     })
     expect([...(await pixels((await preview(input)).bytes))]).toEqual([255, 255, 255, 0, 0, 0])
-    expect((await inspect(input, { reader: 'tiff' })).code).toBe('UNSUPPORTED_PROFILE')
+    if (bits === 1)
+      expect([...(await extract(input, { reader: 'tiff' })).npy.slice(-2)]).toEqual([0, 1])
+    else expect((await inspect(input, { reader: 'tiff' })).code).toBe('UNSUPPORTED_PROFILE')
   })
 
   it.each([
@@ -226,7 +228,10 @@ describe('picture and data inspection', () => {
       description: 'ImageJ=1.54f\nimages=2\nslices=2\n',
       pages: [[64], [128]],
     })
-    expect((await inspect(stack)).code).toBe('UNSUPPORTED_PROFILE')
+    expect(await inspect(stack)).toMatchObject({
+      status: 'open',
+      reader: { id: 'purejsimage/tiff' },
+    })
   })
 
   // ImageJ writes the micro sign as a Java escape.

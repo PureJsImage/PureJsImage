@@ -45,11 +45,12 @@ export const getTiffScientificDocumentBridge = (
 // For uncalibrated files that the raster reader cannot open, inspection checks every page.
 export const pictureFailures = new WeakMap<Error, readonly TiffDirectory[]>()
 
-export function picturePage(page: TiffDirectory) {
+export function picturePage(page: TiffDirectory, scan = false) {
   const { photometric, samplesPerPixel, bitsPerSample, sampleFormats } = page
   // Retain the scientific scale for byte gray and RGB(A). For indexed,
   // packed and other color models, plain scan DPI need not block display.
   const scaled =
+    !scan &&
     bitsPerSample[0] === 8 &&
     ((photometric <= 1 && samplesPerPixel === 1) || photometric === 2) &&
     (page.getTagInfo?.(282) || page.getTagInfo?.(283))

@@ -649,6 +649,7 @@ export async function previewImage(
   const { format, displayId } = display.metadata
   return {
     ...result,
+    ...(display.metadata.displayNote && { notes: [display.metadata.displayNote] }),
     reader: `purejsimage/codecs/${displayId ?? format}`,
   }
 }

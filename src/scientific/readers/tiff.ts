@@ -14,6 +14,7 @@ import {
 import {
   bindImageSourceSignal,
   type ImageSource,
+  openFileOf,
   sourceSessionEnd,
   sourceSessionStart,
 } from '../../source.ts'
@@ -52,7 +53,7 @@ import {
   normalizeScientificMetadataObject,
   normalizeScientificPlaneReadRequest,
 } from '../dataset.ts'
-import { tiffPicture } from '../formats/tiff-picture.ts'
+import { scanKeys, tiffPicture } from '../formats/tiff-picture.ts'
 import { storageCounter } from '../plane-storage.ts'
 import type {
   ScientificDocument,
@@ -1201,7 +1202,7 @@ const validateRasterBlock = (
 
 class TiffScientificDataset implements ScientificDataset {
   readonly descriptor: NormalizedScientificDatasetDescriptor
-  readonly #pages: readonly TiffPageDescription[]
+  readonly #pages: SeriesLayout['pages']
   readonly #pageAxes: readonly ScientificAxisDescriptor[]
   readonly #source: ImageSource
   readonly #counts = storageCounter()
@@ -1211,7 +1212,7 @@ class TiffScientificDataset implements ScientificDataset {
     plane: async (plane) => (await this.#level(plane).directory.createRasterDecoder()).storage,
   }
 
-  constructor(series: TiffSeriesDescription, source: ImageSource) {
+  constructor(series: SeriesLayout, source: ImageSource) {
     this.descriptor = series.descriptor
     this.#pages = series.pages
     this.#pageAxes = series.pageAxes
@@ -1289,6 +1290,36 @@ class TiffScientificDataset implements ScientificDataset {
   }
 }
 
+type SeriesLayout = Omit<TiffSeriesDescription, 'pages'> & {
+  readonly pages: readonly Pick<TiffPageDescription, 'page' | 'levels'>[]
+}
+
+// Store only normalized descriptions and page numbers. The directories, buffers,
+// counters and signal belong to the current read and must never be reused.
+interface ScanLayout {
+  readonly metadata: ScientificMetadataObject
+  readonly series: readonly (Omit<TiffSeriesDescription, 'pages'> & {
+    readonly pages: readonly { page: number; format: RasterFormat }[]
+  })[]
+}
+
+const layouts = new WeakMap<object, ScanLayout>()
+
+function bindLayout(document: TiffDocument, layout: ScanLayout): SeriesLayout[] {
+  return layout.series.map((entry) => ({
+    ...entry,
+    pages: entry.pages.map(({ page, format }) => {
+      const directory = document.topLevelDirectories[page]
+      if (!directory) throw invalidInput('This TIFF page is missing. Open the file again.')
+      const { width, height } = directory
+      return {
+        page,
+        levels: [{ level: 0, directory, width, height, format, georeferencing: 'none' }],
+      }
+    }),
+  }))
+}
+
 const createDocument = async (
   context: Readonly<ScientificOpenContext>,
   options: Readonly<TiffReaderOptions>,
@@ -1315,6 +1346,14 @@ const createDocument = async (
     ...(options.limits ?? {}),
     ...(context.signal === undefined ? {} : { signal: context.signal }),
   })
+  const key = openFileOf(source)
+  const scanKey =
+    key && Object.keys(options).length === 0 && context.primary.id === 'primary'
+      ? scanKeys.get(key)
+      : undefined
+  const saved = scanKey && layouts.get(scanKey)
+  if (saved)
+    return bindDocument(context, document, source, bindLayout(document, saved), saved.metadata)
   const calibration = await resolveTiffCalibration(
     document,
     options.calibrationProfiles ?? defaultTiffCalibrationProfiles,
@@ -1387,17 +1426,6 @@ const createDocument = async (
   const series = groupPages(pages).map((entry, index) =>
     describeSeries(entry, index, calibration.value, context.primary.id),
   )
-  const entries = await Promise.all(
-    series.map(async (entry) => {
-      const identity = await createScientificDatasetIdentity({
-        reader: tiffReaderDescriptor,
-        datasetId: entry.id,
-        resources: [context.primary],
-      })
-      const dataset = identifyScientificDataset(new TiffScientificDataset(entry, source), identity)
-      return Object.freeze({ entry, identity, dataset })
-    }),
-  )
   type CalibrationStatus = 'calibrated' | 'partial' | 'uncalibrated' | 'invalid'
   const calibrationStatusFor = (
     matches: (directory: TiffDirectoryCalibration) => boolean,
@@ -1429,6 +1457,40 @@ const createDocument = async (
       ? {}
       : { calibrationDetectionFailures: calibration.detectionFailures }),
   })
+  if (scanKey) {
+    layouts.set(scanKey, {
+      metadata,
+      series: series.map(({ pages, ...entry }) => ({
+        ...entry,
+        pages: pages.map(({ page, levels }) => {
+          const base = levels[0]
+          if (!base) throw invalidInput('Missing TIFF page')
+          return { page, format: base.format }
+        }),
+      })),
+    })
+  }
+  return bindDocument(context, document, source, series, metadata)
+}
+
+async function bindDocument(
+  context: Readonly<ScientificOpenContext>,
+  document: TiffDocument,
+  source: TiffEncodedCacheSource,
+  series: readonly SeriesLayout[],
+  metadata: ScientificMetadataObject,
+) {
+  const entries = await Promise.all(
+    series.map(async (entry) => {
+      const identity = await createScientificDatasetIdentity({
+        reader: tiffReaderDescriptor,
+        datasetId: entry.id,
+        resources: [context.primary],
+      })
+      const dataset = identifyScientificDataset(new TiffScientificDataset(entry, source), identity)
+      return Object.freeze({ entry, identity, dataset })
+    }),
+  )
   const scientificDocument: ScientificDocument = Object.freeze({
     reader: Object.freeze({ id: tiffReaderDescriptor.id, version: tiffReaderDescriptor.version }),
     format: tiffReaderDescriptor.format,

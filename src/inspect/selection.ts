@@ -19,6 +19,7 @@ import { axisKey, unitField } from './describe.ts'
 import { orientedDescriptor, xyAxes } from './describe-dataset.ts'
 import { checkedRegion, pageMessage, photoGeometry } from './geometry.ts'
 import { InspectionError, type Session } from './inspect.ts'
+import { maxPages } from './limits.ts'
 import type { InspectionOptions } from './types.ts'
 
 export interface SelectionOptions extends InspectionOptions {
@@ -145,7 +146,7 @@ export async function selectedDataset(session: Session, options: SelectionOption
   const metadata =
     frame === 0
       ? opened.metadata
-      : await opened.codec.metadata(opened.source, resolveLimits(), {
+      : await opened.codec.metadata(opened.source, resolveLimits({ maxFrames: maxPages }), {
           frame,
           ...(options.signal ? { signal: options.signal } : {}),
         })
