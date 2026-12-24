@@ -71,9 +71,29 @@ It does not enable parallel codec execution.
   compressed data and browser overhead are additional. These limits
   cannot cap the browser process's total memory.
 
+### Build a worker with Vite
+
+Since version 0.29.0, codecs load some of their code on demand. `vite build` then stops with
+`Invalid value "iife" for option "output.format"`, because Vite 8 writes a worker as one classic script by
+default. Add this to `vite.config.ts`:
+
+```ts
+export default {
+  worker: {
+    format: 'es',
+    rolldownOptions: { output: { codeSplitting: false } },
+  },
+}
+```
+
+`format: 'es'` fixes the build. `codeSplitting: false` keeps your worker in one file, so Safari runs it once.
+The development server works without these settings. We ran the [React example](../examples/react-upload/) with them
+in Chrome 159, Firefox and Playwright's WebKit. The worker is then one 249 kB file. JPEG XL adds its own
+worker files, which load only when you use that codec.
+
 ### Workers in Safari
 
-Some bundlers split a worker into several files, such as Vite with `worker.format: 'es'`.
+Some bundlers split a worker into several files, such as Vite with only `worker.format: 'es'`.
 Safari then runs the main file of the worker again as soon as another file imports from it.
 Your worker would have two listeners and two sets of variables. `serveImageWorker()` handles this.
 In a worker of your own, keep the main file small and load your code from it:
