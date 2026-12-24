@@ -93,6 +93,35 @@ jobs:
           docker run --rm --network none --user node --volume "$PWD:/checkout:ro" purejsimage-e2b \
             sh /checkout/sandboxes/check.sh "/checkout/$PICTURE" "/checkout/$PAPER"
 
+  vercel:
+    name: Vercel Sandbox image
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # The registry of Vercel needs a login, so this base has the same user, home and npm folder.
+      - name: Build on a stand-in for the Vercel image
+        run: |
+          docker build --tag vercel-stand-in - <<EOF
+          FROM $NODE_IMAGE
+          RUN usermod --login ubuntu --home /vercel --move-home node
+          USER ubuntu
+          ENV HOME=/vercel PATH=/vercel/.global/npm/bin:/usr/local/bin:/usr/bin:/bin
+          WORKDIR /vercel
+          RUN npm config set prefix /vercel/.global/npm
+          EOF
+          docker build --build-arg BASE=vercel-stand-in --file sandboxes/vercel/Dockerfile \
+            --tag purejsimage-vercel sandboxes
+
+      - name: Work as the user of the image without a network
+        run: |
+          docker run --rm --network none --volume "$PWD:/checkout:ro" purejsimage-vercel \
+            sh /checkout/sandboxes/check.sh "/checkout/$PICTURE" "/checkout/$PAPER"
+
   recipe:
     name: Setup script for ${{ matrix.host }}
     runs-on: ubuntu-latest
