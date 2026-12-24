@@ -70,9 +70,10 @@ picture to a pixel of the file.
 
 ## When Pi's own tool is enough
 
-Pi can read JPEG, PNG, GIF and WebP files with its `read` tool, and shrinks them to 2,000 pixels. For a
-screenshot or an ordinary photo that is enough, and the description of our tool says so. Use this
-package for formats that `read` does not know, for PDF pages, and for small details in large pictures.
+Pi can read JPEG, PNG, GIF, WebP and BMP files with its `read` tool, and shrinks them to 2,000 pixels. For a
+screenshot or an ordinary photo that is enough, and the description of our tool says so. For a TIFF or a PDF,
+`read` returns the bytes of the file as text. Use this package for the formats that `read` does not know, and
+for small details in large pictures.
 
 Pi can also run programs with `bash`. If ImageMagick or Poppler is installed, it can convert a file
 itself. It then has to choose the page, the plane and the size without a hint.
@@ -96,7 +97,7 @@ in the file, so treat files from strangers with care.
 
 | | |
 | --- | --- |
-| Tool description | about 400 tokens in each request (1,596 bytes with the lines in the system prompt) |
+| Tool description | about 400 tokens in each request (1,601 bytes with the lines in the system prompt) |
 | Text of an answer | under 4 kB |
 | Picture of an answer | one, at most 1,568 pixels on the long side and about 1,568 tokens |
 | Time | 30 seconds for a call. Pressing Esc stops it |
