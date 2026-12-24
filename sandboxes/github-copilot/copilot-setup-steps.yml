@@ -1,0 +1,41 @@
+# GitHub Copilot cloud agent: save this as .github/workflows/copilot-setup-steps.yml on the default
+# branch. Copilot runs the steps before it starts, when it works on GitHub Actions.
+name: Copilot Setup Steps
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/copilot-setup-steps.yml
+  pull_request:
+    paths:
+      - .github/workflows/copilot-setup-steps.yml
+
+permissions:
+  contents: read
+
+jobs:
+  # Copilot looks for this name.
+  copilot-setup-steps:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      # Add the install of your own project here, such as npm ci.
+
+      - name: Install the purejsimage command
+        working-directory: ${{ runner.temp }}
+        run: |
+          npm pack purejsimage@0.30.0 --loglevel=error
+          echo "dbf7d09b070a4917f33f3f3e6b992d2547cfcaed9f96f002b155808cd89ff936544c742c3479f4628a248134435bd32b9dd9a715e01829e3eba2d93f0be23f5e  purejsimage-0.30.0.tgz" | sha512sum --check --quiet
+          npm install --global --engine-strict --ignore-scripts --no-audit --no-fund ./purejsimage-0.30.0.tgz
+          purejsimage --version
