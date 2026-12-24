@@ -3,7 +3,13 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { openTiff, type Picture, type TiffImage, tiffToImages } from '@purejsimage/tiff'
+import {
+  openTiff,
+  type Picture,
+  type TiffImage,
+  type TiffValues,
+  tiffToImages,
+} from '@purejsimage/tiff'
 
 /** A TIFF with a page of 16-bit values for each number. The values start there and grow by one. */
 function tiffOf(starts: readonly number[]) {
@@ -66,7 +72,11 @@ test('pages become pictures, and values stay as stored', async (t) => {
       ['uint16', 4],
     ],
   )
-  const { data, sampleType } = await tiff.values(1)
+  const values: TiffValues = await tiff.values(1)
+  // A type that the package cannot find would be `any`. Then this line does not compile.
+  const typed: 0 extends 1 & TiffValues ? never : true = true
+  assert(typed)
+  const { data, sampleType } = values
   assert.equal(sampleType, 'uint16')
   assert.deepEqual([...data].slice(0, 3), [40000, 40001, 40002])
   await assert.rejects(tiff.toImage(2), /This TIFF has no image 2/)

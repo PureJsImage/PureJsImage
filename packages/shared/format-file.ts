@@ -11,6 +11,7 @@ import {
   type InspectionOptions,
   inspect,
   MemorySource,
+  type openImage,
 } from 'purejsimage'
 import { HttpRangeSource } from 'purejsimage/sources/http-range'
 
@@ -33,6 +34,9 @@ export interface Picture {
   /** What the picture does not show, or shows in another way than the file. Read them. */
   readonly notes: readonly string[]
 }
+
+/** What `openImage(...).pixels()` gives. The library has no public name for it. */
+export type Values = Awaited<ReturnType<ReturnType<typeof openImage>['pixels']>>
 
 /** The options of `convert` in purejsimage that do not choose another picture. */
 export interface PictureOptions
@@ -116,6 +120,28 @@ export async function inspectAll(
     next = more.nextDataset
   }
   return { ...first, datasets }
+}
+
+const mostPlanes = 100_000
+
+/** Every plane of a stack, as the index on each axis. The first axis changes fastest. */
+export function planesOf({ axes, plane }: Inspection['datasets'][number], name: string) {
+  const steps = axes.filter(({ id, length }) => !plane?.includes(id) && length > 1)
+  const count = steps.reduce((all, { length }) => all * length, 1)
+  if (count > mostPlanes)
+    throw new ImageError(
+      'LIMIT_EXCEEDED',
+      `This ${name} has ${count} planes. Read one with openImage(file, { at }) from purejsimage.`,
+    )
+  return Array.from({ length: count }, (_, index) => {
+    let rest = index
+    const at: Record<string, number> = {}
+    for (const { id, length } of steps) {
+      at[id] = rest % length
+      rest = Math.floor(rest / length)
+    }
+    return at
+  })
 }
 
 /** What chooses one picture of a file. The first argument of a call does that here. */

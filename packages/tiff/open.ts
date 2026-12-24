@@ -1,4 +1,4 @@
-import { type ConvertRecipe, ImageError, type Inspection, openImage } from 'purejsimage'
+import { type ConvertRecipe, ImageError, openImage } from 'purejsimage'
 import { openTiffDocument } from 'purejsimage/tiff'
 import {
   type FileInput,
@@ -9,13 +9,15 @@ import {
   type Picture,
   type PictureOptions,
   pictureOf,
+  planesOf,
   problemOf,
   readerSource,
   refuseChoice,
   sourceOf,
+  type Values,
 } from '../shared/format-file.ts'
 
-export type { FileInput, OpenOptions as TiffOptions, Picture }
+export type { FileInput, OpenOptions as TiffOptions, Picture, Values as TiffValues }
 
 /** One picture: a page, an image of its own size, or one plane of a stack. */
 export interface TiffImage {
@@ -50,13 +52,10 @@ export interface TiffImagesOptions extends OpenOptions, Omit<TiffImageOptions, '
   readonly images?: readonly number[]
 }
 
-type Dataset = Inspection['datasets'][number]
 type Document = Awaited<ReturnType<typeof openTiffDocument>>
 type Address = Pick<ConvertRecipe, 'dataset' | 'frame'> & {
   readonly at?: Readonly<Record<string, number>>
 }
-
-const mostImages = 100_000
 
 /** Pages of a photo or scan. The inspection knows the size of the first one only. */
 async function pagesOf({ topLevelDirectories }: Document) {
@@ -75,26 +74,6 @@ async function pagesOf({ topLevelDirectories }: Document) {
     })
   }
   return pages
-}
-
-/** Every plane of a stack. The first axis changes fastest. */
-function planesOf({ axes, plane }: Dataset) {
-  const steps = axes.filter(({ id, length }) => !plane?.includes(id) && length > 1)
-  const count = steps.reduce((all, { length }) => all * length, 1)
-  if (count > mostImages)
-    throw new ImageError(
-      'LIMIT_EXCEEDED',
-      `This TIFF has ${count} planes. Read one with openImage(file, { at }) from purejsimage.`,
-    )
-  return Array.from({ length: count }, (_, index) => {
-    let rest = index
-    const at: Record<string, number> = {}
-    for (const { id, length } of steps) {
-      at[id] = rest % length
-      rest = Math.floor(rest / length)
-    }
-    return at
-  })
 }
 
 export type TiffFile = Awaited<ReturnType<typeof open>>
@@ -137,7 +116,7 @@ export async function open(input: FileInput, options: OpenOptions = {}, openPath
       continue
     }
     const unit = components?.[0]?.unit
-    for (const at of planesOf(dataset))
+    for (const at of planesOf(dataset, 'TIFF'))
       add(
         { dataset: index, ...(Object.keys(at).length ? { at } : {}) },
         {
@@ -173,7 +152,7 @@ export async function open(input: FileInput, options: OpenOptions = {}, openPath
     },
 
     /** The values as one typed array, row by row, with the channels of a pixel together. */
-    async values(image: number, options: TiffValueOptions = {}) {
+    async values(image: number, options: TiffValueOptions = {}): Promise<Values> {
       const { signal: own, ...choice } = options
       const address = addressOf(image, choice)
       const signal = life.during(own)

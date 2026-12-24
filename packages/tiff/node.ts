@@ -11,6 +11,7 @@ export type {
   TiffImagesOptions,
   TiffOptions,
   TiffValueOptions,
+  TiffValues,
 } from './open.ts'
 
 const path = (path: string) => FileSource.open(path)

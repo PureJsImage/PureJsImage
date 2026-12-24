@@ -10,6 +10,7 @@ export type {
   TiffImagesOptions,
   TiffOptions,
   TiffValueOptions,
+  TiffValues,
 } from './open.ts'
 
 /** Open a TIFF. Call `close()` when you are done. */
