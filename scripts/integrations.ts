@@ -13,6 +13,7 @@ import aiSdk from '../packages/ai-sdk/package.json' with { type: 'json' }
 import astro from '../packages/astro/package.json' with { type: 'json' }
 import express from '../packages/express/package.json' with { type: 'json' }
 import jimp from '../packages/jimp-webp/package.json' with { type: 'json' }
+import justBash from '../packages/just-bash/package.json' with { type: 'json' }
 import red from '../packages/node-red/package.json' with { type: 'json' }
 import pi from '../packages/pi/package.json' with { type: 'json' }
 import uppy from '../packages/uppy/package.json' with { type: 'json' }
@@ -21,10 +22,10 @@ import webpack from '../packages/webpack/package.json' with { type: 'json' }
 import { checkWebpackExports } from './check-package-exports.ts'
 import { stagedPackage } from './stage-package.ts'
 
-const workspaces = [astro, vite, webpack, express, jimp, red, uppy, pi, aiSdk]
+const workspaces = [astro, vite, webpack, express, jimp, red, uppy, pi, aiSdk, justBash]
 type Workspace = (typeof workspaces)[number]
 /** The declarations of these hosts use types that the hosts do not install. */
-const looseHosts: Workspace[] = [pi, aiSdk]
+const looseHosts: Workspace[] = [pi, aiSdk, justBash]
 const destination = resolve('.tmp/integrations')
 const compiler = resolve('node_modules/typescript/bin/tsc')
 const env = { ...process.env }
@@ -265,6 +266,13 @@ async function consumer(
       )
       await browserBundle(directory, ['browser.ts'], true)
     }
+    if (pkg === justBash) {
+      await writeFile(
+        join(directory, 'browser.ts'),
+        `import { purejsimage } from '@purejsimage/just-bash'\nexport const command = purejsimage()\n`,
+      )
+      await browserBundle(directory, ['browser.ts'], true)
+    }
     if (pkg === webpack && core === 'local') await checkWebpackExports(directory)
     await writeFile(
       join(directory, 'tsconfig.json'),
@@ -305,7 +313,14 @@ if (action === 'pack') {
       .filter(([name]) => name !== 'multer')
       .map(([name, version]) => `${name}@${version}`)
     if (pkg === jimp) hosts.push(`@types/pngjs@${root.devDependencies['@types/pngjs']}`)
-    for (const core of ['registry', 'local'] as const) {
+    // A package can need an export that the next release of core adds.
+    const [, minimum = ''] = /^>=(\S+)/.exec(pkg.dependencies.purejsimage) ?? []
+    const waits = minimum.localeCompare(latest, 'en', { numeric: true }) > 0
+    if (waits)
+      console.log(
+        `\n${pkg.name} needs core ${minimum}. npm has ${latest}, so only local core runs.`,
+      )
+    for (const core of waits ? (['local'] as const) : (['registry', 'local'] as const)) {
       await consumer(pkg, hosts, core, latest)
       // The default install in the README relies on npm resolving Jimp's core peer.
       if (pkg === jimp) await consumer(pkg, ['jimp@2.3.1'], core, latest)
