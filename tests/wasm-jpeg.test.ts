@@ -17,6 +17,10 @@ import { defaultImageLimits } from '../src/limits.ts'
 import type { PixelFormat } from '../src/pixel.ts'
 import { Uint8ArraySink } from '../src/sink.ts'
 import { type ImageSource, MemorySource } from '../src/source.ts'
+import {
+  createTerminalRestartFixture,
+  paddedRestartFixture,
+} from './helpers/jpeg-terminal-restart.ts'
 import { channelSwappingRgbProfile } from './icc-fixtures.ts'
 import { baselineJpegFixtures } from './jpeg-compatibility-fixtures.ts'
 
@@ -638,6 +642,48 @@ describe('Rust/WASM JPEG accelerator', () => {
           }
         }
       }
+    },
+  )
+
+  it.each([artifactUrl, simdDecoderArtifactUrl])(
+    'finishes extra restart intervals in WASM with %s',
+    async (url) => {
+      const original = await createTerminalRestartFixture()
+      const padded = paddedRestartFixture(original)
+      const expected = await decodeInput(jpegCodec, original)
+      let loaded = false
+      const load = () => {
+        loaded = true
+        return instantiateArtifact(url)
+      }
+      const accelerated = createWasmJpegAcceleratorWithLoaders(
+        url === artifactUrl ? { decoder: load } : { simdDecoder: load },
+        { minimumPixels: 1 },
+      ).accelerate(jpegCodec)
+      let reads = 0
+      const decoder = await accelerated.createDecoder?.(
+        {
+          size: padded.length,
+          async read(offset, length) {
+            if (++reads > 2) throw new Error('TypeScript JPEG fallback was reached')
+            return padded.subarray(offset, offset + length)
+          },
+        },
+        defaultImageLimits,
+        { tolerantDecoding: true },
+      )
+      if (!decoder) throw new Error('Accelerated JPEG decoder is unavailable')
+      expect(await decoderPixels(decoder)).toEqual(expected)
+      expect(loaded).toBe(true)
+      expect(reads).toBe(2)
+      const changed = padded.slice()
+      changed[changed.length - 3] = (changed[changed.length - 3] ?? 0) ^ 1
+      await expect(
+        decodeInput(accelerated, changed, {}, { tolerantDecoding: true }),
+      ).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+      await expect(
+        decodeInput(accelerated, padded, {}, { tolerantDecoding: false }),
+      ).rejects.toMatchObject({ code: 'INVALID_INPUT' })
     },
   )
 

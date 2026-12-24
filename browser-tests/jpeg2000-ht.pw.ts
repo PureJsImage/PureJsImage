@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
+import { emptyLayer } from '../tests/helpers/jpeg2000-empty-layer.ts'
 import { loadBundles } from './load-bundles.ts'
 
 declare const browserImages: typeof import('../src/browser.ts')
@@ -144,4 +145,23 @@ test('keeps HTJ2K packet data across reads from one buffer', async ({ page }) =>
     [...(await readFile('tests/fixtures/htj2k/tiny.jhc'))],
   )
   expect(pixels).toEqual([1, 2, 3, 4])
+})
+
+test('reads a second block after an empty JPEG 2000 packet', async ({ page }) => {
+  await loadBundles(page, { jp2: 'src/codec-entries/jpeg2000.ts' })
+  const result = await page.evaluate(
+    async (bytes) => {
+      const decoder = jp2.createJpeg2000CodestreamDecoder(Uint8Array.from(bytes))
+      const output: number[] = []
+      for await (const block of decoder.decode()) output.push(...block.data)
+      return output
+    },
+    [...emptyLayer(true)],
+  )
+  let seed = 4
+  const block = Array.from({ length: 17 * 16 }, () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    return 64 + (seed >>> 25)
+  })
+  expect(result).toEqual([...block, ...block])
 })

@@ -3,6 +3,42 @@ import type { ImageSource } from '../source.ts'
 
 const bufferBytes = 65_536
 
+// Some encoders pad past the declared height with more restart intervals.
+// After a complete final interval, look for EOI within one input window.
+// Never skip another scan or accept an out-of-order padding marker.
+export function finishRestartPadding(data: Uint8Array, offset: number, marker: number): void {
+  const limit = offset + bufferBytes - 2
+  const end = Math.min(data.length, limit)
+  const first = offset
+  let start = offset
+  let length = 0
+  while (offset < end) {
+    if (data[offset++] !== 0xff) continue
+    const size = offset - 1 - start
+    while (offset < end && data[offset] === 0xff) offset++
+    if (offset === end) break
+    const next = data[offset++]
+    if (next === 0) continue
+    if (next === 0xd9 && start === first && !size) return
+    // Only repeated padding is safe to ignore. One stray interval or
+    // different data in the next interval may mean the height is wrong.
+    if (!size || (length && size !== length) || (!length && next === 0xd9))
+      throw invalidInput('JPEG terminal restart must be followed by EOI')
+    for (let i = 0; i < length; i++)
+      if (data[start + i] !== data[first + i])
+        throw invalidInput('JPEG terminal restart must be followed by EOI')
+    length = size
+    if (next === 0xd9) return
+    marker = 0xd0 + ((marker + 1) & 7)
+    if (next !== marker)
+      throw invalidInput('Unexpected marker after the last JPEG row. Export the image again.')
+    start = offset
+  }
+  if (end === limit)
+    throw invalidInput('JPEG restart padding exceeds 64 KiB. Export the image again.')
+  throw truncatedInput('JPEG end marker is missing')
+}
+
 export interface JpegRestartPoint {
   readonly marker: number
   readonly mcu: number
@@ -377,6 +413,14 @@ export class JpegEntropyReader {
       if (marker === 0 && !terminalRestartConsumed) continue
       if (marker === 0xd9) return
       if (marker === expectedTerminalRestart && !terminalRestartConsumed) {
+        if (
+          this.#tolerant &&
+          (this.#buffer[this.#offset] !== 0xff || this.#buffer[this.#offset + 1] === 0)
+        ) {
+          await this.refill()
+          finishRestartPadding(this.window, 0, marker)
+          return
+        }
         terminalRestartConsumed = true
         continue
       }
