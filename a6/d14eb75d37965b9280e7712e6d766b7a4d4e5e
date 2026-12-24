@@ -1,0 +1,27 @@
+src/pdf-pages/fonts/index.ts
+  s_aa06af2361168f::t_e64c62715152e3 378
+src/pdf-pages/fonts/program.ts
+  s_aa06af2361168f::t_9221c0c1332018 11-12
+src/pdf-pages/fonts/sfnt.ts
+  s_aa06af2361168f::t_fcb3b67484d4ff 74,78-92,95,97-98
+tests/helpers/letter-font.ts
+  s_aa06af2361168f::t_5f74322c24d823 76-90,117
+tests/pdf-letters.test.ts
+  s_aa06af2361168f::t_fd9fe261bb7ec1 209-250
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a6d14eb75d37965b9280e7712e6d766b7a4d4e5e",
+  "prompts": {},
+  "sessions": {
+    "s_aa06af2361168f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "890c9e25-1dd2-43d9-84cc-6d850ad8c09b",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
