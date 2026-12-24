@@ -93,8 +93,8 @@ install a second copy of Pi.
 ### The command for just-bash
 
 [@purejsimage/just-bash](../packages/just-bash/) hands the files of the shell to `runCommand` from `purejsimage/command`. That
-export and the command line of the core run the same code in `src/view/command.ts`, `src/convert/command.ts` and
-`src/cli/page.ts`, so flags, answers and exit codes agree. `src/cli/node-host.ts` opens files of the computer, and
+export and the command line of the core run the same code in `src/view/command.ts`, `src/convert/command.ts`,
+`src/cite/command.ts` and `src/cli/page.ts`, so flags, answers and exit codes agree. `src/cli/node-host.ts` opens files of the computer, and
 `src/command/host.ts` opens files that a shell gives. A new flag in one of these commands reaches the package with the next core.
 A new command needs a line in `src/command/help.ts`.
 

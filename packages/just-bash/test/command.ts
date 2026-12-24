@@ -83,7 +83,7 @@ test('exit codes tell an error, an open choice and success apart', async () => {
     err: true,
   })
   const unknown = await bash.exec('purejsimage crop photo.jpg')
-  assert.match(message(unknown.stderr), /Commands: inspect, view, text, convert\./)
+  assert.match(message(unknown.stderr), /Commands: inspect, view, text, cite, convert\./)
   const after = await bash.exec('purejsimage inspect nothing.jpg 2>/dev/null || echo next')
   assert.equal(after.stdout, 'next\n')
 })

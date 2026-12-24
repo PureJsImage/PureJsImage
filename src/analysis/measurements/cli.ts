@@ -74,6 +74,7 @@ async function command(args: string[], signal: AbortSignal) {
     return (await import('../../inspect/action-cli.ts')).selectionCommand(action, rest, signal)
   if (action === 'text') return (await import('../../cli/pdf.ts')).textCommand(rest, signal)
   if (action === 'view') return (await import('../../view/cli.ts')).viewCommand(rest, signal)
+  if (action === 'cite') return (await import('../../cli/cite.ts')).citeCommand(rest, signal)
   if (action === 'look') return (await import('../../blocks/cli/look.ts')).lookCommand(rest, signal)
   if (action === 'setup') return (await import('../../cli/setup.ts')).setupCommand(rest)
   if (action === 'blocks') return (await import('../../blocks/cli/blocks.ts')).blocksCommand(rest)

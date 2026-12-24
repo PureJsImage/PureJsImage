@@ -1,0 +1,1028 @@
+[
+  {
+    "part": "tune",
+    "file": "pym120.pdf",
+    "sha256": "d777964fa62a114a01f6cbb85c4645a26d67def59405ea76a530142e748d5a96",
+    "source": "https://raw.githubusercontent.com/pymor/2026_paper_code/e7692e73a6766c7ca78a9403b9c62de8af043070/figures/tab_navier_stokes_ml.pdf",
+    "page": 1,
+    "places": [
+      {
+        "find": "1835293",
+        "row": ["Speedup:"],
+        "headings": ["FOM-ML", "VKOGA"]
+      },
+      {
+        "find": "1081747",
+        "row": ["Speedup:"],
+        "headings": ["FOM-ML", "GPR"]
+      },
+      {
+        "find": "67264",
+        "row": ["Speedup:"],
+        "headings": ["POD-ML", "VKOGA"]
+      },
+      {
+        "find": "29657",
+        "row": ["Speedup:"],
+        "headings": ["POD-ML", "GPR"]
+      },
+      {
+        "find": "64711",
+        "row": ["Speedup:"],
+        "headings": ["POD-DEIM-ML", "VKOGA"]
+      },
+      {
+        "find": "5291",
+        "row": ["Speedup:"],
+        "headings": ["POD-DEIM-ML", "GPR"]
+      }
+    ]
+  },
+  {
+    "part": "tune",
+    "file": "paper-W16-2701.pdf",
+    "sha256": "371ff5ed37af32c0e8825bdaf467ba509085f380704e9577793286da9915d145",
+    "source": "https://aclanthology.org/W16-2701.pdf",
+    "page": 5,
+    "places": [
+      {
+        "find": "(4)",
+        "near": "Transliterate",
+        "text": true
+      },
+      {
+        "find": "13,855",
+        "row": ["Bengali"],
+        "headings": ["Train"]
+      },
+      {
+        "find": "25,597",
+        "row": ["Thai"],
+        "headings": ["Train"]
+      },
+      {
+        "find": "37.6",
+        "row": ["Kannada"],
+        "headings": ["Overall", "+EL"]
+      },
+      {
+        "find": "54.9",
+        "row": ["Bengali"],
+        "headings": ["Linkable only", "+EL"]
+      },
+      {
+        "find": "21.7",
+        "row": ["Hebrew"],
+        "headings": ["Linkable only", "JSCM"]
+      }
+    ]
+  },
+  {
+    "part": "tune",
+    "file": "paper-W18-5811.pdf",
+    "sha256": "9abbd0fe9c0ad98fc11a1551d119345db236c77fa77240b8cbf946f99d83be7d",
+    "source": "https://aclanthology.org/W18-5811.pdf",
+    "page": 8,
+    "places": [
+      {
+        "find": "97.08",
+        "row": ["FINAL"],
+        "headings": ["F"]
+      },
+      {
+        "find": "96.98",
+        "row": ["-letters"],
+        "headings": ["P"]
+      },
+      {
+        "find": "(12)",
+        "near": "Gold",
+        "text": true
+      },
+      {
+        "find": "97.41",
+        "row": ["FINAL"],
+        "headings": ["P"]
+      },
+      {
+        "find": "94.71",
+        "row": ["-letters"],
+        "headings": ["R"]
+      },
+      {
+        "find": "91.51",
+        "row": ["-lexicon"],
+        "headings": ["R"]
+      }
+    ]
+  },
+  {
+    "part": "tune",
+    "file": "paper-2020.nlp4convai-1.1.pdf",
+    "sha256": "f5eb70ae4d7de96c1c2f121a468228c6d1dc5f6a85ea0270fced79dc0b40c454",
+    "source": "https://aclanthology.org/2020.nlp4convai-1.1.pdf",
+    "page": 7,
+    "places": [
+      {
+        "find": "13",
+        "near": "improved",
+        "row": ["Tamil", "ISO-15919"],
+        "headings": ["Topics improved"]
+      },
+      {
+        "find": "2%",
+        "row": ["Tamil", "ISO-15919"],
+        "headings": ["Average degradation"]
+      },
+      {
+        "find": "-2.30%",
+        "row": ["Marathi", "IndicSOUNDEX"],
+        "headings": ["Overall change"]
+      },
+      {
+        "find": "-0.07%",
+        "row": ["Hindi"],
+        "headings": ["% Change in IndicSOUNDEX"]
+      },
+      {
+        "find": "-2.3%",
+        "row": ["Marathi"],
+        "headings": ["% Change in IndicSOUNDEX"]
+      },
+      {
+        "find": "-0.2%",
+        "row": ["Telugu"],
+        "headings": ["% Change in IndicSOUNDEX"]
+      }
+    ]
+  },
+  {
+    "part": "tune",
+    "file": "usgs-20193001.pdf",
+    "sha256": "1894b92e28022db572ba0ec352e861a4a70449f83378e6de4057cc8e3e0db048",
+    "source": "https://pubs.usgs.gov/fs/2019/3001/fs20193001.pdf",
+    "page": 3,
+    "places": [
+      {
+        "find": "59",
+        "row": ["MS"],
+        "headings": ["Effective precip. (cm/yr and in/yr)"]
+      },
+      {
+        "find": "3.1",
+        "row": ["TN"],
+        "headings": ["Groundwater extraction rate (cm/yr)"]
+      },
+      {
+        "find": "0.39",
+        "row": ["LA"],
+        "headings": ["Groundwater extraction rate (cm/yr)"]
+      },
+      {
+        "find": "0.752 to 0.782",
+        "row": [],
+        "headings": ["EXPLANATION", "Evapotranspiration, in meters per year"]
+      },
+      {
+        "find": "0.678 to 0.748",
+        "row": [],
+        "headings": ["EXPLANATION", "Quickflow, in meters per year"]
+      }
+    ]
+  },
+  {
+    "part": "tune",
+    "file": "pypdf-109.pdf",
+    "sha256": "bdb495e95b3e1afae95013099dc59b0cea047f1fa70f677ee9cb33f10faa1c6c",
+    "source": "https://raw.githubusercontent.com/py-pdf/sample-files/ef81aaf7595f8662f063375a9cd5cb6671ffb295/026-latex-multicolumn/multicolumn.pdf",
+    "page": 3,
+    "places": [
+      {
+        "find": "8.9",
+        "row": ["Austria"],
+        "headings": ["Population (millions)"]
+      },
+      {
+        "find": "11.5",
+        "row": ["Belgium"],
+        "headings": ["Population (millions)"]
+      },
+      {
+        "find": "10.7",
+        "row": ["Czech Republic"],
+        "headings": ["Population (millions)"]
+      },
+      {
+        "find": "78,866",
+        "row": ["Czech Republic"],
+        "headings": ["Area (km2)"]
+      },
+      {
+        "find": "42,951",
+        "row": ["Denmark"],
+        "headings": ["Area (km2)"]
+      },
+      {
+        "find": "338,424",
+        "row": ["Finland"],
+        "headings": ["Area (km2)"]
+      }
+    ]
+  },
+  {
+    "part": "tune",
+    "file": "usgs-fs20203001.pdf",
+    "sha256": "025940c0e214ac4a5b9746a258d2288683fbe11de0091a86fdee0c58cef54c66",
+    "source": "https://pubs.usgs.gov/fs/2020/3001/fs20203001.pdf",
+    "page": 4,
+    "places": [
+      {
+        "find": "612",
+        "row": ["Ellesmerian Strata North AU", "Oil"],
+        "headings": ["Total undiscovered resources", "Gas (BCFG)", "F5"]
+      },
+      {
+        "find": "15",
+        "near": "Ellesmerian Strata South",
+        "row": ["Ellesmerian Strata South AU", "Gas"],
+        "headings": ["Total undiscovered resources", "NGL (MMBNGL)", "F50"]
+      },
+      {
+        "find": "45",
+        "row": ["Beaufortian Strata South AU", "Oil"],
+        "headings": ["Total undiscovered resources", "Oil (MMBO)", "Mean"]
+      },
+      {
+        "find": "315",
+        "row": ["Brookian Topset AU", "Oil"],
+        "headings": ["Total undiscovered resources", "Gas (BCFG)", "Mean"]
+      },
+      {
+        "find": "1,177",
+        "row": ["Brookian Foreset–Bottomset AU", "Gas"],
+        "headings": ["Total undiscovered resources", "Gas (BCFG)", "Mean"]
+      },
+      {
+        "find": "v. 103",
+        "text": true
+      }
+    ]
+  },
+  {
+    "part": "tune",
+    "file": "nist-fips-140-2-protected.pdf",
+    "sha256": "0df0fdd676df643874adfbbf767b8508af3cc6520aff5cfef7d39428e1c63cd4",
+    "source": "https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.140-2.pdf",
+    "page": 62,
+    "places": [
+      {
+        "find": "20899",
+        "text": true
+      },
+      {
+        "find": "2,343",
+        "row": ["1"],
+        "headings": ["Incorrect", "Required Interval"]
+      },
+      {
+        "find": "1,135",
+        "row": ["2"],
+        "headings": ["Incorrect", "Required Interval"]
+      },
+      {
+        "find": "1,386",
+        "row": ["2"],
+        "headings": ["Correct", "Required Interval"]
+      },
+      {
+        "find": "723",
+        "row": ["3"],
+        "headings": ["Correct", "Required Interval"]
+      },
+      {
+        "find": "384",
+        "row": ["4"],
+        "headings": ["Correct", "Required Interval"]
+      }
+    ]
+  },
+  {
+    "part": "tune",
+    "file": "usgs-b1500.pdf",
+    "sha256": "6ba03d7631670a5b08cb1f081f2d9513271d92cefca6e99c4d1e27ee59aa0b9a",
+    "source": "https://pubs.usgs.gov/bul/1500/report.pdf",
+    "page": 43,
+    "places": [
+      {
+        "find": "33",
+        "near": "GEOLOGY",
+        "text": true
+      },
+      {
+        "find": "<5",
+        "row": [],
+        "headings": ["Mo"]
+      },
+      {
+        "find": "<100",
+        "row": [],
+        "headings": ["Sb"]
+      },
+      {
+        "find": "<10",
+        "row": [],
+        "headings": ["Sn"]
+      },
+      {
+        "find": "2,000",
+        "row": [],
+        "headings": ["Mn"]
+      }
+    ]
+  },
+  {
+    "part": "tune",
+    "file": "ja-kaigai-2002.pdf",
+    "sha256": "1c5031e7242e8497424d0f0c2158ecb9aa543114136b03cb7f26a8ac81056d4a",
+    "source": "https://www.mhlw.go.jp/wp/hakusyo/kaigai/02/dl/data.pdf",
+    "page": 7,
+    "places": [
+      {
+        "find": "-1.4",
+        "row": ["アジア", "香港"],
+        "headings": ["10～12月"]
+      },
+      {
+        "find": "-2.0",
+        "row": ["アジア", "シンガポール"],
+        "headings": ["2001年"]
+      },
+      {
+        "find": "-10.5",
+        "row": ["アジア", "タイ"],
+        "headings": ["1998年"]
+      },
+      {
+        "find": "-7.4",
+        "row": ["アジア", "マレイシア"],
+        "headings": ["1998年"]
+      },
+      {
+        "find": "-4.9",
+        "row": ["ロシア"],
+        "headings": ["1998年"]
+      }
+    ]
+  },
+  {
+    "part": "tune",
+    "file": "ja-kaigai-2002.pdf",
+    "sha256": "1c5031e7242e8497424d0f0c2158ecb9aa543114136b03cb7f26a8ac81056d4a",
+    "source": "https://www.mhlw.go.jp/wp/hakusyo/kaigai/02/dl/data.pdf",
+    "page": 14,
+    "places": [
+      {
+        "find": "2.6",
+        "near": "アメリカ",
+        "row": ["主要先進諸国及びＥＵ", "アメリカ"],
+        "headings": ["7～9月"]
+      },
+      {
+        "find": "0.6",
+        "near": "フランス",
+        "row": ["主要先進諸国及びＥＵ", "フランス"],
+        "headings": ["1998年"]
+      },
+      {
+        "find": "0.8",
+        "near": "韓国",
+        "row": ["アジア", "韓国"],
+        "headings": ["1999年"]
+      },
+      {
+        "find": "3.3",
+        "row": ["アジア", "韓国"],
+        "headings": ["7～9月"]
+      },
+      {
+        "find": "58.4",
+        "row": ["アジア", "インドネシア"],
+        "headings": ["1998年"]
+      }
+    ]
+  },
+  {
+    "part": "tune",
+    "file": "ko-nurs-2020.pdf",
+    "sha256": "73d3284bbdfeb2f0773bf653d8794d65005f27e7c74fcc650a9ca2816358dc55",
+    "source": "https://pmc-oa-opendata.s3.amazonaws.com/PMC9328616.1/PMC9328616.1.pdf",
+    "page": 5,
+    "places": [
+      {
+        "find": "24",
+        "near": "최대",
+        "text": true
+      },
+      {
+        "find": "111",
+        "row": ["Occupation", "No"],
+        "headings": ["n (%)"]
+      },
+      {
+        "find": "68.50",
+        "row": ["Monthly household income (10,000 Korean won)", "≥ 400"],
+        "headings": ["Mean ± SD"]
+      },
+      {
+        "find": "–0.59",
+        "row": ["Experience of prenatal education", "Yes"],
+        "headings": ["t"]
+      },
+      {
+        "find": "85)",
+        "near": "Severe",
+        "row": ["Fear of childbirth"],
+        "headings": ["Categories"]
+      }
+    ]
+  },
+  {
+    "part": "tune",
+    "file": "tw-luzhou-96.pdf",
+    "sha256": "31b540d6e1fd3348f1ea5dae7cbda338577f74075142c1df7698b54bcbac314b",
+    "source": "https://www.luzhou.ntpc.gov.tw/userfiles/3081300/files/%E8%87%BA%E5%8C%97%E7%B8%A3%E8%98%86%E6%B4%B2%E5%B8%8296%E5%B9%B4%E7%B5%B1%E8%A8%88%E8%A6%81%E8%A6%BD.pdf",
+    "page": 23,
+    "places": [
+      {
+        "find": "758",
+        "row": ["總計", "男"],
+        "headings": ["94年"]
+      },
+      {
+        "find": "450",
+        "row": ["阿美族", "男"],
+        "headings": ["94年"]
+      },
+      {
+        "find": "54",
+        "near": "泰雅族",
+        "row": ["泰雅族", "女"],
+        "headings": ["93年"]
+      },
+      {
+        "find": "31",
+        "row": ["布農族", "女"],
+        "headings": ["95年"]
+      },
+      {
+        "find": "168",
+        "row": ["未申報", "男"],
+        "headings": ["94年"]
+      }
+    ]
+  },
+  {
+    "part": "tune",
+    "file": "tw-luzhou-96.pdf",
+    "sha256": "31b540d6e1fd3348f1ea5dae7cbda338577f74075142c1df7698b54bcbac314b",
+    "source": "https://www.luzhou.ntpc.gov.tw/userfiles/3081300/files/%E8%87%BA%E5%8C%97%E7%B8%A3%E8%98%86%E6%B4%B2%E5%B8%8296%E5%B9%B4%E7%B5%B1%E8%A8%88%E8%A6%81%E8%A6%BD.pdf",
+    "page": 33,
+    "places": [
+      {
+        "find": "38",
+        "row": ["九十二年", "委(一至五職等)"],
+        "headings": ["總計"]
+      },
+      {
+        "find": "24",
+        "row": ["九十四年", "薦(六至九職等)"],
+        "headings": ["大專以上", "大學（含軍警校有學位者）"]
+      },
+      {
+        "find": "41",
+        "row": ["九十六年", "薦(六至九職等)"],
+        "headings": ["大專以上", "小計"]
+      },
+      {
+        "find": "33.68%",
+        "text": true
+      },
+      {
+        "find": "35.79%",
+        "text": true
+      }
+    ]
+  },
+  {
+    "part": "tune",
+    "file": "zh-blood-2023.pdf",
+    "sha256": "153307fa1e35eee6db03b3f9ad135d47eff793c5435c127d58f6c176edf20859",
+    "source": "https://pmc-oa-opendata.s3.amazonaws.com/PMC10834864.1/PMC10834864.1.pdf",
+    "page": 2,
+    "places": [
+      {
+        "find": "44",
+        "near": "中华血液学杂志",
+        "text": true
+      },
+      {
+        "find": "91%",
+        "row": ["FLIPI[2]"],
+        "headings": ["预后影响"]
+      },
+      {
+        "find": "19%",
+        "row": ["FLIPI-2[3]"],
+        "headings": ["预后影响"]
+      },
+      {
+        "find": "60%",
+        "row": ["FLEX[5]"],
+        "headings": ["高危组预测POD24的敏感性"]
+      },
+      {
+        "find": "56%",
+        "row": ["23基因模型[8]"],
+        "headings": ["预后影响"]
+      }
+    ]
+  },
+  {
+    "part": "tune",
+    "file": "ja-koutsu-doukou2-2005.pdf",
+    "sha256": "b1a71682773bde82718e617bf3b8d2b71d270881659e5dd02e6ed2b78413a016",
+    "source": "https://www8.cao.go.jp/koutu/taisaku/h17kou_haku/doukou2.pdf",
+    "page": 2,
+    "places": [
+      {
+        "find": "6,954",
+        "text": true
+      },
+      {
+        "find": "5,694",
+        "text": true
+      },
+      {
+        "find": "3,000",
+        "text": true
+      },
+      {
+        "find": "1.00",
+        "text": true
+      },
+      {
+        "find": "0.50",
+        "text": true
+      }
+    ]
+  },
+  {
+    "part": "tune",
+    "file": "eia-coal.pdf",
+    "sha256": "30c15c4677962c2c84f9e90330e14ee0e7b6386a1e2d7d7aff0f0e60c670dc61",
+    "source": "https://www.eia.gov/coal/production/weekly/estimation_method.pdf",
+    "page": 1,
+    "places": [
+      {
+        "find": "(1)",
+        "text": true
+      }
+    ]
+  },
+  {
+    "part": "tune",
+    "file": "arxiv-1907.10121.pdf",
+    "sha256": "920cc79315fd277699ca61ba5f580595c60392a22908c8f06d5962a897550d1a",
+    "source": "https://arxiv.org/pdf/1907.10121",
+    "page": 10,
+    "places": [
+      {
+        "find": "0)",
+        "near": "equality constraints",
+        "text": true
+      },
+      {
+        "find": "115",
+        "row": ["References"],
+        "headings": ["Powell"]
+      },
+      {
+        "find": "129",
+        "row": ["References"],
+        "headings": ["trust-ncg"]
+      },
+      {
+        "find": "96",
+        "near": "continuous",
+        "text": true
+      },
+      {
+        "find": "135",
+        "text": true
+      }
+    ]
+  },
+  {
+    "part": "tune",
+    "file": "usgs-b2.pdf",
+    "sha256": "a995af6020ac2223dbcc6b0721bb57da229e33604fb75ab37efc32faba09f522",
+    "source": "https://pubs.usgs.gov/bul/0002/report.pdf",
+    "page": 8,
+    "places": [
+      {
+        "find": "72.4024",
+        "row": ["56"],
+        "headings": ["Dollars."]
+      },
+      {
+        "find": "8,403.85",
+        "row": ["6,500"],
+        "headings": ["Dollars."]
+      },
+      {
+        "find": "7,500",
+        "row": [],
+        "headings": ["Ounces."]
+      },
+      {
+        "find": "46.5444",
+        "row": ["36"],
+        "headings": ["Dollars."]
+      },
+      {
+        "find": "59.4734",
+        "row": ["46"],
+        "headings": ["Dollars."]
+      }
+    ]
+  },
+  {
+    "part": "tune",
+    "file": "papuan-i.pdf",
+    "sha256": "0766c919cb957ec0f302a0641d37254a1f860fa2bc4883f8e411a490b36c1294",
+    "source": "https://upload.wikimedia.org/wikipedia/commons/8/8e/Descriptive_notes_on_Papuan_plants_%28IA_DescriptivenoteIMuel%29.pdf",
+    "page": 117,
+    "places": [
+      {
+        "find": "23",
+        "row": ["Cassia Javanica"],
+        "headings": ["Page"]
+      },
+      {
+        "find": "69",
+        "near": "Composit",
+        "row": ["Composit"],
+        "headings": ["Page"]
+      },
+      {
+        "find": "85",
+        "row": ["Corchorus"],
+        "headings": ["Page"]
+      },
+      {
+        "find": "68",
+        "row": ["Cucurbitac"],
+        "headings": ["Page"]
+      },
+      {
+        "find": "45",
+        "near": "Cyperac",
+        "row": ["Cyperac"],
+        "headings": ["Page"]
+      }
+    ]
+  },
+  {
+    "part": "tune",
+    "file": "usgs-b500.pdf",
+    "sha256": "e59d3aaf18eade90b060697403287773a66f978cce5af599014d77f31f671308",
+    "source": "https://pubs.usgs.gov/bul/0500/report.pdf",
+    "page": 92,
+    "places": [
+      {
+        "find": "79",
+        "text": true
+      },
+      {
+        "find": "13",
+        "row": ["Sandstone"],
+        "headings": ["Ft."]
+      },
+      {
+        "find": "65",
+        "row": ["Sandstone and shale"],
+        "headings": ["Ft."]
+      },
+      {
+        "find": "11. Tunnel B",
+        "text": true
+      },
+      {
+        "find": "41",
+        "row": ["Shale (at entrance of tunnel)"],
+        "headings": ["Ft."]
+      }
+    ]
+  },
+  {
+    "part": "report",
+    "file": "usgs-b10.pdf",
+    "sha256": "0c2fe759b55ed12283f1636e1c4967531d135252184f06f8be48dd345d7c943d",
+    "source": "https://pubs.usgs.gov/bul/0010/report.pdf",
+    "page": 55,
+    "places": [
+      {
+        "find": "22",
+        "near": "Agnostus",
+        "row": ["Agnostus"],
+        "headings": ["Page."]
+      },
+      {
+        "find": "12,34",
+        "row": ["Dalmani"],
+        "headings": ["Page."]
+      },
+      {
+        "find": "11,12,13,38,30,35",
+        "row": ["Matthewi"],
+        "headings": ["Page."]
+      },
+      {
+        "find": "38",
+        "near": "Aurora",
+        "row": ["Aurora"],
+        "headings": ["Page."]
+      },
+      {
+        "find": "11,14",
+        "row": ["primævus"],
+        "headings": ["Page."]
+      },
+      {
+        "find": "37,38",
+        "row": ["Ouangondianus"],
+        "headings": ["Page."]
+      }
+    ]
+  },
+  {
+    "part": "report",
+    "file": "dmoi3.pdf",
+    "sha256": "9baf67f2ec90cf5020430bc502aa5aacad1cf482df47b1bb7495c02d3c9bf99e",
+    "source": "https://discrete.openmathbooks.org/pdfs/dmoi3-tablet.pdf",
+    "page": 14,
+    "places": [
+      {
+        "find": "103",
+        "row": ["1.5", "Stars and Bars"],
+        "headings": []
+      },
+      {
+        "find": "127",
+        "row": ["1.7", "Chapter Summary"],
+        "headings": []
+      },
+      {
+        "find": "156",
+        "row": ["Exercises"],
+        "headings": []
+      },
+      {
+        "find": "2.5",
+        "row": [],
+        "headings": []
+      },
+      {
+        "find": "3.1",
+        "row": [],
+        "headings": []
+      },
+      {
+        "find": "213",
+        "row": ["3.2", "Proofs"],
+        "headings": []
+      }
+    ]
+  },
+  {
+    "part": "report",
+    "file": "posit-754.pdf",
+    "sha256": "f61db4292ad11e5235fcd5b101bb664c6e0b316dbabe93108bbb31cdc6690615",
+    "source": "https://raw.githubusercontent.com/rstudio/cheatsheets/1e5e2bd9b63d49237f9191684c4cfabaeb130783/translations/persian/data-import_fa.pdf",
+    "page": 2,
+    "places": [
+      {
+        "find": "2.8",
+        "row": ["6", "audi", "a4"],
+        "headings": ["<dbl>"]
+      },
+      {
+        "find": "224",
+        "text": true
+      },
+      {
+        "find": "158",
+        "text": true
+      },
+      {
+        "find": "163",
+        "text": true
+      },
+      {
+        "find": "1,",
+        "text": true
+      },
+      {
+        "find": "1.2.12",
+        "text": true
+      }
+    ]
+  },
+  {
+    "part": "report",
+    "file": "posit-885.pdf",
+    "sha256": "d9bb805d0345f0010865aa8b23e9577f0997d920ba768fada394984ec1be3da9",
+    "source": "https://raw.githubusercontent.com/rstudio/cheatsheets/1e5e2bd9b63d49237f9191684c4cfabaeb130783/translations/ukrainian/purrr_uk.pdf",
+    "page": 2,
+    "places": [
+      {
+        "find": "2.35",
+        "row": ["setos"],
+        "headings": ["beta"]
+      },
+      {
+        "find": "-0.6",
+        "row": [],
+        "headings": ["P.W"]
+      },
+      {
+        "find": "-0.1",
+        "row": [],
+        "headings": ["P.W"]
+      },
+      {
+        "find": "3,",
+        "text": true
+      },
+      {
+        "find": "2.",
+        "text": true
+      },
+      {
+        "find": "0.2.3",
+        "text": true
+      }
+    ]
+  },
+  {
+    "part": "report",
+    "file": "posit-664.pdf",
+    "sha256": "13bca958a5c798478a22f8f95d9fe5029444b1e66bd5ae28e2318c63bcbb9b06",
+    "source": "https://raw.githubusercontent.com/rstudio/cheatsheets/1e5e2bd9b63d49237f9191684c4cfabaeb130783/translations/bengali/data-import_bn.pdf",
+    "page": 1,
+    "places": [
+      {
+        "find": "1.5",
+        "row": [],
+        "headings": ["A"]
+      },
+      {
+        "find": "4.5",
+        "row": [],
+        "headings": ["A"]
+      }
+    ]
+  },
+  {
+    "part": "report",
+    "file": "posit-879.pdf",
+    "sha256": "3b1940570f37f951e1b0a0e6cd2e2e1ebb82698fa63f0cd6d754f20918c1e61e",
+    "source": "https://raw.githubusercontent.com/rstudio/cheatsheets/1e5e2bd9b63d49237f9191684c4cfabaeb130783/translations/ukrainian/data-import_uk.pdf",
+    "page": 1,
+    "places": [
+      {
+        "find": "1.",
+        "text": true
+      },
+      {
+        "find": "2.",
+        "text": true
+      },
+      {
+        "find": "3.",
+        "text": true
+      },
+      {
+        "find": "-1,",
+        "text": true
+      },
+      {
+        "find": "1.2.12",
+        "text": true
+      },
+      {
+        "find": "0.6.0",
+        "text": true
+      }
+    ]
+  },
+  {
+    "part": "report",
+    "file": "sim3410.pdf",
+    "sha256": "9955813d54d73e050c238f6bd5e2f8a32520a475f9d9be6708ddfe59e99ae500",
+    "source": "https://pubs.usgs.gov/sim/3410/sim3410_mapsheet.pdf",
+    "page": 1,
+    "places": [
+      {
+        "find": "100",
+        "text": true
+      },
+      {
+        "find": "(2012)",
+        "text": true
+      },
+      {
+        "find": "(2004)",
+        "text": true
+      },
+      {
+        "find": "2.",
+        "text": true
+      },
+      {
+        "find": "000",
+        "text": true
+      },
+      {
+        "find": "2018,",
+        "text": true
+      }
+    ]
+  },
+  {
+    "part": "report",
+    "file": "sim3455.pdf",
+    "sha256": "962c2bbdd357bf435d4cff82ee8d00c7f78fdea3cc34f1a466f15a74592b45b7",
+    "source": "https://pubs.usgs.gov/sim/3455/sim3455_sheet.pdf",
+    "page": 1,
+    "places": [
+      {
+        "find": "0.2",
+        "text": true
+      },
+      {
+        "find": "8.1",
+        "text": true
+      },
+      {
+        "find": "11.6",
+        "text": true
+      },
+      {
+        "find": "–6.6",
+        "text": true
+      },
+      {
+        "find": "–8.6",
+        "text": true
+      },
+      {
+        "find": "–15",
+        "text": true
+      }
+    ]
+  },
+  {
+    "part": "report",
+    "file": "sim3450.pdf",
+    "sha256": "949ac2212c4b31e23c83162563692ee09d28be03feade1bc72b226b86abef4cc",
+    "source": "https://pubs.usgs.gov/sim/3450/sim3450.pdf",
+    "page": 1,
+    "places": [
+      {
+        "find": "90",
+        "text": true
+      },
+      {
+        "find": "37",
+        "text": true
+      },
+      {
+        "find": "56",
+        "text": true
+      },
+      {
+        "find": "1927",
+        "text": true
+      },
+      {
+        "find": "25286,",
+        "text": true
+      },
+      {
+        "find": "3450,",
+        "text": true
+      }
+    ]
+  }
+]

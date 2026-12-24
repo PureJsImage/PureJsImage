@@ -1,0 +1,266 @@
+import { cancellable } from '../abort.ts'
+import type { Area } from '../engine/types.ts'
+import { invalidInput } from '../errors.ts'
+import { checkKeys } from '../input-keys.ts'
+import { checkCitation } from './check.ts'
+import { whereOf } from './choose.ts'
+import { checkPicture, openPaper, pictureFields } from './cite.ts'
+import { aboutFile, compare } from './compare.ts'
+import { placeAt } from './find.ts'
+import { type Host, identify, type OpenedFile, openFile } from './host.ts'
+import { compareNotes, notesOfDrawing, notesOfMatch, notesOfWords } from './notes.ts'
+import { citePage, outward, pageTokens } from './page.ts'
+import type { Paper } from './paper.ts'
+import { drawCited } from './picture.ts'
+import type { Turn } from './turn.ts'
+import type { Citation, CitedRegion, PictureOptions, ReopenedCitation } from './types.ts'
+
+export const reopenWith = (
+  value: unknown,
+  host: Host,
+  options: PictureOptions,
+): Promise<ReopenedCitation> => cancellable(reopen(value, host, options), options.signal)
+
+async function reopen(
+  value: unknown,
+  host: Host,
+  options: PictureOptions,
+): Promise<ReopenedCitation> {
+  const citation = checkCitation(value)
+  checkKeys(options, pictureFields, 'option')
+  checkPicture(options)
+  const file = await openFile(host, options)
+  const { page } = citation.picture
+  if (page === undefined) return reopenPicture(citation, file, options)
+  if (!file.pdf) {
+    const { sha256 } = await identify(file, options.signal)
+    return missing(
+      sha256 === citation.file.sha256,
+      'This file is not a PDF, so it has no pages.',
+      pageTokens(citation.size, options),
+    )
+  }
+  return reopenPage(citation, file, page, options)
+}
+
+const missing = (file: boolean, reason: string, overviewTokens: number): ReopenedCitation => ({
+  same: 'no',
+  reason,
+  checks: { file },
+  regions: [],
+  overviewTokens,
+  notes: [],
+})
+
+const bare = ({ role, x, y, width, height, text }: CitedRegion) => ({
+  role,
+  x,
+  y,
+  width,
+  height,
+  ...(text ? { text } : {}),
+})
+
+/** One pixel is rounding. */
+const isNear = (a: Area, b: Area) =>
+  Math.abs(a.x - b.x) <= 1 &&
+  Math.abs(a.y - b.y) <= 1 &&
+  Math.abs(a.x + a.width - b.x - b.width) <= 1 &&
+  Math.abs(a.y + a.height - b.y - b.height) <= 1
+
+interface Again {
+  /** False when the words that were looked for do not stand there. */
+  readonly holds?: boolean
+  readonly parts?: boolean
+  readonly turn?: Turn
+  readonly notes?: readonly string[]
+  readonly doubt?: string
+}
+
+/** Read the row and the headings of the place again, because anyone can change a citation. */
+async function readAgain(
+  paper: Paper,
+  { find, regions, size, turn }: Citation,
+  page: number,
+): Promise<Again | undefined> {
+  const [first] = regions
+  if (!first) return
+  if (find === undefined)
+    return regions.length === 1 && !turn
+      ? undefined
+      : {
+          doubt:
+            'The citation does not say what was looked for, so its row and headings cannot be checked.',
+        }
+  const place = await placeAt(paper, page, find, first)
+  if (!place) return { holds: false }
+  const { context, match } = place
+  const parts = context.parts.map((part) => ({ role: part.role, ...outward(part, size) }))
+  const fit =
+    parts.length === regions.length &&
+    parts.every((part, i) => {
+      const given = regions[i]
+      return given && part.role === given.role && isNear(part, given)
+    }) &&
+    context.turn === (turn ?? 0)
+  return {
+    turn: context.turn,
+    notes: [...notesOfMatch(find, match), ...context.notes],
+    parts: fit,
+    ...(fit
+      ? {}
+      : {
+          doubt: `The citation names other parts than this check, which finds the place ${whereOf(place)}. Look at both.`,
+        }),
+  }
+}
+
+async function reopenPage(
+  citation: Citation,
+  file: OpenedFile,
+  page: number,
+  options: PictureOptions,
+): Promise<ReopenedCitation> {
+  const { paper, identity } = await openPaper(file, options)
+  try {
+    const same = identity.sha256 === citation.file.sha256
+    const { size, find } = citation
+    const overviewTokens = pageTokens(size, options)
+    if (page > paper.count)
+      return missing(
+        same,
+        `This file has ${paper.count} page${paper.count === 1 ? '' : 's'}, and the citation names page ${page}.`,
+        overviewTokens,
+      )
+    if (!paper.countIn(page, size))
+      return missing(same, `Page ${page} has another shape in this file.`, overviewTokens)
+    const hasWords = await paper.text(page).then(
+      ({ words }) => words.length > 0,
+      () => false,
+    )
+    options.signal?.throwIfAborted()
+    const again = hasWords ? await readAgain(paper, citation, page) : undefined
+    const turn = again?.turn ?? citation.turn
+    // The citation of these parts in this file.
+    const now = await citePage(
+      paper,
+      {
+        file: identity,
+        page,
+        parts: citation.regions.map(({ role, x, y, width, height }) => ({
+          role,
+          x,
+          y,
+          width,
+          height,
+        })),
+        find,
+        ...(turn ? { turn } : {}),
+        notes: [
+          ...((same && again?.notes) || []),
+          ...(await notesOfWords(paper, page, citation.regions)),
+        ],
+      },
+      file.platform,
+    )
+    const { picture, warnings } = await drawCited(
+      paper,
+      now,
+      file.platform,
+      options,
+      options.signal,
+    )
+    const notes = [...now.notes, ...(await notesOfDrawing(paper, page, now.regions, warnings))]
+    const { doubts, remarks } = aboutFile(citation.file, identity)
+    const silent = now.regions.findIndex(
+      ({ text }, i) => text && citation.regions[i]?.text === undefined,
+    )
+    return {
+      ...compare(citation, {
+        file: same,
+        texts: now.regions.map(({ text }) => (hasWords ? (text ?? '') : undefined)),
+        pixels: now.regions.map(({ pixels }) => pixels),
+        holds: again?.holds,
+        parts: same ? again?.parts : undefined,
+        doubts: [
+          ...doubts,
+          ...(again?.doubt ? [again.doubt] : []),
+          ...(silent < 0 ? [] : ['It does not have all words that stand there.']),
+        ],
+        remarks: [...remarks, ...compareNotes(citation.notes, notes)],
+      }),
+      regions: now.regions.map(bare),
+      picture,
+      overviewTokens,
+      notes,
+    }
+  } finally {
+    paper.close()
+  }
+}
+
+async function reopenPicture(
+  citation: Citation,
+  file: OpenedFile,
+  options: PictureOptions,
+): Promise<ReopenedCitation> {
+  const identity = await identify(file, options.signal)
+  const same = identity.sha256 === citation.file.sha256
+  const { regions, size, picture, range, find, turn } = citation
+  const [place] = regions
+  if (!place) throw invalidInput('This citation has no parts.')
+  const { lookAt, overview } = await import('./image.ts')
+  let now: Awaited<ReturnType<typeof lookAt>>
+  try {
+    now = await lookAt(file, picture, place, options, range)
+  } catch (error) {
+    options.signal?.throwIfAborted()
+    // Another file can lack the figure, the plane or the part.
+    if (same || !(error instanceof Error)) throw error
+    return missing(
+      same,
+      `This is another file, and it has no such place. ${error.message}`,
+      overview(size, options),
+    )
+  }
+  const { overviewTokens, notes } = now
+  const seen = { picture: now.picture, notes }
+  if (now.size.width !== size.width || now.size.height !== size.height)
+    return {
+      ...missing(
+        same,
+        `The picture has ${now.size.width} x ${now.size.height} pixels in this file, and the citation was made for ${size.width} x ${size.height}.`,
+        overviewTokens,
+      ),
+      ...seen,
+    }
+  const { doubts, remarks } = aboutFile(citation.file, identity)
+  // Words and several parts belong to pages of a PDF. Nothing here can confirm them.
+  const claims = regions.length > 1 || place.text !== undefined || find !== undefined || turn
+  return {
+    ...compare(
+      { ...citation, regions: [place] },
+      {
+        file: same,
+        texts: [undefined],
+        pixels: [now.pixels],
+        doubts: [
+          ...doubts,
+          ...(claims
+            ? ['The citation gives words or more parts, and only a PDF page can confirm these.']
+            : []),
+        ],
+        remarks: [
+          ...remarks,
+          ...(range || !now.range
+            ? []
+            : ['It does not say which measured values are black and white.']),
+          ...compareNotes(citation.notes, notes),
+        ],
+      },
+    ),
+    regions: [{ role: 'place', ...now.region }],
+    overviewTokens,
+    ...seen,
+  }
+}

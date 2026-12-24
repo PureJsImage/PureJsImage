@@ -1,0 +1,193 @@
+import type { FormatPlatform } from '../inspect/formats.ts'
+import { choiceOf, quoted, whereOf } from './choose.ts'
+import { findPlaces, type Place, type Places, wantedTerms } from './find.ts'
+import {
+  hasNotes,
+  notAround,
+  notesOfDrawing,
+  notesOfMatch,
+  notesOfWords,
+  notSeen,
+} from './notes.ts'
+import { citePage, outward, pageTokens, withNotes } from './page.ts'
+import type { Grid, Paper } from './paper.ts'
+import { drawCited } from './picture.ts'
+import type { Citation, CiteAnswer, CiteOptions } from './types.ts'
+
+const mostCitations = 8
+/** Places that a reason describes. All of them are in the citations. */
+const mostNamed = 4
+/** One word more in the row or a heading makes a place clear. A word that is only close does not. */
+const clear = 2
+
+/** "pages 1, 2 and 5", with runs as "3 to 9". */
+export function pagesOf(pages: readonly number[]) {
+  const runs: { from: number; to: number }[] = []
+  for (const page of pages) {
+    const last = runs.at(-1)
+    if (last && page === last.to + 1) last.to = page
+    else if (last?.to !== page) runs.push({ from: page, to: page })
+  }
+  const texts = runs.flatMap(({ from, to }) =>
+    to === from ? [`${from}`] : to === from + 1 ? [`${from}`, `${to}`] : [`${from} to ${to}`],
+  )
+  const shown = texts.length > 12 ? [...texts.slice(0, 11), 'more'] : texts
+  const last = shown.pop()
+  return `page${pages.length > 1 ? 's' : ''} ${shown.length ? `${shown.join(', ')} and ${last}` : last}`
+}
+
+/** Pages whose words cannot answer. */
+function gaps({ pagesWithoutWords, pagesWithUnknown }: Places) {
+  const without = pagesWithoutWords.length
+  const unknown = pagesWithUnknown.length
+  return [
+    ...(without
+      ? [
+          `${upper(pagesOf(pagesWithoutWords))} ${without > 1 ? 'have' : 'has'} no stored words, so look at the picture.`,
+        ]
+      : []),
+    ...(unknown
+      ? [
+          `The file does not name all letters on ${pagesOf(pagesWithUnknown)}, so words can be missing.`,
+        ]
+      : []),
+  ]
+}
+const upper = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
+
+/** The file has no such words. */
+function notFound(find: string, places: Places): CiteAnswer {
+  const { searched, longer, pagesWithoutWords } = places
+  const read = searched.length - pagesWithoutWords.length
+  const where =
+    searched.length === 1 ? `page ${searched[0]}` : `the ${read} pages with stored words`
+  return {
+    found: 'no',
+    reason: [
+      read
+        ? `${quoted(find)} is not in the words of ${where}.`
+        : `No words to look for ${quoted(find)} in.`,
+      ...(longer.length
+        ? [`Longer words contain it: ${longer.map(quoted).join(', ')}. They were not taken.`]
+        : []),
+      ...gaps(places),
+    ].join(' '),
+    overviewTokens: 0,
+    citations: [],
+    pagesWithoutWords,
+  }
+}
+
+const listed = (texts: readonly string[], more: number) => {
+  const all = [...texts, ...(more > 0 ? [`${more} more`] : [])]
+  const last = all.pop()
+  return all.length ? `${all.join('; ')}; and ${last}` : `${last}`
+}
+
+function judge(
+  { find, near }: { readonly find: string; readonly near: string | undefined },
+  { places, count }: Places,
+  best: Place,
+  grids: ReadonlyMap<number, Grid>,
+): Pick<CiteAnswer, 'found' | 'reason'> {
+  const said = quoted(find)
+  const [, second] = places
+  const where = whereOf(best)
+  const pages = [...new Set(places.map(({ page }) => page))].sort((a, b) => a - b)
+  if (best.match.likeness === 'meaning')
+    return {
+      found: 'unclear',
+      reason: `The file says ${quoted(best.match.text)} ${where}, which can mean something else than ${said}.`,
+    }
+  const terms = near === undefined ? 0 : wantedTerms(near).length
+  const poor = best.lacking.length > terms / 2
+  if (second && (near === undefined || poor || best.score - second.score < clear)) {
+    const equal = places.filter(({ score }) => near === undefined || best.score - score < clear)
+    const alike = equal.length > 1 && !poor
+    const { texts, byWords } = choiceOf(alike ? equal : places, mostNamed, grids)
+    const all = `${said} stands at ${count} places${count > places.length ? '' : ` on ${pagesOf(pages)}`}`
+    const missing = `None of them has ${best.lacking.map(quoted).join(' or ')} around it.`
+    const fit =
+      near !== undefined && alike ? `, and ${equal.length} of them fit ${quoted(near)}` : ''
+    const total = near !== undefined && alike ? equal.length : count
+    const next = byWords
+      ? `Set "near" to words that only the right one has${pages.length > 1 ? ', or set "page"' : ''}.`
+      : 'The words around some of them are the same. Look at the citations, and set "region" to the right place.'
+    return {
+      found: 'unclear',
+      reason: [
+        `${all}${fit}: ${listed(texts, total - texts.length)}.`,
+        ...(near !== undefined && poor ? [missing] : []),
+        next,
+      ].join(' '),
+    }
+  }
+  if (near !== undefined && poor)
+    return {
+      found: 'unclear',
+      reason: `${said} stands ${where}. Not around it: ${best.lacking.map(quoted).join(', ')}.`,
+    }
+  return {
+    found: 'yes',
+    reason: `${said} stands ${where}.${second && near !== undefined ? ` It is the best fit for ${quoted(near)} of ${count} places.` : ''}`,
+  }
+}
+
+/** Find words in a PDF, and cite each place with its row and headings. */
+export async function citeValue(
+  paper: Paper,
+  file: Citation['file'],
+  {
+    find,
+    near,
+    page,
+  }: {
+    readonly find: string
+    readonly near: string | undefined
+    readonly page: number | undefined
+  },
+  platform: FormatPlatform,
+  options: CiteOptions,
+): Promise<CiteAnswer> {
+  const { signal } = options
+  const found = await findPlaces(paper, find, { near, page, signal })
+  const [best] = found.places
+  const shown = best?.page ?? page ?? 1
+  const overviewTokens = pageTokens(await paper.grid(shown), options)
+  if (!best) return { ...notFound(find, found), overviewTokens }
+  const citations: Citation[] = []
+  const grids = new Map<number, Grid>()
+  for (const { page: number } of found.places) grids.set(number, await paper.grid(number))
+  for (const { page: number, match, context, lacking } of found.places.slice(0, mostCitations)) {
+    const grid = await paper.grid(number)
+    const parts = context.parts.map((part) => ({ role: part.role, ...outward(part, grid) }))
+    const notes = [
+      ...notesOfMatch(find, match),
+      ...(lacking.length ? [`${notAround}${lacking.map(quoted).join(', ')}.`] : []),
+      ...context.notes,
+      ...(!citations.length
+        ? await notesOfWords(paper, number, parts)
+        : (await hasNotes(paper, number))
+          ? [notSeen]
+          : []),
+    ]
+    citations.push(
+      await citePage(
+        paper,
+        { file, page: number, parts, find, turn: context.turn, notes },
+        platform,
+      ),
+    )
+  }
+  const [first, ...others] = citations
+  if (!first) return { ...notFound(find, found), overviewTokens }
+  const { picture, warnings } = await drawCited(paper, first, platform, options, signal)
+  const more = await notesOfDrawing(paper, best.page, first.regions, warnings)
+  return {
+    ...judge({ find, near }, found, best, grids),
+    picture,
+    overviewTokens,
+    citations: [withNotes(first, more), ...others],
+    pagesWithoutWords: found.pagesWithoutWords,
+  }
+}

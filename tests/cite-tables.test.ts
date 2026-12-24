@@ -1,0 +1,564 @@
+import { describe, expect, it } from 'vitest'
+import { type Citation, type CiteAnswer, type CiteOptions, cite } from '../src/cite/node.ts'
+import { openImage } from '../src/index.ts'
+import { asianSheet, sheet, sheetOnPicture, type Written } from './helpers/cite.ts'
+
+const textOf = (citation: Citation | undefined, role: string) =>
+  citation?.regions.filter((part) => part.role === role).map(({ text }) => text) ?? []
+/** The row label, the headings and the notes of the best place. */
+const read = ({ citations: [first] }: CiteAnswer) => ({
+  row: textOf(first, 'label').join(' '),
+  headings: textOf(first, 'heading'),
+})
+/** The font of these files is not embedded, which is always said. */
+const notesOf = ({ citations: [first] }: CiteAnswer) =>
+  first?.notes.filter((note) => !note.startsWith('The file omits the font')) ?? []
+const find = (file: Uint8Array, value: string, more: CiteOptions = {}) =>
+  cite(file, { find: value, ...more })
+
+/** Rows of cells at given places, with 20 points between the rows. */
+const rows = (top: number, columns: readonly number[], cells: readonly (readonly string[])[]) =>
+  cells.flatMap((row, i) =>
+    row.flatMap((text, j): Written[] => (text ? [[text, columns[j] ?? 0, top - 20 * i]] : [])),
+  )
+const line = (x: number, y: number, right: number, top: number) => `${x} ${y} m ${right} ${top} l S`
+
+describe('find a value', () => {
+  const text = sheet([
+    ['The output was 23.41 W and 1,250 hours, or 1 250 h.', 72, 700],
+    ['The gain fell by \\2263.5 dB in the measure\\255', 72, 680],
+    ['ment of June, not by 123.45 dB.', 72, 660],
+  ])
+
+  it('never takes a part of a longer number', async () => {
+    for (const value of ['23.4', '3.41', '23.45', '250 hours'])
+      expect([value, (await find(text, value)).found]).toEqual([value, 'no'])
+    const { reason } = await find(text, '23.4')
+    expect(reason).toBe(
+      '"23.4" is not in the words of page 1. Longer words contain it: "23.41", "123.45". They were not taken.',
+    )
+  })
+
+  it('finds other forms of the same words and names them', async () => {
+    const exact = await find(text, '23.41 W')
+    expect([exact.found, notesOf(exact)]).toEqual(['yes', []])
+    const grouped = await find(text, '1250 hours')
+    expect(grouped.found).toBe('yes')
+    expect(notesOf(grouped)[0]).toContain('the file says "1,250 hours')
+    const signed = await find(text, '-3.5 dB')
+    expect([signed.found, signed.citations[0]?.regions[0]?.text]).toEqual(['yes', '–3.5 dB'])
+    const split = await find(text, 'measurement of June')
+    expect(split.found).toBe('yes')
+    expect(textOf(split.citations[0], 'place')).toHaveLength(2)
+  })
+
+  it('does not take a number with another sign for the same', async () => {
+    expect(await find(text, '3.5 dB')).toMatchObject({
+      found: 'unclear',
+      reason: expect.stringContaining('can mean something else'),
+    })
+  })
+})
+
+describe('the row and the headings of a value', () => {
+  const columns = [72, 200, 300, 400]
+  const units = columns
+    .slice(1)
+    .map((x, i): Written => [['\\(W\\)', '\\(dB\\)', '\\(kg\\)'][i] ?? '', x, 709])
+  const cells = [
+    ['Mode', 'Power', 'Noise', 'Mass'],
+    ['Low', '17.9', '31.2', '4.1'],
+    ['Medium', '21.5', '38.0', '4.1'],
+    ['High', '23.4', '44.7', '4.3'],
+  ]
+  const [head = [], ...body] = cells
+  const table = [...rows(720, columns, [head]), ...units, ...rows(690, columns, body)]
+
+  it('reads a table without lines, with headings of two lines', async () => {
+    const answer = await find(sheet(table), '38.0')
+    expect(read(answer)).toEqual({ row: 'Medium', headings: ['Noise (dB)'] })
+    expect(notesOf(answer)).toEqual([])
+  })
+
+  it('reads drawn cells, a heading over two columns and a cell with two lines', async () => {
+    const lines = [
+      ...[60, 180, 290, 390, 480].map((x) => line(x, 600, x, x === 390 ? 700 : 720)),
+      ...[720, 680, 640, 600].map((y) => line(60, y, 480, y)),
+      line(290, 700, 480, 700),
+    ]
+    const words: Written[] = [
+      ['Site', 66, 696],
+      ['Depth \\(m\\)', 186, 696],
+      ['Water level \\(m\\)', 340, 706],
+      ['Spring', 296, 686],
+      ['Autumn', 396, 686],
+      ['Old mill at', 66, 664],
+      ['the river', 66, 650],
+      ['12.5', 186, 657],
+      ['3.41', 296, 657],
+      ['2.86', 396, 657],
+      ['Bridge', 66, 616],
+      ['8.0', 186, 616],
+      ['1.75', 296, 616],
+      ['1.22', 396, 616],
+    ]
+    const file = sheet(words, lines.join(' '))
+    const mill = 'Old mill at the river'
+    expect(read(await find(file, '2.86'))).toEqual({
+      row: mill,
+      headings: ['Water level (m)', 'Autumn'],
+    })
+    expect(read(await find(file, '12.5'))).toEqual({ row: mill, headings: ['Depth (m)'] })
+  })
+
+  it('keeps tables side by side apart, and finds headings again after a break', async () => {
+    const left = [72, 140, 200]
+    const right = [340, 420, 480]
+    const small = (name: string, from: number) => [
+      ['Run', name, 'Loss'],
+      ...[1, 2, 3].map((i) => [`${from + i}`, `${from + i}.25`, `0.${from + i}`]),
+    ]
+    const file = sheet([
+      ...rows(700, left, small('Gain', 40)),
+      ...rows(700, right, small('Heat', 60)),
+    ])
+    expect(read(await find(file, '62.25'))).toEqual({ row: '62', headings: ['Heat'] })
+    expect(read(await find(file, '42.25'))).toEqual({ row: '42', headings: ['Gain'] })
+    const [names = [], ...runs] = small('Gain', 10)
+    const broken = sheet(
+      rows(700, left, [names, ...runs, names, ['14', '14.25', '0.14'], ['15', '15.25', '0.15']]),
+    )
+    expect(read(await find(broken, '15.25'))).toEqual({ row: '15', headings: ['Gain'] })
+  })
+
+  it('doubts a number as the name of a row when the numbers above and below have no order', async () => {
+    const table = (first: readonly string[]) =>
+      sheet(
+        rows(
+          700,
+          [72, 160, 240],
+          [['Cu', 'Mo', 'Sn'], ...first.map((name, i) => [name, `${i + 4}.5`, `${i + 60}`])],
+        ),
+      )
+    expect(notesOf(await find(table(['10', '1,000', '20,000']), '5.5'))).toEqual([])
+    expect(notesOf(await find(table(['1,000', '10', '20,000']), '5.5'))).toEqual([
+      'The name of this row is a number. It can be a value of the first column. Look at the page.',
+    ])
+  })
+
+  it('takes the first row of two drawn columns for headings when numbers stand below it', async () => {
+    const drawn = (cells: readonly (readonly string[])[]) =>
+      sheet(
+        rows(706, [66, 206], cells),
+        [
+          ...[60, 200, 340].map((x) => line(x, 640, x, 720)),
+          ...[720, 700, 680, 660, 640].map((y) => line(60, y, 340, y)),
+        ].join(' '),
+      )
+    const runs = await find(
+      drawn([
+        ['Run', 'Interval'],
+        ['1', '868'],
+        ['2', '888'],
+        ['3', '686'],
+      ]),
+      '888',
+    )
+    expect(read(runs)).toEqual({ row: '2', headings: ['Interval'] })
+    expect(notesOf(runs)[0]).toContain('Nothing marks the headings')
+    const form = await find(
+      drawn([
+        ['Maker', 'Acme'],
+        ['Model', 'X-20'],
+        ['Mass', '251'],
+        ['Colour', 'Red'],
+      ]),
+      '251',
+    )
+    expect(read(form)).toEqual({ row: 'Mass', headings: [] })
+  })
+
+  it('reads a turned page and gives an upright picture', async () => {
+    const upright = await find(sheet(table), '44.7')
+    const turned = await find(sheet(table, '', '/Rotate 90'), '44.7')
+    expect(read(turned)).toEqual({ row: 'High', headings: ['Noise (dB)'] })
+    expect(turned.citations[0]?.turn).toBeTruthy()
+    const [one, two] = [upright.picture, turned.picture]
+    if (!one || !two) throw new Error('No picture')
+    expect(Math.abs(one.width / one.height - two.width / two.height)).toBeLessThan(0.5)
+  })
+
+  it('leaves out headings that nothing ties to the value', async () => {
+    const drawing = sheet([
+      ['NOTES: REMOVE ALL BURRS', 180, 740],
+      ['72.5', 205, 610],
+      ['SCALE 2:1', 420, 420],
+    ])
+    expect(read(await find(drawing, '72.5')).headings).toEqual([])
+    const form = sheet([
+      ['Statement of the maker', 180, 720],
+      ['Serial number:', 72, 690],
+      ['88214', 200, 690],
+      ['Inspected on:', 72, 670],
+      ['12 May', 200, 670],
+    ])
+    expect(read(await find(form, '88214'))).toEqual({ row: 'Serial number:', headings: [] })
+  })
+})
+
+describe('tables of real reports', () => {
+  it('names the row with the answer beside the name of a group', async () => {
+    const file = sheet(
+      rows(
+        700,
+        [72, 170, 260, 340],
+        [
+          ['Question', 'Answer', 'Count', 'Mean'],
+          ['Work', 'Yes', '89', '70.79'],
+          ['', 'No', '111', '74.22'],
+          ['Children', 'Yes', '122', '71.05'],
+          ['', 'No', '78', '75.31'],
+        ],
+      ),
+    )
+    expect(read(await find(file, '74.22'))).toEqual({ row: 'Work No', headings: ['Mean'] })
+    expect(read(await find(file, '122'))).toEqual({ row: 'Children Yes', headings: ['Count'] })
+  })
+
+  it('keeps a heading over all columns apart from the caption', async () => {
+    const file = sheet([
+      ['Table 1. Comparison of both methods', 72, 725],
+      ['Antenna 1', 290, 712],
+      ...rows(
+        695,
+        [72, 200, 300, 400],
+        [
+          ['Mode', 'Power', 'Noise', 'Mass'],
+          ['Low', '17.9', '31.2', '4.1'],
+          ['High', '23.4', '44.7', '4.3'],
+        ],
+      ),
+    ])
+    const answer = await find(file, '44.7')
+    expect(read(answer)).toEqual({ row: 'High', headings: ['Antenna 1', 'Noise'] })
+    expect(textOf(answer.citations[0], 'title')).toEqual(['Table 1. Comparison of both methods'])
+  })
+
+  it('parts two tables whose headings are the same and have none for the names', async () => {
+    const left = ['Coal', 'Shale', 'Coal', 'Bone', 'Shale']
+    const right = ['Sandstone', 'Bony coal', 'Sandstone', 'Coal', 'Shale and coal']
+    const file = sheet(
+      rows(
+        700,
+        [72, 200, 240, 280, 410, 450],
+        [
+          ['', 'Ft.', 'in.', '', 'Ft.', 'in.'],
+          ...left.map((name, i) => [
+            name,
+            `${i + 2}`,
+            `${i + 4}`,
+            right[i] ?? '',
+            `${i + 13}`,
+            '1',
+          ]),
+        ],
+      ),
+    )
+    expect(read(await find(file, '15'))).toEqual({ row: 'Sandstone', headings: ['Ft.'] })
+    expect(read(await find(file, '8'))).toEqual({ row: 'Shale', headings: ['in.'] })
+  })
+
+  it('follows the columns of a long table over a wider gap', async () => {
+    const cells = Array.from({ length: 12 }, (_, i) => [`${i + 41}`, `${i + 60}.25`, `0.${i + 11}`])
+    const file = sheet([
+      ...rows(730, [72, 160, 250], [['Run', 'Gain', 'Loss'], ...cells.slice(0, 4)]),
+      ...rows(610, [72, 160, 250], cells.slice(4, 8)),
+      ...rows(510, [72, 160, 250], cells.slice(8)),
+    ])
+    expect(read(await find(file, '70.25'))).toEqual({ row: '51', headings: ['Gain'] })
+  })
+
+  it('reads headings that run up over narrow columns', async () => {
+    const turned = (text: string, x: number) => `/F 10 Tf 0 1 -1 0 ${x} 712 Tm (${text}) Tj`
+    const file = sheet(
+      rows(
+        700,
+        [72, 200, 240, 280],
+        [
+          ['Version', '0.6', '0.9', '1.0'],
+          ['Search', 'LS', 'TR', 'LS'],
+          ['Pages', '114', '115', '127'],
+        ],
+      ),
+      `BT ${turned('Nelder-Mead', 211)} ${turned('Powell', 251)} ${turned('Newton-CG', 291)} ET`,
+    )
+    expect(read(await find(file, '115'))).toEqual({ row: 'Pages', headings: ['Powell'] })
+  })
+
+  it('parts a name from its number at the dots between them', async () => {
+    const dots = Array.from({ length: 24 }, () => '.').join(' ')
+    const file = sheet([
+      ...['Install the unit', 'Clean the filter', 'Replace the lamp'].flatMap(
+        (name, i): Written[] => [
+          [`${i + 1}. ${name} ${dots}`, 72, 700 - 16 * i],
+          [`${12 + 7 * i}`, 330, 700 - 16 * i],
+        ],
+      ),
+    ])
+    expect(read(await find(file, '19')).row).toBe('2. Clean the filter')
+  })
+
+  it('takes a whole entry of a contents page, and no heading from another entry', async () => {
+    const dots = (from: number, y: number) =>
+      Array.from({ length: 10 }, (_, i): Written => ['.', from + 12 * i, y])
+    const file = sheet([
+      ['Read this first', 72, 700],
+      ...dots(170, 700),
+      ['iii', 330, 700],
+      ['3.1', 72, 684],
+      ['What to do when the pump', 110, 684],
+      ['does not start', 110, 670],
+      ...dots(200, 670),
+      ['12', 330, 670],
+      ['3.2', 72, 654],
+      ['Noise', 110, 654],
+      ...dots(170, 654),
+      ['17', 330, 654],
+    ])
+    expect(read(await find(file, '17'))).toMatchObject({ row: '3.2 Noise', headings: [] })
+    expect(read(await find(file, '12')).row).toContain('What to do when the pump does not start')
+  })
+
+  it('does not take a row of words below numbers for headings', async () => {
+    const row = (name: string, y: number, ...values: string[]): Written[] => [
+      [name, 72, y],
+      ...values.map((value, i): Written => [value, 200 + 70 * i, y]),
+    ]
+    const file = sheet([
+      ...row('Channel', 700, '1', '6', '11'),
+      ...row('Frequency (MHz)', 684, '2412', '2437', '2462'),
+      ...row('Scan type', 668, 'Active', 'Active', 'Passive'),
+      ...row('Channel', 652, '36', '40', '44'),
+      ...row('Frequency (MHz)', 636, '5180', '5200', '5220'),
+      ...row('Scan type', 620, 'Passive', 'Passive', 'Active'),
+    ])
+    const answer = await find(file, '5200')
+    expect(read(answer)).toMatchObject({ row: 'Frequency (MHz)', headings: [] })
+    expect(answer.citations[0]?.notes.join(' ')).toContain('No heading was found')
+  })
+
+  it('takes numbers below a wide heading for headings', async () => {
+    const xs = [60, 180, 240, 300, 360]
+    const lines = [
+      line(180, 700, 360, 700),
+      ...[720, 680, 660, 640].map((y) => line(60, y, 360, y)),
+      ...xs.map((x) => line(x, 640, x, x === 60 || x === 180 || x === 360 ? 720 : 700)),
+    ]
+    const row = (y: number, name: string, ...values: string[]): Written[] => [
+      ...(name ? [[name, 66, y] satisfies Written] : []),
+      ...values.map((value, i): Written => [value, 200 + 60 * i, y]),
+    ]
+    const file = sheet(
+      [
+        ['Power level \\(dBW\\)', 190, 706],
+        ...row(686, '', '0', '1', '2'),
+        ...row(666, 'Class I', '6', '2', '-2'),
+        ...row(646, 'Class II', '3', '4', '-7'),
+      ],
+      lines.join(' '),
+    )
+    expect(read(await find(file, '-7'))).toEqual({
+      row: 'Class II',
+      headings: ['Power level (dBW)', '2'],
+    })
+    const names: Written[] = [
+      ['Channel', 66, 700],
+      ['Gain \\(dB\\)', 190, 706],
+      ...row(686, '', 'Max', 'Min', 'Mean'),
+      ...row(666, '2400', '-1.26', '-30.08', '-7.18'),
+      ...row(646, '2450', '-0.76', '-36.56', '-7.48'),
+    ]
+    expect(read(await find(sheet(names, lines.join(' ')), '-0.76'))).toEqual({
+      row: '2450',
+      headings: ['Gain (dB)', 'Max'],
+    })
+  })
+
+  it('reads rows that are named by equal steps', async () => {
+    const file = sheet([
+      ['Quality', 72, 700],
+      ['Size \\(kB\\)', 200, 700],
+      ['Difference', 320, 700],
+      ...['41.0', '34.8', '26.0', '22.8', '19.2'].flatMap((size, i): Written[] => [
+        [`${80 - 10 * i}`, 72, 680 - 16 * i],
+        [size, 200, 680 - 16 * i],
+        [`${1.4 + i / 5}`.slice(0, 3), 320, 680 - 16 * i],
+      ]),
+    ])
+    expect(read(await find(file, '26.0'))).toEqual({ row: '60', headings: ['Size (kB)'] })
+  })
+
+  it('keeps a list of parts in two halves apart', async () => {
+    const parts = ['Deck', 'Foam pad', 'Battery', 'Switch', 'Motor', 'Belt', 'Wheel', 'Truck']
+    const file = sheet([
+      ...[72, 300].flatMap((x): Written[] => [
+        ['Part', x, 700],
+        ['Description', x + 60, 700],
+      ]),
+      ...parts.flatMap((name, i): Written[] => [
+        [`${i + 1}.`, i < 4 ? 72 : 300, 680 - 16 * (i % 4)],
+        [name, i < 4 ? 132 : 360, 680 - 16 * (i % 4)],
+      ]),
+    ])
+    expect(read(await find(file, '6.'))).toEqual({ row: '', headings: ['Part'] })
+  })
+
+  it('does not take the scale of a chart for names of rows', async () => {
+    const file = sheet([
+      ...['8,000', '6,000', '4,000', '2,000', '0'].map(
+        (text, i): Written => [text, 72, 700 - 40 * i],
+      ),
+      ['6,954', 150, 660],
+      ['5,694', 240, 660],
+      ['3,120', 330, 620],
+      ...['1998', '1999', '2000'].map((text, i): Written => [text, 150 + 90 * i, 520]),
+    ])
+    expect(read(await find(file, '5,694'))).toEqual({ row: '', headings: [] })
+  })
+
+  it('reads years, captions and upright names of Asian tables', async () => {
+    const file = asianSheet(
+      [
+        ['\u8868 2', 72, 730],
+        ['\u5e74', 104, 700],
+        ...['93\u5e74', '94\u5e74', '95\u5e74'].map(
+          (text, i): Written => [text, 200 + 80 * i, 700],
+        ),
+        ...['\u30a2', '\u30b8', '\u30a2'].map((text, i): Written => [text, 76, 680 - 20 * i]),
+        ...rows(
+          680,
+          [104, 200, 280, 360],
+          [
+            ['\u97d3\u56fd', '675', '758', '798'],
+            ['\u4e2d\u56fd', '734', '834', '890'],
+            ['\u30bf\u30a4', '136', '450', '483'],
+          ],
+        ),
+      ],
+      [
+        ...[715, 694, 632].map((y) => line(70, y, 420, y)),
+        ...[70, 92, 190, 420].map((x) => line(x, 632, x, 715)),
+      ].join(' '),
+    )
+    const answer = await find(file, '834', { near: '\u4e2d\u56fd' })
+    expect([answer.found, read(answer).headings]).toEqual(['yes', ['94\u5e74']])
+    expect(read(answer).row).toBe('\u30a2 \u30b8 \u30a2 \u4e2d\u56fd')
+  })
+})
+
+describe('choose between places', () => {
+  const file = sheet([
+    ...rows(
+      720,
+      [72, 200],
+      [
+        ['Fan A', 'Power'],
+        ['High', '23.4'],
+        ['Low', '17.9'],
+      ],
+    ),
+    ...rows(
+      600,
+      [72, 200],
+      [
+        ['Fan B', 'Power'],
+        ['Medium', '23.4'],
+        ['Low', '14.2'],
+      ],
+    ),
+    ['In the test of March the fan took 14.2 W.', 72, 500],
+  ])
+
+  it('gives both places, and words that lead to one of them', async () => {
+    const both = await find(file, '23.4')
+    expect(both.found).toBe('unclear')
+    expect(both.citations).toHaveLength(2)
+    expect(both.reason).toContain('"High"')
+    expect(both.reason).toContain('"Medium"')
+    const one = await find(file, '23.4', { near: 'Medium' })
+    expect([one.found, read(one).row]).toEqual(['yes', 'Medium'])
+    const none = await find(file, '23.4', { near: 'voltage' })
+    expect([none.found, none.citations.length]).toEqual(['unclear', 2])
+  })
+
+  it('takes a sentence for a value in running text', async () => {
+    const { citations, found } = await find(file, '14.2', { near: 'test of March' })
+    expect(found).toBe('yes')
+    expect(textOf(citations[0], 'row')).toEqual(['In the test of March the fan took 14.2 W.'])
+  })
+})
+
+describe('the picture', () => {
+  const columns = [72, 170, 260, 350, 440, 520]
+  const wide = sheet(
+    rows(740, columns, [
+      ['Station', 'April', 'May', 'June', 'July', 'August'],
+      ...Array.from({ length: 24 }, (_, i) => [
+        `Station ${i + 1}`,
+        ...[1, 2, 3, 4, 5].map((month) => `${10 + i}.${month}7`),
+      ]),
+    ]),
+  )
+
+  it('holds the budget and says what was left out', async () => {
+    for (const maxTokens of [16, 30, 60, 120, 400]) {
+      const { picture, found, citations } = await find(wide, '31.57', { maxTokens })
+      expect(found).toBe('yes')
+      expect(citations[0]?.regions.length).toBeGreaterThan(2)
+      expect(picture?.tokens).toBeLessThanOrEqual(maxTokens)
+      if (maxTokens === 16)
+        expect(picture?.shows).toMatch(/[Oo]ther parts of the row|Left out for/u)
+      if (maxTokens === 400) expect(picture?.shows).not.toMatch(/of the row are left|Left out/u)
+    }
+  })
+
+  it('leads from each part back to the page', async () => {
+    const { picture, citations } = await find(wide, '31.57')
+    if (!picture) throw new Error('No picture')
+    expect(picture.position.length).toBeGreaterThan(1)
+    for (const { role, x, y, width, height } of citations[0]?.regions ?? []) {
+      const [across, down] = [Math.floor(x + width / 2), Math.floor(y + height / 2)]
+      const shown = picture.fromFile(across, down)
+      if (!shown) throw new Error(`The ${role} is not in the picture`)
+      const back = picture.toFile(shown.x, shown.y)
+      expect(Math.abs(back.x - across) + Math.abs(back.y - down)).toBeLessThan(3)
+    }
+  })
+})
+
+it('shows a small part when a picture of the page is too large to be drawn larger', async () => {
+  const answer = await find(sheetOnPicture('The mast is 41.5 m high.'), '41.5')
+  expect(answer.found).toBe('yes')
+  expect(answer.picture?.shows).toContain('too large to draw this part any larger')
+  // The picture behind the words is there.
+  const { data } = await openImage(answer.picture?.bytes ?? new Uint8Array()).pixels()
+  expect(data[0]).toBe(200)
+})
+
+describe('notes', () => {
+  it('warns about the cited words only', async () => {
+    const words: readonly Written[] = [
+      ['The mast is 41.5 m high.', 72, 700],
+      ['The hidden depth is 12.3 m.', 72, 500],
+    ]
+    const [first, second] = words
+    if (!first || !second) return
+    // Mode 3 stores words without drawing them, as text recognition does.
+    const file = sheet([first], `BT 3 Tr /F 10 Tf 1 0 0 1 72 500 Tm (${second[0]}) Tj ET 0 Tr`)
+    const seen = await find(file, '41.5')
+    expect(notesOf(seen)).toEqual([])
+    const hidden = await find(file, '12.3')
+    expect(notesOf(hidden).join(' ')).toContain('text recognition')
+    expect(notesOf(hidden).join(' ')).toContain('Nothing is to be seen')
+  })
+})

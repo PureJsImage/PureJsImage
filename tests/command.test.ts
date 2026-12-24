@@ -2,7 +2,9 @@ import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { afterAll, beforeAll, expect, it } from 'vitest'
+import { checkCitation } from '../src/cite/index.ts'
 import { answered, refused } from '../src/cli/answer.ts'
+import { citeCommand } from '../src/cli/cite.ts'
 import { textCommand } from '../src/cli/pdf.ts'
 import {
   type CommandFiles,
@@ -90,6 +92,7 @@ async function commandLine([name, ...args]: readonly string[]) {
     inspect: () => inspectCommand(args[0] ?? '', {}, signal),
     view: () => viewCommand(args, signal),
     text: () => textCommand(args, signal),
+    cite: () => citeCommand(args, signal),
     convert: () => convertCommand(args, signal),
   }[name ?? '']
   const named = (text: string) => text.replaceAll('npx purejsimage', 'purejsimage')
@@ -122,6 +125,16 @@ it('gives the answers and files of the command line', async () => {
     ],
     [['text', at('page.pdf'), '--fonts', 'none']],
     [['text', at('page.pdf'), '--fonts', 'none', '--json']],
+    [
+      ['cite', at('page.pdf'), '--find', '3', '--fonts', 'none', '--output', at('out/3.png')],
+      at('out/3.png'),
+    ],
+    [['cite', at('out/3.json'), at('page.pdf'), '--fonts', 'none']],
+    [['cite', at('out/3.json'), at('photo.png')], undefined, 1],
+    [
+      ['cite', at('photo.png'), '--region', '4,4,10,8', '--output', at('out/part.png')],
+      at('out/part.json'),
+    ],
     [['convert', at('photo.png'), at('out/a.webp'), '--width', '20'], at('out/a.webp')],
     [['convert', at('numbers.tif'), at('out/a.npy')], at('out/a.npy')],
     [['convert', at('numbers.tif'), at('out/a.zarr.zip')], at('out/a.zarr.zip')],
@@ -201,6 +214,25 @@ it('reads piped bytes and pipes the new file on', async () => {
   expect(missing.stderr).toContain('cat FILE | purejsimage COMMAND -')
 })
 
+it('cites a value in a piped file, and opens the piped citation again', async () => {
+  const { all, run } = shell()
+  const pdf = inputs.get(join(folder, 'page.pdf')) ?? Buffer.of()
+  const found = await run(['cite', '-', '--find', 'Figure 3'], { stdin: pdf })
+  expect(found.exitCode, found.stderr).toBe(0)
+  const { picture, citation, check } = JSON.parse(String(found.stdout))
+  expect([picture, citation]).toEqual(['stdin-cite-Figure-3.png', 'stdin-cite-Figure-3.json'])
+  expect(check).toBe('purejsimage cite stdin-cite-Figure-3.json -')
+  const saved = all.get(citation) ?? Buffer.of()
+  expect(checkCitation(new TextDecoder().decode(saved)).file.bytes).toBe(pdf.length)
+
+  const same = await run(['cite', '-', join(folder, 'page.pdf')], { stdin: saved })
+  expect(JSON.parse(String(same.stdout))).toMatchObject({ same: 'yes' })
+  expect(same.exitCode).toBe(0)
+  const other = await run(['cite', citation, join(folder, 'paper.pdf')])
+  expect(JSON.parse(String(other.stdout))).toMatchObject({ same: 'no' })
+  expect(other.exitCode).toBe(1)
+})
+
 const message = ({ stderr }: { stderr: string }): string => JSON.parse(stderr).error.message
 
 it('says what there is when a command, flag or file is not there', async () => {
@@ -208,13 +240,13 @@ it('says what there is when a command, flag or file is not there', async () => {
   const photo = join(folder, 'photo.png')
   const page = join(folder, 'page.pdf')
   for (const [args, text] of [
-    [[], 'Choose inspect, view, text, convert. Use purejsimage --help.'],
+    [[], 'Choose inspect, view, text, cite, convert. Use purejsimage --help.'],
     [
       ['compare', photo, photo],
-      'This shell has no "compare". It has inspect, view, text, convert.',
+      'This shell has no "compare". It has inspect, view, text, cite, convert.',
     ],
     [['veiw', photo], 'Unknown command "veiw". Did you mean view?'],
-    [['identify', photo], 'Commands: inspect, view, text, convert.'],
+    [['identify', photo], 'Commands: inspect, view, text, cite, convert.'],
     [['inspect', photo, '--pge', '1'], 'Unknown flag --pge. Did you mean --page?'],
     [['inspect', photo, page], 'Unexpected'],
     [['view', photo, '--limits', 'a.json'], 'There is no --limits here.'],

@@ -48,11 +48,12 @@ console.log(stdout)
 | `purejsimage view plan.tif --zoom 2100,900,800,600` | Write a picture that a model can look at, and say what it hides |
 | `purejsimage view report.pdf --page 5` | Draw a PDF page |
 | `purejsimage text report.pdf --page 5` | Read the text of a PDF page. `--json` adds pixel positions |
+| `purejsimage cite report.pdf --find 23.4` | Show where a PDF says a value, as a small picture with the row and headings |
 | `purejsimage convert photo.tif photo.webp --width 1024 --max-bytes 100000` | Another format, size or byte limit |
 
 Flags, JSON answers and exit codes are the same as in the [command line](https://purejsimage.com/cli/) of PureJsImage. The
 [formats](https://purejsimage.com/scientific-formats/) include JPEG, PNG, WebP, AVIF, JPEG XL, TIFF, PSD, PDF, DICOM and FITS.
-HEIC pictures do not open here. `purejsimage --help` lists the commands in 6 lines, and `purejsimage view --help` shows the flags of one command.
+HEIC pictures do not open here. `purejsimage --help` lists the commands in 7 lines, and `purejsimage view --help` shows the flags of one command.
 
 A file named `-` is a pipe:
 

@@ -29,6 +29,9 @@ export interface CommandAnswer {
   /** Text, or the bytes of a file that was written to `-`. */
   readonly stdout: string | Uint8Array
   readonly stderr: string
-  /** 0 done, 1 error, 2 the file leaves a choice open, 130 cancelled. */
+  /**
+   * 0 done, 1 error, 2 the file leaves a choice open, 130 cancelled. When `cite` opens a citation
+   * again, 1 also means that the place shows something else, and 2 that this is not clear.
+   */
   readonly exitCode: number
 }

@@ -11,12 +11,16 @@ All notable changes to PureJsImage are documented in this file.
   test for it and `--remove` to take it out.
 - The package contains the three [skills for coding agents](https://github.com/PureJsImage/skills). `npx skills sync` and
   TanStack Intent find them in `node_modules`, so they match the installed version.
+- [Show where an answer comes from](docs/cite.md) with `purejsimage/cite`. `cite(file, { find, near, maxTokens })` finds a value
+  in a PDF, reads its row and headings, and gives a small picture of them and a citation in JSON. `openCitation` opens it
+  again and says whether the file still shows the same. `region` cites a part of any picture. In a shell, use
+  `purejsimage cite report.pdf --find 23.4`.
 - Let agents look at TIFF, PDF, PSD and scientific files with [@purejsimage/pi](packages/pi/README.md) for the Pi coding agent and
   [@purejsimage/ai-sdk](packages/ai-sdk/README.md) for the Vercel AI SDK. Each package installs separately. The core still has
   no dependencies.
 - Give agents in a [just-bash](https://github.com/vercel-labs/just-bash) sandbox the command `purejsimage` with
-  [@purejsimage/just-bash](packages/just-bash/README.md). `runCommand` from `purejsimage/command` runs `inspect`, `view`, `text`
-  and `convert` on the files of any other shell, also in browsers.
+  [@purejsimage/just-bash](packages/just-bash/README.md). `runCommand` from `purejsimage/command` runs `inspect`, `view`, `text`,
+  `cite` and `convert` on the files of any other shell, also in browsers.
 - Convert pages, images, layers and frames with one small package for each format: [@purejsimage/pdf](packages/pdf/README.md),
   [@purejsimage/tiff](packages/tiff/README.md), [@purejsimage/psd](packages/psd/README.md) and
   [@purejsimage/dicom](packages/dicom/README.md). They work in Node.js and browsers.

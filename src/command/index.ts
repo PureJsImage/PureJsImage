@@ -78,6 +78,10 @@ async function run<File>(host: CommandHost<File>, args: readonly string[], signa
     const { viewWith } = await import('../view/command.ts')
     return { answer: await viewWith(host, rest, signal) }
   }
+  if (name === 'cite') {
+    const { citeWithFlags } = await import('../cite/command.ts')
+    return { answer: await citeWithFlags(host, rest, signal) }
+  }
   const { convertWith } = await import('../convert/command.ts')
   return { answer: await convertWith(host, rest, signal) }
 }

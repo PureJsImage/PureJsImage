@@ -12,7 +12,11 @@ export function answered(answer: object | string, args: readonly string[], basen
       ? { ...answer, message: typedPath(answer.message, args, basename) }
       : answer
   const json =
-    'commands' in result || 'purpose' in result || 'picture' in result
+    'commands' in result ||
+    'purpose' in result ||
+    'picture' in result ||
+    'found' in result ||
+    'same' in result
       ? JSON.stringify(result, null, 2)
       : 'answer' in result || 'entries' in result || 'report' in result || 'choices' in result
         ? JSON.stringify(result)

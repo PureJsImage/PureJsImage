@@ -3,7 +3,7 @@ import { isCommand, usageOf } from '../cli/help.ts'
 import { invalidInput } from '../errors.ts'
 
 /** The commands of the command line that work on the files of any shell. */
-export const commandNames = ['inspect', 'view', 'text', 'convert'] as const
+export const commandNames = ['inspect', 'view', 'text', 'cite', 'convert'] as const
 export type CommandName = (typeof commandNames)[number]
 
 const names = commandNames.join(', ')
@@ -38,10 +38,13 @@ export const commandList = () =>
 /** `purejsimage COMMAND --help`. */
 export function commandHelp(command: CommandName) {
   const { commands, examples, result } = usageOf(command)
-  const [flags = ''] = commands
+  // Each way to use cite has other flags. The later ones of inspect belong to the command line.
+  const ways = command === 'cite' ? commands : commands.slice(0, 1)
   // The second example of inspect needs a reader of the command line.
   const shown = command === 'inspect' ? examples.slice(0, 1) : examples
-  return [`purejsimage ${forHere(flags)}`, result, ...shown.map((text) => `Example: ${text}`)].join(
-    '\n',
-  )
+  return [
+    ...ways.map((way) => `purejsimage ${forHere(way)}`),
+    result,
+    ...shown.map((text) => `Example: ${text}`),
+  ].join('\n')
 }

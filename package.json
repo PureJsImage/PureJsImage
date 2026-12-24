@@ -90,6 +90,7 @@
     "dist",
     "docs/block-reference.md",
     "docs/blocks.md",
+    "docs/cite.md",
     "docs/convert.md",
     "docs/find-copies.md",
     "docs/index.md",
@@ -197,6 +198,11 @@
       "default": "./dist/accelerator-entries/wasm-*-node.js"
     },
     "./readers/pdf": "./dist/readers/pdf.js",
+    "./cite": {
+      "types": "./dist/cite/node.d.ts",
+      "node": "./dist/cite/node.js",
+      "default": "./dist/cite/index.js"
+    },
     "./pdf-pages": {
       "types": "./dist/pdf-pages/node.d.ts",
       "node": "./dist/pdf-pages/node.js",

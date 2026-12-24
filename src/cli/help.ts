@@ -62,6 +62,21 @@ const usage = {
     result:
       'Print lines from the text layer of page 1 or the chosen page. With --json each word is [text,x,y,width,height] in the page pixels of view, and pageCount is the number of pages. A page without stored words prints only a note on stderr. A scan without text needs OCR.',
   },
+  cite: {
+    line: 'cite FILE --find TEXT: where a PDF says it, with its row and headings, as a small picture',
+    commands: [
+      'cite FILE|URL --find TEXT [--near TEXT] [--page N] [--max-tokens N] [--for MODEL] [--fonts DIR|none] [--output NEW.png|NEW.jpg] [--overwrite] [--limits FILE]',
+      'cite FILE|URL --region X,Y,W,H [--page N | --dataset N] [--at AXIS=N] [--channel N|NAME] [--frame N] [--component N] [--axes X,Y] [--stored] [--max-tokens N] [--for MODEL] [--output NEW.png|NEW.jpg] [--overwrite]',
+      'cite CITATION.json FILE|URL [--max-tokens N] [--for MODEL] [--fonts DIR|none] [--output NEW.png|NEW.jpg] [--overwrite] [--limits FILE]',
+    ],
+    examples: [
+      "purejsimage cite report.pdf --find 23.4 --near 'fan A high power' --max-tokens 400",
+      'purejsimage cite photo.jpg --region 100,200,300,150',
+      'purejsimage cite report-cite-23.4.json report.pdf',
+    ],
+    result:
+      'Print found: yes, unclear or no, a reason, and each place with its page, row label and headings. Write a small picture of the place and a JSON file that finds it again. With unclear, the reason names words for --near. The value can still be wrong for your question, so look at the picture. A page without stored words has no text to find, so use view and --region there. With a citation, print same: yes, unclear or no. Exit code 1 means no and 2 means unclear. Then a picture is written only with --output.',
+  },
   look: {
     line: 'look PROGRAM.json FILE NEW.png: one picture of what each step of a program made',
     commands: [

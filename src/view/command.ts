@@ -1,9 +1,9 @@
 import { OpenChoiceError } from '../blocks/choice.ts'
 import { StepError } from '../blocks/definitions.ts'
 import { commandArguments, onceEach } from '../cli/arguments.ts'
-import { formatsOf } from '../cli/endings.ts'
 import type { CommandHost } from '../cli/host.ts'
 import { drawnPage } from '../cli/page.ts'
+import { pictureFormat, writePicture } from '../cli/picture.ts'
 import { ImageError, invalidInput } from '../errors.ts'
 import { cliMessage, indexArgument, pair, planeOptions, readerChoice } from '../inspect/flags.ts'
 import { quoted } from '../inspect/pdf-hint.ts'
@@ -113,12 +113,6 @@ function outputName(file: string, values: Values, { mimeType }: ViewPicture) {
   return `${[stem.slice(0, 100), 'view', ...parts].join('-')}.${mimeType === 'image/png' ? 'png' : 'jpg'}`
 }
 
-function formatOf(output: string) {
-  const [format] = formatsOf(output) ?? []
-  if (format === 'png' || format === 'jpeg') return format
-  throw invalidInput(`Models take PNG and JPEG here. End the name "${output}" in .png or .jpg.`)
-}
-
 /** The next command, with every flag that this one had and the range that it found. */
 function commandFor(
   program: string,
@@ -136,23 +130,6 @@ function commandFor(
       .map((text) => `--${name}${text.startsWith('-') ? '=' : ' '}${quoted(text)}`)
   })
   return [`${program} view`, quoted(file), ...flags].join(' ')
-}
-
-async function write<File>(
-  host: CommandHost<File>,
-  path: string,
-  data: Uint8Array,
-  overwrite: boolean,
-  signal: AbortSignal,
-) {
-  if (path.length > 1024) throw invalidInput('Choose a shorter output name.')
-  const present = await host.present(path, data)
-  if (present === 'same') return
-  if (present === 'other' && !overwrite)
-    throw invalidInput(
-      `"${path}" exists already and holds something else. Add --overwrite to replace it, or --output NEW_NAME.`,
-    )
-  await host.write(path, data, present === 'other', signal)
 }
 
 /** A choice that the file leaves open, with a command that works. */
@@ -210,7 +187,7 @@ export async function viewWith<File>(
   if (!path || more.length)
     throw invalidInput('Use purejsimage view FILE, or purejsimage view FILE --zoom X,Y,W,H.')
   const zoom = values.zoom === undefined ? undefined : zoomOf(values.zoom)
-  const format = values.output === undefined ? undefined : formatOf(values.output)
+  const format = values.output === undefined ? undefined : pictureFormat(values.output)
   const name = host.nameOf(path)
   try {
     const limits = await host.limits(values.limits, signal)
@@ -226,7 +203,7 @@ export async function viewWith<File>(
     try {
       const picture = await viewer.picture(page?.detail ? undefined : zoom, format)
       const output = values.output ?? outputName(name, values, picture)
-      await write(host, output, picture.bytes, values.overwrite === true, signal)
+      await writePicture(host, output, picture.bytes, values.overwrite === true, signal)
       const facts = report(host, path, output, picture, viewer, values)
       if (!page) return facts
       facts.zoomHelp =

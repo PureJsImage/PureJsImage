@@ -1,6 +1,7 @@
 import type { ConvertRecipe } from '../convert/recipe.ts'
 import type { ConvertFacts, ConvertOptions, ConvertResult } from '../convert/types.ts'
 import type { Inspection, InspectionLimits, InspectionOptions } from '../inspect/types.ts'
+import type { PageFontOptions } from '../pdf-pages/font.ts'
 import type { PdfPages } from '../pdf-pages/index.ts'
 import type { DrawnPage } from '../picture.ts'
 import type { OpenInput } from '../view/open-file.ts'
@@ -20,6 +21,8 @@ export interface CommandHost<File> {
   /** Tell if a file without `--page` can be a PDF. A PDF with one page is then drawn. */
   isPdf(file: File): boolean
   inspect(file: File, options: InspectionOptions): Promise<Inspection>
+  /** The fonts for letters that a PDF omits. `choice` is the value of `--fonts`. */
+  fonts(choice?: string): Promise<Pick<PageFontOptions, 'fonts'>>
   /** `fonts` is the value of `--fonts`. */
   pages(file: File, options: InspectionOptions, fonts?: string): Promise<PdfPages>
   viewed(file: File | DrawnPage): Omit<OpenInput, 'select'>

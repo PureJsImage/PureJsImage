@@ -1,0 +1,201 @@
+import type { Area } from '../engine/types.ts'
+import { type Cell, linesOf } from './cells.ts'
+import type { Placed } from './direction.ts'
+import type { Part } from './page.ts'
+import type { Grid, Paper } from './paper.ts'
+import type { Rgb } from './pixels.ts'
+import { sentenceAt } from './prose.ts'
+import { type Plane, rulesOf } from './rules.ts'
+import { type Look, tableAt } from './table.ts'
+import { captionsOf } from './title.ts'
+import { type Turn, turnedBack, turnPixels, upright, uprightSize } from './turn.ts'
+import { pageColumns } from './zone.ts'
+
+/** Words around the place that are looked at. More of them are not one table. */
+const mostWords = 6000
+/** The smallest step in brightness that is a line, in a drawing and in a scan with its noise. */
+const drawnStep = 5
+const scannedStep = 24
+
+export interface Context {
+  /** The parts on the grid of the page, the place first. */
+  readonly parts: readonly Part[]
+  readonly turn: Turn
+  readonly notes: readonly string[]
+  /** The words of each part that can say which place is meant. */
+  readonly label: string
+  /** The other words of the row, or the words of the sentence. */
+  readonly row: string
+  readonly headings: readonly string[]
+  readonly around: string
+  /** In running text, a few words before and after the place. */
+  readonly line: string
+  readonly table: boolean
+}
+
+function grayOf({ width, height, data }: Rgb): Plane {
+  const gray = new Uint8Array(width * height)
+  for (let i = 0, from = 0; i < gray.length; i++, from += 3)
+    gray[i] =
+      (77 * (data[from] ?? 0) + 150 * (data[from + 1] ?? 0) + 29 * (data[from + 2] ?? 0)) >> 8
+  return { width, height, data: gray }
+}
+
+const scaled = (area: Area, by: number): Area => ({
+  x: area.x * by,
+  y: area.y * by,
+  width: area.width * by,
+  height: area.height * by,
+})
+
+const boxOf = (areas: readonly Area[]): Area => {
+  let [x, y, right, bottom] = [Infinity, Infinity, 0, 0]
+  for (const area of areas) {
+    x = Math.min(x, area.x)
+    y = Math.min(y, area.y)
+    right = Math.max(right, area.x + area.width)
+    bottom = Math.max(bottom, area.y + area.height)
+  }
+  return { x, y, width: right - x, height: bottom - y }
+}
+
+/** The drawing of a page and its lines, for all places on it. */
+export class Surroundings {
+  readonly #paper: Paper
+  readonly #page: number
+  readonly #grid: Grid
+  readonly #words: readonly Placed[]
+  readonly #looks = new Map<Turn, { look: Look; scale: number }>()
+
+  constructor(paper: Paper, page: number, grid: Grid, words: readonly Placed[]) {
+    this.#paper = paper
+    this.#page = page
+    this.#grid = grid
+    this.#words = words
+  }
+
+  async #look(turn: Turn, place: Area) {
+    const known = this.#looks.get(turn)
+    if (known) return known
+    const plane = await this.#paper.whole(this.#page)
+    const scale = plane?.scale ?? 1
+    let words = this.#words
+      .filter((word) => word.turn === turn)
+      .map((word): Placed => ({ ...word, ...scaled(word, scale) }))
+    if (words.length > mostWords) {
+      const y = place.y * scale
+      words = words.sort((a, b) => Math.abs(a.y - y) - Math.abs(b.y - y)).slice(0, mostWords)
+    }
+    const size = uprightSize(this.#grid, turn)
+    const gray = grayOf(
+      plane ? turnPixels(plane.rgb, turn) : { width: 1, height: 1, data: new Uint8Array(3) },
+    )
+    const rules = rulesOf(gray, words, scale < 1 ? scannedStep : drawnStep)
+    const heights = words.map(({ height }) => height).sort((a, b) => a - b)
+    const letters = heights[heights.length >> 1] ?? 12
+    const lines = linesOf(words, rules.down)
+    const page = { width: size.width * scale, height: size.height * scale }
+    // Headings of narrow columns can be turned. Drawn cells show where they belong.
+    const sideways = this.#words
+      .filter((word) => word.turn !== turn)
+      .map((word): Placed => {
+        const area = upright(turnedBack(word, this.#grid, word.turn), this.#grid, turn)
+        return { ...word, ...scaled(area, scale) }
+      })
+    const look: Look = {
+      ...page,
+      sideways,
+      plane: gray,
+      rules,
+      lines,
+      captions: captionsOf(lines, rules.across, letters, pageColumns({ ...page, lines })),
+      letters,
+    }
+    const made = { look, scale }
+    // A page with more words than that is looked at again for each place.
+    if (words.length < mostWords) this.#looks.set(turn, made)
+    return made
+  }
+
+  /** What belongs to some words: the row and the headings in a table, or the sentence. */
+  async of(match: readonly Placed[]): Promise<Context> {
+    const turn = match[0]?.turn ?? 0
+    const pieces = byLine(match)
+    const { look, scale } = await this.#look(turn, pieces[0] ?? boxOf(match))
+    const first = scaled(pieces[0] ?? boxOf(match), scale)
+    const back = (area: Area) => turnedBack(scaled(area, 1 / scale), this.#grid, turn)
+    const part = (role: Part['role'], cell: Area): Part => ({ role, ...back(cell) })
+    const places = pieces.map(
+      (piece): Part => ({
+        role: 'place',
+        ...turnedBack(piece, this.#grid, turn),
+      }),
+    )
+    const isOwn = (word: Placed) => match.some((one) => same(one, word, scale))
+    const others = ({ words }: Cell) =>
+      words
+        .filter((word) => !isOwn(word))
+        .map(({ text }) => text)
+        .join(' ')
+    const table = tableAt(look, first)
+    if (!table) {
+      const sentence = sentenceAt(look, first)
+      const text = sentence?.words ?? []
+      const [from, to] = [text.findIndex(isOwn), text.findLastIndex(isOwn)]
+      return {
+        parts: [...places, ...(sentence ? [part('row', sentence)] : [])],
+        turn,
+        notes: [],
+        label: '',
+        row: sentence ? others(sentence) : '',
+        headings: [],
+        around: '',
+        line: text
+          .slice(Math.max(0, from - 4), to + 5)
+          .map((word) => word.text)
+          .join(' '),
+        table: false,
+      }
+    }
+    const { row, label, headings, title, context, notes } = table
+    const own = (cell: Cell) =>
+      cell.words.some((word) => match.some((one) => same(one, word, scale)))
+    return {
+      parts: [
+        ...places,
+        ...label.filter((cell) => !own(cell)).map((cell) => part('label', cell)),
+        ...(row.length > 1 ? [part('row', boxOf(row))] : []),
+        ...headings.map((cell) => part('heading', cell)),
+        ...(title ? [part('title', title)] : []),
+        ...(context ? [part('context', context)] : []),
+      ],
+      turn,
+      notes,
+      label: label.map(({ text }) => text).join(' '),
+      row: [...label, ...row].map(others).join(' '),
+      headings: headings.map(({ text }) => text),
+      around: [title?.text, context?.text].filter((text) => text).join(' '),
+      line: '',
+      table: true,
+    }
+  }
+}
+
+const same = (a: Placed, b: Placed, scale: number) =>
+  a.text === b.text && Math.abs(a.x * scale - b.x) < 1 && Math.abs(a.y * scale - b.y) < 1
+
+/** One box for each line of the words. Lines of one narrow cell share a box. */
+function byLine(words: readonly Placed[]): readonly Area[] {
+  const lines: Placed[][] = []
+  for (const word of words) {
+    const last = lines.at(-1)
+    if (last?.[0]?.line === word.line) last.push(word)
+    else lines.push([word])
+  }
+  const boxes = lines.map(boxOf)
+  const [first] = boxes
+  const together = boxOf(boxes)
+  // The end of a line and the start of the next one lie far apart. A cell is about as wide as its lines.
+  const wide = Math.max(...boxes.map(({ width }) => width))
+  return first && together.width > 1.5 * wide ? boxes : [together]
+}

@@ -124,15 +124,18 @@ export function filesHost(
     isPdf: ({ name, bytes }) => /\.pdf$/iu.test(name) || isPdf(bytes),
     inspect: async (file, options) =>
       (await import('../inspect/index.ts')).inspect(file.bytes, { ...options, ...about(file) }),
-    async pages({ bytes }, { limits, signal }, choice) {
+    async fonts(choice) {
       if (choice !== undefined && choice !== 'none')
         throw invalidInput(
           'There are no font folders here. Leave out --fonts, or use --fonts none for the built-in letters.',
         )
+      return fonts && choice === undefined ? { fonts } : {}
+    },
+    async pages({ bytes }, { limits, signal }, choice) {
       return (await import('../pdf-pages/index.ts')).openPdfPages(bytes, {
         ...(limits && { limits }),
         ...(signal && { signal }),
-        ...(fonts && choice === undefined && { fonts }),
+        ...(await host.fonts(choice)),
       })
     },
     viewed(file) {

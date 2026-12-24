@@ -1,0 +1,149 @@
+import type { Area } from '../engine/types.ts'
+import { bottomOf, median, rightOf, type Span, spanOf } from './boxes.ts'
+import { type Cell, cellOf, type Line } from './cells.ts'
+import { type Rule, styleOf } from './rules.ts'
+import type { Look } from './table.ts'
+
+const caption =
+  /^(?:table|tab\.|tabelle|tableau|tabla|tabella|figure|fig\.|chart|exhibit|schedule|annex|plate)\s*(?:no\.?\s*)?(?:[a-z]{0,2}[-.]?\d+(?:[-.]\d+)*[a-z]?|[ivxlc]+\b|[a-z]\b)(?=(.*)$)/iu
+
+/** "Table 2: Datasets" is a caption, and "Table 2 shows" is the start of a sentence. */
+export function isCaption(text: string) {
+  if (/^[表図圖图]\s*[\d一二三四五六七八九十]/u.test(text.trim().normalize('NFKC'))) return true
+  const [, rest] = caption.exec(text.trim()) ?? []
+  return rest !== undefined && !/^\)?,?\s+\p{Ll}/u.test(rest)
+}
+
+const isFigure = (text: string) => /^(?:fig|[図圖图])/iu.test(text)
+
+/** All captions of a page, each with its further lines. */
+export function captionsOf(
+  lines: readonly Line[],
+  across: readonly Rule[],
+  letters: number,
+  columns: readonly Span[],
+): readonly Cell[] {
+  const right = Math.max(0, ...lines.flatMap(({ cells }) => cells.map(rightOf)))
+  const edgeOf = (cell: Cell) =>
+    (columns.length > 1 &&
+      columns.find((span) => cell.x >= span.from - letters && cell.x < span.to)?.to) ||
+    right
+  return lines.flatMap(({ cells }, line) =>
+    cells
+      .filter(({ text }) => isCaption(text))
+      .map((cell) => withRest(lines, line, cell, across, letters, edgeOf(cell))),
+  )
+}
+
+const overlaps = (cell: Cell, { from, to }: { readonly from: number; readonly to: number }) =>
+  cell.x + cell.width > from && cell.x < to
+
+/** The caption of a table, above or below it. */
+export function titleOf(
+  { lines: all, captions, letters }: Look,
+  zone: { readonly from: number; readonly to: number },
+  table: readonly Line[],
+): Cell | undefined {
+  const [first] = table
+  const last = table.at(-1)
+  if (!first || !last) return
+  const rows = all.filter(
+    ({ cells }) => cells.filter((cell) => overlaps(cell, zone) && !isCaption(cell.text)).length > 1,
+  )
+  /** Whether rows stand next to a side of a caption. */
+  const beside = (cell: Cell, above: boolean) =>
+    rows.some((row) => {
+      const gap = above ? cell.y - bottomOf(row) : row.y - bottomOf(cell)
+      return gap > -0.3 * letters && gap < 2.5 * letters
+    })
+  // Captions of two tables can stand at the same distance. Their page has one habit.
+  let habit = 0
+  for (const cell of captions) {
+    if (!overlaps(cell, zone) || isFigure(cell.text)) continue
+    habit += Number(beside(cell, false)) - Number(beside(cell, true))
+  }
+  const heads: { cell: Cell; cost: number }[] = []
+  for (const cell of captions) {
+    if (!overlaps(cell, zone)) continue
+    const above = bottomOf(cell) <= first.y + 0.5 * letters
+    if (!above && cell.y < bottomOf(last) - 0.5 * letters) continue
+    const gap = (above ? first.y - bottomOf(cell) : cell.y - bottomOf(last)) / letters
+    if (gap >= 5 || (isFigure(cell.text) && gap >= 2)) continue
+    // The rows on its other side are the ones of another table.
+    const taken = beside(cell, above) && (above ? habit <= 0 : habit > 0)
+    const against = above ? habit < 0 : habit > 0
+    heads.push({
+      cell,
+      cost: gap + (taken ? 20 : 0) + (against ? 10 : 0) + (isFigure(cell.text) ? 5 : 0),
+    })
+  }
+  heads.sort((a, b) => a.cost - b.cost)
+  const [near] = heads
+  return near && near.cost < 20 ? near.cell : undefined
+}
+
+/** A caption can run over several lines. */
+function withRest(
+  all: readonly Line[],
+  line: number,
+  cell: Cell,
+  across: readonly Rule[],
+  letters: number,
+  edge: number,
+): Cell {
+  let whole = cell
+  for (let i = line + 1; i < all.length && whole.words.length < 80; i++) {
+    const under = all[i]?.cells.filter(
+      (one) => one.x < whole.x + whole.width && whole.x < one.x + one.width,
+    )
+    const [next, ...others] = under ?? []
+    if (!next) continue
+    const gap = next.y - bottomOf(whole)
+    const middle = next.x + next.width / 2
+    const drawn = across.some(
+      ({ at, from, to }) =>
+        at > bottomOf(whole) - 0.3 * letters &&
+        at < next.y + 0.3 * letters &&
+        from <= middle &&
+        to >= middle &&
+        // An underlined word is no border.
+        to - from > 0.5 * next.width,
+    )
+    // The next line starts at the left edge, below the first words behind the number, or in the middle.
+    const aligned =
+      cell.words.slice(0, 4).some(({ x }) => Math.abs(next.x - x) < letters) ||
+      Math.abs(middle - whole.x - whole.width / 2) < letters
+    if (others.length || drawn || !aligned || gap > 0.6 * letters || next.value) break
+    if (isCaption(next.text)) break
+    // The first word would have found room, so this is the first of several headings.
+    const free = edge - rightOf(whole) > (next.words[0]?.width ?? 0) + letters
+    const beside = all[i]?.cells.some((one) => one.x > rightOf(next) && one.x < edge)
+    if (free && beside) break
+    whole = cellOf([...whole.words, ...next.words])
+  }
+  return whole
+}
+
+/** A short line of bold or large letters right above a table without a caption. */
+export function headLineOf({ lines, plane, letters }: Look, table: Area): Cell | undefined {
+  const inside = lines.flatMap(({ cells }) =>
+    cells.filter(
+      (cell) =>
+        cell.y >= table.y &&
+        bottomOf(cell) <= bottomOf(table) &&
+        cell.x < rightOf(table) &&
+        !cell.value,
+    ),
+  )
+  const line = lines.findLast((one) => {
+    const middle = one.y + one.height / 2
+    return middle < table.y && one.cells.some((cell) => overlaps(cell, spanOf(table)))
+  })
+  const [only, ...others] = line?.cells.filter((cell) => overlaps(cell, spanOf(table))) ?? []
+  if (!only || others.length || table.y - bottomOf(only) > 2 * letters) return
+  if (only.words.length > 12 || /[.;,]$/u.test(only.text) || only.value) return
+  const usual = median(inside.map(({ height }) => height)) ?? letters
+  const ink = median(inside.map(({ words }) => styleOf(plane, words).ink)) ?? 1
+  const stands = only.height > 1.15 * usual || styleOf(plane, only.words).ink > 1.2 * ink
+  return stands ? only : undefined
+}

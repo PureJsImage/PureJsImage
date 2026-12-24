@@ -17,6 +17,7 @@ import { drawPieces } from './draw.ts'
 import {
   chooseBackground,
   encodeShown,
+  type Flat,
   flattened,
   isTransparent,
   type Span,
@@ -540,6 +541,22 @@ export class Viewer {
       toFile: (x: number, y: number) => toFile(grid, pieces, x, y),
       fromFile: (x: number, y: number) => fromFile(grid, pieces, x, y),
     })
+  }
+
+  /** The colors of a part at full size on white, for a comparison with a later version. */
+  async colors(region: Readonly<CropOptions>): Promise<Flat> {
+    const area = mirrored(this.grid, partOf(region, this.grid))
+    const { width, height } = area
+    const pieces = [{ area, at: { x: 0, y: 0, width, height } }]
+    const source = await this.#source(area, { width, height, pieces, scale: 1 })
+    try {
+      const { view, origin, plan } = source
+      const { rgba, tile } = await drawPieces(view, origin, plan, this.#platform)
+      if (tile && !this.#usual) this.#learn(tile)
+      return flattened(rgba, '#ffffff')
+    } finally {
+      await source.close()
+    }
   }
 
   #shows(area: Area, { pieces, scale }: Arrangement, background: string | undefined) {

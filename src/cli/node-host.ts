@@ -30,6 +30,7 @@ export const nodeHost: CommandHost<string | URL> = {
   limits: limitsFrom,
   isPdf: (file) => /\.pdf$/iu.test(typeof file === 'string' ? file : file.pathname),
   inspect,
+  fonts: fontsFor,
   async pages(input, { limits, signal }, fonts) {
     const { openPdfPages } = await import('../pdf-pages/node.ts')
     const file =
