@@ -1,0 +1,127 @@
+---
+import memory from '../../../../examples/cloudflare-pdf-page/memory.ts?raw'
+import worker from '../../../../examples/cloudflare-pdf-page/worker.ts?raw'
+import config from '../../../../examples/cloudflare-pdf-page/wrangler.jsonc?raw'
+import RecipeCode from '../../components/RecipeCode.astro'
+import SiteLayout from '../../layouts/SiteLayout.astro'
+
+const setup = `git clone --depth 1 --filter=blob:none --sparse https://github.com/PureJsImage/PureJsImage.git
+git -C PureJsImage sparse-checkout set examples/cloudflare-pdf-page
+cp -R PureJsImage/examples/cloudflare-pdf-page pdf-page
+cd pdf-page
+npm install
+npm start`
+const send = `curl -fsS https://purejsimage.com/demo-data/app/pdf/sample.pdf -o paper.pdf
+curl --fail-with-body --data-binary @paper.pdf --output page.png \\
+  "http://localhost:3000/?page=1&width=800"`
+const measure = 'npm run memory -- paper.pdf 1 800'
+const limits = 'https://developers.cloudflare.com/workers/platform/limits/'
+---
+<SiteLayout
+  title="Draw a PDF page in a Cloudflare Worker"
+  description="Turn a PDF page into a PNG or JPEG inside a Cloudflare Worker with plain JavaScript. See the memory and CPU time of public files, and which pages do not fit."
+  canonical="https://purejsimage.com/guides/cloudflare-pdf-page/"
+  current="guides/"
+>
+  <main id="main">
+    <header class="page-hero"><div class="container">
+      <p class="eyebrow"><a href="/guides/">Guides</a> · Cloudflare Workers</p>
+      <h1>Draw a PDF page in a Cloudflare Worker</h1>
+      <p class="page-lede">Send a PDF to your Worker and get one page back as PNG or JPEG. It needs no native file, no WebAssembly and no browser service.</p>
+    </div></header>
+    <div class="container docs-layout">
+      <nav class="side-nav" aria-label="PDF pages in a Worker"><div class="nav-group">
+        <strong>On this page</strong>
+        <a href="#run">Run it on your machine</a>
+        <a href="#pages">Which pages fit</a>
+        <a href="#worker">Copy the Worker</a>
+        <a href="#errors">What it refuses</a>
+        <a href="#measure">Measure your own PDF</a>
+      </div></nav>
+      <article class="content">
+        <section class="quick-answer" aria-labelledby="quick-answer-title">
+          <h2 id="quick-answer-title">Quick Answer</h2>
+          <p>Yes, most PDF pages fit. We sent 161 pages of 96 public files to the Worker on this page. It drew 151, and 144 of these needed less than 64 MB of the 128 MB that a Worker has. Some large maps need too much memory, and the Worker refuses them.</p>
+          <ul>
+            <li>You need the Workers Paid plan. A page took 0.2 to 4.3 s of CPU time. The <a href={`${limits}#cpu-time`}>Free plan allows 10 ms</a>.</li>
+            <li>Set <code>maxWorkingBytes</code> to 32 MiB, so that a heavy page fails early.</li>
+            <li>Draw one page at a time. Requests can share the memory of an isolate.</li>
+          </ul>
+          <p>We measured in workerd, the runtime of Cloudflare, on our own machine. We did not deploy the Worker.</p>
+        </section>
+
+        <section id="run">
+          <h2>Run it on your machine</h2>
+          <p>Use Git, curl and Node.js 24 in an empty folder. You do not need a Cloudflare account. The example pins PureJsImage 0.30.0.</p>
+          <RecipeCode id="cloudflare-pdf-setup" label="Terminal 1" code={setup} />
+          <RecipeCode id="cloudflare-pdf-send" label="Terminal 2" code={send} />
+          <p>Open <code>page.png</code>. It shows page 1 of our sample report, 800 × 1,036 pixels. Add <code>&amp;format=jpeg</code> for a JPEG. The largest width is 1,200.</p>
+        </section>
+
+        <section id="pages">
+          <h2>Which pages fit in 128 MB</h2>
+          <p>This is page 1 of seven public files, 800 and 1,200 pixels wide. Memory is the highest of three runs, each in a new process. It counts the JavaScript heap and the ArrayBuffers, which hold the pixels. CPU time is the middle of the three runs.</p>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Page</th><th>File</th><th>Memory at 800</th><th>Memory at 1,200</th><th>CPU seconds</th></tr></thead>
+            <tbody>
+              <tr><td>Text, <a href="https://arxiv.org/abs/1907.10121">SciPy paper</a></td><td>1.4 MB</td><td>29 MB</td><td>28 MB</td><td>0.5 and 0.7</td></tr>
+              <tr><td>Scan with a JPEG picture, <a href="https://ntrs.nasa.gov/citations/19930081788">NASA report</a></td><td>10.6 MB</td><td>41 MB</td><td>49 MB</td><td>0.9 and 1.4</td></tr>
+              <tr><td>Many fonts, <a href="https://github.com/rstudio/cheatsheets/blob/1e5e2bd9b63d49237f9191684c4cfabaeb130783/translations/japanese/factors_ja.pdf">Japanese R sheet</a></td><td>1.5 MB</td><td>45 MB</td><td>49 MB</td><td>1.9 and 2.2</td></tr>
+              <tr><td>JPEG 2000 pictures, <a href="https://pubs.usgs.gov/publication/fs20203001">USGS fact sheet</a></td><td>1.3 MB</td><td>41 MB</td><td>65 MB</td><td>2.9 and 3.6</td></tr>
+              <tr><td>Map, <a href="https://pubs.usgs.gov/publication/sim3455">Puerto Rico aquifer</a></td><td>4.3 MB</td><td>54 MB</td><td>64 MB</td><td>4.1 and 4.2</td></tr>
+              <tr><td>Scan with JPEG 2000 and JBIG2, <a href="https://nvlpubs.nist.gov/nistpubs/Legacy/FIPS/fipspub81.pdf">NIST standard</a></td><td>1.9 MB</td><td>71 MB</td><td>75 MB</td><td>1.8 and 2.4</td></tr>
+              <tr><td>Map, <a href="https://pubs.usgs.gov/publication/sim3450">Sleetmute quadrangle</a></td><td>1.4 MB</td><td>Refused at 54 MB</td><td>Refused at 54 MB</td><td>0.7 and 0.6</td></tr>
+            </tbody>
+          </table></div>
+          <p>Without the limit, the last map needed 105 and 111 MB. That leaves too little room.</p>
+          <p>We also sent page 1 of 96 public files, and a middle page of the 65 files with more than one page.</p>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Result at 1,200 pixels</th><th>Pages</th></tr></thead>
+            <tbody>
+              <tr><td>Drawn with less than 64 MB</td><td>144</td></tr>
+              <tr><td>Drawn with 70 to 92 MB. These are scans or have large pictures.</td><td>7</td></tr>
+              <tr><td>Refused, because the page needs more than the limit</td><td>4</td></tr>
+              <tr><td>Refused, because the file is over 12 MB</td><td>6</td></tr>
+            </tbody>
+          </table></div>
+          <p>Cloudflare gives each isolate <a href={`${limits}#memory`}>128 MB for the JavaScript heap and WebAssembly</a>. Its page does not name ArrayBuffers, so we count them to be careful. The whole process grew by up to 120 MB for a scan. The <a href="https://github.com/PureJsImage/PureJsImage/blob/main/docs/cloudflare-pdf-page.md#how-we-counted">guide on GitHub</a> has these numbers and explains how we counted.</p>
+        </section>
+
+        <section id="worker">
+          <h2>Copy the Worker</h2>
+          <p>The Worker checks the size before it reads the file. While it draws, other requests to the same isolate get HTTP 503 and can try again after 2 seconds.</p>
+          <RecipeCode id="cloudflare-pdf-worker" label="worker.ts" code={worker} />
+          <RecipeCode id="cloudflare-pdf-config" label="wrangler.jsonc" code={config} />
+          <p>With the library, the Worker is 2.3 MB. Cloudflare allows 64 MiB.</p>
+          <div class="callout warning"><strong>Before public use.</strong> This example accepts anonymous requests, and each page costs CPU time. Add authentication and a rate limit. Store finished pages, for example in R2, so that you draw each page once.</div>
+        </section>
+
+        <section id="errors">
+          <h2>What the Worker refuses</h2>
+          <div class="table-wrap"><table>
+            <thead><tr><th>HTTP status</th><th>Reason</th></tr></thead>
+            <tbody>
+              <tr><td>400</td><td>A wrong <code>page</code>, <code>width</code> or <code>format</code>, or an incomplete upload</td></tr>
+              <tr><td>411</td><td>No <code>Content-Length</code></td></tr>
+              <tr><td>413</td><td>A file over 12 MB, or a page that needs more memory or work than the limits allow</td></tr>
+              <tr><td>422</td><td>Not a PDF, a PDF with a password, or a page that is not there</td></tr>
+              <tr><td>503</td><td>Another page is being drawn</td></tr>
+            </tbody>
+          </table></div>
+          <p>For large maps and larger files, use a server where you can choose the memory. <a href="/pdf/#code">The same call works in Node.js</a>.</p>
+        </section>
+
+        <section id="measure">
+          <h2>Measure your own PDF</h2>
+          <p>workerd on your machine does not stop at 128 MB. Before you raise a limit, run this in the example folder. It needs Linux.</p>
+          <RecipeCode id="cloudflare-pdf-measure" label="Terminal" code={measure} />
+          <p>For our sample report it printed a peak of 21 MB and 0.5 s of CPU time.</p>
+          <details>
+            <summary>Read the memory script</summary>
+            <RecipeCode id="cloudflare-pdf-memory" label="memory.ts" code={memory} />
+          </details>
+        </section>
+      </article>
+    </div>
+  </main>
+</SiteLayout>

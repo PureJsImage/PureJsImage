@@ -99,6 +99,13 @@ export const imageTasks = (codecNames: readonly string[]): Task[] => [
       'purejsimage 0.17.0 0.21.0 0.22.0 0.30.0 cloudflare workers migrate jpeg bytes encodeToSize',
   },
   {
+    topic: 'Migration',
+    title: 'Draw a PDF page in a Cloudflare Worker',
+    href: '/guides/cloudflare-pdf-page/',
+    keywords:
+      'cloudflare workers pdf to png jpeg thumbnail preview render 128 mb memory limit isolate edge',
+  },
+  {
     topic: 'Photos',
     title: 'Set a JPEG size limit in webpack',
     href: '/guides/webpack-jpeg-budget/',

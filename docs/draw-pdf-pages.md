@@ -40,6 +40,8 @@ try {
 }
 ```
 
+For a server without Node.js, see [how to draw a page in a Cloudflare Worker](cloudflare-pdf-page.md).
+
 In a browser pass a File, Blob, bytes or an ImageSource and import `convert` from
 `purejsimage/browser`. Only the separate `purejsimage/pdf-pages` import loads the renderer.
 In a one-file browser build, `openPdfPages` took 413 kB minified or 159 kB gzip.
