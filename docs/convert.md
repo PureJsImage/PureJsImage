@@ -42,7 +42,7 @@ An animated GIF, WebP or PNG stays animated when `format` is `gif`, `webp`, `png
 
 ## Measured values
 
-Gray with more than 8 bits, maps, stacks and physical values are measured data. The
+Gray with more than 8 bits, maps, stacks and physical values are measured data. This
 [Raman map](https://github.com/PureJsImage/PureJsImage/raw/main/tests/fixtures/scientific-containers/raman.wdf)
 has four planes.
 
@@ -53,19 +53,20 @@ const plane = { at: { shift: 0 }, format: 'png', palette: 'viridis' }
 console.log((await convert('raman.wdf', plane)).recipe.range) // [ 1, 6 ]
 ```
 
-- `range`: the values of black and white. Defaults to percentiles 1 and 99.
+- `range`: black and white, else percentiles 1 and 99. After 0.30.0, DICOM uses its window or
+  palette, except with `range: 'auto'`.
 - `palette`: `grayscale`, `viridis`, `magma`, `inferno` or `plasma`.
-- `tiff` and `cog` keep samples, map position and missing value. `cog` adds tiles and
-  smaller copies for the web. `npy` keeps only the samples.
-- Numbers with a scale and an offset become the values they mean. `stored: true` keeps them,
-  and `tiff` and `cog` then carry the rule.
-- Missing samples are black or `background`, and left out of averages.
-- Maps get north at the top, except in `npy`. `region` counts from the first row of the file.
+- `tiff` and `cog` keep samples, map position and missing value. `cog` adds tiles and smaller
+  copies. `npy` keeps only the samples.
+- Numbers with a scale and an offset become the values they mean. `stored: true` keeps them, and
+  `tiff` and `cog` carry the rule.
+- Missing samples are black or `background`. Averages skip them.
+- Maps get north on top, except in `npy`. `region` counts from the first row of the file.
 
 ## Stacks
 
-`ome-tiff` and `ome-zarr` keep every plane along time, channel and depth, with the sample type, the
-pixel sizes and the channel names. Other formats hold one plane.
+`ome-tiff` and `ome-zarr` keep every plane along time, channel and depth, with sample type,
+pixel sizes and channel names. Other formats hold one plane.
 
 ```js
 import { convert, folderSink } from 'purejsimage/convert'
@@ -88,8 +89,8 @@ const small = await convert('galaxy.jpg', { format: 'webp', width: 480, maxBytes
 console.log(small.size <= 8_000, small.recipe.quality) // true 63
 ```
 
-Quality drops to 50 before shrinking. With `cover`, `contain` or `fill`, size stays fixed and
-quality can drop to 1. If nothing fits, the error gives the smallest size tried.
+Quality drops to 50 before shrinking. `cover`, `contain` and `fill` keep the size, and quality can
+drop to 1. If nothing fits, the error gives the smallest size.
 
 ## Send a picture to a service or a model
 
@@ -108,8 +109,9 @@ console.log(mimeType, unchanged) // image/jpeg true
 ```
 
 A file that fits comes back unchanged if it has an accepted format, one frame, upright pixels, no GPS
-position and nothing to fill. Screenshots, where most pixels equal their left neighbour, become PNG or lossless WebP. A photo becomes the first of JPEG, WebP and
-AVIF in the list. An animation gives its first frame, unless `accept` has only one format.
+position and nothing to fill. Screenshots, where most pixels equal their left neighbour, become PNG or
+lossless WebP. A photo becomes the first of JPEG, WebP and AVIF in the list. An animation gives its
+first frame, unless `accept` has only one format.
 
 ## See what was lost
 
@@ -126,7 +128,7 @@ AVIF in the list. An animation gives its first frame, unless `accept` has only o
 | `LEVEL_USED` | Made from a smaller copy. |
 | `FRAMES_DROPPED`, `DATASETS_DROPPED`, `PLANES_DROPPED` | The file has more. |
 | `PARTS_NOT_DRAWN` | PSD effects or inks are missing. |
-| `PICTURES_DROPPED` | A gain map, second picture or more icon sizes. |
+| `PICTURES_DROPPED` | A gain map, second picture or icon size. |
 | `UNITS_DROPPED` | Units were lost. |
 | `MISSING_SAMPLES` | Missing samples became colors. |
 | `QUALITY_CHOSEN` | A size limit lowered the quality or the size. |
