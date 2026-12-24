@@ -211,6 +211,8 @@ export function otherChecks(paths: string[], full?: string) {
     ))
       used.add(`.${name}`)
   }
+  // The tools for agents open every format. Do not repeat the check for each change of a reader.
+  used.delete('./inspect')
   const entries = Object.entries<unknown>(packageJson.exports)
     .filter(([name]) => used.has(name))
     .flatMap(([, entry]) => [...JSON.stringify(entry).matchAll(/dist\/([\w./-]+)\.js/gu)])

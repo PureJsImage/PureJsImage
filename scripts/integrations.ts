@@ -9,18 +9,22 @@ import { gzipSync } from 'node:zlib'
 import { build } from 'esbuild'
 import metrics from '../benchmark/generated/package-metrics.json' with { type: 'json' }
 import root from '../package.json' with { type: 'json' }
+import aiSdk from '../packages/ai-sdk/package.json' with { type: 'json' }
 import astro from '../packages/astro/package.json' with { type: 'json' }
 import express from '../packages/express/package.json' with { type: 'json' }
 import jimp from '../packages/jimp-webp/package.json' with { type: 'json' }
 import red from '../packages/node-red/package.json' with { type: 'json' }
+import pi from '../packages/pi/package.json' with { type: 'json' }
 import uppy from '../packages/uppy/package.json' with { type: 'json' }
 import vite from '../packages/vite/package.json' with { type: 'json' }
 import webpack from '../packages/webpack/package.json' with { type: 'json' }
 import { checkWebpackExports } from './check-package-exports.ts'
 import { stagedPackage } from './stage-package.ts'
 
-const workspaces = [astro, vite, webpack, express, jimp, red, uppy]
+const workspaces = [astro, vite, webpack, express, jimp, red, uppy, pi, aiSdk]
 type Workspace = (typeof workspaces)[number]
+/** The declarations of these hosts use types that the hosts do not install. */
+const looseHosts: Workspace[] = [pi, aiSdk]
 const destination = resolve('.tmp/integrations')
 const compiler = resolve('node_modules/typescript/bin/tsc')
 const env = { ...process.env }
@@ -77,6 +81,12 @@ async function pack(pkg: Workspace | typeof root) {
     const slug = pkg.name.slice('@purejsimage/'.length)
     const modules =
       pkg === vite || pkg === webpack ? ['shared/jpeg-budget', `${slug}/index`] : ['index']
+    if (pkg === pi || pkg === aiSdk) {
+      modules.splice(0, 1, `${slug}/index`, 'shared/look')
+      for (const part of ['folder', 'pdf', 'request', 'size', 'text', 'words'])
+        modules.push(`shared/look-${part}`)
+      if (pkg === aiSdk) modules.push('ai-sdk/node', 'ai-sdk/tool')
+    }
     if (pkg === jimp) modules.push('format')
     if (pkg === uppy) modules.push('jpeg', 'worker')
     if (pkg === red) {
@@ -95,7 +105,8 @@ async function pack(pkg: Workspace | typeof root) {
       pkg.keywords.includes('purejsimage') && pkg.keywords.includes(pkg === jimp ? 'jimp' : slug),
     )
     assert.deepEqual(readme.match(/^## .+$/gm)?.slice(0, 2), ['## Installation', '## Usage'])
-    const install = readme.split('## Usage')[0]?.match(/^npm install .+$/m)?.[0]
+    // Pi has its own command for packages from npm.
+    const install = readme.split('## Usage')[0]?.match(/^(?:npm|pi) install .+$/m)?.[0]
     assert(install, `Missing install command for ${pkg.name}`)
     assert(install.endsWith(pkg.name), `Install the scoped package ${pkg.name}`)
     assert(
@@ -108,10 +119,9 @@ async function pack(pkg: Workspace | typeof root) {
   )
 }
 
-async function browserExample(directory: string) {
-  const entryPoints = ['browser.ts', 'worker.ts']
+/** Compile and bundle for browsers, and refuse Node.js modules and WebAssembly. */
+async function browserBundle(directory: string, entryPoints: string[], skipLibCheck = false) {
   for (const file of entryPoints) {
-    await copyFile(join(uppy.repository.directory, 'example', file), join(directory, file))
     // A compiler with Node globals or both browser libraries can hide non-portable types.
     const lib =
       file === 'worker.ts' ? ['ES2024', 'WebWorker'] : ['ES2024', 'ESNext.Disposable', 'DOM']
@@ -124,6 +134,7 @@ async function browserExample(directory: string) {
           target: 'ES2023',
           module: 'NodeNext',
           types: [],
+          skipLibCheck,
           lib,
         },
         files: [file],
@@ -159,7 +170,7 @@ async function browserExample(directory: string) {
     gzip += gzipSync(file.contents).length
   }
   console.log(
-    `Uppy example including worker and all chunks | ${bytes} minified bytes | ${gzip} gzip bytes`,
+    `${entryPoints.join(' and ')} with all chunks | ${bytes} minified bytes | ${gzip} gzip bytes`,
   )
 }
 
@@ -239,7 +250,19 @@ async function consumer(
       join(pkg.repository.directory, 'test/consumer.ts'),
       join(directory, 'consumer.ts'),
     )
-    if (pkg === uppy) await browserExample(directory)
+    if (pkg === uppy) {
+      const example = ['browser.ts', 'worker.ts']
+      for (const file of example)
+        await copyFile(join(uppy.repository.directory, 'example', file), join(directory, file))
+      await browserBundle(directory, example)
+    }
+    if (pkg === aiSdk) {
+      await writeFile(
+        join(directory, 'browser.ts'),
+        `import { imageTools } from '@purejsimage/ai-sdk'\nexport const tools = (file: File) => imageTools({ files: { [file.name]: file } })\n`,
+      )
+      await browserBundle(directory, ['browser.ts'], true)
+    }
     if (pkg === webpack && core === 'local') await checkWebpackExports(directory)
     await writeFile(
       join(directory, 'tsconfig.json'),
@@ -247,6 +270,7 @@ async function consumer(
         compilerOptions: {
           strict: true,
           noEmit: true,
+          skipLibCheck: looseHosts.includes(pkg),
           exactOptionalPropertyTypes: true,
           noUncheckedIndexedAccess: true,
           target: 'ES2023',
