@@ -1,0 +1,39 @@
+docs-astro/src/data/cite-examples.ts
+  s_aa06af2361168f::t_b1633531f31cbe 2-3
+docs-astro/src/pages/cite.astro
+  s_aa06af2361168f::t_6acf308e2f9523 146
+docs-astro/src/scripts/cite/link.ts
+  s_aa06af2361168f::t_cb06bb8d5dcd88 91-98
+docs-astro/src/scripts/cite/main.ts
+  s_aa06af2361168f::t_b870f80ba4e31e 41-42,76-77,214-215,226-227,240-241,245-248,279,325,336,600-601,649-651
+docs-astro/src/scripts/cite/sheet.ts
+  s_2ebf5d6e956e0b::t_071f8d466cdb46 58,66,68,75,146-149,161
+docs-astro/src/scripts/cite/words.ts
+  s_aa06af2361168f::t_265a2b446ce0d1 49-56,58,63-65,68-69
+docs-astro/src/styles/cite-tool.css
+  s_aa06af2361168f::t_779ce970e5124c 209,298-302
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "754eef1528ea7fe9cc455bf8c807060e00af0cee",
+  "prompts": {},
+  "sessions": {
+    "s_2ebf5d6e956e0b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a975-8c2f-78b3-a548-abb9b48d2c12",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    },
+    "s_aa06af2361168f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "890c9e25-1dd2-43d9-84cc-6d850ad8c09b",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
