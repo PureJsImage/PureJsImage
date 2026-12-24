@@ -250,7 +250,7 @@ describe('openView', () => {
     expect(view.overview.range).toEqual([0, 7])
     const part = await view.zoom({ x: 0, y: 0, width: 150, height: 150 })
     expect(part.range).toEqual([0, 7])
-    expect(part.hidden).toContain('All of it has one color.')
+    expect(part.hidden).toContain('This picture has one color.')
     await view.close()
 
     // Few lines on noisy paper must not become a picture of the noise.
@@ -275,6 +275,33 @@ describe('openView', () => {
       'It is dark: 99% of the values are at most 9 of 255. Set "range" to [0, 9] to see more',
     )
     await night.close()
+  })
+
+  it('says that a picture has one color only when every pixel shown is the same', async () => {
+    const message = 'has one color'
+    const hiddenOf = async (
+      width: number,
+      height: number,
+      mark?: { readonly size: number; readonly color: Rgb },
+    ) => {
+      const data = Buffer.alloc(3 * width * height, 255)
+      if (mark)
+        for (let y = 0; y < mark.size; y++)
+          for (let x = 0; x < mark.size; x++)
+            data.set(mark.color, 3 * ((height / 2 + y) * width + width / 2 + x))
+      const file = await sharp(data, { raw: { width, height, channels: 3 } })
+        .png()
+        .toBuffer()
+      const view = await openView(file)
+      await view.close()
+      return view.hidden
+    }
+    expect(await hiddenOf(600, 400)).toContain(message)
+    // One pixel, and a mark that a smaller overview still shows.
+    expect(await hiddenOf(600, 400, { size: 1, color: [0, 0, 0] })).not.toContain(message)
+    expect(await hiddenOf(3000, 2000, { size: 12, color: [0, 0, 0] })).not.toContain(message)
+    // The brightest channel of this red is as bright as white.
+    expect(await hiddenOf(600, 400, { size: 200, color: [255, 0, 0] })).not.toContain(message)
   })
 
   it('draws a map with north at the top and still gives rows of the file', async () => {

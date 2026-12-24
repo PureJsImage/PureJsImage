@@ -563,8 +563,8 @@ export class Viewer {
   }
 
   /** Say so when a picture has one color or is dark, because then it shows less than the file holds. */
-  #dark({ high, least, most }: Span) {
-    if (least === most) return ' All of it has one color.'
+  #dark({ high, uniform }: Span) {
+    if (uniform) return ' This picture has one color.'
     if (this.#range || high >= 255 * leastSpan) return ''
     const [black, white] = this.#usual ?? [0, 255]
     const top = Number((black + (high / 255) * (white - black)).toPrecision(3))

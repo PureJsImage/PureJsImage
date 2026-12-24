@@ -109,10 +109,19 @@ export interface Span {
   /** All shades, but for a few pixels in ten thousand on each side. */
   readonly least: number
   readonly most: number
+  /** Every pixel has the same color. The shades alone cannot tell, as red and white are equally bright. */
+  readonly uniform: boolean
+}
+
+/** Whether every pixel equals the one before it. A picture with content ends the loop early. */
+const isUniform = ({ data, channels }: Flat) => {
+  for (let i = channels; i < data.length; i++) if (data[i] !== data[i - channels]) return false
+  return true
 }
 
 /** The shades of a picture, by the brightest color of each pixel. */
-export function spanOf({ data, channels }: Flat): Span {
+export function spanOf(flat: Flat): Span {
+  const { data, channels } = flat
   const counts = new Float64Array(256)
   for (let i = 0; i < data.length; i += channels) {
     let shade = data[i] ?? 0
@@ -127,5 +136,10 @@ export function spanOf({ data, channels }: Flat): Span {
       shade++
     return shade
   }
-  return { high: at(0.99 * all), least: at(0.0002 * all), most: at(0.9998 * all - 1) }
+  return {
+    high: at(0.99 * all),
+    least: at(0.0002 * all),
+    most: at(0.9998 * all - 1),
+    uniform: isUniform(flat),
+  }
 }
