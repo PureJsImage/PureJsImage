@@ -1,0 +1,25 @@
+browser-tests/site/cite.spec.ts
+  s_aa06af2361168f::t_db40e2dae14738 257-259
+docs-astro/src/scripts/cite/main.ts
+  s_aa06af2361168f::t_b695755bdc9d2d 304-309
+docs-astro/src/scripts/cite/words.ts
+  s_aa06af2361168f::t_b157e627ce5b78 76,94-95
+tests/cite-tool.test.ts
+  s_aa06af2361168f::t_48aaf24dd2b118 131-135
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b60c45aa6c43d47889880b8b93466f0bc22dfe06",
+  "prompts": {},
+  "sessions": {
+    "s_aa06af2361168f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "890c9e25-1dd2-43d9-84cc-6d850ad8c09b",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
