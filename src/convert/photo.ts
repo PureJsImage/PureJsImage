@@ -234,10 +234,10 @@ function plannedChanges(plan: Plan, held: Held): Change[] {
       : []),
     ...(frames > 1 && !animated
       ? [
-          file.codec.format === 'tiff'
+          file.codec[sourceFacts]?.pageSizes
             ? change(
                 'FRAMES_DROPPED',
-                `The TIFF has ${count(frames)} pages. The output shows page ${frame + 1} ("frame" ${frame}).`,
+                `The file has ${count(frames)} pages. The output shows page ${frame + 1} ("frame" ${frame}).`,
               )
             : framesChange(frames, frame),
         ]

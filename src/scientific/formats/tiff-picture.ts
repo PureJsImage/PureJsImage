@@ -121,7 +121,7 @@ export async function tiffPicture(
         state.note = facts.displayNote
         const picture = Object.freeze({ ...document, [asPicture]: async () => tiffCodec })
         if (bridge) setTiffScientificDocumentBridge(picture, bridge)
-        return { ...opened, document: picture }
+        return { ...opened, document: picture, samplesArePicture: true }
       }
     } catch (error) {
       throwIfAborted(context.signal)

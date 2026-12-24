@@ -22,9 +22,9 @@ export interface Pictures {
 export function pictureAt(photo: Photo, dataset = 0): Photo {
   if (!dataset) return photo
   const { pictures } = photo.metadata
-  if (!pictures && photo.codec.format === 'tiff' && (photo.metadata.frames ?? 1) > 1)
+  if (!pictures && photo.codec[sourceFacts]?.pageSizes && (photo.metadata.frames ?? 1) > 1)
     throw invalidInput(
-      `Choose a TIFF page with "frame" from 0 to ${(photo.metadata.frames ?? 1) - 1}. Leave out "dataset".`,
+      `Choose a page with "frame" from 0 to ${(photo.metadata.frames ?? 1) - 1}. Leave out "dataset".`,
     )
   if (!pictures)
     throw invalidInput('This file holds one picture. Set "dataset" to 0 or leave it out.')

@@ -292,10 +292,7 @@ export function createSingleConvert<Source>(host: ConvertHost<Source>) {
           if (
             display &&
             recipes.every(selectsSamples) &&
-            !(
-              opened.document.reader.id === 'purejsimage/tiff' &&
-              recipes.some((r) => r.dataset === 0 && !needsValues(r))
-            )
+            !(opened.samplesArePicture && recipes.some((r) => r.dataset === 0 && !needsValues(r)))
           )
             return use({ session, stored: false })
           const { storedPicture } = await import('./stored-picture.ts')

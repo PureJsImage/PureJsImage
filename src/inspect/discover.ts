@@ -56,6 +56,8 @@ export type Opened =
       dng?: import('../scientific/formats/dng/header.ts').Dng['info']
       pdf?: import('../readers/pdf.ts').PdfSelection
       document: ScientificDocument | GeoRasterDocument
+      /** The stored samples of the first dataset are the picture. Each of them can also be read alone. */
+      samplesArePicture?: true
       /** TIFF Orientation tags other than 1, by dataset ID. */
       orientations?: ReadonlyMap<string, number>
     }
