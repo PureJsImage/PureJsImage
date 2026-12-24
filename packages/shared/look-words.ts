@@ -1,5 +1,11 @@
 import type { PdfPages } from 'purejsimage/pdf-pages'
-import type { Area } from './look-request.ts'
+
+export interface Area {
+  readonly x: number
+  readonly y: number
+  readonly width: number
+  readonly height: number
+}
 
 type Lines = Awaited<ReturnType<PdfPages['text']>>['lines']
 

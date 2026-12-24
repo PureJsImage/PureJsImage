@@ -1,3 +1,7 @@
+import type { Area } from './look-words.ts'
+
+export type { Area }
+
 /** What the model asks for. The hosts pass the arguments of a tool call as they came. */
 export interface LookRequest {
   readonly path: string
@@ -8,13 +12,6 @@ export interface LookRequest {
   readonly plane: Readonly<Record<string, string>>
   readonly zoom?: Area
   readonly range?: readonly [number, number]
-}
-
-export interface Area {
-  readonly x: number
-  readonly y: number
-  readonly width: number
-  readonly height: number
 }
 
 /** The part of the tool that every host shows to its model. Each word here is paid for in every request. */
