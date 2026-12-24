@@ -1,0 +1,195 @@
+import type { CommandHost } from '../cli/host.ts'
+import { ImageError, invalidInput, limitExceeded } from '../errors.ts'
+import { storeRoots } from '../inspect/collection.ts'
+import { isHttpInput } from '../inspect/flags.ts'
+import type { InspectionOptions } from '../inspect/types.ts'
+import { isDrawnPage } from '../picture.ts'
+import { Uint8ArraySink } from '../sink.ts'
+import { browserInput } from '../view/browser-input.ts'
+import { companionsIn } from './companions.ts'
+import type { CommandFiles, CommandOptions } from './types.ts'
+
+/** A file of the shell, in memory. */
+interface Opened extends Required<Pick<InspectionOptions, 'name'>> {
+  readonly bytes: Uint8Array
+  readonly companions?: InspectionOptions['companions']
+}
+
+const mib = 2 ** 20
+export const defaultOutputBytes = 64 * mib
+/** `-` is what was piped in, or what goes to the next command. */
+const pipe = '-'
+const shown = (value: number) => value.toLocaleString('en-US')
+
+/** The words of a system error, without the paths in it: `EROFS: read-only file system, open '/a'`. */
+function reasonOf(error: unknown) {
+  const [, reason] =
+    (error instanceof Error && /^E[A-Z0-9]+: ([^,'"/]+)/u.exec(error.message)) || []
+  return reason ? `: ${reason.trim()}` : ''
+}
+
+/** Name the file when the shell refuses it. An error of the library or a cancelled call stays. */
+async function named<T>(work: Promise<T>, what: string, signal: AbortSignal): Promise<T> {
+  try {
+    return await work
+  } catch (error) {
+    signal.throwIfAborted()
+    throw error instanceof ImageError ? error : invalidInput(`${what}${reasonOf(error)}.`)
+  }
+}
+
+const isPdf = (bytes: Uint8Array) =>
+  String.fromCharCode(...bytes.subarray(0, 1024)).includes('%PDF-')
+
+/**
+ * Commands on the files of a shell. `piped` gives what a command wrote to `-`, and `toPipe` tells
+ * if it was asked to.
+ */
+export function filesHost(
+  files: CommandFiles,
+  { stdin, limits = {}, fonts }: CommandOptions,
+  signal: AbortSignal,
+): { readonly host: CommandHost<Opened>; piped(): Uint8Array | undefined; toPipe(): boolean } {
+  const { maxOutputBytes = defaultOutputBytes, ...reading } = limits
+  const { maxInputBytes = 256 * mib } = reading
+  let piped: Uint8Array | undefined
+  let toPipe = false
+  const checkSize = (path: string, bytes: number) => {
+    if (bytes > maxInputBytes)
+      throw limitExceeded(
+        `"${path}" has ${shown(bytes)} bytes, and this shell opens files up to ${shown(maxInputBytes)} bytes.`,
+      )
+  }
+  const checkOutput = (bytes: number) => {
+    if (bytes > maxOutputBytes)
+      throw limitExceeded(
+        `The output is larger than ${shown(maxOutputBytes)} bytes, the most that this shell writes. Choose a smaller size, region or quality.`,
+      )
+  }
+  /** The files of the shell, with a size check and errors that name the path. */
+  const safe: CommandFiles = {
+    stat: (path) => named(files.stat(path), `"${path}" cannot be opened`, signal),
+    list: (path) => named(files.list(path), `"${path}" cannot be listed`, signal),
+    write: (path, data) => named(files.write(path, data), `"${path}" cannot be written`, signal),
+    async read(path) {
+      const info = await safe.stat(path)
+      if (info) checkSize(path, info.bytes)
+      signal.throwIfAborted()
+      const bytes = await named(files.read(path), `"${path}" cannot be read`, signal)
+      // The size can be unknown before, as for a file that is made on the first read.
+      checkSize(path, bytes.length)
+      return bytes
+    },
+  }
+  const nameOf = (path: string) => (path === pipe ? 'stdin' : path.slice(path.lastIndexOf('/') + 1))
+  const about = ({ name, companions }: Opened) => ({ name, ...(companions && { companions }) })
+
+  const host: CommandHost<Opened> = {
+    program: 'purejsimage',
+    nameOf,
+    async open(path) {
+      if (path === pipe) {
+        if (!stdin?.length)
+          throw invalidInput('Nothing was piped in. Use cat FILE | purejsimage COMMAND -.')
+        checkSize('-', stdin.length)
+        return { name: 'stdin', bytes: stdin }
+      }
+      if (isHttpInput(path))
+        throw invalidInput(
+          'This command does not use the network. Save the file first, and give its path.',
+        )
+      const info = await safe.stat(path)
+      if (!info) throw invalidInput(`There is no file at "${path}"`)
+      let main = path
+      if (info.folder) {
+        const base = path.endsWith('/') ? path : `${path}/`
+        const names = await safe.list(path)
+        const root = storeRoots.find((name) => names.includes(name))
+        if (!root)
+          throw invalidInput(`"${path}" is a folder, but not a Zarr store. Select one file.`)
+        main = base + root
+      }
+      const name = nameOf(main)
+      return {
+        name,
+        bytes: await safe.read(main),
+        companions: companionsIn(main.slice(0, main.length - name.length), name, safe),
+      }
+    },
+    async limits(path) {
+      if (path !== undefined)
+        throw invalidInput('There is no --limits here. The person who runs this shell sets them.')
+      return { ...reading, maxInputBytes }
+    },
+    isPdf: ({ name, bytes }) => /\.pdf$/iu.test(name) || isPdf(bytes),
+    inspect: async (file, options) =>
+      (await import('../inspect/index.ts')).inspect(file.bytes, { ...options, ...about(file) }),
+    async pages({ bytes }, { limits, signal }, choice) {
+      if (choice !== undefined && choice !== 'none')
+        throw invalidInput(
+          'There are no font folders here. Leave out --fonts, or use --fonts none for the built-in letters.',
+        )
+      return (await import('../pdf-pages/index.ts')).openPdfPages(bytes, {
+        ...(limits && { limits }),
+        ...(signal && { signal }),
+        ...(fonts && choice === undefined && { fonts }),
+      })
+    },
+    viewed(file) {
+      // Without the temporary files of a browser, because a command writes only to its shell.
+      const { resolve, platform } = browserInput(isDrawnPage(file) ? file : file.bytes)
+      const companions = isDrawnPage(file) ? undefined : file.companions
+      return {
+        platform,
+        resolve: (options) => resolve({ ...options, ...(companions && { companions }) }),
+      }
+    },
+    async convert(file, recipe, options) {
+      const { convert } = await import('../convert/index.ts')
+      return isDrawnPage(file)
+        ? convert(file, recipe, options)
+        : convert(file.bytes, recipe, { ...options, ...about(file) })
+    },
+    async convertTo(output, file, recipe, options) {
+      if (recipe.format === 'ome-zarr' && !/\.(?:zip|ozx)$/iu.test(output) && output !== pipe)
+        throw invalidInput('This shell writes one file. End the output name in .zarr.zip.')
+      const memory = new Uint8ArraySink()
+      let written = 0
+      const sink = {
+        async write(chunk: Uint8Array) {
+          written += chunk.length
+          checkOutput(written)
+          await memory.write(chunk)
+        },
+        patch: memory.patch.bind(memory),
+        close: memory.close.bind(memory),
+        abort: memory.abort.bind(memory),
+      }
+      const { convert } = await import('../convert/index.ts')
+      const facts = isDrawnPage(file)
+        ? await convert(file, recipe, { ...options, sink })
+        : await convert(file.bytes, recipe, { ...options, ...about(file), sink })
+      await host.write(output, memory.toUint8Array(), false, signal)
+      return facts
+    },
+    async present(path, data) {
+      if (path === pipe) {
+        toPipe = true
+        return 'nothing'
+      }
+      const info = await safe.stat(path)
+      if (!info) return 'nothing'
+      if (info.folder) throw invalidInput(`"${path}" is a folder. Choose a name for a new file.`)
+      if (info.bytes !== data?.length) return 'other'
+      const known = await safe.read(path)
+      return known.every((byte, at) => byte === data[at]) ? 'same' : 'other'
+    },
+    async write(path, data) {
+      checkOutput(data.length)
+      signal.throwIfAborted()
+      if (path === pipe) piped = data
+      else await safe.write(path, data)
+    },
+  }
+  return { host, piped: () => piped, toPipe: () => toPipe }
+}
