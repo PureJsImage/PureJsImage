@@ -28,8 +28,9 @@ function withOther(
   { id, path }: Other,
   other: Step,
 ): Step {
-  const { automatic, checks = [], notes, advice = [], counted = [] } = other
+  const { automatic, checks = [], notes, advice = [], counted = [], onceRead = [] } = other
   const steps = [at - 1, block, ...path, 'steps']
+  const placed = (note: string) => `In "${id}" of step ${at} (${block}): ${note}`
   return {
     ...step,
     automatic: [
@@ -41,7 +42,18 @@ function withOther(
       : {}),
     ...(checks.length ? { checks: [...(step.checks ?? []), ...checks] } : {}),
     ...(advice.length ? { advice: [...(step.advice ?? []), ...advice] } : {}),
-    notes: [...step.notes, ...notes.map((note) => `In "${id}" of step ${at} (${block}): ${note}`)],
+    notes: [...step.notes, ...notes.map(placed)],
+    ...(onceRead.length
+      ? {
+          onceRead: [
+            ...(step.onceRead ?? []),
+            ...onceRead.map((find) => () => {
+              const note = find()
+              return note && placed(note)
+            }),
+          ],
+        }
+      : {}),
   }
 }
 

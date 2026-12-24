@@ -21,7 +21,7 @@ import type { ScientificPalette } from '../scientific/palettes.ts'
 import { sampleDisplay } from '../scientific/sample-display.ts'
 import { hasAssociatedAlpha, straighten } from '../scientific/straight-alpha.ts'
 import type { ImageInput } from '../source.ts'
-import { selectedSamples } from './component.ts'
+import { readNotes, selectedSamples } from './component.ts'
 import { axisKey, unitField } from './describe.ts'
 import { discover } from './discover.ts'
 import { displayPicture } from './display-picture.ts'
@@ -559,7 +559,7 @@ async function nativePreview(
       image: fitPreview(image, bounds, native.previewSize, layout),
       selection: native.selection,
       display,
-      notes,
+      notes: [...notes, ...readNotes(native)],
     }
   }
   const sheet = options.contactSheet === true ? {} : options.contactSheet
@@ -586,6 +586,7 @@ async function nativePreview(
   const count = Math.min(selected.length, desired)
   const grid = sheetGrid(count, bounds.width, bounds.height, limit)
   const cells: PreviewPanel[] = []
+  const notes = new Set<string>()
   let work = 0
   for (let cell = 0; cell < count; cell++) {
     throwIfAborted(options.signal)
@@ -604,6 +605,7 @@ async function nativePreview(
       throw limitExceeded('Reduce the number of planes or choose a smaller region')
     try {
       const { image, display } = await scientificImage(session, library, native, options, layout)
+      for (const note of readNotes(native)) notes.add(note)
       const fitted =
         request.width < grid.bounds.width && request.height < grid.bounds.height
           ? image.resize({ ...grid.bounds, fit: 'inside', kernel: 'nearest' })
@@ -634,6 +636,7 @@ async function nativePreview(
   const image = library.fromRaw(grid.data, { ...bounds, format: 'rgb8', ownership: 'borrow' })
   return {
     image,
+    notes: [...notes],
     sheet: {
       normalization:
         options.range && options.range !== 'auto' ? ('shared' as const) : ('independent' as const),

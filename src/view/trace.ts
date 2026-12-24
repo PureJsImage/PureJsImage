@@ -10,6 +10,7 @@ import { absolute } from '../blocks/shared/window.ts'
 import { firstOf, type Request } from '../blocks/sources.ts'
 import {
   type Context,
+  foundOnceRead,
   given,
   imageBytes,
   ownValue,
@@ -212,6 +213,7 @@ export async function* traceOf(
       ...(histogram && read ? { histogram: barsOf(histogram, read.component.id) } : {}),
       notes: [
         ...made.notes.filter((note) => !before.notes.includes(note)),
+        ...foundOnceRead(made).filter((note) => !foundOnceRead(before).includes(note)),
         ...(made.planes && !step
           ? [
               `This is position 0 of ${made.planes.steps.length} along ${made.planes.axes.map((axis) => `"${axis}"`).join(' and ')}.`,
@@ -232,7 +234,7 @@ export async function* traceOf(
     const opened = { steps: [], ...(chosen ? { open: chosen } : {}) }
     const whole = await levelFor(opened, start, open)
     const source = whole.start(main, 1)
-    yield await report(0, source, { ...source, notes: [] }, begun)
+    yield await report(0, source, { ...source, notes: [], onceRead: [] }, begun)
     if (!steps.length) return
     step = 1
     begun = performance.now()

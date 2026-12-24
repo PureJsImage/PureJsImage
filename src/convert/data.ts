@@ -491,11 +491,15 @@ function sourceLines({ place, fit, request }: Job) {
   ]
 }
 
-function factsOf(job: Job, answer: Pick<Answer, 'exact' | 'steps' | 'notes'>, made: Made): Output {
+function factsOf(
+  job: Job,
+  answer: Pick<Answer, 'exact' | 'steps' | 'notes' | 'found'>,
+  made: Made,
+): Output {
   const { request, place, fit } = job
   const { mimeType, length, bytes, size, planes, output } = made
   const { width, height } = size
-  const changes = [...request.changes, ...place.changes, ...made.changes]
+  const changes = [...request.changes, ...place.changes, ...made.changes, ...answer.found]
   return {
     ...(bytes ? { bytes } : {}),
     mimeType,

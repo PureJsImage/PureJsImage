@@ -8,6 +8,7 @@ import { firstOf, type Opening, type Request } from '../blocks/sources.ts'
 import {
   type Context,
   cut,
+  foundOnceRead,
   given,
   type Range,
   type Step,
@@ -109,7 +110,9 @@ export interface ImageView extends PicturePlace {
   readonly pixelSize?: { readonly x: number; readonly y: number; readonly unit: string }
   /** Level 0 is full size. Each next level is half. Missing levels are filled in. */
   readonly levels: readonly ViewLevel[]
-  /** What was decided, as plain sentences. */
+  /**
+   * What was decided, as plain sentences. A note about the samples can appear after a tile was read.
+   */
   readonly notes: readonly string[]
   tile(at: TileRequest): Promise<ViewTile>
   /** Stop all work, and close the file and every temporary file. */
@@ -646,7 +649,9 @@ async function show(
     ...placeOf(result),
     ...(pixelSize ? { pixelSize } : {}),
     levels: Object.freeze(levels.map(({ facts }) => facts)),
-    notes: Object.freeze(notes),
+    get notes() {
+      return Object.freeze([...notes, ...foundOnceRead(result)])
+    },
     async tile(at: TileRequest) {
       const made = draw(at)
       running.add(made)

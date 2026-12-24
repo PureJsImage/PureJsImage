@@ -46,6 +46,12 @@ export const quantStep = (
   return step
 }
 
+/** What is found while blocks are decoded. */
+export interface Jpeg2000Findings {
+  /** A block lost bits of its samples. */
+  shortened: boolean
+}
+
 /** One step for each code block. */
 function* decodeBand(
   codestream: Uint8Array,
@@ -62,6 +68,7 @@ function* decodeBand(
   segmentationSymbols: boolean,
   verticalCausal: boolean,
   ht: HtDecoder | undefined,
+  findings: Jpeg2000Findings | undefined,
 ): Generator<undefined, void> {
   const bandWidth = band.x1 - band.x0
   const horizontalHigh = band.type === 'HL' || band.type === 'HH' ? 1 - (levelX0 & 1) : levelX0 & 1
@@ -128,7 +135,12 @@ function* decodeBand(
       resetContexts,
       segmentationSymbols,
       verticalCausal,
+      // One such block is enough.
+      ...(findings && !findings.shortened
+        ? { completePasses: 3 * (magnitudeBits - block.zeroBitPlanes) - 2 }
+        : {}),
     })
+    if (findings && decoded.shortened) findings.shortened = true
     let bandOffset = block.clippedX0 - band.x0 + (block.clippedY0 - band.y0) * bandWidth
     let coefficient = 0
     for (let y = 0; y < blockHeight; y += 1) {
@@ -172,6 +184,7 @@ function* reconstructComponent(
   specification: ComponentSpec,
   scaleDenominator: number,
   Ht: ParsedCodestream['Ht'],
+  findings: Jpeg2000Findings | undefined,
 ): Generator<undefined, ReconstructedComponent> {
   const component = tile.components[componentIndex]
   if (!component) throw invalidInput('JPEG 2000 tile component is missing')
@@ -225,6 +238,7 @@ function* reconstructComponent(
         component.style.segmentationSymbols,
         component.style.verticalCausal,
         ht,
+        findings,
       )
     }
     levels.push({ x0: resolution.x0, y0: resolution.y0, width, height, values })
@@ -336,6 +350,7 @@ export function* tileSteps(
   parsed: ParsedCodestream,
   tile: Tile,
   scaleDenominator: number,
+  findings?: Jpeg2000Findings,
 ): Generator<undefined, ReconstructedTile> {
   const components: ReconstructedComponent[] = []
   for (const [index, specification] of parsed.size.components.entries())
@@ -347,6 +362,7 @@ export function* tileSteps(
         specification,
         scaleDenominator,
         parsed.Ht,
+        findings,
       ),
     )
   if (tile.style.transformComponents) {
@@ -377,7 +393,8 @@ export const reconstructTile = (
   parsed: ParsedCodestream,
   tile: Tile,
   scaleDenominator: number,
-): ReconstructedTile => atOnce(tileSteps(codestream, parsed, tile, scaleDenominator))
+  findings?: Jpeg2000Findings,
+): ReconstructedTile => atOnce(tileSteps(codestream, parsed, tile, scaleDenominator, findings))
 
 const transformedColorAt = (
   parsed: ParsedCodestream,

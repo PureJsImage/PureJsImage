@@ -7,6 +7,8 @@ export interface Jpeg2000CodeBlockResult {
   readonly magnitude: Uint32Array
   readonly negative: Uint8Array
   readonly decodedBitPlanes: Uint8Array
+  /** Bits of the samples were cut off. Only known when `completePasses` is set. */
+  readonly shortened: boolean
 }
 
 const processed = 1
@@ -287,6 +289,14 @@ const cleanupPass = (
   }
 }
 
+/**
+ * The most passes that can be missing without a certain loss. GDCM and old versions of OpenJPEG
+ * leave out the last passes of a block when they need no bytes and bring no value closer, and a
+ * GDCM file misses 4 in one block. Six passes are two bit planes, so a coefficient is at most
+ * 3 away from its real value. More bit planes can change it a lot, and that is always reported.
+ */
+const mostIdlePasses = 6
+
 export const decodeJpeg2000CodeBlock = (options: {
   readonly data: Uint8Array
   readonly width: number
@@ -297,6 +307,8 @@ export const decodeJpeg2000CodeBlock = (options: {
   readonly resetContexts?: boolean
   readonly segmentationSymbols: boolean
   readonly verticalCausal?: boolean
+  /** The passes of a block with all its bits. Set it to learn if the block was `shortened`. */
+  readonly completePasses?: number
 }): Jpeg2000CodeBlockResult => {
   const {
     data,
@@ -308,6 +320,7 @@ export const decodeJpeg2000CodeBlock = (options: {
     resetContexts = false,
     verticalCausal = false,
     segmentationSymbols,
+    completePasses = 0,
   } = options
   if (width < 1 || height < 1 || width * height > 4096) {
     throw invalidInput(`JPEG 2000 code-block dimensions ${width}x${height} are invalid`)
@@ -324,47 +337,71 @@ export const decodeJpeg2000CodeBlock = (options: {
   let contexts = createJpeg2000Contexts()
   const decoder = new Jpeg2000MqDecoder(data)
 
-  let pass = 2
-  for (let index = 0; index < codingPasses; index += 1) {
-    if (pass === 0) {
-      propagationPass(
-        decoder,
-        contexts,
-        magnitude,
-        negative,
-        flags,
-        decoded,
-        width,
-        height,
-        contextsByBand[band],
-        verticalCausal,
-      )
-    } else if (pass === 1) {
-      refinementPass(decoder, contexts, magnitude, flags, decoded, width, height)
-    } else {
-      cleanupPass(
-        decoder,
-        contexts,
-        magnitude,
-        negative,
-        flags,
-        decoded,
-        width,
-        height,
-        contextsByBand[band],
-        verticalCausal,
-      )
-      if (segmentationSymbols) {
-        const symbol =
-          (decoder.read(contexts, uniformContext) << 3) |
-          (decoder.read(contexts, uniformContext) << 2) |
-          (decoder.read(contexts, uniformContext) << 1) |
-          decoder.read(contexts, uniformContext)
-        if (symbol !== 0x0a) throw invalidInput('JPEG 2000 segmentation symbol is invalid')
+  /** False when a cleanup pass does not end with its segmentation symbol. */
+  const decodePasses = (from: number, to: number): boolean => {
+    for (let index = from; index < to; index += 1) {
+      // The first pass is a cleanup.
+      const pass = (index + 2) % 3
+      if (pass === 0) {
+        propagationPass(
+          decoder,
+          contexts,
+          magnitude,
+          negative,
+          flags,
+          decoded,
+          width,
+          height,
+          contextsByBand[band],
+          verticalCausal,
+        )
+      } else if (pass === 1) {
+        refinementPass(decoder, contexts, magnitude, flags, decoded, width, height)
+      } else {
+        cleanupPass(
+          decoder,
+          contexts,
+          magnitude,
+          negative,
+          flags,
+          decoded,
+          width,
+          height,
+          contextsByBand[band],
+          verticalCausal,
+        )
+        if (segmentationSymbols) {
+          const symbol =
+            (decoder.read(contexts, uniformContext) << 3) |
+            (decoder.read(contexts, uniformContext) << 2) |
+            (decoder.read(contexts, uniformContext) << 1) |
+            decoder.read(contexts, uniformContext)
+          if (symbol !== 0x0a) return false
+        }
       }
+      if (resetContexts) contexts = createJpeg2000Contexts()
     }
-    if (resetContexts) contexts = createJpeg2000Contexts()
-    pass = (pass + 1) % 3
+    return true
   }
-  return { magnitude, negative, decodedBitPlanes: decoded }
+  if (!decodePasses(0, codingPasses)) throw invalidInput('JPEG 2000 segmentation symbol is invalid')
+
+  const block = { magnitude, negative, decodedBitPlanes: decoded, shortened: false }
+  if (codingPasses >= completePasses) return block
+  // A pass that had no sample to work on is no loss.
+  const planes = zeroBitPlanes + Math.ceil(completePasses / 3)
+  let open = 0
+  for (let index = 0; index < count; index += 1) if ((decoded[index] ?? 0) < planes) open++
+  if (!open) return block
+  if (completePasses - codingPasses > mostIdlePasses) return { ...block, shortened: true }
+  // The data still holds passes that need no bytes. Decode them, and compare with the middle of the
+  // possible values, which is what the caller uses. Where bits were cut off, other values come out.
+  const values = { ...block, magnitude: magnitude.slice(), decodedBitPlanes: decoded.slice() }
+  if (!decodePasses(codingPasses, completePasses)) return { ...values, shortened: true }
+  for (let index = 0; index < count; index += 1) {
+    const known = values.magnitude[index] ?? 0
+    const missing = planes - (values.decodedBitPlanes[index] ?? 0)
+    const middle = known && missing > 0 ? (2 * known + 1) * 2 ** (missing - 1) : known
+    if (middle !== magnitude[index]) return { ...values, shortened: true }
+  }
+  return values
 }

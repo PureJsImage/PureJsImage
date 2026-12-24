@@ -316,6 +316,8 @@ export const decodeDicomJpeg2000Frame = (
   encoded: Uint8Array,
   description: DicomPixelDescription,
   limits: Readonly<DicomLimits>,
+  /** Called when a frame of a lossless transfer syntax lost bits of its samples. */
+  onShortened?: () => void,
 ): Uint8Array => {
   const ht = description.encoding.startsWith('htj2k')
   const decoded = decodeJpeg2000NativeFrame(encoded, {
@@ -328,6 +330,7 @@ export const decodeDicomJpeg2000Frame = (
       : {}),
     ...jpegLimits(limits),
     allowTrailingBytes: true,
+    findShortened: description.encoding === 'jpeg2000-lossless',
     Ht: HtDecoder,
   })
   requireDicomJpeg2000Padding(encoded, decoded.consumedBytes)
@@ -348,8 +351,8 @@ export const decodeDicomJpeg2000Frame = (
     if (!decoded.unquantized) {
       throw invalidInput('DICOM JPEG 2000 Lossless transfer syntax contains a quantized codestream')
     }
-    // GDCM leaves out the last coding passes of lossless files when they hold only zeros. A file
-    // that lost bits looks the same. pydicom and other readers open both.
+    // Files that were made smaller after all exist, and pydicom and other readers open them.
+    if (decoded.shortened) onShortened?.()
     if (!decoded.bitPreserving && description.encoding !== 'jpeg2000-lossless') {
       throw invalidInput(
         'DICOM HTJ2K Lossless transfer syntax contains a rate-truncated codestream',

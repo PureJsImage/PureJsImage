@@ -70,6 +70,8 @@ export interface Jpeg2000NativeFrame {
   readonly reversibleTransform: boolean
   readonly unquantized: boolean
   readonly bitPreserving: boolean
+  /** Bits of the samples were cut off. Only known when `findShortened` is set. */
+  readonly shortened: boolean
   /** Interleaved when there are three components. */
   readonly samplesLittleEndian: Uint8Array
   readonly consumedBytes: number
@@ -98,6 +100,8 @@ const checkLayout = (size: SizeMarker, layout: Jpeg2000GrayLayout): void => {
 export type Jpeg2000NativeOptions = Readonly<
   ImageLimitOptions & {
     readonly allowTrailingBytes?: boolean
+    /** Look for bits that are missing in a codestream without quantization. */
+    readonly findShortened?: boolean
     /**
      * Error message for codestreams without complete reversible unquantized coding. When set,
      * the check runs before packets are parsed or tiles are reconstructed.
@@ -235,8 +239,11 @@ export const decodeJpeg2000NativeFrame = (
   }
   const bytesPerSample = specification.precision <= 8 ? 1 : 2
   const samples = new Uint8Array(width * height * components * bytesPerSample)
+  const findings = { shortened: false }
+  // A complete codestream needs no closer look.
+  const looked = options.findShortened && !qualification.bitPreserving ? findings : undefined
   for (const tile of parsed.tiles) {
-    const rendered = reconstructTile(codestream, parsed, tile, 1)
+    const rendered = reconstructTile(codestream, parsed, tile, 1, looked)
     const component = rendered.components[0]
     if (component === undefined)
       throw invalidInput('JPEG 2000 reconstructed gray component is missing')
@@ -272,6 +279,7 @@ export const decodeJpeg2000NativeFrame = (
     reversibleTransform: qualification.reversibleTransform,
     unquantized: qualification.unquantized,
     bitPreserving: qualification.bitPreserving,
+    shortened: findings.shortened,
     samplesLittleEndian: samples,
     consumedBytes: parsed.endOffset,
   })

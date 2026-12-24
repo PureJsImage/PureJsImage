@@ -144,6 +144,8 @@ export interface Step {
   readonly others?: readonly OtherAxis[]
   /** Plain sentences for the report. */
   readonly notes: readonly string[]
+  /** Sentences about the file that only decoding shows. Call them after the samples were read. */
+  readonly onceRead?: readonly (() => string | undefined)[]
   /** What a careful person would check. The report shows one of each kind. */
   readonly advice?: readonly Advice[]
 }
@@ -466,6 +468,11 @@ export function cut(context: Context, step: Step, key: string, area: Area): Step
       : {}),
   }
 }
+
+/** What was found while the samples of a step were read, each sentence once. */
+export const foundOnceRead = ({ onceRead = [] }: Pick<Step, 'onceRead'>): string[] => [
+  ...new Set(onceRead.flatMap((find) => find() ?? [])),
+]
 
 /** True when one pixel of a step is one full-resolution pixel. */
 export const isExact = ({ layout }: Step) =>

@@ -5,7 +5,7 @@ import { checkedOpen, inputOf, type OpenOptions } from '../blocks/entry.ts'
 import { northFirst } from '../blocks/shared/turn.ts'
 import { count } from '../blocks/shared/words.ts'
 import { planeChoice, usesCodec } from '../blocks/source.ts'
-import type { Range, Step } from '../blocks/step.ts'
+import { foundOnceRead, type Range, type Step } from '../blocks/step.ts'
 import type { Area, ImageKind } from '../engine/types.ts'
 import { ImageError, invalidInput, limitExceeded } from '../errors.ts'
 import type { FormatPlatform } from '../inspect/formats.ts'
@@ -318,6 +318,7 @@ export class Viewer {
   readonly #window: Step['window']
   /** How a view gets its range when none was measured or given. */
   readonly #natural: ViewSettings['range']
+  readonly #onceRead: Pick<Step, 'onceRead'>
   /** Set when the decoder gives any part of the image at the size of a picture. */
   readonly #photo: boolean
   readonly #kind: ImageKind
@@ -351,6 +352,7 @@ export class Viewer {
     this.#window = range ? undefined : step.window
     this.#usual = range === 'auto' ? undefined : (this.#window?.range ?? usualRange(step))
     this.#natural = range === 'auto' ? range : naturalRange(step)
+    this.#onceRead = step
     this.#photo = decodesParts(step)
     this.#whole = whole
     this.#range = range === 'auto' ? undefined : range
@@ -623,7 +625,11 @@ export class Viewer {
       : ''
     const window = this.#window ? ` ${this.#window.text}` : ''
     const missing = holes ? ' Samples that are missing in the file are black too.' : ''
-    return [small + cut + window + missing + this.#dark(seen), ...this.#others].join(' ')
+    return [
+      small + cut + window + missing + this.#dark(seen),
+      ...foundOnceRead(this.#onceRead),
+      ...this.#others,
+    ].join(' ')
   }
 
   /** All parts at full size. */

@@ -34,18 +34,19 @@ export interface DisplayWindow {
   readonly text: string
 }
 
-/**
- * What a reader knows about the display of a dataset: the range of each color, a sentence about
- * how it scaled the samples, the colors of a palette, and the window that a file has for a plane.
- */
-export const sampleDisplay = new WeakMap<
-  NormalizedScientificDatasetDescriptor,
-  {
-    ranges?: readonly (readonly [number, number])[]
-    note?: string
-    colorTable?: ColorTable
-    window?: (
-      fixedIndices: readonly { readonly axisId: string; readonly index: number }[],
-    ) => DisplayWindow | undefined
-  }
->()
+type Positions = readonly { readonly axisId: string; readonly index: number }[]
+
+/** What a reader knows about the samples of a dataset and their display. */
+export interface SampleDisplay {
+  /** The range of each color. */
+  readonly ranges?: readonly (readonly [number, number])[]
+  /** A sentence about how the reader scaled the samples. */
+  readonly note?: string
+  readonly colorTable?: ColorTable
+  /** The window that the file has for a plane. */
+  readonly window?: (fixedIndices: Positions) => DisplayWindow | undefined
+  /** A sentence about a plane that only decoding shows. Ask for it after the samples were read. */
+  readonly onceRead?: (fixedIndices: Positions) => string | undefined
+}
+
+export const sampleDisplay = new WeakMap<NormalizedScientificDatasetDescriptor, SampleDisplay>()
