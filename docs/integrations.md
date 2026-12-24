@@ -71,8 +71,8 @@ The hosts were measured on December 24, 2026 with PureJsImage 0.30.0 from npm an
 
 | Package | Tested host | Workspace tests | Tarball bytes | Installed bytes |
 | --- | --- | ---: | ---: | ---: |
-| [Pi](../packages/pi/) | Pi 1.11.0 | 2 | 22,326 | 68,980 |
-| [AI SDK](../packages/ai-sdk/) | AI SDK 7.1.20, and 7.0.0 by hand | 15 | 23,543 | 74,362 |
+| [Pi](../packages/pi/) | Pi 1.11.0 | 2 | 22,330 | 68,986 |
+| [AI SDK](../packages/ai-sdk/) | AI SDK 7.1.20, and 7.0.0 by hand | 15 | 23,546 | 74,368 |
 
 The Pi test installs the package with `pi install` in an empty home and starts the real program with
 `PI_OFFLINE=1`. A server in the test takes the place of the model. The test reads the first request and looks for
