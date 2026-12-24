@@ -1,0 +1,51 @@
+docs/find-copies.md
+  s_2e5ebeda0985de::t_2553b738edb672 101,164-165,179-181,201
+docs/locate.md
+  s_2e5ebeda0985de::t_bed52a04dd0d74 32,37,58,60-63
+src/copies/closer.ts
+  s_2e5ebeda0985de::t_1e1ace3ef98c45 107-111
+src/copies/patch.ts
+  s_2e5ebeda0985de::t_cf1f8417797a2e 1,166-169,171-178,306
+src/copies/question.ts
+  s_2e5ebeda0985de::t_b3d26adf6d0134 18,309
+src/copies/search.ts
+  s_2e5ebeda0985de::t_b9d07ff71c0cac 73-80,93,103,112-113,115,119,418-423
+src/copies/types.ts
+  s_2e5ebeda0985de::t_cb5bd49c7b1441 77-80
+src/locate/elsewhere.ts
+  s_2e5ebeda0985de::t_d3336a883fd8c0 1-412
+src/locate/fit.ts
+  s_2e5ebeda0985de::t_d1a4918cf34fbf 32-45,74-75,83-96,131-132,345-390,409-412
+src/locate/input.ts
+  s_2e5ebeda0985de::t_7e3bf5c206bca4 13,15-24,162-164,166,186-191
+src/locate/isolated.ts
+  s_2e5ebeda0985de::t_a5ef746caea04a 1,3,94-95,148-156,159-168
+src/locate/large.ts
+  s_2e5ebeda0985de::t_b520da0115517c 9,11,13,66,76-78,81,83,87-93,95-96
+src/locate/match.ts
+  s_2e5ebeda0985de::t_128510b2d7ea50 3,162-170,176,179,195-202,204,238,245,271,276-280,283-287,289,295,297,300-309
+src/locate/sheet.ts
+  s_2e5ebeda0985de::t_8f555f915d80b3 4,20,36,58
+tests/copies.test.ts
+  s_2e5ebeda0985de::t_604a67bd27a2f1 5,21,82-109,171-172,174,188
+tests/helpers/facade.ts
+  s_2e5ebeda0985de::t_1f89953155fdfb 1-22
+tests/locate.test.ts
+  s_2e5ebeda0985de::t_299633aded254d 7,161-164,168-248
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "bc753764694d31c0fe625218bacecc07c11b7cf0",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
