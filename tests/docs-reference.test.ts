@@ -282,7 +282,8 @@ describe('documentation index', () => {
   it('takes the current version from package.json instead of repeating it', () => {
     const repeated = globSync(
       ['README.md', 'npm/*.md', 'docs/**/*.md', 'docs-astro/src/**/*.{astro,ts,txt}'],
-      { exclude: ['**/node_modules/**'] },
+      // An offline install needs the version with its hash. sandbox-install.test.ts compares them.
+      { exclude: ['**/node_modules/**', 'docs/offline-install.md'] },
     ).filter((path) => {
       const text = readFileSync(path, 'utf8')
       return [

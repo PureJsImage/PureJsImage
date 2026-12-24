@@ -1,0 +1,146 @@
+---
+import claudeCode from '../../../../sandboxes/claude-code/setup.sh?raw'
+import codexCloud from '../../../../sandboxes/codex-cloud/setup.sh?raw'
+import devContainer from '../../../../sandboxes/dev-container/devcontainer.json?raw'
+import docker from '../../../../sandboxes/docker/Dockerfile?raw'
+import e2b from '../../../../sandboxes/e2b/template.ts?raw'
+import copilot from '../../../../sandboxes/github-copilot/copilot-setup-steps.yml?raw'
+import install from '../../../../sandboxes/install.sh?raw'
+import installUrl from '../../../../sandboxes/install.sh?url&no-inline'
+import RecipeCode from '../../components/RecipeCode.astro'
+import SiteLayout from '../../layouts/SiteLayout.astro'
+
+const [, version, hash] = /^version=(.+)\nintegrity=sha512-(.+)$/m.exec(install) ?? []
+if (!version || !hash) throw new Error('sandboxes/install.sh has no version and integrity')
+const file = `purejsimage-${version}.tgz`
+const recipe = `npm pack purejsimage@${version} --loglevel=error
+echo "${Buffer.from(hash, 'base64').toString('hex')}  ${file}" | sha512sum --check
+npm install --global --prefix /usr/local --engine-strict --ignore-scripts ./${file}`
+const check = `purejsimage --version
+purejsimage inspect photo.jpg
+sh install.sh --check --project .`
+const folder = 'https://github.com/PureJsImage/PureJsImage/tree/main/sandboxes'
+---
+<SiteLayout
+  title="Install PureJsImage in an agent sandbox without a network"
+  description="Put the purejsimage command into a Docker image, dev container, Claude Code, Codex, Copilot, E2B or Daytona sandbox. Check the hash, then work offline."
+  canonical="https://purejsimage.com/guides/offline-install/"
+  current="guides/"
+>
+  <main id="main">
+    <header class="page-hero"><div class="container">
+      <p class="eyebrow"><a href="/guides/">Guides</a> · Agent sandboxes</p>
+      <h1>Install PureJsImage in an agent sandbox</h1>
+      <p class="page-lede">Coding agents often work in a shell without a network. Add the command and the library while the image is built, so that the agent can use them later.</p>
+    </div></header>
+    <div class="container docs-layout">
+      <nav class="side-nav" aria-label="Offline install"><div class="nav-group">
+        <strong>On this page</strong>
+        <a href="#script">Use install.sh</a>
+        <a href="#hosts">Files for each host</a>
+        <a href="#check">Check the agent’s shell</a>
+        <a href="#size">Size, time and memory</a>
+      </div></nav>
+      <article class="content">
+        <section class="quick-answer" aria-labelledby="quick-answer-title">
+          <h2 id="quick-answer-title">Quick Answer</h2>
+          <p>Run these commands as root while the network is on, in your image build or setup step. Node.js 22 or newer must be there.</p>
+          <RecipeCode id="offline-recipe" label="Terminal" code={recipe} />
+          <p>The version is fixed, the hash is checked before the install, and no package script runs. Later, <code>purejsimage inspect photo.jpg</code> works for every user and without a network.</p>
+          <p>If your <code>package.json</code> already lists <code>purejsimage</code>, run <code>npm ci --ignore-scripts</code> in the setup step. You need nothing else.</p>
+        </section>
+
+        <section id="script">
+          <h2>Use install.sh in your own image</h2>
+          <p><a href={installUrl} download="install.sh">Download install.sh</a>, copy it into your image and run <code>sh install.sh</code> as root. It checks the Node.js version and the hash, installs the package and converts a small picture to test it. A second run changes nothing.</p>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Option</th><th>What it does</th></tr></thead>
+            <tbody>
+              <tr><td><code>--project DIR</code></td><td>Lets the code in <code>DIR</code> import <code>purejsimage</code>. It adds links to <code>DIR/node_modules</code>. The lock file stays as it is.</td></tr>
+              <tr><td><code>--check</code></td><td>Tests an install and changes nothing.</td></tr>
+              <tr><td><code>--tarball FILE</code></td><td>Installs from a file on disk. No network is needed.</td></tr>
+              <tr><td><code>--prefix DIR</code></td><td>Installs into another folder. The default is <code>/usr/local</code> for root and <code>~/.local</code> for other users.</td></tr>
+            </tbody>
+          </table></div>
+          <p>See the <a href="https://github.com/PureJsImage/PureJsImage/blob/main/docs/offline-install.md#use-installsh">full list of options</a> to install another version or to add a line for agents to your <code>AGENTS.md</code>. The script never edits that file unless you ask.</p>
+          <details>
+            <summary>Read the script before you run it</summary>
+            <RecipeCode id="offline-install" label="install.sh" code={install} />
+          </details>
+        </section>
+
+        <section id="hosts">
+          <h2>Copy the file for your host</h2>
+          <p>None of these hosts comes with PureJsImage. You add it to your own environment. We read their pages on December 24, 2026.</p>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Host</th><th>Node.js there</th><th>What we tested</th><th>Not tested</th></tr></thead>
+            <tbody>
+              <tr><td><a href="https://containers.dev/implementors/features/">Dev Containers</a></td><td>22.23.5 in the <code>javascript-node:22</code> image</td><td>The script of the Feature</td><td>No container was built.</td></tr>
+              <tr><td>Docker</td><td>22.24.0 in the image we chose</td><td>The script that the Dockerfile runs</td><td>The image was not built.</td></tr>
+              <tr><td><a href="https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/customize-cloud-agent/customize-the-agent-environment">GitHub Copilot cloud agent</a></td><td>22.23.5 on the runner. The file selects 24.</td><td>The commands of the install step</td><td>Not run on GitHub</td></tr>
+              <tr><td><a href="https://code.claude.com/docs/en/cloud-environments">Claude Code on the web</a></td><td>22</td><td>The setup script</td><td>Not run in a cloud session</td></tr>
+              <tr><td><a href="https://learn.chatgpt.com/docs/environments/cloud-environment">Codex cloud</a></td><td>22 by default</td><td>The setup script</td><td>Not run in a Codex environment</td></tr>
+              <tr><td><a href="https://www.daytona.io/docs/snapshots/">Daytona</a></td><td>24.22.1 in <code>daytonaio/sandbox:0.11.0</code></td><td>The script that the Dockerfile runs</td><td>No snapshot was made.</td></tr>
+              <tr><td><a href="https://docs.e2b.dev/template/quickstart">E2B</a></td><td>20.9.0 in the default image, which is too old. The template uses 22.</td><td>The types and the Dockerfile that the E2B SDK makes</td><td>No template was built.</td></tr>
+            </tbody>
+          </table></div>
+          <p>We ran the scripts on our own Linux machine in a separate file system. One user installed the package. Another user without a network then inspected and converted a photo, drew a PDF page and imported the library.</p>
+          <details>
+            <summary>Dockerfile</summary>
+            <RecipeCode id="offline-docker" label="Dockerfile" code={docker} />
+          </details>
+          <details>
+            <summary>Dev Containers</summary>
+            <p>Copy the <a href={`${folder}/dev-container/purejsimage`}>purejsimage folder</a> to <code>.devcontainer/purejsimage</code>.</p>
+            <RecipeCode id="offline-dev-container" label=".devcontainer/devcontainer.json" code={devContainer} />
+          </details>
+          <details>
+            <summary>GitHub Copilot cloud agent</summary>
+            <RecipeCode id="offline-copilot" label=".github/workflows/copilot-setup-steps.yml" code={copilot} />
+          </details>
+          <details>
+            <summary>Claude Code on the web</summary>
+            <RecipeCode id="offline-claude-code" label="Setup script" code={claudeCode} />
+          </details>
+          <details>
+            <summary>Codex cloud</summary>
+            <RecipeCode id="offline-codex" label="Setup script" code={codexCloud} />
+          </details>
+          <details>
+            <summary>E2B</summary>
+            <RecipeCode id="offline-e2b" label="template.ts" code={e2b} />
+          </details>
+          <p>The <a href={`${folder}/daytona`}>Daytona Dockerfile</a> and all other files are in the <a href={folder}>sandboxes folder</a> on GitHub.</p>
+        </section>
+
+        <section id="check">
+          <h2>Check the agent’s shell</h2>
+          <p>Run this as the user of the agent, with the network off.</p>
+          <RecipeCode id="offline-check" label="Terminal" code={check} />
+          <ul>
+            <li><strong>The command is not found.</strong> Add <code>/usr/local/bin</code> to the <code>PATH</code> of this user.</li>
+            <li><strong><code>npx purejsimage</code> waits for the network.</strong> npx looks in the project and in the global folder of npm. Use <code>purejsimage</code> without <code>npx</code>.</li>
+            <li><strong>Your code cannot import the library.</strong> Run <code>sh install.sh --project .</code>. Run it again after <code>npm install</code> or <code>npm ci</code>, because npm removes the links.</li>
+            <li><strong>Node.js is under <code>/root/.nvm</code>.</strong> Other users cannot enter that folder. Install Node.js in <code>/usr/local</code>.</li>
+          </ul>
+        </section>
+
+        <section id="size">
+          <h2>Size, time and memory</h2>
+          <p>We measured this on December 24, 2026 with Node.js 22.21.1 on Linux x64. The machine was busy with other work.</p>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Step</th><th>Result</th></tr></thead>
+            <tbody>
+              <tr><td>Download</td><td>6.0 MB in one file</td></tr>
+              <tr><td>Installed</td><td>23.0 MB in 3,493 files</td></tr>
+              <tr><td><code>install.sh</code> with the download</td><td>4.6 to 6.6 s, up to 205 MB of memory</td></tr>
+              <tr><td>First <code>inspect</code> of a JPEG</td><td>0.08 to 0.14 s, 61 MB</td></tr>
+              <tr><td><code>convert</code> of a JPEG to 480 pixels</td><td>0.28 to 0.35 s, 88 MB</td></tr>
+              <tr><td><code>view</code> of a PDF page</td><td>0.84 to 0.89 s, 160 MB</td></tr>
+            </tbody>
+          </table></div>
+        </section>
+      </article>
+    </div>
+  </main>
+</SiteLayout>

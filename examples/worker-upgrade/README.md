@@ -1,7 +1,7 @@
 # Test a PureJsImage upgrade in a Cloudflare Worker
 
 Try progressive JPEG thumbnails, indexed PNG recovery and transparent WebP
-with PureJsImage 0.22.0. Miniflare runs the Workers locally in workerd.
+with PureJsImage 0.30.0. Miniflare runs the Workers locally in workerd.
 Sharp creates the test inputs and checks the results outside the Worker.
 You can run the tests without a Cloudflare account.
 
@@ -27,13 +27,15 @@ Only that command uses the [source aliases](checkout/tsconfig.source.json).
 
 [worker.ts](checkout/worker.ts) turns an 8000 × 6000 progressive JPEG with
 EXIF orientation 6 into a 1500 × 2000 upright preview. The resize permits
-quarter-scale decoding. The JPEG decoder still keeps compact coefficients
+half-scale decoding. The JPEG decoder still keeps compact coefficients
 for the whole photo. [The test](checkout/check.ts) checks every output pixel
 with Sharp, including which half of the rotated image is dark.
 
-For this input without an ICC profile, `explainImage()` planned 41,529,720
-bytes. `encodeWithBudget()` accepted a 64 MiB working limit and rejected
-16 MiB. The input and the output sink each have a separate 2 MiB limit.
+For this input without an ICC profile, `explainImage()` planned 68,918,932
+bytes. `encodeWithBudget()` accepted an 80 MiB working limit and rejected
+16 MiB. Version 0.22.0 needed 41,529,720 bytes for this photo. Newer versions
+can decode 4:2:0 JPEGs at twice the size to keep more color detail.
+The input and the output sink each have a separate 2 MiB limit.
 Preserving an ICC profile falls outside the memory planner. The test uses
 `keepIcc()` separately and checks the profile bytes.
 

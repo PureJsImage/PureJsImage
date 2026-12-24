@@ -1,4 +1,5 @@
 ---
+import denoConfig from '../../../../examples/deno-supabase/deno.json'
 import handler from '../../../../examples/deno-supabase/handler.ts?raw'
 import entry from '../../../../examples/deno-supabase/index.ts?raw'
 import previews from '../../../../examples/deno-supabase/previews.ts?raw'
@@ -14,9 +15,7 @@ deno task check
 deno task test
 deno task sample`
 
-const imports = `{
-  "imports": { "purejsimage": "npm:purejsimage@0.22.0" }
-}`
+const imports = JSON.stringify({ imports: denoConfig.imports }, null, 2)
 
 const upload = `PHOTO_ID=$(deno eval 'console.log(crypto.randomUUID())')
 curl -fsS -X POST -H "apikey: $PUBLISHABLE_KEY" \\
@@ -57,15 +56,15 @@ curl -fsS -X POST -H "apikey: $PUBLISHABLE_KEY" \\
 
         <section id="run">
           <h2>Try it in Deno</h2>
-          <p>Start with Git and Deno 2.9.9 in an empty folder. The <a href="https://github.com/PureJsImage/PureJsImage/tree/main/examples/deno-supabase">example</a> uses PureJsImage 0.22.0 from npm. The tests run local versions of the Auth and Storage endpoints with fake credentials. You can run them without a Supabase account or FFI permission.</p>
+          <p>Start with Git and Deno 2.9.9 in an empty folder. The <a href="https://github.com/PureJsImage/PureJsImage/tree/main/examples/deno-supabase">example</a> uses PureJsImage 0.30.0 from npm. The tests run local versions of the Auth and Storage endpoints with fake credentials. You can run them without a Supabase account or FFI permission.</p>
           <RecipeCode id="deno-setup" label="Terminal" code={setup} />
           <p>Open <code>.output/thumb.jpg</code> and <code>.output/web.jpg</code>. Here are the results from our <a href="/assets/readme/whole-slide-viewer.jpg">1400 × 864 sample photo</a> in Deno.</p>
           <div class="table-wrap"><table>
             <thead><tr><th scope="col">File</th><th scope="col">Pixels</th><th scope="col">Bytes</th></tr></thead>
             <tbody>
               <tr><td>original.jpg</td><td>1400 × 864</td><td>231,879</td></tr>
-              <tr><td>thumb.jpg</td><td>256 × 158</td><td>11,895</td></tr>
-              <tr><td>web.jpg</td><td>1280 × 790</td><td>223,303</td></tr>
+              <tr><td>thumb.jpg</td><td>256 × 158</td><td>11,759</td></tr>
+              <tr><td>web.jpg</td><td>1280 × 790</td><td>223,079</td></tr>
             </tbody>
           </table></div>
         </section>
@@ -76,7 +75,7 @@ curl -fsS -X POST -H "apikey: $PUBLISHABLE_KEY" \\
           <RecipeCode id="deno-config" label="deno.json" code={imports} />
           <p>Use <code>purejsimage/browser</code> to open the JPEG in Deno. <code>autoOrient()</code> turns the photo upright before <code>variants()</code> makes the previews. Each output keeps the original proportions. Use the original at article size if you get only a thumbnail.</p>
           <RecipeCode id="deno-sizes" label="previews.ts" code={previews} />
-          <p>The <a href="/fixtures/exif/orientation-6.jpg">rotated test image</a> produced a single upright 256 × 171 JPEG of 6,783 bytes. See <a href="/blog/sideways-phone-photos/">how EXIF orientation changes a photo’s display size</a>.</p>
+          <p>The <a href="/fixtures/exif/orientation-6.jpg">rotated test image</a> produced a single upright 256 × 171 JPEG of 6,776 bytes. See <a href="/blog/sideways-phone-photos/">how EXIF orientation changes a photo’s display size</a>.</p>
         </section>
 
         <section id="storage">

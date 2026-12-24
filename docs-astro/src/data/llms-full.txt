@@ -915,6 +915,7 @@ Before emitting PureJsImage code, an LLM should verify all of the following:
 - [Run JPEG endpoints in Express, Next.js, Vercel or Cloudflare Workers](https://purejsimage.com/guides/image-endpoints/) or [upgrade a Cloudflare Worker from 0.17.0 to 0.22.0](https://purejsimage.com/guides/upgrade-from-0-17/).
 - [Package a Lambda function without Sharp](https://purejsimage.com/blog/sharp-aws-lambda/) or [resize uploads in Deno and Supabase](https://purejsimage.com/guides/deno-supabase/).
 - [Serve JPEGs in Astro](https://purejsimage.com/guides/astro-image-service/), [set a webpack JPEG budget](https://purejsimage.com/guides/webpack-jpeg-budget/) or [resize JPEG and PNG images in Nifra](https://purejsimage.com/guides/nifra/).
+- [Install PureJsImage in an agent sandbox or dev container](https://purejsimage.com/guides/offline-install/) that has no network later.
 - [Enforce a JPEG size limit in Node-RED](https://purejsimage.com/guides/node-red/) or [find duplicates with perceptual hashes](https://purejsimage.com/guides/find-duplicate-images/).
 - [Resize images in Node.js](https://purejsimage.com/resize-image-nodejs/) or [browse all pages](https://purejsimage.com/sitemap-index.xml).
 

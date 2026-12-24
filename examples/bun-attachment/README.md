@@ -37,5 +37,5 @@ The test builds a fresh executable in a temporary directory, runs it there
 and decodes the output with Sharp. It also tries a 500-byte limit, a broken
 JPEG and a negative limit. It removes the temporary directory after the run.
 
-On Linux x64 with Bun 1.4.0, the executable was 83,059,912 bytes. The sample
-produced a 640 × 395 JPEG of 87,677 bytes under the 100,000-byte limit.
+On Linux x64 with Bun 1.4.0, the executable was 83,117,256 bytes. The sample
+produced a 640 × 395 JPEG of 87,611 bytes under the 100,000-byte limit.

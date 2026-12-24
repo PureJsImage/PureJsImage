@@ -13,6 +13,13 @@ All notable changes to PureJsImage are documented in this file.
 - Let agents look at TIFF, PDF, PSD and scientific files with [@purejsimage/pi](packages/pi/README.md) for the Pi coding agent and
   [@purejsimage/ai-sdk](packages/ai-sdk/README.md) for the Vercel AI SDK. Each package installs separately. The core still has
   no dependencies.
+- [Install PureJsImage in an agent sandbox](docs/offline-install.md) that has no network later. A script checks the version and
+  the hash, and there are files for Docker, Dev Containers, Copilot, Claude Code, Codex, Daytona and E2B.
+
+### Changed
+
+- The [examples](examples) use version 0.30.0. In Vite, a Web Worker that imports PureJsImage needs `worker: { format: 'es' }` for
+  `vite build`. The [React example](examples/react-upload/vite.config.ts) shows the settings.
 
 ### Fixed
 
