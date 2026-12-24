@@ -168,6 +168,7 @@
         "tests/imazen-corpus-harness.test.ts",
         "tests/tiff-competitor-harness.test.ts",
         "tests/scientific-render.test.ts",
+        "tests/tiff-scans.test.ts",
         "tests/scientific-tiff-reader.test.ts",
         "tests/scientific-tiff-jpeg.test.ts",
         "tests/tiff-cog.test.ts",
@@ -1061,6 +1062,7 @@
       "directRangeReads": true,
       "evidence": [
         "tests/support/programs/file-facts.ts",
+        "tests/tiff-scans.test.ts",
         "tests/scientific-tiff-reader.test.ts",
         "tests/scientific-tiff-jpeg.test.ts",
         "tests/tiff-cog.test.ts",
@@ -1341,6 +1343,8 @@
       "evidence": [
         "tests/scientific-dicom-reader.test.ts",
         "tests/scientific-dicom-values.test.ts",
+        "tests/scientific-dicom-color.test.ts",
+        "tests/scientific-dicom-display.test.ts",
         "browser-tests/compatibility.pw.ts",
         "tests/dicom-presentation.test.ts",
         "tests/dicom-rle.test.ts",
