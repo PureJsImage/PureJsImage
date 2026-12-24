@@ -174,5 +174,5 @@ export const misses: readonly string[] = [
   'Two pixel sizes in one microscope file: one agent did not use PureJsImage, took one of the sizes and did not say that they disagree.',
   'Find, compare and read pictures, first try: two agents did not open PureJsImage, wrote their own search and ran out of time.',
   'Two other agents had the right copies from PureJsImage after half a minute. They then searched again for each of the other files until the time was over. The guide in the package now says that this is not needed.',
-  'Three agents had found every picture that was there. They ran out of time while they looked for one more that is in none of the files.',
+  'Three agents had found every picture that was there. They ran out of time while they looked for one more that is in none of the files. One of them did so again in the repeat, with the right answer already saved.',
 ]

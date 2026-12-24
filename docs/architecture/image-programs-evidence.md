@@ -142,18 +142,18 @@ The same day, box and model, with 20 new tasks and two attempts for each group.
 
 | | Common tools | Any npm package | Our package | One line in the notes | Three skills |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Right | 38 of 40 (95%) | 38 of 40 (95%) | 40 of 40 (100%) | 39 of 39 (100%) | 40 of 40 (100%) |
-| Right on the first try | 36 of 40 | 37 of 40 | 38 of 40 | 38 of 39 | 37 of 40 |
+| Right | 38 of 40 (95%) | 38 of 40 (95%) | 40 of 40 (100%) | 39 of 40 (98%) | 40 of 40 (100%) |
+| Right on the first try | 36 of 40 | 37 of 40 | 38 of 40 | 38 of 40 | 37 of 40 |
 | Wrong | 0 | 0 | 0 | 0 | 0 |
-| No answer | 2 | 2 | 0 | 0 | 0 |
+| No answer | 2 | 2 | 0 | 1 | 0 |
 | Cost for each right answer | $0.30 | $0.28 | $0.29 | $0.25 | $0.26 |
 | Output tokens | 10.6k | 10.2k | 9.2k | 7.2k | 6.7k |
 | Steps | 20.1 | 21.0 | 21.7 | 17.0 | 20.4 |
-| Ran our code | - | 0 of 40 | 12 of 40 | 38 of 39 | 38 of 40 |
+| Ran our code | - | 0 of 40 | 12 of 40 | 39 of 40 | 38 of 40 |
 
 - These tasks hardly separate the groups by right answers. Every failure ran out of 30 minutes. Such an attempt was
   repeated once, in every group, because the computer was busy.
-- One task was solved only with our package: find five cutouts in 38 PDF reports with 1,064 pages. 5 of 5 attempts with it were
+- One task was solved only with our package: find five cutouts in 38 PDF reports with 1,064 pages. 5 of 6 attempts with it were
   right, and 0 of 4 without it.
 - Installing the package changes little, because most agents never open it. With one line in the notes or with a
   skill they do, and they write fewer tokens.

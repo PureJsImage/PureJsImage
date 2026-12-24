@@ -660,7 +660,8 @@ It stays an import of its own, so an app that draws no pages carries none of it.
 - *The last round.* The full test of milestone 8 showed two more causes that several runs shared. Agents searched again for
   each file without a group, although groups already compare every pair. And all six agents that grouped a folder tried `sheet: true`,
   which only worked together with `of`. The guide now says the first, and the second call draws the groups. Four attempts with
-  the corrected guide were right, three of them in 69 to 96 seconds, and none searched file by file. The new sheet came after that.
+  the corrected guide were right, three of them in 69 to 96 seconds, and none searched file by file. Four more with the new sheet were right too, in 12 to 18
+  steps, before 18 to 26. One of these still searched file by file, for 157 seconds.
 - *First search in PDFs.* 38 reports with 1,064 pages and about 2,200 pictures need 117 seconds of processor time for the first
   question, before 193 (each measured once), and 1 to 13 seconds for a later one. All five answers are right. The new, smaller views first lost one of the four finds, because
   the right page ranked below 60 others. So a search among scans now checks all 128 candidates before it says that a picture is nowhere.
