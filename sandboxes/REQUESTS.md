@@ -101,3 +101,9 @@ Where: the feedback command of Claude Code, or an issue in
 > scientific image. It adds 23 MB, has no dependencies and needs no network.
 
 Missing: a run of the setup script in a real session, and results that show better answers with the command.
+
+## Vercel AI SDK: tools registry
+
+Where: a pull request to `vercel/ai`. The entry, the text and what is missing are in
+[ai-sdk-registry.md](requests/ai-sdk-registry.md). It needs `@purejsimage/ai-sdk` on npm. The three things at the top
+of this page do not apply, because the entry lists a package and puts nothing into an image.
