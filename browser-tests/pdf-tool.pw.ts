@@ -164,6 +164,9 @@ test('zoom in, copy the text and the boxes of a page', async ({ page, context, b
   try {
     const text = await paper.text(2, { width: 952 })
     expect(JSON.parse(await copied())).toEqual({ page: 2, ...text })
+    await page.getByText('Do this in a terminal').click()
+    await page.getByRole('button', { name: 'Copy commands' }).press('Enter')
+    await expect.poll(copied).toBe(await page.locator('#command').textContent())
   } finally {
     paper.close()
   }

@@ -218,6 +218,9 @@
 .app-page .code-window pre {
   padding: 18px 20px;
 }
+.app-page #pdf-prompt {
+  white-space: pre-wrap;
+}
 .app-page tbody th {
   width: 30%;
   background: none;

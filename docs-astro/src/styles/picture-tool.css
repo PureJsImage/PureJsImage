@@ -190,6 +190,10 @@
   border-top: 1px solid var(--line);
   padding-top: 14px;
 }
+.pictures details .line {
+  justify-content: space-between;
+  margin: 16px 0 6px;
+}
 .pictures summary {
   cursor: pointer;
   color: var(--brand-strong);

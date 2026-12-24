@@ -11,6 +11,12 @@ const { mode } = Astro.props
 const view = mode === 'view'
 const copies = mode === 'copies'
 const most = entryLimit({}).toLocaleString('en-US')
+// The same text for every visitor. It never holds a name or anything else of an opened file.
+const prompt = copies
+  ? 'Check the installed PureJsImage guide. Find the copies among the pictures in the folder I name, also inside its PDFs. Save a sheet that shows each group. List the files you couldn’t check. Leave the originals alone.'
+  : view
+    ? 'Check the installed PureJsImage guide. Look at the picture I name at the size that your model gets. Zoom in before you read small text or codes. Give each place in pixels of the original file, and say what you couldn’t read.'
+    : 'Check the installed PureJsImage guide. Line up the two pictures I name and compare them. Save a sheet that shows each changed place before and after. List the pixel boxes, and say what the comparison can miss.'
 const title = copies ? 'Find copies' : view ? 'What a model sees' : 'What changed'
 const description = copies
   ? 'Find duplicate photos, crops and pictures in PDFs, PSDs and TIFFs. Search a folder for one picture and save the results as CSV or JSON. No uploads.'
@@ -103,8 +109,13 @@ const description = copies
           <summary>Run this in Node.js</summary>
           <p>Use the files in your current folder. This needs a version after 0.29.0.</p>
           {copies && <p>Put the files in the folder shown below. Keep the picture to find beside it. Both read up to {most} pictures per file. Set <code>--max-entries</code> or <code>maxEntriesPerFile</code> to read more.</p>}
-          <h3>Command</h3><pre id="command"></pre>
-          <h3>Code</h3><pre id="code"></pre>
+          <div class="line"><h3>Command</h3><button type="button" data-copy="command">Copy command</button></div>
+          <pre id="command"></pre>
+          <div class="line"><h3>Code</h3><button type="button" data-copy="code">Copy code</button></div>
+          <pre id="code"></pre>
+          <div class="line"><h3>Use with a coding agent</h3><button type="button" data-copy="prompt">Copy prompt</button></div>
+          <pre id="prompt">{prompt}</pre>
+          <p>The prompt needs a project with PureJsImage. <a href="/docs/agents/#skill">Set up your agent</a>.</p>
         </details>
       </div>
     </section>
