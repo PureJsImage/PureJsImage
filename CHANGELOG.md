@@ -10,9 +10,18 @@ All notable changes to PureJsImage are documented in this file.
   test for it and `--remove` to take it out.
 - The package contains the three [skills for coding agents](https://github.com/PureJsImage/skills). `npx skills sync` and
   TanStack Intent find them in `node_modules`, so they match the installed version.
+- Raise the work limit of a PDF page with [`limits.maxPageSteps`](docs/draw-pdf-pages.md#large-maps). The error names the
+  limit that was reached.
+
+### Changed
+
+- PDF pages draw faster, most of all pages with color profiles, printing inks, gradients, transparent groups and scans.
+- Dense PDF drawings and large one-bit scans that stopped at a fixed limit now draw.
 
 ### Fixed
 
+- A damaged color profile or damaged compressed data in a PDF no longer stops the page. The rest is drawn, and
+  a [note](docs/draw-pdf-pages.md#check-what-changed) names the place.
 - `openView` and `purejsimage view` say that a picture has one color only when every pixel shown is the same. A white
   page with a small code, or with a pure red mark, got this message too.
 
