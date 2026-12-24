@@ -1,4 +1,5 @@
 import {
+  type BaselineJpeg,
   decodeBaselineJpeg,
   decodeProgressiveJpeg,
   parseBaselineJpegSource,
@@ -11,6 +12,7 @@ import { unsupportedOperation } from '../../errors.ts'
 import { MemorySource } from '../../source.ts'
 import { rowColors, type Space, spaceOf, unsupported } from './colors.ts'
 import type { File } from './file.ts'
+import { isDamage } from './filters.ts'
 import { type Figure, info } from './pages.ts'
 import type { Area, Scale } from './pixels.ts'
 import { samples } from './rows.ts'
@@ -25,6 +27,37 @@ function ycck(data: Uint8Array, length: number) {
     inks[i] = 255 - Number(inks[i])
     inks[i + 1] = 255 - Number(inks[i + 1])
     inks[i + 2] = 255 - Number(inks[i + 2])
+  }
+}
+
+/**
+ * Some encoders number the restart markers wrongly or repeat rows after the last one. Only the
+ * tolerant way reads them. It starts again, so that every other picture takes the strict way.
+ */
+async function* baselineBlocks(
+  file: File,
+  jpeg: BaselineJpeg,
+  area: Area,
+  scale: Scale,
+  native: number | undefined,
+) {
+  let done = 0
+  try {
+    for await (const block of decodeBaselineJpeg(jpeg, area, scale, undefined, false, native)) {
+      done += block.height
+      yield block
+    }
+    return
+  } catch (error) {
+    if (!jpeg.restartInterval || !isDamage(error)) throw error
+  }
+  file.damage?.('Damaged JPEG data repaired. Check the picture.')
+  let y = 0
+  for await (const block of decodeBaselineJpeg(jpeg, area, scale, undefined, true, native)) {
+    y += block.height
+    // The rows before the damage are the same in both ways.
+    if (y > done) yield block
+    else block.release?.()
   }
 }
 
@@ -93,7 +126,8 @@ export async function* jpegRgb(
   room.bytes -= coefficients + planes + width * ((10 + rows) * Math.max(n, 3) + step * 3)
   bound(room.bytes >= 0)
   const blocks = baseline
-    ? decodeBaselineJpeg(
+    ? baselineBlocks(
+        file,
         {
           ...baseline,
           chromaBounds: baseline,
@@ -102,8 +136,6 @@ export async function* jpegRgb(
         },
         area,
         scale,
-        undefined,
-        false,
         native,
       )
     : progressive

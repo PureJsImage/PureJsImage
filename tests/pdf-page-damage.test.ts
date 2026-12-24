@@ -2,6 +2,10 @@ import { deflateSync } from 'node:zlib'
 import { expect, it } from 'vitest'
 import { openPdfPages } from '../src/pdf-pages/index.ts'
 import { openPdf } from '../src/readers/pdf.ts'
+import {
+  createTerminalRestartFixture,
+  paddedRestartFixture,
+} from './helpers/jpeg-terminal-restart.ts'
 import { objects, streamObject } from './helpers/pdf.ts'
 import { pageFile } from './helpers/pdf-page.ts'
 import { drawn } from './helpers/pdf-read.ts'
@@ -154,4 +158,49 @@ it('keeps the first codes of a damaged LZW picture', async () => {
   )
   expect([5, 15, 25, 35].map((x) => page.at(x, 95))).toEqual([0, 0x808080, 0xffffff, 0xffffff])
   expect(page.notes.map((n) => n.kind)).toEqual([damaged])
+})
+
+it('draws a JPEG with wrong restart markers like the correct one, with a note', async () => {
+  const whole = await createTerminalRestartFixture()
+  const renumbered = whole.slice()
+  for (let i = 0; i < whole.length - 1; i++)
+    if (whole[i] === 255 && Number(whole[i + 1]) >= 0xd0 && Number(whole[i + 1]) <= 0xd2)
+      renumbered[i + 1] = Number(whole[i + 1]) + 3
+  const file = (jpeg: Uint8Array) =>
+    pageFile('q 32 0 0 32 10 20 cm /X Do Q', '/XObject<</X 5 0 R>>', [
+      streamObject(
+        '/Subtype/Image/Width 32/Height 32/BitsPerComponent 8/ColorSpace/DeviceRGB/Filter/DCTDecode',
+        latin(jpeg),
+      ),
+    ])
+  const expected = await drawn(file(whole))
+  expect(new Set(expected.data).size).toBeGreaterThan(50)
+  expect(expected.notes).toEqual([])
+  const plane = { displayAxes: ['x', 'y'], fixedIndices: [] } as const
+  async function figure(jpeg: Uint8Array) {
+    const parts: Uint8Array[] = []
+    for await (const block of (
+      await openPdf(file(jpeg)).then((d) => d.select({ dataset: 0 }))
+    ).readPlane(plane))
+      parts.push(block.data.slice())
+    return Buffer.concat(parts)
+  }
+  // Wrong numbers fail at the first marker. Repeated rows fail after all rows are out.
+  for (const jpeg of [renumbered, paddedRestartFixture(whole)]) {
+    const page = await drawn(file(jpeg))
+    expect(page.data).toEqual(expected.data)
+    expect(page.notes).toEqual([
+      {
+        kind: 'Damaged JPEG data repaired. Check the picture.',
+        count: 1,
+        box: { x: 10, y: 48, width: 32, height: 32 },
+      },
+    ])
+    expect(await figure(jpeg)).toEqual(await figure(whole))
+  }
+  // Without restart intervals there is nothing to hold on to.
+  const plain = await createTerminalRestartFixture(0)
+  const cut = plain.slice()
+  cut.set([255, 0xd0], plain.length - 40)
+  await expect(drawn(file(cut))).rejects.toThrow(/JPEG/)
 })
