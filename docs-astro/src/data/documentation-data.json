@@ -5,7 +5,9 @@
     "resultIndex": "benchmark/results/public/index.json"
   },
   "support": {
-    "experimentalCodecs": ["HEIF / HEIC (experimental)"],
+    "experimentalCodecs": [
+      "HEIF / HEIC (experimental)"
+    ],
     "scientificReaderCount": 140,
     "scientificReaderFamilies": [
       {
@@ -248,7 +250,7 @@
       "minifiedBytes": 160334
     },
     "installedPackage": {
-      "bytes": 23024078,
+      "bytes": 23024563,
       "productionPackageCount": 1
     },
     "packageVersion": "0.30.0",
@@ -611,9 +613,13 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["image"],
+      "datasetKinds": [
+        "image"
+      ],
       "directRangeReads": true,
-      "extensions": ["dng"],
+      "extensions": [
+        "dng"
+      ],
       "family": "common-raster-whole-slide",
       "format": "DNG",
       "id": "purejsimage/dng",
@@ -630,9 +636,14 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["image", "pyramid"],
+      "datasetKinds": [
+        "image",
+        "pyramid"
+      ],
       "directRangeReads": true,
-      "extensions": ["exr"],
+      "extensions": [
+        "exr"
+      ],
       "family": "common-raster-whole-slide",
       "format": "OpenEXR",
       "id": "purejsimage/exr",
@@ -649,9 +660,13 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["surface"],
+      "datasetKinds": [
+        "surface"
+      ],
       "directRangeReads": true,
-      "extensions": ["gsf"],
+      "extensions": [
+        "gsf"
+      ],
       "family": "afm-spm-surface-metrology",
       "format": "Gwyddion Simple Field",
       "id": "purejsimage/gsf",
@@ -668,9 +683,13 @@
         "rangeFailed": 0,
         "rangeSupported": 4
       },
-      "datasetKinds": ["surface"],
+      "datasetKinds": [
+        "surface"
+      ],
       "directRangeReads": true,
-      "extensions": ["sxm"],
+      "extensions": [
+        "sxm"
+      ],
       "family": "afm-spm-surface-metrology",
       "format": "Nanonis SXM",
       "id": "purejsimage/nanonis-sxm",
@@ -687,9 +706,15 @@
         "rangeFailed": 0,
         "rangeSupported": 4
       },
-      "datasetKinds": ["image", "volume", "spectrum"],
+      "datasetKinds": [
+        "image",
+        "volume",
+        "spectrum"
+      ],
       "directRangeReads": true,
-      "extensions": ["ibw"],
+      "extensions": [
+        "ibw"
+      ],
       "family": "afm-spm-surface-metrology",
       "format": "Igor Binary Wave v5",
       "id": "purejsimage/igor-binary-wave",
@@ -706,9 +731,17 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["surface", "spectrum", "spectrum-image", "image"],
+      "datasetKinds": [
+        "surface",
+        "spectrum",
+        "spectrum-image",
+        "image"
+      ],
       "directRangeReads": false,
-      "extensions": ["sur", "pro"],
+      "extensions": [
+        "sur",
+        "pro"
+      ],
       "family": "afm-spm-surface-metrology",
       "format": "Digital Surf SUR/PRO",
       "id": "purejsimage/digital-surf",
@@ -725,9 +758,13 @@
         "rangeFailed": 0,
         "rangeSupported": 4
       },
-      "datasetKinds": ["surface"],
+      "datasetKinds": [
+        "surface"
+      ],
       "directRangeReads": true,
-      "extensions": ["x3p"],
+      "extensions": [
+        "x3p"
+      ],
       "family": "afm-spm-surface-metrology",
       "format": "X3P surface exchange",
       "id": "purejsimage/x3p",
@@ -744,9 +781,18 @@
         "rangeFailed": 0,
         "rangeSupported": 4
       },
-      "datasetKinds": ["image", "volume", "spectrum-image"],
+      "datasetKinds": [
+        "image",
+        "volume",
+        "spectrum-image"
+      ],
       "directRangeReads": true,
-      "extensions": ["hdr", "img", "dat", "raw"],
+      "extensions": [
+        "hdr",
+        "img",
+        "dat",
+        "raw"
+      ],
       "family": "spectroscopy-detector-interchange",
       "format": "ENVI",
       "id": "purejsimage/envi",
@@ -763,9 +809,18 @@
         "rangeFailed": 0,
         "rangeSupported": 4
       },
-      "datasetKinds": ["image", "volume"],
+      "datasetKinds": [
+        "image",
+        "volume"
+      ],
       "directRangeReads": true,
-      "extensions": ["fits", "fit", "fts", "fz", "gz"],
+      "extensions": [
+        "fits",
+        "fit",
+        "fts",
+        "fz",
+        "gz"
+      ],
       "family": "astronomy",
       "format": "FITS",
       "id": "purejsimage/fits",
@@ -782,9 +837,15 @@
         "rangeFailed": 0,
         "rangeSupported": 4
       },
-      "datasetKinds": ["image", "volume", "spectrum"],
+      "datasetKinds": [
+        "image",
+        "volume",
+        "spectrum"
+      ],
       "directRangeReads": true,
-      "extensions": ["asdf"],
+      "extensions": [
+        "asdf"
+      ],
       "family": "astronomy",
       "format": "ASDF",
       "id": "purejsimage/asdf",
@@ -801,9 +862,13 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["image"],
+      "datasetKinds": [
+        "image"
+      ],
       "directRangeReads": true,
-      "extensions": ["xisf"],
+      "extensions": [
+        "xisf"
+      ],
       "family": "astronomy",
       "format": "XISF",
       "id": "purejsimage/xisf",
@@ -820,9 +885,15 @@
         "rangeFailed": 0,
         "rangeSupported": 4
       },
-      "datasetKinds": ["image", "volume", "spectrum-image"],
+      "datasetKinds": [
+        "image",
+        "volume",
+        "spectrum-image"
+      ],
       "directRangeReads": true,
-      "extensions": ["zarr"],
+      "extensions": [
+        "zarr"
+      ],
       "family": "astronomy",
       "format": "Astronomy Zarr",
       "id": "purejsimage/astro-zarr",
@@ -839,9 +910,16 @@
         "rangeFailed": 0,
         "rangeSupported": 4
       },
-      "datasetKinds": ["image", "volume"],
+      "datasetKinds": [
+        "image",
+        "volume"
+      ],
       "directRangeReads": true,
-      "extensions": ["mrc", "map", "ccp4"],
+      "extensions": [
+        "mrc",
+        "map",
+        "ccp4"
+      ],
       "family": "medical-volume-interchange",
       "format": "MRC/CCP4",
       "id": "purejsimage/mrc",
@@ -858,9 +936,13 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["image"],
+      "datasetKinds": [
+        "image"
+      ],
       "directRangeReads": false,
-      "extensions": ["cbf"],
+      "extensions": [
+        "cbf"
+      ],
       "family": "spectroscopy-detector-interchange",
       "format": "CBF/imgCIF",
       "id": "purejsimage/cbf",
@@ -877,9 +959,13 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["image"],
+      "datasetKinds": [
+        "image"
+      ],
       "directRangeReads": false,
-      "extensions": ["png"],
+      "extensions": [
+        "png"
+      ],
       "family": "common-raster-whole-slide",
       "format": "PNG",
       "id": "purejsimage/png",
@@ -896,9 +982,15 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["image"],
+      "datasetKinds": [
+        "image"
+      ],
       "directRangeReads": false,
-      "extensions": ["jpg", "jpeg", "jpe"],
+      "extensions": [
+        "jpg",
+        "jpeg",
+        "jpe"
+      ],
       "family": "common-raster-whole-slide",
       "format": "JPEG",
       "id": "purejsimage/jpeg",
@@ -915,9 +1007,13 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["image"],
+      "datasetKinds": [
+        "image"
+      ],
       "directRangeReads": false,
-      "extensions": ["webp"],
+      "extensions": [
+        "webp"
+      ],
       "family": "common-raster-whole-slide",
       "format": "WebP",
       "id": "purejsimage/webp",
@@ -934,9 +1030,14 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["image"],
+      "datasetKinds": [
+        "image"
+      ],
       "directRangeReads": false,
-      "extensions": ["bmp", "dib"],
+      "extensions": [
+        "bmp",
+        "dib"
+      ],
       "family": "common-raster-whole-slide",
       "format": "BMP",
       "id": "purejsimage/bmp",
@@ -953,9 +1054,16 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["image"],
+      "datasetKinds": [
+        "image"
+      ],
       "directRangeReads": false,
-      "extensions": ["jp2", "jph", "jhc", "j2c"],
+      "extensions": [
+        "jp2",
+        "jph",
+        "jhc",
+        "j2c"
+      ],
       "family": "common-raster-whole-slide",
       "format": "JPEG 2000 / JP2",
       "id": "purejsimage/jp2",
@@ -972,9 +1080,16 @@
         "rangeFailed": 0,
         "rangeSupported": 4
       },
-      "datasetKinds": ["image", "volume", "pyramid"],
+      "datasetKinds": [
+        "image",
+        "volume",
+        "pyramid"
+      ],
       "directRangeReads": true,
-      "extensions": ["tif", "tiff"],
+      "extensions": [
+        "tif",
+        "tiff"
+      ],
       "family": "common-raster-whole-slide",
       "format": "TIFF",
       "id": "purejsimage/tiff",
@@ -991,9 +1106,15 @@
         "rangeFailed": 0,
         "rangeSupported": 4
       },
-      "datasetKinds": ["image", "volume"],
+      "datasetKinds": [
+        "image",
+        "volume"
+      ],
       "directRangeReads": true,
-      "extensions": ["tif", "tiff"],
+      "extensions": [
+        "tif",
+        "tiff"
+      ],
       "family": "common-raster-whole-slide",
       "format": "OME-TIFF",
       "id": "purejsimage/ome-tiff",
@@ -1010,9 +1131,16 @@
         "rangeFailed": 0,
         "rangeSupported": 8
       },
-      "datasetKinds": ["image", "volume", "pyramid"],
+      "datasetKinds": [
+        "image",
+        "volume",
+        "pyramid"
+      ],
       "directRangeReads": true,
-      "extensions": ["zarr", "ozx"],
+      "extensions": [
+        "zarr",
+        "ozx"
+      ],
       "family": "common-raster-whole-slide",
       "format": "OME-Zarr",
       "id": "purejsimage/ome-zarr",
@@ -1029,9 +1157,14 @@
         "rangeFailed": 0,
         "rangeSupported": 4
       },
-      "datasetKinds": ["pyramid", "image"],
+      "datasetKinds": [
+        "pyramid",
+        "image"
+      ],
       "directRangeReads": true,
-      "extensions": ["svs"],
+      "extensions": [
+        "svs"
+      ],
       "family": "common-raster-whole-slide",
       "format": "Aperio SVS",
       "id": "purejsimage/aperio-svs",
@@ -1048,9 +1181,17 @@
         "rangeFailed": 0,
         "rangeSupported": 8
       },
-      "datasetKinds": ["image", "volume", "spectrum-image", "spectrum"],
+      "datasetKinds": [
+        "image",
+        "volume",
+        "spectrum-image",
+        "spectrum"
+      ],
       "directRangeReads": true,
-      "extensions": ["dm3", "dm4"],
+      "extensions": [
+        "dm3",
+        "dm4"
+      ],
       "family": "electron-microscopy",
       "format": "Gatan DigitalMicrograph",
       "id": "purejsimage/digital-micrograph",
@@ -1067,9 +1208,16 @@
         "rangeFailed": 0,
         "rangeSupported": 8
       },
-      "datasetKinds": ["image", "volume", "spectrum-image", "spectrum"],
+      "datasetKinds": [
+        "image",
+        "volume",
+        "spectrum-image",
+        "spectrum"
+      ],
       "directRangeReads": true,
-      "extensions": ["ser"],
+      "extensions": [
+        "ser"
+      ],
       "family": "electron-microscopy",
       "format": "FEI/Thermo TIA SER",
       "id": "purejsimage/tia-ser",
@@ -1086,9 +1234,16 @@
         "rangeFailed": 0,
         "rangeSupported": 4
       },
-      "datasetKinds": ["image", "volume", "spectrum-image", "spectrum"],
+      "datasetKinds": [
+        "image",
+        "volume",
+        "spectrum-image",
+        "spectrum"
+      ],
       "directRangeReads": true,
-      "extensions": ["emi"],
+      "extensions": [
+        "emi"
+      ],
       "family": "electron-microscopy",
       "format": "FEI/Thermo TIA EMI",
       "id": "purejsimage/tia-emi",
@@ -1105,9 +1260,16 @@
         "rangeFailed": 0,
         "rangeSupported": 4
       },
-      "datasetKinds": ["image", "volume", "spectrum-image", "spectrum"],
+      "datasetKinds": [
+        "image",
+        "volume",
+        "spectrum-image",
+        "spectrum"
+      ],
       "directRangeReads": true,
-      "extensions": ["emd"],
+      "extensions": [
+        "emd"
+      ],
       "family": "electron-microscopy",
       "format": "NCEM EMD 0.2",
       "id": "purejsimage/ncem-emd",
@@ -1124,9 +1286,16 @@
         "rangeFailed": 0,
         "rangeSupported": 8
       },
-      "datasetKinds": ["image", "volume", "spectrum", "spectrum-image"],
+      "datasetKinds": [
+        "image",
+        "volume",
+        "spectrum",
+        "spectrum-image"
+      ],
       "directRangeReads": true,
-      "extensions": ["emd"],
+      "extensions": [
+        "emd"
+      ],
       "family": "electron-microscopy",
       "format": "FEI/Thermo Velox EMD",
       "id": "purejsimage/velox-emd",
@@ -1143,9 +1312,15 @@
         "rangeFailed": 0,
         "rangeSupported": 4
       },
-      "datasetKinds": ["image", "spectrum-image"],
+      "datasetKinds": [
+        "image",
+        "spectrum-image"
+      ],
       "directRangeReads": true,
-      "extensions": ["rpl", "raw"],
+      "extensions": [
+        "rpl",
+        "raw"
+      ],
       "family": "spectroscopy-detector-interchange",
       "format": "Lispix RPL/RAW",
       "id": "purejsimage/rpl",
@@ -1162,9 +1337,14 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["spectrum"],
+      "datasetKinds": [
+        "spectrum"
+      ],
       "directRangeReads": false,
-      "extensions": ["msa", "emsa"],
+      "extensions": [
+        "msa",
+        "emsa"
+      ],
       "family": "spectroscopy-detector-interchange",
       "format": "EMSA/MAS spectrum",
       "id": "purejsimage/emsa",
@@ -1181,9 +1361,15 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["image", "volume"],
+      "datasetKinds": [
+        "image",
+        "volume"
+      ],
       "directRangeReads": false,
-      "extensions": ["nrrd", "nhdr"],
+      "extensions": [
+        "nrrd",
+        "nhdr"
+      ],
       "family": "medical-volume-interchange",
       "format": "NRRD",
       "id": "purejsimage/nrrd",
@@ -1200,9 +1386,15 @@
         "rangeFailed": 0,
         "rangeSupported": 8
       },
-      "datasetKinds": ["image", "volume"],
+      "datasetKinds": [
+        "image",
+        "volume"
+      ],
       "directRangeReads": true,
-      "extensions": ["mhd", "mha"],
+      "extensions": [
+        "mhd",
+        "mha"
+      ],
       "family": "medical-volume-interchange",
       "format": "MetaImage MHD/MHA",
       "id": "purejsimage/meta-image",
@@ -1219,9 +1411,15 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["image", "volume"],
+      "datasetKinds": [
+        "image",
+        "volume"
+      ],
       "directRangeReads": false,
-      "extensions": ["nii", "gz"],
+      "extensions": [
+        "nii",
+        "gz"
+      ],
       "family": "medical-volume-interchange",
       "format": "NIfTI-1/2",
       "id": "purejsimage/nifti",
@@ -1238,9 +1436,15 @@
         "rangeFailed": 0,
         "rangeSupported": 4
       },
-      "datasetKinds": ["image", "volume"],
+      "datasetKinds": [
+        "image",
+        "volume"
+      ],
       "directRangeReads": true,
-      "extensions": ["dcm", "dicom"],
+      "extensions": [
+        "dcm",
+        "dicom"
+      ],
       "family": "medical-volume-interchange",
       "format": "DICOM Part 10 Image",
       "id": "purejsimage/dicom",
@@ -1257,9 +1461,18 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["image", "volume", "spectrum"],
+      "datasetKinds": [
+        "image",
+        "volume",
+        "spectrum"
+      ],
       "directRangeReads": true,
-      "extensions": ["h5", "hdf5", "hdf", "he5"],
+      "extensions": [
+        "h5",
+        "hdf5",
+        "hdf",
+        "he5"
+      ],
       "family": "raw-numeric-interchange",
       "format": "HDF5",
       "id": "purejsimage/hdf5",
@@ -1276,9 +1489,15 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["image", "volume", "spectrum"],
+      "datasetKinds": [
+        "image",
+        "volume",
+        "spectrum"
+      ],
       "directRangeReads": false,
-      "extensions": ["npz"],
+      "extensions": [
+        "npz"
+      ],
       "family": "raw-numeric-interchange",
       "format": "NumPy NPZ",
       "id": "purejsimage/npz",
@@ -1295,9 +1514,15 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["image", "volume", "pyramid"],
+      "datasetKinds": [
+        "image",
+        "volume",
+        "pyramid"
+      ],
       "directRangeReads": true,
-      "extensions": ["ims"],
+      "extensions": [
+        "ims"
+      ],
       "family": "common-raster-whole-slide",
       "format": "Imaris IMS",
       "id": "purejsimage/ims",
@@ -1314,9 +1539,14 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["image", "volume"],
+      "datasetKinds": [
+        "image",
+        "volume"
+      ],
       "directRangeReads": true,
-      "extensions": ["lif"],
+      "extensions": [
+        "lif"
+      ],
       "family": "common-raster-whole-slide",
       "format": "Leica LIF",
       "id": "purejsimage/lif",
@@ -1333,9 +1563,14 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["image", "volume"],
+      "datasetKinds": [
+        "image",
+        "volume"
+      ],
       "directRangeReads": true,
-      "extensions": ["nd2"],
+      "extensions": [
+        "nd2"
+      ],
       "family": "common-raster-whole-slide",
       "format": "Nikon ND2",
       "id": "purejsimage/nd2",
@@ -1352,9 +1587,15 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["image", "volume", "pyramid"],
+      "datasetKinds": [
+        "image",
+        "volume",
+        "pyramid"
+      ],
       "directRangeReads": true,
-      "extensions": ["czi"],
+      "extensions": [
+        "czi"
+      ],
       "family": "common-raster-whole-slide",
       "format": "Zeiss CZI",
       "id": "purejsimage/czi",
@@ -1371,9 +1612,17 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["image", "volume", "spectrum"],
+      "datasetKinds": [
+        "image",
+        "volume",
+        "spectrum"
+      ],
       "directRangeReads": true,
-      "extensions": ["nc", "nc4", "netcdf"],
+      "extensions": [
+        "nc",
+        "nc4",
+        "netcdf"
+      ],
       "family": "raw-numeric-interchange",
       "format": "NetCDF-4",
       "id": "purejsimage/netcdf4",
@@ -1390,9 +1639,17 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["image", "volume", "spectrum"],
+      "datasetKinds": [
+        "image",
+        "volume",
+        "spectrum"
+      ],
       "directRangeReads": true,
-      "extensions": ["nxs", "nx5", "nexus"],
+      "extensions": [
+        "nxs",
+        "nx5",
+        "nexus"
+      ],
       "family": "raw-numeric-interchange",
       "format": "NeXus NXdata",
       "id": "purejsimage/nexus",
@@ -1409,9 +1666,14 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["image", "pyramid"],
+      "datasetKinds": [
+        "image",
+        "pyramid"
+      ],
       "directRangeReads": false,
-      "extensions": ["ndpi"],
+      "extensions": [
+        "ndpi"
+      ],
       "family": "common-raster-whole-slide",
       "format": "Hamamatsu NDPI",
       "id": "purejsimage/ndpi",
@@ -1428,9 +1690,17 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["image", "volume", "pyramid"],
+      "datasetKinds": [
+        "image",
+        "volume",
+        "pyramid"
+      ],
       "directRangeReads": true,
-      "extensions": ["bdv", "h5", "xml"],
+      "extensions": [
+        "bdv",
+        "h5",
+        "xml"
+      ],
       "family": "common-raster-whole-slide",
       "format": "BigDataViewer HDF5",
       "id": "purejsimage/bdv",
@@ -1447,9 +1717,15 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["image", "volume", "spectrum"],
+      "datasetKinds": [
+        "image",
+        "volume",
+        "spectrum"
+      ],
       "directRangeReads": true,
-      "extensions": ["mat"],
+      "extensions": [
+        "mat"
+      ],
       "family": "raw-numeric-interchange",
       "format": "MATLAB v7.3",
       "id": "purejsimage/mat",
@@ -1466,9 +1742,16 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["image", "spectrum", "spectrum-image"],
+      "datasetKinds": [
+        "image",
+        "spectrum",
+        "spectrum-image"
+      ],
       "directRangeReads": true,
-      "extensions": ["h5", "hdf5"],
+      "extensions": [
+        "h5",
+        "hdf5"
+      ],
       "family": "electron-microscopy",
       "format": "Delmic Odemis HDF5",
       "id": "purejsimage/delmic",
@@ -1485,9 +1768,16 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["image", "spectrum", "spectrum-image"],
+      "datasetKinds": [
+        "image",
+        "spectrum",
+        "spectrum-image"
+      ],
       "directRangeReads": true,
-      "extensions": ["h5", "hdf5"],
+      "extensions": [
+        "h5",
+        "hdf5"
+      ],
       "family": "spectroscopy-detector-interchange",
       "format": "Tofwerk fibTOF",
       "id": "purejsimage/tofwerk",
@@ -1504,9 +1794,15 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["image", "volume", "spectrum"],
+      "datasetKinds": [
+        "image",
+        "volume",
+        "spectrum"
+      ],
       "directRangeReads": true,
-      "extensions": ["hspy"],
+      "extensions": [
+        "hspy"
+      ],
       "family": "electron-microscopy",
       "format": "HyperSpy HSpy",
       "id": "purejsimage/hspy",
@@ -1523,9 +1819,15 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["image", "volume", "spectrum"],
+      "datasetKinds": [
+        "image",
+        "volume",
+        "spectrum"
+      ],
       "directRangeReads": false,
-      "extensions": ["zspy"],
+      "extensions": [
+        "zspy"
+      ],
       "family": "electron-microscopy",
       "format": "HyperSpy ZSpy",
       "id": "purejsimage/zspy",
@@ -1542,9 +1844,15 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["spectrum-image", "spectrum", "image"],
+      "datasetKinds": [
+        "spectrum-image",
+        "spectrum",
+        "image"
+      ],
       "directRangeReads": true,
-      "extensions": ["imzml"],
+      "extensions": [
+        "imzml"
+      ],
       "family": "spectroscopy-detector-interchange",
       "format": "imzML + IBD",
       "id": "purejsimage/imzml",
@@ -1561,9 +1869,14 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["spectrum-image", "surface"],
+      "datasetKinds": [
+        "spectrum-image",
+        "surface"
+      ],
       "directRangeReads": true,
-      "extensions": ["3ds"],
+      "extensions": [
+        "3ds"
+      ],
       "family": "afm-spm-surface-metrology",
       "format": "Nanonis 3DS",
       "id": "purejsimage/nanonis-3ds",
@@ -1580,9 +1893,14 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["image", "volume"],
+      "datasetKinds": [
+        "image",
+        "volume"
+      ],
       "directRangeReads": true,
-      "extensions": ["lsm"],
+      "extensions": [
+        "lsm"
+      ],
       "family": "common-raster-whole-slide",
       "format": "Zeiss LSM",
       "id": "purejsimage/lsm",
@@ -1599,9 +1917,14 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["pyramid", "image"],
+      "datasetKinds": [
+        "pyramid",
+        "image"
+      ],
       "directRangeReads": true,
-      "extensions": ["scn"],
+      "extensions": [
+        "scn"
+      ],
       "family": "common-raster-whole-slide",
       "format": "Leica SCN",
       "id": "purejsimage/scn",
@@ -1618,9 +1941,13 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["image"],
+      "datasetKinds": [
+        "image"
+      ],
       "directRangeReads": true,
-      "extensions": ["xml"],
+      "extensions": [
+        "xml"
+      ],
       "family": "astronomy",
       "format": "NASA PDS4",
       "id": "purejsimage/pds4",
@@ -1637,9 +1964,16 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["image", "volume"],
+      "datasetKinds": [
+        "image",
+        "volume"
+      ],
       "directRangeReads": true,
-      "extensions": ["h5", "hdf5", "nxs"],
+      "extensions": [
+        "h5",
+        "hdf5",
+        "nxs"
+      ],
       "family": "spectroscopy-detector-interchange",
       "format": "EIGER NXmx",
       "id": "purejsimage/eiger",
@@ -1656,9 +1990,14 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["image"],
+      "datasetKinds": [
+        "image"
+      ],
       "directRangeReads": false,
-      "extensions": ["jpg", "jpeg"],
+      "extensions": [
+        "jpg",
+        "jpeg"
+      ],
       "family": "common-raster-whole-slide",
       "format": "FLIR radiometric JPEG",
       "id": "purejsimage/flir",
@@ -1675,9 +2014,13 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["image"],
+      "datasetKinds": [
+        "image"
+      ],
       "directRangeReads": true,
-      "extensions": ["edf"],
+      "extensions": [
+        "edf"
+      ],
       "family": "spectroscopy-detector-interchange",
       "format": "ESRF EDF",
       "id": "purejsimage/edf",
@@ -1694,9 +2037,14 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["image"],
+      "datasetKinds": [
+        "image"
+      ],
       "directRangeReads": true,
-      "extensions": ["img", "smv"],
+      "extensions": [
+        "img",
+        "smv"
+      ],
       "family": "spectroscopy-detector-interchange",
       "format": "ADSC SMV",
       "id": "purejsimage/smv",
@@ -1713,9 +2061,14 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["image", "volume"],
+      "datasetKinds": [
+        "image",
+        "volume"
+      ],
       "directRangeReads": true,
-      "extensions": ["sdt"],
+      "extensions": [
+        "sdt"
+      ],
       "family": "spectroscopy-detector-interchange",
       "format": "Becker & Hickl SDT",
       "id": "purejsimage/sdt",
@@ -1732,9 +2085,15 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["image", "volume"],
+      "datasetKinds": [
+        "image",
+        "volume"
+      ],
       "directRangeReads": true,
-      "extensions": ["tif", "tiff"],
+      "extensions": [
+        "tif",
+        "tiff"
+      ],
       "family": "common-raster-whole-slide",
       "format": "ScanImage TIFF",
       "id": "purejsimage/scanimage",
@@ -1751,9 +2110,14 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["image", "orientation-map"],
+      "datasetKinds": [
+        "image",
+        "orientation-map"
+      ],
       "directRangeReads": true,
-      "extensions": ["h5oina"],
+      "extensions": [
+        "h5oina"
+      ],
       "family": "electron-microscopy",
       "format": "Oxford H5OINA",
       "id": "purejsimage/h5oina",
@@ -1770,9 +2134,15 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["pyramid", "image"],
+      "datasetKinds": [
+        "pyramid",
+        "image"
+      ],
       "directRangeReads": true,
-      "extensions": ["tif", "tiff"],
+      "extensions": [
+        "tif",
+        "tiff"
+      ],
       "family": "common-raster-whole-slide",
       "format": "Philips TIFF",
       "id": "purejsimage/philips-tiff",
@@ -1789,9 +2159,14 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["volume"],
+      "datasetKinds": [
+        "volume"
+      ],
       "directRangeReads": false,
-      "extensions": ["mgh", "mgz"],
+      "extensions": [
+        "mgh",
+        "mgz"
+      ],
       "family": "medical-volume-interchange",
       "format": "FreeSurfer MGH / MGZ",
       "id": "purejsimage/mgh",
@@ -1808,9 +2183,14 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["image", "spectrum"],
+      "datasetKinds": [
+        "image",
+        "spectrum"
+      ],
       "directRangeReads": true,
-      "extensions": ["spe"],
+      "extensions": [
+        "spe"
+      ],
       "family": "spectroscopy-detector-interchange",
       "format": "Princeton Instruments SPE 3",
       "id": "purejsimage/spe",
@@ -1827,9 +2207,14 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["image", "volume"],
+      "datasetKinds": [
+        "image",
+        "volume"
+      ],
       "directRangeReads": false,
-      "extensions": ["ptu"],
+      "extensions": [
+        "ptu"
+      ],
       "family": "spectroscopy-detector-interchange",
       "format": "PicoQuant PTU",
       "id": "purejsimage/ptu",
@@ -1846,9 +2231,14 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["image"],
+      "datasetKinds": [
+        "image"
+      ],
       "directRangeReads": true,
-      "extensions": ["h5", "hdf5"],
+      "extensions": [
+        "h5",
+        "hdf5"
+      ],
       "family": "weather-radar-satellite",
       "format": "ODIM_H5 radar",
       "id": "purejsimage/odim-h5",
@@ -1865,9 +2255,15 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["image", "volume", "spectrum"],
+      "datasetKinds": [
+        "image",
+        "volume",
+        "spectrum"
+      ],
       "directRangeReads": true,
-      "extensions": ["mat"],
+      "extensions": [
+        "mat"
+      ],
       "family": "raw-numeric-interchange",
       "format": "MATLAB Level 5",
       "id": "purejsimage/mat5",
@@ -1884,9 +2280,14 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["image", "spectrum"],
+      "datasetKinds": [
+        "image",
+        "spectrum"
+      ],
       "directRangeReads": true,
-      "extensions": ["sif"],
+      "extensions": [
+        "sif"
+      ],
       "family": "spectroscopy-detector-interchange",
       "format": "Andor SIF",
       "id": "purejsimage/sif",
@@ -1903,9 +2304,13 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["volume"],
+      "datasetKinds": [
+        "volume"
+      ],
       "directRangeReads": false,
-      "extensions": ["head"],
+      "extensions": [
+        "head"
+      ],
       "family": "medical-volume-interchange",
       "format": "AFNI HEAD + BRIK",
       "id": "purejsimage/afni",
@@ -1922,9 +2327,15 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["image", "volume"],
+      "datasetKinds": [
+        "image",
+        "volume"
+      ],
       "directRangeReads": true,
-      "extensions": ["mnc", "mnc2"],
+      "extensions": [
+        "mnc",
+        "mnc2"
+      ],
       "family": "medical-volume-interchange",
       "format": "MINC2",
       "id": "purejsimage/minc2",
@@ -1941,9 +2352,13 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["volume"],
+      "datasetKinds": [
+        "volume"
+      ],
       "directRangeReads": false,
-      "extensions": ["chgcar"],
+      "extensions": [
+        "chgcar"
+      ],
       "family": "medical-volume-interchange",
       "format": "VASP CHGCAR",
       "id": "purejsimage/chgcar",
@@ -1960,9 +2375,13 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["volume"],
+      "datasetKinds": [
+        "volume"
+      ],
       "directRangeReads": false,
-      "extensions": ["xsf"],
+      "extensions": [
+        "xsf"
+      ],
       "family": "medical-volume-interchange",
       "format": "XCrySDen XSF",
       "id": "purejsimage/xsf",
@@ -1979,9 +2398,13 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["volume"],
+      "datasetKinds": [
+        "volume"
+      ],
       "directRangeReads": false,
-      "extensions": ["dx"],
+      "extensions": [
+        "dx"
+      ],
       "family": "medical-volume-interchange",
       "format": "OpenDX",
       "id": "purejsimage/opendx",
@@ -1998,9 +2421,14 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["image", "volume"],
+      "datasetKinds": [
+        "image",
+        "volume"
+      ],
       "directRangeReads": true,
-      "extensions": ["vti"],
+      "extensions": [
+        "vti"
+      ],
       "family": "medical-volume-interchange",
       "format": "VTK XML ImageData",
       "id": "purejsimage/vti",
@@ -2017,9 +2445,13 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["volume"],
+      "datasetKinds": [
+        "volume"
+      ],
       "directRangeReads": true,
-      "extensions": ["par"],
+      "extensions": [
+        "par"
+      ],
       "family": "medical-volume-interchange",
       "format": "Philips PAR + REC",
       "id": "purejsimage/par-rec",
@@ -2036,9 +2468,13 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["image"],
+      "datasetKinds": [
+        "image"
+      ],
       "directRangeReads": true,
-      "extensions": ["ebsp"],
+      "extensions": [
+        "ebsp"
+      ],
       "family": "electron-microscopy",
       "format": "Oxford EBSP",
       "id": "purejsimage/ebsp",
@@ -2055,9 +2491,13 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["surface"],
+      "datasetKinds": [
+        "surface"
+      ],
       "directRangeReads": true,
-      "extensions": ["gwy"],
+      "extensions": [
+        "gwy"
+      ],
       "family": "afm-spm-surface-metrology",
       "format": "Gwyddion GWY",
       "id": "purejsimage/gwy",
@@ -2074,9 +2514,13 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["surface"],
+      "datasetKinds": [
+        "surface"
+      ],
       "directRangeReads": true,
-      "extensions": ["spm"],
+      "extensions": [
+        "spm"
+      ],
       "family": "afm-spm-surface-metrology",
       "format": "Bruker NanoScope raw images",
       "id": "purejsimage/nanoscope",
@@ -2093,9 +2537,15 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["image", "volume"],
+      "datasetKinds": [
+        "image",
+        "volume"
+      ],
       "directRangeReads": true,
-      "extensions": ["tif", "tiff"],
+      "extensions": [
+        "tif",
+        "tiff"
+      ],
       "family": "common-raster-whole-slide",
       "format": "Micro-Manager multipage TIFF",
       "id": "purejsimage/micro-manager",
@@ -2112,9 +2562,14 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["volume"],
+      "datasetKinds": [
+        "volume"
+      ],
       "directRangeReads": true,
-      "extensions": ["segy", "sgy"],
+      "extensions": [
+        "segy",
+        "sgy"
+      ],
       "family": "medical-volume-interchange",
       "format": "SEG-Y",
       "id": "purejsimage/segy",
@@ -2131,9 +2586,14 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["image", "volume"],
+      "datasetKinds": [
+        "image",
+        "volume"
+      ],
       "directRangeReads": true,
-      "extensions": ["n5"],
+      "extensions": [
+        "n5"
+      ],
       "family": "raw-numeric-interchange",
       "format": "N5",
       "id": "purejsimage/n5",
@@ -2150,9 +2610,14 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["image", "volume"],
+      "datasetKinds": [
+        "image",
+        "volume"
+      ],
       "directRangeReads": true,
-      "extensions": ["precomputed"],
+      "extensions": [
+        "precomputed"
+      ],
       "family": "raw-numeric-interchange",
       "format": "Neuroglancer precomputed",
       "id": "purejsimage/neuroglancer",
@@ -2169,9 +2634,15 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["image", "volume"],
+      "datasetKinds": [
+        "image",
+        "volume"
+      ],
       "directRangeReads": true,
-      "extensions": ["dv", "r3d"],
+      "extensions": [
+        "dv",
+        "r3d"
+      ],
       "family": "common-raster-whole-slide",
       "format": "DeltaVision DV",
       "id": "purejsimage/dv",
@@ -2188,9 +2659,14 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["image"],
+      "datasetKinds": [
+        "image"
+      ],
       "directRangeReads": false,
-      "extensions": ["raw", "evt3"],
+      "extensions": [
+        "raw",
+        "evt3"
+      ],
       "family": "spectroscopy-detector-interchange",
       "format": "Prophesee EVT3",
       "id": "purejsimage/evt3",
@@ -2207,9 +2683,14 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["image"],
+      "datasetKinds": [
+        "image"
+      ],
       "directRangeReads": true,
-      "extensions": ["img", "lbl"],
+      "extensions": [
+        "img",
+        "lbl"
+      ],
       "family": "astronomy",
       "format": "NASA PDS3",
       "id": "purejsimage/pds3",
@@ -2226,9 +2707,16 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["image"],
+      "datasetKinds": [
+        "image"
+      ],
       "directRangeReads": true,
-      "extensions": ["grib2", "grb2", "grib", "grb"],
+      "extensions": [
+        "grib2",
+        "grb2",
+        "grib",
+        "grb"
+      ],
       "family": "weather-radar-satellite",
       "format": "GRIB2",
       "id": "purejsimage/grib2",
@@ -2245,9 +2733,15 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["image"],
+      "datasetKinds": [
+        "image"
+      ],
       "directRangeReads": true,
-      "extensions": ["vic", "vicar", "img"],
+      "extensions": [
+        "vic",
+        "vicar",
+        "img"
+      ],
       "family": "astronomy",
       "format": "VICAR",
       "id": "purejsimage/vicar",
@@ -2264,9 +2758,15 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["volume"],
+      "datasetKinds": [
+        "volume"
+      ],
       "directRangeReads": true,
-      "extensions": ["dsn6", "brix", "omap"],
+      "extensions": [
+        "dsn6",
+        "brix",
+        "omap"
+      ],
       "family": "medical-volume-interchange",
       "format": "DSN6 / BRIX",
       "id": "purejsimage/dsn6",
@@ -2283,9 +2783,13 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["surface"],
+      "datasetKinds": [
+        "surface"
+      ],
       "directRangeReads": true,
-      "extensions": ["nid"],
+      "extensions": [
+        "nid"
+      ],
       "family": "afm-spm-surface-metrology",
       "format": "Nanosurf NID",
       "id": "purejsimage/nid",
@@ -2302,9 +2806,13 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["surface"],
+      "datasetKinds": [
+        "surface"
+      ],
       "directRangeReads": true,
-      "extensions": ["jpk"],
+      "extensions": [
+        "jpk"
+      ],
       "family": "afm-spm-surface-metrology",
       "format": "JPK image TIFF",
       "id": "purejsimage/jpk",
@@ -2321,9 +2829,15 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["image", "volume", "spectrum"],
+      "datasetKinds": [
+        "image",
+        "volume",
+        "spectrum"
+      ],
       "directRangeReads": true,
-      "extensions": ["zarr"],
+      "extensions": [
+        "zarr"
+      ],
       "family": "raw-numeric-interchange",
       "format": "Zarr",
       "id": "purejsimage/zarr",
@@ -2340,9 +2854,13 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["surface"],
+      "datasetKinds": [
+        "surface"
+      ],
       "directRangeReads": true,
-      "extensions": ["dat"],
+      "extensions": [
+        "dat"
+      ],
       "family": "afm-spm-surface-metrology",
       "format": "Zygo MetroPro DAT",
       "id": "purejsimage/metropro",
@@ -2359,7 +2877,9 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["image"],
+      "datasetKinds": [
+        "image"
+      ],
       "directRangeReads": false,
       "extensions": [
         "mar345",
@@ -2389,9 +2909,13 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["image"],
+      "datasetKinds": [
+        "image"
+      ],
       "directRangeReads": false,
-      "extensions": ["sfrm"],
+      "extensions": [
+        "sfrm"
+      ],
       "family": "spectroscopy-detector-interchange",
       "format": "Bruker SFRM",
       "id": "purejsimage/sfrm",
@@ -2408,9 +2932,14 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["image"],
+      "datasetKinds": [
+        "image"
+      ],
       "directRangeReads": true,
-      "extensions": ["cub", "lbl"],
+      "extensions": [
+        "cub",
+        "lbl"
+      ],
       "family": "astronomy",
       "format": "USGS ISIS3",
       "id": "purejsimage/isis3",
@@ -2427,9 +2956,13 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["image"],
+      "datasetKinds": [
+        "image"
+      ],
       "directRangeReads": true,
-      "extensions": ["ar2v"],
+      "extensions": [
+        "ar2v"
+      ],
       "family": "weather-radar-satellite",
       "format": "NEXRAD Level II",
       "id": "purejsimage/nexrad-level2",
@@ -2446,9 +2979,14 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["image", "volume"],
+      "datasetKinds": [
+        "image",
+        "volume"
+      ],
       "directRangeReads": true,
-      "extensions": ["oir"],
+      "extensions": [
+        "oir"
+      ],
       "family": "common-raster-whole-slide",
       "format": "Olympus OIR",
       "id": "purejsimage/oir",
@@ -2465,9 +3003,14 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["image", "volume"],
+      "datasetKinds": [
+        "image",
+        "volume"
+      ],
       "directRangeReads": true,
-      "extensions": ["eer"],
+      "extensions": [
+        "eer"
+      ],
       "family": "electron-microscopy",
       "format": "Cryo-EM EER",
       "id": "purejsimage/eer",
@@ -2484,9 +3027,14 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["image"],
+      "datasetKinds": [
+        "image"
+      ],
       "directRangeReads": true,
-      "extensions": ["safe", "xml"],
+      "extensions": [
+        "safe",
+        "xml"
+      ],
       "family": "weather-radar-satellite",
       "format": "Sentinel-1 SAFE",
       "id": "purejsimage/sentinel1",
@@ -2503,9 +3051,14 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["pyramid", "image"],
+      "datasetKinds": [
+        "pyramid",
+        "image"
+      ],
       "directRangeReads": true,
-      "extensions": ["bif"],
+      "extensions": [
+        "bif"
+      ],
       "family": "common-raster-whole-slide",
       "format": "Ventana BIF",
       "id": "purejsimage/ventana",
@@ -2522,9 +3075,13 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["image"],
+      "datasetKinds": [
+        "image"
+      ],
       "directRangeReads": true,
-      "extensions": ["mrxs"],
+      "extensions": [
+        "mrxs"
+      ],
       "family": "common-raster-whole-slide",
       "format": "MIRAX MRXS",
       "id": "purejsimage/mirax",
@@ -2541,9 +3098,14 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["spectrum-image", "spectrum"],
+      "datasetKinds": [
+        "spectrum-image",
+        "spectrum"
+      ],
       "directRangeReads": true,
-      "extensions": ["wdf"],
+      "extensions": [
+        "wdf"
+      ],
       "family": "spectroscopy-detector-interchange",
       "format": "Renishaw WiRE WDF",
       "id": "purejsimage/wdf",
@@ -2560,9 +3122,14 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["image", "spectrum-image"],
+      "datasetKinds": [
+        "image",
+        "spectrum-image"
+      ],
       "directRangeReads": true,
-      "extensions": ["xml"],
+      "extensions": [
+        "xml"
+      ],
       "family": "electron-microscopy",
       "format": "EMPAD XML + RAW",
       "id": "purejsimage/empad",
@@ -2579,9 +3146,14 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["volume"],
+      "datasetKinds": [
+        "volume"
+      ],
       "directRangeReads": false,
-      "extensions": ["cube", "cub"],
+      "extensions": [
+        "cube",
+        "cub"
+      ],
       "family": "medical-volume-interchange",
       "format": "Gaussian Cube",
       "id": "purejsimage/gaussian-cube",
@@ -2598,9 +3170,15 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["spectrum-image", "spectrum"],
+      "datasetKinds": [
+        "spectrum-image",
+        "spectrum"
+      ],
       "directRangeReads": true,
-      "extensions": ["spd", "spc"],
+      "extensions": [
+        "spd",
+        "spc"
+      ],
       "family": "electron-microscopy",
       "format": "EDAX TEAM / Genesis",
       "id": "purejsimage/edax",
@@ -2617,9 +3195,14 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["spectrum", "point-table"],
+      "datasetKinds": [
+        "spectrum",
+        "point-table"
+      ],
       "directRangeReads": false,
-      "extensions": ["xpoints"],
+      "extensions": [
+        "xpoints"
+      ],
       "family": "electron-microscopy",
       "format": "FEI / Thermo MLA xpoints",
       "id": "purejsimage/mla-xpoints",
@@ -2636,9 +3219,15 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["image", "spectrum", "spectrum-image"],
+      "datasetKinds": [
+        "image",
+        "spectrum",
+        "spectrum-image"
+      ],
       "directRangeReads": false,
-      "extensions": ["bcf"],
+      "extensions": [
+        "bcf"
+      ],
       "family": "electron-microscopy",
       "format": "Bruker BCF",
       "id": "purejsimage/bcf",
@@ -2655,9 +3244,14 @@
         "rangeFailed": 0,
         "rangeSupported": 8
       },
-      "datasetKinds": ["image", "volume"],
+      "datasetKinds": [
+        "image",
+        "volume"
+      ],
       "directRangeReads": true,
-      "extensions": ["npy"],
+      "extensions": [
+        "npy"
+      ],
       "family": "raw-numeric-interchange",
       "format": "NumPy NPY",
       "id": "purejsimage/npy",
@@ -2674,9 +3268,14 @@
         "rangeFailed": 0,
         "rangeSupported": 4
       },
-      "datasetKinds": ["image", "spectrum-image"],
+      "datasetKinds": [
+        "image",
+        "spectrum-image"
+      ],
       "directRangeReads": true,
-      "extensions": ["blo"],
+      "extensions": [
+        "blo"
+      ],
       "family": "electron-microscopy",
       "format": "NanoMegas ASTAR blockfile",
       "id": "purejsimage/blockfile",
@@ -2693,9 +3292,14 @@
         "rangeFailed": 0,
         "rangeSupported": 4
       },
-      "datasetKinds": ["image", "spectrum-image"],
+      "datasetKinds": [
+        "image",
+        "spectrum-image"
+      ],
       "directRangeReads": true,
-      "extensions": ["mib"],
+      "extensions": [
+        "mib"
+      ],
       "family": "electron-microscopy",
       "format": "Quantum Detectors Merlin MIB",
       "id": "purejsimage/mib",
@@ -2712,9 +3316,14 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["orientation-map"],
+      "datasetKinds": [
+        "orientation-map"
+      ],
       "directRangeReads": false,
-      "extensions": ["ang", "ctf"],
+      "extensions": [
+        "ang",
+        "ctf"
+      ],
       "family": "spectroscopy-detector-interchange",
       "format": "ANG/CTF orientation map",
       "id": "purejsimage/ebsd-text",
@@ -2731,9 +3340,14 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["spectrum", "spectrum-image"],
+      "datasetKinds": [
+        "spectrum",
+        "spectrum-image"
+      ],
       "directRangeReads": false,
-      "extensions": ["xml"],
+      "extensions": [
+        "xml"
+      ],
       "family": "spectroscopy-detector-interchange",
       "format": "HORIBA Jobin Yvon LabSpec XML",
       "id": "purejsimage/jobin-yvon",
@@ -2750,9 +3364,14 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["spectrum", "spectrum-image"],
+      "datasetKinds": [
+        "spectrum",
+        "spectrum-image"
+      ],
       "directRangeReads": false,
-      "extensions": ["tvf"],
+      "extensions": [
+        "tvf"
+      ],
       "family": "spectroscopy-detector-interchange",
       "format": "TriVista spectra",
       "id": "purejsimage/trivista",
@@ -2769,9 +3388,13 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["spectrum"],
+      "datasetKinds": [
+        "spectrum"
+      ],
       "directRangeReads": false,
-      "extensions": ["spx"],
+      "extensions": [
+        "spx"
+      ],
       "family": "spectroscopy-detector-interchange",
       "format": "Bruker SPX",
       "id": "purejsimage/spx",
@@ -2788,9 +3411,13 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["spectrum"],
+      "datasetKinds": [
+        "spectrum"
+      ],
       "directRangeReads": false,
-      "extensions": ["elid"],
+      "extensions": [
+        "elid"
+      ],
       "family": "electron-microscopy",
       "format": "Phenom ELID EDS",
       "id": "purejsimage/elid",
@@ -2807,9 +3434,15 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["image", "volume", "spectrum"],
+      "datasetKinds": [
+        "image",
+        "volume",
+        "spectrum"
+      ],
       "directRangeReads": false,
-      "extensions": ["unf"],
+      "extensions": [
+        "unf"
+      ],
       "family": "electron-microscopy",
       "format": "SEMPER UNF",
       "id": "purejsimage/semper",
@@ -2826,9 +3459,13 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["image"],
+      "datasetKinds": [
+        "image"
+      ],
       "directRangeReads": false,
-      "extensions": ["tvips"],
+      "extensions": [
+        "tvips"
+      ],
       "family": "electron-microscopy",
       "format": "TVIPS recording",
       "id": "purejsimage/tvips",
@@ -2845,9 +3482,14 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["image", "spectrum-image"],
+      "datasetKinds": [
+        "image",
+        "spectrum-image"
+      ],
       "directRangeReads": false,
-      "extensions": ["img"],
+      "extensions": [
+        "img"
+      ],
       "family": "spectroscopy-detector-interchange",
       "format": "Hamamatsu streak camera IMG",
       "id": "purejsimage/hamamatsu-img",
@@ -2864,9 +3506,13 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["image"],
+      "datasetKinds": [
+        "image"
+      ],
       "directRangeReads": false,
-      "extensions": ["kcd"],
+      "extensions": [
+        "kcd"
+      ],
       "family": "spectroscopy-detector-interchange",
       "format": "KappaCCD KCD",
       "id": "purejsimage/kcd",
@@ -2883,9 +3529,13 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["image"],
+      "datasetKinds": [
+        "image"
+      ],
       "directRangeReads": false,
-      "extensions": ["ge"],
+      "extensions": [
+        "ge"
+      ],
       "family": "spectroscopy-detector-interchange",
       "format": "GE ADEPT detector",
       "id": "purejsimage/ge-detector",
@@ -2902,9 +3552,13 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["image"],
+      "datasetKinds": [
+        "image"
+      ],
       "directRangeReads": false,
-      "extensions": ["f2d"],
+      "extensions": [
+        "f2d"
+      ],
       "family": "spectroscopy-detector-interchange",
       "format": "FIT2D array",
       "id": "purejsimage/fit2d",
@@ -2921,9 +3575,13 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["image"],
+      "datasetKinds": [
+        "image"
+      ],
       "directRangeReads": false,
-      "extensions": ["msk"],
+      "extensions": [
+        "msk"
+      ],
       "family": "spectroscopy-detector-interchange",
       "format": "FIT2D mask",
       "id": "purejsimage/fit2d-mask",
@@ -2940,9 +3598,13 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["image"],
+      "datasetKinds": [
+        "image"
+      ],
       "directRangeReads": false,
-      "extensions": ["mpa"],
+      "extensions": [
+        "mpa"
+      ],
       "family": "spectroscopy-detector-interchange",
       "format": "MPA coincidence map",
       "id": "purejsimage/mpa",
@@ -2959,9 +3621,13 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["image"],
+      "datasetKinds": [
+        "image"
+      ],
       "directRangeReads": false,
-      "extensions": ["prz"],
+      "extensions": [
+        "prz"
+      ],
       "family": "electron-microscopy",
       "format": "Panta Rhei PRZ",
       "id": "purejsimage/panta-rhei",
@@ -2978,9 +3644,13 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["surface"],
+      "datasetKinds": [
+        "surface"
+      ],
       "directRangeReads": false,
-      "extensions": ["al3d"],
+      "extensions": [
+        "al3d"
+      ],
       "family": "afm-spm-surface-metrology",
       "format": "Alicona AL3D",
       "id": "purejsimage/al3d",
@@ -2997,9 +3667,13 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["surface"],
+      "datasetKinds": [
+        "surface"
+      ],
       "directRangeReads": false,
-      "extensions": ["bcrf"],
+      "extensions": [
+        "bcrf"
+      ],
       "family": "afm-spm-surface-metrology",
       "format": "BCR float heights",
       "id": "purejsimage/bcrf",
@@ -3016,9 +3690,13 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["surface"],
+      "datasetKinds": [
+        "surface"
+      ],
       "directRangeReads": false,
-      "extensions": ["frt"],
+      "extensions": [
+        "frt"
+      ],
       "family": "afm-spm-surface-metrology",
       "format": "FRT MicroProf",
       "id": "purejsimage/frt",
@@ -3035,9 +3713,13 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["surface"],
+      "datasetKinds": [
+        "surface"
+      ],
       "directRangeReads": false,
-      "extensions": ["mdt"],
+      "extensions": [
+        "mdt"
+      ],
       "family": "afm-spm-surface-metrology",
       "format": "NT-MDT scanned height",
       "id": "purejsimage/mdt",
@@ -3054,9 +3736,13 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["surface"],
+      "datasetKinds": [
+        "surface"
+      ],
       "directRangeReads": false,
-      "extensions": ["mi"],
+      "extensions": [
+        "mi"
+      ],
       "family": "afm-spm-surface-metrology",
       "format": "Molecular Imaging MI",
       "id": "purejsimage/mi",
@@ -3073,9 +3759,13 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["surface"],
+      "datasetKinds": [
+        "surface"
+      ],
       "directRangeReads": false,
-      "extensions": ["opd"],
+      "extensions": [
+        "opd"
+      ],
       "family": "afm-spm-surface-metrology",
       "format": "Wyko OPD",
       "id": "purejsimage/opd",
@@ -3092,9 +3782,13 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["surface"],
+      "datasetKinds": [
+        "surface"
+      ],
       "directRangeReads": false,
-      "extensions": ["plu"],
+      "extensions": [
+        "plu"
+      ],
       "family": "afm-spm-surface-metrology",
       "format": "Sensofar PLU",
       "id": "purejsimage/plu",
@@ -3111,9 +3805,13 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["surface"],
+      "datasetKinds": [
+        "surface"
+      ],
       "directRangeReads": false,
-      "extensions": ["plux"],
+      "extensions": [
+        "plux"
+      ],
       "family": "afm-spm-surface-metrology",
       "format": "Sensofar PLU-X",
       "id": "purejsimage/plux",
@@ -3130,9 +3828,15 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["surface"],
+      "datasetKinds": [
+        "surface"
+      ],
       "directRangeReads": false,
-      "extensions": ["vk3", "vk4", "vk6"],
+      "extensions": [
+        "vk3",
+        "vk4",
+        "vk6"
+      ],
       "family": "afm-spm-surface-metrology",
       "format": "Keyence VK3, VK4 and VK6",
       "id": "purejsimage/vk",
@@ -3149,9 +3853,13 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["surface"],
+      "datasetKinds": [
+        "surface"
+      ],
       "directRangeReads": false,
-      "extensions": ["sdf"],
+      "extensions": [
+        "sdf"
+      ],
       "family": "afm-spm-surface-metrology",
       "format": "ISO 25178 SDF",
       "id": "purejsimage/sdf",
@@ -3168,9 +3876,15 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["image", "volume"],
+      "datasetKinds": [
+        "image",
+        "volume"
+      ],
       "directRangeReads": true,
-      "extensions": ["mnc", "mnc1"],
+      "extensions": [
+        "mnc",
+        "mnc1"
+      ],
       "family": "medical-volume-interchange",
       "format": "MINC1 stored voxels",
       "id": "purejsimage/minc1",
@@ -3187,9 +3901,15 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["image", "volume"],
+      "datasetKinds": [
+        "image",
+        "volume"
+      ],
       "directRangeReads": false,
-      "extensions": ["h5", "hdf5"],
+      "extensions": [
+        "h5",
+        "hdf5"
+      ],
       "family": "electron-microscopy",
       "format": "Dectris ARINA",
       "id": "purejsimage/arina",
@@ -3206,9 +3926,16 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["image"],
+      "datasetKinds": [
+        "image"
+      ],
       "directRangeReads": false,
-      "extensions": ["grb", "grib", "grb1", "grib1"],
+      "extensions": [
+        "grb",
+        "grib",
+        "grb1",
+        "grib1"
+      ],
       "family": "weather-radar-satellite",
       "format": "GRIB edition 1",
       "id": "purejsimage/grib1",
@@ -3225,9 +3952,13 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["surface"],
+      "datasetKinds": [
+        "surface"
+      ],
       "directRangeReads": true,
-      "extensions": ["datx"],
+      "extensions": [
+        "datx"
+      ],
       "family": "afm-spm-surface-metrology",
       "format": "Zygo DATX",
       "id": "purejsimage/datx",
@@ -3244,9 +3975,13 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["surface"],
+      "datasetKinds": [
+        "surface"
+      ],
       "directRangeReads": false,
-      "extensions": ["lext"],
+      "extensions": [
+        "lext"
+      ],
       "family": "afm-spm-surface-metrology",
       "format": "Olympus LEXT",
       "id": "purejsimage/lext",
@@ -3263,9 +3998,13 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["surface"],
+      "datasetKinds": [
+        "surface"
+      ],
       "directRangeReads": false,
-      "extensions": ["opdx"],
+      "extensions": [
+        "opdx"
+      ],
       "family": "afm-spm-surface-metrology",
       "format": "Bruker OPDx",
       "id": "purejsimage/opdx",
