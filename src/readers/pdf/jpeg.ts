@@ -1,4 +1,3 @@
-import { applyRgbIcc, parseRgbIccTransform } from '../../codecs/icc.ts'
 import {
   decodeBaselineJpeg,
   decodeProgressiveJpeg,
@@ -119,9 +118,7 @@ export async function* jpegRgb(
   const decode = d.has('Decode') ? file.nums(d.get('Decode'), 2 * channels) : undefined
   if (colorKey && (colorKey.ranges.length !== 2 * channels || stripHeight || region || scale !== 1))
     bad()
-  const direct = kind === 'rgb' && !decode && !colorKey
-  const profile = direct && space.profile ? parseRgbIccTransform(space.profile) : undefined
-  const convert = direct ? undefined : rowColors(width, 8, space, decode, colorKey?.ranges)
+  const convert = rowColors(width, 8, space, decode, colorKey?.ranges)
   let pixels = new Uint8Array(width * step * 3)
   let y = 0
   for await (const block of blocks) {
@@ -142,20 +139,17 @@ export async function* jpegRgb(
         const lines = Math.min(step - (y % step), block.height - j)
         const samples = data.subarray(j * width * channels, (j + lines) * width * channels)
         const offset = (y % step) * width * 3
-        if (convert)
-          convert(
-            samples,
-            lines,
-            0,
-            width,
-            colorKey?.alpha.subarray(y * width, (y + lines) * width),
-            pixels.subarray(offset, offset + lines * width * 3),
-          )
-        else pixels.set(samples, offset)
+        convert(
+          samples,
+          lines,
+          0,
+          width,
+          colorKey?.alpha.subarray(y * width, (y + lines) * width),
+          pixels.subarray(offset, offset + lines * width * 3),
+        )
         y += lines
         j += lines
         if (y % step === 0 && y < height) {
-          if (profile) applyRgbIcc(pixels, profile)
           yield pixels
           pixels = new Uint8Array(width * Math.min(step, height - y) * 3)
         }
@@ -165,7 +159,6 @@ export async function* jpegRgb(
     }
   }
   if (y !== height) bad()
-  if (profile) applyRgbIcc(pixels, profile)
   yield pixels
 }
 

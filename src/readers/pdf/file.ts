@@ -1,6 +1,7 @@
 import { ImageError, unsupportedOperation } from '../../errors.ts'
 import { pdfStart } from '../../input-format.ts'
 import { defaultImageLimits } from '../../limits.ts'
+import type { Profile, Space } from './colors.ts'
 import { decodeFilter, filterName } from './filters.ts'
 import { type Security, security } from './security.ts'
 import {
@@ -26,6 +27,8 @@ const mostKept = 128 << 20
 const mostTokens = 2_000_000
 const smallStream = 65536
 const mostSmall = 4 << 20
+/** Data of all color profiles and tint functions that stay ready for their next use. */
+const mostProfiles = 16 << 20
 
 export class File {
   maxPixels = defaultImageLimits.maxPixels
@@ -39,6 +42,11 @@ export class File {
   rebuilt = false
   /** An object was not at its listed place, or a stream had a wrong length. */
   repaired = false
+  /** A page takes what is left of damaged data and colors, and calls this. Others stop there. */
+  damage?: (why: string) => void
+  /** Color spaces of one read, and the room for their tables. */
+  spaces = new WeakMap<Value[], Space>()
+  spaceRoom = mostProfiles
   /** One read uses its own limits, and the same objects. */
   private shared = {
     found: undefined as Map<number, { offset: number; gen: number }> | undefined,
@@ -47,6 +55,8 @@ export class File {
     strings: new WeakMap<Uint8Array, { id: number; gen: number }>(),
     programs: new Map<Stream, Uint8Array | undefined>(),
     programBytes: 0,
+    profiles: new Map<Stream, Profile>(),
+    profileBytes: 0,
   }
   security?: Security
   constructor(bytes: Uint8Array, signal?: AbortSignal) {
@@ -56,8 +66,8 @@ export class File {
   /** The same file for one read, which has its own signal and limits. */
   forRead(signal: AbortSignal | undefined) {
     const file = new File(this.bytes, signal)
-    const { budget } = file
-    return Object.assign(file, this, { budget })
+    const { budget, spaces, spaceRoom } = file
+    return Object.assign(file, this, { budget, spaces, spaceRoom })
   }
   async open() {
     const all = this.bytes
@@ -396,6 +406,20 @@ export class File {
       shared.programs.set(s, b.slice())
     }
     return b
+  }
+  /** A color profile, ready to use. Many colors and pictures share a few of them. */
+  async profile(s: Stream, parse: (data: Uint8Array) => Profile) {
+    const { shared } = this
+    const known = shared.profiles.get(s)
+    if (known) return known
+    const data = await this.data(s)
+    const profile = parse(data)
+    const size = data.length + 16384
+    if (shared.profileBytes + size <= mostProfiles) {
+      shared.profileBytes += size
+      shared.profiles.set(s, profile)
+    }
+    return profile
   }
   async data(
     s: Stream,

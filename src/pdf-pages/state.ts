@@ -1,5 +1,5 @@
 import { ImageError } from '../errors.ts'
-import { noInk, paint, rowColors, type Space, spaceOf } from '../readers/pdf/colors.ts'
+import { colorOf, noInk, paint, type Space, spaceOf } from '../readers/pdf/colors.ts'
 import type { File } from '../readers/pdf/file.ts'
 import type { Matrix } from '../readers/pdf/pages.ts'
 import { bad, bound, type Dict, dict, integer, name, type Value } from '../readers/pdf/syntax.ts'
@@ -70,12 +70,7 @@ export function layers(file: File, root: Dict) {
 
 export function colorConverter(spec: Space) {
   const pixel = new Uint8Array(3)
-  const convert =
-    spec.tint ??
-    (() => {
-      const render = rowColors(1, 8, spec)
-      return (input: Float64Array, out: Uint8Array) => render(input, 1, 0, 1, undefined, out)
-    })()
+  const convert = colorOf(spec)
   return (input: Float64Array) => {
     convert(input, pixel)
     return (Number(pixel[0]) << 16) | (Number(pixel[1]) << 8) | Number(pixel[2])

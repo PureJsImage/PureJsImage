@@ -1,4 +1,4 @@
-import { applyRgbIcc, parseRgbIccTransform } from '../../codecs/icc.ts'
+import { applyRgbIcc } from '../../codecs/icc.ts'
 import {
   ccittGroup3Steps,
   ccittGroup4Steps,
@@ -146,10 +146,7 @@ export async function* compressedRgb(
   const images = compressed(file, data, fig, scale, region, stripHeight)
   // ISO 32000-1 table 89 ignores Decode for JPX except for stencils.
   const hasDecode = d.has('Decode') && fig.stencil
-  const profile =
-    space.kind === 'rgb' && space.profile && !hasDecode
-      ? parseRgbIccTransform(space.profile)
-      : undefined
+  const profile = space.profile?.rgb
   for await (const image of images) {
     if (space.kind === 'embedded')
       space = { channels: image.count, kind: image.count === 1 ? 'gray' : 'rgb' }
