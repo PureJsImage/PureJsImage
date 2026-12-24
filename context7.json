@@ -1,0 +1,51 @@
+{
+  "$schema": "https://context7.com/schema/context7.json",
+  "projectTitle": "PureJsImage",
+  "description": "Image processing in TypeScript for Node.js and browsers, with no native code and no runtime dependencies. Resizes, converts, inspects, compares and measures images, finds copies of a picture, draws PDF pages, and reads scientific formats such as DICOM, FITS, GeoTIFF, OME-TIFF, CZI and LIF.",
+  "folders": ["docs", "npm", "examples", "packages"],
+  "excludeFolders": [
+    "node_modules",
+    "dist",
+    "docs/architecture",
+    "docs/contracts",
+    "docs/evaluations",
+    "docs/registered",
+    "docs/measurements"
+  ],
+  "excludeFiles": [
+    "CHANGELOG.md",
+    "PUREJSIMAGE_CORE_FORMAT_ROADMAP.md",
+    "application-platform.md",
+    "benchmarks.md",
+    "ci.md",
+    "developer-adoption.md",
+    "execution-evidence.md",
+    "geo-architecture.md",
+    "geo-evidence.md",
+    "geo-fixture-corpus.md",
+    "geo-showcase.md",
+    "image-output-audit.md",
+    "inspect-preview-scan.md",
+    "integration-roadmap.md",
+    "jpegxl-showcase-handoff.md",
+    "measurement-agent-trials.md",
+    "node-26-improvements.md",
+    "purejsimage-scientific-roadmap.md",
+    "readme-editorial-review.md",
+    "real-scientific-demos.md",
+    "release-notes-0.10.0.md",
+    "research-references.md",
+    "scientific-corpus-expansion.md",
+    "scientific-dicom-roadmap.md",
+    "scientific-measurement-site.md",
+    "scientific-roadmap-progress.md"
+  ],
+  "rules": [
+    "Requires Node.js 22 or newer, or a modern browser. In Node.js, the package needs no native module.",
+    "To resize, shrink or change the format of a photo, start with convert from purejsimage. Set maxBytes for an upload limit.",
+    "To identify an unknown file, start with inspect from purejsimage and check status in the result.",
+    "In a browser, pass a File, Blob, Uint8Array or URL. A browser cannot open a file path.",
+    "HEIC is experimental and is not in the root import. Import it from purejsimage/codecs/experimental/heic. Users must evaluate possible patent rights themselves.",
+    "The installed version has its own guide in node_modules/purejsimage/AGENTS.md. Prefer it when versions differ."
+  ]
+}
