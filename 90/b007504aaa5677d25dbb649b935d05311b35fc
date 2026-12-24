@@ -1,0 +1,53 @@
+docs-astro/src/data/cite-examples.ts
+  s_aa06af2361168f::t_7ab5ddd8f897c2 1-49
+docs-astro/src/pages/cite.astro
+  s_aa06af2361168f::t_e7514bc37b6281 1-280
+docs-astro/src/pages/cite.md.ts
+  s_aa06af2361168f::t_96c8d8910d5562 1-5
+docs-astro/src/scripts/app/library.ts
+  s_aa06af2361168f::t_a290a657fe2f2b 23,215
+docs-astro/src/scripts/app/link.ts
+  s_d8739686f3f850::t_9a660c217fa052 3,88,90
+docs-astro/src/scripts/app/pack.ts
+  s_aa06af2361168f::t_c48814603c9347 1-37
+docs-astro/src/scripts/app/protocol.ts
+  s_aa06af2361168f::t_092026b56e1f0e 5,140
+docs-astro/src/scripts/cite/link.ts
+  s_d8739686f3f850::t_0d1955845cd003 1-99
+docs-astro/src/scripts/cite/main.ts
+  s_aa06af2361168f::t_5f06252ff8a407 1-906
+docs-astro/src/scripts/cite/sheet.ts
+  s_d8739686f3f850::t_36f3be496df5d6 1-184
+docs-astro/src/scripts/cite/words.ts
+  s_aa06af2361168f::t_4e9f62442617a6 1-103
+docs-astro/src/scripts/cite/work.ts
+  s_aa06af2361168f::t_5e32e425513500 1-141
+docs-astro/src/styles/cite-tool.css
+  s_aa06af2361168f::t_ecdac5f1d2bfae 1-404
+docs/cite-tool.md
+  s_aa06af2361168f::t_5bf5620bd22f9e 1-131
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "90b007504aaa5677d25dbb649b935d05311b35fc",
+  "prompts": {},
+  "sessions": {
+    "s_aa06af2361168f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "890c9e25-1dd2-43d9-84cc-6d850ad8c09b",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    },
+    "s_d8739686f3f850": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a611-e78e-7940-b511-a69fb77ae6b4",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
