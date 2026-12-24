@@ -23,6 +23,8 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Fixed
 
+- JPEG 2000 pictures now decode when an empty packet comes before a block first appears in a later quality layer.
+
 - PDF pages show and read visible layers when the file stores their view state in a separate object.
 - JPEG pictures in PDFs use the color space set by the PDF. A second profile inside the JPEG could change the colors.
 - PDF pages no longer lose letters or draw the wrong ones when a TrueType character map ends with a zero delta on U+FFFF.
