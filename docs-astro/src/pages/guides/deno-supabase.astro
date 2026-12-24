@@ -1,4 +1,5 @@
 ---
+import denoConfig from '../../../../examples/deno-supabase/deno.json'
 import handler from '../../../../examples/deno-supabase/handler.ts?raw'
 import entry from '../../../../examples/deno-supabase/index.ts?raw'
 import previews from '../../../../examples/deno-supabase/previews.ts?raw'
@@ -14,9 +15,7 @@ deno task check
 deno task test
 deno task sample`
 
-const imports = `{
-  "imports": { "purejsimage": "npm:purejsimage@0.30.0" }
-}`
+const imports = JSON.stringify({ imports: denoConfig.imports }, null, 2)
 
 const upload = `PHOTO_ID=$(deno eval 'console.log(crypto.randomUUID())')
 curl -fsS -X POST -H "apikey: $PUBLISHABLE_KEY" \\

@@ -98,7 +98,7 @@ node -p "require('sharp').versions.vips"`} />
         </section>
         <section id="jpeg">
           <h2>Make a JPEG thumbnail without Sharp</h2>
-          <p>If all you need is a smaller JPEG, try this separate route. Install <code>npm install purejsimage@0.30.0</code> to match the <a href="/guides/image-endpoints/#run">tested endpoint project</a>. Put <code>thumbnail.ts</code> next to the <code>app</code> folder. Use an unused route in your test branch.</p>
+          <p>If all you need is a smaller JPEG, try this separate route. Run <code>npm install purejsimage</code>. We tested the route in the <a href="/guides/image-endpoints/#run">endpoint project</a>. Put <code>thumbnail.ts</code> next to the <code>app</code> folder. Use an unused route in your test branch.</p>
           <details>
             <summary>Copy the shared handler into thumbnail.ts</summary>
             <RecipeCode id="vercel-handler" label="thumbnail.ts" code={handler} />
