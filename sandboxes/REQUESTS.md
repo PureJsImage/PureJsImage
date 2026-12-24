@@ -3,10 +3,11 @@
 These are drafts, and nobody has sent them. The most useful one comes first. Read the page of the host again
 before you use a text. We read all pages on 2026-12-24.
 
-Agents rarely find PureJsImage on their own. In our
-[last experiment](../docs/architecture/image-programs-evidence.md#20-new-tasks-find-compare-and-read-pictures) only
-12 of 40 attempts ran the installed package without a line in the notes. The answers were as good with the common
-tools (38 of 40) as with the package (40 of 40). So do not claim better answers. Lead with these facts:
+Agents do not find PureJsImage on their own. In our
+[last experiment](../docs/architecture/image-programs-evidence.md#do-agents-find-the-package-with-web-access) they could
+install any package and use the web, and none of 60 attempts found it. When it was installed, 12 of 40 attempts ran it,
+and 39 of 40 with one line in the notes. The answers were as good without it: 59 of 60 were right. So do not claim better
+answers. Lead with these facts:
 
 - **PDF pages.** `npx purejsimage view paper.pdf --page 1` draws a page. It needs no poppler and no native file.
 - **One small picture of the place where a value stands.** A page of our

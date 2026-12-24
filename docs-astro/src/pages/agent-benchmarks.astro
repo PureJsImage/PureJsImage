@@ -4,6 +4,7 @@ import BenchmarkClusterNav from '../components/BenchmarkClusterNav.astro'
 import {
   answer,
   cutoutTask,
+  discovery,
   earlier,
   evidenceUrl,
   facts,
@@ -81,6 +82,10 @@ const html = (text: string) =>
           after the repeat.
         </p>
 
+        <h2 id="discovery">Do agents find PureJsImage on their own?</h2>
+        <p>{discovery.answer}</p>
+        <ul>{discovery.lines.map((line) => <li set:html={html(line)} />)}</ul>
+
         <h2 id="misses">What went wrong with PureJsImage</h2>
         <ul>{misses.map((miss) => <li>{miss}</li>)}</ul>
 
@@ -100,7 +105,7 @@ const html = (text: string) =>
 
         <h2 id="data">Data</h2>
         <ul>
-          <li>Every attempt in JSON, with its result, cost, tokens and steps: <a href={find.url}>find, compare and read</a>, <a href={earlier.url}>convert, measure and combine</a></li>
+          <li>Every attempt in JSON, with its result, cost, tokens and steps: <a href={find.url}>find, compare and read</a>, <a href={earlier.url}>convert, measure and combine</a>, <a href={discovery.url}>attempts with the web</a></li>
           <li><a href={evidenceUrl}>Notes on this round and the earlier ones</a></li>
           <li><a href="/docs/agents/#skill">Set up your coding agent</a></li>
         </ul>
