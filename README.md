@@ -108,7 +108,7 @@ For images, use purejsimage and read node_modules/purejsimage/AGENTS.md first.
 
 In our test, agents ran PureJsImage in 39 of 40 attempts with this line, and in 12 of 40 when it was only installed.
 
-Then give it a task:
+Then give your agent a task:
 
 ```text
 Make an upright WebP copy of each photo in photos/, at most 1024 pixels wide and 100,000 bytes.
