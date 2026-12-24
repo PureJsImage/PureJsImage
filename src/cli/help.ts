@@ -202,6 +202,13 @@ const usage = {
       'On success review the region, channels, read budgets and both identity passes in job.json. On failure read diagnostic.json. The plan file will be empty.',
     about: ['readers', 'measurement'],
   },
+  setup: {
+    line: 'setup: tell the coding agents of a project to use the installed guide',
+    commands: ['setup [--check | --remove]'],
+    examples: ['purejsimage setup', 'purejsimage setup --check'],
+    result:
+      'Add one line to AGENTS.md and CLAUDE.md in the current folder, between two comments. Without either file, create AGENTS.md. A second run changes nothing. --check changes no file and exits 1 when the line is missing or old. --remove takes the line out again.',
+  },
   verify: {
     line: 'verify --bundle DIRECTORY: check the files of a finished measurement plan',
     commands: [

@@ -148,6 +148,10 @@ repository with its own version and tag, and it never blocks a library release:
 3. Raise the version in every manifest, tag the commit, and update the listings in its
    `SUBMISSIONS.md` that keep a fixed commit or an uploaded file.
 
+The npm package has a copy of these skills in `npm/skills`. Before a release, replace the folder with
+the `skills/` folder of the newest tag there. When a file was added or removed, change the list in
+`scripts/stage-package.ts`. Do not edit the copy.
+
 Conclude with a compact release record: version, commit, tag, npm status, GitHub release status,
 provenance status, checks run, release-fuzz seed and case count, fixture or benchmark evidence, and
 any remaining manual action.

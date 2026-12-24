@@ -1,5 +1,5 @@
-import { readFileSync } from 'node:fs'
-import { posix } from 'node:path'
+import { readdirSync, readFileSync } from 'node:fs'
+import { posix, relative } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import manifestJson from '../capabilities/manifest.json' with { type: 'json' }
 import { llms } from '../docs-astro/src/data/llms.ts'
@@ -12,7 +12,8 @@ import type { ConvertRecipe } from '../src/convert/recipe.ts'
 const text = Object.fromEntries(
   Object.entries(packedFiles).map(([name, source]) => [name, readFileSync(source, 'utf8')]),
 )
-const guides = Object.keys(text).filter((name) => name.endsWith('.md'))
+const markdown = Object.keys(text).filter((name) => name.endsWith('.md'))
+const guides = markdown.filter((name) => !name.startsWith('skills/'))
 const bytes = (value = '') => Buffer.byteLength(value)
 
 describe('packed guides', () => {
@@ -55,7 +56,7 @@ describe('packed guides', () => {
 
   it('link only to files and headings inside the package', () => {
     const missing: string[] = []
-    for (const guide of guides) {
+    for (const guide of markdown) {
       for (const link of relativeLinks(text[guide] ?? '')) {
         const [path = '', heading] = link.split('#')
         const target = path ? posix.join(posix.dirname(guide), path) : guide
@@ -65,6 +66,24 @@ describe('packed guides', () => {
       }
     }
     expect(missing).toEqual([])
+  })
+
+  it('carry every skill, with the name of its folder and a description', () => {
+    const files = readdirSync('npm/skills', { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile())
+      .map((entry) => posix.join('skills', relative('npm/skills', entry.parentPath), entry.name))
+    expect(files.toSorted()).toEqual(
+      markdown.filter((name) => name.startsWith('skills/')).toSorted(),
+    )
+    const skills = files.filter((name) => name.endsWith('/SKILL.md'))
+    expect(skills).toHaveLength(3)
+    for (const name of skills)
+      expect(text[name]).toMatch(
+        new RegExp(
+          `^---\\nname: ${posix.basename(posix.dirname(name))}\\ndescription: .+\\n---\\n`,
+          'u',
+        ),
+      )
   })
 
   it('show AGENTS.md in a first look that is cut to 10,000 characters', async () => {

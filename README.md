@@ -106,6 +106,8 @@ Install the library, or check an existing project with `npm ls purejsimage`. The
 For images, use purejsimage and read node_modules/purejsimage/AGENTS.md first.
 ```
 
+With a version after 0.30.0, `npx purejsimage setup` adds it.
+
 In our test, agents ran PureJsImage in 39 of 40 attempts with this line, and in 12 of 40 when it was only installed.
 
 Then give your agent a task:
