@@ -275,7 +275,7 @@ Draw `gray` on a canvas and leave out `createImageLibrary` and `pngCodec` for th
 | Reader and canvas | 49 KB | 16 KB |
 | Reader and PNG codec | 268 KB | 95 KB |
 | `createTools` with the reader and the PNG codec | 872 KB | 338 KB |
-| `openImage`, `run` and `convert` from `purejsimage`, all formats | 4.69 MB | 1.63 MB |
+| `openImage`, `run` and `convert` from `purejsimage`, all formats | 4.71 MB | 1.64 MB |
 
 ## Compatibility coverage
 
