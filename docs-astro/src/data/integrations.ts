@@ -76,4 +76,26 @@ export const integrations = [
     alternative: 'Build a service for one local photo',
     keywords: 'jpegService getImage image service assets SSR',
   },
+  {
+    slug: 'pi',
+    published: false,
+    title: 'Let Pi look at TIFF, PDF and PSD files',
+    description:
+      'Give the Pi coding agent a tool that shows pictures from files it cannot open itself. It asks which plane of a stack you mean and zooms into small details.',
+    runtime: 'Pi',
+    guide: '/view/',
+    alternative: 'Look at a picture with the command',
+    keywords: 'coding agent extension purejsimage_look vision pi-package',
+  },
+  {
+    slug: 'ai-sdk',
+    published: false,
+    title: 'Show images and PDF pages to a model with the AI SDK',
+    description:
+      'Add a tool to generateText or streamText that shows a page, a figure or a detail of a file, and finds words in a PDF. Works with folders, uploads and browsers.',
+    runtime: 'AI SDK 7',
+    guide: '/pdf/',
+    alternative: 'Draw a PDF page in your own code',
+    keywords: 'vercel ai tool agent purejsimage_look imageTools vision multimodal',
+  },
 ] as const
