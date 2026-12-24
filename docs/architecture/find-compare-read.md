@@ -738,7 +738,7 @@ With one creator for each function and JPEG only, the same day:
 Since then `locate` and `findCopies` leave out the PNG and JPEG writers of `preview`. They took 404 kB (147 kB) and
 447 kB (166 kB).
 
-The finished branch on 23 December 2026, one file with JPEG, gzip: `inspect` 87 kB, `locate` 166 kB, `findCopies` 190 kB, `openView`
+The finished branch on 23 December 2026, one file with JPEG, gzip: `inspect` 87 kB, `locate` 166 kB, `findCopies` 186 kB, `openView`
 211 kB and `convert` 260 kB. The sheet with the answers and the second look at large pictures added about 20 kB to
 `locate` and `findCopies`. PDF adds 67 to 70 kB to each. Drawing whole pages is in none of them.
 
