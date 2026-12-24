@@ -1,0 +1,32 @@
+tests/tiff-scans.test.ts
+  s_4acb82ad57214b::t_98df9a1ba7d73e 1-16
+src/codecs/tiff-read.ts
+  s_4acb82ad57214b::t_7851517f0f7209 293-295,876-877
+  s_4acb82ad57214b::t_cff74fe6276050 884-885
+src/convert/photo.ts
+  s_4acb82ad57214b::t_9dd9c31b2274aa 91,117,123-127,289,293
+  s_4acb82ad57214b::t_511467af0fdc57 136
+  s_4acb82ad57214b::t_7851517f0f7209 118-122,159,235-242
+  s_4acb82ad57214b::t_ab3f871323920b 243-244
+src/inspect/pictures.ts
+  s_4acb82ad57214b::t_7851517f0f7209 25-27,31-33
+  s_4acb82ad57214b::t_9dd9c31b2274aa 24,30
+src/inspect/suggest.ts
+  s_4acb82ad57214b::t_2ebacb9983ac71 188
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2017a32812765588d53695c80e23548f167fb2bc",
+  "prompts": {},
+  "sessions": {
+    "s_4acb82ad57214b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a9f3-c8df-7e20-a106-e69abdac07e7",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
