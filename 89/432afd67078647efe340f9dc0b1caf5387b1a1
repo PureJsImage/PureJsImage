@@ -1,0 +1,41 @@
+CHANGELOG.md
+  s_aa06af2361168f::t_23b3e49bda265e 16-18
+README.md
+  s_aa06af2361168f::t_f35b721d626346 392-393,416,429
+docs-astro/src/data/docs/integrations.ts
+  s_aa06af2361168f::t_21010d64815c86 25
+docs-astro/src/data/integrations.ts
+  s_aa06af2361168f::t_f6dba92f864cbd 101-111
+docs-astro/src/data/llms-full.txt
+  s_aa06af2361168f::t_bd2786a1fae3f3 168
+docs-astro/src/data/llms.txt
+  s_aa06af2361168f::t_3ef4ef2a19a91f 67
+docs/architecture/cite-and-agents.md
+  s_aa06af2361168f::t_38e0a3b3a9aee0 107
+docs/integrations.md
+  s_aa06af2361168f::t_7c8d0097ea1b35 53,93-119,319
+packages/just-bash/CHANGELOG.md
+  s_aa06af2361168f::t_186fed3cab5eb1 1-8
+packages/just-bash/README.md
+  s_aa06af2361168f::t_9402b659a1c19a 1-203
+packages/just-bash/test/command.ts
+  s_aa06af2361168f::t_9c4234ce4e9dc0 137,140,143
+packages/just-bash/test/sandbox.ts
+  s_aa06af2361168f::t_5709167c6884b5 113
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "89432afd67078647efe340f9dc0b1caf5387b1a1",
+  "prompts": {},
+  "sessions": {
+    "s_aa06af2361168f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "890c9e25-1dd2-43d9-84cc-6d850ad8c09b",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
