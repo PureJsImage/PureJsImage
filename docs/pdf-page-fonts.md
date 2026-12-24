@@ -66,6 +66,23 @@ A known word can still lack the glyph number needed for its width or outline.
 Check both sets of notes. If the runtime lacks a legacy decoder or the reader
 reports an unknown letter, export the file with ToUnicode and embedded fonts.
 
+## Letters without a character map
+
+Some PDFs do not say which letter a glyph is. `paper.text()` then asks the font, in this order:
+
+| Source | Note |
+| --- | --- |
+| Glyph names or a Unicode map in the font | none |
+| Codes of Symbol and Wingdings, such as a bullet or a check box | none |
+| An empty glyph, which is a space | none |
+| The order of the glyphs, which many programs keep when they copy a part of a font | `Letters of ABCDEF+Arial come from the glyph order of the font. Check a number in the drawing.` |
+| The same outline in another font of the page | `Letters of ABCDEF+Arial come from equal letters in another font. Check a number in the drawing.` |
+
+The shapes must agree with the order of the glyphs. A digit must also look more like itself
+than like another digit. A letter that stays unknown is � in the text, with a note that
+names the font. This happens when a program numbers the glyphs in the order of their first
+use. Read these words in the drawing: `paper.draw(page)` shows them correctly.
+
 ## Read one string
 
 This part is for work on the renderer. The font reader is internal and has no public import.

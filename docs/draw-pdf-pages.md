@@ -199,9 +199,9 @@ the words share a box and a note asks you to check the full drawing. A crop can
 include words from another line in the same span.
 
 Invisible scan text counts. Unknown letters appear as � with a count and font in
-`notes`. Complex clips use bounds and can leave extra words. Missing character maps,
-unusual sizes and approximate clips also give notes. An empty `lines` array means
-the area has no readable text. A scan without a text layer needs a separate OCR tool.
+`notes`. A note also names the words that a clip can hide in part. Missing character maps
+and unusual sizes give notes too. Some fonts [do not name their letters](pdf-page-fonts.md#letters-without-a-character-map).
+An empty `lines` array means the area has no readable text. A scan without a text layer needs a separate OCR tool.
 
 ## Read a table
 
