@@ -211,6 +211,8 @@ export async function openPageFont(
   const math = textOnly && !composite && !base && !face?.encoding ? mathEncoding(style) : undefined
   const uncertain = unknownMap || (!composite && base && !encoding(base))
   if (uncertain) damaged = true
+  // Wingdings has only pictures. The built-in letters cannot draw most of them.
+  const wingdings = textOnly && /^wingdings2?$/u.test(style)
   const inside: Inside = { face, composite, mapping, used: new Map(), guessed: new Set() }
   const type3Widths = new Map<string, number>()
   if (type3 && !pdfWidths && charProcs instanceof Map) {
@@ -280,11 +282,12 @@ export async function openPageFont(
     // code 51 is a check mark in ZapfDingbats, not the digit 3.
     const symbols =
       !composite &&
-      !(base && embedded && face) &&
       !changes[code] &&
-      (style === 'symbol' || style === 'zapfdingbats')
-    const latin = symbols && !base ? undefined : unicode(n)
-    const character = (symbols ? symbolText(style, code) : undefined) ?? latin
+      (wingdings || (/^(?:symbol|zapfdingbats)$/u.test(style) && !(base && embedded && face)))
+    const latin = symbols && (wingdings || !base) ? undefined : unicode(n)
+    // An embedded copy of Wingdings can have its own codes.
+    const coded = symbols && !(wingdings && embedded && !base)
+    const character = (coded ? symbolText(style, code) : undefined) ?? latin
     const cp = cjk?.chars[cid]
     const direct = cmap?.decode?.(code, bytes)
     if (cjk && !cid) unreliable = true
@@ -292,6 +295,9 @@ export async function openPageFont(
       typeof decoded === 'string'
         ? decoded
         : (character ?? direct ?? (cp ? String.fromCharCode(cp) : undefined))
+    // Files give the codes of these fonts as private characters.
+    if (textOnly && (wingdings || style === 'symbol') && /^[\uf020-\uf0ff]$/u.test(text ?? ''))
+      text = symbolText(style, (text?.charCodeAt(0) ?? 0) - 0xf000)
     if (direct && typeof decoded === 'string' && decoded !== direct) unreliable = true
     // An embedded subset can use private codes. Only compare digits we substitute.
     const digitConflict =

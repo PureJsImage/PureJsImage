@@ -46,6 +46,7 @@ register(
   'element nelement emptyset intersection union propersubset reflexsubset notsubset logicaland logicalor universal existential equivalence asteriskmath similar gradient arrowright arrowleft arrowboth arrowdblboth ij squaresolid openbullet',
 )
 byName.set('equalx', '=')
+byName.set('nonbreakingspace', ' ')
 byName.set('nequal', '≠')
 byName.set('barex', '|')
 const marks = '\u0300\u0301\u0302\u0303\u0308\u030a\u0327\u030c'
@@ -244,9 +245,19 @@ for (const [first, last] of [
     expertCodes[code] = sids[expertSet[index++] ?? 0] ?? '.notdef'
 }
 
-// These two Core 14 fonts assign pictures or Greek letters to Latin codes.
+// Bullets, arrows and check boxes, each after its code. Other pictures have no use as text.
+const wingdings = new Map<string, string>()
+for (const [style, text] of [
+  ['wingdings', '(☎F☞l●m❍n■o□q❑r❒u◆v❖x☒\x9f•¡○§▪¨☐Ø➢ß←à→è➔û✗ü✓ý☒þ☑'],
+  ['wingdings2', 'O✗P✓Q☒R☑S☒\x96•\x97●\xa3☐'],
+] as const)
+  for (const [, code = '', sign = ''] of text.matchAll(/(.)(.)/gu))
+    wingdings.set(style + code, sign)
+
+// These fonts assign pictures or Greek letters to Latin codes.
 export function symbolText(style: string, code: number) {
   if (code === 32) return ' '
+  if (style.startsWith('wing')) return wingdings.get(style + String.fromCharCode(code))
   if (style === 'zapfdingbats') {
     if (code >= 33 && code <= 126)
       return '✁✂✃✄☎✆✇✈✉☛☞✌✍✎✏✐✑✒✓✔✕✖✗✘✙✚✛✜✝✞✟✠✡✢✣✤✥✦✧★✩✪✫✬✭✮✯✰✱✲✳✴✵✶✷✸✹✺✻✼✽✾✿❀❁❂❃❄❅❆❇❈❉❊❋●❍■❏❐❑❒▲▼◆❖◗❘❙❚❛❜❝❞'[
@@ -260,5 +271,8 @@ export function symbolText(style: string, code: number) {
   if (code >= 160 && code < 224)
     return '€ϒ′≤⁄∞ƒ♣♦♥♠↔←↑→↓°±″≥×∝∂•÷≠≡≈…⏐⎯↵ℵℑℜ℘⊗⊕∅∩∪⊃⊇⊄⊂⊆∈∉∠∇®©™∏√⋅¬∧∨⇔⇐⇑⇒⇓'[code - 160]
   if (code >= 33 && code <= 64) return '!∀#∃%&∋()∗+,−./0123456789:;<=>?≅'[code - 33]
+  if (code >= 91 && code <= 96) return '[∴]⊥_‾'[code - 91]
+  if (code >= 123 && code <= 126) return '{|}∼'[code - 123]
+  if (code >= 224 && code < 255) return '◊⟨®©™∑⎛⎜⎝⎡⎢⎣⎧⎨⎩⎪�⟩∫⌠⎮⌡⎞⎟⎠⎤⎥⎦⎫⎬⎭'[code - 224]
   return undefined
 }

@@ -86,6 +86,8 @@ export function shapeOf(outline: Outline, room: Room): Shape | undefined {
     return
   const x = width / (right - left),
     y = height / (bottom - top)
+  // The room also limits how many glyphs one page can compare.
+  room.take(width * height)
   const mask = new Uint8Array(width * height)
   scanner ??= new Scanner(width, height)
   scanner.work = 1 << 24

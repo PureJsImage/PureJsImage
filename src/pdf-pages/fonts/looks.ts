@@ -1,4 +1,4 @@
-import type { Room } from '../path.ts'
+import { Room } from '../path.ts'
 import { strokes } from './alphabet.ts'
 import { type Shape, shapeOf } from './shape.ts'
 
@@ -148,7 +148,7 @@ export function bits(shape: Shape, scale: number) {
 
 const digits = new Map<string, Shape | undefined>()
 /** A digit must also look more like itself than like another digit. */
-export function digit(shape: Shape, c: string, room: Room) {
+export function digit(shape: Shape, c: string) {
   const width = Math.round(((shape.right - shape.left) / (shape.top - shape.bottom)) * 20) / 20
   if (!(width > 0 && width < 3)) return false
   let own = Infinity,
@@ -159,7 +159,7 @@ export function digit(shape: Shape, c: string, room: Room) {
       for (const serif of [false, true]) {
         const key = `${d}${width}${style}${serif}`
         const drawn = digits.has(key) ? undefined : strokes(d, width * 0.71 + 0.1, style, serif)
-        if (drawn) digits.set(key, shapeOf(drawn, room))
+        if (drawn) digits.set(key, shapeOf(drawn, new Room()))
         const model = digits.get(key)
         if (!model) continue
         let distance = 0

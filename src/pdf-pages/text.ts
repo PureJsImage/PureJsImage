@@ -5,7 +5,7 @@ import type { Area } from '../readers/pdf/pixels.ts'
 import { bad, bound, type Dict, name, type Value } from '../readers/pdf/syntax.ts'
 import type { PageFont, PageFontOptions, PageGlyph } from './font.ts'
 import { insides } from './fonts/index.ts'
-import { Edges, Room } from './path.ts'
+import { Edges, type Room } from './path.ts'
 import { replacement } from './pdf-string.ts'
 import { type Leaf, program } from './program.ts'
 import { resource, type State } from './state.ts'
@@ -26,6 +26,7 @@ function reader({ file, region, room }: View) {
   const letters: Letter[] = []
   // Letters that the file does not name, or that only follow from a standard encoding.
   const open = new Map<Letter, { font: PageFont; glyph: PageGlyph }>()
+  const fonts = new Set<PageFont>()
   const notes = new Map<string, number>()
   function warn(message: string) {
     bound(notes.size < 1024)
@@ -173,6 +174,7 @@ function reader({ file, region, room }: View) {
         if (actual.multiline) actual.first.sharedBox = true
       } else if (text === '�' || insides.get(font)?.guessed.has(g))
         open.set(letter, { font, glyph: g })
+      fonts.add(font)
       letters.push(letter)
     }
     return {
@@ -200,6 +202,7 @@ function reader({ file, region, room }: View) {
     stream,
     letters,
     open,
+    fonts,
     notes,
     warn,
     comments,
@@ -209,42 +212,23 @@ function reader({ file, region, room }: View) {
     },
   }
 }
-/** Ask the fonts for the letters that the file does not name. */
-export async function identify(
-  { letters, open, warn }: Pick<TextReader, 'letters' | 'open' | 'warn'>,
-  { file, root, leaf, settings }: Pick<View, 'file' | 'root' | 'leaf' | 'settings'>,
-) {
-  const { derive } = await import('./fonts/letters.ts')
-  const { procedures } = await import('./fonts/procedure.ts')
-  const painter = procedures(file, root, leaf.res, settings)
-  const room = new Room()
-  const fonts = new Map<PageFont, Awaited<ReturnType<typeof derive>>>()
-  for (const letter of letters) {
-    const entry = open.get(letter)
-    if (!entry) continue
-    const { font, glyph } = entry
-    const inside = insides.get(font),
-      label = font.label ?? 'unnamed'
-    if (!fonts.has(font)) fonts.set(font, inside && (await derive(font, inside, room, painter)))
-    const found = fonts.get(font),
-      text = found?.letters.get(glyph)
-    if (found && text) {
-      if (text !== letter.text)
-        warn(`Letters of ${label} come from ${found.how}. Check a number in the drawing.`)
-      letter.text = text
-    } else {
-      warn(`Unknown letter in ${label}. Export with ToUnicode.`)
-      letter.text = '�'
-    }
-  }
-}
 export async function readText(view: View) {
   const { file, root, leaf, region, room, settings } = view
   const text = reader(view)
   const result = await program(file, root, leaf, region, room, settings, text)
   throwIfAborted(settings.signal)
-  if (text.open.size) await identify(text, view)
-  const rows = lines(text.letters, region, leaf.matrix[0] <= 0, text.warn)
+  if (text.open.size) {
+    const { identify } = await import('./fonts/letters.ts')
+    const { procedures } = await import('./fonts/procedure.ts')
+    const painter = procedures(file, root, leaf.res, settings)
+    await identify(text.open, text.fonts, insides, painter, text.warn)
+  }
+  const rows = lines(
+    text.letters.filter(({ text }) => text),
+    region,
+    leaf.matrix[0] <= 0,
+    text.warn,
+  )
   for (const row of text.comments) rows.push(row)
   const notes = [...text.notes, ...result.notes.map((n) => [n.kind, n.count] as const)].map(
     ([message, n]) => `${n} × ${message}`,

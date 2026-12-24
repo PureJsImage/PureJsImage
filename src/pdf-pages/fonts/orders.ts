@@ -2,7 +2,7 @@ import { mac, sids, standard, unicode } from './names.ts'
 
 /** Which letter a glyph number or a character code stands for. */
 export type Order = (n: number) => string | undefined
-interface Family {
+export interface Family {
   /** The printable ASCII letters. */
   readonly letters: Order
   /** Signs and accents follow in more than one order. */
