@@ -167,7 +167,7 @@ function usualRange({ image: { kind, type }, components, ranges }: Step): Range 
 const colorOf = (component?: Step['components'][number]) =>
   /^(?:red|green|blue|alpha)$/u.exec(component?.kind ?? '')?.[0]
 
-/** The picture that the caller chose, such as `, "page" 5`. */
+/** The picture that the caller chose, such as `, page 5` or `, "dataset" 1`. */
 function choiceOf(options: OpenViewOptions, { components: [first] }: Step) {
   const { page, dataset, frame, channel, component, axes, at = {} } = options
   const color = colorOf(first)
@@ -182,7 +182,7 @@ function choiceOf(options: OpenViewOptions, { components: [first] }: Step) {
   }
   return Object.entries(chosen)
     .filter(([, value]) => value !== undefined)
-    .map(([name, value]) => `, "${name}" ${value}`)
+    .map(([name, value]) => (name === 'page' ? `, page ${value}` : `, "${name}" ${value}`))
     .join('')
 }
 

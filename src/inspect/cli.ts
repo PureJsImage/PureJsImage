@@ -1,5 +1,7 @@
+import { basename } from 'node:path'
 import { ImageError, invalidInput } from '../errors.ts'
 import { inspectionLimits } from './limits.ts'
+import { quoted } from './pdf-hint.ts'
 import type { SelectionOptions } from './selection.ts'
 import type { InspectionOptions } from './types.ts'
 
@@ -76,6 +78,16 @@ export function cliMessage(message: string) {
     .replaceAll('"point.reference"', '--like')
     .replace(/"at\.([a-z][a-z0-9-]*)"/giu, '--at $1=INDEX')
     .replace(/"(page|dataset|reader|limits|axes|at|region|level|height|point|resume)"/gu, '--$1')
+}
+
+/** Messages have the name of a PDF. The next command needs its path or address, as it was typed. */
+export function typedPath(message: string, args: readonly string[]) {
+  let text = message
+  for (const arg of args) {
+    const name = URL.canParse(arg) ? new URL(arg).pathname : arg
+    text = text.replaceAll(` ${quoted(basename(name))} --page `, () => ` ${quoted(arg)} --page `)
+  }
+  return text
 }
 
 /** A reader can ask for a choice before a program can suggest one. */

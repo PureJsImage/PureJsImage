@@ -67,4 +67,4 @@ export function checkComponent(component: number, { hasAlpha }: { readonly hasAl
 }
 
 export const pageMessage =
-  'Use "page" only for PDF scans. In other files set "frame" to a page or "dataset" to a layer, from 0.'
+  'Use "page" only for PDF files. In other files set "frame" to a page or "dataset" to a layer, from 0.'

@@ -17,6 +17,8 @@ Find, compare and look:
 - Read words with `paper.text()` or `purejsimage text paper.pdf --page 3 --json`. Use a word box with `view --zoom` to see it larger.
 - [Read filled forms and comments](docs/draw-pdf-pages.md#read-a-filled-form-or-a-comment) on drawn PDF pages, also without a saved picture of the field.
 - PDF pages without their own fonts [use the fonts of your computer](docs/pdf-page-fonts.md#use-installed-fonts-in-nodejs): always in the command, and with `fonts: 'system'` in Node.js. The notes name the font that was used.
+- `inspect` marks a scanned page that has [invisible words from text recognition](docs/inspect.md#pdf-files) with `hiddenText: true`,
+  and names the command that reads them.
 - [Read PDF tables by row](docs/draw-pdf-pages.md#read-a-table) with signed amounts, check marks and notes about invisible scan text.
 - Read [CMYK and DeviceN JPEGs in PDFs](docs/pdf.md#printing-inks). Preview, crop or export large JPEG figures with matching masks in bands.
 - Read [PDF pictures with printing inks](docs/pdf.md#printing-inks) in Separation, DeviceN and NChannel color spaces.
@@ -31,6 +33,8 @@ Find, compare and look:
   smaller, turned, cropped or on a page. `reason` says when the pixels cannot settle it.
 - [Locate](docs/locate.md) one picture in another with `locate(part, { in: whole })` or `purejsimage locate`. The answer has the place,
   size, turn and quality of the match.
+- When a part fits several places, such as one of many equal windows, `locate` answers `unclear` and `findCopies` says in
+  `reason` that it shows one of them.
 - `locate` finds small parts of large pictures, down to about 1/40 of the long side. When it finds nothing, `reason` names
   the smallest copy it would have found.
 - `compare` can [line up two versions](docs/locate.md#compare-after-alignment) before it compares them, skip regions, allow

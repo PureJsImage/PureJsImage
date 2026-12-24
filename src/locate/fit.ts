@@ -29,6 +29,20 @@ export function point(m: Matrix, x: number, y: number) {
   return { x: (m.a * x + m.b * y + m.tx) / z, y: (m.c * x + m.d * y + m.ty) / z }
 }
 
+/** The same map with its results moved. */
+export function moved(m: Matrix, x: number, y: number): Matrix {
+  const { g = 0, h = 0 } = m
+  return {
+    ...m,
+    a: m.a + x * g,
+    b: m.b + x * h,
+    c: m.c + y * g,
+    d: m.d + y * h,
+    tx: m.tx + x,
+    ty: m.ty + y,
+  }
+}
+
 /** The rectangle around some points, with a margin, as far as it lies inside a picture. */
 export function around(
   points: readonly { x: number; y: number }[],

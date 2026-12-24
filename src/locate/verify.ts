@@ -49,8 +49,55 @@ function accumulate(t: Float64Array, x: number, y: number, g: number, r: number)
   t[8] = (t[8] ?? 0) + q
 }
 
+/**
+ * A part and its whole can have a different black and white, because each is stretched to its own
+ * range. Then the adjustment pulls the part away from its place. This gives the part the mean and
+ * the spread of the place, if that brings the two closer.
+ */
+function level(p: Gray, w: Gray, m: Matrix) {
+  const step = Math.ceil(Math.sqrt((p.width * p.height) / 6000))
+  const own = [],
+    place = []
+  let a = 0,
+    b = 0,
+    aa = 0,
+    bb = 0
+  const { g = 0, h = 0 } = m
+  for (let j = 3; j < p.height - 3; j += step)
+    for (let i = 3; i < p.width - 3; i += step) {
+      const x = i + 0.5,
+        y = j + 0.5,
+        z = 1 + g * x + h * y,
+        u = (m.a * x + m.b * y + m.tx) / z - 0.5,
+        v = (m.c * x + m.d * y + m.ty) / z - 0.5
+      if (!(u >= 3 && v >= 3 && u < w.width - 4 && v < w.height - 4)) continue
+      const q = p.data[j * p.width + i] ?? 0,
+        r = sample(w, u, v)
+      own.push(q)
+      place.push(r)
+      a += q
+      b += r
+      aa += q * q
+      bb += r * r
+    }
+  const n = own.length
+  const gain = Math.sqrt((bb * n - b * b) / Math.max(1, aa * n - a * a)),
+    offset = (b - gain * a) / Math.max(1, n)
+  let before = 0,
+    after = 0
+  for (let i = 0; i < n; i++) {
+    const q = own[i] ?? 0,
+      r = place[i] ?? 0
+    before += Math.abs(q - r)
+    after += Math.abs(q * gain + offset - r)
+  }
+  return after < 0.8 * before ? { gain, offset } : undefined
+}
+
+type Tone = NonNullable<ReturnType<typeof level>>
+
 // Iterate on brightness residuals. Bound the influence of edits outside the match.
-function refine(p: Gray, w: Gray, m: Matrix) {
+function refine(p: Gray, w: Gray, m: Matrix, { gain, offset }: Tone) {
   const dx = new Float64Array(9),
     dy = new Float64Array(9)
   const step = Math.max(1, Math.floor(Math.sqrt((p.width * p.height) / 24000)))
@@ -83,7 +130,7 @@ function refine(p: Gray, w: Gray, m: Matrix) {
           v01 = data[k + width] ?? 0,
           v11 = data[k + width + 1] ?? 0
         const own = (v00 * (1 - s) + v10 * s) * (1 - t) + (v01 * (1 - s) + v11 * s) * t
-        const r = (p.data[j * p.width + i] ?? 0) - own
+        const r = (p.data[j * p.width + i] ?? 0) * gain + offset - own
         if (Math.abs(r) > limit) continue
         // The change of brightness between the samples one pixel to each side.
         const s1 = u + 1 - (column + 1),
@@ -182,6 +229,20 @@ export function rescale(m: Matrix, px: number, py: number, wx: number, wy: numbe
   }
 }
 
+/** The nearest map without a change of size that puts pixels on pixels, if it is close. */
+export function snapped({ width, height }: Gray, { a, b, c, d, tx, ty, g, h }: Matrix) {
+  const unit = (v: number, length: number) => Math.abs(v - Math.round(v)) * length < 2
+  if (g || h || !unit(a, width) || !unit(b, height) || !unit(c, width) || !unit(d, height)) return
+  const grid = { a: Math.round(a), b: Math.round(b), c: Math.round(c), d: Math.round(d) }
+  if (Math.abs(grid.a * grid.d - grid.b * grid.c) !== 1) return
+  // Keep the center fixed when removing the small turn or stretch.
+  return {
+    ...grid,
+    tx: Math.round(tx + ((a - grid.a) * width + (b - grid.b) * height) / 2),
+    ty: Math.round(ty + ((c - grid.c) * width + (d - grid.d) * height) / 2),
+  }
+}
+
 /** With `doubtful`, a position that has almost no matching blocks is not adjusted. */
 export function verify(
   part: Gray,
@@ -189,35 +250,20 @@ export function verify(
   initial: Matrix,
   adjust: boolean | 'doubtful' = true,
 ) {
-  const fit = measure(part, whole, initial, adjust)
+  let fit = measure(part, whole, initial, adjust)
+  const tone = adjust && fit.same < 0.97 && level(part, whole, initial)
+  if (tone) {
+    const other = measure(part, whole, initial, adjust, tone)
+    if (other.quality > fit.quality) fit = other
+  }
   // Normalizing a crop and its page separately can pull an exact turn or
   // translation off the pixel grid. Check that grid against the pixels.
-  const { a, b, c, d, tx, ty, g, h } = fit.m
-  if (!adjust || g || h || !fit.matched) return fit
-  const unit = (v: number, length: number) => Math.abs(v - Math.round(v)) * length < 2
-  if (
-    !unit(a, part.width) ||
-    !unit(b, part.height) ||
-    !unit(c, part.width) ||
-    !unit(d, part.height)
-  )
-    return fit
-  const grid = {
-    a: Math.round(a),
-    b: Math.round(b),
-    c: Math.round(c),
-    d: Math.round(d),
-    tx,
-    ty,
-  }
-  if (Math.abs(grid.a * grid.d - grid.b * grid.c) !== 1) return fit
-  // Keep the center fixed when removing the small turn or stretch.
-  grid.tx = Math.round(tx + ((a - grid.a) * part.width + (b - grid.b) * part.height) / 2)
-  grid.ty = Math.round(ty + ((c - grid.c) * part.width + (d - grid.d) * part.height) / 2)
+  const grid = adjust && fit.matched && snapped(part, fit.m)
+  if (!grid) return fit
   const exact = measure(part, whole, grid, false)
   // An extra row of partial blocks can inflate the sum for a worse fit.
   return exact.same >= fit.same &&
-    exact.matched >= fit.matched * 0.95 &&
+    exact.matched >= fit.matched * 0.9 &&
     exact.quality * fit.matched > fit.quality * exact.matched
     ? exact
     : fit
@@ -227,7 +273,13 @@ export function verify(
 // a wrong position into a right one.
 const leastBlocks = 6
 
-function measure(part: Gray, whole: Gray, initial: Matrix, adjust: boolean | 'doubtful') {
+function measure(
+  part: Gray,
+  whole: Gray,
+  initial: Matrix,
+  adjust: boolean | 'doubtful',
+  tone: Tone = { gain: 1, offset: 0 },
+) {
   const zoom = Math.hypot(initial.a, initial.c)
   const p = reduce(part, zoom * Math.max(part.width, part.height)),
     w = reduce(whole, Math.max(whole.width, whole.height) / zoom)
@@ -242,7 +294,7 @@ function measure(part: Gray, whole: Gray, initial: Matrix, adjust: boolean | 'do
     (!found || found.matched >= leastBlocks) &&
     Math.min(p.width, p.height, w.width, w.height) > 24
   ) {
-    refine({ ...p, data: blur(p) }, { ...w, data: blur(w) }, m)
+    refine({ ...p, data: blur(p) }, { ...w, data: blur(w) }, m, tone)
     found = undefined
   }
   found ??= compare(p, w, m)
@@ -286,18 +338,21 @@ function compare(p: Gray, w: Gray, m: Matrix) {
         bb = 0,
         ab = 0,
         n = 0
-      for (let j = top; j < bottom; j++) {
+      // One more row and column, for an edge that lies between two blocks.
+      const low = Math.min(bottom + 1, height),
+        far = Math.min(right + 1, width)
+      for (let j = top; j < low; j++) {
         const y = j + 0.5,
           by = mb * y,
           dy = md * y,
           hy = h * y
-        for (let i = left; i < right; i++) {
+        for (let i = left; i < far; i++) {
           const x = i + 0.5,
             z = 1 + g * x + hy,
             u = (ma * x + by + tx) / z,
             v = (mc * x + dy + ty) / z
           if (u < 0 || v < 0 || u >= pitch || v >= high) continue
-          inside++
+          if (i < right && j < bottom) inside++
           if (u < 0.5 || v < 0.5 || u >= pitch - 0.5 || v >= high - 0.5) continue
           const column = Math.floor(u - 0.5),
             row = Math.floor(v - 0.5),
@@ -327,7 +382,7 @@ function compare(p: Gray, w: Gray, m: Matrix) {
         if (ab * n - a * b > 0.925 * Math.sqrt(va * vb)) strong++
         quality += (ab * n - a * b) / Math.sqrt(va * vb)
         matched++
-        area += n
+        area += (n * (right - left) * (bottom - top)) / ((far - left) * (low - top))
         if (run) run.right = right
         else {
           run = { left, top, right, bottom }

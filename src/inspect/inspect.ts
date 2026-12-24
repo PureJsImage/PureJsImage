@@ -223,7 +223,12 @@ async function prepare(
       const advice =
         incomplete || (single && !advise)
           ? undefined
-          : await state.suggest?.(opened, options, { ...reports, limits }, issue)
+          : await state.suggest?.(
+              opened,
+              name === undefined ? options : { ...options, name },
+              { ...reports, limits },
+              issue,
+            )
       const message = [
         state.note,
         unwritten ? 'This store holds no chunks. Every sample has the fill value.' : undefined,

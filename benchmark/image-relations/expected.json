@@ -38,8 +38,8 @@
       "compare, saved again: changes": {
         "open": {
           "asked": 750,
-          "right": 696,
-          "wrong": 13,
+          "right": 697,
+          "wrong": 12,
           "misses": [
             "amazon.com bright 1 80",
             "amazon.com jpeg 0.37 50",
@@ -74,7 +74,6 @@
             "e0d8e29cadfc99663c7d1a4a5afe20c454ec54d0d873776ec397c59405c74790 jpeg 0.37 50",
             "e0d8e29cadfc99663c7d1a4a5afe20c454ec54d0d873776ec397c59405c74790 jpeg 0.5 85",
             "ebfd571f1c6824316047a29cb5f376eec15f56dd51821119c1842be068a8b950 jpeg 1 75",
-            "ebfd571f1c6824316047a29cb5f376eec15f56dd51821119c1842be068a8b950 jpeg 1.6 90",
             "ebfd571f1c6824316047a29cb5f376eec15f56dd51821119c1842be068a8b950 webp 0.65 70",
             "eda6d42794b0d0140628fa90fc0c14a7ba88159b8474d0077027c32ee2ddf6f0 jpeg 0.37 50",
             "eda6d42794b0d0140628fa90fc0c14a7ba88159b8474d0077027c32ee2ddf6f0 jpeg 0.5 85",
@@ -125,14 +124,13 @@
       "compare, saved again: nothing changed": {
         "open": {
           "asked": 150,
-          "right": 143,
-          "wrong": 17,
+          "right": 144,
+          "wrong": 16,
           "misses": [
             "amazon.com jpeg 0.37 50",
             "apple.com jpeg 0.37 50",
             "creativecommons.org jpeg 0.37 50",
             "duckduckgo.com jpeg 0.37 50",
-            "f67f11de4ca9ebda3db52c41fd3d26c3105687b2d37571e54631a1e4486d0b30 jpeg 0.37 50",
             "ff32adfa29d4b5de26293352f53cc983d12d3ededd71fe65ca0ef0d887be65c4 jpeg 0.37 50",
             "windows95 jpeg 1.6 90"
           ]
@@ -210,15 +208,15 @@
       "copies, 200 among 1,000 photos": {
         "open": {
           "asked": 120,
-          "right": 118,
+          "right": 120,
           "wrong": 0,
-          "misses": ["b0142-1.jpg of pexels-photo-4210863.png", "b0177-6.jpg of 373965.png"]
+          "misses": []
         },
         "held": {
           "asked": 80,
-          "right": 78,
+          "right": 79,
           "wrong": 0,
-          "misses": ["b0045-6.jpg of 2127969.png", "b0073-10.jpg of 3330118.png"]
+          "misses": ["b0045-6.jpg of 2127969.png"]
         }
       },
       "copies, a picture that is not there": {
@@ -280,13 +278,12 @@
       "copies, the same shot changed in the same ways": {
         "open": {
           "asked": 12,
-          "right": 8,
+          "right": 9,
           "wrong": 0,
           "misses": [
             "look12 on a page at 30%",
             "look12 on a page at 50%, turned",
-            "look14 on a page at 30%",
-            "look14 on a page at 50%, turned"
+            "look14 on a page at 30%"
           ]
         },
         "held": {
@@ -313,24 +310,15 @@
       "locate, crop of a quarter of each side": {
         "open": {
           "asked": 16,
-          "right": 12,
-          "wrong": 1,
-          "misses": [
-            "1277396.png crop25",
-            "1424246.png crop25",
-            "1938351.png crop25",
-            "3140d643a1f57e80ff265507984d95a0.png crop25"
-          ]
+          "right": 16,
+          "wrong": 0,
+          "misses": []
         },
         "held": {
           "asked": 13,
-          "right": 10,
-          "wrong": 2,
-          "misses": [
-            "1454804.png crop25",
-            "60430844748882ff66b9a5598ef06dd6.png crop25",
-            "nytimes.com.png crop25"
-          ]
+          "right": 13,
+          "wrong": 0,
+          "misses": []
         }
       },
       "locate, different paintings": {
@@ -440,12 +428,9 @@
         },
         "held": {
           "asked": 13,
-          "right": 11,
-          "wrong": 2,
-          "misses": [
-            "1536017106.png strips",
-            "bb7344a2ba499b2d48b891abee1b903dc17d265437ac57028b5999b6cd5bcdc4.png strips"
-          ]
+          "right": 12,
+          "wrong": 1,
+          "misses": ["1536017106.png strips"]
         }
       },
       "locate, two photos of one painting": {

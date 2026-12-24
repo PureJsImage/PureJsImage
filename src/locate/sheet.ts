@@ -1,7 +1,7 @@
 import type { FormatPlatform } from '../inspect/formats.ts'
 import { type Pair, pairSheet, type SheetPicture } from '../sheet/pairs.ts'
 import type { Source } from '../sheet/read.ts'
-import type { Location, Picture, Result } from './match.ts'
+import { ambiguous, type Location, type Picture, type Result } from './match.ts'
 
 const sizeOf = ({ width, height, originalWidth, originalHeight }: Picture) => ({
   width: originalWidth ?? width,
@@ -17,7 +17,7 @@ const labelOf = ({ corners: [corner], turn, scale, mirrored, same }: Location) =
     `same ${Math.round(100 * same)}%`,
   ].join('  ')
 
-/** The part, its place in the whole, and the difference. `tried` are places that were rejected. */
+/** The part, its place in the whole, and the difference. `tried` are places that were rejected, or some of several places that fit. */
 export async function locateSheet(
   part: Source,
   whole: Source,
@@ -33,6 +33,7 @@ export async function locateSheet(
     matrix: place.matrix,
     ...other,
   })
+  const several = found.reason === ambiguous.reason
   const pairs =
     found.answer === 'yes'
       ? [pair(found, '')]
@@ -54,7 +55,7 @@ export async function locateSheet(
             'Red: brighter or another color. Blue: darker.',
           ]
         : ['The part and the whole.']),
-      `Answer: ${found.answer}${found.answer === 'yes' ? `, ${found.kind}` : ''}.${tried.length ? ' Yellow: this place was rejected.' : ''}`,
+      `Answer: ${found.answer}${found.answer === 'yes' ? `, ${found.kind}` : ''}.${!tried.length ? '' : several ? ' Yellow: this place fits, but it is not the only one.' : ' Yellow: this place was rejected.'}`,
     ],
     platform,
   )

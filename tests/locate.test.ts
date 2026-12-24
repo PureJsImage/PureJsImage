@@ -4,6 +4,7 @@ import { pngCodec } from '../src/codec-entries/png.ts'
 import { createImageLibrary, ImageError, locate } from '../src/index.ts'
 import { PictureIndex } from '../src/locate/index.ts'
 import { sheet } from './helpers/cutout.ts'
+import { facade, window } from './helpers/facade.ts'
 import { editedPair } from './helpers/locate.ts'
 
 function texture(seed: number, width = 192, height = 160) {
@@ -157,11 +158,180 @@ it.each(['white', 'black', '#f1ecdd', '#555'])(
     expect(y).toBeCloseTo(240, 0)
   },
 )
-it.each([0, 2])('asks for a crop when a sheet has %i matching cutouts', async (copies) => {
+it.each([
+  [0, 'out of "in"'],
+  [2, 'Several places fit'],
+] as const)('gives the reason when a sheet has %i matching cutouts', async (copies, reason) => {
   const { part, page } = await sheet('white', copies)
   expect(await locate(part, { in: page })).toMatchObject({
     answer: 'unclear',
-    reason: expect.stringContaining('out of "in"'),
+    reason: expect.stringContaining(reason),
+  })
+})
+
+const several = { answer: 'unclear', reason: expect.stringContaining('Several places fit') }
+it('does not choose one of many equal windows', async () => {
+  const whole = await facade()
+  const crop = sharp(whole).extract(window)
+  const { sheet, ...found } = await locate(await crop.jpeg().toBuffer(), { in: whole, sheet: true })
+  expect(found).toEqual(several)
+  expect(sheet?.mimeType).toBe('image/png')
+  expect(await locate(await crop.png().toBuffer(), { in: whole })).toEqual(several)
+  expect(await locate(await crop.flop().png().toBuffer(), { in: whole })).toEqual(several)
+  const two = sharp(whole).extract({ ...window, width: 340 })
+  expect(await locate(await two.jpeg().toBuffer(), { in: whole })).toEqual(several)
+})
+it.each([
+  [300, 540, 300, 100],
+  [300, 440, 300, 100],
+  [490, 540, 300, 100],
+  [300, 30, 200, 60],
+  [350, 60, 300, 300],
+  [640, 60, 60, 60],
+])('does not choose one place for a cut through equal windows: %i %i %i %i', async (...cut) => {
+  const [left, top, width, height] = cut
+  const whole = await facade()
+  const part = sharp(whole).extract({ left, top, width, height })
+  expect(await locate(await part.png().toBuffer(), { in: whole })).toEqual(several)
+})
+// A form with empty rows: straight lines, a switch at the end of each row and a name at the start.
+const form = () => {
+  let body =
+    '<rect width="1200" height="780" fill="#f3f4f8"/><rect width="260" height="780" fill="#1f2845"/>'
+  for (let i = 0; i < 3; i++) {
+    const y = 80 + i * 220
+    body += `<rect x="300" y="${y}" width="860" height="180" fill="#fff" stroke="#d8dbe4"/>
+      <path d="M300 ${y + 90}h860" stroke="#e4e6ee"/><circle cx="${1080 - i * 9}" cy="${y + 45}" r="${10 + i * 5}" fill="#1a9b6c"/>
+      <path d="M330 ${y + 36}h${60 + i * 23}m-20 9h-30m-9 7h${31 - i * 4}" stroke="#222" stroke-width="5"/>`
+  }
+  return sharp(Buffer.from(`<svg width="1200" height="780">${body}</svg>`))
+    .png()
+    .toBuffer()
+}
+it.each([
+  [550, 230, 100, 100],
+  [620, 100, 300, 300],
+  [700, 420, 200, 200],
+  [160, 280, 200, 60],
+])('does not choose one place along straight lines: %i %i %i %i', async (...cut) => {
+  const [left, top, width, height] = cut
+  const whole = await form()
+  const part = sharp(whole).extract({ left, top, width, height })
+  expect(await locate(await part.png().toBuffer(), { in: whole })).toEqual(several)
+  expect(await locate(await part.jpeg().toBuffer(), { in: whole })).toEqual(several)
+})
+it('finds a cut that a switch or a name tells apart, and no photo that the form does not show', async () => {
+  const whole = await form()
+  for (const [left, top] of [
+    [900, 80],
+    [310, 300],
+  ] as const) {
+    const part = sharp(whole).extract({ left, top, width: 230, height: 100 })
+    const found = await locate(await part.png().toBuffer(), { in: whole })
+    expect(found).toMatchObject({ answer: 'yes', kind: 'copy', scale: 1 })
+    if (found.answer === 'yes') expect(found.toWhole(0, 0)).toEqual({ x: left, y: top })
+  }
+  expect((await locate(await png(texture(5, 220, 180)), { in: whole })).answer).toBe('no')
+})
+it.each([
+  [120, 90, 60, 60],
+  [530, 410, 100, 60],
+  [310, 642, 200, 60],
+  [752, 130, 100, 300],
+  [421, 335, 300, 300],
+])('finds a cut from a page of small marks again: %i %i %i %i', async (...cut) => {
+  const [left, top, width, height] = cut
+  let words = '<rect width="1000" height="760" fill="#fff"/>',
+    random = 7
+  const next = (n: number) => {
+    random = (random * 48271) % 2147483647
+    return random % n
+  }
+  for (let y = 60; y < 720; y += 18)
+    for (let x = 60; x < 900; x += 12) {
+      const tall = 5 + next(8)
+      if (next(7))
+        words += `<rect x="${x}" y="${y - tall}" width="${2 + next(8)}" height="${tall}"/>`
+    }
+  const page = await sharp(Buffer.from(`<svg width="1000" height="760">${words}</svg>`))
+    .png()
+    .toBuffer()
+  const part = await sharp(page).extract({ left, top, width, height }).png().toBuffer()
+  const found = await locate(part, { in: page })
+  expect(found).toMatchObject({ answer: 'yes', turn: 0, scale: 1, mirrored: false })
+  if (found.answer === 'yes') expect(found.toWhole(0, 0)).toEqual({ x: left, y: top })
+  // Marks that go on past the edge are no complete object, so nothing rules them out.
+  const small = await sharp(part)
+    .resize(Math.round(width * 0.7))
+    .png()
+    .toBuffer()
+  expect((await locate(small, { in: page })).answer).not.toBe('no')
+})
+it.each([
+  '<path d="M66 118 v-22 l5 -9 l6 7 h6 l6 -7 l5 9 v22z" fill="#111"/>',
+  '<path d="M12 14 l14 18 l-6 10 l18 16" stroke="#dfe7ee" stroke-width="3" fill="none"/>',
+])('finds the one window that differs, and no single place for the others', async (change) => {
+  const whole = await facade(change)
+  const changed = await sharp(whole).extract(window).jpeg().toBuffer()
+  const found = await locate(changed, { in: whole })
+  expect(found).toMatchObject({ answer: 'yes', kind: 'copy', mirrored: false, scale: 1 })
+  if (found.answer === 'yes') expect(found.toWhole(0, 0)).toEqual({ x: window.left, y: window.top })
+  const other = sharp(whole).extract({ ...window, left: window.left + 190 })
+  expect(await locate(await other.jpeg().toBuffer(), { in: whole })).toEqual(several)
+})
+it('tells two equal windows from two windows with one difference', async () => {
+  const change = '<rect x="60" y="10" width="40" height="50" fill="#f2d98b"/>'
+  const [whole, equal] = await Promise.all(
+    [change, ''].map(async (c) =>
+      sharp(await facade(c))
+        .extract({ left: 400, top: 200, width: 390, height: 210 })
+        .png()
+        .toBuffer(),
+    ),
+  )
+  const plain = { left: 210, top: 20, width: 150, height: 170 }
+  const part = await sharp(whole).extract(plain).jpeg().toBuffer()
+  const found = await locate(part, { in: whole ?? '' })
+  expect(found).toMatchObject({ answer: 'yes', kind: 'copy', mirrored: false })
+  if (found.answer === 'yes') expect(found.toWhole(0, 0).x).toBeCloseTo(plain.left, 0)
+  expect(await locate(part, { in: equal ?? '' })).toEqual(several)
+})
+it('says that several places fit in a wall of equal bricks', async () => {
+  let bricks = '<rect width="960" height="600" fill="#c9c2b8"/>'
+  for (let i = 0; i < 100; i++) {
+    const row = Math.floor(i / 10)
+    bricks += `<rect x="${(i % 10) * 120 - (row % 2) * 60 + 4}" y="${row * 60 + 4}" width="112" height="52" fill="#a5523c"/>`
+  }
+  const wall = await sharp(Buffer.from(`<svg width="960" height="600">${bricks}</svg>`))
+    .jpeg()
+    .toBuffer()
+  const part = await sharp(wall)
+    .extract({ left: 300, top: 200, width: 260, height: 200 })
+    .png()
+    .toBuffer()
+  expect(await locate(part, { in: wall })).toEqual(several)
+})
+it('does not call a symmetric picture mirrored', async () => {
+  const star = `<path d="M60 10 L75 45 L110 45 L82 68 L93 105 L60 83 L27 105 L38 68 L10 45 L45 45Z" fill="#d1495b"/>
+    <circle cx="60" cy="58" r="12" fill="#edae49"/><rect x="20" y="112" width="80" height="6" fill="#00798c"/>`
+  const lines = Array.from(
+    { length: 24 },
+    (_, i) =>
+      `<rect x="${30 + ((i * 71) % 90)}" y="${30 + i * 20}" width="${120 + ((i * 53) % 200)}" height="8"/>`,
+  )
+  const page = await sharp(
+    Buffer.from(
+      `<svg width="700" height="540"><rect width="700" height="540" fill="#fff"/>${lines.join('')}<g transform="translate(500,300)">${star}</g></svg>`,
+    ),
+  )
+    .removeAlpha()
+    .png()
+    .toBuffer()
+  const part = sharp(page).extract({ left: 490, top: 300, width: 140, height: 130 }).flop()
+  expect(await locate(await part.png().toBuffer(), { in: page })).toMatchObject({
+    answer: 'yes',
+    mirrored: false,
+    turn: 0,
   })
 })
 

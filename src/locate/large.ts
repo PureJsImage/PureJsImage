@@ -6,25 +6,12 @@ import { withInput } from '../inspect/inspect.ts'
 import { previewImage } from '../inspect/preview.ts'
 import { selectedDataset, selectPlane } from '../inspect/selection.ts'
 import type { Source } from '../sheet/read.ts'
+import { decide, unchanged } from './elsewhere.ts'
 import { features, type Gray, reduce } from './features.ts'
-import { around, type Matrix, placements, point } from './fit.ts'
+import { around, moved, placements, point } from './fit.ts'
 import { uncertain } from './isolated.ts'
-import { ambiguous, type Location, type Picture, type Result, result, tooLittle } from './match.ts'
+import { ambiguous, type Picture, type Result, result, sizeIn, tooLittle } from './match.ts'
 import { rescale, verify } from './verify.ts'
-
-/** The same map with its results moved. */
-export function moved(m: Matrix, x: number, y: number): Matrix {
-  const { g = 0, h = 0 } = m
-  return {
-    ...m,
-    a: m.a + x * g,
-    b: m.b + x * h,
-    c: m.c + y * g,
-    d: m.d + y * h,
-    tx: m.tx + x,
-    ty: m.ty + y,
-  }
-}
 
 /** Cuts an area out, and gives it a fixed mean and spread of the brightness. */
 function cut(g: Gray, { x, y, width, height }: ReturnType<typeof around>): Gray {
@@ -47,6 +34,9 @@ function cut(g: Gray, { x, y, width, height }: ReturnType<typeof around>): Gray 
 /** Searches the closer view of a large picture for a small part. */
 export async function search(p: Picture, view: Picture, signal?: AbortSignal) {
   const part = cut(p, { ...p, x: 0, y: 0 })
+  const kept = unchanged(part, view, ...sizeIn(view, p, view))
+  if (kept?.other) return ambiguous
+  if (kept) return result({ ...p, ...kept.near }, view, kept.best, false)
   const sizes = []
   for (let side = Math.max(p.width, p.height); side > 60; side /= 2) {
     const small = reduce(part, side)
@@ -76,7 +66,7 @@ export async function search(p: Picture, view: Picture, signal?: AbortSignal) {
             tries.push({ rank: other.scales + other.count / 1000, small, m: moved(other.m, x, y) })
         }
     }
-  const places: Location[] = []
+  const places = []
   // The corners of the right place also agree about its size, so it comes first.
   for (const { small, m } of tries.sort((a, b) => b.rank - a.rank).slice(0, 8)) {
     const { width: w, height: h } = small
@@ -86,27 +76,27 @@ export async function search(p: Picture, view: Picture, signal?: AbortSignal) {
     const at = rescale(moved(m, -area.x, -area.y), near.width / w, near.height / h, 1, 1)
     const fit = verify(near, cut(view, area), at)
     if (fit.same >= 0.5 && fit.connected > 5) {
-      const m = moved(fit.m, area.x, area.y)
-      places.push(result({ ...p, ...near }, view, { ...fit, m }, false))
+      const found = { ...fit, m: moved(fit.m, area.x, area.y) }
+      const place = result({ ...p, ...near }, view, found, false)
+      places.push({ place, near, found })
     }
   }
-  const [best] = places.sort((a, b) => b.same - a.same)
+  const [first] = places.sort((a, b) => b.place.same - a.place.same)
   // Few corners say little. Without a place, chance alone lines up ten corners at most.
-  if (!best)
+  if (!first)
     return Number(sizes.at(-1)?.own.count) < 16 || Number(tries[0]?.rank) > 12
       ? tooLittle
       : undefined
-  const { x, y } = best.toWhole(0, 0)
-  // A second place with the same pixels.
-  const other = places.some((o) => {
-    const corner = o.toWhole(0, 0)
-    return (
-      o.same > 0.9 * best.same &&
-      Math.hypot(corner.x - x, corner.y - y) > (best.scale * Number(p.originalWidth)) / 4
-    )
-  })
+  const { place, near, found } = first
+  // Another place that the corners name, or that has the same pixels.
+  const also = places
+    .slice(1)
+    .map((o) => rescale(o.found.m, near.width / o.near.width, near.height / o.near.height, 1, 1))
+  const { best, other } = decide(near, view, found, also)
+  if (other) return ambiguous
   // A place that a few blocks decide can be off by a third of the part.
-  return other ? ambiguous : best.share < 0.1 ? tooLittle : best
+  if (best.share < 0.1) return tooLittle
+  return best === found ? place : result({ ...p, ...near }, view, best, false)
 }
 
 /** Says how small a part this view could still show, and whether this part can be smaller. */
@@ -116,7 +106,7 @@ export function limited(p: Picture, w: Picture, first: Result): Result {
   const zoom = Math.max(W / w.width, H / w.height),
     least = Math.ceil(120 * zoom)
   const missed = `A copy smaller than ${least} pixels could be missed.`
-  if (Math.max(width, height) < least && W * H > 9 * width * height)
+  if (Math.sqrt(width * height) < least && W * H > 9 * width * height)
     return zoom > 1
       ? {
           answer: 'unclear',

@@ -16,6 +16,7 @@ import {
 } from '../inspect/cli.ts'
 import { fileInfo } from '../inspect/node-input.ts'
 import { replaceManaged, writeNewFiles } from '../inspect/output.ts'
+import { quoted } from '../inspect/pdf-hint.ts'
 import type { SelectionOptions } from '../inspect/selection.ts'
 import { nodeInput } from './node.ts'
 import { type OpenViewOptions, Viewer, type ViewPicture } from './open-view.ts'
@@ -127,9 +128,6 @@ function formatOf(output: string) {
   if (format === 'png' || format === 'jpeg') return format
   throw invalidInput(`Models take PNG and JPEG here. End the name "${output}" in .png or .jpg.`)
 }
-
-const quoted = (text: string) =>
-  /^[\w@%+=:,./-]+$/u.test(text) ? text : `'${text.replaceAll("'", `'\\''`)}'`
 
 /** The next command, with every flag that this one had and the range that it found. */
 function commandFor(file: string, values: Values, more: Readonly<Record<string, string>> = {}) {

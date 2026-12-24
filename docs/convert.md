@@ -1,7 +1,6 @@
 # Convert, resize and shrink images
 
-`convert` returns a file, its settings and any losses. It works in Node.js and browsers after
-0.28.0. Older versions have `createImageLibrary`.
+`convert` returns a file, its settings and any losses. It works in Node.js and browsers.
 
 ```js
 import { writeFile } from 'node:fs/promises'
@@ -16,7 +15,7 @@ console.log(result.mimeType, result.width, result.height) // image/webp 480 326
 npx purejsimage convert galaxy.jpg small.webp --width 480 --max-bytes 12000
 ```
 
-Photos come out upright in sRGB without enlargement. Conversion drops EXIF, XMP and color profiles.
+Photos come out upright in sRGB without enlargement. EXIF, XMP and color profiles are dropped.
 
 It reads these [image formats](index.md#image-formats), and the FITS, GeoTIFF, NetCDF, microscope and
 other files that [`inspect`](inspect.md) opens. A chain of [blocks](blocks.md) can also be the input.
@@ -157,8 +156,9 @@ console.log(small.height, square.height) // 271 200
 
 ## When a file holds several images
 
-For a PDF, use `page` for a scan or `dataset` for a figure. `inspect` lists them.
-PNG and WebP keep transparency by default. JPEG fills with white.
+In a PDF, `dataset` is a figure and `page` a scan. `inspect` lists them.
+The command's `--page` draws any page. In code, [draw it first](pdf-pages.md).
+PNG and WebP keep transparency. JPEG fills with white.
 A PNG on white needs version 0.30.0 or newer.
 
 ```sh

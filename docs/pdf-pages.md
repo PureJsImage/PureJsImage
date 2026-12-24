@@ -9,7 +9,8 @@ npx purejsimage view report.pdf --page 2 --zoom 90,160,770,350
 ```
 
 1. Look at the picture named in the first reply, and read its notes.
-2. The second reply has `lines`. Each line is a list of `[word, x, y, width, height]`.
+2. The second reply has `lines`. Each line is a list of `[word, x, y, width, height]`. `pageCount` is the
+   number of pages. Without `--page` you get page 1.
 3. Zoom with a box from there. The boxes belong to the `width` and `height` in the same reply.
 
 This needs version 0.30.0 or newer. Drawing pages is a separate import, `purejsimage/pdf-pages`. For
@@ -58,8 +59,9 @@ fonts that were replaced, letters without a known character and parts that were 
 
 - **Numbers in a table:** a line can hold several columns, and an empty cell has no word. Group the words
   by `x`, not by counting them. Compare the sign and the decimal point with the drawing.
-- **Scans:** words exist only if the file has a text layer, and that text can have mistakes. Empty `lines`
-  mean that the area has no text to read. The library has no text recognition (OCR).
+- **Scans:** words exist only if the file has a text layer, and that text can have mistakes. `inspect` says
+  `hiddenText: true` for such a page. Empty `lines` mean that the area has no text to read. The library has
+  no text recognition (OCR).
 - **Formulas:** a raised or lowered letter can join the word beside it. Look at the drawing.
 - **Forms:** values of fields count as words. A note says when a value and its saved picture differ.
 - **Search:** the text keeps hyphens at line ends. A phrase can run over two lines. For Chinese, Japanese

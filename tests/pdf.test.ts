@@ -55,8 +55,11 @@ it('shares the PDF choice across public readers and preserves rotation and hidde
   const report = await inspect(input)
   expect(report.pdf).toMatchObject({
     pageCount: 1,
-    pages: [{ scan: true, text: false, rotation: 90 }],
+    pages: [{ scan: true, text: false, hiddenText: true, rotation: 90 }],
   })
+  expect(report.message).toMatch(
+    /^This PDF has 1 page and 1 figure\. .*run purejsimage text FILE --page 1\./,
+  )
   expect(report.datasets[0]).toMatchObject({
     width: 2,
     height: 1,
@@ -97,7 +100,7 @@ it('lists eight at a time and refuses visible marks without losing the figures',
   const text = pdf('BT (text) Tj ET')
   expect(await inspect(text)).toMatchObject({
     message: expect.stringMatching(
-      /purejsimage\/pdf-pages.*draw.*purejsimage view paper.pdf --page 1/,
+      /purejsimage\/pdf-pages.*draw.*purejsimage view FILE --page 1\.$/,
     ),
     status: 'open',
     datasetCount: 0,
@@ -318,6 +321,46 @@ it('says that there is nothing to choose in a PDF without figures', async () => 
   await expect(convert(objects(items), { format: 'png' })).rejects.toThrow(
     /2 pages and no figures\. .*openPdfPages.*--page 1/,
   )
+})
+it('looks for invisible letters without counting spaces or clipped text', async () => {
+  for (const [code, hiddenText] of [
+    ['', false],
+    ['BT (shown) Tj ET', false],
+    ['BT 3 Tr () Tj ( ) Tj <00200020> Tj [( ) -70 ( )] TJ ET', false],
+    ['q 0 0 0 0 re W n BT 3 Tr (outside) Tj ET Q', false],
+    ['BT 3 Tr [( ) -70 (word)] TJ ET', true],
+    ['BT 3 Tr <00000041> Tj ET', true],
+  ] as const) {
+    const { report } = await openPdf(pdf(`q ${draw} Q ${code}`))
+    expect(report.pages[0], code).toMatchObject({ hiddenText, scan: code !== 'BT (shown) Tj ET' })
+  }
+})
+it('offers only the choices that work, with the name of the file', async () => {
+  const items = parts(`q ${draw} Q BT (text) Tj ET`, undefined, '', [
+    '<</Type/Page/Parent 2 0 R/Contents 4 0 R>>',
+  ])
+  items[1] = (items[1] ?? '').replace('3 0 R', '3 0 R 6 0 R').replace('/Count 1', '/Count 2')
+  const file = new File([Uint8Array.from(objects(items))], "Aaron's $(report).pdf")
+  const command = "purejsimage view 'Aaron'\\''s $(report).pdf' --page 1."
+  const choice = await convert(file, { format: 'png' }).catch((error: unknown) => String(error))
+  expect(choice).toContain(
+    'This PDF has 2 pages and 2 figures. Choose a figure with "dataset" starting at 0. For the whole page',
+  )
+  expect(choice).toContain(command)
+  await expect(convert(file, { page: 1, format: 'png' })).rejects.toThrow(command)
+  expect((await inspect(file)).message).toContain(command)
+})
+it('says why a scan is smaller than the requested width', async () => {
+  const report = async (recipe: { width?: number; height?: number; maxPixels?: number }) =>
+    (await convert(pdf(), { ...recipe, page: 1, format: 'png' })).report
+  expect(await report({ width: 1600 })).toMatch(
+    /^A width of 1,600 would enlarge the picture, so it was not used\.$/mu,
+  )
+  expect(await report({ width: 2, height: 9 })).toMatch(
+    /^A height of 9 would enlarge the picture, so it was not used\.$/mu,
+  )
+  for (const recipe of [{}, { width: 2 }, { width: 1 }, { width: 2, maxPixels: 1 }])
+    expect(await report(recipe)).not.toContain('enlarge')
 })
 it('stops page, form and trailer cycles', async () => {
   const items = parts()

@@ -2,12 +2,15 @@ import { expect, test } from '@playwright/test'
 
 test('workbench decodes the official global delta palette fixture', async ({ page }) => {
   await page.goto('/jpeg-xl/convert/')
-  await expect(page.locator('#jxl-status')).toContainText('inspected and decoded locally')
+  await expect(page.locator('#jxl-status')).toContainText('inspected and decoded locally', {
+    timeout: 20_000,
+  })
   await page
     .locator('#jxl-file')
     .setInputFiles('tests/fixtures/jpegxl/m8-implicit-palette/delta_palette.jxl')
   await expect(page.locator('#jxl-status')).toContainText(
     'delta_palette.jxl inspected and decoded locally',
+    { timeout: 20_000 },
   )
   await expect(page.locator('#jxl-summary')).toContainText('555 × 751')
   const dimensions = await page.locator('#jxl-preview').evaluate((element) => {

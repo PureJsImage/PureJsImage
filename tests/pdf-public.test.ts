@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -10,7 +11,7 @@ import { selectionCommand } from '../src/inspect/action-cli.ts'
 import { pageWidth } from '../src/pdf-pages/detail.ts'
 import { openPdfPages } from '../src/pdf-pages/node.ts'
 import { viewCommand } from '../src/view/cli.ts'
-import { objects, pdf } from './helpers/pdf.ts'
+import { objects, pdf, twoPages } from './helpers/pdf.ts'
 import { pageFile } from './helpers/pdf-page.ts'
 import { tableOffset, textFontFixture } from './text-font-fixture.ts'
 
@@ -192,6 +193,58 @@ it('keeps scan and figure samples, and prints notes for a page with text', async
       different: 0,
       report: expect.stringContaining('Courier'),
     })
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+it('tells the shell user what each file needs next', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'paper-'))
+  const run = (...args: string[]) => {
+    const { status, stdout, stderr } = spawnSync(
+      process.execPath,
+      ['src/analysis/measurements/cli.ts', ...args],
+      { encoding: 'utf8' },
+    )
+    return { status, stdout, stderr }
+  }
+  try {
+    const picture = join(dir, 'part.png')
+    await writeFile(picture, (await convert(pdf(), { page: 1, format: 'png' })).bytes)
+    const scan = join(dir, 'my scan.pdf')
+    await writeFile(scan, twoPages())
+    // A PDF can come without an ending, for example from arXiv.
+    const letter = join(dir, '1706.03762')
+    await writeFile(letter, file)
+
+    const { status, stdout, stderr } = run('text', scan)
+    expect([status, stdout]).toEqual([0, ''])
+    expect(stderr).toBe(
+      '"Page 1 has no stored words to print. A scan needs OCR from another tool."\n"This is page 1 of 2. Use --page 2 for the next one."\n',
+    )
+    expect(run('text', scan, '--page', '2').stderr).not.toContain('This is page')
+    const words: unknown = JSON.parse(run('text', scan, '--json').stdout)
+    expect(words).toMatchObject({ page: 1, pageCount: 2, lines: [] })
+
+    const choice = 'Choose any page with --page starting at 1 or a figure with --dataset starting'
+    expect(run('convert', scan, join(dir, 'a.png'))).toMatchObject({
+      status: 2,
+      stdout: expect.stringContaining(choice),
+    })
+    expect(run('compare', scan, scan).stderr).toContain(choice)
+
+    const located = run('locate', picture, scan)
+    expect(located.status).toBe(1)
+    expect(located.stderr).toContain(`purejsimage convert '${scan}' NEW.png and --page N`)
+    expect(located.stderr).toContain('purejsimage copies FOLDER --of PICTURE')
+    expect(located.stderr).not.toContain('Choose')
+    const saved = join(dir, 'page.png')
+    expect(run('convert', scan, saved, '--page', '1').status).toBe(0)
+    expect(run('locate', picture, saved).status).toBe(0)
+
+    const next = `purejsimage view ${letter} --page 1.`
+    expect(run('inspect', letter).stdout).toContain(next)
+    expect(run('extract', letter, '--output', join(dir, 'a.npy')).stderr).toContain(next)
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

@@ -9,13 +9,22 @@ import { previewImage } from '../inspect/preview.ts'
 import { type SelectionOptions, selectedDataset, selectPlane } from '../inspect/selection.ts'
 import { type DrawnPage, isDrawnPage, type PictureInput, splitPicture } from '../picture.ts'
 import type { Source } from '../sheet/read.ts'
+import { confirm } from './elsewhere.ts'
 import { negativeOf, normalize } from './features.ts'
-import { around } from './fit.ts'
+import { around, moved } from './fit.ts'
 import { isolated } from './isolated.ts'
-import { closerView, limited, moved, search } from './large.ts'
-import { type Location, match, type Picture, type Result, result } from './match.ts'
+import { closerView, limited, search } from './large.ts'
+import {
+  ambiguous,
+  type Location,
+  match,
+  type Picture,
+  type Result,
+  repeating,
+  result,
+} from './match.ts'
 import { judge, type Shift, shift, unsettled } from './shift.ts'
-import { rescale, verify } from './verify.ts'
+import { rescale } from './verify.ts'
 
 export type LocateInput<Input> = PictureInput<DrawnPage | Input, SelectionOptions>
 export interface LocateOptions<Input> extends AbortOptions {
@@ -151,8 +160,11 @@ async function placeOf(
     sy = p.height / p.originalHeight
   let whole: Picture = w
   let found = match(p, w, tried)
+  // Only a sure place is a better answer than that several places fit.
+  const several =
+    found.answer === 'unclear' && (found.tied || found === repeating) ? found : undefined
   const ratio = (pageWidth * pageHeight) / (p.originalWidth * p.originalHeight)
-  if ((found.answer !== 'yes' || found.same < 0.3) && ratio > 2) {
+  if (!several?.tied && (found.answer !== 'yes' || found.same < 0.3) && ratio > 2) {
     // Accept scan noise and a slow gradient around the median gray.
     const samples = Uint8Array.from({ length: 509 }, (_, i) =>
       w.gray(Math.floor((i * w.data.length) / 509)),
@@ -172,9 +184,13 @@ async function placeOf(
     const again = view && (await search(p, view, source.options.signal))
     if (view) whole = view
     // On plain paper, the search for objects knows better why it found nothing.
-    if (!raw || again?.answer === 'yes') found = again ?? limited(p, whole, found)
+    if (!raw || again?.answer === 'yes' || again === ambiguous)
+      found = again ?? limited(p, whole, found)
   }
-  if (found.answer !== 'yes') return found
+  if (found.answer !== 'yes') {
+    const { answer, reason } = several ?? found
+    return { answer, reason }
+  }
   const { matrix } = found
   const input = found.inverted ? negativeOf(p) : p
   const seen = shift(
@@ -202,7 +218,11 @@ async function placeOf(
   if (Math.min(width, height) < 36 || !(native || closer)) return describe(found, seen)
   const patch = await crop(x, y, width, height)
   const at = moved(matrix, -x, -y)
-  const fine = verify(input, patch, rescale(at, sx, sy, patch.width / width, patch.height / height))
+  const fine = confirm(
+    input,
+    patch,
+    rescale(at, sx, sy, patch.width / width, patch.height / height),
+  )
   if (fine.matched < 6 || fine.same < found.same * 0.9) return describe(found, seen)
   const again = shift(input, patch, fine.m)
   if (!native) return describe(found, again)
