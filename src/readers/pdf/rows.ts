@@ -2,7 +2,7 @@ import { throwIfAborted } from '../../abort.ts'
 import { invalidInput } from '../../errors.ts'
 import { paint, rowColors, spaceOf } from './colors.ts'
 import type { File } from './file.ts'
-import { damageNote, inflate, isDamage, predictor } from './filters.ts'
+import { damagedData, damageNote, inflate, isDamage, predictor } from './filters.ts'
 import { type Figure, info } from './pages.ts'
 import { bad, bound, stream } from './syntax.ts'
 
@@ -114,9 +114,11 @@ export async function samples(
     if (!keep) return band
     // Other programs show missing samples as white.
     if (!filter) return p < size ? band.fill(255, p) : band
-    if (p === size) return filter.undo(band)
+    const known = filter.undo(band.subarray(0, p - (p % stride)), !!file.damage)
+    if (known.length === rows * unit) return known
+    if (!broken) damaged(damagedData())
     const full = new Uint8Array(rows * unit).fill(255)
-    full.set(filter.undo(band.subarray(0, p - (p % stride))))
+    full.set(known)
     return full
   }
   const limit = Math.max(1, Math.floor((512 << 10) / stride))

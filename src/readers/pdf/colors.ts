@@ -9,7 +9,7 @@ import {
   type RgbIccTransform,
   writeCmykIcc,
 } from '../../codecs/icc.ts'
-import { ImageError, unsupportedOperation } from '../../errors.ts'
+import { ImageError, invalidInput, unsupportedOperation } from '../../errors.ts'
 import type { File } from './file.ts'
 import { tintFunction } from './functions.ts'
 import { ink, inkRows } from './ink.ts'
@@ -116,8 +116,13 @@ async function iccSpace(file: File, s: Stream, res: Dict, depth: number): Promis
       profile: await file.profile(s, (data) => parseProfile(data, channels)),
     }
   } catch (error) {
-    if (!file.damage || !(error instanceof ImageError) || error.code === 'LIMIT_EXCEEDED')
-      throw error
+    if (!(error instanceof ImageError) || error.code === 'LIMIT_EXCEEDED') throw error
+    // A figure has no notes, so it cannot say that its colors are not exact.
+    if (!file.damage && error.code !== 'UNSUPPORTED_OPERATION')
+      throw invalidInput(
+        'The color profile of this figure is damaged. Draw the whole page to see it with plain colors.',
+      )
+    if (!file.damage) throw error
     // The file can name other colors for this case. If not, the channels say which device it is.
     const issue = 'Damaged or unknown color profile replaced. Check the colors.'
     const name = file.get(s.dict.get('Alternate'))

@@ -2,7 +2,7 @@ import { throwIfAborted } from '../abort.ts'
 import { ImageError, unsupportedOperation } from '../errors.ts'
 import { noInk } from '../readers/pdf/colors.ts'
 import type { File } from '../readers/pdf/file.ts'
-import { damagedData } from '../readers/pdf/filters.ts'
+import { damagedData, isDamage } from '../readers/pdf/filters.ts'
 import { inline, joined, type Matrix, multiply } from '../readers/pdf/pages.ts'
 import type { Area } from '../readers/pdf/pixels.ts'
 import {
@@ -82,7 +82,8 @@ export async function program(
   let capture: { value: string; previous: Map<string, Entry | undefined> } | undefined
   let readable = false,
     missing = false,
-    incomplete = false
+    incomplete = false,
+    damaged = false
   file.damage = (why) => note(why)
   const fonts = new Map<Dict, PageFont>()
   const images = new Map<Stream, Map<Dict, Map<string, Picture>>>()
@@ -354,7 +355,20 @@ export async function program(
     else note('Form has no bounding box', parent.clip?.shape)
     await run([obj], local, child, depth + 1)
   }
-  async function run(
+  /** Damaged data can still give commands, but no sense. Draw up to the first one that fails. */
+  async function run(...args: Parameters<typeof execute>) {
+    const outer = damaged
+    damaged = false
+    try {
+      await execute(...args)
+    } catch (e) {
+      if (!damaged || !isDamage(e)) throw e
+      for (const obj of args[0]) active.delete(obj)
+    } finally {
+      damaged = outer
+    }
+  }
+  async function execute(
     sources: Stream[],
     resources: Dict,
     start: State,
@@ -389,7 +403,7 @@ export async function program(
       try {
         const [data, damage] = await file.damages(() => read(room.left))
         for (const why of damage) note(why, extent(start.clip))
-        incomplete ||= damage.length > 0
+        if (damage.length) damaged = incomplete = true
         bytes = data
       } catch (e) {
         if (!(e instanceof ImageError) || e.code !== 'LIMIT_EXCEEDED' || budget.bytes < 0) throw e

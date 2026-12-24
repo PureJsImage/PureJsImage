@@ -134,7 +134,8 @@ export function predictor(d: Dict) {
   const stride = mode === 2 ? row : row + 1
   // Keep the last reconstructed PNG row when a new band arrives.
   let previous: Uint8Array | undefined
-  function undo(b: Uint8Array) {
+  /** With `part`, the result ends before a row that has no known filter. */
+  function undo(b: Uint8Array, part = false) {
     if (b.length % stride) bad()
     if (mode === 2) {
       for (let y = 0; y < b.length; y += row)
@@ -156,7 +157,10 @@ export function predictor(d: Dict) {
     let p = 0
     for (let i = 0; i < b.length; ) {
       const f = b[i++] ?? 0
-      if (f > 4) bad()
+      if (f > 4) {
+        if (part) break
+        bad()
+      }
       const above = p ? b : previous
       let up = p ? p - row : 0
       for (let x = 0; x < row; x++, up++) {
@@ -181,7 +185,7 @@ async function* pieces(b: Uint8Array, end: number) {
   for (let i = 0; i < end; i += step) yield Uint8Array.from(b.subarray(i, Math.min(end, i + step)))
 }
 
-export const damageNote = 'Damaged data. Only the part before the damage is drawn.'
+export const damageNote = 'Damaged data. The part after the damage is missing or wrong.'
 export const damagedData = () =>
   invalidInput('A compressed part of the PDF is damaged. Save a new copy with a PDF program.')
 export const isDamage = (error: unknown) =>
@@ -253,6 +257,9 @@ export async function decodeFilter(
   if (filter !== 'FlateDecode' && filter !== 'LZWDecode') return data
   const rows = predictor(d)
   if (!rows) return data
-  // Damage can end in the middle of a row.
-  return rows.undo(whole ? data : data.subarray(0, data.length - (data.length % rows.stride)))
+  // Damage can end in the middle of a row. Before that, it can give rows that make no sense.
+  const full = whole ? data.length : data.length - (data.length % rows.stride)
+  const result = rows.undo(data.subarray(0, full), !!damaged)
+  if (whole && result.length * rows.stride < full * rows.row) damaged?.()
+  return result
 }
