@@ -1,0 +1,41 @@
+benchmark/image-relations/check/inputs.ts
+  s_2e5ebeda0985de::t_503bf09794bbd0 2,69-78
+docs-astro/src/data/docs/creators.ts
+  s_2e5ebeda0985de::t_9fd4af63f7c2e4 16,77,101,128,154,184-185
+docs/architecture/find-compare-read.md
+  s_2e5ebeda0985de::t_5b597808b1c1d2 661
+docs/architecture/image-programs-evidence.md
+  s_2e5ebeda0985de::t_5cc3b05ebf5a77 162
+docs/find-copies.md
+  s_2e5ebeda0985de::t_4e5802dc3abd8e 9-10,29-31,118-119,156-157,179-180,201,209
+scripts/prepare-release.ts
+  s_2e5ebeda0985de::t_eb4e739e372707 73-83
+src/copies/group-sheet.ts
+  s_2e5ebeda0985de::t_fadcd2af7a08ea 50-60,77,92-97
+src/pdf-pages/markup.ts
+  s_2e5ebeda0985de::t_9f9d2f9b441f8b 122-144,152
+tests/copies.test.ts
+  s_2e5ebeda0985de::t_333c91f9c14f93 195-214
+tests/docs-reference.test.ts
+  s_2e5ebeda0985de::t_d7ad6a74c27d51 342-350
+tests/image-relations-check.test.ts
+  s_2e5ebeda0985de::t_db216bbb7a6d03 1-5,63-74
+tests/pdf-annotations.test.ts
+  s_2e5ebeda0985de::t_082f8ae13709cd 134-144
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "fb4feb3ec0188f8148f03b19e31fa0cb49c79b12",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
