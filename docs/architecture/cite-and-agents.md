@@ -104,6 +104,7 @@ JSON, and `purejsimage cite CITATION.json FILE` to open one again.
 | `pdf-speed` | `src/readers/pdf/`, `src/pdf-pages/` without text and fonts, `src/codecs/icc.ts` | The pictures stay equal. The pages that 0.30.0 draws in more than a second take at most half the time. Bad profiles and streams cost one picture, with a note, and not the page |
 | `pdf-letters` | `src/pdf-pages/fonts/`, `src/pdf-pages/text.ts`, `words.ts` | Letters come from the font when the file has no map. A guess is marked. No page of the test set gets a wrong letter that it did not have |
 | `agent-tools` | `packages/pi/`, `packages/ai-sdk/`, `packages/shared/` | The tools run in the real hosts, offline, and bound their answers |
+| `just-bash` | `packages/just-bash/`, `src/command/` | The command line runs in just-bash with the same answers, and reaches only the files of the shell |
 | `offline` | `sandboxes/`, `docs/offline-install.md` | A new shell of another user, without a network, runs `inspect` and `convert` |
 | `cite-site` | `docs-astro/` | A person opens a file and a citation in the browser and sees the place. Nothing is uploaded |
 

@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process'
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { parseArgs } from 'node:util'
 import sharp from 'sharp'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { blocksCommand } from '../src/blocks/cli/blocks.ts'
@@ -227,6 +228,38 @@ describe('commands for programs', () => {
     expect(() => commandOf('convrt')).toThrow('Did you mean convert?')
     expect(() => commandArguments('inspect', ['--fast'], {})).toThrow('purejsimage inspect --help')
     expect(nearest('threads', ['width', 'height'])).toBeUndefined()
+  })
+
+  it('reads arguments as parseArgs of Node.js does', () => {
+    const options = {
+      width: { type: 'string' },
+      at: { type: 'string', multiple: true },
+      json: { type: 'boolean' },
+    } as const
+    const words = ['--width', '--width=', '--width=-3', '--at', '--at=z=1', '--json', '--json=1']
+    words.push('a.png', '-', '--', '-1', '-w', '--widht', '', '7', '--__proto__')
+    let seed = 1
+    const next = () => {
+      seed = (seed * 48271) % 2147483647
+      return seed
+    }
+    const answer = (parse: () => { values: object; positionals: string[] }) => {
+      try {
+        const { values, positionals } = parse()
+        return { values: { ...values }, positionals }
+      } catch {
+        return 'refused'
+      }
+    }
+    let read = 0
+    for (let turn = 0; turn < 3000; turn++) {
+      const args = Array.from({ length: next() % 6 }, () => words[next() % words.length] ?? '')
+      const ours = answer(() => commandArguments('view', args, options))
+      if (ours !== 'refused') read++
+      const theirs = answer(() => parseArgs({ args, options, allowPositionals: true }))
+      expect(ours, args.join(' ')).toEqual(theirs)
+    }
+    expect(read).toBeGreaterThan(500)
   })
 
   it('lists the commands in short lines, and the flags of one command', () => {

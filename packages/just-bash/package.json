@@ -1,0 +1,73 @@
+{
+  "name": "@purejsimage/just-bash",
+  "version": "0.1.0",
+  "description": "A command for just-bash that inspects, views, converts and crops images and PDF pages. Agents get TIFF, PSD, DICOM, WebP and PDF files in the sandbox without native programs",
+  "license": "MIT",
+  "keywords": [
+    "purejsimage",
+    "just-bash",
+    "bash",
+    "bash-tool",
+    "sandbox",
+    "agent-sandbox",
+    "ai-agent",
+    "agent-tools",
+    "virtual-filesystem",
+    "image",
+    "image converter",
+    "image resize",
+    "crop image",
+    "pdf",
+    "pdf to image",
+    "pdf to text",
+    "pdftotext",
+    "imagemagick alternative",
+    "webp",
+    "tiff",
+    "psd",
+    "dicom",
+    "browser"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/PureJsImage/PureJsImage.git",
+    "directory": "packages/just-bash"
+  },
+  "homepage": "https://purejsimage.com/integrations/just-bash/",
+  "bugs": {
+    "url": "https://github.com/PureJsImage/PureJsImage/issues"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "CHANGELOG.md"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "prepack": "npm run build",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "node --import ./test/local-core.ts --test test/*.ts",
+    "example": "node --import ./test/local-core.ts examples/shell.ts"
+  },
+  "dependencies": {
+    "purejsimage": ">=0.31.0 <1.0.0"
+  },
+  "peerDependencies": {
+    "just-bash": "^3.6.5"
+  },
+  "devDependencies": {
+    "just-bash": "3.6.5"
+  }
+}

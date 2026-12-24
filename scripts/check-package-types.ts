@@ -410,6 +410,7 @@ try {
     'dist/blocks/node.js',
     'dist/convert/index.js',
     'dist/convert/node.js',
+    'dist/command/index.js',
     'dist/tools.js',
     'dist/inspect/geo.generated.js',
     'dist/analysis/measurements/index.js',
@@ -463,6 +464,7 @@ try {
     './filters',
     './rgba',
     './svg',
+    './command',
     './pdf-pages',
     './smart-crop',
     './encode-to-size',
@@ -787,6 +789,12 @@ export { createFourDStemAnalysisBundle, fourDStemOperationParameters, scanDiffra
 export type { DetectorRoi, FourDStemAxisRoles, NavigationRoi } from 'purejsimage/analysis/4d-stem'
 export { inspect } from 'purejsimage/inspect'
 export { inspect as inspectPath } from 'purejsimage/inspect/node'
+import { type CommandFiles, runCommand } from 'purejsimage/command'
+export async function inspectIn(files: CommandFiles): Promise<string | Uint8Array> {
+  const { stdout, exitCode } = await runCommand(['inspect', 'plan.tif'], files)
+  exitCode satisfies number
+  return stdout
+}
 import { openPdfPages, type DrawnPage } from 'purejsimage/pdf-pages'
 export async function drawPage(file: string | File) {
   const paper = await openPdfPages(file)

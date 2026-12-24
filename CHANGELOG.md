@@ -13,6 +13,9 @@ All notable changes to PureJsImage are documented in this file.
 - Let agents look at TIFF, PDF, PSD and scientific files with [@purejsimage/pi](packages/pi/README.md) for the Pi coding agent and
   [@purejsimage/ai-sdk](packages/ai-sdk/README.md) for the Vercel AI SDK. Each package installs separately. The core still has
   no dependencies.
+- Give agents in a [just-bash](https://github.com/vercel-labs/just-bash) sandbox the command `purejsimage` with
+  [@purejsimage/just-bash](packages/just-bash/README.md). `runCommand` from `purejsimage/command` runs `inspect`, `view`, `text`
+  and `convert` on the files of any other shell, also in browsers.
 - Convert pages, images, layers and frames with one small package for each format: [@purejsimage/pdf](packages/pdf/README.md),
   [@purejsimage/tiff](packages/tiff/README.md), [@purejsimage/psd](packages/psd/README.md) and
   [@purejsimage/dicom](packages/dicom/README.md). They work in Node.js and browsers.
