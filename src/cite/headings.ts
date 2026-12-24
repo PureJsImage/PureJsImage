@@ -118,7 +118,7 @@ export function split(
   for (const two of pairs)
     for (let i = 1; i < cell.words.length && two.length; i++) {
       const parts = cut([i])
-      if (!parts.every(({ text }) => /^\p{L}{2}/u.test(text))) continue
+      if (!parts.every(({ text }) => /^(?!\p{Ll})\p{L}{2}/u.test(text))) continue
       const off = parts.map((part, k) => {
         const one = two[k]
         return one ? [part.x - one.from, rightOf(part) - one.to, middleX(part) - middleOf(one)] : []
@@ -514,7 +514,12 @@ export function headingsOver(
     const run = best.runs[at]
     if (!cell || !run) {
       // It nearly reaches this column.
-      if (!best.runs.length || cells.some((one) => shared(spanOf(one), own) > 0)) unsure = true
+      const near = !best.runs.length || cells.some((one) => shared(spanOf(one), own) > 0)
+      // A wide heading over a single column can stand in the middle of three of them.
+      const single = best.runs.some(
+        ({ from, to }) => to - from === 1 && (column === to || column === from - 1),
+      )
+      if (near || (single && skip(column) > 0.1)) unsure = true
       continue
     }
     // Another way to share the columns must fit much less.

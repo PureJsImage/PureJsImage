@@ -92,10 +92,8 @@ function columnsOf(
         // A long name can nearly touch the number behind it. Such a gap counts when other rows have it.
         const next = words[i + 1]
         const right = rightOf(word)
-        const end = Math.min(
-          cover.length,
-          next && next.x - right < 0.4 * word.height ? next.x : right,
-        )
+        const isGap = next && next.x - right >= 0.4 * word.height && isValue(next.text)
+        const end = Math.min(cover.length, next && !isGap ? next.x : right)
         for (; x < end; x++) cover[x] = (cover[x] ?? 0) + 1
         if (next) x = Math.max(x, Math.floor(next.x))
       }
@@ -257,12 +255,14 @@ export class Table {
     const row = this.lines[this.at]
     const own = this.columnAt(middleX(place))
     // Headings can have more lines than the table has rows.
-    const rows = this.lines.filter(({ cells }) => cells.some(({ value }) => value))
+    const rows = this.lines.filter((line) => this.cellIn(line, own)?.value)
     const numeric = new Set(
       [...this.columns.keys()].filter((column) => {
         if (column === own && row && this.cellIn(row, column)?.value) return true
-        const cells = rows.flatMap((line) => this.cellIn(line, column) ?? [])
-        return cells.filter(({ value }) => value).length >= 0.5 * cells.length && cells.length > 1
+        return [this.lines, rows].some((lines) => {
+          const cells = lines.flatMap((line) => this.cellIn(line, column) ?? [])
+          return cells.filter(({ value }) => value).length >= 0.5 * cells.length && cells.length > 1
+        })
       }),
     )
     // Numbers on the left can be the names of the rows.
@@ -997,6 +997,8 @@ function isRest({ text }: Cell, lines: readonly Line[]) {
 /** Whether a line right above or below a name seems to belong to it. */
 function hasMore(name: Cell, label: readonly Cell[], { lines, letters }: Look) {
   const words = new Set(label.flatMap((cell) => cell.words))
+  // Such as "Type B with" at the end of a page.
+  if (/\p{L} (?:of|and|the|for|to|with|per|or|by)$/u.test(name.text)) return true
   return lines.some(({ cells }) =>
     cells.some((cell) => {
       const [first] = cell.words
