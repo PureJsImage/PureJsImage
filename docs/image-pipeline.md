@@ -925,7 +925,8 @@ await (await images.open("input.jpg"))
 `size` is the em size in pixels, up to 4,096. `left` and `top` position the line box. Each overrides
 that axis of `gravity`, which defaults to `southeast`. Use `maxWidth` to wrap at spaces,
 `align` for left, center or right alignment, and `lineHeight` to set the distance between
-baselines in pixels. Long words can break between characters. The default color is black.
+baselines in pixels. Long words can break between characters. A tab counts
+as one space. The default color is black.
 Use `#RRGGBB` or `#RRGGBBAA` with an optional `opacity` from 0 to 1.
 
 For WOFF 1, use `await loadFontAsync(bytes)` from `purejsimage/text`. It also accepts

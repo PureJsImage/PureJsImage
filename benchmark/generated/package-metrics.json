@@ -187,7 +187,7 @@
   "package": {
     "name": "purejsimage",
     "version": "0.31.0",
-    "unpackedPackageBytes": 23663082,
+    "unpackedPackageBytes": 23682505,
     "productionPackageCount": 1
   },
   "schemaVersion": 3,
@@ -1601,13 +1601,13 @@
         "packageExports": ["purejsimage/text"],
         "sourceEntries": ["./src/text/index.ts"]
       },
-      "gzipBytes": 18682,
+      "gzipBytes": 18760,
       "id": "text",
       "implementation": "pure-javascript",
-      "minifiedJsBytes": 44127,
+      "minifiedJsBytes": 44242,
       "name": "TrueType text rendering",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 16604
+      "brotliBytes": 16691
     },
     {
       "category": "purejsimage-entry",
@@ -1631,13 +1631,13 @@
         "packageExports": ["purejsimage/jpegxl"],
         "sourceEntries": ["./src/jpegxl.ts"]
       },
-      "gzipBytes": 265047,
+      "gzipBytes": 266821,
       "id": "jpegxl-specialized",
       "implementation": "pure-javascript",
-      "minifiedJsBytes": 773638,
+      "minifiedJsBytes": 777391,
       "name": "JPEG XL specialized APIs",
       "recordedBaselineMinifiedBytes": 255489,
-      "brotliBytes": 213143
+      "brotliBytes": 214552
     },
     {
       "category": "purejsimage-entry",
@@ -1691,13 +1691,13 @@
         "packageExports": ["purejsimage/geo/readers/all"],
         "sourceEntries": ["./src/geo/readers/all.ts"]
       },
-      "gzipBytes": 326031,
+      "gzipBytes": 326195,
       "id": "geo-readers-all",
       "implementation": "package-core",
-      "minifiedJsBytes": 1025770,
+      "minifiedJsBytes": 1026264,
       "name": "Geo readers: all",
       "recordedBaselineMinifiedBytes": 626956,
-      "brotliBytes": 263604
+      "brotliBytes": 263823
     },
     {
       "category": "purejsimage-entry",
@@ -1736,7 +1736,7 @@
         "packageExports": ["purejsimage/convert"],
         "sourceEntries": ["./src/convert/index.ts"]
       },
-      "gzipBytes": 4124,
+      "gzipBytes": 4123,
       "id": "convert",
       "implementation": "package-core",
       "minifiedJsBytes": 9285,
@@ -1751,13 +1751,13 @@
         "packageExports": ["purejsimage/cite"],
         "sourceEntries": ["./src/cite/index.ts"]
       },
-      "gzipBytes": 16587,
+      "gzipBytes": 16588,
       "id": "cite",
       "implementation": "package-core",
       "minifiedJsBytes": 42344,
       "name": "Citations of pictures and pages, initial chunk",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 14615
+      "brotliBytes": 14605
     },
     {
       "category": "purejsimage-entry",
@@ -1766,13 +1766,13 @@
         "packageExports": ["purejsimage/command"],
         "sourceEntries": ["./src/command/index.ts"]
       },
-      "gzipBytes": 9115,
+      "gzipBytes": 9112,
       "id": "command",
       "implementation": "package-core",
       "minifiedJsBytes": 23703,
       "name": "Commands for another shell, initial chunk",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 7901
+      "brotliBytes": 7899
     },
     {
       "category": "purejsimage-entry",
@@ -1802,7 +1802,7 @@
       "minifiedJsBytes": 3969,
       "name": "Blocks API initial chunk",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 1650
+      "brotliBytes": 1647
     },
     {
       "category": "purejsimage-entry",
@@ -1916,13 +1916,13 @@
         "packageExports": ["purejsimage/scientific/readers/dng"],
         "sourceEntries": ["./src/scientific/readers/dng.ts"]
       },
-      "gzipBytes": 163081,
+      "gzipBytes": 164790,
       "id": "scientific-reader-dng",
       "implementation": "package-core",
-      "minifiedJsBytes": 479626,
+      "minifiedJsBytes": 483482,
       "name": "Scientific reader: DNG",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 133020
+      "brotliBytes": 134397
     },
     {
       "category": "purejsimage-entry",
@@ -2201,13 +2201,13 @@
         "packageExports": ["purejsimage/scientific/readers/tiff"],
         "sourceEntries": ["./src/scientific/readers/tiff.ts"]
       },
-      "gzipBytes": 115198,
+      "gzipBytes": 115372,
       "id": "scientific-reader-tiff",
       "implementation": "package-core",
-      "minifiedJsBytes": 348112,
+      "minifiedJsBytes": 348606,
       "name": "Scientific reader: TIFF",
       "recordedBaselineMinifiedBytes": 262942,
-      "brotliBytes": 97123
+      "brotliBytes": 97417
     },
     {
       "category": "purejsimage-entry",
@@ -2216,13 +2216,13 @@
         "packageExports": ["purejsimage/scientific/readers/ome-tiff"],
         "sourceEntries": ["./src/scientific/readers/ome-tiff.ts"]
       },
-      "gzipBytes": 109938,
+      "gzipBytes": 110129,
       "id": "scientific-reader-ome-tiff",
       "implementation": "package-core",
-      "minifiedJsBytes": 328600,
+      "minifiedJsBytes": 329100,
       "name": "Scientific reader: OME-TIFF",
       "recordedBaselineMinifiedBytes": 267489,
-      "brotliBytes": 92505
+      "brotliBytes": 92672
     },
     {
       "category": "purejsimage-entry",
@@ -2246,13 +2246,13 @@
         "packageExports": ["purejsimage/scientific/readers/aperio-svs"],
         "sourceEntries": ["./src/scientific/readers/aperio-svs.ts"]
       },
-      "gzipBytes": 100448,
+      "gzipBytes": 100636,
       "id": "scientific-reader-aperio-svs",
       "implementation": "package-core",
-      "minifiedJsBytes": 302859,
+      "minifiedJsBytes": 303359,
       "name": "Scientific reader: Aperio SVS",
       "recordedBaselineMinifiedBytes": 259477,
-      "brotliBytes": 84603
+      "brotliBytes": 84733
     },
     {
       "category": "purejsimage-entry",
@@ -2681,13 +2681,13 @@
         "packageExports": ["purejsimage/scientific/readers/lsm"],
         "sourceEntries": ["./src/scientific/readers/lsm.ts"]
       },
-      "gzipBytes": 19002,
+      "gzipBytes": 19046,
       "id": "scientific-reader-lsm",
       "implementation": "package-core",
-      "minifiedJsBytes": 56966,
+      "minifiedJsBytes": 57071,
       "name": "Scientific reader: Zeiss LSM",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 16890
+      "brotliBytes": 16950
     },
     {
       "category": "purejsimage-entry",
@@ -2696,13 +2696,13 @@
         "packageExports": ["purejsimage/scientific/readers/scn"],
         "sourceEntries": ["./src/scientific/readers/scn.ts"]
       },
-      "gzipBytes": 100662,
+      "gzipBytes": 100844,
       "id": "scientific-reader-scn",
       "implementation": "package-core",
-      "minifiedJsBytes": 299588,
+      "minifiedJsBytes": 300088,
       "name": "Scientific reader: Leica SCN",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 84743
+      "brotliBytes": 84941
     },
     {
       "category": "purejsimage-entry",
@@ -2801,13 +2801,13 @@
         "packageExports": ["purejsimage/scientific/readers/scanimage"],
         "sourceEntries": ["./src/scientific/readers/scanimage.ts"]
       },
-      "gzipBytes": 23268,
+      "gzipBytes": 23319,
       "id": "scientific-reader-scanimage",
       "implementation": "package-core",
-      "minifiedJsBytes": 70759,
+      "minifiedJsBytes": 70862,
       "name": "Scientific reader: ScanImage TIFF",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 20520
+      "brotliBytes": 20519
     },
     {
       "category": "purejsimage-entry",
@@ -2831,13 +2831,13 @@
         "packageExports": ["purejsimage/scientific/readers/philips-tiff"],
         "sourceEntries": ["./src/scientific/readers/philips-tiff.ts"]
       },
-      "gzipBytes": 101918,
+      "gzipBytes": 102096,
       "id": "scientific-reader-philips-tiff",
       "implementation": "package-core",
-      "minifiedJsBytes": 303261,
+      "minifiedJsBytes": 303761,
       "name": "Scientific reader: Philips TIFF",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 85947
+      "brotliBytes": 86088
     },
     {
       "category": "purejsimage-entry",
@@ -3251,13 +3251,13 @@
         "packageExports": ["purejsimage/scientific/readers/jpk"],
         "sourceEntries": ["./src/scientific/readers/jpk.ts"]
       },
-      "gzipBytes": 20647,
+      "gzipBytes": 20700,
       "id": "scientific-reader-jpk",
       "implementation": "package-core",
-      "minifiedJsBytes": 63928,
+      "minifiedJsBytes": 64031,
       "name": "Scientific reader: JPK image TIFF",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 18320
+      "brotliBytes": 18377
     },
     {
       "category": "purejsimage-entry",
@@ -3371,13 +3371,13 @@
         "packageExports": ["purejsimage/scientific/readers/eer"],
         "sourceEntries": ["./src/scientific/readers/eer.ts"]
       },
-      "gzipBytes": 17518,
+      "gzipBytes": 17565,
       "id": "scientific-reader-eer",
       "implementation": "package-core",
-      "minifiedJsBytes": 52984,
+      "minifiedJsBytes": 53089,
       "name": "Scientific reader: Cryo-EM EER",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 15613
+      "brotliBytes": 15647
     },
     {
       "category": "purejsimage-entry",
@@ -3386,13 +3386,13 @@
         "packageExports": ["purejsimage/scientific/readers/sentinel1"],
         "sourceEntries": ["./src/scientific/readers/sentinel1.ts"]
       },
-      "gzipBytes": 122724,
+      "gzipBytes": 122886,
       "id": "scientific-reader-sentinel1",
       "implementation": "package-core",
-      "minifiedJsBytes": 368589,
+      "minifiedJsBytes": 369083,
       "name": "Scientific reader: Sentinel-1 SAFE",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 103521
+      "brotliBytes": 103531
     },
     {
       "category": "purejsimage-entry",
@@ -3401,13 +3401,13 @@
         "packageExports": ["purejsimage/scientific/readers/ventana"],
         "sourceEntries": ["./src/scientific/readers/ventana.ts"]
       },
-      "gzipBytes": 101773,
+      "gzipBytes": 101950,
       "id": "scientific-reader-ventana",
       "implementation": "package-core",
-      "minifiedJsBytes": 301903,
+      "minifiedJsBytes": 302403,
       "name": "Scientific reader: Ventana BIF",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 85663
+      "brotliBytes": 85850
     },
     {
       "category": "purejsimage-entry",
@@ -3986,13 +3986,13 @@
         "packageExports": ["purejsimage/scientific/readers/lext"],
         "sourceEntries": ["./src/scientific/readers/lext.ts"]
       },
-      "gzipBytes": 21036,
+      "gzipBytes": 21088,
       "id": "scientific-reader-lext",
       "implementation": "package-core",
-      "minifiedJsBytes": 65275,
+      "minifiedJsBytes": 65380,
       "name": "Scientific reader: Olympus LEXT",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 18663
+      "brotliBytes": 18739
     },
     {
       "category": "purejsimage-entry",
@@ -4011,18 +4011,18 @@
     },
     {
       "category": "purejsimage-entry",
-      "configuredCeilingMinifiedBytes": 2368000,
+      "configuredCeilingMinifiedBytes": 2372000,
       "entry": {
         "packageExports": ["purejsimage/scientific/readers/all"],
         "sourceEntries": ["./src/scientific/readers/all.ts"]
       },
-      "gzipBytes": 773680,
+      "gzipBytes": 775301,
       "id": "scientific-readers-all",
       "implementation": "package-core",
-      "minifiedJsBytes": 2366860,
+      "minifiedJsBytes": 2371169,
       "name": "Scientific readers: all",
       "recordedBaselineMinifiedBytes": 844813,
-      "brotliBytes": 606072
+      "brotliBytes": 607580
     },
     {
       "category": "purejsimage-entry",
@@ -4091,13 +4091,13 @@
         "packageExports": ["purejsimage/codecs/tiff"],
         "sourceEntries": ["./src/index.ts", "./src/codec-entries/tiff.ts"]
       },
-      "gzipBytes": 144091,
+      "gzipBytes": 144274,
       "id": "codec-tiff",
       "implementation": "pure-javascript",
-      "minifiedJsBytes": 422264,
+      "minifiedJsBytes": 422764,
       "name": "Core + TIFF",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 120935
+      "brotliBytes": 120863
     },
     {
       "category": "purejsimage-entry",
@@ -4191,18 +4191,18 @@
     },
     {
       "category": "purejsimage-entry",
-      "configuredCeilingMinifiedBytes": 724000,
+      "configuredCeilingMinifiedBytes": 728000,
       "entry": {
         "packageExports": ["purejsimage/codecs/jpegxl"],
         "sourceEntries": ["./src/index.ts", "./src/codec-entries/jpegxl.ts"]
       },
-      "gzipBytes": 253124,
+      "gzipBytes": 254790,
       "id": "codec-jpegxl",
       "implementation": "pure-javascript",
-      "minifiedJsBytes": 723893,
+      "minifiedJsBytes": 727644,
       "name": "Core + JPEG XL",
       "recordedBaselineMinifiedBytes": 233093,
-      "brotliBytes": 205924
+      "brotliBytes": 207310
     },
     {
       "category": "purejsimage-entry",
@@ -4304,13 +4304,13 @@
         "packageExports": ["purejsimage/codecs/all"],
         "sourceEntries": ["./src/index.ts", "./src/codec-entries/all.ts"]
       },
-      "gzipBytes": 687364,
+      "gzipBytes": 689296,
       "id": "codecs-all",
       "implementation": "pure-javascript",
-      "minifiedJsBytes": 1894153,
+      "minifiedJsBytes": 1898477,
       "name": "Core + all stable codecs",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 552455
+      "brotliBytes": 554281
     },
     {
       "category": "competitor",
@@ -4350,13 +4350,13 @@
       "entry": {
         "packageExports": ["purejsimage/codecs/all"]
       },
-      "gzipBytes": 687364,
+      "gzipBytes": 689296,
       "id": "purejsimage-all",
       "implementation": "pure-javascript",
-      "minifiedJsBytes": 1894153,
+      "minifiedJsBytes": 1898477,
       "name": "PureJsImage (all stable codecs)",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 552455
+      "brotliBytes": 554281
     },
     {
       "category": "competitor",

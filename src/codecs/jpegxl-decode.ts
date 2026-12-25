@@ -2325,6 +2325,29 @@ const treeLeaf = (nodes: readonly ModularNode[], properties: Int32Array): Modula
   throw invalidJpegXlInput('Modular tree is too deep')
 }
 
+// Walking the tree dominates decoding only when samples pass through this many branches on average.
+const averageTreeDepthLimit = 128
+
+/** The depth of each leaf by context, or undefined when no leaf is deep enough to need counting. */
+const deepTreeLeafDepths = (nodes: readonly ModularNode[]): Uint16Array | undefined => {
+  if (nodes.length <= 2 * averageTreeDepthLimit) return undefined
+  const depths = new Uint16Array(nodes.length)
+  const leafDepths = new Uint16Array(nodes.length)
+  let deepest = 0
+  for (let index = 0; index < nodes.length; index += 1) {
+    const node = nodes[index]
+    const depth = depths[index] ?? 0
+    if (node?.kind === 'branch') {
+      depths[node.greater] = depth + 1
+      depths[node.lessOrEqual] = depth + 1
+    } else if (node) {
+      leafDepths[node.context] = depth
+      deepest = Math.max(deepest, depth)
+    }
+  }
+  return deepest > averageTreeDepthLimit ? leafDepths : undefined
+}
+
 const clampedGradient = (left: number, top: number, topLeft: number): number => {
   const minimum = Math.min(left, top)
   const maximum = Math.max(left, top)
@@ -2659,6 +2682,8 @@ function* decodeModularPlaneSteps(
       if (node.property === 15) usesWeightedPrediction = true
     } else if (node.predictor === 6) usesWeightedPrediction = true
   }
+  const leafDepths = fixedPerChannel ? undefined : deepTreeLeafDepths(program.nodes)
+  let remainingBranches = averageTreeDepthLimit * symbolCount + 2 ** 20
   const properties = new Int32Array(propertyCount)
   properties[1] = program.groupId
   for (let channel = firstChannel; channel < program.channelLayouts.length; channel += 1) {
@@ -2756,6 +2781,12 @@ function* decodeModularPlaneSteps(
           properties[property + 3] = residual
         }
         const leaf = singleLeaf ?? treeLeaf(program.nodes, properties)
+        if (leafDepths) {
+          remainingBranches -= leafDepths[leaf.context] ?? 0
+          if (remainingBranches < 0) {
+            throw limitExceeded('JPEG XL Modular tree is too deep for the size of the frame')
+          }
+        }
         const residual = unpackSigned(symbols.readHybridUint(leaf.context, reader))
         const predicted = modularPrediction(
           leaf.predictor,
@@ -2803,42 +2834,6 @@ const decodeModularPlanes = (
   signal?: AbortSignal,
 ): Int32Array<ArrayBufferLike>[] =>
   decodeModularPlanesWithPosition(program, firstChannel, signal).planes
-const inverseRct = (
-  firstInput: number,
-  secondInput: number,
-  thirdInput: number,
-  type: number,
-  output: Int32Array,
-): void => {
-  if (type === 0) {
-    output[0] = firstInput
-    output[1] = secondInput
-    output[2] = thirdInput
-    return
-  }
-  const permutation = Math.floor(type / 7)
-  const transform = type % 7
-  let first = firstInput
-  let second = secondInput
-  let third = thirdInput
-  if (transform === 6) {
-    const base = first - (third >> 1)
-    const green = third + base
-    const blue = base - (second >> 1)
-    first = blue + second
-    second = green
-    third = blue
-  } else {
-    if ((transform & 1) !== 0) third += first
-    const secondMode = transform >> 1
-    if (secondMode === 1) second += first
-    else if (secondMode === 2) second += (first + third) >> 1
-  }
-  output[permutation % 3] = first
-  output[(permutation + 1 + Math.floor(permutation / 3)) % 3] = second
-  output[(permutation + 2 - Math.floor(permutation / 3)) % 3] = third
-}
-
 const toByte = (sample: number, bitDepth: number): number => {
   if (bitDepth === 8) return Math.max(0, Math.min(255, sample))
   const maximum = 2 ** bitDepth - 1
@@ -3133,6 +3128,49 @@ const inverseSqueeze = (
   return metaChannelCount
 }
 
+/** Restores the planes in place. The type holds the output order times seven plus the transform. */
+export const inverseJpegXlRct = (
+  first: Int32Array,
+  second: Int32Array,
+  third: Int32Array,
+  type: number,
+): void => {
+  if (type === 0) return
+  const permutation = Math.floor(type / 7)
+  const swap = Math.floor(permutation / 3)
+  const planes = [first, second, third]
+  const outputA = planes[permutation % 3]
+  const outputB = planes[(permutation + 1 + swap) % 3]
+  const outputC = planes[(permutation + 2 - swap) % 3]
+  if (!outputA || !outputB || !outputC) throw invalidJpegXlInput('inverse RCT order is invalid')
+  const transform = type % 7
+  const length = first.length
+  if (transform === 6) {
+    for (let position = 0; position < length; position += 1) {
+      const chromaOrange = second[position] ?? 0
+      const chromaGreen = third[position] ?? 0
+      const base = ((first[position] ?? 0) - (chromaGreen >> 1)) | 0
+      const blue = (base - (chromaOrange >> 1)) | 0
+      outputA[position] = blue + chromaOrange
+      outputB[position] = chromaGreen + base
+      outputC[position] = blue
+    }
+    return
+  }
+  const firstToThird = (transform & 1) === 0 ? 0 : -1
+  const secondMode = transform >> 1
+  for (let position = 0; position < length; position += 1) {
+    const a = first[position] ?? 0
+    const c = ((third[position] ?? 0) + (a & firstToThird)) | 0
+    let b = second[position] ?? 0
+    if (secondMode === 1) b += a
+    else if (secondMode === 2) b += (a + c) >> 1
+    outputA[position] = a
+    outputB[position] = b
+    outputC[position] = c
+  }
+}
+
 const inverseRctPlanes = (
   planes: Int32Array<ArrayBufferLike>[],
   layouts: readonly ModularChannelLayout[],
@@ -3152,19 +3190,7 @@ const inverseRctPlanes = (
   ) {
     throw invalidJpegXlInput('inverse RCT channels are invalid')
   }
-  const restored = new Int32Array(3)
-  for (let position = 0; position < first.length; position += 1) {
-    inverseRct(
-      first[position] ?? 0,
-      second[position] ?? 0,
-      third[position] ?? 0,
-      transform.type,
-      restored,
-    )
-    first[position] = restored[0] ?? 0
-    second[position] = restored[1] ?? 0
-    third[position] = restored[2] ?? 0
-  }
+  inverseJpegXlRct(first, second, third, transform.type)
 }
 
 const inverseModularTransforms = (
@@ -4746,6 +4772,11 @@ const readMainHeader = (codestream: Uint8Array, limits: ImageLimits): JpegXlHead
     : first
 }
 
+// Hidden layers and references can take a few bytes each at any size. Real ones hold more data.
+const hiddenPixelAllowance = 2 ** 24
+const hiddenAreasPerShownFrame = 8
+const hiddenPixelsPerByte = 64
+
 export async function* iterateJpegXlFrameStructures(
   source: ImageSource,
   limits: ImageLimits,
@@ -4759,6 +4790,8 @@ export async function* iterateJpegXlFrameStructures(
   let frameCount = 0
   let previous: JpegXlFrameStructure | undefined
   let parsedHeaderBytes = 0
+  let hiddenPixels = 0
+  let shownFrames = 1
   do {
     if (frameCount >= (iccLimits.maxInternalFrames ?? defaultJpegXlLimits.maxInternalFrames))
       throw limitExceeded('JPEG XL internal frame count exceeds its bounded limit')
@@ -4792,6 +4825,22 @@ export async function* iterateJpegXlFrameStructures(
           payloadOffset = Math.min(payloadOffset, section.offset)
         parsedHeaderBytes += payloadOffset - offset
         frameCount++
+        if (!frame.isPreview && !frame.isLast) {
+          if ((frame.duration ?? 0) > 0) shownFrames += 1
+          else {
+            const passes = frame.gaborish || frame.epfIterations > 0 ? 2 : 1
+            hiddenPixels +=
+              passes * frame.frameWidth * frame.frameHeight * Math.ceil(frame.channelCount / 4)
+          }
+          if (
+            hiddenPixels >
+            hiddenPixelAllowance +
+              hiddenAreasPerShownFrame * shownFrames * frame.width * frame.height +
+              hiddenPixelsPerByte * frame.codestreamEndOffset
+          ) {
+            throw limitExceeded('JPEG XL hidden frames are too large for the image')
+          }
+        }
         previous = frame
         yield frame
         break

@@ -6,8 +6,8 @@ import { pngCodec } from '../src/codec-entries/png.ts'
 import { explainImage } from '../src/explain.ts'
 import { createImageLibrary, ImageError, type TextOptions } from '../src/index.ts'
 import { defaultImageLimits } from '../src/limits.ts'
-import { blendMode } from '../src/rgba.ts'
 import { prepareText } from '../src/pipeline.ts'
+import { blendMode } from '../src/rgba.ts'
 import { loadFont, loadFontAsync, measureText, type TextFont } from '../src/text/index.ts'
 import {
   attachedComposite,
@@ -70,6 +70,16 @@ describe('measureText', () => {
       height: 16,
       lineCount: 1,
     })
+  })
+
+  it('treats a tab as a space and gives invisible characters no box', () => {
+    expect(measureText('A\tAB', { ...style, maxWidth: 19 })).toEqual(
+      measureText('A AB', { ...style, maxWidth: 19 }),
+    )
+    expect(measureText('A\tB', style)).toEqual(measureText('A B', style))
+    expect(measureText('A\u200bB\ufe0f', style)).toEqual(measureText('AB', style))
+    // A visible character that the font lacks still shows its box.
+    expect(measureText('A\u4e00B', style).width).toBeGreaterThan(measureText('AB', style).width)
   })
 
   it('counts blank lines, spacing and Unicode code points independent of paint', () => {

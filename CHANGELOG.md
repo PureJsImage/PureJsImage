@@ -8,6 +8,16 @@ All notable changes to PureJsImage are documented in this file.
 
 - `openGainMapImage` and `inspectGainMapImage` accept HDR photos from the Pixel 10. These photos declare a primary image size
   that is too small, and round their ISO 21496-1 gain values to 1/4096.
+- JPEG XL files of a few hundred bytes can no longer keep the decoder busy for a minute or use gigabytes of memory. Patches,
+  splines, hidden frames and Modular trees that ask for far more work than their frame size allows fail with
+  `LIMIT_EXCEEDED`. Large coefficient orders and stacked color transforms decode much faster.
+- JPEG XL Exif, XMP and JPEG reconstruction data compressed by other Brotli encoders can be read. Data that refers to the
+  built-in Brotli word list still fails with `UNSUPPORTED_OPERATION`.
+- Indexed TIFF files whose color map holds 8-bit values no longer decode to black.
+- TIFF files with JPEG-compressed CMYK open without an Adobe marker, use the ink values as TIFF defines them, and apply an
+  embedded CMYK profile.
+- TIFF files that store identical tiles once open. Tiles that overlap in part are still rejected.
+- `text()` and `measureText()` treat a tab as a space, and draw no box for invisible characters such as variation selectors.
 
 ## [0.31.0] - 2026-12-24
 

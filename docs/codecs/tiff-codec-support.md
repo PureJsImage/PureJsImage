@@ -54,7 +54,8 @@ This document is the capability contract for PureJsImage's first-party TIFF code
 
 - [x] Unsigned single-channel grayscale at 1 through 16 bits, 24, 32 and 64 bits (`WhiteIsZero` and `BlackIsZero`)
 - [x] Apply `window()` to packed grayscale in the original sample range, with zero representing black.
-- [x] 1-, 2-, 4-, 8-, and 16-bit indexed color with a TIFF color map
+- [x] 1-, 2-, 4-, 8-, and 16-bit indexed color with a TIFF color map, including maps
+  that hold plain 8-bit values
 - [x] 2-, 4-, 8-, 10-, 12-, 14-, 16-, 24-, 32-, and 64-bit RGB
 - [x] 8-bit grayscale plus alpha
 - [x] 8-bit RGBA

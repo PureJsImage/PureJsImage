@@ -67,13 +67,16 @@ function snapWidth(value: number, boundary: number) {
   return Math.abs(value - boundary) <= 4 * Number.EPSILON * Math.abs(value) ? boundary : value
 }
 
+const invisible = /^\p{Default_Ignorable_Code_Point}$/u
+
 function layout(text: string, primary: FontSource, fonts: readonly FontSource[], style: Style) {
   const { face } = primary
   const scale = style.size / face.units
   const maxWidth = style.maxWidth ?? Infinity
   const lines: Line[] = []
   let widest = 0
-  for (const paragraph of text ? text.split(/\r\n|[\r\n]/u) : []) {
+  // Fonts rarely map a tab, so it takes the space glyph instead of the missing-glyph box.
+  for (const paragraph of text ? text.replaceAll('\t', ' ').split(/\r\n|[\r\n]/u) : []) {
     const glyphs: Glyph[] = []
     for (const char of paragraph) {
       const cp = char.codePointAt(0) ?? 0
@@ -90,6 +93,8 @@ function layout(text: string, primary: FontSource, fonts: readonly FontSource[],
         id = mapped
         break
       }
+      // Characters such as variation selectors and zero-width spaces stay invisible.
+      if (source === primary && id === primary.missing && invisible.test(char)) continue
       glyphs.push({ source, slot, scale: style.size / source.face.units, id, space: char === ' ' })
     }
     let start = 0

@@ -1128,10 +1128,12 @@ const paletteFor = async (
   }
   const palette = new Uint8Array(colors * 3)
   // The high byte gives 8-bit colors back when they were stored as v * 257 or as v * 256.
+  // Some writers store plain 8-bit values instead, so a map without any larger entry is taken as is.
+  const shift = values.some((value) => value > 255) ? 8 : 0
   for (let index = 0; index < colors; index += 1) {
-    palette[index * 3] = (values[index] ?? 0) >> 8
-    palette[index * 3 + 1] = (values[colors + index] ?? 0) >> 8
-    palette[index * 3 + 2] = (values[colors * 2 + index] ?? 0) >> 8
+    palette[index * 3] = (values[index] ?? 0) >> shift
+    palette[index * 3 + 1] = (values[colors + index] ?? 0) >> shift
+    palette[index * 3 + 2] = (values[colors * 2 + index] ?? 0) >> shift
   }
   return palette
 }
@@ -2003,7 +2005,10 @@ const describeTiffIfd = async (
       )
     }
     iccProfile = Uint8Array.from(await undefinedEntryBytes(source, iccEntry, littleEndian, 34675))
-    if (photometric === photometricSeparated && !jpegCompression) {
+    if (
+      photometric === photometricSeparated &&
+      (!jpegCompression || compression === compressionJpeg)
+    ) {
       if (options.preserveIcc === true) {
         throw unsupportedOperation(
           'Preserving a CMYK TIFF ICC profile requires a raw CMYK pixel format',
@@ -2809,6 +2814,15 @@ class TiffEncodedCacheSource implements ImageSource {
       if (this.#cached(span.offset, span.length) === undefined) pending.push(span)
     }
     pending.sort((left, right) => left.offset - right.offset)
+    // Writers may store identical tiles, such as blank ones, once and point to them many times.
+    let unique = 0
+    for (const span of pending) {
+      const previous = pending[unique - 1]
+      if (previous?.offset === span.offset && previous.length === span.length) continue
+      pending[unique] = span
+      unique += 1
+    }
+    pending.length = unique
     let index = 0
     while (index < pending.length) {
       const first = pending[index]
@@ -3157,7 +3171,7 @@ const jpegWithTables = (tables: Uint8Array, segment: Uint8Array): Uint8Array => 
   return output
 }
 
-const jpegWithAdobeRgbTransform = (input: Uint8Array): Uint8Array => {
+const jpegAdobeTransformOffset = (input: Uint8Array): number | undefined => {
   if (!hasJpegBoundary(input, 0xff, 0xd8)) {
     throw invalidInput('TIFF JPEG segment is missing its SOI marker')
   }
@@ -3195,7 +3209,11 @@ const jpegWithAdobeRgbTransform = (input: Uint8Array): Uint8Array => {
     }
     offset = end
   }
+  return adobeTransformOffset
+}
 
+const jpegWithAdobeRgbTransform = (input: Uint8Array): Uint8Array => {
+  const adobeTransformOffset = jpegAdobeTransformOffset(input)
   if (adobeTransformOffset !== undefined) {
     const output = Uint8Array.from(input)
     output[adobeTransformOffset] = 0
@@ -3318,6 +3336,10 @@ const oldJpegStream = (
   return output
 }
 
+/** Stored ink samples. PhotometricInterpretation and InkSet define them, not JPEG conventions. */
+const jpegCmykSamples = (description: TiffDescription): boolean =>
+  description.compression === compressionJpeg && description.photometric === photometricSeparated
+
 const decodeJpegSegment = async (
   source: ImageSource,
   description: TiffDescription,
@@ -3392,6 +3414,20 @@ const decodeJpegRasterSegment = async (
     encoded = jpegWithTables(description.jpegTables, encoded)
   } else if (!hasJpegBoundary(encoded, 0xff, 0xd8)) {
     throw invalidInput('TIFF JPEG segment is missing its SOI marker')
+  }
+  if (jpegCmykSamples(description)) {
+    const transformOffset = jpegAdobeTransformOffset(encoded)
+    if (transformOffset !== undefined && encoded[transformOffset] === 2) {
+      // YCCK is only defined by the marker. Its RGB result equals inks without black.
+      const rgb = await decodeJpegSegment(source, description, limits, physicalSegment, rows)
+      const inks = new Uint8Array(description.segmentWidth * rows * 4)
+      for (let pixel = 0; pixel < description.segmentWidth * rows; pixel += 1) {
+        for (let ink = 0; ink < 3; ink += 1) {
+          inks[pixel * 4 + ink] = 255 - (rgb[pixel * 3 + ink] ?? 0)
+        }
+      }
+      return inks
+    }
   }
   const { decodeTiffJpegRaster } = await import('./tiff-jpeg-raster.ts')
   return decodeTiffJpegRaster(encoded, description.segmentWidth, rows, description.samplesPerPixel)
@@ -3515,6 +3551,7 @@ const chunkySegmentBytes = (
     : rowBytes * rows
 
 const decodedSegmentStorageBytes = (description: TiffDescription, rows: number): bigint => {
+  if (jpegCmykSamples(description)) return BigInt(description.segmentWidth) * BigInt(rows) * 4n
   if (
     description.compression === compressionOldJpeg ||
     description.compression === compressionJpeg ||
@@ -4388,22 +4425,23 @@ class TiffDecoder implements ImageDecoder {
           ? 2
           : 1
     const outputBytesPerPixel = outputChannels * outputBytesPerSample
-    const directChunkyChannels = this.#description.omitExtra
-      ? 0
-      : this.#description.compression === compressionOldJpeg ||
-          this.#description.compression === compressionJpeg ||
-          this.#description.compression === compressionAperioJpeg2000Ycbcr ||
-          this.#description.compression === compressionAperioJpeg2000Mct
-        ? 3
-        : this.#description.planarConfiguration === 1 &&
-            this.#description.alphaSample === undefined &&
-            this.#description.bitsPerSample.every((bits) => bits === 8)
-          ? this.#description.photometric === photometricRgb
-            ? 3
-            : this.#description.photometric === photometricBlackIsZero
-              ? 1
-              : 0
-          : 0
+    const directChunkyChannels =
+      this.#description.omitExtra || jpegCmykSamples(this.#description)
+        ? 0
+        : this.#description.compression === compressionOldJpeg ||
+            this.#description.compression === compressionJpeg ||
+            this.#description.compression === compressionAperioJpeg2000Ycbcr ||
+            this.#description.compression === compressionAperioJpeg2000Mct
+          ? 3
+          : this.#description.planarConfiguration === 1 &&
+              this.#description.alphaSample === undefined &&
+              this.#description.bitsPerSample.every((bits) => bits === 8)
+            ? this.#description.photometric === photometricRgb
+              ? 3
+              : this.#description.photometric === photometricBlackIsZero
+                ? 1
+                : 0
+            : 0
     const directLogLuvBytesPerPixel = this.#description.logLuvEncoding
       ? this.#description.logLuvEncoding === 'logl16'
         ? 4
@@ -4560,7 +4598,9 @@ class TiffDecoder implements ImageDecoder {
           this.#description.compression === compressionJpeg
         ) {
           planes.push(
-            await (this.#description.omitExtra ? decodeJpegRasterSegment : decodeJpegSegment)(
+            await (this.#description.omitExtra || jpegCmykSamples(this.#description)
+              ? decodeJpegRasterSegment
+              : decodeJpegSegment)(
               this.#source,
               this.#description,
               this.#limits,

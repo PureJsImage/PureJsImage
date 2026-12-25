@@ -2151,7 +2151,7 @@
         },
         {
           "status": "supported",
-          "text": "1-, 2-, 4-, 8-, and 16-bit indexed color with a TIFF color map"
+          "text": "1-, 2-, 4-, 8-, and 16-bit indexed color with a TIFF color map, including maps that hold plain 8-bit values"
         },
         {
           "status": "supported",
@@ -7226,7 +7226,7 @@
         },
         {
           "status": "supported",
-          "text": "Recognize Brotli-compressed metadata (`brob`) and skip it safely until a bounded first-party Brotli decoder is available"
+          "text": "Skip Brotli-compressed metadata (`brob`) during pixel decode, and decode it within a size limit when EXIF, XMP, or JPEG reconstruction data is requested. Streams that refer to the built-in Brotli word list are rejected"
         },
         {
           "status": "supported",
@@ -7715,6 +7715,10 @@
         {
           "status": "planned",
           "text": "Bound compressed ICC and Brotli metadata expansion independently from pixel decode"
+        },
+        {
+          "status": "supported",
+          "text": "Bound the total area of patches, the length and width of splines, the average Modular tree depth, and the pixels in hidden frames, so a file of a few hundred bytes cannot keep the decoder busy for minutes"
         },
         {
           "status": "planned",

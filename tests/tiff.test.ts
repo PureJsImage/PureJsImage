@@ -13,6 +13,7 @@ import {
   openTiffDocument,
   tiffCodec,
 } from '../src/codecs/tiff.ts'
+import { decodeTiffJpegRaster } from '../src/codecs/tiff-jpeg-raster.ts'
 import { decodeTiffLzw, TiffEncodedCacheSource } from '../src/codecs/tiff-read.ts'
 import { webpCodec } from '../src/codecs/webp.ts'
 import { geoTiffProfile } from '../src/geotiff.ts'
@@ -33,6 +34,7 @@ import aperioFixture from './fixtures/aperio-33003-first-tile.json' with { type:
 import { reusedSource } from './hostile-source.ts'
 import { channelSwappingRgbProfile, constantGrayCmykProfile } from './icc-fixtures.ts'
 import { Image } from './image-library.ts'
+import { baselineJpegFixtures } from './jpeg-compatibility-fixtures.ts'
 
 type Rgba = readonly [red: number, green: number, blue: number, alpha: number]
 type TiffFieldType = 2 | 3 | 4 | 6 | 7 | 8 | 11 | 12
@@ -2075,6 +2077,100 @@ describe('TIFF codec', () => {
     })
     const { data } = await decodeDirect(input)
     expect([...data]).toEqual(steps.flatMap((value) => [value, value, value]))
+  })
+
+  it('keeps palettes whose color map holds plain 8-bit values', async () => {
+    const colorMap = new Array<number>(256 * 3).fill(0)
+    colorMap[1] = 200
+    colorMap[256 + 1] = 100
+    colorMap[512 + 1] = 50
+    const palette = (colors: readonly number[]) =>
+      decodeDirect(
+        tiffFixture({
+          width: 2,
+          height: 1,
+          bitsPerSample: [8],
+          compression: 1,
+          photometric: 3,
+          colorMap: colors,
+          strips: [Uint8Array.of(1, 0)],
+        }),
+      )
+    expect([...(await palette(colorMap)).data]).toEqual([200, 100, 50, 0, 0, 0])
+    // One larger entry shows that the map uses all 16 bits.
+    expect([...(await palette(colorMap.with(512, 256))).data]).toEqual([0, 0, 0, 0, 0, 1])
+  })
+
+  it('reads tiles that share one stored block and still rejects partial overlap', async () => {
+    const tile = (value: number) => new Uint8Array(16 * 16).fill(value)
+    const tiled = (moveSecondOffset: (first: number, second: number) => number) => {
+      const input = tiffFixture({
+        width: 48,
+        height: 16,
+        tileWidth: 16,
+        tileHeight: 16,
+        bitsPerSample: [8],
+        compression: 1,
+        photometric: 1,
+        strips: [tile(9), tile(9), tile(200)],
+      })
+      const view = new DataView(input.buffer)
+      for (let entry = 10; entry < 10 + view.getUint16(8, true) * 12; entry += 12) {
+        if (view.getUint16(entry, true) !== 324) continue
+        const offsets = view.getUint32(entry + 8, true)
+        const first = view.getUint32(offsets, true)
+        view.setUint32(
+          offsets + 4,
+          moveSecondOffset(first, view.getUint32(offsets + 4, true)),
+          true,
+        )
+      }
+      return input
+    }
+    const separate = await decodeDirect(tiled((_, second) => second))
+    expect((await decodeDirect(tiled((first) => first))).data).toEqual(separate.data)
+    await expect(decodeDirect(tiled((first) => first + 1))).rejects.toMatchObject({
+      code: 'INVALID_INPUT',
+      message: 'TIFF encoded segments overlap',
+    })
+  })
+
+  it('reads JPEG-compressed CMYK as TIFF inks with and without an Adobe marker', async () => {
+    const adobe = new Uint8Array(Buffer.from(baselineJpegFixtures.cmyk, 'base64'))
+    // The fixture starts with SOI and a 16-byte APP14 segment.
+    const plain = new Uint8Array(adobe.byteLength - 16)
+    plain.set(adobe.subarray(0, 2))
+    plain.set(adobe.subarray(18), 2)
+    const inks = await decodeTiffJpegRaster(plain, 32, 24, 4)
+    const expected = Array.from({ length: 32 * 24 * 3 }, (_, index) => {
+      const pixel = Math.floor(index / 3) * 4
+      return Math.round(
+        ((255 - (inks[pixel + (index % 3)] ?? 0)) * (255 - (inks[pixel + 3] ?? 0))) / 255,
+      )
+    })
+    for (const jpegStrip of [plain, adobe]) {
+      const input = tiffFixture({
+        width: 32,
+        height: 24,
+        bitsPerSample: [8, 8, 8, 8],
+        compression: 7,
+        photometric: 5,
+        strips: [jpegStrip],
+      })
+      expect([...(await decodeDirect(input)).data]).toEqual(expected)
+    }
+    const profiled = await decodeDirect(
+      tiffFixture({
+        width: 32,
+        height: 24,
+        bitsPerSample: [8, 8, 8, 8],
+        compression: 7,
+        photometric: 5,
+        iccProfile: constantGrayCmykProfile(),
+        strips: [plain],
+      }),
+    )
+    expect(profiled.data.every((value) => value >= 187 && value <= 189)).toBe(true)
   })
 
   it('preserves unsigned 24-bit and 32-bit RGB with native Predictor 2 reversal', async () => {

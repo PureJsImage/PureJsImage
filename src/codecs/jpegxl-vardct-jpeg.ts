@@ -841,19 +841,35 @@ const naturalCoefficientOrder = naturalJpegXlCoefficientOrder
 const coefficientOrderContext = (value: number): number =>
   Math.min(value === 0 ? 0 : Math.floor(Math.log2(value)) + 1, 7)
 
-const decodeLehmerPermutation = (code: readonly number[]): Uint32Array<ArrayBufferLike> => {
-  const available = Array.from({ length: code.length }, (_, index) => index)
-  const permutation = new Uint32Array(code.length)
-  for (let index = 0; index < code.length; index += 1) {
-    const position = code[index]
-    if (position === undefined || position < 0 || position >= available.length) {
+/**
+ * Each code value picks the next entry by its rank among those not taken yet. The remaining entries
+ * are counted in a binary indexed tree, because large orders have 65,536 entries.
+ */
+export const decodeJpegXlLehmerPermutation = (
+  code: ArrayLike<number>,
+): Uint32Array<ArrayBufferLike> => {
+  const size = code.length
+  const permutation = new Uint32Array(size)
+  const remaining = new Uint32Array(size + 1)
+  for (let node = 1; node <= size; node += 1) remaining[node] = node & -node
+  const highestStep = size === 0 ? 0 : 2 ** Math.floor(Math.log2(size))
+  for (let index = 0; index < size; index += 1) {
+    let rank = code[index]
+    if (rank === undefined || rank < 0 || rank >= size - index) {
       throw invalidJpegXlInput('coefficient-order permutation is invalid')
     }
-    const selected = available.splice(position, 1)[0]
-    if (selected === undefined) {
-      throw invalidJpegXlInput('coefficient-order permutation is incomplete')
+    let selected = 0
+    for (let step = highestStep; step > 0; step >>= 1) {
+      const node = selected + step
+      const count = node <= size ? (remaining[node] ?? 0) : size
+      if (node > size || count > rank) continue
+      selected = node
+      rank -= count
     }
     permutation[index] = selected
+    for (let node = selected + 1; node <= size; node += node & -node) {
+      remaining[node] = (remaining[node] ?? 0) - 1
+    }
   }
   return permutation
 }
@@ -877,7 +893,7 @@ const readCoefficientOrders = (
         continue
       }
       if (!symbols) throw invalidJpegXlInput('coefficient-order entropy code is missing')
-      const lehmer = new Array<number>(natural.length).fill(0)
+      const lehmer = new Uint32Array(natural.length)
       const end = symbols.readHybridUint(coefficientOrderContext(natural.length), reader) + skip
       if (end > natural.length) throw invalidJpegXlInput('coefficient-order extent is invalid')
       let previous = 0
@@ -889,7 +905,7 @@ const readCoefficientOrders = (
         lehmer[index] = encoded
         previous = encoded
       }
-      const permutation = decodeLehmerPermutation(lehmer)
+      const permutation = decodeJpegXlLehmerPermutation(lehmer)
       const order = new Uint32Array(natural.length)
       for (let index = 0; index < order.length; index += 1) {
         const naturalIndex = permutation[index]
