@@ -74,7 +74,8 @@ All notable changes to PureJsImage are documented in this file.
 - PDF pages draw the right glyphs of a symbolic TrueType font that counts its character codes from 1. A space or a digit could show
   another letter.
 - A damaged color profile or damaged compressed data in a PDF no longer stops the page. The rest is drawn, and
-  a [note](docs/draw-pdf-pages.md#check-what-changed) names the place.
+  a [note](docs/draw-pdf-pages.md#check-what-changed) names the place. The missing part of a picture is white. A page
+  whose contents are not in the file gets a note too.
 - JPEG pictures in PDFs now draw when their restart markers have wrong numbers or when rows repeat after the last one.
 - PDF pages draw color JPEGs above 24 million pixels, such as a page scanned at 600 dpi, at up to a quarter of the width and
   height of the picture. Before, the error blamed the file.
