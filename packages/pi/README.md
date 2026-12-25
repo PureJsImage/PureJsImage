@@ -81,8 +81,9 @@ itself. It then has to choose the page, the plane and the size without a hint.
 ## Folders and safety
 
 The tool reads files and writes nothing. It opens files below the folder where Pi runs. A link that
-leads out of the folder does not open. To add folders, start Pi with this option. Separate several
-folders with `:`, or with `;` on Windows.
+leads out of the folder does not open. The folder must not be writable for people that you do not trust,
+because they could swap a link while a file opens. To add folders, start Pi with this option. Separate
+several folders with `:`, or with `;` on Windows.
 
 ```sh
 pi --purejsimage-folder /data/scans "Which of the files in /data/scans show a fracture?"

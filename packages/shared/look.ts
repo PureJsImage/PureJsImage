@@ -10,12 +10,15 @@ import type { DrawnPage, PdfPages } from 'purejsimage/pdf-pages'
 import { findWords, showPage } from './look-pdf.ts'
 import { LookProblem, type LookRequest, requestOf } from './look-request.ts'
 import { type PictureSize, tokensOf, widthFor } from './look-size.ts'
-import { answerText, clean, count, describe, inFields, wayBack } from './look-text.ts'
+import { answerText, clean, count, describe, hiddenIn, inFields, wayBack } from './look-text.ts'
 
 export interface LookOptions extends PictureSize {
   /** Longest time for one call in milliseconds. Default 30,000. */
   readonly timeLimit?: number
-  /** What one call may read and decode. The defaults are those of `inspect`. */
+  /**
+   * What one call may read and decode. The defaults are those of `inspect`. When you set `maxPixels`
+   * or `maxDecodedBytes`, it counts the whole image, also for a zoom.
+   */
   readonly limits?: NonNullable<InspectionOptions['limits']>
   /** Set to false for a model that takes no pictures. It then gets the text only. */
   readonly pictures?: boolean
@@ -54,6 +57,8 @@ export interface LookFile<Input = Openable> {
   readonly version?: string | object
   /** Other files that this one can need, such as the data file of a header. */
   readonly companions?: NonNullable<InspectionOptions['companions']>
+  /** Whether the name still leads to the same file. A host with a folder checks it after reading. */
+  unchanged?(): Promise<boolean>
 }
 
 /** The parts of `purejsimage` that the tool uses. A host loads them when the tool runs. */
@@ -110,6 +115,36 @@ export const common = ({
   ...(file.companions ? { companions: file.companions } : {}),
   ...(options.limits ? { limits: options.limits } : {}),
 })
+
+const tooLarge = (name: string, size: string, most: number) =>
+  new LookProblem(
+    `${name} has ${size}, and "limits" of this tool allows ${count(most)}. Ask the person for a smaller file, or to raise "limits" of this tool.`,
+  )
+
+/**
+ * Core holds photos and PDF files to the limits that a host sets. Its readers for TIFF, DICOM, FITS
+ * and others read parts of a file and do not look at these three.
+ */
+async function checkImage(call: Call, { datasets }: Inspection) {
+  const { file, name, library, request, options, signal } = call
+  const { maxPixels = Infinity, maxDecodedBytes = Infinity } = options.limits ?? {}
+  if (maxPixels === Infinity && maxDecodedBytes === Infinity) return
+  const { dataset } = request
+  let image =
+    dataset === undefined
+      ? (datasets.find(({ role }) => role === 'main') ?? datasets[0])
+      : datasets.find(({ index }) => index === dataset)
+  // An inspection lists 40 images at a time.
+  if (!image && dataset !== undefined)
+    image = (await library.inspect(file.input, { ...common(call), dataset, signal })).datasets[0]
+  const { width = 0, height = 0, components, sampleType = 'uint8' } = image ?? {}
+  const pixels = width * height
+  if (pixels > maxPixels) throw tooLarge(name, `${count(pixels)} pixels`, maxPixels)
+  const bits = Number(/\d+$/u.exec(sampleType)?.[0])
+  const bytes = pixels * (components?.length ?? 1) * (bits / 8)
+  if (bytes > maxDecodedBytes)
+    throw tooLarge(name, `${count(bytes)} bytes when it is decoded`, maxDecodedBytes)
+}
 
 /** The image that the request names, as options of the library. */
 function choiceOf({ dataset, plane, range }: LookRequest) {
@@ -326,7 +361,16 @@ export class Look<Input extends Openable> {
   ): Promise<LookAnswer> {
     const request = requestOf(input)
     signal.throwIfAborted()
-    const file = await orAborted(this.#host.file(request.path, signal), signal)
+    const file = await orAborted(
+      this.#host.file(request.path, signal).catch((error: unknown) => {
+        // An error of the app can hold secrets, such as an address with a key.
+        if (signal.aborted || error instanceof LookProblem) throw error
+        throw new LookProblem(
+          'The app that runs this tool could not open the file. Tell the person, or try another file.',
+        )
+      }),
+      signal,
+    )
     const { library } = this.#host
     const { maxEdge, maxTokens } = options
     const name = clean(file.name ?? request.path.replace(/^.*[\\/](?=[^\\/])/u, ''))
@@ -340,9 +384,23 @@ export class Look<Input extends Openable> {
       signal,
       until,
     }
-    const { page, find } = request
     const info = await library.inspect(file.input, { ...common(call), signal })
     if (!info.datasets.length && !info.image && !info.pdf) throw unreadable(name, info)
+    const { maxInputBytes = Infinity } = options.limits ?? {}
+    // The pixels can be in a second file, next to a small header.
+    const largest = Math.max(info.byteLength, ...info.resources.map(({ byteLength }) => byteLength))
+    if (largest > maxInputBytes) throw tooLarge(name, `${count(largest)} bytes`, maxInputBytes)
+    const answer = await this.#show(call, info)
+    if (file.unchanged && !(await file.unchanged())) {
+      await this.close()
+      throw new LookProblem('This file changed while the tool read it. Call again.')
+    }
+    return answer
+  }
+
+  async #show(call: Call<Input>, info: Inspection): Promise<LookAnswer> {
+    const { name, request } = call
+    const { page, find } = request
     if (info.pdf && request.dataset === undefined) {
       await this.close()
       return find ? findWords(call, info, info.pdf) : showPage(call, info, info.pdf)
@@ -351,6 +409,7 @@ export class Look<Input extends Openable> {
       throw new LookProblem(
         `"${find ? 'find' : 'page'}" is for PDF files, and ${name} is ${info.format ?? 'another format'}. Leave it out to see the picture.`,
       )
+    await checkImage(call, info)
     return this.#view(call, info)
   }
 
@@ -379,7 +438,7 @@ export class Look<Input extends Openable> {
       const axes = request.zoom ? [] : unchosenAxes(shown.hidden)
       if (axes.length) return await choosePlane(call, axes, info)
       // A note about a choice that was left open comes first. The rest says what is too small.
-      const hidden = inFields(shown.hidden)
+      const hidden = hiddenIn(shown)
       const [open = ''] =
         /The (?:file|image) has [^.]*, and none was chosen\.[^.]*\.[^.]*\./u.exec(hidden) ?? []
       const { width, height } = shown.region
@@ -456,17 +515,34 @@ const nextSteps: Readonly<Record<string, string>> = {
     'The file is larger than this tool may open. Ask the person for a smaller file, or to raise "limits" of this tool.',
 }
 
-/** Every error becomes an answer. Messages of the library say what to change. */
-function messageOf(error: unknown) {
+/** Codes of the library, such as `INVALID_INPUT`. Those of Node.js are `EIO` or `ERR_INVALID_URL`. */
+const codeOf = (error: unknown) =>
+  error instanceof Error &&
+  'code' in error &&
+  typeof error.code === 'string' &&
+  /^(?!ERR_)[A-Z]+_[A-Z_]+$/u.test(error.code)
+    ? error.code
+    : undefined
+
+/**
+ * Every error becomes an answer. Messages of the library say what to change. Others can come from the
+ * app or the storage behind a file, so they stay out of the answer.
+ */
+export function messageOf(error: unknown) {
   if (error instanceof LookProblem) return error.message
-  const message = error instanceof Error ? error.message : String(error)
-  const code = error instanceof Error && 'code' in error ? `${error.code}` : ''
+  const code = codeOf(error)
+  const foreign =
+    error instanceof Error &&
+    error.name === 'StepError' &&
+    error.cause !== undefined &&
+    !codeOf(error.cause)
+  if (!(error instanceof Error) || !code || foreign)
+    return 'This file could not be shown. It can be damaged, or it could not be read to its end. Tell the person, or try another file.'
+  const { message } = error
   const advice = /\b(?:set|choose|use|save|ask|raise)\b/iu.test(message)
     ? ''
     : (nextSteps[code] ?? '')
-  return /^[A-Z]+_[A-Z_]+$/u.test(code)
-    ? inFields(`${message.trim().replace(/[^.!?]$/u, '$&.')} ${advice}`).trim()
-    : `This file could not be shown: ${message}. The file can be damaged. Tell the person, or try another file.`
+  return inFields(`${message.trim().replace(/[^.!?]$/u, '$&.')} ${advice}`).trim()
 }
 
 function unreadable(name: string, { status, message = '', format, required }: Inspection) {

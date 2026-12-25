@@ -14,6 +14,13 @@ export const clean = (text: string, most = 200) => {
   return short.replace(/\p{Cs}/gu, '\uFFFD')
 }
 
+/** Text of the file inside a sentence of the tool. It cannot end its own quotes. */
+export const quoted = (text: string, most: number) =>
+  `"${clean(text, most).replace(/["\u201C-\u201F\u2033\u2036\uFF02]/gu, "'")}"`
+
+/** A real unit is short. A file can hold a whole sentence there. */
+const unitText = (unit: string) => (unit.length > 16 ? quoted(unit, 40) : clean(unit))
+
 export const count = (value: number) => value.toLocaleString('en-US')
 export const listed = (area: Area) => `[${area.x}, ${area.y}, ${area.width}, ${area.height}]`
 
@@ -60,6 +67,10 @@ export const inFields = (message: string) =>
     )
     .replace(/\d+\.\d{6,}/gu, (value) => `${Number(Number(value).toPrecision(6))}`)
 
+/** What a picture does not show, with a long unit of the file in quotes. */
+export const hiddenIn = ({ hidden, unit }: Pick<ViewPicture, 'hidden' | 'unit'>) =>
+  inFields(unit && unit.length > 16 ? hidden.replaceAll(unit, () => unitText(unit)) : hidden)
+
 const sizeOf = (width = 0, height = 0) => `${count(width)} x ${count(height)} pixels`
 
 /** One line about the file: its format, its images and what each axis is. */
@@ -77,7 +88,7 @@ export function describe(name: string, info: Inspection, dataset?: number) {
     const { displayWidth, displayHeight, bitDepth = 8 } = image
     const deep = bitDepth > 8 ? `, ${bitDepth} bits` : ''
     const named = layers?.items.flatMap(({ dataset, name: layer }) =>
-      dataset === undefined ? [] : [`${dataset} "${clean(layer, 40)}"`],
+      dataset === undefined ? [] : [`${dataset} ${quoted(layer, 40)}`],
     )
     const some = named?.length
       ? ` ${count(layers?.count ?? 0)} layers. Set "dataset" to see one alone: ${named.slice(0, 12).join(', ')}${named.length > 12 || layers?.nextDataset !== undefined ? ' and more' : ''}.`
@@ -88,7 +99,7 @@ export function describe(name: string, info: Inspection, dataset?: number) {
   const axes = shown.axes.map(({ id, length, unit, coordinates }) => {
     const step =
       unit && coordinates.type === 'linear' && length > 1
-        ? ` (${Number(Math.abs(coordinates.step).toPrecision(4))} ${unit} each)`
+        ? ` (${Number(Math.abs(coordinates.step).toPrecision(4))} ${unitText(unit)} each)`
         : ''
     return `${id} ${count(length)}${step}`
   })

@@ -73,7 +73,8 @@ Many PDF files leave out common fonts such as Helvetica. This entry then draws t
 font, and the answer says so. The folder entry uses the fonts of the computer.
 
 `files` can also be a function, such as one that reads from your storage. Return `undefined` when the
-person may not open the file.
+person may not open the file. The model does not see the message of an error that the function throws, so
+log it there.
 
 ```js
 const tools = imageTools({
@@ -120,12 +121,12 @@ the answer, which includes the lines that `find` found.
 
 | Option | Default | Meaning |
 | --- | --- | --- |
-| `folder` | | One folder or a list. Only from `@purejsimage/ai-sdk/node` |
+| `folder` | | One folder or a list. A relative path is looked up in each one. Only from `@purejsimage/ai-sdk/node` |
 | `files` | | Files by name, or a function. Only from `@purejsimage/ai-sdk` |
 | `maxEdge` | 1568 | Longest side of a picture in pixels |
 | `maxTokens` | 1568 | Most tokens of a picture, at one token for 28 x 28 pixels |
 | `timeLimit` | 30000 | Milliseconds for one call |
-| `limits` | [defaults](https://github.com/PureJsImage/PureJsImage/blob/main/docs/inspect.md) | Bytes and pixels that one call may read |
+| `limits` | [defaults](https://github.com/PureJsImage/PureJsImage/blob/main/docs/inspect.md) | Bytes and pixels that one call may read. When you set `maxPixels` or `maxDecodedBytes`, a larger image is refused, also for a zoom |
 | `pictures` | `true` | `false` returns text only |
 | `keepOpen` | 0 | Milliseconds to keep the last image open. A zoom is then quicker, and the memory stays in use |
 
@@ -155,6 +156,7 @@ grows by the size of its pictures, often 100 to 500 kB each.
 ## Safety
 
 - The folder tool opens files below the folder only. A link that leads out of it does not open.
+- The folder must not be writable for people that you do not trust. They could swap a link while a file opens.
 - A file can contain text that tries to give orders to the model. The tool passes on what is in the
   file. Give the model no other tools that could do harm with it.
 - Calls of one `imageTools()` run one after the other. Make one for each request, so that people do not wait

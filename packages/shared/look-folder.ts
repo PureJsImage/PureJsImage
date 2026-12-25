@@ -31,41 +31,63 @@ async function similar(path: string) {
     .slice(0, 5)
 }
 
+/** The file that a path leads to, behind all links, and a mark that changes with the file. */
+async function standing(path: string) {
+  const real = await realpath(path)
+  const { dev, ino, size, mtimeMs } = await stat(real)
+  return { real, version: `${real}:${dev}:${ino}:${size}:${mtimeMs}` }
+}
+
 /**
  * Turn the path that a model gave into a file below one of the folders. Links are followed first,
- * so a link cannot lead out of the folders.
+ * so a link cannot lead out of the folders. A relative path is tried in each folder.
  */
 export async function fileBelow(
   path: string,
   folders: readonly string[],
 ): Promise<LookFile<string>> {
-  const roots = await Promise.all(folders.map((folder) => realpath(resolve(folder))))
-  const [first] = roots
-  if (!first) throw new LookProblem('No folder is open to this tool.')
-  let wanted = path.replace(/^@/u, '')
-  if (wanted.startsWith('file:')) wanted = fileURLToPath(wanted)
-  if (/^~[\\/]/u.test(wanted)) wanted = join(homedir(), wanted.slice(2))
-  const outside = new LookProblem(
-    `This tool only opens files below ${roots.map((root) => clean(root)).join(' and ')}. Use a path in there, or ask the person to open another folder to it.`,
+  const found = await Promise.all(
+    folders.map((folder) => realpath(resolve(folder)).catch(() => undefined)),
   )
-  const full = resolve(first, wanted)
-  let real: string
+  const roots = found.filter((root) => root !== undefined)
+  const gone = folders.filter((_, i) => found[i] === undefined).map((folder) => clean(folder))
+  const note = gone.length ? ` This folder cannot be opened: ${gone.join(', ')}.` : ''
+  if (!roots.length)
+    throw new LookProblem(`No folder is open to this tool.${note} Tell the person.`)
+  const isOpen = (file: string) => roots.some((root) => inside(root, file))
+  const outside = new LookProblem(
+    `This tool only opens files below ${roots.map((root) => clean(root)).join(' and ')}. Use a path in there, or ask the person to open another folder to it.${note}`,
+  )
+  const refused = new LookProblem('This path cannot be opened. Check the access rights.')
+  let wanted = path.replace(/^@/u, '')
   try {
-    real = await realpath(full)
-  } catch (error) {
-    if (!missing(error))
-      throw new LookProblem('This path cannot be opened. Check the access rights.')
-    // Say nothing about files elsewhere, not even that they are missing.
-    const parent = await realpath(dirname(full)).catch(() => undefined)
-    if (!roots.some((root) => inside(root, parent ?? full))) throw outside
-    const names = await similar(full)
-    throw new LookProblem(
-      `There is no file at this path.${names.length ? ` Did you mean ${names.map((name) => clean(name)).join(', ')}?` : ' List the folder to find its name.'}`,
-    )
+    if (wanted.startsWith('file:')) wanted = fileURLToPath(wanted)
+  } catch {
+    throw refused
   }
-  if (!roots.some((root) => inside(root, real))) throw outside
-  const { size, mtimeMs, ino } = await stat(real)
-  return { input: real, version: `${real}:${ino}:${size}:${mtimeMs}` }
+  if (/^~[\\/]/u.test(wanted)) wanted = join(homedir(), wanted.slice(2))
+  let problem = outside
+  const absent: string[] = []
+  for (const full of new Set(roots.map((root) => resolve(root, wanted)))) {
+    try {
+      const { real, version } = await standing(full)
+      if (!isOpen(real)) continue
+      return {
+        input: real,
+        version,
+        unchanged: async () => (await standing(full).catch(() => undefined))?.version === version,
+      }
+    } catch (error) {
+      if (!missing(error)) problem = refused
+      // Say nothing about files elsewhere, not even that they are missing.
+      else if (isOpen(await realpath(dirname(full)).catch(() => full))) absent.push(full)
+    }
+  }
+  if (!absent.length) throw problem
+  const names = new Set((await Promise.all(absent.map(similar))).flat())
+  throw new LookProblem(
+    `There is no file at this path.${names.size ? ` Did you mean ${[...names].map((name) => clean(name)).join(', ')}?` : ' List the folder to find its name.'}${note}`,
+  )
 }
 
 export const nodeLibrary: LookLibrary<string> = {

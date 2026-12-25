@@ -1,9 +1,19 @@
 import type { Inspection, OpenView } from 'purejsimage/browser'
 import type { PdfPages } from 'purejsimage/pdf-pages'
-import { type Call, common, type LookAnswer, pictureOf } from './look.ts'
+import { type Call, common, type LookAnswer, messageOf, pictureOf } from './look.ts'
 import { type Area, LookProblem } from './look-request.ts'
 import { fits, heightAt, widthFor } from './look-size.ts'
-import { answerText, clean, count, describe, inFields, listed, wayBack } from './look-text.ts'
+import {
+  answerText,
+  clean,
+  count,
+  describe,
+  hiddenIn,
+  inFields,
+  listed,
+  quoted,
+  wayBack,
+} from './look-text.ts'
 import { type Place, placesIn, wordsPattern } from './look-words.ts'
 
 type Pdf = NonNullable<Inspection['pdf']>
@@ -89,7 +99,10 @@ async function drawPage(call: Call, paper: PdfPages, page: Page, zoom?: Area) {
       hidden: region
         ? `This part is drawn ${times} times larger than the page.`
         : `Not visible: letters smaller than about ${small} pixels of the page. "zoom" draws a part again at a larger size.`,
-      notes: drawn.notes.map((note) => `${note.kind.replace(/\.$/u, '')} (${note.count})`),
+      // A note can hold a name from the file, such as that of a font.
+      notes: drawn.notes.map(
+        (note) => `${quoted(note.kind.replace(/\.$/u, ''), 80)} (${note.count})`,
+      ),
     }
   } finally {
     await view.close()
@@ -112,8 +125,8 @@ async function openScan(call: Call, page: Page, zoom?: Area) {
       area: shown.region,
       grid: { width: view.width, height: view.height },
       position: wayBack(shown.position, 'the scan'),
-      hidden: `Not visible: ${inFields(shown.hidden)}`,
-      notes: view.notes.map(inFields),
+      hidden: `Not visible: ${hiddenIn(shown)}`,
+      notes: view.notes.map((note) => clean(inFields(note), 160)),
     }
   } finally {
     await view.close()
@@ -173,10 +186,7 @@ export async function showPage(call: Call, info: Inspection, pdf: Pdf): Promise<
 const drawingNotes = (notes: readonly string[]) =>
   notes.length
     ? [
-        `Notes about the picture: ${notes
-          .slice(0, 5)
-          .map((note) => clean(note, 160))
-          .join('; ')}${notes.length > 5 ? ` and ${notes.length - 5} more` : ''}.`,
+        `Notes about the picture: ${notes.slice(0, 5).join('; ')}${notes.length > 5 ? ` and ${notes.length - 5} more` : ''}.`,
       ]
     : []
 
@@ -216,7 +226,9 @@ export async function findWords(call: Call, info: Inspection, pdf: Pdf): Promise
   const onPages = new Set<number>()
   const silent: number[] = []
   const unsure: number[] = []
+  const read: number[] = []
   const failed: number[] = []
+  let reason = ''
   let total = 0
   let last = start - 1
   const paper = await openPaper(call)
@@ -230,8 +242,10 @@ export async function findWords(call: Call, info: Inspection, pdf: Pdf): Promise
       } catch (error) {
         if (signal.aborted) throw error
         failed.push(page.page)
+        reason ||= messageOf(error).replace(/\.$/u, '')
         continue
       }
+      read.push(page.page)
       if (!text.lines.length) silent.push(page.page)
       const notes = text.notes.join(' ')
       if (/unknown letter|character map/iu.test(notes)) unsure.push(page.page)
@@ -247,27 +261,32 @@ export async function findWords(call: Call, info: Inspection, pdf: Pdf): Promise
         })
     }
     const words = JSON.stringify(clean(find))
-    const all = start === 1 && last === pdf.pageCount
+    const all = read.length === pdf.pageCount
     const searched = all
       ? pdf.pageCount === 1
         ? 'The page was searched.'
         : `All ${count(pdf.pageCount)} pages were searched.`
-      : `Pages ${start} to ${last} of ${count(pdf.pageCount)} were searched.`
+      : `Page${read.length > 1 ? 's' : ''} ${pageList(read)} of ${count(pdf.pageCount)} ${read.length > 1 ? 'were' : 'was'} searched.`
     const rest =
       last < pdf.pageCount &&
       `The time limit stopped the search. Call again with "page": ${last + 1} to go on.`
     const gaps = [
       silent.length > 0 &&
         `No stored words on page ${pageList(silent)}, such as a scan. Look at them with "page" if the answer can be there.`,
-      failed.length > 0 && `The words of page ${pageList(failed)} could not be read.`,
+      failed.length > 0 &&
+        `Page ${pageList(failed)} was not searched, because its words could not be read: ${quoted(reason, 200)}. Look at it with "page" if the answer can be there.`,
       unsure.length > 0 &&
         `Some letters on page ${pageList(unsure)} have no known character, so the search can miss words there.`,
     ]
+    if (!read.length)
+      return { text: answerText([`${name} was not searched.`, rest, ...gaps]), failed: true }
     const [first] = found
     if (!first)
       return {
         text: answerText([
-          `${words} is not in the stored words of ${name}. ${searched}`,
+          failed.length
+            ? `${words} was not found on the pages of ${name} that could be read. ${searched}`
+            : `${words} is not in the stored words of ${name}. ${searched}`,
           rest,
           ...gaps,
           'Try fewer words or another form of the number.',

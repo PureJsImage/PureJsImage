@@ -15,14 +15,39 @@ export interface ImageToolsOptions extends LookOptions {
   readonly files: ImageFiles
 }
 
+/** Core takes the name of a second file only as a relative path. One other name would stop every call. */
+function isRelative(name: string) {
+  const parts = name.split('/')
+  return (
+    name.trim().length > 0 &&
+    name.length <= 1024 &&
+    parts.length <= 64 &&
+    !/[\\:\p{Cc}]/u.test(name) &&
+    !parts.some((part) => part === '' || part === '.' || part === '..')
+  )
+}
+
+/** The last part of an address or path, as the name that says what the file is. */
+function lastPart(name: string) {
+  if (isRelative(name)) return name
+  const last = name
+    .replace(/^(\w+:\/\/[^?#]*).*$/su, '$1')
+    .replace(/^.*[\\/]/su, '')
+    .replace(/[:\p{Cc}]+/gu, '_')
+    .slice(-200)
+  return isRelative(last) ? last : undefined
+}
+
 async function fileNamed(
   files: ImageFiles,
   name: string,
   signal: AbortSignal,
 ): Promise<LookFile<ImageInput>> {
+  const last = lastPart(name)
+  const named = last === undefined ? {} : { name: last }
   if (typeof files === 'function') {
     const input = await files(name, signal)
-    if (input) return { input, name, version: input }
+    if (input) return { input, version: input, ...named }
     throw new LookProblem('There is no file with this name. Use the exact name of a file.')
   }
   const input = Object.hasOwn(files, name) ? files[name] : undefined
@@ -39,9 +64,9 @@ async function fileNamed(
   }
   // Some formats keep the pixels in a second file next to the header.
   const companions = Object.entries(files).flatMap(([other, value]) =>
-    other === name ? [] : [{ name: other, input: value }],
+    other === name || !isRelative(other) ? [] : [{ name: other, input: value }],
   )
-  return { input, name, version: input, ...(companions.length ? { companions } : {}) }
+  return { input, version: input, ...named, ...(companions.length ? { companions } : {}) }
 }
 
 /**
