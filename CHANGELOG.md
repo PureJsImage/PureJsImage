@@ -86,6 +86,8 @@ All notable changes to PureJsImage are documented in this file.
 - DICOM files with a VOI LUT open. The reader refused them.
 - JPEG 2000 DICOM files whose pixel data has the type `OW` open.
 - Open DICOM files that start with an old TIFF header when they come as bytes or as a File without the `.dcm` ending.
+- `preview` with `stored: true` shows small stored numbers dark, also when the file has a negative scale. Black and white were
+  swapped.
 - Tolerant JPEG decoding now skips up to 64 KiB of repeated restart intervals after the last row.
 - JPEG 2000 pictures now decode when an empty packet comes before a block first appears in a later quality layer.
 - PDF pages show and read visible layers when the file stores their view state in a separate object.
