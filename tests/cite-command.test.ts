@@ -84,6 +84,45 @@ describe('purejsimage cite', () => {
     })
   })
 
+  it('gives a damaged citation of a list its own answer', async () => {
+    await citeCommand([at('fans.pdf'), '--find', '17.9', '--output', at('low.png')], signal)
+    const good: unknown = JSON.parse(await readFile(at('low.json'), 'utf8'))
+    const save = (...list: readonly unknown[]) => writeFile(at('list.json'), JSON.stringify(list))
+    const args = [at('list.json'), at('fans.pdf')]
+    await save({ citation: 1 }, good)
+    expect(await citeCommand(args, signal)).toMatchObject({
+      same: 'unclear',
+      exitCode: 2,
+      citations: [
+        { same: 'unclear', reason: expect.stringContaining('This citation is damaged') },
+        { same: 'yes' },
+      ],
+    })
+    await save({ citation: 1 }, { citation: 1 })
+    await expect(citeCommand(args, signal)).rejects.toThrow('This citation is damaged')
+  })
+
+  it('prints no letters that change a terminal', async () => {
+    await citeCommand([at('fans.pdf'), '--find', '17.9', '--output', at('safe.png')], signal)
+    const citation = JSON.parse(await readFile(at('safe.json'), 'utf8'))
+    citation.file.name = 'a\u202eb\u009bc'
+    await writeFile(at('safe.json'), JSON.stringify(citation))
+    const cli = resolve('src/analysis/measurements/cli.ts')
+    for (const args of [
+      ['safe.json', 'fans.pdf'],
+      ['missing\u202e.pdf', '--find', '17.9'],
+    ]) {
+      const { stdout, stderr } = spawnSync(process.execPath, [cli, 'cite', ...args], {
+        cwd: folder,
+        encoding: 'utf8',
+        timeout: 20_000,
+      })
+      expect(stdout + stderr).not.toMatch(/[\u007f-\u009f\p{Bidi_Control}]/u)
+      // It is still JSON, and the name is in it.
+      expect(JSON.stringify(JSON.parse(stdout || stderr))).toMatch(/\u202e|u202e/u)
+    }
+  })
+
   it('says how to correct a call', async () => {
     const pdf = at('fans.pdf')
     const wrong = async (message: string, ...args: string[]) =>

@@ -125,6 +125,28 @@ test('says whether a document still says the same @smoke', async ({ page }) => {
   await expect(parts(page).first()).toContainText('The citation says 23.4')
 })
 
+test('checks each citation of a list and shows the worst answer @smoke', async ({
+  page,
+}, testInfo) => {
+  const good = JSON.parse(json)
+  const list = testInfo.outputPath('list.json')
+  await writeFile(list, JSON.stringify([good, { ...good, find: '32.4' }, good]))
+  await page.goto('/cite/')
+  await open(page, report, list)
+  await expect(title(page)).toHaveText('Different')
+  await expect(page.locator('#reason')).toContainText('is for "32.4"')
+  const places = page.locator('#places-list button')
+  await expect(places).toHaveText([
+    /^The same: Page 2, row “High”/u,
+    /^Different: Page 2, row “High”/u,
+    /^The same: Page 2, row “High”/u,
+  ])
+  await expect(places.nth(1)).toHaveAttribute('aria-pressed', 'true')
+  await places.first().click()
+  await expect(title(page)).toHaveText('The same')
+  await expect(places.nth(1)).toContainText('Different')
+})
+
 test('shows a part larger, also its left end @smoke', async ({ page }) => {
   await page.goto('/cite/')
   await page.getByRole('button', { name: 'Check a citation' }).click()

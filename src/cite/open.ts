@@ -2,8 +2,8 @@ import { cancellable } from '../abort.ts'
 import type { Area } from '../engine/types.ts'
 import { invalidInput } from '../errors.ts'
 import { checkKeys } from '../input-keys.ts'
-import { checkCitation } from './check.ts'
-import { whereOf } from './choose.ts'
+import { readCitation } from './check.ts'
+import { quoted, whereOf } from './choose.ts'
 import { checkPicture, openPaper, pictureFields } from './cite.ts'
 import { aboutFile, compare } from './compare.ts'
 import { placeAt } from './find.ts'
@@ -26,12 +26,17 @@ async function reopen(
   host: Host,
   options: PictureOptions,
 ): Promise<ReopenedCitation> {
-  const citation = checkCitation(value)
+  const { citation, unknown } = readCitation(value)
+  const others = unknown.length
+    ? [
+        `The citation has other fields that were not checked: ${unknown.slice(0, 5).map(quoted).join(', ')}${unknown.length > 5 ? ` and ${unknown.length - 5} more` : ''}.`,
+      ]
+    : []
   checkKeys(options, pictureFields, 'option')
   checkPicture(options)
   const file = await openFile(host, options)
   const { page } = citation.picture
-  if (page === undefined) return reopenPicture(citation, file, options)
+  if (page === undefined) return reopenPicture(citation, file, options, others)
   if (!file.pdf) {
     const { sha256 } = await identify(file, options.signal)
     return missing(
@@ -40,7 +45,7 @@ async function reopen(
       pageTokens(citation.size, options),
     )
   }
-  return reopenPage(citation, file, page, options)
+  return reopenPage(citation, file, page, options, others)
 }
 
 const missing = (file: boolean, reason: string, overviewTokens: number): ReopenedCitation => ({
@@ -120,6 +125,7 @@ async function reopenPage(
   file: OpenedFile,
   page: number,
   options: PictureOptions,
+  others: readonly string[],
 ): Promise<ReopenedCitation> {
   const { paper, identity } = await openPaper(file, options)
   try {
@@ -136,12 +142,14 @@ async function reopenPage(
       return missing(same, `Page ${page} has another shape in this file.`, overviewTokens)
     const { words, unread } = await paper.text(page)
     const hasWords = words.length > 0
-    // Without the words of the page, the file and its pixels say nothing about the claimed ones.
-    const claims = find !== undefined || citation.regions.some(({ text }) => text !== undefined)
+    // Without the words of the page, the file and its pixels say nothing about the claimed ones, or
+    // about which parts belong to a place.
+    const [place, ...more] = citation.regions
+    const claims = find !== undefined || place?.text !== undefined || more.length || citation.turn
     const unchecked =
       hasWords || !claims
         ? undefined
-        : `The words of the citation are not checked. ${unread === undefined ? 'This page has no stored words.' : notRead(unread)}`
+        : `The words and parts of the citation are not checked. ${unread === undefined ? 'This page has no stored words.' : notRead(unread)}`
     const again = hasWords ? await readAgain(paper, citation, page) : undefined
     const turn = again?.turn ?? citation.turn
     // The citation of these parts in this file.
@@ -191,7 +199,7 @@ async function reopenPage(
           ...(again?.doubt ? [again.doubt] : []),
           ...(silent < 0 ? [] : ['It does not have all words that stand there.']),
         ],
-        remarks: [...remarks, ...compareNotes(citation.notes, notes)],
+        remarks: [...remarks, ...others, ...compareNotes(citation.notes, notes)],
       }),
       regions: now.regions.map(bare),
       picture,
@@ -207,6 +215,7 @@ async function reopenPicture(
   citation: Citation,
   file: OpenedFile,
   options: PictureOptions,
+  others: readonly string[],
 ): Promise<ReopenedCitation> {
   const identity = await identify(file, options.signal)
   const same = identity.sha256 === citation.file.sha256
@@ -216,7 +225,8 @@ async function reopenPicture(
   const { lookAt, overview } = await import('./image.ts')
   let now: Awaited<ReturnType<typeof lookAt>>
   try {
-    now = await lookAt(file, picture, place, options, range)
+    // The same file gives its own range again. In another file the old one shows what changed.
+    now = await lookAt(file, picture, place, options, same ? undefined : range)
   } catch (error) {
     options.signal?.throwIfAborted()
     // Another file can lack the figure, the plane or the part.
@@ -241,6 +251,7 @@ async function reopenPicture(
   const { doubts, remarks } = aboutFile(citation.file, identity)
   // Words and several parts belong to pages of a PDF. Nothing here can confirm them.
   const claims = regions.length > 1 || place.text !== undefined || find !== undefined || turn
+  const moved = same && range && !(now.range?.[0] === range[0] && now.range[1] === range[1])
   return {
     ...compare(
       { ...citation, regions: [place] },
@@ -253,9 +264,16 @@ async function reopenPicture(
           ...(claims
             ? ['The citation gives words or more parts, and only a PDF page can confirm these.']
             : []),
+          ...(moved
+            ? [
+                `The citation shows ${range[0]} as black and ${range[1]} as white. ${now.range ? `This file gives ${now.range[0]} and ${now.range[1]}` : 'This file gives no such values'}.`,
+              ]
+            : []),
+          ...(now.more === undefined ? [] : [now.more]),
         ],
         remarks: [
           ...remarks,
+          ...others,
           ...(range || !now.range
             ? []
             : ['It does not say which measured values are black and white.']),

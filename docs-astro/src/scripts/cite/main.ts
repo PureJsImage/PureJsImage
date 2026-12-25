@@ -76,6 +76,8 @@ export function start() {
   let at = 0
   /** The last search, when the command in a terminal gives its first place too. */
   let searched: Search | undefined
+  /** The answer for each place of a list that someone gave. */
+  let answers: readonly Tone[] = []
   /** What the sheet shows now. */
   let sheetOf: PictureChoice | undefined
   /** False while it draws, and after a new task or Stop ended the drawing. */
@@ -342,7 +344,11 @@ export function start() {
     element('places-more').hidden = mode === 'check' || places.length < mostPlaces
     list.replaceChildren(
       ...places.map((citation, i) => {
-        const item = button(whereOf(citation), () => choosePlace(i))
+        const answer = mode === 'check' ? answers[i] : undefined
+        const where = whereOf(citation)
+        const item = button(answer ? `${checkTitles[answer]}: ${where}` : where, () =>
+          choosePlace(i),
+        )
         item.setAttribute('aria-pressed', String(i === at))
         return h('li', {}, item)
       }),
@@ -482,6 +488,23 @@ export function start() {
     sheetOf = undefined
   }
 
+  /** Check each citation that someone gave, and show the worst answer. */
+  async function checkAll(signal: AbortSignal) {
+    const all: Tone[] = []
+    answers = all
+    // One citation needs only the check that shows it.
+    for (const [i, citation] of (places.length > 1 ? places : []).entries()) {
+      if (!doc) return
+      say(`Checking place ${i + 1} of ${places.length}…`)
+      const client = await connect()
+      const ask = { file: doc.file, citation, budget: budget() }
+      const { same } = await client.call('citeCheck', ask, { signal })
+      if (signal.aborted) return
+      all.push(same)
+    }
+    const worst = (['no', 'unclear', 'yes'] as const).find((answer) => all.includes(answer))
+    await check(worst ? all.indexOf(worst) : 0, signal)
+  }
   /** Compare the place with the citation, and show it. */
   async function check(index: number, signal: AbortSignal) {
     const citation = places[index]
@@ -606,7 +629,7 @@ export function start() {
         element('choose').textContent = 'Choose another'
         if (mode === 'check' && places.length) {
           sheet.pick(false)
-          return await check(at, signal)
+          return await checkAll(signal)
         }
         sheet.pick(matchMedia('(pointer: fine)').matches)
         if (question) return make(question)
@@ -657,7 +680,7 @@ export function start() {
     address.value = remote ?? ''
     say('')
     sheet.pick(false)
-    if (doc) void job(() => check(0, signal), signal)
+    if (doc) void job(() => checkAll(signal), signal)
     else showNeeds()
   }
   function read(shared: Promise<Shared>) {

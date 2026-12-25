@@ -23,23 +23,26 @@ export const notesOfMatch = (find: string, { likeness, text, raised }: Match) =>
 
 /** What a note is about. Another computer can draw a missing font with other letters. */
 const subject = (note: string) =>
-  note.split(/, so other letters are drawn\.|\. It is drawn with /u)[0] ?? note
+  /^(.+?)(?:, so other letters are drawn\. The words are the ones of the file\.|\. It is drawn with [^.]{1,80}\.)$/u.exec(
+    note,
+  )?.[1] ?? note
 
 /** How the notes of a citation differ from the ones that the file gives now. */
 export function compareNotes(then: readonly string[], now: readonly string[]) {
   const [before, after] = [new Set(then.map(subject)), new Set(now.map(subject))]
-  // Notes about a search cannot be made again, and a place that was only listed has no others.
-  const added = then.includes(notSeen) ? [] : now.filter((note) => !before.has(subject(note)))
-  const gone = then.filter(
-    (note) => note !== notSeen && !note.startsWith(notAround) && !after.has(subject(note)),
-  )
+  const added = now.filter((note) => !before.has(subject(note)))
+  const gone = then.filter((note) => note !== notSeen && !after.has(subject(note)))
+  const [lost] = gone.filter((note) => !note.startsWith(notAround))
+  // The words of a search are not in the citation, so this cannot be looked at again.
+  const [search] = gone.filter((note) => note.startsWith(notAround))
   return [
     ...(added.length
       ? [
           `The citation lacks ${added.length === 1 ? 'a note' : `${added.length} notes`} of this check.`,
         ]
       : []),
-    ...(gone.length ? [`Its note ${quoted(gone[0] ?? '')} is not confirmed.`] : []),
+    ...(lost === undefined ? [] : [`Its note ${quoted(lost)} is not confirmed.`]),
+    ...(search === undefined ? [] : [`Its note ${quoted(search)} cannot be checked again.`]),
   ]
 }
 

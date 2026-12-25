@@ -75,7 +75,7 @@ const usage = {
       'purejsimage cite report-cite-23.4.json report.pdf',
     ],
     result:
-      'Print found: yes, unclear or no, a reason, and each place with its page, row label and headings. Write a small picture of the place and a JSON file that finds it again. With unclear, the reason names words for --near. The value can still be wrong for your question, so look at the picture. A page without stored words has no text to find, so use view and --region there. With a citation, print same: yes, unclear or no. Exit code 1 means no and 2 means unclear. Then a picture is written only with --output.',
+      'Print found: yes, unclear or no, a reason, and each place with its page, row label and headings. Write a small picture of the place and a JSON file that finds it again. With unclear, the reason names words for --near. The value can still be wrong for your question, so look at the picture. A page without stored words has no text to find, so use view and --region there. With a citation, print same: yes, unclear or no. Exit code 2 means unclear. Exit code 1 means no, or an error, and an error prints no answer on stdout. Then a picture is written only with --output.',
   },
   look: {
     line: 'look PROGRAM.json FILE NEW.png: one picture of what each step of a program made',
