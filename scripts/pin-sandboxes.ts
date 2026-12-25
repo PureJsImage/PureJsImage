@@ -1,6 +1,7 @@
 // node scripts/pin-sandboxes.ts 0.31.0
 // Run this after npm has the version. It writes the version and its hash into the files for
 // sandbox hosts and their guide. A hash exists only after publishing, so release:prepare cannot.
+import { execFileSync } from 'node:child_process'
 import { globSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
@@ -9,13 +10,9 @@ const [version = '', ...extra] = process.argv.slice(2)
 if (extra.length || !/^\d+\.\d+\.\d+$/u.test(version))
   throw new Error('Usage: node scripts/pin-sandboxes.ts 0.31.0')
 
-const response = await fetch(`https://registry.npmjs.org/purejsimage/${version}`)
-if (!response.ok) throw new Error(`npm answered ${response.status} for purejsimage ${version}`)
-const published: unknown = await response.json()
-const dist =
-  published && typeof published === 'object' && 'dist' in published ? published.dist : undefined
-const integrity = dist && typeof dist === 'object' && 'integrity' in dist ? dist.integrity : ''
-const hash = typeof integrity === 'string' ? /^sha512-([\w+/]{86}==)$/u.exec(integrity)?.[1] : ''
+const view = ['view', `purejsimage@${version}`, 'dist.integrity']
+const integrity = execFileSync('npm', view, { encoding: 'utf8' }).trim()
+const hash = /^sha512-([\w+/]{86}==)$/u.exec(integrity)?.[1]
 if (!hash) throw new Error(`npm has no SHA-512 hash for purejsimage ${version}`)
 
 const script = readFileSync('sandboxes/install.sh', 'utf8')

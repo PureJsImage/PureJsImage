@@ -70,8 +70,9 @@ test('says whether a document still says the same @smoke', async ({ page }) => {
   await page.goto('/cite/')
   await page.getByRole('button', { name: 'Check a citation' }).click()
   await expect(title(page)).toHaveText('The same')
+  // The example keeps the version that made it, so a newer one names it.
   await expect(page.locator('#reason')).toHaveText(
-    'The file, the words and the pixels are the same.',
+    /^The file, the words and the pixels are the same(?: as with purejsimage [\d.]+)?\.$/u,
   )
   await expect(page.locator('#facts li')).toHaveText([
     'The same file',

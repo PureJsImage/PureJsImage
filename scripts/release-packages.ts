@@ -4,7 +4,7 @@
 //
 // Compares the core and the integrations with npm by their contents. An integration gets new
 // versions of the core without a release of its own, so most releases have one package.
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { copyFileSync, globSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -48,14 +48,13 @@ function contents(tarball: string, folder: string) {
 }
 
 /** The version that npm has as latest, or nothing for a new package. */
-async function published(name: string) {
-  const response = await fetch(`https://registry.npmjs.org/${encodeURIComponent(name)}/latest`)
-  if (response.status === 404) return
-  if (!response.ok) throw new Error(`npm answered ${response.status} for ${name}`)
-  const value: unknown = await response.json()
-  if (value && typeof value === 'object' && 'version' in value && typeof value.version === 'string')
-    return value.version
-  throw new Error(`npm has no version for ${name}`)
+function published(name: string) {
+  const { status, stdout, stderr } = spawnSync('npm', ['view', name, 'version'], {
+    encoding: 'utf8',
+  })
+  if (status === 0) return stdout.trim()
+  if (!stderr.includes('E404')) throw new Error(`npm has no answer for ${name}: ${stderr}`)
+  return
 }
 
 /** Files that differ from the published version with the same number. */
@@ -78,7 +77,7 @@ const ready: { pkg: Package; isNew: boolean }[] = []
 const unfinished: string[] = []
 try {
   for (const pkg of [core, ...globSync('packages/!(shared)/package.json').sort().map(read)]) {
-    const latest = await published(pkg.name)
+    const latest = published(pkg.name)
     const say = (words: string) => console.log(`${pkg.name} ${pkg.version}: ${words}`)
     if (latest !== pkg.version) {
       say(latest ? `needs a release, npm has ${latest}` : 'new on npm')
