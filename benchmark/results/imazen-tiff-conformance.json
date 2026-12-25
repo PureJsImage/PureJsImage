@@ -1,19 +1,19 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-08-10T14:06:37.855Z",
-  "pureJsImageVersion": "0.8.0",
-  "pureJsImageGitCommit": "a53c1cff922a0bfc687abd0cfc3a0c53c64b462c-dirty",
+  "generatedAt": "2026-12-25T03:11:36.181Z",
+  "pureJsImageVersion": "0.31.0",
+  "pureJsImageGitCommit": "e15ce5d1cc0474e4e6be443a66f57f113645f648",
   "codecCorpusGitCommit": "28205bbc5cf40364d012c462240ba28143373d67",
-  "nodeVersion": "v24.16.0",
+  "nodeVersion": "v26.15.1",
   "platform": "linux-x64",
   "format": "tiff",
   "commandSettings": {
-    "corpus": "../codec-corpus",
+    "corpus": "<corpus-path>",
     "format": "tiff",
     "output": "benchmark/results",
     "timeoutMs": 30000,
     "memoryMb": 512,
-    "concurrency": 2,
+    "concurrency": 4,
     "limit": null,
     "filter": null
   },
@@ -414,7 +414,7 @@
       "lastCompletedStage": "open",
       "structuredErrorCode": "UNSUPPORTED_OPERATION",
       "sanitizedErrorMessage": "TIFF supports at most one alpha sample",
-      "elapsedMs": 208,
+      "elapsedMs": 235,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -432,7 +432,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 253,
+      "elapsedMs": 290,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -450,7 +450,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 213,
+      "elapsedMs": 283,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -468,7 +468,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 242,
+      "elapsedMs": 305,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -486,7 +486,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 914,
+      "elapsedMs": 727,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -503,8 +503,8 @@
       "actualOutcome": "rejected-safely",
       "lastCompletedStage": "metadata",
       "structuredErrorCode": "TRUNCATED_INPUT",
-      "sanitizedErrorMessage": "TIFF segment 0 exceeds the input",
-      "elapsedMs": 200,
+      "sanitizedErrorMessage": "The TIFF file is cut off at segment 0. Download or copy the whole file and try again.",
+      "elapsedMs": 256,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -522,7 +522,7 @@
       "lastCompletedStage": "open",
       "structuredErrorCode": "INVALID_INPUT",
       "sanitizedErrorMessage": "TIFF top-level IFD chain contains a loop",
-      "elapsedMs": 213,
+      "elapsedMs": 227,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -540,7 +540,7 @@
       "lastCompletedStage": "open",
       "structuredErrorCode": "INVALID_INPUT",
       "sanitizedErrorMessage": "TIFF top-level IFD chain contains a loop",
-      "elapsedMs": 196,
+      "elapsedMs": 225,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -558,7 +558,7 @@
       "lastCompletedStage": "open",
       "structuredErrorCode": "INVALID_INPUT",
       "sanitizedErrorMessage": "TIFF top-level IFD chain contains a loop",
-      "elapsedMs": 207,
+      "elapsedMs": 242,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -576,7 +576,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 239,
+      "elapsedMs": 275,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -594,7 +594,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 242,
+      "elapsedMs": 262,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -612,7 +612,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 309,
+      "elapsedMs": 269,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -630,7 +630,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 316,
+      "elapsedMs": 269,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -648,7 +648,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 380,
+      "elapsedMs": 346,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -666,7 +666,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 246,
+      "elapsedMs": 278,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -684,7 +684,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 231,
+      "elapsedMs": 272,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -702,7 +702,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 250,
+      "elapsedMs": 261,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -720,7 +720,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 335,
+      "elapsedMs": 362,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -738,7 +738,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 275,
+      "elapsedMs": 305,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -756,7 +756,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 240,
+      "elapsedMs": 287,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -774,7 +774,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 271,
+      "elapsedMs": 281,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -792,7 +792,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 283,
+      "elapsedMs": 310,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -810,7 +810,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 313,
+      "elapsedMs": 358,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -828,7 +828,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 298,
+      "elapsedMs": 364,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -846,7 +846,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 227,
+      "elapsedMs": 262,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -864,7 +864,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 306,
+      "elapsedMs": 304,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -882,7 +882,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 365,
+      "elapsedMs": 374,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -900,7 +900,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 257,
+      "elapsedMs": 293,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -918,7 +918,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 228,
+      "elapsedMs": 293,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -936,7 +936,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 440,
+      "elapsedMs": 412,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -954,7 +954,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 343,
+      "elapsedMs": 360,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -972,7 +972,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 232,
+      "elapsedMs": 275,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -990,7 +990,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 229,
+      "elapsedMs": 254,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1008,7 +1008,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 290,
+      "elapsedMs": 262,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1026,7 +1026,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 279,
+      "elapsedMs": 273,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1044,7 +1044,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 240,
+      "elapsedMs": 255,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1062,7 +1062,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 233,
+      "elapsedMs": 264,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1080,7 +1080,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 240,
+      "elapsedMs": 263,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1098,7 +1098,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 253,
+      "elapsedMs": 263,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1116,7 +1116,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 232,
+      "elapsedMs": 276,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1134,7 +1134,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 219,
+      "elapsedMs": 272,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1152,7 +1152,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 226,
+      "elapsedMs": 282,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1170,7 +1170,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 229,
+      "elapsedMs": 276,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1188,7 +1188,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 226,
+      "elapsedMs": 289,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1206,7 +1206,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 237,
+      "elapsedMs": 328,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1224,7 +1224,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 243,
+      "elapsedMs": 265,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1242,7 +1242,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 242,
+      "elapsedMs": 293,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1260,7 +1260,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 229,
+      "elapsedMs": 259,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1278,7 +1278,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 239,
+      "elapsedMs": 279,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1296,7 +1296,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 259,
+      "elapsedMs": 278,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1314,7 +1314,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 251,
+      "elapsedMs": 265,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1332,7 +1332,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 257,
+      "elapsedMs": 274,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1350,7 +1350,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 236,
+      "elapsedMs": 284,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1368,7 +1368,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 233,
+      "elapsedMs": 280,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1386,7 +1386,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 223,
+      "elapsedMs": 274,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1404,7 +1404,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 195,
+      "elapsedMs": 261,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1422,7 +1422,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 218,
+      "elapsedMs": 273,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1440,7 +1440,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 226,
+      "elapsedMs": 272,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1458,7 +1458,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 227,
+      "elapsedMs": 285,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1476,7 +1476,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 217,
+      "elapsedMs": 282,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1494,7 +1494,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 214,
+      "elapsedMs": 265,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1512,7 +1512,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 223,
+      "elapsedMs": 306,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1530,7 +1530,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 204,
+      "elapsedMs": 266,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1548,7 +1548,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 214,
+      "elapsedMs": 310,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1566,7 +1566,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 221,
+      "elapsedMs": 265,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1584,7 +1584,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 224,
+      "elapsedMs": 283,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1602,7 +1602,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 266,
+      "elapsedMs": 271,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1620,7 +1620,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 383,
+      "elapsedMs": 436,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1638,7 +1638,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 236,
+      "elapsedMs": 257,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1656,7 +1656,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 209,
+      "elapsedMs": 290,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1674,7 +1674,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 232,
+      "elapsedMs": 296,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1692,7 +1692,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 213,
+      "elapsedMs": 275,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1710,7 +1710,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 235,
+      "elapsedMs": 266,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1728,7 +1728,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 232,
+      "elapsedMs": 266,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1746,7 +1746,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 226,
+      "elapsedMs": 266,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1764,7 +1764,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 211,
+      "elapsedMs": 271,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1782,7 +1782,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 210,
+      "elapsedMs": 266,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1800,7 +1800,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 230,
+      "elapsedMs": 276,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1818,7 +1818,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 245,
+      "elapsedMs": 287,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1836,7 +1836,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 217,
+      "elapsedMs": 267,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1854,7 +1854,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 245,
+      "elapsedMs": 279,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1872,7 +1872,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 219,
+      "elapsedMs": 266,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1890,7 +1890,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 248,
+      "elapsedMs": 273,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1908,7 +1908,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 222,
+      "elapsedMs": 278,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1926,7 +1926,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 219,
+      "elapsedMs": 270,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1944,7 +1944,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 219,
+      "elapsedMs": 270,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1962,7 +1962,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 254,
+      "elapsedMs": 318,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1980,7 +1980,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 287,
+      "elapsedMs": 347,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -1998,7 +1998,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 278,
+      "elapsedMs": 307,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2016,7 +2016,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 307,
+      "elapsedMs": 315,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2034,7 +2034,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 265,
+      "elapsedMs": 318,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2052,7 +2052,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 383,
+      "elapsedMs": 376,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2070,7 +2070,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 397,
+      "elapsedMs": 400,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2088,7 +2088,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 228,
+      "elapsedMs": 272,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2106,7 +2106,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 237,
+      "elapsedMs": 301,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2124,7 +2124,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 264,
+      "elapsedMs": 287,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2142,7 +2142,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 218,
+      "elapsedMs": 271,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2160,7 +2160,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 1825,
+      "elapsedMs": 1236,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2178,7 +2178,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 315,
+      "elapsedMs": 356,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2196,7 +2196,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 221,
+      "elapsedMs": 267,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2214,7 +2214,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 213,
+      "elapsedMs": 268,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2232,7 +2232,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 289,
+      "elapsedMs": 266,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2250,7 +2250,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 223,
+      "elapsedMs": 253,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2268,7 +2268,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 218,
+      "elapsedMs": 261,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2286,7 +2286,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 226,
+      "elapsedMs": 275,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2304,7 +2304,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 341,
+      "elapsedMs": 319,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2322,7 +2322,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 300,
+      "elapsedMs": 284,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2340,7 +2340,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 302,
+      "elapsedMs": 314,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2358,7 +2358,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 284,
+      "elapsedMs": 322,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2376,7 +2376,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 331,
+      "elapsedMs": 398,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2394,7 +2394,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 313,
+      "elapsedMs": 380,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2412,7 +2412,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 325,
+      "elapsedMs": 374,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2430,7 +2430,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 331,
+      "elapsedMs": 348,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2448,7 +2448,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 276,
+      "elapsedMs": 336,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2466,7 +2466,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 293,
+      "elapsedMs": 357,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2484,7 +2484,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 255,
+      "elapsedMs": 349,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2502,7 +2502,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 321,
+      "elapsedMs": 404,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2520,7 +2520,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 325,
+      "elapsedMs": 417,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2538,7 +2538,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 286,
+      "elapsedMs": 357,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2556,7 +2556,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 343,
+      "elapsedMs": 360,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2574,7 +2574,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 333,
+      "elapsedMs": 417,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2592,7 +2592,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 278,
+      "elapsedMs": 358,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2610,7 +2610,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 300,
+      "elapsedMs": 367,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2628,7 +2628,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 332,
+      "elapsedMs": 380,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2646,7 +2646,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 284,
+      "elapsedMs": 336,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2664,7 +2664,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 261,
+      "elapsedMs": 296,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2682,7 +2682,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 235,
+      "elapsedMs": 311,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2700,7 +2700,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 212,
+      "elapsedMs": 328,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2718,7 +2718,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 264,
+      "elapsedMs": 349,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2736,7 +2736,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 244,
+      "elapsedMs": 313,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2754,7 +2754,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 221,
+      "elapsedMs": 307,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2772,7 +2772,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 228,
+      "elapsedMs": 311,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2790,7 +2790,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 278,
+      "elapsedMs": 341,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2808,7 +2808,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 275,
+      "elapsedMs": 344,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2826,7 +2826,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 284,
+      "elapsedMs": 350,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2844,7 +2844,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 229,
+      "elapsedMs": 306,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2862,7 +2862,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 229,
+      "elapsedMs": 295,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2880,7 +2880,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 220,
+      "elapsedMs": 311,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2898,7 +2898,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 514,
+      "elapsedMs": 594,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2916,7 +2916,7 @@
       "lastCompletedStage": "open",
       "structuredErrorCode": "UNSUPPORTED_OPERATION",
       "sanitizedErrorMessage": "TIFF compression 32809 (ThunderScan) is unsupported",
-      "elapsedMs": 191,
+      "elapsedMs": 241,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2934,7 +2934,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 384,
+      "elapsedMs": 464,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2952,7 +2952,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 234,
+      "elapsedMs": 302,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2970,7 +2970,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 328,
+      "elapsedMs": 428,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -2988,7 +2988,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 338,
+      "elapsedMs": 394,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3006,7 +3006,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 286,
+      "elapsedMs": 351,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3024,7 +3024,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 296,
+      "elapsedMs": 360,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3042,7 +3042,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 296,
+      "elapsedMs": 405,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3060,7 +3060,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 261,
+      "elapsedMs": 368,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3078,7 +3078,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 244,
+      "elapsedMs": 308,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3096,7 +3096,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 309,
+      "elapsedMs": 351,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3114,7 +3114,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 314,
+      "elapsedMs": 328,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3132,7 +3132,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 265,
+      "elapsedMs": 306,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3150,7 +3150,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 303,
+      "elapsedMs": 341,
       "childExitCode": 0,
       "childSignal": null
     },
@@ -3168,7 +3168,7 @@
       "lastCompletedStage": "verify-output",
       "structuredErrorCode": null,
       "sanitizedErrorMessage": null,
-      "elapsedMs": 280,
+      "elapsedMs": 333,
       "childExitCode": 0,
       "childSignal": null
     }

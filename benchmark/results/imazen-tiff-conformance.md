@@ -61,10 +61,10 @@ None.
 
 ## Reproduction
 
-- PureJsImage commit: `a53c1cff922a0bfc687abd0cfc3a0c53c64b462c-dirty`
+- PureJsImage commit: `e15ce5d1cc0474e4e6be443a66f57f113645f648`
 - codec-corpus commit: `28205bbc5cf40364d012c462240ba28143373d67`
-- Node/platform: `v24.16.0` on `linux-x64`
-- Command: `npm run corpus:imazen -- --corpus ../codec-corpus --format tiff --output benchmark/results --timeout-ms 30000 --memory-mb 512 --concurrency 2`
+- Node/platform: `v26.15.1` on `linux-x64`
+- Command: `npm run corpus:imazen -- --corpus <corpus-path> --format tiff --output benchmark/results --timeout-ms 30000 --memory-mb 512 --concurrency 4`
 
 ## Prioritized punch list
 
