@@ -47,7 +47,8 @@ const isTga = (header: Uint8Array): boolean => {
   ) {
     return false
   }
-  if (imageType === uncompressedGrayscale || imageType === rleGrayscale) return pixelDepth === 8
+  if (imageType === uncompressedGrayscale || imageType === rleGrayscale)
+    return pixelDepth === 8 || (pixelDepth === 16 && (descriptor & 15) === 8)
   if (imageType === uncompressedColorMapped || imageType === rleColorMapped) {
     return pixelDepth === 8 || pixelDepth === 16
   }
@@ -139,10 +140,10 @@ export const describeTga = async (
     throw invalidInput('TGA declares color-map fields without a color map')
   }
   if (colorMapped && colorMapType !== 1) throw invalidInput('Indexed TGA is missing its color map')
-  if (grayscale && attributeBits !== 0) {
+  if (grayscale && pixelDepth === 8 && attributeBits !== 0) {
     throw unsupportedOperation('TGA grayscale attribute channels are unsupported')
   }
-  if ((pixelDepth === 15 || pixelDepth === 16) && attributeBits > 1) {
+  if (!grayscale && (pixelDepth === 15 || pixelDepth === 16) && attributeBits > 1) {
     throw unsupportedOperation(
       `TGA ${pixelDepth}-bit pixels with ${attributeBits} attribute bits are unsupported`,
     )
@@ -190,7 +191,9 @@ export const describeTga = async (
     if (required > BigInt(source.size)) throw truncatedInput('TGA pixel array is truncated')
   }
   const pixelFormat: 'gray8' | 'rgb8' | 'rgba8' = grayscale
-    ? 'gray8'
+    ? pixelDepth === 16
+      ? 'rgba8'
+      : 'gray8'
     : colorMapped
       ? paletteHasAlpha
         ? 'rgba8'

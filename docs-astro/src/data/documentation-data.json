@@ -223,19 +223,19 @@
       "minifiedBytes": 1026344
     },
     "allReaders": {
-      "brotliBytes": 607538,
-      "gzipBytes": 775364,
-      "minifiedBytes": 2371255
+      "brotliBytes": 607819,
+      "gzipBytes": 775414,
+      "minifiedBytes": 2371348
     },
     "allStableCodecs": {
-      "brotliBytes": 554228,
-      "gzipBytes": 689377,
-      "minifiedBytes": 1898554
+      "brotliBytes": 554062,
+      "gzipBytes": 689467,
+      "minifiedBytes": 1898698
     },
     "commonWebCodecs": {
-      "brotliBytes": 306187,
-      "gzipBytes": 371162,
-      "minifiedBytes": 971767
+      "brotliBytes": 306139,
+      "gzipBytes": 371135,
+      "minifiedBytes": 971663
     },
     "core": {
       "brotliBytes": 23187,
@@ -248,7 +248,7 @@
       "minifiedBytes": 160334
     },
     "installedPackage": {
-      "bytes": 23683661,
+      "bytes": 23684511,
       "productionPackageCount": 1
     },
     "packageVersion": "0.31.0",

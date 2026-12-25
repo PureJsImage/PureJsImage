@@ -2649,12 +2649,15 @@ function* decodeModularPlaneSteps(
   const reader = new JpegXlBitReader(program.section)
   reader.skipBits(program.residualBitPosition)
   if (program.channelLayouts.length === firstChannel) {
+    // libjxl writes the final ANS state here even though no samples follow it.
     if (
-      allowPartialByte &&
       program.pixelCode.aliasTables !== undefined &&
-      reader.readBits(32) !== 0x13_0000
-    )
-      throw invalidJpegXlInput('empty residual ANS state is invalid')
+      (allowPartialByte || reader.remainingBits >= 32)
+    ) {
+      const state = reader.readBits(32)
+      if (state !== 0x13_0000 && (state !== 0 || allowPartialByte))
+        throw invalidJpegXlInput('empty residual ANS state is invalid')
+    }
     if (requirePadding) requireZeroSectionPadding(reader, allowPartialByte)
     return Object.freeze({ planes, endingBitPosition: reader.bitPosition })
   }

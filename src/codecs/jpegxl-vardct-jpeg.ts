@@ -1094,8 +1094,9 @@ export const decodeJpegXlJpegLfGlobal = (
     section,
     startBit,
     frameFlags,
-    frameWidth,
-    frameHeight,
+    // Whole blocks bound the patches here, so they can end in the padding.
+    Math.ceil(frameWidth / 8) * 8,
+    Math.ceil(frameHeight / 8) * 8,
     extraChannelCount,
   )
   const reader = new JpegXlBitReader(section, features.endingBitPosition)

@@ -8258,7 +8258,7 @@
         },
         {
           "status": "supported",
-          "text": "8-bit grayscale"
+          "text": "8-bit grayscale, alone or with 8-bit alpha"
         },
         {
           "status": "supported",

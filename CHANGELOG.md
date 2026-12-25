@@ -19,6 +19,12 @@ All notable changes to PureJsImage are documented in this file.
 - TIFF files that store identical tiles once open. Tiles that overlap in part are still rejected.
 - PNG files open when only a metadata chunk has a bad checksum or the ICC profile is damaged. The damaged part is ignored.
   Damaged pixels, transparency and animation chunks still fail, and so do files without an end marker.
+- Lossy WebP files that turn the loop filter off for the frame, but still list filter levels for segments, decode with the
+  right pixels.
+- JPEG XL files from libjxl open when a wide image has no samples left after its shared data, or when a patch ends in the
+  padding of the last block.
+- AVIF screenshots that use intra block copy in more than one tile decode instead of failing.
+- TGA files with 8-bit grayscale and 8-bit alpha open.
 - `text()` and `measureText()` treat a tab as a space, and draw no box for invisible characters such as variation selectors.
 
 ## [0.31.0] - 2026-12-24
