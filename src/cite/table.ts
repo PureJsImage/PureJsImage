@@ -490,21 +490,20 @@ function headingLines(table: Table): Heads {
 }
 
 /** Whether a lone number is the last line of a heading, as in "Three months ended June" and "30". */
-/** Whether a line only holds the numbers of wrapped headings, as in "Phase" over "2". */
+/** Whether the only numbers of a line are years and those of wrapped names, as in "Phase" over "2". */
 function marksHeading({ cells }: Line, above: readonly Line[], { look: { letters } }: Table) {
-  return cells.every(
-    (cell) =>
-      /^\d$/u.test(cell.text) &&
-      above.some((line) =>
-        line.cells.some(
-          (one) =>
-            (!one.value || isYear(one.text)) &&
-            Math.abs(cell.y - bottomOf(one)) < 0.4 * letters &&
-            one.x <= cell.x + 1 &&
-            rightOf(one) >= rightOf(cell) - 1,
-        ),
+  const isEnd = (cell: Cell) =>
+    /^\d$/u.test(cell.text) &&
+    above.some((line) =>
+      line.cells.some(
+        (one) =>
+          (!one.value || isYear(one.text)) &&
+          Math.abs(cell.y - bottomOf(one)) < 0.4 * letters &&
+          one.x <= cell.x + 1 &&
+          rightOf(one) >= rightOf(cell) - 1,
       ),
-  )
+    )
+  return cells.some(isEnd) && cells.every((cell) => !cell.value || isYear(cell.text) || isEnd(cell))
 }
 
 function endsHeading({ cells: [only, ...others] }: Line, above: Line | undefined, table: Table) {
@@ -1012,10 +1011,15 @@ function hasMore(name: Cell, known: readonly Cell[], { lines, letters }: Look) {
   const words = new Set(known.flatMap((cell) => cell.words))
   // Such as "Type B with" at the end of a page.
   if (/\p{L} (?:of|and|the|for|to|with|per|or|by)$/u.test(name.text)) return true
-  const near = 0.4 * Math.max(letters, name.words[0]?.height ?? 0)
+  const last = name.words.at(-1)
+  const near = 0.4 * Math.max(letters, last?.height ?? 0)
   return lines.some(({ cells }) =>
     cells.some((cell) => {
       const [first] = cell.words
+      // The last word of a long name can stand so near to a number that it was taken for its column.
+      const next = last && cell.words[cell.words.indexOf(last) + 1]
+      if (last && cell.words.includes(last) && next && !words.has(next) && goesOn('', next.text))
+        return true
       if (!first || words.has(first) || cell.value || cell.words.length > mostName) return false
       const off = [cell.x - name.x, rightOf(cell) - rightOf(name), middleX(cell) - middleX(name)]
       if (Math.min(...off.map(Math.abs)) > near) return false
