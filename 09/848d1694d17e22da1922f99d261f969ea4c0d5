@@ -1,0 +1,25 @@
+packages/pdf/index.ts
+  s_aa06af2361168f::t_9441d656d07ebf 50,158,161-164
+packages/pdf/test/pdf.ts
+  s_aa06af2361168f::t_51b8fd4bbe0720 145-154
+packages/shared/look-pdf.ts
+  s_aa06af2361168f::t_d95f10fb9927f5 252,307
+packages/shared/look-words.ts
+  s_aa06af2361168f::t_8819be60e6f0dc 16,24-25,27-43,93-94,132,135-136
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "09848d1694d17e22da1922f99d261f969ea4c0d5",
+  "prompts": {},
+  "sessions": {
+    "s_aa06af2361168f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "890c9e25-1dd2-43d9-84cc-6d850ad8c09b",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
