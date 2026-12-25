@@ -70,11 +70,11 @@ the command on the files of another shell.
 `cite` reads them from the layout of the page, and this can go wrong. Look at the picture before you use a
 row or a heading. The place of the value itself does not depend on it.
 
-| Values in tables that were new to it | Values | Right | With a note | Wrong without a note |
-| --- | ---: | ---: | ---: | ---: |
-| Generated tables with other designs, first try | 180 | 155 | 17 | 8 |
-| New tables of these designs, after fixes | 720 | 707 | 8 | 5 |
-| Public reports, posters and maps, first try | 59 | 15 | 37 | 7 |
+| Values in tables that were new to it | Values | Right | Right, with extra words | With a note | Wrong without a note |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Generated tables with other designs, first try | 180 | 155 | 3 | 14 | 8 |
+| New tables of these designs, after fixes | 720 | 707 | 0 | 8 | 5 |
+| Public reports, posters and maps, first try | 59 | 7 | 8 | 37 | 7 |
 
 The middle row is two sets of 120 pages. One gave 354 of 360 values, the other 353. Wrong names are mostly
 incomplete ones. Posters, maps, forms, lists in two columns and tables inside of tables are hard.

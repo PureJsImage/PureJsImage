@@ -135,7 +135,9 @@ files of other shells.
 
 The goal was 95% with the right row and headings, and a note at each other one. **Generated tables reach it. Real documents do
 not.** `benchmark/cite/run.ts` counts both. "First look" means pages that nobody had used for the code before.
-Defects that were found there are fixed, so the public pages are development data now and give better numbers in a new run.
+Defects that were found there are fixed, so the public pages are development data now. In a new run with 0.31.0, 6 of the 18
+values of part 2 are right and 7 have a note. The other 5 are wrong without a note, and it was 1 at the first look. Four of
+them are in the index of one old book, where the heading "Page." is not found.
 
 | Values in tables | Values | Right | With more words | Not right, with a note | Wrong without a note |
 | --- | ---: | ---: | ---: | ---: | ---: |
