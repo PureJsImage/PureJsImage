@@ -1,7 +1,7 @@
 # Test a PureJsImage upgrade in a Cloudflare Worker
 
 Try progressive JPEG thumbnails, indexed PNG recovery and transparent WebP
-with PureJsImage 0.30.0. Miniflare runs the Workers locally in workerd.
+with PureJsImage 0.31.0. Miniflare runs the Workers locally in workerd.
 Sharp creates the test inputs and checks the results outside the Worker.
 You can run the tests without a Cloudflare account.
 
@@ -81,7 +81,7 @@ const jpeg = await image
 Run your own files under concurrent load before removing downstream patches.
 These local checks do not measure deployed Worker memory.
 
-## Compare JPEG previews in 0.17.0, 0.21.0 and 0.30.0
+## Compare JPEG previews in 0.17.0, 0.21.0 and 0.31.0
 
 Start with the same JPEG previews at quality 80. If you need a hard file size limit,
 [worker.ts](worker.ts) uses `encodeToSize()` to try lower qualities down to 45.
@@ -105,7 +105,7 @@ npm run memory
 `purejsimage-021` (0.21.0) and with the installed `purejsimage`. Open
 `.output/preview.jpg` to inspect the sample result of the installed version.
 
-| Input | Preview | 0.17.0 fixed quality | 0.21.0 with a 100,000-byte limit | 0.30.0 with the same limit |
+| Input | Preview | 0.17.0 fixed quality | 0.21.0 with a 100,000-byte limit | 0.31.0 with the same limit |
 | --- | --- | --- | --- | --- |
 | [Sample photo](../../docs-astro/public/assets/readme/whole-slide-viewer.jpg) | 960 × 592 | HTTP 413 | 99,506 bytes at quality 67 | 99,549 bytes at quality 67 |
 | Progressive copy at 4000 × 3000 | 960 × 720 | HTTP 413 | 99,916 bytes at quality 54 | 99,095 bytes at quality 55 |
@@ -136,9 +136,9 @@ See the [upgrade guide](https://purejsimage.com/guides/upgrade-from-0-17/) for o
 
 [memory.ts](memory.ts) runs each browser entry in three fresh Node.js processes
 on the same progressive JPEG. Each does one quality 80 encode. On Linux x64
-with Node.js 24.22.1, median peak process RSS was 134.2 MiB for 0.17.0,
-115.7 MiB for 0.21.0 and 109.3 MiB for 0.30.0. Versions 0.17.0 and 0.21.0 wrote
-the same 155,602 bytes. Version 0.30.0 wrote 152,851.
+with Node.js 24.22.1, median peak process RSS was 134.3 MiB for 0.17.0,
+117.7 MiB for 0.21.0 and 108.2 MiB for 0.31.0. Versions 0.17.0 and 0.21.0 wrote
+the same 155,602 bytes. Version 0.31.0 wrote 152,851.
 
 This measurement includes Node.js and excludes Sharp, Miniflare and the quality
 search. The search can cache up to 8 MiB of resized samples. Measure your

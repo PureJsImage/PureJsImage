@@ -51,7 +51,7 @@ export async function preview(input: string | Uint8Array) {
           <h2>Port a JPEG preview function</h2>
           <p>This <a href="https://sharp.pixelplumbing.com/changelog/v0.35.5/">Sharp 0.35.5</a> function turns a photo upright and fits it inside 480 × 320 pixels. The caller uses the encoded bytes, dimensions, format and byte count.</p>
           <RecipeCode id="sharp-original" label="Before · Sharp" code={original} />
-          <p>The PureJsImage 0.30.0 version returns those four <code>info</code> fields. It accepts JPEG only and adds a 12 MB input limit alongside the 24 megapixel limit. For uploads, also cap the request size before buffering it.</p>
+          <p>The PureJsImage 0.31.0 version returns those four <code>info</code> fields. It accepts JPEG only and adds a 12 MB input limit alongside the 24 megapixel limit. For uploads, also cap the request size before buffering it.</p>
           <RecipeCode id="sharp-preview" label="After · preview.ts" code={preview} />
           <p>In an empty folder, save the second example as <code>preview.ts</code>. Add a JPEG named <code>photo.jpg</code> or <a href="/assets/readme/whole-slide-viewer.jpg" download="photo.jpg">download the sample</a>. Use Node.js 24.3 or later to run this <a href="https://nodejs.org/api/typescript.html">TypeScript file directly</a>.</p>
           <RecipeCode id="sharp-run" label="Terminal" code={'npm init -y\nnpm pkg set type=module\nnpm install purejsimage\nnode preview.ts photo.jpg'} />

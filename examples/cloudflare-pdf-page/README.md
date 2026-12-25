@@ -1,6 +1,6 @@
 # Draw a PDF page in a Cloudflare Worker
 
-Send a PDF and get one page back as PNG or JPEG. The Worker uses PureJsImage 0.30.0, which is plain
+Send a PDF and get one page back as PNG or JPEG. The Worker uses PureJsImage 0.31.0, which is plain
 JavaScript. It needs no native file, no WebAssembly and no browser service.
 
 You need the Workers Paid plan. A page took 0.2 to 4.3 s of CPU time in our tests, and the Free plan stops a
