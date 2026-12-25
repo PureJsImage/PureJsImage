@@ -26,6 +26,7 @@ import type { CiteCalls, Question, ShownPicture } from './work.ts'
 type Made = CiteCalls['citeMake']['give']
 type Checked = CiteCalls['citeCheck']['give']
 type Whole = CiteCalls['citeSheet']['give']
+type Search = Extract<Question, { readonly find: string }>
 interface Doc {
   readonly file: File
   readonly pdf: boolean
@@ -50,6 +51,9 @@ const signs: Record<Tone, string> = {
 const element = (id: string) => byId(id, HTMLElement)
 const input = (id: string) => byId(id, HTMLInputElement)
 const textOf = (error: unknown) => (error instanceof Error ? error.message : String(error))
+/** A value such as -5 needs the equals sign, because it looks like another option. */
+const flag = (name: string, value: string) =>
+  ` --${name}${value.startsWith('-') ? '=' : ' '}${quote(value)}`
 
 export function start() {
   const files = input('files')
@@ -70,6 +74,8 @@ export function start() {
   let mode: 'check' | 'make' = 'make'
   let places: readonly Citation[] = []
   let at = 0
+  /** The last search, when the command in a terminal gives its first place too. */
+  let searched: Search | undefined
   /** What the sheet shows now. */
   let sheetOf: PictureChoice | undefined
   /** False while it draws, and after a new task or Stop ended the drawing. */
@@ -428,13 +434,22 @@ export function start() {
     element('shown-json').textContent = text
     element('kept').textContent = ''
     element('kept-text').hidden = true
-    const name = quote(`./${doc?.file.name ?? citation.file.name ?? 'document'}`)
-    const near = input('near').value.trim()
-    const make =
-      mode === 'make' && citation.find !== undefined
-        ? `npx purejsimage cite ${name} --find ${quote(citation.find)}${near ? ` --near ${quote(near)}` : ''} --max-tokens ${budget().maxTokens} --output citation.png\n`
-        : ''
-    element('command').textContent = `${make}npx purejsimage cite citation.json ${name}`
+    const command = 'npx purejsimage cite'
+    const name = quote(`./${doc?.file.name ?? 'document'}`)
+    const saved = `./${base()}-citation`
+    const { maxTokens, for: model } = budget()
+    const search = mode === 'make' && at === 0 ? searched : undefined
+    const make = search
+      ? [
+          `${command} ${name}${flag('find', search.find)}`,
+          search.near ? flag('near', search.near) : '',
+          search.page ? ` --page ${search.page}` : '',
+          model === 'claude' ? '' : ` --for ${model}`,
+          ` --max-tokens ${maxTokens} --output ${quote(`${saved}.png`)}\n`,
+        ].join('')
+      : ''
+    element('command').textContent = `${make}${command} ${quote(`${saved}.json`)} ${name}`
+    element('command-json').hidden = search !== undefined
     // The browser lets a page copy only at once after a click, so the link is ready before.
     link = ''
     address.setCustomValidity('')
@@ -530,6 +545,9 @@ export function start() {
       mode = 'make'
       places = made.citations
       at = 0
+      // The command keeps the best place of a clear answer, and every place of an unclear one.
+      searched =
+        'find' in question && (made.found === 'yes' || places.length === 1) ? question : undefined
       say('')
       showFound(made, part)
       showPlaces()

@@ -1,6 +1,7 @@
+import { spawnSync } from 'node:child_process'
 import { copyFile, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { expect, it } from 'vitest'
 import {
   citeBrowserExample,
@@ -202,6 +203,23 @@ it('runs the example of the guide', async () => {
     // The sample of the page is what this example writes, except for the version that made it.
     const made = { ...JSON.parse(await readFile(join(work, 'citation.json'), 'utf8')), madeBy: '' }
     expect(made).toEqual({ ...JSON.parse(json), madeBy: '' })
+
+    // The commands come next on the page, so the files of the script are there already.
+    const cli = resolve('src/analysis/measurements/cli.ts')
+    const answers = citeShellExample.split('\n').map((line) => {
+      const [, , ...words] = line.match(/'[^']*'|\S+/gu) ?? []
+      const args = words.map((word) => word.replaceAll("'", ''))
+      const { status, stdout } = spawnSync(process.execPath, [cli, ...args], {
+        cwd: work,
+        encoding: 'utf8',
+        timeout: 20_000,
+      })
+      return { status, answer: JSON.parse(stdout || '{}') }
+    })
+    expect(answers).toMatchObject([
+      { status: 0, answer: { found: 'yes', places: [{ row: 'High' }] } },
+      { status: 1, answer: { same: 'no' } },
+    ])
   } finally {
     await rm(work, { recursive: true })
   }

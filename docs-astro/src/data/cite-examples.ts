@@ -1,6 +1,6 @@
 /**
  * The examples of /cite/, also in docs/cite-tool.md. `tests/cite-tool.test.ts` runs all of them except
- * the commands and the prompt.
+ * the prompt.
  */
 export const citeNodeExample = `import { writeFile } from 'node:fs/promises'
 import { cite, openCitation } from 'purejsimage/cite'
@@ -22,8 +22,8 @@ export const citeNodeOutput = `yes "23.4" stands on page 2 in the row "High" und
 fans-1.pdf yes The file, the words and the pixels are the same.
 fans-2.pdf no This is another file. The place says "24.1" there, and the citation says "23.4".`
 
-export const citeShellExample = `npx purejsimage cite fans-1.pdf --find 23.4 --near 'fan A high power' --max-tokens 400 --output citation.png
-npx purejsimage cite citation.json fans-2.pdf`
+export const citeShellExample = `npx purejsimage cite fans-1.pdf --find 23.4 --near 'fan A high power' --max-tokens 400 --output fan-a.png
+npx purejsimage cite fan-a.json fans-2.pdf`
 
 export const citeBrowserExample = `import { openCitation } from 'purejsimage/cite'
 

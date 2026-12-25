@@ -1,5 +1,7 @@
-import { readFile } from 'node:fs/promises'
-import { resolve } from 'node:path'
+import { spawnSync } from 'node:child_process'
+import { copyFile, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
 import { type BrowserContext, expect, type Page, test } from '@playwright/test'
 
 const demo = resolve('docs-astro/public/demo-data/app')
@@ -46,6 +48,29 @@ async function drag(page: Page, from: readonly [number, number], to: readonly [n
   await page.mouse.move(...at(to))
   await page.mouse.up()
 }
+/** Run the commands that the page shows, beside the document. Give the citation that they leave. */
+async function inTerminal(page: Page, saved?: string) {
+  const folder = await mkdtemp(join(tmpdir(), 'cite-page-'))
+  const citation = join(folder, 'fans-1-citation.json')
+  try {
+    await copyFile(report, join(folder, 'fans-1.pdf'))
+    if (saved) await writeFile(citation, saved)
+    const cli = `'${process.execPath}' '${resolve('src/analysis/measurements/cli.ts')}'`
+    const shown = (await page.locator('#command').textContent()) ?? ''
+    const { status, stderr } = spawnSync(
+      'sh',
+      ['-e', '-c', shown.replaceAll('npx purejsimage', cli)],
+      { cwd: folder, encoding: 'utf8', timeout: 30_000 },
+    )
+    // The last command opens the citation again. 0 says that the place is the same.
+    expect(status, stderr).toBe(0)
+    return JSON.parse(await readFile(citation, 'utf8'))
+  } finally {
+    await rm(folder, { recursive: true })
+  }
+}
+const shownCitation = async (page: Page) =>
+  JSON.parse((await page.locator('#shown-json').textContent()) ?? '')
 /** Everything that leaves the page or its worker. */
 function watch(context: BrowserContext) {
   const sent: { readonly method: string; readonly url: string; readonly body: number }[] = []
@@ -145,6 +170,46 @@ test('lets a person choose when a value stands twice @smoke', async ({ page }) =
   await expect(title(page)).toHaveText('Not found')
   await expect(page.locator('#evidence')).toBeHidden()
   await expect(marks(page)).toHaveCount(0)
+})
+
+test('shows commands that give the citation of the page @smoke', async ({ page }) => {
+  const command = page.locator('#command')
+  const first = page.locator('#command-json')
+  const again = "npx purejsimage cite './fans-1-citation.json' './fans-1.pdf'"
+  await page.goto('/cite/')
+  await page.getByRole('button', { name: 'Find a value' }).click()
+  await expect(title(page)).toHaveText('Not sure')
+  await page.getByText('Do this in a terminal').click()
+  // The search alone finds two places and picks none, so the file of the page is needed.
+  await expect(command).toHaveText(again)
+  await expect(first).toBeVisible()
+  await page.locator('#places-list button').nth(1).click()
+  await expect(page.locator('#shown-json')).toContainText('"Medium"')
+  await expect(command).toHaveText(again)
+  await inTerminal(page, JSON.stringify(await shownCitation(page)))
+
+  await page.locator('#only').fill('2')
+  await find(page, '23.4', 'fan A high power')
+  await expect(title(page)).toHaveText('Found')
+  await page.getByLabel('Counted for').selectOption('gpt')
+  const search =
+    "npx purejsimage cite './fans-1.pdf' --find '23.4' --near 'fan A high power' --page 2 --for gpt"
+  await expect(command).toHaveText(
+    `${search} --max-tokens 512 --output './fans-1-citation.png' ${again}`,
+  )
+  await expect(first).toBeHidden()
+  // Words that wait in the form are not the search that gave this place.
+  await page.getByLabel('Near').fill('something else')
+  await page.getByLabel('Counted for').selectOption('claude')
+  await expect(command).toHaveText(
+    `${search.replace(' --for gpt', '')} --max-tokens 512 --output './fans-1-citation.png' ${again}`,
+  )
+  expect(await inTerminal(page)).toEqual(await shownCitation(page))
+
+  await page.getByRole('button', { name: 'Check a citation' }).click()
+  await expect(title(page)).toHaveText('The same')
+  await expect(command).toHaveText(again)
+  await expect(first).toBeVisible()
 })
 
 test('makes the picture smaller with the slider @smoke', async ({ page }) => {
