@@ -1,0 +1,35 @@
+browser-tests/site/cite.spec.ts
+  s_aa06af2361168f::t_94fdec701d9781 216,225,249
+docs-astro/src/pages/blog/purejsimage-0-31.astro
+  s_aa06af2361168f::t_1bb873c6b8830d 20-24,102,105,121,138
+docs-astro/src/pages/cite.astro
+  s_aa06af2361168f::t_6eee056ed2123e 161
+docs/cite.md
+  s_aa06af2361168f::t_9f8e1c0daea220 61
+packages/pdf/test/pdf.ts
+  s_aa06af2361168f::t_cf0c5f75ef7449 135-147
+packages/shared/look-words.ts
+  s_aa06af2361168f::t_d2b0d7f1704be3 20-21,24-31,111-112,121-132,146,154-158
+benchmark/generated/package-metrics.json
+  s_aa06af2361168f::t_c42f67f98bdc37 190,1754,1757,1760,1769,1775
+docs-astro/src/data/documentation-data.json
+  s_aa06af2361168f::t_b84fe3eb5c5a40 251
+docs-astro/src/data/package-metrics.json
+  s_aa06af2361168f::t_fcd293e76f2036 190,1754,1757,1760,1769,1775
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f109fe18e47e82e9e12870af4ed1bbecbcdb34c5",
+  "prompts": {},
+  "sessions": {
+    "s_aa06af2361168f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "890c9e25-1dd2-43d9-84cc-6d850ad8c09b",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
