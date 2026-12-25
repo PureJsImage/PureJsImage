@@ -50,11 +50,11 @@ export function compare(
 ): Pick<ReopenedCitation, 'same' | 'reason' | 'checks'> {
   const { regions, madeBy, find } = citation
   const missing = unchecked === undefined ? [] : [unchecked]
-  const doubts = [...missing, ...others]
   const wrong = regions.findIndex(
     (part, i) => part.text !== undefined && texts[i] !== undefined && part.text !== texts[i],
   )
-  const compared = regions.some((part, i) => part.text !== undefined && texts[i] !== undefined)
+  const hasWords = regions.map(({ text }, i) => !!text && texts[i] !== undefined)
+  const compared = wrong >= 0 || hasWords.includes(true)
   const alike = regions.map((part, i) => {
     const now = pixels[i]
     return part.pixels && now ? likeness(part.pixels, now) : undefined
@@ -103,6 +103,18 @@ export function compare(
     )
   }
   const words = compared ? ', and so are the words' : ''
+  const close = alike.filter((one) => one === 'close').length
+  const doubts = [
+    // Another number in small letters gives nearly the same pixels. The words of a found value rule
+    // that out. A part that a person chose can also hold a picture, which has no words.
+    ...(alike.some((one, i) => one === 'close' && !(find !== undefined && hasWords[i]))
+      ? [
+          'The pixels are only nearly the same. Other small letters or numbers can look like this, so look at the picture.',
+        ]
+      : []),
+    ...missing,
+    ...others,
+  ]
   if (!place)
     return answer(
       'unclear',
@@ -112,25 +124,26 @@ export function compare(
   if (changed)
     return answer(
       'unclear',
-      `The file is the same, but ${nameOf(changed, true)} looks different from the picture by ${madeBy}. Look at both.`,
+      `The file is the same, but ${nameOf(changed, true)} does not look as in the citation. Look at the picture.`,
       ...doubts,
     )
-  if (doubts.length) return answer('unclear', `The file is the same${words}.`, ...doubts)
+  if (doubts.length) {
+    const drawn = !words && alike.every((one) => one === 'same') ? ', and so are the pixels' : ''
+    return answer('unclear', `The file is the same${words}${drawn}.`, ...doubts)
+  }
   const rest = alike.filter((one) => !one).length
   const more = [
     ...(rest ? [`The pixels of ${rest} of ${regions.length} parts could not be compared.`] : []),
     ...remarks,
   ]
-  const close = alike.filter((one) => one === 'close').length
-  const cause =
-    citation.picture.page === undefined ? 'other black and white values' : 'another font'
+  const own = madeBy === thisVersion
   if (close)
     return answer(
       'yes',
-      `The file is the same${words}. ${close} of ${regions.length} parts are drawn a little differently than by ${madeBy}, as with ${cause} or rounding.`,
+      `The file is the same${words}. The pixels of ${close} of ${regions.length} parts are only nearly the same${own ? '' : `, as another version, ${madeBy}, can draw them`}.`,
       ...more,
     )
-  const by = madeBy === thisVersion ? '' : ` as with ${madeBy}`
+  const by = own ? '' : ` as with ${madeBy}`
   return answer(
     'yes',
     compared
@@ -152,7 +165,9 @@ export const aboutFile = (
       ? []
       : [`The citation gives ${then.bytes} bytes for it, and it has ${now.bytes}.`],
   remarks:
-    then.name === now.name || then.name === undefined || now.name === undefined
+    then.name === now.name || then.name === undefined
       ? []
-      : [`The citation calls the file ${quoted(then.name)}, and this one is ${quoted(now.name)}.`],
+      : [
+          `The citation calls the file ${quoted(then.name)}, and ${now.name === undefined ? 'this one came without a name' : `this one is ${quoted(now.name)}`}.`,
+        ],
 })

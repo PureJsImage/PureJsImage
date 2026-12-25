@@ -3,6 +3,7 @@ import type { CropOptions } from '../pipeline.ts'
 import { arrange } from '../view/arrange.ts'
 import { modelSize, type SizeOptions, tokensOf } from '../view/model-sizes.ts'
 import { partOf, Viewer } from '../view/open-view.ts'
+import { quoted } from './choose.ts'
 import type { OpenedFile } from './host.ts'
 import { mostPixels, pixelsOf } from './pixels.ts'
 import type { Citation, CitedPicture, CitedPixels, PictureChoice, PictureOptions } from './types.ts'
@@ -15,6 +16,8 @@ export interface SeenPart {
   readonly picture: CitedPicture
   readonly overviewTokens: number
   readonly notes: readonly string[]
+  /** Set when the reader used more files than the one with the SHA-256. */
+  readonly more: string | undefined
 }
 
 /** What the whole picture costs without a limit of the caller. */
@@ -26,7 +29,7 @@ export function overview({ width, height }: Citation['size'], options: SizeOptio
 
 /** The size of a picture and one part of it, for every file that is no drawn PDF page. */
 export async function lookAt(
-  { host, platform, name }: OpenedFile,
+  { host, platform, name, beside }: OpenedFile,
   choice: PictureChoice,
   region: Readonly<CropOptions> | undefined,
   options: PictureOptions,
@@ -68,14 +71,21 @@ export async function lookAt(
       y: seen.height - 1,
     }
     const { toFile, fromFile, bytes, mimeType, tokens, shows, position } = seen
+    const [other] = beside
+    const more =
+      other === undefined
+        ? undefined
+        : `The reader also used other files, such as ${quoted(other)}. The SHA-256 is only the one of the file that was opened.`
     return {
       size: { width, height },
       region: part,
       pixels,
       range: viewer.range,
+      more,
       overviewTokens: overview({ width, height }, options),
       notes: [
         ...viewer.notes,
+        ...(more === undefined ? [] : [more]),
         ...(small ? [] : ['This part is too large for a check of its pixels.']),
       ],
       picture: Object.freeze({

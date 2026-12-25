@@ -2,6 +2,7 @@ import { throwIfAborted } from '../abort.ts'
 import { invalidInput } from '../errors.ts'
 import type { FormatPlatform } from '../inspect/formats.ts'
 import { inspectionLimits } from '../inspect/limits.ts'
+import { namedInput } from '../inspect/source.ts'
 import { resolveLimits } from '../limits.ts'
 import { createImageSource, type ImageSource, readExactly, withSourceSession } from '../source.ts'
 import { hashSourceWith, IncrementalSha256 } from '../source-identity.ts'
@@ -17,6 +18,8 @@ export interface OpenedFile {
   readonly source: ImageSource
   readonly name: string | undefined
   readonly pdf: boolean
+  /** Names of the files beside this one that a reader found. They are not in the SHA-256. */
+  readonly beside: Set<string>
 }
 
 /** `%PDF-` within the first 1024 bytes, as readers of the format accept it. */
@@ -29,6 +32,33 @@ const shared = ({ name, companions }: PictureOptions) => ({
   ...(name === undefined ? {} : { name }),
   ...(companions ? { companions } : {}),
 })
+
+/** These files say where a map lies on the earth. No pixel depends on them. */
+const isPosition = (name: string) =>
+  /\.(?:tfw|jgw|pgw|wld|prj|(?:tiff?|jpe?g|jpe|png)w)$/iu.test(name)
+
+/** Remember which files beside the first one a reader finds. */
+function watched(files: PictureOptions['companions'], beside: Set<string>) {
+  const add = (name: string) => {
+    if (!isPosition(name)) beside.add(name)
+  }
+  if (!files || !('resolve' in files)) {
+    for (const file of files ?? []) add(namedInput(file).name)
+    return files
+  }
+  const { folders, storeContent } = files
+  const companions: typeof files = {
+    ...files,
+    ...(folders && { folders: folders.bind(files) }),
+    ...(storeContent && { storeContent: storeContent.bind(files) }),
+    async resolve(request, options) {
+      const found = await files.resolve(request, options)
+      if (found) add(found.name ?? found.id)
+      return found
+    },
+  }
+  return companions
+}
 
 /** Look at a file before choosing how to read it. */
 export async function openFile(host: Host, options: PictureOptions): Promise<OpenedFile> {
@@ -49,19 +79,22 @@ export async function openFile(host: Host, options: PictureOptions): Promise<Ope
     signal ? { signal } : {},
   )
   const own = typeof File === 'function' && given instanceof File ? given.name : undefined
+  const beside = new Set<string>()
+  const companions = watched(local.options.companions, beside)
   return {
     // A second reader uses the file that is open already.
     host: {
       ...host,
       resolve: async (choice) => ({
         input: given,
-        options: { ...choice, ...shared(local.options) },
+        options: { ...choice, ...shared(local.options), ...(companions ? { companions } : {}) },
       }),
     },
     platform: await host.platform(),
     source,
     name: local.options.name ?? own,
     pdf: source.size > 8 && (await isPdf(source, signal)),
+    beside,
   }
 }
 

@@ -95,12 +95,34 @@ function rangeOf(value: unknown): readonly [number, number] {
   return [low, high]
 }
 
+/** The names of the fields that are given and were not read. A `null` says nothing. */
+function unread(given: unknown, read: unknown): readonly string[] {
+  if (typeof given !== 'object' || given === null || typeof read !== 'object' || read === null)
+    return []
+  const known = new Map(Object.entries(read))
+  return Object.entries(given).flatMap(([name, value]) =>
+    value === null || value === undefined
+      ? []
+      : known.has(name)
+        ? unread(value, known.get(name))
+        : [name],
+  )
+}
+
 /**
  * Read a citation, or its JSON, without the file it is about. It comes from a file or another
  * program, so every field is checked. Whether it is true only the file can tell.
  */
-export function checkCitation(value: unknown): Citation {
+export const checkCitation = (value: unknown): Citation => readCitation(value).citation
+
+/** The same, with the names of the fields that this version does not know. */
+export function readCitation(value: unknown) {
   const input = parsed(value)
+  const citation = citationOf(input)
+  return { citation, unknown: [...new Set(unread(input, citation))] }
+}
+
+function citationOf(input: unknown): Citation {
   if (typeof input !== 'object' || input === null || Array.isArray(input))
     throw none('A citation is an object.')
   const given = recordValue(input, 'A citation')
@@ -128,6 +150,14 @@ export function checkCitation(value: unknown): Citation {
   const name = optional(file.name, (value) => text(value, 'file.name', mostName))
   const find = optional(given.find, (value) => text(value, 'find', mostText))
   const range = optional(given.range, rangeOf)
+  const picture = selection(given.picture)
+  const { page, ...others } = picture
+  const [extra] = [...Object.keys(others), ...(range ? ['range'] : [])]
+  if (page !== undefined && extra) throw wrong(`a PDF page has no "${extra}"`)
+  const madeBy = text(given.madeBy, 'madeBy', mostName)
+  // A reader sees this name in the answer, so it cannot be any other text.
+  if (!/^purejsimage \d{1,6}\.\d{1,6}\.\d{1,6}(?:-[a-z]{1,8}\.?\d{0,6})?$/u.test(madeBy))
+    throw wrong('"madeBy" must be "purejsimage" and its version')
   return {
     citation: 1,
     file: {
@@ -135,13 +165,13 @@ export function checkCitation(value: unknown): Citation {
       bytes: whole(file.bytes, 'file.bytes', 0, Number.MAX_SAFE_INTEGER),
       sha256: hex(file.sha256, 'file.sha256', 64),
     },
-    picture: selection(given.picture),
+    picture,
     size,
     regions,
     ...(find === undefined ? {} : { find }),
     ...(turn ? { turn } : {}),
     ...(range ? { range } : {}),
     notes: list(given.notes, 'notes', mostNotes).map((note) => text(note, 'notes', mostText)),
-    madeBy: text(given.madeBy, 'madeBy', mostName),
+    madeBy,
   }
 }
