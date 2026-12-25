@@ -4,7 +4,7 @@ import { purejsimage } from '@purejsimage/just-bash'
 import { Bash, OverlayFs } from 'just-bash'
 
 const [root = '.', command = 'purejsimage --help'] = process.argv.slice(2)
-const fs = new OverlayFs({ root })
+const fs = new OverlayFs({ root, maxFileReadSize: 256 * 2 ** 20 })
 const bash = new Bash({ fs, cwd: fs.getMountPoint(), customCommands: [purejsimage()] })
 const { stdout, stderr, exitCode } = await bash.exec(command)
 process.stdout.write(stdout)
