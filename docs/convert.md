@@ -31,10 +31,10 @@ other files that [`inspect`](inspect.md) opens. A chain of [blocks](blocks.md) c
 | `maxPixels` | Pixel limit. |
 | `region` | `{ x, y, width, height }` in pixels of the upright picture. |
 | `frame` | One frame of an animation or one page, from 0. |
-| `background` | Fills transparent parts in every picture format, `contain` borders and missing samples. Use `#ffffff` for white. |
+| `background` | Fills transparent parts in every picture format, `contain` borders and missing samples. `#ffffff` is white. |
 | `range`, `palette` | How [measured values](#measured-values) become colors. |
 | `dataset`, `axes`, `at`, `kind`, `stored`, `channel`, `component` | Image, plane or value of a [file with several](#when-a-file-holds-several-images). |
-| `quality` | 1 to 100. The default is 80 for JPEG and WebP and 72 for AVIF. |
+| `quality` | 1 to 100. Default: 80 for JPEG and WebP, 72 for AVIF. |
 | `lossless` | `true` keeps exact pixels in WebP or AVIF. PNG is always exact. |
 | `maxBytes`, `maxBase64Bytes` | A limit for the file, or for its Base64 text. |
 
@@ -53,11 +53,11 @@ const plane = { at: { shift: 0 }, format: 'png', palette: 'viridis' }
 console.log((await convert('raman.wdf', plane)).recipe.range) // [ 1, 6 ]
 ```
 
-- `range`: black and white, else percentiles 1 and 99. After 0.30.0, DICOM uses its window or
-  palette, except with `range: 'auto'`.
+- `range`: black and white, else percentiles 1 and 99. With version 0.31.0 or newer, DICOM uses
+  its window or palette, except with `range: 'auto'`.
 - `palette`: `grayscale`, `viridis`, `magma`, `inferno` or `plasma`.
 - `tiff` and `cog` keep samples, map position and missing value. `cog` adds tiles and smaller
-  copies. `npy` keeps only the samples.
+  copies. `npy` keeps only samples.
 - Numbers with a scale and an offset become the values they mean. `stored: true` keeps them, and
   `tiff` and `cog` carry the rule.
 - Missing samples are black or `background`. Averages skip them.

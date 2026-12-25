@@ -94,7 +94,7 @@ Chinese characters needed 8 and 10 pixels.
 | --- | --- |
 | A photo that is stored turned | Shown upright. `x` and `y` count pixels of the upright photo. `stored`, or `storedPosition` in the JSON, is the place in the stored rows. |
 | Measured values, such as 16-bit samples | One range for the whole image: the 1st and 99th percentile. It is in `range`, its unit in `unit`, and every part keeps it. |
-| DICOM, after 0.30.0 | The first window or lookup table of the frame, named in `hidden`, or the colors of the palette. `range: 'auto'` ignores them. |
+| DICOM | With version 0.31.0 or newer, the first window or lookup table of the frame, named in `hidden`, or its palette. `range: 'auto'` ignores them. |
 | 8-bit gray | Shown as it is. Values that are close together, such as the numbers of classes, are spread, and `range` says so. |
 | A map with its southern row first | North is on top. `y` still counts rows of the file. |
 | A page more than about 3.5 times as high as wide | Cut into strips next to each other, each with a line in `position`. |
@@ -114,7 +114,7 @@ Except for `store`, the command takes these options as flags, such as `--max-edg
 | Option | Meaning |
 | --- | --- |
 | `for`, `maxEdge`, `maxTokens` | The size of the pictures. |
-| `range` | The values that become black and white. After 0.30.0, `auto` measures them. |
+| `range` | The values that become black and white. With version 0.31.0 or newer, `auto` measures them. |
 | `background` | A color such as `#ffffff` behind transparent parts. |
 | `dataset`, `page`, `at`, `channel`, `frame`, `axes`, `component` | Which image, plane or value to show. |
 | `store: 'disk'` | In code only. Try a temporary file for smaller copies. The default is memory. |
@@ -124,4 +124,4 @@ It can save memory but the system may count cached pages toward process memory. 
 take longer. Browsers need a worker. If storage is unavailable, the copies stay in memory.
 
 The command chooses PNG or JPEG for each picture. `--output NAME.png` sets the format and
-the name. A file that is there and differs is only replaced with `--overwrite`.
+the name. Only `--overwrite` replaces a file that differs.

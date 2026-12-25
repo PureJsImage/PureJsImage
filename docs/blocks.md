@@ -114,8 +114,8 @@ await writeFile('spots.webp', outlined.bytes)
 ```
 
 Colors keep their channels in `file()` and `look()`. Any other image shows its first component in
-gray. Percentiles 1 and 99 of measured samples become black and white, or after 0.30.0 a DICOM
-window. `range: [black, white]` sets them.
+gray. Percentiles 1 and 99 of measured samples become black and white, or with version 0.31.0 or
+newer a DICOM window. `range: [black, white]` sets them.
 
 ## Check a result
 
@@ -218,7 +218,7 @@ A bad file does not stop the run. `failed` has its name, `code` and `message`. I
 ## Use a second image
 
 `calculate`, `match`, `matchColor`, `mask`, `compare` and `objects({ measure })` take another chain, also from
-another file. This measures what JPEG compression changed:
+another file. This measures what JPEG changed:
 
 ```js
 import { convert, openImage } from 'purejsimage'
