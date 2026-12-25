@@ -126,7 +126,13 @@ async function iccSpace(file: File, s: Stream, res: Dict, depth: number): Promis
     // The file can name other colors for this case. If not, the channels say which device it is.
     const issue = 'Damaged or unknown color profile replaced. Check the colors.'
     const name = file.get(s.dict.get('Alternate'))
-    const other = name ? await color(file, name, res, depth + 1) : undefined
+    let other: Space | undefined
+    try {
+      if (name) other = await color(file, name, res, depth + 1)
+    } catch (e) {
+      // The other colors can be damaged too, or name this profile again.
+      if (!(e instanceof ImageError) || file.budget.bytes < 0) throw e
+    }
     if (other?.channels !== channels || other.palette || other.tint)
       return { channels, kind, issue }
     return { ...other, issue }
