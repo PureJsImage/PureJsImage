@@ -1,0 +1,21 @@
+docs/architecture/cite-and-agents.md
+  s_d8739686f3f850::t_9a1f922cd93520 144
+docs/cite.md
+  s_d8739686f3f850::t_7418ca7135999d 64
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3290d73a8d6849fec12508c2e8e0a2739899b823",
+  "prompts": {},
+  "sessions": {
+    "s_d8739686f3f850": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a611-e78e-7940-b511-a69fb77ae6b4",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
