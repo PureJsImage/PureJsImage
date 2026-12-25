@@ -1,0 +1,27 @@
+sandboxes/dev-container/purejsimage/install.sh
+  s_aa06af2361168f::t_07aca8451dae61 7-8,11-13,16,18
+sandboxes/dev-container/purejsimage/purejsimage.sh
+  s_aa06af2361168f::t_6acd27b0a3b74d 5-6,139-146,150-157,165,167,229,239-243
+sandboxes/install.sh
+  s_aa06af2361168f::t_950245bb837d5f 5-6,139-146,150-157,165,167,229,239-243
+scripts/pin-sandboxes.ts
+  s_aa06af2361168f::t_b5729a235ecc8e 22,26-28,34-36
+tests/sandbox-install.test.ts
+  s_aa06af2361168f::t_100ceed0e4e32c 3-4,35-41,53,59-61,133-214,265-305
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2c09f1ca3d693373191046c567dd7a6fd5a6a8d1",
+  "prompts": {},
+  "sessions": {
+    "s_aa06af2361168f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "890c9e25-1dd2-43d9-84cc-6d850ad8c09b",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
