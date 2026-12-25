@@ -47,9 +47,7 @@ export function predefined(name: string): CodeMap | undefined {
       : jis
         ? 'euc-jp'
         : gb
-          ? four
-            ? 'gb18030'
-            : 'gbk'
+          ? 'gb18030'
           : big
             ? 'big5'
             : 'euc-kr'

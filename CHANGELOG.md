@@ -63,6 +63,7 @@ All notable changes to PureJsImage are documented in this file.
 
 - Opening a PNG in a worker in Safari froze now and then, in about 2 of 100 workers. The call that froze was not needed and is
   gone, also where TIFF, Zarr, HDF5, FITS and network data are read.
+- Some symbols of Chinese PDFs had a wrong width or letter in Node.js 22.21, which has an older character table.
 - On [PDF to image and text](https://purejsimage.com/pdf/), Chrome and Safari could not scroll to the left part of a
   page drawn larger.
 - `paper.text()` finds letters that a PDF does not name, for example in Arial or Calibri without a `ToUnicode` table. It uses the

@@ -9,7 +9,8 @@ export function decoder(label: string) {
   }
 }
 
-const encodings = { jp: 'shift_jis', kr: 'euc-kr', sc: 'gbk', tc: 'big5' } as const
+// The Encoding Standard gives gbk the decoder of gb18030. Node.js 22.21 has an older table for gbk.
+const encodings = { jp: 'shift_jis', kr: 'euc-kr', sc: 'gb18030', tc: 'big5' } as const
 export type Language = keyof typeof encodings
 
 /** Older files write the name of a font in the encoding of its language, one byte per character. */
@@ -125,15 +126,15 @@ export function collection(key: string) {
     sequence(8090, 8092, 0xff5b)
     chars[8093] = 0xffe3
   } else if (key === 'GB1') {
-    run('gbk', 96, 189, 0xa1a1)
-    run('gbk', 190, 239, 0xa2b1)
-    run('gbk', 240, 261, 0xa2e5)
-    run('gbk', 262, 573, 0xa3a1)
-    run('gbk', 602, 736, 0xa7a1)
+    run('gb18030', 96, 189, 0xa1a1)
+    run('gb18030', 190, 239, 0xa2b1)
+    run('gb18030', 240, 261, 0xa2e5)
+    run('gb18030', 262, 573, 0xa3a1)
+    run('gb18030', 602, 736, 0xa7a1)
     sequence(738, 813, 0x2500)
     chars.copyWithin(814, 262, 356)
-    run('gbk', 940, 4694, 0xb0a1)
-    run('gbk', 4695, 7702, 0xd8a1)
+    run('gb18030', 940, 4694, 0xb0a1)
+    run('gb18030', 4695, 7702, 0xd8a1)
     chars[573] = 0xfe10
     chars[574] = 0xfe12
     chars[575] = 0xfe11
