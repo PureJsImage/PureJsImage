@@ -51,12 +51,12 @@ export interface TableParts {
   readonly notes: readonly string[]
 }
 
-/** Years beside words are headings. */
 /** Words, or the number at the end of a name, as in "Phase 2". */
 const isMark = ({ text, value }: Cell) => !value || /^\d$/u.test(text)
 /** Whether a line has short names, some with their number behind them in a cell of its own. */
 const isOfNames = ({ cells }: Line) =>
   !cells[0]?.value && cells.every((cell) => isMark(cell) && cell.words.length < 5)
+/** Years beside words are headings. */
 const hasValues = ({ cells }: Line) => {
   const values = cells.filter(({ value }) => value)
   const years = values.length < cells.length && values.every(({ text }) => isYear(text))
@@ -489,7 +489,6 @@ function headingLines(table: Table): Heads {
   return { lines: lines.slice(first, last + 1), first, guess }
 }
 
-/** Whether a lone number is the last line of a heading, as in "Three months ended June" and "30". */
 /** Whether the only numbers of a line are years and those of wrapped names, as in "Phase" over "2". */
 function marksHeading({ cells }: Line, above: readonly Line[], { look: { letters } }: Table) {
   const isEnd = (cell: Cell) =>
@@ -506,6 +505,7 @@ function marksHeading({ cells }: Line, above: readonly Line[], { look: { letters
   return cells.some(isEnd) && cells.every((cell) => !cell.value || isYear(cell.text) || isEnd(cell))
 }
 
+/** Whether a lone number is the last line of a heading, as in "Three months ended June" and "30". */
 function endsHeading({ cells: [only, ...others] }: Line, above: Line | undefined, table: Table) {
   if (!only || others.length || !above || above.cells.some(({ value }) => value)) return false
   const { letters } = table.look
@@ -999,10 +999,6 @@ function sectionOf(table: Table, label: readonly Cell[], body: number): Cell | u
   return
 }
 
-/**
- * Whether a cell that stands alone above the headings names the whole table. It is a heading of some
- * columns when a line under it says so, or when it is centered over the columns with values.
- */
 /** Whether a heading is only a unit, or starts with a small letter and the ones beside it do not. */
 function isRest({ text }: Cell, lines: readonly Line[]) {
   const others = lines
@@ -1060,6 +1056,10 @@ function hasMore(name: Cell, known: readonly Cell[], { lines, letters }: Look) {
   )
 }
 
+/**
+ * Whether a cell that stands alone above the headings names the whole table. It is a heading of some
+ * columns when a line under it says so, or when it is centered over the columns with values.
+ */
 function namesTable(cell: Cell, { lines, columns, numeric, look: { rules, letters } }: Table) {
   const cells = lines.flatMap((line) => (line.cells.length > 1 ? line.cells : []))
   const from = Math.min(...cells.map(({ x }) => x))
