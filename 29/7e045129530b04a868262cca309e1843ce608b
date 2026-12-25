@@ -1,0 +1,53 @@
+docs-astro/public/demo-data/app/cite/fans-citation.json
+  s_aa06af2361168f::t_c10ae4788e8d98 91
+packages/pdf/index.ts
+  s_aa06af2361168f::t_a6a739db4f64fb 157,159-161
+packages/pdf/test/pdf.ts
+  s_aa06af2361168f::t_301448866d7145 108-128
+packages/shared/look-pdf.ts
+  s_aa06af2361168f::t_25793542c00894 287-288
+packages/shared/look-words.ts
+  s_aa06af2361168f::t_c9f02897f75e94 16-17,20-23,27-28,37-39,56-61,74-85,96,98-104
+src/cite/cite.ts
+  s_aa06af2361168f::t_306d175c7afe73 113,180
+src/cite/command.ts
+  s_aa06af2361168f::t_31851e6e33dc7c 94-97,196-197,203
+src/cite/compare.ts
+  s_aa06af2361168f::t_6688de3c7a64de 38-39,49,52-53,102
+src/cite/find.ts
+  s_aa06af2361168f::t_282af7114f52cd 33-35,165,212-213,218-221,224,281-282
+src/cite/match.ts
+  s_aa06af2361168f::t_9c89b65c3a7a2d 32-33,44-45,57-60,201-204,206-207,256,267-268,274-281
+src/cite/notes.ts
+  s_aa06af2361168f::t_6ce0cb1087554e 11,104-105,131
+src/cite/open.ts
+  s_aa06af2361168f::t_dab308eaab4d02 11,137-144,188
+src/cite/page.ts
+  s_aa06af2361168f::t_d23af422ad598d 83
+src/cite/paper.ts
+  s_aa06af2361168f::t_d52d6a3ed6023a 24-25,126-135,212
+src/cite/types.ts
+  s_aa06af2361168f::t_d39d5edc6ff4d7 111-112,117-119
+src/cite/value.ts
+  s_aa06af2361168f::t_b24edca7cda544 40,44-46,61,63-64,68,81,196
+tests/cite-tables.test.ts
+  s_aa06af2361168f::t_9d37470f8fa28c 61-97
+tests/cite.test.ts
+  s_aa06af2361168f::t_48f5f721d54a00 7,121-144
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "297e045129530b04a868262cca309e1843ce608b",
+  "prompts": {},
+  "sessions": {
+    "s_aa06af2361168f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "890c9e25-1dd2-43d9-84cc-6d850ad8c09b",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
