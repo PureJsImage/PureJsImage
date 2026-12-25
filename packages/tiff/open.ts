@@ -1,6 +1,8 @@
 import { type ConvertRecipe, ImageError, openImage } from 'purejsimage'
 import { openTiffDocument } from 'purejsimage/tiff'
 import {
+  checkFile,
+  checkImage,
   type FileInput,
   inspectAll,
   lifetime,
@@ -96,12 +98,14 @@ export async function open(input: FileInput, options: OpenOptions = {}, openPath
     const reader = 'purejsimage/codecs/tiff'
     const photos = await inspectAll(file, { ...options, reader }).catch(() => undefined)
     options.signal?.throwIfAborted()
+    if (photos?.status === 'limit-exceeded') found = photos
     if (!photos?.datasets.length) return {}
     found = photos
     return { reader }
   }
   const ours = document !== undefined || /TIFF/u.test(found.format ?? '')
   if (!ours || !found.datasets.length) throw problemOf(found, 'TIFF', ours)
+  checkFile(found, options.limits)
 
   const images: TiffImage[] = []
   const addresses: Address[] = []
@@ -133,8 +137,11 @@ export async function open(input: FileInput, options: OpenOptions = {}, openPath
 
   function addressOf(image: number, options: object) {
     refuseChoice(options, 'image')
-    const address = addresses[image]
-    if (address) return address
+    const [address, picture] = [addresses[image], images[image]]
+    if (address && picture) {
+      checkImage(picture, shared.limits)
+      return address
+    }
     throw new ImageError(
       'INVALID_INPUT',
       `This TIFF has no image ${image}. Use a number from 0 to ${images.length - 1}.`,

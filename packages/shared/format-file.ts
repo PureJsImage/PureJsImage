@@ -23,11 +23,12 @@ export type Limits = NonNullable<ConvertOptions['limits']>
 export interface OpenOptions {
   /** Ends the opening and every later read of this file. */
   readonly signal?: AbortSignal
+  /** A file or image above one of these gives an error with the code `LIMIT_EXCEEDED`. */
   readonly limits?: Limits
 }
 
 export interface Picture {
-  readonly bytes: Uint8Array
+  readonly bytes: Uint8Array<ArrayBuffer>
   readonly width: number
   readonly height: number
   readonly mimeType: string
@@ -91,6 +92,32 @@ export async function sourceOf(input: FileInput, { signal }: OpenOptions) {
     await inspect(input)
     throw error
   }
+}
+
+const above = (size: string, name: keyof Limits, most: number) =>
+  new ImageError(
+    'LIMIT_EXCEEDED',
+    `This file has ${size}. Raise ${name} (${most}) in "limits", or use a smaller file.`,
+  )
+
+/**
+ * Core reads parts of a TIFF or DICOM and does not hold them to these limits. A caller that sets them
+ * expects an error before the work starts.
+ */
+export function checkFile({ byteLength }: Inspection, { maxInputBytes = Infinity }: Limits = {}) {
+  if (byteLength > maxInputBytes) throw above(`${byteLength} bytes`, 'maxInputBytes', maxInputBytes)
+}
+
+/** The same for one image of the file. `type` is such as `uint16`. */
+export function checkImage(
+  image: Readonly<Record<'width' | 'height' | 'channels', number>> & { readonly type: string },
+  { maxPixels = Infinity, maxDecodedBytes = Infinity }: Limits = {},
+) {
+  const pixels = image.width * image.height
+  if (pixels > maxPixels) throw above(`an image with ${pixels} pixels`, 'maxPixels', maxPixels)
+  const bytes = pixels * image.channels * Math.ceil(Number(/\d+$/u.exec(image.type)?.[0] ?? 8) / 8)
+  if (bytes > maxDecodedBytes)
+    throw above(`an image with ${bytes} decoded bytes`, 'maxDecodedBytes', maxDecodedBytes)
 }
 
 /** Opens a path. Only the entry for Node.js can supply it. */
@@ -186,5 +213,13 @@ export async function pictureOf(
   const result = await convert(input, { format: 'png', ...recipe }, options)
   const { bytes, width, height, mimeType, changes } = result
   const notes = changes.filter(({ code }) => !chosen.has(code)).map(({ message }) => message)
-  return { bytes, width, height, mimeType, notes }
+  return { bytes: ownBytes(bytes), width, height, mimeType, notes }
+}
+
+/** A Blob takes no bytes of a SharedArrayBuffer, and TypeScript asks for the difference. */
+function ownBytes(bytes: Uint8Array) {
+  const { buffer, byteOffset, byteLength } = bytes
+  return buffer instanceof ArrayBuffer
+    ? new Uint8Array(buffer, byteOffset, byteLength)
+    : new Uint8Array(bytes)
 }

@@ -11,6 +11,7 @@ const pages = file('packages/tiff/test/pages.tif')
 const heights = file('tests/fixtures/program-checks/holes.tif')
 const colors = file('tests/fixtures/program-checks/colors.tif')
 const stack = file('tests/fixtures/program-checks/stack.tif')
+const sizes = file('tests/fixtures/datasets/sizes.tif')
 
 async function open(t: TestContext, ...args: Parameters<typeof openTiff>) {
   const tiff = await openTiff(...args)
@@ -109,9 +110,9 @@ test('a stack is one image for each plane', async (t) => {
   )
   const { notes } = await tiff.toImage(8)
   assert.doesNotMatch(notes.join(), /holds one plane/)
-  const sizes = await open(t, file('tests/fixtures/datasets/sizes.tif'))
+  const both = await open(t, sizes)
   assert.deepEqual(
-    sizes.images.map(({ width, height, type }) => [width, height, type]),
+    both.images.map(({ width, height, type }) => [width, height, type]),
     [
       [24, 18, 'uint16'],
       [10, 9, 'uint8'],
@@ -177,6 +178,29 @@ test('errors say what to do', async (t) => {
   await assert.rejects(async () => (await open(t, whole.subarray(0, 900))).toImage(0), {
     code: 'TRUNCATED_INPUT',
   })
+})
+
+test('limits refuse a large file or image before the work', async (t) => {
+  for (const path of [heights, pages])
+    await assert.rejects(openTiff(path, { limits: { maxInputBytes: 100 } }), {
+      code: 'LIMIT_EXCEEDED',
+      message: /maxInputBytes \(100\)/,
+    })
+  // Image 0 of the first file has 600 pixels in color. That of the second has 432 of 16 bits.
+  for (const [path, limits, message] of [
+    [pages, { maxPixels: 599 }, /600 pixels\. Raise maxPixels \(599\)/],
+    [pages, { maxDecodedBytes: 1799 }, /1800 decoded bytes\. Raise maxDecodedBytes \(1799\)/],
+    [sizes, { maxPixels: 431 }, /432 pixels\. Raise maxPixels \(431\)/],
+    [sizes, { maxDecodedBytes: 863 }, /864 decoded bytes\. Raise maxDecodedBytes \(863\)/],
+  ] as const) {
+    const tiff = await open(t, path, { limits })
+    for (const work of [tiff.toImage(0), tiff.values(0)])
+      await assert.rejects(work, { code: 'LIMIT_EXCEEDED', message })
+  }
+  const small = await open(t, sizes, { limits: { maxPixels: 90 } })
+  assert.equal((await small.values(1)).data.length, 90)
+  const exact = await open(t, sizes, { limits: { maxPixels: 432, maxDecodedBytes: 864 } })
+  assert.equal((await exact.values(0)).data.length, 432)
 })
 
 test('a signal and close() end the work', async (t) => {

@@ -95,6 +95,8 @@ A screen shows 256 steps from black to white. A TIFF can hold 65,536 steps, or h
 
 `toImage` takes `format` (`png`, `jpeg`, `webp` or `avif`), `width`, `height`, `region`, `range`, `palette`, `quality`, `maxBytes`, `background`, `signal` and the other fields of [`convert`](https://purejsimage.com/docs/api/convert/) in PureJsImage. Nothing is enlarged.
 
+`openTiff` and `tiffToImages` also take `signal` and `limits`. For uploads, set `limits: { maxInputBytes: 50_000_000, maxPixels: 100_000_000 }`. A larger file does not open, and a larger image gives an error before it is read, also when you ask for a `region`. Without `limits`, large files are read in parts.
+
 ## What works
 
 | Job | |
