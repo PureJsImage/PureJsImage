@@ -564,6 +564,7 @@
     "wasm-vips": "0.0.19"
   },
   "workspaces": [
-    "packages/*"
+    "packages/*",
+    "!packages/shared"
   ]
 }

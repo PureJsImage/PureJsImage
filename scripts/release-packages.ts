@@ -77,7 +77,7 @@ const temporary = mkdtempSync(join(tmpdir(), 'release-packages-'))
 const ready: { pkg: Package; isNew: boolean }[] = []
 const unfinished: string[] = []
 try {
-  for (const pkg of [core, ...globSync('packages/*/package.json').sort().map(read)]) {
+  for (const pkg of [core, ...globSync('packages/!(shared)/package.json').sort().map(read)]) {
     const latest = await published(pkg.name)
     const say = (words: string) => console.log(`${pkg.name} ${pkg.version}: ${words}`)
     if (latest !== pkg.version) {
