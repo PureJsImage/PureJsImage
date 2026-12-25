@@ -1,0 +1,49 @@
+browser-tests/site/cite.spec.ts
+  s_aa06af2361168f::t_20cd77d408489e 128-149
+docs-astro/src/scripts/cite/main.ts
+  s_aa06af2361168f::t_b974762992eb3d 79-80,347-351,491-507,632,683
+src/cite/check.ts
+  s_aa06af2361168f::t_5ca43f48988d20 98-111,116-119,121-125,153-160,168,175
+src/cite/choose.ts
+  s_aa06af2361168f::t_e66c2f362c3ab4 1,9,11
+src/cite/command.ts
+  s_aa06af2361168f::t_254d26dbfe78ee 269-272,276,278-283,285-286,299-300
+src/cite/compare.ts
+  s_aa06af2361168f::t_1baaf43feb2caf 56-57,106-117,127,130-133,139,143,146,168,170-172
+src/cite/host.ts
+  s_aa06af2361168f::t_b81619c2422eea 5,21-22,36-62,82-83,90,97
+src/cite/image.ts
+  s_aa06af2361168f::t_09eace9aaec879 6,19-20,32,74-78,84,88
+src/cite/notes.ts
+  s_aa06af2361168f::t_7e8bba22618b7f 26-28,33-37,44-45
+src/cite/open.ts
+  s_aa06af2361168f::t_fc699de6cb17c5 5-6,29-34,39,48,128,145-148,152,202,218,228-229,254,267-272,276
+src/cite/page.ts
+  s_aa06af2361168f::t_c3d2ee604a401a 19,85,88-90,104
+src/cli/answer.ts
+  s_aa06af2361168f::t_ecce103c19ebdf 4,30,52-55,57-60
+src/cli/escaped.ts
+  s_aa06af2361168f::t_5ef6eabed99b23 1-8
+src/cli/help.ts
+  s_aa06af2361168f::t_ad19debac9a642 78
+tests/cite-command.test.ts
+  s_aa06af2361168f::t_21061a9d1d509e 87-125
+tests/cite.test.ts
+  s_aa06af2361168f::t_3e9589ec02c5e0 1-3,6-12,138,147-148,156-294,296-330,337,339-340,343-348
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4f6a98a2f9b83fc63fbe6d3ef7f41e3951ece19e",
+  "prompts": {},
+  "sessions": {
+    "s_aa06af2361168f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "890c9e25-1dd2-43d9-84cc-6d850ad8c09b",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
