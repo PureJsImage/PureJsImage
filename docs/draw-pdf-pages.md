@@ -152,8 +152,9 @@ and height. The upper limit is 160 million pixels. These limits apply to support
 as JPEG. JPEG 2000 pictures of this size are left out, with a note.
 
 Each draw can use 600 million drawing steps. A step is a small piece of work, such as one pixel of
-a transparent layer. The limit stops a hostile file after several seconds. It lets dense maps through.
-When a page reaches it, the error names the limit. Try a smaller region or scale first. A smaller
+a transparent layer. The limit stops a hostile file and lets dense maps through. Such a file usually
+stops after 3 to 20 seconds. With many layers of blended pictures it can take 40 seconds or more.
+When a page reaches the limit, the error names it. Try a smaller region or scale first. A smaller
 region still needs all the instructions of the page. For a file you trust, raise the limits:
 
 ```js
