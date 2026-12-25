@@ -509,9 +509,6 @@
     },
     "image-js": {
       "skia-canvas": "0.0.0"
-    },
-    "@purejsimage/just-bash": {
-      "purejsimage": "0.30.0"
     }
   },
   "devDependencies": {

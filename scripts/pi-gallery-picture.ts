@@ -3,19 +3,19 @@
 // The model is a stand-in that makes one fixed call. Everything below the call is what Pi sent back to it.
 import { execFile } from 'node:child_process'
 import { once } from 'node:events'
-import { copyFile, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { promisify } from 'node:util'
 import { chromium } from '@playwright/test'
-import host from '../node_modules/@earendil-works/pi-coding-agent/package.json' with {
-  type: 'json',
-}
 
 const question = 'What is in nuclei.tif?'
 const call = { path: 'nuclei.tif' }
 const cli = resolve('node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js')
+// Read and not imported: an install without the workspaces does not have Pi, and must pass typecheck.
+const manifest = await readFile('node_modules/@earendil-works/pi-coding-agent/package.json', 'utf8')
+const version = /"version": "([^"]+)"/u.exec(manifest)?.[1]
 
 interface Part {
   readonly type: string
@@ -116,6 +116,6 @@ await page.setContent(`<!doctype html><style>
   .split('\n')
   .map((line) => `<p>${escaped(line)}</p>`)
   .join('')}</div><figure><img src="${picture}"></figure>
-<footer>What the tool sends to the model, recorded with Pi ${host.version}. A test script made the call. Image: BBBC039, CC0.</footer>`)
+<footer>What the tool sends to the model, recorded with Pi ${version}. A test script made the call. Image: BBBC039, CC0.</footer>`)
 await page.screenshot({ path: 'docs-astro/public/assets/pi-gallery.png' })
 await browser.close()

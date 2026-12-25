@@ -1,8 +1,8 @@
 // node scripts/pin-sandboxes.ts 0.31.0
 // Run this after npm has the version. It writes the version and its hash into the files for
 // sandbox hosts and their guide. A hash exists only after publishing, so release:prepare cannot.
-import { globSync, readFileSync, statSync, writeFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { globSync, readFileSync, writeFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
 
 process.chdir(resolve(import.meta.dirname, '..'))
 const [version = '', ...extra] = process.argv.slice(2)
@@ -27,8 +27,10 @@ const changes = [
   [old[2], hash],
   [hex(old[2]), hex(hash)],
 ] as const
-for (const path of [...globSync('sandboxes/**/*'), 'docs/offline-install.md']) {
-  if (!statSync(path).isFile()) continue
+const files = globSync('sandboxes/**/*', { withFileTypes: true })
+  .filter((entry) => entry.isFile())
+  .map((entry) => join(entry.parentPath, entry.name))
+for (const path of [...files, 'docs/offline-install.md']) {
   const text = readFileSync(path, 'utf8')
   const next = changes.reduce((all, [from, to]) => all.replaceAll(from, to), text)
   if (next === text) continue

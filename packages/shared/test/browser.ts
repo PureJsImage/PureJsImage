@@ -15,6 +15,9 @@ export async function pixelHash(bytes: Uint8Array) {
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('')
 }
 
+/** The bundle in the page. */
+declare const example: { run(file: File): unknown }
+
 /** Bundle a module that exports `run(file)` for browsers and call it in Chrome. */
 export async function inBrowser(
   t: TestContext,
@@ -47,8 +50,11 @@ export async function inBrowser(
   )
   await page.goto('http://localhost/')
   await page.addScriptTag({ content: outputFiles[0]?.text ?? '' })
-  const base64 = Buffer.from(bytes).toString('base64')
   return page.evaluate(
-    `fetch('data:;base64,${base64}').then((data) => data.blob()).then((blob) => example.run(new File([blob], ${JSON.stringify(name)})))`,
+    async ({ url, name }) => {
+      const data = await fetch(url)
+      return example.run(new File([await data.blob()], name))
+    },
+    { url: `data:;base64,${Buffer.from(bytes).toString('base64')}`, name },
   )
 }

@@ -187,7 +187,7 @@
   "package": {
     "name": "purejsimage",
     "version": "0.31.0",
-    "unpackedPackageBytes": 23616138,
+    "unpackedPackageBytes": 23616121,
     "productionPackageCount": 1
   },
   "schemaVersion": 3,
@@ -1772,7 +1772,7 @@
       "minifiedJsBytes": 23583,
       "name": "Commands for another shell, initial chunk",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 7869
+      "brotliBytes": 7867
     },
     {
       "category": "purejsimage-entry",

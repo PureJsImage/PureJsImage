@@ -98,10 +98,9 @@ export and the command line of the core run the same code in `src/view/command.t
 `src/command/host.ts` opens files that a shell gives. A new flag in one of these commands reaches the package with the next core.
 A new command needs a line in `src/command/help.ts`.
 
-`purejsimage/command` comes with core 0.31.0. Until npm has that version, three things stand in for it:
-`packages/just-bash/test/local-core.ts` runs the tests on the core of this repository, `paths` in the `tsconfig.json` of the
-package does the same for types, and `overrides` in the root `package.json` lets `npm ci` install 0.30.0. The check runs only the
-local core and says so. Remove these three when 0.31.0 is on npm.
+`purejsimage/command` comes with core 0.31.0. Until npm has that version, the entry
+`packages/just-bash/node_modules/purejsimage` in `package-lock.json` links the package to the core of this repository, and the check
+runs only the local core and says so. When 0.31.0 is on npm, remove the entry and run `npm install`.
 
 Measured on December 24, 2026 with just-bash 3.6.5 and local core, while other programs used the computer (middle of three runs):
 

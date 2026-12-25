@@ -25,6 +25,12 @@ const systemPath = (process.env.PATH ?? '')
   .filter((folder) => !folder.includes('node_modules'))
   .join(delimiter)
 
+const onPath = (tool: string) =>
+  systemPath
+    .split(delimiter)
+    .map((folder) => join(folder, tool))
+    .find((path) => existsSync(path)) ?? ''
+
 /** Run a command without a network. HOME and npm see only the temporary folder. */
 function run(command: string, args: readonly string[], path = systemPath, cwd = root) {
   const { status, stdout, stderr } = spawnSync(command, args, {
@@ -131,8 +137,7 @@ describe.skipIf(process.platform === 'win32')('sandboxes/install.sh', () => {
   it('names the Node.js version that is too old, or missing', async () => {
     const tools = file('tools')
     await mkdir(tools)
-    for (const tool of ['cat', 'id', 'sh'])
-      await symlink(run('sh', ['-c', `command -v ${tool}`]).stdout.trim(), join(tools, tool))
+    for (const tool of ['cat', 'id', 'sh']) await symlink(onPath(tool), join(tools, tool))
     const missing = run(join(tools, 'sh'), [script], tools)
     expect(missing).toMatchObject({ status: 1 })
     expect(missing.stderr).toContain('There is no node command on the PATH')

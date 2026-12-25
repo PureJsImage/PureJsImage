@@ -49,7 +49,7 @@ function contents(tarball: string, folder: string) {
 
 /** The version that npm has as latest, or nothing for a new package. */
 async function published(name: string) {
-  const response = await fetch(`https://registry.npmjs.org/${name.replace('/', '%2f')}/latest`)
+  const response = await fetch(`https://registry.npmjs.org/${encodeURIComponent(name)}/latest`)
   if (response.status === 404) return
   if (!response.ok) throw new Error(`npm answered ${response.status} for ${name}`)
   const value: unknown = await response.json()

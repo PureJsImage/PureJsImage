@@ -49,10 +49,7 @@ type Values = ReturnType<typeof argumentsOf>['values']
 
 /** Words of a question in a file name. */
 const slug = (text: string) =>
-  text
-    .replace(/[^\p{L}\p{N}.]+/gu, '-')
-    .replace(/^[-.]+|[-.]+$/gu, '')
-    .slice(0, 40)
+  (text.match(/[\p{L}\p{N}]+(?:\.[\p{L}\p{N}]+)*/gu) ?? []).join('-').slice(0, 40)
 
 /** `report-cite-p5-23.4-fan-a`: the same question always gives the same name. */
 function stemOf(file: string, values: Values) {

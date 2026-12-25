@@ -102,8 +102,8 @@ async function inspect(port: number) {
   const events = new Map<string, () => void>()
   socket.onmessage = ({ data }) => {
     const { id, method, result } = JSON.parse(data)
-    if (id) answers.get(id)?.(result)
-    else events.get(method)?.()
+    const run = id ? answers.get(id) : events.get(method)
+    if (typeof run === 'function') run(result)
   }
   return {
     on: (method: string, run: () => void) => events.set(method, run),

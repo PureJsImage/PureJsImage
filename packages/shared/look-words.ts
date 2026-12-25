@@ -42,7 +42,7 @@ export function wordsPattern(find: string) {
       before !== ' '
     )
       source += ' ?'
-    source += letter === ' ' ? ' ?' : letter.replace(/[\\^$.*+?()[\]{}|/]/u, '\\$&')
+    source += letter === ' ' ? ' ?' : letter.replace(/[\\^$.*+?()[\]{}|/]/gu, '\\$&')
   }
   const start = /^\d/u.test(source) ? '(?<!\\d|\\d[.,])' : ''
   const end = /\d$/u.test(source) ? '(?!\\d|[.,]\\d)' : ''

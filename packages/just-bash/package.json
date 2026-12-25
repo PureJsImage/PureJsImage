@@ -58,8 +58,8 @@
     "build": "tsc -p tsconfig.build.json",
     "prepack": "npm run build",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "node --import ./test/local-core.ts --test test/*.ts",
-    "example": "node --import ./test/local-core.ts examples/shell.ts"
+    "test": "node --test test/*.ts",
+    "example": "node examples/shell.ts"
   },
   "dependencies": {
     "purejsimage": ">=0.31.0 <1.0.0"

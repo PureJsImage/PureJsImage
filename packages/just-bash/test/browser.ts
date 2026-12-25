@@ -1,12 +1,9 @@
 import assert from 'node:assert/strict'
 import { isBuiltin } from 'node:module'
 import { test } from 'node:test'
-import { fileURLToPath } from 'node:url'
 import { chromium } from '@playwright/test'
 import { build } from 'esbuild'
 import { fixture, pdf } from './files.ts'
-
-const root = fileURLToPath(new URL('../../../', import.meta.url))
 
 test('the command works in Chrome with the browser entry of just-bash', async (t) => {
   const { outputFiles, metafile } = await build({
@@ -39,16 +36,6 @@ test('the command works in Chrome with the browser entry of just-bash', async (t
           build.onLoad({ filter: /./, namespace: 'empty' }, () => ({
             contents: 'module.exports = {}',
           }))
-        },
-      },
-      {
-        name: 'local core, see local-core.ts',
-        setup(build) {
-          build.onResolve({ filter: /^purejsimage(?:\/|$)/ }, ({ path, kind, pluginData }) =>
-            pluginData === 'local'
-              ? undefined
-              : build.resolve(path, { kind, resolveDir: root, pluginData: 'local' }),
-          )
         },
       },
     ],
