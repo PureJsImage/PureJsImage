@@ -1,0 +1,29 @@
+src/pdf-pages/program.ts
+  s_aa06af2361168f::t_76e668ed5d46b0 568
+src/readers/pdf/colors.ts
+  s_aa06af2361168f::t_f4a33f910df897 351-370
+src/readers/pdf/file.ts
+  s_aa06af2361168f::t_6b6967c6c13ae0 405,450-451,495
+src/readers/pdf/pixels.ts
+  s_aa06af2361168f::t_60962205a9107d 11,201,209,211-212,225,238-246,271,277,290
+src/readers/pdf/rows.ts
+  s_aa06af2361168f::t_77e7b44a74e8be 3,73-74,105-107,120,122-123,125,127,131-148,161-164
+tests/pdf-page-damage.test.ts
+  s_aa06af2361168f::t_143c315deaf2fb 1,287-356
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "437546c64fe49e2427d12cb5b6114427391db7e6",
+  "prompts": {},
+  "sessions": {
+    "s_aa06af2361168f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "890c9e25-1dd2-43d9-84cc-6d850ad8c09b",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
