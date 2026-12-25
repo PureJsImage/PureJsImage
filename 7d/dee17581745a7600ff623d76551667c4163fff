@@ -1,0 +1,23 @@
+src/pdf-pages/program.ts
+  s_aa06af2361168f::t_89a64e9bac387d 360-362,368-370,979-981
+src/readers/pdf/colors.ts
+  s_aa06af2361168f::t_5f1a347696e0c6 129-135
+tests/pdf-page-damage.test.ts
+  s_aa06af2361168f::t_80a412be0af5e3 29,56-72,242-286
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7ddee17581745a7600ff623d76551667c4163fff",
+  "prompts": {},
+  "sessions": {
+    "s_aa06af2361168f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "890c9e25-1dd2-43d9-84cc-6d850ad8c09b",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
