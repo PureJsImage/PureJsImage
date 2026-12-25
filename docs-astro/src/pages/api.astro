@@ -582,7 +582,7 @@ try {
           <ul>
             <li>Transfer syntaxes include native uncompressed Implicit or Explicit VR Little Endian, Encapsulated Uncompressed Explicit VR Little Endian, RLE Lossless, JPEG Baseline 8-bit, JPEG Lossless Process 14 Selection Value 1, JPEG 2000 and HTJ2K. Color can be RGB, YBR_FULL, YBR_FULL_422, YBR_RCT or YBR_ICT, as the syntax permits.</li>
             <li>Samples can be signed or unsigned, with 8-bit or 16-bit allocation as the syntax permits. The reader normalizes 12-bit values in 16-bit storage and can select frames in homogeneous multi-frame files.</li>
-            <li>Pixel Spacing, linear rescale slope and intercept, and Window Center/Width are metadata. Stored samples are not rescaled, windowed or inverted. After 0.30.0, <code>convert</code>, <code>openView</code> and <code>preview</code> use the window, the lookup tables and the color palette of the file.</li>
+            <li>Pixel Spacing, linear rescale slope and intercept, and Window Center/Width are metadata. Stored samples are not rescaled, windowed or inverted. With version 0.31.0 or newer, <code>convert</code>, <code>openView</code> and <code>preview</code> use the window, the lookup tables and the color palette of the file.</li>
             <li>Unsupported cases include other JPEG Lossless selection values, JPEG-LS, JPEG with 12 bits, big endian files, 32-bit samples, DICOMweb and series discovery.</li>
           </ul>
           <h3>Electron microscopy</h3>

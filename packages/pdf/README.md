@@ -136,7 +136,7 @@ Vite, webpack and esbuild load the parts for drawing when you first use them.
 
 ## Sources for an answer
 
-An AI agent that quotes a document can store the exact place with it. `purejsimage/cite` makes such a citation and opens it again later. It needs a PureJsImage version after 0.30.0.
+An AI agent that quotes a document can store the exact place with it. `purejsimage/cite` makes such a citation and opens it again later. It needs PureJsImage 0.31.0 or newer.
 
 ```js
 import { cite } from 'purejsimage/cite'

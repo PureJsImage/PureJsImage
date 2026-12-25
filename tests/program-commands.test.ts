@@ -14,7 +14,9 @@ import { commandHelp, commandList, commandOf, runsProgram } from '../src/cli/hel
 import { convertCommand } from '../src/convert/cli.ts'
 import { selectionCommand } from '../src/inspect/action-cli.ts'
 import { scanCommand } from '../src/inspect/scan-cli.ts'
+import { viewCommand } from '../src/view/cli.ts'
 import { twoPages } from './helpers/pdf.ts'
+import { pageFile } from './helpers/pdf-page.ts'
 import { pixels } from './helpers/second-image.ts'
 
 const { signal } = new AbortController()
@@ -122,6 +124,34 @@ describe('commands for programs', () => {
     })
     const each = await run('cells.json', at('bands.hdr'), '--each', 'channel', '--channel', '0')
     expect(each).toMatchObject({ rowCount: 6 })
+  })
+
+  it('takes every limit from a file, also the one for drawing a page', async () => {
+    const limits = ['--limits', at('limits.json')]
+    const set = (values: object) => writeFile(at('limits.json'), JSON.stringify(values))
+    await writeFile(at('drawn.pdf'), pageFile('10 10 m 10 90 90 90 90 10 c h f'))
+    let made = 0
+    const picture = () => at(`limits-${made++}.png`)
+    const view = () =>
+      viewCommand([at('drawn.pdf'), '--page', '1', '--output', picture(), ...limits], signal)
+    const commands = {
+      view,
+      look: () => lookCommand([at('gray.json'), at('two.pgm'), picture(), ...limits], signal),
+      run: () => run('cells.json', at('two.pgm'), ...limits),
+    }
+    for (const [name, command] of Object.entries(commands)) {
+      for (const enough of [
+        { maxInputBytes: 100_000_000 },
+        { maxPageSteps: 2_000_000_000, maxWorkingBytes: 536_870_912 },
+      ]) {
+        await set(enough)
+        expect(await command(), name).toMatchObject({ schemaVersion: 1 })
+      }
+      await set({ maxSteps: 1 })
+      await expect(command(), name).rejects.toThrow('Unknown limit "maxSteps"')
+    }
+    await set({ maxPageSteps: 1 })
+    await expect(view()).rejects.toThrow('work limit of 1 drawing steps')
   })
 
   it('takes a page of a PDF in place of the figure in the program', async () => {

@@ -102,9 +102,9 @@ Some files have a name written into the picture itself, often in ultrasound. The
 | --- | --- |
 | Gray frames of CT, MR, X-ray, PET and others, with 8 or 16 bits | Yes |
 | Uncompressed, RLE, JPEG with 8 bits, JPEG Lossless (1.2.840.10008.1.2.4.70), JPEG 2000 and HTJ2K | Yes |
-| Color frames, such as most ultrasound: `RGB`, `YBR_FULL`, `YBR_FULL_422`, `YBR_ICT` and `YBR_RCT` with 8 bits, and `RGB` with 16 | Yes, with a PureJsImage newer than 0.30.0 |
-| `PALETTE COLOR`, with the colors of the file | Yes, with a PureJsImage newer than 0.30.0 |
-| A window of its own for each frame, a `SIGMOID` curve, a lookup table for the window (VOI LUT) | Yes, with a PureJsImage newer than 0.30.0 |
+| Color frames, such as most ultrasound: `RGB`, `YBR_FULL`, `YBR_FULL_422`, `YBR_ICT` and `YBR_RCT` with 8 bits, and `RGB` with 16 | Yes, with PureJsImage 0.31.0 or newer |
+| `PALETTE COLOR`, with the colors of the file | Yes, with PureJsImage 0.31.0 or newer |
+| A window of its own for each frame, a `SIGMOID` curve, a lookup table for the window (VOI LUT) | Yes, with PureJsImage 0.31.0 or newer |
 | JPEG-LS, JPEG with 12 bits, deflated and big endian files | No |
 | Values with 32 bits, such as a radiotherapy dose | No |
 | Many files as one volume | No. [PureJsImage](https://purejsimage.com/scientific-formats/) can join slices of a series. |

@@ -76,8 +76,8 @@ holds both places. Show them to the person who asked. Do not pick one.
 In a terminal:
 
 ```sh
-npx purejsimage cite fans-1.pdf --find 23.4 --near 'fan A high power' --max-tokens 400 --output citation.png
-npx purejsimage cite citation.json fans-2.pdf
+npx purejsimage cite fans-1.pdf --find 23.4 --near 'fan A high power' --max-tokens 400 --output fan-a.png
+npx purejsimage cite fan-a.json fans-2.pdf
 ```
 
 ## Check a citation in your own page
