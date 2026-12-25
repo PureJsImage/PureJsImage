@@ -1,0 +1,21 @@
+docs-astro/src/scripts/cite/words.ts
+  s_aa06af2361168f::t_f9c45c6aa0aba8 92-94
+docs/cite.md
+  s_aa06af2361168f::t_61d55901484d01 59,132,136-140
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "17e42c33013ef73a2963f8b7000550f74a6fed0c",
+  "prompts": {},
+  "sessions": {
+    "s_aa06af2361168f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "890c9e25-1dd2-43d9-84cc-6d850ad8c09b",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
