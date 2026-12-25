@@ -3,6 +3,6 @@
   "private": true,
   "type": "module",
   "devDependencies": {
-    "purejsimage": "0.30.0"
+    "purejsimage": "0.31.0"
   }
 }

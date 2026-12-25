@@ -8,7 +8,7 @@
   "options": {
     "version": {
       "type": "string",
-      "default": "0.30.0",
+      "default": "0.31.0",
       "description": "A version of purejsimage on npm. Another version than the default needs integrity."
     },
     "integrity": {

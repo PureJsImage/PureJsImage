@@ -32,7 +32,7 @@ console.log(bytes.byteLength, pixels.data.byteLength)`
 ---
 <SiteLayout
   title="Upgrade PureJsImage from 0.17.0 in Cloudflare Workers"
-  description="Upgrade a Cloudflare Worker from PureJsImage 0.17.0. Test JPEG previews under 100,000 bytes, check pixels and see what changed up to 0.30.0."
+  description="Upgrade a Cloudflare Worker from PureJsImage 0.17.0. Test JPEG previews under 100,000 bytes, check pixels and see what changed up to 0.31.0."
   canonical="https://purejsimage.com/guides/upgrade-from-0-17/"
   current="guides/"
 >
@@ -57,7 +57,7 @@ console.log(bytes.byteLength, pixels.data.byteLength)`
       <article class="content">
         <section class="quick-answer" aria-labelledby="quick-answer-title">
           <h2 id="quick-answer-title">Quick Answer</h2>
-          <p>Keep your <code>purejsimage/browser</code> and <code>purejsimage/codecs/jpeg</code> imports. <a href="#upgrade">Update the package</a> and replay your uploads at the same quality first. If file size matters more than a fixed quality setting, <a href="#limit">use <code>encodeToSize()</code></a> to try lower settings within a byte limit. We checked this guide with version 0.30.0. Expect <a href="#jpeg">slightly different JPEG bytes</a>.</p>
+          <p>Keep your <code>purejsimage/browser</code> and <code>purejsimage/codecs/jpeg</code> imports. <a href="#upgrade">Update the package</a> and replay your uploads at the same quality first. If file size matters more than a fixed quality setting, <a href="#limit">use <code>encodeToSize()</code></a> to try lower settings within a byte limit. We checked this guide with version 0.31.0. Expect <a href="#jpeg">slightly different JPEG bytes</a>.</p>
         </section>
 
         <section id="upgrade">
@@ -68,7 +68,7 @@ console.log(bytes.byteLength, pixels.data.byteLength)`
 
         <section id="limit">
           <h2>Fit a JPEG preview into 100,000 bytes</h2>
-          <p>At quality 80, versions 0.17.0 and 0.21.0 produced the same 130,953-byte JPEG from our <a href="/assets/readme/whole-slide-viewer.jpg">sample photo</a>. With <a href="/api/#encode-to-size">encodeToSize()</a> in 0.21.0, the Worker returned 99,506 bytes at quality 67 with the same 960 × 592 dimensions. Version 0.30.0 returned 130,803 bytes at quality 80, and 99,549 bytes at quality 67 with the limit.</p>
+          <p>At quality 80, versions 0.17.0 and 0.21.0 produced the same 130,953-byte JPEG from our <a href="/assets/readme/whole-slide-viewer.jpg">sample photo</a>. With <a href="/api/#encode-to-size">encodeToSize()</a> in 0.21.0, the Worker returned 99,506 bytes at quality 67 with the same 960 × 592 dimensions. Version 0.31.0 returned 130,803 bytes at quality 80, and 99,549 bytes at quality 67 with the limit.</p>
           <p>Copy both files below to try the size limit. Send the JPEG as the POST body with <code>Content-Type: image/jpeg</code>. The handler counts incoming bytes up to 2,000,000 and allows up to 12 million source pixels. It applies <a href="/api/#auto-orient">EXIF orientation</a> and fits the result inside 960 × 960 without enlarging small images.</p>
           <RecipeCode id="upgrade-worker" label="worker.ts" code={worker} />
           <details>
@@ -81,12 +81,12 @@ console.log(bytes.byteLength, pixels.data.byteLength)`
         </section>
 
         <section id="test">
-          <h2>Compare 0.17.0, 0.21.0 and 0.30.0</h2>
-          <p>Start in an empty directory with Git and Node.js 24. The <a href="https://github.com/PureJsImage/PureJsImage/tree/main/examples/worker-upgrade">example project</a> uses 0.30.0 and keeps 0.17.0 and 0.21.0 as npm aliases for this comparison. The tests send the same requests to each version in <a href="https://developers.cloudflare.com/workers/testing/miniflare/">Miniflare</a>. No Cloudflare account or deployment is needed.</p>
+          <h2>Compare 0.17.0, 0.21.0 and 0.31.0</h2>
+          <p>Start in an empty directory with Git and Node.js 24. The <a href="https://github.com/PureJsImage/PureJsImage/tree/main/examples/worker-upgrade">example project</a> uses 0.31.0 and keeps 0.17.0 and 0.21.0 as npm aliases for this comparison. The tests send the same requests to each version in <a href="https://developers.cloudflare.com/workers/testing/miniflare/">Miniflare</a>. No Cloudflare account or deployment is needed.</p>
           <RecipeCode id="upgrade-setup" label="Terminal" code={setup} />
-          <p>The 0.17.0 handler encodes once at quality 80 and rejects results over 100,000 bytes. The handler for 0.21.0 and 0.30.0 can lower quality to stay within that limit. These are the local results, including the file sizes before rejection.</p>
+          <p>The 0.17.0 handler encodes once at quality 80 and rejects results over 100,000 bytes. The handler for 0.21.0 and 0.31.0 can lower quality to stay within that limit. These are the local results, including the file sizes before rejection.</p>
           <div class="table-wrap"><table>
-            <thead><tr><th scope="col">JPEG input</th><th scope="col">Preview</th><th scope="col">0.17.0 fixed quality</th><th scope="col">0.21.0 size limit</th><th scope="col">0.30.0 size limit</th></tr></thead>
+            <thead><tr><th scope="col">JPEG input</th><th scope="col">Preview</th><th scope="col">0.17.0 fixed quality</th><th scope="col">0.21.0 size limit</th><th scope="col">0.31.0 size limit</th></tr></thead>
             <tbody>
               <tr><td><a href="/assets/readme/whole-slide-viewer.jpg">Sample photo</a></td><td>960 × 592</td><td>130,953 bytes, HTTP 413</td><td>99,506 bytes at quality 67</td><td>99,549 bytes at quality 67</td></tr>
               <tr><td>Progressive copy at 4000 × 3000</td><td>960 × 720</td><td>155,602 bytes, HTTP 413</td><td>99,916 bytes at quality 54</td><td>99,095 bytes at quality 55</td></tr>
@@ -100,13 +100,13 @@ console.log(bytes.byteLength, pixels.data.byteLength)`
           <h2>Check the decoded preview</h2>
           <p>After <code>npm test</code>, save this file next to the example’s <code>package.json</code> and run <code>node verify.ts</code>. It opens the preview under the output limits and checks the <a href="/api/#to-raw">raw RGBA layout</a>.</p>
           <RecipeCode id="upgrade-verify" label="verify.ts" code={verify} />
-          <p>With 0.30.0 the sample prints <code>99549 2273280</code>. Each of the 592 rows needs 3,840 bytes for red, green, blue and alpha. Keep this check in your tests because <a href="/raw-pixels/">toRaw()</a> allocates the full pixel buffer.</p>
+          <p>With 0.31.0 the sample prints <code>99549 2273280</code>. Each of the 592 rows needs 3,840 bytes for red, green, blue and alpha. Keep this check in your tests because <a href="/raw-pixels/">toRaw()</a> allocates the full pixel buffer.</p>
         </section>
 
         <section id="memory">
           <h2>Measure memory separately</h2>
-          <p>Run <code>npm run memory</code> in the example directory. It resizes the 4000 × 3000 progressive JPEG to 960 × 720 at quality 80 in three fresh Node.js processes per version. Versions 0.17.0 and 0.21.0 wrote the same 155,602 bytes. Version 0.30.0 wrote 152,851.</p>
-          <p>On Linux x64 with Node.js 24.22.1, median peak process memory (RSS) was <strong>134.2 MiB with 0.17.0</strong>, <strong>115.7 MiB with 0.21.0</strong> and <strong>109.3 MiB with 0.30.0</strong>. These figures include Node.js and exclude Miniflare and the quality search. Progressive JPEGs retain coefficients between scans. Test rotated images separately because a quarter turn needs storage to reorder pixels.</p>
+          <p>Run <code>npm run memory</code> in the example directory. It resizes the 4000 × 3000 progressive JPEG to 960 × 720 at quality 80 in three fresh Node.js processes per version. Versions 0.17.0 and 0.21.0 wrote the same 155,602 bytes. Version 0.31.0 wrote 152,851.</p>
+          <p>On Linux x64 with Node.js 24.22.1, median peak process memory (RSS) was <strong>134.3 MiB with 0.17.0</strong>, <strong>117.7 MiB with 0.21.0</strong> and <strong>108.2 MiB with 0.31.0</strong>. These figures include Node.js and exclude Miniflare and the quality search. Progressive JPEGs retain coefficients between scans. Test rotated images separately because a quarter turn needs storage to reorder pixels.</p>
           <p>Cloudflare’s <a href="https://developers.cloudflare.com/workers/platform/limits/#memory">128 MB memory limit</a> applies to an isolate, which may serve several requests at once. Test your largest accepted uploads together in your target environment. The size search can cache up to 8 MiB of downscaled samples. Set <code>maxCacheBytes: 0</code> to disable reuse if memory is tight and measure the extra CPU time.</p>
         </section>
 
@@ -132,7 +132,7 @@ console.log(bytes.byteLength, pixels.data.byteLength)`
         </section>
         <section id="checkout">
           <h2>Can you remove a local codec patch?</h2>
-          <p>Compare your patched decoder with <a href="https://github.com/PureJsImage/PureJsImage/tree/main/examples/worker-upgrade">the published 0.30.0 package</a> on the same uploads. If you import a local copy, switch those imports to the npm package in your test branch first.</p>
+          <p>Compare your patched decoder with <a href="https://github.com/PureJsImage/PureJsImage/tree/main/examples/worker-upgrade">the published 0.31.0 package</a> on the same uploads. If you import a local copy, switch those imports to the npm package in your test branch first.</p>
           <p>Copy the <code>examples/worker-upgrade</code> folder into an empty directory. With Node.js 24, run <code>npm install</code> and <code>npm run test:migration</code> there. These tests use the npm package and need no Cloudflare account.</p>
           <ul>
             <li><strong>Progressive JPEG.</strong> The test rotates an 8000 × 6000 image to give a 1500 × 2000 preview. The plan needs 68,918,932 bytes, so it fits an 80 MiB working budget and fails at 16 MiB. Version 0.22.0 needed 41,529,720 bytes for this photo. Newer versions can decode 4:2:0 JPEGs at twice the size to keep more color detail. A separate case checks an embedded ICC profile.</li>

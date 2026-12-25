@@ -8,7 +8,7 @@ need too much memory. The Worker refuses them with HTTP 413.
 
 - You need the Workers Paid plan. A page took 0.2 to 4.3 s of CPU time, and the Free plan allows 10 ms.
 - Draw one page at a time in an isolate. Requests can share its 128 MB.
-- Copy the tested [example](../examples/cloudflare-pdf-page/). It uses version 0.30.0.
+- Copy the tested [example](../examples/cloudflare-pdf-page/). It uses version 0.31.0.
 
 We measured in workerd, the runtime of Cloudflare, on our own machine. We did not deploy the Worker.
 

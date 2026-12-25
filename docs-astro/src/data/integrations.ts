@@ -78,7 +78,7 @@ export const integrations = [
   },
   {
     slug: 'pi',
-    published: false,
+    published: true,
     title: 'Let Pi look at TIFF, PDF and PSD files',
     description:
       'Give the Pi coding agent a tool that shows pictures from files it cannot open itself. It asks which plane of a stack you mean and zooms into small details.',
@@ -89,7 +89,7 @@ export const integrations = [
   },
   {
     slug: 'ai-sdk',
-    published: false,
+    published: true,
     title: 'Show images and PDF pages to a model with the AI SDK',
     description:
       'Add a tool to generateText or streamText that shows a page, a figure or a detail of a file, and finds words in a PDF. Works with folders, uploads and browsers.',
@@ -100,7 +100,7 @@ export const integrations = [
   },
   {
     slug: 'just-bash',
-    published: false,
+    published: true,
     title: 'Open images and PDF pages in just-bash',
     description:
       'Give an agent in the just-bash sandbox a command that views, cites and converts images and PDF pages. It reaches only the files of the sandbox.',
@@ -111,7 +111,7 @@ export const integrations = [
   },
   {
     slug: 'pdf',
-    published: false,
+    published: true,
     title: 'Convert PDF pages to PNG, JPEG or WebP',
     description:
       'Turn every page of a PDF into a picture without native files. Cut out one part of a page, read the words with their places, or find a text.',
@@ -122,7 +122,7 @@ export const integrations = [
   },
   {
     slug: 'tiff',
-    published: false,
+    published: true,
     title: 'Convert TIFF pages to PNG, JPEG or WebP',
     description:
       'Turn every page, image or plane of a TIFF into a picture. Read 16-bit and float values as the file stores them.',
@@ -133,7 +133,7 @@ export const integrations = [
   },
   {
     slug: 'psd',
-    published: false,
+    published: true,
     title: 'Convert PSD files and layers to PNG, JPEG or WebP',
     description:
       'Turn a Photoshop file into a picture, list its layers with names and places, and save one layer as a PNG with transparency.',
@@ -144,7 +144,7 @@ export const integrations = [
   },
   {
     slug: 'dicom',
-    published: false,
+    published: true,
     title: 'Convert DICOM frames to PNG, JPEG or WebP',
     description:
       'Turn CT, MR, X-ray and ultrasound frames into pictures with the window center and width of the file, and read values such as HU. Not for diagnosis.',

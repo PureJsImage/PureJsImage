@@ -6,9 +6,9 @@
   set -e
   export npm_config_loglevel=error npm_config_update_notifier=false
   cd "$(mktemp -d)"
-  npm pack purejsimage@0.30.0
-  echo "dbf7d09b070a4917f33f3f3e6b992d2547cfcaed9f96f002b155808cd89ff936544c742c3479f4628a248134435bd32b9dd9a715e01829e3eba2d93f0be23f5e  purejsimage-0.30.0.tgz" | sha512sum --check --quiet
-  npm install --global --prefix /usr/local --engine-strict --ignore-scripts --no-audit --no-fund ./purejsimage-0.30.0.tgz
+  npm pack purejsimage@0.31.0
+  echo "6cfece88872bca7f25f381d7c7dd39a2faba8c61ddc792794f57f71107163cc84396356e33486533b08ecdf3463df6d9bcd214688362d2f2dd6a7504b9a2fcd4  purejsimage-0.31.0.tgz" | sha512sum --check --quiet
+  npm install --global --prefix /usr/local --engine-strict --ignore-scripts --no-audit --no-fund ./purejsimage-0.31.0.tgz
   # The guide in the package uses npx, which looks for commands next to Node.js.
   npx --offline purejsimage --version 2>/dev/null ||
     ln -s /usr/local/bin/purejsimage "$(npm prefix --global)/bin/purejsimage"
