@@ -2,6 +2,7 @@ import type { Area } from '../engine/types.ts'
 import {
   bottomOf,
   holdsX,
+  median,
   middleOf,
   middleX,
   middleY,
@@ -98,29 +99,32 @@ export function split(
     const at = parts.map(columnOf)
     return at.every((column, i) => !i || column > (at[i - 1] ?? 0))
   }
+  const height = median(cell.words.map((word) => word.height)) ?? cell.height
   // Gaps between headings are wider than the ones in them.
-  const sorted = [Math.max(0.27 * letters, space * cell.height), ...gaps].sort((a, b) => a - b)
+  const least = Math.max(0.27 * letters, space * height)
+  const sorted = [least, ...gaps].sort((a, b) => a - b)
   const jumps = sorted
     .slice(1)
     .map((gap, i) => ({ gap, ratio: gap / Math.max(sorted[i] ?? 0, 0.2 * letters) }))
-    .filter(({ ratio }) => ratio > 1.3)
+    .filter(({ gap, ratio }) => gap > least && ratio > 1.3)
     .sort((a, b) => b.ratio - a.ratio)
   for (const { gap } of jumps) {
     const parts = cut(gaps.flatMap((one, i) => (one >= gap ? [i + 1] : [])))
     if (parts.length <= under.length && isRight(parts)) return parts
   }
-  // Words with the usual space between them are one phrase, unless each one stands exactly at its column.
-  const isPhrase = Math.max(...gaps) < 1.2 * space * cell.height
   const isLowest = !below.some(({ cells }) => cells.some((other) => over(other, cell)))
   // Two headings that nearly touch stand exactly over two columns, or over the names below.
   const names = below[0]?.cells.filter((other) => over(other, cell)) ?? []
-  const pairs = [names.length === 2 ? names.map(spanOf) : [], under.length === 2 ? under : []]
-  for (const two of pairs)
-    for (let i = 1; i < cell.words.length && two.length; i++) {
-      const parts = cut([i])
-      if (!parts.every(({ text }) => /^(?!\p{Ll})\p{L}{2}/u.test(text))) continue
+  const rows = [names.map(spanOf), under].filter((one) => one.length > 1)
+  for (const row of rows)
+    for (let i = 1; i < cell.words.length; i++) {
+      const single = row.length === 2
+      if (!single && (i > 1 || cell.words.length !== row.length)) break
+      const parts = cut(single ? [i] : gaps.map((_, k) => k + 1))
+      // "Phase 2" can stand over two columns in the same way.
+      if (single && !parts.every(({ text }) => /^(?!\p{Ll})\p{L}{2}/u.test(text))) continue
       const off = parts.map((part, k) => {
-        const one = two[k]
+        const one = row[k]
         return one ? [part.x - one.from, rightOf(part) - one.to, middleX(part) - middleOf(one)] : []
       })
       const exact = [0, 1, 2].some((edge) =>
@@ -142,7 +146,9 @@ export function split(
         0.15 * letters
     )
   })
-  return isPhrase && !fits ? [cell] : each
+  // "Phase 2" is one name, unless each word stands exactly at its column.
+  const isName = each.some(({ text }) => /^[\p{L}\d]$/u.test(text))
+  return isName && !fits ? [cell] : each
 }
 
 /** Join the lines of each heading. A heading over several others stays apart from them. */

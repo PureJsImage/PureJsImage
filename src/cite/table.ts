@@ -54,6 +54,9 @@ export interface TableParts {
 /** Years beside words are headings. */
 /** Words, or the number at the end of a name, as in "Phase 2". */
 const isMark = ({ text, value }: Cell) => !value || /^\d$/u.test(text)
+/** Whether a line has short names, some with their number behind them in a cell of its own. */
+const isOfNames = ({ cells }: Line) =>
+  !cells[0]?.value && cells.every((cell) => isMark(cell) && cell.words.length < 5)
 const hasValues = ({ cells }: Line) => {
   const values = cells.filter(({ value }) => value)
   const years = values.length < cells.length && values.every(({ text }) => isYear(text))
@@ -209,9 +212,7 @@ export class Table {
     this.columns = columnsOf(lines, look.rules, place, zone, look.letters)
     const own = lines[at]
     this.lines = lines.map((line) =>
-      line === own || (hasValues(line) && !line.cells.every(isMark))
-        ? parted(line, this.columns)
-        : line,
+      line === own || (hasValues(line) && !isOfNames(line)) ? parted(line, this.columns) : line,
     )
     this.at = at
     this.numeric = this.#numeric(place)
@@ -255,14 +256,16 @@ export class Table {
     const row = this.lines[this.at]
     const own = this.columnAt(middleX(place))
     // Headings can have more lines than the table has rows.
-    const rows = this.lines.filter((line) => this.cellIn(line, own)?.value)
+    const rows = this.lines.slice(this.lines.findIndex((line) => this.cellIn(line, own)?.value))
     const numeric = new Set(
       [...this.columns.keys()].filter((column) => {
         if (column === own && row && this.cellIn(row, column)?.value) return true
-        return [this.lines, rows].some((lines) => {
+        const isFull = (lines: readonly Line[], least: number, share: number) => {
           const cells = lines.flatMap((line) => this.cellIn(line, column) ?? [])
-          return cells.filter(({ value }) => value).length >= 0.5 * cells.length && cells.length > 1
-        })
+          const values = cells.filter(({ value }) => value).length
+          return cells.length >= least && values >= share * cells.length
+        }
+        return isFull(this.lines, 2, 0.5) || isFull(rows, 3, 0.8)
       }),
     )
     // Numbers on the left can be the names of the rows.
@@ -424,7 +427,13 @@ function headingLines(table: Table): Heads {
   const again = (line: Line | undefined) => !!line && (count.get(key(line)) ?? 0) > 1
   /** Whether an earlier line is a row, so that a heading here would be a second one. */
   const later = (index: number) =>
-    lines.slice(0, index).some((line) => table.kind(line) === 'body' && !line.cells.every(isMark))
+    lines
+      .slice(0, index)
+      .some(
+        (line, i) =>
+          table.kind(line) === 'body' &&
+          !marksHeading(line, lines.slice(Math.max(0, i - 3), i), table),
+      )
   // A table that starts with a row of numbers can have rows of words, such as "Scan type | Active".
   const plain = top >= 0 && table.kind(lines[top] ?? { y: 0, height: 0, cells: [] }) === 'body'
   // A single number in thick letters is a value, as in the first entry of a contents page.
@@ -927,7 +936,12 @@ function partsOf(table: Table, place: Area): Parts {
   }
   if (missing) notes.push('This row has no name of its own.')
   const [name, ...more] = headings
-  if (!turned && name && !more.length && isRest(name, heads.lines))
+  if (
+    !turned &&
+    name &&
+    !more.length &&
+    (isRest(name, heads.lines) || hasMore(name, headings, look))
+  )
     notes.push(`The heading ${quoted(name.text)} can have more words. Look at the page.`)
   if (label.some((cell) => hasMore(cell, label, look)))
     notes.push('The name of this row can have more words. Look at the page.')
@@ -985,30 +999,29 @@ function sectionOf(table: Table, label: readonly Cell[], body: number): Cell | u
  * Whether a cell that stands alone above the headings names the whole table. It is a heading of some
  * columns when a line under it says so, or when it is centered over the columns with values.
  */
-/** Whether a heading starts with a small letter and the ones beside it do not. */
+/** Whether a heading is only a unit, or starts with a small letter and the ones beside it do not. */
 function isRest({ text }: Cell, lines: readonly Line[]) {
-  const isLow = (one: string) => /^\p{Ll}{3}/u.test(one)
   const others = lines
     .flatMap(({ cells }) => cells)
     .filter((cell) => /^\p{Lu}\p{Ll}/u.test(cell.text))
-  return isLow(text) && others.length > 2
+  return /^\(/u.test(text) || (/^\p{Ll}{3}/u.test(text) && others.length > 2)
 }
 
 /** Whether a line right above or below a name seems to belong to it. */
-function hasMore(name: Cell, label: readonly Cell[], { lines, letters }: Look) {
-  const words = new Set(label.flatMap((cell) => cell.words))
+function hasMore(name: Cell, known: readonly Cell[], { lines, letters }: Look) {
+  const words = new Set(known.flatMap((cell) => cell.words))
   // Such as "Type B with" at the end of a page.
   if (/\p{L} (?:of|and|the|for|to|with|per|or|by)$/u.test(name.text)) return true
+  const near = 0.4 * Math.max(letters, name.words[0]?.height ?? 0)
   return lines.some(({ cells }) =>
     cells.some((cell) => {
       const [first] = cell.words
       if (!first || words.has(first) || cell.value || cell.words.length > mostName) return false
-      if (Math.abs(cell.x - name.x) > 0.3 * letters) return false
-      const below = cell.y - bottomOf(name)
-      const above = name.y - bottomOf(cell)
+      const off = [cell.x - name.x, rightOf(cell) - rightOf(name), middleX(cell) - middleX(name)]
+      if (Math.min(...off.map(Math.abs)) > near) return false
       return (
-        (Math.abs(below) < 0.4 * letters && goesOn(name.text, cell.text)) ||
-        (Math.abs(above) < 0.4 * letters && goesOn(cell.text, name.text))
+        (Math.abs(cell.y - bottomOf(name)) < near && goesOn(name.text, cell.text)) ||
+        (Math.abs(name.y - bottomOf(cell)) < near && goesOn(cell.text, name.text))
       )
     }),
   )

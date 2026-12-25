@@ -58,7 +58,9 @@ describe('purejsimage cite', () => {
         ],
       }),
     })
-    expect(start(`${name}.json`, 'fans.pdf')).toMatchObject({ status: 0, answer: { same: 'yes' } })
+    expect(await citeCommand([at(`${name}.json`), at('fans.pdf')], signal)).toMatchObject({
+      same: 'yes',
+    })
     expect((await readFile(at(`${name}.png`))).subarray(1, 4).toString()).toBe('PNG')
   })
 
