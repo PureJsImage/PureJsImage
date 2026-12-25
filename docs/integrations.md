@@ -145,10 +145,10 @@ Chrome loads until the first picture is there.
 
 | Package | Workspace tests | Tarball bytes | Installed bytes | Browser, gzip |
 | --- | ---: | ---: | ---: | ---: |
-| [PDF](../packages/pdf/) | 11 | 10,018 | 28,886 | 336 kB |
+| [PDF](../packages/pdf/) | 12 | 10,018 | 28,886 | 336 kB |
 | [TIFF](../packages/tiff/) | 10 | 8,804 | 25,297 | 336 kB |
 | [PSD](../packages/psd/) | 9 | 7,455 | 20,588 | 158 kB |
-| [DICOM](../packages/dicom/) | 12 | 10,804 | 32,840 | 345 kB |
+| [DICOM](../packages/dicom/) | 14 | 10,804 | 32,840 | 345 kB |
 
 The tests compare pixels with the core and with Poppler, tifffile, ImageMagick and pydicom. One test for each package
 runs in Chrome. The scripts that made the TIFF and DICOM test files are next to them.
