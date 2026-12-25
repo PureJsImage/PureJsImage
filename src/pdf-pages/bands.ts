@@ -162,7 +162,7 @@ export async function bands(
               mark.clip && clipped ? inside : undefined,
               data,
             )
-          scanner.spend(painted)
+          scanner.spend(painted / 2)
           if (turns.due) await turns.next()
         }
         yield {

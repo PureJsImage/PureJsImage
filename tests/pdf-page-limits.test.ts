@@ -32,6 +32,81 @@ it('names the limit of a page and lets the caller raise it', async () => {
   expect(() => inspectionLimits({ maxPageSteps: 0 })).toThrow(/maxPageSteps/)
 })
 
+const whole = '0 0 100 100 re f '
+const shade = (dict: string) => `/Shading<</S<<${dict}/Extend[true true]>>>>`
+const ramp = (from: string, to: string) =>
+  `<</FunctionType 2/Domain[0 1]/C0[${from}]/C1[${to}]/N 1>>`
+const spot = streamObject(
+  '/FunctionType 4/Domain[0 1]/Range[0 1 0 1 0 1 0 1]',
+  '{dup .3 mul exch dup .9 mul exch dup .2 mul exch .1 mul}',
+)
+const group = (code: string) =>
+  streamObject('/Subtype/Form/BBox[0 0 100 100]/Group<</S/Transparency/CS/DeviceGray>>', code)
+const cell = (size: number, more = '') =>
+  streamObject(
+    `/PatternType 1/PaintType 1/TilingType 1/BBox[0 0 ${size} ${size}]/XStep 10/YStep 10${more}`,
+    '0 0 5 5 re f',
+  )
+const cmyk = `<</FunctionType 3/Domain[0 1]/Bounds[.5]/Encode[0 1 0 1]/Functions[${ramp('0 0 0 0', '1 0 0 0')}${ramp('1 0 0 0', '0 1 0 0')}]>>`
+// The steps that version 0.30.0 took for twenty layers of each kind. More steps for the same page
+// would stop pages at the default limit that were drawn before.
+it.each([
+  ['fills', 200_060, whole, '', []],
+  ['blended fills', 200_060, whole, '/ExtGState<</G<</BM/Multiply>>>>', []],
+  ['groups', 600_120, '/F Do ', '/ExtGState<</G<</ca .5>>>>/XObject<</F 5 0 R>>', [group(whole)]],
+  ['masks', 600_120, whole, '/ExtGState<</G<</SMask<</S/Luminosity/G 5 0 R>>>>>>', [group(whole)]],
+  [
+    'diagonal gradients',
+    1_200_060,
+    '/S sh ',
+    shade(
+      `/ShadingType 2/ColorSpace/DeviceRGB/Coords[0 0 100 100]/Function ${ramp('1 0 0', '0 1 1')}`,
+    ),
+    [],
+  ],
+  [
+    'short diagonal gradients',
+    559_260,
+    '/S sh ',
+    shade(
+      `/ShadingType 2/ColorSpace/DeviceRGB/Coords[45 45 55 55]/Function ${ramp('1 0 0', '0 1 1')}`,
+    ),
+    [],
+  ],
+  [
+    'round gradients',
+    2_400_060,
+    '/S sh ',
+    shade(`/ShadingType 3/ColorSpace/DeviceCMYK/Coords[50 50 0 50 50 80]/Function ${cmyk}`),
+    [],
+  ],
+  [
+    'gradients of an ink',
+    5_800_060,
+    '/S sh ',
+    shade(
+      `/ShadingType 3/ColorSpace[/Separation/Spot/DeviceCMYK 5 0 R]/Coords[50 50 0 50 50 80]/Function ${ramp('0', '1')}`,
+    ),
+    [spot],
+  ],
+  ['patterns', 1_200_232, whole, '/Pattern<</P 5 0 R>>', [cell(12)]],
+  [
+    'rotated patterns',
+    600_188,
+    whole,
+    '/Pattern<</P 5 0 R>>',
+    [cell(10, '/Matrix[.7 .7 -.7 .7 0 0]')],
+  ],
+] as const)(
+  'draws %s with the steps of 0.30.0',
+  async (_, maxPageSteps, layer, resources, extra) => {
+    const start = { '/ExtG': '/G gs ', '/Patt': '/Pattern cs /P scn ' }[resources.slice(0, 5)] ?? ''
+    const file = pageFile(start + layer.repeat(20), resources, [...extra])
+    const page = await drawn(file, { limits: { maxPageSteps } })
+    expect(page.notes).toEqual([])
+  },
+)
+
 it('reads long lists of drawing commands within the memory limit', async () => {
   const code = Buffer.alloc(9 << 20, ' ')
   code.write('1 0 0 rg 0 0 100 100 re f ', code.length - 40)

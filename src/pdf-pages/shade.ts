@@ -70,12 +70,27 @@ function gradient(
       }
     }
   const at = (t: number) => {
-    values[0] = t
-    return color()
+    values[0] = lo + (hi - lo) * t
+    return opaque | color()
+  }
+  /** The two ends often color most of a page. Each of them is one color. */
+  function ends() {
+    let first = 0,
+      last = 0
+    return (t: number) => {
+      if (t > 0 && t < 1) return at(t)
+      if (t > 0) {
+        last ||= at(1)
+        return last
+      }
+      first ||= at(0)
+      return first
+    }
   }
   if (radial)
     return ({ x, width }) => {
-      const line = new Int32Array(width)
+      const line = new Int32Array(width),
+        colorAt = ends()
       // The part of the line with a color. Outside of it, only an extended end has one.
       const valid = (t: number) =>
         (t >= 0 || before) && (t <= 1 || after) && r0 + t * dr >= 0 && Number.isFinite(t)
@@ -100,8 +115,7 @@ function gradient(
             t = Math.max(first, second)
             if (!valid(t)) t = Math.min(first, second)
           }
-          if (valid(t))
-            line[i] = opaque | at(t <= 0 ? lo : t >= 1 ? lo + (hi - lo) : lo + (hi - lo) * t)
+          if (valid(t)) line[i] = colorAt(t)
         }
         return line
       }
@@ -111,11 +125,12 @@ function gradient(
   const columns = (dy === 0 && yx === 0) || (dx === 0 && yy === 0)
   return ({ x, width }) => {
     const line = new Int32Array(width),
-      known = new Int32Array(columns ? width : 0)
+      known = new Int32Array(columns ? width : 0),
+      colorAt = ends()
     function find(px: number, py: number) {
       const t = (px * dx + py * dy) / a
       if (!Number.isFinite(t) || (t < 0 && !before) || (t > 1 && !after)) return 0
-      return opaque | at(t <= 0 ? lo : t >= 1 ? lo + (hi - lo) : lo + (hi - lo) * t)
+      return colorAt(t)
     }
     return (y, cover, k) => {
       const u = (y + 0.5) * yx + left,
@@ -183,8 +198,7 @@ export async function shading(
     } finally {
       const spent = available - budget.bytes
       budget.bytes = available
-      // A color takes about five times as long as its charge for memory says.
-      scanner.spend(spent * 5)
+      scanner.spend(spent)
     }
   }
   if (shape) layer.extent = shape
