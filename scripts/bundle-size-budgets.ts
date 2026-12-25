@@ -136,8 +136,8 @@ export const bundleSizeBudgets: Readonly<Record<string, BundleSizeBudget>> = {
   // axes, missing values, JPEG 2000 metadata and decoders that continue at the next row.
   // Owner approved for find, compare and read: raised by 5,000 bytes for HTJ2K in the JPEG 2000
   // reader.
-  // For 0.31.0: 1,019,000 is owner approved. The last 8,000 bytes wait for owner approval. They hold
-  // scans with mixed pages, extra color samples and page sizes in TIFF, and repairs in JPEG 2000 and ICC.
+  // 2026-12-24, owner approved: raised by 8,000 bytes for scans with mixed pages, extra color samples
+  // and page sizes in TIFF, and repairs in JPEG 2000 and ICC.
   'geo-readers-all': { baselineMinifiedBytes: 626_956, maxMinifiedBytes: 1_027_000 },
   'scientific-reader-gsf': { baselineMinifiedBytes: 37_864, maxMinifiedBytes: 50_000 },
   // 2026-12-22, owner approved: the reader checks the coordinate system in
@@ -168,8 +168,8 @@ export const bundleSizeBudgets: Readonly<Record<string, BundleSizeBudget>> = {
   // 2026-12-22, owner approved: raised by 3,000 bytes for HDF5 series reads
   // and validation of missing values and valid ranges.
   'scientific-reader-velox-emd': { maxMinifiedBytes: 216_000 },
-  // For 0.31.0: 341,825 is owner approved. The rest waits for owner approval, for scans with mixed
-  // pages, extra color samples and page sizes, and repairs in JPEG 2000 and ICC.
+  // 2026-12-24, owner approved: raised from 341,825 bytes for scans with mixed pages, extra color
+  // samples and page sizes, and repairs in JPEG 2000 and ICC.
   'scientific-reader-tiff': { baselineMinifiedBytes: 262_942, maxMinifiedBytes: 349_000 },
   'scientific-reader-ome-tiff': { baselineMinifiedBytes: 267_489, maxMinifiedBytes: 350_000 },
   'scientific-reader-ome-zarr': { maxMinifiedBytes: 220_000 },
@@ -234,8 +234,8 @@ export const bundleSizeBudgets: Readonly<Record<string, BundleSizeBudget>> = {
   'scientific-reader-sdf': { maxMinifiedBytes: 60000 },
   // Owner approved for find, compare and read: raised by 56,000 bytes for OpenEXR, HTJ2K and DNG,
   // which brings the JPEG XL decoder.
-  // For 0.31.0: 2,356,000 is owner approved. The last 12,000 bytes wait for owner approval. They hold
-  // color, palettes and windows of DICOM files, and the TIFF changes above.
+  // 2026-12-24, owner approved: raised by 12,000 bytes for color, palettes and windows of DICOM
+  // files, and the TIFF changes above.
   'scientific-readers-all': { baselineMinifiedBytes: 844_813, maxMinifiedBytes: 2_368_000 },
   operations: { baselineMinifiedBytes: 44_252, maxMinifiedBytes: 58_000 },
   analysis: { baselineMinifiedBytes: 270_789, maxMinifiedBytes: 353_000 },
@@ -248,8 +248,7 @@ export const bundleSizeBudgets: Readonly<Record<string, BundleSizeBudget>> = {
   // Sentinel-2 products, which make a preview 50 times faster.
   // Owner approved for find, compare and read: raised by 5,000 bytes for HTJ2K in the JPEG 2000
   // reader.
-  // For 0.31.0: 501,000 is owner approved. The last 1,000 bytes wait for owner approval, for the
-  // same repairs in JPEG 2000.
+  // 2026-12-24, owner approved: raised by 1,000 bytes for the same repairs in JPEG 2000.
   'analysis-measurements': { baselineMinifiedBytes: 433_580, maxMinifiedBytes: 502_000 },
   'analysis-results': { baselineMinifiedBytes: 55_713, maxMinifiedBytes: 72_427 },
   'analysis-roi': { baselineMinifiedBytes: 32_622, maxMinifiedBytes: 42_409 },
