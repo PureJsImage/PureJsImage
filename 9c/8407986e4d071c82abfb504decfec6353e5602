@@ -1,0 +1,35 @@
+packages/ai-sdk/README.md
+  s_aa06af2361168f::t_c455eb38eaca39 76-77,124,129,159
+packages/ai-sdk/index.ts
+  s_aa06af2361168f::t_b58f5924908aaa 18-40,46-47,50,67,69
+packages/ai-sdk/test/look.ts
+  s_aa06af2361168f::t_2c850622ff289e 2,57-74,192-246,276-343,367-394,415-437,449-477
+packages/pi/README.md
+  s_aa06af2361168f::t_96695fd48bdbcc 84-86
+packages/shared/look-folder.ts
+  s_aa06af2361168f::t_203a9de62f86fd 34-40,43,49-57,59,61-62,64-84,86-90
+packages/shared/look-pdf.ts
+  s_aa06af2361168f::t_cf2c9416245d4c 3,6-16,102-105,128-129,189,229,231,245,248,264,269,276-277,281-282,287-289
+packages/shared/look-request.ts
+  s_aa06af2361168f::t_8297df126a481d 91,93-95,101-103,108-110,120-122,153-158,161-165
+packages/shared/look-text.ts
+  s_aa06af2361168f::t_8ac7fc2ff965b1 17-23,70-73,91,102
+packages/shared/look.ts
+  s_aa06af2361168f::t_51b5e79d6f09a6 13,18-21,60-61,119-148,364-373,389-403,412,441,518-531,533-541,545
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9c8407986e4d071c82abfb504decfec6353e5602",
+  "prompts": {},
+  "sessions": {
+    "s_aa06af2361168f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "890c9e25-1dd2-43d9-84cc-6d850ad8c09b",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
