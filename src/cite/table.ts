@@ -498,7 +498,7 @@ function marksHeading({ cells }: Line, above: readonly Line[], { look: { letters
       above.some((line) =>
         line.cells.some(
           (one) =>
-            !one.value &&
+            (!one.value || isYear(one.text)) &&
             Math.abs(cell.y - bottomOf(one)) < 0.4 * letters &&
             one.x <= cell.x + 1 &&
             rightOf(one) >= rightOf(cell) - 1,

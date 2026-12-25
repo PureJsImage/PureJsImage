@@ -584,6 +584,14 @@ describe('names in unusual tables', () => {
       ...body(660, five.slice(0, 5)),
     ]
     expect((await headings(words, '14.11')).names).toEqual(['2023 3', 'Mid'])
+    // The mark can stand in a line of its own.
+    const wrapped = [
+      ...rows(712, [150, 250], [['2024 2', '2023']]),
+      ...rows(700, [250], [['3']]),
+      ...rows(680, five.slice(0, 5), [['Part', 'Low', 'Mid', 'Low', 'Mid']]),
+      ...body(660, five.slice(0, 5)),
+    ]
+    expect((await headings(wrapped, '13.11')).names).toEqual(['2023 3', 'Low'])
   })
 
   it('takes the first line of a heading from below a caption', async () => {

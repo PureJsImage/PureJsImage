@@ -235,7 +235,7 @@ function wideLines(lines: readonly Line[], columns: Columns): ReadonlySet<Line> 
       names.length > own.length &&
       names.some((name, j) => /^\p{L}/u.test(name) && names.indexOf(name) < j)
     const next = own.flatMap(({ next, gap }) => (next ? [gap / next.height] : []))
-    const apart = next.length > 0 && Math.min(...next) > Math.min(close, leading) + 0.15
+    const apart = next.length > 0 && Math.min(...next) > Math.min(close, leading) + 0.1
     if (again || apart) found.add(line)
   }
   return found
@@ -477,7 +477,9 @@ export function headingsOver(
       found.push(drawn.cell)
       continue
     }
-    const open = level.filter(({ reach }) => !reach)
+    // Headings beyond the last column belong to a table beside this one.
+    const end = (held.at(-1)?.to ?? 0) + letters
+    const open = level.filter(({ reach, cell }) => !reach && cell.x < end)
     if (!open.length) continue
     const cells = open.map(({ cell }) => cell)
     const bottom = Math.min(...cells.map(bottomOf))
