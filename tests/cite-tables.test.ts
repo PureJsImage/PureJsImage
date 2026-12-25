@@ -637,6 +637,42 @@ describe('names in unusual tables', () => {
     })
   })
 
+  it('gives a wide heading for the columns behind it when its line break is no wrapped name', async () => {
+    const columns = [72, 150, 240, 330, 420]
+    const words = [
+      ...rows(700, [150, 330], [['After', 'Later']]),
+      ...rows(686, columns, [['Item', 'Revenue', 'Weight', 'Profit', 'Height']]),
+      ...body(666, columns),
+    ]
+    const { names, notes } = await headings(words, '12.11')
+    expect(names).toEqual(['After', 'Weight'])
+    expect(notes).toContain('How many columns "After" stands for is not clear.')
+  })
+
+  it('takes the name of a row from the table of the value when two stand side by side', async () => {
+    const columns = [72, 130, 190, 250, 330, 390, 450]
+    const head = ['Metal', 'Mass', 'Price', 'Town', 'Rain', 'Wind', 'Snow']
+    const uneven = rows(700, columns, [
+      head,
+      ['Copper', '11.5', '12.5', 'Bergen', '13.5', '14.5', '15.5'],
+      ['Nickel', '21.5', '22.5'],
+      ['Silver', '31.5', '32.5', 'Narvik', '33.5', '34.5', '35.5'],
+      ['', '', '', 'Molde', '43.5', '44.5', '45.5'],
+      ['Zinc', '51.5', '52.5'],
+    ])
+    expect(read(await find(sheet(uneven), '34.5'))).toEqual({ row: 'Narvik', headings: ['Wind'] })
+    expect(read(await find(sheet(uneven), '32.5'))).toEqual({ row: 'Silver', headings: ['Price'] })
+    // Without a gap in the rows, this can be one table too.
+    const even = rows(700, columns, [
+      head,
+      ['Copper', '11.5', '12.5', 'Bergen', '13.5', '14.5', '15.5'],
+      ['Nickel', '21.5', '22.5', 'Tromso', '23.5', '24.5', '25.5'],
+      ['Silver', '31.5', '32.5', 'Narvik', '33.5', '34.5', '35.5'],
+    ])
+    expect(notesOf(await find(sheet(even), '24.5')).join(' ')).toContain('belong to "Tromso"')
+    expect(notesOf(await find(sheet(even), '22.5'))).toEqual([])
+  })
+
   it('says when a name can have more words', async () => {
     const columns = [72, 190, 240, 290]
     const words = [

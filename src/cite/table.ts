@@ -852,7 +852,7 @@ function sides(block: readonly Line[], look: Look, zone: Span, place: Area): Spa
     const left = values.filter((line) => line.left && !line.right).length
     const right = values.filter((line) => line.right && !line.left).length
     const both = values.filter((line) => line.left && line.right).length
-    const uneven = left > 1 && right > 1 && left + right > 0.5 * both
+    const uneven = left > 0 && right > 0 && left + right > 2 && left + right > 0.5 * both
     const captions = block
       .flatMap(({ cells }) => cells)
       .filter(({ text }) => isCaption(text))
@@ -942,6 +942,11 @@ function partsOf(table: Table, place: Area): Parts {
     (isRest(name, heads.lines) || hasMore(name, headings, look))
   )
     notes.push(`The heading ${quoted(name.text)} can have more words. Look at the page.`)
+  const beside = namesBeside(table, label, body, column)
+  if (beside)
+    notes.push(
+      `Names stand in two columns of these rows, and this row can belong to ${quoted(beside.text)}. Look at the page.`,
+    )
   if (label.some((cell) => hasMore(cell, label, look)))
     notes.push('The name of this row can have more words. Look at the page.')
   notes.push(
@@ -1004,6 +1009,30 @@ function isRest({ text }: Cell, lines: readonly Line[]) {
     .flatMap(({ cells }) => cells)
     .filter((cell) => /^\p{Lu}\p{Ll}/u.test(cell.text))
   return /^\(/u.test(text) || (/^\p{Ll}{3}/u.test(text) && others.length > 2)
+}
+
+/**
+ * A name between the name of the row and the value, with numbers on both of its sides. This can be a
+ * second table beside the first one.
+ */
+function namesBeside(table: Table, label: readonly Cell[], body: number, own: number) {
+  const { lines, at, numeric } = table
+  const [name] = label
+  if (!name || !numeric.size) return
+  for (let column = own - 1; column > table.columnAt(middleX(name)) + 1; column--) {
+    if (numeric.has(column)) continue
+    const before = [...numeric].some((one) => one < column)
+    const names = lines
+      .slice(body)
+      .flatMap((line) => table.cellIn(line, column) ?? [])
+      .filter(({ text }) => /\p{L}{3}/u.test(text))
+    // Units and answers such as "Pass" come again and again.
+    const different = new Set(names.map(({ text }) => text)).size
+    if (!before || names.length < 3 || different < 0.7 * names.length) continue
+    const near = lines[at] && table.cellIn(lines[at], column)
+    return near ?? names.findLast((cell) => cell.y <= (lines[at]?.y ?? 0)) ?? names[0]
+  }
+  return
 }
 
 /** Whether a line right above or below a name seems to belong to it. */

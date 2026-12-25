@@ -152,11 +152,7 @@ export function split(
 }
 
 /** Join the lines of each heading. A heading over several others stays apart from them. */
-function joined(
-  lines: readonly Line[],
-  columns: Columns,
-  wide: ReadonlySet<Line> = new Set(),
-): Heading[] {
+function joined(lines: readonly Line[], columns: Columns, wide: ReadonlySet<Cell>): Heading[] {
   const { rules, letters } = columns
   const chains: Cell[][] = []
   const drawnBetween = (upper: Cell, lower: Cell) => {
@@ -172,7 +168,6 @@ function joined(
     const reach = reachOf(upper, beside([upper]), columns)
     return !!reach && cells.filter((one) => holdsX(reach, middleX(one))).length > 1
   }
-  const isWide = (cell: Cell) => [...wide].some(({ cells }) => cells.includes(cell))
   for (const line of lines) {
     for (const cell of line.cells) {
       const chain = chains.findLast((one) => {
@@ -183,7 +178,7 @@ function joined(
       const apart =
         !chain ||
         !last ||
-        isWide(last) ||
+        wide.has(last) ||
         cell.y - bottomOf(last) > 0.6 * letters ||
         drawnBetween(last, cell) ||
         Math.abs(cell.height - last.height) > 0.4 * last.height ||
@@ -204,9 +199,32 @@ function joined(
  * Lines of wide headings, by what the lines below them show. The names below can start again, as in
  * "Low, High, Low, High". Or the lines of one heading stand closer to each other than these two.
  */
-function wideLines(lines: readonly Line[], columns: Columns): ReadonlySet<Line> {
+function wideLines(
+  lines: readonly Line[],
+  columns: Columns,
+): {
+  readonly wide: ReadonlySet<Cell>
+  /** Those that are only known by a line break that a long name does not need. */
+  readonly guessed: ReadonlySet<Area>
+} {
   const { held, numeric, letters, leading = Infinity } = columns
-  const found = new Set<Line>()
+  const wide = new Set<Cell>()
+  const guessed = new Set<Area>()
+  /** Whether the next line starts with a word that has room behind a cell. */
+  const hasRoom = (cell: Cell, next: Cell) => {
+    const [first] = next.words
+    // A unit such as "MHz" has a line of its own.
+    if (!first || !/^\p{Lu}\p{Ll}{2}/u.test(first.text)) return false
+    const need = first.width + 0.6 * letters
+    const near = 0.13 * letters
+    if (Math.abs(cell.x - next.x) < near) {
+      const beside = held.find(({ from }) => from > cell.x + near)
+      return !!beside && rightOf(cell) + need < beside.from
+    }
+    if (Math.abs(rightOf(cell) - rightOf(next)) > near) return false
+    const beside = held.findLast(({ to }) => to < rightOf(cell) - near)
+    return !!beside && cell.x - need > beside.to
+  }
   const start = held.find((_, i) => numeric.has(i) || !numeric.size)?.from ?? 0
   /** Space between the lines of one heading, where the words say that it goes on. */
   let close = Infinity
@@ -215,7 +233,7 @@ function wideLines(lines: readonly Line[], columns: Columns): ReadonlySet<Line> 
       .filter((cell) => rightOf(cell) > start - 2 * letters)
       .map((cell) => {
         const next = lines
-          .slice(i + 1)
+          .slice(i + 1, i + 6)
           .flatMap(({ cells }) => cells)
           .find((one) => over(cell, one))
         const gap = next ? next.y - bottomOf(cell) : Infinity
@@ -235,12 +253,17 @@ function wideLines(lines: readonly Line[], columns: Columns): ReadonlySet<Line> 
       names.length > own.length &&
       names.some((name, j) => /^\p{L}/u.test(name) && names.indexOf(name) < j)
     const next = own.flatMap(({ next, gap }) => (next ? [gap / next.height] : []))
-    // The lines of these headings say more than the ones of the text around them.
+    // The distance in these headings is more exact than the one in the text around them.
     const least = Math.min(close + 0.1, leading + 0.15)
     const apart = next.length > 0 && Math.min(...next) > least
-    if (again || apart) found.add(line)
+    const free = own.some(({ cell, next }) => next && hasRoom(cell, next))
+    for (const cell of again || apart || free ? line.cells : []) {
+      wide.add(cell)
+      const [first] = cell.words
+      if (first && !again && !apart) guessed.add(first)
+    }
   }
-  return found
+  return { wide, guessed }
 }
 
 /**
@@ -437,7 +460,7 @@ export function headingsOver(
   const { held, numeric, letters } = columns
   const own = held[column]
   if (!own || held.length > 80) return { cells: [], unsure: false, open: [] }
-  const wide = wideLines(lines, columns)
+  const { wide, guessed } = wideLines(lines, columns)
   const all = joined(lines, columns, wide)
   const isAbove = (upper: Heading, lower: Heading) =>
     upper !== lower &&
@@ -515,7 +538,10 @@ export function headingsOver(
       // The names below start again with each heading, or all headings have as many columns.
       const firsts = new Set(runs.map(({ from }) => result[from]?.cell.text))
       const lengths = new Set(runs.map(({ from, to }) => to - from))
-      const known = runs.length > 1 && (firsts.size === 1 || lengths.size === 1)
+      const known =
+        runs.length > 1 &&
+        !cell.words.some((word) => guessed.has(word)) &&
+        (firsts.size === 1 || lengths.size === 1)
       if (!known && column !== run.edge) reaching.push(cell)
       continue
     }
