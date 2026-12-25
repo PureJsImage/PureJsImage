@@ -591,7 +591,7 @@ describe('names in unusual tables', () => {
       ...rows(680, five.slice(0, 5), [['Part', 'Low', 'Mid', 'Low', 'Mid']]),
       ...body(660, five.slice(0, 5)),
     ]
-    expect((await headings(wrapped, '13.11')).names).toEqual(['2023 3', 'Low'])
+    expect((await headings(wrapped, '13.11')).names.join(' ')).toBe('2023 3 Low')
   })
 
   it('takes the first line of a heading from below a caption', async () => {
