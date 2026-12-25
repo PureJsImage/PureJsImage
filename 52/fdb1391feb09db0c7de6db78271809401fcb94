@@ -1,0 +1,27 @@
+src/scientific/formats/dicom/display.ts
+  s_aa06af2361168f::t_383f3f458027af 33,43-50
+src/scientific/formats/dicom/functional-groups.ts
+  s_aa06af2361168f::t_3743cbd1d4ec92 11,23-24,171,186,204
+src/scientific/formats/dicom/lookup-table.ts
+  s_aa06af2361168f::t_0bad5fc7239b36 84,151-152
+src/scientific/formats/dicom/metadata.ts
+  s_aa06af2361168f::t_98d01858c83d32 12,138-153,167-168,176-177,179-191,264-267
+tests/scientific-dicom-display.test.ts
+  s_aa06af2361168f::t_f44de26e935f6a 9,11-19,40,45,48,51,67-72,272-407
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "52fdb1391feb09db0c7de6db78271809401fcb94",
+  "prompts": {},
+  "sessions": {
+    "s_aa06af2361168f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "890c9e25-1dd2-43d9-84cc-6d850ad8c09b",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
