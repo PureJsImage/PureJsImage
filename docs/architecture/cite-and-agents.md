@@ -141,7 +141,7 @@ Defects that were found there are fixed, so the public pages are development dat
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Generated, seeds 181 to 240, first look | 180 | 176 | 0 | 1 | 3 |
 | Generated with other designs, first look | 180 | 155 | 3 | 14 | 8 |
-| The same designs with new seeds, after fixes | 360 | 353 | 0 | 4 | 3 |
+| The same designs with new seeds, after fixes | 360 | 354 | 0 | 4 | 2 |
 | Public PDF files, first look, part 1 | 41 | 4 | 5 | 26 | 6 |
 | Public PDF files, first look, part 2 | 18 | 3 | 3 | 11 | 1 |
 
