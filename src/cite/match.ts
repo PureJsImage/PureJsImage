@@ -29,6 +29,8 @@ const space = /[\s\u00a0\u2007\u2009\u202f]+/gu
 export const plain = (text: string) =>
   text
     .replace(unseen, '')
+    // A footnote mark or an exponent is not one more digit.
+    .replace(/(?<=\d)(?=[\u00b2\u00b3\u00b9\u2070-\u2079])/gu, '^')
     .normalize('NFKC')
     .replace(dashes, '-')
     .replace(/[\u2018\u2019\u02bc]/gu, "'")
@@ -39,6 +41,8 @@ const isDigit = (letter: string | undefined) =>
   letter !== undefined && letter >= '0' && letter <= '9'
 const isLetter = (letter: string | undefined) => letter !== undefined && /\p{L}/u.test(letter)
 const isMark = (letter: string | undefined) => letter === '.' || letter === ','
+/** Letters that join two numbers to something else: a time, a date, a fraction, a range or a power. */
+const joins = /^[-:/'^*×·⋅]$/u
 /** A point is left out, because 23.410 is not 23410. */
 const isSeparator = (letter: string | undefined) => letter === ',' || letter === "'"
 
@@ -49,6 +53,10 @@ const isGroup = (text: string, at: number) =>
 /** Work for one page. A page with 200,000 words and a long question stays below it. */
 const mostSteps = 20_000_000
 const mostMatches = 2000
+
+/** `23.4` and `.38`. */
+const isNumber = (text: string, at = 0) =>
+  isDigit(text[at]) || (isMark(text[at]) && isDigit(text[at + 1]))
 
 /** What stands before a number and changes it. */
 const signs = /^[-+<>≤≥~≈±]$/u
@@ -190,8 +198,13 @@ export class Search {
     if (before === undefined) return true
     if (isDigit(first)) {
       if (isDigit(before) || isLetter(before)) return false
-      return !(isMark(before) && isDigit(text[start - 2]))
+      const earlier = text[start - 2]
+      if (isSeparator(before) && isDigit(earlier) && isGroup(text, start)) return false
+      // `.38` is a number of its own. The point of `No.38` and of dot leaders belongs to the text.
+      return !isMark(before) || (earlier !== undefined && /[\p{L}.)\]]/u.test(earlier))
     }
+    // `.38` is the same as `0.38` and not as `10.38`.
+    if (isNumber(this.#query)) return !/\d$/u.test(text.slice(0, start).replace(/(?<!\d)0$/u, ''))
     return !(isLetter(first) && (isLetter(before) || isDigit(before)))
   }
 
@@ -240,7 +253,7 @@ export class Search {
     const text = all.map((i) => words[i]?.text ?? '').join(' ')
     const first = spelled[index] ?? ''
     const last = spelled[all.at(-1) ?? index] ?? ''
-    const number = isDigit(this.#query[0])
+    const number = isNumber(this.#query)
     const before = first[start - 1]
     const previous = words[index - 1]
     const own = words[index]
@@ -251,15 +264,21 @@ export class Search {
       previous.line === own.line &&
       gapOf(previous, own) < 0.6 &&
       signs.test(spelled[index - 1] ?? '')
-    if (number && ((before && signs.test(before)) || lone))
+    const sign = before === '0' ? first[start - 2] : before
+    if (number && ((sign && signs.test(sign)) || lone))
       return {
         words: lone ? [index - 1, ...all] : all,
         text: lone ? `${previous.text} ${text}` : text,
         likeness: 'meaning',
       }
-    // A letter right after a number can be a unit or the rest of a code.
-    if (isDigit(this.#query.at(-1)) && isLetter(last[end]) && !isUnit(last.slice(end)))
-      return { words: all, text, likeness: 'meaning' }
+    // A letter right after a number can be a unit or the rest of a code. A part of a time, of a
+    // date or of a range is not the whole of it.
+    const joined =
+      (number && before && joins.test(before) && isDigit(first[start - 2])) ||
+      (isDigit(this.#query.at(-1)) &&
+        ((isLetter(last[end]) && !isUnit(last.slice(end))) ||
+          (joins.test(last[end] ?? '') && isDigit(last[end + 1]))))
+    if (joined) return { words: all, text, likeness: 'meaning' }
     const raw = text.normalize('NFC')
     return {
       words: all,

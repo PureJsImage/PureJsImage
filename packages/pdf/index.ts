@@ -154,8 +154,11 @@ export async function openPdf(input: FileInput, options: PdfOptions = {}) {
           const found = await text(page, { ...size, ...(signal ? { signal } : {}) })
           read++
           for (const message of found.notes) note(message, page)
-          for (const { box, line } of placesIn(found.lines, pattern))
+          for (const { box, line, joined } of placesIn(found.lines, pattern)) {
             places.push({ page, box: inside(box, found), line })
+            if (joined)
+              note(`a sign or another number stands next to this in ${JSON.stringify(line)}.`, page)
+          }
         } catch (error) {
           life.during(signal)
           if (only !== undefined || !(error instanceof ImageError)) throw error

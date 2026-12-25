@@ -110,6 +110,7 @@ async function answer(host: Host, options: CiteOptions): Promise<CiteAnswer> {
     overviewTokens: seen.overviewTokens,
     citations: [citation],
     pagesWithoutWords: [],
+    pagesNotRead: [],
   }
 }
 
@@ -176,6 +177,7 @@ async function citePdf(
       overviewTokens: pageTokens(grid, options),
       citations: [citation],
       pagesWithoutWords: [],
+      pagesNotRead: [],
     }
   } finally {
     paper.close()

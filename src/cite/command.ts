@@ -91,7 +91,10 @@ async function pictureOptions<File>(
 /** The library names its options. Show them as flags, but leave words of the file alone. */
 const asFlags = (message: string) =>
   message
-    .replace(/\b([Ss]et|and|to) "(find|near|page|region|dataset)"(?= to |[ ,.])/gu, '$1 --$2')
+    .replace(
+      /\b([Ss]et|and|to) "(find|near|page|region|dataset|limits)"(?= to |[ ,.])/gu,
+      '$1 --$2',
+    )
     .replaceAll('with "near" or "page"', 'with --near or --page')
 
 /** What a reader needs of a citation. The hashes are in its file. */
@@ -190,12 +193,14 @@ async function run<File>(host: CommandHost<File>, args: readonly string[], signa
     ...(stored ? { stored } : {}),
   }
   const answer = await citeWith(host.viewed(await host.open(first, signal)), options)
-  const { found, reason, picture, overviewTokens, citations, pagesWithoutWords } = answer
+  const { found, reason, picture, overviewTokens, citations, pagesWithoutWords, pagesNotRead } =
+    answer
   const result = {
     schemaVersion: 1,
     found,
     reason: asFlags(reason),
     ...(pagesWithoutWords.length ? { pagesWithoutWords } : {}),
+    ...(pagesNotRead.length ? { pagesNotRead } : {}),
   }
   if (!picture) return result
   const ending = picture.mimeType === 'image/png' ? 'png' : 'jpg'

@@ -4,6 +4,7 @@ import { type Citation, type CiteAnswer, cite, openCitation } from '../src/cite/
 import { ImageError } from '../src/errors.ts'
 import { encodeGsf } from '../src/scientific/formats/gsf.ts'
 import { sheet } from './helpers/cite.ts'
+import { pageFile } from './helpers/pdf-page.ts'
 
 const plain = sheet([
   ['The measured power is 23.41 dBm at full load.', 72, 700],
@@ -115,6 +116,30 @@ describe('open a citation', () => {
     const again = await openCitation({ ...citation, regions }, { file: plain })
     expect(again.same).toBe('no')
     expect(again.reason).toContain('the citation says "The power is 99 dBm."')
+  })
+
+  it('is unclear when the words of a citation cannot be checked', async () => {
+    const citation = await make(plain)
+    const changed = citation.regions.map((part) => ({ ...part, text: 'The power is 99 dBm.' }))
+    const limits = { maxPixels: 1_000_000 }
+    for (const regions of [citation.regions, changed]) {
+      const again = await openCitation({ ...citation, regions }, { file: plain, limits })
+      expect(again.same).toBe('unclear')
+      expect(again.checks).toEqual({ file: true, pixels: true })
+      expect(again.reason).toContain('The words of the citation are not checked.')
+    }
+    // A page that is only a picture confirms no words either.
+    const drawn = pageFile('0 0 1 rg 100 100 300 300 re f', '', [], '', '', '612 792')
+    const own = only(await cite(drawn, { region: place }))
+    expect((await openCitation(own, { file: drawn })).same).toBe('yes')
+    for (const claim of [
+      { ...own, find: '23.4' },
+      { ...own, regions: own.regions.map((part) => ({ ...part, text: '23.4' })) },
+    ])
+      expect(await openCitation(claim, { file: drawn })).toMatchObject({
+        same: 'unclear',
+        reason: expect.stringContaining('This page has no stored words.'),
+      })
   })
 
   it('tells a small difference in the drawing from another picture', async () => {

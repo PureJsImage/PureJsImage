@@ -21,6 +21,8 @@ export interface PageText {
   readonly words: readonly Word[]
   /** Warnings of the text reader about the whole page. */
   readonly notes: readonly string[]
+  /** Why the words could not be read, for example a limit. This is not a page without words. */
+  readonly unread?: string
 }
 
 export interface SeenPixels {
@@ -121,7 +123,16 @@ export class Paper {
   text(page: number): Promise<PageText> {
     const known = this.#text.get(page)
     if (known) return known
-    const made = this.#readText(page)
+    const made = this.#readText(page).catch((error: unknown) => {
+      throwIfAborted(this.#signal)
+      if (!(error instanceof ImageError)) throw error
+      const limit = error.code === 'LIMIT_EXCEEDED'
+      return {
+        words: [],
+        notes: [],
+        unread: limit ? 'A limit stopped it. Set "limits" to higher values.' : error.message,
+      }
+    })
     this.#text.set(page, made)
     return made
   }
@@ -198,7 +209,7 @@ export class Paper {
 
   /** The grid that citations of this page count in: a scan has its own pixels. */
   async grid(page: number): Promise<Grid> {
-    if (!this.#grids.has(page)) await this.text(page).catch(() => undefined)
+    if (!this.#grids.has(page)) await this.text(page)
     const known = this.#grids.get(page)
     if (known) return known
     // The words of this page do not open. Its drawing still can.

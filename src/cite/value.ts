@@ -37,10 +37,13 @@ export function pagesOf(pages: readonly number[]) {
 }
 
 /** Pages whose words cannot answer. */
-function gaps({ pagesWithoutWords, pagesWithUnknown }: Places) {
+function gaps({ pagesWithoutWords, pagesWithUnknown, pagesNotRead, whyNotRead }: Places) {
   const without = pagesWithoutWords.length
   const unknown = pagesWithUnknown.length
   return [
+    ...(whyNotRead === undefined
+      ? []
+      : [`The words of ${pagesOf(pagesNotRead)} could not be read. ${whyNotRead}`]),
     ...(without
       ? [
           `${upper(pagesOf(pagesWithoutWords))} ${without > 1 ? 'have' : 'has'} no stored words, so look at the picture.`,
@@ -55,14 +58,14 @@ function gaps({ pagesWithoutWords, pagesWithUnknown }: Places) {
 }
 const upper = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 
-/** The file has no such words. */
+/** The file has no such words, or some of its words could not be read. */
 function notFound(find: string, places: Places): CiteAnswer {
-  const { searched, longer, pagesWithoutWords } = places
-  const read = searched.length - pagesWithoutWords.length
+  const { searched, longer, pagesWithoutWords, pagesNotRead } = places
+  const read = searched.length - pagesWithoutWords.length - pagesNotRead.length
   const where =
     searched.length === 1 ? `page ${searched[0]}` : `the ${read} pages with stored words`
   return {
-    found: 'no',
+    found: pagesNotRead.length ? 'unclear' : 'no',
     reason: [
       read
         ? `${quoted(find)} is not in the words of ${where}.`
@@ -75,6 +78,7 @@ function notFound(find: string, places: Places): CiteAnswer {
     overviewTokens: 0,
     citations: [],
     pagesWithoutWords,
+    pagesNotRead,
   }
 }
 
@@ -189,5 +193,6 @@ export async function citeValue(
     overviewTokens,
     citations: [withNotes(first, more), ...others],
     pagesWithoutWords: found.pagesWithoutWords,
+    pagesNotRead: found.pagesNotRead,
   }
 }

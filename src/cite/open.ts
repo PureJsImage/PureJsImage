@@ -8,7 +8,7 @@ import { checkPicture, openPaper, pictureFields } from './cite.ts'
 import { aboutFile, compare } from './compare.ts'
 import { placeAt } from './find.ts'
 import { type Host, identify, type OpenedFile, openFile } from './host.ts'
-import { compareNotes, notesOfDrawing, notesOfMatch, notesOfWords } from './notes.ts'
+import { compareNotes, notesOfDrawing, notesOfMatch, notesOfWords, notRead } from './notes.ts'
 import { citePage, outward, pageTokens } from './page.ts'
 import type { Paper } from './paper.ts'
 import { drawCited } from './picture.ts'
@@ -134,11 +134,14 @@ async function reopenPage(
       )
     if (!paper.countIn(page, size))
       return missing(same, `Page ${page} has another shape in this file.`, overviewTokens)
-    const hasWords = await paper.text(page).then(
-      ({ words }) => words.length > 0,
-      () => false,
-    )
-    options.signal?.throwIfAborted()
+    const { words, unread } = await paper.text(page)
+    const hasWords = words.length > 0
+    // Without the words of the page, the file and its pixels say nothing about the claimed ones.
+    const claims = find !== undefined || citation.regions.some(({ text }) => text !== undefined)
+    const unchecked =
+      hasWords || !claims
+        ? undefined
+        : `The words of the citation are not checked. ${unread === undefined ? 'This page has no stored words.' : notRead(unread)}`
     const again = hasWords ? await readAgain(paper, citation, page) : undefined
     const turn = again?.turn ?? citation.turn
     // The citation of these parts in this file.
@@ -182,6 +185,7 @@ async function reopenPage(
         pixels: now.regions.map(({ pixels }) => pixels),
         holds: again?.holds,
         parts: same ? again?.parts : undefined,
+        unchecked,
         doubts: [
           ...doubts,
           ...(again?.doubt ? [again.doubt] : []),

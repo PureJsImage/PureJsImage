@@ -35,6 +35,8 @@ export interface Seen {
   readonly holds?: boolean | undefined
   /** Whether the other parts are the ones that belong to the place. */
   readonly parts?: boolean | undefined
+  /** Why the words of the citation could not be compared, though it has some. */
+  readonly unchecked?: string | undefined
   /** What the citation says and the file does not confirm. */
   readonly doubts: readonly string[]
   /** What a reader must know in addition. */
@@ -44,9 +46,11 @@ export interface Seen {
 /** Compare the file, then the words, then the pixels. */
 export function compare(
   citation: Citation,
-  { file, texts, pixels, holds, parts, doubts, remarks }: Seen,
+  { file, texts, pixels, holds, parts, unchecked, doubts: others, remarks }: Seen,
 ): Pick<ReopenedCitation, 'same' | 'reason' | 'checks'> {
   const { regions, madeBy, find } = citation
+  const missing = unchecked === undefined ? [] : [unchecked]
+  const doubts = [...missing, ...others]
   const wrong = regions.findIndex(
     (part, i) => part.text !== undefined && texts[i] !== undefined && part.text !== texts[i],
   )
@@ -95,6 +99,7 @@ export function compare(
       place
         ? `This is another file, and the place looks ${place === 'same' ? 'the same' : 'nearly the same'} in it.`
         : 'This is another file, and there is nothing to compare.',
+      ...missing,
     )
   }
   const words = compared ? ', and so are the words' : ''

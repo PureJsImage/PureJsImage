@@ -284,6 +284,8 @@ export async function findWords(call: Call, info: Inspection, pdf: Pdf): Promise
     const warnings = [
       found.some((place) => place.recognized) &&
         'These words come from text recognition of a scan and can have mistakes. Compare them with the picture.',
+      found.some((place) => place.joined) &&
+        'A sign or another number stands next to this number in the file, so it can say something else. Read the stored line.',
       found.some((place) => place.raised) &&
         'Exponents and footnote numbers can look like ordinary digits in the stored lines. Check numbers in the picture.',
     ]

@@ -80,7 +80,7 @@ export async function citePage(
   platform: FormatPlatform,
 ): Promise<Citation> {
   const size = await paper.grid(page)
-  const { words } = await paper.text(page).catch(() => ({ words: [] }))
+  const { words } = await paper.text(page)
   const boxes = parts.map((part) => outward(part, size))
   const pixels = await paper.pixels(page, boxes, platform)
   const regions = parts.map(({ role }, i): CitedRegion => {

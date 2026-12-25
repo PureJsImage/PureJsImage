@@ -108,12 +108,15 @@ export interface CiteAnswer {
   readonly citations: readonly Citation[]
   /** Pages that have no stored words. The value can be in their picture. */
   readonly pagesWithoutWords: readonly number[]
+  /** Pages whose words could not be read, for example because of a limit. `reason` says why. */
+  readonly pagesNotRead: readonly number[]
 }
 
 export interface ReopenedCitation {
   /**
-   * `yes`: the file and the pixels are the same. `no`: the place says something else or is gone.
-   * `unclear`: the file is another one, or a part of the citation cannot be confirmed.
+   * `yes`: the file, the pixels and all words of the citation are the same. `no`: the place says
+   * something else or is gone. `unclear`: the file is another one, or a part of the citation cannot
+   * be confirmed.
    */
   readonly same: 'yes' | 'no' | 'unclear'
   /** What was compared and what differs. */

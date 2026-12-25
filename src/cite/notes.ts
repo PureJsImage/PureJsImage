@@ -8,6 +8,7 @@ import { type Paper, unionOf } from './paper.ts'
 export const notSeen =
   'This page has a warning. Cite this place alone, with "near" or "page", to see whether it matters here.'
 export const notAround = 'Not found around this place: '
+export const notRead = (reason: string) => `The words of this page could not be read. ${reason}`
 
 export const notesOfMatch = (find: string, { likeness, text }: Match): readonly string[] =>
   likeness === 'same'
@@ -100,7 +101,8 @@ async function located(
 
 /** What the words of the parts of a citation need a warning for. */
 export async function notesOfWords(paper: Paper, page: number, parts: readonly Part[]) {
-  const { notes } = await paper.text(page).catch(() => ({ notes: [] }))
+  const { notes, unread } = await paper.text(page)
+  if (unread !== undefined) return [notRead(unread)]
   const open = worded(notes)
   const places = parts.filter(({ role }) => role === 'place')
   const others = parts.filter(({ role }) => role !== 'place' && role !== 'title')
@@ -126,7 +128,7 @@ export const notesOfDrawing = (
 
 /** Whether a page has a warning, for places whose parts are not looked at alone. */
 export async function hasNotes(paper: Paper, page: number) {
-  const { notes } = await paper.text(page).catch(() => ({ notes: [] }))
+  const { notes } = await paper.text(page)
   const whole = await paper.whole(page)
   return worded([...notes, ...(whole?.notes ?? [])]).size > 0
 }

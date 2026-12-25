@@ -105,6 +105,27 @@ test('words have places, and a found place is a region of the page', async (t) =
   await assert.rejects(pdf.find('power', { width: -1 }), /positive width/)
 })
 
+test('a part of another number is not found, and a sign is told', async (t) => {
+  for (const [find, stored, places, told] of [
+    ['38', 'Loss -.38', 0, false],
+    ['38', 'Loss .38', 0, false],
+    ['234', "Loss 1'234", 0, false],
+    ['.38', 'Loss 10.38', 0, false],
+    ['23.41', 'Loss 23.4\\271', 0, false],
+    ['38', 'No.38', 1, false],
+    ['38', 'Loss 38 dB', 1, false],
+    ['23', 'Loss -23', 1, true],
+    ['23', 'Loss < 23', 1, true],
+    ['23', 'At 12:23', 1, true],
+    ['234', 'Loss 1 234', 1, true],
+  ] as const) {
+    const pdf = await open(t, words(stored))
+    const found = await pdf.find(find)
+    assert.equal(found.places.length, places, `${find} in ${stored}`)
+    assert.equal(/stands next to/u.test(found.notes.join()), told, `${find} in ${stored}`)
+  }
+})
+
 test('notes tell about replaced fonts and pages without words', async (t) => {
   const pdf = await open(t, words('Hello'))
   const { notes } = await pdf.toImage(1)

@@ -1,6 +1,5 @@
 import { throwIfAborted } from '../abort.ts'
 import type { Area } from '../engine/types.ts'
-import { ImageError } from '../errors.ts'
 import { type Context, Surroundings } from './context.ts'
 import { type Placed, placed } from './direction.ts'
 import { type Match, plain, Search } from './match.ts'
@@ -31,6 +30,9 @@ export interface Places {
   readonly pagesWithoutWords: readonly number[]
   /** Pages with letters that the file does not name. */
   readonly pagesWithUnknown: readonly number[]
+  /** Pages whose words could not be read, for example because of a limit. */
+  readonly pagesNotRead: readonly number[]
+  readonly whyNotRead: string | undefined
 }
 
 interface Hit {
@@ -160,10 +162,7 @@ class Near {
   lacking = (fits: readonly Fit[]) => this.#terms.filter((_, i) => fits[i] === 'none')
 }
 
-/**
- * The words that were looked for, as they stand at one place now. Undefined when they are not there.
- * An error tells that the words of the page do not open.
- */
+/** The words that were looked for, as they stand at one place now. Undefined when they are not there. */
 export async function placeAt(paper: Paper, page: number, find: string, area: Area) {
   const grid = await paper.grid(page)
   const { words: stored } = await paper.text(page)
@@ -210,19 +209,19 @@ export async function findPlaces(
     page === undefined ? Array.from({ length: paper.count }, (_, i) => i + 1) : [page]
   const pagesWithoutWords: number[] = []
   const pagesWithUnknown: number[] = []
+  const pagesNotRead: number[] = []
+  let whyNotRead: string | undefined
   const longer = new Set<string>()
   const hits: Hit[] = []
   for (const number of searched) {
     throwIfAborted(signal)
-    let words: readonly Placed[]
-    try {
-      words = placed((await paper.text(number)).words, await paper.grid(number))
-    } catch (error) {
-      throwIfAborted(signal)
-      if (!(error instanceof ImageError)) throw error
-      pagesWithoutWords.push(number)
+    const { words: stored, unread } = await paper.text(number)
+    if (unread !== undefined) {
+      pagesNotRead.push(number)
+      whyNotRead ??= unread
       continue
     }
+    const words = placed(stored, await paper.grid(number))
     if (!words.length) pagesWithoutWords.push(number)
     if (words.some(({ text }) => text.includes('\ufffd'))) pagesWithUnknown.push(number)
     const found = search.in(words)
@@ -279,5 +278,7 @@ export async function findPlaces(
     searched,
     pagesWithoutWords,
     pagesWithUnknown,
+    pagesNotRead,
+    whyNotRead,
   }
 }

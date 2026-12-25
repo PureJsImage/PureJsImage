@@ -58,6 +58,43 @@ describe('find a value', () => {
       reason: expect.stringContaining('can mean something else'),
     })
   })
+
+  it.each([
+    // Another number, or a longer one.
+    ['38', '-.38', 'no'],
+    ['38', '.38', 'no'],
+    ['38', '\\(.38\\)', 'no'],
+    ['38', '- .38', 'no'],
+    ['234', "1'234", 'no'],
+    ['12', "12'500", 'no'],
+    ['.38', '10.38', 'no'],
+    ['23.41', '23.4\\271', 'no'],
+    // The number is a part of something, or has a sign.
+    ['.38', '-.38', 'unclear'],
+    ['.38', '-0.38', 'unclear'],
+    ['38', '12:38', 'unclear'],
+    ['12', '12/38', 'unclear'],
+    ['12', '12-38', 'unclear'],
+    ['10', '10\\262', 'unclear'],
+    // The point belongs to the text.
+    ['38', 'No.38', 'yes'],
+    ['38', '....38', 'yes'],
+    ['.38', '0.38', 'yes'],
+    ['1234', "1'234", 'yes'],
+    ['38', '$38.', 'yes'],
+  ])('looks for %s where the file says %s: %s', async (value, stored, found) => {
+    const page = sheet([
+      ['Loss', 72, 700],
+      [stored, 200, 700],
+    ])
+    expect((await find(page, value)).found).toBe(found)
+  })
+
+  it('says that a limit kept it from reading, and not that there are no words', async () => {
+    const answer = await cite(text, { find: '23.41', limits: { maxPixels: 1_000_000 } })
+    expect(answer).toMatchObject({ found: 'unclear', pagesNotRead: [1], pagesWithoutWords: [] })
+    expect(answer.reason).toContain('could not be read. A limit stopped it.')
+  })
 })
 
 describe('the row and the headings of a value', () => {
