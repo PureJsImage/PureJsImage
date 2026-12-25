@@ -223,9 +223,9 @@
       "minifiedBytes": 1025770
     },
     "allReaders": {
-      "brotliBytes": 605966,
-      "gzipBytes": 773523,
-      "minifiedBytes": 2366459
+      "brotliBytes": 606072,
+      "gzipBytes": 773680,
+      "minifiedBytes": 2366860
     },
     "allStableCodecs": {
       "brotliBytes": 552455,
@@ -238,9 +238,9 @@
       "minifiedBytes": 971691
     },
     "core": {
-      "brotliBytes": 23202,
-      "gzipBytes": 25738,
-      "minifiedBytes": 71769
+      "brotliBytes": 23187,
+      "gzipBytes": 25756,
+      "minifiedBytes": 71817
     },
     "geoPlatform": {
       "brotliBytes": 39507,
@@ -248,7 +248,7 @@
       "minifiedBytes": 160334
     },
     "installedPackage": {
-      "bytes": 23616195,
+      "bytes": 23659714,
       "productionPackageCount": 1
     },
     "packageVersion": "0.31.0",

@@ -67,15 +67,15 @@ Generated from the repository manifests and recorded package metrics (package ve
 
 | Bundle | Minified JS | gzip | Brotli |
 | --- | ---: | ---: | ---: |
-| Core API | 70.1 KiB | 25.1 KiB | 22.7 KiB |
+| Core API | 70.1 KiB | 25.2 KiB | 22.6 KiB |
 | Common web codecs | 948.9 KiB | 362.4 KiB | 299.1 KiB |
 | All stable codecs | 1849.8 KiB | 671.3 KiB | 539.5 KiB |
 | Scientific platform | 280.4 KiB | 94.2 KiB | 80.0 KiB |
-| All scientific readers | 2311.0 KiB | 755.4 KiB | 591.8 KiB |
+| All scientific readers | 2311.4 KiB | 755.5 KiB | 591.9 KiB |
 | Geo raster platform | 156.6 KiB | 45.0 KiB | 38.6 KiB |
 | All Geo readers | 1001.7 KiB | 318.4 KiB | 257.4 KiB |
 
-The extracted npm package is 22.5 MiB with 1 production package, including PureJsImage itself. This is unpacked size, not the compressed npm tarball.
+The extracted npm package is 22.6 MiB with 1 production package, including PureJsImage itself. This is unpacked size, not the compressed npm tarball.
 <!-- documentation:summary:end -->
 
 <!-- package-metrics:bundle:start -->
@@ -86,11 +86,11 @@ Generated for purejsimage 0.31.0. Use these imports to select an entry point; th
 
 | Bundle | Import | Minified JS | gzip | Brotli |
 | --- | --- | ---: | ---: | ---: |
-| Core API initial chunk | `purejsimage` | 70.1 KiB | 25.1 KiB | 22.7 KiB |
+| Core API initial chunk | `purejsimage` | 70.1 KiB | 25.2 KiB | 22.6 KiB |
 | Core + common web codecs | `purejsimage/codecs/web` | 948.9 KiB | 362.4 KiB | 299.1 KiB |
 | Core + all stable codecs | `purejsimage/codecs/all` | 1849.8 KiB | 671.3 KiB | 539.5 KiB |
 | Core + scientific platform | `purejsimage/scientific` | 280.4 KiB | 94.2 KiB | 80.0 KiB |
-| Scientific readers: all | `purejsimage/scientific/readers/all` | 2311.0 KiB | 755.4 KiB | 591.8 KiB |
+| Scientific readers: all | `purejsimage/scientific/readers/all` | 2311.4 KiB | 755.5 KiB | 591.9 KiB |
 
 The 12 optional AVIF, JPEG, PNG, WebP, and resize accelerator assets total 1034.0 KiB raw WASM and are loaded only through explicit accelerator imports. See the unpacked package total above; these assets are separate from the JavaScript transfer sizes.
 
