@@ -1,0 +1,206 @@
+---
+import RecipeCode from '../../components/RecipeCode.astro'
+import TableWrap from '../../components/TableWrap.astro'
+import { citeNodeExample, citeNodeOutput } from '../../data/cite-examples.ts'
+import SiteLayout from '../../layouts/SiteLayout.astro'
+
+const title = 'New in PureJsImage 0.31: check where an answer came from'
+const description =
+  'Cite a number in a PDF with its row, its heading and a small picture, and test it again when the file changes. Also new: tools for Pi, the AI SDK and just-bash.'
+const guide = (path: string) => `https://github.com/PureJsImage/PureJsImage/blob/main/docs/${path}`
+const guideOf = (name: string) => `/integrations/${name}/`
+
+const doubts = [
+  ['23.4, without more words', 'unclear', 'It stands in two rows. Both are listed.'],
+  [
+    '23.4 near “fan A low power”',
+    'unclear',
+    'The place belongs to the row “High”, and “low” is the name of another row.',
+  ],
+  ['23.4 near “fan B medium power”', 'yes', 'All of these words belong to one of the two places.'],
+  ['3.4', 'no', 'The page has 23.4, but a part of a number does not count.'],
+] as const
+
+const agents = [
+  [
+    'Pi',
+    'pi',
+    'pi install npm:@purejsimage/pi',
+    'Shows Pi a page, a layer, a plane of a stack or a detail, and finds words in a PDF',
+  ],
+  [
+    'Vercel AI SDK',
+    'ai-sdk',
+    'npm install ai @purejsimage/ai-sdk',
+    'The same tool for generateText and streamText, with a folder or with uploaded files',
+  ],
+  [
+    'just-bash',
+    'just-bash',
+    'npm install just-bash @purejsimage/just-bash',
+    'The command purejsimage inside the sandbox, with inspect, view, text, cite and convert',
+  ],
+] as const
+
+const formats = [
+  ['PDF', 'pdf', 'Each page as a PNG, JPEG or WebP, a part of a page, and words with their places'],
+  ['TIFF', 'tiff', 'Each image and page, and 16-bit or float values as they are in the file'],
+  ['PSD', 'psd', 'The finished picture, a list of the layers, and one layer as a PNG'],
+  ['DICOM', 'dicom', 'Frames with the window of the file, and values in their unit, such as HU'],
+] as const
+---
+
+<SiteLayout title={`${title} | PureJsImage`} description={description} canonical="https://purejsimage.com/blog/purejsimage-0-31/" current="blog/">
+  <script type="application/ld+json" set:html={JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'BlogPosting',
+    headline: title,
+    description,
+    datePublished: '2026-12-24',
+    url: 'https://purejsimage.com/blog/purejsimage-0-31/',
+    author: { '@type': 'Organization', name: 'PureJsImage', url: 'https://purejsimage.com/' },
+  })} />
+  <main id="main">
+    <header class="page-hero"><div class="container">
+      <p class="eyebrow"><a href="/blog/">PureJsImage blog</a> · December 24, 2026</p>
+      <h1>New in PureJsImage 0.31: check where an answer came from</h1>
+      <p class="page-lede">You ask an agent how much power fan A uses at high speed. It says 23.4 watts. The report has 23.4 in two rows. Which one did it read?</p>
+    </div></header>
+    <div class="container docs-layout">
+      <nav class="side-nav" aria-label="New in 0.31"><div class="nav-group">
+        <strong>On this page</strong>
+        <a href="#cite">Where the answer came from</a>
+        <a href="#again">Check it again later</a>
+        <a href="#unsure">When it isn’t sure</a>
+        <a href="#wrong">How we tried to fool it</a>
+        <a href="#agents">Use it with an agent</a>
+        <a href="#formats">One package per format</a>
+        <a href="#pdf">PDF pages</a>
+        <a href="#dicom">DICOM pictures</a>
+        <a href="#limits">What it can’t do</a>
+        <a href="#upgrade">Upgrade</a>
+      </div></nav>
+      <article class="content">
+        <section class="quick-answer" aria-labelledby="quick-answer-title">
+          <h2 id="quick-answer-title">Quick Answer</h2>
+          <p>Version 0.31.0 adds citations. <code>cite</code> finds a value in a PDF and returns a small picture of its row and headings, with a JSON note of the exact place. <code>openCitation</code> opens that note later and says whether the document still shows the same. <a href="/cite/">Try it in your browser</a>. Your files stay on your computer.</p>
+          <p>There are also seven new packages: three for agents and four for one file format each.</p>
+        </section>
+
+        <section id="cite">
+          <h2>Where did the answer come from?</h2>
+          <p>This is what <code>cite</code> cuts out of page 2 for that question. It has the title of the table, the headings, the fan and the row.</p>
+          <figure>
+            <img src="/demo-data/app/cite/place-1.png" width="737" height="118" loading="lazy" decoding="async" alt="Table 1, air flow, noise and power of both fans. Fan A, 25 cm. High: 15.2, 44.7 and 23.4 watts." />
+            <figcaption>Gray lines stand where parts of the page are left out. All numbers in this sample report are invented.</figcaption>
+          </figure>
+          <p>A person can check this at a glance. So can a model: the picture costs it about 135 tokens, and the whole page about 1,496. You set the limit with <code>maxTokens</code>.</p>
+          <RecipeCode id="cite-code" label="cite.mjs" code={citeNodeExample} />
+          <RecipeCode id="cite-output" label="It prints" code={citeNodeOutput} />
+          <p>To run it, put <a href="/demo-data/app/cite/fans-1.pdf" download="fans-1.pdf">fans-1.pdf</a> and <a href="/demo-data/app/cite/fans-2.pdf" download="fans-2.pdf">fans-2.pdf</a> beside the script. In a shell, use <code>npx purejsimage cite fans-1.pdf --find 23.4</code>.</p>
+        </section>
+
+        <section id="again">
+          <h2>Does the document still say it?</h2>
+          <p>The script also saves <code>citation.json</code>. It has the SHA-256 of the file, the page, the box and words of each part, and a hash of its pixels. Keep it next to the answer.</p>
+          <p>Later, <code>openCitation</code> looks at the document again. It does not trust the words in the JSON. In our second revision someone corrected the number, and the check says so.</p>
+          <figure>
+            <img src="/demo-data/app/cite/place-2.png" width="737" height="118" loading="lazy" decoding="async" alt="The same part of the second revision. High: 15.2, 44.7 and 24.1 watts." />
+            <figcaption>The same place in the second revision.</figcaption>
+          </figure>
+          <p>The command gives exit code 1 when the place changed, so a script can test every citation in a report. You can also send someone a link to <a href="/cite/">Check a citation</a>. They open the document there and see the place on the page.</p>
+        </section>
+
+        <section id="unsure">
+          <h2>What if it isn’t sure?</h2>
+          <p>Then it says so. There are three answers, <code>yes</code>, <code>unclear</code> and <code>no</code>, each with a reason. These four come from the sample report:</p>
+          <TableWrap>
+            <table>
+              <thead><tr><th scope="col">Look for</th><th scope="col">Answer</th><th scope="col">Why</th></tr></thead>
+              <tbody>{doubts.map(([question, answer, why]) => <tr><th scope="row">{question}</th><td><code>{answer}</code></td><td>{why}</td></tr>)}</tbody>
+            </table>
+          </TableWrap>
+          <p>A value is also <code>unclear</code> when the file has a minus sign, brackets or a power of ten that you left out.</p>
+          <p><strong>The row and the headings are experimental.</strong> <code>cite</code> reads them from the layout of the page. On new tables that we printed for a test, 707 of 720 values got the right names. Eight of the others had a warning and five did not. Real documents are much harder. In public reports, posters and maps, 15 of 59 values were right, 37 had a warning and seven were wrong without one. So look at the picture before you use a row or a heading.</p>
+        </section>
+
+        <section id="wrong">
+          <h2>How did we try to fool it?</h2>
+          <p>Before this release, several agents tried to get a wrong <code>yes</code>. They got quite a few:</p>
+          <ul>
+            <li>A search for 38 found it inside −.38.</li>
+            <li>A profit of 23.4 was confirmed for the question about the loss. The loss was −23.4, two rows further down.</li>
+            <li>A citation passed although a limit had stopped the reader before it saw a single word.</li>
+            <li>On a scan, a citation was moved to another page with other numbers. It passed, because the two pictures were nearly the same.</li>
+          </ul>
+          <p>We fixed these and made each one a test. If you find another, <a href="https://github.com/PureJsImage/PureJsImage/issues">send us the file</a>.</p>
+        </section>
+
+        <section id="agents">
+          <h2>How does your agent get this?</h2>
+          <p>In a project, run <code>npx purejsimage setup</code>. It adds one line to <code>AGENTS.md</code> or <code>CLAUDE.md</code> that points to the guide in the package. For these three tools there is a package:</p>
+          <TableWrap>
+            <table>
+              <thead><tr><th scope="col">For</th><th scope="col">Install</th><th scope="col">What it does</th></tr></thead>
+              <tbody>{agents.map(([name, slug, install, text]) => <tr><th scope="row"><a href={guideOf(slug)}>{name}</a></th><td><code>{install}</code></td><td>{text}</td></tr>)}</tbody>
+            </table>
+          </TableWrap>
+          <p>They read TIFF, PDF, PSD, DICOM and scientific files, which most agents cannot open. Does your sandbox have no network? <a href="/guides/offline-install/">Install the library while the image is built</a>. There are files for Docker, Dev Containers, Copilot, Claude Code, Codex, Vercel, Daytona and E2B.</p>
+        </section>
+
+        <section id="formats">
+          <h2>Do you only need one format?</h2>
+          <p>Each of these packages has two or three functions for one job. They work in Node.js and in browsers and need no native files.</p>
+          <TableWrap>
+            <table>
+              <thead><tr><th scope="col">Package</th><th scope="col">What you get</th></tr></thead>
+              <tbody>{formats.map(([, slug, text]) => <tr><th scope="row"><a href={guideOf(slug)}>@purejsimage/{slug}</a></th><td>{text}</td></tr>)}</tbody>
+            </table>
+          </TableWrap>
+        </section>
+
+        <section id="pdf">
+          <h2>What is better in PDF pages?</h2>
+          <ul>
+            <li><strong>Speed:</strong> SPEED_PLACEHOLDER</li>
+            <li><strong>Letters:</strong> <code>text()</code> reads fonts that do not name their letters, by comparing the shapes. A letter without proof stays �.</li>
+            <li><strong>Damaged files:</strong> a bad color profile or bad compressed data no longer stops the page. The rest is drawn, and a note names the place.</li>
+            <li><strong>Large scans:</strong> pages scanned in color at 600 dpi now draw.</li>
+            <li><strong>Cloudflare Workers:</strong> most pages fit into the memory of a Worker. <a href="/guides/cloudflare-pdf-page/">See which ones do not</a>.</li>
+          </ul>
+        </section>
+
+        <section id="dicom">
+          <h2>Why do DICOM pictures look different?</h2>
+          <p>Pictures now use the window that the file asks for. Before, black and white came from the values in the frame. The report names the center and the width. Set <code>range: 'auto'</code> to get the old picture. The numbers from <code>pixels()</code> are the same as before.</p>
+          <p>Color frames now open too, such as most ultrasound. PureJsImage is not for diagnosis.</p>
+        </section>
+
+        <section id="limits">
+          <h2>What can’t it do?</h2>
+          <ul>
+            <li><strong>Judge an answer:</strong> a citation shows that the number stands there. Whether it answers your question is up to you.</li>
+            <li><strong>Read a scan:</strong> it does not recognize text. A search lists the pages without words. You can still cite a part of such a page by its box.</li>
+            <li><strong>Follow a value to a new place:</strong> if the lines of a new edition break differently, the check says <code>no</code>. Search for the value again.</li>
+            <li><strong>Open a PDF with a password:</strong> save a copy without the password first.</li>
+          </ul>
+        </section>
+
+        <section id="upgrade">
+          <h2>How do you upgrade?</h2>
+          <RecipeCode id="upgrade-code" label="Terminal" code="npm install purejsimage@latest" />
+          <p>Citations are a separate import, <code>purejsimage/cite</code>, so apps without them do not get bigger. If your app shows DICOM files, read the part about <a href="#dicom">their pictures</a> first. The <a href={guide('cite.md')}>guide to citations</a> has all options, and every change is in the <a href="https://github.com/PureJsImage/PureJsImage/blob/main/CHANGELOG.md">changelog</a>.</p>
+        </section>
+      </article>
+    </div>
+  </main>
+</SiteLayout>
+
+<style>
+  table { font-variant-numeric: tabular-nums; }
+  th[scope="row"] { font-size: inherit; letter-spacing: 0; text-transform: none; }
+  .content :global(#cite-output) { white-space: pre-wrap; }
+  figure { margin: 21px 0 29px; }
+  figure img { display: block; width: 100%; height: auto; padding: 7px; border: 1px solid var(--line); border-radius: 11px; background: #fff; }
+  figcaption { margin-top: 9px; color: var(--text-soft); font-size: 14px; }
+</style>

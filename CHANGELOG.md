@@ -16,7 +16,7 @@ All notable changes to PureJsImage are documented in this file.
 - [Show where an answer comes from](docs/cite.md) with `purejsimage/cite`. `cite(file, { find, near, maxTokens })` finds a value
   in a PDF, reads its row and headings, and gives a small picture of them and a citation in JSON. `openCitation` opens it
   again and says whether the file still shows the same. `region` cites a part of any picture. In a shell, use
-  `purejsimage cite report.pdf --find 23.4`.
+  `purejsimage cite report.pdf --find 23.4`. The row and the headings are experimental, so look at the picture.
 - [Check a citation](https://purejsimage.com/cite/) in the browser. The page shows the place an answer came from and says
   whether the document still says the same. It also makes citations, and links to them. No file is uploaded.
 - Let agents look at TIFF, PDF, PSD and scientific files with [@purejsimage/pi](packages/pi/README.md) for the Pi coding agent and
@@ -56,7 +56,7 @@ All notable changes to PureJsImage are documented in this file.
   bits of its values are missing, `changes` gets the code `SOURCE_SHORTENED`, and every report, `hidden` of `openView`,
   and the notes of `preview`, `view`, `readPoint` and `extract` say that values can differ from the original. The library
   finds this while it decodes a frame. It cannot find blocks of a frame that are missing as a whole.
-- The [examples](examples) use version 0.30.0. In Vite, a Web Worker that imports PureJsImage needs `worker: { format: 'es' }` for
+- Most [examples](examples) use version 0.30.0. In Vite, a Web Worker that imports PureJsImage needs `worker: { format: 'es' }` for
   `vite build`. The [React example](examples/react-upload/vite.config.ts) shows the settings.
 
 ### Fixed

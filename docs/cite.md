@@ -54,17 +54,29 @@ the command on the files of another shell.
 
 - `find` also matches other ways to write a number, such as `1,234` for `1234`, and says so in `notes`.
   It never takes a part of a longer number.
-- `near` takes words of the row, of a heading or of the title: `near: 'fan A high power'`.
+- A number that can mean something else is `unclear`: `23.4` where the file says `-23.4`, `(23.4)`,
+  `23.4 × 10³` or `23.4-25`, and `5 mW` where it says `5 MW`.
+- `near` takes words of the row, of a heading or of the title: `near: 'fan A high power'`. A word that names
+  another row or column of the same table makes the answer `unclear`.
 - `citations` has up to 8 places. The first one is in the picture.
 - `pagesWithoutWords` lists pages that are only a picture. Text recognition is not included. Draw such
   a page with [`view`](view.md) and cite a part of it with `region`.
+- `pagesNotRead` lists pages whose words could not be read, for example because of a limit. The value can
+  stand there, so the answer is `unclear` and not `no`. `reason` names the cause.
 
-**The row and the headings are read from the layout of the page, and this can go wrong.** On generated
-tables that were new to it, 176 of 180 values got the right row and headings. Tables with other designs gave 155
-of 180 (86%) at first. After fixes, new tables of these designs gave 354 of 360, 4 had a note and 2 were wrong
-without one. Wrong names are mostly incomplete ones. Real documents are much harder. Of 59 table values in
-public reports, posters and maps that were new to it, 15 were right, 37 had a note and 7 were wrong without
-a note. Forms, lists in two columns and tables inside of tables are also hard. So look at the picture.
+## The row and the headings are experimental
+
+`cite` reads them from the layout of the page, and this can go wrong. Look at the picture before you use a
+row or a heading. The place of the value itself does not depend on it.
+
+| Values in tables that were new to it | Values | Right | With a note | Wrong without a note |
+| --- | ---: | ---: | ---: | ---: |
+| Generated tables with other designs, first try | 180 | 155 | 17 | 8 |
+| New tables of these designs, after fixes | 720 | 707 | 8 | 5 |
+| Public reports, posters and maps, first try | 59 | 15 | 37 | 7 |
+
+The middle row is two sets of 120 pages. One gave 354 of 360 values, the other 353. Wrong names are mostly
+incomplete ones. Posters, maps, forms, lists in two columns and tables inside of tables are hard.
 
 ## The size of the picture
 

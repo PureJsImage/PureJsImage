@@ -80,6 +80,7 @@ console.log(photo.report)
 | Resize, crop or convert | [Convert](docs/convert.md) · [Thumbnails](https://purejsimage.com/resize-image-nodejs/) | [Converter](https://purejsimage.com/convert/) |
 | Identify a file and read values | [Inspect](docs/inspect.md) | [Inspector](https://purejsimage.com/tools/image-inspector/) |
 | Draw PDF pages and read words | [`openPdfPages`](https://github.com/PureJsImage/PureJsImage/blob/main/docs/draw-pdf-pages.md) | [PDF](https://purejsimage.com/pdf/) |
+| Check an answer against its page in a PDF | [`cite`](docs/cite.md) | [Check a citation](https://purejsimage.com/cite/) |
 | Find copies or crops | [`findCopies`](docs/find-copies.md) · [`locate`](docs/locate.md) | [Find copies](https://purejsimage.com/copies/) |
 | Compare two pictures | [`.compare()`](docs/locate.md#compare-after-alignment) | [What changed](https://purejsimage.com/compare/) |
 | Show a picture to a model | [`openView`](docs/view.md) | [What a model sees](https://purejsimage.com/view/) |
@@ -95,6 +96,8 @@ console.log(photo.report)
 - `findCopies`, `locate` and `openImage(after).compare({ with: before, align: 'auto' })`
 - `openView`, or `npx purejsimage view` in a shell
 - `openPdfPages` from `purejsimage/pdf-pages`, for whole PDF pages and their words
+
+`cite` from `purejsimage/cite` needs version 0.31.0 or newer.
 
 [Every option in one page](docs/index.md)
 
@@ -399,7 +402,7 @@ The sizes of Core, Convert and Blocks cover the part that loads first. The code 
 | Topic | Links |
 | --- | --- |
 | Uploads | [Fit a JPEG under a byte limit](https://purejsimage.com/recipes/upload.md) · [React preview](https://purejsimage.com/guides/react-image-upload/) · [Starter project](https://github.com/PureJsImage/PureJsImage/tree/main/examples/jpeg-upload) |
-| Servers | [Thumbnail](https://purejsimage.com/recipes/thumbnail.md) · [Express, Next.js and Workers](https://purejsimage.com/guides/image-endpoints/) · [Deno and Supabase](https://purejsimage.com/guides/deno-supabase/) |
+| Servers | [Thumbnail](https://purejsimage.com/recipes/thumbnail.md) · [Express, Next.js and Workers](https://purejsimage.com/guides/image-endpoints/) · [Deno and Supabase](https://purejsimage.com/guides/deno-supabase/) · [PDF page in a Worker](https://purejsimage.com/guides/cloudflare-pdf-page/) · [Install without a network](https://purejsimage.com/guides/offline-install/) |
 | Photos | [Avatar crop](https://purejsimage.com/resize-image-nodejs/#crop) · [EXIF orientation](https://purejsimage.com/exif-orientation-test/) · [Photo credits](https://github.com/PureJsImage/PureJsImage/blob/main/docs/image-pipeline.md#write-jpeg-credits-and-density) · [Near-duplicates](https://purejsimage.com/guides/find-duplicate-images/) · [Transparent PNG to JPEG](https://purejsimage.com/blog/transparent-png-to-jpeg/) |
 | Editing | [Canvas and border](https://github.com/PureJsImage/PureJsImage/blob/main/docs/image-pipeline.md#create-a-canvas-and-add-a-border) · [Overlays](https://github.com/PureJsImage/PureJsImage/blob/main/docs/image-pipeline.md#draw-a-badge-and-place-several-overlays) · [Text watermark](https://purejsimage.com/guides/text-watermark/) · [Color](https://github.com/PureJsImage/PureJsImage/blob/main/docs/image-pipeline.md#adjust-color-and-opacity) · [Warp](https://github.com/PureJsImage/PureJsImage/blob/main/docs/image-pipeline.md#warp-an-image) · [Clean up a scan](https://github.com/PureJsImage/PureJsImage/blob/main/docs/image-pipeline.md#clean-up-a-scan-or-mask) |
 | Animation | [PNG, GIF and WebP](https://github.com/PureJsImage/PureJsImage/blob/main/docs/image-pipeline.md#animated-png-gif-and-webp) · [Edit frames](https://github.com/PureJsImage/PureJsImage/blob/main/docs/image-pipeline.md#edit-a-range-of-animation-frames) · [Animated logo](https://purejsimage.com/blog/animated-logo/) |

@@ -101,5 +101,7 @@ Run `node scripts/cite-sample.ts` to make the files in `cite/`. The script needs
 - The report about two desk fans is original and uses the MIT license of PureJsImage. All its numbers
   are invented. `fans-2.pdf` is a second revision with one corrected value.
 - `fans-citation.json` is what `cite` wrote for the value 23.4 of `fans-1.pdf`.
+- `place-1.png` is the picture that came with it. `place-2.png` is the same place in `fans-2.pdf`, as
+  `openCitation` drew it.
 - The PDFs contain the letters they use from [Lato](https://www.latofonts.com/) by Łukasz Dziedzic,
   under the [SIL Open Font License 1.1](https://openfontlicense.org/).
