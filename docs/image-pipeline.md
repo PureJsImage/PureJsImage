@@ -697,6 +697,11 @@ For a lighter result, use `screen`. Omit `blend` for ordinary source-over. Other
 and `exclusion`. Use `add` for a sum capped at 255 per channel. These modes work with encoded images, raw overlays and text.
 They blend overlapping colors in encoded byte space. Masks change alpha only.
 
+A grayscale photo becomes RGB when you draw on it with `composite()` or `text()`, so a red
+logo stays red. This is also what sharp does. It applies to gray and fully transparent overlays too.
+Call `grayscale()` after the last overlay to get one gray channel. A grayscale ICC profile does not
+fit RGB pixels, so PNG output with `keepIcc()` then fails with `INVALID_INPUT` until you do.
+
 ### Warp an image
 
 Import transforms from `purejsimage/geometry` in Node or a browser.
@@ -943,7 +948,8 @@ console.log(layout.width, layout.height, layout.lineCount, layout.boxWidth)
 The width measures the longest line. The box reserves 240 pixels for
 alignment. A glyph can extend outside its line box.
 
-Text runs in pipeline order on still images with 8-bit gray, RGB or straight-alpha RGBA rows. The renderer
+Text runs in pipeline order on still images with 8-bit gray, RGB or straight-alpha RGBA rows. Gray rows
+become RGB, so the text keeps its color. The renderer
 clips the coverage mask to visible text. It places glyphs at quarter-pixel horizontal positions.
 
 Use `fontStack([primary, fallback])` from `purejsimage/text`

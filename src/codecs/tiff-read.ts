@@ -56,7 +56,7 @@ import {
   stableSourceBuffers,
 } from '../source.ts'
 import { imageSourceIdentity, inheritImageSourceIdentity } from '../source-identity-contract.ts'
-import { inflateBytes } from '../stream-cancel.ts'
+import { inflateBytes } from '../stream-inflate.ts'
 import { tiffCompressionCapability, tiffCompressionName } from '../tiff/compressions.ts'
 import type {
   TiffByteReadOptions,

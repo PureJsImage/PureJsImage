@@ -8,7 +8,7 @@ import {
 } from '../errors.ts'
 import { type ImageLimits, validateImageDimensions } from '../limits.ts'
 import { BufferedSource, type ImageSource, readExactly } from '../source.ts'
-import { inflateBytes } from '../stream-cancel.ts'
+import { inflateBytes } from '../stream-inflate.ts'
 import { maxOrientationPacketBytes } from '../xmp-orientation.ts'
 import { crc32, updateCrc32 } from './crc32.ts'
 import { ascii, uint32BigEndian } from './helpers.ts'

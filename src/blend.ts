@@ -1,5 +1,4 @@
 import { invalidInput } from './errors.ts'
-import { rec709Luma } from './luma.ts'
 
 // Separable W3C blend functions in encoded byte space. Round only after compositing.
 type Channel = (base: number, source: number) => number
@@ -30,12 +29,13 @@ const blendChannels = {
 } satisfies Record<string, Channel>
 
 export type BlendMode = keyof typeof blendChannels
+/** Blend one source row. The pipeline expands a gray canvas to RGB first. */
 export type CompositeBlend = (
   row: Uint8Array,
   target: number,
   source: Uint8Array,
   opacity: number,
-  channels: 1 | 3 | 4,
+  channels: 3 | 4,
   sourceChannels: 1 | 3 | 4,
 ) => void
 
@@ -55,12 +55,11 @@ function blendColorRow(
   target: number,
   source: Uint8Array,
   opacity: number,
-  channels: 1 | 3 | 4,
+  channels: 3 | 4,
   sourceChannels: 1 | 3 | 4,
   blend: Channel,
 ): void {
   const step = sourceChannels === 1 ? 0 : 1
-  const count = channels === 1 ? 1 : 3
   for (let i = 0; i < source.length; i += sourceChannels, target += channels) {
     const sa = (sourceChannels === 4 ? (source[i + 3] ?? 0) : 255) * opacity
     if (sa === 0) continue
@@ -70,12 +69,9 @@ function blendColorRow(
     const sourceOnly = sa * (255 - ba)
     const total = sa * 255 + baseOnly
     if (channels === 4) row[target + 3] = Math.round(total / 255)
-    for (let c = 0; c < count; c++) {
+    for (let c = 0; c < 3; c++) {
       const b = row[target + c] ?? 0
-      const s =
-        channels === 1 && step
-          ? rec709Luma(source[i] ?? 0, source[i + 1] ?? 0, source[i + 2] ?? 0)
-          : (source[i + c * step] ?? 0)
+      const s = source[i + c * step] ?? 0
       row[target + c] = Math.round((b * baseOnly + s * sourceOnly + blend(b, s) * overlap) / total)
     }
   }

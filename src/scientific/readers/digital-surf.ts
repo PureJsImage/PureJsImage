@@ -3,7 +3,7 @@ import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, truncatedInput, unsupportedOperation } from '../../errors.ts'
 import type { RasterBlock } from '../../raster.ts'
 import { type ImageSource, readExactly } from '../../source.ts'
-import { inflateBytes } from '../../stream-cancel.ts'
+import { inflateBytes } from '../../stream-inflate.ts'
 import type {
   NormalizedScientificDatasetDescriptor,
   ScientificDataset,

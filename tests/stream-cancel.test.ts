@@ -2,7 +2,8 @@ import { deflateRawSync, deflateSync } from 'node:zlib'
 import { expect, it } from 'vitest'
 import { openZipArchive } from '../src/archive/zip.ts'
 import { MemorySource } from '../src/source.ts'
-import { cancelReader, drainStream } from '../src/stream-cancel.ts'
+import { cancelReader } from '../src/stream-cancel.ts'
+import { drainStream } from '../src/stream-inflate.ts'
 import { streamSource } from '../src/streams.ts'
 
 const packed = deflateSync(new Uint8Array(3_000_000))

@@ -9,7 +9,7 @@ import {
   MemorySource,
   readExactly,
 } from '../source.ts'
-import { inflateBytes } from '../stream-cancel.ts'
+import { inflateBytes } from '../stream-inflate.ts'
 import { decodeBlosc } from './blosc.ts'
 import { crc32c } from './crc32c.ts'
 

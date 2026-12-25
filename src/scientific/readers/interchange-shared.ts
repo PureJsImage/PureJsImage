@@ -3,7 +3,7 @@ import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.
 import type { DecodeCounter, RasterBlock, RasterSampleType } from '../../raster.ts'
 import { rasterSampleBytes } from '../../raster.ts'
 import { type ImageSource, MemorySource, readExactly } from '../../source.ts'
-import { inflateBytes } from '../../stream-cancel.ts'
+import { inflateBytes } from '../../stream-inflate.ts'
 import type {
   NormalizedScientificDatasetDescriptor,
   NormalizedScientificPlaneReadRequest,

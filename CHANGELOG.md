@@ -4,6 +4,12 @@ All notable changes to PureJsImage are documented in this file.
 
 ## [Unreleased]
 
+### Changed
+
+- Drawing on a grayscale image with `composite()` or `text()` gives an RGB image, so a red logo or red text stays red. Before,
+  it was drawn in gray. This matches sharp and also applies to animations. Call `grayscale()` after the last overlay for gray
+  output. PNG output that keeps a grayscale profile with `keepIcc()` needs that call too.
+
 ### Fixed
 
 - `openGainMapImage` and `inspectGainMapImage` accept HDR photos from the Pixel 10. These photos declare a primary image size

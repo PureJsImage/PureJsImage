@@ -489,7 +489,7 @@ describe('streaming composite', () => {
           },
         },
       ])
-      for (const baseFormat of ['gray8', 'rgb8', 'rgba8'] as const) {
+      for (const baseFormat of ['rgb8', 'rgba8'] as const) {
         const baseChannels = pixelStorage(baseFormat).channels
         const base = Uint8Array.from(
           { length: 3 * 4 * baseChannels },
@@ -517,12 +517,8 @@ describe('streaming composite', () => {
           const c = i % baseChannels
           if (c === 3) return Math.round(outputAlpha * 255)
           if (outputAlpha === 0) return value
-          const foreground =
-            baseChannels === 1
-              ? 0.2126 * color(0) + 0.7152 * color(1) + 0.0722 * color(2)
-              : color(c)
           return Math.round(
-            (foreground * sourceAlpha + value * baseAlpha * (1 - sourceAlpha)) / outputAlpha,
+            (color(c) * sourceAlpha + value * baseAlpha * (1 - sourceAlpha)) / outputAlpha,
           )
         })
         expect(out).toEqual(expected)
@@ -587,7 +583,6 @@ describe('streaming composite', () => {
     expect(
       await draw(Uint8Array.of(0, 0, 120, 128), 1, 1, 'rgba8', stamp, { opacity: 0.5 }),
     ).toEqual([96, 24, 72, 160])
-    expect(await draw(Uint8Array.of(100), 1, 1, 'gray8', stamp, { opacity: 0.5 })).toEqual([98])
     expect(
       await draw(Uint8Array.of(1, 2, 3, 0), 1, 1, 'rgba8', png(1, 1, [250, 250, 250, 0]), {}),
     ).toEqual([1, 2, 3, 0])

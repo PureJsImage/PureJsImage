@@ -8,7 +8,7 @@ import {
 } from '../../errors.ts'
 import type { ImageLimits } from '../../limits.ts'
 import { type ImageSource, readExactly } from '../../source.ts'
-import { drainStream } from '../../stream-cancel.ts'
+import { drainStream } from '../../stream-inflate.ts'
 
 const maxArrayBytes = 0xffff_ffff
 // Whole-file gzip has no tile index. Feed bounded compressed ranges to the

@@ -144,7 +144,7 @@ function rawPlan(
     render(width, height, _limits, format, color) {
       const { left, top, x0, x1, y0, y1 } = compositeBounds(placement, width, height, w, h)
       if (!tile && !operation && (x1 <= x0 || y1 <= y0 || !opacity)) return undefined
-      const count = pixelStorage(format).channels
+      const count = format === 'rgba8' ? 4 : 3
       const stride = width * count
       const read = overlayReader(pixels, color)
       const repeat = tile ? new Uint8Array(width * channels) : undefined

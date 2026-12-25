@@ -3,17 +3,15 @@ import type { CompositeBlend } from './blend.ts'
 import { fromSrgb } from './canvas-color.ts'
 import type { CodecRegistry } from './codec.ts'
 import type { PixelColorSemantics } from './color.ts'
+import { displayByteBlocks } from './display-bytes.ts'
 import { unsupportedOperation } from './errors.ts'
 import { type ImageLimits, validateImageDimensions } from './limits.ts'
-import { rec709Luma } from './luma.ts'
 import type { PipelineOperation } from './pipeline.ts'
 import { canvasColorSpace } from './pipeline-color.ts'
 import {
   filterPixelRows,
   isByteColorFormat,
   normalizedPixelFormat,
-  normalizePixelBlocks,
-  orderedPixelBlocks,
   type PixelBlock,
   type PixelFormat,
   type PixelRowFilter,
@@ -39,7 +37,7 @@ export const blendRow = (
   target: number,
   overlay: Uint8Array,
   opacity: number,
-  channels: 1 | 3 | 4,
+  channels: 3 | 4,
   sourceChannels: 1 | 3 | 4,
 ): void => {
   // A gray overlay supplies the same sample to all three color channels.
@@ -56,36 +54,27 @@ export const blendRow = (
     } else {
       sourceWeight /= 255
     }
-    if (channels === 1) {
-      const luma = rec709Luma(
-        sample(overlay, source),
-        sample(overlay, source + channelStep),
-        sample(overlay, source + 2 * channelStep),
-      )
-      row[target] = Math.round(luma * sourceWeight + sample(row, target) * baseWeight)
-    } else {
-      row[target] = mixedChannel(
-        sample(overlay, source),
-        sample(row, target),
-        sourceWeight,
-        baseWeight,
-        outputAlpha,
-      )
-      row[target + 1] = mixedChannel(
-        sample(overlay, source + channelStep),
-        sample(row, target + 1),
-        sourceWeight,
-        baseWeight,
-        outputAlpha,
-      )
-      row[target + 2] = mixedChannel(
-        sample(overlay, source + 2 * channelStep),
-        sample(row, target + 2),
-        sourceWeight,
-        baseWeight,
-        outputAlpha,
-      )
-    }
+    row[target] = mixedChannel(
+      sample(overlay, source),
+      sample(row, target),
+      sourceWeight,
+      baseWeight,
+      outputAlpha,
+    )
+    row[target + 1] = mixedChannel(
+      sample(overlay, source + channelStep),
+      sample(row, target + 1),
+      sourceWeight,
+      baseWeight,
+      outputAlpha,
+    )
+    row[target + 2] = mixedChannel(
+      sample(overlay, source + 2 * channelStep),
+      sample(row, target + 2),
+      sourceWeight,
+      baseWeight,
+      outputAlpha,
+    )
   }
 }
 
@@ -133,19 +122,11 @@ export async function* compositePixelBlocks(
   cache?: OverlayCache,
 ): AsyncGenerator<PixelBlock> {
   throwIfAborted(abort.signal)
+  const draw = ({ filter, top, bottom }: OverlayPlan) =>
+    filterPixelRows(blocks, width, height, format, 0, filter, abort.signal, top, bottom)
   const saved = cache?.plans.get(operation)
   if (saved) {
-    yield* filterPixelRows(
-      blocks,
-      width,
-      height,
-      format,
-      0,
-      saved.filter,
-      abort.signal,
-      saved.top,
-      saved.bottom,
-    )
+    yield* draw(saved)
     return
   }
   const { opacity } = operation.options
@@ -189,27 +170,14 @@ export async function* compositePixelBlocks(
   if (decoder.colorSemantics?.alpha === 'premultiplied') {
     throw unsupportedOperation('Overlay requires straight alpha')
   }
-  const sampleDepths = decoder.execution?.sampleBitDepths
-  const storage = pixelStorage(decoder.pixelFormat)
-  const nativeRanges =
-    sampleDepths &&
-    storage.sampleType === 'unsigned-integer' &&
-    sampleDepths.some((depth) => depth !== storage.bytesPerSample * 8)
-      ? sampleDepths.map((depth) => ({ black: 0, white: 2 ** depth - 1 }))
-      : undefined
-  const overlayBlocks = normalizePixelBlocks(
-    orderedPixelBlocks(
-      decoder.decode(abort),
-      decoder.width,
-      decoder.height,
-      decoder.pixelFormat,
-      abort.signal,
-    ),
+  const overlayBlocks = displayByteBlocks(
+    decoder.decode(abort),
+    decoder.width,
+    decoder.height,
     decoder.pixelFormat,
-    {
-      ...abort,
-      ...(nativeRanges && { displayRanges: nativeRanges }),
-    },
+    overlayFormat,
+    decoder.execution?.sampleBitDepths,
+    abort,
   )
   // Keep only the clipped pixels and their original channel count. Copy before
   // releasing each decoder block, since the decoder may recycle its storage.
@@ -244,11 +212,12 @@ export async function* compositePixelBlocks(
     (y) => overlay.subarray(y * overlayStride, (y + 1) * overlayStride),
     operation.options.blend,
   )
+  const plan = { filter, top: y0, bottom: y1 }
   if (cache && overlay.length <= cache.remaining) {
     cache.remaining -= overlay.length
-    cache.plans.set(operation, { filter, top: y0, bottom: y1 })
+    cache.plans.set(operation, plan)
   }
-  yield* filterPixelRows(blocks, width, height, format, 0, filter, abort.signal, y0, y1)
+  yield* draw(plan)
 }
 
 /** Blend one clipped source row into the existing filter's output row. */
@@ -263,7 +232,7 @@ export function overlayRowFilter(
   row: (y: number) => Uint8Array,
   blend: CompositeBlend = blendRow,
 ): PixelRowFilter {
-  const channels = pixelStorage(format).channels
+  const channels = format === 'rgba8' ? 4 : 3
   const stride = width * channels
   return (_taps, center, { data }, offset, y) => {
     data.set(center.data.subarray(0, stride), offset)

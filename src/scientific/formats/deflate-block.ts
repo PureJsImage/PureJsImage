@@ -1,6 +1,7 @@
 import { throwIfAborted } from '../../abort.ts'
 import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
-import { cancelReader, drainStream } from '../../stream-cancel.ts'
+import { cancelReader } from '../../stream-cancel.ts'
+import { drainStream } from '../../stream-inflate.ts'
 
 export const inflateBlock = async (
   format: string,

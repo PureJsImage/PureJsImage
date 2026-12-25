@@ -2,7 +2,7 @@ import type { AbortOptions } from '../../abort.ts'
 import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import type { EvidenceContext } from '../../evidence.ts'
-import { inflateBytes } from '../../stream-cancel.ts'
+import { inflateBytes } from '../../stream-inflate.ts'
 import type { Hdf5FileLayer } from './hdf5.ts'
 import {
   type Hdf5ChunkReadOptions,

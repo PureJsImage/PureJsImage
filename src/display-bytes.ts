@@ -63,6 +63,6 @@ export function displayByteBlocks(
       depths,
     )
   }
-  if (format === output) return blocks
+  if (format === output) return orderedPixelBlocks(blocks, width, height, format, options.signal)
   return normalizePixelBlocks(bands(blocks, width, height, format, options.signal), format, options)
 }

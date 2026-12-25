@@ -42,6 +42,7 @@ import {
   type OrientationTransform,
 } from './orient.ts'
 import {
+  drawingPixelFormat,
   type ExifSelector,
   frameSelection,
   isMetadataOperation,
@@ -536,6 +537,11 @@ const applyRowFilter = (
   colorSemantics: PixelColorSemantics | undefined,
   overlays?: OverlayCache,
 ): AsyncIterable<PixelBlock> => {
+  const drawing = drawingPixelFormat(operation, format)
+  if (drawing !== format) {
+    blocks = convertPixelBlocks(blocks, 'gray8', { format: 'rgb8' }, options)
+    format = drawing
+  }
   if ('render' in operation) {
     const mask = operation.render(width, height, context.limits, format, colorSemantics)
     return mask
@@ -678,7 +684,8 @@ const executeAnimatedPipeline = async (
       for (const operation of output.stages) {
         checkTransformPixelFormat(operation, pixelFormat)
         if (isRowFilter(operation)) {
-          if ('checkFormat' in operation) operation.checkFormat?.(pixelFormat)
+          const drawing = drawingPixelFormat(operation, pixelFormat)
+          if ('checkFormat' in operation) operation.checkFormat?.(drawing)
           blocks = applyRowFilter(
             blocks,
             width,
@@ -690,6 +697,7 @@ const executeAnimatedPipeline = async (
             color,
             overlays,
           )
+          pixelFormat = drawing
           if (replacesSourceColor(operation)) color = undefined
           if (operation.type === 'grayscale' || operation.type === 'extractChannel')
             pixelFormat = 'gray8'
@@ -980,7 +988,8 @@ export const executePipeline = async (
           options,
           colorSemantics,
         )
-        if (type === 'grayscale' || type === 'extractChannel') sampleBitDepths = undefined
+        if (type === 'grayscale' || type === 'extractChannel' || step.outputFormat !== pixelFormat)
+          sampleBitDepths = undefined
       } else if (type === 'lut') {
         blocks = applyLutPixelBlocks(blocks, pixelFormat, operation.options, options)
         sampleBitDepths = undefined

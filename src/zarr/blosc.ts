@@ -3,7 +3,7 @@ import { bitUnshuffle } from '../compression/bitshuffle.ts'
 import { decodeLz4Block } from '../compression/lz4/block.ts'
 import { decodeZstd } from '../compression/zstd/index.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
-import { inflateBytes } from '../stream-cancel.ts'
+import { inflateBytes } from '../stream-inflate.ts'
 
 const headerBytes = 16
 const memcpyed = 0x02

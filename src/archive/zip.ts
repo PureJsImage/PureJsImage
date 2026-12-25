@@ -4,7 +4,7 @@ import { crc32 } from '../codecs/crc32.ts'
 import { invalidInput, limitExceeded, truncatedInput, unsupportedOperation } from '../errors.ts'
 import type { ImageSource, ImageSourceReadOptions } from '../source.ts'
 import { readExactly } from '../source.ts'
-import { inflateBytes } from '../stream-cancel.ts'
+import { inflateBytes } from '../stream-inflate.ts'
 
 const eocdSignature = 0x06054b50
 const zip64EocdSignature = 0x06064b50

@@ -2,7 +2,7 @@ import { blendRow } from '../composite.ts'
 import { limitExceeded } from '../errors.ts'
 import type { ImageLimits } from '../limits.ts'
 import { parseBackground, type RowFilterPlan, type TextOptions } from '../pipeline.ts'
-import { type PixelFormat, pixelStorage } from '../pixel.ts'
+import type { PixelFormat } from '../pixel.ts'
 import type { WorkBudget } from './outlines.ts'
 
 /** Combine shadow, outline and fill from the same glyph mask using one temporary color row. */
@@ -39,7 +39,7 @@ export function textEffects(
     for (let j = -radius; j <= radius; j++)
       for (let i = -radius; i <= radius; i++) if (i * i + j * j <= radius ** 2) offsets.push([i, j])
   budget.spend(n * (y1 - y0) * (2 + offsets.length))
-  const channels = pixelStorage(format).channels
+  const channels = format === 'rgba8' ? 4 : 3
   const rgba = new Uint8Array(4 * n)
   const ink = [
     style.color >>> 24,

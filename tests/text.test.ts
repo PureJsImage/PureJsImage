@@ -264,7 +264,7 @@ describe('TrueType text in the image pipeline', () => {
     const png = readPng(
       await raw.convertPixelFormat({ format: 'gray8' }).text('A', opts).png().toUint8Array(),
     )
-    expect(pixel(png, 1, 1)).toEqual([54, 54, 54, 255])
+    expect(pixel(png, 1, 1)).toEqual([255, 0, 0, 255])
   })
 
   it('integrates diagonal pixel coverage and blends straight source-over alpha', async () => {
@@ -366,7 +366,7 @@ describe('TrueType text in the image pipeline', () => {
     }
   })
 
-  it('shares Node and browser pixels, converts RGB text to gray and preserves operation order', async () => {
+  it('shares Node and browser pixels, draws color text on gray and preserves operation order', async () => {
     const bytes = base(32, 32, [60, 60, 60, 255])
     const node = await images.open(bytes)
     const browser = await browserLibrary([pngCodec]).open(new Blob([Uint8Array.from(bytes)]))
@@ -379,7 +379,7 @@ describe('TrueType text in the image pipeline', () => {
       .png()
       .toUint8Array()
     expect(readPng(browserBytes).data).toEqual(readPng(png).data)
-    expect(pixel(readPng(png), 7, 4)).toEqual([54, 54, 54, 255])
+    expect(pixel(readPng(png), 7, 4)).toEqual([255, 0, 0, 255])
     const early = readPng(await node.text('A', options).resize({ width: 16 }).png().toUint8Array())
     expect(pixel(early, 7, 4)).toEqual([60, 60, 60, 255])
     const plan = await explainImage(node.text('A', options).png())
