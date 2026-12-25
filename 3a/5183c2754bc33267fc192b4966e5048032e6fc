@@ -1,0 +1,19 @@
+docs-astro/src/pages/blog/purejsimage-0-31.astro
+  s_aa06af2361168f::t_0801fd63250d00 132,203
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3a5183c2754bc33267fc192b4966e5048032e6fc",
+  "prompts": {},
+  "sessions": {
+    "s_aa06af2361168f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "890c9e25-1dd2-43d9-84cc-6d850ad8c09b",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
