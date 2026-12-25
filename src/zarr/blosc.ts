@@ -64,8 +64,6 @@ const decodeZlib = async (
   } catch (error) {
     if (error instanceof ImageError) throw error
     throw invalidInput('Blosc zlib stream is invalid')
-  } finally {
-    reader?.releaseLock()
   }
   if (chunks.length === 1) {
     const only = chunks[0]

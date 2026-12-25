@@ -1,3 +1,4 @@
+import { globSync, readFileSync } from 'node:fs'
 import { PNG } from 'pngjs'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -101,4 +102,15 @@ describe('browser image library', () => {
       message: 'Browser Deflate compression supports the default compressionLevel (6) only',
     })
   })
+})
+
+// Safari sometimes freezes a whole worker inside this call, also on a stream that is at its end. A
+// stream that our code made is dropped after the last read, so nobody needs the lock. A test in
+// Safari would find the freeze only in some of its runs.
+it('never releases the lock of a reader that the library made', () => {
+  const released = globSync('src/**/*.ts').filter((file) =>
+    /reader\??\.releaseLock\(/iu.test(readFileSync(file, 'utf8')),
+  )
+  // Here the stream belongs to the caller.
+  expect(released).toEqual(['src/streams.ts'])
 })

@@ -229,8 +229,7 @@ const exactResponseBytes = async (
     throw new ImageError('INVALID_INPUT', `${label} body could not be read`, { cause })
   } finally {
     signal?.removeEventListener('abort', abortReader)
-    if (complete) reader.releaseLock()
-    else void cancelReader(signal?.reason)
+    if (!complete) void cancelReader(signal?.reason)
   }
 }
 

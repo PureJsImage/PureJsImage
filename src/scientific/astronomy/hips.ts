@@ -159,8 +159,7 @@ async function download(
     if (length === 0) throw invalidInput('Empty HiPS response')
     return result.subarray(0, length)
   } finally {
-    if (complete) reader.releaseLock()
-    else void reader.cancel(signal?.reason).catch(() => undefined)
+    if (!complete) void reader.cancel(signal?.reason).catch(() => undefined)
   }
 }
 

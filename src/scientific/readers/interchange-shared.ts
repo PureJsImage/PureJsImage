@@ -597,8 +597,6 @@ export const boundedGzipSource = async (
     await reader.cancel(error).catch(() => undefined)
     if (error instanceof ImageError || signal?.aborted === true) throw error
     throw invalidInput('Gzip stream is invalid or truncated')
-  } finally {
-    reader.releaseLock()
   }
   const output = new Uint8Array(length)
   let offset = 0

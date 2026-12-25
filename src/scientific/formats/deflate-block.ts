@@ -38,8 +38,6 @@ export const inflateBlock = async (
     throwIfAborted(signal)
     if (error instanceof ImageError) throw error
     throw invalidInput(`Invalid ${format} zlib stream`)
-  } finally {
-    reader.releaseLock()
   }
   if (written !== output.length)
     throw invalidInput(`${format} zlib output is shorter than declared`)

@@ -2348,8 +2348,6 @@ const decodeDeflateBounded = async (
   } catch (error) {
     if (error instanceof Error && error.name === 'ImageError') throw error
     throw invalidInput(`${label} stream is invalid`)
-  } finally {
-    reader?.releaseLock()
   }
   return output.subarray(0, offset)
 }

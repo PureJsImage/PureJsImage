@@ -1000,8 +1000,6 @@ const decodeStreamCompression = async (
   } catch (error) {
     if (error instanceof ImageError) throw error
     throw invalidInput(`Zarr ${format} stream is invalid`)
-  } finally {
-    reader?.releaseLock()
   }
   return concatBytes(chunks, outputBytes)
 }

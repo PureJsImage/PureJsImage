@@ -87,8 +87,6 @@ const decodeDeflateBounded = async (
     }
     if (error instanceof ImageError) throw error
     throw invalidInput(`${label} stream is invalid`)
-  } finally {
-    reader?.releaseLock()
   }
   throwIfAborted(signal)
   const onlyChunk = chunks.length === 1 ? chunks[0] : undefined
