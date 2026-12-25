@@ -138,20 +138,25 @@ describe('open a citation', () => {
     })
   })
 
-  const table = sheet([
-    ['Sensor', 72, 700],
-    ['Power (W)', 200, 700],
-    ['Weight (g)', 320, 700],
-    ['North', 72, 680],
-    ['23.4', 200, 680],
-    ['118', 320, 680],
-    ['South', 72, 660],
-    ['24.1', 200, 660],
-    ['121', 320, 660],
-    ['West', 72, 640],
-    ['25.9', 200, 640],
-    ['130', 320, 640],
-  ])
+  const table = sheet(
+    [
+      ['Sensor', 72, 70],
+      ['Power (W)', 200, 70],
+      ['Weight (g)', 320, 70],
+      ['North', 72, 50],
+      ['23.4', 200, 50],
+      ['118', 320, 50],
+      ['South', 72, 30],
+      ['24.1', 200, 30],
+      ['121', 320, 30],
+      ['West', 72, 10],
+      ['25.9', 200, 10],
+      ['130', 320, 10],
+    ],
+    '',
+    '',
+    '400 90',
+  )
 
   it('says something about each field that somebody changed', async () => {
     const file = { file: table, name: 'a.pdf' }
@@ -177,7 +182,7 @@ describe('open a citation', () => {
       bytes: [{ ...citation, file: { ...citation.file, bytes: 7 } }, 'unclear'],
       sha256: [{ ...citation, file: { ...citation.file, sha256: zero } }, 'unclear'],
       page: [{ ...citation, picture: { page: 2 } }, 'no'],
-      width: [{ ...citation, size: { ...citation.size, width: 990 } }, 'no'],
+      width: [{ ...citation, size: { ...citation.size, width: 1500 } }, 'no'],
       x: [first({ x: place.x + 60 }), 'no'],
       height: [first({ height: place.height + 5 }), 'unclear'],
       text: [first({ text: '29.1' }), 'no'],
@@ -218,7 +223,10 @@ describe('open a citation', () => {
   })
 
   it('answers or refuses 500 damaged citations', { timeout: 60_000 }, async () => {
-    const citation = JSON.stringify(await make(plain))
+    // A page of one line is drawn quickly.
+    const words = [['The measured power is 23.41 dBm at full load.', 10, 4]] as const
+    const file = sheet(words, '', '', '600 16')
+    const citation = JSON.stringify(only(await cite(file, { find: '23.41' })))
     let seed = 7
     const random = (below: number) => {
       seed = (seed * 48271) % 2147483647
@@ -239,7 +247,7 @@ describe('open a citation', () => {
         text = citation.slice(0, at) + String.fromCharCode(32 + random(95)) + citation.slice(at + 1)
       }
       try {
-        const { same, reason } = await openCitation(text, { file: plain, maxTokens: 64 })
+        const { same, reason } = await openCitation(text, { file, maxTokens: 64 })
         expect(['yes', 'no', 'unclear']).toContain(same)
         expect(reason).toBeTruthy()
         answered++

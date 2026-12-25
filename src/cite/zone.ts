@@ -1,5 +1,15 @@
 import type { Area } from '../engine/types.ts'
-import { bottomOf, middleX, middleY, ranked, rightOf, type Span, shared, spanOf } from './boxes.ts'
+import {
+  bottomOf,
+  median,
+  middleX,
+  middleY,
+  ranked,
+  rightOf,
+  type Span,
+  shared,
+  spanOf,
+} from './boxes.ts'
 import type { Cell, Line } from './cells.ts'
 import type { Rule, Rules } from './rules.ts'
 import type { Look } from './table.ts'
@@ -63,6 +73,35 @@ export function pageColumns({ lines, width }: Pick<Look, 'lines' | 'width'>): re
     }
   }
   return columns
+}
+
+/** The usual space between lines of running text, in heights of a word. */
+export function leadingOf(lines: readonly Line[]): number | undefined {
+  const gaps: number[] = []
+  for (const [i, { cells }] of lines.entries())
+    for (const cell of cells) {
+      if (cell.words.length < 6) continue
+      const next = lines[i + 1]?.cells.find((one) => Math.abs(one.x - cell.x) < 0.5 * cell.height)
+      const gap = next && (next.y - bottomOf(cell)) / cell.height
+      if (next && next.words.length > 5 && gap !== undefined && gap < 1) gaps.push(gap)
+    }
+  return median(gaps)
+}
+
+/** The usual space between two words of running text, in heights of a word. */
+export function spaceOf(lines: readonly Line[]): number {
+  const inside = (least: number) =>
+    lines.flatMap(({ cells }) =>
+      cells.flatMap(({ words }) =>
+        words.length < least
+          ? []
+          : words.slice(1).flatMap((word, i) => {
+              const before = words[i]
+              return before ? [(word.x - rightOf(before)) / before.height] : []
+            }),
+      ),
+    )
+  return median(inside(6)) ?? median(inside(2)) ?? 0
 }
 
 /** Columns of a page in which a table can lie. */

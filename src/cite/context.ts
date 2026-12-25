@@ -9,7 +9,7 @@ import { type Plane, rulesOf } from './rules.ts'
 import { type Look, tableAt } from './table.ts'
 import { captionsOf } from './title.ts'
 import { type Turn, turnedBack, turnPixels, upright, uprightSize } from './turn.ts'
-import { pageColumns } from './zone.ts'
+import { leadingOf, pageColumns, spaceOf } from './zone.ts'
 
 /** Words around the place that are looked at. More of them are not one table. */
 const mostWords = 6000
@@ -110,6 +110,8 @@ export class Surroundings {
       lines,
       captions: captionsOf(lines, rules.across, letters, pageColumns({ ...page, lines })),
       letters,
+      leading: leadingOf(lines),
+      space: spaceOf(lines),
     }
     const made = { look, scale }
     // A page with more words than that is looked at again for each place.

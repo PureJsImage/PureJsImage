@@ -6,8 +6,8 @@ const fonts = '/Font<</F<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/W
 /** Words at places in points from the lower left corner. */
 export type Written = readonly [text: string, x: number, y: number, size?: number]
 
-/** One page of 612 by 792 points with some words. */
-export const sheet = (words: readonly Written[], more = '', attrs = '') =>
+/** One page with some words, of 612 by 792 points if no other size is given. */
+export const sheet = (words: readonly Written[], more = '', attrs = '', size = '612 792') =>
   pageFile(
     `${more} BT ${words
       .map(([text, x, y, size = 10]) => `/F ${size} Tf 1 0 0 1 ${x} ${y} Tm (${text}) Tj`)
@@ -16,13 +16,13 @@ export const sheet = (words: readonly Written[], more = '', attrs = '') =>
     [],
     attrs,
     '',
-    '612 792',
+    size,
   )
 
 /** A page whose background is a gray picture of 24 million pixels, with one small line of text. */
 export function sheetOnPicture(text: string) {
   const size = { width: 4200, height: 5800 }
-  const bytes = deflateSync(new Uint8Array(size.width * size.height).fill(200))
+  const bytes = deflateSync(new Uint8Array(size.width * size.height).fill(200), { level: 1 })
   return pageFile(
     `q 612 0 0 792 0 0 cm /X Do Q BT /F 5 Tf 1 0 0 1 72 700 Tm (${text}) Tj ET`,
     `${fonts}/XObject<</X 5 0 R>>`,

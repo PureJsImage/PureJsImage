@@ -536,6 +536,160 @@ describe('the picture', () => {
   })
 })
 
+describe('names in unusual tables', () => {
+  const five = [72, 150, 200, 250, 300, 350]
+  /** Three rows of numbers: 11.11, 12.11 and so on in the first one. */
+  const body = (top: number, columns: readonly number[]) =>
+    rows(
+      top,
+      columns,
+      ['Fan', 'Pump', 'Relay'].map((name, i) => [
+        name,
+        ...columns.slice(1).map((_, j) => `${10 * (i + 1) + j + 1}.11`),
+      ]),
+    )
+  const headings = async (words: readonly Written[], value: string) => {
+    const answer = await find(sheet(words), value)
+    return { names: read(answer).headings, notes: notesOf(answer).join(' ') }
+  }
+
+  it('keeps the words of a wide heading together above each of its columns', async () => {
+    const words = [
+      ...rows(712, [350], [['Indoor']]),
+      ...rows(700, [150, 250, 350], [['Phase B', 'Before 2', '3']]),
+      ...rows(680, five, [['', 'Low', 'Mid', 'Low', 'Mid', 'Low']]),
+      ...body(660, five),
+    ]
+    expect((await headings(words, '12.11')).names).toEqual(['Phase B', 'Mid'])
+    expect((await headings(words, '13.11')).names).toEqual(['Before 2', 'Low'])
+    expect((await headings(words, '15.11')).names).toEqual(['Indoor 3', 'Low'])
+  })
+
+  it('finds wide headings at the edge of their columns, and says when their end is open', async () => {
+    const words = [
+      ...rows(700, [150, 300], [['Phase A', 'Phase B']]),
+      ...rows(680, five, [['Part', 'Gain', 'Loss', 'Level', 'Cost', 'Total']]),
+      ...body(660, five),
+    ]
+    expect(await headings(words, '14.11')).toEqual({ names: ['Phase B', 'Cost'], notes: '' })
+    const open = await headings(words, '15.11')
+    expect(open.names).toEqual(['Phase B', 'Total'])
+    expect(open.notes).toContain('How many columns "Phase B" stands for is not clear.')
+  })
+
+  it('reads a year with a mark as a heading', async () => {
+    const words = [
+      ...rows(700, [150, 250], [['2024 2', '2023 3']]),
+      ...rows(680, five.slice(0, 5), [['Part', 'Low', 'Mid', 'Low', 'Mid']]),
+      ...body(660, five.slice(0, 5)),
+    ]
+    expect((await headings(words, '14.11')).names).toEqual(['2023 3', 'Mid'])
+    // The mark can stand in a line of its own.
+    const wrapped = [
+      ...rows(712, [250], [['2023']]),
+      ...rows(700, [150, 250], [['2024', '3']]),
+      ...rows(680, five.slice(0, 5), [['Part', 'Low', 'Mid', 'Low', 'Mid']]),
+      ...body(660, five.slice(0, 5)),
+    ]
+    expect((await headings(wrapped, '13.11')).names.join(' ')).toBe('2023 3 Low')
+  })
+
+  it('takes the first line of a heading from below a caption', async () => {
+    const columns = [72, 111, 200, 270]
+    const words: readonly Written[] = [
+      ['Table 1. Cost of all parts', 72, 712],
+      ['Output', 111, 698],
+      ...rows(686, columns, [['Item', 'power \\(W\\)', 'Total \\(W\\)', 'Loss']]),
+      ...body(668, columns),
+    ]
+    expect((await headings(words, '11.11')).names).toEqual(['Output power (W)'])
+  })
+
+  it('does not lose the first line of a heading that stands alone', async () => {
+    const columns = five.slice(0, 4)
+    const words: readonly Written[] = [
+      ['The parts were changed in May.', 72, 724],
+      ['Change from', 200, 700],
+      ...rows(688, columns, [['Part', 'Gain', 'last year', 'Total']]),
+      ...rows(670, columns, [['', 'mm', 'mm', 'mm']]),
+      ...body(650, columns),
+    ]
+    expect((await headings(words, '12.11')).names.join(' ')).toContain('Change from last year')
+  })
+
+  it('takes no number into a name when the headings have more lines than the table', async () => {
+    const columns = [72, 116, 200, 250]
+    const names = [
+      ['Part', 'Height', 'Width', 'Gain'],
+      ['', 'above', '\\(mm\\)', '\\(dB\\)'],
+      ['', 'ground'],
+      ['', '\\(mm\\)'],
+    ]
+    const words = [
+      ...names.flatMap((row, i) => rows(700 - 12 * i, columns, [row])),
+      ...rows(646, columns, [['Notch 1', '17.17', '61.5', '88.1']]),
+      ...rows(632, columns, [['Filter 2', '5.85', '482.4', '89.2']]),
+      ...rows(618, columns, [['Relay', '6.85', '48.4', '80.2']]),
+    ]
+    expect(read(await find(sheet(words), '61.5'))).toEqual({
+      row: 'Notch 1',
+      headings: ['Width (mm)'],
+    })
+  })
+
+  it('gives a wide heading for the columns behind it when its line break is no wrapped name', async () => {
+    const columns = [72, 150, 240, 330, 420]
+    const words = [
+      ...rows(700, [150, 330], [['After', 'Later']]),
+      ...rows(686, columns, [['Item', 'Revenue', 'Weight', 'Profit', 'Height']]),
+      ...body(666, columns),
+    ]
+    const { names, notes } = await headings(words, '12.11')
+    expect(names).toEqual(['After', 'Weight'])
+    expect(notes).toContain('How many columns "After" stands for is not clear.')
+  })
+
+  it('takes the name of a row from the table of the value when two stand side by side', async () => {
+    const columns = [72, 130, 190, 250, 330, 390, 450]
+    const head = ['Metal', 'Mass', 'Price', 'Town', 'Rain', 'Wind', 'Snow']
+    const uneven = rows(700, columns, [
+      head,
+      ['Copper', '11.5', '12.5', 'Bergen', '13.5', '14.5', '15.5'],
+      ['Nickel', '21.5', '22.5'],
+      ['Silver', '31.5', '32.5', 'Narvik', '33.5', '34.5', '35.5'],
+      ['', '', '', 'Molde', '43.5', '44.5', '45.5'],
+      ['Zinc', '51.5', '52.5'],
+    ])
+    expect(read(await find(sheet(uneven), '34.5'))).toEqual({ row: 'Narvik', headings: ['Wind'] })
+    expect(read(await find(sheet(uneven), '32.5'))).toEqual({ row: 'Silver', headings: ['Price'] })
+    // Without a gap in the rows, this can be one table too.
+    const even = rows(700, columns, [
+      head,
+      ['Copper', '11.5', '12.5', 'Bergen', '13.5', '14.5', '15.5'],
+      ['Nickel', '21.5', '22.5', 'Tromso', '23.5', '24.5', '25.5'],
+      ['Silver', '31.5', '32.5', 'Narvik', '33.5', '34.5', '35.5'],
+    ])
+    expect(notesOf(await find(sheet(even), '24.5')).join(' ')).toContain('belong to "Tromso"')
+    expect(notesOf(await find(sheet(even), '22.5'))).toEqual([])
+  })
+
+  it('says when a name can have more words', async () => {
+    const columns = [72, 190, 240, 290]
+    const words = [
+      ...rows(700, columns, [
+        ['Part', 'Gain', 'cycle', 'Total'],
+        ['Keypad type C with', '11.11', '12.11', '13.11'],
+        ['Pump', '21.11', '22.11', '23.11'],
+      ]),
+    ]
+    const { names, notes } = await headings(words, '12.11')
+    expect(names).toEqual(['cycle'])
+    expect(notes).toContain('The heading "cycle" can have more words.')
+    expect(notes).toContain('The name of this row can have more words.')
+    expect((await headings(words, '21.11')).notes).toBe('')
+  })
+})
+
 it('shows a small part when a picture of the page is too large to be drawn larger', async () => {
   const answer = await find(sheetOnPicture('The mast is 41.5 m high.'), '41.5')
   expect(answer.found).toBe('yes')

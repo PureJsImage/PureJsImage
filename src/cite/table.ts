@@ -12,9 +12,10 @@ import {
   spanOf,
 } from './boxes.ts'
 import { aboutNumbers, type Cell, cellOf, isValue, isYear, type Line, sameLine } from './cells.ts'
+import { quoted } from './choose.ts'
 import type { Placed } from './direction.ts'
 import { gridAt } from './grid.ts'
-import { headingsOver, split } from './headings.ts'
+import { goesOn, headingsOver, split } from './headings.ts'
 import { namesIn } from './labels.ts'
 import type { Grid } from './paper.ts'
 import { type Plane, type Rules, styleOf } from './rules.ts'
@@ -32,6 +33,10 @@ export interface Look extends Grid {
   readonly sideways: readonly Placed[]
   /** The usual height of a word. */
   readonly letters: number
+  /** The space between lines of running text, in heights of a word. */
+  readonly leading: number | undefined
+  /** The space between two words of running text, in heights of a word. */
+  readonly space: number
 }
 
 export interface TableParts {
@@ -47,6 +52,11 @@ export interface TableParts {
 }
 
 /** Years beside words are headings. */
+/** Words, or the number at the end of a name, as in "Phase 2". */
+const isMark = ({ text, value }: Cell) => !value || /^\d$/u.test(text)
+/** Whether a line has short names, some with their number behind them in a cell of its own. */
+const isOfNames = ({ cells }: Line) =>
+  !cells[0]?.value && cells.every((cell) => isMark(cell) && cell.words.length < 5)
 const hasValues = ({ cells }: Line) => {
   const values = cells.filter(({ value }) => value)
   const years = values.length < cells.length && values.every(({ text }) => isYear(text))
@@ -79,9 +89,17 @@ function columnsOf(
   const rows = best.length > 2 ? best : complete(0.6)
   const cover = new Uint16Array(Math.ceil(zone.to) + 2)
   for (const { cells } of rows)
-    for (const cell of cells) {
-      const end = Math.min(cover.length, rightOf(cell))
-      for (let x = Math.max(0, Math.floor(cell.x)); x < end; x++) cover[x] = (cover[x] ?? 0) + 1
+    for (const { words } of cells) {
+      let x = Math.max(0, Math.floor(words[0]?.x ?? 0))
+      for (const [i, word] of words.entries()) {
+        // A long name can nearly touch the number behind it. Such a gap counts when other rows have it.
+        const next = words[i + 1]
+        const right = rightOf(word)
+        const isGap = next && next.x - right >= 0.4 * word.height && isValue(next.text)
+        const end = Math.min(cover.length, next && !isGap ? next.x : right)
+        for (; x < end; x++) cover[x] = (cover[x] ?? 0) + 1
+        if (next) x = Math.max(x, Math.floor(next.x))
+      }
     }
   // Names of several rows can have a line of their own, left of the first values.
   const start = Math.min(
@@ -194,7 +212,7 @@ export class Table {
     this.columns = columnsOf(lines, look.rules, place, zone, look.letters)
     const own = lines[at]
     this.lines = lines.map((line) =>
-      line === own || hasValues(line) ? parted(line, this.columns) : line,
+      line === own || (hasValues(line) && !isOfNames(line)) ? parted(line, this.columns) : line,
     )
     this.at = at
     this.numeric = this.#numeric(place)
@@ -211,7 +229,7 @@ export class Table {
       if (body.has(line)) return line
       const below = all.slice(i + 1, i + 4).filter((other) => !body.has(other))
       const cells = line.cells.flatMap((cell) =>
-        split(cell, below, { held, letters: look.letters }),
+        split(cell, below, { held, letters: look.letters, space: look.space }),
       )
       return { ...line, cells }
     })
@@ -237,11 +255,17 @@ export class Table {
   #numeric(place: Area): ReadonlySet<number> {
     const row = this.lines[this.at]
     const own = this.columnAt(middleX(place))
+    // Headings can have more lines than the table has rows.
+    const rows = this.lines.slice(this.lines.findIndex((line) => this.cellIn(line, own)?.value))
     const numeric = new Set(
       [...this.columns.keys()].filter((column) => {
         if (column === own && row && this.cellIn(row, column)?.value) return true
-        const cells = this.lines.flatMap((line) => this.cellIn(line, column) ?? [])
-        return cells.filter(({ value }) => value).length >= 0.5 * cells.length && cells.length > 1
+        const isFull = (lines: readonly Line[], least: number, share: number) => {
+          const cells = lines.flatMap((line) => this.cellIn(line, column) ?? [])
+          const values = cells.filter(({ value }) => value).length
+          return cells.length >= least && values >= share * cells.length
+        }
+        return isFull(this.lines, 2, 0.5) || isFull(rows, 3, 0.8)
       }),
     )
     // Numbers on the left can be the names of the rows.
@@ -402,7 +426,14 @@ function headingLines(table: Table): Heads {
   for (const line of lines) count.set(key(line), (count.get(key(line)) ?? 0) + 1)
   const again = (line: Line | undefined) => !!line && (count.get(key(line)) ?? 0) > 1
   /** Whether an earlier line is a row, so that a heading here would be a second one. */
-  const later = (index: number) => lines.slice(0, index).some((line) => table.kind(line) === 'body')
+  const later = (index: number) =>
+    lines
+      .slice(0, index)
+      .some(
+        (line, i) =>
+          table.kind(line) === 'body' &&
+          !marksHeading(line, lines.slice(Math.max(0, i - 3), i), table),
+      )
   // A table that starts with a row of numbers can have rows of words, such as "Scan type | Active".
   const plain = top >= 0 && table.kind(lines[top] ?? { y: 0, height: 0, cells: [] }) === 'body'
   // A single number in thick letters is a value, as in the first entry of a contents page.
@@ -441,7 +472,13 @@ function headingLines(table: Table): Heads {
   while (first > 0) {
     const line = lines[first - 1]
     if (!line || table.runsAcross(line)) break
-    if (table.kind(line) === 'body' && !endsHeading(line, lines[first - 2], table)) break
+    const above = lines.slice(Math.max(0, first - 4), first - 1)
+    if (
+      table.kind(line) === 'body' &&
+      !endsHeading(line, above.at(-1), table) &&
+      !marksHeading(line, above, table)
+    )
+      break
     if (!numeric.size && (guess || !table.stands(first - 1))) break
     // The end of a text or a caption stands alone, and farther away than the lines of the headings.
     const gap = (lines[first]?.y ?? 0) - bottomOf(line)
@@ -453,6 +490,22 @@ function headingLines(table: Table): Heads {
 }
 
 /** Whether a lone number is the last line of a heading, as in "Three months ended June" and "30". */
+/** Whether the only numbers of a line are years and those of wrapped names, as in "Phase" over "2". */
+function marksHeading({ cells }: Line, above: readonly Line[], { look: { letters } }: Table) {
+  const isEnd = (cell: Cell) =>
+    /^\d$/u.test(cell.text) &&
+    above.some((line) =>
+      line.cells.some(
+        (one) =>
+          (!one.value || isYear(one.text)) &&
+          Math.abs(cell.y - bottomOf(one)) < 0.4 * letters &&
+          one.x <= cell.x + 1 &&
+          rightOf(one) >= rightOf(cell) - 1,
+      ),
+    )
+  return cells.some(isEnd) && cells.every((cell) => !cell.value || isYear(cell.text) || isEnd(cell))
+}
+
 function endsHeading({ cells: [only, ...others] }: Line, above: Line | undefined, table: Table) {
   if (!only || others.length || !above || above.cells.some(({ value }) => value)) return false
   const { letters } = table.look
@@ -666,6 +719,11 @@ function entryAt(look: Look, place: Area): TableParts | undefined {
 function columnsAt(look: Look, place: Area): Parts | undefined {
   const line = look.lines.findIndex(({ cells }) => cells.some((cell) => holds(cell, place)))
   if (line < 0) return
+  // The letters of a table can be larger than the ones of the text around it.
+  const height = median(
+    (look.lines[line]?.cells ?? []).flatMap(({ words }) => words.map((word) => word.height)),
+  )
+  const tall = { ...look, letters: Math.max(look.letters, height ?? 0) }
   const zone = zoneOf(look, line, place)
   const lines = within(look.lines, zone)
   const at = lines.findIndex(({ cells }) => cells.some((cell) => holds(cell, place)))
@@ -676,11 +734,11 @@ function columnsAt(look: Look, place: Area): Parts | undefined {
   const boxed = !!left && !!right && !!top && !!bottom
   if (!boxed && (isSentence(cell, zone) || isSection(own))) return
   // The caption of a table beside this one is no border, so these are told apart first.
-  const wide = extentOf(lines, at, look, place, zone, false)
+  const wide = extentOf(lines, at, tall, place, zone, false)
   const side = sides(lines.slice(wide.first, wide.last + 1), look, zone, place)
   const near = side === zone ? lines : within(lines, side)
   const now = near.findIndex(({ cells }) => cells.some((cell) => holds(cell, place)))
-  const { first, last } = extentOf(near, now, look, place, side)
+  const { first, last } = extentOf(near, now, tall, place, side)
   const rows = { lines: near.slice(first, last + 1), at: now - first, zone: side }
   if (rows.lines.filter(({ cells }) => cells.length > 1).length < (own.cells.length > 1 ? 1 : 2))
     return
@@ -794,7 +852,7 @@ function sides(block: readonly Line[], look: Look, zone: Span, place: Area): Spa
     const left = values.filter((line) => line.left && !line.right).length
     const right = values.filter((line) => line.right && !line.left).length
     const both = values.filter((line) => line.left && line.right).length
-    const uneven = left > 1 && right > 1 && left + right > 0.5 * both
+    const uneven = left > 0 && right > 0 && left + right > 2 && left + right > 0.5 * both
     const captions = block
       .flatMap(({ cells }) => cells)
       .filter(({ text }) => isCaption(text))
@@ -837,6 +895,7 @@ function partsOf(table: Table, place: Area): Parts {
     align: table.align,
     rules: look.rules,
     letters: look.letters,
+    leading: look.leading,
     width: Math.max(...cells.map(rightOf)) - Math.min(...cells.map(({ x }) => x)),
   })
   const tied = areTied(table, heads, found.cells, middleX(place))
@@ -867,10 +926,29 @@ function partsOf(table: Table, place: Area): Parts {
       notes.push(
         'Which wide heading belongs to this column is not clear, so it is left out. Look at the page.',
       )
+    else if (found.open.length && !turned)
+      notes.push(
+        `How many columns ${found.open.map(({ text }) => quoted(text)).join(' and ')} stands for is not clear. Look at the page.`,
+      )
     else if (heads.guess && !turned)
       notes.push('Nothing marks the headings of this table. The first row is taken for them.')
   }
   if (missing) notes.push('This row has no name of its own.')
+  const [name, ...more] = headings
+  if (
+    !turned &&
+    name &&
+    !more.length &&
+    (isRest(name, heads.lines) || hasMore(name, headings, look))
+  )
+    notes.push(`The heading ${quoted(name.text)} can have more words. Look at the page.`)
+  const beside = namesBeside(table, label, body, column)
+  if (beside)
+    notes.push(
+      `Names stand in two columns of these rows, and this row can belong to ${quoted(beside.text)}. Look at the page.`,
+    )
+  if (label.some((cell) => hasMore(cell, label, look)))
+    notes.push('The name of this row can have more words. Look at the page.')
   notes.push(
     ...aboutNumbers(
       label,
@@ -925,6 +1003,63 @@ function sectionOf(table: Table, label: readonly Cell[], body: number): Cell | u
  * Whether a cell that stands alone above the headings names the whole table. It is a heading of some
  * columns when a line under it says so, or when it is centered over the columns with values.
  */
+/** Whether a heading is only a unit, or starts with a small letter and the ones beside it do not. */
+function isRest({ text }: Cell, lines: readonly Line[]) {
+  const others = lines
+    .flatMap(({ cells }) => cells)
+    .filter((cell) => /^\p{Lu}\p{Ll}/u.test(cell.text))
+  return /^\(/u.test(text) || (/^\p{Ll}{3}/u.test(text) && others.length > 2)
+}
+
+/**
+ * A name between the name of the row and the value, with numbers on both of its sides. This can be a
+ * second table beside the first one.
+ */
+function namesBeside(table: Table, label: readonly Cell[], body: number, own: number) {
+  const { lines, at, numeric } = table
+  const [name] = label
+  if (!name || !numeric.size) return
+  for (let column = own - 1; column > table.columnAt(middleX(name)) + 1; column--) {
+    if (numeric.has(column)) continue
+    const before = [...numeric].some((one) => one < column)
+    const names = lines
+      .slice(body)
+      .flatMap((line) => table.cellIn(line, column) ?? [])
+      .filter(({ text }) => /\p{L}{3}/u.test(text))
+    // Units and answers such as "Pass" come again and again.
+    const different = new Set(names.map(({ text }) => text)).size
+    if (!before || names.length < 3 || different < 0.7 * names.length) continue
+    const near = lines[at] && table.cellIn(lines[at], column)
+    return near ?? names.findLast((cell) => cell.y <= (lines[at]?.y ?? 0)) ?? names[0]
+  }
+  return
+}
+
+/** Whether a line right above or below a name seems to belong to it. */
+function hasMore(name: Cell, known: readonly Cell[], { lines, letters }: Look) {
+  const words = new Set(known.flatMap((cell) => cell.words))
+  // Such as "Type B with" at the end of a page.
+  if (/\p{L} (?:of|and|the|for|to|with|per|or|by)$/u.test(name.text)) return true
+  const last = name.words.at(-1)
+  const near = 0.4 * Math.max(letters, last?.height ?? 0)
+  return lines.some(({ cells }) =>
+    cells.some((cell) => {
+      const [first] = cell.words
+      // The last word of a long name can stand so near to a number that it was taken for its column.
+      const next = last && cell.words[cell.words.indexOf(last) + 1]
+      if (last && cell.words.includes(last) && next && !words.has(next) && goesOn('', next.text))
+        return true
+      if (!first || words.has(first) || cell.value || cell.words.length > mostName) return false
+      const off = [cell.x - name.x, rightOf(cell) - rightOf(name), middleX(cell) - middleX(name)]
+      if (Math.min(...off.map(Math.abs)) > near) return false
+      return (
+        (Math.abs(cell.y - bottomOf(name)) < near && goesOn(name.text, cell.text)) ||
+        (Math.abs(name.y - bottomOf(cell)) < near && goesOn(cell.text, name.text))
+      )
+    }),
+  )
+}
+
 function namesTable(cell: Cell, { lines, columns, numeric, look: { rules, letters } }: Table) {
   const cells = lines.flatMap((line) => (line.cells.length > 1 ? line.cells : []))
   const from = Math.min(...cells.map(({ x }) => x))
@@ -939,11 +1074,13 @@ function namesTable(cell: Cell, { lines, columns, numeric, look: { rules, letter
       end - start < 0.92 * (to - from),
   )
   // "Output power" over "(dBm)" goes on below.
-  const [, next] = lines
-  const goesOn = next?.cells.some(
-    (one) => /^(?:\(|\p{Ll}{2})/u.test(one.text) && shared(spanOf(one), spanOf(cell)) > 0,
+  const next = lines[lines.findIndex(({ cells }) => cells.includes(cell)) + 1]
+  const further = next?.cells.some(
+    (one) =>
+      (goesOn(cell.text, one.text) || /^\(/u.test(one.text)) &&
+      shared(spanOf(one), spanOf(cell)) > 0,
   )
-  if (goesOn) return false
+  if (further) return false
   const single = columns.find((span, index) => numeric.has(index) && holdsX(span, x))
   if (under || (single && cell.x > single.from && rightOf(cell) < single.to)) return false
   const held = columns.filter((_, column) => numeric.has(column))
