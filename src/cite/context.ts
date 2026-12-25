@@ -28,6 +28,10 @@ export interface Context {
   readonly row: string
   readonly headings: readonly string[]
   readonly around: string
+  /** The names of the row and the column, each on its own. */
+  readonly names: readonly string[]
+  /** The names of other rows and columns of the table. */
+  readonly others: readonly string[]
   /** In running text, a few words before and after the place. */
   readonly line: string
   readonly table: boolean
@@ -152,6 +156,8 @@ export class Surroundings {
         row: sentence ? others(sentence) : '',
         headings: [],
         around: '',
+        names: [],
+        others: [],
         line: text
           .slice(Math.max(0, from - 4), to + 5)
           .map((word) => word.text)
@@ -159,7 +165,7 @@ export class Surroundings {
         table: false,
       }
     }
-    const { row, label, headings, title, context, notes } = table
+    const { row, label, headings, title, context, corner, notes } = table
     const own = (cell: Cell) =>
       cell.words.some((word) => match.some((one) => same(one, word, scale)))
     return {
@@ -176,7 +182,9 @@ export class Surroundings {
       label: label.map(({ text }) => text).join(' '),
       row: [...label, ...row].map(others).join(' '),
       headings: headings.map(({ text }) => text),
-      around: [title?.text, context?.text].filter((text) => text).join(' '),
+      around: [title, context, ...corner].flatMap((cell) => cell?.text ?? []).join(' '),
+      names: [...label, ...headings].map(({ text }) => text),
+      others: table.others.map(({ text }) => text),
       line: '',
       table: true,
     }

@@ -225,8 +225,9 @@ export function gridAt(look: Look, place: Area): TableParts | undefined {
     rowOf(grid, box).every((other) => other === box || other.bottom >= own.bottom)
   if (rowsInside(grid, own, [...before.toReversed(), ...after])) return
 
-  const labels = labelsOf(grid, own, before)
   const heads = headsOf(grid, own, above, below, isFull)
+  const pair = pairOf(grid, before, heads.boxes)
+  const labels = pair ? [pair] : labelsOf(grid, own, before)
   const notes: string[] = []
   const label = labels.flatMap((box) => grid.cell(box) ?? []).filter(isShort)
   const [group] = labels
@@ -241,24 +242,17 @@ export function gridAt(look: Look, place: Area): TableParts | undefined {
   if (labels.length && !label.length) notes.push('This row has no name of its own.')
   const [name] = label
   const names = before.find((box) => name && grid.cell(box) === name)
-  if (name && names) {
-    const x = (names.left + names.right) / 2
-    const column = [
-      ...grid.walk(names, 'up', x).toReversed(),
-      names,
-      ...grid.walk(names, 'down', x),
-    ]
-    notes.push(
-      ...aboutNumbers(
-        label,
-        column.flatMap((box) => grid.cell(box) ?? []),
-      ),
-    )
-  }
+  const column = names ? columnOf(grid, names) : []
+  notes.push(
+    ...aboutNumbers(
+      label,
+      column.flatMap((box) => grid.cell(box) ?? []),
+    ),
+  )
   const cells = heads.boxes.flatMap((box) => grid.cell(box) ?? [])
   const headings = cells.filter(isShort)
   if (heads.boxes.length && !cells.length) notes.push('The heading of this column is empty.')
-  if (heads.missing || headings.length < cells.length)
+  if ((heads.missing && !pair) || headings.length < cells.length)
     notes.push('No heading was found above this value. Look at the page.')
   if (heads.inner)
     notes.push(
@@ -278,8 +272,13 @@ export function gridAt(look: Look, place: Area): TableParts | undefined {
   const first = above.at(-1)
   const caption = first && isFull(first) ? grid.cell(first) : undefined
   const zone = { from: left, to: right }
+  const lowest = Math.max(...heads.boxes.map(({ bottom }) => bottom))
+  const isOver = (box: Box) => middleOf(box) < lowest
+  const beside = heads.boxes.flatMap((box) => rowOf(grid, box))
+  const isCorner = (box: Box) => !!names && box.left < names.right && box.right > names.left
+  const cellsIn = (boxes: readonly Box[]) => boxes.flatMap((box) => grid.cell(box) ?? [])
   return {
-    row: [...before.toReversed(), own, ...after]
+    row: (pair ? [pair, own] : [...before.toReversed(), own, ...after])
       .filter((box) => box.bottom - box.top < 6 * (own.bottom - own.top))
       .flatMap((box) => grid.cell(box) ?? []),
     label,
@@ -290,6 +289,12 @@ export function gridAt(look: Look, place: Area): TableParts | undefined {
       caption ??
       headLineOf(look, { x: left, y: top, width: right - left, height: bottom - top }),
     context: sectionOf(grid, own, above, before.at(-1), isFull, heads.boxes),
+    corner: cellsIn([...beside.filter(isCorner), ...column.filter(isOver)]),
+    others: cellsIn([
+      ...beside.filter((box) => !heads.boxes.includes(box) && !isCorner(box)),
+      ...column.filter((box) => !isOver(box)),
+      ...(pair ? [...before, ...after].flatMap((box) => columnOf(grid, box)) : []),
+    ]).filter((cell) => !cell.value && !label.includes(cell) && !headings.includes(cell)),
     notes,
   }
 }
@@ -314,6 +319,47 @@ function rowsInside(grid: Grid, own: Box, others: readonly Box[]) {
       })
     )
   })
+}
+
+const middleOf = ({ top, bottom }: Box) => (top + bottom) / 2
+
+const columnOf = (grid: Grid, box: Box): readonly Box[] => {
+  const x = (box.left + box.right) / 2
+  return [...grid.walk(box, 'up', x).toReversed(), box, ...grid.walk(box, 'down', x)]
+}
+
+/**
+ * The name right before a value in a table with several pairs beside each other, such as
+ * "Voltage | 230 V | Weight | 4.4 kg".
+ */
+function pairOf(grid: Grid, before: readonly Box[], heads: readonly Box[]): Box | undefined {
+  const [name, value, first] = before
+  if (!name || !value || !first) return
+  const textsOf = (box: Box) =>
+    columnOf(grid, box).flatMap((one) =>
+      heads.some((head) => middleOf(head) > one.top && middleOf(head) < one.bottom)
+        ? []
+        : (grid.cell(one) ?? []),
+    )
+  const isWords = (cells: readonly Cell[]) => {
+    const texts = cells.filter(({ value: number, text }) => !number && /\p{L}/u.test(text))
+    const different = new Set(texts.map(({ text }) => text)).size
+    return texts.length > 1 && texts.length >= 0.8 * cells.length && different >= 0.7 * cells.length
+  }
+  const numbers = textsOf(value)
+  if (!isWords(textsOf(name)) || !isWords(textsOf(first))) return
+  if (numbers.filter((cell) => cell.value || /\d/u.test(cell.text)).length < 0.6 * numbers.length)
+    return
+  // With headings the same ones come again, as in "Name | Price | Name | Price".
+  const [head] = heads.toReversed()
+  if (!head) return name
+  const x = (box: Box) => (box.left + box.right) / 2
+  const over = rowOf(grid, head)
+  const textOver = (box: Box) => {
+    const found = over.find(({ left, right }) => x(box) > left && x(box) < right)
+    return found && grid.cell(found)?.text
+  }
+  return textOver(name) && textOver(name) === textOver(first) ? name : undefined
 }
 
 /** The cells on the left that name the row of a cell, from the group to the row itself. */

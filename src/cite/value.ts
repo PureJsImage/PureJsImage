@@ -1,6 +1,6 @@
 import type { FormatPlatform } from '../inspect/formats.ts'
 import { choiceOf, quoted, whereOf } from './choose.ts'
-import { findPlaces, type Place, type Places, wantedTerms } from './find.ts'
+import { clear, findPlaces, type Place, type Places, wantedTerms } from './find.ts'
 import {
   hasNotes,
   notAround,
@@ -17,8 +17,6 @@ import type { Citation, CiteAnswer, CiteOptions } from './types.ts'
 const mostCitations = 8
 /** Places that a reason describes. All of them are in the citations. */
 const mostNamed = 4
-/** One word more in the row or a heading makes a place clear. A word that is only close does not. */
-const clear = 2
 
 /** "pages 1, 2 and 5", with runs as "3 to 9". */
 export function pagesOf(pages: readonly number[]) {
@@ -104,13 +102,14 @@ function judge(
       reason: `The file says ${quoted(best.match.text)} ${where}, which can mean something else than ${said}.`,
     }
   const terms = near === undefined ? 0 : wantedTerms(near).length
-  const poor = best.lacking.length > terms / 2
+  const missing = [...best.lacking, ...best.elsewhere]
+  const poor = missing.length > terms / 2
   if (second && (near === undefined || poor || best.score - second.score < clear)) {
     const equal = places.filter(({ score }) => near === undefined || best.score - score < clear)
     const alike = equal.length > 1 && !poor
     const { texts, byWords } = choiceOf(alike ? equal : places, mostNamed, grids)
     const all = `${said} stands at ${count} places${count > places.length ? '' : ` on ${pagesOf(pages)}`}`
-    const missing = `None of them has ${best.lacking.map(quoted).join(' or ')} around it.`
+    const none = `None of them has ${missing.map(quoted).join(' or ')} around it.`
     const fit =
       near !== undefined && alike ? `, and ${equal.length} of them fit ${quoted(near)}` : ''
     const total = near !== undefined && alike ? equal.length : count
@@ -121,16 +120,22 @@ function judge(
       found: 'unclear',
       reason: [
         `${all}${fit}: ${listed(texts, total - texts.length)}.`,
-        ...(near !== undefined && poor ? [missing] : []),
+        ...(near !== undefined && poor ? [none] : []),
         next,
       ].join(' '),
     }
   }
-  if (near !== undefined && poor)
+  if (near !== undefined && (poor || best.elsewhere.length)) {
+    const [names, not] = [best.elsewhere, best.lacking].map((terms) => terms.map(quoted).join(', '))
     return {
       found: 'unclear',
-      reason: `${said} stands ${where}. Not around it: ${best.lacking.map(quoted).join(', ')}.`,
+      reason: [
+        `${said} stands ${where}.`,
+        ...(names ? [`Other rows or columns of this table have ${names} in their names.`] : []),
+        ...(not ? [`Not around it: ${not}.`] : []),
+      ].join(' '),
     }
+  }
   return {
     found: 'yes',
     reason: `${said} stands ${where}.${second && near !== undefined ? ` It is the best fit for ${quoted(near)} of ${count} places.` : ''}`,
@@ -162,12 +167,16 @@ export async function citeValue(
   const citations: Citation[] = []
   const grids = new Map<number, Grid>()
   for (const { page: number } of found.places) grids.set(number, await paper.grid(number))
-  for (const { page: number, match, context, lacking } of found.places.slice(0, mostCitations)) {
+  for (const place of found.places.slice(0, mostCitations)) {
+    const { page: number, match, context, lacking, elsewhere } = place
     const grid = await paper.grid(number)
     const parts = context.parts.map((part) => ({ role: part.role, ...outward(part, grid) }))
     const notes = [
       ...notesOfMatch(find, match),
       ...(lacking.length ? [`${notAround}${lacking.map(quoted).join(', ')}.`] : []),
+      ...(elsewhere.length
+        ? [`In the names of other rows or columns: ${elsewhere.map(quoted).join(', ')}.`]
+        : []),
       ...context.notes,
       ...(!citations.length
         ? await notesOfWords(paper, number, parts)

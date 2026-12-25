@@ -9,6 +9,8 @@ import { type Paper, unionOf } from './paper.ts'
 const mostRead = 40
 /** Heights of a word within which a word is still near. */
 const nearby = 10
+/** One word more in the row or a heading makes a place clear. A word that is only close does not. */
+export const clear = 2
 
 export interface Place {
   readonly page: number
@@ -18,6 +20,8 @@ export interface Place {
   readonly score: number
   /** Words of `near` that are not around this place. */
   readonly lacking: readonly string[]
+  /** Words of `near` that name another row or column of the same table. */
+  readonly elsewhere: readonly string[]
 }
 
 export interface Places {
@@ -48,9 +52,24 @@ export const small: ReadonlySet<string> = new Set(
 /** The words of a text without marks, for a comparison. */
 export const termsOf = (text: string) => plain(text).match(/[\p{L}\p{M}]+|\d+(?:[.,]\d+)*/gu) ?? []
 
+/** Small words that stand in capitals, such as the name of row "A" or of a department "IT". */
+function namesIn(text: string): readonly string[] {
+  const words = text.match(/[\p{L}\p{M}]+/gu) ?? []
+  return words
+    .filter(
+      (word, i) =>
+        small.has(word.toLowerCase()) &&
+        word === word.toUpperCase() &&
+        // "A fan" starts with a small word too.
+        (i > 0 || word.length > 1 || words.length === 1),
+    )
+    .map((word) => word.toLowerCase())
+}
+
 export function wantedTerms(near: string): readonly string[] {
   const all = [...new Set(termsOf(near))]
-  const main = all.filter((term) => !small.has(term))
+  const names = /\p{Ll}/u.test(near) ? namesIn(near) : []
+  const main = all.filter((term) => !small.has(term) || names.includes(term))
   return main.length ? main : all
 }
 
@@ -76,13 +95,13 @@ function startsAt(words: readonly Placed[], from: number, term: string) {
   return text.startsWith(term) || joined([words[from]?.text ?? '']).includes(term)
 }
 
-/** How a word of `near` stands around a place. */
-type Fit = 'exact' | 'form' | 'close' | 'none'
+/** How a word of `near` stands around a place. `other`: it names another row or column. */
+type Fit = 'exact' | 'form' | 'close' | 'other' | 'none' | 'unsaid'
 
 /** "highest" fits "High" only when no other place has the word itself. */
 function scoresOf(fits: readonly (readonly Fit[])[]) {
   const exact = fits[0]?.map((_, term) => fits.some((fit) => fit[term] === 'exact')) ?? []
-  const values = { exact: 3, form: 3, close: 1, none: 0 }
+  const values = { exact: 3, form: 3, close: 1, other: 0, none: 0, unsaid: 0 }
   return fits.map((fit) =>
     fit.reduce((sum, one, term) => sum + (one === 'form' && exact[term] ? 1 : values[one]), 0),
   )
@@ -104,11 +123,14 @@ function distance(a: Placed, b: Placed) {
 
 class Near {
   readonly #terms: readonly string[]
+  /** Small words. They count only where they are a name in the table, as in "fan a" for row "A". */
+  readonly #small: readonly string[]
   /** Places of each term on a page, so that many hits on one page need one look. */
   readonly #pages = new Map<readonly Placed[], readonly (readonly Placed[])[]>()
 
-  constructor(terms: readonly string[]) {
-    this.#terms = terms
+  constructor(near: string | undefined) {
+    this.#terms = near === undefined ? [] : wantedTerms(near)
+    this.#small = [...new Set(termsOf(near ?? ''))].filter((term) => !this.#terms.includes(term))
   }
 
   #found(words: readonly Placed[]) {
@@ -142,11 +164,17 @@ class Near {
     const own = new Set(hit.match.words)
     const texts = [context.row, ...context.headings, context.around]
     const around = texts.flatMap(termsOf)
+    const others = context.others.flatMap(termsOf)
     const [first] = wordsOf(hit)
-    return this.#terms.map((term, i): Fit => {
+    const small = this.#small.map((term): Fit => {
+      if (context.names.some((name) => namesIn(name).includes(term))) return 'exact'
+      return context.others.some((name) => namesIn(name).includes(term)) ? 'other' : 'unsaid'
+    })
+    const fits = this.#terms.map((term, i): Fit => {
       if (around.includes(term)) return 'exact'
       if (isAsian(term) && texts.some((text) => joined([text]).includes(term))) return 'exact'
       if (has(around, term)) return 'form'
+      if (has(others, term)) return 'other'
       const close =
         first &&
         this.#found(hit.words)[i]?.some(
@@ -157,9 +185,14 @@ class Near {
         )
       return close ? 'close' : 'none'
     })
+    return [...fits, ...small]
   }
 
-  lacking = (fits: readonly Fit[]) => this.#terms.filter((_, i) => fits[i] === 'none')
+  /** The words with some fit. */
+  #with = (fits: readonly Fit[], fit: Fit) =>
+    [...this.#terms, ...this.#small].filter((_, i) => fits[i] === fit)
+  lacking = (fits: readonly Fit[]) => this.#with(fits, 'none')
+  elsewhere = (fits: readonly Fit[]) => this.#with(fits, 'other')
 }
 
 /** The words that were looked for, as they stand at one place now. Undefined when they are not there. */
@@ -231,7 +264,7 @@ export async function findPlaces(
     if (!found.matches.length) paper.forget(number)
   }
   const around = new Map<number, Surroundings>()
-  const compare = new Near(terms)
+  const compare = new Near(near)
   const read = async (hit: Hit) => {
     throwIfAborted(signal)
     const known = around.get(hit.page)
@@ -244,7 +277,7 @@ export async function findPlaces(
     const context = await place.of(wordsOf(hit))
     return { page: hit.page, match: hit.match, context, fits: compare.fits(hit, context) }
   }
-  const seen: Awaited<ReturnType<typeof read>>[] = []
+  let seen: Awaited<ReturnType<typeof read>>[] = []
   let scores: readonly number[] = []
   // The same letters count before other forms of them, and these before a number with a sign.
   for (const likeness of ['same', 'form', 'meaning'] as const) {
@@ -258,8 +291,21 @@ export async function findPlaces(
     }
     for (const hit of some.slice(0, terms.length ? mostRead : 8)) seen.push(await read(hit))
     scores = scoresOf(seen.map(({ fits }) => fits))
-    // Without a word of `near` around any of them, a looser one can be the right place.
-    if (scores.some((score) => score >= 2) || (seen.length && !terms.length)) break
+    // When a word of `near` is missing around all of them, a looser one can be the right place.
+    if (seen.length && !terms.length) break
+    if (seen.some(({ fits }) => fits.every((fit) => fit === 'exact' || fit === 'unsaid'))) break
+  }
+  // A looser one counts only when it has more of these words.
+  const bestOf = (likeness: Match['likeness']) =>
+    Math.max(0, ...seen.map(({ match }, i) => (match.likeness === likeness ? (scores[i] ?? 0) : 0)))
+  const strict = seen[0]?.match.likeness
+  if (strict) {
+    const most = bestOf(strict)
+    const kept = seen.map(
+      ({ match }) => match.likeness === strict || bestOf(match.likeness) >= most + clear,
+    )
+    scores = scores.filter((_, i) => kept[i])
+    seen = seen.filter((_, i) => kept[i])
   }
   const places = seen
     .map(
@@ -267,13 +313,14 @@ export async function findPlaces(
         ...place,
         score: scores[i] ?? 0,
         lacking: compare.lacking(fits),
+        elsewhere: compare.elsewhere(fits),
       }),
     )
     .sort((a, b) => b.score - a.score)
   const best = places[0]?.match.likeness
   return {
     places,
-    count: hits.filter(({ match }) => match.likeness === best).length,
+    count: Math.max(places.length, hits.filter(({ match }) => match.likeness === best).length),
     longer: [...longer].slice(0, 5),
     searched,
     pagesWithoutWords,

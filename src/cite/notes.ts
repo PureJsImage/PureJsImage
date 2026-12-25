@@ -10,10 +10,16 @@ export const notSeen =
 export const notAround = 'Not found around this place: '
 export const notRead = (reason: string) => `The words of this page could not be read. ${reason}`
 
-export const notesOfMatch = (find: string, { likeness, text }: Match): readonly string[] =>
-  likeness === 'same'
+export const notesOfMatch = (find: string, { likeness, text, raised }: Match) => [
+  ...(likeness === 'same'
     ? []
-    : [`Not an exact match for ${quoted(find)}: the file says ${quoted(text)}.`]
+    : [`Not an exact match for ${quoted(find)}: the file says ${quoted(text)}.`]),
+  ...(raised === undefined
+    ? []
+    : [
+        `A small raised ${quoted(raised)} stands behind it, an exponent or a footnote mark. Look at the picture.`,
+      ]),
+]
 
 /** What a note is about. Another computer can draw a missing font with other letters. */
 const subject = (note: string) =>

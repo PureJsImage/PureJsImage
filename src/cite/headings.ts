@@ -476,7 +476,8 @@ export function headingsOver(
     .sort((a, b) => a.cell.x - b.cell.x)
   const { result, left } = aligned(leaves, columns)
   const leaf = result[column]
-  const top = Math.min(...result.flatMap((one) => (one ? [bottomOf(one.cell)] : [])))
+  // A heading in the line of the others is not above them, also when its own column is empty.
+  const top = Math.min(...result.flatMap((one) => (one ? [one.cell.y] : [])))
   const isName = ({ cell }: Heading) =>
     held.some((span, i) => !numeric.has(i) && shared(span, spanOf(cell)) > 0.5 * cell.width)
   const upper = all.filter(

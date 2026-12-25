@@ -13,6 +13,8 @@ export interface Match {
    * - `meaning`: a sign, a comparison or a unit stands next to it, so it can say something else.
    */
   readonly likeness: 'same' | 'form' | 'meaning'
+  /** Small raised digits right behind the last word. */
+  readonly raised?: string
 }
 
 export interface Found {
@@ -25,13 +27,25 @@ const dashes = /[\u2010-\u2015\u2212\ufe58\ufe63\uff0d]/gu
 const unseen = /[\u00ad\u200b-\u200d\u2060\ufeff]/gu
 const space = /[\s\u00a0\u2007\u2009\u202f]+/gu
 
-/** One spelling for case, width, dashes, quotes and letters that nobody sees. */
+/** The digits of each script stand in order from zero. */
+function digitOf(letter: string) {
+  const code = letter.codePointAt(0) ?? 0
+  let value = 0
+  while (value < 9 && /\p{Nd}/u.test(String.fromCodePoint(code - value - 1))) value++
+  return `${value}`
+}
+
+/** One spelling for case, width, dashes, quotes, digits and letters that nobody sees. */
 export const plain = (text: string) =>
   text
     .replace(unseen, '')
-    // A footnote mark or an exponent is not one more digit.
-    .replace(/(?<=\d)(?=[\u00b2\u00b3\u00b9\u2070-\u2079])/gu, '^')
+    // A footnote mark, an exponent or a fraction is not one more digit.
+    .replace(/(?<=\d)(?=[\u00b2\u00b3\u00b9\u2070-\u2079\u00bc-\u00be\u2150-\u215e])/gu, '^')
     .normalize('NFKC')
+    .replace(/[^\P{Nd}0-9]/gu, digitOf)
+    .replace(/\u066b/gu, '.')
+    .replace(/\u066c/gu, ',')
+    .replace(/\u2044/gu, '/')
     .replace(dashes, '-')
     .replace(/[\u2018\u2019\u02bc]/gu, "'")
     .replace(/[\u201c\u201d]/gu, '"')
@@ -42,7 +56,9 @@ const isDigit = (letter: string | undefined) =>
 const isLetter = (letter: string | undefined) => letter !== undefined && /\p{L}/u.test(letter)
 const isMark = (letter: string | undefined) => letter === '.' || letter === ','
 /** Letters that join two numbers to something else: a time, a date, a fraction, a range or a power. */
-const joins = /^[-:/'^*×·⋅]$/u
+const joins = /^[-:/'^*×·⋅_]$/u
+/** A decimal point of British journals is a raised one. */
+const isPoint = (letter: string | undefined) => isMark(letter) || letter === '·'
 /** A point is left out, because 23.410 is not 23410. */
 const isSeparator = (letter: string | undefined) => letter === ',' || letter === "'"
 
@@ -59,7 +75,10 @@ const isNumber = (text: string, at = 0) =>
   isDigit(text[at]) || (isMark(text[at]) && isDigit(text[at + 1]))
 
 /** What stands before a number and changes it. */
-const signs = /^[-+<>≤≥~≈±]$/u
+const signs = /^[-+<>≤≥~≈±∓∼≃≅≠≪≫≲≳]$/u
+const money = /[\p{Sc}\s]+$/u
+/** `×10³`, `E+03` and other ways to go on with a power of ten. */
+const power = /^(?:[x×*·⋅]10(?!\d)|e[-+]?\d|\^)/u
 const ideographs = /[\u3040-\u30ff\u3400-\u9fff]$/u
 
 interface Step {
@@ -134,13 +153,13 @@ export class Search {
         } else if (isSeparator(a) && isDigit(text[i - 1]) && isDigit(b) && isGroup(text, i + 1)) i++
         else if (isSeparator(b) && isDigit(query[q - 1]) && isDigit(a) && isGroup(query, q + 1)) q++
         else if (
-          isMark(a) &&
-          isMark(b) &&
+          isPoint(a) &&
+          isPoint(b) &&
           isDigit(text[i - 1]) &&
           isDigit(text[i + 1]) &&
-          !isGroup(text, i + 1)
+          (a === '·' || !isGroup(text, i + 1))
         ) {
-          // A decimal comma in place of a point.
+          // A decimal comma or a raised point in place of a point.
           i++
           q++
         } else break
@@ -156,8 +175,10 @@ export class Search {
         // has a narrow gap, or a line of a script without spaces ends there.
         if (isDigit(query[q]) && signs.test(text) && (below || gap > 0.6)) continue
         if (!broken && !hyphen && (below ? !ideographs.test(text) : gap > 0.6)) continue
-        // Digits of two words are one number only in groups of three.
-        if (inNumber && !broken && (below || gap > 0.35 || !isGroup(query, q))) continue
+        // Digits of two words are one number only in groups of three, and close to each other. Two
+        // cells with 12 and 345 are not 12 345.
+        const one = isGroup(query, q) && (!broken || /(?<!\d)\d{1,3}$/u.test(query.slice(0, q)))
+        if (inNumber && (one ? below || gap > 0.35 : !broken)) continue
         if (hyphen && !below) continue
         const rest = from(word, q)
         if (rest) return { rest: [word, ...rest.rest], end: rest.end }
@@ -196,6 +217,9 @@ export class Search {
     const before = text[start - 1]
     const first = this.#query[0]
     if (before === undefined) return true
+    // The minus of `23-45` and of `COVID-19` is no sign.
+    if (first && signs.test(first) && isNumber(this.#query, 1))
+      return !isDigit(before) && !isLetter(before)
     if (isDigit(first)) {
       if (isDigit(before) || isLetter(before)) return false
       const earlier = text[start - 2]
@@ -254,43 +278,124 @@ export class Search {
     const first = spelled[index] ?? ''
     const last = spelled[all.at(-1) ?? index] ?? ''
     const number = isNumber(this.#query)
-    const before = first[start - 1]
-    const previous = words[index - 1]
-    const own = words[index]
-    const lone =
-      start === 0 &&
-      previous &&
-      own &&
-      previous.line === own.line &&
-      gapOf(previous, own) < 0.6 &&
-      signs.test(spelled[index - 1] ?? '')
-    const sign = before === '0' ? first[start - 2] : before
-    if (number && ((sign && signs.test(sign)) || lone))
+    const at = all.at(-1) ?? index
+    const digits = isDigit(this.#query.at(-1))
+    /** The next word of the line in some direction, when it is close. */
+    const beside = (from: number, step: 1 | -1) => {
+      const [a, b] = [words[from], words[from + step]]
+      return a && b && a.line === b.line && gapOf(a, b) < 0.6 ? from + step : undefined
+    }
+    // `-$66` and `- 66` are negative too.
+    let sign = first.slice(0, start)
+    if (isMark(this.#query[0]) && /(?<!\d)0$/u.test(sign)) sign = sign.slice(0, -1)
+    sign = sign.replace(money, '')
+    let left = index
+    while (number && !sign) {
+      const previous = beside(left, -1)
+      if (previous === undefined) break
+      left = previous
+      sign = (spelled[previous] ?? '').replace(money, '')
+      if (sign && !signs.test(sign)) sign = ''
+      if (sign || !/^\p{Sc}+$/u.test(spelled[previous] ?? '')) break
+    }
+    if (number && signs.test(sign.at(-1) ?? '')) {
+      const signed = left === index || !sign ? all : [left, ...all]
       return {
-        words: lone ? [index - 1, ...all] : all,
-        text: lone ? `${previous.text} ${text}` : text,
+        words: signed,
+        text: signed.map((i) => words[i]?.text ?? '').join(' '),
         likeness: 'meaning',
       }
-    // A letter right after a number can be a unit or the rest of a code. A part of a time, of a
-    // date or of a range is not the whole of it.
+    }
+    // What follows, without spaces: ` × 10³` or ` – 45`.
+    const follows = [...all]
+    let tail = last.slice(end)
+    const goesOn = () => /^-\d/u.test(tail) || power.test(tail)
+    for (let i = 0; digits && i < 3 && !goesOn(); i++) {
+      const right = beside(follows.at(-1) ?? at, 1)
+      if (right === undefined) break
+      follows.push(right)
+      tail += spelled[right] ?? ''
+    }
+    if (digits && goesOn())
+      return {
+        words: follows,
+        text: follows.map((i) => words[i]?.text ?? '').join(' '),
+        likeness: 'meaning',
+      }
+    const before = first[start - 1]
     const joined =
       (number && before && joins.test(before) && isDigit(first[start - 2])) ||
-      (isDigit(this.#query.at(-1)) &&
+      (number && isLoss(first.slice(0, start), last.slice(end), text) && alone(words, index, at)) ||
+      (digits &&
+        // A letter right after a number can be a unit or the rest of a code.
         ((isLetter(last[end]) && !isUnit(last.slice(end))) ||
-          (joins.test(last[end] ?? '') && isDigit(last[end + 1]))))
-    if (joined) return { words: all, text, likeness: 'meaning' }
+          // A part of a time, of a date or of a range is not the whole of it.
+          (joins.test(last[end] ?? '') && isDigit(last[end + 1])) ||
+          last.slice(end) === '-'))
+    if (joined || otherUnit(this.#given, text)) return { words: all, text, likeness: 'meaning' }
+    const raised = digits && end === last.length ? raisedBehind(words, at) : undefined
     const raw = text.normalize('NFC')
     return {
       words: all,
       text,
       likeness: raw.includes(this.#given.normalize('NFC')) ? 'same' : 'form',
+      ...(raised === undefined ? {} : { raised }),
     }
   }
 }
 
 const units =
   /^(?:[kmgµμnp]?(?:hz|w|wh|v|va|a|ah|b|bit|bps|s|m|m2|m3|g|l|pa|bar|ohm|ω|f|h|j|n|t)|dbm|dbi|dbc|dbµv|db|cm|mm|km|in|ft|yd|mi|lb|lbs|oz|°c|°f|c|f|k|rpm|ppm|ppb|min|sec|hr|hrs|x|pt|px|eur|usd|psi|mol|cal|kcal)(?![\p{L}\d])/iu
-const isUnit = (rest: string) => units.test(rest)
+export const isUnit = (rest: string) => units.test(rest)
+/** Another case of these letters is only another way to write them. */
+const plainUnits =
+  /^(?:db.*|k?hz|ghz|kg|km|cm|k?v|k?wh?|rpm|pp[mb]|usd|eur|in|ft|yd|mi|lbs?|oz|psi|hrs?)$/u
+
+/** Units right behind numbers, such as mW in 5 mW. */
+const unitsIn = (text: string): readonly string[] =>
+  text.normalize('NFKC').match(/(?<=\d ?)\p{L}{1,4}(?!\p{L})/gu) ?? []
+
+/** Whether only the case of a unit differs and makes it another one, as in 5 mW and 5 MW. */
+function otherUnit(given: string, text: string) {
+  const stored = unitsIn(text)
+  return unitsIn(given).some((unit) => {
+    const lower = unit.toLowerCase()
+    if (stored.includes(unit) || !isUnit(unit) || plainUnits.test(lower)) return false
+    // Nobody writes mhz to say that it is not MHz.
+    if (unit.length > 2 && (unit === lower || unit === unit.toUpperCase())) return false
+    return stored.some((other) => other.toLowerCase() === lower)
+  })
+}
+
+/** Whether brackets can say that an amount is negative. A year in brackets is only a year. */
+const isLoss = (before: string, after: string, text: string) =>
+  /(?:^|\p{Sc})\(\p{Sc}?$/u.test(before) &&
+  /^%?\)/u.test(after) &&
+  !/^\((?:19|20)\d\d\)$/u.test(text)
+
+/** Whether nothing else stands in the cell, as in a column of amounts. */
+const alone = (words: readonly Placed[], from: number, to: number) => {
+  const far = (a: Placed | undefined, b: Placed | undefined) =>
+    !a || !b || a.line !== b.line || gapOf(a, b) >= 0.6
+  return far(words[from - 1], words[from]) && far(words[to], words[to + 1])
+}
+
+/** A small number that stands higher right behind a word: an exponent or a footnote mark. */
+function raisedBehind(words: readonly Placed[], at: number) {
+  const own = words[at]
+  if (!own) return
+  return words.find(
+    (word) =>
+      /^\d{1,3}$/u.test(word.text) &&
+      word.turn === own.turn &&
+      word.height < 0.8 * own.height &&
+      word.x > own.x + 0.5 * own.width &&
+      word.x - own.x - own.width < 0.35 * own.height &&
+      word.y < own.y + 0.3 * own.height &&
+      word.y + word.height > own.y - 0.2 * own.height &&
+      word.y + word.height < own.y + 0.8 * own.height,
+  )?.text
+}
 
 /** The gap between two words of a line, where 1 is the height of a word. */
 const gapOf = (a: Placed, b: Placed) =>

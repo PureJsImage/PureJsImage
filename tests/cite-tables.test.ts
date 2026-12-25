@@ -69,10 +69,28 @@ describe('find a value', () => {
     ['12', "12'500", 'no'],
     ['.38', '10.38', 'no'],
     ['23.41', '23.4\\271', 'no'],
+    ['-45', '23-45', 'no'],
+    ['-19', 'COVID-19', 'no'],
+    ['.38', '12.38', 'no'],
+    ['-7', '4e-7', 'no'],
     // The number is a part of something, or has a sign.
     ['.38', '-.38', 'unclear'],
     ['.38', '-0.38', 'unclear'],
     ['38', '12:38', 'unclear'],
+    ['1,234', '\\(1,234\\)', 'unclear'],
+    ['55', '$\\(55\\)', 'unclear'],
+    ['66', '-$66', 'unclear'],
+    ['66', '- $ 66', 'unclear'],
+    ['1.2', '1.2 E+03', 'unclear'],
+    ['1.2', '1.2 x 10^3', 'unclear'],
+    ['1.2', '1.2 \\327 103', 'yes'],
+    ['1', '1/2', 'unclear'],
+    ['345', '12_345', 'unclear'],
+    // Another unit, but not another way to write the same one.
+    ['5 mW', '5 MW', 'unclear'],
+    ['5 khz', '5 kHz', 'yes'],
+    ['5 mhz', '5 MHz', 'yes'],
+    ['0.38', '0\\26738', 'yes'],
     ['12', '12/38', 'unclear'],
     ['12', '12-38', 'unclear'],
     ['10', '10\\262', 'unclear'],
@@ -240,6 +258,57 @@ describe('the row and the headings of a value', () => {
       ['12 May', 200, 670],
     ])
     expect(read(await find(form, '88214'))).toEqual({ row: 'Serial number:', headings: [] })
+  })
+})
+
+describe('tables that are easy to misread', () => {
+  it('does not give the heading of an empty column to the next one', async () => {
+    const file = sheet(
+      rows(
+        700,
+        [72, 200, 300, 400],
+        [
+          ['Item', '2022', '2023', '2024'],
+          ['Pumps', '1.1', '', '1.3'],
+          ['Fans', '2.1', '', '2.3'],
+          ['Belts', '4.1', '', '4.3'],
+        ],
+      ),
+    )
+    expect(read(await find(file, '2.3'))).toEqual({ row: 'Fans', headings: ['2024'] })
+  })
+
+  it('takes the name right before a value when drawn rows have two pairs', async () => {
+    const lines = [
+      ...[50, 150, 250, 350, 450].map((x) => line(x, 652, x, 715)),
+      ...[715, 692, 672, 652].map((y) => line(50, y, 450, y)),
+    ].join(' ')
+    const cells = [
+      ['Rated voltage', '230 V', 'Net weight', '4.4 kg'],
+      ['Rated current', '3.3 A', 'Height', '55 mm'],
+      ['Rated power', '660 W', 'Width', '77 mm'],
+    ]
+    const file = sheet(rows(700, [60, 160, 260, 360], cells), lines)
+    expect(read(await find(file, '4.4')).row).toBe('Net weight')
+    expect(read(await find(file, '3.3')).row).toBe('Rated current')
+    expect((await find(file, '55 mm', { near: 'height' })).found).toBe('yes')
+    expect((await find(file, '55 mm', { near: 'rated current' })).found).toBe('unclear')
+    const prices = [
+      ['Name', 'Price', 'Name', 'Price'],
+      ['Screw', '2.2', 'Gear', '5.5'],
+      ['Nut', '3.1', 'Belt', '6.5'],
+    ]
+    const list = sheet(rows(700, [60, 160, 260, 360], prices), lines)
+    expect(read(await find(list, '5.5'))).toEqual({ row: 'Gear', headings: ['Price'] })
+    // A column of words with a heading of its own is a part of the row.
+    const parts = [
+      ['Part', 'Count', 'Maker', 'Price'],
+      ['Screw', '12', 'Alpha', '5.5'],
+      ['Nut', '31', 'Beta', '6.5'],
+    ]
+    expect(read(await find(sheet(rows(700, [60, 160, 260, 360], parts), lines), '5.5')).row).toBe(
+      'Screw',
+    )
   })
 })
 
@@ -532,6 +601,85 @@ describe('choose between places', () => {
     const { citations, found } = await find(file, '14.2', { near: 'test of March' })
     expect(found).toBe('yes')
     expect(textOf(citations[0], 'row')).toEqual(['In the test of March the fan took 14.2 W.'])
+  })
+})
+
+describe('words of near that name another row or column', () => {
+  const columns = [72, 200, 300, 400]
+  const table = sheet(
+    rows(700, columns, [
+      ['Region', '2022', '2023', '2024'],
+      ['North America', '10.1', '11.4', '12.0'],
+      ['South America', '8.8', '9.1', '9.7'],
+      ['Europe', '6.1', '6.2', '6.3'],
+    ]),
+  )
+
+  it.each(['Europe', '2024', 'South America 2023', 'North America 2022'])(
+    'does not confirm a value for %s when it belongs to another one',
+    async (near) => {
+      const { found, reason } = await find(table, '11.4', { near })
+      expect(found).toBe('unclear')
+      expect(reason).toContain('Other rows or columns of this table have')
+    },
+  )
+
+  it.each(['North America', 'North America 2023', 'region north america in 2023'])(
+    'confirms it for %s',
+    async (near) => {
+      expect((await find(table, '11.4', { near })).found).toBe('yes')
+    },
+  )
+
+  it('takes a row named A for a name', async () => {
+    const fans = sheet(
+      rows(700, columns, [
+        ['Fan', 'High power', 'Low power'],
+        ['A', '23.4', '11.1'],
+        ['B', '55.5', '23.4'],
+      ]),
+    )
+    for (const near of ['fan A low power', 'fan a low power'])
+      expect([near, (await find(fans, '23.4', { near })).found]).toEqual([near, 'unclear'])
+    for (const near of ['fan A high power', 'fan a high power', 'A high'])
+      expect([near, read(await find(fans, '23.4', { near })).row]).toEqual([near, 'A'])
+    expect((await find(fans, '55.5', { near: 'fan A high power' })).found).toBe('unclear')
+  })
+
+  it('prefers the place with all words, also when its number has a sign', async () => {
+    const file = sheet(
+      rows(700, columns, [
+        ['Item', '2022', '2023'],
+        ['Profit', '23.4', '11.1'],
+        ['Loss', '-23.4', '12.2'],
+      ]),
+    )
+    const answer = await find(file, '23.4', { near: 'Loss 2022' })
+    expect([answer.found, read(answer).row]).toEqual(['unclear', 'Loss'])
+  })
+})
+
+describe('numbers of more than one word', () => {
+  const columns = [72, 200, 300]
+
+  it('does not join the numbers of two cells', async () => {
+    const file = sheet(
+      rows(700, columns, [
+        ['Site', 'Staff', 'Output'],
+        ['North', '12', '345'],
+        ['South', '14', '400'],
+      ]),
+    )
+    expect((await find(file, '12 345')).found).toBe('no')
+    expect((await find(sheet([['Output of 12 345 units', 72, 700]]), '12 345')).found).toBe('yes')
+  })
+
+  it('names a small raised number behind a value', async () => {
+    const words: readonly Written[] = [['The gain is 23.4', 72, 700]]
+    const file = sheet(words, 'BT /F 6 Tf 1 0 0 1 144 704 Tm (1) Tj ET')
+    expect(notesOf(await find(file, '23.4')).join(' ')).toContain(
+      'A small raised "1" stands behind it',
+    )
   })
 })
 

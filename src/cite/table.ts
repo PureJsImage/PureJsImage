@@ -48,6 +48,10 @@ export interface TableParts {
   readonly title: Cell | undefined
   /** The heading of the group of rows. */
   readonly context: Cell | undefined
+  /** The headings over the names of the rows. */
+  readonly corner: readonly Cell[]
+  /** The names of the other rows and the headings of the other columns. */
+  readonly others: readonly Cell[]
   readonly notes: readonly string[]
 }
 
@@ -710,6 +714,8 @@ function entryAt(look: Look, place: Area): TableParts | undefined {
       headings: [],
       title: undefined,
       context: undefined,
+      corner: [],
+      others: [],
       notes: [],
     }
   }
@@ -960,12 +966,20 @@ function partsOf(table: Table, place: Area): Parts {
     ),
   )
   if (unsure) notes.push('Which rows a name holds for is not clear here. Look at the page.')
+  const nameColumns = new Set(label.map((cell) => table.columnAt(middleX(cell))))
+  const isCorner = (cell: Cell) => nameColumns.has(table.columnAt(middleX(cell)))
+  // Without one clear heading the others say nothing.
+  const heading = headings.length && !turned && !found.unsure ? heads.lines : []
+  const over = heading.flatMap(({ cells }) => cells).filter((cell) => !headings.includes(cell))
+  const rows = lines.slice(body).flatMap(({ cells }) => cells.filter(isCorner))
   return {
     row: numeric.size ? [...label, ...row] : row,
     label,
     headings,
     title: title ?? names,
     context: sectionOf(table, label, body),
+    corner: over.filter(isCorner),
+    others: [...over.filter((cell) => !isCorner(cell)), ...rows],
     notes,
     guess: heads.guess,
   }
