@@ -266,17 +266,24 @@ async function check<File>(
     signal,
   }
   const input = host.viewed(await host.open(file, signal))
-  const results: (Pick<ReopenedCitation, 'same' | 'reason' | 'checks'> & {
-    readonly parts: readonly { readonly role: string; readonly text?: string }[]
+  const results: (Pick<ReopenedCitation, 'same' | 'reason'> & {
+    /** Left out for a citation that is damaged. */
+    readonly checks?: ReopenedCitation['checks']
+    readonly parts?: readonly { readonly role: string; readonly text?: string }[]
     readonly notes?: readonly string[]
   })[] = []
   let written = {}
+  let failed: ImageError | undefined
   for (const citation of citations) {
-    const { same, reason, checks, regions, picture, overviewTokens, notes } = await reopenWith(
-      JSON.stringify(citation),
-      input,
-      options,
+    const answer = await reopenWith(JSON.stringify(citation), input, options).catch(
+      (error: unknown) => {
+        if (signal.aborted || !(error instanceof ImageError)) throw error
+        failed ??= error
+        results.push({ same: 'unclear', reason: asFlags(error.message) })
+      },
     )
+    if (!answer) continue
+    const { same, reason, checks, regions, picture, overviewTokens, notes } = answer
     results.push({
       same,
       reason,
@@ -289,6 +296,8 @@ async function check<File>(
       written = { ...facts(values.output, picture), overviewTokens }
     }
   }
+  // One damaged citation does not hide the answers for the others. A file that does not open does.
+  if (failed && !results.some(({ checks }) => checks)) throw failed
   const same = (['no', 'unclear', 'yes'] as const).find((answer) =>
     results.some((result) => result.same === answer),
   )
