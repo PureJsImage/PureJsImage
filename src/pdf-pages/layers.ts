@@ -110,8 +110,6 @@ export function group(marks: Mark[], isolated: boolean, knockout: boolean): Grou
 }
 
 const parts = Float64Array.from({ length: 256 }, (_, i) => i / 255)
-/** Steps for one drawn pixel. A blend mode costs several times as much as a plain color. */
-const drawn = (blend: number) => (blend ? 10 : 2)
 /** Put a finished group onto its parent, and return the number of pixels that changed. */
 function paste(
   { rgb, alpha, shape }: Target,
@@ -253,7 +251,7 @@ export class Painter {
       if (clipped) for (let k = 0; k < n; k++) if (!clip[k]) mask[k] = 0
       const rows = group.rows(scanner, box, mask, space)
       const count = stamp(m, box, dst, mask, clipped ? clip : undefined, undefined, rows)
-      scanner.spend(count * drawn(blend))
+      scanner.spend(count / 2)
       return
     }
     let sm: Surface | undefined
@@ -269,19 +267,19 @@ export class Painter {
     scanner.scan(m.shape, box, mask)
     if (src && !soft && !ais && !picture) {
       const count = paste(src, box, dst, mask, clipped ? clip : undefined, opacity, blend)
-      scanner.spend(count * drawn(blend))
+      scanner.spend(count / 2)
       return
     }
     const rows = picture && pictureRows(picture, box.x, box.width, m.color)
     if (!src && !soft) {
       const count = stamp(m, box, dst, mask, clipped ? clip : undefined, scanner, rows)
-      scanner.spend(count * drawn(blend))
+      scanner.spend(count / 2)
       return
     }
     const bg = soft?.background ?? 0,
       dark = 0.3 * (bg >> 16) + 0.59 * ((bg >> 8) & 255) + 0.11 * (bg & 255)
     const at = sm?.area
-    scanner.spend(box.width * box.height * drawn(blend))
+    scanner.spend((box.width * box.height) / 2)
     for (let y = box.y, k = 0; y < box.y + box.height; y++) {
       const line = rows?.(y)
       let p = (y - area.y) * area.width + box.x - area.x

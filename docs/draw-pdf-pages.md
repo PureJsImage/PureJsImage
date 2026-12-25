@@ -103,12 +103,15 @@ draw the rest. Check the box in a PDF viewer before using the result. A note can
 the whole page when the file gives no bounds. A page with only unreadable content
 can still fail. Cancellation and work limits stop the draw.
 
-Three more notes name damage in one part of the page:
+Four more notes name damage:
 
 - `Damaged or unknown color profile replaced. Check the colors.` The renderer uses the alternate color
   space of the file. Without one it uses gray, RGB or CMYK by the number of channels.
 - `Damaged data. The part after the damage is missing or wrong.` A compressed picture or drawing breaks off.
-  The renderer keeps what comes before the damage and leaves missing picture rows white.
+  The renderer keeps what comes before the damage and leaves missing picture rows white. The missing
+  part of a stencil is not painted.
+- `The contents of this page are missing in the file. Look for another copy.` The drawing
+  commands of the page are not in the file, so it can only show its annotations.
 - `Damaged JPEG data repaired. Check the picture.` The JPEG has wrong restart markers or extra rows at the end.
 
 For a form, [check the field value and its saved picture](#read-a-filled-form-or-a-comment).
@@ -149,8 +152,9 @@ and height. The upper limit is 160 million pixels. These limits apply to support
 as JPEG. JPEG 2000 pictures of this size are left out, with a note.
 
 Each draw can use 600 million drawing steps. A step is a small piece of work, such as one pixel of
-a transparent layer. The limit stops a hostile file after several seconds. It lets dense maps through.
-When a page reaches it, the error names the limit. Try a smaller region or scale first. A smaller
+a transparent layer. The limit stops a hostile file and lets dense maps through. Such a file usually
+stops after 3 to 20 seconds. With many layers of blended pictures it can take 40 seconds or more.
+When a page reaches the limit, the error names it. Try a smaller region or scale first. A smaller
 region still needs all the instructions of the page. For a file you trust, raise the limits:
 
 ```js

@@ -110,7 +110,8 @@ export class Scanner {
     const { x, y, width, height } = box
     const { data, length, odd } = shape
     const n = length / 5
-    // Filling costs little. The sums and the edges of other shapes come on top.
+    // Each pixel of the box costs one step at most: 1/8 here, 3/8 if it is between the edges and 1/2
+    // for its color. The edges come on top.
     this.spend(n + (width * height) / 8)
     this.from.fill(0, 0, height)
     this.to.fill(width, 0, height)
@@ -126,6 +127,7 @@ export class Scanner {
     // A rectangle has exactly two opposite vertical edges. Integrating
     // them directly preserves all 256 levels even on a horizontal rule.
     if (shape.rectangle) {
+      this.spend((width * height * 3) / 8)
       for (let j = 0; j < height; j++) {
         const dy = Math.min(y + j + 1, shape.bottom) - Math.max(y + j, shape.top)
         const start = j * width
@@ -221,7 +223,7 @@ export class Scanner {
       if (to < width) mask.fill(level, start + to, start + width)
       this.from[j] = from
       this.to[j] = level ? width : to
-      this.spend(to - from)
+      this.spend(((to - from) * 3) / 8)
     }
     return box
   }

@@ -126,7 +126,13 @@ async function iccSpace(file: File, s: Stream, res: Dict, depth: number): Promis
     // The file can name other colors for this case. If not, the channels say which device it is.
     const issue = 'Damaged or unknown color profile replaced. Check the colors.'
     const name = file.get(s.dict.get('Alternate'))
-    const other = name ? await color(file, name, res, depth + 1) : undefined
+    let other: Space | undefined
+    try {
+      if (name) other = await color(file, name, res, depth + 1)
+    } catch (e) {
+      // The other colors can be damaged too, or name this profile again.
+      if (!(e instanceof ImageError) || file.budget.bytes < 0) throw e
+    }
     if (other?.channels !== channels || other.palette || other.tint)
       return { channels, kind, issue }
     return { ...other, issue }
@@ -340,6 +346,26 @@ export function rgb(
   alpha?: Uint8Array,
 ) {
   return rowColors(width, bits, space, decode, key)(data, height, 0, width, alpha)
+}
+
+/**
+ * Other programs show missing samples as white. No sample of an ink, a palette or a reversed range
+ * is always white, so change the pixels after the first `known` bytes of the rows.
+ */
+export function whiten(
+  pixels: Uint8Array,
+  known: number,
+  row: number,
+  bitsPerPixel: number,
+  left: number,
+  width: number,
+  alpha?: Uint8Array,
+) {
+  const y = Math.floor(Math.max(0, known) / row)
+  const x = Math.floor(((Math.max(0, known) - y * row) * 8) / bitsPerPixel) - left
+  const from = y * width + Math.max(0, Math.min(width, x))
+  pixels.fill(255, from * 3)
+  alpha?.fill(255, from)
 }
 
 /** Converts bands of samples that are `across` pixels wide. Choose the loop before the pixels. */

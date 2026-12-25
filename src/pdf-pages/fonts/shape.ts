@@ -1,3 +1,4 @@
+import type { Matrix } from '../../readers/pdf/pages.ts'
 import type { Outline } from '../../text/outlines.ts'
 import { glyphPath } from '../glyph.ts'
 import type { Room } from '../path.ts'
@@ -78,6 +79,14 @@ export function measure(mask: Uint8Array, { left, right, bottom, top }: Box): Sh
   return { left, right, bottom, top, form: `${counts[1]}${counts[0]}`, ink }
 }
 
+/** The lines of a glyph for one look. Their memory is free again after it, but not their work. */
+function linesOf(outline: Outline, m: Matrix, error: number, room: Room) {
+  const { left } = room
+  const lines = glyphPath(outline, m, error, room).fill(room)
+  room.spend((left - room.left) / 256)
+  room.left = left
+  return lines
+}
 let scanner: Scanner | undefined
 /** The box is cheap. The picture inside is only made when a letter could have this box. */
 class Drawn implements Shape {
@@ -113,12 +122,12 @@ class Drawn implements Shape {
       y = height / (top - bottom)
     const mask = new Uint8Array(width * height)
     try {
-      // The room also limits how many glyphs one page can compare.
-      room.take(width * height)
+      // The room also limits how many glyphs one page can compare. A pixel is one of 50 steps.
+      room.spend((width * height) / 50)
       scanner ??= new Scanner(width, height)
       scanner.work = 1 << 24
       scanner.scan(
-        glyphPath(this.outline, [x, 0, 0, -y, -left * x, top * y], 0.25, room).fill(room),
+        linesOf(this.outline, [x, 0, 0, -y, -left * x, top * y], 0.25, room),
         { x: 0, y: 0, width, height },
         mask,
       )
@@ -129,10 +138,13 @@ class Drawn implements Shape {
     return measure(mask, this)
   }
 }
+/** Memory of an outline: two numbers and a flag for each point. */
+export const outlineBytes = (outline: Outline) => 64 + outline.length * 17
 export function shapeOf(outline: Outline, room: Room): Shape | undefined {
   if (!outline.length) return blank
   // The page goes down, the font goes up.
-  const { left, right, top, bottom } = glyphPath(outline, [1, 0, 0, 1, 0, 0], 0.01, room).fill(room)
+  const { left, right, top, bottom } = linesOf(outline, [1, 0, 0, 1, 0, 0], 0.01, room)
+  room.take(outlineBytes(outline))
   // The space of some fonts is a single point.
   if (right - left <= 1e-3 || bottom - top <= 1e-3) return blank
   if (!(right - left < 50 && bottom - top < 50)) return

@@ -26,8 +26,9 @@ export function tooManySteps(steps: number, painting: boolean): never {
   )
 }
 /**
- * The work and the memory that one page can use. A step is the time to paint about one pixel of a
- * shape, 3 to 8 ns. Everything else costs a number of these steps, so one limit bounds the time.
+ * The work and the memory that one page can use. A step is about one pixel of a plain shape, 3 to
+ * 8 ns. Everything else costs a number of these steps. A blended pixel or the color of a gradient
+ * takes several times as long for its steps, so the limit bounds the time only roughly.
  */
 export class Room {
   readonly steps: number

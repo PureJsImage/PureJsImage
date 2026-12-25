@@ -357,12 +357,17 @@ export async function program(
   }
   /** Damaged data can still give commands, but no sense. Draw up to the first one that fails. */
   async function run(...args: Parameters<typeof execute>) {
-    const outer = damaged
+    const outer = damaged,
+      list = marks,
+      area = region
     damaged = false
     try {
       await execute(...args)
     } catch (e) {
       if (!damaged || !isDamage(e)) throw e
+      // The command can fail inside a mask, which has its own list.
+      marks = list
+      region = area
       for (const obj of args[0]) active.delete(obj)
     } finally {
       damaged = outer
@@ -560,7 +565,7 @@ export async function program(
         while (lex.p >= lex.b.length && index < sources.length) {
           const obj = sources[index++] ?? bad()
           lex = new Lexer(
-            await commands((max) => file.data(obj, false, undefined, max, true)),
+            await commands((max) => file.data(obj, false, undefined, max, {})),
             budget,
           )
           lex.room = mostOperands
@@ -971,6 +976,9 @@ export async function program(
       initial(matrix),
       0,
     )
+  // An empty page can be right, but not if it names contents that the file does not have.
+  else if (node.get('Contents'))
+    note('The contents of this page are missing in the file. Look for another copy.')
   if (node.has('Annots')) {
     const { annotations } = await import('./annotations.ts')
     await annotations({

@@ -1,13 +1,15 @@
+import { throwIfAborted } from '../../abort.ts'
 import type { Outline } from '../../text/outlines.ts'
+import type { Turns } from '../../turns.ts'
 import type { PageFont, PageGlyph } from '../font.ts'
 import { Room } from '../path.ts'
-import { agrees, bits, boxAgrees, capital, digit, known, looksLikeSign } from './looks.ts'
+import { agrees, bits, boxAgrees, capital, digit, known, looksLikeSign, scales } from './looks.ts'
 import { family as plainName } from './metrics.ts'
 import { symbolText } from './names.ts'
 import { alphabets, arial, type Family, families, highest, type Order, shifted } from './orders.ts'
 import type { Painter } from './procedure.ts'
 import type { Program } from './program.ts'
-import { blank, type Shape, shapeOf } from './shape.ts'
+import { blank, outlineBytes, type Shape, shapeOf } from './shape.ts'
 
 /** What a font keeps about its glyphs when the file does not say which letters they are. */
 export interface Inside {
@@ -103,9 +105,10 @@ function derive(
   { face, used, guessed }: Inside,
   entries: Entries,
   trusted: Set<Family>,
+  room: Room,
 ) {
   // The capital letters of a font file take 0.5 to 0.9 of its size. Type 3 has no rule.
-  const limits = face ? [0.5, 0.9] : []
+  const [smallest, largest] = face ? [0.5, 0.9] : [0, Infinity]
   const rules: Rule[] = []
   let family: Family | undefined
   // The glyph with each number, for each kind of number.
@@ -120,14 +123,17 @@ function derive(
   /** Keep the order that explains the most glyphs. At an unknown place, its letters must differ. */
   function choose(orders: readonly Family[], least: number, share: number, anywhere = false) {
     let best: Rule | undefined
-    for (const [by, place] of places.entries())
+    for (const [by, place] of places.entries()) {
+      if (!place.size) continue
       for (const order of orders) {
         const pairs: [Shape, string][] = []
         // A program can close the gaps of the letters that it leaves out. Then all later letters
         // are wrong. A gap shows that it does not. Without a gap, the order must be complete.
         let gaps = 0,
           open = 0,
-          end = ''
+          end = '',
+          low = smallest,
+          high = largest
         for (let n = Math.max(1, order.from); n <= order.to; n++) {
           const c = order.letters(n)
           if (!c || c > '\x7e') continue
@@ -142,10 +148,20 @@ function derive(
           open = 0
           end = c
           // A glyph that cannot be drawn is no gap.
-          if (drawn) pairs.push([drawn, c])
+          if (!drawn) continue
+          pairs.push([drawn, c])
+          if (share) continue
+          // If no letter can be wrong, one size must suit all of them. Few places get past this.
+          const [from, to] = scales(drawn, c)
+          low = Math.max(low, from)
+          high = Math.min(high, to)
+          if (low > high * 1.000001) break
         }
+        // Reading a letter takes a few nanoseconds, and comparing the letters takes much longer.
+        room.spend((order.to - order.from) / 8 + pairs.length)
+        if (low > high * 1.000001) continue
         if (!pairs.length || (!gaps && !/[~Zz9]/.test(end))) continue
-        const scale = capital(pairs, ...limits)
+        const scale = capital(pairs, smallest, largest)
         const most = gaps > 1 ? pairs.length * share : Math.min(gaps ? 0 : 1, pairs.length * share)
         let value = 0,
           wrong = 0
@@ -163,6 +179,7 @@ function derive(
         best = { by, letters: order.letters, scale, value }
         family = order
       }
+    }
     if (best) rules.push(best)
     return best
   }
@@ -193,7 +210,7 @@ function derive(
       const drawn = entries.get(code)?.shape()
       if (plain(drawn)) guesses.push([drawn, text])
     }
-  const size = capital(guesses, ...limits)
+  const size = capital(guesses, smallest, largest)
   const allowed = guesses.every(([drawn, c]) => fits(drawn, c, size))
   const letters = new Map<PageGlyph, string>()
   // Many glyphs without any ink are a hidden text layer. Its letters are not spaces.
@@ -239,41 +256,64 @@ function pictures({ label = '' }: PageFont, { face, composite, used }: Inside) {
   return letters
 }
 
-/** Glyphs with the same outline are the same letter if almost all letters of the font have a twin. */
-function twins(inside: Inside, lost: ReadonlySet<PageGlyph>, others: readonly Inside[]) {
-  const letters = new Map<PageGlyph, string>()
-  const outline = ({ face }: Inside, id: number | undefined) => {
-    try {
-      return id ? face?.draw(id).outline : undefined
-    } catch {
-      // A damaged glyph has no twin.
-      return
-    }
+function outlineOf({ face }: Inside, id: number | undefined) {
+  try {
+    return id ? face?.draw(id).outline : undefined
+  } catch {
+    // A damaged glyph has no twin.
+    return
   }
-  const models = new Map<number, { outline: Outline; text: string }[]>()
-  const open: [PageGlyph, Outline][] = []
-  for (const glyph of lost) {
-    const drawn = outline(inside, inside.used.get(glyph)?.id)
-    if (!drawn?.length) continue
-    open.push([glyph, drawn])
-    models.set(drawn.length, [])
-  }
-  for (const other of others)
-    for (const [glyph, { id }] of other.used) {
+}
+interface Model {
+  readonly font: PageFont
+  readonly outline: Outline
+  readonly text: string
+}
+/** The outlines of all letters on the page that the file names, by their number of points. */
+function named(fonts: ReadonlySet<PageFont>, insides: WeakMap<PageFont, Inside>, room: Room) {
+  const models = new Map<number, Model[]>()
+  for (const font of fonts) {
+    const inside = insides.get(font)
+    for (const [glyph, { id }] of inside?.used ?? []) {
       const { text } = glyph
-      if (!text || glyph.issue || other.guessed.has(glyph) || /[\p{C}\ufffd]/u.test(text)) continue
-      const drawn = outline(other, id)
-      if (drawn) models.get(drawn.length)?.push({ outline: drawn, text })
+      if (!text || glyph.issue || inside?.guessed.has(glyph) || /[\p{C}\ufffd]/u.test(text))
+        continue
+      const outline = inside && outlineOf(inside, id)
+      if (!outline?.length) continue
+      room.take(outlineBytes(outline))
+      const list = models.get(outline.length) ?? []
+      list.push({ font, outline, text })
+      models.set(outline.length, list)
     }
-  for (const [glyph, drawn] of open) {
+  }
+  return models
+}
+
+/** Glyphs with the same outline are the same letter if almost all letters of the font have a twin. */
+function twins(
+  font: PageFont,
+  inside: Inside,
+  lost: ReadonlySet<PageGlyph>,
+  models: ReadonlyMap<number, readonly Model[]>,
+  room: Room,
+) {
+  const letters = new Map<PageGlyph, string>()
+  let open = 0
+  for (const glyph of lost) {
+    const drawn = outlineOf(inside, inside.used.get(glyph)?.id)
+    if (!drawn?.length) continue
+    open++
+    const list = models.get(drawn.length) ?? []
+    room.spend(1 + list.length / 16)
     const found = new Set<string>()
-    for (const model of models.get(drawn.length) ?? [])
-      if (!found.has(model.text) && same(drawn, model.outline)) found.add(model.text)
+    for (const model of list)
+      if (model.font !== font && !found.has(model.text) && same(drawn, model.outline))
+        found.add(model.text)
     const [text] = found
     if (text && found.size === 1) letters.set(glyph, text)
   }
   // Latin, Greek and Cyrillic share some shapes. A font in another script has few twins.
-  return letters.size > 4 && letters.size >= open.length * 0.75 ? letters : new Map()
+  return letters.size > 4 && letters.size >= open * 0.75 ? letters : new Map<PageGlyph, string>()
 }
 function same(a: Outline, b: Outline) {
   let left = 0
@@ -302,39 +342,58 @@ export async function identify(
   insides: WeakMap<PageFont, Inside>,
   painter: Painter,
   warn: (message: string) => void,
+  { steps, bytes }: Room,
+  turns: Turns,
 ) {
-  const room = new Room()
+  // Letters that are still open when this room is used up stay unknown.
+  const room = new Room(steps, bytes)
   const lost = new Map<PageFont, Set<PageGlyph>>()
   for (const { font, glyph } of open.values())
     lost.set(font, (lost.get(font) ?? new Set()).add(glyph))
   const results = new Map<PageGlyph, { text: string; from?: string }>()
   const trusted = new Set<Family>()
-  const waiting: [PageFont, Inside, Entries][] = []
+  const waiting: [PageFont, Inside, Entries, ReadonlyMap<PageGlyph, string>, number][] = []
   const keep = (font: PageFont, letters: ReadonlyMap<PageGlyph, string>, from?: string) => {
     for (const [glyph, text] of letters)
       if (lost.get(font)?.delete(glyph)) results.set(glyph, { text, ...(from && { from }) })
   }
   const order = 'the glyph order of the font'
   for (const font of lost.keys()) {
+    if (turns.due) await turns.next()
     const inside = insides.get(font)
     if (!inside) continue
     keep(font, pictures(font, inside), order)
     if (!lost.get(font)?.size) continue
     try {
       const entries = inside.face ? outlines(inside, room) : await programs(font, inside, painter)
-      const { letters, family } = derive(font, inside, entries, trusted)
+      const { letters, family } = derive(font, inside, entries, trusted, room)
       if (family && families.includes(family)) trusted.add(family)
       if (family) keep(font, letters, order)
-      else waiting.push([font, inside, entries])
+      else waiting.push([font, inside, entries, letters, trusted.size])
     } catch {
+      throwIfAborted(turns.signal)
       // The letters of this font stay unknown. The page is still good.
     }
   }
-  for (const [font, inside, entries] of waiting) {
-    const { letters, family } = derive(font, inside, entries, trusted)
-    if (family) keep(font, letters, order)
-    const known = [...fonts].flatMap((other) => (other === font ? [] : (insides.get(other) ?? [])))
-    keep(font, twins(inside, lost.get(font) ?? new Set(), known), 'equal letters in another font')
+  let models: ReturnType<typeof named> | undefined
+  for (const [font, inside, entries, first, proven] of waiting) {
+    if (turns.due) await turns.next()
+    let letters = first
+    try {
+      // A later font can have proven an order that this font also follows.
+      if (trusted.size > proven) {
+        const again = derive(font, inside, entries, trusted, room)
+        if (again.family) keep(font, again.letters, order)
+        letters = again.letters
+      }
+      const open = lost.get(font)
+      if (open?.size) {
+        models ??= named(fonts, insides, room)
+        keep(font, twins(font, inside, open, models, room), 'equal letters in another font')
+      }
+    } catch {
+      // The room is used up. Keep what is known.
+    }
     keep(font, letters)
   }
   for (const [letter, { font, glyph }] of open) {
