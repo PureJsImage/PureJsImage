@@ -598,6 +598,10 @@
         },
         {
           "status": "supported",
+          "text": "Skip metadata chunks with a bad checksum and damaged ICC profiles, as libpng and browsers do. Damage to pixels, transparency or animation chunks is an error"
+        },
+        {
+          "status": "supported",
           "text": "Critical-chunk ordering, uniqueness, and dependency validation, including consecutive `IDAT`, indexed-palette, and transparency rules"
         },
         {

@@ -17,6 +17,8 @@ All notable changes to PureJsImage are documented in this file.
 - TIFF files with JPEG-compressed CMYK open without an Adobe marker, use the ink values as TIFF defines them, and apply an
   embedded CMYK profile.
 - TIFF files that store identical tiles once open. Tiles that overlap in part are still rejected.
+- PNG files open when only a metadata chunk has a bad checksum or the ICC profile is damaged. The damaged part is ignored.
+  Damaged pixels, transparency and animation chunks still fail, and so do files without an end marker.
 - `text()` and `measureText()` treat a tab as a space, and draw no box for invisible characters such as variation selectors.
 
 ## [0.31.0] - 2026-12-24

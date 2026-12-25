@@ -120,7 +120,8 @@ const tags = (profile: Uint8Array, profileBytes: number): ReadonlyMap<string, Ic
   return output
 }
 
-const validatedProfile = (
+/** Checks the header and the tag table, not whether the features are supported. */
+export const validatedProfile = (
   profile: Uint8Array,
 ): { readonly profileBytes: number; readonly allTags: ReadonlyMap<string, IccTag> } => {
   if (profile.byteLength < ICC_HEADER_BYTES + 4) throw truncatedInput('ICC profile is truncated')

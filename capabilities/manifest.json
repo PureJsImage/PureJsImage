@@ -2788,6 +2788,8 @@
         "- [x] Validate sequence numbers, frame counts, rectangles, checksums and canvas memory limits",
         "- [x] CRC validation for every chunk during full decode, including `IHDR`,",
         "  `PLTE`, `tRNS`, `IDAT`, ancillary chunks, and `IEND`",
+        "- [x] Skip metadata chunks with a bad checksum and damaged ICC profiles, as libpng and",
+        "  browsers do. Damage to pixels, transparency or animation chunks is an error",
         "- [x] Critical-chunk ordering, uniqueness, and dependency validation, including",
         "  consecutive `IDAT`, indexed-palette, and transparency rules",
         "- [ ] Apple CgBI PNG normalization if real upload fixtures justify supporting",

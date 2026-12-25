@@ -904,10 +904,16 @@ describe('PNG pixel pipeline', () => {
     )
   })
 
-  it('rejects corrupt ICC data and color-manages common full-range cICP signaling', async () => {
-    const corruptIcc = specializedPng(1, 1, 8, 2, Uint8Array.of(0, 1, 2, 3), undefined, [
-      pngChunk('iCCP', Buffer.concat([Buffer.from('profile\0'), Buffer.from([0, 1, 2, 3])])),
-    ])
+  it('ignores corrupt ICC data and color-manages common full-range cICP signaling', async () => {
+    const corruptIcc = [
+      Buffer.from([1, 2, 3]),
+      deflateSync(Buffer.from('short')),
+      deflateSync(Buffer.alloc(200)),
+    ].map((profile) =>
+      specializedPng(1, 1, 8, 2, Uint8Array.of(0, 1, 2, 3), undefined, [
+        pngChunk('iCCP', Buffer.concat([Buffer.from('profile\0\0'), profile])),
+      ]),
+    )
     const displayP3 = specializedPng(1, 1, 8, 6, Uint8Array.of(0, 180, 100, 40, 77), undefined, [
       pngChunk('cICP', Uint8Array.of(12, 13, 0, 1)),
     ])
@@ -915,10 +921,11 @@ describe('PNG pixel pipeline', () => {
       pngChunk('cICP', Uint8Array.of(9, 16, 0, 1)),
     ])
 
-    await expect((await Image.open(corruptIcc)).metadata()).rejects.toMatchObject({
-      code: 'INVALID_INPUT',
-      message: 'PNG iCCP profile could not be decompressed',
-    })
+    for (const input of corruptIcc) {
+      const image = await Image.open(input)
+      expect((await image.metadata()).colorProfile).toBeUndefined()
+      expect([...(await image.toRaw()).data]).toEqual([1, 2, 3])
+    }
     const decoded = PNG.sync.read(await (await Image.open(displayP3)).png().toBuffer())
     expect(Array.from(decoded.data)).toEqual([193, 95, 14, 77])
     await expect((await Image.open(unsupportedHdr)).metadata()).rejects.toMatchObject({

@@ -24,6 +24,7 @@ import {
   parseRgbIccTransform,
   type RgbChromaticities,
   type RgbIccTransform,
+  validatedProfile,
 } from './icc.ts'
 import type { PngColorType } from './png.ts'
 import { PngAnimationIndex } from './png-animation-index.ts'
@@ -83,7 +84,6 @@ const checkProfileSize = (bytes: number) => {
 }
 
 const inflateIccProfile = async (compressed: Uint8Array<ArrayBuffer>): Promise<Uint8Array> => {
-  if (compressed.byteLength === 0) throw invalidInput('PNG iCCP profile data is empty')
   const chunks: Uint8Array[] = []
   let bytes = 0
   let reader: ReadableStreamDefaultReader<Uint8Array> | undefined
@@ -102,7 +102,7 @@ const inflateIccProfile = async (compressed: Uint8Array<ArrayBuffer>): Promise<U
     }
   } catch (error) {
     if (error instanceof ImageError) throw error
-    throw invalidInput('PNG iCCP profile could not be decompressed')
+    throw invalidInput('PNG iCCP is invalid')
   }
   const profile = new Uint8Array(bytes)
   let offset = 0
@@ -121,8 +121,8 @@ const parseIccChunk = (data: Uint8Array): Uint8Array<ArrayBuffer> => {
       break
     }
   }
-  if (separator < 1 || separator > 79 || separator + 2 > data.byteLength) {
-    throw invalidInput('PNG iCCP profile name or compression header is invalid')
+  if (separator < 1 || separator + 2 > data.byteLength) {
+    throw invalidInput('PNG iCCP is invalid')
   }
   let previousSpace = false
   for (let index = 0; index < separator; index += 1) {
@@ -132,7 +132,7 @@ const parseIccChunk = (data: Uint8Array): Uint8Array<ArrayBuffer> => {
       !((value >= 0x20 && value <= 0x7e) || value >= 0xa1) ||
       (space && (index === 0 || index === separator - 1 || previousSpace))
     ) {
-      throw invalidInput('PNG iCCP profile name is invalid')
+      throw invalidInput('PNG iCCP is invalid')
     }
     previousSpace = space
   }
@@ -276,7 +276,7 @@ export const parsePng = async (
   let foundChromaticities = false
   let foundSrgb = false
   let foundCicp = false
-  let compressedIcc: Uint8Array<ArrayBuffer> | undefined
+  let iccChunk: Uint8Array | undefined
   let exif: Uint8Array | undefined
   let xmp: PngDescription['xmp']
   let foundXmp = false
@@ -313,6 +313,7 @@ export const parsePng = async (
     // The selected animation never inflates a separate poster. Check its CRC here.
     const poster = requireImageData && animation?.frames.length === 0
     let control: Uint8Array | undefined
+    let intact = true
     if (type === 'acTL' || type === 'fcTL') {
       if (length !== (type === 'acTL' ? 8 : 26)) throw invalidInput(`PNG ${type} chunk is invalid`)
       const seed = updateCrc32(0xffffffff, typeBytes)
@@ -321,15 +322,19 @@ export const parsePng = async (
       if ((updateCrc32(seed, control) ^ 0xffffffff) >>> 0 !== uint32BigEndian(data, length))
         throw invalidInput(`PNG ${type} checksum does not match its data`)
     } else if (type !== 'IDAT' || poster) {
-      await validateChunkCrc(headers, chunk)
+      intact = await validateChunkCrc(headers, chunk)
     }
     if (type !== 'IDAT' && imageDataState === 'inside') imageDataState = 'after'
 
+    if (!intact) {
+      offset = end
+      continue
+    }
     if (type === 'iCCP') {
       if (foundIcc) throw invalidInput('PNG contains multiple iCCP chunks')
       if (imageDataState !== 'before' || foundPalette)
         throw invalidInput('PNG iCCP must precede the palette and image data')
-      compressedIcc = parseIccChunk(await readExactly(source, dataOffset, length))
+      iccChunk = Uint8Array.from(await readExactly(source, dataOffset, length))
       foundIcc = true
     } else if (type === 'eXIf') {
       if (exif) throw invalidInput('PNG contains multiple eXIf chunks')
@@ -457,10 +462,20 @@ export const parsePng = async (
   let colorTransform: RgbIccTransform | undefined
   let grayTransform: Uint8Array | undefined
   let iccProfile: Uint8Array | undefined
-  if (compressedIcc) iccProfile = await inflateIccProfile(compressedIcc)
-  // libpng, Firefox and WebKit ignore a profile that does not fit the color type.
-  if (iccProfile && ascii(iccProfile, 16, 4) !== (rawColorType & 2 ? 'RGB ' : 'GRAY'))
-    iccProfile = undefined
+  // libpng, Firefox and WebKit ignore a profile that is damaged or does not fit the color type.
+  if (iccChunk) {
+    try {
+      const profile = await inflateIccProfile(parseIccChunk(iccChunk))
+      validatedProfile(profile)
+      if (ascii(profile, 16, 4) === (rawColorType & 2 ? 'RGB ' : 'GRAY')) iccProfile = profile
+    } catch (error) {
+      if (
+        !(error instanceof ImageError) ||
+        (error.code !== 'INVALID_INPUT' && error.code !== 'TRUNCATED_INPUT')
+      )
+        throw error
+    }
+  }
   // H.273 value 2 means unspecified. A full-range cICP with unspecified primaries and transfer
   // signals nothing, so the other chunks apply; partly specified values keep their explicit checks.
   const signaledCicp = cicp && !(cicp[0] === 2 && cicp[1] === 2 && cicp[3] === 1) ? cicp : undefined
