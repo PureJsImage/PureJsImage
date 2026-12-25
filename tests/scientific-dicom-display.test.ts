@@ -403,6 +403,18 @@ describe('DICOM files of 16-bit numbers in Implicit VR', () => {
     for (const frame of [0, 1])
       expect((await shown(bytes, 4, { frame })).grays).toEqual([10, 100, 200, 255])
   })
+
+  it.each([
+    ['without a window', []],
+    ['with a window', [decimal(dicomTag.windowCenter, -40), decimal(dicomTag.windowWidth, 41)]],
+  ])('shows stored numbers from low to high when values fall, %s', async (_, window) => {
+    const bytes = row([0, 20, 40, 60, 80, 100], [...rescale(-1, 0), ...window])
+    const { grays, converted } = await shown(bytes, 6, undefined, { stored: true })
+    expect(grays).toEqual([0, 51, 102, 153, 204, 255])
+    expect(converted.report).toContain('Values from 0 to 100 are shown as black to white.')
+    const values = window.length ? [255, 255, 131, 3, 0, 0] : [255, 204, 153, 102, 51, 0]
+    expect((await shown(bytes, 6)).grays).toEqual(values)
+  })
 })
 
 it('opens a file that starts with an old TIFF header', async () => {

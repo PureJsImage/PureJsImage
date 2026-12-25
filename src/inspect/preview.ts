@@ -332,8 +332,9 @@ function fileDisplay(
   if (!window) return { notes }
   const [component] = resolveScientificPlaneComponents(descriptor, request.fixedIndices)
   const { scale, offset } = component?.conversion ?? { scale: 1, offset: 0 }
-  // A scale of 0 gives every sample the same value.
-  if (!scale) return { notes }
+  // A scale of 0 gives every sample the same value. With a negative scale, stored numbers fall where
+  // values rise, so a window of values does not fit them.
+  if (!scale || (stored && scale < 0)) return { notes }
   const { curve } = window
   return {
     range: window.range.map((value) => (value - offset) / scale),
@@ -363,7 +364,7 @@ async function scientificImage(
   const pixels = width * height
   const flipY = storesSouthFirst(dataset.descriptor, request.displayAxes, request.resolutionLevel)
   if (components.length === 1) {
-    const { renderScientificPlane } = await import('../scientific/render.ts')
+    const { renderScientificPlane, reversedColors } = await import('../scientific/render.ts')
     const palette = options.palette ?? 'grayscale'
     const range = options.range === 'auto' ? undefined : options.range
     const own = fileDisplay(native, options)
@@ -375,6 +376,13 @@ async function scientificImage(
         : { scale: 1, offset: 0, unit: component?.unit }
     const chosen = range?.map((value) => (value - offset) / scale) ?? own?.range
     const [min = 0, max = 0] = [...(chosen ?? [])].sort((a, b) => a - b)
+    // The renderer draws a negative scale from high to low. `stored` asks for the numbers.
+    const colors =
+      options.stored && (component?.conversion?.scale ?? 1) < 0
+        ? reversedColors(
+            (await import('../scientific/palettes.ts')).scientificPaletteTable(palette),
+          )
+        : own?.colors
     // Channel summaries in programs use every value. Sampling here used to
     // give a different gray for the same OpenEXR pixel.
     const sameRange =
@@ -396,7 +404,7 @@ async function scientificImage(
       width,
       height,
       palette,
-      ...(own?.colors ? { colors: own.colors } : {}),
+      ...(colors ? { colors } : {}),
       range: sameRange
         ? { mode: 'explicit', min: sameRange.min, max: sameRange.max }
         : chosen

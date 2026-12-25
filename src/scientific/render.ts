@@ -649,7 +649,7 @@ const reliefFactor = (
 }
 
 /** The same colors from last to first. Missing pixels keep their black background. */
-const reversed = (table: Uint8Array): Uint8Array => {
+export const reversedColors = (table: Uint8Array): Uint8Array => {
   const output = new Uint8Array(table.length)
   for (let color = 0; color < table.length; color += 3)
     output.set(table.subarray(color, color + 3), table.length - 3 - color)
@@ -853,7 +853,7 @@ export async function renderScientificPlane(
   const whiteIsZero = name === 'grayscale' && component?.whiteIsZero === true
   // With a negative scale, a larger stored number is a smaller value.
   const falling = (component?.conversion?.scale ?? 1) < 0
-  const palette = whiteIsZero === falling ? table : reversed(table)
+  const palette = whiteIsZero === falling ? table : reversedColors(table)
   const scale = options.scale ?? 'linear'
   if (scale !== 'linear' && scale !== 'log' && scale !== 'sqrt' && scale !== 'asinh') {
     throw invalidInput(`Unknown scientific display scale ${scale}`)
