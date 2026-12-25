@@ -6,7 +6,7 @@ A citation is a small JSON text that says where an answer was read: the file, th
 around the value, its row and its headings. Open the document and its citation on
 [Check a citation](https://purejsimage.com/cite/). The page shows the place and tells you whether it
 still says the same. You can also find a value there and cite it. The document stays on your computer.
-In code, use `cite` and `openCitation` from `purejsimage/cite`. This needs a version after 0.30.0.
+In code, use `cite` and `openCitation` from `purejsimage/cite`. This needs version 0.31.0 or newer.
 
 ## Check an answer
 

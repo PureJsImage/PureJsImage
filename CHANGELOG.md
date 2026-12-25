@@ -4,6 +4,8 @@ All notable changes to PureJsImage are documented in this file.
 
 ## [Unreleased]
 
+## [0.31.0] - 2026-12-24
+
 ### Added
 
 - TypeScript callers can import `PixelsResult` alongside `openImage` in Node.js and browsers.
@@ -3367,4 +3369,5 @@ Speeds below are paired medians against 0.20.0 on an idle machine.
 [0.28.0]: https://github.com/PureJsImage/PureJsImage/compare/v0.27.0...v0.28.0
 [0.29.0]: https://github.com/PureJsImage/PureJsImage/compare/v0.28.0...v0.29.0
 [0.30.0]: https://github.com/PureJsImage/PureJsImage/compare/v0.29.0...v0.30.0
-[Unreleased]: https://github.com/PureJsImage/PureJsImage/compare/v0.30.0...HEAD
+[0.31.0]: https://github.com/PureJsImage/PureJsImage/compare/v0.30.0...v0.31.0
+[Unreleased]: https://github.com/PureJsImage/PureJsImage/compare/v0.31.0...HEAD

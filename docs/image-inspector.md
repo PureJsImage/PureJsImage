@@ -128,7 +128,7 @@ beside `heights.npy` for the shape, axis order, origin, steps, units and
 missing-value information. The sidecar may include labels from the source.
 
 The display normally uses the first and 99th percentiles of a bounded
-sample. With a version after 0.30.0, a gray DICOM frame uses the first window
+sample. With version 0.31.0 or newer, a gray DICOM frame uses the first window
 of the file, `notes` names it, and `--range auto` measures the values instead.
 Check `display` for the actual range, method and units. A constant
 field gets a wider range. Missing cells display as black. An entirely

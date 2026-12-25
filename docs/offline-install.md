@@ -36,7 +36,7 @@ converts a small picture and imports the library to test the install. A second r
 | Option | What it does |
 | --- | --- |
 | `--project DIR` | Lets the code in `DIR` import `purejsimage`. It adds links to `DIR/node_modules`. `package.json` and the lock file stay as they are. |
-| `--setup` | With `--project`, also runs `purejsimage setup`, which adds one line for coding agents to `AGENTS.md` or `CLAUDE.md`. This needs a version after 0.30.0. Without this option the script never edits these files. |
+| `--setup` | With `--project`, also runs `purejsimage setup`, which adds one line for coding agents to `AGENTS.md` or `CLAUDE.md`. This needs version 0.31.0 or newer. Without this option the script never edits these files. |
 | `--check` | Tests an install and changes nothing. |
 | `--tarball FILE` | Installs from a file on disk. No network is needed. The hash must still match. |
 | `--version X --integrity sha512-…` | Installs another version. `npm view purejsimage@X dist.integrity` prints its hash. |

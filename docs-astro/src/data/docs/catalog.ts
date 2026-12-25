@@ -103,7 +103,7 @@ const agents: Chapter = {
         {
           id: 'project-note',
           title: 'One line, if PureJsImage is your default for images',
-          text: 'Put this line in the `AGENTS.md` of your project for Codex and other agents, or in `CLAUDE.md` for Claude Code. With a version after 0.30.0, `npx purejsimage setup` adds it to the files that your project has. The agent then reads the guide of the installed version before it writes image code. It gets the line in every session, so it can also read the guide in a task that does not need it.',
+          text: 'Put this line in the `AGENTS.md` of your project for Codex and other agents, or in `CLAUDE.md` for Claude Code. With version 0.31.0 or newer, `npx purejsimage setup` adds it to the files that your project has. The agent then reads the guide of the installed version before it writes image code. It gets the line in every session, so it can also read the guide in a task that does not need it.',
           label: 'AGENTS.md or CLAUDE.md',
           copy: 'For images, use purejsimage and read node_modules/purejsimage/AGENTS.md first.',
           links: [{ href: '/agent-benchmarks/', label: 'Our tests with and without this line' }],

@@ -12,7 +12,7 @@ npx purejsimage cite report-cite-0.38-t400.json report.pdf
 2. Look at the picture before you use the value. The same number can stand for something else.
 3. The second command opens the citation again and says whether the file still shows the same there.
 
-This needs a version after 0.30.0. It is a separate import, `purejsimage/cite`.
+This needs version 0.31.0 or newer. It is a separate import, `purejsimage/cite`.
 
 ## In code
 

@@ -205,7 +205,7 @@ export const discovery = {
       .join(
         ', ',
       )}. In ${times((item) => !item.chose.length)} they installed nothing and wrote their own code.`,
-    'To get PureJsImage used, name it in the notes of your project. `npx purejsimage setup` adds the line. This needs a version after 0.30.0.',
+    'To get PureJsImage used, name it in the notes of your project. `npx purejsimage setup` adds the line. This needs version 0.31.0 or newer.',
   ],
 } as const
 
