@@ -1,17 +1,17 @@
-import { describe, expect, it } from 'vitest'
 import { createHash } from 'node:crypto'
-import { independentHdf5ChunkIndexFixture } from '../benchmark/hdf5/independent-chunk-fixture.ts'
+import { describe, expect, it } from 'vitest'
 import { createGeneratedHdf5Fixture } from '../benchmark/hdf5/generated-fixture.ts'
-import type { Hdf5DatasetMetadata } from '../src/scientific/formats/hdf5-dataset.ts'
-import { readHdf5DatasetMetadata } from '../src/scientific/formats/hdf5-dataset.ts'
-import type { Hdf5ChunkIndex } from '../src/scientific/formats/hdf5-layout.ts'
+import { independentHdf5ChunkIndexFixture } from '../benchmark/hdf5/independent-chunk-fixture.ts'
+import { hdf5MetadataChecksum, openHdf5FileLayer } from '../src/scientific/formats/hdf5.ts'
 import {
   locateHdf5Chunk,
   planHdf5ChunkHyperslab,
   readHdf5EncodedChunkBlocks,
 } from '../src/scientific/formats/hdf5-chunks.ts'
-import { hdf5MetadataChecksum, openHdf5FileLayer } from '../src/scientific/formats/hdf5.ts'
+import type { Hdf5DatasetMetadata } from '../src/scientific/formats/hdf5-dataset.ts'
+import { readHdf5DatasetMetadata } from '../src/scientific/formats/hdf5-dataset.ts'
 import { openHdf5ObjectGraph } from '../src/scientific/formats/hdf5-graph.ts'
+import type { Hdf5ChunkIndex } from '../src/scientific/formats/hdf5-layout.ts'
 import { MemorySource } from '../src/source.ts'
 
 const writeUnsigned = (bytes: Uint8Array, offset: number, width: number, value: bigint): void => {
@@ -318,7 +318,7 @@ describe('HDF5 D4 modern chunk indexes', () => {
     writeSignature(fixed.bytes, 700, 'FADB')
     fixed.bytes.set([0, 0], 704)
     writeUnsigned(fixed.bytes, 706, 8, 600n)
-    fixed.bytes[714] = 3
+    fixed.bytes[714] = 0xc0
     writeChecksum(fixed.bytes, 700, 715)
     for (let index = 0; index < 2; index += 1) {
       writeUnsigned(fixed.bytes, 719 + index * 8, 8, BigInt(2_000 + index * 64))
@@ -352,7 +352,7 @@ describe('HDF5 D4 modern chunk indexes', () => {
     writeUnsigned(extensible.bytes, 1_406, 8, 600n)
     writeUnsigned(extensible.bytes, 1_414, 4, 1_008n)
     extensible.bytes.fill(0, 1_418, 1_426)
-    extensible.bytes[1_418] = 1
+    extensible.bytes[1_418] = 0x80
     extensible.bytes.fill(0xff, 1_426, 1_490)
     writeUnsigned(extensible.bytes, 1_426, 8, 1_600n)
     writeChecksum(extensible.bytes, 1_400, 1_490)
@@ -361,9 +361,10 @@ describe('HDF5 D4 modern chunk indexes', () => {
     extensible.bytes.set([0, 0], 1_604)
     writeUnsigned(extensible.bytes, 1_606, 8, 600n)
     writeUnsigned(extensible.bytes, 1_614, 4, 1_008n)
-    extensible.bytes.fill(0xff, 1_618, 2_130)
-    writeUnsigned(extensible.bytes, 1_618 + 11 * 8, 8, 4_000n)
-    writeChecksum(extensible.bytes, 1_618, 2_130)
+    writeChecksum(extensible.bytes, 1_600, 1_618)
+    extensible.bytes.fill(0xff, 1_622, 2_134)
+    writeUnsigned(extensible.bytes, 1_622 + 11 * 8, 8, 4_000n)
+    writeChecksum(extensible.bytes, 1_622, 2_134)
     extensible.file.metadataCache.clear()
     await expect(
       locateHdf5Chunk(

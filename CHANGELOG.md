@@ -25,6 +25,22 @@ All notable changes to PureJsImage are documented in this file.
   padding of the last block.
 - AVIF screenshots that use intra block copy in more than one tile decode instead of failing.
 - TGA files with 8-bit grayscale and 8-bit alpha open.
+- Stopping a compressed read early no longer ends the Node.js process with `Invalid state: Controller is already closed`.
+  It could happen on every path that uses `DecompressionStream`, such as ZIP-compressed PSD files, gzip files and size limits.
+- HDF5 datasets that can grow in a dimension other than the first, or that have more than 1,024 chunks, return the right
+  chunks. Before, some chunks were swapped or read as fill values.
+- Big-endian TIFF files with LERC compression no longer have swapped bytes.
+- Sparse GeoTIFF files open. Missing tiles and strips hold the nodata value, or 0. TIFF files whose last strip is longer than
+  needed open too.
+- Blosc bitshuffle blocks whose size is not a multiple of eight elements decode, also in Zarr stores.
+- FITS tiles stored without compression open, and so do exact tiles whose header names a dither method. A file with only
+  unsupported images names the reason.
+- NRRD, MetaImage and NIfTI files with signed 64-bit integers open. MRC files open when their header statistics are not numbers.
+- Damaged Deflate data in ZIP members and Digital Surf files fails with `INVALID_INPUT` instead of an error from zlib.
+- PDF pages with a wrong command, an extra `Q`, text without a font or a picture that ends early draw the rest and add a note.
+- PDF files open when a page is listed twice or has no size, when the object table starts at 1, or when only attachments are
+  protected. Gray pictures with an RGB profile draw.
+- A transparent PDF line no longer mixes with the fill of the same command, as in many charts.
 - `text()` and `measureText()` treat a tab as a space, and draw no box for invisible characters such as variation selectors.
 
 ## [0.31.0] - 2026-12-24

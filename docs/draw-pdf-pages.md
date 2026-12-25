@@ -103,13 +103,16 @@ draw the rest. Check the box in a PDF viewer before using the result. A note can
 the whole page when the file gives no bounds. A page with only unreadable content
 can still fail. Cancellation and work limits stop the draw.
 
-Four more notes name damage:
+Six more notes name damage:
 
 - `Damaged or unknown color profile replaced. Check the colors.` The renderer uses the alternate color
   space of the file. Without one it uses gray, RGB or CMYK by the number of channels.
 - `Damaged data. The part after the damage is missing or wrong.` A compressed picture or drawing breaks off.
   The renderer keeps what comes before the damage and leaves missing picture rows white. The missing
   part of a stencil is not painted.
+- `Incomplete PDF content. Check the page.` A drawing command makes no sense, or its settings are
+  missing in the file. The renderer passes over it and draws the rest.
+- `Text without a font skipped. Check the drawing.` The file shows words without choosing a font.
 - `The contents of this page are missing in the file. Look for another copy.` The drawing
   commands of the page are not in the file, so it can only show its annotations.
 - `Damaged JPEG data repaired. Check the picture.` The JPEG has wrong restart markers or extra rows at the end.

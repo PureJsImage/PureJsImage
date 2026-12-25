@@ -153,8 +153,8 @@ export class File {
         for (;;) {
           const key = l.word()
           if (key === 'trailer') break
-          const first = integer(Number(key)),
-            n = l.uint()
+          let first = integer(Number(key))
+          const n = l.uint()
           this.budget.objects -= n
           bound(this.budget.objects >= 0)
           for (let i = 0; i < n; i++) {
@@ -162,6 +162,8 @@ export class File {
               gen = l.uint(),
               kind = l.word()
             if (kind !== 'n' && kind !== 'f') bad()
+            // Some programs start at 1, but list the entry of object 0 first.
+            if (first === 1 && !i && kind === 'f' && offset === 0 && gen === 65535) first = 0
             entries.set(first + i, { offset: kind === 'n' ? offset : -1, gen })
           }
         }
@@ -488,7 +490,8 @@ export class File {
       this.budget.charge(b.length)
     }
     bound(b.length <= max)
-    if (whole) return b
+    const packed = imageFilters.includes(filters.at(-1) ?? '')
+    if (whole && !(image && part && this.damage && !packed && b.length < (expected ?? 0))) return b
     if (image && !b.length) throw damagedData()
     this.damage?.(damageNote)
     if (!expected || b.length >= expected) return b

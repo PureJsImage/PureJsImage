@@ -2,7 +2,8 @@ import { throwIfAborted } from '../../abort.ts'
 import { checkFileEnd, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import type { RasterSampleType } from '../../raster.ts'
 import { rasterSampleBytes } from '../../raster.ts'
-import { readExactly, type ImageSource } from '../../source.ts'
+import { type ImageSource, readExactly } from '../../source.ts'
+import { cancelReader } from '../../stream-cancel.ts'
 import type { ScientificAxisDescriptor, ScientificMetadataObject } from '../dataset.ts'
 import { normalizeScientificMetadataObject } from '../dataset.ts'
 import type {
@@ -13,8 +14,8 @@ import type {
 } from '../reader.ts'
 import {
   boundedGzipSource,
-  createContiguousArrayDataset,
   type ContiguousArrayLimits,
+  createContiguousArrayDataset,
 } from './interchange-shared.ts'
 import { resourceHasHint, singleDatasetDocument } from './shared.ts'
 
@@ -112,6 +113,7 @@ const mapDatatype = (code: number, bitpix: number): RasterSampleType => {
     256: ['int8', 8],
     512: ['uint16', 16],
     768: ['uint32', 32],
+    1024: ['int64', 64],
     1280: ['uint64', 64],
   })
   const entry = mapping[code]
@@ -200,8 +202,8 @@ const parseNifti = (
     throw invalidInput('NIfTI scaling is not finite')
   const slope = rawSlope === 0 ? 1 : rawSlope
   const intercept = rawSlope === 0 ? 0 : rawIntercept
-  if (type === 'uint64' && (slope !== 1 || intercept !== 0))
-    throw unsupportedOperation('Scaled uint64 NIfTI data is unsupported')
+  if ((type === 'uint64' || type === 'int64') && (slope !== 1 || intercept !== 0))
+    throw unsupportedOperation(`Scaled ${type} NIfTI data is unsupported`)
   const xyztUnits = detected.version === 1 ? view.getUint8(123) : view.getInt32(500, le)
   const qformCode = detected.version === 1 ? view.getInt16(252, le) : view.getInt32(344, le)
   const sformCode = detected.version === 1 ? view.getInt16(254, le) : view.getInt32(348, le)
@@ -470,7 +472,7 @@ const partialGunzipHeader = async (
       chunks.push(next.value)
       length += next.value.byteLength
     }
-    await reader.cancel().catch(() => undefined)
+    await cancelReader(reader)
     if (length < 4) return undefined
     const output = new Uint8Array(Math.min(length, 540))
     let offset = 0

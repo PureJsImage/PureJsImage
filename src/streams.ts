@@ -2,6 +2,7 @@ import { type AbortOptions, combineAbortSignals, waitForPromise } from './abort.
 import { invalidInput, limitExceeded } from './errors.ts'
 import { checkPatch, type ImageSink, sinkSignal } from './sink.ts'
 import type { ImageSource } from './source.ts'
+import { outputSettled } from './stream-cancel.ts'
 
 /**
  * The sink owns the writable until close or abort. Acquire the lock on first use. A file stream
@@ -128,6 +129,7 @@ export async function streamSource(
   } catch (error) {
     // Cancelling a tee (including a cloned Response) waits for its sibling.
     // Start cancellation and release our lock independently of that reader.
+    await outputSettled()
     void reader.cancel(error).catch(() => {})
     throw error
   } finally {

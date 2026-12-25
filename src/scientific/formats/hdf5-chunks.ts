@@ -244,10 +244,15 @@ const chunkGrid = (
   dataspace: Hdf5SimpleDataspace,
   layout: Hdf5ChunkedLayout,
   maximum: boolean,
+  /** This dimension keeps its current extent, because its maximum has no end. */
+  unlimited?: number,
 ): readonly number[] =>
   Object.freeze(
     layout.chunkDimensions.map((chunk, index) => {
-      const extent = maximum ? dataspace.maximumDimensions[index] : dataspace.dimensions[index]
+      const extent =
+        maximum && index !== unlimited
+          ? dataspace.maximumDimensions[index]
+          : dataspace.dimensions[index]
       if (extent === undefined || extent === 'unlimited') {
         throw unsupportedOperation('HDF5 chunk index requires a finite maximum dimension')
       }
@@ -493,7 +498,7 @@ const locateFixedArray = async (
     return parseIndexEntry(state, block, prefixBytes + linear * encodedEntryBytes, client)
   const page = Math.floor(linear / pageEntries)
   const bit = block[6 + state.file.superblock.offsetSize + Math.floor(page / 8)] ?? 0
-  if ((bit & (1 << (page % 8))) === 0) return located(state, undefined)
+  if ((bit & (0x80 >> (page % 8))) === 0) return located(state, undefined)
   let pageAddress = dataAddress + BigInt(blockBytes)
   for (let index = 0; index < page; index += 1) {
     const entries = Math.min(pageEntries, maximumEntries - index * pageEntries)
@@ -537,8 +542,19 @@ const locateExtensibleArray = async (
     state.file.superblock.offsetSize,
   )
   if (indexBlockAddress === undefined) return located(state, undefined)
-  const maximumGrid = chunkGrid(state.dataspace, state.layout, false)
-  const linear = rowMajorIndex(coordinates, maximumGrid, state.label)
+  // The one unlimited dimension varies slowest, and the maximum extents of the others set the order.
+  const unlimited = Math.max(0, state.dataspace.maximumDimensions.indexOf('unlimited'))
+  const maximumGrid = [
+    (coordinates[unlimited] ?? 0) + 1,
+    ...chunkGrid(state.dataspace, state.layout, true, unlimited).filter(
+      (_, axis) => axis !== unlimited,
+    ),
+  ]
+  const linear = rowMajorIndex(
+    [coordinates[unlimited] ?? 0, ...coordinates.filter((_, axis) => axis !== unlimited)],
+    maximumGrid,
+    state.label,
+  )
   const firstSuperblock = 2 * Math.log2(index.minPointers)
   if (!Number.isInteger(firstSuperblock) || index.minPointers < 2) {
     throw invalidInput(`${state.label} extensible-array minimum pointer count is invalid`)
@@ -659,7 +675,7 @@ const locateExtensibleArray = async (
     if (pagesPerDataBlock > 0) {
       const bitIndex = localDataBlock * pagesPerDataBlock + pageIndex
       const byte = superblock[bitmapStart + Math.floor(bitIndex / 8)] ?? 0
-      pageInitialized = (byte & (1 << (bitIndex % 8))) !== 0
+      pageInitialized = (byte & (0x80 >> (bitIndex % 8))) !== 0
     }
     const addressesStart = bitmapStart + dataBlocks * bitmapBytes
     dataBlockAddress = optionalAddress(
@@ -698,7 +714,9 @@ const locateExtensibleArray = async (
       client,
     )
   }
-  const prefix = await readMetadata(state, dataBlockAddress, dataBlockPrefixBytes)
+  // A paged block ends its prefix with a checksum. The pages follow it.
+  const pagedPrefixBytes = dataBlockPrefixBytes + 4
+  const prefix = await readMetadata(state, dataBlockAddress, pagedPrefixBytes)
   if (!hasSignature(prefix, 'EADB') || prefix[4] !== 0 || prefix[5] !== client) {
     throw invalidInput(`${state.label} extensible-array paged data block is invalid`)
   }
@@ -711,8 +729,9 @@ const locateExtensibleArray = async (
   if (pagedOwner !== headerAddress || pagedOffset !== expectedDataBlockOffset) {
     throw invalidInput(`${state.label} extensible-array paged data-block owner or start is invalid`)
   }
+  verifyChecksum(prefix, dataBlockPrefixBytes, `${state.label} extensible-array paged data block`)
   const pageBytes = pageElements * encodedEntryBytes + 4
-  const pageAddress = dataBlockAddress + BigInt(dataBlockPrefixBytes + pageIndex * pageBytes)
+  const pageAddress = dataBlockAddress + BigInt(pagedPrefixBytes + pageIndex * pageBytes)
   const page = await readMetadata(state, pageAddress, pageBytes, true)
   verifyChecksum(page, pageBytes - 4, `${state.label} extensible-array data-block page`)
   return parseIndexEntry(

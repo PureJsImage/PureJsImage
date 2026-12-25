@@ -1,6 +1,7 @@
 import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, truncatedInput, unsupportedOperation } from '../../errors.ts'
 import { MemorySource } from '../../source.ts'
+import { cancelReader } from '../../stream-cancel.ts'
 import { boundedGzipSource } from '../readers/interchange-shared.ts'
 
 // Tiles must fit in one typed array. The HDU reader also checks the configured
@@ -186,7 +187,7 @@ export const probeFitsGzip = async (
     throwIfAborted(signal)
     return undefined
   } finally {
-    await reader?.cancel().catch(() => undefined)
+    await cancelReader(reader)
   }
 }
 

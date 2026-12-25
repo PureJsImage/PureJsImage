@@ -2,7 +2,8 @@ import { throwIfAborted } from '../abort.ts'
 import { bitUnshuffle } from '../compression/bitshuffle.ts'
 import { decodeLz4Block } from '../compression/lz4/block.ts'
 import { decodeZstd } from '../compression/zstd/index.ts'
-import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
+import { invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
+import { inflateBytes } from '../stream-cancel.ts'
 
 const headerBytes = 16
 const memcpyed = 0x02
@@ -20,60 +21,14 @@ export interface BloscDecodeOptions {
 
 const unshuffle = (encoded: Uint8Array, elementBytes: number): Uint8Array => {
   if (elementBytes <= 1) return encoded
-  if (encoded.byteLength % elementBytes !== 0) {
-    throw invalidInput('Blosc shuffled payload is not aligned to the element size')
-  }
-  const elements = encoded.byteLength / elementBytes
-  const output = new Uint8Array(encoded.byteLength)
+  const elements = Math.floor(encoded.byteLength / elementBytes)
+  // Bytes after the last whole element stay in place.
+  const output = encoded.slice()
   for (let byte = 0; byte < elementBytes; byte += 1) {
     const sourceOffset = byte * elements
     for (let element = 0; element < elements; element += 1) {
       output[element * elementBytes + byte] = encoded[sourceOffset + element] ?? 0
     }
-  }
-  return output
-}
-
-const decodeZlib = async (
-  encoded: Uint8Array,
-  maximumBytes: number,
-  signal?: AbortSignal,
-): Promise<Uint8Array> => {
-  if (typeof DecompressionStream !== 'function') {
-    throw unsupportedOperation('Blosc zlib requires the deflate DecompressionStream primitive')
-  }
-  const chunks: Uint8Array[] = []
-  let outputBytes = 0
-  let reader: ReadableStreamDefaultReader<Uint8Array> | undefined
-  try {
-    const stream = new Blob([encoded.slice()])
-      .stream()
-      .pipeThrough(new DecompressionStream('deflate'))
-    reader = stream.getReader()
-    while (true) {
-      throwIfAborted(signal)
-      const result = await reader.read()
-      if (result.done) break
-      if (result.value.byteLength > maximumBytes - outputBytes) {
-        await reader.cancel()
-        throw limitExceeded(`Blosc zlib output exceeds ${maximumBytes} bytes`)
-      }
-      chunks.push(result.value)
-      outputBytes += result.value.byteLength
-    }
-  } catch (error) {
-    if (error instanceof ImageError) throw error
-    throw invalidInput('Blosc zlib stream is invalid')
-  }
-  if (chunks.length === 1) {
-    const only = chunks[0]
-    if (only !== undefined) return only
-  }
-  const output = new Uint8Array(outputBytes)
-  let offset = 0
-  for (const chunk of chunks) {
-    output.set(chunk, offset)
-    offset += chunk.byteLength
   }
   return output
 }
@@ -90,7 +45,7 @@ const decodeInner = async (
       expectedOutputBytes: maximumBytes,
     })
   }
-  if (compressor === 3) return decodeZlib(encoded, maximumBytes, signal)
+  if (compressor === 3) return inflateBytes(encoded, 'deflate', maximumBytes, 'Blosc zlib', signal)
   if (compressor === 4) return decodeZstd(encoded, { maxOutputBytes: maximumBytes })
   const names = ['blosclz', 'lz4', 'snappy', 'zlib', 'zstd']
   throw unsupportedOperation(
@@ -181,8 +136,14 @@ export const decodeBlosc = async (
       blockDest += splitBytes
     }
     if (shuffled !== undefined) {
-      if (isBitShuffled) bitUnshuffle(shuffled, typesize, output, dest, 'Blosc')
-      else output.set(unshuffle(shuffled, typesize), dest)
+      if (isBitShuffled) {
+        // Blosc 1 does not shuffle a block whose elements do not fill whole groups of 8. Bytes
+        // after the last whole element stay in place.
+        output.set(shuffled, dest)
+        const elements = Math.floor(expected / typesize)
+        if (elements % 8 === 0)
+          bitUnshuffle(shuffled.subarray(0, elements * typesize), typesize, output, dest, 'Blosc')
+      } else output.set(unshuffle(shuffled, typesize), dest)
     }
     dest += expected
   }

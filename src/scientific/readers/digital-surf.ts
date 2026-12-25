@@ -3,6 +3,7 @@ import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, truncatedInput, unsupportedOperation } from '../../errors.ts'
 import type { RasterBlock } from '../../raster.ts'
 import { type ImageSource, readExactly } from '../../source.ts'
+import { inflateBytes } from '../../stream-cancel.ts'
 import type {
   NormalizedScientificDatasetDescriptor,
   ScientificDataset,
@@ -130,37 +131,15 @@ const inflate = async (
   maximum: number,
   signal?: AbortSignal,
 ): Promise<Uint8Array<ArrayBuffer>> => {
-  throwIfAborted(signal)
-  if (typeof DecompressionStream !== 'function')
-    throw unsupportedOperation('Compressed Digital Surf data requires DecompressionStream')
-  const reader = new Blob([Uint8Array.from(bytes)])
-    .stream()
-    .pipeThrough(new DecompressionStream('deflate'))
-    .getReader()
-  const chunks: Uint8Array[] = []
-  let total = 0
-  for (;;) {
-    if (signal?.aborted === true) {
-      await reader.cancel(signal.reason)
-      throwIfAborted(signal)
-    }
-    const result = await reader.read()
-    if (result.done) break
-    total += result.value.byteLength
-    if (total > maximum || total > expected) {
-      await reader.cancel()
-      throw limitExceeded('Digital Surf decompressed data exceeds its declared bounded size')
-    }
-    chunks.push(result.value)
-  }
-  if (total !== expected)
+  const output = await inflateBytes(
+    bytes,
+    'deflate',
+    Math.min(maximum, expected),
+    'Digital Surf',
+    signal,
+  )
+  if (output.length !== expected)
     throw invalidInput('Digital Surf compressed stream decoded to an unexpected size')
-  const output = new Uint8Array(total)
-  let offset = 0
-  for (const chunk of chunks) {
-    output.set(chunk, offset)
-    offset += chunk.byteLength
-  }
   return output
 }
 

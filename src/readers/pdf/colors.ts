@@ -14,6 +14,7 @@ import type { File } from './file.ts'
 import { tintFunction } from './functions.ts'
 import { ink, inkRows } from './ink.ts'
 import {
+  ascii,
   bad,
   bound,
   type Dict,
@@ -105,6 +106,11 @@ export function noInk(file: File, res: Dict, v: Value | undefined, depth = 0): b
   return false
 }
 
+const profileChannels = new Map([
+  ['GRAY', 1],
+  ['RGB ', 3],
+  ['CMYK', 4],
+])
 async function iccSpace(file: File, s: Stream, res: Dict, depth: number): Promise<Space> {
   const channels = integer(file.get(s.dict.get('N')))
   if (![1, 3, 4].includes(channels)) unsupported(`ICCBased with ${channels} channels`)
@@ -117,6 +123,12 @@ async function iccSpace(file: File, s: Stream, res: Dict, depth: number): Promis
     }
   } catch (error) {
     if (!(error instanceof ImageError) || error.code === 'LIMIT_EXCEEDED') throw error
+    // ImageMagick adds an RGB profile to gray pictures. It says nothing about their colors.
+    const header =
+      error.code === 'INVALID_INPUT' ? await file.data(s).catch(() => undefined) : undefined
+    const made = header && profileChannels.get(ascii(header, 16, 20))
+    if (header && made && made !== channels && ascii(header, 36, 40) === 'acsp')
+      return { channels, kind }
     // A figure has no notes, so it cannot say that its colors are not exact.
     if (!file.damage && error.code !== 'UNSUPPORTED_OPERATION')
       throw invalidInput(

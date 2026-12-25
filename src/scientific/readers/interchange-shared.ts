@@ -1,8 +1,9 @@
 import { throwIfAborted } from '../../abort.ts'
-import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import type { DecodeCounter, RasterBlock, RasterSampleType } from '../../raster.ts'
 import { rasterSampleBytes } from '../../raster.ts'
 import { type ImageSource, MemorySource, readExactly } from '../../source.ts'
+import { inflateBytes } from '../../stream-cancel.ts'
 import type {
   NormalizedScientificDatasetDescriptor,
   NormalizedScientificPlaneReadRequest,
@@ -572,37 +573,5 @@ export const boundedGzipSource = async (
   if (source.size > maxInputBytes) throw limitExceeded('Compressed input exceeds maxInputBytes')
   throwIfAborted(signal)
   const input = await readExactly(source, 0, source.size, signal === undefined ? {} : { signal })
-  let stream: ReadableStream<Uint8Array>
-  try {
-    stream = new Blob([Uint8Array.from(input)])
-      .stream()
-      .pipeThrough(new DecompressionStream('gzip'))
-  } catch {
-    throw unsupportedOperation('This runtime does not provide gzip decompression')
-  }
-  const reader = stream.getReader()
-  const chunks: Uint8Array[] = []
-  let length = 0
-  try {
-    while (true) {
-      throwIfAborted(signal)
-      const next = await reader.read()
-      if (next.done) break
-      const chunk = next.value
-      length += chunk.byteLength
-      if (length > maxOutputBytes) throw limitExceeded('Gzip output exceeds maxOutputBytes')
-      chunks.push(chunk)
-    }
-  } catch (error) {
-    await reader.cancel(error).catch(() => undefined)
-    if (error instanceof ImageError || signal?.aborted === true) throw error
-    throw invalidInput('Gzip stream is invalid or truncated')
-  }
-  const output = new Uint8Array(length)
-  let offset = 0
-  for (const chunk of chunks) {
-    output.set(chunk, offset)
-    offset += chunk.byteLength
-  }
-  return new MemorySource(output)
+  return new MemorySource(await inflateBytes(input, 'gzip', maxOutputBytes, 'Gzip', signal))
 }

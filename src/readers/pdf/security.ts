@@ -143,11 +143,12 @@ async function modernHash(salt: Uint8Array, revision: number) {
   return k.subarray(0, 32)
 }
 export async function security(d: Dict, id?: Value): Promise<Security> {
+  if (name(d.get('Filter')) !== 'Standard')
+    throw unsupportedOperation('Open this protected file in a PDF program.')
   const r = integer(d.get('R')),
     // Some programs write the 32 flags as a positive number.
     permissions = integer(d.get('P'), -2147483648) | 0
-  if (name(d.get('Filter')) !== 'Standard' || r < 2 || r > 6)
-    throw unsupportedOperation('Open this protected file in a PDF program.')
+  if (r < 2 || r > 6) throw unsupportedOperation('Open this protected file in a PDF program.')
   // Acrobat fills the 48 bytes of newer files up to 127.
   const user = r >= 5 ? bytes(d.get('U')).subarray(0, 48) : bytes(d.get('U'), 32)
   if (r >= 5 && user.length !== 48) bad()
@@ -163,6 +164,9 @@ export async function security(d: Dict, id?: Value): Promise<Security> {
   const streamMethod = filter('StmF')
   if ((r >= 5 || streamMethod === 'AESV2') && !globalThis.crypto?.subtle)
     throw unsupportedOperation('Use a secure context with Web Crypto for AES PDF files.')
+  // Only attached files can be protected here, so the pages need no password.
+  if (streamMethod === 'None' && filter('StrF') === 'None')
+    return { permissions, decrypt: async (_, data) => data }
   let key: Uint8Array
   if (r >= 5) {
     check(await modernHash(user.subarray(32, 40), r), user)
@@ -177,14 +181,15 @@ export async function security(d: Dict, id?: Value): Promise<Security> {
     )
       bad()
   } else {
-    const n = r === 2 ? 5 : integer(d.get('Length') ?? 40) / 8
+    const n = r === 2 ? 5 : integer(d.get('Length') ?? (r === 4 ? 128 : 40)) / 8
     if (n < 5 || n > 16 || !Number.isInteger(n)) bad()
     const pad = hex(
       new TextEncoder().encode('28bf4e5e4e758a4164004e56fffa01082e2e00b6d0683e802f0ca9fe6453697a'),
     )
     const flags = new Uint8Array(4)
     new DataView(flags.buffer).setInt32(0, permissions, true)
-    const fileId = bytes(id)
+    // Broken files can leave out the ID. Then it adds nothing to the key.
+    const fileId = bytes(id ?? new Uint8Array())
     const extra =
       r === 4 && d.get('EncryptMetadata') === false ? new Uint8Array(4).fill(255) : new Uint8Array()
     key = md5(join(pad, bytes(d.get('O'), 32), flags, fileId, extra)).subarray(0, n)

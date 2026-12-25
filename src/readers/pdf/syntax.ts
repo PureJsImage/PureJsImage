@@ -300,7 +300,7 @@ export class Lexer {
     let i = p - 1
     while (i >= 0 && (b[i] ?? 0) >= 48 && (b[i] ?? 0) <= 57) i--
     if (b[i] === 46) return n
-    const match = /^\s+(\d+)\s+R(?=$|[\s/<>[\]()])/u.exec(ascii(b, p, p + 26))
+    const match = /^\s+(\d+)\s+R(?=$|[\s/<>[\]()%])/u.exec(ascii(b, p, p + 26))
     if (!match) return n
     this.p += match[0].length
     return { ref: integer(n), gen: integer(Number(match[1])) }

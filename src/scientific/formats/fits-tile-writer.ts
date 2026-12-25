@@ -2,6 +2,7 @@ import { type AbortOptions, throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import { defaultOutputBytes } from '../../limits.ts'
 import { type ImageSink, sinkSignal } from '../../sink.ts'
+import { drainStream } from '../../stream-cancel.ts'
 import type { FitsHeaderValue } from './fits.ts'
 import { encodeFitsRice, fitsDither } from './fits-compression.ts'
 import { checkFitsHcompressTile, encodeFitsHcompress } from './fits-hcompress.ts'
@@ -136,15 +137,14 @@ export const writeFitsGzip = async (
   if (options.signal) sink[sinkSignal]?.(options.signal)
   const writer = stream.writable.getWriter()
   let size = 0
-  const drain = stream.readable.pipeTo(
-    new WritableStream<Uint8Array>({
-      async write(chunk) {
-        size += chunk.length
-        if (size > limit) throw limitExceeded('FITS gzip exceeds maxGzipBytes')
-        await sink.write(chunk)
-      },
-    }),
-    options.signal === undefined ? {} : { signal: options.signal },
+  const drain = drainStream(
+    stream.readable,
+    async (chunk) => {
+      size += chunk.length
+      if (size > limit) throw limitExceeded('FITS gzip exceeds maxGzipBytes')
+      await sink.write(chunk)
+    },
+    options.signal,
   )
   // A sink failure can arrive before the next call to writer.write.
   void drain.catch(() => undefined)
@@ -202,10 +202,7 @@ class TileTable {
       }
     }
     const stream = new Blob([source]).stream().pipeThrough(gzipStream())
-    await stream.pipeTo(
-      new WritableStream<Uint8Array>({ write: (chunk) => this.append(chunk) }),
-      signal === undefined ? {} : { signal },
-    )
+    await drainStream(stream, (chunk) => this.append(chunk), signal)
   }
 }
 

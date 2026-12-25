@@ -259,7 +259,8 @@ async function content(
       if (op === 'q') {
         bound(stack.length < 128)
         stack.push({ ...state })
-      } else if (op === 'Q') state = stack.pop() ?? bad()
+        // Viewers pass over a Q that has no q before it.
+      } else if (op === 'Q') state = stack.pop() ?? state
       else if (op === 'cm') state.matrix = multiply(state.matrix, file.nums(args, 6))
       else if (op === 'Tr') state.mode = integer(args[0])
       else if (op === 'Tj' || op === 'TJ' || op === "'" || op === '"') {
@@ -446,21 +447,25 @@ export async function visitPages(
   ) => Promise<void>,
 ) {
   let count = 0
-  const seen = new Set<Dict>()
+  let visits = 0
+  // A page can be listed twice, and then it counts twice. Only a branch inside itself has no end.
+  const branches = new Set<Dict>()
   async function visit(node: Dict, parent: Dict, depth: number) {
-    bound(depth <= 48 && seen.size < 20000)
-    if (seen.has(node)) bad()
-    seen.add(node)
+    bound(depth <= 48 && ++visits <= 20000)
+    if (branches.has(node)) bad()
     const attrs = new Map(parent)
     for (const key of ['MediaBox', 'CropBox', 'Resources', 'Rotate'])
       if (node.has(key)) attrs.set(key, file.get(node.get(key)))
     const kids = file.get(node.get('Kids'))
     if (Array.isArray(kids)) {
+      branches.add(node)
       for (const child of kids) await visit(dict(file.get(child)), attrs, depth + 1)
+      branches.delete(node)
       return
     }
     bound(++count <= 10000)
-    const media = pageBox(file, attrs.get('MediaBox') ?? attrs.get('CropBox'))
+    // Without a size, readers take a Letter page.
+    const media = pageBox(file, attrs.get('MediaBox') ?? attrs.get('CropBox') ?? [0, 0, 612, 792])
     const crop = attrs.has('CropBox') ? pageBox(file, attrs.get('CropBox')) : media
     const x = Math.max(media[0], crop[0]),
       y = Math.max(media[1], crop[1]),

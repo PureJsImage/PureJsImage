@@ -188,7 +188,7 @@ async function* pieces(b: Uint8Array, end: number) {
 export const damageNote = 'Damaged data. The part after the damage is missing or wrong.'
 export const damagedData = () =>
   invalidInput('A compressed part of the PDF is damaged. Save a new copy with a PDF program.')
-export const isDamage = (error: unknown) =>
+export const isDamage = (error: unknown): error is ImageError =>
   error instanceof ImageError && error.code === 'INVALID_INPUT'
 
 // Some writers include the line ending in Length. A checksum can also end

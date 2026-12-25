@@ -779,7 +779,7 @@ it('discards a partly drawn group and still enforces limits in a nested form', a
     pageFile('0 0 10 10 re f /X Do /X Do', '/XObject<</X 5 0 R>>', [
       streamObject('/Subtype/Form/BBox[0 0 100 100]/Group<</S/Transparency>>', code),
     ])
-  const p = await read(input('0 0 100 100 re f Q'))
+  const p = await read(input('0 0 100 100 re f 0 cm'))
   expect(p.at(50, 50)).toBe(white)
   expect(p.notes[0]?.count).toBe(2)
   await expect(read(input('q '.repeat(1025)))).rejects.toMatchObject({ code: 'LIMIT_EXCEEDED' })
@@ -865,7 +865,7 @@ it('reduces even a whole scan to one pixel within a row budget', async () => {
 it('reports a damaged picture at its own position and rejects it if it is the only mark', async () => {
   const img = streamObject(
     '/Subtype/Image/Width 5/Height 4/BitsPerComponent 8/ColorSpace/DeviceGray',
-    'x',
+    '',
   )
   const draw = (code: string) =>
     read(pageFile(`${code} 35 0 0 20 30 10 cm /X Do`, '/XObject<</X 5 0 R>>', [img]))

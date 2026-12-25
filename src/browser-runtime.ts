@@ -5,6 +5,7 @@ import type {
   ImageRuntime,
   TemporaryStoreOptions,
 } from './runtime.ts'
+import { cancelReader } from './stream-cancel.ts'
 
 class BrowserDeflateEncoder implements DeflateEncoder {
   readonly #writer: WritableStreamDefaultWriter<BufferSource>
@@ -27,7 +28,7 @@ class BrowserDeflateEncoder implements DeflateEncoder {
     })()
     // A failed sink stops draining the readable. Cancel it to unblock the
     // producer even if the failure happens before finish() is called.
-    void this.#completion.catch((error: unknown) => reader.cancel(error).catch(() => {}))
+    void this.#completion.catch((error: unknown) => cancelReader(reader, error))
   }
 
   async write(data: Uint8Array): Promise<void> {
