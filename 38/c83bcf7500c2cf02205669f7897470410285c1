@@ -1,0 +1,31 @@
+CHANGELOG.md
+  s_aa06af2361168f::t_ceb2dba0ccffe3 76-78
+docs/draw-pdf-pages.md
+  s_aa06af2361168f::t_7b53eba48a895e 148-149
+src/pdf-pages/pictures.ts
+  s_aa06af2361168f::t_cbb640ab052677 195-199
+src/readers/pdf/file.ts
+  s_aa06af2361168f::t_ff614665a5c99e 278-280,374
+src/readers/pdf/functions.ts
+  s_aa06af2361168f::t_63c1b908a52132 129-130,158,174-178
+tests/pdf-page-damage.test.ts
+  s_aa06af2361168f::t_1defcce8d4405d 207-223
+tests/pdf-page-limits.test.ts
+  s_aa06af2361168f::t_a2fd9c490a221f 2,78-142
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "38c83bcf7500c2cf02205669f7897470410285c1",
+  "prompts": {},
+  "sessions": {
+    "s_aa06af2361168f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "890c9e25-1dd2-43d9-84cc-6d850ad8c09b",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
