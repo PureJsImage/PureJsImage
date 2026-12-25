@@ -54,7 +54,12 @@ async function execute(
     list: (path) => asked(path, (full) => fs.readdir(full)),
     read: (path) =>
       asked(path, async (full) => {
-        const bytes = await fs.readFileBuffer(full)
+        const bytes = await fs.readFileBuffer(full).catch((error: unknown) => {
+          // OverlayFs and ReadWriteFs have a limit of their own, and their error does not name it.
+          if (error instanceof Error && error.message.startsWith('EFBIG'))
+            throw new Error('EFBIG: it is larger than maxFileReadSize of this file system allows')
+          throw error
+        })
         scope?.consumeInput(bytes.length, name)
         const lease = scope?.reserveBytes(bytes.length, name)
         if (lease) leases.push(lease)

@@ -90,6 +90,8 @@ The limits follow the DICOM standard (PS3.3, C.11.2.1.2). `MONOCHROME1` files, w
 
 `toImage` takes `window`, `format` (`png`, `jpeg`, `webp` or `avif`), `width`, `height`, `region`, `range`, `palette`, `quality`, `maxBytes`, `signal` and the other fields of [`convert`](https://purejsimage.com/docs/api/convert/) in PureJsImage. Nothing is enlarged.
 
+`openDicom` and `dicomToImages` also take `signal` and `limits`. For uploads, set `limits: { maxInputBytes: 200_000_000, maxPixels: 20_000_000 }`. A larger file does not open, and a larger frame gives an error before it is read, also when you ask for a `region`. Without `limits`, large files are read in parts.
+
 ## Patient data
 
 The package never returns the name, birth date or ID of a patient, or the date of a study. These are the tags it can give: `Modality`, `SOPClassUID`, `TransferSyntaxUID`, `Rows`, `Columns`, `NumberOfFrames`, `PhotometricInterpretation`, `SamplesPerPixel`, `BitsAllocated`, `BitsStored`, `RescaleSlope`, `RescaleIntercept`, `RescaleType`, `PixelSpacing`, `ImagePositionPatient` and `ImageOrientationPatient`.

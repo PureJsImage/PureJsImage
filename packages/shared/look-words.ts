@@ -13,13 +13,34 @@ type Lines = Awaited<ReturnType<PdfPages['text']>>['lines']
 export interface Place {
   readonly box: Area
   readonly line: string
-  /** A sign or another number stands next to the number, so it can say something else. */
+  /** A sign, brackets, another number or another unit stands there, so it can say something else. */
   readonly joined: boolean
 }
 
-/** `-23`, `< 23`, `12:23`, `12-23` and `1 230` with a narrow space. */
-const joinedBefore = /(?:[-+<>≤≥~≈±] ?|\d[-:/*×⋅])$/u
-const joinedAfter = /^[-:/*×⋅]\d/u
+/** `-23`, `< 23`, `-$23`, `12:23` and `12-23`. */
+const joinedBefore = /(?:[-+<>≤≥~≈±] ?(?:\p{Sc} ?)?|\d[-:/*×⋅])$/u
+/** `23:12`, `23 × 10³` and `23 E+03`. */
+const joinedAfter = /^(?:[-:/*×⋅]\d| ?[x×*⋅] ?10| e[-+]?\d)/u
+/** Accounts write a loss as `(23)`, `($23)` or `$(23)`. A year in brackets is only a year. */
+const opens = /(?:^|[\s\p{Sc}])\((?:\p{Sc} ?)?$/u
+const closes = /^ ?\)/u
+const year = /^(?:19|20)\d\d$/u
+
+/** Units that are other ones in another case: `mW` and `MW`, `Pa` and `pA`, `Mb` and `MB`. */
+const caseCounts = /^(?:[gsthbm]|pa|[mkgt]b|[mp](?:[wvasfhjngtm]|wh|va|hz|pa|bar|bps))$/u
+const unitsIn = (text: string): readonly string[] =>
+  text.normalize('NFKC').match(/(?<=\d ?)\p{L}{1,4}(?!\p{L})/gu) ?? []
+
+function otherUnit(find: string, stored: string) {
+  const units = unitsIn(stored)
+  return unitsIn(find).some((unit) => {
+    const lower = unit.toLowerCase()
+    if (units.includes(unit) || !caseCounts.test(lower)) return false
+    // Nobody writes `mhz` to say that it is not `MHz`.
+    if (unit.length > 2 && (unit === lower || unit === unit.toUpperCase())) return false
+    return units.some((other) => other.toLowerCase() === lower)
+  })
+}
 
 /** Letters that look alike become one, in the words of the file and in what is searched. */
 const plain = (text: string) =>
@@ -35,8 +56,8 @@ const plain = (text: string) =>
 
 /**
  * Words with any spacing, also over a hyphen at the end of a line. A part of another number would be a
- * wrong answer, so `3.4` does not match in `13.4`, `3.41` or `1'003.4`, and `38` not in `-.38`. The
- * point of `No.38` belongs to the text.
+ * wrong answer, so `3.4` does not match in `13.4`, `3.41`, `3.4e5` or `1'003.4`, `38` not in `-.38`,
+ * and `-45` not in `23-45`. The point of `No.38` belongs to the text. `5 m` does not match in `5 mm`.
  */
 export function wordsPattern(find: string) {
   const letters = [...plain(find).replace(/\s+/gu, ' ').trim()]
@@ -53,16 +74,24 @@ export function wordsPattern(find: string) {
       source += ' ?'
     source += letter === ' ' ? ' ?' : letter.replace(/[\\^$.*+?()[\]{}|/]/gu, '\\$&')
   }
-  const start = /^\d/u.test(source)
+  const words = letters.join('')
+  const start = /^\d/u.test(words)
     ? "(?<!\\d|\\d[.,'·^]|(?:^|[^\\p{L}.)\\]])[.,])"
-    : /^[.,]\d/u.test(letters.join(''))
-      ? '(?<!\\d)'
+    : /^[.,]\d/u.test(words)
+      ? '(?<![\\p{L}\\d.,])'
+      : /^[-+] ?[.,]?\d/u.test(words)
+        ? '(?<![\\p{L}\\d]|\\d (?=[-+] ))'
+        : ''
+  const end = /\d$/u.test(words)
+    ? "(?!\\d|[.,'·^]\\d|e[-+]?\\d)"
+    : /\d ?\p{L}+$/u.test(words)
+      ? '(?![\\p{L}\\d])'
       : ''
-  const end = /\d$/u.test(source) ? "(?!\\d|[.,'·^]\\d)" : ''
   return new RegExp(start + source + end, 'gu')
 }
 
-export function placesIn(lines: Lines, pattern: RegExp): Place[] {
+/** `pattern` is the one of `find`. */
+export function placesIn(lines: Lines, find: string, pattern: RegExp): Place[] {
   const words = lines.flatMap((line) => line.map((word) => ({ word, line })))
   const starts: number[] = []
   let text = ''
@@ -94,14 +123,17 @@ export function placesIn(lines: Lines, pattern: RegExp): Place[] {
     const left = Math.min(...hit.map(({ word: [, x] }) => x))
     const top = Math.min(...hit.map(({ word: [, , y] }) => y))
     const [from, to] = [match.index, match.index + match[0].length]
+    const before = text.slice(Math.max(0, from - 4), from)
+    const after = text.slice(to, to + 6)
     places.push({
       joined:
-        (/^[.,]?\d/u.test(match[0]) &&
-          (joinedBefore.test(text.slice(Math.max(0, from - 2), from)) ||
+        (/^(?:\p{Sc} ?)?[.,]?\d/u.test(match[0]) &&
+          (joinedBefore.test(before) ||
+            (opens.test(before) && closes.test(after) && !year.test(match[0])) ||
             (starts[at] === from && isGroup(at - 1)))) ||
         (/\d$/u.test(match[0]) &&
-          (joinedAfter.test(text.slice(to, to + 2)) ||
-            (starts[end + 1] === to + 1 && isGroup(end)))),
+          (joinedAfter.test(after) || (starts[end + 1] === to + 1 && isGroup(end)))) ||
+        otherUnit(find, hit.map(({ word: [word] }) => word).join(' ')),
       box: {
         x: left,
         y: top,

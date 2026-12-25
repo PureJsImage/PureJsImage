@@ -3,7 +3,7 @@ import { tool } from 'ai'
 import { Bash, OverlayFs } from 'just-bash'
 import { z } from 'zod'
 
-const fs = new OverlayFs({ root: './reports' })
+const fs = new OverlayFs({ root: './reports', maxFileReadSize: 256 * 2 ** 20 })
 const bash = new Bash({ fs, cwd: fs.getMountPoint(), customCommands: [purejsimage()] })
 
 export const tools = {

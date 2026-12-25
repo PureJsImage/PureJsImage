@@ -229,6 +229,24 @@ test('errors say what to do', async (t) => {
   await assert.rejects(openDicom(whole.subarray(0, 200)), { name: 'ImageError' })
 })
 
+test('limits refuse a large file or frame before the work', async (t) => {
+  await assert.rejects(openDicom(frames, { limits: { maxInputBytes: 100 } }), {
+    code: 'LIMIT_EXCEEDED',
+    message: /has \d+ bytes\. Raise maxInputBytes \(100\) in "limits"/,
+  })
+  // A frame has 10 x 8 values of 16 bits.
+  for (const [limits, message] of [
+    [{ maxPixels: 79 }, /an image with 80 pixels\. Raise maxPixels \(79\)/],
+    [{ maxDecodedBytes: 159 }, /160 decoded bytes\. Raise maxDecodedBytes \(159\)/],
+  ] as const) {
+    const dicom = await open(t, frames, { limits })
+    for (const work of [dicom.toImage(1), dicom.values(1)])
+      await assert.rejects(work, { code: 'LIMIT_EXCEEDED', message })
+  }
+  const exact = await open(t, frames, { limits: { maxPixels: 80, maxDecodedBytes: 160 } })
+  assert.equal((await exact.values(1)).data.length, 80)
+})
+
 test('a signal and close() end the work', async (t) => {
   const reason = new Error('Enough')
   await assert.rejects(openDicom(frames, { signal: AbortSignal.abort(reason) }), reason)

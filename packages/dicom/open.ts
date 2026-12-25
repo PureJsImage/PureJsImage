@@ -1,6 +1,8 @@
 import { type ConvertRecipe, ImageError, inspect, openImage } from 'purejsimage'
 import { dicomReader } from 'purejsimage/scientific/readers/dicom'
 import {
+  checkFile,
+  checkImage,
   type FileInput,
   lifetime,
   type OpenOptions,
@@ -66,12 +68,13 @@ export async function open(input: FileInput, options: OpenOptions = {}, openPath
   const ours = found.format?.startsWith('DICOM') === true
   const [dataset] = found.datasets
   if (!ours || !dataset) throw problemOf(found, 'DICOM', ours)
+  checkFile(found, options.limits)
   const { metadata } = await dicomReader.open({
     primary: { id: 'dicom', source: await readerSource(file, openPath) },
     ...(options.signal ? { signal: options.signal } : {}),
   })
 
-  const { width = 0, height = 0, components = [] } = dataset
+  const { width = 0, height = 0, components = [], sampleType: type = 'uint8' } = dataset
   const [component] = components
   const tags = tagsOf(metadata)
   const { windows, firstOf } = windowsOf(metadata)
@@ -97,7 +100,10 @@ export async function open(input: FileInput, options: OpenOptions = {}, openPath
   function addressOf(frame: number, options: object) {
     refuseChoice(options, 'frame')
     const at = planes[frame]
-    if (at) return { dataset: 0, ...(Object.keys(at).length ? { at } : {}) }
+    if (at) {
+      checkImage({ width, height, type, channels: components.length || 1 }, limits.limits)
+      return { dataset: 0, ...(Object.keys(at).length ? { at } : {}) }
+    }
     throw new ImageError(
       'INVALID_INPUT',
       `This DICOM has no frame ${frame}. Use a number from 0 to ${planes.length - 1}.`,

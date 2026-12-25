@@ -26,7 +26,8 @@ export interface HttpRangeSourceOptions {
   readonly blockBytes?: number
   /** Maximum retained response bytes. Defaults to 1 MiB. */
   readonly maxCacheBytes?: number
-  readonly headers?: HeadersInit
+  /** What `new Headers()` takes. The name `HeadersInit` needs the DOM types. */
+  readonly headers?: NonNullable<ConstructorParameters<typeof Headers>[0]>
   /**
    * Cancels only the initial range probe. Not retained after `open()` resolves.
    *

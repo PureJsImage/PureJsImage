@@ -88,20 +88,26 @@ function text(value: unknown, name: string, most: number) {
   return value
 }
 
+/** A list of numbers. Some models send it as a text, such as `"[0, 4095]"`. */
 function numbers(value: unknown, count: number) {
-  const list = Array.isArray(value) ? value.map(numeric) : []
+  const items =
+    typeof value === 'string' ? value.replace(/^\s*\[|\]\s*$/gu, '').split(/[\s,]+/u) : value
+  const list = Array.isArray(items) ? items.map(numeric) : []
   return list.length === count && list.every((item) => Number.isFinite(item))
     ? list.map(Number)
     : undefined
 }
 
+/** Some models fill every field that they do not use with zeros. */
+const isZero = (list?: readonly number[]) => !!list?.every((item) => item === 0)
+
 function areaOf(value: unknown): Area | undefined {
   if (given(value) === undefined) return
   const list =
     isObject(value) && !Array.isArray(value) ? [value.x, value.y, value.width, value.height] : value
-  const [x = 0, y = 0, width = 0, height = 0] = numbers(list, 4) ?? []
-  // Some models fill every field that they do not use with zeros.
-  if (Array.isArray(list) && list.length === 4 && list.every((item) => item === 0)) return
+  const area = numbers(list, 4)
+  if (isZero(area)) return
+  const [x = 0, y = 0, width = 0, height = 0] = area ?? []
   if (width <= 0 || height <= 0)
     throw new LookProblem(
       'Set "zoom" to [x, y, width, height] in pixels of the file, such as [2100, 900, 800, 600].',
@@ -111,7 +117,9 @@ function areaOf(value: unknown): Area | undefined {
 
 function rangeOf(value: unknown): readonly [number, number] | undefined {
   if (given(value) === undefined) return
-  const [low, high] = numbers(value, 2) ?? []
+  const range = numbers(value, 2)
+  if (isZero(range)) return
+  const [low, high] = range ?? []
   if (low === undefined || high === undefined || low === high)
     throw new LookProblem('Set "range" to two different numbers, such as [0, 4095].')
   return [low, high]
@@ -142,11 +150,19 @@ export function requestOf(input: unknown): LookRequest {
     throw new LookProblem(`This tool takes ${fields.join(', ')}. Leave out "${unknown}".`)
   const path = text(input.path, 'path', 4096)
   if (!path) throw new LookProblem('Set "path" to the file to look at.')
-  const page = whole(input.page, 'page', 1)
-  const dataset = whole(input.dataset, 'dataset', 0)
-  const find = text(input.find, 'find', 200)?.trim()
+  const page = numeric(input.page) === 0 ? undefined : whole(input.page, 'page', 1)
+  const find = text(
+    typeof input.find === 'number' ? String(input.find || '') : input.find,
+    'find',
+    200,
+  )?.trim()
   const zoom = areaOf(input.zoom)
   const range = rangeOf(input.range)
+  const number = whole(input.dataset, 'dataset', 0)
+  // 0 is an image too. Next to a field that can only be a filled one, it is not meant.
+  const filled =
+    numeric(input.page) === 0 || (!zoom && given(input.zoom)) || (!range && given(input.range))
+  const dataset = number === 0 && filled ? undefined : number
   if (page !== undefined && dataset !== undefined)
     throw new LookProblem('Set "page" for a page of a PDF or "dataset" for one image, not both.')
   if (find && (zoom || dataset !== undefined))

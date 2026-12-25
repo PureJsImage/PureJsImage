@@ -25,6 +25,8 @@ npm install just-bash @purejsimage/just-bash
 ```
 
 Use just-bash 3.6.5 or a later 3.x, and Node.js 22 or later. It also works with `just-bash/browser`.
+That entry imports `node:zlib` for `gzip`. Vite builds it as it is, and esbuild needs `--alias:node:zlib=./empty.cjs`, a file with
+`module.exports = {}`.
 
 ## Usage
 
@@ -32,7 +34,7 @@ Use just-bash 3.6.5 or a later 3.x, and Node.js 22 or later. It also works with 
 import { purejsimage } from '@purejsimage/just-bash'
 import { Bash, OverlayFs } from 'just-bash'
 
-const fs = new OverlayFs({ root: './photos' })
+const fs = new OverlayFs({ root: './photos', maxFileReadSize: 256 * 2 ** 20 })
 const bash = new Bash({ fs, cwd: fs.getMountPoint(), customCommands: [purejsimage()] })
 
 const { stdout } = await bash.exec('purejsimage inspect geyser.jpg | jq -c .image')
@@ -40,7 +42,8 @@ console.log(stdout)
 // {"bitDepth":8,"displayHeight":4000,"displayWidth":6000,"hasAlpha":false,"height":4000,"width":6000}
 ```
 
-`OverlayFs` reads the folder and keeps new files in memory, so the folder does not change.
+`OverlayFs` reads the folder and keeps new files in memory, so the folder does not change. Without `maxFileReadSize` it refuses
+files over 10 MiB, and many photos and scans are larger.
 
 | Command | What it does |
 | --- | --- |
@@ -73,7 +76,7 @@ import { tool } from 'ai'
 import { Bash, OverlayFs } from 'just-bash'
 import { z } from 'zod'
 
-const fs = new OverlayFs({ root: './reports' })
+const fs = new OverlayFs({ root: './reports', maxFileReadSize: 256 * 2 ** 20 })
 const bash = new Bash({ fs, cwd: fs.getMountPoint(), customCommands: [purejsimage()] })
 
 export const tools = {
@@ -136,9 +139,9 @@ purejsimage({ limits: { maxInputBytes: 50_000_000, maxPixels: 100_000_000 } })
 
 | Option | Default | Meaning |
 | --- | --- | --- |
-| `limits.maxInputBytes` | 256 MiB | Largest file that a command opens |
+| `limits.maxInputBytes` | 256 MiB | Largest file that a command opens. `maxFileReadSize` of `OverlayFs` and `ReadWriteFs` counts too, and is 10 MiB by default |
 | `limits.maxOutputBytes` | 64 MiB | Largest file that a command writes |
-| `limits.maxPixels` and others | [defaults](https://github.com/PureJsImage/PureJsImage/blob/main/docs/inspect.md) | Pixels and decoded bytes |
+| `limits.maxPixels` and others | [defaults](https://github.com/PureJsImage/PureJsImage/blob/main/docs/inspect.md) | Pixels and decoded bytes. TIFF, DICOM, FITS and others that are read in parts do not count here. `limits.maxWorkingBytes` limits the memory for them |
 | `fonts` | | Fonts for PDF files that leave theirs out. Without them such letters get a plain font, and the answer says so |
 
 An agent cannot change these. `executionLimits` of just-bash count too: a command stops at `maxExecutionTimeMs` with exit code
@@ -149,7 +152,8 @@ a shorter one.
 
 - The command reads and writes only the file system of the shell. It opens no file of the computer that the shell does not
   show, and no URL. A test tries this with `..`, absolute paths, links and URLs.
-- A damaged file ends with exit code 1 and one line on stderr.
+- `view`, `text` and `convert` end with exit code 1 and one line on stderr when a file is damaged. `inspect` ends with exit code 2
+  and says it in the JSON on stdout.
 - The command runs in the process of your app, like all of just-bash. A large picture uses memory and time of this process.
 - An image or a PDF can contain text that tries to give orders to the model.
 

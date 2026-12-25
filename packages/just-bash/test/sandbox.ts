@@ -88,6 +88,21 @@ test('a folder of the computer that is mounted for reading stays as it is', asyn
   for (const path of ['link.psd', '../secret.psd', secret])
     for (const line of uses(path)) assert.equal((await bash.exec(line)).exitCode, 1, line)
   assert.deepEqual((await readdir(project)).sort(), ['link.psd', 'own.psd'])
+
+  // The file system has a limit of its own, and the error names it.
+  const strict = new OverlayFs({ root: project, maxFileReadSize: 100 })
+  const small = new Bash({
+    fs: strict,
+    cwd: strict.getMountPoint(),
+    customCommands: [purejsimage()],
+    defenseInDepth,
+  })
+  const large = await small.exec('purejsimage view own.psd')
+  assert.equal(large.exitCode, 1)
+  assert.match(
+    large.stderr,
+    /cannot be read: it is larger than maxFileReadSize of this file system/,
+  )
   await rm(project, { recursive: true })
 })
 

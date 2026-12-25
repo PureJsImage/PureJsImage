@@ -38,6 +38,9 @@ test('a page becomes a PNG, and a word becomes a crop', async (t) => {
     [[1200, 1553, 'image/png']],
   )
   assert.match(String(images[0]?.notes[0]), /^Font Helvetica replaced/)
+  // As in the browser example of the README. TypeScript takes no other bytes for a Blob.
+  const parts: Blob[] = images.map(({ bytes, mimeType }) => new Blob([bytes], { type: mimeType }))
+  assert.equal(parts[0]?.size, images[0]?.bytes.length)
 
   const pdf = await openPdf(path)
   t.after(() => pdf.close())
