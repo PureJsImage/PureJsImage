@@ -213,7 +213,7 @@ test('shows commands that give the citation of the page @smoke', async ({ page }
   await page.locator('#only').fill('2')
   await find(page, '23.4', 'fan A high power')
   await expect(title(page)).toHaveText('Found')
-  await page.getByLabel('Counted for').selectOption('gpt')
+  await page.getByLabel('Estimated for').selectOption('gpt')
   const search =
     "npx purejsimage cite './fans-1.pdf' --find '23.4' --near 'fan A high power' --page 2 --for gpt"
   await expect(command).toHaveText(
@@ -222,7 +222,7 @@ test('shows commands that give the citation of the page @smoke', async ({ page }
   await expect(first).toBeHidden()
   // Words that wait in the form are not the search that gave this place.
   await page.getByLabel('Near').fill('something else')
-  await page.getByLabel('Counted for').selectOption('claude')
+  await page.getByLabel('Estimated for').selectOption('claude')
   await expect(command).toHaveText(
     `${search.replace(' --for gpt', '')} --max-tokens 512 --output './fans-1-citation.png' ${again}`,
   )
@@ -246,7 +246,7 @@ test('makes the picture smaller with the slider @smoke', async ({ page }) => {
   await expect.poll(() => tokens(page)).toBeLessThanOrEqual(24)
   expect(before).toBeGreaterThan(100)
   await expect(title(page)).toHaveText('The same')
-  await page.getByLabel('Counted for').selectOption('gpt')
+  await page.getByLabel('Estimated for').selectOption('gpt')
   await expect(page.locator('#whole-tokens')).not.toHaveText('1,496 tokens')
 })
 

@@ -17,6 +17,11 @@ const doubts = [
     'unclear',
     'The place belongs to the row “High”, and “low” is the name of another row.',
   ],
+  [
+    '23.4 near “fan A high noise”',
+    'unclear',
+    'The place belongs to the column “Power (W)”, and “noise” is the name of another column.',
+  ],
   ['23.4 near “fan B medium power”', 'yes', 'All of these words belong to one of the two places.'],
   ['3.4', 'no', 'The page has 23.4, but a part of a number does not count.'],
 ] as const
@@ -94,10 +99,10 @@ const formats = [
             <img src="/demo-data/app/cite/place-1.png" width="737" height="118" loading="lazy" decoding="async" alt="Table 1, air flow, noise and power of both fans. Fan A, 25 cm. High: 15.2, 44.7 and 23.4 watts." />
             <figcaption>Gray lines stand where parts of the page are left out. All numbers in this sample report are invented.</figcaption>
           </figure>
-          <p>A person can check this at a glance. So can a model: the picture costs it about 135 tokens, and the whole page about 1,496. You set the limit with <code>maxTokens</code>.</p>
+          <p>A person can check this at a glance. So can a model. We estimate about 135 tokens for the picture and 1,496 for the whole page, by the rule for pictures that Claude uses. Another model can count differently. You set the limit with <code>maxTokens</code>.</p>
           <RecipeCode id="cite-code" label="cite.mjs" code={citeNodeExample} />
           <RecipeCode id="cite-output" label="It prints" code={citeNodeOutput} />
-          <p>To run it, put <a href="/demo-data/app/cite/fans-1.pdf" download="fans-1.pdf">fans-1.pdf</a> and <a href="/demo-data/app/cite/fans-2.pdf" download="fans-2.pdf">fans-2.pdf</a> beside the script. In a shell, use <code>npx purejsimage cite fans-1.pdf --find 23.4</code>.</p>
+          <p>To run it, put <a href="/demo-data/app/cite/fans-1.pdf" download="fans-1.pdf">fans-1.pdf</a> and <a href="/demo-data/app/cite/fans-2.pdf" download="fans-2.pdf">fans-2.pdf</a> beside the script. In a shell, use <code>npx purejsimage cite fans-1.pdf --find 23.4 --near 'fan A high power'</code>.</p>
         </section>
 
         <section id="again">
@@ -113,7 +118,7 @@ const formats = [
 
         <section id="unsure">
           <h2>What if it isn’t sure?</h2>
-          <p>Then it says so. There are three answers, <code>yes</code>, <code>unclear</code> and <code>no</code>, each with a reason. These four come from the sample report:</p>
+          <p>Then it says so. There are three answers, <code>yes</code>, <code>unclear</code> and <code>no</code>, each with a reason. These five come from the sample report:</p>
           <TableWrap>
             <table>
               <thead><tr><th scope="col">Look for</th><th scope="col">Answer</th><th scope="col">Why</th></tr></thead>
@@ -130,6 +135,7 @@ const formats = [
           <ul>
             <li>A search for 38 found it inside −.38.</li>
             <li>A profit of 23.4 was confirmed for the question about the loss. The loss was −23.4, one row further down.</li>
+            <li>The power of 23.4 W was confirmed as the noise. The title of the table is “Air flow, noise and power of both fans”, so it has a word of every column.</li>
             <li>A citation passed although a limit had stopped the reader before it saw a single word.</li>
             <li>On a scan, a citation was moved to another page with other numbers. It passed, because the two pictures were nearly the same.</li>
           </ul>

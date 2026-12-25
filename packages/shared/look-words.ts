@@ -17,10 +17,18 @@ export interface Place {
   readonly joined: boolean
 }
 
-/** `-23`, `< 23`, `-$23`, `12:23` and `12-23`. */
-const joinedBefore = /(?:[-+<>≤≥~≈±] ?(?:\p{Sc} ?)?|\d[-:/*×⋅])$/u
+/** `-23`, `< 23`, `-$23`, `12:23`, `12-23`, `12_23` and `12...23`. */
+const joinedBefore = /(?:[-+<>≤≥~≈±] ?(?:\p{Sc} ?)?|\d(?:[-:/*×⋅_\u301c]|\.{2,3}))$/u
 /** `23:12`, `23 × 10³` and `23 E+03`. */
 const joinedAfter = /^(?:[-:/*×⋅]\d| ?[x×*⋅] ?10| e[-+]?\d)/u
+/** `23~45`, `23...45`, `23 - 45` and `23 1/2`, without the spaces. */
+const goesOn = /^(?:[-~_\u301c]|\.{2,3})\d|^\d[/\u2044]\d{1,2}(?![\d/])/u
+/** `5 m` in `5 m/s`. */
+const measure = /\d ?\p{L}{1,4}$/u
+const longerUnit = /^[/·⋅]\p{L}/u
+/** The 5 of `$5M` is not 5 dollars. */
+const money = /\p{Sc} ?$/u
+const thousands = /^(?:k|mm?|bn?|tn?)(?![\p{L}\d])/u
 /** Accounts write a loss as `(23)`, `($23)` or `$(23)`. A year in brackets is only a year. */
 const opens = /(?:^|[\s\p{Sc}])\((?:\p{Sc} ?)?$/u
 const closes = /^ ?\)/u
@@ -100,17 +108,27 @@ export function placesIn(lines: Lines, find: string, pattern: RegExp): Place[] {
     starts.push(text.length)
     text += plain(word[0])
   }
-  /** A group of three digits in the next word, closer than two columns. */
-  const isGroup = (index: number) => {
+  /** Whether the next word is closer than two columns. */
+  const isClose = (index: number) => {
     const [a, b] = [words[index]?.word, words[index + 1]?.word]
     return (
       !!a &&
       !!b &&
       words[index]?.line === words[index + 1]?.line &&
-      /(?<!\d)\d{1,3}$/u.test(plain(a[0])) &&
-      /^\d{3}(?!\d)/u.test(plain(b[0])) &&
       b[1] - a[1] - a[3] < 0.35 * Math.max(a[4], b[4])
     )
+  }
+  const spelled = (index: number) => plain(words[index]?.word[0] ?? '')
+  /** A group of three digits in the next word. */
+  const isGroup = (index: number) =>
+    isClose(index) &&
+    /(?<!\d)\d{1,3}$/u.test(spelled(index)) &&
+    /^\d{3}(?!\d)/u.test(spelled(index + 1))
+  /** What stands behind a place, with up to two close words and no spaces. */
+  const behind = (index: number, to: number) => {
+    let tail = spelled(index).slice(to - (starts[index] ?? 0))
+    for (let i = index; i < index + 2 && isClose(i); i++) tail += spelled(i + 1)
+    return tail
   }
   const places: Place[] = []
   let at = 0
@@ -125,6 +143,7 @@ export function placesIn(lines: Lines, find: string, pattern: RegExp): Place[] {
     const [from, to] = [match.index, match.index + match[0].length]
     const before = text.slice(Math.max(0, from - 4), from)
     const after = text.slice(to, to + 6)
+    const tail = behind(end, to)
     places.push({
       joined:
         (/^(?:\p{Sc} ?)?[.,]?\d/u.test(match[0]) &&
@@ -132,7 +151,11 @@ export function placesIn(lines: Lines, find: string, pattern: RegExp): Place[] {
             (opens.test(before) && closes.test(after) && !year.test(match[0])) ||
             (starts[at] === from && isGroup(at - 1)))) ||
         (/\d$/u.test(match[0]) &&
-          (joinedAfter.test(after) || (starts[end + 1] === to + 1 && isGroup(end)))) ||
+          (joinedAfter.test(after) ||
+            goesOn.test(tail) ||
+            (money.test(before) && thousands.test(tail)) ||
+            (starts[end + 1] === to + 1 && isGroup(end)))) ||
+        (measure.test(match[0]) && longerUnit.test(tail)) ||
         otherUnit(find, hit.map(({ word: [word] }) => word).join(' ')),
       box: {
         x: left,
