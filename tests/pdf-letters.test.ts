@@ -1,6 +1,8 @@
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
+import { throwIfAborted } from '../src/abort.ts'
 import { ImageError } from '../src/errors.ts'
 import { openPdfPages } from '../src/pdf-pages/index.ts'
+import { Turns } from '../src/turns.ts'
 import { contours, letterFont } from './helpers/letter-font.ts'
 import { streamObject } from './helpers/pdf.ts'
 import { pageFile } from './helpers/pdf-page.ts'
@@ -222,6 +224,47 @@ it('keeps the page when the search for letters runs out of steps', async () => {
   )
   // The first alphabet is complete. The other fonts keep unknown letters.
   expect(page.text).toBe('ABC ��� ��� ��� ���\nPower')
+})
+
+/** Eight fonts with one font file. Each font needs its own search for letters. */
+function crowd(texts: readonly string[]) {
+  const fonts = [0, 1, 2, 3, 4, 5, 6, 7]
+  const all = hex(texts.flatMap((c, id) => (c ? [id] : [])))
+  return {
+    code: fonts.map((k) => show(all, 10, 90 - k * 12, `F${k}`)).join(' '),
+    resources: `/Font<<${fonts.map((k) => `/F${k} ${composite(`Some${k}`, 5)}`).join('')}>>`,
+  }
+}
+it('stops the search for letters at the step limit of the page', async () => {
+  const texts = inOrder(29)
+  const { code, resources } = crowd(texts)
+  const [first = '', ...rest] = (await read(code, resources, [fontFile(texts)])).text.split('\n')
+  expect(first).toBe(texts.join(''))
+  expect(rest).toEqual(Array(7).fill(first))
+  const short = await read(code, resources, [fontFile(texts)], 1_500_000)
+  const lines = short.text.split('\n')
+  // The first fonts keep their letters. The later ones are read after the steps are gone.
+  expect(lines[0]).toBe(first)
+  expect(lines[7]).toBe(first.replace(/./g, '\ufffd'))
+})
+it('lets a timer cancel the search for letters', async () => {
+  const texts = ['', ...new Set(sentence.replaceAll(' ', ''))]
+  const { code, resources } = crowd(texts)
+  const controller = new AbortController()
+  const paper = await openPdfPages(pageFile(code, resources, [fontFile(texts)]), controller)
+  // The commands of this short page need one turn. The search takes one for each font.
+  let turns = 0
+  const due = vi.spyOn(Turns.prototype, 'due', 'get').mockReturnValue(true)
+  const next = vi.spyOn(Turns.prototype, 'next').mockImplementation(async () => {
+    if (++turns === 5) controller.abort()
+    throwIfAborted(controller.signal)
+  })
+  try {
+    await expect(paper.text(1)).rejects.toThrow(expect.objectContaining({ name: 'AbortError' }))
+  } finally {
+    due.mockRestore()
+    next.mockRestore()
+  }
 })
 
 it('reads bullets and check boxes of symbol fonts', async () => {

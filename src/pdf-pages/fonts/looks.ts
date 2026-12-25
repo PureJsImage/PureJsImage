@@ -103,6 +103,11 @@ function boxFits(look: Look, shape: Shape, scale: number) {
 const fits = (look: Look, shape: Shape, scale: number) =>
   boxFits(look, shape, scale) && look[1].includes(shape.form)
 
+/** The lowest and the highest capital H that suit a letter of this height. Low signs suit any. */
+export function scales(shape: Shape, c: string): readonly [from: number, to: number] {
+  const look = byLetter.get(c)
+  return look && look[4] >= 0.55 ? [shape.top / look[5], shape.top / look[4]] : [0, Infinity]
+}
 /** The height of a capital H that suits most of the pairs. */
 export function capital(pairs: readonly (readonly [Shape, string])[], low = 0, high = Infinity) {
   const ends: { at: number; step: number }[] = []
