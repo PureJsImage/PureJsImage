@@ -16,11 +16,10 @@ export interface Part extends Area {
 }
 
 /** The words of a part as one text. Stored lines are joined with a space, as in a table cell. */
-export const textIn = (words: readonly Word[], part: Area) =>
+const textIn = (words: readonly Word[], part: Area) =>
   wordsIn(words, part)
     .map(({ text }) => text)
     .join(' ')
-    .slice(0, mostText)
 
 /** Whole pixels around a rectangle, inside the page. */
 export function outward(
@@ -83,9 +82,12 @@ export async function citePage(
   const { words } = await paper.text(page)
   const boxes = parts.map((part) => outward(part, size))
   const pixels = await paper.pixels(page, boxes, platform)
+  let long = false
   const regions = parts.map(({ role }, i): CitedRegion => {
     const box = boxes[i] ?? { x: 0, y: 0, width: 1, height: 1 }
-    const text = textIn(words, box)
+    const all = textIn(words, box)
+    const text = all.slice(0, mostText)
+    if (text.length < all.length) long = true
     const check = pixels[i]?.check
     return { role, ...box, ...(text ? { text } : {}), ...(check ? { pixels: check } : {}) }
   })
@@ -99,6 +101,7 @@ export async function citePage(
     ...(turn ? { turn } : {}),
     notes: [
       ...notes,
+      ...(long ? [`Only the first ${mostText} letters of the words of a part are kept.`] : []),
       ...(pixels[0]?.empty && regions[0]?.text
         ? ['Nothing is to be seen at this place. Its words are stored in the file but do not show.']
         : []),

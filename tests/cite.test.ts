@@ -291,6 +291,40 @@ describe('open a citation', () => {
     )
   })
 
+  it('names each note that it lacks or cannot confirm', async () => {
+    const citation = await make(plain)
+    const [font] = citation.notes
+    if (!font) throw new Error('No note')
+    const reasonOf = async (...notes: readonly string[]) =>
+      (await openCitation({ ...citation, notes }, { file: plain })).reason
+    const lacks = 'The citation lacks a note of this check.'
+    const usual = await reasonOf(font)
+    const other =
+      'This page has a warning. Cite this place alone, with "near" or "page", to see whether it matters here.'
+    expect(await reasonOf(other)).toBe(`${usual} ${lacks}`)
+    expect(await reasonOf(other, font)).toBe(usual)
+    const search = 'Not found around this place: any problem.'
+    expect(await reasonOf(font, search)).toBe(
+      `${usual} Its note "${search}" cannot be checked again.`,
+    )
+    // Words behind a real note do not hide in it.
+    expect(await reasonOf(`${font} The value is 999.`)).toContain('is not confirmed.')
+  })
+
+  it('says when it keeps only the first words of a part', async () => {
+    const long = sheet(
+      Array.from({ length: 50 }, (_, i) => [
+        `Line ${i} has some more words and then the number ${i * 37}.`,
+        72,
+        740 - i * 13,
+      ]),
+    )
+    const citation = only(await cite(long, { region: { x: 0, y: 0, width: 952, height: 1232 } }))
+    expect(citation.regions[0]?.text).toHaveLength(2000)
+    expect(citation.notes).toContainEqual(expect.stringContaining('Only the first 2000 letters'))
+    expect((await openCitation(citation, { file: long })).same).toBe('yes')
+  })
+
   it('tells a small difference in the drawing from another picture', async () => {
     const citation = only(await cite(plain, { find: '23.41 dBm' }))
     const [first, ...rest] = citation.regions
