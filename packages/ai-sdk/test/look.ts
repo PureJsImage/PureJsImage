@@ -314,6 +314,21 @@ test('a link that changes during the call gives no picture', async () => {
   assert(failed && !picture, text)
 })
 
+test('a file that is swapped and put back during the call gives no picture', async () => {
+  const inside = join(folder, 'swapped')
+  const [path, aside] = [join(inside, 'large.png'), join(inside, 'aside.png')]
+  await mkdir(inside)
+  await writeFile(path, large)
+  await writeFile(join(folder, 'elsewhere.png'), large)
+  const answer = call(folderTools({ folder: inside }), { path: 'large.png' })
+  await new Promise((resolve) => setTimeout(resolve, 15))
+  await rename(path, aside)
+  await symlink(join(folder, 'elsewhere.png'), path)
+  await rename(aside, path)
+  const { failed, picture, text } = await answer
+  assert(failed && !picture, text)
+})
+
 test('an error of the app stays out of the answer', async () => {
   const secret = 'postgres://admin:hunter2@db'
   const problem = () => Object.assign(new Error(secret), { code: 'ACCESS_DENIED' })

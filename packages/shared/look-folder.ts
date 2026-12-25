@@ -31,11 +31,14 @@ async function similar(path: string) {
     .slice(0, 5)
 }
 
-/** The file that a path leads to, behind all links, and a mark that changes with the file. */
+/**
+ * The file that a path leads to, behind all links, and a mark that changes with the file. The time of
+ * the last change (`ctime`) also moves when a file is renamed, so one that was away and is back shows.
+ */
 async function standing(path: string) {
   const real = await realpath(path)
-  const { dev, ino, size, mtimeMs } = await stat(real)
-  return { real, version: `${real}:${dev}:${ino}:${size}:${mtimeMs}` }
+  const { dev, ino, size, mtimeMs, ctimeMs } = await stat(real)
+  return { real, version: `${real}:${dev}:${ino}:${size}:${mtimeMs}:${ctimeMs}` }
 }
 
 /**
