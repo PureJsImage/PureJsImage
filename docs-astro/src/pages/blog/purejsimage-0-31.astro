@@ -129,7 +129,7 @@ const formats = [
           <p>Before this release, several agents tried to get a wrong <code>yes</code>. They got quite a few:</p>
           <ul>
             <li>A search for 38 found it inside −.38.</li>
-            <li>A profit of 23.4 was confirmed for the question about the loss. The loss was −23.4, two rows further down.</li>
+            <li>A profit of 23.4 was confirmed for the question about the loss. The loss was −23.4, one row further down.</li>
             <li>A citation passed although a limit had stopped the reader before it saw a single word.</li>
             <li>On a scan, a citation was moved to another page with other numbers. It passed, because the two pictures were nearly the same.</li>
           </ul>
@@ -200,6 +200,7 @@ const formats = [
   table { font-variant-numeric: tabular-nums; }
   th[scope="row"] { font-size: inherit; letter-spacing: 0; text-transform: none; }
   .content :global(#cite-output) { white-space: pre-wrap; }
+  #unsure td code { white-space: nowrap; }
   figure { margin: 21px 0 29px; }
   figure img { display: block; width: 100%; height: auto; padding: 7px; border: 1px solid var(--line); border-radius: 11px; background: #fff; }
   figcaption { margin-top: 9px; color: var(--text-soft); font-size: 14px; }
