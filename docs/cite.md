@@ -39,6 +39,7 @@ place: 0.38
 label: 30
 row: 30 15.8 0.38 2.57
 heading: Bits per pixel
+title: Table 1. File size and mean color difference for each quality setting.
 ```
 
 In a browser pass a File, Blob, bytes or a URL. Nothing is uploaded. `runCommand` from `purejsimage/command` runs
