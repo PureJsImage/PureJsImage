@@ -402,7 +402,7 @@ export class File {
       budget.charge(known.length)
       return known
     }
-    const read = () => this.data(s, false, undefined, max, true)
+    const read = () => this.data(s, false, undefined, max, {})
     const [b, damage] = this.damage ? await this.damages(read) : [await read(), []]
     for (const why of damage) this.damage?.(why)
     // The next page that uses damaged instructions needs its own note.
@@ -447,8 +447,8 @@ export class File {
     image: boolean | 'rows' = false,
     expected?: number,
     max = image ? 48 << 20 : 8 << 20,
-    /** Take the part before the damage when the page can say so in a note. */
-    part = false,
+    /** Take the part before the damage when the page can say so in a note. It gets the length. */
+    part?: { known?: number },
   ) {
     const { dict: d, start } = s
     if (d.has('F')) throw unsupportedOperation('Export the external PDF stream into the file.')
@@ -491,8 +491,8 @@ export class File {
     if (whole) return b
     if (image && !b.length) throw damagedData()
     this.damage?.(damageNote)
-    // Other programs show missing samples as white.
     if (!expected || b.length >= expected) return b
+    if (part) part.known = b.length
     const full = new Uint8Array(expected).fill(255)
     full.set(b)
     return full

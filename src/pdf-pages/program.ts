@@ -565,7 +565,7 @@ export async function program(
         while (lex.p >= lex.b.length && index < sources.length) {
           const obj = sources[index++] ?? bad()
           lex = new Lexer(
-            await commands((max) => file.data(obj, false, undefined, max, true)),
+            await commands((max) => file.data(obj, false, undefined, max, {})),
             budget,
           )
           lex.room = mostOperands

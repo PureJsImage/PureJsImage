@@ -8,7 +8,7 @@ import { invalidInput, unsupportedOperation } from '../../errors.ts'
 import { resolveLimits } from '../../limits.ts'
 import { MemorySource } from '../../source.ts'
 import { inTurns } from '../../turns.ts'
-import { paint, rgb, spaceOf, unsupported } from './colors.ts'
+import { paint, rgb, spaceOf, unsupported, whiten } from './colors.ts'
 import type { File } from './file.ts'
 import { bounds, compressedColorKey, type Figure, info, type Page, pageSize } from './pages.ts'
 import { placeRgb } from './place.ts'
@@ -198,6 +198,7 @@ async function stored(file: File, fig: Figure) {
   const expected = row * height
   bound(expected <= file.workingBytes)
   const decode = d.has('Decode') ? file.nums(d.get('Decode'), channels * 2) : undefined
+  const part: { known?: number } = {}
   let data: Uint8Array
   if (encoding === 'JBIG2Decode') {
     if (bits !== 1 || channels !== 1)
@@ -205,8 +206,10 @@ async function stored(file: File, fig: Figure) {
     data = await jbig2(file, s, width, height)
     // In PDF a zero sample selects black ink.
     for (let i = 0; i < data.length; i++) data[i] = 255 - (data[i] ?? 0)
-  } else data = await file.data(s, true, expected, undefined, true)
+  } else data = await file.data(s, true, expected, undefined, part)
   if (encoding === 'CCITTFaxDecode') {
+    // This length counts packed bytes, not the bytes of the lines.
+    delete part.known
     const p = file.params(d, file.filters(d).length - 1)
     if (bits !== 1 || channels !== 1 || integer(p.get('Columns') ?? 1728) !== width) bad()
     const k = integer(p.get('K') ?? 0, -2147483648)
@@ -219,7 +222,7 @@ async function stored(file: File, fig: Figure) {
     data = await inTurns(steps, file.budget.turns)
     if (!p.get('BlackIs1')) for (let i = 0; i < data.length; i++) data[i] = 255 - (data[i] ?? 0)
   }
-  return { data, row, space, decode }
+  return { data, row, space, decode, ...part }
 }
 
 /** The samples of a figure with one bit for each pixel, eight in a byte. */
@@ -232,6 +235,15 @@ export async function packedBits(file: File, fig: Figure) {
   const bits = await stored(file, fig)
   if (bits.space.channels !== 1) return
   if (bits.data.length < bits.row * fig.height) bad()
+  if (bits.known !== undefined) {
+    // One bit can only stand for a missing sample if one of the two colors is white.
+    const colors = rgb(Uint8Array.of(64), 2, 1, 1, bits.space, bits.decode)
+    const white = [0, 1].find((bit) =>
+      colors.subarray(bit * 3, bit * 3 + 3).every((v) => v === 255),
+    )
+    if (white === undefined) return
+    bits.data.fill(white * 255, bits.known)
+  }
   return bits
 }
 
@@ -256,12 +268,13 @@ export async function decode(
     bad()
   }
   bound(n * 3 <= file.workingBytes)
-  const { data, row, space, decode } = await stored(file, fig)
+  const { data, row, space, decode, known } = await stored(file, fig)
   const { channels } = space
   const key = Array.isArray(mask) ? file.nums(mask, channels * 2) : undefined
   const expected = row * height
   bound(expected + n * (key ? 4 : 3) <= file.workingBytes)
   const alpha = key ? new Uint8Array(n).fill(255) : undefined
+  // Here the missing bits are white already.
   if (
     bits === 1 &&
     channels === 1 &&
@@ -274,6 +287,7 @@ export async function decode(
   )
     return { pixels: spreadBits(data, row, width, height, stencil && !layer ? 255 : 0), alpha }
   const pixels = rgb(data, width, height, bits, space, decode, key, alpha)
+  if (known !== undefined) whiten(pixels, known, row, bits * channels, 0, width, alpha)
   if (stencil && !layer) for (let i = 0; i < pixels.length; i++) pixels[i] = 255 - (pixels[i] ?? 0)
   return { pixels, alpha }
 }

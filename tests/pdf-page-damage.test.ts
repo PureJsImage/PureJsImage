@@ -1,4 +1,4 @@
-import { deflateSync } from 'node:zlib'
+import { constants, deflateSync } from 'node:zlib'
 import { expect, it } from 'vitest'
 import { openPdfPages } from '../src/pdf-pages/index.ts'
 import { openPdf } from '../src/readers/pdf.ts'
@@ -283,4 +283,74 @@ it('says that the contents of a page are missing in the file', async () => {
   // A page without contents is empty on purpose.
   const empty = await drawn(Buffer.from(whole.replace('/Contents 4 0 R', ' '.repeat(15)), 'latin1'))
   expect(empty.notes).toEqual([])
+})
+
+/** Good compressed bytes for a part of the data, and then a block of a type that does not exist. */
+const cut = (data: Uint8Array, part: number) =>
+  Buffer.concat([
+    deflateSync(data.subarray(0, data.length * part), { finishFlush: constants.Z_SYNC_FLUSH }),
+    Buffer.alloc(40, 7),
+  ])
+const tall = (picture: string, extra: string[] = [], code = '') =>
+  pageFile(
+    `${code} 40 0 0 400 0 0 cm /X Do`,
+    '/XObject<</X 5 0 R>>',
+    [picture, ...extra],
+    '',
+    '',
+    '40 400',
+  )
+const palette = (...colors: string[]) =>
+  `[/Indexed/DeviceRGB ${colors.length - 1}<${colors.join('')}>]`
+const spot = '[/Separation/Spot/DeviceRGB<</FunctionType 2/Domain[0 1]/C0[1 1 1]/C1[1 0 0]/N 1>>]'
+it.each([
+  ['CMYK', '/DeviceCMYK', 8, 4, ''],
+  ['an ink', spot, 8, 1, ''],
+  ['Lab', '[/Lab<</WhitePoint[.95 1 1.09]>>]', 8, 3, ''],
+  ['a palette', palette('ffffff', ...Array(254).fill('00c000'), '000000'), 8, 1, ''],
+  ['a palette of two colors', palette('ff0000', '0000ff'), 1, 1, ''],
+  ['a palette with white first', palette('ffffff', '0000ff'), 1, 1, ''],
+  ['a reversed range', '/DeviceGray', 8, 1, '/Decode[1 0]'],
+  ['a reversed range of bits', '/DeviceGray', 1, 1, '/Decode[1 0]'],
+])(
+  'shows the missing part of a picture in white, with %s',
+  async (_, space, bits, channels, more) => {
+    const across = bits === 1 ? 320 : 40
+    const data = noise(across * across * 10 * (bits / 8) * channels)
+    const dict = `/Subtype/Image/Width ${across}/Height ${across * 10}/BitsPerComponent ${bits}/ColorSpace ${space}${more}/Filter/FlateDecode`
+    // A smaller page reads the picture in other ways.
+    for (const width of [across, across / 2, across / 8]) {
+      const page = await drawn(tall(streamObject(dict, latin(cut(data, 0.7)))), { width })
+      const whole = await drawn(tall(streamObject(dict, latin(deflateSync(data)))), { width })
+      const row = width * 3
+      // The two ways to reduce a picture can round differently.
+      const same = (v: number, i: number) => Math.abs(v - Number(whole.data[i])) < 2
+      expect(page.data.subarray(0, row * width * 4).every(same)).toBe(true)
+      expect(page.data.subarray(row * (width * 7 + 1)).every((v) => v === 255)).toBe(true)
+      expect(page.notes.map((note) => note.kind)).toEqual([damaged])
+    }
+  },
+)
+
+it.each(['', '/Decode[1 0]'])('does not paint the missing part of a stencil %s', async (more) => {
+  const stencil = streamObject(
+    `/Subtype/Image/ImageMask true/Width 320/Height 3200${more}/Filter/FlateDecode`,
+    latin(cut(noise(128000), 0.7)),
+  )
+  const black =
+    '/Subtype/Image/Width 1/Height 1/BitsPerComponent 8/ColorSpace/DeviceGray/Mask 6 0 R'
+  const blue = (v: number, i: number) => v === (i % 3 === 2 ? 255 : 0)
+  // Also as the mask of a picture.
+  for (const [picture, extra] of [
+    [stencil, []],
+    [streamObject(black, '\0'), [stencil]],
+  ] as const)
+    for (const width of [320, 160, 40]) {
+      const { data } = await drawn(tall(picture, [...extra], '0 0 1 rg 0 0 40 400 re f 1 0 0 rg'), {
+        width,
+      })
+      const row = width * 3
+      expect(data.subarray(0, row * width * 4).every(blue)).toBe(false)
+      expect(data.subarray(row * (width * 7 + 1)).every(blue)).toBe(true)
+    }
 })
