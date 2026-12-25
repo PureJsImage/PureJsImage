@@ -84,6 +84,27 @@ describe('purejsimage cite', () => {
     })
   })
 
+  it('prints no letters that change a terminal', async () => {
+    await citeCommand([at('fans.pdf'), '--find', '17.9', '--output', at('safe.png')], signal)
+    const citation = JSON.parse(await readFile(at('safe.json'), 'utf8'))
+    citation.file.name = 'a\u202eb\u009bc'
+    await writeFile(at('safe.json'), JSON.stringify(citation))
+    const cli = resolve('src/analysis/measurements/cli.ts')
+    for (const args of [
+      ['safe.json', 'fans.pdf'],
+      ['missing\u202e.pdf', '--find', '17.9'],
+    ]) {
+      const { stdout, stderr } = spawnSync(process.execPath, [cli, 'cite', ...args], {
+        cwd: folder,
+        encoding: 'utf8',
+        timeout: 20_000,
+      })
+      expect(stdout + stderr).not.toMatch(/[\u007f-\u009f\p{Bidi_Control}]/u)
+      // It is still JSON, and the name is in it.
+      expect(JSON.stringify(JSON.parse(stdout || stderr))).toMatch(/\u202e|u202e/u)
+    }
+  })
+
   it('says how to correct a call', async () => {
     const pdf = at('fans.pdf')
     const wrong = async (message: string, ...args: string[]) =>

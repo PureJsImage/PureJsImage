@@ -1,6 +1,7 @@
 import { measurementJson } from '../analysis/measurements/request.ts'
 import { ImageError } from '../errors.ts'
 import { cliMessage, typedPath } from '../inspect/flags.ts'
+import { escaped } from './escaped.ts'
 
 type BaseName = (path: string) => string
 
@@ -26,7 +27,7 @@ export function answered(answer: object | string, args: readonly string[], basen
   // A registered measurement may successfully report MISSING_ALIGNMENT.
   if ('status' in result && 'code' in result && result.status !== 'open') exitCode = 2
   if ('exitCode' in result && typeof result.exitCode === 'number') exitCode = result.exitCode
-  return { stdout: `${json}\n`, exitCode }
+  return { stdout: `${escaped(json)}\n`, exitCode }
 }
 
 /** One line of JSON for the error output. `unknown` is the message for an error of the system. */
@@ -48,7 +49,13 @@ export function refused(
       : unknown
   // Node filesystem exceptions include absolute paths. Do not dump the exception,
   // the command line, a stack or an unbounded user-supplied string.
-  const stderr = `${JSON.stringify({ schemaVersion: 1, error: { code, message: message.slice(0, 4096) } })}\n`
+  const json = JSON.stringify({
+    schemaVersion: 1,
+    error: { code, message: message.slice(0, 4096) },
+  })
   // A step that checks a result failed, so no file was written.
-  return { stderr, exitCode: aborted ? 130 : code === 'EXPECT_FAILED' ? 3 : 1 }
+  return {
+    stderr: `${escaped(json)}\n`,
+    exitCode: aborted ? 130 : code === 'EXPECT_FAILED' ? 3 : 1,
+  }
 }
