@@ -13,7 +13,7 @@ type Lines = Awaited<ReturnType<PdfPages['text']>>['lines']
 export interface Place {
   readonly box: Area
   readonly line: string
-  /** A sign or another number stands next to the number, so it can say something else. */
+  /** A sign, brackets, another number or another unit stands there, so it can say something else. */
   readonly joined: boolean
 }
 
@@ -21,9 +21,26 @@ export interface Place {
 const joinedBefore = /(?:[-+<>≤≥~≈±] ?(?:\p{Sc} ?)?|\d[-:/*×⋅])$/u
 /** `23:12`, `23 × 10³` and `23 E+03`. */
 const joinedAfter = /^(?:[-:/*×⋅]\d| ?[x×*⋅] ?10| e[-+]?\d)/u
-/** Accounts write a loss as `(23)`, `($23)` or `$(23)`. */
-const opens = /\((?:\p{Sc} ?)?$/u
+/** Accounts write a loss as `(23)`, `($23)` or `$(23)`. A year in brackets is only a year. */
+const opens = /(?:^|[\s\p{Sc}])\((?:\p{Sc} ?)?$/u
 const closes = /^ ?\)/u
+const year = /^(?:19|20)\d\d$/u
+
+/** Units that are other ones in another case: `mW` and `MW`, `Pa` and `pA`, `Mb` and `MB`. */
+const caseCounts = /^(?:[gsthbm]|pa|[mkgt]b|[mp](?:[wvasfhjngtm]|wh|va|hz|pa|bar|bps))$/u
+const unitsIn = (text: string): readonly string[] =>
+  text.normalize('NFKC').match(/(?<=\d ?)\p{L}{1,4}(?!\p{L})/gu) ?? []
+
+function otherUnit(find: string, stored: string) {
+  const units = unitsIn(stored)
+  return unitsIn(find).some((unit) => {
+    const lower = unit.toLowerCase()
+    if (units.includes(unit) || !caseCounts.test(lower)) return false
+    // Nobody writes `mhz` to say that it is not `MHz`.
+    if (unit.length > 2 && (unit === lower || unit === unit.toUpperCase())) return false
+    return units.some((other) => other.toLowerCase() === lower)
+  })
+}
 
 /** Letters that look alike become one, in the words of the file and in what is searched. */
 const plain = (text: string) =>
@@ -73,7 +90,8 @@ export function wordsPattern(find: string) {
   return new RegExp(start + source + end, 'gu')
 }
 
-export function placesIn(lines: Lines, pattern: RegExp): Place[] {
+/** `pattern` is the one of `find`. */
+export function placesIn(lines: Lines, find: string, pattern: RegExp): Place[] {
   const words = lines.flatMap((line) => line.map((word) => ({ word, line })))
   const starts: number[] = []
   let text = ''
@@ -111,10 +129,11 @@ export function placesIn(lines: Lines, pattern: RegExp): Place[] {
       joined:
         (/^(?:\p{Sc} ?)?[.,]?\d/u.test(match[0]) &&
           (joinedBefore.test(before) ||
-            (opens.test(before) && closes.test(after)) ||
+            (opens.test(before) && closes.test(after) && !year.test(match[0])) ||
             (starts[at] === from && isGroup(at - 1)))) ||
         (/\d$/u.test(match[0]) &&
-          (joinedAfter.test(after) || (starts[end + 1] === to + 1 && isGroup(end)))),
+          (joinedAfter.test(after) || (starts[end + 1] === to + 1 && isGroup(end)))) ||
+        otherUnit(find, hit.map(({ word: [word] }) => word).join(' ')),
       box: {
         x: left,
         y: top,

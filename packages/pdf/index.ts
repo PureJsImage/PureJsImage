@@ -47,7 +47,7 @@ export interface PdfFindOptions extends PdfSize {
   readonly signal?: AbortSignal
 }
 
-/** `notes` of the answer name the places that have a sign or another number next to them. */
+/** `notes` of the answer name the places that have a sign, brackets, another number or another unit next to them. */
 export interface PdfPlace extends Omit<Place, 'joined'> {
   /** Starts at 1. */
   readonly page: number
@@ -155,10 +155,13 @@ export async function openPdf(input: FileInput, options: PdfOptions = {}) {
           const found = await text(page, { ...size, ...(signal ? { signal } : {}) })
           read++
           for (const message of found.notes) note(message, page)
-          for (const { box, line, joined } of placesIn(found.lines, pattern)) {
+          for (const { box, line, joined } of placesIn(found.lines, words, pattern)) {
             places.push({ page, box: inside(box, found), line })
             if (joined)
-              note(`a sign or another number stands next to this in ${JSON.stringify(line)}.`, page)
+              note(
+                `a sign, brackets, another number or another unit stands next to this in ${JSON.stringify(line)}.`,
+                page,
+              )
           }
         } catch (error) {
           life.during(signal)

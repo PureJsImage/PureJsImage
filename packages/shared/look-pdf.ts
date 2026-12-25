@@ -249,7 +249,7 @@ export async function findWords(call: Call, info: Inspection, pdf: Pdf): Promise
       if (!text.lines.length) silent.push(page.page)
       const notes = text.notes.join(' ')
       if (/unknown letter|character map/iu.test(notes)) unsure.push(page.page)
-      const places = placesIn(text.lines, pattern)
+      const places = placesIn(text.lines, find, pattern)
       if (places.length) onPages.add(page.page)
       total += places.length
       for (const place of places.slice(0, mostListed - found.length))
@@ -304,7 +304,7 @@ export async function findWords(call: Call, info: Inspection, pdf: Pdf): Promise
       found.some((place) => place.recognized) &&
         'These words come from text recognition of a scan and can have mistakes. Compare them with the picture.',
       found.some((place) => place.joined) &&
-        'A sign or another number stands next to this number in the file, so it can say something else. Read the stored line.',
+        'A sign, brackets, another number or another unit stands next to this number in the file, so it can say something else. Read the stored line.',
       found.some((place) => place.raised) &&
         'Exponents and footnote numbers can look like ordinary digits in the stored lines. Check numbers in the picture.',
     ]

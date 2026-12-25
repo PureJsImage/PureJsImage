@@ -142,6 +142,16 @@ test('a part of another number is not found, and a sign is told', async (t) => {
     ['$66', 'Profit -$66', 1, true],
     ['55', 'Profit $\\(55\\)', 1, true],
     ['$66', 'Profit $66', 1, false],
+    ['23.4', 'Loss \\(23.4\\)', 1, true],
+    ['23.4', 'Loss \\(23.4 dB\\)', 1, false],
+    ['2024', 'Report \\(2024\\)', 1, false],
+    ['234 567', 'Sum 1 234 567', 1, true],
+    // Another case can be another unit.
+    ['5 mW', 'Power 5 MW', 1, true],
+    ['5 mW', 'Power 5 mW', 1, false],
+    ['5 Pa', 'Current 5 pA', 1, true],
+    ['5 mhz', 'Clock 5 MHz', 1, false],
+    ['5 ml', 'Dose 5 mL', 1, false],
   ] as const) {
     const pdf = await open(t, words(stored))
     const found = await pdf.find(find)
