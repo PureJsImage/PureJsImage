@@ -1,9 +1,10 @@
 import type { Area } from '../engine/types.ts'
 import { bottomOf, middleX, middleY, rightOf } from './boxes.ts'
 import { aboutNumbers, type Cell, cellOf, isYear, type Line, linesOf, sameLine } from './cells.ts'
+import { quoted } from './choose.ts'
 import type { Placed } from './direction.ts'
 import { type Rule, styleOf } from './rules.ts'
-import type { Look, TableParts } from './table.ts'
+import type { Look, OtherName, TableParts } from './table.ts'
 import { headLineOf, isCaption, titleOf } from './title.ts'
 
 /** A cell with lines of the drawing around it. */
@@ -226,9 +227,14 @@ export function gridAt(look: Look, place: Area): TableParts | undefined {
   if (rowsInside(grid, own, [...before.toReversed(), ...after])) return
 
   const heads = headsOf(grid, own, above, below, isFull)
-  const pair = pairOf(grid, before, heads.boxes)
+  const pairs = pairsOf(grid, [...before.toReversed(), own, ...after], before.length, heads.boxes)
+  const pair = pairs?.sure ? pairs.name : undefined
   const labels = pair ? [pair] : labelsOf(grid, own, before)
   const notes: string[] = []
+  if (pairs && !pair)
+    notes.push(
+      `Names stand in two columns of these rows, and this row can belong to ${quoted(grid.cell(pairs.name)?.text ?? '')}. Look at the page.`,
+    )
   const label = labels.flatMap((box) => grid.cell(box) ?? []).filter(isShort)
   const [group] = labels
   if (group && group.bottom <= own.top + grid.near)
@@ -277,10 +283,29 @@ export function gridAt(look: Look, place: Area): TableParts | undefined {
   const beside = heads.boxes.flatMap((box) => rowOf(grid, box))
   const isCorner = (box: Box) => !!names && box.left < names.right && box.right > names.left
   const cellsIn = (boxes: readonly Box[]) => boxes.flatMap((box) => grid.cell(box) ?? [])
+  const context = sectionOf(grid, own, above, before.at(-1), isFull, heads.boxes)
+  const nameOf = (box: Box, own: string): readonly OtherName[] =>
+    cellsIn([box]).map(({ text }) => ({ text, own }))
+  const otherColumns = heads.boxes.flatMap((head) =>
+    rowOf(grid, head)
+      .filter((box) => !heads.boxes.includes(box) && !isCorner(box))
+      .flatMap((box) => nameOf(box, grid.cell(head)?.text ?? '')),
+  )
+  const otherRows = [...labels, ...(pair ? [...before, ...after] : [])].flatMap((name) => {
+    const mine = grid.cell(pair ?? name)
+    return columnOf(grid, name).flatMap((box) => {
+      const cell = grid.cell(box)
+      if (!cell || cell === mine || isOver(box) || (cell.value && !mine?.value)) return []
+      // A row with one cell names a group of rows.
+      const alone = rowOf(grid, box).every((one) => one === box || !grid.cell(one))
+      return nameOf(box, (alone ? context : mine)?.text ?? '')
+    })
+  })
   return {
     row: (pair ? [pair, own] : [...before.toReversed(), own, ...after])
       .filter((box) => box.bottom - box.top < 6 * (own.bottom - own.top))
       .flatMap((box) => grid.cell(box) ?? []),
+    rest: [],
     label,
     headings,
     title:
@@ -288,13 +313,9 @@ export function gridAt(look: Look, place: Area): TableParts | undefined {
       titleOf(look, zone, inside) ??
       caption ??
       headLineOf(look, { x: left, y: top, width: right - left, height: bottom - top }),
-    context: sectionOf(grid, own, above, before.at(-1), isFull, heads.boxes),
+    context,
     corner: cellsIn([...beside.filter(isCorner), ...column.filter(isOver)]),
-    others: cellsIn([
-      ...beside.filter((box) => !heads.boxes.includes(box) && !isCorner(box)),
-      ...column.filter((box) => !isOver(box)),
-      ...(pair ? [...before, ...after].flatMap((box) => columnOf(grid, box)) : []),
-    ]).filter((cell) => !cell.value && !label.includes(cell) && !headings.includes(cell)),
+    others: [...otherColumns, ...otherRows],
     notes,
   }
 }
@@ -330,11 +351,12 @@ const columnOf = (grid: Grid, box: Box): readonly Box[] => {
 
 /**
  * The name right before a value in a table with several pairs beside each other, such as
- * "Voltage | 230 V | Weight | 4.4 kg".
+ * "Voltage | 230 V | Weight | 4.4 kg". `at` is the place of the value in its row. It is not sure when
+ * the columns have other headings, as in "Part | Price | Tool | Cost".
  */
-function pairOf(grid: Grid, before: readonly Box[], heads: readonly Box[]): Box | undefined {
-  const [name, value, first] = before
-  if (!name || !value || !first) return
+function pairsOf(grid: Grid, row: readonly Box[], at: number, heads: readonly Box[]) {
+  const name = row[at - 1]
+  if (!name) return
   const textsOf = (box: Box) =>
     columnOf(grid, box).flatMap((one) =>
       heads.some((head) => middleOf(head) > one.top && middleOf(head) < one.bottom)
@@ -346,20 +368,23 @@ function pairOf(grid: Grid, before: readonly Box[], heads: readonly Box[]): Box 
     const different = new Set(texts.map(({ text }) => text)).size
     return texts.length > 1 && texts.length >= 0.8 * cells.length && different >= 0.7 * cells.length
   }
-  const numbers = textsOf(value)
-  if (!isWords(textsOf(name)) || !isWords(textsOf(first))) return
-  if (numbers.filter((cell) => cell.value || /\d/u.test(cell.text)).length < 0.6 * numbers.length)
-    return
+  const isNumbers = (cells: readonly Cell[]) =>
+    cells.filter(({ value, text }) => value || /\d/u.test(text)).length >= 0.6 * cells.length
+  const before = at > 2
+  const [first, value] = before ? [row[at - 3], row[at - 2]] : [row[at + 1], row[at + 2]]
+  if (!first || !value) return
+  if (!isWords(textsOf(name)) || !isWords(textsOf(first)) || !isNumbers(textsOf(value))) return
   // With headings the same ones come again, as in "Name | Price | Name | Price".
   const [head] = heads.toReversed()
-  if (!head) return name
+  if (!head) return { name, sure: true }
   const x = (box: Box) => (box.left + box.right) / 2
   const over = rowOf(grid, head)
   const textOver = (box: Box) => {
     const found = over.find(({ left, right }) => x(box) > left && x(box) < right)
     return found && grid.cell(found)?.text
   }
-  return textOver(name) && textOver(name) === textOver(first) ? name : undefined
+  const sure = !!textOver(name) && textOver(name) === textOver(first)
+  return sure || before ? { name, sure } : undefined
 }
 
 /** The cells on the left that name the row of a cell, from the group to the row itself. */

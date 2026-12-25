@@ -3,9 +3,9 @@ import { choiceOf, quoted, whereOf } from './choose.ts'
 import { clear, findPlaces, type Place, type Places, wantedTerms } from './find.ts'
 import {
   hasNotes,
-  notAround,
   notesOfDrawing,
   notesOfMatch,
+  notesOfNear,
   notesOfWords,
   notSeen,
 } from './notes.ts'
@@ -102,8 +102,9 @@ function judge(
       reason: `The file says ${quoted(best.match.text)} ${where}, which can mean something else than ${said}.`,
     }
   const terms = near === undefined ? 0 : wantedTerms(near).length
-  const missing = [...best.lacking, ...best.elsewhere]
-  const poor = missing.length > terms / 2
+  const missing = [...best.lacking, ...best.elsewhere, ...best.outside]
+  // Words in the next row or table can be the ones that were meant.
+  const poor = best.outside.length ? 2 * missing.length >= terms : 2 * missing.length > terms
   if (second && (near === undefined || poor || best.score - second.score < clear)) {
     const equal = places.filter(({ score }) => near === undefined || best.score - score < clear)
     const alike = equal.length > 1 && !poor
@@ -126,13 +127,16 @@ function judge(
     }
   }
   if (near !== undefined && (poor || best.elsewhere.length)) {
-    const [names, not] = [best.elsewhere, best.lacking].map((terms) => terms.map(quoted).join(', '))
+    const [names, not, out] = [best.elsewhere, best.lacking, best.outside].map((terms) =>
+      terms.map(quoted).join(', '),
+    )
     return {
       found: 'unclear',
       reason: [
         `${said} stands ${where}.`,
         ...(names ? [`Other rows or columns of this table have ${names} in their names.`] : []),
         ...(not ? [`Not around it: ${not}.`] : []),
+        ...(out ? [`Not in its row, headings or title: ${out}.`] : []),
       ].join(' '),
     }
   }
@@ -168,15 +172,12 @@ export async function citeValue(
   const grids = new Map<number, Grid>()
   for (const { page: number } of found.places) grids.set(number, await paper.grid(number))
   for (const place of found.places.slice(0, mostCitations)) {
-    const { page: number, match, context, lacking, elsewhere } = place
+    const { page: number, match, context } = place
     const grid = await paper.grid(number)
     const parts = context.parts.map((part) => ({ role: part.role, ...outward(part, grid) }))
     const notes = [
       ...notesOfMatch(find, match),
-      ...(lacking.length ? [`${notAround}${lacking.map(quoted).join(', ')}.`] : []),
-      ...(elsewhere.length
-        ? [`In the names of other rows or columns: ${elsewhere.map(quoted).join(', ')}.`]
-        : []),
+      ...notesOfNear(place),
       ...context.notes,
       ...(!citations.length
         ? await notesOfWords(paper, number, parts)

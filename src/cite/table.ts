@@ -39,8 +39,17 @@ export interface Look extends Grid {
   readonly space: number
 }
 
+/** A name of another row or column, with the name that this place has in the same column or line. */
+export interface OtherName {
+  readonly text: string
+  /** Empty when it has none. */
+  readonly own: string
+}
+
 export interface TableParts {
   readonly row: readonly Cell[]
+  /** Words in the same line that can belong to the row or to the values beside them. */
+  readonly rest: readonly Cell[]
   /** The cells that name the row, from the group to the row itself. */
   readonly label: readonly Cell[]
   /** From the top. */
@@ -51,7 +60,7 @@ export interface TableParts {
   /** The headings over the names of the rows. */
   readonly corner: readonly Cell[]
   /** The names of the other rows and the headings of the other columns. */
-  readonly others: readonly Cell[]
+  readonly others: readonly OtherName[]
   readonly notes: readonly string[]
 }
 
@@ -710,6 +719,7 @@ function entryAt(look: Look, place: Area): TableParts | undefined {
     const label = ledFrom(look, cells, led)
     return {
       row: [...label, own],
+      rest: [],
       label,
       headings: [],
       title: undefined,
@@ -970,16 +980,33 @@ function partsOf(table: Table, place: Area): Parts {
   const isCorner = (cell: Cell) => nameColumns.has(table.columnAt(middleX(cell)))
   // Without one clear heading the others say nothing.
   const heading = headings.length && !turned && !found.unsure ? heads.lines : []
-  const over = heading.flatMap(({ cells }) => cells).filter((cell) => !headings.includes(cell))
-  const rows = lines.slice(body).flatMap(({ cells }) => cells.filter(isCorner))
+  const over = new Set(headings.flatMap(({ words }) => words))
+  const isOwn = ({ words }: Cell) => words.some((word) => over.has(word))
+  const corner = heading.flatMap(({ cells }) => cells.filter((one) => isCorner(one) && !isOwn(one)))
+  const context = sectionOf(table, label, body)
+  const columns = heading.flatMap(({ cells }) => {
+    const own = cells.filter(isOwn).map(({ text }) => text)
+    return cells
+      .filter((cell) => !isCorner(cell) && !isOwn(cell))
+      .map(({ text }) => ({ text, own: own.join(' ') }))
+  })
+  const rows = lines.slice(body).flatMap(({ cells }) =>
+    cells.filter(isCorner).map((cell) => {
+      const column = table.columnAt(middleX(cell))
+      const name = label.find((one) => table.columnAt(middleX(one)) === column)
+      // A line with one cell names a group of rows.
+      return { text: cell.text, own: (cells.length > 1 ? name : context)?.text ?? '' }
+    }),
+  )
   return {
     row: numeric.size ? [...label, ...row] : row,
+    rest: own?.cells.filter((cell) => !cell.value && !label.includes(cell)) ?? [],
     label,
     headings,
     title: title ?? names,
-    context: sectionOf(table, label, body),
-    corner: over.filter(isCorner),
-    others: [...over.filter((cell) => !isCorner(cell)), ...rows],
+    context,
+    corner,
+    others: [...columns, ...rows],
     notes,
     guess: heads.guess,
   }

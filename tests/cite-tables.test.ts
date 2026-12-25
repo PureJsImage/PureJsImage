@@ -100,6 +100,32 @@ describe('find a value', () => {
     ['.38', '0.38', 'yes'],
     ['1234', "1'234", 'yes'],
     ['38', '$38.', 'yes'],
+    // The groups of one long number, and a year before another number.
+    ['234 567', '1 234 567', 'no'],
+    ['567', '1 234 567', 'no'],
+    ['1234567', '1 234 567', 'yes'],
+    ['1,234,567', '1 234 567', 'yes'],
+    ['1 234 567', '1234567', 'yes'],
+    ['2023', 'In 2023 100 people came', 'yes'],
+    // Losses, also with the currency or a bracket on its own.
+    ['23.4', '$ \\(23.4\\)', 'unclear'],
+    ['23.4', '\\(23.4 \\)', 'unclear'],
+    ['23.4', 'Net loss was $\\(23.4\\) million', 'unclear'],
+    ['23.4', 'a mean \\(23.4\\) was', 'yes'],
+    // The rest of a unit, a range, a mixed number or an amount.
+    ['5 m', '5 m/s', 'unclear'],
+    ['5 mg', '5 mg/L', 'unclear'],
+    ['5 kg', '5 kg/11 lb', 'yes'],
+    ['23', '23...45', 'unclear'],
+    ['45', '23...45', 'unclear'],
+    ['23', '23~45', 'unclear'],
+    ['5', '5 1/2 in', 'unclear'],
+    ['5', '5 \\275 in', 'unclear'],
+    ['5', '$5M', 'unclear'],
+    ['$5m', '$5M', 'yes'],
+    ['5 mL', '5 ml', 'yes'],
+    ['5 MB', '5 Mb', 'unclear'],
+    ['.5', 'No.5', 'no'],
   ])('looks for %s where the file says %s: %s', async (value, stored, found) => {
     const page = sheet([
       ['Loss', 72, 700],
@@ -646,6 +672,117 @@ describe('words of near that name another row or column', () => {
     expect((await find(fans, '55.5', { near: 'fan A high power' })).found).toBe('unclear')
   })
 
+  it('confirms a value for a question with more words', async () => {
+    const accounts = sheet(
+      rows(700, columns, [
+        ['In millions', '2022', '2023'],
+        ['Total revenue', '900', '950'],
+        ['Cost of revenue', '300', '310'],
+        ['Net income', '700', '812'],
+        ['IT costs', '40', '41'],
+        ['HR costs', '20', '22'],
+      ]),
+    )
+    for (const [value, near, row] of [
+      ['812', 'what is the total net income for the year 2023', 'Net income'],
+      ['310', 'total cost of revenue 2023', 'Cost of revenue'],
+      ['22', 'how much did it cost for HR in 2023', 'HR costs'],
+    ] as const) {
+      const answer = await find(accounts, value, { near })
+      expect([near, answer.found, read(answer).row]).toEqual([near, 'yes', row])
+    }
+    for (const near of ['total revenue 2023', 'net income 2022', 'cost of revenue'])
+      expect([near, (await find(accounts, '812', { near })).found]).toEqual([near, 'unclear'])
+    const people = sheet(
+      rows(700, columns, [
+        ['Country', 'Total', 'Men', 'Women'],
+        ['Norway', '9.2', '4.2', '5.2'],
+        ['Sweden', '8.3', '4.3', '4.4'],
+      ]),
+    )
+    expect((await find(people, '4.2', { near: 'total men Norway' })).found).toBe('yes')
+    expect((await find(people, '4.2', { near: 'total Norway' })).found).toBe('unclear')
+  })
+
+  it('keeps short codes whole', async () => {
+    const pumps = sheet(
+      rows(700, columns, [
+        ['Unit', 'Q1 2023', 'Q2 2023'],
+        ['Fan 1', '1.1', '2.2'],
+        ['Fan 2', '3.3', '4.4'],
+        ['Sample 1a', '5.5', '6.6'],
+        ['Sample 1b', '7.7', '8.8'],
+      ]),
+    )
+    for (const [value, near, found] of [
+      ['3.3', 'Fan 2 Q2 2023', 'unclear'],
+      ['4.4', 'Fan 2 Q2 2023', 'yes'],
+      ['7.7', 'Sample 1a', 'unclear'],
+      ['7.7', 'Sample 1b', 'yes'],
+    ] as const)
+      expect([value, near, (await find(pumps, value, { near })).found]).toEqual([
+        value,
+        near,
+        found,
+      ])
+  })
+
+  it('says when a word is close, but in another table', async () => {
+    const two = sheet(
+      [700, 580].flatMap((top, i) => [
+        [`Table ${i + 1}. Results in ${i ? 'summer' : 'winter'}`, 72, top + 24] as Written,
+        ...rows(top, columns, [
+          ['City', 'Rain', 'Snow'],
+          ['Bergen', `1.${i}`, `2.${i}`],
+          ['Tampere', `3.${i}`, `4.${i}`],
+        ]),
+      ]),
+    )
+    const answer = await find(two, '2.0', { near: 'summer Bergen snow' })
+    expect(notesOf(answer).join(' ')).toContain('not in its row, headings or title: "summer"')
+    expect(notesOf(await find(two, '2.0', { near: 'winter Bergen snow' }))).toEqual([])
+    expect((await find(two, '2.0', { near: 'summer snow' })).found).toBe('unclear')
+  })
+
+  it('reads years over drawn columns, and pairs of names from both sides', async () => {
+    const drawn = (cells: readonly (readonly string[])[]) => {
+      const [left, right, bottom] = [
+        60,
+        60 + 100 * (cells[0]?.length ?? 0),
+        716 - 20 * cells.length,
+      ]
+      return sheet(
+        rows(700, [72, 172, 272, 372], cells),
+        [
+          ...cells.map((_, i) => line(left, 716 - 20 * i, right, 716 - 20 * i)),
+          line(left, bottom, right, bottom),
+          ...Array.from({ length: (right - left) / 100 + 1 }, (_, i) =>
+            line(left + 100 * i, bottom, left + 100 * i, 716),
+          ),
+        ].join(' '),
+      )
+    }
+    const years = drawn([
+      ['Item', '2021', '2022', '2023'],
+      ['Travel', '1.1', '47.20', '3.3'],
+      ['Rent', '4.1', '5.1', '6.1'],
+    ])
+    expect((await find(years, '47.20', { near: 'Travel 2023' })).found).toBe('unclear')
+    expect((await find(years, '47.20', { near: 'Travel 2022' })).found).toBe('yes')
+    const list = (...heads: readonly string[]) =>
+      drawn([
+        heads,
+        ['Screw', '2.2', 'Gear', '5.5'],
+        ['Bolt', '3.3', 'Hammer', '6.6'],
+        ['Nut', '4.4', 'Wrench', '7.7'],
+      ])
+    const same = list('Name', 'Price', 'Name', 'Price')
+    expect((await find(same, '2.2', { near: 'gear price' })).found).toBe('unclear')
+    expect(read(await find(same, '2.2', { near: 'screw price' })).row).toBe('Screw')
+    const others = await find(list('Part', 'Price', 'Tool', 'Cost'), '5.5')
+    expect(notesOf(others).join(' ')).toContain('this row can belong to "Gear"')
+  })
+
   it('prefers the place with all words, also when its number has a sign', async () => {
     const file = sheet(
       rows(700, columns, [
@@ -672,6 +809,21 @@ describe('numbers of more than one word', () => {
     )
     expect((await find(file, '12 345')).found).toBe('no')
     expect((await find(sheet([['Output of 12 345 units', 72, 700]]), '12 345')).found).toBe('yes')
+  })
+
+  it('names a sign that stands apart from its number, and no empty cell', async () => {
+    const cells = (dash: number) =>
+      sheet([
+        ...rows(700, columns, [
+          ['Item', '2022', '2023'],
+          ['Profit', '', '23.4'],
+          ['Tax', '1.12', '2.2'],
+        ]),
+        ['-', dash, 680],
+      ])
+    const apart = 'A "-" stands before it with a gap'
+    expect(notesOf(await find(cells(284), '23.4')).join(' ')).toContain(apart)
+    expect(notesOf(await find(cells(206), '23.4')).join(' ')).not.toContain(apart)
   })
 
   it('names a small raised number behind a value', async () => {

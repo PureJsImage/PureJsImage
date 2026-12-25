@@ -1,5 +1,6 @@
 import type { Area } from '../engine/types.ts'
 import { quoted } from './choose.ts'
+import type { Place } from './find.ts'
 import type { Match } from './match.ts'
 import type { Part } from './page.ts'
 import { type Paper, unionOf } from './paper.ts'
@@ -7,10 +8,25 @@ import { type Paper, unionOf } from './paper.ts'
 /** Only the first place of an answer is looked at closely. */
 export const notSeen =
   'This page has a warning. Cite this place alone, with "near" or "page", to see whether it matters here.'
-export const notAround = 'Not found around this place: '
+const notAround = 'Not found around this place: '
+const inOthers = 'In the names of other rows or columns: '
+const outsideNames = 'Close to this place, but not in its row, headings or title: '
+
+/** What `near` does not confirm. */
+export const notesOfNear = ({ lacking, elsewhere, outside }: Place) =>
+  (
+    [
+      [notAround, lacking],
+      [inOthers, elsewhere],
+      [outsideNames, outside],
+    ] as const
+  ).flatMap(([start, words]) => (words.length ? [`${start}${words.map(quoted).join(', ')}.`] : []))
+/** The words of `near` are not in a citation, so these notes cannot be made again. */
+const isAboutSearch = (note: string) =>
+  [notAround, inOthers, outsideNames].some((start) => note.startsWith(start))
 export const notRead = (reason: string) => `The words of this page could not be read. ${reason}`
 
-export const notesOfMatch = (find: string, { likeness, text, raised }: Match) => [
+export const notesOfMatch = (find: string, { likeness, text, raised, apart }: Match) => [
   ...(likeness === 'same'
     ? []
     : [`Not an exact match for ${quoted(find)}: the file says ${quoted(text)}.`]),
@@ -18,6 +34,11 @@ export const notesOfMatch = (find: string, { likeness, text, raised }: Match) =>
     ? []
     : [
         `A small raised ${quoted(raised)} stands behind it, an exponent or a footnote mark. Look at the picture.`,
+      ]),
+  ...(apart === undefined
+    ? []
+    : [
+        `A ${quoted(apart)} stands before it with a gap. It can belong to the number or mean an empty cell. Look at the picture.`,
       ]),
 ]
 
@@ -32,9 +53,9 @@ export function compareNotes(then: readonly string[], now: readonly string[]) {
   const [before, after] = [new Set(then.map(subject)), new Set(now.map(subject))]
   const added = now.filter((note) => !before.has(subject(note)))
   const gone = then.filter((note) => note !== notSeen && !after.has(subject(note)))
-  const [lost] = gone.filter((note) => !note.startsWith(notAround))
+  const [lost] = gone.filter((note) => !isAboutSearch(note))
   // The words of a search are not in the citation, so this cannot be looked at again.
-  const [search] = gone.filter((note) => note.startsWith(notAround))
+  const [search] = gone.filter(isAboutSearch)
   return [
     ...(added.length
       ? [

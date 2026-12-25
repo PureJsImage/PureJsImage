@@ -20,6 +20,8 @@ export interface Place {
   readonly score: number
   /** Words of `near` that are not around this place. */
   readonly lacking: readonly string[]
+  /** Words of `near` that stand close to the table, or in it, and not in the names of this place. */
+  readonly outside: readonly string[]
   /** Words of `near` that name another row or column of the same table. */
   readonly elsewhere: readonly string[]
 }
@@ -46,11 +48,26 @@ interface Hit {
 }
 
 export const small: ReadonlySet<string> = new Set(
-  'a an and are as at be by for from in is it of on or the to was were what which with'.split(' '),
+  'a an and are as at be by did do does for from had has have how in is it many much of on or that the there these this those to was were what when where which with'.split(
+    ' ',
+  ),
 )
 
-/** The words of a text without marks, for a comparison. */
-export const termsOf = (text: string) => plain(text).match(/[\p{L}\p{M}]+|\d+(?:[.,]\d+)*/gu) ?? []
+/** The words of a text without marks, for a comparison. Short codes such as Q2 and 1b stay whole. */
+export const termsOf = (text: string) =>
+  plain(text).match(
+    /(?<![\p{L}\d.,])(?:\p{L}{1,2}\d{1,3}\p{L}?|\d{1,3}[a-f])(?![\p{L}\d]|[.,]\d)|[\p{L}\p{M}]+|\d+(?:[.,]\d+)*/gu,
+  ) ?? []
+
+/** The same for words of a file, where the small 2 of CO2 can be a word of its own. */
+const storedTerms = (text: string) => {
+  const terms = termsOf(text)
+  const codes = terms.flatMap((term, i) => {
+    const next = terms[i + 1] ?? ''
+    return /^\p{L}{1,2}$/u.test(term) && /^\d{1,3}$/u.test(next) ? [term + next] : []
+  })
+  return [...terms, ...codes]
+}
 
 /** Small words that stand in capitals, such as the name of row "A" or of a department "IT". */
 function namesIn(text: string): readonly string[] {
@@ -73,9 +90,13 @@ export function wantedTerms(near: string): readonly string[] {
   return main.length ? main : all
 }
 
+const isPlural = (many: string, one: string) =>
+  one.length > 2 && /\p{L}$/u.test(one) && (many === `${one}s` || many === `${one}es`)
 /** "measure" agrees with "measured", and "12" only with "12". */
 const agrees = (term: string, word: string) =>
   term === word ||
+  isPlural(term, word) ||
+  isPlural(word, term) ||
   (Math.min(term.length, word.length) > 3 &&
     !/\d/u.test(term) &&
     (word.startsWith(term) || term.startsWith(word)))
@@ -95,13 +116,16 @@ function startsAt(words: readonly Placed[], from: number, term: string) {
   return text.startsWith(term) || joined([words[from]?.text ?? '']).includes(term)
 }
 
-/** How a word of `near` stands around a place. `other`: it names another row or column. */
-type Fit = 'exact' | 'form' | 'close' | 'other' | 'none' | 'unsaid'
+/**
+ * How a word of `near` stands around a place. `other`: it names another row or column. `outside`: it is
+ * close, but not in the table or not in the names of this place.
+ */
+type Fit = 'exact' | 'form' | 'close' | 'outside' | 'other' | 'none' | 'unsaid'
 
 /** "highest" fits "High" only when no other place has the word itself. */
 function scoresOf(fits: readonly (readonly Fit[])[]) {
   const exact = fits[0]?.map((_, term) => fits.some((fit) => fit[term] === 'exact')) ?? []
-  const values = { exact: 3, form: 3, close: 1, other: 0, none: 0, unsaid: 0 }
+  const values = { exact: 3, form: 3, close: 1, outside: 1, other: 0, none: 0, unsaid: 0 }
   return fits.map((fit) =>
     fit.reduce((sum, one, term) => sum + (one === 'form' && exact[term] ? 1 : values[one]), 0),
   )
@@ -163,18 +187,22 @@ class Near {
   fits(hit: Hit, context: Context) {
     const own = new Set(hit.match.words)
     const texts = [context.row, ...context.headings, context.around]
-    const around = texts.flatMap(termsOf)
-    const others = context.others.flatMap(termsOf)
+    const around = texts.flatMap(storedTerms)
+    const rest = storedTerms(context.rest)
+    // "Total revenue" has a word of "the total net income", and "Net income" has more of them.
+    const rivals = context.others.filter(({ text, own }) => this.#count(text) > this.#count(own))
+    const others = rivals.flatMap(({ text }) => storedTerms(text))
     const [first] = wordsOf(hit)
     const small = this.#small.map((term): Fit => {
       if (context.names.some((name) => namesIn(name).includes(term))) return 'exact'
-      return context.others.some((name) => namesIn(name).includes(term)) ? 'other' : 'unsaid'
+      return rivals.some(({ text }) => namesIn(text).includes(term)) ? 'other' : 'unsaid'
     })
     const fits = this.#terms.map((term, i): Fit => {
       if (around.includes(term)) return 'exact'
       if (isAsian(term) && texts.some((text) => joined([text]).includes(term))) return 'exact'
       if (has(around, term)) return 'form'
       if (has(others, term)) return 'other'
+      if (has(rest, term)) return 'close'
       const close =
         first &&
         this.#found(hit.words)[i]?.some(
@@ -183,15 +211,26 @@ class Near {
             !own.has(hit.words.indexOf(word)) &&
             Math.abs(word.y - first.y) < nearby * first.height,
         )
-      return close ? 'close' : 'none'
+      return close ? (context.table ? 'outside' : 'close') : 'none'
     })
     return [...fits, ...small]
+  }
+
+  /** How many words of `near` a name has. */
+  #count(name: string) {
+    const terms = storedTerms(name)
+    const names = namesIn(name)
+    return (
+      this.#terms.filter((term) => has(terms, term)).length +
+      this.#small.filter((term) => names.includes(term)).length
+    )
   }
 
   /** The words with some fit. */
   #with = (fits: readonly Fit[], fit: Fit) =>
     [...this.#terms, ...this.#small].filter((_, i) => fits[i] === fit)
   lacking = (fits: readonly Fit[]) => this.#with(fits, 'none')
+  outside = (fits: readonly Fit[]) => this.#with(fits, 'outside')
   elsewhere = (fits: readonly Fit[]) => this.#with(fits, 'other')
 }
 
@@ -313,6 +352,7 @@ export async function findPlaces(
         ...place,
         score: scores[i] ?? 0,
         lacking: compare.lacking(fits),
+        outside: compare.outside(fits),
         elsewhere: compare.elsewhere(fits),
       }),
     )

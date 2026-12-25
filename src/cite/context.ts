@@ -6,7 +6,7 @@ import type { Grid, Paper } from './paper.ts'
 import type { Rgb } from './pixels.ts'
 import { sentenceAt } from './prose.ts'
 import { type Plane, rulesOf } from './rules.ts'
-import { type Look, tableAt } from './table.ts'
+import { type Look, type OtherName, tableAt } from './table.ts'
 import { captionsOf } from './title.ts'
 import { type Turn, turnedBack, turnPixels, upright, uprightSize } from './turn.ts'
 import { leadingOf, pageColumns, spaceOf } from './zone.ts'
@@ -26,12 +26,14 @@ export interface Context {
   readonly label: string
   /** The other words of the row, or the words of the sentence. */
   readonly row: string
+  /** Words in the same line that can belong to other values of it. */
+  readonly rest: string
   readonly headings: readonly string[]
   readonly around: string
   /** The names of the row and the column, each on its own. */
   readonly names: readonly string[]
   /** The names of other rows and columns of the table. */
-  readonly others: readonly string[]
+  readonly others: readonly OtherName[]
   /** In running text, a few words before and after the place. */
   readonly line: string
   readonly table: boolean
@@ -154,6 +156,7 @@ export class Surroundings {
         notes: [],
         label: '',
         row: sentence ? others(sentence) : '',
+        rest: '',
         headings: [],
         around: '',
         names: [],
@@ -181,10 +184,11 @@ export class Surroundings {
       notes,
       label: label.map(({ text }) => text).join(' '),
       row: [...label, ...row].map(others).join(' '),
+      rest: table.rest.map(others).join(' '),
       headings: headings.map(({ text }) => text),
       around: [title, context, ...corner].flatMap((cell) => cell?.text ?? []).join(' '),
       names: [...label, ...headings].map(({ text }) => text),
-      others: table.others.map(({ text }) => text),
+      others: table.others,
       line: '',
       table: true,
     }
