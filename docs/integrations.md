@@ -348,7 +348,13 @@ npm run release:stage
 ```
 
 This stages everything that `npm run release:status` lists, also the core. It asks for no one-time password. The approval on
-npmjs.com does. Then allow the workflow for each package that does not have it yet. `npm trust` asks for the second factor once
+npmjs.com does.
+
+If npm refuses a package, the command and the workflow still stage the others, list the refused ones at the end and fail.
+Then fix the reason and run the same command again: it leaves out versions that are approved, and npm refuses those that still
+wait, which changes nothing.
+
+Then allow the workflow for each package that does not have it yet. `npm trust` asks for the second factor once
 and can skip it for five minutes:
 
 ```sh

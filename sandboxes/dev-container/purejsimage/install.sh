@@ -4,11 +4,15 @@
 #   sh /usr/local/share/purejsimage/install.sh --project .
 set -eu
 folder=$(cd "$(dirname "$0")" && pwd)
-mkdir -p /usr/local/share/purejsimage
-cp "$folder/purejsimage.sh" /usr/local/share/purejsimage/install.sh
-chmod 755 /usr/local/share/purejsimage /usr/local/share/purejsimage/install.sh
+later=/usr/local/share/purejsimage/install.sh
+mkdir -p "${later%/*}"
 if [ -n "${INTEGRITY:-}" ]; then
   sh "$folder/purejsimage.sh" --version "$VERSION" --integrity "$INTEGRITY"
+  # The copy must link this version, too. The line above has checked both values.
+  sed -e "s|^version=.*|version=$VERSION|" -e "s|^integrity=.*|integrity=$INTEGRITY|" \
+    "$folder/purejsimage.sh" >"$later"
 else
   sh "$folder/purejsimage.sh" --version "$VERSION"
+  cp "$folder/purejsimage.sh" "$later"
 fi
+chmod 755 "${later%/*}" "$later"

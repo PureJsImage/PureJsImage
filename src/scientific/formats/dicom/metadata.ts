@@ -9,6 +9,7 @@ import {
 } from './elements.ts'
 import type { DicomFileMetaInformation } from './file-meta.ts'
 import {
+  type DicomFunctionalGroupValues,
   type DicomImageOrientationPatient,
   type DicomImagePositionPatient,
   type DicomPixelSpacingMm,
@@ -134,6 +135,22 @@ export const dicomIdentity = (fileMeta: DicomFileMetaInformation, dataset: Dicom
   return { sopClassUid, sopInstanceUid }
 }
 
+/**
+ * Whether a value can be below 0 after the rescale. The first value of a VOI LUT has a sign then,
+ * whatever the stored numbers have (PS3.3 C.11.2.1.1).
+ */
+const valuesBelowZero = (
+  { bitsStored, pixelRepresentation }: DicomPixelDescription,
+  { slope, intercept }: Pick<DicomStoredValueTransform, 'slope' | 'intercept'> = {
+    slope: 1,
+    intercept: 0,
+  },
+): boolean => {
+  const smallest = pixelRepresentation === 'signed' ? -(2 ** (bitsStored - 1)) : 0
+  const largest = smallest + 2 ** bitsStored - 1
+  return Math.min(slope * smallest, slope * largest) + intercept < 0
+}
+
 export const createDicomTechnicalMetadata = (
   fileMeta: DicomFileMetaInformation,
   dataset: DicomDataset,
@@ -147,9 +164,8 @@ export const createDicomTechnicalMetadata = (
     'Frame of Reference UID',
   )
   const pixelPadding = dicomPixelPadding(dataset, pixels)
-  const signed = pixels.pixelRepresentation === 'signed'
-  const shared = parseDicomSharedFunctionalGroup(dataset, signed)
-  const perFrame = parseDicomPerFrameFunctionalGroups(dataset, pixels.numberOfFrames, signed)
+  const shared = parseDicomSharedFunctionalGroup(dataset)
+  const perFrame = parseDicomPerFrameFunctionalGroups(dataset, pixels.numberOfFrames)
   const top = parseDicomStoredValueTransform(dataset.elements)
   const storedValueTransform = resolveDicomHomogeneousValue(
     top,
@@ -157,11 +173,22 @@ export const createDicomTechnicalMetadata = (
     perFrame.map((group) => group.storedValueTransform),
     dicomStoredValueTransformsEqual,
   )
+  const modalityLut =
+    collectDicomElements(dataset.elements, dicomTag.modalityLutSequence).length > 0
   // PS3.3 C.7.6.16: a frame overrides the shared group, which overrides the top level.
-  const voiOfAll = shared?.voi ?? parseDicomVoi(dataset.elements, signed)
-  const voi = perFrame.length
-    ? commonDicomVoi(perFrame.map((group) => group.voi ?? voiOfAll))
-    : [voiOfAll]
+  const common = shared?.storedValueTransform ?? top
+  const read = (elements: readonly DicomElement[] | undefined, signed: boolean) =>
+    elements && parseDicomVoi(elements, signed)
+  /** What all frames share, for values that are never below 0 and for others. */
+  const voiOfAll = [false, true].map(
+    (signed) => read(shared?.voiElements, signed) ?? read(dataset.elements, signed),
+  )
+  const voiOf = (group: DicomFunctionalGroupValues) => {
+    // A Modality LUT gives no value below 0.
+    const signed = !modalityLut && valuesBelowZero(pixels, group.storedValueTransform ?? common)
+    return read(group.voiElements, signed) ?? voiOfAll[Number(signed)]
+  }
+  const voi = perFrame.length ? commonDicomVoi(perFrame.map(voiOf)) : [voiOf({})]
   const pixelSpacingTopLevel = parseDicomPixelSpacing(dataset.elements)
   const pixelSpacingShared = shared?.pixelSpacingMm
   const pixelSpacingPerFrame = perFrame.map((group) => group.pixelSpacingMm)
@@ -228,16 +255,15 @@ export const createDicomTechnicalMetadata = (
     ...(orientation === undefined ? {} : { imageOrientationPatient: orientation }),
     ...(frameOfReferenceUid === undefined ? {} : { frameOfReferenceUid }),
   })
-  const modalityLut =
-    collectDicomElements(dataset.elements, dicomTag.modalityLutSequence).length > 0
   const valueTable =
     modalityLut || datasetContainsTag(dataset.elements, dicomTag.realWorldValueMappingSequence)
-  // A frame overrides the shared rule, which overrides the rule at the top level.
-  const common = shared?.storedValueTransform ?? top
   const transforms =
     storedValueTransform.status === 'conflict' && perFrame.length
       ? perFrame.map((group) => group.storedValueTransform ?? common)
       : [common ?? transform]
-  const modalityTable = parseDicomModalityTable(dataset.elements, signed)
+  const modalityTable = parseDicomModalityTable(
+    dataset.elements,
+    pixels.pixelRepresentation === 'signed',
+  )
   return { technical, pixelPadding, modalityLut, modalityTable, valueTable, transforms, voi }
 }

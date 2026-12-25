@@ -87,7 +87,13 @@ jobs:
 
       - name: Stage each package
         run: |
+          refused=
           for tarball in ./release/*.tgz; do
-            npm stage publish "$tarball" --access public --ignore-scripts
+            npm stage publish "$tarball" --access public --ignore-scripts || refused="$refused ${tarball##*/}"
           done
           echo 'Approve them at npmjs.com under Staged Packages.' >> "$GITHUB_STEP_SUMMARY"
+          if [ -n "$refused" ]; then
+            echo "npm did not take$refused." >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::npm did not take$refused"
+            exit 1
+          fi

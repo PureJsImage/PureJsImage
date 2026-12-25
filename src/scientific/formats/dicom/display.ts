@@ -30,7 +30,7 @@ export function dicomWindows(
   }
 }
 
-/** What the file says about how it is shown. RGB needs nothing. */
+/** What the file says about how it is shown. */
 export function dicomDisplay(
   { elements }: DicomDataset,
   pixels: DicomPixelDescription,
@@ -40,7 +40,14 @@ export function dicomDisplay(
     modalityTable,
   }: Pick<ReturnType<typeof createDicomTechnicalMetadata>, 'modalityLut' | 'modalityTable' | 'voi'>,
 ): SampleDisplay | undefined {
-  const { photometricInterpretation } = pixels
+  const { photometricInterpretation, samplesPerPixel, bitsAllocated, bitsStored } = pixels
+  if (samplesPerPixel === 3) {
+    // Often 12 bits in 16. White is then 4095.
+    const white = 2 ** bitsStored - 1
+    return bitsAllocated === 16 && bitsStored < 16
+      ? { ranges: Array.from({ length: 3 }, () => [0, white] as const) }
+      : undefined
+  }
   if (photometricInterpretation === 'PALETTE COLOR') {
     const colorTable = dicomColorTable(elements)
     return colorTable

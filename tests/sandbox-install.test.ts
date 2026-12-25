@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { existsSync, globSync, readFileSync, statSync } from 'node:fs'
-import { chmod, mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
+import { existsSync, globSync, readFileSync, realpathSync, statSync } from 'node:fs'
+import { chmod, cp, mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { delimiter, dirname, join, resolve } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -32,7 +32,13 @@ const onPath = (tool: string) =>
     .find((path) => existsSync(path)) ?? ''
 
 /** Run a command without a network. HOME and npm see only the temporary folder. */
-function run(command: string, args: readonly string[], path = systemPath, cwd = root) {
+function run(
+  command: string,
+  args: readonly string[],
+  path = systemPath,
+  cwd = root,
+  env: Readonly<Record<string, string>> = {},
+) {
   const { status, stdout, stderr } = spawnSync(command, args, {
     cwd,
     encoding: 'utf8',
@@ -44,13 +50,15 @@ function run(command: string, args: readonly string[], path = systemPath, cwd = 
       npm_config_offline: 'true',
       npm_config_prefix: file('npm-global'),
       npm_config_update_notifier: 'false',
+      ...env,
     },
   })
   return { status, stdout, stderr }
 }
 const install = (...args: string[]) => run('sh', [script, ...args])
-const pinned = (...args: string[]) =>
-  install('--tarball', tarball, '--integrity', sha512(tarball), '--prefix', file('all'), ...args)
+const from = (path: string, ...args: string[]) =>
+  install('--tarball', path, '--integrity', sha512(path), ...args)
+const pinned = (...args: string[]) => from(tarball, '--prefix', file('all'), ...args)
 
 // A small package with the layout of the real one. sandboxes.yml installs the real one.
 const cli = `#!/usr/bin/env node
@@ -122,6 +130,88 @@ describe.skipIf(process.platform === 'win32')('sandboxes/install.sh', () => {
     expect(after.stderr).toContain('npm install or npm ci')
   })
 
+  it('links a project to the version that it installed last', async () => {
+    const app = file('app')
+    await write(join(app, 'package.json'), '{"private":true}')
+    // The package before it, with a file that the new one does not have.
+    const text = readFileSync(file('package/package.json'), 'utf8')
+    await cp(file('package'), file('before/package'), { recursive: true })
+    await write(file('before/package/package.json'), text.replace('9.8.7', '9.8.6'))
+    await write(file('before/package/OLD.md'), '')
+    await write(
+      file('before/package/dist/analysis/measurements/cli.js'),
+      cli.replace('9.8.7', '9.8.6'),
+    )
+    const before = file('before.tgz')
+    run('tar', ['-czf', before, '-C', file('before'), 'package'])
+    const old = from(before, '--prefix', file('older'), '--project', app)
+    expect(old.stdout).toContain(`Project: ${app} imports version 9.8.6`)
+    expect(existsSync(join(app, 'node_modules/purejsimage/OLD.md'))).toBe(true)
+
+    const check = ['--check', '--version', '9.8.7', '--prefix', file('all'), '--project', app]
+    expect(pinned().status).toBe(0)
+    const differs = install(...check)
+    expect(differs).toMatchObject({ status: 1 })
+    expect(differs.stderr).toContain('imports version 9.8.6, and the command is version 9.8.7')
+
+    expect(pinned('--project', app).stdout).toContain(`Project: ${app} imports version 9.8.7`)
+    expect(existsSync(join(app, 'node_modules/purejsimage/OLD.md'))).toBe(false)
+    expect(realpathSync(join(app, 'node_modules/.bin/purejsimage'))).toContain(file('all'))
+    expect(install(...check).status).toBe(0)
+
+    // A project that lists the package keeps its own version.
+    await rm(join(app, 'node_modules'), { recursive: true })
+    await cp(file('before/package'), join(app, 'node_modules/purejsimage'), { recursive: true })
+    const own = pinned('--project', app)
+    expect(own).toMatchObject({ status: 1 })
+    await write(join(app, 'package.json'), '{"dependencies":{"purejsimage":"9.8.6"}}')
+    expect(pinned('--project', app)).toMatchObject({
+      status: 0,
+      stdout: expect.stringContaining(`Project: ${app} imports version 9.8.6`),
+    })
+    // npm can put it into the folder of the workspace above.
+    await write(join(app, 'part/package.json'), '{"dependencies":{"purejsimage":"9.8.6"}}')
+    const part = pinned('--project', join(app, 'part'))
+    expect(part).toMatchObject({ status: 0 })
+    expect(part.stdout).toContain('imports version 9.8.6')
+  })
+
+  it('replaces a global link that leads nowhere', async () => {
+    const global = file('npm-global/bin/purejsimage')
+    await rm(global, { force: true })
+    await symlink(file('gone'), global)
+    const { status, stderr } = pinned()
+    expect(status).toBe(0)
+    expect(stderr).not.toContain('npx')
+    expect(realpathSync(global)).toBe(realpathSync(file('all/bin/purejsimage')))
+  })
+
+  it('links one version from the Dev Container Feature, also later', async () => {
+    const app = file('container')
+    await write(join(app, 'package.json'), '{"private":true}')
+    // The Feature runs as root and writes to /usr/local/share.
+    const source = 'sandboxes/dev-container/purejsimage'
+    await cp(source, file('feature'), { recursive: true })
+    const own = readFileSync(`${source}/install.sh`, 'utf8').replaceAll('/usr/local', file('local'))
+    await write(file('feature/install.sh'), own)
+    expect(pinned().status).toBe(0)
+    const path = [file('all/bin'), systemPath].join(delimiter)
+    const chosen = { VERSION: '9.8.7', INTEGRITY: sha512(tarball) }
+    expect(run('sh', [file('feature/install.sh')], path, root, chosen)).toMatchObject({ status: 0 })
+    const later = file('local/share/purejsimage/install.sh')
+    const linked = run('sh', [later, '--project', app], path)
+    expect(linked).toMatchObject({ status: 0 })
+    expect(linked.stdout).toContain(`Project: ${app} imports version 9.8.7`)
+    expect(run('sh', [later, '--help']).stdout).toContain('Install purejsimage 9.8.7')
+  })
+
+  it('works in a shell with CDPATH', () => {
+    const args = [script, '--tarball', tarball, '--integrity', sha512(tarball), '--prefix', 'all']
+    const { status, stdout } = run('sh', args, systemPath, root, { CDPATH: root })
+    expect(status).toBe(0)
+    expect(stdout).toContain('/all/bin/purejsimage, version 9.8.7')
+  })
+
   it('stops before it installs something that is not pinned', () => {
     const target = ['--prefix', file('other')]
     const wrong = install('--tarball', tarball, ...target)
@@ -172,4 +262,45 @@ describe('files for sandbox hosts', () => {
     )
     expect(options.version.default).toBe(version)
   })
+
+  it.skipIf(process.platform === 'win32')(
+    'get the next version, but no sentence changes',
+    async () => {
+      const folder = await mkdtemp(join(tmpdir(), 'purejsimage-pin-'))
+      try {
+        for (const path of ['sandboxes', 'scripts/pin-sandboxes.ts', 'docs/offline-install.md'])
+          await cp(path, join(folder, path), { recursive: true })
+        const guide = join(folder, 'docs/offline-install.md')
+        const sentence = 'This needs version 0.31.0 or newer.'
+        expect(readFileSync(guide, 'utf8')).toContain(sentence)
+        for (const [version, letter] of [
+          ['0.31.0', 'A'],
+          ['0.32.0', 'B'],
+        ] as const) {
+          const npm = join(folder, 'bin/npm')
+          const hash = `${letter.repeat(86)}==`
+          await write(npm, `#!/bin/sh\necho sha512-${hash}\n`)
+          await chmod(npm, 0o755)
+          const { status } = spawnSync(process.execPath, ['scripts/pin-sandboxes.ts', version], {
+            cwd: folder,
+            env: { PATH: [join(folder, 'bin'), systemPath].join(delimiter) },
+          })
+          expect(status).toBe(0)
+          const text = readFileSync(guide, 'utf8')
+          expect(text).toContain(sentence)
+          expect(text).toContain(`npm pack purejsimage@${version}`)
+          expect(text).toContain(`./purejsimage-${version}.tgz`)
+          const read = (path: string) => readFileSync(join(folder, 'sandboxes', path), 'utf8')
+          expect(read('install.sh')).toContain(`\nversion=${version}\nintegrity=sha512-${hash}\n`)
+          const feature = read('dev-container/purejsimage/devcontainer-feature.json')
+          expect(feature).toContain(`"default": "${version}"`)
+          const all = globSync('sandboxes/**/*.{sh,ts,yml,json}', { cwd: folder })
+          for (const path of all)
+            expect(readFileSync(join(folder, path), 'utf8')).not.toContain('0.30.0')
+        }
+      } finally {
+        await rm(folder, { recursive: true, force: true })
+      }
+    },
+  )
 })

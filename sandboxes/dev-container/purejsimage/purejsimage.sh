@@ -2,6 +2,8 @@
 # Put the purejsimage command and library into a sandbox image or dev container, so that they work
 # later without a network. Guide: https://purejsimage.com/guides/offline-install/
 set -eu
+# With CDPATH, cd prints the folder, and "$(cd ... && pwd)" has two lines.
+unset CDPATH
 
 # The release on npm and its hash. After a release, run: node scripts/pin-sandboxes.ts VERSION
 version=0.30.0
@@ -134,10 +136,25 @@ imports() { # MODULE FOLDER
     if ((await inspect(process.argv[2])).status !== "open") throw new Error("inspect failed")
   ' "$1" "$work/two.png") >"$work/log" 2>&1
 }
+# A project that lists purejsimage in its package.json has its own version.
+lists_it() {
+  [ -f "$project/package.json" ] && node -e '
+    const project = JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8"))
+    const lists = ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"]
+    process.exit(lists.some((list) => project[list]?.purejsimage) ? 0 : 1)
+  ' "$project/package.json"
+}
 verify_project() {
   imports purejsimage "$project" ||
     fail "Code in $project cannot import purejsimage. If its package.json lists purejsimage, run npm ci --ignore-scripts there. Otherwise run install.sh --project $project again after each npm install or npm ci, because they remove the links."
-  echo "Project: $project imports version $(field "$project/node_modules/purejsimage/package.json" version)"
+  found=$(cd "$project" && node --input-type=module -e '
+    import { readFileSync } from "node:fs"
+    const path = new URL("../package.json", import.meta.resolve("purejsimage"))
+    console.log(JSON.parse(readFileSync(path, "utf8")).version)
+  ')
+  [ "$found" = "$version" ] || lists_it ||
+    fail "Code in $project imports version $found, and the command is version $version. Delete $project/node_modules/purejsimage and run install.sh --project $project again."
+  echo "Project: $project imports version $found"
 }
 
 # The guide of the package says "npx purejsimage". Without a network, npx looks for the command in
@@ -145,8 +162,9 @@ verify_project() {
 verify_npx() {
   command -v npm >/dev/null 2>&1 || return 0
   global=$(npm prefix --global)/bin
+  # -f also replaces a link of an earlier install that leads nowhere now.
   [ -n "$check" ] || [ -e "$global/purejsimage" ] || [ ! -w "$global" ] ||
-    ln -s "$prefix/bin/purejsimage" "$global/purejsimage"
+    ln -sfn "$prefix/bin/purejsimage" "$global/purejsimage" || :
   [ -e "$global/purejsimage" ] || [ -e "$project/node_modules/.bin/purejsimage" ] ||
     note "npx purejsimage needs a network here. Use purejsimage without npx."
 }
@@ -208,11 +226,7 @@ verify "$prefix/bin/purejsimage"
 if [ -n "$project" ]; then
   link=$project/node_modules/purejsimage
   owner=$(owner_of "$project")
-  if [ -f "$project/package.json" ] && node -e '
-    const project = JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8"))
-    const lists = ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"]
-    process.exit(lists.some((list) => project[list]?.purejsimage) ? 0 : 1)
-  ' "$project/package.json"; then
+  if lists_it; then
     echo "$project/package.json lists purejsimage, so its own version counts."
   elif [ ! -e "$link" ] || [ -L "$link/package.json" ]; then
     # A link to the whole folder would add an entry to package-lock.json at the next npm install.
@@ -222,6 +236,11 @@ if [ -n "$project" ]; then
         [ -z "$root" ] || chown "$owner" "$folder"
       }
     done
+    # Links of an earlier install can lead to another folder with another version.
+    [ "$link/package.json" -ef "$lib/package.json" ] ||
+      for to in "$link"/* "$project/node_modules/.bin/purejsimage"; do
+        [ ! -L "$to" ] || rm "$to"
+      done
     for file in "$lib"/* "$prefix/bin/purejsimage"; do
       to=$link/${file##*/}
       [ "$file" != "$prefix/bin/purejsimage" ] || to=$project/node_modules/.bin/purejsimage

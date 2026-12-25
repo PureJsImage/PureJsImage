@@ -81,7 +81,7 @@ interface TableTags {
   readonly segmented?: number
 }
 
-/** Read a table. Nothing when it is missing or damaged. `signed` is about the numbers it takes. */
+/** Read a table. Nothing when it is missing or damaged. `signed`: the numbers it takes can be below 0. */
 export function dicomLookupTable(
   elements: readonly DicomElement[],
   { descriptor, data, segmented }: TableTags,
@@ -148,8 +148,8 @@ export function dicomColorTable(elements: readonly DicomElement[]): ColorTable |
   if (!red) return
   const { first, entries } = red
   const colors = new Uint8Array(3 * entries.length)
-  // One table with 16 bits says that all of them have 16.
-  const wide = tables.some((table) => table && table.highest > 255)
+  // Some files state 16 bits and write 8. Real 16-bit colors have an entry above 255.
+  const wide = tables.some((table) => table?.entries.some((entry) => entry > 255))
   for (const [channel, table] of tables.entries()) {
     if (table?.first !== first || table.entries.length !== entries.length) return
     for (let i = 0; i < entries.length; i++) {
