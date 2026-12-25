@@ -4,6 +4,11 @@ All notable changes to PureJsImage are documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- `openGainMapImage` and `inspectGainMapImage` accept HDR photos from the Pixel 10. These photos declare a primary image size
+  that is too small, and round their ISO 21496-1 gain values to 1/4096.
+
 ## [0.31.0] - 2026-12-24
 
 ### Added

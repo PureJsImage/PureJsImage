@@ -149,9 +149,9 @@ explicit HDR opening. Ordinary SDR decode remains available.
 The JPEG adapter performs bounded marker inspection, standard and extended XMP assembly, a small
 RDF/XML subset parse, GContainer directory resolution, MPF image enumeration, and ISO 21496-1
 metadata parsing. A valid adjacent MPF relationship uses declared ranges plus SOI and EOI boundary
-reads. A compatibility case accepts a primary size over-declared by at most 65,535 bytes only when
-an independent entropy-aware EOI scan ends exactly at the first secondary offset. Under-declarations,
-larger differences, and every other contradictory primary range fail.
+reads. A compatibility case accepts an under-declared primary size, or one over-declared by at most
+65,535 bytes, only when an independent entropy-aware EOI scan ends exactly at the first secondary
+offset. Larger over-declarations and every other contradictory primary range fail.
 The adapter returns source ranges and normalized metadata without entropy-decoding either child.
 
 ### AVIF
@@ -164,8 +164,8 @@ default output policy.
 
 Valid ISO 21496-1 metadata wins over Ultra HDR XMP. A valid lower-priority XMP representation is
 retained for inspection and compatibility checks. If valid representations select different child
-images, dimensions, base direction, or materially different gain parameters, explicit HDR opening
-fails. An invalid preferred representation does not silently fall through. Cheap inspection reports
+images, dimensions, base direction, or gain parameters that differ by more than 1/4096, explicit HDR
+opening fails. An invalid preferred representation does not silently fall through. Cheap inspection reports
 the stable failure while ordinary SDR decode remains usable.
 
 ## 9. JPEG metadata bounds

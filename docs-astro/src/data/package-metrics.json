@@ -187,7 +187,7 @@
   "package": {
     "name": "purejsimage",
     "version": "0.31.0",
-    "unpackedPackageBytes": 23662633,
+    "unpackedPackageBytes": 23663082,
     "productionPackageCount": 1
   },
   "schemaVersion": 3,
@@ -1616,13 +1616,13 @@
         "packageExports": ["purejsimage/hdr"],
         "sourceEntries": ["./src/hdr/index.ts"]
       },
-      "gzipBytes": 271153,
+      "gzipBytes": 271143,
       "id": "hdr",
       "implementation": "pure-javascript",
-      "minifiedJsBytes": 715307,
+      "minifiedJsBytes": 715208,
       "name": "HDR Surgery",
       "recordedBaselineMinifiedBytes": 580322,
-      "brotliBytes": 225555
+      "brotliBytes": 225528
     },
     {
       "category": "purejsimage-entry",
@@ -1631,13 +1631,13 @@
         "packageExports": ["purejsimage/jpegxl"],
         "sourceEntries": ["./src/jpegxl.ts"]
       },
-      "gzipBytes": 265049,
+      "gzipBytes": 265047,
       "id": "jpegxl-specialized",
       "implementation": "pure-javascript",
-      "minifiedJsBytes": 773666,
+      "minifiedJsBytes": 773638,
       "name": "JPEG XL specialized APIs",
       "recordedBaselineMinifiedBytes": 255489,
-      "brotliBytes": 213274
+      "brotliBytes": 213143
     },
     {
       "category": "purejsimage-entry",

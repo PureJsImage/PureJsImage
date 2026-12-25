@@ -133,6 +133,15 @@ describe('gain-map metadata', () => {
     expect(() => metadata(overrides)).toThrow()
   })
 
+  it('accepts XMP decimals next to ISO values rounded to 1/4096', () => {
+    const rounded = metadata({
+      maximum: 9466 / 4096,
+      capacityMaximum: 9466 / 4096,
+      ultraHdrLexical: { maximum: ['2.3109579'], capacityMaximum: '2.3109579' },
+    })
+    expect(rounded.maximum[0]).toBe(9466 / 4096)
+  })
+
   it('rejects exact ISO values that conflict with normalized metadata', () => {
     const valid = metadata({
       exactIso: {

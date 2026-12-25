@@ -122,15 +122,17 @@ The explicit HDR entry supports these relationships:
 | AVIF | ISO 21496-1 `tmap` relationship | SDR or HDR | 1 or 3 |
 
 Valid ISO metadata takes precedence when both JPEG representations are present. PureJsImage also
-checks the lower-priority Ultra HDR metadata. A conflicting relationship fails the explicit HDR
-open operation. The regular JPEG decoder can still return the primary SDR image.
+checks the lower-priority Ultra HDR metadata. Values may differ by up to 1/4096, because Pixel 10
+photos round the ISO values. A larger difference fails the explicit HDR open operation. The regular
+JPEG decoder can still return the primary SDR image.
 
 `inspectGainMapImage()` is the cheap JPEG probe. It reports `valid`, `not-present`, `unsupported`,
 or `invalid` without decoding entropy-coded pixels. On a valid MPF file with adjacent images, it
 uses the declared ranges and reads only headers and boundary bytes. A malformed legacy range may
-require a bounded JPEG boundary scan. The only size-mismatch compatibility case is a primary
-over-declaration of at most 65,535 bytes whose independently scanned EOI lands exactly on the first
-secondary offset. Under-declarations and other contradictions fail.
+require a JPEG boundary scan. A wrong primary size is accepted only when the scanned end of the
+primary lands exactly on the first secondary offset. Pixel 10 photos declare a size that is too
+small. Some Apple files declare one that is too large, which is accepted up to 65,535 bytes. Other
+contradictions fail.
 
 JPEG input and output require an SDR base rendition. The probe reports a structurally valid HDR-base
 JPEG as unsupported. Opening, assembly, streaming writes, transformed encoding, and conversion from
