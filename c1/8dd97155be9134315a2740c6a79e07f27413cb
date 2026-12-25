@@ -1,0 +1,21 @@
+docs/architecture/cite-and-agents.md
+  s_aa06af2361168f::t_71343dc5633bc8 143-144
+docs/cite.md
+  s_aa06af2361168f::t_af5aec2bfa34d4 63-65
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c18dd97155be9134315a2740c6a79e07f27413cb",
+  "prompts": {},
+  "sessions": {
+    "s_aa06af2361168f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "890c9e25-1dd2-43d9-84cc-6d850ad8c09b",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
