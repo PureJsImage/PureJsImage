@@ -4,10 +4,12 @@ import { join } from 'node:path'
 import sharp from 'sharp'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { openView, type PositionFormula, type ViewPicture } from '../src/index.ts'
+import { openPdfPages } from '../src/pdf-pages/index.ts'
 import { encodeGsf } from '../src/scientific/formats/gsf.ts'
 import { viewCommand } from '../src/view/cli.ts'
 import { createNetCdfClassicFixture } from './helpers/netcdf-classic-fixture.ts'
 import { twoPages } from './helpers/pdf.ts'
+import { pageFile } from './helpers/pdf-page.ts'
 import { counted, npy, tiff } from './support/programs/files.ts'
 
 type Rgb = readonly [number, number, number]
@@ -470,6 +472,15 @@ describe('openView', () => {
       /is 3 parts, about [\d,]+ tokens. The limit is 2. Use "zoom"/u,
     )
     await view.close()
+  })
+
+  it('takes the same limits as the PDF page that it shows', async () => {
+    const limits = { maxPageSteps: 2_000_000_000, maxWorkingBytes: 512 * 2 ** 20 }
+    const paper = await openPdfPages(pageFile('10 10 80 80 re f'), { limits })
+    const view = await openView(await paper.draw(1), { limits })
+    expect([view.width, view.height]).toEqual([100, 100])
+    await view.close()
+    paper.close()
   })
 
   it('says what to do with an unknown model and with wrong options', async () => {
