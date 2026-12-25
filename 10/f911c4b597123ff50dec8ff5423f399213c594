@@ -1,0 +1,73 @@
+CHANGELOG.md
+  s_aa06af2361168f::t_1545cffc30f62b 7-8,3372-3373
+CITATION.cff
+  s_aa06af2361168f::t_dd403642aa21f2 10,36
+README.md
+  s_aa06af2361168f::t_8e0c579498bdb3 109
+benchmark/generated/package-metrics.json
+  s_aa06af2361168f::t_81c3b04f4b4580 189-190,1520,1739,1745,1760,1775,1799,1805,1814,1820,1829,1835
+codemeta.json
+  s_aa06af2361168f::t_9692706f34e4ea 32-33,38,41
+docs-astro/public/docs/v/0.30.0/api.md
+  s_aa06af2361168f::t_6e90d21de3c8e9 1-5719
+docs-astro/public/docs/v/0.30.0/index.json
+  s_aa06af2361168f::t_91639d5319398c 1
+docs-astro/src/data/agent-benchmark.ts
+  s_aa06af2361168f::t_b3a18663867b90 208
+docs-astro/src/data/docs/catalog.ts
+  s_aa06af2361168f::t_88ca5d2dcd5025 106
+docs-astro/src/data/docs/domains.ts
+  s_aa06af2361168f::t_879179897a444d 154
+docs-astro/src/data/docs/previous-versions.json
+  s_aa06af2361168f::t_9e75d794bb7ecc 37-40
+docs-astro/src/data/docs/start.ts
+  s_aa06af2361168f::t_aac692eb23ac6c 717
+docs-astro/src/data/documentation-data.json
+  s_aa06af2361168f::t_ce2523e548f1e9 241,251,254
+docs-astro/src/data/llms-full.txt
+  s_aa06af2361168f::t_405e7f424d6a2d 104,1106
+docs-astro/src/data/llms.txt
+  s_aa06af2361168f::t_f0ba7d60cbe82d 34
+docs-astro/src/data/package-metrics.json
+  s_aa06af2361168f::t_9d7ab1abada31c 189-190,1520,1739,1745,1760,1775,1799,1805,1814,1820,1829,1835
+docs-astro/src/pages/api.astro
+  s_aa06af2361168f::t_93c0a38fd6cd37 581
+docs-astro/src/pages/cite.astro
+  s_aa06af2361168f::t_51c372bccd9f68 226,253
+docs/cite-tool.md
+  s_aa06af2361168f::t_02466565e0fad0 9
+docs/cite.md
+  s_aa06af2361168f::t_49f5b8cbb661e6 15
+docs/image-inspector.md
+  s_aa06af2361168f::t_5e0a9b69c2961e 131
+docs/offline-install.md
+  s_aa06af2361168f::t_b1e18fb227266e 39
+docs/performance-and-size.md
+  s_aa06af2361168f::t_25eef8d24eb261 62,70,85,89
+examples/jpeg-upload/package.json
+  s_aa06af2361168f::t_29c5c695010d40 10
+package-lock.json
+  s_aa06af2361168f::t_531d985cef0020 3,9
+package.json
+  s_aa06af2361168f::t_d84c528af9898b 3
+src/analysis/measurements/build-id.generated.ts
+  s_aa06af2361168f::t_1ee5fa1fdd731e 3
+tests/fixtures/saved-programs/0.31.0.json
+  s_aa06af2361168f::t_f384fb72cbb1ce 1-5372
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "10f911c4b597123ff50dec8ff5423f399213c594",
+  "prompts": {},
+  "sessions": {
+    "s_aa06af2361168f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "890c9e25-1dd2-43d9-84cc-6d850ad8c09b",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
