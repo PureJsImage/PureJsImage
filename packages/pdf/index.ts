@@ -47,7 +47,8 @@ export interface PdfFindOptions extends PdfSize {
   readonly signal?: AbortSignal
 }
 
-export interface PdfPlace extends Place {
+/** `notes` of the answer name the places that have a sign or another number next to them. */
+export interface PdfPlace extends Omit<Place, 'joined'> {
   /** Starts at 1. */
   readonly page: number
 }

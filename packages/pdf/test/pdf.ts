@@ -31,7 +31,7 @@ const words = (...lines: string[]) =>
       '',
       lines.map((line, i) => `BT /F 12 Tf 10 ${80 - 20 * i} Td (${line}) Tj ET`).join(' '),
     ),
-    '<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>',
+    '<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>',
   ])
 
 test('a page has the pixels of the core call, in every format', async (t) => {
@@ -118,6 +118,30 @@ test('a part of another number is not found, and a sign is told', async (t) => {
     ['23', 'Loss < 23', 1, true],
     ['23', 'At 12:23', 1, true],
     ['234', 'Loss 1 234', 1, true],
+    // A sign or a point at the start of the search.
+    ['-45 V', 'From 23-45 V', 0, false],
+    ['-45 V', 'From 23 - 45 V', 0, false],
+    ['.38 mg', 'Loss 12.38 mg', 0, false],
+    ['.38', 'Loss ......38', 0, false],
+    ['-7', 'Error 4e-7', 0, false],
+    ['-05', 'On 2024-05-12', 0, false],
+    ['-19', 'COVID-19', 0, false],
+    ['-45 V', 'At -45 V', 1, false],
+    ['-45 V', 'At - 45 V', 1, false],
+    ['.38 mg', 'Loss .38 mg', 1, false],
+    // What follows a number.
+    ['5 m', 'Width 5 mm', 0, false],
+    ['5 m', 'Width 5 m\\262', 0, false],
+    ['5 m', 'Width 5 m/s', 1, false],
+    ['1.2', 'Rate 1.2e3', 0, false],
+    ['4', 'Rate 4e-7', 0, false],
+    ['1.2', 'Rate 1.2 \\327 10\\263', 1, true],
+    ['1.2', 'Rate 1.2 E+03', 1, true],
+    ['1,234', 'Profit \\(1,234\\)', 1, true],
+    ['66', 'Profit -$66', 1, true],
+    ['$66', 'Profit -$66', 1, true],
+    ['55', 'Profit $\\(55\\)', 1, true],
+    ['$66', 'Profit $66', 1, false],
   ] as const) {
     const pdf = await open(t, words(stored))
     const found = await pdf.find(find)
