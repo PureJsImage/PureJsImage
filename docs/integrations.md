@@ -98,9 +98,10 @@ export and the command line of the core run the same code in `src/view/command.t
 `src/command/host.ts` opens files that a shell gives. A new flag in one of these commands reaches the package with the next core.
 A new command needs a line in `src/command/help.ts`.
 
-`purejsimage/command` comes with core 0.31.0. Until npm has that version, the entry
-`packages/just-bash/node_modules/purejsimage` in `package-lock.json` links the package to the core of this repository, and the check
-runs only the local core and says so. When 0.31.0 is on npm, remove the entry and run `npm install`.
+`purejsimage/command` needs core 0.31.0 or newer. If a package needs a core that npm does not have yet, add an entry such as
+`packages/just-bash/node_modules/purejsimage` with `"resolved": ""` and `"link": true` to `package-lock.json`. It links the package to the
+core of this repository, and the check runs only the local core and says so. When npm has the version, remove the entry and run
+`npm install`.
 
 Measured on December 24, 2026 with just-bash 3.6.5 and local core, while other programs used the computer (middle of three runs):
 
