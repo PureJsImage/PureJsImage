@@ -1,0 +1,27 @@
+packages/just-bash/README.md
+  s_aa06af2361168f::t_fc9b9ab0a0337f 28-29,37,45-46,79,142,144,155-156
+packages/just-bash/examples/shell.ts
+  s_aa06af2361168f::t_ebd97d2c632cf3 7
+packages/just-bash/examples/tools.ts
+  s_aa06af2361168f::t_b1f91625d9d15d 6
+packages/just-bash/index.ts
+  s_aa06af2361168f::t_e75a5ebf280841 57-62
+packages/just-bash/test/sandbox.ts
+  s_aa06af2361168f::t_8a574e1a97ea2a 91-105
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "83e5f093f067f024649282618fb212cb214a71e3",
+  "prompts": {},
+  "sessions": {
+    "s_aa06af2361168f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "890c9e25-1dd2-43d9-84cc-6d850ad8c09b",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
