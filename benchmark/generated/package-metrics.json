@@ -187,7 +187,7 @@
   "package": {
     "name": "purejsimage",
     "version": "0.30.0",
-    "unpackedPackageBytes": 23597275,
+    "unpackedPackageBytes": 23615490,
     "productionPackageCount": 1
   },
   "schemaVersion": 3,
@@ -1751,13 +1751,13 @@
         "packageExports": ["purejsimage/cite"],
         "sourceEntries": ["./src/cite/index.ts"]
       },
-      "gzipBytes": 44538,
+      "gzipBytes": 47243,
       "id": "cite",
       "implementation": "package-core",
-      "minifiedJsBytes": 111929,
+      "minifiedJsBytes": 118737,
       "name": "Citations of pictures and pages, initial chunk",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 39328
+      "brotliBytes": 41772
     },
     {
       "category": "purejsimage-entry",
@@ -1766,13 +1766,13 @@
         "packageExports": ["purejsimage/command"],
         "sourceEntries": ["./src/command/index.ts"]
       },
-      "gzipBytes": 9073,
+      "gzipBytes": 9074,
       "id": "command",
       "implementation": "package-core",
       "minifiedJsBytes": 23583,
       "name": "Commands for another shell, initial chunk",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 7869
+      "brotliBytes": 7877
     },
     {
       "category": "purejsimage-entry",
