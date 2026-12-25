@@ -36,6 +36,8 @@ All notable changes to PureJsImage are documented in this file.
 - HDF5 datasets that can grow in a dimension other than the first, or that have more than 1,024 chunks, return the right
   chunks. Before, some chunks were swapped or read as fill values.
 - Big-endian TIFF files with LERC compression no longer have swapped bytes.
+- Grayscale TIFF files with an embedded color profile, such as those Photoshop saves, open instead of failing. The profile sets
+  how bright the grays are. An RGB profile on a gray file is ignored, as in PNG files.
 - Sparse GeoTIFF files open. Missing tiles and strips hold the nodata value, or 0. TIFF files whose last strip is longer than
   needed open too.
 - Blosc bitshuffle blocks whose size is not a multiple of eight elements decode, also in Zarr stores.

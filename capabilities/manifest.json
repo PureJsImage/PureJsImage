@@ -3565,6 +3565,7 @@
         "- [x] Five-sample unsigned CMYK plus associated or unassociated alpha",
         "- [x] Chunky subsampled YCbCr and planar 1x1 YCbCr",
         "- [x] 8-/16-bit RGB, indexed, and JPEG-backed ICC-profile color conversion",
+        "- [x] Grayscale ICC profiles for 1- to 16-bit gray, gray with alpha, and JPEG-backed gray; a profile for another color space is ignored on gray pixels",
         "- [x] Signed 8- and 16-bit grayscale and RGB with raw numeric preservation",
         "- [x] Signed 64-bit samples through native raster output, exact above JavaScript's safe-integer range. Display decoding is unsupported",
         "- [x] IEEE float16, float32, and float64 grayscale and RGB with raw numeric preservation",

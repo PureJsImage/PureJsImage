@@ -2199,6 +2199,10 @@
         },
         {
           "status": "supported",
+          "text": "Grayscale ICC profiles for 1- to 16-bit gray, gray with alpha, and JPEG-backed gray; a profile for another color space is ignored on gray pixels"
+        },
+        {
+          "status": "supported",
           "text": "Signed 8- and 16-bit grayscale and RGB with raw numeric preservation"
         },
         {

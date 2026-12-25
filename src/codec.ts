@@ -280,6 +280,8 @@ export interface SourceFacts {
   readonly deepColor?: boolean
   /** Display samples may use only part of each byte or word. */
   readonly normalizeDepth?: boolean
+  /** With `displayWindow`, gray pixels are the numbers of the file, without its gamma or profile. */
+  readonly grayNumbers?: boolean
   readonly frameGeometry?: boolean
   readonly measuredReader?: boolean
   readonly grayIsPicture?: boolean

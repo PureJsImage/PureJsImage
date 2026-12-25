@@ -6,6 +6,7 @@ import jpeg from 'jpeg-js'
 import * as Lerc from 'lerc'
 import { PNG } from 'pngjs'
 import { describe, expect, it } from 'vitest'
+import { openImage } from '../src/blocks/node.ts'
 import type { DecodeRequest, DecoderOptions, ImageCodec } from '../src/codec.ts'
 import {
   createTiffCodec,
@@ -32,7 +33,11 @@ import { type ImageSource, MemorySource, stableSourceBuffers } from '../src/sour
 import { createTiffProfileRegistry } from '../src/tiff/profiles.ts'
 import aperioFixture from './fixtures/aperio-33003-first-tile.json' with { type: 'json' }
 import { reusedSource } from './hostile-source.ts'
-import { channelSwappingRgbProfile, constantGrayCmykProfile } from './icc-fixtures.ts'
+import {
+  channelSwappingRgbProfile,
+  constantGrayCmykProfile,
+  grayGammaProfile,
+} from './icc-fixtures.ts'
 import { Image } from './image-library.ts'
 import { baselineJpegFixtures } from './jpeg-compatibility-fixtures.ts'
 
@@ -1013,6 +1018,74 @@ describe('TIFF codec', () => {
     expect(pixel(decoded, 1, 0)).toEqual([130, 110, 90, 255])
   })
 
+  it('applies grayscale ICC profiles to gray TIFF pages', async () => {
+    const samples = Uint8Array.of(0, 40, 100, 160, 220, 255)
+    const wide = Uint8Array.from([...samples].flatMap((value) => [value, value]))
+    const converted = Array.from(samples, (value) => {
+      const linear = (value / 255) ** 2
+      const encoded = linear <= 0.0031308 ? linear * 12.92 : 1.055 * linear ** (1 / 2.4) - 0.055
+      return encoded * 255
+    })
+    const file = (
+      bitsPerSample: readonly number[],
+      strip: Uint8Array,
+      more: { photometric?: number; extraSamples?: readonly number[] } = {},
+      iccProfile = grayGammaProfile('XYZ ', 2),
+    ) =>
+      tiffFixture({
+        width: 6,
+        height: 1,
+        bitsPerSample,
+        compression: 1,
+        photometric: 1,
+        ...more,
+        iccProfile,
+        strips: [strip],
+      })
+    const alpha = Uint8Array.from([...samples].flatMap((value) => [value, 128]))
+    const files = [
+      { bytes: file([8], samples), format: 'gray8', channels: 1, unit: 1 },
+      {
+        bytes: file(
+          [8],
+          samples.map((value) => 255 - value),
+          { photometric: 0 },
+        ),
+        format: 'gray8',
+        channels: 1,
+        unit: 1,
+      },
+      { bytes: file([16], wide), format: 'gray16', channels: 1, unit: 257 },
+      { bytes: file([8, 8], alpha, { extraSamples: [2] }), format: 'rgba8', channels: 4, unit: 1 },
+    ]
+    for (const { bytes, format, channels, unit } of files) {
+      const raw = await (await Image.open(bytes)).toRaw()
+      expect(raw.format).toBe(format)
+      for (const [pixel, expected] of converted.entries())
+        expect(Math.abs(Number(raw.data[pixel * channels]) / unit - expected)).toBeLessThan(0.6)
+      if (channels === 4) expect(raw.data[3]).toBe(128)
+    }
+
+    // Kept profiles, display windows and measurements use the stored samples.
+    const gray = file([8], samples)
+    const kept = PNG.sync.read(
+      Buffer.from(await (await Image.open(gray)).keepIcc().png().toUint8Array()),
+    )
+    expect(Array.from(samples, (_, pixel) => kept.data[pixel * 4])).toEqual([...samples])
+    const window = await (await Image.open(gray)).window({ center: 127.5, width: 255 }).toRaw()
+    expect([...window.data]).toEqual([...samples])
+    const table = await openImage(new Blob([Uint8Array.from(gray)]))
+      .statistics()
+      .table()
+    expect(table.column('mean')[0]).toBeCloseTo(775 / 6, 6)
+
+    // An RGB profile does not describe gray samples.
+    const other = await (
+      await Image.open(file([8], samples, {}, channelSwappingRgbProfile()))
+    ).toRaw()
+    expect([...other.data]).toEqual([...samples])
+  })
+
   it('rejects corrupt and non-UNDEFINED TIFF ICC profile tags', async () => {
     const corrupt = tiffFixture({
       width: 1,
@@ -1289,7 +1362,6 @@ describe('TIFF codec', () => {
   })
 
   it('reports one-bit white is zero without reversing the stored meaning', async () => {
-    const { openImage } = await import('../src/blocks/node.ts')
     const bytes = tiffFixture({
       width: 2,
       height: 1,

@@ -45,6 +45,7 @@ export const createTiffInput = (
     },
     [sourceFacts]: {
       cameraMetadata: true,
+      grayNumbers: true,
       frameGeometry: true,
       measuredReader: true,
       held,

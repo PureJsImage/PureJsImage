@@ -8,6 +8,7 @@ import type {
   MetadataPreservationOptions,
   PreservedMetadata,
 } from '../codec.ts'
+import type { PixelColorSemantics } from '../color.ts'
 import {
   decodeCcittGroup3,
   decodeCcittGroup4,
@@ -72,6 +73,7 @@ import {
   ColorManagedDecoder,
   MAX_ICC_PROFILE_BYTES,
   parseCmykIccTransform,
+  parseGrayIccTransform16,
   parseRgbIccTransform,
   type RgbIccTransform,
   tiffCieLabToSrgb,
@@ -256,6 +258,8 @@ interface TiffDescription {
   readonly cmykColorTransform: CmykIccTransform | undefined
   readonly cieLabSamples: 1 | 3 | undefined
   readonly iccProfile: Uint8Array | undefined
+  /** The profile describes gray samples. */
+  readonly grayProfile: boolean
   readonly jpegTables: Uint8Array | undefined
   readonly jpegInterchange: Uint8Array | undefined
   readonly oldJpeg: OldJpegDescription | undefined
@@ -428,15 +432,13 @@ const entryValues = async (
   const bytes = await entryBytes(source, entry, littleEndian, tag, byteLength)
   const values = new Float64Array(entry.count)
   for (let index = 0; index < entry.count; index += 1) {
-    const valueOffset = index * bytesPerValue
-    values[index] =
-      entry.fieldType === 1
-        ? (bytes[valueOffset] ?? 0)
-        : entry.fieldType === 3
-          ? uint16(bytes, valueOffset, littleEndian)
-          : entry.fieldType === 4 || entry.fieldType === 13
-            ? uint32(bytes, valueOffset, littleEndian)
-            : uint64(bytes, valueOffset, littleEndian, `tag ${tag} value`)
+    values[index] = integerFieldValue(
+      bytes,
+      index * bytesPerValue,
+      entry.fieldType,
+      littleEndian,
+      tag,
+    )
   }
   return values
 }
@@ -719,12 +721,31 @@ const optionalValues = async (
   return entry ? entryValues(source, entry, littleEndian, tag, maximumCount) : undefined
 }
 
-const numericFieldBytes = (fieldType: number, tag: number): 1 | 2 | 4 | 8 => {
-  if (fieldType === 1 || fieldType === 6) return 1
-  if (fieldType === 3 || fieldType === 8) return 2
-  if (fieldType === 4 || fieldType === 9 || fieldType === 11) return 4
-  if (fieldType === 12 || fieldType === 16) return 8
-  throw invalidInput(`TIFF tag ${tag} has unsupported numeric field type ${fieldType}`)
+// Bytes of one value, by TIFF field type. Zero marks an unassigned type.
+const fieldTypeBytes = [0, 1, 1, 2, 4, 8, 1, 1, 2, 4, 8, 4, 8, 4, 0, 0, 8, 8, 8]
+
+const tagFieldBytes = (fieldType: number, tag: number): number => {
+  const bytes = fieldTypeBytes[fieldType]
+  if (bytes) return bytes
+  throw invalidInput(`TIFF tag ${tag} has unsupported field type ${fieldType}`)
+}
+
+/** One value of a field that holds plain numbers. Rationals and 64-bit integers are separate. */
+const fieldNumber = (
+  view: DataView,
+  offset: number,
+  fieldType: number,
+  littleEndian: boolean,
+): number | undefined => {
+  if (fieldType === 1) return view.getUint8(offset)
+  if (fieldType === 3) return view.getUint16(offset, littleEndian)
+  if (fieldType === 4 || fieldType === 13) return view.getUint32(offset, littleEndian)
+  if (fieldType === 6) return view.getInt8(offset)
+  if (fieldType === 8) return view.getInt16(offset, littleEndian)
+  if (fieldType === 9) return view.getInt32(offset, littleEndian)
+  if (fieldType === 11) return view.getFloat32(offset, littleEndian)
+  if (fieldType === 12) return view.getFloat64(offset, littleEndian)
+  return undefined
 }
 
 const numericOptionalValues = async (
@@ -739,28 +760,21 @@ const numericOptionalValues = async (
   if (entry.count < 1 || entry.count > maximumCount) {
     throw invalidInput(`TIFF tag ${tag} has invalid count ${entry.count}`)
   }
-  const bytesPerValue = numericFieldBytes(entry.fieldType, tag)
+  const { fieldType } = entry
+  if (![1, 3, 4, 6, 8, 9, 11, 12, 16].includes(fieldType))
+    throw invalidInput(`TIFF tag ${tag} has unsupported numeric field type ${fieldType}`)
+  const bytesPerValue = tagFieldBytes(fieldType, tag)
   const byteLength = entry.count * bytesPerValue
   const bytes = await entryBytes(source, entry, littleEndian, tag, byteLength)
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
   const values = new Float64Array(entry.count)
   for (let index = 0; index < entry.count; index += 1) {
     const offset = index * bytesPerValue
-    if (entry.fieldType === 1) values[index] = view.getUint8(offset)
-    else if (entry.fieldType === 3) values[index] = view.getUint16(offset, littleEndian)
-    else if (entry.fieldType === 4) values[index] = view.getUint32(offset, littleEndian)
-    else if (entry.fieldType === 6) values[index] = view.getInt8(offset)
-    else if (entry.fieldType === 8) values[index] = view.getInt16(offset, littleEndian)
-    else if (entry.fieldType === 9) values[index] = view.getInt32(offset, littleEndian)
-    else if (entry.fieldType === 11) values[index] = view.getFloat32(offset, littleEndian)
-    else if (entry.fieldType === 12) values[index] = view.getFloat64(offset, littleEndian)
-    else {
-      const lowOffset = littleEndian ? offset : offset + 4
-      const highOffset = littleEndian ? offset + 4 : offset
-      values[index] =
-        view.getUint32(highOffset, littleEndian) * 4_294_967_296 +
-        view.getUint32(lowOffset, littleEndian)
-    }
+    const high = littleEndian ? offset + 4 : offset
+    const low = littleEndian ? offset : offset + 4
+    values[index] =
+      fieldNumber(view, offset, fieldType, littleEndian) ??
+      view.getUint32(high, littleEndian) * 4_294_967_296 + view.getUint32(low, littleEndian)
   }
   return values
 }
@@ -1731,16 +1745,13 @@ const describeTiffIfd = async (
   const jpegCompression =
     compression === compressionOldJpeg || compression === compressionJpeg || jpeg2000Compression
   const jpegSamplesMatchPhotometric =
-    mode === 'raster'
-      ? (samplesPerPixel === 1 && photometric === photometricBlackIsZero) ||
-        (samplesPerPixel === 3 &&
-          (photometric === photometricRgb || photometric === photometricYCbCr)) ||
-        (samplesPerPixel === 4 && photometric === photometricRgb)
-      : (samplesPerPixel === 1 && photometric === photometricBlackIsZero) ||
-        (samplesPerPixel === 3 &&
-          (photometric === photometricRgb || photometric === photometricYCbCr)) ||
-        (samplesPerPixel === 4 && photometric === photometricSeparated) ||
-        (omitExtra && compression === compressionJpeg && photometric === photometricRgb)
+    (samplesPerPixel === 1 && photometric === photometricBlackIsZero) ||
+    (samplesPerPixel === 3 &&
+      (photometric === photometricRgb || photometric === photometricYCbCr)) ||
+    (mode === 'raster'
+      ? samplesPerPixel === 4 && photometric === photometricRgb
+      : (samplesPerPixel === 4 && photometric === photometricSeparated) ||
+        (omitExtra && compression === compressionJpeg && photometric === photometricRgb))
   if (
     jpegCompression &&
     (baseSampleFormat !== sampleFormatUnsigned ||
@@ -1995,6 +2006,7 @@ const describeTiffIfd = async (
   let colorTransform: RgbIccTransform | undefined
   let cmykColorTransform: CmykIccTransform | undefined
   let iccProfile: Uint8Array | undefined
+  let grayProfile = false
   if (iccEntry) {
     if (baseSampleFormat !== sampleFormatUnsigned || baseBitDepth > 16) {
       throw unsupportedOperation(
@@ -2002,6 +2014,9 @@ const describeTiffIfd = async (
       )
     }
     iccProfile = Uint8Array.from(await undefinedEntryBytes(source, iccEntry, littleEndian, 34675))
+    grayProfile =
+      (photometric === photometricWhiteIsZero || photometric === photometricBlackIsZero) &&
+      String.fromCharCode(...iccProfile.subarray(16, 20)) === 'GRAY'
     if (
       photometric === photometricSeparated &&
       (!jpegCompression || compression === compressionJpeg)
@@ -2015,15 +2030,18 @@ const describeTiffIfd = async (
     } else if (
       photometric === photometricRgb ||
       photometric === photometricPalette ||
-      jpegCompression
+      (jpegCompression && !grayProfile)
     ) {
       colorTransform = parseRgbIccTransform(iccProfile)
     } else if (photometric === photometricCieLab) {
       throw unsupportedOperation('TIFF CIELab ICC transforms are not implemented')
-    } else {
+    } else if (photometric !== photometricWhiteIsZero && photometric !== photometricBlackIsZero) {
       throw unsupportedOperation(
         'TIFF ICC color management is not implemented for this color space',
       )
+    } else if (!grayProfile) {
+      // An RGB or CMYK profile says nothing about gray samples. Other readers skip it too.
+      iccProfile = undefined
     }
   }
   const jpegTablesEntry =
@@ -2214,6 +2232,7 @@ const describeTiffIfd = async (
     cmykColorTransform,
     cieLabSamples: photometric === photometricCieLab ? (baseSamples === 1 ? 1 : 3) : undefined,
     iccProfile,
+    grayProfile,
     jpegTables,
     jpegInterchange,
     oldJpeg,
@@ -4346,24 +4365,57 @@ export function readTiffTilePresence(
   return TiffRasterDecoder.tilePresence(decoder, row, first, last, options)
 }
 
+const inkAt = (
+  ink: number,
+  planes: readonly Uint8Array[],
+  numericViews: readonly DataView[] | undefined,
+  description: TiffDescription,
+  row: number,
+  x: number,
+): number =>
+  cmykCoverage(
+    numericViews
+      ? numericSampleAt(numericViews, description, row, x, ink)
+      : sampleAt(planes, description, row, x, ink),
+    ink,
+    description,
+  )
+
+/** Give the grays of whole rows in sRGB. RGB pixels hold each gray three times. */
+const applyGrays = (data: Uint8Array, channels: number, deep: boolean, table: Uint16Array) => {
+  const step = deep ? 2 : 1
+  const colors = Math.min(channels, 3) * step
+  for (let pixel = 0; pixel < data.length; pixel += channels * step) {
+    const high = data[pixel] ?? 0
+    const value = table[high * 256 + (deep ? (data[pixel + 1] ?? 0) : high)] ?? 0
+    for (let at = pixel; at < pixel + colors; at += step) {
+      if (deep) writeUint16BigEndian(data, at, value)
+      else data[at] = Math.round(value / 257)
+    }
+  }
+}
+
 class TiffDecoder implements ImageDecoder {
   readonly expandedGrayMax?: number
   readonly whiteIsZero?: 'inverted' | 'stored'
   readonly width: number
   readonly height: number
   readonly pixelFormat: PixelFormat
+  readonly colorSemantics?: PixelColorSemantics
   readonly capabilities
   readonly storage: ScientificPlaneStorage
   readonly #source: TiffEncodedCacheSource
   readonly #description: TiffDescription
   readonly #limits: TiffLimits
   readonly #webpCodec: ImageCodec | undefined
+  readonly #grays: Uint16Array | undefined
 
   constructor(
     source: ImageSource,
     description: TiffDescription,
     limits: TiffLimits,
     webpCodec?: ImageCodec,
+    storedGray = false,
   ) {
     if (description.pixelFormat === undefined) {
       throw invalidInput('TIFF display decoder requires a display pixel format')
@@ -4380,6 +4432,20 @@ class TiffDecoder implements ImageDecoder {
     this.storage = {
       tile: [segmentWidth, tiled ? segmentHeight : Math.min(segmentHeight, this.height)],
       forward: false,
+    }
+    if (description.grayProfile && description.iccProfile) {
+      if (!storedGray) this.#grays = parseGrayIccTransform16(description.iccProfile)
+      const space = storedGray ? 'source-profile' : 'srgb'
+      this.colorSemantics = Object.freeze({
+        family: this.pixelFormat.startsWith('gray') ? 'gray' : 'rgb',
+        primaries: space,
+        transfer: Object.freeze({ kind: space }),
+        matrix: 'identity',
+        range: 'full',
+        alpha: description.alphaSample === undefined ? 'none' : 'straight',
+        provenance: storedGray ? 'icc' : 'decoder-converted',
+        ...(storedGray && { icc: Object.freeze({ relevance: 'emitted-pixels' }) }),
+      })
     }
     const bits = description.bitsPerSample[0]
     if (bits && bits % 8 !== 0 && (this.pixelFormat === 'gray8' || this.pixelFormat === 'gray16'))
@@ -4785,33 +4851,37 @@ class TiffDecoder implements ImageDecoder {
                 green = (rgb >>> 8) & 0xff
                 blue = rgb & 0xff
               } else if (description.photometric === photometricSeparated) {
-                const cyan = cmykCoverage(
-                  numericCmykViews
-                    ? numericSampleAt(numericCmykViews, description, rowWithinSegment, sourceX, 0)
-                    : sampleAt(planes, description, rowWithinSegment, sourceX, 0),
+                const cyan = inkAt(
                   0,
+                  planes,
+                  numericCmykViews,
                   description,
+                  rowWithinSegment,
+                  sourceX,
                 )
-                const magenta = cmykCoverage(
-                  numericCmykViews
-                    ? numericSampleAt(numericCmykViews, description, rowWithinSegment, sourceX, 1)
-                    : sampleAt(planes, description, rowWithinSegment, sourceX, 1),
+                const magenta = inkAt(
                   1,
+                  planes,
+                  numericCmykViews,
                   description,
+                  rowWithinSegment,
+                  sourceX,
                 )
-                const yellow = cmykCoverage(
-                  numericCmykViews
-                    ? numericSampleAt(numericCmykViews, description, rowWithinSegment, sourceX, 2)
-                    : sampleAt(planes, description, rowWithinSegment, sourceX, 2),
+                const yellow = inkAt(
                   2,
+                  planes,
+                  numericCmykViews,
                   description,
+                  rowWithinSegment,
+                  sourceX,
                 )
-                const black = cmykCoverage(
-                  numericCmykViews
-                    ? numericSampleAt(numericCmykViews, description, rowWithinSegment, sourceX, 3)
-                    : sampleAt(planes, description, rowWithinSegment, sourceX, 3),
+                const black = inkAt(
                   3,
+                  planes,
+                  numericCmykViews,
                   description,
+                  rowWithinSegment,
+                  sourceX,
                 )
                 if (description.cmykColorTransform) {
                   writeCmykIcc(
@@ -4911,6 +4981,7 @@ class TiffDecoder implements ImageDecoder {
           }
         }
         throwIfAborted(request.signal)
+        if (this.#grays) applyGrays(output, outputChannels, output16, this.#grays)
         let released = false
         yield {
           x: 0,
@@ -4932,6 +5003,14 @@ class TiffDecoder implements ImageDecoder {
   }
 }
 
+const photometricColorSpaces = /* @__PURE__ */ new Map([
+  [photometricPalette, 'indexed'],
+  [photometricSeparated, 'cmyk'],
+  [photometricYCbCr, 'ycbcr'],
+  [photometricCieLab, 'cie-lab'],
+  [photometricLogLuv, 'cie-xyz'],
+])
+
 const metadata = (description: TiffDescription): ImageMetadata => ({
   width: description.width,
   height: description.height,
@@ -4944,17 +5023,7 @@ const metadata = (description: TiffDescription): ImageMetadata => ({
       ? description.sampleFormats[0] === sampleFormatUnsigned
         ? 'srgb'
         : 'rgb'
-      : description.photometric === photometricLogLuv
-        ? 'cie-xyz'
-        : description.photometric === photometricCieLab
-          ? 'cie-lab'
-          : description.photometric === photometricSeparated
-            ? 'cmyk'
-            : description.photometric === photometricYCbCr
-              ? 'ycbcr'
-              : description.photometric === photometricPalette
-                ? 'indexed'
-                : 'gray',
+      : (photometricColorSpaces.get(description.photometric) ?? 'gray'),
   bitDepth: description.logLuvEncoding ? 32 : Math.max(...description.bitsPerSample),
   sampleFormat: description.logLuvEncoding
     ? 'floating-point'
@@ -4966,23 +5035,6 @@ const metadata = (description: TiffDescription): ImageMetadata => ({
   frames: description.frames,
   resolutionLevels: description.resolutionLevels,
 })
-
-const tagFieldBytes = (fieldType: number, tag: number): 1 | 2 | 4 | 8 => {
-  if (fieldType === 1 || fieldType === 2 || fieldType === 6 || fieldType === 7) return 1
-  if (fieldType === 3 || fieldType === 8) return 2
-  if (fieldType === 4 || fieldType === 9 || fieldType === 11 || fieldType === 13) return 4
-  if (
-    fieldType === 5 ||
-    fieldType === 10 ||
-    fieldType === 12 ||
-    fieldType === 16 ||
-    fieldType === 17 ||
-    fieldType === 18
-  ) {
-    return 8
-  }
-  throw invalidInput(`TIFF tag ${tag} has unsupported field type ${fieldType}`)
-}
 
 interface PublicTagReadRequest {
   readonly entry: IfdEntry
@@ -5076,23 +5128,15 @@ const readPublicTag = async (
   const values: number[] = []
   for (let index = 0; index < entry.count; index += 1) {
     const offset = index * tagFieldBytes(entry.fieldType, tag)
-    if (entry.fieldType === 1) values.push(view.getUint8(offset))
-    else if (entry.fieldType === 3) values.push(view.getUint16(offset, littleEndian))
-    else if (entry.fieldType === 4 || entry.fieldType === 13) {
-      values.push(view.getUint32(offset, littleEndian))
-    } else if (entry.fieldType === 5) {
-      const denominator = view.getUint32(offset + 4, littleEndian)
-      if (denominator === 0) throw invalidInput(`TIFF tag ${tag} has a zero denominator`)
-      values.push(view.getUint32(offset, littleEndian) / denominator)
-    } else if (entry.fieldType === 6) values.push(view.getInt8(offset))
-    else if (entry.fieldType === 8) values.push(view.getInt16(offset, littleEndian))
-    else if (entry.fieldType === 9) values.push(view.getInt32(offset, littleEndian))
-    else if (entry.fieldType === 10) {
-      const denominator = view.getInt32(offset + 4, littleEndian)
-      if (denominator === 0) throw invalidInput(`TIFF tag ${tag} has a zero denominator`)
-      values.push(view.getInt32(offset, littleEndian) / denominator)
-    } else if (entry.fieldType === 11) values.push(view.getFloat32(offset, littleEndian))
-    else if (entry.fieldType === 12) values.push(view.getFloat64(offset, littleEndian))
+    let value = fieldNumber(view, offset, entry.fieldType, littleEndian)
+    if (value === undefined) {
+      // The two rational types are pairs of unsigned (5) or signed (10) integers.
+      const part = entry.fieldType === 5 ? 4 : 9
+      const denominator = fieldNumber(view, offset + 4, part, littleEndian)
+      if (!denominator) throw invalidInput(`TIFF tag ${tag} has a zero denominator`)
+      value = (fieldNumber(view, offset, part, littleEndian) ?? 0) / denominator
+    }
+    values.push(value)
   }
   return { kind: 'numbers', values: Object.freeze(values) }
 }
@@ -5297,6 +5341,28 @@ class TagDirectory extends DirectoryInfo implements TiffTags {
   }
 }
 
+/** Decode a page and apply its embedded profile, unless the caller asked for the stored samples. */
+const displayDecoder = (
+  source: ImageSource,
+  description: TiffDescription,
+  limits: TiffLimits,
+  webpCodec: ImageCodec | undefined,
+  options: Readonly<DecoderOptions> = {},
+): ImageDecoder => {
+  const keep = options.preserveIcc === true
+  const rgb = keep ? undefined : description.colorTransform
+  const deep = rgb && description.pixelFormat === 'rgb16'
+  const decoder = new TiffDecoder(
+    source,
+    deep ? { ...description, pixelFormat: 'rgb8' } : description,
+    limits,
+    webpCodec,
+    // A display window maps the stored gray samples itself.
+    keep || (options.displayWindow && description.pixelFormat?.startsWith('gray')),
+  )
+  return rgb ? new ColorManagedDecoder(decoder, rgb) : decoder
+}
+
 class PublicTiffDirectory extends DirectoryInfo implements TiffDirectory {
   readonly #source: ImageSource
   readonly #limits: TiffLimits
@@ -5361,15 +5427,7 @@ class PublicTiffDirectory extends DirectoryInfo implements TiffDirectory {
     const source = bindImageSourceSignal(this.#source, options.signal)
     const description = await this.#cachedDescription('pixels', options.signal)
     const webpCodec = this.#embeddedCodecs.find((codec) => codec.format === 'webp')
-    const applyColorTransform = description.colorTransform !== undefined
-    const decoderDescription: TiffDescription =
-      applyColorTransform && description.pixelFormat === 'rgb16'
-        ? { ...description, pixelFormat: 'rgb8' }
-        : description
-    const decoder = new TiffDecoder(source, decoderDescription, this.#limits, webpCodec)
-    return applyColorTransform
-      ? new ColorManagedDecoder(decoder, description.colorTransform)
-      : decoder
+    return displayDecoder(source, description, this.#limits, webpCodec)
   }
 
   async createRasterDecoder(options: Readonly<AbortOptions> = {}): Promise<RasterDecoder> {
@@ -5554,13 +5612,5 @@ export const createTiffDecoder = async (
   const boundSource = bindImageSourceSignal(source, decoderOptions.signal)
   const tiffLimits = withDefaultTiffLimits(limits, openJpegXlSequence)
   const description = await describeTiff(boundSource, tiffLimits, decoderOptions, display)
-  const applyColorTransform = description.colorTransform && decoderOptions.preserveIcc !== true
-  const decoderDescription: TiffDescription =
-    applyColorTransform && description.pixelFormat === 'rgb16'
-      ? { ...description, pixelFormat: 'rgb8' }
-      : description
-  const decoder = new TiffDecoder(boundSource, decoderDescription, tiffLimits, webpCodec)
-  return applyColorTransform
-    ? new ColorManagedDecoder(decoder, description.colorTransform)
-    : decoder
+  return displayDecoder(boundSource, description, tiffLimits, webpCodec, decoderOptions)
 }
