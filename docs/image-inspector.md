@@ -357,7 +357,7 @@ encoded output and runtime overhead also contribute to peak memory.
 | `maxInputBytes` | 256 MiB | Ordinary image input. A 48 MP raw RGB image needs 144 MB. JPEG XL uses the same default for the codestream. Scientific arrays are read by region and use read budgets, whatever the size of the file. A larger gray or RGB TIFF is read in the same way. |
 | `maxPixels`, `maxDecodedBytes` | 268,435,456 pixels, 1 GiB | Ordinary source dimensions and decoded size. The streaming JPEG path keeps these limits. JPEG XL also checks its coefficient and filter storage against `maxDecodedBytes`. |
 | `maxWorkingBytes` | 512 MiB, up to 1 GiB | Other ordinary previews, including the JPEG XL display canvas, must fit this limit at a minimum of four bytes per pixel. That allows up to 134,217,728 pixels at four bytes each. Higher depths or PNG scanline filters can lower that number. This also bounds scientific display and extraction buffers. |
-| `maxPageSteps` | 600,000,000 | The work to draw one PDF page. [Raise it](draw-pdf-pages.md#large-maps) for a dense map that you trust. |
+| `maxPageSteps` | 600,000,000 | The work to draw one PDF page. [Raise it](https://github.com/PureJsImage/PureJsImage/blob/main/docs/draw-pdf-pages.md#large-maps) for a dense map that you trust. |
 | `maxMetadataBytes`, `maxMetadataReads` | 64 MiB, 16,384 reads | Opening a file and its companions. PTU indexes every record even for one point. |
 | `maxExecutionBytes`, `maxExecutionReads` | 512 MiB, 65,536 reads | One selection. Counts logical requests, including repeated reads outside the shared header. |
 | `maxIdentityBytes` | 512 MiB | Full content checks with `scan(files, { strict: true })`. |
