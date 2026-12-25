@@ -6,7 +6,17 @@ import { allCodecs } from '../src/codec-entries/all.ts'
 import { convert, createImageLibrary, inspect, openImage, openView } from '../src/index.ts'
 import { selectionCommand } from '../src/inspect/action-cli.ts'
 import { preview } from '../src/inspect/index.ts'
+import { dicomTag } from '../src/scientific/formats/dicom/constants.ts'
 import { viewCommand } from '../src/view/cli.ts'
+import {
+  type DicomWriteElement,
+  dicomDecimalBytes,
+  dicomIdentityElements,
+  dicomMonochromePixelElements,
+  dicomTextBytes,
+  dicomUInt16Bytes,
+  writeDicomPart10,
+} from './dicom/part10-writer.ts'
 
 const folder = 'tests/fixtures/dicom/display'
 const file = (name: string) => new Uint8Array(readFileSync(`${folder}/${name}.dcm`))
@@ -27,18 +37,18 @@ const withoutAlpha = (samples: Uint8Array | Uint8ClampedArray) =>
   Uint8Array.from(samples.filter((_, i) => i % 4 < 3))
 
 /** The colors of a picture. An enlarged one gives the middle of the block of each pixel. */
-async function colorsOf(bytes: Uint8Array | undefined) {
+async function colorsOf(bytes: Uint8Array | undefined, across = columns, down = rows) {
   if (!bytes) throw new Error('There is no picture')
   const { data, width } = await (await library.open(bytes)).toRaw({ format: 'rgba8' })
   if (!(data instanceof Uint8Array)) throw new Error('These samples have another type')
   const colors = withoutAlpha(data)
-  const factor = width / columns
+  const factor = width / across
   const at = (index: number) => Math.floor((index + 0.5) * factor)
   return Uint8Array.from(
-    { length: 3 * rows * columns },
+    { length: 3 * down * across },
     (_, i) =>
       colors[
-        3 * (at(Math.floor(i / 3 / columns)) * width + at(Math.floor(i / 3) % columns)) + (i % 3)
+        3 * (at(Math.floor(i / 3 / across)) * width + at(Math.floor(i / 3) % across)) + (i % 3)
       ] ?? 0,
   )
 }
@@ -54,8 +64,12 @@ function worst(colors: Uint8Array, shown: Uint8Array) {
 }
 
 /** The same picture from each function that shows a file without steps. */
-async function pictures(bytes: Uint8Array, at?: { readonly frame: number }) {
-  const choice = at ? { at } : {}
+async function pictures(
+  bytes: Uint8Array,
+  at?: { readonly frame: number },
+  more: { readonly stored?: true } = {},
+) {
+  const choice = { ...(at ? { at } : {}), ...more }
   const converted = await convert(bytes, { format: 'png', ...choice })
   const small = await preview(bytes, { width: 100, height: 100, ...choice })
   const view = await openView(bytes, choice)
@@ -252,6 +266,142 @@ describe('Windows of DICOM', () => {
       expect(report).toContain('The window of the file is damaged. Pictures do not use it.')
       expect(await inspect(bytes)).toMatchObject({ status: 'open' })
     }
+  })
+})
+
+describe('DICOM files of 16-bit numbers in Implicit VR', () => {
+  const short = (tag: number, ...values: number[]): DicomWriteElement => ({
+    tag,
+    vr: 'US',
+    value: dicomUInt16Bytes(...values.map((value) => value & 0xffff)),
+  })
+  const words = (tag: number, ...values: number[]) =>
+    ({ ...short(tag, ...values), vr: 'OW' }) as const
+  const sequence = (tag: number, ...items: DicomWriteElement[][]): DicomWriteElement => ({
+    tag,
+    vr: 'SQ',
+    items,
+  })
+  const decimal = (tag: number, value: number): DicomWriteElement => ({
+    tag,
+    vr: 'DS',
+    value: dicomDecimalBytes(value),
+  })
+  const rescale = (slope: number, intercept: number) => [
+    decimal(dicomTag.rescaleIntercept, intercept),
+    decimal(dicomTag.rescaleSlope, slope),
+  ]
+  /** Four grays, the first one for the value `first`. */
+  const grays = (first: number) =>
+    sequence(dicomTag.voiLutSequence, [
+      short(dicomTag.lutDescriptor, 4, first, 8),
+      words(dicomTag.lutData, 10, 100, 200, 255),
+    ])
+
+  /** A file with one row in each frame. */
+  function row(
+    numbers: readonly number[],
+    elements: readonly DicomWriteElement[],
+    {
+      frames = 1,
+      ...more
+    }: Partial<Parameters<typeof dicomMonochromePixelElements>[0]> & {
+      readonly frames?: number
+    } = {},
+  ) {
+    const columns = numbers.length / frames / (more.samplesPerPixel ?? 1)
+    return writeDicomPart10({
+      transferSyntax: 'implicit-vr-le',
+      dataset: [
+        ...dicomIdentityElements(),
+        ...dicomMonochromePixelElements({ rows: 1, columns, bitsAllocated: 16, ...more }).filter(
+          ({ tag }) => !elements.some((element) => element.tag === tag),
+        ),
+        { tag: dicomTag.numberOfFrames, vr: 'IS', value: dicomTextBytes(`${frames}`) } as const,
+        ...elements,
+        words(dicomTag.pixelData, ...numbers),
+      ].sort((a, b) => a.tag - b.tag),
+    })
+  }
+
+  /** The colors of each function, which must be equal, and the gray of each pixel. */
+  async function shown(
+    bytes: Uint8Array,
+    columns: number,
+    ...choice: [{ frame: number }?, { stored: true }?]
+  ) {
+    const { converted, small, view } = await pictures(bytes, ...choice)
+    const [colors = [], ...others] = await Promise.all(
+      [converted, small, view.overview].map(async ({ bytes }) => [
+        ...(await colorsOf(bytes, columns, 1)),
+      ]),
+    )
+    for (const other of others) expect(other).toEqual(colors)
+    return { colors, grays: colors.filter((_, i) => i % 3 === 0), converted }
+  }
+
+  it('shows 12-bit color with white as white, and keeps the numbers', async () => {
+    const numbers = [4095, 0, 2048, 0, 4095, 1024]
+    const color = [
+      { tag: dicomTag.photometricInterpretation, vr: 'CS', value: dicomTextBytes('RGB') } as const,
+      short(dicomTag.planarConfiguration, 0),
+    ]
+    const bytes = row(numbers, color, { samplesPerPixel: 3, bitsStored: 12 })
+    expect((await shown(bytes, 2)).colors).toEqual([255, 0, 128, 0, 255, 64])
+    expect(Array.from((await openImage(bytes).pixels()).data, Number)).toEqual(numbers)
+  })
+
+  it('shows a palette that states 16 bits for its 8-bit colors', async () => {
+    const table = (entry: number, color: number, ...values: number[]) => [
+      short(entry, 3, 0, 16),
+      words(color, ...values),
+    ]
+    const bytes = row(
+      [0, 1, 2],
+      [
+        {
+          tag: dicomTag.photometricInterpretation,
+          vr: 'CS',
+          value: dicomTextBytes('PALETTE COLOR'),
+        },
+        ...table(dicomTag.redPaletteDescriptor, dicomTag.redPaletteData, 255, 0, 9),
+        ...table(dicomTag.greenPaletteDescriptor, dicomTag.greenPaletteData, 0, 200, 9),
+        ...table(dicomTag.bluePaletteDescriptor, dicomTag.bluePaletteData, 0, 0, 9),
+      ],
+    )
+    expect((await shown(bytes, 3)).colors).toEqual([255, 0, 0, 0, 200, 0, 9, 9, 9])
+  })
+
+  it('counts the first value of a lookup table with a sign when values can be below 0', async () => {
+    const all = [10, 100, 200, 255]
+    // The rescale makes values from -1024 on, and the numbers have no sign.
+    const below = row([1014, 1015, 1016, 1017], [...rescale(1, -1024), grays(-10)])
+    expect((await shown(below, 4)).grays).toEqual(all)
+    // The other way round, numbers with a sign become values from 0 to 65535.
+    const above = row([7232, 7233, 7234, 7235], [...rescale(1, 32768), grays(40000)], {
+      signed: true,
+    })
+    expect((await shown(above, 4)).grays).toEqual(all)
+    const plain = row([40000, 40001, 40002, 40003], [grays(40000)])
+    expect((await shown(plain, 4)).grays).toEqual(all)
+  })
+
+  it('takes the rescale of each frame for a lookup table that all frames share', async () => {
+    const transform = (intercept: number) => [
+      sequence(dicomTag.pixelValueTransformationSequence, rescale(1, intercept)),
+    ]
+    const bytes = row(
+      [1014, 1015, 1016, 1017, 65526, 65527, 65528, 65529],
+      [
+        sequence(dicomTag.sharedFunctionalGroupsSequence, [
+          sequence(dicomTag.frameVoiLutSequence, [grays(-10)]),
+        ]),
+        sequence(dicomTag.perFrameFunctionalGroupsSequence, transform(-1024), transform(0)),
+      ],
+      { frames: 2 },
+    )
+    for (const frame of [0, 1])
+      expect((await shown(bytes, 4, { frame })).grays).toEqual([10, 100, 200, 255])
   })
 })
 
