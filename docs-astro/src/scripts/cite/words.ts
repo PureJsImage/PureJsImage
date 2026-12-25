@@ -89,7 +89,9 @@ export function factsOf({ checks, same }: Pick<ReopenedCitation, 'checks' | 'sam
             ? 'The same pixels'
             : same === 'yes'
               ? 'Nearly the same pixels'
-              : 'Other pixels',
+              : same === 'unclear'
+                ? 'Not exactly the same pixels'
+                : 'Other pixels',
     },
     // The place is the same, but the citation says something else about it.
     ...(words && parts === false ? [{ good: false, text: 'Not what the citation says' }] : []),

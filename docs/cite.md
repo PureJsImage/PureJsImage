@@ -56,7 +56,7 @@ the command on the files of another shell.
 - `find` also matches other ways to write a number, such as `1,234` for `1234`, and says so in `notes`.
   It never takes a part of a longer number.
 - A number that can mean something else is `unclear`: `23.4` where the file says `-23.4`, `(23.4)`,
-  `23.4 × 10³` or `23.4-25`, and `5 mW` where it says `5 MW`.
+  `23.4 × 10³` or `23.4-25`, and `5 m` where it says `5 m/s`.
 - `near` takes words of the row, of a heading or of the title: `near: 'fan A high power'`. A word that names
   another row or column of the same table makes the answer `unclear`.
 - `citations` has up to 8 places. The first one is in the picture.
@@ -129,12 +129,15 @@ headings again, and draws the parts again from the file that you pass.
 | `same` | Meaning |
 | --- | --- |
 | `yes` | The file is the same, and so is the place |
-| `unclear` | Another file shows the same, or one part cannot be confirmed |
+| `unclear` | Another file shows the same, or something cannot be confirmed, such as pixels that are only nearly the same |
 | `no` | Something else stands there now, or the page is gone |
 
 `reason` names each difference and `checks` has each comparison. `picture` and `notes` are made from the file and
-not copied from the JSON. The command ends with exit code 1 for `no` and 2 for `unclear`, so a script can test
-all citations of a document.
+not copied from the JSON. The command ends with exit code 1 for `no` or an error and 2 for `unclear`, so a script
+can test all citations of a document.
+
+The SHA-256 covers only the file that you open. Zarr, ENVI, NRRD and other formats that keep data in more
+files are always `unclear`.
 
 A person or a page without the file can read the JSON with `checkCitation(json)`, which throws an
 `ImageError` for damaged input.
