@@ -26,6 +26,8 @@ export interface Context {
   readonly label: string
   /** The other words of the row, or the words of the sentence. */
   readonly row: string
+  /** The same without the names of the row. */
+  readonly beside: string
   /** Words in the same line that can belong to other values of it. */
   readonly rest: string
   readonly headings: readonly string[]
@@ -156,6 +158,7 @@ export class Surroundings {
         notes: [],
         label: '',
         row: sentence ? others(sentence) : '',
+        beside: '',
         rest: '',
         headings: [],
         around: '',
@@ -184,6 +187,10 @@ export class Surroundings {
       notes,
       label: label.map(({ text }) => text).join(' '),
       row: [...label, ...row].map(others).join(' '),
+      beside: row
+        .filter((cell) => !label.includes(cell))
+        .map(others)
+        .join(' '),
       rest: table.rest.map(others).join(' '),
       headings: headings.map(({ text }) => text),
       around: [title, context, ...corner].flatMap((cell) => cell?.text ?? []).join(' '),

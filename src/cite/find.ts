@@ -106,6 +106,8 @@ const has = (terms: readonly string[], term: string) => terms.some((word) => agr
 /** Chinese and Japanese have no spaces, and a file can store each letter as a word. */
 const isAsian = (term: string) => /[\u3040-\u30ff\u3400-\u9fff]/u.test(term)
 const joined = (texts: readonly string[]) => plain(texts.join('')).replace(/\s/gu, '')
+const holds = (text: string, term: string) =>
+  has(storedTerms(text), term) || (isAsian(term) && joined([text]).includes(term))
 
 /** Whether some letters start at a word, and can go on in the next words of its line. */
 function startsAt(words: readonly Placed[], from: number, term: string) {
@@ -190,18 +192,27 @@ class Near {
     const around = texts.flatMap(storedTerms)
     const rest = storedTerms(context.rest)
     // "Total revenue" has a word of "the total net income", and "Net income" has more of them.
-    const rivals = context.others.filter(({ text, own }) => this.#count(text) > this.#count(own))
-    const others = rivals.flatMap(({ text }) => storedTerms(text))
+    // The "profit" of the row "Gross profit" does not count for the column "Profit".
+    const rivals = context.others.filter(
+      ({ text, own, across }) => this.#count(text, across) > this.#count(own, across),
+    )
+    // A title or a wide heading can name every column, as in "Power and noise". When another name has
+    // the word, only a name of this place that is as exact says that it is meant.
+    const isOther = (term: string, within: (text: string, term: string) => boolean) =>
+      rivals.some(
+        ({ text, exact, across }) =>
+          within(text, term) && ![...exact, ...across].some((name) => within(name, term)),
+      )
     const [first] = wordsOf(hit)
     const small = this.#small.map((term): Fit => {
-      if (context.names.some((name) => namesIn(name).includes(term))) return 'exact'
-      return rivals.some(({ text }) => namesIn(text).includes(term)) ? 'other' : 'unsaid'
+      if (isOther(term, (name) => namesIn(name).includes(term))) return 'other'
+      return context.names.some((name) => namesIn(name).includes(term)) ? 'exact' : 'unsaid'
     })
     const fits = this.#terms.map((term, i): Fit => {
+      if (!holds(context.beside, term) && isOther(term, holds)) return 'other'
       if (around.includes(term)) return 'exact'
       if (isAsian(term) && texts.some((text) => joined([text]).includes(term))) return 'exact'
       if (has(around, term)) return 'form'
-      if (has(others, term)) return 'other'
       if (has(rest, term)) return 'close'
       const close =
         first &&
@@ -216,13 +227,12 @@ class Near {
     return [...fits, ...small]
   }
 
-  /** How many words of `near` a name has. */
-  #count(name: string) {
-    const terms = storedTerms(name)
+  /** How many words of `near` a name has that the names in the other direction do not have. */
+  #count(name: string, across: readonly string[]) {
     const names = namesIn(name)
     return (
-      this.#terms.filter((term) => has(terms, term)).length +
-      this.#small.filter((term) => names.includes(term)).length
+      this.#terms.filter((term) => holds(name, term) && !across.some((one) => holds(one, term)))
+        .length + this.#small.filter((term) => names.includes(term)).length
     )
   }
 

@@ -44,6 +44,13 @@ export interface OtherName {
   readonly text: string
   /** Empty when it has none. */
   readonly own: string
+  /**
+   * All names of this place that are as exact as `own`. A wide heading over both columns, or a group
+   * with both rows in it, is less exact.
+   */
+  readonly exact: readonly string[]
+  /** The names in the other direction: those of the row for a column, and the headings for a row. */
+  readonly across: readonly string[]
 }
 
 export interface TableParts {
@@ -984,19 +991,30 @@ function partsOf(table: Table, place: Area): Parts {
   const isOwn = ({ words }: Cell) => words.some((word) => over.has(word))
   const corner = heading.flatMap(({ cells }) => cells.filter((one) => isCorner(one) && !isOwn(one)))
   const context = sectionOf(table, label, body)
-  const columns = heading.flatMap(({ cells }) => {
-    const own = cells.filter(isOwn).map(({ text }) => text)
+  const textOf = ({ text }: Cell) => text
+  const [rowNames, columnNames] = [label.map(textOf), headings.map(textOf)]
+  const columns = heading.flatMap(({ cells, y, height }) => {
+    const own = cells.filter(isOwn).map(textOf)
+    const exact = headings.filter((cell) => bottomOf(cell) > y + height / 2).map(textOf)
     return cells
       .filter((cell) => !isCorner(cell) && !isOwn(cell))
-      .map(({ text }) => ({ text, own: own.join(' ') }))
+      .map(({ text }) => ({ text, own: own.join(' '), exact, across: rowNames }))
   })
-  const rows = lines.slice(body).flatMap(({ cells }) =>
-    cells.filter(isCorner).map((cell) => {
-      const column = table.columnAt(middleX(cell))
-      const name = label.find((one) => table.columnAt(middleX(one)) === column)
-      // A line with one cell names a group of rows.
-      return { text: cell.text, own: (cells.length > 1 ? name : context)?.text ?? '' }
+  const ownNames = new Map(
+    [...nameColumns].map((column) => {
+      const own = label.find((one) => table.columnAt(middleX(one)) === column)?.text ?? ''
+      const right = label.filter((one) => table.columnAt(middleX(one)) >= column)
+      return [column, { own, exact: right.map(textOf) }]
     }),
+  )
+  const all = { own: context?.text ?? '', exact: rowNames }
+  const rows = lines.slice(body).flatMap(({ cells }) =>
+    cells.filter(isCorner).map((cell) => ({
+      text: cell.text,
+      // A line with one cell names a group of rows.
+      ...((cells.length > 1 && ownNames.get(table.columnAt(middleX(cell)))) || all),
+      across: columnNames,
+    })),
   )
   return {
     row: numeric.size ? [...label, ...row] : row,

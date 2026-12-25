@@ -1027,6 +1027,114 @@ describe('names in unusual tables', () => {
   })
 })
 
+// A text over several columns or rows can have the words of all of them.
+describe('a shared text with the names of all columns or rows', () => {
+  const columns = [72, 220, 300, 380]
+  const table = [
+    ['Pump', 'Flow', 'Noise', 'Power'],
+    ['Alpha', '11.5', '12.5', '13.5'],
+    ['Beta', '21.5', '22.5', '23.5'],
+    ['Gamma', '31.5', '32.5', '33.5'],
+  ]
+  const lines = (count: number, from = 60) =>
+    Array.from({ length: count }, (_, i) => line(from, 715 - 20 * i, 440, 715 - 20 * i))
+  const down = (top: number, bottom: number) =>
+    [60, 210, 290, 370, 440].map((x) => line(x, top, x, bottom))
+  const answers = async (
+    file: Uint8Array,
+    cases: readonly (readonly [string, string, string])[],
+  ) => {
+    for (const [value, near, found] of cases) {
+      const answer = await find(file, value, { near })
+      expect([value, near, answer.found]).toEqual([value, near, found])
+      if (found === 'unclear') expect(answer.reason).toContain('Other rows or columns')
+    }
+  }
+  const wrongColumn = [
+    ['22.5', 'beta noise', 'yes'],
+    ['22.5', 'beta power', 'unclear'],
+    ['22.5', 'power', 'unclear'],
+    ['23.5', 'the power of beta', 'yes'],
+  ] as const
+  const wrongRow = [
+    ['22.5', 'beta noise', 'yes'],
+    ['22.5', 'gamma noise', 'unclear'],
+    ['32.5', 'noise of gamma', 'yes'],
+    ['32.5', 'alpha', 'unclear'],
+  ] as const
+
+  it('is not enough in a title', async () => {
+    const over = (title: string) => sheet([[title, 72, 726], ...rows(700, columns, table)])
+    await answers(over('Table 1. Flow, noise and power of each pump'), wrongColumn)
+    await answers(over('Table 1. Results for alpha, beta and gamma'), wrongRow)
+  })
+
+  it('is not enough in a wide heading, with and without lines', async () => {
+    const words = rows(700, columns, [['', 'Flow, noise and power'], ...table])
+    const drawn = [...lines(6), ...down(695, 615), line(60, 715, 60, 695), line(440, 715, 440, 695)]
+    await answers(sheet(words), wrongColumn)
+    await answers(sheet(words, [...drawn, line(210, 715, 210, 695)].join(' ')), wrongColumn)
+  })
+
+  it('is not enough in the name of a group of rows', async () => {
+    const [head = [], ...body] = table
+    const words = rows(700, columns, [head, ['Alpha, beta and gamma'], ...body])
+    await answers(sheet(words), wrongRow)
+  })
+
+  it('is not enough in Chinese either', async () => {
+    const words = rows(700, columns, [
+      ['水泵', '流量值', '噪音值', '功率值'],
+      ['甲型', '11.5', '12.5', '13.5'],
+      ['乙型', '21.5', '22.5', '23.5'],
+    ])
+    await answers(asianSheet([['表格流量噪音和功率', 72, 726], ...words]), [
+      ['22.5', '乙型 噪音', 'yes'],
+      ['22.5', '乙型 功率', 'unclear'],
+      ['23.5', '甲型 功率', 'unclear'],
+    ])
+  })
+
+  it('still confirms when no other name has the word', async () => {
+    const words = rows(700, columns, table)
+    const file = sheet([['Table 1. Flow, noise and power in the summer test', 72, 726], ...words])
+    await answers(file, [
+      ['22.5', 'beta noise in the summer', 'yes'],
+      ['23.5', 'summer test, beta, power', 'yes'],
+    ])
+  })
+
+  it('counts a word of the row name for the row only', async () => {
+    const names = [
+      ['Item', 'Costs', 'Profit'],
+      ['Gross profit', '41.5', '42.5'],
+      ['Net sales', '51.5', '52.5'],
+    ]
+    const file = sheet([['Costs and profit by item', 72, 726], ...rows(700, columns, names)])
+    await answers(file, [
+      ['42.5', 'costs, gross profit', 'unclear'],
+      ['41.5', 'costs, gross profit', 'yes'],
+    ])
+  })
+})
+
+it('does not take a sentence when the missing words name another row of a table', async () => {
+  const words = rows(
+    600,
+    [72, 220, 300],
+    [
+      ['Pump', 'Flow', 'Noise'],
+      ['Alpha', '11.5', '12.5'],
+      ['Beta', '21.5', '22.5'],
+    ],
+  )
+  const file = sheet([['The loudest pump has a noise of 22.5 dB in this test.', 72, 700], ...words])
+  const wrong = await find(file, '22.5', { near: 'alpha pump noise test' })
+  expect(wrong.found).toBe('unclear')
+  expect(wrong.reason).toContain('Other rows or columns there have "alpha" in their names.')
+  expect((await find(file, '22.5', { near: 'beta pump noise' })).found).toBe('yes')
+})
+
 it('shows a small part when a picture of the page is too large to be drawn larger', async () => {
   const answer = await find(sheetOnPicture('The mast is 41.5 m high.'), '41.5')
   expect(answer.found).toBe('yes')

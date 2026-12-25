@@ -140,6 +140,18 @@ function judge(
       ].join(' '),
     }
   }
+  // A sentence has the number too, and the words that it lacks name another row of a table with it.
+  const named = (place: Place) => best.lacking.filter((term) => place.elsewhere.includes(term))
+  const table = places.find((place) => named(place).length)
+  if (table)
+    return {
+      found: 'unclear',
+      reason: [
+        `${said} stands ${where}. Not around it: ${best.lacking.map(quoted).join(', ')}.`,
+        `It also stands ${whereOf(table)}.`,
+        `Other rows or columns there have ${named(table).map(quoted).join(', ')} in their names.`,
+      ].join(' '),
+    }
   return {
     found: 'yes',
     reason: `${said} stands ${where}.${second && near !== undefined ? ` It is the best fit for ${quoted(near)} of ${count} places.` : ''}`,

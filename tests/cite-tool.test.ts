@@ -129,6 +129,29 @@ it('names a place, its parts and the result in plain words', async () => {
   expect(factsOf(none)[1]).toEqual({ good: undefined, text: 'No words compared' })
 })
 
+// The title of this table is "Air flow, noise and power of both fans.", so it has a word of each column.
+it.each([
+  ['fan A low', 'fan A medium', ['8.1', '31.5', '12.6']],
+  ['fan A medium', 'fan B medium', ['11.4', '38.2', '17.9']],
+  ['fan A high', 'fan B high', ['15.2', '44.7', '23.4']],
+  ['fan B low', 'fan B high', ['9.0', '33.1', '14.2']],
+  ['fan B medium', 'fan B low', ['13.6', '41.0', '23.4']],
+  // Page 1 says "At its highest speed it uses 31.7 W." too.
+  ['fan B high', 'fan B low', ['18.3', '48.9', '31.7']],
+])('confirms the values of %s only for their own row and column', async (row, other, values) => {
+  const columns = ['air flow', 'noise', 'power']
+  for (const [i, find] of values.entries())
+    for (const [near, found] of [
+      ...columns.map((name, at) => [`${row} ${name}`, at === i ? 'yes' : 'unclear'] as const),
+      [`${other} ${columns[i]}`, 'unclear'] as const,
+    ])
+      expect([find, near, (await cite(`${folder}/fans-1.pdf`, { find, near })).found]).toEqual([
+        find,
+        near,
+        found,
+      ])
+})
+
 it('says when a citation is for something else than its place shows', async () => {
   const other = await openCitation({ ...citation, find: '32.4' }, { file: `${folder}/fans-1.pdf` })
   expect(other.same).toBe('no')

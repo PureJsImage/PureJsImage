@@ -284,21 +284,25 @@ export function gridAt(look: Look, place: Area): TableParts | undefined {
   const isCorner = (box: Box) => !!names && box.left < names.right && box.right > names.left
   const cellsIn = (boxes: readonly Box[]) => boxes.flatMap((box) => grid.cell(box) ?? [])
   const context = sectionOf(grid, own, above, before.at(-1), isFull, heads.boxes)
-  const nameOf = (box: Box, own: string): readonly OtherName[] =>
-    cellsIn([box]).map(({ text }) => ({ text, own }))
-  const otherColumns = heads.boxes.flatMap((head) =>
-    rowOf(grid, head)
-      .filter((box) => !heads.boxes.includes(box) && !isCorner(box))
-      .flatMap((box) => nameOf(box, grid.cell(head)?.text ?? '')),
-  )
+  const textsOf = (boxes: readonly Box[]) => cellsIn(boxes).map(({ text }) => text)
+  const [rowNames, columnNames] = [textsOf(labels), textsOf(heads.boxes)]
+  const otherColumns = heads.boxes.flatMap((head) => {
+    const own = grid.cell(head)?.text ?? ''
+    const exact = textsOf(heads.boxes.filter(({ bottom }) => bottom > middleOf(head)))
+    const others = rowOf(grid, head).filter((box) => !heads.boxes.includes(box) && !isCorner(box))
+    return textsOf(others).map((text): OtherName => ({ text, own, exact, across: rowNames }))
+  })
   const otherRows = [...labels, ...(pair ? [...before, ...after] : [])].flatMap((name) => {
     const mine = grid.cell(pair ?? name)
+    const right = textsOf(labels.filter((box) => box.right > name.left + grid.near))
     return columnOf(grid, name).flatMap((box) => {
       const cell = grid.cell(box)
       if (!cell || cell === mine || isOver(box) || (cell.value && !mine?.value)) return []
       // A row with one cell names a group of rows.
       const alone = rowOf(grid, box).every((one) => one === box || !grid.cell(one))
-      return nameOf(box, (alone ? context : mine)?.text ?? '')
+      const exact = alone ? rowNames : right
+      const own = (alone ? context : mine)?.text ?? ''
+      return textsOf([box]).map((text): OtherName => ({ text, own, exact, across: columnNames }))
     })
   })
   return {
