@@ -1,5 +1,5 @@
 import type { BigIntStats } from 'node:fs'
-import { open, readFile, realpath, rm, writeFile } from 'node:fs/promises'
+import { access, constants, open, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { invalidInput } from '../errors.ts'
 import { fileInfo } from '../inspect/node-input.ts'
@@ -7,6 +7,8 @@ import { commandArguments, onceEach } from './arguments.ts'
 
 const guide = 'node_modules/purejsimage/AGENTS.md'
 const line = `For images, use purejsimage and read ${guide} first.`
+/** Every line that a version of setup wrote. After a change of `line`, keep the old one here. */
+const written = [line]
 const start = '<!-- purejsimage:start -->'
 const end = '<!-- purejsimage:end -->'
 
@@ -49,6 +51,11 @@ function blockIn(path: string, text: string) {
     throw invalidInput(
       `Check the PureJsImage markers in "${path}". Expected one pair on separate lines around one instruction.`,
     )
+  // Other words are those of a person. Setup must not delete them.
+  if (!written.includes(body.trim()))
+    throw invalidInput(
+      `The line between the PureJsImage markers in "${path}" was changed. Move your own words out of the markers, or delete the markers. Then run setup again.`,
+    )
   return { from, to }
 }
 
@@ -80,6 +87,9 @@ function importsAgents({ path, text }: Instruction) {
   return false
 }
 
+/** The file behind a path, or nothing for a link that leads nowhere. */
+const target = (path: string) => realpath(path).catch(() => undefined)
+
 /**
  * The files that agents read. Claude Code reads `AGENTS.md` only without a `CLAUDE.md`, so an
  * existing `CLAUDE.md` gets the line too, unless it already takes in `AGENTS.md`.
@@ -89,16 +99,20 @@ async function instructionFiles(remove: boolean) {
   if (folder && !folder.isDirectory())
     throw invalidInput('Expected a real .claude directory with no links.')
   const info = await fileInfo('AGENTS.md')
-  const agents = info && (await instruction('AGENTS.md', info))
+  const claude = await fileInfo('CLAUDE.md')
+  // AGENTS.md can be a link to CLAUDE.md. They are one file then, and CLAUDE.md is the one to edit.
+  const linked =
+    info?.isSymbolicLink() && (await target('AGENTS.md')) === (await target('CLAUDE.md'))
+  const agents =
+    linked && claude?.isFile()
+      ? { ...(await instruction('CLAUDE.md', claude)), keep: true }
+      : info && (await instruction('AGENTS.md', info))
   const files = agents ? [agents] : []
   for (const path of ['CLAUDE.md', join('.claude', 'CLAUDE.md')]) {
     const stat = await fileInfo(path)
-    if (!stat) continue
+    if (!stat || path === agents?.path) continue
     if (stat.isSymbolicLink()) {
-      if (
-        !agents ||
-        (await realpath(path).catch(() => undefined)) !== (await realpath(agents.path))
-      )
+      if (!agents || (await target(path)) !== (await target(agents.path)))
         throw invalidInput(`"${path}" may only link to this project's AGENTS.md.`)
       agents.keep = true
       continue
@@ -113,6 +127,16 @@ async function instructionFiles(remove: boolean) {
   }
   if (!files.length && !remove) files.push({ path: 'AGENTS.md', text: '' })
   return files
+}
+
+/** Setup changes all files or none, so it asks for every permission before the first change. */
+async function checkAccess({ path, info, keep }: Instruction, next: string) {
+  // To make or to delete a file changes its folder.
+  const places = [...(info ? [path] : []), ...(info && (next || keep) ? [] : [dirname(path)])]
+  for (const place of places)
+    await access(place, constants.W_OK).catch(() => {
+      throw invalidInput(`Setup cannot write to "${place}". It changed no file.`)
+    })
 }
 
 /** Open without truncating, then check that this is still the file we read. */
@@ -152,15 +176,20 @@ export async function setupCommand(args: string[]) {
   // Validate all targets and markers before the first file changes.
   const targets = await instructionFiles(Boolean(values.remove))
   const files: { path: string; change: Change }[] = []
-  for (const target of targets) {
-    const { path, text, block } = target
+  const edits: (readonly [Instruction, string])[] = []
+  for (const file of targets) {
+    const { path, text, block } = file
     const next = values.remove ? withoutLine(text, block) : withLine(text, block)
     let change: Change = 'unchanged'
     if (next !== text) {
       change = values.check ? 'missing' : values.remove ? 'removed' : block ? 'updated' : 'added'
-      if (!values.check) await save(target, next)
+      edits.push([file, next])
     }
     files.push({ path, change })
+  }
+  if (!values.check) {
+    for (const [file, next] of edits) await checkAccess(file, next)
+    for (const [file, next] of edits) await save(file, next)
   }
   return {
     schemaVersion: 1,
