@@ -1,0 +1,35 @@
+src/cite/context.ts
+  s_aa06af2361168f::t_bbcc9009af74bf 31-34,159-160,168,185-187
+src/cite/find.ts
+  s_aa06af2361168f::t_7f26070c484bd1 12-13,23-24,55-68,71-72,98-99,104,126-127,131-133,167,169-173,177,188,191-195,267,280,294-308,316,323
+src/cite/grid.ts
+  s_aa06af2361168f::t_d180c97dd8992b 229-230,245-251,255,275-279,281,292-297,324-364
+src/cite/headings.ts
+  s_aa06af2361168f::t_8a5ec5fbaa4e14 479-480
+src/cite/match.ts
+  s_aa06af2361168f::t_4c4b19ff27dc78 16-17,30-38,42-43,45-48,59-61,78-81,156-157,160,162,178-181,220-222,281-319,321-322,325,328-330,332-336,342,349-398
+src/cite/notes.ts
+  s_aa06af2361168f::t_3eefb8ad55d374 13-14,16-22
+src/cite/table.ts
+  s_aa06af2361168f::t_cba28594d8487a 51-54,717-718,969-974,981-982
+src/cite/value.ts
+  s_aa06af2361168f::t_2ec4c5c50bf4ac 3,105-106,112,123,128-129,132-136,138,170-171,177-179
+tests/cite-tables.test.ts
+  s_aa06af2361168f::t_857ce5d2a054d2 72-75,80-93,264-314,607-685
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "abd06806d0a61800b674b7d17be1442e6907c067",
+  "prompts": {},
+  "sessions": {
+    "s_aa06af2361168f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "890c9e25-1dd2-43d9-84cc-6d850ad8c09b",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
