@@ -100,6 +100,7 @@ try {
 if (action !== '--status') {
   if (unfinished.length) throw new Error(`Raise the version of ${unfinished.join(', ')} first`)
   if (action === '--out') mkdirSync(out, { recursive: true })
+  const refused: string[] = []
   for (const { pkg, isNew } of ready) {
     const tarball = join(packed, fileOf(pkg))
     // npm lets a workflow stage a package only after the package exists.
@@ -109,7 +110,15 @@ if (action !== '--status') {
     }
     console.log(`${pkg.name}@${pkg.version} ${integrityOf(tarball)}`)
     if (action === '--out') copyFileSync(tarball, join(out, fileOf(pkg)))
-    else
-      execFileSync('npm', ['stage', 'publish', tarball, '--access', 'public'], { stdio: 'inherit' })
+    else {
+      const options = ['stage', 'publish', tarball, '--access', 'public']
+      const { status } = spawnSync('npm', options, { stdio: 'inherit' })
+      // npm also refuses a version that already waits there. The others still need their turn.
+      if (status !== 0) refused.push(`${pkg.name}@${pkg.version}`)
+    }
+  }
+  if (refused.length) {
+    console.error(`npm did not take ${refused.join(', ')}. All others wait for approval.`)
+    process.exitCode = 1
   }
 }
