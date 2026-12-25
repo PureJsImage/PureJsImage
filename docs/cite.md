@@ -60,7 +60,9 @@ the command on the files of another shell.
   a page with [`view`](view.md) and cite a part of it with `region`.
 
 **The row and the headings are read from the layout of the page, and this can go wrong.** On generated
-tables 98% of the values got the right row and headings. Real documents are much harder. Of 59 table values in
+tables that were new to it, 176 of 180 values got the right row and headings. Tables with other designs gave 155
+of 180 (86%) at first. After fixes, new tables of these designs gave 353 of 360, 4 had a note and 3 were wrong
+without one. Wrong names are mostly incomplete ones. Real documents are much harder. Of 59 table values in
 public reports, posters and maps that were new to it, 15 were right, 37 had a note and 7 were wrong without
 a note. Forms, lists in two columns and tables inside of tables are also hard. So look at the picture.
 
