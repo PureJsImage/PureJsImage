@@ -58,6 +58,25 @@ async function sampled(
     const triple = pair * 256 + Number(bytes[p + 2])
     return bits === 24 ? triple : triple * 256 + Number(bytes[p + 3])
   }
+  if (inputs === 1 && count <= 65536) {
+    // Most gradients have one input and a short table.
+    const table = new Float64Array(count)
+    for (let i = 0; i < count; i++) table[i] = read(i)
+    const from = Number(encode[0]),
+      to = Number(encode[1]),
+      last = Number(size[0]) - 1
+    return (x, out) => {
+      const at = clip(interpolate(Number(x[0]), from, to), 0, last)
+      const f = at - Math.floor(at),
+        start = Math.floor(at) * outputs
+      file.budget.charge((f ? 2 : 1) * (outputs + 1))
+      for (let c = 0; c < outputs; c++) {
+        const a = Number(table[start + c])
+        const sum = f ? a * (1 - f) + Number(table[start + outputs + c]) * f : a
+        out[c] = interpolate(sum / max, Number(decode[2 * c]), Number(decode[2 * c + 1]))
+      }
+    }
+  }
   const offsets = new Uint32Array(1 << dimensions),
     weights = new Float64Array(offsets.length)
   return (x, out) => {
@@ -96,7 +115,7 @@ function exponential(file: File, d: Dict, outputs: number): Tint {
   const a = file.nums(d.get('C0') ?? [0], outputs),
     b = file.nums(d.get('C1') ?? [1], outputs)
   return (x, out) => {
-    const t = Number(x[0]) ** power
+    const t = power === 1 ? Number(x[0]) : Number(x[0]) ** power
     for (let i = 0; i < outputs; i++) out[i] = interpolate(t, Number(a[i]), Number(b[i]))
   }
 }
@@ -107,7 +126,8 @@ export async function tintFunction(
   inputs: number,
   outputs: number,
 ): Promise<Tint> {
-  const room = { bytes: 8 << 20, nodes: 128 }
+  // Drawing programs write a smooth gradient as 255 parts.
+  const room = { bytes: 8 << 20, nodes: 1200 }
   async function load(v: Value, channels: number, depth: number): Promise<Tint> {
     bound(depth <= 12 && --room.nodes >= 0)
     const s = stream(v)
@@ -135,7 +155,7 @@ export async function tintFunction(
     else {
       const parts = file.get(d.get('Functions'))
       if (!Array.isArray(parts) || !parts.length) bad()
-      bound(parts.length <= 32)
+      bound(parts.length <= 1024)
       const bounds = [
         Number(domain[0]),
         ...file.nums(d.get('Bounds'), parts.length - 1),
@@ -151,7 +171,11 @@ export async function tintFunction(
       evaluate = (x, out) => {
         const t = Number(x[0])
         let i = 0
-        while (i + 1 < children.length && t >= Number(bounds[i + 1])) i++
+        for (let end = children.length - 1; i < end; ) {
+          const middle = (i + end + 1) >> 1
+          if (t >= Number(bounds[middle])) i = middle
+          else end = middle - 1
+        }
         const lo = Number(bounds[i])
         arg[0] = interpolate(
           (t - lo) / (Number(bounds[i + 1]) - lo),

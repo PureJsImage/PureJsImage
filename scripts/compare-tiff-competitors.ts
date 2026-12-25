@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process'
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
+import { homedir } from 'node:os'
 import { basename, extname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -182,8 +183,10 @@ const collectTiffs = async (settings: Settings): Promise<readonly CorpusFile[]> 
   return settings.limit === null ? files : files.slice(0, settings.limit)
 }
 
+// The report is published. A crash of Node names the folder of the person who ran it.
 const sanitizeReportMessage = (message: string): string =>
   message
+    .replaceAll(homedir(), '~')
     .replace(/[\r\n\t]+/gu, ' ')
     .trim()
     .slice(0, 500)

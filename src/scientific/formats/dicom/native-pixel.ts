@@ -3,6 +3,7 @@ import { throwIfAborted } from '../../../abort.ts'
 import { invalidInput, limitExceeded } from '../../../errors.ts'
 import type { RasterBlock } from '../../../raster.ts'
 import { type ImageSource, readExactly } from '../../../source.ts'
+import { expandPairs, placeSamples, ybrToRgb } from './color.ts'
 import type { DicomPixelDescription } from './pixel-description.ts'
 
 export interface DicomNativePlaneRead extends AbortOptions {
@@ -32,7 +33,7 @@ const writeInt16BE = (output: Uint8Array, offset: number, value: number): void =
   output[offset + 1] = value & 0xff
 }
 
-export const convertDicomNativeRow = (
+const convertDicomNativeRow = (
   input: Uint8Array,
   output: Uint8Array,
   description: DicomPixelDescription,
@@ -65,6 +66,49 @@ export const convertDicomNativeRow = (
   }
 }
 
+interface RowSpan {
+  readonly frameOffset: number
+  readonly x: number
+  readonly y: number
+  readonly width: number
+  readonly rows: number
+}
+
+/** Read rows of a color frame as interleaved samples, whatever their layout in the file. */
+async function readColorRows(
+  source: ImageSource,
+  { columns, rows: frameRows, bytesPerSample, layout }: DicomPixelDescription,
+  { frameOffset, x, y, width, rows }: RowSpan,
+  options: Readonly<AbortOptions>,
+): Promise<Uint8Array> {
+  const pixels = new Uint8Array(width * rows * 3 * bytesPerSample)
+  if (layout === 'planes') {
+    const planeBytes = columns * frameRows * bytesPerSample
+    const start = frameOffset + (y * columns + x) * bytesPerSample
+    for (let sample = 0; sample < 3; sample++) {
+      const length = width * rows * bytesPerSample
+      const plane = await readExactly(source, start + sample * planeBytes, length, options)
+      placeSamples(plane, pixels, sample, bytesPerSample)
+    }
+    return pixels
+  }
+  // A pair of pixels has 4 bytes. A region can start or end in the middle of a pair.
+  const first = x - (x % 2)
+  const length = (width + x - first + 1) & ~1
+  const start = frameOffset + (y * columns + first) * 2
+  const pairs = await readExactly(source, start, length * rows * 2, options)
+  if (length === width) {
+    expandPairs(pairs, pixels)
+    return pixels
+  }
+  const whole = new Uint8Array(length * 3)
+  for (let row = 0; row < rows; row++) {
+    expandPairs(pairs.subarray(row * length * 2, (row + 1) * length * 2), whole)
+    pixels.set(whole.subarray((x - first) * 3, (x - first + width) * 3), row * width * 3)
+  }
+  return pixels
+}
+
 export async function* readDicomNativePlane(
   source: ImageSource,
   description: DicomPixelDescription,
@@ -78,8 +122,10 @@ export async function* readDicomNativePlane(
   ) {
     throw invalidInput('DICOM frame index is outside the instance')
   }
-  const rowBytes = description.columns * description.bytesPerSample
-  const selectedRowBytes = request.width * description.bytesPerSample
+  const { samplesPerPixel, layout, ybr } = description
+  const pixelBytes = samplesPerPixel * description.bytesPerSample
+  const rowBytes = description.columns * pixelBytes
+  const selectedRowBytes = request.width * pixelBytes
   if (selectedRowBytes > request.maxRegionBytes) {
     throw limitExceeded('DICOM selected row exceeds maxDecodedFrameBytes')
   }
@@ -89,7 +135,7 @@ export async function* readDicomNativePlane(
   )
   const format = Object.freeze({
     sampleType: description.sampleType,
-    channels: 1,
+    channels: samplesPerPixel,
     planar: false,
   })
   const frameOffset = description.pixelDataOffset + request.frame * description.frameBytes
@@ -98,15 +144,31 @@ export async function* readDicomNativePlane(
     throwIfAborted(request.signal)
     const height = Math.min(blockRows, request.height - localY)
     const output = new Uint8Array(selectedRowBytes * height)
-    const start =
-      frameOffset + (request.y + localY) * rowBytes + request.x * description.bytesPerSample
+    const start = frameOffset + (request.y + localY) * rowBytes + request.x * pixelBytes
     // Complete rows are contiguous. Limit each extra input buffer to 64 KiB or a single row.
     const rows = selectedRowBytes === rowBytes ? Math.max(1, Math.floor(65536 / rowBytes)) : 1
     for (let row = 0; row < height; row += rows) {
-      const length = Math.min(rows, height - row) * selectedRowBytes
-      const packed = await readExactly(source, start + row * rowBytes, length, readOptions)
+      const count = Math.min(rows, height - row)
+      const length = count * selectedRowBytes
+      const packed =
+        layout === 'pixels'
+          ? await readExactly(source, start + row * rowBytes, length, readOptions)
+          : await readColorRows(
+              source,
+              description,
+              {
+                frameOffset,
+                x: request.x,
+                y: request.y + localY + row,
+                width: request.width,
+                rows: count,
+              },
+              readOptions,
+            )
       const offset = row * selectedRowBytes
-      convertDicomNativeRow(packed, output.subarray(offset, offset + length), description)
+      const converted = output.subarray(offset, offset + length)
+      convertDicomNativeRow(packed, converted, description)
+      if (ybr) ybrToRgb(converted)
     }
     yield Object.freeze({
       x: request.x,

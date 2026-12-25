@@ -104,3 +104,24 @@ export function inkFigure() {
     ),
   )
 }
+
+// Pillow saved the two indices [0, 1] as a 2 by 1 grayscale JP2 with one resolution.
+// Set sRGB in colr and add the same red and blue table as the PDF.
+export function indexedJpx(table = 'ff00000000ff', mapping = '000001000000010100000102') {
+  const data = Buffer.from(
+    '0000000c6a5020200d0a870a00000014667479706a703220000000006a703220000000556a703268' +
+      '000000166968647200000001000000020001070700000000000f636f6c7201000000000010' +
+      `0000001470636c72000203070707${table}00000014636d6170${mapping}` +
+      '000000866a703263ff4fff510029000000000002000000010000000000000000000000020000000100000000000000000001070101' +
+      'ff52000c00000001000004040001ff5c00044040ff640025000143726561746564206279204f70656e4a5045472076657273696f6e20322e352e34' +
+      'ff90000a0000000000140001ff93df801805e857ffd9',
+    'hex',
+  )
+  return pdf(
+    draw,
+    streamObject(
+      '/Subtype/Image/Width 2/Height 1/Filter/JPXDecode/ColorSpace[/Indexed/DeviceRGB 1 <ff00000000ff>]',
+      data.toString('latin1'),
+    ),
+  )
+}

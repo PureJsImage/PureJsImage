@@ -1,3 +1,4 @@
+import { sourceFacts } from '../codec.ts'
 import { invalidInput } from '../errors.ts'
 import type { ScientificDatasetRole } from '../scientific/reader.ts'
 import { describeImage } from './describe.ts'
@@ -21,8 +22,16 @@ export interface Pictures {
 export function pictureAt(photo: Photo, dataset = 0): Photo {
   if (!dataset) return photo
   const { pictures } = photo.metadata
+  if (!pictures && photo.codec[sourceFacts]?.pageSizes && (photo.metadata.frames ?? 1) > 1)
+    throw invalidInput(
+      `Choose a page with "frame" from 0 to ${(photo.metadata.frames ?? 1) - 1}. Leave out "dataset".`,
+    )
   if (!pictures)
     throw invalidInput('This file holds one picture. Set "dataset" to 0 or leave it out.')
+  if (dataset >= pictures.count && pictures.layers)
+    throw invalidInput(
+      `This drawing has no picture at "dataset" ${dataset}. Use 0 to ${pictures.count - 1}. Read the layers from inspect(file) to find their numbers.`,
+    )
   if (dataset >= pictures.count)
     throw invalidInput(`"dataset" is ${dataset}. Use 0 to ${pictures.count - 1}.`)
   return { kind: 'image', ...pictures.open(dataset) }
@@ -43,6 +52,15 @@ export async function describePictures(
     describeImage(item.metadata, !pictureIssue(item, limits), item.native?.components)
   const first = describe(pictureAt(photo, start))
   const { pictures } = photo.metadata
+  const { pageSizes } = photo.codec[sourceFacts] ?? {}
+  if (!pictures && pageSizes && (photo.metadata.frames ?? 1) > 1) {
+    const frameSizes = await pageSizes(photo.source, pageSize)
+    return {
+      datasetCount: 1,
+      ...first,
+      datasets: first.datasets.map((item) => ({ ...item, frameSizes })),
+    }
+  }
   if (!pictures) return { datasetCount: 1, ...first }
   const { count } = pictures
   const datasets: InspectedDataset[] = []

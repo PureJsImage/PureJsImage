@@ -1,0 +1,76 @@
+{
+  "name": "@purejsimage/ai-sdk",
+  "version": "0.1.0",
+  "description": "Show a model PDF pages, photos, TIFF, PSD and DICOM files. A Vercel AI SDK tool that also finds text in PDFs and crops large images",
+  "license": "MIT",
+  "keywords": [
+    "purejsimage",
+    "ai-sdk",
+    "vercel-ai-sdk",
+    "ai",
+    "ai-tools",
+    "agent-tools",
+    "tool-calling",
+    "vision",
+    "multimodal",
+    "image",
+    "crop image",
+    "zoom image",
+    "pdf",
+    "view pdf",
+    "pdf to image",
+    "pdf search",
+    "tiff",
+    "psd",
+    "dicom",
+    "geotiff",
+    "microscopy",
+    "browser"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/PureJsImage/PureJsImage.git",
+    "directory": "packages/ai-sdk"
+  },
+  "homepage": "https://purejsimage.com/integrations/ai-sdk/",
+  "bugs": {
+    "url": "https://github.com/PureJsImage/PureJsImage/issues"
+  },
+  "type": "module",
+  "main": "./dist/ai-sdk/index.js",
+  "types": "./dist/ai-sdk/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/ai-sdk/index.d.ts",
+      "default": "./dist/ai-sdk/index.js"
+    },
+    "./node": {
+      "types": "./dist/ai-sdk/node.d.ts",
+      "default": "./dist/ai-sdk/node.js"
+    }
+  },
+  "files": [
+    "dist",
+    "CHANGELOG.md"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "prepack": "npm run build",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "node --test test/*.ts",
+    "example": "node examples/ask-pdf.ts"
+  },
+  "dependencies": {
+    "purejsimage": ">=0.30.0 <1.0.0"
+  },
+  "peerDependencies": {
+    "ai": "^7.0.0"
+  },
+  "devDependencies": {
+    "ai": "7.1.20"
+  }
+}

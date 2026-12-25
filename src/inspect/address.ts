@@ -1,7 +1,10 @@
+import { sourceFacts } from '../codec.ts'
 import type { ImageInput } from '../source.ts'
+import { describeImage } from './describe.ts'
 import type { Discover } from './formats.ts'
 import { checkComponent, checkFrame, fixedPhotoAxes, noPhotoPlane } from './geometry.ts'
 import { InspectionError, withInput } from './inspect.ts'
+import { imageLimits } from './limits.ts'
 import type { SelectionOptions } from './selection.ts'
 import type { Inspection } from './types.ts'
 
@@ -41,12 +44,20 @@ export async function inspect(
           (!opened.native || component === undefined)
         ) {
           const { pictureAt } = await import('./pictures.ts')
-          const { metadata } = pictureAt(opened, options.dataset)
+          const { metadata, codec, source } = pictureAt(opened, options.dataset)
           if (frame !== undefined) checkFrame(frame, metadata.frames ?? 1)
-          if (component !== undefined) checkComponent(component, metadata)
+          const page =
+            frame && codec[sourceFacts]?.frameGeometry
+              ? await codec.metadata(source, imageLimits(inspection.limits, codec), {
+                  frame,
+                  ...(options.signal ? { signal: options.signal } : {}),
+                })
+              : metadata
+          if (component !== undefined) checkComponent(component, page)
           const { next: _next, ...facts } = inspection
           return {
             ...facts,
+            ...(page === metadata ? {} : { image: describeImage(page, true).image }),
             message: 'Use openImage(address) with the same address to read this picture.',
           }
         }

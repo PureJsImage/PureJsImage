@@ -82,6 +82,11 @@ publish it. Always pack and publish that folder.
 `npm run browser:test:full` when the release changes browser-reachable code; CI runs it on the
 release commit in any case.
 
+Run `npm run integrations:check` as well. The published packages in `packages/` accept every core
+version before 1.0, so a breaking change reaches them on the day of the release. If it fails, fix
+core. See `docs/integrations.md`. `npm run release:status` says which of them need a
+release of their own. Most releases of the core need none.
+
 Also:
 
 1. Treat the deterministic release fuzz campaign as mandatory. Before running it, resolve any
@@ -111,12 +116,14 @@ Proceed through each state change only when it was explicitly authorized:
 3. Create an annotated `v<version>` tag that points to the verified release commit, then push that
    exact tag. Sign it when the maintainer's signing setup is available; never claim an unsigned tag
    is signed.
-4. Prefer npm trusted publishing with provenance when it has been configured for this repository.
-   Otherwise stop at the authentication boundary and have Aaron complete npm authentication
-   privately. Do not claim provenance unless npm shows a registry attestation.
-5. Publish the already-verified tarball with `npm publish ./purejsimage-<version>.tgz`, or verify
-   that a fresh pack of `.tmp/package` is byte-for-byte the intended artifact. Do not rebuild from a
-   changed worktree.
+4. Aaron starts the Release workflow on that commit. It stages the core and each integration that npm
+   does not have in this version, with provenance. `npm run release:stage` does the same from his
+   computer and is needed for a new package. See "Set up staged releases" in `docs/integrations.md`.
+   Never authenticate for him.
+5. Compare the SHA-512 of each staged tarball with the verified one. Then Aaron approves them on
+   npmjs.com. Only this makes them public. Do not claim provenance unless npm shows a registry
+   attestation. If staging is not available, he publishes the verified tarball with
+   `npm publish ./purejsimage-<version>.tgz`. Do not rebuild from a changed worktree.
 6. Create the GitHub release from the same tag. Use the matching changelog section for release notes
    and mark it latest unless Aaron explicitly identifies it as a prerelease.
 
@@ -139,6 +146,18 @@ After publication, independently confirm:
    version in that directory.
 7. Examples with their own lockfile use the new version where they need it. `docs:examples` lists
    the older ones.
+8. The offline install for agent sandboxes uses the new version. Run this once npm has it:
+
+   ```sh
+   node scripts/pin-sandboxes.ts <version>
+   npx vitest run tests/sandbox-install.test.ts
+   ```
+
+   It writes the version and its SHA-512 hash from npm into `sandboxes/` and
+   `docs/offline-install.md`. The website guide reads them from `sandboxes/install.sh`. This needs a
+   small commit after publishing, through its own pull request. Merge it before step 5, or deploy the
+   website once more.
+   Raise the `version` in `sandboxes/dev-container/purejsimage/devcontainer-feature.json` by hand.
 
 Then bring the public agent skill in `PureJsImage/skills` to the new version. It is a separate
 repository with its own version and tag, and it never blocks a library release:

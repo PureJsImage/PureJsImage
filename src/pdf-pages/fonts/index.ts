@@ -16,6 +16,7 @@ import type { Room } from '../path.ts'
 import { strokes } from './alphabet.ts'
 import type { Language } from './cid.ts'
 import { type CodeMap, readMap } from './cmap.ts'
+import type { Inside } from './letters.ts'
 import { mathEncoding, mathName } from './math.ts'
 import { family, metric } from './metrics.ts'
 import { encoding, gid, glyphName, standard, symbolText, unicode } from './names.ts'
@@ -55,6 +56,8 @@ function supplied(options: PageFontOptions, label: string) {
   for (const key of Object.keys(fonts)) if (family(key) === match) return fonts[key]
 }
 type Shape = ReturnType<Program['draw']>
+/** What a font still knows, for letters that the file does not name. */
+export const insides = new WeakMap<PageFont, Inside>()
 
 export async function openPageFont(
   file: File,
@@ -208,6 +211,24 @@ export async function openPageFont(
   const math = textOnly && !composite && !base && !face?.encoding ? mathEncoding(style) : undefined
   const uncertain = unknownMap || (!composite && base && !encoding(base))
   if (uncertain) damaged = true
+  // Wingdings has only pictures. The built-in letters cannot draw most of them.
+  const wingdings = textOnly && /^wingdings2?$/u.test(style)
+  /** A program that gives new codes counts from 1 or 33. A code behind a gap is an old one. */
+  function keepsCodes() {
+    let gap = false
+    for (let code = 33; code < 256; code++) {
+      if (!face?.lookup?.(code, '', '', true)) gap = true
+      else if (gap) return true
+    }
+    return !gap
+  }
+  const ownCodes = wingdings && embedded && !base && !composite && !keepsCodes()
+  const dingbats =
+    wingdings || (/^(?:symbol|zapfdingbats)$/u.test(style) && !(base && embedded && face))
+  const privateCodes = wingdings || (textOnly && style === 'symbol')
+  // Letters of these fonts only follow from the standard encoding.
+  const guesses = face && !composite && !base && !face.encoding && !math && !dingbats
+  const inside: Inside = { face, composite, mapping, used: new Map(), guessed: new Set() }
   const type3Widths = new Map<string, number>()
   if (type3 && !pdfWidths && charProcs instanceof Map) {
     // A Type 3 procedure starts with wx wy d0 or wx wy llx lly urx ury d1.
@@ -274,13 +295,9 @@ export async function openPageFont(
     const n = composite ? '' : (changes[code] ?? vector[code] ?? '')
     // Forms often name a Latin encoding for these two fonts. They have no Latin letters:
     // code 51 is a check mark in ZapfDingbats, not the digit 3.
-    const symbols =
-      !composite &&
-      !(base && embedded && face) &&
-      !changes[code] &&
-      (style === 'symbol' || style === 'zapfdingbats')
-    const latin = symbols && !base ? undefined : unicode(n)
-    const character = (symbols ? symbolText(style, code) : undefined) ?? latin
+    const symbols = dingbats && !composite && !changes[code]
+    const latin = symbols && (wingdings || !base) ? undefined : unicode(n)
+    const character = (symbols && !ownCodes ? symbolText(style, code) : undefined) ?? latin
     const cp = cjk?.chars[cid]
     const direct = cmap?.decode?.(code, bytes)
     if (cjk && !cid) unreliable = true
@@ -288,6 +305,9 @@ export async function openPageFont(
       typeof decoded === 'string'
         ? decoded
         : (character ?? direct ?? (cp ? String.fromCharCode(cp) : undefined))
+    // Files give the codes of these fonts as private characters.
+    if (privateCodes && /^[\uf020-\uf0ff]$/u.test(text ?? ''))
+      text = symbolText(style, (text?.charCodeAt(0) ?? 0) - 0xf000)
     if (direct && typeof decoded === 'string' && decoded !== direct) unreliable = true
     // An embedded subset can use private codes. Only compare digits we substitute.
     const digitConflict =
@@ -318,7 +338,7 @@ export async function openPageFont(
       decoded <= 65535
     )
       text = String.fromCharCode(decoded)
-    let shape: Shape | undefined, procedure: Type3Procedure | undefined
+    let shape: Shape | undefined, procedure: Type3Procedure | undefined, own: number | undefined
     const letter = character ?? text ?? ''
     // Another font needs the vertical form of a mark, or a quarter turn. A code that
     // names the horizontal form keeps it.
@@ -365,7 +385,7 @@ export async function openPageFont(
           face.names?.get(n) ??
           gid(n) ??
           face.names?.get(glyphName(letter)) ??
-          face.lookup?.(code, n, letter, symbolic && !changes[code])
+          face.lookup?.(code, n, letter, symbolic, !!changes[code])
       }
       if (
         id !== undefined &&
@@ -373,6 +393,7 @@ export async function openPageFont(
         id < face.count &&
         (id !== 0 || face.names?.get(n) === 0 || cid === 0)
       ) {
+        own = id
         if (textOnly && text === undefined && !cjk) text = fromFont(id)
         const needWidth = !composite && !useMetrics && !Array.isArray(pdfWidths)
         if (!textOnly || needWidth) {
@@ -436,7 +457,7 @@ export async function openPageFont(
       explicit ? (w2?.[pos + 1] ?? 0) : width / 2,
       explicit ? (w2?.[pos + 2] ?? 0) : vy / 1000,
     ]
-    return {
+    const glyph: PageGlyph = {
       code,
       bytes,
       width: vertical ? (explicit ? (w2?.[pos] ?? 0) : dy / 1000) : width,
@@ -462,6 +483,12 @@ export async function openPageFont(
       ...(shape ? { outline: shape.outline } : {}),
       ...(procedure ? { procedure } : {}),
     }
+    if (textOnly && ((embedded && face) || procedure)) {
+      inside.used.set(glyph, { key: composite ? cid : code, id: own, name: n })
+      if (guesses && text && text === latin && typeof decoded !== 'string' && !changes[code])
+        inside.guessed.add(glyph)
+    }
+    return glyph
   }
   const ascent = textOnly && get('Ascent', desc),
     descent = textOnly && get('Descent', desc)
@@ -506,5 +533,6 @@ export async function openPageFont(
       return result
     },
   }
+  insides.set(resultFont, inside)
   return resultFont
 }

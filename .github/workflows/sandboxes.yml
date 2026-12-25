@@ -1,0 +1,211 @@
+name: Sandbox installs
+
+# These jobs need Docker and npm. They install the version that sandboxes/install.sh pins, and
+# then work as the user of the agent without a network.
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - sandboxes/**
+      - .github/workflows/sandboxes.yml
+  pull_request:
+    paths:
+      - sandboxes/**
+      - .github/workflows/sandboxes.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PICTURE: docs-astro/public/assets/readme/hubble-galaxy.jpg
+  PAPER: docs-astro/public/demo-data/app/pdf/sample.pdf
+  NODE_IMAGE: node:22.24.0-bookworm-slim
+
+jobs:
+  image:
+    name: Dockerfile
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Build the image
+        run: docker build --file sandboxes/docker/Dockerfile --tag purejsimage-sandbox sandboxes
+
+      - name: Work as the user of the image without a network
+        run: |
+          docker run --rm --network none --volume "$PWD:/checkout:ro" purejsimage-sandbox \
+            sh /checkout/sandboxes/check.sh "/checkout/$PICTURE" "/checkout/$PAPER" /workspace
+
+      - name: Install a second time without a network
+        run: |
+          docker run --rm --network none --user root purejsimage-sandbox \
+            sh /usr/local/share/purejsimage/install.sh --project /workspace
+
+      - name: Write the size
+        run: |
+          {
+            echo "## Dockerfile"
+            docker history --format '- {{.Size}} {{.CreatedBy}}' purejsimage-sandbox | head -n 6
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  e2b:
+    name: E2B template
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      # Building on E2B needs an account. Its SDK writes the same steps as a Dockerfile.
+      - name: Turn the template into a Dockerfile
+        run: |
+          mkdir "$RUNNER_TEMP/e2b"
+          cp sandboxes/e2b/template.ts sandboxes/install.sh "$RUNNER_TEMP/e2b"
+          cd "$RUNNER_TEMP/e2b"
+          npm install --ignore-scripts --no-audit --no-fund e2b@2.68.0
+          node --input-type=module -e '
+            import { Template } from "e2b"
+            import { template } from "./template.ts"
+            console.log(Template.toDockerfile(template))
+          ' > Dockerfile
+          cat Dockerfile
+          docker build --tag purejsimage-e2b .
+
+      - name: Work as another user without a network
+        run: |
+          docker run --rm --network none --user node --volume "$PWD:/checkout:ro" purejsimage-e2b \
+            sh /checkout/sandboxes/check.sh "/checkout/$PICTURE" "/checkout/$PAPER"
+
+  vercel:
+    name: Vercel Sandbox image
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # The registry of Vercel needs a login, so this base has the same user, home and npm folder.
+      - name: Build on a stand-in for the Vercel image
+        run: |
+          docker build --tag vercel-stand-in - <<EOF
+          FROM $NODE_IMAGE
+          RUN usermod --login ubuntu --home /vercel --move-home node
+          USER ubuntu
+          ENV HOME=/vercel PATH=/vercel/.global/npm/bin:/usr/local/bin:/usr/bin:/bin
+          WORKDIR /vercel
+          RUN npm config set prefix /vercel/.global/npm
+          EOF
+          docker build --build-arg BASE=vercel-stand-in --file sandboxes/vercel/Dockerfile \
+            --tag purejsimage-vercel sandboxes
+
+      - name: Work as the user of the image without a network
+        run: |
+          docker run --rm --network none --volume "$PWD:/checkout:ro" purejsimage-vercel \
+            sh /checkout/sandboxes/check.sh "/checkout/$PICTURE" "/checkout/$PAPER"
+
+  recipe:
+    name: Setup script for ${{ matrix.host }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        host: [claude-code, codex-cloud]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # The hosts keep the files of the setup and start the agent in a new shell.
+      - name: Run the setup script as root
+        run: |
+          docker run --name setup --volume "$PWD:/checkout:ro" "$NODE_IMAGE" \
+            bash "/checkout/sandboxes/${{ matrix.host }}/setup.sh"
+          docker commit setup after-setup
+
+      - name: Work in a new shell without a network
+        run: |
+          for user in root node; do
+            docker run --rm --network none --user "$user" --volume "$PWD:/checkout:ro" after-setup \
+              sh /checkout/sandboxes/check.sh "/checkout/$PICTURE" "/checkout/$PAPER"
+          done
+
+  dev-container:
+    name: Dev Container Feature
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      - name: Start the container of the example
+        run: |
+          mkdir -p "$RUNNER_TEMP/project/.devcontainer"
+          cd sandboxes
+          cp dev-container/devcontainer.json "$RUNNER_TEMP/project/.devcontainer"
+          cp -r dev-container/purejsimage "$RUNNER_TEMP/project/.devcontainer"
+          cp check.sh "../$PICTURE" "../$PAPER" "$RUNNER_TEMP/project"
+          npm install --global --ignore-scripts --no-audit --no-fund @devcontainers/cli@0.93.0
+          devcontainer up --workspace-folder "$RUNNER_TEMP/project"
+
+      - name: Work as the user of the workspace without a network
+        run: |
+          container=$(docker ps --quiet --latest)
+          docker network disconnect bridge "$container"
+          devcontainer exec --workspace-folder "$RUNNER_TEMP/project" sh -c \
+            'sh check.sh "$PWD/hubble-galaxy.jpg" "$PWD/sample.pdf" "$PWD"'
+
+  copilot:
+    name: Copilot setup steps
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Run the install step of the file
+        run: |
+          steps=$PWD/sandboxes/github-copilot/copilot-setup-steps.yml
+          cd "$RUNNER_TEMP"
+          yq '.jobs["copilot-setup-steps"].steps[] | select(.name == "Install the purejsimage command").run' "$steps" > install-step.sh
+          test -s install-step.sh
+          bash -e install-step.sh
+
+      - name: Work without a network
+        run: |
+          sudo unshare --net sudo --user "$USER" env "PATH=$PATH" \
+            sh sandboxes/check.sh "$PWD/$PICTURE" "$PWD/$PAPER"

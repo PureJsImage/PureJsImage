@@ -239,13 +239,19 @@ export async function nativeSource(
     )
   const ranged = missing.some(hasRange)
   const tables = descriptor.components.some(({ valueTable }) => valueTable)
+  const display = sampleDisplay.get(descriptor)
+  const { ranges: colorRanges, note } = display ?? {}
+  const table = numbers || all.length ? undefined : display?.colorTable
+  const palette = kind === 'color' ? table?.samples(engineType(type)) : undefined
   const rule = scaled || ranged || tables ? await import('./described.ts') : undefined
   const valuesFor = (components: readonly Component[]) =>
-    scaled && !numbers
-      ? rule?.valuesOf(engineType(type), components, missing, { ranged, every })
-      : ranged
-        ? rule?.numbersOf(engineType(type), components, missing)
-        : undefined
+    palette
+      ? palette
+      : scaled && !numbers
+        ? rule?.valuesOf(engineType(type), components, missing, { ranged, every })
+        : ranged
+          ? rule?.numbersOf(engineType(type), components, missing)
+          : undefined
   const factorX = meant(fullWidth, width)
   const factorY = meant(fullHeight, height)
   // A map transform describes the plane of its own two axes only.
@@ -290,7 +296,6 @@ export async function nativeSource(
     ? [projected(axes[0], place.x, place.stepX), projected(axes[1], place.y, place.stepY)]
     : axes
   const white = type === 'uint8' ? 255 : 65535
-  const { ranges: colorRanges, note } = sampleDisplay.get(descriptor) ?? {}
   const associated =
     !drawn &&
     !numbers &&
@@ -306,6 +311,16 @@ export async function nativeSource(
   const pieceBytes = Math.min(64 * mib, Math.floor(maxWorkingBytes / 4 / count))
   let budget: Budget | undefined
   const alone = queue()
+
+  /** The window of the file for a plane, in the numbers that are read. */
+  function windowAt(fixedIndices: Plane['fixedIndices'], [component]: readonly Component[]) {
+    const window = drawn || palette ? undefined : display?.window?.(fixedIndices)
+    const { scale = 1, offset = 0 } = (numbers && component?.conversion) || {}
+    if (!window || scale <= 0) return
+    const [black, white] = window.range
+    const range = [(black - offset) / scale, (white - offset) / scale] as const
+    return { ...window, range }
+  }
 
   /** One plane. A tile of it is read when the engine asks for it. */
   async function planeStep(fixedIndices: Plane['fixedIndices']) {
@@ -357,6 +372,7 @@ export async function nativeSource(
             fixedIndices,
             resolutionLevel,
             ...(scaled && !numbers ? ['values'] : []),
+            ...(palette ? ['colors'] : []),
           ]),
         ),
         width,
@@ -374,12 +390,14 @@ export async function nativeSource(
           factorY,
           axes: grid,
         },
-        ...(((components[0]?.kind === 'red' && (bytesOfColor || colorRanges)) || associated) &&
-        !scaled
-          ? {
-              ranges: colorRanges ?? components.map((): Range => [0, bytesOfColor ? white : 1]),
-            }
-          : {}),
+        ...(palette
+          ? { ranges: palette.components.map((): Range => [0, 255]) }
+          : ((components[0]?.kind === 'red' && (bytesOfColor || colorRanges)) || associated) &&
+              !scaled
+            ? {
+                ranges: colorRanges ?? components.map((): Range => [0, bytesOfColor ? white : 1]),
+              }
+            : {}),
       },
       {
         ...stored,
@@ -388,8 +406,10 @@ export async function nativeSource(
       },
       colors ? undefined : kind,
     )
+    const window = windowAt(fixedIndices, components)
     const step: Step = {
       ...source,
+      ...(window ? { window } : {}),
       ...(associated
         ? {
             image: {
@@ -400,20 +420,22 @@ export async function nativeSource(
             },
           }
         : {}),
-      stored: engineType(type),
-      ...(rule
-        ? {
-            meaning: rule.meaningOf({
-              components,
-              scaled,
-              numbers: numbers === true,
-              valid: descriptor.validRange,
-              invalid: descriptor.noDataRange,
-              tables,
-              ...(values?.cover === undefined ? {} : { cover: values.cover }),
-            }),
-          }
-        : {}),
+      stored: palette ? palette.type : engineType(type),
+      ...(table
+        ? { meaning: table.meaning[palette ? 'colors' : 'numbers'] }
+        : rule
+          ? {
+              meaning: rule.meaningOf({
+                components,
+                scaled,
+                numbers: numbers === true,
+                valid: descriptor.validRange,
+                invalid: descriptor.noDataRange,
+                tables,
+                ...(values?.cover === undefined ? {} : { cover: values.cover }),
+              }),
+            }
+          : {}),
       ...(map ? { map } : {}),
       ...(southFirst ? { southFirst } : {}),
     }
@@ -444,6 +466,7 @@ export async function nativeSource(
   }
 
   let { step, known } = await planeStep(request.fixedIndices)
+  let positions = [request.fixedIndices]
   if (session.opened.kind === 'native' && session.opened.sampleNote)
     step = { ...step, notes: [...step.notes, session.opened.sampleNote] }
   if (note) step = { ...step, notes: [...step.notes, note] }
@@ -478,7 +501,6 @@ export async function nativeSource(
       .sort(
         (a, b) => planeOrder(a.axis) - planeOrder(b.axis) || inFile(a.axis.id) - inFile(b.axis.id),
       )
-    let positions = [request.fixedIndices]
     for (const { axis, i } of axes)
       positions = positions.flatMap((fixed) =>
         Array.from({ length: axis.length }, (_, index) =>
@@ -497,6 +519,8 @@ export async function nativeSource(
     if (steps.some(({ meaning }) => meaning !== step.meaning))
       step = { ...step, meaning: `${step.meaning} Other planes have a rule of their own.` }
   }
+  const { onceRead } = display ?? {}
+  if (onceRead) step = { ...step, onceRead: positions.map((fixed) => () => onceRead(fixed)) }
   return {
     step: () => step,
     levelFor,

@@ -11,6 +11,7 @@ import {
   normalizeScientificMetadataObject,
   normalizeScientificPlaneReadRequest,
 } from '../dataset.ts'
+import { dicomDisplay } from '../formats/dicom/display.ts'
 import { readDicomEncapsulatedPlane } from '../formats/dicom/encapsulated-pixel.ts'
 import type { DicomFileMetaConformance } from '../formats/dicom/file-meta.ts'
 import type { DicomLimitOptions, DicomLimits } from '../formats/dicom/limits.ts'
@@ -40,6 +41,7 @@ import type {
   ScientificReader,
   ScientificReaderDescriptor,
 } from '../reader.ts'
+import { type SampleDisplay, sampleDisplay } from '../sample-display.ts'
 import { type DicomSeriesReaderOptions, dicomSeriesReader } from './dicom-series.ts'
 import { descriptorWithFormatMetadata, resourceHasHint, singleDatasetDocument } from './shared.ts'
 
@@ -67,12 +69,27 @@ export interface DicomReaderOptions {
 
 const rowsPerBlock = 32
 
+const shortenedText =
+  'This file calls itself lossless, but its JPEG 2000 data was shortened. Values can differ from the original.'
+
+/** A file with one frame has no axis for it. */
+const frameOf = (fixed: ScientificPlaneReadRequest['fixedIndices']) =>
+  fixed?.find(({ axisId }) => axisId === 'frame')?.index ?? 0
+
+const colorComponents = Object.freeze([
+  Object.freeze({ id: 'red', kind: 'red' as const }),
+  Object.freeze({ id: 'green', kind: 'green' as const }),
+  Object.freeze({ id: 'blue', kind: 'blue' as const }),
+])
+
 class DicomScientificDataset implements ScientificDataset {
   readonly descriptor: NormalizedScientificDatasetDescriptor
   readonly #source: ImageSource
   readonly #pixels: DicomPixelDescription
   readonly #limits: Readonly<DicomLimits>
   readonly storage: ReturnType<typeof oneTileShape>
+  /** Frames that call themselves lossless and lost bits of their samples, as far as they were read. */
+  readonly shortened = new Set<number>()
 
   constructor(
     source: ImageSource,
@@ -155,15 +172,18 @@ class DicomScientificDataset implements ScientificDataset {
       schemaVersion: 1,
       axes,
       sampleType: pixels.sampleType,
-      components: Object.freeze([
-        pixels.photometricInterpretation === 'PALETTE COLOR'
-          ? Object.freeze({
-              id: 'palette-index',
-              name: 'Stored palette index',
-              kind: 'scalar' as const,
-            })
-          : dicomIntensity(conversion, metadata.monochromeInverted, valueTable),
-      ]),
+      components:
+        pixels.samplesPerPixel === 3
+          ? colorComponents
+          : Object.freeze([
+              pixels.photometricInterpretation === 'PALETTE COLOR'
+                ? Object.freeze({
+                    id: 'palette-index',
+                    name: 'Stored palette index',
+                    kind: 'scalar' as const,
+                  })
+                : dicomIntensity(conversion, metadata.monochromeInverted, valueTable),
+            ]),
       ...dicomNoData(pixelPadding),
       metadata: normalizeScientificMetadataObject({
         photometricInterpretation: pixels.photometricInterpretation,
@@ -192,12 +212,8 @@ class DicomScientificDataset implements ScientificDataset {
 
   async *readPlane(request: Readonly<ScientificPlaneReadRequest>): AsyncIterable<RasterBlock> {
     const selected = normalizeScientificPlaneReadRequest(this.descriptor, request)
-    const frame =
-      this.#pixels.numberOfFrames === 1
-        ? 0
-        : (selected.fixedIndices.find((entry) => entry.axisId === 'frame')?.index ?? 0)
     const plane = {
-      frame,
+      frame: frameOf(selected.fixedIndices),
       x: selected.x,
       y: selected.y,
       width: selected.width,
@@ -206,6 +222,7 @@ class DicomScientificDataset implements ScientificDataset {
       maxRegionBytes: this.#limits.maxDecodedFrameBytes,
       maxEncodedFrameBytes: this.#limits.maxEncodedFrameBytes,
       limits: this.#limits,
+      shortened: this.shortened,
       ...(selected.signal === undefined ? {} : { signal: selected.signal }),
     }
     const { counts } = this.storage
@@ -271,25 +288,36 @@ export const createDicomReader = (options: Readonly<DicomReaderOptions> = {}): S
         context.signal === undefined ? {} : { signal: context.signal },
       )
       const facts = createDicomTechnicalMetadata(parsed.fileMeta, parsed.dataset, pixels)
-      const formatMetadata = normalizeScientificMetadataObject(facts.technical)
+      const display = dicomDisplay(parsed.dataset, pixels, facts)
+      const shownWith: DicomTechnicalMetadata['shownWith'] =
+        pixels.samplesPerPixel === 3
+          ? 'colors'
+          : display?.colorTable
+            ? 'color-table'
+            : display?.window
+              ? 'window'
+              : 'values'
+      const formatMetadata = normalizeScientificMetadataObject({ ...facts.technical, shownWith })
       const conversion = dicomConversion(parsed.dataset, facts.technical.sopClassUid)
       // A Modality LUT takes the place of linear rescale. A separate real world mapping does not.
       const transforms =
-        facts.modalityLut || pixels.photometricInterpretation === 'PALETTE COLOR'
+        facts.modalityLut || !pixels.photometricInterpretation.startsWith('MONOCHROME')
           ? []
           : facts.transforms
-      const dataset = descriptorWithFormatMetadata(
-        new DicomScientificDataset(
-          context.primary.source,
-          pixels,
-          facts,
-          dicomRules(transforms.map((transform) => transform && conversion(transform))),
-          context.primary.id,
-          limits,
-        ),
-        'purejsimage:dicom',
-        formatMetadata,
+      const stored = new DicomScientificDataset(
+        context.primary.source,
+        pixels,
+        facts,
+        dicomRules(transforms.map((transform) => transform && conversion(transform))),
+        context.primary.id,
+        limits,
       )
+      const dataset = descriptorWithFormatMetadata(stored, 'purejsimage:dicom', formatMetadata)
+      const onceRead: SampleDisplay['onceRead'] = (fixed) =>
+        stored.shortened.has(frameOf(fixed)) ? shortenedText : undefined
+      if (pixels.encoding === 'jpeg2000-lossless')
+        sampleDisplay.set(dataset.descriptor, { ...display, onceRead })
+      else if (display) sampleDisplay.set(dataset.descriptor, display)
       return singleDatasetDocument({
         context,
         reader: dicomReaderDescriptor,

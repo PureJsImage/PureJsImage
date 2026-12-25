@@ -178,7 +178,8 @@ it('drops words beyond a diagonal or inside a rectangular hole', async () => {
     `0 0 m 100 0 l 0 100 l h W n ${show('hide', 65)} ${show('yes', 10, 10)}`,
   )
   expect(strings(triangle)).toEqual(['yes'])
-  expect(triangle.notes.join()).toContain('clip')
+  // The whole word lies inside of the triangle.
+  expect(triangle.notes).toEqual([])
   const hole = await read(
     `0 0 100 100 re 40 40 40 40 re W* n ${show('hide', 45, 50)} ${show('yes', 10, 10)}`,
   )

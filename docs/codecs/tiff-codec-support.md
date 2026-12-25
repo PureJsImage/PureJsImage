@@ -30,6 +30,8 @@ This document is the capability contract for PureJsImage's first-party TIFF code
 - [x] Configurable physical-segment count, segment-table construction-peak, and per-segment encoded-byte limits rejected before oversized payload reads
 - [x] Native-precision planar or interleaved N-channel `RasterBlock` output without implicit RGB conversion
 - [x] One complex band in a single Classic TIFF directory exposes real and imaginary int16 or float32 components in storage order. Accepts uncompressed strips in both byte orders and little-endian LZW strips for float32 pairs. Requires top-left BlackIsZero chunky strips without masks, nodata, GDAL metadata, prediction or extra samples. Display decoding is unsupported for complex data.
+- [x] Inspect, view and convert scans with both 8-bit and 1-bit pages. Read 1-bit gray as uint8, including CCITT scans.
+- [x] Show unsigned 8-bit or 16-bit RGB and CMYK with one unspecified extra sample. Report the omission and keep the extra sample available by component.
 - [x] Explicit ordinary TIFF `ScientificDocument` reader with native precision/components, contiguous compatible-page series, labeled page axes, SubIFD resolution levels, bounded selected metadata, identities, cancellation, and region reads
 - [x] Expose GeoTIFF CRS, six-parameter affine and invertible inverse, model bounds, raster interpretation, scalar or component nodata, and JSON-safe source metadata on ordinary scientific TIFF descriptors and SubIFD levels while keeping reads in raster pixel coordinates
 - [x] Explicit `rasterToPixels()` display conversion with declared per-channel ranges

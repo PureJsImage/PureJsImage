@@ -2,7 +2,11 @@
 
 ## Unreleased
 
-- Support PureJsImage 0.26.x to 0.30.x. A project with version 0.30.0 now keeps one copy of the library.
+## 0.1.2 - 2026-12-24
+
+- Accept every PureJsImage version from 0.24.0 up to 1.0, so a new version of the library no longer needs a new version of
+  this package. A project that has PureJsImage 0.26.0 or newer keeps one copy of it.
+- The filename hash of a recompressed JPEG now includes the PureJsImage version, so an update gives the file a new URL.
 
 ## 0.1.1 - 2026-12-16
 

@@ -2,6 +2,7 @@ import { resolveMeasurementLimits } from '../analysis/measurements/source.ts'
 import { type ImageCodec, sourceFacts } from '../codec.ts'
 import { limitExceeded } from '../errors.ts'
 import { checkKeys } from '../input-keys.ts'
+import { limitNames } from '../limit-names.ts'
 import { defaultImageLimits, resolveLimits } from '../limits.ts'
 import { positiveInteger, recordValue } from '../scientific/input-values.ts'
 import type { PhotoMetadata } from './discover.ts'
@@ -9,30 +10,19 @@ import type { InspectionLimits } from './types.ts'
 
 const mib = 1024 * 1024
 /** Pages are read one at a time, so a file can have more of them than an animation has frames. */
-const maxPages = 16_384
+export const maxPages = 16_384
 type Limits = Required<InspectionLimits>
-
-const names = [
-  'maxWorkingBytes',
-  'maxInputBytes',
-  'maxPixels',
-  'maxDecodedBytes',
-  'maxMetadataBytes',
-  'maxMetadataReads',
-  'maxExecutionBytes',
-  'maxExecutionReads',
-  'maxIdentityBytes',
-] as const satisfies readonly (keyof Limits)[]
 
 /** Keep inspection independent of the fixed budgets in saved numerical jobs. */
 export function inspectionLimits(value: unknown): Limits {
   const given = recordValue(value === undefined ? {} : value, 'Inspection limits')
-  checkKeys(given, names, 'limit')
+  checkKeys(given, limitNames, 'limit')
   const {
     maxWorkingBytes = 512 * mib,
     maxInputBytes = defaultImageLimits.maxInputBytes,
     maxPixels = defaultImageLimits.maxPixels,
     maxDecodedBytes = defaultImageLimits.maxDecodedBytes,
+    maxPageSteps = 600_000_000,
     ...reads
   } = given
   const working = positiveInteger(maxWorkingBytes, 'maxWorkingBytes')
@@ -48,6 +38,7 @@ export function inspectionLimits(value: unknown): Limits {
     maxInputBytes: positiveInteger(maxInputBytes, 'maxInputBytes'),
     maxPixels: positiveInteger(maxPixels, 'maxPixels'),
     maxDecodedBytes: positiveInteger(maxDecodedBytes, 'maxDecodedBytes'),
+    maxPageSteps: positiveInteger(maxPageSteps, 'maxPageSteps'),
   })
 }
 

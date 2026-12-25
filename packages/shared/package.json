@@ -1,0 +1,5 @@
+{
+  "description": "Not a package. This scope lets the shared code import the same PureJsImage as the package it is built into.",
+  "private": true,
+  "type": "module"
+}

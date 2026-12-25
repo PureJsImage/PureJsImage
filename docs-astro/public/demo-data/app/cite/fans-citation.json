@@ -1,0 +1,92 @@
+{
+  "citation": 1,
+  "file": {
+    "name": "fans-1.pdf",
+    "bytes": 31142,
+    "sha256": "706b42cbb842cd95a650f73a0cfac4ab1ba84448cb643dec966aa7c6d049af8a"
+  },
+  "picture": {
+    "page": 2
+  },
+  "size": {
+    "width": 952,
+    "height": 1232
+  },
+  "regions": [
+    {
+      "role": "place",
+      "x": 812,
+      "y": 337,
+      "width": 34,
+      "height": 20,
+      "text": "23.4",
+      "pixels": {
+        "sha256": "b1aac69fa37d5a9a96135985abd160bd597f9e97a45042d853b9627b717c7fed",
+        "fingerprint": "97d2a54dc834525f"
+      }
+    },
+    {
+      "role": "label",
+      "x": 106,
+      "y": 337,
+      "width": 35,
+      "height": 20,
+      "text": "High",
+      "pixels": {
+        "sha256": "d8b348878fa52296fcfbb82c554b5a0604ab297075cdce7196f7458db00fc729",
+        "fingerprint": "e39ba4755e4880bb"
+      }
+    },
+    {
+      "role": "row",
+      "x": 106,
+      "y": 337,
+      "width": 740,
+      "height": 20,
+      "text": "High 15.2 44.7 23.4",
+      "pixels": {
+        "sha256": "ff64157256e01615240f59522d348607e249335bf20624fb238163bcb94e195c",
+        "fingerprint": "c1ffbe0088165d49"
+      }
+    },
+    {
+      "role": "heading",
+      "x": 775,
+      "y": 180,
+      "width": 71,
+      "height": 18,
+      "text": "Power (W)",
+      "pixels": {
+        "sha256": "7b9a8d71dbb8b23b889abd26e804e2533e0da3558e12bd28cda46cf388f7f53e",
+        "fingerprint": "dbc0c538327f4ac1"
+      }
+    },
+    {
+      "role": "title",
+      "x": 95,
+      "y": 138,
+      "width": 336,
+      "height": 20,
+      "text": "Table 1. Air flow, noise and power of both fans.",
+      "pixels": {
+        "sha256": "da2e61b74360d469e5be373648b412474227c2549789f0bd4a9000ac8847ec3f",
+        "fingerprint": "808aff2171ff029e"
+      }
+    },
+    {
+      "role": "context",
+      "x": 106,
+      "y": 218,
+      "width": 94,
+      "height": 20,
+      "text": "Fan A, 25 cm",
+      "pixels": {
+        "sha256": "12aa431103a1b3a166a43b156fa6a8ab91884f9bfc66e48429313292b1b1bb59",
+        "fingerprint": "8da0e25fdb6ea0a1"
+      }
+    }
+  ],
+  "find": "23.4",
+  "notes": [],
+  "madeBy": "purejsimage 0.31.0"
+}

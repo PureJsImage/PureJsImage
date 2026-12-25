@@ -1,6 +1,7 @@
 import {
   answer,
   cutoutTask,
+  discovery,
   earlier,
   evidenceUrl,
   facts,
@@ -64,6 +65,12 @@ the computer was busy. "Right answers" counts the repeat. "Right on the first tr
 One task made the difference: find the source of five cutouts in 38 PDF reports with 1,064 pages.
 ${cutoutTask.with} attempts with PureJsImage found it. With other tools it was ${cutoutTask.without}, also after the repeat.
 
+## Do agents find PureJsImage on their own?
+
+${discovery.answer}
+
+${list(discovery.lines)}
+
 ## What went wrong with PureJsImage
 
 ${list(misses)}
@@ -84,7 +91,8 @@ tasks again. This page shows only the new results.
 ${list(limits)}
 
 Every attempt in JSON: [find, compare and read](${find.url}),
-[convert, measure and combine](${earlier.url}) · [Notes on this round and the earlier ones](${evidenceUrl}) ·
+[convert, measure and combine](${earlier.url}),
+[attempts with the web](${discovery.url}) · [Notes on this round and the earlier ones](${evidenceUrl}) ·
 [Set up your coding agent](https://purejsimage.com/docs/agents.md)
 `,
     { headers: { 'content-type': 'text/markdown; charset=utf-8' } },

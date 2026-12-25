@@ -74,10 +74,10 @@ async function checkPhoto(icc: boolean) {
   if (icc) {
     console.log('Progressive JPEG with ICC profile preserved, 1500 × 2000')
   } else {
-    assert.equal(response.headers.get('X-Scale-Denominator'), '4')
+    assert.equal(response.headers.get('X-Scale-Denominator'), '2')
     const bytes = Number(response.headers.get('X-Planned-Bytes'))
-    assert(bytes > 16 * 1024 * 1024 && bytes <= 64 * 1024 * 1024)
-    console.log('Progressive JPEG at 1/4 scale, 1500 × 2000, planned bytes', bytes)
+    assert(bytes > 16 * 1024 * 1024 && bytes <= 80 * 1024 * 1024)
+    console.log('Progressive JPEG at 1/2 scale, 1500 × 2000, planned bytes', bytes)
   }
 }
 

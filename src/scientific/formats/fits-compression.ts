@@ -187,7 +187,6 @@ export const probeFitsGzip = async (
     return undefined
   } finally {
     await reader?.cancel().catch(() => undefined)
-    reader?.releaseLock()
   }
 }
 

@@ -1,16 +1,26 @@
 import { bad } from './syntax.ts'
 export type TintColor = (input: Float64Array, pixel: Uint8Array) => void
+/** Converts a band of samples. Pixels that a color key hides get the opacity 0. */
+export type Rows = (
+  data: Uint8Array,
+  height: number,
+  left: number,
+  width: number,
+  alpha?: Uint8Array,
+  target?: Uint8Array,
+) => Uint8Array
 
 // A single ink has a slot for each possible sample. For several inks,
 // check the whole tuple on every hit. A collision only costs another lookup.
+// `level` gives the coordinate for a sample of one channel.
 export function tintRows(
   across: number,
   bits: number,
   channels: number,
-  decode: number[] | undefined,
+  level: (channel: number, sample: number) => number,
   key: number[] | undefined,
   convert: TintColor,
-) {
+): Rows {
   const max = (1 << bits) - 1
   const slots = channels === 1 ? max + 1 : 1024
   const keys = new Uint16Array(channels === 1 ? 0 : slots * channels)
@@ -19,15 +29,8 @@ export function tintRows(
   const input = new Float64Array(channels)
   const pixel = new Uint8Array(3)
   const stride = Math.ceil((across * bits * channels) / 8)
-  return (
-    data: Uint8Array | Float64Array,
-    height: number,
-    left: number,
-    width: number,
-    alpha?: Uint8Array,
-    target?: Uint8Array,
-  ) => {
-    if (!(data instanceof Uint8Array) || data.length < stride * height) bad()
+  return (data, height, left, width, alpha, target) => {
+    if (data.length < stride * height) bad()
     const out = target ?? new Uint8Array(width * height * 3)
     let p = 0
     for (let y = 0; y < height; y++) {
@@ -62,9 +65,7 @@ export function tintRows(
             for (let i = 0; i < channels; i++) {
               const n = Number(samples[i])
               if (channels > 1) keys[start + i] = n
-              const a = decode?.[2 * i] ?? 0,
-                b = decode?.[2 * i + 1] ?? 1
-              input[i] = Math.max(0, Math.min(1, a + (n / max) * (b - a)))
+              input[i] = level(i, n)
             }
             convert(input, pixel)
             packed = (Number(pixel[0]) << 16) | (Number(pixel[1]) << 8) | Number(pixel[2])

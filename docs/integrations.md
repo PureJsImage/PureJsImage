@@ -26,7 +26,7 @@ The [webpack](../packages/webpack/) and [Vite](../packages/vite/) plugins both
 compile [the JPEG size check](../packages/shared/jpeg-budget.ts) into their
 own tarballs. It uses the public core API. Keep the limits and metadata
 rules in that file so the two hosts agree. When the encoder changes, check
-the Vite filename revision and the Astro service’s cache version.
+the Astro service’s cache version.
 
 The [Astro service](../packages/astro/) uses local imports. Its consumer test
 prerenders a static page, then starts the built server with native addons
@@ -46,6 +46,112 @@ verified `0.1.0` tarballs, before installing dependencies.
 The README examples used the same 231,879-byte sample JPEG. Both build
 plugins produced a 146,786-byte JPEG at 1400 × 864. Chrome decoded the
 Astro thumbnails at 160 × 99 and 320 × 197.
+
+## Tools for agents
+
+[Pi](../packages/pi/) and the [Vercel AI SDK](../packages/ai-sdk/) get one tool, `purejsimage_look`.
+[just-bash](../packages/just-bash/) gets [a command](#the-command-for-just-bash) instead. The first two packages compile the same files into their tarballs, [look.ts](../packages/shared/look.ts) and the
+`look-*.ts` files next to it. Change what the model sees there, so that both hosts agree.
+
+| File in `packages/shared/` | What it does |
+| --- | --- |
+| `look-request.ts` | Name, description and JSON schema of the tool. Checks the arguments of a call |
+| `look.ts` | Runs a call: time limit, cancelling, one call at a time, choice of a plane |
+| `look-pdf.ts`, `look-words.ts` | Pages of a PDF, and the search for words |
+| `look-text.ts`, `look-size.ts` | The text of an answer, under 4 kB, and the size of the picture |
+| `look-folder.ts` | Files below the folders that the host allows. Only for Node.js |
+
+There is one tool because each definition is sent with every request. The definition has 1,238 bytes with
+Anthropic. In Pi it adds 1,601 bytes with its lines in the system prompt. That is about 310 and 400 tokens at
+four bytes for a token. `find` is a field and not a second tool, because its answer is a place to look at.
+There is no tool that writes a file. Pi can run `npx purejsimage convert`, and a tool that only reads is
+safer in an app.
+
+The hosts were measured on December 24, 2026 with PureJsImage 0.30.0 from npm and with local core.
+
+| Package | Tested host | Workspace tests | Tarball bytes | Installed bytes |
+| --- | --- | ---: | ---: | ---: |
+| [Pi](../packages/pi/) | Pi 1.11.0 | 2 | 22,330 | 68,986 |
+| [AI SDK](../packages/ai-sdk/) | AI SDK 7.1.20, and 7.0.0 by hand | 15 | 23,546 | 74,368 |
+
+The Pi test installs the package with `pi install` in an empty home and starts the real program with
+`PI_OFFLINE=1`. A server in the test takes the place of the model. The test reads the first request and looks for
+the tool in it, answers with a call, and looks for the picture in the next request. It also passed in a
+network namespace without any connection. No test uses an account or a key.
+
+The AI SDK test uses `MockLanguageModelV4` from `ai/test`. Its Chrome test runs the
+[reference app](../packages/ai-sdk/examples/ask-pdf.ts) and calls the tool inside of the page. The entry
+`@purejsimage/ai-sdk` must not reach a Node.js module. The check script bundles it for browsers and fails
+when it does.
+
+The declarations of both hosts need types that the hosts do not install. The check compiles these two
+consumers with `skipLibCheck`.
+
+Pi asks packages to list it as a peer with the range `*`. The peer is optional, so that npm does not
+install a second copy of Pi.
+
+### The command for just-bash
+
+[@purejsimage/just-bash](../packages/just-bash/) hands the files of the shell to `runCommand` from `purejsimage/command`. That
+export and the command line of the core run the same code in `src/view/command.ts`, `src/convert/command.ts`,
+`src/cite/command.ts` and `src/cli/page.ts`, so flags, answers and exit codes agree. `src/cli/node-host.ts` opens files of the computer, and
+`src/command/host.ts` opens files that a shell gives. A new flag in one of these commands reaches the package with the next core.
+A new command needs a line in `src/command/help.ts`.
+
+`purejsimage/command` comes with core 0.31.0. Until npm has that version, the entry
+`packages/just-bash/node_modules/purejsimage` in `package-lock.json` links the package to the core of this repository, and the check
+runs only the local core and says so. When 0.31.0 is on npm, remove the entry and run `npm install`.
+
+Measured on December 24, 2026 with just-bash 3.6.5 and local core, while other programs used the computer (middle of three runs):
+
+| What | Result |
+| --- | --- |
+| Tarball and installed size | 6,715 and 16,483 bytes |
+| Workspace tests | 15 |
+| `inspect` of a 24-megapixel JPEG, first command of a process | 75 ms after 95 ms for the imports |
+| `view` of this JPEG | 1.8 s, and 1.0 s without the protection of `Math` |
+| `view` of page 1 of a paper as PDF, 0.9 MB | 1.6 s, and 188 MB at most. `ls` alone needs 105 MB |
+| Browser, first load with `just-bash/browser` | 379 kB gzipped, and 1 kB of it is this package |
+| Browser, first command | 52 kB for `--help`, 253 kB for a JPEG, 324 kB for a PDF page |
+
+The Chrome test leaves `node:zlib` out of the bundle, because `just-bash/browser` imports it for its `gzip` command.
+
+## Packages for one format
+
+[PDF](../packages/pdf/), [TIFF](../packages/tiff/), [PSD](../packages/psd/) and [DICOM](../packages/dicom/) are
+for people who search npm for one job, such as "pdf to png". They have no host. All four have the same shape:
+
+```js
+const file = await openPdf(input, options) // openTiff, openPsd, openDicom
+file.pages // images, layers, frames
+const { bytes, width, height, mimeType, notes } = await file.toImage(1, options)
+file.close()
+```
+
+`pdfToImages`, `tiffToImages` and `dicomToImages` give one picture after another. `psdToImage` gives the finished
+picture. Pages of a PDF start at 1. Images, layers and frames start at 0, as in the core.
+
+They contain no codec. [format-file.ts](../packages/shared/format-file.ts) has what they share: the kinds of
+input, the options of `convert` that make sense for one picture, the notes, `close()`, and the error for a file of
+another format, which names the package to use. Take option names from the core, and leave out a function that would
+only rename one of the core. The TIFF and DICOM packages have a second entry for Node.js, because their
+readers take a source and not a path.
+
+The DICOM package copies only named technical tags. Never return the name, birth date or ID of a patient or the
+UID of a study, also not in an error. A test looks for them in every answer.
+
+Sizes and tests are from December 24, 2026 with Node.js 26.15.1. The last column is the compressed JavaScript that
+Chrome loads until the first picture is there.
+
+| Package | Workspace tests | Tarball bytes | Installed bytes | Browser, gzip |
+| --- | ---: | ---: | ---: | ---: |
+| [PDF](../packages/pdf/) | 12 | 10,018 | 28,886 | 336 kB |
+| [TIFF](../packages/tiff/) | 10 | 8,804 | 25,297 | 336 kB |
+| [PSD](../packages/psd/) | 9 | 7,455 | 20,588 | 158 kB |
+| [DICOM](../packages/dicom/) | 14 | 10,804 | 32,840 | 345 kB |
+
+The tests compare pixels with the core and with Poppler, tifffile, ImageMagick and pydicom. One test for each package
+runs in Chrome. The scripts that made the TIFF and DICOM test files are next to them.
 
 ## First release verification
 
@@ -119,7 +225,7 @@ npm install -D vite /path/to/PureJsImage/.tmp/integrations/purejsimage-vite-0.1.
 | --- | --- |
 | `npm run integrations:build` | Build all workspaces from strict TypeScript, including declarations and the Node-RED editor. |
 | `npm run integrations:typecheck` | Check source, tests and examples after building. |
-| `npm run integrations:test` | Run the real hosts. Chrome runs the Uppy worker and the Node-RED editor. |
+| `npm run integrations:test` | Run the real hosts. Chrome runs the Uppy worker, the Node-RED editor, the AI SDK example and the four format packages. |
 | `npm run integrations:pack` | Rebuild integrations, pack them in `.tmp/integrations/` and check the exact file lists. |
 | `npm run integrations:check` | Build core, run all four commands, pack local core and check fresh consumers. |
 
@@ -154,16 +260,33 @@ before adding external packages.
 
 ### Core compatibility
 
-Start with `^0.24.0`. This accepts fixes through 0.24.x. For a new minor,
-test the oldest and latest supported patches as well as the proposed local
-tarball. Keep the existing range until the tests pass. To include another
-tested minor, use a union such as `^0.24.0 || ^0.25.0`. Raise a minimum
-only if the integration needs an API or fix that earlier versions lack.
-Record any dropped versions. An existing release can continue to use 0.24.x
-without an integration release. The registry check reports a difference
-between the resolved version and npm's latest release. The local check uses
-an npm override in the temporary consumer so a new core minor can be tested
-before changing any published dependency ranges.
+Every package accepts `>=0.24.0 <1.0.0`, or a later minimum when it needs one. A caret range such as `^0.30.0`
+stops before the next minor of a 0.x version. Core has released only minors,
+so each release locked the integrations out until they got a new version too.
+The open range lets npm keep one copy of core without a new integration release.
+
+The cost is that a breaking core release reaches the published integrations
+at once, except where a lockfile holds the old version. So test first:
+
+- CI runs `npm run integrations:check` when a pull request changes core code
+  that they use. It installs each one with the local core and runs its host.
+  Run it before every core release too.
+- If it fails, fix core so that the old call keeps working. Changing only the
+  integration does not help people who have its published version.
+- The registry check fails when an integration does not get the newest core
+  from npm.
+
+A new version of the core is no reason to release an integration. `npm run release:status` packs them, compares
+each one with npm, and says which are new, changed or have nothing to do.
+
+Raise the minimum only when an integration needs an API or fix that earlier
+versions lack, and record any dropped versions. Test the oldest version after
+changing which core API an integration calls. Set a new upper limit when core
+reaches 1.0.
+
+The Vite plugin puts the core version in its filename hash. Astro cannot read
+it in a bundled server, so raise the default `cacheVersion` when the JPEG
+output changes.
 
 On December 24, 2026, the consumer tests of all seven packages passed with
 0.24.0, 0.25.0, 0.26.0, 0.27.0, 0.28.0, 0.29.0 and 0.30.0 from npm.
@@ -195,14 +318,14 @@ checks and authorization. Never publish the development version.
 4. Follow the approved release process on synchronized main and verify hosted
    checks on that commit. Use package-specific tags such as
    `@purejsimage/express@<version>` only when authorized. Core tags stay
-   separate. Prefer trusted publishing with provenance when configured.
-5. For the selected workspace, give npm the **one verified tarball**. From
-   outside the checkout the command for Aaron is
-   `npm publish /absolute/path/to/purejsimage-express-<version>.tgz --access public`
-   with the approved version and path substituted. Never use a wildcard,
-   `--workspaces` or a bare `npm publish` from the repository root. Do not
-   publish a rebuilt artifact. See [npm pack](https://docs.npmjs.com/cli/v11/commands/npm-pack/)
-   and [npm publish](https://docs.npmjs.com/cli/v11/commands/npm-publish/).
+   separate.
+5. Aaron starts the [Release workflow](../.github/workflows/release.yml) on
+   GitHub. It packs the core and each integration that npm does not have in
+   this version, prints their SHA-512, and stages them. Nothing is public yet.
+   Compare the hashes with the verified tarballs, then Aaron approves them on
+   npmjs.com under Staged Packages. The next section has the setup and the
+   first release of a new package. See
+   [staged publishing](https://docs.npmjs.com/staged-publishing/).
 6. Compare `npm view @purejsimage/express@<version> version dist.integrity repository dependencies peerDependencies engines`
    with the recorded artifact and manifest. Verify public access, dist-tag,
    publication time and provenance. Install that exact registry version in a
@@ -214,6 +337,35 @@ checks and authorization. Never publish the development version.
    Update the adoption log. Submit directory entries only with separate
    approval. See the [Jimp listing steps](../packages/jimp-webp/COMMUNITY.md)
    and [Node-RED Flow Library steps](../packages/node-red/LISTING.md).
+
+### Set up staged releases
+
+npm accepts a workflow only for a package that exists. So a new package is staged once from Aaron's computer, after
+`npm login`:
+
+```sh
+npm run release:stage
+```
+
+This stages everything that `npm run release:status` lists, also the core. It asks for no one-time password. The approval on
+npmjs.com does.
+
+If npm refuses a package, the command and the workflow still stage the others, list the refused ones at the end and fail.
+Then fix the reason and run the same command again: it leaves out versions that are approved, and npm refuses those that still
+wait, which changes nothing.
+
+Then allow the workflow for each package that does not have it yet. `npm trust` asks for the second factor once
+and can skip it for five minutes:
+
+```sh
+for name in purejsimage @purejsimage/{ai-sdk,astro,dicom,express,jimp-webp,just-bash,node-red,pdf,pi,psd,tiff,uppy,vite,webpack}; do
+  npm trust github "$name" --file release.yml --repo PureJsImage/PureJsImage --env npm --allow-stage-publish --yes
+  sleep 2
+done
+```
+
+The workflow can stage a version. It cannot publish one, and it runs only on main, only for Aaron, and only when CI passed on
+that commit. The job that talks to npm installs nothing and runs no code of this repository.
 
 Start with Jimp because it adds a single format to an existing workflow.
 Next try Express with a real upload service. Follow with Uppy after checking

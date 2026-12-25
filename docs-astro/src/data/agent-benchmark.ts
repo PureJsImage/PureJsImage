@@ -4,6 +4,9 @@ import earlierRun from '../../../benchmark/agent-tasks/results/2026-12-23-earlie
 import findRun from '../../../benchmark/agent-tasks/results/2026-12-23-find-compare-read.json' with {
   type: 'json',
 }
+import discoveryRun from '../../../benchmark/agent-tasks/results/2026-12-24-discovery.json' with {
+  type: 'json',
+}
 
 const folder = 'https://github.com/PureJsImage/PureJsImage/blob/main/benchmark/agent-tasks/results'
 export const evidenceUrl =
@@ -175,6 +178,36 @@ export const cutoutTask = {
   with: `${right(cutouts.filter(helped))} of ${cutouts.filter(helped).length}`,
   without: `${right(cutouts.filter((item) => !helped(item)))} of ${cutouts.filter((item) => !helped(item)).length}`,
 }
+
+const free = discoveryRun.attempts
+const times = (test: (item: (typeof free)[number]) => boolean) =>
+  `${free.filter(test).length} of ${free.length}`
+const packages = Object.entries(
+  Object.groupBy(
+    free.flatMap((item) => item.chose),
+    (name) => name,
+  ),
+)
+  .map(([name, uses = []]) => ({ name, count: uses.length }))
+  .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
+
+/** Do agents find PureJsImage when nothing names it and they can use the web? */
+export const discovery = {
+  url: `${folder}/2026-12-24-discovery.json`,
+  answer: `No. In ${free.length} attempts, PureJsImage did not show up once. No agent read about it, named it or installed it.`,
+  lines: [
+    `On ${discoveryRun.date} the same agent tried ${discoveryRun.tasks.length} of these tasks in ${free.length} attempts. It began without packages, could install any package from npm, and could search and read the web. PureJsImage ${discoveryRun.latest} was on npm. The request did not name it.`,
+    `The answers were right in ${times(({ result }) => result === 'correct')} attempts, so the agents did not need us for these tasks. One attempt ran out of time.`,
+    `Agents seldom look for a package. They searched the web in ${times((item) => item.webSearches > 0)} attempts and npm in ${times((item) => item.npmSearches > 0)}. In ${times((item) => !item.webSearches && !item.npmSearches && !item.pagesRead)} they did not look at all.`,
+    `They install what they know already: ${packages
+      .slice(0, 5)
+      .map(({ name, count }) => `\`${name}\` in ${count} attempts`)
+      .join(
+        ', ',
+      )}. In ${times((item) => !item.chose.length)} they installed nothing and wrote their own code.`,
+    'To get PureJsImage used, name it in the notes of your project. `npx purejsimage setup` adds the line. This needs version 0.31.0 or newer.',
+  ],
+} as const
 
 // The page and its Markdown copy both show the lists below.
 

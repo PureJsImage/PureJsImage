@@ -11,6 +11,7 @@ import type {
 } from '../scientific/reader.ts'
 import type { Discovery, Opened, Photo } from './discover.ts'
 import type { FileOpener } from './formats.ts'
+import { maxPages } from './limits.ts'
 
 /** Open a picture with one codec. */
 export async function image(
@@ -23,7 +24,14 @@ export async function image(
   // For dual-purpose files the canvas limits apply to preview. They must
   // not prevent a native point or region read from the same document.
   const dual = codec[sourceFacts]?.measuredReader
-  const limits = resolveLimits(dual ? { maxInputBytes: state.limits.maxInputBytes } : state.limits)
+  const limits = resolveLimits(
+    dual
+      ? {
+          maxInputBytes: state.limits.maxInputBytes,
+          ...(codec[sourceFacts]?.frameGeometry ? { maxFrames: maxPages } : {}),
+        }
+      : state.limits,
+  )
   validateInputSize(source.size, limits)
   if (header.length < codec.minimumBytes || !codec.detect(header))
     throw invalidInput('Invalid image signature')

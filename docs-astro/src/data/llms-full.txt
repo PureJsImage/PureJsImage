@@ -101,6 +101,7 @@ console.log(table.report)
 `openPdfPages` from `purejsimage/pdf-pages` draws a whole PDF page and reads its words. `paper.draw(1, { width: 1600 })` gives a page for `convert`, and `paper.text(1, { width: 1600 })` gives lines of `[word, x, y, width, height]` in pixels of that drawing. Use the same width in both calls. Without it, the boxes use the points of the PDF, 612 by 792 for US Letter. Read `notes` for missing fonts and skipped parts. A scan without a text layer needs OCR.
 
 - [PDF page to PNG and words with coordinates](https://purejsimage.com/pdf.md) and [openPdfPages()](https://purejsimage.com/docs/api/open-pdf-pages.md)
+- [Cite the place of an answer and check it again](https://purejsimage.com/cite.md) with `purejsimage/cite`. This needs version 0.31.0 or newer.
 - [Four tasks with files to try](https://purejsimage.com/docs/find-and-compare.md)
 - [findCopies()](https://purejsimage.com/docs/api/find-copies.md), [locate()](https://purejsimage.com/docs/api/locate.md), [compare()](https://purejsimage.com/docs/api/compare.md) after `openImage()`, and [openView()](https://purejsimage.com/docs/api/open-view.md)
 
@@ -163,6 +164,13 @@ Choose the [integration](https://purejsimage.com/integrations/) for your app. Ea
 - [@purejsimage/webpack](https://purejsimage.com/integrations/webpack.md) sets a JPEG byte limit in webpack builds.
 - [@purejsimage/vite](https://purejsimage.com/integrations/vite.md) compresses JPEGs in Vite production builds.
 - [@purejsimage/astro](https://purejsimage.com/integrations/astro.md) serves on-demand JPEG thumbnails on Node.js.
+- [@purejsimage/pi](https://purejsimage.com/integrations/pi.md) gives the Pi coding agent a tool that shows pictures from TIFF, PDF, PSD and scientific files.
+- [@purejsimage/ai-sdk](https://purejsimage.com/integrations/ai-sdk.md) adds the same tool to generateText and streamText of the Vercel AI SDK.
+- [@purejsimage/just-bash](https://purejsimage.com/integrations/just-bash.md) adds the command purejsimage to the just-bash sandbox. An agent can inspect, view, crop and convert images, read PDF pages and cite a place in them there.
+- [@purejsimage/pdf](https://purejsimage.com/integrations/pdf.md) converts PDF pages to PNG, JPEG or WebP and finds words with their places.
+- [@purejsimage/tiff](https://purejsimage.com/integrations/tiff.md) converts every page, image or plane of a TIFF and reads 16-bit and float values.
+- [@purejsimage/psd](https://purejsimage.com/integrations/psd.md) converts a Photoshop file, lists its layers and saves one layer with transparency.
+- [@purejsimage/dicom](https://purejsimage.com/integrations/dicom.md) converts DICOM frames with the window of the file and reads values such as HU. Not for diagnosis.
 
 ## Make a JPEG thumbnail in Node.js
 
@@ -910,9 +918,11 @@ Before emitting PureJsImage code, an LLM should verify all of the following:
 
 ## Examples for specific environments
 
-- [Run JPEG endpoints in Express, Next.js, Vercel or Cloudflare Workers](https://purejsimage.com/guides/image-endpoints/) or [upgrade a Cloudflare Worker from 0.17.0 to 0.22.0](https://purejsimage.com/guides/upgrade-from-0-17/).
+- [Run JPEG endpoints in Express, Next.js, Vercel or Cloudflare Workers](https://purejsimage.com/guides/image-endpoints/) or [upgrade a Cloudflare Worker from 0.17.0](https://purejsimage.com/guides/upgrade-from-0-17/).
 - [Package a Lambda function without Sharp](https://purejsimage.com/blog/sharp-aws-lambda/) or [resize uploads in Deno and Supabase](https://purejsimage.com/guides/deno-supabase/).
 - [Serve JPEGs in Astro](https://purejsimage.com/guides/astro-image-service/), [set a webpack JPEG budget](https://purejsimage.com/guides/webpack-jpeg-budget/) or [resize JPEG and PNG images in Nifra](https://purejsimage.com/guides/nifra/).
+- [Draw a PDF page in a Cloudflare Worker](https://purejsimage.com/guides/cloudflare-pdf-page/), with the memory and CPU time of public files.
+- [Install PureJsImage in an agent sandbox or dev container](https://purejsimage.com/guides/offline-install/) that has no network later.
 - [Enforce a JPEG size limit in Node-RED](https://purejsimage.com/guides/node-red/) or [find duplicates with perceptual hashes](https://purejsimage.com/guides/find-duplicate-images/).
 - [Resize images in Node.js](https://purejsimage.com/resize-image-nodejs/) or [browse all pages](https://purejsimage.com/sitemap-index.xml).
 
@@ -1093,5 +1103,5 @@ Check the [scientific formats](https://purejsimage.com/scientific-formats/) and 
 - **Height maps and profiles.** `purejsimage/scientific/readers/al3d`, `purejsimage/scientific/readers/bcrf`, `purejsimage/scientific/readers/frt`, `purejsimage/scientific/readers/mdt`, `purejsimage/scientific/readers/mi`, `purejsimage/scientific/readers/opd`, `purejsimage/scientific/readers/plu`, `purejsimage/scientific/readers/plux`, `purejsimage/scientific/readers/vk`, `purejsimage/scientific/readers/sdf`, `purejsimage/scientific/readers/lext`, `purejsimage/scientific/readers/opdx`, `purejsimage/scientific/readers/datx`.
 - **Volumes and weather grids.** `purejsimage/scientific/readers/minc1`, `purejsimage/scientific/readers/grib1`.
 - **Interchange and detectors.** See `purejsimage/scientific/readers/rpl`, `purejsimage/scientific/readers/emsa`, `purejsimage/scientific/readers/nrrd`, `purejsimage/scientific/readers/meta-image`, `purejsimage/scientific/readers/nifti`, `purejsimage/scientific/readers/npy`, `purejsimage/scientific/readers/blockfile`, `purejsimage/scientific/readers/mib` and `purejsimage/scientific/readers/ebsd-text`.
-- **DICOM.** `purejsimage/scientific/readers/dicom` reads supported Part 10 grayscale images. Check the transfer syntax and sample depth in the reader contract. Values remain unscaled, unwindowed and uninverted. Color images outside the slide profile, DICOMweb and series discovery are outside this reader’s scope. The reader is not validated for diagnostic use.
+- **DICOM.** `purejsimage/scientific/readers/dicom` reads supported Part 10 images. Color frames need version 0.31.0 or newer. Check the transfer syntax and sample depth in the reader contract. Values remain unscaled, unwindowed and uninverted. With version 0.31.0 or newer, `convert`, `openView` and `preview` use the window and the color palette of the file. DICOMweb and series discovery are outside this reader’s scope. The reader is not validated for diagnostic use.
 - **Ordinary images in scientific applications.** `purejsimage/scientific/readers/png`, `purejsimage/scientific/readers/jpeg`, `purejsimage/scientific/readers/webp`, `purejsimage/scientific/readers/bmp` and `purejsimage/scientific/readers/jp2` are lower-priority uint8 fallbacks. PNG also retains native uint16 grayscale, RGB and RGBA values. Selectable frames become separate datasets. Declared resolution levels stay inside each dataset. To adapt a codec explicitly, use `createImageCodecScientificReader({ descriptor, codec, limits })`.

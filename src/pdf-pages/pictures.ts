@@ -1,3 +1,4 @@
+import { unsupportedOperation } from '../errors.ts'
 import { rgb, spaceOf } from '../readers/pdf/colors.ts'
 import type { File } from '../readers/pdf/file.ts'
 import { type Figure, info, type Matrix } from '../readers/pdf/pages.ts'
@@ -10,84 +11,20 @@ import {
   withOpacity,
 } from '../readers/pdf/pixels.ts'
 import { reduceRows } from '../readers/pdf/reduced.ts'
-import { canReadRows, openRows } from '../readers/pdf/rows.ts'
+import { canReadRows, openRows, samples } from '../readers/pdf/rows.ts'
 import { bad, bound, type Dict, type Stream, stream } from '../readers/pdf/syntax.ts'
 import { inverse, type Room } from './path.ts'
+import { cells, type Samples, shrink, shrinkBits, shrinkExactly } from './shrink.ts'
 
-interface Samples {
-  width: number
-  height: number
-  pixels: Uint8Array
-  alpha: Uint8Array | undefined
-}
 export interface Picture extends Samples {
   back: Matrix
   smooth: boolean
   stencil: boolean
   mask?: Picture
+  /** What was damaged in the data or the colors. */
+  damage?: string[]
 }
 
-// Average source cells before transforming them. A packed scan needs no
-// intermediate RGB bitmap. Weight colors by opacity to avoid white fringes.
-async function shrink(
-  file: File,
-  src: Samples,
-  w: number,
-  h: number,
-  edges: number,
-  stride = 0,
-  table?: Uint8Array,
-  fractional = false,
-) {
-  const { width, height, pixels, alpha } = src
-  // Keep the last samples in the last visible cell, even when the grid
-  // includes a sample on the right or bottom edge of the picture.
-  const columns = edges & 1 && width % w !== 0 ? w + 1 : w
-  const rows = edges & 2 && height % h !== 0 ? h + 1 : h
-  const out = new Uint8Array(w * h * 3),
-    matte = alpha && new Uint8Array(w * h)
-  for (let j = 0, p = 0; j < h; j++) {
-    if (file.budget.turns.due) await file.budget.turns.next()
-    const y0 = (j * height) / rows,
-      y1 = ((j + 1) * height) / rows
-    const top = Math.floor(y0),
-      bottom = j + 1 === h ? height : fractional ? Math.ceil(y1) : Math.floor(y1)
-    for (let i = 0; i < w; i++, p++) {
-      const x0 = (i * width) / columns,
-        x1 = ((i + 1) * width) / columns
-      const left = Math.floor(x0),
-        right = i + 1 === w ? width : fractional ? Math.ceil(x1) : Math.floor(x1)
-      let r = 0,
-        g = 0,
-        b = 0,
-        sum = 0
-      for (let y = top; y < bottom; y++) {
-        const dy = fractional ? Math.min(y + 1, y1) - Math.max(y, y0) : 1
-        for (let x = left; x < right; x++) {
-          const at = y * width + x
-          const a = fractional
-            ? dy * (Math.min(x + 1, x1) - Math.max(x, x0))
-            : alpha
-              ? Number(alpha[at])
-              : 1
-          sum += a
-          const k = table
-            ? 3 * ((Number(pixels[y * stride + (x >> 3)]) >> (7 - (x & 7))) & 1)
-            : at * 3
-          const data = table ?? pixels
-          r += a * Number(data[k])
-          g += a * Number(data[k + 1])
-          b += a * Number(data[k + 2])
-        }
-      }
-      if (matte) matte[p] = Math.round(sum / ((bottom - top) * (right - left)))
-      out[p * 3] = r / sum
-      out[p * 3 + 1] = g / sum
-      out[p * 3 + 2] = b / sum
-    }
-  }
-  return { pixels: out, alpha: matte, width: w, height: h }
-}
 // The height covered by one output pixel can be the entire image. Keep
 // one source row and one row of sums even in that case.
 async function averageRows(
@@ -99,45 +36,66 @@ async function averageRows(
   room: Room,
 ) {
   const { width, height } = fig
-  const columns = edges & 1 && width % w !== 0 ? w + 1 : w
+  const columns = cells(w, width, edges & 1),
+    rows = cells(h, height, 0)
   bound(3 * width + 24 * w <= Math.min(room.left, 4 << 20))
-  const samples = await openRows(file, fig, false)
-  const sums = new Float64Array(3 * w)
+  // Plain gray samples, such as those of a mask, need one sum and no RGB copy.
+  const { dict } = fig.source
+  const space = await spaceOf(file, dict, fig.resources)
+  const channels =
+    space.kind === 'gray' && !space.profile && fig.bits === 8 && !fig.stencil && !dict.has('Decode')
+      ? 1
+      : 3
+  const { signal } = file.budget.turns
+  const plain = channels === 1 ? await samples(file, fig, true, undefined, true) : undefined
+  const colors = plain ? undefined : await openRows(file, fig, false)
+  const sums = new Float64Array(channels * w)
   const pixels = new Uint8Array(w * h * 3)
   try {
     for (let j = 0, p = 0; j < h; j++) {
-      const top = Math.floor((j * height) / h),
-        bottom = Math.floor(((j + 1) * height) / h)
+      const top = Number(rows[j]),
+        bottom = Number(rows[j + 1])
       sums.fill(0)
       for (let y = top; y < bottom; y++) {
         if (file.budget.turns.due) await file.budget.turns.next()
-        const row = await samples.read(0, y, width, 1, file.budget.turns.signal)
-        for (let i = 0, k = 0; i < w; i++) {
-          const end = 3 * (i + 1 === w ? width : Math.floor(((i + 1) * width) / columns))
-          let r = 0,
-            g = 0,
-            b = 0
-          while (k < end) {
-            r += Number(row[k++])
-            g += Number(row[k++])
-            b += Number(row[k++])
-          }
-          sums[i * 3] = Number(sums[i * 3]) + r
-          sums[i * 3 + 1] = Number(sums[i * 3 + 1]) + g
-          sums[i * 3 + 2] = Number(sums[i * 3 + 2]) + b
-        }
+        const row =
+          (await plain?.read(0, y, width, 1, undefined, signal)) ??
+          (await colors?.read(0, y, width, 1, signal)) ??
+          bad()
+        addRow(row, columns, sums, channels)
       }
-      for (let i = 0, left = 0; i < w; i++) {
-        const right = i + 1 === w ? width : Math.floor(((i + 1) * width) / columns)
-        const count = (bottom - top) * (right - left)
-        for (let c = 0; c < 3; c++) pixels[p++] = Number(sums[3 * i + c]) / count
-        left = right
+      for (let i = 0; i < w; i++) {
+        const count = (bottom - top) * (Number(columns[i + 1]) - Number(columns[i]))
+        for (let c = 0; c < 3; c++)
+          pixels[p++] = Number(sums[channels * i + (channels === 1 ? 0 : c)]) / count
       }
     }
   } finally {
-    await samples.close()
+    await plain?.close()
+    await colors?.close()
   }
   return pixels
+}
+function addRow(row: Uint8Array, columns: Int32Array, sums: Float64Array, channels: number) {
+  for (let i = 0, k = 0; i + 1 < columns.length; i++) {
+    const end = channels * Number(columns[i + 1])
+    let r = 0,
+      g = 0,
+      b = 0
+    if (channels === 1) {
+      while (k < end) r += Number(row[k++])
+      sums[i] = Number(sums[i]) + r
+      continue
+    }
+    while (k < end) {
+      r += Number(row[k++])
+      g += Number(row[k++])
+      b += Number(row[k++])
+    }
+    sums[i * 3] = Number(sums[i * 3]) + r
+    sums[i * 3 + 1] = Number(sums[i * 3 + 1]) + g
+    sums[i * 3 + 2] = Number(sums[i * 3 + 2]) + b
+  }
 }
 export async function loadPicture(
   file: File,
@@ -170,35 +128,31 @@ export async function loadPicture(
   const smooth =
     file.get(source.dict.get('Interpolate')) === true ||
     (across < 4 * w && down < 4 * h && (across > w + 1 || down > h + 1))
-  const large = width * height > 24000000
-  if (large)
-    bound(
-      width * height <= 160000000 &&
-        w * h <= 24000000 &&
-        width >= w * 4 &&
-        height >= h * 4 &&
-        fig.bits === 8 &&
-        !stencil,
+  const reducing = w < width || h < height
+  const scan = reducing && fig.bits === 1 && !masked(fig)
+  const large = width * height > 24_000_000
+  // A reduction by four reads a large picture in rows. A scan has only one bit for each pixel.
+  if (
+    large &&
+    (width * height > 160_000_000 ||
+      w * h > 24_000_000 ||
+      (!scan && (width < w * 4 || height < h * 4 || fig.bits !== 8 || stencil)))
+  )
+    throw unsupportedOperation(
+      `It has ${width} x ${height} pixels. Draw the page at a smaller width, or take the picture as a figure.`,
     )
   room.take(w * h * 4)
-  if (!large) file.budget.charge(width * height)
-  const reducing = w < width || h < height
-  if (reducing && fig.bits === 1 && !masked(fig)) {
+  if (scan) file.budget.charge(Math.ceil((width * height) / 8))
+  else if (!large) file.budget.charge(width * height)
+  if (scan) {
     const bits = await packedBits(file, fig)
     if (bits) {
       const table = rgb(Uint8Array.of(64), 2, 1, 1, bits.space, bits.decode)
       if (stencil) for (let i = 0; i < 6; i++) table[i] = 255 - Number(table[i])
-      const small = await shrink(
-        file,
-        { width, height, pixels: bits.data, alpha: undefined },
-        w,
-        h,
-        edges,
-        bits.row,
-        table,
-      )
+      const small = await shrinkBits(file, { width, height, ...bits }, table, w, h, edges)
       return { ...small, stencil, back, smooth }
     }
+    file.budget.charge(width * height)
   }
   const inks = encoding === 'DCTDecode' ? await spaceOf(file, source.dict, resources) : undefined
   const soft = stream(file.get(source.dict.get('SMask')))
@@ -238,7 +192,11 @@ export async function loadPicture(
       const pixels = await averageRows(file, fig, w, h, edges, room)
       return { pixels, width: w, height: h, alpha: undefined, stencil, back, smooth }
     }
-    if (inks?.channels !== 1) bad()
+    // Only a JPEG can be reduced while it is read.
+    if (!inks)
+      throw unsupportedOperation(
+        `It has ${width} x ${height} pixels and is no JPEG, so it cannot be reduced while it is read.`,
+      )
     const scale = ratio >= 8 ? 8 : 4
     bound(Math.ceil(width / scale) * Math.ceil(height / scale) * 3 <= room.left)
     if (large) file.budget.charge(width * height)
@@ -280,7 +238,7 @@ export async function loadPicture(
   const sw = Math.ceil(width / scale),
     sh = Math.ceil(height / scale)
   bound(sw * sh * 3 <= room.left + 4 * w * h)
-  const samples =
+  const pixels =
     rows && scale > 1
       ? {
           pixels: await reduceRows(
@@ -295,10 +253,12 @@ export async function loadPicture(
       : masked(fig)
         ? await withOpacity(file, fig, scale)
         : await decode(file, fig, false, scale)
-  const src = { ...samples, width: sw, height: sh }
+  const src = { ...pixels, width: sw, height: sh }
   return {
     ...(sw > w || sh > h
-      ? await shrink(file, src, w, h, fractional ? 0 : edges, 0, undefined, fractional)
+      ? fractional
+        ? await shrinkExactly(file, src, w, h)
+        : await shrink(file, src, w, h, edges)
       : src),
     stencil,
     back,
@@ -311,12 +271,6 @@ async function compressedPicture(file: File, fig: Figure, scale: Scale) {
   return bad()
 }
 
-function mix(data: Uint8Array, at: number, dx: number, dy: number, u: number, v: number) {
-  return (
-    (Number(data[at]) * (1 - u) + Number(data[at + dx]) * u) * (1 - v) +
-    (Number(data[at + dy]) * (1 - u) + Number(data[at + dy + dx]) * u) * v
-  )
-}
 // Premultiply once for the bilinear sampler.
 export function prepare(pic: Picture) {
   const { pixels, alpha } = pic
@@ -337,39 +291,4 @@ export function place(pic: Picture, m: Matrix): Picture {
     back = [a, b, c, d, x + Math.abs(a) * 0.49999999, y - Math.abs(d) * 0.49999999]
   }
   return { ...pic, back, ...(pic.mask ? { mask: place(pic.mask, m) } : {}) }
-}
-export function sample(pic: Picture, x: number, y: number, paint: number) {
-  const base = sampleAt(pic, x, y, paint)
-  if (!pic.mask) return base
-  return (base & 0xffffff) | (sampleAt(pic.mask, x, y, 0) & 0xff000000)
-}
-function sampleAt(pic: Picture, x: number, y: number, paint: number) {
-  const { width, height, pixels, alpha, stencil, smooth, back } = pic
-  const u = Math.max(0, Math.min(width - 1, (x * back[0] + y * back[2] + back[4]) * width))
-  const v = Math.max(0, Math.min(height - 1, (1 - x * back[1] - y * back[3] - back[5]) * height))
-  const i = Math.floor(u),
-    j = Math.floor(v),
-    at = j * width + i,
-    k = at * 3
-  if (!smooth) {
-    if (stencil) return (Number(pixels[k]) << 24) | paint
-    return (
-      ((alpha?.[at] ?? 255) << 24) |
-      (Number(pixels[k]) << 16) |
-      (Number(pixels[k + 1]) << 8) |
-      Number(pixels[k + 2])
-    )
-  }
-  const dx = i === width - 1 ? 0 : 1,
-    dy = j === height - 1 ? 0 : width
-  const r = mix(pixels, k, 3 * dx, 3 * dy, u - i, v - j)
-  if (stencil) return (Math.round(r) << 24) | paint
-  const opacity = alpha ? mix(alpha, at, dx, dy, u - i, v - j) : 255
-  const factor = 255 / (opacity || 1)
-  return (
-    (Math.round(opacity) << 24) |
-    (Math.round(r * factor) << 16) |
-    (Math.round(mix(pixels, k + 1, 3 * dx, 3 * dy, u - i, v - j) * factor) << 8) |
-    Math.round(mix(pixels, k + 2, 3 * dx, 3 * dy, u - i, v - j) * factor)
-  )
 }

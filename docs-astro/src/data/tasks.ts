@@ -93,9 +93,17 @@ export const imageTasks = (codecNames: readonly string[]): Task[] => [
   },
   {
     topic: 'Migration',
-    title: 'Upgrade a Worker from 0.17 to 0.22',
+    title: 'Upgrade a Worker from 0.17',
     href: '/guides/upgrade-from-0-17/',
-    keywords: 'purejsimage 0.17.0 0.21.0 0.22.0 cloudflare workers migrate jpeg bytes encodeToSize',
+    keywords:
+      'purejsimage 0.17.0 0.21.0 0.22.0 0.30.0 cloudflare workers migrate jpeg bytes encodeToSize',
+  },
+  {
+    topic: 'Migration',
+    title: 'Draw a PDF page in a Cloudflare Worker',
+    href: '/guides/cloudflare-pdf-page/',
+    keywords:
+      'cloudflare workers pdf to png jpeg thumbnail preview render 128 mb memory limit isolate edge',
   },
   {
     topic: 'Photos',
@@ -145,6 +153,12 @@ export const imageTasks = (codecNames: readonly string[]): Task[] => [
     href: '/pdf/',
     keywords:
       'pdf to image jpg png convert render page thumbnail text extract coordinates boxes search pdf.js pdfjs mupdf pdfium poppler openPdfPages scan ocr',
+  },
+  {
+    topic: 'Pixels',
+    title: 'Check an answer against the page it came from',
+    href: '/cite/',
+    keywords: 'citation source evidence verify quote value table row pdf cite openCitation',
   },
   {
     topic: 'Pixels',

@@ -218,44 +218,44 @@
   },
   "sizes": {
     "allGeoReaders": {
-      "brotliBytes": 261325,
-      "gzipBytes": 323031,
-      "minifiedBytes": 1018769
+      "brotliBytes": 263604,
+      "gzipBytes": 326031,
+      "minifiedBytes": 1025770
     },
     "allReaders": {
-      "brotliBytes": 599966,
-      "gzipBytes": 765713,
-      "minifiedBytes": 2348568
+      "brotliBytes": 606072,
+      "gzipBytes": 773680,
+      "minifiedBytes": 2366860
     },
     "allStableCodecs": {
-      "brotliBytes": 551037,
-      "gzipBytes": 685168,
-      "minifiedBytes": 1889444
+      "brotliBytes": 552455,
+      "gzipBytes": 687364,
+      "minifiedBytes": 1894153
     },
     "commonWebCodecs": {
-      "brotliBytes": 305601,
-      "gzipBytes": 370445,
-      "minifiedBytes": 970294
+      "brotliBytes": 306261,
+      "gzipBytes": 371069,
+      "minifiedBytes": 971691
     },
     "core": {
-      "brotliBytes": 23168,
-      "gzipBytes": 25738,
-      "minifiedBytes": 71769
+      "brotliBytes": 23187,
+      "gzipBytes": 25756,
+      "minifiedBytes": 71817
     },
     "geoPlatform": {
-      "brotliBytes": 39548,
+      "brotliBytes": 39507,
       "gzipBytes": 46106,
       "minifiedBytes": 160334
     },
     "installedPackage": {
-      "bytes": 23049211,
+      "bytes": 23662633,
       "productionPackageCount": 1
     },
-    "packageVersion": "0.30.0",
+    "packageVersion": "0.31.0",
     "scientificPlatform": {
-      "brotliBytes": 81823,
-      "gzipBytes": 96356,
-      "minifiedBytes": 287015
+      "brotliBytes": 81946,
+      "gzipBytes": 96421,
+      "minifiedBytes": 287161
     }
   },
   "ordinary": {
@@ -982,7 +982,7 @@
       "oracle": "First TIFF dataset exposes x/y axes and a readable region.",
       "packageExport": "purejsimage/scientific/readers/tiff",
       "resourceModel": "single",
-      "supportBoundary": "Consistent ImageJ hyperstacks use channel, depth and time axes in C-fastest order. Native-precision compatible page series, separate incompatible series, and SubIFD or chained reduced-resolution levels with typed GeoTIFF CRS, affine, inverse, bounds, pixel interpretation, nodata, and JSON-safe source metadata; deterministic tiled Classic TIFF, BigTIFF, Deflate, LZW, PackBits, RGB/RGBA, three-band YCbCr JPEG, four-band photometric-RGB ExtraSamples=0 JPEG, and overview COG fixtures prove the applicable native-raster paths. JPEG compression 7 native samples are YCbCr-converted RGB, preserved RGB+unspecified extra components, or grayscale; four-band sources are not routed through the RGB display decoder. Old-style JPEG remains display-only. Pixel reads remain in raster coordinates without invented axis semantics. One complex band in a single Classic TIFF directory exposes real and imaginary int16 or float32 components in storage order. Accepts uncompressed strips in both byte orders and little-endian LZW strips for float32 pairs. Requires top-left BlackIsZero chunky strips without masks, nodata, GDAL metadata, prediction or extra samples."
+      "supportBoundary": "Consistent ImageJ hyperstacks use channel, depth and time axes in C-fastest order. Native-precision compatible page series, separate incompatible series, and SubIFD or chained reduced-resolution levels with typed GeoTIFF CRS, affine, inverse, bounds, pixel interpretation, nodata, and JSON-safe source metadata; deterministic tiled Classic TIFF, BigTIFF, Deflate, LZW, PackBits, RGB/RGBA, three-band YCbCr JPEG, four-band photometric-RGB ExtraSamples=0 JPEG, and overview COG fixtures prove the applicable native-raster paths. JPEG compression 7 native samples are YCbCr-converted RGB, preserved RGB+unspecified extra components, or grayscale. The native reader keeps all four samples. The picture shows RGB and reports the extra sample it leaves out. The reader returns unsigned 1-bit grayscale samples as 0 or 1 in uint8, including CCITT scans. Old-style JPEG remains display-only. Pixel reads remain in raster coordinates without invented axis semantics. One complex band in a single Classic TIFF directory exposes real and imaginary int16 or float32 components in storage order. Accepts uncompressed strips in both byte orders and little-endian LZW strips for float32 pairs. Requires top-left BlackIsZero chunky strips without masks, nodata, GDAL metadata, prediction or extra samples."
     },
     {
       "benchmarkCoverage": {
@@ -1248,7 +1248,7 @@
       "oracle": "Stored samples and millimeter X/Y spacing are readable.",
       "packageExport": "purejsimage/scientific/readers/dicom",
       "resourceModel": "single",
-      "supportBoundary": "Local DICOM Part 10 image instances using Implicit or Explicit VR Little Endian native uncompressed MONOCHROME1/2 pixels, Encapsulated Uncompressed Explicit VR Little Endian, RLE Lossless, JPEG Baseline 8-bit, JPEG Lossless Process 14 Selection Value 1, JPEG 2000 Lossless, JPEG 2000 and monochrome HTJ2K (transfer syntaxes .201, .202 and .203), with 8-bit or 16-bit allocation as the transfer syntax permits, signed or unsigned stored values, 12-bit-in-16 normalization, frame selection, Pixel Spacing and Window Center/Width presets. The descriptor gives the linear rescale rule for each frame, marks pixel padding as missing and flags MONOCHROME1 for white at the low end. It reports Modality LUTs and real world value mappings without applying them. A single native unsigned 8-bit PALETTE COLOR frame exposes stored indices without palette lookup. Stored samples are not rescaled, windowed, or inverted. Selected encapsulated frames read only their offset table and fragments. Encapsulated Uncompressed and RLE require one fragment per frame. JPEG families may split a frame across fragments only with a valid Basic Offset Table. Empty offset tables with ambiguous multi-fragment frame boundaries remain unsupported; the reader does not scan for JPEG EOI markers to guess frames. For a TILED_FULL VL Whole Slide Microscopy VOLUME instance, read native RGB or baseline JPEG YBR_FULL_422 tiles by optical path and focal plane. No sparse slides, concatenations or pyramid assembly. Call createDicomSeriesReader with matching single-frame native monochrome CT, MR or PET slices. It orders them by patient position. When rescale rules vary by slice, only XY planes are available. No automatic series discovery, DICOMweb, LUT presentation, private-tag interpretation or JPEG-LS. Not validated for diagnostic use."
+      "supportBoundary": "Local DICOM Part 10 image instances using Implicit or Explicit VR Little Endian native uncompressed MONOCHROME1/2 pixels, Encapsulated Uncompressed Explicit VR Little Endian, RLE Lossless, JPEG Baseline 8-bit, JPEG Lossless Process 14 Selection Value 1, JPEG 2000 Lossless, JPEG 2000 and HTJ2K (transfer syntaxes .201, .202 and .203), with 8-bit or 16-bit allocation as the transfer syntax permits, signed or unsigned stored values, 12-bit-in-16 normalization, frame selection, Pixel Spacing and Window Center/Width presets. Reads color frames as RGB with 8 bits: RGB and YBR_FULL uncompressed in both planar configurations or with RLE, YBR_FULL_422 uncompressed, RGB, YBR_FULL and YBR_FULL_422 in JPEG Baseline, RGB and YBR_FULL in JPEG Lossless, and RGB, YBR_FULL, YBR_RCT and YBR_ICT in JPEG 2000 and HTJ2K. RGB without compression or with RLE can have 16 bits. The descriptor gives the linear rescale rule for each frame, marks pixel padding as missing and flags MONOCHROME1 for white at the low end. It reports Modality LUTs and real world value mappings without applying them to values. Pictures use the first window of the file for the frame, with a linear, exact linear or sigmoid curve, or its VOI LUT, after a Modality LUT. PALETTE COLOR frames with 8-bit or 16-bit indices expose the stored indices, and pictures show the colors of the plain or segmented lookup tables. Samples that are read are not rescaled, windowed, or inverted. Selected encapsulated frames read only their offset table and fragments. Encapsulated Uncompressed and RLE require one fragment per frame. JPEG families may split a frame across fragments only with a valid Basic Offset Table. Empty offset tables with ambiguous multi-fragment frame boundaries remain unsupported; the reader does not scan for JPEG EOI markers to guess frames. For a TILED_FULL VL Whole Slide Microscopy VOLUME instance, read native RGB or baseline JPEG YBR_FULL_422 tiles by optical path and focal plane. No sparse slides, concatenations or pyramid assembly. Call createDicomSeriesReader with matching single-frame native monochrome CT, MR or PET slices. It orders them by patient position. When rescale rules vary by slice, only XY planes are available. No automatic series discovery, DICOMweb, presentation states, private-tag interpretation, JPEG-LS, 12-bit JPEG, big endian or 32-bit samples. Not validated for diagnostic use."
     },
     {
       "benchmarkCoverage": {

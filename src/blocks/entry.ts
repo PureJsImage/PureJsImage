@@ -1,7 +1,8 @@
 import { invalidInput } from '../errors.ts'
 import type { SelectionOptions } from '../inspect/selection.ts'
-import type { InspectionLimits, InspectionOptions } from '../inspect/types.ts'
+import type { InspectionOptions } from '../inspect/types.ts'
 import { normalizeOperationJsonObject } from '../json-value.ts'
+import { limitNames } from '../limit-names.ts'
 import {
   chosenPicture,
   type DrawnPage,
@@ -45,17 +46,6 @@ export interface RunOptions<Source>
   readonly blocks?: readonly Block[]
 }
 
-const limitNames = [
-  'maxWorkingBytes',
-  'maxInputBytes',
-  'maxPixels',
-  'maxDecodedBytes',
-  'maxMetadataBytes',
-  'maxMetadataReads',
-  'maxIdentityBytes',
-  'maxExecutionBytes',
-  'maxExecutionReads',
-] as const satisfies readonly (keyof InspectionLimits)[]
 const inputOptions = ['name', 'companions', 'limits', 'signal', 'cacheBytes'] as const
 
 const isObject = (value: unknown): value is object => typeof value === 'object' && value !== null

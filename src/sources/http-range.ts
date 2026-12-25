@@ -26,7 +26,8 @@ export interface HttpRangeSourceOptions {
   readonly blockBytes?: number
   /** Maximum retained response bytes. Defaults to 1 MiB. */
   readonly maxCacheBytes?: number
-  readonly headers?: HeadersInit
+  /** What `new Headers()` takes. The name `HeadersInit` needs the DOM types. */
+  readonly headers?: NonNullable<ConstructorParameters<typeof Headers>[0]>
   /**
    * Cancels only the initial range probe. Not retained after `open()` resolves.
    *
@@ -229,8 +230,7 @@ const exactResponseBytes = async (
     throw new ImageError('INVALID_INPUT', `${label} body could not be read`, { cause })
   } finally {
     signal?.removeEventListener('abort', abortReader)
-    if (complete) reader.releaseLock()
-    else void cancelReader(signal?.reason)
+    if (!complete) void cancelReader(signal?.reason)
   }
 }
 

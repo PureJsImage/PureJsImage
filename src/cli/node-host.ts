@@ -1,0 +1,69 @@
+import { readFile, stat } from 'node:fs/promises'
+import { basename } from 'node:path'
+import { invalidInput } from '../errors.ts'
+import { commandInput, isHttpInput, limitsFrom } from '../inspect/cli.ts'
+import { inspect } from '../inspect/node.ts'
+import { fileInfo } from '../inspect/node-input.ts'
+import { replaceManaged, writeNewFile, writeNewFiles } from '../inspect/output.ts'
+import { inspectionInput } from '../inspect/source.ts'
+import { nodeInput } from '../view/node.ts'
+import type { CommandHost } from './host.ts'
+
+/** The fonts of the computer stand in for those that a PDF omits, after the folder of the caller. */
+async function fontsFor(choice?: string) {
+  if (choice === 'none') return {}
+  if (choice !== undefined && !(await stat(choice).catch(() => undefined))?.isDirectory())
+    throw invalidInput('Give --fonts a folder with font files, or "none".')
+  const { systemFonts } = await import('../pdf-pages/system-fonts.ts')
+  return { fonts: systemFonts(choice) }
+}
+
+/** The command line: files of the disk and URLs. */
+export const nodeHost: CommandHost<string | URL> = {
+  program: 'npx purejsimage',
+  nameOf(path) {
+    if (!isHttpInput(path)) return basename(path)
+    const { pathname, hostname } = new URL(path)
+    return decodeURIComponent(basename(pathname)) || hostname
+  },
+  open: async (path) => commandInput(path),
+  limits: limitsFrom,
+  isPdf: (file) => /\.pdf$/iu.test(typeof file === 'string' ? file : file.pathname),
+  inspect,
+  fonts: fontsFor,
+  async pages(input, { limits, signal }, fonts) {
+    const { openPdfPages } = await import('../pdf-pages/node.ts')
+    const file =
+      input instanceof URL
+        ? (await inspectionInput(input, { ...(signal && { signal }) })).input
+        : input
+    return openPdfPages(file, {
+      ...(limits && { limits }),
+      ...(signal && { signal }),
+      ...(await fontsFor(fonts)),
+    })
+  },
+  viewed: nodeInput,
+  convert: async (input, recipe, options) =>
+    (await import('../convert/node.ts')).convert(input, recipe, options),
+  async convertTo(output, input, recipe, options) {
+    const { convert, folderSink } = await import('../convert/node.ts')
+    // OME-Zarr is a folder of files, unless the name asks for one ZIP file.
+    if (recipe.format === 'ome-zarr' && !/\.(?:zip|ozx)$/iu.test(output))
+      return convert(input, recipe, { ...options, sink: folderSink(output) })
+    const { FileSink } = await import('../node-sink.ts')
+    return writeNewFile(
+      output,
+      (path) => convert(input, recipe, { ...options, sink: new FileSink(path) }),
+      options.signal,
+    )
+  },
+  async present(path, data) {
+    const known = await fileInfo(path)
+    if (!known) return 'nothing'
+    const equal = data && known.isFile() && known.size === BigInt(data.length)
+    return equal && Buffer.compare(await readFile(path), data) === 0 ? 'same' : 'other'
+  },
+  write: (path, data, replace, signal) =>
+    replace ? replaceManaged(path, data, signal) : writeNewFiles([{ path, data }], signal),
+}

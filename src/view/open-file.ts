@@ -1,6 +1,8 @@
 import { combineAbortSignals, throwIfAborted } from '../abort.ts'
 import type { RunInput } from '../blocks/session.ts'
+import { planeChoice, type SourceOptions } from '../blocks/source.ts'
 import {
+  firstOf,
   type Input,
   inputOf,
   keyOf,
@@ -17,12 +19,27 @@ import type { Area, EngineValue } from '../engine/types.ts'
 import { invalidInput } from '../errors.ts'
 import { type Session, withInput } from '../inspect/inspect.ts'
 import type { TemporaryStore } from '../runtime.ts'
+import { sampleDisplay } from '../scientific/sample-display.ts'
 import { type LevelOptions, type Levels, openLevels } from './levels.ts'
 
 /** A file to open. `disk` makes temporary storage when a caller asks for it. */
 export interface OpenInput extends RunInput {
   /** Resolves to nothing when temporary storage is not available. */
   readonly disk?: (bytes: number) => Promise<TemporaryStore | undefined>
+  /** Show the colors of a file that stores positions in a color table. */
+  readonly colors?: boolean
+}
+
+/** What to open for a picture. It shows the colors of a color table, unless the caller chose. */
+async function shownColors(session: Session, options: SourceOptions) {
+  const { select, all } = planeChoice(options)
+  const numbers = select.stored || options.component !== undefined
+  if (session.opened.kind !== 'native' || select.kind || numbers || all.length) return
+  const { selectedDataset } = await import('../inspect/selection.ts')
+  // Whoever opens the image next reports what is wrong with the choice.
+  const dataset = await selectedDataset(session, select).catch(() => undefined)
+  if (dataset && sampleDisplay.get(dataset.descriptor)?.colorTable)
+    return { kind: 'color' as const }
 }
 
 /** Decoded tiles that stay for the next request, when the caller does not choose. */
@@ -154,10 +171,12 @@ export class OpenFile {
     throwIfAborted(signal)
     const { resolve, session, select } = input
     const file = { resolve, ...(session ? { session } : {}) }
-    const main: Opening = { file, select: { ...select, signal } }
-    const files = new Files(main, input.platform)
+    const first: Opening = { file, select: { ...select, signal } }
+    const files = new Files(first, input.platform)
     try {
-      await files.session(main)
+      const opened = await files.session(first)
+      const colors = input.colors && (await shownColors(opened, first.select))
+      const main = colors ? { file, select: { ...first.select, ...colors } } : first
       const sources = new SourceSet(main, input.platform, (opening) => files.session(opening))
       await sources.open(neededBy(main, []))
       // A region outside the image is found here.
@@ -167,6 +186,14 @@ export class OpenFile {
       await files.close()
       throw error
     }
+  }
+
+  /** A program without steps shows the file, so it gets the colors of a color table. */
+  async pictured(program: Request): Promise<Request> {
+    if (program.steps.length) return program
+    const opening = firstOf(this.main, program)
+    const colors = await shownColors(await this.#files.session(opening), opening.select)
+    return colors ? { ...program, open: { ...program.open, ...colors } } : program
   }
 
   /** Open the other images that some programs name. */

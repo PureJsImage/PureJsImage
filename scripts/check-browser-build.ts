@@ -87,6 +87,8 @@ await build({
   entryPoints: [
     'src/text/index.ts',
     'src/svg/index.ts',
+    'src/cite/index.ts',
+    'src/command/index.ts',
     'src/pdf-pages/index.ts',
     'src/placeholder.ts',
     'src/similarity.ts',
@@ -267,6 +269,6 @@ for (const platform of ['browser', 'node'] as const) {
     metafile: true,
   })
   for (const path of Object.keys(metafile.inputs))
-    if (path.startsWith('src/pdf-pages/'))
-      throw new Error(`${platform} library imports the PDF renderer: ${path}`)
+    if (/^src\/(?:pdf-pages|cite)\//u.test(path))
+      throw new Error(`${platform} library imports a separate part: ${path}`)
 }

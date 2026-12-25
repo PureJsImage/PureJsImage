@@ -1,0 +1,282 @@
+---
+import RecipeCode from '../components/RecipeCode.astro'
+import TableWrap from '../components/TableWrap.astro'
+import {
+  citeBrowserExample,
+  citeLinkExample,
+  citeNodeExample,
+  citeNodeOutput,
+  citePrompt,
+  citeShellExample,
+} from '../data/cite-examples.ts'
+import SiteLayout from '../layouts/SiteLayout.astro'
+import '../styles/image-app.css'
+import '../styles/picture-tool.css'
+import '../styles/pdf-tool.css'
+import '../styles/cite-tool.css'
+
+const answers = [
+  [
+    'The same',
+    'The file is the one of the citation, and the place shows what it showed then. A part can be drawn a little differently by another version of PureJsImage. The reason says so.',
+  ],
+  [
+    'Not sure',
+    'You have to look. The file can be another one with the same words at the same place, or a part cannot be compared.',
+  ],
+  ['Different', 'The place says something else in this file, or this file has no such place.'],
+] as const
+const limits = [
+  [
+    'Whether the answer is right',
+    'The check compares the place with the citation. Read the value, its row and its headings in the picture yourself.',
+  ],
+  [
+    'A scan without stored words',
+    'A search finds nothing there. Drag over the place instead. The check then compares pixels only.',
+  ],
+  [
+    'A new edition with other line breaks',
+    'The place moves, so the check says “Different”. Search for the value again.',
+  ],
+  ['A PDF that needs a password', 'It does not open. Save a copy without a password first.'],
+] as const
+---
+<SiteLayout
+  title="Check a citation: see where an answer was read in a PDF | PureJsImage"
+  description="Open a document and a citation in your browser. See the exact value, its row and headings on the page, and whether they still say the same. No uploads."
+  current="cite/"
+  canonical="https://purejsimage.com/cite/"
+  markdownPath="/cite.md"
+  analytics={false}
+  noReferrer
+>
+  <main class="container picture-tool" id="main">
+    <h1>Check a citation</h1>
+    <section class="quick-answer" aria-labelledby="quick-answer-title">
+      <h2 id="quick-answer-title">Quick Answer</h2>
+      <p>A citation is a small JSON text that says where an answer was read: the file, the page and the boxes around the value, its row and its headings. Open the document and its citation here. The page shows the place and tells you whether it still says the same. You can also find a value and cite it. Both stay in your browser.</p>
+    </section>
+    <noscript>Turn on JavaScript to check a citation in this browser.</noscript>
+    <section class="app pictures paper cite" aria-label="Check or make a citation">
+      <div id="drop">
+        <input class="visually-hidden" tabindex="-1" type="file" multiple id="files" aria-label="Choose a document and its citation" />
+        <div class="line">
+          <button class="primary" type="button" id="choose">Choose a document</button>
+          <span id="opened">or drop it here, with its citation if you have one. Nothing is uploaded.</span>
+        </div>
+        <div class="line" id="samples" role="group" aria-labelledby="samples-title">
+          <span id="samples-title">Samples</span>
+          <button type="button" id="sample-same">Check a citation</button>
+          <button type="button" id="sample-changed">Check it in a newer file</button>
+          <button type="button" id="sample-find">Find a value</button>
+        </div>
+      </div>
+
+      <section id="needs" aria-labelledby="needs-title" hidden>
+        <h2 id="needs-title">This citation needs its document</h2>
+        <dl id="needs-facts">
+          <div><dt>Name</dt><dd><bdi id="needs-name"></bdi></dd></div>
+          <div><dt>Size</dt><dd id="needs-size"></dd></div>
+          <div><dt>SHA-256</dt><dd><code id="needs-hash"></code></dd></div>
+          <div><dt>Place</dt><dd><bdi id="needs-place"></bdi></dd></div>
+        </dl>
+        <div class="line">
+          <button class="primary" type="button" id="needs-choose">Choose this document</button>
+        </div>
+        <div id="remote" hidden>
+          <p>The link says that the document is at <bdi id="remote-address"></bdi></p>
+          <div class="line">
+            <button type="button" id="load">Load it from <bdi id="remote-host"></bdi></button>
+            <span>That site sees your IP address, as when you open a link. It does not get the citation.</span>
+          </div>
+        </div>
+      </section>
+
+      <div class="ways" id="ways">
+        <form id="paste" aria-labelledby="paste-title">
+          <h2 id="paste-title">Check a citation</h2>
+          <label for="json">Paste the JSON, or a link to this page</label>
+          <textarea id="json" rows="3" spellcheck="false" autocomplete="off" placeholder={'{ "citation": 1, … }'}></textarea>
+          <div class="line">
+            <button>Check</button>
+            <button type="button" id="choose-json">Choose a JSON file</button>
+          </div>
+        </form>
+        <form id="make" aria-labelledby="make-title" novalidate>
+          <h2 id="make-title">Find a value and cite it</h2>
+          <div class="fields">
+            <label for="find">Find</label>
+            <input type="text" id="find" placeholder="23.4" autocomplete="off" spellcheck="false" maxlength="400" />
+            <label for="near">Near</label>
+            <input type="text" id="near" placeholder="words of its row, heading or title" autocomplete="off" spellcheck="false" maxlength="400" />
+            <label for="only">Page</label>
+            <span class="line"><input type="number" id="only" min="1" step="1" placeholder="any" /><button id="make-button">Find</button></span>
+          </div>
+        </form>
+      </div>
+
+      <div class="line" id="progress">
+        <span id="message" role="status"></span>
+        <span class="line" id="working" hidden>
+          <progress aria-label="Working"></progress>
+          <button type="button" id="stop">Stop</button>
+        </span>
+      </div>
+      <details hidden id="technical">
+        <summary>Error details</summary>
+        <p id="original"></p>
+      </details>
+
+      <p class="visually-hidden" id="spoken" role="status"></p>
+      <section id="verdict" aria-labelledby="verdict-title" tabindex="-1" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path id="verdict-sign"></path></svg>
+        <div>
+          <h2 id="verdict-title"></h2>
+          <p id="reason"></p>
+          <div id="extra"></div>
+          <ul id="facts"></ul>
+          <div class="line" id="blank-pages" hidden></div>
+        </div>
+      </section>
+
+      <section id="places" aria-labelledby="places-title" hidden>
+        <h2 id="places-title">Choose the place</h2>
+        <ol id="places-list"></ol>
+        <p class="hint" id="places-more" hidden>The list ends after 8 places. Type words of the right row or title in Near, or a page, to find the others.</p>
+      </section>
+
+      <div class="desk" id="desk" hidden>
+        <section id="seen" aria-labelledby="seen-title" hidden>
+          <h2 id="seen-title">The picture for a model</h2>
+          <div class="shot" id="shot" role="group" aria-labelledby="seen-title"><img id="picture" alt="" /></div>
+          <p class="hint" id="shows"></p>
+          <dl id="tokens">
+            <div><dt>This picture</dt><dd><i id="own-bar"></i><span id="own-tokens"></span></dd></div>
+            <div><dt>The whole page</dt><dd><i id="whole-bar"></i><span id="whole-tokens"></span></dd></div>
+          </dl>
+          <div class="budget">
+            <label for="budget">Use at most <output for="budget" id="budget-value"></output> tokens</label>
+            <input type="range" id="budget" min="0" step="1" />
+            <label class="model">Estimated for <select id="model">
+              <option value="claude">Claude</option>
+              <option value="claude-opus-5-6">Claude Opus 5.6</option>
+              <option value="gpt">GPT</option>
+            </select></label>
+          </div>
+        </section>
+
+        <section id="whole" aria-label="The whole page">
+          <div id="tools">
+            <div class="line" role="group" aria-label="Page" id="pager">
+              <button type="button" id="previous">Previous</button>
+              <label>Page <input type="number" id="number" min="1" step="1" value="1" /> <span id="count"></span></label>
+              <button type="button" id="next">Next</button>
+            </div>
+            <div class="line" role="group" aria-label="Zoom">
+              <button type="button" id="smaller" aria-label="Zoom out">−</button>
+              <output id="zoom">Fit</output>
+              <button type="button" id="larger" aria-label="Zoom in">+</button>
+            </div>
+            <button type="button" id="pick" aria-pressed="false">Cite a part</button>
+          </div>
+          <p class="hint" id="pick-help" hidden>Drag over a part of the page to cite it.</p>
+          <div class="stage" id="stage" role="region" aria-label="Whole page with the cited parts">
+            <div id="sheet"><canvas id="canvas" role="img" width="1" height="1"></canvas></div>
+          </div>
+          <details id="by-numbers">
+            <summary>Cite a part with numbers</summary>
+            <form class="line" id="box" novalidate>
+              {[['Left', 'x', 0], ['Top', 'y', 0], ['Width', 'width', 100], ['Height', 'height', 20]].map(([label, id, value]) => (
+                <label>{label} <input type="number" id={`box-${id}`} min="0" max="100" step="any" value={value} /> %</label>
+              ))}
+              <button>Cite this part</button>
+            </form>
+          </details>
+        </section>
+
+        <div id="evidence" hidden>
+          <section aria-labelledby="parts-title">
+            <h2 id="parts-title">What stands there</h2>
+            <ol id="parts"></ol>
+          </section>
+          <section aria-labelledby="notes-title">
+            <h2 id="notes-title">Notes</h2>
+            <ul id="notes"></ul>
+          </section>
+          <section aria-labelledby="keep-title">
+            <h2 id="keep-title">Keep it</h2>
+            <div class="line">
+              <button type="button" id="copy-link">Copy link</button>
+              <button type="button" id="copy-json">Copy JSON</button>
+              <button type="button" id="save-json">Save JSON</button>
+              <button type="button" id="save-picture">Save picture</button>
+            </div>
+            <p id="kept" role="status"></p>
+            <textarea id="kept-text" rows="4" readonly aria-label="Select and copy this text" hidden></textarea>
+            <p class="hint">The link holds the citation after the # sign, which a browser does not send to a server. It does not hold the document.</p>
+            <label class="address">Public address of the document, if it has one <input type="url" id="address" placeholder="https://" autocomplete="off" spellcheck="false" maxlength="2048" /></label>
+          </section>
+          <details>
+            <summary>The citation as JSON</summary>
+            <pre id="shown-json" tabindex="0" aria-label="The citation as JSON"></pre>
+          </details>
+          <details>
+            <summary>Do this in a terminal</summary>
+            <p>Run this in the folder of the document. This needs version 0.31.0 or newer.</p>
+            <p id="command-json">First use <b>Save JSON</b> above and put the file in the same folder.</p>
+            <pre id="command"></pre>
+            <button type="button" data-copy="command">Copy commands</button>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <div class="app-page">
+      <h2 id="answers">What the three answers mean</h2>
+      <TableWrap>
+        <table>
+          <thead><tr><th scope="col">Answer</th><th scope="col">What was found</th></tr></thead>
+          <tbody>{answers.map(([name, text]) => <tr><th scope="row">{name}</th><td>{text}</td></tr>)}</tbody>
+        </table>
+      </TableWrap>
+      <p>The page compares the file by its SHA-256, then the stored words, then the pixels of each part. Try <b>Check it in a newer file</b>. The second revision of the sample report corrects one value, and the check names both numbers.</p>
+
+      <h2 id="limits">What the check cannot tell</h2>
+      <TableWrap>
+        <table>
+          <thead><tr><th scope="col">Case</th><th scope="col">What to do</th></tr></thead>
+          <tbody>{limits.map(([name, text]) => <tr><th scope="row">{name}</th><td>{text}</td></tr>)}</tbody>
+        </table>
+      </TableWrap>
+
+      <h2 id="code">Make citations in your code</h2>
+      <p>Import <code>cite</code> and <code>openCitation</code> from <code>purejsimage/cite</code>. This needs version 0.31.0 or newer. Save <a href="/demo-data/app/cite/fans-1.pdf" download="fans-1.pdf">fans-1.pdf</a> and <a href="/demo-data/app/cite/fans-2.pdf" download="fans-2.pdf">fans-2.pdf</a> in the folder of your script to try this example.</p>
+      <h3 id="nodejs">Cite a value in Node.js</h3>
+      <p>The number 23.4 stands in two rows of the report. <code>near</code> says which one you mean. Without it, <code>found</code> is <code>unclear</code> and <code>citations</code> holds both places.</p>
+      <RecipeCode id="cite-node" label="cite.mjs" code={citeNodeExample} />
+      <p>It prints this and writes the picture and the citation.</p>
+      <RecipeCode id="cite-output" label="Output" code={citeNodeOutput} />
+      <h3 id="terminal">Use the command</h3>
+      <RecipeCode id="cite-shell" label="Terminal" code={citeShellExample} />
+      <h3 id="browser">Use it in the browser</h3>
+      <p>Pass a <code>File</code> and the JSON. For long files, run it in a worker as this page does.</p>
+      <RecipeCode id="cite-browser" label="page.js" code={citeBrowserExample} />
+      <h3 id="link">Link to this page with an answer</h3>
+      <p>Your program can write a link that opens the citation here. The reader then chooses the document. If the document has a public https address, add it. The page asks the reader before it loads the file, and the server of the file must allow other sites to read it (CORS).</p>
+      <RecipeCode id="cite-link" label="link.mjs" code={citeLinkExample} />
+      <h3 id="agent">Use with a coding agent</h3>
+      <p>Paste this into your agent in a project with PureJsImage. <a href="/docs/agents/#skill">Set up your agent</a> first if you want it to find the guide by itself.</p>
+      <RecipeCode id="cite-prompt" label="Prompt" code={citePrompt} />
+
+      <h2 id="formats">Which files work</h2>
+      <p>A search needs the stored words of a PDF. You can also cite a part of a photo, a TIFF page or another picture that PureJsImage reads. Drag over the part. A PDF can have up to 256 MiB here. A PDF without its fonts gets plain built-in letters, and the notes say so.</p>
+      <p>To read all words of a page, use <a href="/pdf/">PDF to image and text</a>. <a href="/view/">What a model sees</a> shows a whole picture at the size that a model gets. <a href="/compare/">What changed</a> marks the differences between two versions of a page.</p>
+      <p><a href="/cite.md">Markdown guide</a> · <a href="/demo-data/app/SOURCES.md">Sample credits</a></p>
+    </div>
+  </main>
+</SiteLayout>
+<script>
+  import { start } from '../scripts/cite/main.ts'
+  start()
+</script>

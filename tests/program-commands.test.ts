@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process'
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { parseArgs } from 'node:util'
 import sharp from 'sharp'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { blocksCommand } from '../src/blocks/cli/blocks.ts'
@@ -13,7 +14,9 @@ import { commandHelp, commandList, commandOf, runsProgram } from '../src/cli/hel
 import { convertCommand } from '../src/convert/cli.ts'
 import { selectionCommand } from '../src/inspect/action-cli.ts'
 import { scanCommand } from '../src/inspect/scan-cli.ts'
+import { viewCommand } from '../src/view/cli.ts'
 import { twoPages } from './helpers/pdf.ts'
+import { pageFile } from './helpers/pdf-page.ts'
 import { pixels } from './helpers/second-image.ts'
 
 const { signal } = new AbortController()
@@ -123,6 +126,34 @@ describe('commands for programs', () => {
     expect(each).toMatchObject({ rowCount: 6 })
   })
 
+  it('takes every limit from a file, also the one for drawing a page', async () => {
+    const limits = ['--limits', at('limits.json')]
+    const set = (values: object) => writeFile(at('limits.json'), JSON.stringify(values))
+    await writeFile(at('drawn.pdf'), pageFile('10 10 m 10 90 90 90 90 10 c h f'))
+    let made = 0
+    const picture = () => at(`limits-${made++}.png`)
+    const view = () =>
+      viewCommand([at('drawn.pdf'), '--page', '1', '--output', picture(), ...limits], signal)
+    const commands = {
+      view,
+      look: () => lookCommand([at('gray.json'), at('two.pgm'), picture(), ...limits], signal),
+      run: () => run('cells.json', at('two.pgm'), ...limits),
+    }
+    for (const [name, command] of Object.entries(commands)) {
+      for (const enough of [
+        { maxInputBytes: 100_000_000 },
+        { maxPageSteps: 2_000_000_000, maxWorkingBytes: 536_870_912 },
+      ]) {
+        await set(enough)
+        expect(await command(), name).toMatchObject({ schemaVersion: 1 })
+      }
+      await set({ maxSteps: 1 })
+      await expect(command(), name).rejects.toThrow('Unknown limit "maxSteps"')
+    }
+    await set({ maxPageSteps: 1 })
+    await expect(view()).rejects.toThrow('work limit of 1 drawing steps')
+  })
+
   it('takes a page of a PDF in place of the figure in the program', async () => {
     const figure = { version: 1, open: { dataset: 0 }, steps: [{ statistics: {} }] }
     await writeFile(at('figure.json'), JSON.stringify(figure))
@@ -229,9 +260,41 @@ describe('commands for programs', () => {
     expect(nearest('threads', ['width', 'height'])).toBeUndefined()
   })
 
+  it('reads arguments as parseArgs of Node.js does', () => {
+    const options = {
+      width: { type: 'string' },
+      at: { type: 'string', multiple: true },
+      json: { type: 'boolean' },
+    } as const
+    const words = ['--width', '--width=', '--width=-3', '--at', '--at=z=1', '--json', '--json=1']
+    words.push('a.png', '-', '--', '-1', '-w', '--widht', '', '7', '--__proto__')
+    let seed = 1
+    const next = () => {
+      seed = (seed * 48271) % 2147483647
+      return seed
+    }
+    const answer = (parse: () => { values: object; positionals: string[] }) => {
+      try {
+        const { values, positionals } = parse()
+        return { values: { ...values }, positionals }
+      } catch {
+        return 'refused'
+      }
+    }
+    let read = 0
+    for (let turn = 0; turn < 3000; turn++) {
+      const args = Array.from({ length: next() % 6 }, () => words[next() % words.length] ?? '')
+      const ours = answer(() => commandArguments('view', args, options))
+      if (ours !== 'refused') read++
+      const theirs = answer(() => parseArgs({ args, options, allowPositionals: true }))
+      expect(ours, args.join(' ')).toEqual(theirs)
+    }
+    expect(read).toBeGreaterThan(500)
+  })
+
   it('lists the commands in short lines, and the flags of one command', () => {
     const { commands } = commandList()
-    const first = 'inspect view text look convert run copies locate compare blocks'.split(' ')
+    const first = 'inspect view text cite look convert run copies locate compare blocks'.split(' ')
     expect(commands.slice(0, first.length).map((line) => line.split(' ')[0])).toEqual(first)
     for (const line of commands) expect(line.length).toBeLessThan(90)
     expect(commandHelp('run').commands.filter((line) => line.includes('--plan'))).toHaveLength(2)

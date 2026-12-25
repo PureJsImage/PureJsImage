@@ -245,6 +245,7 @@ interface TiffDescription {
   readonly logLuvEncoding: LogLuvEncoding | undefined
   readonly alphaSample: number | undefined
   readonly associatedAlpha: boolean
+  readonly omitExtra: boolean
   readonly orientation: number
   readonly frames: number
   readonly resolutionLevels: number
@@ -290,7 +291,9 @@ const checkedEnd = (offset: number, length: number, size: number, label: string)
   }
   const end = offset + length
   if (!Number.isSafeInteger(end) || end > size) {
-    throw truncatedInput(`TIFF ${label} exceeds the input`)
+    throw truncatedInput(
+      `The TIFF file is cut off at ${label}. Download or copy the whole file and try again.`,
+    )
   }
   return end
 }
@@ -871,14 +874,16 @@ const readTiffIfdGraph = async (
   source: ImageSource,
   limits: ImageLimits,
 ): Promise<TiffIfdGraph> => {
-  if (source.size < 8) throw truncatedInput('TIFF header is truncated')
+  if (source.size < 8)
+    throw truncatedInput('The TIFF header is cut off. Copy the whole file and try again.')
   const header = await readExactly(source, 0, Math.min(source.size, 16))
   if (!isTiff(header)) throw invalidInput('TIFF byte order or version is invalid')
   const littleEndian = header[0] === 0x49
   const version = uint16(header, 2, littleEndian)
   const layout = version === 43 ? bigTiffLayout : classicTiffLayout
   if (layout.bigTiff) {
-    if (header.byteLength < 16) throw truncatedInput('BigTIFF header is truncated')
+    if (header.byteLength < 16)
+      throw truncatedInput('The BigTIFF header is cut off. Copy the whole file and try again.')
     if (uint16(header, 4, littleEndian) !== 8 || uint16(header, 6, littleEndian) !== 0) {
       throw invalidInput('BigTIFF offset size or reserved field is invalid')
     }
@@ -954,6 +959,111 @@ const tiffGraph = async (source: ImageSource, limits: ImageLimits): Promise<Tiff
   const graph = await readTiffIfdGraph(source, limits)
   if (file) openGraphs.set(file, graph)
   return graph
+}
+
+/** A scan needs only the selected page's decoder. Leave maps, pyramids, extra
+ * channels and calibration profiles to the reader that understands them. */
+const scanTags = new Set([
+  256, 257, 258, 259, 262, 266, 269, 271, 272, 273, 274, 277, 278, 279, 282, 283, 284, 285, 292,
+  293, 296, 297, 305, 306, 315, 317, 322, 323, 324, 325, 339, 347, 34675,
+])
+
+interface Scan {
+  readonly picture: boolean
+  readonly mixed: boolean
+  readonly dpi: boolean
+  readonly reusable: boolean
+  readonly channels: number
+}
+
+// Blobs are immutable. Never share directories across opens of mutable bytes or paths.
+// Keep at most 1024 plain directories per live Blob, with only the tags above.
+const scans = new WeakMap<Blob, { graph: TiffIfdGraph; scan: Scan }>()
+
+export async function tiffScan(source: ImageSource, blob?: Blob): Promise<Scan | undefined> {
+  const key = openFileOf(source)
+  const known = blob && scans.get(blob)
+  if (known && key) {
+    openGraphs.set(key, known.graph)
+    return known.scan
+  }
+  const graph = await tiffGraph(source, resolveLimits({ maxFrames: 16_384 }))
+  const { topLevel, littleEndian } = graph
+  if (topLevel.length < 2) return
+  let first: string | undefined
+  let mixed = false
+  let bilevel = false
+  let deep = false
+  let channels = 0
+  let dpi = false
+  let described = false
+  for (const page of topLevel) {
+    for (const tag of page.entries.keys()) {
+      if (tag === 270) described = true
+      else if (!scanTags.has(tag)) return
+    }
+    const samples = await singleValue(source, page, littleEndian, 277, 1)
+    const color = await singleValue(source, page, littleEndian, 262)
+    if (!(color <= 1 && samples === 1) && !(color === 2 && samples === 3)) return
+    const depths = await optionalValues(source, page, littleEndian, 258, samples)
+    const bits = depths?.[0] ?? 1
+    if (bits !== 8 && bits !== 16 && !(bits === 1 && samples === 1)) return
+    deep ||= bits === 16
+    const formats = await optionalValues(source, page, littleEndian, 339, samples)
+    if (depths && depths.length !== 1 && depths.length !== samples) return
+    if (formats && formats.length !== 1 && formats.length !== samples) return
+    if (depths?.some((n) => n !== bits) || formats?.some((n) => n !== 1)) return
+    const width = await singleValue(source, page, littleEndian, 256)
+    const height = await singleValue(source, page, littleEndian, 257)
+    const planar = await singleValue(source, page, littleEndian, 284, 1)
+    const key = `${width},${height},${bits},${color},${planar}`
+    first ??= key
+    mixed ||= first !== key
+    bilevel ||= bits === 1
+    dpi ||= page.entries.has(282) || page.entries.has(283)
+    channels = samples
+  }
+  // Keep existing dataset addresses for series that the native reader already opens.
+  const reusable = blob !== undefined && topLevel.length <= 1024
+  const scan = {
+    picture: !described && !deep && (!mixed || bilevel),
+    mixed,
+    channels,
+    dpi,
+    reusable,
+  }
+  if (reusable) scans.set(blob, { graph, scan })
+  return scan
+}
+
+export async function tiffPageSizes(source: ImageSource, count: number) {
+  const { topLevel, littleEndian } = await tiffGraph(source, resolveLimits({ maxFrames: 16_384 }))
+  const sizes = []
+  for (const [frame, page] of topLevel.slice(0, count).entries()) {
+    const width = await singleValue(source, page, littleEndian, 256)
+    const height = await singleValue(source, page, littleEndian, 257)
+    const orientation = await singleValue(source, page, littleEndian, 274, 1)
+    const swap = orientation >= 5 && orientation <= 8
+    const bits = await optionalValues(source, page, littleEndian, 258, 65535)
+    if (!width || !height) throw invalidInput('A TIFF page has no width or height.')
+    sizes.push({
+      frame,
+      width: swap ? height : width,
+      height: swap ? width : height,
+      bitDepth: bits?.[0] ?? 1,
+    })
+  }
+  return sizes
+}
+
+export async function heldTiffTags(source: ImageSource, frame: number, signal?: AbortSignal) {
+  const graph = await tiffGraph(
+    bindImageSourceSignal(source, signal),
+    resolveLimits({ maxFrames: 16_384 }),
+  )
+  const tags = graph.topLevel[frame]?.entries
+  const has = (tag: number) => tags?.has(tag) === true
+  return { exif: has(34665) || has(34853), icc: has(34675), xmp: has(700), position: has(34853) }
 }
 
 const selectTiffIfd = async (
@@ -1131,6 +1241,7 @@ const describeTiffIfd = async (
   options: Readonly<DecoderOptions>,
   mode: TiffDescriptionMode,
   lazyFullImage = false,
+  display = false,
 ): Promise<TiffDescription> => {
   const { ifd, frames, resolutionLevels } = selected
   const { littleEndian } = graph
@@ -1256,7 +1367,11 @@ const describeTiffIfd = async (
     compression === compressionJpeg2000 ||
     compression === compressionJpegXl ||
     compression === compressionJpeg
-  if (mode === 'raster' && !byteRasterCompression) {
+  const faxCompression =
+    compression === compressionCcittModifiedHuffman ||
+    compression === compressionCcittGroup3 ||
+    compression === compressionCcittGroup4
+  if (mode === 'raster' && !byteRasterCompression && !faxCompression) {
     throw unsupportedCompression(compression, 'native raster decoding')
   }
   const photometric = await singleValue(source, ifd, littleEndian, 262)
@@ -1291,8 +1406,7 @@ const describeTiffIfd = async (
   if (mode === 'pixels' && (samplesPerPixel < baseSamples || samplesPerPixel > baseSamples + 1)) {
     throw unsupportedOperation('TIFF supports at most one alpha sample')
   }
-  const alphaSample =
-    mode === 'pixels' && samplesPerPixel === baseSamples + 1 ? baseSamples : undefined
+  const extra = mode === 'pixels' && samplesPerPixel === baseSamples + 1
   const extraSamples =
     mode === 'pixels'
       ? ((await optionalValues(source, ifd, littleEndian, 338, samplesPerPixel - baseSamples)) ??
@@ -1305,7 +1419,17 @@ const describeTiffIfd = async (
   ) {
     throw unsupportedOperation('TIFF extra sample metadata is unsupported')
   }
-  if (mode === 'pixels' && extraSamples.length > 0 && alphaSample === undefined) {
+  // A fourth scanner band is not opacity. Keep the codec's original layout
+  // for direct callers. Only the picture used by inspect and convert omits it.
+  const omitExtra =
+    display &&
+    extra &&
+    (extraSamples[0] ?? 0) === 0 &&
+    (photometric === photometricRgb || photometric === photometricSeparated) &&
+    baseSampleFormat === sampleFormatUnsigned &&
+    (bitsPerSample[0] === 8 || bitsPerSample[0] === 16)
+  const alphaSample = extra && !omitExtra ? baseSamples : undefined
+  if (mode === 'pixels' && extraSamples.length > 0 && !extra) {
     throw invalidInput('TIFF ExtraSamples does not match SamplesPerPixel')
   }
   if (mode === 'pixels' && baseSampleFormat !== sampleFormatUnsigned && alphaSample !== undefined) {
@@ -1375,7 +1499,10 @@ const describeTiffIfd = async (
   if (mode === 'raster') {
     const validRasterDepth =
       baseSampleFormat === sampleFormatUnsigned
-        ? [8, 16, 32, 64].includes(baseBitDepth)
+        ? [8, 16, 32, 64].includes(baseBitDepth) ||
+          (baseBitDepth === 1 &&
+            samplesPerPixel === 1 &&
+            (photometric === photometricBlackIsZero || photometric === photometricWhiteIsZero))
         : baseSampleFormat === sampleFormatSigned
           ? [8, 16, 32, 64].includes(baseBitDepth)
           : [16, 32, 64].includes(baseBitDepth)
@@ -1431,10 +1558,6 @@ const describeTiffIfd = async (
   }
 
   const fillOrder = await singleValue(source, ifd, littleEndian, 266, 1)
-  const faxCompression =
-    compression === compressionCcittModifiedHuffman ||
-    compression === compressionCcittGroup3 ||
-    compression === compressionCcittGroup4
   if (fillOrder !== 1 && !(fillOrder === 2 && (faxCompression || byteRasterCompression))) {
     throw unsupportedOperation(`TIFF FillOrder ${fillOrder} is unsupported`)
   }
@@ -1617,7 +1740,8 @@ const describeTiffIfd = async (
       : (samplesPerPixel === 1 && photometric === photometricBlackIsZero) ||
         (samplesPerPixel === 3 &&
           (photometric === photometricRgb || photometric === photometricYCbCr)) ||
-        (samplesPerPixel === 4 && photometric === photometricSeparated)
+        (samplesPerPixel === 4 && photometric === photometricSeparated) ||
+        (omitExtra && compression === compressionJpeg && photometric === photometricRgb)
   if (
     jpegCompression &&
     (baseSampleFormat !== sampleFormatUnsigned ||
@@ -2070,6 +2194,7 @@ const describeTiffIfd = async (
     logLuvEncoding,
     alphaSample,
     associatedAlpha: extraSamples[0] === 1,
+    omitExtra,
     orientation,
     frames,
     lercAdditionalCompression,
@@ -2090,10 +2215,11 @@ const describeTiff = async (
   source: ImageSource,
   limits: TiffLimits,
   options: Readonly<DecoderOptions> = {},
+  display = false,
 ): Promise<TiffDescription> => {
   const graph = await tiffGraph(source, limits)
   const selected = await selectTiffIfd(source, graph, options)
-  return describeTiffIfd(source, limits, graph, selected, options, 'pixels')
+  return describeTiffIfd(source, limits, graph, selected, options, 'pixels', false, display)
 }
 
 class LzwBitReader {
@@ -2222,8 +2348,6 @@ const decodeDeflateBounded = async (
   } catch (error) {
     if (error instanceof Error && error.name === 'ImageError') throw error
     throw invalidInput(`${label} stream is invalid`)
-  } finally {
-    reader?.releaseLock()
   }
   return output.subarray(0, offset)
 }
@@ -3646,6 +3770,18 @@ const writeRawRow = (
 ): void => {
   const separate = description.planarConfiguration === 2
   const { littleEndian } = description
+  if (description.bitsPerPixel === 1) {
+    // A row ends on a byte boundary. Keep the stored bit, including for WhiteIsZero.
+    const plane = planes[0]
+    const start = row * (description.rowBytes[0] ?? 0)
+    if (!plane || start + Math.ceil((x + width) / 8) > plane.length)
+      throw truncatedInput('The TIFF row is cut off. Copy the whole file and try again.')
+    for (let i = 0; i < width; i++) {
+      const bit = x + i
+      output[target + i] = ((plane[start + (bit >>> 3)] ?? 0) >>> (7 - (bit & 7))) & 1
+    }
+    return
+  }
   const pixelBytes = description.bitsPerPixel >>> 3
   const targetStep = outputBytesPerSample * (planeStride === 0 ? channels : 1)
   // Interleaved samples without gaps on both sides are one run.
@@ -3784,7 +3920,7 @@ const rasterSampleType = (description: TiffDescription): RasterSampleType => {
   const bits = description.bitsPerSample[0]
   const format = description.sampleFormats[0]
   if (format === sampleFormatUnsigned) {
-    if (bits === 8) return 'uint8'
+    if (bits === 1 || bits === 8) return 'uint8'
     if (bits === 16) return 'uint16'
     if (bits === 32) return 'uint32'
     if (bits === 64) return 'uint64'
@@ -3872,7 +4008,7 @@ class TiffRasterDecoder implements RasterDecoder {
     this.width = description.width
     this.height = description.height
     const bits = description.bitsPerSample[0] ?? 0
-    this.#bytesPerSample = (bits >>> 3) as 1 | 2 | 4 | 8
+    this.#bytesPerSample = bits === 64 ? 8 : bits === 32 ? 4 : bits === 16 ? 2 : 1
     this.format = Object.freeze({
       sampleType: rasterSampleType(description),
       channels: description.samplesPerPixel,
@@ -4252,11 +4388,12 @@ class TiffDecoder implements ImageDecoder {
           ? 2
           : 1
     const outputBytesPerPixel = outputChannels * outputBytesPerSample
-    const directChunkyChannels =
-      this.#description.compression === compressionOldJpeg ||
-      this.#description.compression === compressionJpeg ||
-      this.#description.compression === compressionAperioJpeg2000Ycbcr ||
-      this.#description.compression === compressionAperioJpeg2000Mct
+    const directChunkyChannels = this.#description.omitExtra
+      ? 0
+      : this.#description.compression === compressionOldJpeg ||
+          this.#description.compression === compressionJpeg ||
+          this.#description.compression === compressionAperioJpeg2000Ycbcr ||
+          this.#description.compression === compressionAperioJpeg2000Mct
         ? 3
         : this.#description.planarConfiguration === 1 &&
             this.#description.alphaSample === undefined &&
@@ -4423,7 +4560,7 @@ class TiffDecoder implements ImageDecoder {
           this.#description.compression === compressionJpeg
         ) {
           planes.push(
-            await decodeJpegSegment(
+            await (this.#description.omitExtra ? decodeJpegRasterSegment : decodeJpegSegment)(
               this.#source,
               this.#description,
               this.#limits,
@@ -5365,15 +5502,26 @@ export const readTiffMetadata = async (
   limits: ImageLimits,
   decoderOptions: Readonly<DecoderOptions> = {},
   openJpegXlSequence?: TiffDocumentOptions['openJpegXlSequence'],
+  display = false,
 ): Promise<ImageMetadata> => {
   const boundSource = bindImageSourceSignal(source, decoderOptions.signal)
-  return metadata(
-    await describeTiff(
-      boundSource,
-      withDefaultTiffLimits(limits, openJpegXlSequence),
-      decoderOptions,
-    ),
+  const description = await describeTiff(
+    boundSource,
+    withDefaultTiffLimits(limits, openJpegXlSequence),
+    decoderOptions,
+    display,
   )
+  const facts = metadata(description)
+  if (!description.omitExtra) return facts
+  const sample = description.samplesPerPixel - 1
+  const message = `This picture uses ${sample === 3 ? 'RGB' : 'CMYK'} and leaves out one extra sample per pixel. Set "component" to ${sample} to read it.`
+  const picture = {
+    ...facts,
+    displayNote: message,
+    note: message,
+    displayChange: { code: 'PARTS_NOT_DRAWN', message },
+  }
+  return picture
 }
 
 export const preserveTiffMetadata = async (
@@ -5399,10 +5547,11 @@ export const createTiffDecoder = async (
   decoderOptions: Readonly<DecoderOptions> = {},
   webpCodec?: ImageCodec,
   openJpegXlSequence?: TiffDocumentOptions['openJpegXlSequence'],
+  display = false,
 ): Promise<ImageDecoder> => {
   const boundSource = bindImageSourceSignal(source, decoderOptions.signal)
   const tiffLimits = withDefaultTiffLimits(limits, openJpegXlSequence)
-  const description = await describeTiff(boundSource, tiffLimits, decoderOptions)
+  const description = await describeTiff(boundSource, tiffLimits, decoderOptions, display)
   const applyColorTransform = description.colorTransform && decoderOptions.preserveIcc !== true
   const decoderDescription: TiffDescription =
     applyColorTransform && description.pixelFormat === 'rgb16'

@@ -4,15 +4,97 @@ All notable changes to PureJsImage are documented in this file.
 
 ## [Unreleased]
 
+## [0.31.0] - 2026-12-24
+
 ### Added
 
+- TypeScript callers can import `PixelsResult` alongside `openImage` in Node.js and browsers.
 - `npx purejsimage setup` adds the line for coding agents to the `AGENTS.md` or `CLAUDE.md` of your project. Use `--check` to
   test for it and `--remove` to take it out.
 - The package contains the three [skills for coding agents](https://github.com/PureJsImage/skills). `npx skills sync` and
   TanStack Intent find them in `node_modules`, so they match the installed version.
+- [Show where an answer comes from](docs/cite.md) with `purejsimage/cite`. `cite(file, { find, near, maxTokens })` finds a value
+  in a PDF, reads its row and headings, and gives a small picture of them and a citation in JSON. `openCitation` opens it
+  again and says whether the file still shows the same. `region` cites a part of any picture. In a shell, use
+  `purejsimage cite report.pdf --find 23.4`. The row and the headings are experimental, so look at the picture.
+- [Check a citation](https://purejsimage.com/cite/) in the browser. The page shows the place an answer came from and says
+  whether the document still says the same. It also makes citations, and links to them. No file is uploaded.
+- Let agents look at TIFF, PDF, PSD and scientific files with [@purejsimage/pi](packages/pi/README.md) for the Pi coding agent and
+  [@purejsimage/ai-sdk](packages/ai-sdk/README.md) for the Vercel AI SDK. Each package installs separately. The core still has
+  no dependencies.
+- Give agents in a [just-bash](https://github.com/vercel-labs/just-bash) sandbox the command `purejsimage` with
+  [@purejsimage/just-bash](packages/just-bash/README.md). `runCommand` from `purejsimage/command` runs `inspect`, `view`, `text`,
+  `cite` and `convert` on the files of any other shell, also in browsers.
+- Convert pages, images, layers and frames with one small package for each format: [@purejsimage/pdf](packages/pdf/README.md),
+  [@purejsimage/tiff](packages/tiff/README.md), [@purejsimage/psd](packages/psd/README.md) and
+  [@purejsimage/dicom](packages/dicom/README.md). They work in Node.js and browsers.
+- [Install PureJsImage in an agent sandbox](docs/offline-install.md) that has no network later. A script checks the version and
+  the hash, and there are files for Docker, Dev Containers, Copilot, Claude Code, Codex, Vercel, Daytona and E2B.
+- A guide and a tested example that [draw a PDF page in a Cloudflare Worker](docs/cloudflare-pdf-page.md), with the memory and
+  CPU time of public files. Some large maps need more memory than a Worker has.
+- Raise the work limit of a PDF page with [`limits.maxPageSteps`](docs/draw-pdf-pages.md#large-maps). The error names the
+  limit that was reached.
+
+### Changed
+
+- PDF pages draw faster, most of all pages with color profiles, printing inks, gradients, transparent groups and scans.
+- Dense PDF drawings and large one-bit scans that stopped at a fixed limit now draw.
+- Read color frames in DICOM files, such as most ultrasound: `RGB` and `YBR_FULL` without compression or with RLE, JPEG with
+  8 bits, JPEG Lossless, JPEG 2000 and HTJ2K. The colors match pydicom. Lossy frames differ by at most 2 of 255.
+- `openView`, `purejsimage view` and `preview` take `range: 'auto'`, which measures black and white from the values.
+- **Pictures of DICOM files use the window of the file.** `convert`, `openView`, `purejsimage view`, `preview` and the
+  pictures of programs show a gray frame with its first window, `SIGMOID` curve or lookup table (VOI LUT). The report names
+  the center, the width and the share of samples outside. Before, percentiles 1 and 99 of the values became black and white.
+  Set `range: 'auto'` for the picture that you got before. `pixels()` and the numbers of programs did not change. The gray
+  views that `copies`, `locate` and contact sheets make also use the window now.
+- `convert`, `openView`, `purejsimage view` and `preview` show a DICOM file with a color palette (`PALETTE COLOR`) in its
+  colors, in every output format. Before, they showed the palette positions as gray and did not say so. `stored: true`,
+  `component`, `range` and `palette` still show the positions. Programs and `pixels()` still read them, and
+  `kind: 'color'` gives the colors there.
+- DICOM files whose frames have different windows keep the window of each frame. The reader dropped them before.
+- A JPEG 2000 Lossless DICOM file (1.2.840.10008.1.2.4.90) that leaves out some coding passes opens, as in pydicom. If
+  bits of its values are missing, `changes` gets the code `SOURCE_SHORTENED`, and every report, `hidden` of `openView`,
+  and the notes of `preview`, `view`, `readPoint` and `extract` say that values can differ from the original. The library
+  finds this while it decodes a frame. It cannot find blocks of a frame that are missing as a whole.
+- Most [examples](examples) use version 0.30.0. In Vite, a Web Worker that imports PureJsImage needs `worker: { format: 'es' }` for
+  `vite build`. The [React example](examples/react-upload/vite.config.ts) shows the settings.
 
 ### Fixed
 
+- Opening a PNG in a worker in Safari froze now and then, in about 2 of 100 workers. The call that froze was not needed and is
+  gone, also where TIFF, Zarr, HDF5, FITS and network data are read.
+- Some symbols of Chinese PDFs had a wrong width or letter in Node.js 22.21, which has an older character table.
+- On [PDF to image and text](https://purejsimage.com/pdf/), Chrome and Safari could not scroll to the left part of a
+  page drawn larger.
+- `paper.text()` finds letters that a PDF does not name, for example in Arial or Calibri without a `ToUnicode` table. It uses the
+  order of the glyphs in the font and checks their shapes. [A note names the font](docs/pdf-page-fonts.md#letters-without-a-character-map),
+  and a letter without proof stays �.
+- `paper.text()` reads the bullets, arrows and check boxes of Symbol and Wingdings.
+- The note about a clip on a PDF page appears only when the clip can hide a word, and it names the word.
+- PDF pages draw the right glyphs of a symbolic TrueType font that counts its character codes from 1. A space or a digit could show
+  another letter.
+- A damaged color profile or damaged compressed data in a PDF no longer stops the page. The rest is drawn, and
+  a [note](docs/draw-pdf-pages.md#check-what-changed) names the place. The missing part of a picture is white. A page
+  whose contents are not in the file gets a note too.
+- JPEG pictures in PDFs now draw when their restart markers have wrong numbers or when rows repeat after the last one.
+- PDF pages draw color JPEGs above 24 million pixels, such as a page scanned at 600 dpi, at up to a quarter of the width and
+  height of the picture. Before, the error blamed the file.
+- PDF pages draw gradients of more than 32 parts, and pages that name an object that the file does not have.
+- Open TIFF scans with both 8-bit and 1-bit pages. `inspect` lists page sizes. Repeated conversions of the same
+  TIFF File or Blob can reuse its page directories.
+- Show RGB or CMYK when a TIFF has one extra sample without an alpha tag. The report says which sample was left out.
+- Explain how to retry a cut-off TIFF and name the selected PSD layer in conversion reports.
+- DICOM files with a VOI LUT open. The reader refused them.
+- JPEG 2000 DICOM files whose pixel data has the type `OW` open.
+- Open DICOM files that start with an old TIFF header when they come as bytes or as a File without the `.dcm` ending.
+- `preview` with `stored: true` shows small stored numbers dark, also when the file has a negative scale. Black and white were
+  swapped.
+- Tolerant JPEG decoding now skips up to 64 KiB of repeated restart intervals after the last row.
+- JPEG 2000 pictures now decode when an empty packet comes before a block first appears in a later quality layer.
+- PDF pages show and read visible layers when the file stores their view state in a separate object.
+- JPEG pictures in PDFs use the color space set by the PDF. A second profile inside the JPEG could change the colors.
+- PDF pages no longer lose letters or draw the wrong ones when a TrueType character map ends with a zero delta on U+FFFF.
+- PDF pages now draw indexed JPEG 2000 pictures when the PDF and the picture store the same RGB palette.
 - `openView` and `purejsimage view` say that a picture has one color only when every pixel shown is the same. A white
   page with a small code, or with a pure red mark, got this message too.
 
@@ -3291,4 +3373,5 @@ Speeds below are paired medians against 0.20.0 on an idle machine.
 [0.28.0]: https://github.com/PureJsImage/PureJsImage/compare/v0.27.0...v0.28.0
 [0.29.0]: https://github.com/PureJsImage/PureJsImage/compare/v0.28.0...v0.29.0
 [0.30.0]: https://github.com/PureJsImage/PureJsImage/compare/v0.29.0...v0.30.0
-[Unreleased]: https://github.com/PureJsImage/PureJsImage/compare/v0.30.0...HEAD
+[0.31.0]: https://github.com/PureJsImage/PureJsImage/compare/v0.30.0...v0.31.0
+[Unreleased]: https://github.com/PureJsImage/PureJsImage/compare/v0.31.0...HEAD

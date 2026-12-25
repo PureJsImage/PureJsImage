@@ -21,6 +21,7 @@ import { MemorySource } from '../src/source.ts'
 import {
   createTerminalRestartFixture,
   decodeTerminalFixture,
+  paddedRestartFixture,
   verifyJpegTerminalRestart,
   withJpegTerminalSuffix,
 } from './helpers/jpeg-terminal-restart.ts'
@@ -1284,7 +1285,7 @@ describe('JPEG pixel pipeline', () => {
   })
 
   it('accepts only an optional correctly sequenced terminal restart before EOI', async () => {
-    expect((await verifyJpegTerminalRestart()).checks).toBe(30)
+    expect((await verifyJpegTerminalRestart()).checks).toBe(32)
     const original = await createTerminalRestartFixture()
     const input = withJpegTerminalSuffix(original, [0xff, 0xd3, 0xff, 0xd9])
     const actual = await (await Image.open(input, { tolerantDecoding: false })).png().toBuffer()
@@ -1305,6 +1306,36 @@ describe('JPEG pixel pipeline', () => {
     expect(await decodeTerminalFixture(filled, false)).toEqual(
       await decodeTerminalFixture(original, false),
     )
+  })
+
+  it('stops at the declared height only with bounded, ordered restart padding in tolerant mode', async () => {
+    const original = await createTerminalRestartFixture()
+    const padded = paddedRestartFixture(original)
+    const expected = await decodeTerminalFixture(original, false)
+    const rotated = original.slice()
+    for (const offset of jpegStructure(rotated).restartMarkerOffsets) {
+      rotated[offset + 1] = 0xd0 + (((rotated[offset + 1] ?? 0) + 6) & 7)
+    }
+    for (const buffered of [false, true]) {
+      for (const input of [padded, rotated]) {
+        await expect(decodeTerminalFixture(input, buffered, false)).rejects.toMatchObject({
+          code: 'INVALID_INPUT',
+        })
+        expect(await decodeTerminalFixture(input, buffered, true)).toEqual(expected)
+      }
+      for (const suffix of [
+        [0xff, 0xd3, 1, 0xff, 0xd9],
+        [0xff, 0xd3, 1, 0xff, 0xd4, 2, 0xff, 0xd9],
+        [0xff, 0xd3, 1, 0xff, 0xda, 0xff, 0xd9],
+        [0xff, 0xd3, 1, 0xff, 0xd6, 0xff, 0xd9],
+        [0xff, 0xd3, 1],
+        [0xff, 0xd3, ...new Uint8Array(65536), 0xff, 0xd9],
+      ]) {
+        await expect(
+          decodeTerminalFixture(withJpegTerminalSuffix(original, suffix), buffered, true),
+        ).rejects.toBeInstanceOf(ImageError)
+      }
+    }
   })
 
   it('recovers malformed restart streams by default and keeps strict decoding explicit', async () => {

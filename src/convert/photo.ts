@@ -88,6 +88,7 @@ interface Plan {
   readonly size: OutputSize
   readonly hasAlpha: boolean
   readonly limit: number
+  readonly layer?: string
   /** What the pixels of the chosen picture leave out. */
   readonly missing: string | undefined
   readonly signal: { readonly signal?: AbortSignal }
@@ -113,7 +114,17 @@ async function planPhoto(
   if (at || channel !== undefined) throw noPhotoPlane(recipe)
   const { frames = 1 } = metadata
   checkFrame(frame, frames)
-  if (metadata.unsupportedPreview) throw unsupportedOperation(metadata.unsupportedPreview)
+  const layers = whole.metadata.pictures?.layers
+  const list =
+    layers && (dataset || metadata.unsupportedPreview) ? await layers(dataset ?? 0) : undefined
+  const layer = list?.items.find(
+    (item) => item.dataset !== undefined && (!dataset || item.dataset === dataset),
+  )
+  const label = layer && `layer ${layer.index}${layer.name ? ` ${JSON.stringify(layer.name)}` : ''}`
+  if (metadata.unsupportedPreview) {
+    const hint = layer ? ` For ${label}, set "dataset" to ${layer.dataset}.` : ''
+    throw unsupportedOperation(metadata.unsupportedPreview + hint)
+  }
   // TIFF pages may carry different sizes and orientation tags.
   const page =
     frame > 0 && codec[sourceFacts]?.frameGeometry
@@ -122,6 +133,7 @@ async function planPhoto(
           ...(signal ? { signal } : {}),
         })
       : metadata
+  if (page !== metadata) file.metadata = page
   const issue = imageConstraint(page, limits, codec)
   if (issue) throw limitExceeded(issue)
   const geometry = photoGeometry(page)
@@ -144,6 +156,7 @@ async function planPhoto(
     hasAlpha:
       page.hasAlpha || (!!recipe.background && (codec.format === 'webp' || codec.format === 'gif')),
     limit: byteLimit(recipe),
+    ...(label ? { layer: label } : {}),
     missing: await metadata.notDrawn?.(),
     signal: signal ? { signal } : {},
   }
@@ -219,7 +232,16 @@ function plannedChanges(plan: Plan, held: Held): Change[] {
           ),
         ]
       : []),
-    ...(frames > 1 && !animated ? [framesChange(frames, frame)] : []),
+    ...(frames > 1 && !animated
+      ? [
+          file.codec[sourceFacts]?.pageSizes
+            ? change(
+                'FRAMES_DROPPED',
+                `The file has ${count(frames)} pages. The output shows page ${frame + 1} ("frame" ${frame}).`,
+              )
+            : framesChange(frames, frame),
+        ]
+      : []),
     ...(file.metadata.displayChange ? [file.metadata.displayChange] : []),
     ...extraPictures(file.metadata),
     ...(missing ? [change('PARTS_NOT_DRAWN', missing)] : []),
@@ -264,11 +286,11 @@ function finishedRecipe(plan: Plan, encoding: Encoding, size: OutputSize): Conve
   }
 }
 
-const sourceLine = ({ file, geometry, recipe }: Plan) => {
+const sourceLine = ({ file, geometry, recipe, layer }: Plan) => {
   const { metadata } = file
   const print = metadata.colorSpace === 'cmyk' || metadata.colorSpace === 'ycck'
   const { region, dataset } = recipe
-  return `From ${file.codec[sourceFacts]?.name ?? formatName(metadata.format)}${dataset ? `, "dataset" ${dataset}` : ''}, ${dimensions(geometry)} pixels${print ? ' in CMYK' : ''}${
+  return `From ${file.codec[sourceFacts]?.name ?? formatName(metadata.format)}${layer ? `, ${layer} ("dataset" ${dataset})` : dataset ? `, "dataset" ${dataset}` : ''}, ${dimensions(geometry)} pixels${print ? ' in CMYK' : ''}${
     region ? `, cut to ${dimensions(region)} at ${region.x}, ${region.y}` : ''
   }.`
 }

@@ -289,7 +289,12 @@ export function createSingleConvert<Source>(host: ConvertHost<Source>) {
         const raw = bindImageSourceSignal(await sourceFor(source, signal), signal)
         return withSourceSession(raw, async () => {
           const display = asPicture in opened.document
-          if (display && recipes.every(selectsSamples)) return use({ session, stored: false })
+          if (
+            display &&
+            recipes.every(selectsSamples) &&
+            !(opened.samplesArePicture && recipes.some((r) => r.dataset === 0 && !needsValues(r)))
+          )
+            return use({ session, stored: false })
           const { storedPicture } = await import('./stored-picture.ts')
           const found = await storedPicture(session, recipes, raw, formats, abort)
           return use({
@@ -299,7 +304,19 @@ export function createSingleConvert<Source>(host: ConvertHost<Source>) {
           })
         })
       }
-      return await withInput(source, settings, execute, discover)
+      return await withInput(source, settings, execute, (context, header, names, state) => {
+        state.pictureOnly = recipes.every(
+          (recipe) =>
+            recipe.frame !== undefined &&
+            !needsValues(recipe) &&
+            !recipe.at &&
+            !recipe.axes &&
+            recipe.channel === undefined &&
+            !recipe.stored &&
+            !recipe.dataset,
+        )
+        return discover(context, header, names, state)
+      })
     } catch (error) {
       throw error instanceof InspectionError ? await readableError(error) : error
     }

@@ -207,7 +207,8 @@ export async function tile(
           v = (j + j0) * sy
         const a = area.x - Math.round(m[0] * u + m[2] * v),
           b = area.y - Math.round(m[1] * u + m[3] * v)
-        const box = painter.scanner.bounds(bounds, { ...area, x: a, y: b })
+        let box = painter.scanner.bounds(bounds, { ...area, x: a, y: b })
+        if (box && cell.extent) box = painter.scanner.bounds(cell.extent, box)
         if (!box) continue
         const src = painter.layer(cell, box, space)
         painter.scanner.scan(bounds, box, painter.mask)

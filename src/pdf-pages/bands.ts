@@ -7,48 +7,67 @@ import {
   type ScientificDataset,
 } from '../scientific/dataset.ts'
 import { Turns } from '../turns.ts'
-import { sample } from './pictures.ts'
-import { type Clip, clipBand, type Mark, Scanner } from './scan.ts'
+import type { Room } from './path.ts'
+import { pictureRows } from './sampler.ts'
+import { type Clip, clipBand, extent, type Mark, Scanner } from './scan.ts'
 
 function composite(
   mark: Mark,
   area: Area,
   box: Area,
+  { from, to }: Scanner,
   mask: Uint8Array,
   clip: Uint8Array,
-  clipped: Area,
+  clipped: Area | undefined,
   out: Uint8Array,
 ) {
   const { picture, color, opacity } = mark
-  for (let y = box.y, k = 0; y < box.y + box.height; y++) {
-    let p = (y - area.y) * area.width + box.x - area.x
-    let c = (y - clipped.y) * clipped.width + box.x - clipped.x
-    for (let x = box.x; x < box.x + box.width; x++, p++, c++, k++) {
+  const rows = picture && pictureRows(picture, box.x, box.width, color)
+  let r = color >> 16,
+    g = (color >> 8) & 255,
+    b = color & 255
+  let count = 0
+  for (let j = 0; j < box.height; j++) {
+    const y = box.y + j,
+      start = Number(from[j]),
+      end = Number(to[j])
+    if (start >= end) continue
+    count += end - start
+    const line = rows?.(y)
+    let k = j * box.width + start
+    let at = 3 * ((y - area.y) * area.width + box.x - area.x + start)
+    let c = clipped ? (y - clipped.y) * clipped.width + box.x - clipped.x + start : 0
+    for (let i = start; i < end; i++, at += 3, c++, k++) {
+      if (!mask[k]) continue
       let a = Number(mask[k]) * opacity
-      if (mark.clip) a *= Number(clip[c]) / 255
-      if (!a) continue
-      const rgb = picture ? sample(picture, x + 0.5, y + 0.5, color) : color
-      if (picture) a *= (rgb >>> 24) / 255
-      const at = 3 * p
+      if (clipped) a *= Number(clip[c]) / 255
+      if (line) {
+        const rgb = Number(line[i])
+        a *= (rgb >>> 24) / 255
+        r = (rgb >> 16) & 255
+        g = (rgb >> 8) & 255
+        b = rgb & 255
+      }
       if (a === 255) {
-        out[at] = rgb >> 16
-        out[at + 1] = rgb >> 8
-        out[at + 2] = rgb
-      } else {
-        const b = 255 - a
-        out[at] = Math.round((Number(out[at]) * b + ((rgb >> 16) & 255) * a) / 255)
-        out[at + 1] = Math.round((Number(out[at + 1]) * b + ((rgb >> 8) & 255) * a) / 255)
-        out[at + 2] = Math.round((Number(out[at + 2]) * b + (rgb & 255) * a) / 255)
+        out[at] = r
+        out[at + 1] = g
+        out[at + 2] = b
+      } else if (a) {
+        const w = 255 - a
+        out[at] = Math.round((Number(out[at]) * w + r * a) / 255)
+        out[at + 1] = Math.round((Number(out[at + 1]) * w + g * a) / 255)
+        out[at + 2] = Math.round((Number(out[at + 2]) * w + b * a) / 255)
       }
     }
   }
+  return count
 }
 
 export async function bands(
   list: Mark[],
   region: Area,
   background: number,
-  space: number,
+  { left: space, steps }: Room,
   signal?: AbortSignal,
 ): Promise<ScientificDataset> {
   const descriptor = normalizeScientificDatasetDescriptor({
@@ -84,7 +103,7 @@ export async function bands(
       throwIfAborted(abort)
       const turns = new Turns(abort)
       const rows = Math.min(height, Math.floor(bytes / (width * (5 + extra) + 4)))
-      const scanner = new Scanner(width, rows)
+      const scanner = new Scanner(width, rows, steps)
       const mask = new Uint8Array(width * rows),
         clip = new Uint8Array(width * rows)
       const painter = layers && new layers.Painter(scanner, mask, clip)
@@ -107,10 +126,11 @@ export async function bands(
             data[p + 2] = background
           }
         let previous: Clip | undefined
-        // The part of the band that the last clip leaves visible.
-        let visible: Area | undefined
+        // The part of the band that the last clip leaves visible, and whether it hides more.
+        let visible: Area | undefined,
+          clipped = false
         scanner.spend(list.length)
-        for (const mark of list) {
+        for (const [i, mark] of list.entries()) {
           if (mark.shape.bottom <= area.y || mark.shape.top >= area.y + count) continue
           if (painter && (mark.group || mark.soft || mark.blend)) {
             painter.draw(mark, { area, rgb: data }, space)
@@ -119,13 +139,30 @@ export async function bands(
             continue
           }
           if (mark.clip && previous !== mark.clip) {
-            visible = scanner.within(mark.clip, area)
-            if (visible) clipBand(scanner, mark.clip, visible, mask, clip)
+            visible = scanner.bounds(extent(mark.clip), area)
             previous = mark.clip
+            // A clip for one mark needs only the box of this mark.
+            if (visible && list[i + 1]?.clip !== mark.clip) {
+              visible = scanner.bounds(mark.shape, visible)
+              previous = undefined
+            }
+            clipped = !!visible && clipBand(scanner, mark.clip, visible, mask, clip)
           }
           const inside = mark.clip ? visible : area
           const box = inside && scanner.scan(mark.shape, inside, mask)
-          if (box) composite(mark, area, box, mask, clip, inside, data)
+          let painted = 0
+          if (box)
+            painted = composite(
+              mark,
+              area,
+              box,
+              scanner,
+              mask,
+              clip,
+              mark.clip && clipped ? inside : undefined,
+              data,
+            )
+          scanner.spend(painted / 2)
           if (turns.due) await turns.next()
         }
         yield {

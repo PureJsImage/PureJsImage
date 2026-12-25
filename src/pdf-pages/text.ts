@@ -3,12 +3,13 @@ import type { File } from '../readers/pdf/file.ts'
 import { type Matrix, multiply } from '../readers/pdf/pages.ts'
 import type { Area } from '../readers/pdf/pixels.ts'
 import { bad, bound, type Dict, name, type Value } from '../readers/pdf/syntax.ts'
-import type { PageFontOptions, PageGlyph } from './font.ts'
+import type { PageFont, PageFontOptions, PageGlyph } from './font.ts'
+import { insides } from './fonts/index.ts'
 import { Edges, type Room } from './path.ts'
 import { replacement } from './pdf-string.ts'
 import { type Leaf, program } from './program.ts'
 import { resource, type State } from './state.ts'
-import { TextClip } from './text-clip.ts'
+import { WordClip } from './word-clip.ts'
 import { type Letter, lines, union } from './words.ts'
 
 interface View {
@@ -23,6 +24,10 @@ export type TextReader = ReturnType<typeof reader>
 
 function reader({ file, region, room }: View) {
   const letters: Letter[] = []
+  // Letters that the file does not name, or that only follow from a standard encoding.
+  const open = new Map<Letter, { font: PageFont; glyph: PageGlyph }>()
+  const fonts = new Set<PageFont>()
+  let latest: PageFont | undefined, guessed: ReadonlySet<PageGlyph> | undefined
   const notes = new Map<string, number>()
   function warn(message: string) {
     bound(notes.size < 1024)
@@ -33,7 +38,7 @@ function reader({ file, region, room }: View) {
     | undefined
   function stream(resources: Dict) {
     let depth = -1
-    let path = new TextClip(),
+    let path = new WordClip(),
       pending = false
     let textClip: Edges | undefined
     function clip(s: State, shape: Edges) {
@@ -61,7 +66,7 @@ function reader({ file, region, room }: View) {
         warn('Text clips use letter boxes. Check the drawing.')
       }
       // Keep just the bounds until a path ends. Most paths never become clips.
-      if (op === 're' || /^[mlcvy]$/u.test(op)) {
+      if (op === 're' || /^[mlcvyh]$/u.test(op)) {
         path.add(op, args, s.matrix)
         return true
       }
@@ -72,15 +77,14 @@ function reader({ file, region, room }: View) {
       }
       if (/^(?:[nfFSs]|[bBf]\*?)$/u.test(op)) {
         if (pending) {
+          path.finish(s.matrix, room)
           clip(s, path)
-          if (path.rectangles > 1 && !(path.rectangles === 2 && path.odd && path.hole))
-            warn('A complex clip uses its bounds. Check the drawing.')
-          path = new TextClip()
+          path = new WordClip()
         } else path.clear()
         pending = false
         return true
       }
-      return /^(?:h|sh|[dwijJM]|[gGkK]|rg|RG|cs|CS|scn?|SCN?)$/u.test(op)
+      return /^(?:sh|[dwijJM]|[gGkK]|rg|RG|cs|CS|scn?|SCN?)$/u.test(op)
     }
     function glyph(s: State, tm: Matrix, g: PageGlyph) {
       const font = s.font ?? bad()
@@ -112,13 +116,31 @@ function reader({ file, region, room }: View) {
         region.y + region.height,
         v + Math.max(0, b * w) + Math.max(h * d, top * d),
       )
+      let cut = false
       for (let p = s.clip; p; p = p.parent) {
         room.spend(1)
         left = Math.max(left, p.shape.left)
         right = Math.min(right, p.shape.right)
         low = Math.max(low, p.shape.top)
         bottom = Math.min(bottom, p.shape.bottom)
-        if (p.shape instanceof TextClip && p.shape.outside(left, low, right, bottom)) right = left
+        const { shape } = p
+        if (!(shape instanceof WordClip)) continue
+        if (shape.outside(left, low, right, bottom)) right = left
+        if (shape.exact || right <= left || bottom <= low) continue
+        const seen = shape.look(left, low, right, bottom, room)
+        if (seen === 'outside') right = left
+        if (seen !== 'cut' || cut) continue
+        // A clip often touches the empty space around a letter. Look at the middle of it.
+        const from = h + (top - h) * 0.25,
+          to = h + (top - h) * 0.7
+        cut =
+          shape.look(
+            u + Math.min(0.15 * a * w, 0.85 * a * w) + Math.min(from * c, to * c),
+            v + Math.min(0.15 * b * w, 0.85 * b * w) + Math.min(from * d, to * d),
+            u + Math.max(0.15 * a * w, 0.85 * a * w) + Math.max(from * c, to * c),
+            v + Math.max(0.15 * b * w, 0.85 * b * w) + Math.max(from * d, to * d),
+            room,
+          ) !== 'inside'
       }
       if (s.mode >= 4) {
         textClip ??= new Edges()
@@ -143,17 +165,19 @@ function reader({ file, region, room }: View) {
         union(actual.first, { left, right, top: low, bottom })
         return
       }
+      if (font !== latest) {
+        latest = font
+        guessed = insides.get(font)?.guessed
+        fonts.add(font)
+      }
       const label = font.label ?? 'unnamed'
       if (!actual && (font.missingMap || g.issue))
         warn(`Check the character map in ${label}. Export with ToUnicode.`)
       let text = actual?.text ?? g.text
-      if (!actual && (!text || /[\p{Cc}\p{Cs}\p{Co}\ufffd]/u.test(text))) {
-        warn(`Unknown letter in ${label}. Export with ToUnicode.`)
-        text = '�'
-      }
+      if (!actual && (!text || /[\p{Cc}\p{Cs}\p{Co}\ufffd]/u.test(text))) text = '�'
       if (!text) return
       if (s.mode === 3) warn('Invisible text can contain OCR errors. Check the scan.')
-      const letter = {
+      const letter: Letter = {
         left,
         right,
         top: low,
@@ -168,10 +192,12 @@ function reader({ file, region, room }: View) {
         space: s.mode === 3 ? 0 : ((vertical ? -size : scale) * s.char) / s.size,
         text,
       }
+      if (cut) letter.cut = true
       if (actual) {
         actual.first = letter
         if (actual.multiline) actual.first.sharedBox = true
-      }
+      } else if (text === '�' || (guessed?.size && guessed.has(g)))
+        open.set(letter, { font, glyph: g })
       letters.push(letter)
     }
     return {
@@ -198,6 +224,8 @@ function reader({ file, region, room }: View) {
   return {
     stream,
     letters,
+    open,
+    fonts,
     notes,
     warn,
     comments,
@@ -212,7 +240,16 @@ export async function readText(view: View) {
   const text = reader(view)
   const result = await program(file, root, leaf, region, room, settings, text)
   throwIfAborted(settings.signal)
-  const rows = lines(text.letters, region, leaf.matrix[0] <= 0, text.warn)
+  let { letters } = text
+  if (text.open.size) {
+    const { identify } = await import('./fonts/letters.ts')
+    const { procedures } = await import('./fonts/procedure.ts')
+    const painter = procedures(file, root, leaf.res, settings, room)
+    await identify(text.open, text.fonts, insides, painter, text.warn, room, file.budget.turns)
+    throwIfAborted(settings.signal)
+    letters = letters.filter((letter) => letter.text)
+  }
+  const rows = lines(letters, region, leaf.matrix[0] <= 0, text.warn)
   for (const row of text.comments) rows.push(row)
   const notes = [...text.notes, ...result.notes.map((n) => [n.kind, n.count] as const)].map(
     ([message, n]) => `${n} × ${message}`,

@@ -29,6 +29,7 @@ import {
   type NormalizedScientificDatasetDescriptor as Descriptor,
   resolveScientificAxisAtResolutionLevel,
 } from '../scientific/dataset.ts'
+import { sampleDisplay } from '../scientific/sample-display.ts'
 import type { ImageSink } from '../sink.ts'
 import type { EntrySink } from '../writers/entries.ts'
 import { sampleBytes } from '../writers/tiles.ts'
@@ -234,12 +235,23 @@ async function placeIn(session: Session, request: DataRequest): Promise<Place> {
         ? undefined
         : opened.metadata.orientation
   const [first] = descriptor.components
-  if (kind && !all.length && first?.kind !== 'red') throw noColors()
-  const color = (first?.kind === 'red' && component === undefined) || kind === 'color'
+  const display = sampleDisplay.get(descriptor)
+  const table = display?.colorTable && !stored && !all.length
+  if (kind && !all.length && !table && first?.kind !== 'red') throw noColors()
+  // A range, a palette or a component is about the positions in a color table.
+  const numbers = component !== undefined || recipe.range || recipe.palette
+  const asColors = table && !kind && !numbers
+  const color = asColors || (first?.kind === 'red' && component === undefined) || kind === 'color'
   const gray = !color && descriptor.sampleType === 'uint8'
-  const measured = !stored && descriptor.components.some(({ conversion }) => conversion)
+  const window = !color && display?.window?.(read.fixedIndices)
+  const measured =
+    !!window || (!stored && descriptor.components.some(({ conversion }) => conversion))
   return {
-    open: { ...open, ...(level ? { level: level.level } : {}) },
+    open: {
+      ...open,
+      ...(asColors ? { kind: 'color' } : {}),
+      ...(level ? { level: level.level } : {}),
+    },
     full: { width, height },
     ...(all.length && !kind
       ? {
@@ -251,13 +263,16 @@ async function placeIn(session: Session, request: DataRequest): Promise<Place> {
       : {}),
     ...(level ? { level } : {}),
     ...(measured ? { measured } : {}),
-    ...((show === 'range' || measured) &&
-    !color &&
-    !(component === undefined && descriptor.components.at(-1)?.associatedAlpha)
-      ? { range: 'auto' }
-      : gray
-        ? { range: [0, 255] }
-        : {}),
+    // Without a range, the engine takes the window of the file.
+    ...(window
+      ? {}
+      : (show === 'range' || measured) &&
+          !color &&
+          !(component === undefined && descriptor.components.at(-1)?.associatedAlpha)
+        ? { range: 'auto' }
+        : gray
+          ? { range: [0, 255] }
+          : {}),
     changes: [
       ...(orientation === undefined ? [] : [turnedChange(orientation)]),
       ...(level
@@ -476,11 +491,15 @@ function sourceLines({ place, fit, request }: Job) {
   ]
 }
 
-function factsOf(job: Job, answer: Pick<Answer, 'exact' | 'steps' | 'notes'>, made: Made): Output {
+function factsOf(
+  job: Job,
+  answer: Pick<Answer, 'exact' | 'steps' | 'notes' | 'found'>,
+  made: Made,
+): Output {
   const { request, place, fit } = job
   const { mimeType, length, bytes, size, planes, output } = made
   const { width, height } = size
-  const changes = [...request.changes, ...place.changes, ...made.changes]
+  const changes = [...request.changes, ...place.changes, ...made.changes, ...answer.found]
   return {
     ...(bytes ? { bytes } : {}),
     mimeType,
@@ -547,7 +566,7 @@ async function withinLimit(job: Job, answer: Answer): Promise<Output> {
   const { accept, ...kept } = outputOf(recipe)
   const output = {
     ...kept,
-    ...(painting.range ? { range: painting.range } : {}),
+    ...painting.chosen,
     ...(hasAlpha && encoding.format === 'jpeg' ? { background: backgroundOf(recipe) } : {}),
     ...encoding,
   }

@@ -103,8 +103,6 @@ const inflateIccProfile = async (compressed: Uint8Array<ArrayBuffer>): Promise<U
   } catch (error) {
     if (error instanceof ImageError) throw error
     throw invalidInput('PNG iCCP profile could not be decompressed')
-  } finally {
-    reader?.releaseLock()
   }
   const profile = new Uint8Array(bytes)
   let offset = 0

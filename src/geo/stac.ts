@@ -101,8 +101,6 @@ async function readPage(response: Response, signal?: AbortSignal): Promise<unkno
     throwIfAborted(signal)
     if (error instanceof TypeError) throw invalidInput('Unreadable STAC response')
     throw error
-  } finally {
-    reader.releaseLock()
   }
   try {
     return JSON.parse(json)

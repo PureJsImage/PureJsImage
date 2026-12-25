@@ -162,6 +162,29 @@ The same day, box and model, with 20 new tasks and two attempts for each group.
   group. The guide now says to group a folder once and to search again only for single crops.
 - An empty answer still costs time. Agents that had every picture went on to look for one that is in none of the files.
 
+### Do agents find the package with web access?
+
+Run on 24 December 2026 with 0.30.0 on npm, the same model, box and tasks. The agent began without packages. It could
+install anything from npm, and search and read the web. Nothing named PureJsImage.
+[Every attempt](../../benchmark/agent-tasks/results/2026-12-24-discovery.json).
+
+| 60 attempts at 40 tasks | |
+| --- | ---: |
+| Right | 59 |
+| Searched the web | 2 |
+| Searched npm | 6 |
+| Read a page, searched the web or searched npm | 9 |
+| PureJsImage appeared in a result, a text or a command | 0 |
+| Installed `sharp` | 25 |
+| Installed nothing | 25 |
+| Cost for each right answer | $0.25 |
+
+- Agents choose from memory. A better page or a better npm entry reaches 9 of 60 attempts at most.
+- The npm search does not help yet. The same day PureJsImage was not in the first 100 results for words such as
+  `image processing`, `pdf to png`, `tiff decoder`, `psd reader` and `dicom`.
+- What works is a line in the notes of the project (39 of 40), or a tool that is there when the agent starts.
+- One attempt ran out of time: the five cutouts in 38 PDF reports.
+
 ### All 40 tasks with 0.29.0
 
 These numbers come from the damaged box. They stay here as a record.

@@ -8,7 +8,6 @@ import type {
 
 class BrowserDeflateEncoder implements DeflateEncoder {
   readonly #writer: WritableStreamDefaultWriter<BufferSource>
-  readonly #reader: ReadableStreamDefaultReader<Uint8Array>
   readonly #completion: Promise<void>
   #finished = false
 
@@ -19,7 +18,6 @@ class BrowserDeflateEncoder implements DeflateEncoder {
     const stream = new CompressionStream('deflate')
     this.#writer = stream.writable.getWriter()
     const reader = stream.readable.getReader()
-    this.#reader = reader
     this.#completion = (async () => {
       while (true) {
         const result = await reader.read()
@@ -42,7 +40,6 @@ class BrowserDeflateEncoder implements DeflateEncoder {
     this.#finished = true
     // A cancelled stream may reject close() with a generic TypeError.
     await Promise.all([this.#completion, this.#writer.close()])
-    this.#reader.releaseLock()
   }
 
   async abort(reason: unknown): Promise<void> {
@@ -57,7 +54,6 @@ class BrowserDeflateEncoder implements DeflateEncoder {
     } catch {
       // The pipeline reports the original operation failure.
     }
-    this.#reader.releaseLock()
   }
 }
 

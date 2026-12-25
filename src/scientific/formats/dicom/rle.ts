@@ -16,9 +16,12 @@ const readUint32Le = (bytes: Uint8Array, offset: number): number => {
   return (b0 | (b1 << 8) | (b2 << 16) | (b3 << 24)) >>> 0
 }
 
-const decodeRleSegment = (input: Uint8Array, rows: number, columns: number): Uint8Array => {
-  const expected = rows * columns
-  const output = new Uint8Array(expected)
+const decodeRleSegment = (
+  input: Uint8Array,
+  rows: number,
+  columns: number,
+  output: Uint8Array,
+): void => {
   let inputOffset = 0
   for (let row = 0; row < rows; row += 1) {
     const rowStart = row * columns
@@ -56,8 +59,8 @@ const decodeRleSegment = (input: Uint8Array, rows: number, columns: number): Uin
     }
   }
   const unused = input.byteLength - inputOffset
-  if (unused === 0) return output
-  if (unused === 1 && (inputOffset & 1) === 1 && input[inputOffset] === 0) return output
+  if (unused === 0) return
+  if (unused === 1 && (inputOffset & 1) === 1 && input[inputOffset] === 0) return
   if (unused === 1 && input[inputOffset] !== 0) {
     throw invalidInput('DICOM RLE segment padding byte must be zero')
   }
@@ -104,8 +107,14 @@ export const decodeDicomRleFrame = (
   if (lastOffset === undefined || lastOffset >= encoded.byteLength) {
     throw invalidInput('DICOM RLE segment offset is outside the frame')
   }
-  const planeBytes = description.rows * description.columns
-  const planes: Uint8Array[] = []
+  const { rows, columns, samplesPerPixel, bitsAllocated, frameBytes } = description
+  const plane = new Uint8Array(rows * columns)
+  const single = segmentCount === 1
+  const native = single ? plane : new Uint8Array(frameBytes)
+  if (native.byteLength !== frameBytes || frameBytes !== plane.byteLength * segmentCount) {
+    throw limitExceeded('DICOM RLE reconstructed frame size is invalid')
+  }
+  const bytesPerSample = bitsAllocated / 8
   for (let index = 0; index < offsets.length; index += 1) {
     const start = offsets[index]
     const end = offsets[index + 1] ?? encoded.byteLength
@@ -115,29 +124,14 @@ export const decodeDicomRleFrame = (
     if (((end - start) & 1) !== 0) {
       throw invalidInput('DICOM RLE segment length must be even')
     }
-    planes.push(
-      decodeRleSegment(encoded.subarray(start, end), description.rows, description.columns),
-    )
-  }
-  if (description.bitsAllocated === 8) {
-    const plane = planes[0]
-    if (plane === undefined || plane.byteLength !== description.frameBytes) {
-      throw invalidInput('DICOM RLE 8-bit frame size is invalid')
-    }
-    return plane
-  }
-  const high = planes[0]
-  const low = planes[1]
-  if (high === undefined || low === undefined) {
-    throw invalidInput('DICOM RLE 16-bit frame is missing a byte plane')
-  }
-  const native = new Uint8Array(description.frameBytes)
-  if (native.byteLength !== planeBytes * 2) {
-    throw limitExceeded('DICOM RLE reconstructed frame size is invalid')
-  }
-  for (let index = 0; index < planeBytes; index += 1) {
-    native[index * 2] = low[index] ?? 0
-    native[index * 2 + 1] = high[index] ?? 0
+    decodeRleSegment(encoded.subarray(start, end), rows, columns, plane)
+    if (single) break
+    // A segment holds one byte of one sample of every pixel. High bytes come first.
+    const sample = Math.floor(index / bytesPerSample)
+    const byte = bytesPerSample - 1 - (index % bytesPerSample)
+    const step = samplesPerPixel * bytesPerSample
+    for (let from = 0, to = sample * bytesPerSample + byte; from < plane.length; from++, to += step)
+      native[to] = plane[from] ?? 0
   }
   return native
 }

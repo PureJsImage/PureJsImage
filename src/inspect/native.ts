@@ -16,7 +16,7 @@ import {
 } from '../scientific/scalar-no-data.ts'
 import { readScientificValue } from '../scientific/value.ts'
 import type { ImageInput } from '../source.ts'
-import { selectedSamples } from './component.ts'
+import { readNotes, selectedSamples } from './component.ts'
 import { componentUnit, nativeNumber } from './describe.ts'
 import { discover } from './discover.ts'
 import { type Session, withInput } from './inspect.ts'
@@ -41,6 +41,8 @@ interface NativeResult {
   readonly unit?: string
   /** Set when samples are stored counts. The value is `sample * scale + offset`, in this unit. */
   readonly conversion?: ScientificConversion
+  /** What reading showed about the samples. */
+  readonly notes?: readonly string[]
   readonly reads: MeasurementReads
 }
 
@@ -57,6 +59,11 @@ export interface ExtractResult extends NativeResult {
   readonly npy: Uint8Array<ArrayBuffer>
   /** NPY axis order, calibration and selected native coordinates. May contain source labels. */
   readonly sidecar: string
+}
+
+function notesField(native: NativeSelection) {
+  const notes = readNotes(native)
+  return notes.length ? { notes } : {}
 }
 
 async function sample({ dataset, request }: NativeSelection) {
@@ -116,6 +123,7 @@ export async function pointIn(session: Session, options: PointOptions): Promise<
     ...(conversion && found.valid
       ? { described: Number(found.value) * conversion.scale + conversion.offset }
       : {}),
+    ...notesField(native),
     reads: session.meter.snapshot(),
   }
 }
@@ -133,7 +141,8 @@ export async function extractIn(
   options: SelectionOptions,
 ): Promise<ExtractResult> {
   const dataset = await selectedSamples(session, options)
-  const { request, selection } = selectPlane(session, dataset, options)
+  const native = selectPlane(session, dataset, options)
+  const { request, selection } = native
   const { descriptor } = dataset
   const components = resolveScientificPlaneComponents(descriptor, request.fixedIndices)
   const bytes =
@@ -147,6 +156,7 @@ export async function extractIn(
   )
     throw limitExceeded('The NPY selection exceeds maxWorkingBytes. Choose a smaller "region".')
   const { npy, sidecar } = await exportScientificNpy(dataset, request)
+  const notes = notesField(native)
   return {
     schemaVersion: 1,
     selection,
@@ -161,7 +171,9 @@ export async function extractIn(
           ?.noData ?? descriptor.spatialReference?.noData,
       validity:
         'Exclude nonfinite values and declared no-data markers at the source precision, values outside validRange and values inside noDataRange.',
+      ...notes,
     }),
+    ...notes,
     reads: session.meter.snapshot(),
   }
 }

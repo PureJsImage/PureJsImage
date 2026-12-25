@@ -5,7 +5,9 @@ Initial normative baseline: DICOM 2026c
 Proposed package export: `purejsimage/scientific/readers/dicom`  
 Proposed reader ID: `purejsimage/dicom`
 
-Current public reader: `purejsimage/scientific/readers/dicom` opens strict DICOM Part 10 files with File Meta Information and Implicit or Explicit VR Little Endian native uncompressed MONOCHROME1/2 pixels, Encapsulated Uncompressed, RLE Lossless, JPEG Baseline 8-bit, JPEG Lossless Process 14 Selection Value 1, and JPEG 2000 lossless/lossy grayscale. Package-private parser code lives in `src/scientific/formats/dicom/`. Linear rescale and Window Center/Width are metadata only; stored pixel bytes are unchanged. JPEG Lossless other selection values, JPEG-LS, HTJ2K, and series composition remain unreleased.
+Current public reader: `purejsimage/scientific/readers/dicom` opens strict DICOM Part 10 files with File Meta Information and Implicit or Explicit VR Little Endian native uncompressed MONOCHROME1/2 pixels, Encapsulated Uncompressed, RLE Lossless, JPEG Baseline 8-bit, JPEG Lossless Process 14 Selection Value 1, and JPEG 2000 lossless/lossy grayscale. Package-private parser code lives in `src/scientific/formats/dicom/`. Stored pixel values are unchanged.
+
+With version 0.31.0 or newer it also reads color frames (`RGB`, `YBR_FULL`, `YBR_FULL_422`, `YBR_RCT` and `YBR_ICT`). Pictures use the window, the VOI LUT, the Modality LUT and the color palette of the file. [`make.py`](../tests/fixtures/dicom/make.py) and [`make-display.py`](../tests/fixtures/dicom/make-display.py) make the test files and compare them with pydicom. JPEG Lossless with other selection values, JPEG-LS, 12-bit JPEG, big endian and 32-bit samples are not read.
 
 ## Executive decision
 

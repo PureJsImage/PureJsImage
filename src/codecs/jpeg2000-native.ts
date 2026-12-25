@@ -62,7 +62,7 @@ export const qualifyJpeg2000Codestream = (
   }
 }
 
-export interface Jpeg2000NativeGrayFrame {
+export interface Jpeg2000NativeFrame {
   readonly width: number
   readonly height: number
   readonly precision: number
@@ -70,6 +70,9 @@ export interface Jpeg2000NativeGrayFrame {
   readonly reversibleTransform: boolean
   readonly unquantized: boolean
   readonly bitPreserving: boolean
+  /** Bits of the samples were cut off. Only known when `findShortened` is set. */
+  readonly shortened: boolean
+  /** Interleaved when there are three components. */
   readonly samplesLittleEndian: Uint8Array
   readonly consumedBytes: number
 }
@@ -94,26 +97,93 @@ const checkLayout = (size: SizeMarker, layout: Jpeg2000GrayLayout): void => {
     throw invalidInput(layout.message)
 }
 
+export type Jpeg2000NativeOptions = Readonly<
+  ImageLimitOptions & {
+    readonly allowTrailingBytes?: boolean
+    /** Look for bits that are missing in a codestream without quantization. */
+    readonly findShortened?: boolean
+    /**
+     * Error message for codestreams without complete reversible unquantized coding. When set,
+     * the check runs before packets are parsed or tiles are reconstructed.
+     */
+    readonly requireBitPreserving?: string
+    /**
+     * Size and sample type that the container declares. A codestream that disagrees fails
+     * with `message` at its SIZ marker, before any tile is read.
+     */
+    readonly requireLayout?: Jpeg2000GrayLayout
+    readonly requireHt?: 'ht' | 'rpcl'
+    readonly Ht?: HtBlocks
+  }
+>
+
+interface FramePart {
+  readonly x0: number
+  readonly y0: number
+  readonly x1: number
+  readonly y1: number
+  readonly size: SizeMarker
+}
+
+/** Undo the component transform of three unsigned components, before their level shift. */
+const writeColor = (
+  { components, tile }: ReturnType<typeof reconstructTile>,
+  { x0, y0, x1, y1, size }: FramePart,
+  output: Uint8Array,
+): void => {
+  const [first, second, third] = components
+  const [one, two, three] = size.components
+  if (!first || !second || !third || !one || !two || !three)
+    throw invalidInput('JPEG 2000 reconstructed color component is missing')
+  const { transformComponents, reversible } = tile.style
+  const wide = one.precision > 8
+  const step = wide ? 6 : 3
+  for (let y = y0; y < y1; y++) {
+    let at = ((y - size.yOrigin) * (size.xSize - size.xOrigin) + (x0 - size.xOrigin)) * step
+    for (let x = x0; x < x1; x++, at += step) {
+      const a = componentValueAt(first, one, x, y)
+      const b = componentValueAt(second, two, x, y)
+      const c = componentValueAt(third, three, x, y)
+      let red = a
+      let green = b
+      let blue = c
+      if (transformComponents && reversible) {
+        green = a - Math.floor((b + c) / 4)
+        red = green + c
+        blue = green + b
+      } else if (transformComponents) {
+        red = a + 1.402 * c
+        green = a - 0.344136 * b - 0.714136 * c
+        blue = a + 1.772 * b
+      }
+      red = nativeGraySample(red, one)
+      green = nativeGraySample(green, one)
+      blue = nativeGraySample(blue, one)
+      if (!wide) {
+        output[at] = red
+        output[at + 1] = green
+        output[at + 2] = blue
+        continue
+      }
+      output[at] = red & 0xff
+      output[at + 1] = red >> 8
+      output[at + 2] = green & 0xff
+      output[at + 3] = green >> 8
+      output[at + 4] = blue & 0xff
+      output[at + 5] = blue >> 8
+    }
+  }
+}
+
 export const decodeJpeg2000NativeGrayFrame = (
   codestream: Uint8Array,
-  options: Readonly<
-    ImageLimitOptions & {
-      readonly allowTrailingBytes?: boolean
-      /**
-       * Error message for codestreams without complete reversible unquantized coding. When set,
-       * the check runs before packets are parsed or tiles are reconstructed.
-       */
-      readonly requireBitPreserving?: string
-      /**
-       * Size and sample type that the container declares. A codestream that disagrees fails
-       * with `message` at its SIZ marker, before any tile is read.
-       */
-      readonly requireLayout?: Jpeg2000GrayLayout
-      readonly requireHt?: 'ht' | 'rpcl'
-      readonly Ht?: HtBlocks
-    }
-  > = {},
-): Jpeg2000NativeGrayFrame => {
+  options: Jpeg2000NativeOptions = {},
+): Jpeg2000NativeFrame => decodeJpeg2000NativeFrame(codestream, options)
+
+export const decodeJpeg2000NativeFrame = (
+  codestream: Uint8Array,
+  options: Jpeg2000NativeOptions & { readonly components?: 1 | 3 } = {},
+): Jpeg2000NativeFrame => {
   const limits = resolveLimits(options)
   validateInputSize(codestream.byteLength, limits)
   const layout = options.requireLayout
@@ -129,21 +199,31 @@ export const decodeJpeg2000NativeGrayFrame = (
   })
   if (options.requireHt) {
     for (const tile of parsed.tiles) {
-      if (!tile.components[0]?.style.ht)
+      if (tile.components.some(({ style }) => !style.ht))
         throw invalidInput('DICOM HTJ2K requires HT coding in every tile')
       if (options.requireHt === 'rpcl' && tile.style.progression !== 2)
         throw invalidInput('DICOM HTJ2K Lossless RPCL requires RPCL progression')
     }
   }
-  const specification = parsed.size.components[0]
-  if (parsed.size.components.length !== 1 || specification === undefined) {
+  const { components = 1 } = options
+  const color = components === 3
+  const specifications = parsed.size.components
+  const specification = specifications[0]
+  if (specifications.length !== components || specification === undefined) {
     throw unsupportedOperation(
-      `JPEG 2000 native gray decoding does not support ${parsed.size.components.length} components`,
+      `JPEG 2000 native ${color ? 'color' : 'gray'} decoding does not support ${specifications.length} components`,
     )
   }
-  if (specification.xSampling !== 1 || specification.ySampling !== 1) {
-    throw unsupportedOperation('JPEG 2000 subsampled gray components are unsupported')
+  if (specifications.some(({ xSampling, ySampling }) => xSampling !== 1 || ySampling !== 1)) {
+    throw unsupportedOperation(
+      `JPEG 2000 subsampled ${color ? 'color' : 'gray'} components are unsupported`,
+    )
   }
+  if (
+    color &&
+    specifications.some(({ precision, signed }) => signed || precision !== specification.precision)
+  )
+    throw unsupportedOperation('JPEG 2000 color components must be unsigned and of one precision')
   const width = parsed.size.xSize - parsed.size.xOrigin
   const height = parsed.size.ySize - parsed.size.yOrigin
   validateImageDimensions(width, height, 1, limits)
@@ -158,9 +238,12 @@ export const decodeJpeg2000NativeGrayFrame = (
     throw unsupportedOperation(options.requireBitPreserving)
   }
   const bytesPerSample = specification.precision <= 8 ? 1 : 2
-  const samples = new Uint8Array(width * height * bytesPerSample)
+  const samples = new Uint8Array(width * height * components * bytesPerSample)
+  const findings = { shortened: false }
+  // A complete codestream needs no closer look.
+  const looked = options.findShortened && !qualification.bitPreserving ? findings : undefined
   for (const tile of parsed.tiles) {
-    const rendered = reconstructTile(codestream, parsed, tile, 1)
+    const rendered = reconstructTile(codestream, parsed, tile, 1, looked)
     const component = rendered.components[0]
     if (component === undefined)
       throw invalidInput('JPEG 2000 reconstructed gray component is missing')
@@ -168,6 +251,10 @@ export const decodeJpeg2000NativeGrayFrame = (
     const y0 = Math.max(tile.y0, parsed.size.yOrigin)
     const x1 = Math.min(tile.x1, parsed.size.xSize)
     const y1 = Math.min(tile.y1, parsed.size.ySize)
+    if (color) {
+      writeColor(rendered, { x0, y0, x1, y1, size: parsed.size }, samples)
+      continue
+    }
     for (let y = y0; y < y1; y += 1) {
       for (let x = x0; x < x1; x += 1) {
         const sample = nativeGraySample(
@@ -192,6 +279,7 @@ export const decodeJpeg2000NativeGrayFrame = (
     reversibleTransform: qualification.reversibleTransform,
     unquantized: qualification.unquantized,
     bitPreserving: qualification.bitPreserving,
+    shortened: findings.shortened,
     samplesLittleEndian: samples,
     consumedBytes: parsed.endOffset,
   })

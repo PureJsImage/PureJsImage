@@ -10,6 +10,8 @@ deploy it on a server without installing native libraries. For a phone photo,
 | Task | Where to start |
 | --- | --- |
 | Learn the library from the files in the package | [Inspect](inspect.md) · [Look closely](view.md) · [Convert](convert.md) · [Measure with blocks](blocks.md) · [Every block, option and format](index.md) |
+| Give an agent sandbox or dev container the command without a network | [Offline install](offline-install.md) |
+| Draw a PDF page in a Cloudflare Worker | [Cloudflare guide](cloudflare-pdf-page.md) |
 | Edit, draw on or animate an image | [Image pipeline](image-pipeline.md) with an example for each step |
 | Resize, crop or convert a photo | [Node.js examples](https://purejsimage.com/resize-image-nodejs/) · [API reference](https://purejsimage.com/docs/api/) |
 | Compress a browser upload | [Set a file size limit](https://purejsimage.com/compress-image-before-upload/) · [Run a Web Worker](browser-support.md) |
@@ -42,7 +44,7 @@ Browse [all guides](https://purejsimage.com/guides/) for framework integrations 
 | Website images | [Set a JPEG byte limit in webpack](https://purejsimage.com/guides/webpack-jpeg-budget/) · [Resize images in Nifra](https://purejsimage.com/guides/nifra/) |
 | Server thumbnails | [Fit a photo inside 320 × 320](https://purejsimage.com/recipes/thumbnail.md) · [Set input limits](https://purejsimage.com/resize-image-nodejs/#buffer) · [Astro image service](https://purejsimage.com/guides/astro-image-service/) · [Deno and Supabase uploads](https://purejsimage.com/guides/deno-supabase/) |
 | Automation | [Import a Node-RED flow to fit a JPEG under 100 KB](https://purejsimage.com/guides/node-red/) |
-| Older PureJsImage versions | [Upgrade a Cloudflare Worker from 0.17.0 to 0.22.0](https://purejsimage.com/guides/upgrade-from-0-17/) |
+| Older PureJsImage versions | [Upgrade a Cloudflare Worker from 0.17.0](https://purejsimage.com/guides/upgrade-from-0-17/) |
 
 For ImageScript, see the [migration guide](migrate-from-imagescript.md) and [watermark example](../examples/migrations/imagescript.ts).
 

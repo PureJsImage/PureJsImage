@@ -4,9 +4,9 @@ import { expect, it } from 'vitest'
 import { ImageError } from '../src/errors.ts'
 import { openPdf } from '../src/readers/pdf.ts'
 import { objects, parts, streamObject } from './helpers/pdf.ts'
-import { deviceN, inverse, jpegPdf, solidJpeg } from './helpers/pdf-jpeg.ts'
+import { deviceN, inverse, jpegPdf, solidJpeg, taggedRedJpeg } from './helpers/pdf-jpeg.ts'
 import { calc } from './helpers/pdf-tint.ts'
-import { constantGrayCmykProfile } from './icc-fixtures.ts'
+import { channelSwappingRgbProfile, constantGrayCmykProfile } from './icc-fixtures.ts'
 
 const plane = { displayAxes: ['x', 'y'], fixedIndices: [] } as const
 type Dataset = Awaited<ReturnType<Awaited<ReturnType<typeof openPdf>>['select']>>
@@ -27,6 +27,12 @@ const figure = async (file: Buffer) => (await openPdf(file)).select({ dataset: 0
 const first = async (file: Buffer) => [...(await read(await figure(file))).subarray(0, 3)]
 const transform = (n: number) => `/DecodeParms<</ColorTransform ${n}>>`
 const cyan = [0, 173, 239]
+it('uses the PDF color space even when the JPEG carries its own profile', async () => {
+  const jpeg = taggedRedJpeg()
+  const icc = streamObject('/N 3', Buffer.from(channelSwappingRgbProfile()).toString('latin1'))
+  expect(await first(jpegPdf(jpeg, '', '/DeviceRGB'))).toEqual([255, 0, 0])
+  expect(await first(jpegPdf(jpeg, '', '[/ICCBased 6 0 R]', [icc]))).toEqual([0, 0, 255])
+})
 it('keeps black until the PDF applies Decode, the profile or the tint function', async () => {
   const inks = [255, 0, 0, 0]
   expect(await first(jpegPdf(solidJpeg(inks)))).toEqual(cyan)

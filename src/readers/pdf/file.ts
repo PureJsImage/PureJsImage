@@ -1,7 +1,8 @@
 import { ImageError, unsupportedOperation } from '../../errors.ts'
 import { pdfStart } from '../../input-format.ts'
 import { defaultImageLimits } from '../../limits.ts'
-import { decodeFilter, filterName } from './filters.ts'
+import type { Profile, Space } from './colors.ts'
+import { damagedData, damageNote, decodeFilter, filterName } from './filters.ts'
 import { type Security, security } from './security.ts'
 import {
   ascii,
@@ -24,8 +25,12 @@ const imageFilters = ['DCTDecode', 'JPXDecode', 'CCITTFaxDecode', 'JBIG2Decode']
 const mostKept = 128 << 20
 /** Tokens for one object. Larger ones are lists that figures and pages do not need. */
 const mostTokens = 2_000_000
+/** Drawing commands of one page. Plots and maps can have tens of megabytes. */
+export const mostCommands = 64 << 20
 const smallStream = 65536
 const mostSmall = 4 << 20
+/** Data of all color profiles and tint functions that stay ready for their next use. */
+const mostProfiles = 16 << 20
 
 export class File {
   maxPixels = defaultImageLimits.maxPixels
@@ -39,6 +44,11 @@ export class File {
   rebuilt = false
   /** An object was not at its listed place, or a stream had a wrong length. */
   repaired = false
+  /** A page uses what is left of damaged data and colors, and calls this. Others stop there. */
+  damage?: (why: string) => void
+  /** Color spaces of one read, and the room for their tables. */
+  spaces = new WeakMap<Value[], Space>()
+  spaceRoom = mostProfiles
   /** One read uses its own limits, and the same objects. */
   private shared = {
     found: undefined as Map<number, { offset: number; gen: number }> | undefined,
@@ -47,6 +57,8 @@ export class File {
     strings: new WeakMap<Uint8Array, { id: number; gen: number }>(),
     programs: new Map<Stream, Uint8Array | undefined>(),
     programBytes: 0,
+    profiles: new Map<Stream, Profile>(),
+    profileBytes: 0,
   }
   security?: Security
   constructor(bytes: Uint8Array, signal?: AbortSignal) {
@@ -56,8 +68,8 @@ export class File {
   /** The same file for one read, which has its own signal and limits. */
   forRead(signal: AbortSignal | undefined) {
     const file = new File(this.bytes, signal)
-    const { budget } = file
-    return Object.assign(file, this, { budget })
+    const { budget, spaces, spaceRoom } = file
+    return Object.assign(file, this, { budget, spaces, spaceRoom })
   }
   async open() {
     const all = this.bytes
@@ -263,6 +275,9 @@ export class File {
       if (!(error instanceof ImageError) || error.code !== 'INVALID_INPUT' || this.rebuilt)
         throw error
       const place = this.search().get(ref)
+      // Some programs list deleted objects at the start of the file. ISO 32000-1, 7.3.10: a reference
+      // to an object that does not exist is null.
+      if (!place && offset === 0) return null
       if (!place || place.gen !== gen || place.offset === offset) throw error
       this.repaired = true
       l.p = place.offset
@@ -356,7 +371,7 @@ export class File {
   }
   nums(v: Value | undefined, count?: number) {
     const a = this.get(v)
-    if (!Array.isArray(a) || (count !== undefined && a.length !== count) || a.length > 64) bad()
+    if (!Array.isArray(a) || (count === undefined ? a.length > 64 : a.length !== count)) bad()
     return a.map((x) => {
       const n = this.get(x)
       return typeof n === 'number' ? n : bad()
@@ -380,14 +395,18 @@ export class File {
     return out
   }
   /** The instructions of a page or a form. Many pages can share a small one. */
-  async program(s: Stream) {
+  async program(s: Stream, max = mostCommands) {
     const { budget, shared } = this
     const known = shared.programs.get(s)
     if (known) {
       budget.charge(known.length)
       return known
     }
-    const b = await this.data(s)
+    const read = () => this.data(s, false, undefined, max, {})
+    const [b, damage] = this.damage ? await this.damages(read) : [await read(), []]
+    for (const why of damage) this.damage?.(why)
+    // The next page that uses damaged instructions needs its own note.
+    if (damage.length) return b
     // Most streams are used once. Keep only those that come back.
     const again = shared.programs.has(s)
     if (!again) shared.programs.set(s, undefined)
@@ -397,11 +416,39 @@ export class File {
     }
     return b
   }
+  /** Do something, and also return what was damaged. Each reason comes once. */
+  async damages<T>(action: () => Promise<T>): Promise<[T, string[]]> {
+    const outer = this.damage
+    const found = new Set<string>()
+    this.damage = (why) => found.add(why)
+    try {
+      return [await action(), [...found]]
+    } finally {
+      if (outer) this.damage = outer
+      else delete this.damage
+    }
+  }
+  /** A color profile, ready to use. Many colors and pictures share a few of them. */
+  async profile(s: Stream, parse: (data: Uint8Array) => Profile) {
+    const { shared } = this
+    const known = shared.profiles.get(s)
+    if (known) return known
+    const data = await this.data(s)
+    const profile = parse(data)
+    const size = data.length + 16384
+    if (shared.profileBytes + size <= mostProfiles) {
+      shared.profileBytes += size
+      shared.profiles.set(s, profile)
+    }
+    return profile
+  }
   async data(
     s: Stream,
     image: boolean | 'rows' = false,
     expected?: number,
     max = image ? 48 << 20 : 8 << 20,
+    /** Take the part before the damage when the page can say so in a note. It gets the length. */
+    part?: { known?: number },
   ) {
     const { dict: d, start } = s
     if (d.has('F')) throw unsupportedOperation('Export the external PDF stream into the file.')
@@ -421,6 +468,13 @@ export class File {
     bound(b.length <= max)
     this.budget.charge(b.length)
     const filters = this.filters(d)
+    let whole = true
+    const damaged =
+      part && this.damage
+        ? () => {
+            whole = false
+          }
+        : undefined
     if (this.security && !s.inline) b = await this.security.decrypt(s, b)
     for (const [i, filter] of filters.entries()) {
       if (
@@ -430,10 +484,17 @@ export class File {
       )
         break
       bound(--this.budget.streams >= 0)
-      b = await decodeFilter(b, filter, this.params(d, i), max, expected)
+      b = await decodeFilter(b, filter, this.params(d, i), max, expected, damaged)
       this.budget.charge(b.length)
     }
     bound(b.length <= max)
-    return b
+    if (whole) return b
+    if (image && !b.length) throw damagedData()
+    this.damage?.(damageNote)
+    if (!expected || b.length >= expected) return b
+    if (part) part.known = b.length
+    const full = new Uint8Array(expected).fill(255)
+    full.set(b)
+    return full
   }
 }

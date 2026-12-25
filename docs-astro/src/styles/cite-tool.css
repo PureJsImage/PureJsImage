@@ -1,0 +1,408 @@
+/* The citation tool. It shares the panel, page and messages of picture-tool.css and pdf-tool.css. */
+.cite {
+  --place: #d14a00;
+  --row: #2456c8;
+  --head: #7a2fb0;
+  --around: #0b7a6d;
+}
+.cite #drop {
+  gap: 12px 20px;
+}
+.cite #samples {
+  margin: 0;
+}
+.cite #opened {
+  color: var(--text-soft);
+}
+.app.cite label {
+  color: var(--text-soft);
+}
+.app.cite :is(input[type="text"], input[type="url"], textarea) {
+  width: 100%;
+  min-height: 38px;
+}
+.app.cite textarea {
+  display: block;
+  resize: vertical;
+  font: 0.8rem / 1.5 var(--font-mono);
+  overflow-wrap: anywhere;
+}
+.app.cite :is(h2, h3) {
+  font-size: 1rem;
+}
+.cite .ways {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 32px;
+  margin-top: 18px;
+}
+.cite .ways form {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+}
+.cite .fields {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px 12px;
+}
+.cite #progress .line {
+  gap: 10px;
+}
+
+/* The document that a citation needs */
+.cite #needs {
+  margin-top: 16px;
+  padding: 16px;
+  border: 1px solid var(--brand);
+  border-radius: 12px;
+  background: var(--brand-soft);
+}
+.cite #needs-facts {
+  display: grid;
+  gap: 4px;
+  margin: 10px 0 14px;
+}
+.cite #needs-facts div {
+  display: grid;
+  grid-template-columns: 5.4em minmax(0, 1fr);
+  gap: 10px;
+}
+.cite dt {
+  color: var(--text-soft);
+}
+.cite #needs code {
+  font-size: 0.8rem;
+}
+.cite #remote {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line-strong);
+}
+.cite #remote span {
+  flex: 1 1 260px;
+  color: var(--text-soft);
+}
+
+/* The answer */
+.cite #verdict {
+  --tone: #8a5a00;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 14px;
+  margin-top: 16px;
+  padding: 16px;
+  border: 1px solid var(--tone);
+  border-left-width: 6px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--tone) 9%, var(--surface));
+  scroll-margin: calc(var(--header-height) + 12px) 0 40vh;
+}
+.cite #verdict[data-tone="yes"] {
+  --tone: #1c7c46;
+}
+.cite #verdict[data-tone="no"] {
+  --tone: #b3261e;
+}
+[data-theme="dark"] .cite #verdict {
+  --tone: #f0b84a;
+}
+[data-theme="dark"] .cite #verdict[data-tone="yes"] {
+  --tone: #58cf8c;
+}
+[data-theme="dark"] .cite #verdict[data-tone="no"] {
+  --tone: #ff8f86;
+}
+.cite #verdict svg {
+  width: 34px;
+  height: 34px;
+  padding: 5px;
+  border-radius: 50%;
+  background: var(--tone);
+}
+.cite #verdict path {
+  fill: none;
+  stroke: var(--surface);
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.app.cite #verdict-title {
+  font-size: 1.35rem;
+  line-height: 34px;
+}
+.cite #verdict p {
+  margin-top: 4px;
+  font-size: 0.95rem;
+}
+.cite #facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  padding: 0;
+  list-style: none;
+  color: var(--text-soft);
+}
+.cite #facts:not(:empty) {
+  margin-top: 8px;
+}
+.cite #facts li::before {
+  content: "–";
+  margin-right: 6px;
+  font-weight: 700;
+}
+.cite #facts .good::before {
+  content: "✓";
+}
+.cite #facts .bad::before {
+  content: "✕";
+}
+.cite #blank-pages {
+  margin-top: 10px;
+}
+.cite #places {
+  margin-top: 16px;
+}
+.cite #places-list {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 0;
+  list-style: none;
+}
+.app.cite :is(#places-list, #parts) button {
+  width: 100%;
+  justify-content: start;
+  text-align: left;
+  white-space: normal;
+}
+.app.cite :is(#places-list, #parts) [aria-pressed="true"] {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+}
+
+/* The picture, the page and the words */
+.cite .desk {
+  grid-template: "seen whole" auto "evidence whole" 1fr / minmax(0, 1fr) minmax(0, 1.12fr);
+  gap: 22px 26px;
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.cite #seen {
+  grid-area: seen;
+}
+.cite #whole {
+  grid-area: whole;
+  min-width: 0;
+}
+.cite #evidence {
+  grid-area: evidence;
+  display: grid;
+  align-content: start;
+  gap: 20px;
+}
+.cite .desk:has(#seen[hidden]):has(#evidence[hidden]) {
+  grid-template: "whole" auto / minmax(0, 760px);
+}
+.cite .shot {
+  min-height: 126px;
+  padding: 10px;
+  border-radius: 10px;
+  background: var(--stage);
+  overflow: auto hidden;
+}
+.cite .shot img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+.cite .shot.wide img {
+  max-width: none;
+}
+.app.cite .hint {
+  margin-top: 6px;
+  color: var(--text-soft);
+  font-size: 0.85rem;
+}
+.cite #tokens {
+  display: grid;
+  gap: 5px;
+  margin-top: 12px;
+}
+.cite #tokens > div {
+  display: grid;
+  grid-template-columns: 7.4em minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+}
+.cite #tokens dd {
+  display: grid;
+  font-variant-numeric: tabular-nums;
+}
+.cite #tokens i {
+  height: 8px;
+  min-width: 3px;
+  border-radius: 4px;
+  background: var(--text-faint);
+  transition: width 0.15s;
+}
+.cite #tokens #own-bar {
+  background: var(--brand);
+}
+.cite .budget {
+  display: grid;
+  grid-template-columns: auto minmax(90px, 1fr);
+  align-items: center;
+  gap: 8px 14px;
+  margin-top: 12px;
+}
+.cite .budget .model {
+  grid-column: 1 / -1;
+}
+.cite #budget-value {
+  min-width: 2.7em;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+.cite #tools {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.app.cite #pick[aria-pressed="true"] {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+  color: var(--brand-strong);
+}
+.cite .stage {
+  margin-top: 10px;
+}
+.cite .part {
+  pointer-events: auto;
+  cursor: zoom-in;
+  border-radius: 2px;
+  box-shadow: none;
+  outline: 2px solid var(--around);
+  outline-offset: 2px;
+}
+.cite .draw .part {
+  cursor: inherit;
+}
+.cite .part.place {
+  outline: 3px solid var(--place);
+}
+/* On paper the ink stays black under the yellow. A dark picture would lose the mark this way. */
+.cite [data-kind="paper"] .part.place {
+  background: #ffe76b;
+  mix-blend-mode: multiply;
+}
+.cite .part:is(.row, .label) {
+  outline: 2px solid var(--row);
+}
+.cite .part.row {
+  outline-style: dashed;
+  outline-offset: 5px;
+}
+.cite .part.heading {
+  outline-color: var(--head);
+}
+.cite .part.title {
+  outline-style: dotted;
+}
+.cite .part.now {
+  outline-width: 4px;
+}
+.cite #parts {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 0;
+  list-style: none;
+}
+.cite #parts li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+.app.cite #parts button {
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  padding: 7px 10px;
+}
+.cite #parts strong {
+  min-width: 8em;
+  font-weight: 600;
+  color: var(--text-soft);
+}
+.cite #parts bdi {
+  flex: 1 1 9em;
+}
+.cite #parts .changed {
+  flex: 1 0 100%;
+  padding-left: 26px;
+  color: color-mix(in srgb, var(--danger) 76%, var(--text));
+}
+.cite .swatch {
+  width: 16px;
+  height: 12px;
+  border: 2px solid var(--around);
+  border-radius: 2px;
+  background: #fff;
+}
+.cite .swatch.place {
+  border: 3px solid var(--place);
+  background: #ffe67a;
+}
+.cite .swatch:is(.row, .label) {
+  border-color: var(--row);
+}
+.cite .swatch.row {
+  border-style: dashed;
+}
+.cite .swatch.heading {
+  border-color: var(--head);
+}
+.cite .swatch.title {
+  border-style: dotted;
+}
+.cite #notes {
+  margin-top: 8px;
+}
+.cite #evidence .line {
+  margin-top: 8px;
+}
+.cite #kept:not(:empty) {
+  margin-top: 8px;
+  color: var(--brand-strong);
+}
+.app.cite .address {
+  display: grid;
+  gap: 4px;
+  margin-top: 10px;
+}
+.cite #evidence > details {
+  margin-top: 0;
+}
+.cite #by-numbers {
+  margin-top: 14px;
+}
+.cite #by-numbers .line {
+  justify-content: start;
+}
+@media (max-width: 860px) {
+  .cite .ways {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cite .desk {
+    grid-template: "seen" auto "whole" auto "evidence" auto / minmax(0, 1fr);
+  }
+}
+.app-page :is(#cite-prompt, #cite-output) {
+  white-space: pre-wrap;
+}

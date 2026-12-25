@@ -1,0 +1,83 @@
+{
+  "name": "@purejsimage/pi",
+  "version": "0.1.0",
+  "description": "View PDF pages, TIFF, PSD, DICOM and microscopy images in Pi, find text in a PDF, and crop and zoom into large photos",
+  "license": "MIT",
+  "keywords": [
+    "pi-package",
+    "pi",
+    "pi-extension",
+    "purejsimage",
+    "coding-agent",
+    "agent-tools",
+    "vision",
+    "image",
+    "image viewer",
+    "view image",
+    "crop image",
+    "zoom image",
+    "pdf",
+    "view pdf",
+    "pdf to image",
+    "pdf search",
+    "tiff",
+    "psd",
+    "photoshop",
+    "dicom",
+    "geotiff",
+    "fits",
+    "microscopy"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/PureJsImage/PureJsImage.git",
+    "directory": "packages/pi"
+  },
+  "homepage": "https://purejsimage.com/integrations/pi/",
+  "bugs": {
+    "url": "https://github.com/PureJsImage/PureJsImage/issues"
+  },
+  "type": "module",
+  "main": "./dist/pi/index.js",
+  "types": "./dist/pi/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/pi/index.d.ts",
+      "default": "./dist/pi/index.js"
+    }
+  },
+  "pi": {
+    "extensions": [
+      "./dist/pi/index.js"
+    ],
+    "image": "https://purejsimage.com/assets/pi-gallery.png"
+  },
+  "files": [
+    "dist",
+    "CHANGELOG.md"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "prepack": "npm run build",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "node --test test/*.ts"
+  },
+  "dependencies": {
+    "purejsimage": ">=0.30.0 <1.0.0"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*"
+  },
+  "peerDependenciesMeta": {
+    "@earendil-works/pi-coding-agent": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@earendil-works/pi-coding-agent": "1.11.0"
+  }
+}

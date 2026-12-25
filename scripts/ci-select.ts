@@ -211,6 +211,8 @@ export function otherChecks(paths: string[], full?: string) {
     ))
       used.add(`.${name}`)
   }
+  // This can miss a reader change that breaks the agent tools. The nightly run and each release cover it.
+  used.delete('./inspect')
   const entries = Object.entries<unknown>(packageJson.exports)
     .filter(([name]) => used.has(name))
     .flatMap(([, entry]) => [...JSON.stringify(entry).matchAll(/dist\/([\w./-]+)\.js/gu)])

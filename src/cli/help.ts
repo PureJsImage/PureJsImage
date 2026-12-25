@@ -43,7 +43,7 @@ const usage = {
   view: {
     line: 'view FILE: a picture to look at, what it hides, and the way back to pixels of the file',
     commands: [
-      'view FILE|URL [--fonts DIR|none] [--zoom X,Y,W,H] [--for MODEL | --max-edge N --max-tokens N] [--range MIN,MAX] [--background #RRGGBB] [--output NEW.png|NEW.jpg] [--overwrite] [--dataset N | --page N] [--at AXIS=N] [--channel N|NAME] [--frame N] [--component N] [--axes X,Y] [--kind mask|labels] [--stored] [--reader ID] [--limits FILE]',
+      'view FILE|URL [--fonts DIR|none] [--zoom X,Y,W,H] [--for MODEL | --max-edge N --max-tokens N] [--range auto|MIN,MAX] [--background #RRGGBB] [--output NEW.png|NEW.jpg] [--overwrite] [--dataset N | --page N] [--at AXIS=N] [--channel N|NAME] [--frame N] [--component N] [--axes X,Y] [--kind mask|labels] [--stored] [--reader ID] [--limits FILE]',
     ],
     examples: [
       'purejsimage view plan.tif',
@@ -61,6 +61,21 @@ const usage = {
     examples: ['purejsimage text paper.pdf --page 3 --json'],
     result:
       'Print lines from the text layer of page 1 or the chosen page. With --json each word is [text,x,y,width,height] in the page pixels of view, and pageCount is the number of pages. A page without stored words prints only a note on stderr. A scan without text needs OCR.',
+  },
+  cite: {
+    line: 'cite FILE --find TEXT: where a PDF says it, with its row and headings, as a small picture',
+    commands: [
+      'cite FILE|URL --find TEXT [--near TEXT] [--page N] [--max-tokens N] [--for MODEL] [--fonts DIR|none] [--output NEW.png|NEW.jpg] [--overwrite] [--limits FILE]',
+      'cite FILE|URL --region X,Y,W,H [--page N | --dataset N] [--at AXIS=N] [--channel N|NAME] [--frame N] [--component N] [--axes X,Y] [--stored] [--max-tokens N] [--for MODEL] [--output NEW.png|NEW.jpg] [--overwrite]',
+      'cite CITATION.json FILE|URL [--max-tokens N] [--for MODEL] [--fonts DIR|none] [--output NEW.png|NEW.jpg] [--overwrite] [--limits FILE]',
+    ],
+    examples: [
+      "purejsimage cite report.pdf --find 23.4 --near 'fan A high power' --max-tokens 400",
+      'purejsimage cite photo.jpg --region 100,200,300,150',
+      'purejsimage cite report-cite-23.4.json report.pdf',
+    ],
+    result:
+      'Print found: yes, unclear or no, a reason, and each place with its page, row label and headings. Write a small picture of the place and a JSON file that finds it again. With unclear, the reason names words for --near. The value can still be wrong for your question, so look at the picture. A page without stored words has no text to find, so use view and --region there. With a citation, print same: yes, unclear or no. Exit code 2 means unclear. Exit code 1 means no, or an error, and an error prints no answer on stdout. Then a picture is written only with --output.',
   },
   look: {
     line: 'look PROGRAM.json FILE NEW.png: one picture of what each step of a program made',
@@ -150,7 +165,7 @@ const usage = {
   preview: {
     line: 'preview FILE --output NEW.png: a small picture of any image or plane',
     commands: [
-      `preview FILE|URL [--fonts DIR|none] --output NEW.png|NEW.jpg ${selectionFlags} [--region X,Y,W,H] [--width W] [--height H] [--palette NAME] [--range MIN,MAX] [--quality Q] [--contact-sheet [--axis ID] [--count N]]`,
+      `preview FILE|URL [--fonts DIR|none] --output NEW.png|NEW.jpg ${selectionFlags} [--region X,Y,W,H] [--width W] [--height H] [--palette NAME] [--range auto|MIN,MAX] [--quality Q] [--contact-sheet [--axis ID] [--count N]]`,
     ],
     examples: [
       'purejsimage preview hela-z.gsf --output surface.png',
@@ -228,7 +243,9 @@ const usage = {
 } as const satisfies Record<string, Usage>
 export type Command = keyof typeof usage
 
-const isCommand = (name: string): name is Command => Object.hasOwn(usage, name)
+export const usageOf = (command: Command): Usage => usage[command]
+
+export const isCommand = (name: string): name is Command => Object.hasOwn(usage, name)
 
 /** The command that was asked for. */
 export function commandOf(name = ''): Command {
@@ -283,7 +300,7 @@ export const commandList = () => ({
 
 /** `purejsimage COMMAND --help`. */
 export function commandHelp(command: Command) {
-  const { commands, examples, result, about = [] }: Usage = usage[command]
+  const { commands, examples, result, about = [] } = usageOf(command)
   return {
     schemaVersion: 1,
     commands,

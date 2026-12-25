@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from 'node:fs'
+import { globSync, readdirSync, readFileSync } from 'node:fs'
 import { posix, relative } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import manifestJson from '../capabilities/manifest.json' with { type: 'json' }
@@ -16,15 +16,29 @@ const markdown = Object.keys(text).filter((name) => name.endsWith('.md'))
 const guides = markdown.filter((name) => !name.startsWith('skills/'))
 const bytes = (value = '') => Buffer.byteLength(value)
 
+it('shows guides on the website whose links work there too', () => {
+  // The page of blocks.md changes its own links.
+  const shown = globSync('docs-astro/src/pages/**/*.md.ts').flatMap((page) =>
+    [...readFileSync(page, 'utf8').matchAll(/ '[./]+(docs\/[a-z-]+\.md)\?raw'/gu)].map(
+      ([, path = '']) => path,
+    ),
+  )
+  expect(shown).toContain('docs/image-inspector.md')
+  for (const path of shown.filter((path) => path !== 'docs/blocks.md'))
+    for (const link of relativeLinks(readFileSync(path, 'utf8')))
+      expect(link, path).toMatch(/^[/#]/u)
+})
+
 describe('packed guides', () => {
   it('stay small enough to read in one go', async () => {
     const limits: Record<string, number> = {
       'AGENTS.md': 3,
       'CLAUDE.md': 3,
       // For people: tables, charts and links. Agents start at AGENTS.md.
-      'README.md': 45,
+      'README.md': 46,
       'docs/block-reference.md': 20,
       'docs/blocks.md': 10,
+      'docs/cite.md': 7,
       'docs/convert.md': 10,
       'docs/find-copies.md': 11,
       'docs/index.md': 13,

@@ -404,12 +404,15 @@ try {
     'dist/analysis/four-d-stem.js',
     'dist/inspect/index.js',
     'dist/inspect/node.js',
+    'dist/cite/index.js',
+    'dist/cite/node.js',
     'dist/pdf-pages/index.js',
     'dist/pdf-pages/node.js',
     'dist/blocks/index.js',
     'dist/blocks/node.js',
     'dist/convert/index.js',
     'dist/convert/node.js',
+    'dist/command/index.js',
     'dist/tools.js',
     'dist/inspect/geo.generated.js',
     'dist/analysis/measurements/index.js',
@@ -463,6 +466,8 @@ try {
     './filters',
     './rgba',
     './svg',
+    './cite',
+    './command',
     './pdf-pages',
     './smart-crop',
     './encode-to-size',
@@ -787,6 +792,18 @@ export { createFourDStemAnalysisBundle, fourDStemOperationParameters, scanDiffra
 export type { DetectorRoi, FourDStemAxisRoles, NavigationRoi } from 'purejsimage/analysis/4d-stem'
 export { inspect } from 'purejsimage/inspect'
 export { inspect as inspectPath } from 'purejsimage/inspect/node'
+import { cite, openCitation, type Citation } from 'purejsimage/cite'
+export async function citeValue(file: string | File): Promise<Citation | undefined> {
+  const { citations: [first] } = await cite(file, { find: '23.41', near: 'power' })
+  if (first) (await openCitation(first, { file })).same satisfies 'yes' | 'no' | 'unclear'
+  return first
+}
+import { type CommandFiles, runCommand } from 'purejsimage/command'
+export async function inspectIn(files: CommandFiles): Promise<string | Uint8Array> {
+  const { stdout, exitCode } = await runCommand(['inspect', 'plan.tif'], files)
+  exitCode satisfies number
+  return stdout
+}
 import { openPdfPages, type DrawnPage } from 'purejsimage/pdf-pages'
 export async function drawPage(file: string | File) {
   const paper = await openPdfPages(file)

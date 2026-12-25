@@ -5,6 +5,13 @@ export const blogDescription =
 
 export const blogPosts = [
   {
+    href: '/blog/purejsimage-0-31/',
+    topic: 'New versions',
+    title: 'New in PureJsImage 0.31: check where an answer came from',
+    description:
+      'Cite a number in a PDF with its row, its heading and a small picture, and test it again when the file changes. Also new: tools for Pi, the AI SDK and just-bash.',
+  },
+  {
     href: '/blog/purejsimage-0-30/',
     topic: 'New versions',
     title: 'New in PureJsImage 0.29 and 0.30: read a PDF, find a photo, see what changed',

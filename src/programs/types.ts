@@ -69,6 +69,7 @@ export type ChangeCode =
   | 'VALUES_SCALED'
   | 'VALUES_CLIPPED'
   | 'MISSING_SAMPLES'
+  | 'SOURCE_SHORTENED'
 
 /** Something that the output no longer carries, or that was decided for the caller. */
 export interface Change {

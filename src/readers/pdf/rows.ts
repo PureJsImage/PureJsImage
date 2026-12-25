@@ -1,8 +1,8 @@
 import { throwIfAborted } from '../../abort.ts'
 import { invalidInput } from '../../errors.ts'
-import { paint, rowColors, spaceOf } from './colors.ts'
+import { paint, rowColors, spaceOf, whiten } from './colors.ts'
 import type { File } from './file.ts'
-import { inflate, predictor } from './filters.ts'
+import { damagedData, damageNote, inflate, isDamage, predictor } from './filters.ts'
 import { type Figure, info } from './pages.ts'
 import { bad, bound, stream } from './syntax.ts'
 
@@ -69,18 +69,30 @@ export async function samples(
   let position = 0
   let tail: Uint8Array = new Uint8Array()
 
+  let broken = false
+  /** The bytes of the picture before the damage. */
+  let known = Infinity
+  function damaged(error: unknown) {
+    if (!file.damage || !isDamage(error)) throw error
+    broken = true
+    file.damage(damageNote)
+    return undefined
+  }
+
   async function take(rows: number, skip: boolean, signal?: AbortSignal) {
     if (!chunks) bad()
     const size = rows * stride
     const keep = !skip || (filter && filter.row !== filter.stride)
     if (keep && scratch.length < size) scratch = new Uint8Array(size)
     const band = scratch.subarray(0, keep ? size : 0)
-    for (let p = 0; p < size; ) {
+    let p = 0
+    while (p < size && !broken) {
       if (at === chunk.length) {
         throwIfAborted(signal)
         if (release && at && chunk.buffer instanceof ArrayBuffer && at === chunk.buffer.byteLength)
           chunk.buffer.transfer(0)
-        const part = await chunks.next()
+        const part = await chunks.next().catch(damaged)
+        if (!part) break
         if (part.done) throw short()
         chunk = part.value
         at = 0
@@ -90,18 +102,50 @@ export async function samples(
       at += n
       p += n
     }
+    const from = position,
+      whole = p - (p % stride)
+    if (p < size) known = Math.min(known, from + (filter ? (whole / stride) * unit : p))
     position += rows * unit
     // Finish the checksum check before the last pixels leave the reader.
-    if (position >= row * height) {
+    if (position >= row * height && !broken) {
       file.budget.charge(chunk.length - at)
-      for await (const part of chunks) {
+      for (;;) {
+        const part = await chunks.next().catch(damaged)
+        if (!part || part.done) break
         throwIfAborted(signal)
-        file.budget.charge(part.length)
+        file.budget.charge(part.value.length)
       }
     }
-    return filter && keep ? filter.undo(band) : band
+    if (!keep) return band
+    // The color of these samples changes later. For plain gray, 255 is white already.
+    if (!filter) return p < size ? band.fill(255, p) : band
+    const good = filter.undo(band.subarray(0, whole), !!file.damage)
+    if (good.length === rows * unit) return good
+    if (!broken) damaged(damagedData())
+    known = Math.min(known, from + good.length)
+    const full = new Uint8Array(rows * unit).fill(255)
+    full.set(good)
+    return full
   }
   const limit = Math.max(1, Math.floor((512 << 10) / stride))
+  /** The bytes of the picture from one place to another. */
+  async function bytesOf(start: number, end: number, signal?: AbortSignal) {
+    if (!flate) return data.subarray(start, end)
+    const skipTo = start - (start % unit)
+    while (position < skipTo) await take(Math.min((skipTo - position) / unit, limit), true, signal)
+    // A predictor row that straddles a band leaves a small suffix.
+    if (end <= position)
+      return tail.subarray(tail.length + start - position, tail.length + end - position)
+    const prefix = position - start
+    const bytes = await take(Math.ceil((end - position) / unit), false, signal)
+    const saved = tail
+    if (position > end) tail = bytes.slice(bytes.length - (position - end))
+    if (prefix <= 0) return bytes.subarray(-prefix)
+    const joined = new Uint8Array(end - start)
+    joined.set(saved.subarray(saved.length - prefix))
+    joined.set(bytes.subarray(0, joined.length - prefix), prefix)
+    return joined
+  }
   return {
     close: () => chunks?.return(),
     async read(
@@ -114,31 +158,10 @@ export async function samples(
     ) {
       const start = y * row,
         end = start + h * row
-      if (!flate) return colors(data.subarray(start, end), h, x, w, alpha)
-      const skipTo = start - (start % unit)
-      while (position < skipTo)
-        await take(Math.min((skipTo - position) / unit, limit), true, signal)
-      // A predictor row that straddles a band leaves a small suffix.
-      if (end <= position)
-        return colors(
-          tail.subarray(tail.length + start - position, tail.length + end - position),
-          h,
-          x,
-          w,
-          alpha,
-        )
-      const prefix = position - start
-      const bytes = await take(Math.ceil((end - position) / unit), false, signal)
-      const saved = tail
-      if (position > end) tail = bytes.slice(bytes.length - (position - end))
-      if (prefix > 0) {
-        const joined = new Uint8Array(end - start)
-        joined.set(saved.subarray(saved.length - prefix))
-        joined.set(bytes.subarray(0, joined.length - prefix), prefix)
-        return colors(joined, h, x, w, alpha)
-      }
-      if (prefix < 0) return colors(bytes.subarray(-prefix), h, x, w, alpha)
-      return colors(bytes, h, x, w, alpha)
+      const pixels = colors(await bytesOf(start, end, signal), h, x, w, alpha)
+      if (known < end && !borrow)
+        whiten(pixels, known - start, row, bits * space.channels, x, w, alpha)
+      return pixels
     },
   }
 }

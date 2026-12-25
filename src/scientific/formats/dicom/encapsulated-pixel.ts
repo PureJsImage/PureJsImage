@@ -2,7 +2,7 @@ import type { AbortOptions } from '../../../abort.ts'
 import { throwIfAborted } from '../../../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../../errors.ts'
 import type { RasterBlock } from '../../../raster.ts'
-import { type ImageSource, readExactly } from '../../../source.ts'
+import { type ImageSource, MemorySource, readExactly } from '../../../source.ts'
 import {
   decodeDicomJpeg2000Frame,
   decodeDicomJpegBaselineFrame,
@@ -17,7 +17,7 @@ import {
   decodeDicomUInt64Values,
 } from './elements.ts'
 import { addDicomSafe, type DicomLimits, requireDicomSafeInteger } from './limits.ts'
-import { convertDicomNativeRow } from './native-pixel.ts'
+import { readDicomNativePlane } from './native-pixel.ts'
 import type { DicomPixelDataLocator } from './parser.ts'
 import type {
   DicomEncapsulatedFrame,
@@ -47,6 +47,8 @@ export interface DicomEncapsulatedPlaneRead extends AbortOptions {
   readonly maxRegionBytes: number
   readonly maxEncodedFrameBytes: number
   readonly limits: Readonly<DicomLimits>
+  /** Gets the number of a frame that calls itself lossless and lost bits of its samples. */
+  readonly shortened?: Set<number>
 }
 
 const frameFromFragments = (
@@ -349,6 +351,7 @@ const nativeFrameBytes = async (
   encoded: Uint8Array,
   description: DicomPixelDescription,
   limits: Readonly<DicomLimits>,
+  onShortened: () => void,
 ): Promise<Uint8Array> => {
   if (description.encoding === 'rle') return decodeDicomRleFrame(encoded, description)
   if (description.encoding === 'jpeg-baseline') {
@@ -362,7 +365,7 @@ const nativeFrameBytes = async (
     description.encoding === 'jpeg2000' ||
     description.encoding.startsWith('htj2k')
   ) {
-    return decodeDicomJpeg2000Frame(encoded, description, limits)
+    return decodeDicomJpeg2000Frame(encoded, description, limits, onShortened)
   }
   if (encoded.byteLength === description.frameBytes) return encoded
   if (
@@ -404,42 +407,20 @@ export async function* readDicomEncapsulatedPlane(
     request.maxEncodedFrameBytes,
     request.signal,
   )
-  const native = await nativeFrameBytes(encoded, description, request.limits)
-  const rowBytes = description.columns * description.bytesPerSample
-  const selectedRowBytes = request.width * description.bytesPerSample
-  if (selectedRowBytes > request.maxRegionBytes) {
-    throw limitExceeded('DICOM selected row exceeds maxDecodedFrameBytes')
-  }
-  const blockRows = Math.max(
-    1,
-    Math.min(request.rowsPerBlock, Math.floor(request.maxRegionBytes / selectedRowBytes)),
-  )
-  const format = Object.freeze({
-    sampleType: description.sampleType,
-    channels: 1,
-    planar: false,
+  const native = await nativeFrameBytes(encoded, description, request.limits, () => {
+    request.shortened?.add(request.frame)
   })
-  for (let localY = 0; localY < request.height; localY += blockRows) {
-    throwIfAborted(request.signal)
-    const height = Math.min(blockRows, request.height - localY)
-    const output = new Uint8Array(selectedRowBytes * height)
-    for (let row = 0; row < height; row += 1) {
-      const sourceRow = request.y + localY + row
-      const rowOffset = sourceRow * rowBytes + request.x * description.bytesPerSample
-      convertDicomNativeRow(
-        native.subarray(rowOffset, rowOffset + selectedRowBytes),
-        output.subarray(row * selectedRowBytes, (row + 1) * selectedRowBytes),
-        description,
-      )
-    }
-    yield Object.freeze({
-      x: request.x,
-      y: request.y + localY,
-      width: request.width,
-      height,
-      stride: selectedRowBytes,
-      format,
-      data: output,
-    })
-  }
+  // Codecs give whole pixels. The JPEG decoder has also changed their color.
+  const decoded =
+    description.encoding === 'encapsulated-uncompressed'
+      ? {}
+      : {
+          layout: 'pixels' as const,
+          ybr: description.ybr && description.encoding !== 'jpeg-baseline',
+        }
+  yield* readDicomNativePlane(
+    new MemorySource(native),
+    { ...description, ...decoded, pixelDataOffset: 0 },
+    { ...request, frame: 0 },
+  )
 }

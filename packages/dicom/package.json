@@ -1,0 +1,58 @@
+{
+  "name": "@purejsimage/dicom",
+  "version": "0.1.0",
+  "description": "Convert DICOM frames to PNG, JPEG or WebP in Node.js and browsers, with window center and width, and read values such as HU. No native code.",
+  "license": "MIT",
+  "keywords": [
+    "dicom",
+    "dcm",
+    "dicom-to-png",
+    "dicom-to-jpg",
+    "dcm-to-png",
+    "dicom-converter",
+    "dicom-reader",
+    "hounsfield",
+    "window-level",
+    "medical-imaging",
+    "ct",
+    "mri",
+    "browser",
+    "purejsimage"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/PureJsImage/PureJsImage.git",
+    "directory": "packages/dicom"
+  },
+  "homepage": "https://purejsimage.com/integrations/dicom/",
+  "bugs": {
+    "url": "https://github.com/PureJsImage/PureJsImage/issues"
+  },
+  "type": "module",
+  "main": "./dist/dicom/index.js",
+  "types": "./dist/dicom/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/dicom/index.d.ts",
+      "node": "./dist/dicom/node.js",
+      "default": "./dist/dicom/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "CHANGELOG.md"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "prepack": "npm run build",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "node --test test/*.ts"
+  },
+  "dependencies": {
+    "purejsimage": ">=0.30.0 <1.0.0"
+  }
+}

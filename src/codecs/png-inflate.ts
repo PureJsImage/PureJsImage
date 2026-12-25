@@ -57,7 +57,7 @@ export const inflateWebPng = async function* (
         // The downstream consumer's error remains authoritative.
       }
     }
-    reader.releaseLock()
+    // Do not release the lock of the reader. Safari can freeze in that call, and nobody else reads.
     await feeding
   }
   if (readError instanceof ImageError) throw readError

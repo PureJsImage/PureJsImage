@@ -1,0 +1,61 @@
+import type { Area } from '../engine/types.ts'
+import { type Cell, cellOf, sameLine } from './cells.ts'
+import type { Look } from './table.ts'
+
+/** Lines before and after the one with the place. A longer sentence is cut. */
+const mostLines = 3
+
+const ends = /[.!?。！？]["'”’)\]]*$/u
+/** "e.g.", "No." and initials do not end a sentence. */
+const short =
+  /^(?:\p{L}|e\.g|i\.e|no|nos|fig|figs|eq|eqs|sec|ref|refs|vol|approx|ca|cf|vs|al|etc|mr|mrs|dr|prof|st)\.$/iu
+
+/** The lines of the sentence around a place in running text. */
+export function sentenceAt({ lines, letters }: Look, place: Area): Cell | undefined {
+  const holds = (cell: Cell) =>
+    place.x + place.width / 2 >= cell.x - 1 &&
+    place.x + place.width / 2 <= cell.x + cell.width + 1 &&
+    sameLine(cell, place)
+  const at = lines.findIndex(({ cells }) => cells.some(holds))
+  const own = lines[at]?.cells.find(holds)
+  if (!own) return
+  const text: Cell[] = [own]
+  /** The next line of the same paragraph above or below. */
+  const beside = (cell: Cell, step: 1 | -1) => {
+    for (let i = at; i >= 0 && i < lines.length; i += step)
+      for (const next of lines[i]?.cells ?? []) {
+        const gap = step > 0 ? next.y - cell.y - cell.height : cell.y - next.y - next.height
+        if (gap > 0.8 * letters) return
+        const shared = Math.min(next.x + next.width, cell.x + cell.width) - Math.max(next.x, cell.x)
+        const after =
+          step > 0 ? next.y > cell.y + 0.5 * cell.height : next.y < cell.y - 0.5 * cell.height
+        const alike = Math.abs(next.height - cell.height) < 0.3 * cell.height
+        if (after && alike && shared > 0.5 * Math.min(next.width, cell.width)) return next
+      }
+    return
+  }
+  const isEnd = ({ words }: Cell, index: number) => {
+    const word = words[index]?.text ?? ''
+    return ends.test(word) && !short.test(word)
+  }
+  // Words before the place, back to the end of the sentence before it.
+  const own0 = own.words.findIndex((word) => word.x + word.width > place.x + 1)
+  let begun = own.words.some((_, i) => i < own0 && isEnd(own, i))
+  for (let i = 0, first = own; i < mostLines && !begun; i++) {
+    const before = beside(first, -1)
+    if (!before || isEnd(before, before.words.length - 1)) break
+    text.unshift(before)
+    first = before
+    begun = before.words.some((_, j) => j < before.words.length - 1 && isEnd(before, j))
+  }
+  const right = place.x + place.width - 1
+  let done = own.words.some((word, i) => word.x + word.width >= right && isEnd(own, i))
+  for (let i = 0, last = own; i < mostLines && !done; i++) {
+    const after = beside(last, 1)
+    if (!after) break
+    text.push(after)
+    last = after
+    done = after.words.some((_, j) => isEnd(after, j))
+  }
+  return cellOf(text.flatMap(({ words }) => words))
+}

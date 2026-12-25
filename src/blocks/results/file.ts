@@ -255,7 +255,7 @@ export async function fileOf(
           const { accept: _accept, format: _format, ...kept } = recipe
           const output = {
             ...kept,
-            ...(painting.range ? { range: painting.range } : {}),
+            ...painting.chosen,
             ...(drawing.hasAlpha && encoding.format === 'jpeg'
               ? { background: backgroundOf(recipe) }
               : {}),

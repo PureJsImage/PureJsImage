@@ -1,5 +1,5 @@
 import { ImageError, unsupportedOperation } from '../../errors.ts'
-import type { File } from './file.ts'
+import { type File, mostCommands } from './file.ts'
 import {
   bad,
   bound,
@@ -193,15 +193,15 @@ function visible(s: State) {
   return r > x && b > y
 }
 
-export async function joined(file: File, sources: Stream[]) {
+export async function joined(file: File, sources: Stream[], max = mostCommands) {
   const [only] = sources
-  if (only && sources.length === 1) return file.program(only)
+  if (only && sources.length === 1) return file.program(only, max)
   const parts: Uint8Array[] = []
   let size = 0
   for (const src of sources) {
-    const part = await file.program(src)
+    const part = await file.program(src, max)
     size += part.length + 1
-    bound(size <= 16 << 20)
+    bound(size <= max)
     parts.push(part)
   }
   const out = new Uint8Array(size)

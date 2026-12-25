@@ -1,0 +1,58 @@
+{
+  "name": "@purejsimage/tiff",
+  "version": "0.1.0",
+  "description": "Convert TIFF images and pages to PNG, JPEG or WebP in Node.js and browsers, and read 16-bit and float values. No native code.",
+  "license": "MIT",
+  "keywords": [
+    "tiff",
+    "tif",
+    "tiff-to-png",
+    "tiff-to-jpg",
+    "tiff-converter",
+    "tiff-decoder",
+    "multipage-tiff",
+    "16-bit",
+    "float32",
+    "geotiff",
+    "ome-tiff",
+    "imagej",
+    "browser",
+    "purejsimage"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/PureJsImage/PureJsImage.git",
+    "directory": "packages/tiff"
+  },
+  "homepage": "https://purejsimage.com/integrations/tiff/",
+  "bugs": {
+    "url": "https://github.com/PureJsImage/PureJsImage/issues"
+  },
+  "type": "module",
+  "main": "./dist/tiff/index.js",
+  "types": "./dist/tiff/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/tiff/index.d.ts",
+      "node": "./dist/tiff/node.js",
+      "default": "./dist/tiff/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "CHANGELOG.md"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "prepack": "npm run build",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "node --test test/*.ts"
+  },
+  "dependencies": {
+    "purejsimage": ">=0.30.0 <1.0.0"
+  }
+}

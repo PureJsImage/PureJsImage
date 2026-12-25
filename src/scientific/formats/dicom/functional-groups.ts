@@ -1,19 +1,14 @@
 import { invalidInput } from '../../../errors.ts'
 import { dicomTag } from './constants.ts'
 import {
+  collectDicomElements,
   type DicomDataset,
   type DicomElement,
   type DicomItem,
-  collectDicomElements,
   decodeDicomDecimalStrings,
   findDicomElement,
 } from './elements.ts'
-import {
-  type DicomStoredValueTransform,
-  type DicomVoiPreset,
-  parseDicomStoredValueTransform,
-  parseDicomVoiPresets,
-} from './presentation.ts'
+import { type DicomStoredValueTransform, parseDicomStoredValueTransform } from './presentation.ts'
 
 export interface DicomPixelSpacingMm {
   readonly row: number
@@ -25,7 +20,8 @@ export type DicomImageOrientationPatient = readonly [number, number, number, num
 
 export interface DicomFunctionalGroupValues {
   readonly storedValueTransform?: DicomStoredValueTransform
-  readonly voiPresets?: readonly DicomVoiPreset[]
+  /** The windows and the VOI LUT. */
+  readonly voiElements?: readonly DicomElement[]
   readonly pixelSpacingMm?: DicomPixelSpacingMm
   readonly imagePositionPatient?: DicomImagePositionPatient
   readonly imageOrientationPatient?: DicomImageOrientationPatient
@@ -162,7 +158,6 @@ export const parseDicomFunctionalGroupItem = (
   )
   const storedValueTransform =
     transformElements === undefined ? undefined : parseDicomStoredValueTransform(transformElements)
-  const voiPresets = voiElements === undefined ? undefined : parseDicomVoiPresets(voiElements)
   const pixelSpacingMm =
     measureElements === undefined ? undefined : parseDicomPixelSpacing(measureElements)
   const imagePositionPatient =
@@ -173,7 +168,7 @@ export const parseDicomFunctionalGroupItem = (
       : parseDicomImageOrientationPatient(orientationElements)
   return Object.freeze({
     ...(storedValueTransform === undefined ? {} : { storedValueTransform }),
-    ...(voiPresets === undefined ? {} : { voiPresets }),
+    ...(voiElements === undefined ? {} : { voiElements }),
     ...(pixelSpacingMm === undefined ? {} : { pixelSpacingMm }),
     ...(imagePositionPatient === undefined ? {} : { imagePositionPatient }),
     ...(imageOrientationPatient === undefined ? {} : { imageOrientationPatient }),

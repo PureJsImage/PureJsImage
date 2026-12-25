@@ -31,10 +31,10 @@ other files that [`inspect`](inspect.md) opens. A chain of [blocks](blocks.md) c
 | `maxPixels` | Pixel limit. |
 | `region` | `{ x, y, width, height }` in pixels of the upright picture. |
 | `frame` | One frame of an animation or one page, from 0. |
-| `background` | Fills transparent parts in every picture format, `contain` borders and missing samples. Use `#ffffff` for white. |
+| `background` | Fills transparent parts in every picture format, `contain` borders and missing samples. `#ffffff` is white. |
 | `range`, `palette` | How [measured values](#measured-values) become colors. |
 | `dataset`, `axes`, `at`, `kind`, `stored`, `channel`, `component` | Image, plane or value of a [file with several](#when-a-file-holds-several-images). |
-| `quality` | 1 to 100. The default is 80 for JPEG and WebP and 72 for AVIF. |
+| `quality` | 1 to 100. Default: 80 for JPEG and WebP, 72 for AVIF. |
 | `lossless` | `true` keeps exact pixels in WebP or AVIF. PNG is always exact. |
 | `maxBytes`, `maxBase64Bytes` | A limit for the file, or for its Base64 text. |
 
@@ -42,7 +42,7 @@ An animated GIF, WebP or PNG stays animated when `format` is `gif`, `webp`, `png
 
 ## Measured values
 
-Gray with more than 8 bits, maps, stacks and physical values are measured data. The
+Gray with more than 8 bits, maps, stacks and physical values are measured data. This
 [Raman map](https://github.com/PureJsImage/PureJsImage/raw/main/tests/fixtures/scientific-containers/raman.wdf)
 has four planes.
 
@@ -53,19 +53,20 @@ const plane = { at: { shift: 0 }, format: 'png', palette: 'viridis' }
 console.log((await convert('raman.wdf', plane)).recipe.range) // [ 1, 6 ]
 ```
 
-- `range`: the values of black and white. Defaults to percentiles 1 and 99.
+- `range`: black and white, else percentiles 1 and 99. With version 0.31.0 or newer, DICOM uses
+  its window or palette, except with `range: 'auto'`.
 - `palette`: `grayscale`, `viridis`, `magma`, `inferno` or `plasma`.
-- `tiff` and `cog` keep samples, map position and missing value. `cog` adds tiles and
-  smaller copies for the web. `npy` keeps only the samples.
-- Numbers with a scale and an offset become the values they mean. `stored: true` keeps them,
-  and `tiff` and `cog` then carry the rule.
-- Missing samples are black or `background`, and left out of averages.
-- Maps get north at the top, except in `npy`. `region` counts from the first row of the file.
+- `tiff` and `cog` keep samples, map position and missing value. `cog` adds tiles and smaller
+  copies. `npy` keeps only samples.
+- Numbers with a scale and an offset become the values they mean. `stored: true` keeps them, and
+  `tiff` and `cog` carry the rule.
+- Missing samples are black or `background`. Averages skip them.
+- Maps get north on top, except in `npy`. `region` counts from the first row of the file.
 
 ## Stacks
 
-`ome-tiff` and `ome-zarr` keep every plane along time, channel and depth, with the sample type, the
-pixel sizes and the channel names. Other formats hold one plane.
+`ome-tiff` and `ome-zarr` keep every plane along time, channel and depth, with sample type,
+pixel sizes and channel names. Other formats hold one plane.
 
 ```js
 import { convert, folderSink } from 'purejsimage/convert'
@@ -88,8 +89,8 @@ const small = await convert('galaxy.jpg', { format: 'webp', width: 480, maxBytes
 console.log(small.size <= 8_000, small.recipe.quality) // true 63
 ```
 
-Quality drops to 50 before shrinking. With `cover`, `contain` or `fill`, size stays fixed and
-quality can drop to 1. If nothing fits, the error gives the smallest size tried.
+Quality drops to 50 before shrinking. `cover`, `contain` and `fill` keep the size, and quality can
+drop to 1. If nothing fits, the error gives the smallest size.
 
 ## Send a picture to a service or a model
 
@@ -108,30 +109,32 @@ console.log(mimeType, unchanged) // image/jpeg true
 ```
 
 A file that fits comes back unchanged if it has an accepted format, one frame, upright pixels, no GPS
-position and nothing to fill. Screenshots, where most pixels equal their left neighbour, become PNG or lossless WebP. A photo becomes the first of JPEG, WebP and
-AVIF in the list. An animation gives its first frame, unless `accept` has only one format.
+position and nothing to fill. Screenshots, where most pixels equal their left neighbour, become PNG or
+lossless WebP. A photo becomes the first of JPEG, WebP and AVIF in the list. An animation gives its
+first frame, unless `accept` has only one format.
 
 ## See what was lost
 
-`changes` has a `code` and a `message` for each loss. `report` is the same as text.
+Each of `changes` has a `code` and a `message`. `report` is the same as text.
 
 | Code | Meaning |
 | --- | --- |
-| `TURNED` | The picture was stored on its side, or a map upside down. |
+| `TURNED` | Stored on its side, or a map upside down. |
 | `METADATA_DROPPED` | EXIF, a GPS position, a color profile or XMP. |
-| `METADATA_NOT_CHECKED` | Not checked for them. |
+| `METADATA_NOT_CHECKED` | Not checked. |
 | `ALPHA_FLATTENED` | Transparent parts were filled. |
 | `VALUES_TO_COLORS` | Measured values became colors. |
-| `PRECISION_REDUCED` | The file has more bits for each sample. |
+| `PRECISION_REDUCED` | It has more bits per sample. |
 | `LEVEL_USED` | Made from a smaller copy. |
 | `FRAMES_DROPPED`, `DATASETS_DROPPED`, `PLANES_DROPPED` | The file has more. |
 | `PARTS_NOT_DRAWN` | PSD effects or inks are missing. |
-| `PICTURES_DROPPED` | A gain map, second picture or more icon sizes. |
+| `PICTURES_DROPPED` | A gain map, second picture or icon size. |
 | `UNITS_DROPPED` | Units were lost. |
 | `MISSING_SAMPLES` | Missing samples became colors. |
-| `QUALITY_CHOSEN` | A size limit lowered the quality or the size. |
-| `POSITION_DROPPED` | It has a place on a map. |
-| `BLANK_OUTPUT` | Every pixel is the same or transparent. |
+| `QUALITY_CHOSEN` | A size limit lowered quality or size. |
+| `POSITION_DROPPED` | It has a map position. |
+| `SOURCE_SHORTENED` | A lossless DICOM file lost data. |
+| `BLANK_OUTPUT` | All pixels are equal or transparent. |
 
 HEIC gives no `PICTURES_DROPPED`.
 

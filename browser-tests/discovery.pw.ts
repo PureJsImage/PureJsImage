@@ -47,8 +47,11 @@ test('integration guides share the package README and link to published core exa
   for (const { slug, guide, published } of integrations) {
     const href = `/integrations/${slug}/`
     const markdown = `/integrations/${slug}.md`
-    await expect(index.locator(`a[href="${guide}"]`)).toBeVisible()
-    await index.locator(`a[href="${href}"]`).click()
+    // Two packages can link to the same guide.
+    const link = page.locator(`a[href="${href}"]`)
+    const card = index.getByRole('article').filter({ has: link })
+    await expect(card.locator(`a[href="${guide}"]`)).toBeVisible()
+    await card.locator(link).click()
     await expect(page.locator('main')).toContainText(
       published ? 'View on npm' : `@purejsimage/${slug}`,
     )

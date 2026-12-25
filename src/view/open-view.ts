@@ -5,7 +5,7 @@ import { checkedOpen, inputOf, type OpenOptions } from '../blocks/entry.ts'
 import { northFirst } from '../blocks/shared/turn.ts'
 import { count } from '../blocks/shared/words.ts'
 import { planeChoice, usesCodec } from '../blocks/source.ts'
-import type { Range, Step } from '../blocks/step.ts'
+import { foundOnceRead, type Range, type Step } from '../blocks/step.ts'
 import type { Area, ImageKind } from '../engine/types.ts'
 import { ImageError, invalidInput, limitExceeded } from '../errors.ts'
 import type { FormatPlatform } from '../inspect/formats.ts'
@@ -17,6 +17,7 @@ import { drawPieces } from './draw.ts'
 import {
   chooseBackground,
   encodeShown,
+  type Flat,
   flattened,
   isTransparent,
   type Span,
@@ -51,10 +52,11 @@ export interface OpenViewOptions
     Omit<OpenOptions, 'region' | 'level' | 'cacheBytes'>,
     Pick<ViewSettings, 'store'> {
   /**
-   * The values that become black and white, in the unit of the samples. Without it, measured values
-   * get one range from the whole image, and every part keeps it.
+   * The values that become black and white, in the unit of the samples. Without it, a window of the
+   * file is used. Other measured values, and `auto`, get one range from the whole image, and every
+   * part keeps it.
    */
-  readonly range?: Range
+  readonly range?: Range | 'auto'
   /** Which value of each pixel to show, such as one band of a satellite image. Counts from 0. */
   readonly component?: number
   /** `#rrggbb` behind transparent pixels. Without it, white, black or gray, whichever shows more. */
@@ -205,6 +207,7 @@ function othersOf(
 
 /** What a view is told about the range. Colors can have a range for each channel in the file. */
 function naturalRange(step: Step): ViewSettings['range'] {
+  if (step.window) return undefined
   const usual = usualRange(step)
   return usual && step.ranges ? undefined : (usual ?? 'auto')
 }
@@ -285,11 +288,11 @@ function fullSizeParts({ width, height }: Grid, size: ModelSize, maxTiles: numbe
   return { regions, tokens }
 }
 
-function rangeOption(range: Range | undefined) {
-  if (range === undefined) return
+function rangeOption(range: OpenViewOptions['range']) {
+  if (range === undefined || range === 'auto') return range
   const [low, high] = Array.isArray(range) && range.length === 2 ? range : []
   if (!Number.isFinite(low) || !Number.isFinite(high) || low === high)
-    throw invalidInput('Set "range" to two different numbers, such as [0, 4095].')
+    throw invalidInput('Set "range" to two different numbers, such as [0, 4095], or to "auto".')
   return range
 }
 
@@ -311,8 +314,11 @@ export class Viewer {
   readonly #others: readonly string[]
   /** Black and white of the type. Omitted for values that get a range from the whole image. */
   readonly #usual: Range | undefined
+  /** The window of the file, when it is used. */
+  readonly #window: Step['window']
   /** How a view gets its range when none was measured or given. */
   readonly #natural: ViewSettings['range']
+  readonly #onceRead: Pick<Step, 'onceRead'>
   /** Set when the decoder gives any part of the image at the size of a picture. */
   readonly #photo: boolean
   readonly #kind: ImageKind
@@ -342,12 +348,15 @@ export class Viewer {
     this.#choice = choiceOf(options, step)
     this.#others = othersOf(step, options)
     this.#kind = step.image.kind
-    this.#usual = usualRange(step)
-    this.#natural = naturalRange(step)
+    const { range } = options
+    this.#window = range ? undefined : step.window
+    this.#usual = range === 'auto' ? undefined : (this.#window?.range ?? usualRange(step))
+    this.#natural = range === 'auto' ? range : naturalRange(step)
+    this.#onceRead = step
     this.#photo = decodesParts(step)
     this.#whole = whole
-    this.#range = options.range
-    this.#unsure = !options.range && !!this.#usual && this.#kind === 'values'
+    this.#range = range === 'auto' ? undefined : range
+    this.#unsure = !range && !this.#window && !!this.#usual && this.#kind === 'values'
     this.#background = background
   }
 
@@ -370,7 +379,7 @@ export class Viewer {
     const open = Object.fromEntries(Object.entries(options).filter(([key]) => !own.has(key)))
     const { file: named, run } = inputOf(options)
     const select = { ...checkedOpen(open), ...named, ...run }
-    const file = await OpenFile.open({ ...input, select })
+    const file = await OpenFile.open({ ...input, select, colors: !range })
     try {
       const step = await connector(file.sources, file.main)({ steps: [] })
       const session = await file.sources.session(file.main)
@@ -512,7 +521,7 @@ export class Viewer {
     const { tile, holes, flat, background } = drawn
     const { bytes, mimeType } = await encodeShown(flat, plan, this.#platform, format)
     this.#file.main.select.signal?.throwIfAborted()
-    const [black, white] = (this.#range && tile?.range) ?? []
+    const [black, white] = ((this.#range ?? this.#window) && tile?.range) ?? []
     const unit = tile?.range && tile.pixels().components[0]?.unit
     const range: Range | undefined =
       black === undefined || white === undefined ? undefined : [black, white]
@@ -534,6 +543,22 @@ export class Viewer {
       toFile: (x: number, y: number) => toFile(grid, pieces, x, y),
       fromFile: (x: number, y: number) => fromFile(grid, pieces, x, y),
     })
+  }
+
+  /** The colors of a part at full size on white, for a comparison with a later version. */
+  async colors(region: Readonly<CropOptions>): Promise<Flat> {
+    const area = mirrored(this.grid, partOf(region, this.grid))
+    const { width, height } = area
+    const pieces = [{ area, at: { x: 0, y: 0, width, height } }]
+    const source = await this.#source(area, { width, height, pieces, scale: 1 })
+    try {
+      const { view, origin, plan } = source
+      const { rgba, tile } = await drawPieces(view, origin, plan, this.#platform)
+      if (tile && !this.#usual) this.#learn(tile)
+      return flattened(rgba, '#ffffff')
+    } finally {
+      await source.close()
+    }
   }
 
   #shows(area: Area, { pieces, scale }: Arrangement, background: string | undefined) {
@@ -564,6 +589,8 @@ export class Viewer {
 
   /** Say so when a picture has one color or is dark, because then it shows less than the file holds. */
   #dark({ high, uniform }: Span) {
+    if (this.#window && (uniform || high < 255 * leastSpan))
+      return ` ${uniform ? 'This picture has one color' : 'It is dark'} with the window of the file. Set "range" to "auto" to measure the values.`
     if (uniform) return ' This picture has one color.'
     if (this.#range || high >= 255 * leastSpan) return ''
     const [black, white] = this.#usual ?? [0, 255]
@@ -596,8 +623,13 @@ export class Viewer {
     const cut = range
       ? ` All values up to ${value(Math.min(black, white))} are ${below}, and all from ${value(Math.max(black, white))} are ${above}.`
       : ''
+    const window = this.#window ? ` ${this.#window.text}` : ''
     const missing = holes ? ' Samples that are missing in the file are black too.' : ''
-    return [small + cut + missing + this.#dark(seen), ...this.#others].join(' ')
+    return [
+      small + cut + window + missing + this.#dark(seen),
+      ...foundOnceRead(this.#onceRead),
+      ...this.#others,
+    ].join(' ')
   }
 
   /** All parts at full size. */

@@ -10,6 +10,7 @@ import {
   type Range,
   type Step,
   withoutObjects,
+  withoutWindow,
 } from '../step.ts'
 import { rangeOf } from './histogram.ts'
 
@@ -35,7 +36,7 @@ export function chosenRange(
   const range = derived(
     context,
     `${step.image.key}:range ${min} to ${max}`,
-    fixed ? [] : [rangeOf(context, step)],
+    fixed ? [] : [rangeOf(context, withoutWindow(step))],
     ([made]) => {
       const [low = 0, high = 0] = fixed ? [min, max] : given(made, Float64Array)
       const [black, white] = [Number(min ?? low), Number(max ?? high)]

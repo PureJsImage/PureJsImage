@@ -134,7 +134,8 @@ export function predictor(d: Dict) {
   const stride = mode === 2 ? row : row + 1
   // Keep the last reconstructed PNG row when a new band arrives.
   let previous: Uint8Array | undefined
-  function undo(b: Uint8Array) {
+  /** With `part`, the result ends before a row that has no known filter. */
+  function undo(b: Uint8Array, part = false) {
     if (b.length % stride) bad()
     if (mode === 2) {
       for (let y = 0; y < b.length; y += row)
@@ -156,7 +157,10 @@ export function predictor(d: Dict) {
     let p = 0
     for (let i = 0; i < b.length; ) {
       const f = b[i++] ?? 0
-      if (f > 4) bad()
+      if (f > 4) {
+        if (part) break
+        bad()
+      }
       const above = p ? b : previous
       let up = p ? p - row : 0
       for (let x = 0; x < row; x++, up++) {
@@ -181,6 +185,12 @@ async function* pieces(b: Uint8Array, end: number) {
   for (let i = 0; i < end; i += step) yield Uint8Array.from(b.subarray(i, Math.min(end, i + step)))
 }
 
+export const damageNote = 'Damaged data. The part after the damage is missing or wrong.'
+export const damagedData = () =>
+  invalidInput('A compressed part of the PDF is damaged. Save a new copy with a PDF program.')
+export const isDamage = (error: unknown) =>
+  error instanceof ImageError && error.code === 'INVALID_INPUT'
+
 // Some writers include the line ending in Length. A checksum can also end
 // in whitespace. Retry only on failure and never emit the same prefix twice.
 export async function* inflate(b: Uint8Array, max: number) {
@@ -203,10 +213,7 @@ export async function* inflate(b: Uint8Array, max: number) {
       return
     } catch (error) {
       if (error instanceof ImageError && error.code === 'LIMIT_EXCEEDED') bound(false)
-      if (b.length - end === 2 || !space(b[end - 1] ?? 1))
-        throw invalidInput(
-          'A compressed part of the PDF is damaged. Save a new copy with a PDF program.',
-        )
+      if (b.length - end === 2 || !space(b[end - 1] ?? 1)) throw damagedData()
     }
   }
 }
@@ -217,28 +224,42 @@ export async function decodeFilter(
   d: Dict,
   max: number,
   expected?: number,
+  /** Without it, damaged data is an error. With it, the result is what comes before the damage. */
+  damaged?: () => void,
 ): Promise<Uint8Array> {
   const out = new Output(max)
+  let whole = true
   if (filter === 'ASCIIHexDecode') {
     bound(b.length <= 2 * max)
     return hex(b)
   }
-  if (filter === 'ASCII85Decode') ascii85(b, out)
-  else if (filter === 'RunLengthDecode') runs(b, out)
-  else if (filter === 'LZWDecode') lzw(b, out, integer(d.get('EarlyChange') ?? 1))
-  else if (filter === 'FlateDecode') {
-    if (expected && expected <= max) out.data = new Uint8Array(expected)
-    for await (const chunk of inflate(b, max)) {
-      out.reserve(chunk.length)
-      out.data.set(chunk, out.n)
-      out.n += chunk.length
-    }
-  } else
-    throw unsupportedOperation(
-      'Unsupported PDF stream filter. Export this picture with a PDF program.',
-    )
+  try {
+    if (filter === 'ASCII85Decode') ascii85(b, out)
+    else if (filter === 'RunLengthDecode') runs(b, out)
+    else if (filter === 'LZWDecode') lzw(b, out, integer(d.get('EarlyChange') ?? 1))
+    else if (filter === 'FlateDecode') {
+      if (expected && expected <= max) out.data = new Uint8Array(expected)
+      for await (const chunk of inflate(b, max)) {
+        out.reserve(chunk.length)
+        out.data.set(chunk, out.n)
+        out.n += chunk.length
+      }
+    } else
+      throw unsupportedOperation(
+        'Unsupported PDF stream filter. Export this picture with a PDF program.',
+      )
+  } catch (error) {
+    if (!damaged || !isDamage(error)) throw error
+    whole = false
+    damaged()
+  }
   const data = out.bytes()
-  return filter === 'FlateDecode' || filter === 'LZWDecode'
-    ? (predictor(d)?.undo(data) ?? data)
-    : data
+  if (filter !== 'FlateDecode' && filter !== 'LZWDecode') return data
+  const rows = predictor(d)
+  if (!rows) return data
+  // Damage can end in the middle of a row. Before that, it can give rows that make no sense.
+  const full = whole ? data.length : data.length - (data.length % rows.stride)
+  const result = rows.undo(data.subarray(0, full), !!damaged)
+  if (whole && result.length * rows.stride < full * rows.row) damaged?.()
+  return result
 }

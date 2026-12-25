@@ -13,7 +13,7 @@ const cffValue = (key: string): string | undefined => {
 
 describe('software citation metadata', () => {
   it('links core and every integration to the same repository and issue tracker as CodeMeta', () => {
-    const packages = globSync('packages/*/package.json')
+    const packages = globSync('packages/!(shared)/package.json')
     expect(packages.length).toBeGreaterThan(0)
     for (const path of ['package.json', ...packages]) {
       const manifest: unknown = JSON.parse(readFileSync(path, 'utf8'))

@@ -1,0 +1,5372 @@
+{
+  "library": "0.31.0",
+  "steps": [
+    {
+      "name": "region",
+      "accepts": ["color", "values", "mask", "labels"],
+      "gives": "same",
+      "table": false,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "x": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Left edge in full-resolution pixels."
+          },
+          "y": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Top edge in full-resolution pixels."
+          },
+          "width": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Width in full-resolution pixels."
+          },
+          "height": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Height in full-resolution pixels."
+          }
+        },
+        "required": ["x", "y", "width", "height"],
+        "additionalProperties": false
+      },
+      "example": [
+        {
+          "region": {
+            "x": 0,
+            "y": 0,
+            "width": 64,
+            "height": 64
+          }
+        }
+      ]
+    },
+    {
+      "name": "component",
+      "accepts": ["color", "values"],
+      "gives": "values",
+      "table": false,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "index": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Counts from 0. inspect lists the components in this order."
+          }
+        },
+        "required": ["index"],
+        "additionalProperties": false
+      },
+      "example": [
+        {
+          "component": {
+            "index": 0
+          }
+        }
+      ]
+    },
+    {
+      "name": "resize",
+      "accepts": ["color", "values", "mask", "labels"],
+      "gives": "same",
+      "table": false,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "width": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Largest width in pixels."
+          },
+          "height": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Largest height in pixels."
+          },
+          "fit": {
+            "type": "string",
+            "enum": ["inside", "cover", "contain", "fill"],
+            "default": "inside",
+            "description": "With both sides set: inside keeps the shape, cover cuts from the center, contain adds a border and fill stretches."
+          },
+          "background": {
+            "type": "string",
+            "description": "Border of contain around colors, such as \"#ffffff\", which is the default. Around measured values the border is missing."
+          }
+        },
+        "required": [],
+        "additionalProperties": false,
+        "anyOf": [
+          {
+            "required": ["width"]
+          },
+          {
+            "required": ["height"]
+          }
+        ]
+      },
+      "example": [
+        {
+          "resize": {
+            "width": 1000
+          }
+        }
+      ]
+    },
+    {
+      "name": "flip",
+      "accepts": ["color", "values", "mask", "labels"],
+      "gives": "same",
+      "table": false,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "direction": {
+            "type": "string",
+            "enum": ["horizontal", "vertical"],
+            "description": "\"horizontal\" changes left and right, as in a mirror. \"vertical\" changes top and bottom."
+          }
+        },
+        "required": ["direction"],
+        "additionalProperties": false
+      },
+      "example": [
+        {
+          "flip": {
+            "direction": "horizontal"
+          }
+        }
+      ]
+    },
+    {
+      "name": "rotate",
+      "accepts": ["color", "values", "mask", "labels"],
+      "gives": "same",
+      "table": false,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "degrees": {
+            "type": "number",
+            "minimum": -360,
+            "maximum": 360,
+            "description": "Clockwise. A negative angle turns the other way."
+          }
+        },
+        "required": ["degrees"],
+        "additionalProperties": false
+      },
+      "example": [
+        {
+          "rotate": {
+            "degrees": 90
+          }
+        }
+      ]
+    },
+    {
+      "name": "gray",
+      "accepts": ["color", "values", "mask", "labels"],
+      "gives": "same",
+      "table": false,
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "example": [
+        {
+          "gray": {}
+        }
+      ]
+    },
+    {
+      "name": "blur",
+      "accepts": ["color", "values", "mask", "labels"],
+      "gives": "values",
+      "table": false,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "sigma": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 64,
+            "description": "Standard deviation in full-resolution pixels, at every level."
+          },
+          "component": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Zero-based value within each pixel. In a color image 0 is red, 1 is green and 2 is blue. Without it, colors are measured in gray. An image with several other values per pixel needs it."
+          }
+        },
+        "required": ["sigma"],
+        "additionalProperties": false
+      },
+      "example": [
+        {
+          "blur": {
+            "sigma": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "median",
+      "accepts": ["color", "values", "mask", "labels"],
+      "gives": "values",
+      "table": false,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "radius": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 64,
+            "description": "Pixels from the middle to the side of the square, at full resolution. 1 gives 3 by 3. Radius 1 is the fastest. Above that, a larger radius takes little longer, except on noisy measured values."
+          },
+          "component": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Zero-based value within each pixel. In a color image 0 is red, 1 is green and 2 is blue. Without it, colors are measured in gray. An image with several other values per pixel needs it."
+          }
+        },
+        "required": ["radius"],
+        "additionalProperties": false
+      },
+      "example": [
+        {
+          "median": {
+            "radius": 2
+          }
+        }
+      ]
+    },
+    {
+      "name": "sharpen",
+      "accepts": ["color", "values"],
+      "gives": "values",
+      "table": false,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "sigma": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 64,
+            "default": 1,
+            "description": "Standard deviation of the blur in full-resolution pixels, at every level."
+          },
+          "amount": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 10,
+            "default": 1,
+            "description": "How much of the difference is added."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "example": [
+        {
+          "sharpen": {
+            "sigma": 1.5,
+            "amount": 0.8
+          }
+        }
+      ]
+    },
+    {
+      "name": "matchColor",
+      "accepts": ["color", "values"],
+      "gives": "values",
+      "table": false,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "with": {
+            "description": "The image whose colors are taken: the name of an earlier step, or a program of its own.",
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "The name of an earlier step, or \"source\"."
+              },
+              {
+                "type": "object",
+                "description": "A program that gives an image. Without \"open\" it starts from the opened image.",
+                "properties": {
+                  "open": {
+                    "type": "object"
+                  },
+                  "steps": {
+                    "type": "array"
+                  }
+                },
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "required": ["with"],
+        "additionalProperties": false
+      },
+      "example": [
+        {
+          "blur": {
+            "sigma": 20,
+            "component": 0
+          }
+        },
+        {
+          "matchColor": {
+            "with": {
+              "steps": [
+                {
+                  "component": {
+                    "index": 0
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "subtractBackground",
+      "accepts": ["color", "values", "mask", "labels"],
+      "gives": "values",
+      "table": false,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "size": {
+            "type": "number",
+            "minimum": 2,
+            "maximum": 8192,
+            "description": "Side of the cells in full-resolution pixels. Use at least twice the width of an object. The cells are adjusted so that a whole number of them fits. The background is the median of 3 by 3 cells, joined with straight lines. Near the sides it follows the light less well, so use \"surface\" for a steady tilt."
+          },
+          "surface": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3,
+            "description": "Fit one surface to the whole image with least squares: 1 is a plane, 2 is bent once, 3 is bent twice."
+          },
+          "percentile": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "With \"size\": the value of a cell that is its background. Default 50, the median. Use about 10 for bright objects that cover half of a cell or more, and 90 for dark ones."
+          },
+          "component": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Zero-based value within each pixel. In a color image 0 is red, 1 is green and 2 is blue. Without it, colors are measured in gray. An image with several other values per pixel needs it."
+          }
+        },
+        "required": [],
+        "additionalProperties": false,
+        "oneOf": [
+          {
+            "required": ["size"]
+          },
+          {
+            "required": ["surface"]
+          }
+        ]
+      },
+      "example": [
+        {
+          "subtractBackground": {
+            "size": 64
+          }
+        },
+        {
+          "threshold": {
+            "above": "li"
+          }
+        }
+      ]
+    },
+    {
+      "name": "calculate",
+      "accepts": ["color", "values", "mask", "labels"],
+      "gives": "values",
+      "table": false,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "formula": {
+            "type": "string",
+            "description": "Such as \"(nir - image) / (nir + image)\"."
+          },
+          "with": {
+            "description": "Other images by the name that the formula uses.",
+            "type": "object",
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "The name of an earlier step, or \"source\"."
+                },
+                {
+                  "type": "object",
+                  "description": "A program that gives an image. Without \"open\" it starts from the opened image.",
+                  "properties": {
+                    "open": {
+                      "type": "object"
+                    },
+                    "steps": {
+                      "type": "array"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              ]
+            }
+          }
+        },
+        "required": ["formula"],
+        "additionalProperties": false
+      },
+      "example": [
+        {
+          "calculate": {
+            "formula": "image / 255"
+          }
+        }
+      ]
+    },
+    {
+      "name": "match",
+      "accepts": ["color", "values", "mask", "labels"],
+      "gives": "same",
+      "table": false,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "with": {
+            "description": "The image whose pixels are used. Its samples are not read.",
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "The name of an earlier step, or \"source\"."
+              },
+              {
+                "type": "object",
+                "description": "A program that gives an image. Without \"open\" it starts from the opened image.",
+                "properties": {
+                  "open": {
+                    "type": "object"
+                  },
+                  "steps": {
+                    "type": "array"
+                  }
+                },
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "required": ["with"],
+        "additionalProperties": false
+      },
+      "example": [
+        {
+          "match": {
+            "with": "source"
+          }
+        }
+      ]
+    },
+    {
+      "name": "project",
+      "accepts": ["color", "values", "mask", "labels"],
+      "gives": "same",
+      "table": false,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "method": {
+            "type": "string",
+            "enum": ["maximum", "minimum", "mean"]
+          },
+          "axis": {
+            "type": "string",
+            "description": "The axis that \"at\" opened with \"all\"."
+          }
+        },
+        "required": ["method"],
+        "additionalProperties": false
+      },
+      "example": [
+        {
+          "project": {
+            "axis": "z",
+            "method": "maximum"
+          }
+        }
+      ]
+    },
+    {
+      "name": "mask",
+      "accepts": ["color", "values", "mask", "labels"],
+      "gives": "same",
+      "table": false,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "with": {
+            "description": "The marked pixels: the name of a step, or a program that ends with a mask.",
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "The name of an earlier step, or \"source\"."
+              },
+              {
+                "type": "object",
+                "description": "A program that gives an image. Without \"open\" it starts from the opened image.",
+                "properties": {
+                  "open": {
+                    "type": "object"
+                  },
+                  "steps": {
+                    "type": "array"
+                  }
+                },
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "required": ["with"],
+        "additionalProperties": false
+      },
+      "example": [
+        {
+          "mask": {
+            "with": {
+              "steps": [
+                {
+                  "threshold": {
+                    "above": 128
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "threshold",
+      "accepts": ["color", "values", "mask", "labels"],
+      "gives": "mask",
+      "table": false,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "above": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "enum": ["otsu", "li", "triangle"]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "deviations": {
+                    "type": "number",
+                    "minimum": 0
+                  }
+                },
+                "required": ["deviations"],
+                "additionalProperties": false
+              }
+            ],
+            "description": "Mark values greater than this number, 'otsu', 'li', 'triangle' or { deviations: n }."
+          },
+          "below": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "enum": ["otsu", "li", "triangle", "local"]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "deviations": {
+                    "type": "number",
+                    "minimum": 0
+                  }
+                },
+                "required": ["deviations"],
+                "additionalProperties": false
+              }
+            ],
+            "description": "Use 'local' alone for dark ink on uneven paper. Mark values less than this number, 'otsu', 'li', 'triangle' or { deviations: n }."
+          },
+          "component": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Zero-based value within each pixel. In a color image 0 is red, 1 is green and 2 is blue. Without it, colors are measured in gray. An image with several other values per pixel needs it."
+          }
+        },
+        "required": [],
+        "additionalProperties": false,
+        "anyOf": [
+          {
+            "required": ["above"]
+          },
+          {
+            "required": ["below"]
+          }
+        ]
+      },
+      "example": [
+        {
+          "threshold": {
+            "above": 100
+          }
+        }
+      ]
+    },
+    {
+      "name": "morphology",
+      "accepts": ["mask"],
+      "gives": "mask",
+      "table": false,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "operation": {
+            "type": "string",
+            "enum": ["dilate", "erode", "open", "close"],
+            "description": "'dilate' grows, 'erode' shrinks, 'open' shrinks and then grows, 'close' grows and then shrinks."
+          },
+          "radius": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 64,
+            "description": "Radius of the disc in full-resolution pixels, at every level. A pixel belongs to the disc when its middle does."
+          }
+        },
+        "required": ["operation", "radius"],
+        "additionalProperties": false
+      },
+      "example": [
+        {
+          "threshold": {
+            "above": 100
+          }
+        },
+        {
+          "morphology": {
+            "operation": "open",
+            "radius": 2
+          }
+        }
+      ]
+    },
+    {
+      "name": "fillHoles",
+      "accepts": ["mask"],
+      "gives": "mask",
+      "table": false,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "maxArea": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "Fill only holes up to this area, in full-resolution pixels. Without it, every hole is filled."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "example": [
+        {
+          "threshold": {
+            "above": 100
+          }
+        },
+        {
+          "fillHoles": {}
+        }
+      ]
+    },
+    {
+      "name": "split",
+      "accepts": ["mask", "labels"],
+      "gives": "labels",
+      "table": false,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "depth": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 256,
+            "default": 1,
+            "description": "How much wider a part must be than the narrow place beside it, as a radius in full-resolution pixels. A larger number makes fewer parts."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "example": [
+        {
+          "threshold": {
+            "above": "otsu"
+          }
+        },
+        {
+          "fillHoles": {}
+        },
+        {
+          "split": {
+            "depth": 1
+          }
+        },
+        {
+          "objects": {}
+        }
+      ]
+    },
+    {
+      "name": "objects",
+      "accepts": ["mask", "labels"],
+      "gives": "labels",
+      "table": true,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "connectivity": {
+            "type": "integer",
+            "enum": [4, 8],
+            "default": 8,
+            "description": "Neighbours that touch in a mask: 4 for sides only, 8 to include corners."
+          },
+          "measure": {
+            "description": "An image of the same place, such as another channel. Adds its `mean`, `min` and `max` inside each object to the table. Colors are measured as gray.",
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "The name of an earlier step, or \"source\"."
+              },
+              {
+                "type": "object",
+                "description": "A program that gives an image. Without \"open\" it starts from the opened image.",
+                "properties": {
+                  "open": {
+                    "type": "object"
+                  },
+                  "steps": {
+                    "type": "array"
+                  }
+                },
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "example": [
+        {
+          "threshold": {
+            "above": 100
+          }
+        },
+        {
+          "objects": {}
+        }
+      ]
+    },
+    {
+      "name": "keep",
+      "accepts": ["labels"],
+      "gives": "labels",
+      "table": true,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "area": {
+            "description": "Smallest and largest area, in full-resolution pixels.",
+            "type": "object",
+            "properties": {
+              "min": {
+                "type": "number"
+              },
+              "max": {
+                "type": "number"
+              }
+            },
+            "minProperties": 1,
+            "additionalProperties": false
+          },
+          "touchingEdge": {
+            "type": "boolean",
+            "description": "false drops the objects that touch the edge of the image, because part of them may be missing. true keeps only those."
+          }
+        },
+        "required": [],
+        "additionalProperties": {
+          "description": "Smallest and largest value in this column of the table.",
+          "type": "object",
+          "properties": {
+            "min": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            }
+          },
+          "minProperties": 1,
+          "additionalProperties": false
+        }
+      },
+      "example": [
+        {
+          "threshold": {
+            "above": 100
+          }
+        },
+        {
+          "objects": {}
+        },
+        {
+          "keep": {
+            "area": {
+              "min": 50
+            },
+            "touchingEdge": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "statistics",
+      "accepts": ["color", "values", "mask", "labels"],
+      "gives": "same",
+      "table": true,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "component": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Zero-based value within each pixel. In a color image 0 is red, 1 is green and 2 is blue. Without it, colors are measured in gray. An image with several other values per pixel needs it."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "example": [
+        {
+          "statistics": {}
+        }
+      ]
+    },
+    {
+      "name": "outline",
+      "accepts": ["mask", "labels"],
+      "gives": "color",
+      "table": false,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "on": {
+            "type": "string",
+            "default": "source",
+            "description": "Picture to draw on: source, or the name of an earlier step."
+          },
+          "width": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 16,
+            "default": 1,
+            "description": "Line width in full-resolution pixels, drawn inside each object. At least one pixel of the level that was read."
+          },
+          "color": {
+            "type": "string",
+            "default": "#00ff00",
+            "description": "Color of the edges and the fill.",
+            "pattern": "^#[0-9a-fA-F]{6}$"
+          },
+          "fill": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "default": 0,
+            "description": "How much of the color covers the inside of each object: 0 is nothing, 1 hides the picture."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "example": [
+        {
+          "threshold": {
+            "above": 100
+          }
+        },
+        {
+          "objects": {}
+        },
+        {
+          "outline": {}
+        }
+      ]
+    },
+    {
+      "name": "merge",
+      "accepts": ["color", "values", "mask", "labels"],
+      "gives": "color",
+      "table": false,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "red": {
+            "description": "Draw one value per pixel in this color.",
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "The name of an earlier step, or \"source\"."
+              },
+              {
+                "type": "object",
+                "description": "A program that gives an image. Without \"open\" it starts from the opened image.",
+                "properties": {
+                  "open": {
+                    "type": "object"
+                  },
+                  "steps": {
+                    "type": "array"
+                  }
+                },
+                "additionalProperties": false
+              }
+            ]
+          },
+          "green": {
+            "description": "Draw one value per pixel in this color.",
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "The name of an earlier step, or \"source\"."
+              },
+              {
+                "type": "object",
+                "description": "A program that gives an image. Without \"open\" it starts from the opened image.",
+                "properties": {
+                  "open": {
+                    "type": "object"
+                  },
+                  "steps": {
+                    "type": "array"
+                  }
+                },
+                "additionalProperties": false
+              }
+            ]
+          },
+          "blue": {
+            "description": "Draw one value per pixel in this color.",
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "The name of an earlier step, or \"source\"."
+              },
+              {
+                "type": "object",
+                "description": "A program that gives an image. Without \"open\" it starts from the opened image.",
+                "properties": {
+                  "open": {
+                    "type": "object"
+                  },
+                  "steps": {
+                    "type": "array"
+                  }
+                },
+                "additionalProperties": false
+              }
+            ]
+          },
+          "cyan": {
+            "description": "Draw one value per pixel in this color.",
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "The name of an earlier step, or \"source\"."
+              },
+              {
+                "type": "object",
+                "description": "A program that gives an image. Without \"open\" it starts from the opened image.",
+                "properties": {
+                  "open": {
+                    "type": "object"
+                  },
+                  "steps": {
+                    "type": "array"
+                  }
+                },
+                "additionalProperties": false
+              }
+            ]
+          },
+          "magenta": {
+            "description": "Draw one value per pixel in this color.",
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "The name of an earlier step, or \"source\"."
+              },
+              {
+                "type": "object",
+                "description": "A program that gives an image. Without \"open\" it starts from the opened image.",
+                "properties": {
+                  "open": {
+                    "type": "object"
+                  },
+                  "steps": {
+                    "type": "array"
+                  }
+                },
+                "additionalProperties": false
+              }
+            ]
+          },
+          "yellow": {
+            "description": "Draw one value per pixel in this color.",
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "The name of an earlier step, or \"source\"."
+              },
+              {
+                "type": "object",
+                "description": "A program that gives an image. Without \"open\" it starts from the opened image.",
+                "properties": {
+                  "open": {
+                    "type": "object"
+                  },
+                  "steps": {
+                    "type": "array"
+                  }
+                },
+                "additionalProperties": false
+              }
+            ]
+          },
+          "gray": {
+            "description": "Draw one value per pixel in this color.",
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "The name of an earlier step, or \"source\"."
+              },
+              {
+                "type": "object",
+                "description": "A program that gives an image. Without \"open\" it starts from the opened image.",
+                "properties": {
+                  "open": {
+                    "type": "object"
+                  },
+                  "steps": {
+                    "type": "array"
+                  }
+                },
+                "additionalProperties": false
+              }
+            ]
+          },
+          "ranges": {
+            "description": "Black and full color, such as { \"red\": { \"min\": 100, \"max\": 4000 } }. Missing ends use percentiles 1 and 99 for measured values or the limits of the type.",
+            "type": "object",
+            "properties": {
+              "red": {
+                "type": "object",
+                "properties": {
+                  "min": {
+                    "type": "number"
+                  },
+                  "max": {
+                    "type": "number"
+                  }
+                },
+                "minProperties": 1,
+                "additionalProperties": false
+              },
+              "green": {
+                "type": "object",
+                "properties": {
+                  "min": {
+                    "type": "number"
+                  },
+                  "max": {
+                    "type": "number"
+                  }
+                },
+                "minProperties": 1,
+                "additionalProperties": false
+              },
+              "blue": {
+                "type": "object",
+                "properties": {
+                  "min": {
+                    "type": "number"
+                  },
+                  "max": {
+                    "type": "number"
+                  }
+                },
+                "minProperties": 1,
+                "additionalProperties": false
+              },
+              "cyan": {
+                "type": "object",
+                "properties": {
+                  "min": {
+                    "type": "number"
+                  },
+                  "max": {
+                    "type": "number"
+                  }
+                },
+                "minProperties": 1,
+                "additionalProperties": false
+              },
+              "magenta": {
+                "type": "object",
+                "properties": {
+                  "min": {
+                    "type": "number"
+                  },
+                  "max": {
+                    "type": "number"
+                  }
+                },
+                "minProperties": 1,
+                "additionalProperties": false
+              },
+              "yellow": {
+                "type": "object",
+                "properties": {
+                  "min": {
+                    "type": "number"
+                  },
+                  "max": {
+                    "type": "number"
+                  }
+                },
+                "minProperties": 1,
+                "additionalProperties": false
+              },
+              "gray": {
+                "type": "object",
+                "properties": {
+                  "min": {
+                    "type": "number"
+                  },
+                  "max": {
+                    "type": "number"
+                  }
+                },
+                "minProperties": 1,
+                "additionalProperties": false
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "required": [],
+        "additionalProperties": false,
+        "anyOf": [
+          {
+            "required": ["red"]
+          },
+          {
+            "required": ["green"]
+          },
+          {
+            "required": ["blue"]
+          },
+          {
+            "required": ["cyan"]
+          },
+          {
+            "required": ["magenta"]
+          },
+          {
+            "required": ["yellow"]
+          },
+          {
+            "required": ["gray"]
+          }
+        ]
+      },
+      "example": [
+        {
+          "gray": {},
+          "name": "gray"
+        },
+        {
+          "merge": {
+            "green": "gray",
+            "magenta": {
+              "steps": [
+                {
+                  "blur": {
+                    "sigma": 1
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "overlay",
+      "accepts": ["color", "values", "mask", "labels"],
+      "gives": "color",
+      "table": false,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "with": {
+            "description": "An earlier step name or a program.",
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "The name of an earlier step, or \"source\"."
+              },
+              {
+                "type": "object",
+                "description": "A program that gives an image. Without \"open\" it starts from the opened image.",
+                "properties": {
+                  "open": {
+                    "type": "object"
+                  },
+                  "steps": {
+                    "type": "array"
+                  }
+                },
+                "additionalProperties": false
+              }
+            ]
+          },
+          "opacity": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 1,
+            "default": 0.5,
+            "description": "At 1 the overlay hides the image."
+          },
+          "color": {
+            "type": "string",
+            "description": "Mask color. Magenta (#ff00ff) by default.",
+            "pattern": "^#[0-9a-fA-F]{6}$"
+          },
+          "palette": {
+            "type": "string",
+            "enum": ["grayscale", "viridis", "magma", "inferno", "plasma"],
+            "description": "Colors for values. Viridis by default."
+          },
+          "range": {
+            "description": "Values at the ends of the palette. Missing ends use percentiles 1 and 99.",
+            "type": "object",
+            "properties": {
+              "min": {
+                "type": "number"
+              },
+              "max": {
+                "type": "number"
+              }
+            },
+            "minProperties": 1,
+            "additionalProperties": false
+          }
+        },
+        "required": ["with"],
+        "additionalProperties": false
+      },
+      "example": [
+        {
+          "overlay": {
+            "with": {
+              "steps": [
+                {
+                  "threshold": {
+                    "above": 100
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "montage",
+      "accepts": ["color", "values", "mask", "labels"],
+      "gives": "color",
+      "table": false,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "images": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "The name of an earlier step, or \"source\"."
+                },
+                {
+                  "type": "object",
+                  "description": "A program that gives an image. Without \"open\" it starts from the opened image.",
+                  "properties": {
+                    "open": {
+                      "type": "object"
+                    },
+                    "steps": {
+                      "type": "array"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "minItems": 1,
+            "maxItems": 64,
+            "description": "Give \"source\", step names, programs or JavaScript chains in reading order."
+          },
+          "columns": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 64,
+            "description": "Pictures per row. By default the square root of the number of pictures rounded up."
+          },
+          "labels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "maxItems": 64,
+            "description": "One line below each picture, in order."
+          },
+          "gap": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4096,
+            "description": "Gap in pixels. By default it follows the cell size."
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Maximum side in pixels. Opened images can use a smaller stored level. Programs keep their level."
+          },
+          "background": {
+            "type": "string",
+            "default": "#ffffff",
+            "description": "Color behind pictures, labels and gaps in #rrggbb.",
+            "pattern": "^#[0-9a-fA-F]{6}$"
+          }
+        },
+        "required": ["images"],
+        "additionalProperties": false
+      },
+      "example": [
+        {
+          "montage": {
+            "images": [
+              "source",
+              {
+                "steps": [
+                  {
+                    "blur": {
+                      "sigma": 2
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "text",
+      "accepts": ["color", "values", "mask", "labels"],
+      "gives": "color",
+      "table": false,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "Up to 256 Latin letters, digits, punctuation or symbols such as µ, Å and ° on one line."
+          },
+          "position": {
+            "type": "string",
+            "enum": ["top-left", "top-right", "bottom-left", "bottom-right"],
+            "default": "top-left",
+            "description": "Corner for the label."
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 8,
+            "maximum": 256,
+            "description": "Capital height in pixels. By default it follows the shorter side and shrinks to fit."
+          },
+          "color": {
+            "type": "string",
+            "default": "#ffffff",
+            "description": "Letter color in #rrggbb on black or white for contrast.",
+            "pattern": "^#[0-9a-fA-F]{6}$"
+          }
+        },
+        "required": ["text"],
+        "additionalProperties": false
+      },
+      "example": [
+        {
+          "text": {
+            "text": "A"
+          }
+        }
+      ]
+    },
+    {
+      "name": "scaleBar",
+      "accepts": ["color", "values", "mask", "labels"],
+      "gives": "color",
+      "table": false,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "length": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "Length in the horizontal axis unit, or in pixels without one. By default the longest 1, 2 or 5 times a power of ten within a quarter of the width. The label uses a readable unit, such as 5 km for 5000 m."
+          },
+          "position": {
+            "type": "string",
+            "enum": ["top-left", "top-right", "bottom-left", "bottom-right"],
+            "default": "bottom-right",
+            "description": "Corner for the bar and label."
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 8,
+            "maximum": 256,
+            "description": "Capital height in pixels. The bar thickness follows it. Letters fit by default."
+          },
+          "color": {
+            "type": "string",
+            "default": "#ffffff",
+            "description": "Bar and letter color in #rrggbb on black or white for contrast.",
+            "pattern": "^#[0-9a-fA-F]{6}$"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "example": [
+        {
+          "scaleBar": {
+            "position": "bottom-left"
+          }
+        }
+      ]
+    },
+    {
+      "name": "compare",
+      "accepts": ["color", "values", "mask", "labels"],
+      "gives": "color",
+      "table": true,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "with": {
+            "description": "The image to compare with, such as the earlier version.",
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "The name of an earlier step, or \"source\"."
+              },
+              {
+                "type": "object",
+                "description": "A program that gives an image. Without \"open\" it starts from the opened image.",
+                "properties": {
+                  "open": {
+                    "type": "object"
+                  },
+                  "steps": {
+                    "type": "array"
+                  }
+                },
+                "additionalProperties": false
+              }
+            ]
+          },
+          "align": {
+            "type": "string",
+            "enum": ["auto"],
+            "description": "Find the position of this picture in the other one. Compare the overlap."
+          },
+          "tolerance": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Set a fixed limit instead of estimating noise. A pixel differs if any component differs by more than this number. Set 0 to see every difference."
+          },
+          "ignore": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 128,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["x", "y", "width", "height"],
+              "properties": {
+                "x": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "y": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "width": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "height": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "description": "Skip these rectangles in the current image."
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 64,
+            "maximum": 8192,
+            "default": 1568,
+            "description": "Longest side of the picture. The images are made smaller by a whole number."
+          }
+        },
+        "required": ["with"],
+        "additionalProperties": false
+      },
+      "example": [
+        {
+          "blur": {
+            "sigma": 1
+          }
+        },
+        {
+          "compare": {
+            "with": "source"
+          }
+        }
+      ]
+    },
+    {
+      "name": "despeckle",
+      "accepts": ["values", "color", "mask"],
+      "gives": "same",
+      "table": false,
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "example": [
+        {
+          "despeckle": {}
+        }
+      ]
+    },
+    {
+      "name": "removeBorders",
+      "accepts": ["values", "color", "mask"],
+      "gives": "same",
+      "table": false,
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "example": [
+        {
+          "removeBorders": {}
+        }
+      ]
+    },
+    {
+      "name": "evenLight",
+      "accepts": ["values", "color"],
+      "gives": "same",
+      "table": false,
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "example": [
+        {
+          "evenLight": {}
+        }
+      ]
+    },
+    {
+      "name": "pageFacts",
+      "accepts": ["values", "color", "mask"],
+      "gives": "same",
+      "table": true,
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "example": [
+        {
+          "pageFacts": {}
+        }
+      ]
+    },
+    {
+      "name": "straighten",
+      "accepts": ["values", "color"],
+      "gives": "same",
+      "table": false,
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "example": [
+        {
+          "straighten": {}
+        }
+      ]
+    },
+    {
+      "name": "rectify",
+      "accepts": ["values", "color"],
+      "gives": "same",
+      "table": false,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "corners": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "x": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "y": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              },
+              "required": ["x", "y"],
+              "additionalProperties": false
+            },
+            "minItems": 4,
+            "maxItems": 4,
+            "description": "Four { x, y } points in pixels, clockwise from top left. The bottom right edge is at width, height."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "example": [
+        {
+          "rectify": {}
+        }
+      ]
+    },
+    {
+      "name": "expect",
+      "accepts": ["color", "values", "mask", "labels"],
+      "gives": "same",
+      "table": false,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "rows": {
+            "description": "Rows of the table before this step, such as { \"min\": 40, \"max\": 80 } objects.",
+            "type": "object",
+            "properties": {
+              "min": {
+                "type": "number"
+              },
+              "max": {
+                "type": "number"
+              }
+            },
+            "minProperties": 1,
+            "additionalProperties": false
+          },
+          "marked": {
+            "description": "Percent of all pixels that a mask or numbered objects mark, from 0 to 100.",
+            "type": "object",
+            "properties": {
+              "min": {
+                "type": "number"
+              },
+              "max": {
+                "type": "number"
+              }
+            },
+            "minProperties": 1,
+            "additionalProperties": false
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "example": [
+        {
+          "threshold": {
+            "above": 100
+          }
+        },
+        {
+          "objects": {}
+        },
+        {
+          "expect": {
+            "rows": {
+              "min": 1
+            },
+            "marked": {
+              "max": 60
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "results": [
+    {
+      "step": "region",
+      "file": "program-checks/levels.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "region": {
+              "x": 0,
+              "y": 0,
+              "width": 64,
+              "height": 64
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 64,
+        "height": 64,
+        "mean": [3192.4],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "region",
+      "file": "program-checks/colors.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "region": {
+              "x": 0,
+              "y": 0,
+              "width": 64,
+              "height": 64
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 64,
+        "height": 64,
+        "mean": [29967.7, 30170.1, 30772.7],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "region",
+      "file": "program-checks/holes.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "region": {
+              "x": 0,
+              "y": 0,
+              "width": 64,
+              "height": 64
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 64,
+        "height": 64,
+        "mean": [-950.624],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "region",
+      "file": "program-checks/page-before.png",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "region": {
+              "x": 0,
+              "y": 0,
+              "width": 64,
+              "height": 64
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 64,
+        "height": 64,
+        "mean": [67.0486, 98.4602, 127.531],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "component",
+      "file": "program-checks/levels.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "component": {
+              "index": 0
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 640,
+        "height": 480,
+        "mean": [1761.44],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "component",
+      "file": "program-checks/colors.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "component": {
+              "index": 0
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 90,
+        "height": 70,
+        "mean": [29502.9],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "component",
+      "file": "program-checks/holes.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "component": {
+              "index": 0
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 240,
+        "height": 180,
+        "mean": [-221.137],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "component",
+      "file": "program-checks/page-before.png",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "component": {
+              "index": 0
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 96,
+        "height": 72,
+        "mean": [75.0621],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "resize",
+      "file": "program-checks/levels.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "resize": {
+              "width": 1000
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 640,
+        "height": 480,
+        "mean": [1761.44],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "resize",
+      "file": "program-checks/colors.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "resize": {
+              "width": 1000
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 90,
+        "height": 70,
+        "mean": [29502.9, 30087.3, 31202.1],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "resize",
+      "file": "program-checks/holes.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "resize": {
+              "width": 1000
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 240,
+        "height": 180,
+        "mean": [-221.137],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "resize",
+      "file": "program-checks/page-before.png",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "resize": {
+              "width": 1000
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 96,
+        "height": 72,
+        "mean": [75.0621, 115.438, 115.244],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "flip",
+      "file": "program-checks/levels.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "flip": {
+              "direction": "horizontal"
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 640,
+        "height": 480,
+        "mean": [1761.44],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "flip",
+      "file": "program-checks/colors.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "flip": {
+              "direction": "horizontal"
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 90,
+        "height": 70,
+        "mean": [29502.9, 30087.3, 31202.1],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "flip",
+      "file": "program-checks/holes.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "flip": {
+              "direction": "horizontal"
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 240,
+        "height": 180,
+        "mean": [-221.137],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "flip",
+      "file": "program-checks/page-before.png",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "flip": {
+              "direction": "horizontal"
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 96,
+        "height": 72,
+        "mean": [75.0621, 115.438, 115.244],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "rotate",
+      "file": "program-checks/levels.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "rotate": {
+              "degrees": 90
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 480,
+        "height": 640,
+        "mean": [1761.44],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "rotate",
+      "file": "program-checks/colors.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "rotate": {
+              "degrees": 90
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 70,
+        "height": 90,
+        "mean": [29502.9, 30087.3, 31202.1],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "rotate",
+      "file": "program-checks/holes.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "rotate": {
+              "degrees": 90
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 180,
+        "height": 240,
+        "mean": [-221.137],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "rotate",
+      "file": "program-checks/page-before.png",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "rotate": {
+              "degrees": 90
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 72,
+        "height": 96,
+        "mean": [75.0621, 115.438, 115.244],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "gray",
+      "file": "program-checks/levels.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "gray": {}
+          }
+        ]
+      },
+      "result": {
+        "width": 640,
+        "height": 480,
+        "mean": [1761.44],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "gray",
+      "file": "program-checks/colors.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "gray": {}
+          }
+        ]
+      },
+      "result": {
+        "width": 90,
+        "height": 70,
+        "mean": [30043.5],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "gray",
+      "file": "program-checks/holes.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "gray": {}
+          }
+        ]
+      },
+      "result": {
+        "width": 240,
+        "height": 180,
+        "mean": [-221.137],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "gray",
+      "file": "program-checks/page-before.png",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "gray": {}
+          }
+        ]
+      },
+      "result": {
+        "width": 96,
+        "height": 72,
+        "mean": [106.838],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "blur",
+      "file": "program-checks/levels.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "blur": {
+              "sigma": 1
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 640,
+        "height": 480,
+        "mean": [1761.42],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "blur",
+      "file": "program-checks/colors.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "blur": {
+              "sigma": 1
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 90,
+        "height": 70,
+        "mean": [30043.5],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "blur",
+      "file": "program-checks/holes.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "blur": {
+              "sigma": 1
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 240,
+        "height": 180,
+        "mean": [425.326],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "blur",
+      "file": "program-checks/page-before.png",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "blur": {
+              "sigma": 1
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 96,
+        "height": 72,
+        "mean": [106.838],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "median",
+      "file": "program-checks/levels.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "median": {
+              "radius": 2
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 640,
+        "height": 480,
+        "mean": [1758.23],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "median",
+      "file": "program-checks/colors.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "median": {
+              "radius": 2
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 90,
+        "height": 70,
+        "mean": [30043.5],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "median",
+      "file": "program-checks/holes.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "median": {
+              "radius": 2
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 240,
+        "height": 180,
+        "mean": [425.326],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "median",
+      "file": "program-checks/page-before.png",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "median": {
+              "radius": 2
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 96,
+        "height": 72,
+        "mean": [106.62],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "sharpen",
+      "file": "program-checks/levels.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "sharpen": {
+              "sigma": 1.5,
+              "amount": 0.8
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 640,
+        "height": 480,
+        "mean": [1761.52],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "sharpen",
+      "file": "program-checks/colors.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "sharpen": {
+              "sigma": 1.5,
+              "amount": 0.8
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 90,
+        "height": 70,
+        "mean": [29502, 30087.7, 31204.6],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "sharpen",
+      "file": "program-checks/holes.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "sharpen": {
+              "sigma": 1.5,
+              "amount": 0.8
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 240,
+        "height": 180,
+        "mean": [425.326],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "sharpen",
+      "file": "program-checks/page-before.png",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "sharpen": {
+              "sigma": 1.5,
+              "amount": 0.8
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 96,
+        "height": 72,
+        "mean": [75.0639, 115.443, 115.278],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "matchColor",
+      "file": "program-checks/levels.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "blur": {
+              "sigma": 20,
+              "component": 0
+            }
+          },
+          {
+            "matchColor": {
+              "with": {
+                "steps": [
+                  {
+                    "component": {
+                      "index": 0
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 640,
+        "height": 480,
+        "mean": [1758.75],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "matchColor",
+      "file": "program-checks/colors.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "blur": {
+              "sigma": 20,
+              "component": 0
+            }
+          },
+          {
+            "matchColor": {
+              "with": {
+                "steps": [
+                  {
+                    "component": {
+                      "index": 0
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 90,
+        "height": 70,
+        "mean": [29502.6],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "matchColor",
+      "file": "program-checks/holes.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "blur": {
+              "sigma": 20,
+              "component": 0
+            }
+          },
+          {
+            "matchColor": {
+              "with": {
+                "steps": [
+                  {
+                    "component": {
+                      "index": 0
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 240,
+        "height": 180,
+        "mean": [425.299],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "matchColor",
+      "file": "program-checks/page-before.png",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "blur": {
+              "sigma": 20,
+              "component": 0
+            }
+          },
+          {
+            "matchColor": {
+              "with": {
+                "steps": [
+                  {
+                    "component": {
+                      "index": 0
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 96,
+        "height": 72,
+        "mean": [74.5731],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "subtractBackground",
+      "file": "program-checks/levels.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "subtractBackground": {
+              "size": 64
+            }
+          },
+          {
+            "threshold": {
+              "above": "li"
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 640,
+        "height": 480,
+        "mean": [0.181237],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "subtractBackground",
+      "file": "program-checks/colors.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "subtractBackground": {
+              "size": 64
+            }
+          },
+          {
+            "threshold": {
+              "above": "li"
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 90,
+        "height": 70,
+        "mean": [0.637619],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "subtractBackground",
+      "file": "program-checks/holes.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "subtractBackground": {
+              "size": 64
+            }
+          },
+          {
+            "threshold": {
+              "above": "li"
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 240,
+        "height": 180,
+        "mean": [0.580671],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "subtractBackground",
+      "file": "program-checks/page-before.png",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "subtractBackground": {
+              "size": 64
+            }
+          },
+          {
+            "threshold": {
+              "above": "li"
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 96,
+        "height": 72,
+        "mean": [0.550058],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "calculate",
+      "file": "program-checks/levels.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "calculate": {
+              "formula": "image / 255"
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 640,
+        "height": 480,
+        "mean": [6.90762],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "calculate",
+      "file": "program-checks/colors.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "calculate": {
+              "formula": "image / 255"
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 90,
+        "height": 70,
+        "mean": [115.697, 117.989, 122.361],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "calculate",
+      "file": "program-checks/holes.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "calculate": {
+              "formula": "image / 255"
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 240,
+        "height": 180,
+        "mean": [1.66795],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "calculate",
+      "file": "program-checks/page-before.png",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "calculate": {
+              "formula": "image / 255"
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 96,
+        "height": 72,
+        "mean": [0.294361, 0.452697, 0.451937],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "match",
+      "file": "program-checks/levels.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "match": {
+              "with": "source"
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 640,
+        "height": 480,
+        "mean": [1761.44],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "match",
+      "file": "program-checks/colors.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "match": {
+              "with": "source"
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 90,
+        "height": 70,
+        "mean": [29502.9, 30087.3, 31202.1],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "match",
+      "file": "program-checks/holes.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "match": {
+              "with": "source"
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 240,
+        "height": 180,
+        "mean": [425.327],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "match",
+      "file": "program-checks/page-before.png",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "match": {
+              "with": "source"
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 96,
+        "height": 72,
+        "mean": [75.0621, 115.438, 115.244],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "project",
+      "file": "program-checks/stack.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "project": {
+              "axis": "z",
+              "method": "maximum"
+            }
+          }
+        ],
+        "open": {
+          "at": {
+            "channel": 0,
+            "z": "all"
+          }
+        }
+      },
+      "result": {
+        "width": 64,
+        "height": 48,
+        "mean": [2311.8],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "mask",
+      "file": "program-checks/levels.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "mask": {
+              "with": {
+                "steps": [
+                  {
+                    "threshold": {
+                      "above": 128
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 640,
+        "height": 480,
+        "mean": [1761.44],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "mask",
+      "file": "program-checks/colors.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "mask": {
+              "with": {
+                "steps": [
+                  {
+                    "threshold": {
+                      "above": 128
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 90,
+        "height": 70,
+        "mean": [29502.9, 30087.3, 31202.1],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "mask",
+      "file": "program-checks/holes.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "mask": {
+              "with": {
+                "steps": [
+                  {
+                    "threshold": {
+                      "above": 128
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 240,
+        "height": 180,
+        "mean": [425.327],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "mask",
+      "file": "program-checks/page-before.png",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "mask": {
+              "with": {
+                "steps": [
+                  {
+                    "threshold": {
+                      "above": 128
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 96,
+        "height": 72,
+        "mean": [30.9172, 75.9769, 47.6989],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "threshold",
+      "file": "program-checks/levels.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "threshold": {
+              "above": 100
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 640,
+        "height": 480,
+        "mean": [1],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "threshold",
+      "file": "program-checks/colors.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "threshold": {
+              "above": 100
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 90,
+        "height": 70,
+        "mean": [1],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "threshold",
+      "file": "program-checks/holes.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "threshold": {
+              "above": 100
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 240,
+        "height": 180,
+        "mean": [0.935347],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "threshold",
+      "file": "program-checks/page-before.png",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "threshold": {
+              "above": 100
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 96,
+        "height": 72,
+        "mean": [0.517361],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "morphology",
+      "file": "program-checks/levels.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "threshold": {
+              "above": 100
+            }
+          },
+          {
+            "morphology": {
+              "operation": "open",
+              "radius": 2
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 640,
+        "height": 480,
+        "mean": [1],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "morphology",
+      "file": "program-checks/colors.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "threshold": {
+              "above": 100
+            }
+          },
+          {
+            "morphology": {
+              "operation": "open",
+              "radius": 2
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 90,
+        "height": 70,
+        "mean": [1],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "morphology",
+      "file": "program-checks/holes.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "threshold": {
+              "above": 100
+            }
+          },
+          {
+            "morphology": {
+              "operation": "open",
+              "radius": 2
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 240,
+        "height": 180,
+        "mean": [0.932986],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "morphology",
+      "file": "program-checks/page-before.png",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "threshold": {
+              "above": 100
+            }
+          },
+          {
+            "morphology": {
+              "operation": "open",
+              "radius": 2
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 96,
+        "height": 72,
+        "mean": [0.509549],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "fillHoles",
+      "file": "program-checks/levels.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "threshold": {
+              "above": 100
+            }
+          },
+          {
+            "fillHoles": {}
+          }
+        ]
+      },
+      "result": {
+        "width": 640,
+        "height": 480,
+        "mean": [1],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "fillHoles",
+      "file": "program-checks/colors.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "threshold": {
+              "above": 100
+            }
+          },
+          {
+            "fillHoles": {}
+          }
+        ]
+      },
+      "result": {
+        "width": 90,
+        "height": 70,
+        "mean": [1],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "fillHoles",
+      "file": "program-checks/holes.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "threshold": {
+              "above": 100
+            }
+          },
+          {
+            "fillHoles": {}
+          }
+        ]
+      },
+      "result": {
+        "width": 240,
+        "height": 180,
+        "mean": [0.984097],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "fillHoles",
+      "file": "program-checks/page-before.png",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "threshold": {
+              "above": 100
+            }
+          },
+          {
+            "fillHoles": {}
+          }
+        ]
+      },
+      "result": {
+        "width": 96,
+        "height": 72,
+        "mean": [0.519676],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "split",
+      "file": "program-checks/levels.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "threshold": {
+              "above": "otsu"
+            }
+          },
+          {
+            "fillHoles": {}
+          },
+          {
+            "split": {
+              "depth": 1
+            }
+          },
+          {
+            "objects": {}
+          }
+        ]
+      },
+      "result": {
+        "width": 640,
+        "height": 480,
+        "mean": [4.63431],
+        "count": 69,
+        "rows": [
+          {
+            "label": 1,
+            "x": 143,
+            "y": 0,
+            "width": 42,
+            "height": 31,
+            "centroidX": 163.713,
+            "centroidY": 14.0108,
+            "area": 1106,
+            "equivalentCircularDiameter": 37.526,
+            "majorAxisLength": 43.7193,
+            "minorAxisLength": 32.9735,
+            "aspectRatio": 1.32589,
+            "orientationRadians": -0.00180033,
+            "physicalArea": 110600,
+            "physicalCentroidX": 501637,
+            "physicalCentroidY": 4199860,
+            "physicalEquivalentCircularDiameter": 375.26,
+            "physicalMajorAxisLength": 437.193,
+            "physicalMinorAxisLength": 329.735,
+            "physicalAspectRatio": 1.32589,
+            "physicalOrientationRadians": 0.00180033
+          },
+          {
+            "label": 2,
+            "x": 196,
+            "y": 0,
+            "width": 34,
+            "height": 30,
+            "centroidX": 213.198,
+            "centroidY": 14.106,
+            "area": 835,
+            "equivalentCircularDiameter": 32.6061,
+            "majorAxisLength": 34.247,
+            "minorAxisLength": 31.2274,
+            "aspectRatio": 1.0967,
+            "orientationRadians": 0.00724114,
+            "physicalArea": 83500,
+            "physicalCentroidX": 502132,
+            "physicalCentroidY": 4199860,
+            "physicalEquivalentCircularDiameter": 326.061,
+            "physicalMajorAxisLength": 342.47,
+            "physicalMinorAxisLength": 312.274,
+            "physicalAspectRatio": 1.0967,
+            "physicalOrientationRadians": -0.00724114
+          }
+        ]
+      }
+    },
+    {
+      "step": "split",
+      "file": "program-checks/colors.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "threshold": {
+              "above": "otsu"
+            }
+          },
+          {
+            "fillHoles": {}
+          },
+          {
+            "split": {
+              "depth": 1
+            }
+          },
+          {
+            "objects": {}
+          }
+        ]
+      },
+      "result": {
+        "width": 90,
+        "height": 70,
+        "mean": [1.35825],
+        "count": 4,
+        "rows": [
+          {
+            "label": 1,
+            "x": 0,
+            "y": 0,
+            "width": 36,
+            "height": 14,
+            "centroidX": 18.1736,
+            "centroidY": 6.6569,
+            "area": 478,
+            "equivalentCircularDiameter": 24.67,
+            "majorAxisLength": 40.7808,
+            "minorAxisLength": 15.4032,
+            "aspectRatio": 2.64756,
+            "orientationRadians": 0.0129716
+          },
+          {
+            "label": 2,
+            "x": 34,
+            "y": 0,
+            "width": 56,
+            "height": 38,
+            "centroidX": 64.8941,
+            "centroidY": 22.8006,
+            "area": 1261,
+            "equivalentCircularDiameter": 40.0694,
+            "majorAxisLength": 64.765,
+            "minorAxisLength": 27.9332,
+            "aspectRatio": 2.31857,
+            "orientationRadians": -0.189991
+          }
+        ]
+      }
+    },
+    {
+      "step": "split",
+      "file": "program-checks/holes.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "threshold": {
+              "above": "otsu"
+            }
+          },
+          {
+            "fillHoles": {}
+          },
+          {
+            "split": {
+              "depth": 1
+            }
+          },
+          {
+            "objects": {}
+          }
+        ]
+      },
+      "result": {
+        "width": 240,
+        "height": 180,
+        "mean": [7.13069],
+        "count": 95,
+        "rows": [
+          {
+            "label": 1,
+            "x": 25,
+            "y": 0,
+            "width": 45,
+            "height": 23,
+            "centroidX": 45.7095,
+            "centroidY": 9.99524,
+            "area": 840,
+            "equivalentCircularDiameter": 32.7035,
+            "majorAxisLength": 47.2666,
+            "minorAxisLength": 23.798,
+            "aspectRatio": 1.98615,
+            "orientationRadians": -0.0449465,
+            "physicalArea": 756000,
+            "physicalCentroidX": 501371,
+            "physicalCentroidY": 4199700,
+            "physicalEquivalentCircularDiameter": 981.106,
+            "physicalMajorAxisLength": 1418,
+            "physicalMinorAxisLength": 713.941,
+            "physicalAspectRatio": 1.98615,
+            "physicalOrientationRadians": 0.0449465
+          },
+          {
+            "label": 2,
+            "x": 76,
+            "y": 0,
+            "width": 163,
+            "height": 180,
+            "centroidX": 177.218,
+            "centroidY": 72.8313,
+            "area": 18173,
+            "equivalentCircularDiameter": 152.114,
+            "majorAxisLength": 188.909,
+            "minorAxisLength": 143.46,
+            "aspectRatio": 1.31681,
+            "orientationRadians": 0.847017,
+            "physicalArea": 16355700,
+            "physicalCentroidX": 505317,
+            "physicalCentroidY": 4197820,
+            "physicalEquivalentCircularDiameter": 4563.41,
+            "physicalMajorAxisLength": 5667.27,
+            "physicalMinorAxisLength": 4303.8,
+            "physicalAspectRatio": 1.31681,
+            "physicalOrientationRadians": -0.847017
+          }
+        ]
+      }
+    },
+    {
+      "step": "split",
+      "file": "program-checks/page-before.png",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "threshold": {
+              "above": "otsu"
+            }
+          },
+          {
+            "fillHoles": {}
+          },
+          {
+            "split": {
+              "depth": 1
+            }
+          },
+          {
+            "objects": {}
+          }
+        ]
+      },
+      "result": {
+        "width": 96,
+        "height": 72,
+        "mean": [0.476128],
+        "count": 3,
+        "rows": [
+          {
+            "label": 1,
+            "x": 29,
+            "y": 0,
+            "width": 57,
+            "height": 72,
+            "centroidX": 61.2991,
+            "centroidY": 38.4726,
+            "area": 3286,
+            "equivalentCircularDiameter": 64.6828,
+            "majorAxisLength": 82.3714,
+            "minorAxisLength": 53.5202,
+            "aspectRatio": 1.53907,
+            "orientationRadians": -1.35889
+          },
+          {
+            "label": 2,
+            "x": 85,
+            "y": 4,
+            "width": 1,
+            "height": 1,
+            "centroidX": 85.5,
+            "centroidY": 4.5,
+            "area": 1,
+            "equivalentCircularDiameter": 1.12838,
+            "majorAxisLength": 0,
+            "minorAxisLength": 0,
+            "aspectRatio": null,
+            "orientationRadians": 0
+          }
+        ]
+      }
+    },
+    {
+      "step": "objects",
+      "file": "program-checks/levels.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "threshold": {
+              "above": 100
+            }
+          },
+          {
+            "objects": {}
+          }
+        ]
+      },
+      "result": {
+        "width": 640,
+        "height": 480,
+        "mean": [1],
+        "count": 1,
+        "rows": [
+          {
+            "label": 1,
+            "x": 0,
+            "y": 0,
+            "width": 640,
+            "height": 480,
+            "centroidX": 320,
+            "centroidY": 240,
+            "area": 307200,
+            "equivalentCircularDiameter": 625.411,
+            "majorAxisLength": 739.007,
+            "minorAxisLength": 554.255,
+            "aspectRatio": 1.33333,
+            "orientationRadians": 0,
+            "physicalArea": 30720000,
+            "physicalCentroidX": 503200,
+            "physicalCentroidY": 4197600,
+            "physicalEquivalentCircularDiameter": 6254.11,
+            "physicalMajorAxisLength": 7390.07,
+            "physicalMinorAxisLength": 5542.55,
+            "physicalAspectRatio": 1.33333,
+            "physicalOrientationRadians": 0
+          }
+        ]
+      }
+    },
+    {
+      "step": "objects",
+      "file": "program-checks/colors.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "threshold": {
+              "above": 100
+            }
+          },
+          {
+            "objects": {}
+          }
+        ]
+      },
+      "result": {
+        "width": 90,
+        "height": 70,
+        "mean": [1],
+        "count": 1,
+        "rows": [
+          {
+            "label": 1,
+            "x": 0,
+            "y": 0,
+            "width": 90,
+            "height": 70,
+            "centroidX": 45,
+            "centroidY": 35,
+            "area": 6300,
+            "equivalentCircularDiameter": 89.5623,
+            "majorAxisLength": 103.917,
+            "minorAxisLength": 80.8208,
+            "aspectRatio": 1.28577,
+            "orientationRadians": 0
+          }
+        ]
+      }
+    },
+    {
+      "step": "objects",
+      "file": "program-checks/holes.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "threshold": {
+              "above": 100
+            }
+          },
+          {
+            "objects": {}
+          }
+        ]
+      },
+      "result": {
+        "width": 240,
+        "height": 180,
+        "mean": [0.935347],
+        "count": 1,
+        "rows": [
+          {
+            "label": 1,
+            "x": 0,
+            "y": 0,
+            "width": 239,
+            "height": 180,
+            "centroidX": 119.739,
+            "centroidY": 91.9036,
+            "area": 40407,
+            "equivalentCircularDiameter": 226.821,
+            "majorAxisLength": 277.283,
+            "minorAxisLength": 209.277,
+            "aspectRatio": 1.32496,
+            "orientationRadians": -0.0387273,
+            "physicalArea": 36366300,
+            "physicalCentroidX": 503592,
+            "physicalCentroidY": 4197240,
+            "physicalEquivalentCircularDiameter": 6804.63,
+            "physicalMajorAxisLength": 8318.48,
+            "physicalMinorAxisLength": 6278.31,
+            "physicalAspectRatio": 1.32496,
+            "physicalOrientationRadians": 0.0387273
+          }
+        ]
+      }
+    },
+    {
+      "step": "objects",
+      "file": "program-checks/page-before.png",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "threshold": {
+              "above": 100
+            }
+          },
+          {
+            "objects": {}
+          }
+        ]
+      },
+      "result": {
+        "width": 96,
+        "height": 72,
+        "mean": [0.51794],
+        "count": 3,
+        "rows": [
+          {
+            "label": 1,
+            "x": 25,
+            "y": 0,
+            "width": 61,
+            "height": 72,
+            "centroidX": 59.1921,
+            "centroidY": 38.3114,
+            "area": 3573,
+            "equivalentCircularDiameter": 67.4484,
+            "majorAxisLength": 82.5902,
+            "minorAxisLength": 57.8961,
+            "aspectRatio": 1.42653,
+            "orientationRadians": -1.32405
+          },
+          {
+            "label": 2,
+            "x": 43,
+            "y": 2,
+            "width": 1,
+            "height": 2,
+            "centroidX": 43.5,
+            "centroidY": 3,
+            "area": 2,
+            "equivalentCircularDiameter": 1.59577,
+            "majorAxisLength": 2,
+            "minorAxisLength": 0,
+            "aspectRatio": null,
+            "orientationRadians": 1.5708
+          }
+        ]
+      }
+    },
+    {
+      "step": "keep",
+      "file": "program-checks/levels.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "threshold": {
+              "above": 100
+            }
+          },
+          {
+            "objects": {}
+          },
+          {
+            "keep": {
+              "area": {
+                "min": 50
+              },
+              "touchingEdge": false
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 640,
+        "height": 480,
+        "mean": [0],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "keep",
+      "file": "program-checks/colors.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "threshold": {
+              "above": 100
+            }
+          },
+          {
+            "objects": {}
+          },
+          {
+            "keep": {
+              "area": {
+                "min": 50
+              },
+              "touchingEdge": false
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 90,
+        "height": 70,
+        "mean": [0],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "keep",
+      "file": "program-checks/holes.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "threshold": {
+              "above": 100
+            }
+          },
+          {
+            "objects": {}
+          },
+          {
+            "keep": {
+              "area": {
+                "min": 50
+              },
+              "touchingEdge": false
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 240,
+        "height": 180,
+        "mean": [0],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "keep",
+      "file": "program-checks/page-before.png",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "threshold": {
+              "above": 100
+            }
+          },
+          {
+            "objects": {}
+          },
+          {
+            "keep": {
+              "area": {
+                "min": 50
+              },
+              "touchingEdge": false
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 96,
+        "height": 72,
+        "mean": [0],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "statistics",
+      "file": "program-checks/levels.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "statistics": {}
+          }
+        ]
+      },
+      "result": {
+        "width": 640,
+        "height": 480,
+        "mean": [1761.44],
+        "count": 1,
+        "rows": [
+          {
+            "x": 0,
+            "y": 0,
+            "width": 640,
+            "height": 480,
+            "count": 307200,
+            "finiteCount": 307200,
+            "invalidCount": 0,
+            "min": 896,
+            "max": 9856,
+            "mean": 1761.44,
+            "populationStandardDeviation": 1957.52
+          }
+        ]
+      }
+    },
+    {
+      "step": "statistics",
+      "file": "program-checks/colors.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "statistics": {}
+          }
+        ]
+      },
+      "result": {
+        "width": 90,
+        "height": 70,
+        "mean": [29502.9, 30087.3, 31202.1],
+        "count": 1,
+        "rows": [
+          {
+            "x": 0,
+            "y": 0,
+            "width": 90,
+            "height": 70,
+            "count": 6300,
+            "finiteCount": 6300,
+            "invalidCount": 0,
+            "min": 6508,
+            "max": 53982,
+            "mean": 30043.5,
+            "populationStandardDeviation": 10063.9
+          }
+        ]
+      }
+    },
+    {
+      "step": "statistics",
+      "file": "program-checks/holes.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "statistics": {}
+          }
+        ]
+      },
+      "result": {
+        "width": 240,
+        "height": 180,
+        "mean": [-221.137],
+        "count": 1,
+        "rows": [
+          {
+            "x": 0,
+            "y": 0,
+            "width": 240,
+            "height": 180,
+            "count": 43200,
+            "finiteCount": 40407,
+            "invalidCount": 2793,
+            "min": 360.813,
+            "max": 545.125,
+            "mean": 454.726,
+            "populationStandardDeviation": 37.3476
+          }
+        ]
+      }
+    },
+    {
+      "step": "statistics",
+      "file": "program-checks/page-before.png",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "statistics": {}
+          }
+        ]
+      },
+      "result": {
+        "width": 96,
+        "height": 72,
+        "mean": [75.0621, 115.438, 115.244],
+        "count": 1,
+        "rows": [
+          {
+            "x": 0,
+            "y": 0,
+            "width": 96,
+            "height": 72,
+            "count": 6912,
+            "finiteCount": 6912,
+            "invalidCount": 0,
+            "min": 0,
+            "max": 228,
+            "mean": 106.838,
+            "populationStandardDeviation": 57.0106
+          }
+        ]
+      }
+    },
+    {
+      "step": "outline",
+      "file": "program-checks/levels.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "threshold": {
+              "above": 100
+            }
+          },
+          {
+            "objects": {}
+          },
+          {
+            "outline": {}
+          }
+        ]
+      },
+      "result": {
+        "width": 640,
+        "height": 480,
+        "mean": [27.0927, 28.9487, 27.0927],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "outline",
+      "file": "program-checks/colors.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "threshold": {
+              "above": 100
+            }
+          },
+          {
+            "objects": {}
+          },
+          {
+            "outline": {}
+          }
+        ]
+      },
+      "result": {
+        "width": 90,
+        "height": 70,
+        "mean": [109.059, 124.05, 116.374],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "outline",
+      "file": "program-checks/holes.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "threshold": {
+              "above": 100
+            }
+          },
+          {
+            "objects": {}
+          },
+          {
+            "outline": {}
+          }
+        ]
+      },
+      "result": {
+        "width": 240,
+        "height": 180,
+        "mean": [108.074, 134.79, 108.074],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "outline",
+      "file": "program-checks/page-before.png",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "threshold": {
+              "above": 100
+            }
+          },
+          {
+            "objects": {}
+          },
+          {
+            "outline": {}
+          }
+        ]
+      },
+      "result": {
+        "width": 96,
+        "height": 72,
+        "mean": [70.8495, 119.482, 110.232],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "merge",
+      "file": "program-checks/levels.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "gray": {},
+            "name": "gray"
+          },
+          {
+            "merge": {
+              "green": "gray",
+              "magenta": {
+                "steps": [
+                  {
+                    "blur": {
+                      "sigma": 1
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 640,
+        "height": 480,
+        "mean": [27.386, 27.2697, 27.386],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "merge",
+      "file": "program-checks/colors.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "gray": {},
+            "name": "gray"
+          },
+          {
+            "merge": {
+              "green": "gray",
+              "magenta": {
+                "steps": [
+                  {
+                    "blur": {
+                      "sigma": 1
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 90,
+        "height": 70,
+        "mean": [116.897, 116.901, 116.897],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "merge",
+      "file": "program-checks/holes.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "gray": {},
+            "name": "gray"
+          },
+          {
+            "merge": {
+              "green": "gray",
+              "magenta": {
+                "steps": [
+                  {
+                    "blur": {
+                      "sigma": 1
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 240,
+        "height": 180,
+        "mean": [121.829, 121.755, 121.829],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "merge",
+      "file": "program-checks/page-before.png",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "gray": {},
+            "name": "gray"
+          },
+          {
+            "merge": {
+              "green": "gray",
+              "magenta": {
+                "steps": [
+                  {
+                    "blur": {
+                      "sigma": 1
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 96,
+        "height": 72,
+        "mean": [106.845, 106.838, 106.845],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "overlay",
+      "file": "program-checks/levels.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "overlay": {
+              "with": {
+                "steps": [
+                  {
+                    "threshold": {
+                      "above": 100
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 640,
+        "height": 480,
+        "mean": [141.535, 13.7348, 141.535],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "overlay",
+      "file": "program-checks/colors.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "overlay": {
+              "with": {
+                "steps": [
+                  {
+                    "threshold": {
+                      "above": 100
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 90,
+        "height": 70,
+        "mean": [185.153, 58.7883, 188.451],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "overlay",
+      "file": "program-checks/holes.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "overlay": {
+              "with": {
+                "steps": [
+                  {
+                    "threshold": {
+                      "above": 100
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 240,
+        "height": 180,
+        "mean": [180.367, 61.1117, 180.367],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "overlay",
+      "file": "program-checks/page-before.png",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "overlay": {
+              "with": {
+                "steps": [
+                  {
+                    "threshold": {
+                      "above": 100
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 96,
+        "height": 72,
+        "mean": [120.578, 68.9903, 149.699],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "montage",
+      "file": "program-checks/levels.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "montage": {
+              "images": [
+                "source",
+                {
+                  "steps": [
+                    {
+                      "blur": {
+                        "sigma": 2
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 1292,
+        "height": 480,
+        "mean": [29.6985, 29.6985, 29.6985],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "montage",
+      "file": "program-checks/colors.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "montage": {
+              "images": [
+                "source",
+                {
+                  "steps": [
+                    {
+                      "blur": {
+                        "sigma": 2
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 182,
+        "height": 70,
+        "mean": [117.378, 118.5, 120.645],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "montage",
+      "file": "program-checks/holes.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "montage": {
+              "images": [
+                "source",
+                {
+                  "steps": [
+                    {
+                      "blur": {
+                        "sigma": 2
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 485,
+        "height": 180,
+        "mean": [123.245, 123.245, 123.245],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "montage",
+      "file": "program-checks/page-before.png",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "montage": {
+              "images": [
+                "source",
+                {
+                  "steps": [
+                    {
+                      "blur": {
+                        "sigma": 2
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 194,
+        "height": 72,
+        "mean": [92.6418, 112.621, 112.526],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "text",
+      "file": "program-checks/levels.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "text": {
+              "text": "A"
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 640,
+        "height": 480,
+        "mean": [27.2314, 27.2314, 27.2314],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "text",
+      "file": "program-checks/colors.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "text": {
+              "text": "A"
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 90,
+        "height": 70,
+        "mean": [105.412, 112.361, 113.804],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "text",
+      "file": "program-checks/holes.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "text": {
+              "text": "A"
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 240,
+        "height": 180,
+        "mean": [121.763, 121.763, 121.763],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "text",
+      "file": "program-checks/page-before.png",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "text": {
+              "text": "A"
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 96,
+        "height": 72,
+        "mean": [74.4894, 114.438, 113.137],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "scaleBar",
+      "file": "program-checks/levels.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "scaleBar": {
+              "position": "bottom-left"
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 640,
+        "height": 480,
+        "mean": [27.1997, 27.1997, 27.1997],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "scaleBar",
+      "file": "program-checks/colors.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "scaleBar": {
+              "position": "bottom-left"
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 90,
+        "height": 70,
+        "mean": [101.252, 98.5341, 103.626],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "scaleBar",
+      "file": "program-checks/holes.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "scaleBar": {
+              "position": "bottom-left"
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 240,
+        "height": 180,
+        "mean": [122.093, 122.093, 122.093],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "scaleBar",
+      "file": "program-checks/page-before.png",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "scaleBar": {
+              "position": "bottom-left"
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 96,
+        "height": 72,
+        "mean": [59.6033, 105.547, 89.0395],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "compare",
+      "file": "program-checks/levels.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "blur": {
+              "sigma": 1
+            }
+          },
+          {
+            "compare": {
+              "with": "source"
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 640,
+        "height": 1456,
+        "mean": [82.3083, 79.174, 81.2011],
+        "count": 2,
+        "rows": [
+          {
+            "x": 0,
+            "y": 0,
+            "width": 640,
+            "height": 480,
+            "different": 0.426833,
+            "mean": 22.9418,
+            "largest": 1033.38,
+            "similarity": 0.997878
+          },
+          {
+            "x": 0,
+            "y": 0,
+            "width": 640,
+            "height": 480,
+            "different": 0.426833,
+            "mean": 22.9418,
+            "largest": 1033.38,
+            "similarity": null
+          }
+        ]
+      }
+    },
+    {
+      "step": "compare",
+      "file": "program-checks/colors.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "blur": {
+              "sigma": 1
+            }
+          },
+          {
+            "compare": {
+              "with": "source"
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 286,
+        "height": 70,
+        "mean": [137.478, 128.132, 138.792],
+        "count": 2,
+        "rows": [
+          {
+            "x": 0,
+            "y": 0,
+            "width": 90,
+            "height": 70,
+            "different": 1,
+            "mean": 9316.85,
+            "largest": 38990.5,
+            "similarity": 0.437734
+          },
+          {
+            "x": 0,
+            "y": 0,
+            "width": 90,
+            "height": 70,
+            "different": 1,
+            "mean": 9316.85,
+            "largest": 38990.5,
+            "similarity": null
+          }
+        ]
+      }
+    },
+    {
+      "step": "compare",
+      "file": "program-checks/holes.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "blur": {
+              "sigma": 1
+            }
+          },
+          {
+            "compare": {
+              "with": "source"
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 736,
+        "height": 180,
+        "mean": [146.025, 139.356, 144.636],
+        "count": 2,
+        "rows": [
+          {
+            "x": 0,
+            "y": 0,
+            "width": 240,
+            "height": 180,
+            "different": 0.999975,
+            "mean": 2.79092,
+            "largest": 14.8537,
+            "similarity": 0.844812
+          },
+          {
+            "x": 0,
+            "y": 0,
+            "width": 239,
+            "height": 180,
+            "different": 0.999975,
+            "mean": 2.79092,
+            "largest": 14.8537,
+            "similarity": null
+          }
+        ]
+      }
+    },
+    {
+      "step": "compare",
+      "file": "program-checks/page-before.png",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "blur": {
+              "sigma": 1
+            }
+          },
+          {
+            "compare": {
+              "with": "source"
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 304,
+        "height": 72,
+        "mean": [122.742, 121.704, 129.866],
+        "count": 2,
+        "rows": [
+          {
+            "x": 0,
+            "y": 0,
+            "width": 96,
+            "height": 72,
+            "different": 1,
+            "mean": 50.6375,
+            "largest": 212.632,
+            "similarity": 0.544849
+          },
+          {
+            "x": 0,
+            "y": 0,
+            "width": 96,
+            "height": 72,
+            "different": 1,
+            "mean": 50.6375,
+            "largest": 212.632,
+            "similarity": null
+          }
+        ]
+      }
+    },
+    {
+      "step": "despeckle",
+      "file": "program-checks/levels.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "despeckle": {}
+          }
+        ]
+      },
+      "result": {
+        "width": 640,
+        "height": 480,
+        "mean": [1761.44],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "despeckle",
+      "file": "program-checks/colors.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "despeckle": {}
+          }
+        ]
+      },
+      "result": {
+        "width": 90,
+        "height": 70,
+        "mean": [29502.9, 30087.3, 31202.1],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "despeckle",
+      "file": "program-checks/page-before.png",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "despeckle": {}
+          }
+        ]
+      },
+      "result": {
+        "width": 96,
+        "height": 72,
+        "mean": [75.0624, 115.401, 115.243],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "removeBorders",
+      "file": "program-checks/levels.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "removeBorders": {}
+          }
+        ]
+      },
+      "result": {
+        "width": 640,
+        "height": 480,
+        "mean": [1761.44],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "removeBorders",
+      "file": "program-checks/colors.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "removeBorders": {}
+          }
+        ]
+      },
+      "result": {
+        "width": 90,
+        "height": 70,
+        "mean": [29502.9, 30087.3, 31202.1],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "removeBorders",
+      "file": "program-checks/page-before.png",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "removeBorders": {}
+          }
+        ]
+      },
+      "result": {
+        "width": 96,
+        "height": 72,
+        "mean": [120.036, 173.92, 150.133],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "evenLight",
+      "file": "program-checks/levels.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "evenLight": {}
+          }
+        ]
+      },
+      "result": {
+        "width": 640,
+        "height": 480,
+        "mean": [1761.44],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "evenLight",
+      "file": "program-checks/colors.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "evenLight": {}
+          }
+        ]
+      },
+      "result": {
+        "width": 90,
+        "height": 70,
+        "mean": [31235.5, 31823.1, 33017],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "evenLight",
+      "file": "program-checks/page-before.png",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "evenLight": {}
+          }
+        ]
+      },
+      "result": {
+        "width": 96,
+        "height": 72,
+        "mean": [75.0739, 115.444, 115.262],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "pageFacts",
+      "file": "program-checks/levels.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "pageFacts": {}
+          }
+        ]
+      },
+      "result": {
+        "width": 640,
+        "height": 480,
+        "mean": [1761.44],
+        "count": 1,
+        "rows": [
+          {
+            "x": 0,
+            "y": 0,
+            "width": 640,
+            "height": 480,
+            "empty": 0,
+            "twoPages": 0,
+            "splitX": 0
+          }
+        ]
+      }
+    },
+    {
+      "step": "pageFacts",
+      "file": "program-checks/colors.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "pageFacts": {}
+          }
+        ]
+      },
+      "result": {
+        "width": 90,
+        "height": 70,
+        "mean": [29502.9, 30087.3, 31202.1],
+        "count": 1,
+        "rows": [
+          {
+            "x": 0,
+            "y": 0,
+            "width": 90,
+            "height": 70,
+            "empty": 0,
+            "twoPages": 1,
+            "splitX": 36
+          }
+        ]
+      }
+    },
+    {
+      "step": "pageFacts",
+      "file": "program-checks/page-before.png",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "pageFacts": {}
+          }
+        ]
+      },
+      "result": {
+        "width": 96,
+        "height": 72,
+        "mean": [75.0621, 115.438, 115.244],
+        "count": 1,
+        "rows": [
+          {
+            "x": 0,
+            "y": 0,
+            "width": 96,
+            "height": 72,
+            "empty": 0,
+            "twoPages": 1,
+            "splitX": 58
+          }
+        ]
+      }
+    },
+    {
+      "step": "straighten",
+      "file": "program-checks/levels.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "straighten": {}
+          }
+        ]
+      },
+      "result": {
+        "width": 640,
+        "height": 480,
+        "mean": [1761.44],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "straighten",
+      "file": "program-checks/colors.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "straighten": {}
+          }
+        ]
+      },
+      "result": {
+        "width": 90,
+        "height": 70,
+        "mean": [29502.9, 30087.3, 31202.1],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "straighten",
+      "file": "program-checks/page-before.png",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "straighten": {}
+          }
+        ]
+      },
+      "result": {
+        "width": 96,
+        "height": 72,
+        "mean": [75.0621, 115.438, 115.244],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "rectify",
+      "file": "program-checks/levels.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "rectify": {}
+          }
+        ]
+      },
+      "result": {
+        "width": 640,
+        "height": 480,
+        "mean": [1761.44],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "rectify",
+      "file": "program-checks/colors.tif",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "rectify": {}
+          }
+        ]
+      },
+      "result": {
+        "width": 90,
+        "height": 70,
+        "mean": [29502.9, 30087.3, 31202.1],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "rectify",
+      "file": "program-checks/page-before.png",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "rectify": {}
+          }
+        ]
+      },
+      "result": {
+        "width": 96,
+        "height": 72,
+        "mean": [75.0621, 115.438, 115.244],
+        "count": 0,
+        "rows": []
+      }
+    },
+    {
+      "step": "expect",
+      "file": "program-checks/page-before.png",
+      "program": {
+        "version": 1,
+        "steps": [
+          {
+            "threshold": {
+              "above": 100
+            }
+          },
+          {
+            "objects": {}
+          },
+          {
+            "expect": {
+              "rows": {
+                "min": 1
+              },
+              "marked": {
+                "max": 60
+              }
+            }
+          }
+        ]
+      },
+      "result": {
+        "width": 96,
+        "height": 72,
+        "mean": [0.51794],
+        "count": 0,
+        "rows": []
+      }
+    }
+  ]
+}

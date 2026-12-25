@@ -711,9 +711,10 @@ try {
       },
       {
         name: 'options.range',
-        type: '[black, white]',
+        type: "[black, white] | 'auto'",
         default: 'the 1st and 99th percentile of measured values',
-        description: 'The values that become black and white. Every zoom keeps them.',
+        description:
+          'The values that become black and white. Every zoom keeps them. With version 0.31.0 or newer, a gray DICOM frame uses the window of the file, and `auto` measures the values instead.',
       },
       {
         name: 'options.background',

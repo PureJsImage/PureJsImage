@@ -38,18 +38,13 @@ export function dict(v?: Value) {
 }
 export const space = (x: number) =>
   x === 0 || x === 9 || x === 10 || x === 12 || x === 13 || x === 32
-const stop = (x: number) =>
-  space(x) ||
-  x === 37 ||
-  x === 47 ||
-  x === 40 ||
-  x === 41 ||
-  x === 60 ||
-  x === 62 ||
-  x === 91 ||
-  x === 93 ||
-  x === 123 ||
-  x === 125
+/** Bytes that end a word: 1 for a space, 2 for a delimiter. */
+const ends = new Uint8Array(256)
+for (let i = 0; i < 256; i++) ends[i] = space(i) ? 1 : 0
+for (const c of '%/()<>[]{}') ends[c.charCodeAt(0)] = 2
+const stop = (x: number) => ends[x] !== 0
+/** Operators are short and come back all the time. Each has one object. */
+const operators = new Map<number, { op: string }>()
 export function ascii(b: Uint8Array, p: number, end: number) {
   let s = ''
   for (; p < end && p < b.length; p++) s += String.fromCharCode(b[p] ?? 0)
@@ -87,6 +82,7 @@ export class Budget {
     bound(this.bytes >= 0 && n >= 0)
   }
 }
+const powers = Array.from({ length: 16 }, (_, i) => 10 ** i)
 export class Lexer {
   b: Uint8Array
   p: number
@@ -101,13 +97,45 @@ export class Lexer {
   skip() {
     const { b } = this
     const start = this.p
-    while (this.p < b.length) {
-      if (space(b[this.p] ?? 0)) this.p++
-      else if (b[this.p] === 37) {
-        while (this.p < b.length && b[this.p] !== 10 && b[this.p] !== 13) this.p++
-      } else break
+    let p = start
+    for (; p < b.length; p++) {
+      const c = b[p] ?? 0
+      if (c === 37) while (p + 1 < b.length && b[p + 1] !== 10 && b[p + 1] !== 13) p++
+      else if (ends[c] !== 1) break
     }
-    this.budget.charge(this.p - start)
+    this.p = p
+    this.budget.charge(p - start)
+  }
+  /**
+   * A number with at most 15 digits. Its digits and its power of ten are exact, so one division
+   * gives the same result as Number(). The position moves only when it finds one.
+   */
+  number() {
+    const { b } = this
+    let p = this.p
+    const sign = b[p]
+    if (sign === 43 || sign === 45) p++
+    let n = 0,
+      digits = 0,
+      point = -1
+    for (; p < b.length; p++) {
+      const c = b[p] ?? 0
+      if (c >= 48 && c <= 57) {
+        n = n * 10 + c - 48
+        digits++
+      } else if (c === 46 && point < 0) point = digits
+      else if (stop(c)) break
+      else return
+    }
+    if (!digits || digits > 15) return
+    this.budget.charge(p - this.p)
+    this.p = p
+    if (point >= 0) n /= Number(powers[digits - point])
+    return sign === 45 ? -n : n
+  }
+  /** Whether a word can end before position `p`. */
+  ends(p: number) {
+    return p >= this.b.length || stop(this.b[p] ?? 0)
   }
   word() {
     this.skip()
@@ -246,20 +274,35 @@ export class Lexer {
         a.push(this.value(depth + 1))
       }
     }
-    const w = this.word()
     this.keep(48)
+    const plain = c !== undefined && c <= 57 && c >= 43 ? this.number() : undefined
+    if (plain !== undefined) return c && c >= 48 && this.reference() ? this.referred(plain) : plain
+    const start = this.p
+    const w = this.word()
     if (/^[+-]?(?:\d+\.?\d*|\.\d+)$/u.test(w)) {
       const n = Number(w)
       if (!Number.isFinite(n)) bad()
-      if (this.reference() && /^\d+$/u.test(w)) {
-        const match = /^\s+(\d+)\s+R(?=$|[\s/<>[\]()])/u.exec(ascii(b, this.p, this.p + 26))
-        if (match) {
-          this.p += match[0].length
-          return { ref: integer(n), gen: integer(Number(match[1])) }
-        }
-      }
-      return n
+      return /^\d+$/u.test(w) && this.reference() ? this.referred(n) : n
     }
-    return w === 'true' ? true : w === 'false' ? false : w === 'null' ? null : { op: w }
+    if (w.length > 3)
+      return w === 'true' ? true : w === 'false' ? false : w === 'null' ? null : { op: w }
+    let code = 0
+    for (let i = start; i < this.p; i++) code = code * 256 + (b[i] ?? 0)
+    const known = operators.get(code)
+    if (known) return known
+    const operator = { op: w }
+    if (operators.size < 512) operators.set(code, operator)
+    return operator
+  }
+  /** The number, or the object that it points to. */
+  private referred(n: number): Value {
+    const { b, p } = this
+    let i = p - 1
+    while (i >= 0 && (b[i] ?? 0) >= 48 && (b[i] ?? 0) <= 57) i--
+    if (b[i] === 46) return n
+    const match = /^\s+(\d+)\s+R(?=$|[\s/<>[\]()])/u.exec(ascii(b, p, p + 26))
+    if (!match) return n
+    this.p += match[0].length
+    return { ref: integer(n), gen: integer(Number(match[1])) }
   }
 }

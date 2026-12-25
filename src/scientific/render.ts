@@ -59,6 +59,11 @@ export interface ScientificPlaneSelection {
 export interface ScientificPlaneRenderOptions
   extends Omit<LegacyScientificPlaneRenderOptions, 'plane'> {
   readonly plane: ScientificPlaneSelection
+  /**
+   * Red, green and blue of equal steps through the range, in place of a palette. For the colors or
+   * the grays that a file gives to its numbers.
+   */
+  readonly colors?: Uint8Array
   readonly evidence?: EvidenceContext
 }
 
@@ -644,7 +649,7 @@ const reliefFactor = (
 }
 
 /** The same colors from last to first. Missing pixels keep their black background. */
-const reversed = (table: Uint8Array): Uint8Array => {
+export const reversedColors = (table: Uint8Array): Uint8Array => {
   const output = new Uint8Array(table.length)
   for (let color = 0; color < table.length; color += 3)
     output.set(table.subarray(color, color + 3), table.length - 3 - color)
@@ -658,6 +663,7 @@ const renderRows = async function* (
   scale: ScientificDisplayScale,
   relief: ResolvedRelief | undefined,
 ): AsyncGenerator<PixelBlock> {
+  const last = palette.length / 3 - 1
   if (relief === undefined) {
     for await (const row of scalarRows(plane)) {
       const output = new Uint8Array(row.width * 3)
@@ -665,7 +671,7 @@ const renderRows = async function* (
         const value = row.values[row.offset + x] ?? Number.NaN
         const outputOffset = x * 3
         if (!usableScalar(value, plane.missing)) continue
-        const paletteOffset = Math.round(scaledValue(value, range, scale) * 255) * 3
+        const paletteOffset = Math.round(scaledValue(value, range, scale) * last) * 3
         output[outputOffset] = palette[paletteOffset] ?? 0
         output[outputOffset + 1] = palette[paletteOffset + 1] ?? 0
         output[outputOffset + 2] = palette[paletteOffset + 2] ?? 0
@@ -705,7 +711,7 @@ const renderRows = async function* (
         const value = current[x] ?? Number.NaN
         const outputOffset = x * 3
         if (!Number.isFinite(value)) continue
-        const paletteOffset = Math.round(scaledValue(value, range, scale) * 255) * 3
+        const paletteOffset = Math.round(scaledValue(value, range, scale) * last) * 3
         const factor = reliefFactor(previous, current, next, x, range, relief)
         output[outputOffset] = Math.round((palette[paletteOffset] ?? 0) * factor)
         output[outputOffset + 1] = Math.round((palette[paletteOffset + 1] ?? 0) * factor)
@@ -838,7 +844,8 @@ export async function renderScientificPlane(
   }
   const measured = await measureResolvedPlane(plane, options)
   const name = options.palette ?? 'grayscale'
-  const table = scientificPaletteTable(name)
+  const own = 'colors' in options ? options.colors : undefined
+  const table = own ?? scientificPaletteTable(name)
   const component =
     isScientificDataset(dataset) && isScientificPlaneOptions(options)
       ? resolveScientificPlaneComponents(dataset.descriptor, options.plane.fixedIndices)[0]
@@ -846,7 +853,7 @@ export async function renderScientificPlane(
   const whiteIsZero = name === 'grayscale' && component?.whiteIsZero === true
   // With a negative scale, a larger stored number is a smaller value.
   const falling = (component?.conversion?.scale ?? 1) < 0
-  const palette = whiteIsZero === falling ? table : reversed(table)
+  const palette = whiteIsZero === falling ? table : reversedColors(table)
   const scale = options.scale ?? 'linear'
   if (scale !== 'linear' && scale !== 'log' && scale !== 'sqrt' && scale !== 'asinh') {
     throw invalidInput(`Unknown scientific display scale ${scale}`)

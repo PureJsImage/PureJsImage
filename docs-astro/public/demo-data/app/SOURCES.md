@@ -16,6 +16,10 @@ The two `nuclei` files, the satellite files and the screenshot are examples for 
 
 `nuclei.tif` with the outlines that the chain in `/blog/purejsimage-0-30/` found, saved as WebP. CC0 1.0, as above.
 
+`/assets/pi-gallery.png` shows `nuclei.tif` as the Pi coding agent gets it from `@purejsimage/pi`. It is for the
+gallery at https://pi.dev/packages. `node scripts/pi-gallery-picture.ts` records it from a real run of Pi, in which
+a script takes the place of the model.
+
 ## satellite.tif
 
 - Source: Landsat 7 Collection 2 Level-2, path 44, row 34, 29 June 2002,
@@ -88,4 +92,16 @@ Run `node scripts/pdf-sample.ts` to make `pdf/sample.pdf`, a small picture of ea
   NASA, ESA, S. Beckwith (STScI) and the Hubble Heritage Team (STScI/AURA),
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), at 520 pixels wide.
 - The PDF contains the letters it uses from [Lato](https://www.latofonts.com/) by Łukasz Dziedzic,
+  under the [SIL Open Font License 1.1](https://openfontlicense.org/).
+
+## Check a citation
+
+Run `node scripts/cite-sample.ts` to make the files in `cite/`. The script needs Chrome and the Lato fonts.
+
+- The report about two desk fans is original and uses the MIT license of PureJsImage. All its numbers
+  are invented. `fans-2.pdf` is a second revision with one corrected value.
+- `fans-citation.json` is what `cite` wrote for the value 23.4 of `fans-1.pdf`.
+- `place-1.png` is the picture that came with it. `place-2.png` is the same place in `fans-2.pdf`, as
+  `openCitation` drew it.
+- The PDFs contain the letters they use from [Lato](https://www.latofonts.com/) by Łukasz Dziedzic,
   under the [SIL Open Font License 1.1](https://openfontlicense.org/).

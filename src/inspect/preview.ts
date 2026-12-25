@@ -21,7 +21,7 @@ import type { ScientificPalette } from '../scientific/palettes.ts'
 import { sampleDisplay } from '../scientific/sample-display.ts'
 import { hasAssociatedAlpha, straighten } from '../scientific/straight-alpha.ts'
 import type { ImageInput } from '../source.ts'
-import { selectedSamples } from './component.ts'
+import { readNotes, selectedSamples } from './component.ts'
 import { axisKey, unitField } from './describe.ts'
 import { discover } from './discover.ts'
 import { displayPicture } from './display-picture.ts'
@@ -56,8 +56,11 @@ export interface PreviewOptions extends SelectionOptions {
   readonly format?: 'jpeg' | 'png'
   readonly quality?: number
   readonly palette?: ScientificPalette
-  /** Values of black and white, in the unit of the data. Otherwise sample percentiles 1 and 99. */
-  readonly range?: readonly [number, number]
+  /**
+   * Values of black and white, in the unit of the data. Without it, a window of the file is used, or
+   * percentiles 1 and 99 of a sample. `auto` always takes the percentiles.
+   */
+  readonly range?: readonly [number, number] | 'auto'
   readonly contactSheet?: boolean | { readonly axis?: string; readonly count?: number }
 }
 
@@ -139,12 +142,13 @@ function outputBounds(options: PreviewOptions) {
     throw invalidInput('JPEG quality must be an integer from 1 to 100')
   if (
     options.range !== undefined &&
+    options.range !== 'auto' &&
     (!Array.isArray(options.range) ||
       options.range.length !== 2 ||
       !options.range.every(Number.isFinite) ||
       options.range[0] >= options.range[1])
   )
-    throw invalidInput('Select two increasing finite display endpoints')
+    throw invalidInput('Select two increasing finite display endpoints, or "auto"')
   return { width, height }
 }
 
@@ -305,13 +309,49 @@ function planeLayout(native: NativeSelection, bounds: Bounds, maxBytes: number) 
   return { ...size, pixelBytes, maxBytes, ranges }
 }
 
+/** The colors or the window that a file has for a plane. The range counts in stored numbers. */
+function fileDisplay(
+  { dataset: { descriptor }, request }: NativeSelection,
+  { range, palette, stored }: PreviewOptions,
+) {
+  const own = sampleDisplay.get(descriptor)
+  if (!own) return
+  const { colorTable, note } = own
+  const notes = note ? [note] : []
+  if (range) return { notes }
+  if (colorTable && !palette && !stored) {
+    const { first, colors } = colorTable
+    return {
+      table: true,
+      colors,
+      range: [first, first + Math.max(1, colors.length / 3 - 1)],
+      notes,
+    }
+  }
+  const window = own.window?.(request.fixedIndices)
+  if (!window) return { notes }
+  const [component] = resolveScientificPlaneComponents(descriptor, request.fixedIndices)
+  const { scale, offset } = component?.conversion ?? { scale: 1, offset: 0 }
+  // A scale of 0 gives every sample the same value. With a negative scale, stored numbers fall where
+  // values rise, so a window of values does not fit them.
+  if (!scale || (stored && scale < 0)) return { notes }
+  const { curve } = window
+  return {
+    range: window.range.map((value) => (value - offset) / scale),
+    ...(curve && !palette
+      ? { colors: Uint8Array.from({ length: 3 * curve.length }, (_, i) => curve[(i / 3) | 0] ?? 0) }
+      : {}),
+    notes: [...notes, window.text],
+  }
+}
+
 async function scientificImage(
   session: Session,
   library: Library,
   native: NativeSelection,
   options: PreviewOptions,
   layout: ReturnType<typeof planeLayout>,
-) {
+): Promise<{ image: DisplayImage; display: DisplayPolicy; notes?: readonly string[] }> {
   const { components, sampleType } = native.dataset.descriptor
   if (components.length !== 1 && (options.palette || options.range))
     throw invalidInput('Apply a palette or range only to scalar samples')
@@ -324,22 +364,29 @@ async function scientificImage(
   const pixels = width * height
   const flipY = storesSouthFirst(dataset.descriptor, request.displayAxes, request.resolutionLevel)
   if (components.length === 1) {
-    const { renderScientificPlane } = await import('../scientific/render.ts')
+    const { renderScientificPlane, reversedColors } = await import('../scientific/render.ts')
     const palette = options.palette ?? 'grayscale'
-    const { range } = options
+    const range = options.range === 'auto' ? undefined : options.range
+    const own = fileDisplay(native, options)
     const component = resolveScientificPlaneComponents(dataset.descriptor, request.fixedIndices)[0]
     // The renderer counts in stored numbers. A scale of 0 says nothing about them.
     const { scale, offset, unit } =
       !options.stored && component?.conversion?.scale
         ? component.conversion
         : { scale: 1, offset: 0, unit: component?.unit }
-    const [min = 0, max = 0] = (range ?? [])
-      .map((value) => (value - offset) / scale)
-      .sort((a, b) => a - b)
+    const chosen = range?.map((value) => (value - offset) / scale) ?? own?.range
+    const [min = 0, max = 0] = [...(chosen ?? [])].sort((a, b) => a - b)
+    // The renderer draws a negative scale from high to low. `stored` asks for the numbers.
+    const colors =
+      options.stored && (component?.conversion?.scale ?? 1) < 0
+        ? reversedColors(
+            (await import('../scientific/palettes.ts')).scientificPaletteTable(palette),
+          )
+        : own?.colors
     // Channel summaries in programs use every value. Sampling here used to
     // give a different gray for the same OpenEXR pixel.
     const sameRange =
-      !range &&
+      !chosen &&
       !sampled &&
       session.opened.kind === 'native' &&
       session.opened.fullRange &&
@@ -357,9 +404,10 @@ async function scientificImage(
       width,
       height,
       palette,
+      ...(colors ? { colors } : {}),
       range: sameRange
         ? { mode: 'explicit', min: sameRange.min, max: sameRange.max }
-        : range
+        : chosen
           ? { mode: 'explicit', min, max }
           : {
               mode: 'percentile',
@@ -393,7 +441,7 @@ async function scientificImage(
       .map((count) => count * scale + offset)
       .sort((a, b) => a - b)
     const display: DisplayPolicy = {
-      method: range ? 'explicit' : 'percentile',
+      method: chosen ? 'explicit' : 'percentile',
       ...(sampled ? { sampling: 'nearest' } : {}),
       ...(flipY ? { flipY } : {}),
       min: range?.[0] ?? ends[0] ?? 0,
@@ -401,7 +449,7 @@ async function scientificImage(
       palette,
       missing: 'black',
       ...unitField(unit),
-      ...(!range
+      ...(!chosen
         ? {
             low: 1,
             high: 99,
@@ -412,7 +460,14 @@ async function scientificImage(
     }
     return {
       image: library.fromRaw(data, { width, height, format: 'rgb8', ownership: 'borrow' }),
-      display,
+      display: own?.table
+        ? {
+            method: 'rgb' as const,
+            alpha: alpha(options),
+            ...(sampled ? { sampling: 'nearest' as const } : {}),
+          }
+        : display,
+      ...(own?.notes.length ? { notes: own.notes } : {}),
     }
   }
   const data = sampled?.data ?? new Uint8Array(pixels * pixelBytes)
@@ -503,11 +558,16 @@ async function nativePreview(
   if (!options.contactSheet) {
     const native = selectPlane(session, dataset, options, bounds)
     const layout = planeLayout(native, bounds, limit)
-    const { image, display } = await scientificImage(session, library, native, options, layout)
+    const {
+      image,
+      display,
+      notes = [],
+    } = await scientificImage(session, library, native, options, layout)
     return {
       image: fitPreview(image, bounds, native.previewSize, layout),
       selection: native.selection,
       display,
+      notes: [...notes, ...readNotes(native)],
     }
   }
   const sheet = options.contactSheet === true ? {} : options.contactSheet
@@ -534,6 +594,7 @@ async function nativePreview(
   const count = Math.min(selected.length, desired)
   const grid = sheetGrid(count, bounds.width, bounds.height, limit)
   const cells: PreviewPanel[] = []
+  const notes = new Set<string>()
   let work = 0
   for (let cell = 0; cell < count; cell++) {
     throwIfAborted(options.signal)
@@ -552,6 +613,7 @@ async function nativePreview(
       throw limitExceeded('Reduce the number of planes or choose a smaller region')
     try {
       const { image, display } = await scientificImage(session, library, native, options, layout)
+      for (const note of readNotes(native)) notes.add(note)
       const fitted =
         request.width < grid.bounds.width && request.height < grid.bounds.height
           ? image.resize({ ...grid.bounds, fit: 'inside', kernel: 'nearest' })
@@ -582,7 +644,12 @@ async function nativePreview(
   const image = library.fromRaw(grid.data, { ...bounds, format: 'rgb8', ownership: 'borrow' })
   return {
     image,
-    sheet: { normalization: options.range ? ('shared' as const) : ('independent' as const), cells },
+    notes: [...notes],
+    sheet: {
+      normalization:
+        options.range && options.range !== 'auto' ? ('shared' as const) : ('independent' as const),
+      cells,
+    },
   }
 }
 
@@ -604,13 +671,21 @@ export async function previewIn(
 ): Promise<PreviewResult> {
   const { inspection } = session
   const codec = await outputCodec(options.format ?? 'png')
-  const { image, ...result } = await previewImage(session, options, platform, bounds, codec)
+  const {
+    image,
+    notes: shown = [],
+    ...result
+  } = { notes: [], ...(await previewImage(session, options, platform, bounds, codec)) }
+  const { opened } = session
+  const notes = [
+    ...(opened.kind === 'native' && opened.sampleNote ? [opened.sampleNote] : []),
+    ...shown,
+  ]
   return {
     schemaVersion: 1,
-    ...(session.opened.kind === 'native' &&
-      session.opened.sampleNote && { notes: [session.opened.sampleNote] }),
     reader: inspection.reader?.id ?? '',
     ...result,
+    ...(notes.length ? { notes } : {}),
     ...(await encode(image, options)),
     reads: session.meter.snapshot(),
     ...(inspection.reads ? { metadataReads: inspection.reads } : {}),
@@ -649,6 +724,7 @@ export async function previewImage(
   const { format, displayId } = display.metadata
   return {
     ...result,
+    ...(display.metadata.displayNote && { notes: [display.metadata.displayNote] }),
     reader: `purejsimage/codecs/${displayId ?? format}`,
   }
 }

@@ -292,6 +292,11 @@ export interface SourceFacts {
     limits: ImageLimits,
     options: Readonly<AbortOptions>,
   ) => Promise<import('./inspect/discover.ts').PhotoMetadata>
+  /** Upright sizes of the first pages. Each page of a scan can have its own. */
+  readonly pageSizes?: (
+    source: ImageSource,
+    count: number,
+  ) => Promise<NonNullable<import('./inspect/types.ts').InspectedDataset['frameSizes']>>
   /** The metadata blocks of one frame. */
   readonly held?: (
     source: ImageSource,

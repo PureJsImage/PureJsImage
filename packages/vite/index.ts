@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { stat } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import type { Plugin } from 'vite'
@@ -7,15 +8,27 @@ import { createJpegBudget, type JpegBudgetOptions } from '../shared/jpeg-budget.
 export type { JpegBudgetOptions }
 
 const jpeg = /\.jpe?g$/i
+const { version }: { version: string } = JSON.parse(
+  readFileSync(new URL('../package.json', import.meta.resolve('purejsimage')), 'utf8'),
+)
 
 /** Enforce a per-file JPEG limit during Vite production builds. */
 export default function jpegBudget(options: JpegBudgetOptions = {}): Plugin {
   const { compress, maxBytes, minQuality, maxQuality, maxAttempts } = createJpegBudget(options)
   // Rolldown names assets synchronously at emission, before async generateBundle hooks.
   // Keep its source hash and vary the URL with the recipe that determines the output.
-  // Bump this revision when changing the codec or compression steps.
+  // A new core version can write other bytes. Bump the revision when changing the steps here.
   const recipe = createHash('sha256')
-    .update(JSON.stringify(['purejsimage-jpeg-2', maxBytes, minQuality, maxQuality, maxAttempts]))
+    .update(
+      JSON.stringify([
+        'purejsimage-jpeg-2',
+        version,
+        maxBytes,
+        minQuality,
+        maxQuality,
+        maxAttempts,
+      ]),
+    )
     .digest('hex')
     .slice(0, 12)
   return {

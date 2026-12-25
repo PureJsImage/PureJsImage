@@ -56,11 +56,11 @@ test('both Inject buttons reach their Debug nodes in Node-RED', async (t) => {
   const success = received.get('JPEG info')
   assert.ok(success && Buffer.isBuffer(success.payload))
   assert.equal(success.filename, undefined)
-  assert.equal(success.payload.length, 87677)
+  assert.equal(success.payload.length, 87611)
   assert.deepEqual(success.photo, {
     inputBytes: 231879,
     maxBytes: 100000,
-    bytes: 87677,
+    bytes: 87611,
     width: 640,
     height: 395,
     quality: 90,

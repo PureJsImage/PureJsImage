@@ -1,0 +1,21 @@
+{
+  "id": "purejsimage",
+  "version": "1.0.0",
+  "name": "PureJsImage",
+  "description": "The purejsimage command for every user of the container. It inspects, converts and shows images and PDF pages without a network. It needs Node.js 22 or newer in the container.",
+  "documentationURL": "https://github.com/PureJsImage/PureJsImage/blob/main/docs/offline-install.md",
+  "licenseURL": "https://github.com/PureJsImage/PureJsImage/blob/main/LICENSE",
+  "options": {
+    "version": {
+      "type": "string",
+      "default": "0.30.0",
+      "description": "A version of purejsimage on npm. Another version than the default needs integrity."
+    },
+    "integrity": {
+      "type": "string",
+      "default": "",
+      "description": "The hash of that version. npm view purejsimage@VERSION dist.integrity prints it."
+    }
+  },
+  "installsAfter": ["ghcr.io/devcontainers/features/node"]
+}

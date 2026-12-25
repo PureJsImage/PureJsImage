@@ -13,11 +13,13 @@ Try the [sample image](https://purejsimage.com/assets/readme/whole-slide-viewer.
 with the 100 KB limit. Compare the byte counts and save the resized file.
 The example makes no upload requests.
 
-The worker runs `preparePhoto` from [photo.ts](./photo.ts) with PureJsImage 0.22.0.
+The worker runs `preparePhoto` from [photo.ts](./photo.ts) with PureJsImage 0.30.0.
 Changing the file or limit stops the previous worker and removes its preview.
 Use `result.photo` from [usePhoto.ts](./usePhoto.ts) as the processed File in
 your own form. Validate the upload again on the server.
 
 Run `npm run build` to typecheck and build the app.
+Keep the `worker` settings of [vite.config.ts](./vite.config.ts). The build needs them
+because PureJsImage loads parts of its codecs on demand.
 See the [React upload guide](https://purejsimage.com/guides/react-image-upload/)
 for the size limits, worker setup and integration steps.
