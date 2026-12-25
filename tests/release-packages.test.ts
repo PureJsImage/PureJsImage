@@ -13,9 +13,16 @@ const packages = ['purejsimage', '@purejsimage/one', '@purejsimage/two', '@purej
 const tarball = (name: string) => `${name.replace('@', '').replace('/', '-')}-1.0.0.tgz`
 
 // This npm knows no package. It takes all of them for approval except one, which waits already.
+// Inside of `npm run --silent` it gives no reason, unless the call asks for errors.
 const npm = `#!/bin/sh
 case $1 in
-  view) echo 'npm error code E404' >&2; exit 1 ;;
+  view)
+    case "$npm_config_loglevel $*" in
+      *--loglevel=error*) echo 'npm error code E404' >&2 ;;
+      silent*) ;;
+      *) echo 'npm error code E404' >&2 ;;
+    esac
+    exit 1 ;;
   stage)
     echo "\${3##*/}" >>"$NPM_LOG"
     case $3 in *one*) echo 'npm error 409 already staged' >&2; exit 1 ;; esac
@@ -53,7 +60,9 @@ describe.skipIf(process.platform === 'win32')('a release that npm refuses in par
       await write(`${folder}package.json`, JSON.stringify(manifest))
       await write(`.tmp/integrations/${tarball(name)}`, name)
     }
-    const { status, stderr } = run(process.execPath, ['scripts/release-packages.ts', '--stage'])
+    const { status, stderr } = run(process.execPath, ['scripts/release-packages.ts', '--stage'], {
+      npm_config_loglevel: 'silent',
+    })
     expect(status).toBe(1)
     expect(stderr).toContain('npm did not take @purejsimage/one@1.0.0. All others wait')
     expect(await readFile(join(root, 'staged.txt'), 'utf8')).toBe(

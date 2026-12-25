@@ -49,9 +49,9 @@ function contents(tarball: string, folder: string) {
 
 /** The version that npm has as latest, or nothing for a new package. */
 function published(name: string) {
-  const { status, stdout, stderr } = spawnSync('npm', ['view', name, 'version'], {
-    encoding: 'utf8',
-  })
+  // `npm run --silent` also silences this npm, and then its reason is missing.
+  const options = ['view', name, 'version', '--loglevel=error']
+  const { status, stdout, stderr } = spawnSync('npm', options, { encoding: 'utf8' })
   if (status === 0) return stdout.trim()
   if (!stderr.includes('E404')) throw new Error(`npm has no answer for ${name}: ${stderr}`)
   return
