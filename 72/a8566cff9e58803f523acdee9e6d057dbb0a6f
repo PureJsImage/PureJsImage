@@ -1,0 +1,23 @@
+packages/pdf/index.ts
+  s_aa06af2361168f::t_9b816721946d47 50-51
+packages/pdf/test/pdf.ts
+  s_aa06af2361168f::t_81d96e6a4a14db 34,121-144
+packages/shared/look-words.ts
+  s_aa06af2361168f::t_eb3a583f4d6092 20-26,42-43,60-61,63-71,108-109,112-114,117
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "72a8566cff9e58803f523acdee9e6d057dbb0a6f",
+  "prompts": {},
+  "sessions": {
+    "s_aa06af2361168f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "890c9e25-1dd2-43d9-84cc-6d850ad8c09b",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
