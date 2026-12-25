@@ -145,7 +145,8 @@ A large spot color JPEG can be read at a reduced size. The renderer reads the ro
 a compressed gray mask separately. This avoids keeping a second full size picture.
 For pictures above 24 million pixels, draw at most a quarter of the source width
 and height. The upper limit is 160 million pixels. These limits apply to supported
-8-bit images that can be reduced during decoding.
+8-bit images that can be reduced during decoding, such as a color page scanned at 600 dpi
+as JPEG. JPEG 2000 pictures of this size are left out, with a note.
 
 Each draw can use 600 million drawing steps. A step is a small piece of work, such as one pixel of
 a transparent layer. The limit stops a hostile file after several seconds. It lets dense maps through.

@@ -204,3 +204,20 @@ it('draws a JPEG with wrong restart markers like the correct one, with a note', 
   cut.set([255, 0xd0], plain.length - 40)
   await expect(drawn(file(cut))).rejects.toThrow(/JPEG/)
 })
+
+it('takes an object that is listed at the start of the file, but does not exist, for null', async () => {
+  const page = (label: string) =>
+    pageFile('/OC /M BDC 0 0 50 100 re f EMC', `/Properties<</M ${label}>>`, ['<<>>'])
+  const whole = page('5 0 R').toString('latin1')
+  const place = String(whole.indexOf('5 0 obj')).padStart(10, '0')
+  const lost = (at: string) =>
+    Buffer.from(
+      whole.replace('5 0 obj', '9 0 obj').replace(`${place} 00000 n`, `${at} 00000 n`),
+      'latin1',
+    )
+  const { data, notes } = await drawn(lost('0000000000'))
+  expect(data).toEqual((await drawn(page('null'))).data)
+  expect(notes).toEqual([])
+  // A wrong place inside of the file can hide something, so this stays an error.
+  await expect(drawn(lost('0000000020'))).rejects.toThrow('Invalid PDF structure')
+})

@@ -1,4 +1,5 @@
 import { deflateSync } from 'node:zlib'
+import sharp from 'sharp'
 import { expect, it } from 'vitest'
 import { inspectionLimits } from '../src/inspect/limits.ts'
 import { streamObject } from './helpers/pdf.ts'
@@ -73,4 +74,69 @@ it('draws a scan of 25 million bits, and skips a picture that is too large with 
       box: { x: 0, y: 80, width: 20, height: 20 },
     },
   ])
+})
+
+it('draws color JPEGs above 24 million pixels at a quarter of their size or less', async () => {
+  // As large as a color scan of 21 x 29 cm at 500 dpi.
+  const size = { width: 4200, height: 5800 }
+  const flat = (background: string, part = size) =>
+    sharp({ create: { ...part, channels: 3, background } })
+  const right = await flat('#1450c8', { width: 2100, height: 5800 }).png().toBuffer()
+  const both = await flat('#c83214')
+    .composite([{ input: right, left: 2100, top: 0 }])
+    .png({ compressionLevel: 1 })
+    .toBuffer()
+  const page = (jpeg: Buffer, space: string) =>
+    pageFile('q 100 0 0 100 0 0 cm /X Do Q', '/XObject<</X 5 0 R>>', [
+      streamObject(
+        `/Subtype/Image/Width 4200/Height 5800/BitsPerComponent 8/ColorSpace/${space}/Filter/DCTDecode`,
+        jpeg.toString('latin1'),
+      ),
+    ])
+  const rgb = page(await sharp(both).jpeg().toBuffer(), 'DeviceRGB')
+  const near = (value: number, color: number) =>
+    [16, 8, 0].every((bit) => Math.abs(((value >> bit) & 255) - ((color >> bit) & 255)) < 4)
+  for (const width of [100, 700]) {
+    const { at, notes } = await drawn(rgb, { width })
+    expect(notes).toEqual([])
+    expect(near(at(width * 0.2, width * 0.5), 0xc83214)).toBe(true)
+    expect(near(at(width * 0.8, width * 0.5), 0x1450c8)).toBe(true)
+  }
+  const large = 'It has 4200 x 5800 pixels'
+  await expect(drawn(rgb, { width: 1200 })).rejects.toThrow(`${large}. Draw the page at a smaller`)
+  // A JPEG 2000 picture of that size is left out. The rest of the page is drawn.
+  const other = streamObject(
+    '/Subtype/Image/Width 4200/Height 5800/BitsPerComponent 8/ColorSpace/DeviceRGB/Filter/JPXDecode',
+    '',
+  )
+  const mixed = pageFile('0 0 50 100 re f q 40 0 0 40 60 0 cm /X Do Q', '/XObject<</X 5 0 R>>', [
+    other,
+  ])
+  const rest = await drawn(mixed)
+  expect(rest.at(10, 10)).toBe(0)
+  expect(rest.notes).toMatchObject([{ kind: expect.stringContaining(`${large} and is no JPEG`) }])
+})
+
+it('draws a gradient of 255 parts, as drawing programs write them', async () => {
+  const count = 255
+  const step = (i: number) => (i / count).toFixed(5)
+  const parts = Array.from(
+    { length: count },
+    (_, i) => `<</FunctionType 2/Domain[0 1]/N 1/C0[${step(i)}]/C1[${step(i + 1)}]>>`,
+  )
+  const bounds = Array.from({ length: count - 1 }, (_, i) => step(i + 1)).join(' ')
+  const gradient = (whole: string) =>
+    pageFile(
+      '/S sh',
+      `/Shading<</S<</ShadingType 2/ColorSpace/DeviceGray/Coords[0 0 100 0]/Function ${whole}>>>>`,
+    )
+  const many = await drawn(
+    gradient(
+      `<</FunctionType 3/Domain[0 1]/Functions[${parts.join('')}]/Bounds[${bounds}]/Encode[${'0 1 '.repeat(count)}]>>`,
+    ),
+  )
+  const one = await drawn(gradient('<</FunctionType 2/Domain[0 1]/N 1/C0[0]/C1[1]>>'))
+  expect(many.at(90, 50) & 255).toBeGreaterThan(220)
+  for (let i = 0; i < one.data.length; i++)
+    expect(Math.abs(Number(many.data[i]) - Number(one.data[i]))).toBeLessThan(2)
 })

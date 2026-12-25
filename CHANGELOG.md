@@ -73,6 +73,9 @@ All notable changes to PureJsImage are documented in this file.
 - A damaged color profile or damaged compressed data in a PDF no longer stops the page. The rest is drawn, and
   a [note](docs/draw-pdf-pages.md#check-what-changed) names the place.
 - JPEG pictures in PDFs now draw when their restart markers have wrong numbers or when rows repeat after the last one.
+- PDF pages draw color JPEGs above 24 million pixels, such as a page scanned at 600 dpi, at up to a quarter of the width and
+  height of the picture. Before, the error blamed the file.
+- PDF pages draw gradients of more than 32 parts, and pages that name an object that the file does not have.
 - Open TIFF scans with both 8-bit and 1-bit pages. `inspect` lists page sizes. Repeated conversions of the same
   TIFF File or Blob can reuse its page directories.
 - Show RGB or CMYK when a TIFF has one extra sample without an alpha tag. The report says which sample was left out.

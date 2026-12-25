@@ -192,7 +192,11 @@ export async function loadPicture(
       const pixels = await averageRows(file, fig, w, h, edges, room)
       return { pixels, width: w, height: h, alpha: undefined, stencil, back, smooth }
     }
-    if (inks?.channels !== 1) bad()
+    // Only a JPEG can be reduced while it is read.
+    if (!inks)
+      throw unsupportedOperation(
+        `It has ${width} x ${height} pixels and is no JPEG, so it cannot be reduced while it is read.`,
+      )
     const scale = ratio >= 8 ? 8 : 4
     bound(Math.ceil(width / scale) * Math.ceil(height / scale) * 3 <= room.left)
     if (large) file.budget.charge(width * height)

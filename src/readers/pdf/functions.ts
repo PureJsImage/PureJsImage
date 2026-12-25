@@ -126,7 +126,8 @@ export async function tintFunction(
   inputs: number,
   outputs: number,
 ): Promise<Tint> {
-  const room = { bytes: 8 << 20, nodes: 128 }
+  // Drawing programs write a smooth gradient as 255 parts.
+  const room = { bytes: 8 << 20, nodes: 1200 }
   async function load(v: Value, channels: number, depth: number): Promise<Tint> {
     bound(depth <= 12 && --room.nodes >= 0)
     const s = stream(v)
@@ -154,7 +155,7 @@ export async function tintFunction(
     else {
       const parts = file.get(d.get('Functions'))
       if (!Array.isArray(parts) || !parts.length) bad()
-      bound(parts.length <= 32)
+      bound(parts.length <= 1024)
       const bounds = [
         Number(domain[0]),
         ...file.nums(d.get('Bounds'), parts.length - 1),
@@ -170,7 +171,11 @@ export async function tintFunction(
       evaluate = (x, out) => {
         const t = Number(x[0])
         let i = 0
-        while (i + 1 < children.length && t >= Number(bounds[i + 1])) i++
+        for (let end = children.length - 1; i < end; ) {
+          const middle = (i + end + 1) >> 1
+          if (t >= Number(bounds[middle])) i = middle
+          else end = middle - 1
+        }
         const lo = Number(bounds[i])
         arg[0] = interpolate(
           (t - lo) / (Number(bounds[i + 1]) - lo),

@@ -275,6 +275,9 @@ export class File {
       if (!(error instanceof ImageError) || error.code !== 'INVALID_INPUT' || this.rebuilt)
         throw error
       const place = this.search().get(ref)
+      // Some programs list deleted objects at the start of the file. ISO 32000-1, 7.3.10: a reference
+      // to an object that does not exist is null.
+      if (!place && offset === 0) return null
       if (!place || place.gen !== gen || place.offset === offset) throw error
       this.repaired = true
       l.p = place.offset
@@ -368,7 +371,7 @@ export class File {
   }
   nums(v: Value | undefined, count?: number) {
     const a = this.get(v)
-    if (!Array.isArray(a) || (count !== undefined && a.length !== count) || a.length > 64) bad()
+    if (!Array.isArray(a) || (count === undefined ? a.length > 64 : a.length !== count)) bad()
     return a.map((x) => {
       const n = this.get(x)
       return typeof n === 'number' ? n : bad()
