@@ -235,7 +235,9 @@ function wideLines(lines: readonly Line[], columns: Columns): ReadonlySet<Line> 
       names.length > own.length &&
       names.some((name, j) => /^\p{L}/u.test(name) && names.indexOf(name) < j)
     const next = own.flatMap(({ next, gap }) => (next ? [gap / next.height] : []))
-    const apart = next.length > 0 && Math.min(...next) > Math.min(close, leading) + 0.1
+    // The lines of these headings say more than the ones of the text around them.
+    const least = Math.min(close + 0.1, leading + 0.15)
+    const apart = next.length > 0 && Math.min(...next) > least
     if (again || apart) found.add(line)
   }
   return found
