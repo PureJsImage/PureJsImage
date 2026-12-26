@@ -1,0 +1,23 @@
+tests/heif.test.ts
+  s_d4ca00bc3d30aa::t_d18d985d302202 2427-2541
+src/codecs/heif-uncompressed.ts
+  s_d4ca00bc3d30aa::t_bea1034794b9e6 92-93,100,108,110-112,189-194,206-207,215-216,221,232,288,291-293,300,305,360,377,386-391,393,395,400-404,409,418,428-429,436,445,450,456,462,475-487,489,512,514,534,587-598,600-621
+CHANGELOG.md
+  s_d4ca00bc3d30aa::t_b5298910f1cf65 59-61
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "fb4a81ea6a0bbfbd907de0d376eeb91ddc3c9e3c",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
