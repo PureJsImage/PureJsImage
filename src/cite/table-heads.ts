@@ -157,7 +157,8 @@ export function areTied(
   x: number,
 ) {
   const { columns, look } = table
-  if (headings.some(({ words }) => words.length > mostHeading)) return false
+  if (headings.some(({ words, text }) => words.length > mostHeading || /^[•●▪■◦‣]/u.test(text)))
+    return false
   const column = table.columnAt(x)
   const named = columns.filter((_, i) => heads.some((line) => table.cellIn(line, i))).length
   const last = first + heads.length - 1

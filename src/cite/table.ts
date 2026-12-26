@@ -10,6 +10,7 @@ import { entryOf } from './entries.ts'
 import { formAt } from './form.ts'
 import { gridAt } from './grid.ts'
 import { headingsOver } from './headings.ts'
+import { listAt } from './list.ts'
 import type { Grid } from './paper.ts'
 import { Table } from './rows.ts'
 import type { Plane, Rules } from './rules.ts'
@@ -81,8 +82,9 @@ export function tableAt(look: Look, place: Area): TableParts | undefined {
   const isLetter = table?.headings.every(({ text }) => /^\p{L}$/u.test(text)) ?? true
   const entry = isLetter || table?.guess ? entryOf(look, place) : undefined
   if (entry && (entry.title || !table?.headings.length || table.guess)) return entry
+  const list = table?.marked ? undefined : listAt(look, place)
   const isEmpty = !table?.label.length && !table?.headings.length
-  return (isEmpty ? formAt(look, place) : undefined) ?? table ?? entryAt(look, place)
+  return list ?? (isEmpty ? formAt(look, place) : undefined) ?? table ?? entryAt(look, place)
 }
 
 /** The same for a table that has lines between its rows and none between its columns. */
@@ -188,6 +190,8 @@ function isTable({ label, headings, guess }: Parts, { lines, at, zone, look }: T
 interface Parts extends TableParts {
   /** Set when nothing marks the headings. */
   readonly guess: boolean
+  /** Set when the letters of the headings or a line below them mark them. */
+  readonly marked: boolean
 }
 
 function partsOf(table: Table, place: Area): Parts {
@@ -327,6 +331,7 @@ function partsOf(table: Table, place: Area): Parts {
     others: [...columns, ...rows],
     notes,
     guess: heads.guess,
+    marked: headings.length > 0 && (table.stands(body - 1) || table.ruleBelow(body - 1)),
   }
 }
 
