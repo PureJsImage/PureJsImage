@@ -4,6 +4,11 @@ All notable changes to PureJsImage are documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- `inspect` lists commands for the file in `can`. In JavaScript it gives the arguments for each call.
+- `run --request` reports a region's mean ratio or NDVI, valid count and unit. A peak can name the nearest channel by position.
+
 ### Changed
 
 - The [roadmap](ROADMAP.md) now collects open work and links to the original plans and measurements.

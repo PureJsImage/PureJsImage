@@ -16,6 +16,7 @@ import { dryRunMeasurement, executeMeasurement } from './graph.ts'
 import { identifyResources } from './identify.ts'
 import { inspectDocument } from './inspect.ts'
 import type { MeasurementArrays, MeasurementInspection, MeasurementPlan } from './model.ts'
+import { type Question, resolveQuestion } from './question.ts'
 import {
   type MeasurementRequest,
   maxSubsetBytes,
@@ -73,7 +74,7 @@ export interface MeasurementResult extends MeasurementArrays {
 
 export interface MeasurementSession {
   readonly inspection: MeasurementInspection
-  plan(request: MeasurementRequest, options?: AbortOptions): Promise<MeasurementPlan>
+  plan(request: Question, options?: AbortOptions): Promise<MeasurementPlan>
   /** Rebind a serialized job. Recompute and check all selections against this source. */
   run(job: unknown, options?: MeasurementRunOptions): Promise<MeasurementResult>
   close(): Promise<void>
@@ -251,7 +252,12 @@ export async function openMeasurement(
     async plan(value, options = {}) {
       check()
       const abort = signalOnly(options)
-      const { prepared, identity } = initial.prepare(parseMeasurementRequest(value))
+      const { prepared, identity } = initial.prepare(
+        resolveQuestion(
+          value,
+          'dataset' in initial ? (initial.dataset?.descriptor.axes ?? []) : [],
+        ),
+      )
       return dryRunMeasurement(prepared, identity, abort)
     },
     async run(value, options = {}) {

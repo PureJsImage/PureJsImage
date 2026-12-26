@@ -22,6 +22,19 @@ Use Node.js 26 and [install PureJsImage](/cli/#install-from-npm) in an empty dir
 
 Download [index.ts](/measurements/v1/index.ts), [check.ts](/measurements/v1/check.ts), [raman.wdf](/measurements/v1/raman.wdf), [bcf-map.bcf](/measurements/v1/bcf-map.bcf), [sentinel.zip](/measurements/v1/sentinel.zip) and the [Raman](/measurements/v1/raman.json), [EDS](/measurements/v1/eds.json) and [NDVI](/measurements/v1/ndvi.json) requests. Put all eight files in the same directory as your local installation.
 
+For a quick result, run the request directly. This option needs a version after 0.31.0.
+
+```sh
+npx purejsimage inspect raman.wdf
+npx purejsimage run --reader wdf --input raman.wdf --request raman.json
+```
+
+The control gives `answer.mean` of 3 across four valid positions. Its unit is `"1"` because the counts cancel. The mean uses one ratio per valid position in `roi`. Check `answer.invalid` and `warnings`. If no position is valid the mean is `null`. The first ten positions appear in `rows`, with invalid values shown as `null`.
+
+You can also pass quoted JSON to `--request`. The `can` list gives a starting request for this file. Choose your own peaks and backgrounds before removing `--example`. Use `npx purejsimage run --help` for the fields. To save all values and check the result later, use `plan` and `run --plan`.
+
+To check all three examples with the supplied script, run these commands.
+
 ```sh
 unzip -q sentinel.zip -d optical
 node check.ts raman.wdf bcf-map.bcf optical
@@ -32,7 +45,7 @@ The three summaries report four valid Raman ratios, six valid EDS ratios and fou
 The [portable example](/measurements/v1/index.ts) follows these steps with `purejsimage/analysis/measurements`.
 
 1. Call `openMeasurement(input, options)`. Check `session.inspection.operations`, axes, units, warnings and missing companions. For a WDF in a browser, use `{ kind: 'wdf', source: new BlobSource(file) }` with `BlobSource` from `purejsimage/browser`. For local paths, import `openMeasurementFile` from `purejsimage/analysis/measurements/node` in Node.js.
-2. Use `parseMeasurementRequest(value)` to validate JSON. Run `await session.plan(request)` and review the selection, costs and limits. The saved plan has no private path. It describes a calculation and can run against a different compatible source. Supply the original for an identity check.
+2. Use `parseMeasurementRequest(value)` to validate JSON with exact windows. For a peak given as `{ nearest: position }`, pass the request directly to `session.plan` so it can check the axis. Run `await session.plan(request)` and review the selection, costs and limits. The saved plan has no private path. It describes a calculation and can run against a different compatible source. Supply the original for an identity check.
 3. Call `await session.run(plan)`. It checks full input content before and after the numerical work. To include native samples, explicitly pass `{ embedSubset: true }`.
 4. Use `await createMeasurementBundle(result)` to get the files. Keep the full directory including the completion receipt. Save through the [CLI](/cli/) or the Node adapter. Close the session in a `finally` block.
 5. Call `await verifyMeasurement(files, { mode: 'subset' })` for an embedded result. Check `verified` and `firstDifference`. Compare with an acquisition in a separate session using `{ mode: 'original', source: session }`. Integrity alone only checks the saved artifact.

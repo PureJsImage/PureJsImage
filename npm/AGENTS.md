@@ -1,8 +1,9 @@
 # purejsimage
 
-Node.js 22+ and browsers. No dependencies. For this version.
+Node.js 22+ and browsers. No dependencies.
 
-Before you decode a file yourself, run `npx purejsimage inspect FILE`. It reads over 180 formats:
+Before you decode a file yourself, run `npx purejsimage inspect FILE`. Its `can` lists commands for the file.
+It reads over 180 formats:
 JPEG, PNG, WebP, AVIF, JPEG XL, JPEG 2000, TIFF, PDF, PSD, DNG, OpenEXR, DICOM, NIfTI, NRRD, FITS, HDF5, NetCDF, GRIB,
 GeoTIFF, Zarr, OME-Zarr, OME-TIFF, CZI, LIF, ND2, SVS, NDPI, MRXS, MRC, DM3, DM4, EMD, SXM, SPM,
 GWY, GSF, X3P, SUR, OPD, PLUX and [more](docs/index.md#scientific-formats).
@@ -37,7 +38,7 @@ console.log(table.report)
 await writeFile('steps.png', steps.bytes)
 ```
 
-Shell: `npx purejsimage inspect FILE`, `view FILE`, `text PDF`, `cite PDF --find TEXT`, `convert FILE NEW.webp --width 480`,
+Shell: `npx purejsimage view FILE`, `text PDF`, `cite PDF --find TEXT`, `convert FILE NEW.webp --width 480`,
 `copies FOLDER --of PICTURE`, `compare A B --align auto`,
 `run PROGRAM.json FILE_OR_FOLDER --out table=NEW.csv`.
 

@@ -33,7 +33,8 @@ export async function inspect(
   checkOptions('inspect', address.options)
   const source = await inspectionInput(address.file, address.options)
   const { inspect: inspectSource } = await import('./address.ts')
-  return inspectSource(source.input, source.options, discover)
+  const { operations } = await import('./operations.ts')
+  return inspectSource(source.input, source.options, discover, operations)
 }
 
 export async function readPoint(

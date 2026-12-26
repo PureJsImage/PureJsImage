@@ -13,13 +13,15 @@ export async function inspect(
   input: ImageInput,
   options: SelectionOptions,
   discover: Discover,
+  operations?: typeof import('./operations.ts').operations,
 ): Promise<Inspection> {
   try {
     return await withInput(
       input,
       options,
       async (session) => {
-        const { inspection, opened } = session
+        const { opened } = session
+        let inspection = session.inspection
         const { channel, at, axes, component, frame, level } = options
         if (
           channel === undefined &&
@@ -29,6 +31,8 @@ export async function inspect(
           component === undefined &&
           frame === undefined
         ) {
+          const can = await operations?.(session, options)
+          if (can?.length) inspection = { ...inspection, can }
           if (inspection.message || inspection.next?.[0] !== 'preview') return inspection
           const file =
             options.dataset === undefined ? 'file' : `{ file, dataset: ${options.dataset} }`
@@ -81,7 +85,25 @@ export async function inspect(
       true,
     )
   } catch (error) {
-    if (error instanceof InspectionError) return error.inspection
+    if (error instanceof InspectionError) {
+      const report = error.inspection
+      if (
+        operations &&
+        report.code === 'MISSING_COMPANION' &&
+        report.reader?.id === 'purejsimage/envi'
+      )
+        return {
+          ...report,
+          can: [
+            {
+              name: 'peak-ratio',
+              about: 'Measure corrected A/B ratios.',
+              reason: report.message ?? 'Supply the ENVI header and samples together.',
+            },
+          ],
+        }
+      return report
+    }
     throw error
   }
 }

@@ -1,0 +1,190 @@
+import type { MeasurementRequest } from '../analysis/measurements/request.ts'
+import type { MeasurementInput } from '../analysis/measurements/session.ts'
+import type { Program } from '../programs/types.ts'
+import type { Session } from './inspect.ts'
+import type { SelectionOptions } from './selection.ts'
+import type { Inspection, InspectionOptions } from './types.ts'
+
+type Choice = Pick<SelectionOptions, 'dataset' | 'reader' | 'frame' | 'at' | 'channel' | 'page'>
+export type Operation = { readonly about: string } & (
+  | { readonly name: 'statistics' | 'project'; readonly program: Program }
+  | { readonly name: 'view'; readonly options: Choice & { readonly maxEdge?: number } }
+  | { readonly name: 'extract'; readonly options: Choice & Pick<SelectionOptions, 'region'> }
+  | {
+      readonly name: 'point'
+      readonly options: Choice & { readonly x: number; readonly y: number }
+    }
+  | { readonly name: 'text'; readonly options: { readonly page: number } }
+  | {
+      readonly name: 'cite'
+      readonly options: {
+        readonly page: number
+        readonly region: NonNullable<SelectionOptions['region']>
+      }
+    }
+  | {
+      readonly name: MeasurementRequest['operation']
+      readonly reader: MeasurementInput['kind']
+      readonly example?: true
+      readonly request: MeasurementRequest
+    }
+  | {
+      readonly name: 'view' | 'text' | 'cite' | MeasurementRequest['operation']
+      readonly reason: string
+    }
+)
+
+function documentPages(
+  { pages }: NonNullable<Inspection['pdf']>,
+  datasetPage?: number,
+): Operation[] {
+  const first =
+    datasetPage === undefined
+      ? pages.find((p) => !p.unsupported)
+      : pages.find((p) => p.page === datasetPage)
+  if (!first || first.unsupported)
+    return [{ name: 'view', about: 'Draw a page.', reason: 'Choose a readable page with --page.' }]
+  const { page } = first
+  const words =
+    datasetPage === undefined
+      ? pages.find((p) => !p.unsupported && (p.text || p.hiddenText))
+      : first
+  const scale = first.scan ? first.scale : 256 / Math.max(first.width, first.height)
+  const width = Math.max(1, Math.min(256, Math.floor(first.width * scale)))
+  const height = Math.max(1, Math.min(256, Math.floor(first.height * scale)))
+  return [
+    { name: 'view', about: 'Draw the whole page.', options: { page } },
+    words && (words.text || words.hiddenText)
+      ? {
+          name: 'text',
+          about: 'Read stored words and their positions.',
+          options: { page: words.page },
+        }
+      : {
+          name: 'text',
+          about: 'Read stored words.',
+          reason: 'No stored words were found. Use OCR on the page picture.',
+        },
+    {
+      name: 'cite',
+      about: 'Save proof of a place. For a value, use --find "VALUE" in place of --region.',
+      options: { page, region: { x: 0, y: 0, width, height } },
+    },
+  ]
+}
+
+/** Give calls with no file names. Only the command line knows the path to print. */
+export async function operations(
+  { inspection: report, opened }: Session,
+  options: InspectionOptions,
+): Promise<Operation[]> {
+  if (report.status !== 'open') return []
+  const { datasets, datasetCount, pdf, layers, next } = report
+  const list: Operation[] = []
+  if (pdf) {
+    list.push(
+      ...documentPages(
+        pdf,
+        options.page ?? (options.dataset === undefined ? undefined : datasets[0]?.pdf?.page),
+      ),
+    )
+    if (options.dataset === undefined) return list
+  }
+  if (opened.kind === 'native') {
+    const id = opened.document.reader.id
+    if (
+      id === 'purejsimage/wdf' ||
+      id === 'purejsimage/envi' ||
+      id === 'purejsimage/bcf' ||
+      id === 'purejsimage/geo/sentinel2'
+    ) {
+      const { measurement } = await import('./measurement.ts')
+      const entry = measurement(opened.document, report, options.dataset)
+      if (entry) list.push(entry)
+    }
+  }
+  const layer = layers?.items.find(
+    (item) =>
+      item.dataset !== undefined &&
+      datasets.some((d) => d.index === item.dataset && d.operations.includes('preview')),
+  )
+  const map =
+    opened.kind === 'native' && opened.document.reader.id === 'purejsimage/bcf'
+      ? datasets.find(
+          (d) => d.axes.some((a) => a.id === 'energy') && d.operations.includes('preview'),
+        )
+      : undefined
+  const selected =
+    options.dataset ??
+    map?.index ??
+    layer?.dataset ??
+    datasets.find((d) => d.role === 'main' && d.operations.includes('preview'))?.index
+  const dataset =
+    selected === undefined
+      ? datasets.find((d) => d.operations.includes('preview'))
+      : datasets.find((d) => d.index === selected)
+  if (!dataset?.operations.includes('preview') || (!next && !pdf)) {
+    if (!list.length && report.message)
+      list.push({
+        name: 'view',
+        about: 'Show the image.',
+        reason: 'Choose a readable plane within the limits shown by inspect.',
+      })
+    return list
+  }
+  const { index, plane, axes, width, height } = dataset
+  const extra = axes.filter((axis) => axis.length > 1 && !plane?.includes(axis.id))
+  const choice: Choice = {
+    ...(options.reader ? { reader: options.reader } : {}),
+    ...(datasetCount > 1 || options.dataset !== undefined ? { dataset: index } : {}),
+    ...(report.image && (dataset.frames ?? 1) > 1 ? { frame: 0 } : {}),
+    ...(extra.length ? { at: Object.fromEntries(extra.map((axis) => [axis.id, 0])) } : {}),
+  }
+  const about =
+    layer?.dataset === index
+      ? `Show layer ${layer.index}.`
+      : choice.frame === 0
+        ? 'Show the first frame.'
+        : 'Show the image.'
+  // A tiny plane needs few tokens even when the viewer enlarges it.
+  const small = width && height && Math.max(width, height) <= 128 && !report.image
+  list.push({ name: 'view', about, options: small ? { ...choice, maxEdge: 256 } : choice })
+  const program: Program = {
+    version: 1,
+    ...(Object.keys(choice).length ? { open: choice } : {}),
+    steps: [{ statistics: {} }],
+  }
+  list.push({ name: 'statistics', about: 'Range and mean.', program })
+  const depth = extra.find((axis) => axis.id === 'z')
+  if (depth && dataset.components?.length === 1) {
+    list.push({
+      name: 'project',
+      about: `Measure the maximum projection of ${depth.length} depth planes.`,
+      program: {
+        version: 1,
+        open: { ...choice, at: { ...choice.at, z: 'all' } },
+        steps: [{ project: { axis: 'z', method: 'maximum' } }, { statistics: {} }],
+      },
+    })
+  }
+  if (dataset.operations.includes('point') && width && height)
+    list.push({
+      name: 'point',
+      about: 'Read the center sample.',
+      options: { ...choice, x: Math.floor(width / 2), y: Math.floor(height / 2) },
+    })
+  if (dataset.operations.includes('extract') && width && height) {
+    const region =
+      width * height > 1024 * 1024
+        ? { x: 0, y: 0, width: Math.min(width, 512), height: Math.min(height, 512) }
+        : undefined
+    list.push({
+      name: 'extract',
+      about: region
+        ? 'Save samples from the upper left as a NumPy array.'
+        : 'Save the samples as a NumPy array.',
+      options: region ? { ...choice, region } : choice,
+    })
+  }
+  return list.slice(0, 6)
+}

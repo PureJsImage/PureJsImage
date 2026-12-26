@@ -2,6 +2,28 @@
 
 Milestones 10 to 12 shipped in 0.29.0. The [roadmap](../ROADMAP.md#integrations) lists the separate Lab Viewer check.
 
+## Quick Answer
+
+Run `npx purejsimage inspect FILE` and look at `can`. It lists up to six commands for the file or gives a reason an operation cannot run. This field needs a version after 0.31.0.
+
+For example, a PDF with stored words offers `text`. A scan without words suggests OCR. A folder offers `scan` and `copies`. On a calibrated map, replace the four example windows before you use a [peak ratio](measurement-raman.md). Run `npx purejsimage blocks NAME` for the parameters of an image step or `npx purejsimage run --help` for measurements.
+
+The CLI quotes local paths for a POSIX shell. It uses `INPUT` for URLs. The existing `next` examples still use `INPUT`, and each dataset still lists its own `operations`. Use a new file name if `samples.npy` already exists.
+
+In Node.js and browsers, `inspect(file)` gives you arguments you can use directly. This keeps paths out of `can` and lets you reuse the same bytes. Check for `reason` before using an entry. Pass its `options` to `openView`, `readPoint` or `extract`, its `program` to `run`, or its edited `request` to a measurement session. For example, with `inspect` and `run` imported from `purejsimage`, you can read the first row like this.
+
+```ts
+const { can } = await inspect(file)
+for (const entry of can ?? []) {
+  if (entry.name === 'statistics') {
+    const table = await run(file, entry.program).table()
+    console.log(table.row(0))
+  }
+}
+```
+
+## Project history
+
 Milestones 10, 11 and 12 build on [registered scientific measurements](registered-scientific-measurements.md).
 The goal is to open an unfamiliar file, explain what can be read, make a preview
 and reproduce an exact native selection from JavaScript or the CLI. A missing
