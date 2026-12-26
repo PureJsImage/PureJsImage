@@ -1,0 +1,211 @@
+import { inverse, type Matrix, point } from '../locate/fit.ts'
+import { type Lined, lineUp, stranger, type View } from './pair.ts'
+import type { Box, Place } from './places.ts'
+
+/** A part of the picture that changed, in pixels of each picture. */
+export interface Change {
+  readonly old: Box
+  readonly new: Box
+  /** `color` when only the color changed there. */
+  readonly kind: 'detail' | 'color'
+  /** How clear the change is. Compression and scaling stay below 2. */
+  readonly strength: number
+}
+
+/** How the new picture differs from the old one as a whole, while it shows the same thing. */
+export interface Remarks {
+  /** Pixels of the new picture for one pixel of the old one. Left out when it is 1. */
+  scale?: number
+  /** The share of the old picture that the new one still shows. */
+  cut?: number
+  /** The new picture shows this many times the area of the old one. */
+  wider?: number
+  /** Mean change of the brightness, from -255 to 255. */
+  brighter?: number
+  mirrored?: true
+  /** Degrees clockwise. */
+  turned?: number
+}
+
+export interface Judgement {
+  readonly verdict: 'same' | 'edited' | 'other' | 'unclear'
+  readonly reason?: string
+  readonly remarks: Remarks
+  readonly changes: readonly Change[]
+  /** Leads from a pixel of the new picture to one of the old picture. */
+  readonly matrix?: Matrix
+  /** Both sides of the size at which the pictures were compared. */
+  readonly at?: readonly [number, number]
+}
+
+/** A change is certain from here on, for a place that has nothing in common and for any other one. */
+const [certainUnlike, certain] = [3.2, 4.2]
+/** Below this a difference counts as noise from compression and scaling. */
+const doubtful = 2.8
+
+const round = (v: number, by = 100) => Math.round(v * by) / by
+
+function boxIn(m: Matrix, [x, y, width, height]: Box, [w, h]: readonly [number, number]): Box {
+  const ends = [point(m, x, y), point(m, x + width, y), point(m, x, y + height)]
+  ends.push(point(m, x + width, y + height))
+  const left = Math.max(0, Math.floor(Math.min(...ends.map((p) => p.x)) + 0.01))
+  const top = Math.max(0, Math.floor(Math.min(...ends.map((p) => p.y)) + 0.01))
+  const right = Math.min(w, Math.ceil(Math.max(...ends.map((p) => p.x)) - 0.01))
+  const bottom = Math.min(h, Math.ceil(Math.max(...ends.map((p) => p.y)) - 0.01))
+  return [left, top, Math.max(1, right - left), Math.max(1, bottom - top)]
+}
+
+/** The part of a rectangle that lies inside another picture. */
+function shareInside(m: Matrix, from: View, to: View) {
+  const steps = 64
+  let hits = 0
+  for (let j = 0; j < steps; j++)
+    for (let i = 0; i < steps; i++) {
+      const { x, y } = point(m, ((i + 0.5) * from.width) / steps, ((j + 0.5) * from.height) / steps)
+      if (x >= 0 && y >= 0 && x <= to.width && y <= to.height) hits++
+    }
+  return hits / steps ** 2
+}
+
+const isCertain = ({ peak, unlike, cells }: Place) =>
+  peak >= certain || (peak >= certainUnlike && unlike >= 0.6 && cells >= 6)
+
+/** Says what happened to a picture between two versions. */
+export async function comparePictures(old: View, next: View): Promise<Judgement> {
+  return judge(old, next, await lineUp(old, next))
+}
+
+export function judge(old: View, next: View, lined: Lined): Judgement {
+  const { grid, source, oldGrid, alike, known: found, on } = lined
+  if (!on)
+    return alike < stranger
+      ? { verdict: 'other', remarks: {}, changes: [] }
+      : {
+          verdict: 'unclear',
+          reason: 'The pictures have too little in common to say more. Look at both.',
+          remarks: {},
+          changes: [],
+        }
+  const { fit, cells, result } = on
+  // From the grid to each picture at its own size.
+  const [small, large] = oldGrid ? [old, next] : [next, old]
+  const toSmall: Matrix = {
+    a: small.width / grid.width,
+    b: 0,
+    c: 0,
+    d: small.height / grid.height,
+    tx: 0,
+    ty: 0,
+  }
+  const [rx, ry] = [large.width / source.width, large.height / source.height]
+  const { a, b, c, d, tx, ty } = fit.matrix
+  const toLarge: Matrix = { a: a * rx, b: b * rx, c: c * ry, d: d * ry, tx: tx * rx, ty: ty * ry }
+  const [toOld, toNew] = oldGrid ? [toSmall, toLarge] : [toLarge, toSmall]
+  const back = inverse(toNew)
+  const matrix: Matrix = {
+    a: toOld.a * back.a + toOld.b * back.c,
+    b: toOld.a * back.b + toOld.b * back.d,
+    c: toOld.c * back.a + toOld.d * back.c,
+    d: toOld.c * back.b + toOld.d * back.d,
+    tx: toOld.a * back.tx + toOld.b * back.ty + toOld.tx,
+    ty: toOld.c * back.tx + toOld.d * back.ty + toOld.ty,
+  }
+  const at = [grid.width, grid.height] as const
+  const { places, noise, changed, elsewhere } = result
+  const { miss } = fit
+  const facts = { remarks: {}, changes: [], matrix, at }
+  if (miss > 0.5 && (changed > 0.35 || noise[0] > 4)) {
+    // Every part differs. Two photos of one series can still lie on each other.
+    return found || alike < 0.75
+      ? { ...facts, verdict: 'other' }
+      : {
+          verdict: 'unclear',
+          reason: 'The pictures have similar shapes but no detail in common. Look at both.',
+          remarks: {},
+          changes: [],
+        }
+  }
+  const remarks: Remarks = {}
+  const mirrored = matrix.a * matrix.d - matrix.b * matrix.c < 0
+  const angle = (Math.atan2(matrix.c, mirrored ? -matrix.a : matrix.a) * 180) / Math.PI
+  const quarter = Math.round(angle / 90) * 90
+  const slant = angle - quarter
+  if (mirrored) remarks.mirrored = true
+  if (quarter % 360) remarks.turned = ((-quarter % 360) + 360) % 360
+  const zoom = 1 / Math.sqrt(Math.abs(matrix.a * matrix.d - matrix.b * matrix.c))
+  if (Math.abs(zoom - 1) > 0.005) remarks.scale = round(zoom, 1000)
+  const kept = shareInside(inverse(matrix), old, next)
+  const shown = shareInside(matrix, next, old)
+  if (kept < 0.985) remarks.cut = round(kept)
+  if (shown < 0.985) remarks.wider = round(1 / shown)
+  const brighter = oldGrid ? -cells.brighter : cells.brighter
+  if (Math.abs(brighter) >= 3) remarks.brighter = Math.round(brighter)
+  const known = { ...facts, remarks }
+  const said = places.filter(isCertain)
+  const loud = Math.max(...noise)
+  const noisy = (loud > 1.6 && (miss > 0.1 || elsewhere > 0.005)) || miss > 0.3
+  const slanted = Math.abs(slant) > 0.08
+  // In a pair with much noise a real change stands out less.
+  const clear = ({ peak, unlike, color }: Place) => {
+    const usual = noise[color ? 1 : 0]
+    return peak * Math.sqrt(usual) * (usual > 1.1 && unlike >= 0.3 ? 1.2 : 1)
+  }
+  const listed = (from: number, most: number) =>
+    places
+      .filter((place) => clear(place) >= from)
+      .slice(0, most)
+      .map(
+        (place): Change => ({
+          old: boxIn(toOld, place.box, [old.width, old.height]),
+          new: boxIn(toNew, place.box, [next.width, next.height]),
+          kind: place.color ? 'color' : 'detail',
+          strength: round(place.peak, 10),
+        }),
+      )
+  if (slanted && (noisy || said.length))
+    return {
+      ...known,
+      verdict: 'unclear',
+      reason: `The new picture is turned by ${round(Math.abs(slant), 10)} degrees. It may be another photo or scan of the same thing.`,
+      changes: listed(doubtful, 5),
+    }
+  if (noisy && (said.length > 5 || loud > 2.5 || elsewhere > 0.1))
+    return {
+      ...known,
+      verdict: 'unclear',
+      reason:
+        'The pictures differ a little in many places. Coarse scaling does this, and so does a second photo of the same thing.',
+      changes: listed(doubtful, 5),
+    }
+  if (said.length) return { ...known, verdict: 'edited', changes: listed(doubtful, 100) }
+  if (kept < 0.6)
+    return { ...known, verdict: 'edited', reason: 'Only a part of the old picture is left.' }
+  if (shown < 0.6)
+    return {
+      ...known,
+      verdict: 'edited',
+      reason: 'The new picture shows much more than the old one.',
+    }
+  if (Math.abs(brighter) > 48)
+    return {
+      ...known,
+      verdict: 'edited',
+      reason: `The whole picture is much ${brighter > 0 ? 'brighter' : 'darker'}.`,
+    }
+  const weak = listed(doubtful, 5)
+  if (weak.length)
+    return {
+      ...known,
+      verdict: 'unclear',
+      reason: 'A small place looks different. It can be a change or a trace of compression.',
+      changes: weak,
+    }
+  if (noisy)
+    return {
+      ...known,
+      verdict: 'unclear',
+      reason: 'The pictures lie on each other, but fine detail differs everywhere.',
+      changes: listed(2.2, 3),
+    }
+  return { ...known, verdict: 'same' }
+}

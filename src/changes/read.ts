@@ -1,0 +1,114 @@
+import { sourceFacts } from '../codec.ts'
+import { invalidInput } from '../errors.ts'
+import type { FormatPlatform } from '../inspect/formats.ts'
+import { photoGeometry } from '../inspect/geometry.ts'
+import type { Session } from '../inspect/inspect.ts'
+import { pictureAt } from '../inspect/pictures.ts'
+import { previewImage } from '../inspect/preview.ts'
+import { type SelectionOptions, selectedDataset, selectPlane } from '../inspect/selection.ts'
+import { readPixels } from '../pipeline.ts'
+import { orderedPixelBlocks, pixelStorage } from '../pixel.ts'
+import type { View } from './pair.ts'
+import { type Planes, Shrinker } from './planes.ts'
+
+/** A picture of an open file. It is decoded each time it is read. */
+export interface Picture extends View {
+  readonly format: string
+  /** Images in the file. Only the chosen one is read. */
+  readonly frames: number
+}
+
+/** The usual row with transparent pixels, on white paper. */
+function paintBytes(row: Uint8Array, out: Uint8Array) {
+  for (let p = 0, i = 0; i < out.length; p += 4, i += 3) {
+    const cover = row[p + 3] ?? 0
+    const paper = 255 * (255 - cover) + 127
+    out[i] = ((row[p] ?? 0) * cover + paper) / 255
+    out[i + 1] = ((row[p + 1] ?? 0) * cover + paper) / 255
+    out[i + 2] = ((row[p + 2] ?? 0) * cover + paper) / 255
+  }
+}
+
+/** Puts a row of any pixel format on white paper, as red, green and blue from 0 to 255. */
+function paint(row: Uint8Array, channels: number, bytes: number, out: Uint8Array) {
+  const view = new DataView(row.buffer, row.byteOffset, row.length)
+  const sample =
+    bytes === 1
+      ? (p: number) => row[p] ?? 0
+      : bytes === 2
+        ? (p: number) => view.getUint16(p) / 257
+        : (p: number) => view.getFloat32(p) * 255
+  const step = channels * bytes
+  const colors = channels > 2 ? bytes : 0
+  const alpha = channels === 4 ? 3 * bytes : channels === 2 ? bytes : 0
+  for (let p = 0, i = 0; i < out.length; p += step, i += 3) {
+    const cover = alpha ? Math.min(1, sample(p + alpha) / 255) : 1
+    for (let k = 0; k < 3; k++) {
+      const v = 255 + (sample(p + k * colors) - 255) * cover
+      out[i + k] = v < 0 ? 0 : v > 255 ? 255 : v + 0.5
+    }
+  }
+}
+
+function plainRow(row: Uint8Array, channels: number, out: Uint8Array) {
+  if (channels === 3) out.set(row)
+  else for (let x = 0, i = 0; i < out.length; x++, i += 3) out.fill(row[x] ?? 0, i, i + 3)
+}
+
+export async function pictureOf(
+  session: Session,
+  platform: FormatPlatform,
+  options: SelectionOptions = {},
+): Promise<Picture> {
+  const { opened } = session
+  if (session.inspection.pdf && options.dataset === undefined)
+    throw invalidInput('This is a PDF file. Compare it with one other PDF file.')
+  let size: { width: number; height: number }
+  let [reduces, frames] = [false, 1]
+  if (opened.kind === 'image') {
+    const photo = pictureAt(opened, options.dataset)
+    size = photoGeometry(photo.metadata)
+    frames = photo.metadata.frames ?? 1
+    reduces = !!photo.codec[sourceFacts]?.decodesEighth
+  } else {
+    const dataset = await selectedDataset(session, options)
+    const { request } = selectPlane(session, dataset, options)
+    size = request
+  }
+  const { width, height } = size
+
+  async function read(wide: number, high: number): Promise<Planes> {
+    // A JPEG is quicker at a quarter or an eighth of its size. A half saves nothing.
+    const by = reduces ? [8, 4].find((n) => wide * n <= width && high * n <= height) : undefined
+    const edge = Math.max(width, height)
+    const bounds = by
+      ? { width: Math.ceil(width / by), height: Math.ceil(height / by) }
+      : { width: edge, height: edge }
+    const { image } = await previewImage(session, options, platform, bounds)
+    let planes: Planes | undefined
+    await image[readPixels](options, async (blocks, width, height, format) => {
+      const shrinker = new Shrinker(width, height, Math.min(wide, width), Math.min(high, height))
+      const { channels, bytesPerSample } = pixelStorage(format)
+      const length = width * channels * bytesPerSample
+      const rgb = new Uint8Array(3 * width)
+      const plain = bytesPerSample === 1 && (channels === 1 || channels === 3)
+      for await (const block of orderedPixelBlocks(blocks, width, height, format, options.signal)) {
+        try {
+          for (let y = 0; y < block.height; y++) {
+            const row = block.data.subarray(y * block.stride, y * block.stride + length)
+            if (plain) plainRow(row, channels, rgb)
+            else if (bytesPerSample === 1 && channels === 4) paintBytes(row, rgb)
+            else paint(row, channels, bytesPerSample, rgb)
+            shrinker.add(block.y + y, rgb)
+          }
+        } finally {
+          block.release?.()
+        }
+      }
+      planes = shrinker.finish()
+    })
+    if (!planes) throw invalidInput('The decoder returned no pixels.')
+    return planes
+  }
+  return { width, height, format: session.inspection.format ?? 'unknown', frames, read }
+}
