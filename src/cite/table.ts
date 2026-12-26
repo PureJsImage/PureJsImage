@@ -2,10 +2,12 @@ import type { Area } from '../engine/types.ts'
 import { isScale } from './axis.ts'
 import { banded } from './bands.ts'
 import { bottomOf, median, middleX, rightOf, shared, spanOf } from './boxes.ts'
-import { aboutNumbers, type Cell, type Line } from './cells.ts'
+import { aboutNumbers, type Cell, cellOf, type Line } from './cells.ts'
 import { quoted } from './choose.ts'
 import { holds, sides } from './columns.ts'
 import type { Placed } from './direction.ts'
+import { entryOf } from './entries.ts'
+import { formAt } from './form.ts'
 import { gridAt } from './grid.ts'
 import { headingsOver } from './headings.ts'
 import type { Grid } from './paper.ts'
@@ -67,9 +69,19 @@ export interface TableParts {
 
 /** Parts of the table around a place, or nothing when the place is in running text. */
 export function tableAt(look: Look, place: Area): TableParts | undefined {
-  return (
-    gridAt(look, place) ?? bandsAt(look, place) ?? columnsAt(look, place) ?? entryAt(look, place)
-  )
+  const drawn = gridAt(look, place)
+  if (drawn) return drawn
+  const table = columnsAt(look, place)
+  const isClear = !!table?.label.length && table.headings.length > 0 && !table.notes.length
+  const rows = isClear ? undefined : bandsAt(look, place)
+  const isBetter = ({ notes, headings }: TableParts) =>
+    !table || (notes.length <= table.notes.length && headings.length >= table.headings.length)
+  if (rows && isBetter(rows)) return rows
+  // A list of contents has no headings.
+  const entry = !table?.headings.length || table.guess ? entryOf(look, place) : undefined
+  if (entry) return entry
+  const isEmpty = !table?.label.length && !table?.headings.length
+  return (isEmpty ? formAt(look, place) : undefined) ?? table ?? entryAt(look, place)
 }
 
 /** The same for a table that has lines between its rows and none between its columns. */
@@ -306,7 +318,7 @@ function partsOf(table: Table, place: Area): Parts {
   return {
     row: numeric.size ? [...label, ...row] : row,
     rest: own?.cells.filter((cell) => !cell.value && !label.includes(cell)) ?? [],
-    label,
+    label: label.map(withoutSign),
     headings,
     title: title ?? names,
     context,
@@ -316,6 +328,10 @@ function partsOf(table: Table, place: Area): Parts {
     guess: heads.guess,
   }
 }
+
+/** "Bad packets = 12": the sign belongs to neither of them. */
+const withoutSign = (cell: Cell) =>
+  cell.words.length > 1 && cell.words.at(-1)?.text === '=' ? cellOf(cell.words.slice(0, -1)) : cell
 
 /** Not the end of a sentence. */
 const isShort = ({ text, words }: Cell) => words.length < 7 && !/^\p{Ll}|[.,;:]$/u.test(text)

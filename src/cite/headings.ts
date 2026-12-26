@@ -478,10 +478,14 @@ export function headingsOver(
   const leaf = result[column]
   // A heading in the line of the others is not above them, also when its own column is empty.
   const top = Math.min(...result.flatMap((one) => (one ? [one.cell.y] : [])))
-  const isName = ({ cell, reach }: Heading) =>
-    // A line below it over several columns says that it is a wide heading.
-    !(reach && held.filter((span) => holdsX(reach, middleOf(span))).length > 1) &&
-    held.some((span, i) => !numeric.has(i) && shared(span, spanOf(cell)) > 0.5 * cell.width)
+  /** In the middle of a line below it that runs over several columns. */
+  const isWide = ({ cell, reach }: Heading) =>
+    !!reach &&
+    Math.abs(middleX(cell) - middleOf(reach)) < 0.1 * (reach.to - reach.from) &&
+    held.filter((span) => holdsX(reach, middleOf(span))).length > 1
+  const isName = (one: Heading) =>
+    !isWide(one) &&
+    held.some((span, i) => !numeric.has(i) && shared(span, spanOf(one.cell)) > 0.5 * one.cell.width)
   const upper = all.filter(
     (one) => !isName(one) && (!leaves.includes(one) || (left.has(one) && middleY(one.cell) < top)),
   )

@@ -34,22 +34,28 @@ export function headingLines(table: Table): Heads {
   // A single number in thick letters is a value, as in the first entry of a contents page.
   const values = ({ cells }: Line) => cells.filter(({ value }) => value).length
   /** The first lines of a table can be numbers with a line below them, as in "Hours | 1 | 2 | 4". */
-  const standsFirst = (index: number) =>
-    index >= top && lines.slice(top, index + 1).every((_, i) => table.stands(top + i))
+  const standsFirst = (index: number) => {
+    if (index < top || !lines.slice(top, index + 1).every((_, i) => table.stands(top + i)))
+      return false
+    // With lines between the rows too, the first of them is a row like the others.
+    const below = lines.slice(index + 1, index + 9).map((_, i) => table.ruleBelow(index + 1 + i))
+    return below.length > 2 && below.filter((ruled) => ruled).length < 0.2 * below.length
+  }
   let last = -1
   let guess = false
   if (numeric.size) {
     for (let i = at - 1; i >= 0 && last < 0; i--) {
       const line = lines[i]
       if (!line || table.runsAcross(line) || line.cells.some(({ led }) => led)) continue
-      if (countsOn(line, lines[i + 1])) continue
+      if (countsOn(line, lines[i + 1]) || isPair(line)) continue
       const kind = table.kind(line)
       if (kind === 'heading') {
         // Words in a column of numbers can be a remark in a row. A second heading looks like one.
         const words = line.cells.filter(({ value }) => !value).length
+        // In a list of names and values, words such as "Passive" are values too.
         const second =
           !later(i) ||
-          (table.stands(i) && line.cells.length > 1) ||
+          (table.stands(i) && line.cells.length > 1 && table.columns.length > 2) ||
           (!plain && (again(line) || (words > 2 && words === line.cells.length)))
         if (second) last = i
       } else if (kind === 'body' && values(line) > 1 && standsFirst(i)) last = i
@@ -97,6 +103,10 @@ export function headingLines(table: Table): Heads {
   }
   return { lines: lines.slice(first, last + 1), first, guess }
 }
+
+/** Whether a line is a row of a form, as in "Color: | Blue". */
+const isPair = ({ cells: [name, ...others] }: Line) =>
+  others.length === 1 && /\p{L}:$/u.test(name?.text ?? '')
 
 /** Whether the first cells of two lines count the rows, as in "2.1" and "2.2". */
 function countsOn(line: Line, next: Line | undefined) {

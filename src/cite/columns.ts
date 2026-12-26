@@ -152,7 +152,10 @@ export function parted({ y, height, cells }: Line, columns: readonly Span[]): Li
 }
 
 export const holds = (cell: Cell, place: Area) =>
-  middleX(place) >= cell.x - 1 && middleX(place) <= rightOf(cell) + 1 && sameLine(cell, place)
+  middleX(place) >= cell.x - 1 &&
+  middleX(place) <= rightOf(cell) + 1 &&
+  sameLine(cell, place) &&
+  cell.words.some((word) => sameLine(word, place))
 
 /**
  * The part of the page that holds the table of a place when several tables stand beside each other.

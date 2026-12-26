@@ -60,8 +60,12 @@ export function labelOf(
   if (led > 0) return { ...none, cells: ledFrom(table.look, line.cells, led) }
   // In a form, the name of a value ends with a colon, which can stand alone.
   if (near && /[:=]$/u.test(near.text)) {
-    const name = near.words.length === 1 && near.text.length === 1 ? before.at(-2) : undefined
-    return { ...none, cells: [name ? cellOf([...name.words, ...near.words]) : near] }
+    const isSign = near.words.length === 1 && near.text.length === 1
+    const name = isSign ? before.at(-2) : undefined
+    // "Main: | Tx: | 12": a name without a value of its own stands for all values in its line.
+    const group = before.at(isSign ? -3 : -2)
+    const own = name ? cellOf([...name.words, ...near.words]) : near
+    return { ...none, cells: group && /\p{L}:$/u.test(group.text) ? [group, own] : [own] }
   }
   const used = columns.findIndex((_, column) =>
     lines.slice(body).some((one) => table.cellIn(one, column)),
@@ -150,6 +154,10 @@ export function sectionOf(table: Table, label: readonly Cell[], body: number): C
     const [only, ...others] = lines[i]?.cells ?? []
     if (!only || others.length || only.value) continue
     if (only.words.some((word) => wrapped.has(word))) continue
+    // The last line of a cell of the row above.
+    const above = lines[i - 1]?.cells.find(({ x }) => Math.abs(x - only.x) < 2)
+    if (above && only.y - bottomOf(above) < 0.5 * table.look.letters && /^\p{Ll}/u.test(only.text))
+      continue
     if (
       numeric.has(table.columnAt(middleX(only))) &&
       table.kind(lines[i] ?? { y: 0, height: 0, cells: [] }) !== 'other'

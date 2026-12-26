@@ -24,6 +24,18 @@ export function banded(look: Look, place: Area): Look | undefined {
   const [first, last] = [across[0], across.at(-1)]
   if (!first || !last || across.length <= leastBands) return
   const table = { from: first.from, to: first.to }
+  // A short line under a heading joins several columns, which this drawing does not show.
+  const [, second, third = second] = across
+  const joins = look.rules.across.some(
+    ({ at, from, to }) =>
+      at > first.at + 0.5 * look.letters &&
+      at < (third?.at ?? 0) &&
+      !across.some((rule) => Math.abs(rule.at - at) <= 0.5 * look.letters) &&
+      to - from > 3 * look.letters &&
+      from > table.from - look.letters &&
+      to < table.to + look.letters,
+  )
+  if (joins) return
   const bands = across.slice(1).map((rule, i): Band => {
     const top = across[i]?.at ?? rule.at
     const cells = look.lines.flatMap((line) =>
@@ -60,14 +72,14 @@ function rowsAround({ rules, letters, lines }: Look, place: Area): readonly Rule
     Math.abs(a.from - b.from) < letters && Math.abs(a.to - b.to) < letters
   if (!isSame(above, below) || above.to - above.from < 12 * letters) return []
   const same = all.filter((rule) => isSame(rule, above))
-  // Text between two tables is no row.
-  const isRow = (a: Rule, b: Rule) =>
-    !lines.some(
-      (line) =>
-        middleY(line) > a.at &&
-        middleY(line) < b.at &&
-        line.cells.some(({ width, words }) => width > 0.7 * (a.to - a.from) && words.length > 9),
+  // Text or a drawing between two tables is no row.
+  const isRow = (a: Rule, b: Rule) => {
+    const cells = lines.flatMap((line) =>
+      middleY(line) > a.at && middleY(line) < b.at ? line.cells : [],
     )
+    if (cells.length < 2 && b.at - a.at > 4 * letters) return false
+    return !cells.some(({ width, words }) => width > 0.7 * (a.to - a.from) && words.length > 9)
+  }
   const at = same.indexOf(above)
   let [from, to] = [at, at + 1]
   while (from > 0 && isRow(same[from - 1] ?? above, same[from] ?? above)) from--
