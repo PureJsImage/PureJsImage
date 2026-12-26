@@ -110,6 +110,17 @@ export function labelOf(
     const usual = Math.max(...starts.map((text) => starts.filter((one) => one === text).length))
     return cells.filter(hasNumber).length > 0.5 * cells.length && usual > 0.5 * cells.length
   }
+  /** Whether a column has the same words again and again, as "Yes" and "No", beside names that all differ. */
+  const isAnswer = (column: number) => {
+    const valued = lines.slice(body).filter((one) => table.cellIn(one, own)?.value)
+    const textsOf = (at: number) => valued.flatMap((one) => table.cellIn(one, at)?.text ?? [])
+    const [names, answers] = [textsOf(used), textsOf(column)]
+    return (
+      names.length > 2 &&
+      new Set(names).size === names.length &&
+      new Set(answers).size < 0.8 * answers.length
+    )
+  }
   if (!numeric.size) {
     const cells = row
       .filter((cell, i) => {
@@ -141,6 +152,7 @@ export function labelOf(
     }
     const name = namesIn(table, column, body).find(({ rows }) => rows.includes(index))
     if (!name) continue
+    if (column > used && isAnswer(column)) break
     cells.push(name.cell)
     several = name.rows.length > 1
     if (!name.sure) unsure = true
