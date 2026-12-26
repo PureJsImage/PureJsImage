@@ -139,3 +139,23 @@ export function backward({ origin, length }: Side, size: number, first: number |
   const k = first === undefined ? size / length : Math.sign(length)
   return { k, o: -origin * k - (first ?? 0) }
 }
+
+/**
+ * The first cell or sample that the pixels from `low` to `high` mix, and the one after the last.
+ * There are `count` of them, and `first` is the same as above. One more at both ends leaves room for
+ * rounding, and `spare` for more.
+ */
+export function needed(
+  side: Side,
+  count: number,
+  first: number | undefined,
+  [low, high]: readonly [number, number],
+  spare: number,
+) {
+  const { k, o } = backward(side, count, first)
+  const a = (low + 0.5) * k + o - 0.5,
+    b = (high - 0.5) * k + o - 0.5
+  const from = Math.max(0, Math.min(count - 1, Math.floor(Math.min(a, b)) - 1 - spare))
+  const to = Math.max(from + 1, Math.min(count, Math.floor(Math.max(a, b)) + 3 + spare))
+  return { from, to }
+}

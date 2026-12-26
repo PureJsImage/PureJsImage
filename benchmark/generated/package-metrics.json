@@ -187,7 +187,7 @@
   "package": {
     "name": "purejsimage",
     "version": "0.31.0",
-    "unpackedPackageBytes": 23902070,
+    "unpackedPackageBytes": 23938307,
     "productionPackageCount": 1
   },
   "schemaVersion": 3,
@@ -1736,13 +1736,13 @@
         "packageExports": ["purejsimage/convert"],
         "sourceEntries": ["./src/convert/index.ts"]
       },
-      "gzipBytes": 4123,
+      "gzipBytes": 4122,
       "id": "convert",
       "implementation": "package-core",
       "minifiedJsBytes": 9285,
       "name": "Convert API initial chunk",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 3677
+      "brotliBytes": 3678
     },
     {
       "category": "purejsimage-entry",
@@ -1751,13 +1751,13 @@
         "packageExports": ["purejsimage/cite"],
         "sourceEntries": ["./src/cite/index.ts"]
       },
-      "gzipBytes": 18894,
+      "gzipBytes": 18974,
       "id": "cite",
       "implementation": "package-core",
-      "minifiedJsBytes": 46886,
+      "minifiedJsBytes": 47090,
       "name": "Citations of pictures and pages, initial chunk",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 16761
+      "brotliBytes": 16859
     },
     {
       "category": "purejsimage-entry",
@@ -1766,13 +1766,13 @@
         "packageExports": ["purejsimage/command"],
         "sourceEntries": ["./src/command/index.ts"]
       },
-      "gzipBytes": 9641,
+      "gzipBytes": 9640,
       "id": "command",
       "implementation": "package-core",
       "minifiedJsBytes": 25055,
       "name": "Commands for another shell, initial chunk",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 8349
+      "brotliBytes": 8352
     },
     {
       "category": "purejsimage-entry",
@@ -1781,13 +1781,13 @@
         "packageExports": ["purejsimage/pdf-pages"],
         "sourceEntries": ["./src/pdf-pages/index.ts"]
       },
-      "gzipBytes": 178942,
+      "gzipBytes": 182875,
       "id": "pdf-pages",
       "implementation": "package-core",
-      "minifiedJsBytes": 451826,
+      "minifiedJsBytes": 461290,
       "name": "PDF pages and text",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 150232
+      "brotliBytes": 153163
     },
     {
       "category": "purejsimage-entry",
@@ -1802,7 +1802,7 @@
       "minifiedJsBytes": 3969,
       "name": "Blocks API initial chunk",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 1645
+      "brotliBytes": 1649
     },
     {
       "category": "purejsimage-entry",

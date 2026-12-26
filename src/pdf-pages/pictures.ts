@@ -1,3 +1,4 @@
+import type { Area } from '../engine/types.ts'
 import { unsupportedOperation } from '../errors.ts'
 import { rgb, spaceOf } from '../readers/pdf/colors.ts'
 import type { File } from '../readers/pdf/file.ts'
@@ -14,7 +15,7 @@ import { canReadRows, openRows, samples } from '../readers/pdf/rows.ts'
 import { bad, bound, type Dict, type Stream, stream } from '../readers/pdf/syntax.ts'
 import { inTurns } from '../turns.ts'
 import { inverse, type Room } from './path.ts'
-import { backward, grid, type Placement } from './placement.ts'
+import { backward, grid, needed, type Placement } from './placement.ts'
 import { type Grid, type Samples, Shrinker, shrink, shrinkBits } from './shrink.ts'
 
 export interface Picture extends Samples {
@@ -24,6 +25,8 @@ export interface Picture extends Samples {
   first: readonly [columns: number | undefined, rows: number | undefined]
   smooth: boolean
   stencil: boolean
+  /** The cells that are in memory, when the drawn part needs only some of them. */
+  part?: Area
   mask?: Picture
   /** What was damaged in the data or the colors. */
   damage?: string[]
@@ -37,6 +40,8 @@ export interface Fit {
   down: number
   /** The picture is not parallel to the page. */
   tilted: boolean
+  /** The cells that the drawn part needs of a picture with this many samples. */
+  part?(width: number, height: number): Area
 }
 
 /** A letter of a scanned font can occur a thousand times, so its place is rounded to 1/8 pixel. */
@@ -49,6 +54,43 @@ export function fitTo({ columns, rows }: Placement, letter: boolean): Fit {
     down: Math.abs(rows.length),
     tilted: false,
   }
+}
+/** The cells of a picture that a region of the page needs. `first` comes from its cells. */
+function partOf(
+  { turned, columns, rows }: Placement,
+  { x, y, width, height }: Area,
+  [w, h]: readonly [number, number],
+  first: Picture['first'],
+  spare: number,
+): Area {
+  const across = [x, x + width] as const,
+    down = [y, y + height] as const
+  const c = needed(columns, w, first[0], turned ? down : across, spare),
+    r = needed(rows, h, first[1], turned ? across : down, spare)
+  return { x: c.from, y: r.from, width: c.to - c.from, height: r.to - r.from }
+}
+/** Room for a second place of a picture that is a few pixels away. */
+const spareCells = 8
+/** The same for a region of the page that shows a part of the picture. */
+export function fitPart(spot: Placement, region: Area): Fit {
+  const fit = fitTo(spot, false)
+  return {
+    ...fit,
+    part(width, height) {
+      const columns = fit.columns(width),
+        rows = fit.rows(height)
+      const size = [columns?.count ?? width, rows?.count ?? height] as const
+      return partOf(spot, region, size, firsts(columns, rows), spareCells)
+    },
+  }
+}
+/** Whether the cells in memory are enough for a place of the picture. */
+export function covers(pic: Picture, spot: Placement, region: Area): boolean {
+  const { part, width, height, first, mask } = pic
+  if (mask && !covers(mask, spot, region)) return false
+  if (!part) return true
+  const { x, y, width: w, height: h } = partOf(spot, region, [width, height], first, 0)
+  return x >= part.x && y >= part.y && x + w <= part.x + part.width && y + h <= part.y + part.height
 }
 /** Cells of about `1 / density` pixel that begin at the edge of the picture itself. */
 export function fitOwn([a, b, c, d]: Matrix, density: number, tilted: boolean): Fit {
@@ -101,8 +143,8 @@ async function shrinkRows(file: File, fig: Figure, columns: Grid, rows: Grid, ro
  * The same cells in a picture that the decoder made smaller. Each sample of a smaller JPEG is the
  * mean of a square. Those of JPEG 2000 lie on the first sample of each square.
  */
-const scaled = ({ count, start, step }: Grid, scale: Scale, jpx: boolean): Grid => ({
-  count,
+const scaled = ({ start, step, ...cells }: Grid, scale: Scale, jpx: boolean): Grid => ({
+  ...cells,
   start: start / scale + (jpx ? (1 - 1 / scale) / 2 : 0),
   step: step / scale,
 })
@@ -131,6 +173,44 @@ async function shrinkCompressed(
   return small.pixels
 }
 
+/** Some samples of a JPEG or JPEG 2000. All of its rows are read, so damage shows as usual. */
+async function cropCompressed(file: File, fig: Figure, { x, y, width, height }: Area) {
+  const pixels = new Uint8Array(3 * width * height)
+  const row = 3 * fig.width
+  let at = -y
+  for await (const band of compressedRgb(file, fig, 1, undefined, 32))
+    for (let p = 0; p < band.length; p += row, at++)
+      if (at >= 0 && at < height)
+        pixels.set(band.subarray(p + 3 * x, p + 3 * (x + width)), 3 * width * at)
+  return pixels
+}
+
+/**
+ * The same with a mask of one bit for each sample, as scans with a layer of text have. The result is
+ * undefined for another mask. A hidden sample is white, as in `withOpacity`.
+ */
+async function cropMasked(file: File, fig: Figure, mask: Stream, soft: boolean, part: Area) {
+  const spec = { ...fig, ...info(file, mask), source: mask }
+  if (spec.bits !== 1 || mask.dict.has('Matte') || masked({ ...spec, stencil: false })) return
+  // This limit is that of the whole picture, too.
+  bound(7 * fig.width * fig.height <= file.workingBytes)
+  const pixels = await cropCompressed(file, fig, part)
+  const bits = await packedBits(file, spec)
+  if (!bits || bits.known !== undefined) return
+  const levels = rgb(Uint8Array.of(64), 2, 1, 1, bits.space, bits.decode)
+  const { x, y, width, height } = part
+  const alpha = new Uint8Array(width * height)
+  for (let j = 0, at = 0; j < height; j++)
+    for (let i = x; i < x + width; i++, at++) {
+      const set = Number(bits.data[(y + j) * bits.row + (i >> 3)]) & (128 >> (i & 7))
+      const value = Number(levels[set ? 3 : 0])
+      const seen = soft ? value : 255 - value
+      alpha[at] = seen
+      if (!seen) pixels.fill(255, 3 * at, 3 * at + 3)
+    }
+  return { pixels, alpha }
+}
+
 export async function loadPicture(
   file: File,
   source: Stream,
@@ -152,9 +232,13 @@ export async function loadPicture(
   }
   const { width, height, stencil, encoding } = fig
   const smaller = [fit.columns(width), fit.rows(height)] as const
-  const [columns = whole(width), rows = whole(height)] = smaller
-  const w = columns.count,
-    h = rows.count
+  const [allColumns = whole(width), allRows = whole(height)] = smaller
+  const w = allColumns.count,
+    h = allRows.count
+  // Only these cells are made. The sizes and limits are those of the whole picture.
+  const part = fit.part?.(width, height)
+  const columns = part ? { ...allColumns, skip: part.x, count: part.width } : allColumns
+  const rows = part ? { ...allRows, skip: part.y, count: part.height } : allRows
   const reducing = !!smaller[0] || !!smaller[1]
   const kind = {
     stencil,
@@ -162,6 +246,7 @@ export async function loadPicture(
     back: [1, 0, 0, 1, 0, 0] as const,
     first: firsts(...smaller),
   }
+  const made = { width: w, height: h, ...(part && { part }) }
   const scan = reducing && fig.bits === 1 && !masked(fig)
   const large = width * height > 24_000_000
   const ratio = Math.min(columns.step, rows.step)
@@ -184,7 +269,7 @@ export async function loadPicture(
       const table = rgb(Uint8Array.of(64), 2, 1, 1, bits.space, bits.decode)
       if (stencil) for (let i = 0; i < 6; i++) table[i] = 255 - Number(table[i])
       const steps = shrinkBits({ width, height, ...bits }, table, columns, rows)
-      return { ...(await inTurns(steps, file.budget.turns)), ...kind }
+      return { ...(await inTurns(steps, file.budget.turns)), ...kind, ...made }
     }
     file.budget.charge(width * height)
   }
@@ -218,7 +303,7 @@ export async function loadPicture(
     base.mask = opacity
     return base
   }
-  const small = { width: w, height: h, alpha: undefined, ...kind }
+  const small = { ...made, alpha: undefined, ...kind }
   const streamed = !masked(fig) && canReadRows(file, fig)
   if (large && masked(fig)) bound(false)
   if (reducing && streamed)
@@ -237,7 +322,7 @@ export async function loadPicture(
       alpha,
     })) {
       const src = { width, height, pixels, alpha }
-      return { ...(reducing ? shrink(src, columns, rows) : src), ...kind }
+      return { ...(reducing ? shrink(src, allColumns, allRows) : src), ...kind }
     }
     bad()
   }
@@ -254,6 +339,12 @@ export async function loadPicture(
   if (large) file.budget.charge(width * height)
   if (compressed && reducing && !masked(fig))
     return { ...small, pixels: await shrinkCompressed(file, fig, columns, rows, scale, room) }
+  if (part && compressed && !reducing) {
+    const seen = mask
+      ? await cropMasked(file, fig, mask, !!soft, part)
+      : { pixels: await cropCompressed(file, fig, part) }
+    if (seen) return { ...small, ...seen }
+  }
   const sw = Math.ceil(width / scale),
     sh = Math.ceil(height / scale)
   bound(sw * sh * 3 <= room.left + 4 * w * h)
@@ -263,7 +354,7 @@ export async function loadPicture(
   const src = { ...found, width: sw, height: sh }
   if (!reducing) return { ...src, ...kind }
   const jpx = encoding === 'JPXDecode'
-  return { ...shrink(src, scaled(columns, scale, jpx), scaled(rows, scale, jpx)), ...kind }
+  return { ...shrink(src, scaled(allColumns, scale, jpx), scaled(allRows, scale, jpx)), ...kind }
 }
 
 /** The picture `master` with the cells of another place. */

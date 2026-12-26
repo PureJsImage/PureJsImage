@@ -141,7 +141,9 @@ labels too, 341 private and 119 public values, and are not counted yet. Each tem
 - The first script cut numbers at spaces and asked for `798` where the page says `1 798`. `cite` was right to refuse that. Such numbers are
   now asked for as a whole, and 12 parts of telephone numbers are left out.
 - Headings are the weak point of the public tables, and rows that need two names are the weak point of the private ones.
-- [ ] A page with a large vector drawing takes 11 to 21 seconds for one citation. The time goes into drawing the page.
+- [x] A page with a large vector drawing took 11 to 21 seconds for one citation, and a map of the public set 35 to 40. The map now takes
+  8 to 10, and its peak memory went from 531 to 403 MB. On 882 labeled values of four sets, every answer is the same as before
+  except two on that map, which now fits into the memory limit as a whole.
 
 The [24 tasks](../../benchmark/evidence/README.md) were tried once in each group before the first run, to find unclear tasks. These
 tries do not count.

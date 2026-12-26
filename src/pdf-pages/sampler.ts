@@ -55,8 +55,11 @@ function plain(pic: Picture, x: number, count: number, paint: number) {
     const upright = !b && !c
     const along = upright ? across : down,
       other = upright ? down : across
-    const [step, size] = upright ? [1, width] : [width, height],
-      [rowStep, rows] = upright ? [width, height] : [1, width]
+    // Only a part of a large picture can be in memory.
+    const made = pic.part ?? { x: 0, y: 0, width, height }
+    const base = -(made.y * made.width + made.x)
+    const [step, size] = upright ? [1, width] : [made.width, height],
+      [rowStep, rows] = upright ? [made.width, height] : [1, width]
     const at = new Int32Array(count),
       next = new Int32Array(count),
       part = new Float64Array(count)
@@ -75,7 +78,7 @@ function plain(pic: Picture, x: number, count: number, paint: number) {
     return (y: number, line: Int32Array) => {
       const v = other(0, y),
         row = Math.floor(v)
-      const start = row * rowStep,
+      const start = base + row * rowStep,
         below = row === rows - 1 ? 0 : rowStep
       const w = v - row
       if (!smooth || (opaque && aligned && w < 1e-6)) {

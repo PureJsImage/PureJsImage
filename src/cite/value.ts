@@ -184,10 +184,21 @@ export async function citeValue(
   const citations: Citation[] = []
   const grids = new Map<number, Grid>()
   for (const { page: number } of found.places) grids.set(number, await paper.grid(number))
-  for (const place of found.places.slice(0, mostCitations)) {
+  const planned = found.places.slice(0, mostCitations).map((place) => {
+    const grid = grids.get(place.page) ?? { width: 1, height: 1 }
+    const parts = place.context.parts.map(({ role, ...area }) => ({ role, ...outward(area, grid) }))
+    return { place, parts }
+  })
+  // One drawing of a page shows the parts of all its citations.
+  for (const [number, own] of Map.groupBy(planned, ({ place }) => place.page))
+    if (own.length > 1)
+      await paper.prepare(
+        number,
+        own.flatMap(({ parts }) => parts),
+        platform,
+      )
+  for (const { place, parts } of planned) {
     const { page: number, match, context } = place
-    const grid = await paper.grid(number)
-    const parts = context.parts.map((part) => ({ role: part.role, ...outward(part, grid) }))
     const notes = [
       ...notesOfMatch(find, match),
       ...notesOfNear(place),

@@ -21,6 +21,8 @@ import type { PageFont, PageFontOptions, PageGlyph } from './font.ts'
 import { openPageFont } from './fonts/index.ts'
 import { Glyphs, glyphPath, strokeBounds } from './glyph.ts'
 import { Contour } from './map.ts'
+import { Packer } from './packer.ts'
+import { passOutside } from './pass.ts'
 import {
   type Edges,
   identity,
@@ -185,6 +187,15 @@ export async function program(
       shape.top >= region.y + region.height
     )
   }
+  /** Most of the page lies outside of the drawn part. */
+  const small = 4 * region.width * region.height < size[0] * size[1]
+  /** Once a page takes a quarter of its memory, long shapes keep their pixels and not their lines. */
+  let packer: Packer | undefined
+  function lean(s: State, shape: Edges) {
+    if (region !== pageRegion || shape.taken < 1024 || room.left > room.bytes * 0.75) return shape
+    packer ??= new Packer(region, room)
+    return packer.pack(shape, extent(s.clip))
+  }
   function add(s: State, shape: Edges, stroke = false, picture?: Picture, group?: Mark['group']) {
     if (outside(shape)) return
     if (stroke && s.negativeOddDash)
@@ -263,7 +274,7 @@ export async function program(
     if (outside(shape)) return
     let pic: Picture | undefined
     try {
-      pic = await findPicture(obj, resources, m, spot, letter)
+      pic = await findPicture(obj, resources, m, spot, letter, small ? region : undefined)
     } catch (e) {
       throwIfAborted(options.signal)
       if (!(e instanceof ImageError) || e.code === 'LIMIT_EXCEEDED') throw e
@@ -589,18 +600,18 @@ export async function program(
     // After d1 a Type 3 glyph has the color of the text.
     let stencil = false
     let steps = 0
+    // Up to this place of the commands nothing can be passed over.
+    let slowly = 0
     for (;;) {
       if (++steps % 256 === 1 && budget.turns.due) await budget.turns.next()
       if (!code) {
         lex.skip()
         while (lex.p >= lex.b.length && index < sources.length) {
           const obj = sources[index++] ?? bad()
-          lex = new Lexer(
-            await commands((max) => file.data(obj, false, undefined, max, {})),
-            budget,
-          )
+          lex = new Lexer(await commands((max) => file.program(obj, max)), budget)
           lex.room = mostOperands
           lex.skip()
+          slowly = 0
         }
       }
       if (code ? pos >= code.length : lex.p >= lex.b.length) break
@@ -635,6 +646,7 @@ export async function program(
       }
       if ((stencil && colors.has(op)) || text?.skip(op, args, s, marked.length)) {
         clear()
+        if (text && !code && lex.p >= slowly) slowly = text.pass(lex, op, s.matrix, large)
         continue
       }
       const a = args[0],
@@ -691,6 +703,21 @@ export async function program(
             path.take(room, 128)
             path.move(at(0))
             if (code || text) break
+            if (
+              small &&
+              lex.p >= slowly &&
+              path.parts.length === 1 &&
+              contour?.simplified !== false
+            ) {
+              const { x, y } = path.current()
+              const stop = passOutside(lex, m, x, y, region, penRoom(s), room, large)
+              if (stop === undefined) {
+                room.left += path.taken
+                path = new Path()
+                break
+              }
+              slowly = stop
+            }
             while (segments(lex, path, m, s.flat, room, contour) === 4096)
               if (budget.turns.due) await budget.turns.next()
             break
@@ -742,12 +769,12 @@ export async function program(
                 const shape = path.fill(room, op.endsWith('*'))
                 if (shape.rectangle && !pending) shape.snapRule()
                 if (outside(shape)) room.left += shape.taken
-                else add(s, shape)
+                else add(s, lean(s, shape))
               }
               if ('BbSs'.includes(op[0] ?? '') && path.reaches(region, penRoom(s))) {
                 const shape = path.stroke(room, s)
                 if (outside(shape)) room.left += shape.taken
-                else add(s, shape, true)
+                else add(s, lean(s, shape), true)
               }
               // ISO 32000-1, 11.7.4.4: the line of one command does not mix with its own fill.
               if (marks.length === first + 2 && (s.CA < 1 || s.soft || s.blend)) await knock(first)

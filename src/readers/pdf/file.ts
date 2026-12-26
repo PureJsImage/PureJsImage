@@ -3,6 +3,7 @@ import { pdfStart } from '../../input-format.ts'
 import { defaultImageLimits } from '../../limits.ts'
 import type { Profile, Space } from './colors.ts'
 import { damagedData, damageNote, decodeFilter, filterName } from './filters.ts'
+import type { Kept } from './kept.ts'
 import { type Security, security } from './security.ts'
 import {
   ascii,
@@ -49,6 +50,8 @@ export class File {
   /** Color spaces of one read, and the room for their tables. */
   spaces = new WeakMap<Value[], Space>()
   spaceRoom = mostProfiles
+  /** Large decoded streams for several drawings of one page. */
+  kept?: { readonly pictures: Kept; readonly commands: Kept }
   /** One read uses its own limits, and the same objects. */
   private shared = {
     found: undefined as Map<number, { offset: number; gen: number }> | undefined,
@@ -399,7 +402,8 @@ export class File {
   /** The instructions of a page or a form. Many pages can share a small one. */
   async program(s: Stream, max = mostCommands) {
     const { budget, shared } = this
-    const known = shared.programs.get(s)
+    const long = this.kept?.commands.find(s)
+    const known = shared.programs.get(s) ?? (long && long.length <= max ? long : undefined)
     if (known) {
       budget.charge(known.length)
       return known
@@ -409,6 +413,11 @@ export class File {
     for (const why of damage) this.damage?.(why)
     // The next page that uses damaged instructions needs its own note.
     if (damage.length) return b
+    if (b.buffer !== this.bytes.buffer && this.kept?.commands.claim(s, b.length)) {
+      const own = b.length < b.buffer.byteLength ? b.slice() : b
+      this.kept.commands.add(s, own)
+      return own
+    }
     // Most streams are used once. Keep only those that come back.
     const again = shared.programs.has(s)
     if (!again) shared.programs.set(s, undefined)

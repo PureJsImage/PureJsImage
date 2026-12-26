@@ -90,13 +90,47 @@ async function* compressed(
   if (rows !== height) bad()
   yield { result, count, width, height: result.length / (count * width) }
 }
+type ColorKey = { ranges: number[]; alpha: Uint8Array }
+/** The colors of a JPEG or JPEG 2000. The file can keep those of a whole picture. */
 export async function* compressedRgb(
   file: File,
   fig: Figure,
   scale: Scale,
   region?: Area,
   stripHeight?: number,
-  colorKey?: { ranges: number[]; alpha: Uint8Array },
+  colorKey?: ColorKey,
+) {
+  const { source, resources } = fig
+  const kept = region || colorKey ? undefined : file.kept?.pictures
+  const key = [resources, source.dict.get('ColorSpace'), scale] as const
+  const known = kept?.find(source, ...key)
+  const row = 3 * Math.ceil(fig.width / scale)
+  if (known) {
+    // The caller can change a whole picture, but only reads its strips.
+    if (!stripHeight) yield known.slice()
+    else
+      for (let at = 0; at < known.length; at += row * stripHeight)
+        yield known.subarray(at, at + row * stripHeight)
+    return
+  }
+  const size = row * Math.ceil(fig.height / scale)
+  const copy = kept?.claim(source, size) ? new Uint8Array(size) : undefined
+  let at = 0
+  for await (const pixels of freshRgb(file, fig, scale, region, stripHeight, colorKey)) {
+    if (copy && at + pixels.length <= copy.length) copy.set(pixels, at)
+    at += pixels.length
+    // The caller can stop after the last strip.
+    if (at === copy?.length) kept?.add(source, copy, ...key)
+    yield pixels
+  }
+}
+async function* freshRgb(
+  file: File,
+  fig: Figure,
+  scale: Scale,
+  region?: Area,
+  stripHeight?: number,
+  colorKey?: ColorKey,
 ) {
   const { source: s, resources, encoding, width, height } = fig
   const d = s.dict

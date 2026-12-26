@@ -35,7 +35,13 @@ All notable changes to PureJsImage are documented in this file.
   gets both. It also reads tables with lines between their rows only, lists of names and values, lists of contents and indexes.
   When the page does not make the names clear, such as in a table without lines, a note gives the reasons and asks you to
   look at the page. Many right names have this note too. Before, more names were wrong without a note.
-- `cite` needs about a third of the time on PDF pages with very many drawn lines and letters. The pixels are the same.
+- `cite` is faster on PDF pages with very many drawn lines and letters, on scans and on maps. Compared with 0.31.0, pages with many
+  lines take about a third of the time. The slowest map in our tests takes about 9 seconds instead of 40, and most scanned pages
+  take one to two thirds of the time. Letters and lines have the same pixels. Large maps now fit into the usual memory limit
+  as a whole, so their cited pictures can show other parts. `cite` keeps up to 48 MB of decoded pictures between its drawings,
+  and as much again for the commands of a large map.
+- `purejsimage/pdf-pages` draws a map with millions of short lines in less memory, and reads the words of such a page faster. A
+  small part of a page with a large picture takes less time.
 
 ### Fixed
 
