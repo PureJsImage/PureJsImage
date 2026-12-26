@@ -216,7 +216,7 @@ outside this profile.
 | `ST_QA` | -9999 | Temperature uncertainty in 0.01 K steps |
 | `ST_CDIST` | -9999 | Distance to cloud in 0.01 km steps |
 | `ST_ATRAN`, `ST_EMIS`, `ST_EMSD` | -9999 | Transmittance, emissivity and its standard deviation in 0.0001 steps |
-| `ST_TRAD`, `ST_URAD`, `ST_DRAD` | -9999 | Thermal, upwelling and downwelling radiance in 0.001 W/(m² sr µm) steps |
+| `ST_TRAD`, `ST_URAD`, `ST_DRAD` | -9999 | Thermal, upwelling and downwelling radiance in 0.001 W/(m²·sr·µm) steps |
 
 ## Reproduce the independent checks
 

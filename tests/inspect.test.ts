@@ -465,12 +465,16 @@ describe('select, preview and extract', () => {
 
   it('asks before picking a band, returns the native coordinate and maps the sheet', async () => {
     const path = `${fixtures}raman.wdf`
+    expect((await inspectPath(path)).datasets[0]?.axes[2]).toMatchObject({
+      id: 'shift',
+      unit: 'cm⁻¹',
+    })
     await expect(preview(path)).rejects.toMatchObject({ inspection: { code: 'CHOOSE_PLANE' } })
     const point = await readPoint(path, { channel: 2, x: 1, y: 1 })
     expect(point).toMatchObject({
       value: 25,
       unit: 'counts',
-      selection: { fixed: [{ axis: 'shift', index: 2, coordinate: 575 }] },
+      selection: { fixed: [{ axis: 'shift', index: 2, coordinate: 575, unit: 'cm⁻¹' }] },
     })
     const sheet = await preview(path, {
       width: 60,

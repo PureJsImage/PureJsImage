@@ -12,6 +12,8 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Fixed
 
+- `inspect` gives the unit of Raman shifts, `cm⁻¹`. It was left out. The thermal radiance bands of Landsat keep their unit too, now
+  written `W/(m²·sr·µm)`.
 - `openGainMapImage` and `inspectGainMapImage` accept HDR photos from the Pixel 10. These photos declare a primary image size
   that is too small, and round their ISO 21496-1 gain values to 1/4096.
 - JPEG XL files of a few hundred bytes can no longer keep the decoder busy for a minute or use gigabytes of memory. Patches,

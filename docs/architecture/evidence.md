@@ -1,6 +1,6 @@
 # Answers that can be checked: the plan after 0.31
 
-Status: written on 26 December 2026. The maintainer agreed to the order and asked for this plan. Nothing in it is built.
+Status: being built on the local branch `inprogress-32` since 26 December 2026. The maintainer agreed to the order.
 Names of functions, options and commands are starting points. The [progress list](#progress) says what is finished.
 
 It builds on [cite and agents](cite-and-agents.md) and [find, compare and read](find-compare-read.md).
@@ -57,14 +57,13 @@ Three conclusions follow.
 
 ## 0. Clean up
 
-- [ ] Publish the fixes of [pull request 136](https://github.com/PureJsImage/PureJsImage/pull/136), merged on 26
-      December. Several of them correct wrong pixels that came without an error, in HDF5, TIFF and WebP. See the
-      [open question](#open-for-the-maintainer) about when.
-- [ ] Merge the corpus cases that were collected for 0.29 to 0.31
-      ([corpus pull request 9](https://github.com/PureJsImage/PureJsImage-corpus/pull/9)), and run `check:pictures` with
-      the current build.
-- [ ] `inspect` leaves out the unit `cm⁻¹` of Raman files. `unitField` in `src/inspect/describe.ts` allows `²` and `³`
-      and not `¹`.
+- [x] The fixes of [pull request 136](https://github.com/PureJsImage/PureJsImage/pull/136) are on `main`. Several of them
+      correct wrong pixels that came without an error, in HDF5, TIFF and WebP. They go out with this release.
+- [x] The corpus cases that were collected for 0.29 to 0.31 are merged
+      ([corpus pull request 9](https://github.com/PureJsImage/PureJsImage-corpus/pull/9)).
+- [ ] Run `check:pictures` of the corpus with the current build.
+- [x] `inspect` left out the unit `cm⁻¹` of Raman files, because its list of allowed characters had `²` and `³` and not
+      `¹`. The thermal radiance bands of Landsat lost their unit too. Both are given now.
 - [ ] The PDF skill explains `cite`.
 - [ ] Browser tests that fail now and then. On 26 December three different ones failed because a page was still empty or
       showed the file before: `jpegxl-workbench.pw.ts` in WebKit in the nightly run, `four-d-stem.pw.ts` in Firefox on
@@ -211,8 +210,8 @@ One line in the notes of a project changed the use from 12 to 39 of 40 attempts.
 
 - [ ] Check that each integration works in its real host with 0.31.0: Pi, the AI SDK, just-bash, Claude Code, Codex,
       Copilot and Cursor.
-- [ ] Send the texts in [`sandboxes/REQUESTS.md`](../../sandboxes/REQUESTS.md) and the skill to the directories. They say
-      that nothing has been sent. Only the release manager does this.
+- [ ] Later: send the texts in [`sandboxes/REQUESTS.md`](../../sandboxes/REQUESTS.md) and the skill to the directories.
+      The maintainer put this aside. Only the release manager sends them.
 - [ ] Say what is true: it runs where npm and native programs are not available, it shows one table row for about a tenth
       of the tokens of the page, and its answers can be checked. Do not promise more right answers.
 - [ ] A first real user for part 2. The maintainer has an application that works on public filings with many test
@@ -259,7 +258,8 @@ After part 2 is released. Its tasks, checks and groups are fixed in writing befo
 - It never runs in CI.
 
 200 tasks with 4 groups, 2 attempts and 3 models are 4,800 attempts. At the $0.25 of an attempt in the discovery run that
-is about $1,200. Larger models cost more. The maintainer decides about the budget before it starts.
+is about $1,200. Larger models cost more. Attempts with Terra cost nothing extra at present, so the first rounds use it.
+The maintainer decides about the budget for other models before they start.
 
 Done when: every attempt is published, with the tasks where the library made things worse.
 
@@ -288,14 +288,15 @@ the first users, so one of the two can go on while part 2 is built.
 | `inspect` gets long and costs every agent tokens | A limit in bytes, checked by a test |
 | Too many new names | One new command, `evidence`. The rest are options of `cite`, `text` and `inspect` |
 
-## Open for the maintainer
+## Decided on 26 December 2026
 
-1. Publish the fixes of pull request 136 on their own, or together with part 2? They correct wrong pixels, and each
-   release takes hours.
-2. Is the application for public filings the first real user of part 2?
-3. Which of the texts in part 3 can go out now?
-4. The budget for part 5.
-5. The name `evidence` for the command.
+1. Everything goes into one release, with the fixes of pull request 136. The work collects on the branch `inprogress-32`.
+2. The application for public filings is the first user of part 2. It runs locally with real data and is not a public
+   service.
+3. The texts of part 3 are put aside. Nothing is sent.
+4. Agent tests can use GPT-6.1 Terra through the Codex command line. The budget for other models in part 5 is open.
+
+Still open: the name `evidence` for the command.
 
 ## Progress
 
