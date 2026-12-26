@@ -1,0 +1,24 @@
+CHANGELOG.md
+  s_c634fb5f63303b::t_0f3ab72bb6e840 9-10
+ROADMAP.md
+  s_c634fb5f63303b::t_bf0c1b369a4387 9-10,23,92-93,95,105,120,131,144
+  s_c634fb5f63303b::t_56a69d8747a103 115,143,145-146,148-150,193
+  s_c634fb5f63303b::t_851ca3ac194d51 3-8,11,13-22,24-37,41-91,94,96-104,106-114,116-119,121-130,132-142,147,151-177,179,181-192,195-197,199-201
+  s_c634fb5f63303b::t_65f7f3be8358c3 12,178,180,194,198
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "cf1222c400779901c7b53745d54ff7a6c5233242",
+  "prompts": {},
+  "sessions": {
+    "s_c634fb5f63303b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b2e9-1d7d-7121-b633-60cbc1e30db8",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
