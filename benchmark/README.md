@@ -1135,6 +1135,12 @@ entrypoint and run both engines:
 PUREJSIMAGE_ENTRY=./dist/index.js npm run bench -- --engines jimp,purejsimage
 ```
 
+## Compare stored values with other readers
+
+`benchmark/readers/compare.ts` opens thousands of files with PureJsImage and with readers such as Pillow, tifffile, h5py and
+RosettaSciIO. It compares the stored values and reports only what is new since the last run. See
+[`readers/README.md`](readers/README.md).
+
 ## Interpretation
 
 PureJsImage wins a case only when it produces valid output and improves the
