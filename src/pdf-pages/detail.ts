@@ -1,7 +1,7 @@
 import type { Area } from '../engine/types.ts'
 import { invalidInput } from '../errors.ts'
 import { fits, modelSize, type SizeOptions } from '../view/model-sizes.ts'
-import { partOf } from '../view/open-view.ts'
+import { partOf } from '../view/part.ts'
 import type { PdfPages } from './index.ts'
 
 /**

@@ -32,6 +32,7 @@ import {
   tokensOf,
 } from './model-sizes.ts'
 import { OpenFile, type OpenInput } from './open-file.ts'
+import { dimensions, partOf } from './part.ts'
 import { decodesParts, photoPart } from './photo-part.ts'
 import { placeOf } from './place.ts'
 import {
@@ -214,26 +215,7 @@ function naturalRange(step: Step): ViewSettings['range'] {
 
 const isObject = (value: unknown): value is object => typeof value === 'object' && value !== null
 const isLimit = (error: unknown) => error instanceof ImageError && error.code === 'LIMIT_EXCEEDED'
-const dimensions = ({ width, height }: Pick<Area, 'width' | 'height'>) =>
-  `${count(width)} x ${count(height)} pixels`
 const times = (value: number) => String(Number(value.toPrecision(3)))
-
-/** A rectangle that a model read off a picture. It can have fractions or reach over the edge. */
-export function partOf(region: Readonly<CropOptions>, { width, height }: Grid): Area {
-  const none = { x: Number.NaN, y: 0, width: 0, height: 0 }
-  const { x, y, width: across, height: down } = isObject(region) ? region : none
-  if (![x, y, across, down].every(Number.isFinite) || across <= 0 || down <= 0)
-    throw invalidInput('Zoom needs { x, y, width, height } in pixels of the file.')
-  const left = Math.max(0, Math.floor(x))
-  const top = Math.max(0, Math.floor(y))
-  const right = Math.min(width, Math.ceil(x + across))
-  const lower = Math.min(height, Math.ceil(y + down))
-  if (right <= left || lower <= top)
-    throw invalidInput(
-      `This part lies outside the image, which has ${dimensions({ width, height })}. Zoom takes pixels of the file. Convert a position in a smaller picture first.`,
-    )
-  return { x: left, y: top, width: right - left, height: lower - top }
-}
 
 /** Take in whole pixels of a level, so that a part can be read from it. */
 function widened({ x, y, width, height }: Area, step: number, grid: Grid): Area {
