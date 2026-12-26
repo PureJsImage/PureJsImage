@@ -1,0 +1,21 @@
+docs-astro/src/data/documentation-data.json
+  s_d4ca00bc3d30aa::t_88b285001d6e38 221-223,226-228,231-233,236-238,241-242,251,256-258
+docs/performance-and-size.md
+  s_d4ca00bc3d30aa::t_049c1164c3f59b 70-74,76,78
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "494dd4e56892c772fbd17a2945f9652af8cec7d9",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
