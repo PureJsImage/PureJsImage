@@ -14,7 +14,7 @@ GWY, GSF, X3P, SUR, OPD, PLUX and [more](docs/index.md#scientific-formats).
 | View it or read original values | `preview`, `readPoint`, `extract` from `purejsimage/inspect` | [docs/inspect.md](docs/inspect.md) |
 | Look at a large picture, zoom | `openView` from `purejsimage` | [docs/view.md](docs/view.md) |
 | Draw PDF pages, read words | `openPdfPages` from `purejsimage/pdf-pages` | [docs/pdf-pages.md](docs/pdf-pages.md) |
-| Show where a PDF says a value | `cite` from `purejsimage/cite` | [docs/cite.md](docs/cite.md) |
+| Cite a value of a PDF or image | `cite` from `purejsimage/cite` | [docs/cite.md](docs/cite.md) |
 | Find a picture, also resized, cropped or turned, in a picture, folder, PDF, PSD | `locate`, `findCopies` from `purejsimage` | [docs/find-copies.md](docs/find-copies.md) |
 | See what changed between two pictures | `openImage(a).compare({ with: b })` | [docs/locate.md](docs/locate.md) |
 | Resize or change format | `convert` from `purejsimage` | [docs/convert.md](docs/convert.md) |

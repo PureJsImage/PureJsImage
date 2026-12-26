@@ -112,8 +112,8 @@ export function recipeOf(
   if (region)
     throw invalidInput(
       isTable
-        ? '"measure" says already where to look. Start its steps with { "region": ... } in place of "region".'
-        : '"measure" says already where to look. Set its "roi", or "point" for one position.',
+        ? '"measure" says already where to look. Leave out "region", and start its steps with a region.'
+        : '"measure" says already where to look. Leave out "region", and set its "roi".',
     )
   if (!isTable) {
     if (chosen) throw invalidInput(`A measurement chooses its own planes. Leave out "${chosen}".`)

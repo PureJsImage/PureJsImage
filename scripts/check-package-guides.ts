@@ -12,6 +12,7 @@ const samples = {
   'photo.jpg': 'docs-astro/public/assets/readme/hubble-galaxy.jpg',
   'hela-z.gsf': 'docs-astro/public/demo-data/scientific/hela/hela-z.gsf',
   'raman.wdf': 'tests/fixtures/scientific-containers/raman.wdf',
+  'raman.json': 'examples/verified-measurements/raman.json',
   'ct-phantom.dcm': 'docs-astro/public/demo-data/scientific/ct-phantom.dcm',
   'colors.npy': 'tests/fixtures/arrays/colors.npy',
   'crop.jpg': 'docs-astro/public/demo-data/app/copies/crop.jpg',

@@ -118,6 +118,54 @@ For a PDF page, the boxes of `purejsimage text report.pdf --page 2 --json` fit a
 
 In a shell: `npx purejsimage cite photo.jpg --region 200,150,240,180`.
 
+## Cite a number
+
+A citation can hold a number, its unit and the way to calculate it. `openCitation` then calculates the number
+again from the file. This needs a version after 0.31.0.
+
+```js
+import { cite, openCitation } from 'purejsimage/cite'
+
+// The sample that the file stores for one pixel.
+const point = await cite('hela-z.gsf', { point: { x: 30, y: 40 } })
+console.log(point.reason) // The sample at this pixel is 0.0000013589 m.
+
+// The mean, minimum or maximum of a part.
+const region = { x: 20, y: 20, width: 60, height: 40 }
+const mean = await cite('hela-z.gsf', { region, measure: 'mean' })
+console.log(mean.citations[0].value.samples.valid) // 2400
+
+// One number from the table of a program.
+const measure = { version: 1, steps: [{ threshold: { above: 1.4e-6 } }, { objects: {} }] }
+const object = await cite('hela-z.gsf', { measure, object: 1, column: 'area' })
+console.log(object.reason) // "area" of object 1 is 9 pixel².
+
+const [citation] = mean.citations
+const wrong = { ...citation, value: { ...citation.value, value: 2e-6 } }
+const again = await openCitation(wrong, { file: 'hela-z.gsf' })
+console.log(again.same, again.checks.value, again.value.value === citation.value.value) // no false true
+```
+
+In a shell, `--measure` also takes the file of a request or a program:
+
+```sh
+npx purejsimage cite hela-z.gsf --point 30,40
+npx purejsimage cite hela-z.gsf --region 20,20,60,40 --measure mean
+npx purejsimage cite raman.wdf --measure raman.json --point 2,1
+```
+
+| `measure` | What is cited |
+| --- | --- |
+| Left out, with `point` | The stored sample. `stored` is the number before the scale and offset of the file |
+| `mean`, `minimum`, `maximum` | A statistic of `region` or of the whole plane, with the count of missing samples |
+| A request of `run --request`, for a peak ratio or NDVI | The mean over its `roi`, or the ratio at `point` |
+| A [program](blocks.md) or a chain of `openImage` | `column` of the row with the label `object`. Without them, the number of rows |
+
+- A photo has several numbers for each pixel. Choose one with `component`.
+- When the file has no number there, `found` is `no`.
+- **Words of a PDF** get `value` too, when their number is certain. `1,234`, `1.234`, `3,8`, `5.150-5.250`, `<20`
+  and `±1.2` have no `value`, and a note says why. The unit must stand beside the number or in its heading.
+
 ## Open a citation again
 
 A citation is plain JSON: the name, size and SHA-256 of the file, the page, and the parts with their words
@@ -136,8 +184,13 @@ headings again, and draws the parts again from the file that you pass.
 not copied from the JSON. The command ends with exit code 1 for `no` or an error and 2 for `unclear`, so a script
 can test all citations of a document.
 
+For a number, `value` is what this file gives now. A mean, a ratio and a number of a table may differ by one part
+in 10⁹. Everything else must be equal: a sample, the unit, the counts and the hash of the samples. Another number is `no`.
+Another file with the same number is `unclear`, and so is a calculation that cannot run. A calculation from a
+citation has at most 32 steps and 60 seconds, and it reads only the file that you pass.
+
 The SHA-256 covers only the file that you open. Zarr, ENVI, NRRD and other formats that keep data in more
-files are always `unclear`.
+files are always `unclear`. Peak ratios and NDVI are the exception: they keep the hash of each file that they read.
 
 A person or a page without the file can read the JSON with `checkCitation(json)`, which throws an
 `ImageError` for damaged input.

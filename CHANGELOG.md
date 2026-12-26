@@ -7,6 +7,9 @@ All notable changes to PureJsImage are documented in this file.
 ### Added
 
 - `inspect` lists commands for the file in `can`. In JavaScript it gives the arguments for each call.
+- A citation can hold a number, its unit and the way to calculate it. `cite` takes `point` for a stored sample, and `measure` for
+  the mean, minimum or maximum of a part, a peak ratio, an NDVI or a number of an object table. `openCitation` calculates the
+  number again from the file and names each field that differs. Words of a PDF give their number when it is certain.
 - `run --request` reports a region's mean ratio or NDVI, valid count and unit. A peak can name the nearest channel by position.
 
 ### Changed
@@ -19,6 +22,7 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Fixed
 
+- `openCitation` answers `no` when the same file has no such page, plane or part. Before, it threw an error for pictures.
 - `inspect` gives the unit of Raman shifts, `cm⁻¹`. It was left out. The thermal radiance bands of Landsat keep their unit too, now
   written `W/(m²·sr·µm)`.
 - `openGainMapImage` and `inspectGainMapImage` accept HDR photos from the Pixel 10. These photos declare a primary image size
