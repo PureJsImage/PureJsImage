@@ -1,0 +1,37 @@
+src/cite/context.ts
+  s_d4ca00bc3d30aa::t_6cf2b6adc00580 9,179,192
+src/cite/entries.ts
+  s_d4ca00bc3d30aa::t_7266721098610d 138-139
+src/cite/form.ts
+  s_d4ca00bc3d30aa::t_7c408090eefdfe 78-79
+src/cite/grid-heads.ts
+  s_d4ca00bc3d30aa::t_f9f64817d010c5 99
+src/cite/grid.ts
+  s_d4ca00bc3d30aa::t_1278fe86926f83 3,6-7,82,138-139
+src/cite/list.ts
+  s_d4ca00bc3d30aa::t_655fc9c24a8ab3 105-106
+src/cite/rules.ts
+  s_d4ca00bc3d30aa::t_b75cc09a5a6a16 155,164
+src/cite/support.ts
+  s_d4ca00bc3d30aa::t_9527960b79f230 1-53
+src/cite/table-names.ts
+  s_d4ca00bc3d30aa::t_424f17be5d2a14 78,82,86,94,99,124,152,188-189,220,226,230,243,259,271
+src/cite/table.ts
+  s_d4ca00bc3d30aa::t_c5eb2ca9326ff1 4-5,17-19,69-72,84,89-91,119-122,124-127,132,135-136,168-169,309-310,312,317,319-320,364-365
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a5076124f9b641d1ed628e3ea3de69e689694651",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
