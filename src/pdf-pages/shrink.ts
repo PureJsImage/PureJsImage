@@ -9,6 +9,8 @@ export interface Grid {
   count: number
   start: number
   step: number
+  /** Cells before the first one that is made. The others are made only if they are needed. */
+  skip?: number
 }
 /**
  * The samples of each cell. `head` is the part of the first sample that lies in the cell and
@@ -23,14 +25,14 @@ interface Cells {
 }
 
 /** Cells can begin before the first sample or end after the last. That part does not count. */
-function cells({ count, start, step }: Grid, size: number): Cells {
+function cells({ count, start, step, skip = 0 }: Grid, size: number): Cells {
   const first = new Int32Array(count),
     last = new Int32Array(count),
     head = new Float64Array(count),
     tail = new Float64Array(count),
     sizes = new Float64Array(count)
   const edge = (i: number) => {
-    const at = Math.min(size, Math.max(0, start + i * step)),
+    const at = Math.min(size, Math.max(0, start + (skip + i) * step)),
       whole = Math.round(at)
     return Math.abs(at - whole) < 1e-6 ? Math.min(size, whole) : at
   }

@@ -274,7 +274,7 @@ export async function program(
     if (outside(shape)) return
     let pic: Picture | undefined
     try {
-      pic = await findPicture(obj, resources, m, spot, letter)
+      pic = await findPicture(obj, resources, m, spot, letter, small ? region : undefined)
     } catch (e) {
       throwIfAborted(options.signal)
       if (!(e instanceof ImageError) || e.code === 'LIMIT_EXCEEDED') throw e

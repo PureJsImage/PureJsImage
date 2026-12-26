@@ -1,5 +1,7 @@
-import { expect, it } from 'vitest'
+import sharp from 'sharp'
+import { describe, expect, it } from 'vitest'
 import { sheet } from './helpers/cite.ts'
+import { streamObject } from './helpers/pdf.ts'
 import { pageFile } from './helpers/pdf-page.ts'
 import { drawn } from './helpers/pdf-read.ts'
 
@@ -46,4 +48,86 @@ it('draws the lines in a part of a page as in the whole page', async () => {
     return `q ${1 + (i % 7)} w 1 0 0 1 ${x} ${y} cm 0 0 m ${points} c ${random(40).toFixed(1)} 3 l ${paint} Q`
   }).join(' ')
   await compare(pageFile(code, '', [], '', '', '612 792'), 40, 1.3)
+})
+
+it('draws long paths in a part of a page as in the whole page', async () => {
+  // Most of these paths lie outside of a part. Some have curves, clips or numbers in other forms.
+  const code = Array.from({ length: 160 }, (_, i) => {
+    const [x, y] = [random(560), random(740)]
+    const at = () => `${(x + random(50)).toFixed(3)} ${(y + random(50)).toFixed(3)}`
+    const steps = [
+      `${at()} l`,
+      `${at()} ${at()} v`,
+      `${at()} ${at()} y`,
+      `${at()} ${at()} ${at()} c`,
+      `+${at()} l`,
+      `h ${at()} m ${at()} l`,
+      `${Math.round(x)}. .5 l`,
+    ]
+    const paths = Array.from({ length: 12 }, () => steps[Math.floor(random(7))]).join('\n')
+    const paint = ['S', 'f*', 's', 'B', 'W n'][i % 5]
+    return `q 0.${i % 9} g ${i % 4} w ${at()} m ${paths} ${paint} ${at()} 20 9 re f Q`
+  })
+  await compare(pageFile(code.join('\n'), '', [], '', '', '612 792'), 30, 1.3)
+})
+
+describe('a part of a large picture', () => {
+  const page = async (
+    code: string,
+    width: number,
+    height: number,
+    more = '',
+    mask: string[] = [],
+  ) => {
+    // Shades that change slowly, with a sharp edge every 256 steps.
+    const pixels = new Uint8Array(width * height)
+    for (let i = 0; i < pixels.length; i++) pixels[i] = ((i % width) >> 1) + (i >> 13)
+    const jpeg = await sharp(pixels, { raw: { width, height, channels: 1 } })
+      .jpeg()
+      .toBuffer()
+    const picture = `/Type/XObject/Subtype/Image/Width ${width}/Height ${height}/BitsPerComponent 8/ColorSpace/DeviceGray/Filter/DCTDecode${more}`
+    return pageFile(
+      code,
+      '/XObject<</X 5 0 R>>',
+      [streamObject(picture, jpeg.toString('latin1')), ...mask],
+      '',
+      '',
+      '612 792',
+    )
+  }
+  const places = ['550.3 0 0 700.7 20.2 40.6 cm /X Do', '0 600.5 -500.25 0 540 60 cm /X Do']
+
+  it('shows the same pixels in a smaller and in a larger picture', async () => {
+    for (const [i, code] of places.entries())
+      await compare(await page(code, 1100, 960), 3, i ? 1.9 : 1.2)
+  })
+
+  it('shows the same pixels when it stands in several places', async () => {
+    // The second place is some whole pixels away, the third a part of a pixel, the last both.
+    const place = '550.25 0 0 700.5 20.25 40.5 cm /X Do'
+    const code = ['0 0', '60 -40', '.3 .4', '-30.2 40.3'].map(
+      (move, i) => `q ${40 + 60 * i} 40 60 700 re W n 1 0 0 1 ${move} cm ${place} Q`,
+    )
+    await compare(await page(code.join(' '), 1100, 960), 4, 1)
+    // A larger picture takes the cells of its first place, so each part shows this place too.
+    const large = ['.3 .4', '60 -40', '-30.2 40.3'].map(
+      (move, i) => `q ${40 + 60 * i} 40 60 700 re W n 1 0 0 1 ${move} cm ${place} Q`,
+    )
+    await compare(await page([`q ${place} Q`, ...large].join(' '), 2060, 1950), 4, 1)
+  })
+
+  it('shows the same pixels behind a mask of the same size', async () => {
+    const [width, height] = [1100, 960]
+    const bits = Uint8Array.from(
+      { length: Math.ceil(width / 8) * height },
+      (_, i) => (i * 37) % 251,
+    )
+    const mask = streamObject(
+      `/Type/XObject/Subtype/Image/Width ${width}/Height ${height}/ImageMask true`,
+      Buffer.from(bits).toString('latin1'),
+    )
+    const file = await page(places[0] ?? '', width, height, '/Mask 6 0 R', [mask])
+    await compare(file, 3, 1.9)
+    await compare(file, 2, 1.2)
+  })
 })
