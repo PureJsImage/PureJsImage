@@ -12,7 +12,8 @@ async function named(file: Uint8Array, value: string, more: CiteOptions = {}) {
   return {
     row: texts('label'),
     headings: texts('heading'),
-    notes: first?.notes.filter((note) => !note.includes('omits the font')) ?? ['not found'],
+    // Only the notes about names. Others are about the font or the number.
+    notes: first?.notes.filter((note) => !/omits the font|^No number/u.test(note)) ?? ['not found'],
   }
 }
 const sure = (row: string[], headings: string[]) => ({ row, headings, notes: [] })
