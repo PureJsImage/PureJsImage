@@ -1,0 +1,21 @@
+benchmark/evidence/tasks.ts
+  s_d4ca00bc3d30aa::t_08d8e2d3f8f903 50-53,65-66,78-81,90,94-95,131-134,145-148,160-161,208-210,257
+docs/architecture/evidence.md
+  s_d4ca00bc3d30aa::t_e74f8877506824 149,156
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0f17b9970b1ed2f95e0fa6ba1c0a801e2bbc50c7",
+  "prompts": {},
+  "sessions": {
+    "s_d4ca00bc3d30aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02267ed1-a494-4d86-9094-82a76ca5e847",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
