@@ -52,6 +52,8 @@ export interface Result {
   /** Who made the file, as far as it says so. */
   readonly source: string
   readonly reader?: string
+  /** The reader for measured data that our library used. */
+  readonly ourReader?: string
   readonly message?: string
   readonly differences?: readonly Difference[]
   /** What the further readers say when the first one and we do not agree. */
@@ -315,6 +317,7 @@ export async function judge(
   let late: string | undefined
   let format = 'unknown'
   let source = 'unknown'
+  let ourReader: string | undefined
   const others: { reader: string; says: string }[] = []
   for (let turn = 0, left = 1; left > 0; turn++) {
     const reply = await other.ask({ path, dump, turn })
@@ -350,6 +353,7 @@ export async function judge(
     }
     const found = mine.answer
     if (format === 'unknown' && found.format) format = found.format
+    if (found.reader) ourReader = found.reader
     if (found.refused)
       ourRefusal ??= { message: found.refused, ...(found.format ? { format: found.format } : {}) }
     if (!answer.images) {
@@ -389,7 +393,7 @@ export async function judge(
     })
   }
   const seconds = Math.round((performance.now() - started) / 100) / 10
-  const base = { format, source, seconds }
+  const base = { format, source, seconds, ...(ourReader ? { ourReader } : {}) }
   if (!first) {
     const status: Status = late
       ? 'took too long'
@@ -603,7 +607,8 @@ export function render(
   for (const { name, keys } of stableFormats()) {
     const compared = files.filter(
       ({ result, status }) =>
-        keys.includes(result.format) && (status === 'equal' || status.startsWith('different')),
+        (keys.includes(result.format) || keys.includes(result.ourReader ?? '')) &&
+        (status === 'equal' || status.startsWith('different')),
     )
     const sources = new Set(compared.map(({ result }) => result.source)).size
     if (sources < 3) few.push(`${name} (${sources})`)
