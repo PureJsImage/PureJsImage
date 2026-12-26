@@ -2,7 +2,7 @@ import type { Area } from '../engine/types.ts'
 import { isScale } from './axis.ts'
 import { banded } from './bands.ts'
 import { bottomOf, median, middleX, middleY, rightOf, type Span } from './boxes.ts'
-import { type Cell, cellOf, hasNumber, type Line, sameLine } from './cells.ts'
+import { type Cell, cellOf, hasNumber, isCode, type Line, sameLine } from './cells.ts'
 import { holds, sides } from './columns.ts'
 import type { Placed } from './direction.ts'
 import { Grid } from './drawn.ts'
@@ -14,7 +14,7 @@ import { listAt } from './list.ts'
 import type { Grid as Paper } from './paper.ts'
 import { Table } from './rows.ts'
 import type { Plane, Rules } from './rules.ts'
-import { doubtsOf, firstRow, noHeading } from './support.ts'
+import { doubtsOf, firstRow, noHeading, wideHeading } from './support.ts'
 import { areTied, headingLines, namesTable } from './table-heads.ts'
 import { furtherOf, labelOf, ledFrom, named, rowOf, sectionOf } from './table-names.ts'
 import { titleOf } from './title.ts'
@@ -309,7 +309,13 @@ function partsOf(table: Table, place: Area): Parts {
   const first =
     only && own?.cells.every(({ value }) => value) ? [] : named(labelOf(table, row, place, body))
   const further = furtherOf(table, first, body, column)
-  const label = [...first, ...further]
+  const last = first.length ? Math.max(...first.map(rightOf)) : Infinity
+  const beside = (own?.cells ?? []).filter(
+    (cell) => cell.x > last && rightOf(cell) < place.x && /[\p{L}\d]/u.test(cell.text),
+  )
+  const others = beside.findIndex((cell) => !isCode(cell))
+  const codes = beside.slice(0, others < 0 ? beside.length : others)
+  const label = [...first, ...further, ...codes.filter((cell) => !further.includes(cell))]
   const isForm = label.some(({ text }) => /[:=]$/u.test(text))
   // Forms and the entries of a contents page have no headings.
   const led = own?.cells.findIndex((cell) => cell.led && holds(cell, place)) ?? -1
@@ -318,6 +324,7 @@ function partsOf(table: Table, place: Area): Parts {
   if (!inHeading && !isName && (headings.length || !(isForm || isEntry))) {
     if (!headings.length) doubts.push(noHeading)
     else if (heads.guess && !turned) doubts.push(firstRow)
+    if (found.unsure && !turned) doubts.push(wideHeading)
   }
   const nameColumns = new Set(label.map((cell) => table.columnAt(middleX(cell))))
   const isCorner = (cell: Cell) => nameColumns.has(table.columnAt(middleX(cell)))

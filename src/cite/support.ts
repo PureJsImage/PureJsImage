@@ -1,11 +1,14 @@
 import type { Area } from '../engine/types.ts'
 import { bottomOf, middleX, middleY, rightOf } from './boxes.ts'
-import type { Cell } from './cells.ts'
+import { type Cell, sameLine } from './cells.ts'
 import { holds } from './columns.ts'
 import type { Look, TableParts } from './table.ts'
 
 export const firstRow = 'nothing marks the headings, so the first row is taken for them'
 export const noHeading = 'a table with several columns should have one'
+
+export const wideHeading = 'a wide heading above can belong to it too'
+const secondName = 'the cell beside the name can name the row too'
 
 const lap = (a: Area, b: Area) => Math.min(rightOf(a), rightOf(b)) - Math.max(a.x, b.x)
 
@@ -34,6 +37,13 @@ export function doubtsOf(look: Look, place: Area, table: TableParts, drawn: bool
       !!lowest && at > middleY(lowest) && at < middleY(place) && from <= x && to >= x,
   )
   const isNumber = label.length > 0 && !label.some(({ text }) => /\p{L}{2}/u.test(text))
+  const end = label.length ? Math.max(...label.map(rightOf)) : Infinity
+  const second = cells
+    .filter(
+      (cell) =>
+        cell.x >= end && rightOf(cell) <= own.x && cell.words.some((word) => sameLine(word, place)),
+    )
+    .sort((a, b) => a.x - b.x)[0]
   const isBeside = !!lowest && lap(lowest, own) < 0.8 * Math.min(lowest.width, own.width)
   const found: readonly (readonly [boolean, string])[] = [
     [!drawn && !list, 'no lines are drawn around its cells'],
@@ -41,13 +51,35 @@ export function doubtsOf(look: Look, place: Area, table: TableParts, drawn: bool
     [!title && !list, 'the table has no title'],
     [cells.some(isAbove), 'more words stand right above the headings'],
     [isNumber, 'the name of the row is a number'],
+    [
+      !!second &&
+        !list &&
+        canName(
+          second,
+          cells.filter(({ y }) => !lowest || y > middleY(lowest)),
+        ),
+      secondName,
+    ],
     [isBeside, 'the heading does not stand right over the value'],
   ]
   return [...found.flatMap(([is, text]) => (is ? [text] : [])), ...table.doubts]
 }
 
+/** Words, or a whole number that no other row has, as in "Lake 3" beside "Lake 7". */
+function canName(cell: Cell, cells: readonly Cell[]) {
+  if (!cell.value && /\p{L}/u.test(cell.text)) return true
+  if (!/^\d+$/u.test(cell.text)) return false
+  const texts = cells
+    .filter((one) => lap(one, cell) > 0.3 * Math.min(one.width, cell.width))
+    .map(({ text }) => text)
+  const whole = texts.filter((text) => /^\d+$/u.test(text))
+  return (
+    whole.length > 2 && whole.length > 0.7 * texts.length && new Set(whole).size === whole.length
+  )
+}
+
 /** One doubt is common on pages that are read right. A list has fewer facts that can speak for it. */
 export const noteOf = ({ doubts, list }: TableParts) =>
-  doubts.length > (list ? 0 : 1)
+  doubts.length > (list ? 0 : 1) || doubts.includes(secondName)
     ? [`The names for this row and column are not sure: ${doubts.join(', ')}. Look at the page.`]
     : []

@@ -120,6 +120,9 @@ function holdsRows({ cells }: Band, borders: readonly number[]) {
   const columns = [...borders, Infinity].map((to, i) =>
     cells.filter((cell) => middleX(cell) < to && middleX(cell) > (borders[i - 1] ?? 0)),
   )
+  // Some columns of a row can be empty, but numbers below each other in two columns are rows.
+  const stacked = columns.filter((column) => column.filter(({ value }) => value).length > 2)
+  if (stacked.length > 1) return true
   const [names = [], ...others] = columns
   const [one, ...more] = others.filter((column) => column.length)
   // With a single column behind the names, several lines beside one name are one value.

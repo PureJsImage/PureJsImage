@@ -51,6 +51,10 @@ export const isYear = (text: string) =>
     text.normalize('NFKC').replace(/\s/gu, ''),
   )
 
+/** The number of a sample or a place, a date or a time. These say which row it is, and measure nothing. */
+export const isCode = ({ text }: Cell) =>
+  /^\d(?:-?\d){7,}$|^\d{1,4}([/.-])\d{1,2}\1\d{1,4}$|^\d{1,2}:\d\d(?::\d\d)?$/u.test(text)
+
 /** Whether a cell has a number among its words, as in "About 1500 sheets" and "3 to 5". */
 export const hasNumber = ({ words, text }: Cell) =>
   words.length > 2 && !/^\(/u.test(text) && words.some((word) => /^[<>≤≥~±+−-]?\d/u.test(word.text))

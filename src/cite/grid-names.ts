@@ -1,4 +1,4 @@
-import { type Cell, hasNumber, numberOf } from './cells.ts'
+import { type Cell, hasNumber, isCode, numberOf } from './cells.ts'
 import { type Box, columnOf, type Grid, middleOf, rowOf } from './drawn.ts'
 
 /** Names and values are short. A cell with more words describes something. */
@@ -170,12 +170,12 @@ export function labelsOf(
   let last = first
   for (const [i, box] of rest.entries()) {
     const cell = grid.cell(box)
-    if (!cell) continue
+    if (!cell || !/[\p{L}\d]/u.test(cell.text)) continue
     if (!/\p{L}/u.test(cell.text) && isBeside(box)) break
     const fewer = rowsWith(grid, box, same, heads)
     // "7.0 | 20 Hz" and "7.0 | 30 Hz" need both cells, and so does a name of several rows.
     const isKey = same.length > 1 && fewer.length < same.length && cell.words.length <= mostWords
-    if (i > words && !isTall(last) && !isWords(cell) && !isKey) break
+    if (i > words && !isTall(last) && !isWords(cell) && !isKey && !isCode(cell)) break
     names.push(box)
     same = fewer
     last = box
