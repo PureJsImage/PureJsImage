@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { createGeneratedFourDStemFixture } from '../benchmark/four-d-stem/generated-fixture.ts'
-import { createMibReader, mibReader } from '../src/scientific/readers/mib.ts'
 import { getScientificDatasetIdentity, type ScientificResource } from '../src/scientific/reader.ts'
+import { createMibReader, mibReader } from '../src/scientific/readers/mib.ts'
 import { readRasterSample } from '../src/scientific/samples.ts'
-import { MemorySource, type ImageSource, type ImageSourceReadOptions } from '../src/source.ts'
+import { type ImageSource, type ImageSourceReadOptions, MemorySource } from '../src/source.ts'
 
 class TrackingSource implements ImageSource {
   readonly size: number
@@ -157,6 +157,54 @@ describe('flagship MIB reader matrix', () => {
       fixture.mib.byteLength,
     )
     expect(Math.max(...source.reads.map(({ length }) => length))).toBeLessThanOrEqual(384)
+  })
+
+  it('reads the neighboring rows of a crop together', async () => {
+    const { fixture, source, dataset } = await openFixture(true)
+    if (!(source instanceof TrackingSource)) throw new Error('Expected tracking source')
+    source.reads.length = 0
+    const crop = { x: 3, y: 4, width: 6, height: 9 }
+    const found = await values(dataset, {
+      fixedIndices: [
+        { axisId: 'scanX', index: 2 },
+        { axisId: 'scanY', index: 1 },
+      ],
+      ...crop,
+    })
+    const expected: number[] = []
+    for (let y = crop.y; y < crop.y + crop.height; y += 1)
+      for (let x = crop.x; x < crop.x + crop.width; x += 1)
+        expected.push(fixture.valueAt(2, 1, x, y))
+    expect(found).toEqual(expected)
+    // The frame header, then one read from the first to the last selected sample.
+    expect(source.reads.map(({ length }) => length)).toEqual([384, 8 * 17 * 2 + 6 * 2])
+  })
+
+  it('does not read far apart rows together', async () => {
+    const width = 3_000
+    const height = 3
+    const input = new Uint8Array(384 + width * height * 2)
+    input.fill(0x20, 0, 384)
+    input.set(
+      new TextEncoder().encode(`MQ1,1,384,1,${width},${height},U16,1x1,2026-01-01,100ns,0,0`),
+    )
+    const view = new DataView(input.buffer)
+    // Row 0 of the picture is the last one in the file.
+    for (let y = 0; y < height; y += 1)
+      for (let x = 0; x < 2; x += 1)
+        view.setUint16(384 + ((height - 1 - y) * width + 100 + x) * 2, y * 10 + x)
+    const source = new TrackingSource(input)
+    const document = await mibReader.open({ primary: { id: 'mib', name: 'wide.mib', source } })
+    const dataset = await document.openDataset('diffraction')
+    source.reads.length = 0
+    await expect(
+      values(dataset, {
+        fixedIndices: [{ axisId: 'frame', index: 0 }],
+        x: 100,
+        width: 2,
+      }),
+    ).resolves.toEqual([0, 1, 10, 11, 20, 21])
+    expect(source.reads.map(({ length }) => length)).toEqual([384, 4, 4, 4])
   })
 
   it('rejects inconsistent frames, truncation, limits, and cancellation', async () => {

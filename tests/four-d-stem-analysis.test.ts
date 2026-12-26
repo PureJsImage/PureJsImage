@@ -2,18 +2,18 @@ import { describe, expect, it } from 'vitest'
 import { createGeneratedFourDStemFixture } from '../benchmark/four-d-stem/generated-fixture.ts'
 import {
   createFourDStemAnalysisBundle,
+  type DetectorRoi,
+  type FourDStemAxisRoles,
   fourDStemOperationParameters,
   inferFourDStemAxisRoles,
+  type NavigationRoi,
   scanDiffractionReductionOperationId,
   validateFourDStemAxisRoles,
   virtualDetectorMapOperationId,
-  type DetectorRoi,
-  type FourDStemAxisRoles,
-  type NavigationRoi,
 } from '../src/analysis/four-d-stem.ts'
-import { createAnalysisController } from '../src/analysis/index.ts'
 import type { AnalysisGraph } from '../src/analysis/index.ts'
 import {
+  createAnalysisController,
   scientificDatasetCharacteristics,
   scientificDatasetValueTypeId,
 } from '../src/analysis/index.ts'
@@ -31,9 +31,9 @@ import {
   normalizeScientificDatasetDescriptor,
   normalizeScientificPlaneReadRequest,
 } from '../src/scientific/index.ts'
-import { MemorySource } from '../src/source.ts'
-import { readRasterSample, validateRasterBlock } from '../src/scientific/samples.ts'
 import { mibReader } from '../src/scientific/readers/mib.ts'
+import { readRasterSample, validateRasterBlock } from '../src/scientific/samples.ts'
+import { MemorySource } from '../src/source.ts'
 
 const roles: FourDStemAxisRoles = Object.freeze({
   navigationX: 'scanX',
@@ -643,19 +643,22 @@ describe('explicit 4D-STEM analysis bundle', () => {
     }
   })
 
-  it('still propagates NaN samples when the marker is another value', async () => {
+  it.each([
+    { name: 'the marker is another value', markers: { noDataValue: 9 }, second: 6 },
+    { name: 'there is no marker', markers: {}, second: 15 },
+  ])('still propagates NaN samples when $name', async ({ markers, second }) => {
     const source = markedDataset(
       'float32',
       [
         [1, Number.NaN, 9],
         [2, 4, 9],
       ],
-      { noDataValue: 9 },
+      markers,
     )
     const roi = { kind: 'rectangle', x: 0, y: 0, width: 3, height: 1 } as const
     const result = await execute(source, virtualDetectorMapOperationId, roi, 'sum')
     try {
-      expect(await values(result.dataset)).toEqual([Number.NaN, 6])
+      expect(await values(result.dataset)).toEqual([Number.NaN, second])
     } finally {
       await result.release()
       result.clear()
