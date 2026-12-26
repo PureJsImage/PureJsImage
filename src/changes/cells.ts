@@ -95,23 +95,27 @@ export function cellsOf(grid: Planes, source: Planes, fit: Fit): Cells {
     blue: draw({ width: sw, height: sh, data: source.blue }, small, wide, high),
     red: draw({ width: sw, height: sh, data: source.red }, small, wide, high),
   }
-  let before = 0
-  for (let i = 0; i < drawn.data.length; i += 7)
-    before += (grid.data[i] ?? 0) - (drawn.data[i] ?? 0)
-  const tone = relight(grid, drawn)
   const across = Math.ceil(width / cellSide)
   const down = Math.ceil(height / cellSide)
   const cells = across * down
+  const inside = new Uint8Array(cells)
+  covered(grid, source, matrix, inside)
+  let [before, seen] = [0, 0]
+  for (let i = 0; i < drawn.data.length; i += 7) {
+    const x = i % width
+    if (!inside[(((i - x) / width) >> 2) * across + (x >> 2)]) continue
+    before += (grid.data[i] ?? 0) - (drawn.data[i] ?? 0)
+    seen++
+  }
+  const tone = relight(grid, drawn, inside)
   const light = new Float32Array(cells)
   const color = new Float32Array(cells)
-  const inside = new Uint8Array(cells)
   const [low, up] = [new Uint8Array(cells).fill(255), new Uint8Array(cells)]
   measure(grid.data, drawn.data, width, height, fit.sharp, light, low, up)
   const tones = [balance(grid.blue, drawn.blue), balance(grid.red, drawn.red)] as const
   const [left, right] = [new Uint8Array(cells).fill(255), new Uint8Array(cells)]
   const tint = new Uint8Array(cells)
   colors(grid, drawn, tones, color, left, right, tint)
-  covered(grid, source, matrix, inside)
   const contrast = spread(up, across, down, 2, true)
   const dark = spread(low, across, down, 2, false)
   for (let i = 0; i < cells; i++) contrast[i] = (contrast[i] ?? 0) - (dark[i] ?? 0)
@@ -125,7 +129,7 @@ export function cellsOf(grid: Planes, source: Planes, fit: Fit): Cells {
     inside,
     tone,
     drawn,
-    brighter: (7 * before) / drawn.data.length,
+    brighter: before / Math.max(1, seen),
   }
 }
 

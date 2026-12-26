@@ -2,9 +2,8 @@ import { invalidInput } from '../errors.ts'
 import { enumerate } from '../inspect/directory.ts'
 import { nodeFormats } from '../inspect/node-formats.ts'
 import { FileSource } from '../node-source.ts'
-import { Folders, type Input } from './folders.ts'
-import { reportOf } from './report.ts'
-import type { ChangeOptions, ChangeReport } from './types.ts'
+import { compareFiles, type Input } from './folders.ts'
+import type { ChangeOptions, FolderChanges } from './types.ts'
 
 async function filesOf(folder: string, side: string, options: ChangeOptions) {
   const { files, skipped, verify } = await enumerate(
@@ -34,12 +33,14 @@ export async function compareFolders(
   old: string,
   next: string,
   options: ChangeOptions = {},
-): Promise<ChangeReport> {
+): Promise<FolderChanges> {
   if (!old || !next) throw invalidInput('Choose the folder of each version.')
   const [before, after] = [await filesOf(old, 'old', options), await filesOf(next, 'new', options)]
-  const folders = new Folders(nodeFormats, options)
-  const pictures = await folders.run(before.inputs, after.inputs)
+  const report = await compareFiles(before.inputs, after.inputs, nodeFormats, options, [
+    ...before.failed,
+    ...after.failed,
+  ])
   await before.verify()
   await after.verify()
-  return reportOf(pictures, [...before.failed, ...after.failed, ...folders.failed], folders.notes)
+  return report
 }

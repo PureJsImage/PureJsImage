@@ -3,9 +3,13 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
+import { compareDocuments } from '../../src/changes/documents.ts'
 import { compareFolders } from '../../src/changes/node.ts'
-import type { PictureChange } from '../../src/changes/types.ts'
-import type { Box, TrueFolder, TruePicture } from './truth.ts'
+import type { FigureChange, PictureChange } from '../../src/changes/types.ts'
+import type { WordChange } from '../../src/changes/wording.ts'
+import { nodeFormats } from '../../src/inspect/node-formats.ts'
+import { FileSource } from '../../src/node-source.ts'
+import type { Box, TrueDocument, TrueFolder, TruePicture, TrueWords } from './truth.ts'
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -21,7 +25,8 @@ const root = resolve(dir)
 const counts = new Map<string, number>()
 const count = (name: string, by = 1) => counts.set(name, (counts.get(name) ?? 0) + by)
 const show = (...words: unknown[]) => {
-  if (values.show) console.log(...words)
+  if (values.show)
+    console.log(...words.map((word) => (typeof word === 'string' ? word : JSON.stringify(word))))
 }
 
 const meets = (a: Box, b: Box) =>
@@ -88,8 +93,81 @@ async function unchanged() {
   count('unchanged not read', report.failed.length)
 }
 
+const plain = (text: string | undefined) => (text ?? '').replace(/[\s-]/gu, '')
+
+/** True when an entry of the report is about this change. */
+function tells(change: WordChange, truth: TrueWords) {
+  const [old, next] = [plain(change.old?.text), plain(change.new?.text)]
+  const [from, to] = [plain(truth.old), plain(truth.new)]
+  if (truth.kind === 'line-new') return to.slice(0, 60) === next.slice(0, 60)
+  if (truth.kind === 'line-gone') return from.slice(0, 60) === old.slice(0, 60)
+  if (truth.kind === 'running') return change.kind === 'running' && old === from && next === to
+  return !!old && !!next && old.includes(from) && next.includes(to)
+}
+
+function figure(name: string, truth: TruePicture, answer: FigureChange | undefined) {
+  const [right = 'same'] = truth.verdict
+  const got = answer?.verdict ?? 'nothing'
+  const outcome = truth.verdict.includes(got as 'same')
+    ? 'right'
+    : ['same', 'moved', 'nothing'].includes(got)
+      ? 'WRONG SAME'
+      : got === 'unclear'
+        ? 'unclear'
+        : `wrong ${got}`
+  count(`figure ${right.padEnd(8)} ${outcome}`)
+  if (outcome !== 'right') show(name, truth, answer)
+  if (outcome === 'right' && truth.was) {
+    const known = !!answer?.was && truth.was.startsWith(answer.was.name)
+    count(`figure ${right.padEnd(8)} ${known ? 'right source' : 'without source'}`)
+    if (!known) show(name, 'source', truth, answer)
+  }
+}
+
+async function documents() {
+  const names = readdirSync(root).filter((name) => name.startsWith('document-'))
+  for (const name of names.sort().filter((_, i) => i % shards === shard)) {
+    const truth: TrueDocument = JSON.parse(readFileSync(join(root, name, 'truth.json'), 'utf8'))
+    const [old, next] = ['old.pdf', 'new.pdf'].map((file) =>
+      FileSource.open(join(root, name, file)),
+    )
+    if (!old || !next) continue
+    const report = await compareDocuments(await old, await next, nodeFormats, {})
+    show(name, report.summary, ...report.notes)
+    count('pages', report.pages.new)
+    const used = new Set<WordChange>()
+    for (const words of truth.words) {
+      const change = report.words.find((change) => !used.has(change) && tells(change, words))
+      count(`words ${words.kind.padEnd(9)} ${change ? 'found' : 'MISSED'}`)
+      if (change) used.add(change)
+      else show(name, 'missed', words)
+    }
+    for (const change of report.words)
+      if (!used.has(change)) {
+        count(`words extra ${change.kind}`)
+        show(name, 'extra', change)
+      }
+    const known = new Set<FigureChange>()
+    for (const { caption, verdict, was, made } of truth.figures) {
+      const answer = report.figures.find((f) => caption.startsWith(f.name) || f.name === caption)
+      if (answer) known.add(answer)
+      figure(name, { verdict, made, new: caption, ...(was ? { was } : {}) }, answer)
+    }
+    for (const f of report.figures) {
+      if (known.has(f)) continue
+      const fine = f.verdict === 'same' || f.verdict === 'moved'
+      count(
+        `figure unchanged ${fine ? 'right' : f.verdict === 'unclear' ? 'unclear' : `WRONG ${f.verdict}`}`,
+      )
+      if (!fine) show(name, 'false alarm', f)
+    }
+    for (const failure of report.failed) show(name, failure)
+  }
+}
+
 const start = performance.now()
 if (values.part === 'folders') await folders()
+if (values.part === 'documents') await documents()
 if (values.part === 'unchanged') await unchanged()
 for (const [name, n] of [...counts].sort()) console.log(String(n).padStart(5), name)
 console.log(((performance.now() - start) / 1000).toFixed(1), 's')

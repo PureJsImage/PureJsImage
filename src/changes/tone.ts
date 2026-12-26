@@ -30,7 +30,7 @@ function range({ data, width }: Planes, i: number) {
 }
 
 /** For each level of the first picture the usual level at the same places of the second one. */
-function levels(grid: Planes, drawn: Planes) {
+function levels(grid: Planes, drawn: Planes, inside: Uint8Array) {
   // Next to an edge the sharpness of the pictures counts more than their light.
   const [flat, any] = [new Uint32Array(65536), new Uint32Array(65536)]
   const { width, height } = grid
@@ -39,6 +39,7 @@ function levels(grid: Planes, drawn: Planes) {
   let [plain, all] = [0, 0]
   for (let y = 2; y < height - 3; y += step)
     for (let x = 2; x < width - 3; x += step) {
+      if (!inside[(y >> 2) * Math.ceil(width / 4) + (x >> 2)]) continue
       const i = y * width + x
       const c = (y >> 1) * across + (x >> 1)
       const mean = ({ data }: Planes) =>
@@ -150,8 +151,8 @@ export function toneOf({
 }
 
 /** Gives the drawn picture the light of the other one, and says what that light is. */
-export function relight(grid: Planes, drawn: Planes) {
-  const tone = toneOf(levels(grid, drawn))
+export function relight(grid: Planes, drawn: Planes, inside: Uint8Array) {
+  const tone = toneOf(levels(grid, drawn, inside))
   const curve = curveOf(tone)
   let most = 0
   for (let i = 0; i < 256; i += 5) most = Math.max(most, Math.abs((curve[i] ?? 0) - i))

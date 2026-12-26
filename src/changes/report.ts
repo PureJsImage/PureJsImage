@@ -1,28 +1,41 @@
-import type { Failure } from './folders.ts'
-import { type ChangeReport, type PictureChange, type Verdict, verdicts } from './types.ts'
+import { type FolderChanges, type PictureChange, type Verdict, verdicts } from './types.ts'
+
+export interface Failure {
+  readonly file: string
+  readonly message: string
+}
 
 /** Smaller new pictures hide small changes. Say so from here on. */
 const small = 0.5
 
-export function reportOf(
-  pictures: readonly PictureChange[],
-  failed: readonly Failure[],
-  notes: readonly string[],
-): ChangeReport {
+/** Counts of the verdicts, and the same in words. */
+export function counted(
+  pictures: readonly { readonly verdict: Verdict }[],
+  failed: number,
+  name = 'picture',
+) {
   const counts: Partial<Record<Verdict | 'failed', number>> = {}
   for (const verdict of verdicts) {
     const count = pictures.filter((picture) => picture.verdict === verdict).length
     if (count) counts[verdict] = count
   }
-  if (failed.length) counts.failed = failed.length
+  if (failed) counts.failed = failed
   const words = Object.entries(counts).map(([verdict, count]) =>
     verdict === 'failed' ? `${count} not read` : `${count} ${verdict}`,
   )
-  const all = pictures.length + failed.length
+  const all = pictures.length + failed
+  return { counts, summary: `${all} ${name}${all === 1 ? '' : 's'}: ${words.join(', ')}` }
+}
+
+export function reportOf(
+  pictures: readonly PictureChange[],
+  failed: readonly Failure[],
+  notes: readonly string[],
+): FolderChanges {
   const tiny = pictures.filter(({ verdict, scale }) => verdict === 'same' && (scale ?? 1) < small)
   return {
-    summary: `${all} ${all === 1 ? 'picture' : 'pictures'}: ${words.join(', ')}`,
-    counts,
+    kind: 'folders',
+    ...counted(pictures, failed.length),
     pictures,
     failed,
     notes: [

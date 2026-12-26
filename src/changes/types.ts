@@ -1,6 +1,8 @@
 import type { AbortOptions } from '../abort.ts'
 import type { SheetPicture } from '../sheet/pairs.ts'
 import type { Change, Remarks } from './judge.ts'
+import type { Box } from './places.ts'
+import type { WordChange } from './wording.ts'
 
 /**
  * What happened to a picture. `same` also covers a copy that was saved again, made smaller, lost a
@@ -29,21 +31,25 @@ export const verdicts: readonly Verdict[] = [
   'unclear',
 ]
 
-/** One picture of the old version, of the new version, or of both. */
-export interface PictureChange extends Remarks {
+/** What was found out about a picture. */
+export interface Found extends Remarks {
   readonly verdict: Verdict
+  /** Why the answer is not certain, or what a person would say about it. */
+  readonly reason?: string
+  /** Formats of the old and the new file, when they differ. */
+  readonly formats?: readonly string[]
+  /** Parts that changed, with the box in each picture. */
+  readonly changes?: readonly Change[]
+}
+
+/** One picture of the old folder, of the new folder, or of both. */
+export interface PictureChange extends Found {
   /** Name in the old version. Left out for a new picture. */
   readonly old?: string
   /** Name in the new version. Left out for a picture that is gone. */
   readonly new?: string
   /** The new picture is a copy of this picture of the old version. */
   readonly was?: string
-  /** Why the answer is not certain, or what a person would say about it. */
-  readonly reason?: string
-  /** Formats of the old and the new file, when they differ. */
-  readonly formats?: readonly [string, string]
-  /** Parts that changed, with the box in each picture. */
-  readonly changes?: readonly Change[]
 }
 
 export interface ChangeProgress {
@@ -70,15 +76,47 @@ export interface ChangedPart {
   readonly height: number
 }
 
-export interface ChangeReport {
+interface Report {
   /** The counts in one line. */
   readonly summary: string
   readonly counts: Readonly<Partial<Record<Verdict | 'failed', number>>>
-  /** Every picture, also the ones that are the same. */
-  readonly pictures: readonly PictureChange[]
-  /** Files that could not be read. */
+  /** Files, pages or figures that could not be read. */
   readonly failed: readonly { readonly file: string; readonly message: string }[]
   readonly notes: string[]
   readonly parts?: readonly ChangedPart[]
   readonly sheet?: SheetPicture
 }
+
+export interface FolderChanges extends Report {
+  readonly kind: 'folders'
+  /** Every picture, also the ones that are the same. */
+  readonly pictures: readonly PictureChange[]
+}
+
+/** The place of a picture in a PDF file, in pixels of the page grid. */
+export interface FigurePlace {
+  readonly page: number
+  readonly box: Box
+}
+
+/** One picture of a PDF file, or a page without stored words. All boxes count in the page grid. */
+export interface FigureChange extends Found {
+  /** The words that name the picture, or `page 3`. */
+  readonly name: string
+  readonly old?: FigurePlace
+  readonly new?: FigurePlace
+  /** The new picture stood here in the old file. */
+  readonly was?: FigurePlace & { readonly name: string }
+}
+
+export interface DocumentChanges extends Report {
+  readonly kind: 'documents'
+  readonly pages: { readonly old: number; readonly new: number }
+  readonly words: readonly WordChange[]
+  /** Passages of the text that stand on another line or page and did not change. */
+  readonly moved: number
+  /** Every picture, also the ones that are the same. */
+  readonly figures: readonly FigureChange[]
+}
+
+export type ChangeReport = FolderChanges | DocumentChanges

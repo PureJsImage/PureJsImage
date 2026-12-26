@@ -138,6 +138,12 @@ export function judge(old: View, next: View, lined: Lined): Judgement {
   const shown = shareInside(matrix, next, old)
   if (kept < 0.985) remarks.cut = round(kept)
   if (shown < 0.985) remarks.wider = round(1 / shown)
+  if (kept < 0.6 && shown < 0.6)
+    return {
+      ...facts,
+      verdict: 'other',
+      reason: `Both show a part of the same scene, with ${Math.round(100 * kept)}% of the old picture in common.`,
+    }
   const brighter = oldGrid ? -cells.brighter : cells.brighter
   if (Math.abs(brighter) >= 3) remarks.brighter = Math.round(brighter)
   const known = { ...facts, remarks }
@@ -179,7 +185,11 @@ export function judge(old: View, next: View, lined: Lined): Judgement {
     }
   if (said.length) return { ...known, verdict: 'edited', changes: listed(doubtful, 100) }
   if (kept < 0.6)
-    return { ...known, verdict: 'edited', reason: 'Only a part of the old picture is left.' }
+    return {
+      ...known,
+      verdict: 'edited',
+      reason: `Only ${Math.round(100 * kept)}% of the old picture is left.`,
+    }
   if (shown < 0.6)
     return {
       ...known,
