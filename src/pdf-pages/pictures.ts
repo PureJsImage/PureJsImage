@@ -248,7 +248,7 @@ export async function loadPicture(
     const mixes = kind !== 'palette' && kind !== 'tint' && kind !== 'cmyk'
     const tint = kind === 'tint' && ratio >= 4 && inks && fig.bits === 8 && !masked(fig)
     // A cell of exactly one smaller sample would mix two of them if it begins within one.
-    const spare = ratio / 1.1
+    const spare = ratio / 1.02
     if (mixes || tint || large) scale = spare >= 8 ? 8 : spare >= 4 ? 4 : spare >= 2 ? 2 : 1
   }
   if (large) file.budget.charge(width * height)

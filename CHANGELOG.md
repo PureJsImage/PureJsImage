@@ -30,7 +30,7 @@ All notable changes to PureJsImage are documented in this file.
 ### Fixed
 
 - Pictures on PDF pages are drawn at the place that the file gives. Before, a photo was up to one pixel beside it, a mirrored
-  photo was beside it on the other side, and turned strips of a scan had light lines between them. `compare` reported changes
+  photo was beside it on the other side, and strips of a scan could have light lines between them. `compare` reported changes
   between two pages that look the same. Pixels of drawn pages with pictures differ from earlier versions.
 - `inspect` names the right width for a page that is not US Letter in the call that draws it, such as 924 for A4.
 - `openCitation` answers `no` when the same file has no such page, plane or part. Before, it threw an error for pictures.

@@ -437,14 +437,9 @@ export async function describe(
         throwIfAborted(options.signal)
         const picture = { file, ...choice }
         const name = label(picture)
-        const page =
-          original.opened.kind === 'native' && original.opened.pdf
-            ? pageOf(original.opened.pdf.report.pages, choice)
-            : 0
-        const region =
-          original.opened.kind === 'native' && choice.dataset !== undefined
-            ? original.opened.pdf?.pictures[choice.dataset]?.region
-            : undefined
+        const pdf = original.opened.kind === 'native' ? original.opened.pdf : undefined
+        const page = pdf && pageOf(pdf.report.pages, choice)
+        const region = pdf?.pictures[choice.dataset ?? -1]?.region
         let picked: Described
         try {
           const { inspection, opened } = original

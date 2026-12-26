@@ -48,9 +48,8 @@ For JSON, run `purejsimage copies photos --of detail.jpg --index photos.index`.
 With `--sheet NEW.png` or `sheet: true` it draws up to 20 places.
 
 `places` starts with the closest agreement. Each `picture` is a [picture address](https://github.com/PureJsImage/PureJsImage/blob/main/docs/picture-addresses.md).
-A folder gives absolute paths. A list gives back the paths, bytes or files you passed.
-`page` is the page of a PDF. For a figure, `region` is its place on that page, from the top left, in pixels
-of `view --page`. Pass both to `cite`, or run `purejsimage view paper.pdf --page 3 --zoom X,Y,W,H`.
+A folder gives absolute paths, and a list what you passed.
+`page` is the page of a PDF, and `region` the place of a figure on it, for `cite` or `view --zoom`.
 The `corners` trace the query in pixels from the top left. The integer `box`
 stops at the picture edges. Check [`kind`](#read-the-links) before acting.
 
@@ -73,9 +72,8 @@ of one object with `of`.
 
 ## Zoom into a figure in a PDF
 
-Put the PDFs in `papers` and a crop of a figure in `crop.png`. The box uses
-pixels of the figure when the address selects a figure. A page address uses
-pixels of the page.
+Put the PDFs in `papers` and a crop of a figure in `crop.png`. The box counts in
+pixels of the figure, or of the page for a page address.
 
 ```js
 import { writeFile } from 'node:fs/promises'

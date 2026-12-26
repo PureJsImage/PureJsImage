@@ -7,7 +7,6 @@ import { inspectionLimits } from '../inspect/limits.ts'
 import { pdfCounts, pdfHint } from '../inspect/pdf-hint.ts'
 import type { InspectionLimits } from '../inspect/types.ts'
 import { resolveLimits } from '../limits.ts'
-import { pixels } from '../pdf-pages/placement.ts'
 import {
   normalizeScientificDatasetDescriptor,
   normalizeScientificPlaneReadRequest,
@@ -53,9 +52,15 @@ function regionOf(fig: Figure, page: Page, grid: Pick<Area, 'width' | 'height'>)
   if (left >= right || top >= bottom) return
   const across = grid.width / page.width,
     down = page.scan ? grid.height / page.height : across
-  const x = pixels(left * across, right * across, 'touched', grid.width),
-    y = pixels(top * down, bottom * down, 'touched', grid.height)
-  return { x: x.from, y: y.from, width: x.to - x.from, height: y.to - y.from }
+  // The same rule as for a drawn page: each pixel that a picture touches by more than 1/16.
+  const x = Math.min(grid.width - 1, Math.floor(left * across + 1 / 16)),
+    y = Math.min(grid.height - 1, Math.floor(top * down + 1 / 16))
+  return {
+    x,
+    y,
+    width: Math.max(1, Math.min(grid.width, Math.ceil(right * across - 1 / 16)) - x),
+    height: Math.max(1, Math.min(grid.height, Math.ceil(bottom * down - 1 / 16)) - y),
+  }
 }
 function pictures(figures: readonly Figure[], pages: readonly Page[]) {
   let last: { page: Page; grid: Pick<Area, 'width' | 'height'> } | undefined

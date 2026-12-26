@@ -88,8 +88,8 @@ function area(value: unknown) {
   return {
     x: index(x),
     y: index(y),
-    width: positiveInteger(width, 'width'),
-    height: positiveInteger(height, 'height'),
+    width: index(width),
+    height: index(height),
   }
 }
 function facts(value: unknown): CopyFile {

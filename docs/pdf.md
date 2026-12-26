@@ -74,6 +74,7 @@ Use `purejsimage text paper.pdf --page 3 --json` for word boxes.
 - `pdf.region` is the place of the figure on its page: `{ x, y, width, height }` from the top left
   corner of the page as a viewer shows it, after cropping and rotation. It counts in the pixels
   of `view --page`, `text` and `cite`, where a US Letter page is 952 pixels wide and an A4 page 924.
+  On a page that is a scan, these are the pixels of the scan.
   Pass it on as it is: `purejsimage view paper.pdf --page 3 --zoom 94,144,357,268`, or
   `cite('paper.pdf', { page: 3, region })`. It is the part that a clip leaves visible.
   A figure without `region` does not show on the page.

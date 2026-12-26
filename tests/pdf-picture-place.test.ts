@@ -310,3 +310,34 @@ it('gives a small sign the same pixels at each place that has the same fraction'
       }
   expect(sum / seen).toBeLessThan(6)
 })
+
+it('keeps a large picture in place when it occurs again at another part of a pixel', async () => {
+  const width = 2100,
+    height = 2000
+  const value = (u: number, v: number) => 127.5 + 60 * Math.sin(12 * u) + 60 * Math.cos(12 * v)
+  const wave: Gray = {
+    width,
+    height,
+    at: (x, y) => Math.round(value((x + 0.5) / width, (y + 0.5) / height)),
+  }
+  const places = [
+    [80, 0, 0, 80, 10.25, 5.5],
+    [80, 0, 0, 80, 10.75, 100.125],
+  ] as const
+  const code = places
+    .map(([a, , , d, x, y]) => `q ${a} 0 0 ${d} ${x} ${200 - y - d} cm /X Do Q `)
+    .join('')
+  const { at } = await drawn(
+    pageFile(code, '/XObject<</X 5 0 R>>', [picture(wave)], '', '', '100 200'),
+  )
+  for (const [, , , , left, top] of places) {
+    let most = 0
+    for (let y = Math.ceil(top); y < top + 79; y++)
+      for (let x = Math.ceil(left); x < left + 79; x++) {
+        const right = value((x + 0.5 - left) / 80, (y + 0.5 - top) / 80)
+        most = Math.max(most, Math.abs((at(x, y) & 255) - right))
+      }
+    // Half a pixel beside the place would be up to 9.
+    expect(most).toBeLessThan(1.5)
+  }
+})

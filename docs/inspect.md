@@ -76,17 +76,17 @@ The report leaves out names that the file gives to its channels, because they ca
 
 ## PDF files
 
-`pdf.pages` has an entry for each page.
+`pdf.pages`, for each page:
 
 | Field | Meaning |
 | --- | --- |
 | `scan` | Pictures cover the page. `page` opens it. |
 | `text`, `drawings` | It shows letters, or lines and shapes. [Draw it](pdf-pages.md). |
-| `hiddenText` | It has invisible words, such as those OCR adds to a scan. `purejsimage text` reads them. |
+| `hiddenText` | It has invisible words, as from OCR. `text` reads them. |
 | `count`, `firstDataset` | Number of figures, and the `dataset` of the first |
 
-`datasets[].pdf.page` is the page of a figure, and `region` its place there, from the top left. Pass both to
-`cite`, or run `view paper.pdf --page 3 --zoom X,Y,W,H` with the four numbers of `region`. If `nextDataset` is 8, add `--dataset 8` for more.
+`datasets[].pdf` has the `page` of a figure and the `region` on it, for `cite` or `view --zoom`.
+If `nextDataset` is 8, add `--dataset 8`.
 
 ## Choose a plane
 
