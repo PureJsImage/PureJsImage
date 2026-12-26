@@ -3,7 +3,7 @@ import { middleX, middleY, rightOf } from './boxes.ts'
 import { type Cell, sameLine } from './cells.ts'
 import { type Box, columnOf, Grid, middleOf, rowOf } from './drawn.ts'
 import { headsOf, partsOf } from './grid-heads.ts'
-import { goesOnBelow, halfOf, labelsOf, sectionIn } from './grid-names.ts'
+import { goesOnBelow, halfOf, labelsOf, pairsOf, sectionIn } from './grid-names.ts'
 import { firstRow, noHeading } from './support.ts'
 import type { Look, OtherName, TableParts } from './table.ts'
 import { headLineOf, isCaption, titleOf } from './title.ts'
@@ -55,16 +55,21 @@ export function gridAt(look: Look, place: Area, single = false): TableParts | un
   const all = [...before.toReversed(), own, ...after]
   const half = halfOf(grid, all, before.length, heads.boxes)
   const isHalf = half.to - half.from < all.length
+  const pair = isHalf ? undefined : pairsOf(grid, all, before.length, heads.boxes)
   const mine = before.slice(0, before.length - half.from)
   // Days of a month and lists of codes go on from row to row, so the first number names nothing.
-  const labels = goesOnBelow(grid, own, heads.boxes) ? [] : labelsOf(grid, own, mine, heads.boxes)
+  const labels = pair
+    ? [pair]
+    : goesOnBelow(grid, own, heads.boxes)
+      ? []
+      : labelsOf(grid, own, mine, heads.boxes)
   const label = labels.flatMap((box) => grid.cell(box) ?? []).filter(isShort)
   const [name] = label
   const names = before.find((box) => name && grid.cell(box) === name)
   const column = names ? columnOf(grid, names) : []
   const cells = heads.boxes.flatMap((box) => grid.cell(box) ?? [])
   const headings = cells.filter(isShort)
-  const isMissing = heads.missing || headings.length < cells.length
+  const isMissing = (heads.missing && !pair) || headings.length < cells.length
   const top = Math.min(own.top, ...above.map((box) => box.top))
   const bottom = Math.max(own.bottom, ...below.map((box) => box.bottom))
   const inside = look.lines.flatMap((line) => {
@@ -91,9 +96,9 @@ export function gridAt(look: Look, place: Area, single = false): TableParts | un
     return textsOf(others).map((text): OtherName => ({ text, own, exact, across: rowNames }))
   })
   const firsts = isHalf ? all.filter((_, i) => i % (half.to - half.from) === 0) : []
-  const beyond = firsts.filter((box) => !labels.includes(box))
+  const beyond = pair ? [...before, ...after] : firsts.filter((box) => !labels.includes(box))
   const otherRows = [...labels, ...beyond].flatMap((name) => {
-    const mine = grid.cell(beyond.includes(name) ? (labels[0] ?? name) : name)
+    const mine = grid.cell(pair ?? (beyond.includes(name) ? (labels[0] ?? name) : name))
     const right = textsOf(labels.filter((box) => box.right > name.left + grid.near))
     return columnOf(grid, name).flatMap((box) => {
       const cell = grid.cell(box)
@@ -106,8 +111,7 @@ export function gridAt(look: Look, place: Area, single = false): TableParts | un
     })
   })
   return {
-    row: all
-      .slice(half.from, half.to)
+    row: (pair ? [pair, own] : all.slice(half.from, half.to))
       .filter((box) => box.bottom - box.top < 6 * (own.bottom - own.top))
       .flatMap((box) => grid.cell(box) ?? []),
     rest: [],

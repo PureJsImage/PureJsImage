@@ -11,9 +11,21 @@ export const moreName = 'its name can have more words'
 const noLines = 'no lines are drawn around its cells'
 const moreWords = 'more words stand right above the headings'
 const secondName = 'the cell beside the name can name the row too'
+const otherName = 'other words stand right before the value'
+const turnedWords = 'words that run up or down stand above the value'
 
 /** Words that the names do not explain, or names that are a guess. One of these is enough for a note. */
-const strong = new Set([firstRow, noHeading, wideHeading, moreName, noLines, moreWords, secondName])
+const strong = new Set([
+  firstRow,
+  noHeading,
+  wideHeading,
+  moreName,
+  noLines,
+  moreWords,
+  secondName,
+  otherName,
+  turnedWords,
+])
 
 const lap = (a: Area, b: Area) => Math.min(rightOf(a), rightOf(b)) - Math.max(a.x, b.x)
 
@@ -43,12 +55,18 @@ export function doubtsOf(look: Look, place: Area, table: TableParts, drawn: bool
   )
   const isNumber = label.length > 0 && !label.some(({ text }) => /\p{L}{2}/u.test(text))
   const end = label.length ? Math.max(...label.map(rightOf)) : Infinity
-  const second = cells
+  const between = cells
     .filter(
       (cell) =>
         cell.x >= end && rightOf(cell) <= own.x && cell.words.some((word) => sameLine(word, place)),
     )
-    .sort((a, b) => a.x - b.x)[0]
+    .sort((a, b) => a.x - b.x)
+  const [second] = between
+  const nearest = between.at(-1)
+  const isTurned = look.sideways.some(
+    (word) =>
+      lap(word, own) > 0 && bottomOf(word) < place.y && (!lowest || word.y > top - 6 * size),
+  )
   const [name] = label
   const isLed = cells.some(
     (cell) =>
@@ -77,6 +95,11 @@ export function doubtsOf(look: Look, place: Area, table: TableParts, drawn: bool
         ),
       secondName,
     ],
+    [
+      !!nearest && nearest !== second && !nearest.value && /\p{L}{2}/u.test(nearest.text),
+      otherName,
+    ],
+    [isTurned, turnedWords],
     [isBeside, 'the heading does not stand right over the value'],
   ]
   return [...found.flatMap(([is, text]) => (is ? [text] : [])), ...table.doubts]
