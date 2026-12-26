@@ -1162,7 +1162,12 @@ const saveVisibleClip = async (): Promise<void> => {
   }
 }
 
+let exampleRequest: AbortController | undefined
+
 const inspectFile = async (file: File): Promise<void> => {
+  // An example that arrives after this file must not replace it.
+  exampleRequest?.abort()
+  exampleRequest = undefined
   const sequence = ++inspectionSequence
   selectedFile = undefined
   selectedImage = undefined
@@ -1280,8 +1285,10 @@ const loadExample = async (button: HTMLButtonElement): Promise<void> => {
   exampleStatus.textContent = `Fetching ${name} directly from ${source}…`
   addLog('info', `Fetching public example ${name} from ${source} after explicit user selection.`)
 
+  const request = new AbortController()
+  exampleRequest = request
   try {
-    const response = await fetch(url, { mode: 'cors' })
+    const response = await fetch(url, { mode: 'cors', signal: request.signal })
     if (!response.ok) throw new Error(`Example request returned HTTP ${response.status}`)
     const contentLength = Number(response.headers.get('content-length'))
     if (
@@ -1296,10 +1303,16 @@ const loadExample = async (button: HTMLButtonElement): Promise<void> => {
       throw new Error('Example size changed while downloading')
     }
 
+    request.signal.throwIfAborted()
+    exampleRequest = undefined
     await inspectFile(new File([blob], name, { type: blob.type }))
     if (viewerSelection === undefined) throw new Error('The example did not open in the viewer')
     exampleStatus.textContent = `${name} opened from ${source} (${formatBytes(blob.size)}).`
   } catch (error: unknown) {
+    if (request.signal.aborted) {
+      exampleStatus.textContent = `${name} was not opened, because you opened another file.`
+      return
+    }
     const message = errorMessage(error)
     exampleStatus.textContent = `${name} could not be loaded: ${message}`
     addLog('error', `Public example ${name}: ${message}`)
@@ -1584,6 +1597,8 @@ const convert = async (): Promise<void> => {
 
 fileInput.addEventListener('change', () => {
   const file = fileInput.files?.item(0)
+  // Without this, choosing the same file again after an example or an error does nothing.
+  fileInput.value = ''
   if (file) void inspectFile(file)
 })
 for (const button of exampleButtons) {

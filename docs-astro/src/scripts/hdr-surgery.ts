@@ -1,13 +1,13 @@
 import type { ExecutionEvidenceReport } from '../../../src/evidence.ts'
 import {
-  gainMapDisplayWeight,
   type GainMapImageInspection,
   type GainMapTransformOperation,
+  gainMapDisplayWeight,
 } from '../../../src/hdr/index.ts'
 import {
-  isHdrSurgeryResponse,
   type HdrSurgeryDimensions,
   type HdrSurgeryRequest,
+  isHdrSurgeryResponse,
 } from './hdr-surgery-types.ts'
 
 const element = (id: string): HTMLElement => {
@@ -65,6 +65,7 @@ const worker = new Worker(new URL('./hdr-surgery-worker.js', import.meta.url), {
 
 let generation = 0
 let requestId = 0
+let loading: AbortController | undefined
 let inspection: GainMapImageInspection | undefined
 let report: ExecutionEvidenceReport | undefined
 let linearRgb: Float32Array | undefined
@@ -227,19 +228,35 @@ const nextIdentity = (): Pick<HdrSurgeryRequest, 'requestId' | 'generation'> => 
   generation,
 })
 
-const openBytes = (name: string, bytes: ArrayBuffer): void => {
+const showError = (cause: unknown): void => {
+  status.textContent = cause instanceof Error ? cause.message : String(cause)
+  button('hdr-cancel').disabled = true
+}
+
+/** Remove the last image. Also stop a read that has not ended, so that it cannot come later. */
+const beginOpen = (name: string, message: string): void => {
+  loading?.abort()
   generation += 1
   sourceName = name
   clearGeneratedOutput()
   inspection = undefined
+  report = undefined
   linearRgb = undefined
   basePreviewRgba = undefined
   gainPreviewRgba = undefined
   previewDimensions = undefined
   previewGainMapDimensions = undefined
   previewScaled = false
+  for (const target of [basePreview, gainPreview, adapted, falseColor])
+    target.getContext('2d')?.clearRect(0, 0, target.width, target.height)
+  for (const target of [element('hdr-summary'), metadata, ranges, evidence, probe])
+    target.replaceChildren()
   resetTransformState()
-  setBusy(`Opening ${name} locally in the browser worker…`)
+  setBusy(message)
+}
+
+const openBytes = (name: string, bytes: ArrayBuffer): void => {
+  beginOpen(name, `Opening ${name} locally in the browser worker…`)
   const request: HdrSurgeryRequest = {
     type: 'open',
     ...nextIdentity(),
@@ -249,6 +266,23 @@ const openBytes = (name: string, bytes: ArrayBuffer): void => {
     operations: [],
   }
   worker.postMessage(request, [bytes])
+}
+
+/** Open bytes that arrive later, unless the user has opened something else or cancelled. */
+const openLater = async (
+  name: string,
+  message: string,
+  read: (signal: AbortSignal) => Promise<ArrayBuffer>,
+): Promise<void> => {
+  beginOpen(name, message)
+  loading = new AbortController()
+  const { signal } = loading
+  try {
+    const bytes = await read(signal)
+    if (!signal.aborted) openBytes(name, bytes)
+  } catch (cause) {
+    if (!signal.aborted) showError(cause)
+  }
 }
 
 const render = (): void => {
@@ -263,6 +297,7 @@ const render = (): void => {
 }
 
 const scheduleRender = (): void => {
+  if (!inspection) return
   if (renderTimer !== undefined) window.clearTimeout(renderTimer)
   setBusy('Transform queued for the local worker…')
   renderTimer = window.setTimeout(render, 120)
@@ -280,15 +315,11 @@ const resetTransformState = (): void => {
 }
 
 const openSample = (name = 'hdr-surgery-synthetic-dual.jpg'): void => {
-  void fetch(`/demo-data/${name}`)
-    .then((response) => {
-      if (!response.ok) throw new Error(`Sample returned HTTP ${response.status}`)
-      return response.arrayBuffer()
-    })
-    .then((bytes) => openBytes(name, bytes))
-    .catch((cause: unknown) => {
-      status.textContent = cause instanceof Error ? cause.message : String(cause)
-    })
+  void openLater(name, `Loading ${name}…`, async (signal) => {
+    const response = await fetch(`/demo-data/${name}`, { signal })
+    if (!response.ok) throw new Error(`Sample returned HTTP ${response.status}`)
+    return response.arrayBuffer()
+  })
 }
 
 const updateRendered = (
@@ -331,8 +362,7 @@ worker.addEventListener('message', (event: MessageEvent<unknown>) => {
   const message = event.data
   if (message.generation !== generation || message.requestId !== requestId) return
   if (message.type === 'error') {
-    status.textContent = message.message
-    button('hdr-cancel').disabled = true
+    showError(message.message)
     return
   }
   if (message.type === 'repacked') {
@@ -404,27 +434,27 @@ worker.addEventListener('message', (event: MessageEvent<unknown>) => {
 
 file.addEventListener('change', () => {
   const selected = file.files?.[0]
-  if (!selected) return
-  void selected.arrayBuffer().then((bytes) => openBytes(selected.name, bytes))
+  // Without this, choosing the same file again after a sample or an error does nothing.
+  file.value = ''
+  if (selected)
+    void openLater(selected.name, `Reading ${selected.name}…`, () => selected.arrayBuffer())
 })
 
 button('hdr-open-url').addEventListener('click', () => {
-  try {
-    const parsed = new URL(remoteUrl.value)
-    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') throw new Error()
-    setBusy('Fetching the remote image. The origin must permit CORS.')
-    void fetch(parsed.href)
-      .then((response) => {
-        if (!response.ok) throw new Error(`Remote image returned HTTP ${response.status}`)
-        return response.arrayBuffer()
-      })
-      .then((bytes) => openBytes(parsed.pathname.split('/').pop() || 'remote.jpg', bytes))
-      .catch((cause: unknown) => {
-        status.textContent = cause instanceof Error ? cause.message : String(cause)
-      })
-  } catch {
+  const parsed = URL.parse(remoteUrl.value)
+  if (!parsed || (parsed.protocol !== 'https:' && parsed.protocol !== 'http:')) {
     status.textContent = 'Enter an HTTP or HTTPS URL whose server permits CORS.'
+    return
   }
+  void openLater(
+    parsed.pathname.split('/').pop() || 'remote.jpg',
+    'Fetching the remote image. The origin must permit CORS.',
+    async (signal) => {
+      const response = await fetch(parsed.href, { signal })
+      if (!response.ok) throw new Error(`Remote image returned HTTP ${response.status}`)
+      return response.arrayBuffer()
+    },
+  )
 })
 
 button('hdr-open-sample').addEventListener('click', () => openSample(select('hdr-sample').value))
@@ -516,6 +546,7 @@ button('hdr-output-reopen').addEventListener('click', () => {
 })
 
 button('hdr-cancel').addEventListener('click', () => {
+  loading?.abort()
   worker.postMessage({ type: 'cancel', ...nextIdentity() } satisfies HdrSurgeryRequest)
   status.textContent = 'Operation cancelled.'
   button('hdr-cancel').disabled = true
