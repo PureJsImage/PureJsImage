@@ -123,7 +123,7 @@ jobs:
           mkdir -p "$FILES/state"
           node benchmark/readers/compare.ts "$FILES/codec-corpus" "$FILES/corpus/.cache/materialized" \
             --state "$FILES/state/state.json" --report "$RUNNER_TEMP/readers.md" \
-            --python "$FILES/python/bin/python" --catalog "$FILES/corpus/generated/cases.jsonl" --for 4200
+            --python "$FILES/python/bin/python" --catalog "$FILES/corpus/generated/cases.jsonl" --seconds 180 --for 4200
 
       # Also after news, so that the next run does not report it again.
       - name: Save the results
