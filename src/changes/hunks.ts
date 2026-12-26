@@ -64,7 +64,37 @@ export function trimmed({ old, new: next }: Hunk, a: readonly Token[], b: readon
     if (stop - n > j && same(n, i - n, j)) j += n
     else if (end - n > i && same(n, i, j - n)) i += n
   }
+  // "Made for the" can be the start of a row and of the row that came in front of it.
+  const [less, more] = [end - i, stop - j]
+  if (less < more && b[j]?.at === 0 && same(less, i, stop - less))
+    return { old: [end, end], new: [j, stop - less] }
+  if (more < less && a[i]?.at === 0 && same(more, end - more, j))
+    return { old: [i, end - more], new: [stop, stop] }
   return { old: [i, end], new: [j, stop] }
+}
+
+/** A line that stays between a lost and a new part makes two changes of them. */
+export function parted(hunk: Hunk, a: readonly Token[], b: readonly Token[]): Hunk[] {
+  const [[i, end], [j, stop]] = [hunk.old, hunk.new]
+  const begins = (tokens: readonly Token[], at: number, last: number) =>
+    at === last || tokens[at]?.at === 0
+  const same = (n: number, from: number, to: number) => {
+    for (let k = 0; k < n; k++) if (a[from + k]?.text !== b[to + k]?.text) return false
+    return true
+  }
+  for (let n = Math.min(end - i, stop - j) - 1; n > 0; n--) {
+    if (begins(a, i + n, end) && begins(b, stop - n, stop) && same(n, i, stop - n))
+      return [
+        { old: [i, i], new: [j, stop - n] },
+        { old: [i + n, end], new: [stop, stop] },
+      ]
+    if (begins(a, end - n, end) && begins(b, j + n, stop) && same(n, end - n, j))
+      return [
+        { old: [i, end - n], new: [j, j] },
+        { old: [end, end], new: [j + n, stop] },
+      ]
+  }
+  return [hunk]
 }
 
 /** Joins changes that only a small word separates, so that a new phrase is one change. */

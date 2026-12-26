@@ -1,6 +1,6 @@
 import { align, hunksOf, movedParts, numbered } from './align.ts'
 import { otherCaption } from './captions.ts'
-import { merged, settle, slid, trimmed } from './hunks.ts'
+import { merged, parted, settle, slid, trimmed } from './hunks.ts'
 import { around, type Line, type PageLines, type Token, textOf, type Word } from './lines.ts'
 import { nearOf } from './near.ts'
 import type { Box } from './places.ts'
@@ -132,7 +132,7 @@ function withoutMoves(
   changes: readonly WordChange[],
   a: readonly Token[],
   b: readonly Token[],
-): WordChange[] {
+): { readonly changes: readonly WordChange[]; readonly moved: number } {
   const plain = (place: TextPlace | undefined) => place?.text.replace(/\s/gu, '') ?? ''
   // A line can stand at the edge of the page in one file only, so that it counts as running there.
   const gone = changes.filter((change) => !change.new)
@@ -150,7 +150,7 @@ function withoutMoves(
   const tops = (tokens: readonly Token[]) =>
     new Map(tokens.toReversed().map((token) => [token.page, token.line.box[1]]))
   const [fromTop, toTop] = [tops(a), tops(b)]
-  return changes.filter((change) => {
+  const kept = changes.filter((change) => {
     if (dropped.has(change)) return false
     const place =
       change.kind === 'gone' ? change.old : change.kind === 'new' ? change.new : undefined
@@ -159,6 +159,7 @@ function withoutMoves(
     if (place.box[1] > (top.get(place.page) ?? 0) + 2) return true
     return !((here.get(place.text)?.length ?? 0) > 1 && there.has(place.text))
   })
+  return { changes: kept, moved: dropped.size / 2 }
 }
 
 export interface Wording {
@@ -206,7 +207,7 @@ function unmoved(
     [...a.keys()].filter((i) => toNew[i] === -1),
     (i) => `${a[i]?.page} ${a[i]?.text}`,
   )
-  const [old, next] = [new Set<number>(), new Set<number>()]
+  const [old, next] = [new Map<number, number>(), new Map<number, number>()]
   for (const [j, token] of b.entries()) {
     if (toOld[j] !== -1) continue
     const list = free.get(`${origin.get(token.page)?.page ?? token.page} ${token.text}`)
@@ -215,8 +216,10 @@ function unmoved(
       return Math.abs(box[0] - token.box[0]) < 6 && Math.abs(box[1] - token.box[1]) < 6
     })
     if (!list || at === undefined || at < 0) continue
-    for (const i of list.splice(at, 1)) old.add(i)
-    next.add(j)
+    for (const i of list.splice(at, 1)) {
+      old.set(i, j)
+      next.set(j, i)
+    }
   }
   return { old, next }
 }
@@ -267,9 +270,11 @@ export function compareWords(old: readonly PageLines[], next: readonly PageLines
   const origin = originOf(a, b, toOld)
   const still = unmoved(a, b, joins, origin)
   const hunks = merged(
-    hunksOf(toNew, toOld).map((hunk) => trimmed(slid(hunk, a, b), a, b)),
+    hunksOf(toNew, toOld).flatMap((hunk) => parted(trimmed(slid(hunk, a, b), a, b), a, b)),
     b,
   )
+  const inside = (side: 'old' | 'new', at: number | undefined) =>
+    at !== undefined && hunks.some((hunk) => hunk[side][0] <= at && at < hunk[side][1])
   const unread = new Set<number>()
   const inOld = (token: Token) => token.page
   const inNew = (token: Token) => origin.get(token.page)?.page ?? token.page
@@ -279,8 +284,8 @@ export function compareWords(old: readonly PageLines[], next: readonly PageLines
   }
   const changes = hunks.flatMap(({ old: [i, j], new: [k, l] }) => {
     const sides = {
-      old: a.slice(i, j).filter((_, n) => !still.old.has(i + n)),
-      new: b.slice(k, l).filter((_, n) => !still.next.has(k + n)),
+      old: a.slice(i, j).filter((_, n) => !inside('new', still.old.get(i + n))),
+      new: b.slice(k, l).filter((_, n) => !inside('old', still.next.get(k + n))),
     }
     const [one, two] = [joined(sides.old), joined(sides.new)]
     const letters = [one, two].some((text) => text.includes(unknownLetter))
@@ -299,9 +304,10 @@ export function compareWords(old: readonly PageLines[], next: readonly PageLines
     unread.add(next?.page ?? 1)
     return false
   })
+  const left = withoutMoves([...heads, ...changes], a, b)
   return {
-    changes: grouped(withoutMoves([...heads, ...changes], a, b)),
-    moved: movedParts(toOld).length,
+    changes: grouped(left.changes),
+    moved: movedParts(toOld).length + left.moved,
     origin,
     unread: [...unread].sort((one, two) => one - two),
   }

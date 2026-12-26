@@ -212,6 +212,13 @@ export function judge(old: View, next: View, lined: Lined): Judgement {
         'The pictures differ a little in many places. Coarse scaling does this, and so does a second photo of the same thing.',
       changes: listed(5, doubtful),
     }
+  if (said.length && miss > 0.5)
+    return {
+      ...known,
+      verdict: 'unclear',
+      reason: 'Most edges of the two pictures do not lie on each other. Look at both.',
+      changes: listed(5, doubtful),
+    }
   if (said.length) return { ...known, verdict: 'edited', changes: listed(100) }
   if (kept < 0.6)
     return {

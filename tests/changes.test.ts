@@ -247,6 +247,32 @@ describe('two PDF files', () => {
     expect(changes.figures.map(({ verdict }) => verdict).sort()).toEqual(['other', 'same'])
   })
 
+  it('keeps a moved, a lost and a new row apart when rows share their first words', async () => {
+    const row = (name: string, made: string, number: number) => [
+      `${name}`,
+      `Made for the ${made}, order number ${number}, ${number / 4} EUR`,
+    ]
+    const [fan, valve, belt] = [
+      row('Quiet fan', 'second floor', 85_941),
+      row('Small valve', 'small tank', 55_110),
+      row('Blue belt', 'cold chamber', 21_673),
+    ]
+    const pump = row('Green pump', 'main line', 83_065)
+    const added = 'The roof was painted again in June, so the ladder stands outside.'
+    const list = (...rows: string[][]) =>
+      paper([{ lines: rows.flat().map((text, i) => [72, 40 + 30 * i, text] as const) }], 400)
+    const changes = await findChanges(
+      list(fan, valve, belt, pump),
+      list(['Quiet fan'], valve, fan.slice(1), [added], ['Blue belt'], pump),
+    )
+    if (changes.kind !== 'documents') throw new Error('Expected documents')
+    expect(changes.moved).toBeGreaterThan(0)
+    expect(changes.words.map(({ kind, old, new: next }) => [kind, (old ?? next)?.text])).toEqual([
+      ['new', added],
+      ['gone', belt[1]],
+    ])
+  })
+
   it('finds no change between a file and itself', async () => {
     const changes = await findChanges(files[0], files[0])
     expect(changes).toMatchObject({

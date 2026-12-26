@@ -48,7 +48,10 @@ export interface Lined {
 export const stranger = 0.45
 
 /** The place of one picture in the other, both from 0 to 1 in width and height. */
-function placeOf(grid: Planes, source: Planes): { matrix?: Matrix; alike: number; known: boolean } {
+function placeOf(
+  grid: Planes,
+  source: Planes,
+): { matrix?: Matrix; second?: () => Matrix; alike: number; known: boolean } {
   const [one, two] = [thumbOf(grid), thumbOf(source)]
   let best: { score: number; matrix?: Matrix } = { score: 0 }
   for (let position = 0; position < 8 && best.score < 0.95; position++) {
@@ -70,8 +73,11 @@ function placeOf(grid: Planes, source: Planes): { matrix?: Matrix; alike: number
   }
   const [g, s] = [normal(grid), normal(source)]
   const found = match(g, s)
+  const { score, matrix } = best
   if (found.answer === 'yes')
     return {
+      // One small thing in an even sky can fit at a wrong place. The tiny views show the whole sky.
+      ...(matrix && score > 0.9 ? { second: () => refine(grid, source, matrix).matrix } : {}),
       matrix: rescale(found.matrix, 1 / g.width, 1 / g.height, 1 / s.width, 1 / s.height),
       alike: Math.max(best.score, 0.8),
       known: true,
@@ -140,6 +146,9 @@ export async function lineUp(old: View, next: View): Promise<Lined> {
       }
       const other = attempt(place.matrix)
       if (!fit || other.miss < fit.miss) fit = other
+      const second = fit.miss > 0.25 ? place.second?.() : undefined
+      const next = second && attempt(second)
+      if (next && next.miss < fit.miss) fit = next
     }
   }
   // A page that a program turned can be almost empty, so that its shapes say little.
