@@ -1,9 +1,9 @@
 import type { Area } from '../engine/types.ts'
 import { middleX, middleY, rightOf } from './boxes.ts'
-import { type Cell, type Line, sameLine } from './cells.ts'
+import { type Cell, sameLine } from './cells.ts'
 import { type Box, columnOf, Grid, middleOf, rowOf } from './drawn.ts'
 import { headsOf, partsOf } from './grid-heads.ts'
-import { goesOnBelow, halfOf, labelsOf, pairsOf, sectionIn } from './grid-names.ts'
+import { goesOnBelow, halfOf, labelsOf, sectionIn } from './grid-names.ts'
 import { firstRow, noHeading } from './support.ts'
 import type { Look, OtherName, TableParts } from './table.ts'
 import { headLineOf, isCaption, titleOf } from './title.ts'
@@ -33,11 +33,6 @@ export function gridAt(look: Look, place: Area, single = false): TableParts | un
   const gapTo = (cell: Cell) => Math.max(cell.x - rightOf(place), place.x - rightOf(cell))
   const isNumber = (cell: Cell) => cell.value || /^\S*\d\S*$/u.test(cell.text)
   if (line.cells.some((cell) => isNumber(cell) && gapTo(cell) > look.letters)) return
-  // Nor are lines that all part at the same place, as in "A4 | 210 x 297" over "A5 | 148 x 210".
-  const starts = grid.lines(own).map(({ cells }) => cells.map((cell) => cell.x))
-  const isParted = (x: number) =>
-    starts.every((xs) => xs.length > 1 && xs.some((one) => Math.abs(one - x) < 0.5 * look.letters))
-  if (!single && starts.length > 1 && line.cells.slice(1).some((cell) => isParted(cell.x))) return
   const middle = (own.top + own.bottom) / 2
   const before = grid.walk(own, 'left', middle)
   const after = grid.walk(own, 'right', middle)
@@ -54,31 +49,22 @@ export function gridAt(look: Look, place: Area, single = false): TableParts | un
     box.left <= left + grid.near &&
     box.right >= own.right - grid.near &&
     rowOf(grid, box).every((other) => other === box || other.bottom >= own.bottom)
-  if (
-    !single &&
-    (rowsInside(grid, own, before.length ? before : after) || namesInside(grid, own, before, after))
-  )
-    return
+  if (!single && rowsInside(grid, own, before.length ? before : after)) return
 
   const heads = headsOf(grid, own, above, below, isFull)
   const all = [...before.toReversed(), own, ...after]
   const half = halfOf(grid, all, before.length, heads.boxes)
   const isHalf = half.to - half.from < all.length
-  const pair = isHalf ? undefined : pairsOf(grid, all, before.length, heads.boxes)
   const mine = before.slice(0, before.length - half.from)
   // Days of a month and lists of codes go on from row to row, so the first number names nothing.
-  const labels = pair
-    ? [pair]
-    : goesOnBelow(grid, own, heads.boxes)
-      ? []
-      : labelsOf(grid, own, mine, heads.boxes)
+  const labels = goesOnBelow(grid, own, heads.boxes) ? [] : labelsOf(grid, own, mine, heads.boxes)
   const label = labels.flatMap((box) => grid.cell(box) ?? []).filter(isShort)
   const [name] = label
   const names = before.find((box) => name && grid.cell(box) === name)
   const column = names ? columnOf(grid, names) : []
   const cells = heads.boxes.flatMap((box) => grid.cell(box) ?? [])
   const headings = cells.filter(isShort)
-  const isMissing = (heads.missing && !pair) || headings.length < cells.length
+  const isMissing = heads.missing || headings.length < cells.length
   const top = Math.min(own.top, ...above.map((box) => box.top))
   const bottom = Math.max(own.bottom, ...below.map((box) => box.bottom))
   const inside = look.lines.flatMap((line) => {
@@ -105,9 +91,9 @@ export function gridAt(look: Look, place: Area, single = false): TableParts | un
     return textsOf(others).map((text): OtherName => ({ text, own, exact, across: rowNames }))
   })
   const firsts = isHalf ? all.filter((_, i) => i % (half.to - half.from) === 0) : []
-  const beyond = pair ? [...before, ...after] : firsts.filter((box) => !labels.includes(box))
+  const beyond = firsts.filter((box) => !labels.includes(box))
   const otherRows = [...labels, ...beyond].flatMap((name) => {
-    const mine = grid.cell(pair ?? (beyond.includes(name) ? (labels[0] ?? name) : name))
+    const mine = grid.cell(beyond.includes(name) ? (labels[0] ?? name) : name)
     const right = textsOf(labels.filter((box) => box.right > name.left + grid.near))
     return columnOf(grid, name).flatMap((box) => {
       const cell = grid.cell(box)
@@ -120,7 +106,8 @@ export function gridAt(look: Look, place: Area, single = false): TableParts | un
     })
   })
   return {
-    row: (pair ? [pair, own] : all.slice(half.from, half.to))
+    row: all
+      .slice(half.from, half.to)
       .filter((box) => box.bottom - box.top < 6 * (own.bottom - own.top))
       .flatMap((box) => grid.cell(box) ?? []),
     rest: [],
@@ -159,28 +146,6 @@ function rowsInside(grid: Grid, own: Box, others: readonly Box[]) {
       })
     )
   })
-}
-
-/** The same when one of the rows has no name, so that only the other values have as many lines. */
-function namesInside(grid: Grid, own: Box, [name]: readonly Box[], after: readonly Box[]) {
-  const lines = grid.lines(own)
-  const names = name ? grid.lines(name) : []
-  const areEqual = (a: readonly Line[], b: readonly Line[]) =>
-    a.every((line) =>
-      b.some((other) => sameLine({ x: 0, width: 0, ...line }, { x: 0, width: 0, ...other })),
-    )
-  const beside = after.map((box) => grid.lines(box))
-  return (
-    names.length > 1 &&
-    names.length < lines.length &&
-    lines.length <= 25 &&
-    beside.length > 1 &&
-    beside.every((other) => other.length === lines.length && areEqual(lines, other)) &&
-    areEqual(names, lines) &&
-    names.every(
-      ({ cells }, i) => !i || !goesOn(names[i - 1]?.cells.at(-1)?.text ?? '', cells[0]?.text ?? ''),
-    )
-  )
 }
 
 /** The name of a group of rows: a row with one cell, or with a text only in its first cell. */

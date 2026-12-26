@@ -1,5 +1,5 @@
 import { bottomOf, holdsX, middleX, middleY, ranked, rightOf, shared, spanOf } from './boxes.ts'
-import { type Cell, hasNumber, isYear, type Line } from './cells.ts'
+import { type Cell, hasNumber, type Line } from './cells.ts'
 import { goesOn } from './headings.ts'
 import type { Table } from './rows.ts'
 
@@ -8,41 +8,21 @@ const key = (line: Line) => line.cells.map(({ text }) => text.toLowerCase()).joi
 export interface Heads {
   readonly lines: readonly Line[]
   readonly first: number
-  /** Set when nothing marks the headings. */
-  readonly guess: boolean
 }
 
 /** The lines of the headings that belong to a row: the nearest block above it. */
 export function headingLines(table: Table): Heads {
   const { lines, at, numeric } = table
-  const none = { lines: [], first: at, guess: false }
+  const none = { lines: [], first: at }
   const top = lines.findIndex(({ cells }) => cells.length > 1)
   const count = new Map<string, number>()
   for (const line of lines) count.set(key(line), (count.get(key(line)) ?? 0) + 1)
   const again = (line: Line | undefined) => !!line && (count.get(key(line)) ?? 0) > 1
   /** Whether an earlier line is a row, so that a heading here would be a second one. */
-  const later = (index: number) =>
-    lines
-      .slice(0, index)
-      .some(
-        (line, i) =>
-          table.kind(line) === 'body' &&
-          !marksHeading(line, lines.slice(Math.max(0, i - 3), i), table),
-      )
+  const later = (index: number) => lines.slice(0, index).some((line) => table.kind(line) === 'body')
   // A table that starts with a row of numbers can have rows of words, such as "Scan type | Active".
   const plain = top >= 0 && table.kind(lines[top] ?? { y: 0, height: 0, cells: [] }) === 'body'
-  // A single number in thick letters is a value, as in the first entry of a contents page.
-  const values = ({ cells }: Line) => cells.filter(({ value }) => value).length
-  /** The first lines of a table can be numbers with a line below them, as in "Hours | 1 | 2 | 4". */
-  const standsFirst = (index: number) => {
-    if (index < top || !lines.slice(top, index + 1).every((_, i) => table.stands(top + i)))
-      return false
-    // With lines between the rows too, the first of them is a row like the others.
-    const below = lines.slice(index + 1, index + 9).map((_, i) => table.ruleBelow(index + 1 + i))
-    return below.length > 2 && below.filter((ruled) => ruled).length < 0.2 * below.length
-  }
   let last = -1
-  let guess = false
   if (numeric.size) {
     for (let i = at - 1; i >= 0 && last < 0; i--) {
       const line = lines[i]
@@ -59,7 +39,7 @@ export function headingLines(table: Table): Heads {
             ((table.stands(i) && line.cells.length > 1 && table.columns.length > 2) ||
               (!plain && (again(line) || (words > 2 && words === line.cells.length)))))
         if (second) last = i
-      } else if (kind === 'body' && values(line) > 1 && standsFirst(i)) last = i
+      }
     }
   }
   const isEntry = !!lines[top]?.cells.some(({ led }) => led)
@@ -68,10 +48,6 @@ export function headingLines(table: Table): Heads {
     for (let i = at - 1; i >= top && last < 0; i--)
       if ((lines[i]?.cells.length ?? 0) > 1 && (again(lines[i]) || (i === top && table.stands(i))))
         last = i
-    if (last < 0 && table.columns.length > 2 && lines.length > 2) {
-      last = top
-      guess = true
-    }
   }
   // A name in a line of its own below the headings of all columns starts a group of rows.
   const over = lines[last - 1]
@@ -87,15 +63,7 @@ export function headingLines(table: Table): Heads {
   while (first > 0) {
     const line = lines[first - 1]
     if (!line || table.runsAcross(line)) break
-    const above = lines.slice(Math.max(0, first - 4), first - 1)
-    if (
-      table.kind(line) === 'body' &&
-      !endsHeading(line, above.at(-1), table) &&
-      !marksHeading(line, above, table) &&
-      !(values(line) > 1 && standsFirst(first - 1))
-    )
-      break
-    if (!numeric.size && (guess || !table.stands(first - 1))) break
+    if (table.kind(line) === 'body' || (!numeric.size && !table.stands(first - 1))) break
     // The end of a text or a caption stands alone, and farther away than the lines of the headings.
     const gap = (lines[first]?.y ?? 0) - bottomOf(line)
     if (line.cells.length === 1 && table.kind(line) === 'other' && gap > 0.9 * table.look.letters)
@@ -119,7 +87,7 @@ export function headingLines(table: Table): Heads {
     })
     if (next > 0 && next <= last) last = next - 1
   }
-  return { lines: lines.slice(first, last + 1), first, guess }
+  return { lines: lines.slice(first, last + 1), first }
 }
 
 const noArea = { x: 0, y: 0, width: 0, height: 0 }
@@ -133,34 +101,6 @@ function countsOn(line: Line, next: Line | undefined) {
   const [, before, number] = /^(\D*(?:\d+\.)*)(\d+)\.?$/u.exec(line.cells[0]?.text ?? '') ?? []
   const [, same, after] = /^(\D*(?:\d+\.)*)(\d+)\.?$/u.exec(next?.cells[0]?.text ?? '') ?? []
   return !!number && before === same && Number(after) === Number(number) + 1
-}
-
-/** Whether the only numbers of a line are years and those of wrapped names, as in "Phase" over "2". */
-function marksHeading({ cells }: Line, above: readonly Line[], { look: { letters } }: Table) {
-  const isEnd = (cell: Cell) =>
-    /^\d$/u.test(cell.text) &&
-    above.some((line) =>
-      line.cells.some(
-        (one) =>
-          (!one.value || isYear(one.text)) &&
-          Math.abs(cell.y - bottomOf(one)) < 0.4 * letters &&
-          one.x <= cell.x + 1 &&
-          rightOf(one) >= rightOf(cell) - 1,
-      ),
-    )
-  return cells.some(isEnd) && cells.every((cell) => !cell.value || isYear(cell.text) || isEnd(cell))
-}
-
-/** Whether a lone number is the last line of a heading, as in "Three months ended June" and "30". */
-function endsHeading({ cells: [only, ...others] }: Line, above: Line | undefined, table: Table) {
-  if (!only || others.length || !above || above.cells.some(({ value }) => value)) return false
-  const { letters } = table.look
-  return above.cells.some(
-    (cell) =>
-      only.y - bottomOf(cell) < 0.6 * letters &&
-      cell.words.length > 1 &&
-      Math.abs(middleX(cell) - middleX(only)) < letters,
-  )
 }
 
 /** A heading with more words than that is a note or a sentence. */

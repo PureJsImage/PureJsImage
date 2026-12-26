@@ -80,44 +80,6 @@ export function goesOnBelow(grid: Grid, own: Box, heads: readonly Box[]) {
   return steps.filter((step) => step > 0).length >= Math.max(steps.length - 2, 0.9 * steps.length)
 }
 
-/**
- * The name right before a value in a table with several pairs beside each other, such as
- * "Voltage | 230 V | Weight | 4.4 kg". `at` is the place of the value in its row. Columns
- * with other headings, as in "Part | Price | Tool | Cost", are no pairs.
- */
-export function pairsOf(grid: Grid, row: readonly Box[], at: number, heads: readonly Box[]) {
-  const name = row[at - 1]
-  if (!name) return
-  const textsOf = (box: Box) => rowsOf(grid, box, heads).flatMap((one) => grid.cell(one) ?? [])
-  const isWords = (cells: readonly Cell[]) => {
-    const texts = cells.filter(
-      ({ value: number, text, words }) =>
-        !number && /\p{L}/u.test(text) && words.length <= mostWords,
-    )
-    const different = new Set(texts.map(({ text }) => text)).size
-    return texts.length > 1 && texts.length >= 0.8 * cells.length && different >= 0.7 * cells.length
-  }
-  const isNumbers = (cells: readonly Cell[]) =>
-    cells.filter(
-      ({ value, text, words }) => value || (/\d/u.test(text) && words.length <= mostWords),
-    ).length >=
-    0.6 * cells.length
-  const before = at > 2
-  const [first, value] = before ? [row[at - 3], row[at - 2]] : [row[at + 1], row[at + 2]]
-  if (!first || !value) return
-  if (!isWords(textsOf(name)) || !isWords(textsOf(first)) || !isNumbers(textsOf(value))) return
-  // With headings the same ones come again, as in "Name | Price | Name | Price".
-  const [head] = heads.toReversed()
-  if (!head) return name
-  const x = (box: Box) => (box.left + box.right) / 2
-  const over = rowOf(grid, head)
-  const textOver = (box: Box) => {
-    const found = over.find(({ left, right }) => x(box) > left && x(box) < right)
-    return found && grid.cell(found)?.text
-  }
-  return textOver(name) && textOver(name) === textOver(first) ? name : undefined
-}
-
 /** Whether a cell is a name or a description, and no measured value. */
 const isWords = (cell: Cell | undefined) =>
   !!cell &&
@@ -149,11 +111,6 @@ export function labelsOf(
     if (!box) break
     names.unshift(box)
     y = box.top - 3
-  }
-  if (!grid.cell(first) && names.length === 1 && isWords(rest.map((box) => grid.cell(box))[0])) {
-    // The name of a group can stand in its first row only.
-    const group = grid.walk(first, 'up', x).find((box) => grid.cell(box))
-    if (group && !heads.some((head) => middleOf(head) < group.bottom)) names.unshift(group)
   }
   const isTall = (box: Box) => box.bottom - box.top > own.bottom - own.top + grid.near
   let same = names.reduce(

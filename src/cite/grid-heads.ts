@@ -71,8 +71,6 @@ export function headsOf(
     const cell = grid.cell(box)
     return !!cell && hasNumber(cell)
   }
-  const isRow = (box: Box) =>
-    box !== top && rowOf(grid, box).filter((one) => isWhole(textOf(one))).length > 1
   const columns = rowOf(grid, top)
   const depth = depthOf(grid, top, columns)
   /** A wide heading stands over the headings of its columns. */
@@ -85,7 +83,6 @@ export function headsOf(
     ((box.bottom <= depth || column.indexOf(box) >= shades) &&
       (!isValue(box) || isOver(top, box) || isOver(box, own))) ||
     (!isValue(box) &&
-      !isRow(box) &&
       (shaded
         ? grid.isShaded(box, own) && !grid.isShaded(box, top)
         : isBolder(box) && (box === top || !isPhrase(box))))
@@ -96,7 +93,7 @@ export function headsOf(
     const name = column[wide - 1]
     const parts = name && hasLetters(name) ? column.slice(wide - 1, wide + 1) : []
     const boxes = [...parts, ...column.slice(from, from + 1)].toReversed()
-    return { ...none, boxes: across(grid, own, boxes) }
+    return { ...none, boxes: boxes }
   }
   if (from >= 0) {
     let to = from
@@ -109,11 +106,11 @@ export function headsOf(
     if (to + 2 === column.length && isOver(column[to + 1], column[to])) to++
     // In a form with two columns a row with thicker letters is a row like the others.
     if (!shaded && to + 1 < column.length && columns.length < 3) return none
-    return { ...none, boxes: across(grid, own, column.slice(from, to + 1).toReversed()) }
+    return { ...none, boxes: column.slice(from, to + 1).toReversed() }
   }
   // Where a wide cell parts into columns, a row in thicker letters has their headings.
   const part = wide > 0 ? column[wide - 1] : undefined
-  if (part && isBolder(part) && !isRow(part)) return { ...none, boxes: [part] }
+  if (part && isBolder(part)) return { ...none, boxes: [part] }
   if (isValue(top) || !grid.cell(top)) return { ...none, missing: columns.length > 2 }
   const boxes = [top]
   for (let i = column.length - 2; i >= 0; i--) {
@@ -143,21 +140,13 @@ export function headsOf(
   const isOpen =
     !!name && !grid.cell(name) && others.every((box) => grid.cell(box) && !isValue(box))
   if (!isOpen && (holdsNumber(textOf(last)) || !rowOf(grid, last).some(isNamed))) return none
-  const [corner] = columns
-  if (corner && isValue(corner)) return { ...none, missing: true }
   const row = columns.flatMap((box) => grid.cell(box) ?? [])
-  // A table that goes on from the page before starts with a row like the others.
-  const isData = (box: Box) => {
-    const under = grid.next(box, 'down', (box.left + box.right) / 2)
-    return isValue(box) && !!under && isValue(under) && (!hasLetters(box) || hasLetters(under))
-  }
-  if (columns.some(isData) || row.some(({ words }) => words.length > mostHeading))
-    return { ...none, missing: true }
+  if (row.some(({ words }) => words.length > mostHeading)) return { ...none, missing: true }
   // Names of columns over a cell with a number are headings.
   const plain =
     /\d/u.test(textOf(own)) &&
     row.every(({ value, text }) => isYear(text) || (!value && !/\d/u.test(text)))
-  return { boxes: across(grid, own, boxes), missing: false, guess: !plain || others.length < 2 }
+  return { boxes, missing: false, guess: !plain || others.length < 2 }
 }
 
 /**
@@ -203,19 +192,5 @@ export function partsOf(grid: Grid, box: Box, own: Box): readonly Box[] | undefi
   return parts.toReversed().flatMap((part) => grid.known(part.box) ?? [])
 }
 
-const spans = (grid: Grid, box: Box, left: number, right: number) =>
+const _spans = (grid: Grid, box: Box, left: number, right: number) =>
   box.left <= left + grid.near && box.right >= right - grid.near
-
-/** A cell over several columns has the headings of all of them. */
-function across(grid: Grid, own: Box, boxes: readonly Box[]): readonly Box[] {
-  return boxes.flatMap((box) => {
-    if (spans(grid, box, own.left, own.right)) return [box]
-    const y = (box.top + box.bottom) / 2
-    return rowOf(grid, box).filter(
-      ({ left, right, top, bottom }) =>
-        Math.min(right, own.right) - Math.max(left, own.left) > 0.4 * (right - left) &&
-        top < y &&
-        bottom > y,
-    )
-  })
-}

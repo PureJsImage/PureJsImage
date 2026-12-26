@@ -22,7 +22,7 @@ const lap = (a: Area, b: Area) => Math.min(rightOf(a), rightOf(b)) - Math.max(a.
  * names of a list need no lines, headings or title.
  */
 export function doubtsOf(look: Look, place: Area, table: TableParts, drawn: boolean) {
-  const { label, headings, title, context, corner, list } = table
+  const { row, label, headings, title, context, corner, list } = table
   const cells = look.lines.flatMap((line) => line.cells)
   const own = cells.find((cell) => holds(cell, place)) ?? place
   const size = Math.max(place.height, look.letters)
@@ -53,6 +53,7 @@ export function doubtsOf(look: Look, place: Area, table: TableParts, drawn: bool
   const found: readonly (readonly [boolean, string])[] = [
     [!drawn && !list, noLines],
     [!!lowest && !isRuled && !list, 'no line sets off the headings'],
+    [!lowest && !list && new Set(row).size > 2 && !table.doubts.includes(noHeading), noHeading],
     [!title && !list, 'the table has no title'],
     [cells.some(isAbove), moreWords],
     [isNumber, 'the name of the row is a number'],

@@ -7,18 +7,16 @@ import { holds, sides } from './columns.ts'
 import type { Placed } from './direction.ts'
 import { Grid } from './drawn.ts'
 import { entryOf } from './entries.ts'
-import { formAt } from './form.ts'
 import { gridAt } from './grid.ts'
 import { headingsOver } from './headings.ts'
 import { listAt } from './list.ts'
 import type { Grid as Paper } from './paper.ts'
 import { Table } from './rows.ts'
 import type { Plane, Rules } from './rules.ts'
-import { doubtsOf, firstRow, noHeading, wideHeading } from './support.ts'
+import { doubtsOf, noHeading, wideHeading } from './support.ts'
 import { areTied, headingLines, namesTable } from './table-heads.ts'
-import { furtherOf, labelOf, ledFrom, named, rowOf, sectionOf } from './table-names.ts'
+import { labelOf, ledFrom, named, rowOf, sectionOf } from './table-names.ts'
 import { titleOf } from './title.ts'
-import { turnedOver } from './turned.ts'
 import { boxOf, extentOf, isSection, isSentence, within, zoneOf } from './zone.ts'
 
 /** An upright page: its lines of cells, and what is drawn around them. */
@@ -31,8 +29,6 @@ export interface Look extends Paper {
   readonly sideways: readonly Placed[]
   /** The usual height of a word. */
   readonly letters: number
-  /** The space between lines of running text, in heights of a word. */
-  readonly leading: number | undefined
   /** The space between two words of running text, in heights of a word. */
   readonly space: number
 }
@@ -128,25 +124,16 @@ function partsAt(look: Look, place: Area): TableParts | undefined {
   if (rows && isBetter(rows)) return rows
   // A list of contents has no headings, and a part of an index has only its letter.
   const isLetter = table?.headings.every(({ text }) => /^(?:\p{L}|\d+)$/u.test(text)) ?? true
-  const entry = isLetter || table?.guess ? entryOf(look, place) : undefined
-  if (entry && (entry.title || !table?.headings.length || table.guess)) return withDoubts(entry)
+  const entry = isLetter ? entryOf(look, place) : undefined
+  if (entry && (entry.title || !table?.headings.length)) return withDoubts(entry)
   const list = table?.marked ? undefined : listAt(look, place)
-  const isEmpty = !table?.label.length && !table?.headings.length
-  const form = isEmpty ? formAt(look, place) : undefined
-  return withDoubts(list ?? form) ?? gaps ?? withDoubts(entryAt(look, place))
+  return withDoubts(list) ?? gaps ?? withDoubts(entryAt(look, place))
 }
 
 /** The same for a table that has lines between its rows and none between its columns. */
 function bandsAt(look: Look, place: Area): TableParts | undefined {
   const drawn = banded(look, place)
-  const parts = drawn && gridAt(drawn, place, true)
-  if (!parts) return
-  // The names of a scale beside a chart with lines are no table.
-  const own = parts.row.find((cell) => holds(cell, place))
-  const isNamed = parts.label.some(({ text }) => /\p{L}{2}/u.test(text))
-  return !isNamed && [own, ...parts.label].some((one) => one && isScale(one, look))
-    ? undefined
-    : parts
+  return drawn && gridAt(drawn, place, true)
 }
 
 /** A single entry of a contents page. */
@@ -205,20 +192,20 @@ function columnsAt(look: Look, place: Area): Parts | undefined {
   // A chart has its numbers beside the scale. A row of a table has a name, or three cells and a heading.
   const isNamed =
     parts.label.some(({ words }) => words.some(({ text }) => /\p{L}{2}/u.test(text))) ||
-    (parts.headings.length > 0 && !parts.guess && own.cells.length > 2)
+    (parts.headings.length > 0 && own.cells.length > 2)
   if (!isNamed && [cell, ...parts.label].some((one) => isScale(one, look))) return
   return boxed || isTable(parts, table, place) ? parts : undefined
 }
 
 /** Words side by side by chance have neither a name nor a heading, or stand in running text. */
-function isTable({ label, headings, guess }: Parts, { lines, at, zone, look }: Table, place: Area) {
+function isTable({ label, headings }: Parts, { lines, at, zone, look }: Table, place: Area) {
   const letters = look.letters
   const several = lines.filter(({ cells }) => cells.length > 1).length
   const full = lines.filter(({ cells }) => cells.length > 2).length
   const form = label.some(({ text }) => /[:=]$/u.test(text))
   if (form) return true
-  if (several < 2 || (!label.length && (!headings.length || guess) && full < 3)) return false
-  if (headings.length && !guess) return full > 2 || !label.some((cell) => isSentence(cell, zone))
+  if (several < 2 || (!label.length && !headings.length && full < 3)) return false
+  if (headings.length) return full > 2 || !label.some((cell) => isSentence(cell, zone))
   if (label.some((cell) => isSentence(cell, zone))) return false
   // A line of text right above or below runs through the gap before the value.
   const own = lines[at]
@@ -259,8 +246,6 @@ function frameOf(look: Look, place: Area): Span | undefined {
 }
 
 interface Parts extends TableParts {
-  /** Set when nothing marks the headings. */
-  readonly guess: boolean
   /** Set when the letters of the headings or a line below them mark them. */
   readonly marked: boolean
 }
@@ -292,30 +277,21 @@ function partsOf(table: Table, place: Area): Parts {
     align: table.align,
     rules: look.rules,
     letters: look.letters,
-    leading: look.leading,
     width: Math.max(...cells.map(rightOf)) - Math.min(...cells.map(({ x }) => x)),
   })
   const tied = areTied(table, heads, found.cells, middleX(place))
   // A line over all columns is a heading when the table has a title too.
   const wide = names && title && isShort(names) ? [names] : []
-  const firsts = table.columns.map((_, i) =>
-    lines.flatMap((line) => table.cellIn(line, i) ?? []).at(0),
-  )
-  const turned = turnedOver(look.sideways, table.columns, firsts, column, look.letters)
-  const headings = turned ? [turned] : tied ? [...wide, ...found.cells] : []
+  const headings = tied ? [...wide, ...found.cells] : []
   const row = rowOf(table, place, body)
-  const only = lines.filter((line) => table.kind(line) === 'body').length === 1
-  // The first of a single row of numbers is a value like the others.
-  const first =
-    only && own?.cells.every(({ value }) => value) ? [] : named(labelOf(table, row, place, body))
-  const further = furtherOf(table, first, body, column)
+  const first = named(labelOf(table, row, place, body))
   const last = first.length ? Math.max(...first.map(rightOf)) : Infinity
   const beside = (own?.cells ?? []).filter(
     (cell) => cell.x > last && rightOf(cell) < place.x && /[\p{L}\d]/u.test(cell.text),
   )
   const others = beside.findIndex((cell) => !isCode(cell))
   const codes = beside.slice(0, others < 0 ? beside.length : others)
-  const label = [...first, ...further, ...codes.filter((cell) => !further.includes(cell))]
+  const label = [...first, ...codes]
   const isForm = label.some(({ text }) => /[:=]$/u.test(text))
   // Forms and the entries of a contents page have no headings.
   const led = own?.cells.findIndex((cell) => cell.led && holds(cell, place)) ?? -1
@@ -323,13 +299,12 @@ function partsOf(table: Table, place: Area): Parts {
   const doubts: string[] = []
   if (!inHeading && !isName && (headings.length || !(isForm || isEntry))) {
     if (!headings.length) doubts.push(noHeading)
-    else if (heads.guess && !turned) doubts.push(firstRow)
-    if (found.unsure && !turned) doubts.push(wideHeading)
+    if (found.unsure) doubts.push(wideHeading)
   }
   const nameColumns = new Set(label.map((cell) => table.columnAt(middleX(cell))))
   const isCorner = (cell: Cell) => nameColumns.has(table.columnAt(middleX(cell)))
   // Without one clear heading the others say nothing.
-  const heading = headings.length && !turned && !found.unsure ? heads.lines : []
+  const heading = headings.length && !found.unsure ? heads.lines : []
   const over = new Set(headings.flatMap(({ words }) => words))
   const isOwn = ({ words }: Cell) => words.some((word) => over.has(word))
   const corner = heading.flatMap(({ cells }) => cells.filter((one) => isCorner(one) && !isOwn(one)))
@@ -370,7 +345,6 @@ function partsOf(table: Table, place: Area): Parts {
     others: [...columns, ...rows],
     doubts,
     list: false,
-    guess: heads.guess,
     marked: headings.length > 0 && (table.stands(body - 1) || table.ruleBelow(body - 1)),
   }
 }

@@ -75,19 +75,6 @@ export function pageColumns({ lines, width }: Pick<Look, 'lines' | 'width'>): re
   return columns
 }
 
-/** The usual space between lines of running text, in heights of a word. */
-export function leadingOf(lines: readonly Line[]): number | undefined {
-  const gaps: number[] = []
-  for (const [i, { cells }] of lines.entries())
-    for (const cell of cells) {
-      if (cell.words.length < 6) continue
-      const next = lines[i + 1]?.cells.find((one) => Math.abs(one.x - cell.x) < 0.5 * cell.height)
-      const gap = next && (next.y - bottomOf(cell)) / cell.height
-      if (next && next.words.length > 5 && gap !== undefined && gap < 1) gaps.push(gap)
-    }
-  return median(gaps)
-}
-
 /** The usual space between two words of running text, in heights of a word. */
 export function spaceOf(lines: readonly Line[]): number {
   const inside = (least: number) =>

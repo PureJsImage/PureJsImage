@@ -61,10 +61,6 @@ export function namesIn(table: Table, column: number, body: number): readonly Na
     })
   // The names of groups stand left of another column of names.
   const isGroup = column + 1 < table.columns.length && !table.numeric.has(column + 1)
-  if (!isGroup) {
-    const own = eachRow(cells, rows, letters)
-    if (own) return own
-  }
   const names: Name[] = []
   const open: Found[] = []
   const boxed = new Map<string, Found[]>()
@@ -116,30 +112,6 @@ export function namesIn(table: Table, column: number, body: number): readonly Na
     return { ...row, y, height: Math.max(bottomOf(row), bottomOf(own)) - y }
   })
   return grouped(names, rest, rows, tall, letters)
-}
-
-/** The lines of names, when each row has a name whose middle is at the height of its values. */
-function eachRow(
-  cells: readonly Found[],
-  rows: readonly Area[],
-  letters: number,
-): readonly Name[] | undefined {
-  if (cells.length <= rows.length) return
-  const own = rows.map((): Cell[] => [])
-  for (const { cell } of cells) {
-    let [best, least] = [0, Infinity]
-    for (const [i, row] of rows.entries()) {
-      const off = Math.abs(middleY(row) - middleY(cell))
-      if (off < least) [best, least] = [i, off]
-    }
-    own[best]?.push(cell)
-  }
-  const names = own.map((lines) => cellOf(lines.flatMap(({ words }) => words)))
-  const fits = names.every((name, i) => {
-    const row = rows[i]
-    return row && name.words.length && Math.abs(middleY(name) - middleY(row)) < 0.25 * letters
-  })
-  return fits ? names.map((cell, i) => ({ cell, rows: [i] })) : undefined
 }
 
 /** Lines that belong to one name. */

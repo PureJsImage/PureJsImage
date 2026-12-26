@@ -119,28 +119,6 @@ export function columnsOf(
   })
 }
 
-/**
- * Part numbers from the notes right behind them. In three rows or more the numbers end below each
- * other and the notes start below each other, as in a sheet with a column of numbers and one of words.
- */
-export function withoutNotes(lines: readonly Line[]): readonly Line[] {
-  const noteAt = ({ words }: Cell) =>
-    isValue(words[0]?.text ?? '') && /^\p{L}{4,}/u.test(words[1]?.text ?? '') ? words[1] : undefined
-  const notes = lines.flatMap(({ cells }) => cells.flatMap((cell) => noteAt(cell) ?? []))
-  const isColumn = (x: number) => {
-    const below = notes.filter((note) => Math.abs(note.x - x) < 1.5)
-    return below.length > 2 && new Set(below.map(({ text }) => text)).size > 1
-  }
-  return lines.map((line) => ({
-    ...line,
-    cells: line.cells.flatMap((cell) => {
-      const note = noteAt(cell)
-      if (!note || !isColumn(note.x)) return [cell]
-      return [cellOf(cell.words.slice(0, 1)), cellOf(cell.words.slice(1))]
-    }),
-  }))
-}
-
 /** Cells of a row that touch, such as a note right behind a number, part at the borders of the columns. */
 export function parted({ y, height, cells }: Line, columns: readonly Span[]): Line {
   const own = cells.flatMap((cell) => {
