@@ -359,7 +359,10 @@ it('gives no name for the raised number of a footnote', async () => {
     ['Potter and others.', 251, 592],
   ]
   expect(await named(sheet(words), '13')).toEqual(sure([], []))
-  expect((await named(sheet(words), '43.7')).row[0]).toBe('Barn owl')
+  // The words beside the name are taken for a part of it, so the answer has to say that it is not sure.
+  expect(await named(sheet(words), '43.7')).toEqual(
+    unsure(['Barn owl', 'Fewer nests'], ['Count'], noLines),
+  )
 })
 
 describe('lists', () => {

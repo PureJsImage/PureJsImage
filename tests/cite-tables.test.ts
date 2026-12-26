@@ -895,15 +895,52 @@ describe('names in unusual tables', () => {
     return { names: read(answer).headings, notes: notesOf(answer).join(' ') }
   }
 
-  it('says that a wide heading over columns without lines is not sure', async () => {
+  it('keeps the words of a wide heading together, and says when it can be the wrong one', async () => {
+    const words = [
+      ...rows(712, [350], [['Indoor']]),
+      ...rows(700, [150, 250, 350], [['Phase B', 'Before 2', '3']]),
+      ...rows(680, five, [['', 'Low', 'Mid', 'Low', 'Mid', 'Low']]),
+      ...body(660, five),
+    ]
+    // "Phase B" is right here. The page has no lines that show it, so the answer has to say so.
+    const wrong = await headings(words, '12.11')
+    expect(wrong.names).toEqual(['Before 2', 'Mid'])
+    expect(wrong.notes).toContain(noLines)
+    expect((await headings(words, '13.11')).names).toEqual(['Before 2', 'Low'])
+    expect((await headings(words, '15.11')).names).toEqual(['Indoor 3', 'Low'])
+  })
+
+  it('finds wide headings at the edge of their columns, and says when their end is open', async () => {
     const words = [
       ...rows(700, [150, 300], [['Phase A', 'Phase B']]),
       ...rows(680, five, [['Part', 'Gain', 'Loss', 'Level', 'Cost', 'Total']]),
       ...body(660, five),
     ]
-    const { names, notes } = await headings(words, '14.11')
-    expect(names.at(-1)).toBe('Cost')
-    expect(notes).toContain(noLines)
+    const inside = await headings(words, '14.11')
+    expect(inside.names).toEqual(['Phase B', 'Cost'])
+    expect(inside.notes).not.toContain('a wide heading above')
+    const open = await headings(words, '15.11')
+    expect(open.names).toEqual(['Total'])
+    expect(open.notes).toContain('a wide heading above can belong to it too')
+  })
+
+  it('reads a year with a mark as a heading', async () => {
+    const words = [
+      ...rows(700, [150, 250], [['2024 2', '2023 3']]),
+      ...rows(680, five.slice(0, 5), [['Part', 'Low', 'Mid', 'Low', 'Mid']]),
+      ...body(660, five.slice(0, 5)),
+    ]
+    expect((await headings(words, '14.11')).names).toEqual(['2023 3', 'Mid'])
+    // A mark in a line of its own is not read as a part of the year.
+    const wrapped = [
+      ...rows(712, [250], [['2023']]),
+      ...rows(700, [150, 250], [['2024', '3']]),
+      ...rows(680, five.slice(0, 5), [['Part', 'Low', 'Mid', 'Low', 'Mid']]),
+      ...body(660, five.slice(0, 5)),
+    ]
+    const { names, notes } = await headings(wrapped, '13.11')
+    expect(names).toEqual(['Low'])
+    expect(notes).toContain('more words stand right above the headings')
   })
 
   it('takes the first line of a heading from below a caption', async () => {
